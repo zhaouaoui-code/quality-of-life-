@@ -17,12 +17,14 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.monster.piglin.PiglinAi;
+import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -35,6 +37,7 @@ import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.equipment.Equippable;
 import net.minecraft.world.level.block.Blocks;
 
+import qualityoflife.QualityOfLife;
 import qualityoflife.metallurgy.Alloy;
 import qualityoflife.metallurgy.AlloyLook;
 import qualityoflife.metallurgy.Metallurgy;
@@ -283,6 +286,59 @@ public class MetallurgyTest {
 			helper.assertTrue(normal > 0.1 && faster > normal * 2, "Sank " + faster + " blocks, against " + normal + " normally");
 			helper.succeed();
 		});
+	}
+
+	@GameTest
+	public void craftsGoldfishFromAnyFish(GameTestHelper helper) {
+		for (Item fish : List.of(Items.COD, Items.COOKED_COD, Items.SALMON, Items.COOKED_SALMON, Items.PUFFERFISH, Items.TROPICAL_FISH)) {
+			helper.assertTrue(craft(helper, new ItemStack(fish), new ItemStack(Items.GOLD_NUGGET)).is(Metallurgy.GOLDFISH), fish + " should make a goldfish");
+		}
+
+		helper.succeed();
+	}
+
+	@GameTest
+	public void eatingGoldfishGivesItsEffect(GameTestHelper helper) {
+		ServerPlayer player = helper.makeMockServerPlayerInLevel();
+		new ItemStack(Metallurgy.GOLDFISH).finishUsingItem(helper.getLevel(), player);
+		helper.assertTrue(player.hasEffect(Metallurgy.GOLDFISH_SPEED), "Goldfish should give its effect");
+		helper.succeed();
+	}
+
+	@GameTest
+	public void goldfishNeedsSeaArmorAndWater(GameTestHelper helper) {
+		for (int x = 0; x <= 2; x++) {
+			for (int z = 0; z <= 4; z++) {
+				for (int y = 0; y <= 3; y++) {
+					helper.setBlock(new BlockPos(x, y, z), x == 1 && y > 0 && (z == 1 || z == 3) ? Blocks.WATER : Blocks.GLASS);
+				}
+			}
+		}
+
+		Zombie armored = goldfishZombie(helper, new BlockPos(1, 1, 1), true);
+		Zombie unarmored = goldfishZombie(helper, new BlockPos(1, 1, 3), false);
+		Zombie dry = goldfishZombie(helper, new BlockPos(5, 1, 5), true);
+		helper.runAfterDelay(5, () -> {
+			List.of(armored, unarmored, dry).forEach(Alloy.SEA::update);
+			helper.assertTrue(hasGoldfishSpeed(armored), "Should be faster in water with sea armor");
+			helper.assertFalse(hasGoldfishSpeed(unarmored), "Should need sea armor");
+			helper.assertFalse(hasGoldfishSpeed(dry), "Should need water");
+			armored.removeEffect(Metallurgy.GOLDFISH_SPEED);
+			Alloy.SEA.update(armored);
+			helper.assertFalse(hasGoldfishSpeed(armored), "Should end with the effect");
+			helper.succeed();
+		});
+	}
+
+	private static Zombie goldfishZombie(GameTestHelper helper, BlockPos pos, boolean seaArmor) {
+		Zombie zombie = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, pos);
+		zombie.setItemSlot(EquipmentSlot.CHEST, seaArmor ? withAlloy(Items.IRON_CHESTPLATE, Alloy.SEA) : ItemStack.EMPTY);
+		zombie.addEffect(new MobEffectInstance(Metallurgy.GOLDFISH_SPEED, 200));
+		return zombie;
+	}
+
+	private static boolean hasGoldfishSpeed(Zombie zombie) {
+		return zombie.getAttribute(Attributes.MOVEMENT_SPEED).hasModifier(QualityOfLife.id("alloy/sea_goldfish"));
 	}
 
 	@GameTest

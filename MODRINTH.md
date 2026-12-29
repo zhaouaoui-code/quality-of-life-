@@ -48,6 +48,9 @@ Craft a heart of the sea with **a trident, a sponge and a glow ink sac**, then c
 copper, iron, gold, diamond, netherite or turtle armor. On a chestplate, or any two other pieces, it
 gives you Water Breathing, lets you sink fast, walk normally on the sea floor and swim faster.
 
+Craft any fish with a gold nugget for a **goldfish**. With the sea armor on, eating one makes you even
+faster underwater for a minute.
+
 ### Liquid Aether
 
 Surround a totem of undying with **2 diamonds, 2 nether wart and 2 Instant Health potions**
@@ -71,4 +74,4 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 - A fireproof alloy can be crafted onto armor to give Fire Resistance.
 - Liquid Aether can be used to make armor that adds 2.5 hearts.
 - A leaping alloy can be crafted onto armor to give Jump Boost.
-- Creature of the Sea armor helps you breathe, sink, walk and swim underwater.
+- Creature of the Sea armor helps you breathe, sink, walk and swim underwater, and goldfish boost it.

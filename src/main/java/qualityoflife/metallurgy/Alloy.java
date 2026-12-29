@@ -74,6 +74,9 @@ public enum Alloy implements StringRepresentable, TooltipProvider {
 		private static final AttributeModifier SINKING = new AttributeModifier(QualityOfLife.id("alloy/sea_sinking"), 3.0,
 				AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
 
+		private static final AttributeModifier GOLDFISH_SPEED = new AttributeModifier(QualityOfLife.id("alloy/sea_goldfish"), 0.5,
+				AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+
 		@Override
 		protected void apply(LivingEntity wearer, boolean active) {
 			if (active) {
@@ -82,6 +85,8 @@ public enum Alloy implements StringRepresentable, TooltipProvider {
 
 			setModifier(wearer, Attributes.WATER_MOVEMENT_EFFICIENCY, WATER_SPEED, active);
 			setModifier(wearer, Attributes.GRAVITY, SINKING, active && isSinking(wearer));
+			setModifier(wearer, Attributes.MOVEMENT_SPEED, GOLDFISH_SPEED,
+					active && wearer.isInWater() && wearer.hasEffect(Metallurgy.GOLDFISH_SPEED));
 		}
 
 		// Holding jump swims up at the normal speed.

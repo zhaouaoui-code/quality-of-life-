@@ -52,6 +52,9 @@ With it on your **chestplate**, or on any **two other** pieces, you:
 - sink four times faster, unless you hold jump
 - walk underwater as fast as on land, and swim faster
 
+Craft **any fish** with a gold nugget to make a **goldfish**. Eating one gives you 1 minute of Goldfish
+Speed: 50% more speed for walking and swimming underwater, only while the sea armor is working.
+
 ### Liquid Aether
 
 1. Surround a **totem of undying** with 2 diamonds (left and right), 2 **Instant Health** potions
