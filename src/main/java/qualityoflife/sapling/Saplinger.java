@@ -226,8 +226,14 @@ public class Saplinger extends PathfinderMob {
 				&& !ground.is(Blocks.MAGMA_BLOCK) && !ground.is(Blocks.CACTUS) && !ground.is(BlockTags.CAMPFIRES)
 				&& level.noCollision(this, body)
 				&& BlockPos.betweenClosedStream(body.inflate(distance, 0.0, distance)).noneMatch(taken::contains)
-				&& level.clip(new ClipContext(position().add(0.0, 1.0, 0.0), new Vec3(pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5),
-						ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this)).getType() == HitResult.Type.MISS;
+				&& canSee(level, pos);
+	}
+
+	/** Looks just below the top of the block, because a ray above that passes over fences. */
+	private boolean canSee(ServerLevel level, BlockPos pos) {
+		Vec3 from = new Vec3(getX(), Math.floor(getY() + 0.5) + 0.9, getZ());
+		Vec3 to = new Vec3(pos.getX() + 0.5, pos.getY() + 0.9, pos.getZ() + 0.5);
+		return level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this)).getType() == HitResult.Type.MISS;
 	}
 
 	private void stepAside(ServerLevel level, BlockPos pos) {

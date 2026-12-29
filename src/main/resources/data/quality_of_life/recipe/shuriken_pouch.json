@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "fabric:type": "fabric:components",
+      "base": "#minecraft:bundles",
+      "components": {
+        "minecraft:bundle_contents": []
+      }
+    },
+    "N": "minecraft:iron_nugget"
+  },
+  "pattern": [
+    "NNN",
+    "NBN",
+    "NNN"
+  ],
+  "result": {
+    "id": "quality_of_life:shuriken_pouch"
+  }
+}

@@ -11,6 +11,7 @@
 			"qualityoflife.test.MushroomTest",
 			"qualityoflife.test.ObsidianTest",
 			"qualityoflife.test.SaplingerTest",
+			"qualityoflife.test.ShurikenPouchTest",
 			"qualityoflife.test.VillagerBucketTest"
 		],
 		"fabric-client-gametest": [

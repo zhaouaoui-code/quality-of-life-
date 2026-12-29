@@ -2,16 +2,23 @@ package qualityoflife.obsidian;
 
 import java.util.function.Function;
 
+import com.mojang.serialization.Codec;
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.core.Registry;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.SwingAnimationType;
 import net.minecraft.world.item.component.SwingAnimation;
@@ -30,7 +37,13 @@ public final class Obsidian {
 	public static final Item CHIPPER = registerItem("obsidian_chipper", ObsidianChipperItem::new, new Item.Properties()
 			.durability(CHIPPER_USES).repairable(Items.IRON_INGOT)
 			.component(DataComponents.INTERACT_ANIMATION, new SwingAnimation(SwingAnimationType.STAB, ObsidianChipperItem.CHIP_TICKS)));
-	public static final Item SHURIKEN = registerItem("obsidian_shuriken", ObsidianShurikenItem::new, new Item.Properties());
+	public static final Item SHURIKEN = registerItem("obsidian_shuriken", ObsidianShurikenItem::new, new Item.Properties().stacksTo(3));
+	/** How many shuriken are in a pouch. An empty one does not have it. */
+	public static final DataComponentType<Integer> POUCH_SHURIKEN = Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, QualityOfLife.id("shuriken"),
+			DataComponentType.<Integer>builder().persistent(Codec.intRange(1, ShurikenPouchItem.CAPACITY))
+					.networkSynchronized(ByteBufCodecs.VAR_INT).ignoreSwapAnimation().build());
+	/** As easy to enchant as a bow. */
+	public static final Item SHURIKEN_POUCH = registerItem("shuriken_pouch", ShurikenPouchItem::new, new Item.Properties().stacksTo(1).enchantable(1));
 	public static final EntityType<ObsidianShuriken> THROWN_SHURIKEN = registerShuriken();
 
 	private Obsidian() {
@@ -39,7 +52,17 @@ public final class Obsidian {
 	public static void initialize() {
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(tab -> tab.accept(CHIPPER));
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.INGREDIENTS).register(tab -> tab.accept(CHIP));
-		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.COMBAT).register(tab -> tab.accept(SHURIKEN));
+		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.COMBAT).register(tab -> {
+			tab.accept(SHURIKEN);
+			tab.accept(SHURIKEN_POUCH);
+		});
+		// Between two chips the click would go to the other hand, raising a shield or placing a torch.
+		UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
+			ItemStack stack = player.getItemInHand(hand);
+			boolean waits = hand == InteractionHand.MAIN_HAND && stack.is(CHIPPER) && player.getCooldowns().isOnCooldown(stack)
+					&& ChippedObsidianBlock.chipsTaken(level.getBlockState(hit.getBlockPos())) >= 0;
+			return waits ? InteractionResult.FAIL : InteractionResult.PASS;
+		});
 	}
 
 	private static Item registerItem(String name, Function<Item.Properties, Item> factory, Item.Properties properties) {

@@ -1,22 +1,44 @@
 package qualityoflife.obsidian;
 
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
-/** A thrown shuriken. It sticks in blocks and can be picked up again, like an arrow. */
+/** A thrown shuriken. One in four shatters on impact, and the others can be picked up again. */
 public class ObsidianShuriken extends AbstractArrow {
 	/** An arrow from a fully drawn bow does 6, and a shuriken two more: four hearts. */
 	public static final int DAMAGE = 8;
+	/** One in this many shatters. */
+	private static final int SHATTER_CHANCE = 4;
+	/** Blocks per tick of an arrow from a fully drawn bow. */
+	private static final double ARROW_SPEED = 3.0;
 	/** Degrees per tick. */
 	private static final float SPIN = 50.0F;
 
+	private static final EntityDataAccessor<Boolean> GLEAMS = SynchedEntityData.defineId(ObsidianShuriken.class, EntityDataSerializers.BOOLEAN);
+
+	/** Set once it has hit something, so one that drops off a mob or out of a wall hurts nobody. */
+	private boolean spent;
+	private boolean striking;
 	private float spin;
 	private float oldSpin;
 
@@ -24,8 +46,29 @@ public class ObsidianShuriken extends AbstractArrow {
 		super(type, level);
 	}
 
-	public ObsidianShuriken(Level level, LivingEntity owner, ItemStack stack) {
-		super(Obsidian.THROWN_SHURIKEN, owner, level, stack.copyWithCount(1), null);
+	/**
+	 * Creates one that is about to be thrown.
+	 *
+	 * @param pouch where it comes from, whose enchantments it gets
+	 */
+	public ObsidianShuriken(Level level, LivingEntity owner, ItemStack stack, @Nullable ItemStack pouch) {
+		super(Obsidian.THROWN_SHURIKEN, owner, level, stack.copyWithCount(1), pouch);
+		takeGleamFrom(pouch);
+	}
+
+	private void takeGleamFrom(@Nullable ItemStack pouch) {
+		this.entityData.set(GLEAMS, pouch != null && pouch.hasFoil());
+	}
+
+	/** Whether it shimmers, because it was thrown from an enchanted pouch. */
+	public boolean gleams() {
+		return this.entityData.get(GLEAMS);
+	}
+
+	@Override
+	protected void defineSynchedData(SynchedEntityData.Builder data) {
+		super.defineSynchedData(data);
+		data.define(GLEAMS, false);
 	}
 
 	@Override
@@ -49,15 +92,66 @@ public class ObsidianShuriken extends AbstractArrow {
 
 	@Override
 	protected void onHitEntity(EntityHitResult hit) {
-		// Arrows do more damage the faster they fly, rounded up. This makes it the same at every speed.
-		setBaseDamage((DAMAGE - 0.5) / Math.max(getDeltaMovement().length(), 0.01));
-		int arrows = hit.getEntity() instanceof LivingEntity living ? living.getArrowCount() : 0;
-		super.onHitEntity(hit);
-
-		// It breaks on whoever it hits, so no arrow stays stuck in them.
-		if (hit.getEntity() instanceof LivingEntity living) {
-			living.setArrowCount(arrows);
+		if (this.spent) {
+			return;
 		}
+
+		// Arrows do more damage the faster they fly, rounded up. A shuriken always counts as fast as an arrow from a
+		// fully drawn bow, so it does the same at every distance, and Power adds as much as it does to a bow.
+		Vec3 movement = getDeltaMovement();
+		setDeltaMovement(movement.normalize().scale(ARROW_SPEED));
+		setBaseDamage((DAMAGE - 0.1) / ARROW_SPEED);
+		this.striking = true;
+		super.onHitEntity(hit);
+		this.striking = false;
+		// It drops at their feet.
+		setDeltaMovement(movement.multiply(-0.02, -0.2, -0.02));
+		impact();
+	}
+
+	/** Arrows vanish into whoever they hit unless they pierce, and a shuriken should stay. */
+	@Override
+	public byte getPierceLevel() {
+		return this.striking ? 1 : super.getPierceLevel();
+	}
+
+	@Override
+	protected void onHitBlock(BlockHitResult hit) {
+		super.onHitBlock(hit);
+		impact();
+	}
+
+	/** Shatters or not, once per throw. */
+	private void impact() {
+		if (this.spent) {
+			return;
+		}
+
+		this.spent = true;
+
+		if (!isRemoved() && level() instanceof ServerLevel level && this.random.nextInt(SHATTER_CHANCE) == 0) {
+			level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.OBSIDIAN.defaultBlockState()), getX(), getY(0.5), getZ(), 24, 0.15, 0.15, 0.15, 0.1);
+			level.playSound(null, getX(), getY(), getZ(), SoundEvents.GLASS_BREAK, getSoundSource(), 0.8F, 1.2F + this.random.nextFloat() * 0.3F);
+			discard();
+		}
+	}
+
+	@Override
+	protected boolean canHitEntity(Entity entity) {
+		return !this.spent && super.canHitEntity(entity);
+	}
+
+	@Override
+	protected void addAdditionalSaveData(ValueOutput output) {
+		super.addAdditionalSaveData(output);
+		output.putBoolean("spent", this.spent);
+	}
+
+	@Override
+	protected void readAdditionalSaveData(ValueInput input) {
+		super.readAdditionalSaveData(input);
+		this.spent = input.getBooleanOr("spent", false);
+		takeGleamFrom(getWeaponItem());
 	}
 
 	@Override

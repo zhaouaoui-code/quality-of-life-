@@ -12,6 +12,7 @@ import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import org.jspecify.annotations.Nullable;
 
 public class ObsidianShurikenItem extends Item {
 	private static final float SPEED = 2.5F;
@@ -25,20 +26,31 @@ public class ObsidianShurikenItem extends Item {
 	@Override
 	public InteractionResult use(Level level, Player player, InteractionHand hand) {
 		ItemStack stack = player.getItemInHand(hand);
+		throwOne(level, player, stack, stack, null);
+		stack.consume(1, player);
+		return InteractionResult.SUCCESS;
+	}
+
+	/**
+	 * Throws a shuriken with the item in the player's hand.
+	 *
+	 * @param pouch where it comes from, whose enchantments it gets
+	 */
+	static void throwOne(Level level, Player player, ItemStack held, ItemStack shuriken, @Nullable ItemStack pouch) {
 		level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.TRIDENT_THROW, SoundSource.PLAYERS,
 				0.5F, 1.5F + level.getRandom().nextFloat() * 0.3F);
 
 		if (level instanceof ServerLevel serverLevel) {
-			ObsidianShuriken shuriken = Projectile.spawnProjectileFromRotation(ObsidianShuriken::new, serverLevel, stack, player, 0.0F, SPEED, 0.5F);
+			ObsidianShuriken thrown = Projectile.spawnProjectileFromRotation((world, owner, stack) -> new ObsidianShuriken(world, owner, stack, pouch),
+					serverLevel, shuriken, player, 0.0F, SPEED, 0.5F);
 
 			if (player.hasInfiniteMaterials()) {
-				shuriken.pickup = AbstractArrow.Pickup.CREATIVE_ONLY;
+				thrown.pickup = AbstractArrow.Pickup.CREATIVE_ONLY;
 			}
 		}
 
-		player.awardStat(Stats.ITEM_USED.get(this));
-		player.getCooldowns().addCooldown(stack, COOLDOWN);
-		stack.consume(1, player);
-		return InteractionResult.SUCCESS;
+		player.awardStat(Stats.ITEM_USED.get(held.getItem()));
+		// A little shorter on the server, so a delayed message doesn't make it ignore the next throw.
+		player.getCooldowns().addCooldown(held, level.isClientSide() ? COOLDOWN : COOLDOWN - 2);
 	}
 }

@@ -76,6 +76,9 @@
   "item.quality_of_life.obsidian_chipper": "Obsidian Chipper",
   "item.quality_of_life.obsidian_chip": "Obsidian Chip",
   "item.quality_of_life.obsidian_shuriken": "Obsidian Shuriken",
+  "item.quality_of_life.shuriken_pouch": "Shuriken Pouch",
+  "item.quality_of_life.shuriken_pouch.fullness": "%s/%s shuriken",
+  "item.quality_of_life.shuriken_pouch.empty": "The pouch is empty",
   "block.quality_of_life.chipped_obsidian": "Chipped Obsidian",
   "entity.quality_of_life.obsidian_shuriken": "Obsidian Shuriken"
 }

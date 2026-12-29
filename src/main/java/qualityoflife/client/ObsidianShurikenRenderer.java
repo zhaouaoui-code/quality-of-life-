@@ -10,8 +10,10 @@ import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
 
 import qualityoflife.obsidian.ObsidianShuriken;
 
@@ -36,7 +38,14 @@ public class ObsidianShurikenRenderer extends EntityRenderer<ObsidianShuriken, O
 	@Override
 	public void extractRenderState(ObsidianShuriken shuriken, State state, float partialTick) {
 		super.extractRenderState(shuriken, state, partialTick);
-		this.itemModels.updateForNonLiving(state.item, shuriken.getPickupItemStackOrigin(), ItemDisplayContext.NONE, shuriken);
+		ItemStack stack = shuriken.getPickupItemStackOrigin();
+
+		if (shuriken.gleams()) {
+			stack = stack.copy();
+			stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+		}
+
+		this.itemModels.updateForNonLiving(state.item, stack, ItemDisplayContext.NONE, shuriken);
 		state.yRot = shuriken.getYRot(partialTick);
 		state.xRot = shuriken.getXRot(partialTick);
 		state.spin = shuriken.getSpin(partialTick);

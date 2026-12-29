@@ -41,7 +41,8 @@ public class ObsidianChipperItem extends Item {
 		ItemStack stack = context.getItemInHand();
 
 		if (player != null) {
-			player.getCooldowns().addCooldown(stack, CHIP_TICKS);
+			// A little shorter on the server, so a delayed message doesn't make it ignore the next chip.
+			player.getCooldowns().addCooldown(stack, context.getLevel().isClientSide() ? CHIP_TICKS : CHIP_TICKS - 2);
 		}
 
 		if (context.getLevel() instanceof ServerLevel level) {

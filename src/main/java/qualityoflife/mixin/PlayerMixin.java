@@ -7,6 +7,7 @@ import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Abilities;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -22,6 +23,9 @@ import qualityoflife.metallurgy.SeabedWalker;
 abstract class PlayerMixin extends LivingEntity implements SeabedWalker {
 	@Unique
 	private boolean qualityOfLife$onSeabed;
+	/** How many more ticks the server remembers a tap on the jump key, of which it may only see the end. */
+	@Unique
+	private int qualityOfLife$jumpTicks;
 
 	private PlayerMixin(EntityType<? extends LivingEntity> type, Level level) {
 		super(type, level);
@@ -52,10 +56,14 @@ abstract class PlayerMixin extends LivingEntity implements SeabedWalker {
 		if (!isInWater() || isPassenger() || getAbilities().flying) {
 			this.qualityOfLife$onSeabed = false;
 		} else if (onGround()) {
-			// Keep swimming through gaps too low to stand in.
-			this.qualityOfLife$onSeabed = canPlayerFitWithinBlocksAndEntitiesWhen(Pose.STANDING);
+			// Keep swimming through gaps too low to stand in, and into them.
+			this.qualityOfLife$onSeabed = canPlayerFitWithinBlocksAndEntitiesWhen(Pose.STANDING) && !qualityOfLife$isLowGapAhead();
 		} else if (qualityOfLife$isHoldingJump()) {
 			this.qualityOfLife$onSeabed = false;
+		}
+
+		if (this.qualityOfLife$jumpTicks > 0) {
+			this.qualityOfLife$jumpTicks--;
 		}
 
 		if (this.qualityOfLife$onSeabed) {
@@ -66,11 +74,27 @@ abstract class PlayerMixin extends LivingEntity implements SeabedWalker {
 
 	@Unique
 	private boolean qualityOfLife$isHoldingJump() {
-		return (Object) this instanceof ServerPlayer player ? player.getLastClientInput().jump() : isJumping();
+		return (Object) this instanceof ServerPlayer player ? this.qualityOfLife$jumpTicks > 0 || player.getLastClientInput().jump() : isJumping();
+	}
+
+	@Unique
+	private boolean qualityOfLife$isLowGapAhead() {
+		Vec3 ahead = position().add(Vec3.directionFromRotation(0.0F, getYRot()));
+		return qualityOfLife$fitsAt(ahead, Pose.SWIMMING) && !qualityOfLife$fitsAt(ahead, Pose.STANDING);
+	}
+
+	@Unique
+	private boolean qualityOfLife$fitsAt(Vec3 pos, Pose pose) {
+		return level().noCollision(this, getDimensions(pose).makeBoundingBox(pos).deflate(1.0E-7));
 	}
 
 	@Override
 	public boolean qualityOfLife$isOnSeabed() {
 		return this.qualityOfLife$onSeabed;
+	}
+
+	@Override
+	public void qualityOfLife$noticeJump() {
+		this.qualityOfLife$jumpTicks = 2;
 	}
 }

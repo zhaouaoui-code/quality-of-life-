@@ -11,10 +11,13 @@ import java.util.Map;
 import java.util.Queue;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
@@ -23,6 +26,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SnowLayerBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import org.jspecify.annotations.Nullable;
@@ -74,6 +79,8 @@ public final class GrowingPlant {
 				}
 			}
 		});
+		// Whoever leaves the game comes back to the same spot, so nothing may close around it.
+		ServerPlayConnectionEvents.DISCONNECT.register((connection, server) -> GROWING.forEach(plant -> plant.leaveRoomFor(connection.getPlayer())));
 		// Leaving the world finishes every plant, so none is saved half grown.
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> finishAll());
 	}
@@ -216,13 +223,30 @@ public final class GrowingPlant {
 		return true;
 	}
 
-	/** Air, leaves, water and the weak plants that saplings push aside in vanilla. */
+	/** Air, leaves, water, thin snow and the weak plants that saplings push aside in vanilla. */
 	public static boolean canReplace(BlockState state) {
-		return state.isAir() || state.is(BlockTags.REPLACEABLE_BY_TREES) || state.canBeReplaced() && state.getFluidState().isEmpty();
+		return state.isAir() || state.is(BlockTags.REPLACEABLE_BY_TREES) || state.is(Blocks.RED_SHRUB)
+				|| state.is(Blocks.SNOW) && state.getValue(SnowLayerBlock.LAYERS) == 1;
 	}
 
-	/** Lets vines without a leaf to hang from disappear, and leaves notice how far they are from a log. */
+	/** Leaves out the blocks that would suffocate this player. */
+	private void leaveRoomFor(Player player) {
+		if (player.level() == this.level) {
+			AABB body = player.getBoundingBox().inflate(ELBOW_ROOM);
+			Predicate<Growth> closes = growth -> growth.after.isSuffocating(this.level, growth.pos) && body.intersects(new AABB(growth.pos));
+			this.waiting.removeIf(closes);
+			this.upcoming.removeIf(block -> closes.test(block.growth));
+		}
+	}
+
+	/**
+	 * Lets vines without a leaf to hang from disappear, and leaves notice how far they are from a log. Weak plants
+	 * next to the new ones notice them too, so no half of a tall fern stays behind.
+	 */
 	private void tidy() {
+		Set<BlockPos> planned = new HashSet<>();
+		this.plan.forEach(growth -> planned.add(growth.pos));
+
 		for (Growth growth : this.plan) {
 			BlockState now = this.level.getBlockState(growth.pos);
 
@@ -231,6 +255,15 @@ public final class GrowingPlant {
 
 				if (updated != now) {
 					this.level.setBlock(growth.pos, updated, Block.UPDATE_CLIENTS);
+				}
+			}
+
+			for (Direction direction : Direction.values()) {
+				BlockPos near = growth.pos.relative(direction);
+				BlockState weak = this.level.getBlockState(near);
+
+				if (!weak.isAir() && canReplace(weak) && planned.add(near)) {
+					Block.updateOrDestroy(weak, Block.updateFromNeighbourShapes(weak, this.level, near), this.level, near, Block.UPDATE_ALL);
 				}
 			}
 		}
