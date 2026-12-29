@@ -44,11 +44,17 @@ public enum Alloy implements StringRepresentable, TooltipProvider {
 		}
 	},
 	LEAPING("leaping") {
+		// Jump Boost alone reaches 1.84 blocks. This makes it 2.1, just enough to land on something two blocks high.
+		private static final AttributeModifier BONUS = new AttributeModifier(QualityOfLife.id("alloy/leaping"), 0.04,
+				AttributeModifier.Operation.ADD_VALUE);
+
 		@Override
 		protected void apply(LivingEntity wearer, boolean active) {
 			if (active) {
 				keepEffect(wearer, MobEffects.JUMP_BOOST);
 			}
+
+			setModifier(wearer, Attributes.JUMP_STRENGTH, BONUS, active);
 		}
 	},
 	AETHER("aether") {

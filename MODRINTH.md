@@ -11,8 +11,8 @@
 | Categories | Equipment, Mobs, Adventure |
 | License | MIT |
 | Icon | `src/main/resources/assets/quality_of_life/icon.png` |
-| Version | 1.0.0, release |
-| File | `build/libs/armors-mushrooms-and-conveniences-1.0.0.jar` (not the `-sources` jar) |
+| Version | 1.1.0, release |
+| File | `build/libs/armors-mushrooms-and-conveniences-1.1.0.jar` (not the `-sources` jar) |
 | Dependencies | Fabric API (required) |
 
 ## Description
@@ -57,14 +57,16 @@ copper, iron, gold, diamond, netherite or turtle armor. A fireproof chestplate, 
 
 ### Leaping alloy
 
-Put a golden apple between **2 emeralds**, then craft the result with copper, iron, gold, diamond,
-netherite or turtle armor. A leaping chestplate, or any two other leaping pieces, gives you Jump Boost.
+Surround a golden apple with **2 emeralds and 2 obsidian**, then craft the result with copper, iron, gold, diamond,
+netherite or turtle armor. A leaping chestplate, or any two other leaping pieces, lets you
+jump onto things two blocks high.
 
 ### Creature of the Sea
 
 Craft a heart of the sea with **a trident, a sponge, a glow ink sac and a goldfish**, then craft the Sea Stone with
 copper, iron, gold, diamond, netherite or turtle armor. On a chestplate, or any two other pieces, it
-gives you Water Breathing, lets you sink fast, walk normally on the sea floor and swim faster.
+gives you Water Breathing, lets you sink fast, walk and sprint on the sea floor like on land, and
+swim faster. Jump while sprinting to start swimming.
 
 Craft any fish with a gold nugget for a **goldfish**. With the sea armor on, eating one makes you even
 faster underwater for a minute.
@@ -84,6 +86,12 @@ every armor trim works on it. Chainmail
 and leather cannot take alloys.
 
 Requires Fabric API. In multiplayer, the server and every player need the mod.
+
+## Changelog for 1.1.0
+
+- Leaping armor now jumps just over two blocks high.
+- The Leaping Emerald now also needs 2 obsidian.
+- Creature of the Sea armor lets you sprint on the sea floor.
 
 ## Changelog for 1.0.0
 

@@ -348,7 +348,14 @@ public class MetallurgyTest {
 	@GameTest
 	public void craftsLeapingEmerald(GameTestHelper helper) {
 		ItemStack emerald = new ItemStack(Items.EMERALD);
-		helper.assertTrue(craft(helper, emerald, new ItemStack(Items.GOLDEN_APPLE), emerald).is(Metallurgy.LEAPING_EMERALD), "Leaping emerald should craft");
+		ItemStack apple = new ItemStack(Items.GOLDEN_APPLE);
+		ItemStack obsidian = new ItemStack(Items.OBSIDIAN);
+		CraftingInput input = CraftingInput.of(3, 3, List.of(
+				ItemStack.EMPTY, obsidian, ItemStack.EMPTY,
+				emerald, apple, emerald,
+				ItemStack.EMPTY, obsidian, ItemStack.EMPTY));
+		helper.assertTrue(craft(helper, input).is(Metallurgy.LEAPING_EMERALD), "Leaping emerald should craft");
+		helper.assertTrue(craft(helper, emerald, apple, emerald).isEmpty(), "Leaping emerald should need obsidian");
 		helper.succeed();
 	}
 

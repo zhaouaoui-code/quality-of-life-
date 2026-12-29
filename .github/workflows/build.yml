@@ -63,3 +63,19 @@ jobs:
             convert "$f" -quality 85 /tmp/s.jpg
             base64 -w 3000 /tmp/s.jpg | sed "s|^|IMG $(basename "$f" .png) |"
           done
+
+  lookup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: 'microsoft'
+      - run: |
+          chmod +x ./gradlew && ./gradlew help dependencies --configuration compileClasspath > /dev/null || true
+          jar=$(find ~/.gradle .gradle -name 'minecraft*merged*.jar' ! -name '*sources*' | head -1); echo "$jar"
+          for c in world.entity.LivingEntity world.entity.player.Player world.entity.Entity client.player.LocalPlayer client.player.RemotePlayer; do
+            javap -p -c -cp "$jar" "net.minecraft.$c" | awk '/^  [a-z].*\(/{on=($0 ~ /(updateSwimming|getFluidFallingAdjustedMovement|travelInWater|isInShallowWater|isSprintingPossible|canStartSprinting|shouldStop|updatePlayerPose|isSwimming|aiStep|isUnderWater)\(/)} on' | sed "s|^|SIG $c |"
+          done

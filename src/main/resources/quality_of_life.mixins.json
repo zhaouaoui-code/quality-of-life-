@@ -3,8 +3,11 @@
 	"package": "qualityoflife.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"mixins": [
+		"EntityMixin",
 		"HoglinSpecificSensorMixin",
 		"ItemStackMixin",
+		"LivingEntityMixin",
+		"PlayerMixin",
 		"SmithingTransformRecipeMixin"
 	],
 	"injectors": {

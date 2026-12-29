@@ -10,6 +10,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
+import net.minecraft.client.CameraType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -26,6 +27,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.monster.hoglin.Hoglin;
 import net.minecraft.world.entity.npc.villager.Villager;
@@ -114,6 +116,11 @@ public class PlaythroughTest implements FabricClientGameTest {
 			step("fireproof in lava", this::fireproofLava);
 			step("aether hearts", this::aetherHearts);
 			step("sea armor", this::seaArmor);
+			step("sprinting on the seabed", this::sprintOnSeabed);
+			step("sprinting off a ledge", this::sprintOffLedge);
+			step("sprinting ashore", this::sprintAshore);
+			step("swimming through a low gap", this::swimThroughGap);
+			step("sprinting underwater without sea armor", this::swimWithoutSeaArmor);
 		}
 
 		if (!this.failures.isEmpty()) {
@@ -569,7 +576,26 @@ public class PlaythroughTest implements FabricClientGameTest {
 		double normal = jumpHeight();
 		wear("iron", "leaping");
 		double leaping = jumpHeight();
-		check(leaping > normal + 0.3, "Leaping jumped " + leaping + ", normal " + normal);
+		System.out.println("PLAYTHROUGH measured: jump " + leaping + ", normal " + normal);
+		check(leaping > 2.02 && leaping < 2.25, "Leaping jumped " + leaping + ", normal " + normal);
+		check(landsOnWall(2), "Leaping should reach the top of a wall two blocks high");
+		check(!landsOnWall(3), "Leaping should not reach the top of a wall three blocks high");
+		wear("iron", null);
+		check(!landsOnWall(2), "Two blocks should be too high without leaping armor");
+	}
+
+	private boolean landsOnWall(int height) {
+		command("fill -3 " + FLOOR + " 2 3 " + (FLOOR + 4) + " 5 air");
+		command("fill -3 " + FLOOR + " 2 3 " + (FLOOR + height - 1) + " 5 stone");
+		placePlayer(0.5, 1.2, 0.0F, 0.0F);
+		context.getInput().holdKey(options -> options.keyUp);
+		context.waitTicks(3);
+		context.getInput().holdKeyFor(options -> options.keyJump, 3);
+		context.waitTicks(14);
+		context.getInput().releaseKey(options -> options.keyUp);
+		context.waitTicks(3);
+		double y = context.computeOnClient(client -> client.player.getY());
+		return Math.abs(y - FLOOR - height) < 0.01;
 	}
 
 	private double jumpHeight() {
@@ -628,6 +654,150 @@ public class PlaythroughTest implements FabricClientGameTest {
 		double goldfishWalk = walkDistance(-12.0, 40);
 		check(goldfishWalk > seaWalk * 1.2, "Goldfish walked " + goldfishWalk + ", sea armor alone " + seaWalk);
 		server(level -> player().removeAllEffects());
+	}
+
+	private void sprintOnSeabed() {
+		arena(Blocks.SMOOTH_STONE);
+		wear("iron", "sea");
+		double land = sprintDistance(-12.0, 40);
+		pool();
+		double walk = walkDistance(-12.0, 40);
+		double sprint = sprintDistance(-12.0, 40);
+		System.out.println("PLAYTHROUGH measured: seabed sprint " + sprint + ", walk " + walk + ", land sprint " + land);
+		check(sprint > walk * 1.2, "Sprinted " + sprint + " underwater, walked " + walk);
+		check(Math.abs(sprint - land) < land * 0.08, "Sprinted " + sprint + " underwater, " + land + " on land");
+
+		// Stays on its feet the whole way.
+		startSprint(-12.0);
+
+		for (int i = 0; i < 30; i++) {
+			context.waitTick();
+			check(isRunning(), "Stopped running after " + i + " ticks: " + movement());
+		}
+
+		context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+		context.waitTick();
+		photographWithHud("sea-sprint");
+		context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
+		stopSprint();
+
+		// Jumping off the bottom starts a swim, and touching the bottom ends it.
+		startSprint(-12.0);
+		context.waitTicks(5);
+		context.getInput().holdKeyFor(options -> options.keyJump, 12);
+		context.waitTicks(3);
+		check(isSwimmingOnBothSides(), "Jumping should start a swim: " + movement());
+		context.getInput().lookAt(0.0F, 60.0F);
+		context.waitTicks(20);
+		check(isRunning(), "Touching the bottom should end the swim: " + movement());
+		stopSprint();
+	}
+
+	private void sprintOffLedge() {
+		arena(Blocks.SMOOTH_STONE);
+		wear("iron", "sea");
+		pool();
+		command("fill -3 " + FLOOR + " -13 3 " + FLOOR + " -8 stone");
+		server(level -> player().teleportTo(0.5, FLOOR + 1.0, -12.0));
+		context.getInput().lookAt(0.0F, 0.0F);
+		context.waitTicks(10);
+		context.getInput().holdKey(options -> options.keySprint);
+		context.getInput().holdKey(options -> options.keyUp);
+		context.waitTicks(4);
+
+		for (int i = 0; i < 45; i++) {
+			context.waitTick();
+			check(!context.computeOnClient(client -> client.player.isSwimming()), "Started swimming after " + i + " ticks: " + movement());
+		}
+
+		check(isRunning() && context.computeOnClient(client -> client.player.getY()) < FLOOR + 0.1, "Should be back on the bottom: " + movement());
+		stopSprint();
+	}
+
+	private void sprintAshore() {
+		arena(Blocks.SMOOTH_STONE);
+		wear("iron", "sea");
+		command("fill -4 " + FLOOR + " -14 4 " + (FLOOR + 1) + " 14 glass");
+		command("fill -3 " + FLOOR + " -13 3 " + FLOOR + " 13 water");
+		startSprint(-12.0);
+
+		for (int i = 0; i < 25; i++) {
+			context.waitTick();
+			check(isRunning(), "Stopped running in shallow water after " + i + " ticks: " + movement());
+		}
+
+		stopSprint();
+	}
+
+	private void swimThroughGap() {
+		arena(Blocks.SMOOTH_STONE);
+		wear("iron", "sea");
+		pool();
+		command("fill -3 " + (FLOOR + 1) + " -6 3 " + (FLOOR + 4) + " 6 glass");
+		server(level -> player().teleportTo(0.5, FLOOR + 0.2, -4.0));
+		context.getInput().lookAt(0.0F, 0.0F);
+		context.waitTicks(5);
+		context.getInput().holdKey(options -> options.keySprint);
+		context.getInput().holdKey(options -> options.keyUp);
+		context.waitTicks(15);
+		check(isSwimmingOnBothSides(), "Should swim where it is too low to stand: " + movement());
+		stopSprint();
+	}
+
+	private void swimWithoutSeaArmor() {
+		arena(Blocks.SMOOTH_STONE);
+		wear("iron", null);
+		pool();
+		startSprint(-12.0);
+		context.waitTicks(10);
+		check(isSwimmingOnBothSides(), "Sprinting underwater should still be swimming: " + movement());
+		stopSprint();
+	}
+
+	private void pool() {
+		command("fill -4 " + FLOOR + " -14 4 " + (FLOOR + 11) + " 14 glass");
+		command("fill -3 " + FLOOR + " -13 3 " + (FLOOR + 10) + " 13 water");
+		context.waitTicks(10);
+	}
+
+	private void startSprint(double startZ) {
+		placePlayer(0.5, startZ, 0.0F, 0.0F);
+		context.waitTicks(10);
+		context.getInput().holdKey(options -> options.keySprint);
+		context.getInput().holdKey(options -> options.keyUp);
+		context.waitTicks(4);
+	}
+
+	private void stopSprint() {
+		context.getInput().releaseKey(options -> options.keyUp);
+		context.getInput().releaseKey(options -> options.keySprint);
+		context.waitTicks(10);
+	}
+
+	private double sprintDistance(double startZ, int ticks) {
+		placePlayer(0.5, startZ, 0.0F, 0.0F);
+		context.waitTicks(10);
+		double start = context.computeOnClient(client -> client.player.getZ());
+		context.getInput().holdKey(options -> options.keySprint);
+		context.getInput().holdKeyFor(options -> options.keyUp, ticks);
+		double distance = context.computeOnClient(client -> client.player.getZ()) - start;
+		stopSprint();
+		return distance;
+	}
+
+	private boolean isRunning() {
+		return context.computeOnClient(client -> client.player.isSprinting() && !client.player.isSwimming() && client.player.getPose() == Pose.STANDING)
+				&& onServer(level -> !player().isSwimming() && player().getPose() == Pose.STANDING);
+	}
+
+	private boolean isSwimmingOnBothSides() {
+		return context.computeOnClient(client -> client.player.isSwimming()) && onServer(level -> player().isSwimming());
+	}
+
+	private String movement() {
+		return context.computeOnClient(client -> "client sprinting " + client.player.isSprinting() + ", swimming " + client.player.isSwimming()
+				+ ", " + client.player.getPose() + ", on ground " + client.player.onGround() + ", at " + client.player.position())
+				+ onServer(level -> "; server sprinting " + player().isSprinting() + ", swimming " + player().isSwimming() + ", " + player().getPose());
 	}
 
 	private int sinkTicks() {

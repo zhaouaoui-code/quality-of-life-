@@ -3,10 +3,13 @@
   "category": "misc",
   "key": {
     "E": "minecraft:emerald",
-    "G": "minecraft:golden_apple"
+    "G": "minecraft:golden_apple",
+    "O": "minecraft:obsidian"
   },
   "pattern": [
-    "EGE"
+    " O ",
+    "EGE",
+    " O "
   ],
   "result": {
     "id": "quality_of_life:leaping_emerald"

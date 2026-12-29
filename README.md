@@ -35,11 +35,12 @@ pieces. It lasts up to 2 seconds after you take them off.
 
 ### Leaping alloy
 
-Put a **golden apple** between 2 emeralds (left and right) to make a Leaping Emerald.
+Surround a **golden apple** with 2 emeralds (left and right) and 2 obsidian (above and below) to make a
+Leaping Emerald.
 Craft it with a copper, iron, gold, diamond or netherite armor piece, or a turtle shell.
 
-You have Jump Boost while wearing a leaping **chestplate**, or any **two other** leaping pieces. It
-lasts up to 2 seconds after you take them off.
+You jump 2.1 blocks high, just enough to land on something two blocks high, while wearing a leaping
+**chestplate**, or any **two other** leaping pieces.
 
 ### Creature of the Sea
 
@@ -50,7 +51,8 @@ With it on your **chestplate**, or on any **two other** pieces, you:
 
 - have Water Breathing
 - sink four times faster, unless you hold jump
-- walk underwater as fast as on land, and swim faster
+- walk and sprint on the bottom as fast as on land, and swim faster. Jump off the bottom while sprinting
+  to start swimming
 
 Craft **any fish** with a gold nugget to make a **goldfish**. Eating one gives you 1 minute of Goldfish
 Speed: 50% more speed for walking and swimming underwater, only while the sea armor is working.
