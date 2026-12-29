@@ -8,9 +8,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.chicken.Chicken;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -87,7 +91,7 @@ public class MushroomTest {
 			helper.assertTrue(mushling.getMaxHealth() == chicken.getMaxHealth(), "Health differs from a chicken");
 			helper.assertTrue(mushling.getAttributeValue(Attributes.MOVEMENT_SPEED) == chicken.getAttributeValue(Attributes.MOVEMENT_SPEED), "Speed differs from a chicken");
 			mushling.kill(helper.getLevel());
-			helper.assertItemEntityCountIs(Mushrooms.SPORES.get(type), CENTER, 3.0, 1);
+			helper.assertTrue(helper.getEntities(EntityTypes.ITEM).stream().filter(item -> item.getItem().is(Mushrooms.SPORES.get(type))).count() == 1, "Should drop its spores");
 		}
 
 		helper.succeed();
@@ -135,6 +139,46 @@ public class MushroomTest {
 		helper.assertTrue(Math.abs(moved - 6.0) < 0.1, "Zombie moved " + moved);
 		helper.assertTrue(zombie.distanceTo(player) > 6.5F, "Zombie should move away from the thrower");
 		helper.assertTrue(player.position().equals(start), "The thrower should not move");
+		helper.succeed();
+	}
+
+	@GameTest
+	public void warpLeavesBossesAlone(GameTestHelper helper) {
+		fillFloor(helper, Blocks.STONE);
+
+		for (EntityType<? extends Mob> type : List.of(EntityTypes.WARDEN, EntityTypes.ELDER_GUARDIAN, EntityTypes.RAVAGER, EntityTypes.WITHER, EntityTypes.BREEZE)) {
+			Mob boss = helper.spawnWithNoFreeWill(type, CENTER);
+			Vec3 before = boss.position();
+			SporeEffects.burst(MushroomType.WARPED, helper.getLevel(), before, boss.blockPosition(), null);
+			helper.assertTrue(boss.position().equals(before), type + " should not be teleported");
+			boss.discard();
+		}
+
+		helper.assertTrue(EntityTypes.ENDER_DRAGON.builtInRegistryHolder().is(SporeEffects.WARP_IMMUNE), "The dragon should be immune");
+		helper.succeed();
+	}
+
+	@GameTest
+	public void aboutOneInTenDropsAWearableCap(GameTestHelper helper) {
+		helper.setBlock(CENTER.below(), Blocks.STONE);
+		ServerPlayer player = helper.makeMockServerPlayerInLevel();
+
+		for (MushroomType type : MushroomType.values()) {
+			int caps = 0;
+
+			for (int i = 0; i < 200; i++) {
+				helper.spawnWithNoFreeWill(Mushrooms.MUSHLINGS.get(type), CENTER).kill(helper.getLevel());
+
+				for (ItemEntity item : helper.getEntities(EntityTypes.ITEM)) {
+					caps += item.getItem().is(Mushrooms.CAPS.get(type)) ? 1 : 0;
+					item.discard();
+				}
+			}
+
+			helper.assertTrue(caps >= 4 && caps <= 45, caps + " caps from 200 mushlings of " + type);
+			helper.assertTrue(player.getEquipmentSlotForItem(new ItemStack(Mushrooms.CAPS.get(type))) == EquipmentSlot.HEAD, "Caps should go on the head");
+		}
+
 		helper.succeed();
 	}
 

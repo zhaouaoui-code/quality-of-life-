@@ -5,13 +5,17 @@ import java.util.function.Consumer;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.TagKey;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
@@ -28,10 +32,16 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
+import qualityoflife.QualityOfLife;
+
 /** What each spore ball does where it lands. */
 public final class SporeEffects {
+	/** Bosses and near-bosses, which warped spore balls cannot move. */
+	public static final TagKey<EntityType<?>> WARP_IMMUNE = TagKey.create(Registries.ENTITY_TYPE, QualityOfLife.id("warp_immune"));
+
 	private static final double WARP_REACH = 3.0;
 	private static final double WARP_DISTANCE = 6.0;
+	private static final int RING_POINTS = 24;
 	private static final int MAX_DROP = 24;
 	private static final int FIRE_RADIUS = 5;
 	private static final int PLANT_RADIUS = 4;
@@ -52,12 +62,30 @@ public final class SporeEffects {
 	}
 
 	public static void burst(MushroomType type, ServerLevel level, Vec3 center, BlockPos pos, @Nullable Entity thrower) {
+		splat(type, level, center);
+
 		switch (type) {
 			case WARPED -> warp(level, center, thrower);
 			case CRIMSON -> burn(level, dropToGround(level, pos), thrower);
 			case RED -> grow(level, dropToGround(level, pos), thrower);
 			case BROWN -> root(level, dropToGround(level, pos), thrower);
 		}
+	}
+
+	/** The ball bursting: a puff of spores in its color, a ring rolling outwards, and bits of mushroom. */
+	private static void splat(MushroomType type, ServerLevel level, Vec3 center) {
+		DustParticleOptions spores = new DustParticleOptions(type.sporeColor, 1.6F);
+		level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, type.block.defaultBlockState()), center.x, center.y + 0.2, center.z, 30, 0.2, 0.2, 0.2, 0.15);
+		level.sendParticles(spores, center.x, center.y + 0.4, center.z, 40, 0.4, 0.3, 0.4, 0.0);
+		level.sendParticles(ParticleTypes.POOF, center.x, center.y + 0.2, center.z, 8, 0.2, 0.1, 0.2, 0.05);
+
+		for (int i = 0; i < RING_POINTS; i++) {
+			double angle = Math.TAU * i / RING_POINTS;
+			level.sendParticles(spores, center.x + Math.cos(angle) * 1.3, center.y + 0.15, center.z + Math.sin(angle) * 1.3, 2, 0.05, 0.05, 0.05, 0.0);
+		}
+
+		level.playSound(null, center.x, center.y, center.z, SoundEvents.FUNGUS_BREAK, SoundSource.BLOCKS, 1.5F, 0.7F);
+		level.playSound(null, center.x, center.y, center.z, SoundEvents.PUFFER_FISH_BLOW_OUT, SoundSource.BLOCKS, 0.7F, 1.3F);
 	}
 
 	/** A ball can hit a wall, tree or flying mob, so find the ground below. */
@@ -82,7 +110,7 @@ public final class SporeEffects {
 		level.sendParticles(ParticleTypes.REVERSE_PORTAL, center.x, center.y + 0.5, center.z, 60, 1.0, 0.5, 1.0, 0.1);
 		AABB area = AABB.ofSize(center, WARP_REACH * 2, WARP_REACH * 2, WARP_REACH * 2);
 
-		for (Mob target : level.getEntitiesOfClass(Mob.class, area, mob -> mob.isAlive() && mob.getType() != EntityTypes.ENDER_DRAGON)) {
+		for (Mob target : level.getEntitiesOfClass(Mob.class, area, mob -> mob.isAlive() && !mob.getType().builtInRegistryHolder().is(WARP_IMMUNE))) {
 			Vec3 away = target.position().subtract(thrower == null ? center : thrower.position()).multiply(1.0, 0.0, 1.0);
 
 			if (away.lengthSqr() < 1.0E-4) {

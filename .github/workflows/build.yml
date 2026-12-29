@@ -23,6 +23,13 @@ jobs:
         run: chmod +x ./gradlew
       - name: build
         run: ./gradlew build
+      - name: print signatures
+        if: failure()
+        run: |
+          jar=$(find ~/.gradle .gradle -name 'minecraft*merged*.jar' ! -name '*sources*' | head -1); echo "$jar"
+          for c in world.level.material.PushReaction 'world.item.Item$Properties' world.item.SpawnEggItem client.renderer.entity.EntityRenderers client.renderer.entity.ThrownItemRenderer client.renderer.item.ItemStackRenderState client.renderer.item.ItemModelResolver world.entity.LivingEntity world.entity.player.Player world.entity.Mob world.entity.animal.Animal world.entity.AgeableMob world.entity.Entity world.level.block.SoundType 'world.level.block.state.BlockBehaviour$Properties' world.level.block.state.BlockBehaviour world.level.block.grower.TreeGrower world.entity.npc.villager.Villager world.level.EntityGetter server.level.ServerLevel server.level.ServerPlayer world.level.block.StemBlock world.level.block.CropBlock world.level.block.BaseFireBlock world.entity.ai.goal.TemptGoal client.renderer.entity.EntityRenderer client.renderer.entity.LivingEntityRenderer client.Options world.entity.player.Inventory world.item.component.CustomData world.level.storage.TagValueInput world.level.storage.TagValueOutput core.particles.DustParticleOptions core.particles.BlockParticleOption gametest.framework.GameTestHelper world.entity.ai.util.DefaultRandomPos world.entity.projectile.throwableitemprojectile.ThrowableItemProjectile world.entity.projectile.Projectile world.entity.decoration.ArmorStand world.level.block.LevelEvent client.renderer.entity.state.EntityRenderState world.level.pathfinder.Path world.level.Level world.entity.EntityEvent world.entity.EntityType world.level.block.VegetationBlock; do
+            javap -protected -cp "$jar" "net.minecraft.$c" 2>&1 | sed "s|^|SIG $c |"
+          done
       - name: capture build artifacts
         uses: actions/upload-artifact@v7
         with:

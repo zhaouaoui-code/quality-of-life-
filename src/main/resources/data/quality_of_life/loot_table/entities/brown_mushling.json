@@ -18,6 +18,19 @@
         }
       ],
       "rolls": 1
+    },
+    {
+      "condition": {
+        "type": "minecraft:random_chance",
+        "chance": 0.1
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "quality_of_life:brown_mushroom_cap"
+        }
+      ],
+      "rolls": 1
     }
   ],
   "random_sequence": "quality_of_life:entities/brown_mushling"

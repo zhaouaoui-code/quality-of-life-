@@ -44,5 +44,9 @@
   "entity.quality_of_life.crimson_mushling": "Crimson Mushling",
   "block.quality_of_life.slowing_roots": "Slowing Roots",
   "item.quality_of_life.villager_bucket": "Villager Bucket",
-  "item.quality_of_life.villager_bucket.profession": "%s Villager Bucket"
+  "item.quality_of_life.villager_bucket.profession": "%s Villager Bucket",
+  "item.quality_of_life.brown_mushroom_cap": "Brown Mushroom Cap",
+  "item.quality_of_life.red_mushroom_cap": "Red Mushroom Cap",
+  "item.quality_of_life.warped_mushroom_cap": "Warped Mushroom Cap",
+  "item.quality_of_life.crimson_mushroom_cap": "Crimson Mushroom Cap"
 }

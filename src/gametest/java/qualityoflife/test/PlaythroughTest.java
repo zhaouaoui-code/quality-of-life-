@@ -46,6 +46,7 @@ import qualityoflife.metallurgy.Metallurgy;
 import qualityoflife.mushroom.MushroomType;
 import qualityoflife.mushroom.Mushling;
 import qualityoflife.mushroom.Mushrooms;
+import qualityoflife.mushroom.SporeBall;
 import qualityoflife.villager.VillagerBucketItem;
 
 /** Plays every feature the way a player would, with real keys in a real client, and photographs it. */
@@ -82,6 +83,9 @@ public class PlaythroughTest implements FabricClientGameTest {
 
 			step("menus", this::photographMenus);
 			step("mushlings picture", this::photographMushlings);
+			step("mushling close-ups", this::photographCloseUps);
+			step("caps", this::photographCaps);
+			step("balls in flight", this::photographFlight);
 			step("mushling flees", this::mushlingFlees);
 			step("mushling follows beetroot", this::mushlingFollowsBeetroot);
 			step("mushlings breed", this::mushlingsBreed);
@@ -225,6 +229,67 @@ public class PlaythroughTest implements FabricClientGameTest {
 		});
 		placePlayer(0.0, 0.0, 0.0F, 25.0F);
 		photograph("mushlings");
+	}
+
+	private void photographCloseUps() {
+		for (MushroomType type : MushroomType.values()) {
+			arena(Blocks.GRASS_BLOCK);
+			server(level -> spawn(level, Mushrooms.MUSHLINGS.get(type), new Vec3(0.0, FLOOR, 1.5), 150.0F).setNoAi(true));
+			placePlayer(0.0, 0.0, 0.0F, 37.0F);
+			photograph("mushling-" + type.id());
+		}
+	}
+
+	private void photographCaps() {
+		arena(Blocks.GRASS_BLOCK);
+		server(level -> {
+			for (int i = 0; i < 4; i++) {
+				Mob zombie = spawn(level, EntityTypes.HUSK, new Vec3(-2.25 + i * 1.5, FLOOR, 4.0), 180.0F);
+				zombie.setNoAi(true);
+				zombie.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Mushrooms.CAPS.get(MushroomType.values()[i])));
+			}
+		});
+		placePlayer(0.0, 0.0, 0.0F, 8.0F);
+		photograph("caps");
+
+		// Put one on the way a player would: right click with it in hand, then look at yourself.
+		arena(Blocks.GRASS_BLOCK);
+		placePlayer(0.0, 0.0, 0.0F, 8.0F);
+		hold(new ItemStack(Mushrooms.CAPS.get(MushroomType.RED)));
+		use();
+		check(onServer(level -> player().getItemBySlot(EquipmentSlot.HEAD).is(Mushrooms.CAPS.get(MushroomType.RED))), "Right click did not put the cap on");
+		context.getInput().pressKey(options -> options.keyTogglePerspective);
+		context.getInput().pressKey(options -> options.keyTogglePerspective);
+		photograph("cap-worn");
+		context.getInput().pressKey(options -> options.keyTogglePerspective);
+	}
+
+	private void photographFlight() {
+		arena(Blocks.GRASS_BLOCK);
+		placePlayer(0.0, 0.0, 0.0F, 5.0F);
+		server(level -> {
+			for (int i = 0; i < 4; i++) {
+				ItemStack stack = new ItemStack(Mushrooms.SPORE_BALLS.get(MushroomType.values()[i]));
+				SporeBall ball = new SporeBall(level, player(), stack);
+				ball.setPos(-1.05 + i * 0.7, FLOOR + 1.5, 2.0);
+				ball.setNoGravity(true);
+				level.addFreshEntity(ball);
+			}
+		});
+		context.waitTicks(4);
+		photograph("balls-in-flight");
+
+		for (MushroomType type : MushroomType.values()) {
+			arena(Blocks.SMOOTH_STONE);
+			placePlayer(0.0, 0.0, 0.0F, 25.0F);
+			hold(new ItemStack(Mushrooms.SPORE_BALLS.get(type)));
+			use();
+			boolean flying = onServer(level -> !all(level, SporeBall.class).isEmpty());
+			check(flying, "No " + type + " ball was thrown");
+			waitUntil(level -> all(level, SporeBall.class).isEmpty(), 40, "The ball never landed");
+			context.waitTicks(2);
+			context.takeScreenshot(TestScreenshotOptions.of("impact-" + type.id()).disableCounterPrefix().withSize(1280, 720));
+		}
 	}
 
 	// Mushlings

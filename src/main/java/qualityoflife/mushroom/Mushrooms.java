@@ -16,6 +16,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.CreativeModeTabs;
@@ -24,8 +25,8 @@ import net.minecraft.world.item.SpawnEggItem;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LevelEvent;
+import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.PushReaction;
@@ -45,8 +46,10 @@ public final class Mushrooms {
 			registerItem(type.id() + "_spores", Item::new, new Item.Properties()));
 	public static final Map<MushroomType, Item> SPORE_BALLS = forEachType(type ->
 			registerItem(type.id() + "_spore_ball", properties -> new SporeBallItem(type, properties), new Item.Properties().stacksTo(16)));
+	public static final Map<MushroomType, Item> CAPS = forEachType(type ->
+			registerItem(type.id() + "_mushroom_cap", Item::new, new Item.Properties().stacksTo(1).equippable(EquipmentSlot.HEAD)));
 	public static final Map<MushroomType, Item> SPAWN_EGGS = forEachType(type ->
-			registerItem(type.id() + "_mushling_spawn_egg", SpawnEggItem::new, new Item.Properties().spawns(MUSHLINGS.get(type))));
+			registerItem(type.id() + "_mushling_spawn_egg", SpawnEggItem::new, new Item.Properties().spawnEgg(MUSHLINGS.get(type))));
 
 	public static final Block SLOWING_ROOTS = registerSlowingRoots();
 
@@ -57,7 +60,10 @@ public final class Mushrooms {
 		PlayerBlockBreakEvents.BEFORE.register(Mushrooms::beforeBreak);
 
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.INGREDIENTS).register(tab -> SPORES.values().forEach(tab::accept));
-		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.COMBAT).register(tab -> SPORE_BALLS.values().forEach(tab::accept));
+		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.COMBAT).register(tab -> {
+			SPORE_BALLS.values().forEach(tab::accept);
+			CAPS.values().forEach(tab::accept);
+		});
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.SPAWN_EGGS).register(tab -> SPAWN_EGGS.values().forEach(tab::accept));
 	}
 
@@ -107,7 +113,7 @@ public final class Mushrooms {
 	private static Block registerSlowingRoots() {
 		ResourceKey<Block> key = ResourceKey.create(Registries.BLOCK, QualityOfLife.id("slowing_roots"));
 		return Registry.register(BuiltInRegistries.BLOCK, key, new SlowingRootsBlock(BlockBehaviour.Properties.of()
-				.setId(key).sound(BlockSoundSets.ROOTS).noCollision().instabreak().noLootTable().pushReaction(PushReaction.DESTROY)));
+				.setId(key).sound(SoundType.ROOTS).noCollision().instabreak().noLootTable().pushReaction(PushReaction.DESTROY)));
 	}
 
 	private static <T> Map<MushroomType, T> forEachType(Function<MushroomType, T> factory) {
