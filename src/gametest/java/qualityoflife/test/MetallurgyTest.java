@@ -2,9 +2,9 @@ package qualityoflife.test;
 
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
-import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
@@ -14,7 +14,6 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.alchemy.Potion;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.item.crafting.CraftingInput;
@@ -73,20 +72,30 @@ public class MetallurgyTest {
 	}
 
 	@GameTest
-	public void craftsLiquidAetherFromHealingPotions(GameTestHelper helper) {
-		helper.assertTrue(craftAether(helper, Potions.HEALING).is(Metallurgy.LIQUID_AETHER), "Instant Health should work");
-		helper.assertTrue(craftAether(helper, Potions.STRONG_HEALING).is(Metallurgy.LIQUID_AETHER), "Instant Health II should work");
-		helper.assertTrue(craftAether(helper, Potions.WATER).isEmpty(), "Water bottles should not work");
+	public void craftsLiquidAetherFromAnyHealingPotions(GameTestHelper helper) {
+		List<ItemStack> healing = Stream.of(Items.POTION, Items.SPLASH_POTION, Items.LINGERING_POTION)
+				.flatMap(bottle -> Stream.of(Potions.HEALING, Potions.STRONG_HEALING)
+						.map(potion -> PotionContents.createItemStack(bottle, potion)))
+				.toList();
+
+		for (ItemStack first : healing) {
+			for (ItemStack second : healing) {
+				helper.assertTrue(craftAether(helper, first, second).is(Metallurgy.LIQUID_AETHER),
+						"Should craft from " + first.getHoverName().getString() + " and " + second.getHoverName().getString());
+			}
+		}
+
+		ItemStack water = PotionContents.createItemStack(Items.POTION, Potions.WATER);
+		helper.assertTrue(craftAether(helper, healing.getFirst(), water).isEmpty(), "Water bottles should not work");
 		helper.succeed();
 	}
 
-	private static ItemStack craftAether(GameTestHelper helper, Holder<Potion> potion) {
-		ItemStack bottle = PotionContents.createItemStack(Items.POTION, potion);
+	private static ItemStack craftAether(GameTestHelper helper, ItemStack top, ItemStack bottom) {
 		ItemStack diamond = new ItemStack(Items.DIAMOND);
 		return craft(helper, CraftingInput.of(3, 3, List.of(
-				ItemStack.EMPTY, bottle, ItemStack.EMPTY,
+				ItemStack.EMPTY, top, ItemStack.EMPTY,
 				diamond, new ItemStack(Items.TOTEM_OF_UNDYING), diamond,
-				ItemStack.EMPTY, bottle.copy(), ItemStack.EMPTY)));
+				ItemStack.EMPTY, bottom, ItemStack.EMPTY)));
 	}
 
 	@GameTest
