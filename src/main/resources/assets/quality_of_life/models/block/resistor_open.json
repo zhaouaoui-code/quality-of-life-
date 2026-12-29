@@ -1,0 +1,264 @@
+{
+ "ambientocclusion": false,
+ "textures": {
+  "particle": "quality_of_life:block/resistor",
+  "resistor": "quality_of_life:block/resistor",
+  "wire": "quality_of_life:block/copper_wire"
+ },
+ "elements": [
+  {
+   "from": [5, 1, 2],
+   "to": [11, 4, 5],
+   "faces": {
+    "north": {"uv": [12, 1, 6, 4], "texture": "#resistor"},
+    "west": {"uv": [0, 7, 3, 10], "texture": "#resistor"},
+    "east": {"uv": [3, 7, 0, 10], "texture": "#resistor"},
+    "up": {"uv": [0, 6, 3, 0], "texture": "#resistor", "rotation": 90},
+    "down": {"uv": [3, 6, 0, 0], "texture": "#resistor", "rotation": 90}
+   }
+  },
+  {
+   "from": [6, 4, 2],
+   "to": [10, 5, 5],
+   "faces": {
+    "north": {"uv": [11, 0, 7, 1], "texture": "#resistor"},
+    "west": {"uv": [0, 6, 3, 7], "texture": "#resistor"},
+    "east": {"uv": [3, 6, 0, 7], "texture": "#resistor"},
+    "up": {"uv": [0, 5, 3, 1], "texture": "#resistor", "rotation": 90}
+   }
+  },
+  {
+   "from": [6, 0, 2],
+   "to": [10, 1, 6],
+   "faces": {
+    "north": {"uv": [11, 4, 7, 5], "texture": "#resistor"},
+    "west": {"uv": [0, 10, 4, 11], "texture": "#resistor"},
+    "east": {"uv": [4, 10, 0, 11], "texture": "#resistor"},
+    "down": {"uv": [4, 5, 0, 1], "texture": "#resistor", "rotation": 90, "cullface": "down"}
+   }
+  },
+  {
+   "from": [7, 0, 0],
+   "to": [9, 2, 2],
+   "faces": {
+    "north": {"uv": [12, 0, 14, 2], "texture": "#wire", "cullface": "north"},
+    "west": {"uv": [2, 0, 4, 2], "texture": "#wire", "rotation": 90},
+    "east": {"uv": [6, 2, 4, 0], "texture": "#wire", "rotation": 90},
+    "up": {"uv": [0, 0, 2, 2], "texture": "#wire"},
+    "down": {"uv": [2, 0, 0, 2], "texture": "#wire", "cullface": "down"}
+   }
+  },
+  {
+   "from": [4, 0, 4],
+   "to": [5, 5, 5],
+   "faces": {
+    "north": {"uv": [1, 11, 0, 16], "texture": "#resistor"},
+    "south": {"uv": [0, 11, 1, 16], "texture": "#resistor"},
+    "west": {"uv": [0, 11, 1, 16], "texture": "#resistor"},
+    "east": {"uv": [1, 11, 0, 16], "texture": "#resistor"},
+    "up": {"uv": [0, 11, 1, 12], "texture": "#resistor"},
+    "down": {"uv": [0, 16, 1, 15], "texture": "#resistor", "cullface": "down"}
+   }
+  },
+  {
+   "from": [11, 1, 5],
+   "to": [14, 4, 11],
+   "faces": {
+    "east": {"uv": [12, 1, 6, 4], "texture": "#resistor"},
+    "north": {"uv": [3, 7, 6, 10], "texture": "#resistor"},
+    "south": {"uv": [6, 7, 3, 10], "texture": "#resistor"},
+    "up": {"uv": [6, 0, 3, 6], "texture": "#resistor"},
+    "down": {"uv": [6, 6, 3, 0], "texture": "#resistor"}
+   }
+  },
+  {
+   "from": [11, 4, 6],
+   "to": [14, 5, 10],
+   "faces": {
+    "east": {"uv": [11, 0, 7, 1], "texture": "#resistor"},
+    "north": {"uv": [3, 6, 6, 7], "texture": "#resistor"},
+    "south": {"uv": [6, 6, 3, 7], "texture": "#resistor"},
+    "up": {"uv": [6, 1, 3, 5], "texture": "#resistor"}
+   }
+  },
+  {
+   "from": [10, 0, 6],
+   "to": [14, 1, 10],
+   "faces": {
+    "east": {"uv": [11, 4, 7, 5], "texture": "#resistor"},
+    "north": {"uv": [3, 10, 7, 11], "texture": "#resistor"},
+    "south": {"uv": [7, 10, 3, 11], "texture": "#resistor"},
+    "down": {"uv": [7, 5, 3, 1], "texture": "#resistor", "cullface": "down"}
+   }
+  },
+  {
+   "from": [14, 0, 7],
+   "to": [16, 2, 9],
+   "faces": {
+    "east": {"uv": [12, 0, 14, 2], "texture": "#wire", "cullface": "east"},
+    "north": {"uv": [2, 0, 4, 2], "texture": "#wire", "rotation": 90},
+    "south": {"uv": [6, 2, 4, 0], "texture": "#wire", "rotation": 90},
+    "up": {"uv": [0, 0, 2, 2], "texture": "#wire", "rotation": 90},
+    "down": {"uv": [0, 2, 2, 0], "texture": "#wire", "rotation": 90, "cullface": "down"}
+   }
+  },
+  {
+   "from": [11, 0, 4],
+   "to": [12, 5, 5],
+   "faces": {
+    "east": {"uv": [1, 11, 0, 16], "texture": "#resistor"},
+    "west": {"uv": [0, 11, 1, 16], "texture": "#resistor"},
+    "north": {"uv": [0, 11, 1, 16], "texture": "#resistor"},
+    "south": {"uv": [1, 11, 0, 16], "texture": "#resistor"},
+    "up": {"uv": [0, 11, 1, 12], "texture": "#resistor", "rotation": 90},
+    "down": {"uv": [1, 15, 0, 16], "texture": "#resistor", "rotation": 90, "cullface": "down"}
+   }
+  },
+  {
+   "from": [5, 1, 11],
+   "to": [11, 4, 14],
+   "faces": {
+    "south": {"uv": [12, 1, 6, 4], "texture": "#resistor"},
+    "east": {"uv": [3, 7, 6, 10], "texture": "#resistor"},
+    "west": {"uv": [6, 7, 3, 10], "texture": "#resistor"},
+    "up": {"uv": [6, 0, 3, 6], "texture": "#resistor", "rotation": 90},
+    "down": {"uv": [3, 0, 6, 6], "texture": "#resistor", "rotation": 90}
+   }
+  },
+  {
+   "from": [6, 4, 11],
+   "to": [10, 5, 14],
+   "faces": {
+    "south": {"uv": [11, 0, 7, 1], "texture": "#resistor"},
+    "east": {"uv": [3, 6, 6, 7], "texture": "#resistor"},
+    "west": {"uv": [6, 6, 3, 7], "texture": "#resistor"},
+    "up": {"uv": [6, 1, 3, 5], "texture": "#resistor", "rotation": 90}
+   }
+  },
+  {
+   "from": [6, 0, 10],
+   "to": [10, 1, 14],
+   "faces": {
+    "south": {"uv": [11, 4, 7, 5], "texture": "#resistor"},
+    "east": {"uv": [3, 10, 7, 11], "texture": "#resistor"},
+    "west": {"uv": [7, 10, 3, 11], "texture": "#resistor"},
+    "down": {"uv": [3, 1, 7, 5], "texture": "#resistor", "rotation": 90, "cullface": "down"}
+   }
+  },
+  {
+   "from": [7, 0, 14],
+   "to": [9, 2, 16],
+   "faces": {
+    "south": {"uv": [12, 0, 14, 2], "texture": "#wire", "cullface": "south"},
+    "east": {"uv": [2, 0, 4, 2], "texture": "#wire", "rotation": 90},
+    "west": {"uv": [6, 2, 4, 0], "texture": "#wire", "rotation": 90},
+    "up": {"uv": [2, 2, 0, 0], "texture": "#wire"},
+    "down": {"uv": [0, 2, 2, 0], "texture": "#wire", "cullface": "down"}
+   }
+  },
+  {
+   "from": [11, 0, 11],
+   "to": [12, 5, 12],
+   "faces": {
+    "south": {"uv": [1, 11, 0, 16], "texture": "#resistor"},
+    "north": {"uv": [0, 11, 1, 16], "texture": "#resistor"},
+    "east": {"uv": [0, 11, 1, 16], "texture": "#resistor"},
+    "west": {"uv": [1, 11, 0, 16], "texture": "#resistor"},
+    "up": {"uv": [1, 12, 0, 11], "texture": "#resistor"},
+    "down": {"uv": [1, 15, 0, 16], "texture": "#resistor", "cullface": "down"}
+   }
+  },
+  {
+   "from": [2, 1, 5],
+   "to": [5, 4, 11],
+   "faces": {
+    "west": {"uv": [12, 1, 6, 4], "texture": "#resistor"},
+    "south": {"uv": [0, 7, 3, 10], "texture": "#resistor"},
+    "north": {"uv": [3, 7, 0, 10], "texture": "#resistor"},
+    "up": {"uv": [0, 6, 3, 0], "texture": "#resistor"},
+    "down": {"uv": [0, 0, 3, 6], "texture": "#resistor"}
+   }
+  },
+  {
+   "from": [2, 4, 6],
+   "to": [5, 5, 10],
+   "faces": {
+    "west": {"uv": [11, 0, 7, 1], "texture": "#resistor"},
+    "south": {"uv": [0, 6, 3, 7], "texture": "#resistor"},
+    "north": {"uv": [3, 6, 0, 7], "texture": "#resistor"},
+    "up": {"uv": [0, 5, 3, 1], "texture": "#resistor"}
+   }
+  },
+  {
+   "from": [2, 0, 6],
+   "to": [6, 1, 10],
+   "faces": {
+    "west": {"uv": [11, 4, 7, 5], "texture": "#resistor"},
+    "south": {"uv": [0, 10, 4, 11], "texture": "#resistor"},
+    "north": {"uv": [4, 10, 0, 11], "texture": "#resistor"},
+    "down": {"uv": [0, 1, 4, 5], "texture": "#resistor", "cullface": "down"}
+   }
+  },
+  {
+   "from": [0, 0, 7],
+   "to": [2, 2, 9],
+   "faces": {
+    "west": {"uv": [12, 0, 14, 2], "texture": "#wire", "cullface": "west"},
+    "south": {"uv": [2, 0, 4, 2], "texture": "#wire", "rotation": 90},
+    "north": {"uv": [6, 2, 4, 0], "texture": "#wire", "rotation": 90},
+    "up": {"uv": [2, 2, 0, 0], "texture": "#wire", "rotation": 90},
+    "down": {"uv": [2, 0, 0, 2], "texture": "#wire", "rotation": 90, "cullface": "down"}
+   }
+  },
+  {
+   "from": [4, 0, 11],
+   "to": [5, 5, 12],
+   "faces": {
+    "west": {"uv": [1, 11, 0, 16], "texture": "#resistor"},
+    "east": {"uv": [0, 11, 1, 16], "texture": "#resistor"},
+    "south": {"uv": [0, 11, 1, 16], "texture": "#resistor"},
+    "north": {"uv": [1, 11, 0, 16], "texture": "#resistor"},
+    "up": {"uv": [1, 12, 0, 11], "texture": "#resistor", "rotation": 90},
+    "down": {"uv": [0, 16, 1, 15], "texture": "#resistor", "rotation": 90, "cullface": "down"}
+   }
+  },
+  {
+   "from": [5, 4, 5],
+   "to": [11, 5, 11],
+   "faces": {
+    "north": {"uv": [6, 11, 0, 12], "texture": "#resistor"},
+    "south": {"uv": [0, 11, 6, 12], "texture": "#resistor"},
+    "west": {"uv": [0, 11, 6, 12], "texture": "#resistor"},
+    "east": {"uv": [6, 11, 0, 12], "texture": "#resistor"},
+    "up": {"uv": [6, 5, 12, 11], "texture": "#resistor"}
+   }
+  },
+  {
+   "from": [5, 1, 5],
+   "to": [11, 4, 11],
+   "faces": {
+    "down": {"uv": [6, 11, 12, 5], "texture": "#resistor"}
+   }
+  },
+  {
+   "from": [6, 0, 6],
+   "to": [10, 1, 10],
+   "faces": {
+    "down": {"uv": [7, 10, 11, 6], "texture": "#resistor", "cullface": "down"}
+   }
+  },
+  {
+   "from": [6, 5, 6],
+   "to": [10, 7, 10],
+   "light_emission": 15,
+   "shade": false,
+   "faces": {
+    "north": {"uv": [16, 4, 12, 6], "texture": "#resistor"},
+    "south": {"uv": [12, 4, 16, 6], "texture": "#resistor"},
+    "west": {"uv": [12, 4, 16, 6], "texture": "#resistor"},
+    "east": {"uv": [16, 4, 12, 6], "texture": "#resistor"},
+    "up": {"uv": [12, 0, 16, 4], "texture": "#resistor"}
+   }
+  }
+ ]
+}

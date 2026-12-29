@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "modifier": {
+            "type": "minecraft:copy_components",
+            "include": [
+              "minecraft:custom_name",
+              "quality_of_life:battery_charge"
+            ],
+            "source": "block_entity"
+          },
+          "name": "quality_of_life:battery"
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "quality_of_life:blocks/battery"
+}

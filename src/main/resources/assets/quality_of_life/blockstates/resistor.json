@@ -1,0 +1,10 @@
+{
+ "variants": {
+  "open=false": {
+   "model": "quality_of_life:block/resistor"
+  },
+  "open=true": {
+   "model": "quality_of_life:block/resistor_open"
+  }
+ }
+}

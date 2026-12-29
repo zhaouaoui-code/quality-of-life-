@@ -1,0 +1,22 @@
+{
+ "ambientocclusion": false,
+ "textures": {
+  "parts": "quality_of_life:block/battery_parts",
+  "particle": "quality_of_life:block/battery_side"
+ },
+ "elements": [
+  {
+   "from": [6, 11, -0.15],
+   "to": [10, 12, 0],
+   "shade": false,
+   "light_emission": 15,
+   "faces": {
+    "north": { "uv": [4, 5, 8, 6], "texture": "#parts" },
+    "up": { "uv": [4, 5, 8, 5.15], "texture": "#parts" },
+    "down": { "uv": [4, 5.85, 8, 6], "texture": "#parts" },
+    "west": { "uv": [7.85, 5, 8, 6], "texture": "#parts" },
+    "east": { "uv": [4, 5, 4.15, 6], "texture": "#parts" }
+   }
+  }
+ ]
+}

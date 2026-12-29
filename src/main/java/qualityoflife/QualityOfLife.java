@@ -3,6 +3,7 @@ package qualityoflife;
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.resources.Identifier;
 
+import qualityoflife.lightning.Lightning;
 import qualityoflife.metallurgy.Metallurgy;
 import qualityoflife.mushroom.Mushrooms;
 import qualityoflife.obsidian.Obsidian;
@@ -14,6 +15,7 @@ public final class QualityOfLife implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		Lightning.initialize();
 		Metallurgy.initialize();
 		Mushrooms.initialize();
 		Obsidian.initialize();

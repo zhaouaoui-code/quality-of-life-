@@ -117,7 +117,10 @@ public class PlaythroughTest implements FabricClientGameTest {
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
-		if ("survival".equals(System.getenv("PLAYTHROUGH_PART"))) {
+		String only = System.getenv("PLAYTHROUGH_PART");
+
+		// These have a test of their own.
+		if ("survival".equals(only) || "lightning".equals(only)) {
 			return;
 		}
 

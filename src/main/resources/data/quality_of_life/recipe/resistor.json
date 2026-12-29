@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "R": "minecraft:redstone",
+    "W": "quality_of_life:copper_wire"
+  },
+  "pattern": [
+    "WRW"
+  ],
+  "result": {
+    "id": "quality_of_life:resistor"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "N": "minecraft:copper_nugget"
+  },
+  "pattern": [
+    "NNN"
+  ],
+  "result": {
+    "id": "quality_of_life:copper_wire",
+    "count": 3
+  }
+}

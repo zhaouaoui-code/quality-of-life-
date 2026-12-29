@@ -1,0 +1,142 @@
+{
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "quality_of_life:block/copper_wire",
+    "wire": "quality_of_life:block/copper_wire_lit"
+  },
+  "elements": [
+    {
+      "from": [
+        7,
+        0,
+        6
+      ],
+      "to": [
+        9,
+        2,
+        7
+      ],
+      "light_emission": 15,
+      "shade": false,
+      "faces": {
+        "up": {
+          "uv": [
+            0,
+            2,
+            2,
+            3
+          ],
+          "texture": "#wire"
+        },
+        "down": {
+          "uv": [
+            2,
+            2,
+            0,
+            3
+          ],
+          "texture": "#wire",
+          "cullface": "down"
+        },
+        "west": {
+          "uv": [
+            2,
+            2,
+            4,
+            3
+          ],
+          "texture": "#wire",
+          "rotation": 90
+        },
+        "east": {
+          "uv": [
+            4,
+            2,
+            6,
+            3
+          ],
+          "texture": "#wire",
+          "rotation": 270
+        }
+      }
+    },
+    {
+      "from": [
+        7,
+        0,
+        7
+      ],
+      "to": [
+        9,
+        3,
+        9
+      ],
+      "light_emission": 15,
+      "shade": false,
+      "faces": {
+        "east": {
+          "uv": [
+            4,
+            13,
+            6,
+            16
+          ],
+          "texture": "#wire"
+        },
+        "south": {
+          "uv": [
+            2,
+            13,
+            4,
+            16
+          ],
+          "texture": "#wire"
+        },
+        "west": {
+          "uv": [
+            4,
+            13,
+            6,
+            16
+          ],
+          "texture": "#wire"
+        },
+        "down": {
+          "uv": [
+            12,
+            0,
+            14,
+            2
+          ],
+          "texture": "#wire",
+          "cullface": "down"
+        }
+      }
+    },
+    {
+      "from": [
+        7,
+        2,
+        7
+      ],
+      "to": [
+        9,
+        3,
+        9
+      ],
+      "light_emission": 15,
+      "shade": false,
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            13,
+            4,
+            14
+          ],
+          "texture": "#wire"
+        }
+      }
+    }
+  ]
+}

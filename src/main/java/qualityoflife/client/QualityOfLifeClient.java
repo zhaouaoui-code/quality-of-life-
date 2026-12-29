@@ -4,6 +4,7 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
 import net.minecraft.client.renderer.entity.EntityRenderers;
 
+import qualityoflife.client.lightning.LightningClient;
 import qualityoflife.mushroom.Mushrooms;
 import qualityoflife.obsidian.Obsidian;
 import qualityoflife.sapling.Saplingers;
@@ -20,5 +21,6 @@ public final class QualityOfLifeClient implements ClientModInitializer {
 			EntityRenderers.register(entity, context -> new SaplingerRenderer(context, type));
 		});
 		EntityRenderers.register(Mushrooms.SPORE_BALL, SporeBallRenderer::new);
+		LightningClient.initialize();
 	}
 }

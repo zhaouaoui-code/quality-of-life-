@@ -1,0 +1,62 @@
+{
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "quality_of_life:block/copper_wire",
+    "wire": "quality_of_life:block/copper_wire"
+  },
+  "elements": [
+    {
+      "from": [
+        7,
+        0,
+        6
+      ],
+      "to": [
+        9,
+        2,
+        10
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            0,
+            2,
+            2,
+            6
+          ],
+          "texture": "#wire"
+        },
+        "down": {
+          "uv": [
+            2,
+            2,
+            0,
+            6
+          ],
+          "texture": "#wire",
+          "cullface": "down"
+        },
+        "west": {
+          "uv": [
+            2,
+            2,
+            4,
+            6
+          ],
+          "texture": "#wire",
+          "rotation": 90
+        },
+        "east": {
+          "uv": [
+            4,
+            2,
+            6,
+            6
+          ],
+          "texture": "#wire",
+          "rotation": 270
+        }
+      }
+    }
+  ]
+}

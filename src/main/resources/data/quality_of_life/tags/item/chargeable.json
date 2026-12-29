@@ -1,0 +1,16 @@
+{
+  "values": [
+    "minecraft:copper_sword",
+    "minecraft:copper_axe",
+    "minecraft:copper_spear",
+    "minecraft:golden_sword",
+    "minecraft:golden_axe",
+    "minecraft:golden_spear",
+    "minecraft:iron_sword",
+    "minecraft:iron_axe",
+    "minecraft:iron_spear",
+    "minecraft:netherite_sword",
+    "minecraft:netherite_axe",
+    "minecraft:netherite_spear"
+  ]
+}

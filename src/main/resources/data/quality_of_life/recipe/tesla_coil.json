@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "C": "#minecraft:copper",
+    "D": "minecraft:diamond",
+    "I": "minecraft:iron_ingot"
+  },
+  "pattern": [
+    " I ",
+    "IDI",
+    "CCC"
+  ],
+  "result": {
+    "id": "quality_of_life:tesla_coil"
+  }
+}

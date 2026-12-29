@@ -1,0 +1,1035 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "OR": [
+          {
+            "north": "none",
+            "east": "none",
+            "south": "none",
+            "west": "none",
+            "up": "false",
+            "lit": "false"
+          },
+          {
+            "north": "side|up|far",
+            "east": "none",
+            "south": "none",
+            "west": "none",
+            "up": "false",
+            "lit": "false"
+          },
+          {
+            "north": "none",
+            "east": "side|up|far",
+            "south": "none",
+            "west": "none",
+            "up": "false",
+            "lit": "false"
+          },
+          {
+            "north": "none",
+            "east": "none",
+            "south": "side|up|far",
+            "west": "none",
+            "up": "false",
+            "lit": "false"
+          },
+          {
+            "north": "none",
+            "east": "none",
+            "south": "none",
+            "west": "side|up|far",
+            "up": "false",
+            "lit": "false"
+          },
+          {
+            "east": "side|up|far",
+            "south": "side|up|far",
+            "west": "side|up|far",
+            "lit": "false"
+          },
+          {
+            "north": "side|up|far",
+            "south": "side|up|far",
+            "west": "side|up|far",
+            "lit": "false"
+          },
+          {
+            "north": "side|up|far",
+            "east": "side|up|far",
+            "west": "side|up|far",
+            "lit": "false"
+          },
+          {
+            "north": "side|up|far",
+            "east": "side|up|far",
+            "south": "side|up|far",
+            "lit": "false"
+          },
+          {
+            "north": "side|up|far",
+            "east": "side|up|far",
+            "up": "true",
+            "lit": "false"
+          },
+          {
+            "north": "side|up|far",
+            "south": "side|up|far",
+            "up": "true",
+            "lit": "false"
+          },
+          {
+            "north": "side|up|far",
+            "west": "side|up|far",
+            "up": "true",
+            "lit": "false"
+          },
+          {
+            "east": "side|up|far",
+            "south": "side|up|far",
+            "up": "true",
+            "lit": "false"
+          },
+          {
+            "east": "side|up|far",
+            "west": "side|up|far",
+            "up": "true",
+            "lit": "false"
+          },
+          {
+            "south": "side|up|far",
+            "west": "side|up|far",
+            "up": "true",
+            "lit": "false"
+          }
+        ]
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_terminal"
+      }
+    },
+    {
+      "when": {
+        "north": "side|up|far",
+        "east": "none",
+        "south": "side|up|far",
+        "west": "none",
+        "up": "false",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_straight"
+      }
+    },
+    {
+      "when": {
+        "north": "none",
+        "east": "side|up|far",
+        "south": "none",
+        "west": "side|up|far",
+        "up": "false",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_straight",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "north": "side|up|far",
+        "east": "side|up|far",
+        "south": "none",
+        "west": "none",
+        "up": "false",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_corner"
+      }
+    },
+    {
+      "when": {
+        "north": "none",
+        "east": "side|up|far",
+        "south": "side|up|far",
+        "west": "none",
+        "up": "false",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_corner",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "north": "none",
+        "east": "none",
+        "south": "side|up|far",
+        "west": "side|up|far",
+        "up": "false",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_corner",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "north": "side|up|far",
+        "east": "none",
+        "south": "none",
+        "west": "side|up|far",
+        "up": "false",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_corner",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "north": "none",
+        "east": "none",
+        "south": "none",
+        "west": "none",
+        "up": "true",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_stand"
+      }
+    },
+    {
+      "when": {
+        "north": "side|up|far",
+        "east": "none",
+        "south": "none",
+        "west": "none",
+        "up": "true",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_rise"
+      }
+    },
+    {
+      "when": {
+        "north": "none",
+        "east": "side|up|far",
+        "south": "none",
+        "west": "none",
+        "up": "true",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_rise",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "north": "none",
+        "east": "none",
+        "south": "side|up|far",
+        "west": "none",
+        "up": "true",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_rise",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "north": "none",
+        "east": "none",
+        "south": "none",
+        "west": "side|up|far",
+        "up": "true",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_rise",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "up": "true",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_post"
+      }
+    },
+    {
+      "when": {
+        "north": "side",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_side"
+      }
+    },
+    {
+      "when": {
+        "north": "up",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_up"
+      }
+    },
+    {
+      "when": {
+        "north": "far",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_far"
+      }
+    },
+    {
+      "when": {
+        "east": "side",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_side",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "up",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_up",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "far",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_far",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "south": "side",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_side",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "up",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_up",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "far",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_far",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "west": "side",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_side",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "up",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_up",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "far",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_far",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "OR": [
+          {
+            "north": "none",
+            "east": "none",
+            "south": "none",
+            "west": "none",
+            "up": "false",
+            "lit": "true"
+          },
+          {
+            "north": "side|up|far",
+            "east": "none",
+            "south": "none",
+            "west": "none",
+            "up": "false",
+            "lit": "true"
+          },
+          {
+            "north": "none",
+            "east": "side|up|far",
+            "south": "none",
+            "west": "none",
+            "up": "false",
+            "lit": "true"
+          },
+          {
+            "north": "none",
+            "east": "none",
+            "south": "side|up|far",
+            "west": "none",
+            "up": "false",
+            "lit": "true"
+          },
+          {
+            "north": "none",
+            "east": "none",
+            "south": "none",
+            "west": "side|up|far",
+            "up": "false",
+            "lit": "true"
+          },
+          {
+            "east": "side|up|far",
+            "south": "side|up|far",
+            "west": "side|up|far",
+            "lit": "true"
+          },
+          {
+            "north": "side|up|far",
+            "south": "side|up|far",
+            "west": "side|up|far",
+            "lit": "true"
+          },
+          {
+            "north": "side|up|far",
+            "east": "side|up|far",
+            "west": "side|up|far",
+            "lit": "true"
+          },
+          {
+            "north": "side|up|far",
+            "east": "side|up|far",
+            "south": "side|up|far",
+            "lit": "true"
+          },
+          {
+            "north": "side|up|far",
+            "east": "side|up|far",
+            "up": "true",
+            "lit": "true"
+          },
+          {
+            "north": "side|up|far",
+            "south": "side|up|far",
+            "up": "true",
+            "lit": "true"
+          },
+          {
+            "north": "side|up|far",
+            "west": "side|up|far",
+            "up": "true",
+            "lit": "true"
+          },
+          {
+            "east": "side|up|far",
+            "south": "side|up|far",
+            "up": "true",
+            "lit": "true"
+          },
+          {
+            "east": "side|up|far",
+            "west": "side|up|far",
+            "up": "true",
+            "lit": "true"
+          },
+          {
+            "south": "side|up|far",
+            "west": "side|up|far",
+            "up": "true",
+            "lit": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_terminal_lit"
+      }
+    },
+    {
+      "when": {
+        "north": "side|up|far",
+        "east": "none",
+        "south": "side|up|far",
+        "west": "none",
+        "up": "false",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_straight_lit"
+      }
+    },
+    {
+      "when": {
+        "north": "none",
+        "east": "side|up|far",
+        "south": "none",
+        "west": "side|up|far",
+        "up": "false",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_straight_lit",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "north": "side|up|far",
+        "east": "side|up|far",
+        "south": "none",
+        "west": "none",
+        "up": "false",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_corner_lit"
+      }
+    },
+    {
+      "when": {
+        "north": "none",
+        "east": "side|up|far",
+        "south": "side|up|far",
+        "west": "none",
+        "up": "false",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_corner_lit",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "north": "none",
+        "east": "none",
+        "south": "side|up|far",
+        "west": "side|up|far",
+        "up": "false",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_corner_lit",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "north": "side|up|far",
+        "east": "none",
+        "south": "none",
+        "west": "side|up|far",
+        "up": "false",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_corner_lit",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "north": "none",
+        "east": "none",
+        "south": "none",
+        "west": "none",
+        "up": "true",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_stand_lit"
+      }
+    },
+    {
+      "when": {
+        "north": "side|up|far",
+        "east": "none",
+        "south": "none",
+        "west": "none",
+        "up": "true",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_rise_lit"
+      }
+    },
+    {
+      "when": {
+        "north": "none",
+        "east": "side|up|far",
+        "south": "none",
+        "west": "none",
+        "up": "true",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_rise_lit",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "north": "none",
+        "east": "none",
+        "south": "side|up|far",
+        "west": "none",
+        "up": "true",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_rise_lit",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "north": "none",
+        "east": "none",
+        "south": "none",
+        "west": "side|up|far",
+        "up": "true",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_rise_lit",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "up": "true",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_post_lit"
+      }
+    },
+    {
+      "when": {
+        "north": "side",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_side_lit"
+      }
+    },
+    {
+      "when": {
+        "north": "up",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_up_lit"
+      }
+    },
+    {
+      "when": {
+        "north": "far",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_far_lit"
+      }
+    },
+    {
+      "when": {
+        "east": "side",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_side_lit",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "up",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_up_lit",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "far",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_far_lit",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "south": "side",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_side_lit",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "up",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_up_lit",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "far",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_far_lit",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "west": "side",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_side_lit",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "up",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_up_lit",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "far",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_far_lit",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "north": "side",
+        "lit": "true"
+      },
+      "apply": [
+        {
+          "model": "quality_of_life:block/copper_wire_arc_side_0"
+        },
+        {
+          "model": "quality_of_life:block/copper_wire_arc_side_1"
+        },
+        {
+          "model": "quality_of_life:block/copper_wire_arc_side_2"
+        }
+      ]
+    },
+    {
+      "when": {
+        "north": "up",
+        "lit": "true"
+      },
+      "apply": [
+        {
+          "model": "quality_of_life:block/copper_wire_arc_up_0"
+        },
+        {
+          "model": "quality_of_life:block/copper_wire_arc_up_1"
+        },
+        {
+          "model": "quality_of_life:block/copper_wire_arc_up_2"
+        }
+      ]
+    },
+    {
+      "when": {
+        "north": "far",
+        "lit": "true"
+      },
+      "apply": [
+        {
+          "model": "quality_of_life:block/copper_wire_arc_far_0"
+        },
+        {
+          "model": "quality_of_life:block/copper_wire_arc_far_1"
+        },
+        {
+          "model": "quality_of_life:block/copper_wire_arc_far_2"
+        }
+      ]
+    },
+    {
+      "when": {
+        "east": "side",
+        "lit": "true"
+      },
+      "apply": [
+        {
+          "model": "quality_of_life:block/copper_wire_arc_side_1",
+          "y": 90
+        },
+        {
+          "model": "quality_of_life:block/copper_wire_arc_side_2",
+          "y": 90
+        },
+        {
+          "model": "quality_of_life:block/copper_wire_arc_side_0",
+          "y": 90
+        }
+      ]
+    },
+    {
+      "when": {
+        "east": "up",
+        "lit": "true"
+      },
+      "apply": [
+        {
+          "model": "quality_of_life:block/copper_wire_arc_up_1",
+          "y": 90
+        },
+        {
+          "model": "quality_of_life:block/copper_wire_arc_up_2",
+          "y": 90
+        },
+        {
+          "model": "quality_of_life:block/copper_wire_arc_up_0",
+          "y": 90
+        }
+      ]
+    },
+    {
+      "when": {
+        "east": "far",
+        "lit": "true"
+      },
+      "apply": [
+        {
+          "model": "quality_of_life:block/copper_wire_arc_far_1",
+          "y": 90
+        },
+        {
+          "model": "quality_of_life:block/copper_wire_arc_far_2",
+          "y": 90
+        },
+        {
+          "model": "quality_of_life:block/copper_wire_arc_far_0",
+          "y": 90
+        }
+      ]
+    },
+    {
+      "when": {
+        "south": "side",
+        "lit": "true"
+      },
+      "apply": [
+        {
+          "model": "quality_of_life:block/copper_wire_arc_side_2",
+          "y": 180
+        },
+        {
+          "model": "quality_of_life:block/copper_wire_arc_side_0",
+          "y": 180
+        },
+        {
+          "model": "quality_of_life:block/copper_wire_arc_side_1",
+          "y": 180
+        }
+      ]
+    },
+    {
+      "when": {
+        "south": "up",
+        "lit": "true"
+      },
+      "apply": [
+        {
+          "model": "quality_of_life:block/copper_wire_arc_up_2",
+          "y": 180
+        },
+        {
+          "model": "quality_of_life:block/copper_wire_arc_up_0",
+          "y": 180
+        },
+        {
+          "model": "quality_of_life:block/copper_wire_arc_up_1",
+          "y": 180
+        }
+      ]
+    },
+    {
+      "when": {
+        "south": "far",
+        "lit": "true"
+      },
+      "apply": [
+        {
+          "model": "quality_of_life:block/copper_wire_arc_far_2",
+          "y": 180
+        },
+        {
+          "model": "quality_of_life:block/copper_wire_arc_far_0",
+          "y": 180
+        },
+        {
+          "model": "quality_of_life:block/copper_wire_arc_far_1",
+          "y": 180
+        }
+      ]
+    },
+    {
+      "when": {
+        "west": "side",
+        "lit": "true"
+      },
+      "apply": [
+        {
+          "model": "quality_of_life:block/copper_wire_arc_side_0",
+          "y": 270
+        },
+        {
+          "model": "quality_of_life:block/copper_wire_arc_side_1",
+          "y": 270
+        },
+        {
+          "model": "quality_of_life:block/copper_wire_arc_side_2",
+          "y": 270
+        }
+      ]
+    },
+    {
+      "when": {
+        "west": "up",
+        "lit": "true"
+      },
+      "apply": [
+        {
+          "model": "quality_of_life:block/copper_wire_arc_up_0",
+          "y": 270
+        },
+        {
+          "model": "quality_of_life:block/copper_wire_arc_up_1",
+          "y": 270
+        },
+        {
+          "model": "quality_of_life:block/copper_wire_arc_up_2",
+          "y": 270
+        }
+      ]
+    },
+    {
+      "when": {
+        "west": "far",
+        "lit": "true"
+      },
+      "apply": [
+        {
+          "model": "quality_of_life:block/copper_wire_arc_far_0",
+          "y": 270
+        },
+        {
+          "model": "quality_of_life:block/copper_wire_arc_far_1",
+          "y": 270
+        },
+        {
+          "model": "quality_of_life:block/copper_wire_arc_far_2",
+          "y": 270
+        }
+      ]
+    },
+    {
+      "when": {
+        "up": "true",
+        "lit": "true"
+      },
+      "apply": [
+        {
+          "model": "quality_of_life:block/copper_wire_arc_post_0"
+        },
+        {
+          "model": "quality_of_life:block/copper_wire_arc_post_1"
+        },
+        {
+          "model": "quality_of_life:block/copper_wire_arc_post_2"
+        }
+      ]
+    },
+    {
+      "when": {
+        "north": "none",
+        "east": "none",
+        "south": "none",
+        "west": "none",
+        "up": "false",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "quality_of_life:block/copper_wire_spark"
+      }
+    }
+  ]
+}

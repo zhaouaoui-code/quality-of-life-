@@ -1,0 +1,10 @@
+{
+ "variants": {
+  "lit=false": {
+   "model": "quality_of_life:block/tesla_coil"
+  },
+  "lit=true": {
+   "model": "quality_of_life:block/tesla_coil_lit"
+  }
+ }
+}

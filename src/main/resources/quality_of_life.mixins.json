@@ -3,12 +3,16 @@
 	"package": "qualityoflife.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"mixins": [
+		"ChargedWeaponMixin",
+		"CreeperMixin",
 		"EntityMixin",
 		"HoglinSpecificSensorMixin",
 		"ItemStackMixin",
+		"LightningBoltMixin",
 		"LivingEntityMixin",
 		"PlayerMixin",
 		"ServerPlayerMixin",
+		"ShockedEntityMixin",
 		"SmithingTransformRecipeMixin"
 	],
 	"injectors": {

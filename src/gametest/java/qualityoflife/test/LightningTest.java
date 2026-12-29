@@ -1,0 +1,1310 @@
+package qualityoflife.test;
+
+import com.mojang.serialization.JsonOps;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LightningBolt;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Creeper;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.level.block.LightningRodBlock;
+import net.minecraft.world.level.block.WeatheringCopperCollection;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.AttachFace;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+
+import qualityoflife.QualityOfLife;
+import qualityoflife.lightning.BatteryBlock;
+import qualityoflife.lightning.BatteryBlockEntity;
+import qualityoflife.lightning.ChargedWeapons;
+import qualityoflife.lightning.CopperWireBlock;
+import qualityoflife.lightning.ElectrifiedFloor;
+import qualityoflife.lightning.Lightning;
+import qualityoflife.lightning.LightningBall;
+import qualityoflife.lightning.LightningCharge;
+import qualityoflife.lightning.LightningNetwork;
+import qualityoflife.lightning.ResistorBlock;
+import qualityoflife.lightning.TeslaCoilBlock;
+import qualityoflife.lightning.WireSide;
+
+import static qualityoflife.lightning.WireSide.FAR;
+import static qualityoflife.lightning.WireSide.NONE;
+import static qualityoflife.lightning.WireSide.SIDE;
+import static qualityoflife.lightning.WireSide.UP;
+
+public class LightningTest {
+	private static final Block COPPER = Blocks.COPPER_BLOCK.weathering().unaffected();
+	private static final Block ROD = Blocks.LIGHTNING_ROD.weathering().unaffected();
+	private static final List<WeatheringCopperCollection<Block>> FLOORS = List.of(Blocks.COPPER_BLOCK, Blocks.CUT_COPPER, Blocks.CHISELED_COPPER, Blocks.COPPER_GRATE);
+
+	private static final List<Item> CHARGEABLE = List.of(
+			Items.COPPER_SWORD, Items.COPPER_AXE, Items.COPPER_SPEAR, Items.IRON_SWORD, Items.IRON_AXE, Items.IRON_SPEAR,
+			Items.GOLDEN_SWORD, Items.GOLDEN_AXE, Items.GOLDEN_SPEAR, Items.NETHERITE_SWORD, Items.NETHERITE_AXE, Items.NETHERITE_SPEAR);
+	private static final List<Item> NOT_CHARGEABLE = List.of(
+			Items.DIAMOND_SWORD, Items.DIAMOND_AXE, Items.DIAMOND_SPEAR, Items.STONE_SWORD, Items.STONE_AXE, Items.STONE_SPEAR,
+			Items.WOODEN_SWORD, Items.WOODEN_AXE, Items.WOODEN_SPEAR);
+
+	// Recipes and items
+
+	private static ItemStack craft(GameTestHelper helper, int width, int height, Item... items) {
+		List<ItemStack> grid = new ArrayList<>();
+
+		for (Item item : items) {
+			grid.add(item == Items.AIR ? ItemStack.EMPTY : new ItemStack(item));
+		}
+
+		CraftingInput input = CraftingInput.of(width, height, grid);
+		return helper.getLevel().recipeAccess().getRecipeFor(RecipeType.CRAFTING, input, helper.getLevel())
+				.map(recipe -> recipe.value().assemble(input)).orElse(ItemStack.EMPTY);
+	}
+
+	@GameTest
+	public void craftsWireAndResistor(GameTestHelper helper) {
+		Item nugget = Items.COPPER_NUGGET;
+		Item wire = Lightning.COPPER_WIRE.asItem();
+		ItemStack wires = craft(helper, 3, 1, nugget, nugget, nugget);
+		helper.assertTrue(wires.is(wire) && wires.getCount() == 3, "Three nuggets in a row gave " + wires);
+		helper.assertFalse(craft(helper, 1, 3, nugget, nugget, nugget).is(wire), "Nuggets on top of each other");
+		helper.assertFalse(craft(helper, 2, 1, nugget, nugget).is(wire), "Two nuggets");
+		ItemStack resistor = craft(helper, 3, 1, wire, Items.REDSTONE, wire);
+		helper.assertTrue(resistor.is(Lightning.RESISTOR.asItem()) && resistor.getCount() == 1, "Wire, redstone, wire gave " + resistor);
+		helper.assertTrue(craft(helper, 3, 1, wire, wire, wire).isEmpty(), "Three wires");
+		helper.assertTrue(helper.getLevel().recipeAccess().byKey(ResourceKey.create(Registries.RECIPE, QualityOfLife.id("lightning_ball"))).isEmpty(), "The ball is for creative mode only");
+		helper.succeed();
+	}
+
+	@GameTest
+	public void craftsTeslaCoilFromAnyCopperBlock(GameTestHelper helper) {
+		Item iron = Items.IRON_INGOT;
+
+		for (Item copper : Items.COPPER_BLOCK.asList()) {
+			ItemStack coil = craft(helper, 3, 3, Items.AIR, iron, Items.AIR, iron, Items.DIAMOND, iron, copper, copper, copper);
+			helper.assertTrue(coil.is(Lightning.TESLA_COIL.asItem()) && coil.getCount() == 1, copper + " gave " + coil);
+		}
+
+		helper.assertTrue(craft(helper, 3, 3, Items.AIR, iron, Items.AIR, iron, Items.EMERALD, iron, Items.IRON_BLOCK, Items.IRON_BLOCK, Items.IRON_BLOCK).isEmpty(), "The wrong things");
+		helper.succeed();
+	}
+
+	/** The gold and the copper around the hopper can lie either way. */
+	@GameTest
+	public void craftsBattery(GameTestHelper helper) {
+		Item gold = Items.GOLD_INGOT;
+		Item copper = Items.COPPER_INGOT;
+
+		for (ItemStack battery : List.of(craft(helper, 3, 3, gold, copper, gold, copper, Items.HOPPER, copper, gold, copper, gold),
+				craft(helper, 3, 3, copper, gold, copper, gold, Items.HOPPER, gold, copper, gold, copper))) {
+			helper.assertTrue(battery.is(Lightning.BATTERY.asItem()) && battery.getCount() == 1, "Gave " + battery);
+			helper.assertFalse(battery.has(Lightning.BATTERY_CHARGE), "A new battery is empty");
+		}
+
+		helper.assertTrue(craft(helper, 3, 3, gold, copper, gold, copper, Items.CHEST, copper, gold, copper, gold).isEmpty(), "Without a hopper");
+		helper.assertTrue(craft(helper, 3, 3, gold, copper, gold, copper, Items.HOPPER, copper, gold, copper, Items.AIR).isEmpty(), "One ingot is missing");
+		helper.succeed();
+	}
+
+	@GameTest
+	public void everyBlockDropsItself(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		BlockPos pos = new BlockPos(3, 1, 3);
+
+		for (Block block : List.of(Lightning.COPPER_WIRE, Lightning.TESLA_COIL, Lightning.BATTERY, Lightning.RESISTOR)) {
+			BlockState state = block.defaultBlockState();
+			helper.assertTrue(block.asItem() != Items.AIR, block + " has no item");
+			helper.assertFalse(state.requiresCorrectToolForDrops(), block + " should drop by hand too");
+			helper.assertTrue(block == Lightning.COPPER_WIRE || state.is(BlockTags.MINEABLE_WITH_PICKAXE), block + " should be faster to mine with a pickaxe");
+			put(helper, block, 3, 1, 3);
+			helper.getLevel().destroyBlock(helper.absolutePos(pos), true);
+			helper.assertTrue(dropped(helper, block.asItem()) == 1, dropped(helper, block.asItem()) + " items dropped by " + block);
+		}
+
+		helper.succeed();
+	}
+
+	// Building
+
+	private static void ground(GameTestHelper helper, Block block) {
+		fill(helper, block, 0, 0, 7, 7);
+	}
+
+	/** Blocks in the ground, from one corner to the other. */
+	private static void fill(GameTestHelper helper, Block block, int fromX, int fromZ, int toX, int toZ) {
+		for (BlockPos pos : BlockPos.betweenClosed(fromX, 0, fromZ, toX, 0, toZ)) {
+			helper.setBlock(pos.immutable(), block);
+		}
+	}
+
+	/** Puts a block on top of another one the way a player does, so that everything around it connects. */
+	private static void put(GameTestHelper helper, Block block, int x, int y, int z) {
+		put(helper, new ItemStack(block), new BlockPos(x, y, z));
+	}
+
+	private static void put(GameTestHelper helper, ItemStack stack, BlockPos pos) {
+		Block block = Block.byItem(stack.getItem());
+		BlockPos below = helper.absolutePos(pos.below());
+		BlockHitResult hit = new BlockHitResult(Vec3.upFromBottomCenterOf(below, 1.0), Direction.UP, below, false);
+		stack.useOn(new UseOnContext(helper.getLevel(), helper.makeMockPlayer(GameType.SURVIVAL), InteractionHand.MAIN_HAND, stack, hit));
+		helper.assertBlockPresent(block, pos);
+	}
+
+	private static void strike(GameTestHelper helper, int x, int y, int z) {
+		LightningNetwork.strike(helper.getLevel(), helper.absolutePos(new BlockPos(x, y, z)));
+	}
+
+	private static BatteryBlockEntity battery(GameTestHelper helper, int x, int y, int z) {
+		return helper.getBlockEntity(new BlockPos(x, y, z), BatteryBlockEntity.class);
+	}
+
+	private static boolean isLit(GameTestHelper helper, int x, int y, int z) {
+		BlockState state = helper.getBlockState(new BlockPos(x, y, z));
+		return state.is(Lightning.TESLA_COIL) ? state.getValue(TeslaCoilBlock.LIT) : state.getValue(CopperWireBlock.LIT);
+	}
+
+	// How wires connect
+
+	private static void assertWire(GameTestHelper helper, int x, int y, int z, WireSide north, WireSide east, WireSide south, WireSide west, boolean up) {
+		BlockPos pos = new BlockPos(x, y, z);
+		BlockState expected = Lightning.COPPER_WIRE.defaultBlockState().setValue(CopperWireBlock.NORTH, north).setValue(CopperWireBlock.EAST, east)
+				.setValue(CopperWireBlock.SOUTH, south).setValue(CopperWireBlock.WEST, west).setValue(CopperWireBlock.UP, up);
+		BlockState state = helper.getBlockState(pos);
+		helper.assertTrue(state == expected, "The wire at " + pos.toShortString() + " is " + state + " instead of " + expected);
+	}
+
+	@GameTest
+	public void wiresConnectOnFlatGround(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		put(helper, Lightning.COPPER_WIRE, 3, 1, 3);
+		assertWire(helper, 3, 1, 3, NONE, NONE, NONE, NONE, false);
+		put(helper, Lightning.COPPER_WIRE, 2, 1, 3);
+		put(helper, Lightning.COPPER_WIRE, 4, 1, 3);
+		assertWire(helper, 3, 1, 3, NONE, SIDE, NONE, SIDE, false);
+		assertWire(helper, 2, 1, 3, NONE, SIDE, NONE, NONE, false);
+		put(helper, Lightning.COPPER_WIRE, 4, 1, 4);
+		assertWire(helper, 4, 1, 3, NONE, NONE, SIDE, SIDE, false);
+		put(helper, Lightning.COPPER_WIRE, 3, 1, 2);
+		assertWire(helper, 3, 1, 3, SIDE, SIDE, NONE, SIDE, false);
+		// It has nothing to do with redstone.
+		put(helper, Blocks.REDSTONE_WIRE, 3, 1, 4);
+		assertWire(helper, 3, 1, 3, SIDE, SIDE, NONE, SIDE, false);
+		helper.setBlock(new BlockPos(2, 1, 3), Blocks.AIR);
+		assertWire(helper, 3, 1, 3, SIDE, SIDE, NONE, NONE, false);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void wiresClimbSteps(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		helper.setBlock(new BlockPos(4, 1, 3), Blocks.STONE);
+		put(helper, Lightning.COPPER_WIRE, 3, 1, 3);
+		put(helper, Lightning.COPPER_WIRE, 4, 2, 3);
+		assertWire(helper, 3, 1, 3, NONE, UP, NONE, NONE, false);
+		assertWire(helper, 4, 2, 3, NONE, NONE, NONE, SIDE, false);
+		// A block over the lower one cuts it off, and it connects again without that block.
+		helper.setBlock(new BlockPos(3, 2, 3), Blocks.STONE);
+		assertWire(helper, 3, 1, 3, NONE, NONE, NONE, NONE, false);
+		assertWire(helper, 4, 2, 3, NONE, NONE, NONE, NONE, false);
+		helper.setBlock(new BlockPos(3, 2, 3), Blocks.AIR);
+		assertWire(helper, 3, 1, 3, NONE, UP, NONE, NONE, false);
+		assertWire(helper, 4, 2, 3, NONE, NONE, NONE, SIDE, false);
+		helper.setBlock(new BlockPos(4, 2, 3), Blocks.AIR);
+		assertWire(helper, 3, 1, 3, NONE, NONE, NONE, NONE, false);
+		helper.succeed();
+	}
+
+	/** Up a wall and onto it. */
+	@GameTest(maxTicks = 40)
+	public void wiresGoUpWalls(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+
+		for (int y = 1; y <= 3; y++) {
+			helper.setBlock(new BlockPos(4, y, 3), Blocks.STONE);
+		}
+
+		put(helper, Lightning.COPPER_WIRE, 4, 4, 3);
+
+		for (int y = 1; y <= 3; y++) {
+			put(helper, Lightning.COPPER_WIRE, 3, y, 3);
+		}
+
+		assertWire(helper, 3, 1, 3, NONE, NONE, NONE, NONE, true);
+		assertWire(helper, 3, 2, 3, NONE, NONE, NONE, NONE, true);
+		assertWire(helper, 3, 3, 3, NONE, UP, NONE, NONE, false);
+		assertWire(helper, 4, 4, 3, NONE, NONE, NONE, SIDE, false);
+		strike(helper, 3, 1, 3);
+		helper.startSequence()
+				.thenWaitUntil(() -> helper.assertTrue(isLit(helper, 4, 4, 3), "Lightning should get up there"))
+				.thenIdle(12)
+				.thenExecute(() -> {
+					helper.getLevel().destroyBlock(helper.absolutePos(new BlockPos(3, 1, 3)), true);
+					helper.assertBlockPresent(Blocks.AIR, new BlockPos(3, 3, 3));
+					assertWire(helper, 4, 4, 3, NONE, NONE, NONE, NONE, false);
+				})
+				.thenSucceed();
+	}
+
+	/** One item for each wire that has nothing to stand on any more. */
+	@GameTest
+	public void wiresDropWithTheLowest(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+
+		for (int y = 1; y <= 4; y++) {
+			put(helper, Lightning.COPPER_WIRE, 3, y, 3);
+		}
+
+		helper.getLevel().destroyBlock(helper.absolutePos(new BlockPos(3, 1, 3)), true);
+
+		for (int y = 1; y <= 4; y++) {
+			helper.assertBlockPresent(Blocks.AIR, new BlockPos(3, y, 3));
+		}
+
+		helper.assertTrue(dropped(helper, Lightning.COPPER_WIRE.asItem()) == 4, dropped(helper, Lightning.COPPER_WIRE.asItem()) + " wires dropped instead of 4");
+		helper.succeed();
+	}
+
+	private static int dropped(GameTestHelper helper, Item item) {
+		return helper.getEntities(EntityTypes.ITEM).stream().map(ItemEntity::getItem).filter(stack -> stack.is(item)).mapToInt(ItemStack::getCount).sum();
+	}
+
+	@GameTest
+	public void wiresReachRodsAndLevers(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		put(helper, Lightning.COPPER_WIRE, 3, 1, 3);
+
+		for (Block rod : Blocks.LIGHTNING_ROD.asList()) {
+			helper.setBlock(new BlockPos(4, 1, 3), rod);
+			assertWire(helper, 3, 1, 3, NONE, FAR, NONE, NONE, false);
+		}
+
+		// One that lies on its side fills its block from edge to edge.
+		helper.setBlock(new BlockPos(4, 1, 3), ROD.defaultBlockState().setValue(LightningRodBlock.FACING, Direction.WEST));
+		assertWire(helper, 3, 1, 3, NONE, SIDE, NONE, NONE, false);
+		helper.setBlock(new BlockPos(4, 1, 3), Blocks.AIR);
+		put(helper, ROD, 3, 2, 3);
+		assertWire(helper, 3, 1, 3, NONE, NONE, NONE, NONE, true);
+		helper.setBlock(new BlockPos(3, 2, 3), Blocks.AIR);
+
+		put(helper, Blocks.LEVER, 4, 1, 3);
+		assertWire(helper, 3, 1, 3, NONE, FAR, NONE, NONE, false);
+		helper.pullLever(new BlockPos(4, 1, 3));
+		assertWire(helper, 3, 1, 3, NONE, FAR, NONE, NONE, false);
+		helper.setBlock(new BlockPos(5, 1, 3), Blocks.STONE);
+		helper.setBlock(new BlockPos(4, 1, 3), Blocks.LEVER.defaultBlockState().setValue(LeverBlock.FACE, AttachFace.WALL).setValue(LeverBlock.FACING, Direction.WEST));
+		assertWire(helper, 3, 1, 3, NONE, SIDE, NONE, NONE, false);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void wiresReachOtherBlocks(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		put(helper, Lightning.COPPER_WIRE, 3, 1, 3);
+
+		for (Block block : List.of(Lightning.TESLA_COIL, Lightning.BATTERY, Lightning.RESISTOR)) {
+			put(helper, block, 3, 1, 4);
+			assertWire(helper, 3, 1, 3, NONE, NONE, SIDE, NONE, false);
+			helper.setBlock(new BlockPos(3, 1, 4), Blocks.AIR);
+		}
+
+		for (WeatheringCopperCollection<Block> floor : FLOORS) {
+			for (WeatheringCopperCollection.ByState<Block> kind : List.of(floor.weathering(), floor.waxed())) {
+				helper.setBlock(new BlockPos(3, 1, 4), kind.unaffected());
+				assertWire(helper, 3, 1, 3, NONE, NONE, SIDE, NONE, false);
+
+				for (Block old : List.of(kind.exposed(), kind.weathered(), kind.oxidized())) {
+					helper.setBlock(new BlockPos(3, 1, 4), old);
+					assertWire(helper, 3, 1, 3, NONE, NONE, NONE, NONE, false);
+				}
+			}
+		}
+
+		helper.succeed();
+	}
+
+	/** Like redstone wire. */
+	@GameTest(maxTicks = 80)
+	public void waterWashesWiresAway(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+
+		for (int x = 0; x <= 7; x++) {
+			helper.setBlock(new BlockPos(x, 1, 2), Blocks.GLASS);
+			helper.setBlock(new BlockPos(x, 1, 4), Blocks.GLASS);
+		}
+
+		helper.setBlock(new BlockPos(0, 1, 3), Blocks.GLASS);
+		helper.setBlock(new BlockPos(6, 1, 3), Blocks.GLASS);
+		put(helper, Lightning.COPPER_WIRE, 4, 1, 3);
+		helper.setBlock(new BlockPos(1, 1, 3), Blocks.WATER);
+		helper.succeedWhen(() -> {
+			helper.assertBlockPresent(Blocks.WATER, new BlockPos(4, 1, 3));
+			helper.assertTrue(dropped(helper, Lightning.COPPER_WIRE.asItem()) == 1, "The wire should drop");
+		});
+	}
+
+	// How lightning gets through wires
+
+	/** A way that winds through layer after layer without touching itself: first the rod, then that many wires, then the coil. */
+	private static List<BlockPos> longWay(int wires) {
+		List<BlockPos> layer = new ArrayList<>();
+
+		for (int z = 0; z <= 6; z++) {
+			boolean there = z % 4 < 2;
+
+			if (z % 2 == 1) {
+				layer.add(new BlockPos(there ? 7 : 0, 1, z));
+			} else {
+				for (int i = 0; i < 8; i++) {
+					layer.add(new BlockPos(there ? i : 7 - i, 1, z));
+				}
+			}
+		}
+
+		List<BlockPos> way = new ArrayList<>();
+
+		for (int height = 0; way.size() < wires + 2; height += 2) {
+			for (BlockPos pos : layer) {
+				way.add(pos.above(height));
+			}
+
+			// Up through a hole in the ceiling, and then all the way back.
+			way.add(layer.getLast().above(height + 1));
+			Collections.reverse(layer);
+		}
+
+		return way.subList(0, wires + 2);
+	}
+
+	private static void strikeReachesCoil(GameTestHelper helper, int wires, int mostAtOnce) {
+		List<BlockPos> way = longWay(wires);
+		Set<BlockPos> holes = new HashSet<>(way);
+
+		for (int y = 0; y < way.getLast().getY(); y += 2) {
+			for (BlockPos pos : BlockPos.betweenClosed(0, y, 0, 7, y, 7)) {
+				helper.setBlock(pos.immutable(), holes.contains(pos) ? Blocks.AIR : Blocks.STONE);
+			}
+		}
+
+		for (int i = 0; i < way.size(); i++) {
+			put(helper, new ItemStack(i == 0 ? ROD : i <= wires ? Lightning.COPPER_WIRE : Lightning.TESLA_COIL), way.get(i));
+		}
+
+		BlockPos coil = way.getLast();
+		List<BlockPos> wire = way.subList(1, wires + 1);
+		int[] most = {0};
+		helper.onEachTick(() -> most[0] = Math.max(most[0], countLit(helper, wire)));
+		LightningNetwork.strike(helper.getLevel(), helper.absolutePos(way.getFirst()));
+		helper.startSequence()
+				.thenWaitUntil(() -> helper.assertBlockProperty(coil, TeslaCoilBlock.LIT, true))
+				.thenExecute(() -> {
+					helper.assertTrue(helper.getTick() <= 60, "It took " + helper.getTick() + " ticks");
+					helper.assertTrue(most[0] > 0 && most[0] <= mostAtOnce, most[0] + " of " + wires + " wires were lit at the same time");
+				})
+				.thenIdle(15)
+				.thenExecute(() -> {
+					helper.assertTrue(countLit(helper, wire) == 0, countLit(helper, wire) + " wires stay lit");
+					helper.assertBlockProperty(coil, TeslaCoilBlock.LIT, true);
+				})
+				.thenSucceed();
+	}
+
+	private static int countLit(GameTestHelper helper, List<BlockPos> wire) {
+		return (int) wire.stream().filter(pos -> helper.getBlockState(pos).getValue(CopperWireBlock.LIT)).count();
+	}
+
+	@GameTest(maxTicks = 100)
+	public void lightningReachesCoilBehindThreeWires(GameTestHelper helper) {
+		strikeReachesCoil(helper, 3, 3);
+	}
+
+	@GameTest(maxTicks = 100)
+	public void lightningReachesCoilBehindThirtyWires(GameTestHelper helper) {
+		strikeReachesCoil(helper, 30, 15);
+	}
+
+	@GameTest(maxTicks = 120, skyAccess = true)
+	public void lightningReachesCoilBehindTwoHundredWires(GameTestHelper helper) {
+		strikeReachesCoil(helper, 200, 100);
+	}
+
+	/** From the sky, through a real rod, to both sides. The battery shows that it only counts once. */
+	@GameTest(maxTicks = 60)
+	public void boltOnRodChargesCoilAndBattery(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		put(helper, ROD, 3, 1, 3);
+		put(helper, Lightning.COPPER_WIRE, 4, 1, 3);
+		put(helper, Lightning.BATTERY, 5, 1, 3);
+		put(helper, Lightning.COPPER_WIRE, 2, 1, 3);
+		put(helper, Lightning.TESLA_COIL, 1, 1, 3);
+		LightningBolt bolt = EntityTypes.LIGHTNING_BOLT.create(helper.getLevel(), EntitySpawnReason.TRIGGERED);
+		bolt.snapTo(helper.absoluteVec(new Vec3(3.5, 2.0, 3.5)));
+		helper.getLevel().addFreshEntity(bolt);
+		helper.runAfterDelay(45, () -> {
+			helper.assertTrue(isLit(helper, 1, 1, 3), "The coil has no charge");
+			helper.assertTrue(battery(helper, 5, 1, 3).getCharge() == BatteryBlockEntity.STRIKE, "The battery got " + battery(helper, 5, 1, 3).getCharge());
+			helper.assertFalse(isLit(helper, 4, 1, 3) || isLit(helper, 2, 1, 3), "The wires stay lit");
+			helper.succeed();
+		});
+	}
+
+	/** A rod on a coil or beside it needs no wire, and lightning also finds a wire on top of the block that it hits. */
+	@GameTest(maxTicks = 40)
+	public void lightningFindsItsWayWithoutRodAndWire(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		put(helper, Lightning.TESLA_COIL, 1, 1, 1);
+		put(helper, ROD, 1, 2, 1);
+		strike(helper, 1, 2, 1);
+		put(helper, Lightning.COPPER_WIRE, 4, 1, 4);
+		put(helper, Lightning.TESLA_COIL, 5, 1, 4);
+		strike(helper, 4, 0, 4);
+		put(helper, Lightning.TESLA_COIL, 1, 1, 6);
+		strike(helper, 1, 1, 6);
+		// Lightning in the grass next to a coil does nothing.
+		put(helper, Lightning.TESLA_COIL, 6, 1, 1);
+		strike(helper, 5, 0, 1);
+		helper.runAfterDelay(20, () -> {
+			helper.assertTrue(isLit(helper, 1, 1, 1), "Under a rod");
+			helper.assertTrue(isLit(helper, 5, 1, 4), "Beside a wire on the block that was hit");
+			helper.assertTrue(isLit(helper, 1, 1, 6), "Hit directly");
+			helper.assertFalse(isLit(helper, 6, 1, 1), "Beside the block that was hit");
+			helper.succeed();
+		});
+	}
+
+	/** Rod, wire, the switch, wire and coil in a row. */
+	private static void buildSwitch(GameTestHelper helper, Block block) {
+		ground(helper, Blocks.STONE);
+		put(helper, ROD, 1, 1, 3);
+		put(helper, Lightning.COPPER_WIRE, 2, 1, 3);
+		put(helper, block, 3, 1, 3);
+		put(helper, Lightning.COPPER_WIRE, 4, 1, 3);
+		put(helper, Lightning.TESLA_COIL, 5, 1, 3);
+	}
+
+	private static void assertSwitches(GameTestHelper helper, Runnable change) {
+		boolean[] lit = {false, false};
+		helper.onEachTick(() -> {
+			lit[0] |= isLit(helper, 2, 1, 3);
+			lit[1] |= isLit(helper, 4, 1, 3);
+		});
+		strike(helper, 1, 1, 3);
+		helper.startSequence().thenIdle(25)
+				.thenExecute(() -> {
+					helper.assertTrue(lit[0], "Lightning should get as far as the switch");
+					helper.assertFalse(lit[1] || isLit(helper, 5, 1, 3), "It should stop there");
+					change.run();
+					strike(helper, 1, 1, 3);
+				}).thenIdle(25)
+				.thenExecute(() -> {
+					helper.assertTrue(lit[1] && isLit(helper, 5, 1, 3), "It should get through now");
+					helper.assertFalse(isLit(helper, 2, 1, 3) || isLit(helper, 4, 1, 3), "The wires stay lit");
+				}).thenSucceed();
+	}
+
+	@GameTest(maxTicks = 80)
+	public void leverStopsLightningWhenOff(GameTestHelper helper) {
+		buildSwitch(helper, Blocks.LEVER);
+		assertSwitches(helper, () -> helper.pullLever(new BlockPos(3, 1, 3)));
+	}
+
+	@GameTest(maxTicks = 80)
+	public void resistorStopsLightningWhenClosed(GameTestHelper helper) {
+		buildSwitch(helper, Lightning.RESISTOR);
+		assertSwitches(helper, () -> {
+			helper.setBlock(new BlockPos(3, 1, 4), Blocks.REDSTONE_BLOCK);
+			helper.setBlock(new BlockPos(3, 1, 4), Blocks.AIR);
+		});
+	}
+
+	private static void assertResistor(GameTestHelper helper, boolean open, boolean powered, String when) {
+		BlockState state = helper.getBlockState(new BlockPos(3, 1, 3));
+		helper.assertTrue(state.getValue(ResistorBlock.OPEN) == open && state.getValue(ResistorBlock.POWERED) == powered, when + ": " + state);
+	}
+
+	@GameTest
+	public void resistorChangesWithEachNewSignal(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		BlockPos signal = new BlockPos(3, 1, 4);
+		BlockPos second = new BlockPos(3, 1, 2);
+		put(helper, Lightning.RESISTOR, 3, 1, 3);
+		assertResistor(helper, false, false, "New");
+		helper.setBlock(signal, Blocks.REDSTONE_BLOCK);
+		assertResistor(helper, true, true, "First signal");
+		helper.setBlock(second, Blocks.REDSTONE_BLOCK);
+		assertResistor(helper, true, true, "Another one at the same time");
+		helper.setBlock(second, Blocks.AIR);
+		assertResistor(helper, true, true, "One of two gone");
+		helper.setBlock(signal, Blocks.AIR);
+		assertResistor(helper, true, false, "Both gone");
+		helper.setBlock(second, Blocks.STONE);
+		assertResistor(helper, true, false, "Something without a signal");
+		helper.setBlock(signal, Blocks.REDSTONE_BLOCK);
+		assertResistor(helper, false, true, "Second signal");
+		helper.setBlock(signal, Blocks.AIR);
+		assertResistor(helper, false, false, "Second signal gone");
+
+		// Placed where there is a signal already.
+		helper.setBlock(new BlockPos(3, 1, 3), Blocks.AIR);
+		helper.setBlock(signal, Blocks.REDSTONE_BLOCK);
+		put(helper, Lightning.RESISTOR, 3, 1, 3);
+		assertResistor(helper, false, true, "Placed beside a signal");
+		helper.setBlock(signal, Blocks.AIR);
+		assertResistor(helper, false, false, "Its signal gone");
+		helper.succeed();
+	}
+
+	@GameTest(maxTicks = 100)
+	public void resistorWorksWithButtonAndLever(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		put(helper, Lightning.RESISTOR, 3, 1, 3);
+		put(helper, Blocks.STONE_BUTTON, 3, 1, 4);
+		put(helper, Blocks.LEVER, 3, 1, 2);
+		helper.pressButton(new BlockPos(3, 1, 4));
+		assertResistor(helper, true, true, "Button pressed");
+		helper.startSequence().thenIdle(30)
+				.thenExecute(() -> {
+					assertResistor(helper, true, false, "Button up again");
+					helper.pullLever(new BlockPos(3, 1, 2));
+					assertResistor(helper, false, true, "Lever on");
+					helper.pullLever(new BlockPos(3, 1, 2));
+					assertResistor(helper, false, false, "Lever off");
+				}).thenSucceed();
+	}
+
+	/** By a command for example, or if the game was closed at the wrong moment. */
+	@GameTest(maxTicks = 40)
+	public void wirePlacedGlowingGoesOut(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		helper.setBlock(new BlockPos(3, 1, 3), Lightning.COPPER_WIRE.defaultBlockState().setValue(CopperWireBlock.LIT, true));
+		helper.assertTrue(isLit(helper, 3, 1, 3), "It should glow for a moment");
+		helper.runAfterDelay(15, () -> {
+			helper.assertFalse(isLit(helper, 3, 1, 3), "It glows forever");
+			helper.succeed();
+		});
+	}
+
+	/**
+	 * Before a world is saved, lightning that is on its way arrives. This lets all lightning in the world arrive, also
+	 * that of other tests, so it waits until those that watch lightning move are done.
+	 */
+	@GameTest(maxTicks = 220)
+	public void lightningArrivesBeforeSaving(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+
+		for (int x = 0; x <= 6; x++) {
+			put(helper, Lightning.COPPER_WIRE, x, 1, 3);
+		}
+
+		put(helper, Lightning.TESLA_COIL, 7, 1, 3);
+		helper.runAfterDelay(170, () -> {
+			strike(helper, 0, 1, 3);
+			helper.assertTrue(LightningNetwork.isRunning() && !isLit(helper, 7, 1, 3), "It should be on its way");
+			LightningNetwork.finishAll();
+			helper.assertTrue(!LightningNetwork.isRunning() && isLit(helper, 7, 1, 3), "It should have arrived");
+		});
+		helper.runAfterDelay(190, () -> {
+			for (int x = 0; x <= 6; x++) {
+				helper.assertFalse(isLit(helper, x, 1, 3), "The wires stay lit");
+			}
+
+			helper.succeed();
+		});
+	}
+
+	// Batteries
+
+	private static void assertGauge(GameTestHelper helper, int charge, int bars) {
+		int found = battery(helper, 3, 1, 3).getCharge();
+		helper.assertTrue(found == charge, "The battery has " + found + " instead of " + charge);
+		helper.assertBlockProperty(new BlockPos(3, 1, 3), BatteryBlock.CHARGE, bars);
+	}
+
+	@GameTest
+	public void twoStrikesFillBattery(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		put(helper, Lightning.BATTERY, 3, 1, 3);
+		assertGauge(helper, 0, 0);
+		helper.assertBlockProperty(new BlockPos(3, 1, 3), BatteryBlock.ON, true);
+		strike(helper, 3, 1, 3);
+		assertGauge(helper, 7 * 24000, 2);
+		strike(helper, 3, 1, 3);
+		assertGauge(helper, 14 * 24000, 4);
+		strike(helper, 3, 1, 3);
+		assertGauge(helper, 14 * 24000, 4);
+		helper.succeed();
+	}
+
+	/** A battery at the west, a wire on a copper floor, and what is between the two. */
+	private static void buildBatteryFloor(GameTestHelper helper, Block between, Block floor) {
+		ground(helper, Blocks.STONE);
+		fill(helper, floor, 2, 1, 7, 6);
+		put(helper, Lightning.BATTERY, 0, 1, 3);
+		put(helper, between, 1, 1, 3);
+		put(helper, Lightning.COPPER_WIRE, 2, 1, 3);
+		strike(helper, 0, 1, 3);
+	}
+
+	private static List<ElectrifiedFloor> floors(GameTestHelper helper) {
+		return helper.getEntities(Lightning.ELECTRIFIED_FLOOR);
+	}
+
+	private static int countOpen(ElectrifiedFloor floor) {
+		int count = 0;
+
+		for (int x = 0; x < ElectrifiedFloor.SIZE; x++) {
+			for (int z = 0; z < ElectrifiedFloor.SIZE; z++) {
+				count += floor.covers(x, z) ? 1 : 0;
+			}
+		}
+
+		return count;
+	}
+
+	private static void assertFloor(GameTestHelper helper, int blocks) {
+		List<ElectrifiedFloor> floors = floors(helper);
+		helper.assertTrue(floors.size() == (blocks == 0 ? 0 : 1), floors.size() + " electrified floors");
+		helper.assertTrue(blocks == 0 || countOpen(floors.getFirst()) == blocks, floors.isEmpty() ? "" : countOpen(floors.getFirst()) + " blocks instead of " + blocks);
+	}
+
+	/** One tick of charge for each tick of power. */
+	@GameTest(maxTicks = 250)
+	public void batteryOnlyRunsDownWhileItPowersFloor(GameTestHelper helper) {
+		buildBatteryFloor(helper, Lightning.COPPER_WIRE, COPPER);
+		BatteryBlockEntity battery = battery(helper, 0, 1, 3);
+		int[] charge = {0};
+		helper.startSequence().thenIdle(25)
+				.thenExecute(() -> {
+					assertFloor(helper, 36);
+					helper.assertTrue(isLit(helper, 1, 1, 3) && isLit(helper, 2, 1, 3), "Wires should glow while power flows");
+					charge[0] = battery.getCharge();
+				}).thenExecuteFor(99, () -> assertFloor(helper, 36))
+				.thenIdle(1)
+				.thenExecute(() -> {
+					int used = charge[0] - battery.getCharge();
+					helper.assertTrue(used >= 90 && used <= 110, "Used " + used + " in 100 ticks");
+					// Switched off with an empty hand.
+					helper.useBlock(new BlockPos(0, 1, 3), helper.makeMockPlayer(GameType.SURVIVAL));
+					helper.assertBlockProperty(new BlockPos(0, 1, 3), BatteryBlock.ON, false);
+					charge[0] = battery.getCharge();
+				}).thenIdle(30)
+				.thenExecute(() -> {
+					assertFloor(helper, 0);
+					helper.assertFalse(isLit(helper, 1, 1, 3) || isLit(helper, 2, 1, 3), "The wires stay lit");
+				}).thenIdle(30)
+				.thenExecute(() -> helper.assertTrue(battery.getCharge() == charge[0], "It runs down while it is off")).thenSucceed();
+	}
+
+	@GameTest(maxTicks = 80)
+	public void batteryKeepsItsChargeWithoutFloor(GameTestHelper helper) {
+		buildBatteryFloor(helper, Lightning.COPPER_WIRE, Blocks.COPPER_BLOCK.weathering().oxidized());
+		helper.runAfterDelay(60, () -> {
+			assertFloor(helper, 0);
+			helper.assertTrue(battery(helper, 0, 1, 3).getCharge() == BatteryBlockEntity.STRIKE, "It runs down for nothing");
+			helper.succeed();
+		});
+	}
+
+	@GameTest(maxTicks = 120)
+	public void leverSwitchesFloor(GameTestHelper helper) {
+		buildBatteryFloor(helper, Blocks.LEVER, COPPER);
+		BlockPos lever = new BlockPos(1, 1, 3);
+		helper.startSequence().thenIdle(25)
+				.thenExecute(() -> {
+					assertFloor(helper, 0);
+					helper.assertTrue(battery(helper, 0, 1, 3).getCharge() == BatteryBlockEntity.STRIKE, "It should not lose anything yet");
+					helper.pullLever(lever);
+				}).thenIdle(25)
+				.thenExecute(() -> {
+					assertFloor(helper, 36);
+					helper.pullLever(lever);
+				}).thenIdle(30)
+				.thenExecute(() -> assertFloor(helper, 0)).thenSucceed();
+	}
+
+	/** On two sides of the same floor. */
+	@GameTest(maxTicks = 180)
+	public void onlyOneOfTwoBatteriesPays(GameTestHelper helper) {
+		buildBatteryFloor(helper, Lightning.COPPER_WIRE, COPPER);
+		put(helper, Lightning.BATTERY, 4, 1, 0);
+		put(helper, Lightning.COPPER_WIRE, 4, 1, 1);
+		strike(helper, 4, 1, 0);
+		int[] charge = {0};
+		helper.runAfterDelay(25, () -> charge[0] = battery(helper, 0, 1, 3).getCharge() + battery(helper, 4, 1, 0).getCharge());
+		helper.runAfterDelay(125, () -> {
+			assertFloor(helper, 36);
+			int used = charge[0] - battery(helper, 0, 1, 3).getCharge() - battery(helper, 4, 1, 0).getCharge();
+			helper.assertTrue(used >= 90 && used <= 110, "Both together used " + used + " in 100 ticks");
+			helper.succeed();
+		});
+	}
+
+	/** Broken in survival and in creative mode, and placed again. */
+	@GameTest
+	public void batteryKeepsItsChargeWhenMoved(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		BlockPos pos = new BlockPos(3, 1, 3);
+
+		for (GameType mode : List.of(GameType.SURVIVAL, GameType.CREATIVE)) {
+			ServerPlayer player = helper.makeMockServerPlayerInLevel();
+			player.setGameMode(mode);
+			player.snapTo(helper.absoluteVec(new Vec3(1.5, 1.0, 1.5)));
+
+			for (int strikes = 0; strikes <= 1; strikes++) {
+				put(helper, Lightning.BATTERY, 3, 1, 3);
+
+				for (int i = 0; i < strikes; i++) {
+					strike(helper, 3, 1, 3);
+				}
+
+				player.gameMode.destroyBlock(helper.absolutePos(pos));
+				helper.assertBlockPresent(Blocks.AIR, pos);
+				List<ItemEntity> items = helper.getEntities(EntityTypes.ITEM);
+				int expected = mode == GameType.CREATIVE && strikes == 0 ? 0 : 1;
+				helper.assertTrue(items.size() == expected, mode + " dropped " + items.size() + " items after " + strikes + " strikes");
+
+				for (ItemEntity item : items) {
+					ItemStack stack = item.getItem().copy();
+					item.discard();
+					helper.assertTrue(stack.is(Lightning.BATTERY.asItem()) && stack.getCount() == 1, mode + " dropped " + stack);
+					helper.assertTrue(stack.getOrDefault(Lightning.BATTERY_CHARGE, 0) == strikes * BatteryBlockEntity.STRIKE, "The item has " + stack.get(Lightning.BATTERY_CHARGE));
+					helper.assertTrue(strikes > 0 || ItemStack.isSameItemSameComponents(stack, new ItemStack(Lightning.BATTERY)), "An empty one should stack with a new one");
+					put(helper, stack, pos);
+					assertGauge(helper, strikes * BatteryBlockEntity.STRIKE, strikes * 2);
+					helper.setBlock(pos, Blocks.AIR);
+				}
+			}
+		}
+
+		helper.succeed();
+	}
+
+	@GameTest
+	public void batteryKeepsItsChargeWhenSaved(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		put(helper, Lightning.BATTERY, 3, 1, 3);
+		strike(helper, 3, 1, 3);
+		BatteryBlockEntity battery = battery(helper, 3, 1, 3);
+		var registries = helper.getLevel().registryAccess();
+		BlockEntity loaded = BlockEntity.loadStatic(battery.getBlockPos(), battery.getBlockState(), battery.saveWithFullMetadata(registries), registries);
+		helper.assertTrue(loaded instanceof BatteryBlockEntity other && other.getCharge() == BatteryBlockEntity.STRIKE, "It was loaded as " + loaded);
+		helper.succeed();
+	}
+
+	// Copper floors
+
+	@GameTest
+	public void onlyShinyCopperIsElectrified(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		List<BlockPos> contact = List.of(helper.absolutePos(new BlockPos(3, 0, 3)));
+
+		for (WeatheringCopperCollection<Block> floor : FLOORS) {
+			for (WeatheringCopperCollection.ByState<Block> kind : List.of(floor.weathering(), floor.waxed())) {
+				ground(helper, kind.unaffected());
+				helper.assertTrue(ElectrifiedFloor.power(level, contact, 20) == 1, kind.unaffected() + " should work");
+				assertFloor(helper, 36);
+				floors(helper).forEach(ElectrifiedFloor::discard);
+
+				for (Block old : List.of(kind.exposed(), kind.weathered(), kind.oxidized())) {
+					ground(helper, old);
+					helper.assertTrue(ElectrifiedFloor.power(level, contact, 20) == 0, old + " should not work");
+					assertFloor(helper, 0);
+				}
+			}
+		}
+
+		helper.succeed();
+	}
+
+	/** Always the best place for the square, and nothing that is not connected to it. */
+	@GameTest
+	public void floorTakesTheBestSquare(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		ground(helper, COPPER);
+
+		for (BlockPos contact : List.of(new BlockPos(0, 0, 0), new BlockPos(7, 0, 3), new BlockPos(4, 0, 7), new BlockPos(3, 0, 3))) {
+			helper.assertTrue(ElectrifiedFloor.power(level, List.of(helper.absolutePos(contact)), 20) == 1, "One patch at " + contact.toShortString());
+			assertFloor(helper, 36);
+			ElectrifiedFloor floor = floors(helper).getFirst();
+			BlockPos inside = helper.absolutePos(contact).subtract(floor.getCorner());
+			helper.assertTrue(floor.covers(inside.getX(), inside.getZ()), "The patch should touch the wire at " + contact.toShortString());
+			// Whatever powers it again finds the same patch.
+			helper.assertTrue(ElectrifiedFloor.power(level, List.of(helper.absolutePos(contact)), 20) == 1 && floors(helper).equals(List.of(floor)), "It should stay the same patch");
+			floor.discard();
+		}
+
+		// Two floors with a gap, and a hole in one of them.
+		ground(helper, Blocks.STONE);
+		fill(helper, COPPER, 0, 0, 3, 3);
+		fill(helper, COPPER, 5, 0, 7, 7);
+		helper.setBlock(new BlockPos(2, 0, 2), Blocks.STONE);
+		BlockPos small = helper.absolutePos(new BlockPos(1, 0, 1));
+		BlockPos narrow = helper.absolutePos(new BlockPos(6, 0, 1));
+		helper.assertTrue(ElectrifiedFloor.power(level, List.of(small), 20) == 1, "The small one");
+		assertFloor(helper, 15);
+		floors(helper).forEach(ElectrifiedFloor::discard);
+		helper.assertTrue(ElectrifiedFloor.power(level, List.of(narrow), 20) == 1, "The narrow one");
+		assertFloor(helper, 18);
+		helper.assertTrue(ElectrifiedFloor.power(level, List.of(small, narrow), 20) == 2 && floors(helper).size() == 2, "Both at once");
+		floors(helper).forEach(ElectrifiedFloor::discard);
+		helper.succeed();
+	}
+
+	/** A block in the middle is covered, or gets old, and works again later. */
+	@GameTest(maxTicks = 60)
+	public void coveredAndOldBlocksDropOut(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		fill(helper, COPPER, 1, 1, 6, 6);
+		BlockPos block = new BlockPos(4, 0, 4);
+		ElectrifiedFloor.power(helper.getLevel(), List.of(helper.absolutePos(new BlockPos(2, 0, 2))), 100);
+		assertFloor(helper, 36);
+		helper.setBlock(block.above(), Blocks.STONE);
+		helper.startSequence().thenIdle(8)
+				.thenExecute(() -> {
+					assertFloor(helper, 35);
+					helper.setBlock(block.above(), Blocks.AIR);
+				}).thenIdle(8)
+				.thenExecute(() -> {
+					assertFloor(helper, 36);
+					helper.setBlock(block, Blocks.COPPER_BLOCK.weathering().exposed());
+				}).thenIdle(8)
+				.thenExecute(() -> {
+					assertFloor(helper, 35);
+					helper.setBlock(block, COPPER);
+				}).thenIdle(8)
+				.thenExecute(() -> {
+					assertFloor(helper, 36);
+					fill(helper, Blocks.STONE, 1, 1, 6, 6);
+				}).thenIdle(8)
+				.thenExecute(() -> assertFloor(helper, 0)).thenSucceed();
+	}
+
+	private static void assertHurt(GameTestHelper helper, LivingEntity entity, float lost, String where) {
+		float found = entity.getMaxHealth() - entity.getHealth();
+		helper.assertTrue(found == lost, where + " lost " + found + " health instead of " + lost);
+		helper.assertTrue(entity.hasEffect(MobEffects.SLOWNESS) == lost > 0.0F, where + (lost > 0.0F ? " should be slow" : " should not be slow"));
+	}
+
+	/** One second on and one second off, two damage each time, for everyone with their feet on open copper. */
+	@GameTest(maxTicks = 140)
+	public void floorHurtsWhoStandsOnIt(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		fill(helper, COPPER, 0, 0, 5, 5);
+		put(helper, Lightning.COPPER_WIRE, 3, 1, 1);
+		helper.setBlock(new BlockPos(1, 1, 4), Blocks.MOSS_CARPET);
+		helper.setBlock(new BlockPos(4, 1, 4), Blocks.STONE);
+		Mob open = helper.spawnWithNoFreeWill(EntityTypes.PIG, new BlockPos(1, 1, 1));
+		Mob wire = helper.spawnWithNoFreeWill(EntityTypes.PIG, new BlockPos(3, 1, 1));
+		Mob carpet = helper.spawnWithNoFreeWill(EntityTypes.PIG, new Vec3(1.5, 1.2, 4.5));
+		Mob stone = helper.spawnWithNoFreeWill(EntityTypes.PIG, new BlockPos(4, 2, 4));
+		Mob beside = helper.spawnWithNoFreeWill(EntityTypes.PIG, new BlockPos(7, 1, 7));
+		ArmorStand stand = helper.spawn(EntityTypes.ARMOR_STAND, new BlockPos(3, 1, 3));
+		ServerPlayer creative = helper.makeMockServerPlayerInLevel();
+		creative.setGameMode(GameType.CREATIVE);
+		creative.snapTo(helper.absoluteVec(new Vec3(5.5, 1.0, 0.5)));
+		creative.setOnGround(true);
+		Vec3 where = open.position();
+
+		helper.startSequence().thenIdle(5)
+				.thenExecute(() -> helper.assertTrue(ElectrifiedFloor.power(helper.getLevel(), List.of(helper.absolutePos(new BlockPos(3, 0, 1))), 55) == 1, "One patch"))
+				.thenIdle(10)
+				.thenExecute(() -> {
+					assertHurt(helper, open, 2.0F, "On the copper");
+					assertHurt(helper, wire, 2.0F, "On a wire on the copper");
+					helper.assertTrue(open.getEffect(MobEffects.SLOWNESS).getAmplifier() == 1, "It should be Slowness II");
+				}).thenIdle(20)
+				.thenExecute(() -> assertHurt(helper, open, 2.0F, "Between two pulses the pig"))
+				.thenIdle(20)
+				.thenExecute(() -> {
+					assertHurt(helper, open, 4.0F, "After two pulses the pig");
+					assertHurt(helper, carpet, 0.0F, "On a carpet");
+					assertHurt(helper, stone, 0.0F, "On a stone on the copper");
+					assertHurt(helper, beside, 0.0F, "Beside the copper");
+					assertHurt(helper, creative, 0.0F, "In creative mode");
+					helper.assertTrue(stand.isAlive(), "The armor stand broke");
+					helper.assertTrue(open.position().distanceTo(where) < 0.1, "The floor should not push anyone");
+				}).thenIdle(50)
+				.thenExecute(() -> {
+					assertFloor(helper, 0);
+					helper.assertTrue(open.getHealth() == open.getMaxHealth() - 4.0F, "It goes on hurting");
+				}).thenSucceed();
+	}
+
+	/** Half a minute after a strike. */
+	@GameTest(maxTicks = 700)
+	public void struckFloorCoolsDown(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		fill(helper, COPPER, 2, 1, 7, 6);
+		put(helper, ROD, 0, 1, 3);
+		put(helper, Lightning.COPPER_WIRE, 1, 1, 3);
+		put(helper, Lightning.COPPER_WIRE, 2, 1, 3);
+		put(helper, Lightning.COPPER_WIRE, 3, 1, 3);
+		strike(helper, 0, 1, 3);
+		helper.runAfterDelay(20, () -> {
+			assertFloor(helper, 36);
+			helper.assertFalse(isLit(helper, 1, 1, 3) || isLit(helper, 3, 1, 3), "The wires stay lit");
+		});
+		helper.runAfterDelay(590, () -> assertFloor(helper, 36));
+		helper.runAfterDelay(630, () -> {
+			assertFloor(helper, 0);
+			helper.succeed();
+		});
+	}
+
+	// Charged weapons
+
+	private static int strikes(ItemStack stack) {
+		LightningCharge charge = stack.get(Lightning.CHARGE);
+		return charge == null ? 0 : charge.left();
+	}
+
+	@GameTest
+	public void coilGivesHalfOfTheDurabilityLeft(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		BlockPos coil = new BlockPos(3, 1, 3);
+		put(helper, Lightning.TESLA_COIL, 3, 1, 3);
+		Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+
+		for (Item item : CHARGEABLE) {
+			for (int damage : new int[] {0, new ItemStack(item).getMaxDamage() / 3, new ItemStack(item).getMaxDamage() - 1}) {
+				ItemStack weapon = new ItemStack(item);
+				weapon.setDamageValue(damage);
+				player.setItemInHand(InteractionHand.MAIN_HAND, weapon);
+				helper.useBlock(coil, player);
+				helper.assertFalse(weapon.has(Lightning.CHARGE), "A coil without a charge gave one to " + item);
+				strike(helper, 3, 1, 3);
+				helper.assertTrue(isLit(helper, 3, 1, 3), "The coil should be charged");
+				helper.useBlock(coil, player);
+				int expected = Math.max(1, (weapon.getMaxDamage() - damage) / 2);
+				LightningCharge charge = weapon.get(Lightning.CHARGE);
+				helper.assertTrue(charge != null && charge.left() == expected && charge.full() == expected, item + " with " + damage + " damage got " + charge + " instead of " + expected);
+				helper.assertTrue(weapon.getDamageValue() == damage && player.getMainHandItem() == weapon, item + " changed");
+				helper.assertFalse(isLit(helper, 3, 1, 3), "The charge should be used up");
+			}
+		}
+
+		// A full one takes nothing, but one that was used does.
+		ItemStack sword = player.getMainHandItem();
+		sword.setDamageValue(0);
+		ChargedWeapons.charge(sword);
+		strike(helper, 3, 1, 3);
+		helper.useBlock(coil, player);
+		helper.assertTrue(isLit(helper, 3, 1, 3), "A full weapon should not use up the coil");
+		int full = strikes(sword);
+		sword.set(Lightning.CHARGE, new LightningCharge(full - 1, full));
+		helper.useBlock(coil, player);
+		helper.assertTrue(!isLit(helper, 3, 1, 3) && strikes(sword) == full, "It should be filled up again");
+		helper.succeed();
+	}
+
+	@GameTest
+	public void diamondStoneAndWoodTakeNoCharge(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		BlockPos coil = new BlockPos(3, 1, 3);
+		put(helper, Lightning.TESLA_COIL, 3, 1, 3);
+		strike(helper, 3, 1, 3);
+		Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+
+		for (Item item : NOT_CHARGEABLE) {
+			ItemStack weapon = new ItemStack(item);
+			player.setItemInHand(InteractionHand.MAIN_HAND, weapon);
+			helper.assertFalse(ChargedWeapons.canCharge(weapon) || ChargedWeapons.charge(weapon), item + " can be charged");
+			helper.useBlock(coil, player);
+			helper.assertFalse(weapon.has(Lightning.CHARGE), item + " got a charge");
+			helper.assertTrue(isLit(helper, 3, 1, 3), item + " used up the coil");
+		}
+
+		int chargeable = 0;
+
+		for (Item item : BuiltInRegistries.ITEM) {
+			chargeable += ChargedWeapons.canCharge(new ItemStack(item)) ? 1 : 0;
+		}
+
+		helper.assertTrue(chargeable == CHARGEABLE.size(), chargeable + " items can be charged");
+		helper.succeed();
+	}
+
+	@GameTest
+	public void weaponKeepsItsChargeWhenSaved(GameTestHelper helper) {
+		var json = helper.getLevel().registryAccess().createSerializationContext(JsonOps.INSTANCE);
+		ItemStack sword = new ItemStack(Items.NETHERITE_SWORD);
+		sword.set(Lightning.CHARGE, new LightningCharge(7, 1015));
+		ItemStack loaded = ItemStack.CODEC.parse(json, ItemStack.CODEC.encodeStart(json, sword).getOrThrow()).getOrThrow();
+		helper.assertTrue(ItemStack.isSameItemSameComponents(sword, loaded), "It was loaded as " + loaded.getComponentsPatch());
+		helper.succeed();
+	}
+
+	private static ServerPlayer fighter(GameTestHelper helper, Item weapon, int strikes) {
+		ServerPlayer player = helper.makeMockServerPlayerInLevel();
+		player.setGameMode(GameType.SURVIVAL);
+		player.snapTo(helper.absoluteVec(new Vec3(1.5, 1.0, 1.5)));
+		ItemStack stack = new ItemStack(weapon);
+		stack.set(Lightning.CHARGE, new LightningCharge(strikes, 100));
+		player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+		return player;
+	}
+
+	/** So that it can be hit again right away. */
+	private static void heal(LivingEntity mob) {
+		mob.setHealth(mob.getMaxHealth());
+		mob.damageCooldownTime = 0;
+	}
+
+	@GameTest
+	public void everyBlowUsesOneStrike(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		Mob husk = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new BlockPos(4, 1, 4));
+
+		for (Item weapon : List.of(Items.GOLDEN_SWORD, Items.IRON_AXE)) {
+			ServerPlayer player = fighter(helper, weapon, 3);
+
+			for (int left = 2; left >= 0; left--) {
+				heal(husk);
+				husk.removeEffect(Lightning.SHOCKED);
+				player.attack(husk);
+				helper.assertTrue(husk.hasEffect(Lightning.SHOCKED), "The " + weapon + " should stun with " + (left + 1) + " strikes left");
+				// It can't be hurt again so fast.
+				player.attack(husk);
+				helper.assertTrue(strikes(player.getMainHandItem()) == left, strikes(player.getMainHandItem()) + " strikes left on the " + weapon + " instead of " + left);
+			}
+
+			helper.assertFalse(player.getMainHandItem().has(Lightning.CHARGE), "The charge should be gone");
+			heal(husk);
+			husk.removeEffect(Lightning.SHOCKED);
+			player.attack(husk);
+			helper.assertFalse(husk.hasEffect(Lightning.SHOCKED), "Without a charge it should be a weapon like any other");
+		}
+
+		// One that kills counts too.
+		ServerPlayer player = fighter(helper, Items.IRON_SWORD, 5);
+		heal(husk);
+		husk.setHealth(0.01F);
+		player.attack(husk);
+		helper.assertTrue(!husk.isAlive() && strikes(player.getMainHandItem()) == 4, strikes(player.getMainHandItem()) + " strikes left after killing");
+		helper.succeed();
+	}
+
+	/** The charge of a spear goes through several mobs, and hurts some of them. */
+	@GameTest
+	public void spearUsesOneStrikeForEachMob(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		ServerPlayer player = fighter(helper, Items.IRON_SPEAR, 10);
+		Mob first = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new BlockPos(3, 1, 3));
+		Mob second = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new BlockPos(5, 1, 5));
+		Mob invulnerable = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new BlockPos(3, 1, 6));
+		invulnerable.setPermanentlyInvulnerable(true);
+
+		for (Mob mob : List.of(first, second, invulnerable)) {
+			player.stabAttack(EquipmentSlot.MAINHAND, mob, 5.0F, true, true, true);
+		}
+
+		helper.assertTrue(first.hasEffect(Lightning.SHOCKED) && second.hasEffect(Lightning.SHOCKED), "Both should be stunned");
+		helper.assertFalse(invulnerable.hasEffect(Lightning.SHOCKED), "It was not hurt");
+		helper.assertTrue(strikes(player.getMainHandItem()) == 8, strikes(player.getMainHandItem()) + " strikes left instead of 8");
+		helper.succeed();
+	}
+
+	@GameTest
+	public void bossesAndPlayersAreNotStunned(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		ServerPlayer player = fighter(helper, Items.NETHERITE_SWORD, 5);
+		Mob ravager = helper.spawnWithNoFreeWill(EntityTypes.RAVAGER, new BlockPos(5, 1, 5));
+		player.attack(ravager);
+		helper.assertTrue(ravager.getHealth() < ravager.getMaxHealth(), "The blow should still hurt");
+		helper.assertFalse(ravager.hasEffect(Lightning.SHOCKED), "A boss should not be stunned");
+		helper.assertTrue(strikes(player.getMainHandItem()) == 5, "It should not use up a strike either");
+
+		for (EntityType<?> boss : List.of(EntityTypes.WITHER, EntityTypes.WARDEN, EntityTypes.ENDER_DRAGON, EntityTypes.ELDER_GUARDIAN)) {
+			helper.assertFalse(ChargedWeapons.canShock(boss.create(helper.getLevel(), EntitySpawnReason.COMMAND)), boss + " should not be stunned");
+		}
+
+		helper.assertFalse(ChargedWeapons.canShock(player), "Players should not be stunned");
+		ArmorStand stand = helper.spawn(EntityTypes.ARMOR_STAND, new BlockPos(2, 1, 5));
+		player.attack(stand);
+		helper.assertTrue(strikes(player.getMainHandItem()) == 5, "An armor stand should not use up a strike");
+		helper.succeed();
+	}
+
+	/** Only players can use the charge of a weapon. */
+	@GameTest
+	public void mobsUseNoStrikes(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		Mob husk = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new BlockPos(3, 1, 3));
+		Mob golem = helper.spawnWithNoFreeWill(EntityTypes.IRON_GOLEM, new BlockPos(5, 1, 3));
+		ItemStack sword = new ItemStack(Items.IRON_SWORD);
+		sword.set(Lightning.CHARGE, new LightningCharge(5, 100));
+		husk.setItemSlot(EquipmentSlot.MAINHAND, sword);
+		helper.assertTrue(husk.doHurtTarget(helper.getLevel(), golem), "It should hit");
+		helper.assertTrue(strikes(husk.getMainHandItem()) == 5 && !golem.hasEffect(Lightning.SHOCKED), "It should hit like without a charge");
+		helper.succeed();
+	}
+
+	@GameTest(maxTicks = 140)
+	public void stunnedMobStandsStill(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		Mob husk = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new BlockPos(1, 1, 1));
+		ServerPlayer player = fighter(helper, Items.IRON_SWORD, 5);
+		player.snapTo(helper.absoluteVec(new Vec3(1.5, 1.0, 6.5)));
+		Vec3 target = helper.absoluteVec(new Vec3(6.5, 1.0, 6.5));
+		Vec3 start = husk.position();
+		Vec3[] stop = {null};
+		// It wants to walk all the time.
+		helper.onEachTick(() -> {
+			if (husk.getNavigation().isDone()) {
+				husk.getNavigation().moveTo(target.x, target.y, target.z, 1.0);
+			}
+		});
+		helper.startSequence().thenIdle(20)
+				.thenExecute(() -> {
+					helper.assertTrue(husk.position().distanceTo(start) > 0.5, "It should walk");
+					player.attack(husk);
+					stop[0] = husk.position();
+					helper.assertTrue(strikes(player.getMainHandItem()) == 4, "It was not hit");
+				})
+				.thenExecuteFor(28, () -> helper.assertTrue(husk.position().distanceTo(stop[0]) < 0.05, "It moved " + husk.position().distanceTo(stop[0]) + " blocks"))
+				.thenIdle(30)
+				.thenExecute(() -> {
+					helper.assertFalse(husk.hasEffect(Lightning.SHOCKED), "The stun should be over");
+					helper.assertTrue(husk.position().distanceTo(stop[0]) > 0.5, "It should walk on");
+					helper.assertTrue(helper.getEntities(Lightning.SHOCK_ARCS).isEmpty(), "The lightning on it should be gone");
+				}).thenSucceed();
+	}
+
+	@GameTest(maxTicks = 260)
+	public void stunnedMobDoesNotAttack(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		Mob husk = helper.spawn(EntityTypes.HUSK, new BlockPos(3, 1, 3));
+		Mob golem = helper.spawnWithNoFreeWill(EntityTypes.IRON_GOLEM, new BlockPos(5, 1, 3));
+		helper.onEachTick(() -> husk.setTarget(golem));
+		ChargedWeapons.shock(helper.getLevel(), husk);
+		helper.startSequence()
+				.thenExecuteFor(ChargedWeapons.SHOCK_TICKS - 2, () -> helper.assertTrue(golem.getHealth() == golem.getMaxHealth(), "It attacked while it was stunned"))
+				.thenWaitUntil(() -> helper.assertTrue(golem.getHealth() < golem.getMaxHealth(), "It should attack again after that"))
+				.thenSucceed();
+	}
+
+	@GameTest(maxTicks = 40)
+	public void stunnedMobStillFalls(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		Mob husk = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new BlockPos(3, 5, 3));
+		ChargedWeapons.shock(helper.getLevel(), husk);
+		helper.runAfterDelay(25, () -> {
+			helper.assertTrue(husk.onGround() && helper.relativeVec(husk.position()).y < 1.01, "It hangs in the air at " + helper.relativeVec(husk.position()));
+			helper.succeed();
+		});
+	}
+
+	@GameTest(maxTicks = 80)
+	public void stunnedCreeperDoesNotExplode(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		Creeper creeper = helper.spawnWithNoFreeWill(EntityTypes.CREEPER, new BlockPos(3, 1, 3));
+		creeper.ignite();
+		helper.startSequence().thenIdle(20)
+				.thenExecute(() -> {
+					helper.assertTrue(creeper.isAlive() && creeper.getSwelling(1.0F) > 0.4F, "It should be about to explode");
+					ChargedWeapons.shock(helper.getLevel(), creeper);
+				}).thenIdle(26)
+				.thenExecute(() -> {
+					helper.assertTrue(creeper.isAlive(), "It exploded");
+					helper.assertTrue(creeper.getSwelling(1.0F) == 0.0F, "It should have calmed down");
+					creeper.discard();
+				}).thenSucceed();
+	}
+
+	// The lightning ball
+
+	private static void throwBall(GameTestHelper helper, Vec3 from, Vec3 to) {
+		LightningBall ball = new LightningBall(Lightning.THROWN_LIGHTNING_BALL, helper.getLevel());
+		Vec3 start = helper.absoluteVec(from);
+		Vec3 way = helper.absoluteVec(to).subtract(start);
+		ball.setPos(start);
+		ball.shoot(way.x, way.y, way.z, 1.5F, 0.0F);
+		helper.getLevel().addFreshEntity(ball);
+	}
+
+	/** A rod, a wire and a battery, which counts how often lightning came. */
+	private static void assertBallStrikesOnce(GameTestHelper helper, Vec3 from, Vec3 to) {
+		ground(helper, Blocks.STONE);
+		put(helper, ROD, 3, 1, 3);
+		put(helper, Lightning.COPPER_WIRE, 4, 1, 3);
+		put(helper, Lightning.BATTERY, 5, 1, 3);
+		Set<Integer> bolts = new HashSet<>();
+		helper.onEachTick(() -> helper.getEntities(EntityTypes.LIGHTNING_BOLT).forEach(bolt -> bolts.add(bolt.getId())));
+		throwBall(helper, from, to);
+		helper.runAfterDelay(50, () -> {
+			helper.assertTrue(helper.getEntities(Lightning.THROWN_LIGHTNING_BALL).isEmpty(), "The ball is still there");
+			helper.assertTrue(bolts.size() == 1, bolts.size() + " bolts of lightning");
+			int charge = battery(helper, 5, 1, 3).getCharge();
+			helper.assertTrue(charge == BatteryBlockEntity.STRIKE, "The battery got " + (float) charge / BatteryBlockEntity.STRIKE + " strikes");
+			helper.succeed();
+		});
+	}
+
+	@GameTest(maxTicks = 70)
+	public void ballHitsRod(GameTestHelper helper) {
+		assertBallStrikesOnce(helper, new Vec3(3.5, 6.0, 3.5), new Vec3(3.5, 2.0, 3.5));
+	}
+
+	@GameTest(maxTicks = 70)
+	public void ballLandsTwoBlocksFromRod(GameTestHelper helper) {
+		assertBallStrikesOnce(helper, new Vec3(1.5, 6.0, 3.5), new Vec3(1.5, 1.0, 3.5));
+	}
+
+	@GameTest(maxTicks = 70)
+	public void ballHitsWire(GameTestHelper helper) {
+		assertBallStrikesOnce(helper, new Vec3(4.5, 6.0, 3.5), new Vec3(4.5, 1.0, 3.5));
+	}
+
+	@GameTest(maxTicks = 70)
+	public void ballHitsBattery(GameTestHelper helper) {
+		assertBallStrikesOnce(helper, new Vec3(5.5, 6.0, 3.5), new Vec3(5.5, 2.0, 3.5));
+	}
+
+	@GameTest(maxTicks = 70)
+	public void ballHitsRodUnderRoof(GameTestHelper helper) {
+		for (BlockPos pos : BlockPos.betweenClosed(0, 4, 0, 7, 4, 7)) {
+			helper.setBlock(pos.immutable(), Blocks.STONE);
+		}
+
+		assertBallStrikesOnce(helper, new Vec3(3.5, 2.6, 6.5), new Vec3(3.5, 1.6, 3.5));
+	}
+
+	@GameTest(maxTicks = 50)
+	public void ballChargesCoil(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		put(helper, Lightning.TESLA_COIL, 3, 1, 3);
+		throwBall(helper, new Vec3(3.5, 6.0, 3.5), new Vec3(3.5, 2.0, 3.5));
+		helper.succeedWhen(() -> helper.assertTrue(isLit(helper, 3, 1, 3), "The coil has no charge"));
+	}
+}
