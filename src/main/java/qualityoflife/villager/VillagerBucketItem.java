@@ -81,7 +81,11 @@ public class VillagerBucketItem extends Item {
 	/** Takes the villager out of the world and returns it as an item. */
 	public static ItemStack fill(ServerLevel level, Villager villager) {
 		villager.setTradingPlayer(null);
-		villager.stopSleeping();
+
+		if (villager.isSleeping()) {
+			villager.stopSleeping();
+		}
+
 		villager.stopRiding();
 		villager.ejectPassengers();
 		leaveVillage(villager);

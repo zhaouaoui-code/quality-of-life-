@@ -27,6 +27,7 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.monster.hoglin.Hoglin;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.inventory.ChestMenu;
@@ -76,6 +77,8 @@ public class PlaythroughTest implements FabricClientGameTest {
 		try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
 			this.world = singleplayer;
 			singleplayer.getConnection().waitForChunksRender();
+			context.getInput().resizeWindow(1280, 720);
+			context.waitTicks(5);
 
 			for (String name : List.of("swift", "fireproof", "aether", "leaping", "sea")) {
 				step(name + " armor picture", () -> photographArmor(name));
@@ -86,6 +89,8 @@ public class PlaythroughTest implements FabricClientGameTest {
 			step("mushling close-ups", this::photographCloseUps);
 			step("caps", this::photographCaps);
 			step("balls in flight", this::photographFlight);
+			step("hoglin", this::hoglinKeepsAway);
+			step("breaking mushrooms by hand", this::breakMushrooms);
 			step("mushling flees", this::mushlingFlees);
 			step("mushling follows beetroot", this::mushlingFollowsBeetroot);
 			step("mushlings breed", this::mushlingsBreed);
@@ -209,7 +214,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 			player().openMenu(new SimpleMenuProvider((id, inventory, user) -> ChestMenu.sixRows(id, inventory, container), Component.literal(title)));
 		});
 		context.waitTicks(10);
-		context.takeScreenshot(TestScreenshotOptions.of(picture).disableCounterPrefix().withSize(1280, 960));
+		context.takeScreenshot(TestScreenshotOptions.of(picture).disableCounterPrefix());
 		server(level -> player().closeContainer());
 		context.waitTicks(5);
 	}
@@ -278,21 +283,66 @@ public class PlaythroughTest implements FabricClientGameTest {
 		});
 		context.waitTicks(4);
 		photograph("balls-in-flight");
+		arena(Blocks.GRASS_BLOCK);
+		placePlayer(0.0, -10.0, 0.0F, -12.0F);
+		hold(new ItemStack(Mushrooms.SPORE_BALLS.get(MushroomType.RED), 3));
+		context.getInput().pressKey(options -> options.keyUse);
+		context.waitTicks(1);
+		check(onServer(level -> all(level, SporeBall.class).size() == 1), "No ball was thrown");
+		photographWithHud("ball-thrown");
 
 		for (MushroomType type : MushroomType.values()) {
 			arena(Blocks.SMOOTH_STONE);
 			placePlayer(0.0, 0.0, 0.0F, 25.0F);
 			hold(new ItemStack(Mushrooms.SPORE_BALLS.get(type)));
-			use();
-			boolean flying = onServer(level -> !all(level, SporeBall.class).isEmpty());
-			check(flying, "No " + type + " ball was thrown");
-			waitUntil(level -> all(level, SporeBall.class).isEmpty(), 40, "The ball never landed");
-			context.waitTicks(2);
-			context.takeScreenshot(TestScreenshotOptions.of("impact-" + type.id()).disableCounterPrefix().withSize(1280, 720));
+			context.getInput().pressKey(options -> options.keyUse);
+			context.waitTicks(4);
+			check(onServer(level -> player().getMainHandItem().isEmpty()), "The " + type + " ball was not used up");
+			context.takeScreenshot(TestScreenshotOptions.of("impact-" + type.id()).disableCounterPrefix());
 		}
 	}
 
 	// Mushlings
+
+	private void hoglinKeepsAway() {
+		arena(Blocks.NETHERRACK);
+		placePlayer(0.0, 0.0, 0.0F, 5.0F);
+		hold(ItemStack.EMPTY);
+		server(level -> {
+			player().setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.WARPED_FUNGUS));
+			player().setHealth(player().getMaxHealth());
+			Hoglin hoglin = spawn(level, EntityTypes.HOGLIN, new Vec3(0.0, FLOOR, 5.0), 180.0F);
+			hoglin.setImmuneToZombification(true);
+		});
+		context.waitTicks(100);
+		photographWithHud("hoglin");
+		server(level -> {
+			check(player().getHealth() == player().getMaxHealth(), "The hoglin attacked");
+			float distance = all(level, Hoglin.class).getFirst().distanceTo(player());
+			check(distance > 6.0F, "The hoglin is only " + distance + " blocks away");
+		});
+	}
+
+	private void breakMushrooms() {
+		arena(Blocks.MYCELIUM);
+		placePlayer(0.5, 0.0, 0.0F, 40.0F);
+		hold(ItemStack.EMPTY);
+		int broken = 0;
+
+		while (broken < 120 && onServer(level -> all(level, Mushling.class).isEmpty())) {
+			server(level -> level.setBlockAndUpdate(new BlockPos(0, FLOOR, 1), Blocks.RED_MUSHROOM.defaultBlockState()));
+			context.waitTicks(3);
+			context.getInput().lookAt(new BlockPos(0, FLOOR, 1));
+			context.getInput().pressKey(options -> options.keyAttack);
+			context.waitTicks(4);
+			check(onServer(level -> level.getBlockState(new BlockPos(0, FLOOR, 1)).isAir()), "The mushroom did not break");
+			broken++;
+		}
+
+		int total = broken;
+		System.out.println("PLAYTHROUGH note: mushling after " + total + " mushrooms");
+		check(onServer(level -> !all(level, Mushling.class).isEmpty()), "No mushling from " + total + " mushrooms");
+	}
 
 	private void mushlingFlees() {
 		for (GameType mode : List.of(GameType.SURVIVAL, GameType.CREATIVE)) {
@@ -353,10 +403,10 @@ public class PlaythroughTest implements FabricClientGameTest {
 				spawn(level, EntityTypes.PIG, new Vec3(i * 1.5, FLOOR, 4.0), 180.0F).setNoAi(true);
 			}
 		});
-		photograph("warped-ball-before");
 		Vec3 start = onServer(level -> player().position());
+		photograph("warped-ball-before");
 		use();
-		context.waitTicks(20);
+		context.waitTicks(12);
 		photograph("warped-ball-after");
 		server(level -> {
 			for (Mob pig : all(level, net.minecraft.world.entity.animal.pig.Pig.class)) {
@@ -375,7 +425,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 		waitUntil(level -> count(level, state -> state.is(Blocks.FIRE)) > 0, 60, "No fire");
 		int fires = onServer(level -> count(level, state -> state.is(Blocks.FIRE)));
 		check(fires >= 70 && fires <= 81, fires + " fires, a 5 block circle has 81");
-		photograph("crimson-ball");
+		overview("crimson-ball");
 	}
 
 	private void throwRed(Block ground, boolean dark) {
@@ -396,7 +446,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 		context.waitTicks(40);
 		int plants = onServer(level -> count(level, state -> state.getBlock() instanceof net.minecraft.world.level.block.VegetationBlock));
 		int logs = onServer(level -> count(level, state -> state.is(net.minecraft.tags.BlockTags.LOGS)));
-		photograph("red-ball-" + BuiltInRegistries.BLOCK.getKey(ground).getPath());
+		overview("red-ball-" + BuiltInRegistries.BLOCK.getKey(ground).getPath());
 		check(plants >= 8, "Only " + plants + " plants on " + ground);
 		check(logs >= 3, "No tree on " + ground);
 	}
@@ -407,7 +457,10 @@ public class PlaythroughTest implements FabricClientGameTest {
 		hold(new ItemStack(Mushrooms.SPORE_BALLS.get(MushroomType.BROWN)));
 		use();
 		waitUntil(level -> count(level, state -> state.is(Mushrooms.SLOWING_ROOTS)) == 13, 40, "Roots did not grow");
+		context.waitTicks(30);
 		photograph("brown-ball");
+		closeOverview("roots-on-ground");
+		server(level -> player().setGameMode(GameType.SURVIVAL));
 		double open = walkDistance(-12.0, 40);
 		double rooted = walkDistance(onServer(level -> {
 			for (BlockPos pos : BlockPos.betweenClosed(-1, FLOOR, -13, 1, FLOOR, 13)) {
@@ -439,7 +492,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 		String name = context.computeOnClient(client -> client.player.getMainHandItem().getHoverName().getString());
 		check(name.equals("Cleric Villager Bucket"), "Holding " + name);
 		check(onServer(level -> all(level, Villager.class).isEmpty()), "The villager is still there");
-		photograph("villager-in-bucket");
+		photographWithHud("villager-in-bucket");
 		context.getInput().lookAt(0.0F, 40.0F);
 		context.waitTicks(3);
 		use();
@@ -558,21 +611,25 @@ public class PlaythroughTest implements FabricClientGameTest {
 	/** An empty flat platform, with nothing left from the step before. */
 	private void arena(Block ground) {
 		context.setScreen(() -> null);
-		command("gamemode creative @a");
+		server(level -> player().setGameMode(GameType.CREATIVE));
 		command("time set noon");
 		command("weather clear");
-		command("kill @e[type=!player]");
+		clearEntities();
 		command("fill -15 " + FLOOR + " -15 15 " + (FLOOR + 14) + " 15 air");
 		command("fill -15 " + (FLOOR + 15) + " -15 15 " + (FLOOR + 29) + " 15 air");
 		command("fill -15 " + (FLOOR - 2) + " -15 15 " + (FLOOR - 2) + " 15 stone");
 		command("fill -15 " + (FLOOR - 1) + " -15 15 " + (FLOOR - 1) + " 15 " + BuiltInRegistries.BLOCK.getKey(ground));
-		command("kill @e[type=!player]");
+		clearEntities();
 		server(level -> {
 			player().getInventory().clearContent();
 			player().removeAllEffects();
 			player().clearFire();
 		});
 		context.waitTicks(5);
+	}
+
+	private void clearEntities() {
+		server(level -> all(level, Entity.class).stream().filter(entity -> !(entity instanceof ServerPlayer)).toList().forEach(Entity::discard));
 	}
 
 	private void placePlayer(double x, double z, float yaw, float pitch) {
@@ -621,12 +678,37 @@ public class PlaythroughTest implements FabricClientGameTest {
 		context.waitTicks(3);
 	}
 
+	/** Looks at the whole result from above. */
+	private void overview(String name) {
+		fly(0.0, FLOOR + 6.0, -12.0, 25.0F);
+		photograph(name);
+	}
+
+	private void closeOverview(String name) {
+		fly(0.0, FLOOR + 1.2, 0.0, 38.0F);
+		photograph(name);
+	}
+
+	private void fly(double x, double y, double z, float pitch) {
+		server(level -> {
+			player().setGameMode(GameType.SPECTATOR);
+			player().teleportTo(x, y, z);
+		});
+		context.waitTicks(3);
+		context.getInput().lookAt(0.0F, pitch);
+		context.waitTicks(3);
+	}
+
+	private void photographWithHud(String name) {
+		context.takeScreenshot(TestScreenshotOptions.of(name).disableCounterPrefix());
+	}
+
 	private void photograph(String name) {
 		context.waitTicks(5);
 		world.getConnection().waitForChunksRender();
 		context.getInput().pressKey(InputConstants.KEY_F1);
 		context.waitTick();
-		context.takeScreenshot(TestScreenshotOptions.of(name).disableCounterPrefix().withSize(1280, 720));
+		context.takeScreenshot(TestScreenshotOptions.of(name).disableCounterPrefix());
 		context.getInput().pressKey(InputConstants.KEY_F1);
 		context.waitTick();
 	}

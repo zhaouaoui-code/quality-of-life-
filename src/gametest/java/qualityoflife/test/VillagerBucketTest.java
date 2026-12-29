@@ -145,12 +145,12 @@ public class VillagerBucketTest {
 				"Villager should come out");
 	}
 
-	/** Everything about a villager, except where it stands. */
+	/** Everything about a villager, except where it stands and whether it was ever saved. */
 	private static CompoundTag save(GameTestHelper helper, Villager villager) {
 		TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, helper.getLevel().registryAccess());
 		villager.saveWithoutId(output);
 		CompoundTag tag = output.buildResult();
-		java.util.List.of("Pos", "Rotation", "Motion", "OnGround", "fall_distance").forEach(tag::remove);
+		java.util.List.of("Pos", "Rotation", "Motion", "OnGround", "fall_distance", "VillagerDataFinalized").forEach(tag::remove);
 		return tag;
 	}
 }

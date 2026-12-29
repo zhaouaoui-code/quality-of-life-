@@ -19,7 +19,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 /** Roots left by a brown spore ball. Anything walking through them is slowed down. */
 public class SlowingRootsBlock extends Block {
-	private static final VoxelShape SHAPE = Block.box(1.0, 0.0, 1.0, 15.0, 8.0, 15.0);
+	private static final VoxelShape SHAPE = Block.box(0.0, 0.0, 0.0, 16.0, 4.0, 16.0);
 	private static final Vec3 SLOWDOWN = new Vec3(0.4, 0.75, 0.4);
 
 	public SlowingRootsBlock(Properties properties) {
