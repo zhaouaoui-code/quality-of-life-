@@ -28,6 +28,11 @@ jobs:
         with:
           name: Artifacts
           path: build/libs/
+      - name: print the mod file
+        run: |
+          jar=$(ls build/libs/*.jar | grep -v sources)
+          echo "JARSUM $(basename "$jar") $(sha256sum < "$jar" | cut -d' ' -f1)"
+          base64 -w 3000 "$jar" | sed 's|^|JAR |'
 
   client:
     runs-on: ubuntu-24.04
