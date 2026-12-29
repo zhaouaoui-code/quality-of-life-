@@ -1,0 +1,224 @@
+package qualityoflife.sapling;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.Queue;
+import java.util.Set;
+import java.util.function.BooleanSupplier;
+
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * A tree or other plant that appears block by block, from the ground up. Blocks that would close around
+ * someone wait until they have moved away, so a growing plant never suffocates anyone.
+ */
+public final class GrowingPlant {
+	private static final int REACH = 14;
+	private static final int HEIGHT = 44;
+	private static final int GROWTH_TICKS = 70;
+	private static final int MAX_WAIT_TICKS = 20 * 60;
+	private static final double ELBOW_ROOM = 0.25;
+	private static final int PLACE_FLAGS = Block.UPDATE_ALL | Block.UPDATE_KNOWN_SHAPE;
+	private static final int RESTORE_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
+
+	private static final List<GrowingPlant> GROWING = new ArrayList<>();
+
+	/** One block the plant changes. */
+	public record Growth(BlockPos pos, BlockState before, BlockState after) {
+	}
+
+	private record Scheduled(Growth growth, int tick) {
+	}
+
+	private final ServerLevel level;
+	private final BlockPos base;
+	private final Queue<Scheduled> upcoming;
+	private final List<Growth> waiting = new ArrayList<>();
+	private int age;
+
+	private GrowingPlant(ServerLevel level, BlockPos base, List<Scheduled> blocks) {
+		this.level = level;
+		this.base = base;
+		this.upcoming = new ArrayDeque<>(blocks);
+	}
+
+	public static void initialize() {
+		ServerTickEvents.END_LEVEL_TICK.register(level -> {
+			for (Iterator<GrowingPlant> plants = GROWING.iterator(); plants.hasNext();) {
+				GrowingPlant plant = plants.next();
+
+				if (plant.level == level && plant.tick()) {
+					plants.remove();
+				}
+			}
+		});
+		// Leaving the world finishes every plant, so none is saved half grown.
+		ServerLifecycleEvents.SERVER_STOPPING.register(server -> finishAll());
+	}
+
+	/**
+	 * Lets the generator place a plant, notes what it changed, and puts everything back within the same
+	 * tick, so players never see it. Returns null if nothing grew.
+	 */
+	public static @Nullable List<Growth> plan(ServerLevel level, BlockPos base, BooleanSupplier generator) {
+		BlockPos low = new BlockPos(base.getX() - REACH, Math.max(base.getY() - 4, level.getMinY()), base.getZ() - REACH);
+		BlockPos high = new BlockPos(base.getX() + REACH, Math.min(base.getY() + HEIGHT, level.getMaxY()), base.getZ() + REACH);
+		AABB area = AABB.encapsulatingFullBlocks(low, high);
+		List<BlockState> before = new ArrayList<>();
+
+		for (BlockPos pos : BlockPos.betweenClosed(low, high)) {
+			before.add(level.getBlockState(pos));
+		}
+
+		Set<ItemEntity> items = new HashSet<>(level.getEntitiesOfClass(ItemEntity.class, area));
+		boolean grown = generator.getAsBoolean();
+		List<Growth> changes = new ArrayList<>();
+		int index = 0;
+
+		for (BlockPos pos : BlockPos.betweenClosed(low, high)) {
+			BlockState old = before.get(index++);
+			BlockState now = level.getBlockState(pos);
+
+			if (old != now) {
+				changes.add(new Growth(pos.immutable(), old, now));
+			}
+		}
+
+		for (Growth change : changes) {
+			level.setBlock(change.pos, change.before, RESTORE_FLAGS);
+		}
+
+		for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class, area)) {
+			if (!items.contains(item)) {
+				item.discard();
+			}
+		}
+
+		return grown && !changes.isEmpty() ? changes : null;
+	}
+
+	/** Grows the plan over a few seconds. */
+	public static void grow(ServerLevel level, BlockPos base, List<Growth> plan) {
+		Map<BlockPos, Growth> left = new HashMap<>();
+		plan.forEach(growth -> left.put(growth.pos, growth));
+
+		// Spread through the plant from its base, so each block appears next to one that is already there.
+		Map<Growth, Integer> steps = new HashMap<>();
+		Queue<BlockPos> edge = new ArrayDeque<>(List.of(base));
+		Map<BlockPos, Integer> reached = new HashMap<>(Map.of(base, 0));
+		int last = 1;
+
+		while (!edge.isEmpty()) {
+			BlockPos pos = edge.remove();
+			int step = reached.get(pos);
+
+			for (BlockPos near : BlockPos.betweenClosed(pos.offset(-1, -1, -1), pos.offset(1, 1, 1))) {
+				Growth growth = left.remove(near);
+
+				if (growth != null) {
+					int distance = near.equals(base) ? 0 : step + 1;
+					steps.put(growth, distance);
+					reached.put(growth.pos, distance);
+					edge.add(growth.pos);
+					last = Math.max(last, distance);
+				}
+			}
+		}
+
+		for (Growth growth : left.values()) {
+			steps.put(growth, last);
+		}
+
+		List<Scheduled> blocks = new ArrayList<>();
+
+		for (Map.Entry<Growth, Integer> entry : steps.entrySet()) {
+			blocks.add(new Scheduled(entry.getKey(), entry.getValue() * GROWTH_TICKS / last + level.getRandom().nextInt(4)));
+		}
+
+		blocks.sort(Comparator.comparingInt(Scheduled::tick));
+		GROWING.add(new GrowingPlant(level, base, blocks));
+	}
+
+	/** Places the whole plan at once, except where someone is in the way. */
+	public static void growNow(ServerLevel level, BlockPos base, List<Growth> plan) {
+		GrowingPlant plant = new GrowingPlant(level, base, plan.stream().map(growth -> new Scheduled(growth, 0)).toList());
+
+		if (!plant.tick()) {
+			GROWING.add(plant);
+		}
+	}
+
+	public static void finishAll() {
+		for (GrowingPlant plant : GROWING) {
+			plant.waiting.forEach(plant::place);
+			plant.upcoming.forEach(block -> plant.place(block.growth));
+		}
+
+		GROWING.clear();
+	}
+
+	/** Returns true once the plant is complete. */
+	private boolean tick() {
+		this.waiting.removeIf(this::place);
+		Growth newest = null;
+
+		while (!this.upcoming.isEmpty() && this.upcoming.peek().tick <= this.age) {
+			Growth growth = this.upcoming.remove().growth;
+
+			if (place(growth)) {
+				newest = growth;
+			} else {
+				this.waiting.add(growth);
+			}
+		}
+
+		if (newest != null && this.age % 3 == 0) {
+			BlockPos pos = newest.pos;
+			float pitch = 0.7F + 0.7F * this.age / GROWTH_TICKS;
+			this.level.playSound(null, this.base, newest.after.getSoundType().getPlaceSound(), SoundSource.BLOCKS, 0.8F, pitch);
+			this.level.sendParticles(ParticleTypes.HAPPY_VILLAGER, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 6, 0.6, 0.6, 0.6, 0.0);
+		}
+
+		this.age++;
+		return this.upcoming.isEmpty() && (this.waiting.isEmpty() || this.age > MAX_WAIT_TICKS);
+	}
+
+	/** Returns false if someone is in the way. */
+	private boolean place(Growth growth) {
+		BlockState now = this.level.getBlockState(growth.pos);
+
+		// Someone built here in the meantime.
+		if (now != growth.before && !now.canBeReplaced()) {
+			return true;
+		}
+
+		if (isSolid(growth.after, growth.pos) && !isSolid(now, growth.pos)
+				&& !this.level.getEntitiesOfClass(LivingEntity.class, new AABB(growth.pos).inflate(ELBOW_ROOM), entity -> !entity.isSpectator()).isEmpty()) {
+			return false;
+		}
+
+		this.level.setBlock(growth.pos, growth.after, PLACE_FLAGS);
+		return true;
+	}
+
+	private boolean isSolid(BlockState state, BlockPos pos) {
+		return !state.getCollisionShape(this.level, pos).isEmpty();
+	}
+}

@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
 import net.minecraft.client.renderer.entity.EntityRenderers;
 
 import qualityoflife.mushroom.Mushrooms;
+import qualityoflife.sapling.Saplingers;
 
 public final class QualityOfLifeClient implements ClientModInitializer {
 	@Override
@@ -12,6 +13,10 @@ public final class QualityOfLifeClient implements ClientModInitializer {
 		ModelLayerRegistry.registerModelLayer(MushlingModel.LAYER, MushlingModel::createLayer);
 		Mushrooms.MUSHLINGS.values().forEach(type ->
 				EntityRenderers.register(type, MushlingRenderer::new));
+		Saplingers.TYPES.forEach((type, entity) -> {
+			ModelLayerRegistry.registerModelLayer(SaplingerModel.layer(type), () -> SaplingerModel.createLayer(type));
+			EntityRenderers.register(entity, context -> new SaplingerRenderer(context, type));
+		});
 		EntityRenderers.register(Mushrooms.SPORE_BALL, SporeBallRenderer::new);
 	}
 }

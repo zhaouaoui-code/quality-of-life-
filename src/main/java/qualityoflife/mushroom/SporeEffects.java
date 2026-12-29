@@ -33,6 +33,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 import qualityoflife.QualityOfLife;
+import qualityoflife.sapling.GrowingPlant;
 
 /** What each spore ball does where it lands. */
 public final class SporeEffects {
@@ -195,7 +196,16 @@ public final class SporeEffects {
 
 		BlockState before = level.getBlockState(pos);
 		TreeGrower tree = TREES.get(random.nextInt(TREES.size()));
-		return tree.growTree(level, level.getChunkSource().getGenerator(), pos, before, random);
+		// Anyone in the way of the trunk or branches gets time to move before they appear.
+		List<GrowingPlant.Growth> plan = GrowingPlant.plan(level, pos,
+				() -> tree.growTree(level, level.getChunkSource().getGenerator(), pos, before, random));
+
+		if (plan == null) {
+			return false;
+		}
+
+		GrowingPlant.growNow(level, pos, plan);
+		return true;
 	}
 
 	private static boolean growWildPlant(ServerLevel level, BlockPos pos, RandomSource random) {

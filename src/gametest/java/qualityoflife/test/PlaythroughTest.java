@@ -15,8 +15,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.SimpleMenuProvider;
@@ -39,6 +41,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -50,6 +53,11 @@ import qualityoflife.mushroom.MushroomType;
 import qualityoflife.mushroom.Mushling;
 import qualityoflife.mushroom.Mushrooms;
 import qualityoflife.mushroom.SporeBall;
+import qualityoflife.sapling.GrowingPlant;
+import qualityoflife.sapling.Saplinger;
+import qualityoflife.sapling.SaplingerSpawner;
+import qualityoflife.sapling.SaplingerType;
+import qualityoflife.sapling.Saplingers;
 import qualityoflife.villager.VillagerBucketItem;
 
 /** Plays every feature the way a player would, with real keys in a real client, and photographs it. */
@@ -82,50 +90,99 @@ public class PlaythroughTest implements FabricClientGameTest {
 			context.getInput().resizeWindow(1280, 720);
 			context.waitTicks(5);
 
-			for (String name : List.of("swift", "fireproof", "aether", "leaping", "sea")) {
-				step(name + " armor picture", () -> photographArmor(name));
+			if (isPart("armor")) {
+				armorSteps();
 			}
 
-			step("menus", this::photographMenus);
-			step("liquid aether picture", this::photographLiquidAether);
-			step("mushlings picture", this::photographMushlings);
-			step("mushling close-ups", this::photographCloseUps);
-			step("caps", this::photographCaps);
-			step("balls in flight", this::photographFlight);
-			step("hoglin", this::hoglinKeepsAway);
-			step("breaking mushrooms by hand", this::breakMushrooms);
-			step("mushling flees", this::mushlingFlees);
-			step("mushling follows beetroot", this::mushlingFollowsBeetroot);
-			step("mushlings breed", this::mushlingsBreed);
-			step("warped ball", this::throwWarped);
-			step("crimson ball", this::throwCrimson);
-
-			for (Block ground : List.of(Blocks.GRASS_BLOCK, Blocks.DIRT, Blocks.STONE, Blocks.COBBLESTONE, Blocks.SAND, Blocks.GRAVEL, Blocks.NETHERRACK, Blocks.END_STONE, Blocks.FARMLAND)) {
-				step("red ball on " + ground, () -> throwRed(ground, false));
+			if (isPart("creatures")) {
+				creatureSteps();
 			}
 
-			for (Block floor : List.of(Blocks.OAK_PLANKS, Blocks.STONE_BRICKS, Blocks.OBSIDIAN, Blocks.DIAMOND_BLOCK)) {
-				step("red ball leaves " + floor, () -> throwRedOnBuiltFloor(floor));
+			if (isPart("balls")) {
+				ballSteps();
 			}
 
-			step("red ball in the dark", () -> throwRed(Blocks.DEEPSLATE, true));
-			step("brown ball", this::throwBrown);
-			step("villager bucket", this::carryVillager);
-			step("swift walking", this::swiftWalking);
-			step("leaping jump", this::leapingJump);
-			step("fireproof in lava", this::fireproofLava);
-			step("aether hearts", this::aetherHearts);
-			step("sea armor", this::seaArmor);
-			step("sprinting on the seabed", this::sprintOnSeabed);
-			step("sprinting off a ledge", this::sprintOffLedge);
-			step("sprinting ashore", this::sprintAshore);
-			step("swimming through a low gap", this::swimThroughGap);
-			step("sprinting underwater without sea armor", this::swimWithoutSeaArmor);
+			if (isPart("saplingers")) {
+				saplingerSteps();
+			}
 		}
 
 		if (!this.failures.isEmpty()) {
 			throw new AssertionError("Playthrough problems:\n" + String.join("\n", this.failures));
 		}
+	}
+
+	/** The build runs the parts side by side, each in its own game. */
+	private static boolean isPart(String name) {
+		String part = System.getenv("PLAYTHROUGH_PART");
+		return part == null || part.equals(name);
+	}
+
+	private void armorSteps() {
+		for (String name : List.of("swift", "fireproof", "aether", "leaping", "sea")) {
+			step(name + " armor picture", () -> photographArmor(name));
+		}
+
+		step("menus", this::photographMenus);
+		step("liquid aether picture", this::photographLiquidAether);
+		step("swift walking", this::swiftWalking);
+		step("leaping jump", this::leapingJump);
+		step("fireproof in lava", this::fireproofLava);
+		step("aether hearts", this::aetherHearts);
+		step("sea armor", this::seaArmor);
+		step("sprinting on the seabed", this::sprintOnSeabed);
+		step("sprinting off a ledge", this::sprintOffLedge);
+		step("sprinting ashore", this::sprintAshore);
+		step("swimming through a low gap", this::swimThroughGap);
+		step("sprinting underwater without sea armor", this::swimWithoutSeaArmor);
+	}
+
+	private void creatureSteps() {
+		step("mushlings picture", this::photographMushlings);
+		step("mushling close-ups", this::photographCloseUps);
+		step("caps", this::photographCaps);
+		step("hoglin", this::hoglinKeepsAway);
+		step("breaking mushrooms by hand", this::breakMushrooms);
+		step("mushling flees", this::mushlingFlees);
+		step("mushling follows beetroot", this::mushlingFollowsBeetroot);
+		step("mushlings breed", this::mushlingsBreed);
+		step("villager bucket", this::carryVillager);
+	}
+
+	private void ballSteps() {
+		step("balls in flight", this::photographFlight);
+		step("warped ball", this::throwWarped);
+		step("crimson ball", this::throwCrimson);
+
+		for (Block ground : List.of(Blocks.GRASS_BLOCK, Blocks.DIRT, Blocks.STONE, Blocks.COBBLESTONE, Blocks.SAND, Blocks.GRAVEL, Blocks.NETHERRACK, Blocks.END_STONE, Blocks.FARMLAND)) {
+			step("red ball on " + ground, () -> throwRed(ground, false));
+		}
+
+		for (Block floor : List.of(Blocks.OAK_PLANKS, Blocks.STONE_BRICKS, Blocks.OBSIDIAN, Blocks.DIAMOND_BLOCK)) {
+			step("red ball leaves " + floor, () -> throwRedOnBuiltFloor(floor));
+		}
+
+		step("red ball in the dark", () -> throwRed(Blocks.DEEPSLATE, true));
+		step("brown ball", this::throwBrown);
+		step("red ball at your own feet", this::throwRedAtFeet);
+	}
+
+	private void saplingerSteps() {
+		step("saplingers picture", this::photographSaplingers);
+
+		for (SaplingerType type : SaplingerType.values()) {
+			step(type.id() + " saplinger plants", () -> feedSaplinger(type));
+			step(type.id() + " saplinger on the wrong ground", () -> feedOnWrongGround(type));
+		}
+
+		step("tree growing", this::photographGrowth);
+		step("growing around a player", this::growAroundPlayer);
+		step("saplinger rests", this::saplingerRests);
+		step("leaving while a tree grows", this::leaveWhileGrowing);
+		step("trees leave buildings alone", this::growNextToBuilding);
+		step("saplingers spawn in forests", this::spawnInForests);
+		step("saplingers spawn in the nether", () -> spawnInDimension(Level.NETHER, List.of(SaplingerType.CRIMSON, SaplingerType.WARPED)));
+		step("saplingers spawn in the end", () -> spawnInDimension(Level.END, List.of(SaplingerType.CHORUS)));
 	}
 
 	private void step(String name, Step step) {
@@ -470,7 +527,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 		use();
 		context.waitTicks(40);
 		int plants = onServer(level -> count(level, state -> state.getBlock() instanceof net.minecraft.world.level.block.VegetationBlock));
-		int logs = onServer(level -> count(level, state -> state.is(net.minecraft.tags.BlockTags.LOGS)));
+		int logs = onServer(level -> count(level, state -> state.is(BlockTags.LOGS)));
 		overview("red-ball-" + BuiltInRegistries.BLOCK.getKey(ground).getPath());
 		int unwanted = onServer(level -> count(level, state -> BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath().matches("(cherry|poplar|pale_oak).*")));
 		check(unwanted == 0, "Grew a cherry, poplar or pale oak on " + ground);
@@ -554,6 +611,301 @@ public class PlaythroughTest implements FabricClientGameTest {
 				+ " " + villager.getVillagerData().level() + " " + villager.getVillagerXp());
 		villager.getOffers().forEach(offer -> text.append("; ").append(offer.getCostA()).append(" for ").append(offer.getResult()));
 		return text.toString();
+	}
+
+	private void throwRedAtFeet() {
+		for (int i = 0; i < 8; i++) {
+			arena(Blocks.GRASS_BLOCK);
+			placePlayer(0.5, 0.5, 0.0F, 90.0F);
+			hold(new ItemStack(Mushrooms.SPORE_BALLS.get(MushroomType.RED)));
+			use();
+			checkNobodySuffocates(25);
+		}
+	}
+
+	// Saplingers
+
+	private static Item treat(SaplingerType type) {
+		return switch (type) {
+			case CRIMSON -> Items.CRIMSON_FUNGUS;
+			case WARPED -> Items.WARPED_FUNGUS;
+			case CHORUS -> Items.CHORUS_FRUIT;
+			default -> Items.APPLE;
+		};
+	}
+
+	private static Block ground(SaplingerType type) {
+		return switch (type) {
+			case CRIMSON -> Blocks.CRIMSON_NYLIUM;
+			case WARPED -> Blocks.WARPED_NYLIUM;
+			case CHORUS -> Blocks.END_STONE;
+			case SPRUCE -> Blocks.PODZOL;
+			case OAK -> Blocks.DIRT;
+			default -> Blocks.GRASS_BLOCK;
+		};
+	}
+
+	private static Block wrongGround(SaplingerType type) {
+		return switch (type) {
+			case CRIMSON -> Blocks.WARPED_NYLIUM;
+			case WARPED -> Blocks.NETHERRACK;
+			case CHORUS -> Blocks.GRASS_BLOCK;
+			case OAK -> Blocks.STONE;
+			case BIRCH -> Blocks.SAND;
+			default -> Blocks.OAK_PLANKS;
+		};
+	}
+
+	private static boolean isTrunk(BlockState state) {
+		return state.is(BlockTags.LOGS) || state.is(Blocks.CHORUS_PLANT) || state.is(Blocks.CHORUS_FLOWER);
+	}
+
+	private void photographSaplingers() {
+		arena(Blocks.GRASS_BLOCK);
+		server(level -> {
+			SaplingerType[] types = SaplingerType.values();
+
+			for (int i = 0; i < types.length; i++) {
+				spawn(level, Saplingers.TYPES.get(types[i]), new Vec3(2.4 - i % 4 * 1.6, FLOOR, 5.0 - i / 4 * 2.2), 180.0F).setNoAi(true);
+			}
+		});
+		placePlayer(0.0, 0.0, 0.0F, 18.0F);
+		photograph("saplingers");
+
+		for (SaplingerType type : SaplingerType.values()) {
+			clearEntities();
+			server(level -> spawn(level, Saplingers.TYPES.get(type), new Vec3(0.0, FLOOR, 1.9), 205.0F).setNoAi(true));
+			placePlayer(0.0, 0.0, 0.0F, 30.0F);
+			photograph("saplinger-" + type.id());
+		}
+	}
+
+	/** Puts a saplinger in front of the player, with three treats in hand. */
+	private void meetSaplinger(SaplingerType type, Block ground) {
+		arena(ground);
+		command("fill -15 " + (FLOOR + 30) + " -15 15 " + (FLOOR + 46) + " 15 air");
+		hold(new ItemStack(treat(type), 3));
+		placeSaplinger(type);
+	}
+
+	private void placeSaplinger(SaplingerType type) {
+		clearEntities();
+		server(level -> spawn(level, Saplingers.TYPES.get(type), new Vec3(0.5, FLOOR, 0.5), 180.0F).setNoAi(true));
+		placePlayer(0.5, -1.4, 0.0F, 28.0F);
+		context.waitTicks(3);
+	}
+
+	private int treatsLeft() {
+		return onServer(level -> player().getMainHandItem().getCount());
+	}
+
+	private void checkNobodySuffocates(int ticks) {
+		for (int i = 0; i < ticks; i++) {
+			context.waitTick();
+			int tick = i;
+			server(level -> {
+				check(!player().isInWall() && player().getHealth() == player().getMaxHealth(), "The player suffocates after " + tick + " ticks");
+
+				for (Saplinger saplinger : all(level, Saplinger.class)) {
+					check(!saplinger.isInWall() && saplinger.getHealth() == saplinger.getMaxHealth(), "The saplinger suffocates after " + tick + " ticks");
+				}
+			});
+		}
+	}
+
+	private int trunkTop() {
+		return onServer(level -> {
+			int top = 0;
+
+			for (BlockPos pos : BlockPos.betweenClosed(-14, FLOOR, -14, 14, FLOOR + 45, 14)) {
+				if (isTrunk(level.getBlockState(pos))) {
+					top = Math.max(top, pos.getY() - FLOOR + 1);
+				}
+			}
+
+			return top;
+		});
+	}
+
+	private void feedSaplinger(SaplingerType type) {
+		meetSaplinger(type, ground(type));
+		use();
+		check(treatsLeft() == 2, "It did not take the treat");
+		check(onServer(level -> all(level, Saplinger.class).getFirst().isResting()), "It should rest after planting");
+		checkNobodySuffocates(100);
+		int top = trunkTop();
+		int needed = switch (type) {
+			case OAK, BIRCH -> 10;
+			case SPRUCE, JUNGLE -> 18;
+			case DARK_OAK -> 8;
+			default -> 6;
+		};
+		System.out.println("PLAYTHROUGH measured: " + type.id() + " grew " + top + " blocks high");
+		check(top >= needed, "Only " + top + " blocks high");
+		check(onServer(level -> isTrunk(level.getBlockState(new BlockPos(0, FLOOR, 0)))), "No trunk where the saplinger stood");
+		fly(0.5, FLOOR + 9.0, -21.0, 4.0F);
+		photograph("grown-" + type.id());
+	}
+
+	private void feedOnWrongGround(SaplingerType type) {
+		meetSaplinger(type, wrongGround(type));
+		use();
+		context.waitTicks(30);
+		check(treatsLeft() == 3, "It took the treat on " + wrongGround(type));
+		check(trunkTop() == 0, "Something grew on " + wrongGround(type));
+		check(!onServer(level -> all(level, Saplinger.class).getFirst().isResting()), "It should not rest");
+	}
+
+	private void photographGrowth() {
+		meetSaplinger(SaplingerType.JUNGLE, Blocks.GRASS_BLOCK);
+		photographWithHud("feeding");
+		use();
+		fly(0.5, FLOOR + 9.0, -21.0, 4.0F);
+
+		for (int i = 1; i <= 5; i++) {
+			context.waitTicks(i == 5 ? 40 : 9);
+			photographWithHud("growing-" + i);
+		}
+	}
+
+	/** Hovers in the middle of where the trunk goes, as a tall trunk grows. */
+	private void growAroundPlayer() {
+		for (SaplingerType type : List.of(SaplingerType.OAK, SaplingerType.SPRUCE, SaplingerType.CRIMSON)) {
+			meetSaplinger(type, ground(type));
+			context.getInput().pressKey(options -> options.keyUse);
+			context.waitTicks(2);
+			BlockPos feet = new BlockPos(0, FLOOR + 4, 0);
+			server(level -> {
+				player().setGameMode(GameType.CREATIVE);
+				player().getAbilities().flying = true;
+				player().onUpdateAbilities();
+				player().teleportTo(0.5, FLOOR + 4.0, 0.5);
+			});
+			checkNobodySuffocates(100);
+			check(onServer(level -> level.getBlockState(feet).getCollisionShape(level, feet).isEmpty()), "A block closed around the player");
+			server(level -> player().teleportTo(0.5, FLOOR + 4.0, -9.0));
+			context.waitTicks(5);
+			check(onServer(level -> isTrunk(level.getBlockState(feet)) && isTrunk(level.getBlockState(feet.above()))), type + ": the gap stayed open after the player left");
+		}
+	}
+
+	private void saplingerRests() {
+		meetSaplinger(SaplingerType.BIRCH, Blocks.GRASS_BLOCK);
+		use();
+		check(treatsLeft() == 2, "It did not take the treat");
+		// Clear the tree, and put the same saplinger back in front of the player.
+		context.waitTicks(100);
+		command("fill -15 " + FLOOR + " -15 15 " + (FLOOR + 29) + " 15 air");
+		server(level -> all(level, Saplinger.class).getFirst().snapTo(0.5, FLOOR, 0.5, 180.0F, 0.0F));
+		placePlayer(0.5, -1.4, 0.0F, 28.0F);
+		photographWithHud("saplinger-resting");
+		use();
+		context.waitTicks(20);
+		check(treatsLeft() == 2 && trunkTop() == 0, "It should not plant while resting");
+		photographWithHud("saplinger-resting-message");
+		command("data merge entity @e[type=quality_of_life:birch_saplinger,limit=1] {rest_ticks:5,NoAI:0b}");
+		context.waitTicks(10);
+		check(!onServer(level -> all(level, Saplinger.class).getFirst().isResting()), "It should be ready again");
+	}
+
+	private void leaveWhileGrowing() {
+		meetSaplinger(SaplingerType.OAK, Blocks.GRASS_BLOCK);
+		use();
+		context.waitTicks(5);
+		check(trunkTop() < 8, "It grew too fast to see");
+		server(level -> GrowingPlant.finishAll());
+		check(trunkTop() >= 10, "Leaving the world should finish the tree");
+	}
+
+	private void growNextToBuilding() {
+		meetSaplinger(SaplingerType.JUNGLE, Blocks.GRASS_BLOCK);
+		command("fill -4 " + FLOOR + " 4 4 " + (FLOOR + 24) + " 4 oak_planks");
+		command("fill 4 " + FLOOR + " -4 4 " + (FLOOR + 24) + " 4 oak_planks");
+		command("setblock 2 " + FLOOR + " 2 chest");
+		int before = onServer(level -> count(level, state -> state.is(Blocks.OAK_PLANKS) || state.is(Blocks.CHEST)));
+		use();
+		context.waitTicks(110);
+		int after = onServer(level -> count(level, state -> state.is(Blocks.OAK_PLANKS) || state.is(Blocks.CHEST)));
+		check(before == after, "The building lost " + (before - after) + " blocks");
+		check(trunkTop() >= 8, "Nothing grew next to the building");
+	}
+
+	private void spawnInForests() {
+		for (SaplingerType type : List.of(SaplingerType.OAK, SaplingerType.SPRUCE, SaplingerType.JUNGLE, SaplingerType.DARK_OAK)) {
+			String biome = switch (type) {
+				case SPRUCE -> "taiga";
+				case JUNGLE -> "jungle";
+				case DARK_OAK -> "dark_forest";
+				default -> "forest";
+			};
+			arena(Blocks.GRASS_BLOCK);
+			command("fillbiome -15 " + (FLOOR - 4) + " -15 15 " + (FLOOR + 8) + " 15 minecraft:" + biome);
+			boolean spawned = onServer(level -> {
+				for (int i = 0; i < 400; i++) {
+					if (SaplingerSpawner.spawnNear(level, new BlockPos(0, FLOOR, 34))) {
+						return true;
+					}
+				}
+
+				return false;
+			});
+			check(spawned, "Nothing spawned in " + biome);
+			SaplingerType found = onServer(level -> all(level, Saplinger.class).getFirst().sapling);
+			check(found == type || type == SaplingerType.OAK && found == SaplingerType.BIRCH, "A " + found + " saplinger spawned in " + biome);
+		}
+
+		arena(Blocks.GRASS_BLOCK);
+		command("fillbiome -15 " + (FLOOR - 4) + " -15 15 " + (FLOOR + 8) + " 15 minecraft:plains");
+		check(!onServer(level -> {
+			boolean any = false;
+
+			for (int i = 0; i < 100; i++) {
+				any |= SaplingerSpawner.spawnNear(level, new BlockPos(0, FLOOR, 34));
+			}
+
+			return any;
+		}), "Saplingers should not spawn in plains");
+	}
+
+	/** Goes to a real forest in another dimension. */
+	private void spawnInDimension(ResourceKey<Level> dimension, List<SaplingerType> types) {
+		server(level -> player().setGameMode(GameType.SPECTATOR));
+
+		for (SaplingerType type : types) {
+			BlockPos forest = onServer(level -> {
+				var found = level.getServer().getLevel(dimension).findClosestBiome3d(biome -> biome.is(type.biomes), new BlockPos(1200, 64, 0), 3000, 32, 64);
+				return found == null ? null : found.getFirst();
+			});
+			check(forest != null, "No forest found for " + type);
+			command("execute in " + dimension.identifier() + " run tp @p " + forest.getX() + " 70 " + forest.getZ());
+			context.waitTicks(60);
+			world.getConnection().waitForChunksRender();
+			Saplinger spawned = null;
+
+			for (int i = 0; i < 60 && spawned == null; i++) {
+				spawned = onServer(level -> {
+					ServerLevel there = level.getServer().getLevel(dimension);
+					SaplingerSpawner.spawnNear(there, player().blockPosition());
+					return there.getEntitiesOfClass(Saplinger.class, new AABB(player().blockPosition()).inflate(64.0)).stream()
+							.filter(saplinger -> saplinger.sapling == type).findFirst().orElse(null);
+				});
+				context.waitTick();
+			}
+
+			check(spawned != null, "No " + type + " saplinger near " + forest);
+			Saplinger saplinger = spawned;
+			server(level -> {
+				saplinger.setNoAi(true);
+				player().teleportTo(saplinger.getX(), saplinger.getY() + 1.0, saplinger.getZ() - 3.5);
+			});
+			context.getInput().lookAt(0.0F, 22.0F);
+			context.waitTicks(10);
+			photograph("wild-" + type.id());
+			server(level -> saplinger.discard());
+		}
+
+		command("execute in minecraft:overworld run tp @p 0 " + FLOOR + " 0");
+		context.waitTicks(40);
 	}
 
 	// Armor, on a real player

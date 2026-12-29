@@ -9,6 +9,7 @@
 			"qualityoflife.test.HoglinRepellentTest",
 			"qualityoflife.test.MetallurgyTest",
 			"qualityoflife.test.MushroomTest",
+			"qualityoflife.test.SaplingerTest",
 			"qualityoflife.test.VillagerBucketTest"
 		],
 		"fabric-client-gametest": [
