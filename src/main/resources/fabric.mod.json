@@ -1,0 +1,18 @@
+{
+	"schemaVersion": 1,
+	"id": "quality_of_life",
+	"version": "${version}",
+	"name": "Quality of Life",
+	"description": "Small vanilla-friendly improvements. Hold a warped fungus in your offhand to scare away hoglins.",
+	"license": "MIT",
+	"icon": "assets/quality_of_life/icon.png",
+	"environment": "*",
+	"mixins": [
+		"quality_of_life.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.3",
+		"java": ">=25"
+	}
+}

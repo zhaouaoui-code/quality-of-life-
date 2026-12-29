@@ -1,0 +1,11 @@
+{
+	"required": true,
+	"package": "qualityoflife.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"mixins": [
+		"HoglinSpecificSensorMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}
