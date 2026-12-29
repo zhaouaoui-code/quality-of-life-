@@ -1452,10 +1452,10 @@ public class PlaythroughTest implements FabricClientGameTest {
 		film("throwing-from-front", 8, 6);
 		context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
 
-		// Holding the button throws one every half second.
+		// Holding the button throws one every second.
 		hold(new ItemStack(Obsidian.SHURIKEN, 3));
-		context.waitTicks(12);
-		context.getInput().holdKeyFor(options -> options.keyUse, 15);
+		context.waitTicks(25);
+		context.getInput().holdKeyFor(options -> options.keyUse, 30);
 		check(treatsLeft() == 1, "Threw the wrong number: " + treatsLeft() + " left");
 	}
 
@@ -1542,7 +1542,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 		hold(new ItemStack(Obsidian.SHURIKEN, 3));
 		context.waitTicks(10);
 		context.getInput().holdKey(options -> options.keyUse);
-		film("shuriken-hits", 50, 1);
+		film("shuriken-hits", 75, 1);
 		context.getInput().releaseKey(options -> options.keyUse);
 		check(onServer(level -> all(level, Zombie.class).stream().noneMatch(Zombie::isAlive)), "The zombie survived");
 	}
@@ -1612,7 +1612,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 
 		context.getInput().releaseKey(options -> options.keyUse);
 		server(level -> player().setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY));
-		check(inPouch() == 13, inPouch() + " left in the pouch");
+		check(inPouch() == 14, inPouch() + " left in the pouch");
 	}
 
 	private void creativeShuriken() {
@@ -1752,10 +1752,10 @@ public class PlaythroughTest implements FabricClientGameTest {
 		hold(pouch(16));
 		context.waitTicks(10);
 		context.getInput().holdKey(options -> options.keyUse);
-		film("pouch-throwing", 45, 1);
+		film("pouch-throwing", 55, 1);
 		context.getInput().releaseKey(options -> options.keyUse);
 		context.waitTicks(10);
-		check(inPouch() == 12, inPouch() + " left in the pouch");
+		check(inPouch() == 13, inPouch() + " left in the pouch");
 
 		// Those that stick go back into the inventory as plain shuriken.
 		List<Vec3> spots = onServer(level -> shuriken(level).stream().map(Entity::position).toList());
@@ -1771,10 +1771,10 @@ public class PlaythroughTest implements FabricClientGameTest {
 		arena(Blocks.GRASS_BLOCK);
 		placePlayer(0.5, 0.0, 0.0F, 0.0F);
 		hold(pouch(1));
-		context.waitTicks(12);
+		context.waitTicks(25);
 		use();
 		check(inPouch() == 0 && onServer(level -> player().getMainHandItem().is(Obsidian.SHURIKEN_POUCH)) && onServer(level -> shuriken(level).size() == 1), "It should throw its last shuriken");
-		context.waitTicks(20);
+		context.waitTicks(25);
 		clearEntities();
 		use();
 		check(onServer(level -> shuriken(level).isEmpty()), "An empty pouch threw something");
@@ -1914,7 +1914,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 			placePlayer(0.5, 0.0, 0.0F, 4.0F);
 			hold(onServer(level -> enchanted(level, pouch(16), Enchantments.FLAME, flame ? 1 : 0)));
 			server(level -> spawn(level, EntityTypes.COW, new Vec3(0.5, FLOOR, 5.5), 180.0F).setNoAi(true));
-			context.waitTicks(12);
+			context.waitTicks(25);
 			context.getInput().pressKey(options -> options.keyUse);
 			context.waitTick();
 			check(onServer(level -> shuriken(level).stream().allMatch(shuriken -> shuriken.isOnFire() == flame && shuriken.gleams() == flame)), "The shuriken should " + (flame ? "" : "not ") + "burn");

@@ -589,7 +589,7 @@ public class SurvivalTest implements FabricClientGameTest {
 		for (int i = 0; i < 12 && onServer(level -> near(level, ObsidianShuriken.class).isEmpty()); i++) {
 			lookAt(Vec3.atCenterOf(this.camp.south(4).above()));
 			context.getInput().pressKey(options -> options.keyUse);
-			context.waitTicks(20);
+			context.waitTicks(25);
 		}
 
 		check(onServer(level -> near(level, ObsidianShuriken.class).size() == 1 && near(level, ObsidianShuriken.class).getFirst().isStuck()), "No shuriken stuck in the wall");
@@ -610,7 +610,11 @@ public class SurvivalTest implements FabricClientGameTest {
 		check(onServer(level -> player().getMainHandItem().is(Obsidian.SHURIKEN_POUCH) && ShurikenPouchItem.getCount(player().getMainHandItem()) == 9 && player().getMainHandItem().isEnchanted()),
 				"The pouch came back as " + onServer(level -> player().getMainHandItem().getComponentsPatch()));
 		check(onServer(level -> level.getBlockState(this.camp.east(2)).getValue(ChippedObsidianBlock.CHIPS)) == 5, "The chipped obsidian changed");
-		check(onServer(level -> near(level, Saplinger.class).size() == 1 && near(level, Saplinger.class).getFirst().isResting()), "The saplinger is gone or rested too fast");
+		// Others may have turned up by themselves.
+		String saplingers = onServer(level -> near(level, Saplinger.class).stream().map(saplinger -> saplinger.sapling + " at " + saplinger.blockPosition() + (saplinger.isResting() ? " resting" : "")).toList().toString());
+		System.out.println("PLAYTHROUGH measured: after coming back there is " + saplingers);
+		check(onServer(level -> near(level, Saplinger.class).stream().anyMatch(saplinger -> saplinger.sapling == SaplingerType.BIRCH && saplinger.isResting()
+				&& saplinger.blockPosition().closerThan(this.camp.north(4), 2.0))), "The saplinger is gone or rested too fast: " + saplingers);
 		check(onServer(level -> near(level, ObsidianShuriken.class).size() == 1 && near(level, ObsidianShuriken.class).getFirst().isStuck() && near(level, ObsidianShuriken.class).getFirst().gleams()),
 				"The shuriken in the wall is gone, loose or dull");
 		this.grownTree.forEach((pos, state) -> check(onServer(level -> level.getBlockState(pos).getBlock()) == state.getBlock(), "The tree lost " + state + " at " + pos));
