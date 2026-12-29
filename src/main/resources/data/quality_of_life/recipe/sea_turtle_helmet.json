@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_transmute",
+  "category": "equipment",
+  "group": "sea_armor",
+  "input": "minecraft:turtle_helmet",
+  "material": "quality_of_life:sea_stone",
+  "result": {
+    "id": "minecraft:turtle_helmet",
+    "components": {
+      "quality_of_life:alloy": "sea",
+      "minecraft:item_model": "quality_of_life:sea_turtle_helmet",
+      "minecraft:equippable": {
+        "slot": "head",
+        "equip_sound": "minecraft:item.armor.equip_turtle",
+        "asset_id": "quality_of_life:sea_turtle_scute"
+      }
+    }
+  }
+}

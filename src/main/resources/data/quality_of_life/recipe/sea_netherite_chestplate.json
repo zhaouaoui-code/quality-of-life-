@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_transmute",
+  "category": "equipment",
+  "group": "sea_armor",
+  "input": "minecraft:netherite_chestplate",
+  "material": "quality_of_life:sea_stone",
+  "result": {
+    "id": "minecraft:netherite_chestplate",
+    "components": {
+      "quality_of_life:alloy": "sea",
+      "minecraft:item_model": "quality_of_life:sea_netherite_chestplate",
+      "minecraft:equippable": {
+        "slot": "chest",
+        "equip_sound": "minecraft:item.armor.equip_netherite",
+        "asset_id": "quality_of_life:sea_netherite"
+      }
+    }
+  }
+}

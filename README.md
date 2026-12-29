@@ -41,6 +41,17 @@ Craft it with a copper, iron, gold, diamond or netherite armor piece, or a turtl
 You have Jump Boost while wearing a leaping **chestplate**, or any **two other** leaping pieces. It
 lasts up to 2 seconds after you take them off.
 
+### Creature of the Sea
+
+Craft a **heart of the sea** with a trident, a sponge and a glow ink sac, in any order, to make a Sea
+Stone. Craft it with a copper, iron, gold, diamond or netherite armor piece, or a turtle shell.
+
+With it on your **chestplate**, or on any **two other** pieces, you:
+
+- have Water Breathing
+- sink four times faster, unless you hold jump
+- walk underwater as fast as on land, and swim faster
+
 ### Liquid Aether
 
 1. Surround a **totem of undying** with 2 diamonds (left and right), 2 **Instant Health** potions

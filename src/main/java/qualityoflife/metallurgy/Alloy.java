@@ -7,6 +7,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentGetter;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -63,6 +64,33 @@ public enum Alloy implements StringRepresentable, TooltipProvider {
 			if (!active && wearer.getHealth() > wearer.getMaxHealth()) {
 				wearer.setHealth(wearer.getMaxHealth());
 			}
+		}
+	},
+	SEA("sea") {
+		// Walking underwater is as fast as on land, which also makes swimming faster.
+		private static final AttributeModifier WATER_SPEED = new AttributeModifier(QualityOfLife.id("alloy/sea"), 1.0,
+				AttributeModifier.Operation.ADD_VALUE);
+		// Four times the usual sinking speed.
+		private static final AttributeModifier SINKING = new AttributeModifier(QualityOfLife.id("alloy/sea_sinking"), 3.0,
+				AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+
+		@Override
+		protected void apply(LivingEntity wearer, boolean active) {
+			if (active) {
+				keepEffect(wearer, MobEffects.WATER_BREATHING);
+			}
+
+			setModifier(wearer, Attributes.WATER_MOVEMENT_EFFICIENCY, WATER_SPEED, active);
+			setModifier(wearer, Attributes.GRAVITY, SINKING, active && isSinking(wearer));
+		}
+
+		// Holding jump swims up at the normal speed.
+		private static boolean isSinking(LivingEntity wearer) {
+			if (!wearer.isInWater() || wearer.isPassenger()) {
+				return false;
+			}
+
+			return !(wearer instanceof ServerPlayer player) || !player.getLastClientInput().jump() && !player.getAbilities().flying;
 		}
 	};
 

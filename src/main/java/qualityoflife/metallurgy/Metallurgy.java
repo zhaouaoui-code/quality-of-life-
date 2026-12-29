@@ -30,7 +30,8 @@ public final class Metallurgy {
 	public static final Item SPEED_DIAMOND = register("speed_diamond", new Item.Properties());
 	public static final Item SPEED_NETHERITE_INGOT = register("speed_netherite_ingot", new Item.Properties().fireResistant());
 
-	/** These two fit every kind of armor that takes alloys. */
+	/** These three fit every kind of armor that takes alloys. */
+	public static final Item SEA_STONE = register("sea_stone", new Item.Properties());
 	public static final Item LEAPING_EMERALD = register("leaping_emerald", new Item.Properties());
 	public static final Item FIREPROOF_NETHERITE_INGOT = register("fireproof_netherite_ingot", new Item.Properties().fireResistant());
 
@@ -43,7 +44,7 @@ public final class Metallurgy {
 
 	private static final List<Item> ITEMS = List.of(
 			SPEED_COPPER_INGOT, SPEED_IRON_INGOT, SPEED_GOLD_INGOT, SPEED_DIAMOND, SPEED_NETHERITE_INGOT,
-			FIREPROOF_NETHERITE_INGOT, LEAPING_EMERALD, LIQUID_AETHER,
+			FIREPROOF_NETHERITE_INGOT, LEAPING_EMERALD, SEA_STONE, LIQUID_AETHER,
 			AETHER_COPPER_INGOT, AETHER_IRON_INGOT, AETHER_GOLD_INGOT, AETHER_DIAMOND, AETHER_NETHERITE_INGOT);
 
 	private Metallurgy() {

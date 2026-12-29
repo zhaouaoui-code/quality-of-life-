@@ -6,6 +6,7 @@ import java.util.Objects;
 import java.util.stream.Stream;
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.component.TypedDataComponent;
@@ -17,8 +18,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.monster.piglin.PiglinAi;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -30,6 +33,7 @@ import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SmithingRecipeInput;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.equipment.Equippable;
+import net.minecraft.world.level.block.Blocks;
 
 import qualityoflife.metallurgy.Alloy;
 import qualityoflife.metallurgy.AlloyLook;
@@ -203,6 +207,85 @@ public class MetallurgyTest {
 	}
 
 	@GameTest
+	public void seaStoneFitsEveryAlloyableArmor(GameTestHelper helper) {
+		assertFitsAllArmor(helper, Metallurgy.SEA_STONE, Alloy.SEA);
+	}
+
+	@GameTest
+	public void craftsSeaStoneInAnyOrder(GameTestHelper helper) {
+		ItemStack heart = new ItemStack(Items.HEART_OF_THE_SEA);
+		ItemStack trident = new ItemStack(Items.TRIDENT);
+		ItemStack sponge = new ItemStack(Items.SPONGE);
+		ItemStack ink = new ItemStack(Items.GLOW_INK_SAC);
+
+		for (List<ItemStack> around : List.of(List.of(trident, sponge, ink), List.of(ink, trident, sponge), List.of(sponge, ink, trident))) {
+			CraftingInput input = CraftingInput.of(3, 3, List.of(
+					ItemStack.EMPTY, around.get(0), ItemStack.EMPTY,
+					around.get(1), heart, around.get(2),
+					ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY));
+			helper.assertTrue(craft(helper, input).is(Metallurgy.SEA_STONE), "Sea stone should craft in any order");
+		}
+
+		helper.succeed();
+	}
+
+	@GameTest
+	public void seaChestplateHelpsUnderwater(GameTestHelper helper) {
+		assertSea(helper, true, withAlloy(Items.IRON_CHESTPLATE, Alloy.SEA));
+	}
+
+	@GameTest
+	public void twoOtherSeaPiecesHelpUnderwater(GameTestHelper helper) {
+		assertSea(helper, true, withAlloy(Items.TURTLE_HELMET, Alloy.SEA), withAlloy(Items.IRON_BOOTS, Alloy.SEA));
+	}
+
+	@GameTest
+	public void oneOtherSeaPieceDoesNothing(GameTestHelper helper) {
+		assertSea(helper, false, withAlloy(Items.IRON_BOOTS, Alloy.SEA));
+	}
+
+	private static void assertSea(GameTestHelper helper, boolean active, ItemStack... armor) {
+		ServerPlayer player = helper.makeMockServerPlayerInLevel();
+		double gravity = player.getAttributeValue(Attributes.GRAVITY);
+
+		for (ItemStack stack : armor) {
+			player.setItemSlot(player.getEquipmentSlotForItem(stack), stack);
+		}
+
+		helper.runAfterDelay(5, () -> {
+			helper.assertTrue(player.hasEffect(MobEffects.WATER_BREATHING) == active, "Expected water breathing: " + active);
+			helper.assertTrue(player.getAttributeValue(Attributes.WATER_MOVEMENT_EFFICIENCY) == (active ? 1 : 0), "Expected water speed: " + active);
+			helper.assertTrue(player.getAttributeValue(Attributes.GRAVITY) == gravity, "Falling out of water should not change");
+			helper.succeed();
+		});
+	}
+
+	// Armor stands sink with the same movement code as players, and the server can move them.
+	@GameTest(maxTicks = 60)
+	public void seaArmorSinksFaster(GameTestHelper helper) {
+		for (int x = 0; x <= 4; x++) {
+			for (int z = 0; z <= 2; z++) {
+				for (int y = 0; y <= 7; y++) {
+					boolean column = z == 1 && (x == 1 || x == 3) && y > 0;
+					helper.setBlock(new BlockPos(x, y, z), column ? Blocks.WATER : Blocks.GLASS);
+				}
+			}
+		}
+
+		ArmorStand plain = helper.spawn(EntityTypes.ARMOR_STAND, new BlockPos(1, 5, 1));
+		ArmorStand sea = helper.spawn(EntityTypes.ARMOR_STAND, new BlockPos(3, 5, 1));
+		sea.setItemSlot(EquipmentSlot.CHEST, withAlloy(Items.IRON_CHESTPLATE, Alloy.SEA));
+		double start = plain.getY();
+		helper.onEachTick(() -> Alloy.SEA.update(sea));
+		helper.runAfterDelay(25, () -> {
+			double normal = start - plain.getY();
+			double faster = start - sea.getY();
+			helper.assertTrue(normal > 0.1 && faster > normal * 2, "Sank " + faster + " blocks, against " + normal + " normally");
+			helper.succeed();
+		});
+	}
+
+	@GameTest
 	public void craftsLeapingEmerald(GameTestHelper helper) {
 		ItemStack emerald = new ItemStack(Items.EMERALD);
 		helper.assertTrue(craft(helper, emerald, new ItemStack(Items.GOLDEN_APPLE), emerald).is(Metallurgy.LEAPING_EMERALD), "Leaping emerald should craft");
@@ -262,7 +345,7 @@ public class MetallurgyTest {
 
 	@GameTest
 	public void alloyedGoldStillPacifiesPiglins(GameTestHelper helper) {
-		for (Item alloy : List.of(Metallurgy.SPEED_GOLD_INGOT, Metallurgy.FIREPROOF_NETHERITE_INGOT, Metallurgy.LEAPING_EMERALD, Metallurgy.AETHER_GOLD_INGOT)) {
+		for (Item alloy : List.of(Metallurgy.SPEED_GOLD_INGOT, Metallurgy.FIREPROOF_NETHERITE_INGOT, Metallurgy.LEAPING_EMERALD, Metallurgy.SEA_STONE, Metallurgy.AETHER_GOLD_INGOT)) {
 			ServerPlayer player = helper.makeMockServerPlayerInLevel();
 			helper.assertFalse(PiglinAi.isWearingSafeArmor(player), "Unarmored players should not be safe");
 			player.setItemSlot(EquipmentSlot.FEET, craft(helper, new ItemStack(Items.GOLDEN_BOOTS), new ItemStack(alloy)));
@@ -280,7 +363,7 @@ public class MetallurgyTest {
 				.filter(item -> new ItemStack(item).is(ItemTags.TRIM_MATERIALS)).toList();
 		helper.assertTrue(patterns.size() >= 18 && materials.size() >= 11, "Found " + patterns.size() + " patterns and " + materials.size() + " materials");
 
-		for (Item alloy : List.of(Metallurgy.SPEED_IRON_INGOT, Metallurgy.FIREPROOF_NETHERITE_INGOT, Metallurgy.LEAPING_EMERALD, Metallurgy.AETHER_IRON_INGOT)) {
+		for (Item alloy : List.of(Metallurgy.SPEED_IRON_INGOT, Metallurgy.FIREPROOF_NETHERITE_INGOT, Metallurgy.LEAPING_EMERALD, Metallurgy.SEA_STONE, Metallurgy.AETHER_IRON_INGOT)) {
 			for (Item pattern : patterns) {
 				for (Item material : materials) {
 					assertTrims(helper, Items.IRON_CHESTPLATE, alloy, pattern, material);
@@ -304,7 +387,7 @@ public class MetallurgyTest {
 			for (String slot : set.equals("turtle") ? List.of("helmet") : List.of("helmet", "chestplate", "leggings", "boots")) {
 				Item piece = BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace(set + "_" + slot));
 				alloys.forEach(alloy -> assertTrims(helper, piece, alloy, Items.COAST_ARMOR_TRIM_SMITHING_TEMPLATE, Items.EMERALD));
-				List.of(Metallurgy.FIREPROOF_NETHERITE_INGOT, Metallurgy.LEAPING_EMERALD)
+				List.of(Metallurgy.FIREPROOF_NETHERITE_INGOT, Metallurgy.LEAPING_EMERALD, Metallurgy.SEA_STONE)
 						.forEach(alloy -> assertTrims(helper, piece, alloy, Items.COAST_ARMOR_TRIM_SMITHING_TEMPLATE, Items.EMERALD));
 			}
 		});
@@ -330,7 +413,7 @@ public class MetallurgyTest {
 		for (Item piece : List.of(
 				Items.CHAINMAIL_HELMET, Items.CHAINMAIL_CHESTPLATE, Items.CHAINMAIL_LEGGINGS, Items.CHAINMAIL_BOOTS,
 				Items.LEATHER_HELMET, Items.LEATHER_CHESTPLATE, Items.LEATHER_LEGGINGS, Items.LEATHER_BOOTS)) {
-			for (Item alloy : List.of(Metallurgy.SPEED_IRON_INGOT, Metallurgy.FIREPROOF_NETHERITE_INGOT, Metallurgy.LEAPING_EMERALD, Metallurgy.AETHER_IRON_INGOT)) {
+			for (Item alloy : List.of(Metallurgy.SPEED_IRON_INGOT, Metallurgy.FIREPROOF_NETHERITE_INGOT, Metallurgy.LEAPING_EMERALD, Metallurgy.SEA_STONE, Metallurgy.AETHER_IRON_INGOT)) {
 				helper.assertTrue(craft(helper, new ItemStack(piece), new ItemStack(alloy)).isEmpty(), piece + " should not accept " + alloy);
 			}
 		}

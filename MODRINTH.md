@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Name | Quality of Life |
-| Summary | Scare hoglins with a warped fungus in your offhand, and craft speed, fireproof, leaping and aether alloys onto your armor. |
+| Summary | Scare hoglins with a warped fungus in your offhand, and craft speed, fireproof, leaping, sea and aether alloys onto your armor. |
 | Project type | Mod |
 | Loader | Fabric |
 | Game version | 26.3 |
@@ -42,6 +42,12 @@ copper, iron, gold, diamond, netherite or turtle armor. A fireproof chestplate, 
 Put a golden apple between **2 emeralds**, then craft the result with copper, iron, gold, diamond,
 netherite or turtle armor. A leaping chestplate, or any two other leaping pieces, gives you Jump Boost.
 
+### Creature of the Sea
+
+Craft a heart of the sea with **a trident, a sponge and a glow ink sac**, then craft the Sea Stone with
+copper, iron, gold, diamond, netherite or turtle armor. On a chestplate, or any two other pieces, it
+gives you Water Breathing, lets you sink fast, walk normally on the sea floor and swim faster.
+
 ### Liquid Aether
 
 Surround a totem of undying with **2 diamonds, 2 nether wart and 2 Instant Health potions**
@@ -65,3 +71,4 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 - A fireproof alloy can be crafted onto armor to give Fire Resistance.
 - Liquid Aether can be used to make armor that adds 2.5 hearts.
 - A leaping alloy can be crafted onto armor to give Jump Boost.
+- Creature of the Sea armor helps you breathe, sink, walk and swim underwater.

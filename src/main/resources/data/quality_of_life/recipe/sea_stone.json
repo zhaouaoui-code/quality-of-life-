@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:heart_of_the_sea",
+    "minecraft:trident",
+    "minecraft:sponge",
+    "minecraft:glow_ink_sac"
+  ],
+  "result": {
+    "id": "quality_of_life:sea_stone"
+  }
+}

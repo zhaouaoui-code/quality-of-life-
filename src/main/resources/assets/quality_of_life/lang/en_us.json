@@ -20,5 +20,8 @@
   "item.quality_of_life.aether_netherite_ingot": "Aether Netherite Ingot",
   "item.quality_of_life.leaping_emerald": "Leaping Emerald",
   "alloy.quality_of_life.leaping.armor": "Leaping %s",
-  "alloy.quality_of_life.leaping.effect": "Leaping: Jump Boost"
+  "alloy.quality_of_life.leaping.effect": "Leaping: Jump Boost",
+  "item.quality_of_life.sea_stone": "Sea Stone",
+  "alloy.quality_of_life.sea.armor": "Creature of the Sea %s",
+  "alloy.quality_of_life.sea.effect": "Creature of the Sea: Breathe, sink, walk and swim"
 }
