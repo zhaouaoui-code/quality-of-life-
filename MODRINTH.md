@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Name | Armors, Mushrooms, and Conveniences |
-| Summary | Mushroom creatures, spore balls, villagers in buckets, armor alloys, and a warped fungus that scares hoglins. |
+| Summary | Mushroom creatures, tree-growing saplingers, obsidian shuriken, villagers in buckets, and armor alloys. |
 | Project type | Mod |
 | Loader | Fabric |
 | Game version | 26.3 |
@@ -36,6 +36,27 @@ Craft the spores into balls and throw them:
 - **Crimson** (gunpowder): leaves a circle of fire, 5 blocks in radius.
 - **Red** (apple): grows random trees, crops and flowers on natural ground, even sand and stone.
 - **Brown** (apple): covers the ground for 20 to 30 seconds in roots that slow anything walking through.
+
+### Saplingers
+
+Little walking saplings live in forests, taigas, jungles, dark forests, the Nether's two forests and the End. Feed one and
+it plants a **large tree that grows before your eyes**, then rests for 5 minutes.
+
+- **Tree saplingers** (oak, birch, spruce, jungle, dark oak) like carrots.
+- **Crimson and warped saplingers** like either nether fungus.
+- **Chorus saplingers** like chorus fruit.
+
+The plant needs the same ground as in vanilla, and spruce, jungle and dark oak need a flat 2×2 patch. It only pushes aside
+leaves and weak plants, never your blocks. If something is in the way, you get a message and keep your treat.
+You can lead saplingers on a lead.
+
+### Obsidian shuriken
+
+- **Obsidian Chipper** (an iron ingot over a blaze rod): right-click obsidian to chip it away. Each block gives 9 to 12 chips.
+- **Obsidian Shuriken** (3 chips in any order): throw it for 2 more damage than a fully drawn arrow. It spins, sticks where it lands
+  and can be picked up again, but 1 in 4 breaks on impact.
+- **Shuriken Pouch** (a bundle surrounded by 8 iron nuggets): holds 16 shuriken and throws them. Enchant it with
+  **Power, Punch and Flame** at a table or an anvil, and the shuriken thrown from it hit harder, push and burn.
 
 ### Villager buckets
 
@@ -92,6 +113,9 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 - Leaping armor now jumps just over two blocks high.
 - The Leaping Emerald now also needs 2 obsidian.
 - Creature of the Sea armor lets you sprint on the sea floor.
+- Added saplingers, eight walking saplings that grow a large tree, fungus or chorus plant when fed.
+- Added the Obsidian Chipper, obsidian chips and the Obsidian Shuriken.
+- Added the Shuriken Pouch, which can be enchanted with Power, Punch and Flame.
 
 ## Changelog for 1.0.0
 

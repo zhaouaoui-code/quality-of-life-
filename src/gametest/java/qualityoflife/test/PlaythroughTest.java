@@ -1130,12 +1130,11 @@ public class PlaythroughTest implements FabricClientGameTest {
 		check(onServer(level -> all(level, Saplinger.class).getFirst().getLeashHolder() == player()), "It is not on the lead");
 		check(treatsLeft() == 1, "The lead was not used");
 		photographWithHud("saplinger-on-lead");
-		context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
-		placePlayer(0.5, -1.4, 180.0F, 8.0F);
-		context.getInput().holdKey(options -> options.keyUp);
-		film("saplinger-on-lead", 50, 1);
-		context.getInput().releaseKey(options -> options.keyUp);
-		context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
+		// Backwards, to see it follow.
+		placePlayer(0.5, -1.4, 0.0F, 12.0F);
+		context.getInput().holdKey(options -> options.keyDown);
+		film("saplinger-on-lead", 60, 1);
+		context.getInput().releaseKey(options -> options.keyDown);
 		context.waitTicks(30);
 		double distance = onServer(level -> (double) all(level, Saplinger.class).getFirst().distanceTo(player()));
 		check(distance < 7.0, "It stayed " + distance + " blocks behind");

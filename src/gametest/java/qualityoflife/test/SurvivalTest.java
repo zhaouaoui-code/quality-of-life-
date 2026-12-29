@@ -352,7 +352,7 @@ public class SurvivalTest implements FabricClientGameTest {
 
 	/** Puts a crafting table in front of the player and opens it with a click. */
 	private void openTable() {
-		context.setScreen(() -> null);
+		closeScreen();
 		goTo(this.camp);
 		BlockPos table = this.camp.south(2);
 		server(level -> level.setBlockAndUpdate(table, Blocks.CRAFTING_TABLE.defaultBlockState()));
@@ -377,7 +377,7 @@ public class SurvivalTest implements FabricClientGameTest {
 
 	/** Four blocks of obsidian among the hills, chipped until nothing is left. */
 	private void chip() {
-		context.setScreen(() -> null);
+		closeScreen();
 		context.waitTicks(3);
 		takeInHand(Obsidian.CHIPPER);
 		goTo(this.camp);
@@ -440,7 +440,7 @@ public class SurvivalTest implements FabricClientGameTest {
 		check(count(Obsidian.SHURIKEN_POUCH) == 1 && count(Items.IRON_NUGGET) == 0 && count(Items.BUNDLE) == 0, "It should cost the bundle and eight nuggets");
 
 		// Fill it in the inventory.
-		context.setScreen(() -> null);
+		closeScreen();
 		context.waitTicks(3);
 		context.getInput().pressKey(options -> options.keyInventory);
 		context.waitTicks(5);
@@ -455,7 +455,7 @@ public class SurvivalTest implements FabricClientGameTest {
 
 		context.takeScreenshot(TestScreenshotOptions.of("filling-pouch").disableCounterPrefix());
 		click(emptySlot(), false);
-		context.setScreen(() -> null);
+		closeScreen();
 		context.waitTicks(3);
 		int inside = onServer(level -> ShurikenPouchItem.getCount(player().getInventory().getItem(pouchSlot())));
 		check(inside == Math.min(shuriken, 16), inside + " in the pouch instead of " + shuriken);
@@ -579,6 +579,8 @@ public class SurvivalTest implements FabricClientGameTest {
 			for (int i = 0; i < 3; i++) {
 				level.setBlockAndUpdate(this.camp.south(4).above(i), Blocks.COBBLESTONE.defaultBlockState());
 				level.removeBlock(this.camp.south(2).above(i), false);
+				this.grownTree.remove(this.camp.south(2).above(i));
+				this.grownTree.remove(this.camp.south(4).above(i));
 			}
 		});
 		context.waitTicks(5);
@@ -739,6 +741,12 @@ public class SurvivalTest implements FabricClientGameTest {
 		context.waitTicks(5);
 		world.getConnection().waitForChunksRender();
 		context.takeScreenshot(TestScreenshotOptions.of(name).disableCounterPrefix());
+	}
+
+	/** As the escape key does it, which also tells the server. */
+	private void closeScreen() {
+		context.runOnClient(client -> client.player.closeContainer());
+		context.waitTicks(3);
 	}
 
 	private void waitUntil(Predicate<ServerLevel> condition, int ticks, String problem) {

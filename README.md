@@ -107,6 +107,29 @@ Craft spores with one other item, then throw the ball.
 - Roots wither away after 20 to 30 seconds, or when you break them.
 - Balls do not work on the surface of water or lava.
 
+### Saplingers
+
+Walking saplings that spawn in small numbers where their plant grows: oak, birch, spruce, jungle and dark oak forests,
+crimson and warped forests, and the End. Each looks like its sapling, fungus or chorus flower in 3D.
+
+- Feed tree saplingers a **carrot**, crimson and warped ones either **nether fungus**, and chorus ones a **chorus fruit**.
+  A large plant grows in front of you within a few seconds, and the saplinger steps aside and rests for 5 minutes.
+- It needs the ground the plant needs in vanilla. Spruce, jungle and dark oak need a flat 2×2 patch.
+- Plants replace only air, leaves, water, one layer of snow and the weak plants that saplings push aside in vanilla. If anything
+  else is in the way of the trunk or branches, a message tells you and the treat isn't used up.
+- Growing blocks wait for anyone standing in their way, so nobody suffocates.
+- They can be led on a lead.
+
+### Obsidian Chipper and Shuriken
+
+- **Obsidian Chipper:** an iron ingot over a blaze rod. Hold right-click on obsidian to chip it away; each block gives
+  9 to 12 chips and gets visibly smaller. It lasts 250 chips.
+- **Obsidian Shuriken:** 3 chips in any order. It deals 8 damage (4 hearts), 2 more than a fully drawn arrow, and can
+  be thrown twice a second. It sticks where it lands and can be picked up, but 1 in 4 breaks on impact.
+- **Shuriken Pouch:** a bundle surrounded by 8 iron nuggets. It holds 16 shuriken, filled and emptied like a bundle,
+  and throws them on right-click. **Power, Punch and Flame** from an enchanting table or a book work on the shuriken thrown
+  from it, by the same amounts as on a bow.
+
 ### Villager buckets
 
 Right-click a villager with an empty **bucket** to pick it up, and right-click the ground to put it down.
