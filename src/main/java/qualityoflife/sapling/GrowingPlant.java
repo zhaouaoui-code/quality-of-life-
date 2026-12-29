@@ -165,6 +165,12 @@ public final class GrowingPlant {
 		}
 	}
 
+	public static String describe() {
+		StringBuilder text = new StringBuilder();
+		GROWING.forEach(plant -> text.append(plant.base).append(" age ").append(plant.age).append(" upcoming ").append(plant.upcoming.size()).append(" waiting ").append(plant.waiting.stream().limit(6).toList()));
+		return text.toString();
+	}
+
 	public static void finishAll() {
 		for (GrowingPlant plant : GROWING) {
 			plant.waiting.forEach(plant::place);

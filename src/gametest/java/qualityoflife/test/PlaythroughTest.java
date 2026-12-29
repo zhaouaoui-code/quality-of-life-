@@ -741,6 +741,10 @@ public class PlaythroughTest implements FabricClientGameTest {
 			default -> 6;
 		};
 		System.out.println("PLAYTHROUGH measured: " + type.id() + " grew " + top + " blocks high");
+		server(level -> {
+			System.out.println("PLAYTHROUGH note: " + type + " " + GrowingPlant.describe());
+			all(level, net.minecraft.world.entity.LivingEntity.class).forEach(entity -> System.out.println("PLAYTHROUGH note: " + type + " " + entity.getType() + " " + entity.getBoundingBox()));
+		});
 		check(top >= needed, "Only " + top + " blocks high");
 		check(onServer(level -> isTrunk(level.getBlockState(new BlockPos(0, FLOOR, 0)))), "No trunk where the saplinger stood");
 		fly(0.5, FLOOR + 9.0, -21.0, 4.0F);
