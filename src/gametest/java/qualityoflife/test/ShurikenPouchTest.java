@@ -39,6 +39,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.Vec3;
+import org.apache.commons.lang3.math.Fraction;
 
 import qualityoflife.obsidian.Obsidian;
 import qualityoflife.obsidian.ObsidianShuriken;
@@ -76,7 +77,7 @@ public class ShurikenPouchTest {
 				bundles++;
 				ItemStack made = craft(helper, bundle);
 				helper.assertTrue(made.is(Obsidian.SHURIKEN_POUCH) && made.getCount() == 1 && ShurikenPouchItem.getCount(made) == 0, item + " should make a pouch");
-				BundleContents.Mutable contents = new BundleContents.Mutable(BundleContents.EMPTY);
+				BundleContents.Mutable contents = new BundleContents.Mutable(new ArrayList<>(), Fraction.ZERO, -1);
 				contents.tryInsert(new ItemStack(Items.DIAMOND));
 				bundle.set(DataComponents.BUNDLE_CONTENTS, contents.toImmutable());
 				helper.assertTrue(craft(helper, bundle).isEmpty(), "A filled " + item + " would lose what is in it");

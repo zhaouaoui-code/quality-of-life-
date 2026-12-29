@@ -18,23 +18,34 @@ jobs:
           code(){ javap -p -c -cp "$CP" "$1" 2>/dev/null | awk -v m="$2" '/^  [a-z].*[(]/{on=($0 ~ m)} on' | grep -vE ' (aload|astore|iload|istore|fload|fstore|dup|pop|return)' | sed "s|^|CODE $1 |" | cut -c1-330 || true; }
           G=$(find ~/.gradle -name 'fabric-client-gametest*.jar' ! -name '*sources*' | head -1); CP="$G:$jar:$(find ~/.gradle -name 'fabric-*.jar' ! -name '*sources*' | tr '\n' ':')"
           I=net.fabricmc.fabric.impl.client.gametest
-          code "$P.world.entity.LivingEntity\$SwingState" '.'
-          javap -p -cp "$CP" "$P.world.entity.LivingEntity\$SwingState" | sed 's|^|SIG SS |'
-          code $P.world.entity.LivingEntity '(getModifiedSwingDuration|updateSwing|aiStep)[A-Za-z]*[(]'
-          code $P.client.player.LocalPlayer '(swing|itemUsed)[A-Za-z]*[(]'
-          code $P.server.network.ServerGamePacketListenerImpl 'handleUseItemOn[(]'
-          code $P.client.multiplayer.ClientPacketListener '(handleAnimate|handleSwing)[A-Za-z]*[(]'
-          code $P.client.multiplayer.ClientPacketListener 'handleItemCooldown[(]'
-          code $P.world.item.ServerItemCooldowns '.'
-          code $P.world.item.ItemCooldowns '.'
-          javap -p -cp "$CP" $P.client.renderer.FirstPersonHandsAndItemsRenderer | sed 's|^|SIG FP |'
-          javap -p -cp "$CP" $P.world.inventory.AnvilMenu | sed 's|^|SIG AM |'
-          javap -p -cp "$CP" $P.client.DeltaTracker | sed 's|^|SIG DT |'
-          javap -p -cp "$CP" com.mojang.blaze3d.platform.NativeImage | grep -E 'writeToFile|close' | sed 's|^|SIG NI |'
-          javap -p -cp "$CP" com.mojang.blaze3d.platform.Window | grep -E 'GuiScale|getWidth|getScreenWidth' | sed 's|^|SIG WIN |'
-          code $P.world.entity.projectile.arrow.AbstractArrow '(onHitEntity|stepMoveAndHit|getPierceLevel|setPierceLevel|resetPiercedEntities)[(]'
-          javap -p -cp "$CP" $P.world.entity.projectile.arrow.AbstractArrow | grep -iE 'pierc' | sed 's|^|SIG AA |'
-          javap -p -cp "$CP" $P.sounds.SoundEvents | grep -E ' (GLASS_BREAK|ITEM_BREAK|AMETHYST_BLOCK_BREAK)' | sed 's|^|SIG SE |'
-          unzip -p "$jar" data/minecraft/tags/block/replaceable_by_trees.json | tr -d '\n' | sed 's|^|JSON RBT |'; echo
-          javap -p -cp "$CP" $P.world.level.block.SnowLayerBlock | grep LAYERS | sed 's|^|SIG SNOW |'
-          javap -p -cp "$CP" net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents | sed 's|^|SIG PCE |'
+          s(){ javap -p -cp "$CP" "$1" 2>/dev/null | sed "s|^|SIG $2 |" || true; }
+          s $P.world.entity.LightningBolt LB; code $P.world.entity.LightningBolt '(powerLightningRod|getStrikePosition|spawnFire|tick)[(]'
+          s $P.world.level.block.LightningRodBlock LR; code $P.world.level.block.LightningRodBlock 'onLightningStrike[(]'
+          s $P.world.damagesource.DamageSource DS; s $P.world.damagesource.DamageTypes DTY; s $P.world.damagesource.DamageSources DSS; s $P.tags.DamageTypeTags DTT
+          code $P.world.damagesource.DamageSource 'getWeaponItem[(]'
+          s $P.world.entity.LivingEntity LE | grep -E 'hurtServer|isImmobile|stab|getWeaponItem|serverAiStep|jumpFromGround'; code $P.world.entity.LivingEntity '(isImmobile|stabAttack)[(]'
+          code $P.world.entity.player.Player '(attack|doSweepAttack|stabAttack|itemAttackInteraction|causeExtraKnockback|isImmobile)[(]'
+          s $P.world.effect.MobEffect ME; s $P.world.effect.MobEffects MES | grep -E 'SLOWNESS|WEAK'
+          s $P.world.entity.monster.Creeper CR | grep -i swell
+          s $P.world.level.block.state.BlockBehaviour BB | grep -E 'protected|public'; s $P.world.level.block.Block BL | grep -E 'animateTick|stepOn|getStateForPlacement|box|column'
+          s $P.network.syncher.EntityDataSerializers EDS
+          s $P.client.renderer.SubmitNodeCollector SNC; s $P.client.renderer.OrderedSubmitNodeCollector OSNC; s "$P.client.renderer.SubmitNodeCollector\$CustomGeometryRenderer" CGR
+          s $P.client.renderer.rendertype.RenderTypes RTS; s com.mojang.blaze3d.vertex.VertexConsumer VC; s com.mojang.blaze3d.vertex.PoseStack PS
+          s $P.client.renderer.entity.LightningBoltRenderer LBR; code $P.client.renderer.entity.LightningBoltRenderer '(submit|quad)[(]'
+          for c in item.CompositeModel "item.CompositeModel\$Unbaked" item.ConditionalItemModel "item.ConditionalItemModel\$Unbaked" item.EmptyModel "item.EmptyModel\$Unbaked" item.ItemModel "item.ItemModel\$Unbaked" item.CuboidItemModelWrapper "item.CuboidItemModelWrapper\$Unbaked" item.BlockModelWrapper "item.BlockModelWrapper\$Unbaked" item.SelectItemModel item.ClientItem; do s "$P.client.renderer.$c" IM; done
+          unzip -l "$jar" | awk '{print $4}' | grep -E 'client/renderer/item/|client/gui/Gui.*(Graphics|Extractor)' | sed 's|^|SIG LIST |'
+          s $P.client.renderer.item.properties.conditional.HasComponent HC
+          s $P.client.gui.GuiGraphicsExtractor GG | grep -iE 'item|fill|blit' ; s $P.client.gui.GuiGraphics GG2 | grep -iE 'item|fill|blit'
+          code $P.client.gui.GuiGraphicsExtractor '(itemBar|itemDecorations|itemCount|renderItemBar)[A-Za-z]*[(]'
+          for J in $(find ~/.gradle -name 'fabric-rendering-v1*.jar' -o -name 'fabric-model-loading-api*.jar' -o -name 'fabric-item-api*.jar' -o -name 'fabric-entity-events*.jar' -o -name 'fabric-renderer-api*.jar' -o -name 'fabric-block-view*.jar'| grep -v sources); do unzip -l "$J" | awk '{print $4}' | grep -E 'api/.*class' | sed "s|^|SIG FLIST |"; done
+          F=net.fabricmc.fabric.api
+          for c in client.rendering.v1.DrawItemStackOverlayCallback client.rendering.v1.hud.DrawItemStackOverlayCallback client.item.v1.ItemTooltipCallback client.model.loading.v1.ModelLoadingPlugin "client.model.loading.v1.ModelLoadingPlugin\$Context" client.model.loading.v1.ModelModifier "client.model.loading.v1.ModelModifier\$BeforeBakeItem" "client.model.loading.v1.ModelModifier\$BeforeBakeItem\$Context" "client.model.loading.v1.ModelModifier\$AfterBakeItem" "client.model.loading.v1.ModelModifier\$AfterBakeItem\$Context" entity.event.v1.ServerLivingEntityEvents "entity.event.v1.ServerLivingEntityEvents\$AfterDamage"; do s "$F.$c" FABAPI; done
+          s $P.sounds.SoundEvents SE | grep -E ' (TRIDENT_THUNDER|LIGHTNING|BEACON|COPPER_|REDSTONE_TORCH|FIRE_EXT|RESPAWN_ANCHOR|CONDUIT|AMETHYST_BLOCK_CHIME|AMETHYST_BLOCK_RES|SPLASH_POTION|SNOWBALL|ENDER_PEARL|ALLAY|BREEZE|CREAKING|TRIAL|VAULT)'
+          s $P.world.level.block.SoundType STY | grep -iE 'copper|metal|wire'
+          s $P.world.level.block.Blocks BLS | grep -iE 'copper|LIGHTNING_ROD' | head -80; s $P.world.item.Items ITS | grep -iE 'copper_nugget|_spear|LIGHTNING'
+          J1(){ unzip -p "$jar" "$1" 2>/dev/null | tr -d '\n' | sed "s|^|JSON $1 |"; echo; }
+          for m in copper iron golden netherite diamond; do for k in sword axe spear; do J1 assets/minecraft/items/${m}_$k.json; J1 assets/minecraft/models/item/${m}_$k.json; J1 assets/minecraft/models/item/${m}_${k}_in_hand.json; for t in item/${m}_$k item/${m}_${k}_in_hand; do unzip -p "$jar" assets/minecraft/textures/$t.png 2>/dev/null | base64 -w 0 | sed "s|^|TEX $t |"; echo; done; done; done
+          for m in item/handheld item/generated item/spear_in_hand item/template_spear item/template_spear_in_hand block/lightning_rod block/block; do J1 assets/minecraft/models/$m.json; done
+          J1 assets/minecraft/blockstates/lightning_rod.json; J1 data/minecraft/tags/block/lightning_rods.json; J1 data/minecraft/tags/block/copper.json; J1 data/minecraft/tags/item/lightning_rods.json; J1 data/minecraft/tags/item/spears.json; J1 data/minecraft/tags/item/swords.json; J1 data/minecraft/tags/item/axes.json; J1 data/minecraft/tags/item/copper_golem_likes.json; J1 data/minecraft/damage_type/player_attack.json; J1 data/minecraft/damage_type/spear.json; J1 data/minecraft/damage_type/lightning_bolt.json
+          unzip -l "$jar" | awk '{print $4}' | grep -E 'data/minecraft/(damage_type/|tags/block/.*(copper|wire|dampens|pick)|recipe/.*(copper_nugget|lightning_rod))' | sed 's|^|SIG LIST |'
+          for t in block/copper_block block/cut_copper block/lightning_rod block/lightning_rod_on block/iron_block block/diamond_block item/copper_nugget item/copper_ingot item/diamond item/redstone item/string item/snowball item/ender_pearl item/wind_charge entity/lightning_bolt block/redstone_dust_line0 block/copper_bulb_lit item/spear_overlay block/copper_chain item/copper_chain; do unzip -p "$jar" assets/minecraft/textures/$t.png 2>/dev/null | base64 -w 0 | sed "s|^|TEX $t |"; echo; done
