@@ -5,7 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.monster.hoglin.Hoglin;
 import net.minecraft.world.item.Item;
@@ -38,7 +38,7 @@ public class HoglinRepellentTest {
 		player.snapTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
 		player.setItemInHand(hand, new ItemStack(item));
 
-		Hoglin hoglin = helper.spawn(EntityType.HOGLIN, new BlockPos(4, 1, 4));
+		Hoglin hoglin = helper.spawn(EntityTypes.HOGLIN, new BlockPos(4, 1, 4));
 		hoglin.setImmuneToZombification(true);
 		return hoglin;
 	}
