@@ -5,7 +5,7 @@
         "texture": "minecraft:netherite"
       },
       {
-        "texture": "quality_of_life:swift"
+        "texture": "quality_of_life:swift_netherite"
       }
     ],
     "humanoid_baby": [
@@ -18,7 +18,7 @@
         "texture": "minecraft:netherite"
       },
       {
-        "texture": "quality_of_life:swift"
+        "texture": "quality_of_life:swift_netherite"
       }
     ]
   },

@@ -91,7 +91,7 @@
       },
       {
         "type": "minecraft:model",
-        "model": "quality_of_life:item/swift_chestplate_overlay"
+        "model": "quality_of_life:item/swift_diamond_chestplate_overlay"
       }
     ]
   }

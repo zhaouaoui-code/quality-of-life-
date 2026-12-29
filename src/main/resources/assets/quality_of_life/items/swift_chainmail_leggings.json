@@ -91,7 +91,7 @@
       },
       {
         "type": "minecraft:model",
-        "model": "quality_of_life:item/swift_leggings_overlay"
+        "model": "quality_of_life:item/swift_chainmail_leggings_overlay"
       }
     ]
   }

@@ -91,7 +91,7 @@
       },
       {
         "type": "minecraft:model",
-        "model": "quality_of_life:item/swift_helmet_overlay"
+        "model": "quality_of_life:item/swift_diamond_helmet_overlay"
       }
     ]
   }

@@ -2,6 +2,6 @@
   "parent": "minecraft:item/generated",
   "textures": {
     "layer0": "minecraft:item/netherite_ingot",
-    "layer1": "quality_of_life:item/speed_overlay"
+    "layer1": "quality_of_life:item/speed_netherite_ingot_overlay"
   }
 }

@@ -2,6 +2,6 @@
   "parent": "minecraft:item/generated",
   "textures": {
     "layer0": "minecraft:item/diamond",
-    "layer1": "quality_of_life:item/speed_overlay"
+    "layer1": "quality_of_life:item/speed_diamond_overlay"
   }
 }

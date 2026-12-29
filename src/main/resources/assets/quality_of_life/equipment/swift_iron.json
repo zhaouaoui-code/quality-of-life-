@@ -5,7 +5,7 @@
         "texture": "minecraft:iron"
       },
       {
-        "texture": "quality_of_life:swift"
+        "texture": "quality_of_life:swift_iron"
       }
     ],
     "humanoid_baby": [
@@ -18,7 +18,7 @@
         "texture": "minecraft:iron"
       },
       {
-        "texture": "quality_of_life:swift"
+        "texture": "quality_of_life:swift_iron"
       }
     ]
   },

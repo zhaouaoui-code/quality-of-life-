@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "quality_of_life:item/swift_chestplate_overlay"
+    "layer0": "quality_of_life:item/swift_iron_helmet_overlay"
   }
 }

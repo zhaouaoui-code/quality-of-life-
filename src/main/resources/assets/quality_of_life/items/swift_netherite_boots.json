@@ -91,7 +91,7 @@
       },
       {
         "type": "minecraft:model",
-        "model": "quality_of_life:item/swift_boots_overlay"
+        "model": "quality_of_life:item/swift_netherite_boots_overlay"
       }
     ]
   }
