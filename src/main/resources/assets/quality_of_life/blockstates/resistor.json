@@ -1,10 +1,32 @@
 {
  "variants": {
-  "open=false": {
+  "axis=x,open=false,powered=false": {
    "model": "quality_of_life:block/resistor"
   },
-  "open=true": {
+  "axis=x,open=false,powered=true": {
+   "model": "quality_of_life:block/resistor_powered"
+  },
+  "axis=x,open=true,powered=false": {
    "model": "quality_of_life:block/resistor_open"
+  },
+  "axis=x,open=true,powered=true": {
+   "model": "quality_of_life:block/resistor_open_powered"
+  },
+  "axis=z,open=false,powered=false": {
+   "model": "quality_of_life:block/resistor",
+   "y": 90
+  },
+  "axis=z,open=false,powered=true": {
+   "model": "quality_of_life:block/resistor_powered",
+   "y": 90
+  },
+  "axis=z,open=true,powered=false": {
+   "model": "quality_of_life:block/resistor_open",
+   "y": 90
+  },
+  "axis=z,open=true,powered=true": {
+   "model": "quality_of_life:block/resistor_open_powered",
+   "y": 90
   }
  }
 }

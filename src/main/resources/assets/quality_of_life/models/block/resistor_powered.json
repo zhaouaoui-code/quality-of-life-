@@ -1,0 +1,6 @@
+{
+ "parent": "quality_of_life:block/resistor",
+ "textures": {
+  "redstone": "quality_of_life:block/resistor_redstone_powered"
+ }
+}

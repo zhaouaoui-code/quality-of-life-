@@ -129,11 +129,12 @@ public final class LightningNetwork {
 		return level.getChunkSource().getChunkNow(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ())) != null;
 	}
 
-	/** Whether this is something that lightning can go through or go to. */
-	static boolean isPart(BlockState state) {
+	/** Whether this is something that lightning can go through or go to in that direction, or in the opposite one. */
+	static boolean isPart(BlockState state, Direction direction) {
 		Block block = state.getBlock();
-		return block instanceof CopperWireBlock || isSwitch(state) || block instanceof LightningRodBlock
-				|| block instanceof TeslaCoilBlock || block instanceof BatteryBlock || state.is(Lightning.ELECTRIFIABLE);
+		return block instanceof CopperWireBlock || block instanceof LeverBlock || block instanceof LightningRodBlock
+				|| block instanceof TeslaCoilBlock || block instanceof BatteryBlock || state.is(Lightning.ELECTRIFIABLE)
+				|| block instanceof ResistorBlock && ResistorBlock.isEnd(state, direction);
 	}
 
 	private static boolean isSwitch(BlockState state) {
@@ -162,7 +163,7 @@ public final class LightningNetwork {
 		}
 
 		if (isSwitch(from) || isSwitch(to)) {
-			return isPart(to);
+			return isPart(from, direction) && isPart(to, direction);
 		}
 
 		// Without a wire a battery powers the floor it touches, and a rod leads into what it is mounted on.

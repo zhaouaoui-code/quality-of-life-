@@ -22,6 +22,7 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -47,6 +48,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.level.block.RedstoneWireBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -79,15 +81,16 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 	private static final BlockPos COIL_POS = new BlockPos(-3, FLOOR, 2);
 	private static final BlockPos BATTERY_POS = new BlockPos(2, FLOOR, 0);
 	private static final BlockPos LEVER_POS = new BlockPos(4, FLOOR, 0);
-	private static final BlockPos RESISTOR_POS = new BlockPos(6, FLOOR, 0);
-	private static final BlockPos BUTTON_POS = new BlockPos(7, FLOOR, 0);
+	private static final BlockPos RESISTOR_POS = new BlockPos(6, FLOOR, 1);
+	/** Dust leads from it to the resistor. */
+	private static final BlockPos BUTTON_POS = new BlockPos(8, FLOOR, 1);
 	private static final BlockPos COPPER_CORNER = new BlockPos(4, FLOOR - 1, 2);
 
 	private final List<String> failures = new ArrayList<>();
 	/** From the rod to the coil and the battery. */
 	private final List<BlockPos> inputWires = new ArrayList<>();
 	/** From the battery to the floor. */
-	private final List<BlockPos> outputWires = List.of(BATTERY_POS.east(), LEVER_POS.east(), RESISTOR_POS.south(), RESISTOR_POS.south(2));
+	private final List<BlockPos> outputWires = List.of(BATTERY_POS.east(), LEVER_POS.east(), RESISTOR_POS.north(), RESISTOR_POS.south());
 	private ClientGameTestContext context;
 	private TestSingleplayerContext world;
 	private int chargeBeforeLeaving;
@@ -231,9 +234,10 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 			lay(Items.COPPER_INGOT, 2, 4, 6, 8);
 			lay(Items.HOPPER, 5);
 		});
-		craft(Lightning.RESISTOR, 1, List.of(new ItemStack(Lightning.COPPER_WIRE, 2), new ItemStack(Items.REDSTONE)), () -> {
-			lay(Lightning.COPPER_WIRE.asItem(), 4, 6);
+		craft(Lightning.RESISTOR, 1, List.of(new ItemStack(Lightning.COPPER_WIRE), new ItemStack(Items.REDSTONE), new ItemStack(Items.GOLD_NUGGET)), () -> {
+			lay(Lightning.COPPER_WIRE.asItem(), 4);
 			lay(Items.REDSTONE, 5);
+			lay(Items.GOLD_NUGGET, 6);
 		});
 	}
 
@@ -390,6 +394,7 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		}
 
 		build(Lightning.RESISTOR, RESISTOR_POS);
+		build(Blocks.REDSTONE_WIRE, RESISTOR_POS.east());
 		build(Blocks.STONE_BUTTON, BUTTON_POS);
 
 		BlockState first = blockAt(ROD_POS.east());
@@ -398,6 +403,10 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		check(branch.getValue(CopperWireBlock.SOUTH) == WireSide.SIDE && branch.getValue(CopperWireBlock.EAST) == WireSide.SIDE, "The wire to the coil is " + branch);
 		BlockState last = blockAt(BATTERY_POS.east());
 		check(last.getValue(CopperWireBlock.WEST) == WireSide.SIDE && last.getValue(CopperWireBlock.EAST) == WireSide.FAR, "The wire between battery and lever is " + last);
+		BlockState resistor = blockAt(RESISTOR_POS);
+		check(resistor.getValue(ResistorBlock.AXIS) == Direction.Axis.Z && !resistor.getValue(ResistorBlock.OPEN), "The resistor is " + resistor);
+		BlockState dust = blockAt(RESISTOR_POS.east());
+		check(dust.getValue(RedstoneWireBlock.WEST).isConnected() && dust.getValue(RedstoneWireBlock.EAST).isConnected(), "The dust between button and resistor is " + dust);
 		fly(0.5, FLOOR + 6.0, -8.0, 38.0F);
 		photograph("lightning-machine");
 		fly(-5.0, FLOOR + 1.0, -2.5, 35.0F);
@@ -552,6 +561,7 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		context.waitTicks(30);
 		check(!isElectrified(), "The resistor should be closed");
 		check(charge() == full, "The battery runs down for nothing");
+		photographResistor("resistor-closed");
 
 		stand(BUTTON_POS.offset(-1, 0, -3));
 		clickOnAndFilm(button, "resistor-button");
@@ -565,6 +575,8 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		waitUntil(level -> all(level, ElectrifiedFloor.class).isEmpty(), 40, "The floor stays electrified");
 		context.waitTicks(25);
 		clickOn(button);
+		// While the button is still down, so that the dust and the redstone sides glow.
+		photographResistor("resistor-open");
 		waitUntil(level -> !all(level, ElectrifiedFloor.class).isEmpty(), 40, "The third press should open it again");
 
 		stand(LEVER_POS.offset(1, 0, -3));
@@ -573,6 +585,13 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		check(onServer(level -> isDark(level, this.outputWires)), "Some wires stay lit");
 		clickOnAndFilm(lever, "lever-on");
 		check(isElectrified(), "The lever should switch it on again");
+	}
+
+	/** Close up, with the wire and the dust beside it. */
+	private void photographResistor(String name) {
+		fly(RESISTOR_POS.getX() + 1.9, FLOOR, RESISTOR_POS.getZ() - 1.4, 35.0F);
+		lookAt(Vec3.atBottomCenterOf(RESISTOR_POS).add(0.0, 0.2, 0.0));
+		photograph(name);
 	}
 
 	private void clickOnAndFilm(Vec3 target, String clip) {

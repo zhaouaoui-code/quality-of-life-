@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Name | Armors, Mushrooms, and Conveniences |
-| Summary | Mushroom creatures, tree-growing saplingers, obsidian shuriken, villagers in buckets, and armor alloys. |
+| Summary | Lightning power, mushroom creatures, walking saplings that turn into giant trees, obsidian shuriken, villagers in buckets, and armor alloys. |
 | Project type | Mod |
 | Loader | Fabric |
 | Game version | 26.3 |
@@ -11,8 +11,8 @@
 | Categories | Equipment, Mobs, Adventure |
 | License | MIT |
 | Icon | `src/main/resources/assets/quality_of_life/icon.png` |
-| Version | 1.3.0, release |
-| File | `build/libs/armors-mushrooms-and-conveniences-1.3.0.jar` (not the `-sources` jar) |
+| Version | 1.2.0, release |
+| File | `build/libs/armors-mushrooms-and-conveniences-1.2.0.jar` (not the `-sources` jar) |
 | Dependencies | Fabric API (required) |
 
 ## Description
@@ -39,17 +39,17 @@ Craft the spores into balls and throw them:
 
 ### Saplingers
 
-Little walking saplings live in forests, taigas, jungles, dark forests, the Nether's two forests and the End. Feed one and
-it plants a **giant tree that grows before your eyes**, then rests for 5 minutes. Every kind has a shape of its own that you
+Little walking saplings live in every kind of forest, the Nether's two forests and the End. Feed one and it
+**turns into a giant tree that grows before your eyes**. Every kind has a shape of its own that you
 won't find anywhere else in the world, from a wide old oak to a chorus plant like a candlestick, and no two are the same.
 
-- **Tree saplingers** (oak, birch, spruce, jungle, dark oak) like carrots.
+- **Tree saplingers** (oak, birch, spruce, jungle, dark oak, cherry, pale oak, poplar) like carrots.
 - **Crimson and warped saplingers** like either nether fungus.
 - **Chorus saplingers** like chorus fruit.
 
-The plant needs the same ground as in vanilla, and spruce, jungle and dark oak need a flat 2×2 patch. It only pushes aside
+The plant needs the same ground as in vanilla, and spruce, jungle, dark oak and pale oak need a flat 2×2 patch. It only pushes aside
 leaves and weak plants, never your blocks: branches stop at whatever is in their way. If there isn't enough room for the plant,
-you get a message and keep your treat.
+you get a message and keep both your treat and the saplinger.
 You can lead saplingers on a lead.
 
 ### Obsidian shuriken
@@ -70,7 +70,8 @@ Catch lightning with a lightning rod and lead it through your base.
 - **Battery** (a hopper, 4 gold and 4 copper ingots) stores up to two strikes, each good for 7 days of power. Turn it on and off
   with a right-click.
 - **Electrified floors:** wire up to 6×6 blocks of unoxidised copper, and they shock and slow whoever walks on them.
-- **Levers** and the **Resistor** (redstone between 2 copper wires) let you switch the current.
+- **Levers** and the **Resistor** (a copper wire, redstone and a gold nugget) let you switch the current. Electricity runs straight
+  through the resistor, and redstone from either side opens or closes it.
 - **Lightning Ball** (creative only) calls down lightning where it lands.
 
 ### Villager buckets
@@ -123,17 +124,24 @@ and leather cannot take alloys.
 
 Requires Fabric API. In multiplayer, the server and every player need the mod.
 
-## Changelog for 1.3.0
+## Changelog for 1.2.0
+
+**Lightning**
 
 - Added copper wire, the Tesla Coil, the Battery and the Resistor, which carry, store and switch lightning.
 - Added charged weapons, which stun mobs and show a lightning meter.
 - Added electrified copper floors.
 - Added the Lightning Ball for creative mode.
 
-## Changelog for 1.2.0
+**Saplingers**
 
-- The plants of all eight saplingers are much bigger and wider, each with its own new shape.
+- Added cherry, pale oak and poplar saplingers.
+- Saplingers now turn into their plant when fed, instead of stepping aside.
+- All plants are much bigger and wider, each with its own new shape.
 - Plants grow around things in their way instead of giving up, as long as enough of them fits.
+
+**Other**
+
 - New look for the full Shuriken Pouch.
 
 ## Changelog for 1.1.0

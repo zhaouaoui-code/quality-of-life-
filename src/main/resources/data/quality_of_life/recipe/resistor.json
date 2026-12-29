@@ -1,12 +1,10 @@
 {
-  "type": "minecraft:crafting_shaped",
+  "type": "minecraft:crafting_shapeless",
   "category": "redstone",
-  "key": {
-    "R": "minecraft:redstone",
-    "W": "quality_of_life:copper_wire"
-  },
-  "pattern": [
-    "WRW"
+  "ingredients": [
+    "quality_of_life:copper_wire",
+    "minecraft:redstone",
+    "minecraft:gold_nugget"
   ],
   "result": {
     "id": "quality_of_life:resistor"

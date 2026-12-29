@@ -41,10 +41,14 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.LightningRodBlock;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.RedstoneWireBlock;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.WeatheringCopperCollection;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.AttachFace;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -71,6 +75,11 @@ public class LightningTest {
 	private static final Block COPPER = Blocks.COPPER_BLOCK.weathering().unaffected();
 	private static final Block ROD = Blocks.LIGHTNING_ROD.weathering().unaffected();
 	private static final List<WeatheringCopperCollection<Block>> FLOORS = List.of(Blocks.COPPER_BLOCK, Blocks.CUT_COPPER, Blocks.CHISELED_COPPER, Blocks.COPPER_GRATE);
+
+	/** Where the tests put the resistor, in the middle of their ground. */
+	private static final BlockPos RESISTOR = new BlockPos(3, 1, 3);
+	private static final Direction.Axis X = Direction.Axis.X;
+	private static final Direction.Axis Z = Direction.Axis.Z;
 
 	private static final List<Item> CHARGEABLE = List.of(
 			Items.COPPER_SWORD, Items.COPPER_AXE, Items.COPPER_SPEAR, Items.IRON_SWORD, Items.IRON_AXE, Items.IRON_SPEAR,
@@ -101,8 +110,14 @@ public class LightningTest {
 		helper.assertTrue(wires.is(wire) && wires.getCount() == 3, "Three nuggets in a row gave " + wires);
 		helper.assertFalse(craft(helper, 1, 3, nugget, nugget, nugget).is(wire), "Nuggets on top of each other");
 		helper.assertFalse(craft(helper, 2, 1, nugget, nugget).is(wire), "Two nuggets");
-		ItemStack resistor = craft(helper, 3, 1, wire, Items.REDSTONE, wire);
-		helper.assertTrue(resistor.is(Lightning.RESISTOR.asItem()) && resistor.getCount() == 1, "Wire, redstone, wire gave " + resistor);
+
+		// In any order and anywhere in the grid.
+		for (ItemStack resistor : List.of(craft(helper, 3, 1, wire, Items.REDSTONE, Items.GOLD_NUGGET), craft(helper, 2, 2, Items.GOLD_NUGGET, Items.AIR, Items.REDSTONE, wire))) {
+			helper.assertTrue(resistor.is(Lightning.RESISTOR.asItem()) && resistor.getCount() == 1, "Wire, redstone and gold nugget gave " + resistor);
+		}
+
+		helper.assertTrue(craft(helper, 3, 1, wire, Items.REDSTONE, wire).isEmpty(), "Wire, redstone, wire");
+		helper.assertTrue(craft(helper, 2, 1, wire, Items.REDSTONE).isEmpty(), "No gold nugget");
 		helper.assertTrue(craft(helper, 3, 1, wire, wire, wire).isEmpty(), "Three wires");
 		helper.assertTrue(helper.getLevel().recipeAccess().byKey(ResourceKey.create(Registries.RECIPE, QualityOfLife.id("lightning_ball"))).isEmpty(), "The ball is for creative mode only");
 		helper.succeed();
@@ -175,10 +190,14 @@ public class LightningTest {
 	}
 
 	private static void put(GameTestHelper helper, ItemStack stack, BlockPos pos) {
+		put(helper, helper.makeMockPlayer(GameType.SURVIVAL), stack, pos);
+	}
+
+	private static void put(GameTestHelper helper, Player player, ItemStack stack, BlockPos pos) {
 		Block block = Block.byItem(stack.getItem());
 		BlockPos below = helper.absolutePos(pos.below());
 		BlockHitResult hit = new BlockHitResult(Vec3.upFromBottomCenterOf(below, 1.0), Direction.UP, below, false);
-		stack.useOn(new UseOnContext(helper.getLevel(), helper.makeMockPlayer(GameType.SURVIVAL), InteractionHand.MAIN_HAND, stack, hit));
+		stack.useOn(new UseOnContext(helper.getLevel(), player, InteractionHand.MAIN_HAND, stack, hit));
 		helper.assertBlockPresent(block, pos);
 	}
 
@@ -549,7 +568,7 @@ public class LightningTest {
 	}
 
 	private static void assertResistor(GameTestHelper helper, boolean open, boolean powered, String when) {
-		BlockState state = helper.getBlockState(new BlockPos(3, 1, 3));
+		BlockState state = helper.getBlockState(RESISTOR);
 		helper.assertTrue(state.getValue(ResistorBlock.OPEN) == open && state.getValue(ResistorBlock.POWERED) == powered, when + ": " + state);
 	}
 
@@ -601,6 +620,397 @@ public class LightningTest {
 					helper.pullLever(new BlockPos(3, 1, 2));
 					assertResistor(helper, false, false, "Lever off");
 				}).thenSucceed();
+	}
+
+	// Which way the resistor turns
+
+	private static BlockState resistor(Direction.Axis axis) {
+		return Lightning.RESISTOR.defaultBlockState().setValue(ResistorBlock.AXIS, axis);
+	}
+
+	private static Direction.Axis across(Direction.Axis axis) {
+		return axis == X ? Z : X;
+	}
+
+	private static void assertAxis(GameTestHelper helper, Direction.Axis axis, String when) {
+		BlockState state = helper.getBlockState(RESISTOR);
+		helper.assertTrue(state.is(Lightning.RESISTOR) && state.getValue(ResistorBlock.AXIS) == axis, when + ": " + state);
+	}
+
+	/** Takes everything away again that stands on the ground. */
+	private static void clear(GameTestHelper helper) {
+		for (BlockPos pos : BlockPos.betweenClosed(0, 1, 0, 7, 2, 7)) {
+			helper.setBlock(pos.immutable(), Blocks.AIR);
+		}
+	}
+
+	@GameTest
+	public void resistorFollowsTheLookOfWhoPlacesIt(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+
+		for (Direction look : Direction.Plane.HORIZONTAL) {
+			player.setYRot(look.toYRot());
+			put(helper, player, new ItemStack(Lightning.RESISTOR), RESISTOR);
+			assertAxis(helper, look.getAxis(), "Placed looking " + look);
+			helper.setBlock(RESISTOR, Blocks.AIR);
+			// What is there already matters more.
+			put(helper, Lightning.COPPER_WIRE, 3, 1, 2);
+			put(helper, player, new ItemStack(Lightning.RESISTOR), RESISTOR);
+			assertAxis(helper, Z, "Placed south of a wire looking " + look);
+			clear(helper);
+		}
+
+		helper.succeed();
+	}
+
+	@GameTest
+	public void resistorTurnsToElectricity(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+
+		for (Direction side : Direction.Plane.HORIZONTAL) {
+			BlockPos beside = RESISTOR.relative(side);
+
+			for (Block part : List.of(Lightning.COPPER_WIRE, Lightning.TESLA_COIL, Lightning.BATTERY, ROD, COPPER, Lightning.RESISTOR)) {
+				helper.setBlock(RESISTOR, resistor(across(side.getAxis())));
+				put(helper, new ItemStack(part), beside);
+				assertAxis(helper, side.getAxis(), BuiltInRegistries.BLOCK.getKey(part) + " in the " + side);
+				helper.setBlock(RESISTOR, Blocks.AIR);
+				helper.setBlock(beside, Blocks.AIR);
+			}
+
+			// The wire has to notice when it turns.
+			helper.setBlock(RESISTOR, resistor(across(side.getAxis())));
+			put(helper, new ItemStack(Lightning.COPPER_WIRE), beside);
+			WireSide[] sides = {NONE, NONE, NONE, NONE};
+			sides[side.getOpposite().get2DDataValue()] = SIDE;
+			assertWire(helper, beside.getX(), beside.getY(), beside.getZ(), sides[Direction.NORTH.get2DDataValue()], sides[Direction.EAST.get2DDataValue()],
+					sides[Direction.SOUTH.get2DDataValue()], sides[Direction.WEST.get2DDataValue()], false);
+			clear(helper);
+		}
+
+		helper.succeed();
+	}
+
+	@GameTest
+	public void resistorTurnsToRedstone(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+
+		for (Direction side : Direction.Plane.HORIZONTAL) {
+			BlockPos beside = RESISTOR.relative(side);
+
+			for (Block part : List.of(Blocks.REDSTONE_WIRE, Blocks.REPEATER, Blocks.COMPARATOR, Blocks.LEVER, Blocks.STONE_BUTTON, Blocks.REDSTONE_TORCH,
+					Blocks.REDSTONE_BLOCK, Blocks.STONE_PRESSURE_PLATE, Blocks.OBSERVER, Blocks.TARGET)) {
+				helper.setBlock(RESISTOR, resistor(side.getAxis()));
+				put(helper, new ItemStack(part), beside);
+				assertAxis(helper, across(side.getAxis()), BuiltInRegistries.BLOCK.getKey(part) + " in the " + side);
+				helper.setBlock(RESISTOR, Blocks.AIR);
+				helper.setBlock(beside, Blocks.AIR);
+			}
+
+			// A wire wins, even with redstone at the other end.
+			helper.setBlock(RESISTOR, resistor(side.getAxis()));
+			put(helper, new ItemStack(Blocks.REDSTONE_WIRE), beside);
+			put(helper, new ItemStack(Lightning.COPPER_WIRE), RESISTOR.relative(side.getOpposite()));
+			assertAxis(helper, side.getAxis(), "Wire opposite dust in the " + side);
+			helper.setBlock(RESISTOR.relative(side.getOpposite()), Blocks.AIR);
+			assertAxis(helper, across(side.getAxis()), "The wire gone again");
+			clear(helper);
+		}
+
+		helper.succeed();
+	}
+
+	@GameTest
+	public void resistorKeepsItsDirectionOnTie(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+
+		for (Direction.Axis axis : List.of(X, Z)) {
+			for (Block part : List.of(Lightning.COPPER_WIRE, Blocks.REDSTONE_WIRE)) {
+				// The first one must not turn it: a wire at one of its ends, or dust at one of its redstone sides.
+				boolean alongX = (axis == X) == (part == Lightning.COPPER_WIRE);
+				BlockPos first = alongX ? RESISTOR.east() : RESISTOR.south();
+				BlockPos second = alongX ? RESISTOR.south() : RESISTOR.east();
+				helper.setBlock(RESISTOR, resistor(axis));
+				put(helper, new ItemStack(part), first);
+				assertAxis(helper, axis, "One side");
+				put(helper, new ItemStack(part), second);
+				assertAxis(helper, axis, "The same on both sides");
+				helper.setBlock(second.above(), Blocks.STONE);
+				helper.setBlock(RESISTOR.north(), Blocks.STONE);
+				assertAxis(helper, axis, "Stone around it");
+				helper.setBlock(first, Blocks.AIR);
+				assertAxis(helper, across(axis), "Only the second one left");
+				clear(helper);
+			}
+		}
+
+		helper.succeed();
+	}
+
+	@GameTest(maxTicks = 80)
+	public void lightningOnlyUsesTheEndsOfResistor(GameTestHelper helper) {
+		buildSwitch(helper, Lightning.RESISTOR);
+		// A wire with a coil on each redstone side, a coil below and a rod above.
+		put(helper, Lightning.COPPER_WIRE, 3, 1, 2);
+		put(helper, Lightning.TESLA_COIL, 3, 1, 1);
+		put(helper, Lightning.COPPER_WIRE, 3, 1, 4);
+		put(helper, Lightning.TESLA_COIL, 3, 1, 5);
+		helper.setBlock(RESISTOR.below(), Lightning.TESLA_COIL);
+		helper.setBlock(RESISTOR.above(), ROD);
+		assertAxis(helper, X, "Wires on all sides");
+		helper.setBlock(RESISTOR, resistor(X).setValue(ResistorBlock.OPEN, true));
+		assertWire(helper, 2, 1, 3, NONE, SIDE, NONE, FAR, false);
+		assertWire(helper, 4, 1, 3, NONE, SIDE, NONE, SIDE, false);
+		assertWire(helper, 3, 1, 2, SIDE, NONE, NONE, NONE, false);
+		assertWire(helper, 3, 1, 4, NONE, NONE, SIDE, NONE, false);
+
+		boolean[] lit = {false, false};
+		helper.onEachTick(() -> {
+			lit[0] |= isLit(helper, 2, 1, 3) || isLit(helper, 4, 1, 3);
+			lit[1] |= isLit(helper, 3, 1, 2) || isLit(helper, 3, 1, 4);
+		});
+		strike(helper, 1, 1, 3);
+		helper.startSequence().thenIdle(25)
+				.thenExecute(() -> {
+					helper.assertTrue(lit[0] && isLit(helper, 5, 1, 3), "Lightning should run straight through");
+					helper.assertFalse(lit[1] || isLit(helper, 3, 1, 1) || isLit(helper, 3, 1, 5), "It came out of a redstone side");
+					helper.assertFalse(isLit(helper, 3, 0, 3), "It came out at the bottom");
+					lit[0] = false;
+					strike(helper, 3, 1, 2);
+					strike(helper, 3, 1, 4);
+					strike(helper, 3, 2, 3);
+				}).thenIdle(25)
+				.thenExecute(() -> {
+					helper.assertTrue(lit[1] && isLit(helper, 3, 1, 1) && isLit(helper, 3, 1, 5), "The wires on the redstone sides should work");
+					helper.assertFalse(lit[0], "Lightning got in from a redstone side or from above");
+				}).thenSucceed();
+	}
+
+	/** Without a wire between them. */
+	@GameTest(maxTicks = 60)
+	public void lightningPassesResistorsInRow(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		put(helper, ROD, 1, 1, 3);
+		put(helper, Lightning.RESISTOR, 2, 1, 3);
+		put(helper, Lightning.RESISTOR, 3, 1, 3);
+		put(helper, Lightning.TESLA_COIL, 4, 1, 3);
+		put(helper, Lightning.TESLA_COIL, 3, 1, 4);
+
+		for (BlockPos pos : List.of(RESISTOR.west(), RESISTOR)) {
+			helper.assertBlockProperty(pos, ResistorBlock.AXIS, X);
+			helper.setBlock(pos, resistor(X).setValue(ResistorBlock.OPEN, true));
+		}
+
+		strike(helper, 1, 1, 3);
+		helper.runAfterDelay(25, () -> {
+			helper.assertTrue(isLit(helper, 4, 1, 3), "The coil at the end");
+			helper.assertFalse(isLit(helper, 3, 1, 4), "The coil on the redstone side");
+			helper.succeed();
+		});
+	}
+
+	@GameTest(maxTicks = 120)
+	public void resistorSwitchesFloor(GameTestHelper helper) {
+		buildBatteryFloor(helper, Lightning.RESISTOR, COPPER);
+		BlockPos signal = new BlockPos(1, 1, 4);
+		helper.startSequence().thenIdle(25)
+				.thenExecute(() -> {
+					assertFloor(helper, 0);
+					helper.setBlock(signal, Blocks.REDSTONE_BLOCK);
+				}).thenIdle(25)
+				.thenExecute(() -> {
+					assertFloor(helper, 36);
+					helper.setBlock(signal, Blocks.AIR);
+					helper.setBlock(signal, Blocks.REDSTONE_BLOCK);
+				}).thenIdle(30)
+				.thenExecute(() -> assertFloor(helper, 0)).thenSucceed();
+	}
+
+	@GameTest
+	public void resistorOnlyReadsSignalsFromTheSide(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		helper.setBlock(RESISTOR, resistor(X));
+		put(helper, Lightning.COPPER_WIRE, 4, 1, 3);
+
+		for (BlockPos pos : List.of(RESISTOR.west(), RESISTOR.above(), RESISTOR.below())) {
+			helper.setBlock(pos, Blocks.REDSTONE_BLOCK);
+			assertAxis(helper, X, "The wire should hold it");
+			assertResistor(helper, false, false, "Signal at " + pos.toShortString());
+			helper.setBlock(pos, Blocks.STONE);
+		}
+
+		// A lever on a block powers the block.
+		for (Direction side : List.of(Direction.WEST, Direction.NORTH, Direction.SOUTH)) {
+			BlockPos lever = RESISTOR.relative(side).above();
+			boolean open = helper.getBlockState(RESISTOR).getValue(ResistorBlock.OPEN);
+			boolean read = side != Direction.WEST;
+			helper.setBlock(lever.below(), Blocks.STONE);
+			put(helper, new ItemStack(Blocks.LEVER), lever);
+			assertResistor(helper, open, false, "Lever off on the block in the " + side);
+			helper.pullLever(lever);
+			assertResistor(helper, open != read, read, "Lever on on the block in the " + side);
+			helper.pullLever(lever);
+			assertResistor(helper, open != read, false, "Lever off again on the block in the " + side);
+		}
+
+		helper.succeed();
+	}
+
+	private static void assertDust(GameTestHelper helper, BlockPos pos, Direction... sides) {
+		BlockState state = helper.getBlockState(pos);
+
+		for (Direction side : Direction.Plane.HORIZONTAL) {
+			boolean connected = state.getValue(RedstoneWireBlock.PROPERTY_BY_DIRECTION.get(side)).isConnected();
+			helper.assertTrue(connected == List.of(sides).contains(side), "Dust at " + pos.toShortString() + " to the " + side + ": " + state);
+		}
+	}
+
+	@GameTest
+	public void dustBendsToTheSidesOfResistor(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		put(helper, Lightning.RESISTOR, 3, 1, 3);
+		put(helper, Lightning.COPPER_WIRE, 2, 1, 3);
+		put(helper, Blocks.REDSTONE_WIRE, 2, 1, 4);
+		put(helper, Blocks.REDSTONE_WIRE, 3, 1, 4);
+		put(helper, Blocks.REDSTONE_WIRE, 4, 1, 4);
+		put(helper, Blocks.REDSTONE_WIRE, 4, 1, 3);
+		put(helper, Blocks.REDSTONE_WIRE, 4, 1, 2);
+		assertAxis(helper, X, "A wire and dust");
+		assertDust(helper, new BlockPos(3, 1, 4), Direction.NORTH, Direction.EAST, Direction.WEST);
+		assertDust(helper, new BlockPos(4, 1, 3), Direction.NORTH, Direction.SOUTH);
+		put(helper, Blocks.REDSTONE_BLOCK, 1, 1, 4);
+		assertResistor(helper, true, true, "Dust with a signal running past");
+		helper.setBlock(new BlockPos(1, 1, 4), Blocks.AIR);
+		assertResistor(helper, true, false, "The signal gone");
+
+		// The dust has to notice when it turns.
+		helper.setBlock(new BlockPos(2, 1, 3), Blocks.AIR);
+		helper.setBlock(new BlockPos(4, 1, 3), Blocks.AIR);
+		assertAxis(helper, X, "Only the dust in the south");
+		put(helper, Lightning.COPPER_WIRE, 3, 1, 2);
+		assertAxis(helper, Z, "A wire in the north");
+		assertDust(helper, new BlockPos(3, 1, 4), Direction.EAST, Direction.WEST);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void redstoneBlockBesideResistorOpensIt(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+
+		for (Direction side : Direction.Plane.HORIZONTAL) {
+			for (Direction.Axis axis : List.of(X, Z)) {
+				helper.setBlock(RESISTOR, resistor(axis));
+				put(helper, new ItemStack(Blocks.REDSTONE_BLOCK), RESISTOR.relative(side));
+				assertAxis(helper, across(side.getAxis()), "Redstone block in the " + side);
+				assertResistor(helper, true, true, "Redstone block in the " + side + ", placed along " + axis);
+				helper.setBlock(RESISTOR.relative(side), Blocks.AIR);
+				assertResistor(helper, true, false, "The block gone");
+				clear(helper);
+			}
+		}
+
+		helper.succeed();
+	}
+
+	/** Even if it finds a signal at its new sides, or loses the one it had. */
+	@GameTest
+	public void turningDoesNotSwitchResistor(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		BlockPos signal = RESISTOR.south();
+		put(helper, Blocks.REDSTONE_BLOCK, 3, 1, 4);
+		put(helper, Lightning.RESISTOR, 3, 1, 3);
+		assertAxis(helper, X, "Beside a redstone block");
+		assertResistor(helper, false, true, "Placed beside a signal");
+		put(helper, Lightning.COPPER_WIRE, 3, 1, 2);
+		assertAxis(helper, Z, "A wire in the north");
+		assertResistor(helper, false, false, "Turned away from the signal");
+		put(helper, Lightning.COPPER_WIRE, 4, 1, 3);
+		assertAxis(helper, X, "Another wire in the east");
+		assertResistor(helper, false, true, "Turned back to the signal");
+		helper.setBlock(RESISTOR.east(), Blocks.AIR);
+		assertAxis(helper, Z, "That one gone");
+		assertResistor(helper, false, false, "Turned away again");
+		helper.setBlock(RESISTOR.north(), Blocks.AIR);
+		assertAxis(helper, X, "Both gone");
+		assertResistor(helper, false, true, "Still the same signal");
+		helper.setBlock(signal, Blocks.AIR);
+		helper.setBlock(signal, Blocks.REDSTONE_BLOCK);
+		assertResistor(helper, true, true, "A new signal");
+		helper.succeed();
+	}
+
+	@GameTest
+	public void resistorTurnsWithItsStructure(GameTestHelper helper) {
+		for (Direction.Axis axis : List.of(X, Z)) {
+			BlockState state = resistor(axis).setValue(ResistorBlock.OPEN, true);
+
+			for (Rotation rotation : Rotation.values()) {
+				boolean quarter = rotation == Rotation.CLOCKWISE_90 || rotation == Rotation.COUNTERCLOCKWISE_90;
+				BlockState expected = state.setValue(ResistorBlock.AXIS, quarter ? across(axis) : axis);
+				helper.assertTrue(state.rotate(rotation) == expected, rotation + " of " + state + " gave " + state.rotate(rotation));
+			}
+
+			for (Mirror mirror : Mirror.values()) {
+				helper.assertTrue(state.mirror(mirror) == state, mirror + " of " + state + " gave " + state.mirror(mirror));
+			}
+		}
+
+		helper.succeed();
+	}
+
+	/** It turns where it arrives, and stays as open as it was. */
+	@GameTest(maxTicks = 40)
+	public void pistonMovesResistor(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		put(helper, Lightning.COPPER_WIRE, 2, 1, 0);
+		put(helper, Blocks.REDSTONE_BLOCK, 2, 1, 6);
+
+		for (int z : new int[] {1, 5}) {
+			helper.setBlock(new BlockPos(0, 1, z), Blocks.PISTON.defaultBlockState().setValue(BlockStateProperties.FACING, Direction.EAST));
+			helper.setBlock(new BlockPos(1, 1, z), resistor(z == 1 ? X : Z).setValue(ResistorBlock.OPEN, true));
+		}
+
+		put(helper, Blocks.REDSTONE_BLOCK, 0, 1, 2);
+		put(helper, Blocks.REDSTONE_BLOCK, 0, 1, 4);
+		helper.runAfterDelay(10, () -> {
+			BlockState besideWire = helper.getBlockState(new BlockPos(2, 1, 1));
+			helper.assertTrue(besideWire == resistor(Z).setValue(ResistorBlock.OPEN, true), "Pushed beside a wire: " + besideWire);
+			assertWire(helper, 2, 1, 0, NONE, NONE, SIDE, NONE, false);
+			BlockState besideSignal = helper.getBlockState(new BlockPos(2, 1, 5));
+			helper.assertTrue(besideSignal == resistor(X).setValue(ResistorBlock.OPEN, true).setValue(ResistorBlock.POWERED, true), "Pushed beside a signal: " + besideSignal);
+			helper.succeed();
+		});
+	}
+
+	/** Two that look at each other, and one in a ring of dust. */
+	@GameTest(maxTicks = 40)
+	public void resistorsComeToRest(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		helper.setBlock(new BlockPos(6, 1, 6), resistor(X));
+		helper.setBlock(new BlockPos(6, 1, 7), resistor(X));
+		helper.assertBlockProperty(new BlockPos(6, 1, 6), ResistorBlock.AXIS, Z);
+		helper.setBlock(RESISTOR, resistor(X));
+
+		for (BlockPos pos : BlockPos.betweenClosed(2, 1, 2, 4, 1, 4)) {
+			if (!pos.equals(RESISTOR)) {
+				put(helper, new ItemStack(Blocks.REDSTONE_WIRE), pos.immutable());
+			}
+		}
+
+		put(helper, Blocks.REDSTONE_BLOCK, 1, 1, 2);
+		Direction.Axis axis = helper.getBlockState(RESISTOR).getValue(ResistorBlock.AXIS);
+		assertResistor(helper, true, true, "Signal in the ring");
+		List<BlockState> before = area(helper);
+		helper.onEachTick(() -> helper.assertTrue(area(helper).equals(before), "Something goes on changing"));
+		helper.runAfterDelay(20, () -> {
+			assertAxis(helper, axis, "Dust on all sides");
+			helper.succeed();
+		});
+	}
+
+	private static List<BlockState> area(GameTestHelper helper) {
+		return BlockPos.betweenClosedStream(0, 1, 0, 7, 1, 7).map(helper::getBlockState).toList();
 	}
 
 	/** By a command for example, or if the game was closed at the wrong moment. */

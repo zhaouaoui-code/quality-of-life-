@@ -109,18 +109,18 @@ Craft spores with one other item, then throw the ball.
 
 ### Saplingers
 
-Walking saplings that spawn in small numbers where their plant grows: oak, birch, spruce, jungle and dark oak forests,
-crimson and warped forests, and the End. Each looks like its sapling, fungus or chorus flower in 3D.
+Walking saplings that spawn in small numbers where their plant grows: oak, birch, spruce, jungle, dark oak, poplar and pale oak
+forests, cherry groves, crimson and warped forests, and the End. Each looks like its sapling, fungus or chorus flower in 3D.
 
 - Feed tree saplingers a **carrot**, crimson and warped ones either **nether fungus**, and chorus ones a **chorus fruit**.
-  A giant plant grows in front of you within a few seconds, and the saplinger steps aside and rests for 5 minutes.
+  It turns into a giant plant that grows up in front of you within a few seconds.
 - Each kind has its own shape, drawn anew each time. The tallest are about 40 blocks high, the widest about 27 wide.
-- It needs the ground the plant needs in vanilla. Spruce, jungle and dark oak need a flat 2×2 patch.
+- It needs the ground the plant needs in vanilla. Spruce, jungle, dark oak and pale oak need a flat 2×2 patch.
 - Plants replace only air, leaves, water, one layer of snow and the weak plants that saplings push aside in vanilla. If anything
-  else is in the way, branches end there. If the trunk is blocked or too little of the plant would be left, a message tells you
-  and the treat isn't used up.
+  else is in the way, branches end there. If the trunk is blocked or too little of the plant would be left, a message tells you,
+  the treat isn't used up and the saplinger stays.
 - Growing blocks wait for anyone standing in their way, so nobody suffocates.
-- They can be led on a lead.
+- They can be led on a lead. You get it back when they turn into a plant.
 
 ### Obsidian Chipper and Shuriken
 
@@ -137,7 +137,7 @@ crimson and warped forests, and the End. Each looks like its sapling, fungus or 
 Lightning that hits a lightning rod runs through copper wire, one block per tick, and charges what it reaches.
 
 - **Copper Wire:** 3 copper nuggets in a row make 3. Lies on the ground like redstone, climbs blocks and goes up walls. It joins
-  a rod, coil, battery, lever, resistor or copper floor beside it.
+  a rod, coil, battery, lever or copper floor beside it, and a resistor at its two electricity ends.
 - **Tesla Coil:** a diamond with iron ingots left, right and above, and 3 copper blocks below. A strike charges it. Right-click with
   a netherite, iron, copper or gold sword, axe or spear to move the charge into the weapon.
 - **Charged weapons** hold as many strikes as half of the durability they have left. Each hit uses one and stuns a mob for
@@ -147,7 +147,8 @@ Lightning that hits a lightning rod runs through copper wire, one block per tick
 - **Electrified floor:** up to 6×6 blocks of unoxidised copper (block, cut, chiseled or grate, waxed too). Every second it hurts everyone
   on it by 2 and slows them. A strike without a battery lasts 30 seconds. The list is the `quality_of_life:electrifiable` block tag.
 - **Lever:** between two wires, it lets lightning through only while it is on.
-- **Resistor:** redstone between 2 copper wires. Each new redstone signal opens or closes it.
+- **Resistor:** a copper wire, redstone and a gold nugget in any order. Electricity runs straight through it, and redstone comes in from
+  the other two sides. It turns by itself to fit what is connected. Each new redstone signal opens or closes it.
 - **Lightning Ball:** creative only. Lightning strikes where it lands, or the lightning rod within 2 blocks.
 
 ### Villager buckets
