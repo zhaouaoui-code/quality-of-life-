@@ -200,6 +200,9 @@ public class PlaythroughTest implements FabricClientGameTest {
 		step("growing through leaves and grass", this::growThroughWeakPlants);
 		step("trees leave other blocks alone", this::leaveOtherBlocksAlone);
 		step("saplinger on a lead", this::leadSaplinger);
+		step("saplinger in a pen", this::feedInPen);
+		step("saplinger in a boat", this::feedInBoat);
+		step("saplingers stay few", this::spawnerLimit);
 		step("saplingers spawn in forests", this::spawnInForests);
 		step("saplingers spawn in the nether", () -> spawnInDimension(Level.NETHER, List.of(SaplingerType.CRIMSON, SaplingerType.WARPED)));
 		step("saplingers spawn in the end", () -> spawnInDimension(Level.END, List.of(SaplingerType.CHORUS)));
@@ -962,6 +965,22 @@ public class PlaythroughTest implements FabricClientGameTest {
 		double distance = onServer(level -> (double) all(level, Saplinger.class).getFirst().distanceTo(player()));
 		check(distance < 7.0, "It stayed " + distance + " blocks behind");
 
+		// Feeding it does not let go of the lead.
+		server(level -> {
+			Saplinger saplinger = all(level, Saplinger.class).getFirst();
+			saplinger.setNoAi(true);
+			saplinger.snapTo(0.5, FLOOR, 8.5, 180.0F, 0.0F);
+		});
+		placePlayer(0.5, 6.6, 0.0F, 28.0F);
+		hold(new ItemStack(Items.CARROT, 3));
+		use();
+		check(treatsLeft() == 2, "It should plant while the player holds the lead");
+		check(onServer(level -> all(level, Saplinger.class).getFirst().getLeashHolder() == player()), "Feeding let go of the lead");
+		checkNobodySuffocates(80);
+		hold(ItemStack.EMPTY);
+		server(level -> all(level, Saplinger.class).getFirst().setNoAi(false));
+		command("data merge entity @e[type=quality_of_life:oak_saplinger,limit=1] {rest_ticks:1}");
+
 		BlockPos fence = new BlockPos(0, FLOOR, -6);
 		server(level -> level.setBlockAndUpdate(fence, Blocks.OAK_FENCE.defaultBlockState()));
 		placePlayer(0.5, -8.0, 0.0F, 30.0F);
@@ -983,6 +1002,57 @@ public class PlaythroughTest implements FabricClientGameTest {
 		checkNobodySuffocates(100);
 		check(onServer(level -> all(level, Saplinger.class).getFirst().isLeashed()), "Planting broke the lead");
 		check(onServer(level -> all(level, ItemEntity.class).isEmpty()), "Something was dropped");
+	}
+
+	/** It must not hop over the fence, and says so if there is no room inside. */
+	private void feedInPen() {
+		for (int size : new int[] {2, 1}) {
+			meetSaplinger(SaplingerType.BIRCH, Blocks.GRASS_BLOCK);
+			int edge = size;
+			command("fill " + -edge + " " + FLOOR + " " + -edge + " " + edge + " " + FLOOR + " " + edge + " oak_fence");
+			command("fill " + (1 - edge) + " " + FLOOR + " " + (1 - edge) + " " + (edge - 1) + " " + FLOOR + " " + (edge - 1) + " air");
+			placePlayer(0.5, -1.4 - (size - 1), 0.0F, size == 1 ? 28.0F : 20.0F);
+			context.waitTicks(3);
+			use();
+			int left = treatsLeft();
+			check(left == (size == 1 ? 3 : 2), "Pen of " + size + ": " + left + " treats left");
+			checkNobodySuffocates(80);
+			check(onServer(level -> {
+				Vec3 pos = all(level, Saplinger.class).getFirst().position();
+				return Math.abs(pos.x - 0.5) < edge && Math.abs(pos.z - 0.5) < edge;
+			}), "It left the pen of " + size);
+			placePlayer(0.5, -9.0, 0.0F, 0.0F);
+			check(trunkTop() == 0 == (size == 1) && onServer(level -> !GrowingPlant.isGrowing()), "The tree in the pen of " + size + " is not right");
+		}
+	}
+
+	private void feedInBoat() {
+		meetSaplinger(SaplingerType.OAK, Blocks.GRASS_BLOCK);
+		server(level -> {
+			Entity boat = spawn(level, EntityTypes.OAK_BOAT, new Vec3(0.5, FLOOR, 0.5), 180.0F);
+			check(all(level, Saplinger.class).getFirst().startRiding(boat), "It did not get into the boat");
+		});
+		context.waitTicks(3);
+		context.getInput().lookAt(new BlockPos(0, FLOOR + 1, 0));
+		context.waitTicks(3);
+		use();
+		check(treatsLeft() == 2, "It did not take the treat in the boat");
+		checkNobodySuffocates(80);
+		placePlayer(0.5, -9.0, 0.0F, 0.0F);
+		check(onServer(level -> !all(level, Saplinger.class).getFirst().isPassenger() && !GrowingPlant.isGrowing()), "It is still in the boat");
+	}
+
+	private void spawnerLimit() {
+		arena(Blocks.GRASS_BLOCK);
+		command("fillbiome -15 " + (FLOOR - 4) + " -15 15 " + (FLOOR + 8) + " 15 minecraft:forest");
+		server(level -> {
+			for (int i = 0; i < 1500; i++) {
+				// The player is far below, as when mining.
+				SaplingerSpawner.spawnNear(level, new BlockPos(0, FLOOR - 120, 34));
+			}
+		});
+		int count = onServer(level -> all(level, Saplinger.class).size());
+		check(count > 0 && count <= 4, count + " saplingers spawned");
 	}
 
 	private void spawnInForests() {

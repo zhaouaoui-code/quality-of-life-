@@ -14,6 +14,7 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -32,10 +33,15 @@ import net.minecraft.world.entity.ai.goal.TemptGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /** A walking sapling. Feed it, and it plants a large version of its plant where it stands. */
@@ -96,6 +102,16 @@ public class Saplinger extends PathfinderMob {
 		}
 	}
 
+	/** Clicking a mob you hold on a lead lets go of it. With a treat in hand, it gets fed instead. */
+	@Override
+	public InteractionResult interact(Player player, InteractionHand hand, Vec3 location) {
+		if (isAlive() && getLeashHolder() == player && this.sapling.likes(player.getItemInHand(hand)) && !player.isSecondaryUseActive()) {
+			return mobInteract(player, hand);
+		}
+
+		return super.interact(player, hand, location);
+	}
+
 	@Override
 	protected InteractionResult mobInteract(Player player, InteractionHand hand) {
 		ItemStack stack = player.getItemInHand(hand);
@@ -146,7 +162,13 @@ public class Saplinger extends PathfinderMob {
 			List<GrowingPlant.Growth> plan = this.sapling.plan(level, trunk);
 
 			if (plan != null) {
-				stepAside(level, spot, plan);
+				BlockPos room = findRoom(level, spot, plan);
+
+				if (room == null) {
+					return message("needs_room");
+				}
+
+				stepAside(level, room);
 				GrowingPlant.grow(level, trunk, plan);
 				playSound(SoundEvents.BONE_MEAL_USE, 1.0F, 1.0F);
 				rest(REST_TICKS);
@@ -166,34 +188,53 @@ public class Saplinger extends PathfinderMob {
 		return level.getEntitiesOfClass(LivingEntity.class, space, entity -> entity != this && !entity.isSpectator()).size();
 	}
 
-	/** Hops out of the way of its own plant. If there is nowhere to go, the plant grows around it instead. */
-	private void stepAside(ServerLevel level, BlockPos spot, List<GrowingPlant.Growth> plan) {
+	/** Finds a spot for it to step aside to, away from its plant but not through a fence or wall. */
+	private @Nullable BlockPos findRoom(ServerLevel level, BlockPos spot, List<GrowingPlant.Growth> plan) {
 		Set<BlockPos> taken = new HashSet<>();
 		plan.forEach(growth -> taken.add(growth.pos()));
-		float start = getRandom().nextFloat() * Mth.TWO_PI;
+		BlockPos nearest = null;
+		int start = getRandom().nextInt(16);
 
-		for (int distance = 2; distance <= 5; distance++) {
-			for (int turn = 0; turn < 12; turn++) {
-				float angle = start + turn * Mth.TWO_PI / 12.0F;
+		for (int distance : new int[] {2, 3, 4, 5, 1}) {
+			for (int turn = 0; turn < 16; turn++) {
+				float angle = (start + turn) * Mth.TWO_PI / 16.0F;
 				BlockPos column = spot.offset(Math.round(Mth.cos(angle) * distance), 0, Math.round(Mth.sin(angle) * distance));
 
 				for (int up = 1; up >= -2; up--) {
 					BlockPos pos = column.above(up);
 
-					AABB landing = getType().getSpawnAABB(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+					if (canStandAt(level, pos, taken, 0.0)) {
+						if (canStandAt(level, pos, taken, 0.4)) {
+							return pos;
+						}
 
-					if (level.getFluidState(pos).isEmpty()
-							&& !level.getBlockState(pos.below()).getCollisionShape(level, pos.below()).isEmpty()
-							&& level.noCollision(this, landing)
-							&& BlockPos.betweenClosedStream(landing.inflate(0.4, 0.0, 0.4)).noneMatch(taken::contains)) {
-						getNavigation().stop();
-						makePoofParticles();
-						teleportTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
-						return;
+						nearest = pos;
 					}
 				}
 			}
 		}
+
+		return nearest;
+	}
+
+	private boolean canStandAt(ServerLevel level, BlockPos pos, Set<BlockPos> taken, double distance) {
+		AABB body = getType().getSpawnAABB(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+		BlockState ground = level.getBlockState(pos.below());
+
+		return level.getFluidState(pos).isEmpty() && !level.getBlockState(pos).is(BlockTags.FIRE)
+				&& !ground.getCollisionShape(level, pos.below()).isEmpty()
+				&& !ground.is(Blocks.MAGMA_BLOCK) && !ground.is(Blocks.CACTUS) && !ground.is(BlockTags.CAMPFIRES)
+				&& level.noCollision(this, body)
+				&& BlockPos.betweenClosedStream(body.inflate(distance, 0.0, distance)).noneMatch(taken::contains)
+				&& level.clip(new ClipContext(position().add(0.0, 1.0, 0.0), new Vec3(pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5),
+						ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this)).getType() == HitResult.Type.MISS;
+	}
+
+	private void stepAside(ServerLevel level, BlockPos pos) {
+		stopRiding();
+		getNavigation().stop();
+		level.sendParticles(ParticleTypes.POOF, getX(), getY(0.5), getZ(), 12, 0.25, 0.4, 0.25, 0.02);
+		teleportTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
 	}
 
 	@Override

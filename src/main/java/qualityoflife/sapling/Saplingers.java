@@ -34,11 +34,12 @@ public final class Saplingers {
 		SaplingerSpawner.initialize();
 	}
 
+	/** They are in no spawn category, like villagers, so they never take the place of cows and sheep. */
 	private static void register(SaplingerType type) {
 		String name = type.id() + "_saplinger";
 		ResourceKey<EntityType<?>> key = ResourceKey.create(Registries.ENTITY_TYPE, QualityOfLife.id(name));
 		EntityType<Saplinger> entity = Registry.register(BuiltInRegistries.ENTITY_TYPE, key,
-				EntityType.Builder.<Saplinger>of((entityType, level) -> new Saplinger(entityType, level, type), MobCategory.CREATURE)
+				EntityType.Builder.<Saplinger>of((entityType, level) -> new Saplinger(entityType, level, type), MobCategory.MISC)
 						.sized(0.6F, 1.2F).clientTrackingRange(10).build(key));
 		FabricDefaultAttributeRegistry.register(entity, Saplinger.createAttributes());
 		TYPES.put(type, entity);

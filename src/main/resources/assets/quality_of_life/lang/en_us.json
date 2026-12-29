@@ -67,6 +67,7 @@
   "entity.quality_of_life.chorus_saplinger": "Chorus Saplinger",
   "saplinger.quality_of_life.resting": "This saplinger is still recovering (%s)",
   "saplinger.quality_of_life.no_room": "Something is in the way, so it can't grow here",
+  "saplinger.quality_of_life.needs_room": "It needs a free spot nearby to step aside",
   "saplinger.quality_of_life.needs_square": "It needs a flat 2×2 patch of grass or dirt",
   "saplinger.quality_of_life.ground.sapling": "It has to stand on grass or dirt",
   "saplinger.quality_of_life.ground.crimson": "It has to stand on crimson nylium",

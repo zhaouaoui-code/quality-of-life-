@@ -15,12 +15,15 @@ jobs:
           jar=$(find ~/.gradle .gradle -name 'minecraft*merged*.jar' ! -name '*sources*' | head -1); echo "$jar"
           P=net.minecraft
           sig(){ javap -protected -cp "$jar" "$P.$1" 2>/dev/null | sed "s|^|SIG $1 |" || true; }
-          for c in world.item.BundleItem world.item.Item world.item.ItemUtils world.item.component.TooltipProvider core.component.DataComponentType\$Builder world.item.enchantment.Enchantments world.item.enchantment.EnchantmentHelper world.item.enchantment.Enchantment util.ExtraCodecs world.inventory.EnchantmentMenu world.inventory.AnvilMenu world.entity.SlotAccess world.inventory.Slot world.item.component.TooltipDisplay; do sig $c; done
-          code(){ javap -p -c -cp "$jar" "$P.$1" 2>/dev/null | awk -v m="$2" '/^  [a-z].*\(/{on=($0 ~ m)} on' | grep -vE ' (aload|astore|iload|istore|fload|fstore|dup|pop|return)' | sed "s|^|CODE $1 |" | cut -c1-250 || true; }
-          code world.item.BundleItem '(overrideStackedOnOther|overrideOtherStackedOnMe|getBar|isBar|onDestroyed|broadcast)[A-Za-z]*\('
-          code world.entity.projectile.Projectile '(applyOnProjectileSpawned|spawnProjectile[A-Za-z]*)\('
-          code world.entity.projectile.arrow.AbstractArrow '(AbstractArrow|doKnockback|setOwner)\('
-          code world.item.ItemStack '(isEnchantable|canBeEnchantedWith|enchant)\('
+          for c in server.players world.entity.EntityEvent world.level.block.entity.EnchantingTableBlockEntity world.inventory.EnchantmentMenu; do sig $c; done; javap -cp "$jar" $P.sounds.SoundEvents | grep -E 'BUNDLE' | sed 's|^|SIG SE |'
+          code(){ javap -p -c -cp "$jar" "$P.$1" 2>/dev/null | awk -v m="$2" '/^  [a-z].*[(]/{on=($0 ~ m)} on' | grep -vE ' (aload|astore|iload|istore|fload|fstore|dup|pop|return)' | sed "s|^|CODE $1 |" | cut -c1-250 || true; }
+          code world.item.BundleItem '(overrideStackedOnOther|overrideOtherStackedOnMe|getBar|isBar|onDestroyed|broadcast)[A-Za-z]*[(]'
+          code world.entity.projectile.Projectile '(applyOnProjectileSpawned|spawnProjectile[A-Za-z]*)[(]'
+          code world.entity.projectile.arrow.AbstractArrow '(AbstractArrow|doKnockback|setOwner)[(]'
+          code world.item.ItemStack '(isEnchantable|canBeEnchantedWith|enchant)[(]'
+          code world.entity.Mob '(interact|canBeLeashed|mobInteract)[(]'
+          code world.entity.Entity ' interact[(]'
+          for j in $(find ~/.gradle -name 'fabric-client-gametest*.jar' ! -name '*sources*' | head -1); do javap -cp "$j:$jar" net.fabricmc.fabric.api.client.gametest.v1.TestInput | sed 's|^|SIG TI |'; done
           for j in $(find ~/.gradle -name 'fabric-item-api*.jar' ! -name '*sources*' | head -1) $(find ~/.gradle -name 'fabric-recipe-api*.jar' ! -name '*sources*' | head -1); do echo "SIG JAR $j"; for c in $(unzip -l "$j" | grep -oE 'net/fabricmc/[^ ]*(EnchantmentEvents|EnchantingContext|DefaultCustomIngredients|ComponentsIngredient|FabricItemStack|FabricItem)[^ ]*\.class' | sed 's/\.class//;s|/|.|g'); do javap -cp "$j:$jar" "$c" 2>/dev/null | sed "s|^|SIG FABRIC |" || true; done; done
           for j in $(find ~/.gradle -name 'fabric-item-api*.jar' ! -name '*sources*' | head -1); do unzip -p "$j" '*mixins.json' | tr -d '\n' | sed 's|^|SIG FABMIX |'; echo; done
           case "$jar" in /*) J="$jar";; *) J="$PWD/$jar";; esac
@@ -28,4 +31,3 @@ jobs:
           for f in assets/minecraft/textures/item/{bundle,bundle_open_back,bundle_open_front,gray_bundle}.png; do [ -f $f ] && echo "PNG $(basename $f) $(base64 -w0 $f)"; done
           for f in assets/minecraft/items/bundle.json assets/minecraft/models/item/bundle.json data/minecraft/enchantment/{power,punch,flame,infinity}.json data/minecraft/tags/enchantment/{in_enchanting_table,exclusive_set/bow}.json data/minecraft/tags/item/{bundles,enchantable/bow}.json data/minecraft/recipe/bundle.json; do [ -f $f ] && echo "JSON $f $(tr -d '\n' < $f)"; done
           grep -rl 'minecraft:arrows' data | sed 's|^|SIG ARROWTAG |'; grep -n 'bundle' assets/minecraft/lang/en_us.json | sed 's|^|SIG LANG |'
-          cd ..; unzip -o -q "$J" 'net/minecraft/*' -d y; grep -rlE 'EntityTypeTags' y --include=*.class | head -40 | while read c; do javap -p -c "$c" 2>/dev/null | grep -q 'EntityTypeTags.ARROWS' && echo "SIG ARROWUSE $c"; done; true

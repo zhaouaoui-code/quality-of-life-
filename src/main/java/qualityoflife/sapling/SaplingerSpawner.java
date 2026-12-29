@@ -46,7 +46,10 @@ public final class SaplingerSpawner {
 
 	/** Tries to add one saplinger around here. Returns whether it did. */
 	public static boolean spawnNear(ServerLevel level, BlockPos center) {
-		if (level.getEntitiesOfClass(Saplinger.class, new AABB(center).inflate(NEARBY)).size() >= MAX_NEARBY) {
+		// Counted from the bottom to the top of the world, because they spawn on the surface even if the player is far below it.
+		AABB nearby = new AABB(center).inflate(NEARBY).setMinY(level.getMinY()).setMaxY(level.getMaxY() + 1);
+
+		if (level.getEntitiesOfClass(Saplinger.class, nearby).size() >= MAX_NEARBY) {
 			return false;
 		}
 

@@ -12,9 +12,7 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemDisplayContext;
-import net.minecraft.world.item.ItemStack;
 
-import qualityoflife.obsidian.Obsidian;
 import qualityoflife.obsidian.ObsidianShuriken;
 
 /** Draws a shuriken that whirls through the air, and stays wedged with a short wobble where it hits a block. */
@@ -24,7 +22,6 @@ public class ObsidianShurikenRenderer extends EntityRenderer<ObsidianShuriken, O
 	private static final float TILT = 25.0F;
 
 	private final ItemModelResolver itemModels;
-	private final ItemStack item = new ItemStack(Obsidian.SHURIKEN);
 
 	public ObsidianShurikenRenderer(EntityRendererProvider.Context context) {
 		super(context);
@@ -39,7 +36,7 @@ public class ObsidianShurikenRenderer extends EntityRenderer<ObsidianShuriken, O
 	@Override
 	public void extractRenderState(ObsidianShuriken shuriken, State state, float partialTick) {
 		super.extractRenderState(shuriken, state, partialTick);
-		this.itemModels.updateForNonLiving(state.item, this.item, ItemDisplayContext.NONE, shuriken);
+		this.itemModels.updateForNonLiving(state.item, shuriken.getPickupItemStackOrigin(), ItemDisplayContext.NONE, shuriken);
 		state.yRot = shuriken.getYRot(partialTick);
 		state.xRot = shuriken.getXRot(partialTick);
 		state.spin = shuriken.getSpin(partialTick);
