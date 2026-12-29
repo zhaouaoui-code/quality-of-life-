@@ -11,6 +11,7 @@ jobs:
           java-version: '25'
           distribution: 'microsoft'
       - run: |
+          set +e
           chmod +x ./gradlew && ./gradlew help dependencies --configuration compileClasspath > /dev/null || true
           jar=$(find ~/.gradle .gradle -name 'minecraft*merged*.jar' ! -name '*sources*' | head -1); echo "$jar"
           P=net.minecraft
@@ -49,3 +50,18 @@ jobs:
           J1 assets/minecraft/blockstates/lightning_rod.json; J1 data/minecraft/tags/block/lightning_rods.json; J1 data/minecraft/tags/block/copper.json; J1 data/minecraft/tags/item/lightning_rods.json; J1 data/minecraft/tags/item/spears.json; J1 data/minecraft/tags/item/swords.json; J1 data/minecraft/tags/item/axes.json; J1 data/minecraft/tags/item/copper_golem_likes.json; J1 data/minecraft/damage_type/player_attack.json; J1 data/minecraft/damage_type/spear.json; J1 data/minecraft/damage_type/lightning_bolt.json
           unzip -l "$jar" | awk '{print $4}' | grep -E 'data/minecraft/(damage_type/|tags/block/.*(copper|wire|dampens|pick)|recipe/.*(copper_nugget|lightning_rod))' | sed 's|^|SIG LIST |'
           for t in block/copper_block block/cut_copper block/lightning_rod block/lightning_rod_on block/iron_block block/diamond_block item/copper_nugget item/copper_ingot item/diamond item/redstone item/string item/snowball item/ender_pearl item/wind_charge entity/lightning_bolt block/redstone_dust_line0 block/copper_bulb_lit item/spear_overlay block/copper_chain item/copper_chain; do unzip -p "$jar" assets/minecraft/textures/$t.png 2>/dev/null | base64 -w 0 | sed "s|^|TEX $t |"; echo; done
+          s $P.world.item.component.BundleContents BC
+          s $P.world.level.block.LeverBlock LEV; s $P.world.level.block.RodBlock ROD; s $P.world.level.block.FaceAttachedHorizontalDirectionalBlock FAH; code $P.world.level.block.LeverBlock '(pull|useWithoutItem)[(]'
+          s $P.world.level.block.entity.BlockEntity BE; s $P.world.level.block.entity.BlockEntityType BET | grep -vE ' static final .*<world|<net.minecraft'; s $P.world.level.block.EntityBlock EB; s $P.world.level.block.entity.BlockEntityTicker BETI
+          s $P.client.renderer.blockentity.BlockEntityRenderer BER; s $P.client.renderer.blockentity.BlockEntityRendererProvider BERP; s $P.client.renderer.blockentity.BlockEntityRenderers BERS; s $P.client.renderer.blockentity.state.BlockEntityRenderState BERST; s $P.client.renderer.blockentity.ConduitRenderer COND
+          s $P.client.renderer.ItemBlockRenderTypes IBRT; s $P.client.renderer.chunk.ChunkSectionLayer CSL; s $P.client.renderer.blockentity.CampfireRenderer CAMP
+          s $P.world.entity.EntityType ET | grep -iE 'LIGHTNING|create[(]'; s $P.world.entity.EntityTypes ETS | grep LIGHTNING; s $P.core.particles.ParticleTypes PT | grep -iE 'SPARK|ELECTRIC'
+          s "$P.world.level.block.state.BlockBehaviour\$Properties" BP; s $P.world.level.block.state.properties.BlockStateProperties BSP | grep -E 'POWERED|LIT|UP|DOWN|ENABLED|ATTACH|HORIZONTAL_FACING'
+          s $P.world.entity.Entity ENT | grep -E 'abstract|protected|setNoGravity|noPhysics'; s $P.client.renderer.entity.state.EntityRenderState ERS; s $P.client.renderer.entity.EntityRenderer ERR
+          code $P.world.entity.LivingEntity '(aiStep)[(]'; code $P.world.entity.monster.Creeper '(tick)[(]'; s $P.world.entity.Mob MOB | grep -iE 'serverAiStep|getNavigation|isImmobile|isEffectiveAi|setTarget'
+          s $P.world.item.ItemStack IST | grep -iE 'hurt|bar|Damage|tooltip'; s $P.world.item.Item ITM | grep -iE 'bar|tooltip|hurt|useOn'
+          J1 data/minecraft/loot_table/blocks/white_shulker_box.json; J1 data/minecraft/loot_table/blocks/lever.json; J1 assets/minecraft/items/white_shulker_box.json; J1 assets/minecraft/blockstates/lever.json; J1 assets/minecraft/models/block/lever.json; J1 assets/minecraft/models/block/lever_on.json; J1 assets/minecraft/models/block/hopper.json; J1 data/minecraft/recipe/hopper.json; J1 assets/minecraft/models/block/copper_chain.json
+          for t in block/gold_block block/hopper_outside block/hopper_top block/hopper_inside block/lever block/copper_bulb block/exposed_copper item/hopper item/gold_ingot item/iron_ingot item/lever block/redstone_dust_dot block/end_rod block/conduit entity/conduit/wind; do unzip -p "$jar" assets/minecraft/textures/$t.png 2>/dev/null | base64 -w 0 | sed "s|^|TEX $t |"; echo; done
+          for J in $(find ~/.gradle -name 'fabric-*.jar' ! -name '*sources*'); do unzip -l "$J" | awk '{print $4}' | grep -E 'fabric/api/.*class' | grep -iE 'BlockEntityType|BlockEntityRenderer|LayerMap|RenderLayer|ItemTooltip|StackOverlay|ModelModifier|ModelLoadingPlugin|LivingEntityEvents|DamageType|EntityAttachment|AttachmentRegistry' | sed "s|^|SIG FL2 $(basename $J) |"; done
+          for c in object.builder.v1.block.entity.FabricBlockEntityTypeBuilder "object.builder.v1.block.entity.FabricBlockEntityTypeBuilder\$Factory" client.rendering.v1.BlockEntityRendererRegistry client.rendering.v1.ChunkSectionLayerMap; do s "$F.$c" FABAPI; done
+          true

@@ -1,5 +1,7 @@
 package qualityoflife.test;
 
+import com.google.gson.JsonParser;
+import com.mojang.serialization.JsonOps;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -39,7 +41,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.Vec3;
-import org.apache.commons.lang3.math.Fraction;
 
 import qualityoflife.obsidian.Obsidian;
 import qualityoflife.obsidian.ObsidianShuriken;
@@ -77,9 +78,10 @@ public class ShurikenPouchTest {
 				bundles++;
 				ItemStack made = craft(helper, bundle);
 				helper.assertTrue(made.is(Obsidian.SHURIKEN_POUCH) && made.getCount() == 1 && ShurikenPouchItem.getCount(made) == 0, item + " should make a pouch");
-				BundleContents.Mutable contents = new BundleContents.Mutable(new ArrayList<>(), Fraction.ZERO, -1);
-				contents.tryInsert(new ItemStack(Items.DIAMOND));
-				bundle.set(DataComponents.BUNDLE_CONTENTS, contents.toImmutable());
+				BundleContents contents = BundleContents.CODEC.parse(helper.getLevel().registryAccess().createSerializationContext(JsonOps.INSTANCE),
+						JsonParser.parseString("[{\"id\": \"minecraft:diamond\"}]")).getOrThrow();
+				helper.assertFalse(contents.isEmpty(), "The bundle should have a diamond in it");
+				bundle.set(DataComponents.BUNDLE_CONTENTS, contents);
 				helper.assertTrue(craft(helper, bundle).isEmpty(), "A filled " + item + " would lose what is in it");
 			}
 		}
