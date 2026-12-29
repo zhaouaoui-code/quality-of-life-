@@ -296,8 +296,9 @@ public class PlaythroughTest implements FabricClientGameTest {
 		placePlayer(0.0, -10.0, 0.0F, -12.0F);
 		hold(new ItemStack(Mushrooms.SPORE_BALLS.get(MushroomType.RED), 3));
 		context.getInput().pressKey(options -> options.keyUse);
-		context.waitTicks(2);
-		check(onServer(level -> all(level, SporeBall.class).size() == 1), "No ball was thrown");
+		waitUntil(level -> all(level, SporeBall.class).size() == 1, 5, "No ball was thrown");
+		context.waitFor(client -> client.level.getEntitiesOfClass(SporeBall.class, new AABB(client.player.blockPosition()).inflate(40)).size() == 1);
+		context.waitTick();
 		photographWithHud("ball-thrown");
 
 		for (MushroomType type : MushroomType.values()) {
@@ -306,7 +307,8 @@ public class PlaythroughTest implements FabricClientGameTest {
 			context.waitTicks(60);
 			hold(new ItemStack(Mushrooms.SPORE_BALLS.get(type)));
 			context.getInput().pressKey(options -> options.keyUse);
-			context.waitTicks(4);
+			waitUntil(level -> player().getMainHandItem().isEmpty() && all(level, SporeBall.class).isEmpty(), 40, "The ball never landed");
+			context.waitTicks(3);
 			check(onServer(level -> player().getMainHandItem().isEmpty()), "The " + type + " ball was not used up");
 			context.takeScreenshot(TestScreenshotOptions.of("impact-" + type.id()).disableCounterPrefix());
 		}
