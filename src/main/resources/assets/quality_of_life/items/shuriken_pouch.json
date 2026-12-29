@@ -1,0 +1,15 @@
+{
+  "model": {
+    "type": "minecraft:condition",
+    "property": "minecraft:has_component",
+    "component": "quality_of_life:shuriken",
+    "on_true": {
+      "type": "minecraft:model",
+      "model": "quality_of_life:item/shuriken_pouch_filled"
+    },
+    "on_false": {
+      "type": "minecraft:model",
+      "model": "quality_of_life:item/shuriken_pouch"
+    }
+  }
+}
