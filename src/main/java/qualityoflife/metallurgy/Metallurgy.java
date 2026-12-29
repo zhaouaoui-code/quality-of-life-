@@ -1,0 +1,56 @@
+package qualityoflife.metallurgy;
+
+import java.util.List;
+
+import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.item.v1.ItemComponentTooltipProviderRegistry;
+import net.minecraft.core.Registry;
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.Item;
+
+import qualityoflife.QualityOfLife;
+
+/** Alloy items, and the armor data they add. The recipes are in the mod's data folder. */
+public final class Metallurgy {
+	public static final DataComponentType<Alloy> ALLOY = Registry.register(
+			BuiltInRegistries.DATA_COMPONENT_TYPE,
+			QualityOfLife.id("alloy"),
+			DataComponentType.<Alloy>builder().persistent(Alloy.CODEC).build());
+
+	public static final Item SPEED_COPPER_INGOT = register("speed_copper_ingot", new Item.Properties());
+	public static final Item SPEED_IRON_INGOT = register("speed_iron_ingot", new Item.Properties());
+	public static final Item SPEED_GOLD_INGOT = register("speed_gold_ingot", new Item.Properties());
+	public static final Item SPEED_DIAMOND = register("speed_diamond", new Item.Properties());
+	public static final Item SPEED_NETHERITE_INGOT = register("speed_netherite_ingot", new Item.Properties().fireResistant());
+
+	private static final List<Item> ITEMS = List.of(
+			SPEED_COPPER_INGOT, SPEED_IRON_INGOT, SPEED_GOLD_INGOT, SPEED_DIAMOND, SPEED_NETHERITE_INGOT);
+
+	private Metallurgy() {
+	}
+
+	public static void initialize() {
+		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.INGREDIENTS).register(tab -> ITEMS.forEach(tab::accept));
+		ItemComponentTooltipProviderRegistry.addBefore(DataComponents.ENCHANTMENTS, ALLOY);
+
+		ServerTickEvents.END_SERVER_TICK.register(server -> {
+			for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+				for (Alloy alloy : Alloy.values()) {
+					alloy.update(player);
+				}
+			}
+		});
+	}
+
+	private static Item register(String name, Item.Properties properties) {
+		ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, QualityOfLife.id(name));
+		return Registry.register(BuiltInRegistries.ITEM, key, new Item(properties.setId(key)));
+	}
+}

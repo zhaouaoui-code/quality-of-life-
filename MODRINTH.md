@@ -3,17 +3,17 @@
 | Field | Value |
 | --- | --- |
 | Name | Quality of Life |
-| Summary | Hold a warped fungus in your offhand to scare away hoglins. More small vanilla-friendly tweaks to come. |
+| Summary | Scare hoglins with a warped fungus in your offhand, and craft speed alloys onto your armor. |
 | Project type | Mod |
 | Loader | Fabric |
 | Game version | 26.3 |
-| Environment | Server-side; works in singleplayer, optional on clients |
-| Categories | Mobs, Utility |
+| Environment | Client and server, both required |
+| Categories | Equipment, Mobs, Utility |
 | License | MIT |
 | Icon | `src/main/resources/assets/quality_of_life/icon.png` |
 | Version | 1.0.0, release |
 | File | `build/libs/quality-of-life-1.0.0.jar` (not the `-sources` jar) |
-| Dependencies | None |
+| Dependencies | Fabric API (required) |
 
 ## Description
 
@@ -24,8 +24,17 @@
 Hold a warped fungus in your **offhand** and hoglins keep away from you, just as they do from one
 placed on the ground. Hoglins already attacking you calm down and back off. The fungus isn't used up.
 
-Works in singleplayer. On multiplayer, only the server needs the mod.
+### Speed alloys
+
+Craft a **breeze rod, a bone and a metal or gem** into a speed ingot or gem, then craft it with armor
+of the same material. The armor becomes **swift** and keeps its enchantments.
+
+You move 10% faster with a swift chestplate, or with any two other swift pieces. It works for copper,
+chainmail, iron, gold, diamond and netherite armor.
+
+Requires Fabric API. In multiplayer, the server and every player need the mod.
 
 ## Changelog for 1.0.0
 
 - Holding a warped fungus in your offhand scares away hoglins.
+- Speed alloys can be crafted onto armor to make you 10% faster.

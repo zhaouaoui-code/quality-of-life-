@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "group": "speed_materials",
+  "ingredients": [
+    "minecraft:breeze_rod",
+    "minecraft:bone",
+    "minecraft:iron_ingot"
+  ],
+  "result": {
+    "id": "quality_of_life:speed_iron_ingot"
+  }
+}

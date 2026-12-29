@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_transmute",
+  "category": "equipment",
+  "group": "swift_armor",
+  "input": "minecraft:iron_leggings",
+  "material": "quality_of_life:speed_iron_ingot",
+  "result": {
+    "id": "minecraft:iron_leggings",
+    "components": {
+      "quality_of_life:alloy": "swift"
+    }
+  }
+}

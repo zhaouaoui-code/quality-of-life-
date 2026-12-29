@@ -1,0 +1,10 @@
+{
+  "item.quality_of_life.speed_copper_ingot": "Speed Copper Ingot",
+  "item.quality_of_life.speed_iron_ingot": "Speed Iron Ingot",
+  "item.quality_of_life.speed_gold_ingot": "Speed Gold Ingot",
+  "item.quality_of_life.speed_diamond": "Speed Diamond",
+  "item.quality_of_life.speed_netherite_ingot": "Speed Netherite Ingot",
+  "alloy.quality_of_life.swift.armor": "Swift %s",
+  "alloy.quality_of_life.swift.effect": "Swift: +10%% Speed",
+  "alloy.quality_of_life.condition": "Works on a chestplate or two other pieces"
+}

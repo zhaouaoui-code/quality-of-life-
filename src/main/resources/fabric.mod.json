@@ -3,16 +3,22 @@
 	"id": "quality_of_life",
 	"version": "${version}",
 	"name": "Quality of Life",
-	"description": "Small vanilla-friendly improvements. Hold a warped fungus in your offhand to scare away hoglins.",
+	"description": "Small vanilla-friendly improvements. Scare hoglins with a warped fungus in your offhand, and craft speed alloys onto your armor.",
 	"license": "MIT",
 	"icon": "assets/quality_of_life/icon.png",
 	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"qualityoflife.QualityOfLife"
+		]
+	},
 	"mixins": [
 		"quality_of_life.mixins.json"
 	],
 	"depends": {
 		"fabricloader": ">=0.20.1",
 		"minecraft": "~26.3",
-		"java": ">=25"
+		"java": ">=25",
+		"fabric-api": "*"
 	}
 }

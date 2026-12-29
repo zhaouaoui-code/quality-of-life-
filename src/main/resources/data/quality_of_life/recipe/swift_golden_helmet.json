@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_transmute",
+  "category": "equipment",
+  "group": "swift_armor",
+  "input": "minecraft:golden_helmet",
+  "material": "quality_of_life:speed_gold_ingot",
+  "result": {
+    "id": "minecraft:golden_helmet",
+    "components": {
+      "quality_of_life:alloy": "swift"
+    }
+  }
+}

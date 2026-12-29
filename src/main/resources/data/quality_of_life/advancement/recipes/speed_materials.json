@@ -1,0 +1,24 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_material": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "minecraft:breeze_rod"
+          }
+        ]
+      }
+    }
+  },
+  "rewards": {
+    "recipes": [
+      "quality_of_life:speed_copper_ingot",
+      "quality_of_life:speed_iron_ingot",
+      "quality_of_life:speed_gold_ingot",
+      "quality_of_life:speed_diamond",
+      "quality_of_life:speed_netherite_ingot"
+    ]
+  }
+}

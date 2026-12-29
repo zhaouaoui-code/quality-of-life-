@@ -14,10 +14,21 @@ attacking calm down and back off.
 - The fungus is not used up.
 - Zoglins are not affected, as in vanilla.
 
+### Speed alloys
+
+1. Craft a **breeze rod + bone + material** into a speed ingot or gem. The materials are copper
+   ingot, iron ingot, gold ingot, diamond and netherite ingot.
+2. Craft that with an armor piece of the same material to make it **swift**, such as a Swift Iron
+   Chestplate. Chainmail uses the speed iron ingot. Enchantments, trims and damage are kept.
+
+You move 10% faster while wearing a swift **chestplate**, or any **two other** swift pieces. The
+pieces can be different materials, and wearing more does not add more speed.
+
 ## Installing
 
 Put the jar in your `mods` folder with [Fabric Loader](https://fabricmc.net/use/).
-Fabric API is not needed. On a multiplayer server, only the server needs the mod.
+[Fabric API](https://modrinth.com/mod/fabric-api) is required. In multiplayer, the server and every
+player need the mod.
 
 ## Building
 

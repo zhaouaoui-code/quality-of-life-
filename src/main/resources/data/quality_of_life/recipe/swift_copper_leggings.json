@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_transmute",
+  "category": "equipment",
+  "group": "swift_armor",
+  "input": "minecraft:copper_leggings",
+  "material": "quality_of_life:speed_copper_ingot",
+  "result": {
+    "id": "minecraft:copper_leggings",
+    "components": {
+      "quality_of_life:alloy": "swift"
+    }
+  }
+}

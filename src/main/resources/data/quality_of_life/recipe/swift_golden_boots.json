@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_transmute",
+  "category": "equipment",
+  "group": "swift_armor",
+  "input": "minecraft:golden_boots",
+  "material": "quality_of_life:speed_gold_ingot",
+  "result": {
+    "id": "minecraft:golden_boots",
+    "components": {
+      "quality_of_life:alloy": "swift"
+    }
+  }
+}
