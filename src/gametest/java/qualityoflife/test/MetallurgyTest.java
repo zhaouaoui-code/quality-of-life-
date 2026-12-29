@@ -8,9 +8,12 @@ import java.util.stream.Stream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.component.TypedDataComponent;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -237,6 +240,58 @@ public class MetallurgyTest {
 	}
 
 	@GameTest
+	public void everyTrimWorksWithEveryAlloy(GameTestHelper helper) {
+		List<Item> patterns = BuiltInRegistries.ITEM.stream()
+				.filter(item -> BuiltInRegistries.ITEM.getKey(item).getPath().endsWith("_armor_trim_smithing_template")).toList();
+		List<Item> materials = BuiltInRegistries.ITEM.stream()
+				.filter(item -> new ItemStack(item).is(ItemTags.TRIM_MATERIALS)).toList();
+		helper.assertTrue(patterns.size() >= 18 && materials.size() >= 11, "Found " + patterns.size() + " patterns and " + materials.size() + " materials");
+
+		for (Item alloy : List.of(Metallurgy.SPEED_IRON_INGOT, Metallurgy.FIREPROOF_NETHERITE_INGOT, Metallurgy.AETHER_IRON_INGOT)) {
+			for (Item pattern : patterns) {
+				for (Item material : materials) {
+					assertTrims(helper, Items.IRON_CHESTPLATE, alloy, pattern, material);
+				}
+			}
+		}
+
+		helper.succeed();
+	}
+
+	@GameTest
+	public void everyAlloyedPieceCanBeTrimmed(GameTestHelper helper) {
+		Map.of(
+				"copper", List.of(Metallurgy.SPEED_COPPER_INGOT, Metallurgy.AETHER_COPPER_INGOT),
+				"iron", List.of(Metallurgy.SPEED_IRON_INGOT, Metallurgy.AETHER_IRON_INGOT),
+				"turtle", List.of(Metallurgy.SPEED_IRON_INGOT, Metallurgy.AETHER_IRON_INGOT),
+				"golden", List.of(Metallurgy.SPEED_GOLD_INGOT, Metallurgy.AETHER_GOLD_INGOT),
+				"diamond", List.of(Metallurgy.SPEED_DIAMOND, Metallurgy.AETHER_DIAMOND),
+				"netherite", List.of(Metallurgy.SPEED_NETHERITE_INGOT, Metallurgy.AETHER_NETHERITE_INGOT)
+		).forEach((set, alloys) -> {
+			for (String slot : set.equals("turtle") ? List.of("helmet") : List.of("helmet", "chestplate", "leggings", "boots")) {
+				Item piece = BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace(set + "_" + slot));
+				alloys.forEach(alloy -> assertTrims(helper, piece, alloy, Items.COAST_ARMOR_TRIM_SMITHING_TEMPLATE, Items.EMERALD));
+				assertTrims(helper, piece, Metallurgy.FIREPROOF_NETHERITE_INGOT, Items.COAST_ARMOR_TRIM_SMITHING_TEMPLATE, Items.EMERALD);
+			}
+		});
+		helper.succeed();
+	}
+
+	/** Trimming then alloying must give the same armor as alloying then trimming. */
+	private static void assertTrims(GameTestHelper helper, Item piece, Item alloy, Item pattern, Item material) {
+		String what = piece + " with " + alloy + ", " + pattern + " and " + material;
+		ItemStack trimmed = smith(helper, new ItemStack(pattern), new ItemStack(piece), new ItemStack(material));
+		ItemStack trimmedFirst = craft(helper, trimmed, new ItemStack(alloy));
+		ItemStack alloyed = craft(helper, new ItemStack(piece), new ItemStack(alloy));
+		ItemStack alloyedFirst = smith(helper, new ItemStack(pattern), alloyed, new ItemStack(material));
+
+		helper.assertTrue(trimmed.has(DataComponents.TRIM), "Could not trim plain " + piece);
+		helper.assertTrue(alloyedFirst.get(Metallurgy.ALLOY) != null, "Alloy missing on " + what);
+		helper.assertTrue(Objects.equals(trimmed.get(DataComponents.TRIM), alloyedFirst.get(DataComponents.TRIM)), "Trim missing on " + what);
+		helper.assertTrue(ItemStack.isSameItemSameComponents(trimmedFirst, alloyedFirst), "Order changes the result for " + what);
+	}
+
+	@GameTest
 	public void chainmailAndLeatherTakeNoAlloy(GameTestHelper helper) {
 		for (Item piece : List.of(
 				Items.CHAINMAIL_HELMET, Items.CHAINMAIL_CHESTPLATE, Items.CHAINMAIL_LEGGINGS, Items.CHAINMAIL_BOOTS,
@@ -274,10 +329,7 @@ public class MetallurgyTest {
 	public void netheriteUpgradeStaysSwift(GameTestHelper helper) {
 		ItemStack diamond = craft(helper, new ItemStack(Items.DIAMOND_CHESTPLATE), new ItemStack(Metallurgy.SPEED_DIAMOND));
 		ItemStack expected = craft(helper, new ItemStack(Items.NETHERITE_CHESTPLATE), new ItemStack(Metallurgy.SPEED_NETHERITE_INGOT));
-		SmithingRecipeInput input = new SmithingRecipeInput(
-				new ItemStack(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE), diamond, new ItemStack(Items.NETHERITE_INGOT));
-		ItemStack upgraded = helper.getLevel().recipeAccess().getRecipeFor(RecipeType.SMITHING, input, helper.getLevel())
-				.map(recipe -> recipe.value().assemble(input)).orElse(ItemStack.EMPTY);
+		ItemStack upgraded = smith(helper, new ItemStack(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE), diamond, new ItemStack(Items.NETHERITE_INGOT));
 		helper.assertTrue(ItemStack.isSameItemSameComponents(upgraded, expected), "Expected " + expected.getComponentsPatch() + " but was " + upgraded.getComponentsPatch());
 		helper.succeed();
 	}
@@ -355,6 +407,12 @@ public class MetallurgyTest {
 
 	private static ItemStack craft(GameTestHelper helper, ItemStack... ingredients) {
 		return craft(helper, CraftingInput.of(ingredients.length, 1, List.of(ingredients)));
+	}
+
+	private static ItemStack smith(GameTestHelper helper, ItemStack template, ItemStack base, ItemStack addition) {
+		SmithingRecipeInput input = new SmithingRecipeInput(template, base, addition);
+		return helper.getLevel().recipeAccess().getRecipeFor(RecipeType.SMITHING, input, helper.getLevel())
+				.map(recipe -> recipe.value().assemble(input)).orElse(ItemStack.EMPTY);
 	}
 
 	private static ItemStack craft(GameTestHelper helper, CraftingInput input) {

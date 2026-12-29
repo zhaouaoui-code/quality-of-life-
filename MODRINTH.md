@@ -47,7 +47,8 @@ chestplate, or any two other aether pieces, gives you 2.5 extra hearts.
 ### Mix and match
 
 Each piece holds one alloy, but you can mix them: wear a swift chestplate with a fireproof helmet and
-boots to get both. Alloyed armor keeps everything else it does, so gold still calms piglins. Chainmail
+boots to get both. Alloyed armor keeps everything else it does, so gold still calms piglins, and
+every armor trim works on it. Chainmail
 and leather cannot take alloys.
 
 Requires Fabric API. In multiplayer, the server and every player need the mod.

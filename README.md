@@ -50,6 +50,7 @@ You have 2.5 extra hearts while wearing an aether **chestplate**, or any **two o
 - Chainmail and leather armor cannot take alloys.
 - Each armor piece holds one alloy; crafting on a different one replaces it. You can still have
   several properties at once, such as a swift chestplate with a fireproof helmet and boots.
+- Every armor trim works on alloyed armor, added before or after the alloy.
 - Alloyed armor keeps everything else it does. Gold still calms piglins, for example.
 
 ## Installing

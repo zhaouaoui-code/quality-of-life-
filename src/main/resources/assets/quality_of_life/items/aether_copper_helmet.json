@@ -90,8 +90,33 @@
         "property": "minecraft:trim_material"
       },
       {
-        "type": "minecraft:model",
-        "model": "quality_of_life:item/aether_copper_helmet_overlay"
+        "type": "minecraft:select",
+        "property": "minecraft:trim_material",
+        "cases": [
+          {
+            "when": [
+              "minecraft:quartz",
+              "minecraft:iron",
+              "minecraft:netherite",
+              "minecraft:redstone",
+              "minecraft:copper",
+              "minecraft:gold",
+              "minecraft:emerald",
+              "minecraft:diamond",
+              "minecraft:lapis",
+              "minecraft:amethyst",
+              "minecraft:resin"
+            ],
+            "model": {
+              "type": "minecraft:model",
+              "model": "quality_of_life:item/aether_copper_helmet_overlay_trimmed"
+            }
+          }
+        ],
+        "fallback": {
+          "type": "minecraft:model",
+          "model": "quality_of_life:item/aether_copper_helmet_overlay"
+        }
       }
     ]
   }
