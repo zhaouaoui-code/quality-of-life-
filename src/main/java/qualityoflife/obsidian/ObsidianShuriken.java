@@ -101,12 +101,27 @@ public class ObsidianShuriken extends AbstractArrow {
 		Vec3 movement = getDeltaMovement();
 		setDeltaMovement(movement.normalize().scale(ARROW_SPEED));
 		setBaseDamage((DAMAGE - 0.1) / ARROW_SPEED);
-		this.striking = true;
+		LivingEntity living = hit.getEntity() instanceof LivingEntity target ? target : null;
+		int arrows = living == null ? 0 : living.getArrowCount();
+		// What pierces also goes through shields, so against the living it only starts after the blow.
+		this.striking = living == null;
 		super.onHitEntity(hit);
 		this.striking = false;
+
+		if (living != null) {
+			// None stays stuck in them.
+			living.setArrowCount(arrows);
+		}
+
 		// It drops at their feet.
 		setDeltaMovement(movement.multiply(-0.02, -0.2, -0.02));
 		impact();
+	}
+
+	@Override
+	protected void doPostHurtEffects(LivingEntity target) {
+		super.doPostHurtEffects(target);
+		this.striking = true;
 	}
 
 	/** Arrows vanish into whoever they hit unless they pierce, and a shuriken should stay. */

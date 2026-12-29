@@ -5,6 +5,7 @@ import java.util.function.Function;
 import com.mojang.serialization.Codec;
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
@@ -16,12 +17,14 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.SwingAnimationType;
 import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -61,8 +64,19 @@ public final class Obsidian {
 			ItemStack stack = player.getItemInHand(hand);
 			boolean waits = hand == InteractionHand.MAIN_HAND && stack.is(CHIPPER) && player.getCooldowns().isOnCooldown(stack)
 					&& ChippedObsidianBlock.chipsTaken(level.getBlockState(hit.getBlockPos())) >= 0;
-			return waits ? InteractionResult.FAIL : InteractionResult.PASS;
+			return waits || waitsToThrow(player, level, hand) ? InteractionResult.FAIL : InteractionResult.PASS;
 		});
+		UseItemCallback.EVENT.register((player, level, hand) -> waitsToThrow(player, level, hand) ? InteractionResult.FAIL : InteractionResult.PASS);
+	}
+
+	/**
+	 * Whether the click between two throws should not go to the other hand either. Only the client asks, because it
+	 * chooses the hand, and the server must not refuse what the client already did.
+	 */
+	private static boolean waitsToThrow(Player player, Level level, InteractionHand hand) {
+		ItemStack main = player.getMainHandItem();
+		return level.isClientSide() && hand == InteractionHand.OFF_HAND && (main.is(SHURIKEN) || main.is(SHURIKEN_POUCH))
+				&& player.getCooldowns().isOnCooldown(main);
 	}
 
 	private static Item registerItem(String name, Function<Item.Properties, Item> factory, Item.Properties properties) {

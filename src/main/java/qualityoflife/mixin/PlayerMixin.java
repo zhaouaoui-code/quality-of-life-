@@ -55,9 +55,11 @@ abstract class PlayerMixin extends LivingEntity implements SeabedWalker {
 
 		if (!isInWater() || isPassenger() || getAbilities().flying) {
 			this.qualityOfLife$onSeabed = false;
-		} else if (onGround()) {
+		} else if (!canPlayerFitWithinBlocksAndEntitiesWhen(Pose.STANDING) || qualityOfLife$isLowGapAhead()) {
 			// Keep swimming through gaps too low to stand in, and into them.
-			this.qualityOfLife$onSeabed = canPlayerFitWithinBlocksAndEntitiesWhen(Pose.STANDING) && !qualityOfLife$isLowGapAhead();
+			this.qualityOfLife$onSeabed = false;
+		} else if (onGround() || qualityOfLife$touchesGround()) {
+			this.qualityOfLife$onSeabed = true;
 		} else if (qualityOfLife$isHoldingJump()) {
 			this.qualityOfLife$onSeabed = false;
 		}
@@ -75,6 +77,12 @@ abstract class PlayerMixin extends LivingEntity implements SeabedWalker {
 	@Unique
 	private boolean qualityOfLife$isHoldingJump() {
 		return (Object) this instanceof ServerPlayer player ? this.qualityOfLife$jumpTicks > 0 || player.getLastClientInput().jump() : isJumping();
+	}
+
+	/** Swimmers can glide along the bottom without the game noticing that they are on the ground. */
+	@Unique
+	private boolean qualityOfLife$touchesGround() {
+		return !level().noCollision(this, getBoundingBox().move(0.0, -0.001, 0.0));
 	}
 
 	@Unique

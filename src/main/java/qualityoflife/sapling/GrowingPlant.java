@@ -13,9 +13,9 @@ import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
@@ -80,7 +80,7 @@ public final class GrowingPlant {
 			}
 		});
 		// Whoever leaves the game comes back to the same spot, so nothing may close around it.
-		ServerPlayConnectionEvents.DISCONNECT.register((connection, server) -> GROWING.forEach(plant -> plant.leaveRoomFor(connection.getPlayer())));
+		ServerPlayerEvents.LEAVE.register(player -> GROWING.forEach(plant -> plant.leaveRoomFor(player)));
 		// Leaving the world finishes every plant, so none is saved half grown.
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> finishAll());
 	}

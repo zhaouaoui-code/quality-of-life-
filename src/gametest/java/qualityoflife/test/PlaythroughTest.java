@@ -257,6 +257,8 @@ public class PlaythroughTest implements FabricClientGameTest {
 		step("shuriken breaking", this::filmShurikenBreaking);
 		step("shuriken damage", this::shurikenDamage);
 		step("shuriken after hitting a mob", this::pickUpAfterHit);
+		step("shield against a shuriken", this::blockShuriken);
+		step("throwing with a shield in the other hand", this::throwBesideShield);
 		step("creative shuriken", this::creativeShuriken);
 		step("filling a pouch", this::fillPouch);
 		step("throwing from a pouch", this::throwFromPouch);
@@ -1558,6 +1560,51 @@ public class PlaythroughTest implements FabricClientGameTest {
 		check(onServer(level -> player().getInventory().countItem(Obsidian.SHURIKEN)) == 1, "It should be picked up");
 	}
 
+	/** With a raised shield, and then without. */
+	private void blockShuriken() {
+		for (boolean shield : new boolean[] {true, false}) {
+			arena(Blocks.GRASS_BLOCK);
+			placePlayer(0.5, 0.0, 0.0F, 0.0F);
+			hold(shield ? new ItemStack(Items.SHIELD) : ItemStack.EMPTY);
+			context.waitTicks(5);
+			context.getInput().holdKey(options -> options.keyUse);
+			context.waitTicks(15);
+			float before = onServer(level -> player().getHealth());
+			server(level -> {
+				IronGolem golem = spawn(level, EntityTypes.IRON_GOLEM, new Vec3(0.5, FLOOR, 9.5), 180.0F);
+				golem.setNoAi(true);
+				ObsidianShuriken shuriken = new ObsidianShuriken(level, golem, new ItemStack(Obsidian.SHURIKEN), null);
+				shuriken.setPos(0.5, FLOOR + 1.3, 6.0);
+				shuriken.shoot(0.0, 0.0, -1.0, 2.5F, 0.0F);
+				level.addFreshEntity(shuriken);
+			});
+			context.waitTicks(10);
+			context.getInput().releaseKey(options -> options.keyUse);
+			float lost = before - onServer(level -> player().getHealth());
+			check(lost == (shield ? 0.0F : 8.0F), "Lost " + lost + (shield ? " behind a shield" : " without a shield"));
+			server(level -> player().setHealth(player().getMaxHealth()));
+		}
+	}
+
+	/** The click between two throws should not raise the shield. */
+	private void throwBesideShield() {
+		arena(Blocks.GRASS_BLOCK);
+		placePlayer(0.5, 0.0, 0.0F, 0.0F);
+		hold(pouch(16));
+		server(level -> player().setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.SHIELD)));
+		context.waitTicks(10);
+		context.getInput().holdKey(options -> options.keyUse);
+
+		for (int i = 0; i < 30; i++) {
+			context.waitTick();
+			check(!onServer(level -> player().isUsingItem()), "The shield went up after " + i + " ticks");
+		}
+
+		context.getInput().releaseKey(options -> options.keyUse);
+		server(level -> player().setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY));
+		check(inPouch() == 13, inPouch() + " left in the pouch");
+	}
+
 	private void creativeShuriken() {
 		arena(Blocks.GRASS_BLOCK);
 		command("fill -4 " + FLOOR + " 5 4 " + (FLOOR + 5) + " 5 spruce_planks");
@@ -1595,7 +1642,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 	private void click(int slot, int button) {
 		context.getInput().setCursorPos(slotPosition(slot)[0], slotPosition(slot)[1]);
 		context.waitTick();
-		context.getInput().pressMouse(button);
+		context.getInput().pressMouse(button == 0 ? InputConstants.MOUSE_BUTTON_LEFT : InputConstants.MOUSE_BUTTON_RIGHT);
 		context.waitTicks(2);
 	}
 
@@ -1634,7 +1681,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 			}
 
 			chest.setItem(7, new ItemStack(Items.ARROW, 5));
-			player().openMenu(new SimpleMenuProvider((id, inventory, user) -> new ChestMenu(net.minecraft.world.inventory.MenuType.GENERIC_9x1, id, inventory, chest, 1), Component.literal("Pouch")));
+			player().openMenu(new SimpleMenuProvider((id, inventory, user) -> new ChestMenu(net.minecraft.world.inventory.MenuType.GENERIC_9x1, id, inventory, chest, 1), Component.literal("Test chest")));
 		});
 		context.waitTicks(5);
 
@@ -1698,7 +1745,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 		film("pouch-throwing", 45, 1);
 		context.getInput().releaseKey(options -> options.keyUse);
 		context.waitTicks(10);
-		check(inPouch() == 11, inPouch() + " left in the pouch");
+		check(inPouch() == 12, inPouch() + " left in the pouch");
 
 		// Those that stick go back into the inventory as plain shuriken.
 		List<Vec3> spots = onServer(level -> shuriken(level).stream().map(Entity::position).toList());
@@ -1758,7 +1805,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 		double[] button = context.computeOnClient(client -> screenPosition(client, 166, 110, 14 + 2 * 19 + 9));
 		context.getInput().setCursorPos(button[0], button[1]);
 		context.waitTick();
-		context.getInput().pressMouse(0);
+		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
 		context.waitTicks(5);
 		ItemStack pouch = inSlot(0);
 		check(pouch.isEnchanted() && pouch.hasFoil() && ShurikenPouchItem.getCount(pouch) == 12, "It should be enchanted: " + pouch);
@@ -1828,11 +1875,11 @@ public class PlaythroughTest implements FabricClientGameTest {
 	/** How far a mob slides. */
 	private double push(java.util.function.Function<ServerLevel, AbstractArrow> weapon) {
 		clearEntities();
-		server(level -> spawn(level, EntityTypes.COW, new Vec3(0.5, FLOOR, 4.5), 180.0F).removeFreeWill());
+		server(level -> spawn(level, EntityTypes.HUSK, new Vec3(0.5, FLOOR, 4.5), 180.0F).removeFreeWill());
 		context.waitTicks(5);
 		server(level -> level.addFreshEntity(weapon.apply(level)));
 		context.waitTicks(25);
-		return onServer(level -> all(level, net.minecraft.world.entity.animal.cow.Cow.class).getFirst().getZ()) - 4.5;
+		return onServer(level -> all(level, Zombie.class).getFirst().getZ()) - 4.5;
 	}
 
 	private void punchPouch() {

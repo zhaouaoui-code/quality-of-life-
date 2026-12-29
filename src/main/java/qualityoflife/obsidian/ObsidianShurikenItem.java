@@ -50,7 +50,8 @@ public class ObsidianShurikenItem extends Item {
 		}
 
 		player.awardStat(Stats.ITEM_USED.get(held.getItem()));
-		// A little shorter on the server, so a delayed message doesn't make it ignore the next throw.
-		player.getCooldowns().addCooldown(held, level.isClientSide() ? COOLDOWN : COOLDOWN - 2);
+		// Both share it, so changing between a pouch and loose shuriken can't throw faster than a mob can be hurt.
+		player.getCooldowns().addCooldown(new ItemStack(Obsidian.SHURIKEN), COOLDOWN);
+		player.getCooldowns().addCooldown(new ItemStack(Obsidian.SHURIKEN_POUCH), COOLDOWN);
 	}
 }

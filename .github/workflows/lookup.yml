@@ -20,48 +20,20 @@ jobs:
           G=$(find ~/.gradle -name 'fabric-client-gametest*.jar' ! -name '*sources*' | head -1); CP="$G:$jar:$(find ~/.gradle -name 'fabric-*.jar' ! -name '*sources*' | tr '\n' ':')"
           I=net.fabricmc.fabric.impl.client.gametest
           s(){ javap -p -cp "$CP" "$1" 2>/dev/null | sed "s|^|SIG $2 |" || true; }
-          s $P.world.entity.LightningBolt LB; code $P.world.entity.LightningBolt '(powerLightningRod|getStrikePosition|spawnFire|tick)[(]'
-          s $P.world.level.block.LightningRodBlock LR; code $P.world.level.block.LightningRodBlock 'onLightningStrike[(]'
-          s $P.world.damagesource.DamageSource DS; s $P.world.damagesource.DamageTypes DTY; s $P.world.damagesource.DamageSources DSS; s $P.tags.DamageTypeTags DTT
-          code $P.world.damagesource.DamageSource 'getWeaponItem[(]'
-          s $P.world.entity.LivingEntity LE | grep -E 'hurtServer|isImmobile|stab|getWeaponItem|serverAiStep|jumpFromGround'; code $P.world.entity.LivingEntity '(isImmobile|stabAttack)[(]'
-          code $P.world.entity.player.Player '(attack|doSweepAttack|stabAttack|itemAttackInteraction|causeExtraKnockback|isImmobile)[(]'
-          s $P.world.effect.MobEffect ME; s $P.world.effect.MobEffects MES | grep -E 'SLOWNESS|WEAK'
-          s $P.world.entity.monster.Creeper CR | grep -i swell
-          s $P.world.level.block.state.BlockBehaviour BB | grep -E 'protected|public'; s $P.world.level.block.Block BL | grep -E 'animateTick|stepOn|getStateForPlacement|box|column'
-          s $P.network.syncher.EntityDataSerializers EDS
-          s $P.client.renderer.SubmitNodeCollector SNC; s $P.client.renderer.OrderedSubmitNodeCollector OSNC; s "$P.client.renderer.SubmitNodeCollector\$CustomGeometryRenderer" CGR
-          s $P.client.renderer.rendertype.RenderTypes RTS; s com.mojang.blaze3d.vertex.VertexConsumer VC; s com.mojang.blaze3d.vertex.PoseStack PS
-          s $P.client.renderer.entity.LightningBoltRenderer LBR; code $P.client.renderer.entity.LightningBoltRenderer '(submit|quad)[(]'
-          for c in item.CompositeModel "item.CompositeModel\$Unbaked" item.ConditionalItemModel "item.ConditionalItemModel\$Unbaked" item.EmptyModel "item.EmptyModel\$Unbaked" item.ItemModel "item.ItemModel\$Unbaked" item.CuboidItemModelWrapper "item.CuboidItemModelWrapper\$Unbaked" item.BlockModelWrapper "item.BlockModelWrapper\$Unbaked" item.SelectItemModel item.ClientItem; do s "$P.client.renderer.$c" IM; done
-          unzip -l "$jar" | awk '{print $4}' | grep -E 'client/renderer/item/|client/gui/Gui.*(Graphics|Extractor)' | sed 's|^|SIG LIST |'
-          s $P.client.renderer.item.properties.conditional.HasComponent HC
-          s $P.client.gui.GuiGraphicsExtractor GG | grep -iE 'item|fill|blit' ; s $P.client.gui.GuiGraphics GG2 | grep -iE 'item|fill|blit'
-          code $P.client.gui.GuiGraphicsExtractor '(itemBar|itemDecorations|itemCount|renderItemBar)[A-Za-z]*[(]'
-          for J in $(find ~/.gradle -name 'fabric-rendering-v1*.jar' -o -name 'fabric-model-loading-api*.jar' -o -name 'fabric-item-api*.jar' -o -name 'fabric-entity-events*.jar' -o -name 'fabric-renderer-api*.jar' -o -name 'fabric-block-view*.jar'| grep -v sources); do unzip -l "$J" | awk '{print $4}' | grep -E 'api/.*class' | sed "s|^|SIG FLIST |"; done
-          F=net.fabricmc.fabric.api
-          for c in client.rendering.v1.DrawItemStackOverlayCallback client.rendering.v1.hud.DrawItemStackOverlayCallback client.item.v1.ItemTooltipCallback client.model.loading.v1.ModelLoadingPlugin "client.model.loading.v1.ModelLoadingPlugin\$Context" client.model.loading.v1.ModelModifier "client.model.loading.v1.ModelModifier\$BeforeBakeItem" "client.model.loading.v1.ModelModifier\$BeforeBakeItem\$Context" "client.model.loading.v1.ModelModifier\$AfterBakeItem" "client.model.loading.v1.ModelModifier\$AfterBakeItem\$Context" entity.event.v1.ServerLivingEntityEvents "entity.event.v1.ServerLivingEntityEvents\$AfterDamage"; do s "$F.$c" FABAPI; done
-          s $P.sounds.SoundEvents SE | grep -E ' (TRIDENT_THUNDER|LIGHTNING|BEACON|COPPER_|REDSTONE_TORCH|FIRE_EXT|RESPAWN_ANCHOR|CONDUIT|AMETHYST_BLOCK_CHIME|AMETHYST_BLOCK_RES|SPLASH_POTION|SNOWBALL|ENDER_PEARL|ALLAY|BREEZE|CREAKING|TRIAL|VAULT)'
-          s $P.world.level.block.SoundType STY | grep -iE 'copper|metal|wire'
-          s $P.world.level.block.Blocks BLS | grep -iE 'copper|LIGHTNING_ROD' | head -80; s $P.world.item.Items ITS | grep -iE 'copper_nugget|_spear|LIGHTNING'
+          for c in $I.TestInputImpl; do javap -p -c -constants -cp "$CP" $c | grep -vE ' (aload|astore|iload|istore|dup|pop)' | sed "s|^|CODE TII |" | cut -c1-260; done
+          javap -p -constants -cp "$CP" com.mojang.blaze3d.platform.InputConstants | grep -iE 'mouse|KEY_F1|TYPE' | sed "s|^|SIG IC |"
+          code $P.client.MouseHandler '(onButton|onPress|simulateRightClick)[(]'
+          s $P.world.entity.projectile.throwableitemprojectile.ThrowableItemProjectile TIP
+          code $P.client.renderer.entity.ThrownItemRenderer 'shouldRender[(]'; s $P.client.renderer.entity.ThrownItemRenderer TIR
+          F=net.fabricmc.fabric.api; s "$F.client.model.loading.v1.ModelModifier\$OnLoadItem" FABAPI; s "$F.client.model.loading.v1.ModelModifier\$OnLoadItem\$Context" FABAPI
+          s $P.client.renderer.item.ItemModels IMS; s $P.world.level.LevelAccessor LA; s $P.world.level.LevelWriter LW; s $P.world.level.ScheduledTickAccess STA
+          s $P.world.level.storage.ValueOutput VO; s $P.world.level.storage.ValueInput VI; s $P.world.level.material.MapColor MC | grep -E 'COPPER|ORANGE|GOLD|METAL' ; s $P.world.level.material.PushReaction PR; s $P.world.InteractionResult IR; s $P.world.item.BlockItem BI
+          s $P.world.damagesource.DamageSources DSS | head -80; s $P.world.level.redstone.Orientation ORI | head -5; s $P.world.level.SignalGetter SG
+          code $P.world.level.block.CopperBulbBlock '(checkAndFlip|onPlace|neighborChanged)[(]'
+          code $P.world.entity.LivingEntity '(aiStep)[(]'; code $P.world.entity.Mob '(aiStep|serverAiStep|isEffectiveAi)[(]'
+          s $P.world.level.block.state.BlockBehaviour\$BlockStateBase BSB | grep -E 'isFaceSturdy|isCollisionShapeFull|is[(]|canBeReplaced|isSolid|hasBlockEntity'
+          s $P.world.entity.Entity ENT | grep -E 'snapTo|getEntityData|isPickable|hurtServer|getPistonPushReaction|isOnFire|makeBoundingBox|setPos[(]|getBoundingBox|isSpectator|isAlive|getUUID|getId[(]|level[(]|getWeaponItem|isInvulnerable'
+          s $P.client.multiplayer.ClientLevel CL | grep -E 'getGameTime|addParticle'; s $P.world.level.Level LV | grep -E 'playSound|playLocalSound|addParticle|getGameTime|random|damageSources|updateNeigh|hasNeighborSignal'
           J1(){ unzip -p "$jar" "$1" 2>/dev/null | tr -d '\n' | sed "s|^|JSON $1 |"; echo; }
-          for m in copper iron golden netherite diamond; do for k in sword axe spear; do J1 assets/minecraft/items/${m}_$k.json; J1 assets/minecraft/models/item/${m}_$k.json; J1 assets/minecraft/models/item/${m}_${k}_in_hand.json; for t in item/${m}_$k item/${m}_${k}_in_hand; do unzip -p "$jar" assets/minecraft/textures/$t.png 2>/dev/null | base64 -w 0 | sed "s|^|TEX $t |"; echo; done; done; done
-          for m in item/handheld item/generated item/spear_in_hand item/template_spear item/template_spear_in_hand block/lightning_rod block/block; do J1 assets/minecraft/models/$m.json; done
-          J1 assets/minecraft/blockstates/lightning_rod.json; J1 data/minecraft/tags/block/lightning_rods.json; J1 data/minecraft/tags/block/copper.json; J1 data/minecraft/tags/item/lightning_rods.json; J1 data/minecraft/tags/item/spears.json; J1 data/minecraft/tags/item/swords.json; J1 data/minecraft/tags/item/axes.json; J1 data/minecraft/tags/item/copper_golem_likes.json; J1 data/minecraft/damage_type/player_attack.json; J1 data/minecraft/damage_type/spear.json; J1 data/minecraft/damage_type/lightning_bolt.json
-          unzip -l "$jar" | awk '{print $4}' | grep -E 'data/minecraft/(damage_type/|tags/block/.*(copper|wire|dampens|pick)|recipe/.*(copper_nugget|lightning_rod))' | sed 's|^|SIG LIST |'
-          for t in block/copper_block block/cut_copper block/lightning_rod block/lightning_rod_on block/iron_block block/diamond_block item/copper_nugget item/copper_ingot item/diamond item/redstone item/string item/snowball item/ender_pearl item/wind_charge entity/lightning_bolt block/redstone_dust_line0 block/copper_bulb_lit item/spear_overlay block/copper_chain item/copper_chain; do unzip -p "$jar" assets/minecraft/textures/$t.png 2>/dev/null | base64 -w 0 | sed "s|^|TEX $t |"; echo; done
-          s $P.world.item.component.BundleContents BC
-          s $P.world.level.block.LeverBlock LEV; s $P.world.level.block.RodBlock ROD; s $P.world.level.block.FaceAttachedHorizontalDirectionalBlock FAH; code $P.world.level.block.LeverBlock '(pull|useWithoutItem)[(]'
-          s $P.world.level.block.entity.BlockEntity BE; s $P.world.level.block.entity.BlockEntityType BET | grep -vE ' static final .*<world|<net.minecraft'; s $P.world.level.block.EntityBlock EB; s $P.world.level.block.entity.BlockEntityTicker BETI
-          s $P.client.renderer.blockentity.BlockEntityRenderer BER; s $P.client.renderer.blockentity.BlockEntityRendererProvider BERP; s $P.client.renderer.blockentity.BlockEntityRenderers BERS; s $P.client.renderer.blockentity.state.BlockEntityRenderState BERST; s $P.client.renderer.blockentity.ConduitRenderer COND
-          s $P.client.renderer.ItemBlockRenderTypes IBRT; s $P.client.renderer.chunk.ChunkSectionLayer CSL; s $P.client.renderer.blockentity.CampfireRenderer CAMP
-          s $P.world.entity.EntityType ET | grep -iE 'LIGHTNING|create[(]'; s $P.world.entity.EntityTypes ETS | grep LIGHTNING; s $P.core.particles.ParticleTypes PT | grep -iE 'SPARK|ELECTRIC'
-          s "$P.world.level.block.state.BlockBehaviour\$Properties" BP; s $P.world.level.block.state.properties.BlockStateProperties BSP | grep -E 'POWERED|LIT|UP|DOWN|ENABLED|ATTACH|HORIZONTAL_FACING'
-          s $P.world.entity.Entity ENT | grep -E 'abstract|protected|setNoGravity|noPhysics'; s $P.client.renderer.entity.state.EntityRenderState ERS; s $P.client.renderer.entity.EntityRenderer ERR
-          code $P.world.entity.LivingEntity '(aiStep)[(]'; code $P.world.entity.monster.Creeper '(tick)[(]'; s $P.world.entity.Mob MOB | grep -iE 'serverAiStep|getNavigation|isImmobile|isEffectiveAi|setTarget'
-          s $P.world.item.ItemStack IST | grep -iE 'hurt|bar|Damage|tooltip'; s $P.world.item.Item ITM | grep -iE 'bar|tooltip|hurt|useOn'
-          J1 data/minecraft/loot_table/blocks/white_shulker_box.json; J1 data/minecraft/loot_table/blocks/lever.json; J1 assets/minecraft/items/white_shulker_box.json; J1 assets/minecraft/blockstates/lever.json; J1 assets/minecraft/models/block/lever.json; J1 assets/minecraft/models/block/lever_on.json; J1 assets/minecraft/models/block/hopper.json; J1 data/minecraft/recipe/hopper.json; J1 assets/minecraft/models/block/copper_chain.json
-          for t in block/gold_block block/hopper_outside block/hopper_top block/hopper_inside block/lever block/copper_bulb block/exposed_copper item/hopper item/gold_ingot item/iron_ingot item/lever block/redstone_dust_dot block/end_rod block/conduit entity/conduit/wind; do unzip -p "$jar" assets/minecraft/textures/$t.png 2>/dev/null | base64 -w 0 | sed "s|^|TEX $t |"; echo; done
-          for J in $(find ~/.gradle -name 'fabric-*.jar' ! -name '*sources*'); do unzip -l "$J" | awk '{print $4}' | grep -E 'fabric/api/.*class' | grep -iE 'BlockEntityType|BlockEntityRenderer|LayerMap|RenderLayer|ItemTooltip|StackOverlay|ModelModifier|ModelLoadingPlugin|LivingEntityEvents|DamageType|EntityAttachment|AttachmentRegistry' | sed "s|^|SIG FL2 $(basename $J) |"; done
-          for c in object.builder.v1.block.entity.FabricBlockEntityTypeBuilder "object.builder.v1.block.entity.FabricBlockEntityTypeBuilder\$Factory" client.rendering.v1.BlockEntityRendererRegistry client.rendering.v1.ChunkSectionLayerMap; do s "$F.$c" FABAPI; done
+          for f in tags/damage_type/no_knockback tags/damage_type/panic_environmental_causes tags/damage_type/is_lightning tags/damage_type/bypasses_armor tags/block/mineable/pickaxe damage_type/hot_floor tags/entity_type/boats; do J1 data/minecraft/$f.json; done
           true
