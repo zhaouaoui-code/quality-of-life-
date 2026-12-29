@@ -195,7 +195,7 @@ public class Saplinger extends PathfinderMob {
 		BlockPos nearest = null;
 		int start = getRandom().nextInt(16);
 
-		for (int distance : new int[] {2, 3, 4, 5, 1}) {
+		for (int distance : new int[] {3, 4, 5, 2, 6, 7, 1}) {
 			for (int turn = 0; turn < 16; turn++) {
 				float angle = (start + turn) * Mth.TWO_PI / 16.0F;
 				BlockPos column = spot.offset(Math.round(Mth.cos(angle) * distance), 0, Math.round(Mth.sin(angle) * distance));

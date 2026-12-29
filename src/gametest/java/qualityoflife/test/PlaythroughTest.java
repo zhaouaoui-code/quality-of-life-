@@ -72,10 +72,12 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoublePlantBlock;
+import net.minecraft.world.level.block.GrowingPlantBlock;
 import net.minecraft.world.level.block.NyliumBlock;
 import net.minecraft.world.level.block.SnowLayerBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -231,6 +233,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 		}
 
 		step("tree growing", this::photographGrowth);
+		step("plants stay whole", this::plantsStayWhole);
 		step("growing around a player", this::growAroundPlayer);
 		step("saplinger rests", this::saplingerRests);
 		step("leaving while a tree grows", this::leaveWhileGrowing);
@@ -832,10 +835,9 @@ public class PlaythroughTest implements FabricClientGameTest {
 		checkNobodySuffocates(100);
 		int top = trunkTop();
 		int needed = switch (type) {
-			case OAK, BIRCH -> 10;
-			case SPRUCE, JUNGLE -> 18;
-			case DARK_OAK -> 8;
-			default -> 6;
+			case SPRUCE, JUNGLE -> 28;
+			case DARK_OAK -> 11;
+			default -> 14;
 		};
 		System.out.println("PLAYTHROUGH measured: " + type.id() + " grew " + top + " blocks high");
 		check(top >= needed, "Only " + top + " blocks high");
@@ -843,8 +845,11 @@ public class PlaythroughTest implements FabricClientGameTest {
 		placePlayer(0.5, -9.0, 0.0F, 0.0F);
 		check(onServer(level -> SaplingerType.isTrunk(level.getBlockState(new BlockPos(0, FLOOR, 0)))), "No trunk where the saplinger stood");
 		check(onServer(level -> !GrowingPlant.isGrowing()), "Part of the plant is still missing");
-		fly(0.5, FLOOR + 9.0, -21.0, 4.0F);
+		fly(0.5, FLOOR + 1.0 + top * 0.45, -12.0 - top * 0.9, 2.0F);
 		photograph("grown-" + type.id());
+		fly(4.5, FLOOR + 0.2, -8.0, -32.0F);
+		context.getInput().lookAt(24.0F, -32.0F);
+		photograph("grown-" + type.id() + "-from-below");
 	}
 
 	private void feedOnWrongGround(SaplingerType type) {
@@ -859,9 +864,60 @@ public class PlaythroughTest implements FabricClientGameTest {
 	private void photographGrowth() {
 		meetSaplinger(SaplingerType.JUNGLE, Blocks.GRASS_BLOCK);
 		photographWithHud("feeding");
-		use();
-		fly(0.5, FLOOR + 9.0, -21.0, 4.0F);
-		film("tree-growing", 85, 1);
+
+		for (SaplingerType type : SaplingerType.values()) {
+			meetSaplinger(type, ground(type));
+			use();
+			boolean isTall = type == SaplingerType.SPRUCE || type == SaplingerType.JUNGLE;
+			fly(0.5, FLOOR + (isTall ? 17.0 : 9.0), isTall ? -42.0 : -28.0, 2.0F);
+			film("growing-" + type.id().replace('_', '-'), 80, 1);
+		}
+	}
+
+	/** Time runs a hundred times faster for a while, so leaves decay and chorus breaks if anything is wrong with them. */
+	private void plantsStayWhole() {
+		int speed = onServer(level -> level.getGameRules().get(GameRules.RANDOM_TICK_SPEED));
+
+		for (SaplingerType type : SaplingerType.values()) {
+			meetSaplinger(type, ground(type));
+			use();
+			placePlayer(0.5, -14.0, 0.0F, 0.0F);
+			context.waitTicks(100);
+			Map<BlockPos, BlockState> grown = plantBlocks();
+			server(level -> level.getGameRules().set(GameRules.RANDOM_TICK_SPEED, 300, level.getServer()));
+			context.waitTicks(100);
+			server(level -> level.getGameRules().set(GameRules.RANDOM_TICK_SPEED, speed, level.getServer()));
+			Map<BlockPos, BlockState> later = plantBlocks();
+			List<String> gone = new ArrayList<>();
+			grown.forEach((pos, state) -> {
+				BlockState now = later.get(pos);
+
+				// The tip of a vine turns into its middle when it grows.
+				if (now == null || now.getBlock() != state.getBlock() && !(now.getBlock() instanceof GrowingPlantBlock && state.getBlock() instanceof GrowingPlantBlock)) {
+					gone.add(state.getBlock() + " at " + pos.toShortString());
+				}
+			});
+			System.out.println("PLAYTHROUGH measured: " + type.id() + " has " + grown.size() + " blocks, and lost " + gone.size());
+			check(grown.size() > 200 || type == SaplingerType.CHORUS && grown.size() > 60, type + " has only " + grown.size() + " blocks");
+			check(gone.isEmpty(), type + " lost " + gone.size() + ": " + gone.subList(0, Math.min(gone.size(), 8)));
+			check(onServer(level -> all(level, ItemEntity.class).isEmpty()), type + " dropped something");
+		}
+	}
+
+	private Map<BlockPos, BlockState> plantBlocks() {
+		return onServer(level -> {
+			Map<BlockPos, BlockState> blocks = new HashMap<>();
+
+			for (BlockPos pos : BlockPos.betweenClosed(-15, FLOOR, -15, 15, FLOOR + 45, 15)) {
+				BlockState state = level.getBlockState(pos);
+
+				if (!state.isAir()) {
+					blocks.put(pos.immutable(), state);
+				}
+			}
+
+			return blocks;
+		});
 	}
 
 	/** Hovers in the middle of where the trunk goes, as a tall trunk grows. */
@@ -1099,7 +1155,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 
 	private void comeBackIntoTree() {
 		context.waitTicks(20);
-		check(trunkTop() >= 18, "The tree is only " + trunkTop() + " blocks high");
+		check(trunkTop() >= 28, "The tree is only " + trunkTop() + " blocks high");
 		check(onServer(level -> player().position().distanceTo(new Vec3(0.5, FLOOR + 5.0, 0.5))) < 1.0, "The player is somewhere else");
 		check(!onServer(level -> player().isInWall()), "The player is inside the trunk");
 	}
