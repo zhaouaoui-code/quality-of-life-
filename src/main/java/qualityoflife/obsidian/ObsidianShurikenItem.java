@@ -16,8 +16,8 @@ import org.jspecify.annotations.Nullable;
 
 public class ObsidianShurikenItem extends Item {
 	private static final float SPEED = 2.5F;
-	/** Mobs can't be hurt again for half a second, so throwing any faster would waste shuriken. */
-	private static final int COOLDOWN = 10;
+	/** As long as it takes to draw a bow, because each hits about as hard as an arrow. */
+	private static final int COOLDOWN = 20;
 
 	public ObsidianShurikenItem(Properties properties) {
 		super(properties);
@@ -50,7 +50,7 @@ public class ObsidianShurikenItem extends Item {
 		}
 
 		player.awardStat(Stats.ITEM_USED.get(held.getItem()));
-		// Both share it, so changing between a pouch and loose shuriken can't throw faster than a mob can be hurt.
+		// Both share it, so changing between a pouch and loose shuriken can't throw any faster.
 		player.getCooldowns().addCooldown(new ItemStack(Obsidian.SHURIKEN), COOLDOWN);
 		player.getCooldowns().addCooldown(new ItemStack(Obsidian.SHURIKEN_POUCH), COOLDOWN);
 	}

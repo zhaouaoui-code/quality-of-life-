@@ -40,7 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [armor, creatures, balls, saplingers, obsidian, lightning, survival]
+        part: [armor, creatures, balls, saplingers, trees, obsidian, lightning, survival]
     env:
       PLAYTHROUGH_PART: ${{ matrix.part }}
     steps:

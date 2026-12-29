@@ -1,62 +1,66 @@
 package qualityoflife.sapling;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
+import java.util.SplittableRandom;
+import java.util.function.Consumer;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.data.worldgen.features.TreeFeatures;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.decoration.HangingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.ChorusFlowerBlock;
-import net.minecraft.world.level.block.GrowingPlantBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.phys.AABB;
 import org.jspecify.annotations.Nullable;
 
 import qualityoflife.QualityOfLife;
+import qualityoflife.sapling.shape.BirchShape;
+import qualityoflife.sapling.shape.ChorusShape;
+import qualityoflife.sapling.shape.CrimsonShape;
+import qualityoflife.sapling.shape.DarkOakShape;
+import qualityoflife.sapling.shape.JungleShape;
+import qualityoflife.sapling.shape.OakShape;
+import qualityoflife.sapling.shape.PlantShape;
+import qualityoflife.sapling.shape.SpruceShape;
+import qualityoflife.sapling.shape.WarpedShape;
 
 public enum SaplingerType {
-	OAK(Blocks.OAK_SAPLING, 1),
-	BIRCH(Blocks.BIRCH_SAPLING, 1),
-	SPRUCE(Blocks.SPRUCE_SAPLING, 2),
-	JUNGLE(Blocks.JUNGLE_SAPLING, 2),
-	DARK_OAK(Blocks.DARK_OAK_SAPLING, 2),
-	CRIMSON(Blocks.CRIMSON_FUNGUS, 1),
-	WARPED(Blocks.WARPED_FUNGUS, 1),
-	CHORUS(Blocks.CHORUS_FLOWER, 1);
+	OAK(Blocks.OAK_SAPLING, 1, OakShape::draw),
+	BIRCH(Blocks.BIRCH_SAPLING, 1, BirchShape::draw),
+	SPRUCE(Blocks.SPRUCE_SAPLING, 2, SpruceShape::draw),
+	JUNGLE(Blocks.JUNGLE_SAPLING, 2, JungleShape::draw),
+	DARK_OAK(Blocks.DARK_OAK_SAPLING, 2, DarkOakShape::draw),
+	CRIMSON(Blocks.CRIMSON_FUNGUS, 1, CrimsonShape::draw),
+	WARPED(Blocks.WARPED_FUNGUS, 1, WarpedShape::draw),
+	CHORUS(Blocks.CHORUS_FLOWER, 1, ChorusShape::draw);
 
-	private static final int CHORUS_REACH = 8;
 	/** No plant grows further than this. */
 	private static final int LARGEST = 45;
-	/** Plants vary a lot in size, so the biggest of this many that fits is grown. */
-	private static final int ATTEMPTS = 5;
+	/** Every drawing is a little different, so in a tight place the biggest of this many that fits is grown. */
+	private static final int ATTEMPTS = 8;
 
 	private final Block plant;
 	/** The trunk is this many blocks wide. */
 	public final int trunkWidth;
+	private final Consumer<PlantShape> artist;
 	/** The biomes they live in. */
 	public final TagKey<Biome> biomes;
 
-	SaplingerType(Block plant, int trunkWidth) {
+	SaplingerType(Block plant, int trunkWidth, Consumer<PlantShape> artist) {
 		this.plant = plant;
 		this.trunkWidth = trunkWidth;
+		this.artist = artist;
 		this.biomes = TagKey.create(Registries.BIOME, QualityOfLife.id(id() + "_saplingers_spawn_in"));
 	}
 
@@ -90,60 +94,57 @@ public enum SaplingerType {
 	}
 
 	/**
-	 * Works out a large plant that fits here, or returns null if its trunk or branches would need the place of
-	 * other blocks, or of pictures and item frames. Leaves and vines grow around whatever is in their way.
+	 * Works out a large plant that fits here, or returns null if its trunk or most of its branches would need the
+	 * place of other blocks, or of pictures and item frames. Everything else grows around what is in its way.
 	 */
-	public @Nullable List<GrowingPlant.Growth> plan(ServerLevel level, BlockPos pos) {
-		List<GrowingPlant.Growth> biggest = null;
+	public @Nullable List<GrowingPlant.Growth> plan(ServerLevel level, BlockPos base) {
 		Set<BlockPos> decorated = new HashSet<>();
-		level.getEntitiesOfClass(HangingEntity.class, new AABB(pos).inflate(LARGEST)).forEach(entity ->
+		level.getEntitiesOfClass(HangingEntity.class, new AABB(base).inflate(LARGEST)).forEach(entity ->
 				BlockPos.betweenClosedStream(entity.getBoundingBox()).forEach(near -> decorated.add(near.immutable())));
+		PlantShape.Room room = cell -> {
+			BlockPos pos = PlantBlocks.at(base, cell);
+			return level.isInsideBuildHeight(pos) && !decorated.contains(pos) && (this == CHORUS ? hasRoomForChorus(level, base, pos) : GrowingPlant.canReplace(level.getBlockState(pos)));
+		};
+		PlantShape biggest = null;
 
 		for (int i = 0; i < ATTEMPTS; i++) {
-			List<GrowingPlant.Growth> plan = fit(level, pos, PlantingSketch.draw(level, pos, sketch -> place(sketch, pos)), decorated);
+			PlantShape shape = new PlantShape(room, new SplittableRandom(level.getRandom().nextLong()));
+			this.artist.accept(shape);
 
-			if (plan != null && (biggest == null || plan.size() > biggest.size())) {
-				biggest = plan;
-			}
-		}
+			if (shape.finish(!isInNether()) && (biggest == null || shape.parts().size() > biggest.parts().size())) {
+				biggest = shape;
 
-		return biggest;
-	}
-
-	private static @Nullable List<GrowingPlant.Growth> fit(ServerLevel level, BlockPos base, Map<BlockPos, BlockState> drawing, Set<BlockPos> decorated) {
-		List<GrowingPlant.Growth> plan = new ArrayList<>();
-		boolean hasTrunk = false;
-
-		for (Map.Entry<BlockPos, BlockState> entry : drawing.entrySet()) {
-			BlockPos pos = entry.getKey();
-			BlockState after = entry.getValue();
-			BlockState before = level.getBlockState(pos);
-			boolean isTrunk = isTrunk(after);
-			hasTrunk |= isTrunk;
-
-			if (isChorus(after) && !isFree(level, base, pos, drawing)) {
-				return null;
-			}
-
-			if (level.isInsideBuildHeight(pos) && GrowingPlant.canReplace(before) && !decorated.contains(pos)) {
-				if (!after.isAir()) {
-					plan.add(new GrowingPlant.Growth(pos, before, after));
+				if (shape.isWhole()) {
+					break;
 				}
-			} else if (isTrunk) {
-				return null;
 			}
 		}
 
-		cutLooseVines(plan);
-		return hasTrunk ? plan : null;
+		return biggest == null ? null : PlantBlocks.build(this, level, base, biggest);
 	}
 
-	/** The vines of a huge fungus hang down to anywhere, and what is below a gap in one would drop as an item. */
-	private static void cutLooseVines(List<GrowingPlant.Growth> plan) {
-		Set<BlockPos> growing = new HashSet<>();
-		plan.forEach(growth -> growing.add(growth.pos()));
-		plan.sort(Comparator.comparingInt((GrowingPlant.Growth growth) -> growth.pos().getY()).reversed());
-		plan.removeIf(growth -> growth.after().getBlock() instanceof GrowingPlantBlock && !growing.contains(growth.pos().above()) && growing.remove(growth.pos()));
+	/** Chorus falls apart where it touches other blocks, or another chorus plant. */
+	private static boolean hasRoomForChorus(ServerLevel level, BlockPos base, BlockPos pos) {
+		// The lowest block stands on the ground, and may stand beside a step.
+		boolean isBase = pos.equals(base);
+
+		if (!(isBase ? GrowingPlant.canReplace(level.getBlockState(pos)) : level.isEmptyBlock(pos))) {
+			return false;
+		}
+
+		for (Direction direction : Direction.values()) {
+			BlockPos near = pos.relative(direction);
+
+			if (!near.equals(base) && !(isBase ? !isChorus(level.getBlockState(near)) : level.isEmptyBlock(near))) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	private boolean isInNether() {
+		return this == CRIMSON || this == WARPED;
 	}
 
 	/** Trunks, branches and stems, which need every block of their room. */
@@ -153,42 +154,6 @@ public enum SaplingerType {
 
 	private static boolean isChorus(BlockState state) {
 		return state.is(Blocks.CHORUS_PLANT) || state.is(Blocks.CHORUS_FLOWER);
-	}
-
-	/** Chorus falls apart where it touches other blocks, or another chorus plant. */
-	private static boolean isFree(ServerLevel level, BlockPos base, BlockPos pos, Map<BlockPos, BlockState> drawing) {
-		for (Direction direction : Direction.values()) {
-			BlockPos near = pos.relative(direction);
-
-			if (!isChorus(drawing.getOrDefault(near, Blocks.AIR.defaultBlockState()))) {
-				// The lowest block stands on the ground, and may stand beside a step.
-				boolean free = pos.equals(base) ? !isChorus(level.getBlockState(near)) : level.isEmptyBlock(near);
-
-				if (!free) {
-					return false;
-				}
-			}
-		}
-
-		return true;
-	}
-
-	private void place(WorldGenLevel level, BlockPos pos) {
-		if (this == CHORUS) {
-			ChorusFlowerBlock.generatePlant(level, pos, level.getRandom(), CHORUS_REACH);
-		} else {
-			level.registryAccess().lookupOrThrow(Registries.FEATURE).getOrThrow(feature()).value()
-					.place(level, level.getLevel().getChunkSource().getGenerator(), level.getRandom(), pos);
-		}
-	}
-
-	public ResourceKey<Feature> feature() {
-		return switch (this) {
-			case CRIMSON -> TreeFeatures.CRIMSON_FUNGUS_PLANTED;
-			case WARPED -> TreeFeatures.WARPED_FUNGUS_PLANTED;
-			case CHORUS -> throw new IllegalStateException("Chorus plants are not a feature");
-			default -> ResourceKey.create(Registries.FEATURE, QualityOfLife.id("large_" + id()));
-		};
 	}
 
 	/** Every place the trunk can stand so that it covers this spot and has the right ground all the way under it. */

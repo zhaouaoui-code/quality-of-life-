@@ -72,10 +72,12 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoublePlantBlock;
+import net.minecraft.world.level.block.GrowingPlantBlock;
 import net.minecraft.world.level.block.NyliumBlock;
 import net.minecraft.world.level.block.SnowLayerBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -148,6 +150,10 @@ public class PlaythroughTest implements FabricClientGameTest {
 
 			if (isPart("saplingers")) {
 				saplingerSteps();
+			}
+
+			if (isPart("trees")) {
+				treeSteps();
 			}
 
 			if (isPart("obsidian")) {
@@ -233,7 +239,6 @@ public class PlaythroughTest implements FabricClientGameTest {
 			step(type.id() + " saplinger on the wrong ground", () -> feedOnWrongGround(type));
 		}
 
-		step("tree growing", this::photographGrowth);
 		step("growing around a player", this::growAroundPlayer);
 		step("saplinger rests", this::saplingerRests);
 		step("leaving while a tree grows", this::leaveWhileGrowing);
@@ -251,6 +256,11 @@ public class PlaythroughTest implements FabricClientGameTest {
 		step("saplingers spawn in the nether", () -> spawnInDimension(Level.NETHER, List.of(SaplingerType.CRIMSON, SaplingerType.WARPED)));
 		step("saplingers spawn in the end", () -> spawnInDimension(Level.END, List.of(SaplingerType.CHORUS)));
 		step("standing in a growing tree", this::standInGrowingTree);
+	}
+
+	private void treeSteps() {
+		step("tree growing", this::photographGrowth);
+		step("plants stay whole", this::plantsStayWhole);
 	}
 
 	private void obsidianSteps() {
@@ -835,10 +845,9 @@ public class PlaythroughTest implements FabricClientGameTest {
 		checkNobodySuffocates(100);
 		int top = trunkTop();
 		int needed = switch (type) {
-			case OAK, BIRCH -> 10;
-			case SPRUCE, JUNGLE -> 18;
-			case DARK_OAK -> 8;
-			default -> 6;
+			case SPRUCE, JUNGLE -> 28;
+			case DARK_OAK -> 11;
+			default -> 14;
 		};
 		System.out.println("PLAYTHROUGH measured: " + type.id() + " grew " + top + " blocks high");
 		check(top >= needed, "Only " + top + " blocks high");
@@ -846,8 +855,11 @@ public class PlaythroughTest implements FabricClientGameTest {
 		placePlayer(0.5, -9.0, 0.0F, 0.0F);
 		check(onServer(level -> SaplingerType.isTrunk(level.getBlockState(new BlockPos(0, FLOOR, 0)))), "No trunk where the saplinger stood");
 		check(onServer(level -> !GrowingPlant.isGrowing()), "Part of the plant is still missing");
-		fly(0.5, FLOOR + 9.0, -21.0, 4.0F);
+		fly(0.5, FLOOR + 1.0 + top * 0.45, -12.0 - top * 0.9, 2.0F);
 		photograph("grown-" + type.id());
+		fly(4.5, FLOOR + 0.2, -8.0, -32.0F);
+		context.getInput().lookAt(24.0F, -32.0F);
+		photograph("grown-" + type.id() + "-from-below");
 	}
 
 	private void feedOnWrongGround(SaplingerType type) {
@@ -862,9 +874,60 @@ public class PlaythroughTest implements FabricClientGameTest {
 	private void photographGrowth() {
 		meetSaplinger(SaplingerType.JUNGLE, Blocks.GRASS_BLOCK);
 		photographWithHud("feeding");
-		use();
-		fly(0.5, FLOOR + 9.0, -21.0, 4.0F);
-		film("tree-growing", 85, 1);
+
+		for (SaplingerType type : SaplingerType.values()) {
+			meetSaplinger(type, ground(type));
+			use();
+			boolean isTall = type == SaplingerType.SPRUCE || type == SaplingerType.JUNGLE;
+			fly(0.5, FLOOR + (isTall ? 17.0 : 10.0), isTall ? -42.0 : -33.0, 2.0F);
+			film("growing-" + type.id().replace('_', '-'), 80, 1);
+		}
+	}
+
+	/** Time runs a hundred times faster for a while, so leaves decay and chorus breaks if anything is wrong with them. */
+	private void plantsStayWhole() {
+		int speed = onServer(level -> level.getGameRules().get(GameRules.RANDOM_TICK_SPEED));
+
+		for (SaplingerType type : SaplingerType.values()) {
+			meetSaplinger(type, ground(type));
+			use();
+			placePlayer(0.5, -14.0, 0.0F, 0.0F);
+			context.waitTicks(100);
+			Map<BlockPos, BlockState> grown = plantBlocks();
+			server(level -> level.getGameRules().set(GameRules.RANDOM_TICK_SPEED, 300, level.getServer()));
+			context.waitTicks(100);
+			server(level -> level.getGameRules().set(GameRules.RANDOM_TICK_SPEED, speed, level.getServer()));
+			Map<BlockPos, BlockState> later = plantBlocks();
+			List<String> gone = new ArrayList<>();
+			grown.forEach((pos, state) -> {
+				BlockState now = later.get(pos);
+
+				// The tip of a vine turns into its middle when it grows.
+				if (now == null || now.getBlock() != state.getBlock() && !(now.getBlock() instanceof GrowingPlantBlock && state.getBlock() instanceof GrowingPlantBlock)) {
+					gone.add(state.getBlock() + " at " + pos.toShortString());
+				}
+			});
+			System.out.println("PLAYTHROUGH measured: " + type.id() + " has " + grown.size() + " blocks, and lost " + gone.size());
+			check(grown.size() > 200 || type == SaplingerType.CHORUS && grown.size() > 60, type + " has only " + grown.size() + " blocks");
+			check(gone.isEmpty(), type + " lost " + gone.size() + ": " + gone.subList(0, Math.min(gone.size(), 8)));
+			check(onServer(level -> all(level, ItemEntity.class).isEmpty()), type + " dropped something");
+		}
+	}
+
+	private Map<BlockPos, BlockState> plantBlocks() {
+		return onServer(level -> {
+			Map<BlockPos, BlockState> blocks = new HashMap<>();
+
+			for (BlockPos pos : BlockPos.betweenClosed(-15, FLOOR, -15, 15, FLOOR + 45, 15)) {
+				BlockState state = level.getBlockState(pos);
+
+				if (!state.isAir()) {
+					blocks.put(pos.immutable(), state);
+				}
+			}
+
+			return blocks;
+		});
 	}
 
 	/** Hovers in the middle of where the trunk goes, as a tall trunk grows. */
@@ -1102,7 +1165,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 
 	private void comeBackIntoTree() {
 		context.waitTicks(20);
-		check(trunkTop() >= 18, "The tree is only " + trunkTop() + " blocks high");
+		check(trunkTop() >= 28, "The tree is only " + trunkTop() + " blocks high");
 		check(onServer(level -> player().position().distanceTo(new Vec3(0.5, FLOOR + 5.0, 0.5))) < 1.0, "The player is somewhere else");
 		check(!onServer(level -> player().isInWall()), "The player is inside the trunk");
 	}
@@ -1133,12 +1196,11 @@ public class PlaythroughTest implements FabricClientGameTest {
 		check(onServer(level -> all(level, Saplinger.class).getFirst().getLeashHolder() == player()), "It is not on the lead");
 		check(treatsLeft() == 1, "The lead was not used");
 		photographWithHud("saplinger-on-lead");
-		context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
-		placePlayer(0.5, -1.4, 180.0F, 8.0F);
-		context.getInput().holdKey(options -> options.keyUp);
-		film("saplinger-on-lead", 50, 1);
-		context.getInput().releaseKey(options -> options.keyUp);
-		context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
+		// Backwards, to see it follow.
+		placePlayer(0.5, -1.4, 0.0F, 12.0F);
+		context.getInput().holdKey(options -> options.keyDown);
+		film("saplinger-on-lead", 60, 1);
+		context.getInput().releaseKey(options -> options.keyDown);
 		context.waitTicks(30);
 		double distance = onServer(level -> (double) all(level, Saplinger.class).getFirst().distanceTo(player()));
 		check(distance < 7.0, "It stayed " + distance + " blocks behind");
@@ -1456,10 +1518,10 @@ public class PlaythroughTest implements FabricClientGameTest {
 		film("throwing-from-front", 8, 6);
 		context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
 
-		// Holding the button throws one every half second.
+		// Holding the button throws one every second.
 		hold(new ItemStack(Obsidian.SHURIKEN, 3));
-		context.waitTicks(12);
-		context.getInput().holdKeyFor(options -> options.keyUse, 15);
+		context.waitTicks(25);
+		context.getInput().holdKeyFor(options -> options.keyUse, 30);
 		check(treatsLeft() == 1, "Threw the wrong number: " + treatsLeft() + " left");
 	}
 
@@ -1546,7 +1608,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 		hold(new ItemStack(Obsidian.SHURIKEN, 3));
 		context.waitTicks(10);
 		context.getInput().holdKey(options -> options.keyUse);
-		film("shuriken-hits", 50, 1);
+		film("shuriken-hits", 75, 1);
 		context.getInput().releaseKey(options -> options.keyUse);
 		check(onServer(level -> all(level, Zombie.class).stream().noneMatch(Zombie::isAlive)), "The zombie survived");
 	}
@@ -1616,7 +1678,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 
 		context.getInput().releaseKey(options -> options.keyUse);
 		server(level -> player().setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY));
-		check(inPouch() == 13, inPouch() + " left in the pouch");
+		check(inPouch() == 14, inPouch() + " left in the pouch");
 	}
 
 	private void creativeShuriken() {
@@ -1756,10 +1818,10 @@ public class PlaythroughTest implements FabricClientGameTest {
 		hold(pouch(16));
 		context.waitTicks(10);
 		context.getInput().holdKey(options -> options.keyUse);
-		film("pouch-throwing", 45, 1);
+		film("pouch-throwing", 55, 1);
 		context.getInput().releaseKey(options -> options.keyUse);
 		context.waitTicks(10);
-		check(inPouch() == 12, inPouch() + " left in the pouch");
+		check(inPouch() == 13, inPouch() + " left in the pouch");
 
 		// Those that stick go back into the inventory as plain shuriken.
 		List<Vec3> spots = onServer(level -> shuriken(level).stream().map(Entity::position).toList());
@@ -1775,10 +1837,10 @@ public class PlaythroughTest implements FabricClientGameTest {
 		arena(Blocks.GRASS_BLOCK);
 		placePlayer(0.5, 0.0, 0.0F, 0.0F);
 		hold(pouch(1));
-		context.waitTicks(12);
+		context.waitTicks(25);
 		use();
 		check(inPouch() == 0 && onServer(level -> player().getMainHandItem().is(Obsidian.SHURIKEN_POUCH)) && onServer(level -> shuriken(level).size() == 1), "It should throw its last shuriken");
-		context.waitTicks(20);
+		context.waitTicks(25);
 		clearEntities();
 		use();
 		check(onServer(level -> shuriken(level).isEmpty()), "An empty pouch threw something");
@@ -1918,7 +1980,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 			placePlayer(0.5, 0.0, 0.0F, 4.0F);
 			hold(onServer(level -> enchanted(level, pouch(16), Enchantments.FLAME, flame ? 1 : 0)));
 			server(level -> spawn(level, EntityTypes.COW, new Vec3(0.5, FLOOR, 5.5), 180.0F).setNoAi(true));
-			context.waitTicks(12);
+			context.waitTicks(25);
 			context.getInput().pressKey(options -> options.keyUse);
 			context.waitTick();
 			check(onServer(level -> shuriken(level).stream().allMatch(shuriken -> shuriken.isOnFire() == flame && shuriken.gleams() == flame)), "The shuriken should " + (flame ? "" : "not ") + "burn");

@@ -107,6 +107,49 @@ Craft spores with one other item, then throw the ball.
 - Roots wither away after 20 to 30 seconds, or when you break them.
 - Balls do not work on the surface of water or lava.
 
+### Saplingers
+
+Walking saplings that spawn in small numbers where their plant grows: oak, birch, spruce, jungle and dark oak forests,
+crimson and warped forests, and the End. Each looks like its sapling, fungus or chorus flower in 3D.
+
+- Feed tree saplingers a **carrot**, crimson and warped ones either **nether fungus**, and chorus ones a **chorus fruit**.
+  A giant plant grows in front of you within a few seconds, and the saplinger steps aside and rests for 5 minutes.
+- Each kind has its own shape, drawn anew each time. The tallest are about 40 blocks high, the widest about 27 wide.
+- It needs the ground the plant needs in vanilla. Spruce, jungle and dark oak need a flat 2×2 patch.
+- Plants replace only air, leaves, water, one layer of snow and the weak plants that saplings push aside in vanilla. If anything
+  else is in the way, branches end there. If the trunk is blocked or too little of the plant would be left, a message tells you
+  and the treat isn't used up.
+- Growing blocks wait for anyone standing in their way, so nobody suffocates.
+- They can be led on a lead.
+
+### Obsidian Chipper and Shuriken
+
+- **Obsidian Chipper:** an iron ingot over a blaze rod. Hold right-click on obsidian to chip it away; each block gives
+  9 to 12 chips and gets visibly smaller. It lasts 250 chips.
+- **Obsidian Shuriken:** 3 chips in any order. It deals 8 damage (4 hearts), 2 more than an arrow's usual 6, and can
+  be thrown once a second, about as fast as a bow shoots. It sticks where it lands and can be picked up, but 1 in 4 breaks on impact.
+- **Shuriken Pouch:** a bundle surrounded by 8 iron nuggets. It holds 16 shuriken, filled and emptied like a bundle,
+  and throws them on right-click. **Power, Punch and Flame** from an enchanting table or a book work on the shuriken thrown
+  from it, by the same amounts as on a bow.
+
+### Lightning
+
+Lightning that hits a lightning rod runs through copper wire, one block per tick, and charges what it reaches.
+
+- **Copper Wire:** 3 copper nuggets in a row make 3. Lies on the ground like redstone, climbs blocks and goes up walls. It joins
+  a rod, coil, battery, lever, resistor or copper floor beside it.
+- **Tesla Coil:** a diamond with iron ingots left, right and above, and 3 copper blocks below. A strike charges it. Right-click with
+  a netherite, iron, copper or gold sword, axe or spear to move the charge into the weapon.
+- **Charged weapons** hold as many strikes as half of the durability they have left. Each hit uses one and stuns a mob for
+  1.5 seconds. Bosses and players (`quality_of_life:warp_immune`) are not stunned. The blue bar above the durability bar shows the strikes left.
+- **Battery:** a hopper with 4 gold and 4 copper ingots around it. Each strike adds 7 Minecraft days of power, up to 14.
+  Right-click turns it on and off. It powers the copper floor it is wired to and only runs down while it does. It keeps its charge when mined.
+- **Electrified floor:** up to 6×6 blocks of unoxidised copper (block, cut, chiseled or grate, waxed too). Every second it hurts everyone
+  on it by 2 and slows them. A strike without a battery lasts 30 seconds. The list is the `quality_of_life:electrifiable` block tag.
+- **Lever:** between two wires, it lets lightning through only while it is on.
+- **Resistor:** redstone between 2 copper wires. Each new redstone signal opens or closes it.
+- **Lightning Ball:** creative only. Lightning strikes where it lands, or the lightning rod within 2 blocks.
+
 ### Villager buckets
 
 Right-click a villager with an empty **bucket** to pick it up, and right-click the ground to put it down.

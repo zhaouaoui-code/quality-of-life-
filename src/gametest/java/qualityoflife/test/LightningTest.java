@@ -1029,6 +1029,22 @@ public class LightningTest {
 	}
 
 	@GameTest
+	public void coilChargesTheOtherHand(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		BlockPos coil = new BlockPos(3, 1, 3);
+		put(helper, Lightning.TESLA_COIL, 3, 1, 3);
+		strike(helper, 3, 1, 3);
+		Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+		player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_SPEAR));
+		player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.IRON_SWORD));
+		helper.useBlock(coil, player);
+		helper.assertTrue(player.getOffhandItem().has(Lightning.CHARGE), "The sword in the other hand got nothing");
+		helper.assertFalse(player.getMainHandItem().has(Lightning.CHARGE), "The diamond spear got a charge");
+		helper.assertFalse(isLit(helper, 3, 1, 3), "The charge should be used up");
+		helper.succeed();
+	}
+
+	@GameTest
 	public void diamondStoneAndWoodTakeNoCharge(GameTestHelper helper) {
 		ground(helper, Blocks.STONE);
 		BlockPos coil = new BlockPos(3, 1, 3);
@@ -1274,6 +1290,17 @@ public class LightningTest {
 	@GameTest(maxTicks = 70)
 	public void ballHitsRod(GameTestHelper helper) {
 		assertBallStrikesOnce(helper, new Vec3(3.5, 6.0, 3.5), new Vec3(3.5, 2.0, 3.5));
+	}
+
+	/** Thrown from the side with the wire, it has to strike the rod and not the wire, or wires on other sides get nothing. */
+	@GameTest(maxTicks = 70)
+	public void ballHitsRodFromTheSideOfItsWire(GameTestHelper helper) {
+		put(helper, Blocks.STONE, 2, 0, 3);
+		put(helper, Blocks.STONE, 1, 0, 3);
+		put(helper, Lightning.COPPER_WIRE, 2, 1, 3);
+		put(helper, Lightning.TESLA_COIL, 1, 1, 3);
+		assertBallStrikesOnce(helper, new Vec3(6.5, 3.2, 3.5), new Vec3(3.5, 1.6, 3.5));
+		helper.runAfterDelay(49, () -> helper.assertTrue(isLit(helper, 1, 1, 3), "The coil on the other side of the rod got nothing"));
 	}
 
 	@GameTest(maxTicks = 70)

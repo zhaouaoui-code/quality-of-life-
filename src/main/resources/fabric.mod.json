@@ -3,7 +3,7 @@
 	"id": "quality_of_life",
 	"version": "${version}",
 	"name": "Armors, Mushrooms, and Conveniences",
-	"description": "Mushroom creatures, spore balls, villagers in buckets, armor alloys, and a warped fungus that scares hoglins.",
+	"description": "Mushroom creatures, tree-growing saplingers, obsidian shuriken, villagers in buckets, armor alloys, and a warped fungus that scares hoglins.",
 	"license": "MIT",
 	"icon": "assets/quality_of_life/icon.png",
 	"environment": "*",
