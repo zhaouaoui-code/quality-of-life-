@@ -19,7 +19,7 @@ attacking calm down and back off.
 1. Craft a **breeze rod + bone + material** into a speed ingot or gem. The materials are copper
    ingot, iron ingot, gold ingot, diamond and netherite ingot.
 2. Craft that with an armor piece of the same material to make it **swift**, such as a Swift Iron
-   Chestplate. Chainmail uses the speed iron ingot. Enchantments, trims and damage are kept.
+   Chestplate. A turtle shell uses the speed iron ingot. Enchantments, trims and damage are kept.
 
 You move 10% faster while wearing a swift **chestplate**, or any **two other** swift pieces. The
 pieces can be different materials, and wearing more does not add more speed.
@@ -27,8 +27,8 @@ pieces can be different materials, and wearing more does not add more speed.
 ### Fireproof alloy
 
 Surround a **netherite ingot** with 2 blaze rods (left and right) and 2 magma creams (above and
-below) to make a Fireproof Netherite Ingot. Craft it with **any** armor piece, including leather and
-turtle shell, to make it fireproof.
+below) to make a Fireproof Netherite Ingot. Craft it with a copper, iron, gold, diamond or netherite armor
+piece, or a turtle shell, to make it fireproof.
 
 You have Fire Resistance while wearing a fireproof **chestplate**, or any **two other** fireproof
 pieces. It lasts up to 2 seconds after you take them off.
@@ -40,14 +40,17 @@ pieces. It lasts up to 2 seconds after you take them off.
    Normal, splash and lingering potions of either level all work, in any mix.
 2. Craft Liquid Aether with a copper, iron, gold or netherite ingot, or a diamond, for the aether
    version of it.
-3. Craft that with an armor piece of the same material. Chainmail uses the aether iron ingot.
+3. Craft that with an armor piece of the same material. A turtle shell uses the aether iron
+   ingot.
 
 You have 2.5 extra hearts while wearing an aether **chestplate**, or any **two other** aether pieces.
 
 ### Mixing alloys
 
-Each armor piece holds one alloy; crafting on a different one replaces it. You can still have both
-properties at once, such as a swift chestplate with a fireproof helmet and boots.
+- Chainmail and leather armor cannot take alloys.
+- Each armor piece holds one alloy; crafting on a different one replaces it. You can still have
+  several properties at once, such as a swift chestplate with a fireproof helmet and boots.
+- Alloyed armor keeps everything else it does. Gold still calms piglins, for example.
 
 ## Installing
 

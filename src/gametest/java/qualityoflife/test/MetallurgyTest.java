@@ -2,15 +2,19 @@ package qualityoflife.test;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Stream;
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.component.TypedDataComponent;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.piglin.PiglinAi;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -20,6 +24,7 @@ import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SmithingRecipeInput;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.item.equipment.Equippable;
 
 import qualityoflife.metallurgy.Alloy;
 import qualityoflife.metallurgy.AlloyLook;
@@ -56,8 +61,7 @@ public class MetallurgyTest {
 	private static void assertFitsMatchingArmor(GameTestHelper helper, Alloy alloy, Item copper, Item iron, Item gold, Item diamond, Item netherite) {
 		Map.of(
 				copper, List.of(Items.COPPER_HELMET, Items.COPPER_CHESTPLATE, Items.COPPER_LEGGINGS, Items.COPPER_BOOTS),
-				iron, List.of(Items.IRON_HELMET, Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS, Items.IRON_BOOTS,
-						Items.CHAINMAIL_HELMET, Items.CHAINMAIL_CHESTPLATE, Items.CHAINMAIL_LEGGINGS, Items.CHAINMAIL_BOOTS),
+				iron, List.of(Items.IRON_HELMET, Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS, Items.IRON_BOOTS, Items.TURTLE_HELMET),
 				gold, List.of(Items.GOLDEN_HELMET, Items.GOLDEN_CHESTPLATE, Items.GOLDEN_LEGGINGS, Items.GOLDEN_BOOTS),
 				diamond, List.of(Items.DIAMOND_HELMET, Items.DIAMOND_CHESTPLATE, Items.DIAMOND_LEGGINGS, Items.DIAMOND_BOOTS),
 				netherite, List.of(Items.NETHERITE_HELMET, Items.NETHERITE_CHESTPLATE, Items.NETHERITE_LEGGINGS, Items.NETHERITE_BOOTS)
@@ -66,6 +70,7 @@ public class MetallurgyTest {
 			helper.assertTrue(result.is(piece) && result.get(Metallurgy.ALLOY) == alloy, "Wrong result for " + piece + ": " + result);
 			ItemStack refreshed = AlloyLook.refresh(result.copy());
 			helper.assertTrue(ItemStack.isSameItemSameComponents(result, refreshed), "Recipe look differs from AlloyLook for " + piece);
+			assertKeepsProperties(helper, piece, result);
 			helper.assertTrue(craft(helper, result, new ItemStack(ingot)).isEmpty(), "Armor should not accept the same alloy twice");
 		}));
 		helper.succeed();
@@ -162,10 +167,8 @@ public class MetallurgyTest {
 	}
 
 	@GameTest
-	public void fireproofIngotFitsAllArmor(GameTestHelper helper) {
-		List.of(Items.LEATHER_HELMET, Items.LEATHER_CHESTPLATE, Items.LEATHER_LEGGINGS, Items.LEATHER_BOOTS,
-				Items.COPPER_HELMET, Items.COPPER_CHESTPLATE, Items.COPPER_LEGGINGS, Items.COPPER_BOOTS,
-				Items.CHAINMAIL_HELMET, Items.CHAINMAIL_CHESTPLATE, Items.CHAINMAIL_LEGGINGS, Items.CHAINMAIL_BOOTS,
+	public void fireproofIngotFitsEveryAlloyableArmor(GameTestHelper helper) {
+		List.of(Items.COPPER_HELMET, Items.COPPER_CHESTPLATE, Items.COPPER_LEGGINGS, Items.COPPER_BOOTS,
 				Items.IRON_HELMET, Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS, Items.IRON_BOOTS,
 				Items.GOLDEN_HELMET, Items.GOLDEN_CHESTPLATE, Items.GOLDEN_LEGGINGS, Items.GOLDEN_BOOTS,
 				Items.DIAMOND_HELMET, Items.DIAMOND_CHESTPLATE, Items.DIAMOND_LEGGINGS, Items.DIAMOND_BOOTS,
@@ -175,13 +178,14 @@ public class MetallurgyTest {
 			ItemStack result = craft(helper, new ItemStack(piece), new ItemStack(Metallurgy.FIREPROOF_NETHERITE_INGOT));
 			helper.assertTrue(result.is(piece) && result.get(Metallurgy.ALLOY) == Alloy.FIREPROOF, "Wrong result for " + piece + ": " + result);
 			helper.assertTrue(ItemStack.isSameItemSameComponents(result, AlloyLook.refresh(result.copy())), "Recipe look differs from AlloyLook for " + piece);
+			assertKeepsProperties(helper, piece, result);
 		});
 		helper.succeed();
 	}
 
 	@GameTest
 	public void fireproofChestplateResistsFire(GameTestHelper helper) {
-		assertFireproof(helper, true, fireproof(Items.LEATHER_CHESTPLATE));
+		assertFireproof(helper, true, fireproof(Items.IRON_CHESTPLATE));
 	}
 
 	@GameTest
@@ -192,6 +196,52 @@ public class MetallurgyTest {
 	@GameTest
 	public void oneFireproofPieceAndOneSwiftPieceDoNothing(GameTestHelper helper) {
 		assertFireproof(helper, false, fireproof(Items.IRON_HELMET), swift(Items.IRON_BOOTS));
+	}
+
+	/** Everything but the alloy and its look must match the plain armor piece. */
+	private static void assertKeepsProperties(GameTestHelper helper, Item piece, ItemStack result) {
+		ItemStack plain = new ItemStack(piece);
+
+		for (TypedDataComponent<?> component : plain.getComponents()) {
+			if (component.type() != DataComponents.ITEM_MODEL && component.type() != DataComponents.EQUIPPABLE) {
+				helper.assertTrue(Objects.equals(component.value(), result.get(component.type())), piece + " lost " + component.type());
+			}
+		}
+
+		Equippable before = plain.get(DataComponents.EQUIPPABLE);
+		Equippable after = result.get(DataComponents.EQUIPPABLE);
+		helper.assertTrue(before.slot() == after.slot()
+				&& before.equipSound().equals(after.equipSound())
+				&& before.cameraOverlay().equals(after.cameraOverlay())
+				&& before.allowedEntities().equals(after.allowedEntities())
+				&& before.dispensable() == after.dispensable()
+				&& before.swappable() == after.swappable()
+				&& before.damageOnHurt() == after.damageOnHurt(), piece + " equips differently");
+	}
+
+	@GameTest
+	public void alloyedGoldStillPacifiesPiglins(GameTestHelper helper) {
+		for (Item alloy : List.of(Metallurgy.SPEED_GOLD_INGOT, Metallurgy.FIREPROOF_NETHERITE_INGOT, Metallurgy.AETHER_GOLD_INGOT)) {
+			ServerPlayer player = helper.makeMockServerPlayerInLevel();
+			helper.assertFalse(PiglinAi.isWearingSafeArmor(player), "Unarmored players should not be safe");
+			player.setItemSlot(EquipmentSlot.FEET, craft(helper, new ItemStack(Items.GOLDEN_BOOTS), new ItemStack(alloy)));
+			helper.assertTrue(PiglinAi.isWearingSafeArmor(player), "Piglins should accept gold boots with " + alloy);
+		}
+
+		helper.succeed();
+	}
+
+	@GameTest
+	public void chainmailAndLeatherTakeNoAlloy(GameTestHelper helper) {
+		for (Item piece : List.of(
+				Items.CHAINMAIL_HELMET, Items.CHAINMAIL_CHESTPLATE, Items.CHAINMAIL_LEGGINGS, Items.CHAINMAIL_BOOTS,
+				Items.LEATHER_HELMET, Items.LEATHER_CHESTPLATE, Items.LEATHER_LEGGINGS, Items.LEATHER_BOOTS)) {
+			for (Item alloy : List.of(Metallurgy.SPEED_IRON_INGOT, Metallurgy.FIREPROOF_NETHERITE_INGOT, Metallurgy.AETHER_IRON_INGOT)) {
+				helper.assertTrue(craft(helper, new ItemStack(piece), new ItemStack(alloy)).isEmpty(), piece + " should not accept " + alloy);
+			}
+		}
+
+		helper.succeed();
 	}
 
 	@GameTest

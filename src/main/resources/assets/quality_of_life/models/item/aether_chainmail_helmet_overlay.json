@@ -1,6 +1,0 @@
-{
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "quality_of_life:item/aether_chainmail_helmet_overlay"
-  }
-}

@@ -2,17 +2,17 @@
   "type": "minecraft:crafting_transmute",
   "category": "equipment",
   "group": "aether_armor",
-  "input": "minecraft:chainmail_helmet",
+  "input": "minecraft:turtle_helmet",
   "material": "quality_of_life:aether_iron_ingot",
   "result": {
-    "id": "minecraft:chainmail_helmet",
+    "id": "minecraft:turtle_helmet",
     "components": {
       "quality_of_life:alloy": "aether",
-      "minecraft:item_model": "quality_of_life:aether_chainmail_helmet",
+      "minecraft:item_model": "quality_of_life:aether_turtle_helmet",
       "minecraft:equippable": {
         "slot": "head",
-        "equip_sound": "minecraft:item.armor.equip_chain",
-        "asset_id": "quality_of_life:aether_chainmail"
+        "equip_sound": "minecraft:item.armor.equip_turtle",
+        "asset_id": "quality_of_life:aether_turtle_scute"
       }
     }
   }

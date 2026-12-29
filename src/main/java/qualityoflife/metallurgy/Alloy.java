@@ -59,6 +59,11 @@ public enum Alloy implements StringRepresentable, TooltipProvider {
 		@Override
 		protected void apply(LivingEntity wearer, boolean active) {
 			setModifier(wearer, Attributes.MAX_HEALTH, BONUS, active);
+
+			// The extra hearts go away with the armor.
+			if (!active && wearer.getHealth() > wearer.getMaxHealth()) {
+				wearer.setHealth(wearer.getMaxHealth());
+			}
 		}
 	};
 

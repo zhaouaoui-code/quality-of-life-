@@ -1,0 +1,17 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "minecraft:turtle_scute"
+      },
+      {
+        "texture": "quality_of_life:aether_turtle_scute"
+      }
+    ],
+    "humanoid_baby": [
+      {
+        "texture": "minecraft:turtle_scute"
+      }
+    ]
+  }
+}
