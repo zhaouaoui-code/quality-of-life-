@@ -93,12 +93,15 @@ Craft spores with one other item, then throw the ball.
 | --- | --- | --- |
 | Warped | Copper ingot | Mobs within 3 blocks are teleported 6 blocks away from you |
 | Crimson | Gunpowder | A circle of fire, 5 blocks in radius |
-| Red | Apple | Random oak, birch, spruce or acacia trees, crops, flowers and berries grow on any ground |
+| Red | Apple | Random oak, birch, spruce or acacia trees, crops, flowers and berries grow on natural ground |
 | Brown | Apple | Roots cover the ground and slow anything that walks through them |
 
 - Warped balls never move players, bosses or near-bosses (ender dragon, wither, warden, elder guardian,
   ravager and breeze). Other mods can add to the `quality_of_life:warp_immune` entity tag.
-- Where a crop grows, the ground turns into farmland, whatever it was before.
+- Red balls grow plants on dirt, grass, sand, gravel, clay, stone, cobblestone, netherrack, end stone and
+  other natural ground. Built floors such as planks and bricks are left alone. Data packs can change the
+  list with the `quality_of_life:red_spores_grow_on` block tag.
+- Where a crop grows, the ground turns into farmland.
 - Roots wither away after 20 to 30 seconds, or when you break them.
 - Balls do not work on the surface of water or lava.
 

@@ -98,8 +98,12 @@ public class PlaythroughTest implements FabricClientGameTest {
 			step("warped ball", this::throwWarped);
 			step("crimson ball", this::throwCrimson);
 
-			for (Block ground : List.of(Blocks.GRASS_BLOCK, Blocks.STONE, Blocks.SAND, Blocks.NETHERRACK, Blocks.END_STONE, Blocks.FARMLAND)) {
+			for (Block ground : List.of(Blocks.GRASS_BLOCK, Blocks.DIRT, Blocks.STONE, Blocks.COBBLESTONE, Blocks.SAND, Blocks.GRAVEL, Blocks.NETHERRACK, Blocks.END_STONE, Blocks.FARMLAND)) {
 				step("red ball on " + ground, () -> throwRed(ground, false));
+			}
+
+			for (Block floor : List.of(Blocks.OAK_PLANKS, Blocks.STONE_BRICKS, Blocks.OBSIDIAN, Blocks.DIAMOND_BLOCK)) {
+				step("red ball leaves " + floor, () -> throwRedOnBuiltFloor(floor));
 			}
 
 			step("red ball in the dark", () -> throwRed(Blocks.DEEPSLATE, true));
@@ -465,6 +469,23 @@ public class PlaythroughTest implements FabricClientGameTest {
 		check(unwanted == 0, "Grew a cherry, poplar or pale oak on " + ground);
 		check(plants >= 8, "Only " + plants + " plants on " + ground);
 		check(logs >= 3, "No tree on " + ground);
+	}
+
+	private void throwRedOnBuiltFloor(Block floor) {
+		arena(floor);
+		placePlayer(0.0, -9.0, 0.0F, 14.0F);
+		hold(new ItemStack(Mushrooms.SPORE_BALLS.get(MushroomType.RED)));
+		use();
+		waitUntil(level -> player().getMainHandItem().isEmpty() && all(level, SporeBall.class).isEmpty(), 60, "The ball never landed");
+		context.waitTicks(5);
+		server(level -> {
+			int grown = count(level, state -> !state.isAir());
+			check(grown == 0, grown + " blocks grew on " + floor);
+
+			for (BlockPos pos : BlockPos.betweenClosed(-14, FLOOR - 1, -14, 14, FLOOR - 1, 14)) {
+				check(level.getBlockState(pos).is(floor), "The floor changed to " + level.getBlockState(pos));
+			}
+		});
 	}
 
 	private void throwBrown() {

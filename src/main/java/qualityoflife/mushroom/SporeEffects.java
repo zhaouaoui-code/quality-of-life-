@@ -39,6 +39,9 @@ public final class SporeEffects {
 	/** Bosses and near-bosses, which warped spore balls cannot move. */
 	public static final TagKey<EntityType<?>> WARP_IMMUNE = TagKey.create(Registries.ENTITY_TYPE, QualityOfLife.id("warp_immune"));
 
+	/** Natural ground that red spore balls grow plants on. Built floors are left alone. */
+	public static final TagKey<Block> RED_SPORES_GROW_ON = TagKey.create(Registries.BLOCK, QualityOfLife.id("red_spores_grow_on"));
+
 	private static final double WARP_REACH = 3.0;
 	private static final double WARP_DISTANCE = 6.0;
 	private static final int RING_POINTS = 24;
@@ -160,7 +163,7 @@ public final class SporeEffects {
 				level.setBlockAndUpdate(pos, Mushrooms.SLOWING_ROOTS.defaultBlockState()));
 	}
 
-	/** Grows trees, crops and wild plants. Crops turn the ground into farmland, so something grows on any ground. */
+	/** Grows trees, crops and wild plants on natural ground. Crops turn the ground into farmland, so they grow on sand and stone too. */
 	private static void grow(ServerLevel level, BlockPos center, @Nullable Entity thrower) {
 		RandomSource random = level.getRandom();
 		level.playSound(null, center, SoundEvents.BONE_MEAL_USE, SoundSource.BLOCKS, 1.0F, 1.0F);
@@ -209,8 +212,8 @@ public final class SporeEffects {
 		BlockPos below = pos.below();
 		BlockState ground = level.getBlockState(below);
 
-		// Never turn containers or unbreakable blocks into farmland.
-		if (ground.hasBlockEntity() || ground.getDestroySpeed(level, below) < 0.0F) {
+		// Suspicious sand holds an item, so leave it alone.
+		if (ground.hasBlockEntity()) {
 			return;
 		}
 
@@ -232,7 +235,8 @@ public final class SporeEffects {
 	private static @Nullable BlockPos randomGround(ServerLevel level, BlockPos center, RandomSource random, @Nullable Entity thrower) {
 		int x = random.nextIntBetweenInclusive(-PLANT_RADIUS, PLANT_RADIUS);
 		int z = random.nextIntBetweenInclusive(-PLANT_RADIUS, PLANT_RADIUS);
-		return findGround(level, center.offset(x, 0, z), thrower);
+		BlockPos pos = findGround(level, center.offset(x, 0, z), thrower);
+		return pos != null && level.getBlockState(pos.below()).is(RED_SPORES_GROW_ON) ? pos : null;
 	}
 
 	private static void forEachGroundInCircle(ServerLevel level, BlockPos center, int radius, @Nullable Entity thrower, Consumer<BlockPos> action) {

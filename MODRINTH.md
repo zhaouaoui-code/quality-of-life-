@@ -34,7 +34,7 @@ Craft the spores into balls and throw them:
 
 - **Warped** (copper ingot): teleports mobs 6 blocks away from you. Bosses are immune.
 - **Crimson** (gunpowder): leaves a circle of fire, 5 blocks in radius.
-- **Red** (apple): grows random trees, crops and flowers on any ground.
+- **Red** (apple): grows random trees, crops and flowers on natural ground, even sand and stone.
 - **Brown** (apple): covers the ground for 20 to 30 seconds in roots that slow anything walking through.
 
 ### Villager buckets
