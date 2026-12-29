@@ -221,13 +221,17 @@ public class MetallurgyTest {
 		ItemStack sponge = new ItemStack(Items.SPONGE);
 		ItemStack ink = new ItemStack(Items.GLOW_INK_SAC);
 
-		for (List<ItemStack> around : List.of(List.of(trident, sponge, ink), List.of(ink, trident, sponge), List.of(sponge, ink, trident))) {
+		ItemStack goldfish = new ItemStack(Metallurgy.GOLDFISH);
+
+		for (List<ItemStack> around : List.of(List.of(trident, sponge, ink, goldfish), List.of(ink, goldfish, trident, sponge), List.of(goldfish, sponge, ink, trident))) {
 			CraftingInput input = CraftingInput.of(3, 3, List.of(
 					ItemStack.EMPTY, around.get(0), ItemStack.EMPTY,
 					around.get(1), heart, around.get(2),
-					ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY));
+					ItemStack.EMPTY, around.get(3), ItemStack.EMPTY));
 			helper.assertTrue(craft(helper, input).is(Metallurgy.SEA_STONE), "Sea stone should craft in any order");
 		}
+
+		helper.assertTrue(craft(helper, heart, trident, sponge, ink).isEmpty(), "Sea stone should need a goldfish");
 
 		helper.succeed();
 	}

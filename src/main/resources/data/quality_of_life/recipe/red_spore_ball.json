@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "quality_of_life:red_spores",
+    "minecraft:apple"
+  ],
+  "result": {
+    "id": "quality_of_life:red_spore_ball"
+  }
+}

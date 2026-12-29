@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "quality_of_life:crimson_spores",
+    "minecraft:gunpowder"
+  ],
+  "result": {
+    "id": "quality_of_life:crimson_spore_ball"
+  }
+}

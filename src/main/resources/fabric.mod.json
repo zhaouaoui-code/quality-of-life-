@@ -10,6 +10,9 @@
 	"entrypoints": {
 		"main": [
 			"qualityoflife.QualityOfLife"
+		],
+		"client": [
+			"qualityoflife.client.QualityOfLifeClient"
 		]
 	},
 	"mixins": [

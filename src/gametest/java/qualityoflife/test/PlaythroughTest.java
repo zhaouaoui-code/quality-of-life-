@@ -1,0 +1,635 @@
+package qualityoflife.test;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+import qualityoflife.metallurgy.Metallurgy;
+import qualityoflife.mushroom.MushroomType;
+import qualityoflife.mushroom.Mushling;
+import qualityoflife.mushroom.Mushrooms;
+import qualityoflife.villager.VillagerBucketItem;
+
+/** Plays every feature the way a player would, with real keys in a real client, and photographs it. */
+public class PlaythroughTest implements FabricClientGameTest {
+	private static final int FLOOR = 100;
+	private static final List<List<Item>> SETS = List.of(
+			List.of(Items.COPPER_HELMET, Items.COPPER_CHESTPLATE, Items.COPPER_LEGGINGS, Items.COPPER_BOOTS),
+			List.of(Items.IRON_HELMET, Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS, Items.IRON_BOOTS),
+			List.of(Items.GOLDEN_HELMET, Items.GOLDEN_CHESTPLATE, Items.GOLDEN_LEGGINGS, Items.GOLDEN_BOOTS),
+			List.of(Items.DIAMOND_HELMET, Items.DIAMOND_CHESTPLATE, Items.DIAMOND_LEGGINGS, Items.DIAMOND_BOOTS),
+			List.of(Items.NETHERITE_HELMET, Items.NETHERITE_CHESTPLATE, Items.NETHERITE_LEGGINGS, Items.NETHERITE_BOOTS),
+			List.of(Items.TURTLE_HELMET, Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS, Items.IRON_BOOTS));
+	private static final List<EquipmentSlot> SLOTS = List.of(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET);
+
+	private final List<String> failures = new ArrayList<>();
+	private ClientGameTestContext context;
+	private TestSingleplayerContext world;
+
+	private interface Step {
+		void run() throws Exception;
+	}
+
+	@Override
+	public void runTest(ClientGameTestContext context) {
+		this.context = context;
+
+		try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+			this.world = singleplayer;
+			singleplayer.getConnection().waitForChunksRender();
+
+			for (String name : List.of("swift", "fireproof", "aether", "leaping", "sea")) {
+				step(name + " armor picture", () -> photographArmor(name));
+			}
+
+			step("menus", this::photographMenus);
+			step("mushlings picture", this::photographMushlings);
+			step("mushling flees", this::mushlingFlees);
+			step("mushling follows beetroot", this::mushlingFollowsBeetroot);
+			step("mushlings breed", this::mushlingsBreed);
+			step("warped ball", this::throwWarped);
+			step("crimson ball", this::throwCrimson);
+
+			for (Block ground : List.of(Blocks.GRASS_BLOCK, Blocks.STONE, Blocks.SAND, Blocks.NETHERRACK, Blocks.END_STONE, Blocks.FARMLAND)) {
+				step("red ball on " + ground, () -> throwRed(ground, false));
+			}
+
+			step("red ball in the dark", () -> throwRed(Blocks.DEEPSLATE, true));
+			step("brown ball", this::throwBrown);
+			step("villager bucket", this::carryVillager);
+			step("swift walking", this::swiftWalking);
+			step("leaping jump", this::leapingJump);
+			step("fireproof in lava", this::fireproofLava);
+			step("aether hearts", this::aetherHearts);
+			step("sea armor", this::seaArmor);
+		}
+
+		if (!this.failures.isEmpty()) {
+			throw new AssertionError("Playthrough problems:\n" + String.join("\n", this.failures));
+		}
+	}
+
+	private void step(String name, Step step) {
+		try {
+			step.run();
+			System.out.println("PLAYTHROUGH ok: " + name);
+		} catch (Throwable problem) {
+			System.out.println("PLAYTHROUGH wrong: " + name + ": " + problem);
+			StackTraceElement[] trace = problem.getStackTrace();
+
+			for (int i = 0; i < Math.min(trace.length, 12); i++) {
+				System.out.println("PLAYTHROUGH wrong at " + trace[i]);
+			}
+
+			this.failures.add(name + ": " + problem);
+			context.takeScreenshot("problem-" + name.replaceAll("[^a-z]+", "-"));
+			context.setScreen(() -> null);
+		}
+	}
+
+	// Pictures
+
+	private void photographArmor(String alloy) {
+		arena(Blocks.SMOOTH_STONE);
+		server(level -> {
+			for (int i = 0; i < SETS.size(); i++) {
+				ArmorStand stand = spawn(level, EntityTypes.ARMOR_STAND, new Vec3(-5.0 + i * 2.0, FLOOR, 5.0), 180.0F);
+				stand.setShowArms(true);
+
+				for (int piece = 0; piece < 4; piece++) {
+					stand.setItemSlot(SLOTS.get(piece), alloyed(level, SETS.get(i).get(piece), alloy));
+				}
+			}
+		});
+		placePlayer(0.0, 0.2, 0.0F, 8.0F);
+		photograph("armor-" + alloy);
+	}
+
+	private static ItemStack alloyed(ServerLevel level, Item piece, String alloy) {
+		for (Item material : BuiltInRegistries.ITEM) {
+			String id = BuiltInRegistries.ITEM.getKey(material).toString();
+			boolean matches = switch (alloy) {
+				case "swift" -> id.startsWith("quality_of_life:speed_");
+				case "fireproof" -> id.equals("quality_of_life:fireproof_netherite_ingot");
+				case "aether" -> id.startsWith("quality_of_life:aether_");
+				case "leaping" -> id.equals("quality_of_life:leaping_emerald");
+				default -> id.equals("quality_of_life:sea_stone");
+			};
+
+			if (matches) {
+				CraftingInput input = CraftingInput.of(2, 1, List.of(new ItemStack(piece), new ItemStack(material)));
+				ItemStack result = level.recipeAccess().getRecipeFor(RecipeType.CRAFTING, input, level)
+						.map(recipe -> recipe.value().assemble(input)).orElse(ItemStack.EMPTY);
+
+				if (!result.isEmpty()) {
+					return result;
+				}
+			}
+		}
+
+		throw new AssertionError("Nothing makes " + alloy + " " + piece);
+	}
+
+	private void photographMenus() {
+		arena(Blocks.GRASS_BLOCK);
+		List<ItemStack> armor = world.getServer().computeOnServer(server -> {
+			List<ItemStack> all = new ArrayList<>();
+
+			for (String alloy : List.of("swift", "fireproof", "aether", "leaping", "sea")) {
+				for (int set = 0; set < SETS.size(); set++) {
+					for (int piece = 0; piece < (set == 5 ? 1 : 4); piece++) {
+						all.add(alloyed(level(), SETS.get(set).get(piece), alloy));
+					}
+				}
+			}
+
+			return all;
+		});
+		List<ItemStack> items = new ArrayList<>();
+		BuiltInRegistries.ITEM.forEach(item -> {
+			if (BuiltInRegistries.ITEM.getKey(item).getNamespace().equals("quality_of_life")) {
+				items.add(new ItemStack(item));
+			}
+		});
+		openChest("menu-items", "Everything new", items);
+		openChest("menu-armor-1", "Swift, fireproof, aether", armor.subList(0, 54));
+		openChest("menu-armor-2", "Aether, leaping, sea", armor.subList(54, armor.size()));
+	}
+
+	private void openChest(String picture, String title, List<ItemStack> stacks) {
+		server(level -> {
+			SimpleContainer container = new SimpleContainer(54);
+
+			for (int i = 0; i < Math.min(54, stacks.size()); i++) {
+				container.setItem(i, stacks.get(i).copy());
+			}
+
+			player().openMenu(new SimpleMenuProvider((id, inventory, user) -> ChestMenu.sixRows(id, inventory, container), Component.literal(title)));
+		});
+		context.waitTicks(10);
+		context.takeScreenshot(TestScreenshotOptions.of(picture).disableCounterPrefix().withSize(1280, 960));
+		server(level -> player().closeContainer());
+		context.waitTicks(5);
+	}
+
+	private void photographMushlings() {
+		arena(Blocks.GRASS_BLOCK);
+		server(level -> {
+			MushroomType[] types = MushroomType.values();
+
+			for (int i = 0; i < types.length; i++) {
+				Mushling adult = spawn(level, Mushrooms.MUSHLINGS.get(types[i]), new Vec3(-2.25 + i * 1.5, FLOOR, 3.2), 180.0F);
+				adult.setNoAi(true);
+				Mushling baby = spawn(level, Mushrooms.MUSHLINGS.get(types[i]), new Vec3(-1.6 + i * 1.4, FLOOR, 2.3), 180.0F);
+				baby.setBaby(true);
+				baby.setNoAi(true);
+			}
+		});
+		placePlayer(0.0, 0.0, 0.0F, 25.0F);
+		photograph("mushlings");
+	}
+
+	// Mushlings
+
+	private void mushlingFlees() {
+		for (GameType mode : List.of(GameType.SURVIVAL, GameType.CREATIVE)) {
+			arena(Blocks.GRASS_BLOCK);
+			placePlayer(0.0, 0.0, 0.0F, 10.0F);
+			server(level -> {
+				player().setGameMode(mode);
+				spawn(level, Mushrooms.MUSHLINGS.get(MushroomType.RED), new Vec3(0.0, FLOOR, 4.0), 0.0F);
+			});
+			context.waitTicks(80);
+			double distance = onServer(level -> (double) mushling(level).distanceTo(player()));
+			check(distance > 7.0, mode + ": mushling is only " + distance + " blocks away");
+		}
+	}
+
+	private void mushlingFollowsBeetroot() {
+		arena(Blocks.GRASS_BLOCK);
+		placePlayer(0.0, 0.0, 0.0F, 10.0F);
+		hold(new ItemStack(Items.BEETROOT, 4));
+		server(level -> spawn(level, Mushrooms.MUSHLINGS.get(MushroomType.BROWN), new Vec3(0.0, FLOOR, 7.0), 0.0F));
+		context.waitTicks(120);
+		double distance = onServer(level -> (double) mushling(level).distanceTo(player()));
+		check(distance < 4.0, "Mushling stayed " + distance + " blocks away");
+	}
+
+	private void mushlingsBreed() {
+		arena(Blocks.GRASS_BLOCK);
+		placePlayer(0.0, 0.0, 0.0F, 30.0F);
+		hold(new ItemStack(Items.BEETROOT, 8));
+
+		for (int i = 0; i < 2; i++) {
+			// Feed each with a real right click while it stands still in front of the player.
+			Entity fed = onServer(level -> {
+				Mushling mushling = spawn(level, Mushrooms.MUSHLINGS.get(MushroomType.CRIMSON), new Vec3(0.0, FLOOR, 1.8), 180.0F);
+				mushling.setNoAi(true);
+				return mushling;
+			});
+			context.waitTicks(5);
+			use();
+			check(onServer(level -> ((Mushling) fed).isInLove()), "Right click with beetroot did nothing");
+			int side = i * 2 - 1;
+			server(level -> fed.snapTo(side * 1.5, FLOOR, 3.0, 180.0F, 0.0F));
+		}
+
+		server(level -> all(level, Mushling.class).forEach(mushling -> mushling.setNoAi(false)));
+		waitUntil(level -> all(level, Mushling.class).stream().anyMatch(Mushling::isBaby), 300, "No baby was born");
+		photograph("mushlings-breeding");
+	}
+
+	// Spore balls
+
+	private void throwWarped() {
+		arena(Blocks.GRASS_BLOCK);
+		placePlayer(0.0, 0.0, 0.0F, 22.0F);
+		hold(new ItemStack(Mushrooms.SPORE_BALLS.get(MushroomType.WARPED)));
+		server(level -> {
+			for (int i = -1; i <= 1; i++) {
+				spawn(level, EntityTypes.PIG, new Vec3(i * 1.5, FLOOR, 4.0), 180.0F).setNoAi(true);
+			}
+		});
+		photograph("warped-ball-before");
+		Vec3 start = onServer(level -> player().position());
+		use();
+		context.waitTicks(20);
+		photograph("warped-ball-after");
+		server(level -> {
+			for (Mob pig : all(level, net.minecraft.world.entity.animal.pig.Pig.class)) {
+				check(pig.distanceTo(player()) > 9.0F, "Pig is only " + pig.distanceTo(player()) + " blocks away");
+			}
+
+			check(player().position().distanceTo(start) < 0.1, "The thrower was moved");
+		});
+	}
+
+	private void throwCrimson() {
+		arena(Blocks.SMOOTH_STONE);
+		placePlayer(0.0, -9.0, 0.0F, 14.0F);
+		hold(new ItemStack(Mushrooms.SPORE_BALLS.get(MushroomType.CRIMSON)));
+		use();
+		waitUntil(level -> count(level, state -> state.is(Blocks.FIRE)) > 0, 60, "No fire");
+		int fires = onServer(level -> count(level, state -> state.is(Blocks.FIRE)));
+		check(fires >= 70 && fires <= 81, fires + " fires, a 5 block circle has 81");
+		photograph("crimson-ball");
+	}
+
+	private void throwRed(Block ground, boolean dark) {
+		arena(ground);
+
+		if (dark) {
+			command("fill -14 " + (FLOOR + 9) + " -14 14 " + (FLOOR + 9) + " 14 stone");
+			command("fill -14 " + FLOOR + " -14 14 " + (FLOOR + 9) + " -14 stone");
+			command("fill -14 " + FLOOR + " 14 14 " + (FLOOR + 9) + " 14 stone");
+			command("fill -14 " + FLOOR + " -14 -14 " + (FLOOR + 9) + " 14 stone");
+			command("fill 14 " + FLOOR + " -14 14 " + (FLOOR + 9) + " 14 stone");
+			context.waitTicks(20);
+		}
+
+		placePlayer(0.0, -9.0, 0.0F, 14.0F);
+		hold(new ItemStack(Mushrooms.SPORE_BALLS.get(MushroomType.RED)));
+		use();
+		context.waitTicks(40);
+		int plants = onServer(level -> count(level, state -> state.getBlock() instanceof net.minecraft.world.level.block.VegetationBlock));
+		int logs = onServer(level -> count(level, state -> state.is(net.minecraft.tags.BlockTags.LOGS)));
+		photograph("red-ball-" + BuiltInRegistries.BLOCK.getKey(ground).getPath());
+		check(plants >= 8, "Only " + plants + " plants on " + ground);
+		check(logs >= 3, "No tree on " + ground);
+	}
+
+	private void throwBrown() {
+		arena(Blocks.GRASS_BLOCK);
+		placePlayer(0.0, 0.0, 0.0F, 25.0F);
+		hold(new ItemStack(Mushrooms.SPORE_BALLS.get(MushroomType.BROWN)));
+		use();
+		waitUntil(level -> count(level, state -> state.is(Mushrooms.SLOWING_ROOTS)) == 13, 40, "Roots did not grow");
+		photograph("brown-ball");
+		double open = walkDistance(-12.0, 40);
+		double rooted = walkDistance(onServer(level -> {
+			for (BlockPos pos : BlockPos.betweenClosed(-1, FLOOR, -13, 1, FLOOR, 13)) {
+				level.setBlockAndUpdate(pos, Mushrooms.SLOWING_ROOTS.defaultBlockState());
+			}
+
+			return -12.0;
+		}), 40);
+		check(rooted < open * 0.6, "Walked " + rooted + " through roots and " + open + " without");
+	}
+
+	// Villagers
+
+	private void carryVillager() {
+		arena(Blocks.GRASS_BLOCK);
+		placePlayer(0.0, 0.0, 0.0F, 15.0F);
+		hold(new ItemStack(Items.BUCKET));
+		String before = onServer(level -> {
+			Villager villager = spawn(level, EntityTypes.VILLAGER, new Vec3(0.0, FLOOR, 2.0), 180.0F);
+			villager.setVillagerData(villager.getVillagerData().withProfession(
+					BuiltInRegistries.VILLAGER_PROFESSION.getOrThrow(VillagerProfession.CLERIC)).withLevel(2));
+			villager.setVillagerXp(20);
+			villager.setNoAi(true);
+			return describe(villager);
+		});
+		photograph("villager-before");
+		use();
+		context.waitTicks(5);
+		String name = context.computeOnClient(client -> client.player.getMainHandItem().getHoverName().getString());
+		check(name.equals("Cleric Villager Bucket"), "Holding " + name);
+		check(onServer(level -> all(level, Villager.class).isEmpty()), "The villager is still there");
+		photograph("villager-in-bucket");
+		context.getInput().lookAt(0.0F, 40.0F);
+		context.waitTicks(3);
+		use();
+		context.waitTicks(5);
+		check(onServer(level -> all(level, Villager.class).size() == 1), "The villager did not come out");
+		String after = onServer(level -> describe(all(level, Villager.class).getFirst()));
+		check(before.equals(after), "Villager changed from " + before + " to " + after);
+		check(onServer(level -> player().getMainHandItem().is(Items.BUCKET)), "The bucket should be empty again");
+		context.getInput().lookAt(0.0F, 15.0F);
+		photograph("villager-after");
+	}
+
+	private static String describe(Villager villager) {
+		StringBuilder text = new StringBuilder(villager.getUUID() + " " + villager.getVillagerData().profession().getRegisteredName()
+				+ " " + villager.getVillagerData().level() + " " + villager.getVillagerXp());
+		villager.getOffers().forEach(offer -> text.append("; ").append(offer.getCostA()).append(" for ").append(offer.getResult()));
+		return text.toString();
+	}
+
+	// Armor, on a real player
+
+	private void swiftWalking() {
+		arena(Blocks.SMOOTH_STONE);
+		wear("iron", null);
+		double normal = walkDistance(-12.0, 60);
+		wear("iron", "swift");
+		double swift = walkDistance(-12.0, 60);
+		check(swift > normal * 1.07 && swift < normal * 1.13, "Swift walked " + swift + ", normal " + normal);
+		wear("iron", null);
+		double after = walkDistance(-12.0, 60);
+		check(Math.abs(after - normal) < 0.3, "Speed should go back to normal: " + after + " against " + normal);
+	}
+
+	private void leapingJump() {
+		arena(Blocks.SMOOTH_STONE);
+		wear("iron", null);
+		double normal = jumpHeight();
+		wear("iron", "leaping");
+		double leaping = jumpHeight();
+		check(leaping > normal + 0.3, "Leaping jumped " + leaping + ", normal " + normal);
+	}
+
+	private double jumpHeight() {
+		placePlayer(0.0, 0.0, 0.0F, 0.0F);
+		context.waitTicks(10);
+		context.getInput().holdKey(options -> options.keyJump);
+		double highest = 0.0;
+
+		for (int i = 0; i < 9; i++) {
+			context.waitTick();
+			highest = Math.max(highest, context.computeOnClient(client -> client.player.getY() - FLOOR));
+		}
+
+		context.getInput().releaseKey(options -> options.keyJump);
+		context.waitTicks(15);
+		return highest;
+	}
+
+	private void fireproofLava() {
+		arena(Blocks.SMOOTH_STONE);
+		wear("iron", "fireproof");
+		command("fill -1 " + FLOOR + " -1 1 " + FLOOR + " 1 lava");
+		server(level -> player().setHealth(player().getMaxHealth()));
+		placePlayer(0.0, 0.0, 0.0F, 30.0F);
+		context.waitTicks(60);
+		check(onServer(level -> player().hasEffect(MobEffects.FIRE_RESISTANCE) && player().getHealth() == player().getMaxHealth()), "Lava still burns");
+	}
+
+	private void aetherHearts() {
+		arena(Blocks.SMOOTH_STONE);
+		wear("iron", "aether");
+		check(onServer(level -> player().getMaxHealth() == 25.0F), "Max health is not 25");
+		server(level -> player().setHealth(25.0F));
+		context.waitTicks(5);
+		context.takeScreenshot(TestScreenshotOptions.of("aether-hearts").disableCounterPrefix());
+		wear("iron", null);
+		check(onServer(level -> player().getMaxHealth() == 20.0F && player().getHealth() <= 20.0F), "Extra hearts should go away");
+	}
+
+	private void seaArmor() {
+		arena(Blocks.SMOOTH_STONE);
+		command("fill -4 " + FLOOR + " -14 4 " + (FLOOR + 11) + " 14 glass");
+		command("fill -3 " + FLOOR + " -13 3 " + (FLOOR + 10) + " 13 water");
+		context.waitTicks(10);
+		wear("iron", null);
+		int normalSink = sinkTicks();
+		double normalWalk = walkDistance(-12.0, 60);
+		wear("iron", "sea");
+		int seaSink = sinkTicks();
+		double seaWalk = walkDistance(-12.0, 40);
+		check(seaSink * 1.6 < normalSink, "Sinking took " + seaSink + " ticks, " + normalSink + " without the armor");
+		check(seaWalk / 40 > normalWalk / 60 * 1.5, "Walked " + seaWalk / 40 + " a tick underwater, " + normalWalk / 60 + " without the armor");
+		check(onServer(level -> player().hasEffect(MobEffects.WATER_BREATHING)), "No water breathing");
+		server(level -> player().addEffect(new net.minecraft.world.effect.MobEffectInstance(Metallurgy.GOLDFISH_SPEED, 1200)));
+		context.waitTicks(10);
+		double goldfishWalk = walkDistance(-12.0, 40);
+		check(goldfishWalk > seaWalk * 1.2, "Goldfish walked " + goldfishWalk + ", sea armor alone " + seaWalk);
+		server(level -> player().removeAllEffects());
+	}
+
+	private int sinkTicks() {
+		server(level -> player().teleportTo(0.5, FLOOR + 8.0, 0.5));
+		context.waitTicks(3);
+		int ticks = 0;
+
+		while (ticks < 300 && context.computeOnClient(client -> client.player.getY()) > FLOOR + 0.1) {
+			context.waitTick();
+			ticks++;
+		}
+
+		return ticks;
+	}
+
+	// Helpers
+
+	/** An empty flat platform, with nothing left from the step before. */
+	private void arena(Block ground) {
+		context.setScreen(() -> null);
+		command("gamemode creative @a");
+		command("time set noon");
+		command("weather clear");
+		command("kill @e[type=!player]");
+		command("fill -15 " + FLOOR + " -15 15 " + (FLOOR + 14) + " 15 air");
+		command("fill -15 " + (FLOOR + 15) + " -15 15 " + (FLOOR + 29) + " 15 air");
+		command("fill -15 " + (FLOOR - 2) + " -15 15 " + (FLOOR - 2) + " 15 stone");
+		command("fill -15 " + (FLOOR - 1) + " -15 15 " + (FLOOR - 1) + " 15 " + BuiltInRegistries.BLOCK.getKey(ground));
+		command("kill @e[type=!player]");
+		server(level -> {
+			player().getInventory().clearContent();
+			player().removeAllEffects();
+			player().clearFire();
+		});
+		context.waitTicks(5);
+	}
+
+	private void placePlayer(double x, double z, float yaw, float pitch) {
+		server(level -> {
+			player().getAbilities().flying = false;
+			player().onUpdateAbilities();
+			player().teleportTo(x, FLOOR, z);
+		});
+		context.waitTicks(3);
+		context.getInput().lookAt(yaw, pitch);
+		context.waitTicks(3);
+	}
+
+	private double walkDistance(double startZ, int ticks) {
+		placePlayer(0.5, startZ, 0.0F, 0.0F);
+		context.waitTicks(5);
+		double start = context.computeOnClient(client -> client.player.getZ());
+		context.getInput().holdKeyFor(options -> options.keyUp, ticks);
+		double distance = context.computeOnClient(client -> client.player.getZ()) - start;
+		context.waitTicks(10);
+		return distance;
+	}
+
+	private void wear(String material, String alloy) {
+		server(level -> {
+			player().setGameMode(GameType.SURVIVAL);
+			List<Item> set = SETS.get(1);
+
+			for (int i = 0; i < 4; i++) {
+				player().setItemSlot(SLOTS.get(i), alloy == null ? new ItemStack(set.get(i)) : alloyed(level, set.get(i), alloy));
+			}
+		});
+		context.waitTicks(45);
+	}
+
+	private void hold(ItemStack stack) {
+		server(level -> {
+			player().setGameMode(GameType.SURVIVAL);
+			player().setItemInHand(InteractionHand.MAIN_HAND, stack);
+		});
+		context.waitTicks(3);
+	}
+
+	private void use() {
+		context.getInput().pressKey(options -> options.keyUse);
+		context.waitTicks(3);
+	}
+
+	private void photograph(String name) {
+		context.waitTicks(5);
+		world.getConnection().waitForChunksRender();
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		context.waitTick();
+		context.takeScreenshot(TestScreenshotOptions.of(name).disableCounterPrefix().withSize(1280, 720));
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		context.waitTick();
+	}
+
+	private void waitUntil(Predicate<ServerLevel> condition, int ticks, String problem) {
+		for (int i = 0; i < ticks; i++) {
+			if (onServer(condition::test)) {
+				return;
+			}
+
+			context.waitTick();
+		}
+
+		throw new AssertionError(problem);
+	}
+
+	private static int count(ServerLevel level, Predicate<BlockState> matches) {
+		int count = 0;
+
+		for (BlockPos pos : BlockPos.betweenClosed(-14, FLOOR, -14, 14, FLOOR + 20, 14)) {
+			if (matches.test(level.getBlockState(pos))) {
+				count++;
+			}
+		}
+
+		return count;
+	}
+
+	private static Mushling mushling(ServerLevel level) {
+		return all(level, Mushling.class).getFirst();
+	}
+
+	private static <T extends Entity> List<T> all(ServerLevel level, Class<T> type) {
+		return level.getEntitiesOfClass(type, new AABB(-40, FLOOR - 10, -40, 40, FLOOR + 40, 40));
+	}
+
+	private static <T extends Entity> T spawn(ServerLevel level, EntityType<T> type, Vec3 pos, float yaw) {
+		T entity = type.create(level, EntitySpawnReason.COMMAND);
+		entity.snapTo(pos.x, pos.y, pos.z, yaw, 0.0F);
+		entity.setYHeadRot(yaw);
+		entity.setYBodyRot(yaw);
+		level.addFreshEntity(entity);
+		return entity;
+	}
+
+	private ServerLevel level() {
+		return world.getConnection().getServerLevel();
+	}
+
+	private ServerPlayer player() {
+		return world.getConnection().getServerPlayer();
+	}
+
+	private void server(Consumer<ServerLevel> action) {
+		world.getServer().runOnServer(server -> action.accept(level()));
+	}
+
+	private <T> T onServer(java.util.function.Function<ServerLevel, T> action) {
+		return world.getServer().computeOnServer(server -> action.apply(level()));
+	}
+
+	private void command(String command) {
+		world.getServer().runCommand(command);
+	}
+
+	private static void check(boolean condition, String problem) {
+		if (!condition) {
+			throw new AssertionError(problem);
+		}
+	}
+}

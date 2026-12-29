@@ -5,7 +5,8 @@
     "minecraft:heart_of_the_sea",
     "minecraft:trident",
     "minecraft:sponge",
-    "minecraft:glow_ink_sac"
+    "minecraft:glow_ink_sac",
+    "quality_of_life:goldfish"
   ],
   "result": {
     "id": "quality_of_life:sea_stone"

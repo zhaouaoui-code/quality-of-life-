@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cross",
+  "textures": {
+    "cross": "quality_of_life:block/slowing_roots"
+  }
+}

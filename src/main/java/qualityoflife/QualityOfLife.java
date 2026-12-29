@@ -4,6 +4,8 @@ import net.fabricmc.api.ModInitializer;
 import net.minecraft.resources.Identifier;
 
 import qualityoflife.metallurgy.Metallurgy;
+import qualityoflife.mushroom.Mushrooms;
+import qualityoflife.villager.VillagerBucketItem;
 
 public final class QualityOfLife implements ModInitializer {
 	public static final String MOD_ID = "quality_of_life";
@@ -11,6 +13,8 @@ public final class QualityOfLife implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		Metallurgy.initialize();
+		Mushrooms.initialize();
+		VillagerBucketItem.initialize();
 	}
 
 	public static Identifier id(String path) {

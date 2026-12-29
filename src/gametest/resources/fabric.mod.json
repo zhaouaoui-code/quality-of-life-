@@ -7,7 +7,12 @@
 	"entrypoints": {
 		"fabric-gametest": [
 			"qualityoflife.test.HoglinRepellentTest",
-			"qualityoflife.test.MetallurgyTest"
+			"qualityoflife.test.MetallurgyTest",
+			"qualityoflife.test.MushroomTest",
+			"qualityoflife.test.VillagerBucketTest"
+		],
+		"fabric-client-gametest": [
+			"qualityoflife.test.PlaythroughTest"
 		]
 	},
 	"depends": {

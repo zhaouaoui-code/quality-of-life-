@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "quality_of_life:warped_spores",
+    "minecraft:copper_ingot"
+  ],
+  "result": {
+    "id": "quality_of_life:warped_spore_ball"
+  }
+}
