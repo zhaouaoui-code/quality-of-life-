@@ -128,7 +128,11 @@ public final class SporeEffects {
 			for (int up = 0; up <= 3; up++) {
 				Vec3 goal = target.position().add(direction.scale(distance)).add(0.0, up, 0.0);
 
-				if (target.randomTeleport(goal.x, goal.y, goal.z, true)) {
+				if (level.noCollision(target, target.getBoundingBox().move(goal.subtract(target.position())))) {
+					target.getNavigation().stop();
+					target.teleportTo(goal.x, goal.y, goal.z);
+					target.setDeltaMovement(Vec3.ZERO);
+					level.sendParticles(ParticleTypes.PORTAL, goal.x, goal.y + target.getBbHeight() / 2, goal.z, 30, 0.3, 0.5, 0.3, 0.2);
 					level.playSound(null, target.blockPosition(), SoundEvents.CHORUS_FRUIT_TELEPORT, SoundSource.NEUTRAL, 1.0F, 1.0F);
 					return;
 				}

@@ -113,7 +113,7 @@ public final class Mushrooms {
 	private static Block registerSlowingRoots() {
 		ResourceKey<Block> key = ResourceKey.create(Registries.BLOCK, QualityOfLife.id("slowing_roots"));
 		return Registry.register(BuiltInRegistries.BLOCK, key, new SlowingRootsBlock(BlockBehaviour.Properties.of()
-				.setId(key).sound(SoundType.ROOTS).noCollision().instabreak().noLootTable().pushReaction(PushReaction.DESTROY)));
+				.setId(key).sound(SoundType.ROOTS).noCollision().instabreak().noLootTable().pushReaction(PushReaction.POPPED)));
 	}
 
 	private static <T> Map<MushroomType, T> forEachType(Function<MushroomType, T> factory) {

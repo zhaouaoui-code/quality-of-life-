@@ -21,6 +21,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.entity.player.Player;
@@ -56,7 +57,7 @@ public class VillagerBucketItem extends Item {
 		}
 
 		if (level instanceof ServerLevel serverLevel) {
-			give(player, hand, bucket, fill(serverLevel, villager));
+			give(serverLevel, player, hand, bucket, fill(serverLevel, villager));
 			level.playSound(null, villager.blockPosition(), SoundEvents.BUCKET_FILL, SoundSource.NEUTRAL, 1.0F, 1.0F);
 		}
 
@@ -64,7 +65,7 @@ public class VillagerBucketItem extends Item {
 	}
 
 	/** Never loses the villager, even with a full inventory in creative. */
-	private static void give(Player player, InteractionHand hand, ItemStack bucket, ItemStack filled) {
+	private static void give(ServerLevel level, Player player, InteractionHand hand, ItemStack bucket, ItemStack filled) {
 		if (bucket.getCount() == 1) {
 			player.setItemInHand(hand, filled);
 			return;
@@ -73,7 +74,7 @@ public class VillagerBucketItem extends Item {
 		bucket.shrink(1);
 
 		if (player.getInventory().getFreeSlot() < 0 || !player.getInventory().add(filled)) {
-			player.drop(filled, false);
+			level.addFreshEntity(new ItemEntity(level, player.getX(), player.getY(), player.getZ(), filled));
 		}
 	}
 

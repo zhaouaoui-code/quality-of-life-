@@ -1,7 +1,6 @@
 package qualityoflife.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.math.Axis;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -41,8 +40,6 @@ public class SporeBallRenderer extends EntityRenderer<SporeBall, SporeBallRender
 	public void submit(State state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
 		pose.pushPose();
 		pose.translate(0.0F, 0.15F, 0.0F);
-		pose.mulPose(Axis.YP.rotationDegrees(state.ageInTicks * SPIN));
-		pose.mulPose(Axis.XP.rotationDegrees(state.ageInTicks * SPIN * 0.7F));
 		pose.scale(0.6F, 0.6F, 0.6F);
 		state.item.submit(pose, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, state.outlineColor);
 		pose.popPose();
