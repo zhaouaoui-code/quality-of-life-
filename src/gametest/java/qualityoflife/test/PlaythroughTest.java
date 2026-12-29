@@ -718,6 +718,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 		arena(Blocks.SMOOTH_STONE);
 		wear("iron", "sea");
 		command("fill -4 " + FLOOR + " -14 4 " + (FLOOR + 1) + " 14 glass");
+		command("fill -3 " + (FLOOR + 1) + " -13 3 " + (FLOOR + 1) + " 13 air");
 		command("fill -3 " + FLOOR + " -13 3 " + FLOOR + " 13 water");
 		startSprint(-12.0);
 
