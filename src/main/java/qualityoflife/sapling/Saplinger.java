@@ -180,9 +180,12 @@ public class Saplinger extends PathfinderMob {
 				for (int up = 1; up >= -2; up--) {
 					BlockPos pos = column.above(up);
 
-					if (!taken.contains(pos) && !taken.contains(pos.above()) && level.getFluidState(pos).isEmpty()
+					AABB landing = getType().getSpawnAABB(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+
+					if (level.getFluidState(pos).isEmpty()
 							&& !level.getBlockState(pos.below()).getCollisionShape(level, pos.below()).isEmpty()
-							&& level.noCollision(this, getType().getSpawnAABB(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5))) {
+							&& level.noCollision(this, landing)
+							&& BlockPos.betweenClosedStream(landing.inflate(0.4, 0.0, 0.4)).noneMatch(taken::contains)) {
 						getNavigation().stop();
 						makePoofParticles();
 						teleportTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);

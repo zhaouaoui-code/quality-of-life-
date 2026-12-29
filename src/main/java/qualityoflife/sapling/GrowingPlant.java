@@ -20,6 +20,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -34,6 +35,7 @@ public final class GrowingPlant {
 	private static final int HEIGHT = 44;
 	private static final int GROWTH_TICKS = 70;
 	private static final int MAX_WAIT_TICKS = 20 * 60;
+	/** Players move before the server hears about it, so blocks keep some distance from them. */
 	private static final double ELBOW_ROOM = 0.25;
 	private static final int PLACE_FLAGS = Block.UPDATE_ALL | Block.UPDATE_KNOWN_SHAPE;
 	private static final int RESTORE_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
@@ -165,10 +167,8 @@ public final class GrowingPlant {
 		}
 	}
 
-	public static String describe() {
-		StringBuilder text = new StringBuilder();
-		GROWING.forEach(plant -> text.append(plant.base).append(" age ").append(plant.age).append(" upcoming ").append(plant.upcoming.size()).append(" waiting ").append(plant.waiting.stream().limit(6).toList()));
-		return text.toString();
+	public static boolean isGrowing() {
+		return !GROWING.isEmpty();
 	}
 
 	public static void finishAll() {
@@ -216,12 +216,17 @@ public final class GrowingPlant {
 		}
 
 		if (isSolid(growth.after, growth.pos) && !isSolid(now, growth.pos)
-				&& !this.level.getEntitiesOfClass(LivingEntity.class, new AABB(growth.pos).inflate(ELBOW_ROOM), entity -> !entity.isSpectator()).isEmpty()) {
+				&& isSomeoneIn(new AABB(growth.pos))) {
 			return false;
 		}
 
 		this.level.setBlock(growth.pos, growth.after, PLACE_FLAGS);
 		return true;
+	}
+
+	private boolean isSomeoneIn(AABB space) {
+		return !this.level.getEntitiesOfClass(LivingEntity.class, space.inflate(ELBOW_ROOM),
+				entity -> !entity.isSpectator() && (entity instanceof Player || entity.getBoundingBox().intersects(space))).isEmpty();
 	}
 
 	private boolean isSolid(BlockState state, BlockPos pos) {
