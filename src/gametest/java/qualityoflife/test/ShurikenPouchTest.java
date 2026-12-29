@@ -37,6 +37,7 @@ import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.EnchantmentInstance;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
@@ -140,6 +141,8 @@ public class ShurikenPouchTest {
 		BlockPos anvil = new BlockPos(1, 1, 1);
 		helper.setBlock(anvil, Blocks.ANVIL);
 		ServerPlayer player = helper.makeMockServerPlayerInLevel();
+		// In creative mode every enchantment goes on everything.
+		player.setGameMode(GameType.SURVIVAL);
 		player.giveExperienceLevels(50);
 		AnvilMenu menu = new AnvilMenu(1, player.getInventory(), ContainerLevelAccess.create(helper.getLevel(), helper.absolutePos(anvil)));
 

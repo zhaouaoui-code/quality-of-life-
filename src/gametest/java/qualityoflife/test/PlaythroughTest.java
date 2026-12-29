@@ -1,5 +1,7 @@
 package qualityoflife.test;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -2340,7 +2342,9 @@ public class PlaythroughTest implements FabricClientGameTest {
 		RenderSystem.getDevice().createCommandEncoder().submit();
 		Screenshot.takeScreenshot(client.gameRenderer.mainRenderTarget(), image -> {
 			try (image) {
-				image.writeToFile(FabricLoader.getInstance().getGameDir().resolve("screenshots").resolve(file));
+				Path folder = FabricLoader.getInstance().getGameDir().resolve("screenshots");
+				Files.createDirectories(folder);
+				image.writeToFile(folder.resolve(file));
 			} catch (java.io.IOException problem) {
 				throw new java.io.UncheckedIOException(problem);
 			} finally {
