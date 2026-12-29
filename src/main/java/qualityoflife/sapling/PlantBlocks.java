@@ -45,6 +45,12 @@ final class PlantBlocks {
 		shape.parts().forEach((cell, part) -> {
 			BlockPos pos = at(base, cell);
 			BlockState before = level.getBlockState(pos);
+
+			// Vines and moss end above water, because it would wash them away.
+			if (part.isHanging() && !before.getFluidState().isEmpty()) {
+				return;
+			}
+
 			BlockState after = switch (part) {
 				case LOG_X -> log(type).defaultBlockState().setValue(RotatedPillarBlock.AXIS, Direction.Axis.X);
 				case LOG_Y -> log(type).defaultBlockState();

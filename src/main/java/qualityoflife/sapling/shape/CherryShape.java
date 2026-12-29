@@ -1,23 +1,25 @@
 package qualityoflife.sapling.shape;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import qualityoflife.sapling.shape.PlantShape.Cell;
 
 /**
  * An old cherry like a giant bonsai. A short trunk leans and twists, and long limbs sweep out from it like low bridges.
- * They carry separate cushions of blossom at many heights, with sky between them, and thin strands of blossom hang from
- * the rims.
+ * They carry separate cushions of blossom at many heights, with sky between them, and drapes of blossom fall from the
+ * rims like small waterfalls.
  */
 public final class CherryShape {
 	private static final double FULL_TURN = Math.PI * 2;
 	/** Each limb turns this far from the one below it, like leaves on a stem, so no cushion lies straight above another. */
 	private static final double LIMB_TURN = 2.4;
 	/** The furthest leaves may be from the trunk, in x and z. */
-	private static final int REACH = 12;
+	private static final int REACH = 13;
 	/** Leaves room to walk under the hanging blossom. */
-	private static final int LOWEST_TIP = 3;
+	private static final int LOWEST_TIP = 4;
 	/** Leaves room to walk under the limbs, which are two blocks high. */
 	private static final int LOWEST_LIMB = 5;
 	private static final int HIGHEST_CUSHION = 15;
@@ -39,10 +41,12 @@ public final class CherryShape {
 
 	public static void draw(PlantShape plant) {
 		int foot = plant.between(3, 4);
-		plant.trunk(0, foot, 1);
+		Cell start = new Cell(0, foot, 0);
+		plant.trunk(0, foot - 1, 1);
+		// Bark on its top, because the trunk leans away from there.
+		plant.trunk(start, PlantPart.WOOD);
 		drawFoot(plant, foot);
 
-		Cell start = new Cell(0, foot, 0);
 		double lean = plant.between(0.0, FULL_TURN);
 		List<Cell> way = lean(plant, start, lean);
 
@@ -66,7 +70,7 @@ public final class CherryShape {
 
 		cushions.forEach(cushion -> drawCushion(plant, cushion));
 		// At last, so they only hang where nothing is below.
-		cushions.forEach(cushion -> drawStrands(plant, cushion));
+		cushions.forEach(cushion -> drawDrapes(plant, cushion));
 	}
 
 	/** Makes the lowest part of the trunk thick, and lets roots run out from it. */
@@ -150,6 +154,7 @@ public final class CherryShape {
 		List<Cell> best = List.of(start);
 		double wide = plant.between(3.4, 4.1);
 		double bestGap = Double.NEGATIVE_INFINITY;
+		Cell obstacle = null;
 
 		// The later routes climb over what stands in the way. The best one ends where the most sky is.
 		for (int i = 0; i < ROUTES_TO_TRY; i++) {
@@ -157,20 +162,22 @@ public final class CherryShape {
 			double bend = plant.between(1.2, 2.4) * (plant.random().nextBoolean() ? 1 : -1);
 			int height = Math.min(HIGHEST_CUSHION, start.y() + plant.between(0, 2) + i / 5);
 			List<Cell> way = sweep(start, beside(new Cell(0, height, 0), to, far + plant.between(-0.5, 0.5), 0), plant.between(0.9, 1.5), bend);
+			obstacle = way.stream().filter(cell -> !plant.isFree(cell)).findFirst().orElse(null);
 			double gap = Math.min(1.0, gap(new Cushion(way.getLast(), wide), cushions));
 
-			if (gap > bestGap && way.stream().allMatch(plant::isFree)) {
+			if (gap > bestGap && obstacle == null) {
 				best = way;
 				bestGap = gap;
 			}
 		}
 
-		List<Cell> limb = grow(plant, best);
-
-		if (limb.size() < 4) {
+		if (best.size() == 1) {
+			// No route is clear. Counts as lost, so the plant isn't taken for a whole one.
+			plant.branch(obstacle, PlantPart.WOOD);
 			return;
 		}
 
+		List<Cell> limb = grow(plant, best);
 		thicken(plant, limb, angle);
 		cushions.add(new Cushion(limb.getLast(), wide));
 		drawTwig(plant, limb.get(limb.size() * 3 / 5), angle, cushions);
@@ -278,7 +285,9 @@ public final class CherryShape {
 			double angle = turn + FULL_TURN * i / twigs;
 			// Ends inside the blossom, so no bare wood sticks out.
 			double length = Math.max(1, cushion.wide * edge(angle, turn) - 1.4);
-			grow(plant, sweep(cushion.middle, beside(cushion.middle, angle, length, 0), 0, 0));
+			Cell end = beside(cushion.middle, angle, length, 0);
+			int most = REACH - 2;
+			grow(plant, sweep(cushion.middle, new Cell(Math.clamp(end.x(), -most, most), end.y(), Math.clamp(end.z(), -most, most)), 0, 0));
 		}
 
 		int reach = (int) Math.ceil(cushion.wide) + 1;
@@ -311,37 +320,47 @@ public final class CherryShape {
 		return 0.95 + 0.1 * Math.sin(2 * angle - turn) + 0.09 * Math.sin(3 * angle + turn);
 	}
 
-	/** Curtains of single strands along parts of the rim, longest in the middle of each curtain. */
-	private static void drawStrands(PlantShape plant, Cushion cushion) {
+	/** Drapes of blossom that fall from parts of the rim like small waterfalls, and short tufts between them. */
+	private static void drawDrapes(PlantShape plant, Cushion cushion) {
+		int drapes = cushion.wide > 2.8 ? 2 : 1;
 		double turn = plant.between(0.0, FULL_TURN);
+		double longest = plant.between(4.0, 6.0);
 		int reach = (int) Math.ceil(cushion.wide) + 1;
+		Map<Cell, Integer> lengths = new LinkedHashMap<>();
 
 		for (int x = -reach; x <= reach; x++) {
 			for (int z = -reach; z <= reach; z++) {
 				Cell column = cushion.middle.offset(x, 0, z);
-				double curtain = Math.sin(3 * Math.atan2(z, x) + turn);
 
-				if (Math.hypot(x, z) > cushion.wide - 0.7 && plant.get(column) == PlantPart.LEAVES && (x + z) % 2 == 0 && curtain > -0.2) {
-					drawStrand(plant, column.offset(0, -1, 0), Math.max(2, (int) Math.round(1.8 + 2.4 * curtain + plant.between(-0.8, 0.8))));
+				if (Math.hypot(x, z) > cushion.wide - 0.7 && plant.get(column) == PlantPart.LEAVES) {
+					// How far it is along the rim to the middle of the nearest drape.
+					double away = Math.abs(Math.IEEEremainder(Math.atan2(z, x) - turn, FULL_TURN / drapes)) * cushion.wide;
+					int tuft = plant.random().nextInt(4) == 0 ? 1 : 0;
+					int length = Math.max(tuft, (int) Math.round(longest - away * 1.9 + plant.between(-0.7, 0.7)));
+					lengths.put(column, Math.min(length, room(plant, column, length)));
 				}
 			}
 		}
+
+		lengths.forEach((column, length) -> {
+			for (int down = 1; down <= length; down++) {
+				plant.fill(column.offset(0, -down, 0), PlantPart.LEAVES);
+			}
+		});
 	}
 
 	/**
-	 * Blossom that hangs down, one block wide, without touching anything beside it. It ends well above what is below,
-	 * because it would look like a post otherwise.
+	 * How far blossom can hang down from a place without touching what isn't part of its cushion. It ends well above what
+	 * is below, because it would look like a post otherwise.
 	 */
-	private static void drawStrand(PlantShape plant, Cell top, int length) {
-		int room = 0;
+	private static int room(PlantShape plant, Cell column, int wanted) {
+		int free = 0;
 
-		while (room < length + 2 && isOpen(plant, top.offset(0, -room, 0), room > 0)) {
-			room++;
+		while (free < wanted + 2 && isOpen(plant, column.offset(0, -free - 1, 0), free > 0)) {
+			free++;
 		}
 
-		for (int down = 0; down < Math.min(length, room - 2) && top.y() - down >= LOWEST_TIP; down++) {
-			plant.fill(top.offset(0, -down, 0), PlantPart.LEAVES);
-		}
+		return Math.min(free - 2, column.y() - LOWEST_TIP);
 	}
 
 	private static boolean isOpen(PlantShape plant, Cell cell, boolean alsoBeside) {

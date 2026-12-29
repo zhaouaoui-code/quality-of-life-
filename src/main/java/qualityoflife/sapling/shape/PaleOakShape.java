@@ -30,7 +30,7 @@ public final class PaleOakShape {
 	private static final int ROUTES_TO_TRY = 8;
 	/** A limb that found less room than this has no tines, because their leaves would cover the trunk. */
 	private static final int SHORTEST_LIMB = 2;
-	/** Tines with leaves end this far within the reach of the plant, so the end of the wood stays hidden. */
+	/** Tines with leaves end at least this far within the reach of the plant, so the end of the wood stays hidden. */
 	private static final int LEAFY_EDGE = 2;
 	private static final int CURTAINS_TO_TRY = 60;
 	/** Curtains are further apart than this, so there is a view between them. */
@@ -182,7 +182,8 @@ public final class PaleOakShape {
 
 	/** Goes outwards first and then up, like the tine of an antler. It is either dead or carries leaves. */
 	private static void drawTine(PlantShape plant, Cell from, double angle, int out, int rise, boolean dead) {
-		int edge = dead ? 0 : LEAFY_EDGE;
+		// Not all of them reach equally far, or the clouds would end in one straight line.
+		int edge = dead ? plant.between(0, 1) : LEAFY_EDGE + plant.between(0, 2);
 		Cell bend = bark(plant, from, within(towards(from, angle, out, rise / 3), edge));
 		Cell end = bark(plant, bend, within(towards(bend, angle, 0.7, rise - rise / 3), edge));
 
@@ -209,7 +210,7 @@ public final class PaleOakShape {
 		for (int side = -1; side <= 1; side += 2) {
 			double small = plant.between(1.4, 2.0);
 			double way = angle + side * plant.between(1.1, 1.9);
-			Cell middle = within(towards(end, way, wide + 0.8, plant.between(-1, 1)), small);
+			Cell middle = within(towards(end, way, wide + 0.8, plant.between(-1, 1)), small + plant.between(0, 2));
 			bark(plant, end, new Cell((end.x() + middle.x()) / 2, end.y(), (end.z() + middle.z()) / 2));
 			plant.cloud(middle, small, 1, 0.7, 0.55);
 		}
