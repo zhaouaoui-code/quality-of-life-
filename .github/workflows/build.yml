@@ -36,11 +36,11 @@ jobs:
 
   client:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        part: [armor, creatures, balls, saplingers, obsidian]
+        part: [armor, creatures, balls, saplingers, obsidian, survival]
     env:
       PLAYTHROUGH_PART: ${{ matrix.part }}
     steps:

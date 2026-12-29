@@ -15,7 +15,8 @@
 			"qualityoflife.test.VillagerBucketTest"
 		],
 		"fabric-client-gametest": [
-			"qualityoflife.test.PlaythroughTest"
+			"qualityoflife.test.PlaythroughTest",
+			"qualityoflife.test.SurvivalTest"
 		]
 	},
 	"depends": {

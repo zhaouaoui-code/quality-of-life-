@@ -3,6 +3,7 @@ package qualityoflife.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
@@ -33,6 +34,13 @@ public class ObsidianShurikenRenderer extends EntityRenderer<ObsidianShuriken, O
 	@Override
 	public State createRenderState() {
 		return new State();
+	}
+
+	/** It starts so close to the thrower's eyes that it would cover a large part of the view. */
+	@Override
+	public boolean shouldRender(ObsidianShuriken shuriken, Frustum frustum, double cameraX, double cameraY, double cameraZ, float partialTick) {
+		boolean tooClose = shuriken.tickCount < 2 && shuriken.getPosition(partialTick).distanceToSqr(cameraX, cameraY, cameraZ) < 4.0;
+		return !tooClose && super.shouldRender(shuriken, frustum, cameraX, cameraY, cameraZ, partialTick);
 	}
 
 	@Override

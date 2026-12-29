@@ -117,8 +117,11 @@ public class PlaythroughTest implements FabricClientGameTest {
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
-		this.context = context;
+		if ("survival".equals(System.getenv("PLAYTHROUGH_PART"))) {
+			return;
+		}
 
+		this.context = context;
 		TestWorldSave save;
 
 		try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
