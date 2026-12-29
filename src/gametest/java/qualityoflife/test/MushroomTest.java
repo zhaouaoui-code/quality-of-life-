@@ -225,6 +225,28 @@ public class MushroomTest {
 		});
 	}
 
+	@GameTest(maxTicks = 640)
+	public void rootsWitherAfterAWhile(GameTestHelper helper) {
+		fillFloor(helper, Blocks.STONE);
+
+		for (int x = 0; x < 8; x++) {
+			helper.setBlock(new BlockPos(x, 1, 3), Mushrooms.SLOWING_ROOTS);
+		}
+
+		helper.runAfterDelay(395, () -> {
+			for (int x = 0; x < 8; x++) {
+				helper.assertBlockPresent(Mushrooms.SLOWING_ROOTS, new BlockPos(x, 1, 3));
+			}
+		});
+		helper.runAfterDelay(610, () -> {
+			for (int x = 0; x < 8; x++) {
+				helper.assertBlockPresent(Blocks.AIR, new BlockPos(x, 1, 3));
+			}
+
+			helper.succeed();
+		});
+	}
+
 	@GameTest(maxTicks = 40)
 	public void rootsBreakWithoutGround(GameTestHelper helper) {
 		helper.setBlock(CENTER.below(), Blocks.STONE);

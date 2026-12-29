@@ -99,7 +99,7 @@ Craft spores with one other item, then throw the ball.
 - Warped balls never move players, bosses or near-bosses (ender dragon, wither, warden, elder guardian,
   ravager and breeze). Other mods can add to the `quality_of_life:warp_immune` entity tag.
 - Where a crop grows, the ground turns into farmland, whatever it was before.
-- Roots stay until you break them.
+- Roots wither away after 20 to 30 seconds, or when you break them.
 - Balls do not work on the surface of water or lava.
 
 ### Villager buckets

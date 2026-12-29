@@ -2,6 +2,7 @@ package qualityoflife.mushroom;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.InsideBlockEffectApplier;
@@ -17,10 +18,14 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/** Roots left by a brown spore ball. Anything walking through them is slowed down. */
+/** Roots left by a brown spore ball. Anything walking through them is slowed down until they wither. */
 public class SlowingRootsBlock extends Block {
 	private static final VoxelShape SHAPE = Block.box(0.0, 0.0, 0.0, 16.0, 4.0, 16.0);
 	private static final Vec3 SLOWDOWN = new Vec3(0.4, 0.75, 0.4);
+
+	/** Roots wither after 20 to 30 seconds, each at its own time. */
+	private static final int MIN_LIFETIME = 400;
+	private static final int MAX_LIFETIME = 600;
 
 	public SlowingRootsBlock(Properties properties) {
 		super(properties);
@@ -29,6 +34,16 @@ public class SlowingRootsBlock extends Block {
 	@Override
 	protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
 		return SHAPE;
+	}
+
+	@Override
+	protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
+		level.scheduleTick(pos, this, level.getRandom().nextIntBetweenInclusive(MIN_LIFETIME, MAX_LIFETIME));
+	}
+
+	@Override
+	protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+		level.destroyBlock(pos, false);
 	}
 
 	@Override
