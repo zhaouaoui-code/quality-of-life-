@@ -40,7 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [armor, creatures, balls, saplingers]
+        part: [armor, creatures, balls, saplingers, obsidian]
     env:
       PLAYTHROUGH_PART: ${{ matrix.part }}
     steps:
@@ -65,7 +65,14 @@ jobs:
       - name: print screenshots
         if: ${{ !cancelled() }}
         run: |
-          for f in build/run/clientGameTest/screenshots/*.png; do
+          cd build/run/clientGameTest/screenshots
+          for clip in $(ls | sed -n 's/^\(clip-.*\)-[0-9]*\.png$/\1/p' | sort -u); do
+            count=$(ls $clip-[0-9]*.png | wc -l)
+            montage $clip-[0-9]*.png -tile 8x -geometry 640x360+0+0 -quality 82 /tmp/s.jpg
+            base64 -w 3000 /tmp/s.jpg | sed "s|^|IMG $clip-of-$count |"
+            rm $clip-[0-9]*.png
+          done
+          for f in *.png; do
             convert "$f" -quality 85 /tmp/s.jpg
             base64 -w 3000 /tmp/s.jpg | sed "s|^|IMG $(basename "$f" .png) |"
           done

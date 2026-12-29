@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "quality_of_life:obsidian_chip",
+    "quality_of_life:obsidian_chip",
+    "quality_of_life:obsidian_chip"
+  ],
+  "result": {
+    "id": "quality_of_life:obsidian_shuriken"
+  }
+}

@@ -9,6 +9,7 @@
 			"qualityoflife.test.HoglinRepellentTest",
 			"qualityoflife.test.MetallurgyTest",
 			"qualityoflife.test.MushroomTest",
+			"qualityoflife.test.ObsidianTest",
 			"qualityoflife.test.SaplingerTest",
 			"qualityoflife.test.VillagerBucketTest"
 		],

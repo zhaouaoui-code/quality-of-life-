@@ -1,7 +1,9 @@
 package qualityoflife.test;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
@@ -19,6 +21,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.SimpleMenuProvider;
@@ -30,10 +33,15 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.decoration.LeashFenceKnotEntity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.hoglin.Hoglin;
+import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -44,6 +52,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.NyliumBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -53,6 +62,9 @@ import qualityoflife.mushroom.MushroomType;
 import qualityoflife.mushroom.Mushling;
 import qualityoflife.mushroom.Mushrooms;
 import qualityoflife.mushroom.SporeBall;
+import qualityoflife.obsidian.ChippedObsidianBlock;
+import qualityoflife.obsidian.Obsidian;
+import qualityoflife.obsidian.ObsidianShuriken;
 import qualityoflife.sapling.GrowingPlant;
 import qualityoflife.sapling.Saplinger;
 import qualityoflife.sapling.SaplingerSpawner;
@@ -104,6 +116,10 @@ public class PlaythroughTest implements FabricClientGameTest {
 
 			if (isPart("saplingers")) {
 				saplingerSteps();
+			}
+
+			if (isPart("obsidian")) {
+				obsidianSteps();
 			}
 		}
 
@@ -165,6 +181,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 		step("red ball in the dark", () -> throwRed(Blocks.DEEPSLATE, true));
 		step("brown ball", this::throwBrown);
 		step("red ball at your own feet", this::throwRedAtFeet);
+		step("filming the balls", this::filmBalls);
 	}
 
 	private void saplingerSteps() {
@@ -179,10 +196,24 @@ public class PlaythroughTest implements FabricClientGameTest {
 		step("growing around a player", this::growAroundPlayer);
 		step("saplinger rests", this::saplingerRests);
 		step("leaving while a tree grows", this::leaveWhileGrowing);
-		step("trees leave buildings alone", this::growNextToBuilding);
+		step("something in the way", this::growUnderRoof);
+		step("growing through leaves and grass", this::growThroughWeakPlants);
+		step("trees leave other blocks alone", this::leaveOtherBlocksAlone);
+		step("saplinger on a lead", this::leadSaplinger);
 		step("saplingers spawn in forests", this::spawnInForests);
 		step("saplingers spawn in the nether", () -> spawnInDimension(Level.NETHER, List.of(SaplingerType.CRIMSON, SaplingerType.WARPED)));
 		step("saplingers spawn in the end", () -> spawnInDimension(Level.END, List.of(SaplingerType.CHORUS)));
+	}
+
+	private void obsidianSteps() {
+		step("chipping", this::chipObsidian);
+		step("chipping seen from behind", this::chipFromBehind);
+		step("chipped stages", this::photographStages);
+		step("throwing a shuriken", this::throwShuriken);
+		step("shuriken in slow motion", this::filmShurikenFlight);
+		step("shuriken damage", this::shurikenDamage);
+		step("creative shuriken", this::creativeShuriken);
+		step("obsidian pictures", this::photographObsidianItems);
 	}
 
 	private void step(String name, Step step) {
@@ -445,7 +476,8 @@ public class PlaythroughTest implements FabricClientGameTest {
 		placePlayer(0.0, 0.0, 0.0F, 10.0F);
 		hold(new ItemStack(Items.BEETROOT, 4));
 		server(level -> spawn(level, Mushrooms.MUSHLINGS.get(MushroomType.BROWN), new Vec3(0.0, FLOOR, 7.0), 0.0F));
-		context.waitTicks(120);
+		film("mushling-walking", 50, 1);
+		context.waitTicks(70);
 		double distance = onServer(level -> (double) mushling(level).distanceTo(player()));
 		check(distance < 4.0, "Mushling stayed " + distance + " blocks away");
 	}
@@ -623,6 +655,17 @@ public class PlaythroughTest implements FabricClientGameTest {
 		}
 	}
 
+	private void filmBalls() {
+		for (MushroomType type : MushroomType.values()) {
+			arena(Blocks.GRASS_BLOCK);
+			placePlayer(0.5, -7.0, 0.0F, 8.0F);
+			hold(new ItemStack(Mushrooms.SPORE_BALLS.get(type)));
+			context.waitTicks(10);
+			context.getInput().pressKey(options -> options.keyUse);
+			film("ball-" + type.id(), 28, 1);
+		}
+	}
+
 	// Saplingers
 
 	private static Item treat(SaplingerType type) {
@@ -654,10 +697,6 @@ public class PlaythroughTest implements FabricClientGameTest {
 			case BIRCH -> Blocks.SAND;
 			default -> Blocks.OAK_PLANKS;
 		};
-	}
-
-	private static boolean isTrunk(BlockState state) {
-		return state.is(BlockTags.LOGS) || state.is(Blocks.CHORUS_PLANT) || state.is(Blocks.CHORUS_FLOWER);
 	}
 
 	private void photographSaplingers() {
@@ -718,7 +757,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 			int top = 0;
 
 			for (BlockPos pos : BlockPos.betweenClosed(-14, FLOOR, -14, 14, FLOOR + 45, 14)) {
-				if (isTrunk(level.getBlockState(pos))) {
+				if (SaplingerType.isTrunk(level.getBlockState(pos))) {
 					top = Math.max(top, pos.getY() - FLOOR + 1);
 				}
 			}
@@ -742,7 +781,9 @@ public class PlaythroughTest implements FabricClientGameTest {
 		};
 		System.out.println("PLAYTHROUGH measured: " + type.id() + " grew " + top + " blocks high");
 		check(top >= needed, "Only " + top + " blocks high");
-		check(onServer(level -> isTrunk(level.getBlockState(new BlockPos(0, FLOOR, 0)))), "No trunk where the saplinger stood");
+		// Branches that would close around the player wait until there is room.
+		placePlayer(0.5, -9.0, 0.0F, 0.0F);
+		check(onServer(level -> SaplingerType.isTrunk(level.getBlockState(new BlockPos(0, FLOOR, 0)))), "No trunk where the saplinger stood");
 		check(onServer(level -> !GrowingPlant.isGrowing()), "Part of the plant is still missing");
 		fly(0.5, FLOOR + 9.0, -21.0, 4.0F);
 		photograph("grown-" + type.id());
@@ -762,11 +803,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 		photographWithHud("feeding");
 		use();
 		fly(0.5, FLOOR + 9.0, -21.0, 4.0F);
-
-		for (int i = 1; i <= 5; i++) {
-			context.waitTicks(i == 5 ? 40 : 9);
-			photographWithHud("growing-" + i);
-		}
+		film("tree-growing", 85, 1);
 	}
 
 	/** Hovers in the middle of where the trunk goes, as a tall trunk grows. */
@@ -786,7 +823,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 			check(onServer(level -> level.getBlockState(feet).getCollisionShape(level, feet).isEmpty()), "A block closed around the player");
 			server(level -> player().teleportTo(0.5, FLOOR + 4.0, -9.0));
 			context.waitTicks(5);
-			check(onServer(level -> isTrunk(level.getBlockState(feet)) && isTrunk(level.getBlockState(feet.above()))), type + ": the gap stayed open after the player left");
+			check(onServer(level -> SaplingerType.isTrunk(level.getBlockState(feet)) && SaplingerType.isTrunk(level.getBlockState(feet.above()))), type + ": the gap stayed open after the player left");
 		}
 	}
 
@@ -818,17 +855,134 @@ public class PlaythroughTest implements FabricClientGameTest {
 		check(trunkTop() >= 10, "Leaving the world should finish the tree");
 	}
 
-	private void growNextToBuilding() {
-		meetSaplinger(SaplingerType.JUNGLE, Blocks.GRASS_BLOCK);
-		command("fill -4 " + FLOOR + " 4 4 " + (FLOOR + 24) + " 4 oak_planks");
-		command("fill 4 " + FLOOR + " -4 4 " + (FLOOR + 24) + " 4 oak_planks");
-		command("setblock 2 " + FLOOR + " 2 chest");
-		int before = onServer(level -> count(level, state -> state.is(Blocks.OAK_PLANKS) || state.is(Blocks.CHEST)));
+	private void growUnderRoof() {
+		for (SaplingerType type : SaplingerType.values()) {
+			meetSaplinger(type, ground(type));
+			command("fill -3 " + (FLOOR + 3) + " -3 3 " + (FLOOR + 3) + " 3 glass");
+			use();
+			context.waitTicks(3);
+			check(treatsLeft() == 3, type + " took the treat under a roof");
+			check(!onServer(level -> all(level, Saplinger.class).getFirst().isResting()), type + " should not rest");
+
+			if (type == SaplingerType.OAK) {
+				photographWithHud("blocked-message");
+			}
+
+			context.waitTicks(30);
+			check(trunkTop() == 0, type + " grew into the roof");
+			check(onServer(level -> count(level, state -> state.is(Blocks.GLASS))) == 49, type + " broke the roof");
+			command("fill -3 " + (FLOOR + 3) + " -3 3 " + (FLOOR + 3) + " 3 air");
+			context.waitTicks(3);
+			use();
+			check(treatsLeft() == 2, type + " did not plant after the roof was gone");
+		}
+	}
+
+	private void growThroughWeakPlants() {
+		meetSaplinger(SaplingerType.OAK, Blocks.GRASS_BLOCK);
+		command("fill -6 " + (FLOOR + 5) + " -6 6 " + (FLOOR + 6) + " 6 birch_leaves[persistent=true]");
+		command("fill -6 " + FLOOR + " -6 6 " + FLOOR + " 6 short_grass");
+		command("fill 1 " + FLOOR + " 0 3 " + FLOOR + " 3 poppy");
 		use();
-		context.waitTicks(110);
-		int after = onServer(level -> count(level, state -> state.is(Blocks.OAK_PLANKS) || state.is(Blocks.CHEST)));
-		check(before == after, "The building lost " + (before - after) + " blocks");
-		check(trunkTop() >= 8, "Nothing grew next to the building");
+		check(treatsLeft() == 2, "Leaves or grass should not be in the way");
+		context.waitTicks(100);
+		check(trunkTop() >= 10, "It should grow through leaves");
+	}
+
+	/** Grows every kind among walls, chests and logs of other trees, and checks that not one of those changes. */
+	private void leaveOtherBlocksAlone() {
+		List<Block> obstacles = List.of(Blocks.GLASS, Blocks.COBBLESTONE, Blocks.CHEST, Blocks.OAK_LOG, Blocks.BOOKSHELF, Blocks.OAK_FENCE);
+		int grown = 0;
+
+		for (SaplingerType type : SaplingerType.values()) {
+			for (int round = 0; round < 3; round++) {
+				Block ground = ground(type) == Blocks.GRASS_BLOCK ? Blocks.DIRT : ground(type);
+				meetSaplinger(type, ground);
+				RandomSource random = RandomSource.create(type.ordinal() * 10L + round);
+				int amount = 10 + round * 25;
+				server(level -> {
+					for (int i = 0; i < amount; i++) {
+						BlockPos pos = new BlockPos(random.nextInt(15) - 7, FLOOR + random.nextInt(22), random.nextInt(15) - 7);
+
+						if (Math.abs(pos.getX()) > 1 || Math.abs(pos.getZ()) > 2) {
+							level.setBlock(pos, obstacles.get(random.nextInt(obstacles.size())).defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+						}
+					}
+				});
+				Map<BlockPos, BlockState> before = solidBlocks();
+				use();
+				boolean planted = treatsLeft() == 2;
+				grown += planted ? 1 : 0;
+				placePlayer(0.5, -12.0, 0.0F, 0.0F);
+				context.waitTicks(90);
+				Map<BlockPos, BlockState> after = solidBlocks();
+				before.forEach((pos, state) -> check(state.getBlock() == after.getOrDefault(pos, Blocks.AIR.defaultBlockState()).getBlock(),
+						type + " replaced " + state + " at " + pos + " with " + after.get(pos)));
+				check(planted || after.equals(before), type + " kept the treat back but changed something");
+				check(!planted || after.size() > before.size() + 4, type + " took the treat but grew nothing");
+			}
+		}
+
+		System.out.println("PLAYTHROUGH measured: " + grown + " of 24 grew among other blocks");
+	}
+
+	private Map<BlockPos, BlockState> solidBlocks() {
+		return onServer(level -> {
+			Map<BlockPos, BlockState> blocks = new HashMap<>();
+
+			for (BlockPos pos : BlockPos.betweenClosed(-15, FLOOR - 2, -15, 15, FLOOR + 45, 15)) {
+				BlockState state = level.getBlockState(pos);
+
+				// Nylium turns into netherrack by itself under a solid block.
+				if (!GrowingPlant.canReplace(state) && !(state.getBlock() instanceof NyliumBlock) && !state.is(Blocks.NETHERRACK)) {
+					blocks.put(pos.immutable(), state);
+				}
+			}
+
+			return blocks;
+		});
+	}
+
+	/** Leads a saplinger away, ties it to a fence, feeds it there and lets it go, all with real clicks. */
+	private void leadSaplinger() {
+		meetSaplinger(SaplingerType.OAK, Blocks.GRASS_BLOCK);
+		server(level -> all(level, Saplinger.class).getFirst().setNoAi(false));
+		hold(new ItemStack(Items.LEAD, 2));
+		use();
+		check(onServer(level -> all(level, Saplinger.class).getFirst().getLeashHolder() == player()), "It is not on the lead");
+		check(treatsLeft() == 1, "The lead was not used");
+		photographWithHud("saplinger-on-lead");
+		context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+		placePlayer(0.5, -1.4, 180.0F, 8.0F);
+		context.getInput().holdKey(options -> options.keyUp);
+		film("saplinger-on-lead", 50, 1);
+		context.getInput().releaseKey(options -> options.keyUp);
+		context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
+		context.waitTicks(30);
+		double distance = onServer(level -> (double) all(level, Saplinger.class).getFirst().distanceTo(player()));
+		check(distance < 7.0, "It stayed " + distance + " blocks behind");
+
+		BlockPos fence = new BlockPos(0, FLOOR, -6);
+		server(level -> level.setBlockAndUpdate(fence, Blocks.OAK_FENCE.defaultBlockState()));
+		placePlayer(0.5, -8.0, 0.0F, 30.0F);
+		context.getInput().lookAt(fence);
+		context.waitTicks(3);
+		use();
+		check(onServer(level -> all(level, Saplinger.class).getFirst().getLeashHolder() instanceof LeashFenceKnotEntity), "It is not tied to the fence");
+		photograph("saplinger-tied");
+
+		server(level -> {
+			Saplinger saplinger = all(level, Saplinger.class).getFirst();
+			saplinger.setNoAi(true);
+			saplinger.snapTo(2.5, FLOOR, -6.5, 180.0F, 0.0F);
+		});
+		hold(new ItemStack(Items.CARROT, 3));
+		placePlayer(2.5, -8.4, 0.0F, 28.0F);
+		use();
+		check(treatsLeft() == 2, "It should plant on a lead");
+		checkNobodySuffocates(100);
+		check(onServer(level -> all(level, Saplinger.class).getFirst().isLeashed()), "Planting broke the lead");
+		check(onServer(level -> all(level, ItemEntity.class).isEmpty()), "Something was dropped");
 	}
 
 	private void spawnInForests() {
@@ -907,6 +1061,218 @@ public class PlaythroughTest implements FabricClientGameTest {
 
 		command("execute in minecraft:overworld run tp @p 0 " + FLOOR + " 0");
 		context.waitTicks(40);
+	}
+
+	// Obsidian
+
+	private static final BlockPos OBSIDIAN = new BlockPos(0, FLOOR, 2);
+
+	private void placeObsidian() {
+		server(level -> level.setBlockAndUpdate(OBSIDIAN, Blocks.OBSIDIAN.defaultBlockState()));
+		placePlayer(0.5, 0.0, 0.0F, 27.0F);
+	}
+
+	private int chips() {
+		return onServer(level -> {
+			int chips = player().getInventory().countItem(Obsidian.CHIP);
+
+			for (ItemEntity item : all(level, ItemEntity.class)) {
+				check(item.getItem().is(Obsidian.CHIP), "Dropped " + item.getItem());
+				chips += item.getItem().getCount();
+			}
+
+			return chips;
+		});
+	}
+
+	/** Holds the button until the block is gone, for several blocks. */
+	private void chipObsidian() {
+		arena(Blocks.GRASS_BLOCK);
+		// The block behind must not lose anything.
+		server(level -> level.setBlockAndUpdate(OBSIDIAN.south(), Blocks.OBSIDIAN.defaultBlockState()));
+		hold(new ItemStack(Obsidian.CHIPPER));
+		int total = 0;
+
+		for (int i = 0; i < 6; i++) {
+			placeObsidian();
+			context.getInput().holdKey(options -> options.keyUse);
+
+			if (i == 0) {
+				film("chipping", 66, 1);
+			}
+
+			waitUntil(level -> level.getBlockState(OBSIDIAN).isAir(), 140, "The obsidian is still there");
+			context.getInput().releaseKey(options -> options.keyUse);
+			context.waitTicks(3);
+			int now = chips();
+			System.out.println("PLAYTHROUGH measured: obsidian " + i + " gave " + (now - total) + " chips");
+			check(now - total >= 9 && now - total <= 12, "Got " + (now - total) + " chips");
+			total = now;
+		}
+
+		int uses = onServer(level -> player().getMainHandItem().getDamageValue());
+		check(uses >= total && uses <= total + 1, total + " chips took " + uses + " uses");
+		check(onServer(level -> ChippedObsidianBlock.chipsTaken(level.getBlockState(OBSIDIAN.south()))) <= 1, "Chipped the block behind");
+		// Other blocks are left alone.
+		server(level -> level.setBlockAndUpdate(OBSIDIAN, Blocks.STONE.defaultBlockState()));
+		use();
+		context.waitTicks(10);
+		check(onServer(level -> level.getBlockState(OBSIDIAN).is(Blocks.STONE)), "It should only chip obsidian");
+	}
+
+	private void chipFromBehind() {
+		arena(Blocks.GRASS_BLOCK);
+		hold(new ItemStack(Obsidian.CHIPPER));
+		placeObsidian();
+		placePlayer(1.7, 0.4, 28.0F, 24.0F);
+		context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+		context.waitTicks(3);
+		context.getInput().holdKey(options -> options.keyUse);
+		film("chipping-from-behind", 50, 1);
+		context.getInput().releaseKey(options -> options.keyUse);
+		context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
+		check(chips() >= 4, "Only " + chips() + " chips");
+	}
+
+	private void photographStages() {
+		arena(Blocks.GRASS_BLOCK);
+		server(level -> {
+			for (int i = 0; i < 12; i++) {
+				BlockState state = i == 0 ? Blocks.OBSIDIAN.defaultBlockState() : Obsidian.CHIPPED_OBSIDIAN.defaultBlockState().setValue(ChippedObsidianBlock.CHIPS, i);
+				level.setBlockAndUpdate(new BlockPos(5 - i % 6 * 2, FLOOR, 5 - i / 6 * 2), state);
+			}
+		});
+		fly(0.5, FLOOR + 2.2, -1.6, 32.0F);
+		photograph("chipped-stages");
+	}
+
+	private void throwShuriken() {
+		arena(Blocks.GRASS_BLOCK);
+		command("fill -4 " + FLOOR + " 9 4 " + (FLOOR + 5) + " 9 spruce_planks");
+		placePlayer(0.5, 0.0, 0.0F, -2.0F);
+		hold(new ItemStack(Obsidian.SHURIKEN, 5));
+		context.waitTicks(10);
+		context.getInput().pressKey(options -> options.keyUse);
+		film("throwing", 30, 1);
+		check(treatsLeft() == 4, "One should be thrown");
+		check(onServer(level -> all(level, ObsidianShuriken.class).size() == 1 && all(level, ObsidianShuriken.class).getFirst().isStuck()), "It should stick in the wall");
+		Vec3 stuck = onServer(level -> all(level, ObsidianShuriken.class).getFirst().position());
+		fly(stuck.x - 0.9, stuck.y - 1.2, stuck.z - 1.5, 10.0F);
+		context.getInput().lookAt(-28.0F, 14.0F);
+		photograph("shuriken-in-wall");
+		server(level -> player().setGameMode(GameType.SURVIVAL));
+		placePlayer(stuck.x, 8.4, 0.0F, 0.0F);
+		context.waitTicks(10);
+		check(treatsLeft() == 5, "It should be picked up again: " + treatsLeft());
+		check(onServer(level -> all(level, ObsidianShuriken.class).isEmpty()), "It is still in the wall");
+
+		placePlayer(0.5, 0.0, 0.0F, -2.0F);
+		context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+		context.waitTicks(12);
+		context.getInput().pressKey(options -> options.keyUse);
+		film("throwing-from-front", 6, 6);
+		context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
+
+		// Holding the button throws one every half second.
+		context.waitTicks(12);
+		context.getInput().holdKeyFor(options -> options.keyUse, 25);
+		check(treatsLeft() == 1 || treatsLeft() == 2, "Threw the wrong number: " + treatsLeft() + " left");
+	}
+
+	/** Crosses the view from the side, at its real speed but with more pictures per tick. */
+	private void filmShurikenFlight() {
+		arena(Blocks.GRASS_BLOCK);
+		command("fill -5 " + FLOOR + " 2 -5 " + (FLOOR + 4) + " 6 spruce_planks");
+		placePlayer(0.5, 0.0, 0.0F, 0.0F);
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		server(level -> {
+			ObsidianShuriken shuriken = new ObsidianShuriken(level, player(), new ItemStack(Obsidian.SHURIKEN));
+			shuriken.setPos(5.5, FLOOR + 1.6, 3.6);
+			shuriken.shoot(-1.0, 0.03, 0.0, 1.6F, 0.0F);
+			level.addFreshEntity(shuriken);
+		});
+		film("shuriken-slow-motion", 11, 8);
+		context.getInput().pressKey(InputConstants.KEY_F1);
+	}
+
+	private float healthLostTo(Consumer<ServerLevel> attack) {
+		clearEntities();
+		server(level -> spawn(level, EntityTypes.IRON_GOLEM, new Vec3(0.5, FLOOR, 6.5), 180.0F).setNoAi(true));
+		context.waitTicks(3);
+		server(attack);
+		context.waitTicks(12);
+		return onServer(level -> {
+			IronGolem golem = all(level, IronGolem.class).getFirst();
+			check(golem.getArrowCount() == 0 || !all(level, ObsidianShuriken.class).isEmpty() || golem.getHealth() == 94.0F, "An arrow is stuck in it");
+			return golem.getMaxHealth() - golem.getHealth();
+		});
+	}
+
+	private void shurikenDamage() {
+		arena(Blocks.GRASS_BLOCK);
+		placePlayer(0.5, 0.0, 0.0F, 0.0F);
+		float arrow = healthLostTo(level -> {
+			Arrow shot = new Arrow(level, player(), new ItemStack(Items.ARROW), null);
+			shot.shoot(0.0, 0.0, 1.0, 3.0F, 0.0F);
+			level.addFreshEntity(shot);
+		});
+
+		for (float speed : new float[] {0.8F, 1.5F, 2.5F}) {
+			float shuriken = healthLostTo(level -> {
+				ObsidianShuriken thrown = new ObsidianShuriken(level, player(), new ItemStack(Obsidian.SHURIKEN));
+				thrown.shoot(0.0, 0.1, 1.0, speed, 0.0F);
+				level.addFreshEntity(thrown);
+			});
+			System.out.println("PLAYTHROUGH measured: arrow " + arrow + ", shuriken at speed " + speed + " " + shuriken);
+			check(arrow == 6.0F && shuriken == arrow + 2.0F, "Arrow did " + arrow + ", shuriken " + shuriken);
+		}
+
+		clearEntities();
+		server(level -> spawn(level, EntityTypes.ZOMBIE, new Vec3(0.5, FLOOR, 6.5), 180.0F).setNoAi(true));
+		placePlayer(0.5, 0.0, 0.0F, 4.0F);
+		hold(new ItemStack(Obsidian.SHURIKEN, 5));
+		context.waitTicks(10);
+		context.getInput().holdKey(options -> options.keyUse);
+		film("shuriken-hits", 45, 1);
+		context.getInput().releaseKey(options -> options.keyUse);
+		check(onServer(level -> all(level, Zombie.class).stream().noneMatch(Zombie::isAlive)), "The zombie survived");
+	}
+
+	private void creativeShuriken() {
+		arena(Blocks.GRASS_BLOCK);
+		command("fill -4 " + FLOOR + " 5 4 " + (FLOOR + 5) + " 5 spruce_planks");
+		hold(new ItemStack(Obsidian.SHURIKEN, 2));
+		server(level -> player().setGameMode(GameType.CREATIVE));
+		placePlayer(0.5, 0.0, 0.0F, 0.0F);
+		use();
+		context.waitTicks(10);
+		check(treatsLeft() == 2, "Creative throws should be free");
+		server(level -> player().setGameMode(GameType.SURVIVAL));
+		placePlayer(0.5, 4.4, 0.0F, 0.0F);
+		context.waitTicks(10);
+		check(treatsLeft() == 2, "A creative shuriken can't be picked up in survival");
+	}
+
+	private void photographObsidianItems() {
+		openChest("obsidian-items", "Obsidian", List.of(new ItemStack(Items.IRON_INGOT), new ItemStack(Items.BLAZE_ROD), new ItemStack(Obsidian.CHIPPER),
+				new ItemStack(Obsidian.CHIP, 12), new ItemStack(Obsidian.SHURIKEN, 4)));
+		arena(Blocks.GRASS_BLOCK);
+		placePlayer(0.5, 0.0, 0.0F, 5.0F);
+
+		for (Item item : List.of(Obsidian.CHIPPER, Obsidian.SHURIKEN)) {
+			hold(new ItemStack(item));
+			context.waitTicks(20);
+			photographWithHud("holding-" + BuiltInRegistries.ITEM.getKey(item).getPath());
+		}
+
+		server(level -> {
+			for (int i = 0; i < 2; i++) {
+				ArmorStand stand = spawn(level, EntityTypes.ARMOR_STAND, new Vec3(-0.6 + i * 2.2, FLOOR, 2.6), 180.0F);
+				stand.setShowArms(true);
+				stand.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(i == 0 ? Obsidian.CHIPPER : Obsidian.SHURIKEN));
+			}
+		});
+		photograph("obsidian-tools-held");
 	}
 
 	// Armor, on a real player
@@ -1258,6 +1624,18 @@ public class PlaythroughTest implements FabricClientGameTest {
 		context.waitTicks(3);
 		context.getInput().lookAt(0.0F, pitch);
 		context.waitTicks(3);
+	}
+
+	/** Films a clip, with extra pictures between ticks for slow motion. The build puts them together on one sheet. */
+	private void film(String name, int ticks, int picturesPerTick) {
+		for (int i = 0; i < ticks * picturesPerTick; i++) {
+			context.takeScreenshot(TestScreenshotOptions.of("clip-%s-%03d".formatted(name, i)).disableCounterPrefix().withSize(640, 360)
+					.withDeltaTicks((float) (i % picturesPerTick) / picturesPerTick));
+
+			if ((i + 1) % picturesPerTick == 0) {
+				context.waitTick();
+			}
+		}
 	}
 
 	private void photographWithHud(String name) {

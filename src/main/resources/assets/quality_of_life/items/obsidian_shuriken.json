@@ -1,0 +1,19 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "property": "minecraft:display_context",
+    "cases": [
+      {
+        "when": "gui",
+        "model": {
+          "type": "minecraft:model",
+          "model": "quality_of_life:item/obsidian_shuriken"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "quality_of_life:item/obsidian_shuriken_3d"
+    }
+  }
+}

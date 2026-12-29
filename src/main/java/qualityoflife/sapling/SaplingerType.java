@@ -3,16 +3,18 @@ package qualityoflife.sapling;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.worldgen.features.TreeFeatures;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -34,7 +36,7 @@ public enum SaplingerType {
 	CHORUS(Blocks.CHORUS_FLOWER, 1);
 
 	private static final int CHORUS_REACH = 8;
-	/** Fungi and chorus plants vary a lot in size, so the biggest of this many is grown. */
+	/** Plants vary a lot in size, so the biggest of this many that fits is grown. */
 	private static final int ATTEMPTS = 5;
 
 	private final Block plant;
@@ -67,7 +69,7 @@ public enum SaplingerType {
 	public boolean canGrowAt(ServerLevel level, BlockPos pos) {
 		BlockState state = level.getBlockState(pos);
 
-		if (!state.canBeReplaced() || !state.getFluidState().isEmpty()) {
+		if (!GrowingPlant.canReplace(state) || !state.getFluidState().isEmpty()) {
 			return false;
 		}
 
@@ -78,13 +80,15 @@ public enum SaplingerType {
 		};
 	}
 
-	/** Works out a large plant for this spot, or returns null if there is no room. */
+	/**
+	 * Works out a large plant that fits here, or returns null if its trunk or branches would need the place of
+	 * other blocks. Leaves and vines grow around whatever is in their way.
+	 */
 	public @Nullable List<GrowingPlant.Growth> plan(ServerLevel level, BlockPos pos) {
-		RandomSource random = level.getRandom();
 		List<GrowingPlant.Growth> biggest = null;
 
-		for (int i = 0; i < attempts(); i++) {
-			List<GrowingPlant.Growth> plan = GrowingPlant.plan(level, pos, () -> place(level, pos, random));
+		for (int i = 0; i < ATTEMPTS; i++) {
+			List<GrowingPlant.Growth> plan = fit(level, PlantingSketch.draw(level, pos, sketch -> place(sketch, pos)));
 
 			if (plan != null && (biggest == null || plan.size() > biggest.size())) {
 				biggest = plan;
@@ -94,18 +98,41 @@ public enum SaplingerType {
 		return biggest;
 	}
 
-	private int attempts() {
-		return this == CRIMSON || this == WARPED || this == CHORUS ? ATTEMPTS : 1;
-	}
+	private static @Nullable List<GrowingPlant.Growth> fit(ServerLevel level, Map<BlockPos, BlockState> drawing) {
+		List<GrowingPlant.Growth> plan = new ArrayList<>();
+		boolean hasTrunk = false;
 
-	private boolean place(ServerLevel level, BlockPos pos, RandomSource random) {
-		if (this == CHORUS) {
-			ChorusFlowerBlock.generatePlant(level, pos, random, CHORUS_REACH);
-			return true;
+		for (Map.Entry<BlockPos, BlockState> entry : drawing.entrySet()) {
+			BlockPos pos = entry.getKey();
+			BlockState after = entry.getValue();
+			BlockState before = level.getBlockState(pos);
+			boolean isTrunk = isTrunk(after);
+			hasTrunk |= isTrunk;
+
+			if (level.isInsideBuildHeight(pos) && GrowingPlant.canReplace(before)) {
+				if (!after.isAir()) {
+					plan.add(new GrowingPlant.Growth(pos, before, after));
+				}
+			} else if (isTrunk) {
+				return null;
+			}
 		}
 
-		return level.registryAccess().lookupOrThrow(Registries.FEATURE).getOrThrow(feature()).value()
-				.place(level, level.getChunkSource().getGenerator(), random, pos);
+		return hasTrunk ? plan : null;
+	}
+
+	/** Trunks, branches and stems, which need every block of their room. */
+	public static boolean isTrunk(BlockState state) {
+		return state.is(BlockTags.LOGS) || state.is(Blocks.CHORUS_PLANT) || state.is(Blocks.CHORUS_FLOWER);
+	}
+
+	private void place(WorldGenLevel level, BlockPos pos) {
+		if (this == CHORUS) {
+			ChorusFlowerBlock.generatePlant(level, pos, level.getRandom(), CHORUS_REACH);
+		} else {
+			level.registryAccess().lookupOrThrow(Registries.FEATURE).getOrThrow(feature()).value()
+					.place(level, level.getLevel().getChunkSource().getGenerator(), level.getRandom(), pos);
+		}
 	}
 
 	public ResourceKey<Feature> feature() {

@@ -18,6 +18,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
@@ -51,13 +52,15 @@ public final class GrowingPlant {
 
 	private final ServerLevel level;
 	private final BlockPos base;
+	private final List<Growth> plan;
 	private final Queue<Scheduled> upcoming;
 	private final List<Growth> waiting = new ArrayList<>();
 	private int age;
 
-	private GrowingPlant(ServerLevel level, BlockPos base, List<Scheduled> blocks) {
+	private GrowingPlant(ServerLevel level, BlockPos base, List<Growth> plan, List<Scheduled> blocks) {
 		this.level = level;
 		this.base = base;
+		this.plan = plan;
 		this.upcoming = new ArrayDeque<>(blocks);
 	}
 
@@ -155,12 +158,12 @@ public final class GrowingPlant {
 		}
 
 		blocks.sort(Comparator.comparingInt(Scheduled::tick));
-		GROWING.add(new GrowingPlant(level, base, blocks));
+		GROWING.add(new GrowingPlant(level, base, plan, blocks));
 	}
 
 	/** Places the whole plan at once, except where someone is in the way. */
 	public static void growNow(ServerLevel level, BlockPos base, List<Growth> plan) {
-		GrowingPlant plant = new GrowingPlant(level, base, plan.stream().map(growth -> new Scheduled(growth, 0)).toList());
+		GrowingPlant plant = new GrowingPlant(level, base, plan, plan.stream().map(growth -> new Scheduled(growth, 0)).toList());
 
 		if (!plant.tick()) {
 			GROWING.add(plant);
@@ -175,6 +178,7 @@ public final class GrowingPlant {
 		for (GrowingPlant plant : GROWING) {
 			plant.waiting.forEach(plant::place);
 			plant.upcoming.forEach(block -> plant.place(block.growth));
+			plant.tidy();
 		}
 
 		GROWING.clear();
@@ -203,7 +207,33 @@ public final class GrowingPlant {
 		}
 
 		this.age++;
-		return this.upcoming.isEmpty() && (this.waiting.isEmpty() || this.age > MAX_WAIT_TICKS);
+
+		if (!this.upcoming.isEmpty() || !this.waiting.isEmpty() && this.age <= MAX_WAIT_TICKS) {
+			return false;
+		}
+
+		tidy();
+		return true;
+	}
+
+	/** Air, leaves, water and the weak plants that saplings push aside in vanilla. */
+	public static boolean canReplace(BlockState state) {
+		return state.isAir() || state.is(BlockTags.REPLACEABLE_BY_TREES) || state.canBeReplaced() && state.getFluidState().isEmpty();
+	}
+
+	/** Lets vines without a leaf to hang from disappear, and leaves notice how far they are from a log. */
+	private void tidy() {
+		for (Growth growth : this.plan) {
+			BlockState now = this.level.getBlockState(growth.pos);
+
+			if (now.is(growth.after.getBlock())) {
+				BlockState updated = Block.updateFromNeighbourShapes(now, this.level, growth.pos);
+
+				if (updated != now) {
+					this.level.setBlock(growth.pos, updated, Block.UPDATE_CLIENTS);
+				}
+			}
+		}
 	}
 
 	/** Returns false if someone is in the way. */
@@ -211,7 +241,7 @@ public final class GrowingPlant {
 		BlockState now = this.level.getBlockState(growth.pos);
 
 		// Someone built here in the meantime.
-		if (now != growth.before && !now.canBeReplaced()) {
+		if (now != growth.before && !canReplace(now)) {
 			return true;
 		}
 

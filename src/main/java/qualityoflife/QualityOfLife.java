@@ -5,6 +5,7 @@ import net.minecraft.resources.Identifier;
 
 import qualityoflife.metallurgy.Metallurgy;
 import qualityoflife.mushroom.Mushrooms;
+import qualityoflife.obsidian.Obsidian;
 import qualityoflife.sapling.Saplingers;
 import qualityoflife.villager.VillagerBucketItem;
 
@@ -15,6 +16,7 @@ public final class QualityOfLife implements ModInitializer {
 	public void onInitialize() {
 		Metallurgy.initialize();
 		Mushrooms.initialize();
+		Obsidian.initialize();
 		Saplingers.initialize();
 		VillagerBucketItem.initialize();
 	}

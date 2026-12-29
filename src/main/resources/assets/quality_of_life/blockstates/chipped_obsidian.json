@@ -1,0 +1,37 @@
+{
+  "variants": {
+    "chips=1": {
+      "model": "quality_of_life:block/chipped_obsidian_1"
+    },
+    "chips=2": {
+      "model": "quality_of_life:block/chipped_obsidian_2"
+    },
+    "chips=3": {
+      "model": "quality_of_life:block/chipped_obsidian_3"
+    },
+    "chips=4": {
+      "model": "quality_of_life:block/chipped_obsidian_4"
+    },
+    "chips=5": {
+      "model": "quality_of_life:block/chipped_obsidian_5"
+    },
+    "chips=6": {
+      "model": "quality_of_life:block/chipped_obsidian_6"
+    },
+    "chips=7": {
+      "model": "quality_of_life:block/chipped_obsidian_7"
+    },
+    "chips=8": {
+      "model": "quality_of_life:block/chipped_obsidian_8"
+    },
+    "chips=9": {
+      "model": "quality_of_life:block/chipped_obsidian_9"
+    },
+    "chips=10": {
+      "model": "quality_of_life:block/chipped_obsidian_10"
+    },
+    "chips=11": {
+      "model": "quality_of_life:block/chipped_obsidian_11"
+    }
+  }
+}

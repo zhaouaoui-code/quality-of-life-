@@ -66,10 +66,15 @@
   "item.quality_of_life.chorus_saplinger_spawn_egg": "Chorus Saplinger Spawn Egg",
   "entity.quality_of_life.chorus_saplinger": "Chorus Saplinger",
   "saplinger.quality_of_life.resting": "This saplinger is still recovering (%s)",
-  "saplinger.quality_of_life.no_room": "There is not enough room to grow here",
+  "saplinger.quality_of_life.no_room": "Something is in the way, so it can't grow here",
   "saplinger.quality_of_life.needs_square": "It needs a flat 2×2 patch of grass or dirt",
   "saplinger.quality_of_life.ground.sapling": "It has to stand on grass or dirt",
   "saplinger.quality_of_life.ground.crimson": "It has to stand on crimson nylium",
   "saplinger.quality_of_life.ground.warped": "It has to stand on warped nylium",
-  "saplinger.quality_of_life.ground.chorus": "It has to stand on end stone"
+  "saplinger.quality_of_life.ground.chorus": "It has to stand on end stone",
+  "item.quality_of_life.obsidian_chipper": "Obsidian Chipper",
+  "item.quality_of_life.obsidian_chip": "Obsidian Chip",
+  "item.quality_of_life.obsidian_shuriken": "Obsidian Shuriken",
+  "block.quality_of_life.chipped_obsidian": "Chipped Obsidian",
+  "entity.quality_of_life.obsidian_shuriken": "Obsidian Shuriken"
 }
