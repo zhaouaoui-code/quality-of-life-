@@ -92,15 +92,20 @@ public class MetallurgyTest {
 
 		ItemStack water = PotionContents.createItemStack(Items.POTION, Potions.WATER);
 		helper.assertTrue(craftAether(helper, healing.getFirst(), water).isEmpty(), "Water bottles should not work");
+		helper.assertTrue(craftAether(helper, healing.getFirst(), healing.getFirst(), ItemStack.EMPTY).isEmpty(), "Nether wart should be required");
 		helper.succeed();
 	}
 
 	private static ItemStack craftAether(GameTestHelper helper, ItemStack top, ItemStack bottom) {
+		return craftAether(helper, top, bottom, new ItemStack(Items.NETHER_WART));
+	}
+
+	private static ItemStack craftAether(GameTestHelper helper, ItemStack top, ItemStack bottom, ItemStack wart) {
 		ItemStack diamond = new ItemStack(Items.DIAMOND);
 		return craft(helper, CraftingInput.of(3, 3, List.of(
 				ItemStack.EMPTY, top, ItemStack.EMPTY,
 				diamond, new ItemStack(Items.TOTEM_OF_UNDYING), diamond,
-				ItemStack.EMPTY, bottom, ItemStack.EMPTY)));
+				wart, bottom, wart)));
 	}
 
 	@GameTest

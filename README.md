@@ -35,8 +35,8 @@ pieces. It lasts up to 2 seconds after you take them off.
 
 ### Liquid Aether
 
-1. Surround a **totem of undying** with 2 diamonds (left and right) and 2 **Instant Health** potions
-   (above and below) to make Liquid Aether.
+1. Surround a **totem of undying** with 2 diamonds (left and right), 2 **Instant Health** potions
+   (above and below) and 2 nether wart (bottom corners) to make Liquid Aether.
    Normal, splash and lingering potions of either level all work, in any mix.
 2. Craft Liquid Aether with a copper, iron, gold or netherite ingot, or a diamond, for the aether
    version of it.

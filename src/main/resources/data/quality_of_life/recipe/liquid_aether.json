@@ -4,6 +4,7 @@
   "key": {
     "D": "minecraft:diamond",
     "T": "minecraft:totem_of_undying",
+    "W": "minecraft:nether_wart",
     "H": {
       "fabric:type": "fabric:any",
       "ingredients": [
@@ -39,7 +40,7 @@
   "pattern": [
     " H ",
     "DTD",
-    " H "
+    "WHW"
   ],
   "result": {
     "id": "quality_of_life:liquid_aether"

@@ -39,8 +39,8 @@ copper, iron, gold, diamond, netherite or turtle armor. A fireproof chestplate, 
 
 ### Liquid Aether
 
-Surround a totem of undying with **2 diamonds and 2 Instant Health potions** (normal, splash or
-lingering, in any mix) to make Liquid Aether.
+Surround a totem of undying with **2 diamonds, 2 nether wart and 2 Instant Health potions**
+(normal, splash or lingering, in any mix) to make Liquid Aether.
 Combine it with a metal or gem, then craft the result with armor of the same material. An aether
 chestplate, or any two other aether pieces, gives you 2.5 extra hearts.
 
