@@ -11,6 +11,9 @@
         "texture": "minecraft:leather_overlay"
       },
       {
+        "dyeable": {
+          "color_when_undyed": -6265536
+        },
         "texture": "quality_of_life:fireproof_leather"
       }
     ],
@@ -36,6 +39,9 @@
         "texture": "minecraft:leather_overlay"
       },
       {
+        "dyeable": {
+          "color_when_undyed": -6265536
+        },
         "texture": "quality_of_life:fireproof_leather"
       }
     ]

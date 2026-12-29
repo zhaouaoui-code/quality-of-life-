@@ -163,7 +163,13 @@
       },
       {
         "type": "minecraft:model",
-        "model": "quality_of_life:item/fireproof_leather_boots_overlay"
+        "model": "quality_of_life:item/fireproof_leather_boots_overlay",
+        "tints": [
+          {
+            "type": "minecraft:dye",
+            "default": -6265536
+          }
+        ]
       }
     ]
   }
