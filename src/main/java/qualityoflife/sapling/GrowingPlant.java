@@ -161,7 +161,9 @@ public final class GrowingPlant {
 		List<Scheduled> blocks = new ArrayList<>();
 
 		for (Map.Entry<Growth, Integer> entry : steps.entrySet()) {
-			blocks.add(new Scheduled(entry.getKey(), entry.getValue() * GROWTH_TICKS / last + level.getRandom().nextInt(4)));
+			// The foot of the plant takes the place of the saplinger at once.
+			int delay = entry.getValue() == 0 ? 0 : level.getRandom().nextInt(4);
+			blocks.add(new Scheduled(entry.getKey(), entry.getValue() * GROWTH_TICKS / last + delay));
 		}
 
 		blocks.sort(Comparator.comparingInt(Scheduled::tick));

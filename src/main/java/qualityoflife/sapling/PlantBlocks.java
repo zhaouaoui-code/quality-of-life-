@@ -14,6 +14,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChorusFlowerBlock;
 import net.minecraft.world.level.block.GrowingPlantHeadBlock;
+import net.minecraft.world.level.block.HangingMossBlock;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.PipeBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
@@ -49,9 +50,10 @@ final class PlantBlocks {
 				case LOG_Y -> log(type).defaultBlockState();
 				case LOG_Z -> log(type).defaultBlockState().setValue(RotatedPillarBlock.AXIS, Direction.Axis.Z);
 				case WOOD -> wood(type).defaultBlockState();
-				case LEAVES -> leaves(type, leaves.getOrDefault(cell, LeavesBlock.DECAY_DISTANCE), before);
+				case LEAVES, LEAVES_2, LEAVES_3 -> leaves(type, part, leaves.getOrDefault(cell, LeavesBlock.DECAY_DISTANCE), before);
 				case LIGHT -> Blocks.SHROOMLIGHT.defaultBlockState();
 				case VINE -> vines.get(cell);
+				case MOSS -> Blocks.PALE_HANGING_MOSS.defaultBlockState().setValue(HangingMossBlock.TIP, shape.get(beside(cell, Direction.DOWN)) != PlantPart.MOSS);
 				case CHORUS -> chorus(shape, cell);
 				case FLOWER -> Blocks.CHORUS_FLOWER.defaultBlockState().setValue(ChorusFlowerBlock.AGE, OLD_FLOWER);
 			};
@@ -77,6 +79,9 @@ final class PlantBlocks {
 			case SPRUCE -> Blocks.SPRUCE_LOG;
 			case JUNGLE -> Blocks.JUNGLE_LOG;
 			case DARK_OAK -> Blocks.DARK_OAK_LOG;
+			case CHERRY -> Blocks.CHERRY_LOG;
+			case PALE_OAK -> Blocks.PALE_OAK_LOG;
+			case POPLAR -> Blocks.POPLAR_LOG;
 			case CRIMSON -> Blocks.CRIMSON_STEM;
 			case WARPED -> Blocks.WARPED_STEM;
 		};
@@ -89,18 +94,28 @@ final class PlantBlocks {
 			case SPRUCE -> Blocks.SPRUCE_WOOD;
 			case JUNGLE -> Blocks.JUNGLE_WOOD;
 			case DARK_OAK -> Blocks.DARK_OAK_WOOD;
+			case CHERRY -> Blocks.CHERRY_WOOD;
+			case PALE_OAK -> Blocks.PALE_OAK_WOOD;
+			case POPLAR -> Blocks.POPLAR_WOOD;
 			case CRIMSON -> Blocks.CRIMSON_HYPHAE;
 			case WARPED -> Blocks.WARPED_HYPHAE;
 		};
 	}
 
-	private static BlockState leaves(SaplingerType type, int distance, BlockState before) {
+	private static BlockState leaves(SaplingerType type, PlantPart part, int distance, BlockState before) {
 		Block block = switch (type) {
 			case OAK, CHORUS -> Blocks.OAK_LEAVES;
 			case BIRCH -> Blocks.BIRCH_LEAVES;
 			case SPRUCE -> Blocks.SPRUCE_LEAVES;
 			case JUNGLE -> Blocks.JUNGLE_LEAVES;
 			case DARK_OAK -> Blocks.DARK_OAK_LEAVES;
+			case CHERRY -> Blocks.CHERRY_LEAVES;
+			case PALE_OAK -> Blocks.PALE_OAK_LEAVES;
+			case POPLAR -> switch (part) {
+				case LEAVES_2 -> Blocks.ORANGE_POPLAR_LEAVES;
+				case LEAVES_3 -> Blocks.YELLOW_POPLAR_LEAVES;
+				default -> Blocks.RED_POPLAR_LEAVES;
+			};
 			case CRIMSON -> Blocks.NETHER_WART_BLOCK;
 			case WARPED -> Blocks.WARPED_WART_BLOCK;
 		};
@@ -148,7 +163,7 @@ final class PlantBlocks {
 
 			for (Direction direction : Direction.Plane.HORIZONTAL) {
 				PlantPart near = shape.get(beside(cell, direction));
-				boolean holds = near != null && near != PlantPart.VINE || upper != null && upper.getValue(VineBlock.getPropertyForFace(direction));
+				boolean holds = near != null && !near.isHanging() || upper != null && upper.getValue(VineBlock.getPropertyForFace(direction));
 				state = state.setValue(VineBlock.getPropertyForFace(direction), holds);
 				held |= holds;
 			}

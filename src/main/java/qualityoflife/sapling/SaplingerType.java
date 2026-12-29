@@ -26,12 +26,15 @@ import org.jspecify.annotations.Nullable;
 
 import qualityoflife.QualityOfLife;
 import qualityoflife.sapling.shape.BirchShape;
+import qualityoflife.sapling.shape.CherryShape;
 import qualityoflife.sapling.shape.ChorusShape;
 import qualityoflife.sapling.shape.CrimsonShape;
 import qualityoflife.sapling.shape.DarkOakShape;
 import qualityoflife.sapling.shape.JungleShape;
 import qualityoflife.sapling.shape.OakShape;
+import qualityoflife.sapling.shape.PaleOakShape;
 import qualityoflife.sapling.shape.PlantShape;
+import qualityoflife.sapling.shape.PoplarShape;
 import qualityoflife.sapling.shape.SpruceShape;
 import qualityoflife.sapling.shape.WarpedShape;
 
@@ -41,6 +44,9 @@ public enum SaplingerType {
 	SPRUCE(Blocks.SPRUCE_SAPLING, 2, SpruceShape::draw),
 	JUNGLE(Blocks.JUNGLE_SAPLING, 2, JungleShape::draw),
 	DARK_OAK(Blocks.DARK_OAK_SAPLING, 2, DarkOakShape::draw),
+	CHERRY(Blocks.CHERRY_SAPLING, 1, CherryShape::draw),
+	PALE_OAK(Blocks.PALE_OAK_SAPLING, 2, PaleOakShape::draw),
+	POPLAR(Blocks.POPLAR_SAPLING, 1, PoplarShape::draw),
 	CRIMSON(Blocks.CRIMSON_FUNGUS, 1, CrimsonShape::draw),
 	WARPED(Blocks.WARPED_FUNGUS, 1, WarpedShape::draw),
 	CHORUS(Blocks.CHORUS_FLOWER, 1, ChorusShape::draw);

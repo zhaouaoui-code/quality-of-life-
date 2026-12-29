@@ -8,15 +8,28 @@ public enum PlantPart {
 	WOOD,
 	/** Leaves, or the wart blocks of a huge fungus. */
 	LEAVES,
+	/** The second and third colour of leaves, for plants that have them. */
+	LEAVES_2, LEAVES_3,
 	/** Shroomlight in a huge fungus. */
 	LIGHT,
 	/** Vines that hang from leaves or cling to logs. */
 	VINE,
+	/** Pale moss that hangs straight down from leaves or logs. */
+	MOSS,
 	/** The stems and the flowers of a chorus plant. */
 	CHORUS, FLOWER;
 
 	public boolean isWood() {
 		return this == LOG_X || this == LOG_Y || this == LOG_Z || this == WOOD;
+	}
+
+	public boolean isLeaves() {
+		return this == LEAVES || this == LEAVES_2 || this == LEAVES_3;
+	}
+
+	/** What hangs from the rest of the plant and holds nothing itself. */
+	public boolean isHanging() {
+		return this == VINE || this == MOSS;
 	}
 
 	/** Trunks, branches and stems, which never replace the blocks of anyone. */

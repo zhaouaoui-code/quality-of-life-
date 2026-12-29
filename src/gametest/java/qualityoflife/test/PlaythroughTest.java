@@ -55,6 +55,7 @@ import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.arrow.Arrow;
+import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.EnchantmentMenu;
 import net.minecraft.world.inventory.Slot;
@@ -152,6 +153,10 @@ public class PlaythroughTest implements FabricClientGameTest {
 				saplingerSteps();
 			}
 
+			if (isPart("surroundings")) {
+				surroundingSteps();
+			}
+
 			if (isPart("trees")) {
 				treeSteps();
 			}
@@ -235,27 +240,30 @@ public class PlaythroughTest implements FabricClientGameTest {
 		step("saplingers picture", this::photographSaplingers);
 
 		for (SaplingerType type : SaplingerType.values()) {
-			step(type.id() + " saplinger plants", () -> feedSaplinger(type));
+			step(type.id() + " saplinger turns into its plant", () -> feedSaplinger(type));
 			step(type.id() + " saplinger on the wrong ground", () -> feedOnWrongGround(type));
 		}
 
 		step("growing around a player", this::growAroundPlayer);
-		step("saplinger rests", this::saplingerRests);
+		step("saplinger beside another", this::feedBesideAnother);
 		step("leaving while a tree grows", this::leaveWhileGrowing);
+		step("saplinger on a lead", this::leadSaplinger);
+		step("saplinger in a pen", this::feedInPen);
+		step("saplinger in a boat", this::feedInBoat);
+		step("standing in a growing tree", this::standInGrowingTree);
+	}
+
+	private void surroundingSteps() {
 		step("something in the way", this::growUnderRoof);
 		step("growing through leaves and grass", this::growThroughWeakPlants);
 		step("trees leave other blocks alone", this::leaveOtherBlocksAlone);
 		step("trees leave item frames alone", this::leaveItemFramesAlone);
 		step("no half plants stay behind", this::leaveNoHalfPlants);
 		step("chorus beside a chorus plant", this::growChorusBesideChorus);
-		step("saplinger on a lead", this::leadSaplinger);
-		step("saplinger in a pen", this::feedInPen);
-		step("saplinger in a boat", this::feedInBoat);
 		step("saplingers stay few", this::spawnerLimit);
 		step("saplingers spawn in forests", this::spawnInForests);
 		step("saplingers spawn in the nether", () -> spawnInDimension(Level.NETHER, List.of(SaplingerType.CRIMSON, SaplingerType.WARPED)));
 		step("saplingers spawn in the end", () -> spawnInDimension(Level.END, List.of(SaplingerType.CHORUS)));
-		step("standing in a growing tree", this::standInGrowingTree);
 	}
 
 	private void treeSteps() {
@@ -776,7 +784,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 			SaplingerType[] types = SaplingerType.values();
 
 			for (int i = 0; i < types.length; i++) {
-				spawn(level, Saplingers.TYPES.get(types[i]), new Vec3(2.4 - i % 4 * 1.6, FLOOR, 5.0 - i / 4 * 2.2), 180.0F).setNoAi(true);
+				spawn(level, Saplingers.TYPES.get(types[i]), new Vec3(2.4 - i % 4 * 1.6, FLOOR, 6.8 - i / 4 * 2.2), 180.0F).setNoAi(true);
 			}
 		});
 		placePlayer(0.0, 0.0, 0.0F, 18.0F);
@@ -841,12 +849,13 @@ public class PlaythroughTest implements FabricClientGameTest {
 		meetSaplinger(type, ground(type));
 		use();
 		check(treatsLeft() == 2, "It did not take the treat");
-		check(onServer(level -> all(level, Saplinger.class).getFirst().isResting()), "It should rest after planting");
+		check(onServer(level -> all(level, Saplinger.class).isEmpty()), "It should turn into the plant");
+		check(trunkTop() > 0, "Nothing stands where it was");
 		checkNobodySuffocates(100);
 		int top = trunkTop();
 		int needed = switch (type) {
-			case SPRUCE, JUNGLE -> 28;
-			case DARK_OAK -> 11;
+			case SPRUCE, JUNGLE, POPLAR -> 28;
+			case DARK_OAK, CHERRY -> 11;
 			default -> 14;
 		};
 		System.out.println("PLAYTHROUGH measured: " + type.id() + " grew " + top + " blocks high");
@@ -868,7 +877,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 		context.waitTicks(30);
 		check(treatsLeft() == 3, "It took the treat on " + wrongGround(type));
 		check(trunkTop() == 0, "Something grew on " + wrongGround(type));
-		check(!onServer(level -> all(level, Saplinger.class).getFirst().isResting()), "It should not rest");
+		check(onServer(level -> all(level, Saplinger.class).size()) == 1, "It is gone");
 	}
 
 	private void photographGrowth() {
@@ -878,8 +887,8 @@ public class PlaythroughTest implements FabricClientGameTest {
 		for (SaplingerType type : SaplingerType.values()) {
 			meetSaplinger(type, ground(type));
 			use();
-			boolean isTall = type == SaplingerType.SPRUCE || type == SaplingerType.JUNGLE;
-			fly(0.5, FLOOR + (isTall ? 17.0 : 10.0), isTall ? -42.0 : -33.0, 2.0F);
+			boolean isTall = type == SaplingerType.SPRUCE || type == SaplingerType.JUNGLE || type == SaplingerType.POPLAR;
+			fly(0.5, FLOOR + (isTall ? 19.0 : 12.5), isTall ? -40.0 : -30.0, 2.0F);
 			film("growing-" + type.id().replace('_', '-'), 80, 1);
 		}
 	}
@@ -951,23 +960,17 @@ public class PlaythroughTest implements FabricClientGameTest {
 		}
 	}
 
-	private void saplingerRests() {
-		meetSaplinger(SaplingerType.BIRCH, Blocks.GRASS_BLOCK);
-		use();
-		check(treatsLeft() == 2, "It did not take the treat");
-		// Clear the tree, and put the same saplinger back in front of the player.
-		context.waitTicks(100);
-		command("fill -15 " + FLOOR + " -15 15 " + (FLOOR + 29) + " 15 air");
-		server(level -> all(level, Saplinger.class).getFirst().snapTo(0.5, FLOOR, 0.5, 180.0F, 0.0F));
-		placePlayer(0.5, -1.4, 0.0F, 28.0F);
-		photographWithHud("saplinger-resting");
-		use();
-		context.waitTicks(20);
-		check(treatsLeft() == 2 && trunkTop() == 0, "It should not plant while resting");
-		photographWithHud("saplinger-resting-message");
-		command("data merge entity @e[type=quality_of_life:birch_saplinger,limit=1] {rest_ticks:5,NoAI:0b}");
-		context.waitTicks(10);
-		check(!onServer(level -> all(level, Saplinger.class).getFirst().isResting()), "It should be ready again");
+	/** The one that stands right beside it must not get stuck in the tree. */
+	private void feedBesideAnother() {
+		for (SaplingerType type : List.of(SaplingerType.BIRCH, SaplingerType.PALE_OAK, SaplingerType.CHERRY)) {
+			meetSaplinger(type, Blocks.GRASS_BLOCK);
+			server(level -> spawn(level, Saplingers.TYPES.get(SaplingerType.SPRUCE), new Vec3(0.5, FLOOR, 1.1), 180.0F).setNoAi(true));
+			context.waitTicks(3);
+			use();
+			check(treatsLeft() == 2, "It did not take the treat");
+			check(onServer(level -> all(level, Saplinger.class).stream().map(saplinger -> saplinger.sapling).toList()).equals(List.of(SaplingerType.SPRUCE)), "Only the other one should be left");
+			checkNobodySuffocates(80);
+		}
 	}
 
 	private void leaveWhileGrowing() {
@@ -986,7 +989,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 			use();
 			context.waitTicks(3);
 			check(treatsLeft() == 3, type + " took the treat under a roof");
-			check(!onServer(level -> all(level, Saplinger.class).getFirst().isResting()), type + " should not rest");
+			check(onServer(level -> all(level, Saplinger.class).size()) == 1, type + " is gone");
 
 			if (type == SaplingerType.OAK) {
 				photographWithHud("blocked-message");
@@ -1055,7 +1058,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 			}
 		}
 
-		System.out.println("PLAYTHROUGH measured: " + grown + " of 24 grew among other blocks");
+		System.out.println("PLAYTHROUGH measured: " + grown + " of " + SaplingerType.values().length * 3 + " grew among other blocks");
 	}
 
 	private void leaveItemFramesAlone() {
@@ -1205,7 +1208,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 		double distance = onServer(level -> (double) all(level, Saplinger.class).getFirst().distanceTo(player()));
 		check(distance < 7.0, "It stayed " + distance + " blocks behind");
 
-		// Feeding it does not let go of the lead.
+		// It turns into a tree in the player's hands, and the lead comes back.
 		server(level -> {
 			Saplinger saplinger = all(level, Saplinger.class).getFirst();
 			saplinger.setNoAi(true);
@@ -1214,40 +1217,53 @@ public class PlaythroughTest implements FabricClientGameTest {
 		placePlayer(0.5, 6.6, 0.0F, 28.0F);
 		hold(new ItemStack(Items.CARROT, 3));
 		use();
-		check(treatsLeft() == 2, "It should plant while the player holds the lead");
-		check(onServer(level -> all(level, Saplinger.class).getFirst().getLeashHolder() == player()), "Feeding let go of the lead");
+		check(treatsLeft() == 2 && isTurnedIntoTree(), "It should turn into a tree while the player holds the lead");
+		check(leads() == 1, "The player has " + leads() + " leads");
 		checkNobodySuffocates(80);
-		hold(ItemStack.EMPTY);
-		server(level -> all(level, Saplinger.class).getFirst().setNoAi(false));
-		command("data merge entity @e[type=quality_of_life:oak_saplinger,limit=1] {rest_ticks:1}");
 
-		BlockPos fence = new BlockPos(0, FLOOR, -6);
+		// The same when it is tied to a fence.
+		meetSaplinger(SaplingerType.OAK, Blocks.GRASS_BLOCK);
+		hold(new ItemStack(Items.LEAD));
+		use();
+		check(leads() == 0 && onServer(level -> all(level, Saplinger.class).getFirst().getLeashHolder() == player()), "It is not on the lead");
+		BlockPos fence = new BlockPos(3, FLOOR, 0);
 		server(level -> level.setBlockAndUpdate(fence, Blocks.OAK_FENCE.defaultBlockState()));
-		// Both walk there in two turns, because a lead longer than twelve blocks snaps.
-		server(level -> all(level, Saplinger.class).getFirst().snapTo(0.5, FLOOR, 0.5, 180.0F, 0.0F));
-		placePlayer(0.5, -8.0, 0.0F, 30.0F);
-		server(level -> all(level, Saplinger.class).getFirst().snapTo(2.5, FLOOR, -7.0, 180.0F, 0.0F));
+		context.waitTicks(2);
 		context.getInput().lookAt(fence);
 		context.waitTicks(3);
 		use();
 		check(onServer(level -> all(level, Saplinger.class).getFirst().getLeashHolder() instanceof LeashFenceKnotEntity), "It is not tied to the fence");
 		photograph("saplinger-tied");
-
-		server(level -> {
-			Saplinger saplinger = all(level, Saplinger.class).getFirst();
-			saplinger.setNoAi(true);
-			saplinger.snapTo(2.5, FLOOR, -6.5, 180.0F, 0.0F);
-		});
 		hold(new ItemStack(Items.CARROT, 3));
-		placePlayer(2.5, -8.4, 0.0F, 28.0F);
+		context.getInput().lookAt(0.0F, 28.0F);
+		context.waitTicks(3);
 		use();
-		check(treatsLeft() == 2, "It should plant on a lead");
-		checkNobodySuffocates(100);
-		check(onServer(level -> all(level, Saplinger.class).getFirst().isLeashed()), "Planting broke the lead");
+		check(treatsLeft() == 2 && isTurnedIntoTree(), "It should turn into a tree on a lead");
+		check(leads() == 1, "The player has " + leads() + " leads after the fence");
+		checkNobodySuffocates(80);
+		check(onServer(level -> all(level, LeashFenceKnotEntity.class).isEmpty() && level.getBlockState(fence).is(Blocks.OAK_FENCE)), "The knot is still there, or the fence is not");
 		check(onServer(level -> all(level, ItemEntity.class).isEmpty()), "Something was dropped");
+
+		// In creative the lead was free.
+		meetSaplinger(SaplingerType.OAK, Blocks.GRASS_BLOCK);
+		server(level -> {
+			player().setGameMode(GameType.CREATIVE);
+			all(level, Saplinger.class).getFirst().setLeashedTo(player(), true);
+		});
+		context.waitTicks(3);
+		use();
+		check(isTurnedIntoTree() && leads() == 0, "It gave a lead in creative");
 	}
 
-	/** It must not hop over the fence, and says so if there is no room inside. */
+	private int leads() {
+		return onServer(level -> player().getInventory().countItem(Items.LEAD));
+	}
+
+	private boolean isTurnedIntoTree() {
+		return onServer(level -> all(level, Saplinger.class).isEmpty() && SaplingerType.isTrunk(level.getBlockState(player().blockPosition().relative(Direction.SOUTH, 2))));
+	}
+
+	/** The tree grows up out of even the smallest pen, and the fence stays. */
 	private void feedInPen() {
 		for (int size : new int[] {2, 1}) {
 			meetSaplinger(SaplingerType.BIRCH, Blocks.GRASS_BLOCK);
@@ -1257,15 +1273,12 @@ public class PlaythroughTest implements FabricClientGameTest {
 			placePlayer(0.5, -1.4 - (size - 1), 0.0F, size == 1 ? 28.0F : 20.0F);
 			context.waitTicks(3);
 			use();
-			int left = treatsLeft();
-			check(left == (size == 1 ? 3 : 2), "Pen of " + size + ": " + left + " treats left");
+			check(treatsLeft() == 2, "Pen of " + size + ": " + treatsLeft() + " treats left");
 			checkNobodySuffocates(80);
-			check(onServer(level -> {
-				Vec3 pos = all(level, Saplinger.class).getFirst().position();
-				return Math.abs(pos.x - 0.5) < edge && Math.abs(pos.z - 0.5) < edge;
-			}), "It left the pen of " + size);
 			placePlayer(0.5, -9.0, 0.0F, 0.0F);
-			check(trunkTop() == 0 == (size == 1) && onServer(level -> !GrowingPlant.isGrowing()), "The tree in the pen of " + size + " is not right");
+			check(trunkTop() >= 14 && onServer(level -> !GrowingPlant.isGrowing()), "The tree in the pen of " + size + " is not right");
+			int fences = onServer(level -> count(level, state -> state.is(Blocks.OAK_FENCE)));
+			check(fences == edge * 8, "Only " + fences + " of " + edge * 8 + " fences are left");
 		}
 	}
 
@@ -1280,7 +1293,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 		check(treatsLeft() == 2, "It did not take the treat in the boat");
 		checkNobodySuffocates(80);
 		placePlayer(0.5, -9.0, 0.0F, 0.0F);
-		check(onServer(level -> !all(level, Saplinger.class).getFirst().isPassenger() && !GrowingPlant.isGrowing()), "It is still in the boat");
+		check(onServer(level -> all(level, Saplinger.class).isEmpty() && all(level, AbstractBoat.class).stream().noneMatch(Entity::isVehicle) && !GrowingPlant.isGrowing()), "It is still in the boat");
 	}
 
 	private void spawnerLimit() {
@@ -1297,11 +1310,14 @@ public class PlaythroughTest implements FabricClientGameTest {
 	}
 
 	private void spawnInForests() {
-		for (SaplingerType type : List.of(SaplingerType.OAK, SaplingerType.SPRUCE, SaplingerType.JUNGLE, SaplingerType.DARK_OAK)) {
+		for (SaplingerType type : List.of(SaplingerType.OAK, SaplingerType.SPRUCE, SaplingerType.JUNGLE, SaplingerType.DARK_OAK, SaplingerType.CHERRY, SaplingerType.PALE_OAK, SaplingerType.POPLAR)) {
 			String biome = switch (type) {
 				case SPRUCE -> "taiga";
 				case JUNGLE -> "jungle";
 				case DARK_OAK -> "dark_forest";
+				case CHERRY -> "cherry_grove";
+				case PALE_OAK -> "pale_garden";
+				case POPLAR -> "dappled_forest";
 				default -> "forest";
 			};
 			arena(Blocks.GRASS_BLOCK);

@@ -248,11 +248,13 @@ public class SurvivalTest implements FabricClientGameTest {
 			Map<BlockPos, BlockState> before = blocks(spot);
 			lookAt(onServer(level -> near(level, Saplinger.class).getFirst().getBoundingBox().getCenter()));
 			context.waitTicks(2);
+			Saplinger fed = onServer(level -> near(level, Saplinger.class).getFirst());
 			context.getInput().pressKey(options -> options.keyUse);
 			context.waitTicks(3);
 			int carrots = onServer(level -> player().getMainHandItem().getCount());
 			check(carrots == 7 || carrots == 8, carrots + " carrots left");
 			boolean grew = carrots == 7;
+			check(onServer(level -> fed.isRemoved()) == grew, grew ? "It grew a tree but is still there" : "It is gone without a tree");
 
 			if (!grew) {
 				refused++;
@@ -264,7 +266,7 @@ public class SurvivalTest implements FabricClientGameTest {
 			for (int tick = 0; tick < 110; tick++) {
 				context.waitTick();
 				check(onServer(level -> !player().isInWall() && player().getHealth() >= health), "The tree hurts the player");
-				check(onServer(level -> near(level, Saplinger.class).stream().noneMatch(Entity::isInWall)), "The tree suffocates the saplinger");
+				check(onServer(level -> near(level, Saplinger.class).stream().noneMatch(Entity::isInWall)), "The tree suffocates a saplinger");
 			}
 
 			Map<BlockPos, BlockState> after = blocks(spot);
@@ -600,9 +602,7 @@ public class SurvivalTest implements FabricClientGameTest {
 			Saplinger saplinger = spawn(level, Saplingers.TYPES.get(SaplingerType.BIRCH), Vec3.atBottomCenterOf(this.camp.north(4)));
 			saplinger.setNoAi(true);
 		});
-		command("data merge entity @e[type=quality_of_life:birch_saplinger,limit=1] {rest_ticks:5000}");
 		context.waitTicks(5);
-		check(onServer(level -> near(level, Saplinger.class).getFirst().isResting()), "It should rest");
 	}
 
 	private void comeBack() {
@@ -612,10 +612,10 @@ public class SurvivalTest implements FabricClientGameTest {
 				"The pouch came back as " + onServer(level -> player().getMainHandItem().getComponentsPatch()));
 		check(onServer(level -> level.getBlockState(this.camp.east(2)).getValue(ChippedObsidianBlock.CHIPS)) == 5, "The chipped obsidian changed");
 		// Others may have turned up by themselves.
-		String saplingers = onServer(level -> near(level, Saplinger.class).stream().map(saplinger -> saplinger.sapling + " at " + saplinger.blockPosition() + (saplinger.isResting() ? " resting" : "")).toList().toString());
+		String saplingers = onServer(level -> near(level, Saplinger.class).stream().map(saplinger -> saplinger.sapling + " at " + saplinger.blockPosition()).toList().toString());
 		System.out.println("PLAYTHROUGH measured: after coming back there is " + saplingers);
-		check(onServer(level -> near(level, Saplinger.class).stream().anyMatch(saplinger -> saplinger.sapling == SaplingerType.BIRCH && saplinger.isResting()
-				&& saplinger.blockPosition().closerThan(this.camp.north(4), 2.0))), "The saplinger is gone or rested too fast: " + saplingers);
+		check(onServer(level -> near(level, Saplinger.class).stream().anyMatch(saplinger -> saplinger.sapling == SaplingerType.BIRCH
+				&& saplinger.blockPosition().closerThan(this.camp.north(4), 2.0))), "The saplinger is gone: " + saplingers);
 		check(onServer(level -> near(level, ObsidianShuriken.class).size() == 1 && near(level, ObsidianShuriken.class).getFirst().isStuck() && near(level, ObsidianShuriken.class).getFirst().gleams()),
 				"The shuriken in the wall is gone, loose or dull");
 		this.grownTree.forEach((pos, state) -> check(onServer(level -> level.getBlockState(pos).getBlock()) == state.getBlock(), "The tree lost " + state + " at " + pos));

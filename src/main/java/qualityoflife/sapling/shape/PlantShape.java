@@ -163,6 +163,10 @@ public final class PlantShape {
 
 	/** A cloud of leaves with an uneven edge. {@code edge} from 0 to 1 is how much of the edge is missing. */
 	public void cloud(Cell middle, double wide, double up, double down, double edge) {
+		cloud(middle, wide, up, down, edge, PlantPart.LEAVES);
+	}
+
+	public void cloud(Cell middle, double wide, double up, double down, double edge, PlantPart leaves) {
 		int reach = (int) Math.ceil(wide);
 
 		for (int y = -(int) Math.ceil(down); y <= Math.ceil(up); y++) {
@@ -172,7 +176,7 @@ public final class PlantShape {
 					double distance = (x * x + z * z) / ((wide + 0.35) * (wide + 0.35)) + height * height;
 
 					if (distance <= 1.0 && (distance < 0.72 || this.random.nextDouble() >= edge)) {
-						fill(middle.offset(x, y, z), PlantPart.LEAVES);
+						fill(middle.offset(x, y, z), leaves);
 					}
 				}
 			}
@@ -184,7 +188,7 @@ public final class PlantShape {
 		return !this.blocked && this.lost == 0;
 	}
 
-	/** Takes out leaves that would decay, and vines with nothing to hold on to. Returns false if the plant doesn't fit. */
+	/** Takes out leaves that would decay, and vines and moss with nothing to hold on to. Returns false if the plant doesn't fit. */
 	public boolean finish(boolean leavesNeedLogs) {
 		if (this.blocked || this.branches > 0 && this.lost > MOST_LOST * this.branches) {
 			return false;
@@ -192,21 +196,23 @@ public final class PlantShape {
 
 		if (leavesNeedLogs) {
 			Map<Cell, Integer> distances = leafDistances();
-			this.parts.entrySet().removeIf(entry -> entry.getValue() == PlantPart.LEAVES && !distances.containsKey(entry.getKey()));
+			this.parts.entrySet().removeIf(entry -> entry.getValue().isLeaves() && !distances.containsKey(entry.getKey()));
 		}
 
-		// From the top down, because vines hang from each other.
-		this.parts.entrySet().stream().filter(entry -> entry.getValue() == PlantPart.VINE).map(Map.Entry::getKey)
-				.sorted((one, other) -> other.y - one.y).toList().forEach(vine -> {
-					boolean held = this.parts.containsKey(vine.offset(0, 1, 0));
+		// From the top down, because they hang from each other.
+		this.parts.entrySet().stream().filter(entry -> entry.getValue().isHanging()).map(Map.Entry::getKey)
+				.sorted((one, other) -> other.y - one.y).toList().forEach(hanging -> {
+					PlantPart part = this.parts.get(hanging);
+					PlantPart above = this.parts.get(hanging.offset(0, 1, 0));
+					boolean held = above != null && (!above.isHanging() || above == part);
 
 					for (int[] side : SIDES) {
-						PlantPart near = this.parts.get(vine.offset(side[0], side[1], side[2]));
-						held |= side[1] == 0 && near != null && near != PlantPart.VINE;
+						PlantPart near = this.parts.get(hanging.offset(side[0], side[1], side[2]));
+						held |= part == PlantPart.VINE && side[1] == 0 && near != null && !near.isHanging();
 					}
 
 					if (!held) {
-						this.parts.remove(vine);
+						this.parts.remove(hanging);
 					}
 				});
 		return true;
@@ -230,7 +236,7 @@ public final class PlantShape {
 			for (int[] side : SIDES) {
 				Cell near = cell.offset(side[0], side[1], side[2]);
 
-				if (distance <= LEAF_REACH && this.parts.get(near) == PlantPart.LEAVES && distances.putIfAbsent(near, distance) == null) {
+				if (distance <= LEAF_REACH && this.parts.containsKey(near) && this.parts.get(near).isLeaves() && distances.putIfAbsent(near, distance) == null) {
 					edge.add(near);
 				}
 			}

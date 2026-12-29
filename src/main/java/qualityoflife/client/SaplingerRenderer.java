@@ -2,13 +2,14 @@ package qualityoflife.client;
 
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.resources.Identifier;
 
 import qualityoflife.QualityOfLife;
 import qualityoflife.sapling.Saplinger;
 import qualityoflife.sapling.SaplingerType;
 
-public class SaplingerRenderer extends MobRenderer<Saplinger, SaplingerRenderState, SaplingerModel> {
+public class SaplingerRenderer extends MobRenderer<Saplinger, LivingEntityRenderState, SaplingerModel> {
 	private final Identifier texture;
 
 	public SaplingerRenderer(EntityRendererProvider.Context context, SaplingerType type) {
@@ -17,18 +18,12 @@ public class SaplingerRenderer extends MobRenderer<Saplinger, SaplingerRenderSta
 	}
 
 	@Override
-	public SaplingerRenderState createRenderState() {
-		return new SaplingerRenderState();
+	public LivingEntityRenderState createRenderState() {
+		return new LivingEntityRenderState();
 	}
 
 	@Override
-	public void extractRenderState(Saplinger saplinger, SaplingerRenderState state, float partialTick) {
-		super.extractRenderState(saplinger, state, partialTick);
-		state.resting = saplinger.isResting();
-	}
-
-	@Override
-	public Identifier getTextureLocation(SaplingerRenderState state) {
+	public Identifier getTextureLocation(LivingEntityRenderState state) {
 		return this.texture;
 	}
 }

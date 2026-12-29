@@ -66,6 +66,8 @@ public class TeslaCoilBlock extends BaseEntityBlock {
 		if (problem == null) {
 			if (level instanceof ServerLevel serverLevel) {
 				ChargedWeapons.charge(stack);
+				LightningCharge charge = stack.get(Lightning.CHARGE);
+				player.sendOverlayMessage(Component.translatable("tooltip.quality_of_life.lightning_strikes", charge.left(), charge.full()));
 				serverLevel.setBlockAndUpdate(pos, state.setValue(LIT, false));
 				LightningNetwork.crackle(serverLevel, pos);
 			}

@@ -1,21 +1,15 @@
 package qualityoflife.sapling;
 
 import java.util.Comparator;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.syncher.EntityDataAccessor;
-import net.minecraft.network.syncher.EntityDataSerializers;
-import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.tags.BlockTags;
-import net.minecraft.util.Mth;
+import net.minecraft.util.Prediction;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
@@ -33,26 +27,15 @@ import net.minecraft.world.entity.ai.goal.TemptGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
-/** A walking sapling. Feed it, and it plants a large version of its plant where it stands. */
+/** A walking sapling. Feed it, and it turns into a large plant of its kind. */
 public class Saplinger extends PathfinderMob {
-	/** Five minutes between plants. */
-	public static final int REST_TICKS = 5 * 60 * 20;
-
-	private static final EntityDataAccessor<Boolean> RESTING = SynchedEntityData.defineId(Saplinger.class, EntityDataSerializers.BOOLEAN);
-
 	public final SaplingerType sapling;
-	private int restTicks;
 
 	public Saplinger(EntityType<? extends Saplinger> type, Level level, SaplingerType sapling) {
 		super(type, level);
@@ -76,32 +59,6 @@ public class Saplinger extends PathfinderMob {
 		this.goalSelector.addGoal(5, new RandomLookAroundGoal(this));
 	}
 
-	@Override
-	protected void defineSynchedData(SynchedEntityData.Builder data) {
-		super.defineSynchedData(data);
-		data.define(RESTING, false);
-	}
-
-	/** Its leaves are small until it can plant again. */
-	public boolean isResting() {
-		return this.entityData.get(RESTING);
-	}
-
-	private void rest(int ticks) {
-		this.restTicks = ticks;
-		this.entityData.set(RESTING, ticks > 0);
-	}
-
-	@Override
-	protected void customServerAiStep(ServerLevel level) {
-		super.customServerAiStep(level);
-
-		if (this.restTicks > 0 && --this.restTicks == 0) {
-			rest(0);
-			level.sendParticles(ParticleTypes.HAPPY_VILLAGER, getX(), getY(0.7), getZ(), 10, 0.3, 0.3, 0.3, 0.0);
-		}
-	}
-
 	/** Clicking a mob you hold on a lead lets go of it. With a treat in hand, it gets fed instead. */
 	@Override
 	public InteractionResult interact(Player player, InteractionHand hand, Vec3 location) {
@@ -121,7 +78,7 @@ public class Saplinger extends PathfinderMob {
 		}
 
 		if (level() instanceof ServerLevel level && level.mayInteract(player, blockPosition())) {
-			Component problem = plant(level);
+			Component problem = turnIntoPlant(level, player);
 
 			if (problem == null) {
 				stack.consume(1, player);
@@ -135,13 +92,8 @@ public class Saplinger extends PathfinderMob {
 		return InteractionResult.SUCCESS;
 	}
 
-	/** Plants where it stands and starts resting, or returns why it can't. */
-	private @Nullable Component plant(ServerLevel level) {
-		if (this.restTicks > 0) {
-			int seconds = Mth.positiveCeilDiv(this.restTicks, 20);
-			return message("resting", String.format("%d:%02d", seconds / 60, seconds % 60));
-		}
-
+	/** Its plant takes its place, or this returns why it can't. */
+	private @Nullable Component turnIntoPlant(ServerLevel level, Player player) {
 		// Half a block up, because it sinks into ground such as farmland.
 		BlockPos spot = BlockPos.containing(getX(), getY() + 0.5, getZ());
 
@@ -162,16 +114,8 @@ public class Saplinger extends PathfinderMob {
 			List<GrowingPlant.Growth> plan = this.sapling.plan(level, trunk);
 
 			if (plan != null) {
-				BlockPos room = findRoom(level, spot, plan);
-
-				if (room == null) {
-					return message("needs_room");
-				}
-
-				stepAside(level, room);
+				disappear(level, player);
 				GrowingPlant.grow(level, trunk, plan);
-				playSound(SoundEvents.BONE_MEAL_USE, 1.0F, 1.0F);
-				rest(REST_TICKS);
 				return null;
 			}
 		}
@@ -179,8 +123,24 @@ public class Saplinger extends PathfinderMob {
 		return message("no_room");
 	}
 
-	private static Component message(String name, Object... arguments) {
-		return Component.translatable("saplinger.quality_of_life." + name, arguments);
+	/** Its lead goes to whoever fed it, because it would end up inside the trunk. */
+	private void disappear(ServerLevel level, Player player) {
+		if (isLeashed()) {
+			removeLeash();
+
+			if (!player.hasInfiniteMaterials()) {
+				player.getInventory().placeItemBackInInventory(new ItemStack(Items.LEAD), Prediction.SERVER_ONLY);
+			}
+		}
+
+		level.sendParticles(ParticleTypes.POOF, getX(), getY(0.5), getZ(), 12, 0.25, 0.4, 0.25, 0.02);
+		level.playSound(null, blockPosition(), SoundEvents.BONE_MEAL_USE, getSoundSource(), 1.0F, 1.0F);
+		stopRiding();
+		discard();
+	}
+
+	private static Component message(String name) {
+		return Component.translatable("saplinger.quality_of_life." + name);
 	}
 
 	private int countOthersIn(ServerLevel level, BlockPos trunk) {
@@ -188,76 +148,9 @@ public class Saplinger extends PathfinderMob {
 		return level.getEntitiesOfClass(LivingEntity.class, space, entity -> entity != this && !entity.isSpectator()).size();
 	}
 
-	/** Finds a spot for it to step aside to, away from its plant but not through a fence or wall. */
-	private @Nullable BlockPos findRoom(ServerLevel level, BlockPos spot, List<GrowingPlant.Growth> plan) {
-		Set<BlockPos> taken = new HashSet<>();
-		plan.forEach(growth -> taken.add(growth.pos()));
-		BlockPos nearest = null;
-		int start = getRandom().nextInt(16);
-
-		for (int distance : new int[] {3, 4, 5, 2, 6, 7, 1}) {
-			for (int turn = 0; turn < 16; turn++) {
-				float angle = (start + turn) * Mth.TWO_PI / 16.0F;
-				BlockPos column = spot.offset(Math.round(Mth.cos(angle) * distance), 0, Math.round(Mth.sin(angle) * distance));
-
-				for (int up = 1; up >= -2; up--) {
-					BlockPos pos = column.above(up);
-
-					if (canStandAt(level, pos, taken, 0.0)) {
-						if (canStandAt(level, pos, taken, 0.4)) {
-							return pos;
-						}
-
-						nearest = pos;
-					}
-				}
-			}
-		}
-
-		return nearest;
-	}
-
-	private boolean canStandAt(ServerLevel level, BlockPos pos, Set<BlockPos> taken, double distance) {
-		AABB body = getType().getSpawnAABB(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
-		BlockState ground = level.getBlockState(pos.below());
-
-		return level.getFluidState(pos).isEmpty() && !level.getBlockState(pos).is(BlockTags.FIRE)
-				&& !ground.getCollisionShape(level, pos.below()).isEmpty()
-				&& !ground.is(Blocks.MAGMA_BLOCK) && !ground.is(Blocks.CACTUS) && !ground.is(BlockTags.CAMPFIRES)
-				&& level.noCollision(this, body)
-				&& BlockPos.betweenClosedStream(body.inflate(distance, 0.0, distance)).noneMatch(taken::contains)
-				&& canSee(level, pos);
-	}
-
-	/** Looks just below the top of the block, because a ray above that passes over fences. */
-	private boolean canSee(ServerLevel level, BlockPos pos) {
-		Vec3 from = new Vec3(getX(), Math.floor(getY() + 0.5) + 0.9, getZ());
-		Vec3 to = new Vec3(pos.getX() + 0.5, pos.getY() + 0.9, pos.getZ() + 0.5);
-		return level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this)).getType() == HitResult.Type.MISS;
-	}
-
-	private void stepAside(ServerLevel level, BlockPos pos) {
-		stopRiding();
-		getNavigation().stop();
-		level.sendParticles(ParticleTypes.POOF, getX(), getY(0.5), getZ(), 12, 0.25, 0.4, 0.25, 0.02);
-		teleportTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
-	}
-
 	@Override
 	public boolean removeWhenFarAway(double distance) {
 		return false;
-	}
-
-	@Override
-	protected void addAdditionalSaveData(ValueOutput output) {
-		super.addAdditionalSaveData(output);
-		output.putInt("rest_ticks", this.restTicks);
-	}
-
-	@Override
-	protected void readAdditionalSaveData(ValueInput input) {
-		super.readAdditionalSaveData(input);
-		rest(input.getIntOr("rest_ticks", 0));
 	}
 
 	@Override
