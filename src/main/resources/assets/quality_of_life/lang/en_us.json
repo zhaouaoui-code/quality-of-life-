@@ -17,5 +17,8 @@
   "item.quality_of_life.aether_iron_ingot": "Aether Iron Ingot",
   "item.quality_of_life.aether_gold_ingot": "Aether Gold Ingot",
   "item.quality_of_life.aether_diamond": "Aether Diamond",
-  "item.quality_of_life.aether_netherite_ingot": "Aether Netherite Ingot"
+  "item.quality_of_life.aether_netherite_ingot": "Aether Netherite Ingot",
+  "item.quality_of_life.leaping_emerald": "Leaping Emerald",
+  "alloy.quality_of_life.leaping.armor": "Leaping %s",
+  "alloy.quality_of_life.leaping.effect": "Leaping: Jump Boost"
 }

@@ -3,7 +3,7 @@
 	"id": "quality_of_life",
 	"version": "${version}",
 	"name": "Quality of Life",
-	"description": "Small vanilla-friendly improvements. Scare hoglins with a warped fungus in your offhand, and craft speed, fireproof and aether alloys onto your armor.",
+	"description": "Small vanilla-friendly improvements. Scare hoglins with a warped fungus in your offhand, and craft speed, fireproof, leaping and aether alloys onto your armor.",
 	"license": "MIT",
 	"icon": "assets/quality_of_life/icon.png",
 	"environment": "*",

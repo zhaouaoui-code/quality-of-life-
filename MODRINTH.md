@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Name | Quality of Life |
-| Summary | Scare hoglins with a warped fungus in your offhand, and craft speed, fireproof and aether alloys onto your armor. |
+| Summary | Scare hoglins with a warped fungus in your offhand, and craft speed, fireproof, leaping and aether alloys onto your armor. |
 | Project type | Mod |
 | Loader | Fabric |
 | Game version | 26.3 |
@@ -37,6 +37,11 @@ iron, gold, diamond and netherite armor, plus turtle shells (with the iron versi
 Surround a netherite ingot with **2 blaze rods and 2 magma creams**, then craft the result with
 copper, iron, gold, diamond, netherite or turtle armor. A fireproof chestplate, or any two other fireproof pieces, gives you Fire Resistance.
 
+### Leaping alloy
+
+Surround a golden apple with **4 emeralds**, then craft the result with copper, iron, gold, diamond,
+netherite or turtle armor. A leaping chestplate, or any two other leaping pieces, gives you Jump Boost.
+
 ### Liquid Aether
 
 Surround a totem of undying with **2 diamonds, 2 nether wart and 2 Instant Health potions**
@@ -59,3 +64,4 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 - Speed alloys can be crafted onto armor to make you 10% faster.
 - A fireproof alloy can be crafted onto armor to give Fire Resistance.
 - Liquid Aether can be used to make armor that adds 2.5 hearts.
+- A leaping alloy can be crafted onto armor to give Jump Boost.

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_transmute",
+  "category": "equipment",
+  "group": "leaping_armor",
+  "input": "minecraft:copper_boots",
+  "material": "quality_of_life:leaping_emerald",
+  "result": {
+    "id": "minecraft:copper_boots",
+    "components": {
+      "quality_of_life:alloy": "leaping",
+      "minecraft:item_model": "quality_of_life:leaping_copper_boots",
+      "minecraft:equippable": {
+        "slot": "feet",
+        "equip_sound": "minecraft:item.armor.equip_copper",
+        "asset_id": "quality_of_life:leaping_copper"
+      }
+    }
+  }
+}

@@ -33,6 +33,14 @@ piece, or a turtle shell, to make it fireproof.
 You have Fire Resistance while wearing a fireproof **chestplate**, or any **two other** fireproof
 pieces. It lasts up to 2 seconds after you take them off.
 
+### Leaping alloy
+
+Surround a **golden apple** with 4 emeralds (above, below, left and right) to make a Leaping Emerald.
+Craft it with a copper, iron, gold, diamond or netherite armor piece, or a turtle shell.
+
+You have Jump Boost while wearing a leaping **chestplate**, or any **two other** leaping pieces. It
+lasts up to 2 seconds after you take them off.
+
 ### Liquid Aether
 
 1. Surround a **totem of undying** with 2 diamonds (left and right), 2 **Instant Health** potions

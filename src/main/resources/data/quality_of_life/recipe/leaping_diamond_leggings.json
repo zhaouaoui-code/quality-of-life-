@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_transmute",
+  "category": "equipment",
+  "group": "leaping_armor",
+  "input": "minecraft:diamond_leggings",
+  "material": "quality_of_life:leaping_emerald",
+  "result": {
+    "id": "minecraft:diamond_leggings",
+    "components": {
+      "quality_of_life:alloy": "leaping",
+      "minecraft:item_model": "quality_of_life:leaping_diamond_leggings",
+      "minecraft:equippable": {
+        "slot": "legs",
+        "equip_sound": "minecraft:item.armor.equip_diamond",
+        "asset_id": "quality_of_life:leaping_diamond"
+      }
+    }
+  }
+}

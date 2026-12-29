@@ -6,6 +6,7 @@ import java.util.Objects;
 import java.util.stream.Stream;
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.component.TypedDataComponent;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -14,6 +15,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.ItemTags;
+import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -176,6 +178,15 @@ public class MetallurgyTest {
 
 	@GameTest
 	public void fireproofIngotFitsEveryAlloyableArmor(GameTestHelper helper) {
+		assertFitsAllArmor(helper, Metallurgy.FIREPROOF_NETHERITE_INGOT, Alloy.FIREPROOF);
+	}
+
+	@GameTest
+	public void leapingEmeraldFitsEveryAlloyableArmor(GameTestHelper helper) {
+		assertFitsAllArmor(helper, Metallurgy.LEAPING_EMERALD, Alloy.LEAPING);
+	}
+
+	private static void assertFitsAllArmor(GameTestHelper helper, Item material, Alloy alloy) {
 		List.of(Items.COPPER_HELMET, Items.COPPER_CHESTPLATE, Items.COPPER_LEGGINGS, Items.COPPER_BOOTS,
 				Items.IRON_HELMET, Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS, Items.IRON_BOOTS,
 				Items.GOLDEN_HELMET, Items.GOLDEN_CHESTPLATE, Items.GOLDEN_LEGGINGS, Items.GOLDEN_BOOTS,
@@ -183,12 +194,38 @@ public class MetallurgyTest {
 				Items.NETHERITE_HELMET, Items.NETHERITE_CHESTPLATE, Items.NETHERITE_LEGGINGS, Items.NETHERITE_BOOTS,
 				Items.TURTLE_HELMET
 		).forEach(piece -> {
-			ItemStack result = craft(helper, new ItemStack(piece), new ItemStack(Metallurgy.FIREPROOF_NETHERITE_INGOT));
-			helper.assertTrue(result.is(piece) && result.get(Metallurgy.ALLOY) == Alloy.FIREPROOF, "Wrong result for " + piece + ": " + result);
+			ItemStack result = craft(helper, new ItemStack(piece), new ItemStack(material));
+			helper.assertTrue(result.is(piece) && result.get(Metallurgy.ALLOY) == alloy, "Wrong result for " + piece + ": " + result);
 			helper.assertTrue(ItemStack.isSameItemSameComponents(result, AlloyLook.refresh(result.copy())), "Recipe look differs from AlloyLook for " + piece);
 			assertKeepsProperties(helper, piece, result);
 		});
 		helper.succeed();
+	}
+
+	@GameTest
+	public void craftsLeapingEmerald(GameTestHelper helper) {
+		ItemStack emerald = new ItemStack(Items.EMERALD);
+		CraftingInput input = CraftingInput.of(3, 3, List.of(
+				ItemStack.EMPTY, emerald, ItemStack.EMPTY,
+				emerald, new ItemStack(Items.GOLDEN_APPLE), emerald,
+				ItemStack.EMPTY, emerald, ItemStack.EMPTY));
+		helper.assertTrue(craft(helper, input).is(Metallurgy.LEAPING_EMERALD), "Leaping emerald should craft");
+		helper.succeed();
+	}
+
+	@GameTest
+	public void leapingChestplateBoostsJumps(GameTestHelper helper) {
+		assertEffect(helper, MobEffects.JUMP_BOOST, true, withAlloy(Items.IRON_CHESTPLATE, Alloy.LEAPING));
+	}
+
+	@GameTest
+	public void twoOtherLeapingPiecesBoostJumps(GameTestHelper helper) {
+		assertEffect(helper, MobEffects.JUMP_BOOST, true, withAlloy(Items.TURTLE_HELMET, Alloy.LEAPING), withAlloy(Items.GOLDEN_BOOTS, Alloy.LEAPING));
+	}
+
+	@GameTest
+	public void oneOtherLeapingPieceDoesNothing(GameTestHelper helper) {
+		assertEffect(helper, MobEffects.JUMP_BOOST, false, withAlloy(Items.IRON_BOOTS, Alloy.LEAPING));
 	}
 
 	@GameTest
@@ -229,7 +266,7 @@ public class MetallurgyTest {
 
 	@GameTest
 	public void alloyedGoldStillPacifiesPiglins(GameTestHelper helper) {
-		for (Item alloy : List.of(Metallurgy.SPEED_GOLD_INGOT, Metallurgy.FIREPROOF_NETHERITE_INGOT, Metallurgy.AETHER_GOLD_INGOT)) {
+		for (Item alloy : List.of(Metallurgy.SPEED_GOLD_INGOT, Metallurgy.FIREPROOF_NETHERITE_INGOT, Metallurgy.LEAPING_EMERALD, Metallurgy.AETHER_GOLD_INGOT)) {
 			ServerPlayer player = helper.makeMockServerPlayerInLevel();
 			helper.assertFalse(PiglinAi.isWearingSafeArmor(player), "Unarmored players should not be safe");
 			player.setItemSlot(EquipmentSlot.FEET, craft(helper, new ItemStack(Items.GOLDEN_BOOTS), new ItemStack(alloy)));
@@ -247,7 +284,7 @@ public class MetallurgyTest {
 				.filter(item -> new ItemStack(item).is(ItemTags.TRIM_MATERIALS)).toList();
 		helper.assertTrue(patterns.size() >= 18 && materials.size() >= 11, "Found " + patterns.size() + " patterns and " + materials.size() + " materials");
 
-		for (Item alloy : List.of(Metallurgy.SPEED_IRON_INGOT, Metallurgy.FIREPROOF_NETHERITE_INGOT, Metallurgy.AETHER_IRON_INGOT)) {
+		for (Item alloy : List.of(Metallurgy.SPEED_IRON_INGOT, Metallurgy.FIREPROOF_NETHERITE_INGOT, Metallurgy.LEAPING_EMERALD, Metallurgy.AETHER_IRON_INGOT)) {
 			for (Item pattern : patterns) {
 				for (Item material : materials) {
 					assertTrims(helper, Items.IRON_CHESTPLATE, alloy, pattern, material);
@@ -271,7 +308,8 @@ public class MetallurgyTest {
 			for (String slot : set.equals("turtle") ? List.of("helmet") : List.of("helmet", "chestplate", "leggings", "boots")) {
 				Item piece = BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace(set + "_" + slot));
 				alloys.forEach(alloy -> assertTrims(helper, piece, alloy, Items.COAST_ARMOR_TRIM_SMITHING_TEMPLATE, Items.EMERALD));
-				assertTrims(helper, piece, Metallurgy.FIREPROOF_NETHERITE_INGOT, Items.COAST_ARMOR_TRIM_SMITHING_TEMPLATE, Items.EMERALD);
+				List.of(Metallurgy.FIREPROOF_NETHERITE_INGOT, Metallurgy.LEAPING_EMERALD)
+						.forEach(alloy -> assertTrims(helper, piece, alloy, Items.COAST_ARMOR_TRIM_SMITHING_TEMPLATE, Items.EMERALD));
 			}
 		});
 		helper.succeed();
@@ -296,7 +334,7 @@ public class MetallurgyTest {
 		for (Item piece : List.of(
 				Items.CHAINMAIL_HELMET, Items.CHAINMAIL_CHESTPLATE, Items.CHAINMAIL_LEGGINGS, Items.CHAINMAIL_BOOTS,
 				Items.LEATHER_HELMET, Items.LEATHER_CHESTPLATE, Items.LEATHER_LEGGINGS, Items.LEATHER_BOOTS)) {
-			for (Item alloy : List.of(Metallurgy.SPEED_IRON_INGOT, Metallurgy.FIREPROOF_NETHERITE_INGOT, Metallurgy.AETHER_IRON_INGOT)) {
+			for (Item alloy : List.of(Metallurgy.SPEED_IRON_INGOT, Metallurgy.FIREPROOF_NETHERITE_INGOT, Metallurgy.LEAPING_EMERALD, Metallurgy.AETHER_IRON_INGOT)) {
 				helper.assertTrue(craft(helper, new ItemStack(piece), new ItemStack(alloy)).isEmpty(), piece + " should not accept " + alloy);
 			}
 		}
@@ -379,6 +417,10 @@ public class MetallurgyTest {
 	}
 
 	private static void assertFireproof(GameTestHelper helper, boolean expected, ItemStack... armor) {
+		assertEffect(helper, MobEffects.FIRE_RESISTANCE, expected, armor);
+	}
+
+	private static void assertEffect(GameTestHelper helper, Holder<MobEffect> effect, boolean expected, ItemStack... armor) {
 		ServerPlayer player = helper.makeMockServerPlayerInLevel();
 
 		for (ItemStack stack : armor) {
@@ -386,7 +428,7 @@ public class MetallurgyTest {
 		}
 
 		helper.runAfterDelay(10, () -> {
-			helper.assertTrue(player.hasEffect(MobEffects.FIRE_RESISTANCE) == expected, "Expected fire resistance: " + expected);
+			helper.assertTrue(player.hasEffect(effect) == expected, "Expected effect: " + expected);
 			helper.succeed();
 		});
 	}

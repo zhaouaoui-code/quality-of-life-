@@ -8,6 +8,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentGetter;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.StringRepresentable;
+import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -34,20 +35,18 @@ public enum Alloy implements StringRepresentable, TooltipProvider {
 		}
 	},
 	FIREPROOF("fireproof") {
-		private static final int DURATION = 40;
-		private static final int REFRESH_AT = 20;
-
-		// A short effect that keeps being renewed, so it never replaces a longer potion.
 		@Override
 		protected void apply(LivingEntity wearer, boolean active) {
-			if (!active) {
-				return;
+			if (active) {
+				keepEffect(wearer, MobEffects.FIRE_RESISTANCE);
 			}
-
-			MobEffectInstance current = wearer.getEffect(MobEffects.FIRE_RESISTANCE);
-
-			if (current == null || current.endsWithin(REFRESH_AT)) {
-				wearer.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, DURATION, 0, true, false, true));
+		}
+	},
+	LEAPING("leaping") {
+		@Override
+		protected void apply(LivingEntity wearer, boolean active) {
+			if (active) {
+				keepEffect(wearer, MobEffects.JUMP_BOOST);
 			}
 		}
 	},
@@ -69,6 +68,8 @@ public enum Alloy implements StringRepresentable, TooltipProvider {
 
 	public static final Codec<Alloy> CODEC = StringRepresentable.fromEnum(Alloy::values);
 
+	private static final int EFFECT_DURATION = 40;
+	private static final int EFFECT_REFRESH_AT = 20;
 	private static final EquipmentSlot[] OTHER_SLOTS = {EquipmentSlot.HEAD, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 
 	private final String name;
@@ -99,6 +100,15 @@ public enum Alloy implements StringRepresentable, TooltipProvider {
 		}
 
 		return pieces >= 2;
+	}
+
+	/** Gives a short effect that is renewed before it ends, so it never replaces a longer potion. */
+	private static void keepEffect(LivingEntity wearer, Holder<MobEffect> effect) {
+		MobEffectInstance current = wearer.getEffect(effect);
+
+		if (current == null || current.endsWithin(EFFECT_REFRESH_AT)) {
+			wearer.addEffect(new MobEffectInstance(effect, EFFECT_DURATION, 0, true, false, true));
+		}
 	}
 
 	private static void setModifier(LivingEntity wearer, Holder<Attribute> attribute, AttributeModifier modifier, boolean active) {

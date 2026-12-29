@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_transmute",
+  "category": "equipment",
+  "group": "leaping_armor",
+  "input": "minecraft:copper_chestplate",
+  "material": "quality_of_life:leaping_emerald",
+  "result": {
+    "id": "minecraft:copper_chestplate",
+    "components": {
+      "quality_of_life:alloy": "leaping",
+      "minecraft:item_model": "quality_of_life:leaping_copper_chestplate",
+      "minecraft:equippable": {
+        "slot": "chest",
+        "equip_sound": "minecraft:item.armor.equip_copper",
+        "asset_id": "quality_of_life:leaping_copper"
+      }
+    }
+  }
+}

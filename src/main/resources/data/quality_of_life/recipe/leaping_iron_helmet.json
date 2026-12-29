@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_transmute",
+  "category": "equipment",
+  "group": "leaping_armor",
+  "input": "minecraft:iron_helmet",
+  "material": "quality_of_life:leaping_emerald",
+  "result": {
+    "id": "minecraft:iron_helmet",
+    "components": {
+      "quality_of_life:alloy": "leaping",
+      "minecraft:item_model": "quality_of_life:leaping_iron_helmet",
+      "minecraft:equippable": {
+        "slot": "head",
+        "equip_sound": "minecraft:item.armor.equip_iron",
+        "asset_id": "quality_of_life:leaping_iron"
+      }
+    }
+  }
+}
