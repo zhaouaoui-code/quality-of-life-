@@ -298,8 +298,10 @@ public class PlaythroughTest implements FabricClientGameTest {
 		context.getInput().pressKey(options -> options.keyUse);
 		waitUntil(level -> all(level, SporeBall.class).size() == 1, 5, "No ball was thrown");
 		context.waitFor(client -> client.level.getEntitiesOfClass(SporeBall.class, new AABB(client.player.blockPosition()).inflate(40)).size() == 1);
-		context.waitTick();
+		context.waitTicks(2);
 		photographWithHud("ball-thrown");
+		context.waitTicks(2);
+		photographWithHud("ball-thrown-further");
 
 		for (MushroomType type : MushroomType.values()) {
 			arena(Blocks.SMOOTH_STONE);
