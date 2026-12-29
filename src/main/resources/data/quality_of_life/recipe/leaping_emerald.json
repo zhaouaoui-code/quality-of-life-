@@ -6,9 +6,7 @@
     "G": "minecraft:golden_apple"
   },
   "pattern": [
-    " E ",
-    "EGE",
-    " E "
+    "EGE"
   ],
   "result": {
     "id": "quality_of_life:leaping_emerald"

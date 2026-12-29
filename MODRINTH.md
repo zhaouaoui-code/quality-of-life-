@@ -39,7 +39,7 @@ copper, iron, gold, diamond, netherite or turtle armor. A fireproof chestplate, 
 
 ### Leaping alloy
 
-Surround a golden apple with **4 emeralds**, then craft the result with copper, iron, gold, diamond,
+Put a golden apple between **2 emeralds**, then craft the result with copper, iron, gold, diamond,
 netherite or turtle armor. A leaping chestplate, or any two other leaping pieces, gives you Jump Boost.
 
 ### Liquid Aether
