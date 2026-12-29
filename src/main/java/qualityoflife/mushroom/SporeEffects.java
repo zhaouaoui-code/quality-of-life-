@@ -50,6 +50,7 @@ public final class SporeEffects {
 	private static final int FIRE_RADIUS = 5;
 	private static final int PLANT_RADIUS = 4;
 	private static final int PLANT_COUNT = 24;
+	private static final int PLANT_ATTEMPTS = 100;
 	private static final int TREE_COUNT = 2;
 	private static final int TREE_ATTEMPTS = 12;
 	private static final int ROOT_RADIUS = 2;
@@ -179,10 +180,19 @@ public final class SporeEffects {
 			}
 		}
 
-		for (int i = 0; i < PLANT_COUNT; i++) {
+		int plants = 0;
+
+		// Low branches of the trees can cover much of the ground, so look for other spots.
+		for (int i = 0; i < PLANT_ATTEMPTS && plants < PLANT_COUNT; i++) {
 			BlockPos pos = randomGround(level, center, random, thrower);
 
-			if (pos != null && (random.nextBoolean() || !growWildPlant(level, pos, random))) {
+			if (pos == null) {
+				continue;
+			}
+
+			plants++;
+
+			if (random.nextBoolean() || !growWildPlant(level, pos, random)) {
 				growCrop(level, pos, random);
 			}
 		}

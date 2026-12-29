@@ -41,10 +41,15 @@ public final class PoplarShape {
 		drawLeaves(plant, colors, new Flame(turn, plant.between(-2.0, 2.0), 0, bottom, height, plant.between(2.8, 3.2)), bottom);
 	}
 
-	/** Roots close to the trunk on all sides. */
+	/** Roots close to the trunk on all sides, which make the slim stem wider at the bottom. */
 	private static void drawFoot(PlantShape plant) {
 		for (int[] side : SIDES) {
 			plant.root(side[0], side[1], plant.between(2, 6));
+
+			// The corner beside this side.
+			if (plant.random().nextBoolean()) {
+				plant.root(side[0] - side[1], side[1] + side[0], plant.between(0, 2));
+			}
 
 			// Without the root next to the trunk, the next one would stand alone.
 			if (plant.get(new Cell(side[0], 0, side[1])) != null && plant.random().nextInt(3) > 0) {
@@ -75,8 +80,9 @@ public final class PoplarShape {
 		for (int y = bottom; y <= flame.top; y++) {
 			double part = (double) (y - bottom) / (flame.top - bottom);
 			double wide = flame.wide * (part < 0.3 ? 0.45 + 0.55 * Math.sin(part / 0.3 * Math.PI / 2) : (1 - part) / 0.7);
-			double middleX = flame.x(y);
-			double middleZ = flame.z(y);
+			// The tip stands right on the stem, or it would end two blocks wide.
+			double middleX = y > flame.top - TIP ? Math.round(flame.x(y)) : flame.x(y);
+			double middleZ = y > flame.top - TIP ? Math.round(flame.z(y)) : flame.z(y);
 
 			for (int x = (int) Math.floor(middleX - wide - 1); x <= middleX + wide + 1; x++) {
 				for (int z = (int) Math.floor(middleZ - wide - 1); z <= middleZ + wide + 1; z++) {
