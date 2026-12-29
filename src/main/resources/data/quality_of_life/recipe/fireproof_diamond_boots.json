@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_transmute",
+  "category": "equipment",
+  "group": "fireproof_armor",
+  "input": "minecraft:diamond_boots",
+  "material": "quality_of_life:fireproof_netherite_ingot",
+  "result": {
+    "id": "minecraft:diamond_boots",
+    "components": {
+      "quality_of_life:alloy": "fireproof",
+      "minecraft:item_model": "quality_of_life:fireproof_diamond_boots",
+      "minecraft:equippable": {
+        "slot": "feet",
+        "equip_sound": "minecraft:item.armor.equip_diamond",
+        "asset_id": "quality_of_life:fireproof_diamond"
+      }
+    }
+  }
+}

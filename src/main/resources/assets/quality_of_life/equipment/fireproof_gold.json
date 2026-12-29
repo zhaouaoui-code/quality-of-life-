@@ -1,0 +1,33 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "minecraft:gold"
+      },
+      {
+        "texture": "quality_of_life:fireproof_gold"
+      }
+    ],
+    "humanoid_baby": [
+      {
+        "texture": "minecraft:gold"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "minecraft:gold"
+      },
+      {
+        "texture": "quality_of_life:fireproof_gold"
+      }
+    ]
+  },
+  "trim_overrides": [
+    {
+      "palette": "minecraft:trim/gold_darker",
+      "when": {
+        "material": "minecraft:gold"
+      }
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_transmute",
+  "category": "equipment",
+  "group": "fireproof_armor",
+  "input": "minecraft:copper_leggings",
+  "material": "quality_of_life:fireproof_netherite_ingot",
+  "result": {
+    "id": "minecraft:copper_leggings",
+    "components": {
+      "quality_of_life:alloy": "fireproof",
+      "minecraft:item_model": "quality_of_life:fireproof_copper_leggings",
+      "minecraft:equippable": {
+        "slot": "legs",
+        "equip_sound": "minecraft:item.armor.equip_copper",
+        "asset_id": "quality_of_life:fireproof_copper"
+      }
+    }
+  }
+}

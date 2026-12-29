@@ -4,13 +4,13 @@ import java.util.function.Consumer;
 
 import com.mojang.serialization.Codec;
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentGetter;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.StringRepresentable;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -22,21 +22,59 @@ import qualityoflife.QualityOfLife;
 
 /** A property that crafting an alloy onto armor gives it. */
 public enum Alloy implements StringRepresentable, TooltipProvider {
-	SWIFT("swift", Attributes.MOVEMENT_SPEED, 0.10);
+	SWIFT("swift") {
+		private static final AttributeModifier BONUS = new AttributeModifier(QualityOfLife.id("alloy/swift"), 0.10,
+				AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+
+		@Override
+		protected void apply(LivingEntity wearer, boolean active) {
+			AttributeInstance speed = wearer.getAttribute(Attributes.MOVEMENT_SPEED);
+
+			if (speed == null || active == speed.hasModifier(BONUS.id())) {
+				return;
+			}
+
+			if (active) {
+				speed.addTransientModifier(BONUS);
+			} else {
+				speed.removeModifier(BONUS.id());
+			}
+		}
+	},
+	FIREPROOF("fireproof") {
+		private static final int DURATION = 40;
+		private static final int REFRESH_AT = 20;
+
+		// A short effect that keeps being renewed, so it never replaces a longer potion.
+		@Override
+		protected void apply(LivingEntity wearer, boolean active) {
+			if (!active) {
+				return;
+			}
+
+			MobEffectInstance current = wearer.getEffect(MobEffects.FIRE_RESISTANCE);
+
+			if (current == null || current.endsWithin(REFRESH_AT)) {
+				wearer.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, DURATION, 0, true, false, true));
+			}
+		}
+	};
 
 	public static final Codec<Alloy> CODEC = StringRepresentable.fromEnum(Alloy::values);
 
 	private static final EquipmentSlot[] OTHER_SLOTS = {EquipmentSlot.HEAD, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 
 	private final String name;
-	private final Holder<Attribute> attribute;
-	private final AttributeModifier modifier;
 
-	Alloy(String name, Holder<Attribute> attribute, double bonus) {
+	Alloy(String name) {
 		this.name = name;
-		this.attribute = attribute;
-		this.modifier = new AttributeModifier(QualityOfLife.id("alloy/" + name), bonus,
-				AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+	}
+
+	/** Gives or ends the property. Called every tick. */
+	protected abstract void apply(LivingEntity wearer, boolean active);
+
+	public void update(LivingEntity wearer) {
+		apply(wearer, isActive(wearer));
 	}
 
 	/** Active with the alloy on the chestplate, or on any two other armor pieces. */
@@ -56,25 +94,6 @@ public enum Alloy implements StringRepresentable, TooltipProvider {
 		return pieces >= 2;
 	}
 
-	/** Adds or removes the bonus to match what the wearer has on. */
-	public void update(LivingEntity wearer) {
-		AttributeInstance instance = wearer.getAttribute(this.attribute);
-
-		if (instance == null) {
-			return;
-		}
-
-		boolean active = isActive(wearer);
-
-		if (active != instance.hasModifier(this.modifier.id())) {
-			if (active) {
-				instance.addTransientModifier(this.modifier);
-			} else {
-				instance.removeModifier(this.modifier.id());
-			}
-		}
-	}
-
 	private boolean isOn(LivingEntity wearer, EquipmentSlot slot) {
 		return wearer.getItemBySlot(slot).get(Metallurgy.ALLOY) == this;
 	}
@@ -86,7 +105,7 @@ public enum Alloy implements StringRepresentable, TooltipProvider {
 
 	@Override
 	public void addToTooltip(Item.TooltipContext context, Consumer<Component> lines, TooltipFlag flag, DataComponentGetter components) {
-		lines.accept(Component.translatable("alloy.quality_of_life." + this.name + ".effect").withStyle(ChatFormatting.AQUA));
+		lines.accept(Component.translatable("alloy.quality_of_life." + this.name + ".effect").withStyle(ChatFormatting.BLUE));
 		lines.accept(Component.translatable("alloy.quality_of_life.condition").withStyle(ChatFormatting.GRAY));
 	}
 

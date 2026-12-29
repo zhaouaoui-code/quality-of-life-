@@ -30,8 +30,12 @@ public final class Metallurgy {
 	public static final Item SPEED_DIAMOND = register("speed_diamond", new Item.Properties());
 	public static final Item SPEED_NETHERITE_INGOT = register("speed_netherite_ingot", new Item.Properties().fireResistant());
 
+	/** Fits every kind of armor. */
+	public static final Item FIREPROOF_NETHERITE_INGOT = register("fireproof_netherite_ingot", new Item.Properties().fireResistant());
+
 	private static final List<Item> ITEMS = List.of(
-			SPEED_COPPER_INGOT, SPEED_IRON_INGOT, SPEED_GOLD_INGOT, SPEED_DIAMOND, SPEED_NETHERITE_INGOT);
+			SPEED_COPPER_INGOT, SPEED_IRON_INGOT, SPEED_GOLD_INGOT, SPEED_DIAMOND, SPEED_NETHERITE_INGOT,
+			FIREPROOF_NETHERITE_INGOT);
 
 	private Metallurgy() {
 	}

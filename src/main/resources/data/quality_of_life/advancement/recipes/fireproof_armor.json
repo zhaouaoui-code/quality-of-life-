@@ -1,0 +1,48 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_material": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "quality_of_life:fireproof_netherite_ingot"
+          }
+        ]
+      }
+    }
+  },
+  "rewards": {
+    "recipes": [
+      "quality_of_life:fireproof_leather_helmet",
+      "quality_of_life:fireproof_leather_chestplate",
+      "quality_of_life:fireproof_leather_leggings",
+      "quality_of_life:fireproof_leather_boots",
+      "quality_of_life:fireproof_copper_helmet",
+      "quality_of_life:fireproof_copper_chestplate",
+      "quality_of_life:fireproof_copper_leggings",
+      "quality_of_life:fireproof_copper_boots",
+      "quality_of_life:fireproof_chainmail_helmet",
+      "quality_of_life:fireproof_chainmail_chestplate",
+      "quality_of_life:fireproof_chainmail_leggings",
+      "quality_of_life:fireproof_chainmail_boots",
+      "quality_of_life:fireproof_iron_helmet",
+      "quality_of_life:fireproof_iron_chestplate",
+      "quality_of_life:fireproof_iron_leggings",
+      "quality_of_life:fireproof_iron_boots",
+      "quality_of_life:fireproof_golden_helmet",
+      "quality_of_life:fireproof_golden_chestplate",
+      "quality_of_life:fireproof_golden_leggings",
+      "quality_of_life:fireproof_golden_boots",
+      "quality_of_life:fireproof_diamond_helmet",
+      "quality_of_life:fireproof_diamond_chestplate",
+      "quality_of_life:fireproof_diamond_leggings",
+      "quality_of_life:fireproof_diamond_boots",
+      "quality_of_life:fireproof_netherite_helmet",
+      "quality_of_life:fireproof_netherite_chestplate",
+      "quality_of_life:fireproof_netherite_leggings",
+      "quality_of_life:fireproof_netherite_boots",
+      "quality_of_life:fireproof_turtle_helmet"
+    ]
+  }
+}

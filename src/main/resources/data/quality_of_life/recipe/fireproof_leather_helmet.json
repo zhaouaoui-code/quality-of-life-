@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_transmute",
+  "category": "equipment",
+  "group": "fireproof_armor",
+  "input": "minecraft:leather_helmet",
+  "material": "quality_of_life:fireproof_netherite_ingot",
+  "result": {
+    "id": "minecraft:leather_helmet",
+    "components": {
+      "quality_of_life:alloy": "fireproof",
+      "minecraft:item_model": "quality_of_life:fireproof_leather_helmet",
+      "minecraft:equippable": {
+        "slot": "head",
+        "equip_sound": "minecraft:item.armor.equip_leather",
+        "asset_id": "quality_of_life:fireproof_leather"
+      }
+    }
+  }
+}

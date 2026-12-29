@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Name | Quality of Life |
-| Summary | Scare hoglins with a warped fungus in your offhand, and craft speed alloys onto your armor. |
+| Summary | Scare hoglins with a warped fungus in your offhand, and craft speed and fireproof alloys onto your armor. |
 | Project type | Mod |
 | Loader | Fabric |
 | Game version | 26.3 |
@@ -32,9 +32,18 @@ of the same material. The armor becomes **swift** and keeps its enchantments.
 You move 10% faster with a swift chestplate, or with any two other swift pieces. It works for copper,
 chainmail, iron, gold, diamond and netherite armor.
 
+### Fireproof alloy
+
+Surround a netherite ingot with **2 blaze rods and 2 magma creams**, then craft the result with any
+armor piece. A fireproof chestplate, or any two other fireproof pieces, gives you Fire Resistance.
+
+Each piece holds one alloy, but you can mix them: wear a swift chestplate with a fireproof helmet and
+boots to get both.
+
 Requires Fabric API. In multiplayer, the server and every player need the mod.
 
 ## Changelog for 1.0.0
 
 - Holding a warped fungus in your offhand scares away hoglins.
 - Speed alloys can be crafted onto armor to make you 10% faster.
+- A fireproof alloy can be crafted onto any armor to give Fire Resistance.

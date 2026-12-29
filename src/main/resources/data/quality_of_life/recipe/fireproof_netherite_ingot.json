@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": "minecraft:blaze_rod",
+    "M": "minecraft:magma_cream",
+    "N": "minecraft:netherite_ingot"
+  },
+  "pattern": [
+    " M ",
+    "BNB",
+    " M "
+  ],
+  "result": {
+    "id": "quality_of_life:fireproof_netherite_ingot"
+  }
+}

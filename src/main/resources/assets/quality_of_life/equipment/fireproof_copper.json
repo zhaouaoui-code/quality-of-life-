@@ -1,0 +1,33 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "minecraft:copper"
+      },
+      {
+        "texture": "quality_of_life:fireproof_copper"
+      }
+    ],
+    "humanoid_baby": [
+      {
+        "texture": "minecraft:copper"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "minecraft:copper"
+      },
+      {
+        "texture": "quality_of_life:fireproof_copper"
+      }
+    ]
+  },
+  "trim_overrides": [
+    {
+      "palette": "minecraft:trim/copper_darker",
+      "when": {
+        "material": "minecraft:copper"
+      }
+    }
+  ]
+}

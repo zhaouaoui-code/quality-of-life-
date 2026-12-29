@@ -6,5 +6,8 @@
   "item.quality_of_life.speed_netherite_ingot": "Speed Netherite Ingot",
   "alloy.quality_of_life.swift.armor": "Swift %s",
   "alloy.quality_of_life.swift.effect": "Swift: +10%% Speed",
-  "alloy.quality_of_life.condition": "Works on a chestplate or two other pieces"
+  "alloy.quality_of_life.condition": "Works on a chestplate or two other pieces",
+  "item.quality_of_life.fireproof_netherite_ingot": "Fireproof Netherite Ingot",
+  "alloy.quality_of_life.fireproof.armor": "Fireproof %s",
+  "alloy.quality_of_life.fireproof.effect": "Fireproof: Fire Resistance"
 }

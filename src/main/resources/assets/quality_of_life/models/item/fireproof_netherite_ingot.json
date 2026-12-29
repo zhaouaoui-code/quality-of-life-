@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "minecraft:item/netherite_ingot",
+    "layer1": "quality_of_life:item/fireproof_netherite_ingot_overlay"
+  }
+}

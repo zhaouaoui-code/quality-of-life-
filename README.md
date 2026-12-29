@@ -24,6 +24,18 @@ attacking calm down and back off.
 You move 10% faster while wearing a swift **chestplate**, or any **two other** swift pieces. The
 pieces can be different materials, and wearing more does not add more speed.
 
+### Fireproof alloy
+
+Surround a **netherite ingot** with 2 blaze rods (left and right) and 2 magma creams (above and
+below) to make a Fireproof Netherite Ingot. Craft it with **any** armor piece, including leather and
+turtle shell, to make it fireproof.
+
+You have Fire Resistance while wearing a fireproof **chestplate**, or any **two other** fireproof
+pieces. It lasts up to 2 seconds after you take them off.
+
+Each armor piece holds one alloy; crafting on a different one replaces it. You can still have both
+properties at once, such as a swift chestplate with a fireproof helmet and boots.
+
 ## Installing
 
 Put the jar in your `mods` folder with [Fabric Loader](https://fabricmc.net/use/).
