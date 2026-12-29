@@ -630,7 +630,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 			case CRIMSON -> Items.CRIMSON_FUNGUS;
 			case WARPED -> Items.WARPED_FUNGUS;
 			case CHORUS -> Items.CHORUS_FRUIT;
-			default -> Items.APPLE;
+			default -> Items.CARROT;
 		};
 	}
 

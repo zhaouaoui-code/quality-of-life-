@@ -54,12 +54,12 @@ public enum SaplingerType {
 		return name().toLowerCase(Locale.ROOT);
 	}
 
-	/** Apples for trees, either fungus in the Nether, and chorus fruit in the End. */
+	/** Carrots for trees, either fungus in the Nether, and chorus fruit in the End. */
 	public boolean likes(ItemStack stack) {
 		return switch (this) {
 			case CRIMSON, WARPED -> stack.is(Items.CRIMSON_FUNGUS) || stack.is(Items.WARPED_FUNGUS);
 			case CHORUS -> stack.is(Items.CHORUS_FRUIT);
-			default -> stack.is(Items.APPLE);
+			default -> stack.is(Items.CARROT);
 		};
 	}
 

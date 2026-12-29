@@ -24,11 +24,12 @@ public class SaplingerTest {
 	@GameTest
 	public void saplingersLikeTheRightFood(GameTestHelper helper) {
 		ItemStack apple = new ItemStack(Items.APPLE);
+		ItemStack carrot = new ItemStack(Items.CARROT);
 		ItemStack fungus = new ItemStack(Items.WARPED_FUNGUS);
 		ItemStack chorus = new ItemStack(Items.CHORUS_FRUIT);
-		helper.assertTrue(SaplingerType.OAK.likes(apple) && !SaplingerType.OAK.likes(fungus) && !SaplingerType.OAK.likes(chorus), "Oak");
-		helper.assertTrue(SaplingerType.CRIMSON.likes(fungus) && SaplingerType.WARPED.likes(fungus) && !SaplingerType.WARPED.likes(apple), "Nether");
-		helper.assertTrue(SaplingerType.CHORUS.likes(chorus) && !SaplingerType.CHORUS.likes(apple), "Chorus");
+		helper.assertTrue(SaplingerType.OAK.likes(carrot) && !SaplingerType.OAK.likes(apple) && !SaplingerType.OAK.likes(fungus) && !SaplingerType.OAK.likes(chorus), "Oak");
+		helper.assertTrue(SaplingerType.CRIMSON.likes(fungus) && SaplingerType.WARPED.likes(fungus) && !SaplingerType.WARPED.likes(carrot), "Nether");
+		helper.assertTrue(SaplingerType.CHORUS.likes(chorus) && !SaplingerType.CHORUS.likes(carrot), "Chorus");
 		helper.succeed();
 	}
 }
