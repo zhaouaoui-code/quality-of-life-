@@ -1,6 +1,7 @@
 package qualityoflife.test;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -31,6 +32,7 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.monster.zombie.Zombie;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.Slot;
@@ -41,6 +43,7 @@ import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
@@ -128,6 +131,12 @@ public class SurvivalTest implements FabricClientGameTest {
 
 			this.failures.add(name + ": " + problem);
 			context.takeScreenshot("problem-" + name.replaceAll("[^a-z]+", "-"));
+
+			if (context.computeOnClient(client -> client.player.isDeadOrDying())) {
+				context.runOnClient(client -> client.player.respawn());
+				context.waitTicks(20);
+			}
+
 			context.setScreen(() -> null);
 		}
 	}
@@ -213,6 +222,7 @@ public class SurvivalTest implements FabricClientGameTest {
 
 	/** At several places in the forest: it follows the carrot, grows a tree, and no block of the forest is lost. */
 	private void growTrees() {
+		countRoom();
 		Set<BlockPos> used = new HashSet<>();
 		int planted = 0;
 		int refused = 0;
@@ -236,11 +246,18 @@ public class SurvivalTest implements FabricClientGameTest {
 			waitUntil(level -> near(level, Saplinger.class).getFirst().distanceTo(player()) < 2.6F, 200, "It does not come for the carrot");
 			Map<BlockPos, BlockState> before = blocks(spot);
 			lookAt(onServer(level -> near(level, Saplinger.class).getFirst().getBoundingBox().getCenter()));
+			context.waitTicks(2);
 			context.getInput().pressKey(options -> options.keyUse);
 			context.waitTicks(3);
 			int carrots = onServer(level -> player().getMainHandItem().getCount());
 			check(carrots == 7 || carrots == 8, carrots + " carrots left");
 			boolean grew = carrots == 7;
+
+			if (!grew) {
+				refused++;
+				context.takeScreenshot(TestScreenshotOptions.of("forest-refused-" + refused).disableCounterPrefix());
+			}
+
 			float health = onServer(level -> player().getHealth());
 
 			for (int tick = 0; tick < 110; tick++) {
@@ -268,13 +285,46 @@ public class SurvivalTest implements FabricClientGameTest {
 				goTo(spot.north(9));
 				lookAt(Vec3.atCenterOf(spot.above(7)));
 				photograph("forest-tree-" + planted);
-			} else {
-				refused++;
 			}
 		}
 
 		System.out.println("PLAYTHROUGH measured: " + planted + " trees grew in the forest, at " + refused + " places there was no room");
 		check(planted >= 1, "Nothing grew at " + refused + " places");
+	}
+
+	/** How often there is room between the trees of a forest. */
+	private void countRoom() {
+		for (SaplingerType type : List.of(SaplingerType.OAK, SaplingerType.BIRCH)) {
+			String result = onServer(level -> {
+				Set<BlockPos> used = new HashSet<>();
+				List<String> blocked = new ArrayList<>();
+				int free = 0;
+
+				for (BlockPos spot = openSpot(level, this.camp, used); spot != null && used.size() < 30; spot = openSpot(level, this.camp, used)) {
+					used.add(spot);
+
+					if (type.plan(level, spot) != null) {
+						free++;
+						continue;
+					}
+
+					List<String> above = new ArrayList<>();
+
+					for (int up = 0; up < 18; up++) {
+						BlockState state = level.getBlockState(spot.above(up));
+
+						if (!GrowingPlant.canReplace(state)) {
+							above.add(up + " " + state.getBlock());
+						}
+					}
+
+					blocked.add(above.toString());
+				}
+
+				return type + " fits at " + free + " of " + used.size() + " places, elsewhere there is " + blocked;
+			});
+			System.out.println("PLAYTHROUGH measured: " + result);
+		}
 	}
 
 	private static boolean isSoil(BlockState state) {
@@ -372,9 +422,8 @@ public class SurvivalTest implements FabricClientGameTest {
 		context.takeScreenshot(TestScreenshotOptions.of("crafting-shuriken").disableCounterPrefix());
 		int expected = Math.min(crafts, held / 3);
 		// A click with shift makes as many as possible.
-		context.getInput().holdShift();
-		click(0, false);
-		context.getInput().releaseShift();
+		context.runOnClient(client -> client.gameMode.handleContainerInput(client.player.containerMenu.containerId, 0, 0, ContainerInput.QUICK_MOVE, client.player));
+		context.waitTicks(3);
 		check(count(Obsidian.SHURIKEN) == expected, "Made " + count(Obsidian.SHURIKEN) + " shuriken instead of " + expected);
 		check(count(Obsidian.CHIP) == chips - expected * 3, "It should cost three chips each");
 	}
@@ -430,6 +479,8 @@ public class SurvivalTest implements FabricClientGameTest {
 		int before = onServer(level -> {
 			ItemStack pouch = new ItemStack(Obsidian.SHURIKEN_POUCH);
 			pouch.set(Obsidian.POUCH_SHURIKEN, 16);
+			// Only the zombies of this test, and none from the caves below.
+			level.getGameRules().set(GameRules.SPAWN_MONSTERS, false, level.getServer());
 			near(level, Monster.class).forEach(Entity::discard);
 			player().getInventory().clearContent();
 			player().getInventory().setItem(player().getInventory().getSelectedSlot(), pouch);
@@ -440,14 +491,19 @@ public class SurvivalTest implements FabricClientGameTest {
 		for (int i = 0; i < 2; i++) {
 			server(level -> spawn(level, EntityTypes.ZOMBIE, Vec3.atBottomCenterOf(line[1])).setTarget(player()));
 			int ticks = 0;
+			List<String> fight = new ArrayList<>();
 
-			while (onServer(level -> near(level, Zombie.class).stream().anyMatch(Entity::isAlive)) && ticks < 400) {
-				Vec3 target = onServer(level -> near(level, Zombie.class).stream().filter(Entity::isAlive).findFirst().map(zombie -> zombie.getBoundingBox().getCenter().add(0.0, 0.3, 0.0)).orElse(Vec3.ZERO));
-				boolean close = target != Vec3.ZERO && onServer(level -> player().getEyePosition().distanceTo(target) < 11.0);
+			while (onServer(level -> player().isAlive() && !zombies(level).isEmpty()) && ticks < 400) {
+				Vec3 target = onServer(level -> zombies(level).stream().filter(zombie -> player().hasLineOfSight(zombie) && zombie.distanceTo(player()) < 10.0F)
+						.findFirst().map(zombie -> zombie.getBoundingBox().getCenter().add(0.0, 0.3, 0.0)).orElse(null));
 
-				if (close) {
+				if (target != null) {
 					lookAt(target);
 					context.getInput().pressKey(options -> options.keyUse);
+				}
+
+				if (ticks % 10 == 0) {
+					fight.add(onServer(level -> zombies(level).isEmpty() ? "gone" : String.format("%.1f blocks away with %.0f health", zombies(level).getFirst().distanceTo(player()), zombies(level).getFirst().getHealth())));
 				}
 
 				if (ticks == 40) {
@@ -458,6 +514,7 @@ public class SurvivalTest implements FabricClientGameTest {
 				ticks++;
 			}
 
+			System.out.println("PLAYTHROUGH measured: the zombie was " + fight);
 			check(ticks < 400, "The zombie is still there after " + ticks + " ticks");
 			System.out.println("PLAYTHROUGH measured: a zombie at " + Math.round(Math.sqrt(line[0].distSqr(line[1]))) + " blocks was gone after " + ticks + " ticks, "
 					+ onServer(level -> ShurikenPouchItem.getCount(player().getMainHandItem())) + " of " + before + " shuriken left, health " + onServer(level -> player().getHealth()));
@@ -467,6 +524,10 @@ public class SurvivalTest implements FabricClientGameTest {
 		context.waitTicks(10);
 		int left = onServer(level -> ShurikenPouchItem.getCount(player().getMainHandItem()));
 		check(left > 0 && left < before - 4, left + " left in the pouch");
+	}
+
+	private List<Zombie> zombies(ServerLevel level) {
+		return near(level, Zombie.class).stream().filter(Entity::isAlive).sorted(Comparator.comparingDouble(zombie -> zombie.distanceToSqr(player()))).toList();
 	}
 
 	/** Two places on the ground with nothing between them. */
@@ -601,7 +662,8 @@ public class SurvivalTest implements FabricClientGameTest {
 		click(from, false);
 
 		for (int slot : slots) {
-			click(slot, true);
+			// A right click with a bundle would empty it.
+			click(slot, slots.length > 1);
 		}
 
 		if (!carried().isEmpty()) {
