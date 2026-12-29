@@ -1,4 +1,4 @@
-# Quality of Life
+# Armors, Mushrooms, and Conveniences
 
 Small, vanilla-friendly improvements for Minecraft (Fabric).
 
@@ -43,8 +43,8 @@ lasts up to 2 seconds after you take them off.
 
 ### Creature of the Sea
 
-Craft a **heart of the sea** with a trident, a sponge and a glow ink sac, in any order, to make a Sea
-Stone. Craft it with a copper, iron, gold, diamond or netherite armor piece, or a turtle shell.
+Craft a **heart of the sea** with a trident, a sponge, a glow ink sac and a goldfish, in any order, to
+make a Sea Stone. Craft it with a copper, iron, gold, diamond or netherite armor piece, or a turtle shell.
 
 With it on your **chestplate**, or on any **two other** pieces, you:
 
@@ -75,6 +75,41 @@ You have 2.5 extra hearts while wearing an aether **chestplate**, or any **two o
 - Every armor trim works on alloyed armor, added before or after the alloy.
 - Alloyed armor keeps everything else it does. Gold still calms piglins, for example.
 
+### Mushlings
+
+Breaking a brown mushroom, red mushroom, warped fungus or crimson fungus has a 1 in 10 chance to turn
+it into a **mushling** instead of dropping the item. Mushlings have the health and speed of a chicken
+and run away from players.
+
+- Hold a **beetroot** and they follow you instead. Feed one to two of the same kind to breed them.
+- They drop 1 spore of their kind, and possibly more with Looting.
+- 1 in 10 also drops its **mushroom cap**, which you can wear on your head. It does nothing but look silly.
+
+### Spore balls
+
+Craft spores with one other item, then throw the ball.
+
+| Ball | Craft with | Where it lands |
+| --- | --- | --- |
+| Warped | Copper ingot | Mobs within 3 blocks are teleported 6 blocks away from you |
+| Crimson | Gunpowder | A circle of fire, 5 blocks in radius |
+| Red | Apple | Random oak, birch, spruce or acacia trees, crops, flowers and berries grow on any ground |
+| Brown | Apple | Roots cover the ground and slow anything that walks through them |
+
+- Warped balls never move players, bosses or near-bosses (ender dragon, wither, warden, elder guardian,
+  ravager and breeze). Other mods can add to the `quality_of_life:warp_immune` entity tag.
+- Where a crop grows, the ground turns into farmland, whatever it was before.
+- Roots stay until you break them.
+- Balls do not work on the surface of water or lava.
+
+### Villager buckets
+
+Right-click a villager with an empty **bucket** to pick it up, and right-click the ground to put it down.
+The same villager comes out, with its profession, level, trades, health and name. The bucket is named after
+its profession, such as Cleric Villager Bucket.
+
+It lets go of its bed and workstation when picked up, so it can use new ones where you put it down.
+
 ## Installing
 
 Put the jar in your `mods` folder with [Fabric Loader](https://fabricmc.net/use/).
@@ -84,3 +119,5 @@ player need the mod.
 ## Building
 
 Needs Java 25. `./gradlew build` puts the jar in `build/libs/` and runs the in-game tests.
+`./gradlew runProductionClientGameTest` plays through the features in a real client and saves screenshots to
+`build/run/clientGameTest/screenshots/`.

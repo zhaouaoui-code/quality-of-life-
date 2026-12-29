@@ -2,7 +2,7 @@
 	"schemaVersion": 1,
 	"id": "quality_of_life_test",
 	"version": "1.0.0",
-	"name": "Quality of Life tests",
+	"name": "Armors, Mushrooms, and Conveniences tests",
 	"environment": "*",
 	"entrypoints": {
 		"fabric-gametest": [

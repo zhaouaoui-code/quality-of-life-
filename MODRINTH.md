@@ -2,27 +2,45 @@
 
 | Field | Value |
 | --- | --- |
-| Name | Quality of Life |
-| Summary | Scare hoglins with a warped fungus in your offhand, and craft speed, fireproof, leaping, sea and aether alloys onto your armor. |
+| Name | Armors, Mushrooms, and Conveniences |
+| Summary | Mushroom creatures, spore balls, villagers in buckets, armor alloys, and a warped fungus that scares hoglins. |
 | Project type | Mod |
 | Loader | Fabric |
 | Game version | 26.3 |
 | Environment | Client and server, both required |
-| Categories | Equipment, Mobs, Utility |
+| Categories | Equipment, Mobs, Adventure |
 | License | MIT |
 | Icon | `src/main/resources/assets/quality_of_life/icon.png` |
 | Version | 1.0.0, release |
-| File | `build/libs/quality-of-life-1.0.0.jar` (not the `-sources` jar) |
+| File | `build/libs/armors-mushrooms-and-conveniences-1.0.0.jar` (not the `-sources` jar) |
 | Dependencies | Fabric API (required) |
 
 ## Description
 
-**Quality of Life** adds small improvements that feel like they belong in vanilla.
+**Armors, Mushrooms, and Conveniences** adds small improvements that feel like they belong in vanilla.
 
 ### Warped fungus scares hoglins
 
 Hold a warped fungus in your **offhand** and hoglins keep away from you, just as they do from one
 placed on the ground. Hoglins already attacking you calm down and back off. The fungus isn't used up.
+
+### Mushlings and spore balls
+
+Break a mushroom or nether fungus and 1 in 10 times it jumps up as a **mushling**, a shy little creature
+that runs away from you. Tempt and breed them with beetroot. They drop spores, and sometimes a
+**mushroom cap** you can wear.
+
+Craft the spores into balls and throw them:
+
+- **Warped** (copper ingot): teleports mobs 6 blocks away from you. Bosses are immune.
+- **Crimson** (gunpowder): leaves a circle of fire, 5 blocks in radius.
+- **Red** (apple): grows random trees, crops and flowers on any ground.
+- **Brown** (apple): covers the ground in roots that slow anything walking through.
+
+### Villager buckets
+
+Right-click a villager with a bucket to carry it, and right-click the ground to put it down. The same villager
+comes out, with its profession, level, trades and name.
 
 ### Speed alloys
 
@@ -44,7 +62,7 @@ netherite or turtle armor. A leaping chestplate, or any two other leaping pieces
 
 ### Creature of the Sea
 
-Craft a heart of the sea with **a trident, a sponge and a glow ink sac**, then craft the Sea Stone with
+Craft a heart of the sea with **a trident, a sponge, a glow ink sac and a goldfish**, then craft the Sea Stone with
 copper, iron, gold, diamond, netherite or turtle armor. On a chestplate, or any two other pieces, it
 gives you Water Breathing, lets you sink fast, walk normally on the sea floor and swim faster.
 
@@ -74,4 +92,7 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 - A fireproof alloy can be crafted onto armor to give Fire Resistance.
 - Liquid Aether can be used to make armor that adds 2.5 hearts.
 - A leaping alloy can be crafted onto armor to give Jump Boost.
+- Mushrooms can turn into mushlings, which drop spores and wearable caps and can be bred with beetroot.
+- Spores can be crafted into four throwable spore balls.
+- Villagers can be carried in buckets.
 - Creature of the Sea armor helps you breathe, sink, walk and swim underwater, and goldfish boost it.

@@ -3,7 +3,7 @@ plugins {
 }
 
 base {
-	archivesName = 'quality-of-life'
+	archivesName = 'armors-mushrooms-and-conveniences'
 }
 
 fabricApi {
@@ -58,6 +58,6 @@ java {
 
 jar {
 	from("LICENSE") {
-		rename { "${it}_quality-of-life" }
+		rename { "${it}_armors-mushrooms-and-conveniences" }
 	}
 }

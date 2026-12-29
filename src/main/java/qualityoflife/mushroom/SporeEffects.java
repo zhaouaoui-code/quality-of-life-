@@ -51,7 +51,7 @@ public final class SporeEffects {
 	private static final int ROOT_RADIUS = 2;
 
 	private static final List<TreeGrower> TREES = List.of(
-			TreeGrower.OAK, TreeGrower.BIRCH, TreeGrower.SPRUCE, TreeGrower.ACACIA, TreeGrower.CHERRY);
+			TreeGrower.OAK, TreeGrower.BIRCH, TreeGrower.SPRUCE, TreeGrower.ACACIA);
 	private static final List<Block> CROPS = List.of(
 			Blocks.WHEAT, Blocks.CARROTS, Blocks.POTATOES, Blocks.BEETROOTS, Blocks.MELON_STEM, Blocks.PUMPKIN_STEM);
 	private static final List<Block> WILD_PLANTS = List.of(

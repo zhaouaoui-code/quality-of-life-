@@ -85,6 +85,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 			}
 
 			step("menus", this::photographMenus);
+			step("liquid aether picture", this::photographLiquidAether);
 			step("mushlings picture", this::photographMushlings);
 			step("mushling close-ups", this::photographCloseUps);
 			step("caps", this::photographCaps);
@@ -203,6 +204,14 @@ public class PlaythroughTest implements FabricClientGameTest {
 		openChest("menu-armor-2", "Aether, leaping, sea", armor.subList(54, armor.size()));
 	}
 
+	private void photographLiquidAether() {
+		arena(Blocks.GRASS_BLOCK);
+		placePlayer(0.0, 0.0, 0.0F, 5.0F);
+		hold(new ItemStack(Metallurgy.LIQUID_AETHER));
+		context.waitTicks(20);
+		photographWithHud("liquid-aether");
+	}
+
 	private void openChest(String picture, String title, List<ItemStack> stacks) {
 		server(level -> {
 			SimpleContainer container = new SimpleContainer(54);
@@ -287,13 +296,14 @@ public class PlaythroughTest implements FabricClientGameTest {
 		placePlayer(0.0, -10.0, 0.0F, -12.0F);
 		hold(new ItemStack(Mushrooms.SPORE_BALLS.get(MushroomType.RED), 3));
 		context.getInput().pressKey(options -> options.keyUse);
-		context.waitTicks(1);
+		context.waitTicks(2);
 		check(onServer(level -> all(level, SporeBall.class).size() == 1), "No ball was thrown");
 		photographWithHud("ball-thrown");
 
 		for (MushroomType type : MushroomType.values()) {
 			arena(Blocks.SMOOTH_STONE);
 			placePlayer(0.0, 0.0, 0.0F, 25.0F);
+			context.waitTicks(60);
 			hold(new ItemStack(Mushrooms.SPORE_BALLS.get(type)));
 			context.getInput().pressKey(options -> options.keyUse);
 			context.waitTicks(4);
@@ -447,6 +457,8 @@ public class PlaythroughTest implements FabricClientGameTest {
 		int plants = onServer(level -> count(level, state -> state.getBlock() instanceof net.minecraft.world.level.block.VegetationBlock));
 		int logs = onServer(level -> count(level, state -> state.is(net.minecraft.tags.BlockTags.LOGS)));
 		overview("red-ball-" + BuiltInRegistries.BLOCK.getKey(ground).getPath());
+		int unwanted = onServer(level -> count(level, state -> BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath().matches("(cherry|poplar|pale_oak).*")));
+		check(unwanted == 0, "Grew a cherry, poplar or pale oak on " + ground);
 		check(plants >= 8, "Only " + plants + " plants on " + ground);
 		check(logs >= 3, "No tree on " + ground);
 	}
