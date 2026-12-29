@@ -7,7 +7,13 @@
   "result": {
     "id": "minecraft:copper_leggings",
     "components": {
-      "quality_of_life:alloy": "swift"
+      "quality_of_life:alloy": "swift",
+      "minecraft:item_model": "quality_of_life:swift_copper_leggings",
+      "minecraft:equippable": {
+        "slot": "legs",
+        "equip_sound": "minecraft:item.armor.equip_copper",
+        "asset_id": "quality_of_life:swift_copper"
+      }
     }
   }
 }

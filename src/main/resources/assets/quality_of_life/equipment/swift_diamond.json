@@ -1,0 +1,33 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "minecraft:diamond"
+      },
+      {
+        "texture": "quality_of_life:swift"
+      }
+    ],
+    "humanoid_baby": [
+      {
+        "texture": "minecraft:diamond"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "minecraft:diamond"
+      },
+      {
+        "texture": "quality_of_life:swift"
+      }
+    ]
+  },
+  "trim_overrides": [
+    {
+      "palette": "minecraft:trim/diamond_darker",
+      "when": {
+        "material": "minecraft:diamond"
+      }
+    }
+  ]
+}

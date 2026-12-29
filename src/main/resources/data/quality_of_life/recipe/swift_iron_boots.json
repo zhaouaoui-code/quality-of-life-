@@ -7,7 +7,13 @@
   "result": {
     "id": "minecraft:iron_boots",
     "components": {
-      "quality_of_life:alloy": "swift"
+      "quality_of_life:alloy": "swift",
+      "minecraft:item_model": "quality_of_life:swift_iron_boots",
+      "minecraft:equippable": {
+        "slot": "feet",
+        "equip_sound": "minecraft:item.armor.equip_iron",
+        "asset_id": "quality_of_life:swift_iron"
+      }
     }
   }
 }

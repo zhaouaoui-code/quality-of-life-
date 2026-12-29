@@ -14,9 +14,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.SmithingRecipeInput;
 import net.minecraft.world.item.enchantment.Enchantments;
 
 import qualityoflife.metallurgy.Alloy;
+import qualityoflife.metallurgy.AlloyLook;
 import qualityoflife.metallurgy.Metallurgy;
 
 public class MetallurgyTest {
@@ -47,6 +49,8 @@ public class MetallurgyTest {
 		).forEach((ingot, pieces) -> pieces.forEach(piece -> {
 			ItemStack result = craft(helper, new ItemStack(piece), new ItemStack(ingot));
 			helper.assertTrue(result.is(piece) && result.get(Metallurgy.ALLOY) == Alloy.SWIFT, "Wrong result for " + piece + ": " + result);
+			ItemStack refreshed = AlloyLook.refresh(result.copy());
+			helper.assertTrue(ItemStack.isSameItemSameComponents(result, refreshed), "Recipe look differs from AlloyLook for " + piece);
 			helper.assertTrue(craft(helper, result, new ItemStack(ingot)).isEmpty(), "Swift armor should not accept a second ingot");
 		}));
 		helper.succeed();
@@ -70,6 +74,18 @@ public class MetallurgyTest {
 		helper.assertTrue(result.getDamageValue() == 7, "Damage was lost");
 		helper.assertTrue(result.getEnchantments().getLevel(protection) == 3, "Enchantment was lost");
 		helper.assertFalse(result.getHoverName().equals(armor.getHoverName()), "Name should change");
+		helper.succeed();
+	}
+
+	@GameTest
+	public void netheriteUpgradeStaysSwift(GameTestHelper helper) {
+		ItemStack diamond = craft(helper, new ItemStack(Items.DIAMOND_CHESTPLATE), new ItemStack(Metallurgy.SPEED_DIAMOND));
+		ItemStack expected = craft(helper, new ItemStack(Items.NETHERITE_CHESTPLATE), new ItemStack(Metallurgy.SPEED_NETHERITE_INGOT));
+		SmithingRecipeInput input = new SmithingRecipeInput(
+				new ItemStack(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE), diamond, new ItemStack(Items.NETHERITE_INGOT));
+		ItemStack upgraded = helper.getLevel().recipeAccess().getRecipeFor(RecipeType.SMITHING, input, helper.getLevel())
+				.map(recipe -> recipe.value().assemble(input)).orElse(ItemStack.EMPTY);
+		helper.assertTrue(ItemStack.isSameItemSameComponents(upgraded, expected), "Expected " + expected.getComponentsPatch() + " but was " + upgraded.getComponentsPatch());
 		helper.succeed();
 	}
 

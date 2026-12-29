@@ -7,7 +7,13 @@
   "result": {
     "id": "minecraft:diamond_chestplate",
     "components": {
-      "quality_of_life:alloy": "swift"
+      "quality_of_life:alloy": "swift",
+      "minecraft:item_model": "quality_of_life:swift_diamond_chestplate",
+      "minecraft:equippable": {
+        "slot": "chest",
+        "equip_sound": "minecraft:item.armor.equip_diamond",
+        "asset_id": "quality_of_life:swift_diamond"
+      }
     }
   }
 }

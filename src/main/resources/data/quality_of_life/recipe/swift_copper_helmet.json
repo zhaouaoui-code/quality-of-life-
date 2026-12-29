@@ -7,7 +7,13 @@
   "result": {
     "id": "minecraft:copper_helmet",
     "components": {
-      "quality_of_life:alloy": "swift"
+      "quality_of_life:alloy": "swift",
+      "minecraft:item_model": "quality_of_life:swift_copper_helmet",
+      "minecraft:equippable": {
+        "slot": "head",
+        "equip_sound": "minecraft:item.armor.equip_copper",
+        "asset_id": "quality_of_life:swift_copper"
+      }
     }
   }
 }

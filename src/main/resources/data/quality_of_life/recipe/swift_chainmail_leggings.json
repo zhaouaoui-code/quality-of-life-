@@ -7,7 +7,13 @@
   "result": {
     "id": "minecraft:chainmail_leggings",
     "components": {
-      "quality_of_life:alloy": "swift"
+      "quality_of_life:alloy": "swift",
+      "minecraft:item_model": "quality_of_life:swift_chainmail_leggings",
+      "minecraft:equippable": {
+        "slot": "legs",
+        "equip_sound": "minecraft:item.armor.equip_chain",
+        "asset_id": "quality_of_life:swift_chainmail"
+      }
     }
   }
 }
