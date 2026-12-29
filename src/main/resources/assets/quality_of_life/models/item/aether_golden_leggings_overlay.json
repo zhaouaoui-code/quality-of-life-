@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "quality_of_life:item/aether_golden_leggings_overlay"
+  }
+}

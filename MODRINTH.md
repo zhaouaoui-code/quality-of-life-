@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Name | Quality of Life |
-| Summary | Scare hoglins with a warped fungus in your offhand, and craft speed and fireproof alloys onto your armor. |
+| Summary | Scare hoglins with a warped fungus in your offhand, and craft speed, fireproof and aether alloys onto your armor. |
 | Project type | Mod |
 | Loader | Fabric |
 | Game version | 26.3 |
@@ -37,6 +37,14 @@ chainmail, iron, gold, diamond and netherite armor.
 Surround a netherite ingot with **2 blaze rods and 2 magma creams**, then craft the result with any
 armor piece. A fireproof chestplate, or any two other fireproof pieces, gives you Fire Resistance.
 
+### Liquid Aether
+
+Surround a totem of undying with **2 diamonds and 2 Instant Health potions** to make Liquid Aether.
+Combine it with a metal or gem, then craft the result with armor of the same material. An aether
+chestplate, or any two other aether pieces, gives you 2.5 extra hearts.
+
+### Mix and match
+
 Each piece holds one alloy, but you can mix them: wear a swift chestplate with a fireproof helmet and
 boots to get both.
 
@@ -47,3 +55,4 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 - Holding a warped fungus in your offhand scares away hoglins.
 - Speed alloys can be crafted onto armor to make you 10% faster.
 - A fireproof alloy can be crafted onto any armor to give Fire Resistance.
+- Liquid Aether can be used to make armor that adds 2.5 hearts.

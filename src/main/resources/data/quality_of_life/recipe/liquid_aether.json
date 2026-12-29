@@ -1,0 +1,39 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "D": "minecraft:diamond",
+    "T": "minecraft:totem_of_undying",
+    "H": {
+      "fabric:type": "fabric:any",
+      "ingredients": [
+        {
+          "fabric:type": "fabric:components",
+          "base": "minecraft:potion",
+          "components": {
+            "minecraft:potion_contents": {
+              "potion": "minecraft:healing"
+            }
+          }
+        },
+        {
+          "fabric:type": "fabric:components",
+          "base": "minecraft:potion",
+          "components": {
+            "minecraft:potion_contents": {
+              "potion": "minecraft:strong_healing"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "pattern": [
+    " H ",
+    "DTD",
+    " H "
+  ],
+  "result": {
+    "id": "quality_of_life:liquid_aether"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_transmute",
+  "category": "equipment",
+  "group": "aether_armor",
+  "input": "minecraft:diamond_helmet",
+  "material": "quality_of_life:aether_diamond",
+  "result": {
+    "id": "minecraft:diamond_helmet",
+    "components": {
+      "quality_of_life:alloy": "aether",
+      "minecraft:item_model": "quality_of_life:aether_diamond_helmet",
+      "minecraft:equippable": {
+        "slot": "head",
+        "equip_sound": "minecraft:item.armor.equip_diamond",
+        "asset_id": "quality_of_life:aether_diamond"
+      }
+    }
+  }
+}

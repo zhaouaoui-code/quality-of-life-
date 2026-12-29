@@ -33,6 +33,18 @@ turtle shell, to make it fireproof.
 You have Fire Resistance while wearing a fireproof **chestplate**, or any **two other** fireproof
 pieces. It lasts up to 2 seconds after you take them off.
 
+### Liquid Aether
+
+1. Surround a **totem of undying** with 2 diamonds (left and right) and 2 **Instant Health** potions
+   (above and below, level I or II) to make Liquid Aether.
+2. Craft Liquid Aether with a copper, iron, gold or netherite ingot, or a diamond, for the aether
+   version of it.
+3. Craft that with an armor piece of the same material. Chainmail uses the aether iron ingot.
+
+You have 2.5 extra hearts while wearing an aether **chestplate**, or any **two other** aether pieces.
+
+### Mixing alloys
+
 Each armor piece holds one alloy; crafting on a different one replaces it. You can still have both
 properties at once, such as a swift chestplate with a fireproof helmet and boots.
 

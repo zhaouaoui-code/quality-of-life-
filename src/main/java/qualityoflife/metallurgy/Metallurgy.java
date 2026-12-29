@@ -33,9 +33,17 @@ public final class Metallurgy {
 	/** Fits every kind of armor. */
 	public static final Item FIREPROOF_NETHERITE_INGOT = register("fireproof_netherite_ingot", new Item.Properties().fireResistant());
 
+	public static final Item LIQUID_AETHER = register("liquid_aether", new Item.Properties());
+	public static final Item AETHER_COPPER_INGOT = register("aether_copper_ingot", new Item.Properties());
+	public static final Item AETHER_IRON_INGOT = register("aether_iron_ingot", new Item.Properties());
+	public static final Item AETHER_GOLD_INGOT = register("aether_gold_ingot", new Item.Properties());
+	public static final Item AETHER_DIAMOND = register("aether_diamond", new Item.Properties());
+	public static final Item AETHER_NETHERITE_INGOT = register("aether_netherite_ingot", new Item.Properties().fireResistant());
+
 	private static final List<Item> ITEMS = List.of(
 			SPEED_COPPER_INGOT, SPEED_IRON_INGOT, SPEED_GOLD_INGOT, SPEED_DIAMOND, SPEED_NETHERITE_INGOT,
-			FIREPROOF_NETHERITE_INGOT);
+			FIREPROOF_NETHERITE_INGOT, LIQUID_AETHER,
+			AETHER_COPPER_INGOT, AETHER_IRON_INGOT, AETHER_GOLD_INGOT, AETHER_DIAMOND, AETHER_NETHERITE_INGOT);
 
 	private Metallurgy() {
 	}

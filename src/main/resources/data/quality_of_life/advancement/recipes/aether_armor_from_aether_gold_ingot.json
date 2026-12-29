@@ -1,0 +1,23 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_material": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "quality_of_life:aether_gold_ingot"
+          }
+        ]
+      }
+    }
+  },
+  "rewards": {
+    "recipes": [
+      "quality_of_life:aether_golden_helmet",
+      "quality_of_life:aether_golden_chestplate",
+      "quality_of_life:aether_golden_leggings",
+      "quality_of_life:aether_golden_boots"
+    ]
+  }
+}

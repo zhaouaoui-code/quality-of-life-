@@ -1,0 +1,24 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_material": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "quality_of_life:liquid_aether"
+          }
+        ]
+      }
+    }
+  },
+  "rewards": {
+    "recipes": [
+      "quality_of_life:aether_copper_ingot",
+      "quality_of_life:aether_iron_ingot",
+      "quality_of_life:aether_gold_ingot",
+      "quality_of_life:aether_diamond",
+      "quality_of_life:aether_netherite_ingot"
+    ]
+  }
+}

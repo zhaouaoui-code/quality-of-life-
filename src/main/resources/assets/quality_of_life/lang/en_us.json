@@ -9,5 +9,13 @@
   "alloy.quality_of_life.condition": "Works on a chestplate or two other pieces",
   "item.quality_of_life.fireproof_netherite_ingot": "Fireproof Netherite Ingot",
   "alloy.quality_of_life.fireproof.armor": "Fireproof %s",
-  "alloy.quality_of_life.fireproof.effect": "Fireproof: Fire Resistance"
+  "alloy.quality_of_life.fireproof.effect": "Fireproof: Fire Resistance",
+  "item.quality_of_life.liquid_aether": "Liquid Aether",
+  "alloy.quality_of_life.aether.armor": "Aether %s",
+  "alloy.quality_of_life.aether.effect": "Aether: +2.5 Hearts",
+  "item.quality_of_life.aether_copper_ingot": "Aether Copper Ingot",
+  "item.quality_of_life.aether_iron_ingot": "Aether Iron Ingot",
+  "item.quality_of_life.aether_gold_ingot": "Aether Gold Ingot",
+  "item.quality_of_life.aether_diamond": "Aether Diamond",
+  "item.quality_of_life.aether_netherite_ingot": "Aether Netherite Ingot"
 }

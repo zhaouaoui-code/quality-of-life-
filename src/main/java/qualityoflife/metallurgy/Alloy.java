@@ -4,6 +4,7 @@ import java.util.function.Consumer;
 
 import com.mojang.serialization.Codec;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentGetter;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.StringRepresentable;
@@ -11,6 +12,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -28,17 +30,7 @@ public enum Alloy implements StringRepresentable, TooltipProvider {
 
 		@Override
 		protected void apply(LivingEntity wearer, boolean active) {
-			AttributeInstance speed = wearer.getAttribute(Attributes.MOVEMENT_SPEED);
-
-			if (speed == null || active == speed.hasModifier(BONUS.id())) {
-				return;
-			}
-
-			if (active) {
-				speed.addTransientModifier(BONUS);
-			} else {
-				speed.removeModifier(BONUS.id());
-			}
+			setModifier(wearer, Attributes.MOVEMENT_SPEED, BONUS, active);
 		}
 	},
 	FIREPROOF("fireproof") {
@@ -57,6 +49,16 @@ public enum Alloy implements StringRepresentable, TooltipProvider {
 			if (current == null || current.endsWithin(REFRESH_AT)) {
 				wearer.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, DURATION, 0, true, false, true));
 			}
+		}
+	},
+	AETHER("aether") {
+		// Two and a half extra hearts.
+		private static final AttributeModifier BONUS = new AttributeModifier(QualityOfLife.id("alloy/aether"), 5.0,
+				AttributeModifier.Operation.ADD_VALUE);
+
+		@Override
+		protected void apply(LivingEntity wearer, boolean active) {
+			setModifier(wearer, Attributes.MAX_HEALTH, BONUS, active);
 		}
 	};
 
@@ -92,6 +94,20 @@ public enum Alloy implements StringRepresentable, TooltipProvider {
 		}
 
 		return pieces >= 2;
+	}
+
+	private static void setModifier(LivingEntity wearer, Holder<Attribute> attribute, AttributeModifier modifier, boolean active) {
+		AttributeInstance instance = wearer.getAttribute(attribute);
+
+		if (instance == null || active == instance.hasModifier(modifier.id())) {
+			return;
+		}
+
+		if (active) {
+			instance.addTransientModifier(modifier);
+		} else {
+			instance.removeModifier(modifier.id());
+		}
 	}
 
 	private boolean isOn(LivingEntity wearer, EquipmentSlot slot) {

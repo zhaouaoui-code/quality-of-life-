@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
@@ -13,6 +14,9 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.Potion;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SmithingRecipeInput;
@@ -40,21 +44,100 @@ public class MetallurgyTest {
 
 	@GameTest
 	public void everyArmorPieceCanBecomeSwift(GameTestHelper helper) {
+		assertFitsMatchingArmor(helper, Alloy.SWIFT, Metallurgy.SPEED_COPPER_INGOT, Metallurgy.SPEED_IRON_INGOT,
+				Metallurgy.SPEED_GOLD_INGOT, Metallurgy.SPEED_DIAMOND, Metallurgy.SPEED_NETHERITE_INGOT);
+	}
+
+	@GameTest
+	public void everyArmorPieceCanBecomeAether(GameTestHelper helper) {
+		assertFitsMatchingArmor(helper, Alloy.AETHER, Metallurgy.AETHER_COPPER_INGOT, Metallurgy.AETHER_IRON_INGOT,
+				Metallurgy.AETHER_GOLD_INGOT, Metallurgy.AETHER_DIAMOND, Metallurgy.AETHER_NETHERITE_INGOT);
+	}
+
+	private static void assertFitsMatchingArmor(GameTestHelper helper, Alloy alloy, Item copper, Item iron, Item gold, Item diamond, Item netherite) {
 		Map.of(
-				Metallurgy.SPEED_COPPER_INGOT, List.of(Items.COPPER_HELMET, Items.COPPER_CHESTPLATE, Items.COPPER_LEGGINGS, Items.COPPER_BOOTS),
-				Metallurgy.SPEED_IRON_INGOT, List.of(Items.IRON_HELMET, Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS, Items.IRON_BOOTS,
+				copper, List.of(Items.COPPER_HELMET, Items.COPPER_CHESTPLATE, Items.COPPER_LEGGINGS, Items.COPPER_BOOTS),
+				iron, List.of(Items.IRON_HELMET, Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS, Items.IRON_BOOTS,
 						Items.CHAINMAIL_HELMET, Items.CHAINMAIL_CHESTPLATE, Items.CHAINMAIL_LEGGINGS, Items.CHAINMAIL_BOOTS),
-				Metallurgy.SPEED_GOLD_INGOT, List.of(Items.GOLDEN_HELMET, Items.GOLDEN_CHESTPLATE, Items.GOLDEN_LEGGINGS, Items.GOLDEN_BOOTS),
-				Metallurgy.SPEED_DIAMOND, List.of(Items.DIAMOND_HELMET, Items.DIAMOND_CHESTPLATE, Items.DIAMOND_LEGGINGS, Items.DIAMOND_BOOTS),
-				Metallurgy.SPEED_NETHERITE_INGOT, List.of(Items.NETHERITE_HELMET, Items.NETHERITE_CHESTPLATE, Items.NETHERITE_LEGGINGS, Items.NETHERITE_BOOTS)
+				gold, List.of(Items.GOLDEN_HELMET, Items.GOLDEN_CHESTPLATE, Items.GOLDEN_LEGGINGS, Items.GOLDEN_BOOTS),
+				diamond, List.of(Items.DIAMOND_HELMET, Items.DIAMOND_CHESTPLATE, Items.DIAMOND_LEGGINGS, Items.DIAMOND_BOOTS),
+				netherite, List.of(Items.NETHERITE_HELMET, Items.NETHERITE_CHESTPLATE, Items.NETHERITE_LEGGINGS, Items.NETHERITE_BOOTS)
 		).forEach((ingot, pieces) -> pieces.forEach(piece -> {
 			ItemStack result = craft(helper, new ItemStack(piece), new ItemStack(ingot));
-			helper.assertTrue(result.is(piece) && result.get(Metallurgy.ALLOY) == Alloy.SWIFT, "Wrong result for " + piece + ": " + result);
+			helper.assertTrue(result.is(piece) && result.get(Metallurgy.ALLOY) == alloy, "Wrong result for " + piece + ": " + result);
 			ItemStack refreshed = AlloyLook.refresh(result.copy());
 			helper.assertTrue(ItemStack.isSameItemSameComponents(result, refreshed), "Recipe look differs from AlloyLook for " + piece);
-			helper.assertTrue(craft(helper, result, new ItemStack(ingot)).isEmpty(), "Swift armor should not accept a second ingot");
+			helper.assertTrue(craft(helper, result, new ItemStack(ingot)).isEmpty(), "Armor should not accept the same alloy twice");
 		}));
 		helper.succeed();
+	}
+
+	@GameTest
+	public void craftsLiquidAetherFromHealingPotions(GameTestHelper helper) {
+		helper.assertTrue(craftAether(helper, Potions.HEALING).is(Metallurgy.LIQUID_AETHER), "Instant Health should work");
+		helper.assertTrue(craftAether(helper, Potions.STRONG_HEALING).is(Metallurgy.LIQUID_AETHER), "Instant Health II should work");
+		helper.assertTrue(craftAether(helper, Potions.WATER).isEmpty(), "Water bottles should not work");
+		helper.succeed();
+	}
+
+	private static ItemStack craftAether(GameTestHelper helper, Holder<Potion> potion) {
+		ItemStack bottle = PotionContents.createItemStack(Items.POTION, potion);
+		ItemStack diamond = new ItemStack(Items.DIAMOND);
+		return craft(helper, CraftingInput.of(3, 3, List.of(
+				ItemStack.EMPTY, bottle, ItemStack.EMPTY,
+				diamond, new ItemStack(Items.TOTEM_OF_UNDYING), diamond,
+				ItemStack.EMPTY, bottle.copy(), ItemStack.EMPTY)));
+	}
+
+	@GameTest
+	public void craftsAetherMaterials(GameTestHelper helper) {
+		Map.of(
+				Items.COPPER_INGOT, Metallurgy.AETHER_COPPER_INGOT,
+				Items.IRON_INGOT, Metallurgy.AETHER_IRON_INGOT,
+				Items.GOLD_INGOT, Metallurgy.AETHER_GOLD_INGOT,
+				Items.DIAMOND, Metallurgy.AETHER_DIAMOND,
+				Items.NETHERITE_INGOT, Metallurgy.AETHER_NETHERITE_INGOT
+		).forEach((base, aether) -> {
+			ItemStack result = craft(helper, new ItemStack(Metallurgy.LIQUID_AETHER), new ItemStack(base));
+			helper.assertTrue(result.is(aether), "Wrong result for " + base + ": " + result);
+		});
+		helper.succeed();
+	}
+
+	@GameTest
+	public void aetherChestplateAddsHealth(GameTestHelper helper) {
+		assertMaxHealth(helper, 25, withAlloy(Items.IRON_CHESTPLATE, Alloy.AETHER));
+	}
+
+	@GameTest
+	public void twoOtherAetherPiecesAddHealth(GameTestHelper helper) {
+		assertMaxHealth(helper, 25, withAlloy(Items.IRON_HELMET, Alloy.AETHER), withAlloy(Items.DIAMOND_LEGGINGS, Alloy.AETHER));
+	}
+
+	@GameTest
+	public void oneOtherAetherPieceDoesNothing(GameTestHelper helper) {
+		assertMaxHealth(helper, 20, withAlloy(Items.IRON_BOOTS, Alloy.AETHER));
+	}
+
+	private static void assertMaxHealth(GameTestHelper helper, float expected, ItemStack... armor) {
+		ServerPlayer player = helper.makeMockServerPlayerInLevel();
+
+		for (ItemStack stack : armor) {
+			player.setItemSlot(player.getEquipmentSlotForItem(stack), stack);
+		}
+
+		helper.runAfterDelay(5, () -> {
+			helper.assertTrue(player.getMaxHealth() == expected, "Expected max health " + expected + " but was " + player.getMaxHealth());
+			player.setHealth(expected);
+
+			for (EquipmentSlot slot : EquipmentSlot.values()) {
+				player.setItemSlot(slot, ItemStack.EMPTY);
+			}
+		});
+		helper.runAfterDelay(10, () -> {
+			helper.assertTrue(player.getMaxHealth() == 20 && player.getHealth() <= 20, "Extra health should end when the armor comes off");
+			helper.succeed();
+		});
 	}
 
 	@GameTest

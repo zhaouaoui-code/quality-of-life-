@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "group": "aether_materials",
+  "ingredients": [
+    "quality_of_life:liquid_aether",
+    "minecraft:gold_ingot"
+  ],
+  "result": {
+    "id": "quality_of_life:aether_gold_ingot"
+  }
+}

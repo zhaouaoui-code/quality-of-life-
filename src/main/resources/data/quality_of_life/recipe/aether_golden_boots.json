@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_transmute",
+  "category": "equipment",
+  "group": "aether_armor",
+  "input": "minecraft:golden_boots",
+  "material": "quality_of_life:aether_gold_ingot",
+  "result": {
+    "id": "minecraft:golden_boots",
+    "components": {
+      "quality_of_life:alloy": "aether",
+      "minecraft:item_model": "quality_of_life:aether_golden_boots",
+      "minecraft:equippable": {
+        "slot": "feet",
+        "equip_sound": "minecraft:item.armor.equip_gold",
+        "asset_id": "quality_of_life:aether_gold"
+      }
+    }
+  }
+}
