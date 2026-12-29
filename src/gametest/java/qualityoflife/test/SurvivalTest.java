@@ -223,7 +223,8 @@ public class SurvivalTest implements FabricClientGameTest {
 	/** At several places in the forest: it follows the carrot, grows a tree, and no block of the forest is lost. */
 	private void growTrees() {
 		countRoom();
-		Set<BlockPos> used = new HashSet<>();
+		// The camp has to stay free of trunks and low branches, because everything else happens there.
+		Set<BlockPos> used = new HashSet<>(List.of(this.camp, this.camp.offset(8, 0, 8), this.camp.offset(8, 0, -8), this.camp.offset(-8, 0, 8), this.camp.offset(-8, 0, -8)));
 		int planted = 0;
 		int refused = 0;
 

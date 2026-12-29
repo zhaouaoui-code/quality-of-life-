@@ -17,8 +17,8 @@ import qualityoflife.sapling.shape.PlantShape.Cell;
 public final class CrimsonShape {
 	/** Only where the ceiling is low. */
 	private static final int LOWEST = 18;
-	private static final int LOW = 23;
-	private static final int HIGHEST = 24;
+	private static final int LOW = 24;
+	private static final int HIGHEST = 26;
 	/** A lower fungus has only two caps, because three would touch. */
 	private static final int ENOUGH_FOR_THREE = 21;
 	/** Nothing but the stem, its roots and vines is lower than this, so you can walk below the lowest cap. */
@@ -214,6 +214,7 @@ public final class CrimsonShape {
 		}
 	}
 
+	/** Groups of shroomlights right below the cap. */
 	private static void light(PlantShape plant, List<Cell> hollow) {
 		for (int i = hollow.size() / 28; i >= 0; i--) {
 			Cell lamp = hollow.get(plant.between(0, hollow.size() - 1));
@@ -227,6 +228,7 @@ public final class CrimsonShape {
 		}
 	}
 
+	/** Curtains of vines, longest in their middle. */
 	private static void vines(PlantShape plant, List<Cell> hollow, int longest) {
 		for (int i = hollow.size() / 22; i >= 0; i--) {
 			Cell curtain = hollow.get(plant.between(0, hollow.size() - 1));

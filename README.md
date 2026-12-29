@@ -113,10 +113,12 @@ Walking saplings that spawn in small numbers where their plant grows: oak, birch
 crimson and warped forests, and the End. Each looks like its sapling, fungus or chorus flower in 3D.
 
 - Feed tree saplingers a **carrot**, crimson and warped ones either **nether fungus**, and chorus ones a **chorus fruit**.
-  A large plant grows in front of you within a few seconds, and the saplinger steps aside and rests for 5 minutes.
+  A giant plant grows in front of you within a few seconds, and the saplinger steps aside and rests for 5 minutes.
+- Each kind has its own shape, drawn anew each time. The tallest are about 40 blocks high, the widest about 27 wide.
 - It needs the ground the plant needs in vanilla. Spruce, jungle and dark oak need a flat 2×2 patch.
 - Plants replace only air, leaves, water, one layer of snow and the weak plants that saplings push aside in vanilla. If anything
-  else is in the way of the trunk or branches, a message tells you and the treat isn't used up.
+  else is in the way, branches end there. If the trunk is blocked or too little of the plant would be left, a message tells you
+  and the treat isn't used up.
 - Growing blocks wait for anyone standing in their way, so nobody suffocates.
 - They can be led on a lead.
 

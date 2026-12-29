@@ -11,8 +11,8 @@
 | Categories | Equipment, Mobs, Adventure |
 | License | MIT |
 | Icon | `src/main/resources/assets/quality_of_life/icon.png` |
-| Version | 1.1.0, release |
-| File | `build/libs/armors-mushrooms-and-conveniences-1.1.0.jar` (not the `-sources` jar) |
+| Version | 1.2.0, release |
+| File | `build/libs/armors-mushrooms-and-conveniences-1.2.0.jar` (not the `-sources` jar) |
 | Dependencies | Fabric API (required) |
 
 ## Description
@@ -40,14 +40,16 @@ Craft the spores into balls and throw them:
 ### Saplingers
 
 Little walking saplings live in forests, taigas, jungles, dark forests, the Nether's two forests and the End. Feed one and
-it plants a **large tree that grows before your eyes**, then rests for 5 minutes.
+it plants a **giant tree that grows before your eyes**, then rests for 5 minutes. Every kind has a shape of its own that you
+won't find anywhere else in the world, from a wide old oak to a chorus plant like a candlestick, and no two are the same.
 
 - **Tree saplingers** (oak, birch, spruce, jungle, dark oak) like carrots.
 - **Crimson and warped saplingers** like either nether fungus.
 - **Chorus saplingers** like chorus fruit.
 
 The plant needs the same ground as in vanilla, and spruce, jungle and dark oak need a flat 2×2 patch. It only pushes aside
-leaves and weak plants, never your blocks. If something is in the way, you get a message and keep your treat.
+leaves and weak plants, never your blocks: branches stop at whatever is in their way. If there isn't enough room for the plant,
+you get a message and keep your treat.
 You can lead saplingers on a lead.
 
 ### Obsidian shuriken
@@ -107,6 +109,12 @@ every armor trim works on it. Chainmail
 and leather cannot take alloys.
 
 Requires Fabric API. In multiplayer, the server and every player need the mod.
+
+## Changelog for 1.2.0
+
+- The plants of all eight saplingers are much bigger and wider, each with its own new shape.
+- Plants grow around things in their way instead of giving up, as long as enough of them fits.
+- New look for the full Shuriken Pouch.
 
 ## Changelog for 1.1.0
 

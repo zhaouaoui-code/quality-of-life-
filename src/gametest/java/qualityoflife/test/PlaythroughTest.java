@@ -149,6 +149,10 @@ public class PlaythroughTest implements FabricClientGameTest {
 				saplingerSteps();
 			}
 
+			if (isPart("trees")) {
+				treeSteps();
+			}
+
 			if (isPart("obsidian")) {
 				obsidianSteps();
 			}
@@ -232,8 +236,6 @@ public class PlaythroughTest implements FabricClientGameTest {
 			step(type.id() + " saplinger on the wrong ground", () -> feedOnWrongGround(type));
 		}
 
-		step("tree growing", this::photographGrowth);
-		step("plants stay whole", this::plantsStayWhole);
 		step("growing around a player", this::growAroundPlayer);
 		step("saplinger rests", this::saplingerRests);
 		step("leaving while a tree grows", this::leaveWhileGrowing);
@@ -251,6 +253,11 @@ public class PlaythroughTest implements FabricClientGameTest {
 		step("saplingers spawn in the nether", () -> spawnInDimension(Level.NETHER, List.of(SaplingerType.CRIMSON, SaplingerType.WARPED)));
 		step("saplingers spawn in the end", () -> spawnInDimension(Level.END, List.of(SaplingerType.CHORUS)));
 		step("standing in a growing tree", this::standInGrowingTree);
+	}
+
+	private void treeSteps() {
+		step("tree growing", this::photographGrowth);
+		step("plants stay whole", this::plantsStayWhole);
 	}
 
 	private void obsidianSteps() {
@@ -869,7 +876,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 			meetSaplinger(type, ground(type));
 			use();
 			boolean isTall = type == SaplingerType.SPRUCE || type == SaplingerType.JUNGLE;
-			fly(0.5, FLOOR + (isTall ? 17.0 : 9.0), isTall ? -42.0 : -28.0, 2.0F);
+			fly(0.5, FLOOR + (isTall ? 17.0 : 10.0), isTall ? -42.0 : -33.0, 2.0F);
 			film("growing-" + type.id().replace('_', '-'), 80, 1);
 		}
 	}

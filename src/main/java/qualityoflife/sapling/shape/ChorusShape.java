@@ -13,10 +13,13 @@ import qualityoflife.sapling.shape.PlantShape.Cell;
 public final class ChorusShape {
 	/** How long the arms of each ring are, from the lowest ring up. */
 	private static final int[][] RINGS = {{9, 5}, {9, 6, 3}, {4, 9}, {6, 9}};
-	private static final int SHORT = 6;
+	/** Arms up to this long have no twigs, so there is air between the rings. */
+	private static final int SHORT_ARM = 6;
 	/** Any longer, twigs would touch those of the next arm. */
 	private static final int TWIG_LENGTH = 3;
 	private static final int WAYS = 4;
+	/** The block below the plant, which is never free. */
+	private static final Cell GROUND = new Cell(0, -1, 0);
 	private static final int[][] SIDES = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
 
 	private ChorusShape() {
@@ -35,13 +38,17 @@ public final class ChorusShape {
 		for (int i = 0; i < lengths.length; i++) {
 			// Longer arms above need the room, so the candles below them stay short.
 			boolean covered = i + 1 < lengths.length && lengths[i + 1] > lengths[i];
-			top = ring(plant, top, lengths[i], covered ? 1 : plant.between(1, 2));
+			Cell next = ring(plant, top, lengths[i], covered ? 1 : plant.between(1, 2));
 
-			if (top == null) {
-				return;
+			if (next == null) {
+				for (int above = i + 1; above < lengths.length; above++) {
+					lose(plant, WAYS * 2 * lengths[above]);
+				}
+
+				break;
 			}
 
-			top = up(plant, top, lengths.length == 2 ? 5 : 4);
+			top = up(plant, next, lengths.length == 2 ? 5 : 4);
 		}
 
 		bloom(plant, top);
@@ -49,14 +56,15 @@ public final class ChorusShape {
 
 	/** Four arms around the top of the stem. Returns where the stem goes on above them, or null if it can't. */
 	private static Cell ring(PlantShape plant, Cell top, int length, int candle) {
-		// The same on all sides. Short arms have no twigs, so there is air between the rings.
-		int fork = length > SHORT ? plant.between(5, 6) : 0;
+		int fork = length > SHORT_ARM ? plant.between(5, 6) : 0;
 		int turned = plant.between(0, WAYS - 1);
 
 		for (int way = turned + 1; way < turned + WAYS; way++) {
 			Cell side = sideways(plant, top, way);
 
-			if (side != null) {
+			if (side == null) {
+				lose(plant, 2 * length);
+			} else {
 				arm(plant, up(plant, side, 1), way, length, fork, candle);
 			}
 		}
@@ -64,6 +72,7 @@ public final class ChorusShape {
 		Cell side = sideways(plant, top, turned);
 
 		if (side == null) {
+			lose(plant, 2 * length);
 			return null;
 		}
 
@@ -74,7 +83,10 @@ public final class ChorusShape {
 		return back;
 	}
 
-	/** Goes on from the first block beside the stem, with a twig to both sides after {@code fork} steps. Ends in three candles. */
+	/**
+	 * Goes on from the first block beside the stem and ends in three candles. After {@code fork} steps a twig leaves to
+	 * both sides.
+	 */
 	private static void arm(PlantShape plant, Cell start, int way, int length, int fork, int candle) {
 		Cell top = start;
 
@@ -82,6 +94,7 @@ public final class ChorusShape {
 			Cell side = sideways(plant, top, way);
 
 			if (side == null) {
+				lose(plant, 2 * (length - out + 1));
 				break;
 			}
 
@@ -107,6 +120,7 @@ public final class ChorusShape {
 			Cell side = sideways(plant, top, out <= aside ? way : along);
 
 			if (side == null) {
+				lose(plant, 2 * (aside + ahead - out) + 1 + candle);
 				break;
 			}
 
@@ -141,6 +155,7 @@ public final class ChorusShape {
 			Cell next = top.offset(0, 1, 0);
 
 			if (!hasRoom(plant, next, top) || !plant.branch(next, PlantPart.CHORUS)) {
+				lose(plant, blocks - i);
 				break;
 			}
 
@@ -148,6 +163,13 @@ public final class ChorusShape {
 		}
 
 		return top;
+	}
+
+	/** Counts blocks that had no room, because a plant that loses too many of them doesn't grow at all. */
+	private static void lose(PlantShape plant, int blocks) {
+		for (int i = 0; i < blocks; i++) {
+			plant.branch(GROUND, PlantPart.CHORUS);
+		}
 	}
 
 	/** Whether a block would touch nothing but the one it grows from, with room for a flower on top. */

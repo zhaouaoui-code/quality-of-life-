@@ -10,17 +10,19 @@ import java.util.Queue;
 import qualityoflife.sapling.shape.PlantShape.Cell;
 
 /**
- * A huge warped fungus like a chandelier. A slim, twisted stem opens into one great funnel at the top, and on the way
- * up it sends out arms in a spiral, which turn up into smaller funnels. Shroomlights sit in the funnels and below their
- * rims.
+ * A huge warped fungus like a chandelier. A twisted stem opens into one great blossom at the top, whose petals point up
+ * like the spikes of a crown, with light shining out between them. On the way up it sends out arms in a spiral, which
+ * turn up into smaller blossoms with a candle of shroomlight in each.
  */
 public final class WarpedShape {
 	/** Only where the ceiling is low. */
 	private static final int LOWEST = 20;
-	private static final int LOW = 24;
-	private static final int HIGHEST = 26;
-	/** How high the great funnel is. */
-	private static final int DEPTH = 6;
+	private static final int LOW = 25;
+	private static final int HIGHEST = 28;
+	/** How high the great blossom is, if there is room for all of it. */
+	private static final int DEPTH = 8;
+	/** The great blossom starts no lower than this, so there is room for the arms below it. */
+	private static final int LOWEST_THROAT = 13;
 
 	private static final List<Cell> SIDES = List.of(new Cell(1, 0, 0), new Cell(-1, 0, 0), new Cell(0, 0, 1), new Cell(0, 0, -1));
 
@@ -29,24 +31,25 @@ public final class WarpedShape {
 
 	public static void draw(PlantShape plant) {
 		int height = height(plant);
-		int throat = height - DEPTH - 1;
+		int depth = Math.min(DEPTH, height - LOWEST_THROAT - 1);
+		int throat = height - depth - 1;
 		double turn = plant.random().nextBoolean() ? 1 : -1;
 		stem(plant, throat, turn * plant.between(0.32, 0.45));
 		arms(plant, throat, turn);
 
-		Funnel funnel = new Funnel(plant.between(10.0, 11.0), DEPTH, 1.3, plant.between(0.0, Math.TAU));
+		Funnel funnel = new Funnel(plant.between(10.6, 11.8), depth, depth * 0.33, plant.between(6, 7), plant.between(0.0, Math.TAU));
 		Cell top = new Cell(0, throat, 0);
 		ribs(plant, top, funnel);
 		funnel(plant, top, funnel);
-		lamp(plant, top);
+		lamp(plant, top, depth);
 	}
 
-	/** The stem goes on through the great funnel and ends in a lamp that lights it from inside. */
-	private static void lamp(PlantShape plant, Cell throat) {
-		plant.branch(throat, throat.offset(0, DEPTH - 3, 0));
+	/** The stem goes on through the great blossom and ends in a lamp that lights it from inside. */
+	private static void lamp(PlantShape plant, Cell throat, int depth) {
+		plant.branch(throat, throat.offset(0, depth - 3, 0));
 
-		for (int y = DEPTH - 3; y <= DEPTH; y++) {
-			int wide = y == DEPTH ? 0 : 1;
+		for (int y = depth - 3; y <= depth; y++) {
+			int wide = y == depth ? 0 : 1;
 
 			for (int x = -wide; x <= wide; x++) {
 				for (int z = -wide; z <= wide; z++) {
@@ -87,7 +90,7 @@ public final class WarpedShape {
 		}
 
 		for (int y = 1; y <= top; y++) {
-			int strands = y < top * 0.35 ? 3 : y < top * 0.7 ? 2 : 1;
+			int strands = y < top * 0.35 ? 3 : 2;
 
 			for (int i = 0; i < strands; i++) {
 				double angle = twist * y + Math.TAU * i / strands;
@@ -103,6 +106,7 @@ public final class WarpedShape {
 		}
 	}
 
+	/** Once around the stem, the lowest arms reaching out the furthest. */
 	private static void arms(PlantShape plant, int throat, double turn) {
 		int arms = plant.between(4, 6);
 		double angle = plant.between(0.0, Math.TAU);
@@ -118,7 +122,7 @@ public final class WarpedShape {
 		}
 	}
 
-	/** Grows out of the stem, then bends up and opens into a funnel. */
+	/** Grows out of the stem, then bends up and opens into a small blossom. */
 	private static void arm(PlantShape plant, int y, double angle, double far, int rise, double wide) {
 		Cell last = new Cell(0, y, 0);
 
@@ -129,6 +133,7 @@ public final class WarpedShape {
 			Cell end = limb(plant, last, next);
 
 			if (i <= 2) {
+				// Twice as thick close to the stem.
 				limb(plant, last.offset(0, -1, 0), end.offset(0, -1, 0));
 			}
 
@@ -142,10 +147,10 @@ public final class WarpedShape {
 		double reached = Math.hypot(last.x(), last.z());
 
 		if (reached > 3) {
-			// An arm that was cut short holds a smaller funnel, so it stays clear of the stem.
+			// An arm that was cut short holds a smaller blossom, so it stays clear of the stem.
 			double radius = Math.min(wide, reached - 1.5);
 			int depth = (int) Math.round(radius * 1.1);
-			funnel(plant, last, new Funnel(radius, depth, 0.4, plant.between(0.0, Math.TAU)));
+			funnel(plant, last, new Funnel(radius, depth, 0.8, 5, plant.between(0.0, Math.TAU)));
 
 			// Like the candles of a chandelier.
 			for (int up = 1; up <= depth + 2; up++) {
@@ -154,7 +159,10 @@ public final class WarpedShape {
 		}
 	}
 
-	/** Like a straight branch, but never cuts a corner, so all of its blocks touch by their sides. */
+	/**
+	 * Like a straight branch, but never cuts a corner, so all of its blocks touch by their sides. It has bark on every
+	 * side, because it would show the ends of its logs at every turn.
+	 */
 	private static Cell limb(PlantShape plant, Cell from, Cell to) {
 		Cell last = from;
 
@@ -172,24 +180,20 @@ public final class WarpedShape {
 				next = last.offset(0, Integer.signum(y), 0);
 			}
 
-			Cell end = plant.branch(last, next);
-
-			if (end.equals(last)) {
+			if (!plant.branch(next, PlantPart.WOOD)) {
 				return last;
 			}
 
-			last = end;
+			last = next;
 		}
 
 		return last;
 	}
 
-	/** Strands of the stem that run up below the great funnel. */
+	/** Strands of the stem that run up below the great blossom, one to each petal. */
 	private static void ribs(PlantShape plant, Cell throat, Funnel funnel) {
-		int ribs = plant.between(7, 9);
-
-		for (int i = 0; i < ribs; i++) {
-			double angle = Math.TAU * (i + plant.between(-0.25, 0.25)) / ribs;
+		for (int i = 0; i < funnel.petals; i++) {
+			double angle = (funnel.angle + Math.TAU * (i + plant.between(-0.08, 0.08))) / funnel.petals;
 			double far = funnel.wide * plant.between(0.55, 0.85);
 			int parts = (int) Math.ceil(far);
 			Cell last = throat.offset(0, -2, 0);
@@ -198,7 +202,7 @@ public final class WarpedShape {
 				int x = (int) Math.round(Math.cos(angle) * far * part / parts);
 				int z = (int) Math.round(Math.sin(angle) * far * part / parts);
 				Cell next = throat.offset(x, funnel.bottom(x, z) - 1, z);
-				last = plant.branch(last, next);
+				last = limb(plant, last, next);
 
 				if (!last.equals(next)) {
 					break;
@@ -207,12 +211,15 @@ public final class WarpedShape {
 		}
 	}
 
-	/** A wavy trumpet that rises steeply around its throat and turns up once more at its rim. */
-	private record Funnel(double wide, int depth, double wave, double angle) {
+	/** A trumpet that rises steeply around its throat. Its rim has petals that stand up and reach out, and notches between them. */
+	private record Funnel(double wide, int depth, double wave, int petals, double angle) {
+		/** From 1 in the middle of a petal to -1 between two of them. */
+		private double petal(int x, int z) {
+			return Math.cos(this.petals * Math.atan2(z, x) - this.angle);
+		}
+
 		double out(int x, int z) {
-			double around = Math.atan2(z, x);
-			double edge = this.wide * (0.93 + 0.05 * Math.sin(2 * around + this.angle) + 0.03 * Math.sin(5 * around - this.angle));
-			return Math.hypot(x, z) / edge;
+			return Math.hypot(x, z) / (this.wide * (0.88 + 0.12 * petal(x, z)));
 		}
 
 		private boolean isRim(int x, int z) {
@@ -221,16 +228,16 @@ public final class WarpedShape {
 
 		int top(int x, int z) {
 			double out = isRim(x, z) ? 1.05 : Math.min(1, out(x, z));
-			double ripple = this.wave * out * Math.sin(3 * Math.atan2(z, x) + 2 * this.angle);
-			return (int) Math.round((this.depth - this.wave) * Math.pow(out, 0.7) + ripple);
+			return (int) Math.round((this.depth - this.wave) * Math.pow(out, 0.7) + this.wave * out * out * petal(x, z));
 		}
 
-		/** As low as what is beside it, so the funnel has no gaps where it is steep. */
+		/** As low as what is beside it, so the blossom has no gaps where it is steep. */
 		int bottom(int x, int z) {
 			return Math.min(top(x, z), SIDES.stream().mapToInt(side -> top(x + side.x(), z + side.z())).min().orElseThrow());
 		}
 	}
 
+	/** A thin bowl with light in its middle and a few lamps below its rim. */
 	private static void funnel(PlantShape plant, Cell throat, Funnel funnel) {
 		Map<Cell, PlantPart> cap = new LinkedHashMap<>();
 		List<Cell> below = new ArrayList<>();
