@@ -1,6 +1,7 @@
 package qualityoflife.sapling;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -23,6 +24,7 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChorusFlowerBlock;
+import net.minecraft.world.level.block.GrowingPlantBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.phys.AABB;
@@ -132,7 +134,16 @@ public enum SaplingerType {
 			}
 		}
 
+		cutLooseVines(plan);
 		return hasTrunk ? plan : null;
+	}
+
+	/** The vines of a huge fungus hang down to anywhere, and what is below a gap in one would drop as an item. */
+	private static void cutLooseVines(List<GrowingPlant.Growth> plan) {
+		Set<BlockPos> growing = new HashSet<>();
+		plan.forEach(growth -> growing.add(growth.pos()));
+		plan.sort(Comparator.comparingInt((GrowingPlant.Growth growth) -> growth.pos().getY()).reversed());
+		plan.removeIf(growth -> growth.after().getBlock() instanceof GrowingPlantBlock && !growing.contains(growth.pos().above()) && growing.remove(growth.pos()));
 	}
 
 	/** Trunks, branches and stems, which need every block of their room. */

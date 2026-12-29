@@ -961,8 +961,14 @@ public class PlaythroughTest implements FabricClientGameTest {
 					for (int i = 0; i < amount; i++) {
 						BlockPos pos = new BlockPos(random.nextInt(15) - 7, FLOOR + random.nextInt(22), random.nextInt(15) - 7);
 
-						if (Math.abs(pos.getX()) > 1 || Math.abs(pos.getZ()) > 2) {
-							level.setBlock(pos, obstacles.get(random.nextInt(obstacles.size())), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+						if (level.isEmptyBlock(pos) && (Math.abs(pos.getX()) > 1 || Math.abs(pos.getZ()) > 2)) {
+							BlockState obstacle = obstacles.get(random.nextInt(obstacles.size()));
+							level.setBlock(pos, obstacle, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+
+							// Snow and torches need something to stand on.
+							if (pos.getY() > FLOOR && (obstacle.is(Blocks.SNOW) || obstacle.is(Blocks.TORCH))) {
+								level.setBlock(pos.below(), Blocks.COBBLESTONE.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+							}
 						}
 					}
 				});
@@ -1017,7 +1023,8 @@ public class PlaythroughTest implements FabricClientGameTest {
 			context.waitTicks(200);
 			int still = onServer(level -> all(level, ItemFrame.class).size());
 			System.out.println("PLAYTHROUGH measured: " + type + " among " + frames + " item frames left " + left + " treats");
-			check(still == frames && onServer(level -> all(level, ItemEntity.class).isEmpty()), type + " knocked down " + (frames - still) + " item frames");
+			check(still == frames, type + " knocked down " + (frames - still) + " item frames");
+			check(onServer(level -> all(level, ItemEntity.class).isEmpty()), type + " dropped " + onServer(level -> all(level, ItemEntity.class).stream().map(ItemEntity::getItem).toList()));
 		}
 	}
 
@@ -1148,7 +1155,10 @@ public class PlaythroughTest implements FabricClientGameTest {
 
 		BlockPos fence = new BlockPos(0, FLOOR, -6);
 		server(level -> level.setBlockAndUpdate(fence, Blocks.OAK_FENCE.defaultBlockState()));
+		// Both walk there in two turns, because a lead longer than twelve blocks snaps.
+		server(level -> all(level, Saplinger.class).getFirst().snapTo(0.5, FLOOR, 0.5, 180.0F, 0.0F));
 		placePlayer(0.5, -8.0, 0.0F, 30.0F);
+		server(level -> all(level, Saplinger.class).getFirst().snapTo(2.5, FLOOR, -7.0, 180.0F, 0.0F));
 		context.getInput().lookAt(fence);
 		context.waitTicks(3);
 		use();
@@ -1197,9 +1207,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 			Entity boat = spawn(level, EntityTypes.OAK_BOAT, new Vec3(0.5, FLOOR, 0.5), 180.0F);
 			check(all(level, Saplinger.class).getFirst().startRiding(boat), "It did not get into the boat");
 		});
-		context.waitTicks(3);
-		context.getInput().lookAt(new BlockPos(0, FLOOR + 1, 0));
-		context.waitTicks(3);
+		placePlayer(0.5, -1.4, 0.0F, 22.0F);
 		use();
 		check(treatsLeft() == 2, "It did not take the treat in the boat");
 		checkNobodySuffocates(80);
