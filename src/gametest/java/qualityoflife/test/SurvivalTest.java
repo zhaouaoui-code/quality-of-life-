@@ -86,10 +86,7 @@ public class SurvivalTest implements FabricClientGameTest {
 	public void runTest(ClientGameTestContext context) {
 		String part = System.getenv("PLAYTHROUGH_PART");
 
-		// "reopen" only opens the world again and again, much more often than the whole evening does.
-		boolean isReopening = part != null && part.startsWith("reopen");
-
-		if (part != null && !part.equals("survival") && !isReopening) {
+		if (part != null && !part.equals("survival")) {
 			return;
 		}
 
@@ -108,25 +105,17 @@ public class SurvivalTest implements FabricClientGameTest {
 			context.getInput().resizeWindow(1280, 720);
 			context.waitTicks(5);
 			step("finding a forest", this::findForest);
-
-			if (!isReopening) {
-				step("meeting a saplinger", this::meetSaplinger);
-			}
-
+			step("meeting a saplinger", this::meetSaplinger);
 			step("growing trees in a forest", this::growTrees);
-
-			if (!isReopening) {
-				step("crafting a chipper", this::craftChipper);
-				step("chipping obsidian", this::chip);
-				step("crafting shuriken", this::craftShuriken);
-				step("crafting and filling a pouch", this::craftPouch);
-			}
-
+			step("crafting a chipper", this::craftChipper);
+			step("chipping obsidian", this::chip);
+			step("crafting shuriken", this::craftShuriken);
+			step("crafting and filling a pouch", this::craftPouch);
 			step("fighting zombies", this::fightZombies);
 			step("getting ready to leave", this::prepareToLeave);
 		}
 
-		for (int i = 1; i <= (isReopening ? 0 : 4); i++) {
+		for (int i = 1; i <= 4; i++) {
 			try (TestSingleplayerContext singleplayer = save.open()) {
 				this.world = singleplayer;
 				step("looking for the saplinger again", this::findSaplingerAgain);
@@ -291,7 +280,7 @@ public class SurvivalTest implements FabricClientGameTest {
 
 			float health = onServer(level -> player().getHealth());
 
-			System.out.println("PLAYTHROUGH measured: " + type + " at " + spot + ", health " + health + ", monsters: " + monsters());
+			System.out.println("PLAYTHROUGH measured: " + type + " at " + spot.south(2) + ", health " + health + ", monsters: " + monsters());
 
 			for (int tick = 0; tick < 110; tick++) {
 				context.waitTick();
@@ -668,11 +657,19 @@ public class SurvivalTest implements FabricClientGameTest {
 		server(level -> {
 			near(level, Saplinger.class).forEach(Entity::discard);
 			this.isLeaving = true;
-			level.setBlockAndUpdate(this.camp.north(4).above(), Blocks.BIRCH_WOOD.defaultBlockState());
+
+			// About one in seventy birches grows a branch through this place.
+			for (BlockPos pos : List.of(this.camp.north(4), this.camp.north(4).above())) {
+				level.removeBlock(pos, false);
+				this.grownTree.remove(pos);
+			}
+
 			Saplinger saplinger = spawn(level, Saplingers.TYPES.get(SaplingerType.BIRCH), Vec3.atBottomCenterOf(this.camp.north(4)));
 			saplinger.setNoAi(true);
 		});
 		context.waitTicks(5);
+		check(onServer(level -> isSaplingerThere(level) && near(level, Saplinger.class).stream().allMatch(saplinger -> saplinger.getHealth() == saplinger.getMaxHealth() && !saplinger.isInWall())),
+				"The saplinger is not well");
 	}
 
 	/** Tells what happens to every saplinger from the moment the player gets ready to leave. */

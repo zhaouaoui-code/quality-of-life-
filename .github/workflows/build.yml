@@ -40,7 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [reopen-in-wood]
+        part: [armor, creatures, balls, saplingers, surroundings, trees, obsidian, lightning, survival]
     env:
       PLAYTHROUGH_PART: ${{ matrix.part }}
     steps:
