@@ -86,7 +86,7 @@ Catch lightning with a lightning rod and lead it through your base.
 - **Battery** (a hopper, 4 gold and 4 copper ingots) stores up to two strikes, each good for 7 days of power or for charging one Tesla Coil.
   Turn it on and off with a right-click. Batteries and coils lose their charge when you break them.
 - **Electrified floors:** wire up to 6×6 blocks of iron, gold, netherite or unoxidised copper, and they shock whoever walks on them twice a second.
-  Sometimes that stuns them for half a second, like a charged sword.
+  Sometimes that stuns them for half a second, like a charged sword. Gold does it 1.5 times as often, and netherite twice as often.
 - **Levers** and the **Resistor** (a copper wire, redstone and a gold nugget) let you switch the current. Electricity runs straight
   through the resistor, and redstone from either side opens or closes it.
 - **Lightning Ball** (creative only) calls down lightning where it lands.
@@ -154,7 +154,7 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 ## Changelog for 1.4.3
 
 - Electrified floors hurt twice a second without a break, a little more than a berry bush.
-- Electrified floors don't slow you down any more. Instead, they sometimes stun you for half a second, like a charged sword.
+- Electrified floors don't slow you down any more. Instead, they sometimes stun you for half a second, like a charged sword. Gold stuns 1.5 times as often, and netherite twice as often.
 - All metal floors can be electrified now: iron, gold, netherite, raw metal, copper bulbs, and metal blocks of many other mods. Copper still must not be oxidised.
 - Batteries charge Tesla Coils, by touch or through wires. That takes 7 days of power.
 - Batteries don't charge Thor's Hammer directly any more. Let the battery charge a Tesla Coil, and the coil charges the hammer, by touch or through wires.

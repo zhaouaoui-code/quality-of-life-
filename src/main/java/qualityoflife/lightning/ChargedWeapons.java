@@ -27,8 +27,6 @@ public final class ChargedWeapons {
 	public static final int RECOVERY_TICKS = 60;
 	/** How long an electrified floor freezes someone: half a second. */
 	public static final int FREEZE_TICKS = 10;
-	/** How long it lets them go after that. Otherwise nobody would get off it. */
-	public static final int THAW_TICKS = 20;
 	/** The game time from which on someone can be stunned again. */
 	private static final AttachmentType<Long> RECOVERED_AT = AttachmentRegistry.create(QualityOfLife.id("recovered_at"));
 	/** The same for being frozen by a floor. */
@@ -139,13 +137,15 @@ public final class ChargedWeapons {
 	/**
 	 * A short stun by an electrified floor, unless it or a weapon stunned them a moment ago. Weapons don't care about it:
 	 * they still can stun whoever a floor has frozen.
+	 *
+	 * @param pause for how many ticks no floor can freeze them again after that. Otherwise nobody would get off it.
 	 */
-	static void freeze(ServerLevel level, LivingEntity target) {
+	static void freeze(ServerLevel level, LivingEntity target, int pause) {
 		long now = level.getGameTime();
 
 		if (takesCharge(target) && now >= target.getAttachedOrElse(THAWED_AT, 0L)) {
 			stop(target, FREEZE_TICKS);
-			target.setAttached(THAWED_AT, now + FREEZE_TICKS + THAW_TICKS);
+			target.setAttached(THAWED_AT, now + FREEZE_TICKS + pause);
 			ShockArcs.show(level, target, FREEZE_TICKS);
 		}
 	}

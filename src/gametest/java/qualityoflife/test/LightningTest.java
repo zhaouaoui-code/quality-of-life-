@@ -1640,9 +1640,57 @@ public class LightningTest {
 		helper.runAfterDelay(440, () -> {
 			helper.assertTrue(!frozen.isEmpty(), "It was never frozen");
 			helper.assertTrue(frozen.stream().allMatch(time -> Math.abs(time - ChargedWeapons.FREEZE_TICKS) <= 1), "It was frozen for " + frozen);
-			helper.assertTrue(free.stream().skip(1).allMatch(time -> time >= ChargedWeapons.THAW_TICKS - 1), "It was only free for " + free);
+			helper.assertTrue(free.stream().skip(1).allMatch(time -> time >= ElectrifiedFloor.Metal.NORMAL.pause() - 1), "It was only free for " + free);
 			helper.assertTrue(was[1], "The floor should hurt a boss");
 			helper.assertTrue(golem.position().distanceTo(where) < 0.1, "The floor should not push anyone");
+			floors(helper).forEach(ElectrifiedFloor::discard);
+			helper.succeed();
+		});
+	}
+
+	private static void assertRatio(GameTestHelper helper, float found, float expected, float tolerance, String what) {
+		helper.assertTrue(Math.abs(found - expected) <= tolerance, what + " froze " + found + " times as often as copper instead of " + expected);
+	}
+
+	/** Gold one and a half times and netherite twice as often as copper. Three golems stand on each of them, side by side. */
+	@GameTest(maxTicks = 2500)
+	public void betterMetalFreezesMoreOften(GameTestHelper helper) {
+		float normal = ElectrifiedFloor.Metal.NORMAL.averageInterval();
+		assertRatio(helper, normal / ElectrifiedFloor.Metal.GOLD.averageInterval(), 1.5F, 0.02F, "On average gold");
+		assertRatio(helper, normal / ElectrifiedFloor.Metal.NETHERITE.averageInterval(), 2.0F, 0.02F, "On average netherite");
+		helper.assertTrue(ElectrifiedFloor.Metal.of(Blocks.IRON_BLOCK.defaultBlockState()) == ElectrifiedFloor.Metal.NORMAL, "Iron should be like copper");
+		helper.assertTrue(ElectrifiedFloor.Metal.of(Blocks.RAW_GOLD_BLOCK.defaultBlockState()) == ElectrifiedFloor.Metal.GOLD, "Raw gold should be like gold");
+
+		ground(helper, Blocks.STONE);
+		List<Block> metals = List.of(COPPER, Blocks.GOLD_BLOCK, Blocks.NETHERITE_BLOCK);
+		List<Mob> golems = new ArrayList<>();
+		int[] times = new int[metals.size()];
+		boolean[] was = new boolean[9];
+
+		for (int i = 0; i < metals.size(); i++) {
+			fill(helper, metals.get(i), 2 * i, 0, 2 * i + 1, 5);
+
+			for (int z = 0; z < 3; z++) {
+				golems.add(helper.spawnWithNoFreeWill(EntityTypes.IRON_GOLEM, new Vec3(2 * i + 0.8, 1.0, 2 * z + 0.8)));
+			}
+		}
+
+		helper.assertTrue(ElectrifiedFloor.power(helper.getLevel(), List.of(helper.absolutePos(new BlockPos(2, 0, 2))), 3000) == 1, "One patch");
+		assertFloor(helper, 36);
+		helper.onEachTick(() -> {
+			for (int i = 0; i < golems.size(); i++) {
+				Mob golem = golems.get(i);
+				boolean now = ShockEffect.isShocked(golem);
+				times[i / 3] += now && !was[i] ? 1 : 0;
+				was[i] = now;
+				golem.setHealth(golem.getMaxHealth());
+			}
+		});
+		helper.runAfterDelay(2400, () -> {
+			System.out.println("STUNS in 2400 ticks on copper, gold and netherite: " + times[0] + ", " + times[1] + ", " + times[2]);
+			// Chance decides, so this is not exact.
+			assertRatio(helper, (float) times[1] / times[0], 1.5F, 0.45F, "Gold");
+			assertRatio(helper, (float) times[2] / times[0], 2.0F, 0.5F, "Netherite");
 			floors(helper).forEach(ElectrifiedFloor::discard);
 			helper.succeed();
 		});

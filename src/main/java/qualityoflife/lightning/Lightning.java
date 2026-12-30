@@ -104,6 +104,9 @@ public final class Lightning {
 	public static final TagKey<Item> CHARGEABLE = TagKey.create(Registries.ITEM, QualityOfLife.id("chargeable"));
 	/** Blocks that make a floor lightning can run through. */
 	public static final TagKey<Block> ELECTRIFIABLE = TagKey.create(Registries.BLOCK, QualityOfLife.id("electrifiable"));
+	/** Floors that stun more often than others: gold one and a half times, and netherite twice as often. */
+	public static final TagKey<Block> STUNS_MORE_OFTEN = TagKey.create(Registries.BLOCK, QualityOfLife.id("stuns_more_often"));
+	public static final TagKey<Block> STUNS_TWICE_AS_OFTEN = TagKey.create(Registries.BLOCK, QualityOfLife.id("stuns_twice_as_often"));
 	public static final ResourceKey<DamageType> FLOOR_DAMAGE = ResourceKey.create(Registries.DAMAGE_TYPE, QualityOfLife.id("electrified_floor"));
 	public static final ResourceKey<DamageType> HAMMER_DAMAGE = ResourceKey.create(Registries.DAMAGE_TYPE, QualityOfLife.id("thors_hammer"));
 	public static final ResourceKey<DamageType> SLAM_DAMAGE = ResourceKey.create(Registries.DAMAGE_TYPE, QualityOfLife.id("ground_slam"));

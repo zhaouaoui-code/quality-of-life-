@@ -26,6 +26,7 @@ import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -41,8 +42,6 @@ public class ElectrifiedFloor extends Entity {
 	public static final int PULSE_TICKS = 10;
 	/** A little more than a berry bush, which hurts just as often. */
 	private static final float DAMAGE = 1.5F;
-	/** How often a hit also freezes someone. */
-	private static final float FREEZE_CHANCE = 0.3F;
 	/** With every pulse. */
 	private static final int SPARKS = 2;
 	/** Twice a second would be too much of it. */
@@ -346,8 +345,12 @@ public class ElectrifiedFloor extends Entity {
 
 		for (LivingEntity entity : level.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(0.0, 0.1, 0.0), this::isStoodOnBy)) {
 			// Like a berry bush it tries that all the time, so that nobody can jump over it between two pulses. Who was just hurt is safe for half a second.
-			if (entity.hurtServer(level, lightning, DAMAGE) && entity.isAlive() && this.random.nextFloat() < FREEZE_CHANCE) {
-				ChargedWeapons.freeze(level, entity);
+			if (entity.hurtServer(level, lightning, DAMAGE) && entity.isAlive()) {
+				Metal metal = Metal.of(level.getBlockState(entity.getOnPos()));
+
+				if (this.random.nextFloat() < metal.chance) {
+					ChargedWeapons.freeze(level, entity, metal.pause);
+				}
 			}
 		}
 	}
@@ -484,6 +487,39 @@ public class ElectrifiedFloor extends Entity {
 			reached = spread(reached, west, north, x - 1, z);
 			reached = spread(reached, west, north, x, z + 1);
 			return spread(reached, west, north, x, z - 1);
+		}
+	}
+
+	/** The better the metal, the more often it freezes someone who stays on it. */
+	public enum Metal {
+		NORMAL(0.3F, 20),
+		/** One and a half times as often. */
+		GOLD(0.39F, 10),
+		/** Twice as often. */
+		NETHERITE(0.6F, 10);
+
+		/** How many of the hits freeze someone who can be frozen. */
+		private final float chance;
+		/** For how many ticks they can't be frozen again after that. */
+		private final int pause;
+
+		Metal(float chance, int pause) {
+			this.chance = chance;
+			this.pause = pause;
+		}
+
+		public static Metal of(BlockState state) {
+			return state.is(Lightning.STUNS_TWICE_AS_OFTEN) ? NETHERITE : state.is(Lightning.STUNS_MORE_OFTEN) ? GOLD : NORMAL;
+		}
+
+		public int pause() {
+			return this.pause;
+		}
+
+		/** From one time to the next, on average and in ticks. Hits in the pause are lost, and after that each has its chance. */
+		public float averageInterval() {
+			int lost = (ChargedWeapons.FREEZE_TICKS + this.pause) / PULSE_TICKS - 1;
+			return PULSE_TICKS * (lost + 1.0F / this.chance);
 		}
 	}
 }

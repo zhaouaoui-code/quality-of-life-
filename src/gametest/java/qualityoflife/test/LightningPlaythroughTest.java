@@ -179,6 +179,7 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		step("what being stunned looks like", this::filmBeingStunned);
 		step("mobs on an electrified floor", this::walkMobsOverFloor);
 		step("a mob that stays on an electrified floor", this::walkMobToDeath);
+		step("copper, gold and netherite floors", this::compareMetals);
 		step("building the machine", this::buildMachine);
 		step("throwing the ball at the rod", this::throwBallAtRod);
 		step("the charged coil", this::filmCoil);
@@ -1094,6 +1095,44 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		System.out.println("PLAYTHROUGH measured: a mob that stayed on the floor was frozen for " + frozen[0] + " ticks and moved " + moved[0] + " blocks meanwhile");
 		check(onServer(level -> all(level, Zombie.class).isEmpty()), "It survived");
 		check(moved[0] < 0.1, "It moved " + moved[0] + " blocks while it was frozen");
+	}
+
+	/** One husk on each, which can neither walk nor die. Above its head stands how many times it was stunned. */
+	private void compareMetals() {
+		arena();
+		List<String> metals = List.of("copper", "gold", "netherite");
+
+		for (int i = 0; i < metals.size(); i++) {
+			command("fill %d %d 1 %d %d 4 %s_block".formatted(1 - 2 * i, FLOOR - 1, 2 - 2 * i, FLOOR - 1, metals.get(i)));
+		}
+
+		fly(0.0, FLOOR + 0.6, -1.3, 17.0F);
+		server(level -> {
+			for (int i = 0; i < metals.size(); i++) {
+				Zombie husk = spawn(level, EntityTypes.HUSK, new Vec3(2.0 - 2 * i, FLOOR, 2.6), 180.0F);
+				husk.removeFreeWill();
+				husk.setCustomNameVisible(true);
+			}
+
+			ElectrifiedFloor.power(level, List.of(new BlockPos(0, FLOOR - 1, 3)), 1000);
+		});
+		context.waitTicks(3);
+		int[] times = new int[metals.size()];
+		boolean[] was = new boolean[metals.size()];
+		film("metals-on-floor", 200, 1, level -> {
+			for (Zombie husk : all(level, Zombie.class)) {
+				int i = (int) Math.round((2.0 - husk.getX()) / 2.0);
+				boolean now = ShockEffect.isShocked(husk);
+				times[i] += now && !was[i] ? 1 : 0;
+				was[i] = now;
+				husk.setHealth(husk.getMaxHealth());
+				husk.setCustomName(Component.literal(metals.get(i) + ": " + times[i]).withStyle(now ? ChatFormatting.AQUA : ChatFormatting.WHITE));
+			}
+
+			return false;
+		});
+		System.out.println("PLAYTHROUGH measured: in ten seconds copper, gold and netherite stunned " + times[0] + ", " + times[1] + " and " + times[2] + " times");
+		check(times[0] + times[1] + times[2] > 0, "Nobody was stunned");
 	}
 
 	// The hammer

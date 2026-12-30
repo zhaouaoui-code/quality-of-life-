@@ -196,8 +196,11 @@ Lightning that hits a lightning rod runs through copper wire, one block per tick
 - Batteries and tesla coils lose their charge when they are broken, so they can't be carried around with it.
 - **Electrified floor:** up to 6×6 blocks of any metal: iron, gold, netherite, raw metal, unoxidised copper (block, cut, chiseled, grate
   or bulb, waxed too), and blocks like steel or bronze from other mods. Twice a second it hurts everyone on it by 1.5, a little more than a berry bush,
-  and now and then a hit also stuns them like a charged weapon, but only for half a second. After that they can move for at least a second. It never slows anyone down.
-  A strike without a battery lasts 30 seconds. The list is the `quality_of_life:electrifiable` block tag.
+  and now and then a hit also stuns them like a charged weapon, but only for half a second. It never slows anyone down.
+  Gold does that 1.5 times and netherite twice as often as the other metals: on average every 1.8 and 1.3 seconds instead of every 2.7.
+  After a stun you can always move for at least a second, or half a second on gold and netherite.
+  A strike without a battery lasts 30 seconds. The lists are the block tags `quality_of_life:electrifiable`,
+  `quality_of_life:stuns_more_often` and `quality_of_life:stuns_twice_as_often`.
 - **Lever:** between two wires, it lets lightning through only while it is on.
 - **Resistor:** a copper wire, redstone and a gold nugget in any order. Electricity runs straight through it, and redstone comes in from
   the other two sides. It turns by itself to fit what is connected. Each new redstone signal opens or closes it.
