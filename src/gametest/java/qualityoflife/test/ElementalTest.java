@@ -370,7 +370,7 @@ public class ElementalTest {
 		floor(helper, Blocks.STONE);
 		ServerPlayer player = player(helper, new Vec3(3.5, 2.0, 1.8));
 		Mob near = dummy(helper, EntityTypes.HUSK, new Vec3(4.9, 2.0, 3.5));
-		Mob far = dummy(helper, EntityTypes.HUSK, new Vec3(7.9, 2.0, 3.5));
+		Mob far = dummy(helper, EntityTypes.HUSK, new Vec3(7.4, 2.0, 3.5));
 		Wolf wolf = dummy(helper, EntityTypes.WOLF, new Vec3(3.5, 2.0, 4.8));
 		wolf.tame(player);
 		dropGrazeBall(helper, player, 3.5, 3.5);
