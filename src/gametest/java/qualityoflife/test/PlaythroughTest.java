@@ -71,6 +71,7 @@ import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.EnchantmentInstance;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -1074,19 +1075,31 @@ public class PlaythroughTest implements FabricClientGameTest {
 
 	/** Where no player is, the game does not know who stands where. Nothing may grow into those who stay behind. */
 	private void leaveGrowingPlant() {
-		for (SaplingerType type : List.of(SaplingerType.OAK, SaplingerType.SPRUCE, SaplingerType.CRIMSON)) {
+		for (SaplingerType type : List.of(SaplingerType.OAK, SaplingerType.JUNGLE, SaplingerType.DARK_OAK, SaplingerType.CHERRY, SaplingerType.CRIMSON)) {
 			meetSaplinger(type, ground(type));
-			server(level -> {
-				for (BlockPos pos : BlockPos.betweenClosed(-1, 0, -1, 2, 2, 2)) {
-					spawn(level, EntityTypes.CHICKEN, new Vec3(pos.getX() + 0.5, FLOOR + 4 + 4 * pos.getY(), pos.getZ() + 0.5), 0.0F).setNoAi(true);
+			// Where the branches will be, in another chunk than the trunk.
+			int count = onServer(level -> {
+				int chickens = 0;
+
+				for (BlockPos pos : BlockPos.betweenClosed(-6, 2, -6, -1, 12, -1)) {
+					spawn(level, EntityTypes.CHICKEN, new Vec3(2 * pos.getX() + 0.5, FLOOR + 2 * pos.getY(), 2 * pos.getZ() + 0.5), 0.0F).setNoAi(true);
+					chickens++;
 				}
+
+				return chickens;
 			});
 			context.waitTicks(3);
 			use();
 			check(treatsLeft() == 2, type + " did not take the treat");
 			context.waitTicks(4);
 			fly(1500.0, FLOOR + 20.0, 1500.0, 0.0F);
-			context.waitTicks(200);
+
+			for (int i = 0; i < 5; i++) {
+				System.out.println("PLAYTHROUGH measured: " + type + " alone, animals loaded at the trunk and at the branches: "
+						+ onServer(level -> level.areEntitiesLoaded(ChunkPos.pack(0, 0)) + " " + level.areEntitiesLoaded(ChunkPos.pack(-1, -1))));
+				context.waitTicks(40);
+			}
+
 			fly(0.5, FLOOR + 8.0, -24.0, 0.0F);
 			context.waitTicks(20);
 
@@ -1095,7 +1108,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 				server(level -> {
 					List<Chicken> chickens = all(level, Chicken.class);
 					long inside = chickens.stream().filter(Entity::isInWall).count();
-					check(chickens.size() == 48 && inside == 0, inside + " of " + chickens.size() + " chickens are inside " + type);
+					check(chickens.size() == count && inside == 0, inside + " of " + chickens.size() + " chickens are inside " + type);
 					check(chickens.stream().allMatch(chicken -> chicken.getHealth() == chicken.getMaxHealth()), type + " hurts the chickens");
 				});
 			}

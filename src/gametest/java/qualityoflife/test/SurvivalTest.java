@@ -553,7 +553,10 @@ public class SurvivalTest implements FabricClientGameTest {
 		context.waitTicks(10);
 
 		for (int i = 0; i < 2; i++) {
-			server(level -> spawn(level, EntityTypes.ZOMBIE, Vec3.atBottomCenterOf(line[1])).setTarget(player()));
+			server(level -> {
+				near(level, ObsidianShuriken.class).forEach(Entity::discard);
+				spawn(level, EntityTypes.ZOMBIE, Vec3.atBottomCenterOf(line[1])).setTarget(player());
+			});
 			int ticks = 0;
 			List<String> fight = new ArrayList<>();
 			this.flights.clear();
@@ -598,7 +601,7 @@ public class SurvivalTest implements FabricClientGameTest {
 	}
 
 	private List<Zombie> zombies(ServerLevel level) {
-		return near(level, Zombie.class).stream().filter(Entity::isAlive).sorted(Comparator.comparingDouble(zombie -> zombie.distanceToSqr(player()))).toList();
+		return near(level, Zombie.class).stream().filter(zombie -> zombie.isAlive() && zombie.distanceTo(player()) < 40.0F).sorted(Comparator.comparingDouble(zombie -> zombie.distanceToSqr(player()))).toList();
 	}
 
 	/** The body or, behind a ledge, the head. A little higher than that, because a shuriken drops as it flies. */
