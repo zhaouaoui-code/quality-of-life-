@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Name | Armors, Mushrooms, and Conveniences |
-| Summary | Thor's Hammer, lightning power, ore gremlins, mushroom creatures, walking saplings that turn into giant trees, obsidian shuriken, throwable dynamite, villagers in buckets, and armor alloys. |
+| Summary | Thor's Hammer, lightning power, ore gremlins, mushroom creatures, walking saplings that turn into giant trees, obsidian shuriken, dynamite and fire TNT, villagers in buckets, and armor alloys. |
 | Project type | Mod |
 | Loader | Fabric |
 | Game version | 26.3 |
@@ -75,11 +75,13 @@ They drop up to 2 of their material: copper, iron and gold ones drop raw ore, an
 - **Shuriken Pouch** (a bundle surrounded by 8 iron nuggets): holds 16 shuriken and throws them. Enchant it with
   **Power, Punch and Flame** at a table or an anvil, and the shuriken thrown from it hit harder, push and burn.
 
-### Dynamite
+### Dynamite and Fire TNT
 
-- Craft 1 TNT into **4 sticks of Dynamite**. Right-click throws one, twice a second, and it explodes where it lands.
-- One stick breaks about 10 blocks of stone or 40 blocks of dirt, and everything it breaks drops. Items that already lie around survive the blast.
-- Mobs and players only take half the damage of a normal explosion that size. Dispensers can throw it too.
+- Craft 1 TNT into **4 sticks of Dynamite**. Right-click throws one, twice a second, and it explodes where it lands. Dispensers can throw it too.
+- The blast is small, good for mining: about 4 or 5 blocks of stone per stick, and more of softer blocks. Everything it breaks drops, and items that already lie around survive.
+- **Fire TNT** (1 TNT with 4 blaze powder around it) and **Soul Fire TNT** (1 TNT with 4 soul sand around it) leave patches of fire around the crater.
+- Craft 1 of them into **4 sticks of Fire Dynamite** or **Soul Fire Dynamite**, which leave smaller patches.
+- Careful: the fire spreads to wood and leaves, and burns items that lie in it. The soul fire hurts more, but does not spread and goes out by itself.
 
 ### Lightning power
 
@@ -160,6 +162,8 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 ## Changelog for 1.5.0
 
 - New: Dynamite. Craft 1 TNT into 4 sticks and throw them. They explode where they land and break blocks.
+- New: Fire TNT and Soul Fire TNT, crafted with 4 blaze powder or 4 soul sand. They leave patches of fire behind.
+- New: Fire Dynamite and Soul Fire Dynamite, 4 sticks from 1 of these.
 
 ## Changelog for 1.4.3
 

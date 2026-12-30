@@ -154,6 +154,44 @@ public class DynamiteTest {
 		helper.succeed();
 	}
 
+	/** Otherwise players could throw it at the protected spawn, and quickly leave the server. */
+	@GameTest
+	public void doesNotExplodeWithoutItsThrower(GameTestHelper helper) {
+		ground(helper, Blocks.DIRT);
+		int before = count(helper, Blocks.DIRT);
+		ServerLevel level = helper.getLevel();
+		ServerPlayer player = player(helper, GameType.SURVIVAL, ItemStack.EMPTY);
+		ThrownDynamite dynamite = new ThrownDynamite(level, player, new ItemStack(Dynamite.DYNAMITE));
+		dynamite.setPos(helper.absoluteVec(new Vec3(3.5, 5.5, 3.5)));
+		dynamite.shoot(0.0, -1.0, 0.0, 0.8F, 0.0F);
+		level.addFreshEntity(dynamite);
+		level.getServer().getPlayerList().remove(player);
+
+		for (int i = 0; i < 60 && !dynamite.isRemoved(); i++) {
+			dynamite.tick();
+		}
+
+		List<ItemEntity> items = all(helper, ItemEntity.class);
+		helper.assertTrue(count(helper, Blocks.DIRT) == before, "It exploded");
+		helper.assertTrue(items.size() == 1 && items.getFirst().getItem().is(Dynamite.DYNAMITE), "It should lie there: " + items);
+		items.forEach(ItemEntity::discard);
+		helper.succeed();
+	}
+
+	/** A carpet does not protect the floor under it. */
+	@GameTest
+	public void breaksWhatIsUnderCarpets(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		int before = count(helper, Blocks.STONE);
+		BlockPos.betweenClosed(2, 3, 2, 4, 3, 4).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.MOSS_CARPET));
+		land(helper, null, new Vec3(3.5, 5.5, 3.5), DOWN);
+		int broken = before - count(helper, Blocks.STONE);
+		System.out.println("DYNAMITE on a carpet broke " + broken + " stone");
+		helper.assertTrue(broken >= 1, "It broke nothing under the carpet");
+		all(helper, ItemEntity.class).forEach(ItemEntity::discard);
+		helper.succeed();
+	}
+
 	/** Like every explosion, it lights TNT, which then belongs to whoever threw it. */
 	@GameTest
 	public void lightsTnt(GameTestHelper helper) {

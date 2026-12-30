@@ -42,11 +42,11 @@ public class FireTntTest {
 	private static final BlockPos PLACE = new BlockPos(3, 1, 3);
 	private static final Map<FireTntBlock, Block> FIRES = Map.of(Dynamite.FIRE_TNT, Blocks.FIRE, Dynamite.SOUL_FIRE_TNT, Dynamite.FADING_SOUL_FIRE);
 
-	/** A closed room, or the blast would reach the other tests. */
+	/** A closed room, or the blast would reach the other tests. Not of obsidian, because the fire would make it a portal to the Nether. */
 	private static void room(GameTestHelper helper) {
 		BlockPos.betweenClosed(0, 0, 0, 7, 7, 7).forEach(pos -> {
 			boolean wall = pos.getX() % 7 == 0 || pos.getY() % 7 == 0 || pos.getZ() % 7 == 0;
-			helper.setBlock(pos.immutable(), wall ? Blocks.OBSIDIAN : Blocks.AIR);
+			helper.setBlock(pos.immutable(), wall ? Blocks.BEDROCK : Blocks.AIR);
 		});
 	}
 

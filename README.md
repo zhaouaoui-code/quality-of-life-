@@ -177,14 +177,19 @@ and run away when they are hurt. Their eyes shine in the dark, and each gives of
   and throws them on right-click. **Power, Punch and Flame** from an enchanting table or a book work on the shuriken thrown
   from it, by the same amounts as on a bow.
 
-### Dynamite
+### Dynamite and fire TNT
 
 - 1 TNT makes **4 sticks of dynamite**. Right-click throws one, up to twice a second, and it explodes where it lands. Dispensers can throw it too.
-- The blast has a power of 2.5, while TNT has 4. One stick breaks about 10 blocks of stone or 40 blocks of dirt.
-  It reaches less far than TNT, but four sticks together break more than the TNT they are made of. Everything it breaks drops, and items that already lie around survive it.
-- Mobs and players take half the damage of a normal explosion that size: 6 to 8 hearts from a direct hit without armor, and more on Hard. That includes whoever threw it.
-- On servers, players can't blow up what they are not allowed to break, such as the protected spawn.
-- It follows the rules for TNT: under water it breaks nothing, and if the game rule `tnt_explodes` is off, it can't be thrown. Nobody can throw it in adventure mode.
+- The blast is small. It has a power of 1.25, while TNT has 4, but blocks resist it only half as much. One stick breaks about 4 or 5 blocks of stone,
+  and more of softer blocks. Everything it breaks drops, and items that already lie around survive it.
+- A direct hit takes up to 9 hearts without armor on Normal. That includes whoever threw it.
+- **Fire TNT** is 1 TNT with 4 blaze powder around it, and **Soul Fire TNT** is 1 TNT with 4 soul sand around it. The normal recipe for TNT with 4 blaze powder
+  or soul sand instead of the sand works too. They work like TNT in every way, and leave patches of fire up to 6 blocks around.
+- 1 of them makes **4 sticks of Fire Dynamite** or **Soul Fire Dynamite**, which leave a few smaller patches.
+- The fire is normal fire: it goes out on stone and dirt, but spreads to wood, leaves and other things that burn. It also burns items that lie in it.
+  Soul fire hurts twice as much, does not spread, and goes out after 15 to 25 seconds, on any ground.
+- On servers, players can't blow up or burn with thrown sticks what they are not allowed to break, such as the protected spawn. TNT and dispensers are not checked, like in the normal game.
+- All of them follow the rules for TNT: under water they break nothing, and if the game rule `tnt_explodes` is off, they can't be lit or thrown. Nobody can throw dynamite in adventure mode.
 
 ### Lightning
 

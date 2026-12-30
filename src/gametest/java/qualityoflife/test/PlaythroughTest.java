@@ -2508,7 +2508,9 @@ public class PlaythroughTest implements FabricClientGameTest {
 		context.waitTicks(20);
 		int thrown = 16 - treatsLeft();
 		int gone = before - blocksLeft();
-		int dropped = onServer(level -> all(level, ItemEntity.class).stream().mapToInt(item -> item.getItem().getCount()).sum());
+		// The blast can throw some of them to the player.
+		int dropped = onServer(level -> all(level, ItemEntity.class).stream().mapToInt(item -> item.getItem().getCount()).sum()
+				+ player().getInventory().getNonEquipmentItems().stream().filter(stack -> !stack.is(Dynamite.DYNAMITE)).mapToInt(ItemStack::getCount).sum());
 		System.out.println("PLAYTHROUGH measured: " + thrown + " sticks of dynamite broke " + gone + " blocks of stone, and " + dropped + " items lie around");
 		check(thrown >= 9 && thrown <= 12, thrown + " were thrown");
 		check(gone > 2 * thrown, "They only broke " + gone + " blocks");

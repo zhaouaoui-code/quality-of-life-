@@ -40,6 +40,8 @@ public class ThrownDynamite extends ThrowableItemProjectile {
 	private static final double FUSE = 0.33;
 	/** From the block it hit, which would shield those around it. */
 	private static final double DISTANCE = 0.1;
+	/** Blocks weaker than this, like ladders and carpets, hardly shield what is behind them. */
+	private static final float SHIELDING = 0.5F;
 
 	private static final ExplosionDamageCalculator DAMAGE = new ExplosionDamageCalculator() {
 		/** Nobody can blow up the spawn of a server, or anything else they are not allowed to break. */
@@ -92,7 +94,8 @@ public class ThrownDynamite extends ThrowableItemProjectile {
 	public void tick() {
 		super.tick();
 
-		if (level().isClientSide() && !isRemoved()) {
+		// Not right in front of the eyes of whoever threw it.
+		if (level().isClientSide() && !isRemoved() && this.tickCount > 2) {
 			Vec3 tip = new Vec3(0.0, FUSE, 0.0).xRot(-this.tickCount * SPIN * Mth.DEG_TO_RAD).yRot(getYRot() * Mth.DEG_TO_RAD)
 					.add(this.xo, this.yo + getBbHeight() / 2.0, this.zo);
 			level().addParticle(ParticleTypes.SMOKE, tip.x, tip.y, tip.z, 0.0, 0.02, 0.0);
@@ -111,7 +114,8 @@ public class ThrownDynamite extends ThrowableItemProjectile {
 			Vec3 spot = hit instanceof BlockHitResult block ? inFrontOf(level, block) : hit.getLocation();
 			discard();
 
-			if (level.getGameRules().get(GameRules.TNT_EXPLODES)) {
+			// Without the thrower, who may have left the server, nobody knows what it may break.
+			if (level.getGameRules().get(GameRules.TNT_EXPLODES) && (this.owner == null || getOwner() != null)) {
 				level.explode(this, Explosion.getDefaultDamageSource(level, this), DAMAGE, spot, POWER, false, Level.ExplosionInteraction.TNT);
 				flames().scatter(level, spot, REACH, PATCHES, getOwner());
 			} else {
@@ -124,9 +128,11 @@ public class ThrownDynamite extends ThrowableItemProjectile {
 	private static Vec3 inFrontOf(ServerLevel level, BlockHitResult hit) {
 		Direction side = hit.getDirection();
 		BlockPos pos = hit.getBlockPos();
+		BlockPos next = pos.relative(side);
 		Vec3 spot = hit.getLocation().relative(side, DISTANCE);
 
-		if (BlockPos.containing(spot).equals(pos) && level.getBlockState(pos.relative(side)).getCollisionShape(level, pos.relative(side)).isEmpty()) {
+		if (BlockPos.containing(spot).equals(pos) && level.getBlockState(pos).getBlock().getExplosionResistance() >= SHIELDING
+				&& level.getBlockState(next).getCollisionShape(level, next).isEmpty() && level.getFluidState(next).isEmpty()) {
 			Direction.Axis axis = side.getAxis();
 			return spot.with(axis, Vec3.atCenterOf(pos).relative(side, 0.5 + DISTANCE).get(axis));
 		}
