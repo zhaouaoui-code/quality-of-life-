@@ -63,13 +63,14 @@ public final class HammerKey {
 			InteractionHand hand = ThorsHammerItem.findHammer(player);
 			boolean charged = hand != null && ThorsHammerItem.slamsIn(player.getItemInHand(hand)) > 0;
 
-			BlockPos coil = hand == null || charged ? null : findCoil(client);
+			// A server with an older version doesn't know about this. There it is the key for the chat, as it always was.
+			BlockPos coil = hand == null || charged || !ClientPlayNetworking.canSend(CoilRequest.TYPE) ? null : findCoil(client);
 
 			if (hand == null || !charged && coil == null && pause == 0) {
 				return;
 			}
 
-			if (coil != null && ClientPlayNetworking.canSend(CoilRequest.TYPE)) {
+			if (coil != null) {
 				ClientPlayNetworking.send(new CoilRequest(coil));
 			}
 

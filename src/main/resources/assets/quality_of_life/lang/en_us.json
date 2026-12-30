@@ -116,7 +116,7 @@
   "block.quality_of_life.thors_hammer.worn_out": "The hammer is too worn out to be thrown. A block of iron repairs it in an anvil.",
   "entity.quality_of_life.thors_hammer": "Thor's Hammer",
   "entity.quality_of_life.ground_slam": "Lightning",
-  "key.quality_of_life.ground_slam": "Slam the Ground / Charge at a Coil (Thor's Hammer)",
+  "key.quality_of_life.ground_slam": "Thor's Hammer: Slam / Charge",
   "death.attack.quality_of_life.thors_hammer": "%1$s was hammered by %2$s",
   "death.attack.quality_of_life.thors_hammer.item": "%1$s was hammered by %2$s using %3$s",
   "death.attack.quality_of_life.ground_slam": "%1$s was struck down by %2$s",

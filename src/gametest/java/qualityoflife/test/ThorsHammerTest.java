@@ -916,6 +916,11 @@ public class ThorsHammerTest {
 		player.setItemInHand(InteractionHand.OFF_HAND, hammer(0));
 		helper.assertTrue(TeslaCoilBlock.chargeHammer(player, coil) && ThorsHammerItem.slamsIn(player.getOffhandItem()) == 2, "It should work with the other hand");
 		helper.assertBlockProperty(PLACE, TeslaCoilBlock.LIT, false);
+		strike(helper, PLACE);
+		player.setItemInHand(InteractionHand.MAIN_HAND, enchanted);
+		player.setItemInHand(InteractionHand.OFF_HAND, hammer(0));
+		helper.assertTrue(TeslaCoilBlock.chargeHammer(player, coil) && ThorsHammerItem.slamsIn(player.getOffhandItem()) == 2, "The other hammer should get it if this one is enchanted");
+		helper.assertBlockProperty(PLACE, TeslaCoilBlock.LIT, false);
 		helper.succeed();
 	}
 

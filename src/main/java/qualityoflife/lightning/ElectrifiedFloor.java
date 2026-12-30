@@ -492,11 +492,12 @@ public class ElectrifiedFloor extends Entity {
 
 	/** The better the metal, the more often it freezes someone who stays on it. */
 	public enum Metal {
-		NORMAL(0.3F, 20),
+		/** Every two seconds on average. */
+		NORMAL(0.5F, 20),
 		/** One and a half times as often. */
-		GOLD(0.39F, 10),
-		/** Twice as often. */
-		NETHERITE(0.6F, 10);
+		GOLD(0.6F, 10),
+		/** Twice as often: every second hit does it, and in between there always is half a second to get away. */
+		NETHERITE(1.0F, 10);
 
 		/** How many of the hits freeze someone who can be frozen. */
 		private final float chance;

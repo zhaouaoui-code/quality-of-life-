@@ -82,6 +82,12 @@ public class TeslaCoilBlock extends BaseEntityBlock {
 			return false;
 		}
 
+		// As with a click, the hammer in the other hand gets it if this one can't have it.
+		if (hand == InteractionHand.MAIN_HAND && player.getOffhandItem().is(Lightning.THORS_HAMMER.asItem())
+				&& findProblem(player.getMainHandItem(), level.getBlockState(pos)) != null && findProblem(player.getOffhandItem(), level.getBlockState(pos)) == null) {
+			hand = InteractionHand.OFF_HAND;
+		}
+
 		// For everyone else it is a click on the coil. Mods that protect land can refuse it, and so does a stun.
 		Vec3 from = Vec3.atCenterOf(pos);
 

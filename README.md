@@ -197,7 +197,7 @@ Lightning that hits a lightning rod runs through copper wire, one block per tick
 - **Electrified floor:** up to 6×6 blocks of any metal: iron, gold, netherite, raw metal, unoxidised copper (block, cut, chiseled, grate
   or bulb, waxed too), and blocks like steel or bronze from other mods. Twice a second it hurts everyone on it by 1.5, a little more than a berry bush,
   and now and then a hit also stuns them like a charged weapon, but only for half a second. It never slows anyone down.
-  Gold does that 1.5 times and netherite twice as often as the other metals: on average every 1.8 and 1.3 seconds instead of every 2.7.
+  Gold does that 1.5 times and netherite twice as often as the other metals: on average every 1.3 seconds and every second instead of every 2 seconds.
   After a stun you can always move for at least a second, or half a second on gold and netherite.
   A strike without a battery lasts 30 seconds. The lists are the block tags `quality_of_life:electrifiable`,
   `quality_of_life:stuns_more_often` and `quality_of_life:stuns_twice_as_often`.

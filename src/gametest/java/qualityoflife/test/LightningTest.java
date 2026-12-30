@@ -1656,6 +1656,7 @@ public class LightningTest {
 	@GameTest(maxTicks = 2500)
 	public void betterMetalFreezesMoreOften(GameTestHelper helper) {
 		float normal = ElectrifiedFloor.Metal.NORMAL.averageInterval();
+		helper.assertTrue(normal == 40.0F, "Copper should freeze every two seconds, not every " + normal + " ticks");
 		assertRatio(helper, normal / ElectrifiedFloor.Metal.GOLD.averageInterval(), 1.5F, 0.02F, "On average gold");
 		assertRatio(helper, normal / ElectrifiedFloor.Metal.NETHERITE.averageInterval(), 2.0F, 0.02F, "On average netherite");
 		helper.assertTrue(ElectrifiedFloor.Metal.of(Blocks.IRON_BLOCK.defaultBlockState()) == ElectrifiedFloor.Metal.NORMAL, "Iron should be like copper");
@@ -1689,8 +1690,8 @@ public class LightningTest {
 		helper.runAfterDelay(2400, () -> {
 			System.out.println("STUNS in 2400 ticks on copper, gold and netherite: " + times[0] + ", " + times[1] + ", " + times[2]);
 			// Chance decides, so this is not exact.
-			assertRatio(helper, (float) times[1] / times[0], 1.5F, 0.45F, "Gold");
-			assertRatio(helper, (float) times[2] / times[0], 2.0F, 0.5F, "Netherite");
+			assertRatio(helper, (float) times[1] / times[0], 1.5F, 0.3F, "Gold");
+			assertRatio(helper, (float) times[2] / times[0], 2.0F, 0.3F, "Netherite");
 			floors(helper).forEach(ElectrifiedFloor::discard);
 			helper.succeed();
 		});

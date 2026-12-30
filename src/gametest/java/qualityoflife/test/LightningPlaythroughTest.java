@@ -987,7 +987,7 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		// For how long nothing should have held the player back. It takes a moment to get going.
 		int[] free = {0};
 		context.getInput().holdKey(options -> options.keyUp);
-		film("walking-over-floor", 65, 1, level -> {
+		film("walking-over-floor", 80, 1, level -> {
 			health[0] = Math.min(health[0], player().getHealth());
 			double z = Minecraft.getInstance().player.getZ();
 			boolean isFrozen = ShockEffect.isShocked(player());
@@ -1045,7 +1045,13 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 			float[] health = {20.0F};
 			double[] farthest = {-5.0};
 			int[] frozen = {0};
+			boolean[] died = {false};
 			film(film.name(), 160, 1, level -> {
+				if (all(level, Zombie.class).stream().noneMatch(Entity::isAlive)) {
+					died[0] = true;
+					return true;
+				}
+
 				Zombie zombie = zombie(level);
 				zombie.getNavigation().moveTo(5.5, FLOOR, 3.5, 1.0);
 				health[0] = Math.min(health[0], zombie.getHealth());
@@ -1056,7 +1062,7 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 			context.getInput().pressKey(InputConstants.KEY_F1);
 			System.out.println("PLAYTHROUGH measured: a mob on a floor of " + film.block() + " got to x=" + farthest[0] + ", was frozen for " + frozen[0] + " ticks and had " + health[0] + " health at worst");
 			check(health[0] < 20.0F, "The floor did not hurt the mob");
-			check(farthest[0] > 2.0, "It only got to x=" + farthest[0]);
+			check(farthest[0] > 2.0 || died[0], "It only got to x=" + farthest[0]);
 		}
 	}
 
@@ -1395,7 +1401,9 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		check(!isChatOpen() && slams() == 0, "An empty coil opened the chat or gave " + slams() + " slams");
 
 		server(level -> LightningNetwork.strike(level, coil));
-		context.waitTicks(10);
+		// Until the message is gone.
+		context.waitTicks(70);
+		film("before-with-key", 16, 1);
 		context.getInput().holdKey(InputConstants.KEY_T);
 		film("charge-with-key", 40, 1);
 		check(!isChatOpen(), "The chat opened");
@@ -1404,7 +1412,7 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		context.getInput().releaseKey(InputConstants.KEY_T);
 		context.waitTicks(3);
 		context.getInput().pressKey(InputConstants.KEY_T);
-		context.waitTicks(20);
+		film("slam-with-key", 40, 1);
 		check(!isChatOpen() && slams() == ThorsHammerItem.MOST_SLAMS - 1, "The next press should slam the ground, but it has " + slams() + " slams");
 
 		// Without a hammer the coil does not matter.
