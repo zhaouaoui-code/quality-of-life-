@@ -356,6 +356,12 @@ public class GremlinPlaythroughTest implements FabricClientGameTest {
 		return level.getEntitiesOfClass(Gremlin.class, new AABB(player().blockPosition()).inflate(64.0));
 	}
 
+	/** All around the player but those of geodes, which have a limit of their own. */
+	private List<String> others() {
+		return near(here()).stream().filter(gremlin -> gremlin.ore != GremlinType.AMETHYST).map(gremlin -> gremlin.ore + " at " + gremlin.blockPosition().toShortString()
+				+ ", " + (int) gremlin.distanceTo(player()) + " blocks away, sky light " + here().getBrightness(LightLayer.SKY, gremlin.blockPosition())).toList();
+	}
+
 	/** Takes a picture of one that appeared by itself. */
 	private void photographWild(Gremlin gremlin, String name) {
 		server(level -> gremlin.setNoAi(true));
@@ -605,7 +611,7 @@ public class GremlinPlaythroughTest implements FabricClientGameTest {
 		int first = 0;
 
 		// One try every 800 ticks.
-		while (first < 8000 && onServer(level -> near(here()).isEmpty())) {
+		while (first < 8000 && onServer(level -> others().isEmpty())) {
 			context.waitTicks(20);
 			first += 20;
 		}
@@ -617,7 +623,7 @@ public class GremlinPlaythroughTest implements FabricClientGameTest {
 				GremlinSpawner.spawnNear(here(), player().blockPosition());
 			}
 
-			check(near(here()).size() == 3, near(here()).size() + " gremlins at a time");
+			check(others().size() == 3, "At a time there are " + others());
 			// Those that someone keeps don't stop the others from coming.
 			near(here()).forEach(Gremlin::setPersistenceRequired);
 
@@ -625,7 +631,7 @@ public class GremlinPlaythroughTest implements FabricClientGameTest {
 				GremlinSpawner.spawnNear(here(), player().blockPosition());
 			}
 
-			check(near(here()).size() == 6, near(here()).size() + " gremlins with three that someone keeps");
+			check(others().size() == 6, "With three that someone keeps there are " + others());
 			near(here()).forEach(Entity::discard);
 		});
 	}
