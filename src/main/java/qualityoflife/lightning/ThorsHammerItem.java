@@ -47,12 +47,13 @@ public class ThorsHammerItem extends BlockItem {
 	}
 
 	/**
-	 * Whether a click right after a throw should not go to the other hand, where it could place a torch. A shield can
-	 * always be raised. Only the client asks, because it chooses the hand, and the server must not refuse what the
-	 * client already did.
+	 * Whether a click right after a throw should not go to the other hand, where it could place a torch: neither while
+	 * the hammer is away, nor when it is back and still rests. A shield can always be raised. Only the client asks,
+	 * because it chooses the hand, and the server must not refuse what the client already did.
 	 */
 	private static boolean waitsToThrow(Player player, Level level, InteractionHand hand) {
-		return level.isClientSide() && hand == InteractionHand.OFF_HAND && player.getMainHandItem().isEmpty()
+		ItemStack main = player.getMainHandItem();
+		return level.isClientSide() && hand == InteractionHand.OFF_HAND && (main.isEmpty() || main.getItem() instanceof ThorsHammerItem)
 				&& !player.getOffhandItem().has(DataComponents.BLOCKS_ATTACKS) && rests(player);
 	}
 

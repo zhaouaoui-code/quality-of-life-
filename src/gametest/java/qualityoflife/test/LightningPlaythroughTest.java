@@ -1095,9 +1095,11 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 			context.waitTicks(5);
 			context.getInput().pressKey(options -> options.keyUse);
 			boolean[] flew = {false};
+			int[] back = {0};
 			film(first ? "hammer-throw" : "hammer-throw-from-behind", 45, 2, level -> {
 				flew[0] |= !all(level, ThrownHammer.class).isEmpty();
-				return flew[0] && all(level, ThrownHammer.class).isEmpty();
+				// Clients see it a little later, and then it still flies into the hand.
+				return flew[0] && all(level, ThrownHammer.class).isEmpty() && ++back[0] > 7;
 			});
 			context.waitTicks(3);
 			photographWithHud(first ? "hammer-is-back" : "hammer-is-back-from-behind");
