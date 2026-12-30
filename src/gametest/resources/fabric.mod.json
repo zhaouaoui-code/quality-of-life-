@@ -6,6 +6,7 @@
 	"environment": "*",
 	"entrypoints": {
 		"fabric-gametest": [
+			"qualityoflife.test.DynamiteTest",
 			"qualityoflife.test.GremlinTest",
 			"qualityoflife.test.HoglinRepellentTest",
 			"qualityoflife.test.LagTest",

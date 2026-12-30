@@ -60,6 +60,8 @@ import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
 import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.inventory.EnchantmentMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
@@ -86,6 +88,8 @@ import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import qualityoflife.dynamite.Dynamite;
+import qualityoflife.dynamite.ThrownDynamite;
 import qualityoflife.metallurgy.Metallurgy;
 import qualityoflife.mushroom.MushroomType;
 import qualityoflife.mushroom.Mushling;
@@ -167,6 +171,10 @@ public class PlaythroughTest implements FabricClientGameTest {
 
 			if (isPart("obsidian")) {
 				obsidianSteps();
+			}
+
+			if (isPart("dynamite")) {
+				dynamiteSteps();
 			}
 		}
 
@@ -304,6 +312,18 @@ public class PlaythroughTest implements FabricClientGameTest {
 		step("flame on a pouch", this::flamePouch);
 		step("filming an enchanted pouch", this::filmEnchantedPouch);
 		step("obsidian pictures", this::photographObsidianItems);
+	}
+
+	private void dynamiteSteps() {
+		step("making dynamite", this::craftDynamite);
+		step("dynamite in the hand", this::photographDynamite);
+		step("dynamite in slow motion", this::filmDynamiteFlight);
+		step("dynamite from the side", this::filmDynamiteFromSide);
+		step("throwing dynamite at a hill", this::throwDynamiteAtHill);
+		step("mining with dynamite", this::mineWithDynamite);
+		step("dynamite against mobs", this::throwDynamiteAtMobs);
+		step("dynamite beside a shield", this::throwDynamiteBesideShield);
+		step("dynamite in other game modes", this::throwDynamiteInOtherModes);
 	}
 
 	private void step(String name, Step step) {
@@ -2316,6 +2336,203 @@ public class PlaythroughTest implements FabricClientGameTest {
 			}
 		});
 		photograph("obsidian-tools-held");
+	}
+
+	// Dynamite
+
+	private void craftDynamite() {
+		arena(Blocks.GRASS_BLOCK);
+		command("setblock 0 " + FLOOR + " 2 crafting_table");
+		placePlayer(0.5, 0.0, 0.0F, 30.0F);
+		hold(ItemStack.EMPTY);
+		use();
+		context.waitTicks(5);
+		check(onServer(level -> player().containerMenu instanceof CraftingMenu), "The table did not open");
+		server(level -> player().containerMenu.getSlot(5).set(new ItemStack(Items.TNT)));
+		context.waitTicks(5);
+		context.takeScreenshot(TestScreenshotOptions.of("crafting-dynamite").disableCounterPrefix());
+		ItemStack made = onServer(level -> player().containerMenu.getSlot(0).getItem().copy());
+		check(made.is(Dynamite.DYNAMITE) && made.getCount() == 4, "The table offers " + made);
+		server(level -> player().containerMenu.clicked(0, 0, ContainerInput.QUICK_MOVE, player()));
+		context.waitTicks(3);
+		check(onServer(level -> player().getInventory().countItem(Dynamite.DYNAMITE)) == 4 && onServer(level -> player().containerMenu.getSlot(5).getItem().isEmpty()), "Four sticks should cost one TNT");
+		server(level -> player().closeContainer());
+		context.waitTicks(5);
+	}
+
+	private void photographDynamite() {
+		arena(Blocks.GRASS_BLOCK);
+		placePlayer(0.5, 0.0, 0.0F, 5.0F);
+		hold(new ItemStack(Dynamite.DYNAMITE, 16));
+		context.waitTicks(20);
+		photographWithHud("holding-dynamite");
+		server(level -> {
+			ArmorStand stand = spawn(level, EntityTypes.ARMOR_STAND, new Vec3(1.2, FLOOR, 2.4), 180.0F);
+			stand.setShowArms(true);
+			stand.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Dynamite.DYNAMITE));
+			ItemFrame frame = new ItemFrame(level, new BlockPos(-1, FLOOR + 1, 3), Direction.NORTH);
+			level.setBlockAndUpdate(new BlockPos(-1, FLOOR + 1, 4), Blocks.SPRUCE_PLANKS.defaultBlockState());
+			frame.setItem(new ItemStack(Dynamite.DYNAMITE));
+			level.addFreshEntity(frame);
+			ItemEntity lying = new ItemEntity(level, 0.3, FLOOR, 2.6, new ItemStack(Dynamite.DYNAMITE, 4), 0.0, 0.0, 0.0);
+			lying.setNeverPickUp();
+			level.addFreshEntity(lying);
+		});
+		photograph("dynamite-held-framed-and-lying");
+	}
+
+	private ThrownDynamite launch(ServerLevel level, Vec3 from, Vec3 way, float speed) {
+		ThrownDynamite dynamite = new ThrownDynamite(level, player(), new ItemStack(Dynamite.DYNAMITE));
+		dynamite.setPos(from);
+		dynamite.shoot(way.x, way.y, way.z, speed, 0.0F);
+		level.addFreshEntity(dynamite);
+		return dynamite;
+	}
+
+	/** Close up, so that the burning fuse can be seen. */
+	private void filmDynamiteFlight() {
+		arena(Blocks.GRASS_BLOCK);
+		placePlayer(0.5, 0.0, 0.0F, -5.0F);
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		server(level -> launch(level, new Vec3(3.2, FLOOR + 1.5, 2.6), new Vec3(-1.0, 0.75, 0.0), 0.36F));
+		film("dynamite-in-slow-motion", 20, 4);
+		context.getInput().pressKey(InputConstants.KEY_F1);
+	}
+
+	/** Flies past and tears a hole into a wall of dirt on stone. */
+	private void filmDynamiteFromSide() {
+		arena(Blocks.GRASS_BLOCK);
+		command("fill -9 " + FLOOR + " 3 -4 " + (FLOOR + 5) + " 9 dirt");
+		command("fill -9 " + FLOOR + " 3 -4 " + (FLOOR + 1) + " 9 stone");
+		fly(-0.5, FLOOR + 1.2, -4.0, 8.0F);
+		int before = onServer(level -> count(level, state -> state.is(Blocks.DIRT) || state.is(Blocks.STONE)));
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		server(level -> launch(level, new Vec3(6.5, FLOOR + 1.6, 5.5), new Vec3(-1.0, 0.25, 0.0), 1.2F));
+		film("dynamite-from-the-side", 40, 2);
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		int gone = before - onServer(level -> count(level, state -> state.is(Blocks.DIRT) || state.is(Blocks.STONE)));
+		System.out.println("PLAYTHROUGH measured: one stick of dynamite broke " + gone + " blocks of a wall of dirt and stone");
+		check(gone >= 5 && gone <= 80, "It broke " + gone + " blocks");
+		check(onServer(level -> all(level, ThrownDynamite.class).isEmpty()), "It is still there");
+	}
+
+	private void throwDynamiteAtHill() {
+		arena(Blocks.GRASS_BLOCK);
+
+		for (int i = 0; i < 5; i++) {
+			command("fill -8 " + (FLOOR + i) + " " + (9 + i) + " 8 " + (FLOOR + i) + " 15 grass_block");
+			command("fill -8 " + (FLOOR + i) + " " + (10 + i) + " 8 " + (FLOOR + i) + " 15 dirt");
+		}
+
+		placePlayer(0.5, 0.0, 0.0F, -2.0F);
+		hold(new ItemStack(Dynamite.DYNAMITE, 16));
+		context.waitTicks(10);
+		int before = onServer(level -> count(level, state -> !state.isAir()));
+		context.getInput().pressKey(options -> options.keyUse);
+		film("dynamite-through-your-eyes", 45, 1);
+		int gone = before - onServer(level -> count(level, state -> !state.isAir()));
+		System.out.println("PLAYTHROUGH measured: one stick of dynamite broke " + gone + " blocks of a hill");
+		check(treatsLeft() == 15, "One should be thrown, but there are " + treatsLeft());
+		check(gone > 10, "It only broke " + gone + " blocks");
+
+		// Holding the button throws two in a second.
+		context.getInput().holdKeyFor(options -> options.keyUse, 38);
+		check(treatsLeft() == 11, "Threw the wrong number: " + treatsLeft() + " left");
+		context.waitTicks(30);
+		photograph("dynamite-hill-afterwards");
+	}
+
+	/** A wall of stone with ores in it. Everything that breaks drops, and the next stick leaves it alone. */
+	private void mineWithDynamite() {
+		arena(Blocks.STONE);
+		command("fill -7 " + FLOOR + " 8 7 " + (FLOOR + 6) + " 15 stone");
+		List<Block> ores = List.of(Blocks.IRON_ORE, Blocks.COAL_ORE, Blocks.DIAMOND_ORE, Blocks.GOLD_ORE);
+
+		for (int i = 0; i < 40; i++) {
+			command("setblock " + (i * 7 % 9 - 4) + " " + (FLOOR + i * 5 % 5) + " " + (8 + i * 3 % 5) + " " + BuiltInRegistries.BLOCK.getKey(ores.get(i % 4)));
+		}
+
+		placePlayer(0.5, -1.0, 0.0F, -3.0F);
+		hold(new ItemStack(Dynamite.DYNAMITE, 16));
+		context.waitTicks(10);
+		int before = onServer(level -> count(level, state -> !state.isAir()));
+		context.getInput().holdKey(options -> options.keyUse);
+		film("dynamite-mining", 110, 1);
+		context.getInput().releaseKey(options -> options.keyUse);
+		context.waitTicks(20);
+		int thrown = 16 - treatsLeft();
+		int gone = before - onServer(level -> count(level, state -> !state.isAir()));
+		int dropped = onServer(level -> all(level, ItemEntity.class).stream().mapToInt(item -> item.getItem().getCount()).sum() + player().getInventory().countItem(Items.COBBLESTONE));
+		System.out.println("PLAYTHROUGH measured: " + thrown + " sticks of dynamite broke " + gone + " blocks of stone, and " + dropped + " items lie around");
+		check(thrown >= 9 && thrown <= 12, thrown + " were thrown");
+		check(gone > 3 * thrown, "They only broke " + gone + " blocks");
+		check(dropped >= gone, "Some drops are gone");
+		photograph("dynamite-mine-afterwards");
+	}
+
+	private void throwDynamiteAtMobs() {
+		arena(Blocks.GRASS_BLOCK);
+		placePlayer(0.5, -2.0, 0.0F, 0.0F);
+		server(level -> {
+			for (int i = 0; i < 3; i++) {
+				Zombie husk = spawn(level, EntityTypes.HUSK, new Vec3(0.5 + (i - 1) * 1.8, FLOOR, 6.5 + (i == 1 ? 0.0 : 1.2)), 180.0F);
+				husk.setNoAi(false);
+				husk.removeFreeWill();
+			}
+		});
+		hold(new ItemStack(Dynamite.DYNAMITE, 4));
+		context.waitTicks(10);
+		context.getInput().lookAt(0.0F, -1.0F);
+		context.waitTicks(2);
+		context.getInput().pressKey(options -> options.keyUse);
+		film("dynamite-hits-mobs", 40, 1);
+		List<Float> left = onServer(level -> all(level, Zombie.class).stream().map(Zombie::getHealth).toList());
+		System.out.println("PLAYTHROUGH measured: three husks have " + left + " health left after one stick of dynamite");
+		check(left.size() == 3 && left.stream().allMatch(health -> health > 0.0F && health < 20.0F), "They have " + left);
+		check(onServer(level -> player().getHealth()) == 20.0F, "It should not reach the thrower");
+	}
+
+	private void throwDynamiteBesideShield() {
+		arena(Blocks.GRASS_BLOCK);
+		placePlayer(0.5, -10.0, 0.0F, -10.0F);
+		hold(new ItemStack(Dynamite.DYNAMITE, 16));
+		server(level -> player().setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.SHIELD)));
+		context.waitTicks(10);
+		context.getInput().holdKey(options -> options.keyUse);
+
+		for (int i = 0; i < 30; i++) {
+			context.waitTick();
+			check(!onServer(level -> player().isUsingItem()), "The shield went up after " + i + " ticks");
+		}
+
+		context.getInput().releaseKey(options -> options.keyUse);
+		server(level -> player().setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY));
+		check(treatsLeft() <= 13 && treatsLeft() >= 12, treatsLeft() + " are left");
+		context.waitTicks(30);
+	}
+
+	private void throwDynamiteInOtherModes() {
+		arena(Blocks.GRASS_BLOCK);
+		placePlayer(0.5, -10.0, 0.0F, -10.0F);
+		hold(new ItemStack(Dynamite.DYNAMITE, 3));
+		context.waitTicks(10);
+		server(level -> player().setGameMode(GameType.ADVENTURE));
+		context.waitTicks(3);
+		use();
+		check(treatsLeft() == 3 && onServer(level -> all(level, ThrownDynamite.class).isEmpty()), "It was thrown in adventure mode");
+		server(level -> player().setGameMode(GameType.SURVIVAL));
+		command("gamerule tnt_explodes false");
+		context.waitTicks(3);
+		use();
+		context.waitTicks(3);
+		photographWithHud("dynamite-switched-off");
+		check(treatsLeft() == 3 && onServer(level -> all(level, ThrownDynamite.class).isEmpty()), "It was thrown although explosives are off");
+		command("gamerule tnt_explodes true");
+		server(level -> player().setGameMode(GameType.CREATIVE));
+		context.waitTicks(3);
+		use();
+		check(treatsLeft() == 3 && onServer(level -> all(level, ThrownDynamite.class).size()) == 1, "Creative throws should be free");
+		waitUntil(level -> all(level, ThrownDynamite.class).isEmpty(), 100, "It never landed");
 	}
 
 	// Armor, on a real player

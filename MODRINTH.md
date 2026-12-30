@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Name | Armors, Mushrooms, and Conveniences |
-| Summary | Thor's Hammer, lightning power, ore gremlins, mushroom creatures, walking saplings that turn into giant trees, obsidian shuriken, villagers in buckets, and armor alloys. |
+| Summary | Thor's Hammer, lightning power, ore gremlins, mushroom creatures, walking saplings that turn into giant trees, obsidian shuriken, throwable dynamite, villagers in buckets, and armor alloys. |
 | Project type | Mod |
 | Loader | Fabric |
 | Game version | 26.3 |
@@ -11,8 +11,8 @@
 | Categories | Equipment, Mobs, Adventure |
 | License | MIT |
 | Icon | `src/main/resources/assets/quality_of_life/icon.png` |
-| Version | 1.4.3, release |
-| File | `build/libs/armors-mushrooms-and-conveniences-1.4.3.jar` (not the `-sources` jar) |
+| Version | 1.5.0, release |
+| File | `build/libs/armors-mushrooms-and-conveniences-1.5.0.jar` (not the `-sources` jar) |
 | Dependencies | Fabric API (required) |
 
 ## Description
@@ -74,6 +74,12 @@ They drop up to 2 of their material: copper, iron and gold ones drop raw ore, an
   and stays there until you pick it up, but 1 in 4 breaks on impact. If everyone goes far away or leaves the server, it is gone.
 - **Shuriken Pouch** (a bundle surrounded by 8 iron nuggets): holds 16 shuriken and throws them. Enchant it with
   **Power, Punch and Flame** at a table or an anvil, and the shuriken thrown from it hit harder, push and burn.
+
+### Dynamite
+
+- Craft 1 TNT into **4 sticks of Dynamite**. Right-click throws one, twice a second, and it explodes where it lands.
+- Four sticks break about as many blocks as the TNT, and everything they break drops. Items that already lie around survive the blast.
+- Mobs and players only take half the damage of a normal explosion that size. Dispensers can throw it too.
 
 ### Lightning power
 
@@ -150,6 +156,10 @@ every armor trim works on it. Chainmail
 and leather cannot take alloys.
 
 Requires Fabric API. In multiplayer, the server and every player need the mod.
+
+## Changelog for 1.5.0
+
+- New: Dynamite. Craft 1 TNT into 4 sticks and throw them. They explode where they land and break blocks.
 
 ## Changelog for 1.4.3
 

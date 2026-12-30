@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
 import net.minecraft.client.renderer.entity.EntityRenderers;
 
 import qualityoflife.client.lightning.LightningClient;
+import qualityoflife.dynamite.Dynamite;
 import qualityoflife.gremlin.Gremlins;
 import qualityoflife.mushroom.Mushrooms;
 import qualityoflife.obsidian.Obsidian;
@@ -16,6 +17,7 @@ public final class QualityOfLifeClient implements ClientModInitializer {
 		ModelLayerRegistry.registerModelLayer(MushlingModel.LAYER, MushlingModel::createLayer);
 		Mushrooms.MUSHLINGS.values().forEach(type ->
 				EntityRenderers.register(type, MushlingRenderer::new));
+		EntityRenderers.register(Dynamite.THROWN_DYNAMITE, ThrownDynamiteRenderer::new);
 		EntityRenderers.register(Obsidian.THROWN_SHURIKEN, ObsidianShurikenRenderer::new);
 		Gremlins.TYPES.forEach((type, entity) -> {
 			ModelLayerRegistry.registerModelLayer(GremlinModel.layer(type), () -> GremlinModel.createLayer(type));

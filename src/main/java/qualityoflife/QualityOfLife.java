@@ -1,9 +1,19 @@
 package qualityoflife;
 
+import java.util.function.Predicate;
+
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.Event;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 
+import qualityoflife.dynamite.Dynamite;
 import qualityoflife.gremlin.Gremlins;
 import qualityoflife.lightning.Lightning;
 import qualityoflife.metallurgy.Metallurgy;
@@ -18,6 +28,7 @@ public final class QualityOfLife implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		Dynamite.initialize();
 		Lightning.initialize();
 		Gremlins.initialize();
 		Metallurgy.initialize();
@@ -31,6 +42,20 @@ public final class QualityOfLife implements ModInitializer {
 	public static <T> void registerLast(Event<T> event, T listener) {
 		event.addPhaseOrdering(Event.DEFAULT_PHASE, LAST);
 		event.register(LAST, listener);
+	}
+
+	/**
+	 * Between two throws the click would go to the other hand, raising a shield or placing a torch. Only the client refuses
+	 * it, because it chooses the hand, and the server must not refuse what the client already did.
+	 */
+	public static void keepOtherHandDown(Predicate<ItemStack> isThrown) {
+		UseBlockCallback.EVENT.register((player, level, hand, hit) -> waitsToThrow(isThrown, player, level, hand) ? InteractionResult.FAIL : InteractionResult.PASS);
+		UseItemCallback.EVENT.register((player, level, hand) -> waitsToThrow(isThrown, player, level, hand) ? InteractionResult.FAIL : InteractionResult.PASS);
+	}
+
+	private static boolean waitsToThrow(Predicate<ItemStack> isThrown, Player player, Level level, InteractionHand hand) {
+		ItemStack main = player.getMainHandItem();
+		return level.isClientSide() && hand == InteractionHand.OFF_HAND && isThrown.test(main) && player.getCooldowns().isOnCooldown(main);
 	}
 
 	public static Identifier id(String path) {

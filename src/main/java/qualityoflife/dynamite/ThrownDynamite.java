@@ -1,0 +1,92 @@
+package qualityoflife.dynamite;
+
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrowableItemProjectile;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Explosion;
+import net.minecraft.world.level.ExplosionDamageCalculator;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+
+/** Explodes where it lands. */
+public class ThrownDynamite extends ThrowableItemProjectile {
+	/** TNT has 4. Four of these break about as many blocks as the TNT they are made of. */
+	private static final float POWER = 2.5F;
+	private static final double WEIGHT = 0.05;
+	/** So far from the block it hit that the block does not shield those around it. */
+	private static final double ABOVE_GROUND = 0.1;
+
+	private static final ExplosionDamageCalculator DAMAGE = new ExplosionDamageCalculator() {
+		/** The next stick should not destroy what the one before has mined. */
+		@Override
+		public boolean shouldDamageEntity(Explosion explosion, Entity entity) {
+			return !(entity instanceof ItemEntity) && super.shouldDamageEntity(explosion, entity);
+		}
+
+		/** It is made for blocks. Otherwise a single throw would kill almost everyone. */
+		@Override
+		public float getEntityDamageAmount(Explosion explosion, Entity entity, float exposure) {
+			return super.getEntityDamageAmount(explosion, entity, exposure) * 0.5F;
+		}
+	};
+
+	public ThrownDynamite(EntityType<? extends ThrownDynamite> type, Level level) {
+		super(type, level);
+	}
+
+	public ThrownDynamite(Level level, LivingEntity owner, ItemStack stack) {
+		super(Dynamite.THROWN_DYNAMITE, owner, level, stack);
+	}
+
+	public ThrownDynamite(Level level, double x, double y, double z, ItemStack stack) {
+		super(Dynamite.THROWN_DYNAMITE, x, y, z, level, stack);
+	}
+
+	@Override
+	protected Item getDefaultItem() {
+		return Dynamite.DYNAMITE;
+	}
+
+	@Override
+	protected double getDefaultGravity() {
+		return WEIGHT;
+	}
+
+	@Override
+	public void tick() {
+		super.tick();
+
+		if (level().isClientSide() && !isRemoved()) {
+			level().addParticle(ParticleTypes.SMOKE, getX(), getY(0.5), getZ(), 0.0, 0.02, 0.0);
+
+			if (this.tickCount % 2 == 0) {
+				level().addParticle(ParticleTypes.SMALL_FLAME, getX(), getY(0.5), getZ(), 0.0, 0.0, 0.0);
+			}
+		}
+	}
+
+	@Override
+	protected void onHit(HitResult hit) {
+		super.onHit(hit);
+
+		if (level() instanceof ServerLevel level && !isRemoved()) {
+			Vec3 spot = hit instanceof BlockHitResult block ? hit.getLocation().add(block.getDirection().getUnitVec3().scale(ABOVE_GROUND)) : hit.getLocation();
+			discard();
+
+			if (level.getGameRules().get(GameRules.TNT_EXPLODES)) {
+				level.explode(this, Explosion.getDefaultDamageSource(level, this), DAMAGE, spot, POWER, false, Level.ExplosionInteraction.TNT);
+			} else {
+				level.addFreshEntity(new ItemEntity(level, spot.x, spot.y, spot.z, getItem().copy()));
+			}
+		}
+	}
+}

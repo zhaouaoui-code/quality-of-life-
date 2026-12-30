@@ -177,6 +177,14 @@ and run away when they are hurt. Their eyes shine in the dark, and each gives of
   and throws them on right-click. **Power, Punch and Flame** from an enchanting table or a book work on the shuriken thrown
   from it, by the same amounts as on a bow.
 
+### Dynamite
+
+- 1 TNT makes **4 sticks of dynamite**. Right-click throws one, up to twice a second, and it explodes where it lands. Dispensers can throw it too.
+- The blast has a power of 2.5, while TNT has 4. On stone, four sticks break about as many blocks as one TNT in a hole.
+  Everything it breaks drops, and items that already lie around survive it.
+- Mobs and players take half the damage of a normal explosion that size: about 6 hearts from a direct hit without armor.
+- It follows the rules for TNT: under water it breaks nothing, and if the game rule `tnt_explodes` is off, it can't be thrown. Nobody can throw it in adventure mode.
+
 ### Lightning
 
 Lightning that hits a lightning rod runs through copper wire, one block per tick, and charges what it reaches.
