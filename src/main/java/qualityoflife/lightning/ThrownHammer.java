@@ -18,6 +18,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -69,6 +70,7 @@ public class ThrownHammer extends AbstractArrow {
 
 	private static final double RETURN_SPEED = 1.2;
 	private static final double MOST_RETURN_SPEED = 3.0;
+	private static final double CATCH_REACH = 0.6;
 	/** Its owner did not walk that far, and it could be somewhere that is not loaded any more. */
 	private static final double TOO_FAR = 64.0;
 
@@ -87,6 +89,8 @@ public class ThrownHammer extends AbstractArrow {
 	private int flightTicks;
 	private int seekTicks;
 	private int returnTicks;
+	/** Whether it flies right into the hand of its owner in this tick. */
+	private boolean arrives;
 	/** Where its head points. */
 	private Vec3 heading = Vec3.ZERO;
 	private Vec3 oldHeading = Vec3.ZERO;
@@ -175,7 +179,9 @@ public class ThrownHammer extends AbstractArrow {
 		this.oldHeading = this.heading;
 
 		if (isReturning() || !isInGround()) {
-			this.heading = getDeltaMovement().normalize();
+			if (getDeltaMovement().lengthSqr() > 1.0E-4) {
+				this.heading = getDeltaMovement().normalize();
+			}
 
 			if (isNew) {
 				this.oldHeading = this.heading;
@@ -234,15 +240,17 @@ public class ThrownHammer extends AbstractArrow {
 			Vec3 way = owner.getEyePosition().subtract(0.0, 0.4, 0.0).subtract(position());
 			double speed = Math.min(RETURN_SPEED + this.returnTicks * 0.06, MOST_RETURN_SPEED);
 
-			if (way.length() <= speed + 0.5 && owner instanceof ServerPlayer player) {
-				player.take(this, 1);
+			if ((this.arrives || way.length() <= CATCH_REACH) && owner instanceof ServerPlayer player) {
 				giveTo(player);
+				level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 0.3F, 1.0F);
 				return;
 			}
 
+			// Clients see everything a little later. It is only caught one tick after it got here, or it would vanish on its way.
+			this.arrives = way.length() <= speed;
 			// It turns around in a curve, but in the end it flies straight to its owner, however fast they move.
 			double turn = Math.min(0.25 + this.returnTicks * 0.08, 1.0);
-			setDeltaMovement(getDeltaMovement().lerp(way.normalize().scale(speed), turn));
+			setDeltaMovement(this.arrives ? way : getDeltaMovement().lerp(way.normalize().scale(speed), turn));
 			this.returnTicks++;
 		} else if (target != null && !isInGround()) {
 			setDeltaMovement(target.getBoundingBox().getCenter().subtract(position()).normalize().scale(SEEK_SPEED));
