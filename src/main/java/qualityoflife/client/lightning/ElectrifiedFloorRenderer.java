@@ -68,7 +68,8 @@ public class ElectrifiedFloorRenderer extends EntityRenderer<ElectrifiedFloor, E
 		state.mirrored = (look & 0x40) != 0;
 		state.turned = (look & 0x80) != 0;
 		float fading = (floor.tickCount % ElectrifiedFloor.PULSE_TICKS + partialTick) / ElectrifiedFloor.PULSE_TICKS;
-		state.color = ARGB.white(1.0F - 0.55F * fading - 0.1F * Arcs.noise(look, 1));
+		// More than 1 would make it invisible.
+		state.color = ARGB.white(0.9F - 0.45F * fading + 0.1F * Arcs.noise(look, 1));
 	}
 
 	private static long bit(int x, int z) {

@@ -550,6 +550,8 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		context.waitTicks(45);
 		check(!blockAt(COIL_POS).getValue(TeslaCoilBlock.LIT) && charge() == BatteryBlockEntity.STRIKE, "A battery that is off charged the coil");
 
+		// The strike set the ground around the rod on fire.
+		command("fill -15 " + FLOOR + " -15 15 " + (FLOOR + 3) + " 15 air replace fire");
 		fly(-0.5, FLOOR + 3.0, -4.5, 35.0F);
 		context.waitTicks(10);
 		context.getInput().pressKey(InputConstants.KEY_F1);
