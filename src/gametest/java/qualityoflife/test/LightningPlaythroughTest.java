@@ -1265,7 +1265,13 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		build(Lightning.TESLA_COIL, coil);
 		List<BlockPos> wires = List.of(battery.west(), coil.east(), coil.west(), hammer.east());
 		wires.forEach(wire -> build(Lightning.COPPER_WIRE, wire));
-		build(Lightning.THORS_HAMMER, hammer);
+		stand(hammer.north(2));
+		hold(hammer(0));
+		context.getInput().holdKey(options -> options.keyShift);
+		context.waitTicks(3);
+		clickOn(Vec3.atBottomCenterOf(hammer));
+		context.getInput().releaseKey(options -> options.keyShift);
+		check(blockAt(hammer).is(Lightning.THORS_HAMMER) && !holdsHammer(), "It was not put down");
 		fly(0.5, FLOOR + 1.5, -3.6, 30.0F);
 		context.waitTicks(10);
 		context.getInput().pressKey(InputConstants.KEY_F1);

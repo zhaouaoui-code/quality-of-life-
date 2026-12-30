@@ -1,5 +1,6 @@
 package qualityoflife.test;
 
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
@@ -331,7 +332,7 @@ public class GremlinTest {
 	}
 
 	/** Else ancient cities would never be quiet. */
-	@GameTest(maxTicks = 60)
+	@GameTest(maxTicks = 4000)
 	public void sculkDoesNotHearGremlins(GameTestHelper helper) {
 		floor(helper, Blocks.STONE);
 		// Wool around it, so that it doesn't hear the other tests.
@@ -347,14 +348,23 @@ public class GremlinTest {
 		ChunkPos middle = ChunkPos.containing(helper.absolutePos(sensor));
 		List<ChunkPos> chunks = ChunkPos.rangeClosed(middle, 1).toList();
 		chunks.forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), true));
-		Gremlin gremlin = spawn(helper, GremlinType.DIAMOND, new BlockPos(3, 2, 5));
-		helper.startSequence().thenIdle(5).thenExecute(() -> gremlin.gameEvent(GameEvent.STEP)).thenExecuteFor(20, () -> {
+		var pig = helper.spawnWithNoFreeWill(EntityTypes.PIG, new BlockPos(3, 2, 5));
+		List<Gremlin> gremlins = new ArrayList<>();
+		// These chunks may take longer to load than the test takes, so the pig goes on until it is heard.
+		helper.startSequence().thenWaitUntil(() -> {
+			boolean heard = SculkSensorBlock.getPhase(helper.getBlockState(sensor)) == SculkSensorPhase.ACTIVE;
+
+			if (!heard) {
+				pig.gameEvent(GameEvent.STEP);
+			}
+
+			helper.assertTrue(heard, "The sensor hears nobody");
+		}).thenExecute(pig::discard).thenWaitUntil(() -> {
+			helper.assertTrue(SculkSensorBlock.getPhase(helper.getBlockState(sensor)) == SculkSensorPhase.INACTIVE, "The sensor does not calm down");
+		}).thenExecute(() -> gremlins.add(spawn(helper, GremlinType.DIAMOND, new BlockPos(3, 2, 5)))).thenExecuteFor(40, () -> {
+			gremlins.getFirst().gameEvent(GameEvent.STEP);
 			helper.assertTrue(SculkSensorBlock.getPhase(helper.getBlockState(sensor)) == SculkSensorPhase.INACTIVE, "The sensor heard a gremlin");
 		}).thenExecute(() -> {
-			gremlin.discard();
-			var pig = helper.spawnWithNoFreeWill(EntityTypes.PIG, new BlockPos(3, 2, 5));
-			pig.gameEvent(GameEvent.STEP);
-		}).thenWaitUntil(() -> helper.assertTrue(SculkSensorBlock.getPhase(helper.getBlockState(sensor)) == SculkSensorPhase.ACTIVE, "The sensor hears nobody")).thenExecute(() -> {
 			chunks.forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), false));
 		}).thenSucceed();
 	}
