@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "quality_of_life:block/thors_hammer"
+    },
+    "facing=east": {
+      "model": "quality_of_life:block/thors_hammer",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "quality_of_life:block/thors_hammer",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "quality_of_life:block/thors_hammer",
+      "y": 270
+    }
+  }
+}

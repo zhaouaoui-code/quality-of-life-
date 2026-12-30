@@ -82,7 +82,7 @@ public class LightningBall extends ThrowableItemProjectile {
 
 	private static boolean takesLightning(ServerLevel level, BlockPos pos) {
 		BlockState state = level.getBlockState(pos);
-		return state.is(Lightning.TESLA_COIL) || state.is(Lightning.BATTERY) || state.is(Lightning.COPPER_WIRE);
+		return state.is(Lightning.TESLA_COIL) || state.is(Lightning.BATTERY) || state.is(Lightning.THORS_HAMMER) || state.is(Lightning.COPPER_WIRE);
 	}
 
 	private static @Nullable BlockPos findRod(ServerLevel level, Vec3 landed) {

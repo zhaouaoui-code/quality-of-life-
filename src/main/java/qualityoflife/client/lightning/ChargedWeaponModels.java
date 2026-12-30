@@ -44,6 +44,8 @@ public final class ChargedWeaponModels {
 			weapons.put(Identifier.withDefaultNamespace(metal + "_spear"), new Overlay(arcs("spear"), arcs("spear_in_hand")));
 		}
 
+		weapons.put(QualityOfLife.id("thors_hammer"), new Overlay(arcs("hammer"), arcs("hammer_3d"), true));
+
 		ModelLoadingPlugin.register(context -> context.modifyItemModelOnLoad().register(ModelModifier.WRAP_PHASE, (item, loaded) -> {
 			Overlay overlay = weapons.get(loaded.itemId());
 			return overlay == null ? item : new ClientItem(new Unbaked(item.model(), overlay), item.properties(), item.registrySwapper());
@@ -54,8 +56,15 @@ public final class ChargedWeaponModels {
 		return new CuboidItemModelWrapper.Unbaked(QualityOfLife.id("item/lightning/" + shape), Optional.empty(), List.of());
 	}
 
-	/** Spears have a small picture for slots, and a long one for hands. */
-	private record Overlay(ItemModel.Unbaked flat, ItemModel.Unbaked inHand) {
+	/**
+	 * Spears have a small picture for slots, and a long one for hands.
+	 *
+	 * @param solid whether only slots show the flat picture, because everywhere else the weapon is a model with depth
+	 */
+	private record Overlay(ItemModel.Unbaked flat, ItemModel.Unbaked inHand, boolean solid) {
+		Overlay(ItemModel.Unbaked flat, ItemModel.Unbaked inHand) {
+			this(flat, inHand, false);
+		}
 	}
 
 	private static class Unbaked extends WrapperUnbakedItemModel {
@@ -75,11 +84,11 @@ public final class ChargedWeaponModels {
 
 		@Override
 		public ItemModel bake(ItemModel.BakingContext context, Matrix4fc transformation) {
-			return new Baked(super.bake(context, transformation), this.overlay.flat.bake(context, transformation), this.overlay.inHand.bake(context, transformation));
+			return new Baked(super.bake(context, transformation), this.overlay.flat.bake(context, transformation), this.overlay.inHand.bake(context, transformation), this.overlay.solid);
 		}
 	}
 
-	private record Baked(ItemModel weapon, ItemModel flat, ItemModel inHand) implements ItemModel {
+	private record Baked(ItemModel weapon, ItemModel flat, ItemModel inHand, boolean solid) implements ItemModel {
 		@Override
 		public void update(ItemStackRenderState state, ItemStack stack, ItemModelResolver resolver, ItemDisplayContext display,
 				@Nullable ClientLevel level, @Nullable ItemOwner owner, int seed) {
@@ -96,7 +105,8 @@ public final class ChargedWeaponModels {
 		/** The same choice as in the item models of the vanilla spears. */
 		private ItemModel arcs(ItemDisplayContext display) {
 			return switch (display) {
-				case GUI, GROUND, FIXED, ON_SHELF -> this.flat;
+				case GUI -> this.flat;
+				case GROUND, FIXED, ON_SHELF -> this.solid ? this.inHand : this.flat;
 				default -> this.inHand;
 			};
 		}

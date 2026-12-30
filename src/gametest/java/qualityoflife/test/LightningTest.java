@@ -158,7 +158,6 @@ public class LightningTest {
 		for (ItemStack battery : List.of(craft(helper, 3, 3, gold, copper, gold, copper, Items.HOPPER, copper, gold, copper, gold),
 				craft(helper, 3, 3, copper, gold, copper, gold, Items.HOPPER, gold, copper, gold, copper))) {
 			helper.assertTrue(battery.is(Lightning.BATTERY.asItem()) && battery.getCount() == 1, "Gave " + battery);
-			helper.assertFalse(battery.has(Lightning.BATTERY_CHARGE), "A new battery is empty");
 		}
 
 		helper.assertTrue(craft(helper, 3, 3, gold, copper, gold, copper, Items.CHEST, copper, gold, copper, gold).isEmpty(), "Without a hopper");
@@ -1248,9 +1247,9 @@ public class LightningTest {
 		});
 	}
 
-	/** Broken in survival and in creative mode, and placed again. */
+	/** Batteries and coils can't be carried around with their charge, in survival or in creative mode. */
 	@GameTest
-	public void batteryKeepsItsChargeWhenMoved(GameTestHelper helper) {
+	public void chargeIsLostWhenMoved(GameTestHelper helper) {
 		ground(helper, Blocks.STONE);
 		BlockPos pos = new BlockPos(3, 1, 3);
 
@@ -1259,32 +1258,34 @@ public class LightningTest {
 			player.setGameMode(mode);
 			player.snapTo(helper.absoluteVec(new Vec3(1.5, 1.0, 1.5)));
 
-			for (int strikes = 0; strikes <= 1; strikes++) {
-				put(helper, Lightning.BATTERY, 3, 1, 3);
-
-				for (int i = 0; i < strikes; i++) {
-					strike(helper, 3, 1, 3);
-				}
-
+			for (Block block : List.of(Lightning.BATTERY, Lightning.TESLA_COIL)) {
+				put(helper, block, 3, 1, 3);
+				strike(helper, 3, 1, 3);
+				helper.assertTrue(block == Lightning.BATTERY ? battery(helper, 3, 1, 3).getCharge() == BatteryBlockEntity.STRIKE : isLit(helper, 3, 1, 3), block + " should be charged");
 				player.gameMode.destroyBlock(helper.absolutePos(pos));
 				helper.assertBlockPresent(Blocks.AIR, pos);
 				List<ItemEntity> items = helper.getEntities(EntityTypes.ITEM);
-				int expected = mode == GameType.CREATIVE && strikes == 0 ? 0 : 1;
-				helper.assertTrue(items.size() == expected, mode + " dropped " + items.size() + " items after " + strikes + " strikes");
+				helper.assertTrue(items.size() == (mode == GameType.CREATIVE ? 0 : 1), mode + " dropped " + items.size() + " items from " + block);
 
 				for (ItemEntity item : items) {
 					ItemStack stack = item.getItem().copy();
 					item.discard();
-					helper.assertTrue(stack.is(Lightning.BATTERY.asItem()) && stack.getCount() == 1, mode + " dropped " + stack);
-					helper.assertTrue(stack.getOrDefault(Lightning.BATTERY_CHARGE, 0) == strikes * BatteryBlockEntity.STRIKE, "The item has " + stack.get(Lightning.BATTERY_CHARGE));
-					helper.assertTrue(strikes > 0 || ItemStack.isSameItemSameComponents(stack, new ItemStack(Lightning.BATTERY)), "An empty one should stack with a new one");
+					helper.assertTrue(ItemStack.isSameItemSameComponents(stack, new ItemStack(block)) && stack.getCount() == 1, "It should be like a new one: " + stack + stack.getComponentsPatch());
 					put(helper, stack, pos);
-					assertGauge(helper, strikes * BatteryBlockEntity.STRIKE, strikes * 2);
+					helper.assertTrue(block == Lightning.BATTERY ? battery(helper, 3, 1, 3).getCharge() == 0 : !isLit(helper, 3, 1, 3), block + " should be empty");
 					helper.setBlock(pos, Blocks.AIR);
 				}
 			}
 		}
 
+		// Batteries from older versions still have a charge, which does nothing any more.
+		ItemStack old = new ItemStack(Lightning.BATTERY);
+		old.set(Lightning.BATTERY_CHARGE, BatteryBlockEntity.STRIKE);
+		put(helper, old, pos);
+		assertGauge(helper, 0, 0);
+		helper.getLevel().destroyBlock(helper.absolutePos(pos), true);
+		ItemStack dropped = helper.getEntities(EntityTypes.ITEM).getFirst().getItem();
+		helper.assertTrue(ItemStack.isSameItemSameComponents(dropped, new ItemStack(Lightning.BATTERY)), "It should be like a new one: " + dropped.getComponentsPatch());
 		helper.succeed();
 	}
 
@@ -1545,7 +1546,8 @@ public class LightningTest {
 			chargeable += ChargedWeapons.canCharge(new ItemStack(item)) ? 1 : 0;
 		}
 
-		helper.assertTrue(chargeable == CHARGEABLE.size(), chargeable + " items can be charged");
+		// And the hammer, which has its own tests.
+		helper.assertTrue(chargeable == CHARGEABLE.size() + 1, chargeable + " items can be charged");
 		helper.succeed();
 	}
 

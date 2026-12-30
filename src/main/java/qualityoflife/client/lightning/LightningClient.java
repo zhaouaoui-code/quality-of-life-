@@ -16,11 +16,15 @@ public final class LightningClient {
 
 	public static void initialize() {
 		BlockEntityRenderers.register(Lightning.TESLA_COIL_ENTITY, context -> new TeslaCoilRenderer());
+		BlockEntityRenderers.register(Lightning.THORS_HAMMER_ENTITY, context -> new ThorsHammerRenderer());
 		EntityRenderers.register(Lightning.ELECTRIFIED_FLOOR, ElectrifiedFloorRenderer::new);
 		EntityRenderers.register(Lightning.SHOCK_ARCS, ShockArcsRenderer::new);
 		EntityRenderers.register(Lightning.THROWN_LIGHTNING_BALL, LightningBallRenderer::new);
+		EntityRenderers.register(Lightning.THROWN_HAMMER, ThrownHammerRenderer::new);
+		EntityRenderers.register(Lightning.GROUND_SLAM, GroundSlamRenderer::new);
 		ChargedWeaponModels.initialize();
 		LightningMeter.initialize();
+		HammerKey.initialize();
 		// This also stops a hand that is already digging.
 		ClientPreAttackCallback.EVENT.register((client, player, clicks) -> ShockEffect.isShocked(player));
 		ClientTickEvents.START_CLIENT_TICK.register(LightningClient::lowerHands);

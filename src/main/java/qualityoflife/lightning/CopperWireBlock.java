@@ -144,7 +144,7 @@ public class CopperWireBlock extends Block {
 			return state.getValue(LightningRodBlock.FACING).getAxis().isVertical();
 		}
 
-		return state.getBlock() instanceof LeverBlock && state.getValue(LeverBlock.FACE) != AttachFace.WALL;
+		return state.getBlock() instanceof ThorsHammerBlock || state.getBlock() instanceof LeverBlock && state.getValue(LeverBlock.FACE) != AttachFace.WALL;
 	}
 
 	private static BlockState withConnections(BlockState state, BlockGetter level, BlockPos pos) {

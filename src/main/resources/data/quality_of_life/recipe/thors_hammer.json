@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": "minecraft:breeze_rod",
+    "I": "minecraft:iron_block",
+    "N": "minecraft:netherite_ingot",
+    "T": "minecraft:trident",
+    "W": "minecraft:wind_charge"
+  },
+  "pattern": [
+    "INI",
+    "WBW",
+    " T "
+  ],
+  "result": {
+    "id": "quality_of_life:thors_hammer"
+  }
+}

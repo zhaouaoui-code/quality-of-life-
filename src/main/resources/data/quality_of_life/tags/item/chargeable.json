@@ -11,6 +11,7 @@
     "minecraft:iron_spear",
     "minecraft:netherite_sword",
     "minecraft:netherite_axe",
-    "minecraft:netherite_spear"
+    "minecraft:netherite_spear",
+    "quality_of_life:thors_hammer"
   ]
 }

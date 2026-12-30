@@ -83,7 +83,7 @@ public final class LightningNetwork {
 		return NETWORKS.computeIfAbsent(level, LightningNetwork::new);
 	}
 
-	/** Lightning hits this block. Nothing happens unless it is a rod, wire, coil or battery. */
+	/** Lightning hits this block. Nothing happens unless it is a rod, wire, coil, battery or hammer. */
 	public static void strike(ServerLevel level, BlockPos pos) {
 		if (!isLoaded(level, pos)) {
 			return;
@@ -95,11 +95,15 @@ public final class LightningNetwork {
 			TeslaCoilBlock.charge(level, pos);
 		} else if (block instanceof BatteryBlock) {
 			chargeBattery(level, pos);
+		} else if (block instanceof ThorsHammerBlock) {
+			ThorsHammerBlock.strike(level, pos);
 		} else if (block instanceof LightningRodBlock || block instanceof CopperWireBlock) {
 			of(level).addPulse(pos);
 		} else if (level.getBlockState(pos.above()).is(Lightning.COPPER_WIRE)) {
 			// Lightning from the sky comes down on something solid, and the wire lies on top of that.
 			of(level).addPulse(pos.above());
+		} else if (level.getBlockState(pos.above()).is(Lightning.THORS_HAMMER)) {
+			ThorsHammerBlock.strike(level, pos.above());
 		}
 	}
 
@@ -155,7 +159,8 @@ public final class LightningNetwork {
 	static boolean isPart(BlockState state, Direction direction) {
 		Block block = state.getBlock();
 		return block instanceof CopperWireBlock || block instanceof LeverBlock || block instanceof LightningRodBlock
-				|| block instanceof TeslaCoilBlock || block instanceof BatteryBlock || state.is(Lightning.ELECTRIFIABLE)
+				|| block instanceof TeslaCoilBlock || block instanceof BatteryBlock || block instanceof ThorsHammerBlock
+				|| state.is(Lightning.ELECTRIFIABLE)
 				|| block instanceof ResistorBlock && ResistorBlock.isEnd(state, direction);
 	}
 
@@ -188,7 +193,12 @@ public final class LightningNetwork {
 			return isPart(from, direction) && isPart(to, direction);
 		}
 
-		// Without a wire a battery powers the floor it touches, and a rod leads into what it is mounted on.
+		// Without a wire a battery or a rod charges a hammer that stands beside it.
+		if (to.getBlock() instanceof ThorsHammerBlock) {
+			return from.getBlock() instanceof BatteryBlock || from.getBlock() instanceof LightningRodBlock;
+		}
+
+		// A battery powers the floor it touches, and a rod leads into what it is mounted on.
 		return from.getBlock() instanceof BatteryBlock && to.is(Lightning.ELECTRIFIABLE)
 				|| from.getBlock() instanceof LightningRodBlock && from.getValue(LightningRodBlock.FACING) == direction.getOpposite()
 						&& (to.getBlock() instanceof TeslaCoilBlock || to.getBlock() instanceof BatteryBlock);
@@ -245,6 +255,37 @@ public final class LightningNetwork {
 		}
 
 		return paid.size();
+	}
+
+	/**
+	 * Lets a battery charge the hammers it reaches, each with one ground slam.
+	 *
+	 * @param most how many it has enough charge for
+	 * @param ticks how long the wires to them glow
+	 * @return how many it has to pay for
+	 */
+	static int chargeHammers(ServerLevel level, BlockPos battery, int most, int ticks) {
+		return of(level).findHammers(battery, most, ticks);
+	}
+
+	private int findHammers(BlockPos battery, int most, int ticks) {
+		Search search = new Search(this.level, battery, Set.of());
+		int charged = 0;
+
+		while (search.isRunning()) {
+			for (BlockPos pos : search.advance()) {
+				if (charged < most && isLoaded(this.level, pos) && this.level.getBlockState(pos).is(Lightning.THORS_HAMMER)
+						&& ThorsHammerBlock.charge(this.level, pos, 1)) {
+					charged++;
+
+					for (BlockPos way = search.cameFrom.get(pos); !way.equals(battery); way = search.cameFrom.get(way)) {
+						light(way, ticks);
+					}
+				}
+			}
+		}
+
+		return charged;
 	}
 
 	/**
@@ -377,6 +418,8 @@ public final class LightningNetwork {
 				TeslaCoilBlock.charge(level, pos);
 			} else if (state.getBlock() instanceof BatteryBlock) {
 				chargeBattery(level, pos);
+			} else if (state.getBlock() instanceof ThorsHammerBlock) {
+				ThorsHammerBlock.strike(level, pos);
 			} else if (state.is(Lightning.ELECTRIFIABLE)) {
 				contacts.add(pos);
 			} else {

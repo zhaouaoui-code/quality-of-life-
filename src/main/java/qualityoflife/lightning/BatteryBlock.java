@@ -9,7 +9,6 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
@@ -63,11 +62,34 @@ public class BatteryBlock extends BaseEntityBlock {
 		return Component.translatable("block.quality_of_life.battery.days", tenths % 10 == 0 ? "" + tenths / 10 : tenths / 10 + "." + tenths % 10);
 	}
 
-	/** Switches it on or off, but a block in the hand is placed against it. */
+	/** Switches it on or off, but a block in the hand is placed against it, and a hammer is charged. */
 	@Override
 	protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
 			InteractionHand hand, BlockHitResult hit) {
+		if (stack.getItem() instanceof ThorsHammerItem) {
+			if (level instanceof ServerLevel serverLevel && level.getBlockEntity(pos) instanceof BatteryBlockEntity battery) {
+				player.sendOverlayMessage(chargeHammer(serverLevel, battery, stack));
+			}
+
+			return InteractionResult.SUCCESS;
+		}
+
 		return stack.getItem() instanceof BlockItem ? InteractionResult.PASS : super.useItemOn(stack, state, level, pos, player, hand, hit);
+	}
+
+	/** Returns what the player should know about it. */
+	private Component chargeHammer(ServerLevel level, BatteryBlockEntity battery, ItemStack hammer) {
+		if (battery.charge(level, hammer)) {
+			return ChargedWeapons.describe(hammer);
+		}
+
+		if (!ChargedWeapons.canCharge(hammer)) {
+			return Component.translatable("block.quality_of_life.tesla_coil.weapon_enchanted");
+		}
+
+		return battery.getCharge() < BatteryBlockEntity.SLAM
+				? Component.translatable(getDescriptionId() + ".too_little", describe(BatteryBlockEntity.SLAM))
+				: Component.translatable("block.quality_of_life.tesla_coil.weapon_full");
 	}
 
 	@Override
@@ -89,23 +111,7 @@ public class BatteryBlock extends BaseEntityBlock {
 
 	@Override
 	public BlockState getStateForPlacement(BlockPlaceContext context) {
-		return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite())
-				.setValue(CHARGE, quarters(context.getItemInHand().getOrDefault(Lightning.BATTERY_CHARGE, 0)));
-	}
-
-	/** In creative mode blocks drop nothing, but a charge is not lost, like what is in a shulker box. */
-	@Override
-	public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
-		if (!level.isClientSide() && player.preventsBlockDrops()
-				&& level.getBlockEntity(pos) instanceof BatteryBlockEntity battery && battery.getCharge() > 0) {
-			ItemStack stack = new ItemStack(this);
-			stack.applyComponents(battery.collectComponents());
-			ItemEntity item = new ItemEntity(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, stack);
-			item.setDefaultPickUpDelay();
-			level.addFreshEntity(item);
-		}
-
-		return super.playerWillDestroy(level, pos, state, player);
+		return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
 	}
 
 	@Override

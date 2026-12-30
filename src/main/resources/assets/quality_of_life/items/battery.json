@@ -1,15 +1,6 @@
 {
- "model": {
-  "type": "minecraft:condition",
-  "property": "minecraft:has_component",
-  "component": "quality_of_life:battery_charge",
-  "on_true": {
-   "type": "minecraft:model",
-   "model": "quality_of_life:item/battery_charged"
-  },
-  "on_false": {
-   "type": "minecraft:model",
-   "model": "quality_of_life:item/battery"
+  "model": {
+    "type": "minecraft:model",
+    "model": "quality_of_life:item/battery"
   }
- }
 }

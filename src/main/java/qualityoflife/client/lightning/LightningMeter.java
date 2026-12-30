@@ -4,13 +4,13 @@ import java.util.List;
 
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.ExtractItemDecorationsCallback;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.Item;
@@ -18,7 +18,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.TooltipDisplay;
 
-import qualityoflife.lightning.BatteryBlock;
 import qualityoflife.lightning.Lightning;
 import qualityoflife.lightning.ChargedWeapons;
 import qualityoflife.lightning.LightningCharge;
@@ -59,20 +58,25 @@ public final class LightningMeter {
 		LightningCharge charge = ChargedWeapons.chargeOf(stack);
 
 		if (charge != null) {
-			addLine(stack, Lightning.CHARGE, lines, Component.translatable("tooltip.quality_of_life.lightning_strikes", charge.left(), charge.full()));
+			addLine(stack, Lightning.CHARGE, lines, ChargedWeapons.describe(stack).copy().withColor(COLOR));
 		}
 
-		Integer batteryCharge = stack.get(Lightning.BATTERY_CHARGE);
-
-		if (batteryCharge != null) {
-			addLine(stack, Lightning.BATTERY_CHARGE, lines, Component.translatable("tooltip.quality_of_life.battery_charge", BatteryBlock.describe(batteryCharge)));
+		if (stack.is(Lightning.THORS_HAMMER.asItem()) && !stack.isEnchanted()) {
+			Component hint = charge == null
+					? Component.translatable("block.quality_of_life.thors_hammer.hint_empty", Component.keybind("key.sneak"), Component.keybind("key.use"))
+					: Component.translatable("block.quality_of_life.thors_hammer.hint_charged", Component.keybind(HammerKey.SLAM.getName()));
+			addLine(charge == null ? 1 : 2, stack, Lightning.CHARGE, lines, hint.copy().withStyle(ChatFormatting.GRAY));
 		}
 	}
 
-	private static void addLine(ItemStack stack, DataComponentType<?> component, List<Component> lines, MutableComponent line) {
+	private static void addLine(ItemStack stack, DataComponentType<?> component, List<Component> lines, Component line) {
+		addLine(1, stack, component, lines, line);
+	}
+
+	private static void addLine(int index, ItemStack stack, DataComponentType<?> component, List<Component> lines, Component line) {
 		// A stack without a tooltip has an empty list that can't be changed.
 		if (!lines.isEmpty() && stack.getOrDefault(DataComponents.TOOLTIP_DISPLAY, TooltipDisplay.DEFAULT).shows(component)) {
-			lines.add(1, line.withColor(COLOR));
+			lines.add(index, line);
 		}
 	}
 }

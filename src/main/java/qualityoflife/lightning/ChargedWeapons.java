@@ -3,6 +3,7 @@ package qualityoflife.lightning;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
@@ -55,8 +56,19 @@ public final class ChargedWeapons {
 		return Math.max((stack.getMaxDamage() - stack.getDamageValue()) / 2, 1);
 	}
 
-	/** Charges a weapon. Returns false if it could not get any more strikes. */
+	/** What the charge of a weapon is good for, and how much is left of it. */
+	public static Component describe(ItemStack stack) {
+		LightningCharge charge = stack.get(Lightning.CHARGE);
+		String key = stack.getItem() instanceof ThorsHammerItem ? "ground_slams" : "lightning_strikes";
+		return Component.translatable("tooltip.quality_of_life." + key, charge.left(), charge.full());
+	}
+
+	/** Charges a weapon as much as one strike of lightning can. Returns false if it could not get any more strikes. */
 	public static boolean charge(ItemStack stack) {
+		if (stack.getItem() instanceof ThorsHammerItem) {
+			return ThorsHammerItem.addSlams(stack, ThorsHammerItem.SLAMS_PER_STRIKE) > 0;
+		}
+
 		int strikes = strikesFor(stack);
 		LightningCharge charge = stack.get(Lightning.CHARGE);
 
@@ -85,7 +97,8 @@ public final class ChargedWeapons {
 	public static void strike(ServerLevel level, ItemStack weapon, Entity target) {
 		LightningCharge charge = chargeOf(weapon);
 
-		if (charge == null || !takesCharge(target)) {
+		// A hammer keeps its charge for the ground.
+		if (charge == null || weapon.getItem() instanceof ThorsHammerItem || !takesCharge(target)) {
 			return;
 		}
 

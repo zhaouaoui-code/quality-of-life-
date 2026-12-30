@@ -1,5 +1,6 @@
 package qualityoflife.lightning;
 
+import java.util.function.BiFunction;
 import java.util.function.Function;
 
 import com.mojang.serialization.Codec;
@@ -8,6 +9,7 @@ import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityT
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -21,6 +23,10 @@ import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.Rarity;
+import net.minecraft.world.item.TridentItem;
+import net.minecraft.world.item.component.Weapon;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -33,6 +39,9 @@ import qualityoflife.QualityOfLife;
 
 /** Lightning that is led away from a lightning rod, and everything that can be done with it. */
 public final class Lightning {
+	/** Four times as many as a trident. */
+	private static final int HAMMER_USES = 1000;
+
 	public static final Block COPPER_WIRE = registerBlock("copper_wire", CopperWireBlock::new, BlockBehaviour.Properties.of()
 			.noCollision().instabreak().sound(SoundType.COPPER).pushReaction(PushReaction.POPPED)
 			.lightLevel(state -> state.getValue(CopperWireBlock.LIT) ? 7 : 0));
@@ -43,9 +52,17 @@ public final class Lightning {
 			.mapColor(MapColor.GOLD).strength(3.0F, 6.0F).sound(SoundType.COPPER).noOcclusion());
 	public static final Block RESISTOR = registerBlock("resistor", ResistorBlock::new, BlockBehaviour.Properties.of()
 			.mapColor(MapColor.COLOR_ORANGE).strength(0.5F).sound(SoundType.COPPER).noOcclusion());
+	/** Explosions can't move it, and it drops by itself. */
+	public static final Block THORS_HAMMER = registerBlock("thors_hammer", ThorsHammerBlock::new, BlockBehaviour.Properties.of()
+			.mapColor(MapColor.METAL).strength(3.0F, 1200.0F).sound(SoundType.HEAVY_CORE).noOcclusion().noLootTable()
+			.lightLevel(state -> state.getValue(ThorsHammerBlock.LIT) ? 10 : 0), ThorsHammerItem::new, new Item.Properties()
+			.durability(HAMMER_USES).repairable(Items.IRON_BLOCK).rarity(Rarity.EPIC).fireResistant()
+			.attributes(TridentItem.createAttributes()).component(DataComponents.TOOL, TridentItem.createToolProperties())
+			.component(DataComponents.WEAPON, new Weapon(1)));
 
 	public static final BlockEntityType<TeslaCoilBlockEntity> TESLA_COIL_ENTITY = registerBlockEntity("tesla_coil", TeslaCoilBlockEntity::new, TESLA_COIL);
 	public static final BlockEntityType<BatteryBlockEntity> BATTERY_ENTITY = registerBlockEntity("battery", BatteryBlockEntity::new, BATTERY);
+	public static final BlockEntityType<ThorsHammerBlockEntity> THORS_HAMMER_ENTITY = registerBlockEntity("thors_hammer", ThorsHammerBlockEntity::new, THORS_HAMMER);
 
 	public static final EntityType<ElectrifiedFloor> ELECTRIFIED_FLOOR = registerEntity("electrified_floor",
 			EntityType.Builder.<ElectrifiedFloor>of(ElectrifiedFloor::new, MobCategory.MISC)
@@ -56,12 +73,18 @@ public final class Lightning {
 	public static final EntityType<LightningBall> THROWN_LIGHTNING_BALL = registerEntity("lightning_ball",
 			EntityType.Builder.<LightningBall>of(LightningBall::new, MobCategory.MISC)
 					.sized(0.25F, 0.25F).noLootTable().clientTrackingRange(4).updateInterval(10));
+	public static final EntityType<ThrownHammer> THROWN_HAMMER = registerEntity("thors_hammer",
+			EntityType.Builder.<ThrownHammer>of(ThrownHammer::new, MobCategory.MISC)
+					.sized(0.5F, 0.5F).eyeHeight(0.13F).noLootTable().fireImmune().clientTrackingRange(6).updateInterval(20));
+	public static final EntityType<GroundSlam> GROUND_SLAM = registerEntity("ground_slam",
+			EntityType.Builder.<GroundSlam>of(GroundSlam::new, MobCategory.MISC)
+					.sized(2.0F * GroundSlam.RADIUS, 1.0F).noSave().noSummon().noLootTable().fireImmune().clientTrackingRange(6).updateInterval(20));
 
 	/** How often a weapon can still strike like lightning. Only a charged weapon has it. */
 	public static final DataComponentType<LightningCharge> CHARGE = Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, QualityOfLife.id("lightning_charge"),
 			DataComponentType.<LightningCharge>builder().persistent(LightningCharge.CODEC)
 					.networkSynchronized(LightningCharge.STREAM_CODEC).ignoreSwapAnimation().build());
-	/** How many ticks a battery can still power a floor. An empty one does not have it. */
+	/** Until version 1.3.0 batteries kept their charge as items. It does nothing any more, but without it these items could not be loaded. */
 	public static final DataComponentType<Integer> BATTERY_CHARGE = Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, QualityOfLife.id("battery_charge"),
 			DataComponentType.<Integer>builder().persistent(Codec.intRange(1, BatteryBlockEntity.FULL))
 					.networkSynchronized(ByteBufCodecs.VAR_INT).ignoreSwapAnimation().build());
@@ -76,6 +99,8 @@ public final class Lightning {
 	/** Blocks that make a floor lightning can run through. */
 	public static final TagKey<Block> ELECTRIFIABLE = TagKey.create(Registries.BLOCK, QualityOfLife.id("electrifiable"));
 	public static final ResourceKey<DamageType> FLOOR_DAMAGE = ResourceKey.create(Registries.DAMAGE_TYPE, QualityOfLife.id("electrified_floor"));
+	public static final ResourceKey<DamageType> HAMMER_DAMAGE = ResourceKey.create(Registries.DAMAGE_TYPE, QualityOfLife.id("thors_hammer"));
+	public static final ResourceKey<DamageType> SLAM_DAMAGE = ResourceKey.create(Registries.DAMAGE_TYPE, QualityOfLife.id("ground_slam"));
 
 	private Lightning() {
 	}
@@ -87,16 +112,27 @@ public final class Lightning {
 			tab.accept(BATTERY);
 			tab.accept(RESISTOR);
 		});
-		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.COMBAT).register(tab -> tab.accept(LIGHTNING_BALL));
+		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.COMBAT).register(tab -> {
+			tab.accept(THORS_HAMMER);
+			tab.accept(LIGHTNING_BALL);
+		});
 		LightningNetwork.initialize();
 		ChargedWeapons.initialize();
+		ThorsHammerItem.initialize();
+		ThrownHammer.initialize();
+		GroundSlam.initialize();
 	}
 
 	/** Registers a block and the item that places it. */
 	private static Block registerBlock(String name, Function<BlockBehaviour.Properties, Block> factory, BlockBehaviour.Properties properties) {
+		return registerBlock(name, factory, properties, BlockItem::new, new Item.Properties());
+	}
+
+	private static Block registerBlock(String name, Function<BlockBehaviour.Properties, Block> factory, BlockBehaviour.Properties properties,
+			BiFunction<Block, Item.Properties, Item> itemFactory, Item.Properties itemProperties) {
 		ResourceKey<Block> key = ResourceKey.create(Registries.BLOCK, QualityOfLife.id(name));
 		Block block = Registry.register(BuiltInRegistries.BLOCK, key, factory.apply(properties.setId(key)));
-		registerItem(name, itemProperties -> new BlockItem(block, itemProperties), new Item.Properties().useBlockDescriptionPrefix());
+		registerItem(name, propertiesWithId -> itemFactory.apply(block, propertiesWithId), itemProperties.useBlockDescriptionPrefix());
 		return block;
 	}
 

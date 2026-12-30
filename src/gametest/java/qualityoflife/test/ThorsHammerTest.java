@@ -1,0 +1,890 @@
+package qualityoflife.test;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.commands.arguments.EntityAnchorArgument;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.LightningBolt;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+
+import qualityoflife.lightning.BatteryBlock;
+import qualityoflife.lightning.BatteryBlockEntity;
+import qualityoflife.lightning.ChargedWeapons;
+import qualityoflife.lightning.GroundSlam;
+import qualityoflife.lightning.Lightning;
+import qualityoflife.lightning.LightningBall;
+import qualityoflife.lightning.LightningCharge;
+import qualityoflife.lightning.LightningNetwork;
+import qualityoflife.lightning.TeslaCoilBlock;
+import qualityoflife.lightning.ThorsHammerBlock;
+import qualityoflife.lightning.ThorsHammerBlockEntity;
+import qualityoflife.lightning.ThorsHammerItem;
+import qualityoflife.lightning.ThrownHammer;
+
+public class ThorsHammerTest {
+	private static final Block ROD = Blocks.LIGHTNING_ROD.weathering().unaffected();
+	/** Where the hammer stands in most tests. */
+	private static final BlockPos PLACE = new BlockPos(3, 1, 3);
+	/** Where the thrower stands. */
+	private static final Vec3 THROWER = new Vec3(1.5, 1.0, 1.5);
+
+	// Helpers
+
+	private static void ground(GameTestHelper helper) {
+		for (BlockPos pos : BlockPos.betweenClosed(0, 0, 0, 7, 0, 7)) {
+			helper.setBlock(pos.immutable(), Blocks.STONE);
+		}
+	}
+
+	private static ItemStack hammer(int slams) {
+		ItemStack hammer = new ItemStack(Lightning.THORS_HAMMER);
+
+		if (slams > 0) {
+			hammer.set(Lightning.CHARGE, new LightningCharge(slams, ThorsHammerItem.MOST_SLAMS));
+		}
+
+		return hammer;
+	}
+
+	private static boolean isHammer(ItemStack stack) {
+		return stack.is(Lightning.THORS_HAMMER.asItem());
+	}
+
+	/** In survival mode, with this in the fourth slot, which is in the hand. */
+	private static ServerPlayer player(GameTestHelper helper, Vec3 pos, ItemStack stack) {
+		ServerPlayer player = helper.makeMockServerPlayerInLevel();
+		player.setGameMode(GameType.SURVIVAL);
+		player.snapTo(helper.absoluteVec(pos));
+		player.setOnGround(true);
+		player.getInventory().setSelectedSlot(3);
+		player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+		// Or nothing could hurt them for the first seconds.
+		player.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
+		// Nobody is at the other end of the connection to keep them going.
+		helper.onEachTick(() -> {
+			if (!player.isRemoved() && player.isAlive()) {
+				player.getCooldowns().tick();
+			}
+		});
+		return player;
+	}
+
+	private static void throwAt(ServerPlayer player, Vec3 target, InteractionHand hand) {
+		player.lookAt(EntityAnchorArgument.Anchor.EYES, target);
+		player.gameMode.useItem(player, player.level(), player.getItemInHand(hand), hand);
+	}
+
+	private static void throwAt(ServerPlayer player, LivingEntity target) {
+		throwAt(player, target.getBoundingBox().getCenter(), InteractionHand.MAIN_HAND);
+	}
+
+	private static List<ThrownHammer> inTheAir(GameTestHelper helper) {
+		return helper.getEntities(Lightning.THROWN_HAMMER);
+	}
+
+	private static boolean isHurt(LivingEntity entity) {
+		return entity.getHealth() < entity.getMaxHealth();
+	}
+
+	private static List<ItemEntity> hammersOnTheGround(GameTestHelper helper) {
+		return helper.getEntities(EntityTypes.ITEM).stream().filter(item -> isHammer(item.getItem())).toList();
+	}
+
+	/** It is back in this slot, and there is only one of it. */
+	private static void assertBack(GameTestHelper helper, ServerPlayer player, int slot) {
+		helper.assertTrue(inTheAir(helper).isEmpty(), "It is still in the air");
+		helper.assertTrue(isHammer(player.getInventory().getItem(slot)), "There is " + player.getInventory().getItem(slot) + " in its slot");
+		helper.assertTrue(player.getInventory().countItem(Lightning.THORS_HAMMER.asItem()) == 1, "There are several of them");
+		helper.assertTrue(hammersOnTheGround(helper).isEmpty(), "Another one lies on the ground");
+	}
+
+	private static void put(GameTestHelper helper, ItemStack stack, BlockPos pos) {
+		BlockPos below = helper.absolutePos(pos.below());
+		BlockHitResult hit = new BlockHitResult(Vec3.upFromBottomCenterOf(below, 1.0), Direction.UP, below, false);
+		// Without a player hammers are placed too.
+		stack.useOn(new UseOnContext(helper.getLevel(), null, InteractionHand.MAIN_HAND, stack, hit));
+		helper.assertBlockPresent(Block.byItem(stack.getItem()), pos);
+	}
+
+	private static void put(GameTestHelper helper, Block block, int x, int y, int z) {
+		put(helper, new ItemStack(block), new BlockPos(x, y, z));
+	}
+
+	private static void putBattery(GameTestHelper helper, int charge, int x, int y, int z) {
+		ItemStack battery = new ItemStack(Lightning.BATTERY);
+		BlockPos pos = new BlockPos(x, y, z);
+		put(helper, battery, pos);
+		BlockPos where = helper.absolutePos(pos);
+		var server = helper.getLevel().getServer();
+		server.getCommands().performPrefixedCommand(server.createCommandSourceStack(),
+				"data merge block %d %d %d {charge:%d}".formatted(where.getX(), where.getY(), where.getZ(), charge));
+		helper.assertTrue(charge(helper, x, y, z) == charge, "The battery has " + charge(helper, x, y, z));
+	}
+
+	private static int charge(GameTestHelper helper, int x, int y, int z) {
+		return helper.getBlockEntity(new BlockPos(x, y, z), BatteryBlockEntity.class).getCharge();
+	}
+
+	private static void strike(GameTestHelper helper, BlockPos pos) {
+		LightningNetwork.strike(helper.getLevel(), helper.absolutePos(pos));
+	}
+
+	private static void assertSlams(GameTestHelper helper, BlockPos pos, int slams) {
+		int found = ThorsHammerItem.slamsIn(helper.getBlockEntity(pos, ThorsHammerBlockEntity.class).getHammer());
+		helper.assertTrue(found == slams, "The hammer at " + pos.toShortString() + " has " + found + " ground slams instead of " + slams);
+		helper.assertBlockProperty(pos, ThorsHammerBlock.LIT, slams > 0);
+	}
+
+	// The item
+
+	private static ItemStack craft(GameTestHelper helper, Item... items) {
+		List<ItemStack> grid = new ArrayList<>();
+
+		for (Item item : items) {
+			grid.add(item == Items.AIR ? ItemStack.EMPTY : new ItemStack(item));
+		}
+
+		CraftingInput input = CraftingInput.of(3, 3, grid);
+		return helper.getLevel().recipeAccess().getRecipeFor(RecipeType.CRAFTING, input, helper.getLevel())
+				.map(recipe -> recipe.value().assemble(input)).orElse(ItemStack.EMPTY);
+	}
+
+	@GameTest
+	public void craftsHammer(GameTestHelper helper) {
+		Item iron = Items.IRON_BLOCK;
+		Item wind = Items.WIND_CHARGE;
+		ItemStack hammer = craft(helper, iron, Items.NETHERITE_INGOT, iron, wind, Items.BREEZE_ROD, wind, Items.AIR, Items.TRIDENT, Items.AIR);
+		helper.assertTrue(isHammer(hammer) && hammer.getCount() == 1, "Gave " + hammer);
+		helper.assertTrue(ItemStack.isSameItemSameComponents(hammer, new ItemStack(Lightning.THORS_HAMMER)), "It should be new and empty: " + hammer.getComponentsPatch());
+		helper.assertTrue(craft(helper, iron, Items.NETHERITE_INGOT, iron, wind, Items.BLAZE_ROD, wind, Items.AIR, Items.TRIDENT, Items.AIR).isEmpty(), "With a blaze rod");
+		helper.assertTrue(craft(helper, iron, Items.IRON_INGOT, iron, wind, Items.BREEZE_ROD, wind, Items.AIR, Items.TRIDENT, Items.AIR).isEmpty(), "Without netherite");
+		helper.assertTrue(craft(helper, iron, Items.NETHERITE_INGOT, iron, wind, Items.BREEZE_ROD, wind, Items.AIR, Items.STICK, Items.AIR).isEmpty(), "Without a trident");
+		helper.succeed();
+	}
+
+	@GameTest
+	public void hitsAsHardAsTrident(GameTestHelper helper) {
+		ground(helper);
+		ItemStack hammer = new ItemStack(Lightning.THORS_HAMMER);
+		ItemStack trident = new ItemStack(Items.TRIDENT);
+		helper.assertTrue(trident.get(DataComponents.ATTRIBUTE_MODIFIERS).equals(hammer.get(DataComponents.ATTRIBUTE_MODIFIERS)), "They should be equally strong and fast");
+		helper.assertTrue(hammer.getMaxStackSize() == 1 && hammer.isDamageableItem(), "It should be a tool");
+
+		List<Float> lost = new ArrayList<>();
+
+		for (ItemStack weapon : List.of(trident, hammer)) {
+			ServerPlayer player = player(helper, THROWER, weapon);
+			Mob husk = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new BlockPos(5, 1, 5));
+			throwAt(player, husk.getEyePosition(), InteractionHand.OFF_HAND);
+			player.attack(husk);
+			lost.add(husk.getMaxHealth() - husk.getHealth());
+			husk.discard();
+		}
+
+		helper.assertTrue(lost.get(0) > 0.0F && lost.get(0).equals(lost.get(1)), "The trident and the hammer took " + lost);
+		helper.assertTrue(hammer.getDamageValue() == 1, "A blow should wear it by one, not " + hammer.getDamageValue());
+		helper.assertTrue(ThorsHammerItem.slamsIn(hammer) == 0, "It should not get a charge from a blow");
+		helper.succeed();
+	}
+
+	/** Blows don't cost anything of the charge, and don't stun: it is for the ground. */
+	@GameTest
+	public void blowsDoNotUseTheCharge(GameTestHelper helper) {
+		ground(helper);
+		ServerPlayer player = player(helper, THROWER, hammer(2));
+		Mob husk = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new BlockPos(3, 1, 3));
+		player.attack(husk);
+		helper.assertTrue(isHurt(husk) && !husk.hasEffect(Lightning.SHOCKED), "It should only hurt");
+		helper.assertTrue(ThorsHammerItem.slamsIn(player.getMainHandItem()) == 2, "It has " + ThorsHammerItem.slamsIn(player.getMainHandItem()) + " slams left");
+		helper.succeed();
+	}
+
+	// Throwing
+
+	@GameTest(maxTicks = 100)
+	public void hitsThreeMobsAndComesBack(GameTestHelper helper) {
+		ground(helper);
+		ServerPlayer player = player(helper, THROWER, hammer(2));
+		player.getMainHandItem().setDamageValue(10);
+		List<Mob> husks = new ArrayList<>();
+
+		for (BlockPos pos : List.of(new BlockPos(5, 1, 1), new BlockPos(6, 1, 4), new BlockPos(4, 1, 6), new BlockPos(1, 1, 6))) {
+			husks.add(helper.spawnWithNoFreeWill(EntityTypes.HUSK, pos));
+		}
+
+		helper.startSequence().thenIdle(3)
+				.thenExecute(() -> {
+					throwAt(player, husks.getFirst());
+					helper.assertTrue(player.getMainHandItem().isEmpty(), "It should leave the hand");
+					helper.assertTrue(inTheAir(helper).size() == 1, "It should be in the air");
+					helper.assertTrue(ThorsHammerItem.rests(player), "There should be a pause");
+				}).thenIdle(60)
+				.thenExecute(() -> {
+					helper.assertTrue(isHurt(husks.getFirst()), "It missed the first one");
+					long hurt = husks.stream().filter(ThorsHammerTest::isHurt).count();
+					helper.assertTrue(hurt == ThrownHammer.MOST_HITS, "It hit " + hurt + " mobs");
+					helper.assertTrue(husks.stream().filter(ThorsHammerTest::isHurt).map(Mob::getHealth).distinct().count() == 1, "It hit some of them twice");
+					helper.assertTrue(husks.getFirst().getLastHurtByMob() == player, "They should know who threw it");
+					assertBack(helper, player, 3);
+					ItemStack hammer = player.getMainHandItem();
+					helper.assertTrue(hammer.getDamageValue() == 11 && ThorsHammerItem.slamsIn(hammer) == 2, "It came back with " + hammer.getComponentsPatch());
+				}).thenSucceed();
+	}
+
+	/** A thrown one does as much as a thrown trident. */
+	@GameTest(maxTicks = 100)
+	public void throwsHurtAsMuchAsTridents(GameTestHelper helper) {
+		ground(helper);
+		ServerPlayer player = player(helper, THROWER, hammer(0));
+		// They wear nothing and have no armor of their own.
+		Mob horse = helper.spawnWithNoFreeWill(EntityTypes.IRON_GOLEM, new BlockPos(5, 1, 4));
+		horse.damageCooldownTime = 0;
+		throwAt(player, horse);
+		helper.runAfterDelay(50, () -> {
+			float lost = horse.getMaxHealth() - horse.getHealth();
+			helper.assertTrue(lost == ThrownHammer.DAMAGE, "It took " + lost);
+			assertBack(helper, player, 3);
+			helper.succeed();
+		});
+	}
+
+	@GameTest(maxTicks = 100)
+	public void comesBackWithoutHittingAnyone(GameTestHelper helper) {
+		ground(helper);
+		ServerPlayer survival = player(helper, THROWER, hammer(0));
+		ServerPlayer creative = player(helper, new Vec3(6.5, 1.0, 1.5), hammer(0));
+		creative.setGameMode(GameType.CREATIVE);
+
+		// One at the ground, the other at the wall around the test.
+		throwAt(survival, helper.absoluteVec(new Vec3(1.5, 1.0, 5.5)), InteractionHand.MAIN_HAND);
+		throwAt(creative, creative.getEyePosition().add(0.0, 0.3, 5.0), InteractionHand.MAIN_HAND);
+		helper.assertTrue(creative.getMainHandItem().isEmpty(), "In creative mode it leaves the hand too, or there would be two");
+		helper.runAfterDelay(50, () -> {
+			assertBack(helper, survival, 3);
+			assertBack(helper, creative, 3);
+			helper.succeed();
+		});
+	}
+
+	@GameTest(maxTicks = 100)
+	public void goesBackIntoTheOtherHand(GameTestHelper helper) {
+		ground(helper);
+		ServerPlayer player = player(helper, THROWER, new ItemStack(Items.IRON_SWORD));
+		player.setItemInHand(InteractionHand.OFF_HAND, hammer(0));
+		throwAt(player, helper.absoluteVec(new Vec3(5.5, 1.0, 5.5)), InteractionHand.OFF_HAND);
+		helper.assertTrue(player.getOffhandItem().isEmpty(), "It should leave the hand");
+		helper.runAfterDelay(50, () -> {
+			assertBack(helper, player, Inventory.SLOT_OFFHAND);
+			helper.assertTrue(player.getMainHandItem().is(Items.IRON_SWORD), "The sword should stay where it is");
+			helper.succeed();
+		});
+	}
+
+	/** What the mobs dropped got into the slot of the hammer while it was away. */
+	@GameTest(maxTicks = 100)
+	public void lootMakesRoomForIt(GameTestHelper helper) {
+		ground(helper);
+		ServerPlayer player = player(helper, THROWER, hammer(0));
+		throwAt(player, helper.absoluteVec(new Vec3(5.5, 1.0, 5.5)), InteractionHand.MAIN_HAND);
+		player.getInventory().setItem(3, new ItemStack(Items.ROTTEN_FLESH, 5));
+		helper.runAfterDelay(50, () -> {
+			assertBack(helper, player, 3);
+			helper.assertTrue(player.getInventory().countItem(Items.ROTTEN_FLESH) == 5, "The loot is gone");
+			helper.succeed();
+		});
+	}
+
+	/** Another weapon in its slot stays there, or it would be in the hand all of a sudden in the middle of a fight. */
+	@GameTest(maxTicks = 100)
+	public void weaponStaysInItsSlot(GameTestHelper helper) {
+		ground(helper);
+		ServerPlayer player = player(helper, THROWER, hammer(0));
+		throwAt(player, helper.absoluteVec(new Vec3(5.5, 1.0, 5.5)), InteractionHand.MAIN_HAND);
+		player.getInventory().setItem(3, new ItemStack(Items.IRON_SWORD));
+		helper.runAfterDelay(50, () -> {
+			helper.assertTrue(player.getMainHandItem().is(Items.IRON_SWORD), "The sword should stay in the hand");
+			assertBack(helper, player, 0);
+			helper.succeed();
+		});
+	}
+
+	@GameTest(maxTicks = 100)
+	public void fallsToTheGroundIfThereIsNoRoom(GameTestHelper helper) {
+		ground(helper);
+		ServerPlayer player = player(helper, THROWER, hammer(1));
+		throwAt(player, helper.absoluteVec(new Vec3(5.5, 1.0, 5.5)), InteractionHand.MAIN_HAND);
+
+		for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
+			player.getInventory().setItem(slot, new ItemStack(Items.IRON_SWORD));
+		}
+
+		helper.runAfterDelay(50, () -> {
+			helper.assertTrue(inTheAir(helper).isEmpty(), "It is still in the air");
+			List<ItemEntity> items = hammersOnTheGround(helper);
+			helper.assertTrue(items.size() == 1, items.size() + " hammers lie on the ground");
+			helper.assertTrue(ThorsHammerItem.slamsIn(items.getFirst().getItem()) == 1, "It lost its charge");
+			helper.assertTrue(items.getFirst().distanceTo(player) < 3.0, "It should be near its owner");
+			helper.assertTrue(player.getInventory().countItem(Items.IRON_SWORD) == Inventory.INVENTORY_SIZE, "Something is missing");
+			helper.succeed();
+		});
+	}
+
+	@GameTest
+	public void isNotLostWhenItsOwnerLeaves(GameTestHelper helper) {
+		ground(helper);
+		ServerPlayer player = player(helper, THROWER, hammer(2));
+		throwAt(player, helper.absoluteVec(new Vec3(5.5, 1.0, 5.5)), InteractionHand.MAIN_HAND);
+		helper.runAfterDelay(1, () -> {
+			helper.assertTrue(player.getMainHandItem().isEmpty() && inTheAir(helper).size() == 1, "It should still be in the air");
+			helper.getLevel().getServer().getPlayerList().remove(player);
+			assertBack(helper, player, 3);
+			helper.succeed();
+		});
+	}
+
+	/** Runs what happens after each tick right now, so that nobody else notices what was changed for it. */
+	private static void endTick(GameTestHelper helper) {
+		ServerTickEvents.END_SERVER_TICK.invoker().onEndTick(helper.getLevel().getServer());
+	}
+
+	@GameTest
+	public void isNotLostWhenItsOwnerIsFarAway(GameTestHelper helper) {
+		ground(helper);
+		ServerPlayer player = player(helper, THROWER, hammer(2));
+		ServerLevel level = helper.getLevel();
+		List<Runnable> ways = List.of(
+				() -> player.snapTo(player.position().add(0.0, 100.0, 0.0)),
+				() -> player.setServerLevel(level.getServer().getLevel(Level.NETHER)));
+
+		for (Runnable way : ways) {
+			player.setServerLevel(level);
+			player.snapTo(helper.absoluteVec(THROWER));
+			player.getCooldowns().removeCooldown(player.getCooldowns().getCooldownGroup(new ItemStack(Lightning.THORS_HAMMER)));
+			throwAt(player, helper.absoluteVec(new Vec3(5.5, 1.0, 5.5)), InteractionHand.MAIN_HAND);
+			helper.assertTrue(player.getMainHandItem().isEmpty() && inTheAir(helper).size() == 1, "It should be in the air");
+			// It is only known once it moved.
+			inTheAir(helper).getFirst().tick();
+			endTick(helper);
+			helper.assertTrue(inTheAir(helper).size() == 1, "It should fly on while its owner is there");
+			way.run();
+			endTick(helper);
+			assertBack(helper, player, 3);
+		}
+
+		player.setServerLevel(level);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void liesWhereItsOwnerDied(GameTestHelper helper) {
+		ground(helper);
+		ServerLevel level = helper.getLevel();
+
+		for (boolean keep : new boolean[] {true, false}) {
+			ServerPlayer player = player(helper, THROWER, hammer(2));
+			throwAt(player, helper.absoluteVec(new Vec3(5.5, 1.0, 5.5)), InteractionHand.MAIN_HAND);
+			inTheAir(helper).getFirst().tick();
+			boolean before = level.getGameRules().get(GameRules.KEEP_INVENTORY);
+			level.getGameRules().set(GameRules.KEEP_INVENTORY, keep, level.getServer());
+
+			try {
+				player.setHealth(0.0F);
+				endTick(helper);
+			} finally {
+				level.getGameRules().set(GameRules.KEEP_INVENTORY, before, level.getServer());
+			}
+
+			if (keep) {
+				assertBack(helper, player, 3);
+			} else {
+				helper.assertTrue(inTheAir(helper).isEmpty() && player.getInventory().isEmpty(), "It should not be with a dead player");
+				helper.assertTrue(hammersOnTheGround(helper).size() == 1, "It should lie on the ground");
+			}
+		}
+
+		helper.succeed();
+	}
+
+	/** After a throw at a monster it leaves everyone else alone. */
+	@GameTest(maxTicks = 100)
+	public void onlySeeksMonsters(GameTestHelper helper) {
+		ground(helper);
+		ServerPlayer player = player(helper, THROWER, hammer(0));
+		Mob first = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new BlockPos(4, 1, 4));
+		List<Mob> others = new ArrayList<>();
+		int place = 0;
+
+		for (EntityType<? extends Mob> type : List.of(EntityTypes.VILLAGER, EntityTypes.PIG, EntityTypes.ZOMBIFIED_PIGLIN, EntityTypes.PIGLIN, EntityTypes.IRON_GOLEM, EntityTypes.ENDERMAN)) {
+			Mob mob = helper.spawnWithNoFreeWill(type, new BlockPos(place < 4 ? 6 : 1 + 2 * (place - 4), 1, place < 4 ? 1 + 2 * place - place / 3 : 6));
+			others.add(mob);
+			place++;
+		}
+
+		// It could turn into a zombified one.
+		others.get(3).setNoAi(true);
+		helper.startSequence().thenIdle(3)
+				.thenExecute(() -> throwAt(player, first))
+				.thenIdle(50)
+				.thenExecute(() -> {
+					helper.assertTrue(isHurt(first), "It missed");
+					others.forEach(mob -> helper.assertFalse(isHurt(mob), "It hit the " + mob.getType()));
+					assertBack(helper, player, 3);
+				}).thenSucceed();
+	}
+
+	/** Whoever throws it at a pig wants more bacon, but not from someone's pet. */
+	@GameTest(maxTicks = 100)
+	public void seeksMoreOfTheSameKind(GameTestHelper helper) {
+		ground(helper);
+		ServerPlayer player = player(helper, THROWER, hammer(0));
+		// Each of them survives one hit of eight.
+		Consumer<Mob> strong = mob -> {
+			mob.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(40.0);
+			mob.setHealth(40.0F);
+		};
+		TamableAnimal first = helper.spawnWithNoFreeWill(EntityTypes.WOLF, new BlockPos(4, 1, 1));
+		TamableAnimal wild = helper.spawnWithNoFreeWill(EntityTypes.WOLF, new BlockPos(6, 1, 6));
+		TamableAnimal tame = helper.spawnWithNoFreeWill(EntityTypes.WOLF, new BlockPos(6, 1, 1));
+		TamableAnimal named = helper.spawnWithNoFreeWill(EntityTypes.WOLF, new BlockPos(6, 1, 3));
+		tame.tame(player);
+		named.setCustomName(Component.literal("Rex"));
+		List.of(first, wild, tame, named).forEach(strong);
+		helper.startSequence().thenIdle(3)
+				.thenExecute(() -> throwAt(player, first))
+				.thenIdle(50)
+				.thenExecute(() -> {
+					helper.assertTrue(isHurt(first), "It missed");
+					helper.assertTrue(isHurt(wild), "It should go for the other wolf");
+					helper.assertFalse(isHurt(tame) || isHurt(named), "It should leave pets alone");
+					assertBack(helper, player, 3);
+				}).thenSucceed();
+	}
+
+	@GameTest(maxTicks = 100)
+	public void doesNotSeekThroughWalls(GameTestHelper helper) {
+		ground(helper);
+		ServerPlayer player = player(helper, THROWER, hammer(0));
+		Mob seen = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new BlockPos(3, 1, 1));
+		Mob hidden = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new BlockPos(3, 1, 6));
+
+		for (BlockPos pos : BlockPos.betweenClosed(0, 1, 4, 7, 5, 4)) {
+			helper.setBlock(pos.immutable(), Blocks.STONE);
+		}
+
+		helper.startSequence().thenIdle(3)
+				.thenExecute(() -> throwAt(player, seen))
+				.thenIdle(50)
+				.thenExecute(() -> {
+					helper.assertTrue(isHurt(seen) && !isHurt(hidden), "It should only hit the one it can see");
+					assertBack(helper, player, 3);
+				}).thenSucceed();
+	}
+
+	/** The next throw would break it. */
+	@GameTest
+	public void wornOutHammerIsNotThrown(GameTestHelper helper) {
+		ground(helper);
+		ItemStack hammer = hammer(0);
+		hammer.setDamageValue(hammer.getMaxDamage() - 1);
+		ServerPlayer player = player(helper, THROWER, hammer);
+		throwAt(player, helper.absoluteVec(new Vec3(5.5, 1.0, 5.5)), InteractionHand.MAIN_HAND);
+		helper.assertTrue(inTheAir(helper).isEmpty() && isHammer(player.getMainHandItem()), "It was thrown");
+		helper.assertTrue(hammer.isValidRepairItem(new ItemStack(Items.IRON_BLOCK)), "A block of iron should repair it");
+		helper.succeed();
+	}
+
+	// Putting it down
+
+	private static InteractionResult clickGround(GameTestHelper helper, ServerPlayer player, BlockPos pos) {
+		BlockPos below = helper.absolutePos(pos.below());
+		return player.gameMode.useItemOn(player, player.level(), player.getMainHandItem(), InteractionHand.MAIN_HAND,
+				new BlockHitResult(Vec3.upFromBottomCenterOf(below, 1.0), Direction.UP, below, false));
+	}
+
+	@GameTest(maxTicks = 60)
+	public void onlySneakingPutsItDown(GameTestHelper helper) {
+		ground(helper);
+		ItemStack hammer = hammer(1);
+		hammer.setDamageValue(123);
+		hammer.set(DataComponents.CUSTOM_NAME, Component.literal("Crusher"));
+		ItemStack before = hammer.copy();
+		ServerPlayer player = player(helper, THROWER, hammer);
+		helper.assertFalse(clickGround(helper, player, PLACE).consumesAction(), "Without sneaking it should be thrown instead");
+		helper.assertBlockPresent(Blocks.AIR, PLACE);
+		player.setShiftKeyDown(true);
+		clickGround(helper, player, PLACE);
+		helper.assertBlockPresent(Lightning.THORS_HAMMER, PLACE);
+		helper.assertTrue(player.getMainHandItem().isEmpty(), "It should not be in the hand any more");
+		assertSlams(helper, PLACE, 1);
+		player.setShiftKeyDown(false);
+		helper.useBlock(PLACE, player);
+		helper.assertBlockPresent(Lightning.THORS_HAMMER, PLACE);
+		helper.runAfterDelay(15, () -> {
+			helper.useBlock(PLACE, player);
+			helper.assertBlockPresent(Blocks.AIR, PLACE);
+			helper.assertTrue(ItemStack.isSameItemSameComponents(player.getMainHandItem(), before), "It came back as " + player.getMainHandItem().getComponentsPatch());
+			helper.assertTrue(hammersOnTheGround(helper).isEmpty(), "There are two of them now");
+			helper.succeed();
+		});
+	}
+
+	@GameTest
+	public void doesNotForgetAnythingWhenItIsBroken(GameTestHelper helper) {
+		ground(helper);
+		ItemStack hammer = hammer(1);
+		hammer.setDamageValue(77);
+
+		for (GameType mode : List.of(GameType.SURVIVAL, GameType.CREATIVE)) {
+			ServerPlayer player = player(helper, THROWER, ItemStack.EMPTY);
+			player.setGameMode(mode);
+
+			for (ItemStack stack : List.of(hammer, hammer(0))) {
+				put(helper, stack.copy(), PLACE);
+				player.gameMode.destroyBlock(helper.absolutePos(PLACE));
+				helper.assertBlockPresent(Blocks.AIR, PLACE);
+				List<ItemEntity> items = hammersOnTheGround(helper);
+				int expected = mode == GameType.CREATIVE && stack != hammer ? 0 : 1;
+				helper.assertTrue(items.size() == expected, mode + " dropped " + items.size() + " hammers");
+				items.forEach(item -> {
+					helper.assertTrue(ItemStack.isSameItemSameComponents(item.getItem(), stack), "It dropped with " + item.getItem().getComponentsPatch());
+					item.discard();
+				});
+			}
+		}
+
+		put(helper, hammer.copy(), PLACE);
+		Vec3 beside = helper.absoluteVec(new Vec3(3.5, 1.5, 5.0));
+		helper.getLevel().explode(null, beside.x, beside.y, beside.z, 3.0F, Level.ExplosionInteraction.TNT);
+		helper.assertBlockPresent(Lightning.THORS_HAMMER, PLACE);
+		assertSlams(helper, PLACE, 1);
+
+		BlockEntity entity = helper.getBlockEntity(PLACE, ThorsHammerBlockEntity.class);
+		var registries = helper.getLevel().registryAccess();
+		BlockEntity loaded = BlockEntity.loadStatic(entity.getBlockPos(), entity.getBlockState(), entity.saveWithFullMetadata(registries), registries);
+		helper.assertTrue(loaded instanceof ThorsHammerBlockEntity other && ItemStack.isSameItemSameComponents(other.getHammer(), hammer), "It was loaded as " + loaded);
+		helper.succeed();
+	}
+
+	// Charging
+
+	/** Two ground slams for a strike, and never more than that. The rod stands beside it. */
+	@GameTest(maxTicks = 100)
+	public void rodBesideItChargesIt(GameTestHelper helper) {
+		ground(helper);
+		put(helper, hammer(0), PLACE);
+		put(helper, ROD, 4, 1, 3);
+		assertSlams(helper, PLACE, 0);
+
+		for (int strikes = 1; strikes <= 3; strikes++) {
+			helper.runAfterDelay(10L * strikes, () -> strike(helper, new BlockPos(4, 1, 3)));
+			helper.runAfterDelay(10L * strikes + 8, () -> assertSlams(helper, PLACE, 2));
+		}
+
+		helper.runAfterDelay(45, helper::succeed);
+	}
+
+	/** Real lightning from the sky, into a rod on a block above it. */
+	@GameTest(maxTicks = 60)
+	public void lightningFromTheSkyChargesIt(GameTestHelper helper) {
+		ground(helper);
+		put(helper, hammer(0), PLACE);
+		helper.setBlock(PLACE.above(), ROD.defaultBlockState());
+		LightningBolt bolt = EntityTypes.LIGHTNING_BOLT.create(helper.getLevel(), EntitySpawnReason.COMMAND);
+		bolt.snapTo(Vec3.atBottomCenterOf(helper.absolutePos(PLACE.above(2))));
+		helper.getLevel().addFreshEntity(bolt);
+		helper.runAfterDelay(30, () -> {
+			assertSlams(helper, PLACE, 2);
+			helper.succeed();
+		});
+	}
+
+	@GameTest(maxTicks = 60)
+	public void wireChargesIt(GameTestHelper helper) {
+		ground(helper);
+		put(helper, ROD, 0, 1, 3);
+		put(helper, Lightning.COPPER_WIRE, 1, 1, 3);
+		put(helper, Lightning.COPPER_WIRE, 2, 1, 3);
+		put(helper, hammer(0), PLACE);
+		strike(helper, new BlockPos(0, 1, 3));
+		helper.runAfterDelay(20, () -> {
+			assertSlams(helper, PLACE, 2);
+			helper.succeed();
+		});
+	}
+
+	@GameTest(maxTicks = 60)
+	public void lightningBallChargesIt(GameTestHelper helper) {
+		ground(helper);
+		put(helper, hammer(0), PLACE);
+		LightningBall ball = new LightningBall(Lightning.THROWN_LIGHTNING_BALL, helper.getLevel());
+		ball.setPos(helper.absoluteVec(new Vec3(3.5, 4.0, 3.5)));
+		ball.shoot(0.0, -1.0, 0.0, 1.0F, 0.0F);
+		helper.getLevel().addFreshEntity(ball);
+		helper.runAfterDelay(30, () -> {
+			assertSlams(helper, PLACE, 2);
+			helper.succeed();
+		});
+	}
+
+	/** One ground slam after the other, until the hammer is full or the battery is empty. Another one that is switched off keeps everything. */
+	@GameTest(maxTicks = 260)
+	public void batteryChargesIt(GameTestHelper helper) {
+		ground(helper);
+		int little = 500;
+		// Beside the hammer, and at the end of a wire.
+		putBattery(helper, 3 * BatteryBlockEntity.SLAM + little, 1, 1, 1);
+		put(helper, hammer(0), new BlockPos(2, 1, 1));
+		putBattery(helper, BatteryBlockEntity.SLAM + little, 1, 1, 6);
+		put(helper, Lightning.COPPER_WIRE, 2, 1, 6);
+		put(helper, Lightning.COPPER_WIRE, 3, 1, 6);
+		put(helper, hammer(0), new BlockPos(4, 1, 6));
+		putBattery(helper, 2 * BatteryBlockEntity.SLAM, 6, 1, 1);
+		put(helper, hammer(0), new BlockPos(6, 1, 2));
+		BlockPos off = new BlockPos(6, 1, 1);
+		helper.setBlock(off, helper.getBlockState(off).setValue(BatteryBlock.ON, false));
+		helper.runAfterDelay(170, () -> {
+			assertSlams(helper, new BlockPos(2, 1, 1), 2);
+			assertSlams(helper, new BlockPos(4, 1, 6), 1);
+			assertSlams(helper, new BlockPos(6, 1, 2), 0);
+			helper.assertTrue(charge(helper, 1, 1, 1) == BatteryBlockEntity.SLAM + little, "The first battery has " + charge(helper, 1, 1, 1) + " left");
+			helper.assertTrue(charge(helper, 1, 1, 6) == little, "The battery at the wire has " + charge(helper, 1, 1, 6) + " left");
+			helper.assertTrue(charge(helper, 6, 1, 1) == 2 * BatteryBlockEntity.SLAM, "The battery that is off has " + charge(helper, 6, 1, 1) + " left");
+			helper.succeed();
+		});
+	}
+
+	/** Held against it, it gets as much as from a strike, even from one that is switched off. */
+	@GameTest
+	public void batteryChargesItInTheHand(GameTestHelper helper) {
+		ground(helper);
+		BlockPos pos = new BlockPos(3, 1, 3);
+		putBattery(helper, 3 * BatteryBlockEntity.SLAM + 5, 3, 1, 3);
+		boolean on = helper.getBlockState(pos).getValue(BatteryBlock.ON);
+		ServerPlayer player = player(helper, THROWER, hammer(0));
+
+		// Filled, clicked on once more while it is full, and then with others that are not empty or find too little.
+		int[] before = {0, 2, 1, 0};
+		int[] left = {BatteryBlockEntity.SLAM + 5, BatteryBlockEntity.SLAM + 5, 5, 5};
+
+		for (int i = 0; i < before.length; i++) {
+			player.setItemInHand(InteractionHand.MAIN_HAND, hammer(before[i]));
+			clickOn(helper, player, pos);
+			int found = ThorsHammerItem.slamsIn(player.getMainHandItem());
+			helper.assertTrue(found == (i == 3 ? 0 : 2) && charge(helper, 3, 1, 3) == left[i], "After " + (i + 1) + " clicks it has " + found + " slams, and the battery " + charge(helper, 3, 1, 3));
+		}
+
+		helper.assertBlockProperty(pos, BatteryBlock.ON, on);
+		helper.succeed();
+	}
+
+	private static void clickOn(GameTestHelper helper, ServerPlayer player, BlockPos pos) {
+		BlockPos block = helper.absolutePos(pos);
+		player.gameMode.useItemOn(player, player.level(), player.getMainHandItem(), InteractionHand.MAIN_HAND,
+				new BlockHitResult(Vec3.atCenterOf(block).add(0.0, 0.0, -0.5), Direction.NORTH, block, false));
+	}
+
+	@GameTest
+	public void coilChargesIt(GameTestHelper helper) {
+		ground(helper);
+		put(helper, Lightning.TESLA_COIL, 3, 1, 3);
+		strike(helper, PLACE);
+		ServerPlayer player = player(helper, THROWER, hammer(2));
+		clickOn(helper, player, PLACE);
+		helper.assertBlockProperty(PLACE, TeslaCoilBlock.LIT, true);
+		player.setItemInHand(InteractionHand.MAIN_HAND, hammer(0));
+		clickOn(helper, player, PLACE);
+		helper.assertTrue(ThorsHammerItem.slamsIn(player.getMainHandItem()) == 2, "It has " + ThorsHammerItem.slamsIn(player.getMainHandItem()) + " slams");
+		helper.assertBlockProperty(PLACE, TeslaCoilBlock.LIT, false);
+		player.setItemInHand(InteractionHand.MAIN_HAND, hammer(0));
+		clickOn(helper, player, PLACE);
+		helper.assertTrue(ThorsHammerItem.slamsIn(player.getMainHandItem()) == 0, "An empty coil has nothing to give");
+		helper.succeed();
+	}
+
+	/** Put down beside a coil, before or after lightning got there. A full one leaves the coil alone. */
+	@GameTest(maxTicks = 80)
+	public void coilBesideItChargesIt(GameTestHelper helper) {
+		ground(helper);
+		BlockPos coil = PLACE.east();
+		put(helper, Lightning.TESLA_COIL, 4, 1, 3);
+		strike(helper, coil);
+		put(helper, hammer(0), PLACE);
+		helper.startSequence().thenIdle(15)
+				.thenExecute(() -> {
+					assertSlams(helper, PLACE, 2);
+					helper.assertBlockProperty(coil, TeslaCoilBlock.LIT, false);
+					strike(helper, coil);
+				}).thenIdle(15)
+				.thenExecute(() -> {
+					assertSlams(helper, PLACE, 2);
+					helper.assertBlockProperty(coil, TeslaCoilBlock.LIT, true);
+					helper.setBlock(PLACE, Blocks.AIR);
+					helper.setBlock(coil, Blocks.AIR);
+					put(helper, Lightning.TESLA_COIL, 4, 1, 3);
+					put(helper, hammer(0), PLACE);
+				}).thenIdle(15)
+				.thenExecute(() -> {
+					assertSlams(helper, PLACE, 0);
+					strike(helper, coil);
+				}).thenIdle(15)
+				.thenExecute(() -> {
+					assertSlams(helper, PLACE, 2);
+					helper.assertBlockProperty(coil, TeslaCoilBlock.LIT, false);
+				}).thenSucceed();
+	}
+
+	/** Like all other weapons. */
+	@GameTest(maxTicks = 40)
+	public void enchantedHammerHoldsNoLightning(GameTestHelper helper) {
+		ground(helper);
+		var unbreaking = helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.UNBREAKING);
+		ItemStack hammer = hammer(0);
+		hammer.enchant(unbreaking, 1);
+		put(helper, hammer.copy(), PLACE);
+		strike(helper, PLACE);
+		assertSlams(helper, PLACE, 0);
+		helper.assertFalse(ChargedWeapons.charge(hammer), "It got a charge");
+		ItemStack charged = hammer(2);
+		charged.enchant(unbreaking, 1);
+		ServerPlayer player = player(helper, THROWER, charged);
+		helper.assertFalse(GroundSlam.tryToSlam(player), "Its lightning should sleep");
+		helper.succeed();
+	}
+
+	// The ground slam
+
+	@GameTest(maxTicks = 80)
+	public void slamHurtsEveryoneAround(GameTestHelper helper) {
+		ground(helper);
+		ServerPlayer player = player(helper, new Vec3(3.5, 1.0, 1.5), hammer(2));
+		ServerPlayer friend = player(helper, new Vec3(2.5, 1.0, 1.5), ItemStack.EMPTY);
+		friend.setGameMode(GameType.CREATIVE);
+		Mob near = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new Vec3(5.0, 1.0, 1.5));
+		Mob far = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new Vec3(3.5, 1.0, 5.9));
+		Mob outside = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new Vec3(7.4, 1.0, 7.4));
+		Mob above = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new Vec3(1.5, 5.0, 3.5));
+		helper.setBlock(new BlockPos(1, 4, 3), Blocks.GLASS);
+		TamableAnimal pet = helper.spawnWithNoFreeWill(EntityTypes.WOLF, new Vec3(1.5, 1.0, 2.5));
+		pet.tame(player);
+		Vec3 nearBefore = near.position();
+		Vec3 farBefore = far.position();
+		double[] highest = {0.0};
+		helper.onEachTick(() -> highest[0] = Math.max(highest[0], near.getY() - nearBefore.y));
+
+		helper.startSequence().thenIdle(3)
+				.thenExecute(() -> {
+					helper.assertTrue(GroundSlam.tryToSlam(player), "It should work");
+					float mostLost = near.getMaxHealth() - near.getHealth();
+					float leastLost = far.getMaxHealth() - far.getHealth();
+					helper.assertTrue(leastLost > 3.0F && mostLost > leastLost + 1.0F && mostLost <= GroundSlam.MOST_DAMAGE, "Those near and far away lost " + mostLost + " and " + leastLost);
+					helper.assertFalse(isHurt(outside) || isHurt(above), "Those too far away should not be hurt");
+					helper.assertFalse(isHurt(player) || isHurt(friend) || isHurt(pet), "The player and friends should not be hurt");
+					ItemStack hammer = player.getMainHandItem();
+					helper.assertTrue(ThorsHammerItem.slamsIn(hammer) == 1 && hammer.getDamageValue() == 2, "The hammer has " + hammer.getComponentsPatch());
+					helper.assertTrue(helper.getEntities(Lightning.GROUND_SLAM).size() == 1, "There should be lightning on the ground");
+					helper.assertTrue(helper.getEntities(Lightning.SHOCK_ARCS).size() == 2, "There should be lightning on both");
+					helper.assertFalse(GroundSlam.tryToSlam(player), "It should need a pause");
+				}).thenIdle(20)
+				.thenExecute(() -> {
+					helper.assertTrue(near.getX() > nearBefore.x + 0.8, "The near one was only pushed " + near.position().subtract(nearBefore));
+					helper.assertTrue(far.getZ() > farBefore.z + 0.4, "The far one was only pushed " + far.position().subtract(farBefore));
+					helper.assertTrue(highest[0] > 0.4, "It should be thrown up into the air, not " + highest[0]);
+					helper.assertTrue(helper.getEntities(Lightning.GROUND_SLAM).isEmpty(), "The lightning should be gone");
+				}).thenIdle(15)
+				.thenExecute(() -> {
+					helper.assertTrue(GroundSlam.tryToSlam(player) && ThorsHammerItem.slamsIn(player.getMainHandItem()) == 0, "It should work again");
+				}).thenSucceed();
+	}
+
+	@GameTest
+	public void slamDoesNotGoThroughWalls(GameTestHelper helper) {
+		ground(helper);
+		ServerPlayer player = player(helper, THROWER, hammer(2));
+		Mob hidden = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new BlockPos(1, 1, 4));
+		Mob behindCarpet = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new BlockPos(4, 1, 1));
+
+		for (BlockPos pos : BlockPos.betweenClosed(0, 1, 3, 7, 5, 3)) {
+			helper.setBlock(pos.immutable(), Blocks.STONE);
+		}
+
+		helper.setBlock(new BlockPos(2, 1, 1), Blocks.MOSS_CARPET);
+		helper.assertTrue(GroundSlam.tryToSlam(player), "It should work");
+		helper.assertTrue(isHurt(behindCarpet) && !isHurt(hidden), "Only those it can see should be hurt");
+		helper.succeed();
+	}
+
+	/** Each time the charge stays in the hammer. */
+	@GameTest
+	public void slamNeedsChargeAndGround(GameTestHelper helper) {
+		ground(helper);
+		ServerPlayer player = player(helper, THROWER, hammer(0));
+		helper.assertFalse(GroundSlam.tryToSlam(player), "Without a charge");
+		player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.TRIDENT));
+		helper.assertFalse(GroundSlam.tryToSlam(player), "Without a hammer");
+		player.setItemInHand(InteractionHand.MAIN_HAND, hammer(2));
+		player.snapTo(helper.absoluteVec(new Vec3(1.5, 5.5, 1.5)));
+		player.setOnGround(false);
+		helper.assertFalse(GroundSlam.tryToSlam(player), "High up in the air");
+		player.addEffect(new MobEffectInstance(Lightning.SHOCKED, 30));
+		player.snapTo(helper.absoluteVec(new Vec3(1.5, 2.2, 1.5)));
+		helper.assertFalse(GroundSlam.tryToSlam(player), "While stunned");
+		player.removeEffect(Lightning.SHOCKED);
+		helper.assertTrue(ThorsHammerItem.slamsIn(player.getMainHandItem()) == 2, "It lost some of its charge");
+		// From a jump, with the hammer in the other hand and something else in this one.
+		player.setItemInHand(InteractionHand.OFF_HAND, player.getMainHandItem());
+		player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
+		helper.assertTrue(GroundSlam.tryToSlam(player), "From a jump");
+		helper.assertTrue(ThorsHammerItem.slamsIn(player.getOffhandItem()) == 1 && player.getDeltaMovement().y < -1.0, "It should pull the player down");
+		helper.succeed();
+	}
+
+	/** When the last one is used, it is an ordinary hammer again. */
+	@GameTest
+	public void lastSlamEmptiesIt(GameTestHelper helper) {
+		ground(helper);
+		ServerPlayer player = player(helper, THROWER, hammer(1));
+		helper.assertTrue(GroundSlam.tryToSlam(player), "It should work");
+		helper.assertFalse(player.getMainHandItem().has(Lightning.CHARGE), "The charge should be gone");
+		BlockState placed = Lightning.THORS_HAMMER.defaultBlockState();
+		helper.assertTrue(placed.getLightEmission() == 0 && placed.setValue(ThorsHammerBlock.LIT, true).getLightEmission() > 0, "Only a charged one should glow");
+		helper.succeed();
+	}
+}

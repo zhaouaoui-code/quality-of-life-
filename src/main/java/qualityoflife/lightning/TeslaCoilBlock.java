@@ -53,6 +53,12 @@ public class TeslaCoilBlock extends BaseEntityBlock {
 		return true;
 	}
 
+	/** Its lightning went into something else. */
+	static void discharge(ServerLevel level, BlockPos pos) {
+		level.setBlockAndUpdate(pos, level.getBlockState(pos).setValue(LIT, false));
+		LightningNetwork.crackle(level, pos);
+	}
+
 	/** Only weapons do something. With everything else in hand it is a block like any other. */
 	@Override
 	protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
@@ -66,10 +72,8 @@ public class TeslaCoilBlock extends BaseEntityBlock {
 		if (problem == null) {
 			if (level instanceof ServerLevel serverLevel) {
 				ChargedWeapons.charge(stack);
-				LightningCharge charge = stack.get(Lightning.CHARGE);
-				player.sendOverlayMessage(Component.translatable("tooltip.quality_of_life.lightning_strikes", charge.left(), charge.full()));
-				serverLevel.setBlockAndUpdate(pos, state.setValue(LIT, false));
-				LightningNetwork.crackle(serverLevel, pos);
+				player.sendOverlayMessage(ChargedWeapons.describe(stack));
+				discharge(serverLevel, pos);
 			}
 
 			return InteractionResult.SUCCESS;
@@ -88,7 +92,7 @@ public class TeslaCoilBlock extends BaseEntityBlock {
 	}
 
 	private static boolean isWeapon(ItemStack stack) {
-		return ChargedWeapons.canCharge(stack) || stack.is(ItemTags.SWORDS) || stack.is(ItemTags.AXES) || stack.is(ItemTags.SPEARS);
+		return stack.is(Lightning.CHARGEABLE) || stack.is(ItemTags.SWORDS) || stack.is(ItemTags.AXES) || stack.is(ItemTags.SPEARS);
 	}
 
 	/** Why this coil can't charge a weapon, as the end of a translation key, or null if it can. */

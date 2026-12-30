@@ -35,7 +35,7 @@ jobs:
           base64 -w 3000 "$jar" | sed 's|^|JAR |'
 
   # Playing through everything takes about 90 minutes of computing time, so it only runs when the commit message asks for it:
-  # with "[test all]", which every release needs, or with "[test gremlins]" for that part alone.
+  # with "[test all]", which every release needs, or with "[test lightning]", "[test hammer]" or "[test gremlins]" for that part alone.
   client:
     if: ${{ contains(github.event.head_commit.message, '[test ') }}
     runs-on: ubuntu-24.04
@@ -43,7 +43,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(contains(github.event.head_commit.message, '[test gremlins]') && '["gremlins"]' || '["armor", "creatures", "balls", "saplingers", "surroundings", "trees", "obsidian", "lightning", "survival", "gremlins"]') }}
+        part: ${{ fromJSON(contains(github.event.head_commit.message, '[test gremlins]') && '["gremlins"]' || contains(github.event.head_commit.message, '[test hammer]') && '["hammer"]' || contains(github.event.head_commit.message, '[test lightning]') && '["lightning", "hammer"]' || '["armor", "creatures", "balls", "saplingers", "surroundings", "trees", "obsidian", "lightning", "hammer", "survival", "gremlins"]') }}
     env:
       PLAYTHROUGH_PART: ${{ matrix.part }}
     steps:

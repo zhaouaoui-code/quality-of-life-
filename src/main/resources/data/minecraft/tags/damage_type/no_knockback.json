@@ -1,5 +1,6 @@
 {
   "values": [
-    "quality_of_life:electrified_floor"
+    "quality_of_life:electrified_floor",
+    "quality_of_life:ground_slam"
   ]
 }

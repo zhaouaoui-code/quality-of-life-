@@ -25,6 +25,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -41,7 +42,11 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.animal.equine.Horse;
+import net.minecraft.world.entity.decoration.ItemFrame;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.zombie.Husk;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
@@ -52,6 +57,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
@@ -60,6 +66,7 @@ import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.RedstoneWireBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 import qualityoflife.lightning.BatteryBlock;
@@ -74,6 +81,9 @@ import qualityoflife.lightning.LightningNetwork;
 import qualityoflife.lightning.ResistorBlock;
 import qualityoflife.lightning.ShockEffect;
 import qualityoflife.lightning.TeslaCoilBlock;
+import qualityoflife.lightning.ThorsHammerBlock;
+import qualityoflife.lightning.ThorsHammerItem;
+import qualityoflife.lightning.ThrownHammer;
 import qualityoflife.lightning.WireSide;
 
 /**
@@ -112,17 +122,29 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 	@Override
 	public void runTest(ClientGameTestContext context) {
 		String part = System.getenv("PLAYTHROUGH_PART");
-
-		if (part != null && !part.equals("lightning")) {
-			return;
-		}
+		this.context = context;
 
 		for (int x = ROD_POS.getX() + 1; x < BATTERY_POS.getX(); x++) {
 			this.inputWires.add(new BlockPos(x, FLOOR, 0));
 		}
 
 		this.inputWires.add(COIL_POS.north());
-		this.context = context;
+
+		if (part == null || part.equals("lightning")) {
+			play(this::playWithLightning, () -> step("coming back", this::comeBack));
+		}
+
+		if (part == null || part.equals("hammer")) {
+			play(this::playWithHammer, () -> step("coming back with the hammer", this::comeBackWithHammer));
+		}
+
+		if (!this.failures.isEmpty()) {
+			throw new AssertionError("Lightning problems:\n" + String.join("\n", this.failures));
+		}
+	}
+
+	/** In a new world, which is then saved and opened again. */
+	private void play(Runnable steps, Runnable stepsAfterLoading) {
 		TestWorldSave save;
 
 		try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
@@ -132,37 +154,50 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 			context.getInput().resizeWindow(1280, 720);
 			context.waitTicks(5);
 			command("difficulty normal");
-			step("lightning items", this::photographItems);
-			step("crafting at a table", this::craftEverything);
-			step("charged weapons in hand", this::filmWeapons);
-			step("charged weapons in the inventory", this::filmSlots);
-			step("lightning in a long wire", this::filmPulses);
-			step("being stunned with all keys down", this::beStunnedWithKeysDown);
-			step("being stunned with a bow", this::beStunnedWithBow);
-			step("being stunned while digging", this::beStunnedWhileDigging);
-			step("being stunned in a boat", this::beStunnedInBoat);
-			step("being stunned on a horse", this::beStunnedOnHorse);
-			step("being stunned in the air", this::beStunnedInAir);
-			step("what being stunned looks like", this::filmBeingStunned);
-			step("building the machine", this::buildMachine);
-			step("throwing the ball at the rod", this::throwBallAtRod);
-			step("the charged coil", this::filmCoil);
-			step("charging a sword", this::chargeSword);
-			step("fighting zombies", this::fightZombies);
-			step("lever and resistor", this::switchLeverAndResistor);
-			step("the battery by hand", this::switchBattery);
-			step("walking over the floor", this::walkOverFloor);
-			step("getting ready to leave", this::prepareToLeave);
+			steps.run();
 		}
 
 		try (TestSingleplayerContext singleplayer = save.open()) {
 			this.world = singleplayer;
-			step("coming back", this::comeBack);
+			stepsAfterLoading.run();
 		}
+	}
 
-		if (!this.failures.isEmpty()) {
-			throw new AssertionError("Lightning problems:\n" + String.join("\n", this.failures));
-		}
+	private void playWithLightning() {
+		step("lightning items", this::photographItems);
+		step("crafting at a table", this::craftEverything);
+		step("charged weapons in hand", this::filmWeapons);
+		step("charged weapons in the inventory", this::filmSlots);
+		step("lightning in a long wire", this::filmPulses);
+		step("being stunned with all keys down", this::beStunnedWithKeysDown);
+		step("being stunned with a bow", this::beStunnedWithBow);
+		step("being stunned while digging", this::beStunnedWhileDigging);
+		step("being stunned in a boat", this::beStunnedInBoat);
+		step("being stunned on a horse", this::beStunnedOnHorse);
+		step("being stunned in the air", this::beStunnedInAir);
+		step("what being stunned looks like", this::filmBeingStunned);
+		step("building the machine", this::buildMachine);
+		step("throwing the ball at the rod", this::throwBallAtRod);
+		step("the charged coil", this::filmCoil);
+		step("charging a sword", this::chargeSword);
+		step("fighting zombies", this::fightZombies);
+		step("lever and resistor", this::switchLeverAndResistor);
+		step("the battery by hand", this::switchBattery);
+		step("walking over the floor", this::walkOverFloor);
+		step("getting ready to leave", this::prepareToLeave);
+	}
+
+	private void playWithHammer() {
+		step("crafting the hammer", this::craftHammer);
+		step("what the hammer looks like", this::photographHammer);
+		step("throwing the hammer", this::throwHammer);
+		step("throwing the hammer at nothing", this::throwHammerAtNothing);
+		step("putting the hammer down", this::putHammerDown);
+		step("charging the hammer with a battery and a coil", this::chargeHammerInHand);
+		step("the chat without a charge", this::openChatWithHammer);
+		step("slamming the ground", this::slamGround);
+		step("slamming the ground from a jump", this::slamGroundFromJump);
+		step("leaving while the hammer is in the air", this::leaveWithoutHammer);
 	}
 
 	private void step(String name, Step step) {
@@ -202,19 +237,9 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		return stack;
 	}
 
-	private static ItemStack battery(int charge) {
-		ItemStack stack = new ItemStack(Lightning.BATTERY);
-
-		if (charge > 0) {
-			stack.set(Lightning.BATTERY_CHARGE, charge);
-		}
-
-		return stack;
-	}
-
 	private void photographItems() {
 		List<ItemStack> stacks = new ArrayList<>(List.of(new ItemStack(Lightning.COPPER_WIRE, 3), new ItemStack(Lightning.TESLA_COIL), new ItemStack(Lightning.RESISTOR),
-				battery(0), battery(BatteryBlockEntity.STRIKE), battery(BatteryBlockEntity.FULL), new ItemStack(Lightning.LIGHTNING_BALL), new ItemStack(ROD), new ItemStack(Items.LEVER)));
+				new ItemStack(Lightning.BATTERY), new ItemStack(Lightning.THORS_HAMMER), charged(Lightning.THORS_HAMMER.asItem()), new ItemStack(Lightning.LIGHTNING_BALL), new ItemStack(ROD), new ItemStack(Items.LEVER)));
 
 		for (Item item : List.of(Items.COPPER_SWORD, Items.COPPER_AXE, Items.COPPER_SPEAR, Items.IRON_SWORD, Items.IRON_AXE, Items.IRON_SPEAR,
 				Items.GOLDEN_SWORD, Items.GOLDEN_AXE, Items.GOLDEN_SPEAR, Items.NETHERITE_SWORD, Items.NETHERITE_AXE, Items.NETHERITE_SPEAR)) {
@@ -282,6 +307,18 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		context.waitTicks(3);
 	}
 
+	private void craftHammer() {
+		arena();
+		craft(Lightning.THORS_HAMMER, 1, List.of(new ItemStack(Items.IRON_BLOCK, 2), new ItemStack(Items.NETHERITE_INGOT), new ItemStack(Items.WIND_CHARGE, 2),
+				new ItemStack(Items.BREEZE_ROD), new ItemStack(Items.TRIDENT)), () -> {
+			lay(Items.IRON_BLOCK, 1, 3);
+			lay(Items.NETHERITE_INGOT, 2);
+			lay(Items.WIND_CHARGE, 4, 6);
+			lay(Items.BREEZE_ROD, 5);
+			lay(Items.TRIDENT, 8);
+		});
+	}
+
 	private void filmWeapons() {
 		arena();
 		command("fill -4 " + FLOOR + " 6 4 " + (FLOOR + 5) + " 6 spruce_planks");
@@ -305,7 +342,7 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		arena();
 		stand(new BlockPos(0, FLOOR, 0));
 		List<ItemStack> stacks = List.of(charged(Items.COPPER_SWORD), worn(Items.IRON_SWORD, 0.75F), worn(Items.GOLDEN_SWORD, 0.5F), worn(Items.NETHERITE_SWORD, 0.1F),
-				charged(Items.IRON_AXE), worn(Items.GOLDEN_AXE, 0.6F), charged(Items.IRON_SPEAR), worn(Items.NETHERITE_SPEAR, 0.3F), battery(BatteryBlockEntity.STRIKE / 2));
+				charged(Items.IRON_AXE), worn(Items.GOLDEN_AXE, 0.6F), charged(Items.IRON_SPEAR), worn(Items.NETHERITE_SPEAR, 0.3F), charged(Lightning.THORS_HAMMER.asItem()), new ItemStack(Lightning.THORS_HAMMER));
 		server(level -> {
 			for (int i = 0; i < stacks.size(); i++) {
 				player().getInventory().setItem(i, stacks.get(i));
@@ -320,7 +357,7 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		context.waitTicks(2);
 		film("charged-slots", 30, 1);
 
-		for (Item item : List.of(Items.IRON_SWORD, Lightning.BATTERY.asItem())) {
+		for (Item item : List.of(Items.IRON_SWORD, Lightning.THORS_HAMMER.asItem())) {
 			double[] position = slotPosition(slot(stack -> stack.is(item)));
 			context.getInput().setCursorPos(position[0], position[1]);
 			context.waitTicks(3);
@@ -944,6 +981,309 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		}
 	}
 
+	// The hammer
+
+	private static ItemStack hammer(int slams) {
+		ItemStack hammer = new ItemStack(Lightning.THORS_HAMMER);
+
+		if (slams > 0) {
+			hammer.set(Lightning.CHARGE, new LightningCharge(slams, ThorsHammerItem.MOST_SLAMS));
+		}
+
+		return hammer;
+	}
+
+	private int slams() {
+		return onServer(level -> ThorsHammerItem.slamsIn(player().getMainHandItem()));
+	}
+
+	private boolean holdsHammer() {
+		return onServer(level -> player().getMainHandItem().is(Lightning.THORS_HAMMER.asItem()));
+	}
+
+	/** Husks that only fall and get pushed. */
+	private void spawnHusks(Vec3... places) {
+		server(level -> {
+			for (Vec3 place : places) {
+				spawn(level, EntityTypes.HUSK, place, 180.0F).removeFreeWill();
+			}
+		});
+		context.waitTicks(5);
+	}
+
+	private int hurtHusks() {
+		return onServer(level -> (int) all(level, Husk.class).stream().filter(husk -> husk.getHealth() < husk.getMaxHealth()).count());
+	}
+
+	private void setCamera(CameraType camera) {
+		context.runOnClient(client -> client.options.setCameraType(camera));
+		context.waitTicks(2);
+	}
+
+	private boolean isChatOpen() {
+		return context.computeOnClient(client -> client.gui.screen() instanceof ChatScreen);
+	}
+
+	/** In first person, from outside, on the ground, in a frame, and as a block. */
+	private void photographHammer() {
+		arena();
+		command("fill -4 " + FLOOR + " 6 4 " + (FLOOR + 5) + " 6 spruce_planks");
+		stand(new BlockPos(0, FLOOR, 0));
+
+		for (int slams : new int[] {0, ThorsHammerItem.MOST_SLAMS}) {
+			String name = slams == 0 ? "hammer" : "hammer-charged";
+			hold(hammer(slams));
+			context.getInput().lookAt(0.0F, 5.0F);
+			context.waitTicks(20);
+
+			if (slams == 0) {
+				photographWithHud(name + "-in-hand");
+			} else {
+				film(name + "-in-hand", 30, 1);
+			}
+
+			context.getInput().lookAt(140.0F, 0.0F);
+			setCamera(CameraType.THIRD_PERSON_FRONT);
+			context.waitTicks(10);
+			photographWithHud(name + "-from-the-front");
+			setCamera(CameraType.THIRD_PERSON_BACK);
+			context.getInput().lookAt(20.0F, 10.0F);
+			context.waitTicks(10);
+			photographWithHud(name + "-from-behind");
+			setCamera(CameraType.FIRST_PERSON);
+		}
+
+		arena();
+		command("fill -4 " + FLOOR + " 4 4 " + (FLOOR + 3) + " 4 spruce_planks");
+		server(level -> {
+			ThorsHammerItem item = (ThorsHammerItem) Lightning.THORS_HAMMER.asItem();
+
+			for (int slams : new int[] {0, ThorsHammerItem.MOST_SLAMS}) {
+				int x = slams == 0 ? 1 : -1;
+				ItemEntity dropped = new ItemEntity(level, x + 0.5, FLOOR, 2.0, hammer(slams), 0.0, 0.0, 0.0);
+				dropped.setNeverPickUp();
+				level.addFreshEntity(dropped);
+				ItemFrame frame = new ItemFrame(level, new BlockPos(x, FLOOR + 1, 3), Direction.NORTH);
+				frame.setItem(hammer(slams), false);
+				level.addFreshEntity(frame);
+				BlockPos below = new BlockPos(2 * x, FLOOR - 1, 1);
+				item.useOn(new UseOnContext(level, null, InteractionHand.MAIN_HAND, hammer(slams), new BlockHitResult(Vec3.upFromBottomCenterOf(below, 1.0), Direction.UP, below, false)));
+			}
+		});
+		check(blockAt(new BlockPos(2, FLOOR, 1)).is(Lightning.THORS_HAMMER) && blockAt(new BlockPos(-2, FLOOR, 1)).getValue(ThorsHammerBlock.LIT), "The hammers do not stand there");
+		fly(0.5, FLOOR, -2.0, 15.0F);
+		context.waitTicks(10);
+		film("hammers-in-the-world", 24, 1);
+		command("time set midnight");
+		fly(-0.9, FLOOR - 0.4, -0.7, 28.0F);
+		context.waitTicks(15);
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		film("hammer-charged-at-night", 30, 1);
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		command("time set noon");
+	}
+
+	private void throwHammer() {
+		for (CameraType camera : List.of(CameraType.FIRST_PERSON, CameraType.THIRD_PERSON_BACK)) {
+			arena();
+			boolean first = camera == CameraType.FIRST_PERSON;
+			spawnHusks(new Vec3(0.5, FLOOR, 2.5), new Vec3(4.5, FLOOR, 4.5), new Vec3(-3.5, FLOOR, 5.5), new Vec3(-8.5, FLOOR, 6.5));
+			stand(new BlockPos(0, FLOOR, -5));
+			hold(hammer(first ? 0 : 1));
+			setCamera(camera);
+			lookAt(new Vec3(0.5, FLOOR + 1.2, 2.5));
+			context.waitTicks(5);
+			context.getInput().pressKey(options -> options.keyUse);
+			boolean[] flew = {false};
+			film(first ? "hammer-throw" : "hammer-throw-from-behind", 45, 2, level -> {
+				flew[0] |= !all(level, ThrownHammer.class).isEmpty();
+				return flew[0] && all(level, ThrownHammer.class).isEmpty();
+			});
+			context.waitTicks(3);
+			photographWithHud(first ? "hammer-is-back" : "hammer-is-back-from-behind");
+			setCamera(CameraType.FIRST_PERSON);
+			check(flew[0], "It was not thrown");
+			check(hurtHusks() == ThrownHammer.MOST_HITS, "It hit " + hurtHusks() + " husks");
+			check(holdsHammer() && slams() == (first ? 0 : 1), "It did not come back: " + onServer(level -> player().getMainHandItem()));
+			check(context.computeOnClient(client -> client.player.getMainHandItem().is(Lightning.THORS_HAMMER.asItem())), "The client does not know that it is back");
+		}
+	}
+
+	/** Up into the sky, at the ground in front of a wall, and over and over again with the button held down. */
+	private void throwHammerAtNothing() {
+		arena();
+		command("fill -4 " + FLOOR + " 3 4 " + (FLOOR + 4) + " 3 stone");
+		stand(new BlockPos(0, FLOOR, -5));
+		hold(hammer(0));
+
+		for (float pitch : new float[] {-80.0F, 5.0F}) {
+			context.getInput().lookAt(0.0F, pitch);
+			context.waitTicks(12);
+			context.getInput().pressKey(options -> options.keyUse);
+			context.waitTicks(3);
+			check(!holdsHammer(), "It was not thrown");
+			waitUntil(level -> holdsHammer(), 150, "It did not come back from " + pitch);
+			context.waitTicks(25);
+		}
+
+		// The other hand must not put down a torch while the hammer is away.
+		server(level -> player().setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.TORCH, 8)));
+		context.getInput().lookAt(0.0F, 35.0F);
+		context.waitTicks(3);
+		context.getInput().holdKeyFor(options -> options.keyUse, 60);
+		waitUntil(level -> holdsHammer(), 100, "It did not come back");
+		int torches = onServer(level -> player().getOffhandItem().getCount());
+		check(torches == 8, "It put down " + (8 - torches) + " torches");
+		check(onServer(level -> player().getInventory().countItem(Lightning.THORS_HAMMER.asItem())) == 1, "There are several hammers now");
+		int wear = onServer(level -> player().getMainHandItem().getDamageValue());
+		System.out.println("PLAYTHROUGH measured: thrown " + wear + " times altogether");
+		check(wear >= 4 && wear <= 6, "It was thrown " + wear + " times");
+	}
+
+	/** With real lightning, a rod beside it, and real clicks. */
+	private void putHammerDown() {
+		arena();
+		BlockPos pos = new BlockPos(0, FLOOR, -2);
+		build(ROD, pos.east());
+		stand(new BlockPos(0, FLOOR, -5));
+		hold(hammer(0));
+		context.getInput().holdKey(options -> options.keyShift);
+		context.waitTicks(3);
+		clickOn(Vec3.atBottomCenterOf(pos));
+		context.getInput().releaseKey(options -> options.keyShift);
+		check(blockAt(pos).is(Lightning.THORS_HAMMER) && !holdsHammer(), "It was not put down");
+		photographWithHud("hammer-put-down");
+		server(level -> {
+			player().setGameMode(GameType.CREATIVE);
+			LightningBolt bolt = EntityTypes.LIGHTNING_BOLT.create(level, EntitySpawnReason.COMMAND);
+			bolt.snapTo(Vec3.atBottomCenterOf(pos.east().above()));
+			level.addFreshEntity(bolt);
+		});
+		film("hammer-struck-by-lightning", 30, 1);
+		check(blockAt(pos).getValue(ThorsHammerBlock.LIT), "It got no charge");
+		stand(new BlockPos(0, FLOOR, -5));
+		command("fill -15 " + FLOOR + " -15 15 " + (FLOOR + 1) + " 15 air replace fire");
+		hold(ItemStack.EMPTY);
+		clickOn(Vec3.atBottomCenterOf(pos).add(0.0, 0.3, 0.0));
+		check(blockAt(pos).isAir() && holdsHammer() && slams() == ThorsHammerItem.MOST_SLAMS, "It was picked up as " + onServer(level -> player().getMainHandItem()));
+		photographWithHud("hammer-picked-up");
+	}
+
+	private void chargeHammerInHand() {
+		arena();
+		BlockPos battery = new BlockPos(-1, FLOOR, -2);
+		BlockPos coil = new BlockPos(1, FLOOR, -2);
+		build(Lightning.BATTERY, battery);
+		build(Lightning.TESLA_COIL, coil);
+		server(level -> {
+			LightningNetwork.strike(level, battery);
+			LightningNetwork.strike(level, coil);
+		});
+		stand(new BlockPos(0, FLOOR, -4));
+
+		for (BlockPos pos : List.of(battery, coil)) {
+			hold(hammer(0));
+			clickOn(Vec3.atCenterOf(pos));
+			photographWithHud(pos == battery ? "hammer-charged-at-battery" : "hammer-charged-at-coil");
+			check(slams() == ThorsHammerItem.MOST_SLAMS, "It has " + slams() + " slams");
+		}
+
+		check(onServer(level -> ((BatteryBlockEntity) level.getBlockEntity(battery)).getCharge()) == 0, "The battery should be empty");
+		check(!blockAt(coil).getValue(TeslaCoilBlock.LIT), "The coil should be empty");
+	}
+
+	/** The same key as always, unless a charged hammer is in the hand. */
+	private void openChatWithHammer() {
+		arena();
+		stand(new BlockPos(0, FLOOR, -4));
+
+		for (ItemStack stack : List.of(ItemStack.EMPTY, hammer(0))) {
+			hold(stack);
+			context.getInput().pressKey(InputConstants.KEY_T);
+			context.waitTicks(2);
+			check(isChatOpen(), "The chat did not open with " + stack);
+			context.setScreen(() -> null);
+			context.waitTicks(2);
+		}
+	}
+
+	private void slamGround() {
+		for (CameraType camera : List.of(CameraType.THIRD_PERSON_BACK, CameraType.FIRST_PERSON)) {
+			arena();
+			boolean first = camera == CameraType.FIRST_PERSON;
+			command("time set " + (first ? "midnight" : "noon"));
+			spawnHusks(new Vec3(0.5, FLOOR, 0.0), new Vec3(3.0, FLOOR, -1.0), new Vec3(-2.5, FLOOR, -0.5), new Vec3(0.5, FLOOR, 6.5));
+			stand(new BlockPos(0, FLOOR, -3));
+			hold(hammer(ThorsHammerItem.MOST_SLAMS));
+			setCamera(camera);
+			context.getInput().lookAt(first ? 0.0F : 20.0F, 25.0F);
+			context.waitTicks(10);
+			context.getInput().pressKey(InputConstants.KEY_T);
+			film(first ? "ground-slam-at-night" : "ground-slam", 25, 2);
+			check(!isChatOpen(), "The chat opened");
+			check(slams() == 1, "It has " + slams() + " slams left");
+			check(hurtHusks() == 3, "It hurt " + hurtHusks() + " husks");
+			check(onServer(level -> player().getHealth() == player().getMaxHealth()), "It hurt the player");
+			// Pressed once more too early: neither a slam nor the chat.
+			context.getInput().pressKey(InputConstants.KEY_T);
+			context.waitTicks(2);
+			check(!isChatOpen() && slams() == 1, "It should need a pause");
+			context.waitTicks(20);
+			context.getInput().pressKey(InputConstants.KEY_T);
+			context.waitTicks(3);
+			check(!isChatOpen() && slams() == 0 && holdsHammer(), "The second slam did not work");
+			photographWithHud(first ? "ground-slam-seen-at-night" : "ground-slam-seen");
+			context.waitTicks(35);
+			context.getInput().pressKey(InputConstants.KEY_T);
+			context.waitTicks(2);
+			check(isChatOpen(), "Without a charge the chat should open again");
+			context.setScreen(() -> null);
+			setCamera(CameraType.FIRST_PERSON);
+		}
+
+		command("time set noon");
+	}
+
+	private void slamGroundFromJump() {
+		arena();
+		spawnHusks(new Vec3(0.5, FLOOR, 0.0));
+		stand(new BlockPos(0, FLOOR, -3));
+		hold(hammer(1));
+		setCamera(CameraType.THIRD_PERSON_BACK);
+		context.getInput().lookAt(20.0F, 20.0F);
+		context.waitTicks(5);
+		context.getInput().holdKeyFor(options -> options.keyJump, 2);
+		context.waitTicks(3);
+		check(onServer(level -> player().getY()) > FLOOR + 0.5, "The player should be in the air");
+		context.getInput().pressKey(InputConstants.KEY_T);
+		film("ground-slam-from-a-jump", 20, 2);
+		setCamera(CameraType.FIRST_PERSON);
+		check(hurtHusks() == 1 && slams() == 0, "It did not work");
+		check(onServer(level -> player().getHealth() == player().getMaxHealth()), "It hurt the player");
+		check(onServer(level -> player().onGround()), "The player should be back on the ground");
+	}
+
+	private void leaveWithoutHammer() {
+		arena();
+		stand(new BlockPos(0, FLOOR, -4));
+		context.getInput().pressKey(options -> options.keyHotbarSlots[4]);
+		context.waitTicks(3);
+		hold(hammer(1));
+		context.getInput().lookAt(0.0F, -70.0F);
+		context.waitTicks(3);
+		context.getInput().pressKey(options -> options.keyUse);
+		context.waitTicks(4);
+		check(onServer(level -> all(level, ThrownHammer.class).size() == 1 && player().getInventory().isEmpty()), "It should be in the air");
+	}
+
+	private void comeBackWithHammer() {
+		world.getConnection().waitForChunksRender();
+		context.waitTicks(20);
+		ItemStack found = onServer(level -> player().getInventory().getItem(4).copy());
+		check(ThorsHammerItem.slamsIn(found) == 1 && found.getDamageValue() == 1, "Its slot has " + found + found.getComponentsPatch());
+		check(onServer(level -> all(level, ThrownHammer.class).isEmpty() && player().getInventory().countItem(Lightning.THORS_HAMMER.asItem()) == 1), "There are several hammers now");
+	}
+
 	// Saving
 
 	/** Lightning is still on its way when the game is closed. */
@@ -955,7 +1295,6 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		server(level -> {
 			player().getInventory().clearContent();
 			player().getInventory().setItem(0, worn(Items.IRON_AXE, 0.5F));
-			player().getInventory().setItem(1, battery(1234));
 		});
 		context.waitTicks(5);
 		server(level -> {
@@ -969,8 +1308,6 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		context.waitTicks(40);
 		ItemStack axe = onServer(level -> player().getInventory().getItem(0).copy());
 		check(ItemStack.isSameItemSameComponents(axe, worn(Items.IRON_AXE, 0.5F)), "The axe came back as " + axe.getComponentsPatch());
-		ItemStack carried = onServer(level -> player().getInventory().getItem(1).copy());
-		check(carried.is(Lightning.BATTERY.asItem()) && carried.getOrDefault(Lightning.BATTERY_CHARGE, 0) == 1234, "The battery came back as " + carried.getComponentsPatch());
 		check(blockAt(COIL_POS).getValue(TeslaCoilBlock.LIT), "Lightning did not get to the coil before saving");
 		int expected = this.chargeBeforeLeaving + BatteryBlockEntity.STRIKE;
 		check(charge() <= expected && charge() > expected - 1200, "The battery came back with " + charge() + " instead of " + expected);
