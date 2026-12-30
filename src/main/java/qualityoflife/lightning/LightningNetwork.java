@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
@@ -17,6 +18,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.LightningRodBlock;
@@ -66,6 +68,14 @@ public final class LightningNetwork {
 		// Lightning on its way is not saved.
 		ServerLifecycleEvents.BEFORE_SAVE.register((server, flush, force) -> finishAll());
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> finishAll());
+		// The chunks around a player who leaves can be gone before the next tick.
+		ServerPlayerEvents.LEAVE.register(player -> {
+			LightningNetwork network = NETWORKS.get(player.level());
+
+			if (network != null) {
+				network.finishWhereChunksUnload();
+			}
+		});
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> NETWORKS.clear());
 	}
 
@@ -114,6 +124,18 @@ public final class LightningNetwork {
 			network.pulses.forEach(Pulse::finish);
 			network.pulses.clear();
 		}
+	}
+
+	/** Lets lightning arrive now, except where chunks are always loaded. */
+	private void finishWhereChunksUnload() {
+		this.pulses.removeIf(pulse -> {
+			if (this.level.getForceLoadedChunks().contains(ChunkPos.pack(pulse.search.start))) {
+				return false;
+			}
+
+			pulse.finish();
+			return true;
+		});
 	}
 
 	private void tick() {

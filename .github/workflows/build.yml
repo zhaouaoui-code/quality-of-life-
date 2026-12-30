@@ -56,7 +56,13 @@ jobs:
           distribution: 'microsoft'
       - name: install display tools
         timeout-minutes: 10
-        run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers xvfb imagemagick
+        run: |
+          # The servers with the packages hang now and then.
+          for attempt in 1 2 3; do
+            sudo timeout -k 10 60 apt-get update && sudo timeout -k 10 120 apt-get install -y mesa-vulkan-drivers xvfb imagemagick && exit 0
+            sleep 5; sudo dpkg --configure -a
+          done
+          exit 1
       - name: play through the features
         run: chmod +x ./gradlew && ./gradlew runProductionClientGameTest
       - name: capture screenshots

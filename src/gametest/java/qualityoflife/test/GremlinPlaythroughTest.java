@@ -541,6 +541,8 @@ public class GremlinPlaythroughTest implements FabricClientGameTest {
 	}
 
 	private void spawnInLandscapes() {
+		// The last structure was in the Nether.
+		goTo(Level.OVERWORLD, 0, 200, 0);
 		command("time set noon");
 		Map<GremlinHome, List<ResourceKey<Biome>>> places = Map.of(GremlinHome.MESA, List.of(Biomes.BADLANDS, Biomes.ERODED_BADLANDS), GremlinHome.MOUNTAIN, List.of(Biomes.JAGGED_PEAKS, Biomes.STONY_PEAKS, Biomes.FROZEN_PEAKS));
 
