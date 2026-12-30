@@ -197,7 +197,7 @@ public class GremlinTest {
 	}
 
 	/** Where no block is far and wide, the game takes shortcuts with air. */
-	@GameTest(maxTicks = 80)
+	@GameTest(maxTicks = 4000)
 	public void lightWorksInEmptyAir(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		// The lowest layer of a cube of 16 blocks that has nothing in it.
@@ -210,12 +210,11 @@ public class GremlinTest {
 		helper.startSequence().thenIdle(12).thenExecute(() -> {
 			helper.assertTrue(!gremlin.isRemoved() && gremlin.blockPosition().equals(pos), "The gremlin is gone: " + gremlin);
 			helper.assertTrue(level.getBlockState(pos).is(Gremlins.GLOW), "No light in the air");
-			helper.assertTrue(level.getBrightness(LightLayer.BLOCK, pos) == GremlinGlowBlock.LIGHT, "It is " + level.getBrightness(LightLayer.BLOCK, pos) + " bright");
-			gremlin.discard();
-		}).thenIdle(12).thenExecute(() -> {
-			helper.assertTrue(level.getBlockState(pos).is(Blocks.AIR), "The light stayed");
-			helper.assertTrue(level.getBrightness(LightLayer.BLOCK, pos) == 0, "It is still bright");
-		}).thenSucceed();
+			// The game works out the brightness besides everything else, and the ticks of a test don't wait for it.
+		}).thenWaitUntil(() -> helper.assertTrue(level.getBrightness(LightLayer.BLOCK, pos) == GremlinGlowBlock.LIGHT, "It is " + level.getBrightness(LightLayer.BLOCK, pos) + " bright"))
+		.thenExecute(gremlin::discard).thenIdle(12)
+		.thenExecute(() -> helper.assertTrue(level.getBlockState(pos).is(Blocks.AIR), "The light stayed"))
+		.thenWaitUntil(() -> helper.assertTrue(level.getBrightness(LightLayer.BLOCK, pos) == 0, "It is still bright")).thenSucceed();
 	}
 
 	/** Those that someone keeps are not removed when nobody is around, also right after loading. */
