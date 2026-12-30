@@ -97,7 +97,7 @@ Craft it from **2 iron blocks, a netherite ingot, 2 wind charges, a breeze rod a
 
 - **Right-click throws it.** It flies head first, hits up to 3 mobs, one after the other, and then comes back to your hand by itself.
 - **Sneak and right-click puts it down**, so that lightning can charge it: from a lightning rod, a copper wire or a charged
-  Tesla Coil. You can also right-click a charged coil with it. A battery can charge the coil, but not the hammer itself.
+  Tesla Coil. With an empty hammer in your hand, look at a charged coil and press T, or right-click it, to take its charge. A battery can charge the coil, but not the hammer itself.
 - **Press T with a charged hammer** to lift it over your head and smash it into the ground. Lightning deals 5 hearts to everyone within 5 blocks and throws them back.
   A strike of lightning is good for 2 slams, and that is all it can hold. Without a charge, T opens the chat as always, and you can change the key.
 
@@ -157,7 +157,8 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 - Electrified floors don't slow you down any more. Instead, they sometimes freeze you for half a second.
 - All metal floors can be electrified now: iron, gold, netherite, raw metal, copper bulbs, and metal blocks of many other mods. Copper still must not be oxidised.
 - Batteries charge Tesla Coils, by touch or through wires. That takes 7 days of power.
-- Batteries don't charge Thor's Hammer directly any more. Let the battery charge a Tesla Coil, and the coil charges the hammer, by touch, through wires or with a right-click.
+- Batteries don't charge Thor's Hammer directly any more. Let the battery charge a Tesla Coil, and the coil charges the hammer, by touch or through wires.
+- Press T while you look at a Tesla Coil with an empty hammer in your hand, and the charge of the coil moves into the hammer.
 
 ## Changelog for 1.4.2
 

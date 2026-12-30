@@ -198,6 +198,7 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		step("putting the hammer down", this::putHammerDown);
 		step("charging the hammer at a coil", this::chargeHammerInHand);
 		step("charging the hammer with a battery and a coil", this::chargeHammerThroughCoil);
+		step("taking the charge of a coil with the key", this::chargeHammerWithKey);
 		step("the chat without a charge", this::openChatWithHammer);
 		step("holding the slam key down", this::holdSlamKey);
 		step("throwing on a slow server", this::throwHammerOnSlowServer);
@@ -1328,7 +1329,7 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		clickOn(Vec3.atBottomCenterOf(hammer));
 		context.getInput().releaseKey(options -> options.keyShift);
 		check(blockAt(hammer).is(Lightning.THORS_HAMMER) && !holdsHammer(), "It was not put down");
-		fly(0.5, FLOOR + 1.5, -3.6, 30.0F);
+		fly(0.5, FLOOR + 0.5, -2.1, 35.0F);
 		context.waitTicks(10);
 		context.getInput().pressKey(InputConstants.KEY_F1);
 		server(level -> LightningNetwork.strike(level, battery));
@@ -1338,6 +1339,43 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		check(!blockAt(coil).getValue(TeslaCoilBlock.LIT), "The coil should be empty again");
 		check(onServer(level -> ((BatteryBlockEntity) level.getBlockEntity(battery)).getCharge()) == 0, "The battery should be empty");
 		check(onServer(level -> isDark(level, wires)), "Some wires stay lit");
+	}
+
+	/** The key moves the charge into the hammer, and only the next press slams the ground. */
+	private void chargeHammerWithKey() {
+		arena();
+		BlockPos coil = new BlockPos(0, FLOOR, -1);
+		build(Lightning.TESLA_COIL, coil);
+		stand(new BlockPos(0, FLOOR, -4));
+		hold(hammer(0));
+		lookAt(Vec3.atCenterOf(coil));
+		context.waitTicks(3);
+		context.getInput().pressKey(InputConstants.KEY_T);
+		context.waitTicks(3);
+		photographWithHud("key-at-empty-coil");
+		check(!isChatOpen() && slams() == 0, "An empty coil opened the chat or gave " + slams() + " slams");
+
+		server(level -> LightningNetwork.strike(level, coil));
+		context.waitTicks(10);
+		context.getInput().holdKey(InputConstants.KEY_T);
+		film("charge-with-key", 40, 1);
+		check(!isChatOpen(), "The chat opened");
+		check(slams() == ThorsHammerItem.MOST_SLAMS, "It has " + slams() + " slams");
+		check(!blockAt(coil).getValue(TeslaCoilBlock.LIT), "The coil should be empty");
+		context.getInput().releaseKey(InputConstants.KEY_T);
+		context.waitTicks(3);
+		context.getInput().pressKey(InputConstants.KEY_T);
+		context.waitTicks(20);
+		check(!isChatOpen() && slams() == ThorsHammerItem.MOST_SLAMS - 1, "The next press should slam the ground, but it has " + slams() + " slams");
+
+		// Without a hammer the coil does not matter.
+		context.waitTicks(40);
+		hold(ItemStack.EMPTY);
+		context.getInput().pressKey(InputConstants.KEY_T);
+		context.waitTicks(2);
+		check(isChatOpen(), "The chat did not open without a hammer");
+		context.setScreen(() -> null);
+		context.waitTicks(2);
 	}
 
 	/** The same key as always, unless a charged hammer is in the hand. */

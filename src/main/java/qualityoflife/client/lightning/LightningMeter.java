@@ -62,10 +62,15 @@ public final class LightningMeter {
 		}
 
 		if (stack.is(Lightning.THORS_HAMMER.asItem()) && !stack.isEnchanted()) {
-			Component hint = charge == null
-					? Component.translatable("block.quality_of_life.thors_hammer.hint_empty", Component.keybind("key.sneak"), Component.keybind("key.use"))
-					: Component.translatable("block.quality_of_life.thors_hammer.hint_charged", Component.keybind(HammerKey.SLAM.getName()));
-			addLine(charge == null ? 1 : 2, stack, Lightning.CHARGE, lines, hint.copy().withStyle(ChatFormatting.GRAY));
+			Component key = Component.keybind(HammerKey.SLAM.getName());
+
+			if (charge == null) {
+				Component place = Component.translatable("block.quality_of_life.thors_hammer.hint_empty", Component.keybind("key.sneak"), Component.keybind("key.use"));
+				addLine(1, stack, Lightning.CHARGE, lines, place.copy().withStyle(ChatFormatting.GRAY));
+				addLine(1, stack, Lightning.CHARGE, lines, Component.translatable("block.quality_of_life.thors_hammer.hint_coil", key).withStyle(ChatFormatting.GRAY));
+			} else {
+				addLine(2, stack, Lightning.CHARGE, lines, Component.translatable("block.quality_of_life.thors_hammer.hint_charged", key).withStyle(ChatFormatting.GRAY));
+			}
 		}
 	}
 

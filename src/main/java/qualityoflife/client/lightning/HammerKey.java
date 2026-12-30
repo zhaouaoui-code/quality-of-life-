@@ -7,12 +7,21 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import org.jspecify.annotations.Nullable;
 
+import qualityoflife.lightning.CoilRequest;
 import qualityoflife.lightning.SlamRequest;
+import qualityoflife.lightning.TeslaCoilBlock;
 import qualityoflife.lightning.ThorsHammerItem;
 
-/** The key for a ground slam. It is the same as the one for the chat, which only opens if there is no charged hammer in the hand. */
+/**
+ * The key for a ground slam, which also charges an empty hammer at the tesla coil that the player looks at. It is the same
+ * as the one for the chat, which only opens if neither is possible.
+ */
 public final class HammerKey {
 	static final KeyMapping SLAM = new KeyMapping("key.quality_of_life.ground_slam", InputConstants.Type.KEYBOARD, InputConstants.KEY_T, KeyMapping.Category.GAMEPLAY);
 
@@ -54,8 +63,14 @@ public final class HammerKey {
 			InteractionHand hand = ThorsHammerItem.findHammer(player);
 			boolean charged = hand != null && ThorsHammerItem.slamsIn(player.getItemInHand(hand)) > 0;
 
-			if (hand == null || !charged && pause == 0) {
+			BlockPos coil = hand == null || charged ? null : findCoil(client);
+
+			if (hand == null || !charged && coil == null && pause == 0) {
 				return;
+			}
+
+			if (coil != null && ClientPlayNetworking.canSend(CoilRequest.TYPE)) {
+				ClientPlayNetworking.send(new CoilRequest(coil));
 			}
 
 			if (charged && !ThorsHammerItem.rests(player) && ClientPlayNetworking.canSend(SlamRequest.TYPE)) {
@@ -69,6 +84,12 @@ public final class HammerKey {
 		if (KeyMappingHelper.getBoundKeyOf(SLAM).equals(KeyMappingHelper.getBoundKeyOf(client.options.keyChat))) {
 			drain(client.options.keyChat);
 		}
+	}
+
+	/** The tesla coil that the player looks at from close by, or null. */
+	private static @Nullable BlockPos findCoil(Minecraft client) {
+		return client.level != null && client.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK
+				&& client.level.getBlockState(hit.getBlockPos()).getBlock() instanceof TeslaCoilBlock ? hit.getBlockPos() : null;
 	}
 
 	/** Forgets all clicks of a key. Returns whether there were any. */

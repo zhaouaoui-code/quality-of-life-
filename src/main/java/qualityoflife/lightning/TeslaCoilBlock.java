@@ -1,9 +1,14 @@
 package qualityoflife.lightning;
 
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.ItemTags;
@@ -12,6 +17,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
@@ -25,6 +31,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -34,6 +41,7 @@ import org.jspecify.annotations.Nullable;
 public class TeslaCoilBlock extends BaseEntityBlock {
 	/** Whether it is charged. */
 	public static final BooleanProperty LIT = BlockStateProperties.LIT;
+	private static final int SPARKS_TO_HAMMER = 12;
 
 	private static final VoxelShape SHAPE = Shapes.or(Block.box(0.0, 0.0, 0.0, 16.0, 5.0, 16.0), Block.box(4.0, 5.0, 4.0, 12.0, 16.0, 12.0));
 
@@ -55,6 +63,59 @@ public class TeslaCoilBlock extends BaseEntityBlock {
 		return true;
 	}
 
+	static void initialize() {
+		PayloadTypeRegistry.serverboundPlay().register(CoilRequest.TYPE, CoilRequest.STREAM_CODEC);
+		ServerPlayNetworking.registerGlobalReceiver(CoilRequest.TYPE, (request, context) -> chargeHammer(context.player(), request.coil()));
+	}
+
+	/**
+	 * Moves the charge of a coil into the hammer that a player holds, or tells them why that doesn't work. Returns whether
+	 * it did. A hammer that still can slam the ground stays as it is.
+	 */
+	public static boolean chargeHammer(ServerPlayer player, BlockPos pos) {
+		ServerLevel level = player.level();
+		InteractionHand hand = ThorsHammerItem.findHammer(player);
+
+		if (hand == null || ThorsHammerItem.slamsIn(player.getItemInHand(hand)) > 0 || !player.isAlive() || player.isSpectator()
+				|| !player.isWithinBlockInteractionRange(pos, 1.0) || !level.isLoaded(pos) || !level.mayInteract(player, pos)
+				|| !(level.getBlockState(pos).getBlock() instanceof TeslaCoilBlock coil)) {
+			return false;
+		}
+
+		// For everyone else it is a click on the coil. Mods that protect land can refuse it, and so does a stun.
+		Vec3 from = Vec3.atCenterOf(pos);
+
+		if (UseBlockCallback.EVENT.invoker().interact(player, level, hand, new BlockHitResult(from, Direction.UP, pos, false)) != InteractionResult.PASS) {
+			return false;
+		}
+
+		ItemStack hammer = player.getItemInHand(hand);
+		String problem = findProblem(hammer, level.getBlockState(pos));
+
+		if (problem != null) {
+			player.sendOverlayMessage(Component.translatable(coil.getDescriptionId() + problem));
+			return false;
+		}
+
+		chargeWeapon(level, pos, player, hammer);
+		player.swing(hand, SwingAnimation.DEFAULT, true);
+		// Sparks jump over to the hammer.
+		Vec3 way = player.getEyePosition().add(0.0, -0.4, 0.0).subtract(from);
+
+		for (int i = 1; i <= SPARKS_TO_HAMMER; i++) {
+			Vec3 spark = from.add(way.scale((double) i / SPARKS_TO_HAMMER));
+			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, spark.x, spark.y, spark.z, 1, 0.05, 0.05, 0.05, 0.0);
+		}
+
+		return true;
+	}
+
+	private static void chargeWeapon(ServerLevel level, BlockPos pos, Player player, ItemStack weapon) {
+		ChargedWeapons.charge(weapon);
+		player.sendOverlayMessage(ChargedWeapons.describe(weapon));
+		discharge(level, pos);
+	}
+
 	/** Its lightning went into something else. */
 	static void discharge(ServerLevel level, BlockPos pos) {
 		level.setBlockAndUpdate(pos, level.getBlockState(pos).setValue(LIT, false));
@@ -73,9 +134,7 @@ public class TeslaCoilBlock extends BaseEntityBlock {
 
 		if (problem == null) {
 			if (level instanceof ServerLevel serverLevel) {
-				ChargedWeapons.charge(stack);
-				player.sendOverlayMessage(ChargedWeapons.describe(stack));
-				discharge(serverLevel, pos);
+				chargeWeapon(serverLevel, pos, player, stack);
 			}
 
 			return InteractionResult.SUCCESS;

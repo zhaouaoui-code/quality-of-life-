@@ -875,6 +875,50 @@ public class ThorsHammerTest {
 		helper.succeed();
 	}
 
+	/** What the key does while someone looks at a coil. */
+	@GameTest
+	public void keyTakesChargeFromCoil(GameTestHelper helper) {
+		ground(helper);
+		put(helper, Lightning.TESLA_COIL, 3, 1, 3);
+		BlockPos coil = helper.absolutePos(PLACE);
+		ServerPlayer player = player(helper, THROWER, hammer(0));
+		helper.assertFalse(TeslaCoilBlock.chargeHammer(player, coil), "An empty coil has nothing to give");
+		strike(helper, PLACE);
+
+		// Another charge would be wasted on it.
+		player.setItemInHand(InteractionHand.MAIN_HAND, hammer(1));
+		helper.assertFalse(TeslaCoilBlock.chargeHammer(player, coil), "The hammer is not empty");
+		player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
+		helper.assertFalse(TeslaCoilBlock.chargeHammer(player, coil), "It only works with a hammer");
+		ItemStack enchanted = hammer(0);
+		enchanted.enchant(helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.UNBREAKING), 1);
+		player.setItemInHand(InteractionHand.MAIN_HAND, enchanted);
+		helper.assertFalse(TeslaCoilBlock.chargeHammer(player, coil), "It is enchanted");
+
+		player.setItemInHand(InteractionHand.MAIN_HAND, hammer(0));
+		helper.assertFalse(TeslaCoilBlock.chargeHammer(player, coil.below()), "This is only a stone");
+		player.snapTo(helper.absoluteVec(new Vec3(3.5, 1.0, 11.5)));
+		helper.assertFalse(TeslaCoilBlock.chargeHammer(player, coil), "It is too far away");
+		player.snapTo(helper.absoluteVec(THROWER));
+		ChargedWeapons.shock(helper.getLevel(), player);
+		helper.assertFalse(TeslaCoilBlock.chargeHammer(player, coil), "The player is stunned");
+		player.removeAllEffects();
+		helper.assertBlockProperty(PLACE, TeslaCoilBlock.LIT, true);
+		helper.assertTrue(ThorsHammerItem.slamsIn(player.getMainHandItem()) == 0, "It should still be empty");
+
+		// Also while sneaking, which would put it down with a click, and in the other hand.
+		player.setShiftKeyDown(true);
+		helper.assertTrue(TeslaCoilBlock.chargeHammer(player, coil), "It should work");
+		helper.assertTrue(ThorsHammerItem.slamsIn(player.getMainHandItem()) == 2, "It has " + ThorsHammerItem.slamsIn(player.getMainHandItem()) + " slams");
+		helper.assertBlockProperty(PLACE, TeslaCoilBlock.LIT, false);
+		strike(helper, PLACE);
+		player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.STICK));
+		player.setItemInHand(InteractionHand.OFF_HAND, hammer(0));
+		helper.assertTrue(TeslaCoilBlock.chargeHammer(player, coil) && ThorsHammerItem.slamsIn(player.getOffhandItem()) == 2, "It should work with the other hand");
+		helper.assertBlockProperty(PLACE, TeslaCoilBlock.LIT, false);
+		helper.succeed();
+	}
+
 	/** Put down beside a coil, before or after lightning got there. A full one leaves the coil alone. */
 	@GameTest(maxTicks = 130)
 	public void coilBesideItChargesIt(GameTestHelper helper) {

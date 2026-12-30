@@ -127,6 +127,7 @@ public final class Lightning {
 		ThorsHammerItem.initialize();
 		ThrownHammer.initialize();
 		GroundSlam.initialize();
+		TeslaCoilBlock.initialize();
 	}
 
 	/** Registers a block and the item that places it. */
