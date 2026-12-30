@@ -252,11 +252,13 @@ public class ThorsHammerTest {
 		}
 
 		int[] seen = {0, 0};
+		float[] wobble = {0.0F};
 		helper.onEachTick(() -> inTheAir(helper).forEach(hammer -> {
 			if (hammer.getDeltaMovement().lengthSqr() > 0.01 && hammer.tickCount > 0) {
 				Vec3 way = hammer.getDeltaMovement().normalize();
 				helper.assertTrue(hammer.getHeading(1.0F).dot(way) > 0.99, "It flies to " + way + " with its head pointing to " + hammer.getHeading(1.0F));
 				seen[hammer.isReturning() ? 1 : 0]++;
+				wobble[0] = Math.max(wobble[0], Math.abs(hammer.getWobble(0.0F)));
 			}
 		}));
 
@@ -274,6 +276,7 @@ public class ThorsHammerTest {
 					helper.assertTrue(husks.stream().filter(ThorsHammerTest::isHurt).map(Mob::getHealth).distinct().count() == 1, "It hit some of them twice");
 					helper.assertTrue(husks.getFirst().getLastHurtByMob() == player, "They should know who threw it");
 					helper.assertTrue(seen[0] > 0 && seen[1] > 0, "It was seen for " + seen[0] + " ticks on its way, and " + seen[1] + " on its way back");
+					helper.assertTrue(wobble[0] > 10.0F && wobble[0] <= ThrownHammer.MOST_WOBBLE, "It should only wobble a little, not by " + wobble[0]);
 					assertBack(helper, player, 3);
 					ItemStack hammer = player.getMainHandItem();
 					helper.assertTrue(hammer.getDamageValue() == 11 && ThorsHammerItem.slamsIn(hammer) == 2, "It came back with " + hammer.getComponentsPatch());

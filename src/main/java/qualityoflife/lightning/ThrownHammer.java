@@ -71,6 +71,9 @@ public class ThrownHammer extends AbstractArrow {
 	private static final double RETURN_SPEED = 1.2;
 	private static final double MOST_RETURN_SPEED = 3.0;
 	private static final double CATCH_REACH = 0.6;
+	/** How far its handle swings up and down in the air, in degrees, and how fast, in radians per tick. */
+	public static final float MOST_WOBBLE = 20.0F;
+	private static final float WOBBLE_SPEED = 0.8F;
 	/** Its owner did not walk that far, and it could be somewhere that is not loaded any more. */
 	private static final double TOO_FAR = 64.0;
 
@@ -91,6 +94,8 @@ public class ThrownHammer extends AbstractArrow {
 	private int returnTicks;
 	/** Whether it flies right into the hand of its owner in this tick. */
 	private boolean arrives;
+	/** For how many ticks it was in the air. */
+	private int airTicks;
 	/** Where its head points. */
 	private Vec3 heading = Vec3.ZERO;
 	private Vec3 oldHeading = Vec3.ZERO;
@@ -144,6 +149,11 @@ public class ThrownHammer extends AbstractArrow {
 		return between.lengthSqr() < 1.0E-4 ? getDeltaMovement() : between;
 	}
 
+	/** It tumbles a little, but its head stays in front. In degrees. */
+	public float getWobble(float partialTick) {
+		return isReturning() || !isInGround() ? (float) Math.sin((this.airTicks + partialTick) * WOBBLE_SPEED) * MOST_WOBBLE : 0.0F;
+	}
+
 	/** Nothing stops it any more on its way back. */
 	public boolean isReturning() {
 		return isNoPhysics();
@@ -179,6 +189,8 @@ public class ThrownHammer extends AbstractArrow {
 		this.oldHeading = this.heading;
 
 		if (isReturning() || !isInGround()) {
+			this.airTicks++;
+
 			if (getDeltaMovement().lengthSqr() > 1.0E-4) {
 				this.heading = getDeltaMovement().normalize();
 			}

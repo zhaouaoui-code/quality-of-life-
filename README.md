@@ -205,7 +205,7 @@ Lightning that hits a lightning rod runs through copper wire, one block per tick
 An iron block, a netherite ingot and an iron block in the top row, a wind charge, a breeze rod and a wind charge in the middle, and a trident below.
 
 - **Hits as hard as a trident**, and does the same 8 damage when thrown. It lasts 1000 uses, and blocks of iron repair it in an anvil.
-- **Right-click throws it**, always head first. After the first mob it flies on to others by itself, up to 3 altogether, and then back to your hand,
+- **Right-click throws it**, head first and with a little wobble. After the first mob it flies on to others by itself, up to 3 altogether, and then back to your hand,
   through walls if it has to. It only seeks monsters within 10 blocks that it can see, whoever attacks you, and more of the kind of mob that you threw
   it at. It leaves villagers, pets and mobs with a name or a lead alone, unless they attack you or you throw it right at them.
 - **You can't lose it.** If you die it lies where you died, if you leave or change the dimension it is back in your inventory, and if there is no room it falls at your feet.

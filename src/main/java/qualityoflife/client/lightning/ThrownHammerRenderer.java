@@ -47,7 +47,7 @@ public class ThrownHammerRenderer extends EntityRenderer<ThrownHammer, ThrownHam
 		this.itemModels.updateForNonLiving(state.item, hammer.getHammer(), ItemDisplayContext.NONE, hammer);
 		Vec3 heading = hammer.getHeading(partialTick);
 		state.yRot = (float) Math.toDegrees(Mth.atan2(heading.x, heading.z));
-		state.xRot = (float) Math.toDegrees(Mth.atan2(heading.y, heading.horizontalDistance()));
+		state.xRot = (float) Math.toDegrees(Mth.atan2(heading.y, heading.horizontalDistance())) + hammer.getWobble(partialTick);
 	}
 
 	@Override

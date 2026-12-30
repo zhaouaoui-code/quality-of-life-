@@ -11,8 +11,8 @@
 | Categories | Equipment, Mobs, Adventure |
 | License | MIT |
 | Icon | `src/main/resources/assets/quality_of_life/icon.png` |
-| Version | 1.4.0, release |
-| File | `build/libs/armors-mushrooms-and-conveniences-1.4.0.jar` (not the `-sources` jar) |
+| Version | 1.4.1, release |
+| File | `build/libs/armors-mushrooms-and-conveniences-1.4.1.jar` (not the `-sources` jar) |
 | Dependencies | Fabric API (required) |
 
 ## Description
@@ -149,6 +149,10 @@ every armor trim works on it. Chainmail
 and leather cannot take alloys.
 
 Requires Fabric API. In multiplayer, the server and every player need the mod.
+
+## Changelog for 1.4.1
+
+- Thor's Hammer wobbles a little while it flies, still with its head in front.
 
 ## Changelog for 1.4.0
 
