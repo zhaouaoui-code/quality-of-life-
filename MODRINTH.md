@@ -178,9 +178,9 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 
 ## Changelog for 1.6.1
 
-- Caves and the Nether have many more ore gremlins: they appear four times as often, and up to 8 at a time instead of 3.
+- Caves, the Nether, geodes and the structures that they love have many more ore gremlins: they appear four times as often, and in the dark up to 8 live around you instead of 3.
 - Lots of coal gremlins walk around on top of mountains now, and rarely an emerald one.
-- Diamond and ancient debris gremlins are still about as rare as before.
+- Diamond and ancient debris gremlins are still about as rare as before, but ancient cities and bastions have twice as many of them.
 
 ## Changelog for 1.6.0
 

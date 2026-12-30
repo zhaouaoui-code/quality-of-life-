@@ -283,9 +283,13 @@ public class GremlinTest {
 		for (int y = -60; y <= 120; y += 12) {
 			int height = y;
 			Map<GremlinType, Integer> cave = pick(y, random -> GremlinSpawner.pick(random, height, false));
-			Map<GremlinType, Integer> nether = pick(y, random -> GremlinSpawner.pick(random, height, true));
 			helper.assertTrue(cave.getOrDefault(GremlinType.DIAMOND, 0) < 20000 * 0.03, "At " + y + " there are too many diamond ones: " + cave);
-			helper.assertTrue(y < 0 || nether.getOrDefault(GremlinType.ANCIENT_DEBRIS, 0) < 20000 * 0.006, "At " + y + " there are too many of ancient debris: " + nether);
+
+			// The Nether starts at 0.
+			if (y >= 0) {
+				Map<GremlinType, Integer> nether = pick(y, random -> GremlinSpawner.pick(random, height, true));
+				helper.assertTrue(nether.getOrDefault(GremlinType.ANCIENT_DEBRIS, 0) < 20000 * 0.006, "At " + y + " there are too many of ancient debris: " + nether);
+			}
 		}
 
 		Map<GremlinType, Integer> mountain = pick(120, GremlinHome.MOUNTAIN::pickOnTop);

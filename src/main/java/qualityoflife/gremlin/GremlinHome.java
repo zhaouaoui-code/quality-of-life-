@@ -15,13 +15,13 @@ import qualityoflife.QualityOfLife;
 
 /** Places where one kind is more common than its ore would make it. */
 public enum GremlinHome {
-	ANCIENT_CITY("ancient_cities", GremlinType.DIAMOND, 0.25F, null),
+	ANCIENT_CITY("ancient_cities", GremlinType.DIAMOND, 0.12F, null),
 	TRIAL_CHAMBERS("trial_chambers", GremlinType.COPPER, 0.7F, null),
 	MINESHAFT("mineshafts", GremlinType.IRON, 0.7F, null),
 	/** Only a little more than elsewhere in the Nether. */
 	FORTRESS("fortresses", GremlinType.NETHER_GOLD, 0.25F, null),
 	/** Still very rare, but elsewhere in the Nether it is one of hundreds. */
-	BASTION("bastions", GremlinType.ANCIENT_DEBRIS, 0.03F, null),
+	BASTION("bastions", GremlinType.ANCIENT_DEBRIS, 0.015F, null),
 	MESA("mesas", GremlinType.GOLD, 0.6F, GremlinType.GOLD),
 	/** On top it is full of coal ones. Emerald ones live below, and very few of them on top. */
 	MOUNTAIN("mountains", GremlinType.EMERALD, 0.05F, GremlinType.COAL);

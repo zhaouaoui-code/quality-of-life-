@@ -47,16 +47,14 @@ public final class GremlinSpawner {
 	public static final TagKey<Block> GEODE_GROUND = ground("amethyst_gremlins_spawn_on");
 	public static final TagKey<Block> NETHER_GROUND = ground("nether_gremlins_spawn_on");
 
-	private static final int INTERVAL = 40 * 20;
-	/** Caves, the Nether and the tops of mountains are full of them, so there it goes faster. Has to fit into the other one. */
-	private static final int CROWDED_INTERVAL = 10 * 20;
+	private static final int INTERVAL = 10 * 20;
 	private static final double NEARBY = 48.0;
 	private static final int MAX_NEARBY = 8;
 	/** Those around a geode don't count for the others, but there are never more than this. */
-	private static final int MAX_AROUND_GEODE = 2;
-	/** Those under the open sky don't count for the others either. They only come every third time. */
+	private static final int MAX_AROUND_GEODE = 4;
+	/** Those under the open sky don't count for the others either. They only come every twelfth time. */
 	private static final int MAX_ON_TOP = 2;
-	private static final int ON_TOP_RARITY = 3;
+	private static final int ON_TOP_RARITY = 12;
 	/** But on mountains there are lots of them. This many come every time. */
 	private static final int MAX_IN_CROWD = 10;
 	private static final int CROWD = 3;
@@ -82,17 +80,13 @@ public final class GremlinSpawner {
 
 	public static void initialize() {
 		ServerTickEvents.END_LEVEL_TICK.register(level -> {
-			if (level.getGameTime() % CROWDED_INTERVAL != 0 || !level.getGameRules().get(GameRules.SPAWN_MOBS)) {
+			if (level.getGameTime() % INTERVAL != 0 || !level.getGameRules().get(GameRules.SPAWN_MOBS)) {
 				return;
 			}
 
-			boolean isUsualTime = level.getGameTime() % INTERVAL == 0;
-
 			for (ServerPlayer player : level.players()) {
 				if (!player.isSpectator()) {
-					boolean isAtHome = isUsualTime && spawnInStructure(level, player.blockPosition()) != null;
-
-					if (!isAtHome) {
+					if (spawnInStructure(level, player.blockPosition()) == null) {
 						spawnNear(level, player.blockPosition());
 					}
 
@@ -100,13 +94,11 @@ public final class GremlinSpawner {
 						spawnOnTop(level, player.blockPosition(), GremlinHome::isCrowdedOnTop);
 					}
 
-					if (isUsualTime && level.getRandom().nextInt(ON_TOP_RARITY) == 0) {
+					if (level.getRandom().nextInt(ON_TOP_RARITY) == 0) {
 						spawnOnTop(level, player.blockPosition(), home -> !home.isCrowdedOnTop());
 					}
 
-					if (isUsualTime) {
-						spawnAroundGeode(level, player.blockPosition());
-					}
+					spawnAroundGeode(level, player.blockPosition());
 				}
 			}
 		});

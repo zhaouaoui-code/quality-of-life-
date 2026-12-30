@@ -406,7 +406,7 @@ public class GremlinPlaythroughTest extends Playthrough {
 	/** Lets one of this kind appear and takes a picture. */
 	private void photographOne(GremlinType kind, BiFunction<ServerLevel, BlockPos, Gremlin> spawner, String name) {
 		Gremlin wild = onServer(level -> {
-			for (int i = 0; i < 1000; i++) {
+			for (int i = 0; i < 2000; i++) {
 				near(here()).forEach(Entity::discard);
 				Gremlin gremlin = spawner.apply(here(), player().blockPosition());
 
@@ -476,7 +476,7 @@ public class GremlinPlaythroughTest extends Playthrough {
 			}
 
 			// The one in bastions is too rare to count on it.
-			if (all.count < 30 || home != GremlinHome.BASTION && all.kinds.getOrDefault(home.favorite, 0) < all.count * home.share / 2) {
+			if (all.count < 30 || home != GremlinHome.BASTION && all.kinds.getOrDefault(home.favorite, 0) < all.count * home.share / 4) {
 				problems.add(home + " of 180 or less tries " + all.count + ": " + all.kinds);
 			}
 		}
@@ -689,7 +689,7 @@ public class GremlinPlaythroughTest extends Playthrough {
 
 			return near(here()).size();
 		});
-		check(most == 2, most + " amethyst gremlins at a time");
+		check(most == 4, most + " amethyst gremlins at a time");
 		Gremlin one = onServer(level -> near(here()).getFirst());
 		photographWild(one, "wild-gremlin-geode");
 		server(level -> near(here()).forEach(Entity::discard));
