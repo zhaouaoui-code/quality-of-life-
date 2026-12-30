@@ -328,6 +328,7 @@ public class GremlinPlaythroughTest implements FabricClientGameTest {
 					found.count++;
 					found.kinds.merge(gremlin.ore, 1, Integer::sum);
 					check(there.getBrightness(LightLayer.SKY, pos) == 0 && !gremlin.isInWall(), gremlin.ore + " at a wrong place: " + pos);
+					check(gremlin.ore.amountAt(pos.getY()) > 0, gremlin.ore + " at the wrong height: " + pos);
 					check(gremlin.distanceTo(player()) >= 12.0F, gremlin.ore + " appeared in front of the player");
 					check(!gremlin.isDeepslate() || there.getBlockState(pos.below()).is(net.minecraft.tags.BlockTags.DEEPSLATE_ORE_REPLACEABLES), gremlin.ore + " looks wrong");
 				}
@@ -411,21 +412,25 @@ public class GremlinPlaythroughTest implements FabricClientGameTest {
 		}
 
 		check(found.values().stream().allMatch(all -> all.count > 30), "There are too few places for them");
-		check(found.get(-52).kinds.getOrDefault(GremlinType.COPPER, 0) == 0 && found.get(40).kinds.getOrDefault(GremlinType.DIAMOND, 0) == 0, "They are at the wrong height");
 	}
 
-	/** Nobody helps here. Three minutes in a cave, without moving. */
+	/** Nobody helps here. The player waits in a cell of glass in a cave. */
 	private void waitInCave() {
-		int[] place = {0};
+		int best = 0;
+		int most = 0;
 
-		for (; place[0] < 6; place[0]++) {
-			goTo(Level.OVERWORLD, 200 + place[0] * 96, -20, -150 + place[0] % 2 * 200);
+		for (int place = 0; place < 6 && most < 26; place++) {
+			goTo(Level.OVERWORLD, 200 + place * 96, -20, -150 + place % 2 * 200);
+			int count = spawnMany(30).count;
 
-			if (spawnMany(30).count > 15) {
-				break;
+			if (count > most) {
+				best = place;
+				most = count;
 			}
 		}
 
+		check(most > 15, "No good cave found, only " + most + " of 30 worked");
+		goTo(Level.OVERWORLD, 200 + best * 96, -20, -150 + best % 2 * 200);
 		server(level -> {
 			near(here()).forEach(Entity::discard);
 			BlockPos cell = player().blockPosition();
@@ -434,22 +439,32 @@ public class GremlinPlaythroughTest implements FabricClientGameTest {
 			player().teleportTo(cell.getX() + 0.5, cell.getY(), cell.getZ() + 0.5);
 			player().setGameMode(GameType.CREATIVE);
 		});
-		int most = 0;
-		int first = -1;
-		Map<GremlinType, Integer> kinds = new EnumMap<>(GremlinType.class);
+		int first = 0;
 
-		for (int tick = 0; tick < 3700; tick += 20) {
+		// One try every 800 ticks.
+		while (first < 8000 && onServer(level -> near(here()).isEmpty())) {
 			context.waitTicks(20);
-			int count = onServer(level -> near(here()).size());
-			first = first < 0 && count > 0 ? tick + 20 : first;
-			most = Math.max(most, count);
+			first += 20;
 		}
 
-		server(level -> near(here()).forEach(gremlin -> kinds.merge(gremlin.ore, 1, Integer::sum)));
-		System.out.println("PLAYTHROUGH measured: in a cave the first gremlin came after " + first + " ticks, and there were up to " + most + ": " + kinds);
-		check(first > 0, "No gremlin came");
-		check(most <= 3 + 2, "There were " + most);
-		server(level -> near(here()).forEach(Entity::discard));
+		System.out.println("PLAYTHROUGH measured: in a cave where " + most + " of 30 tries worked, the first gremlin came after " + first + " ticks");
+		check(first < 8000, "No gremlin came");
+		server(level -> {
+			for (int i = 0; i < 200; i++) {
+				GremlinSpawner.spawnNear(here(), player().blockPosition());
+			}
+
+			check(near(here()).size() == 3, near(here()).size() + " gremlins at a time");
+			// Those that someone keeps don't stop the others from coming.
+			near(here()).forEach(Gremlin::setPersistenceRequired);
+
+			for (int i = 0; i < 200; i++) {
+				GremlinSpawner.spawnNear(here(), player().blockPosition());
+			}
+
+			check(near(here()).size() == 6, near(here()).size() + " gremlins with three that someone keeps");
+			near(here()).forEach(Entity::discard);
+		});
 	}
 
 	private BlockPos findBud(int size) {
@@ -581,14 +596,17 @@ public class GremlinPlaythroughTest implements FabricClientGameTest {
 			put(level, GremlinType.GOLD, -2.5, 2.5, 180.0F).setNoAi(true);
 		});
 		context.waitTicks(10);
-		server(level -> {
-			check(countLights(level) == 2, "Not two lights");
-			// Its light is still there when the world is saved.
-			arenaGremlins(level).stream().filter(gremlin -> gremlin.ore == GremlinType.GOLD).forEach(Entity::discard);
-		});
+		// Its light is still there when the world is saved, because no time passes.
+		command("tick freeze");
+		context.waitTicks(3);
+		server(level -> arenaGremlins(level).stream().filter(gremlin -> gremlin.ore == GremlinType.GOLD).forEach(Entity::discard));
+		context.waitTicks(10);
+		long lights = onServer(GremlinPlaythroughTest::countLights);
+		check(lights == 2, lights + " lights are saved");
 	}
 
 	private void comeBack() {
+		command("tick unfreeze");
 		context.waitTicks(40);
 		server(level -> {
 			List<Gremlin> gremlins = arenaGremlins(level);

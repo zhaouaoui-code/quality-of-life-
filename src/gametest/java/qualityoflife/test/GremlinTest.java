@@ -1,20 +1,24 @@
 package qualityoflife.test;
 
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.decoration.LeashFenceKnotEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.storage.TagValueInput;
@@ -102,11 +106,7 @@ public class GremlinTest {
 			floor(helper, Blocks.DEEPSLATE);
 			Gremlin gremlin = spawn(helper, type, SPOT);
 			helper.assertTrue(gremlin.isDeepslate() == type.canBeDeepslate(), type + " on deepslate");
-			TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, helper.getLevel().registryAccess());
-			gremlin.saveWithoutId(output);
-			Gremlin loaded = Gremlins.TYPES.get(type).create(helper.getLevel(), EntitySpawnReason.LOAD);
-			loaded.load(TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), output.buildResult()));
-			helper.assertTrue(loaded.isDeepslate() == gremlin.isDeepslate(), type + " after saving");
+			helper.assertTrue(reload(helper, gremlin).isDeepslate() == gremlin.isDeepslate(), type + " after saving");
 			helper.assertTrue(gremlin.fireImmune() == (type.home == GremlinType.Home.NETHER), type + " in fire");
 		}
 
@@ -132,28 +132,77 @@ public class GremlinTest {
 		}).thenSucceed();
 	}
 
-	/** Everything can be built where it shines, and nothing disappears for it. */
+	/** Everything can be built where it shines, and nothing disappears for it. Where a plant or water is, the light is above it. */
 	@GameTest(maxTicks = 40)
 	public void lightTakesNoSpace(GameTestHelper helper) {
-		floor(helper, Blocks.STONE);
-		helper.setBlock(SPOT, Gremlins.GLOW);
-		helper.assertTrue(helper.getBlockState(SPOT).isAir() && helper.getBlockState(SPOT).canBeReplaced(), "The light is in the way");
-		List<Block> blocks = List.of(Blocks.TORCH, Blocks.RAIL, Blocks.SHORT_GRASS, Blocks.WATER, Blocks.STONE_PRESSURE_PLATE, Blocks.SNOW);
+		floor(helper, Blocks.GRASS_BLOCK);
+		BlockPos forgotten = new BlockPos(7, 2, 0);
+		helper.setBlock(forgotten, Gremlins.GLOW);
+		helper.assertTrue(helper.getBlockState(forgotten).canBeReplaced(), "The light is in the way");
+		List<Block> blocks = List.of(Blocks.TORCH, Blocks.RAIL, Blocks.SHORT_GRASS, Blocks.STONE_PRESSURE_PLATE, Blocks.SNOW, Blocks.MOSS_CARPET, Blocks.WATER);
+		Map<BlockPos, Block> places = new HashMap<>();
 
 		for (int i = 0; i < blocks.size(); i++) {
-			BlockPos pos = new BlockPos(i, 2, 5);
+			BlockPos pos = new BlockPos(1 + i % 4 * 2, 2, 3 + i / 4 * 3);
+
+			if (blocks.get(i) == Blocks.WATER) {
+				Direction.Plane.HORIZONTAL.forEach(side -> helper.setBlock(pos.relative(side), Blocks.STONE));
+			}
+
 			helper.setBlock(pos, blocks.get(i));
+			places.put(pos, blocks.get(i));
 			spawn(helper, GremlinType.IRON, pos).setNoGravity(true);
 		}
 
 		helper.startSequence().thenIdle(12).thenExecute(() -> {
-			helper.assertBlockPresent(Blocks.AIR, SPOT);
-
-			for (int i = 0; i < blocks.size(); i++) {
-				BlockPos pos = new BlockPos(i, 2, 5);
-				helper.assertTrue(!glows(helper, pos), blocks.get(i) + " is gone");
-			}
+			helper.assertBlockPresent(Blocks.AIR, forgotten);
+			places.forEach((pos, block) -> {
+				helper.assertBlockPresent(block, pos);
+				helper.assertTrue(glows(helper, pos.above()), "No light above " + block);
+			});
 		}).thenSucceed();
+	}
+
+	/** Where no block is far and wide, the game takes shortcuts with air. */
+	@GameTest(maxTicks = 80)
+	public void lightWorksInEmptyAir(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		// The lowest layer of a cube of 16 blocks that has nothing in it.
+		BlockPos pos = helper.absolutePos(SPOT).atY(240);
+		Gremlin gremlin = Gremlins.TYPES.get(GremlinType.GOLD).spawn(level, pos, EntitySpawnReason.SPAWN_ITEM_USE);
+		gremlin.setNoAi(true);
+		gremlin.setNoGravity(true);
+		gremlin.snapTo(Vec3.atBottomCenterOf(pos));
+		helper.startSequence().thenIdle(12).thenExecute(() -> {
+			helper.assertTrue(level.getBlockState(pos).is(Gremlins.GLOW), "No light in the air");
+			helper.assertTrue(level.getBrightness(LightLayer.BLOCK, pos) == GremlinGlowBlock.LIGHT, "It is " + level.getBrightness(LightLayer.BLOCK, pos) + " bright");
+			gremlin.discard();
+		}).thenIdle(12).thenExecute(() -> {
+			helper.assertTrue(level.getBlockState(pos).is(Blocks.AIR), "The light stayed");
+			helper.assertTrue(level.getBrightness(LightLayer.BLOCK, pos) == 0, "It is still bright");
+		}).thenSucceed();
+	}
+
+	/** Those that someone keeps are not removed when nobody is around, also right after loading. */
+	@GameTest
+	public void keptGremlinsStay(GameTestHelper helper) {
+		floor(helper, Blocks.STONE);
+		Gremlin gremlin = spawn(helper, GremlinType.LAPIS, SPOT);
+		helper.assertTrue(gremlin.removeWhenFarAway(200.0 * 200.0), "A wild one should not stay forever");
+		helper.setBlock(SPOT.east(2), Blocks.OAK_FENCE);
+		gremlin.setLeashedTo(LeashFenceKnotEntity.getOrCreateKnot(helper.getLevel(), helper.absolutePos(SPOT.east(2))), true);
+		helper.assertTrue(!gremlin.removeWhenFarAway(200.0 * 200.0), "On a lead it should stay");
+		Gremlin loaded = reload(helper, gremlin);
+		helper.assertTrue(!loaded.removeWhenFarAway(200.0 * 200.0), "On a lead it should stay after loading");
+		helper.succeed();
+	}
+
+	private static Gremlin reload(GameTestHelper helper, Gremlin gremlin) {
+		TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, helper.getLevel().registryAccess());
+		gremlin.saveWithoutId(output);
+		Gremlin loaded = Gremlins.TYPES.get(gremlin.ore).create(helper.getLevel(), EntitySpawnReason.LOAD);
+		loaded.load(TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), output.buildResult()));
+		return loaded;
 	}
 
 	/** Out of 20000 at every height. */

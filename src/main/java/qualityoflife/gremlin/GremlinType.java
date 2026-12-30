@@ -13,8 +13,8 @@ public enum GremlinType {
 	GOLD(Home.CAVES, 8, 2, SoundType.STONE, 580, 540, 1060, 820, 400, 120, 0, 0, 0),
 	REDSTONE(Home.CAVES, 8, 2, SoundType.STONE, 2230, 1230, 570, 560, 470, 0, 0, 0, 0),
 	LAPIS(Home.CAVES, 8, 2, SoundType.STONE, 280, 280, 490, 720, 670, 410, 210, 110, 0),
-	/** Eight times the real amount, or nobody would ever see one. */
-	EMERALD(Home.MOUNTAIN_CAVES, 10, 4, SoundType.STONE, 0, 0, 0, 60, 70, 130, 140, 180, 180),
+	/** Three times the real amount, or nobody would ever see one. */
+	EMERALD(Home.MOUNTAIN_CAVES, 10, 4, SoundType.STONE, 0, 0, 0, 22, 27, 50, 53, 68, 68),
 	/** A fifth of the real amount, or almost every fourth would be one deep down. */
 	DIAMOND(Home.CAVES, 12, 4, SoundType.STONE, 200, 200, 160, 90, 20, 0, 0, 0, 0),
 	/** The only one that lives somewhere else than the others. */

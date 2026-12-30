@@ -141,12 +141,12 @@ and run away when they are hurt. Their eyes shine in the dark, and each gives of
 
 - The more of an ore there is at a height, the more often its gremlin appears there. Only the two most precious kinds of the
   Overworld and ancient debris differ: diamond and ancient debris gremlins are even rarer than their ore, and emerald ones less rare.
-- Up to 3 live around you, plus 2 at a geode. A new one may appear every 40 seconds, in the dark, on natural ground and without
+- Up to 3 live around you, plus 2 at a geode. Those you keep don't count. A new one may appear every 40 seconds, in the dark, on natural ground and without
   a view of the sky. Data packs can change the ground with the block tags `quality_of_life:cave_gremlins_spawn_on`,
   `amethyst_gremlins_spawn_on` and `nether_gremlins_spawn_on`.
 - Those that come out of deepslate are made of it. Those from the Nether don't burn.
 - They are gone when you go far away, like most mobs in caves. Give one a name tag or put it on a lead to keep it.
-- The light is an invisible block that behaves like air. It follows the gremlin and disappears with it.
+- The light is an invisible block, like the light block of the game. Anything can be placed into it. It follows the gremlin and disappears with it.
 
 ### Obsidian Chipper and Shuriken
 

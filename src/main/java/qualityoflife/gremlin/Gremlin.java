@@ -72,9 +72,10 @@ public class Gremlin extends PathfinderMob {
 		return super.finalizeSpawn(level, difficulty, reason, group);
 	}
 
-	/** Where its light comes from. */
+	/** Where its light comes from: the place where it stands, or the one above if something like a plant is there. */
 	public BlockPos glowPos() {
-		return BlockPos.containing(getX(), getY(0.5), getZ());
+		BlockPos pos = BlockPos.containing(getX(), getY(0.5), getZ());
+		return !GremlinGlowBlock.canShine(level().getBlockState(pos)) && GremlinGlowBlock.canShine(level().getBlockState(pos.above())) ? pos.above() : pos;
 	}
 
 	@Override
@@ -86,10 +87,10 @@ public class Gremlin extends PathfinderMob {
 		}
 	}
 
-	/** Like bats, they are gone when nobody is around, unless someone keeps them. */
+	/** Like bats, they are gone when nobody is around, unless someone keeps them. A lead is only tied again some time after loading. */
 	@Override
 	public boolean removeWhenFarAway(double distance) {
-		return !isLeashed();
+		return !mayBeLeashed();
 	}
 
 	@Override

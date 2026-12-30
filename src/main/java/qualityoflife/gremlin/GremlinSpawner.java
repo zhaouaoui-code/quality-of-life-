@@ -47,8 +47,9 @@ public final class GremlinSpawner {
 	private static final int GEODE_DISTANCE = 32;
 	private static final int AROUND_GEODE = 9;
 	private static final int TRIES = 40;
-	/** They like it dark, and stay away from places with torches. */
-	private static final int MAX_LIGHT = 7;
+	/** They like it dark, and stay out of places where people live. The Nether has lava everywhere. */
+	private static final int MAX_LIGHT = 3;
+	private static final int MAX_LIGHT_IN_NETHER = 7;
 
 	private GremlinSpawner() {
 	}
@@ -150,8 +151,10 @@ public final class GremlinSpawner {
 		return null;
 	}
 
+	/** Those that someone keeps don't count, so new ones still come. */
 	private static int count(ServerLevel level, BlockPos center, Predicate<Gremlin> which) {
-		return level.getEntitiesOfClass(Gremlin.class, new AABB(center).inflate(NEARBY), which).size();
+		return level.getEntitiesOfClass(Gremlin.class, new AABB(center).inflate(NEARBY),
+				gremlin -> !gremlin.isPersistenceRequired() && !gremlin.requiresCustomPersistence() && which.test(gremlin)).size();
 	}
 
 	/** The first dark place to stand from here down, or null if there is none nearby. */
@@ -171,7 +174,7 @@ public final class GremlinSpawner {
 
 			if (!level.isEmptyBlock(below)) {
 				boolean isGood = level.isEmptyBlock(pos.above()) && level.getBlockState(below).isFaceSturdy(level, below, Direction.UP)
-						&& level.getBrightness(LightLayer.SKY, pos) == 0 && level.getBrightness(LightLayer.BLOCK, pos) <= MAX_LIGHT
+						&& level.getBrightness(LightLayer.SKY, pos) == 0 && level.getBrightness(LightLayer.BLOCK, pos) <= (level.dimension() == Level.NETHER ? MAX_LIGHT_IN_NETHER : MAX_LIGHT)
 						&& level.getNearestPlayer(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, MIN_DISTANCE - 4, false) == null;
 				return isGood ? pos.immutable() : null;
 			}

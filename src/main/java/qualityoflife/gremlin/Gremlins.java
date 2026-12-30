@@ -15,7 +15,9 @@ import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.SpawnEggItem;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.material.PushReaction;
 
 import qualityoflife.QualityOfLife;
 
@@ -39,7 +41,8 @@ public final class Gremlins {
 	private static Block registerGlow() {
 		ResourceKey<Block> key = ResourceKey.create(Registries.BLOCK, QualityOfLife.id("gremlin_glow"));
 		return Registry.register(BuiltInRegistries.BLOCK, key, new GremlinGlowBlock(BlockBehaviour.Properties.of()
-				.replaceable().noCollision().noLootTable().air().lightLevel(state -> GremlinGlowBlock.LIGHT).setId(key)));
+				.replaceable().noCollision().noOcclusion().noLootTable().noTerrainParticles().sound(SoundType.EMPTY).pushReaction(PushReaction.POPPED)
+				.randomTicks().lightLevel(state -> GremlinGlowBlock.LIGHT).setId(key)));
 	}
 
 	/** They are in no spawn category, so they never take the place of other mobs. */

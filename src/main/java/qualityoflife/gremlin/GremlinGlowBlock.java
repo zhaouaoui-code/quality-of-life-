@@ -3,18 +3,25 @@ package qualityoflife.gremlin;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.AirBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * Air that shines a little, because only blocks can give light. It follows gremlins around, and turns back into plain
- * air by itself, even if the gremlin was gone before the place was saved.
+ * Nothing but a little light, because only blocks can give light. Like the light block of the game, it can't be seen or
+ * touched, and everything can be put in its place. It follows gremlins around and turns into air by itself, even if the
+ * gremlin was gone before the place was saved.
+ *
+ * <p>It doesn't count as air itself, because the game ignores all kinds of air where there is nothing else around.
  */
-public class GremlinGlowBlock extends AirBlock {
+public class GremlinGlowBlock extends Block {
 	/** A magma block gives 3, and a redstone torch 7. */
 	public static final int LIGHT = 5;
 	private static final int CHECK_TICKS = 5;
@@ -25,11 +32,13 @@ public class GremlinGlowBlock extends AirBlock {
 		super(properties);
 	}
 
-	/** Lights up the air here. Anything else than air stays as it is. */
-	static void shine(ServerLevel level, BlockPos pos) {
-		BlockState state = level.getBlockState(pos);
+	/** Whether this is air, or already shines. Anything else stays as it is. */
+	static boolean canShine(BlockState state) {
+		return state.isAir() || state.is(Gremlins.GLOW);
+	}
 
-		if (state.isAir() && !state.is(Gremlins.GLOW)) {
+	static void shine(ServerLevel level, BlockPos pos) {
+		if (level.getBlockState(pos).isAir()) {
 			level.setBlock(pos, Gremlins.GLOW.defaultBlockState(), QUIETLY);
 		}
 	}
@@ -46,5 +55,31 @@ public class GremlinGlowBlock extends AirBlock {
 		} else {
 			level.scheduleTick(pos, this, CHECK_TICKS);
 		}
+	}
+
+	/** Copies of it that came here without {@link #onPlace}, for example with a tool for builders, vanish as well. */
+	@Override
+	protected void randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+		tick(state, level, pos, random);
+	}
+
+	@Override
+	protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+		return Shapes.empty();
+	}
+
+	@Override
+	protected RenderShape getRenderShape(BlockState state) {
+		return RenderShape.INVISIBLE;
+	}
+
+	@Override
+	protected boolean propagatesSkylightDown(BlockState state) {
+		return true;
+	}
+
+	@Override
+	protected float getShadeBrightness(BlockState state, BlockGetter level, BlockPos pos) {
+		return 1.0F;
 	}
 }
