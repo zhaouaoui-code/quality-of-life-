@@ -83,7 +83,7 @@ public class FireTntTest {
 			ItemStack around = craft(helper, 3, none, four, none, four, tnt, four, none, four, none);
 			helper.assertTrue(around.is(kind.asItem()) && around.getCount() == 1, "Four " + four + " around tnt make " + around);
 			ItemStack mixed = craft(helper, 3, powder, four, powder, four, powder, four, powder, four, powder);
-			helper.assertTrue(mixed.is(kind.asItem()) && mixed.getCount() == 1, "Four " + four + " instead of the sand make " + mixed);
+			helper.assertTrue(mixed.isEmpty(), "It takes real TNT, but four " + four + " and gunpowder make " + mixed);
 			ItemStack sticks = craft(helper, 1, kind.asItem());
 			helper.assertTrue(sticks.is(soul ? Dynamite.SOUL_FIRE_DYNAMITE : Dynamite.FIRE_DYNAMITE) && sticks.getCount() == 4, kind + " makes " + sticks);
 		}

@@ -14,8 +14,7 @@
   },
   "rewards": {
     "recipes": [
-      "quality_of_life:fire_tnt",
-      "quality_of_life:fire_tnt_from_gunpowder"
+      "quality_of_life:fire_tnt"
     ]
   }
 }

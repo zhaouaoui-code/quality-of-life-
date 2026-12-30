@@ -183,8 +183,8 @@ and run away when they are hurt. Their eyes shine in the dark, and each gives of
 - The blast is small. It has a power of 1.25, while TNT has 4, but blocks resist it only half as much. One stick breaks about 4 or 5 blocks of stone,
   and more of softer blocks. Everything it breaks drops, and items that already lie around survive it.
 - A direct hit takes up to 9 hearts without armor on Normal. That includes whoever threw it.
-- **Fire TNT** is 1 TNT with 4 blaze powder around it, and **Soul Fire TNT** is 1 TNT with 4 soul sand around it. The normal recipe for TNT with 4 blaze powder
-  or soul sand instead of the sand works too. They are lit like TNT and explode like it, and leave patches of fire up to 7 blocks around.
+- **Fire TNT** is 1 TNT with 4 blaze powder around it, and **Soul Fire TNT** is 1 TNT with 4 soul sand around it.
+  They are lit like TNT and explode like it, and leave patches of fire up to 7 blocks around.
 - 1 of them makes **4 sticks of Fire Dynamite** or **Soul Fire Dynamite**, which leave a few smaller patches.
 - The fire is normal fire: it goes out on stone and dirt, but spreads to wood, leaves and other things that burn. It also burns items that lie in it.
   Soul fire hurts twice as much, does not spread, and goes out after 15 to 25 seconds, on any ground.

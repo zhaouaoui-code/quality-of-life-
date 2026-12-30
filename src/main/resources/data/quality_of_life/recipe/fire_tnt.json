@@ -1,7 +1,6 @@
 {
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
-  "group": "quality_of_life:fire_tnt",
   "key": {
     "#": "minecraft:blaze_powder",
     "T": "minecraft:tnt"

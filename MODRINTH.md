@@ -162,6 +162,7 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 ## Changelog for 1.5.1
 
 - Fixed: Fire TNT and Fire Dynamite that explode in shallow water no longer set the ground beside the water on fire.
+- Changed: Fire TNT and Soul Fire TNT are only crafted from TNT, and no longer straight from gunpowder.
 
 ## Changelog for 1.5.0
 
