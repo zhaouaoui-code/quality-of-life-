@@ -17,6 +17,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
 import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -43,6 +45,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gamerules.GameRules;
@@ -73,6 +76,7 @@ public class SurvivalTest implements FabricClientGameTest {
 	private ClientGameTestContext context;
 	private TestSingleplayerContext world;
 	private BlockPos camp = BlockPos.ZERO;
+	private boolean isLeaving;
 
 	private interface Step {
 		void run() throws Exception;
@@ -87,6 +91,7 @@ public class SurvivalTest implements FabricClientGameTest {
 		}
 
 		this.context = context;
+		watchSaplingers();
 		TestWorldSave save;
 
 		try (TestSingleplayerContext singleplayer = context.worldBuilder().setUseConsistentSettings(false).adjustSettings(settings -> {
@@ -108,6 +113,13 @@ public class SurvivalTest implements FabricClientGameTest {
 			step("crafting and filling a pouch", this::craftPouch);
 			step("fighting zombies", this::fightZombies);
 			step("getting ready to leave", this::prepareToLeave);
+		}
+
+		for (int i = 1; i <= 4; i++) {
+			try (TestSingleplayerContext singleplayer = save.open()) {
+				this.world = singleplayer;
+				step("looking for the saplinger again", this::findSaplingerAgain);
+			}
 		}
 
 		try (TestSingleplayerContext singleplayer = save.open()) {
@@ -638,10 +650,44 @@ public class SurvivalTest implements FabricClientGameTest {
 		server(level -> {
 			player().getMainHandItem().set(Obsidian.POUCH_SHURIKEN, 9);
 			near(level, Saplinger.class).forEach(Entity::discard);
+			this.isLeaving = true;
 			Saplinger saplinger = spawn(level, Saplingers.TYPES.get(SaplingerType.BIRCH), Vec3.atBottomCenterOf(this.camp.north(4)));
 			saplinger.setNoAi(true);
 		});
 		context.waitTicks(5);
+	}
+
+	/** Tells what happens to every saplinger from the moment the player gets ready to leave. */
+	private void watchSaplingers() {
+		ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> tell(entity, "loaded"));
+		ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> tell(entity, "unloaded, " + entity.getRemovalReason()));
+		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> tell(entity, "killed by " + source.getMsgId() + " from " + source.getEntity()));
+		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, isBlocked) -> tell(entity, "hurt by " + source.getMsgId() + " from " + source.getEntity()));
+	}
+
+	private void tell(Entity entity, String event) {
+		if (this.isLeaving && entity instanceof Saplinger saplinger) {
+			System.out.println("PLAYTHROUGH measured: " + saplinger.sapling + " saplinger at " + entity.position() + " " + event + " at tick " + entity.level().getGameTime());
+		}
+	}
+
+	private void findSaplingerAgain() {
+		world.getConnection().waitForChunksRender();
+		int waited = 0;
+
+		while (!onServer(this::isSaplingerThere) && waited < 200) {
+			context.waitTick();
+			waited++;
+		}
+
+		System.out.println("PLAYTHROUGH measured: the saplinger was there after " + waited + " ticks more, at tick " + onServer(Level::getGameTime));
+		check(onServer(this::isSaplingerThere), "The saplinger did not come back. There is " + onServer(level -> level.getBlockState(this.camp.north(4)) + " and " + level.getBlockState(this.camp.north(4).above())
+				+ ", with " + level.getEntitiesOfClass(Entity.class, new AABB(this.camp.north(4)).inflate(6.0))));
+		context.waitTicks(20);
+	}
+
+	private boolean isSaplingerThere(ServerLevel level) {
+		return near(level, Saplinger.class).stream().anyMatch(saplinger -> saplinger.sapling == SaplingerType.BIRCH && saplinger.blockPosition().closerThan(this.camp.north(4), 2.0));
 	}
 
 	private void comeBack() {
@@ -653,8 +699,7 @@ public class SurvivalTest implements FabricClientGameTest {
 		// Others may have turned up by themselves.
 		String saplingers = onServer(level -> near(level, Saplinger.class).stream().map(saplinger -> saplinger.sapling + " at " + saplinger.blockPosition()).toList().toString());
 		System.out.println("PLAYTHROUGH measured: after coming back there is " + saplingers);
-		check(onServer(level -> near(level, Saplinger.class).stream().anyMatch(saplinger -> saplinger.sapling == SaplingerType.BIRCH
-				&& saplinger.blockPosition().closerThan(this.camp.north(4), 2.0))), "The saplinger is gone: " + saplingers);
+		check(onServer(this::isSaplingerThere), "The saplinger is gone: " + saplingers);
 		check(onServer(level -> near(level, ObsidianShuriken.class).size() == 1 && near(level, ObsidianShuriken.class).getFirst().isStuck() && near(level, ObsidianShuriken.class).getFirst().gleams()),
 				"The shuriken in the wall is gone, loose or dull");
 		this.grownTree.forEach((pos, state) -> check(onServer(level -> level.getBlockState(pos).getBlock()) == state.getBlock(), "The tree lost " + state + " at " + pos));

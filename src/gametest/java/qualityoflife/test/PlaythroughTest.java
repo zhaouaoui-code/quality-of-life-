@@ -1034,7 +1034,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 
 	/** The gate is on the other side of the plant. */
 	private void feedInPenWithGate() {
-		for (SaplingerType type : List.of(SaplingerType.OAK, SaplingerType.JUNGLE, SaplingerType.DARK_OAK, SaplingerType.CHERRY, SaplingerType.CRIMSON)) {
+		for (SaplingerType type : SaplingerType.values()) {
 			meetSaplinger(type, ground(type));
 			command("fill -3 " + FLOOR + " -3 3 " + FLOOR + " 3 oak_fence");
 			command("fill -2 " + FLOOR + " -2 2 " + FLOOR + " 2 air");

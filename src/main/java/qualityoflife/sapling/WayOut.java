@@ -29,7 +29,7 @@ final class WayOut {
 
 	/**
 	 * @param isBlocked whether there already is a block that nobody can walk through
-	 * @param isTooHigh whether there is a block that nobody can jump onto from beside it, such as a fence
+	 * @param isTooHigh whether there is a block that is no way to walk on, such as a fence
 	 * @param planned the solid blocks that the plant will add
 	 */
 	WayOut(BlockPos base, Predicate<BlockPos> isBlocked, Predicate<BlockPos> isTooHigh, Set<BlockPos> planned) {
@@ -43,13 +43,20 @@ final class WayOut {
 	Set<BlockPos> find(BlockPos start, int height, int width) {
 		// In a closed yard or on an island nobody gets far enough anyway, and climbing through the plant is no way out.
 		int goal = distance(search(start, height, width, FAR_ENOUGH, Set.of()).pos);
-		Set<BlockPos> inTheWay = new HashSet<>();
+		Set<BlockPos> left = new HashSet<>(this.planned);
+		Step end;
 
-		for (Step step = search(start, height, width, goal, this.planned); step.before != null; step = step.before) {
-			inTheWay.addAll(room(step.before.pos, step.pos, height, width));
-		}
+		// Nobody can step onto a block that is left out itself, so the way is walked again until nothing is in the way.
+		do {
+			end = search(start, height, width, goal, left);
 
-		inTheWay.retainAll(this.planned);
+			for (Step step = end; step.before != null; step = step.before) {
+				left.removeAll(room(step.before.pos, step.pos, height, width));
+			}
+		} while (end.cost > 0);
+
+		Set<BlockPos> inTheWay = new HashSet<>(this.planned);
+		inTheWay.removeAll(left);
 		return inTheWay;
 	}
 
@@ -77,8 +84,8 @@ final class WayOut {
 					Set<BlockPos> room = room(step.pos, next, height, width);
 					Set<BlockPos> ground = room(next.below(), next.below(), 1, width);
 
-					if (ground.stream().noneMatch(pos -> this.isBlocked.test(pos) || planned.contains(pos))
-							|| rise == 1 && ground.stream().anyMatch(this.isTooHigh) || room.stream().anyMatch(this.isBlocked)) {
+					if (ground.stream().noneMatch(pos -> this.isBlocked.test(pos) || planned.contains(pos) && !isBeside(start, pos, width))
+							|| ground.stream().anyMatch(this.isTooHigh) || room.stream().anyMatch(this.isBlocked)) {
 						continue;
 					}
 
@@ -93,6 +100,13 @@ final class WayOut {
 		}
 
 		return farthest;
+	}
+
+	/** Blocks this close only grow once someone has gone, so they are no step for them. */
+	private static boolean isBeside(BlockPos start, BlockPos pos, int width) {
+		int x = pos.getX() - start.getX();
+		int z = pos.getZ() - start.getZ();
+		return x >= -1 && x <= width && z >= -1 && z <= width;
 	}
 
 	private int distance(BlockPos pos) {
