@@ -93,9 +93,7 @@ public class SurvivalTest implements FabricClientGameTest {
 	public void runTest(ClientGameTestContext context) {
 		String part = System.getenv("PLAYTHROUGH_PART");
 
-		boolean isOnlyFighting = part != null && part.startsWith("fights");
-
-		if (part != null && !part.equals("survival") && !isOnlyFighting) {
+		if (part != null && !part.equals("survival")) {
 			return;
 		}
 
@@ -114,16 +112,6 @@ public class SurvivalTest implements FabricClientGameTest {
 			context.getInput().resizeWindow(1280, 720);
 			context.waitTicks(5);
 			step("finding a forest", this::findForest);
-
-			if (isOnlyFighting) {
-				for (int i = 1; i <= 14; i++) {
-					step("fight number " + i, this::fightZombies);
-				}
-
-				check(this.failures.isEmpty(), String.join("\n", this.failures));
-				return;
-			}
-
 			step("meeting a saplinger", this::meetSaplinger);
 			step("growing trees in a forest", this::growTrees);
 			step("crafting a chipper", this::craftChipper);
