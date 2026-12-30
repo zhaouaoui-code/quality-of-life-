@@ -6,6 +6,7 @@
 	"environment": "*",
 	"entrypoints": {
 		"fabric-gametest": [
+			"qualityoflife.test.GremlinTest",
 			"qualityoflife.test.HoglinRepellentTest",
 			"qualityoflife.test.LightningTest",
 			"qualityoflife.test.MetallurgyTest",
@@ -16,6 +17,7 @@
 			"qualityoflife.test.VillagerBucketTest"
 		],
 		"fabric-client-gametest": [
+			"qualityoflife.test.GremlinPlaythroughTest",
 			"qualityoflife.test.LightningPlaythroughTest",
 			"qualityoflife.test.PlaythroughTest",
 			"qualityoflife.test.SurvivalTest"

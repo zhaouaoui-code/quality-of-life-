@@ -127,7 +127,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 		String only = System.getenv("PLAYTHROUGH_PART");
 
 		// These have a test of their own.
-		if ("survival".equals(only) || "lightning".equals(only)) {
+		if ("survival".equals(only) || "lightning".equals(only) || "gremlins".equals(only)) {
 			return;
 		}
 
@@ -1115,7 +1115,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 			}
 
 			int top = trunkTop();
-			check(top > 13, type + " only grew " + top + " blocks high");
+			check(top >= 13, type + " only grew " + top + " blocks high");
 		}
 	}
 

@@ -1,0 +1,14 @@
+{
+  "values": [
+    "#minecraft:base_stone_overworld",
+    "minecraft:dripstone_block",
+    "minecraft:calcite",
+    "minecraft:smooth_basalt",
+    "minecraft:sulfur",
+    "minecraft:cinnabar",
+    "minecraft:gravel",
+    "minecraft:clay",
+    "minecraft:moss_block",
+    "minecraft:sculk"
+  ]
+}

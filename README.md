@@ -122,6 +122,32 @@ forests, cherry groves, crimson and warped forests, and the End. Each looks like
 - Growing blocks wait for anyone standing in their way, so nobody suffocates. Whoever is close to the trunk keeps a way out.
 - They can be led on a lead. You get it back when they turn into a plant.
 
+### Ore gremlins
+
+Little gremlins of rock with their own ore growing on them. They walk around in caves, geodes and the Nether, harm nobody
+and run away when they are hurt. Their eyes shine in the dark, and each gives off a light level of 5.
+
+| Gremlin | Lives | Drops |
+| --- | --- | --- |
+| Coal | Caves | 2 coal |
+| Copper | Caves | 2 raw copper |
+| Iron, gold | Caves | 1 to 2 raw iron or gold |
+| Redstone, lapis, diamond | Caves | 1 to 2 of their material |
+| Emerald | Caves under mountains | 1 to 2 emeralds |
+| Amethyst | In and around geodes | 1 to 2 amethyst shards |
+| Nether gold | The Nether | 1 to 9 gold nuggets |
+| Nether quartz | The Nether | 1 to 2 quartz |
+| Ancient debris | The Nether, very rare | 1 to 2 ancient debris |
+
+- The more of an ore there is at a height, the more often its gremlin appears there. Only the two most precious kinds of the
+  Overworld and ancient debris differ: diamond and ancient debris gremlins are even rarer than their ore, and emerald ones less rare.
+- Up to 3 live around you, plus 2 at a geode. A new one may appear every 40 seconds, in the dark, on natural ground and without
+  a view of the sky. Data packs can change the ground with the block tags `quality_of_life:cave_gremlins_spawn_on`,
+  `amethyst_gremlins_spawn_on` and `nether_gremlins_spawn_on`.
+- Those that come out of deepslate are made of it. Those from the Nether don't burn.
+- They are gone when you go far away, like most mobs in caves. Give one a name tag or put it on a lead to keep it.
+- The light is an invisible block that behaves like air. It follows the gremlin and disappears with it.
+
 ### Obsidian Chipper and Shuriken
 
 - **Obsidian Chipper:** an iron ingot over a blaze rod. Hold right-click on obsidian to chip it away; each block gives

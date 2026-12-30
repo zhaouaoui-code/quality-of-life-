@@ -1,0 +1,215 @@
+package qualityoflife.test;
+
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.phys.Vec3;
+
+import qualityoflife.gremlin.Gremlin;
+import qualityoflife.gremlin.GremlinGlowBlock;
+import qualityoflife.gremlin.GremlinSpawner;
+import qualityoflife.gremlin.GremlinType;
+import qualityoflife.gremlin.Gremlins;
+
+public class GremlinTest {
+	private static final BlockPos SPOT = new BlockPos(2, 2, 2);
+
+	private record Drop(Item item, int least, int most) {
+	}
+
+	private static Drop drop(GremlinType type) {
+		return switch (type) {
+			case COAL -> new Drop(Items.COAL, 2, 2);
+			case COPPER -> new Drop(Items.RAW_COPPER, 2, 2);
+			case IRON -> new Drop(Items.RAW_IRON, 1, 2);
+			case GOLD -> new Drop(Items.RAW_GOLD, 1, 2);
+			case REDSTONE -> new Drop(Items.REDSTONE, 1, 2);
+			case LAPIS -> new Drop(Items.LAPIS_LAZULI, 1, 2);
+			case EMERALD -> new Drop(Items.EMERALD, 1, 2);
+			case DIAMOND -> new Drop(Items.DIAMOND, 1, 2);
+			case AMETHYST -> new Drop(Items.AMETHYST_SHARD, 1, 2);
+			case NETHER_GOLD -> new Drop(Items.GOLD_NUGGET, 1, 9);
+			case NETHER_QUARTZ -> new Drop(Items.QUARTZ, 1, 2);
+			case ANCIENT_DEBRIS -> new Drop(Items.ANCIENT_DEBRIS, 1, 2);
+		};
+	}
+
+	private static void floor(GameTestHelper helper, Block block) {
+		BlockPos.betweenClosed(0, 1, 0, 7, 1, 7).forEach(pos -> helper.setBlock(pos, block));
+	}
+
+	/** As from a spawn egg. */
+	private static Gremlin spawn(GameTestHelper helper, GremlinType type, BlockPos pos) {
+		Gremlin gremlin = Gremlins.TYPES.get(type).spawn(helper.getLevel(), helper.absolutePos(pos), EntitySpawnReason.SPAWN_ITEM_USE);
+		gremlin.setNoAi(true);
+		return gremlin;
+	}
+
+	private static boolean glows(GameTestHelper helper, BlockPos pos) {
+		return helper.getBlockState(pos).is(Gremlins.GLOW);
+	}
+
+	@GameTest
+	public void gremlinsDropTheirOre(GameTestHelper helper) {
+		floor(helper, Blocks.STONE);
+		ServerLevel level = helper.getLevel();
+
+		for (GremlinType type : GremlinType.values()) {
+			Drop drop = drop(type);
+			int least = Integer.MAX_VALUE;
+			int most = 0;
+
+			for (int i = 0; i < 120; i++) {
+				Gremlin gremlin = spawn(helper, type, SPOT);
+				gremlin.kill(level);
+				List<ItemEntity> items = level.getEntitiesOfClass(ItemEntity.class, gremlin.getBoundingBox().inflate(2.0));
+				helper.assertTrue(items.stream().allMatch(item -> item.getItem().is(drop.item)), type + " drops " + items);
+				int count = items.stream().mapToInt(item -> item.getItem().getCount()).sum();
+				least = Math.min(least, count);
+				most = Math.max(most, count);
+				items.forEach(ItemEntity::discard);
+				gremlin.discard();
+			}
+
+			helper.assertTrue(least == drop.least && most == drop.most, type + " drops " + least + " to " + most);
+		}
+
+		helper.succeed();
+	}
+
+	/** Those from the Overworld are made of what they stand on, and stay like that. */
+	@GameTest
+	public void deepslateGremlinsLookDifferent(GameTestHelper helper) {
+		for (GremlinType type : GremlinType.values()) {
+			floor(helper, Blocks.STONE);
+			helper.assertTrue(!spawn(helper, type, SPOT).isDeepslate(), type + " should not be made of deepslate on stone");
+			floor(helper, Blocks.DEEPSLATE);
+			Gremlin gremlin = spawn(helper, type, SPOT);
+			helper.assertTrue(gremlin.isDeepslate() == type.canBeDeepslate(), type + " on deepslate");
+			TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, helper.getLevel().registryAccess());
+			gremlin.saveWithoutId(output);
+			Gremlin loaded = Gremlins.TYPES.get(type).create(helper.getLevel(), EntitySpawnReason.LOAD);
+			loaded.load(TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), output.buildResult()));
+			helper.assertTrue(loaded.isDeepslate() == gremlin.isDeepslate(), type + " after saving");
+			helper.assertTrue(gremlin.fireImmune() == (type.home == GremlinType.Home.NETHER), type + " in fire");
+		}
+
+		helper.succeed();
+	}
+
+	@GameTest(maxTicks = 80)
+	public void lightFollowsAGremlin(GameTestHelper helper) {
+		floor(helper, Blocks.STONE);
+		BlockPos there = SPOT.offset(3, 0, 3);
+		Gremlin[] gremlin = {spawn(helper, GremlinType.COPPER, SPOT)};
+		helper.startSequence().thenIdle(12).thenExecute(() -> {
+			helper.assertTrue(glows(helper, SPOT), "No light at the gremlin");
+			helper.assertTrue(helper.getLevel().getBlockState(helper.absolutePos(SPOT)).getLightEmission() == GremlinGlowBlock.LIGHT, "Wrong light");
+			gremlin[0].snapTo(helper.absoluteVec(Vec3.atBottomCenterOf(there)));
+		}).thenIdle(8).thenExecute(() -> {
+			helper.assertTrue(glows(helper, there), "The light does not follow");
+			helper.assertBlockPresent(Blocks.AIR, SPOT);
+			gremlin[0].kill(helper.getLevel());
+		}).thenIdle(8).thenExecute(() -> {
+			helper.assertBlockPresent(Blocks.AIR, there);
+			helper.assertTrue(BlockPos.betweenClosedStream(0, 0, 0, 7, 7, 7).noneMatch(pos -> glows(helper, pos)), "Light stayed behind");
+		}).thenSucceed();
+	}
+
+	/** Everything can be built where it shines, and nothing disappears for it. */
+	@GameTest(maxTicks = 40)
+	public void lightTakesNoSpace(GameTestHelper helper) {
+		floor(helper, Blocks.STONE);
+		helper.setBlock(SPOT, Gremlins.GLOW);
+		helper.assertTrue(helper.getBlockState(SPOT).isAir() && helper.getBlockState(SPOT).canBeReplaced(), "The light is in the way");
+		List<Block> blocks = List.of(Blocks.TORCH, Blocks.RAIL, Blocks.SHORT_GRASS, Blocks.WATER, Blocks.STONE_PRESSURE_PLATE, Blocks.SNOW);
+
+		for (int i = 0; i < blocks.size(); i++) {
+			BlockPos pos = new BlockPos(i, 2, 5);
+			helper.setBlock(pos, blocks.get(i));
+			spawn(helper, GremlinType.IRON, pos).setNoGravity(true);
+		}
+
+		helper.startSequence().thenIdle(12).thenExecute(() -> {
+			helper.assertBlockPresent(Blocks.AIR, SPOT);
+
+			for (int i = 0; i < blocks.size(); i++) {
+				BlockPos pos = new BlockPos(i, 2, 5);
+				helper.assertTrue(!glows(helper, pos), blocks.get(i) + " is gone");
+			}
+		}).thenSucceed();
+	}
+
+	/** Out of 20000 at every height. */
+	private static Map<GremlinType, Integer> pick(int y, boolean isNether, boolean isMountain) {
+		Map<GremlinType, Integer> picked = new EnumMap<>(GremlinType.class);
+		RandomSource random = RandomSource.create(y);
+
+		for (int i = 0; i < 20000; i++) {
+			picked.merge(GremlinSpawner.pick(random, y, isNether, isMountain), 1, Integer::sum);
+		}
+
+		return picked;
+	}
+
+	@GameTest
+	public void gremlinsAreAsRareAsTheirOre(GameTestHelper helper) {
+		Map<GremlinType, Integer> caves = new EnumMap<>(GremlinType.class);
+		Map<GremlinType, Integer> nether = new EnumMap<>(GremlinType.class);
+
+		for (int y = -60; y <= 60; y += 8) {
+			pick(y, false, false).forEach((type, count) -> caves.merge(type, count, Integer::sum));
+		}
+
+		for (int y = 8; y <= 120; y += 8) {
+			pick(y, true, false).forEach((type, count) -> nether.merge(type, count, Integer::sum));
+		}
+
+		System.out.println("GREMLINS in caves " + caves + ", in the Nether " + nether + ", in mountains at 90 " + pick(90, false, true) + ", at -56 " + pick(-56, false, false));
+		helper.assertTrue(caves.keySet().equals(Set.of(GremlinType.COAL, GremlinType.COPPER, GremlinType.IRON, GremlinType.GOLD, GremlinType.REDSTONE, GremlinType.LAPIS, GremlinType.DIAMOND)), "In caves live " + caves);
+		helper.assertTrue(caves.get(GremlinType.DIAMOND) * 5 < caves.get(GremlinType.COPPER), "Diamonds are too common: " + caves);
+		helper.assertTrue(caves.get(GremlinType.GOLD) < caves.get(GremlinType.IRON), "Gold is too common: " + caves);
+		helper.assertTrue(nether.keySet().equals(Set.of(GremlinType.NETHER_GOLD, GremlinType.NETHER_QUARTZ, GremlinType.ANCIENT_DEBRIS)), "In the Nether live " + nether);
+		helper.assertTrue(nether.get(GremlinType.ANCIENT_DEBRIS) * 100 < nether.get(GremlinType.NETHER_QUARTZ), "Ancient debris is too common: " + nether);
+		helper.assertTrue(pick(90, false, true).containsKey(GremlinType.EMERALD), "No emeralds in mountains");
+		helper.succeed();
+	}
+
+	/** A mistake in one of these lists would leave it empty. */
+	@GameTest
+	public void gremlinsHaveAGround(GameTestHelper helper) {
+		for (Block block : List.of(Blocks.STONE, Blocks.DEEPSLATE, Blocks.TUFF, Blocks.GRANITE, Blocks.GRAVEL, Blocks.DRIPSTONE_BLOCK, Blocks.SCULK)) {
+			helper.assertTrue(block.defaultBlockState().is(GremlinSpawner.CAVE_GROUND), block + " in caves");
+		}
+
+		for (Block block : List.of(Blocks.AMETHYST_BLOCK, Blocks.CALCITE, Blocks.SMOOTH_BASALT, Blocks.DEEPSLATE)) {
+			helper.assertTrue(block.defaultBlockState().is(GremlinSpawner.GEODE_GROUND), block + " at a geode");
+		}
+
+		for (Block block : List.of(Blocks.NETHERRACK, Blocks.BASALT, Blocks.CRIMSON_NYLIUM, Blocks.SOUL_SAND, Blocks.GRAVEL)) {
+			helper.assertTrue(block.defaultBlockState().is(GremlinSpawner.NETHER_GROUND), block + " in the Nether");
+		}
+
+		for (Block block : List.of(Blocks.OAK_PLANKS, Blocks.STONE_BRICKS, Blocks.GRASS_BLOCK, Blocks.COBBLESTONE)) {
+			helper.assertTrue(!block.defaultBlockState().is(GremlinSpawner.CAVE_GROUND), block + " is no cave");
+		}
+
+		helper.succeed();
+	}
+}

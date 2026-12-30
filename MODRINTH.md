@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Name | Armors, Mushrooms, and Conveniences |
-| Summary | Lightning power, mushroom creatures, walking saplings that turn into giant trees, obsidian shuriken, villagers in buckets, and armor alloys. |
+| Summary | Ore gremlins, lightning power, mushroom creatures, walking saplings that turn into giant trees, obsidian shuriken, villagers in buckets, and armor alloys. |
 | Project type | Mod |
 | Loader | Fabric |
 | Game version | 26.3 |
@@ -51,6 +51,18 @@ The plant needs the same ground as in vanilla, and spruce, jungle, dark oak and 
 leaves and weak plants, never your blocks: branches stop at whatever is in their way. If there isn't enough room for the plant,
 you get a message and keep both your treat and the saplinger.
 You can lead saplingers on a lead.
+
+### Ore gremlins
+
+Little gremlins made of rock walk around in dark caves, each with its own kind of ore growing on its head. Their eyes shine, and
+they **give off a tiny bit of light**, so a faint glow around a corner can be one of them. They harm nobody.
+
+- **As rare as their ore:** coal, copper, iron, gold, redstone, lapis and diamond gremlins live where you find their ore. Emerald ones
+  live only under mountains. Those deep down are made of deepslate.
+- **Amethyst gremlins** live around geodes.
+- **In the Nether** live nether gold and quartz gremlins, and very rarely one made of ancient debris.
+
+They drop up to 2 of their material: copper, iron and gold ones drop raw ore, and nether gold ones up to 9 gold nuggets.
 
 ### Obsidian shuriken
 
@@ -123,6 +135,10 @@ every armor trim works on it. Chainmail
 and leather cannot take alloys.
 
 Requires Fabric API. In multiplayer, the server and every player need the mod.
+
+## Changelog for 1.3.0
+
+- Added ore gremlins, twelve little creatures made of ore that live in caves, around geodes and in the Nether, glow a little and drop their ore.
 
 ## Changelog for 1.2.1
 
