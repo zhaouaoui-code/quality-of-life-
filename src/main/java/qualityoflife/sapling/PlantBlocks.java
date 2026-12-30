@@ -3,8 +3,11 @@ package qualityoflife.sapling;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Predicate;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -39,15 +42,15 @@ final class PlantBlocks {
 
 	static List<GrowingPlant.Growth> build(SaplingerType type, ServerLevel level, BlockPos base, PlantShape shape) {
 		Map<PlantShape.Cell, Integer> leaves = shape.leafDistances();
-		Map<PlantShape.Cell, BlockState> vines = vines(type, shape, level.getRandom());
+		Set<PlantShape.Cell> hanging = hanging(level, base, shape);
+		Map<PlantShape.Cell, BlockState> vines = vines(type, shape, hanging, level.getRandom());
 		List<GrowingPlant.Growth> plan = new ArrayList<>();
 
 		shape.parts().forEach((cell, part) -> {
 			BlockPos pos = at(base, cell);
 			BlockState before = level.getBlockState(pos);
 
-			// Vines and moss end above water, because it would wash them away.
-			if (part.isHanging() && !before.getFluidState().isEmpty()) {
+			if (part.isHanging() && !hanging.contains(cell)) {
 				return;
 			}
 
@@ -59,7 +62,7 @@ final class PlantBlocks {
 				case LEAVES, LEAVES_2, LEAVES_3 -> leaves(type, part, leaves.getOrDefault(cell, LeavesBlock.DECAY_DISTANCE), before);
 				case LIGHT -> Blocks.SHROOMLIGHT.defaultBlockState();
 				case VINE -> vines.get(cell);
-				case MOSS -> Blocks.PALE_HANGING_MOSS.defaultBlockState().setValue(HangingMossBlock.TIP, shape.get(beside(cell, Direction.DOWN)) != PlantPart.MOSS);
+				case MOSS -> Blocks.PALE_HANGING_MOSS.defaultBlockState().setValue(HangingMossBlock.TIP, !hanging.contains(beside(cell, Direction.DOWN)));
 				case CHORUS -> chorus(shape, cell);
 				case FLOWER -> Blocks.CHORUS_FLOWER.defaultBlockState().setValue(ChorusFlowerBlock.AGE, OLD_FLOWER);
 			};
@@ -76,6 +79,33 @@ final class PlantBlocks {
 			}
 		});
 		return plan;
+	}
+
+	/**
+	 * The vines and moss that have room. They end above water, because it would wash them away, and above the leaves of
+	 * other trees, because someone may be standing on those.
+	 */
+	private static Set<PlantShape.Cell> hanging(ServerLevel level, BlockPos base, PlantShape shape) {
+		Set<PlantShape.Cell> hanging = new HashSet<>();
+
+		for (PlantShape.Cell cell : fromTheTop(shape, PlantPart::isHanging)) {
+			BlockPos pos = at(base, cell);
+			BlockState before = level.getBlockState(pos);
+			PlantShape.Cell above = beside(cell, Direction.UP);
+			// Moss only hangs from above. Vines may also cling to the side of something.
+			boolean isHeld = shape.get(cell) != PlantPart.MOSS || shape.get(above) != PlantPart.MOSS || hanging.contains(above);
+
+			if (isHeld && before.getFluidState().isEmpty() && before.getCollisionShape(level, pos).isEmpty()) {
+				hanging.add(cell);
+			}
+		}
+
+		return hanging;
+	}
+
+	private static List<PlantShape.Cell> fromTheTop(PlantShape shape, Predicate<PlantPart> which) {
+		return shape.parts().entrySet().stream().filter(entry -> which.test(entry.getValue())).map(Map.Entry::getKey)
+				.sorted(Comparator.comparingInt(PlantShape.Cell::y).reversed()).toList();
 	}
 
 	private static Block log(SaplingerType type) {
@@ -143,19 +173,20 @@ final class PlantBlocks {
 	}
 
 	/** Those without anything to hold on to are left out. */
-	private static Map<PlantShape.Cell, BlockState> vines(SaplingerType type, PlantShape shape, RandomSource random) {
+	private static Map<PlantShape.Cell, BlockState> vines(SaplingerType type, PlantShape shape, Set<PlantShape.Cell> hanging, RandomSource random) {
 		Map<PlantShape.Cell, BlockState> vines = new HashMap<>();
 		// From the top down, because they hang from each other.
-		List<PlantShape.Cell> cells = shape.parts().entrySet().stream().filter(entry -> entry.getValue() == PlantPart.VINE).map(Map.Entry::getKey)
-				.sorted(Comparator.comparingInt(PlantShape.Cell::y).reversed()).toList();
+		for (PlantShape.Cell cell : fromTheTop(shape, part -> part == PlantPart.VINE)) {
+			if (!hanging.contains(cell)) {
+				continue;
+			}
 
-		for (PlantShape.Cell cell : cells) {
 			PlantShape.Cell above = beside(cell, Direction.UP);
 			PlantPart holder = shape.get(above);
 
 			if (type == SaplingerType.CRIMSON) {
 				if (vines.containsKey(above) || holder != null && holder != PlantPart.VINE) {
-					boolean isTip = shape.get(beside(cell, Direction.DOWN)) != PlantPart.VINE;
+					boolean isTip = !hanging.contains(beside(cell, Direction.DOWN));
 					vines.put(cell, isTip ? Blocks.WEEPING_VINES.defaultBlockState().setValue(GrowingPlantHeadBlock.AGE, random.nextIntBetweenInclusive(17, GrowingPlantHeadBlock.MAX_AGE))
 							: Blocks.WEEPING_VINES_PLANT.defaultBlockState());
 				}

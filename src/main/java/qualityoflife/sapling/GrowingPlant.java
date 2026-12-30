@@ -10,8 +10,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Queue;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.BooleanSupplier;
-import java.util.function.Predicate;
 
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -30,11 +30,12 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SnowLayerBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jspecify.annotations.Nullable;
 
 /**
  * A tree or other plant that appears block by block, from the ground up. Blocks that would close around
- * someone wait until they have moved away, so a growing plant never suffocates anyone.
+ * someone wait until they have moved away, and nobody is shut in, so a growing plant never harms anyone.
  */
 public final class GrowingPlant {
 	private static final int REACH = 14;
@@ -43,10 +44,18 @@ public final class GrowingPlant {
 	private static final int MAX_WAIT_TICKS = 20 * 60;
 	/** Players move before the server hears about it, so blocks keep some distance from them. */
 	private static final double ELBOW_ROOM = 0.25;
+	private static final double PLAYER_HEIGHT = 1.8;
+	/** Whoever is this close to the middle of a plant could end up inside its foot. */
+	private static final int FOOT = 7;
 	private static final int PLACE_FLAGS = Block.UPDATE_ALL | Block.UPDATE_KNOWN_SHAPE;
 	private static final int RESTORE_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
 
 	private static final List<GrowingPlant> GROWING = new ArrayList<>();
+	/** Where players left the game. They come back to the same spot, so nothing may close around it. */
+	private static final Map<UUID, Spot> ABSENT = new HashMap<>();
+
+	private record Spot(ServerLevel level, AABB room) {
+	}
 
 	/** One block the plant changes. */
 	public record Growth(BlockPos pos, BlockState before, BlockState after) {
@@ -79,10 +88,15 @@ public final class GrowingPlant {
 				}
 			}
 		});
-		// Whoever leaves the game comes back to the same spot, so nothing may close around it.
-		ServerPlayerEvents.LEAVE.register(player -> GROWING.forEach(plant -> plant.leaveRoomFor(player)));
+		ServerPlayerEvents.LEAVE.register(player -> {
+			if (!player.isSpectator()) {
+				ABSENT.put(player.getUUID(), new Spot(player.level(), roomFor(player)));
+			}
+		});
+		ServerPlayerEvents.JOIN.register(player -> ABSENT.remove(player.getUUID()));
 		// Leaving the world finishes every plant, so none is saved half grown.
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> finishAll());
+		ServerLifecycleEvents.SERVER_STOPPED.register(server -> ABSENT.clear());
 	}
 
 	/**
@@ -127,7 +141,9 @@ public final class GrowingPlant {
 	}
 
 	/** Grows the plan over a few seconds. */
-	public static void grow(ServerLevel level, BlockPos base, List<Growth> plan) {
+	public static void grow(ServerLevel level, BlockPos base, List<Growth> wholePlan) {
+		Set<BlockPos> inTheWay = findWaysOut(level, base, wholePlan);
+		List<Growth> plan = wholePlan.stream().filter(growth -> !inTheWay.contains(growth.pos)).toList();
 		Map<BlockPos, Growth> left = new HashMap<>();
 		plan.forEach(growth -> left.put(growth.pos, growth));
 
@@ -168,6 +184,30 @@ public final class GrowingPlant {
 
 		blocks.sort(Comparator.comparingInt(Scheduled::tick));
 		GROWING.add(new GrowingPlant(level, base, plan, blocks));
+	}
+
+	/** The blocks to leave out, so that nobody who stands beside the plant is shut in by its foot. */
+	private static Set<BlockPos> findWaysOut(ServerLevel level, BlockPos base, List<Growth> plan) {
+		Set<BlockPos> planned = new HashSet<>();
+		plan.stream().filter(growth -> isObstacle(level, growth.pos, growth.after) && !isObstacle(level, growth.pos, growth.before)).forEach(growth -> planned.add(growth.pos));
+		WayOut wayOut = new WayOut(base, pos -> isObstacle(level, pos, level.getBlockState(pos)), planned);
+		Set<BlockPos> inTheWay = new HashSet<>();
+
+		for (LivingEntity someone : level.getEntitiesOfClass(LivingEntity.class, new AABB(base).inflate(FOOT), entity -> !entity.isSpectator())) {
+			boolean isTall = someone instanceof Player || someone.isBaby() || someone.getBbHeight() > 1.0F;
+			// Half a block up, because ground such as farmland is not a whole block high.
+			Set<BlockPos> path = wayOut.find(BlockPos.containing(someone.getX(), someone.getY() + 0.5, someone.getZ()), isTall ? 2 : 1);
+			inTheWay.addAll(path);
+			planned.removeAll(path);
+		}
+
+		return inTheWay;
+	}
+
+	/** Whether it is too high to simply walk over, unlike a carpet. */
+	private static boolean isObstacle(ServerLevel level, BlockPos pos, BlockState state) {
+		VoxelShape shape = state.getCollisionShape(level, pos);
+		return !shape.isEmpty() && shape.max(Direction.Axis.Y) >= 0.5;
 	}
 
 	/** Places the whole plan at once, except where someone is in the way. */
@@ -231,16 +271,6 @@ public final class GrowingPlant {
 				|| state.is(Blocks.SNOW) && state.getValue(SnowLayerBlock.LAYERS) == 1;
 	}
 
-	/** Leaves out the blocks that would suffocate this player. */
-	private void leaveRoomFor(Player player) {
-		if (player.level() == this.level) {
-			AABB body = player.getBoundingBox().inflate(ELBOW_ROOM);
-			Predicate<Growth> closes = growth -> growth.after.isSuffocating(this.level, growth.pos) && body.intersects(new AABB(growth.pos));
-			this.waiting.removeIf(closes);
-			this.upcoming.removeIf(block -> closes.test(block.growth));
-		}
-	}
-
 	/**
 	 * Lets vines without a leaf to hang from disappear, and leaves notice how far they are from a log. Weak plants
 	 * next to the new ones notice them too, so no half of a tall fern stays behind.
@@ -280,8 +310,15 @@ public final class GrowingPlant {
 			return true;
 		}
 
-		if (isSolid(growth.after, growth.pos) && !isSolid(now, growth.pos)
-				&& isSomeoneIn(new AABB(growth.pos))) {
+		boolean willBeSolid = isSolid(growth.after, growth.pos);
+
+		// Someone may be standing on these leaves.
+		if (isSolid(now, growth.pos) && !willBeSolid) {
+			return true;
+		}
+
+		// Grass may turn to dirt under someone, but leaves may not turn to wood around someone's head.
+		if (willBeSolid && !now.isSuffocating(this.level, growth.pos) && isSomeoneIn(new AABB(growth.pos))) {
 			return false;
 		}
 
@@ -290,8 +327,23 @@ public final class GrowingPlant {
 	}
 
 	private boolean isSomeoneIn(AABB space) {
-		return !this.level.getEntitiesOfClass(LivingEntity.class, space.inflate(ELBOW_ROOM),
-				entity -> !entity.isSpectator() && (entity instanceof Player || entity.getBoundingBox().intersects(space))).isEmpty();
+		return this.level.players().stream().anyMatch(player -> !player.isSpectator() && roomFor(player).intersects(space))
+				|| ABSENT.values().stream().anyMatch(spot -> spot.level == this.level && spot.room.intersects(space))
+				|| !this.level.getEntitiesOfClass(LivingEntity.class, space, entity -> !(entity instanceof Player)).isEmpty();
+	}
+
+	/** Enough to stand up, and to get off a boat or a horse. */
+	private static AABB roomFor(Player player) {
+		AABB room = player.getBoundingBox();
+		double feet = room.minY;
+
+		if (player.isPassenger()) {
+			AABB vehicle = player.getRootVehicle().getBoundingBox();
+			room = room.minmax(vehicle);
+			feet = vehicle.maxY;
+		}
+
+		return room.minmax(new AABB(room.minX, feet, room.minZ, room.maxX, feet + PLAYER_HEIGHT, room.maxZ)).inflate(ELBOW_ROOM);
 	}
 
 	private boolean isSolid(BlockState state, BlockPos pos) {

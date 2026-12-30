@@ -259,6 +259,8 @@ public class PlaythroughTest implements FabricClientGameTest {
 		step("trees leave other blocks alone", this::leaveOtherBlocksAlone);
 		step("trees leave item frames alone", this::leaveItemFramesAlone);
 		step("no half plants stay behind", this::leaveNoHalfPlants);
+		step("feeding from close by", this::feedFromCloseBy);
+		step("a pet beside a saplinger", this::growBesidePet);
 		step("chorus beside a chorus plant", this::growChorusBesideChorus);
 		step("saplingers stay few", this::spawnerLimit);
 		step("saplingers spawn in forests", this::spawnInForests);
@@ -980,6 +982,77 @@ public class PlaythroughTest implements FabricClientGameTest {
 		check(trunkTop() < 8, "It grew too fast to see");
 		server(level -> GrowingPlant.finishAll());
 		check(trunkTop() >= 10, "Leaving the world should finish the tree");
+	}
+
+	/** Whoever stands right beside a saplinger can still walk away from its plant. */
+	private void feedFromCloseBy() {
+		for (SaplingerType type : SaplingerType.values()) {
+			meetSaplinger(type, ground(type));
+			placePlayer(0.5, -0.35, 0.0F, 55.0F);
+			use();
+			check(treatsLeft() == 2, type + " did not take the treat");
+			checkNobodySuffocates(90);
+			check(onServer(level -> canLeave(level, player().blockPosition(), 2)), "The player is shut in by " + type);
+
+			if (type == SaplingerType.CRIMSON) {
+				photograph("fed-from-close-by");
+			}
+		}
+	}
+
+	private void growBesidePet() {
+		for (SaplingerType type : SaplingerType.values()) {
+			meetSaplinger(type, ground(type));
+			server(level -> spawn(level, EntityTypes.CAT, new Vec3(1.5, FLOOR, 0.5), 0.0F).setNoAi(true));
+			context.waitTicks(3);
+			use();
+			check(treatsLeft() == 2, type + " did not take the treat");
+			context.waitTicks(90);
+			server(level -> {
+				Entity cat = level.getEntitiesOfClass(Mob.class, player().getBoundingBox().inflate(20.0)).getFirst();
+				check(!cat.isInWall() && cat.isAlive(), "The cat suffocates in " + type);
+				check(canLeave(level, cat.blockPosition(), 1), "The cat is shut in by " + type);
+			});
+		}
+	}
+
+	/** Whether someone this tall can walk from here to the edge of the ground, up single steps and down small drops. */
+	private static boolean canLeave(ServerLevel level, BlockPos start, int height) {
+		List<BlockPos> reached = new ArrayList<>(List.of(start));
+
+		for (int i = 0; i < reached.size(); i++) {
+			BlockPos pos = reached.get(i);
+
+			if (Math.max(Math.abs(pos.getX()), Math.abs(pos.getZ())) >= 12) {
+				return true;
+			}
+
+			for (Direction direction : Direction.Plane.HORIZONTAL) {
+				for (int rise = 1; rise >= -3; rise--) {
+					BlockPos next = pos.relative(direction).above(rise);
+					int top = Math.max(pos.getY(), next.getY()) + height;
+					boolean isFree = isSolid(level, next.below()) && !reached.contains(next);
+
+					for (int y = next.getY(); y < top; y++) {
+						isFree &= !isSolid(level, next.atY(y));
+					}
+
+					for (int y = pos.getY() + height; y < next.getY() + height; y++) {
+						isFree &= !isSolid(level, pos.atY(y));
+					}
+
+					if (isFree) {
+						reached.add(next);
+					}
+				}
+			}
+		}
+
+		return false;
+	}
+
+	private static boolean isSolid(ServerLevel level, BlockPos pos) {
+		return !level.getBlockState(pos).getCollisionShape(level, pos).isEmpty();
 	}
 
 	private void growUnderRoof() {

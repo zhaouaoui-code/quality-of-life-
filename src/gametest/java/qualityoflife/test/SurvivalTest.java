@@ -275,11 +275,11 @@ public class SurvivalTest implements FabricClientGameTest {
 
 				if (harm.startsWith(ATTACKED)) {
 					System.out.println("PLAYTHROUGH measured: after " + tick + " ticks " + harm + ", monsters: " + monsters());
-					health = onServer(level -> player().getHealth());
 				} else {
 					check(harm.isEmpty(), "The tree hurts the player after " + tick + " ticks: " + harm + ", monsters: " + monsters());
 				}
 
+				health = onServer(level -> player().getHealth());
 				check(onServer(level -> near(level, Saplinger.class).stream().noneMatch(Entity::isInWall)), "The tree suffocates a saplinger");
 			}
 
@@ -299,7 +299,8 @@ public class SurvivalTest implements FabricClientGameTest {
 						this.grownTree.put(pos, state);
 					}
 				});
-				goTo(spot.north(9));
+				// Up on the hill, not in a cave below it.
+				goTo(onServer(level -> level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, spot.north(9))));
 				lookAt(Vec3.atCenterOf(spot.above(7)));
 				photograph("forest-tree-" + planted);
 			}
