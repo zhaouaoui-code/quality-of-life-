@@ -137,9 +137,9 @@ and run away when they are hurt. Their eyes shine in the dark, and each gives of
 | Diamond | Caves, most of all ancient cities | 1 to 2 diamonds |
 | Emerald | Only caves under mountains | 1 to 2 emeralds |
 | Amethyst | In and around geodes | 1 to 2 amethyst shards |
-| Nether gold | The Nether | 1 to 9 gold nuggets |
+| Nether gold | The Nether, a little more in fortresses | 1 to 9 gold nuggets |
 | Nether quartz | The Nether | 1 to 2 quartz |
-| Ancient debris | The Nether, very rare | 1 to 2 ancient debris |
+| Ancient debris | The Nether, very rare, most of all bastions | 1 to 2 ancient debris |
 
 - The more of an ore there is at a height, the more often its gremlin appears there. Diamond and ancient debris gremlins
   are even rarer than their ore.
@@ -152,6 +152,8 @@ and run away when they are hurt. Their eyes shine in the dark, and each gives of
   | Mineshafts | Iron | 7 of 10 |
   | Caves under mesas | Gold | 6 of 10 |
   | Caves under mountains | Emerald | 1 of 5 |
+  | Nether fortresses | Nether gold | 1 of 4 |
+  | Bastions | Ancient debris | 3 of 100 |
 
 - On top of mountains, from a height of 100 up, only coal gremlins walk around, and on mesas only gold ones, by day and by night.
 - Sculk sensors don't hear them unless one steps right onto a sensor, and the warden leaves them alone.
@@ -159,7 +161,7 @@ and run away when they are hurt. Their eyes shine in the dark, and each gives of
   every 40 seconds, on natural ground or the floors of those structures. On top of mountains and mesas it takes about 2 minutes.
 - Data packs can change the ground with the block tags `quality_of_life:cave_gremlins_spawn_on`, `structure_gremlins_spawn_on`,
   `surface_gremlins_spawn_on`, `amethyst_gremlins_spawn_on` and `nether_gremlins_spawn_on`, and the places that they love with the
-  structure tags `gremlins_love/ancient_cities`, `trial_chambers` and `mineshafts` and the biome tags `gremlins_love/mesas` and `mountains`.
+  structure tags `gremlins_love/ancient_cities`, `trial_chambers`, `mineshafts`, `fortresses` and `bastions` and the biome tags `gremlins_love/mesas` and `mountains`.
 - Those that come out of deepslate are made of it. Those from the Nether don't burn.
 - They are gone when you go far away, like most mobs in caves. Give one a name tag or put it on a lead to keep it.
 - The light is an invisible block, like the light block of the game. Anything can be placed into it. It follows the gremlin and disappears with it.

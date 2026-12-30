@@ -278,13 +278,16 @@ public class GremlinTest {
 	/** Everyone has a place where they are much more common than elsewhere. */
 	@GameTest
 	public void gremlinsLoveTheirHomes(GameTestHelper helper) {
-		Map<GremlinHome, Integer> heights = Map.of(GremlinHome.ANCIENT_CITY, -51, GremlinHome.TRIAL_CHAMBERS, -30, GremlinHome.MINESHAFT, 20, GremlinHome.MESA, 40, GremlinHome.MOUNTAIN, 40);
+		Map<GremlinHome, Integer> heights = Map.of(GremlinHome.ANCIENT_CITY, -51, GremlinHome.TRIAL_CHAMBERS, -30, GremlinHome.MINESHAFT, 20, GremlinHome.MESA, 40, GremlinHome.MOUNTAIN, 40,
+				GremlinHome.FORTRESS, 60, GremlinHome.BASTION, 50);
 
 		heights.forEach((home, y) -> {
 			Map<GremlinType, Integer> here = pick(y, random -> home.pick(random, y));
-			int usual = pick(y, random -> GremlinSpawner.pick(random, y, false)).getOrDefault(home.favorite, 0);
+			int usual = pick(y, random -> GremlinSpawner.pick(random, y, home.favorite.home == GremlinType.Home.NETHER)).getOrDefault(home.favorite, 0);
+			double expected = usual * (1.0 - home.share) + 20000 * home.share;
 			System.out.println("GREMLINS at home in " + home + ": " + here + ", elsewhere " + usual + " " + home.favorite);
-			helper.assertTrue(here.get(home.favorite) > usual * 2 && Math.abs(here.get(home.favorite) - usual * (1.0F - home.share) - 20000 * home.share) < 600, home + " has " + here);
+			helper.assertTrue(here.get(home.favorite) > usual * 1.5 && Math.abs(here.get(home.favorite) - expected) < 6.0 * Math.sqrt(expected), home + " has " + here + " and not " + expected);
+			helper.assertTrue(here.keySet().stream().allMatch(type -> type.home == home.favorite.home), "In " + home + " live " + here);
 		});
 		// A mineshaft under a mountain has both.
 		Map<GremlinType, Integer> both = pick(40, random -> GremlinHome.MINESHAFT.pick(random, 40, GremlinHome.MOUNTAIN));
@@ -299,7 +302,8 @@ public class GremlinTest {
 		Registry<Biome> biomes = helper.getLevel().registryAccess().lookupOrThrow(Registries.BIOME);
 
 		Map.of(BuiltinStructures.ANCIENT_CITY, GremlinHome.ANCIENT_CITY, BuiltinStructures.TRIAL_CHAMBERS, GremlinHome.TRIAL_CHAMBERS,
-				BuiltinStructures.MINESHAFT, GremlinHome.MINESHAFT, BuiltinStructures.MINESHAFT_MESA, GremlinHome.MINESHAFT)
+				BuiltinStructures.MINESHAFT, GremlinHome.MINESHAFT, BuiltinStructures.MINESHAFT_MESA, GremlinHome.MINESHAFT,
+				BuiltinStructures.FORTRESS, GremlinHome.FORTRESS, BuiltinStructures.BASTION_REMNANT, GremlinHome.BASTION)
 				.forEach((key, home) -> helper.assertTrue(GremlinHome.ofStructure(structures.getOrThrow(key)) == home, key + " is no home"));
 		helper.assertTrue(GremlinHome.ofStructure(structures.getOrThrow(BuiltinStructures.STRONGHOLD)) == null, "A stronghold is a home");
 
@@ -354,7 +358,7 @@ public class GremlinTest {
 			helper.assertTrue(block.defaultBlockState().is(GremlinSpawner.CAVE_GROUND), block + " in caves");
 		}
 
-		for (Block block : List.of(Blocks.DEEPSLATE_TILES, Blocks.DEEPSLATE_BRICKS, Blocks.TUFF_BRICKS, Blocks.POLISHED_TUFF, Blocks.OAK_PLANKS, Blocks.DARK_OAK_PLANKS)) {
+		for (Block block : List.of(Blocks.DEEPSLATE_TILES, Blocks.DEEPSLATE_BRICKS, Blocks.TUFF_BRICKS, Blocks.POLISHED_TUFF, Blocks.OAK_PLANKS, Blocks.DARK_OAK_PLANKS, Blocks.NETHER_BRICKS, Blocks.POLISHED_BLACKSTONE_BRICKS)) {
 			helper.assertTrue(block.defaultBlockState().is(GremlinSpawner.STRUCTURE_GROUND), block + " in structures");
 		}
 

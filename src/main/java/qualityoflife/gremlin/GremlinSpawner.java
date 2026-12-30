@@ -119,7 +119,7 @@ public final class GremlinSpawner {
 		return null;
 	}
 
-	/** Tries to add one gremlin inside of an ancient city, trial chambers or a mineshaft, if there is one around here. */
+	/** Tries to add one gremlin inside of an ancient city or another structure that they love, if there is one around here. */
 	public static @Nullable Gremlin spawnInStructure(ServerLevel level, BlockPos center) {
 		if (isFull(level, center)) {
 			return null;
@@ -144,7 +144,7 @@ public final class GremlinSpawner {
 	}
 
 	private static boolean isStructureGround(BlockState state) {
-		return state.is(STRUCTURE_GROUND) || state.is(CAVE_GROUND);
+		return state.is(STRUCTURE_GROUND) || state.is(CAVE_GROUND) || state.is(NETHER_GROUND);
 	}
 
 	/** Tries to add a gremlin under the open sky, if there is a mountain or a mesa around here. */

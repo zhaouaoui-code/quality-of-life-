@@ -13,11 +13,15 @@ import org.jspecify.annotations.Nullable;
 
 import qualityoflife.QualityOfLife;
 
-/** Places in the Overworld where one kind is much more common than its ore would make it. */
+/** Places where one kind is more common than its ore would make it. */
 public enum GremlinHome {
 	ANCIENT_CITY("ancient_cities", GremlinType.DIAMOND, 0.25F, null),
 	TRIAL_CHAMBERS("trial_chambers", GremlinType.COPPER, 0.7F, null),
 	MINESHAFT("mineshafts", GremlinType.IRON, 0.7F, null),
+	/** Only a little more than elsewhere in the Nether. */
+	FORTRESS("fortresses", GremlinType.NETHER_GOLD, 0.25F, null),
+	/** Still very rare, but elsewhere in the Nether it is one of hundreds. */
+	BASTION("bastions", GremlinType.ANCIENT_DEBRIS, 0.03F, null),
 	MESA("mesas", GremlinType.GOLD, 0.6F, GremlinType.GOLD),
 	/** Coal ones walk around on top, and emerald ones live below. */
 	MOUNTAIN("mountains", GremlinType.EMERALD, 0.2F, GremlinType.COAL);
@@ -86,6 +90,6 @@ public enum GremlinHome {
 			return this.favorite;
 		}
 
-		return landscape == null ? GremlinSpawner.pick(random, y, false) : landscape.pick(random, y);
+		return landscape == null ? GremlinSpawner.pick(random, y, this.favorite.home == GremlinType.Home.NETHER) : landscape.pick(random, y);
 	}
 }

@@ -481,12 +481,14 @@ public class GremlinPlaythroughTest implements FabricClientGameTest {
 	private void spawnInStructures() {
 		List<String> problems = new ArrayList<>();
 
-		for (GremlinHome home : List.of(GremlinHome.MINESHAFT, GremlinHome.TRIAL_CHAMBERS, GremlinHome.ANCIENT_CITY)) {
-			BlockPos start = onServer(level -> level.findNearestMapStructure(home.structures, new BlockPos(200, 0, 0), 200, false));
+		for (GremlinHome home : List.of(GremlinHome.MINESHAFT, GremlinHome.TRIAL_CHAMBERS, GremlinHome.ANCIENT_CITY, GremlinHome.FORTRESS, GremlinHome.BASTION)) {
+			ResourceKey<Level> dimension = home.favorite.home == GremlinType.Home.NETHER ? Level.NETHER : Level.OVERWORLD;
+			BlockPos start = onServer(level -> level.getServer().getLevel(dimension).findNearestMapStructure(home.structures, new BlockPos(200, 0, 0), 200, false));
 			check(start != null, "No " + home + " found");
-			goTo(Level.OVERWORLD, start.getX(), 0, start.getZ());
+			goTo(dimension, start.getX(), dimension == Level.NETHER ? 70 : 0, start.getZ());
 			// Three of its parts, one after another.
-			List<BlockPos> parts = onServer(level -> {
+			List<BlockPos> parts = onServer(ignored -> {
+				ServerLevel level = here();
 				List<BlockPos> centers = new ArrayList<>();
 				level.structureManager().getAllStructuresAt(start).forEach((structure, starts) -> {
 					if (GremlinHome.ofStructure(level.registryAccess().lookupOrThrow(Registries.STRUCTURE).wrapAsHolder(structure)) == home) {
@@ -500,7 +502,7 @@ public class GremlinPlaythroughTest implements FabricClientGameTest {
 
 			for (int i = 0; i < 3; i++) {
 				BlockPos part = parts.get(parts.size() * (i * 2 + 1) / 6);
-				goTo(Level.OVERWORLD, part.getX() + 0.5, part.getY(), part.getZ() + 0.5);
+				goTo(dimension, part.getX() + 0.5, part.getY(), part.getZ() + 0.5);
 				long[] time = {0};
 				Found inside = new Found();
 				Found some = spawnMany(60, (level, pos) -> {
@@ -529,7 +531,8 @@ public class GremlinPlaythroughTest implements FabricClientGameTest {
 				}
 			}
 
-			if (all.count < 30 || all.kinds.getOrDefault(home.favorite, 0) < all.count * home.share / 2) {
+			// The one in bastions is too rare to count on it.
+			if (all.count < 30 || home != GremlinHome.BASTION && all.kinds.getOrDefault(home.favorite, 0) < all.count * home.share / 2) {
 				problems.add(home + " of 180 or less tries " + all.count + ": " + all.kinds);
 			}
 		}

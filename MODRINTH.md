@@ -11,8 +11,8 @@
 | Categories | Equipment, Mobs, Adventure |
 | License | MIT |
 | Icon | `src/main/resources/assets/quality_of_life/icon.png` |
-| Version | 1.2.1, release |
-| File | `build/libs/armors-mushrooms-and-conveniences-1.2.1.jar` (not the `-sources` jar) |
+| Version | 1.3.0, release |
+| File | `build/libs/armors-mushrooms-and-conveniences-1.3.0.jar` (not the `-sources` jar) |
 | Dependencies | Fabric API (required) |
 
 ## Description
@@ -62,7 +62,8 @@ they **give off a tiny bit of light**, so a faint glow around a corner can be on
 - **Everyone has a favorite place:** look for diamond gremlins in ancient cities, copper ones in trial chambers, iron ones in
   mineshafts, gold ones in mesas and emerald ones in the caves under mountains. Coal ones also walk around on top of mountains.
 - **Amethyst gremlins** live around geodes.
-- **In the Nether** live nether gold and quartz gremlins, and very rarely one made of ancient debris.
+- **In the Nether** live nether gold and quartz gremlins, and very rarely one made of ancient debris. Fortresses have a few more
+  gold ones, and bastions are the best place to look for ancient debris.
 
 They drop up to 2 of their material: copper, iron and gold ones drop raw ore, and nether gold ones up to 9 gold nuggets.
 
