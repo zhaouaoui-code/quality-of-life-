@@ -45,6 +45,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.animal.chicken.Chicken;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.decoration.ArmorStand;
@@ -266,6 +267,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 		step("walking into a growing plant", this::walkIntoGrowingPlant);
 		step("feeding in a pen with a gate", this::feedInPenWithGate);
 		step("feeding in a closed yard", this::feedInYard);
+		step("going far away while a plant grows", this::leaveGrowingPlant);
 		step("chorus beside a chorus plant", this::growChorusBesideChorus);
 		step("saplingers stay few", this::spawnerLimit);
 		step("saplingers spawn in forests", this::spawnInForests);
@@ -1067,6 +1069,39 @@ public class PlaythroughTest implements FabricClientGameTest {
 				fly(0.5, FLOOR + 19.0, -40.0, 2.0F);
 				photograph("grown-in-yard");
 			}
+		}
+	}
+
+	/** Where no player is, the game does not know who stands where. Nothing may grow into those who stay behind. */
+	private void leaveGrowingPlant() {
+		for (SaplingerType type : List.of(SaplingerType.OAK, SaplingerType.SPRUCE, SaplingerType.CRIMSON)) {
+			meetSaplinger(type, ground(type));
+			server(level -> {
+				for (BlockPos pos : BlockPos.betweenClosed(-1, 0, -1, 2, 2, 2)) {
+					spawn(level, EntityTypes.CHICKEN, new Vec3(pos.getX() + 0.5, FLOOR + 4 + 4 * pos.getY(), pos.getZ() + 0.5), 0.0F).setNoAi(true);
+				}
+			});
+			context.waitTicks(3);
+			use();
+			check(treatsLeft() == 2, type + " did not take the treat");
+			context.waitTicks(4);
+			fly(1500.0, FLOOR + 20.0, 1500.0, 0.0F);
+			context.waitTicks(200);
+			fly(0.5, FLOOR + 8.0, -24.0, 0.0F);
+			context.waitTicks(20);
+
+			for (int i = 0; i < 100; i++) {
+				context.waitTick();
+				server(level -> {
+					List<Chicken> chickens = all(level, Chicken.class);
+					long inside = chickens.stream().filter(Entity::isInWall).count();
+					check(chickens.size() == 48 && inside == 0, inside + " of " + chickens.size() + " chickens are inside " + type);
+					check(chickens.stream().allMatch(chicken -> chicken.getHealth() == chicken.getMaxHealth()), type + " hurts the chickens");
+				});
+			}
+
+			int top = trunkTop();
+			check(top > 13, type + " only grew " + top + " blocks high");
 		}
 	}
 

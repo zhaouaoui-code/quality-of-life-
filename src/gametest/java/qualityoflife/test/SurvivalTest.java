@@ -19,6 +19,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptio
 import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -44,6 +45,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
@@ -77,6 +79,11 @@ public class SurvivalTest implements FabricClientGameTest {
 	private TestSingleplayerContext world;
 	private BlockPos camp = BlockPos.ZERO;
 	private boolean isLeaving;
+	private final Set<BlockPos> battlefields = new HashSet<>();
+	/** Where every thrown shuriken was last. */
+	private final Map<Integer, Vec3> flights = new HashMap<>();
+	private final Set<Integer> crossed = new HashSet<>();
+	private final Set<Integer> struck = new HashSet<>();
 
 	private interface Step {
 		void run() throws Exception;
@@ -86,7 +93,9 @@ public class SurvivalTest implements FabricClientGameTest {
 	public void runTest(ClientGameTestContext context) {
 		String part = System.getenv("PLAYTHROUGH_PART");
 
-		if (part != null && !part.equals("survival")) {
+		boolean isOnlyFighting = part != null && part.startsWith("fights");
+
+		if (part != null && !part.equals("survival") && !isOnlyFighting) {
 			return;
 		}
 
@@ -105,6 +114,16 @@ public class SurvivalTest implements FabricClientGameTest {
 			context.getInput().resizeWindow(1280, 720);
 			context.waitTicks(5);
 			step("finding a forest", this::findForest);
+
+			if (isOnlyFighting) {
+				for (int i = 1; i <= 14; i++) {
+					step("fight number " + i, this::fightZombies);
+				}
+
+				check(this.failures.isEmpty(), String.join("\n", this.failures));
+				return;
+			}
+
 			step("meeting a saplinger", this::meetSaplinger);
 			step("growing trees in a forest", this::growTrees);
 			step("crafting a chipper", this::craftChipper);
@@ -537,6 +556,8 @@ public class SurvivalTest implements FabricClientGameTest {
 			// Only the zombies of this test, and none from the caves below.
 			level.getGameRules().set(GameRules.SPAWN_MONSTERS, false, level.getServer());
 			near(level, Monster.class).forEach(Entity::discard);
+			near(level, ObsidianShuriken.class).forEach(Entity::discard);
+			player().setHealth(player().getMaxHealth());
 			player().getInventory().clearContent();
 			player().getInventory().setItem(player().getInventory().getSelectedSlot(), pouch);
 			return 16;
@@ -547,10 +568,12 @@ public class SurvivalTest implements FabricClientGameTest {
 			server(level -> spawn(level, EntityTypes.ZOMBIE, Vec3.atBottomCenterOf(line[1])).setTarget(player()));
 			int ticks = 0;
 			List<String> fight = new ArrayList<>();
+			this.flights.clear();
+			this.crossed.clear();
+			this.struck.clear();
 
 			while (onServer(level -> player().isAlive() && !zombies(level).isEmpty()) && ticks < 400) {
-				Vec3 target = onServer(level -> zombies(level).stream().filter(zombie -> player().hasLineOfSight(zombie) && zombie.distanceTo(player()) < 10.0F)
-						.findFirst().map(zombie -> zombie.getBoundingBox().getCenter().add(0.0, 0.3, 0.0)).orElse(null));
+				Vec3 target = onServer(level -> zombies(level).stream().filter(zombie -> zombie.distanceTo(player()) < 10.0F).findFirst().map(zombie -> findAim(level, zombie)).orElse(null));
 
 				if (target != null) {
 					lookAt(target);
@@ -567,9 +590,14 @@ public class SurvivalTest implements FabricClientGameTest {
 
 				context.waitTick();
 				ticks++;
+				server(this::followShuriken);
 			}
 
 			System.out.println("PLAYTHROUGH measured: the zombie was " + fight);
+			System.out.println("PLAYTHROUGH measured: of " + this.flights.size() + " shuriken seen, " + this.struck.size() + " struck, " + this.crossed.size() + " crossed the zombie, and the others ended at "
+					+ onServer(level -> near(level, ObsidianShuriken.class).stream().filter(shuriken -> !this.struck.contains(shuriken.getId()))
+							.map(shuriken -> shuriken.position() + (shuriken.isStuck() ? " in " + level.getBlockState(shuriken.blockPosition().below()) : " flying")).toList()));
+			check(this.struck.containsAll(this.crossed), "A shuriken flew through the zombie without hurting it");
 			check(ticks < 400, "The zombie is still there after " + ticks + " ticks");
 			System.out.println("PLAYTHROUGH measured: a zombie at " + Math.round(Math.sqrt(line[0].distSqr(line[1]))) + " blocks was gone after " + ticks + " ticks, "
 					+ onServer(level -> ShurikenPouchItem.getCount(player().getMainHandItem())) + " of " + before + " shuriken left, health " + onServer(level -> player().getHealth()));
@@ -585,12 +613,41 @@ public class SurvivalTest implements FabricClientGameTest {
 		return near(level, Zombie.class).stream().filter(Entity::isAlive).sorted(Comparator.comparingDouble(zombie -> zombie.distanceToSqr(player()))).toList();
 	}
 
+	/** The body or, behind a ledge, the head. A little higher than that, because a shuriken drops as it flies. */
+	private Vec3 findAim(ServerLevel level, Zombie zombie) {
+		for (double height : new double[] {0.5, 0.85}) {
+			Vec3 spot = zombie.position().add(0.0, height * zombie.getBbHeight(), 0.0);
+			boolean isClear = true;
+
+			for (double margin : new double[] {-0.2, 0.2}) {
+				isClear &= level.clip(new ClipContext(player().getEyePosition(), spot.add(0.0, margin, 0.0), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player())).getType() == HitResult.Type.MISS;
+			}
+
+			if (isClear) {
+				return spot.add(0.0, 0.3, 0.0);
+			}
+		}
+
+		return null;
+	}
+
+	private void followShuriken(ServerLevel level) {
+		for (ObsidianShuriken shuriken : near(level, ObsidianShuriken.class)) {
+			Vec3 to = shuriken.position();
+			Vec3 from = this.flights.put(shuriken.getId(), to);
+
+			for (Zombie zombie : zombies(level)) {
+				if (!to.equals(from) && zombie.getBoundingBox().inflate(0.1).clip(from == null ? player().getEyePosition() : from, to).isPresent()) {
+					this.crossed.add(shuriken.getId());
+				}
+			}
+		}
+	}
+
 	/** Two places on the ground with nothing between them. */
 	private BlockPos[] clearLine(ServerLevel level) {
-		Set<BlockPos> used = new HashSet<>();
-
 		for (int i = 0; i < 40; i++) {
-			BlockPos from = openSpot(level, this.camp.offset(i * 7 % 50 - 25, 0, i * 11 % 50 - 25), used);
+			BlockPos from = openSpot(level, this.camp.offset(i * 7 % 50 - 25, 0, i * 11 % 50 - 25), this.battlefields);
 
 			if (from == null) {
 				continue;
@@ -606,6 +663,7 @@ public class SurvivalTest implements FabricClientGameTest {
 				}
 
 				if (clear) {
+					this.battlefields.add(from);
 					return new BlockPos[] {from, to};
 				}
 			}
@@ -674,10 +732,25 @@ public class SurvivalTest implements FabricClientGameTest {
 
 	/** Tells what happens to every saplinger from the moment the player gets ready to leave. */
 	private void watchSaplingers() {
+		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, isBlocked) -> strike(source));
+		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> strike(source));
+		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+			if (this.isLeaving) {
+				ServerLevel level = server.overworld();
+				System.out.println("PLAYTHROUGH measured: when the server stops, " + level.getEntitiesOfClass(Saplinger.class, new AABB(this.camp).inflate(20.0)).size()
+						+ " saplinger can still be seen, and its chunk is awake: " + level.isPositionTickingWithEntitiesLoaded(ChunkPos.pack(this.camp)));
+			}
+		});
 		ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> tell(entity, "loaded"));
 		ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> tell(entity, "unloaded, " + entity.getRemovalReason()));
 		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> tell(entity, "killed by " + source.getMsgId() + " from " + source.getEntity()));
 		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, isBlocked) -> tell(entity, "hurt by " + source.getMsgId() + " from " + source.getEntity()));
+	}
+
+	private void strike(DamageSource source) {
+		if (source.getDirectEntity() instanceof ObsidianShuriken shuriken) {
+			this.struck.add(shuriken.getId());
+		}
 	}
 
 	private void tell(Entity entity, String event) {
