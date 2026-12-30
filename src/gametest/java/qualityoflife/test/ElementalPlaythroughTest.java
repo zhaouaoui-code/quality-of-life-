@@ -60,7 +60,7 @@ public class ElementalPlaythroughTest extends Playthrough {
 	public void runTest(ClientGameTestContext context) {
 		String part = System.getenv("PLAYTHROUGH_PART");
 
-		if (part != null && !part.equals("elementals")) {
+		if (part != null && !part.equals("elementals") && !part.equals("wild elementals")) {
 			return;
 		}
 
@@ -75,25 +75,31 @@ public class ElementalPlaythroughTest extends Playthrough {
 			this.world = singleplayer;
 			context.getInput().resizeWindow(1280, 720);
 			context.waitTicks(5);
-			step("elemental items", this::photographItems);
-			step("elemental recipes", this::craftAll);
-			step("holding the balls", this::holdBalls);
-			step("graze pictures", this::photographGrazes);
-			step("graze jumps", this::filmLeap);
-			step("graze in slow motion", this::filmQuakeSlowly);
-			step("graze against a player", this::fightGraze);
-			step("jumping over the ring", this::dodgeQuake);
-			step("graze ball by hand", this::throwGrazeBall);
-			step("graze ball from the side", this::filmGrazeBall);
-			step("wave pictures", this::photographWaves);
-			step("wave shoots", this::filmWave);
-			step("wave against a player", this::fightWave);
-			step("wave ball by hand", this::throwWaveBall);
-			step("wave ball pierces", this::filmWaveBall);
-			step("wave ball on land", this::filmWaveBallOnLand);
-			step("grazes in a dark forest", () -> waitInForest(Biomes.DARK_FOREST, false));
-			step("grazes in a pale garden", () -> waitInForest(Biomes.PALE_GARDEN, true));
-			step("waves in the deep sea", this::waitInSea);
+
+			if (part == null || part.equals("elementals")) {
+				step("elemental items", this::photographItems);
+				step("elemental recipes", this::craftAll);
+				step("holding the balls", this::holdBalls);
+				step("graze pictures", this::photographGrazes);
+				step("graze jumps", this::filmLeap);
+				step("graze in slow motion", this::filmQuakeSlowly);
+				step("graze against a player", this::fightGraze);
+				step("jumping over the ring", this::dodgeQuake);
+				step("graze ball by hand", this::throwGrazeBall);
+				step("graze ball from the side", this::filmGrazeBall);
+				step("wave pictures", this::photographWaves);
+				step("wave shoots", this::filmWave);
+				step("wave against a player", this::fightWave);
+				step("wave ball by hand", this::throwWaveBall);
+				step("wave ball pierces", this::filmWaveBall);
+				step("wave ball on land", this::filmWaveBallOnLand);
+			}
+
+			if (part == null || part.equals("wild elementals")) {
+				step("grazes in a dark forest", () -> waitInForest(Biomes.DARK_FOREST, false));
+				step("grazes in a pale garden", () -> waitInForest(Biomes.PALE_GARDEN, true));
+				step("waves in the deep sea", this::waitInSea);
+			}
 		}
 
 		finish();
@@ -568,7 +574,7 @@ public class ElementalPlaythroughTest extends Playthrough {
 			player().onUpdateAbilities();
 			player().teleportTo(forest.getX() + 0.5, top + 12.0, forest.getZ() + 0.5);
 		});
-		Map<UUID, Graze> found = wait(Graze.class, 6000, 4);
+		Map<UUID, Graze> found = wait(Graze.class, 5000, 3);
 		check(!found.isEmpty(), "No graze appeared");
 		server(level -> {
 			for (Graze graze : found.values()) {
@@ -591,7 +597,7 @@ public class ElementalPlaythroughTest extends Playthrough {
 			player().onUpdateAbilities();
 			player().teleportTo(sea.getX() + 0.5, 64.0, sea.getZ() + 0.5);
 		});
-		Map<UUID, Wave> found = wait(Wave.class, 12000, 2);
+		Map<UUID, Wave> found = wait(Wave.class, 9000, 1);
 		check(!found.isEmpty(), "No wave appeared");
 		found.values().forEach(wave -> check(onServer(level -> !wave.isAlive() || wave.isInWater()), "A wave out of the water"));
 		photographWild(found.values().iterator().next(), "wild-wave");
