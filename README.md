@@ -119,7 +119,7 @@ forests, cherry groves, crimson and warped forests, and the End. Each looks like
 - Plants replace only air, leaves, water, one layer of snow and the weak plants that saplings push aside in vanilla. If anything
   else is in the way, branches end there. If the trunk is blocked or too little of the plant would be left, a message tells you,
   the treat isn't used up and the saplinger stays.
-- Growing blocks wait for anyone standing in their way, so nobody suffocates.
+- Growing blocks wait for anyone standing in their way, so nobody suffocates. Whoever is close to the trunk keeps a way out.
 - They can be led on a lead. You get it back when they turn into a plant.
 
 ### Obsidian Chipper and Shuriken

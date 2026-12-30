@@ -12,6 +12,7 @@ import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -93,9 +94,12 @@ final class PlantBlocks {
 			BlockState before = level.getBlockState(pos);
 			PlantShape.Cell above = beside(cell, Direction.UP);
 			// Moss only hangs from above. Vines may also cling to the side of something.
-			boolean isHeld = shape.get(cell) != PlantPart.MOSS || shape.get(above) != PlantPart.MOSS || hanging.contains(above);
+			boolean isMoss = shape.get(cell) == PlantPart.MOSS;
+			boolean isHeld = !isMoss || shape.get(above) != PlantPart.MOSS || hanging.contains(above);
+			// Old vines stay where they are, because someone may be climbing on them.
+			boolean isOnVine = isMoss && before.is(BlockTags.CLIMBABLE);
 
-			if (isHeld && before.getFluidState().isEmpty() && before.getCollisionShape(level, pos).isEmpty()) {
+			if (isHeld && !isOnVine && before.getFluidState().isEmpty() && before.getCollisionShape(level, pos).isEmpty()) {
 				hanging.add(cell);
 			}
 		}

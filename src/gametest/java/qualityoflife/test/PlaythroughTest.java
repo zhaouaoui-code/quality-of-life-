@@ -4,8 +4,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -261,6 +263,9 @@ public class PlaythroughTest implements FabricClientGameTest {
 		step("no half plants stay behind", this::leaveNoHalfPlants);
 		step("feeding from close by", this::feedFromCloseBy);
 		step("a pet beside a saplinger", this::growBesidePet);
+		step("walking into a growing plant", this::walkIntoGrowingPlant);
+		step("feeding in a pen with a gate", this::feedInPenWithGate);
+		step("feeding in a closed yard", this::feedInYard);
 		step("chorus beside a chorus plant", this::growChorusBesideChorus);
 		step("saplingers stay few", this::spawnerLimit);
 		step("saplingers spawn in forests", this::spawnInForests);
@@ -1016,7 +1021,82 @@ public class PlaythroughTest implements FabricClientGameTest {
 		}
 	}
 
-	/** Whether someone this tall can walk from here to the edge of the ground, up single steps and down small drops. */
+	private void walkIntoGrowingPlant() {
+		for (SaplingerType type : SaplingerType.values()) {
+			meetSaplinger(type, ground(type));
+			use();
+			check(treatsLeft() == 2, type + " did not take the treat");
+			context.getInput().holdKeyFor(options -> options.keyUp, 15);
+			checkNobodySuffocates(80);
+			check(onServer(level -> canLeave(level, player().blockPosition(), 2)), type + " closed behind the player at " + onServer(level -> player().position()));
+		}
+	}
+
+	/** The gate is on the other side of the plant. */
+	private void feedInPenWithGate() {
+		for (SaplingerType type : List.of(SaplingerType.OAK, SaplingerType.JUNGLE, SaplingerType.DARK_OAK, SaplingerType.CHERRY, SaplingerType.CRIMSON)) {
+			meetSaplinger(type, ground(type));
+			command("fill -3 " + FLOOR + " -3 3 " + FLOOR + " 3 oak_fence");
+			command("fill -2 " + FLOOR + " -2 2 " + FLOOR + " 2 air");
+			command("setblock -3 " + FLOOR + " 0 oak_fence_gate[facing=west]");
+			placePlayer(2.4, 0.5, 90.0F, 28.0F);
+			context.waitTicks(3);
+			use();
+			check(treatsLeft() == 2, type + " did not take the treat");
+			checkNobodySuffocates(90);
+			check(onServer(level -> canLeave(level, player().blockPosition(), 2)), type + " is between the player and the gate");
+			check(onServer(level -> count(level, state -> state.is(Blocks.OAK_FENCE) || state.is(Blocks.OAK_FENCE_GATE))) == 24, type + " broke the fence");
+		}
+	}
+
+	/** Where nobody gets far anyway, the plant still grows in one piece. */
+	private void feedInYard() {
+		for (SaplingerType type : List.of(SaplingerType.JUNGLE, SaplingerType.SPRUCE, SaplingerType.BIRCH, SaplingerType.OAK)) {
+			meetSaplinger(type, ground(type));
+			command("fill -5 " + FLOOR + " -5 5 " + (FLOOR + 3) + " 5 stone");
+			command("fill -4 " + FLOOR + " -4 4 " + (FLOOR + 3) + " 4 air");
+			use();
+			check(treatsLeft() == 2, type + " did not take the treat");
+			checkNobodySuffocates(90);
+			placePlayer(0.5, -9.0, 0.0F, 0.0F);
+			context.waitTicks(5);
+			int loose = onServer(PlaythroughTest::countLooseParts);
+			check(loose == 0, loose + " blocks of " + type + " float");
+
+			if (type == SaplingerType.JUNGLE) {
+				fly(0.5, FLOOR + 19.0, -40.0, 2.0F);
+				photograph("grown-in-yard");
+			}
+		}
+	}
+
+	/** Logs and leaves that nothing connects to the ground. */
+	private static int countLooseParts(ServerLevel level) {
+		Set<BlockPos> loose = new HashSet<>();
+		List<BlockPos> reached = new ArrayList<>();
+
+		for (BlockPos pos : BlockPos.betweenClosed(-14, FLOOR, -14, 14, FLOOR + 45, 14)) {
+			BlockState state = level.getBlockState(pos);
+
+			if (SaplingerType.isTrunk(state) || state.is(BlockTags.LEAVES)) {
+				(pos.getY() == FLOOR ? reached : loose).add(pos.immutable());
+			}
+		}
+
+		for (int i = 0; i < reached.size(); i++) {
+			BlockPos pos = reached.get(i);
+
+			for (BlockPos near : BlockPos.betweenClosed(pos.offset(-1, -1, -1), pos.offset(1, 1, 1))) {
+				if (loose.remove(near)) {
+					reached.add(near.immutable());
+				}
+			}
+		}
+
+		return loose.size();
+	}
+
+	/** Whether someone this tall can walk from here to the edge of the ground, up single steps, down small drops and through gates. */
 	private static boolean canLeave(ServerLevel level, BlockPos start, int height) {
 		List<BlockPos> reached = new ArrayList<>(List.of(start));
 
@@ -1031,7 +1111,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 				for (int rise = 1; rise >= -3; rise--) {
 					BlockPos next = pos.relative(direction).above(rise);
 					int top = Math.max(pos.getY(), next.getY()) + height;
-					boolean isFree = isSolid(level, next.below()) && !reached.contains(next);
+					boolean isFree = isSolid(level, next.below()) && !level.getBlockState(next.below()).is(BlockTags.FENCES) && !reached.contains(next);
 
 					for (int y = next.getY(); y < top; y++) {
 						isFree &= !isSolid(level, next.atY(y));
@@ -1052,7 +1132,8 @@ public class PlaythroughTest implements FabricClientGameTest {
 	}
 
 	private static boolean isSolid(ServerLevel level, BlockPos pos) {
-		return !level.getBlockState(pos).getCollisionShape(level, pos).isEmpty();
+		BlockState state = level.getBlockState(pos);
+		return !state.is(BlockTags.FENCE_GATES) && !state.getCollisionShape(level, pos).isEmpty();
 	}
 
 	private void growUnderRoof() {
@@ -1294,7 +1375,8 @@ public class PlaythroughTest implements FabricClientGameTest {
 		check(leads() == 1, "The player has " + leads() + " leads");
 		checkNobodySuffocates(80);
 
-		// The same when it is tied to a fence.
+		// The same when it is tied to a fence. This tree reaches out of the arena, and its last leaves would decay and drop things.
+		command("fill -15 " + FLOOR + " 16 15 " + (FLOOR + 29) + " 24 air");
 		meetSaplinger(SaplingerType.OAK, Blocks.GRASS_BLOCK);
 		hold(new ItemStack(Items.LEAD));
 		use();
@@ -1315,7 +1397,8 @@ public class PlaythroughTest implements FabricClientGameTest {
 		check(leads() == 1, "The player has " + leads() + " leads after the fence");
 		checkNobodySuffocates(80);
 		check(onServer(level -> all(level, LeashFenceKnotEntity.class).isEmpty() && level.getBlockState(fence).is(Blocks.OAK_FENCE)), "The knot is still there, or the fence is not");
-		check(onServer(level -> all(level, ItemEntity.class).isEmpty()), "Something was dropped");
+		String dropped = onServer(level -> all(level, ItemEntity.class).stream().map(item -> item.getItem() + " at " + item.position()).toList().toString());
+		check(dropped.equals("[]"), "Something was dropped: " + dropped);
 
 		// In creative the lead was free.
 		meetSaplinger(SaplingerType.OAK, Blocks.GRASS_BLOCK);

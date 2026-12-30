@@ -158,6 +158,11 @@ public enum SaplingerType {
 		return state.is(BlockTags.LOGS) || isChorus(state);
 	}
 
+	/** The full blocks of a plant, inside which nobody can breathe. */
+	public static boolean isDense(BlockState state) {
+		return isTrunk(state) || state.is(BlockTags.WART_BLOCKS) || state.is(Blocks.SHROOMLIGHT);
+	}
+
 	private static boolean isChorus(BlockState state) {
 		return state.is(Blocks.CHORUS_PLANT) || state.is(Blocks.CHORUS_FLOWER);
 	}

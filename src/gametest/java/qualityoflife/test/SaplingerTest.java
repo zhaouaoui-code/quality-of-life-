@@ -210,6 +210,14 @@ public class SaplingerTest {
 	}
 
 	@GameTest(maxTicks = 140)
+	public void absentPlayersAreNotShutIn(GameTestHelper helper) {
+		ground(helper);
+		ServerPlayer player = playerAt(helper, 4.5, 2.0, 3.5);
+		helper.getLevel().getServer().getPlayerList().remove(player);
+		growWideFoot(helper, SPOT.east(), 2);
+	}
+
+	@GameTest(maxTicks = 140)
 	public void animalsAreNotShutIn(GameTestHelper helper) {
 		ground(helper);
 		Mob chicken = helper.spawn(EntityTypes.CHICKEN, new Vec3(3.5, 2.0, 4.5));

@@ -139,6 +139,7 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 - Saplingers now turn into their plant when fed, instead of stepping aside.
 - All plants are much bigger and wider, each with its own new shape.
 - Plants grow around things in their way instead of giving up, as long as enough of them fits.
+- Growing plants leave more room for players, riders and boats, and a way out for anyone standing close.
 
 **Other**
 

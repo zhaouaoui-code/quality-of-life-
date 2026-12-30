@@ -2,6 +2,7 @@ package qualityoflife.sapling;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -12,6 +13,8 @@ import java.util.Queue;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -57,7 +60,15 @@ public final class GrowingPlant {
 	/** Where players left the game. They come back to the same spot, so nothing may close around it. */
 	private static final Map<UUID, Spot> ABSENT = new HashMap<>();
 
-	private record Spot(ServerLevel level, AABB room) {
+	private record Spot(ServerLevel level, Vec3 feet, AABB room) {
+	}
+
+	/** Someone beside a plant, and how many blocks high and wide their way out has to be. */
+	private record Walker(BlockPos start, int height, int width) {
+		private boolean isOnGround(ServerLevel level) {
+			return BlockPos.betweenClosedStream(this.start.below(), this.start.offset(this.width - 1, -1, this.width - 1))
+					.anyMatch(pos -> isObstacle(level, pos, level.getBlockState(pos)));
+		}
 	}
 
 	/** One block the plant changes. */
@@ -72,13 +83,16 @@ public final class GrowingPlant {
 	private final List<Growth> plan;
 	private final Queue<Scheduled> upcoming;
 	private final List<Growth> waiting = new ArrayList<>();
+	/** Everyone whose way out stays open. */
+	private final Set<Walker> safe;
 	private int age;
 
-	private GrowingPlant(ServerLevel level, BlockPos base, List<Growth> plan, List<Scheduled> blocks) {
+	private GrowingPlant(ServerLevel level, BlockPos base, List<Growth> plan, List<Scheduled> blocks, Set<Walker> safe) {
 		this.level = level;
 		this.base = base;
-		this.plan = plan;
+		this.plan = new ArrayList<>(plan);
 		this.upcoming = new ArrayDeque<>(blocks);
+		this.safe = safe;
 	}
 
 	public static void initialize() {
@@ -86,14 +100,20 @@ public final class GrowingPlant {
 			for (Iterator<GrowingPlant> plants = GROWING.iterator(); plants.hasNext();) {
 				GrowingPlant plant = plants.next();
 
-				if (plant.level == level && plant.tick()) {
+				if (plant.level != level) {
+					continue;
+				}
+
+				plant.keepWaysOpen();
+
+				if (plant.tick()) {
 					plants.remove();
 				}
 			}
 		});
 		ServerPlayerEvents.LEAVE.register(player -> {
 			if (!player.isSpectator()) {
-				ABSENT.put(player.getUUID(), new Spot(player.level(), roomFor(player)));
+				ABSENT.put(player.getUUID(), new Spot(player.level(), player.position(), roomFor(player)));
 			}
 		});
 		ServerPlayerEvents.JOIN.register(player -> {
@@ -148,7 +168,8 @@ public final class GrowingPlant {
 
 	/** Grows the plan over a few seconds. */
 	public static void grow(ServerLevel level, BlockPos base, List<Growth> wholePlan) {
-		Set<BlockPos> inTheWay = findWaysOut(level, base, wholePlan);
+		Set<Walker> safe = new HashSet<>();
+		Set<BlockPos> inTheWay = findWaysOut(level, base, wholePlan, safe);
 		List<Growth> plan = wholePlan.stream().filter(growth -> !inTheWay.contains(growth.pos)).toList();
 		Map<BlockPos, Growth> left = new HashMap<>();
 		plan.forEach(growth -> left.put(growth.pos, growth));
@@ -189,25 +210,83 @@ public final class GrowingPlant {
 		}
 
 		blocks.sort(Comparator.comparingInt(Scheduled::tick));
-		GROWING.add(new GrowingPlant(level, base, plan, blocks));
+		GROWING.add(new GrowingPlant(level, base, plan, blocks, safe));
 	}
 
-	/** The blocks to leave out, so that nobody who stands beside the plant is shut in by its foot. */
-	private static Set<BlockPos> findWaysOut(ServerLevel level, BlockPos base, List<Growth> plan) {
+	/** The blocks to leave out, so that nobody who stands beside the plant is shut in by its foot. Adds everyone it looked at to `safe`. */
+	private static Set<BlockPos> findWaysOut(ServerLevel level, BlockPos base, Collection<Growth> plan, Set<Walker> safe) {
+		List<Walker> moved = walkers(level, base).stream().filter(safe::add).toList();
+
+		if (moved.isEmpty()) {
+			return Set.of();
+		}
+
 		Set<BlockPos> planned = new HashSet<>();
 		plan.stream().filter(growth -> isObstacle(level, growth.pos, growth.after) && !isObstacle(level, growth.pos, growth.before)).forEach(growth -> planned.add(growth.pos));
-		WayOut wayOut = new WayOut(base, pos -> isObstacle(level, pos, level.getBlockState(pos)), planned);
+		// Gates and doors can be opened.
+		Predicate<BlockPos> isBlocked = pos -> {
+			BlockState state = level.getBlockState(pos);
+			return !state.is(BlockTags.FENCE_GATES) && !state.is(BlockTags.DOORS) && isObstacle(level, pos, state);
+		};
+		// Fences and walls are one and a half blocks high.
+		Predicate<BlockPos> isTooHigh = pos -> {
+			VoxelShape shape = level.getBlockState(pos).getCollisionShape(level, pos);
+			return !shape.isEmpty() && shape.max(Direction.Axis.Y) > 1.0;
+		};
+		WayOut wayOut = new WayOut(base, isBlocked, isTooHigh, planned);
 		Set<BlockPos> inTheWay = new HashSet<>();
 
-		for (LivingEntity someone : level.getEntitiesOfClass(LivingEntity.class, new AABB(base).inflate(FOOT), entity -> !entity.isSpectator())) {
-			boolean isTall = someone instanceof Player || someone.isBaby() || someone.getBbHeight() > 1.0F;
-			// Half a block up, because ground such as farmland is not a whole block high.
-			Set<BlockPos> path = wayOut.find(BlockPos.containing(someone.getX(), someone.getY() + 0.5, someone.getZ()), isTall ? 2 : 1);
+		for (Walker walker : moved) {
+			Set<BlockPos> path = wayOut.find(walker.start, walker.height, walker.width);
 			inTheWay.addAll(path);
 			planned.removeAll(path);
 		}
 
 		return inTheWay;
+	}
+
+	/** Everyone close to the plant, and the players who left the game there. */
+	private static List<Walker> walkers(ServerLevel level, BlockPos base) {
+		AABB foot = new AABB(base).inflate(FOOT);
+		List<Walker> walkers = new ArrayList<>();
+
+		for (LivingEntity someone : level.getEntitiesOfClass(LivingEntity.class, foot, entity -> !entity.isSpectator())) {
+			boolean isTall = someone instanceof Player || someone.isBaby() || someone.getBbHeight() > 1.0F;
+			Walker walker = walker(someone.position(), isTall ? 2 : 1, someone.getBbWidth() > 1.0F ? 2 : 1);
+
+			// Whoever jumps is about to land.
+			for (int drop = 0; drop < 2 && !someone.onGround() && !walker.isOnGround(level); drop++) {
+				walker = new Walker(walker.start.below(), walker.height, walker.width);
+			}
+
+			walkers.add(walker);
+		}
+
+		for (Spot spot : ABSENT.values()) {
+			if (spot.level == level && foot.contains(spot.feet)) {
+				walkers.add(walker(spot.feet, 2, 1));
+			}
+		}
+
+		return walkers;
+	}
+
+	private static Walker walker(Vec3 feet, int height, int width) {
+		double corner = (width - 1) / 2.0;
+		// Half a block up, because ground such as farmland is not a whole block high.
+		return new Walker(BlockPos.containing(feet.x - corner, feet.y + 0.5, feet.z - corner), height, width);
+	}
+
+	/** People walk on while the plant grows, so their way out is looked for again from wherever they are. */
+	private void keepWaysOpen() {
+		List<Growth> left = Stream.concat(this.waiting.stream(), this.upcoming.stream().map(Scheduled::growth)).toList();
+		Set<BlockPos> inTheWay = findWaysOut(this.level, this.base, left, this.safe);
+
+		if (!inTheWay.isEmpty()) {
+			this.plan.removeIf(growth -> inTheWay.contains(growth.pos));
+			this.waiting.removeIf(growth -> inTheWay.contains(growth.pos));
+			this.upcoming.removeIf(block -> inTheWay.contains(block.growth.pos));
+		}
 	}
 
 	/** Whether it is too high to simply walk over, unlike a carpet. */
@@ -218,7 +297,7 @@ public final class GrowingPlant {
 
 	/** Places the whole plan at once, except where someone is in the way. */
 	public static void growNow(ServerLevel level, BlockPos base, List<Growth> plan) {
-		GrowingPlant plant = new GrowingPlant(level, base, plan, plan.stream().map(growth -> new Scheduled(growth, 0)).toList());
+		GrowingPlant plant = new GrowingPlant(level, base, plan, plan.stream().map(growth -> new Scheduled(growth, 0)).toList(), new HashSet<>());
 
 		if (!plant.tick()) {
 			GROWING.add(plant);
@@ -229,7 +308,7 @@ public final class GrowingPlant {
 	public static void leaveTrunk(ServerPlayer player) {
 		ServerLevel level = player.level();
 
-		if (player.isSpectator() || !player.isInWall() || !SaplingerType.isTrunk(level.getBlockState(BlockPos.containing(player.getEyePosition())))) {
+		if (player.isSpectator() || !player.isInWall() || !SaplingerType.isDense(level.getBlockState(BlockPos.containing(player.getEyePosition())))) {
 			return;
 		}
 
@@ -238,6 +317,7 @@ public final class GrowingPlant {
 
 			if (isObstacle(level, pos.below(), level.getBlockState(pos.below())) && level.getFluidState(pos).isEmpty()
 					&& level.noCollision(player, player.getDimensions(Pose.STANDING).makeBoundingBox(spot))) {
+				player.stopRiding();
 				player.teleportTo(spot.x, spot.y, spot.z);
 				return;
 			}
@@ -250,6 +330,7 @@ public final class GrowingPlant {
 
 	public static void finishAll() {
 		for (GrowingPlant plant : GROWING) {
+			plant.keepWaysOpen();
 			plant.waiting.forEach(plant::place);
 			plant.upcoming.forEach(block -> plant.place(block.growth));
 			plant.tidy();
@@ -319,10 +400,12 @@ public final class GrowingPlant {
 				BlockPos near = growth.pos.relative(direction);
 				BlockState weak = this.level.getBlockState(near);
 
-				// A chain of old vines may fall, but not with someone on it.
-				boolean isClimbed = weak.is(BlockTags.CLIMBABLE) && isSomeoneIn(new AABB(near).expandTowards(0.0, -HEIGHT, 0.0));
+				if (weak.isAir() || !canReplace(weak) || !planned.add(near)) {
+					continue;
+				}
 
-				if (!weak.isAir() && canReplace(weak) && !isClimbed && planned.add(near)) {
+				// A chain of old vines may fall, but not with someone on it.
+				if (!weak.is(BlockTags.CLIMBABLE) || !isSomeoneIn(new AABB(near).expandTowards(0.0, -HEIGHT, 0.0))) {
 					Block.updateOrDestroy(weak, Block.updateFromNeighbourShapes(weak, this.level, near), this.level, near, Block.UPDATE_ALL);
 				}
 			}
