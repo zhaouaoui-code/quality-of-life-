@@ -73,7 +73,7 @@ public class GroundSlam extends Entity {
 	public static boolean tryToSlam(ServerPlayer player) {
 		InteractionHand hand = ThorsHammerItem.findHammer(player);
 
-		if (hand == null || ThorsHammerItem.rests(player) || !canSlam(player, hand) || findGroundOrTell(player, DROP) == null) {
+		if (hand == null || ThorsHammerItem.rests(player) || !canSlam(player, hand) || findGroundOrTell(player) == null) {
 			return false;
 		}
 
@@ -102,12 +102,8 @@ public class GroundSlam extends Entity {
 
 		player.resetFallDistance();
 
-		if (ticksLeft == PULL_TICKS && !player.onGround() && !player.isPassenger()) {
-			// They may have jumped off an edge since then. Nobody wants to be pulled into the void.
-			if (findGroundOrTell(player, DROP + PULL_TICKS * PULL_SPEED) == null) {
-				return false;
-			}
-
+		// They may have jumped off an edge since then. Nobody wants to be pulled into the void, and they may still reach the other side.
+		if (ticksLeft == PULL_TICKS && !player.onGround() && !player.isPassenger() && findGround(player, DROP + PULL_TICKS * PULL_SPEED) != null) {
 			player.setDeltaMovement(player.getDeltaMovement().with(Direction.Axis.Y, -PULL_SPEED));
 			player.connection.send(new ClientboundSetEntityMotionPacket(player));
 		}
@@ -116,7 +112,7 @@ public class GroundSlam extends Entity {
 			return true;
 		}
 
-		Vec3 ground = findGroundOrTell(player, DROP);
+		Vec3 ground = findGroundOrTell(player);
 
 		if (ground != null) {
 			ItemStack hammer = player.getItemInHand(hand);
@@ -128,8 +124,8 @@ public class GroundSlam extends Entity {
 		return false;
 	}
 
-	private static @Nullable Vec3 findGroundOrTell(ServerPlayer player, double distance) {
-		Vec3 ground = findGround(player, distance);
+	private static @Nullable Vec3 findGroundOrTell(ServerPlayer player) {
+		Vec3 ground = findGround(player, DROP);
 
 		if (ground == null) {
 			player.sendOverlayMessage(Component.translatable(Lightning.THORS_HAMMER.getDescriptionId() + ".no_ground"));

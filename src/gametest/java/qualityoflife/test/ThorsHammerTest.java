@@ -1079,6 +1079,21 @@ public class ThorsHammerTest {
 				.thenSucceed();
 	}
 
+	/** Whoever lands on the other side in time gets their slam there. */
+	@GameTest
+	public void slamWorksAcrossGaps(GameTestHelper helper) {
+		ground(helper);
+		ServerPlayer player = player(helper, THROWER, hammer(2));
+		player.snapTo(helper.absoluteVec(new Vec3(1.5, 2.5, 1.5)));
+		player.setOnGround(false);
+		helper.assertTrue(GroundSlam.tryToSlam(player), "Right above the ground");
+		player.snapTo(helper.absoluteVec(new Vec3(1.5, 10.5, 1.5)));
+		helper.startSequence().thenExecuteFor(GroundSlam.WINDUP - 2, () -> helper.assertTrue(ThorsHammerItem.slamsIn(player.getMainHandItem()) == 2, "Too early"))
+				.thenExecute(() -> player.snapTo(helper.absoluteVec(new Vec3(5.5, 1.5, 5.5))))
+				.thenWaitUntil(() -> helper.assertTrue(ThorsHammerItem.slamsIn(player.getMainHandItem()) == 1, "It should hit on the other side"))
+				.thenSucceed();
+	}
+
 	/** From a ledge that isn't too high, it still works. */
 	@GameTest
 	public void slamWorksFromLedges(GameTestHelper helper) {
