@@ -12,6 +12,7 @@ import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
@@ -21,13 +22,25 @@ public class BallRenderer<T extends Entity> extends EntityRenderer<T, BallRender
 	private static final float SPIN = 24.0F;
 
 	private final Function<T, ItemStack> item;
+	private final int glow;
 	private final ItemModelResolver itemModels;
 
 	public BallRenderer(EntityRendererProvider.Context context, Function<T, ItemStack> item) {
+		this(context, item, 0);
+	}
+
+	/** Such a ball looks as if it had a light of this level at its place. It does not light up anything else. */
+	public BallRenderer(EntityRendererProvider.Context context, Function<T, ItemStack> item, int glow) {
 		super(context);
 		this.item = item;
+		this.glow = glow;
 		this.itemModels = context.getItemModelResolver();
 		this.shadowRadius = 0.15F;
+	}
+
+	@Override
+	protected int getBlockLightLevel(T ball, BlockPos pos) {
+		return Math.max(super.getBlockLightLevel(ball, pos), this.glow);
 	}
 
 	@Override

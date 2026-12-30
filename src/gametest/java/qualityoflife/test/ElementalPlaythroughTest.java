@@ -138,6 +138,8 @@ public class ElementalPlaythroughTest extends Playthrough {
 		}
 
 		command("fill -15 %d -15 15 %d 15 %s".formatted(FLOOR + 10, FLOOR + 11, pale ? "pale_oak_leaves[persistent=true]" : "dark_oak_leaves[persistent=true]"));
+		// Nobody would see much otherwise.
+		command("fill -14 %d -14 14 %d 14 light[level=15] replace air".formatted(FLOOR + 5, FLOOR + 5));
 
 		for (int i = 0; i < 30; i++) {
 			int x = (i * 7) % 29 - 14;
@@ -154,6 +156,7 @@ public class ElementalPlaythroughTest extends Playthrough {
 		command("fill -14 " + FLOOR + " -14 14 " + (FLOOR + 12) + " 14 glass hollow");
 		command("fill -13 " + FLOOR + " -13 13 " + (FLOOR + 5) + " 13 water");
 		command("fill -13 " + (FLOOR + 6) + " -13 13 " + (FLOOR + 11) + " 13 water");
+		command("fill -13 " + (FLOOR + 5) + " -13 13 " + (FLOOR + 5) + " 13 light[level=15,waterlogged=true]");
 
 		for (int i = 0; i < 14; i++) {
 			command("setblock %d %d %d %s".formatted((i * 5) % 25 - 12, FLOOR - 1, (i * 7) % 10 + 3, i % 4 == 0 ? "sea_lantern" : i % 4 == 1 ? "dark_prismarine" : "gravel"));
@@ -289,6 +292,7 @@ public class ElementalPlaythroughTest extends Playthrough {
 			photograph(name);
 			withoutHudQuietly(() -> film(name + "-idle", 40, 1));
 			command("time set midnight");
+			command("fill -14 %d -14 14 %d 14 air replace light".formatted(FLOOR + 5, FLOOR + 5));
 			context.waitTicks(20);
 			photograph(name + "-at-night");
 		}
@@ -305,7 +309,7 @@ public class ElementalPlaythroughTest extends Playthrough {
 	private void filmLeap() {
 		for (boolean pale : new boolean[] {false, true}) {
 			forest(pale);
-			fly(0.5, FLOOR + 1.0, -6.5, 8.0F);
+			fly(1.0, FLOOR + 0.9, -3.6, 2.0F);
 			List<Mob> victims = onServer(level -> {
 				Graze graze = graze(level, pale, 6.0, 2.5, 90.0F);
 				List<Mob> all = List.of(put(level, EntityTypes.IRON_GOLEM, -1.5, 0.0, 2.5, 270.0F), put(level, EntityTypes.VILLAGER, -3.0, 0.0, 4.5, 250.0F));
@@ -321,7 +325,7 @@ public class ElementalPlaythroughTest extends Playthrough {
 
 	private void filmQuakeSlowly() {
 		forest(false);
-		fly(0.5, FLOOR + 2.6, -6.0, 26.0F);
+		fly(0.5, FLOOR + 2.6, -3.8, 30.0F);
 		server(level -> {
 			Graze graze = graze(level, false, 0.5, 2.5, 180.0F);
 			graze.setNoAi(true);
@@ -430,7 +434,7 @@ public class ElementalPlaythroughTest extends Playthrough {
 
 	private void filmWave() {
 		sea();
-		fly(0.5, FLOOR + 2.0, -6.0, 5.0F);
+		fly(0.5, FLOOR + 1.0, -2.2, 3.0F);
 		context.waitTicks(60);
 		Mob victim = onServer(level -> {
 			Mob golem = put(level, EntityTypes.IRON_GOLEM, -4.0, 0.0, 3.0, 270.0F);
@@ -445,9 +449,9 @@ public class ElementalPlaythroughTest extends Playthrough {
 	/** It finds the player on its own, but only one who is in the water. */
 	private void fightWave() {
 		sea();
-		stand(0.5, 2.0, -6.0, 0.0F, 0.0F, ItemStack.EMPTY);
+		stand(0.5, 2.0, -4.0, 0.0F, 0.0F, ItemStack.EMPTY);
 		command("effect give @p water_breathing 60 0 true");
-		Wave wave = onServer(level -> put(level, Elementals.WAVE, 0.5, 3.0, 5.0, 180.0F));
+		Wave wave = onServer(level -> put(level, Elementals.WAVE, 0.5, 2.5, 3.0, 180.0F));
 		withoutHudQuietly(() -> film("wave-through-your-eyes", 120, 1));
 		float lost = onServer(level -> lost(player()));
 		System.out.println("PLAYTHROUGH measured: a wave did " + lost + " damage to a player without armor in 120 ticks");

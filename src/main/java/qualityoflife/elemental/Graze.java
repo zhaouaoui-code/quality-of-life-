@@ -187,8 +187,8 @@ public class Graze extends Monster {
 		private static final int MOST_AIR_TICKS = 60;
 		/** Blocks per tick. That gets it almost four blocks up. */
 		private static final double JUMP = 0.78;
-		/** Below a low ceiling it jumps less high, but at least like this. */
-		private static final double LOW_JUMP = 0.42;
+		/** Below a low ceiling it jumps less high, but at least like this, almost a block. That fits into rooms 3 blocks high. */
+		private static final double LOW_JUMP = 0.36;
 		/** The ring starts beside its enemy, and not below. */
 		private static final double SHORT_BY = 1.3;
 		private static final double GRAVITY = 0.08;

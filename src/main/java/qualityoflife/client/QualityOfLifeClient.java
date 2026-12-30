@@ -37,7 +37,7 @@ public final class QualityOfLifeClient implements ClientModInitializer {
 		ModelLayerRegistry.registerModelLayer(WaveModel.LAYER, WaveModel::createLayer);
 		EntityRenderers.register(Elementals.WAVE, WaveRenderer::new);
 		EntityRenderers.register(Elementals.THROWN_GRAZE_BALL, context -> new BallRenderer<>(context, GrazeBall::getItem));
-		EntityRenderers.register(Elementals.THROWN_WAVE_BALL, context -> new BallRenderer<>(context, ball -> new ItemStack(Elementals.WAVE_BALL)));
+		EntityRenderers.register(Elementals.THROWN_WAVE_BALL, context -> new BallRenderer<>(context, ball -> new ItemStack(Elementals.WAVE_BALL), 15));
 		EntityRenderers.register(Elementals.EARTHQUAKE, EarthquakeRenderer::new);
 		LightningClient.initialize();
 	}
