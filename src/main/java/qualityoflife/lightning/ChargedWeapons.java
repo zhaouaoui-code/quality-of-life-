@@ -1,5 +1,7 @@
 package qualityoflife.lightning;
 
+import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
@@ -12,12 +14,17 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
+import qualityoflife.QualityOfLife;
 import qualityoflife.mushroom.SporeEffects;
 
-/** Weapons that were charged at a tesla coil. Mobs they hit are stunned for a moment, until the charge is used up. */
+/** Weapons that were charged at a tesla coil. Whoever they hit is stunned for a moment, until the charge is used up. */
 public final class ChargedWeapons {
-	/** How long a mob is stunned: one and a half seconds. */
+	/** How long someone is stunned: one and a half seconds. */
 	public static final int SHOCK_TICKS = 30;
+	/** How long a player can't be stunned again after that: three seconds. Otherwise the first blow would decide every fight. */
+	public static final int RECOVERY_TICKS = 60;
+	/** The game time from which on a player can be stunned again. */
+	private static final AttachmentType<Long> RECOVERED_AT = AttachmentRegistry.create(QualityOfLife.id("recovered_at"));
 
 	private ChargedWeapons() {
 	}
@@ -25,6 +32,7 @@ public final class ChargedWeapons {
 	public static void initialize() {
 		// Slimes and pufferfish hurt whoever touches them, even if they can't move.
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !isBlowOfShocked(source));
+		ShockedPlayers.initialize();
 	}
 
 	private static boolean isBlowOfShocked(DamageSource source) {
@@ -54,21 +62,25 @@ public final class ChargedWeapons {
 		return true;
 	}
 
-	/** Whether a charged weapon stuns this. Bosses only feel the blow. */
+	/** Whether a charged weapon stuns this. Bosses only feel the blow, and so do players who have just been stunned. */
 	public static boolean canShock(Entity entity) {
-		return isMobThatShocks(entity) && entity.isAlive();
+		return takesCharge(entity) && entity.isAlive();
 	}
 
-	private static boolean isMobThatShocks(Entity entity) {
-		return entity instanceof LivingEntity && !(entity instanceof Player) && !(entity instanceof ArmorStand)
-				&& !entity.is(SporeEffects.WARP_IMMUNE);
+	private static boolean takesCharge(Entity entity) {
+		return entity instanceof LivingEntity && !(entity instanceof ArmorStand) && !entity.is(SporeEffects.WARP_IMMUNE)
+				&& !(entity instanceof Player player && isRecovering(player));
+	}
+
+	private static boolean isRecovering(Player player) {
+		return player.level().getGameTime() < player.getAttachedOrElse(RECOVERED_AT, 0L);
 	}
 
 	/** Uses up a strike of the weapon if it is charged. Called for each blow of a player that really hurt someone. */
 	public static void strike(ServerLevel level, ItemStack weapon, Entity target) {
 		LightningCharge charge = weapon.get(Lightning.CHARGE);
 
-		if (charge == null || !isMobThatShocks(target)) {
+		if (charge == null || !takesCharge(target)) {
 			return;
 		}
 
@@ -86,7 +98,7 @@ public final class ChargedWeapons {
 		}
 	}
 
-	/** Stuns a mob, or starts over if it is stunned already. */
+	/** Stuns someone, or starts over if they are stunned already. */
 	public static void shock(ServerLevel level, LivingEntity target) {
 		stun(target);
 
@@ -100,8 +112,13 @@ public final class ChargedWeapons {
 		ShockArcs.show(level, target);
 	}
 
-	private static void stun(LivingEntity mob) {
-		mob.addEffect(new MobEffectInstance(Lightning.SHOCKED, SHOCK_TICKS, 0, false, false, false));
-		mob.setDeltaMovement(Vec3.ZERO);
+	private static void stun(LivingEntity target) {
+		target.addEffect(new MobEffectInstance(Lightning.SHOCKED, SHOCK_TICKS, 0, false, false, target instanceof Player));
+		target.setDeltaMovement(Vec3.ZERO);
+
+		if (target instanceof Player player) {
+			player.stopUsingItem();
+			player.setAttached(RECOVERED_AT, player.level().getGameTime() + SHOCK_TICKS + RECOVERY_TICKS);
+		}
 	}
 }

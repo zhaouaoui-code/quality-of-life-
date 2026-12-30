@@ -6,6 +6,8 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
+import java.util.function.IntSupplier;
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -14,6 +16,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -52,6 +56,8 @@ import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.scores.PlayerTeam;
+import net.minecraft.world.scores.Scoreboard;
 
 import qualityoflife.QualityOfLife;
 import qualityoflife.lightning.BatteryBlock;
@@ -64,6 +70,7 @@ import qualityoflife.lightning.LightningBall;
 import qualityoflife.lightning.LightningCharge;
 import qualityoflife.lightning.LightningNetwork;
 import qualityoflife.lightning.ResistorBlock;
+import qualityoflife.lightning.ShockEffect;
 import qualityoflife.lightning.TeslaCoilBlock;
 import qualityoflife.lightning.WireSide;
 
@@ -1618,7 +1625,7 @@ public class LightningTest {
 	}
 
 	@GameTest
-	public void bossesAndPlayersAreNotStunned(GameTestHelper helper) {
+	public void bossesAreNotStunned(GameTestHelper helper) {
 		ground(helper, Blocks.STONE);
 		ServerPlayer player = fighter(helper, Items.NETHERITE_SWORD, 5);
 		Mob ravager = helper.spawnWithNoFreeWill(EntityTypes.RAVAGER, new BlockPos(5, 1, 5));
@@ -1631,11 +1638,141 @@ public class LightningTest {
 			helper.assertFalse(ChargedWeapons.canShock(boss.create(helper.getLevel(), EntitySpawnReason.COMMAND)), boss + " should not be stunned");
 		}
 
-		helper.assertFalse(ChargedWeapons.canShock(player), "Players should not be stunned");
 		ArmorStand stand = helper.spawn(EntityTypes.ARMOR_STAND, new BlockPos(2, 1, 5));
 		player.attack(stand);
 		helper.assertTrue(strikes(player.getMainHandItem()) == 5, "An armor stand should not use up a strike");
 		helper.succeed();
+	}
+
+	/** Another player who can be hurt. */
+	private static ServerPlayer opponent(GameTestHelper helper, ItemStack stack) {
+		ServerPlayer player = helper.makeMockServerPlayerInLevel();
+		player.setGameMode(GameType.SURVIVAL);
+		player.snapTo(helper.absoluteVec(new Vec3(3.5, 1.0, 1.5)), 90.0F, 0.0F);
+		player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+		// Or nothing could hurt them for the first seconds.
+		player.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
+		// Nobody is at the other end of the connection to keep them going.
+		helper.onEachTick(player::doTick);
+		return player;
+	}
+
+	/** One and a half seconds, and then not again for three seconds, or the first blow would decide every fight. */
+	@GameTest(maxTicks = 160)
+	public void playersAreStunnedToo(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		ServerPlayer attacker = fighter(helper, Items.NETHERITE_SWORD, 5);
+		ServerPlayer target = opponent(helper, ItemStack.EMPTY);
+		Runnable hit = () -> {
+			heal(target);
+			attacker.attack(target);
+			helper.assertTrue(target.getHealth() < target.getMaxHealth(), "The blow should hurt");
+		};
+		helper.startSequence().thenIdle(2)
+				.thenExecute(() -> {
+					hit.run();
+					helper.assertTrue(target.hasEffect(Lightning.SHOCKED) && ShockEffect.isShocked(target), "The player should be stunned");
+					helper.assertTrue(strikes(attacker.getMainHandItem()) == 4, "It should use up a strike");
+					helper.assertTrue(helper.getEntities(Lightning.SHOCK_ARCS).size() == 1, "There should be lightning on the player");
+				}).thenIdle(15)
+				.thenExecute(() -> {
+					hit.run();
+					helper.assertTrue(target.getEffect(Lightning.SHOCKED).getDuration() < 20, "The stun should not start over");
+					helper.assertTrue(strikes(attacker.getMainHandItem()) == 4, "It should not use up a strike while the player is stunned");
+				}).thenIdle(20)
+				.thenExecute(() -> {
+					helper.assertFalse(target.hasEffect(Lightning.SHOCKED) || ShockEffect.isShocked(target), "The stun should be over");
+					hit.run();
+					helper.assertFalse(ShockEffect.isShocked(target), "The player should not be stunned again so soon");
+					helper.assertTrue(strikes(attacker.getMainHandItem()) == 4, "It should not use up a strike so soon");
+				}).thenIdle(60)
+				.thenExecute(() -> {
+					hit.run();
+					helper.assertTrue(ShockEffect.isShocked(target), "The player should be stunned again after a while");
+					helper.assertTrue(strikes(attacker.getMainHandItem()) == 3, "It should use up a strike again");
+				}).thenSucceed();
+	}
+
+	@GameTest(maxTicks = 100)
+	public void stunnedPlayerCanDoNothing(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		BlockPos lever = new BlockPos(3, 1, 3);
+		BlockPos plant = new BlockPos(4, 1, 2);
+		helper.setBlock(lever, Blocks.LEVER.defaultBlockState().setValue(LeverBlock.FACE, AttachFace.FLOOR));
+		helper.setBlock(plant.below(), Blocks.DIRT);
+		helper.setBlock(plant, Blocks.SHORT_GRASS);
+		Mob husk = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new BlockPos(5, 1, 4));
+		ServerPlayer attacker = fighter(helper, Items.IRON_SWORD, 5);
+		ServerPlayer target = opponent(helper, new ItemStack(Items.BOW));
+		target.getInventory().add(new ItemStack(Items.ARROW, 5));
+		target.startUsingItem(InteractionHand.MAIN_HAND);
+		// Uses everything within reach, and returns how much of it worked.
+		IntSupplier tryEverything = () -> {
+			ServerLevel level = helper.getLevel();
+			ItemStack snowballs = new ItemStack(Items.SNOWBALL, 5);
+			target.setItemInHand(InteractionHand.MAIN_HAND, snowballs);
+			heal(husk);
+			target.attack(husk);
+			target.gameMode.useItem(target, level, snowballs, InteractionHand.MAIN_HAND);
+			target.gameMode.useItemOn(target, level, snowballs, InteractionHand.MAIN_HAND,
+					new BlockHitResult(helper.absoluteVec(new Vec3(3.5, 1.2, 3.5)), Direction.UP, helper.absolutePos(lever), false));
+			target.gameMode.handleBlockBreakAction(helper.absolutePos(plant), ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, Direction.UP, level.getMaxY(), 0);
+			return (husk.getHealth() < husk.getMaxHealth() ? 1 : 0) + (snowballs.getCount() < 5 ? 1 : 0)
+					+ (helper.getBlockState(lever).getValue(LeverBlock.POWERED) ? 1 : 0) + (helper.getBlockState(plant).isAir() ? 1 : 0);
+		};
+		helper.startSequence().thenIdle(12)
+				.thenExecute(() -> {
+					helper.assertTrue(target.isUsingItem(), "The player should draw the bow");
+					attacker.attack(target);
+					helper.assertTrue(ShockEffect.isShocked(target), "The player should be stunned");
+					helper.assertFalse(target.isUsingItem(), "The player should let go of the bow");
+					target.releaseUsingItem();
+					helper.assertTrue(target.getInventory().countItem(Items.ARROW) == 5, "There should be no arrow");
+					int worked = tryEverything.getAsInt();
+					helper.assertTrue(worked == 0, worked + " of 4 things worked while the player was stunned");
+				}).thenIdle(35)
+				.thenExecute(() -> {
+					int worked = tryEverything.getAsInt();
+					helper.assertTrue(worked == 4, "Only " + worked + " of 4 things worked after that");
+				}).thenSucceed();
+	}
+
+	/** Behind a shield, in creative mode and among friends nobody is hurt, and so nobody is stunned. */
+	@GameTest(maxTicks = 60)
+	public void onlyPlayersWhoAreHurtAreStunned(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		ServerPlayer attacker = fighter(helper, Items.IRON_SWORD, 5);
+		ServerPlayer target = opponent(helper, new ItemStack(Items.SHIELD));
+		target.startUsingItem(InteractionHand.MAIN_HAND);
+		Consumer<String> assertNothing = who -> {
+			attacker.attack(target);
+			helper.assertFalse(ShockEffect.isShocked(target), who + " should not be stunned");
+			helper.assertTrue(strikes(attacker.getMainHandItem()) == 5, who + " should not use up a strike");
+		};
+		helper.startSequence().thenIdle(12)
+				.thenExecute(() -> {
+					helper.assertTrue(target.isBlocking(), "The shield should be up");
+					assertNothing.accept("Someone behind a shield");
+					target.stopUsingItem();
+					heal(target);
+					target.setGameMode(GameType.CREATIVE);
+					assertNothing.accept("Someone in creative mode");
+					target.setGameMode(GameType.SURVIVAL);
+					Scoreboard scoreboard = helper.getLevel().getScoreboard();
+					PlayerTeam team = scoreboard.addPlayerTeam("friends");
+
+					try {
+						team.setAllowFriendlyFire(false);
+						scoreboard.addPlayerToTeam(attacker.getScoreboardName(), team);
+						scoreboard.addPlayerToTeam(target.getScoreboardName(), team);
+						assertNothing.accept("A friend");
+					} finally {
+						scoreboard.removePlayerTeam(team);
+					}
+
+					attacker.attack(target);
+					helper.assertTrue(ShockEffect.isShocked(target), "Anyone else should be stunned");
+				}).thenSucceed();
 	}
 
 	/** Only players can use the charge of a weapon. */

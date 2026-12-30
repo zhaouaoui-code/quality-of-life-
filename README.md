@@ -140,8 +140,10 @@ Lightning that hits a lightning rod runs through copper wire, one block per tick
   a rod, coil, battery, lever or copper floor beside it, and a resistor at its two electricity ends.
 - **Tesla Coil:** a diamond with iron ingots left, right and above, and 3 copper blocks below. A strike charges it. Right-click with
   a netherite, iron, copper or gold sword, axe or spear to move the charge into the weapon.
-- **Charged weapons** hold as many strikes as half of the durability they have left. Each hit uses one and stuns a mob for
-  1.5 seconds. Bosses and players (`quality_of_life:warp_immune`) are not stunned. The blue bar above the durability bar shows the strikes left.
+- **Charged weapons** hold as many strikes as half of the durability they have left. Each hit uses one and stuns a mob or
+  player for 1.5 seconds. The blue bar above the durability bar shows the strikes left. Bosses (`quality_of_life:warp_immune`) are not stunned.
+  Stunned players can't move, jump, attack, dig or use items, and drop their guard. After that they can't be stunned again for 3 seconds,
+  and hits in that time use no strikes. Blocked hits don't stun.
 - **Battery:** a hopper with 4 gold and 4 copper ingots around it. Each strike adds 7 Minecraft days of power, up to 14.
   Right-click turns it on and off. It powers the copper floor it is wired to and only runs down while it does. It keeps its charge when mined.
 - **Electrified floor:** up to 6×6 blocks of unoxidised copper (block, cut, chiseled or grate, waxed too). Every second it hurts everyone

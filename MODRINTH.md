@@ -11,8 +11,8 @@
 | Categories | Equipment, Mobs, Adventure |
 | License | MIT |
 | Icon | `src/main/resources/assets/quality_of_life/icon.png` |
-| Version | 1.2.0, release |
-| File | `build/libs/armors-mushrooms-and-conveniences-1.2.0.jar` (not the `-sources` jar) |
+| Version | 1.2.1, release |
+| File | `build/libs/armors-mushrooms-and-conveniences-1.2.1.jar` (not the `-sources` jar) |
 | Dependencies | Fabric API (required) |
 
 ## Description
@@ -66,7 +66,7 @@ Catch lightning with a lightning rod and lead it through your base.
 
 - **Copper Wire** (3 copper nuggets in a row) carries lightning, and lights up as it races past.
 - **Tesla Coil** (a diamond, 3 iron ingots and 3 copper blocks) catches a strike. Right-click it with a netherite, iron, copper or
-  gold sword, axe or spear to charge the weapon. Its hits stop mobs for 1.5 seconds, and a blue meter shows how many are left.
+  gold sword, axe or spear to charge the weapon. Its hits stun mobs and other players for 1.5 seconds, and a blue meter shows how many are left.
 - **Battery** (a hopper, 4 gold and 4 copper ingots) stores up to two strikes, each good for 7 days of power. Turn it on and off
   with a right-click.
 - **Electrified floors:** wire up to 6×6 blocks of unoxidised copper, and they shock and slow whoever walks on them.
@@ -123,6 +123,11 @@ every armor trim works on it. Chainmail
 and leather cannot take alloys.
 
 Requires Fabric API. In multiplayer, the server and every player need the mod.
+
+## Changelog for 1.2.1
+
+- Charged weapons now stun other players too. For 1.5 seconds they can't move, jump, attack, dig or use items. After that they
+  can't be stunned again for 3 seconds, and a raised shield blocks it.
 
 ## Changelog for 1.2.0
 

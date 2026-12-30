@@ -4,6 +4,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -16,10 +17,13 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
 import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
+import net.fabricmc.fabric.api.entity.FakePlayer;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.Options;
 import net.minecraft.client.Screenshot;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -37,6 +41,8 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.monster.zombie.Zombie;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.inventory.InventoryMenu;
@@ -63,6 +69,7 @@ import qualityoflife.lightning.LightningBall;
 import qualityoflife.lightning.LightningCharge;
 import qualityoflife.lightning.LightningNetwork;
 import qualityoflife.lightning.ResistorBlock;
+import qualityoflife.lightning.ShockEffect;
 import qualityoflife.lightning.TeslaCoilBlock;
 import qualityoflife.lightning.WireSide;
 
@@ -127,6 +134,12 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 			step("charged weapons in hand", this::filmWeapons);
 			step("charged weapons in the inventory", this::filmSlots);
 			step("lightning in a long wire", this::filmPulses);
+			step("being stunned with all keys down", this::beStunnedWithKeysDown);
+			step("being stunned with a bow", this::beStunnedWithBow);
+			step("being stunned while digging", this::beStunnedWhileDigging);
+			step("being stunned in a boat", this::beStunnedInBoat);
+			step("being stunned in the air", this::beStunnedInAir);
+			step("what being stunned looks like", this::filmBeingStunned);
 			step("building the machine", this::buildMachine);
 			step("throwing the ball at the rod", this::throwBallAtRod);
 			step("the charged coil", this::filmCoil);
@@ -162,7 +175,7 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 
 			this.failures.add(name + ": " + problem);
 			context.takeScreenshot("problem-" + name.replaceAll("[^a-z]+", "-"));
-			context.getInput().releaseKey(options -> options.keyUp);
+			releaseKeys();
 			context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
 			context.setScreen(() -> null);
 		}
@@ -542,6 +555,197 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		check(ticks[0] >= ChargedWeapons.SHOCK_TICKS - 3 && ticks[0] <= ChargedWeapons.SHOCK_TICKS + 1, "It was stunned for " + ticks[0] + " ticks");
 		check(moved[0] < 0.1, "It moved " + moved[0] + " blocks");
 		check(!hurt[0], "It attacked");
+	}
+
+	// Being hit by a charged sword
+
+	private static final List<Function<Options, KeyMapping>> KEYS = List.of(options -> options.keyUp, options -> options.keySprint, options -> options.keyJump,
+			options -> options.keyUse, options -> options.keyAttack);
+
+	private void releaseKeys() {
+		KEYS.forEach(key -> context.getInput().releaseKey(key));
+	}
+
+	/** Another player hits this one, who then is stunned. */
+	private void beHit() {
+		server(level -> {
+			FakePlayer attacker = FakePlayer.get(level);
+			attacker.snapTo(player().position().add(1.5, 0.0, 0.0));
+			attacker.setItemInHand(InteractionHand.MAIN_HAND, charged(Items.IRON_SWORD));
+			player().setHealth(player().getMaxHealth());
+			player().damageCooldownTime = 0;
+			attacker.attack(player());
+			check(player().getHealth() < player().getMaxHealth(), "The blow did not hurt");
+			check(ShockEffect.isShocked(player()), "The player was not stunned");
+		});
+	}
+
+	/** Until the player can be stunned again. */
+	private void recover() {
+		releaseKeys();
+		context.waitTicks(ChargedWeapons.SHOCK_TICKS + ChargedWeapons.RECOVERY_TICKS + 5);
+	}
+
+	private Vec3 clientPosition() {
+		return context.computeOnClient(client -> client.player.position());
+	}
+
+	private static double distance(Vec3 from, Vec3 to) {
+		return Math.max(from.subtract(to).horizontalDistance(), to.y - from.y);
+	}
+
+	/** Runs, jumps, throws and punches all at once. */
+	private void beStunnedWithKeysDown() {
+		arena();
+		stand(new BlockPos(0, FLOOR, -13));
+		context.getInput().lookAt(0.0F, 0.0F);
+		hold(new ItemStack(Items.SNOWBALL, 16));
+		KEYS.forEach(key -> context.getInput().holdKey(key));
+		context.waitTicks(15);
+		check(clientPosition().z > -11.5, "The player did not run");
+		check(onServer(level -> player().getMainHandItem().getCount()) < 16, "The player did not throw anything");
+		float view = context.computeOnClient(client -> client.player.getFieldOfViewModifier(true, 1.0F));
+		beHit();
+		Vec3 hit = clientPosition();
+		context.waitTicks(3);
+		Vec3 start = clientPosition();
+		int count = onServer(level -> player().getMainHandItem().getCount());
+		double moved = 0.0;
+		int ticks = 3;
+
+		while (context.computeOnClient(client -> ShockEffect.isShocked(client.player)) && ticks < 60) {
+			moved = Math.max(moved, distance(start, clientPosition()));
+			int now = onServer(level -> player().getMainHandItem().getCount());
+			int seen = context.computeOnClient(client -> client.player.getMainHandItem().getCount());
+			float stunnedView = context.computeOnClient(client -> client.player.getFieldOfViewModifier(true, 1.0F));
+			check(now == count && seen == count, "There were " + count + " snowballs, and now " + now + " on the server and " + seen + " on the client");
+			check(stunnedView == 1.0F, "The view is zoomed by " + stunnedView);
+			check(!context.computeOnClient(client -> client.player.isSprinting()), "The player still sprints");
+			context.waitTick();
+			ticks++;
+		}
+
+		System.out.println("PLAYTHROUGH measured: a running player slid " + distance(hit, start) + " blocks, stood still for " + ticks + " ticks and moved " + moved + " blocks. The view was zoomed by " + view + " before");
+		check(ticks >= ChargedWeapons.SHOCK_TICKS - 2 && ticks <= ChargedWeapons.SHOCK_TICKS + 4, "It took " + ticks + " ticks");
+		check(distance(hit, start) < 0.5 && moved < 0.01, "The player moved " + distance(hit, start) + " blocks and then " + moved);
+		check(onServer(level -> player().position()).distanceTo(clientPosition()) < 0.5, "The server thinks the player is somewhere else");
+		context.waitTicks(15);
+		check(clientPosition().z > start.z + 1.0, "The player does not run again");
+		check(onServer(level -> player().getMainHandItem().getCount()) < count, "The player does not throw again");
+		recover();
+	}
+
+	private void beStunnedWithBow() {
+		arena();
+		stand(new BlockPos(0, FLOOR, -5));
+		context.getInput().lookAt(0.0F, 0.0F);
+		server(level -> player().getInventory().add(new ItemStack(Items.ARROW, 8)));
+		hold(new ItemStack(Items.BOW));
+		context.getInput().holdKey(options -> options.keyUse);
+		context.waitTicks(15);
+		check(onServer(level -> player().isUsingItem()), "The player did not draw the bow");
+		beHit();
+		context.waitTicks(3);
+		// As if the bow had been drawn just before the news arrived.
+		context.runOnClient(client -> client.player.startUsingItem(InteractionHand.MAIN_HAND));
+		context.waitTicks(2);
+
+		for (int i = 0; i < 20; i++) {
+			check(!onServer(level -> player().isUsingItem()) && !context.computeOnClient(client -> client.player.isUsingItem()), "The bow is still drawn");
+			context.waitTick();
+		}
+
+		// The player never let go of the key, and draws it again as soon as possible.
+		context.waitTicks(35);
+		check(onServer(level -> player().isUsingItem() && all(level, AbstractArrow.class).isEmpty()), "The bow should be drawn again, and not have shot yet");
+		context.getInput().releaseKey(options -> options.keyUse);
+		context.waitTicks(3);
+		check(onServer(level -> all(level, AbstractArrow.class).size() == 1), "The bow did not shoot");
+		check(onServer(level -> player().getInventory().countItem(Items.ARROW)) == 7 && context.computeOnClient(client -> client.player.getInventory().countItem(Items.ARROW)) == 7, "There should be 7 arrows left");
+		recover();
+	}
+
+	private void beStunnedWhileDigging() {
+		arena();
+		stand(new BlockPos(0, FLOOR, 0));
+		BlockPos dirt = new BlockPos(0, FLOOR, 2);
+		server(level -> level.setBlockAndUpdate(dirt, Blocks.DIRT.defaultBlockState()));
+		lookAt(Vec3.atCenterOf(dirt));
+		context.waitTicks(3);
+		context.getInput().holdKey(options -> options.keyAttack);
+		context.waitTicks(5);
+		beHit();
+		context.waitTicks(ChargedWeapons.SHOCK_TICKS - 3);
+		check(blockAt(dirt).is(Blocks.DIRT) && context.computeOnClient(client -> client.level.getBlockState(dirt)).is(Blocks.DIRT), "The player dug on");
+		check(!context.computeOnClient(client -> client.gameMode.isDestroying()), "The player still digs");
+		context.waitTicks(30);
+		check(blockAt(dirt).isAir(), "The player does not dig again");
+		recover();
+	}
+
+	/** Boats listen to the keys on their own. */
+	private void beStunnedInBoat() {
+		arena();
+		command("fill -3 " + (FLOOR - 1) + " -15 3 " + (FLOOR - 1) + " 15 packed_ice");
+		stand(new BlockPos(0, FLOOR, -13));
+		server(level -> check(player().startRiding(spawn(level, EntityTypes.OAK_BOAT, new Vec3(0.5, FLOOR, -12.5), 0.0F)), "The player did not get into the boat"));
+		context.waitTicks(3);
+		context.getInput().holdKey(options -> options.keyUp);
+		context.waitTicks(8);
+		check(isRowing(), "The player does not row");
+		beHit();
+		context.waitTicks(3);
+
+		for (int i = 0; i < 20; i++) {
+			check(!isRowing(), "The player still rows");
+			context.waitTick();
+		}
+
+		context.waitTicks(15);
+		check(isRowing(), "The player does not row again");
+		server(level -> player().stopRiding());
+		recover();
+	}
+
+	private boolean isRowing() {
+		return context.computeOnClient(client -> client.player.getVehicle() instanceof AbstractBoat boat && boat.getPaddleState(AbstractBoat.PADDLE_LEFT));
+	}
+
+	private void beStunnedInAir() {
+		arena();
+		stand(new BlockPos(0, FLOOR + 5, 0));
+		beHit();
+		context.waitTicks(ChargedWeapons.SHOCK_TICKS - 5);
+		check(context.computeOnClient(client -> client.player.onGround() && ShockEffect.isShocked(client.player)), "The player hangs in the air at " + clientPosition());
+		recover();
+	}
+
+	private void filmBeingStunned() {
+		arena();
+
+		for (CameraType camera : List.of(CameraType.FIRST_PERSON, CameraType.THIRD_PERSON_FRONT)) {
+			stand(new BlockPos(0, FLOOR, 0));
+			context.getInput().lookAt(0.0F, 10.0F);
+			context.runOnClient(client -> client.options.setCameraType(camera));
+			context.waitTicks(3);
+			beHit();
+			context.waitTicks(3);
+			photographWithHud("stunned-player-" + camera.name().toLowerCase(Locale.ROOT).replace('_', '-'));
+			film("stunned-player-" + camera.name().toLowerCase(Locale.ROOT).replace('_', '-'), 36, 1);
+			recover();
+		}
+
+		context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
+
+		// The inventory still opens, and shows what is going on.
+		beHit();
+		context.waitTicks(3);
+		context.getInput().pressKey(options -> options.keyInventory);
+		context.waitTicks(3);
+		check(context.computeOnClient(client -> client.gui.screen() != null), "The inventory did not open");
+		photographWithHud("stunned-player-inventory");
+		context.setScreen(() -> null);
+		recover();
 	}
 
 	private static Zombie zombie(ServerLevel level) {

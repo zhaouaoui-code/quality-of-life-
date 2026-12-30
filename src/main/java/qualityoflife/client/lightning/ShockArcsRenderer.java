@@ -13,7 +13,7 @@ import net.minecraft.world.entity.Entity;
 
 import qualityoflife.lightning.ShockArcs;
 
-/** Lightning that crawls all over a mob that was struck by a charged weapon. */
+/** Lightning that crawls all over someone who was struck by a charged weapon. */
 public class ShockArcsRenderer extends EntityRenderer<ShockArcs, ShockArcsRenderer.State> {
 	/** Most mobs stick out of their hitbox a little. */
 	private static final float MARGIN = 0.12F;

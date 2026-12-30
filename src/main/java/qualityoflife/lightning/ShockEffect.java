@@ -21,11 +21,11 @@ public class ShockEffect extends MobEffect {
 
 	/**
 	 * Works on clients too. The server only tells them about the effects of the player and of what they ride, but about
-	 * the speed of everyone.
+	 * the speed of everyone. Players hear about their effects first, before a blow could push them away.
 	 */
 	public static boolean isShocked(LivingEntity entity) {
 		AttributeInstance speed = entity.getAttribute(Attributes.MOVEMENT_SPEED);
-		return speed != null && speed.hasModifier(STANDSTILL);
+		return speed != null && speed.hasModifier(STANDSTILL) || entity.hasEffect(Lightning.SHOCKED);
 	}
 
 	/** Takes away all the speed they got since the last tick, be it from a blow, from water or from their own wings. */
