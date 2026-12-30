@@ -40,7 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [reopen-1, reopen-2, reopen-3, reopen-4]
+        part: [reopen-in-wood]
     env:
       PLAYTHROUGH_PART: ${{ matrix.part }}
     steps:

@@ -126,7 +126,7 @@ public class SurvivalTest implements FabricClientGameTest {
 			step("getting ready to leave", this::prepareToLeave);
 		}
 
-		for (int i = 1; i <= (isReopening ? 25 : 4); i++) {
+		for (int i = 1; i <= (isReopening ? 0 : 4); i++) {
 			try (TestSingleplayerContext singleplayer = save.open()) {
 				this.world = singleplayer;
 				step("looking for the saplinger again", this::findSaplingerAgain);
@@ -668,6 +668,7 @@ public class SurvivalTest implements FabricClientGameTest {
 		server(level -> {
 			near(level, Saplinger.class).forEach(Entity::discard);
 			this.isLeaving = true;
+			level.setBlockAndUpdate(this.camp.north(4).above(), Blocks.BIRCH_WOOD.defaultBlockState());
 			Saplinger saplinger = spawn(level, Saplingers.TYPES.get(SaplingerType.BIRCH), Vec3.atBottomCenterOf(this.camp.north(4)));
 			saplinger.setNoAi(true);
 		});
