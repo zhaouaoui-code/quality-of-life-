@@ -78,7 +78,7 @@ They drop up to 2 of their material: copper, iron and gold ones drop raw ore, an
 ### Dynamite
 
 - Craft 1 TNT into **4 sticks of Dynamite**. Right-click throws one, twice a second, and it explodes where it lands.
-- Four sticks break about as many blocks as the TNT, and everything they break drops. Items that already lie around survive the blast.
+- One stick breaks about 10 blocks of stone or 40 blocks of dirt, and everything it breaks drops. Items that already lie around survive the blast.
 - Mobs and players only take half the damage of a normal explosion that size. Dispensers can throw it too.
 
 ### Lightning power

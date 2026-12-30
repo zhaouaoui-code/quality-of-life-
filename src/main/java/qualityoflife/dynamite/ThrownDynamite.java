@@ -25,7 +25,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** Explodes where it lands. */
 public class ThrownDynamite extends ThrowableItemProjectile {
-	/** TNT has 4. Four of these break about as many blocks as the TNT they are made of. */
+	/** TNT has 4. Much less than this would hardly break stone. */
 	private static final float POWER = 2.5F;
 	private static final double WEIGHT = 0.05;
 	/** How fast it tumbles while it flies, in degrees per tick. */

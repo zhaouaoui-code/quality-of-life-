@@ -2458,11 +2458,13 @@ public class PlaythroughTest implements FabricClientGameTest {
 	/** A wall of stone with ores in it. Everything that breaks drops, and the next stick leaves it alone. */
 	private void mineWithDynamite() {
 		deepArena(Blocks.STONE);
-		command("fill -7 " + FLOOR + " 8 7 " + (FLOOR + 6) + " 15 stone");
+		command("fill -7 " + FLOOR + " 8 7 " + (FLOOR + 6) + " 14 stone");
+		// Or they would dig through the wall, and the drops would fall out of the world.
+		command("fill -15 " + (FLOOR - 10) + " 15 15 " + (FLOOR + 6) + " 15 bedrock");
 		List<Block> ores = List.of(Blocks.IRON_ORE, Blocks.COAL_ORE, Blocks.DIAMOND_ORE, Blocks.GOLD_ORE);
 
 		for (int i = 0; i < 40; i++) {
-			command("setblock " + (i * 7 % 9 - 4) + " " + (FLOOR + i * 5 % 5) + " " + (8 + i * 3 % 5) + " " + BuiltInRegistries.BLOCK.getKey(ores.get(i % 4)));
+			command("setblock " + (i * 7 % 9 - 4) + " " + (FLOOR + i * 3 % 7) + " " + (8 + i * 3 % 5) + " " + BuiltInRegistries.BLOCK.getKey(ores.get(i % 4)));
 		}
 
 		placePlayer(0.5, -1.0, 0.0F, -10.0F);

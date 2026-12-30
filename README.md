@@ -180,9 +180,10 @@ and run away when they are hurt. Their eyes shine in the dark, and each gives of
 ### Dynamite
 
 - 1 TNT makes **4 sticks of dynamite**. Right-click throws one, up to twice a second, and it explodes where it lands. Dispensers can throw it too.
-- The blast has a power of 2.5, while TNT has 4. On stone, four sticks break about as many blocks as one TNT in a hole.
-  Everything it breaks drops, and items that already lie around survive it.
-- Mobs and players take half the damage of a normal explosion that size: about 6 hearts from a direct hit without armor.
+- The blast has a power of 2.5, while TNT has 4. One stick breaks about 10 blocks of stone or 40 blocks of dirt.
+  It reaches less far than TNT, but four sticks together break more than the TNT they are made of. Everything it breaks drops, and items that already lie around survive it.
+- Mobs and players take half the damage of a normal explosion that size: 6 to 8 hearts from a direct hit without armor, and more on Hard. That includes whoever threw it.
+- On servers, players can't blow up what they are not allowed to break, such as the protected spawn.
 - It follows the rules for TNT: under water it breaks nothing, and if the game rule `tnt_explodes` is off, it can't be thrown. Nobody can throw it in adventure mode.
 
 ### Lightning
