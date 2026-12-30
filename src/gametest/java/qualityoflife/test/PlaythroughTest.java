@@ -1572,8 +1572,11 @@ public class PlaythroughTest implements FabricClientGameTest {
 			for (int i = 0; i < 60 && spawned == null; i++) {
 				spawned = onServer(level -> {
 					ServerLevel there = level.getServer().getLevel(dimension);
+					AABB around = new AABB(player().blockPosition()).inflate(64.0);
+					// The other kind could take all the places there are.
+					there.getEntitiesOfClass(Saplinger.class, around, saplinger -> saplinger.sapling != type).forEach(Entity::discard);
 					SaplingerSpawner.spawnNear(there, player().blockPosition());
-					return there.getEntitiesOfClass(Saplinger.class, new AABB(player().blockPosition()).inflate(64.0)).stream()
+					return there.getEntitiesOfClass(Saplinger.class, around).stream()
 							.filter(saplinger -> saplinger.sapling == type).findFirst().orElse(null);
 				});
 				context.waitTick();
@@ -1938,8 +1941,8 @@ public class PlaythroughTest implements FabricClientGameTest {
 		context.waitTicks(1300);
 		check(onServer(level -> all(level, Arrow.class).isEmpty()), "The arrows should be gone after a minute");
 		check(onServer(level -> shuriken(level).size()) == count, "Only " + onServer(level -> shuriken(level).size()) + " of " + count + " shuriken stayed");
-		// The game saves everything from time to time, also what it does not write down.
-		command("save-all flush");
+		// As the game does from time to time.
+		check(onServer(level -> level.getServer().saveEverything(false, true, true)), "The game did not save");
 		context.waitTicks(20);
 		check(onServer(level -> shuriken(level).size()) == count, "Saving took shuriken away");
 

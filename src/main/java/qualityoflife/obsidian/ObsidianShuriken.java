@@ -88,11 +88,12 @@ public class ObsidianShuriken extends AbstractArrow {
 
 	/**
 	 * They would pile up in places where nobody comes back to, so they are gone once nobody is near enough to keep the
-	 * place loaded. Those around the players are still there after closing and opening the world.
+	 * place loaded: it is saved a last time then, without them. Those around the players are still there after closing
+	 * and opening the world.
 	 */
 	@Override
 	public boolean save(ValueOutput output) {
-		return level() instanceof ServerLevel level && !level.getServer().isRunning() && super.save(output);
+		return level() instanceof ServerLevel level && (!level.getServer().isRunning() || level.getChunkSource().hasChunk(chunkPosition().x(), chunkPosition().z())) && super.save(output);
 	}
 
 	/** How far it has turned, in degrees. */
