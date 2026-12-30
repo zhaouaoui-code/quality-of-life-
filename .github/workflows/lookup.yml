@@ -1,0 +1,35 @@
+name: lookup
+on: [push]
+jobs:
+  lookup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: 'microsoft'
+      - run: |
+          set +e
+          chmod +x ./gradlew && ./gradlew help dependencies --configuration compileClasspath > /dev/null || true
+          jar=$(find ~/.gradle .gradle -name 'minecraft*merged*.jar' ! -name '*sources*' | head -1); echo "$jar"
+          CP="$jar:$(find ~/.gradle -name 'fabric-*.jar' ! -name '*sources*' | tr '\n' ':')"
+          P=net.minecraft
+          code(){ javap -p -c -cp "$CP" "$1" 2>/dev/null | awk -v m="$2" '/^  [a-z].*[(]/{on=($0 ~ m)} on' | grep -vE ' (aload|astore|iload|istore|fload|fstore|dup|pop)(_[0-9])?( |$)' | sed "s|^|CODE $1 |" | cut -c1-330 || true; }
+          code $P.client.Minecraft '(startAttack|continueAttack|startUseItem|handleKeybinds|pickBlock)'
+          code $P.client.player.KeyboardInput 'tick'
+          code $P.client.player.AbstractClientPlayer '(getFieldOfViewModifier|rideTick)'
+          code $P.client.player.LocalPlayer '(applyInput|aiStep|tick[(]|rideTick|onSyncedDataUpdated|stopUsingItem|isShiftKeyDown|isMovingSlowly|sendRidingJump|startUsingItem|isUsingItem|modifyInput|sendChanges|canStartSprinting|shouldStop)'
+          code $P.world.entity.player.Player '( attack[(]|itemAttackInteraction|isImmobile|getSpeed|aiStep|stabAttack|causeExtraKnockback|damageStatsAndHearts|isInvulnerableTo|canHarmPlayer|getDestroySpeed|getFlyingSpeed|blockUsingItem)'
+          code $P.world.entity.LivingEntity '( hurtServer|applyItemBlocking|stopUsingItem|updatingUsingItem|updateUsingItem|onEffectAdded|onEffectsRemoved|releaseUsingItem|causeExtraKnockback|stabAttack|isImmobile|onEffectUpdated|canInterruptUsing)'
+          code $P.server.level.ServerPlayer '(onEffectAdded|isInvulnerableTo|hasClientLoaded|canHarmPlayer|stopUsingItem|onEffectUpdated|hurtServer|knockback)'
+          code $P.server.network.ServerGamePacketListenerImpl '(handlePlayerAction|handleUseItem|handleUseItemOn|handleAttack|handleInteract|handlePlayerInput|hasClientLoaded|markClientLoaded)'
+          code $P.server.level.ServerPlayerGameMode '(useItem[(]|useItemOn|handleBlockBreakAction)'
+          code $P.client.renderer.GameRenderer 'tickFov|getFov'
+          code $P.client.Camera 'tickFov|[fF]ov'
+          code $P.client.gui.screens.inventory.EffectsInInventory '.'
+          code $P.world.item.component.PiercingWeapon 'attack'
+          code $P.world.item.component.KineticWeapon 'damageEntities'
+          for c in $(for j in $(find ~/.gradle -name 'fabric-events-interaction*.jar' ! -name '*sources*'); do unzip -l $j | grep -oE 'net/fabricmc/fabric/mixin/event/interaction/[A-Za-z/]*(Minecraft|GameMode|PacketListener|KeyMapping|LocalPlayer)[A-Za-z]*Mixin.class' | tr / . | sed 's/.class$//'; done | sort -u); do echo "FABRIC $c"; code $c '.'; done
+          true
