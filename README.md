@@ -129,36 +129,36 @@ and run away when they are hurt. Their eyes shine in the dark, and each gives of
 
 | Gremlin | Lives | Drops |
 | --- | --- | --- |
-| Coal | Caves, and on top of mountains | 2 coal |
+| Coal | Caves, and lots of them on mountains | 2 coal |
 | Copper | Caves, most of all trial chambers | 2 raw copper |
 | Iron | Caves, most of all mineshafts | 1 to 2 raw iron |
 | Gold | Caves, most of all in mesas, there also under the open sky | 1 to 2 raw gold |
 | Redstone, lapis | Caves | 1 to 2 of their material |
-| Diamond | Caves, most of all ancient cities | 1 to 2 diamonds |
-| Emerald | Only caves under mountains | 1 to 2 emeralds |
+| Diamond | Caves, rare, most of all ancient cities | 1 to 2 diamonds |
+| Emerald | Only caves under mountains, rare | 1 to 2 emeralds |
 | Amethyst | In and around geodes | 1 to 2 amethyst shards |
 | Nether gold | The Nether, a little more in fortresses | 1 to 9 gold nuggets |
 | Nether quartz | The Nether | 1 to 2 quartz |
 | Ancient debris | The Nether, very rare, most of all bastions | 1 to 2 ancient debris |
 
-- The more of an ore there is at a height, the more often its gremlin appears there. Diamond and ancient debris gremlins
-  are even rarer than their ore.
+- Gremlins are easy to find. The more of an ore there is at a height, the more often its gremlin appears there. Only diamond,
+  emerald and ancient debris gremlins are hard to find, and even rarer than their ore.
 - Some have a place that they love. There, this many of all gremlins are of that kind, plus the usual ones:
 
   | Place | Kind | How many |
   | --- | --- | --- |
-  | Ancient cities | Diamond | 1 of 4 |
+  | Ancient cities | Diamond | 7 of 100 |
   | Trial chambers | Copper | 7 of 10 |
   | Mineshafts | Iron | 7 of 10 |
   | Caves under mesas | Gold | 6 of 10 |
-  | Caves under mountains | Emerald | 1 of 5 |
+  | Caves under mountains | Emerald | 5 of 100 |
   | Nether fortresses | Nether gold | 1 of 4 |
-  | Bastions | Ancient debris | 3 of 100 |
+  | Bastions | Ancient debris | 1 of 100 |
 
-- On top of mountains, from a height of 100 up, only coal gremlins walk around, and on mesas only gold ones, by day and by night.
+- On mountains, from a height of 80 up, up to 10 coal gremlins walk around you, and on mesas up to 4 gold ones, by day and by night.
 - Sculk sensors don't hear them unless one steps right onto a sensor, and the warden leaves them alone.
-- Up to 3 live in the dark around you, plus 2 at a geode and 2 under the open sky. Those you keep don't count. A new one may appear
-  every 40 seconds, on natural ground or the floors of those structures. On top of mountains and mesas it takes about 2 minutes.
+- Up to 8 more live in the dark around you, plus 4 at a geode. Those you keep don't count. A new one may appear
+  every 10 seconds, on natural ground or the floors of those structures. On mountains 3 come at a time, and on mesas one every 40 seconds.
 - Data packs can change the ground with the block tags `quality_of_life:cave_gremlins_spawn_on`, `structure_gremlins_spawn_on`,
   `surface_gremlins_spawn_on`, `amethyst_gremlins_spawn_on` and `nether_gremlins_spawn_on`, and the places that they love with the
   structure tags `gremlins_love/ancient_cities`, `trial_chambers`, `mineshafts`, `fortresses` and `bastions` and the biome tags `gremlins_love/mesas` and `mountains`.

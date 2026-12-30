@@ -406,7 +406,7 @@ public class GremlinPlaythroughTest extends Playthrough {
 	/** Lets one of this kind appear and takes a picture. */
 	private void photographOne(GremlinType kind, BiFunction<ServerLevel, BlockPos, Gremlin> spawner, String name) {
 		Gremlin wild = onServer(level -> {
-			for (int i = 0; i < 400; i++) {
+			for (int i = 0; i < 1000; i++) {
 				near(here()).forEach(Entity::discard);
 				Gremlin gremlin = spawner.apply(here(), player().blockPosition());
 
@@ -476,7 +476,7 @@ public class GremlinPlaythroughTest extends Playthrough {
 			}
 
 			// The one in bastions is too rare to count on it.
-			if (all.count < 30 || home != GremlinHome.BASTION && all.kinds.getOrDefault(home.favorite, 0) < all.count * home.share / 2) {
+			if (all.count < 30 || home != GremlinHome.BASTION && all.kinds.getOrDefault(home.favorite, 0) < all.count * home.share / 4) {
 				problems.add(home + " of 180 or less tries " + all.count + ": " + all.kinds);
 			}
 		}
@@ -497,7 +497,7 @@ public class GremlinPlaythroughTest extends Playthrough {
 			goTo(Level.OVERWORLD, place.getX(), 200, place.getZ());
 			int top = onServer(level -> level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, place.getX(), place.getZ()));
 			goTo(Level.OVERWORLD, place.getX(), top + 5, place.getZ());
-			Found above = spawnMany(100, GremlinSpawner::spawnOnTop, (level, gremlin) -> {
+			Found above = spawnMany(100, (level, pos) -> GremlinSpawner.spawnOnTop(level, pos, any -> true), (level, gremlin) -> {
 				BlockPos pos = gremlin.blockPosition();
 				check(gremlin.ore == home.onTop && home.isHighEnough(pos.getY()) && level.getBrightness(LightLayer.SKY, pos) > 0, gremlin.ore + " at a wrong place on top: " + pos);
 			});
@@ -507,13 +507,18 @@ public class GremlinPlaythroughTest extends Playthrough {
 				near(here()).forEach(Entity::discard);
 
 				for (int i = 0; i < 100; i++) {
-					GremlinSpawner.spawnOnTop(here(), player().blockPosition());
+					GremlinSpawner.spawnOnTop(here(), player().blockPosition(), any -> true);
 				}
 
 				return near(here()).size();
 			});
-			check(most == 2, most + " on top at a time");
-			photographOne(home.onTop, GremlinSpawner::spawnOnTop, "home-on-top-of-" + home.name().toLowerCase(java.util.Locale.ROOT));
+			check(most == (home == GremlinHome.MOUNTAIN ? 10 : 4), most + " on top at a time");
+
+			if (home == GremlinHome.MOUNTAIN) {
+				waitOnMountain();
+			}
+
+			photographOne(home.onTop, (level, pos) -> GremlinSpawner.spawnOnTop(level, pos, any -> true), "home-on-top-of-" + home.name().toLowerCase(java.util.Locale.ROOT));
 			Found below = new Found();
 
 			for (int y : new int[] {40, 10, -20}) {
@@ -528,8 +533,28 @@ public class GremlinPlaythroughTest extends Playthrough {
 			}
 
 			System.out.println("PLAYTHROUGH measured: below " + home + " of 300 tries " + below.count + " worked and were below it: " + below.kinds);
-			check(below.count > 40 && below.kinds.getOrDefault(home.favorite, 0) > below.count * home.share / 3, "Too few at home below " + home + ": " + below.kinds);
+			check(below.count > 40 && below.kinds.getOrDefault(home.favorite, 0) > below.count * home.share / 5, "Too few at home below " + home + ": " + below.kinds);
 		});
+	}
+
+	/** Nobody helps here either. It should soon be full of coal ones. */
+	private void waitOnMountain() {
+		server(level -> {
+			near(here()).forEach(Entity::discard);
+			player().setGameMode(GameType.CREATIVE);
+			player().getAbilities().flying = true;
+			player().onUpdateAbilities();
+		});
+		context.waitTicks(900);
+		List<Vec3> found = onServer(level -> near(here()).stream().filter(gremlin -> gremlin.ore == GremlinType.COAL && here().getBrightness(LightLayer.SKY, gremlin.blockPosition()) > 0)
+				.sorted(java.util.Comparator.comparingDouble(gremlin -> gremlin.distanceToSqr(player()))).map(Entity::position).toList());
+		System.out.println("PLAYTHROUGH measured: after 900 ticks on a mountain there were " + found.size() + " coal gremlins");
+		check(found.size() >= 5, "Only " + found.size() + " coal gremlins on the mountain");
+		server(level -> player().setGameMode(GameType.SPECTATOR));
+		lookAt(found.getFirst());
+		context.waitTicks(10);
+		photograph("many-coal-gremlins");
+		server(level -> near(here()).forEach(Entity::discard));
 	}
 
 	/** Nobody helps here. The player waits in a cell of glass in a cave. */
@@ -559,7 +584,7 @@ public class GremlinPlaythroughTest extends Playthrough {
 		});
 		int first = 0;
 
-		// One try every 800 ticks.
+		// One try every 200 ticks.
 		while (first < 8000 && onServer(level -> others().isEmpty())) {
 			context.waitTicks(20);
 			first += 20;
@@ -567,12 +592,22 @@ public class GremlinPlaythroughTest extends Playthrough {
 
 		System.out.println("PLAYTHROUGH measured: in a cave where " + most + " of 30 tries worked, the first gremlin came after " + first + " ticks");
 		check(first < 8000, "No gremlin came");
+		int all = first;
+
+		// They come one by one, and nobody helps.
+		while (all < 12000 && onServer(level -> others().size()) < 7) {
+			context.waitTicks(20);
+			all += 20;
+		}
+
+		System.out.println("PLAYTHROUGH measured: after " + all + " ticks there were " + onServer(level -> others()));
+		check(all < 12000, "There are too few gremlins");
 		server(level -> {
 			for (int i = 0; i < 200; i++) {
 				GremlinSpawner.spawnNear(here(), player().blockPosition());
 			}
 
-			check(others().size() == 3, "At a time there are " + others());
+			check(others().size() == 8, "At a time there are " + others());
 			// Those that someone keeps don't stop the others from coming.
 			near(here()).forEach(Gremlin::setPersistenceRequired);
 
@@ -580,7 +615,7 @@ public class GremlinPlaythroughTest extends Playthrough {
 				GremlinSpawner.spawnNear(here(), player().blockPosition());
 			}
 
-			check(others().size() == 6, "With three that someone keeps there are " + others());
+			check(others().size() == 16, "With eight that someone keeps there are " + others());
 			near(here()).forEach(Entity::discard);
 		});
 	}
@@ -653,7 +688,7 @@ public class GremlinPlaythroughTest extends Playthrough {
 
 			return near(here()).size();
 		});
-		check(most == 2, most + " amethyst gremlins at a time");
+		check(most == 4, most + " amethyst gremlins at a time");
 		Gremlin one = onServer(level -> near(here()).getFirst());
 		photographWild(one, "wild-gremlin-geode");
 		server(level -> near(here()).forEach(Entity::discard));

@@ -350,7 +350,7 @@ public class LagTest {
 			}
 		});
 		measure("looking for a mountain for a gremlin", 10, () -> {
-			var gremlin = GremlinSpawner.spawnOnTop(level, player.blockPosition());
+			var gremlin = GremlinSpawner.spawnOnTop(level, player.blockPosition(), any -> true);
 
 			if (gremlin != null) {
 				gremlin.discard();

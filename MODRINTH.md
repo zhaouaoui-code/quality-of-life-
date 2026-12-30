@@ -11,8 +11,8 @@
 | Categories | Equipment, Mobs, Adventure |
 | License | MIT |
 | Icon | `src/main/resources/assets/quality_of_life/icon.png` |
-| Version | 1.6.0, release |
-| File | `build/libs/armors-mushrooms-and-conveniences-1.6.0.jar` (not the `-sources` jar) |
+| Version | 1.6.1, release |
+| File | `build/libs/armors-mushrooms-and-conveniences-1.6.1.jar` (not the `-sources` jar) |
 | Dependencies | Fabric API (required) |
 
 ## Description
@@ -55,12 +55,12 @@ You can lead saplingers on a lead.
 ### Ore gremlins
 
 Little gremlins made of rock walk around in dark caves, each with its own kind of ore growing on its head. Their eyes shine, and
-they **give off a tiny bit of light**, so a faint glow around a corner can be one of them. They harm nobody.
+they **give off a tiny bit of light**, so a faint glow around a corner is often one of them. They harm nobody.
 
-- **As rare as their ore:** coal, copper, iron, gold, redstone, lapis and diamond gremlins live where you find their ore. Those deep
-  down are made of deepslate.
+- **Easy to find:** coal, copper, iron, gold, redstone and lapis gremlins live where you find their ore. Those deep
+  down are made of deepslate. Only diamond, emerald and ancient debris ones are rare.
 - **Everyone has a favorite place:** look for diamond gremlins in ancient cities, copper ones in trial chambers, iron ones in
-  mineshafts, gold ones in mesas and emerald ones in the caves under mountains. Coal ones also walk around on top of mountains.
+  mineshafts, gold ones in mesas and emerald ones in the caves under mountains. Mountains are full of coal ones.
 - **Amethyst gremlins** live around geodes.
 - **In the Nether** live nether gold and quartz gremlins, and very rarely one made of ancient debris. Fortresses have a few more
   gold ones, and bastions are the best place to look for ancient debris.
@@ -174,6 +174,12 @@ every armor trim works on it. Chainmail
 and leather cannot take alloys.
 
 Requires Fabric API. In multiplayer, the server and every player need the mod.
+
+## Changelog for 1.6.1
+
+- Ore gremlins are much easier to find: they appear four times as often, and more of them at a time.
+- Lots of coal gremlins walk around on mountains now, also further down the slopes.
+- Only diamond, emerald and ancient debris gremlins are still about as rare as before.
 
 ## Changelog for 1.6.0
 

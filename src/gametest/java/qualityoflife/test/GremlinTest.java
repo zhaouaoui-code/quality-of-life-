@@ -277,6 +277,22 @@ public class GremlinTest {
 		helper.succeed();
 	}
 
+	/** There are many gremlins, but only few of these, at every height. */
+	@GameTest
+	public void rareGremlinsStayRare(GameTestHelper helper) {
+		for (int y = -60; y <= 120; y += 12) {
+			int height = y;
+
+			for (boolean isNether : y < 0 ? new boolean[] {false} : new boolean[] {false, true}) {
+				Map<GremlinType, Integer> here = pick(y, random -> GremlinSpawner.pick(random, height, isNether));
+				int rare = here.entrySet().stream().filter(entry -> entry.getKey().isRare()).mapToInt(Map.Entry::getValue).sum();
+				helper.assertTrue(rare < 20000 * (isNether ? 0.006 : 0.025), "At " + y + " there are too many rare ones: " + here);
+			}
+		}
+
+		helper.succeed();
+	}
+
 	/** Everyone has a place where they are much more common than elsewhere. */
 	@GameTest
 	public void gremlinsLoveTheirHomes(GameTestHelper helper) {
@@ -293,7 +309,7 @@ public class GremlinTest {
 		});
 		// A mineshaft under a mountain has both.
 		Map<GremlinType, Integer> both = pick(40, random -> GremlinHome.MINESHAFT.pick(random, 40, GremlinHome.MOUNTAIN));
-		helper.assertTrue(both.get(GremlinType.IRON) > 13500 && Math.abs(both.get(GremlinType.EMERALD) - 1200) < 250, "In a mineshaft under a mountain live " + both);
+		helper.assertTrue(both.get(GremlinType.IRON) > 13500 && Math.abs(both.get(GremlinType.EMERALD) - 300) < 120, "In a mineshaft under a mountain live " + both);
 		helper.succeed();
 	}
 
