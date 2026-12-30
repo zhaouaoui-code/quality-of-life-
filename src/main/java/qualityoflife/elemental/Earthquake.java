@@ -68,6 +68,8 @@ public class Earthquake extends Entity {
 
 	/** How far above the ground one is still thrown up. The lowest part of a jump is not enough to get over the ring. */
 	private static final double REACH = 0.35;
+	/** How far below the highest point of a block one can stand on it, as on the lower step of stairs. */
+	private static final double STEP = 0.51;
 	private static final double AWAY = 0.35;
 
 	private static final EntityDataAccessor<Boolean> SMALL = SynchedEntityData.defineId(Earthquake.class, EntityDataSerializers.BOOLEAN);
@@ -160,7 +162,7 @@ public class Earthquake extends Entity {
 		for (BlockPos pos : BlockPos.betweenClosed(BlockPos.containing(box.minX, 0.0, box.minZ), BlockPos.containing(box.maxX, 0.0, box.maxZ))) {
 			QuakeGround.Piece piece = ground().get(pos);
 
-			if (piece != null && piece.distance() <= front && piece.distance() > front - WIDTH && Math.abs(box.minY - piece.top()) <= REACH) {
+			if (piece != null && piece.distance() <= front && piece.distance() > front - WIDTH && box.minY - piece.top() <= REACH && box.minY - piece.top() >= -STEP) {
 				return true;
 			}
 		}

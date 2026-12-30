@@ -330,6 +330,44 @@ public class ElementalTest {
 		}).thenSucceed();
 	}
 
+	/** Someone in a pond is not safe from it, and neither is someone on the bank from one in the pond. */
+	@GameTest(maxTicks = 300)
+	public void grazeAttacksInShallowWater(GameTestHelper helper) {
+		floor(helper, Blocks.STONE);
+		BlockPos.betweenClosed(0, 2, 0, 7, 2, 7).forEach(pos -> {
+			boolean isBank = pos.getX() == 0 || pos.getX() == 7 || pos.getZ() == 0 || pos.getZ() == 7;
+			helper.setBlock(pos.immutable(), isBank ? Blocks.STONE : Blocks.WATER);
+		});
+		Mob victim = dummy(helper, EntityTypes.IRON_GOLEM, new Vec3(5.5, 2.0, 5.5));
+		Graze graze = put(helper, Elementals.GRAZE, new Vec3(2.5, 2.0, 2.5));
+		graze.setTarget(victim);
+		helper.succeedWhen(() -> helper.assertTrue(lost(victim) >= 2 * Earthquake.Size.LARGE.damage, "It only did " + lost(victim) + " damage"));
+	}
+
+	/** On both steps of stairs, on slabs, snow and paths. */
+	@GameTest(maxTicks = 60)
+	public void earthquakeReachesUnevenGround(GameTestHelper helper) {
+		floor(helper, Blocks.STONE);
+		Map<Mob, String> victims = new HashMap<>();
+		// The high side of these stairs is in the north.
+		helper.setBlock(new BlockPos(1, 2, 3), Blocks.STONE_STAIRS);
+		victims.put(dummy(helper, EntityTypes.CHICKEN, new Vec3(1.5, 2.5, 3.79)), "the lower step");
+		helper.setBlock(new BlockPos(5, 2, 3), Blocks.STONE_STAIRS);
+		victims.put(dummy(helper, EntityTypes.CHICKEN, new Vec3(5.5, 3.0, 3.21)), "the upper step");
+		helper.setBlock(new BlockPos(3, 2, 5), Blocks.STONE_SLAB);
+		victims.put(dummy(helper, EntityTypes.CHICKEN, new Vec3(3.5, 2.5, 5.5)), "a slab");
+		helper.setBlock(new BlockPos(3, 1, 1), Blocks.DIRT_PATH);
+		victims.put(dummy(helper, EntityTypes.CHICKEN, new Vec3(3.5, 1.9375, 1.5)), "a path");
+		helper.setBlock(new BlockPos(5, 2, 5), Blocks.MOSS_CARPET);
+		victims.put(dummy(helper, EntityTypes.CHICKEN, new Vec3(5.5, 2.0625, 5.5)), "a carpet");
+		Graze graze = dummy(helper, Elementals.GRAZE, new Vec3(3.5, 2.0, 3.5));
+		Earthquake.start(helper.getLevel(), graze.position(), Earthquake.Size.LARGE, graze);
+		helper.startSequence().thenIdle(30).thenExecute(() -> {
+			List<String> safe = victims.entrySet().stream().filter(victim -> lost(victim.getKey()) == 0.0F).map(Map.Entry::getValue).toList();
+			helper.assertTrue(safe.isEmpty(), "Nothing happens on " + safe);
+		}).thenSucceed();
+	}
+
 	/** It only gets hurt by falling if it is not jumping. */
 	@GameTest
 	public void grazesSurviveFalling(GameTestHelper helper) {
@@ -429,6 +467,14 @@ public class ElementalTest {
 		}
 
 		helper.assertTrue(count(helper, Blocks.TORCH) == 18 && count(helper, Blocks.OAK_SAPLING) == 18, "It broke torches or saplings");
+		floor(helper, Blocks.OAK_PLANKS);
+		BlockPos.betweenClosed(1, 2, 1, 6, 2, 6).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.MOSS_CARPET));
+
+		for (int i = 0; i < 20; i++) {
+			dropGrazeBall(helper, player, 3.5, 3.5);
+		}
+
+		helper.assertTrue(count(helper, Blocks.MOSS_CARPET) == 36, "It broke carpets on a floor");
 		all(helper, Earthquake.class).forEach(Entity::discard);
 		player.discard();
 		helper.succeed();

@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.datafixers.util.Pair;
@@ -537,13 +538,13 @@ public class ElementalPlaythroughTest extends Playthrough {
 	}
 
 	/** Waits and counts all that appear by themselves around a player who does nothing. */
-	private <T extends Mob> Map<UUID, T> wait(Class<T> type, int most, int enough) {
+	private <T extends Mob> Map<UUID, T> wait(Class<T> type, Predicate<T> right, int most, int enough) {
 		Map<UUID, T> found = new HashMap<>();
 		Map<String, Integer> others = new HashMap<>();
 		java.util.Set<UUID> seen = new java.util.HashSet<>();
 		int ticks = 0;
 
-		while (ticks < most && found.size() < enough) {
+		while (ticks < most && onServer(level -> found.values().stream().filter(mob -> mob.isAlive() && right.test(mob)).count()) < enough) {
 			context.waitTicks(20);
 			ticks += 20;
 			server(level -> here().getEntitiesOfClass(Mob.class, new AABB(player().blockPosition()).inflate(128.0)).forEach(mob -> {
@@ -574,7 +575,7 @@ public class ElementalPlaythroughTest extends Playthrough {
 			player().onUpdateAbilities();
 			player().teleportTo(forest.getX() + 0.5, top + 12.0, forest.getZ() + 0.5);
 		});
-		Map<UUID, Graze> found = wait(Graze.class, 5000, 3);
+		Map<UUID, Graze> found = wait(Graze.class, graze -> graze.isPale() == pale, 5000, 2);
 		check(!found.isEmpty(), "No graze appeared");
 		server(level -> {
 			for (Graze graze : found.values()) {
@@ -597,7 +598,7 @@ public class ElementalPlaythroughTest extends Playthrough {
 			player().onUpdateAbilities();
 			player().teleportTo(sea.getX() + 0.5, 64.0, sea.getZ() + 0.5);
 		});
-		Map<UUID, Wave> found = wait(Wave.class, 9000, 1);
+		Map<UUID, Wave> found = wait(Wave.class, wave -> true, 9000, 1);
 		check(!found.isEmpty(), "No wave appeared");
 		found.values().forEach(wave -> check(onServer(level -> !wave.isAlive() || wave.isInWater()), "A wave out of the water"));
 		photographWild(found.values().iterator().next(), "wild-wave");

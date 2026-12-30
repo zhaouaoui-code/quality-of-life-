@@ -73,8 +73,8 @@ There is a blaze and a breeze, so here are their two missing siblings.
 
 - The **graze** lives in dark forests and pale gardens, and its wood and moss match the forest it is from. It jumps at you, and
   where it lands **the ground shakes in a ring around it** and throws you into the air. Jump over the ring!
-- **Graze rods** make **graze balls**: throw one for a small earthquake. It barely scratches the ground and spares
-  whatever you built.
+- **Graze rods** make **graze balls**: throw one for a small earthquake. It leaves only a few cracks in
+  natural ground, and crafted blocks and crops stay whole.
 - The **wave** lives deep in the ocean and shoots three wave balls at a time at whoever swims too close.
 - **Wave rods** make **wave balls**: they fly straight through up to three enemies, splash everyone around each of them, and are just as
   fast under water. A wave rod is also part of the Sea Stone.

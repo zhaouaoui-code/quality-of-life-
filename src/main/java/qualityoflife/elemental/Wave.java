@@ -45,7 +45,7 @@ import qualityoflife.QualityOfLife;
 
 /**
  * A blaze of the deep sea. It floats in the water and shoots three wave balls at a time. Blazes can't stand water, and
- * this one can't do without. Unlike blazes, it makes no sound until someone hits it.
+ * this one can't do without. Unlike blazes, it does not hum.
  */
 public class Wave extends Monster {
 	public static final TagKey<Biome> SEAS = TagKey.create(Registries.BIOME, QualityOfLife.id("waves_live_in"));

@@ -214,15 +214,21 @@ public class Graze extends Monster {
 		private boolean done;
 
 		LeapGoal() {
-			setFlags(EnumSet.of(Flag.MOVE, Flag.JUMP, Flag.LOOK));
+			// Without the one for jumping, because it needs that to keep its head above water.
+			setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
 		}
 
 		@Override
 		public boolean canUse() {
 			LivingEntity target = getTarget();
-			return target != null && target.isAlive() && Graze.this.tickCount >= this.nextTime && onGround() && !isInWater()
+			return target != null && target.isAlive() && Graze.this.tickCount >= this.nextTime && canLeap()
 					&& distanceToSqr(target) <= REACH * REACH
 					&& (distanceToSqr(target) <= HEARING * HEARING || getSensing().hasLineOfSight(target));
+		}
+
+		/** Shallow water does not stop it. */
+		private boolean canLeap() {
+			return (onGround() || isInWater()) && !isUnderWater();
 		}
 
 		@Override
@@ -261,17 +267,17 @@ public class Graze extends Monster {
 			LivingEntity target = getTarget();
 
 			if (stance() == Stance.CROUCHING) {
-				if (target == null || !target.isAlive() || isInWater()) {
+				if (target == null || !target.isAlive() || isUnderWater()) {
 					this.done = true;
 					return;
 				}
 
 				getLookControl().setLookAt(target, 30.0F, 30.0F);
 
-				if (++this.crouchTicks >= CROUCH_TICKS && onGround()) {
+				if (++this.crouchTicks >= CROUCH_TICKS && canLeap()) {
 					leap(target);
 				}
-			} else if (++this.airTicks > 2 && (onGround() || isInWater() || this.airTicks > MOST_AIR_TICKS)) {
+			} else if (++this.airTicks > 2 && (onGround() || isUnderWater() || this.airTicks > MOST_AIR_TICKS)) {
 				this.done = true;
 
 				if (onGround() && level() instanceof ServerLevel level) {
@@ -348,7 +354,7 @@ public class Graze extends Monster {
 
 			getLookControl().setLookAt(target, 30.0F, 30.0F);
 
-			if (distanceToSqr(target) <= NEAR * NEAR && getSensing().hasLineOfSight(target)) {
+			if (!isInWater() && distanceToSqr(target) <= NEAR * NEAR && getSensing().hasLineOfSight(target)) {
 				getNavigation().stop();
 			} else if (Graze.this.tickCount >= this.nextTime) {
 				this.nextTime = Graze.this.tickCount + INTERVAL;

@@ -47,6 +47,8 @@ public class WaveBall extends Projectile {
 	private static final int LIFETIME = 60;
 	/** Someone it only just misses is hit as well. */
 	private static final double MARGIN = 0.3;
+	private static final double VISIBLE = 96.0;
+	private static final double NOT_IN_FACE = 3.5;
 	private static final DustParticleOptions WATER = new DustParticleOptions(0x4FD8E8, 1.3F);
 
 	private final Set<Entity> struck = new HashSet<>();
@@ -189,6 +191,12 @@ public class WaveBall extends Projectile {
 				level().addParticle(drop, spot.x, spot.y + 0.1, spot.z, 0.0, 0.0, 0.0);
 			}
 		}
+	}
+
+	/** As far as it flies, and not right in front of the eyes of whoever threw it. */
+	@Override
+	public boolean shouldRenderAtSqrDistance(double distance) {
+		return distance < VISIBLE * VISIBLE && (this.tickCount >= 2 || distance > NOT_IN_FACE * NOT_IN_FACE);
 	}
 
 	@Override

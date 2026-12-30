@@ -35,7 +35,7 @@ public class GrazeBall extends ThrowableItemProjectile {
 	/** How much of that ground does. */
 	private static final float CRACK_CHANCE = 0.3F;
 
-	/** Small plants that it shakes off. */
+	/** Small plants that it shakes off, if they stand on natural ground. */
 	public static final TagKey<Block> SHAKES_OFF = TagKey.create(Registries.BLOCK, QualityOfLife.id("graze_balls_shake_off"));
 
 	/** What natural ground turns into when it cracks. Grass grows back. Everything else stays as it is. */
@@ -99,8 +99,8 @@ public class GrazeBall extends ThrowableItemProjectile {
 				continue;
 			}
 
-			// Flowers, grass and mushrooms, but no crops, saplings, torches or rails.
-			if (level.getBlockState(pos.above()).is(SHAKES_OFF)) {
+			// Flowers, grass and mushrooms, but no crops, saplings, torches or rails, and nothing that decorates a floor.
+			if (level.getBlockState(pos.above()).is(SHAKES_OFF) && level.getBlockState(pos).is(Graze.GROUND)) {
 				level.destroyBlock(pos.above(), true, getOwner());
 			}
 

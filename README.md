@@ -178,11 +178,13 @@ ring, up to 5.5 blocks away.
 - Whoever stands on the ring takes 6 damage, like from the fangs of an evoker, and is thrown up. Jump over it to stay safe.
 - The ring goes up and down one block at a time. Walls and chasms stop it. No block is changed.
 - It drops 1 or 2 **graze rods**, more with Looting. One makes 4 **graze balls**.
-- A graze ball makes a small earthquake where it lands: 2.5 blocks wide, 4 damage. A few blocks of natural ground get cracks (grass
-  turns into dirt, stone into cobblestone) and some flowers and grass fall off. Everything that people build or plant stays.
+- A graze ball makes a small earthquake where it lands: up to 2.5 blocks away, 4 damage. A few blocks of the ground get cracks (grass
+  turns into dirt, stone into cobblestone) and some flowers and grass on soil fall off. Crafted blocks, crops, saplings, torches and
+  carpets stay, but a floor of plain stone gets cracks like natural ground.
 
-A **wave** is a blaze of the deep sea, with 20 health. It spawns in the dark at the bottom of deep oceans, and only attacks those
-who are in the water. It makes no sound until someone hits it. Out of the water it dries out.
+A **wave** is a blaze of the deep sea, with 20 health. It spawns in the dark at the bottom of deep oceans, and goes after those
+who are in the water, or who hit it first. It does not hum: you only hear it when it attacks or gets hurt. Out of the water it
+dries out.
 
 - It charges, and then shoots three wave balls one after the other.
 - It drops a **wave rod**, more with Looting. One makes 4 **wave balls**, or it goes into a Sea Stone.
