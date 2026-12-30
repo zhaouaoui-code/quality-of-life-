@@ -493,14 +493,18 @@ public class ThorsHammerTest {
 			helper.useBlock(PLACE, player);
 			helper.assertBlockPresent(Blocks.AIR, PLACE);
 			assertBack(helper, player, 3);
+			// With it in the hand nobody can break blocks in creative mode, like with a trident.
+			player.getInventory().setSelectedSlot(0);
 			put(helper, hammer(1), PLACE);
 			player.gameMode.destroyBlock(helper.absolutePos(PLACE));
+			helper.assertBlockPresent(Blocks.AIR, PLACE);
 			assertBack(helper, player, 3);
-			// This one has more charge than the one in the hand.
+			// This one has more charge than the other.
 			put(helper, hammer(2), PLACE);
 			player.gameMode.destroyBlock(helper.absolutePos(PLACE));
+			helper.assertBlockPresent(Blocks.AIR, PLACE);
 			List<ItemEntity> items = hammersOnTheGround(helper);
-			helper.assertTrue(items.size() == 1, "Another one should not be lost, but there are " + items.size() + " beside " + player.getMainHandItem().getComponentsPatch());
+			helper.assertTrue(items.size() == 1, "Another one should not be lost, but there are " + items.size() + " beside " + player.getInventory().getItem(3).getComponentsPatch());
 			helper.succeed();
 		});
 	}
