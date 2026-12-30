@@ -86,7 +86,10 @@ public class SurvivalTest implements FabricClientGameTest {
 	public void runTest(ClientGameTestContext context) {
 		String part = System.getenv("PLAYTHROUGH_PART");
 
-		if (part != null && !part.equals("survival")) {
+		// "reopen" only opens the world again and again, much more often than the whole evening does.
+		boolean isReopening = part != null && part.startsWith("reopen");
+
+		if (part != null && !part.equals("survival") && !isReopening) {
 			return;
 		}
 
@@ -105,20 +108,29 @@ public class SurvivalTest implements FabricClientGameTest {
 			context.getInput().resizeWindow(1280, 720);
 			context.waitTicks(5);
 			step("finding a forest", this::findForest);
-			step("meeting a saplinger", this::meetSaplinger);
+
+			if (!isReopening) {
+				step("meeting a saplinger", this::meetSaplinger);
+			}
+
 			step("growing trees in a forest", this::growTrees);
-			step("crafting a chipper", this::craftChipper);
-			step("chipping obsidian", this::chip);
-			step("crafting shuriken", this::craftShuriken);
-			step("crafting and filling a pouch", this::craftPouch);
+
+			if (!isReopening) {
+				step("crafting a chipper", this::craftChipper);
+				step("chipping obsidian", this::chip);
+				step("crafting shuriken", this::craftShuriken);
+				step("crafting and filling a pouch", this::craftPouch);
+			}
+
 			step("fighting zombies", this::fightZombies);
 			step("getting ready to leave", this::prepareToLeave);
 		}
 
-		for (int i = 1; i <= 4; i++) {
+		for (int i = 1; i <= (isReopening ? 25 : 4); i++) {
 			try (TestSingleplayerContext singleplayer = save.open()) {
 				this.world = singleplayer;
 				step("looking for the saplinger again", this::findSaplingerAgain);
+				step("leaving another saplinger", this::leaveSaplinger);
 			}
 		}
 
@@ -647,8 +659,13 @@ public class SurvivalTest implements FabricClientGameTest {
 		}
 
 		check(onServer(level -> near(level, ObsidianShuriken.class).size() == 1 && near(level, ObsidianShuriken.class).getFirst().isStuck()), "No shuriken stuck in the wall");
+		server(level -> player().getMainHandItem().set(Obsidian.POUCH_SHURIKEN, 9));
+		leaveSaplinger();
+	}
+
+	/** Right before the world is closed, so that it is saved as new as it can be. */
+	private void leaveSaplinger() {
 		server(level -> {
-			player().getMainHandItem().set(Obsidian.POUCH_SHURIKEN, 9);
 			near(level, Saplinger.class).forEach(Entity::discard);
 			this.isLeaving = true;
 			Saplinger saplinger = spawn(level, Saplingers.TYPES.get(SaplingerType.BIRCH), Vec3.atBottomCenterOf(this.camp.north(4)));
