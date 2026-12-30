@@ -5,18 +5,15 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.Predicate;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import com.mojang.datafixers.util.Pair;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
@@ -36,15 +33,15 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import qualityoflife.elemental.Earthquake;
+import qualityoflife.elemental.ElementalHome;
 import qualityoflife.elemental.Elementals;
 import qualityoflife.elemental.Graze;
 import qualityoflife.elemental.GrazeBall;
@@ -97,9 +94,8 @@ public class ElementalPlaythroughTest extends Playthrough {
 			}
 
 			if (part == null || part.equals("wild elementals")) {
-				step("grazes in a dark forest", () -> waitInForest(Biomes.DARK_FOREST, false));
-				step("grazes in a pale garden", () -> waitInForest(Biomes.PALE_GARDEN, true));
-				step("waves in the deep sea", this::waitInSea);
+				step("grazes in a mansion", this::waitAtMansion);
+				step("waves at a monument", this::waitAtMonument);
 			}
 		}
 
@@ -528,80 +524,106 @@ public class ElementalPlaythroughTest extends Playthrough {
 
 	// In a normal world
 
-	private BlockPos find(ResourceKey<Biome> biome, int y) {
-		BlockPos found = onServer(level -> {
-			Pair<BlockPos, Holder<Biome>> pair = level.findClosestBiome3d(holder -> holder.is(biome), new BlockPos(0, y, 0), 8000, 32, 64);
-			return pair == null ? null : pair.getFirst();
+	/** Goes to the nearest one, and stays above it, out of everyone's reach. */
+	private BoundingBox visit(ElementalHome home) {
+		BlockPos start = onServer(level -> level.findNearestMapStructure(home.structures, BlockPos.ZERO, 200, false));
+		check(start != null, "No " + home + " in this world");
+		goTo(Level.OVERWORLD, start.getX() + 0.5, 150.0, start.getZ() + 0.5);
+		BoundingBox box = onServer(level -> {
+			BlockPos inside = null;
+
+			for (int y = level.getMaxY(); y > level.getMinY() && inside == null; y--) {
+				BlockPos pos = start.atY(y);
+				inside = home.contains(level.structureManager(), pos) ? pos : null;
+			}
+
+			check(inside != null, "The " + home + " is not at " + start);
+			return level.structureManager().getStructureAt(inside, level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getOrThrow(home.structures)).getBoundingBox();
 		});
-		check(found != null, "No " + biome.identifier() + " in this world");
-		return found;
+		BlockPos middle = box.getCenter();
+		System.out.println("PLAYTHROUGH measured: the " + home + " is at " + box + " in " + onServer(level -> level.getBiome(middle).unwrapKey().map(key -> key.identifier().getPath()).orElse("?")));
+		server(level -> {
+			player().setGameMode(GameType.CREATIVE);
+			player().getAbilities().flying = true;
+			player().onUpdateAbilities();
+			player().teleportTo(middle.getX() + 0.5, box.maxY() + 26.0, middle.getZ() + 0.5);
+		});
+		context.waitTicks(20);
+		return box;
 	}
 
-	/** Waits and counts all that appear by themselves around a player who does nothing. */
-	private <T extends Mob> Map<UUID, T> wait(Class<T> type, Predicate<T> right, int most, int enough) {
+	/** Counts all that appear by themselves around a player who does nothing. Ours have to be at home. */
+	private <T extends Mob> List<T> wait(Class<T> type, BoundingBox home, int ticks) {
 		Map<UUID, T> found = new HashMap<>();
-		Map<String, Integer> others = new HashMap<>();
+		Map<String, Integer> inside = new HashMap<>();
 		java.util.Set<UUID> seen = new java.util.HashSet<>();
-		int ticks = 0;
+		int[] first = {-1};
+		int[] most = {0};
+		server(level -> level.getEntitiesOfClass(Mob.class, AABB.of(home).inflate(128.0), mob -> mob instanceof net.minecraft.world.entity.monster.Enemy).forEach(Entity::discard));
 
-		while (ticks < most && onServer(level -> found.values().stream().filter(mob -> mob.isAlive() && right.test(mob)).count()) < enough) {
-			context.waitTicks(20);
-			ticks += 20;
-			server(level -> here().getEntitiesOfClass(Mob.class, new AABB(player().blockPosition()).inflate(128.0)).forEach(mob -> {
-				if (type.isInstance(mob)) {
-					found.put(mob.getUUID(), type.cast(mob));
-				}
+		for (int i = 0; i < ticks; i += 10) {
+			context.waitTicks(10);
+			int tick = i;
+			server(level -> {
+				level.getEntitiesOfClass(Mob.class, AABB.of(home).inflate(100.0), mob -> mob instanceof net.minecraft.world.entity.monster.Enemy && seen.add(mob.getUUID())).forEach(mob -> {
+					if (home.isInside(mob.blockPosition())) {
+						inside.merge(BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).getPath(), 1, Integer::sum);
+					}
 
-				if (mob instanceof net.minecraft.world.entity.monster.Enemy && seen.add(mob.getUUID())) {
-					others.merge(BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).getPath(), 1, Integer::sum);
-				}
-			}));
+					if (type.isInstance(mob)) {
+						check(AABB.of(home).inflate(4.0).contains(mob.position()), "One appeared far away from home: " + mob.position());
+						found.put(mob.getUUID(), type.cast(mob));
+						first[0] = first[0] < 0 ? tick : first[0];
+					}
+				});
+				most[0] = Math.max(most[0], (int) found.values().stream().filter(Entity::isAlive).count());
+			});
 		}
 
-		System.out.println("PLAYTHROUGH measured: after " + ticks + " ticks " + found.size() + " " + type.getSimpleName() + ", all monsters: " + others);
-		return found;
+		System.out.println("PLAYTHROUGH measured: in " + ticks + " ticks " + found.size() + " " + type.getSimpleName() + ", the first after " + first[0] + ", up to " + most[0] + " at a time; monsters inside: " + inside);
+		check(!found.isEmpty(), "None appeared");
+		return found.values().stream().filter(Entity::isAlive).toList();
 	}
 
-	private void waitInForest(ResourceKey<Biome> biome, boolean pale) {
+	private void waitAtMansion() {
 		command("time set midnight");
 		command("weather clear");
-		BlockPos forest = find(biome, 80);
-		goTo(Level.OVERWORLD, forest.getX() + 0.5, 130.0, forest.getZ() + 0.5);
-		int top = onServer(level -> here().getHeight(Heightmap.Types.MOTION_BLOCKING, forest.getX(), forest.getZ()));
-		// Above the trees, out of their reach.
+		BoundingBox mansion = visit(ElementalHome.MANSION);
+		photograph("mansion");
+		List<Graze> grazes = wait(Graze.class, mansion, 2400);
+		grazes.forEach(graze -> check(onServer(level -> graze.isPale() == level.getBiome(graze.blockPosition()).is(Graze.PALE_FORESTS)) || graze.isPale(), "Wrong colors"));
+		check(!grazes.isEmpty(), "All of them are gone again");
+		photographWild(grazes.getFirst(), "wild-graze-dark");
+
+		// The same mansion, but in a pale garden.
+		command("time set midnight");
 		server(level -> {
+			for (int x = mansion.minX() - 16; x <= mansion.maxX() + 16; x += 16) {
+				for (int z = mansion.minZ() - 16; z <= mansion.maxZ() + 16; z += 16) {
+					level.getServer().getCommands().performPrefixedCommand(level.getServer().createCommandSourceStack().withSuppressedOutput(),
+							"fillbiome %d %d %d %d %d %d pale_garden".formatted(x, mansion.minY() - 8, z, x + 15, mansion.minY() + 80, z + 15));
+				}
+			}
+
+			check(level.getBiome(mansion.getCenter()).is(Biomes.PALE_GARDEN), "The forest did not change");
+			player().removeAllEffects();
 			player().setGameMode(GameType.CREATIVE);
 			player().getAbilities().flying = true;
 			player().onUpdateAbilities();
-			player().teleportTo(forest.getX() + 0.5, top + 12.0, forest.getZ() + 0.5);
+			player().teleportTo(mansion.getCenter().getX() + 0.5, mansion.maxY() + 26.0, mansion.getCenter().getZ() + 0.5);
 		});
-		Map<UUID, Graze> found = wait(Graze.class, graze -> graze.isPale() == pale, 5000, 2);
-		check(!found.isEmpty(), "No graze appeared");
-		server(level -> {
-			for (Graze graze : found.values()) {
-				boolean here = here().getBiome(graze.blockPosition()).is(Graze.PALE_FORESTS);
-				check(graze.isPale() == pale || graze.isPale() == here, "A graze with the wrong colors");
-			}
-		});
-		List<Graze> right = found.values().stream().filter(graze -> graze.isPale() == pale && graze.isAlive()).toList();
-		check(!right.isEmpty(), "None with the colors of this forest");
-		photographWild(right.getFirst(), pale ? "wild-graze-pale" : "wild-graze-dark");
+		List<Graze> pale = wait(Graze.class, mansion, 1600);
+		check(!pale.isEmpty() && pale.stream().allMatch(Graze::isPale), "Not all of them are pale");
+		photographWild(pale.getFirst(), "wild-graze-pale");
 	}
 
-	private void waitInSea() {
+	private void waitAtMonument() {
 		command("time set noon");
-		BlockPos sea = find(Biomes.DEEP_OCEAN, 62);
-		goTo(Level.OVERWORLD, sea.getX() + 0.5, 66.0, sea.getZ() + 0.5);
-		server(level -> {
-			player().setGameMode(GameType.CREATIVE);
-			player().getAbilities().flying = true;
-			player().onUpdateAbilities();
-			player().teleportTo(sea.getX() + 0.5, 64.0, sea.getZ() + 0.5);
-		});
-		Map<UUID, Wave> found = wait(Wave.class, wave -> true, 9000, 1);
-		check(!found.isEmpty(), "No wave appeared");
-		found.values().forEach(wave -> check(onServer(level -> !wave.isAlive() || wave.isInWater()), "A wave out of the water"));
-		photographWild(found.values().iterator().next(), "wild-wave");
+		BoundingBox monument = visit(ElementalHome.MONUMENT);
+		List<Wave> waves = wait(Wave.class, monument, 2400);
+		waves.forEach(wave -> check(onServer(level -> wave.isInWater()), "A wave out of the water"));
+		check(!waves.isEmpty(), "All of them are gone again");
+		photographWild(waves.getFirst(), "wild-wave");
 	}
 
 	/** Takes a picture of one that appeared by itself, from the most open side. */

@@ -4,16 +4,15 @@ import java.util.EnumSet;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.tags.FluidTags;
-import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.Difficulty;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
@@ -37,23 +36,19 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.ServerLevelAccessor;
-import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.Vec3;
 
-import qualityoflife.QualityOfLife;
 
 /**
- * A blaze of the deep sea. It floats in the water and shoots three wave balls at a time. Blazes can't stand water, and
+ * A blaze of the ocean monuments. It floats in the water and shoots three wave balls at a time. Blazes can't stand water, and
  * this one can't do without. Unlike blazes, it does not hum.
  */
 public class Wave extends Monster {
-	public static final TagKey<Biome> SEAS = TagKey.create(Registries.BIOME, QualityOfLife.id("waves_live_in"));
-
-	/** They stay this far below the surface of the sea, where it is dark in the daytime, too. */
-	private static final int MIN_DEPTH = 10;
-	/** Only one in this many tries succeeds. Drowned, which are as common otherwise, have 40. */
-	private static final int RARITY = 60;
+	/** Below the open sky, only one in this many tries succeeds. */
+	private static final int OUTSIDE_RARITY = 20;
+	/** And everywhere, only one in this many. */
+	private static final int RARITY = 2;
 	/** How long it can do without water, in ticks. */
 	private static final int DRY_TICKS = 40;
 	private static final int DRY_INTERVAL = 10;
@@ -84,8 +79,9 @@ public class Wave extends Monster {
 			return false;
 		}
 
-		return EntitySpawnReason.isSpawner(reason)
-				|| pos.getY() <= level.getSeaLevel() - MIN_DEPTH && random.nextInt(RARITY) == 0 && isDarkEnoughToSpawn(level, pos, random);
+		// As guardians do: in the open water around the monument there are fewer than inside.
+		return level.getDifficulty() != Difficulty.PEACEFUL && (EntitySpawnReason.isSpawner(reason)
+				|| (random.nextInt(OUTSIDE_RARITY) == 0 || !level.canSeeSkyFromBelowWater(pos)) && random.nextInt(RARITY) == 0);
 	}
 
 	@Override

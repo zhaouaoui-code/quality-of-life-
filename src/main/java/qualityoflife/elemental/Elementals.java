@@ -2,8 +2,6 @@ package qualityoflife.elemental;
 
 import java.util.function.Function;
 
-import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
-import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.minecraft.core.Registry;
@@ -18,6 +16,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.SpawnPlacementTypes;
 import net.minecraft.world.entity.SpawnPlacements;
+import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.SpawnEggItem;
@@ -25,7 +24,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 
 import qualityoflife.QualityOfLife;
 
-/** The two missing siblings of blazes and breezes: the graze of the forests and the wave of the seas. */
+/** The two missing siblings of blazes and breezes: the graze of the mansions and the wave of the monuments. */
 public final class Elementals {
 	public static final SoundEvent GRAZE_AMBIENT = registerSound("entity.graze.ambient");
 	public static final SoundEvent GRAZE_HURT = registerSound("entity.graze.hurt");
@@ -65,21 +64,14 @@ public final class Elementals {
 	public static final Item GRAZE_SPAWN_EGG = registerItem("graze_spawn_egg", SpawnEggItem::new, new Item.Properties().spawnEgg(GRAZE));
 	public static final Item WAVE_SPAWN_EGG = registerItem("wave_spawn_egg", SpawnEggItem::new, new Item.Properties().spawnEgg(WAVE));
 
-	/** Zombies have 95 in these forests, and endermen 10. */
-	private static final int GRAZE_WEIGHT = 40;
-	/** The same as drowned. */
-	private static final int WAVE_WEIGHT = 5;
-
 	private Elementals() {
 	}
 
 	public static void initialize() {
 		FabricDefaultAttributeRegistry.register(GRAZE, Graze.createAttributes());
 		FabricDefaultAttributeRegistry.register(WAVE, Wave.createAttributes());
-		SpawnPlacements.register(GRAZE, SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Graze::checkSpawnRules);
+		SpawnPlacements.register(GRAZE, SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules);
 		SpawnPlacements.register(WAVE, SpawnPlacementTypes.IN_WATER, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Wave::checkSpawnRules);
-		BiomeModifications.addSpawn(BiomeSelectors.tag(Graze.FORESTS), MobCategory.MONSTER, GRAZE, GRAZE_WEIGHT, 1, 2);
-		BiomeModifications.addSpawn(BiomeSelectors.tag(Wave.SEAS), MobCategory.MONSTER, WAVE, WAVE_WEIGHT, 1, 1);
 
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.INGREDIENTS).register(tab -> {
 			tab.accept(GRAZE_ROD);

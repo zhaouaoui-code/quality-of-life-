@@ -17,13 +17,18 @@ import com.google.gson.JsonParser;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ProblemReporter;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
@@ -31,6 +36,7 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.wolf.Wolf;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.projectile.Projectile;
@@ -39,12 +45,24 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.StructureManager;
+import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.BuiltinStructures;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructurePiece;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.level.levelgen.structure.pieces.PiecesContainer;
+import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
+import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.AABB;
@@ -180,32 +198,70 @@ public class ElementalTest {
 
 	// Where they live
 
-	private static boolean spawnsIn(GameTestHelper helper, ResourceKey<Biome> biome, EntityType<?> type) {
+	private static boolean spawnsAt(GameTestHelper helper, BlockPos pos, EntityType<?> type) {
 		ServerLevel level = helper.getLevel();
-		setBiome(helper, biome);
-		BlockPos spot = helper.absolutePos(new BlockPos(3, 3, 3));
-		helper.assertTrue(level.getBiome(spot).is(biome), "The test has the wrong biome");
-		return level.getChunkSource().getGenerator().getMobsAt(level, level.structureManager(), MobCategory.MONSTER, spot)
+		return level.getChunkSource().getGenerator().getMobsAt(level, level.structureManager(), MobCategory.MONSTER, helper.absolutePos(pos))
 				.unwrap().stream().anyMatch(spawner -> spawner.value().type() == type);
 	}
 
+	/** Nowhere in the normal world, not even in dark forests and deep oceans. */
 	@GameTest(environment = QualityOfLifeTests.ALONE)
-	public void theyLiveWhereTheyShould(GameTestHelper helper) {
-		for (ResourceKey<Biome> biome : List.of(Biomes.DARK_FOREST, Biomes.PALE_GARDEN)) {
-			helper.assertTrue(spawnsIn(helper, biome, Elementals.GRAZE), "No grazes in " + biome.identifier());
-			helper.assertTrue(!spawnsIn(helper, biome, Elementals.WAVE), "Waves in " + biome.identifier());
-		}
+	public void theyLiveNowhereElse(GameTestHelper helper) {
+		BlockPos spot = new BlockPos(3, 3, 3);
 
-		for (ResourceKey<Biome> biome : List.of(Biomes.DEEP_OCEAN, Biomes.DEEP_COLD_OCEAN, Biomes.DEEP_FROZEN_OCEAN, Biomes.DEEP_LUKEWARM_OCEAN)) {
-			helper.assertTrue(spawnsIn(helper, biome, Elementals.WAVE), "No waves in " + biome.identifier());
-			helper.assertTrue(!spawnsIn(helper, biome, Elementals.GRAZE), "Grazes in " + biome.identifier());
-		}
-
-		for (ResourceKey<Biome> biome : List.of(Biomes.FOREST, Biomes.PLAINS, Biomes.OCEAN, Biomes.RIVER, Biomes.NETHER_WASTES, Biomes.THE_END, Biomes.DEEP_DARK)) {
-			helper.assertTrue(!spawnsIn(helper, biome, Elementals.GRAZE) && !spawnsIn(helper, biome, Elementals.WAVE), "They live in " + biome.identifier());
+		for (ResourceKey<Biome> biome : List.of(Biomes.DARK_FOREST, Biomes.PALE_GARDEN, Biomes.DEEP_OCEAN, Biomes.OCEAN, Biomes.PLAINS, Biomes.NETHER_WASTES, Biomes.THE_END)) {
+			setBiome(helper, biome);
+			helper.assertTrue(helper.getLevel().getBiome(helper.absolutePos(spot)).is(biome), "The test has the wrong biome");
+			helper.assertTrue(!spawnsAt(helper, spot, Elementals.GRAZE) && !spawnsAt(helper, spot, Elementals.WAVE), "They live in " + biome.identifier());
 		}
 
 		setBiome(helper, Biomes.PLAINS);
+		helper.succeed();
+	}
+
+	/** Tells the world that such a structure stands here, without building it. */
+	private static void pretend(GameTestHelper helper, ResourceKey<Structure> key, boolean stands) {
+		ServerLevel level = helper.getLevel();
+		Structure structure = level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getOrThrow(key).value();
+		BlockPos from = helper.absolutePos(new BlockPos(1, 1, 1));
+		BlockPos to = helper.absolutePos(new BlockPos(6, 6, 6));
+		StructurePiece piece = new StructurePiece(StructurePieceType.WOODLAND_MANSION_PIECE, 0, BoundingBox.fromCorners(from, to)) {
+			@Override
+			protected void addAdditionalSaveData(StructurePieceSerializationContext context, CompoundTag tag) {
+			}
+
+			@Override
+			public void postProcess(WorldGenLevel world, StructureManager structures, ChunkGenerator generator, RandomSource random, BoundingBox box, ChunkPos chunk, BlockPos pos) {
+			}
+		};
+		ChunkPos home = ChunkPos.containing(from);
+		level.getChunkAt(from).setStartForStructure(structure, stands ? new StructureStart(structure, home, 0, new PiecesContainer(List.of(piece))) : StructureStart.INVALID_START);
+
+		if (stands) {
+			ChunkPos.rangeClosed(home, ChunkPos.containing(to)).forEach(chunk -> level.getChunk(chunk.x(), chunk.z()).addReferenceForStructure(structure, home.pack()));
+		} else {
+			ChunkPos.rangeClosed(home, ChunkPos.containing(to)).forEach(chunk -> level.getChunk(chunk.x(), chunk.z()).setAllReferences(Map.of()));
+		}
+	}
+
+	@GameTest(environment = QualityOfLifeTests.ALONE)
+	public void theyLiveInMansionsAndMonuments(GameTestHelper helper) {
+		BlockPos inside = new BlockPos(3, 3, 3);
+		BlockPos outside = new BlockPos(3, 7, 3);
+
+		for (ResourceKey<Structure> key : List.of(BuiltinStructures.WOODLAND_MANSION, BuiltinStructures.OCEAN_MONUMENT, BuiltinStructures.STRONGHOLD)) {
+			pretend(helper, key, true);
+			boolean grazes = spawnsAt(helper, inside, Elementals.GRAZE);
+			boolean waves = spawnsAt(helper, inside, Elementals.WAVE);
+			boolean others = spawnsAt(helper, inside, key == BuiltinStructures.OCEAN_MONUMENT ? EntityTypes.GUARDIAN : EntityTypes.ZOMBIE);
+			boolean anyOutside = spawnsAt(helper, outside, Elementals.GRAZE) || spawnsAt(helper, outside, Elementals.WAVE);
+			pretend(helper, key, false);
+			helper.assertTrue(grazes == (key == BuiltinStructures.WOODLAND_MANSION), "Grazes in " + key.identifier() + ": " + grazes);
+			helper.assertTrue(waves == (key == BuiltinStructures.OCEAN_MONUMENT), "Waves in " + key.identifier() + ": " + waves);
+			helper.assertTrue(others, "The other monsters are gone from " + key.identifier());
+			helper.assertTrue(!anyOutside, "They live around " + key.identifier());
+		}
+
 		helper.succeed();
 	}
 
@@ -365,6 +421,27 @@ public class ElementalTest {
 		helper.startSequence().thenIdle(30).thenExecute(() -> {
 			List<String> safe = victims.entrySet().stream().filter(victim -> lost(victim.getKey()) == 0.0F).map(Map.Entry::getValue).toList();
 			helper.assertTrue(safe.isEmpty(), "Nothing happens on " + safe);
+		}).thenSucceed();
+	}
+
+	/** As in a mansion. It still gets to its enemy, and does not hit its head. */
+	@GameTest(maxTicks = 300)
+	public void grazeJumpsLowerBelowACeiling(GameTestHelper helper) {
+		floor(helper, Blocks.DARK_OAK_PLANKS);
+		BlockPos.betweenClosed(0, 5, 0, 7, 5, 7).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.DARK_OAK_PLANKS));
+		Mob victim = dummy(helper, EntityTypes.VILLAGER, new Vec3(3.5, 2.0, 6.5));
+		Graze graze = put(helper, Elementals.GRAZE, new Vec3(3.5, 2.0, 1.5));
+		graze.setTarget(victim);
+		double ground = graze.getY();
+		double[] highest = {0.0};
+		boolean[] hitHead = {false};
+		helper.onEachTick(() -> {
+			highest[0] = Math.max(highest[0], graze.getY() - ground);
+			hitHead[0] |= graze.verticalCollision && !graze.onGround();
+		});
+		helper.startSequence().thenWaitUntil(() -> helper.assertTrue(lost(victim) > 0.0F, "It does not get there")).thenExecute(() -> {
+			System.out.println("ELEMENTAL below a ceiling 3 blocks high a graze jumped " + highest[0] + " high");
+			helper.assertTrue(highest[0] > 0.8 && highest[0] < 1.21 && !hitHead[0], "It jumped " + highest[0] + " high");
 		}).thenSucceed();
 	}
 
@@ -761,6 +838,33 @@ public class ElementalTest {
 			helper.assertTrue(goldfish ? made.isEmpty() : made.is(Metallurgy.SEA_STONE), "With " + input.getItem(7) + " it made " + made);
 		}
 
+		helper.succeed();
+	}
+
+	// Cave spiders
+
+	/** No poison on any difficulty, but a bite of 3 instead of 2. */
+	@GameTest(environment = QualityOfLifeTests.ALONE)
+	public void caveSpidersOnlyBite(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		Difficulty before = level.getDifficulty();
+
+		for (Difficulty difficulty : List.of(Difficulty.NORMAL, Difficulty.HARD)) {
+			level.getServer().setDifficulty(difficulty, true);
+			Mob spider = dummy(helper, EntityTypes.CAVE_SPIDER, new Vec3(3.5, 2.0, 3.5));
+			Mob victim = dummy(helper, EntityTypes.PIG, new Vec3(4.5, 2.0, 3.5));
+			boolean bit = spider.doHurtTarget(level, victim);
+			boolean poisoned = victim.hasEffect(MobEffects.POISON);
+			float lost = lost(victim);
+			spider.discard();
+			victim.discard();
+			level.getServer().setDifficulty(before, true);
+			helper.assertTrue(bit && !poisoned && lost == 3.0F, "On " + difficulty + " it bit: " + bit + ", poisoned: " + poisoned + ", and did " + lost);
+		}
+
+		Mob spider = dummy(helper, EntityTypes.SPIDER, new Vec3(3.5, 2.0, 3.5));
+		helper.assertTrue(spider.getAttributeValue(Attributes.ATTACK_DAMAGE) == 2.0, "Other spiders changed: " + spider.getAttributeValue(Attributes.ATTACK_DAMAGE));
+		spider.discard();
 		helper.succeed();
 	}
 }

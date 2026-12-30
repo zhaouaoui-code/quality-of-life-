@@ -2,7 +2,6 @@ package qualityoflife.elemental;
 
 import java.util.EnumSet;
 
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
@@ -13,7 +12,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -32,10 +30,8 @@ import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -46,13 +42,12 @@ import qualityoflife.QualityOfLife;
 
 /**
  * What a blaze is to fire and a breeze to wind, this is to the forest floor. It jumps at its enemies, and where it lands
- * the ground shakes in a ring around it. Its moss and wood are those of the forest it comes from.
+ * the ground shakes in a ring around it. Its moss and wood are those of the forest around
+ * its mansion.
  */
 public class Graze extends Monster {
 	/** Forests in which all moss is pale. */
 	public static final TagKey<Biome> PALE_FORESTS = TagKey.create(Registries.BIOME, QualityOfLife.id("pale_grazes_live_in"));
-	public static final TagKey<Biome> FORESTS = TagKey.create(Registries.BIOME, QualityOfLife.id("grazes_live_in"));
-	public static final TagKey<Block> GROUND = TagKey.create(Registries.BLOCK, QualityOfLife.id("grazes_spawn_on"));
 
 	/** What it is doing. */
 	public enum Stance {
@@ -77,16 +72,6 @@ public class Graze extends Monster {
 				.add(Attributes.MOVEMENT_SPEED, 0.27)
 				.add(Attributes.STEP_HEIGHT, 1.0)
 				.add(Attributes.FOLLOW_RANGE, 24.0);
-	}
-
-	/** They come out where it is dark on the ground of the forest, but not in the caves below. */
-	public static boolean checkSpawnRules(EntityType<Graze> type, ServerLevelAccessor level, EntitySpawnReason reason, BlockPos pos, RandomSource random) {
-		if (EntitySpawnReason.isSpawner(reason)) {
-			return checkMonsterSpawnRules(type, level, reason, pos, random);
-		}
-
-		return level.getBlockState(pos.below()).is(GROUND) && level.getBrightness(LightLayer.SKY, pos) > 0
-				&& checkMonsterSpawnRules(type, level, reason, pos, random);
 	}
 
 	@Override
@@ -200,8 +185,10 @@ public class Graze extends Monster {
 		private static final int MAX_REST = 60;
 		/** It never flies longer, but it can get stuck in something. */
 		private static final int MOST_AIR_TICKS = 60;
-		/** Blocks per tick. That gets it about three and a half blocks up. */
+		/** Blocks per tick. That gets it almost four blocks up. */
 		private static final double JUMP = 0.78;
+		/** Below a low ceiling it jumps less high, but at least like this. */
+		private static final double LOW_JUMP = 0.42;
 		/** The ring starts beside its enemy, and not below. */
 		private static final double SHORT_BY = 1.3;
 		private static final double GRAVITY = 0.08;
@@ -289,20 +276,44 @@ public class Graze extends Monster {
 		private void leap(LivingEntity target) {
 			Vec3 way = target.position().subtract(position());
 			double distance = Mth.clamp(way.horizontalDistance() - SHORT_BY, 0.0, REACH);
-			Vec3 forward = distance == 0.0 ? Vec3.ZERO : way.multiply(1.0, 0.0, 1.0).normalize().scale(distance / flightLength(way.y));
+			double jump = jumpBelowCeiling();
+			Vec3 forward = distance == 0.0 ? Vec3.ZERO : way.multiply(1.0, 0.0, 1.0).normalize().scale(distance / flightLength(jump, way.y));
 			setStance(Stance.LEAPING);
 			setYRot((float) (Mth.atan2(way.z, way.x) * Mth.RAD_TO_DEG) - 90.0F);
 			// On the ground it would lose half of its speed right away.
 			setOnGround(false);
-			setDeltaMovement(forward.x, JUMP, forward.z);
+			setDeltaMovement(forward.x, jump, forward.z);
 			Graze.this.needsSync = true;
 			playSound(Elementals.GRAZE_LEAP, 1.2F, 0.9F + 0.2F * getRandom().nextFloat());
 		}
 
-		/** How far it flies for each block per tick that it starts with, if it comes down this much higher or lower. */
-		private static double flightLength(double up) {
+		/** The strongest jump that does not end at the ceiling. */
+		private double jumpBelowCeiling() {
+			double jump = JUMP;
+
+			while (jump > LOW_JUMP && !level().noCollision(Graze.this, getBoundingBox().expandTowards(0.0, height(jump), 0.0))) {
+				jump -= 0.06;
+			}
+
+			return Math.max(jump, LOW_JUMP);
+		}
+
+		/** How high such a jump gets. */
+		private static double height(double speed) {
 			double y = 0.0;
-			double speed = JUMP;
+
+			while (speed > 0.0) {
+				y += speed;
+				speed = (speed - GRAVITY) * DRAG;
+			}
+
+			return y;
+		}
+
+		/** How far it flies for each block per tick that it starts with, if it comes down this much higher or lower. */
+		private static double flightLength(double jump, double up) {
+			double y = 0.0;
+			double speed = jump;
 			double length = 0.0;
 			double forward = 1.0;
 

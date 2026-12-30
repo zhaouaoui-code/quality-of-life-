@@ -170,9 +170,9 @@ and run away when they are hurt. Their eyes shine in the dark, and each gives of
 
 The two missing siblings of blazes and breezes.
 
-A **graze** is a tree stump with a face, with moss and wood floating around it. It spawns in the dark on the ground of dark
-forests and pale gardens and looks like its forest: dark oak with green moss and a mushroom, or pale oak with pale moss and an
-eyeblossom. It has 30 health. It crouches, jumps about 3.5 blocks high at its enemy, and where it lands the ground jumps up in a
+A **graze** is a tree stump with a face, with moss and wood floating around it. It only spawns in **woodland mansions**, in the
+dark, and looks like the forest around its mansion: dark oak with green moss and a mushroom, or pale oak with pale moss and an
+eyeblossom. It has 30 health. It crouches, jumps almost 4 blocks high at its enemy, or lower below a ceiling, and where it lands the ground jumps up in a
 ring, up to 5.5 blocks away.
 
 - Whoever stands on the ring takes 6 damage, like from the fangs of an evoker, and is thrown up. Jump over it to stay safe.
@@ -182,7 +182,7 @@ ring, up to 5.5 blocks away.
   turns into dirt, stone into cobblestone) and some flowers and grass on soil fall off. Crafted blocks, crops, saplings, torches and
   carpets stay, but a floor of plain stone gets cracks like natural ground.
 
-A **wave** is a blaze of the deep sea, with 20 health. It spawns in the dark at the bottom of deep oceans, and goes after those
+A **wave** is an underwater blaze, with 20 health. It only spawns in and around **ocean monuments**, like guardians, and goes after those
 who are in the water, or who hit it first. It does not hum: you only hear it when it attacks or gets hurt. Out of the water it
 dries out.
 
@@ -191,9 +191,13 @@ dries out.
 - A wave ball flies through up to 3 enemies. Each takes 6 damage, and each time it bursts and does 3 damage to everyone else within
   2.5 blocks. It is just as fast under water as in the air, and does not sink there. It flies straight and follows nobody.
 
-Neither ball hurts whoever threw it, their pets or their team. Data packs can change where they live with the biome tags
-`quality_of_life:grazes_live_in`, `pale_grazes_live_in` and `waves_live_in`, the ground of grazes with the block tag
-`grazes_spawn_on`, and what graze balls shake off with `graze_balls_shake_off`.
+Neither ball hurts whoever threw it, their pets or their team. Data packs can change where they live with the structure tags
+`quality_of_life:grazes_live_in` and `waves_live_in`, where grazes are pale with the biome tag `pale_grazes_live_in`, and what graze
+balls shake off with the block tags `graze_balls_shake_off` and `graze_ball_soil`.
+
+### Cave spiders
+
+Cave spiders no longer poison you. Their bite hurts a little more instead: 3 damage on Normal difficulty, where it was 2.
 
 ### Obsidian Chipper and Shuriken
 

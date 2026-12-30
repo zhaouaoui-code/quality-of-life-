@@ -71,13 +71,17 @@ They drop up to 2 of their material: copper, iron and gold ones drop raw ore, an
 
 There is a blaze and a breeze, so here are their two missing siblings.
 
-- The **graze** lives in dark forests and pale gardens, and its wood and moss match the forest it is from. It jumps at you, and
+- The **graze** lives in woodland mansions, and its wood and moss match the forest around it, dark or pale. It jumps at you, and
   where it lands **the ground shakes in a ring around it** and throws you into the air. Jump over the ring!
 - **Graze rods** make **graze balls**: throw one for a small earthquake. It leaves only a few cracks in
   natural ground, and crafted blocks and crops stay whole.
-- The **wave** lives deep in the ocean and shoots three wave balls at a time at whoever swims too close.
+- The **wave** lives at ocean monuments and shoots three wave balls at a time at whoever swims too close.
 - **Wave rods** make **wave balls**: they fly straight through up to three enemies, splash everyone around each of them, and are just as
   fast under water. A wave rod is also part of the Sea Stone.
+
+### Cave spiders
+
+Cave spiders don't poison you any more. Their bite just hurts a little more.
 
 ### Obsidian shuriken
 
@@ -173,11 +177,12 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 
 ## Changelog for 1.6.0
 
-- Added the graze, a mossy sibling of the blaze and the breeze that lives in dark forests and pale gardens and matches its forest. It jumps, and the ground shakes in a ring where it lands.
+- Added the graze, a mossy sibling of the blaze and the breeze that lives in woodland mansions and matches the forest around it. It jumps, and the ground shakes in a ring where it lands.
 - Added graze rods and graze balls, which make small earthquakes.
-- Added the wave, an underwater blaze of the deep oceans that shoots three balls at a time.
+- Added the wave, an underwater blaze that lives at ocean monuments and shoots three balls at a time.
 - Added wave rods and wave balls, which pierce up to three enemies, splash everyone around them and keep their full speed under water.
 - The Sea Stone now needs a wave rod instead of a goldfish. Goldfish still boost the sea armor when you eat them.
+- Cave spiders no longer poison you, but their bite does 3 damage instead of 2.
 
 ## Changelog for 1.5.2
 

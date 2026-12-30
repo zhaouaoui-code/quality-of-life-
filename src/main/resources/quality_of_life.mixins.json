@@ -3,7 +3,9 @@
 	"package": "qualityoflife.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"mixins": [
+		"CaveSpiderMixin",
 		"ChargedWeaponMixin",
+		"ChunkGeneratorMixin",
 		"CreeperMixin",
 		"EntityMixin",
 		"FireBlockMixin",
