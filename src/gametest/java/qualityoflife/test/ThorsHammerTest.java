@@ -907,6 +907,34 @@ public class ThorsHammerTest {
 				}).thenSucceed();
 	}
 
+	/** Lightning gets to the coil long before it gets to the hammer, and both should have their charge in the end. */
+	@GameTest(maxTicks = 80)
+	public void coilWaitsForLightningOnItsWay(GameTestHelper helper) {
+		ground(helper);
+		put(helper, ROD, 0, 1, 2);
+
+		for (int x = 1; x <= 6; x++) {
+			put(helper, Lightning.COPPER_WIRE, x, 1, 2);
+		}
+
+		for (int z = 3; z <= 5; z++) {
+			put(helper, Lightning.COPPER_WIRE, 6, 1, z);
+		}
+
+		for (int x = 5; x >= 1; x--) {
+			put(helper, Lightning.COPPER_WIRE, x, 1, 5);
+		}
+
+		put(helper, Lightning.TESLA_COIL, 1, 1, 1);
+		put(helper, hammer(0), new BlockPos(0, 1, 5));
+		strike(helper, new BlockPos(0, 1, 2));
+		helper.runAfterDelay(60, () -> {
+			assertSlams(helper, new BlockPos(0, 1, 5), 2);
+			helper.assertBlockProperty(new BlockPos(1, 1, 1), TeslaCoilBlock.LIT, true);
+			helper.succeed();
+		});
+	}
+
 	/** Like all other weapons. */
 	@GameTest(maxTicks = 40)
 	public void enchantedHammerHoldsNoLightning(GameTestHelper helper) {

@@ -19,6 +19,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptio
 import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
 import net.fabricmc.fabric.api.entity.FakePlayer;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
@@ -36,7 +37,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.SimpleMenuProvider;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
@@ -178,6 +178,7 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		step("being stunned in the air", this::beStunnedInAir);
 		step("what being stunned looks like", this::filmBeingStunned);
 		step("mobs on an electrified floor", this::walkMobsOverFloor);
+		step("a mob that stays on an electrified floor", this::walkMobToDeath);
 		step("building the machine", this::buildMachine);
 		step("throwing the ball at the rod", this::throwBallAtRod);
 		step("the charged coil", this::filmCoil);
@@ -979,16 +980,30 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		context.waitTicks(2);
 		float[] health = {20.0F};
 		int[] frozen = {0};
+		double[] last = {0.0};
+		double[] slowest = {1.0};
+		// For how long nothing should have held the player back. It takes a moment to get going.
+		int[] free = {0};
 		context.getInput().holdKey(options -> options.keyUp);
 		film("walking-over-floor", 65, 1, level -> {
 			health[0] = Math.min(health[0], player().getHealth());
-			frozen[0] += ShockEffect.isShocked(player()) ? 1 : 0;
-			check(!player().hasEffect(MobEffects.SLOWNESS), "The floor slows down");
+			double z = Minecraft.getInstance().player.getZ();
+			boolean isFrozen = ShockEffect.isShocked(player());
+			frozen[0] += isFrozen ? 1 : 0;
+			free[0] = isFrozen ? 0 : free[0] + 1;
+
+			if (free[0] > 12) {
+				slowest[0] = Math.min(slowest[0], z - last[0]);
+			}
+
+			last[0] = z;
 			return false;
 		});
 		context.getInput().releaseKey(options -> options.keyUp);
 		double z = onServer(level -> player().getZ());
-		System.out.println("PLAYTHROUGH measured: walked to z=" + z + ", was frozen for " + frozen[0] + " ticks and had " + health[0] + " health at worst");
+		System.out.println("PLAYTHROUGH measured: walked to z=" + z + ", was frozen for " + frozen[0] + " ticks and had " + health[0] + " health at worst. Without being frozen it was never slower than " + slowest[0] + " blocks in a tick");
+		// Nobody walks faster than 0.216 blocks in a tick.
+		check(slowest[0] > 0.2, "The hits slow down to " + slowest[0]);
 		check(z > 8.0, "The player only got to z=" + z);
 		check(health[0] < 20.0F && health[0] > 8.0F, "The floor left " + health[0] + " health");
 
@@ -1041,6 +1056,43 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 			check(health[0] < 20.0F, "The floor did not hurt the mob");
 			check(farthest[0] > 2.0, "It only got to x=" + farthest[0]);
 		}
+	}
+
+	/** Close up, with its health above its head: it walks up and down on the floor until that kills it. */
+	private void walkMobToDeath() {
+		arena();
+		command("fill -3 " + (FLOOR - 1) + " 1 2 " + (FLOOR - 1) + " 6 copper_block");
+		fly(0.0, FLOOR + 0.9, -0.6, 18.0F);
+		server(level -> {
+			spawn(level, EntityTypes.HUSK, new Vec3(-4.0, FLOOR, 3.0), -90.0F).setCustomNameVisible(true);
+			ElectrifiedFloor.power(level, List.of(new BlockPos(0, FLOOR - 1, 3)), 1000);
+		});
+		context.waitTicks(5);
+		int[] frozen = {0};
+		boolean[] back = {false};
+		double[] moved = {0.0};
+		Vec3[] place = {null};
+		film("damage-on-floor", 300, 1, level -> {
+			List<Zombie> zombies = all(level, Zombie.class);
+
+			// Until it has fallen over.
+			if (zombies.isEmpty()) {
+				return true;
+			}
+
+			Zombie zombie = zombies.getFirst();
+			boolean isFrozen = zombie.isAlive() && ShockEffect.isShocked(zombie);
+			back[0] = back[0] ? zombie.getX() > -1.8 : zombie.getX() > 1.3;
+			zombie.getNavigation().moveTo(back[0] ? -2.5 : 2.0, FLOOR, 3.0, 1.0);
+			zombie.setCustomName(Component.literal("%.1f / 20".formatted(zombie.getHealth()) + (isFrozen ? "  FROZEN" : "")).withStyle(isFrozen ? ChatFormatting.AQUA : ChatFormatting.WHITE));
+			frozen[0] += isFrozen ? 1 : 0;
+			place[0] = isFrozen ? place[0] == null ? zombie.position() : place[0] : null;
+			moved[0] = isFrozen ? Math.max(moved[0], place[0].distanceTo(zombie.position())) : moved[0];
+			return false;
+		});
+		System.out.println("PLAYTHROUGH measured: a mob that stayed on the floor was frozen for " + frozen[0] + " ticks and moved " + moved[0] + " blocks meanwhile");
+		check(onServer(level -> all(level, Zombie.class).isEmpty()), "It survived");
+		check(moved[0] < 0.1, "It moved " + moved[0] + " blocks while it was frozen");
 	}
 
 	// The hammer
@@ -1253,8 +1305,10 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		photographWithHud("hammer-charged-at-coil");
 		check(slams() == ThorsHammerItem.MOST_SLAMS, "It has " + slams() + " slams");
 		check(!blockAt(coil).getValue(TeslaCoilBlock.LIT), "The coil should be empty");
+		server(level -> LightningNetwork.strike(level, coil));
 		clickOn(Vec3.atCenterOf(coil));
 		photographWithHud("hammer-is-full");
+		check(blockAt(coil).getValue(TeslaCoilBlock.LIT), "A full hammer took more");
 	}
 
 	/** From the battery through wires into the coil, and from there into a hammer that stands on the ground. */

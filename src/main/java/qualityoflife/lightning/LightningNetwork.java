@@ -118,6 +118,10 @@ public final class LightningNetwork {
 		this.pulses.add(new Pulse(start.immutable()));
 	}
 
+	private boolean awaitsLightning(BlockPos pos) {
+		return this.pulses.stream().anyMatch(pulse -> pulse.targets.contains(pos));
+	}
+
 	/** Whether lightning is still on its way somewhere. */
 	public static boolean isRunning() {
 		return NETWORKS.values().stream().anyMatch(network -> !network.pulses.isEmpty());
@@ -280,7 +284,8 @@ public final class LightningNetwork {
 
 		while (search.isRunning() && charged < most) {
 			for (BlockPos pos : search.advance()) {
-				if (charged < most && isLoaded(this.level, pos) && charger.test(pos)) {
+				// What is about to be struck gets its charge for nothing.
+				if (charged < most && isLoaded(this.level, pos) && !awaitsLightning(pos) && charger.test(pos)) {
 					charged++;
 
 					for (BlockPos way = search.cameFrom.get(pos); !way.equals(start); way = search.cameFrom.get(way)) {
@@ -365,6 +370,8 @@ public final class LightningNetwork {
 	private final class Pulse {
 		private final Search search;
 		private final int blocksPerTick;
+		/** Everything it will have reached in the end. */
+		private final Set<BlockPos> targets;
 		private int age;
 
 		Pulse(BlockPos start) {
@@ -376,6 +383,7 @@ public final class LightningNetwork {
 				length++;
 			}
 
+			this.targets = way.cameFrom.keySet();
 			this.search = new Search(level, start, Set.of());
 			this.blocksPerTick = Mth.positiveCeilDiv(length, MAX_TRAVEL_TICKS);
 		}

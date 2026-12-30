@@ -1271,6 +1271,28 @@ public class LightningTest {
 		});
 	}
 
+	/** The battery gets its strike first, and looks for coils before the same strike has reached the coil. */
+	@GameTest(maxTicks = 120)
+	public void batteryWaitsForLightningOnItsWay(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		put(helper, ROD, 0, 1, 3);
+
+		for (int x = 1; x <= 6; x++) {
+			put(helper, Lightning.COPPER_WIRE, x, 1, 3);
+		}
+
+		put(helper, Lightning.BATTERY, 1, 1, 4);
+		put(helper, Lightning.TESLA_COIL, 7, 1, 3);
+		helper.startSequence().thenIdle(2)
+				.thenWaitUntil(() -> helper.assertTrue(helper.getLevel().getGameTime() % 40 == 35, "Not yet"))
+				.thenExecute(() -> strike(helper, 0, 1, 3))
+				.thenIdle(45)
+				.thenExecute(() -> {
+					helper.assertTrue(isLit(helper, 7, 1, 3), "The coil should be charged");
+					helper.assertTrue(battery(helper, 1, 1, 4).getCharge() == BatteryBlockEntity.STRIKE, "The battery has " + battery(helper, 1, 1, 4).getCharge());
+				}).thenSucceed();
+	}
+
 	@GameTest(maxTicks = 140)
 	public void leverSwitchesCoil(GameTestHelper helper) {
 		ground(helper, Blocks.STONE);
