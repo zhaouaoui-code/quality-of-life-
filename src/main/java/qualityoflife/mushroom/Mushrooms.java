@@ -57,7 +57,7 @@ public final class Mushrooms {
 	}
 
 	public static void initialize() {
-		PlayerBlockBreakEvents.BEFORE.register(Mushrooms::beforeBreak);
+		QualityOfLife.registerLast(PlayerBlockBreakEvents.BEFORE, Mushrooms::beforeBreak);
 
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.INGREDIENTS).register(tab -> SPORES.values().forEach(tab::accept));
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.COMBAT).register(tab -> {

@@ -154,6 +154,12 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 
 - The ground slam of Thor's Hammer is a real smash now: you lift the hammer over your head, and the lightning comes when it hits the ground.
 - The ground slam deals 5 hearts to everyone within 5 blocks, no matter how far away they are.
+- Fixed: the extra hearts of aether armor were empty after every time you left the game and came back.
+- Fixed: a giant spruce from a red spore ball could turn planks, bricks and even chests in the ground beside it into dirt.
+- Fixed: warped spore balls moved players who were riding a mob.
+- Fixed: water stopped at the roots of a brown spore ball instead of washing them away.
+- Mods that protect land can now stop others from picking up villagers and turning mushrooms into mushlings there.
+- Less lag from red spore balls, above all in caves, from saplingers that have no room to grow, from full mushling pens, and from Tesla Coils that are out of view.
 
 ## Changelog for 1.4.1
 

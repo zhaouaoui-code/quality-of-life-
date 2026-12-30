@@ -115,9 +115,8 @@ public enum SaplingerType {
 
 		for (int i = 0; i < ATTEMPTS; i++) {
 			PlantShape shape = new PlantShape(room, new SplittableRandom(level.getRandom().nextLong()));
-			this.artist.accept(shape);
 
-			if (shape.finish(!isInNether()) && (biggest == null || shape.parts().size() > biggest.parts().size())) {
+			if (shape.draw(this.artist, !isInNether()) && (biggest == null || shape.parts().size() > biggest.parts().size())) {
 				biggest = shape;
 
 				if (shape.isWhole()) {

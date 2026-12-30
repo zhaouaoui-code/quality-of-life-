@@ -99,7 +99,7 @@ Craft spores with one other item, then throw the ball.
 | Brown | Apple | Roots cover the ground and slow anything that walks through them |
 
 - Warped balls never move players, bosses or near-bosses (ender dragon, wither, warden, elder guardian,
-  ravager and breeze). Other mods can add to the `quality_of_life:warp_immune` entity tag.
+  ravager and breeze), and no mob that a player rides. Other mods can add to the `quality_of_life:warp_immune` entity tag.
 - Red balls grow plants on dirt, grass, sand, gravel, clay, stone, cobblestone, netherrack, end stone and
   other natural ground. Built floors such as planks and bricks are left alone. Data packs can change the
   list with the `quality_of_life:red_spores_grow_on` block tag.
@@ -193,7 +193,7 @@ Lightning that hits a lightning rod runs through copper wire, one block per tick
 - **Battery:** a hopper with 4 gold and 4 copper ingots around it. Each strike adds 7 Minecraft days of power, up to 14.
   Right-click turns it on and off. It powers the copper floor it is wired to and only runs down while it does.
 - Batteries and tesla coils lose their charge when they are broken, so they can't be carried around with it.
-- **Electrified floor:** up to 6×6 blocks of unoxidised copper (block, cut, chiseled or grate, waxed too). Every second it hurts everyone
+- **Electrified floor:** up to 6×6 blocks of unoxidised copper (block, cut, chiseled or grate, waxed too). Every other second it hurts everyone
   on it by 2 and slows them. A strike without a battery lasts 30 seconds. The list is the `quality_of_life:electrifiable` block tag.
 - **Lever:** between two wires, it lets lightning through only while it is on.
 - **Resistor:** a copper wire, redstone and a gold nugget in any order. Electricity runs straight through it, and redstone comes in from

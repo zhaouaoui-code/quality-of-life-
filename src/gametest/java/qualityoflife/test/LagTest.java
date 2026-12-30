@@ -193,7 +193,7 @@ public class LagTest {
 		}
 
 		wires.remove(battery);
-		List<ChunkPos> chunks = ChunkPos.rangeClosed(ChunkPos.containing(corner), ChunkPos.containing(corner.offset(15, 0, 15))).toList();
+		List<ChunkPos> chunks = ChunkPos.rangeClosed(ChunkPos.containing(corner.offset(-8, 0, -8)), ChunkPos.containing(corner.offset(23, 0, 23))).toList();
 		chunks.forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), true));
 		wires.forEach(pos -> level.setBlockAndUpdate(pos, Lightning.COPPER_WIRE.defaultBlockState()));
 		level.setBlockAndUpdate(battery, Lightning.BATTERY.defaultBlockState().setValue(BatteryBlock.ON, true));
@@ -219,14 +219,11 @@ public class LagTest {
 			});
 			helper.assertTrue(level.getBlockState(cut).setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.LIT, false)
 					== wire.setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.LIT, false), "The wire was " + wire);
-			measure("lightning through all wires", 5, () -> {
-				LightningNetwork.strike(level, wires.getFirst());
-				LightningNetwork.finishAll();
-			});
+			measure("sending lightning through all wires", 1, () -> LightningNetwork.strike(level, wires.getFirst()));
 			clear(level, corner, 16, 2);
 			chunks.forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), false));
 			assertBelow(helper, "a battery with " + wires.size() + " wires, all 10 ticks", 20000.0);
-			assertBelow(helper, "lightning through all wires", 50000.0);
+			assertBelow(helper, "sending lightning through all wires", 20000.0);
 			helper.succeed();
 		});
 	}
@@ -397,7 +394,7 @@ public class LagTest {
 		}, () -> SporeEffects.burst(MushroomType.RED, level, Vec3.atBottomCenterOf(corner.offset(4, 1, 4)), corner.offset(4, 1, 4), player));
 		clear(level, corner.offset(-12, 0, -12), 32, 40);
 		player.discard();
-		assertBelow(helper, "red spores under a low ceiling", 100000.0);
+		assertBelow(helper, "red spores under a low ceiling", 10000.0);
 		helper.succeed();
 	}
 

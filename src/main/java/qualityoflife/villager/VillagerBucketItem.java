@@ -46,7 +46,7 @@ public class VillagerBucketItem extends Item {
 	}
 
 	public static void initialize() {
-		UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> pickUp(player, level, hand, entity));
+		QualityOfLife.registerLast(UseEntityCallback.EVENT, (player, level, hand, entity, hit) -> pickUp(player, level, hand, entity));
 	}
 
 	private static InteractionResult pickUp(Player player, Level level, InteractionHand hand, Entity entity) {

@@ -21,6 +21,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -34,6 +35,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SnowLayerBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -76,6 +79,36 @@ public final class GrowingPlant {
 	}
 
 	private record Scheduled(Growth growth, int tick) {
+	}
+
+	/** What 16 blocks in each direction were like. Copying them all at once is much faster than one after the other. */
+	private record SectionCopy(SectionPos pos, LevelChunkSection section, boolean wasEmpty, PalettedContainer<BlockState> before) {
+		private static SectionCopy of(ServerLevel level, SectionPos pos) {
+			LevelChunkSection section = level.getChunk(pos.x(), pos.z()).getSection(level.getSectionIndexFromSectionY(pos.y()));
+			return new SectionCopy(pos, section, section.hasOnlyAir(), section.getStates().copy());
+		}
+
+		/** Adds everything between these two places that is different now. */
+		private void findChanges(BlockPos low, BlockPos high, List<Growth> changes) {
+			if (this.wasEmpty && this.section.hasOnlyAir()) {
+				return;
+			}
+
+			BlockPos from = BlockPos.max(low, this.pos.origin());
+			BlockPos to = BlockPos.min(high, this.pos.origin().offset(15, 15, 15));
+
+			for (BlockPos pos : BlockPos.betweenClosed(from, to)) {
+				int x = SectionPos.sectionRelative(pos.getX());
+				int y = SectionPos.sectionRelative(pos.getY());
+				int z = SectionPos.sectionRelative(pos.getZ());
+				BlockState old = this.before.get(x, y, z);
+				BlockState now = this.section.getBlockState(x, y, z);
+
+				if (old != now) {
+					changes.add(new Growth(pos.immutable(), old, now));
+				}
+			}
+		}
 	}
 
 	private final ServerLevel level;
@@ -133,25 +166,11 @@ public final class GrowingPlant {
 		BlockPos low = new BlockPos(base.getX() - REACH, Math.max(base.getY() - 4, level.getMinY()), base.getZ() - REACH);
 		BlockPos high = new BlockPos(base.getX() + REACH, Math.min(base.getY() + HEIGHT, level.getMaxY()), base.getZ() + REACH);
 		AABB area = AABB.encapsulatingFullBlocks(low, high);
-		List<BlockState> before = new ArrayList<>();
-
-		for (BlockPos pos : BlockPos.betweenClosed(low, high)) {
-			before.add(level.getBlockState(pos));
-		}
-
+		List<SectionCopy> before = sectionsBetween(SectionPos.of(low), SectionPos.of(high)).map(pos -> SectionCopy.of(level, pos)).toList();
 		Set<ItemEntity> items = new HashSet<>(level.getEntitiesOfClass(ItemEntity.class, area));
 		boolean grown = generator.getAsBoolean();
 		List<Growth> changes = new ArrayList<>();
-		int index = 0;
-
-		for (BlockPos pos : BlockPos.betweenClosed(low, high)) {
-			BlockState old = before.get(index++);
-			BlockState now = level.getBlockState(pos);
-
-			if (old != now) {
-				changes.add(new Growth(pos.immutable(), old, now));
-			}
-		}
+		before.forEach(section -> section.findChanges(low, high, changes));
 
 		for (Growth change : changes) {
 			level.setBlock(change.pos, change.before, RESTORE_FLAGS);
@@ -164,6 +183,10 @@ public final class GrowingPlant {
 		}
 
 		return grown && !changes.isEmpty() ? changes : null;
+	}
+
+	private static Stream<SectionPos> sectionsBetween(SectionPos low, SectionPos high) {
+		return SectionPos.betweenClosedStream(low.x(), low.y(), low.z(), high.x(), high.y(), high.z());
 	}
 
 	/** Grows the plan over a few seconds. */

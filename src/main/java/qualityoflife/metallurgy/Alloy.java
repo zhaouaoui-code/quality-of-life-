@@ -64,7 +64,8 @@ public enum Alloy implements StringRepresentable, TooltipProvider {
 
 		@Override
 		protected void apply(LivingEntity wearer, boolean active) {
-			setModifier(wearer, Attributes.MAX_HEALTH, BONUS, active);
+			// Saved with the player, because without it the extra hearts would be cut off when the player is loaded.
+			setModifier(wearer, Attributes.MAX_HEALTH, BONUS, active, true);
 
 			// The extra hearts go away with the armor.
 			if (!active && wearer.getHealth() > wearer.getMaxHealth()) {
@@ -151,16 +152,22 @@ public enum Alloy implements StringRepresentable, TooltipProvider {
 	}
 
 	private static void setModifier(LivingEntity wearer, Holder<Attribute> attribute, AttributeModifier modifier, boolean active) {
+		setModifier(wearer, attribute, modifier, active, false);
+	}
+
+	private static void setModifier(LivingEntity wearer, Holder<Attribute> attribute, AttributeModifier modifier, boolean active, boolean saved) {
 		AttributeInstance instance = wearer.getAttribute(attribute);
 
 		if (instance == null || active == instance.hasModifier(modifier.id())) {
 			return;
 		}
 
-		if (active) {
-			instance.addTransientModifier(modifier);
-		} else {
+		if (!active) {
 			instance.removeModifier(modifier.id());
+		} else if (saved) {
+			instance.addPermanentModifier(modifier);
+		} else {
+			instance.addTransientModifier(modifier);
 		}
 	}
 

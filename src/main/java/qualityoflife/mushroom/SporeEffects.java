@@ -12,6 +12,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
@@ -54,6 +55,8 @@ public final class SporeEffects {
 	private static final int TREE_COUNT = 2;
 	private static final int TREE_ATTEMPTS = 12;
 	private static final int ROOT_RADIUS = 2;
+	/** How many blocks above its foot even the lowest tree needs. */
+	private static final int LOWEST_TREE = 4;
 
 	private static final List<TreeGrower> TREES = List.of(
 			TreeGrower.OAK, TreeGrower.BIRCH, TreeGrower.SPRUCE, TreeGrower.ACACIA);
@@ -115,7 +118,7 @@ public final class SporeEffects {
 		level.sendParticles(ParticleTypes.REVERSE_PORTAL, center.x, center.y + 0.5, center.z, 60, 1.0, 0.5, 1.0, 0.1);
 		AABB area = AABB.ofSize(center, WARP_REACH * 2, WARP_REACH * 2, WARP_REACH * 2);
 
-		for (Mob target : level.getEntitiesOfClass(Mob.class, area, mob -> mob.isAlive() && !mob.getType().builtInRegistryHolder().is(WARP_IMMUNE))) {
+		for (Mob target : level.getEntitiesOfClass(Mob.class, area, mob -> canWarp(mob))) {
 			Vec3 away = target.position().subtract(thrower == null ? center : thrower.position()).multiply(1.0, 0.0, 1.0);
 
 			if (away.lengthSqr() < 1.0E-4) {
@@ -125,6 +128,11 @@ public final class SporeEffects {
 			target.stopRiding();
 			warpBack(level, target, away.normalize());
 		}
+	}
+
+	/** Whoever carries a player stays, because the player would be moved along. */
+	private static boolean canWarp(Mob mob) {
+		return mob.isAlive() && mob.countPlayerPassengers() == 0 && !mob.getType().builtInRegistryHolder().is(WARP_IMMUNE);
 	}
 
 	private static void warpBack(ServerLevel level, Mob target, Vec3 direction) {
@@ -175,7 +183,7 @@ public final class SporeEffects {
 		for (int i = 0; i < TREE_ATTEMPTS && trees < TREE_COUNT; i++) {
 			BlockPos pos = randomGround(level, center, random, thrower);
 
-			if (pos != null && growTree(level, pos, random)) {
+			if (pos != null && growTree(level, pos, random, thrower)) {
 				trees++;
 			}
 		}
@@ -198,13 +206,16 @@ public final class SporeEffects {
 		}
 	}
 
-	private static boolean growTree(ServerLevel level, BlockPos pos, RandomSource random) {
-		// Leave room around anything alive, so nobody ends up inside a trunk.
-		if (!level.getEntitiesOfClass(LivingEntity.class, new AABB(pos).inflate(1.0)).isEmpty()) {
+	private static boolean growTree(ServerLevel level, BlockPos pos, RandomSource random, @Nullable Entity thrower) {
+		// Leave room around anything alive, so nobody ends up inside a trunk. The ground turns to dirt, so nothing may be hidden in it.
+		if (!level.getEntitiesOfClass(LivingEntity.class, new AABB(pos).inflate(1.0)).isEmpty()
+				|| level.getBlockState(pos.below()).hasBlockEntity() || !hasRoomForTrunk(level, pos)) {
 			return false;
 		}
 
-		BlockState before = level.getBlockState(pos);
+		// The game makes a giant spruce if the same plant is on four blocks, and all four turn to dirt. So where they
+		// are not all natural ground, it is told about a sapling, and finds only one block of that.
+		BlockState before = hasWideGround(level, pos, thrower) ? level.getBlockState(pos) : Blocks.SPRUCE_SAPLING.defaultBlockState();
 		TreeGrower tree = TREES.get(random.nextInt(TREES.size()));
 		// Anyone in the way of the trunk or branches gets time to move before they appear.
 		List<GrowingPlant.Growth> plan = GrowingPlant.plan(level, pos,
@@ -216,6 +227,27 @@ public final class SporeEffects {
 
 		GrowingPlant.growNow(level, pos, plan);
 		return true;
+	}
+
+	/** Whether the lowest tree of the game would fit. Trying to grow one takes much longer than looking first. */
+	private static boolean hasRoomForTrunk(ServerLevel level, BlockPos pos) {
+		for (int up = 1; up <= LOWEST_TREE; up++) {
+			BlockState state = level.getBlockState(pos.above(up));
+
+			if (!GrowingPlant.canReplace(state) && !state.is(BlockTags.LOGS)) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	/** Whether there is natural ground on all sides, too, that the thrower may change. */
+	private static boolean hasWideGround(ServerLevel level, BlockPos pos, @Nullable Entity thrower) {
+		return BlockPos.betweenClosedStream(pos.offset(-1, -1, -1), pos.offset(1, -1, 1)).allMatch(ground -> {
+			BlockState state = level.getBlockState(ground);
+			return state.is(RED_SPORES_GROW_ON) && !state.hasBlockEntity() && mayChange(level, ground, thrower);
+		});
 	}
 
 	private static boolean growWildPlant(ServerLevel level, BlockPos pos, RandomSource random) {

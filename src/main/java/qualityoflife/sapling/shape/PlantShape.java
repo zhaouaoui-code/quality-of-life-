@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Queue;
+import java.util.function.Consumer;
 import java.util.random.RandomGenerator;
 
 /**
@@ -33,7 +34,6 @@ public final class PlantShape {
 	private final Room room;
 	private final RandomGenerator random;
 	private final Map<Cell, PlantPart> parts = new LinkedHashMap<>();
-	private boolean blocked;
 	private int branches;
 	private int lost;
 
@@ -72,7 +72,25 @@ public final class PlantShape {
 		if (this.room.isFree(cell)) {
 			this.parts.put(cell, part);
 		} else {
-			this.blocked = true;
+			throw new NoRoomException();
+		}
+	}
+
+	/** Lets someone draw a plant. Returns false if it doesn't fit, at once if that already is so for its trunk. */
+	public boolean draw(Consumer<PlantShape> artist, boolean leavesNeedLogs) {
+		try {
+			artist.accept(this);
+		} catch (NoRoomException e) {
+			return false;
+		}
+
+		return finish(leavesNeedLogs);
+	}
+
+	/** Ends the drawing. It has no stack trace, because making one takes long. */
+	private static final class NoRoomException extends RuntimeException {
+		NoRoomException() {
+			super(null, null, false, false);
 		}
 	}
 
@@ -185,12 +203,12 @@ public final class PlantShape {
 
 	/** Whether every branch had all the room it wanted. */
 	public boolean isWhole() {
-		return !this.blocked && this.lost == 0;
+		return this.lost == 0;
 	}
 
 	/** Takes out leaves that would decay, and vines and moss with nothing to hold on to. Returns false if the plant doesn't fit. */
-	public boolean finish(boolean leavesNeedLogs) {
-		if (this.blocked || this.branches > 0 && this.lost > MOST_LOST * this.branches) {
+	private boolean finish(boolean leavesNeedLogs) {
+		if (this.branches > 0 && this.lost > MOST_LOST * this.branches) {
 			return false;
 		}
 
