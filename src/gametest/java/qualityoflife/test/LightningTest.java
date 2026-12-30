@@ -40,6 +40,9 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
@@ -1575,34 +1578,97 @@ public class LightningTest {
 	@GameTest
 	public void everyBlowUsesOneStrike(GameTestHelper helper) {
 		ground(helper, Blocks.STONE);
-		Mob husk = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new BlockPos(4, 1, 4));
 
 		for (Item weapon : List.of(Items.GOLDEN_SWORD, Items.IRON_AXE)) {
 			ServerPlayer player = fighter(helper, weapon, 3);
 
 			for (int left = 2; left >= 0; left--) {
-				heal(husk);
-				husk.removeEffect(Lightning.SHOCKED);
+				Mob husk = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new BlockPos(4, 1, 4));
 				player.attack(husk);
 				helper.assertTrue(husk.hasEffect(Lightning.SHOCKED), "The " + weapon + " should stun with " + (left + 1) + " strikes left");
 				// It can't be hurt again so fast.
 				player.attack(husk);
 				helper.assertTrue(strikes(player.getMainHandItem()) == left, strikes(player.getMainHandItem()) + " strikes left on the " + weapon + " instead of " + left);
+				husk.discard();
 			}
 
 			helper.assertFalse(player.getMainHandItem().has(Lightning.CHARGE), "The charge should be gone");
-			heal(husk);
-			husk.removeEffect(Lightning.SHOCKED);
+			Mob husk = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new BlockPos(4, 1, 4));
 			player.attack(husk);
-			helper.assertFalse(husk.hasEffect(Lightning.SHOCKED), "Without a charge it should be a weapon like any other");
+			helper.assertTrue(husk.getHealth() < husk.getMaxHealth() && !husk.hasEffect(Lightning.SHOCKED), "Without a charge it should be a weapon like any other");
+			husk.discard();
 		}
 
 		// One that kills counts too.
 		ServerPlayer player = fighter(helper, Items.IRON_SWORD, 5);
-		heal(husk);
+		Mob husk = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new BlockPos(4, 1, 4));
 		husk.setHealth(0.01F);
 		player.attack(husk);
 		helper.assertTrue(!husk.isAlive() && strikes(player.getMainHandItem()) == 4, strikes(player.getMainHandItem()) + " strikes left after killing");
+		helper.succeed();
+	}
+
+	/** Or a mob could never do anything against a charged weapon. */
+	@GameTest(maxTicks = 160)
+	public void mobsRecoverFromStuns(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		ServerPlayer attacker = fighter(helper, Items.NETHERITE_SWORD, 5);
+		Mob husk = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new BlockPos(4, 1, 4));
+		Runnable hit = () -> {
+			heal(husk);
+			attacker.attack(husk);
+			helper.assertTrue(husk.getHealth() < husk.getMaxHealth(), "The blow should hurt");
+		};
+		helper.startSequence().thenIdle(2)
+				.thenExecute(() -> {
+					hit.run();
+					helper.assertTrue(husk.hasEffect(Lightning.SHOCKED) && strikes(attacker.getMainHandItem()) == 4, "It should be stunned");
+				}).thenIdle(15)
+				.thenExecute(() -> {
+					hit.run();
+					helper.assertTrue(husk.getEffect(Lightning.SHOCKED).getDuration() < 20, "The stun should not start over");
+				}).thenIdle(20)
+				.thenExecute(() -> {
+					hit.run();
+					helper.assertFalse(ShockEffect.isShocked(husk), "It should not be stunned again so soon");
+					helper.assertTrue(strikes(attacker.getMainHandItem()) == 4, "That should not use up strikes");
+				}).thenIdle(60)
+				.thenExecute(() -> {
+					hit.run();
+					helper.assertTrue(ShockEffect.isShocked(husk) && strikes(attacker.getMainHandItem()) == 3, "It should be stunned again after a while");
+				}).thenSucceed();
+	}
+
+	@GameTest
+	public void enchantedWeaponsHoldNoLightning(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		BlockPos coil = new BlockPos(3, 1, 3);
+		put(helper, Lightning.TESLA_COIL, 3, 1, 3);
+		strike(helper, 3, 1, 3);
+		Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+		var unbreaking = helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.UNBREAKING);
+
+		for (Item item : CHARGEABLE) {
+			ItemStack weapon = new ItemStack(item);
+			weapon.enchant(unbreaking, 1);
+			player.setItemInHand(InteractionHand.MAIN_HAND, weapon);
+			helper.useBlock(coil, player);
+			helper.assertFalse(weapon.has(Lightning.CHARGE) || ChargedWeapons.charge(weapon), "An enchanted " + item + " got a charge");
+			helper.assertTrue(isLit(helper, 3, 1, 3), "An enchanted " + item + " used up the coil");
+		}
+
+		// Nor does it help to charge it first.
+		ServerPlayer fighter = fighter(helper, Items.IRON_SWORD, 5);
+		ItemStack sword = fighter.getMainHandItem();
+		sword.enchant(unbreaking, 1);
+		Mob husk = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new BlockPos(5, 1, 5));
+		fighter.attack(husk);
+		helper.assertTrue(husk.getHealth() < husk.getMaxHealth() && !husk.hasEffect(Lightning.SHOCKED), "An enchanted sword should only hurt");
+		helper.assertTrue(ChargedWeapons.chargeOf(sword) == null && strikes(sword) == 5, "Its lightning should sleep");
+		EnchantmentHelper.setEnchantments(sword, ItemEnchantments.EMPTY);
+		heal(husk);
+		fighter.attack(husk);
+		helper.assertTrue(husk.hasEffect(Lightning.SHOCKED) && strikes(sword) == 4, "Without the enchantment its lightning should be back");
 		helper.succeed();
 	}
 

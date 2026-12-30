@@ -517,7 +517,7 @@ public class GremlinPlaythroughTest implements FabricClientGameTest {
 				inside.kinds.forEach((type, count) -> all.kinds.merge(type, count, Integer::sum));
 				System.out.println("PLAYTHROUGH measured: " + home + " " + part + " of 60 tries " + some.count + " worked, " + inside.count + " inside, each took " + time[0] / 60000 + " microseconds: " + inside.kinds);
 
-				if (some.count > 5 && i == 1 || i == 2) {
+				if (some.count > 5 && all.count >= 30 && i == 1 || i == 2) {
 					photographOne(home.favorite, GremlinSpawner::spawnInStructure, "home-" + home.name().toLowerCase(java.util.Locale.ROOT));
 					i = 3;
 				}

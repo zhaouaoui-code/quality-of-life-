@@ -80,7 +80,8 @@ Catch lightning with a lightning rod and lead it through your base.
 
 - **Copper Wire** (3 copper nuggets in a row) carries lightning, and lights up as it races past.
 - **Tesla Coil** (a diamond, 3 iron ingots and 3 copper blocks) catches a strike. Right-click it with a netherite, iron, copper or
-  gold sword, axe or spear to charge the weapon. Its hits stun mobs and other players for 1.5 seconds, and a blue meter shows how many are left.
+  gold sword, axe or spear to charge the weapon. Its hits stun mobs and other players for 1.5 seconds, but not again within
+  the next 3 seconds, and a blue meter shows how many are left. Enchanted weapons can't be charged.
 - **Battery** (a hopper, 4 gold and 4 copper ingots) stores up to two strikes, each good for 7 days of power. Turn it on and off
   with a right-click.
 - **Electrified floors:** wire up to 6×6 blocks of unoxidised copper, and they shock and slow whoever walks on them.
@@ -141,6 +142,8 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 ## Changelog for 1.3.0
 
 - Added ore gremlins, twelve little creatures made of ore that live in caves, around geodes and in the Nether, glow a little and drop their ore. Many have a favorite place, such as ancient cities for diamond ones.
+- Enchanted weapons can't be charged with lightning any more. If you enchant a charged weapon, its lightning sleeps until the enchantments are gone.
+- After a stun, mobs can't be stunned again for 3 seconds, just like players. Before, a charged weapon could keep a mob stunned until it was dead.
 
 ## Changelog for 1.2.1
 

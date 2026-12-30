@@ -23,7 +23,7 @@ import org.joml.Matrix4fc;
 import org.jspecify.annotations.Nullable;
 
 import qualityoflife.QualityOfLife;
-import qualityoflife.lightning.Lightning;
+import qualityoflife.lightning.ChargedWeapons;
 
 /**
  * Lets lightning crawl over a charged weapon. The item models are wrapped while they load instead of being
@@ -85,8 +85,8 @@ public final class ChargedWeaponModels {
 				@Nullable ClientLevel level, @Nullable ItemOwner owner, int seed) {
 			this.weapon.update(state, stack, resolver, display, level, owner, seed);
 
-			if (stack.has(Lightning.CHARGE)) {
-				// Without the stack: the shimmer of an enchanted weapon belongs on the metal, not on the lightning.
+			if (ChargedWeapons.chargeOf(stack) != null) {
+				// Without the stack: if the weapon shimmers, that belongs on the metal, not on the lightning.
 				this.arcs(display).update(state, ItemStack.EMPTY, resolver, display, level, owner, seed);
 				// A slot only draws a picture again if it knows that it moves.
 				state.setAnimated();

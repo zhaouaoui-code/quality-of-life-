@@ -13,6 +13,7 @@ import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 import qualityoflife.QualityOfLife;
 import qualityoflife.mushroom.SporeEffects;
@@ -21,9 +22,9 @@ import qualityoflife.mushroom.SporeEffects;
 public final class ChargedWeapons {
 	/** How long someone is stunned: one and a half seconds. */
 	public static final int SHOCK_TICKS = 30;
-	/** How long a player can't be stunned again after that: three seconds. Otherwise the first blow would decide every fight. */
+	/** How long they can't be stunned again after that: three seconds. Otherwise the first blow would decide every fight. */
 	public static final int RECOVERY_TICKS = 60;
-	/** The game time from which on a player can be stunned again. */
+	/** The game time from which on someone can be stunned again. */
 	private static final AttachmentType<Long> RECOVERED_AT = AttachmentRegistry.create(QualityOfLife.id("recovered_at"));
 
 	private ChargedWeapons() {
@@ -39,9 +40,14 @@ public final class ChargedWeapons {
 		return source.getDirectEntity() instanceof LivingEntity attacker && !source.is(DamageTypes.THORNS) && ShockEffect.isShocked(attacker);
 	}
 
-	/** Whether a tesla coil can charge this. */
+	/** Whether a tesla coil can charge this. Both enchantments and lightning would be too much for one weapon. */
 	public static boolean canCharge(ItemStack stack) {
-		return stack.is(Lightning.CHARGEABLE);
+		return stack.is(Lightning.CHARGEABLE) && !stack.isEnchanted();
+	}
+
+	/** The charge that this weapon can use, or null. If it was enchanted after it was charged, its lightning sleeps. */
+	public static @Nullable LightningCharge chargeOf(ItemStack stack) {
+		return stack.isEnchanted() ? null : stack.get(Lightning.CHARGE);
 	}
 
 	/** A full charge lasts for half of the durability that the weapon has left. */
@@ -62,23 +68,22 @@ public final class ChargedWeapons {
 		return true;
 	}
 
-	/** Whether a charged weapon stuns this. Bosses only feel the blow, and so do players who have just been stunned. */
+	/** Whether a charged weapon stuns this. Bosses only feel the blow, and so does everyone who has just been stunned. */
 	public static boolean canShock(Entity entity) {
 		return takesCharge(entity) && entity.isAlive();
 	}
 
 	private static boolean takesCharge(Entity entity) {
-		return entity instanceof LivingEntity && !(entity instanceof ArmorStand) && !entity.is(SporeEffects.WARP_IMMUNE)
-				&& !(entity instanceof Player player && isRecovering(player));
+		return isStunnable(entity) && entity.level().getGameTime() >= entity.getAttachedOrElse(RECOVERED_AT, 0L);
 	}
 
-	private static boolean isRecovering(Player player) {
-		return player.level().getGameTime() < player.getAttachedOrElse(RECOVERED_AT, 0L);
+	private static boolean isStunnable(Entity entity) {
+		return entity instanceof LivingEntity && !(entity instanceof ArmorStand) && !entity.is(SporeEffects.WARP_IMMUNE);
 	}
 
 	/** Uses up a strike of the weapon if it is charged. Called for each blow of a player that really hurt someone. */
 	public static void strike(ServerLevel level, ItemStack weapon, Entity target) {
-		LightningCharge charge = weapon.get(Lightning.CHARGE);
+		LightningCharge charge = chargeOf(weapon);
 
 		if (charge == null || !takesCharge(target)) {
 			return;
@@ -102,9 +107,9 @@ public final class ChargedWeapons {
 	public static void shock(ServerLevel level, LivingEntity target) {
 		stun(target);
 
-		// What it rides has to stop too, or it would carry it on.
+		// What it rides has to stop too, or it would carry it on, even if it was stunned before.
 		for (Entity vehicle = target.getVehicle(); vehicle != null; vehicle = vehicle.getVehicle()) {
-			if (canShock(vehicle)) {
+			if (isStunnable(vehicle) && vehicle.isAlive()) {
 				stun((LivingEntity) vehicle);
 			}
 		}
@@ -114,11 +119,11 @@ public final class ChargedWeapons {
 
 	private static void stun(LivingEntity target) {
 		target.addEffect(new MobEffectInstance(Lightning.SHOCKED, SHOCK_TICKS, 0, false, false, target instanceof Player));
+		target.setAttached(RECOVERED_AT, target.level().getGameTime() + SHOCK_TICKS + RECOVERY_TICKS);
 		target.setDeltaMovement(Vec3.ZERO);
 
 		if (target instanceof Player player) {
 			player.stopUsingItem();
-			player.setAttached(RECOVERED_AT, player.level().getGameTime() + SHOCK_TICKS + RECOVERY_TICKS);
 		}
 	}
 }

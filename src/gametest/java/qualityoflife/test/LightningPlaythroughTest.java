@@ -28,6 +28,7 @@ import net.minecraft.client.Screenshot;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -51,6 +52,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -484,6 +486,13 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		photographWithHud("coil-refuses-diamond");
 		check(blockAt(COIL_POS).getValue(TeslaCoilBlock.LIT) && !onServer(level -> player().getMainHandItem().has(Lightning.CHARGE)), "Diamond took the charge");
 
+		ItemStack enchanted = charged(Items.NETHERITE_SWORD);
+		server(level -> enchanted.enchant(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.SHARPNESS), 1));
+		hold(enchanted);
+		clickOn(Vec3.atCenterOf(COIL_POS));
+		photographWithHud("coil-refuses-enchanted");
+		check(blockAt(COIL_POS).getValue(TeslaCoilBlock.LIT) && !onServer(level -> ChargedWeapons.canCharge(player().getMainHandItem())), "An enchanted sword took the charge");
+
 		ItemStack sword = new ItemStack(Items.IRON_SWORD);
 		sword.setDamageValue(sword.getMaxDamage() - 10);
 		hold(sword);
@@ -496,6 +505,14 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		check(strikes() == 5, "An empty coil changed the sword");
 	}
 
+	/** Hits the zombie as soon as it is close enough. */
+	private void hitZombie() {
+		waitUntil(level -> zombie(level).distanceTo(player()) < 2.6F, 100, "The zombie does not come");
+		lookAt(onServer(level -> zombie(level).getBoundingBox().getCenter()));
+		context.waitTick();
+		context.getInput().pressKey(options -> options.keyAttack);
+	}
+
 	/** One zombie after the other, until there is no lightning left in the sword. */
 	private void fightZombies() {
 		check(strikes() == 5, "There is no charged sword");
@@ -504,33 +521,32 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		int damage = onServer(level -> player().getMainHandItem().getDamageValue());
 
 		for (int left = 5; left > 0; left--) {
-			if (onServer(level -> all(level, Zombie.class).stream().noneMatch(Entity::isAlive))) {
-				// The last one would be in the way until it has fallen over.
-				waitUntil(level -> all(level, Zombie.class).isEmpty(), 40, "The dead zombie is still there");
-				server(level -> {
-					Zombie zombie = spawn(level, EntityTypes.ZOMBIE, new Vec3(0.5, FLOOR, -7.5), 180.0F);
-					// Or it would burn.
-					zombie.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET));
-					zombie.setTarget(player());
-				});
-			}
-
-			waitUntil(level -> zombie(level).distanceTo(player()) < 2.6F, 100, "The zombie does not come");
-			lookAt(onServer(level -> zombie(level).getBoundingBox().getCenter()));
-			context.waitTick();
-			context.getInput().pressKey(options -> options.keyAttack);
+			// A new one each time, because the last one can't be stunned again so soon.
+			server(level -> {
+				all(level, Zombie.class).forEach(Entity::discard);
+				player().setHealth(player().getMaxHealth());
+				Zombie zombie = spawn(level, EntityTypes.ZOMBIE, new Vec3(0.5, FLOOR, -7.5), 180.0F);
+				// Or it would burn.
+				zombie.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET));
+				zombie.setTarget(player());
+			});
+			hitZombie();
 
 			if (left == 5) {
 				filmStun();
-			} else {
-				context.waitTicks(14);
+				float health = onServer(level -> zombie(level).getHealth());
+				hitZombie();
+				context.waitTicks(5);
+				check(onServer(level -> zombie(level).getHealth() < health && !zombie(level).hasEffect(Lightning.SHOCKED)), "The second blow should only hurt");
 			}
+
+			context.waitTicks(14);
 
 			check(strikes() == left - 1, strikes() + " strikes left after a blow instead of " + (left - 1));
 		}
 
 		check(!onServer(level -> player().getMainHandItem().has(Lightning.CHARGE)), "The charge should be gone");
-		check(onServer(level -> player().getMainHandItem().getDamageValue()) == damage + 5, "The sword should wear out as always");
+		check(onServer(level -> player().getMainHandItem().getDamageValue()) == damage + 6, "The sword should wear out as always");
 		photographWithHud("sword-without-charge");
 		server(level -> all(level, Zombie.class).forEach(Entity::discard));
 	}

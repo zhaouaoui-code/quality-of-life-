@@ -20,6 +20,7 @@ import net.minecraft.world.item.component.TooltipDisplay;
 
 import qualityoflife.lightning.BatteryBlock;
 import qualityoflife.lightning.Lightning;
+import qualityoflife.lightning.ChargedWeapons;
 import qualityoflife.lightning.LightningCharge;
 
 /** Shows how much lightning is left in an item: a second bar in the slot of a weapon, and a line in the tooltip. */
@@ -41,7 +42,7 @@ public final class LightningMeter {
 	}
 
 	private static void drawBar(GuiGraphicsExtractor graphics, Font font, ItemStack stack, int slotX, int slotY) {
-		LightningCharge charge = stack.get(Lightning.CHARGE);
+		LightningCharge charge = ChargedWeapons.chargeOf(stack);
 
 		if (charge == null) {
 			return;
@@ -55,7 +56,7 @@ public final class LightningMeter {
 	}
 
 	private static void addTooltip(ItemStack stack, Item.TooltipContext context, TooltipFlag flag, List<Component> lines) {
-		LightningCharge charge = stack.get(Lightning.CHARGE);
+		LightningCharge charge = ChargedWeapons.chargeOf(stack);
 
 		if (charge != null) {
 			addLine(stack, Lightning.CHARGE, lines, Component.translatable("tooltip.quality_of_life.lightning_strikes", charge.left(), charge.full()));

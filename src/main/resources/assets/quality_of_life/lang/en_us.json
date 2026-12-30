@@ -88,6 +88,7 @@
   "block.quality_of_life.copper_wire": "Copper Wire",
   "block.quality_of_life.tesla_coil": "Tesla Coil",
   "block.quality_of_life.tesla_coil.empty": "The coil has no charge. It needs lightning.",
+  "block.quality_of_life.tesla_coil.weapon_enchanted": "Enchanted weapons can't hold lightning",
   "block.quality_of_life.tesla_coil.weapon_full": "This weapon is already fully charged",
   "block.quality_of_life.tesla_coil.wrong_weapon": "This weapon can't hold lightning",
   "block.quality_of_life.battery": "Battery",

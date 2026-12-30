@@ -94,7 +94,7 @@ public class TeslaCoilBlock extends BaseEntityBlock {
 	/** Why this coil can't charge a weapon, as the end of a translation key, or null if it can. */
 	private static @Nullable String findProblem(ItemStack weapon, BlockState state) {
 		if (!ChargedWeapons.canCharge(weapon)) {
-			return ".wrong_weapon";
+			return weapon.is(Lightning.CHARGEABLE) ? ".weapon_enchanted" : ".wrong_weapon";
 		}
 
 		if (!state.getValue(LIT)) {

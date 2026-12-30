@@ -77,6 +77,8 @@ public class GremlinTest {
 	private static Gremlin spawn(GameTestHelper helper, GremlinType type, BlockPos pos) {
 		Gremlin gremlin = Gremlins.TYPES.get(type).spawn(helper.getLevel(), helper.absolutePos(pos), EntitySpawnReason.SPAWN_ITEM_USE);
 		gremlin.setNoAi(true);
+		// The only players here are those of other tests, which can be far away.
+		gremlin.setPersistenceRequired();
 		return gremlin;
 	}
 
@@ -203,8 +205,10 @@ public class GremlinTest {
 		Gremlin gremlin = Gremlins.TYPES.get(GremlinType.GOLD).spawn(level, pos, EntitySpawnReason.SPAWN_ITEM_USE);
 		gremlin.setNoAi(true);
 		gremlin.setNoGravity(true);
+		gremlin.setPersistenceRequired();
 		gremlin.snapTo(Vec3.atBottomCenterOf(pos));
 		helper.startSequence().thenIdle(12).thenExecute(() -> {
+			helper.assertTrue(!gremlin.isRemoved() && gremlin.blockPosition().equals(pos), "The gremlin is gone: " + gremlin);
 			helper.assertTrue(level.getBlockState(pos).is(Gremlins.GLOW), "No light in the air");
 			helper.assertTrue(level.getBrightness(LightLayer.BLOCK, pos) == GremlinGlowBlock.LIGHT, "It is " + level.getBrightness(LightLayer.BLOCK, pos) + " bright");
 			gremlin.discard();
