@@ -57,12 +57,13 @@ You can lead saplingers on a lead.
 Little gremlins made of rock walk around in dark caves, each with its own kind of ore growing on its head. Their eyes shine, and
 they **give off a tiny bit of light**, so a faint glow around a corner is often one of them. They harm nobody.
 
-- **Easy to find:** coal, copper, iron, gold, redstone and lapis gremlins live where you find their ore. Those deep
-  down are made of deepslate. Only diamond, emerald and ancient debris ones are rare.
+- **Caves are full of them:** coal, copper, iron, gold, redstone and lapis gremlins live where you find their ore. Those deep
+  down are made of deepslate. Diamond ones are rare.
 - **Everyone has a favorite place:** look for diamond gremlins in ancient cities, copper ones in trial chambers, iron ones in
-  mineshafts, gold ones in mesas and emerald ones in the caves under mountains. Mountains are full of coal ones.
+  mineshafts, gold ones in mesas and emerald ones in the caves under mountains. Lots of coal ones
+  walk around on top of mountains, and rarely an emerald one.
 - **Amethyst gremlins** live around geodes.
-- **In the Nether** live nether gold and quartz gremlins, and very rarely one made of ancient debris. Fortresses have a few more
+- **In the Nether** live many nether gold and quartz gremlins, and very rarely one made of ancient debris. Fortresses have a few more
   gold ones, and bastions are the best place to look for ancient debris.
 
 They drop up to 2 of their material: copper, iron and gold ones drop raw ore, and nether gold ones up to 9 gold nuggets.
@@ -177,9 +178,9 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 
 ## Changelog for 1.6.1
 
-- Ore gremlins are much easier to find: they appear four times as often, and more of them at a time.
-- Lots of coal gremlins walk around on mountains now, also further down the slopes.
-- Only diamond, emerald and ancient debris gremlins are still about as rare as before.
+- Caves and the Nether have many more ore gremlins: they appear four times as often, and up to 8 at a time instead of 3.
+- Lots of coal gremlins walk around on top of mountains now, and rarely an emerald one.
+- Diamond and ancient debris gremlins are still about as rare as before.
 
 ## Changelog for 1.6.0
 

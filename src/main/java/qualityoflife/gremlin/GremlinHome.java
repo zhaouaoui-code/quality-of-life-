@@ -15,19 +15,21 @@ import qualityoflife.QualityOfLife;
 
 /** Places where one kind is more common than its ore would make it. */
 public enum GremlinHome {
-	ANCIENT_CITY("ancient_cities", GremlinType.DIAMOND, 0.07F, null),
+	ANCIENT_CITY("ancient_cities", GremlinType.DIAMOND, 0.25F, null),
 	TRIAL_CHAMBERS("trial_chambers", GremlinType.COPPER, 0.7F, null),
 	MINESHAFT("mineshafts", GremlinType.IRON, 0.7F, null),
 	/** Only a little more than elsewhere in the Nether. */
 	FORTRESS("fortresses", GremlinType.NETHER_GOLD, 0.25F, null),
 	/** Still very rare, but elsewhere in the Nether it is one of hundreds. */
-	BASTION("bastions", GremlinType.ANCIENT_DEBRIS, 0.01F, null),
+	BASTION("bastions", GremlinType.ANCIENT_DEBRIS, 0.03F, null),
 	MESA("mesas", GremlinType.GOLD, 0.6F, GremlinType.GOLD),
-	/** On top it is full of coal ones, and emerald ones live below. */
+	/** On top it is full of coal ones. Emerald ones live below, and very few of them on top. */
 	MOUNTAIN("mountains", GremlinType.EMERALD, 0.05F, GremlinType.COAL);
 
 	/** Mountain biomes also have valleys and slopes further down. */
-	private static final int MOUNTAIN_TOP = 80;
+	private static final int MOUNTAIN_TOP = 100;
+	/** How many of those on top are the favorite of the place. */
+	private static final float FAVORITE_ON_TOP = 0.03F;
 
 	/** The kind that is at home in the dark here. */
 	public final GremlinType favorite;
@@ -82,6 +84,11 @@ public enum GremlinHome {
 	/** Whether lots of them walk around under the open sky here. */
 	public boolean isCrowdedOnTop() {
 		return this == MOUNTAIN;
+	}
+
+	/** One of the kinds that walk around under the open sky here, or null if there are none. */
+	public @Nullable GremlinType pickOnTop(RandomSource random) {
+		return this.onTop != null && random.nextFloat() < FAVORITE_ON_TOP ? this.favorite : this.onTop;
 	}
 
 	/** One of the kinds that live in the dark here. */

@@ -277,19 +277,20 @@ public class GremlinTest {
 		helper.succeed();
 	}
 
-	/** There are many gremlins, but only few of these, at every height. */
+	/** Caves, the Nether and mountains are full of gremlins, but only few of these are among them. */
 	@GameTest
 	public void rareGremlinsStayRare(GameTestHelper helper) {
 		for (int y = -60; y <= 120; y += 12) {
 			int height = y;
-
-			for (boolean isNether : y < 0 ? new boolean[] {false} : new boolean[] {false, true}) {
-				Map<GremlinType, Integer> here = pick(y, random -> GremlinSpawner.pick(random, height, isNether));
-				int rare = here.entrySet().stream().filter(entry -> entry.getKey().isRare()).mapToInt(Map.Entry::getValue).sum();
-				helper.assertTrue(rare < 20000 * (isNether ? 0.006 : 0.025), "At " + y + " there are too many rare ones: " + here);
-			}
+			Map<GremlinType, Integer> cave = pick(y, random -> GremlinSpawner.pick(random, height, false));
+			Map<GremlinType, Integer> nether = pick(y, random -> GremlinSpawner.pick(random, height, true));
+			helper.assertTrue(cave.getOrDefault(GremlinType.DIAMOND, 0) < 20000 * 0.03, "At " + y + " there are too many diamond ones: " + cave);
+			helper.assertTrue(y < 0 || nether.getOrDefault(GremlinType.ANCIENT_DEBRIS, 0) < 20000 * 0.006, "At " + y + " there are too many of ancient debris: " + nether);
 		}
 
+		Map<GremlinType, Integer> mountain = pick(120, GremlinHome.MOUNTAIN::pickOnTop);
+		helper.assertTrue(mountain.keySet().equals(Set.of(GremlinType.COAL, GremlinType.EMERALD)) && Math.abs(mountain.get(GremlinType.EMERALD) - 600) < 150, "On mountains live " + mountain);
+		helper.assertTrue(pick(120, GremlinHome.MESA::pickOnTop).keySet().equals(Set.of(GremlinType.GOLD)), "On mesas live others");
 		helper.succeed();
 	}
 

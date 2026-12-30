@@ -15,14 +15,14 @@ public enum GremlinType {
 	LAPIS(Home.CAVES, 8, 2, SoundType.STONE, 280, 280, 490, 720, 670, 410, 210, 110, 0),
 	/** Its ore is only under mountains, and so is it. {@link GremlinHome} says how often. */
 	EMERALD(Home.CAVES, 10, 4, SoundType.STONE),
-	/** A fifth of the real amount, and {@link #chanceAt} makes it even rarer. */
-	DIAMOND(Home.CAVES, 12, 4, SoundType.STONE, 200, 200, 160, 90, 20, 0, 0, 0, 0),
+	/** A fifteenth of the real amount. Caves are full of gremlins, but this one should still be hard to find. */
+	DIAMOND(Home.CAVES, 12, 4, SoundType.STONE, 67, 67, 53, 30, 7, 0, 0, 0, 0),
 	/** The only one that lives somewhere else than the others. */
 	AMETHYST(Home.GEODE, 8, 2, SoundType.AMETHYST),
 	NETHER_GOLD(Home.NETHER, 8, 2, SoundType.NETHER_GOLD_ORE, 0, 0, 0, 0, 930, 930, 1000, 1000, 1000),
 	NETHER_QUARTZ(Home.NETHER, 8, 2, SoundType.NETHER_ORE, 0, 0, 0, 0, 2810, 2810, 2900, 2900, 2900),
-	/** Half the real amount, and {@link #chanceAt} makes it even rarer. It should be something very special. */
-	ANCIENT_DEBRIS(Home.NETHER, 20, 5, SoundType.ANCIENT_DEBRIS, 0, 0, 0, 0, 39, 39, 5, 5, 5);
+	/** A sixth of the real amount. It should be something very special. */
+	ANCIENT_DEBRIS(Home.NETHER, 20, 5, SoundType.ANCIENT_DEBRIS, 0, 0, 0, 0, 13, 13, 2, 2, 2);
 
 	/** Where they live. */
 	public enum Home {
@@ -55,16 +55,6 @@ public enum GremlinType {
 	/** Those from the Overworld are made of deepslate further down. */
 	public boolean canBeDeepslate() {
 		return this.home == Home.CAVES;
-	}
-
-	/** Gremlins are easy to find, but these should stay something special. */
-	public boolean isRare() {
-		return this == DIAMOND || this == EMERALD || this == ANCIENT_DEBRIS;
-	}
-
-	/** How likely it is at this height, compared to the others. There are many gremlins, and that would also make many rare ones. */
-	public int chanceAt(int y) {
-		return amountAt(y) * (isRare() ? 1 : 3);
 	}
 
 	/** They are as rare as their ore is at this height. */

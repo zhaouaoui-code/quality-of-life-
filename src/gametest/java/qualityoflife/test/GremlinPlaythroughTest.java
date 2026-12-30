@@ -476,7 +476,7 @@ public class GremlinPlaythroughTest extends Playthrough {
 			}
 
 			// The one in bastions is too rare to count on it.
-			if (all.count < 30 || home != GremlinHome.BASTION && all.kinds.getOrDefault(home.favorite, 0) < all.count * home.share / 4) {
+			if (all.count < 30 || home != GremlinHome.BASTION && all.kinds.getOrDefault(home.favorite, 0) < all.count * home.share / 2) {
 				problems.add(home + " of 180 or less tries " + all.count + ": " + all.kinds);
 			}
 		}
@@ -499,7 +499,7 @@ public class GremlinPlaythroughTest extends Playthrough {
 			goTo(Level.OVERWORLD, place.getX(), top + 5, place.getZ());
 			Found above = spawnMany(100, (level, pos) -> GremlinSpawner.spawnOnTop(level, pos, any -> true), (level, gremlin) -> {
 				BlockPos pos = gremlin.blockPosition();
-				check(gremlin.ore == home.onTop && home.isHighEnough(pos.getY()) && level.getBrightness(LightLayer.SKY, pos) > 0, gremlin.ore + " at a wrong place on top: " + pos);
+				check((gremlin.ore == home.onTop || gremlin.ore == home.favorite) && home.isHighEnough(pos.getY()) && level.getBrightness(LightLayer.SKY, pos) > 0, gremlin.ore + " at a wrong place on top: " + pos);
 			});
 			System.out.println("PLAYTHROUGH measured: on top of " + home + " " + place + " at " + top + " of 100 tries " + above.count + " worked: " + above.kinds);
 			check(above.count > 30, "Only " + above.count + " on top of " + home);
@@ -512,10 +512,11 @@ public class GremlinPlaythroughTest extends Playthrough {
 
 				return near(here()).size();
 			});
-			check(most == (home == GremlinHome.MOUNTAIN ? 10 : 4), most + " on top at a time");
+			check(most == (home == GremlinHome.MOUNTAIN ? 10 : 2), most + " on top at a time");
 
 			if (home == GremlinHome.MOUNTAIN) {
 				waitOnMountain();
+				photographOne(home.favorite, (level, pos) -> GremlinSpawner.spawnOnTop(level, pos, any -> true), "home-emerald-on-top");
 			}
 
 			photographOne(home.onTop, (level, pos) -> GremlinSpawner.spawnOnTop(level, pos, any -> true), "home-on-top-of-" + home.name().toLowerCase(java.util.Locale.ROOT));
@@ -688,7 +689,7 @@ public class GremlinPlaythroughTest extends Playthrough {
 
 			return near(here()).size();
 		});
-		check(most == 4, most + " amethyst gremlins at a time");
+		check(most == 2, most + " amethyst gremlins at a time");
 		Gremlin one = onServer(level -> near(here()).getFirst());
 		photographWild(one, "wild-gremlin-geode");
 		server(level -> near(here()).forEach(Entity::discard));
@@ -710,6 +711,16 @@ public class GremlinPlaythroughTest extends Playthrough {
 		System.out.println("PLAYTHROUGH measured: in the Nether of 480 tries " + all.count + " worked: " + all.kinds);
 		check(all.count > 60, "Only " + all.count + " worked");
 		check(all.kinds.keySet().stream().allMatch(type -> type.home == GremlinType.Home.NETHER), "Wrong gremlins in the Nether");
+		int most = onServer(level -> {
+			near(here()).forEach(Entity::discard);
+
+			for (int i = 0; i < 200; i++) {
+				GremlinSpawner.spawnNear(here(), player().blockPosition());
+			}
+
+			return near(here()).size();
+		});
+		check(most == 8, most + " in the Nether at a time");
 
 		for (GremlinType type : List.of(GremlinType.NETHER_GOLD, GremlinType.NETHER_QUARTZ, GremlinType.ANCIENT_DEBRIS)) {
 			Gremlin wild = onServer(level -> {
