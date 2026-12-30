@@ -14,6 +14,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
 import qualityoflife.dynamite.Dynamite;
+import qualityoflife.elemental.Elementals;
 import qualityoflife.gremlin.Gremlins;
 import qualityoflife.lightning.Lightning;
 import qualityoflife.metallurgy.Metallurgy;
@@ -29,6 +30,7 @@ public final class QualityOfLife implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		Dynamite.initialize();
+		Elementals.initialize();
 		Lightning.initialize();
 		Gremlins.initialize();
 		Metallurgy.initialize();

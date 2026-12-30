@@ -6,7 +6,7 @@
     "minecraft:trident",
     "minecraft:sponge",
     "minecraft:glow_ink_sac",
-    "quality_of_life:goldfish"
+    "quality_of_life:wave_rod"
   ],
   "result": {
     "id": "quality_of_life:sea_stone"

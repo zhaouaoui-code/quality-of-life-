@@ -3,11 +3,15 @@ package qualityoflife.client;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
 import net.minecraft.client.renderer.entity.EntityRenderers;
+import net.minecraft.world.item.ItemStack;
 
 import qualityoflife.client.lightning.LightningClient;
 import qualityoflife.dynamite.Dynamite;
+import qualityoflife.elemental.Elementals;
+import qualityoflife.elemental.GrazeBall;
 import qualityoflife.gremlin.Gremlins;
 import qualityoflife.mushroom.Mushrooms;
+import qualityoflife.mushroom.SporeBall;
 import qualityoflife.obsidian.Obsidian;
 import qualityoflife.sapling.Saplingers;
 
@@ -27,7 +31,14 @@ public final class QualityOfLifeClient implements ClientModInitializer {
 			ModelLayerRegistry.registerModelLayer(SaplingerModel.layer(type), () -> SaplingerModel.createLayer(type));
 			EntityRenderers.register(entity, context -> new SaplingerRenderer(context, type));
 		});
-		EntityRenderers.register(Mushrooms.SPORE_BALL, SporeBallRenderer::new);
+		EntityRenderers.register(Mushrooms.SPORE_BALL, context -> new BallRenderer<>(context, SporeBall::getItem));
+		ModelLayerRegistry.registerModelLayer(GrazeModel.LAYER, GrazeModel::createLayer);
+		EntityRenderers.register(Elementals.GRAZE, GrazeRenderer::new);
+		ModelLayerRegistry.registerModelLayer(WaveModel.LAYER, WaveModel::createLayer);
+		EntityRenderers.register(Elementals.WAVE, WaveRenderer::new);
+		EntityRenderers.register(Elementals.THROWN_GRAZE_BALL, context -> new BallRenderer<>(context, GrazeBall::getItem));
+		EntityRenderers.register(Elementals.THROWN_WAVE_BALL, context -> new BallRenderer<>(context, ball -> new ItemStack(Elementals.WAVE_BALL)));
+		EntityRenderers.register(Elementals.EARTHQUAKE, EarthquakeRenderer::new);
 		LightningClient.initialize();
 	}
 }

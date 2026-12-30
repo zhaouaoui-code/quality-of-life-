@@ -17,10 +17,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.decoration.ArmorStand;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.SwingAnimationType;
 import net.minecraft.world.item.component.SwingAnimation;
@@ -36,6 +33,8 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
+
+import qualityoflife.Foes;
 
 /** A charged hammer hits the ground. The entity only is the lightning that then runs over the ground, for a moment. */
 public class GroundSlam extends Entity {
@@ -154,7 +153,7 @@ public class GroundSlam extends Entity {
 		Vec3 eye = center.add(0.0, 0.6, 0.0);
 
 		for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(RADIUS, HEIGHT, RADIUS),
-				entity -> canHurt(player, entity))) {
+				entity -> Foes.isFoe(player, entity))) {
 			Vec3 way = victim.position().subtract(center).multiply(1.0, 0.0, 1.0);
 			float distance = Math.max((float) way.length() - victim.getBbWidth() / 2.0F, 0.0F);
 
@@ -182,13 +181,6 @@ public class GroundSlam extends Entity {
 
 	private static void play(ServerLevel level, Vec3 pos, SoundEvent sound, float volume, float pitch) {
 		level.playSound(null, pos.x, pos.y, pos.z, sound, SoundSource.PLAYERS, volume, pitch);
-	}
-
-	/** Friends, pets and mounts are safe. */
-	private static boolean canHurt(ServerPlayer player, LivingEntity entity) {
-		return entity != player && !entity.isSpectator() && !(entity instanceof ArmorStand) && !player.isAlliedTo(entity)
-				&& !player.isPassengerOfSameVehicle(entity) && !(entity instanceof Player other && !player.canHarmPlayer(other))
-				&& !(entity instanceof OwnableEntity pet && pet.getOwner() == player);
 	}
 
 	/** Throws someone away from the middle, and up into the air. */

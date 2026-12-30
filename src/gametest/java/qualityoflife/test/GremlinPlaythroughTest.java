@@ -1,29 +1,15 @@
 package qualityoflife.test;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
-import java.util.function.Consumer;
-import java.util.function.Function;
-import java.util.function.Predicate;
 
-import com.mojang.blaze3d.platform.InputConstants;
-import com.mojang.blaze3d.systems.RenderSystem;
-import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
-import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
 import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
-import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.DeltaTracker;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -31,14 +17,12 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -47,7 +31,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
@@ -63,18 +46,10 @@ import qualityoflife.gremlin.GremlinType;
 import qualityoflife.gremlin.Gremlins;
 
 /** Looks at all gremlins, and for them: in the caves, a geode and the Nether of a normal world. */
-public class GremlinPlaythroughTest implements FabricClientGameTest {
+public class GremlinPlaythroughTest extends Playthrough {
 	/** High up in the air, where nothing is in the way. */
 	private static final int FLOOR = 220;
 	private static final AABB ARENA = new AABB(-20, FLOOR - 5, -20, 20, FLOOR + 20, 20);
-
-	private final List<String> failures = new ArrayList<>();
-	private ClientGameTestContext context;
-	private TestSingleplayerContext world;
-
-	private interface Step {
-		void run() throws Exception;
-	}
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
@@ -116,27 +91,7 @@ public class GremlinPlaythroughTest implements FabricClientGameTest {
 			step("coming back", this::comeBack);
 		}
 
-		if (!this.failures.isEmpty()) {
-			throw new AssertionError("Gremlin problems:\n" + String.join("\n", this.failures));
-		}
-	}
-
-	private void step(String name, Step step) {
-		try {
-			step.run();
-			System.out.println("PLAYTHROUGH ok: " + name);
-		} catch (Throwable problem) {
-			System.out.println("PLAYTHROUGH wrong: " + name + ": " + problem);
-			StackTraceElement[] trace = problem.getStackTrace();
-
-			for (int i = 0; i < Math.min(trace.length, 12); i++) {
-				System.out.println("PLAYTHROUGH wrong at " + trace[i]);
-			}
-
-			this.failures.add(name + ": " + problem);
-			context.takeScreenshot("problem-" + name.replaceAll("[^a-z]+", "-"));
-			context.setScreen(() -> null);
-		}
+		finish();
 	}
 
 	// What they look like
@@ -304,17 +259,6 @@ public class GremlinPlaythroughTest implements FabricClientGameTest {
 	}
 
 	// Where they live
-
-	private ServerLevel here() {
-		return player().level();
-	}
-
-	private void goTo(ResourceKey<Level> dimension, double x, double y, double z) {
-		server(level -> player().setGameMode(GameType.SPECTATOR));
-		command("execute in " + dimension.identifier() + " run tp @p " + x + " " + y + " " + z);
-		context.waitTicks(40);
-		world.getConnection().waitForChunksRender();
-	}
 
 	private static final class Found {
 		private Gremlin first;
@@ -789,139 +733,5 @@ public class GremlinPlaythroughTest implements FabricClientGameTest {
 		});
 		fly(2.5, FLOOR + 0.2, 0.2, 20.0F);
 		photograph("gremlin-after-coming-back");
-	}
-
-	// Helpers
-
-	private void lookAt(Vec3 target) {
-		float[] angles = context.computeOnClient(client -> {
-			Vec3 way = target.subtract(client.player.getEyePosition());
-			return new float[] {(float) Math.toDegrees(Math.atan2(-way.x, way.z)), (float) -Math.toDegrees(Math.atan2(way.y, way.horizontalDistance()))};
-		});
-		context.getInput().lookAt(angles[0], angles[1]);
-	}
-
-	private void fly(double x, double y, double z, float pitch) {
-		server(level -> {
-			player().setGameMode(GameType.SPECTATOR);
-			player().teleportTo(x, y, z);
-		});
-		context.waitTicks(3);
-		context.getInput().lookAt(0.0F, pitch);
-		context.waitTicks(3);
-	}
-
-	private void film(String name, int ticks, int picturesPerTick) {
-		film(name, ticks, picturesPerTick, level -> false);
-	}
-
-	/** Films a clip at the real speed until something happens or the time is over. The build puts the pictures together on one sheet. */
-	private void film(String name, int ticks, int picturesPerTick, Predicate<ServerLevel> end) {
-		AtomicInteger unsaved = new AtomicInteger();
-
-		for (int tick = 0; tick < ticks && !onServer(end::test); tick++) {
-			for (int i = 0; i < picturesPerTick; i++) {
-				String file = "clip-%s-%03d.png".formatted(name, tick * picturesPerTick + i);
-				float partialTick = (float) i / picturesPerTick;
-				unsaved.incrementAndGet();
-				context.runOnClient(client -> photographNow(client, file, partialTick, unsaved));
-			}
-
-			context.waitTick();
-		}
-
-		context.waitFor(client -> unsaved.get() == 0);
-	}
-
-	/** Without waiting for the next tick, unlike the pictures of the test framework. */
-	private static void photographNow(Minecraft client, String file, float partialTick, AtomicInteger unsaved) {
-		DeltaTracker time = new DeltaTracker() {
-			@Override
-			public float getGameTimeDeltaTicks() {
-				return 1.0F;
-			}
-
-			@Override
-			public float getGameTimeDeltaPartialTick(boolean ignoreFrozenGame) {
-				return partialTick;
-			}
-
-			@Override
-			public float getRealtimeDeltaTicks() {
-				return 1.0F;
-			}
-		};
-		client.gameRenderer.update(time);
-		client.gameRenderer.extract(time, true);
-		client.gameRenderer.render();
-		RenderSystem.getDevice().createCommandEncoder().submit();
-		Screenshot.takeScreenshot(client.gameRenderer.mainRenderTarget(), image -> {
-			try (image) {
-				Path folder = FabricLoader.getInstance().getGameDir().resolve("screenshots");
-				Files.createDirectories(folder);
-				image.writeToFile(folder.resolve(file));
-			} catch (java.io.IOException problem) {
-				throw new java.io.UncheckedIOException(problem);
-			} finally {
-				unsaved.decrementAndGet();
-			}
-		});
-	}
-
-	private void photographWithHud(String name) {
-		context.takeScreenshot(TestScreenshotOptions.of(name).disableCounterPrefix());
-	}
-
-	private void photograph(String name) {
-		context.waitTicks(5);
-		world.getConnection().waitForChunksRender();
-		context.getInput().pressKey(InputConstants.KEY_F1);
-		context.waitTick();
-		photographWithHud(name);
-		context.getInput().pressKey(InputConstants.KEY_F1);
-		context.waitTick();
-	}
-
-	private void waitUntil(Predicate<ServerLevel> condition, int ticks, String problem) {
-		for (int i = 0; i < ticks; i++) {
-			if (onServer(condition::test)) {
-				return;
-			}
-
-			context.waitTick();
-		}
-
-		throw new AssertionError(problem);
-	}
-
-	private static <T extends Entity> T spawn(ServerLevel level, EntityType<T> type, Vec3 pos, float yaw) {
-		T entity = type.create(level, EntitySpawnReason.COMMAND);
-		entity.snapTo(pos.x, pos.y, pos.z, yaw, 0.0F);
-		entity.setYHeadRot(yaw);
-		entity.setYBodyRot(yaw);
-		level.addFreshEntity(entity);
-		return entity;
-	}
-
-	private ServerPlayer player() {
-		return world.getConnection().getServerPlayer();
-	}
-
-	private void server(Consumer<ServerLevel> action) {
-		world.getServer().runOnServer(server -> action.accept(world.getConnection().getServerLevel()));
-	}
-
-	private <T> T onServer(Function<ServerLevel, T> action) {
-		return world.getServer().computeOnServer(server -> action.apply(world.getConnection().getServerLevel()));
-	}
-
-	private void command(String command) {
-		world.getServer().runCommand(command);
-	}
-
-	private static void check(boolean condition, String problem) {
-		if (!condition) {
-			throw new AssertionError(problem);
-		}
 	}
 }

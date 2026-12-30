@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "quality_of_life:graze_rod"
+  ],
+  "result": {
+    "count": 4,
+    "id": "quality_of_life:graze_ball"
+  }
+}

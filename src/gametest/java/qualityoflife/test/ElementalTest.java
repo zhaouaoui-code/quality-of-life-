@@ -1,0 +1,719 @@
+package qualityoflife.test;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.animal.wolf.Wolf;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+import qualityoflife.elemental.Earthquake;
+import qualityoflife.elemental.Elementals;
+import qualityoflife.elemental.Graze;
+import qualityoflife.elemental.GrazeBall;
+import qualityoflife.elemental.Wave;
+import qualityoflife.elemental.WaveBall;
+import qualityoflife.metallurgy.Metallurgy;
+
+public class ElementalTest {
+	private static void floor(GameTestHelper helper, Block block) {
+		BlockPos.betweenClosed(0, 0, 0, 7, 1, 7).forEach(pos -> helper.setBlock(pos.immutable(), block));
+	}
+
+	/** A tank full of water, as big as the room. */
+	private static void tank(GameTestHelper helper) {
+		BlockPos.betweenClosed(0, 0, 0, 7, 7, 7).forEach(pos -> {
+			boolean isWall = pos.getX() == 0 || pos.getX() == 7 || pos.getY() == 0 || pos.getZ() == 0 || pos.getZ() == 7;
+			helper.setBlock(pos.immutable(), isWall ? Blocks.GLASS : Blocks.WATER);
+		});
+	}
+
+	private static <T extends Entity> List<T> all(GameTestHelper helper, Class<T> type) {
+		return helper.getLevel().getEntitiesOfClass(type, new AABB(helper.absolutePos(new BlockPos(3, 3, 3))).inflate(6.0));
+	}
+
+	private static <T extends Mob> T put(GameTestHelper helper, EntityType<T> type, Vec3 pos) {
+		T mob = type.create(helper.getLevel(), EntitySpawnReason.COMMAND);
+		mob.snapTo(helper.absoluteVec(pos));
+		mob.setPersistenceRequired();
+		helper.getLevel().addFreshEntity(mob);
+		return mob;
+	}
+
+	/** Someone who stays where they are, and has health to spare. */
+	private static <T extends Mob> T dummy(GameTestHelper helper, EntityType<T> type, Vec3 pos) {
+		T mob = put(helper, type, pos);
+		mob.setNoAi(true);
+		mob.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, ItemStack.EMPTY);
+		return mob;
+	}
+
+	private static ServerPlayer player(GameTestHelper helper, Vec3 pos) {
+		ServerPlayer player = helper.makeMockServerPlayerInLevel();
+		player.setGameMode(GameType.SURVIVAL);
+		player.snapTo(helper.absoluteVec(pos), 0.0F, 0.0F);
+		return player;
+	}
+
+	private static float lost(LivingEntity entity) {
+		return entity.getMaxHealth() - entity.getHealth();
+	}
+
+	private static Map<BlockPos, BlockState> blocks(GameTestHelper helper) {
+		Map<BlockPos, BlockState> blocks = new HashMap<>();
+		BlockPos.betweenClosed(-2, -1, -2, 9, 8, 9).forEach(pos -> blocks.put(pos.immutable(), helper.getBlockState(pos)));
+		return blocks;
+	}
+
+	// What they drop, and what that is good for
+
+	private static void assertDrops(GameTestHelper helper, EntityType<? extends Mob> type, Item item, int least, int most) {
+		ServerLevel level = helper.getLevel();
+		int fewest = Integer.MAX_VALUE;
+		int greatest = 0;
+
+		for (int i = 0; i < 100; i++) {
+			Mob mob = dummy(helper, type, new Vec3(3.5, 2.0, 3.5));
+			mob.kill(level);
+			List<ItemEntity> items = all(helper, ItemEntity.class);
+			helper.assertTrue(items.stream().allMatch(drop -> drop.getItem().is(item)), type + " drops " + items);
+			int count = items.stream().mapToInt(drop -> drop.getItem().getCount()).sum();
+			fewest = Math.min(fewest, count);
+			greatest = Math.max(greatest, count);
+			items.forEach(Entity::discard);
+			mob.discard();
+		}
+
+		helper.assertTrue(fewest == least && greatest == most, type + " drops " + fewest + " to " + greatest);
+	}
+
+	@GameTest
+	public void theyDropRods(GameTestHelper helper) {
+		floor(helper, Blocks.STONE);
+		assertDrops(helper, Elementals.GRAZE, Elementals.GRAZE_ROD, 1, 2);
+		assertDrops(helper, Elementals.WAVE, Elementals.WAVE_ROD, 1, 1);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void rodsMakeBalls(GameTestHelper helper) {
+		for (Item[] pair : new Item[][] {{Elementals.GRAZE_ROD, Elementals.GRAZE_BALL}, {Elementals.WAVE_ROD, Elementals.WAVE_BALL}}) {
+			CraftingInput input = CraftingInput.of(1, 1, List.of(new ItemStack(pair[0])));
+			ItemStack made = helper.getLevel().recipeAccess().getRecipeFor(RecipeType.CRAFTING, input, helper.getLevel())
+					.map(recipe -> recipe.value().assemble(input)).orElse(ItemStack.EMPTY);
+			helper.assertTrue(made.is(pair[1]) && made.getCount() == 4, pair[0] + " made " + made);
+		}
+
+		helper.succeed();
+	}
+
+	/** Our sounds are made of those of the game. A wrong name would only be silent. */
+	@GameTest
+	public void allSoundsExist(GameTestHelper helper) {
+		Set<String> named = new HashSet<>();
+
+		try (InputStream file = ElementalTest.class.getResourceAsStream("/assets/quality_of_life/sounds.json")) {
+			JsonObject sounds = JsonParser.parseReader(new InputStreamReader(file, StandardCharsets.UTF_8)).getAsJsonObject();
+
+			for (Map.Entry<String, JsonElement> sound : sounds.entrySet()) {
+				named.add(sound.getKey());
+
+				for (JsonElement part : sound.getValue().getAsJsonObject().getAsJsonArray("sounds")) {
+					if (part.isJsonObject() && part.getAsJsonObject().has("type") && part.getAsJsonObject().get("type").getAsString().equals("event")) {
+						String name = part.getAsJsonObject().get("name").getAsString();
+						helper.assertTrue(BuiltInRegistries.SOUND_EVENT.containsKey(Identifier.parse(name)), sound.getKey() + " plays " + name + ", which does not exist");
+					}
+				}
+			}
+		} catch (IOException problem) {
+			throw new java.io.UncheckedIOException(problem);
+		}
+
+		List<String> silent = BuiltInRegistries.SOUND_EVENT.keySet().stream().filter(id -> id.getNamespace().equals("quality_of_life"))
+				.map(Identifier::getPath).filter(id -> !named.contains(id)).toList();
+		helper.assertTrue(silent.isEmpty(), "Without a sound: " + silent);
+		helper.succeed();
+	}
+
+	// Where they live
+
+	private static boolean spawnsIn(GameTestHelper helper, ResourceKey<Biome> biome, EntityType<?> type) {
+		ServerLevel level = helper.getLevel();
+		setBiome(helper, biome);
+		BlockPos spot = helper.absolutePos(new BlockPos(3, 3, 3));
+		helper.assertTrue(level.getBiome(spot).is(biome), "The test has the wrong biome");
+		return level.getChunkSource().getGenerator().getMobsAt(level, level.structureManager(), MobCategory.MONSTER, spot)
+				.unwrap().stream().anyMatch(spawner -> spawner.value().type() == type);
+	}
+
+	@GameTest(environment = QualityOfLifeTests.ALONE)
+	public void theyLiveWhereTheyShould(GameTestHelper helper) {
+		for (ResourceKey<Biome> biome : List.of(Biomes.DARK_FOREST, Biomes.PALE_GARDEN)) {
+			helper.assertTrue(spawnsIn(helper, biome, Elementals.GRAZE), "No grazes in " + biome.identifier());
+			helper.assertTrue(!spawnsIn(helper, biome, Elementals.WAVE), "Waves in " + biome.identifier());
+		}
+
+		for (ResourceKey<Biome> biome : List.of(Biomes.DEEP_OCEAN, Biomes.DEEP_COLD_OCEAN, Biomes.DEEP_FROZEN_OCEAN, Biomes.DEEP_LUKEWARM_OCEAN)) {
+			helper.assertTrue(spawnsIn(helper, biome, Elementals.WAVE), "No waves in " + biome.identifier());
+			helper.assertTrue(!spawnsIn(helper, biome, Elementals.GRAZE), "Grazes in " + biome.identifier());
+		}
+
+		for (ResourceKey<Biome> biome : List.of(Biomes.FOREST, Biomes.PLAINS, Biomes.OCEAN, Biomes.RIVER, Biomes.NETHER_WASTES, Biomes.THE_END, Biomes.DEEP_DARK)) {
+			helper.assertTrue(!spawnsIn(helper, biome, Elementals.GRAZE) && !spawnsIn(helper, biome, Elementals.WAVE), "They live in " + biome.identifier());
+		}
+
+		setBiome(helper, Biomes.PLAINS);
+		helper.succeed();
+	}
+
+	private static void setBiome(GameTestHelper helper, ResourceKey<Biome> biome) {
+		BlockPos from = helper.absolutePos(BlockPos.ZERO);
+		BlockPos to = helper.absolutePos(new BlockPos(7, 7, 7));
+		helper.getLevel().getServer().getCommands().performPrefixedCommand(helper.getLevel().getServer().createCommandSourceStack().withSuppressedOutput(),
+				"fillbiome %d %d %d %d %d %d %s".formatted(from.getX(), from.getY(), from.getZ(), to.getX(), to.getY(), to.getZ(), biome.identifier()));
+	}
+
+	/** They look like their forest, and stay like that wherever they go. */
+	@GameTest(environment = QualityOfLifeTests.ALONE)
+	public void grazesMatchTheirForest(GameTestHelper helper) {
+		floor(helper, Blocks.GRASS_BLOCK);
+		ServerLevel level = helper.getLevel();
+		BlockPos spot = helper.absolutePos(new BlockPos(3, 2, 3));
+
+		for (ResourceKey<Biome> biome : List.of(Biomes.PALE_GARDEN, Biomes.DARK_FOREST)) {
+			setBiome(helper, biome);
+			helper.assertTrue(level.getBiome(spot).is(biome), "The test has the wrong forest");
+			boolean isPale = biome == Biomes.PALE_GARDEN;
+			Graze graze = Elementals.GRAZE.spawn(level, spot, EntitySpawnReason.NATURAL);
+			helper.assertTrue(graze.isPale() == isPale, "Wrong colors in " + biome.identifier());
+			TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
+			graze.saveWithoutId(output);
+			Graze loaded = Elementals.GRAZE.create(level, EntitySpawnReason.LOAD);
+			loaded.load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), output.buildResult()));
+			helper.assertTrue(loaded.isPale() == isPale, "Wrong colors after loading in " + biome.identifier());
+			graze.discard();
+		}
+
+		setBiome(helper, Biomes.PLAINS);
+		helper.succeed();
+	}
+
+	// The graze
+
+	/** A graze alone in a room with someone it does not like. */
+	@GameTest(maxTicks = 300)
+	public void grazeJumpsAndTheGroundShakes(GameTestHelper helper) {
+		floor(helper, Blocks.GRASS_BLOCK);
+		helper.setBlock(new BlockPos(5, 2, 1), Blocks.POPPY);
+		Map<BlockPos, BlockState> before = blocks(helper);
+		Mob victim = dummy(helper, EntityTypes.IRON_GOLEM, new Vec3(3.5, 2.0, 6.5));
+		Graze graze = put(helper, Elementals.GRAZE, new Vec3(3.5, 2.0, 1.5));
+		graze.setTarget(victim);
+		double ground = graze.getY();
+		double[] highest = {0.0};
+		Set<Graze.Stance> seen = new HashSet<>();
+		helper.onEachTick(() -> {
+			highest[0] = Math.max(highest[0], graze.getY() - ground);
+			seen.add(graze.stance());
+		});
+		helper.startSequence().thenWaitUntil(() -> helper.assertTrue(!all(helper, Earthquake.class).isEmpty(), "No earthquake")).thenExecute(() -> {
+			helper.assertTrue(highest[0] > 3.0 && highest[0] < 4.5, "It jumped " + highest[0] + " blocks high");
+			helper.assertTrue(seen.contains(Graze.Stance.CROUCHING) && seen.contains(Graze.Stance.LEAPING), "It only did this: " + seen);
+			helper.assertTrue(graze.onGround(), "The ground shakes before it lands");
+			double distance = graze.position().subtract(victim.position()).horizontalDistance();
+			System.out.println("ELEMENTAL a graze jumped " + highest[0] + " high and landed " + distance + " from its enemy");
+			helper.assertTrue(distance < 2.6, "It landed " + distance + " away");
+			graze.setNoAi(true);
+		}).thenIdle(25).thenExecute(() -> {
+			helper.assertTrue(lost(victim) == Earthquake.Size.LARGE.damage, "The ground did " + lost(victim) + " damage");
+			helper.assertTrue(lost(graze) == 0.0F, "It hurt itself");
+			helper.assertTrue(all(helper, Earthquake.class).isEmpty(), "The ground still shakes");
+			Map<BlockPos, BlockState> after = blocks(helper);
+			helper.assertTrue(before.equals(after), "It changed the ground");
+		}).thenSucceed();
+	}
+
+	/** On open ground everyone in reach is thrown up once, and nobody else. */
+	@GameTest(maxTicks = 80)
+	public void earthquakeThrowsEveryoneUpOnce(GameTestHelper helper) {
+		floor(helper, Blocks.STONE);
+		Graze graze = dummy(helper, Elementals.GRAZE, new Vec3(3.5, 2.0, 3.5));
+		List<Mob> victims = new ArrayList<>();
+
+		for (Vec3 spot : List.of(new Vec3(1.5, 2.0, 1.5), new Vec3(6.5, 2.0, 3.5), new Vec3(3.5, 2.0, 7.0))) {
+			victims.add(put(helper, EntityTypes.VILLAGER, spot));
+		}
+
+		Mob zombie = dummy(helper, EntityTypes.HUSK, new Vec3(1.5, 2.0, 5.5));
+		// It flies over the ring, as if it had jumped.
+		Mob jumping = dummy(helper, EntityTypes.VILLAGER, new Vec3(5.5, 2.9, 5.5));
+		victims.forEach(victim -> victim.setSpeed(0.0F));
+		double ground = helper.absoluteVec(new Vec3(0.0, 2.0, 0.0)).y;
+		double[] highest = new double[victims.size()];
+		helper.onEachTick(() -> {
+			for (int i = 0; i < highest.length; i++) {
+				highest[i] = Math.max(highest[i], victims.get(i).getY() - ground);
+			}
+		});
+		Earthquake.start(helper.getLevel(), graze.position(), Earthquake.Size.LARGE, graze);
+		helper.startSequence().thenIdle(35).thenExecute(() -> {
+			for (int i = 0; i < highest.length; i++) {
+				helper.assertTrue(lost(victims.get(i)) == Earthquake.Size.LARGE.damage, "Villager " + i + " lost " + lost(victims.get(i)));
+				helper.assertTrue(highest[i] > 0.8 && highest[i] < 2.5, "Villager " + i + " flew " + highest[i] + " high");
+			}
+
+			helper.assertTrue(lost(zombie) == 0.0F, "It hurts other monsters");
+			helper.assertTrue(lost(jumping) == 0.0F, "It hurts those in the air");
+			helper.assertTrue(lost(graze) == 0.0F, "It hurts itself");
+		}).thenSucceed();
+	}
+
+	@GameTest(maxTicks = 60)
+	public void wallsStopAnEarthquake(GameTestHelper helper) {
+		floor(helper, Blocks.STONE);
+		BlockPos.betweenClosed(-3, 2, 5, 10, 4, 5).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.STONE));
+		Mob behind = dummy(helper, EntityTypes.VILLAGER, new Vec3(3.5, 2.0, 6.5));
+		Mob before = dummy(helper, EntityTypes.VILLAGER, new Vec3(3.5, 2.0, 4.4));
+		helper.setBlock(new BlockPos(1, 2, 2), Blocks.STONE);
+		// One block higher.
+		Mob above = dummy(helper, EntityTypes.VILLAGER, new Vec3(1.5, 3.0, 2.5));
+		Graze graze = dummy(helper, Elementals.GRAZE, new Vec3(3.5, 2.0, 2.5));
+		Earthquake.start(helper.getLevel(), graze.position(), Earthquake.Size.LARGE, graze);
+		helper.startSequence().thenIdle(30).thenExecute(() -> {
+			helper.assertTrue(lost(behind) == 0.0F, "It went through the wall");
+			helper.assertTrue(lost(before) > 0.0F, "Nothing happened before the wall");
+			helper.assertTrue(lost(above) > 0.0F, "It does not get up one block");
+		}).thenSucceed();
+	}
+
+	/** It only gets hurt by falling if it is not jumping. */
+	@GameTest
+	public void grazesSurviveFalling(GameTestHelper helper) {
+		Graze graze = dummy(helper, Elementals.GRAZE, new Vec3(3.5, 2.0, 3.5));
+		helper.assertTrue(!graze.causeFallDamage(30.0, 1.0F, helper.getLevel().damageSources().fall()) && lost(graze) == 0.0F, "Falling hurts it");
+		helper.succeed();
+	}
+
+	// The graze ball
+
+	/** Lets a ball fly until it is gone, all at once. */
+	private static Vec3 fly(GameTestHelper helper, Projectile ball, Vec3 from, Vec3 way, float speed) {
+		ball.setPos(helper.absoluteVec(from));
+		ball.shoot(way.x, way.y, way.z, speed, 0.0F);
+		helper.getLevel().addFreshEntity(ball);
+		Vec3 last = ball.position();
+
+		for (int i = 0; i < 80 && !ball.isRemoved(); i++) {
+			ball.tick();
+			ball.tickCount++;
+			last = ball.position();
+		}
+
+		helper.assertTrue(ball.isRemoved(), "It never stopped");
+		return last;
+	}
+
+	private static void dropGrazeBall(GameTestHelper helper, LivingEntity thrower, double x, double z) {
+		fly(helper, new GrazeBall(helper.getLevel(), thrower, new ItemStack(Elementals.GRAZE_BALL)), new Vec3(x, 5.0, z), new Vec3(0.0, -1.0, 0.0), 1.0F);
+	}
+
+	private static int count(GameTestHelper helper, Block block) {
+		return (int) BlockPos.betweenClosedStream(-2, 0, -2, 9, 7, 9).filter(pos -> helper.getBlockState(pos).is(block)).count();
+	}
+
+	@GameTest(maxTicks = 60)
+	public void grazeBallMakesASmallEarthquake(GameTestHelper helper) {
+		floor(helper, Blocks.STONE);
+		ServerPlayer player = player(helper, new Vec3(3.5, 2.0, 1.8));
+		Mob near = dummy(helper, EntityTypes.HUSK, new Vec3(4.9, 2.0, 3.5));
+		Mob far = dummy(helper, EntityTypes.HUSK, new Vec3(7.9, 2.0, 3.5));
+		Wolf wolf = dummy(helper, EntityTypes.WOLF, new Vec3(3.5, 2.0, 4.8));
+		wolf.tame(player);
+		dropGrazeBall(helper, player, 3.5, 3.5);
+		helper.assertTrue(all(helper, Earthquake.class).size() == 1 && all(helper, Earthquake.class).getFirst().size() == Earthquake.Size.SMALL, "No small earthquake");
+		helper.startSequence().thenIdle(20).thenExecute(() -> {
+			helper.assertTrue(lost(near) == Earthquake.Size.SMALL.damage, "The husk lost " + lost(near));
+			helper.assertTrue(lost(far) == 0.0F, "It reaches too far");
+			helper.assertTrue(lost(player) == 0.0F && lost(wolf) == 0.0F, "It hurt whoever threw it, or their dog");
+			player.discard();
+		}).thenSucceed();
+	}
+
+	/** "Barely mess up the ground": a few blocks get cracks, nothing is lost. */
+	@GameTest
+	public void grazeBallBarelyChangesTheGround(GameTestHelper helper) {
+		ServerPlayer player = player(helper, new Vec3(0.5, 2.0, 0.5));
+		int most = 0;
+		int sum = 0;
+
+		for (int i = 0; i < 40; i++) {
+			floor(helper, Blocks.GRASS_BLOCK);
+			dropGrazeBall(helper, player, 3.5, 3.5);
+			all(helper, Earthquake.class).forEach(Entity::discard);
+			int cracked = count(helper, Blocks.DIRT);
+			most = Math.max(most, cracked);
+			sum += cracked;
+			helper.assertTrue(count(helper, Blocks.DIRT) + count(helper, Blocks.GRASS_BLOCK) == 128, "Blocks are gone");
+		}
+
+		System.out.println("ELEMENTAL a graze ball cracks " + sum / 40.0 + " blocks, and never more than " + most);
+		helper.assertTrue(sum > 40 && sum < 40 * 7 && most <= 13, "It cracked " + sum + " blocks in 40 tries, and up to " + most);
+		player.discard();
+		helper.succeed();
+	}
+
+	/** What people build and plant stays. */
+	@GameTest
+	public void grazeBallSparesBuildings(GameTestHelper helper) {
+		ServerPlayer player = player(helper, new Vec3(0.5, 2.0, 0.5));
+
+		for (Block ground : List.of(Blocks.OAK_PLANKS, Blocks.STONE_BRICKS, Blocks.DIAMOND_BLOCK, Blocks.OBSIDIAN, Blocks.DIRT_PATH, Blocks.GLASS)) {
+			floor(helper, ground);
+
+			for (int i = 0; i < 10; i++) {
+				dropGrazeBall(helper, player, 3.5, 3.5);
+			}
+
+			helper.assertTrue(count(helper, ground) == 128, "It broke " + ground);
+		}
+
+		floor(helper, Blocks.GRASS_BLOCK);
+		BlockPos.betweenClosed(1, 2, 1, 6, 2, 6).forEach(pos -> helper.setBlock(pos.immutable(), (pos.getX() + pos.getZ()) % 2 == 0 ? Blocks.TORCH : Blocks.OAK_SAPLING));
+
+		for (int i = 0; i < 20; i++) {
+			dropGrazeBall(helper, player, 3.5, 3.5);
+		}
+
+		helper.assertTrue(count(helper, Blocks.TORCH) == 18 && count(helper, Blocks.OAK_SAPLING) == 18, "It broke torches or saplings");
+		all(helper, Earthquake.class).forEach(Entity::discard);
+		player.discard();
+		helper.succeed();
+	}
+
+	/** Those who may not build can't change the ground with it, and neither can those who threw it and left. */
+	@GameTest
+	public void grazeBallRespectsProtection(GameTestHelper helper) {
+		floor(helper, Blocks.GRASS_BLOCK);
+		ServerPlayer visitor = player(helper, new Vec3(0.5, 2.0, 0.5));
+		visitor.setGameMode(GameType.ADVENTURE);
+
+		for (int i = 0; i < 20; i++) {
+			dropGrazeBall(helper, visitor, 3.5, 3.5);
+		}
+
+		helper.assertTrue(count(helper, Blocks.DIRT) == 0, "Someone in adventure mode changed the ground");
+		visitor.setGameMode(GameType.SURVIVAL);
+		List<GrazeBall> balls = new ArrayList<>();
+
+		for (int i = 0; i < 20; i++) {
+			balls.add(new GrazeBall(helper.getLevel(), visitor, new ItemStack(Elementals.GRAZE_BALL)));
+		}
+
+		visitor.discard();
+		balls.forEach(ball -> fly(helper, ball, new Vec3(3.5, 5.0, 3.5), new Vec3(0.0, -1.0, 0.0), 1.0F));
+		helper.assertTrue(count(helper, Blocks.DIRT) == 0, "A ball of someone who left changed the ground");
+		all(helper, Earthquake.class).forEach(Entity::discard);
+		helper.succeed();
+	}
+
+	/** A ball that hits someone, a wall or a tree still shakes the ground below. */
+	@GameTest
+	public void grazeBallFindsTheGround(GameTestHelper helper) {
+		floor(helper, Blocks.STONE);
+		helper.setBlock(new BlockPos(6, 4, 3), Blocks.OAK_LOG);
+		ServerPlayer player = player(helper, new Vec3(0.5, 2.0, 0.5));
+		fly(helper, new GrazeBall(helper.getLevel(), player, new ItemStack(Elementals.GRAZE_BALL)), new Vec3(1.5, 4.5, 3.5), new Vec3(1.0, 0.0, 0.0), 1.5F);
+		List<Earthquake> quakes = all(helper, Earthquake.class);
+		helper.assertTrue(quakes.size() == 1 && Math.abs(quakes.getFirst().getY() - helper.absoluteVec(new Vec3(0.0, 2.0, 0.0)).y) < 0.01, "It should shake the ground: " + quakes);
+		quakes.forEach(Entity::discard);
+		// Far above the ground there is nothing to shake.
+		dropGrazeBallOn(helper, player, new BlockPos(3, 7, 3));
+		player.discard();
+		helper.succeed();
+	}
+
+	private static void dropGrazeBallOn(GameTestHelper helper, LivingEntity thrower, BlockPos pos) {
+		Mob target = dummy(helper, EntityTypes.VEX, Vec3.atBottomCenterOf(pos));
+		target.setNoGravity(true);
+		fly(helper, new GrazeBall(helper.getLevel(), thrower, new ItemStack(Elementals.GRAZE_BALL)), Vec3.atBottomCenterOf(pos).add(0.0, 2.0, 0.0), new Vec3(0.0, -1.0, 0.0), 1.0F);
+		helper.assertTrue(all(helper, Earthquake.class).isEmpty(), "An earthquake in the air");
+		target.discard();
+	}
+
+	// The wave
+
+	/** It floats, is not hurt by water, keeps quiet, and shoots three balls. */
+	@GameTest(maxTicks = 400)
+	public void waveShootsThreeBalls(GameTestHelper helper) {
+		tank(helper);
+		Wave wave = put(helper, Elementals.WAVE, new Vec3(1.8, 3.0, 1.8));
+		Mob victim = dummy(helper, EntityTypes.IRON_GOLEM, new Vec3(5.5, 1.0, 5.5));
+		wave.setTarget(victim);
+		Set<Integer> balls = new HashSet<>();
+		boolean[] charged = {false};
+		int[] first = {0};
+		helper.onEachTick(() -> {
+			charged[0] |= wave.isCharged();
+			all(helper, WaveBall.class).forEach(ball -> balls.add(ball.getId()));
+
+			if (!balls.isEmpty()) {
+				first[0]++;
+			}
+		});
+		helper.startSequence().thenWaitUntil(() -> helper.assertTrue(first[0] > 40, "It does not shoot")).thenExecute(() -> {
+			helper.assertTrue(charged[0], "It did not charge");
+			helper.assertTrue(balls.size() == 3, "It shot " + balls.size() + " balls");
+			helper.assertTrue(lost(victim) >= WaveBall.DAMAGE, "The golem only lost " + lost(victim));
+			helper.assertTrue(lost(wave) == 0.0F && wave.isInWater(), "It does not like the water");
+			System.out.println("ELEMENTAL three balls of a wave did " + lost(victim) + " damage to a golem");
+		}).thenSucceed();
+	}
+
+	/** What it needs is the opposite of what a blaze needs. */
+	@GameTest(maxTicks = 300)
+	public void waveNeedsWater(GameTestHelper helper) {
+		floor(helper, Blocks.STONE);
+		BlockPos.betweenClosed(0, 2, 0, 7, 5, 7).forEach(pos -> {
+			if (pos.getX() == 0 || pos.getX() == 7 || pos.getZ() == 0 || pos.getZ() == 7) {
+				helper.setBlock(pos.immutable(), Blocks.GLASS);
+			}
+		});
+		Wave wave = put(helper, Elementals.WAVE, new Vec3(3.5, 2.0, 3.5));
+		helper.startSequence().thenIdle(35).thenExecute(() -> helper.assertTrue(lost(wave) == 0.0F, "It should last a moment"))
+				.thenWaitUntil(() -> helper.assertTrue(lost(wave) >= 3.0F, "It can do without water")).thenSucceed();
+	}
+
+	@GameTest
+	public void waveKeepsQuiet(GameTestHelper helper) {
+		Wave wave = Elementals.WAVE.create(helper.getLevel(), EntitySpawnReason.COMMAND);
+
+		try {
+			Class<?> type = Wave.class;
+			java.lang.reflect.Method method = null;
+
+			while (method == null) {
+				type = type.getSuperclass() == Object.class ? null : type;
+				helper.assertTrue(type != null, "No method for the sound");
+				method = java.util.Arrays.stream(type.getDeclaredMethods()).filter(one -> one.getName().equals("getAmbientSound")).findFirst().orElse(null);
+				type = type.getSuperclass();
+			}
+
+			method.setAccessible(true);
+			helper.assertTrue(method.invoke(wave) == null, "It hums");
+		} catch (ReflectiveOperationException problem) {
+			throw new IllegalStateException(problem);
+		}
+
+		helper.succeed();
+	}
+
+	// The wave ball
+
+	private static WaveBall waveBall(GameTestHelper helper, LivingEntity thrower) {
+		return new WaveBall(helper.getLevel(), thrower, new ItemStack(Elementals.WAVE_BALL));
+	}
+
+	/** Four in a row: it goes through three of them, and the last one only gets wet. */
+	@GameTest
+	public void waveBallPiercesThree(GameTestHelper helper) {
+		ServerPlayer player = player(helper, new Vec3(3.5, 2.0, -3.0));
+		List<Mob> row = new ArrayList<>();
+
+		for (int i = 0; i < 4; i++) {
+			row.add(dummy(helper, EntityTypes.HUSK, new Vec3(3.5, 2.0, i * 2.2)));
+		}
+
+		row.forEach(husk -> husk.setNoGravity(true));
+		fly(helper, waveBall(helper, player), new Vec3(3.5, 3.0, -2.0), new Vec3(0.0, 0.0, 1.0), 1.5F);
+
+		// A husk has two points of armor, which take away less than a twelfth.
+		for (int i = 0; i < 3; i++) {
+			helper.assertTrue(lost(row.get(i)) > WaveBall.DAMAGE * 0.85F && lost(row.get(i)) <= WaveBall.DAMAGE, "Husk " + i + " lost " + lost(row.get(i)));
+		}
+
+		helper.assertTrue(lost(row.get(3)) > 0.0F && lost(row.get(3)) <= WaveBall.SPLASH_DAMAGE, "The fourth lost " + lost(row.get(3)));
+		player.discard();
+		helper.succeed();
+	}
+
+	/** It bursts where it hits, and hurts everyone around, but not behind walls, and not the thrower or their dog. */
+	@GameTest
+	public void waveBallHurtsAllAround(GameTestHelper helper) {
+		floor(helper, Blocks.STONE);
+		ServerPlayer player = player(helper, new Vec3(3.5, 2.0, 0.8));
+		Mob hit = dummy(helper, EntityTypes.HUSK, new Vec3(3.5, 2.0, 3.5));
+		Mob beside = dummy(helper, EntityTypes.HUSK, new Vec3(5.3, 2.0, 3.5));
+		helper.setBlock(new BlockPos(2, 2, 3), Blocks.STONE);
+		helper.setBlock(new BlockPos(2, 3, 3), Blocks.STONE);
+		helper.setBlock(new BlockPos(2, 2, 2), Blocks.STONE);
+		helper.setBlock(new BlockPos(2, 3, 2), Blocks.STONE);
+		Mob behindWall = dummy(helper, EntityTypes.HUSK, new Vec3(1.5, 2.0, 3.5));
+		Mob far = dummy(helper, EntityTypes.HUSK, new Vec3(7.5, 2.0, 3.5));
+		Wolf wolf = dummy(helper, EntityTypes.WOLF, new Vec3(4.6, 2.0, 2.4));
+		wolf.tame(player);
+		// Down, so it ends on the floor right behind the first one.
+		fly(helper, waveBall(helper, player), new Vec3(3.5, 3.5, 2.0), new Vec3(0.0, -1.0, 1.0), 1.5F);
+		helper.assertTrue(lost(hit) > WaveBall.DAMAGE * 0.85F, "The one it hit lost " + lost(hit));
+		helper.assertTrue(lost(beside) > WaveBall.SPLASH_DAMAGE * 0.85F && lost(beside) <= WaveBall.SPLASH_DAMAGE, "The one beside lost " + lost(beside));
+		helper.assertTrue(lost(behindWall) == 0.0F, "It hurts through walls");
+		helper.assertTrue(lost(far) == 0.0F, "It reaches too far");
+		helper.assertTrue(lost(player) == 0.0F && lost(wolf) == 0.0F, "It hurt whoever threw it, or their dog");
+		player.discard();
+		helper.succeed();
+	}
+
+	/** How far it gets in this many ticks. */
+	private static Vec3 travel(GameTestHelper helper, Projectile ball, int ticks) {
+		Vec3 from = helper.absoluteVec(new Vec3(-20.0, 4.5, 3.5));
+		ball.setPos(from);
+		ball.shoot(1.0, 0.0, 0.0, 1.5F, 0.0F);
+
+		for (int i = 0; i < ticks; i++) {
+			ball.tick();
+		}
+
+		helper.assertTrue(!ball.isRemoved(), "Something was in its way");
+		return ball.position().subtract(from);
+	}
+
+	/** Under water it is as fast as in the air. Everything else that one can throw is slowed down there. */
+	@GameTest(environment = QualityOfLifeTests.ALONE)
+	public void waveBallKeepsItsSpeedUnderWater(GameTestHelper helper) {
+		ServerPlayer player = player(helper, new Vec3(-22.0, 2.0, 3.5));
+		BlockPos from = helper.absolutePos(new BlockPos(-22, 1, 1));
+		BlockPos to = helper.absolutePos(new BlockPos(14, 7, 6));
+		Vec3[] way = new Vec3[2];
+		Vec3[] snowball = new Vec3[2];
+
+		for (int i = 0; i < 2; i++) {
+			for (BlockPos pos : BlockPos.betweenClosed(from, to)) {
+				// Without telling the neighbors, or it would flow away.
+				helper.getLevel().setBlock(pos, (i == 0 ? Blocks.AIR : Blocks.WATER).defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+			}
+
+			way[i] = travel(helper, waveBall(helper, player), 20);
+			snowball[i] = travel(helper, new net.minecraft.world.entity.projectile.throwableitemprojectile.Snowball(helper.getLevel(), player, new ItemStack(Items.SNOWBALL)), 8);
+		}
+
+		for (BlockPos pos : BlockPos.betweenClosed(from, to)) {
+			helper.getLevel().setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+		}
+
+		player.discard();
+		System.out.println("ELEMENTAL in 20 ticks a wave ball gets " + way[0] + " in the air and " + way[1] + " in water; a snowball in 8 ticks " + snowball[0] + " and " + snowball[1]);
+		helper.assertTrue(way[1].x > 29.9 && way[1].x >= way[0].x - 0.01, "In water it only gets " + way[1].x + " blocks far, and in the air " + way[0].x);
+		helper.assertTrue(Math.abs(way[1].y) < 0.01 && way[0].y < -1.0, "It should only sink in the air: " + way[1].y + " and " + way[0].y);
+		helper.assertTrue(snowball[1].x < snowball[0].x * 0.8, "The test does not have water");
+		helper.succeed();
+	}
+
+	/** It flies straight ahead, past those who are not in its way. */
+	@GameTest
+	public void waveBallDoesNotFollow(GameTestHelper helper) {
+		ServerPlayer player = player(helper, new Vec3(0.5, 2.0, 0.5));
+		Mob aside = dummy(helper, EntityTypes.HUSK, new Vec3(5.5, 2.0, 5.5));
+		aside.setNoGravity(true);
+		WaveBall ball = waveBall(helper, player);
+		ball.setPos(helper.absoluteVec(new Vec3(1.0, 3.0, 0.5)));
+		ball.shoot(0.0, 0.0, 1.0, 1.0F, 0.0F);
+
+		for (int i = 0; i < 10; i++) {
+			ball.tick();
+		}
+
+		Vec3 movement = ball.getDeltaMovement();
+		helper.assertTrue(Math.abs(movement.x) < 1.0E-6 && movement.z > 0.99 && lost(aside) == 0.0F, "It turned: " + movement);
+		player.discard();
+		helper.succeed();
+	}
+
+	/** With a real use of the item, in both hands' ways. */
+	@GameTest
+	public void ballsAreThrownOneAtATime(GameTestHelper helper) {
+		ServerPlayer player = player(helper, new Vec3(3.5, 4.0, 3.5));
+
+		for (Item item : List.of(Elementals.GRAZE_BALL, Elementals.WAVE_BALL)) {
+			player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item, 16));
+			player.gameMode.useItem(player, helper.getLevel(), player.getMainHandItem(), InteractionHand.MAIN_HAND);
+			helper.assertTrue(player.getMainHandItem().getCount() == 15, "It took " + (16 - player.getMainHandItem().getCount()));
+			List<Projectile> balls = all(helper, Projectile.class);
+			helper.assertTrue(balls.size() == 1 && balls.getFirst().getOwner() == player && balls.getFirst().getDeltaMovement().length() > 1.4, "It threw " + balls);
+			balls.forEach(Entity::discard);
+		}
+
+		player.discard();
+		helper.succeed();
+	}
+
+	/** With real players near, no wave ball and no earthquake may hurt those that nobody can hurt. */
+	@GameTest(maxTicks = 40)
+	public void creativePlayersAreSafe(GameTestHelper helper) {
+		floor(helper, Blocks.STONE);
+		ServerPlayer player = player(helper, new Vec3(3.5, 2.0, 5.0));
+		player.setGameMode(GameType.CREATIVE);
+		Graze graze = dummy(helper, Elementals.GRAZE, new Vec3(3.5, 2.0, 2.0));
+		Earthquake.start(helper.getLevel(), graze.position(), Earthquake.Size.LARGE, graze);
+		helper.startSequence().thenIdle(25).thenExecute(() -> {
+			helper.assertTrue(lost(player) == 0.0F, "It hurt someone in creative mode");
+			player.discard();
+		}).thenSucceed();
+	}
+
+	@GameTest
+	public void seaStoneNeedsAWaveRod(GameTestHelper helper) {
+		for (boolean goldfish : new boolean[] {false, true}) {
+			CraftingInput input = CraftingInput.of(3, 3, List.of(
+					ItemStack.EMPTY, new ItemStack(Items.TRIDENT), ItemStack.EMPTY,
+					new ItemStack(Items.SPONGE), new ItemStack(Items.HEART_OF_THE_SEA), new ItemStack(Items.GLOW_INK_SAC),
+					ItemStack.EMPTY, new ItemStack(goldfish ? Metallurgy.GOLDFISH : Elementals.WAVE_ROD), ItemStack.EMPTY));
+			ItemStack made = helper.getLevel().recipeAccess().getRecipeFor(RecipeType.CRAFTING, input, helper.getLevel())
+					.map(recipe -> recipe.value().assemble(input)).orElse(ItemStack.EMPTY);
+			helper.assertTrue(goldfish ? made.isEmpty() : made.is(Metallurgy.SEA_STONE), "With " + input.getItem(7) + " it made " + made);
+		}
+
+		helper.succeed();
+	}
+}

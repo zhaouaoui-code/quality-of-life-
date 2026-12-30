@@ -1,5 +1,7 @@
 package qualityoflife.client;
 
+import java.util.function.Function;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -10,18 +12,20 @@ import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
 
-import qualityoflife.mushroom.SporeBall;
-
-/** Draws a thrown spore ball as a tumbling 3D ball, instead of a flat picture facing the camera. */
-public class SporeBallRenderer extends EntityRenderer<SporeBall, SporeBallRenderer.State> {
+/** Draws a thrown ball as a tumbling 3D ball, instead of a flat picture facing the camera. */
+public class BallRenderer<T extends Entity> extends EntityRenderer<T, BallRenderer.State> {
 	private static final float SPIN = 24.0F;
 
+	private final Function<T, ItemStack> item;
 	private final ItemModelResolver itemModels;
 
-	public SporeBallRenderer(EntityRendererProvider.Context context) {
+	public BallRenderer(EntityRendererProvider.Context context, Function<T, ItemStack> item) {
 		super(context);
+		this.item = item;
 		this.itemModels = context.getItemModelResolver();
 		this.shadowRadius = 0.15F;
 	}
@@ -32,9 +36,9 @@ public class SporeBallRenderer extends EntityRenderer<SporeBall, SporeBallRender
 	}
 
 	@Override
-	public void extractRenderState(SporeBall ball, State state, float partialTick) {
+	public void extractRenderState(T ball, State state, float partialTick) {
 		super.extractRenderState(ball, state, partialTick);
-		this.itemModels.updateForNonLiving(state.item, ball.getItem(), ItemDisplayContext.NONE, ball);
+		this.itemModels.updateForNonLiving(state.item, this.item.apply(ball), ItemDisplayContext.NONE, ball);
 	}
 
 	@Override

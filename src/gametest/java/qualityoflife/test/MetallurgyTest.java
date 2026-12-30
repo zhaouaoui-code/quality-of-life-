@@ -41,6 +41,7 @@ import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 
 import qualityoflife.QualityOfLife;
+import qualityoflife.elemental.Elementals;
 import qualityoflife.metallurgy.Alloy;
 import qualityoflife.metallurgy.AlloyLook;
 import qualityoflife.metallurgy.Metallurgy;
@@ -252,10 +253,9 @@ public class MetallurgyTest {
 		ItemStack trident = new ItemStack(Items.TRIDENT);
 		ItemStack sponge = new ItemStack(Items.SPONGE);
 		ItemStack ink = new ItemStack(Items.GLOW_INK_SAC);
+		ItemStack rod = new ItemStack(Elementals.WAVE_ROD);
 
-		ItemStack goldfish = new ItemStack(Metallurgy.GOLDFISH);
-
-		for (List<ItemStack> around : List.of(List.of(trident, sponge, ink, goldfish), List.of(ink, goldfish, trident, sponge), List.of(goldfish, sponge, ink, trident))) {
+		for (List<ItemStack> around : List.of(List.of(trident, sponge, ink, rod), List.of(ink, rod, trident, sponge), List.of(rod, sponge, ink, trident))) {
 			CraftingInput input = CraftingInput.of(3, 3, List.of(
 					ItemStack.EMPTY, around.get(0), ItemStack.EMPTY,
 					around.get(1), heart, around.get(2),
@@ -263,7 +263,7 @@ public class MetallurgyTest {
 			helper.assertTrue(craft(helper, input).is(Metallurgy.SEA_STONE), "Sea stone should craft in any order");
 		}
 
-		helper.assertTrue(craft(helper, heart, trident, sponge, ink).isEmpty(), "Sea stone should need a goldfish");
+		helper.assertTrue(craft(helper, heart, trident, sponge, ink).isEmpty(), "Sea stone should need a wave rod");
 
 		helper.succeed();
 	}

@@ -1,0 +1,162 @@
+{
+  "entity.graze.ambient": {
+    "subtitle": "subtitles.quality_of_life.entity.graze.ambient",
+    "sounds": [
+      {
+        "name": "minecraft:block.azalea_leaves.step",
+        "type": "event",
+        "volume": 1,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:block.hanging_roots.step",
+        "type": "event",
+        "volume": 1,
+        "pitch": 0.7
+      }
+    ]
+  },
+  "entity.graze.hurt": {
+    "subtitle": "subtitles.quality_of_life.entity.graze.hurt",
+    "sounds": [
+      {
+        "name": "minecraft:block.roots.break",
+        "type": "event",
+        "volume": 1,
+        "pitch": 0.8
+      }
+    ]
+  },
+  "entity.graze.death": {
+    "subtitle": "subtitles.quality_of_life.entity.graze.death",
+    "sounds": [
+      {
+        "name": "minecraft:block.rooted_dirt.break",
+        "type": "event",
+        "volume": 1,
+        "pitch": 0.6
+      }
+    ]
+  },
+  "entity.graze.crouch": {
+    "subtitle": "subtitles.quality_of_life.entity.graze.crouch",
+    "sounds": [
+      {
+        "name": "minecraft:entity.creaking.sway",
+        "type": "event",
+        "volume": 1,
+        "pitch": 1.0
+      }
+    ]
+  },
+  "entity.graze.leap": {
+    "subtitle": "subtitles.quality_of_life.entity.graze.leap",
+    "sounds": [
+      {
+        "name": "minecraft:block.moss.break",
+        "type": "event",
+        "volume": 1,
+        "pitch": 0.6
+      }
+    ]
+  },
+  "entity.earthquake": {
+    "subtitle": "subtitles.quality_of_life.entity.earthquake",
+    "sounds": [
+      {
+        "name": "minecraft:item.mace.smash_ground_heavy",
+        "type": "event",
+        "volume": 1,
+        "pitch": 0.6
+      }
+    ]
+  },
+  "entity.graze_ball.throw": {
+    "subtitle": "subtitles.quality_of_life.entity.graze_ball.throw",
+    "sounds": [
+      {
+        "name": "minecraft:entity.snowball.throw",
+        "type": "event",
+        "volume": 1,
+        "pitch": 0.6
+      }
+    ]
+  },
+  "entity.graze_ball.burst": {
+    "subtitle": "subtitles.quality_of_life.entity.graze_ball.burst",
+    "sounds": [
+      {
+        "name": "minecraft:block.rooted_dirt.break",
+        "type": "event",
+        "volume": 1,
+        "pitch": 0.9
+      }
+    ]
+  },
+  "entity.wave.hurt": {
+    "subtitle": "subtitles.quality_of_life.entity.wave.hurt",
+    "sounds": [
+      {
+        "name": "minecraft:entity.guardian.hurt",
+        "type": "event",
+        "volume": 1,
+        "pitch": 1.3
+      }
+    ]
+  },
+  "entity.wave.death": {
+    "subtitle": "subtitles.quality_of_life.entity.wave.death",
+    "sounds": [
+      {
+        "name": "minecraft:entity.guardian.death",
+        "type": "event",
+        "volume": 1,
+        "pitch": 1.3
+      }
+    ]
+  },
+  "entity.wave.charge": {
+    "subtitle": "subtitles.quality_of_life.entity.wave.charge",
+    "sounds": [
+      {
+        "name": "minecraft:block.bubble_column.upwards_inside",
+        "type": "event",
+        "volume": 1,
+        "pitch": 0.8
+      }
+    ]
+  },
+  "entity.wave.shoot": {
+    "subtitle": "subtitles.quality_of_life.entity.wave.shoot",
+    "sounds": [
+      {
+        "name": "minecraft:entity.player.splash.high_speed",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "entity.wave_ball.throw": {
+    "subtitle": "subtitles.quality_of_life.entity.wave_ball.throw",
+    "sounds": [
+      {
+        "name": "minecraft:entity.snowball.throw",
+        "type": "event",
+        "volume": 1,
+        "pitch": 0.8
+      }
+    ]
+  },
+  "entity.wave_ball.burst": {
+    "subtitle": "subtitles.quality_of_life.entity.wave_ball.burst",
+    "sounds": [
+      {
+        "name": "minecraft:entity.generic.splash",
+        "type": "event",
+        "volume": 0.7,
+        "pitch": 1.3
+      }
+    ]
+  }
+}
