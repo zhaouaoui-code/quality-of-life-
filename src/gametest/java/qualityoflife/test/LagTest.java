@@ -260,7 +260,7 @@ public class LagTest {
 		helper.succeed();
 	}
 
-	@GameTest(maxTicks = 100)
+	@GameTest(environment = QualityOfLifeTests.ALONE, maxTicks = 100)
 	public void plants(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		BlockPos corner = helper.absolutePos(BlockPos.ZERO).above(ABOVE + 40);
@@ -298,7 +298,7 @@ public class LagTest {
 		helper.succeed();
 	}
 
-	@GameTest(maxTicks = 100)
+	@GameTest(environment = QualityOfLifeTests.ALONE, maxTicks = 100)
 	public void playersAndThings(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		BlockPos corner = helper.absolutePos(BlockPos.ZERO).above(ABOVE + 30);

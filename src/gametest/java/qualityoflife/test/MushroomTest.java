@@ -276,7 +276,7 @@ public class MushroomTest {
 	}
 
 	/** Trees can stand on four blocks, and all of them turn to dirt. */
-	@GameTest
+	@GameTest(environment = QualityOfLifeTests.ALONE)
 	public void treesLeaveBuiltFloorsAlone(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		// Far above all other tests, because the trees get big.
@@ -329,7 +329,7 @@ public class MushroomTest {
 	}
 
 	/** On open ground a red ball still makes giant spruces now and then. */
-	@GameTest
+	@GameTest(environment = QualityOfLifeTests.ALONE)
 	public void giantTreesStillGrow(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		BlockPos corner = helper.absolutePos(BlockPos.ZERO).above(180);

@@ -99,7 +99,7 @@ Craft it from **2 iron blocks, a netherite ingot, 2 wind charges, a breeze rod a
 - **Sneak and right-click puts it down**, so that lightning can charge it: from a lightning rod, a copper wire or a charged
   Tesla Coil. With an empty hammer in your hand, look at a charged coil and press T, or right-click it, to take its charge. A battery can charge the coil, but not the hammer itself.
 - **Press T with a charged hammer** to lift it over your head and smash it into the ground. Lightning deals 5 hearts to everyone within 5 blocks and throws them back.
-  A strike of lightning is good for 2 slams, and that is all it can hold. Without a charge, T opens the chat as always, and you can change the key.
+  A strike of lightning is good for 2 slams, and that is all it can hold. Without a charge, T opens the chat as always, unless you look at a Tesla Coil. You can change the key.
 
 ### Villager buckets
 

@@ -1096,11 +1096,8 @@ public class LightningTest {
 		});
 	}
 
-	/**
-	 * Before a world is saved, lightning that is on its way arrives. This lets all lightning in the world arrive, also
-	 * that of other tests, so it waits until those that watch lightning move are done.
-	 */
-	@GameTest(maxTicks = 220)
+	/** Before a world is saved, lightning that is on its way arrives. */
+	@GameTest(environment = QualityOfLifeTests.ALONE, maxTicks = 40)
 	public void lightningArrivesBeforeSaving(GameTestHelper helper) {
 		ground(helper, Blocks.STONE);
 
@@ -1109,13 +1106,13 @@ public class LightningTest {
 		}
 
 		put(helper, Lightning.TESLA_COIL, 7, 1, 3);
-		helper.runAfterDelay(170, () -> {
+		helper.runAfterDelay(5, () -> {
 			strike(helper, 0, 1, 3);
 			helper.assertTrue(LightningNetwork.isRunning() && !isLit(helper, 7, 1, 3), "It should be on its way");
 			LightningNetwork.finishAll();
 			helper.assertTrue(!LightningNetwork.isRunning() && isLit(helper, 7, 1, 3), "It should have arrived");
 		});
-		helper.runAfterDelay(190, () -> {
+		helper.runAfterDelay(25, () -> {
 			for (int x = 0; x <= 6; x++) {
 				helper.assertFalse(isLit(helper, x, 1, 3), "The wires stay lit");
 			}
