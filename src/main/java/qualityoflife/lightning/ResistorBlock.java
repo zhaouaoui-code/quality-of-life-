@@ -120,14 +120,21 @@ public class ResistorBlock extends Block {
 	}
 
 	/**
-	 * Turns it. Only redstone that was just placed there can bring a new signal. Everything else may uncover one that has
-	 * been there for a while, so then it is marked as powered already, until {@link #onPlace} has a look.
+	 * Turns it. Only redstone that was just placed there can bring a new signal, if there was none before. Everything else
+	 * may uncover one that has been there for a while, so then it is marked as powered already, until {@link #onPlace} has
+	 * a look. The client never calls that and would show a signal that isn't there, so it leaves this to the server.
 	 */
 	@Override
 	protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks, BlockPos pos,
 			Direction direction, BlockPos neighborPos, BlockState neighbor, RandomSource random) {
 		Direction.Axis axis = findAxis(level, pos, state.getValue(AXIS));
-		return axis == state.getValue(AXIS) ? state : state.setValue(AXIS, axis).setValue(POWERED, !isRedstone(neighbor));
+
+		if (axis == state.getValue(AXIS)) {
+			return state;
+		}
+
+		BlockState turned = state.setValue(AXIS, axis);
+		return level.isClientSide() ? turned : turned.setValue(POWERED, state.getValue(POWERED) || !isRedstone(neighbor));
 	}
 
 	/** Also when it has turned. A signal that is already there when a command places it or a piston pushes it there is no new one. */
@@ -142,9 +149,12 @@ public class ResistorBlock extends Block {
 		}
 	}
 
+	/** Comes before {@link #updateShape}. If that is about to turn it, a signal at its old sides doesn't count any more. */
 	@Override
 	protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, @Nullable Orientation orientation, boolean movedByPiston) {
-		checkSignal(level, pos, state);
+		if (findAxis(level, pos, state.getValue(AXIS)) == state.getValue(AXIS)) {
+			checkSignal(level, pos, state);
+		}
 	}
 
 	/** Every new signal opens or closes it. */

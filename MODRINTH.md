@@ -143,6 +143,7 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 **Other**
 
 - New look for the full Shuriken Pouch.
+- Red spore balls always find room for plants, even under low branches.
 
 ## Changelog for 1.1.0
 

@@ -13,6 +13,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -622,6 +623,31 @@ public class LightningTest {
 				}).thenSucceed();
 	}
 
+	@GameTest(maxTicks = 80)
+	public void repeaterSwitchesResistorWithEachPulse(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		put(helper, Lightning.COPPER_WIRE, 2, 1, 3);
+		put(helper, Lightning.RESISTOR, 3, 1, 3);
+		Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+		player.setYRot(Direction.NORTH.toYRot());
+		put(helper, player, new ItemStack(Blocks.REPEATER), new BlockPos(3, 1, 4));
+		BlockPos signal = new BlockPos(3, 1, 5);
+		GameTestSequence sequence = helper.startSequence();
+
+		for (int i = 1; i <= 3; i++) {
+			String pulse = "Pulse " + i;
+			boolean open = i % 2 == 1;
+			sequence.thenExecute(() -> helper.setBlock(signal, Blocks.REDSTONE_BLOCK)).thenIdle(6)
+					.thenExecute(() -> {
+						assertResistor(helper, open, true, pulse);
+						helper.setBlock(signal, Blocks.AIR);
+					}).thenIdle(6)
+					.thenExecute(() -> assertResistor(helper, open, false, pulse + " over"));
+		}
+
+		sequence.thenSucceed();
+	}
+
 	// Which way the resistor turns
 
 	private static BlockState resistor(Direction.Axis axis) {
@@ -810,6 +836,27 @@ public class LightningTest {
 		});
 	}
 
+	/** A lever at one of its ends only leads lightning into it, and does not open or close it. */
+	@GameTest(maxTicks = 60)
+	public void leverLeadsIntoResistor(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		put(helper, ROD, 1, 1, 3);
+		put(helper, Blocks.LEVER, 2, 1, 3);
+		put(helper, Lightning.RESISTOR, 3, 1, 3);
+		put(helper, Lightning.TESLA_COIL, 4, 1, 3);
+		assertAxis(helper, X, "Between a lever and a coil");
+		helper.setBlock(RESISTOR, resistor(X).setValue(ResistorBlock.OPEN, true));
+		strike(helper, 1, 1, 3);
+		helper.startSequence().thenIdle(15)
+				.thenExecute(() -> {
+					helper.assertFalse(isLit(helper, 4, 1, 3), "The lever is off");
+					helper.pullLever(RESISTOR.west());
+					assertResistor(helper, true, false, "Lever on at an end");
+					strike(helper, 1, 1, 3);
+				}).thenIdle(15)
+				.thenExecute(() -> helper.assertTrue(isLit(helper, 4, 1, 3), "The lever is on")).thenSucceed();
+	}
+
 	@GameTest(maxTicks = 120)
 	public void resistorSwitchesFloor(GameTestHelper helper) {
 		buildBatteryFloor(helper, Lightning.RESISTOR, COPPER);
@@ -937,6 +984,15 @@ public class LightningTest {
 		helper.setBlock(signal, Blocks.AIR);
 		helper.setBlock(signal, Blocks.REDSTONE_BLOCK);
 		assertResistor(helper, true, true, "A new signal");
+
+		// Copper that carries a signal turns it, so that the copper is at one of its ends.
+		clear(helper);
+		put(helper, Blocks.REDSTONE_BLOCK, 3, 1, 0);
+		put(helper, Blocks.REDSTONE_WIRE, 3, 1, 1);
+		helper.setBlock(RESISTOR, resistor(X));
+		put(helper, COPPER, 3, 1, 2);
+		assertAxis(helper, Z, "Copper with a signal in the north");
+		assertResistor(helper, false, false, "Copper with a signal in the north");
 		helper.succeed();
 	}
 
