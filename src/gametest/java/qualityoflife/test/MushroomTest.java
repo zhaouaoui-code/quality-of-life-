@@ -108,32 +108,27 @@ public class MushroomTest {
 		helper.succeed();
 	}
 
-	@GameTest(maxTicks = 300)
-	public void beetrootBreedsTwoOfTheSameMushling(GameTestHelper helper) {
-		fillFloor(helper, Blocks.MYCELIUM);
+	/** They can't be fed, bred or led around with beetroot, which stays in the hand. */
+	@GameTest
+	public void beetrootDoesNothing(GameTestHelper helper) {
 		ServerPlayer player = helper.makeMockServerPlayerInLevel();
+		player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
 		player.setPos(helper.absoluteVec(new Vec3(4.5, 1.0, 6.5)));
-		player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BEETROOT, 8));
+		ItemStack beetroot = new ItemStack(Items.BEETROOT, 8);
+		player.setItemInHand(InteractionHand.MAIN_HAND, beetroot);
 
-		for (int i = 0; i < 2; i++) {
-			Mushling mushling = helper.spawn(Mushrooms.MUSHLINGS.get(MushroomType.RED), new BlockPos(2 + i * 2, 1, 3));
+		for (MushroomType type : MushroomType.values()) {
+			Mushling mushling = helper.spawnWithNoFreeWill(Mushrooms.MUSHLINGS.get(type), CENTER);
+			Mushling other = helper.spawnWithNoFreeWill(Mushrooms.MUSHLINGS.get(type), CENTER.east());
 			mushling.mobInteract(player, InteractionHand.MAIN_HAND);
-			helper.assertTrue(mushling.isInLove(), "Beetroot should make mushlings breed");
+			helper.assertTrue(!mushling.isInLove() && !mushling.isFood(beetroot) && beetroot.getCount() == 8, type + " ate beetroot");
+			// Two that were fed just before the update.
+			List.of(mushling, other).forEach(one -> one.setInLove(null));
+			helper.assertFalse(mushling.canMate(other), type + " should not breed");
+			mushling.discard();
+			other.discard();
 		}
 
-		helper.succeedWhen(() -> helper.assertTrue(
-				helper.getEntities(Mushrooms.MUSHLINGS.get(MushroomType.RED)).stream().anyMatch(Mushling::isBaby), "No baby yet"));
-	}
-
-	@GameTest
-	public void differentMushlingsDoNotBreed(GameTestHelper helper) {
-		Mushling red = helper.spawnWithNoFreeWill(Mushrooms.MUSHLINGS.get(MushroomType.RED), new BlockPos(2, 1, 3));
-		Mushling brown = helper.spawnWithNoFreeWill(Mushrooms.MUSHLINGS.get(MushroomType.BROWN), new BlockPos(4, 1, 3));
-		Mushling otherRed = helper.spawnWithNoFreeWill(Mushrooms.MUSHLINGS.get(MushroomType.RED), new BlockPos(5, 1, 3));
-		List.of(red, brown, otherRed).forEach(mushling -> mushling.setInLove(null));
-		helper.assertFalse(red.canMate(brown), "Red and brown should not breed");
-		helper.assertTrue(red.canMate(otherRed), "Two reds should breed");
-		helper.assertTrue(!red.isFood(new ItemStack(Items.WHEAT_SEEDS)), "Only beetroot should work");
 		helper.succeed();
 	}
 

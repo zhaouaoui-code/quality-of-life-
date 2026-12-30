@@ -227,8 +227,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 		step("hoglin", this::hoglinKeepsAway);
 		step("breaking mushrooms by hand", this::breakMushrooms);
 		step("mushling flees", this::mushlingFlees);
-		step("mushling follows beetroot", this::mushlingFollowsBeetroot);
-		step("mushlings breed", this::mushlingsBreed);
+		step("mushling ignores beetroot", this::mushlingIgnoresBeetroot);
 		step("villager bucket", this::carryVillager);
 	}
 
@@ -591,39 +590,27 @@ public class PlaythroughTest implements FabricClientGameTest {
 		}
 	}
 
-	private void mushlingFollowsBeetroot() {
-		arena(Blocks.GRASS_BLOCK);
-		placePlayer(0.0, 0.0, 0.0F, 10.0F);
-		hold(new ItemStack(Items.BEETROOT, 4));
-		server(level -> spawn(level, Mushrooms.MUSHLINGS.get(MushroomType.BROWN), new Vec3(0.0, FLOOR, 7.0), 0.0F));
-		film("mushling-walking", 50, 1);
-		context.waitTicks(70);
-		double distance = onServer(level -> (double) mushling(level).distanceTo(player()));
-		check(distance < 4.0, "Mushling stayed " + distance + " blocks away");
-	}
-
-	private void mushlingsBreed() {
+	/** Beetroot in the hand and right clicks with it make no difference. */
+	private void mushlingIgnoresBeetroot() {
 		arena(Blocks.GRASS_BLOCK);
 		placePlayer(0.0, 0.0, 0.0F, 30.0F);
 		hold(new ItemStack(Items.BEETROOT, 8));
-
-		for (int i = 0; i < 2; i++) {
-			// Feed each with a real right click while it stands still in front of the player.
-			Entity fed = onServer(level -> {
-				Mushling mushling = spawn(level, Mushrooms.MUSHLINGS.get(MushroomType.CRIMSON), new Vec3(0.0, FLOOR, 1.8), 180.0F);
-				mushling.setNoAi(true);
-				return mushling;
-			});
-			context.waitTicks(5);
-			use();
-			check(onServer(level -> ((Mushling) fed).isInLove()), "Right click with beetroot did nothing");
-			int side = i * 2 - 1;
-			server(level -> fed.snapTo(side * 1.5, FLOOR, 3.0, 180.0F, 0.0F));
-		}
-
-		server(level -> all(level, Mushling.class).forEach(mushling -> mushling.setNoAi(false)));
-		waitUntil(level -> all(level, Mushling.class).stream().anyMatch(Mushling::isBaby), 300, "No baby was born");
-		photograph("mushlings-breeding");
+		Entity standing = onServer(level -> {
+			Mushling mushling = spawn(level, Mushrooms.MUSHLINGS.get(MushroomType.CRIMSON), new Vec3(0.0, FLOOR, 1.8), 180.0F);
+			mushling.setNoAi(true);
+			return mushling;
+		});
+		context.waitTicks(5);
+		use();
+		check(onServer(level -> !((Mushling) standing).isInLove() && player().getMainHandItem().getCount() == 8), "It ate the beetroot");
+		server(level -> {
+			standing.discard();
+			spawn(level, Mushrooms.MUSHLINGS.get(MushroomType.BROWN), new Vec3(0.0, FLOOR, 4.0), 0.0F);
+		});
+		film("mushling-walking", 50, 1);
+		context.waitTicks(30);
+		double distance = onServer(level -> (double) mushling(level).distanceTo(player()));
+		check(distance > 7.0, "Mushling is only " + distance + " blocks away from the beetroot");
 	}
 
 	// Spore balls

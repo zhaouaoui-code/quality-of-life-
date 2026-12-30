@@ -83,7 +83,7 @@ Breaking a brown mushroom, red mushroom, warped fungus or crimson fungus has a 1
 it into a **mushling** instead of dropping the item. Mushlings have the health and speed of a chicken
 and run away from players.
 
-- Hold a **beetroot** and they follow you instead. Feed one to two of the same kind to breed them.
+- Nothing tempts them, and they can't be bred. Only breaking mushrooms gives you more of them.
 - They drop 1 spore of their kind, and possibly more with Looting.
 - 1 in 10 also drops its **mushroom cap**, which you can wear on your head. It does nothing but look silly.
 

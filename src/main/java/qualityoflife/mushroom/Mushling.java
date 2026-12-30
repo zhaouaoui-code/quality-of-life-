@@ -11,26 +11,22 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.ai.goal.BreedGoal;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.FollowParentGoal;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.PanicGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
-import net.minecraft.world.entity.ai.goal.TemptGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.ai.util.DefaultRandomPos;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
-/** The little creature a mushroom can turn into. Shy, but fond of beetroot. */
+/** The little creature a mushroom can turn into. Shy, and nothing can tempt it. */
 public class Mushling extends Animal {
 	public final MushroomType mushroom;
 
@@ -50,24 +46,24 @@ public class Mushling extends Animal {
 	protected void registerGoals() {
 		this.goalSelector.addGoal(0, new FloatGoal(this));
 		this.goalSelector.addGoal(1, new PanicGoal(this, 1.4));
-		this.goalSelector.addGoal(2, new BreedGoal(this, 1.0));
-		this.goalSelector.addGoal(3, new TemptGoal(this, 1.0, Ingredient.of(Items.BEETROOT), false));
-		this.goalSelector.addGoal(4, new FleePlayersGoal(this));
-		this.goalSelector.addGoal(5, new FollowParentGoal(this, 1.1));
-		this.goalSelector.addGoal(6, new WaterAvoidingRandomStrollGoal(this, 1.0));
-		this.goalSelector.addGoal(7, new RandomLookAroundGoal(this));
+		this.goalSelector.addGoal(2, new FleePlayersGoal(this));
+		this.goalSelector.addGoal(3, new FollowParentGoal(this, 1.1));
+		this.goalSelector.addGoal(4, new WaterAvoidingRandomStrollGoal(this, 1.0));
+		this.goalSelector.addGoal(5, new RandomLookAroundGoal(this));
 	}
 
+	/** They can't be fed, so they don't breed either. */
 	@Override
 	public boolean isFood(ItemStack stack) {
-		return stack.is(Items.BEETROOT);
+		return false;
 	}
 
 	@Override
 	public boolean canMate(Animal partner) {
-		return super.canMate(partner) && partner.getType() == getType();
+		return false;
 	}
 
+	/** Only for spawn eggs, which make a small one when they are used on a mushling. */
 	@Override
 	public @Nullable AgeableMob getBreedOffspring(ServerLevel level, AgeableMob partner) {
 		return Mushrooms.MUSHLINGS.get(this.mushroom).create(level, EntitySpawnReason.BREEDING);
@@ -83,11 +79,7 @@ public class Mushling extends Animal {
 		return SoundEvents.FUNGUS_BREAK;
 	}
 
-	private static boolean isOfferingFood(Player player) {
-		return player.getMainHandItem().is(Items.BEETROOT) || player.getOffhandItem().is(Items.BEETROOT);
-	}
-
-	/** Runs from players, except ones offering beetroot. Unlike the vanilla goal, this works in creative and on peaceful too. */
+	/** Runs from players. Unlike the vanilla goal, this works in creative and on peaceful too. */
 	private static class FleePlayersGoal extends Goal {
 		private static final double SCARE_DISTANCE = 8.0;
 		private static final double FLEE_SPEED = 1.2;
@@ -104,7 +96,7 @@ public class Mushling extends Animal {
 		@Override
 		public boolean canUse() {
 			this.threat = this.mushling.level().getNearestPlayer(this.mushling.getX(), this.mushling.getY(), this.mushling.getZ(),
-					SCARE_DISTANCE, entity -> entity instanceof Player player && !player.isSpectator() && !isOfferingFood(player));
+					SCARE_DISTANCE, entity -> entity instanceof Player player && !player.isSpectator());
 
 			if (this.threat == null) {
 				return false;
@@ -122,7 +114,7 @@ public class Mushling extends Animal {
 
 		@Override
 		public boolean canContinueToUse() {
-			return !this.mushling.getNavigation().isDone() && this.threat != null && !isOfferingFood(this.threat);
+			return !this.mushling.getNavigation().isDone() && this.threat != null;
 		}
 
 		@Override

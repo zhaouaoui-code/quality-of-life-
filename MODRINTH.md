@@ -11,8 +11,8 @@
 | Categories | Equipment, Mobs, Adventure |
 | License | MIT |
 | Icon | `src/main/resources/assets/quality_of_life/icon.png` |
-| Version | 1.5.1, release |
-| File | `build/libs/armors-mushrooms-and-conveniences-1.5.1.jar` (not the `-sources` jar) |
+| Version | 1.5.2, release |
+| File | `build/libs/armors-mushrooms-and-conveniences-1.5.2.jar` (not the `-sources` jar) |
 | Dependencies | Fabric API (required) |
 
 ## Description
@@ -27,7 +27,7 @@ placed on the ground. Hoglins already attacking you calm down and back off. The 
 ### Mushlings and spore balls
 
 Break a mushroom or nether fungus and 1 in 10 times it jumps up as a **mushling**, a shy little creature
-that runs away from you. Tempt and breed them with beetroot. They drop spores, and sometimes a
+that runs away from you. They drop spores, and sometimes a
 **mushroom cap** you can wear.
 
 Craft the spores into balls and throw them:
@@ -158,6 +158,10 @@ every armor trim works on it. Chainmail
 and leather cannot take alloys.
 
 Requires Fabric API. In multiplayer, the server and every player need the mod.
+
+## Changelog for 1.5.2
+
+- Removed: Mushlings no longer follow beetroot, and can no longer be bred with it. Break mushrooms to find more of them.
 
 ## Changelog for 1.5.1
 
