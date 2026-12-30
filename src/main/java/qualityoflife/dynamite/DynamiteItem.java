@@ -23,8 +23,11 @@ public class DynamiteItem extends Item implements ProjectileItem {
 	/** As long as between two wind charges. */
 	private static final int COOLDOWN = 10;
 
-	public DynamiteItem(Properties properties) {
+	final Flames flames;
+
+	public DynamiteItem(Flames flames, Properties properties) {
 		super(properties);
+		this.flames = flames;
 	}
 
 	@Override

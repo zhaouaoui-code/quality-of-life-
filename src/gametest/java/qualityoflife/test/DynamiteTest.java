@@ -15,6 +15,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.item.PrimedTnt;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingInput;
@@ -50,9 +51,13 @@ public class DynamiteTest {
 
 	/** Lets one fly until it has landed, all at once. */
 	private static void land(GameTestHelper helper, LivingEntity owner, Vec3 from, Vec3 way) {
+		land(helper, Dynamite.DYNAMITE, owner, from, way);
+	}
+
+	private static void land(GameTestHelper helper, Item kind, LivingEntity owner, Vec3 from, Vec3 way) {
 		ServerLevel level = helper.getLevel();
 		Vec3 start = helper.absoluteVec(from);
-		ItemStack stack = new ItemStack(Dynamite.DYNAMITE, 5);
+		ItemStack stack = new ItemStack(kind, 5);
 		ThrownDynamite dynamite = owner == null ? new ThrownDynamite(level, start.x, start.y, start.z, stack) : new ThrownDynamite(level, owner, stack);
 		dynamite.setPos(start);
 		dynamite.shoot(way.x, way.y, way.z, 0.8F, 0.0F);
@@ -103,7 +108,7 @@ public class DynamiteTest {
 		int gone = before - count(helper, Blocks.STONE);
 		int dropped = all(helper, ItemEntity.class).stream().filter(item -> item.getItem().is(Items.COBBLESTONE)).mapToInt(item -> item.getItem().getCount()).sum();
 		System.out.println("DYNAMITE broke " + broken + " blocks of stone, and " + dropped + " cobblestone dropped");
-		helper.assertTrue(broken.getFirst() >= 1 && gone >= 8 && gone <= 60, "They broke " + broken);
+		helper.assertTrue(broken.getFirst() >= 1 && gone >= 8 && gone <= 40, "They broke " + broken);
 		helper.assertTrue(dropped == gone, gone + " blocks dropped " + dropped + " cobblestone");
 		helper.assertTrue(count(helper, Blocks.OBSIDIAN) == 64, "It should not break obsidian");
 		helper.succeed();
@@ -117,7 +122,7 @@ public class DynamiteTest {
 		land(helper, null, new Vec3(3.5, 6.0, 3.5), DOWN);
 		int broken = 64 - count(helper, Blocks.OAK_SLAB);
 		System.out.println("DYNAMITE broke " + broken + " oak slabs");
-		helper.assertTrue(broken >= 8, "It only broke " + broken + " slabs");
+		helper.assertTrue(broken >= 3, "It only broke " + broken + " slabs");
 		helper.succeed();
 	}
 
@@ -136,13 +141,14 @@ public class DynamiteTest {
 		border.setSize(4.0);
 
 		try {
-			land(helper, player, new Vec3(3.5, 5.5, 3.5), DOWN);
+			land(helper, Dynamite.FIRE_DYNAMITE, player, new Vec3(3.5, 5.5, 3.5), DOWN);
 		} finally {
 			border.setCenter(x, z);
 			border.setSize(size);
 		}
 
 		helper.assertTrue(count(helper, Blocks.DIRT) == before, "It broke what the thrower may not break");
+		helper.assertTrue(count(helper, Blocks.FIRE) == 0, "It set fire to what the thrower may not change");
 		land(helper, player, new Vec3(3.5, 5.5, 3.5), DOWN);
 		helper.assertTrue(count(helper, Blocks.DIRT) < before, "It should break blocks again");
 		helper.succeed();
@@ -161,9 +167,9 @@ public class DynamiteTest {
 		helper.succeed();
 	}
 
-	/** Half as much as other explosions that big, so that one alone is not deadly. */
+	/** One alone is not deadly. */
 	@GameTest
-	public void hurtsHalfAsMuch(GameTestHelper helper) {
+	public void hurtsButDoesNotKill(GameTestHelper helper) {
 		ground(helper, Blocks.OBSIDIAN);
 		ServerPlayer player = player(helper, GameType.CREATIVE, ItemStack.EMPTY);
 		Mob husk = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new Vec3(3.5, 3.0, 3.5));
@@ -171,7 +177,7 @@ public class DynamiteTest {
 		land(helper, player, new Vec3(3.5, 4.2, 1.0), new Vec3(0.0, 0.1, 1.0));
 		float direct = husk.getMaxHealth() - husk.getHealth();
 		System.out.println("DYNAMITE took " + direct + " of the 20 health of a husk it hit");
-		helper.assertTrue(direct > 7.0F && direct < 17.0F, "A direct hit took " + direct);
+		helper.assertTrue(direct > 3.0F && direct < 17.0F, "A direct hit took " + direct);
 		helper.assertTrue(husk.getLastHurtByPlayer() == player, "The thrower should get the credit, not " + husk.getLastHurtByPlayer());
 		helper.succeed();
 	}

@@ -1,5 +1,7 @@
 package qualityoflife.dynamite;
 
+import java.util.Optional;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
@@ -19,14 +21,18 @@ import net.minecraft.world.level.ExplosionDamageCalculator;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /** Explodes where it lands. */
 public class ThrownDynamite extends ThrowableItemProjectile {
-	/** TNT has 4. Much less than this would hardly break stone. */
-	private static final float POWER = 2.5F;
+	/** Small, because TNT has 4. A direct hit takes up to 9 hearts without armor. */
+	private static final float POWER = 1.25F;
+	/** For fire that it leaves behind, in blocks. */
+	private static final double REACH = 3.5;
+	private static final int PATCHES = 4;
 	private static final double WEIGHT = 0.05;
 	/** How fast it tumbles while it flies, in degrees per tick. */
 	public static final float SPIN = 24.0F;
@@ -49,10 +55,10 @@ public class ThrownDynamite extends ThrowableItemProjectile {
 			return !(entity instanceof ItemEntity) && super.shouldDamageEntity(explosion, entity);
 		}
 
-		/** It is made for blocks. Otherwise a single throw would kill almost everyone. */
+		/** Explosions this small can't break stone at all otherwise. */
 		@Override
-		public float getEntityDamageAmount(Explosion explosion, Entity entity, float exposure) {
-			return super.getEntityDamageAmount(explosion, entity, exposure) * 0.5F;
+		public Optional<Float> getBlockExplosionResistance(Explosion explosion, BlockGetter level, BlockPos pos, BlockState state, FluidState fluid) {
+			return super.getBlockExplosionResistance(explosion, level, pos, state, fluid).map(resistance -> resistance * 0.5F);
 		}
 	};
 
@@ -73,6 +79,10 @@ public class ThrownDynamite extends ThrowableItemProjectile {
 		return Dynamite.DYNAMITE;
 	}
 
+	private Flames flames() {
+		return getItem().getItem() instanceof DynamiteItem dynamite ? dynamite.flames : Flames.NONE;
+	}
+
 	@Override
 	protected double getDefaultGravity() {
 		return WEIGHT;
@@ -88,7 +98,7 @@ public class ThrownDynamite extends ThrowableItemProjectile {
 			level().addParticle(ParticleTypes.SMOKE, tip.x, tip.y, tip.z, 0.0, 0.02, 0.0);
 
 			if (this.tickCount % 2 == 0) {
-				level().addParticle(ParticleTypes.SMALL_FLAME, tip.x, tip.y, tip.z, 0.0, 0.0, 0.0);
+				level().addParticle(flames().particle, tip.x, tip.y, tip.z, 0.0, 0.0, 0.0);
 			}
 		}
 	}
@@ -103,6 +113,7 @@ public class ThrownDynamite extends ThrowableItemProjectile {
 
 			if (level.getGameRules().get(GameRules.TNT_EXPLODES)) {
 				level.explode(this, Explosion.getDefaultDamageSource(level, this), DAMAGE, spot, POWER, false, Level.ExplosionInteraction.TNT);
+				flames().scatter(level, spot, REACH, PATCHES, getOwner());
 			} else {
 				level.addFreshEntity(new ItemEntity(level, spot.x, spot.y, spot.z, getItem().copy()));
 			}

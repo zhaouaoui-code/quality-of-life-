@@ -3,6 +3,8 @@
     "quality_of_life:chipped_obsidian",
     "quality_of_life:tesla_coil",
     "quality_of_life:battery",
-    "quality_of_life:resistor"
+    "quality_of_life:resistor",
+    "quality_of_life:fire_tnt",
+    "quality_of_life:soul_fire_tnt"
   ]
 }

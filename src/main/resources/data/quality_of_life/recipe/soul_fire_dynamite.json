@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "quality_of_life:soul_fire_tnt"
+  ],
+  "result": {
+    "count": 4,
+    "id": "quality_of_life:soul_fire_dynamite"
+  }
+}
