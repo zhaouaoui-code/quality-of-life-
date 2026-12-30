@@ -254,10 +254,15 @@ public class ElementalTest {
 			boolean grazes = spawnsAt(helper, inside, Elementals.GRAZE);
 			boolean waves = spawnsAt(helper, inside, Elementals.WAVE);
 			boolean others = spawnsAt(helper, inside, key == BuiltinStructures.OCEAN_MONUMENT ? EntityTypes.GUARDIAN : EntityTypes.ZOMBIE);
+			ServerLevel level = helper.getLevel();
+			var all = level.getChunkSource().getGenerator().getMobsAt(level, level.structureManager(), MobCategory.MONSTER, helper.absolutePos(inside)).unwrap();
+			double guardians = all.stream().filter(spawner -> spawner.value().type() == EntityTypes.GUARDIAN).mapToInt(spawner -> spawner.weight()).sum()
+					/ (double) all.stream().mapToInt(spawner -> spawner.weight()).sum();
 			boolean anyOutside = spawnsAt(helper, outside, Elementals.GRAZE) || spawnsAt(helper, outside, Elementals.WAVE);
 			pretend(helper, key, false);
 			helper.assertTrue(grazes == (key == BuiltinStructures.WOODLAND_MANSION), "Grazes in " + key.identifier() + ": " + grazes);
 			helper.assertTrue(waves == (key == BuiltinStructures.OCEAN_MONUMENT), "Waves in " + key.identifier() + ": " + waves);
+			helper.assertTrue(key != BuiltinStructures.OCEAN_MONUMENT || guardians > 0.8, "Only this share is left for guardians: " + guardians);
 			helper.assertTrue(others, "The other monsters are gone from " + key.identifier());
 			helper.assertTrue(!anyOutside, "They live around " + key.identifier());
 		}
@@ -445,7 +450,7 @@ public class ElementalTest {
 		}).thenSucceed();
 	}
 
-	/** It only gets hurt by falling if it is not jumping. */
+	/** Falling never hurts it, whether it jumped or not. */
 	@GameTest
 	public void grazesSurviveFalling(GameTestHelper helper) {
 		Graze graze = dummy(helper, Elementals.GRAZE, new Vec3(3.5, 2.0, 3.5));

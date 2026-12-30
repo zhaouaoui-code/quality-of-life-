@@ -170,8 +170,8 @@ and run away when they are hurt. Their eyes shine in the dark, and each gives of
 
 The two missing siblings of blazes and breezes.
 
-A **graze** is a tree stump with a face, with moss and wood floating around it. It only spawns in **woodland mansions**, in the
-dark, and looks like the forest around its mansion: dark oak with green moss and a mushroom, or pale oak with pale moss and an
+A **graze** is a tree stump with a face, with moss and wood floating around it. It only spawns in the dark in and right beside
+**woodland mansions**, and looks like the forest around its mansion: dark oak with green moss and a mushroom, or pale oak with pale moss and an
 eyeblossom. It has 30 health. It crouches, jumps almost 4 blocks high at its enemy, or lower below a ceiling, and where it lands the ground jumps up in a
 ring, up to 5.5 blocks away.
 
@@ -182,7 +182,7 @@ ring, up to 5.5 blocks away.
   turns into dirt, stone into cobblestone) and some flowers and grass on soil fall off. Crafted blocks, crops, saplings, torches and
   carpets stay, but a floor of plain stone gets cracks like natural ground.
 
-A **wave** is an underwater blaze, with 20 health. It only spawns in and around **ocean monuments**, like guardians, and goes after those
+A **wave** is an underwater blaze, with 20 health. It only spawns in and around **ocean monuments**, like guardians but less often, and goes after those
 who are in the water, or who hit it first. It does not hum: you only hear it when it attacks or gets hurt. Out of the water it
 dries out.
 

@@ -47,8 +47,6 @@ import net.minecraft.world.phys.Vec3;
 public class Wave extends Monster {
 	/** Below the open sky, only one in this many tries succeeds. */
 	private static final int OUTSIDE_RARITY = 20;
-	/** And everywhere, only one in this many. */
-	private static final int RARITY = 2;
 	/** How long it can do without water, in ticks. */
 	private static final int DRY_TICKS = 40;
 	private static final int DRY_INTERVAL = 10;
@@ -81,7 +79,7 @@ public class Wave extends Monster {
 
 		// As guardians do: in the open water around the monument there are fewer than inside.
 		return level.getDifficulty() != Difficulty.PEACEFUL && (EntitySpawnReason.isSpawner(reason)
-				|| (random.nextInt(OUTSIDE_RARITY) == 0 || !level.canSeeSkyFromBelowWater(pos)) && random.nextInt(RARITY) == 0);
+				|| random.nextInt(OUTSIDE_RARITY) == 0 || !level.canSeeSkyFromBelowWater(pos));
 	}
 
 	@Override

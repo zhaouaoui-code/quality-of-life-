@@ -576,6 +576,7 @@ public class ElementalPlaythroughTest extends Playthrough {
 
 					if (type.isInstance(mob)) {
 						check(AABB.of(home).inflate(4.0).contains(mob.position()), "One appeared far away from home: " + mob.position());
+						check(!(mob instanceof Graze graze) || graze.isPale() == level.getBiome(graze.blockPosition()).is(Graze.PALE_FORESTS), "It does not match its forest");
 						found.put(mob.getUUID(), type.cast(mob));
 						first[0] = first[0] < 0 ? tick : first[0];
 					}
@@ -590,12 +591,18 @@ public class ElementalPlaythroughTest extends Playthrough {
 	}
 
 	private void waitAtMansion() {
-		command("time set midnight");
+		command("time set noon");
 		command("weather clear");
 		BoundingBox mansion = visit(ElementalHome.MANSION);
+		Vec3 above = player().position();
+		server(level -> player().teleportTo(mansion.minX() - 14.0, mansion.maxY() + 14.0, mansion.minZ() - 14.0));
+		context.waitTicks(20);
+		lookAt(Vec3.atCenterOf(mansion.getCenter()));
+		context.waitTicks(40);
 		photograph("mansion");
+		command("time set midnight");
+		server(level -> player().teleportTo(above.x, above.y, above.z));
 		List<Graze> grazes = wait(Graze.class, mansion, 2400);
-		grazes.forEach(graze -> check(onServer(level -> graze.isPale() == level.getBiome(graze.blockPosition()).is(Graze.PALE_FORESTS)) || graze.isPale(), "Wrong colors"));
 		check(!grazes.isEmpty(), "All of them are gone again");
 		photographWild(grazes.getFirst(), "wild-graze-dark");
 
