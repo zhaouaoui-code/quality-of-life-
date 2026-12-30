@@ -195,7 +195,8 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		step("throwing the hammer", this::throwHammer);
 		step("throwing the hammer at nothing", this::throwHammerAtNothing);
 		step("putting the hammer down", this::putHammerDown);
-		step("charging the hammer with a battery and a coil", this::chargeHammerInHand);
+		step("charging the hammer at a coil", this::chargeHammerInHand);
+		step("charging the hammer with a battery and a coil", this::chargeHammerThroughCoil);
 		step("the chat without a charge", this::openChatWithHammer);
 		step("holding the slam key down", this::holdSlamKey);
 		step("throwing on a slow server", this::throwHammerOnSlowServer);
@@ -526,6 +527,8 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		clickOn(Vec3.atCenterOf(COIL_POS));
 		photographWithHud("coil-refuses-diamond");
 		check(blockAt(COIL_POS).getValue(TeslaCoilBlock.LIT) && !onServer(level -> player().getMainHandItem().has(Lightning.CHARGE)), "Diamond took the charge");
+		// Or it would charge the coil again right away.
+		setBatteryOn(false);
 
 		ItemStack enchanted = charged(Items.NETHERITE_SWORD);
 		server(level -> enchanted.enchant(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.SHARPNESS), 1));
@@ -544,6 +547,22 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		clickOn(Vec3.atCenterOf(COIL_POS));
 		photographWithHud("coil-is-empty");
 		check(strikes() == 5, "An empty coil changed the sword");
+		context.waitTicks(45);
+		check(!blockAt(COIL_POS).getValue(TeslaCoilBlock.LIT) && charge() == BatteryBlockEntity.STRIKE, "A battery that is off charged the coil");
+
+		fly(-0.5, FLOOR + 3.0, -4.5, 35.0F);
+		context.waitTicks(10);
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		setBatteryOn(true);
+		film("battery-charges-coil", 60, 1);
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		check(blockAt(COIL_POS).getValue(TeslaCoilBlock.LIT) && charge() == 0, "The coil is " + blockAt(COIL_POS) + ", and the battery has " + charge());
+		// For the floor.
+		server(level -> LightningNetwork.strike(level, BATTERY_POS));
+	}
+
+	private void setBatteryOn(boolean on) {
+		server(level -> level.setBlockAndUpdate(BATTERY_POS, level.getBlockState(BATTERY_POS).setValue(BatteryBlock.ON, on)));
 	}
 
 	/** Hits the zombie as soon as it is close enough. */
@@ -948,7 +967,7 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		film("floor-from-above", 50, 1);
 		context.getInput().pressKey(InputConstants.KEY_F1);
 
-		// In survival it hurts and slows down.
+		// In survival it hurts, and it may freeze the player for a moment.
 		stand(new BlockPos(8, FLOOR, 0));
 		server(level -> {
 			player().setHealth(player().getMaxHealth());
@@ -957,19 +976,19 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		context.getInput().lookAt(0.0F, 30.0F);
 		context.waitTicks(2);
 		float[] health = {20.0F};
-		boolean[] slow = {false};
+		int[] frozen = {0};
 		context.getInput().holdKey(options -> options.keyUp);
 		film("walking-over-floor", 65, 1, level -> {
 			health[0] = Math.min(health[0], player().getHealth());
-			slow[0] |= player().hasEffect(MobEffects.SLOWNESS);
+			frozen[0] += ShockEffect.isShocked(player()) ? 1 : 0;
+			check(!player().hasEffect(MobEffects.SLOWNESS), "The floor slows down");
 			return false;
 		});
 		context.getInput().releaseKey(options -> options.keyUp);
 		double z = onServer(level -> player().getZ());
-		System.out.println("PLAYTHROUGH measured: walked to z=" + z + " and had " + health[0] + " health at worst");
+		System.out.println("PLAYTHROUGH measured: walked to z=" + z + ", was frozen for " + frozen[0] + " ticks and had " + health[0] + " health at worst");
 		check(z > 8.0, "The player only got to z=" + z);
 		check(health[0] < 20.0F && health[0] > 8.0F, "The floor left " + health[0] + " health");
-		check(slow[0], "The floor should slow down");
 
 		// In creative mode it does nothing.
 		stand(new BlockPos(6, FLOOR, 5));
@@ -981,20 +1000,24 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 
 		for (int i = 0; i < 50; i++) {
 			context.waitTick();
-			check(onServer(level -> player().getHealth() == player().getMaxHealth() && !player().hasEffect(MobEffects.SLOWNESS)), "It hurts in creative mode");
+			check(onServer(level -> player().getHealth() == player().getMaxHealth() && !ShockEffect.isShocked(player())), "It hurts in creative mode");
 		}
 	}
 
-	/** Seen from the side, by day and at night: it walks on, but slowly, and gets hurt again and again. */
+	private record FloorFilm(String name, String block, boolean night) {
+	}
+
+	/** Seen from the side: it walks on, gets hurt again and again, and sometimes can't move for a moment. */
 	private void walkMobsOverFloor() {
-		for (boolean night : new boolean[] {false, true}) {
+		for (FloorFilm film : List.of(new FloorFilm("mob-on-floor", "copper_block", false), new FloorFilm("mob-on-floor-at-night", "copper_block", true),
+				new FloorFilm("mob-on-iron-floor", "iron_block", false), new FloorFilm("mob-on-gold-floor", "gold_block", false), new FloorFilm("mob-on-netherite-floor", "netherite_block", false))) {
 			arena();
-			command("time set " + (night ? "midnight" : "noon"));
-			command("fill -3 " + (FLOOR - 1) + " 1 2 " + (FLOOR - 1) + " 6 copper_block");
+			command("time set " + (film.night() ? "midnight" : "noon"));
+			command("fill -3 " + (FLOOR - 1) + " 1 2 " + (FLOOR - 1) + " 6 " + film.block());
 			fly(0.0, FLOOR + 1.2, -1.6, 25.0F);
 			server(level -> {
 				// Zombies burn in the sun.
-				EntityType<? extends Zombie> type = night ? EntityTypes.ZOMBIE : EntityTypes.HUSK;
+				EntityType<? extends Zombie> type = film.night() ? EntityTypes.ZOMBIE : EntityTypes.HUSK;
 				spawn(level, type, new Vec3(-5.0, FLOOR, 3.5), -90.0F);
 				ElectrifiedFloor.power(level, List.of(new BlockPos(0, FLOOR - 1, 3)), 1000);
 			});
@@ -1002,15 +1025,17 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 			context.getInput().pressKey(InputConstants.KEY_F1);
 			float[] health = {20.0F};
 			double[] farthest = {-5.0};
-			film(night ? "mob-on-floor-at-night" : "mob-on-floor", 160, 1, level -> {
+			int[] frozen = {0};
+			film(film.name(), 160, 1, level -> {
 				Zombie zombie = zombie(level);
 				zombie.getNavigation().moveTo(5.5, FLOOR, 3.5, 1.0);
 				health[0] = Math.min(health[0], zombie.getHealth());
 				farthest[0] = Math.max(farthest[0], zombie.getX());
+				frozen[0] += ShockEffect.isShocked(zombie) ? 1 : 0;
 				return farthest[0] > 5.0;
 			});
 			context.getInput().pressKey(InputConstants.KEY_F1);
-			System.out.println("PLAYTHROUGH measured: a mob on the floor got to x=" + farthest[0] + " and had " + health[0] + " health at worst");
+			System.out.println("PLAYTHROUGH measured: a mob on a floor of " + film.block() + " got to x=" + farthest[0] + ", was frozen for " + frozen[0] + " ticks and had " + health[0] + " health at worst");
 			check(health[0] < 20.0F, "The floor did not hurt the mob");
 			check(farthest[0] > 2.0, "It only got to x=" + farthest[0]);
 		}
@@ -1217,19 +1242,40 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 			LightningNetwork.strike(level, coil);
 		});
 		stand(new BlockPos(0, FLOOR, -4));
-
-		for (BlockPos pos : List.of(battery, coil)) {
-			hold(hammer(0));
-			clickOn(Vec3.atCenterOf(pos));
-			photographWithHud(pos == battery ? "hammer-charged-at-battery" : "hammer-charged-at-coil");
-			check(slams() == ThorsHammerItem.MOST_SLAMS, "It has " + slams() + " slams");
-		}
-
-		check(onServer(level -> ((BatteryBlockEntity) level.getBlockEntity(battery)).getCharge()) == 0, "The battery should be empty");
-		check(!blockAt(coil).getValue(TeslaCoilBlock.LIT), "The coil should be empty");
-		// The hammer is full, which is worth more to know than that the battery is empty.
+		hold(hammer(0));
 		clickOn(Vec3.atCenterOf(battery));
+		photographWithHud("hammer-at-battery");
+		check(holdsHammer() && slams() == 0, "The battery charged it with " + slams());
+		check(onServer(level -> ((BatteryBlockEntity) level.getBlockEntity(battery)).getCharge()) == BatteryBlockEntity.STRIKE, "The battery lost its charge");
+		clickOn(Vec3.atCenterOf(coil));
+		photographWithHud("hammer-charged-at-coil");
+		check(slams() == ThorsHammerItem.MOST_SLAMS, "It has " + slams() + " slams");
+		check(!blockAt(coil).getValue(TeslaCoilBlock.LIT), "The coil should be empty");
+		clickOn(Vec3.atCenterOf(coil));
 		photographWithHud("hammer-is-full");
+	}
+
+	/** From the battery through wires into the coil, and from there into a hammer that stands on the ground. */
+	private void chargeHammerThroughCoil() {
+		arena();
+		BlockPos battery = new BlockPos(3, FLOOR, 0);
+		BlockPos coil = new BlockPos(0, FLOOR, 0);
+		BlockPos hammer = new BlockPos(-3, FLOOR, 0);
+		build(Lightning.BATTERY, battery);
+		build(Lightning.TESLA_COIL, coil);
+		List<BlockPos> wires = List.of(battery.west(), coil.east(), coil.west(), hammer.east());
+		wires.forEach(wire -> build(Lightning.COPPER_WIRE, wire));
+		build(Lightning.THORS_HAMMER, hammer);
+		fly(0.5, FLOOR + 1.5, -3.6, 30.0F);
+		context.waitTicks(10);
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		server(level -> LightningNetwork.strike(level, battery));
+		film("battery-coil-hammer", 100, 1);
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		check(blockAt(hammer).getValue(ThorsHammerBlock.LIT), "The hammer has no charge");
+		check(!blockAt(coil).getValue(TeslaCoilBlock.LIT), "The coil should be empty again");
+		check(onServer(level -> ((BatteryBlockEntity) level.getBlockEntity(battery)).getCharge()) == 0, "The battery should be empty");
+		check(onServer(level -> isDark(level, wires)), "Some wires stay lit");
 	}
 
 	/** The same key as always, unless a charged hammer is in the hand. */
@@ -1389,7 +1435,7 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		stand(new BlockPos(0, FLOOR, -4));
 		context.getInput().lookAt(0.0F, 25.0F);
 		check(isElectrified(), "The floor should still be electrified");
-		check(!blockAt(COIL_POS).getValue(TeslaCoilBlock.LIT), "The coil should be empty");
+		check(blockAt(COIL_POS).getValue(TeslaCoilBlock.LIT), "The coil should still be charged");
 		server(level -> {
 			player().getInventory().clearContent();
 			player().getInventory().setItem(0, worn(Items.IRON_AXE, 0.5F));
@@ -1406,7 +1452,7 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		context.waitTicks(40);
 		ItemStack axe = onServer(level -> player().getInventory().getItem(0).copy());
 		check(ItemStack.isSameItemSameComponents(axe, worn(Items.IRON_AXE, 0.5F)), "The axe came back as " + axe.getComponentsPatch());
-		check(blockAt(COIL_POS).getValue(TeslaCoilBlock.LIT), "Lightning did not get to the coil before saving");
+		check(blockAt(COIL_POS).getValue(TeslaCoilBlock.LIT), "The coil lost its charge");
 		int expected = this.chargeBeforeLeaving + BatteryBlockEntity.STRIKE;
 		check(charge() <= expected && charge() > expected - 1200, "The battery came back with " + charge() + " instead of " + expected);
 		check(blockAt(LEVER_POS).getValue(LeverBlock.POWERED) && blockAt(RESISTOR_POS).getValue(ResistorBlock.OPEN) && blockAt(BATTERY_POS).getValue(BatteryBlock.ON), "The switches changed");

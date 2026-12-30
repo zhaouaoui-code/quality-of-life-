@@ -90,7 +90,7 @@ public class CopperWireBlock extends Block {
 
 	/**
 	 * Whether a wire is connected to this block, which is next to it in that direction. A wire that lies on a battery
-	 * or on a copper floor touches it. Levers are only reached from the side, and resistors only at their two ends.
+	 * or on a metal floor touches it. Levers are only reached from the side, and resistors only at their two ends.
 	 */
 	static boolean connects(BlockState other, Direction direction) {
 		return LightningNetwork.isPart(other, direction) && !(other.getBlock() instanceof LeverBlock && direction.getAxis().isVertical());

@@ -10,8 +10,6 @@ import java.util.List;
 import java.util.Queue;
 import java.util.Set;
 
-import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
-import it.unimi.dsi.fastutil.ints.IntSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
@@ -23,8 +21,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.EntityType;
@@ -36,18 +32,21 @@ import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import org.jspecify.annotations.Nullable;
 
-import qualityoflife.mushroom.SporeEffects;
-
-/** A patch of copper floor that lightning runs through. It hurts whoever stands on it, one second out of two. */
+/** A patch of metal floor that lightning runs through. It hurts whoever stands on it twice a second, and sometimes they can't move for a moment. */
 public class ElectrifiedFloor extends Entity {
 	/** The most blocks that a patch is long and wide. */
 	public static final int SIZE = 6;
 
-	/** How long it sparks, and how long it rests after that. */
-	private static final int PULSE_TICKS = 20;
-	private static final float DAMAGE = 2.0F;
-	private static final int SLOWNESS_TICKS = 40;
-	private static final int SPARKS = 4;
+	/** From one hit to the next. Nobody can be hurt again sooner than that. */
+	public static final int PULSE_TICKS = 10;
+	/** A little more than a berry bush, which hurts just as often. */
+	private static final float DAMAGE = 1.5F;
+	/** How often a hit also freezes someone. */
+	private static final float FREEZE_CHANCE = 0.3F;
+	/** With every pulse. */
+	private static final int SPARKS = 2;
+	/** Twice a second would be too much of it. */
+	private static final int SOUND_INTERVAL = 4 * PULSE_TICKS;
 	/** How often it checks which of its blocks are still there, and which are covered. */
 	private static final int CHECK_INTERVAL = 4;
 	/** The most blocks of one floor that are searched for all the places where wires touch it. */
@@ -61,14 +60,11 @@ public class ElectrifiedFloor extends Entity {
 
 	/** The blocks that can hurt someone, one bit for each. */
 	private static final EntityDataAccessor<Long> OPEN = SynchedEntityData.defineId(ElectrifiedFloor.class, EntityDataSerializers.LONG);
-	private static final EntityDataAccessor<Boolean> SPARKING = SynchedEntityData.defineId(ElectrifiedFloor.class, EntityDataSerializers.BOOLEAN);
 
 	/** All blocks that lightning runs through, also those that are covered. Only the server knows them. */
 	private long blocks;
 	private int ticksLeft;
 	private int age;
-	/** Everyone who was hurt since it started to spark. */
-	private final IntSet hurt = new IntOpenHashSet();
 	/** Where lightning touched the floor last, and when. */
 	private final Set<BlockPos> lastContacts = new HashSet<>();
 	private long lastContactTime;
@@ -78,7 +74,7 @@ public class ElectrifiedFloor extends Entity {
 	}
 
 	/**
-	 * Electrifies the copper floors that these blocks belong to, or keeps them electrified. Each floor gets one patch,
+	 * Electrifies the metal floors that these blocks belong to, or keeps them electrified. Each floor gets one patch,
 	 * no matter how many of the blocks belong to it.
 	 *
 	 * @param ticks for how long, unless they have more time left already
@@ -88,7 +84,7 @@ public class ElectrifiedFloor extends Entity {
 		Set<BlockPos> waiting = new LinkedHashSet<>();
 
 		for (BlockPos contact : contacts) {
-			if (isCopper(level, contact)) {
+			if (isMetal(level, contact)) {
 				waiting.add(contact.immutable());
 			}
 		}
@@ -123,7 +119,7 @@ public class ElectrifiedFloor extends Entity {
 			for (Direction direction : Direction.Plane.HORIZONTAL) {
 				BlockPos beside = pos.relative(direction);
 
-				if (seen.size() < MAX_SEARCH && !seen.contains(beside) && isCopper(level, beside)) {
+				if (seen.size() < MAX_SEARCH && !seen.contains(beside) && isMetal(level, beside)) {
 					seen.add(beside);
 					next.add(beside);
 				}
@@ -272,11 +268,6 @@ public class ElectrifiedFloor extends Entity {
 		return isInside(x, z) && (this.entityData.get(OPEN) & bit(x, z)) != 0;
 	}
 
-	/** Whether it hurts right now. */
-	public boolean isSparking() {
-		return this.entityData.get(SPARKING);
-	}
-
 	/** The north-west block of the square. */
 	public BlockPos getCorner() {
 		return BlockPos.containing(getX() - SIZE / 2.0 + 0.5, getY() - 0.5, getZ() - SIZE / 2.0 + 0.5);
@@ -285,7 +276,6 @@ public class ElectrifiedFloor extends Entity {
 	@Override
 	protected void defineSynchedData(SynchedEntityData.Builder data) {
 		data.define(OPEN, 0L);
-		data.define(SPARKING, false);
 	}
 
 	@Override
@@ -299,21 +289,12 @@ public class ElectrifiedFloor extends Entity {
 			return;
 		}
 
-		if (this.age % PULSE_TICKS == 0) {
-			boolean sparks = this.age / PULSE_TICKS % 2 == 0;
-			this.entityData.set(SPARKING, sparks);
-
-			if (sparks) {
-				this.hurt.clear();
-				crackle(level);
-			}
+		if (this.age % PULSE_TICKS == 0 && this.entityData.get(OPEN) != 0) {
+			spark(level);
 		}
 
 		this.age++;
-
-		if (isSparking()) {
-			hurtEveryone(level);
-		}
+		hurtEveryone(level);
 	}
 
 	/**
@@ -329,7 +310,7 @@ public class ElectrifiedFloor extends Entity {
 			for (int z = 0; z < SIZE; z++) {
 				BlockPos pos = corner.offset(x, 0, z);
 
-				if ((this.blocks & bit(x, z)) != 0 && isCopper(level, pos)) {
+				if ((this.blocks & bit(x, z)) != 0 && isMetal(level, pos)) {
 					anyLeft = true;
 
 					if (isOpen(level, pos)) {
@@ -343,11 +324,7 @@ public class ElectrifiedFloor extends Entity {
 		return anyLeft;
 	}
 
-	private void crackle(ServerLevel level) {
-		if (this.entityData.get(OPEN) == 0) {
-			return;
-		}
-
+	private void spark(ServerLevel level) {
 		BlockPos corner = getCorner();
 
 		for (int i = 0; i < SPARKS; i++) {
@@ -359,20 +336,18 @@ public class ElectrifiedFloor extends Entity {
 			}
 		}
 
-		level.playSound(null, getX(), getY(), getZ(), SoundEvents.FIREWORK_ROCKET_TWINKLE, SoundSource.BLOCKS, 0.25F, 1.5F + this.random.nextFloat() * 0.4F);
+		if (this.age % SOUND_INTERVAL == 0) {
+			level.playSound(null, getX(), getY(), getZ(), SoundEvents.FIREWORK_ROCKET_TWINKLE, SoundSource.BLOCKS, 0.25F, 1.5F + this.random.nextFloat() * 0.4F);
+		}
 	}
 
 	private void hurtEveryone(ServerLevel level) {
 		DamageSource lightning = damageSources().source(Lightning.FLOOR_DAMAGE);
 
 		for (LivingEntity entity : level.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(0.0, 0.1, 0.0), this::isStoodOnBy)) {
-			// Whoever can't be hurt right now, because something else just did, is hurt a moment later.
-			if (!this.hurt.contains(entity.getId()) && entity.hurtServer(level, lightning, DAMAGE)) {
-				this.hurt.add(entity.getId());
-
-				if (!entity.is(SporeEffects.WARP_IMMUNE)) {
-					entity.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, SLOWNESS_TICKS, 1));
-				}
+			// Like a berry bush it tries that all the time, so that nobody can jump over it between two pulses. Who was just hurt is safe for half a second.
+			if (entity.hurtServer(level, lightning, DAMAGE) && entity.isAlive() && this.random.nextFloat() < FREEZE_CHANCE) {
+				ChargedWeapons.freeze(level, entity);
 			}
 		}
 	}
@@ -382,7 +357,7 @@ public class ElectrifiedFloor extends Entity {
 				&& EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(entity) && covers(entity.getOnPos());
 	}
 
-	private static boolean isCopper(ServerLevel level, BlockPos pos) {
+	private static boolean isMetal(ServerLevel level, BlockPos pos) {
 		return isLoaded(level, pos) && level.getBlockState(pos).is(Lightning.ELECTRIFIABLE);
 	}
 
@@ -437,7 +412,7 @@ public class ElectrifiedFloor extends Entity {
 
 		private final ServerLevel level;
 		private final BlockPos corner;
-		private final boolean[][] copper = new boolean[WIDTH][WIDTH];
+		private final boolean[][] metal = new boolean[WIDTH][WIDTH];
 		private final boolean[][] free = new boolean[WIDTH][WIDTH];
 		private final boolean[][] open = new boolean[WIDTH][WIDTH];
 
@@ -448,9 +423,9 @@ public class ElectrifiedFloor extends Entity {
 			for (int x = 0; x < WIDTH; x++) {
 				for (int z = 0; z < WIDTH; z++) {
 					BlockPos pos = this.corner.offset(x, 0, z);
-					this.copper[x][z] = isCopper(level, pos);
+					this.metal[x][z] = isMetal(level, pos);
 					this.free[x][z] = others.stream().noneMatch(patch -> patch.contains(pos));
-					this.open[x][z] = this.copper[x][z] && isOpen(level, pos);
+					this.open[x][z] = this.metal[x][z] && isOpen(level, pos);
 				}
 			}
 		}
@@ -500,7 +475,7 @@ public class ElectrifiedFloor extends Entity {
 
 		/** Adds this block of a square and all blocks that lightning gets to from there without leaving the square. */
 		private long spread(long reached, int west, int north, int x, int z) {
-			if (!isInside(x, z) || (reached & bit(x, z)) != 0 || !this.copper[west + x][north + z]) {
+			if (!isInside(x, z) || (reached & bit(x, z)) != 0 || !this.metal[west + x][north + z]) {
 				return reached;
 			}
 

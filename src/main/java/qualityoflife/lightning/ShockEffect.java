@@ -10,7 +10,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 
 import qualityoflife.QualityOfLife;
 
-/** Stuns whoever was struck by a charged weapon: they can't walk, fly, swim or attack, only fall. */
+/** Stuns whoever was struck by a charged weapon or frozen by an electrified floor: they can't walk, fly, swim or attack, only fall. */
 public class ShockEffect extends MobEffect {
 	private static final Identifier STANDSTILL = QualityOfLife.id("shocked");
 

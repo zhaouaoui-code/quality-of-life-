@@ -25,8 +25,14 @@ public final class ChargedWeapons {
 	public static final int SHOCK_TICKS = 30;
 	/** How long they can't be stunned again after that: three seconds. Otherwise the first blow would decide every fight. */
 	public static final int RECOVERY_TICKS = 60;
+	/** How long an electrified floor freezes someone: half a second. */
+	public static final int FREEZE_TICKS = 10;
+	/** How long it lets them go after that. Otherwise nobody would get off it. */
+	public static final int THAW_TICKS = 20;
 	/** The game time from which on someone can be stunned again. */
 	private static final AttachmentType<Long> RECOVERED_AT = AttachmentRegistry.create(QualityOfLife.id("recovered_at"));
+	/** The same for being frozen by a floor. */
+	private static final AttachmentType<Long> THAWED_AT = AttachmentRegistry.create(QualityOfLife.id("thawed_at"));
 
 	private ChargedWeapons() {
 	}
@@ -112,7 +118,7 @@ public final class ChargedWeapons {
 			shock(level, (LivingEntity) target);
 		} else {
 			// It died from the blow, and lightning still runs over it while it falls over.
-			ShockArcs.show(level, target);
+			ShockArcs.show(level, target, SHOCK_TICKS);
 		}
 	}
 
@@ -127,12 +133,30 @@ public final class ChargedWeapons {
 			}
 		}
 
-		ShockArcs.show(level, target);
+		ShockArcs.show(level, target, SHOCK_TICKS);
+	}
+
+	/**
+	 * A short stun by an electrified floor, unless it or a weapon stunned them a moment ago. Weapons don't care about it:
+	 * they still can stun whoever a floor has frozen.
+	 */
+	static void freeze(ServerLevel level, LivingEntity target) {
+		long now = level.getGameTime();
+
+		if (takesCharge(target) && now >= target.getAttachedOrElse(THAWED_AT, 0L)) {
+			stop(target, FREEZE_TICKS);
+			target.setAttached(THAWED_AT, now + FREEZE_TICKS + THAW_TICKS);
+			ShockArcs.show(level, target, FREEZE_TICKS);
+		}
 	}
 
 	private static void stun(LivingEntity target) {
-		target.addEffect(new MobEffectInstance(Lightning.SHOCKED, SHOCK_TICKS, 0, false, false, target instanceof Player));
+		stop(target, SHOCK_TICKS);
 		target.setAttached(RECOVERED_AT, target.level().getGameTime() + SHOCK_TICKS + RECOVERY_TICKS);
+	}
+
+	private static void stop(LivingEntity target, int ticks) {
+		target.addEffect(new MobEffectInstance(Lightning.SHOCKED, ticks, 0, false, false, target instanceof Player));
 		target.setDeltaMovement(Vec3.ZERO);
 
 		if (target instanceof Player player) {

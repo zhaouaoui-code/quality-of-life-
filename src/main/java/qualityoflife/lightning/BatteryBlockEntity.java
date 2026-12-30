@@ -3,7 +3,6 @@ package qualityoflife.lightning;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -11,21 +10,19 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 
-/** Knows how much charge a battery has, and lets it power floors and charge hammers. The charge is gone when the battery is taken away. */
+/** Knows how much charge a battery has, and lets it power floors and charge tesla coils. The charge is gone when the battery is taken away. */
 public class BatteryBlockEntity extends BlockEntity {
 	public static final int TICKS_PER_DAY = 24000;
 	/** What one strike of lightning adds: enough to power a floor for a week. */
 	public static final int STRIKE = 7 * TICKS_PER_DAY;
 	public static final int FULL = 2 * STRIKE;
-	/** What one ground slam of a hammer costs. */
-	public static final int SLAM = STRIKE / ThorsHammerItem.SLAMS_PER_STRIKE;
 
 	/** All batteries look for floors in the same tick, so that they can see what the others power. */
 	private static final int LOOK_INTERVAL = 10;
 	/** Longer than until the next look, so that floors stay on without a gap. */
 	private static final int POWER_TICKS = 15;
-	/** It charges a hammer with one ground slam after the other. A multiple of the other interval. */
-	private static final int HAMMER_INTERVAL = 4 * LOOK_INTERVAL;
+	/** How often it looks for tesla coils. A multiple of the other interval. */
+	private static final int COIL_INTERVAL = 4 * LOOK_INTERVAL;
 
 	private static final String CHARGE_KEY = "charge";
 
@@ -46,17 +43,9 @@ public class BatteryBlockEntity extends BlockEntity {
 		LightningNetwork.crackle(level, getBlockPos());
 	}
 
-	/** Charges a hammer that is held against it. Returns whether it had enough charge for a ground slam, and the hammer room for it. */
-	boolean charge(ServerLevel level, ItemStack hammer) {
-		int slams = ThorsHammerItem.addSlams(hammer, Math.min(this.charge / SLAM, ThorsHammerItem.SLAMS_PER_STRIKE));
-
-		if (slams == 0) {
-			return false;
-		}
-
-		setCharge(level, this.charge - slams * SLAM);
-		LightningNetwork.crackle(level, getBlockPos());
-		return true;
+	/** How many tesla coils a charge is enough for. Each takes a whole strike, but the last one makes do with half of that if there is no more. */
+	private static int countCoils(int charge) {
+		return (charge + STRIKE / 2) / STRIKE;
 	}
 
 	private void setCharge(ServerLevel level, int charge) {
@@ -82,11 +71,11 @@ public class BatteryBlockEntity extends BlockEntity {
 		// A command can change the charge without the gauge.
 		battery.updateGauge(serverLevel);
 
-		if (battery.charge >= SLAM && state.getValue(BatteryBlock.ON) && level.getGameTime() % HAMMER_INTERVAL == 0) {
-			int slams = LightningNetwork.chargeHammers(serverLevel, pos, battery.charge / SLAM, POWER_TICKS);
+		if (battery.charge > 0 && state.getValue(BatteryBlock.ON) && level.getGameTime() % COIL_INTERVAL == 0) {
+			int coils = LightningNetwork.chargeCoils(serverLevel, pos, countCoils(battery.charge), POWER_TICKS);
 
-			if (slams > 0) {
-				battery.setCharge(serverLevel, battery.charge - slams * SLAM);
+			if (coils > 0) {
+				battery.setCharge(serverLevel, battery.charge - coils * STRIKE);
 			}
 		}
 

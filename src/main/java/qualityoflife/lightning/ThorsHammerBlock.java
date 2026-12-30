@@ -33,12 +33,10 @@ import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
-import net.minecraft.world.level.redstone.Orientation;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import org.jspecify.annotations.Nullable;
 
 /** Thor's hammer standing on its head, waiting for lightning. It never breaks for good: whatever happens to it, the hammer drops. */
 public class ThorsHammerBlock extends BaseEntityBlock {
@@ -46,9 +44,6 @@ public class ThorsHammerBlock extends BaseEntityBlock {
 	public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
 	/** Whether it is charged. */
 	public static final BooleanProperty LIT = BlockStateProperties.LIT;
-
-	/** So that everyone can see that the coil was charged. */
-	private static final int COIL_DELAY = 10;
 
 	private static final VoxelShape HANDLE = Block.box(7.0, 7.0, 7.0, 9.0, 12.0, 9.0);
 	private static final VoxelShape ALONG_X = Shapes.or(Block.box(2.5, 0.0, 4.5, 13.5, 7.0, 11.5), HANDLE, Block.box(5.5, 12.0, 7.0, 10.5, 16.0, 9.0));
@@ -82,44 +77,6 @@ public class ThorsHammerBlock extends BaseEntityBlock {
 		level.setBlockAndUpdate(pos, level.getBlockState(pos).setValue(LIT, true));
 		LightningNetwork.crackle(level, pos);
 		return true;
-	}
-
-	@Override
-	protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
-		lookForCoil(level, pos);
-	}
-
-	@Override
-	protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, @Nullable Orientation orientation, boolean movedByPiston) {
-		lookForCoil(level, pos);
-	}
-
-	/** A charged coil beside it will give its lightning to the hammer, a moment later. */
-	private void lookForCoil(Level level, BlockPos pos) {
-		if (!level.isClientSide() && findCoil(level, pos) != null) {
-			level.scheduleTick(pos, this, COIL_DELAY);
-		}
-	}
-
-	private static @Nullable BlockPos findCoil(Level level, BlockPos pos) {
-		for (Direction direction : Direction.values()) {
-			BlockPos beside = pos.relative(direction);
-
-			if (level.isLoaded(beside) && level.getBlockState(beside).is(Lightning.TESLA_COIL) && level.getBlockState(beside).getValue(TeslaCoilBlock.LIT)) {
-				return beside;
-			}
-		}
-
-		return null;
-	}
-
-	@Override
-	protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
-		BlockPos coil = findCoil(level, pos);
-
-		if (coil != null && charge(level, pos, ThorsHammerItem.SLAMS_PER_STRIKE)) {
-			TeslaCoilBlock.discharge(level, coil);
-		}
 	}
 
 	/** Anything but a hammer that can be placed is placed against it, like the rod that brings the lightning. */

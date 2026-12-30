@@ -182,8 +182,8 @@ and run away when they are hurt. Their eyes shine in the dark, and each gives of
 Lightning that hits a lightning rod runs through copper wire, one block per tick, and charges what it reaches.
 
 - **Copper Wire:** 3 copper nuggets in a row make 3. Lies on the ground like redstone, climbs blocks and goes up walls. It joins
-  a rod, coil, battery, lever or copper floor beside it, and a resistor at its two electricity ends.
-- **Tesla Coil:** a diamond with iron ingots left, right and above, and 3 copper blocks below. A strike charges it. Right-click with
+  a rod, coil, battery, lever or metal floor beside it, and a resistor at its two electricity ends.
+- **Tesla Coil:** a diamond with iron ingots left, right and above, and 3 copper blocks below. A strike or a battery charges it. Right-click with
   a netherite, iron, copper or gold sword, axe or spear to move the charge into the weapon.
 - **Charged weapons** hold as many strikes as half of the durability they have left. Each hit uses one and stuns a mob or
   player for 1.5 seconds. The blue bar above the durability bar shows the strikes left. Bosses (`quality_of_life:warp_immune`) are not stunned.
@@ -191,10 +191,12 @@ Lightning that hits a lightning rod runs through copper wire, one block per tick
   Stunned players can't move, jump, attack, dig or use items, and drop their guard.
   Enchanted weapons can't be charged. If you enchant a charged weapon, its lightning sleeps until the enchantments are gone.
 - **Battery:** a hopper with 4 gold and 4 copper ingots around it. Each strike adds 7 Minecraft days of power, up to 14.
-  Right-click turns it on and off. It powers the copper floor it is wired to and only runs down while it does.
+  Right-click turns it on and off. It powers the metal floor it is wired to and only runs down while it does.
+  It also charges every empty tesla coil it touches or is wired to. That takes 7 days of its power, or what is left if it is at least half of that.
 - Batteries and tesla coils lose their charge when they are broken, so they can't be carried around with it.
-- **Electrified floor:** up to 6×6 blocks of unoxidised copper (block, cut, chiseled or grate, waxed too). Every other second it hurts everyone
-  on it by 2 and slows them. A strike without a battery lasts 30 seconds. The list is the `quality_of_life:electrifiable` block tag.
+- **Electrified floor:** up to 6×6 blocks of any metal: iron, gold, netherite, raw metal, unoxidised copper (block, cut, chiseled, grate
+  or bulb, waxed too), and blocks like steel or bronze from other mods. Twice a second it hurts everyone on it by 1.5, a little more than a berry bush,
+  and 3 out of 10 hits also freeze them for half a second. After that they can move for at least a second. A strike without a battery lasts 30 seconds. The list is the `quality_of_life:electrifiable` block tag.
 - **Lever:** between two wires, it lets lightning through only while it is on.
 - **Resistor:** a copper wire, redstone and a gold nugget in any order. Electricity runs straight through it, and redstone comes in from
   the other two sides. It turns by itself to fit what is connected. Each new redstone signal opens or closes it.
@@ -211,8 +213,8 @@ An iron block, a netherite ingot and an iron block in the top row, a wind charge
 - **You can't lose it.** If you die it lies where you died, if you leave or change the dimension it is back in your inventory, and if there is no room it falls at your feet.
 - **Sneak and right-click puts it down**, and right-click picks it up again. Neither explosions nor the ender dragon destroy it, and as an item it withstands fire and lightning.
 - **Charge:** a strike of lightning gives it 2 ground slams, which is all it can hold. It takes that where it stands, from a lightning rod right beside or
-  above it, a copper wire, a charged tesla coil beside it or a battery that is on. In your hand, right-click a charged tesla coil or a battery with it.
-  Each slam costs a battery 3.5 days of its power. An enchanted hammer can't be charged.
+  above it, a copper wire, or a charged tesla coil that it touches or is wired to. In your hand, right-click a charged tesla coil with it.
+  A battery only works through a tesla coil: battery → coil → hammer. An enchanted hammer can't be charged.
 - **T slams the ground** with a charged hammer in your hand: you lift it over your head and smash it down, for 10 damage (5 hearts) to everyone within 5 blocks, and it throws
   everyone back. It does not go through walls and spares you, your pets, your mount and your team. It needs a pause of 1.5 seconds and ground within 3 blocks below you.
 - T still opens the chat when you don't hold a charged hammer. The key can be changed in the controls.

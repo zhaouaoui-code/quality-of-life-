@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.stream.IntStream;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -89,7 +90,8 @@ import static qualityoflife.lightning.WireSide.UP;
 public class LightningTest {
 	private static final Block COPPER = Blocks.COPPER_BLOCK.weathering().unaffected();
 	private static final Block ROD = Blocks.LIGHTNING_ROD.weathering().unaffected();
-	private static final List<WeatheringCopperCollection<Block>> FLOORS = List.of(Blocks.COPPER_BLOCK, Blocks.CUT_COPPER, Blocks.CHISELED_COPPER, Blocks.COPPER_GRATE);
+	private static final List<WeatheringCopperCollection<Block>> FLOORS = List.of(Blocks.COPPER_BLOCK, Blocks.CUT_COPPER, Blocks.CHISELED_COPPER, Blocks.COPPER_GRATE, Blocks.COPPER_BULB);
+	private static final List<Block> METALS = List.of(Blocks.IRON_BLOCK, Blocks.GOLD_BLOCK, Blocks.NETHERITE_BLOCK, Blocks.RAW_IRON_BLOCK, Blocks.RAW_GOLD_BLOCK, Blocks.RAW_COPPER_BLOCK);
 
 	/** Where the tests put the resistor, in the middle of their ground. */
 	private static final BlockPos RESISTOR = new BlockPos(3, 1, 3);
@@ -1232,6 +1234,58 @@ public class LightningTest {
 				.thenExecute(() -> assertFloor(helper, 0)).thenSucceed();
 	}
 
+	/** Each coil costs a whole strike. One battery after the other: too many coils, half a strike, too little, and one that is off. */
+	@GameTest(maxTicks = 120)
+	public void batteryChargesCoils(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		int[][] batteries = {{0, 1}, {0, 5}, {6, 1}, {6, 4}};
+		int[] charges = {BatteryBlockEntity.FULL, BatteryBlockEntity.STRIKE / 2, BatteryBlockEntity.STRIKE / 2 - 1, BatteryBlockEntity.FULL};
+
+		for (int i = 0; i < charges.length; i++) {
+			put(helper, Lightning.BATTERY, batteries[i][0], 1, batteries[i][1]);
+			BlockPos pos = helper.absolutePos(new BlockPos(batteries[i][0], 1, batteries[i][1]));
+			var server = helper.getLevel().getServer();
+			server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "data merge block %d %d %d {charge:%d}".formatted(pos.getX(), pos.getY(), pos.getZ(), charges[i]));
+		}
+
+		BlockPos off = new BlockPos(6, 1, 4);
+		helper.setBlock(off, helper.getBlockState(off).setValue(BatteryBlock.ON, false));
+
+		for (int x = 1; x <= 3; x++) {
+			put(helper, Lightning.COPPER_WIRE, x, 1, 1);
+			put(helper, Lightning.TESLA_COIL, x, 1, 2);
+		}
+
+		// Without any wires.
+		put(helper, Lightning.TESLA_COIL, 1, 1, 5);
+		put(helper, Lightning.TESLA_COIL, 6, 1, 2);
+		put(helper, Lightning.TESLA_COIL, 6, 1, 5);
+		helper.runAfterDelay(100, () -> {
+			int lit = (int) IntStream.rangeClosed(1, 3).filter(x -> isLit(helper, x, 1, 2)).count();
+			helper.assertTrue(lit == 2 && battery(helper, 0, 1, 1).getCharge() == 0, "A full battery charged " + lit + " coils and has " + battery(helper, 0, 1, 1).getCharge() + " left");
+			helper.assertTrue(isLit(helper, 1, 1, 5) && battery(helper, 0, 1, 5).getCharge() == 0, "Half a strike should be enough for the last coil");
+			helper.assertTrue(!isLit(helper, 6, 1, 2) && battery(helper, 6, 1, 1).getCharge() == charges[2], "Less than half a strike is too little");
+			helper.assertTrue(!isLit(helper, 6, 1, 5) && battery(helper, 6, 1, 4).getCharge() == charges[3], "It is off");
+			helper.assertFalse(isLit(helper, 1, 1, 1) || isLit(helper, 2, 1, 1), "The wires stay lit");
+			helper.succeed();
+		});
+	}
+
+	@GameTest(maxTicks = 140)
+	public void leverSwitchesCoil(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		put(helper, Lightning.BATTERY, 1, 1, 3);
+		put(helper, Blocks.LEVER, 2, 1, 3);
+		put(helper, Lightning.TESLA_COIL, 3, 1, 3);
+		strike(helper, 1, 1, 3);
+		helper.startSequence().thenIdle(50)
+				.thenExecute(() -> {
+					helper.assertTrue(!isLit(helper, 3, 1, 3) && battery(helper, 1, 1, 3).getCharge() == BatteryBlockEntity.STRIKE, "The lever is off");
+					helper.pullLever(new BlockPos(2, 1, 3));
+				}).thenIdle(50)
+				.thenExecute(() -> helper.assertTrue(isLit(helper, 3, 1, 3) && battery(helper, 1, 1, 3).getCharge() == 0, "The lever is on")).thenSucceed();
+	}
+
 	/** On two sides of the same floor. */
 	@GameTest(maxTicks = 180)
 	public void onlyOneOfTwoBatteriesPays(GameTestHelper helper) {
@@ -1313,7 +1367,7 @@ public class LightningTest {
 		helper.succeed();
 	}
 
-	// Copper floors
+	// Metal floors
 
 	@GameTest
 	public void onlyShinyCopperIsElectrified(GameTestHelper helper) {
@@ -1336,6 +1390,77 @@ public class LightningTest {
 		}
 
 		helper.succeed();
+	}
+
+	@GameTest
+	public void allMetalsAreElectrified(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		List<BlockPos> contact = List.of(helper.absolutePos(new BlockPos(3, 0, 3)));
+		List<Block> metals = new ArrayList<>(METALS);
+		// The tests pretend that this is the steel of another mod.
+		metals.add(Blocks.DRIED_KELP_BLOCK);
+
+		for (Block metal : metals) {
+			ground(helper, metal);
+			helper.assertTrue(ElectrifiedFloor.power(level, contact, 20) == 1, metal + " should work");
+			assertFloor(helper, 36);
+			floors(helper).forEach(ElectrifiedFloor::discard);
+		}
+
+		for (Block other : List.of(Blocks.STONE, Blocks.DIAMOND_BLOCK, Blocks.EMERALD_BLOCK, Blocks.LAPIS_BLOCK, Blocks.REDSTONE_BLOCK, Blocks.COAL_BLOCK, Blocks.QUARTZ_BLOCK, Blocks.IRON_ORE)) {
+			ground(helper, other);
+			helper.assertTrue(ElectrifiedFloor.power(level, contact, 20) == 0, other + " should not work");
+			assertFloor(helper, 0);
+		}
+
+		// Different metals beside each other are one floor.
+		ground(helper, Blocks.STONE);
+
+		for (int x = 0; x < 6; x++) {
+			fill(helper, metals.get(x), x, 0, x, 5);
+		}
+
+		helper.assertTrue(ElectrifiedFloor.power(level, contact, 20) == 1, "A floor of many metals should work");
+		assertFloor(helper, 36);
+		floors(helper).forEach(ElectrifiedFloor::discard);
+		helper.succeed();
+	}
+
+	@GameTest(maxTicks = 60)
+	public void lightningElectrifiesIronFloor(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		fill(helper, Blocks.IRON_BLOCK, 2, 1, 7, 6);
+		put(helper, ROD, 0, 1, 3);
+		put(helper, Lightning.COPPER_WIRE, 1, 1, 3);
+		put(helper, Lightning.COPPER_WIRE, 2, 1, 3);
+		strike(helper, 0, 1, 3);
+		helper.runAfterDelay(20, () -> {
+			assertFloor(helper, 36);
+			helper.succeed();
+		});
+	}
+
+	@GameTest(maxTicks = 60)
+	public void batteryElectrifiesGoldFloor(GameTestHelper helper) {
+		buildBatteryFloor(helper, Lightning.COPPER_WIRE, Blocks.GOLD_BLOCK);
+		helper.runAfterDelay(25, () -> {
+			assertFloor(helper, 36);
+			helper.assertTrue(battery(helper, 0, 1, 3).getCharge() < BatteryBlockEntity.STRIKE, "It costs nothing");
+			helper.succeed();
+		});
+	}
+
+	/** The battery stands right on it. */
+	@GameTest(maxTicks = 60)
+	public void batteryElectrifiesNetheriteFloor(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		fill(helper, Blocks.NETHERITE_BLOCK, 1, 1, 6, 6);
+		put(helper, Lightning.BATTERY, 3, 1, 3);
+		strike(helper, 3, 1, 3);
+		helper.runAfterDelay(25, () -> {
+			assertFloor(helper, 35);
+			helper.succeed();
+		});
 	}
 
 	/** Always the best place for the square, and nothing that is not connected to it. */
@@ -1404,11 +1529,12 @@ public class LightningTest {
 	private static void assertHurt(GameTestHelper helper, LivingEntity entity, float lost, String where) {
 		float found = entity.getMaxHealth() - entity.getHealth();
 		helper.assertTrue(found == lost, where + " lost " + found + " health instead of " + lost);
-		helper.assertTrue(entity.hasEffect(MobEffects.SLOWNESS) == lost > 0.0F, where + (lost > 0.0F ? " should be slow" : " should not be slow"));
+		helper.assertFalse(entity.hasEffect(MobEffects.SLOWNESS), where + " should not be slow");
+		helper.assertTrue(lost > 0.0F || !ShockEffect.isShocked(entity), where + " should not be frozen");
 	}
 
-	/** One second on and one second off, two damage each time, for everyone with their feet on open copper. */
-	@GameTest(maxTicks = 140)
+	/** One and a half damage twice a second without a break, for everyone with their feet on open metal. */
+	@GameTest(maxTicks = 100)
 	public void floorHurtsWhoStandsOnIt(GameTestHelper helper) {
 		ground(helper, Blocks.STONE);
 		fill(helper, COPPER, 0, 0, 5, 5);
@@ -1420,6 +1546,7 @@ public class LightningTest {
 		Mob carpet = helper.spawnWithNoFreeWill(EntityTypes.PIG, new Vec3(1.5, 1.2, 4.5));
 		Mob stone = helper.spawnWithNoFreeWill(EntityTypes.PIG, new BlockPos(4, 2, 4));
 		Mob beside = helper.spawnWithNoFreeWill(EntityTypes.PIG, new BlockPos(7, 1, 7));
+		Mob late = helper.spawnWithNoFreeWill(EntityTypes.PIG, new BlockPos(7, 1, 0));
 		ArmorStand stand = helper.spawn(EntityTypes.ARMOR_STAND, new BlockPos(3, 1, 3));
 		ServerPlayer creative = helper.makeMockServerPlayerInLevel();
 		creative.setGameMode(GameType.CREATIVE);
@@ -1428,28 +1555,92 @@ public class LightningTest {
 		Vec3 where = open.position();
 
 		helper.startSequence().thenIdle(5)
-				.thenExecute(() -> helper.assertTrue(ElectrifiedFloor.power(helper.getLevel(), List.of(helper.absolutePos(new BlockPos(3, 0, 1))), 55) == 1, "One patch"))
+				.thenExecute(() -> helper.assertTrue(ElectrifiedFloor.power(helper.getLevel(), List.of(helper.absolutePos(new BlockPos(3, 0, 1))), 35) == 1, "One patch"))
+				.thenIdle(5)
+				.thenExecute(() -> {
+					assertHurt(helper, open, 1.5F, "On the copper");
+					assertHurt(helper, wire, 1.5F, "On a wire on the copper");
+					late.snapTo(helper.absoluteVec(new Vec3(5.5, 1.0, 3.5)));
+				}).thenIdle(3)
+				.thenExecute(() -> {
+					assertHurt(helper, open, 1.5F, "Before the second hit the pig");
+					assertHurt(helper, late, 1.5F, "Someone who comes between two hits");
+				}).thenIdle(7)
+				.thenExecute(() -> assertHurt(helper, open, 3.0F, "Half a second later the pig"))
 				.thenIdle(10)
 				.thenExecute(() -> {
-					assertHurt(helper, open, 2.0F, "On the copper");
-					assertHurt(helper, wire, 2.0F, "On a wire on the copper");
-					helper.assertTrue(open.getEffect(MobEffects.SLOWNESS).getAmplifier() == 1, "It should be Slowness II");
-				}).thenIdle(20)
-				.thenExecute(() -> assertHurt(helper, open, 2.0F, "Between two pulses the pig"))
-				.thenIdle(20)
-				.thenExecute(() -> {
-					assertHurt(helper, open, 4.0F, "After two pulses the pig");
+					assertHurt(helper, open, 4.5F, "After one second the pig");
 					assertHurt(helper, carpet, 0.0F, "On a carpet");
 					assertHurt(helper, stone, 0.0F, "On a stone on the copper");
 					assertHurt(helper, beside, 0.0F, "Beside the copper");
 					assertHurt(helper, creative, 0.0F, "In creative mode");
 					helper.assertTrue(stand.isAlive(), "The armor stand broke");
 					helper.assertTrue(open.position().distanceTo(where) < 0.1, "The floor should not push anyone");
-				}).thenIdle(50)
+				}).thenIdle(35)
 				.thenExecute(() -> {
 					assertFloor(helper, 0);
-					helper.assertTrue(open.getHealth() == open.getMaxHealth() - 4.0F, "It goes on hurting");
+					assertHurt(helper, open, 6.0F, "After the last hit the pig");
 				}).thenSucceed();
+	}
+
+	/** Now and then, for half a second, and never right after the last time. Never a boss, and not whoever was just stunned by a weapon. */
+	@GameTest(maxTicks = 460)
+	public void floorSometimesFreezes(GameTestHelper helper) {
+		ground(helper, COPPER);
+		Mob golem = helper.spawnWithNoFreeWill(EntityTypes.IRON_GOLEM, new BlockPos(1, 1, 1));
+		Mob boss = helper.spawnWithNoFreeWill(EntityTypes.RAVAGER, new BlockPos(1, 1, 4));
+		Mob stunned = helper.spawnWithNoFreeWill(EntityTypes.IRON_GOLEM, new BlockPos(4, 1, 4));
+		Vec3 where = golem.position();
+		// How long it was frozen each time, and how long it was free before that.
+		List<Integer> frozen = new ArrayList<>();
+		List<Integer> free = new ArrayList<>();
+		int[] ticks = {0, 0};
+		boolean[] was = {false, false};
+		helper.assertTrue(ElectrifiedFloor.power(helper.getLevel(), List.of(helper.absolutePos(new BlockPos(2, 0, 2))), 500) == 1, "One patch");
+		ChargedWeapons.shock(helper.getLevel(), stunned);
+		helper.onEachTick(() -> {
+			boolean now = ShockEffect.isShocked(golem);
+			was[1] |= boss.getHealth() < boss.getMaxHealth();
+			List.of(golem, boss, stunned).forEach(mob -> mob.setHealth(mob.getMaxHealth()));
+			helper.assertFalse(ShockEffect.isShocked(boss), "A boss should not be frozen");
+			helper.assertFalse(golem.hasEffect(MobEffects.SLOWNESS), "The floor should not slow anyone down");
+			ticks[1]++;
+			helper.assertTrue(ticks[1] <= ChargedWeapons.SHOCK_TICKS + 2 || ticks[1] >= ChargedWeapons.SHOCK_TICKS + ChargedWeapons.RECOVERY_TICKS - 2 || !ShockEffect.isShocked(stunned), "It was frozen right after a stun");
+
+			if (now != was[0]) {
+				(was[0] ? frozen : free).add(ticks[0]);
+				ticks[0] = 0;
+				was[0] = now;
+			}
+
+			ticks[0]++;
+		});
+		helper.runAfterDelay(440, () -> {
+			helper.assertTrue(!frozen.isEmpty(), "It was never frozen");
+			helper.assertTrue(frozen.stream().allMatch(time -> Math.abs(time - ChargedWeapons.FREEZE_TICKS) <= 1), "It was frozen for " + frozen);
+			helper.assertTrue(free.stream().skip(1).allMatch(time -> time >= ChargedWeapons.THAW_TICKS - 1), "It was only free for " + free);
+			helper.assertTrue(was[1], "The floor should hurt a boss");
+			helper.assertTrue(golem.position().distanceTo(where) < 0.1, "The floor should not push anyone");
+			floors(helper).forEach(ElectrifiedFloor::discard);
+			helper.succeed();
+		});
+	}
+
+	/** Weapons still can stun someone who was only frozen by a floor. */
+	@GameTest(maxTicks = 500)
+	public void frozenCanBeStunned(GameTestHelper helper) {
+		ground(helper, COPPER);
+		Mob golem = helper.spawnWithNoFreeWill(EntityTypes.IRON_GOLEM, new BlockPos(3, 1, 3));
+		ElectrifiedFloor.power(helper.getLevel(), List.of(helper.absolutePos(new BlockPos(3, 0, 3))), 1000);
+		helper.succeedWhen(() -> {
+			golem.setHealth(golem.getMaxHealth());
+			helper.assertTrue(ShockEffect.isShocked(golem), "Not frozen yet");
+			helper.assertTrue(golem.getEffect(Lightning.SHOCKED).getDuration() <= ChargedWeapons.FREEZE_TICKS, "It is frozen for too long");
+			helper.assertTrue(ChargedWeapons.canShock(golem), "It can't be stunned");
+			ChargedWeapons.shock(helper.getLevel(), golem);
+			helper.assertTrue(golem.getEffect(Lightning.SHOCKED).getDuration() == ChargedWeapons.SHOCK_TICKS, "It should be stunned for as long as always");
+			floors(helper).forEach(ElectrifiedFloor::discard);
+		});
 	}
 
 	/** Half a minute after a strike. */

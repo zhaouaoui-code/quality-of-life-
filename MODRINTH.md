@@ -11,8 +11,8 @@
 | Categories | Equipment, Mobs, Adventure |
 | License | MIT |
 | Icon | `src/main/resources/assets/quality_of_life/icon.png` |
-| Version | 1.4.2, release |
-| File | `build/libs/armors-mushrooms-and-conveniences-1.4.2.jar` (not the `-sources` jar) |
+| Version | 1.4.3, release |
+| File | `build/libs/armors-mushrooms-and-conveniences-1.4.3.jar` (not the `-sources` jar) |
 | Dependencies | Fabric API (required) |
 
 ## Description
@@ -80,12 +80,13 @@ They drop up to 2 of their material: copper, iron and gold ones drop raw ore, an
 Catch lightning with a lightning rod and lead it through your base.
 
 - **Copper Wire** (3 copper nuggets in a row) carries lightning, and lights up as it races past.
-- **Tesla Coil** (a diamond, 3 iron ingots and 3 copper blocks) catches a strike. Right-click it with a netherite, iron, copper or
+- **Tesla Coil** (a diamond, 3 iron ingots and 3 copper blocks) catches a strike, or gets its charge from a battery. Right-click it with a netherite, iron, copper or
   gold sword, axe or spear to charge the weapon. Its hits stun mobs and other players for 1.5 seconds, but not again within
   the next 3 seconds, and a blue meter shows how many are left. Enchanted weapons can't be charged.
-- **Battery** (a hopper, 4 gold and 4 copper ingots) stores up to two strikes, each good for 7 days of power. Turn it on and off
-  with a right-click. Batteries and coils lose their charge when you break them.
-- **Electrified floors:** wire up to 6×6 blocks of unoxidised copper, and they shock and slow whoever walks on them.
+- **Battery** (a hopper, 4 gold and 4 copper ingots) stores up to two strikes, each good for 7 days of power or for charging one Tesla Coil.
+  Turn it on and off with a right-click. Batteries and coils lose their charge when you break them.
+- **Electrified floors:** wire up to 6×6 blocks of iron, gold, netherite or unoxidised copper, and they shock whoever walks on them twice a second.
+  Sometimes that freezes them for half a second.
 - **Levers** and the **Resistor** (a copper wire, redstone and a gold nugget) let you switch the current. Electricity runs straight
   through the resistor, and redstone from either side opens or closes it.
 - **Lightning Ball** (creative only) calls down lightning where it lands.
@@ -95,8 +96,8 @@ Catch lightning with a lightning rod and lead it through your base.
 Craft it from **2 iron blocks, a netherite ingot, 2 wind charges, a breeze rod and a trident**. It hits as hard as a trident.
 
 - **Right-click throws it.** It flies head first, hits up to 3 mobs, one after the other, and then comes back to your hand by itself.
-- **Sneak and right-click puts it down**, so that lightning can charge it: from a lightning rod, a copper wire, a Tesla Coil
-  or a battery. You can also right-click a charged coil or a battery with it.
+- **Sneak and right-click puts it down**, so that lightning can charge it: from a lightning rod, a copper wire or a charged
+  Tesla Coil. You can also right-click a charged coil with it. A battery can charge the coil, but not the hammer itself.
 - **Press T with a charged hammer** to lift it over your head and smash it into the ground. Lightning deals 5 hearts to everyone within 5 blocks and throws them back.
   A strike of lightning is good for 2 slams, and that is all it can hold. Without a charge, T opens the chat as always, and you can change the key.
 
@@ -149,6 +150,14 @@ every armor trim works on it. Chainmail
 and leather cannot take alloys.
 
 Requires Fabric API. In multiplayer, the server and every player need the mod.
+
+## Changelog for 1.4.3
+
+- Electrified floors hurt twice a second without a break, a little more than a berry bush.
+- Electrified floors don't slow you down any more. Instead, they sometimes freeze you for half a second.
+- All metal floors can be electrified now: iron, gold, netherite, raw metal, copper bulbs, and metal blocks of many other mods. Copper still must not be oxidised.
+- Batteries charge Tesla Coils, by touch or through wires. That takes 7 days of power.
+- Batteries don't charge Thor's Hammer directly any more. Let the battery charge a Tesla Coil, and the coil charges the hammer, by touch, through wires or with a right-click.
 
 ## Changelog for 1.4.2
 

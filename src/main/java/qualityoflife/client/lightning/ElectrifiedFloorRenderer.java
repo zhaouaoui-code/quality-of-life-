@@ -19,12 +19,12 @@ import net.minecraft.world.phys.AABB;
 import qualityoflife.QualityOfLife;
 import qualityoflife.lightning.ElectrifiedFloor;
 
-/** Lightning that runs over a copper floor: bright while it hurts, and a weak flicker in between. */
+/** Lightning that runs over a metal floor. It flashes up in the rhythm in which it hurts. */
 public class ElectrifiedFloorRenderer extends EntityRenderer<ElectrifiedFloor, ElectrifiedFloorRenderer.State> {
 	private static final Identifier TEXTURE = QualityOfLife.id("textures/entity/electrified_floor.png");
 	private static final int FRAMES = 8;
-	private static final int FRAME_TICKS = 3;
-	/** High enough above the copper to stay visible from far away, and lower than anything that lies on it. */
+	private static final int FRAMES_PER_PULSE = 3;
+	/** High enough above the metal to stay visible from far away, and lower than anything that lies on it. */
 	private static final float ABOVE = 1.0F + 1.0F / 64.0F;
 
 	public ElectrifiedFloorRenderer(EntityRendererProvider.Context context) {
@@ -61,14 +61,14 @@ public class ElectrifiedFloorRenderer extends EntityRenderer<ElectrifiedFloor, E
 		}
 
 		// Always another part of another picture, turned another way, so that the pattern never repeats.
-		int look = Mth.murmurHash3Mixer(floor.getId() * 31 + floor.tickCount / FRAME_TICKS);
+		int look = Mth.murmurHash3Mixer(floor.getId() * 31 + floor.tickCount * FRAMES_PER_PULSE / ElectrifiedFloor.PULSE_TICKS);
 		state.frame = Math.floorMod(look, FRAMES);
 		state.shiftX = (look >>> 8) % ElectrifiedFloor.SIZE;
 		state.shiftZ = (look >>> 16) % ElectrifiedFloor.SIZE;
 		state.mirrored = (look & 0x40) != 0;
 		state.turned = (look & 0x80) != 0;
-		float flicker = Arcs.noise(look, 1);
-		state.color = ARGB.white(floor.isSparking() ? 0.9F + 0.1F * flicker : 0.28F + 0.14F * flicker);
+		float fading = (floor.tickCount % ElectrifiedFloor.PULSE_TICKS + partialTick) / ElectrifiedFloor.PULSE_TICKS;
+		state.color = ARGB.white(1.0F - 0.55F * fading - 0.1F * Arcs.noise(look, 1));
 	}
 
 	private static long bit(int x, int z) {

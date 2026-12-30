@@ -6,6 +6,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -193,13 +194,13 @@ public final class LightningNetwork {
 			return isPart(from, direction) && isPart(to, direction);
 		}
 
-		// Without a wire a battery or a rod charges a hammer that stands beside it.
+		// Without a wire a tesla coil or a rod charges a hammer that stands beside it.
 		if (to.getBlock() instanceof ThorsHammerBlock) {
-			return from.getBlock() instanceof BatteryBlock || from.getBlock() instanceof LightningRodBlock;
+			return from.getBlock() instanceof TeslaCoilBlock || from.getBlock() instanceof LightningRodBlock;
 		}
 
-		// A battery powers the floor it touches, and a rod leads into what it is mounted on.
-		return from.getBlock() instanceof BatteryBlock && to.is(Lightning.ELECTRIFIABLE)
+		// A battery powers the floor and charges the coil that it touches, and a rod leads into what it is mounted on.
+		return from.getBlock() instanceof BatteryBlock && (to.is(Lightning.ELECTRIFIABLE) || to.getBlock() instanceof TeslaCoilBlock)
 				|| from.getBlock() instanceof LightningRodBlock && from.getValue(LightningRodBlock.FACING) == direction.getOpposite()
 						&& (to.getBlock() instanceof TeslaCoilBlock || to.getBlock() instanceof BatteryBlock);
 	}
@@ -258,27 +259,31 @@ public final class LightningNetwork {
 	}
 
 	/**
-	 * Lets a battery charge the hammers it reaches, each with one ground slam.
+	 * Lets a battery charge the tesla coils it reaches.
 	 *
 	 * @param most how many it has enough charge for
 	 * @param ticks how long the wires to them glow
 	 * @return how many it has to pay for
 	 */
-	static int chargeHammers(ServerLevel level, BlockPos battery, int most, int ticks) {
-		return of(level).findHammers(battery, most, ticks);
+	static int chargeCoils(ServerLevel level, BlockPos battery, int most, int ticks) {
+		return of(level).charge(battery, most, ticks, pos -> TeslaCoilBlock.charge(level, pos));
 	}
 
-	private int findHammers(BlockPos battery, int most, int ticks) {
-		Search search = new Search(this.level, battery, Set.of());
+	/** Lets a tesla coil charge the nearest hammer it reaches that has room for ground slams. Returns whether there is one. */
+	static boolean chargeHammer(ServerLevel level, BlockPos coil, int ticks) {
+		return of(level).charge(coil, 1, ticks, pos -> ThorsHammerBlock.charge(level, pos, ThorsHammerItem.SLAMS_PER_STRIKE)) > 0;
+	}
+
+	private int charge(BlockPos start, int most, int ticks, Predicate<BlockPos> charger) {
+		Search search = new Search(this.level, start, Set.of());
 		int charged = 0;
 
-		while (search.isRunning()) {
+		while (search.isRunning() && charged < most) {
 			for (BlockPos pos : search.advance()) {
-				if (charged < most && isLoaded(this.level, pos) && this.level.getBlockState(pos).is(Lightning.THORS_HAMMER)
-						&& ThorsHammerBlock.charge(this.level, pos, 1)) {
+				if (charged < most && isLoaded(this.level, pos) && charger.test(pos)) {
 					charged++;
 
-					for (BlockPos way = search.cameFrom.get(pos); !way.equals(battery); way = search.cameFrom.get(way)) {
+					for (BlockPos way = search.cameFrom.get(pos); !way.equals(start); way = search.cameFrom.get(way)) {
 						light(way, ticks);
 					}
 				}
@@ -289,7 +294,7 @@ public final class LightningNetwork {
 	}
 
 	/**
-	 * The electrified floor that a copper block is in. The squares of two floors can overlap. If the block itself is
+	 * The electrified floor that a metal block is in. The squares of two floors can overlap. If the block itself is
 	 * covered, by a battery for example, it belongs to the floor that has more of the blocks around it.
 	 */
 	private @Nullable ElectrifiedFloor findFloor(BlockPos contact) {

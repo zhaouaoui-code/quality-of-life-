@@ -162,7 +162,7 @@ public class GroundSlam extends Entity {
 				float power = 1.0F - distance / RADIUS;
 
 				if (victim.hurtServer(level, source, DAMAGE)) {
-					ShockArcs.show(level, victim);
+					ShockArcs.show(level, victim, ChargedWeapons.SHOCK_TICKS);
 					push(victim, way.lengthSqr() < 1.0E-4 ? player.getLookAngle().multiply(1.0, 0.0, 1.0) : way, power);
 				}
 			}

@@ -789,55 +789,66 @@ public class ThorsHammerTest {
 		});
 	}
 
-	/** One ground slam after the other, until the hammer is full or the battery is empty. Another one that is switched off keeps everything. */
-	@GameTest(maxTicks = 260)
-	public void batteryChargesIt(GameTestHelper helper) {
+	/** Neither beside it, nor through wires, nor held against it. */
+	@GameTest(maxTicks = 100)
+	public void batteryDoesNotChargeIt(GameTestHelper helper) {
 		ground(helper);
-		int little = 500;
-		// Beside the hammer, and at the end of a wire.
-		putBattery(helper, 3 * BatteryBlockEntity.SLAM + little, 1, 1, 1);
+		putBattery(helper, BatteryBlockEntity.FULL, 1, 1, 1);
 		put(helper, hammer(0), new BlockPos(2, 1, 1));
-		putBattery(helper, BatteryBlockEntity.SLAM + little, 1, 1, 6);
+		putBattery(helper, BatteryBlockEntity.FULL, 1, 1, 6);
 		put(helper, Lightning.COPPER_WIRE, 2, 1, 6);
-		put(helper, Lightning.COPPER_WIRE, 3, 1, 6);
-		put(helper, hammer(0), new BlockPos(4, 1, 6));
-		putBattery(helper, 2 * BatteryBlockEntity.SLAM, 6, 1, 1);
-		put(helper, hammer(0), new BlockPos(6, 1, 2));
-		BlockPos off = new BlockPos(6, 1, 1);
-		helper.setBlock(off, helper.getBlockState(off).setValue(BatteryBlock.ON, false));
-		helper.runAfterDelay(170, () -> {
-			assertSlams(helper, new BlockPos(2, 1, 1), 2);
-			assertSlams(helper, new BlockPos(4, 1, 6), 1);
-			assertSlams(helper, new BlockPos(6, 1, 2), 0);
-			helper.assertTrue(charge(helper, 1, 1, 1) == BatteryBlockEntity.SLAM + little, "The first battery has " + charge(helper, 1, 1, 1) + " left");
-			helper.assertTrue(charge(helper, 1, 1, 6) == little, "The battery at the wire has " + charge(helper, 1, 1, 6) + " left");
-			helper.assertTrue(charge(helper, 6, 1, 1) == 2 * BatteryBlockEntity.SLAM, "The battery that is off has " + charge(helper, 6, 1, 1) + " left");
+		put(helper, hammer(0), new BlockPos(3, 1, 6));
+		BlockPos pos = new BlockPos(3, 1, 3);
+		putBattery(helper, BatteryBlockEntity.FULL, 3, 1, 3);
+		boolean on = helper.getBlockState(pos).getValue(BatteryBlock.ON);
+		ServerPlayer player = player(helper, THROWER, hammer(0));
+		clickOn(helper, player, pos);
+		helper.assertTrue(isHammer(player.getMainHandItem()) && ThorsHammerItem.slamsIn(player.getMainHandItem()) == 0 && inTheAir(helper).isEmpty(), "It should stay in the hand as it is");
+		helper.assertBlockProperty(pos, BatteryBlock.ON, on);
+		helper.runAfterDelay(80, () -> {
+			assertSlams(helper, new BlockPos(2, 1, 1), 0);
+			assertSlams(helper, new BlockPos(3, 1, 6), 0);
+
+			for (BlockPos battery : List.of(new BlockPos(1, 1, 1), new BlockPos(1, 1, 6), pos)) {
+				helper.assertTrue(charge(helper, battery.getX(), 1, battery.getZ()) == BatteryBlockEntity.FULL, "The battery at " + battery.toShortString() + " lost charge");
+			}
+
 			helper.succeed();
 		});
 	}
 
-	/** Held against it, it gets as much as from a strike, even from one that is switched off. */
-	@GameTest
-	public void batteryChargesItInTheHand(GameTestHelper helper) {
+	/** From a battery into a coil, and from there into the hammer: side by side, and with wires in between. */
+	@GameTest(maxTicks = 180)
+	public void batteryChargesItThroughCoil(GameTestHelper helper) {
 		ground(helper);
-		BlockPos pos = new BlockPos(3, 1, 3);
-		putBattery(helper, 3 * BatteryBlockEntity.SLAM + 5, 3, 1, 3);
-		boolean on = helper.getBlockState(pos).getValue(BatteryBlock.ON);
-		ServerPlayer player = player(helper, THROWER, hammer(0));
-
-		// Filled, clicked on once more while it is full, and then with others that are not empty or find too little.
-		int[] before = {0, 2, 1, 0};
-		int[] left = {BatteryBlockEntity.SLAM + 5, BatteryBlockEntity.SLAM + 5, 5, 5};
-
-		for (int i = 0; i < before.length; i++) {
-			player.setItemInHand(InteractionHand.MAIN_HAND, hammer(before[i]));
-			clickOn(helper, player, pos);
-			int found = ThorsHammerItem.slamsIn(player.getMainHandItem());
-			helper.assertTrue(found == (i == 3 ? 0 : 2) && charge(helper, 3, 1, 3) == left[i], "After " + (i + 1) + " clicks it has " + found + " slams, and the battery " + charge(helper, 3, 1, 3));
-		}
-
-		helper.assertBlockProperty(pos, BatteryBlock.ON, on);
-		helper.succeed();
+		int little = 500;
+		// Enough to charge the coil again after that.
+		putBattery(helper, BatteryBlockEntity.FULL, 0, 1, 1);
+		put(helper, Lightning.TESLA_COIL, 1, 1, 1);
+		put(helper, hammer(0), new BlockPos(2, 1, 1));
+		putBattery(helper, BatteryBlockEntity.STRIKE + little, 0, 1, 6);
+		put(helper, Lightning.COPPER_WIRE, 1, 1, 6);
+		put(helper, Lightning.TESLA_COIL, 2, 1, 6);
+		put(helper, Lightning.COPPER_WIRE, 3, 1, 6);
+		put(helper, Lightning.COPPER_WIRE, 4, 1, 6);
+		put(helper, hammer(0), new BlockPos(5, 1, 6));
+		putBattery(helper, BatteryBlockEntity.FULL, 6, 1, 1);
+		put(helper, Lightning.TESLA_COIL, 6, 1, 2);
+		put(helper, hammer(0), new BlockPos(6, 1, 3));
+		BlockPos off = new BlockPos(6, 1, 1);
+		helper.setBlock(off, helper.getBlockState(off).setValue(BatteryBlock.ON, false));
+		helper.runAfterDelay(150, () -> {
+			assertSlams(helper, new BlockPos(2, 1, 1), 2);
+			helper.assertBlockProperty(new BlockPos(1, 1, 1), TeslaCoilBlock.LIT, true);
+			helper.assertTrue(charge(helper, 0, 1, 1) == 0, "The first battery has " + charge(helper, 0, 1, 1) + " left");
+			assertSlams(helper, new BlockPos(5, 1, 6), 2);
+			helper.assertBlockProperty(new BlockPos(2, 1, 6), TeslaCoilBlock.LIT, false);
+			helper.assertTrue(charge(helper, 0, 1, 6) == little, "The battery at the wire has " + charge(helper, 0, 1, 6) + " left");
+			assertSlams(helper, new BlockPos(6, 1, 3), 0);
+			helper.assertBlockProperty(new BlockPos(6, 1, 2), TeslaCoilBlock.LIT, false);
+			helper.assertTrue(charge(helper, 6, 1, 1) == BatteryBlockEntity.FULL, "The battery that is off has " + charge(helper, 6, 1, 1) + " left");
+			helper.succeed();
+		});
 	}
 
 	private static void clickOn(GameTestHelper helper, ServerPlayer player, BlockPos pos) {
@@ -865,19 +876,19 @@ public class ThorsHammerTest {
 	}
 
 	/** Put down beside a coil, before or after lightning got there. A full one leaves the coil alone. */
-	@GameTest(maxTicks = 80)
+	@GameTest(maxTicks = 130)
 	public void coilBesideItChargesIt(GameTestHelper helper) {
 		ground(helper);
 		BlockPos coil = PLACE.east();
 		put(helper, Lightning.TESLA_COIL, 4, 1, 3);
 		strike(helper, coil);
 		put(helper, hammer(0), PLACE);
-		helper.startSequence().thenIdle(15)
+		helper.startSequence().thenIdle(25)
 				.thenExecute(() -> {
 					assertSlams(helper, PLACE, 2);
 					helper.assertBlockProperty(coil, TeslaCoilBlock.LIT, false);
 					strike(helper, coil);
-				}).thenIdle(15)
+				}).thenIdle(25)
 				.thenExecute(() -> {
 					assertSlams(helper, PLACE, 2);
 					helper.assertBlockProperty(coil, TeslaCoilBlock.LIT, true);
@@ -885,11 +896,11 @@ public class ThorsHammerTest {
 					helper.setBlock(coil, Blocks.AIR);
 					put(helper, Lightning.TESLA_COIL, 4, 1, 3);
 					put(helper, hammer(0), PLACE);
-				}).thenIdle(15)
+				}).thenIdle(25)
 				.thenExecute(() -> {
 					assertSlams(helper, PLACE, 0);
 					strike(helper, coil);
-				}).thenIdle(15)
+				}).thenIdle(25)
 				.thenExecute(() -> {
 					assertSlams(helper, PLACE, 2);
 					helper.assertBlockProperty(coil, TeslaCoilBlock.LIT, false);

@@ -17,6 +17,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -28,7 +30,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jspecify.annotations.Nullable;
 
-/** Keeps the lightning that hits it, until somebody charges a weapon with it. */
+/** Keeps the lightning that hits it or that a battery gives it, until somebody charges a weapon with it, or a hammer stands at it. */
 public class TeslaCoilBlock extends BaseEntityBlock {
 	/** Whether it is charged. */
 	public static final BooleanProperty LIT = BlockStateProperties.LIT;
@@ -138,6 +140,11 @@ public class TeslaCoilBlock extends BaseEntityBlock {
 	@Override
 	public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
 		return new TeslaCoilBlockEntity(pos, state);
+	}
+
+	@Override
+	public <T extends BlockEntity> @Nullable BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
+		return level.isClientSide() ? null : createTickerHelper(type, Lightning.TESLA_COIL_ENTITY, TeslaCoilBlockEntity::tick);
 	}
 
 	@Override

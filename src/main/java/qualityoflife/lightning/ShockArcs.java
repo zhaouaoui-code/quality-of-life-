@@ -16,11 +16,11 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
-/** Lightning that crawls over someone who was struck by a charged weapon. It only is something to look at. */
+/** Lightning that crawls over someone who was struck by a charged weapon or frozen by an electrified floor. It only is something to look at. */
 public class ShockArcs extends Entity {
 	private static final EntityDataAccessor<Integer> TARGET = SynchedEntityData.defineId(ShockArcs.class, EntityDataSerializers.INT);
 
-	private int ticksLeft = ChargedWeapons.SHOCK_TICKS;
+	private int ticksLeft;
 	/** Only known on the server. Whoever comes back from death has the same id, but wasn't struck. */
 	private @Nullable Entity struck;
 
@@ -28,8 +28,8 @@ public class ShockArcs extends Entity {
 		super(type, level);
 	}
 
-	/** Lets lightning crackle over someone. If it already does, it goes on for longer. */
-	public static void show(ServerLevel level, Entity target) {
+	/** Lets lightning crackle over someone for this long. If it already does, it goes on for longer. */
+	public static void show(ServerLevel level, Entity target, int ticks) {
 		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, target.getX(), target.getY(0.5), target.getZ(), 10,
 				target.getBbWidth() / 2, target.getBbHeight() / 4, target.getBbWidth() / 2, 0.2);
 		level.playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.LIGHTNING_BOLT_IMPACT, SoundSource.PLAYERS,
@@ -37,7 +37,7 @@ public class ShockArcs extends Entity {
 
 		for (ShockArcs other : level.getEntitiesOfClass(ShockArcs.class, target.getBoundingBox().inflate(2.0))) {
 			if (other.struck == target) {
-				other.ticksLeft = ChargedWeapons.SHOCK_TICKS;
+				other.ticksLeft = Math.max(other.ticksLeft, ticks);
 				return;
 			}
 		}
@@ -45,6 +45,7 @@ public class ShockArcs extends Entity {
 		ShockArcs arcs = new ShockArcs(Lightning.SHOCK_ARCS, level);
 		arcs.entityData.set(TARGET, target.getId());
 		arcs.struck = target;
+		arcs.ticksLeft = ticks;
 		arcs.snapTo(target.position());
 		level.addFreshEntity(arcs);
 	}

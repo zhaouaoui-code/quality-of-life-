@@ -31,7 +31,7 @@ import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jspecify.annotations.Nullable;
 
-/** Stores lightning, and keeps the copper floors it is connected to electrified with it. */
+/** Stores lightning, keeps the metal floors it is connected to electrified with it, and charges tesla coils. */
 public class BatteryBlock extends BaseEntityBlock {
 	private static final int QUARTERS = 4;
 
@@ -62,34 +62,19 @@ public class BatteryBlock extends BaseEntityBlock {
 		return Component.translatable("block.quality_of_life.battery.days", tenths % 10 == 0 ? "" + tenths / 10 : tenths / 10 + "." + tenths % 10);
 	}
 
-	/** Switches it on or off, but a block in the hand is placed against it, and a hammer is charged. */
+	/** Switches it on or off, but a block in the hand is placed against it. A hammer would fly off, and whoever holds it here wants to charge it. */
 	@Override
 	protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
 			InteractionHand hand, BlockHitResult hit) {
 		if (stack.getItem() instanceof ThorsHammerItem) {
-			if (level instanceof ServerLevel serverLevel && level.getBlockEntity(pos) instanceof BatteryBlockEntity battery) {
-				player.sendOverlayMessage(chargeHammer(serverLevel, battery, stack));
+			if (!level.isClientSide()) {
+				player.sendOverlayMessage(Component.translatable(getDescriptionId() + ".hammer"));
 			}
 
 			return InteractionResult.SUCCESS;
 		}
 
 		return stack.getItem() instanceof BlockItem ? InteractionResult.PASS : super.useItemOn(stack, state, level, pos, player, hand, hit);
-	}
-
-	/** Returns what the player should know about it. */
-	private Component chargeHammer(ServerLevel level, BatteryBlockEntity battery, ItemStack hammer) {
-		if (battery.charge(level, hammer)) {
-			return ChargedWeapons.describe(hammer);
-		}
-
-		if (!ChargedWeapons.canCharge(hammer)) {
-			return Component.translatable("block.quality_of_life.tesla_coil.weapon_enchanted");
-		}
-
-		return ThorsHammerItem.slamsIn(hammer) >= ThorsHammerItem.MOST_SLAMS
-				? Component.translatable("block.quality_of_life.tesla_coil.weapon_full")
-				: Component.translatable(getDescriptionId() + ".too_little", describe(BatteryBlockEntity.SLAM));
 	}
 
 	@Override
