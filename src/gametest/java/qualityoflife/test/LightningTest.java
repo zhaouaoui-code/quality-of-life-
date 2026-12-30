@@ -6,12 +6,14 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.IntSupplier;
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -1735,6 +1737,49 @@ public class LightningTest {
 					int worked = tryEverything.getAsInt();
 					helper.assertTrue(worked == 4, "Only " + worked + " of 4 things worked after that");
 				}).thenSucceed();
+	}
+
+	/** Stabs do not go the same way as other attacks, and push someone away even if they do no harm. */
+	@GameTest(maxTicks = 100)
+	public void stunnedPlayerDoesNotStab(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		Mob husk = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new BlockPos(4, 1, 3));
+		ServerPlayer attacker = fighter(helper, Items.IRON_SWORD, 5);
+		ServerPlayer target = opponent(helper, new ItemStack(Items.IRON_SPEAR));
+		target.snapTo(helper.absoluteVec(new Vec3(1.5, 1.0, 3.5)), -90.0F, 0.0F);
+		BooleanSupplier stab = () -> {
+			husk.setDeltaMovement(Vec3.ZERO);
+			target.getMainHandItem().get(DataComponents.PIERCING_WEAPON).attack(target, EquipmentSlot.MAINHAND);
+			return husk.getDeltaMovement().horizontalDistance() > 0.01;
+		};
+		helper.startSequence().thenIdle(12)
+				.thenExecute(() -> {
+					attacker.attack(target);
+					helper.assertTrue(ShockEffect.isShocked(target), "The player should be stunned");
+					helper.assertFalse(stab.getAsBoolean(), "The stab should do nothing");
+				}).thenIdle(40)
+				.thenExecute(() -> helper.assertTrue(stab.getAsBoolean(), "The stab should work again")).thenSucceed();
+	}
+
+	/** Players who come back from death have the same id as before. */
+	@GameTest(maxTicks = 40)
+	public void lightningStaysWithTheDead(GameTestHelper helper) {
+		ground(helper, Blocks.STONE);
+		ServerLevel level = helper.getLevel();
+		Mob dead = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new BlockPos(3, 1, 3));
+		fighter(helper, Items.IRON_SWORD, 5).attack(dead);
+		helper.assertTrue(helper.getEntities(Lightning.SHOCK_ARCS).size() == 1, "There should be lightning");
+		Mob alive = EntityTypes.HUSK.create(level, EntitySpawnReason.COMMAND);
+		helper.startSequence().thenExecuteAfter(1, () -> {
+			dead.discard();
+			alive.setId(dead.getId());
+			alive.setNoAi(true);
+			alive.snapTo(dead.position());
+			level.addFreshEntity(alive);
+		}).thenExecuteAfter(2, () -> {
+			helper.assertTrue(level.getEntity(dead.getId()) == alive, "The other one should have the same id");
+			helper.assertTrue(helper.getEntities(Lightning.SHOCK_ARCS).isEmpty(), "The lightning should be gone");
+		}).thenSucceed();
 	}
 
 	/** Behind a shield, in creative mode and among friends nobody is hurt, and so nobody is stunned. */

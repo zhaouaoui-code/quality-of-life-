@@ -21,6 +21,8 @@ public class ShockArcs extends Entity {
 	private static final EntityDataAccessor<Integer> TARGET = SynchedEntityData.defineId(ShockArcs.class, EntityDataSerializers.INT);
 
 	private int ticksLeft = ChargedWeapons.SHOCK_TICKS;
+	/** Only known on the server. Whoever comes back from death has the same id, but wasn't struck. */
+	private @Nullable Entity struck;
 
 	public ShockArcs(EntityType<? extends ShockArcs> type, Level level) {
 		super(type, level);
@@ -34,7 +36,7 @@ public class ShockArcs extends Entity {
 				0.4F, 1.6F + level.getRandom().nextFloat() * 0.3F);
 
 		for (ShockArcs other : level.getEntitiesOfClass(ShockArcs.class, target.getBoundingBox().inflate(2.0))) {
-			if (other.getTarget() == target) {
+			if (other.struck == target) {
 				other.ticksLeft = ChargedWeapons.SHOCK_TICKS;
 				return;
 			}
@@ -42,6 +44,7 @@ public class ShockArcs extends Entity {
 
 		ShockArcs arcs = new ShockArcs(Lightning.SHOCK_ARCS, level);
 		arcs.entityData.set(TARGET, target.getId());
+		arcs.struck = target;
 		arcs.snapTo(target.position());
 		level.addFreshEntity(arcs);
 	}
@@ -64,7 +67,7 @@ public class ShockArcs extends Entity {
 			setPos(target.position());
 		}
 
-		if (!level().isClientSide() && (target == null || target.isRemoved() || --this.ticksLeft <= 0)) {
+		if (!level().isClientSide() && (target == null || target != this.struck || target.isRemoved() || --this.ticksLeft <= 0)) {
 			discard();
 		}
 	}

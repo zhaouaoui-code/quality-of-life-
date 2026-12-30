@@ -109,7 +109,7 @@ Craft spores with one other item, then throw the ball.
 
 ### Saplingers
 
-Walking saplings that spawn in small numbers where their plant grows: oak, birch, spruce, jungle, dark oak, poplar and pale oak
+Rare walking saplings that live where their plant grows: oak, birch, spruce, jungle, dark oak, poplar and pale oak
 forests, cherry groves, crimson and warped forests, and the End. Each looks like its sapling, fungus or chorus flower in 3D.
 
 - Feed tree saplingers a **carrot**, crimson and warped ones either **nether fungus**, and chorus ones a **chorus fruit**.

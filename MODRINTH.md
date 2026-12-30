@@ -39,7 +39,7 @@ Craft the spores into balls and throw them:
 
 ### Saplingers
 
-Little walking saplings live in every kind of forest, the Nether's two forests and the End. Feed one and it
+Rare little walking saplings live in every kind of forest, the Nether's two forests and the End. Feed one and it
 **turns into a giant tree that grows before your eyes**. Every kind has a shape of its own that you
 won't find anywhere else in the world, from a wide old oak to a chorus plant like a candlestick, and no two are the same.
 
@@ -129,6 +129,7 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 - Charged weapons now stun other players too. For 1.5 seconds they can't move, jump, attack, dig or use items. After that they
   can't be stunned again for 3 seconds, and a raised shield blocks it.
 - Thrown shuriken stay where they land instead of vanishing after a minute. They are only gone once everyone is far away.
+- Saplingers are rarer: at most 2 live around you instead of 4, and new ones turn up a third as often.
 
 ## Changelog for 1.2.0
 

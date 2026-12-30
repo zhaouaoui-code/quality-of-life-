@@ -20,8 +20,9 @@ import net.minecraft.world.phys.AABB;
  * generated, so with its spawning they would never show up in forests a player has already visited.
  */
 public final class SaplingerSpawner {
-	private static final int INTERVAL = 20 * 20;
-	private static final int MAX_NEARBY = 4;
+	private static final int INTERVAL = 60 * 20;
+	/** Few, because every one of them can become a giant tree. */
+	private static final int MAX_NEARBY = 2;
 	private static final double NEARBY = 64.0;
 	private static final int MIN_DISTANCE = 20;
 	private static final int MAX_DISTANCE = 48;

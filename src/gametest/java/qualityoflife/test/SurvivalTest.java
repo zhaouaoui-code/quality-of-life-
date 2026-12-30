@@ -30,6 +30,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
@@ -229,12 +230,12 @@ public class SurvivalTest implements FabricClientGameTest {
 	private void meetSaplinger() {
 		int waited = 0;
 
-		while (onServer(level -> near(level, Saplinger.class).isEmpty()) && waited < 1600) {
+		while (onServer(level -> near(level, Saplinger.class).isEmpty()) && waited < 3700) {
 			context.waitTick();
 			waited++;
 		}
 
-		check(waited < 1600, "None turned up in " + waited / 20 + " seconds");
+		check(waited < 3700, "None turned up in " + waited / 20 + " seconds");
 		String kinds = onServer(level -> near(level, Saplinger.class).stream().map(saplinger -> saplinger.sapling + " " + Math.round(saplinger.distanceTo(player())) + " blocks away").toList().toString());
 		System.out.println("PLAYTHROUGH measured: after " + waited + " ticks there was " + kinds);
 		// Walk up to it and look at it.
@@ -265,6 +266,8 @@ public class SurvivalTest implements FabricClientGameTest {
 			hold(new ItemStack(Items.CARROT, 8));
 			server(level -> {
 				near(level, Saplinger.class).forEach(Entity::discard);
+				// They would come for the carrot too, and one of them could get it.
+				near(level, Pig.class).forEach(Entity::discard);
 				spawn(level, Saplingers.TYPES.get(type), Vec3.atBottomCenterOf(spot.south(2)));
 			});
 			// It comes for the carrot by itself.

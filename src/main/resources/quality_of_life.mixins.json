@@ -10,6 +10,7 @@
 		"ItemStackMixin",
 		"LightningBoltMixin",
 		"LivingEntityMixin",
+		"PiercingWeaponMixin",
 		"PlayerMixin",
 		"ServerPlayerMixin",
 		"ShockedEntityMixin",
@@ -17,7 +18,8 @@
 	],
 	"client": [
 		"client.AbstractClientPlayerMixin",
-		"client.KeyboardInputMixin"
+		"client.KeyboardInputMixin",
+		"client.LocalPlayerMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

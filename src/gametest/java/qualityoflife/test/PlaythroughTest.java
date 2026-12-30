@@ -1511,7 +1511,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 			}
 		});
 		int count = onServer(level -> all(level, Saplinger.class).size());
-		check(count > 0 && count <= 4, count + " saplingers spawned");
+		check(count > 0 && count <= 2, count + " saplingers spawned");
 	}
 
 	private void spawnInForests() {

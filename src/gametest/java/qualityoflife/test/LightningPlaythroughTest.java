@@ -40,6 +40,7 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.animal.equine.Horse;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
@@ -138,6 +139,7 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 			step("being stunned with a bow", this::beStunnedWithBow);
 			step("being stunned while digging", this::beStunnedWhileDigging);
 			step("being stunned in a boat", this::beStunnedInBoat);
+			step("being stunned on a horse", this::beStunnedOnHorse);
 			step("being stunned in the air", this::beStunnedInAir);
 			step("what being stunned looks like", this::filmBeingStunned);
 			step("building the machine", this::buildMachine);
@@ -639,8 +641,8 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		arena();
 		stand(new BlockPos(0, FLOOR, -5));
 		context.getInput().lookAt(0.0F, 0.0F);
-		server(level -> player().getInventory().add(new ItemStack(Items.ARROW, 8)));
 		hold(new ItemStack(Items.BOW));
+		server(level -> player().getInventory().add(new ItemStack(Items.ARROW, 8)));
 		context.getInput().holdKey(options -> options.keyUse);
 		context.waitTicks(15);
 		check(onServer(level -> player().isUsingItem()), "The player did not draw the bow");
@@ -709,6 +711,60 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 
 	private boolean isRowing() {
 		return context.computeOnClient(client -> client.player.getVehicle() instanceof AbstractBoat boat && boat.getPaddleState(AbstractBoat.PADDLE_LEFT));
+	}
+
+	/** A horse that was about to jump must not do so by itself, no matter which of the two is stunned. */
+	private void beStunnedOnHorse() {
+		for (boolean hitRider : List.of(true, false)) {
+			arena();
+			stand(new BlockPos(0, FLOOR, -5));
+			server(level -> {
+				Horse horse = spawn(level, EntityTypes.HORSE, new Vec3(0.5, FLOOR, -4.5), 0.0F);
+				horse.setTamed(true);
+				horse.setItemSlot(EquipmentSlot.SADDLE, new ItemStack(Items.SADDLE));
+				check(player().startRiding(horse), "The player did not get onto the horse");
+			});
+			context.waitTicks(10);
+			context.getInput().holdKey(options -> options.keyJump);
+			context.waitTicks(8);
+			check(context.computeOnClient(client -> client.player.getJumpRidingScale()) > 0.0F, "The horse does not get ready to jump");
+
+			if (hitRider) {
+				beHit();
+			} else {
+				server(level -> {
+					FakePlayer attacker = FakePlayer.get(level);
+					attacker.snapTo(player().position().add(1.5, 0.0, 0.0));
+					attacker.setItemInHand(InteractionHand.MAIN_HAND, charged(Items.IRON_SWORD));
+					attacker.attack(player().getVehicle());
+					check(player().getVehicle() instanceof Horse horse && ShockEffect.isShocked(horse), "The horse was not stunned");
+				});
+			}
+
+			context.waitTicks(5);
+			context.getInput().releaseKey(options -> options.keyJump);
+			double start = clientPosition().y;
+			double highest = highestDuring(60);
+			check(highest < start + 0.1, (hitRider ? "Its rider was stunned" : "It was stunned") + ", and then the horse jumped " + (highest - start) + " blocks by itself");
+			context.getInput().holdKey(options -> options.keyJump);
+			context.waitTicks(10);
+			context.getInput().releaseKey(options -> options.keyJump);
+			highest = highestDuring(20);
+			check(highest > start + 0.5, "The horse does not jump any more");
+			server(level -> player().stopRiding());
+			recover();
+		}
+	}
+
+	private double highestDuring(int ticks) {
+		double highest = clientPosition().y;
+
+		for (int i = 0; i < ticks; i++) {
+			context.waitTick();
+			highest = Math.max(highest, clientPosition().y);
+		}
+
+		return highest;
 	}
 
 	private void beStunnedInAir() {
