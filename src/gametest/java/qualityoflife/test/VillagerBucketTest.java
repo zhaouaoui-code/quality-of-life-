@@ -129,6 +129,22 @@ public class VillagerBucketTest {
 		helper.succeed();
 	}
 
+	/** Mods that protect land are often loaded later than this one, and have to be asked first anyway. */
+	@GameTest
+	public void protectedVillagersStay(GameTestHelper helper) {
+		UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> entity.entityTags().contains("protected") ? InteractionResult.FAIL : InteractionResult.PASS);
+		Villager villager = helper.spawnWithNoFreeWill(EntityTypes.VILLAGER, CENTER);
+		villager.addTag("protected");
+		ServerPlayer player = player(helper, GameType.SURVIVAL);
+		player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BUCKET));
+		helper.assertTrue(click(helper, player, villager) == InteractionResult.FAIL, "The click was not refused");
+		helper.assertTrue(villager.isAlive() && player.getMainHandItem().is(Items.BUCKET), "The villager was taken");
+		villager.removeTag("protected");
+		helper.assertTrue(click(helper, player, villager).consumesAction() && player.getMainHandItem().is(VillagerBucketItem.VILLAGER_BUCKET), "Others should be taken");
+		player.discard();
+		helper.succeed();
+	}
+
 	private static ServerPlayer player(GameTestHelper helper, GameType mode) {
 		ServerPlayer player = helper.makeMockServerPlayerInLevel();
 		player.setGameMode(mode);

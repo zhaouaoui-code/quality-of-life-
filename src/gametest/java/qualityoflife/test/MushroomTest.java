@@ -1,19 +1,25 @@
 package qualityoflife.test;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.chicken.Chicken;
+import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.item.Item;
@@ -21,14 +27,19 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import qualityoflife.mushroom.MushroomType;
 import qualityoflife.mushroom.Mushling;
 import qualityoflife.mushroom.Mushrooms;
 import qualityoflife.mushroom.SporeEffects;
+import qualityoflife.sapling.GrowingPlant;
 
 public class MushroomTest {
 	private static final BlockPos CENTER = new BlockPos(3, 1, 3);
@@ -262,5 +273,160 @@ public class MushroomTest {
 				helper.setBlock(new BlockPos(x, 0, z), block);
 			}
 		}
+	}
+
+	/** Trees can stand on four blocks, and all of them turn to dirt. */
+	@GameTest
+	public void treesLeaveBuiltFloorsAlone(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		// Far above all other tests, because the trees get big.
+		BlockPos corner = helper.absolutePos(BlockPos.ZERO).above(180);
+		List<BlockPos> built = new ArrayList<>();
+
+		for (BlockPos pos : BlockPos.betweenClosed(corner, corner.offset(8, 0, 8))) {
+			boolean isNatural = (pos.getX() - corner.getX()) % 2 == 0;
+			level.setBlockAndUpdate(pos, (isNatural ? Blocks.STONE : pos.getZ() % 2 == 0 ? Blocks.OAK_PLANKS : Blocks.BARREL).defaultBlockState());
+
+			if (!isNatural) {
+				built.add(pos.immutable());
+
+				if (level.getBlockEntity(pos) instanceof BarrelBlockEntity barrel) {
+					barrel.setItem(0, new ItemStack(Items.DIAMOND, 7));
+				}
+			}
+		}
+
+		// Something that hides an item.
+		BlockPos hidden = corner.offset(4, 0, 4);
+		int trees = 0;
+
+		for (int i = 0; i < 40; i++) {
+			level.setBlockAndUpdate(hidden, Blocks.SUSPICIOUS_SAND.defaultBlockState());
+			SporeEffects.burst(MushroomType.RED, level, Vec3.atBottomCenterOf(corner.offset(4, 1, 4)), corner.offset(4, 1, 4), null);
+			GrowingPlant.finishAll();
+			helper.assertTrue(level.getBlockState(hidden).is(Blocks.SUSPICIOUS_SAND), "The suspicious sand became " + level.getBlockState(hidden));
+
+			for (BlockPos pos : built) {
+				BlockState state = level.getBlockState(pos);
+				helper.assertTrue(state.is(Blocks.OAK_PLANKS) || state.is(Blocks.BARREL), "Burst " + i + " made " + state + " out of a built floor");
+				helper.assertTrue(!(level.getBlockEntity(pos) instanceof BarrelBlockEntity barrel) || barrel.getItem(0).getCount() == 7, "Burst " + i + " emptied a barrel");
+			}
+
+			trees += (int) BlockPos.betweenClosedStream(corner.above(), corner.offset(8, 1, 8)).filter(pos -> level.getBlockState(pos).is(BlockTags.LOGS)).count();
+			clearAbove(level, corner);
+
+			for (BlockPos pos : BlockPos.betweenClosed(corner, corner.offset(8, 0, 8))) {
+				if ((pos.getX() - corner.getX()) % 2 == 0) {
+					level.setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState());
+				}
+			}
+		}
+
+		BlockPos.betweenClosed(corner, corner.offset(8, 0, 8)).forEach(pos -> level.removeBlock(pos, false));
+		level.getEntitiesOfClass(ItemEntity.class, new AABB(corner).inflate(20.0)).forEach(Entity::discard);
+		helper.assertTrue(trees > 20, "Only " + trees + " trees grew");
+		helper.succeed();
+	}
+
+	/** On open ground a red ball still makes giant spruces now and then. */
+	@GameTest
+	public void giantTreesStillGrow(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		BlockPos corner = helper.absolutePos(BlockPos.ZERO).above(180);
+		int giants = 0;
+		int trees = 0;
+
+		for (int i = 0; i < 40; i++) {
+			BlockPos.betweenClosed(corner, corner.offset(8, 0, 8)).forEach(pos -> level.setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState()));
+			SporeEffects.burst(MushroomType.RED, level, Vec3.atBottomCenterOf(corner.offset(4, 1, 4)), corner.offset(4, 1, 4), null);
+			GrowingPlant.finishAll();
+
+			for (BlockPos pos : BlockPos.betweenClosed(corner.above(), corner.offset(8, 1, 8))) {
+				if (level.getBlockState(pos).is(BlockTags.LOGS)) {
+					trees++;
+					giants += level.getBlockState(pos).is(Blocks.SPRUCE_LOG) && level.getBlockState(pos.east()).is(Blocks.SPRUCE_LOG)
+							&& level.getBlockState(pos.south()).is(Blocks.SPRUCE_LOG) && level.getBlockState(pos.east().south()).is(Blocks.SPRUCE_LOG) ? 1 : 0;
+				}
+			}
+
+			helper.assertTrue(BlockPos.betweenClosedStream(corner.above(), corner.offset(8, 1, 8)).noneMatch(pos -> level.getBlockState(pos).is(BlockTags.SAPLINGS)), "A sapling stayed behind");
+			clearAbove(level, corner);
+		}
+
+		BlockPos.betweenClosed(corner, corner.offset(8, 0, 8)).forEach(pos -> level.removeBlock(pos, false));
+		level.getEntitiesOfClass(ItemEntity.class, new AABB(corner).inflate(20.0)).forEach(Entity::discard);
+		System.out.println("MEASURED " + giants + " giant spruces, and " + trees + " logs on the ground from 40 red balls");
+		helper.assertTrue(giants > 0 && trees > 40, "Only " + giants + " giants and " + trees + " logs");
+		helper.succeed();
+	}
+
+	private static void clearAbove(ServerLevel level, BlockPos corner) {
+		for (BlockPos pos : BlockPos.betweenClosed(corner.offset(-10, 1, -10), corner.offset(18, 45, 18))) {
+			if (!level.getBlockState(pos).isAir()) {
+				level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
+			}
+		}
+	}
+
+	@GameTest
+	public void warpedSporesLeaveRidersAlone(GameTestHelper helper) {
+		fillFloor(helper, Blocks.STONE);
+		ServerPlayer player = helper.makeMockServerPlayerInLevel();
+		player.setGameMode(GameType.SURVIVAL);
+		Vec3 spot = helper.absoluteVec(new Vec3(3.5, 1.0, 3.5));
+		player.setPos(spot);
+		Pig mount = helper.spawnWithNoFreeWill(EntityTypes.PIG, CENTER);
+		Zombie zombie = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, CENTER.east());
+		helper.assertTrue(player.startRiding(mount), "The player can't ride the pig");
+		Vec3 before = player.position();
+		Vec3 zombieBefore = zombie.position();
+		SporeEffects.burst(MushroomType.WARPED, helper.getLevel(), spot, helper.absolutePos(CENTER), player);
+		helper.assertTrue(player.getVehicle() == mount && player.position().distanceTo(before) < 0.1, "The rider was moved from " + before + " to " + player.position());
+		helper.assertTrue(zombie.position().distanceTo(zombieBefore) > 1.0, "The zombie stayed");
+		player.stopRiding();
+		SporeEffects.burst(MushroomType.WARPED, helper.getLevel(), spot, helper.absolutePos(CENTER), player);
+		helper.assertTrue(mount.position().distanceTo(spot) > 1.0, "Without a rider the pig should be moved");
+		player.discard();
+		helper.succeed();
+	}
+
+	@GameTest(maxTicks = 60)
+	public void waterWashesRootsAway(GameTestHelper helper) {
+		fillFloor(helper, Blocks.STONE);
+		helper.setBlock(CENTER, Mushrooms.SLOWING_ROOTS);
+		helper.setBlock(CENTER.west(), Blocks.WATER);
+		helper.runAfterDelay(20, () -> {
+			helper.assertBlockPresent(Blocks.WATER, CENTER);
+			helper.setBlock(CENTER.west(), Blocks.AIR);
+			helper.succeed();
+		});
+	}
+
+	/** Mods that protect land are often loaded later than this one, and have to be asked first anyway. */
+	@GameTest
+	public void protectedMushroomsStay(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		helper.setBlock(CENTER.below(), Blocks.DIRT);
+		BlockPos pos = helper.absolutePos(CENTER);
+		int[] asked = {0};
+		PlayerBlockBreakEvents.BEFORE.register((world, breaker, there, state, blockEntity) -> {
+			if (world != level || !there.equals(pos)) {
+				return true;
+			}
+
+			asked[0]++;
+			return false;
+		});
+		ServerPlayer player = helper.makeMockServerPlayerInLevel();
+		player.setGameMode(GameType.SURVIVAL);
+		helper.setBlock(CENTER, Blocks.RED_MUSHROOM);
+
+		for (int i = 1; i <= 200; i++) {
+			boolean allowed = PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(level, player, pos, level.getBlockState(pos), null);
+			helper.assertTrue(!allowed && asked[0] == i && level.getBlockState(pos).is(Blocks.RED_MUSHROOM), "The mushroom turned into a mushling before attempt " + i + " was refused");
+		}
+
+		player.discard();
+		helper.succeed();
 	}
 }

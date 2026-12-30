@@ -16,6 +16,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.ItemTags;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -36,6 +37,8 @@ import net.minecraft.world.item.crafting.SmithingRecipeInput;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.equipment.Equippable;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
 
 import qualityoflife.QualityOfLife;
 import qualityoflife.metallurgy.Alloy;
@@ -148,6 +151,35 @@ public class MetallurgyTest {
 	@GameTest
 	public void oneOtherAetherPieceDoesNothing(GameTestHelper helper) {
 		assertMaxHealth(helper, 20, withAlloy(Items.IRON_BOOTS, Alloy.AETHER));
+	}
+
+	/** Leaving the game and coming back, or coming home from the End, must not cost the extra hearts. */
+	@GameTest
+	public void aetherHeartsAreSaved(GameTestHelper helper) {
+		ServerPlayer player = helper.makeMockServerPlayerInLevel();
+		player.setItemSlot(EquipmentSlot.CHEST, withAlloy(Items.IRON_CHESTPLATE, Alloy.AETHER));
+		helper.runAfterDelay(5, () -> {
+			player.setHealth(25);
+			TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, helper.getLevel().registryAccess());
+			player.saveWithoutId(output);
+			ServerPlayer loaded = helper.makeMockServerPlayerInLevel();
+			loaded.load(TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), output.buildResult()));
+			helper.assertTrue(loaded.getHealth() == 25, "After loading the health is " + loaded.getHealth());
+			ServerPlayer fromTheEnd = helper.makeMockServerPlayerInLevel();
+			fromTheEnd.restoreFrom(player, true);
+			helper.assertTrue(fromTheEnd.getHealth() == 25, "After the End the health is " + fromTheEnd.getHealth());
+
+			// Two ticks later, they still have it once and not twice, and without the armor it goes away.
+			helper.runAfterDelay(2, () -> {
+				helper.assertTrue(loaded.getMaxHealth() == 25 && loaded.getHealth() == 25, "The health is " + loaded.getHealth() + " of " + loaded.getMaxHealth());
+				loaded.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+			});
+			helper.runAfterDelay(4, () -> {
+				helper.assertTrue(loaded.getMaxHealth() == 20 && loaded.getHealth() == 20, "Without armor the health is " + loaded.getHealth() + " of " + loaded.getMaxHealth());
+				List.of(player, loaded, fromTheEnd).forEach(ServerPlayer::discard);
+				helper.succeed();
+			});
+		});
 	}
 
 	private static void assertMaxHealth(GameTestHelper helper, float expected, ItemStack... armor) {

@@ -266,7 +266,7 @@ public class LagTest {
 	@GameTest(maxTicks = 100)
 	public void plants(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
-		BlockPos corner = helper.absolutePos(BlockPos.ZERO).above(ABOVE);
+		BlockPos corner = helper.absolutePos(BlockPos.ZERO).above(ABOVE + 40);
 		floor(level, corner, 5, Blocks.GRASS_BLOCK);
 		BlockPos spot = corner.offset(2, 1, 2);
 
@@ -304,7 +304,7 @@ public class LagTest {
 	@GameTest(maxTicks = 100)
 	public void playersAndThings(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
-		BlockPos corner = helper.absolutePos(BlockPos.ZERO).above(ABOVE);
+		BlockPos corner = helper.absolutePos(BlockPos.ZERO).above(ABOVE + 30);
 		floor(level, corner, 8, Blocks.STONE);
 		ServerPlayer player = helper.makeMockServerPlayerInLevel();
 		player.setGameMode(GameType.SURVIVAL);

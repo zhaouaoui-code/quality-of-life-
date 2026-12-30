@@ -1,0 +1,65 @@
+name: lookup
+on: [push]
+jobs:
+  lookup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: 'microsoft'
+      # The game's code is not ours to publish, so the log only gets it encrypted.
+      - run: |
+          set +e
+          cat > cert.pem <<'C'
+          -----BEGIN CERTIFICATE-----
+          MIIEAzCCAmugAwIBAgIUEtQHb/vt6MqaZYB2f2l6MkKyqcswDQYJKoZIhvcNAQEL
+          BQAwETEPMA0GA1UEAwwGbG9va3VwMB4XDTI2MTIzMDE0MTIzNVoXDTI3MDEyOTE0
+          MTIzNVowETEPMA0GA1UEAwwGbG9va3VwMIIBojANBgkqhkiG9w0BAQEFAAOCAY8A
+          MIIBigKCAYEA20SGxnPbRV1jZsyXykHrZSjAf2ZHay1RUWjk2sLp2rzngPRCWJ+k
+          kDvtqqIvr/66bnZdF8hWjc+xJaGyDf0aBcf9/WIxe2KzGE2YePXy1BJtQ5yHItfj
+          RLsH7XVEYIScS6HXN7KMDb+UntUGtAP/USEkHx/LfoaAXZaSTWzSEEGiTD3h58Ca
+          XLp2og1JuGCNDkrrOYQWvFZhM6qzKGQ7ob514+moCW3Nrs62i+X6CR2kNHt0gjEw
+          IJ28ziAbiKGOXDL8qxCWxdugkxmU3GikowY4mNwpgAdwGEXnDHHL7Na2GQhhpkRD
+          1JGhOC+eLVwApgqXQUrNC/6ULUXSNu9AaJ2c3UcMk7aVauC+zCvnH3B7HxuwK/Dt
+          W/6mbR5gWfm3PtEvZIOxOjBxMcQlFAYPH3tZWcJI3NfgxLKtrk7dbCQW0aEZOpD0
+          k+w2khNcKJ2+vjsidAxydRW+4YA+nPrTPAcH+LiVgDJSIdIcmZh8clqxyTjc4YEp
+          zz0IWMQP8KhvAgMBAAGjUzBRMB0GA1UdDgQWBBS3Ca4Rv+AjHx8PbHHHJPkv7zDP
+          2jAfBgNVHSMEGDAWgBS3Ca4Rv+AjHx8PbHHHJPkv7zDP2jAPBgNVHRMBAf8EBTAD
+          AQH/MA0GCSqGSIb3DQEBCwUAA4IBgQBQVcQ+gbSP4gpuGDQH95GCdHmxGSOLzL0W
+          x067tqDBBtFLyFzyzz/Y7RosdRardGwbHtoiuKh4h8JEuZKVmD4d30H/9mPYgosy
+          6HIKadkZcDg2vJmvg/bQ/CrDDRwr06DNGkR/Fwl4G0VzM4HOGYSZcA8MsLOjtphf
+          EF1Zc31MWTPLqtgXyqVU8f0EPaAbDBANSVbDAa60hUmJ0ZfiRQwJ7xLHOJJy5ijK
+          OcEmxIUWm//xhHfKbLOqhCFiOmtT/vuZKa8Ys/NZqiTrxc3my6TdwbM/6mCTQ6wH
+          o+th1S97uG9qBHUsH1w1lTAWEtINWlrMiBktles1BxavXVBJSB5KdUpW59h9+sZ8
+          Uu64KD7N4UKj/52Oarb/6BvnyuhL/49Dk2g6ZLeasg9ubRI8WClybrM58pO/lfok
+          2MC/QnXqerPSXWrxe+ZPQbx2QhISqNZPGxREm8T2WftjVakxRVgZtbcj6dfknj92
+          Giw9WmgZPeyrGKDGh+FGwU1g64LqTH4=
+          -----END CERTIFICATE-----
+          C
+          chmod +x ./gradlew && ./gradlew help dependencies --configuration compileClasspath > /dev/null 2>&1
+          jar=$(find ~/.gradle .gradle -name 'minecraft*merged*.jar' ! -name '*sources*' | head -1)
+          P=net.minecraft
+          code(){ javap -p -c -cp "$jar" "$P.$1" 2>/dev/null | awk -v m="$2" '/^  [a-z].*[(;]/{on=($0 ~ m)} on' | sed "s|^|CODE $1 |" | cut -c1-330; }
+          {
+          code world.level.block.grower.TreeGrower '.'
+          code world.level.levelgen.feature.TreeFeature '.'
+          code world.level.levelgen.feature.trunkplacers.TrunkPlacer '.'
+          code world.level.levelgen.feature.trunkplacers.GiantTrunkPlacer '.'
+          code world.level.levelgen.feature.trunkplacers.FancyTrunkPlacer '.'
+          code world.level.levelgen.feature.configurations.TreeConfiguration '.'
+          code server.level.ServerPlayer '(restoreFrom|readAdditional|initInventory| tick[(]|load)'
+          code world.entity.player.Player '(readAdditional|addAdditional)'
+          code world.entity.LivingEntity '(readAdditional|addAdditional|setHealth|getMaxHealth|onAttributeUpdated|refreshDirty|collectEquipment|detectEquipment|handleEquipment)'
+          code world.entity.ai.attributes.AttributeMap '.'
+          code world.entity.ai.attributes.AttributeInstance '.'
+          code client.renderer.blockentity.BlockEntityRenderer '.'
+          code client.renderer.blockentity.BlockEntityRenderDispatcher '.'
+          code world.level.material.FlowingFluid '(canHold|canBeReplaced|spread|canPass|beforeDestroying)'
+          for f in $(unzip -l "$jar" | grep -oE 'data/minecraft/worldgen/configured_feature/(oak|birch|spruce|mega_spruce|mega_pine|acacia|fancy_oak)[a-z_0-9]*.json') data/minecraft/tags/block/washed_away_by_fluids.json data/minecraft/tags/block/cannot_replace_below_tree_trunk.json; do echo "FILE $f"; unzip -p "$jar" $f 2>/dev/null | tr -d '\n '; echo; done
+          } | gzip -9 > plain.gz
+          openssl cms -encrypt -binary -aes256 -outform DER -in plain.gz -out out.der cert.pem
+          ls -la plain.gz out.der | cut -c20-60
+          base64 -w 3000 out.der | sed 's|^|ENC |'
