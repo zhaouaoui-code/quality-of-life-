@@ -18,6 +18,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.VineBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
@@ -173,6 +174,34 @@ public class SaplingerTest {
 		}).thenSucceed();
 	}
 
+	/** After a restart nobody knows where players had left. */
+	@GameTest
+	public void playersComeBackBesideTrunk(GameTestHelper helper) {
+		ground(helper);
+		ServerPlayer player = playerAt(helper, 3.5, 2.0, 3.5);
+		Vec3 before = player.position();
+		GrowingPlant.leaveTrunk(player);
+		helper.assertTrue(player.position().equals(before), "Moved without a trunk");
+		BlockPos.betweenClosed(SPOT.offset(-1, 0, -1), SPOT.offset(1, 3, 1)).forEach(pos -> helper.setBlock(pos, Blocks.OAK_WOOD));
+		helper.assertTrue(player.isInWall(), "The player should be inside the trunk");
+		GrowingPlant.leaveTrunk(player);
+		helper.assertFalse(player.isInWall(), "Still inside the trunk at " + player.position());
+		helper.assertTrue(player.position().distanceTo(before) < 6.0 && helper.getLevel().noCollision(player), "Moved to " + player.position() + " from " + before);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void climbedVinesStay(GameTestHelper helper) {
+		ground(helper);
+		helper.setBlock(SPOT.north(), Blocks.STONE);
+		helper.setBlock(SPOT, Blocks.VINE.defaultBlockState().setValue(VineBlock.NORTH, true));
+		grow(helper, SPOT, Blocks.PALE_HANGING_MOSS);
+		helper.assertBlockPresent(Blocks.VINE, SPOT);
+		grow(helper, SPOT, Blocks.OAK_WOOD);
+		helper.assertBlockPresent(Blocks.OAK_WOOD, SPOT);
+		helper.succeed();
+	}
+
 	@GameTest(maxTicks = 140)
 	public void playersAreNotShutIn(GameTestHelper helper) {
 		ground(helper);
@@ -196,7 +225,8 @@ public class SaplingerTest {
 		GrowingPlant.grow(helper.getLevel(), helper.absolutePos(SPOT), plan);
 		helper.startSequence().thenIdle(100).thenExecute(() -> {
 			long grown = plan.stream().filter(growth -> helper.getLevel().getBlockState(growth.pos()).is(Blocks.OAK_WOOD)).count();
-			helper.assertTrue(grown >= 55, "Only " + grown + " of " + plan.size() + " blocks grew");
+			// The 9 columns that touch a player wait.
+			helper.assertTrue(grown >= plan.size() - 27, "Only " + grown + " of " + plan.size() + " blocks grew");
 			helper.assertTrue(canLeave(helper, someone, height), "Shut in by the foot of the plant");
 		}).thenSucceed();
 	}

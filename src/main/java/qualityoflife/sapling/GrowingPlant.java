@@ -20,9 +20,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Block;
@@ -30,6 +32,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SnowLayerBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jspecify.annotations.Nullable;
 
@@ -93,7 +96,10 @@ public final class GrowingPlant {
 				ABSENT.put(player.getUUID(), new Spot(player.level(), roomFor(player)));
 			}
 		});
-		ServerPlayerEvents.JOIN.register(player -> ABSENT.remove(player.getUUID()));
+		ServerPlayerEvents.JOIN.register(player -> {
+			ABSENT.remove(player.getUUID());
+			leaveTrunk(player);
+		});
 		// Leaving the world finishes every plant, so none is saved half grown.
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> finishAll());
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> ABSENT.clear());
@@ -219,6 +225,25 @@ public final class GrowingPlant {
 		}
 	}
 
+	/** Moves a player who came back inside a trunk to the nearest place beside it. After a restart nobody knew of that spot. */
+	public static void leaveTrunk(ServerPlayer player) {
+		ServerLevel level = player.level();
+
+		if (player.isSpectator() || !player.isInWall() || !SaplingerType.isTrunk(level.getBlockState(BlockPos.containing(player.getEyePosition())))) {
+			return;
+		}
+
+		for (BlockPos pos : BlockPos.withinBoxByManhattanDistance(player.blockPosition(), FOOT, FOOT, FOOT)) {
+			Vec3 spot = Vec3.atBottomCenterOf(pos);
+
+			if (isObstacle(level, pos.below(), level.getBlockState(pos.below())) && level.getFluidState(pos).isEmpty()
+					&& level.noCollision(player, player.getDimensions(Pose.STANDING).makeBoundingBox(spot))) {
+				player.teleportTo(spot.x, spot.y, spot.z);
+				return;
+			}
+		}
+	}
+
 	public static boolean isGrowing() {
 		return !GROWING.isEmpty();
 	}
@@ -294,7 +319,10 @@ public final class GrowingPlant {
 				BlockPos near = growth.pos.relative(direction);
 				BlockState weak = this.level.getBlockState(near);
 
-				if (!weak.isAir() && canReplace(weak) && planned.add(near)) {
+				// A chain of old vines may fall, but not with someone on it.
+				boolean isClimbed = weak.is(BlockTags.CLIMBABLE) && isSomeoneIn(new AABB(near).expandTowards(0.0, -HEIGHT, 0.0));
+
+				if (!weak.isAir() && canReplace(weak) && !isClimbed && planned.add(near)) {
 					Block.updateOrDestroy(weak, Block.updateFromNeighbourShapes(weak, this.level, near), this.level, near, Block.UPDATE_ALL);
 				}
 			}
@@ -312,8 +340,8 @@ public final class GrowingPlant {
 
 		boolean willBeSolid = isSolid(growth.after, growth.pos);
 
-		// Someone may be standing on these leaves.
-		if (isSolid(now, growth.pos) && !willBeSolid) {
+		// Someone may be standing on these leaves, or climbing on these vines.
+		if (!willBeSolid && (isSolid(now, growth.pos) || now.is(BlockTags.CLIMBABLE) && !growth.after.is(BlockTags.CLIMBABLE))) {
 			return true;
 		}
 
@@ -332,7 +360,7 @@ public final class GrowingPlant {
 				|| !this.level.getEntitiesOfClass(LivingEntity.class, space, entity -> !(entity instanceof Player)).isEmpty();
 	}
 
-	/** Enough to stand up, and to get off a boat or a horse. */
+	/** Enough to stand up, to get off a boat or a horse, and to keep moving for a moment. */
 	private static AABB roomFor(Player player) {
 		AABB room = player.getBoundingBox();
 		double feet = room.minY;
@@ -343,7 +371,8 @@ public final class GrowingPlant {
 			feet = vehicle.maxY;
 		}
 
-		return room.minmax(new AABB(room.minX, feet, room.minZ, room.maxX, feet + PLAYER_HEIGHT, room.maxZ)).inflate(ELBOW_ROOM);
+		return room.minmax(new AABB(room.minX, feet, room.minZ, room.maxX, feet + PLAYER_HEIGHT, room.maxZ))
+				.expandTowards(player.getKnownMovement().scale(2.0)).inflate(ELBOW_ROOM);
 	}
 
 	private boolean isSolid(BlockState state, BlockPos pos) {
