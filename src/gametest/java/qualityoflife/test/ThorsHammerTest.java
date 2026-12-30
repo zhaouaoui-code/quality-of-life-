@@ -137,11 +137,12 @@ public class ThorsHammerTest {
 	}
 
 	private static void put(GameTestHelper helper, ItemStack stack, BlockPos pos) {
+		Block block = Block.byItem(stack.getItem());
 		BlockPos below = helper.absolutePos(pos.below());
 		BlockHitResult hit = new BlockHitResult(Vec3.upFromBottomCenterOf(below, 1.0), Direction.UP, below, false);
 		// Without a player hammers are placed too.
 		stack.useOn(new UseOnContext(helper.getLevel(), null, InteractionHand.MAIN_HAND, stack, hit));
-		helper.assertBlockPresent(Block.byItem(stack.getItem()), pos);
+		helper.assertBlockPresent(block, pos);
 	}
 
 	private static void put(GameTestHelper helper, Block block, int x, int y, int z) {
@@ -250,6 +251,15 @@ public class ThorsHammerTest {
 			husks.add(helper.spawnWithNoFreeWill(EntityTypes.HUSK, pos));
 		}
 
+		int[] seen = {0, 0};
+		helper.onEachTick(() -> inTheAir(helper).forEach(hammer -> {
+			if (hammer.getDeltaMovement().lengthSqr() > 0.01 && hammer.tickCount > 0) {
+				Vec3 way = hammer.getDeltaMovement().normalize();
+				helper.assertTrue(hammer.getHeading(1.0F).dot(way) > 0.99, "It flies to " + way + " with its head pointing to " + hammer.getHeading(1.0F));
+				seen[hammer.isReturning() ? 1 : 0]++;
+			}
+		}));
+
 		helper.startSequence().thenIdle(3)
 				.thenExecute(() -> {
 					throwAt(player, husks.getFirst());
@@ -263,6 +273,7 @@ public class ThorsHammerTest {
 					helper.assertTrue(hurt == ThrownHammer.MOST_HITS, "It hit " + hurt + " mobs");
 					helper.assertTrue(husks.stream().filter(ThorsHammerTest::isHurt).map(Mob::getHealth).distinct().count() == 1, "It hit some of them twice");
 					helper.assertTrue(husks.getFirst().getLastHurtByMob() == player, "They should know who threw it");
+					helper.assertTrue(seen[0] > 0 && seen[1] > 0, "It was seen for " + seen[0] + " ticks on its way, and " + seen[1] + " on its way back");
 					assertBack(helper, player, 3);
 					ItemStack hammer = player.getMainHandItem();
 					helper.assertTrue(hammer.getDamageValue() == 11 && ThorsHammerItem.slamsIn(hammer) == 2, "It came back with " + hammer.getComponentsPatch());

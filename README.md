@@ -191,13 +191,31 @@ Lightning that hits a lightning rod runs through copper wire, one block per tick
   Stunned players can't move, jump, attack, dig or use items, and drop their guard.
   Enchanted weapons can't be charged. If you enchant a charged weapon, its lightning sleeps until the enchantments are gone.
 - **Battery:** a hopper with 4 gold and 4 copper ingots around it. Each strike adds 7 Minecraft days of power, up to 14.
-  Right-click turns it on and off. It powers the copper floor it is wired to and only runs down while it does. It keeps its charge when mined.
+  Right-click turns it on and off. It powers the copper floor it is wired to and only runs down while it does.
+- Batteries and tesla coils lose their charge when they are broken, so they can't be carried around with it.
 - **Electrified floor:** up to 6×6 blocks of unoxidised copper (block, cut, chiseled or grate, waxed too). Every second it hurts everyone
   on it by 2 and slows them. A strike without a battery lasts 30 seconds. The list is the `quality_of_life:electrifiable` block tag.
 - **Lever:** between two wires, it lets lightning through only while it is on.
 - **Resistor:** a copper wire, redstone and a gold nugget in any order. Electricity runs straight through it, and redstone comes in from
   the other two sides. It turns by itself to fit what is connected. Each new redstone signal opens or closes it.
 - **Lightning Ball:** creative only. Lightning strikes where it lands, or the lightning rod within 2 blocks.
+
+### Thor's Hammer
+
+An iron block, a netherite ingot and an iron block in the top row, a wind charge, a breeze rod and a wind charge in the middle, and a trident below.
+
+- **Hits as hard as a trident**, and does the same 8 damage when thrown. It lasts 1000 uses, and blocks of iron repair it in an anvil.
+- **Right-click throws it.** After the first mob it flies on to others by itself, up to 3 altogether, and then back to your hand,
+  through walls if it has to. It only seeks monsters within 10 blocks that it can see, whoever attacks you, and more of the kind of mob that you threw
+  it at. It leaves villagers, pets and mobs with a name or a lead alone, unless you throw it right at them.
+- **You can't lose it.** If you die it lies where you died, if you leave or change the dimension it is back in your inventory, and if there is no room it falls at your feet.
+- **Sneak and right-click puts it down**, and right-click picks it up again. Explosions don't harm it.
+- **Charge:** a strike of lightning gives it 2 ground slams, which is all it can hold. It takes that where it stands, from a lightning rod right beside or
+  above it, a copper wire, a charged tesla coil beside it or a battery that is on. In your hand, right-click a charged tesla coil or a battery with it.
+  Each slam costs a battery 3.5 days of its power. An enchanted hammer can't be charged.
+- **T slams the ground** with a charged hammer in your hand: 12 damage right beside you, down to 6 five blocks away, and it throws
+  everyone back. It does not go through walls and spares you, your pets, your mount and your team. It needs a pause of 1.5 seconds and ground within 3 blocks below you.
+- T still opens the chat when you don't hold a charged hammer. The key can be changed in the controls.
 
 ### Villager buckets
 

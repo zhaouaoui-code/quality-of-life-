@@ -11,11 +11,13 @@ import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.phys.Vec3;
 
 import qualityoflife.lightning.ThrownHammer;
 
-/** Draws a hammer that tumbles head over handle through the air. */
+/** Draws a hammer that flies through the air with its head in front. */
 public class ThrownHammerRenderer extends EntityRenderer<ThrownHammer, ThrownHammerRenderer.State> {
 	private static final float SIZE = 0.95F;
 
@@ -43,9 +45,9 @@ public class ThrownHammerRenderer extends EntityRenderer<ThrownHammer, ThrownHam
 	public void extractRenderState(ThrownHammer hammer, State state, float partialTick) {
 		super.extractRenderState(hammer, state, partialTick);
 		this.itemModels.updateForNonLiving(state.item, hammer.getHammer(), ItemDisplayContext.NONE, hammer);
-		state.yRot = hammer.getYRot(partialTick);
-		state.xRot = hammer.getXRot(partialTick);
-		state.spin = hammer.getSpin(partialTick);
+		Vec3 heading = hammer.getHeading(partialTick);
+		state.yRot = (float) Math.toDegrees(Mth.atan2(heading.x, heading.z));
+		state.xRot = (float) Math.toDegrees(Mth.atan2(heading.y, heading.horizontalDistance()));
 	}
 
 	@Override
@@ -53,8 +55,8 @@ public class ThrownHammerRenderer extends EntityRenderer<ThrownHammer, ThrownHam
 		pose.pushPose();
 		pose.translate(0.0F, state.boundingBoxHeight / 2.0F, 0.0F);
 		pose.rotateDegrees(Axis.YP, state.yRot - 90.0F);
-		// The head points forward when it is thrown, like a trident.
-		pose.rotateDegrees(Axis.ZP, state.xRot - 90.0F - state.spin);
+		// The model stands upright, with its head on top.
+		pose.rotateDegrees(Axis.ZP, state.xRot - 90.0F);
 		pose.scale(SIZE, SIZE, SIZE);
 		state.item.submit(pose, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, state.outlineColor);
 		pose.popPose();
@@ -65,6 +67,5 @@ public class ThrownHammerRenderer extends EntityRenderer<ThrownHammer, ThrownHam
 		public final ItemStackRenderState item = new ItemStackRenderState();
 		public float yRot;
 		public float xRot;
-		public float spin;
 	}
 }

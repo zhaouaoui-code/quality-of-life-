@@ -72,9 +72,6 @@ public class ThrownHammer extends AbstractArrow {
 	/** Its owner did not walk that far, and it could be somewhere that is not loaded any more. */
 	private static final double TOO_FAR = 64.0;
 
-	/** Degrees per tick. */
-	private static final float SPIN = 48.0F;
-
 	private static final EntityDataAccessor<ItemStack> HAMMER = SynchedEntityData.defineId(ThrownHammer.class, EntityDataSerializers.ITEM_STACK);
 	/** The id of the mob it flies to, or 0. */
 	private static final EntityDataAccessor<Integer> TARGET = SynchedEntityData.defineId(ThrownHammer.class, EntityDataSerializers.INT);
@@ -90,8 +87,9 @@ public class ThrownHammer extends AbstractArrow {
 	private int flightTicks;
 	private int seekTicks;
 	private int returnTicks;
-	private float spin;
-	private float oldSpin;
+	/** Where its head points. */
+	private Vec3 heading = Vec3.ZERO;
+	private Vec3 oldHeading = Vec3.ZERO;
 
 	public ThrownHammer(EntityType<? extends ThrownHammer> type, Level level) {
 		super(type, level);
@@ -132,9 +130,14 @@ public class ThrownHammer extends AbstractArrow {
 		return this.entityData.get(HAMMER);
 	}
 
-	/** How far it has turned, in degrees. */
-	public float getSpin(float partialTick) {
-		return Mth.lerp(partialTick, this.oldSpin, this.spin);
+	/**
+	 * Where its head points: always where it flies to, on its way back too. Arrows only know their rotation, and turn
+	 * around too slowly for that.
+	 */
+	public Vec3 getHeading(float partialTick) {
+		Vec3 between = this.oldHeading.lerp(this.heading, partialTick);
+		// Halfway through turning right around there is no direction, and before the first tick neither.
+		return between.lengthSqr() < 1.0E-4 ? getDeltaMovement() : between;
 	}
 
 	/** Nothing stops it any more on its way back. */
@@ -168,10 +171,15 @@ public class ThrownHammer extends AbstractArrow {
 		}
 
 		super.tick();
-		this.oldSpin = this.spin;
+		boolean isNew = this.heading == Vec3.ZERO;
+		this.oldHeading = this.heading;
 
 		if (isReturning() || !isInGround()) {
-			this.spin += SPIN;
+			this.heading = getDeltaMovement().normalize();
+
+			if (isNew) {
+				this.oldHeading = this.heading;
+			}
 
 			if (level().isClientSide() && getHammer().has(Lightning.CHARGE)) {
 				level().addParticle(ParticleTypes.ELECTRIC_SPARK, getRandomX(1.0), getRandomY(), getRandomZ(1.0), 0.0, 0.0, 0.0);
