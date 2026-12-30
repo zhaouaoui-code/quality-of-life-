@@ -74,6 +74,7 @@ import qualityoflife.lightning.BatteryBlockEntity;
 import qualityoflife.lightning.ChargedWeapons;
 import qualityoflife.lightning.CopperWireBlock;
 import qualityoflife.lightning.ElectrifiedFloor;
+import qualityoflife.lightning.GroundSlam;
 import qualityoflife.lightning.Lightning;
 import qualityoflife.lightning.LightningBall;
 import qualityoflife.lightning.LightningCharge;
@@ -1249,7 +1250,7 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 			check(slams() == slams - 1, "It has " + slams() + " slams left of " + slams);
 			context.waitTicks(3);
 			context.getInput().pressKey(InputConstants.KEY_T);
-			context.waitTicks(3);
+			context.waitTicks(GroundSlam.WINDUP + 4);
 			check(isChatOpen() == (slams == 1) && slams() == 0, "The next press did not work with " + slams);
 			context.setScreen(() -> null);
 			context.waitTicks(2);
@@ -1295,7 +1296,7 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 			check(!isChatOpen() && slams() == 1, "It should need a pause");
 			context.waitTicks(20);
 			context.getInput().pressKey(InputConstants.KEY_T);
-			context.waitTicks(3);
+			context.waitTicks(GroundSlam.WINDUP + 3);
 			check(!isChatOpen() && slams() == 0 && holdsHammer(), "The second slam did not work");
 			photographWithHud(first ? "ground-slam-seen-at-night" : "ground-slam-seen");
 			context.waitTicks(35);

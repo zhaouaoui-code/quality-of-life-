@@ -936,10 +936,21 @@ public class ThorsHammerTest {
 
 		helper.startSequence().thenIdle(3)
 				.thenExecute(() -> {
+					// Right after a blow with it, when the arm is still moving.
+					player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getAttackAnimation(), true);
 					helper.assertTrue(GroundSlam.tryToSlam(player), "It should work");
+					helper.assertTrue(player.getCurrentSwing() != null && player.getCurrentSwing().animation().equals(GroundSlam.SMASH), "The arm does " + player.getCurrentSwing());
+					helper.assertFalse(GroundSlam.tryToSlam(player), "One at a time");
+				}).thenIdle(GroundSlam.WINDUP - 2)
+				.thenExecute(() -> {
+					helper.assertFalse(isHurt(near) || isHurt(far), "The hammer is still in the air");
+					helper.assertTrue(ThorsHammerItem.slamsIn(player.getMainHandItem()) == 2, "It should lose its charge when it hits");
+				}).thenIdle(3)
+				.thenExecute(() -> {
 					float mostLost = near.getMaxHealth() - near.getHealth();
 					float leastLost = far.getMaxHealth() - far.getHealth();
-					helper.assertTrue(leastLost > 3.0F && mostLost > leastLost + 1.0F && mostLost <= GroundSlam.MOST_DAMAGE, "Those near and far away lost " + mostLost + " and " + leastLost);
+					// The skin of a husk is worth a little armor.
+					helper.assertTrue(leastLost > 9.5F && mostLost == leastLost && mostLost <= 10.0F, "Those near and far away lost " + mostLost + " and " + leastLost);
 					helper.assertFalse(isHurt(outside) || isHurt(above), "Those too far away should not be hurt");
 					helper.assertFalse(isHurt(player) || isHurt(friend) || isHurt(pet), "The player and friends should not be hurt");
 					ItemStack hammer = player.getMainHandItem();
@@ -954,9 +965,10 @@ public class ThorsHammerTest {
 					helper.assertTrue(highest[0] > 0.4, "It should be thrown up into the air, not " + highest[0]);
 					helper.assertTrue(helper.getEntities(Lightning.GROUND_SLAM).isEmpty(), "The lightning should be gone");
 				}).thenIdle(15)
-				.thenExecute(() -> {
-					helper.assertTrue(GroundSlam.tryToSlam(player) && ThorsHammerItem.slamsIn(player.getMainHandItem()) == 0, "It should work again");
-				}).thenSucceed();
+				.thenExecute(() -> helper.assertTrue(GroundSlam.tryToSlam(player), "It should work again"))
+				.thenIdle(GroundSlam.WINDUP + 1)
+				.thenExecute(() -> helper.assertTrue(ThorsHammerItem.slamsIn(player.getMainHandItem()) == 0, "The second slam did not come"))
+				.thenSucceed();
 	}
 
 	/** A blow and then the slam, which is what everyone will do. */
@@ -967,12 +979,14 @@ public class ThorsHammerTest {
 		Mob husk = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new Vec3(3.5, 1.0, 5.0));
 		Vec3 before = husk.position();
 		helper.startSequence().thenIdle(3)
+				.thenExecute(() -> helper.assertTrue(GroundSlam.tryToSlam(player), "It should work"))
+				.thenIdle(GroundSlam.WINDUP - 2)
 				.thenExecute(() -> {
 					husk.hurtServer(helper.getLevel(), helper.getLevel().damageSources().magic(), 9.0F);
-					float health = husk.getHealth();
-					helper.assertTrue(health < husk.getMaxHealth() && GroundSlam.tryToSlam(player), "It should work");
-					helper.assertTrue(husk.getHealth() < health - 3.0F, "It only lost " + (health - husk.getHealth()));
-				}).thenIdle(15)
+					helper.assertTrue(husk.getHealth() == husk.getMaxHealth() - 9.0F, "The first blow left " + husk.getHealth());
+				}).thenIdle(3)
+				.thenExecute(() -> helper.assertTrue(husk.getHealth() < husk.getMaxHealth() - 18.5F, "It still has " + husk.getHealth()))
+				.thenIdle(15)
 				.thenExecute(() -> helper.assertTrue(husk.getZ() > before.z + 0.4, "It was only pushed " + husk.position().subtract(before)))
 				.thenSucceed();
 	}
@@ -990,8 +1004,37 @@ public class ThorsHammerTest {
 
 		helper.setBlock(new BlockPos(2, 1, 1), Blocks.MOSS_CARPET);
 		helper.assertTrue(GroundSlam.tryToSlam(player), "It should work");
-		helper.assertTrue(isHurt(behindCarpet) && !isHurt(hidden), "Only those it can see should be hurt");
-		helper.succeed();
+		helper.startSequence().thenIdle(GroundSlam.WINDUP + 1)
+				.thenExecute(() -> helper.assertTrue(isHurt(behindCarpet) && !isHurt(hidden), "Only those it can see should be hurt"))
+				.thenSucceed();
+	}
+
+	/** Whoever puts the hammer away, or is stunned, before it hits keeps the charge. */
+	@GameTest(maxTicks = 100)
+	public void slamCanBeInterrupted(GameTestHelper helper) {
+		ground(helper);
+		ServerPlayer player = player(helper, THROWER, hammer(2));
+		Mob husk = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new BlockPos(3, 1, 3));
+		Runnable nothingHappened = () -> {
+			helper.assertTrue(helper.getEntities(Lightning.GROUND_SLAM).isEmpty() && !isHurt(husk), "It went on");
+			helper.assertTrue(ThorsHammerItem.slamsIn(player.getInventory().getItem(3)) == 2, "It lost some of its charge");
+		};
+		helper.startSequence().thenIdle(3)
+				.thenExecute(() -> helper.assertTrue(GroundSlam.tryToSlam(player), "It should work"))
+				.thenIdle(2)
+				.thenExecute(() -> player.getInventory().setSelectedSlot(4))
+				.thenIdle(1)
+				// Too late to go on.
+				.thenExecute(() -> player.getInventory().setSelectedSlot(3))
+				.thenIdle(10)
+				.thenExecute(nothingHappened)
+				.thenIdle(25)
+				.thenExecute(() -> helper.assertTrue(GroundSlam.tryToSlam(player), "It should work after a pause"))
+				.thenIdle(2)
+				.thenExecute(() -> player.addEffect(new MobEffectInstance(Lightning.SHOCKED, 30)))
+				.thenIdle(10)
+				.thenExecute(nothingHappened)
+				.thenSucceed();
 	}
 
 	/** Each time the charge stays in the hammer. */
@@ -1015,8 +1058,10 @@ public class ThorsHammerTest {
 		player.setItemInHand(InteractionHand.OFF_HAND, player.getMainHandItem());
 		player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
 		helper.assertTrue(GroundSlam.tryToSlam(player), "From a jump");
-		helper.assertTrue(ThorsHammerItem.slamsIn(player.getOffhandItem()) == 1 && player.getDeltaMovement().y < -1.0, "It should pull the player down");
-		helper.succeed();
+		helper.startSequence().thenIdle(GroundSlam.WINDUP + 1)
+				.thenExecute(() -> helper.assertTrue(ThorsHammerItem.slamsIn(player.getOffhandItem()) == 1 && player.getDeltaMovement().y < -1.0,
+						"It should pull the player down, not " + player.getDeltaMovement()))
+				.thenSucceed();
 	}
 
 	/** When the last one is used, it is an ordinary hammer again. */
@@ -1025,9 +1070,10 @@ public class ThorsHammerTest {
 		ground(helper);
 		ServerPlayer player = player(helper, THROWER, hammer(1));
 		helper.assertTrue(GroundSlam.tryToSlam(player), "It should work");
-		helper.assertFalse(player.getMainHandItem().has(Lightning.CHARGE), "The charge should be gone");
 		BlockState placed = Lightning.THORS_HAMMER.defaultBlockState();
 		helper.assertTrue(placed.getLightEmission() == 0 && placed.setValue(ThorsHammerBlock.LIT, true).getLightEmission() > 0, "Only a charged one should glow");
-		helper.succeed();
+		helper.startSequence().thenIdle(GroundSlam.WINDUP + 1)
+				.thenExecute(() -> helper.assertFalse(player.getMainHandItem().has(Lightning.CHARGE), "The charge should be gone"))
+				.thenSucceed();
 	}
 }

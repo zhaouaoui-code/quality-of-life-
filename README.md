@@ -213,7 +213,7 @@ An iron block, a netherite ingot and an iron block in the top row, a wind charge
 - **Charge:** a strike of lightning gives it 2 ground slams, which is all it can hold. It takes that where it stands, from a lightning rod right beside or
   above it, a copper wire, a charged tesla coil beside it or a battery that is on. In your hand, right-click a charged tesla coil or a battery with it.
   Each slam costs a battery 3.5 days of its power. An enchanted hammer can't be charged.
-- **T slams the ground** with a charged hammer in your hand: 12 damage right beside you, down to 6 five blocks away, and it throws
+- **T slams the ground** with a charged hammer in your hand: you lift it over your head and smash it down, for 10 damage (5 hearts) to everyone within 5 blocks, and it throws
   everyone back. It does not go through walls and spares you, your pets, your mount and your team. It needs a pause of 1.5 seconds and ground within 3 blocks below you.
 - T still opens the chat when you don't hold a charged hammer. The key can be changed in the controls.
 

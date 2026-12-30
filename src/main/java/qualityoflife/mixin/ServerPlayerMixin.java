@@ -1,17 +1,44 @@
 package qualityoflife.mixin;
 
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Input;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import qualityoflife.lightning.GroundSlam;
+import qualityoflife.lightning.SlammingPlayer;
 import qualityoflife.metallurgy.SeabedWalker;
 
-// Two messages can arrive within one tick, and then only the last would count.
 @Mixin(ServerPlayer.class)
-abstract class ServerPlayerMixin {
+abstract class ServerPlayerMixin implements SlammingPlayer {
+	@Unique
+	private InteractionHand qualityOfLife$slamHand = InteractionHand.MAIN_HAND;
+	/** In how many ticks the hammer hits the ground, or 0. */
+	@Unique
+	private int qualityOfLife$slamTicks;
+
+	@Override
+	public void qualityOfLife$startSlam(InteractionHand hand) {
+		this.qualityOfLife$slamHand = hand;
+		this.qualityOfLife$slamTicks = GroundSlam.WINDUP;
+	}
+
+	@Inject(method = "tick", at = @At("HEAD"))
+	private void qualityOfLife$slam(CallbackInfo info) {
+		if (this.qualityOfLife$slamTicks > 0) {
+			this.qualityOfLife$slamTicks--;
+
+			if (!GroundSlam.continueSlam((ServerPlayer) (Object) this, this.qualityOfLife$slamHand, this.qualityOfLife$slamTicks)) {
+				this.qualityOfLife$slamTicks = 0;
+			}
+		}
+	}
+
+	// Two messages can arrive within one tick, and then only the last would count.
 	@Inject(method = "setLastClientInput", at = @At("HEAD"))
 	private void qualityOfLife$noticeJump(Input input, CallbackInfo info) {
 		if (input.jump()) {

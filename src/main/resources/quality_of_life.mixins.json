@@ -15,10 +15,14 @@
 		"ServerPlayerMixin",
 		"ShockedEntityMixin",
 		"SmithingTransformRecipeMixin",
+		"SwingStateMixin",
 		"WardenMixin"
 	],
 	"client": [
 		"client.AbstractClientPlayerMixin",
+		"client.FirstPersonHandsAndItemsRendererMixin",
+		"client.HumanoidModelMixin",
+		"client.ItemInHandLayerMixin",
 		"client.KeyboardInputMixin",
 		"client.LocalPlayerMixin"
 	],

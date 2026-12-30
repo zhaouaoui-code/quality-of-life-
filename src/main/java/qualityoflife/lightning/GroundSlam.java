@@ -12,7 +12,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
@@ -23,6 +22,8 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.SwingAnimationType;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerExplosion;
@@ -40,9 +41,12 @@ import org.jspecify.annotations.Nullable;
 public class GroundSlam extends Entity {
 	/** How far it reaches. */
 	public static final float RADIUS = 5.0F;
-	/** What it does right in the middle, and at its edge. */
-	public static final float MOST_DAMAGE = 12.0F;
-	public static final float LEAST_DAMAGE = 6.0F;
+	/** Five hearts for everyone, no matter how far away. */
+	public static final float DAMAGE = 10.0F;
+	/** First the hammer goes up, and after this many ticks it hits the ground. */
+	public static final int WINDUP = 5;
+	/** Everyone gets to know how a player swings their arm. This is how they can tell that it is a ground slam. */
+	public static final SwingAnimation SMASH = new SwingAnimation(SwingAnimationType.WHACK, 12);
 	/** How long its lightning can be seen. */
 	public static final int VISIBLE_TICKS = 14;
 
@@ -50,6 +54,8 @@ public class GroundSlam extends Entity {
 	/** How far above the ground a player can be: a jump, and a little more. */
 	private static final double DROP = 3.0;
 	private static final int COOLDOWN = 30;
+	/** This long before the hit, someone in the air is pulled down. */
+	private static final int PULL_TICKS = 2;
 	/** How much it wears the hammer down. */
 	private static final int WEAR = 2;
 
@@ -62,36 +68,68 @@ public class GroundSlam extends Entity {
 		ServerPlayNetworking.registerGlobalReceiver(SlamRequest.TYPE, (request, context) -> tryToSlam(context.player()));
 	}
 
-	/** Slams the ground if the player can do that right now. Returns whether they did. */
+	/** Lifts the hammer for a ground slam if the player can do that right now. Returns whether they did. */
 	public static boolean tryToSlam(ServerPlayer player) {
 		InteractionHand hand = ThorsHammerItem.findHammer(player);
 
-		if (hand == null || ThorsHammerItem.slamsIn(player.getItemInHand(hand)) == 0 || ThorsHammerItem.rests(player)
-				|| !player.isAlive() || player.isSpectator() || player.isSleeping() || ShockEffect.isShocked(player)) {
+		if (hand == null || ThorsHammerItem.rests(player) || !canSlam(player, hand) || findGroundOrTell(player) == null) {
 			return false;
 		}
 
-		Vec3 ground = findGround(player);
-
-		if (ground == null) {
-			player.sendOverlayMessage(Component.translatable(Lightning.THORS_HAMMER.getDescriptionId() + ".no_ground"));
-			return false;
-		}
-
-		ItemStack hammer = player.getItemInHand(hand);
-		ThorsHammerItem.useSlam(hammer);
-		hammer.hurtWithoutBreaking(WEAR, player);
 		ThorsHammerItem.rest(player, COOLDOWN);
-		player.swing(hand, hammer.getAttackAnimation(), true);
+		player.swing(hand, SMASH, true);
+		player.resetFallDistance();
+		play(player.level(), player.position(), SoundEvents.PLAYER_ATTACK_SWEEP, 0.7F, 0.6F);
+		((SlammingPlayer) player).qualityOfLife$startSlam(hand);
+		return true;
+	}
+
+	private static boolean canSlam(ServerPlayer player, InteractionHand hand) {
+		ItemStack hammer = player.getItemInHand(hand);
+		return hammer.getItem() instanceof ThorsHammerItem && ThorsHammerItem.slamsIn(hammer) > 0
+				&& player.isAlive() && !player.isSpectator() && !player.isSleeping() && !ShockEffect.isShocked(player);
+	}
+
+	/**
+	 * Called in every tick after the hammer was lifted, and the last time when it hits. Only then does it lose a charge.
+	 * Returns false if the player can't go on, for example because the hammer is not in their hand any more.
+	 */
+	public static boolean continueSlam(ServerPlayer player, InteractionHand hand, int ticksLeft) {
+		if (!canSlam(player, hand)) {
+			return false;
+		}
+
 		player.resetFallDistance();
 
-		if (!player.onGround() && !player.isPassenger()) {
+		if (ticksLeft == PULL_TICKS && !player.onGround() && !player.isPassenger()) {
 			player.setDeltaMovement(player.getDeltaMovement().with(Direction.Axis.Y, -1.5));
 			player.connection.send(new ClientboundSetEntityMotionPacket(player));
 		}
 
-		slam(player.level(), player, ground);
-		return true;
+		if (ticksLeft > 0) {
+			return true;
+		}
+
+		Vec3 ground = findGroundOrTell(player);
+
+		if (ground != null) {
+			ItemStack hammer = player.getItemInHand(hand);
+			ThorsHammerItem.useSlam(hammer);
+			hammer.hurtWithoutBreaking(WEAR, player);
+			slam(player.level(), player, ground);
+		}
+
+		return false;
+	}
+
+	private static @Nullable Vec3 findGroundOrTell(ServerPlayer player) {
+		Vec3 ground = findGround(player);
+
+		if (ground == null) {
+			player.sendOverlayMessage(Component.translatable(Lightning.THORS_HAMMER.getDescriptionId() + ".no_ground"));
+		}
+
+		return ground;
 	}
 
 	/** The place that a player would hit, or null if they are too high up in the air. */
@@ -121,7 +159,7 @@ public class GroundSlam extends Entity {
 			if (distance <= RADIUS && ServerExplosion.getSeenPercent(eye, victim) > 0.0F) {
 				float power = 1.0F - distance / RADIUS;
 
-				if (victim.hurtServer(level, source, Mth.lerp(power, LEAST_DAMAGE, MOST_DAMAGE))) {
+				if (victim.hurtServer(level, source, DAMAGE)) {
 					ShockArcs.show(level, victim);
 					push(victim, way.lengthSqr() < 1.0E-4 ? player.getLookAngle().multiply(1.0, 0.0, 1.0) : way, power);
 				}

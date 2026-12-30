@@ -11,8 +11,8 @@
 | Categories | Equipment, Mobs, Adventure |
 | License | MIT |
 | Icon | `src/main/resources/assets/quality_of_life/icon.png` |
-| Version | 1.4.1, release |
-| File | `build/libs/armors-mushrooms-and-conveniences-1.4.1.jar` (not the `-sources` jar) |
+| Version | 1.4.2, release |
+| File | `build/libs/armors-mushrooms-and-conveniences-1.4.2.jar` (not the `-sources` jar) |
 | Dependencies | Fabric API (required) |
 
 ## Description
@@ -97,7 +97,7 @@ Craft it from **2 iron blocks, a netherite ingot, 2 wind charges, a breeze rod a
 - **Right-click throws it.** It flies head first, hits up to 3 mobs, one after the other, and then comes back to your hand by itself.
 - **Sneak and right-click puts it down**, so that lightning can charge it: from a lightning rod, a copper wire, a Tesla Coil
   or a battery. You can also right-click a charged coil or a battery with it.
-- **Press T with a charged hammer** for an electric ground slam that hurts everyone within 5 blocks and throws them back.
+- **Press T with a charged hammer** to lift it over your head and smash it into the ground. Lightning deals 5 hearts to everyone within 5 blocks and throws them back.
   A strike of lightning is good for 2 slams, and that is all it can hold. Without a charge, T opens the chat as always, and you can change the key.
 
 ### Villager buckets
@@ -149,6 +149,11 @@ every armor trim works on it. Chainmail
 and leather cannot take alloys.
 
 Requires Fabric API. In multiplayer, the server and every player need the mod.
+
+## Changelog for 1.4.2
+
+- The ground slam of Thor's Hammer is a real smash now: you lift the hammer over your head, and the lightning comes when it hits the ground.
+- The ground slam deals 5 hearts to everyone within 5 blocks, no matter how far away they are.
 
 ## Changelog for 1.4.1
 
