@@ -1064,6 +1064,36 @@ public class ThorsHammerTest {
 				.thenSucceed();
 	}
 
+	/** Whoever jumps off an edge with it isn't pulled into the depth. */
+	@GameTest
+	public void slamDoesNotPullIntoGaps(GameTestHelper helper) {
+		ground(helper);
+		ServerPlayer player = player(helper, THROWER, hammer(2));
+		player.snapTo(helper.absoluteVec(new Vec3(1.5, 2.5, 1.5)));
+		player.setOnGround(false);
+		helper.assertTrue(GroundSlam.tryToSlam(player), "Right above the ground");
+		// As if the ground had ended there.
+		player.snapTo(helper.absoluteVec(new Vec3(1.5, 10.5, 1.5)));
+		helper.startSequence().thenExecuteFor(GroundSlam.WINDUP + 1, () -> helper.assertTrue(player.getDeltaMovement().y > -1.0, "It should not pull the player down"))
+				.thenExecute(() -> helper.assertTrue(ThorsHammerItem.slamsIn(player.getMainHandItem()) == 2, "It lost some of its charge"))
+				.thenSucceed();
+	}
+
+	/** From a ledge that isn't too high, it still works. */
+	@GameTest
+	public void slamWorksFromLedges(GameTestHelper helper) {
+		ground(helper);
+		ServerPlayer player = player(helper, THROWER, hammer(2));
+		player.snapTo(helper.absoluteVec(new Vec3(1.5, 3.5, 1.5)));
+		player.setOnGround(false);
+		helper.assertTrue(GroundSlam.tryToSlam(player), "Close enough to the ground");
+		player.snapTo(helper.absoluteVec(new Vec3(1.5, 6.0, 1.5)));
+		helper.startSequence().thenWaitUntil(() -> helper.assertTrue(player.getDeltaMovement().y < -1.0, "It should pull the player down"))
+				.thenExecute(() -> player.snapTo(helper.absoluteVec(new Vec3(1.5, 3.0, 1.5))))
+				.thenWaitUntil(() -> helper.assertTrue(ThorsHammerItem.slamsIn(player.getMainHandItem()) == 1, "It should hit"))
+				.thenSucceed();
+	}
+
 	/** When the last one is used, it is an ordinary hammer again. */
 	@GameTest
 	public void lastSlamEmptiesIt(GameTestHelper helper) {

@@ -56,6 +56,7 @@ public class GroundSlam extends Entity {
 	private static final int COOLDOWN = 30;
 	/** This long before the hit, someone in the air is pulled down. */
 	private static final int PULL_TICKS = 2;
+	private static final double PULL_SPEED = 1.5;
 	/** How much it wears the hammer down. */
 	private static final int WEAR = 2;
 
@@ -72,7 +73,7 @@ public class GroundSlam extends Entity {
 	public static boolean tryToSlam(ServerPlayer player) {
 		InteractionHand hand = ThorsHammerItem.findHammer(player);
 
-		if (hand == null || ThorsHammerItem.rests(player) || !canSlam(player, hand) || findGroundOrTell(player) == null) {
+		if (hand == null || ThorsHammerItem.rests(player) || !canSlam(player, hand) || findGroundOrTell(player, DROP) == null) {
 			return false;
 		}
 
@@ -102,7 +103,12 @@ public class GroundSlam extends Entity {
 		player.resetFallDistance();
 
 		if (ticksLeft == PULL_TICKS && !player.onGround() && !player.isPassenger()) {
-			player.setDeltaMovement(player.getDeltaMovement().with(Direction.Axis.Y, -1.5));
+			// They may have jumped off an edge since then. Nobody wants to be pulled into the void.
+			if (findGroundOrTell(player, DROP + PULL_TICKS * PULL_SPEED) == null) {
+				return false;
+			}
+
+			player.setDeltaMovement(player.getDeltaMovement().with(Direction.Axis.Y, -PULL_SPEED));
 			player.connection.send(new ClientboundSetEntityMotionPacket(player));
 		}
 
@@ -110,7 +116,7 @@ public class GroundSlam extends Entity {
 			return true;
 		}
 
-		Vec3 ground = findGroundOrTell(player);
+		Vec3 ground = findGroundOrTell(player, DROP);
 
 		if (ground != null) {
 			ItemStack hammer = player.getItemInHand(hand);
@@ -122,8 +128,8 @@ public class GroundSlam extends Entity {
 		return false;
 	}
 
-	private static @Nullable Vec3 findGroundOrTell(ServerPlayer player) {
-		Vec3 ground = findGround(player);
+	private static @Nullable Vec3 findGroundOrTell(ServerPlayer player, double distance) {
+		Vec3 ground = findGround(player, distance);
 
 		if (ground == null) {
 			player.sendOverlayMessage(Component.translatable(Lightning.THORS_HAMMER.getDescriptionId() + ".no_ground"));
@@ -132,8 +138,8 @@ public class GroundSlam extends Entity {
 		return ground;
 	}
 
-	/** The place that a player would hit, or null if they are too high up in the air. */
-	private static @Nullable Vec3 findGround(ServerPlayer player) {
+	/** The place that a player would hit, or null if they are higher up in the air than this. */
+	private static @Nullable Vec3 findGround(ServerPlayer player, double distance) {
 		Entity body = player.getRootVehicle();
 
 		if (body.onGround()) {
@@ -141,7 +147,7 @@ public class GroundSlam extends Entity {
 		}
 
 		Vec3 feet = body.position();
-		BlockHitResult hit = player.level().clip(new ClipContext(feet.add(0.0, 0.1, 0.0), feet.subtract(0.0, DROP, 0.0),
+		BlockHitResult hit = player.level().clip(new ClipContext(feet.add(0.0, 0.1, 0.0), feet.subtract(0.0, distance, 0.0),
 				ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
 		return hit.getType() == HitResult.Type.MISS ? null : hit.getLocation();
 	}
