@@ -25,11 +25,13 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.inventory.ContainerInput;
@@ -64,6 +66,7 @@ import qualityoflife.sapling.Saplingers;
  */
 public class SurvivalTest implements FabricClientGameTest {
 	private static final int REACH = 16;
+	private static final String ATTACKED = "attacked ";
 
 	private final List<String> failures = new ArrayList<>();
 	private final Map<BlockPos, BlockState> grownTree = new HashMap<>();
@@ -145,7 +148,8 @@ public class SurvivalTest implements FabricClientGameTest {
 
 	private void findForest() {
 		this.camp = onServer(level -> {
-			BlockPos start = player().blockPosition();
+			// The game picks one of several places to start at. From here it is always the same forest, beside a hill with caves.
+			BlockPos start = new BlockPos(9, 80, 0);
 
 			for (int ring = 0; ring < 80; ring++) {
 				for (int x = -ring; x <= ring; x++) {
@@ -228,7 +232,7 @@ public class SurvivalTest implements FabricClientGameTest {
 		int planted = 0;
 		int refused = 0;
 
-		for (int i = 0; i < 9 && planted < 3; i++) {
+		for (int i = 0; i < 14 && planted < 6; i++) {
 			BlockPos spot = onServer(level -> openSpot(level, this.camp, used));
 
 			if (spot == null) {
@@ -263,9 +267,19 @@ public class SurvivalTest implements FabricClientGameTest {
 
 			float health = onServer(level -> player().getHealth());
 
+			System.out.println("PLAYTHROUGH measured: " + type + " at " + spot + ", health " + health + ", monsters: " + monsters());
+
 			for (int tick = 0; tick < 110; tick++) {
 				context.waitTick();
-				check(onServer(level -> !player().isInWall() && player().getHealth() >= health), "The tree hurts the player");
+				String harm = findHarm(health);
+
+				if (harm.startsWith(ATTACKED)) {
+					System.out.println("PLAYTHROUGH measured: after " + tick + " ticks " + harm + ", monsters: " + monsters());
+					health = onServer(level -> player().getHealth());
+				} else {
+					check(harm.isEmpty(), "The tree hurts the player after " + tick + " ticks: " + harm + ", monsters: " + monsters());
+				}
+
 				check(onServer(level -> near(level, Saplinger.class).stream().noneMatch(Entity::isInWall)), "The tree suffocates a saplinger");
 			}
 
@@ -293,6 +307,30 @@ public class SurvivalTest implements FabricClientGameTest {
 
 		System.out.println("PLAYTHROUGH measured: " + planted + " trees grew in the forest, at " + refused + " places there was no room");
 		check(planted >= 1, "Nothing grew at " + refused + " places");
+	}
+
+	/** What takes health away from the player, or nothing. Monsters may do that, but never the tree. */
+	private String findHarm(float before) {
+		return onServer(level -> {
+			ServerPlayer player = player();
+
+			if (player.isInWall()) {
+				return "inside " + level.getBlockState(BlockPos.containing(player.getEyePosition())) + " at " + player.position();
+			}
+
+			if (player.getHealth() >= before) {
+				return "";
+			}
+
+			DamageSource source = player.getLastDamageSource();
+			String cause = source == null ? "something unknown" : source.getMsgId() + " from " + source.getEntity();
+			return (source != null && source.getEntity() instanceof Enemy ? ATTACKED : "") + "from " + before + " to " + player.getHealth() + " health by " + cause + " at " + player.position();
+		});
+	}
+
+	private String monsters() {
+		return onServer(level -> level.getEntitiesOfClass(Monster.class, player().getBoundingBox().inflate(24.0)).stream()
+				.map(monster -> monster.getType().toShortString() + " " + Math.round(monster.distanceTo(player())) + " blocks away").toList().toString());
 	}
 
 	/** How often there is room between the trees of a forest. */
