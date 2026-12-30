@@ -24,6 +24,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DispenserBlock;
 import net.minecraft.world.level.block.entity.DispenserBlockEntity;
+import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -105,6 +106,45 @@ public class DynamiteTest {
 		helper.assertTrue(broken.getFirst() >= 1 && gone >= 8 && gone <= 60, "They broke " + broken);
 		helper.assertTrue(dropped == gone, gone + " blocks dropped " + dropped + " cobblestone");
 		helper.assertTrue(count(helper, Blocks.OBSIDIAN) == 64, "It should not break obsidian");
+		helper.succeed();
+	}
+
+	/** The game treats these like full blocks, so the stick must not explode inside of one. */
+	@GameTest
+	public void breaksSlabsToo(GameTestHelper helper) {
+		ground(helper, Blocks.OBSIDIAN);
+		BlockPos.betweenClosed(0, 3, 0, 7, 3, 7).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.OAK_SLAB));
+		land(helper, null, new Vec3(3.5, 6.0, 3.5), DOWN);
+		int broken = 64 - count(helper, Blocks.OAK_SLAB);
+		System.out.println("DYNAMITE broke " + broken + " oak slabs");
+		helper.assertTrue(broken >= 8, "It only broke " + broken + " slabs");
+		helper.succeed();
+	}
+
+	/** Outside of the world border nobody may break anything, and at the spawn of a server only operators may. */
+	@GameTest(environment = QualityOfLifeTests.ALONE)
+	public void sparesWhatTheThrowerMayNotBreak(GameTestHelper helper) {
+		ground(helper, Blocks.DIRT);
+		int before = count(helper, Blocks.DIRT);
+		ServerPlayer player = player(helper, GameType.SURVIVAL, ItemStack.EMPTY);
+		WorldBorder border = helper.getLevel().getWorldBorder();
+		double x = border.getCenterX();
+		double z = border.getCenterZ();
+		double size = border.getSize();
+		Vec3 corner = helper.absoluteVec(new Vec3(-20.0, 0.0, -20.0));
+		border.setCenter(corner.x, corner.z);
+		border.setSize(4.0);
+
+		try {
+			land(helper, player, new Vec3(3.5, 5.5, 3.5), DOWN);
+		} finally {
+			border.setCenter(x, z);
+			border.setSize(size);
+		}
+
+		helper.assertTrue(count(helper, Blocks.DIRT) == before, "It broke what the thrower may not break");
+		land(helper, player, new Vec3(3.5, 5.5, 3.5), DOWN);
+		helper.assertTrue(count(helper, Blocks.DIRT) < before, "It should break blocks again");
 		helper.succeed();
 	}
 

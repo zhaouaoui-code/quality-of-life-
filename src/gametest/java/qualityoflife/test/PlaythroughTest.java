@@ -321,6 +321,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 		step("dynamite from the side", this::filmDynamiteFromSide);
 		step("throwing dynamite at a hill", this::throwDynamiteAtHill);
 		step("mining with dynamite", this::mineWithDynamite);
+		step("dynamite compared with tnt", this::compareWithTnt);
 		step("dynamite against mobs", this::throwDynamiteAtMobs);
 		step("dynamite beside a shield", this::throwDynamiteBesideShield);
 		step("dynamite in other game modes", this::throwDynamiteInOtherModes);
@@ -2343,6 +2344,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 	/** With more ground than the other arenas have, because it digs deep. */
 	private void deepArena(Block ground) {
 		arena(ground);
+		command("fill -15 " + (FLOOR - 10) + " -15 15 " + (FLOOR - 10) + " 15 bedrock");
 		command("fill -15 " + (FLOOR - 9) + " -15 15 " + (FLOOR - 3) + " 15 stone");
 	}
 
@@ -2479,6 +2481,37 @@ public class PlaythroughTest implements FabricClientGameTest {
 		check(gone > 3 * thrown, "They only broke " + gone + " blocks");
 		check(dropped >= gone, "Some drops are gone");
 		photograph("dynamite-mine-afterwards");
+	}
+
+	private void compareWithTnt() {
+		for (boolean hole : List.of(false, true)) {
+			int[] broken = new int[2];
+
+			for (int i = 0; i < 6; i++) {
+				boolean tnt = i % 2 == 0;
+				deepArena(Blocks.STONE);
+
+				if (hole) {
+					command("setblock 0 " + (FLOOR - 1) + " 0 air");
+				}
+
+				int before = blocksLeft();
+
+				if (tnt) {
+					command("summon tnt 0.5 " + (hole ? FLOOR - 1 : FLOOR) + " 0.5 {fuse:2}");
+					context.waitTicks(8);
+				} else {
+					for (int stick = 0; stick < 4; stick++) {
+						server(level -> launch(level, new Vec3(0.5, FLOOR + 2.0, 0.5), new Vec3(0.0, -1.0, 0.0), 1.2F));
+						context.waitTicks(12);
+					}
+				}
+
+				broken[tnt ? 0 : 1] += before - blocksLeft();
+			}
+
+			System.out.println("PLAYTHROUGH measured: " + (hole ? "in a hole" : "on the ground") + ", one tnt broke " + broken[0] / 3 + " blocks of stone, and four sticks of dynamite " + broken[1] / 3);
+		}
 	}
 
 	private void throwDynamiteAtMobs() {
