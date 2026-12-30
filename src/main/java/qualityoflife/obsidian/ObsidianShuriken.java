@@ -23,7 +23,7 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
-/** A thrown shuriken. One in four shatters on impact, and the others can be picked up again. */
+/** A thrown shuriken. One in four shatters on impact, and the others stay where they land until someone picks them up. */
 public class ObsidianShuriken extends AbstractArrow {
 	/** An arrow from a fully drawn bow does 6, and a shuriken two more: four hearts. */
 	public static final int DAMAGE = 8;
@@ -79,6 +79,20 @@ public class ObsidianShuriken extends AbstractArrow {
 		if (!isStuck()) {
 			this.spin += SPIN;
 		}
+	}
+
+	/** Arrows vanish after a minute. */
+	@Override
+	protected void tickDespawn() {
+	}
+
+	/**
+	 * They would pile up in places where nobody comes back to, so they are gone once nobody is near enough to keep the
+	 * place loaded. Those around the players are still there after closing and opening the world.
+	 */
+	@Override
+	public boolean save(ValueOutput output) {
+		return level() instanceof ServerLevel level && !level.getServer().isRunning() && super.save(output);
 	}
 
 	/** How far it has turned, in degrees. */

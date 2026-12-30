@@ -127,7 +127,8 @@ forests, cherry groves, crimson and warped forests, and the End. Each looks like
 - **Obsidian Chipper:** an iron ingot over a blaze rod. Hold right-click on obsidian to chip it away; each block gives
   9 to 12 chips and gets visibly smaller. It lasts 250 chips.
 - **Obsidian Shuriken:** 3 chips in any order. It deals 8 damage (4 hearts), 2 more than an arrow's usual 6, and can
-  be thrown once a second, about as fast as a bow shoots. It sticks where it lands and can be picked up for a minute, like an arrow, but 1 in 4 breaks on impact.
+  be thrown once a second, about as fast as a bow shoots. It sticks where it lands, but 1 in 4 breaks on impact.
+  The others stay there until someone picks them up. They are only gone once everybody is so far away that the game unloads the place.
 - **Shuriken Pouch:** a bundle surrounded by 8 iron nuggets. It holds 16 shuriken, filled and emptied like a bundle,
   and throws them on right-click. **Power, Punch and Flame** from an enchanting table or a book work on the shuriken thrown
   from it, by the same amounts as on a bow.

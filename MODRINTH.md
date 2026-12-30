@@ -56,7 +56,7 @@ You can lead saplingers on a lead.
 
 - **Obsidian Chipper** (an iron ingot over a blaze rod): right-click obsidian to chip it away. Each block gives 9 to 12 chips.
 - **Obsidian Shuriken** (3 chips in any order): throw it once a second for 8 damage, 2 more than an arrow's usual 6. It spins, sticks where it lands
-  and can be picked up again for a minute, but 1 in 4 breaks on impact.
+  and stays there until you pick it up, but 1 in 4 breaks on impact. If everyone goes far away, it is gone.
 - **Shuriken Pouch** (a bundle surrounded by 8 iron nuggets): holds 16 shuriken and throws them. Enchant it with
   **Power, Punch and Flame** at a table or an anvil, and the shuriken thrown from it hit harder, push and burn.
 
@@ -128,6 +128,7 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 
 - Charged weapons now stun other players too. For 1.5 seconds they can't move, jump, attack, dig or use items. After that they
   can't be stunned again for 3 seconds, and a raised shield blocks it.
+- Thrown shuriken stay where they land instead of vanishing after a minute. They are only gone once everyone is far away.
 
 ## Changelog for 1.2.0
 

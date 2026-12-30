@@ -294,6 +294,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 		step("shield against a shuriken", this::blockShuriken);
 		step("throwing with a shield in the other hand", this::throwBesideShield);
 		step("creative shuriken", this::creativeShuriken);
+		step("shuriken nobody picks up", this::leaveShuriken);
 		step("filling a pouch", this::fillPouch);
 		step("throwing from a pouch", this::throwFromPouch);
 		step("pouch on an enchanting table", this::enchantPouch);
@@ -1914,6 +1915,60 @@ public class PlaythroughTest implements FabricClientGameTest {
 		placePlayer(0.5, 4.4, 0.0F, 0.0F);
 		context.waitTicks(10);
 		check(treatsLeft() == 2, "A creative shuriken can't be picked up in survival");
+	}
+
+	/** They stay much longer than an arrow, until everybody is far away. */
+	private void leaveShuriken() {
+		arena(Blocks.GRASS_BLOCK);
+		command("fill -4 " + FLOOR + " 9 4 " + (FLOOR + 5) + " 9 spruce_planks");
+		fly(0.5, FLOOR + 8.0, 0.5, 40.0F);
+		server(level -> {
+			for (int i = 0; i < 12; i++) {
+				for (AbstractArrow flying : List.of(new ObsidianShuriken(level, player(), new ItemStack(Obsidian.SHURIKEN), null), new Arrow(level, player(), new ItemStack(Items.ARROW), null))) {
+					flying.setPos(i * 0.6 - 3.0, FLOOR + 1.6, 5.0);
+					flying.shoot(0.0, 0.0, 1.0, 1.6F, 0.0F);
+					level.addFreshEntity(flying);
+				}
+			}
+		});
+		context.waitTicks(30);
+		int count = onServer(level -> shuriken(level).size());
+		check(count > 0 && onServer(level -> shuriken(level).stream().allMatch(ObsidianShuriken::isStuck)), count + " are in the wall");
+		check(onServer(level -> all(level, Arrow.class).size()) == 12, "There should be 12 arrows in the wall");
+		context.waitTicks(1300);
+		check(onServer(level -> all(level, Arrow.class).isEmpty()), "The arrows should be gone after a minute");
+		check(onServer(level -> shuriken(level).size()) == count, "Only " + onServer(level -> shuriken(level).size()) + " of " + count + " shuriken stayed");
+		// The game saves everything from time to time, also what it does not write down.
+		command("save-all flush");
+		context.waitTicks(20);
+		check(onServer(level -> shuriken(level).size()) == count, "Saving took shuriken away");
+
+		// Near enough to keep the place loaded.
+		fly(50.5, FLOOR + 8.0, 0.5, 40.0F);
+		context.waitTicks(100);
+		fly(0.5, FLOOR + 8.0, 0.5, 40.0F);
+		context.waitTicks(20);
+		check(onServer(level -> shuriken(level).size()) == count, "Shuriken were gone after a short walk");
+
+		fly(1500.0, FLOOR + 20.0, 1500.0, 0.0F);
+		int ticks = 0;
+
+		while (onServer(level -> level.areEntitiesLoaded(ChunkPos.pack(0, 0))) && ticks < 1000) {
+			context.waitTick();
+			ticks++;
+		}
+
+		fly(0.5, FLOOR + 8.0, 0.5, 40.0F);
+
+		for (int i = 0; i < 200 && !onServer(level -> level.areEntitiesLoaded(ChunkPos.pack(0, 0))); i++) {
+			context.waitTick();
+		}
+
+		context.waitTicks(20);
+		System.out.println("PLAYTHROUGH measured: " + count + " shuriken stayed for more than a minute, their place was unloaded after " + ticks + " ticks, and then there were "
+				+ onServer(level -> shuriken(level).size()));
+		check(ticks < 1000, "The place was never unloaded");
+		check(onServer(level -> shuriken(level).isEmpty()), "The shuriken came back");
 	}
 
 	private static ItemStack pouch(int shuriken) {
