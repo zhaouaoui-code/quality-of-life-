@@ -594,7 +594,7 @@ public class ElementalPlaythroughTest extends Playthrough {
 		command("time set noon");
 		command("weather clear");
 		BoundingBox mansion = visit(ElementalHome.MANSION);
-		Vec3 above = player().position();
+		Vec3 above = onServer(level -> player().position());
 		server(level -> player().teleportTo(mansion.minX() - 14.0, mansion.maxY() + 14.0, mansion.minZ() - 14.0));
 		context.waitTicks(20);
 		lookAt(Vec3.atCenterOf(mansion.getCenter()));
