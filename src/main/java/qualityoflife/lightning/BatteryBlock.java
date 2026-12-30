@@ -87,9 +87,9 @@ public class BatteryBlock extends BaseEntityBlock {
 			return Component.translatable("block.quality_of_life.tesla_coil.weapon_enchanted");
 		}
 
-		return battery.getCharge() < BatteryBlockEntity.SLAM
-				? Component.translatable(getDescriptionId() + ".too_little", describe(BatteryBlockEntity.SLAM))
-				: Component.translatable("block.quality_of_life.tesla_coil.weapon_full");
+		return ThorsHammerItem.slamsIn(hammer) >= ThorsHammerItem.MOST_SLAMS
+				? Component.translatable("block.quality_of_life.tesla_coil.weapon_full")
+				: Component.translatable(getDescriptionId() + ".too_little", describe(BatteryBlockEntity.SLAM));
 	}
 
 	@Override

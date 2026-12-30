@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.stats.Stats;
@@ -42,8 +43,17 @@ public class ThorsHammerItem extends BlockItem {
 	}
 
 	static void initialize() {
-		UseBlockCallback.EVENT.register((player, level, hand, hit) -> waitsToThrow(player, level, hand) ? InteractionResult.FAIL : InteractionResult.PASS);
-		UseItemCallback.EVENT.register((player, level, hand) -> waitsToThrow(player, level, hand) ? InteractionResult.FAIL : InteractionResult.PASS);
+		UseBlockCallback.EVENT.register((player, level, hand, hit) -> beforeUse(player, level, hand));
+		UseItemCallback.EVENT.register(ThorsHammerItem::beforeUse);
+	}
+
+	private static InteractionResult beforeUse(Player player, Level level, InteractionHand hand) {
+		// On a slow server the client may think that the pause is over, and that the hammer is in the air now.
+		if (player instanceof ServerPlayer serverPlayer && rests(player) && player.getItemInHand(hand).getItem() instanceof ThorsHammerItem) {
+			serverPlayer.containerMenu.sendAllDataToRemote();
+		}
+
+		return waitsToThrow(player, level, hand) ? InteractionResult.FAIL : InteractionResult.PASS;
 	}
 
 	/**

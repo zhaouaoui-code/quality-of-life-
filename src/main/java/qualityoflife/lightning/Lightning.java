@@ -14,6 +14,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.effect.MobEffect;
@@ -26,6 +27,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.TridentItem;
+import net.minecraft.world.item.component.DamageResistant;
 import net.minecraft.world.item.component.Weapon;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
@@ -52,11 +54,15 @@ public final class Lightning {
 			.mapColor(MapColor.GOLD).strength(3.0F, 6.0F).sound(SoundType.COPPER).noOcclusion());
 	public static final Block RESISTOR = registerBlock("resistor", ResistorBlock::new, BlockBehaviour.Properties.of()
 			.mapColor(MapColor.COLOR_ORANGE).strength(0.5F).sound(SoundType.COPPER).noOcclusion());
+	/** What can't destroy a hammer that lies on the ground. */
+	private static final TagKey<DamageType> HAMMER_RESISTS = TagKey.create(Registries.DAMAGE_TYPE, QualityOfLife.id("thors_hammer_resists"));
 	/** Explosions can't move it, and it drops by itself. */
 	public static final Block THORS_HAMMER = registerBlock("thors_hammer", ThorsHammerBlock::new, BlockBehaviour.Properties.of()
 			.mapColor(MapColor.METAL).strength(3.0F, 1200.0F).sound(SoundType.HEAVY_CORE).noOcclusion().noLootTable()
 			.lightLevel(state -> state.getValue(ThorsHammerBlock.LIT) ? 10 : 0), ThorsHammerItem::new, new Item.Properties()
-			.durability(HAMMER_USES).repairable(Items.IRON_BLOCK).rarity(Rarity.EPIC).fireResistant()
+			.durability(HAMMER_USES).repairable(Items.IRON_BLOCK).rarity(Rarity.EPIC)
+			.delayedComponent(DataComponents.DAMAGE_RESISTANT, registries -> new DamageResistant(
+					registries.get(HAMMER_RESISTS).orElseGet(() -> registries.getOrThrow(DamageTypeTags.IS_FIRE))))
 			.attributes(TridentItem.createAttributes()).component(DataComponents.TOOL, TridentItem.createToolProperties())
 			.component(DataComponents.WEAPON, new Weapon(1)));
 

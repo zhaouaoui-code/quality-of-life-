@@ -192,13 +192,26 @@ public class ThrownHammer extends AbstractArrow {
 
 		if (isReturning()) {
 			if (!(owner instanceof ServerPlayer)) {
-				discard();
-				drop(level, position(), getPickupItemStackOrigin());
+				ServerPlayer player = findOwner(level.getServer());
+
+				if (player != null) {
+					giveTo(player);
+				} else {
+					discard();
+					drop(level, position(), getPickupItemStackOrigin());
+				}
 			}
 		} else if (this.entityData.get(TARGET) != 0) {
 			Entity target = getTarget();
 
-			if ((target == null || !target.isAlive() || ++this.seekTicks > MOST_SEEK_TICKS) && !seekNext(level)) {
+			if (target == null || !target.isAlive()) {
+				if (!seekNext(level)) {
+					goBack();
+				}
+			} else if (target.getBoundingBox().inflate(0.3).contains(position())) {
+				// Those who stand close together: from inside of one it would never run into it.
+				onHitEntity(new EntityHitResult(target, position()));
+			} else if (++this.seekTicks > MOST_SEEK_TICKS) {
 				goBack();
 			}
 		} else if (this.inGroundTime >= STUCK_TICKS || ++this.flightTicks > MOST_FLIGHT_TICKS
@@ -250,7 +263,7 @@ public class ThrownHammer extends AbstractArrow {
 		return next != null;
 	}
 
-	/** It only seeks monsters, whoever attacks its owner, and more of what it was thrown at. Everyone else has nothing to fear. */
+	/** It only seeks monsters, whoever attacks its owner, and more of what it was thrown at. Everyone else has nothing to fear, and neither have pets. */
 	private boolean isWorthHitting(LivingEntity entity) {
 		// Those who teleport away from it or throw it back are not worth the way.
 		if (!(entity instanceof Mob mob) || this.struck.contains(mob) || !mob.isAlive() || !mob.canBeHitByProjectile() || mob.is(EntityTypes.ENDERMAN)
@@ -263,7 +276,7 @@ public class ThrownHammer extends AbstractArrow {
 		boolean monster = mob instanceof Enemy && !(mob instanceof NeutralMob) && !(mob instanceof AbstractPiglin);
 		boolean prey = mob.getType() == this.prey && !(mob instanceof AbstractVillager);
 
-		if (!attacks && !monster && !(prey && !isSomeones(mob))) {
+		if (!attacks && (isSomeones(mob) || !monster && !prey)) {
 			return false;
 		}
 
@@ -359,8 +372,8 @@ public class ThrownHammer extends AbstractArrow {
 		discard();
 		IN_FLIGHT.remove(this);
 
-		// Someone who died has dropped everything else already.
-		if (!player.isAlive() && !player.level().getGameRules().get(GameRules.KEEP_INVENTORY)) {
+		// Someone who died has dropped everything else already. Someone who sees the end of the game is only gone for a while.
+		if (player.isDeadOrDying() && !player.level().getGameRules().get(GameRules.KEEP_INVENTORY)) {
 			drop(player.level(), player.position(), hammer);
 			return;
 		}
@@ -387,6 +400,16 @@ public class ThrownHammer extends AbstractArrow {
 		item.setDefaultPickUpDelay();
 		item.setUnlimitedLifetime();
 		level.addFreshEntity(item);
+	}
+
+	/** Someone who clears away all entities with a command does not mean this one. */
+	@Override
+	public void kill(ServerLevel level) {
+		if (findOwner(level.getServer()) instanceof ServerPlayer owner) {
+			giveTo(owner);
+		} else {
+			super.kill(level);
+		}
 	}
 
 	@Override

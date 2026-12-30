@@ -16,6 +16,14 @@ import qualityoflife.lightning.ThorsHammerItem;
 public final class HammerKey {
 	static final KeyMapping SLAM = new KeyMapping("key.quality_of_life.ground_slam", InputConstants.Type.KEYBOARD, InputConstants.KEY_T, KeyMapping.Category.GAMEPLAY);
 
+	/** Right after the last slam the chat would be in the way of someone who pressed the key once more. In ticks. */
+	private static final int PAUSE = 35;
+
+	/** How much longer the chat stays closed. */
+	private static int pause;
+	/** Whether the key was not let go since it was used here. */
+	private static boolean held;
+
 	private HammerKey() {
 	}
 
@@ -29,24 +37,37 @@ public final class HammerKey {
 		boolean pressed = drain(SLAM);
 		LocalPlayer player = client.player;
 
+		if (pause > 0) {
+			pause--;
+		}
+
+		if (!SLAM.isDown()) {
+			held = false;
+		}
+
 		if (!pressed || player == null || player.isSpectator()) {
 			return;
 		}
 
-		InteractionHand hand = ThorsHammerItem.findHammer(player);
-		// Right after the last slam the chat would still be in the way of someone who pressed the key once more.
-		boolean rests = ThorsHammerItem.rests(player);
+		// A key that is held down clicks again and again.
+		if (!held) {
+			InteractionHand hand = ThorsHammerItem.findHammer(player);
+			boolean charged = hand != null && ThorsHammerItem.slamsIn(player.getItemInHand(hand)) > 0;
 
-		if (hand == null || !rests && ThorsHammerItem.slamsIn(player.getItemInHand(hand)) == 0) {
-			return;
+			if (hand == null || !charged && pause == 0) {
+				return;
+			}
+
+			if (charged && !ThorsHammerItem.rests(player) && ClientPlayNetworking.canSend(SlamRequest.TYPE)) {
+				ClientPlayNetworking.send(new SlamRequest());
+				pause = PAUSE;
+			}
+
+			held = SLAM.isDown();
 		}
 
 		if (KeyMappingHelper.getBoundKeyOf(SLAM).equals(KeyMappingHelper.getBoundKeyOf(client.options.keyChat))) {
 			drain(client.options.keyChat);
-		}
-
-		if (!rests && ClientPlayNetworking.canSend(SlamRequest.TYPE)) {
-			ClientPlayNetworking.send(new SlamRequest());
 		}
 	}
 

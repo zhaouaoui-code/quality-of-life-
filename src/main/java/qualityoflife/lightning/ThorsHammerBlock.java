@@ -137,11 +137,17 @@ public class ThorsHammerBlock extends BaseEntityBlock {
 			return InteractionResult.PASS;
 		}
 
+		ThorsHammerItem.rest(player, ThorsHammerItem.HANDLING_COOLDOWN);
+
 		if (!level.isClientSide() && level.getBlockEntity(pos) instanceof ThorsHammerBlockEntity entity) {
 			ItemStack hammer = entity.getHammer();
 			level.removeBlock(pos, false);
 			level.playSound(null, pos, SoundEvents.HEAVY_CORE_BREAK, SoundSource.BLOCKS, 1.0F, 1.0F);
 			level.gameEvent(player, GameEvent.BLOCK_DESTROY, pos);
+
+			if (hasAlready(player, hammer)) {
+				return InteractionResult.SUCCESS;
+			}
 
 			if (player.getMainHandItem().isEmpty()) {
 				player.setItemInHand(InteractionHand.MAIN_HAND, hammer);
@@ -152,8 +158,12 @@ public class ThorsHammerBlock extends BaseEntityBlock {
 			}
 		}
 
-		ThorsHammerItem.rest(player, ThorsHammerItem.HANDLING_COOLDOWN);
 		return InteractionResult.SUCCESS;
+	}
+
+	/** In creative mode it also stays in the hand when it is put down, and one is enough. */
+	private static boolean hasAlready(Player player, ItemStack hammer) {
+		return player.hasInfiniteMaterials() && player.getInventory().contains(hammer);
 	}
 
 	private static void drop(Level level, BlockPos pos, ItemStack hammer) {
@@ -178,7 +188,8 @@ public class ThorsHammerBlock extends BaseEntityBlock {
 	@Override
 	public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
 		if (!level.isClientSide() && player.preventsBlockDrops()
-				&& level.getBlockEntity(pos) instanceof ThorsHammerBlockEntity entity && !entity.collectComponents().isEmpty()) {
+				&& level.getBlockEntity(pos) instanceof ThorsHammerBlockEntity entity
+				&& !entity.collectComponents().isEmpty() && !hasAlready(player, entity.getHammer())) {
 			drop(level, pos, entity.getHammer());
 		}
 

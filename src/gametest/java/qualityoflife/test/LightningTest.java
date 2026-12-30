@@ -24,6 +24,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -59,6 +60,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.scores.PlayerTeam;
@@ -1277,6 +1279,16 @@ public class LightningTest {
 				}
 			}
 		}
+
+		// What someone in creative mode gets who picks a block with all of its data.
+		put(helper, Lightning.BATTERY, 3, 1, 3);
+		strike(helper, 3, 1, 3);
+		TagValueOutput picked = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, helper.getLevel().registryAccess());
+		BatteryBlockEntity full = battery(helper, 3, 1, 3);
+		full.saveCustomOnly(picked);
+		full.removeComponentsFromTag(picked);
+		helper.assertTrue(full.getCharge() > 0 && !picked.buildResult().contains("charge"), "It would be carried away as " + picked.buildResult());
+		helper.setBlock(pos, Blocks.AIR);
 
 		// Batteries from older versions still have a charge, which does nothing any more.
 		ItemStack old = new ItemStack(Lightning.BATTERY);

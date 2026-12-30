@@ -94,7 +94,7 @@ Catch lightning with a lightning rod and lead it through your base.
 
 Craft it from **2 iron blocks, a netherite ingot, 2 wind charges, a breeze rod and a trident**. It hits as hard as a trident.
 
-- **Right-click throws it.** It hits up to 3 mobs, one after the other, and then flies back to your hand by itself.
+- **Right-click throws it.** It flies head first, hits up to 3 mobs, one after the other, and then comes back to your hand by itself.
 - **Sneak and right-click puts it down**, so that lightning can charge it: from a lightning rod, a copper wire, a Tesla Coil
   or a battery. You can also right-click a charged coil or a battery with it.
 - **Press T with a charged hammer** for an electric ground slam that hurts everyone within 5 blocks and throws them back.

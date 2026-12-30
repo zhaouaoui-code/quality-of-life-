@@ -424,6 +424,83 @@ public class ThorsHammerTest {
 		helper.succeed();
 	}
 
+	/** The first time someone leaves the End through the fountain, they are nowhere while they see the credits. */
+	@GameTest
+	public void isNotLostAtTheEndOfTheGame(GameTestHelper helper) {
+		ground(helper);
+		ServerPlayer player = player(helper, THROWER, hammer(2));
+		throwAt(player, helper.absoluteVec(new Vec3(5.5, 1.0, 5.5)), InteractionHand.MAIN_HAND);
+		helper.runAfterDelay(1, () -> {
+			helper.assertTrue(inTheAir(helper).size() == 1, "It should still be in the air");
+			player.showEndCredits();
+			helper.assertTrue(player.isRemoved() && !player.isDeadOrDying(), "The player should be gone for a while");
+			endTick(helper);
+			assertBack(helper, player, 3);
+			helper.getLevel().getServer().getPlayerList().remove(player);
+			helper.succeed();
+		});
+	}
+
+	@GameTest
+	public void isNotLostWhenEntitiesAreCleared(GameTestHelper helper) {
+		ground(helper);
+		ServerPlayer player = player(helper, THROWER, hammer(2));
+		throwAt(player, helper.absoluteVec(new Vec3(5.5, 1.0, 5.5)), InteractionHand.MAIN_HAND);
+		inTheAir(helper).getFirst().kill(helper.getLevel());
+		assertBack(helper, player, 3);
+		helper.succeed();
+	}
+
+	/** What should charge it does not destroy it when it lies there as an item. */
+	@GameTest
+	public void isNotLostInLightning(GameTestHelper helper) {
+		ground(helper);
+		ServerLevel level = helper.getLevel();
+		Vec3 pos = helper.absoluteVec(new Vec3(3.5, 1.0, 3.5));
+		ItemEntity item = new ItemEntity(level, pos.x, pos.y, pos.z, hammer(1));
+		level.addFreshEntity(item);
+		var bolt = EntityTypes.LIGHTNING_BOLT.create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+		bolt.snapTo(pos);
+
+		for (int i = 0; i < 3; i++) {
+			item.thunderHit(level, bolt);
+		}
+
+		helper.assertTrue(item.isAlive(), "Lightning destroyed it");
+		item.hurtServer(level, level.damageSources().lava(), 4.0F);
+		item.hurtServer(level, level.damageSources().lava(), 4.0F);
+		helper.assertTrue(item.isAlive(), "Lava destroyed it");
+		helper.assertTrue(Lightning.THORS_HAMMER.defaultBlockState().is(net.minecraft.tags.BlockTags.DRAGON_IMMUNE), "The dragon would destroy it");
+		item.discard();
+		helper.succeed();
+	}
+
+	/** In creative mode it stays in the hand when it is put down. */
+	@GameTest(maxTicks = 60)
+	public void staysTheOnlyOneInCreativeMode(GameTestHelper helper) {
+		ground(helper);
+		ServerPlayer player = player(helper, THROWER, hammer(1));
+		player.setGameMode(GameType.CREATIVE);
+		player.setShiftKeyDown(true);
+		clickGround(helper, player, PLACE);
+		player.setShiftKeyDown(false);
+		helper.assertBlockPresent(Lightning.THORS_HAMMER, PLACE);
+		helper.assertTrue(isHammer(player.getMainHandItem()), "It should stay in the hand");
+		helper.runAfterDelay(15, () -> {
+			helper.useBlock(PLACE, player);
+			helper.assertBlockPresent(Blocks.AIR, PLACE);
+			assertBack(helper, player, 3);
+			put(helper, hammer(1), PLACE);
+			player.gameMode.destroyBlock(helper.absolutePos(PLACE));
+			assertBack(helper, player, 3);
+			// This one has more charge than the one in the hand.
+			put(helper, hammer(2), PLACE);
+			player.gameMode.destroyBlock(helper.absolutePos(PLACE));
+			helper.assertTrue(hammersOnTheGround(helper).size() == 1, "Another one should not be lost");
+			helper.succeed();
+		});
+	}
+
 	@GameTest
 	public void liesWhereItsOwnerDied(GameTestHelper helper) {
 		ground(helper);
@@ -471,12 +548,38 @@ public class ThorsHammerTest {
 
 		// It could turn into a zombified one.
 		others.get(3).setNoAi(true);
+		// Someone has given it a name.
+		Mob named = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new BlockPos(5, 1, 5));
+		named.setCustomName(Component.literal("Dusty"));
+		others.add(named);
 		helper.startSequence().thenIdle(3)
 				.thenExecute(() -> throwAt(player, first))
 				.thenIdle(50)
 				.thenExecute(() -> {
 					helper.assertTrue(isHurt(first), "It missed");
 					others.forEach(mob -> helper.assertFalse(isHurt(mob), "It hit the " + mob.getType()));
+					assertBack(helper, player, 3);
+				}).thenSucceed();
+	}
+
+	/** The second one stands so close to the first that the hammer is inside of it already. */
+	@GameTest(maxTicks = 100)
+	public void hitsThoseWhoStandCloseTogether(GameTestHelper helper) {
+		ground(helper);
+		ServerPlayer player = player(helper, THROWER, hammer(0));
+		List<Mob> husks = new ArrayList<>();
+
+		for (double shift : new double[] {0.0, 0.3, 0.15}) {
+			Mob husk = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new Vec3(5.5 + shift, 1.0, 5.5 - shift));
+			husk.setNoAi(true);
+			husks.add(husk);
+		}
+
+		helper.startSequence().thenIdle(3)
+				.thenExecute(() -> throwAt(player, husks.getFirst().getEyePosition(), InteractionHand.MAIN_HAND))
+				.thenIdle(30)
+				.thenExecute(() -> {
+					helper.assertTrue(husks.stream().allMatch(ThorsHammerTest::isHurt), "It hit " + husks.stream().filter(ThorsHammerTest::isHurt).count() + " of them");
 					assertBack(helper, player, 3);
 				}).thenSucceed();
 	}
@@ -843,6 +946,24 @@ public class ThorsHammerTest {
 				.thenExecute(() -> {
 					helper.assertTrue(GroundSlam.tryToSlam(player) && ThorsHammerItem.slamsIn(player.getMainHandItem()) == 0, "It should work again");
 				}).thenSucceed();
+	}
+
+	/** A blow and then the slam, which is what everyone will do. */
+	@GameTest(maxTicks = 60)
+	public void slamHurtsThoseWhoWereJustHit(GameTestHelper helper) {
+		ground(helper);
+		ServerPlayer player = player(helper, new Vec3(3.5, 1.0, 1.5), hammer(2));
+		Mob husk = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new Vec3(3.5, 1.0, 5.0));
+		Vec3 before = husk.position();
+		helper.startSequence().thenIdle(3)
+				.thenExecute(() -> {
+					husk.hurtServer(helper.getLevel(), helper.getLevel().damageSources().magic(), 9.0F);
+					float health = husk.getHealth();
+					helper.assertTrue(health < husk.getMaxHealth() && GroundSlam.tryToSlam(player), "It should work");
+					helper.assertTrue(husk.getHealth() < health - 3.0F, "It only lost " + (health - husk.getHealth()));
+				}).thenIdle(15)
+				.thenExecute(() -> helper.assertTrue(husk.getZ() > before.z + 0.4, "It was only pushed " + husk.position().subtract(before)))
+				.thenSucceed();
 	}
 
 	@GameTest

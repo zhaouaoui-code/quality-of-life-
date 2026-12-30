@@ -110,4 +110,11 @@ public class BatteryBlockEntity extends BlockEntity {
 		super.saveAdditional(output);
 		output.putInt(CHARGE_KEY, this.charge);
 	}
+
+	/** Not even in creative mode can someone take it along with its charge. */
+	@Override
+	public void removeComponentsFromTag(ValueOutput output) {
+		super.removeComponentsFromTag(output);
+		output.discard(CHARGE_KEY);
+	}
 }

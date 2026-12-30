@@ -195,6 +195,8 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		step("putting the hammer down", this::putHammerDown);
 		step("charging the hammer with a battery and a coil", this::chargeHammerInHand);
 		step("the chat without a charge", this::openChatWithHammer);
+		step("holding the slam key down", this::holdSlamKey);
+		step("throwing on a slow server", this::throwHammerOnSlowServer);
 		step("slamming the ground", this::slamGround);
 		step("slamming the ground from a jump", this::slamGroundFromJump);
 		step("leaving while the hammer is in the air", this::leaveWithoutHammer);
@@ -1192,6 +1194,9 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 
 		check(onServer(level -> ((BatteryBlockEntity) level.getBlockEntity(battery)).getCharge()) == 0, "The battery should be empty");
 		check(!blockAt(coil).getValue(TeslaCoilBlock.LIT), "The coil should be empty");
+		// The hammer is full, which is worth more to know than that the battery is empty.
+		clickOn(Vec3.atCenterOf(battery));
+		photographWithHud("hammer-is-full");
 	}
 
 	/** The same key as always, unless a charged hammer is in the hand. */
@@ -1207,6 +1212,64 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 			context.setScreen(() -> null);
 			context.waitTicks(2);
 		}
+
+		// Right after a throw too.
+		command("fill -2 " + FLOOR + " -1 2 " + (FLOOR + 3) + " -1 stone");
+		context.getInput().lookAt(0.0F, 0.0F);
+		context.waitTicks(3);
+		context.getInput().pressKey(options -> options.keyUse);
+		context.waitTicks(3);
+		check(!holdsHammer(), "It was not thrown");
+		waitUntil(level -> holdsHammer(), 60, "It did not come back");
+		context.waitTicks(2);
+		check(context.computeOnClient(client -> ThorsHammerItem.rests(client.player)), "It came back too late for this test");
+		context.getInput().pressKey(InputConstants.KEY_T);
+		context.waitTicks(2);
+		check(isChatOpen(), "The chat did not open after a throw");
+		context.setScreen(() -> null);
+		context.waitTicks(2);
+	}
+
+	/** Keyboards repeat a key that is held down. That is still only one slam, and it does not open the chat afterwards. */
+	private void holdSlamKey() {
+		for (int slams : new int[] {2, 1}) {
+			arena();
+			stand(new BlockPos(0, FLOOR, -4));
+			hold(hammer(slams));
+			context.waitTicks(40);
+			context.getInput().holdKey(InputConstants.KEY_T);
+
+			for (int tick = 0; tick < 80; tick++) {
+				context.runOnClient(client -> KeyMapping.click(InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_T)));
+				context.waitTick();
+				check(!isChatOpen(), "The chat opened after " + tick + " ticks with " + slams);
+			}
+
+			context.getInput().releaseKey(InputConstants.KEY_T);
+			check(slams() == slams - 1, "It has " + slams() + " slams left of " + slams);
+			context.waitTicks(3);
+			context.getInput().pressKey(InputConstants.KEY_T);
+			context.waitTicks(3);
+			check(isChatOpen() == (slams == 1) && slams() == 0, "The next press did not work with " + slams);
+			context.setScreen(() -> null);
+			context.waitTicks(2);
+		}
+	}
+
+	/** The client thinks that the pause is over, but for the server it is not. */
+	private void throwHammerOnSlowServer() {
+		arena();
+		stand(new BlockPos(0, FLOOR, -5));
+		hold(hammer(0));
+		context.getInput().lookAt(0.0F, 0.0F);
+		server(level -> player().getCooldowns().addCooldown(new ItemStack(Lightning.THORS_HAMMER), 60));
+		context.waitTicks(3);
+		context.runOnClient(client -> client.player.getCooldowns().removeCooldown(client.player.getCooldowns().getCooldownGroup(new ItemStack(Lightning.THORS_HAMMER))));
+		context.getInput().pressKey(options -> options.keyUse);
+		context.waitTicks(6);
+		check(holdsHammer() && onServer(level -> all(level, ThrownHammer.class).isEmpty()), "The server should not have thrown it");
+		check(context.computeOnClient(client -> client.player.getMainHandItem().is(Lightning.THORS_HAMMER.asItem())), "The client does not know that it was not thrown");
+		context.waitTicks(60);
 	}
 
 	private void slamGround() {
