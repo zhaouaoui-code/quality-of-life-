@@ -163,7 +163,7 @@ public class ThorsHammerBlock extends BaseEntityBlock {
 
 	/** In creative mode it also stays in the hand when it is put down, and one is enough. */
 	private static boolean hasAlready(Player player, ItemStack hammer) {
-		return player.hasInfiniteMaterials() && player.getInventory().contains(hammer);
+		return player.hasInfiniteMaterials() && player.getInventory().contains(stack -> ItemStack.isSameItemSameComponents(stack, hammer));
 	}
 
 	private static void drop(Level level, BlockPos pos, ItemStack hammer) {

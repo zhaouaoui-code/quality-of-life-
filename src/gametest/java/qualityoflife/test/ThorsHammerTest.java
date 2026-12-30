@@ -446,7 +446,10 @@ public class ThorsHammerTest {
 		ground(helper);
 		ServerPlayer player = player(helper, THROWER, hammer(2));
 		throwAt(player, helper.absoluteVec(new Vec3(5.5, 1.0, 5.5)), InteractionHand.MAIN_HAND);
-		inTheAir(helper).getFirst().kill(helper.getLevel());
+		ThrownHammer thrown = inTheAir(helper).getFirst();
+		// A second time must not give a second one.
+		thrown.kill(helper.getLevel());
+		thrown.kill(helper.getLevel());
 		assertBack(helper, player, 3);
 		helper.succeed();
 	}
@@ -496,7 +499,8 @@ public class ThorsHammerTest {
 			// This one has more charge than the one in the hand.
 			put(helper, hammer(2), PLACE);
 			player.gameMode.destroyBlock(helper.absolutePos(PLACE));
-			helper.assertTrue(hammersOnTheGround(helper).size() == 1, "Another one should not be lost");
+			List<ItemEntity> items = hammersOnTheGround(helper);
+			helper.assertTrue(items.size() == 1, "Another one should not be lost, but there are " + items.size() + " beside " + player.getMainHandItem().getComponentsPatch());
 			helper.succeed();
 		});
 	}

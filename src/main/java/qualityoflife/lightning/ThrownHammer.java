@@ -211,6 +211,7 @@ public class ThrownHammer extends AbstractArrow {
 			} else if (target.getBoundingBox().inflate(0.3).contains(position())) {
 				// Those who stand close together: from inside of one it would never run into it.
 				onHitEntity(new EntityHitResult(target, position()));
+				this.needsSync = true;
 			} else if (++this.seekTicks > MOST_SEEK_TICKS) {
 				goBack();
 			}
@@ -405,7 +406,7 @@ public class ThrownHammer extends AbstractArrow {
 	/** Someone who clears away all entities with a command does not mean this one. */
 	@Override
 	public void kill(ServerLevel level) {
-		if (findOwner(level.getServer()) instanceof ServerPlayer owner) {
+		if (!isRemoved() && findOwner(level.getServer()) instanceof ServerPlayer owner) {
 			giveTo(owner);
 		} else {
 			super.kill(level);
