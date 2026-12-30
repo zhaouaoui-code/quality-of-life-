@@ -159,7 +159,7 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 - Fixed: warped spore balls moved players who were riding a mob.
 - Fixed: water stopped at the roots of a brown spore ball instead of washing them away.
 - Mods that protect land can now stop others from picking up villagers and turning mushrooms into mushlings there.
-- Less lag from red spore balls, above all in caves, from saplingers that have no room to grow, and from Tesla Coils that are out of view.
+- Less lag from red spore balls in caves, from saplingers that have no room to grow, and from Tesla Coils that are out of view.
 
 ## Changelog for 1.4.1
 
