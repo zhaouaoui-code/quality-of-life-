@@ -34,13 +34,16 @@ jobs:
           echo "JARSUM $(basename "$jar") $(sha256sum < "$jar" | cut -d' ' -f1)"
           base64 -w 3000 "$jar" | sed 's|^|JAR |'
 
+  # Playing through everything takes about 90 minutes of computing time, so it only runs when the commit message asks for it:
+  # with "[test all]", which every release needs, or with "[test gremlins]" for that part alone.
   client:
+    if: ${{ contains(github.event.head_commit.message, '[test ') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        part: [armor, creatures, balls, saplingers, surroundings, trees, obsidian, lightning, survival, gremlins]
+        part: ${{ fromJSON(contains(github.event.head_commit.message, '[test gremlins]') && '["gremlins"]' || '["armor", "creatures", "balls", "saplingers", "surroundings", "trees", "obsidian", "lightning", "survival", "gremlins"]') }}
     env:
       PLAYTHROUGH_PART: ${{ matrix.part }}
     steps:

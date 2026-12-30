@@ -47,9 +47,10 @@ public final class GremlinSpawner {
 	private static final int GEODE_DISTANCE = 32;
 	private static final int AROUND_GEODE = 9;
 	private static final int TRIES = 40;
-	/** They like it dark, and stay out of places where people live. The Nether has lava everywhere. */
-	private static final int MAX_LIGHT = 3;
-	private static final int MAX_LIGHT_IN_NETHER = 7;
+	/** They like it dark. Geodes and the Nether shine a bit themselves. */
+	private static final int MAX_LIGHT = 7;
+	/** Less in caves, so they stay out of places with torches. */
+	private static final int MAX_LIGHT_IN_CAVES = 3;
 
 	private GremlinSpawner() {
 	}
@@ -86,7 +87,7 @@ public final class GremlinSpawner {
 			float angle = random.nextFloat() * Mth.TWO_PI;
 			int distance = random.nextIntBetweenInclusive(MIN_DISTANCE, MAX_DISTANCE);
 			int up = random.nextIntBetweenInclusive(-MAX_HEIGHT_DIFFERENCE, MAX_HEIGHT_DIFFERENCE);
-			BlockPos floor = findFloor(level, center.offset(Math.round(Mth.cos(angle) * distance), up, Math.round(Mth.sin(angle) * distance)));
+			BlockPos floor = findFloor(level, center.offset(Math.round(Mth.cos(angle) * distance), up, Math.round(Mth.sin(angle) * distance)), isNether ? MAX_LIGHT : MAX_LIGHT_IN_CAVES);
 
 			if (floor != null && level.getBlockState(floor.below()).is(isNether ? NETHER_GROUND : CAVE_GROUND)) {
 				GremlinType type = pick(random, floor.getY(), isNether, level.getBiome(floor).is(BiomeTags.IS_MOUNTAIN));
@@ -109,7 +110,7 @@ public final class GremlinSpawner {
 
 		for (int i = 0; i < TRIES; i++) {
 			BlockPos floor = findFloor(level, geode.offset(random.nextIntBetweenInclusive(-AROUND_GEODE, AROUND_GEODE),
-					random.nextIntBetweenInclusive(-AROUND_GEODE, AROUND_GEODE), random.nextIntBetweenInclusive(-AROUND_GEODE, AROUND_GEODE)));
+					random.nextIntBetweenInclusive(-AROUND_GEODE, AROUND_GEODE), random.nextIntBetweenInclusive(-AROUND_GEODE, AROUND_GEODE)), MAX_LIGHT);
 
 			if (floor != null && floor.closerThan(geode, AROUND_GEODE * 2) && level.getBlockState(floor.below()).is(GEODE_GROUND)) {
 				return spawn(level, GremlinType.AMETHYST, floor);
@@ -158,7 +159,7 @@ public final class GremlinSpawner {
 	}
 
 	/** The first dark place to stand from here down, or null if there is none nearby. */
-	private static @Nullable BlockPos findFloor(ServerLevel level, BlockPos from) {
+	private static @Nullable BlockPos findFloor(ServerLevel level, BlockPos from, int maxLight) {
 		if (!level.isPositionEntityTicking(from)) {
 			return null;
 		}
@@ -174,7 +175,7 @@ public final class GremlinSpawner {
 
 			if (!level.isEmptyBlock(below)) {
 				boolean isGood = level.isEmptyBlock(pos.above()) && level.getBlockState(below).isFaceSturdy(level, below, Direction.UP)
-						&& level.getBrightness(LightLayer.SKY, pos) == 0 && level.getBrightness(LightLayer.BLOCK, pos) <= (level.dimension() == Level.NETHER ? MAX_LIGHT_IN_NETHER : MAX_LIGHT)
+						&& level.getBrightness(LightLayer.SKY, pos) == 0 && level.getBrightness(LightLayer.BLOCK, pos) <= maxLight
 						&& level.getNearestPlayer(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, MIN_DISTANCE - 4, false) == null;
 				return isGood ? pos.immutable() : null;
 			}

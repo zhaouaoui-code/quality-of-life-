@@ -139,8 +139,8 @@ and run away when they are hurt. Their eyes shine in the dark, and each gives of
 | Nether quartz | The Nether | 1 to 2 quartz |
 | Ancient debris | The Nether, very rare | 1 to 2 ancient debris |
 
-- The more of an ore there is at a height, the more often its gremlin appears there. Only the two most precious kinds of the
-  Overworld and ancient debris differ: diamond and ancient debris gremlins are even rarer than their ore, and emerald ones less rare.
+- The more of an ore there is at a height, the more often its gremlin appears there. Diamond and ancient debris gremlins
+  are even rarer than their ore.
 - Up to 3 live around you, plus 2 at a geode. Those you keep don't count. A new one may appear every 40 seconds, in the dark, on natural ground and without
   a view of the sky. Data packs can change the ground with the block tags `quality_of_life:cave_gremlins_spawn_on`,
   `amethyst_gremlins_spawn_on` and `nether_gremlins_spawn_on`.

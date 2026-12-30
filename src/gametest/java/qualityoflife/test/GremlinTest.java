@@ -163,6 +163,22 @@ public class GremlinTest {
 		}).thenSucceed();
 	}
 
+	/** Water flows on as if there was no light. */
+	@GameTest(maxTicks = 80)
+	public void waterFlowsThroughLight(GameTestHelper helper) {
+		floor(helper, Blocks.STONE);
+		BlockPos.betweenClosed(0, 2, 2, 7, 2, 4).forEach(pos -> helper.setBlock(pos, pos.getZ() == 3 && pos.getX() > 0 && pos.getX() < 7 ? Blocks.AIR : Blocks.STONE));
+		spawn(helper, GremlinType.COAL, new BlockPos(3, 2, 3));
+		helper.startSequence().thenIdle(8).thenExecute(() -> {
+			helper.assertTrue(glows(helper, new BlockPos(3, 2, 3)), "No light in the channel");
+			helper.setBlock(new BlockPos(1, 2, 3), Blocks.WATER);
+		}).thenIdle(50).thenExecute(() -> {
+			for (int x = 1; x < 7; x++) {
+				helper.assertBlockPresent(Blocks.WATER, new BlockPos(x, 2, 3));
+			}
+		}).thenSucceed();
+	}
+
 	/** Where no block is far and wide, the game takes shortcuts with air. */
 	@GameTest(maxTicks = 80)
 	public void lightWorksInEmptyAir(GameTestHelper helper) {
