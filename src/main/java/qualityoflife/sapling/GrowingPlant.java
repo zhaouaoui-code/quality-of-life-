@@ -30,6 +30,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SnowLayerBlock;
@@ -85,6 +86,7 @@ public final class GrowingPlant {
 	private final List<Growth> waiting = new ArrayList<>();
 	/** Everyone whose way out stays open. */
 	private final Set<Walker> safe;
+	private final Set<Long> chunks = new HashSet<>();
 	private int age;
 
 	private GrowingPlant(ServerLevel level, BlockPos base, List<Growth> plan, List<Scheduled> blocks, Set<Walker> safe) {
@@ -93,6 +95,7 @@ public final class GrowingPlant {
 		this.plan = new ArrayList<>(plan);
 		this.upcoming = new ArrayDeque<>(blocks);
 		this.safe = safe;
+		plan.forEach(growth -> this.chunks.add(ChunkPos.pack(growth.pos)));
 	}
 
 	public static void initialize() {
@@ -100,7 +103,7 @@ public final class GrowingPlant {
 			for (Iterator<GrowingPlant> plants = GROWING.iterator(); plants.hasNext();) {
 				GrowingPlant plant = plants.next();
 
-				if (plant.level != level) {
+				if (plant.level != level || !plant.isAwake()) {
 					continue;
 				}
 
@@ -330,13 +333,22 @@ public final class GrowingPlant {
 
 	public static void finishAll() {
 		for (GrowingPlant plant : GROWING) {
-			plant.keepWaysOpen();
-			plant.waiting.forEach(plant::place);
+			// Nobody can tell whether someone still is where a block waits for them to leave, if the game has unloaded them.
+			if (plant.chunks.stream().allMatch(plant.level::areEntitiesLoaded)) {
+				plant.keepWaysOpen();
+				plant.waiting.forEach(plant::place);
+			}
+
 			plant.upcoming.forEach(block -> plant.place(block.growth));
 			plant.tidy();
 		}
 
 		GROWING.clear();
+	}
+
+	/** Where no players are, the game does not know who else is there. A plant only grows on once someone is back. */
+	private boolean isAwake() {
+		return this.chunks.stream().allMatch(this.level::isPositionTickingWithEntitiesLoaded);
 	}
 
 	/** Returns true once the plant is complete. */
