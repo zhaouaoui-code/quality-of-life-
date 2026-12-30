@@ -43,8 +43,8 @@ public class GroundSlam extends Entity {
 	public static final float RADIUS = 5.0F;
 	/** Five hearts for everyone, no matter how far away. */
 	public static final float DAMAGE = 10.0F;
-	/** First the hammer goes up, and after this many ticks it hits the ground. */
-	public static final int WINDUP = 5;
+	/** First the hammer goes up, and after this many ticks it hits the ground. Clients show a swing about two ticks late. */
+	public static final int WINDUP = 7;
 	/** Everyone gets to know how a player swings their arm. This is how they can tell that it is a ground slam. */
 	public static final SwingAnimation SMASH = new SwingAnimation(SwingAnimationType.WHACK, 12);
 	/** How long its lightning can be seen. */

@@ -2,9 +2,11 @@ package qualityoflife.test;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.LinkedHashMap;
+import java.util.Set;
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -12,13 +14,16 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -42,6 +47,7 @@ import qualityoflife.mushroom.MushroomType;
 import qualityoflife.mushroom.Mushrooms;
 import qualityoflife.mushroom.SporeEffects;
 import qualityoflife.sapling.GrowingPlant;
+import qualityoflife.sapling.Saplinger;
 import qualityoflife.sapling.SaplingerSpawner;
 import qualityoflife.sapling.SaplingerType;
 import qualityoflife.sapling.Saplingers;
@@ -64,14 +70,24 @@ public class LagTest {
 
 	/** How long this takes once, in microseconds: the middle one of many tries. */
 	private double measure(String name, int rounds, Work work) {
+		return measure(name, rounds, () -> { }, work);
+	}
+
+	/** The preparation before each try is not counted. */
+	private double measure(String name, int rounds, Work preparation, Work work) {
 		double[] tries = new double[15];
 
 		try {
-			for (int i = 0; i < rounds * 5; i++) {
-				work.run();
+			for (int i = 0; i < 5; i++) {
+				preparation.run();
+
+				for (int round = 0; round < rounds; round++) {
+					work.run();
+				}
 			}
 
 			for (int i = 0; i < tries.length; i++) {
+				preparation.run();
 				long start = System.nanoTime();
 
 				for (int round = 0; round < rounds; round++) {
@@ -177,6 +193,8 @@ public class LagTest {
 		}
 
 		wires.remove(battery);
+		List<ChunkPos> chunks = ChunkPos.rangeClosed(ChunkPos.containing(corner), ChunkPos.containing(corner.offset(15, 0, 15))).toList();
+		chunks.forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), true));
 		wires.forEach(pos -> level.setBlockAndUpdate(pos, Lightning.COPPER_WIRE.defaultBlockState()));
 		level.setBlockAndUpdate(battery, Lightning.BATTERY.defaultBlockState().setValue(BatteryBlock.ON, true));
 		// Below the last wires.
@@ -186,7 +204,7 @@ public class LagTest {
 		boolean[] done = {false};
 		helper.onEachTick(() -> {
 			// Batteries only look around at such times, and for hammers at every fourth.
-			if (done[0] || level.getGameTime() % 40 != 10) {
+			if (done[0] || level.getGameTime() % 40 != 10 || !chunks.stream().allMatch(chunk -> level.isPositionEntityTicking(chunk.getMiddleBlockPosition(corner.getY())))) {
 				return;
 			}
 
@@ -206,6 +224,7 @@ public class LagTest {
 				LightningNetwork.finishAll();
 			});
 			clear(level, corner, 16, 2);
+			chunks.forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), false));
 			assertBelow(helper, "a battery with " + wires.size() + " wires, all 10 ticks", 20000.0);
 			assertBelow(helper, "lightning through all wires", 50000.0);
 			helper.succeed();
@@ -256,11 +275,24 @@ public class LagTest {
 		}
 
 		List<GrowingPlant.Growth> plan = SaplingerType.OAK.plan(level, spot);
-		measure("the ways out of " + plan.size() + " blocks, and their order", 1, () -> {
-			GrowingPlant.grow(level, spot, plan);
+		Runnable undo = () -> plan.forEach(growth -> level.setBlock(growth.pos(), growth.before(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS));
+		measure("starting to grow " + plan.size() + " blocks", 1, () -> {
 			GrowingPlant.finishAll();
-			plan.forEach(growth -> level.setBlock(growth.pos(), growth.before(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS));
-		});
+			undo.run();
+		}, () -> GrowingPlant.grow(level, spot, plan));
+		// Someone who stands right beside it, so that a way out has to be found.
+		Entity neighbor = spawn(level, EntityTypes.ARMOR_STAND, Vec3.atBottomCenterOf(spot.east()));
+		measure("the same with someone beside it", 1, () -> {
+			GrowingPlant.finishAll();
+			undo.run();
+		}, () -> GrowingPlant.grow(level, spot, plan));
+		neighbor.discard();
+		measure("placing all of it, usually in 70 ticks", 1, () -> {
+			GrowingPlant.finishAll();
+			undo.run();
+			GrowingPlant.grow(level, spot, plan);
+		}, GrowingPlant::finishAll);
+		undo.run();
 		measure("planning and undoing a tree of the game", 1, () -> GrowingPlant.plan(level, spot, () -> {
 			level.setBlock(spot, Blocks.OAK_LOG.defaultBlockState(), Block.UPDATE_CLIENTS);
 			return true;
@@ -330,7 +362,7 @@ public class LagTest {
 		// Far away from the others, or there would soon be saplingers in their way.
 		measure("looking for a place for a saplinger", 10, () -> {
 			SaplingerSpawner.spawnNear(level, corner.offset(0, 0, 0));
-			level.getEntitiesOfClass(qualityoflife.sapling.Saplinger.class, new net.minecraft.world.phys.AABB(corner).inflate(64.0, 300.0, 64.0),
+			level.getEntitiesOfClass(Saplinger.class, new net.minecraft.world.phys.AABB(corner).inflate(64.0, 300.0, 64.0),
 					saplinger -> saplinger.tickCount == 0).forEach(Entity::discard);
 		});
 
@@ -349,12 +381,134 @@ public class LagTest {
 		player.getInventory().clearContent();
 
 		for (MushroomType type : MushroomType.values()) {
-			measure("a burst of spores: " + type.id(), 2, () -> SporeEffects.burst(type, level, Vec3.atBottomCenterOf(corner.offset(4, 1, 4)), corner.offset(4, 1, 4), player));
+			measure("a burst of spores: " + type.id(), 1, () -> {
+				GrowingPlant.finishAll();
+				clear(level, corner.offset(-12, 1, -12), 32, 36);
+				floor(level, corner, 8, Blocks.STONE);
+			}, () -> SporeEffects.burst(type, level, Vec3.atBottomCenterOf(corner.offset(4, 1, 4)), corner.offset(4, 1, 4), player));
 		}
 
 		GrowingPlant.finishAll();
-		clear(level, corner.offset(-12, -4, -12), 32, 40);
+		clear(level, corner.offset(-12, 1, -12), 32, 36);
+		measure("red spores under a low ceiling", 1, () -> {
+			clear(level, corner, 8, 4);
+			floor(level, corner, 8, Blocks.STONE);
+			floor(level, corner.above(4), 8, Blocks.STONE);
+		}, () -> SporeEffects.burst(MushroomType.RED, level, Vec3.atBottomCenterOf(corner.offset(4, 1, 4)), corner.offset(4, 1, 4), player));
+		clear(level, corner.offset(-12, 0, -12), 32, 40);
 		player.discard();
+		assertBelow(helper, "red spores under a low ceiling", 100000.0);
 		helper.succeed();
+	}
+
+	/** A creature that can't grow, because there is a ceiling right above it. */
+	@GameTest(maxTicks = 100)
+	public void refusedPlants(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		BlockPos corner = helper.absolutePos(BlockPos.ZERO).above(ABOVE);
+		Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+		player.snapTo(Vec3.atBottomCenterOf(corner.offset(1, 1, 1)));
+
+		for (SaplingerType type : List.of(SaplingerType.DARK_OAK, SaplingerType.CRIMSON)) {
+			boolean isNether = type == SaplingerType.CRIMSON;
+			floor(level, corner, 8, isNether ? Blocks.CRIMSON_NYLIUM : Blocks.GRASS_BLOCK);
+			floor(level, corner.above(5), 8, Blocks.STONE);
+			Saplinger saplinger = spawn(level, Saplingers.TYPES.get(type), Vec3.atBottomCenterOf(corner.offset(4, 1, 4)));
+			player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(isNether ? Items.CRIMSON_FUNGUS : Items.CARROT, 64));
+			measure("a click on a " + type.id() + " saplinger without room", 1, () -> saplinger.interact(player, InteractionHand.MAIN_HAND, Vec3.ZERO));
+			helper.assertTrue(player.getMainHandItem().getCount() == 64 && saplinger.isAlive(), type + " did grow");
+			saplinger.discard();
+		}
+
+		clear(level, corner, 8, 6);
+		helper.succeed();
+	}
+
+	/** 60 in a small pen, with a player beside it. */
+	@GameTest(maxTicks = 300)
+	public void crowdedPen(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		BlockPos corner = helper.absolutePos(BlockPos.ZERO).above(ABOVE);
+		floor(level, corner, 8, Blocks.STONE);
+
+		for (int i = 0; i < 8; i++) {
+			for (BlockPos pos : List.of(corner.offset(i, 1, 0), corner.offset(i, 1, 7), corner.offset(0, 1, i), corner.offset(7, 1, i))) {
+				level.setBlockAndUpdate(pos, Blocks.STONE_BRICK_WALL.defaultBlockState());
+			}
+		}
+
+		ServerPlayer player = helper.makeMockServerPlayerInLevel();
+		player.setGameMode(GameType.SURVIVAL);
+		player.snapTo(Vec3.atBottomCenterOf(corner.offset(3, 3, 3)));
+		player.setNoGravity(true);
+		List<Entity> all = new ArrayList<>();
+
+		for (int i = 0; i < 60; i++) {
+			all.add(spawn(level, Mushrooms.MUSHLINGS.get(MushroomType.RED), Vec3.atBottomCenterOf(corner.offset(1 + i % 6, 1, 1 + i / 6 % 6))));
+		}
+
+		// Each tick only counts once, as in the game, because their goals look at the time.
+		List<Double> times = new ArrayList<>();
+		long[] start = {0};
+		helper.onEachTick(() -> {
+			start[0] = System.nanoTime();
+			all.forEach(mushling -> {
+				mushling.tickCount++;
+				mushling.tick();
+			});
+			times.add((System.nanoTime() - start[0]) / 1000.0);
+
+			if (times.size() == 200) {
+				List<Double> sorted = times.subList(100, 200).stream().sorted().toList();
+				System.out.printf("LAG %-44s %10.2f us   (from %.2f to %.2f)%n", "one tick of 60 mushlings in a pen", sorted.get(50), sorted.getFirst(), sorted.getLast());
+				all.forEach(Entity::discard);
+				player.discard();
+				clear(level, corner, 8, 3);
+				helper.succeed();
+			}
+		});
+	}
+
+	/** How often the blocks around walking gremlins change, because each change makes light on the server and new chunks on clients. */
+	@GameTest(maxTicks = 300)
+	public void lightsOfGremlins(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		BlockPos corner = helper.absolutePos(BlockPos.ZERO).above(ABOVE);
+		floor(level, corner, 8, Blocks.STONE);
+		List<Entity> all = new ArrayList<>();
+
+		for (int i = 0; i < 4; i++) {
+			all.add(spawn(level, Gremlins.TYPES.get(GremlinType.IRON), Vec3.atBottomCenterOf(corner.offset(2 + i, 1, 2 + i))));
+		}
+
+		Set<BlockPos> before = new HashSet<>();
+		int[] counts = new int[3];
+		helper.onEachTick(() -> {
+			// Four that walk in circles.
+			double angle = counts[0] * 0.05;
+
+			for (int i = 0; i < 4; i++) {
+				double turn = angle + i * Math.PI / 2;
+				all.get(i).snapTo(corner.getX() + 4.0 + Math.cos(turn) * 2.5, corner.getY() + 1.0, corner.getZ() + 4.0 + Math.sin(turn) * 2.5);
+			}
+
+			Set<BlockPos> now = new HashSet<>();
+			BlockPos.betweenClosedStream(corner.above(), corner.offset(7, 2, 7)).filter(pos -> level.getBlockState(pos).is(Gremlins.GLOW)).forEach(pos -> now.add(pos.immutable()));
+			int changes = (int) (now.stream().filter(pos -> !before.contains(pos)).count() + before.stream().filter(pos -> !now.contains(pos)).count());
+			before.clear();
+			before.addAll(now);
+
+			if (++counts[0] > 40) {
+				counts[1] += changes;
+				counts[2] += changes > 0 ? 1 : 0;
+			}
+
+			if (counts[0] == 240) {
+				System.out.printf("LAG %-44s %d changes, in %d of 200 ticks%n", "lights of 4 walking gremlins", counts[1], counts[2]);
+				all.forEach(Entity::discard);
+				clear(level, corner, 8, 3);
+				helper.succeed();
+			}
+		});
 	}
 }

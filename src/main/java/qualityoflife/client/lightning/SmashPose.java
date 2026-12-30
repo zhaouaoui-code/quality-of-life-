@@ -19,7 +19,7 @@ import qualityoflife.lightning.ThorsHammerItem;
 public final class SmashPose {
 	/** When the hammer is at the top. */
 	private static final float TOP = 3.0F;
-	/** When it hits the ground, which is when the lightning gets here. */
+	/** When it hits the ground, which is when the lightning of {@link GroundSlam#WINDUP} gets here. */
 	private static final float HIT = 4.0F;
 	/** Until then it stays on the ground. */
 	private static final float HOLD = 7.0F;

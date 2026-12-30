@@ -177,6 +177,7 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		step("being stunned on a horse", this::beStunnedOnHorse);
 		step("being stunned in the air", this::beStunnedInAir);
 		step("what being stunned looks like", this::filmBeingStunned);
+		step("mobs on an electrified floor", this::walkMobsOverFloor);
 		step("building the machine", this::buildMachine);
 		step("throwing the ball at the rod", this::throwBallAtRod);
 		step("the charged coil", this::filmCoil);
@@ -981,6 +982,37 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		for (int i = 0; i < 50; i++) {
 			context.waitTick();
 			check(onServer(level -> player().getHealth() == player().getMaxHealth() && !player().hasEffect(MobEffects.SLOWNESS)), "It hurts in creative mode");
+		}
+	}
+
+	/** Seen from the side, by day and at night: it walks on, but slowly, and gets hurt again and again. */
+	private void walkMobsOverFloor() {
+		for (boolean night : new boolean[] {false, true}) {
+			arena();
+			command("time set " + (night ? "midnight" : "noon"));
+			command("fill -3 " + (FLOOR - 1) + " 1 2 " + (FLOOR - 1) + " 6 copper_block");
+			fly(0.0, FLOOR + 2.0, -3.0, 32.0F);
+			server(level -> {
+				// Zombies burn in the sun.
+				EntityType<? extends Zombie> type = night ? EntityTypes.ZOMBIE : EntityTypes.HUSK;
+				spawn(level, type, new Vec3(-5.0, FLOOR, 3.5), -90.0F);
+				ElectrifiedFloor.power(level, List.of(new BlockPos(0, FLOOR - 1, 3)), 1000);
+			});
+			context.waitTicks(5);
+			context.getInput().pressKey(InputConstants.KEY_F1);
+			float[] health = {20.0F};
+			double[] farthest = {-5.0};
+			film(night ? "mob-on-floor-at-night" : "mob-on-floor", 160, 1, level -> {
+				Zombie zombie = zombie(level);
+				zombie.getNavigation().moveTo(5.5, FLOOR, 3.5, 1.0);
+				health[0] = Math.min(health[0], zombie.getHealth());
+				farthest[0] = Math.max(farthest[0], zombie.getX());
+				return farthest[0] > 5.0;
+			});
+			context.getInput().pressKey(InputConstants.KEY_F1);
+			System.out.println("PLAYTHROUGH measured: a mob on the floor got to x=" + farthest[0] + " and had " + health[0] + " health at worst");
+			check(health[0] < 20.0F, "The floor did not hurt the mob");
+			check(farthest[0] > 2.0, "It only got to x=" + farthest[0]);
 		}
 	}
 
