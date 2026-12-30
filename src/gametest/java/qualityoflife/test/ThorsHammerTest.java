@@ -1065,14 +1065,14 @@ public class ThorsHammerTest {
 	}
 
 	/** Whoever jumps off an edge with it isn't pulled into the depth. */
-	@GameTest
+	@GameTest(skyAccess = true)
 	public void slamDoesNotPullIntoGaps(GameTestHelper helper) {
 		ground(helper);
 		ServerPlayer player = player(helper, THROWER, hammer(2));
 		player.snapTo(helper.absoluteVec(new Vec3(1.5, 2.5, 1.5)));
 		player.setOnGround(false);
 		helper.assertTrue(GroundSlam.tryToSlam(player), "Right above the ground");
-		// As if the ground had ended there.
+		// As if the ground had ended there. Without skyAccess, there would be a roof of barriers in between.
 		player.snapTo(helper.absoluteVec(new Vec3(1.5, 10.5, 1.5)));
 		helper.startSequence().thenExecuteFor(GroundSlam.WINDUP + 1, () -> helper.assertTrue(player.getDeltaMovement().y > -1.0, "It should not pull the player down"))
 				.thenExecute(() -> helper.assertTrue(ThorsHammerItem.slamsIn(player.getMainHandItem()) == 2, "It lost some of its charge"))
@@ -1080,7 +1080,7 @@ public class ThorsHammerTest {
 	}
 
 	/** Whoever lands on the other side in time gets their slam there. */
-	@GameTest
+	@GameTest(skyAccess = true)
 	public void slamWorksAcrossGaps(GameTestHelper helper) {
 		ground(helper);
 		ServerPlayer player = player(helper, THROWER, hammer(2));
