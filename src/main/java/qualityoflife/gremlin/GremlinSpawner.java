@@ -1,7 +1,9 @@
 package qualityoflife.gremlin;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Predicate;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -11,7 +13,6 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.tags.BiomeTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
@@ -19,19 +20,30 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.phys.AABB;
 import org.jspecify.annotations.Nullable;
 
 import qualityoflife.QualityOfLife;
 
-/** Spawns gremlins in the dark places around players. Which one it is depends on how much of its ore there is at that height. */
+/**
+ * Spawns gremlins in the dark places around players. Which one it is depends on how much of its ore there is at that height,
+ * and on the place: see {@link GremlinHome}. On top of mountains and mesas they come out into the open.
+ */
 public final class GremlinSpawner {
 	public static final TagKey<Block> CAVE_GROUND = ground("cave_gremlins_spawn_on");
+	/** What the floors of the structures they love are made of. */
+	public static final TagKey<Block> STRUCTURE_GROUND = ground("structure_gremlins_spawn_on");
+	public static final TagKey<Block> TOP_GROUND = ground("surface_gremlins_spawn_on");
 	public static final TagKey<Block> GEODE_GROUND = ground("amethyst_gremlins_spawn_on");
 	public static final TagKey<Block> NETHER_GROUND = ground("nether_gremlins_spawn_on");
 
@@ -40,6 +52,9 @@ public final class GremlinSpawner {
 	private static final int MAX_NEARBY = 3;
 	/** Those around a geode don't count for the others, but there are never more than this. */
 	private static final int MAX_AROUND_GEODE = 2;
+	/** Those under the open sky don't count for the others either. They only come every third time. */
+	private static final int MAX_ON_TOP = 2;
+	private static final int ON_TOP_RARITY = 3;
 	private static final int MIN_DISTANCE = 16;
 	private static final int MAX_DISTANCE = 40;
 	private static final int MAX_HEIGHT_DIFFERENCE = 24;
@@ -47,7 +62,7 @@ public final class GremlinSpawner {
 	private static final int GEODE_DISTANCE = 32;
 	private static final int AROUND_GEODE = 9;
 	private static final int TRIES = 40;
-	/** They like it dark. Geodes and the Nether shine a bit themselves. */
+	/** They like it dark. Geodes, structures and the Nether shine a bit themselves. */
 	private static final int MAX_LIGHT = 7;
 	/** Less in caves, so they stay out of places with torches. */
 	private static final int MAX_LIGHT_IN_CAVES = 3;
@@ -67,7 +82,14 @@ public final class GremlinSpawner {
 
 			for (ServerPlayer player : level.players()) {
 				if (!player.isSpectator()) {
-					spawnNear(level, player.blockPosition());
+					if (spawnInStructure(level, player.blockPosition()) == null) {
+						spawnNear(level, player.blockPosition());
+					}
+
+					if (level.getRandom().nextInt(ON_TOP_RARITY) == 0) {
+						spawnOnTop(level, player.blockPosition());
+					}
+
 					spawnAroundGeode(level, player.blockPosition());
 				}
 			}
@@ -76,7 +98,7 @@ public final class GremlinSpawner {
 
 	/** Tries to add one gremlin in a cave around here, or anywhere in the Nether. Returns it, or null if there is no place or there are enough. */
 	public static @Nullable Gremlin spawnNear(ServerLevel level, BlockPos center) {
-		if (count(level, center, gremlin -> gremlin.ore != GremlinType.AMETHYST) >= MAX_NEARBY) {
+		if (isFull(level, center)) {
 			return null;
 		}
 
@@ -84,18 +106,126 @@ public final class GremlinSpawner {
 		boolean isNether = level.dimension() == Level.NETHER;
 
 		for (int i = 0; i < TRIES; i++) {
-			float angle = random.nextFloat() * Mth.TWO_PI;
-			int distance = random.nextIntBetweenInclusive(MIN_DISTANCE, MAX_DISTANCE);
 			int up = random.nextIntBetweenInclusive(-MAX_HEIGHT_DIFFERENCE, MAX_HEIGHT_DIFFERENCE);
-			BlockPos floor = findFloor(level, center.offset(Math.round(Mth.cos(angle) * distance), up, Math.round(Mth.sin(angle) * distance)), isNether ? MAX_LIGHT : MAX_LIGHT_IN_CAVES);
+			BlockPos floor = findFloor(level, somewhereAround(random, center).above(up), isNether ? MAX_LIGHT : MAX_LIGHT_IN_CAVES);
 
 			if (floor != null && level.getBlockState(floor.below()).is(isNether ? NETHER_GROUND : CAVE_GROUND)) {
-				GremlinType type = pick(random, floor.getY(), isNether, level.getBiome(floor).is(BiomeTags.IS_MOUNTAIN));
+				GremlinHome home = isNether ? null : GremlinHome.landscape(level, floor);
+				GremlinType type = home == null ? pick(random, floor.getY(), isNether) : home.pick(random, floor.getY());
 				return type == null ? null : spawn(level, type, floor);
 			}
 		}
 
 		return null;
+	}
+
+	/** Tries to add one gremlin inside of an ancient city, trial chambers or a mineshaft, if there is one around here. */
+	public static @Nullable Gremlin spawnInStructure(ServerLevel level, BlockPos center) {
+		if (isFull(level, center)) {
+			return null;
+		}
+
+		List<Room> rooms = findRooms(level, center);
+		RandomSource random = level.getRandom();
+
+		for (int i = 0; i < TRIES && !rooms.isEmpty(); i++) {
+			Room room = rooms.get(random.nextInt(rooms.size()));
+			BoundingBox box = room.box;
+			BlockPos floor = findFloor(level, new BlockPos(random.nextIntBetweenInclusive(box.minX(), box.maxX()),
+					random.nextIntBetweenInclusive(box.minY(), box.maxY()), random.nextIntBetweenInclusive(box.minZ(), box.maxZ())), MAX_LIGHT);
+
+			if (floor != null && box.isInside(floor) && around(center).isInside(floor) && isStructureGround(level.getBlockState(floor.below()))) {
+				GremlinType type = room.home.pick(random, floor.getY());
+				return type == null ? null : spawn(level, type, floor);
+			}
+		}
+
+		return null;
+	}
+
+	private static boolean isStructureGround(BlockState state) {
+		return state.is(STRUCTURE_GROUND) || state.is(CAVE_GROUND);
+	}
+
+	/** Tries to add a gremlin under the open sky, if there is a mountain or a mesa around here. */
+	public static @Nullable Gremlin spawnOnTop(ServerLevel level, BlockPos center) {
+		if (level.dimension() != Level.OVERWORLD || count(level, center, gremlin -> isOnTop(level, gremlin)) >= MAX_ON_TOP) {
+			return null;
+		}
+
+		RandomSource random = level.getRandom();
+
+		for (int i = 0; i < TRIES; i++) {
+			BlockPos column = somewhereAround(random, center);
+
+			if (!level.isPositionEntityTicking(column)) {
+				continue;
+			}
+
+			BlockPos top = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column);
+			BlockState there = level.getBlockState(top);
+			GremlinHome home = GremlinHome.landscape(level, top);
+
+			if (home != null && home.onTop != null && home.isHighEnough(top.getY()) && Math.abs(top.getY() - center.getY()) <= MAX_HEIGHT_DIFFERENCE
+					&& (there.isAir() || there.is(Blocks.SNOW)) && level.getBlockState(top.below()).is(TOP_GROUND)
+					&& level.getBrightness(LightLayer.BLOCK, top) <= MAX_LIGHT_IN_CAVES && isAwayFromPlayers(level, top)) {
+				return spawn(level, home.onTop, top);
+			}
+		}
+
+		return null;
+	}
+
+	private static boolean isOnTop(ServerLevel level, Gremlin gremlin) {
+		return level.getBrightness(LightLayer.SKY, gremlin.blockPosition()) > 0;
+	}
+
+	/** Whether there are enough in the dark around here. */
+	private static boolean isFull(ServerLevel level, BlockPos center) {
+		return count(level, center, gremlin -> gremlin.ore != GremlinType.AMETHYST && !isOnTop(level, gremlin)) >= MAX_NEARBY;
+	}
+
+	/** A place at the same height, neither close nor far away. */
+	private static BlockPos somewhereAround(RandomSource random, BlockPos center) {
+		float angle = random.nextFloat() * Mth.TWO_PI;
+		int distance = random.nextIntBetweenInclusive(MIN_DISTANCE, MAX_DISTANCE);
+		return center.offset(Math.round(Mth.cos(angle) * distance), 0, Math.round(Mth.sin(angle) * distance));
+	}
+
+	/** Everything that is not too far away. */
+	private static BoundingBox around(BlockPos center) {
+		return new BoundingBox(center).inflatedBy(MAX_DISTANCE, MAX_HEIGHT_DIFFERENCE, MAX_DISTANCE);
+	}
+
+	/** A part of a structure that they love. */
+	private record Room(GremlinHome home, BoundingBox box) {
+	}
+
+	/** All parts of such structures around here. */
+	private static List<Room> findRooms(ServerLevel level, BlockPos center) {
+		Set<Room> rooms = new LinkedHashSet<>();
+		BoundingBox around = around(center);
+		StructureManager structures = level.structureManager();
+
+		// Every chunk knows which structures reach into it.
+		for (int x = -MAX_DISTANCE; x <= MAX_DISTANCE; x += 16) {
+			for (int z = -MAX_DISTANCE; z <= MAX_DISTANCE; z += 16) {
+				BlockPos pos = center.offset(x, 0, z);
+
+				if (level.isPositionEntityTicking(pos)) {
+					structures.getAllStructuresAt(pos).forEach((structure, starts) -> {
+						GremlinHome home = GremlinHome.ofStructure(level.registryAccess().lookupOrThrow(Registries.STRUCTURE).wrapAsHolder(structure));
+
+						if (home != null) {
+							structures.fillStartsForStructure(structure, starts, start -> start.getPieces().stream()
+									.map(StructurePiece::getBoundingBox).filter(around::intersects).forEach(box -> rooms.add(new Room(home, box))));
+						}
+					});
+				}
+			}
+		}
+
+		return new ArrayList<>(rooms);
 	}
 
 	/** Tries to add an amethyst gremlin beside or inside a geode, if there is one around here. */
@@ -121,14 +251,13 @@ public final class GremlinSpawner {
 	}
 
 	/** One of the kinds that live here. The more of its ore there is at this height, the more likely it is. */
-	public static @Nullable GremlinType pick(RandomSource random, int y, boolean isNether, boolean isMountain) {
+	public static @Nullable GremlinType pick(RandomSource random, int y, boolean isNether) {
 		List<GremlinType> choices = new ArrayList<>();
 		int total = 0;
 
 		for (GremlinType type : GremlinType.values()) {
 			boolean livesHere = switch (type.home) {
 				case CAVES -> !isNether;
-				case MOUNTAIN_CAVES -> !isNether && isMountain;
 				case NETHER -> isNether;
 				case GEODE -> false;
 			};
@@ -176,12 +305,17 @@ public final class GremlinSpawner {
 			if (!level.isEmptyBlock(below)) {
 				boolean isGood = level.isEmptyBlock(pos.above()) && level.getBlockState(below).isFaceSturdy(level, below, Direction.UP)
 						&& level.getBrightness(LightLayer.SKY, pos) == 0 && level.getBrightness(LightLayer.BLOCK, pos) <= maxLight
-						&& level.getNearestPlayer(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, MIN_DISTANCE - 4, false) == null;
+						&& isAwayFromPlayers(level, pos);
 				return isGood ? pos.immutable() : null;
 			}
 		}
 
 		return null;
+	}
+
+	/** Nobody should see one appear in front of them. */
+	private static boolean isAwayFromPlayers(ServerLevel level, BlockPos pos) {
+		return level.getNearestPlayer(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, MIN_DISTANCE - 4, false) == null;
 	}
 
 	/** One of the budding amethysts around here, or null. Asks whole sections first, which costs almost nothing. */

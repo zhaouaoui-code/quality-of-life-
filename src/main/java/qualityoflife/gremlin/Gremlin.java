@@ -87,6 +87,12 @@ public class Gremlin extends PathfinderMob {
 		}
 	}
 
+	/** They are so light that sculk doesn't hear them. In ancient cities it would never be quiet, and the warden would hunt them. */
+	@Override
+	public boolean dampensVibrations() {
+		return true;
+	}
+
 	/** Like bats, they are gone when nobody is around, unless someone keeps them. A lead is only tied again some time after loading. */
 	@Override
 	public boolean removeWhenFarAway(double distance) {

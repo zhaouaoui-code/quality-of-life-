@@ -57,8 +57,10 @@ You can lead saplingers on a lead.
 Little gremlins made of rock walk around in dark caves, each with its own kind of ore growing on its head. Their eyes shine, and
 they **give off a tiny bit of light**, so a faint glow around a corner can be one of them. They harm nobody.
 
-- **As rare as their ore:** coal, copper, iron, gold, redstone, lapis and diamond gremlins live where you find their ore. Emerald ones
-  live only under mountains. Those deep down are made of deepslate.
+- **As rare as their ore:** coal, copper, iron, gold, redstone, lapis and diamond gremlins live where you find their ore. Those deep
+  down are made of deepslate.
+- **Everyone has a favorite place:** look for diamond gremlins in ancient cities, copper ones in trial chambers, iron ones in
+  mineshafts, gold ones in mesas and emerald ones in the caves under mountains. Coal ones also walk around on top of mountains.
 - **Amethyst gremlins** live around geodes.
 - **In the Nether** live nether gold and quartz gremlins, and very rarely one made of ancient debris.
 
@@ -138,7 +140,7 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 
 ## Changelog for 1.3.0
 
-- Added ore gremlins, twelve little creatures made of ore that live in caves, around geodes and in the Nether, glow a little and drop their ore.
+- Added ore gremlins, twelve little creatures made of ore that live in caves, around geodes and in the Nether, glow a little and drop their ore. Many have a favorite place, such as ancient cities for diamond ones.
 
 ## Changelog for 1.2.1
 

@@ -1,0 +1,31 @@
+{
+  "values": [
+    "minecraft:deepslate_tiles",
+    "minecraft:cracked_deepslate_tiles",
+    "minecraft:deepslate_bricks",
+    "minecraft:cracked_deepslate_bricks",
+    "minecraft:polished_deepslate",
+    "minecraft:chiseled_deepslate",
+    "minecraft:cobbled_deepslate",
+    "minecraft:gray_wool",
+    "minecraft:polished_basalt",
+    "minecraft:oak_planks",
+    "minecraft:dark_oak_planks",
+    "minecraft:tuff_bricks",
+    "minecraft:polished_tuff",
+    "minecraft:chiseled_tuff",
+    "minecraft:chiseled_tuff_bricks",
+    "minecraft:waxed_copper_block",
+    "minecraft:waxed_exposed_copper",
+    "minecraft:waxed_weathered_copper",
+    "minecraft:waxed_oxidized_copper",
+    "minecraft:waxed_cut_copper",
+    "minecraft:waxed_chiseled_copper",
+    "minecraft:waxed_exposed_cut_copper",
+    "minecraft:waxed_exposed_chiseled_copper",
+    "minecraft:waxed_weathered_cut_copper",
+    "minecraft:waxed_weathered_chiseled_copper",
+    "minecraft:waxed_oxidized_cut_copper",
+    "minecraft:waxed_oxidized_chiseled_copper"
+  ]
+}

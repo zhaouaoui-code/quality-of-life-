@@ -1,0 +1,16 @@
+{
+  "values": [
+    "#minecraft:base_stone_overworld",
+    "#minecraft:badlands_terracotta",
+    "minecraft:gravel",
+    "minecraft:calcite",
+    "minecraft:snow_block",
+    "minecraft:packed_ice",
+    "minecraft:grass_block",
+    "minecraft:dirt",
+    "minecraft:coarse_dirt",
+    "minecraft:podzol",
+    "minecraft:red_sand",
+    "minecraft:red_sandstone"
+  ]
+}

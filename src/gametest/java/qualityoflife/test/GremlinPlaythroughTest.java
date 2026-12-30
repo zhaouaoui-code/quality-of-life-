@@ -7,6 +7,8 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BiConsumer;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -25,6 +27,7 @@ import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -42,15 +45,19 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import qualityoflife.gremlin.Gremlin;
 import qualityoflife.gremlin.GremlinGlowBlock;
+import qualityoflife.gremlin.GremlinHome;
 import qualityoflife.gremlin.GremlinSpawner;
 import qualityoflife.gremlin.GremlinType;
 import qualityoflife.gremlin.Gremlins;
@@ -96,6 +103,8 @@ public class GremlinPlaythroughTest implements FabricClientGameTest {
 			step("light stays with them", this::watchLight);
 			step("killing one by hand", this::killByHand);
 			step("gremlins spawn in caves", this::spawnInCaves);
+			step("gremlins love structures", this::spawnInStructures);
+			step("gremlins love landscapes", this::spawnInLandscapes);
 			step("gremlins spawn by themselves", this::waitInCave);
 			step("gremlins spawn around a geode", this::spawnAroundGeode);
 			step("gremlins spawn in the nether", this::spawnInNether);
@@ -328,7 +337,8 @@ public class GremlinPlaythroughTest implements FabricClientGameTest {
 					found.count++;
 					found.kinds.merge(gremlin.ore, 1, Integer::sum);
 					check(there.getBrightness(LightLayer.SKY, pos) == 0 && !gremlin.isInWall(), gremlin.ore + " at a wrong place: " + pos);
-					check(gremlin.ore.amountAt(pos.getY()) > 0, gremlin.ore + " at the wrong height: " + pos);
+					GremlinHome home = GremlinHome.landscape(there, pos);
+					check(gremlin.ore.amountAt(pos.getY()) > 0 || home != null && home.favorite == gremlin.ore, gremlin.ore + " at the wrong height: " + pos);
 					check(gremlin.distanceTo(player()) >= 12.0F, gremlin.ore + " appeared in front of the player");
 					check(!gremlin.isDeepslate() || there.getBlockState(pos.below()).is(net.minecraft.tags.BlockTags.DEEPSLATE_ORE_REPLACEABLES), gremlin.ore + " looks wrong");
 				}
@@ -412,6 +422,144 @@ public class GremlinPlaythroughTest implements FabricClientGameTest {
 		}
 
 		check(found.values().stream().allMatch(all -> all.count > 30), "There are too few places for them");
+	}
+
+	/** Lets one appear again and again, and looks at each. */
+	private Found spawnMany(int rounds, BiFunction<ServerLevel, BlockPos, Gremlin> spawner, BiConsumer<ServerLevel, Gremlin> look) {
+		Found found = new Found();
+
+		for (int i = 0; i < rounds; i++) {
+			server(level -> {
+				near(here()).forEach(Entity::discard);
+				Gremlin gremlin = spawner.apply(here(), player().blockPosition());
+
+				if (gremlin != null) {
+					found.count++;
+					found.kinds.merge(gremlin.ore, 1, Integer::sum);
+					check(!gremlin.isInWall(), gremlin.ore + " in a wall");
+					check(gremlin.distanceTo(player()) >= 12.0F, gremlin.ore + " appeared in front of the player");
+					look.accept(here(), gremlin);
+				}
+			});
+
+			if (i % 10 == 9) {
+				context.waitTick();
+			}
+		}
+
+		return found;
+	}
+
+	/** Lets one of this kind appear and takes a picture. */
+	private void photographOne(GremlinType kind, BiFunction<ServerLevel, BlockPos, Gremlin> spawner, String name) {
+		Gremlin wild = onServer(level -> {
+			for (int i = 0; i < 400; i++) {
+				near(here()).forEach(Entity::discard);
+				Gremlin gremlin = spawner.apply(here(), player().blockPosition());
+
+				if (gremlin != null && gremlin.ore == kind) {
+					return gremlin;
+				}
+			}
+
+			return null;
+		});
+		check(wild != null, "No " + kind + " came");
+		photographWild(wild, name);
+		server(level -> near(here()).forEach(Entity::discard));
+	}
+
+	private void spawnInStructures() {
+		List<String> problems = new ArrayList<>();
+
+		for (GremlinHome home : List.of(GremlinHome.MINESHAFT, GremlinHome.TRIAL_CHAMBERS, GremlinHome.ANCIENT_CITY)) {
+			BlockPos start = onServer(level -> level.findNearestMapStructure(home.structures, new BlockPos(200, 0, 0), 200, false));
+			check(start != null, "No " + home + " found");
+			goTo(Level.OVERWORLD, start.getX(), 0, start.getZ());
+			// Three of its parts, one after another.
+			List<BlockPos> parts = onServer(level -> {
+				List<BlockPos> centers = new ArrayList<>();
+				level.structureManager().getAllStructuresAt(start).forEach((structure, starts) -> {
+					if (GremlinHome.ofStructure(level.registryAccess().lookupOrThrow(Registries.STRUCTURE).wrapAsHolder(structure)) == home) {
+						level.structureManager().fillStartsForStructure(structure, starts, one -> one.getPieces().forEach(piece -> centers.add(piece.getBoundingBox().getCenter())));
+					}
+				});
+				return centers;
+			});
+			check(!parts.isEmpty(), "No parts of " + home + " at " + start);
+			Found all = new Found();
+
+			for (int i = 0; i < 3; i++) {
+				BlockPos part = parts.get(parts.size() * (i * 2 + 1) / 6);
+				goTo(Level.OVERWORLD, part.getX() + 0.5, part.getY(), part.getZ() + 0.5);
+				long[] time = {0};
+				Found some = spawnMany(60, (level, pos) -> {
+					long before = System.nanoTime();
+					Gremlin gremlin = GremlinSpawner.spawnInStructure(level, pos);
+					time[0] += System.nanoTime() - before;
+					return gremlin;
+				}, (level, gremlin) -> {
+					check(level.structureManager().getStructureWithPieceAt(gremlin.blockPosition(), home.structures).isValid(), gremlin.ore + " is not in " + home + ": " + gremlin.blockPosition());
+					check(level.getBrightness(LightLayer.SKY, gremlin.blockPosition()) == 0, gremlin.ore + " under the sky");
+				});
+				all.count += some.count;
+				some.kinds.forEach((type, count) -> all.kinds.merge(type, count, Integer::sum));
+				System.out.println("PLAYTHROUGH measured: " + home + " " + part + " of 60 tries " + some.count + " worked, each took " + time[0] / 60000 + " microseconds: " + some.kinds);
+
+				if (some.count > 5 && i == 1 || i == 2) {
+					photographOne(home.favorite, GremlinSpawner::spawnInStructure, "home-" + home.name().toLowerCase(java.util.Locale.ROOT));
+					i = 3;
+				}
+			}
+
+			if (all.count < 30 || all.kinds.getOrDefault(home.favorite, 0) < all.count * home.share / 2) {
+				problems.add(home + " of 180 or less tries " + all.count + ": " + all.kinds);
+			}
+		}
+
+		check(problems.isEmpty(), "Too few at home: " + problems);
+	}
+
+	private void spawnInLandscapes() {
+		command("time set noon");
+		Map<GremlinHome, List<ResourceKey<Biome>>> places = Map.of(GremlinHome.MESA, List.of(Biomes.BADLANDS, Biomes.ERODED_BADLANDS), GremlinHome.MOUNTAIN, List.of(Biomes.JAGGED_PEAKS, Biomes.STONY_PEAKS, Biomes.FROZEN_PEAKS));
+
+		places.forEach((home, biomes) -> {
+			var closest = onServer(level -> level.findClosestBiome3d(biome -> biomes.stream().anyMatch(biome::is), new BlockPos(0, 100, 0), 12800, 32, 64));
+			check(closest != null, "No " + home + " found");
+			BlockPos place = closest.getFirst();
+			goTo(Level.OVERWORLD, place.getX(), 200, place.getZ());
+			int top = onServer(level -> level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, place.getX(), place.getZ()));
+			goTo(Level.OVERWORLD, place.getX(), top + 5, place.getZ());
+			Found above = spawnMany(100, GremlinSpawner::spawnOnTop, (level, gremlin) -> {
+				BlockPos pos = gremlin.blockPosition();
+				check(gremlin.ore == home.onTop && home.isHighEnough(pos.getY()) && level.canSeeSky(pos.above()), gremlin.ore + " at a wrong place on top: " + pos);
+			});
+			System.out.println("PLAYTHROUGH measured: on top of " + home + " " + place + " at " + top + " of 100 tries " + above.count + " worked: " + above.kinds);
+			check(above.count > 30, "Only " + above.count + " on top of " + home);
+			int most = onServer(level -> {
+				near(here()).forEach(Entity::discard);
+
+				for (int i = 0; i < 100; i++) {
+					GremlinSpawner.spawnOnTop(here(), player().blockPosition());
+				}
+
+				return near(here()).size();
+			});
+			check(most == 2, most + " on top at a time");
+			photographOne(home.onTop, GremlinSpawner::spawnOnTop, "home-on-top-of-" + home.name().toLowerCase(java.util.Locale.ROOT));
+			Found below = new Found();
+
+			for (int y : new int[] {40, 10, -20}) {
+				goTo(Level.OVERWORLD, place.getX(), y, place.getZ());
+				Found some = spawnMany(100);
+				below.count += some.count;
+				some.kinds.forEach((type, count) -> below.kinds.merge(type, count, Integer::sum));
+			}
+
+			System.out.println("PLAYTHROUGH measured: below " + home + " of 300 tries " + below.count + " worked: " + below.kinds);
+			check(below.count > 40 && below.kinds.getOrDefault(home.favorite, 0) > below.count * home.share / 3, "Too few at home below " + home + ": " + below.kinds);
+		});
 	}
 
 	/** Nobody helps here. The player waits in a cell of glass in a cave. */

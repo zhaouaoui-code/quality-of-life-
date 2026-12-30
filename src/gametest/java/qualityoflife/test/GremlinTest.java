@@ -5,28 +5,42 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.decoration.LeashFenceKnotEntity;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SculkSensorBlock;
+import net.minecraft.world.level.block.state.properties.SculkSensorPhase;
+import net.minecraft.world.level.gameevent.GameEvent;
+import net.minecraft.world.level.levelgen.structure.BuiltinStructures;
+import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.Vec3;
 
 import qualityoflife.gremlin.Gremlin;
 import qualityoflife.gremlin.GremlinGlowBlock;
+import qualityoflife.gremlin.GremlinHome;
 import qualityoflife.gremlin.GremlinSpawner;
 import qualityoflife.gremlin.GremlinType;
 import qualityoflife.gremlin.Gremlins;
@@ -222,12 +236,12 @@ public class GremlinTest {
 	}
 
 	/** Out of 20000 at every height. */
-	private static Map<GremlinType, Integer> pick(int y, boolean isNether, boolean isMountain) {
+	private static Map<GremlinType, Integer> pick(int y, Function<RandomSource, GremlinType> choice) {
 		Map<GremlinType, Integer> picked = new EnumMap<>(GremlinType.class);
 		RandomSource random = RandomSource.create(y);
 
 		for (int i = 0; i < 20000; i++) {
-			picked.merge(GremlinSpawner.pick(random, y, isNether, isMountain), 1, Integer::sum);
+			picked.merge(choice.apply(random), 1, Integer::sum);
 		}
 
 		return picked;
@@ -239,21 +253,80 @@ public class GremlinTest {
 		Map<GremlinType, Integer> nether = new EnumMap<>(GremlinType.class);
 
 		for (int y = -60; y <= 60; y += 8) {
-			pick(y, false, false).forEach((type, count) -> caves.merge(type, count, Integer::sum));
+			int height = y;
+			pick(y, random -> GremlinSpawner.pick(random, height, false)).forEach((type, count) -> caves.merge(type, count, Integer::sum));
 		}
 
 		for (int y = 8; y <= 120; y += 8) {
-			pick(y, true, false).forEach((type, count) -> nether.merge(type, count, Integer::sum));
+			int height = y;
+			pick(y, random -> GremlinSpawner.pick(random, height, true)).forEach((type, count) -> nether.merge(type, count, Integer::sum));
 		}
 
-		System.out.println("GREMLINS in caves " + caves + ", in the Nether " + nether + ", in mountains at 90 " + pick(90, false, true) + ", at -56 " + pick(-56, false, false));
+		System.out.println("GREMLINS in caves " + caves + ", in the Nether " + nether + ", at -56 " + pick(-56, random -> GremlinSpawner.pick(random, -56, false)));
 		helper.assertTrue(caves.keySet().equals(Set.of(GremlinType.COAL, GremlinType.COPPER, GremlinType.IRON, GremlinType.GOLD, GremlinType.REDSTONE, GremlinType.LAPIS, GremlinType.DIAMOND)), "In caves live " + caves);
 		helper.assertTrue(caves.get(GremlinType.DIAMOND) * 5 < caves.get(GremlinType.COPPER), "Diamonds are too common: " + caves);
 		helper.assertTrue(caves.get(GremlinType.GOLD) < caves.get(GremlinType.IRON), "Gold is too common: " + caves);
 		helper.assertTrue(nether.keySet().equals(Set.of(GremlinType.NETHER_GOLD, GremlinType.NETHER_QUARTZ, GremlinType.ANCIENT_DEBRIS)), "In the Nether live " + nether);
 		helper.assertTrue(nether.get(GremlinType.ANCIENT_DEBRIS) * 100 < nether.get(GremlinType.NETHER_QUARTZ), "Ancient debris is too common: " + nether);
-		helper.assertTrue(pick(90, false, true).containsKey(GremlinType.EMERALD), "No emeralds in mountains");
 		helper.succeed();
+	}
+
+	/** Everyone has a place where they are much more common than elsewhere. */
+	@GameTest
+	public void gremlinsLoveTheirHomes(GameTestHelper helper) {
+		Map<GremlinHome, Integer> heights = Map.of(GremlinHome.ANCIENT_CITY, -51, GremlinHome.TRIAL_CHAMBERS, -30, GremlinHome.MINESHAFT, 20, GremlinHome.MESA, 40, GremlinHome.MOUNTAIN, 40);
+
+		heights.forEach((home, y) -> {
+			Map<GremlinType, Integer> here = pick(y, random -> home.pick(random, y));
+			int usual = pick(y, random -> GremlinSpawner.pick(random, y, false)).getOrDefault(home.favorite, 0);
+			System.out.println("GREMLINS at home in " + home + ": " + here + ", elsewhere " + usual + " " + home.favorite);
+			helper.assertTrue(here.get(home.favorite) > usual * 2 && Math.abs(here.get(home.favorite) - usual * (1.0F - home.share) - 20000 * home.share) < 600, home + " has " + here);
+		});
+		helper.succeed();
+	}
+
+	/** These lists come from the game, and could have other names one day. */
+	@GameTest
+	public void homesAreTheRightPlaces(GameTestHelper helper) {
+		Registry<Structure> structures = helper.getLevel().registryAccess().lookupOrThrow(Registries.STRUCTURE);
+		Registry<Biome> biomes = helper.getLevel().registryAccess().lookupOrThrow(Registries.BIOME);
+
+		Map.of(BuiltinStructures.ANCIENT_CITY, GremlinHome.ANCIENT_CITY, BuiltinStructures.TRIAL_CHAMBERS, GremlinHome.TRIAL_CHAMBERS,
+				BuiltinStructures.MINESHAFT, GremlinHome.MINESHAFT, BuiltinStructures.MINESHAFT_MESA, GremlinHome.MINESHAFT)
+				.forEach((key, home) -> helper.assertTrue(GremlinHome.ofStructure(structures.getOrThrow(key)) == home, key + " is no home"));
+		helper.assertTrue(GremlinHome.ofStructure(structures.getOrThrow(BuiltinStructures.STRONGHOLD)) == null, "A stronghold is a home");
+
+		Map.of(Biomes.BADLANDS, GremlinHome.MESA, Biomes.ERODED_BADLANDS, GremlinHome.MESA, Biomes.WOODED_BADLANDS, GremlinHome.MESA, Biomes.JAGGED_PEAKS, GremlinHome.MOUNTAIN,
+				Biomes.STONY_PEAKS, GremlinHome.MOUNTAIN, Biomes.FROZEN_PEAKS, GremlinHome.MOUNTAIN, Biomes.SNOWY_SLOPES, GremlinHome.MOUNTAIN, Biomes.WINDSWEPT_HILLS, GremlinHome.MOUNTAIN)
+				.forEach((key, home) -> helper.assertTrue(GremlinHome.ofBiome(biomes.getOrThrow(key)) == home, key + " is no home"));
+
+		for (ResourceKey<Biome> key : List.of(Biomes.PLAINS, Biomes.DESERT, Biomes.FOREST, Biomes.DEEP_DARK)) {
+			helper.assertTrue(GremlinHome.ofBiome(biomes.getOrThrow(key)) == null, key + " is a home");
+		}
+
+		helper.succeed();
+	}
+
+	/** Else ancient cities would never be quiet. */
+	@GameTest(maxTicks = 60)
+	public void sculkDoesNotHearGremlins(GameTestHelper helper) {
+		floor(helper, Blocks.STONE);
+		// Wool around it, so that it doesn't hear the other tests.
+		BlockPos.betweenClosed(0, 1, 0, 7, 6, 7).forEach(pos -> {
+			if (pos.getX() % 7 == 0 || pos.getZ() % 7 == 0 || pos.getY() == 6) {
+				helper.setBlock(pos, Blocks.WOOL.pick(DyeColor.WHITE));
+			}
+		});
+		BlockPos sensor = new BlockPos(3, 2, 3);
+		helper.setBlock(sensor, Blocks.SCULK_SENSOR);
+		Gremlin gremlin = spawn(helper, GremlinType.DIAMOND, new BlockPos(3, 2, 5));
+		helper.startSequence().thenIdle(5).thenExecute(() -> gremlin.gameEvent(GameEvent.STEP)).thenExecuteFor(20, () -> {
+			helper.assertTrue(SculkSensorBlock.getPhase(helper.getBlockState(sensor)) == SculkSensorPhase.INACTIVE, "The sensor heard a gremlin");
+		}).thenExecute(() -> {
+			gremlin.discard();
+			var pig = helper.spawnWithNoFreeWill(EntityTypes.PIG, new BlockPos(3, 2, 5));
+			pig.gameEvent(GameEvent.STEP);
+		}).thenWaitUntil(() -> helper.assertTrue(SculkSensorBlock.getPhase(helper.getBlockState(sensor)) == SculkSensorPhase.ACTIVE, "The sensor hears nobody")).thenSucceed();
 	}
 
 	/** A mistake in one of these lists would leave it empty. */
@@ -261,6 +334,14 @@ public class GremlinTest {
 	public void gremlinsHaveAGround(GameTestHelper helper) {
 		for (Block block : List.of(Blocks.STONE, Blocks.DEEPSLATE, Blocks.TUFF, Blocks.GRANITE, Blocks.GRAVEL, Blocks.DRIPSTONE_BLOCK, Blocks.SCULK)) {
 			helper.assertTrue(block.defaultBlockState().is(GremlinSpawner.CAVE_GROUND), block + " in caves");
+		}
+
+		for (Block block : List.of(Blocks.DEEPSLATE_TILES, Blocks.DEEPSLATE_BRICKS, Blocks.TUFF_BRICKS, Blocks.POLISHED_TUFF, Blocks.OAK_PLANKS, Blocks.DARK_OAK_PLANKS)) {
+			helper.assertTrue(block.defaultBlockState().is(GremlinSpawner.STRUCTURE_GROUND), block + " in structures");
+		}
+
+		for (Block block : List.of(Blocks.STONE, Blocks.SNOW_BLOCK, Blocks.PACKED_ICE, Blocks.GRASS_BLOCK, Blocks.RED_SAND, Blocks.TERRACOTTA)) {
+			helper.assertTrue(block.defaultBlockState().is(GremlinSpawner.TOP_GROUND), block + " on top");
 		}
 
 		for (Block block : List.of(Blocks.AMETHYST_BLOCK, Blocks.CALCITE, Blocks.SMOOTH_BASALT, Blocks.DEEPSLATE)) {

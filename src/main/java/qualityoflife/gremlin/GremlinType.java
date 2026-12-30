@@ -13,8 +13,8 @@ public enum GremlinType {
 	GOLD(Home.CAVES, 8, 2, SoundType.STONE, 580, 540, 1060, 820, 400, 120, 0, 0, 0),
 	REDSTONE(Home.CAVES, 8, 2, SoundType.STONE, 2230, 1230, 570, 560, 470, 0, 0, 0, 0),
 	LAPIS(Home.CAVES, 8, 2, SoundType.STONE, 280, 280, 490, 720, 670, 410, 210, 110, 0),
-	/** Counted where only a part was mountains, so this is more. They are about as rare as diamond ones deep down. */
-	EMERALD(Home.MOUNTAIN_CAVES, 10, 4, SoundType.STONE, 0, 0, 0, 35, 45, 80, 90, 110, 110),
+	/** Its ore is only under mountains, and so is it. {@link GremlinHome} says how often. */
+	EMERALD(Home.CAVES, 10, 4, SoundType.STONE),
 	/** A fifth of the real amount, or almost every fourth would be one deep down. */
 	DIAMOND(Home.CAVES, 12, 4, SoundType.STONE, 200, 200, 160, 90, 20, 0, 0, 0, 0),
 	/** The only one that lives somewhere else than the others. */
@@ -26,7 +26,7 @@ public enum GremlinType {
 
 	/** Where they live. */
 	public enum Home {
-		CAVES, MOUNTAIN_CAVES, GEODE, NETHER
+		CAVES, GEODE, NETHER
 	}
 
 	private static final int LOWEST = -64;
@@ -54,7 +54,7 @@ public enum GremlinType {
 
 	/** Those from the Overworld are made of deepslate further down. */
 	public boolean canBeDeepslate() {
-		return this.home == Home.CAVES || this.home == Home.MOUNTAIN_CAVES;
+		return this.home == Home.CAVES;
 	}
 
 	/** They are as rare as their ore is at this height. */

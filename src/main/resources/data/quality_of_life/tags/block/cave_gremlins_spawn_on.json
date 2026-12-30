@@ -9,6 +9,7 @@
     "minecraft:gravel",
     "minecraft:clay",
     "minecraft:moss_block",
-    "minecraft:sculk"
+    "minecraft:sculk",
+    "#minecraft:badlands_terracotta"
   ]
 }
