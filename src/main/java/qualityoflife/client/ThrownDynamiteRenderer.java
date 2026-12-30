@@ -18,8 +18,6 @@ import qualityoflife.dynamite.ThrownDynamite;
 /** Draws a thrown stick with a burning fuse that tumbles end over end. */
 public class ThrownDynamiteRenderer extends EntityRenderer<ThrownDynamite, ThrownDynamiteRenderer.State> {
 	private static final float SIZE = 0.7F;
-	/** In degrees per tick. */
-	private static final float SPIN = 24.0F;
 
 	private final ItemModelResolver itemModels;
 
@@ -53,7 +51,7 @@ public class ThrownDynamiteRenderer extends EntityRenderer<ThrownDynamite, Throw
 		pose.pushPose();
 		pose.translate(0.0F, 0.125F, 0.0F);
 		pose.rotateDegrees(Axis.YP, state.yRot);
-		pose.rotateDegrees(Axis.XP, state.ageInTicks * SPIN);
+		pose.rotateDegrees(Axis.XP, state.ageInTicks * ThrownDynamite.SPIN);
 		pose.scale(SIZE, SIZE, SIZE);
 		state.item.submit(pose, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, state.outlineColor);
 		pose.popPose();

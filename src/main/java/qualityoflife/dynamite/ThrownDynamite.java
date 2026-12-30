@@ -2,6 +2,7 @@ package qualityoflife.dynamite;
 
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -22,6 +23,10 @@ public class ThrownDynamite extends ThrowableItemProjectile {
 	/** TNT has 4. Four of these break about as many blocks as the TNT they are made of. */
 	private static final float POWER = 2.5F;
 	private static final double WEIGHT = 0.05;
+	/** How fast it tumbles while it flies, in degrees per tick. */
+	public static final float SPIN = 24.0F;
+	/** From the middle of the tumbling stick to the end of its fuse. */
+	private static final double FUSE = 0.33;
 	/** So far from the block it hit that the block does not shield those around it. */
 	private static final double ABOVE_GROUND = 0.1;
 
@@ -66,10 +71,12 @@ public class ThrownDynamite extends ThrowableItemProjectile {
 		super.tick();
 
 		if (level().isClientSide() && !isRemoved()) {
-			level().addParticle(ParticleTypes.SMOKE, getX(), getY(0.5), getZ(), 0.0, 0.02, 0.0);
+			Vec3 tip = new Vec3(0.0, FUSE, 0.0).xRot(-this.tickCount * SPIN * Mth.DEG_TO_RAD).yRot(getYRot() * Mth.DEG_TO_RAD)
+					.add(getX(), getY(0.5), getZ());
+			level().addParticle(ParticleTypes.SMOKE, tip.x, tip.y, tip.z, 0.0, 0.02, 0.0);
 
 			if (this.tickCount % 2 == 0) {
-				level().addParticle(ParticleTypes.SMALL_FLAME, getX(), getY(0.5), getZ(), 0.0, 0.0, 0.0);
+				level().addParticle(ParticleTypes.SMALL_FLAME, tip.x, tip.y, tip.z, 0.0, 0.0, 0.0);
 			}
 		}
 	}

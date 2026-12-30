@@ -2340,6 +2340,17 @@ public class PlaythroughTest implements FabricClientGameTest {
 
 	// Dynamite
 
+	/** With more ground than the other arenas have, because it digs deep. */
+	private void deepArena(Block ground) {
+		arena(ground);
+		command("fill -15 " + (FLOOR - 9) + " -15 15 " + (FLOOR - 3) + " 15 stone");
+	}
+
+	/** Air and what lies around does not count, but the ground does. */
+	private int blocksLeft() {
+		return onServer(level -> (int) BlockPos.betweenClosedStream(-15, FLOOR - 9, -15, 15, FLOOR + 14, 15).filter(pos -> !level.getBlockState(pos).isAir()).count());
+	}
+
 	private void craftDynamite() {
 		arena(Blocks.GRASS_BLOCK);
 		command("setblock 0 " + FLOOR + " 2 crafting_table");
@@ -2391,7 +2402,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 
 	/** Close up, so that the burning fuse can be seen. */
 	private void filmDynamiteFlight() {
-		arena(Blocks.GRASS_BLOCK);
+		deepArena(Blocks.GRASS_BLOCK);
 		placePlayer(0.5, 0.0, 0.0F, -5.0F);
 		context.getInput().pressKey(InputConstants.KEY_F1);
 		server(level -> launch(level, new Vec3(3.2, FLOOR + 1.5, 2.6), new Vec3(-1.0, 0.75, 0.0), 0.36F));
@@ -2401,23 +2412,23 @@ public class PlaythroughTest implements FabricClientGameTest {
 
 	/** Flies past and tears a hole into a wall of dirt on stone. */
 	private void filmDynamiteFromSide() {
-		arena(Blocks.GRASS_BLOCK);
+		deepArena(Blocks.GRASS_BLOCK);
 		command("fill -9 " + FLOOR + " 3 -4 " + (FLOOR + 5) + " 9 dirt");
 		command("fill -9 " + FLOOR + " 3 -4 " + (FLOOR + 1) + " 9 stone");
 		fly(-0.5, FLOOR + 1.2, -4.0, 8.0F);
-		int before = onServer(level -> count(level, state -> state.is(Blocks.DIRT) || state.is(Blocks.STONE)));
+		int before = blocksLeft();
 		context.getInput().pressKey(InputConstants.KEY_F1);
 		server(level -> launch(level, new Vec3(6.5, FLOOR + 1.6, 5.5), new Vec3(-1.0, 0.25, 0.0), 1.2F));
 		film("dynamite-from-the-side", 40, 2);
 		context.getInput().pressKey(InputConstants.KEY_F1);
-		int gone = before - onServer(level -> count(level, state -> state.is(Blocks.DIRT) || state.is(Blocks.STONE)));
+		int gone = before - blocksLeft();
 		System.out.println("PLAYTHROUGH measured: one stick of dynamite broke " + gone + " blocks of a wall of dirt and stone");
 		check(gone >= 5 && gone <= 80, "It broke " + gone + " blocks");
 		check(onServer(level -> all(level, ThrownDynamite.class).isEmpty()), "It is still there");
 	}
 
 	private void throwDynamiteAtHill() {
-		arena(Blocks.GRASS_BLOCK);
+		deepArena(Blocks.GRASS_BLOCK);
 
 		for (int i = 0; i < 5; i++) {
 			command("fill -8 " + (FLOOR + i) + " " + (9 + i) + " 8 " + (FLOOR + i) + " 15 grass_block");
@@ -2427,10 +2438,10 @@ public class PlaythroughTest implements FabricClientGameTest {
 		placePlayer(0.5, 0.0, 0.0F, -2.0F);
 		hold(new ItemStack(Dynamite.DYNAMITE, 16));
 		context.waitTicks(10);
-		int before = onServer(level -> count(level, state -> !state.isAir()));
+		int before = blocksLeft();
 		context.getInput().pressKey(options -> options.keyUse);
 		film("dynamite-through-your-eyes", 45, 1);
-		int gone = before - onServer(level -> count(level, state -> !state.isAir()));
+		int gone = before - blocksLeft();
 		System.out.println("PLAYTHROUGH measured: one stick of dynamite broke " + gone + " blocks of a hill");
 		check(treatsLeft() == 15, "One should be thrown, but there are " + treatsLeft());
 		check(gone > 10, "It only broke " + gone + " blocks");
@@ -2444,7 +2455,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 
 	/** A wall of stone with ores in it. Everything that breaks drops, and the next stick leaves it alone. */
 	private void mineWithDynamite() {
-		arena(Blocks.STONE);
+		deepArena(Blocks.STONE);
 		command("fill -7 " + FLOOR + " 8 7 " + (FLOOR + 6) + " 15 stone");
 		List<Block> ores = List.of(Blocks.IRON_ORE, Blocks.COAL_ORE, Blocks.DIAMOND_ORE, Blocks.GOLD_ORE);
 
@@ -2452,17 +2463,17 @@ public class PlaythroughTest implements FabricClientGameTest {
 			command("setblock " + (i * 7 % 9 - 4) + " " + (FLOOR + i * 5 % 5) + " " + (8 + i * 3 % 5) + " " + BuiltInRegistries.BLOCK.getKey(ores.get(i % 4)));
 		}
 
-		placePlayer(0.5, -1.0, 0.0F, -3.0F);
+		placePlayer(0.5, -1.0, 0.0F, -10.0F);
 		hold(new ItemStack(Dynamite.DYNAMITE, 16));
 		context.waitTicks(10);
-		int before = onServer(level -> count(level, state -> !state.isAir()));
+		int before = blocksLeft();
 		context.getInput().holdKey(options -> options.keyUse);
 		film("dynamite-mining", 110, 1);
 		context.getInput().releaseKey(options -> options.keyUse);
 		context.waitTicks(20);
 		int thrown = 16 - treatsLeft();
-		int gone = before - onServer(level -> count(level, state -> !state.isAir()));
-		int dropped = onServer(level -> all(level, ItemEntity.class).stream().mapToInt(item -> item.getItem().getCount()).sum() + player().getInventory().countItem(Items.COBBLESTONE));
+		int gone = before - blocksLeft();
+		int dropped = onServer(level -> all(level, ItemEntity.class).stream().mapToInt(item -> item.getItem().getCount()).sum());
 		System.out.println("PLAYTHROUGH measured: " + thrown + " sticks of dynamite broke " + gone + " blocks of stone, and " + dropped + " items lie around");
 		check(thrown >= 9 && thrown <= 12, thrown + " were thrown");
 		check(gone > 3 * thrown, "They only broke " + gone + " blocks");
@@ -2471,7 +2482,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 	}
 
 	private void throwDynamiteAtMobs() {
-		arena(Blocks.GRASS_BLOCK);
+		deepArena(Blocks.GRASS_BLOCK);
 		placePlayer(0.5, -2.0, 0.0F, 0.0F);
 		server(level -> {
 			for (int i = 0; i < 3; i++) {
@@ -2493,7 +2504,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 	}
 
 	private void throwDynamiteBesideShield() {
-		arena(Blocks.GRASS_BLOCK);
+		deepArena(Blocks.GRASS_BLOCK);
 		placePlayer(0.5, -10.0, 0.0F, -10.0F);
 		hold(new ItemStack(Dynamite.DYNAMITE, 16));
 		server(level -> player().setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.SHIELD)));
@@ -2512,7 +2523,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 	}
 
 	private void throwDynamiteInOtherModes() {
-		arena(Blocks.GRASS_BLOCK);
+		deepArena(Blocks.GRASS_BLOCK);
 		placePlayer(0.5, -10.0, 0.0F, -10.0F);
 		hold(new ItemStack(Dynamite.DYNAMITE, 3));
 		context.waitTicks(10);
