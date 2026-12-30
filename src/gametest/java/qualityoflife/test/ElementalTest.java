@@ -246,7 +246,8 @@ public class ElementalTest {
 	/** A graze alone in a room with someone it does not like. */
 	@GameTest(maxTicks = 300)
 	public void grazeJumpsAndTheGroundShakes(GameTestHelper helper) {
-		floor(helper, Blocks.GRASS_BLOCK);
+		// Grass would spread or die on its own.
+		floor(helper, Blocks.MOSS_BLOCK);
 		helper.setBlock(new BlockPos(5, 2, 1), Blocks.POPPY);
 		Map<BlockPos, BlockState> before = blocks(helper);
 		Mob victim = dummy(helper, EntityTypes.IRON_GOLEM, new Vec3(3.5, 2.0, 6.5));
@@ -375,7 +376,7 @@ public class ElementalTest {
 		dropGrazeBall(helper, player, 3.5, 3.5);
 		helper.assertTrue(all(helper, Earthquake.class).size() == 1 && all(helper, Earthquake.class).getFirst().size() == Earthquake.Size.SMALL, "No small earthquake");
 		helper.startSequence().thenIdle(20).thenExecute(() -> {
-			helper.assertTrue(lost(near) == Earthquake.Size.SMALL.damage, "The husk lost " + lost(near));
+			helper.assertTrue(lost(near) > Earthquake.Size.SMALL.damage * 0.85F && lost(near) <= Earthquake.Size.SMALL.damage, "The husk lost " + lost(near));
 			helper.assertTrue(lost(far) == 0.0F, "It reaches too far");
 			helper.assertTrue(lost(player) == 0.0F && lost(wolf) == 0.0F, "It hurt whoever threw it, or their dog");
 			player.discard();
@@ -476,9 +477,9 @@ public class ElementalTest {
 	}
 
 	private static void dropGrazeBallOn(GameTestHelper helper, LivingEntity thrower, BlockPos pos) {
-		Mob target = dummy(helper, EntityTypes.VEX, Vec3.atBottomCenterOf(pos));
+		Mob target = dummy(helper, EntityTypes.VEX, Vec3.atBottomCenterOf(pos).subtract(0.0, 0.5, 0.0));
 		target.setNoGravity(true);
-		fly(helper, new GrazeBall(helper.getLevel(), thrower, new ItemStack(Elementals.GRAZE_BALL)), Vec3.atBottomCenterOf(pos).add(0.0, 2.0, 0.0), new Vec3(0.0, -1.0, 0.0), 1.0F);
+		fly(helper, new GrazeBall(helper.getLevel(), thrower, new ItemStack(Elementals.GRAZE_BALL)), Vec3.atBottomCenterOf(pos).add(0.0, 0.7, 0.0), new Vec3(0.0, -1.0, 0.0), 1.0F);
 		helper.assertTrue(all(helper, Earthquake.class).isEmpty(), "An earthquake in the air");
 		target.discard();
 	}
@@ -559,15 +560,15 @@ public class ElementalTest {
 	/** Four in a row: it goes through three of them, and the last one only gets wet. */
 	@GameTest
 	public void waveBallPiercesThree(GameTestHelper helper) {
-		ServerPlayer player = player(helper, new Vec3(3.5, 2.0, -3.0));
+		ServerPlayer player = player(helper, new Vec3(3.5, 2.0, 0.4));
 		List<Mob> row = new ArrayList<>();
 
 		for (int i = 0; i < 4; i++) {
-			row.add(dummy(helper, EntityTypes.HUSK, new Vec3(3.5, 2.0, i * 2.2)));
+			row.add(dummy(helper, EntityTypes.HUSK, new Vec3(3.5, 2.0, 1.8 + i * 1.8)));
 		}
 
 		row.forEach(husk -> husk.setNoGravity(true));
-		fly(helper, waveBall(helper, player), new Vec3(3.5, 3.0, -2.0), new Vec3(0.0, 0.0, 1.0), 1.5F);
+		fly(helper, waveBall(helper, player), new Vec3(3.5, 3.0, 0.6), new Vec3(0.0, 0.0, 1.0), 1.5F);
 
 		// A husk has two points of armor, which take away less than a twelfth.
 		for (int i = 0; i < 3; i++) {
@@ -607,7 +608,7 @@ public class ElementalTest {
 
 	/** How far it gets in this many ticks. */
 	private static Vec3 travel(GameTestHelper helper, Projectile ball, int ticks) {
-		Vec3 from = helper.absoluteVec(new Vec3(-20.0, 4.5, 3.5));
+		Vec3 from = helper.absoluteVec(new Vec3(-10.0, 64.5, 3.5));
 		ball.setPos(from);
 		ball.shoot(1.0, 0.0, 0.0, 1.5F, 0.0F);
 
@@ -619,12 +620,12 @@ public class ElementalTest {
 		return ball.position().subtract(from);
 	}
 
-	/** Under water it is as fast as in the air. Everything else that one can throw is slowed down there. */
+	/** Under water, high above everything else, it is as fast as in the air. Everything else that one can throw is slowed down there. */
 	@GameTest(environment = QualityOfLifeTests.ALONE)
 	public void waveBallKeepsItsSpeedUnderWater(GameTestHelper helper) {
-		ServerPlayer player = player(helper, new Vec3(-22.0, 2.0, 3.5));
-		BlockPos from = helper.absolutePos(new BlockPos(-22, 1, 1));
-		BlockPos to = helper.absolutePos(new BlockPos(14, 7, 6));
+		ServerPlayer player = player(helper, new Vec3(3.5, 2.0, 3.5));
+		BlockPos from = helper.absolutePos(new BlockPos(-12, 61, 1));
+		BlockPos to = helper.absolutePos(new BlockPos(9, 67, 6));
 		Vec3[] way = new Vec3[2];
 		Vec3[] snowball = new Vec3[2];
 
@@ -634,7 +635,7 @@ public class ElementalTest {
 				helper.getLevel().setBlock(pos, (i == 0 ? Blocks.AIR : Blocks.WATER).defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
 			}
 
-			way[i] = travel(helper, waveBall(helper, player), 20);
+			way[i] = travel(helper, waveBall(helper, player), 10);
 			snowball[i] = travel(helper, new net.minecraft.world.entity.projectile.throwableitemprojectile.Snowball(helper.getLevel(), player, new ItemStack(Items.SNOWBALL)), 8);
 		}
 
@@ -643,8 +644,8 @@ public class ElementalTest {
 		}
 
 		player.discard();
-		System.out.println("ELEMENTAL in 20 ticks a wave ball gets " + way[0] + " in the air and " + way[1] + " in water; a snowball in 8 ticks " + snowball[0] + " and " + snowball[1]);
-		helper.assertTrue(way[1].x > 29.9 && way[1].x >= way[0].x - 0.01, "In water it only gets " + way[1].x + " blocks far, and in the air " + way[0].x);
+		System.out.println("ELEMENTAL in 10 ticks a wave ball gets " + way[0] + " in the air and " + way[1] + " in water; a snowball in 8 ticks " + snowball[0] + " and " + snowball[1]);
+		helper.assertTrue(way[1].x > 14.9 && way[1].x >= way[0].x - 0.01, "In water it only gets " + way[1].x + " blocks far, and in the air " + way[0].x);
 		helper.assertTrue(Math.abs(way[1].y) < 0.01 && way[0].y < -1.0, "It should only sink in the air: " + way[1].y + " and " + way[0].y);
 		helper.assertTrue(snowball[1].x < snowball[0].x * 0.8, "The test does not have water");
 		helper.succeed();

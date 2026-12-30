@@ -44,7 +44,7 @@ You jump 2.1 blocks high, just enough to land on something two blocks high, whil
 
 ### Creature of the Sea
 
-Craft a **heart of the sea** with a trident, a sponge, a glow ink sac and a goldfish, in any order, to
+Craft a **heart of the sea** with a trident, a sponge, a glow ink sac and a wave rod, in any order, to
 make a Sea Stone. Craft it with a copper, iron, gold, diamond or netherite armor piece, or a turtle shell.
 
 With it on your **chestplate**, or on any **two other** pieces, you:
@@ -165,6 +165,33 @@ and run away when they are hurt. Their eyes shine in the dark, and each gives of
 - Those that come out of deepslate are made of it. Those from the Nether don't burn.
 - They are gone when you go far away, like most mobs in caves. Give one a name tag or put it on a lead to keep it.
 - The light is an invisible block, like the light block of the game. Anything can be placed into it. It follows the gremlin and disappears with it.
+
+### Grazes and waves
+
+The two missing siblings of blazes and breezes.
+
+A **graze** is a tree stump with a face, with moss and wood floating around it. It spawns in the dark on the ground of dark
+forests and pale gardens and looks like its forest: dark oak with green moss and a mushroom, or pale oak with pale moss and an
+eyeblossom. It has 30 health. It crouches, jumps about 3.5 blocks high at its enemy, and where it lands the ground jumps up in a
+ring, up to 5.5 blocks away.
+
+- Whoever stands on the ring takes 6 damage, like from the fangs of an evoker, and is thrown up. Jump over it to stay safe.
+- The ring goes up and down one block at a time. Walls and chasms stop it. No block is changed.
+- It drops 1 or 2 **graze rods**, more with Looting. One makes 4 **graze balls**.
+- A graze ball makes a small earthquake where it lands: 2.5 blocks wide, 4 damage. A few blocks of natural ground get cracks (grass
+  turns into dirt, stone into cobblestone) and some flowers and grass fall off. Everything that people build or plant stays.
+
+A **wave** is a blaze of the deep sea, with 20 health. It spawns in the dark at the bottom of deep oceans, and only attacks those
+who are in the water. It makes no sound until someone hits it. Out of the water it dries out.
+
+- It charges, and then shoots three wave balls one after the other.
+- It drops a **wave rod**, more with Looting. One makes 4 **wave balls**, or it goes into a Sea Stone.
+- A wave ball flies through up to 3 enemies. Each takes 6 damage, and each time it bursts and does 3 damage to everyone else within
+  2.5 blocks. It is just as fast under water as in the air, and does not sink there. It flies straight and follows nobody.
+
+Neither ball hurts whoever threw it, their pets or their team. Data packs can change where they live with the biome tags
+`quality_of_life:grazes_live_in`, `pale_grazes_live_in` and `waves_live_in`, the ground of grazes with the block tag
+`grazes_spawn_on`, and what graze balls shake off with `graze_balls_shake_off`.
 
 ### Obsidian Chipper and Shuriken
 

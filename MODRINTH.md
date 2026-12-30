@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Name | Armors, Mushrooms, and Conveniences |
-| Summary | Thor's Hammer, lightning power, ore gremlins, mushroom creatures, walking saplings that turn into giant trees, obsidian shuriken, dynamite and fire TNT, villagers in buckets, and armor alloys. |
+| Summary | Grazes and waves, Thor's Hammer, lightning power, ore gremlins, mushroom creatures, walking saplings that turn into giant trees, obsidian shuriken, dynamite and fire TNT, villagers in buckets, and armor alloys. |
 | Project type | Mod |
 | Loader | Fabric |
 | Game version | 26.3 |
@@ -11,8 +11,8 @@
 | Categories | Equipment, Mobs, Adventure |
 | License | MIT |
 | Icon | `src/main/resources/assets/quality_of_life/icon.png` |
-| Version | 1.5.2, release |
-| File | `build/libs/armors-mushrooms-and-conveniences-1.5.2.jar` (not the `-sources` jar) |
+| Version | 1.6.0, release |
+| File | `build/libs/armors-mushrooms-and-conveniences-1.6.0.jar` (not the `-sources` jar) |
 | Dependencies | Fabric API (required) |
 
 ## Description
@@ -66,6 +66,18 @@ they **give off a tiny bit of light**, so a faint glow around a corner can be on
   gold ones, and bastions are the best place to look for ancient debris.
 
 They drop up to 2 of their material: copper, iron and gold ones drop raw ore, and nether gold ones up to 9 gold nuggets.
+
+### Grazes and waves
+
+There is a blaze and a breeze, so here are their two missing siblings.
+
+- The **graze** lives in dark forests and pale gardens, and its wood and moss match the forest it is from. It jumps at you, and
+  where it lands **the ground shakes in a ring around it** and throws you into the air. Jump over the ring!
+- **Graze rods** make **graze balls**: throw one for a small earthquake. It barely scratches the ground and spares
+  whatever you built.
+- The **wave** lives deep in the ocean and shoots three wave balls at a time at whoever swims too close.
+- **Wave rods** make **wave balls**: they fly straight through up to three enemies, splash everyone around each of them, and are just as
+  fast under water. A wave rod is also part of the Sea Stone.
 
 ### Obsidian shuriken
 
@@ -135,7 +147,7 @@ jump onto things two blocks high.
 
 ### Creature of the Sea
 
-Craft a heart of the sea with **a trident, a sponge, a glow ink sac and a goldfish**, then craft the Sea Stone with
+Craft a heart of the sea with **a trident, a sponge, a glow ink sac and a wave rod**, then craft the Sea Stone with
 copper, iron, gold, diamond, netherite or turtle armor. On a chestplate, or any two other pieces, it
 gives you Water Breathing, lets you sink fast, walk and sprint on the sea floor like on land, and
 swim faster. Jump while sprinting to start swimming.
@@ -158,6 +170,14 @@ every armor trim works on it. Chainmail
 and leather cannot take alloys.
 
 Requires Fabric API. In multiplayer, the server and every player need the mod.
+
+## Changelog for 1.6.0
+
+- Added the graze, a mossy sibling of the blaze and the breeze that lives in dark forests and pale gardens and matches its forest. It jumps, and the ground shakes in a ring where it lands.
+- Added graze rods and graze balls, which make small earthquakes.
+- Added the wave, an underwater blaze of the deep oceans that shoots three balls at a time.
+- Added wave rods and wave balls, which pierce up to three enemies, splash everyone around them and keep their full speed under water.
+- The Sea Stone now needs a wave rod instead of a goldfish. Goldfish still boost the sea armor when you eat them.
 
 ## Changelog for 1.5.2
 
