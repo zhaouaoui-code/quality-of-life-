@@ -85,6 +85,7 @@ import net.minecraft.world.level.block.NyliumBlock;
 import net.minecraft.world.level.block.SnowLayerBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -328,6 +329,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 		step("dynamite beside a shield", this::throwDynamiteBesideShield);
 		step("dynamite in other game modes", this::throwDynamiteInOtherModes);
 		step("all kinds of tnt and dynamite", this::photographFireTnt);
+		step("explosives from close up", this::filmExplosivesCloseUp);
 		step("fire tnt", () -> filmFireTnt("fire-tnt-dynamite", Dynamite.FIRE_TNT, Blocks.FIRE));
 		step("soul fire tnt", () -> filmFireTnt("soul-fire-tnt-dynamite", Dynamite.SOUL_FIRE_TNT, Dynamite.FADING_SOUL_FIRE));
 		step("fire dynamite", () -> throwFireDynamite("fire-dynamite", Dynamite.FIRE_DYNAMITE, Blocks.FIRE));
@@ -2631,6 +2633,44 @@ public class PlaythroughTest implements FabricClientGameTest {
 		openChest("dynamite-items", "Explosives", List.of(new ItemStack(Items.TNT), new ItemStack(Dynamite.DYNAMITE, 4), new ItemStack(Items.BLAZE_POWDER, 4),
 				new ItemStack(Dynamite.FIRE_TNT), new ItemStack(Dynamite.FIRE_DYNAMITE, 4), new ItemStack(Items.SOUL_SAND, 4), new ItemStack(Dynamite.SOUL_FIRE_TNT),
 				new ItemStack(Dynamite.SOUL_FIRE_DYNAMITE, 4)));
+	}
+
+	/** The burning textures and the sticks lying on them, then both kinds lit, then all sticks tumbling in slow motion. */
+	private void filmExplosivesCloseUp() {
+		List<Item> sticks = List.of(Dynamite.DYNAMITE, Dynamite.FIRE_DYNAMITE, Dynamite.SOUL_FIRE_DYNAMITE);
+		List<Block> blocks = List.of(Blocks.TNT, Dynamite.FIRE_TNT, Dynamite.SOUL_FIRE_TNT);
+		deepArena(Blocks.GRASS_BLOCK);
+		server(level -> {
+			for (int i = 0; i < 3; i++) {
+				BlockPos pos = new BlockPos(2 - 2 * i, FLOOR, 4);
+				level.setBlockAndUpdate(pos, blocks.get(i).defaultBlockState());
+				ItemEntity stick = new ItemEntity(level, pos.getX() + 0.5, FLOOR + 1.0, pos.getZ() + 0.5, new ItemStack(sticks.get(i)), 0.0, 0.0, 0.0);
+				stick.setNeverPickUp();
+				level.addFreshEntity(stick);
+			}
+		});
+		fly(0.5, FLOOR + 0.3, 0.7, 14.0F);
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		context.waitTicks(20);
+		film("dynamite-and-tnt-close-up", 128, 1);
+		deepArena(Blocks.GRASS_BLOCK);
+		fly(0.5, FLOOR + 1.0, -2.0, 14.0F);
+		server(level -> {
+			Dynamite.FIRE_TNT.light(level, new BlockPos(2, FLOOR, 4), GameEvent.PRIME_FUSE);
+			Dynamite.SOUL_FIRE_TNT.light(level, new BlockPos(-2, FLOOR, 4), GameEvent.PRIME_FUSE);
+			all(level, PrimedTnt.class).forEach(tnt -> tnt.setFuse(60));
+		});
+		film("both-tnt-lit-dynamite", 128, 1);
+		check(fires(Blocks.FIRE) > 0 && fires(Dynamite.FADING_SOUL_FIRE) > 0, "One of the fires is missing");
+		deepArena(Blocks.GRASS_BLOCK);
+		fly(0.5, FLOOR + 0.8, 0.2, 0.0F);
+		server(level -> {
+			for (int i = 0; i < 3; i++) {
+				launch(level, new ItemStack(sticks.get(i)), new Vec3(2.1 - 1.6 * i, FLOOR + 0.6, 3.6), new Vec3(0.0, 1.0, 0.0), 0.5F);
+			}
+		});
+		film("three-dynamite-tumbling", 34, 4);
+		context.getInput().pressKey(InputConstants.KEY_F1);
 	}
 
 	private int fires(Block fire) {
