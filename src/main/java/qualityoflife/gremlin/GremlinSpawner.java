@@ -135,7 +135,7 @@ public final class GremlinSpawner {
 					random.nextIntBetweenInclusive(box.minY(), box.maxY()), random.nextIntBetweenInclusive(box.minZ(), box.maxZ())), MAX_LIGHT);
 
 			if (floor != null && box.isInside(floor) && around(center).isInside(floor) && isStructureGround(level.getBlockState(floor.below()))) {
-				GremlinType type = room.home.pick(random, floor.getY());
+				GremlinType type = room.home.pick(random, floor.getY(), GremlinHome.landscape(level, floor));
 				return type == null ? null : spawn(level, type, floor);
 			}
 		}
@@ -149,7 +149,7 @@ public final class GremlinSpawner {
 
 	/** Tries to add a gremlin under the open sky, if there is a mountain or a mesa around here. */
 	public static @Nullable Gremlin spawnOnTop(ServerLevel level, BlockPos center) {
-		if (level.dimension() != Level.OVERWORLD || count(level, center, gremlin -> isOnTop(level, gremlin)) >= MAX_ON_TOP) {
+		if (level.dimension() != Level.OVERWORLD || hasTooMany(level, center) || count(level, center, gremlin -> isOnTop(level, gremlin)) >= MAX_ON_TOP) {
 			return null;
 		}
 
@@ -180,9 +180,14 @@ public final class GremlinSpawner {
 		return level.getBrightness(LightLayer.SKY, gremlin.blockPosition()) > 0;
 	}
 
+	/** Some walk out of their cave. This keeps them from becoming more and more. */
+	private static boolean hasTooMany(ServerLevel level, BlockPos center) {
+		return count(level, center, gremlin -> gremlin.ore != GremlinType.AMETHYST) >= MAX_NEARBY + MAX_ON_TOP;
+	}
+
 	/** Whether there are enough in the dark around here. */
 	private static boolean isFull(ServerLevel level, BlockPos center) {
-		return count(level, center, gremlin -> gremlin.ore != GremlinType.AMETHYST && !isOnTop(level, gremlin)) >= MAX_NEARBY;
+		return hasTooMany(level, center) || count(level, center, gremlin -> gremlin.ore != GremlinType.AMETHYST && !isOnTop(level, gremlin)) >= MAX_NEARBY;
 	}
 
 	/** A place at the same height, neither close nor far away. */

@@ -431,7 +431,10 @@ public class GremlinPlaythroughTest implements FabricClientGameTest {
 		for (int i = 0; i < rounds; i++) {
 			server(level -> {
 				near(here()).forEach(Entity::discard);
+				// They don't care about spectators.
+				player().setGameMode(GameType.CREATIVE);
 				Gremlin gremlin = spawner.apply(here(), player().blockPosition());
+				player().setGameMode(GameType.SPECTATOR);
 
 				if (gremlin != null) {
 					found.count++;
@@ -493,18 +496,26 @@ public class GremlinPlaythroughTest implements FabricClientGameTest {
 				BlockPos part = parts.get(parts.size() * (i * 2 + 1) / 6);
 				goTo(Level.OVERWORLD, part.getX() + 0.5, part.getY(), part.getZ() + 0.5);
 				long[] time = {0};
+				Found inside = new Found();
 				Found some = spawnMany(60, (level, pos) -> {
 					long before = System.nanoTime();
 					Gremlin gremlin = GremlinSpawner.spawnInStructure(level, pos);
 					time[0] += System.nanoTime() - before;
 					return gremlin;
 				}, (level, gremlin) -> {
-					check(level.structureManager().getStructureWithPieceAt(gremlin.blockPosition(), home.structures).isValid(), gremlin.ore + " is not in " + home + ": " + gremlin.blockPosition());
+					// There may be a mineshaft right beside an ancient city.
+					check(level.structureManager().getStructureWithPieceAt(gremlin.blockPosition(), structure -> GremlinHome.ofStructure(structure) != null).isValid(), gremlin.ore + " is nowhere at home: " + gremlin.blockPosition());
+
+					if (level.structureManager().getStructureWithPieceAt(gremlin.blockPosition(), home.structures).isValid()) {
+						inside.count++;
+						inside.kinds.merge(gremlin.ore, 1, Integer::sum);
+					}
+
 					check(level.getBrightness(LightLayer.SKY, gremlin.blockPosition()) == 0, gremlin.ore + " under the sky");
 				});
-				all.count += some.count;
-				some.kinds.forEach((type, count) -> all.kinds.merge(type, count, Integer::sum));
-				System.out.println("PLAYTHROUGH measured: " + home + " " + part + " of 60 tries " + some.count + " worked, each took " + time[0] / 60000 + " microseconds: " + some.kinds);
+				all.count += inside.count;
+				inside.kinds.forEach((type, count) -> all.kinds.merge(type, count, Integer::sum));
+				System.out.println("PLAYTHROUGH measured: " + home + " " + part + " of 60 tries " + some.count + " worked, " + inside.count + " inside, each took " + time[0] / 60000 + " microseconds: " + inside.kinds);
 
 				if (some.count > 5 && i == 1 || i == 2) {
 					photographOne(home.favorite, GremlinSpawner::spawnInStructure, "home-" + home.name().toLowerCase(java.util.Locale.ROOT));
@@ -533,7 +544,7 @@ public class GremlinPlaythroughTest implements FabricClientGameTest {
 			goTo(Level.OVERWORLD, place.getX(), top + 5, place.getZ());
 			Found above = spawnMany(100, GremlinSpawner::spawnOnTop, (level, gremlin) -> {
 				BlockPos pos = gremlin.blockPosition();
-				check(gremlin.ore == home.onTop && home.isHighEnough(pos.getY()) && level.canSeeSky(pos.above()), gremlin.ore + " at a wrong place on top: " + pos);
+				check(gremlin.ore == home.onTop && home.isHighEnough(pos.getY()) && level.getBrightness(LightLayer.SKY, pos) > 0, gremlin.ore + " at a wrong place on top: " + pos);
 			});
 			System.out.println("PLAYTHROUGH measured: on top of " + home + " " + place + " at " + top + " of 100 tries " + above.count + " worked: " + above.kinds);
 			check(above.count > 30, "Only " + above.count + " on top of " + home);
@@ -552,12 +563,16 @@ public class GremlinPlaythroughTest implements FabricClientGameTest {
 
 			for (int y : new int[] {40, 10, -20}) {
 				goTo(Level.OVERWORLD, place.getX(), y, place.getZ());
-				Found some = spawnMany(100);
-				below.count += some.count;
-				some.kinds.forEach((type, count) -> below.kinds.merge(type, count, Integer::sum));
+				spawnMany(100, GremlinSpawner::spawnNear, (level, gremlin) -> {
+					// The place is at the edge.
+					if (GremlinHome.landscape(level, gremlin.blockPosition()) == home) {
+						below.count++;
+						below.kinds.merge(gremlin.ore, 1, Integer::sum);
+					}
+				});
 			}
 
-			System.out.println("PLAYTHROUGH measured: below " + home + " of 300 tries " + below.count + " worked: " + below.kinds);
+			System.out.println("PLAYTHROUGH measured: below " + home + " of 300 tries " + below.count + " worked and were below it: " + below.kinds);
 			check(below.count > 40 && below.kinds.getOrDefault(home.favorite, 0) > below.count * home.share / 3, "Too few at home below " + home + ": " + below.kinds);
 		});
 	}

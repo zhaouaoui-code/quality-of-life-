@@ -21,6 +21,7 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.decoration.LeashFenceKnotEntity;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.warden.Warden;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
@@ -282,6 +283,9 @@ public class GremlinTest {
 			System.out.println("GREMLINS at home in " + home + ": " + here + ", elsewhere " + usual + " " + home.favorite);
 			helper.assertTrue(here.get(home.favorite) > usual * 2 && Math.abs(here.get(home.favorite) - usual * (1.0F - home.share) - 20000 * home.share) < 600, home + " has " + here);
 		});
+		// A mineshaft under a mountain has both.
+		Map<GremlinType, Integer> both = pick(40, random -> GremlinHome.MINESHAFT.pick(random, 40, GremlinHome.MOUNTAIN));
+		helper.assertTrue(both.get(GremlinType.IRON) > 13500 && Math.abs(both.get(GremlinType.EMERALD) - 1200) < 250, "In a mineshaft under a mountain live " + both);
 		helper.succeed();
 	}
 
@@ -297,13 +301,24 @@ public class GremlinTest {
 		helper.assertTrue(GremlinHome.ofStructure(structures.getOrThrow(BuiltinStructures.STRONGHOLD)) == null, "A stronghold is a home");
 
 		Map.of(Biomes.BADLANDS, GremlinHome.MESA, Biomes.ERODED_BADLANDS, GremlinHome.MESA, Biomes.WOODED_BADLANDS, GremlinHome.MESA, Biomes.JAGGED_PEAKS, GremlinHome.MOUNTAIN,
-				Biomes.STONY_PEAKS, GremlinHome.MOUNTAIN, Biomes.FROZEN_PEAKS, GremlinHome.MOUNTAIN, Biomes.SNOWY_SLOPES, GremlinHome.MOUNTAIN, Biomes.WINDSWEPT_HILLS, GremlinHome.MOUNTAIN)
+				Biomes.STONY_PEAKS, GremlinHome.MOUNTAIN, Biomes.FROZEN_PEAKS, GremlinHome.MOUNTAIN, Biomes.SNOWY_SLOPES, GremlinHome.MOUNTAIN, Biomes.WINDSWEPT_HILLS, GremlinHome.MOUNTAIN, Biomes.GROVE, GremlinHome.MOUNTAIN)
 				.forEach((key, home) -> helper.assertTrue(GremlinHome.ofBiome(biomes.getOrThrow(key)) == home, key + " is no home"));
 
 		for (ResourceKey<Biome> key : List.of(Biomes.PLAINS, Biomes.DESERT, Biomes.FOREST, Biomes.DEEP_DARK)) {
 			helper.assertTrue(GremlinHome.ofBiome(biomes.getOrThrow(key)) == null, key + " is a home");
 		}
 
+		helper.succeed();
+	}
+
+	/** Else it would hunt them all the time and never leave. */
+	@GameTest
+	public void wardenLeavesGremlinsAlone(GameTestHelper helper) {
+		floor(helper, Blocks.STONE);
+		Warden warden = helper.spawnWithNoFreeWill(EntityTypes.WARDEN, new BlockPos(2, 2, 2));
+		helper.assertTrue(!warden.canTargetEntity(spawn(helper, GremlinType.DIAMOND, new BlockPos(5, 2, 5))), "The warden hunts a gremlin");
+		helper.assertTrue(warden.canTargetEntity(helper.spawnWithNoFreeWill(EntityTypes.PIG, new BlockPos(5, 2, 2))), "The warden hunts nobody");
+		warden.discard();
 		helper.succeed();
 	}
 

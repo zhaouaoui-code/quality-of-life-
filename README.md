@@ -154,7 +154,7 @@ and run away when they are hurt. Their eyes shine in the dark, and each gives of
   | Caves under mountains | Emerald | 1 of 5 |
 
 - On top of mountains, from a height of 100 up, only coal gremlins walk around, and on mesas only gold ones, by day and by night.
-- Sculk sensors and the warden don't hear them.
+- Sculk sensors don't hear them unless one steps right onto a sensor, and the warden leaves them alone.
 - Up to 3 live in the dark around you, plus 2 at a geode and 2 under the open sky. Those you keep don't count. A new one may appear
   every 40 seconds, on natural ground or the floors of those structures. On top of mountains and mesas it takes about 2 minutes.
 - Data packs can change the ground with the block tags `quality_of_life:cave_gremlins_spawn_on`, `structure_gremlins_spawn_on`,

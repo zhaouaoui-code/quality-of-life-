@@ -77,6 +77,15 @@ public enum GremlinHome {
 
 	/** One of the kinds that live in the dark here. */
 	public @Nullable GremlinType pick(RandomSource random, int y) {
-		return random.nextFloat() < this.share ? this.favorite : GremlinSpawner.pick(random, y, false);
+		return pick(random, y, null);
+	}
+
+	/** One of the kinds that live in the dark here, in a structure below such a landscape. */
+	public @Nullable GremlinType pick(RandomSource random, int y, @Nullable GremlinHome landscape) {
+		if (random.nextFloat() < this.share) {
+			return this.favorite;
+		}
+
+		return landscape == null ? GremlinSpawner.pick(random, y, false) : landscape.pick(random, y);
 	}
 }

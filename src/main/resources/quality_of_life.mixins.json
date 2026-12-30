@@ -14,7 +14,8 @@
 		"PlayerMixin",
 		"ServerPlayerMixin",
 		"ShockedEntityMixin",
-		"SmithingTransformRecipeMixin"
+		"SmithingTransformRecipeMixin",
+		"WardenMixin"
 	],
 	"client": [
 		"client.AbstractClientPlayerMixin",
