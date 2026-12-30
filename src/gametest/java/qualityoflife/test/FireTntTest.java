@@ -159,6 +159,37 @@ public class FireTntTest {
 		helper.succeed();
 	}
 
+	/** Water makes them harmless, also when it is so shallow that the flames could jump out. */
+	@GameTest
+	public void waterKeepsTheFireIn(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		room(helper);
+		BlockPos.betweenClosed(1, 1, 1, 6, 1, 6).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.STONE));
+		helper.setBlock(PLACE, Blocks.WATER);
+
+		for (int i = 0; i < 5; i++) {
+			Dynamite.FIRE_TNT.light(level, helper.absolutePos(PLACE), GameEvent.PRIME_FUSE);
+			PrimedTnt lit = all(helper, PrimedTnt.class).getFirst();
+			lit.setFuse(1);
+			lit.tick();
+			Vec3 start = helper.absoluteVec(new Vec3(3.5, 4.0, 3.5));
+			ThrownDynamite dynamite = new ThrownDynamite(level, start.x, start.y, start.z, new ItemStack(Dynamite.SOUL_FIRE_DYNAMITE));
+			dynamite.shoot(0.0, -1.0, 0.0, 0.8F, 0.0F);
+			level.addFreshEntity(dynamite);
+
+			for (int tick = 0; tick < 100 && !dynamite.isRemoved(); tick++) {
+				dynamite.tick();
+			}
+
+			helper.assertTrue(lit.isRemoved() && dynamite.isRemoved(), "They did not explode");
+			helper.assertTrue(count(helper, Blocks.STONE) == 35, "They broke something from the water");
+			helper.assertTrue(count(helper, Blocks.FIRE) + count(helper, Dynamite.FADING_SOUL_FIRE) == 0, "The fire jumped out of the water");
+		}
+
+		room(helper);
+		helper.succeed();
+	}
+
 	/** Redstone, flint and steel, burning arrows, other explosions and fire light it, and it stays what it is. */
 	@GameTest
 	public void lightsLikeTnt(GameTestHelper helper) {

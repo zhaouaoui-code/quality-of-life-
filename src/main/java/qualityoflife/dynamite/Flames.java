@@ -36,9 +36,12 @@ public enum Flames {
 		this.particle = particle;
 	}
 
-	/** After the explosion, so that they also burn in the crater. The patches lie in all directions, with gaps between them. */
+	/**
+	 * After the explosion, so that they also burn in the crater. The patches lie in all directions, with gaps between them.
+	 * Water stops the flames as it stops the blast.
+	 */
 	public void scatter(ServerLevel level, Vec3 center, double reach, int patches, @Nullable Entity owner) {
-		if (this == NONE) {
+		if (this == NONE || !level.getFluidState(BlockPos.containing(center)).isEmpty()) {
 			return;
 		}
 

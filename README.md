@@ -184,12 +184,12 @@ and run away when they are hurt. Their eyes shine in the dark, and each gives of
   and more of softer blocks. Everything it breaks drops, and items that already lie around survive it.
 - A direct hit takes up to 9 hearts without armor on Normal. That includes whoever threw it.
 - **Fire TNT** is 1 TNT with 4 blaze powder around it, and **Soul Fire TNT** is 1 TNT with 4 soul sand around it. The normal recipe for TNT with 4 blaze powder
-  or soul sand instead of the sand works too. They work like TNT in every way, and leave patches of fire up to 6 blocks around.
+  or soul sand instead of the sand works too. They are lit like TNT and explode like it, and leave patches of fire up to 7 blocks around.
 - 1 of them makes **4 sticks of Fire Dynamite** or **Soul Fire Dynamite**, which leave a few smaller patches.
 - The fire is normal fire: it goes out on stone and dirt, but spreads to wood, leaves and other things that burn. It also burns items that lie in it.
   Soul fire hurts twice as much, does not spread, and goes out after 15 to 25 seconds, on any ground.
 - On servers, players can't blow up or burn with thrown sticks what they are not allowed to break, such as the protected spawn. TNT and dispensers are not checked, like in the normal game.
-- All of them follow the rules for TNT: under water they break nothing, and if the game rule `tnt_explodes` is off, they can't be lit or thrown. Nobody can throw dynamite in adventure mode.
+- All of them follow the rules for TNT: in water they break and burn nothing, and if the game rule `tnt_explodes` is off, they can't be lit or thrown. Nobody can throw dynamite in adventure mode.
 
 ### Lightning
 
