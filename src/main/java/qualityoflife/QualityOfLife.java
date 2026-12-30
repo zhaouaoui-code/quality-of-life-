@@ -15,6 +15,7 @@ public final class QualityOfLife implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		qualityoflife.measure.OreCount.initialize();
 		Lightning.initialize();
 		Metallurgy.initialize();
 		Mushrooms.initialize();
