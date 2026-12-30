@@ -8,6 +8,7 @@
 		"fabric-gametest": [
 			"qualityoflife.test.GremlinTest",
 			"qualityoflife.test.HoglinRepellentTest",
+			"qualityoflife.test.LagTest",
 			"qualityoflife.test.LightningTest",
 			"qualityoflife.test.MetallurgyTest",
 			"qualityoflife.test.MushroomTest",
