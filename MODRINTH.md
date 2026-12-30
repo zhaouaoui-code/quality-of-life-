@@ -79,7 +79,7 @@ They drop up to 2 of their material: copper, iron and gold ones drop raw ore, an
 
 - Craft 1 TNT into **4 sticks of Dynamite**. Right-click throws one, twice a second, and it explodes where it lands. Dispensers can throw it too.
 - The blast is small, good for mining: about 4 or 5 blocks of stone per stick, and more of softer blocks. Everything it breaks drops, and items that already lie around survive.
-- **Fire TNT** (1 TNT with 4 blaze powder around it) and **Soul Fire TNT** (1 TNT with 4 soul sand around it) leave patches of fire around the crater.
+- **Fire TNT** (1 TNT with 4 blaze powder around it) and **Soul Fire TNT** (1 Fire TNT with 4 soul sand around it) leave patches of fire around the crater.
 - Craft 1 of them into **4 sticks of Fire Dynamite** or **Soul Fire Dynamite**, which leave smaller patches.
 - Careful: the fire spreads to wood and leaves, and burns items that lie in it. The soul fire hurts more, but does not spread and goes out by itself.
 
@@ -162,12 +162,12 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 ## Changelog for 1.5.1
 
 - Fixed: Fire TNT and Fire Dynamite that explode in shallow water no longer set the ground beside the water on fire.
-- Changed: Fire TNT and Soul Fire TNT are only crafted from TNT, and no longer straight from gunpowder.
+- Changed: Fire TNT is only crafted from TNT, and Soul Fire TNT only from Fire TNT. Neither is made straight from gunpowder any more.
 
 ## Changelog for 1.5.0
 
 - New: Dynamite. Craft 1 TNT into 4 sticks and throw them. They explode where they land and break blocks.
-- New: Fire TNT and Soul Fire TNT, crafted with 4 blaze powder or 4 soul sand. They leave patches of fire behind.
+- New: Fire TNT, crafted from TNT with 4 blaze powder, and Soul Fire TNT, crafted from Fire TNT with 4 soul sand. They leave patches of fire behind.
 - New: Fire Dynamite and Soul Fire Dynamite, 4 sticks from 1 of these.
 
 ## Changelog for 1.4.3

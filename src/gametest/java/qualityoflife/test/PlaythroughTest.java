@@ -2368,7 +2368,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 		Item soul = Items.SOUL_SAND;
 		craft("crafting-dynamite", Dynamite.DYNAMITE, 4, none, none, none, none, Items.TNT);
 		craft("crafting-fire-tnt", Dynamite.FIRE_TNT.asItem(), 1, none, blaze, none, blaze, Items.TNT, blaze, none, blaze);
-		craft("crafting-soul-fire-tnt", Dynamite.SOUL_FIRE_TNT.asItem(), 1, none, soul, none, soul, Items.TNT, soul, none, soul);
+		craft("crafting-soul-fire-tnt", Dynamite.SOUL_FIRE_TNT.asItem(), 1, none, soul, none, soul, Dynamite.FIRE_TNT.asItem(), soul, none, soul);
 		craft("crafting-fire-dynamite", Dynamite.FIRE_DYNAMITE, 4, none, none, none, none, Dynamite.FIRE_TNT.asItem());
 		craft("crafting-soul-fire-dynamite", Dynamite.SOUL_FIRE_DYNAMITE, 4, none, none, none, none, Dynamite.SOUL_FIRE_TNT.asItem());
 	}

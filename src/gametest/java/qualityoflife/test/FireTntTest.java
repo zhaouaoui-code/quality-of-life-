@@ -80,14 +80,18 @@ public class FireTntTest {
 		for (FireTntBlock kind : FIRES.keySet()) {
 			boolean soul = kind == Dynamite.SOUL_FIRE_TNT;
 			Item four = soul ? Items.SOUL_SAND : Items.BLAZE_POWDER;
-			ItemStack around = craft(helper, 3, none, four, none, four, tnt, four, none, four, none);
-			helper.assertTrue(around.is(kind.asItem()) && around.getCount() == 1, "Four " + four + " around tnt make " + around);
+			// One is made from the other.
+			Item inside = soul ? Dynamite.FIRE_TNT.asItem() : tnt;
+			ItemStack around = craft(helper, 3, none, four, none, four, inside, four, none, four, none);
+			helper.assertTrue(around.is(kind.asItem()) && around.getCount() == 1, "Four " + four + " around " + inside + " make " + around);
 			ItemStack mixed = craft(helper, 3, powder, four, powder, four, powder, four, powder, four, powder);
 			helper.assertTrue(mixed.isEmpty(), "It takes real TNT, but four " + four + " and gunpowder make " + mixed);
 			ItemStack sticks = craft(helper, 1, kind.asItem());
 			helper.assertTrue(sticks.is(soul ? Dynamite.SOUL_FIRE_DYNAMITE : Dynamite.FIRE_DYNAMITE) && sticks.getCount() == 4, kind + " makes " + sticks);
 		}
 
+		ItemStack skipped = craft(helper, 3, none, Items.SOUL_SAND, none, Items.SOUL_SAND, tnt, Items.SOUL_SAND, none, Items.SOUL_SAND, none);
+		helper.assertTrue(skipped.isEmpty(), "Soul fire TNT takes fire TNT, but normal TNT makes " + skipped);
 		helper.assertTrue(craft(helper, 3, powder, Items.SAND, powder, Items.SAND, powder, Items.SAND, powder, Items.SAND, powder).is(tnt), "Normal tnt can't be made any more");
 		helper.succeed();
 	}

@@ -3,7 +3,7 @@
   "category": "redstone",
   "key": {
     "#": "minecraft:soul_sand",
-    "T": "minecraft:tnt"
+    "T": "quality_of_life:fire_tnt"
   },
   "pattern": [
     " # ",
