@@ -36,7 +36,7 @@ jobs:
 
   client:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -52,7 +52,7 @@ jobs:
           java-version: '25'
           distribution: 'microsoft'
       - name: install display tools
-        timeout-minutes: 3
+        timeout-minutes: 10
         run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers xvfb imagemagick
       - name: play through the features
         run: chmod +x ./gradlew && ./gradlew runProductionClientGameTest
