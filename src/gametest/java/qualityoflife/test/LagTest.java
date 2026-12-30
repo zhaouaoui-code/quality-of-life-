@@ -421,89 +421,49 @@ public class LagTest {
 		helper.succeed();
 	}
 
-	@GameTest(maxTicks = 500)
+	/** 60 in a small pen, with a player beside it. */
+	@GameTest(maxTicks = 300)
 	public void crowdedPen(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
-		List<List<Entity>> pens = new ArrayList<>();
-		List<Double> old = new ArrayList<>();
-		List<Double> fresh = new ArrayList<>();
+		BlockPos corner = helper.absolutePos(BlockPos.ZERO).above(ABOVE);
+		floor(level, corner, 8, Blocks.STONE);
 
-		for (int pen = 0; pen < 2; pen++) {
-			BlockPos corner = helper.absolutePos(BlockPos.ZERO).above(ABOVE + pen * 30);
-			floor(level, corner, 8, Blocks.STONE);
-
-			for (int i = 0; i < 8; i++) {
-				for (BlockPos pos : List.of(corner.offset(i, 1, 0), corner.offset(i, 1, 7), corner.offset(0, 1, i), corner.offset(7, 1, i))) {
-					level.setBlockAndUpdate(pos, Blocks.STONE_BRICK_WALL.defaultBlockState());
-				}
+		for (int i = 0; i < 8; i++) {
+			for (BlockPos pos : List.of(corner.offset(i, 1, 0), corner.offset(i, 1, 7), corner.offset(0, 1, i), corner.offset(7, 1, i))) {
+				level.setBlockAndUpdate(pos, Blocks.STONE_BRICK_WALL.defaultBlockState());
 			}
-
-			ServerPlayer player = helper.makeMockServerPlayerInLevel();
-			player.setGameMode(GameType.SURVIVAL);
-			player.setNoGravity(true);
-			player.snapTo(Vec3.atBottomCenterOf(corner.offset(-2, 1, 3)));
-			List<Entity> all = new ArrayList<>();
-
-			for (int i = 0; i < 60; i++) {
-				all.add(spawn(level, Mushrooms.MUSHLINGS.get(MushroomType.RED), Vec3.atBottomCenterOf(corner.offset(1 + i % 6, 1, 1 + i / 6 % 6))));
-			}
-
-			pens.add(all);
 		}
 
-		int[] paths = new int[2];
-		net.minecraft.world.level.pathfinder.Path[][] last = new net.minecraft.world.level.pathfinder.Path[2][60];
+		ServerPlayer player = helper.makeMockServerPlayerInLevel();
+		player.setGameMode(GameType.SURVIVAL);
+		player.snapTo(Vec3.atBottomCenterOf(corner.offset(3, 3, 3)));
+		player.setNoGravity(true);
+		List<Entity> all = new ArrayList<>();
+
+		for (int i = 0; i < 60; i++) {
+			all.add(spawn(level, Mushrooms.MUSHLINGS.get(MushroomType.RED), Vec3.atBottomCenterOf(corner.offset(1 + i % 6, 1, 1 + i / 6 % 6))));
+		}
+
+		// Each tick only counts once, as in the game, because their goals look at the time.
+		List<Double> times = new ArrayList<>();
+		long[] start = {0};
 		helper.onEachTick(() -> {
-			for (int pen = 0; pen < 2; pen++) {
-				List<Entity> all = pens.get(pen);
+			start[0] = System.nanoTime();
+			all.forEach(mushling -> {
+				mushling.tickCount++;
+				mushling.tick();
+			});
+			times.add((System.nanoTime() - start[0]) / 1000.0);
 
-				if (pen == 0) {
-					all.forEach(LagTest::forgetRest);
-				}
-
-				long start = System.nanoTime();
-
-				for (Entity mushling : all) {
-					mushling.tickCount++;
-					mushling.tick();
-				}
-
-				(pen == 0 ? old : fresh).add((System.nanoTime() - start) / 1000.0);
-
-				for (int i = 0; i < 60; i++) {
-					var path = ((net.minecraft.world.entity.Mob) all.get(i)).getNavigation().getPath();
-					paths[pen] += path != null && path != last[pen][i] ? 1 : 0;
-					last[pen][i] = path;
-				}
-			}
-
-			if (old.size() == 400) {
-				for (int pen = 0; pen < 2; pen++) {
-					List<Double> times = (pen == 0 ? old : fresh).subList(100, 400);
-					System.out.printf("LAG pen %s: %.1f us on average, %d new paths in 400 ticks%n", pen == 0 ? "before" : "after", times.stream().mapToDouble(time -> time).average().orElse(0), paths[pen]);
-					pens.get(pen).forEach(Entity::discard);
-				}
-
+			if (times.size() == 200) {
+				List<Double> sorted = times.subList(100, 200).stream().sorted().toList();
+				System.out.printf("LAG %-44s %10.2f us   (from %.2f to %.2f)%n", "one tick of 60 mushlings in a pen", sorted.get(50), sorted.getFirst(), sorted.getLast());
+				all.forEach(Entity::discard);
+				player.discard();
+				clear(level, corner, 8, 3);
 				helper.succeed();
 			}
 		});
-	}
-
-	private static void forgetRest(Entity mushling) {
-		try {
-			var selector = net.minecraft.world.entity.Mob.class.getDeclaredField("goalSelector");
-			selector.setAccessible(true);
-
-			for (var wrapped : ((net.minecraft.world.entity.ai.goal.GoalSelector) selector.get(mushling)).getAvailableGoals()) {
-				if (wrapped.getGoal().getClass().getSimpleName().equals("FleePlayersGoal")) {
-					var rest = wrapped.getGoal().getClass().getDeclaredField("restUntil");
-					rest.setAccessible(true);
-					rest.setInt(wrapped.getGoal(), 0);
-				}
-			}
-		} catch (ReflectiveOperationException e) {
-			throw new IllegalStateException(e);
-		}
 	}
 
 	/** How often the blocks around walking gremlins change, because each change makes light on the server and new chunks on clients. */

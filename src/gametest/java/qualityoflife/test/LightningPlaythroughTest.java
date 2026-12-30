@@ -991,7 +991,7 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 			arena();
 			command("time set " + (night ? "midnight" : "noon"));
 			command("fill -3 " + (FLOOR - 1) + " 1 2 " + (FLOOR - 1) + " 6 copper_block");
-			fly(0.0, FLOOR + 2.0, -3.0, 32.0F);
+			fly(0.0, FLOOR + 1.2, -1.6, 25.0F);
 			server(level -> {
 				// Zombies burn in the sun.
 				EntityType<? extends Zombie> type = night ? EntityTypes.ZOMBIE : EntityTypes.HUSK;

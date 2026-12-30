@@ -25,6 +25,7 @@ import net.minecraft.world.entity.monster.warden.Warden;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
@@ -341,6 +342,11 @@ public class GremlinTest {
 		});
 		BlockPos sensor = new BlockPos(3, 2, 3);
 		helper.setBlock(sensor, Blocks.SCULK_SENSOR);
+		// A sensor only listens while all chunks around its own are running. Where the test stands is random.
+		ServerLevel level = helper.getLevel();
+		ChunkPos middle = ChunkPos.containing(helper.absolutePos(sensor));
+		List<ChunkPos> chunks = ChunkPos.rangeClosed(middle, 1).toList();
+		chunks.forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), true));
 		Gremlin gremlin = spawn(helper, GremlinType.DIAMOND, new BlockPos(3, 2, 5));
 		helper.startSequence().thenIdle(5).thenExecute(() -> gremlin.gameEvent(GameEvent.STEP)).thenExecuteFor(20, () -> {
 			helper.assertTrue(SculkSensorBlock.getPhase(helper.getBlockState(sensor)) == SculkSensorPhase.INACTIVE, "The sensor heard a gremlin");
@@ -348,7 +354,9 @@ public class GremlinTest {
 			gremlin.discard();
 			var pig = helper.spawnWithNoFreeWill(EntityTypes.PIG, new BlockPos(3, 2, 5));
 			pig.gameEvent(GameEvent.STEP);
-		}).thenWaitUntil(() -> helper.assertTrue(SculkSensorBlock.getPhase(helper.getBlockState(sensor)) == SculkSensorPhase.ACTIVE, "The sensor hears nobody")).thenSucceed();
+		}).thenWaitUntil(() -> helper.assertTrue(SculkSensorBlock.getPhase(helper.getBlockState(sensor)) == SculkSensorPhase.ACTIVE, "The sensor hears nobody")).thenExecute(() -> {
+			chunks.forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), false));
+		}).thenSucceed();
 	}
 
 	/** A mistake in one of these lists would leave it empty. */

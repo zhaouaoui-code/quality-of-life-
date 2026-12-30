@@ -91,15 +91,10 @@ public class Mushling extends Animal {
 	private static class FleePlayersGoal extends Goal {
 		private static final double SCARE_DISTANCE = 8.0;
 		private static final double FLEE_SPEED = 1.2;
-		/** Whoever stops sooner than this is in a corner, and takes a rest before looking for a way again. That takes long in a full pen. */
-		private static final int CORNERED_TICKS = 10;
-		private static final int REST_TICKS = 20;
 
 		private final Mushling mushling;
 		private @Nullable Player threat;
 		private @Nullable Path path;
-		private int startedAt;
-		private int restUntil;
 
 		FleePlayersGoal(Mushling mushling) {
 			this.mushling = mushling;
@@ -108,10 +103,6 @@ public class Mushling extends Animal {
 
 		@Override
 		public boolean canUse() {
-			if (this.mushling.tickCount < this.restUntil) {
-				return false;
-			}
-
 			this.threat = this.mushling.level().getNearestPlayer(this.mushling.getX(), this.mushling.getY(), this.mushling.getZ(),
 					SCARE_DISTANCE, entity -> entity instanceof Player player && !player.isSpectator() && !isOfferingFood(player));
 
@@ -136,16 +127,11 @@ public class Mushling extends Animal {
 
 		@Override
 		public void start() {
-			this.startedAt = this.mushling.tickCount;
 			this.mushling.getNavigation().moveTo(this.path, FLEE_SPEED);
 		}
 
 		@Override
 		public void stop() {
-			if (this.mushling.tickCount - this.startedAt < CORNERED_TICKS) {
-				this.restUntil = this.mushling.tickCount + REST_TICKS;
-			}
-
 			this.mushling.getNavigation().stop();
 			this.threat = null;
 		}

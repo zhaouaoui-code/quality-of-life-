@@ -58,6 +58,7 @@ jobs:
         timeout-minutes: 10
         run: |
           # The servers with the packages hang now and then.
+          printf 'Acquire::Retries "5";\nAcquire::http::Timeout "15";\n' | sudo tee /etc/apt/apt.conf.d/99hangs
           for attempt in 1 2 3; do
             sudo timeout -k 10 60 apt-get update && sudo timeout -k 10 120 apt-get install -y mesa-vulkan-drivers xvfb imagemagick && exit 0
             sleep 5; sudo dpkg --configure -a
