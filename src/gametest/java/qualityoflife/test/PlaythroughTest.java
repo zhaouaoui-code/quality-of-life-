@@ -352,6 +352,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 		step("smoke under the sky of the End", this::hideEndSky);
 		step("smoke hides you", this::hideFromSkeleton);
 		step("pouring a gunpowder fuse", this::pourFuse);
+		step("pouring the last gunpowder", this::pourLastGunpowder);
 		step("a gunpowder fuse from close up", this::filmFuseCloseUp);
 		step("a burning gunpowder fuse", this::filmFuse);
 	}
@@ -3071,6 +3072,29 @@ public class PlaythroughTest implements FabricClientGameTest {
 		film("gunpowder-lit-by-hand-dynamite", 50, 1);
 		check(onServer(level -> player().getMainHandItem().getDamageValue()) == 1, "The flint and steel should wear out");
 		check(onServer(level -> BlockPos.betweenClosedStream(0, FLOOR, 1, 0, FLOOR, 3).allMatch(pos -> level.getBlockState(pos).isAir())), "Some is left");
+	}
+
+	/** The last of it, with flint and steel in the other hand and the button held down. */
+	private void pourLastGunpowder() {
+		deepArena(Blocks.GRASS_BLOCK);
+		placePlayer(0.5, 0.0, 0.0F, 47.2F);
+		hold(new ItemStack(Items.GUNPOWDER));
+		server(level -> player().setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.FLINT_AND_STEEL)));
+		context.waitTicks(5);
+		BlockPos place = new BlockPos(0, FLOOR, 1);
+		context.getInput().holdKey(options -> options.keyUse);
+		context.waitTicks(40);
+		context.getInput().releaseKey(options -> options.keyUse);
+		check(treatsLeft() == 0, "It was not poured");
+		BlockState state = onServer(level -> level.getBlockState(place));
+		check(state.is(Dynamite.GUNPOWDER_FUSE) && state.getValue(GunpowderFuseBlock.BURNING) == 0, "The other hand lit it: " + state);
+		// But it can light it when the button is pressed again.
+		context.waitTicks(15);
+		use();
+		context.waitTicks(3);
+		BlockState lit = onServer(level -> level.getBlockState(place));
+		check(!lit.is(Dynamite.GUNPOWDER_FUSE) || lit.getValue(GunpowderFuseBlock.BURNING) > 0, "The other hand can't light it: " + lit);
+		server(level -> player().setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY));
 	}
 
 	private void layFuse() {

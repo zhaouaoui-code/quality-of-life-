@@ -102,6 +102,7 @@ public final class Dynamite {
 		QualityOfLife.keepOtherHandDown(stack -> stack.getItem() instanceof DynamiteItem || stack.getItem() instanceof GasBombItem);
 		GasCloud.initialize();
 		GunpowderFuseBlock.registerDispensing();
+		GunpowderFuseBlock.keepOtherHandDown();
 	}
 
 	private static FilledTntBlock registerTnt(String name, Filling filling) {

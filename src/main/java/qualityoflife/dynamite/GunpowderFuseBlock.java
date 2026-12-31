@@ -4,6 +4,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.advancements.triggers.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -79,6 +81,11 @@ public class GunpowderFuseBlock extends Block {
 	/** That it burns changes nothing for the blocks around it. */
 	private static final int BURN_FLAGS = UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE;
 
+	/** For so many ticks after pouring, and after each click that this stops, the other hand does nothing. */
+	private static final int OTHER_HAND_WAITS = 10;
+	/** Only the client uses this. */
+	private static long lastPour = -OTHER_HAND_WAITS;
+
 	private final Function<BlockState, VoxelShape> shapes;
 
 	public GunpowderFuseBlock(Properties properties) {
@@ -108,6 +115,25 @@ public class GunpowderFuseBlock extends Block {
 			});
 			return stack;
 		});
+	}
+
+	/**
+	 * Whoever holds the button down until the gunpowder is used up would light the line with the flint and steel in the other
+	 * hand. Only the client refuses that, because it chooses the hand.
+	 */
+	static void keepOtherHandDown() {
+		UseBlockCallback.EVENT.register((player, level, hand, hit) -> justPoured(level, hand) ? InteractionResult.FAIL : InteractionResult.PASS);
+		UseItemCallback.EVENT.register((player, level, hand) -> justPoured(level, hand) ? InteractionResult.FAIL : InteractionResult.PASS);
+	}
+
+	private static boolean justPoured(Level level, InteractionHand hand) {
+		if (!level.isClientSide() || hand != InteractionHand.OFF_HAND || Math.abs(level.getGameTime() - lastPour) >= OTHER_HAND_WAITS) {
+			return false;
+		}
+
+		// A button that is held clicks again and again.
+		lastPour = level.getGameTime();
+		return true;
 	}
 
 	private Function<BlockState, VoxelShape> makeShapes() {
@@ -153,6 +179,10 @@ public class GunpowderFuseBlock extends Block {
 		if (!context.canPlace() || !level.getFluidState(pos).isEmpty() || !state.canSurvive(level, pos) || !level.setBlock(pos, state, UPDATE_ALL_IMMEDIATE)) {
 			// Or flint and steel in the other hand would light it for somebody who holds the button down.
 			return isFuse(level, use.getClickedPos()) || isFuse(level, pos) ? InteractionResult.FAIL : InteractionResult.PASS;
+		}
+
+		if (level.isClientSide()) {
+			lastPour = level.getGameTime();
 		}
 
 		if (player instanceof ServerPlayer serverPlayer) {
@@ -306,7 +336,7 @@ public class GunpowderFuseBlock extends Block {
 		}
 
 		// Later also to what was only just put beside it.
-		spread(level, pos);
+		spread(level, pos, stage);
 
 		// The TNT that it lay on could have been the last thing under it.
 		if (level.getBlockState(pos) == state) {
@@ -318,7 +348,7 @@ public class GunpowderFuseBlock extends Block {
 		}
 	}
 
-	private static void spread(ServerLevel level, BlockPos pos) {
+	private static void spread(ServerLevel level, BlockPos pos, int stage) {
 		for (Direction direction : Direction.Plane.HORIZONTAL) {
 			BlockPos beside = pos.relative(direction);
 
@@ -334,12 +364,13 @@ public class GunpowderFuseBlock extends Block {
 		}
 
 		for (Direction direction : Direction.values()) {
-			// If the line goes on over the TNT, the powder on top of it must not lose its ground yet, and lights it a moment later.
-			if (direction.getAxis().isHorizontal() && goesUp(level, pos, direction)) {
+			BlockPos beside = pos.relative(direction);
+
+			// If the line goes on over the TNT, the powder on top must not lose its ground before the flame got there and went on.
+			// It lights the TNT itself then.
+			if (direction != Direction.DOWN && isFuse(level, beside.above()) && (stage == 1 || level.getBlockState(beside.above()).getValue(BURNING) > 0)) {
 				continue;
 			}
-
-			BlockPos beside = pos.relative(direction);
 
 			if (level.getBlockState(beside).getBlock() instanceof TntBlock && TntBlock.prime(level, beside)) {
 				level.removeBlock(beside, false);

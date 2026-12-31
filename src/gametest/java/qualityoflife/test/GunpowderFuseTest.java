@@ -199,6 +199,55 @@ public class GunpowderFuseTest {
 		});
 	}
 
+	/** Two flames reach the same TNT, in any order, and only one of them goes on over it. */
+	@GameTest(maxTicks = 60)
+	public void theFlameGetsOverTntFromTwoSides(GameTestHelper helper) {
+		getOverTntFromTwoSides(helper, false);
+	}
+
+	@GameTest(maxTicks = 60)
+	public void theFlameGetsOverTntFromTwoOtherSides(GameTestHelper helper) {
+		getOverTntFromTwoSides(helper, true);
+	}
+
+	private static void getOverTntFromTwoSides(GameTestHelper helper, boolean swapped) {
+		room(helper);
+		helper.setBlock(new BlockPos(3, 1, 3), Blocks.TNT);
+		helper.setBlock(swapped ? new BlockPos(3, 2, 2) : new BlockPos(2, 2, 3), Blocks.STONE);
+		BlockPos start = new BlockPos(2, 1, 2);
+		BlockPos end = new BlockPos(5, 1, 3);
+		pour(helper, start, new BlockPos(3, 1, 2), new BlockPos(2, 1, 3), new BlockPos(3, 2, 3), new BlockPos(4, 1, 3), end);
+		ignite(helper, start);
+		assertReached(helper, end, 4, 1);
+	}
+
+	/** The line goes up on TNT, and from there back on more TNT that is right above its start. */
+	@GameTest(maxTicks = 60)
+	public void theFlameClimbsATowerOfTnt(GameTestHelper helper) {
+		room(helper);
+		helper.setBlock(new BlockPos(3, 1, 3), Blocks.TNT);
+		helper.setBlock(new BlockPos(2, 2, 3), Blocks.TNT);
+		helper.setBlock(new BlockPos(1, 2, 3), Blocks.STONE);
+		BlockPos start = new BlockPos(2, 1, 3);
+		BlockPos end = new BlockPos(1, 3, 3);
+		pour(helper, start, new BlockPos(3, 2, 3), new BlockPos(2, 3, 3), end);
+		ignite(helper, start);
+		assertReached(helper, end, 3, 2);
+	}
+
+	private static void assertReached(GameTestHelper helper, BlockPos end, int steps, int tnt) {
+		helper.runAfterDelay(STEP * steps + 2, () -> {
+			helper.assertTrue(burning(helper, end) == 1, "The end is at " + burning(helper, end));
+		});
+		helper.runAfterDelay(STEP * (steps + 1) + 2, () -> {
+			List<PrimedTnt> lit = all(helper, PrimedTnt.class);
+			lit.forEach(PrimedTnt::discard);
+			helper.assertTrue(lit.size() == tnt && all(helper, ItemEntity.class).isEmpty(), lit.size() + " TNT are lit, and there lie " + all(helper, ItemEntity.class));
+			room(helper);
+			helper.succeed();
+		});
+	}
+
 	/** Somebody closes a gap while the end before it still burns. */
 	@GameTest(maxTicks = 60)
 	public void whatIsPouredLateBurnsToo(GameTestHelper helper) {
