@@ -20,7 +20,7 @@ public enum GremlinHome {
 	MINESHAFT("mineshafts", GremlinType.IRON, 0.7F, null),
 	/** Only a little more than elsewhere in the Nether. */
 	FORTRESS("fortresses", GremlinType.NETHER_GOLD, 0.25F, null),
-	/** Still very rare, but elsewhere in the Nether it is one of hundreds. */
+	/** Still very rare, but elsewhere in the Nether it is one of hundreds or even thousands. */
 	BASTION("bastions", GremlinType.ANCIENT_DEBRIS, 0.015F, null),
 	MESA("mesas", GremlinType.GOLD, 0.6F, GremlinType.GOLD),
 	/** On top it is full of coal ones. Emerald ones live below, and very few of them on top. */
@@ -29,13 +29,13 @@ public enum GremlinHome {
 	/** Mountain biomes also have valleys and slopes further down. */
 	private static final int MOUNTAIN_TOP = 100;
 	/** How many of those on top are the favorite of the place. */
-	private static final float FAVORITE_ON_TOP = 0.03F;
+	private static final float FAVORITE_ON_TOP = 0.01F;
 
 	/** The kind that is at home in the dark here. */
 	public final GremlinType favorite;
 	/** How many of all that appear in the dark here are of that kind, besides those that would come anyway. */
 	public final float share;
-	/** The only kind that also walks around under the open sky here, or null. */
+	/** The kind that also walks around under the open sky here, or null. See {@link #pickOnTop} for the few others. */
 	public final @Nullable GremlinType onTop;
 	/** One of these two says where it is. */
 	public final @Nullable TagKey<Structure> structures;

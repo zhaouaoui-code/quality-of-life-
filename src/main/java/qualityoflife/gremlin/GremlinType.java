@@ -13,16 +13,16 @@ public enum GremlinType {
 	GOLD(Home.CAVES, 8, 2, SoundType.STONE, 580, 540, 1060, 820, 400, 120, 0, 0, 0),
 	REDSTONE(Home.CAVES, 8, 2, SoundType.STONE, 2230, 1230, 570, 560, 470, 0, 0, 0, 0),
 	LAPIS(Home.CAVES, 8, 2, SoundType.STONE, 280, 280, 490, 720, 670, 410, 210, 110, 0),
-	/** Its ore is only under mountains, and so is it. {@link GremlinHome} says how often. */
+	/** Its ore is only under mountains. There it lives, and very few on top. {@link GremlinHome} says how often. */
 	EMERALD(Home.CAVES, 10, 4, SoundType.STONE),
-	/** A fifteenth of the real amount. Caves are full of gremlins, but this one should still be hard to find. */
-	DIAMOND(Home.CAVES, 12, 4, SoundType.STONE, 67, 67, 53, 30, 7, 0, 0, 0, 0),
+	/** Only a 25th of the real amount. Caves are full of gremlins, but this one should still be hard to find. */
+	DIAMOND(Home.CAVES, 12, 4, SoundType.STONE, 40, 40, 32, 18, 4, 0, 0, 0, 0),
 	/** The only one that lives somewhere else than the others. */
 	AMETHYST(Home.GEODE, 8, 2, SoundType.AMETHYST),
 	NETHER_GOLD(Home.NETHER, 8, 2, SoundType.NETHER_GOLD_ORE, 0, 0, 0, 0, 930, 930, 1000, 1000, 1000),
 	NETHER_QUARTZ(Home.NETHER, 8, 2, SoundType.NETHER_ORE, 0, 0, 0, 0, 2810, 2810, 2900, 2900, 2900),
-	/** A sixth of the real amount. It should be something very special. */
-	ANCIENT_DEBRIS(Home.NETHER, 20, 5, SoundType.ANCIENT_DEBRIS, 0, 0, 0, 0, 13, 13, 2, 2, 2);
+	/** An eighth of the real amount. It should be something very special. */
+	ANCIENT_DEBRIS(Home.NETHER, 20, 5, SoundType.ANCIENT_DEBRIS, 0, 0, 0, 0, 10, 10, 1, 1, 1);
 
 	/** Where they live. */
 	public enum Home {

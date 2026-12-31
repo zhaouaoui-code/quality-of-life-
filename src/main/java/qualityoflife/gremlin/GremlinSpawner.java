@@ -52,11 +52,12 @@ public final class GremlinSpawner {
 	private static final int MAX_NEARBY = 8;
 	/** Those around a geode don't count for the others, but there are never more than this. */
 	private static final int MAX_AROUND_GEODE = 4;
-	/** Those under the open sky don't count for the others either. They only come every twelfth time. */
+	/** Those under the open sky don't count for the others either. They only come every twelfth time. No more than this walk out of caves. */
 	private static final int MAX_ON_TOP = 2;
 	private static final int ON_TOP_RARITY = 12;
-	/** But on mountains there are lots of them. This many come every time. */
+	/** But on mountains there are lots of them. */
 	private static final int MAX_IN_CROWD = 10;
+	/** This many come every time on mountains. */
 	private static final int CROWD = 3;
 	private static final int MIN_DISTANCE = 16;
 	private static final int MAX_DISTANCE = 40;
@@ -161,12 +162,6 @@ public final class GremlinSpawner {
 			return null;
 		}
 
-		int already = count(level, center, gremlin -> isOnTop(level, gremlin));
-
-		if (already >= MAX_IN_CROWD) {
-			return null;
-		}
-
 		RandomSource random = level.getRandom();
 
 		for (int i = 0; i < TRIES; i++) {
@@ -185,10 +180,12 @@ public final class GremlinSpawner {
 			BlockState there = level.getBlockState(top);
 			GremlinHome home = GremlinHome.landscape(level, top);
 
-			if (home != null && home.onTop != null && which.test(home) && already < (home.isCrowdedOnTop() ? MAX_IN_CROWD : MAX_ON_TOP) && home.isHighEnough(top.getY())
+			if (home != null && home.onTop != null && which.test(home) && home.isHighEnough(top.getY())
 					&& (there.isAir() || there.is(Blocks.SNOW)) && level.getBlockState(top.below()).is(TOP_GROUND)
 					&& level.getBrightness(LightLayer.BLOCK, top) <= MAX_LIGHT_IN_CAVES && isAwayFromPlayers(level, top)) {
-				return spawn(level, home.pickOnTop(random), top);
+				// Others that walk out of caves or down from a mountain don't keep them away.
+				int already = count(level, center, gremlin -> (gremlin.ore == home.onTop || gremlin.ore == home.favorite) && isOnTop(level, gremlin));
+				return already >= (home.isCrowdedOnTop() ? MAX_IN_CROWD : MAX_ON_TOP) ? null : spawn(level, home.pickOnTop(random), top);
 			}
 		}
 
@@ -199,9 +196,19 @@ public final class GremlinSpawner {
 		return level.getBrightness(LightLayer.SKY, gremlin.blockPosition()) > 0;
 	}
 
+	/** Whether this is one of the many on top of a mountain. */
+	private static boolean isInCrowd(ServerLevel level, Gremlin gremlin) {
+		if (gremlin.ore != GremlinHome.MOUNTAIN.onTop && gremlin.ore != GremlinHome.MOUNTAIN.favorite || !isOnTop(level, gremlin)) {
+			return false;
+		}
+
+		GremlinHome home = GremlinHome.landscape(level, gremlin.blockPosition());
+		return home != null && home.isCrowdedOnTop();
+	}
+
 	/** Some walk out of their cave. This keeps them from becoming more and more. */
 	private static boolean hasTooMany(ServerLevel level, BlockPos center) {
-		return count(level, center, gremlin -> gremlin.ore != GremlinType.AMETHYST) >= MAX_NEARBY + MAX_IN_CROWD;
+		return count(level, center, gremlin -> gremlin.ore != GremlinType.AMETHYST && !isInCrowd(level, gremlin)) >= MAX_NEARBY + MAX_ON_TOP;
 	}
 
 	/** Whether there are enough in the dark around here. */

@@ -156,7 +156,7 @@ and run away when they are hurt. Their eyes shine in the dark, and each gives of
   | Nether fortresses | Nether gold | 1 of 4 |
   | Bastions | Ancient debris | 15 of 1000 |
 
-- On top of mountains, from a height of 100 up, coal gremlins and very few emerald ones (3 of 100) walk around, and on mesas only
+- On top of mountains, from a height of 100 up, coal gremlins and very few emerald ones (1 of 100) walk around, and on mesas only
   gold ones, by day and by night.
 - Sculk sensors don't hear them unless one steps right onto a sensor, and the warden leaves them alone.
 - Up to 8 live in the dark around you, plus 4 at a geode, 10 on top of mountains and 2 on mesas. Those you keep don't count. A new one

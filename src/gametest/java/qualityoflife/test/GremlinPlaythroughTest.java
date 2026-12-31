@@ -514,6 +514,22 @@ public class GremlinPlaythroughTest extends Playthrough {
 			});
 			check(most == (home == GremlinHome.MOUNTAIN ? 10 : 2), most + " on top at a time");
 
+			if (home == GremlinHome.MESA) {
+				server(level -> {
+					// Others that walk out of a cave don't keep the gold ones away.
+					List<Vec3> spots = near(here()).stream().map(Entity::position).toList();
+					near(here()).forEach(Entity::discard);
+					spots.forEach(pos -> spawn(here(), Gremlins.TYPES.get(GremlinType.COAL), pos, 0.0F));
+					check(near(here()).stream().noneMatch(Gremlin::isPersistenceRequired), "These don't count anyway");
+
+					for (int i = 0; i < 100; i++) {
+						GremlinSpawner.spawnOnTop(here(), player().blockPosition(), any -> true);
+					}
+
+					check(near(here()).size() == 4 && near(here()).stream().filter(gremlin -> gremlin.ore == GremlinType.GOLD).count() == 2, "Beside two coal ones there are " + near(here()).size());
+				});
+			}
+
 			if (home == GremlinHome.MOUNTAIN) {
 				waitOnMountain();
 				photographOne(home.favorite, (level, pos) -> GremlinSpawner.spawnOnTop(level, pos, any -> true), "home-emerald-on-top");
