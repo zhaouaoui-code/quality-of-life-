@@ -293,13 +293,13 @@ Cave spiders no longer poison you. Their bite hurts a little more instead: 3 dam
 ### Smoke and nausea
 
 - 1 basalt makes 4 **Basalt Dust**, and 1 sulfur block makes 4 **Sulfur Powder**.
-- **Smoke TNT** is 1 TNT with 4 basalt dust around it, and **Nausea TNT** is 1 TNT with 4 sulfur powder around it. 1 of them makes **4 sticks of Smoke Dynamite** or **Nausea Dynamite**.
+- **Smoke TNT** is 1 TNT with 4 basalt dust around it, and **Nausea TNT** is 1 TNT with 4 sulfur powder around it. 1 of them with 4 more powder of its kind around it makes **4 sticks of Smoke Dynamite** or **Nausea Dynamite**, so each stick takes 2 powder.
   They explode like normal TNT and dynamite, and leave a cloud behind.
-- A **Smoke Bomb** is 1 basalt dust, 1 gunpowder and 1 sand, and a **Nausea Bomb** is 1 sulfur powder, 1 gunpowder and 1 sand. Red sand works too.
+- A **Smoke Bomb** is 3 basalt dust, 1 gunpowder and 1 sand, and a **Nausea Bomb** is 3 sulfur powder, 1 gunpowder and 1 sand. Red sand works too.
   Bombs don't explode: they break nothing and hurt nobody. So they also work in adventure mode and if `tnt_explodes` is off. Dispensers throw them too.
 - In smoke you see about 3 blocks far, and so do mobs. Those that are further away can't see you through it, and forget you after about 3 seconds, or about 15 if you have hit them.
   Until then they still walk to you, so don't stay where you are. Bosses always see you.
-- Sulfur fumes give Nausea to everyone in them, also to whoever threw them. It ends 10 seconds after leaving them. They do no damage. Mobs don't care, because in Minecraft nausea does nothing to mobs.
+- Sulfur fumes give Nausea to everyone in them, also to whoever threw them. It ends about 4 seconds after leaving them. They do no damage. Mobs don't care, because in Minecraft nausea does nothing to mobs.
 - A cloud of TNT reaches 6 blocks far and stays for 20 seconds, of a bomb 4.5 blocks and 15 seconds, and of one stick 3.5 blocks and 10 seconds. More of the same in one place join into one cloud that is a little bigger.
 - Clouds fill open space, also around corners, through leaves and past doors, but not through walls. In water nothing comes out.
 

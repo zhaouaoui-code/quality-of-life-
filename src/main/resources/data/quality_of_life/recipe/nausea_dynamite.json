@@ -1,8 +1,14 @@
 {
-  "type": "minecraft:crafting_shapeless",
+  "type": "minecraft:crafting_shaped",
   "category": "equipment",
-  "ingredients": [
-    "quality_of_life:nausea_tnt"
+  "key": {
+    "#": "quality_of_life:sulfur_powder",
+    "T": "quality_of_life:nausea_tnt"
+  },
+  "pattern": [
+    " # ",
+    "#T#",
+    " # "
   ],
   "result": {
     "count": 4,

@@ -130,11 +130,12 @@ public class GasTest {
 			Item tnt = (smoke ? Dynamite.SMOKE_TNT : Dynamite.NAUSEA_TNT).asItem();
 			Item bomb = smoke ? Dynamite.SMOKE_BOMB : Dynamite.NAUSEA_BOMB;
 			assertMade(helper, craft(helper, 3, none, dust, none, dust, Items.TNT, dust, none, dust, none), tnt, 1);
-			assertMade(helper, craft(helper, 1, tnt), smoke ? Dynamite.SMOKE_DYNAMITE : Dynamite.NAUSEA_DYNAMITE, 4);
-			assertMade(helper, craft(helper, 2, dust, Items.GUNPOWDER, Items.SAND, none), bomb, 1);
-			assertMade(helper, craft(helper, 2, Items.RED_SAND, none, dust, Items.GUNPOWDER), bomb, 1);
+			assertMade(helper, craft(helper, 3, none, dust, none, dust, tnt, dust, none, dust, none), smoke ? Dynamite.SMOKE_DYNAMITE : Dynamite.NAUSEA_DYNAMITE, 4);
+			assertMade(helper, craft(helper, 3, dust, dust, dust, Items.GUNPOWDER, Items.SAND, none, none, none, none), bomb, 1);
+			assertMade(helper, craft(helper, 3, Items.RED_SAND, none, dust, none, dust, Items.GUNPOWDER, dust, none, none), bomb, 1);
+			helper.assertTrue(craft(helper, 1, tnt).isEmpty() && craft(helper, 2, dust, Items.GUNPOWDER, Items.SAND, none).isEmpty(), "They should take more powder");
 			helper.assertTrue(craft(helper, 3, none, dust, none, dust, Dynamite.FIRE_TNT.asItem(), dust, none, dust, none).isEmpty(), "It should take normal TNT");
-			helper.assertTrue(craft(helper, 2, dust, Items.GUNPOWDER, none, none).isEmpty(), "A bomb should take sand");
+			helper.assertTrue(craft(helper, 3, dust, dust, dust, Items.GUNPOWDER, none, none, none, none, none).isEmpty(), "A bomb should take sand");
 		}
 
 		helper.succeed();
@@ -355,7 +356,7 @@ public class GasTest {
 		GasCloud cloud = release(helper, Gas.SULFUR, new Vec3(3.5, 1.5, 3.5), 4.5F, 300);
 		helper.runAfterDelay(30, () -> {
 			MobEffectInstance dizzy = player.getEffect(MobEffects.NAUSEA);
-			helper.assertTrue(dizzy != null && dizzy.getDuration() > 150 && dizzy.getDuration() <= GasCloud.NAUSEA, "The player has " + dizzy);
+			helper.assertTrue(dizzy != null && dizzy.getDuration() > GasCloud.NAUSEA - 20 && dizzy.getDuration() <= GasCloud.NAUSEA, "The player has " + dizzy);
 			helper.assertTrue(isDizzy(cow), "Everyone in it should get it");
 			helper.assertTrue(!isDizzy(safe) && !isDizzy(ghost), "Nobody should get it behind a wall or as a spectator");
 			helper.assertTrue(player.getHealth() == health, "It should not hurt");

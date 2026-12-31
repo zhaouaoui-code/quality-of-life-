@@ -3,6 +3,8 @@
   "category": "equipment",
   "ingredients": [
     "quality_of_life:basalt_dust",
+    "quality_of_life:basalt_dust",
+    "quality_of_life:basalt_dust",
     "minecraft:gunpowder",
     [
       "minecraft:sand",

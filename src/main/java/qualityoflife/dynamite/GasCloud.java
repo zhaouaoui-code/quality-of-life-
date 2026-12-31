@@ -56,8 +56,11 @@ public class GasCloud extends Entity {
 	public static final double SIGHT = 3.0;
 	/** Thinner smoke hides nobody. */
 	private static final float HIDING = 0.4F;
-	/** How long somebody stays dizzy after leaving it, in ticks. */
-	public static final int NAUSEA = 200;
+	/**
+	 * How long somebody stays dizzy after leaving it, in ticks. In the last 3 seconds the picture calms down already, so it has
+	 * to be a little more for those who are still in it.
+	 */
+	public static final int NAUSEA = 80;
 
 	private static final EntityDataAccessor<Integer> GAS = SynchedEntityData.defineId(GasCloud.class, EntityDataSerializers.INT);
 	private static final EntityDataAccessor<Float> RADIUS = SynchedEntityData.defineId(GasCloud.class, EntityDataSerializers.FLOAT);
@@ -256,8 +259,7 @@ public class GasCloud extends Entity {
 		for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class, new AABB(blockPosition()).inflate(radius() * (1.0F + LIFT) + 1.0F), EntitySelector.NO_SPECTATORS)) {
 			MobEffectInstance dizzy = victim.getEffect(MobEffects.NAUSEA);
 
-			// Its picture needs time to get worse, so it should last, but not everybody has to be told about it all the time.
-			if (victim.isAlive() && victim.isAffectedByPotions() && fills(BlockPos.containing(victim.getEyePosition())) && (dizzy == null || dizzy.endsWithin(NAUSEA - 20))) {
+			if (victim.isAlive() && victim.isAffectedByPotions() && fills(BlockPos.containing(victim.getEyePosition())) && (dizzy == null || dizzy.endsWithin(NAUSEA - 5))) {
 				victim.addEffect(new MobEffectInstance(MobEffects.NAUSEA, NAUSEA));
 			}
 		}

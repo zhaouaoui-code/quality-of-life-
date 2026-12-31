@@ -2769,8 +2769,8 @@ public class PlaythroughTest implements FabricClientGameTest {
 			Item tnt = (smoke ? Dynamite.SMOKE_TNT : Dynamite.NAUSEA_TNT).asItem();
 			craft("crafting-" + BuiltInRegistries.ITEM.getKey(dust).getPath(), dust, 4, none, none, none, none, smoke ? Items.BASALT : Items.SULFUR);
 			craft("crafting-" + name + "-tnt", tnt, 1, none, dust, none, dust, Items.TNT, dust, none, dust);
-			craft("crafting-" + name + "-dynamite", smoke ? Dynamite.SMOKE_DYNAMITE : Dynamite.NAUSEA_DYNAMITE, 4, none, none, none, none, tnt);
-			craft("crafting-" + name + "-bomb", smoke ? Dynamite.SMOKE_BOMB : Dynamite.NAUSEA_BOMB, 1, none, none, none, dust, Items.GUNPOWDER, Items.SAND);
+			craft("crafting-" + name + "-dynamite", smoke ? Dynamite.SMOKE_DYNAMITE : Dynamite.NAUSEA_DYNAMITE, 4, none, dust, none, dust, tnt, dust, none, dust);
+			craft("crafting-" + name + "-bomb", smoke ? Dynamite.SMOKE_BOMB : Dynamite.NAUSEA_BOMB, 1, dust, dust, dust, Items.GUNPOWDER, Items.SAND);
 		}
 	}
 
@@ -2940,13 +2940,14 @@ public class PlaythroughTest implements FabricClientGameTest {
 		context.getInput().lookAt(0.0F, 4.0F);
 		film("inside-the-fumes-dynamite", 120, 1);
 		photographWithHud("inside-the-fumes");
-		check(onServer(level -> player().hasEffect(MobEffects.NAUSEA) && player().getEffect(MobEffects.NAUSEA).getDuration() > 150), "The player is not dizzy");
+		check(onServer(level -> player().hasEffect(MobEffects.NAUSEA) && player().getEffect(MobEffects.NAUSEA).getDuration() > 60), "The player is not dizzy");
 		check(onServer(level -> player().getHealth()) == 20.0F, "It should not hurt");
 		placePlayer(12.5, 0.0, 0.0F, 4.0F);
-		context.waitTicks(100);
+		context.waitTicks(40);
 		check(onServer(level -> player().hasEffect(MobEffects.NAUSEA)), "It ended too early");
-		context.waitTicks(105);
-		check(!onServer(level -> player().hasEffect(MobEffects.NAUSEA)), "It should end about ten seconds after leaving");
+		photographWithHud("out-of-the-fumes");
+		context.waitTicks(45);
+		check(!onServer(level -> player().hasEffect(MobEffects.NAUSEA)), "It should end about four seconds after leaving");
 		// The arena ends before this one.
 		command("fill -1 " + FLOOR + " 16 1 " + (FLOOR + 5) + " 16 air");
 	}

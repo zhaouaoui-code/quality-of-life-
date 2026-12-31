@@ -3,6 +3,8 @@
   "category": "equipment",
   "ingredients": [
     "quality_of_life:sulfur_powder",
+    "quality_of_life:sulfur_powder",
+    "quality_of_life:sulfur_powder",
     "minecraft:gunpowder",
     [
       "minecraft:sand",
