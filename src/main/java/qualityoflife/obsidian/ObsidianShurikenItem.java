@@ -15,7 +15,8 @@ import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
 
 public class ObsidianShurikenItem extends Item {
-	private static final float SPEED = 2.5F;
+	/** Blocks per tick. That is about half as far as an arrow from a fully drawn bow, which starts with 3, because nobody has to draw it. */
+	public static final float SPEED = 1.75F;
 	/** Half as long again as it takes to draw a bow, because each hits a little harder than an arrow. */
 	private static final int COOLDOWN = 30;
 

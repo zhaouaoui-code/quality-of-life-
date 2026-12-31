@@ -101,6 +101,7 @@ import qualityoflife.mushroom.SporeBall;
 import qualityoflife.obsidian.ChippedObsidianBlock;
 import qualityoflife.obsidian.Obsidian;
 import qualityoflife.obsidian.ObsidianShuriken;
+import qualityoflife.obsidian.ObsidianShurikenItem;
 import qualityoflife.obsidian.ShurikenPouchItem;
 import qualityoflife.sapling.GrowingPlant;
 import qualityoflife.sapling.Saplinger;
@@ -300,6 +301,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 		step("shuriken in slow motion", this::filmShurikenFlight);
 		step("shuriken breaking", this::filmShurikenBreaking);
 		step("shuriken damage", this::shurikenDamage);
+		step("shuriken range", this::shurikenRange);
 		step("shuriken after hitting a mob", this::pickUpAfterHit);
 		step("shield against a shuriken", this::blockShuriken);
 		step("throwing with a shield in the other hand", this::throwBesideShield);
@@ -1836,7 +1838,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 		placePlayer(0.5, 0.0, 0.0F, 0.0F);
 		float arrow = healthLostTo(level -> level.addFreshEntity(arrow(level, new ItemStack(Items.BOW))));
 
-		for (float speed : new float[] {0.8F, 1.5F, 2.5F}) {
+		for (float speed : new float[] {0.8F, ObsidianShurikenItem.SPEED, 2.5F}) {
 			float shuriken = healthLostTo(level -> level.addFreshEntity(shurikenFrom(level, null, speed)));
 			System.out.println("PLAYTHROUGH measured: arrow " + arrow + ", shuriken at speed " + speed + " " + shuriken);
 			check(arrow == 6.0F && shuriken == ObsidianShuriken.DAMAGE && shuriken == arrow + 1.0F, "Arrow did " + arrow + ", shuriken " + shuriken);
@@ -1852,6 +1854,45 @@ public class PlaythroughTest implements FabricClientGameTest {
 		film("shuriken-hits", 90, 1);
 		context.getInput().releaseKey(options -> options.keyUse);
 		check(onServer(level -> all(level, Zombie.class).stream().noneMatch(Zombie::isAlive)), "The zombie survived");
+	}
+
+	/** How far it gets before it is as low as the feet of the player. The ground ends long before that. */
+	private double range(Runnable shot) {
+		AABB sky = new AABB(-20.0, FLOOR - 30.0, -5.0, 20.0, FLOOR + 40.0, 120.0);
+		server(level -> level.getEntitiesOfClass(AbstractArrow.class, sky).forEach(Entity::discard));
+		shot.run();
+		Vec3 last = null;
+
+		for (int i = 0; i < 100; i++) {
+			Vec3 pos = onServer(level -> level.getEntitiesOfClass(AbstractArrow.class, sky).stream().findFirst().map(Entity::position).orElse(null));
+			check(pos != null, "It is gone after " + last);
+
+			if (pos.y <= FLOOR) {
+				check(last != null, "It started too low");
+				return last.lerp(pos, (last.y - FLOOR) / (last.y - pos.y)).z;
+			}
+
+			last = pos;
+			context.waitTick();
+		}
+
+		throw new AssertionError("It is still in the air at " + last);
+	}
+
+	/** Nobody has to draw a shuriken, so it doesn't get as far as an arrow. */
+	private void shurikenRange() {
+		arena(Blocks.GRASS_BLOCK);
+		placePlayer(0.5, 0.0, 0.0F, -5.0F);
+		hold(new ItemStack(Obsidian.SHURIKEN, 3));
+		context.waitTicks(40);
+		double shuriken = range(this::use);
+		double arrow = range(() -> server(level -> {
+			Arrow shot = new Arrow(level, player(), new ItemStack(Items.ARROW), new ItemStack(Items.BOW));
+			shot.shootFromRotation(player(), -5.0F, 0.0F, 0.0F, 3.0F, 0.0F);
+			level.addFreshEntity(shot);
+		}));
+		System.out.println("PLAYTHROUGH measured: a shuriken flies " + shuriken + " blocks, an arrow " + arrow);
+		check(shuriken > arrow * 0.38 && shuriken < arrow * 0.6, "A shuriken flies " + shuriken + " blocks, an arrow " + arrow);
 	}
 
 	/** Those that don't break lie at the feet of whoever they hit. */
@@ -1892,7 +1933,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 				golem.setNoAi(true);
 				ObsidianShuriken shuriken = new ObsidianShuriken(level, golem, new ItemStack(Obsidian.SHURIKEN), null);
 				shuriken.setPos(0.5, FLOOR + 1.3, 6.0);
-				shuriken.shoot(0.0, 0.0, -1.0, 2.5F, 0.0F);
+				shuriken.shoot(0.0, 0.0, -1.0, ObsidianShurikenItem.SPEED, 0.0F);
 				level.addFreshEntity(shuriken);
 			});
 			context.waitTicks(10);
@@ -2219,7 +2260,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 		server(level -> player().closeContainer());
 	}
 
-	/** Each level adds as much as it does to a bow, so a shuriken always does two more than an arrow. */
+	/** Each level adds as much as it does to a bow, so a shuriken always does one more than an arrow. */
 	private void powerPouch() {
 		arena(Blocks.GRASS_BLOCK);
 		placePlayer(0.5, 0.0, 0.0F, 0.0F);
@@ -2227,7 +2268,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 		for (int i = 0; i <= 5; i++) {
 			int power = i;
 			float arrow = healthLostTo(level -> level.addFreshEntity(arrow(level, enchanted(level, new ItemStack(Items.BOW), Enchantments.POWER, power))));
-			float shuriken = healthLostTo(level -> level.addFreshEntity(shurikenFrom(level, enchanted(level, pouch(16), Enchantments.POWER, power), 2.5F)));
+			float shuriken = healthLostTo(level -> level.addFreshEntity(shurikenFrom(level, enchanted(level, pouch(16), Enchantments.POWER, power), ObsidianShurikenItem.SPEED)));
 			System.out.println("PLAYTHROUGH measured: power " + power + " arrow " + arrow + ", shuriken " + shuriken);
 			check(shuriken == arrow + 1.0F && (power == 0 || arrow > 6.0F), "Power " + power + ": arrow " + arrow + ", shuriken " + shuriken);
 		}
@@ -2263,7 +2304,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 		for (int i = 0; i <= 2; i++) {
 			int punch = i;
 			double arrow = push(level -> arrow(level, enchanted(level, new ItemStack(Items.BOW), Enchantments.PUNCH, punch)));
-			double shuriken = push(level -> shurikenFrom(level, enchanted(level, pouch(16), Enchantments.PUNCH, punch), 2.5F));
+			double shuriken = push(level -> shurikenFrom(level, enchanted(level, pouch(16), Enchantments.PUNCH, punch), ObsidianShurikenItem.SPEED));
 			System.out.println("PLAYTHROUGH measured: punch " + punch + " arrow pushes " + arrow + ", shuriken " + shuriken);
 			check(shuriken > last + (punch == 0 ? 0.0 : 0.8), "Punch " + punch + " pushes " + shuriken + ", the level below " + last);
 			check(Math.abs(shuriken - arrow) < 0.7, "Punch " + punch + ": arrow pushes " + arrow + ", shuriken " + shuriken);
@@ -2317,7 +2358,6 @@ public class PlaythroughTest implements FabricClientGameTest {
 	private void photographObsidianItems() {
 		openChest("obsidian-items", "Obsidian", List.of(new ItemStack(Items.IRON_INGOT), new ItemStack(Items.BLAZE_ROD), new ItemStack(Obsidian.CHIPPER),
 				new ItemStack(Obsidian.CHIP, 12), new ItemStack(Obsidian.SHURIKEN, 3), new ItemStack(Items.BUNDLE), new ItemStack(Items.IRON_INGOT, 4),
-				new ItemStack(Mushrooms.SPORES.get(MushroomType.RED)), new ItemStack(Mushrooms.SPORES.get(MushroomType.BROWN)), new ItemStack(Mushrooms.SPORES.get(MushroomType.CRIMSON)), new ItemStack(Mushrooms.SPORES.get(MushroomType.WARPED)),
 				new ItemStack(Obsidian.SHURIKEN_POUCH), pouch(16), onServer(level -> enchanted(level, pouch(16), Enchantments.FLAME, 1))));
 		arena(Blocks.GRASS_BLOCK);
 		placePlayer(0.5, 0.0, 0.0F, 5.0F);

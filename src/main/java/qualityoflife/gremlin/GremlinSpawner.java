@@ -36,8 +36,9 @@ import org.jspecify.annotations.Nullable;
 import qualityoflife.QualityOfLife;
 
 /**
- * Spawns gremlins in the dark places around players. Which one it is depends on how much of its ore there is at that height,
- * and on the place: see {@link GremlinHome}. On top of mountains and mesas they come out into the open.
+ * Spawns gremlins underground around players, but not where someone has placed lights: see {@link PlacedLights}. Which one it is
+ * depends on how much of its ore there is at that height, and on the place: see {@link GremlinHome}. On top of mountains and mesas
+ * they come out into the open.
  */
 public final class GremlinSpawner {
 	public static final TagKey<Block> CAVE_GROUND = ground("cave_gremlins_spawn_on");
@@ -52,7 +53,7 @@ public final class GremlinSpawner {
 	private static final int MAX_NEARBY = 8;
 	/** Those around a geode don't count for the others, but there are never more than this. */
 	private static final int MAX_AROUND_GEODE = 4;
-	/** Those under the open sky don't count for the others either. They only come every sixth time. No more than this walk out of caves. */
+	/** Those out in the open don't count for the others either. They only come every sixth time. No more than this walk out of caves. */
 	private static final int MAX_ON_TOP = 3;
 	private static final int ON_TOP_RARITY = 6;
 	/** But on mountains there are lots of them. */
@@ -66,11 +67,7 @@ public final class GremlinSpawner {
 	private static final int GEODE_DISTANCE = 32;
 	private static final int AROUND_GEODE = 9;
 	private static final int TRIES = 40;
-	private static final int TRIES_IN_THE_DARK = 80;
-	/** They like it dark. Geodes, structures and the Nether shine a bit themselves. */
-	private static final int MAX_LIGHT = 7;
-	/** Less in caves, so they stay out of places with torches. */
-	private static final int MAX_LIGHT_IN_CAVES = 3;
+	private static final int TRIES_IN_CAVES = 80;
 
 	private GremlinSpawner() {
 	}
@@ -80,6 +77,7 @@ public final class GremlinSpawner {
 	}
 
 	public static void initialize() {
+		PlacedLights.initialize();
 		ServerTickEvents.END_LEVEL_TICK.register(level -> {
 			if (level.getGameTime() % INTERVAL != 0 || !level.getGameRules().get(GameRules.SPAWN_MOBS)) {
 				return;
@@ -117,11 +115,12 @@ public final class GremlinSpawner {
 		}
 
 		RandomSource random = level.getRandom();
+		PlacedLights lights = new PlacedLights(level);
 		boolean isNether = level.dimension() == Level.NETHER;
 
-		for (int i = 0; i < TRIES_IN_THE_DARK; i++) {
+		for (int i = 0; i < TRIES_IN_CAVES; i++) {
 			int up = random.nextIntBetweenInclusive(-MAX_HEIGHT_DIFFERENCE, MAX_HEIGHT_DIFFERENCE);
-			BlockPos floor = findFloor(level, somewhereAround(random, center).above(up), isNether ? MAX_LIGHT : MAX_LIGHT_IN_CAVES);
+			BlockPos floor = findFloor(level, somewhereAround(random, center).above(up), lights);
 
 			if (floor != null && level.getBlockState(floor.below()).is(isNether ? NETHER_GROUND : CAVE_GROUND)) {
 				GremlinHome home = isNether ? null : GremlinHome.landscape(level, floor);
@@ -141,12 +140,13 @@ public final class GremlinSpawner {
 
 		List<Room> rooms = findRooms(level, center);
 		RandomSource random = level.getRandom();
+		PlacedLights lights = new PlacedLights(level);
 
 		for (int i = 0; i < TRIES && !rooms.isEmpty(); i++) {
 			Room room = rooms.get(random.nextInt(rooms.size()));
 			BoundingBox box = room.box;
 			BlockPos floor = findFloor(level, new BlockPos(random.nextIntBetweenInclusive(box.minX(), box.maxX()),
-					random.nextIntBetweenInclusive(box.minY(), box.maxY()), random.nextIntBetweenInclusive(box.minZ(), box.maxZ())), MAX_LIGHT);
+					random.nextIntBetweenInclusive(box.minY(), box.maxY()), random.nextIntBetweenInclusive(box.minZ(), box.maxZ())), lights);
 
 			if (floor != null && box.isInside(floor) && around(center).isInside(floor) && isStructureGround(level.getBlockState(floor.below()))) {
 				GremlinType type = room.home.pick(random, floor.getY(), GremlinHome.landscape(level, floor));
@@ -168,6 +168,7 @@ public final class GremlinSpawner {
 		}
 
 		RandomSource random = level.getRandom();
+		PlacedLights lights = new PlacedLights(level);
 
 		for (int i = 0; i < TRIES; i++) {
 			BlockPos column = somewhereAround(random, center);
@@ -187,7 +188,7 @@ public final class GremlinSpawner {
 
 			if (home != null && home.onTop != null && which.test(home) && home.isHighEnough(top.getY())
 					&& (there.isAir() || there.is(Blocks.SNOW)) && level.getBlockState(top.below()).is(TOP_GROUND)
-					&& level.getBrightness(LightLayer.BLOCK, top) <= MAX_LIGHT_IN_CAVES && isAwayFromPlayers(level, top)) {
+					&& isAwayFromPlayers(level, top) && !lights.areAround(top)) {
 				// Others that walk out of caves or down from a mountain don't keep them away.
 				int already = count(level, center, gremlin -> (gremlin.ore == home.onTop || gremlin.ore == home.favorite) && isOnTop(level, gremlin));
 				return already >= (home.isCrowdedOnTop() ? MAX_IN_CROWD : MAX_ON_TOP) ? null : spawn(level, home.pickOnTop(random), top);
@@ -198,7 +199,7 @@ public final class GremlinSpawner {
 	}
 
 	private static boolean isOnTop(ServerLevel level, Gremlin gremlin) {
-		return level.getBrightness(LightLayer.SKY, gremlin.blockPosition()) > 0;
+		return !isUnderground(level, gremlin.blockPosition());
 	}
 
 	/** Whether this is one of the many on top of a mountain. */
@@ -216,7 +217,7 @@ public final class GremlinSpawner {
 		return count(level, center, gremlin -> gremlin.ore != GremlinType.AMETHYST && !isInCrowd(level, gremlin)) >= MAX_NEARBY + MAX_ON_TOP;
 	}
 
-	/** Whether there are enough in the dark around here. */
+	/** Whether there are enough in the caves around here. */
 	private static boolean isFull(ServerLevel level, BlockPos center) {
 		return hasTooMany(level, center) || count(level, center, gremlin -> gremlin.ore != GremlinType.AMETHYST && !isOnTop(level, gremlin)) >= MAX_NEARBY;
 	}
@@ -273,10 +274,11 @@ public final class GremlinSpawner {
 		}
 
 		RandomSource random = level.getRandom();
+		PlacedLights lights = new PlacedLights(level);
 
 		for (int i = 0; i < TRIES; i++) {
 			BlockPos floor = findFloor(level, geode.offset(random.nextIntBetweenInclusive(-AROUND_GEODE, AROUND_GEODE),
-					random.nextIntBetweenInclusive(-AROUND_GEODE, AROUND_GEODE), random.nextIntBetweenInclusive(-AROUND_GEODE, AROUND_GEODE)), MAX_LIGHT);
+					random.nextIntBetweenInclusive(-AROUND_GEODE, AROUND_GEODE), random.nextIntBetweenInclusive(-AROUND_GEODE, AROUND_GEODE)), lights);
 
 			if (floor != null && floor.closerThan(geode, AROUND_GEODE * 2) && level.getBlockState(floor.below()).is(GEODE_GROUND)) {
 				return spawn(level, GremlinType.AMETHYST, floor);
@@ -323,8 +325,8 @@ public final class GremlinSpawner {
 				gremlin -> !gremlin.isPersistenceRequired() && !gremlin.requiresCustomPersistence() && which.test(gremlin)).size();
 	}
 
-	/** The first dark place to stand from here down, or null if there is none nearby. */
-	private static @Nullable BlockPos findFloor(ServerLevel level, BlockPos from, int maxLight) {
+	/** The first place to stand from here down that is underground and where nobody has placed a light, or null if there is none nearby. */
+	private static @Nullable BlockPos findFloor(ServerLevel level, BlockPos from, PlacedLights lights) {
 		if (!level.isPositionEntityTicking(from)) {
 			return null;
 		}
@@ -340,13 +342,31 @@ public final class GremlinSpawner {
 
 			if (!level.isEmptyBlock(below)) {
 				boolean isGood = level.isEmptyBlock(pos.above()) && level.getBlockState(below).isFaceSturdy(level, below, Direction.UP)
-						&& level.getBrightness(LightLayer.SKY, pos) == 0 && level.getBrightness(LightLayer.BLOCK, pos) <= maxLight
-						&& isAwayFromPlayers(level, pos);
+						&& isUnderground(level, pos) && isAwayFromPlayers(level, pos) && !lights.areAround(pos);
 				return isGood ? pos.immutable() : null;
 			}
 		}
 
 		return null;
+	}
+
+	/** The sun may shine into a cave, but then there has to be rock above. A roof that someone built makes no cave. */
+	private static boolean isUnderground(ServerLevel level, BlockPos pos) {
+		if (level.getBrightness(LightLayer.SKY, pos) == 0) {
+			return true;
+		}
+
+		int surface = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, pos.getX(), pos.getZ());
+
+		for (BlockPos.MutableBlockPos above = pos.above(2).mutable(); above.getY() < surface; above.move(Direction.UP)) {
+			BlockState state = level.getBlockState(above);
+
+			if (state.isFaceSturdy(level, above, Direction.DOWN)) {
+				return state.is(CAVE_GROUND) || state.is(TOP_GROUND);
+			}
+		}
+
+		return false;
 	}
 
 	/** Nobody should see one appear in front of them. */

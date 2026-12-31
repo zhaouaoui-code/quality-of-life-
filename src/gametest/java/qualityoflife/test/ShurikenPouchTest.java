@@ -43,8 +43,6 @@ import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.Vec3;
 
-import qualityoflife.mushroom.MushroomType;
-import qualityoflife.mushroom.Mushrooms;
 import qualityoflife.obsidian.Obsidian;
 import qualityoflife.obsidian.ObsidianShuriken;
 import qualityoflife.obsidian.ShurikenPouchItem;
@@ -52,23 +50,13 @@ import qualityoflife.obsidian.ShurikenPouchItem;
 public class ShurikenPouchTest {
 	private static final Set<ResourceKey<Enchantment>> ALLOWED = Set.of(Enchantments.POWER, Enchantments.PUNCH, Enchantments.FLAME);
 
-	/** The bundle, then four iron ingots, and then the spores of all four kinds. */
-	private static List<ItemStack> ingredients(ItemStack bundle) {
-		List<ItemStack> grid = new ArrayList<>(Collections.nCopies(5, new ItemStack(Items.IRON_INGOT)));
-		grid.set(0, bundle);
-
-		for (MushroomType type : MushroomType.values()) {
-			grid.add(new ItemStack(Mushrooms.SPORES.get(type)));
+	private static ItemStack craft(GameTestHelper helper, ItemStack middle) {
+		// An iron ingot on each side of the bundle.
+		List<ItemStack> grid = new ArrayList<>(Collections.nCopies(9, ItemStack.EMPTY));
+		for (int slot : new int[] {1, 3, 5, 7}) {
+			grid.set(slot, new ItemStack(Items.IRON_INGOT));
 		}
-
-		return grid;
-	}
-
-	private static ItemStack craft(GameTestHelper helper, ItemStack bundle) {
-		return craft(helper, ingredients(bundle));
-	}
-
-	private static ItemStack craft(GameTestHelper helper, List<ItemStack> grid) {
+		grid.set(4, middle);
 		CraftingInput input = CraftingInput.of(3, 3, grid);
 		return helper.getLevel().recipeAccess().getRecipeFor(RecipeType.CRAFTING, input, helper.getLevel())
 				.map(recipe -> recipe.value().assemble(input)).orElse(ItemStack.EMPTY);
@@ -105,50 +93,6 @@ public class ShurikenPouchTest {
 
 		helper.assertTrue(bundles == 17, bundles + " bundles");
 		helper.assertTrue(craft(helper, new ItemStack(Items.LEATHER)).isEmpty(), "Leather is no bundle");
-		helper.succeed();
-	}
-
-	/** Nobody has to remember where which spores go. */
-	@GameTest
-	public void isCraftedInAnyOrder(GameTestHelper helper) {
-		List<ItemStack> grid = ingredients(new ItemStack(Items.BUNDLE));
-		java.util.Random random = new java.util.Random(7);
-
-		for (int i = 0; i < 200; i++) {
-			Collections.shuffle(grid, random);
-			helper.assertTrue(craft(helper, grid).is(Obsidian.SHURIKEN_POUCH), "It is not made of " + grid);
-		}
-
-		helper.succeed();
-	}
-
-	/** Each of the nine is needed. */
-	@GameTest
-	public void needsFourIngotsAndAllFourSpores(GameTestHelper helper) {
-		ItemStack bundle = new ItemStack(Items.BUNDLE);
-
-		for (int slot = 0; slot < 9; slot++) {
-			List<ItemStack> grid = ingredients(bundle);
-			grid.set(slot, ItemStack.EMPTY);
-			helper.assertTrue(craft(helper, grid).isEmpty(), "It works without " + ingredients(bundle).get(slot));
-			grid.set(slot, new ItemStack(Items.IRON_NUGGET));
-			helper.assertTrue(craft(helper, grid).isEmpty(), "A nugget replaces " + ingredients(bundle).get(slot));
-		}
-
-		for (int missing = 5; missing < 9; missing++) {
-			for (int twice = 5; twice < 9; twice++) {
-				if (missing != twice) {
-					List<ItemStack> grid = ingredients(bundle);
-					grid.set(missing, grid.get(twice).copy());
-					helper.assertTrue(craft(helper, grid).isEmpty(), "It works with twice " + grid.get(twice));
-				}
-			}
-		}
-
-		List<ItemStack> old = new ArrayList<>(Collections.nCopies(9, ItemStack.EMPTY));
-		old.set(4, bundle);
-		List.of(1, 3, 5, 7).forEach(slot -> old.set(slot, new ItemStack(Items.IRON_INGOT)));
-		helper.assertTrue(craft(helper, old).isEmpty(), "It works without any spores");
 		helper.succeed();
 	}
 

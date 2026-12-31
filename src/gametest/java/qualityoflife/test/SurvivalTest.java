@@ -57,8 +57,6 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
-import qualityoflife.mushroom.MushroomType;
-import qualityoflife.mushroom.Mushrooms;
 import qualityoflife.obsidian.ChippedObsidianBlock;
 import qualityoflife.obsidian.Obsidian;
 import qualityoflife.obsidian.ObsidianShuriken;
@@ -499,21 +497,13 @@ public class SurvivalTest implements FabricClientGameTest {
 		int shuriken = count(Obsidian.SHURIKEN);
 		int ingots = count(Items.IRON_INGOT);
 		give(Items.BUNDLE, 1, Items.IRON_INGOT, 4);
-		List<Item> spores = List.of(Mushrooms.SPORES.get(MushroomType.RED), Mushrooms.SPORES.get(MushroomType.BROWN), Mushrooms.SPORES.get(MushroomType.CRIMSON), Mushrooms.SPORES.get(MushroomType.WARPED));
-		give(spores.get(0), 1, spores.get(1), 1);
-		give(spores.get(2), 1, spores.get(3), 1);
 		openTable();
 		lay(Items.BUNDLE, 5);
 		lay(Items.IRON_INGOT, 2, 4, 6, 8);
-		lay(spores.get(0), 1);
-		lay(spores.get(1), 3);
-		lay(spores.get(2), 7);
-		check(inSlot(0).isEmpty(), "Three kinds of spores should not be enough for " + inSlot(0));
-		lay(spores.get(3), 9);
 		check(inSlot(0).is(Obsidian.SHURIKEN_POUCH), "The table offers " + inSlot(0));
 		context.takeScreenshot(TestScreenshotOptions.of("crafting-pouch").disableCounterPrefix());
 		takeResult();
-		check(count(Obsidian.SHURIKEN_POUCH) == 1 && count(Items.IRON_INGOT) == ingots && count(Items.BUNDLE) == 0 && spores.stream().allMatch(item -> count(item) == 0), "It should cost the bundle, four iron ingots and the spores");
+		check(count(Obsidian.SHURIKEN_POUCH) == 1 && count(Items.IRON_INGOT) == ingots && count(Items.BUNDLE) == 0, "It should cost the bundle and four iron ingots");
 
 		// Fill it in the inventory.
 		closeScreen();

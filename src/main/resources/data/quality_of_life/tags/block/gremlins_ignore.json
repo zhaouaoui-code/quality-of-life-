@@ -1,0 +1,22 @@
+{
+  "values": [
+    "minecraft:lava",
+    "minecraft:fire",
+    "minecraft:soul_fire",
+    "minecraft:glow_lichen",
+    "minecraft:cave_vines",
+    "minecraft:cave_vines_plant",
+    "minecraft:sea_pickle",
+    "minecraft:large_amethyst_bud",
+    "minecraft:amethyst_cluster",
+    "minecraft:redstone_ore",
+    "minecraft:deepslate_redstone_ore",
+    "minecraft:crying_obsidian",
+    "minecraft:sculk_catalyst",
+    "minecraft:trial_spawner",
+    "minecraft:vault",
+    "minecraft:end_portal",
+    "minecraft:end_gateway",
+    "quality_of_life:gremlin_glow"
+  ]
+}

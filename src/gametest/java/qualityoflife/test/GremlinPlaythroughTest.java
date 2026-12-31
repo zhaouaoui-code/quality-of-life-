@@ -31,7 +31,10 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.MultifaceBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -44,11 +47,13 @@ import qualityoflife.gremlin.GremlinHome;
 import qualityoflife.gremlin.GremlinSpawner;
 import qualityoflife.gremlin.GremlinType;
 import qualityoflife.gremlin.Gremlins;
+import qualityoflife.gremlin.PlacedLights;
 
 /** Looks at all gremlins, and for them: in the caves, a geode and the Nether of a normal world. */
 public class GremlinPlaythroughTest extends Playthrough {
 	/** High up in the air, where nothing is in the way. */
 	private static final int FLOOR = 220;
+	private static final BlockPos LICHEN = new BlockPos(0, FLOOR + 40, 0);
 	private static final AABB ARENA = new AABB(-20, FLOOR - 5, -20, 20, FLOOR + 20, 20);
 
 	@Override
@@ -80,6 +85,7 @@ public class GremlinPlaythroughTest extends Playthrough {
 			step("gremlins spawn in caves", this::spawnInCaves);
 			step("gremlins love structures", this::spawnInStructures);
 			step("gremlins love landscapes", this::spawnInLandscapes);
+			step("gremlins stay away from lights", this::avoidLights);
 			step("gremlins spawn by themselves", this::waitInCave);
 			step("gremlins spawn around a geode", this::spawnAroundGeode);
 			step("gremlins spawn in the nether", this::spawnInNether);
@@ -280,7 +286,7 @@ public class GremlinPlaythroughTest extends Playthrough {
 					BlockPos pos = gremlin.blockPosition();
 					found.count++;
 					found.kinds.merge(gremlin.ore, 1, Integer::sum);
-					check(there.getBrightness(LightLayer.SKY, pos) == 0 && !gremlin.isInWall(), gremlin.ore + " at a wrong place: " + pos);
+					check(!there.canSeeSky(pos) && !gremlin.isInWall(), gremlin.ore + " at a wrong place: " + pos);
 					GremlinHome home = GremlinHome.landscape(there, pos);
 					check(gremlin.ore.amountAt(pos.getY()) > 0 || home != null && home.favorite == gremlin.ore, gremlin.ore + " at the wrong height: " + pos);
 					check(gremlin.distanceTo(player()) >= 12.0F, gremlin.ore + " appeared in front of the player");
@@ -463,13 +469,14 @@ public class GremlinPlaythroughTest extends Playthrough {
 						inside.kinds.merge(gremlin.ore, 1, Integer::sum);
 					}
 
-					check(level.getBrightness(LightLayer.SKY, gremlin.blockPosition()) == 0, gremlin.ore + " under the sky");
+					check(!level.canSeeSky(gremlin.blockPosition()), gremlin.ore + " under the sky");
 				});
 				all.count += inside.count;
 				inside.kinds.forEach((type, count) -> all.kinds.merge(type, count, Integer::sum));
 				System.out.println("PLAYTHROUGH measured: " + home + " " + part + " of 60 tries " + some.count + " worked, " + inside.count + " inside, each took " + time[0] / 60000 + " microseconds: " + inside.kinds);
 
 				if (some.count > 5 && all.count >= 30 && i == 1 || i == 2) {
+					lightStructure(home);
 					photographOne(home.favorite, GremlinSpawner::spawnInStructure, "home-" + home.name().toLowerCase(java.util.Locale.ROOT));
 					i = 3;
 				}
@@ -482,6 +489,33 @@ public class GremlinPlaythroughTest extends Playthrough {
 		}
 
 		check(problems.isEmpty(), "Too few at home: " + problems);
+	}
+
+	/** Its own lights don't matter, but those that a player places do. */
+	private void lightStructure(GremlinHome home) {
+		server(level -> {
+			BlockPos spot = null;
+
+			for (int i = 0; i < 40 && spot == null; i++) {
+				near(here()).forEach(Entity::discard);
+				Gremlin gremlin = GremlinSpawner.spawnInStructure(here(), player().blockPosition());
+				spot = gremlin == null ? null : gremlin.blockPosition();
+			}
+
+			check(spot != null, "No place in " + home);
+			near(here()).forEach(Entity::discard);
+			BlockState before = here().getBlockState(spot);
+			BlockState own = (here().dimension() == Level.NETHER ? Blocks.GLOWSTONE : Blocks.SOUL_LANTERN).defaultBlockState();
+			int quietly = Block.UPDATE_CLIENTS | Block.UPDATE_SKIP_ALL_SIDEEFFECTS;
+			here().setBlock(spot, own, quietly);
+			check(!new PlacedLights(here()).areAround(spot), own + " belongs to " + home);
+			PlacedLights.remember(here(), spot, own);
+			check(new PlacedLights(here()).areAround(spot), own + " of a player in " + home);
+			here().setBlock(spot, Blocks.TORCH.defaultBlockState(), quietly);
+			check(new PlacedLights(here()).areAround(spot), "A torch in " + home);
+			here().setBlock(spot, before, quietly);
+			check(!new PlacedLights(here()).areAround(spot), "The torch in " + home + " is gone");
+		});
 	}
 
 	private void spawnInLandscapes() {
@@ -563,7 +597,7 @@ public class GremlinPlaythroughTest extends Playthrough {
 			for (int i = 0; i < 720; i++) {
 				near(here()).forEach(Entity::discard);
 				GremlinSpawner.spawnAround(here(), player().blockPosition());
-				golden += (int) near(here()).stream().filter(gremlin -> gremlin.ore == GremlinType.GOLD && here().getBrightness(LightLayer.SKY, gremlin.blockPosition()) > 0).count();
+				golden += (int) near(here()).stream().filter(gremlin -> gremlin.ore == GremlinType.GOLD && here().canSeeSky(gremlin.blockPosition())).count();
 			}
 
 			near(here()).forEach(Entity::discard);
@@ -583,7 +617,7 @@ public class GremlinPlaythroughTest extends Playthrough {
 			player().onUpdateAbilities();
 		});
 		context.waitTicks(900);
-		List<Vec3> found = onServer(level -> near(here()).stream().filter(gremlin -> gremlin.ore == GremlinType.COAL && here().getBrightness(LightLayer.SKY, gremlin.blockPosition()) > 0)
+		List<Vec3> found = onServer(level -> near(here()).stream().filter(gremlin -> gremlin.ore == GremlinType.COAL && here().canSeeSky(gremlin.blockPosition()))
 				.sorted(java.util.Comparator.comparingDouble(gremlin -> gremlin.distanceToSqr(player()))).map(Entity::position).toList());
 		System.out.println("PLAYTHROUGH measured: after 900 ticks on a mountain there were " + found.size() + " coal gremlins");
 		check(found.size() >= 5, "Only " + found.size() + " coal gremlins on the mountain");
@@ -594,8 +628,8 @@ public class GremlinPlaythroughTest extends Playthrough {
 		server(level -> near(here()).forEach(Entity::discard));
 	}
 
-	/** Nobody helps here. The player waits in a cell of glass in a cave. */
-	private void waitInCave() {
+	/** Goes to the best of six caves. Returns how many of 30 tries work there. */
+	private int goToCave() {
 		int best = 0;
 		int most = 0;
 
@@ -611,6 +645,81 @@ public class GremlinPlaythroughTest extends Playthrough {
 
 		check(most > 15, "No good cave found, only " + most + " of 30 worked");
 		goTo(Level.OVERWORLD, 200 + best * 96, -20, -150 + best % 2 * 200);
+		return most;
+	}
+
+	/** Where they appear in 400 tries. */
+	private List<BlockPos> findSpots(BlockPos center) {
+		List<BlockPos> spots = new ArrayList<>();
+
+		for (int i = 0; i < 400; i++) {
+			near(here()).forEach(Entity::discard);
+			Gremlin gremlin = GremlinSpawner.spawnNear(here(), center);
+
+			if (gremlin != null) {
+				spots.add(gremlin.blockPosition());
+			}
+		}
+
+		near(here()).forEach(Entity::discard);
+		return spots;
+	}
+
+	private static List<BlockPos> around(List<BlockPos> spots, BlockPos place) {
+		return spots.stream().filter(spot -> spot.distSqr(place) <= PlacedLights.DISTANCE * PlacedLights.DISTANCE).toList();
+	}
+
+	/** Places a torch and pours out lava in a cave, with real clicks. */
+	private void avoidLights() {
+		goToCave();
+		BlockPos center = onServer(level -> player().blockPosition());
+		List<BlockPos> before = onServer(level -> findSpots(center));
+		// Where most of them live.
+		BlockPos place = before.stream().max(java.util.Comparator.comparingInt(spot -> around(before, spot).size())).orElseThrow();
+		int usual = around(before, place).size();
+		check(usual > 30, "Only " + usual + " of " + before.size() + " live around " + place);
+
+		int besideLava = onServer(level -> {
+			BlockState ground = here().getBlockState(place.below());
+			here().setBlock(place.below(), Blocks.LAVA.defaultBlockState(), Block.UPDATE_CLIENTS);
+			int count = around(findSpots(center), place).size();
+			here().setBlock(place.below(), ground, Block.UPDATE_CLIENTS);
+			return count;
+		});
+		check(besideLava > usual / 2, "Beside natural lava there were " + besideLava + " instead of " + usual);
+
+		for (var item : List.of(Items.TORCH, Items.LAVA_BUCKET)) {
+			server(level -> {
+				player().setGameMode(GameType.CREATIVE);
+				player().getAbilities().flying = true;
+				player().onUpdateAbilities();
+				player().teleportTo(place.getX() + 0.5, place.getY(), place.getZ() + 0.5);
+				player().setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item));
+			});
+			context.waitTicks(10);
+			lookAt(Vec3.atBottomCenterOf(place));
+			context.waitTicks(3);
+			context.getInput().pressKey(options -> options.keyUse);
+			context.waitTicks(3);
+			Block light = item == Items.TORCH ? Blocks.TORCH : Blocks.LAVA;
+			check(onServer(level -> here().getBlockState(place).is(light)), "The click placed no " + light + " but " + onServer(level -> here().getBlockState(place)));
+			server(level -> player().setGameMode(GameType.SPECTATOR));
+			context.waitTicks(20);
+			photograph("cave-with-" + (item == Items.TORCH ? "torch" : "lava"));
+			long dark = onServer(level -> around(before, place).stream().filter(spot -> here().getBrightness(LightLayer.BLOCK, spot) == 0).count());
+			List<BlockPos> after = onServer(level -> findSpots(center));
+			System.out.println("PLAYTHROUGH measured: around " + light + " " + around(after, place).size() + " of " + after.size() + " gremlins, before " + usual + " of " + before.size() + ", " + dark + " of them in the dark");
+			check(around(after, place).isEmpty(), "Beside " + light + " appeared " + around(after, place));
+			server(level -> here().setBlockAndUpdate(place, Blocks.AIR.defaultBlockState()));
+			context.waitTicks(200);
+			int again = onServer(level -> around(findSpots(center), place).size());
+			check(again > usual / 3, "Without " + light + " there are only " + again + " instead of " + usual);
+		}
+	}
+
+	/** Nobody helps here. The player waits in a cell of glass in a cave. */
+	private void waitInCave() {
+		int most = goToCave();
 		server(level -> {
 			near(here()).forEach(Entity::discard);
 			BlockPos cell = player().blockPosition();
@@ -796,6 +905,14 @@ public class GremlinPlaythroughTest extends Playthrough {
 			put(level, GremlinType.GOLD, -2.5, 2.5, 180.0F).setNoAi(true);
 		});
 		context.waitTicks(10);
+		// Lichen from a player, high above the others.
+		server(level -> {
+			level.setBlock(LICHEN.below(), Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+			level.setBlock(LICHEN, Blocks.GLOW_LICHEN.defaultBlockState().setValue(MultifaceBlock.getFaceProperty(net.minecraft.core.Direction.DOWN), true), Block.UPDATE_CLIENTS);
+			check(!new PlacedLights(level).areAround(LICHEN.above(8)), "There is another light");
+			PlacedLights.remember(level, LICHEN, level.getBlockState(LICHEN));
+			check(new PlacedLights(level).areAround(LICHEN.above(8)), "Nobody remembers the lichen");
+		});
 		// Its light is still there when the world is saved, because no time passes.
 		command("tick freeze");
 		context.waitTicks(3);
@@ -813,6 +930,7 @@ public class GremlinPlaythroughTest extends Playthrough {
 			check(gremlins.size() == 1 && gremlins.getFirst().ore == GremlinType.DIAMOND && gremlins.getFirst().isDeepslate(), "Not the same gremlin: " + gremlins);
 			check(countLights(level) == 1 && level.getBlockState(gremlins.getFirst().glowPos()).is(Gremlins.GLOW), countLights(level) + " lights after coming back");
 		});
+		check(onServer(level -> level.getBlockState(LICHEN).is(Blocks.GLOW_LICHEN) && new PlacedLights(level).areAround(LICHEN.above(8))), "The lichen is forgotten");
 		fly(2.5, FLOOR + 0.2, 0.2, 20.0F);
 		photograph("gremlin-after-coming-back");
 	}

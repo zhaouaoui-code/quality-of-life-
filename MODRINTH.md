@@ -62,6 +62,7 @@ they **give off a tiny bit of light**, so a faint glow around a corner is often 
 - **Everyone has a favorite place:** look for diamond gremlins in ancient cities, copper ones in trial chambers, iron ones in
   mineshafts, gold ones in mesas and emerald ones in the caves under mountains. Lots of coal ones
   walk around on top of mountains, and rarely an emerald one. On top of mesas you meet a gold one now and then.
+- **Light keeps them away:** none appears near torches, lanterns or other lights that you place. Natural light, such as lava or glow lichen, doesn't bother them.
 - **Amethyst gremlins** live around geodes.
 - **In the Nether** live many nether gold and quartz gremlins, and very rarely one made of ancient debris. Fortresses have a few more
   gold ones, and bastions are the best place to look for ancient debris.
@@ -93,9 +94,9 @@ Cave spiders don't poison you any more. Their bite just hurts a little more.
 ### Obsidian shuriken
 
 - **Obsidian Chipper** (an iron ingot over a blaze rod): right-click obsidian to chip it away. Each block gives 9 to 12 chips.
-- **Obsidian Shuriken** (3 chips in any order): throw it every 1.5 seconds for 7 damage, half a heart more than an arrow's usual 6. It spins, sticks where it lands
+- **Obsidian Shuriken** (3 chips in any order): throw it every 1.5 seconds for 7 damage, half a heart more than an arrow's usual 6. It flies about half as far as an arrow, spins, sticks where it lands
   and stays there until you pick it up, but 1 in 4 breaks on impact. If everyone goes far away or leaves the server, it is gone.
-- **Shuriken Pouch** (an empty bundle, 4 iron ingots and 1 spore of each of the four kinds, in any order): holds 16 shuriken and throws them. Enchant it with
+- **Shuriken Pouch** (an empty bundle with an iron ingot on each of its four sides): holds 16 shuriken and throws them. Enchant it with
   **Power, Punch and Flame** at a table or an anvil, and the shuriken thrown from it hit harder, push and burn.
 
 ### Dynamite and Fire TNT
@@ -185,10 +186,12 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 
 ## Changelog for 1.7.1
 
-- The Obsidian Shuriken does 7 damage instead of 8: half a heart more than an arrow from a fully drawn bow, instead of a whole heart.
+- Ore gremlins no longer appear within 16 blocks of torches, lanterns and other lights that someone placed, so the parts of a cave that you have lit up are safe. Natural light, such as lava, glow lichen and the sun, doesn't bother them.
+- The Obsidian Shuriken does 7 damage instead of 8: half a heart more than an arrow's usual 6, instead of a whole heart.
+- Shuriken fly about half as far as an arrow from a fully drawn bow.
 - You can throw a shuriken every 1.5 seconds instead of every second.
 - Thor's Hammer rests for a second when it is back in your hand, before you can throw it again.
-- The Shuriken Pouch is made of an empty bundle, 4 iron ingots and 1 spore of each of the four kinds, instead of a bundle and 8 iron nuggets.
+- The Shuriken Pouch is made of an empty bundle and 4 iron ingots, one on each side, instead of 8 iron nuggets.
 - Gold gremlins walk around on top of mesas twice as often: about one a minute, and up to 3 around you.
 
 ## Changelog for 1.7.0

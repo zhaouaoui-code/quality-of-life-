@@ -89,7 +89,7 @@ and run away from players.
 
 ### Spore balls
 
-Craft spores with one other item, then throw the ball. One spore of each kind also goes into a [Shuriken Pouch](#obsidian-chipper-and-shuriken).
+Craft spores with one other item, then throw the ball.
 
 | Ball | Craft with | Where it lands |
 | --- | --- | --- |
@@ -159,11 +159,16 @@ and run away when they are hurt. Their eyes shine in the dark, and each gives of
 - On top of mountains, from a height of 100 up, coal gremlins and very few emerald ones (1 of 100) walk around, and on mesas only
   gold ones, by day and by night.
 - Sculk sensors don't hear them unless one steps right onto a sensor, and the warden leaves them alone.
-- Up to 8 live in the dark around you, plus 4 at a geode, 10 on top of mountains and 3 on mesas. Those you keep don't count. A new one
+- **They stay away from places that you have lit up.** None appears within 16 blocks of a torch, lantern, campfire, candle, lamp or any other light that
+  someone placed, not even behind a wall or in a dark corner. Natural light doesn't bother them: lava, glow lichen, glow berries, amethyst, fire, and sunlight
+  that falls into a cave. But lava that you pour out and glow lichen that you place count as yours. The lights that belong to mineshafts, trial
+  chambers, ancient cities and bastions don't keep them away either. Those that are already there can still walk into the light.
+- Up to 8 live in caves around you, plus 4 at a geode, 10 on top of mountains and 3 on mesas. Those you keep don't count. A new one
   may appear every 10 seconds, on natural ground or the floors of those structures. On top of mountains up to 3 come at a time, and on
   mesas it takes about a minute.
 - Data packs can change the ground with the block tags `quality_of_life:cave_gremlins_spawn_on`, `structure_gremlins_spawn_on`,
-  `surface_gremlins_spawn_on`, `amethyst_gremlins_spawn_on` and `nether_gremlins_spawn_on`, and the places that they love with the
+  `surface_gremlins_spawn_on`, `amethyst_gremlins_spawn_on` and `nether_gremlins_spawn_on`, the lights with `gremlins_avoid`, `gremlins_ignore`,
+  `gremlins_ignore_in_structures` and `gremlins_ignore_in_the_nether`, and the places that they love with the
   structure tags `gremlins_love/ancient_cities`, `trial_chambers`, `mineshafts`, `fortresses` and `bastions` and the biome tags `gremlins_love/mesas` and `mountains`.
 - Those that come out of deepslate are made of it. Those from the Nether don't burn.
 - They are gone when you go far away, like most mobs in caves. Give one a name tag or put it on a lead to keep it.
@@ -218,10 +223,9 @@ Cave spiders no longer poison you. Their bite hurts a little more instead: 3 dam
 - **Obsidian Chipper:** an iron ingot over a blaze rod. Hold right-click on obsidian to chip it away; each block gives
   9 to 12 chips and gets visibly smaller. It lasts 250 chips.
 - **Obsidian Shuriken:** 3 chips in any order. It deals 7 damage (3½ hearts), half a heart more than an arrow's usual 6, and can
-  be thrown every 1.5 seconds, a little slower than a bow shoots. It sticks where it lands, but 1 in 4 breaks on impact.
+  be thrown every 1.5 seconds, a little slower than a bow shoots. It flies about half as far as an arrow from a fully drawn bow. It sticks where it lands, but 1 in 4 breaks on impact.
   The others stay there until someone picks them up. They are only gone once everybody is so far away, or has left the server, that the game unloads the place.
-- **Shuriken Pouch:** an empty bundle, 4 iron ingots and 1 spore of each of the four kinds (red, brown, crimson and warped), in any order.
-  It holds 16 shuriken, filled and emptied like a bundle,
+- **Shuriken Pouch:** an empty bundle with an iron ingot on each of its four sides. It holds 16 shuriken, filled and emptied like a bundle,
   and throws them on right-click. **Power, Punch and Flame** from an enchanting table or a book work on the shuriken thrown
   from it, by the same amounts as on a bow.
 
