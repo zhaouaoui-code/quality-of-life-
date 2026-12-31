@@ -3,13 +3,16 @@ package qualityoflife.client.lightning;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.entity.state.ArmedEntityRenderState;
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import org.jspecify.annotations.Nullable;
 
 import qualityoflife.lightning.BoltCharge;
@@ -25,6 +28,10 @@ public final class BoltPose {
 	private static final float AIM_TICKS = 1.5F;
 	/** Until then the hammer points at the target. */
 	private static final float HOLD_TICKS = 5.0F;
+	/** Where the game puts the right hand in front of the player. */
+	private static final float HAND_X = 0.56F;
+	private static final float HAND_Y = -0.52F;
+	private static final float HAND_Z = -0.72F;
 
 	/** How much of each pose there is. The rest is how they stood before. */
 	private final float raised;
@@ -43,12 +50,20 @@ public final class BoltPose {
 		this.time = time;
 	}
 
+	private static BoltPose gathering(float time) {
+		return new BoltPose(smooth(time / LIFT_TICKS), 0.0F, Math.min(time / HammerBolt.CHARGE_TICKS, 1.0F), time);
+	}
+
+	private static float timeSince(LivingEntity entity, BoltCharge charge, float partialTick) {
+		return Math.max(entity.level().getGameTime() - charge.start() + partialTick, 0.0F);
+	}
+
 	/** Called whenever a player is about to be drawn. */
 	public static void extract(LivingEntity entity, ArmedEntityRenderState state, float partialTick) {
 		BoltCharge charge = entity.getAttached(HammerBolt.CHARGING);
 
 		if (charge != null) {
-			state.setData(GATHERING, new Gathering(charge.hand().asArm(state.mainArm), Math.max(entity.level().getGameTime() - charge.start() + partialTick, 0.0F)));
+			state.setData(GATHERING, new Gathering(charge.hand().asArm(state.mainArm), timeSince(entity, charge, partialTick)));
 		} else if (state.getData(GATHERING) != null) {
 			state.setData(GATHERING, null);
 		}
@@ -63,9 +78,13 @@ public final class BoltPose {
 		Gathering gathering = state.getData(GATHERING);
 
 		if (gathering != null) {
-			return gathering.arm == arm ? new BoltPose(smooth(gathering.time / LIFT_TICKS), 0.0F, Math.min(gathering.time / HammerBolt.CHARGE_TICKS, 1.0F), gathering.time) : null;
+			return gathering.arm == arm ? gathering(gathering.time) : null;
 		}
 
+		return shooting(state, arm);
+	}
+
+	private static @Nullable BoltPose shooting(ArmedEntityRenderState state, HumanoidArm arm) {
 		LivingEntity.SwingDescription swing = state.currentSwing;
 
 		if (swing == null || !swing.animation().equals(HammerBolt.SHOT) || swing.hand().asArm(state.mainArm) != arm) {
@@ -121,18 +140,39 @@ public final class BoltPose {
 		}
 	}
 
-	/** What the player sees in front of them. Returns whether it is about a bolt. */
+	/** What the player sees in front of them when they shoot. Returns whether they do. */
 	public static boolean hold(ArmedEntityRenderState state, HumanoidArm arm, PoseStack stack) {
-		BoltPose pose = of(state, arm);
+		BoltPose pose = SmashPose.heldIn(state, arm).getItem() instanceof ThorsHammerItem ? shooting(state, arm) : null;
 
 		if (pose == null) {
 			return false;
 		}
 
-		float side = arm == HumanoidArm.RIGHT ? 1.0F : -1.0F;
-		stack.translate(side * pose.at(0.0F, 0.02F, -0.2F) + 0.006F * pose.shaking(2.3F), pose.at(0.0F, 0.22F, 0.12F) + 0.006F * pose.shaking(1.7F), pose.at(0.0F, 0.0F, -0.3F));
-		stack.rotateDegrees(Axis.ZP, side * pose.at(0.0F, 6.0F, 4.0F));
-		stack.rotateDegrees(Axis.XP, pose.at(0.0F, 12.0F, -62.0F));
+		pose.move(stack, arm);
 		return true;
+	}
+
+	/** What the player sees while they gather lightning. Called before the hand gets to its place, because the game only moves it any further when it swings. */
+	public static void raise(InteractionHand hand, PoseStack stack) {
+		Minecraft client = Minecraft.getInstance();
+		Player player = client.player;
+		BoltCharge charge = player == null ? null : player.getAttached(HammerBolt.CHARGING);
+
+		if (charge == null || charge.hand() != hand) {
+			return;
+		}
+
+		HumanoidArm arm = hand.asArm(player.getMainArm());
+		float x = arm == HumanoidArm.RIGHT ? HAND_X : -HAND_X;
+		stack.translate(x, HAND_Y, HAND_Z);
+		gathering(timeSince(player, charge, client.getDeltaTracker().getGameTimeDeltaPartialTick(false))).move(stack, arm);
+		stack.translate(-x, -HAND_Y, -HAND_Z);
+	}
+
+	private void move(PoseStack stack, HumanoidArm arm) {
+		float side = arm == HumanoidArm.RIGHT ? 1.0F : -1.0F;
+		stack.translate(side * at(0.0F, 0.02F, -0.2F) + 0.006F * shaking(2.3F), at(0.0F, 0.22F, 0.12F) + 0.006F * shaking(1.7F), at(0.0F, 0.0F, -0.3F));
+		stack.rotateDegrees(Axis.ZP, side * at(0.0F, 6.0F, 4.0F));
+		stack.rotateDegrees(Axis.XP, at(0.0F, 12.0F, -62.0F));
 	}
 }

@@ -29,7 +29,7 @@ import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /** A little piece of ore that walks around in caves and shines a bit. It harms nobody. */
-public class Gremlin extends PathfinderMob {
+public class Gremlin extends PathfinderMob implements Shining {
 	private static final EntityDataAccessor<Boolean> DEEPSLATE = SynchedEntityData.defineId(Gremlin.class, EntityDataSerializers.BOOLEAN);
 
 	public final GremlinType ore;
@@ -72,10 +72,9 @@ public class Gremlin extends PathfinderMob {
 		return super.finalizeSpawn(level, difficulty, reason, group);
 	}
 
-	/** Where its light comes from: the place where it stands, or the one above if something like a plant is there. */
+	@Override
 	public BlockPos glowPos() {
-		BlockPos pos = BlockPos.containing(getX(), getY(0.5), getZ());
-		return !GremlinGlowBlock.canShine(level().getBlockState(pos)) && GremlinGlowBlock.canShine(level().getBlockState(pos.above())) ? pos.above() : pos;
+		return Shining.glowPos(this);
 	}
 
 	@Override

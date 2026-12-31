@@ -10,6 +10,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
@@ -25,6 +26,8 @@ public final class Gremlins {
 	public static final Block GLOW = registerGlow();
 	public static final Map<GremlinType, EntityType<Gremlin>> TYPES = new EnumMap<>(GremlinType.class);
 	public static final Map<GremlinType, Item> SPAWN_EGGS = new EnumMap<>(GremlinType.class);
+	public static final Map<JockType, EntityType<OreJock>> JOCKS = new EnumMap<>(JockType.class);
+	public static final Map<JockType, Item> JOCK_SPAWN_EGGS = new EnumMap<>(JockType.class);
 
 	private Gremlins() {
 	}
@@ -34,7 +37,14 @@ public final class Gremlins {
 			register(type);
 		}
 
-		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.SPAWN_EGGS).register(tab -> SPAWN_EGGS.values().forEach(tab::accept));
+		for (JockType type : JockType.values()) {
+			register(type);
+		}
+
+		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.SPAWN_EGGS).register(tab -> {
+			SPAWN_EGGS.values().forEach(tab::accept);
+			JOCK_SPAWN_EGGS.values().forEach(tab::accept);
+		});
 		GremlinSpawner.initialize();
 	}
 
@@ -59,8 +69,27 @@ public final class Gremlins {
 		EntityType<Gremlin> entity = Registry.register(BuiltInRegistries.ENTITY_TYPE, key, builder.build(key));
 		FabricDefaultAttributeRegistry.register(entity, Gremlin.createAttributes(type));
 		TYPES.put(type, entity);
+		SPAWN_EGGS.put(type, registerEgg(name, entity));
+	}
 
+	/** They are monsters. There are so few that others hardly notice. */
+	private static void register(JockType type) {
+		ResourceKey<EntityType<?>> key = ResourceKey.create(Registries.ENTITY_TYPE, QualityOfLife.id(type.id));
+		EntityType.Builder<OreJock> builder = EntityType.Builder.<OreJock>of((entityType, level) -> new OreJock(entityType, level, type), MobCategory.MONSTER)
+				.sized(1.4F, 2.3F).eyeHeight(1.35F).clientTrackingRange(10).notInPeaceful();
+
+		if (type == JockType.NETHER) {
+			builder.fireImmune();
+		}
+
+		EntityType<OreJock> entity = Registry.register(BuiltInRegistries.ENTITY_TYPE, key, builder.build(key));
+		FabricDefaultAttributeRegistry.register(entity, OreJock.createAttributes());
+		JOCKS.put(type, entity);
+		JOCK_SPAWN_EGGS.put(type, registerEgg(type.id, entity));
+	}
+
+	private static Item registerEgg(String name, EntityType<? extends Mob> entity) {
 		ResourceKey<Item> egg = ResourceKey.create(Registries.ITEM, QualityOfLife.id(name + "_spawn_egg"));
-		SPAWN_EGGS.put(type, Registry.register(BuiltInRegistries.ITEM, egg, new SpawnEggItem(new Item.Properties().spawnEgg(entity).setId(egg))));
+		return Registry.register(BuiltInRegistries.ITEM, egg, new SpawnEggItem(new Item.Properties().spawnEgg(entity).setId(egg)));
 	}
 }

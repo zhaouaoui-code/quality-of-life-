@@ -10,6 +10,7 @@ import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.SectionPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -20,7 +21,6 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.stats.Stats;
-import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
@@ -61,7 +61,7 @@ public class HammerBolt extends Entity {
 	public static final double RANGE = 120.0;
 	/** The strongest leaders of zombies have almost 100 health, and armor doesn't help against it. */
 	public static final float DAMAGE = 100.0F;
-	/** For bosses, and those who almost are. */
+	/** For bosses, and those who almost are. The ender dragon only loses that much at its head, as with every weapon. */
 	public static final float BOSS_DAMAGE = 25.0F;
 	/** Two hearts for those that it jumps to. */
 	public static final float ARC_DAMAGE = 4.0F;
@@ -125,6 +125,13 @@ public class HammerBolt extends Entity {
 
 		if (hand == null || !canCharge(player, hand)) {
 			return false;
+		}
+
+		BoltCharge already = player.getAttached(CHARGING);
+
+		// Who asks twice does not begin again.
+		if (already != null && already.hand() == hand) {
+			return true;
 		}
 
 		player.setAttached(CHARGING, new BoltCharge(hand, player.level().getGameTime(), false));
@@ -254,16 +261,24 @@ public class HammerBolt extends Entity {
 		return new Hit(from, null);
 	}
 
+	/** Never waits for those that are still on their way. */
 	private static boolean isLoaded(ServerLevel level, Vec3 from, Vec3 to) {
-		return level.hasChunksAt(Mth.floor(Math.min(from.x, to.x)), Mth.floor(Math.min(from.z, to.z)), Mth.floor(Math.max(from.x, to.x)), Mth.floor(Math.max(from.z, to.z)));
+		for (int x = SectionPos.blockToSectionCoord(Math.min(from.x, to.x)); x <= SectionPos.blockToSectionCoord(Math.max(from.x, to.x)); x++) {
+			for (int z = SectionPos.blockToSectionCoord(Math.min(from.z, to.z)); z <= SectionPos.blockToSectionCoord(Math.max(from.z, to.z)); z++) {
+				if (level.getChunkSource().getChunkNow(x, z) == null) {
+					return false;
+				}
+			}
+		}
+
+		return true;
 	}
 
 	private static @Nullable Hit findTarget(ServerLevel level, ServerPlayer player, Vec3 from, Vec3 to) {
 		Hit closest = null;
 
 		for (Entity entity : level.getEntities(player, new AABB(from, to).inflate(1.0), entity -> canHit(player, entity))) {
-			AABB box = entity.getBoundingBox().inflate(MARGIN);
-			Optional<Vec3> spot = box.contains(from) ? Optional.of(from) : box.clip(from, to);
+			Optional<Vec3> spot = findSpot(entity.getBoundingBox(), from, to);
 
 			if (spot.isPresent() && (closest == null || spot.get().distanceToSqr(from) < closest.spot.distanceToSqr(from))) {
 				closest = new Hit(spot.get(), entity);
@@ -271,6 +286,21 @@ public class HammerBolt extends Entity {
 		}
 
 		return closest;
+	}
+
+	private static Optional<Vec3> findSpot(AABB body, Vec3 from, Vec3 to) {
+		AABB box = body.inflate(MARGIN);
+
+		if (!box.contains(from)) {
+			return box.clip(from, to);
+		}
+
+		// Someone who touches the player, maybe from behind.
+		if (body.contains(from)) {
+			return to.subtract(from).dot(body.getCenter().subtract(from)) > 0.0 ? Optional.of(from) : Optional.empty();
+		}
+
+		return body.clip(from, to);
 	}
 
 	/** Friends, pets, boats and the like are not in the way, and those who can't move because every player is too far away from them neither. */

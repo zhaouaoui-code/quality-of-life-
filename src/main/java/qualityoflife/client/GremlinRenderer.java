@@ -34,7 +34,7 @@ public class GremlinRenderer extends MobRenderer<Gremlin, GremlinRenderer.State,
 		});
 	}
 
-	private static Identifier texture(String name) {
+	static Identifier texture(String name) {
 		return QualityOfLife.id("textures/entity/gremlin/" + name + ".png");
 	}
 

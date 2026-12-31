@@ -3,6 +3,7 @@ package qualityoflife.gremlin;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -50,7 +51,7 @@ public class GremlinGlowBlock extends Block {
 
 	@Override
 	protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
-		if (level.getEntitiesOfClass(Gremlin.class, new AABB(pos).inflate(1.0), gremlin -> gremlin.isAlive() && gremlin.glowPos().equals(pos)).isEmpty()) {
+		if (level.getEntities((Entity) null, new AABB(pos).inflate(1.0), entity -> entity instanceof Shining light && entity.isAlive() && light.glowPos().equals(pos)).isEmpty()) {
 			level.setBlock(pos, Blocks.AIR.defaultBlockState(), QUIETLY);
 		} else {
 			level.scheduleTick(pos, this, CHECK_TICKS);

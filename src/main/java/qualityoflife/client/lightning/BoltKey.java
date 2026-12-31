@@ -20,6 +20,7 @@ import qualityoflife.QualityOfLife;
 import qualityoflife.lightning.BoltRequest;
 import qualityoflife.lightning.HammerBolt;
 import qualityoflife.lightning.Lightning;
+import qualityoflife.lightning.ShockEffect;
 import qualityoflife.lightning.ThorsHammerItem;
 
 /** The key for a bolt of lightning. Held down it gathers lightning in the hammer, and let go it shoots, like a bow. */
@@ -36,8 +37,17 @@ public final class BoltKey {
 	private static final int COLOR = 0xFF6FD0FF;
 	private static final int READY_COLOR = 0xFFFFFFFF;
 
+	/** If nothing has begun after this many ticks, the server is asked again. */
+	private static final int PATIENCE = 20;
+
 	/** Whether the server was asked for it since the key was pressed. */
 	private static boolean held;
+	/** Whether the hammer has begun to gather lightning since then. If it is interrupted, it doesn't begin again by itself. */
+	private static boolean begun;
+	/** For how many ticks the server has not answered. */
+	private static int waiting;
+	/** Whether the player was told to let go. */
+	private static boolean told;
 	/** For how many ticks the hammer has gathered lightning. The server only begins when it hears of it, so it is always ahead. */
 	private static int ticks;
 
@@ -62,15 +72,23 @@ public final class BoltKey {
 
 		if (player == null) {
 			held = false;
+			told = false;
 			ticks = 0;
 			return;
 		}
 
-		if (!player.hasAttached(HammerBolt.CHARGING)) {
+		boolean charging = player.hasAttached(HammerBolt.CHARGING);
+
+		if (!charging) {
 			// Not yet, or not any more: they were stunned, or the hammer is in the air now.
 			ticks = 0;
-		} else if (held && ++ticks == HammerBolt.CHARGE_TICKS) {
-			player.sendOverlayMessage(Component.translatable("block.quality_of_life.thors_hammer.ready", Component.keybind(BOLT.getName())));
+		} else if (held) {
+			begun = true;
+
+			if (++ticks == HammerBolt.CHARGE_TICKS) {
+				player.sendOverlayMessage(Component.translatable("block.quality_of_life.thors_hammer.ready", Component.keybind(BOLT.getName())));
+				told = true;
+			}
 		}
 
 		if (held) {
@@ -81,9 +99,17 @@ public final class BoltKey {
 				send(!interrupted && ticks >= HammerBolt.CHARGE_TICKS ? BoltRequest.Action.SHOOT : BoltRequest.Action.STOP);
 				held = false;
 				ticks = 0;
+			} else if (!begun && ++waiting >= PATIENCE) {
+				// The server knew something that the client didn't, for example that the hammer still rests.
+				held = false;
 			}
-		} else if (BOLT.isDown() && client.gui.screen() == null && !player.isSpectator() && ClientPlayNetworking.canSend(BoltRequest.TYPE)) {
+		} else if (BOLT.isDown() && !charging && client.gui.screen() == null && !player.isSpectator() && ClientPlayNetworking.canSend(BoltRequest.TYPE)) {
 			begin(player, pressed);
+		}
+
+		if (told && ticks == 0) {
+			player.sendOverlayMessage(Component.empty());
+			told = false;
 		}
 	}
 
@@ -98,9 +124,11 @@ public final class BoltKey {
 			if (pressed) {
 				player.sendOverlayMessage(Component.translatable("block.quality_of_life.thors_hammer.no_charge"));
 			}
-		} else if (!ThorsHammerItem.rests(player)) {
+		} else if (!ThorsHammerItem.rests(player) && !ShockEffect.isShocked(player)) {
 			send(BoltRequest.Action.CHARGE);
 			held = true;
+			begun = false;
+			waiting = 0;
 			ticks = 0;
 		}
 	}

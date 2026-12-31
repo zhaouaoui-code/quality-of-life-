@@ -37,6 +37,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
@@ -214,6 +215,7 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		step("shooting a bolt", this::shootBolt);
 		step("shooting a bolt from far away", this::shootFar);
 		step("shooting an end crystal", this::shootCrystal);
+		step("holding the key too soon", this::holdTooSoon);
 		step("a bolt seen from the side", this::filmBoltFromTheSide);
 		step("letting go of the bolt key too early", this::letGoTooEarly);
 		step("the bolt key without a charge", this::pressBoltKeyInVain);
@@ -1677,10 +1679,45 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		stand(new BlockPos(0, FLOOR, -10));
 		hold(hammer(1));
 		lookAt(new Vec3(0.5, FLOOR + 1.0, 12.0));
+		// The hammer still rests from the last one.
+		context.waitTicks(40);
 		holdBoltKey(46);
 		context.getInput().releaseKey(InputConstants.KEY_R);
 		context.waitTicks(6);
 		check(onServer(level -> all(level, EndCrystal.class).isEmpty()) && slams() == 0, "The crystal is still there, and the hammer has " + slams() + " charges");
+	}
+
+	/** Whoever holds the key already while the hammer rests or while they are stunned doesn't have to press it again. */
+	private void holdTooSoon() {
+		arena();
+		spawnHusks(new Vec3(0.5, FLOOR, 4.0));
+		stand(new BlockPos(0, FLOOR, -4));
+		hold(hammer(ThorsHammerItem.MOST_SLAMS));
+		lookAt(new Vec3(0.5, FLOOR + 1.2, 4.0));
+		context.waitTicks(40);
+		holdBoltKey(46);
+		context.getInput().releaseKey(InputConstants.KEY_R);
+		// Before the server answers.
+		context.waitTick();
+		context.getInput().holdKey(InputConstants.KEY_R);
+		waitUntil(level -> player().hasAttached(HammerBolt.CHARGING), 60, "The key does not wait for the hammer");
+		check(slams() == 1, "The first bolt did not come, the hammer has " + slams() + " charges");
+		// Only on the server, so that the client can't know it.
+		server(level -> player().addEffect(new MobEffectInstance(Lightning.SHOCKED, 15)));
+		context.waitTicks(3);
+		check(onServer(level -> !player().hasAttached(HammerBolt.CHARGING)), "The stun should interrupt it");
+		context.waitTicks(40);
+		check(onServer(level -> !player().hasAttached(HammerBolt.CHARGING)), "It begins again by itself");
+		context.getInput().releaseKey(InputConstants.KEY_R);
+		context.waitTicks(3);
+		server(level -> player().addEffect(new MobEffectInstance(Lightning.SHOCKED, 15)));
+		context.waitTick();
+		context.getInput().holdKey(InputConstants.KEY_R);
+		waitUntil(level -> player().hasAttached(HammerBolt.CHARGING), 60, "The key does not wait for the end of the stun");
+		context.waitTicks(46);
+		context.getInput().releaseKey(InputConstants.KEY_R);
+		context.waitTicks(6);
+		check(slams() == 0, "The second bolt did not come, the hammer has " + slams() + " charges");
 	}
 
 	/** The camera is a stand beside the way of the bolt. */

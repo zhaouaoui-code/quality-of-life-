@@ -20,6 +20,7 @@ import net.minecraft.util.ProblemReporter;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.decoration.LeashFenceKnotEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.warden.Warden;
@@ -47,6 +48,10 @@ import qualityoflife.gremlin.GremlinHome;
 import qualityoflife.gremlin.GremlinSpawner;
 import qualityoflife.gremlin.GremlinType;
 import qualityoflife.gremlin.Gremlins;
+import qualityoflife.gremlin.JockType;
+import qualityoflife.gremlin.OreJock;
+import qualityoflife.lightning.HammerBolt;
+import qualityoflife.lightning.Lightning;
 
 public class GremlinTest {
 	private static final BlockPos SPOT = new BlockPos(2, 2, 2);
@@ -114,6 +119,94 @@ public class GremlinTest {
 		}
 
 		helper.succeed();
+	}
+
+	private static OreJock spawnJock(GameTestHelper helper, JockType type, BlockPos pos) {
+		OreJock jock = Gremlins.JOCKS.get(type).spawn(helper.getLevel(), helper.absolutePos(pos), EntitySpawnReason.SPAWN_ITEM_USE);
+		jock.setNoAi(true);
+		jock.setPersistenceRequired();
+		return jock;
+	}
+
+	/** Always five, of everything that gremlins of its world are made of but coal. */
+	@GameTest
+	public void jocksDropFiveOres(GameTestHelper helper) {
+		floor(helper, Blocks.STONE);
+		ServerLevel level = helper.getLevel();
+		Map<JockType, Set<Item>> ores = Map.of(
+				JockType.OVERWORLD, Set.of(Items.RAW_COPPER, Items.RAW_IRON, Items.RAW_GOLD, Items.REDSTONE, Items.LAPIS_LAZULI, Items.EMERALD, Items.DIAMOND, Items.AMETHYST_SHARD),
+				JockType.NETHER, Set.of(Items.GOLD_NUGGET, Items.QUARTZ, Items.ANCIENT_DEBRIS));
+
+		for (JockType type : JockType.values()) {
+			Map<Item, Integer> all = new HashMap<>();
+			int withDebris = 0;
+
+			for (int i = 0; i < 300; i++) {
+				OreJock jock = spawnJock(helper, type, SPOT);
+				jock.kill(level);
+				List<ItemEntity> items = level.getEntitiesOfClass(ItemEntity.class, jock.getBoundingBox().inflate(2.0));
+				Map<Item, Integer> some = new HashMap<>();
+				items.forEach(item -> some.merge(item.getItem().getItem(), item.getItem().getCount(), Integer::sum));
+				int count = some.values().stream().mapToInt(Integer::intValue).sum();
+				int nuggets = some.getOrDefault(Items.GOLD_NUGGET, 0);
+				helper.assertTrue(nuggets == 0 ? count == 5 : count > 5 && count <= 5 * 6, type + " drops " + some);
+				some.forEach((item, amount) -> all.merge(item, amount, Integer::sum));
+				withDebris += some.containsKey(Items.ANCIENT_DEBRIS) ? 1 : 0;
+				items.forEach(ItemEntity::discard);
+				jock.discard();
+			}
+
+			System.out.println("PLAYTHROUGH measured: 300 of " + type + " drop " + all + ", and " + withDebris + " of them ancient debris");
+			helper.assertTrue(all.keySet().equals(ores.get(type)), type + " drops " + all);
+			helper.assertTrue(type == JockType.OVERWORLD || withDebris > 85 && withDebris < 165, withDebris + " of 300 drop ancient debris");
+		}
+
+		helper.succeed();
+	}
+
+	/** Tougher than any leader of zombies, who has up to 100 health. */
+	@GameTest
+	public void jocksAreTough(GameTestHelper helper) {
+		floor(helper, Blocks.STONE);
+		ServerLevel level = helper.getLevel();
+
+		for (JockType type : JockType.values()) {
+			OreJock jock = spawnJock(helper, type, SPOT);
+			Mob pig = helper.spawnWithNoFreeWill(EntityTypes.PIG, SPOT.east(2));
+			helper.assertTrue(jock.getHealth() == 120.0F, type + " has " + jock.getHealth() + " health");
+			jock.doHurtTarget(level, pig);
+			helper.assertTrue(pig.getMaxHealth() - pig.getHealth() == 6.0F, type + " takes " + (pig.getMaxHealth() - pig.getHealth()));
+			helper.assertTrue(pig.getDeltaMovement().horizontalDistance() > 0.4, type + " should push others away");
+			jock.hurtServer(level, level.damageSources().source(Lightning.BOLT_DAMAGE), HammerBolt.DAMAGE);
+			helper.assertTrue(jock.getHealth() == 20.0F, type + " has " + jock.getHealth() + " health after a bolt");
+			helper.assertTrue(jock.isAlive() && jock.removeWhenFarAway(200.0 * 200.0), type + " should not stay forever");
+			jock.discard();
+			pig.discard();
+		}
+
+		helper.succeed();
+	}
+
+	/** Like gremlins they are made of what they stand on, and shine. */
+	@GameTest(maxTicks = 60)
+	public void jocksAreLikeGremlins(GameTestHelper helper) {
+		floor(helper, Blocks.STONE);
+		helper.assertFalse(spawnJock(helper, JockType.OVERWORLD, new BlockPos(5, 2, 5)).isDeepslate(), "It should not be made of deepslate on stone");
+		floor(helper, Blocks.DEEPSLATE);
+		OreJock jock = spawnJock(helper, JockType.OVERWORLD, SPOT);
+		helper.assertTrue(jock.isDeepslate() && !jock.fireImmune(), "It should be made of deepslate");
+		OreJock nether = spawnJock(helper, JockType.NETHER, new BlockPos(5, 2, 2));
+		helper.assertTrue(!nether.isDeepslate() && nether.fireImmune(), "That from the Nether should not burn");
+		TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, helper.getLevel().registryAccess());
+		jock.saveWithoutId(output);
+		OreJock loaded = Gremlins.JOCKS.get(JockType.OVERWORLD).create(helper.getLevel(), EntitySpawnReason.LOAD);
+		loaded.load(TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), output.buildResult()));
+		helper.assertTrue(loaded.isDeepslate(), "It forgets what it is made of");
+		helper.startSequence().thenIdle(12).thenExecute(() -> {
+			helper.assertTrue(helper.getLevel().getBlockState(jock.glowPos()).is(Gremlins.GLOW), "No light at the jock");
+			jock.kill(helper.getLevel());
+		}).thenIdle(30).thenExecute(() -> helper.assertFalse(helper.getLevel().getBlockState(jock.glowPos()).is(Gremlins.GLOW), "Its light stayed"))
+		.thenSucceed();
 	}
 
 	/** Those from the Overworld are made of what they stand on, and stay like that. */

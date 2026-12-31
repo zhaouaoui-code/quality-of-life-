@@ -175,6 +175,18 @@ and run away when they are hurt. Their eyes shine in the dark, and each gives of
 - They are gone when you go far away, like most mobs in caves. Give one a name tag or put it on a lead to keep it.
 - The light is an invisible block, like the light block of the game. Anything can be placed into it. It follows the gremlin and disappears with it.
 
+#### Ore jocks
+
+The big brother of all gremlins of its world, 2.3 blocks tall and with all of their ores on it. There is one in the Overworld, made
+of stone or deepslate, and one in the Nether, which fire doesn't hurt.
+
+- **It fights.** It attacks players that it sees, smashes both fists down for 6 damage (3 hearts) and pushes them back. It has 120 health (60 hearts), a little more than the
+  strongest leader of zombies, and a little armor. It can't be pushed around easily.
+- **It is as rare as a diamond gremlin:** one of 100 that appear in caves or in the Nether, in the same places as the gremlins there, but only where it has enough room. There is never more than one
+  around you. Like them it stays away from lights that someone placed. None appear in peaceful worlds.
+- **It always drops 5 times** one of its ores, picked at random, and 20 experience. In the Overworld that is raw copper, raw iron, raw gold, redstone, lapis lazuli, an emerald, a diamond or
+  an amethyst shard, all equally likely, but never coal. In the Nether it is nether quartz, 2 to 6 gold nuggets, or ancient debris, which is rarer: about 4 of 10 drop at least one.
+
 ### Grazes and waves
 
 The two missing siblings of blazes and breezes.
@@ -291,9 +303,10 @@ An iron block, a netherite ingot and an iron block in the top row, a wind charge
   everyone back. It does not go through walls and spares you, your pets, your mount and your team. It needs a pause of 1.5 seconds and ground within 3 blocks below you.
 - **Hold R to charge a lightning bolt**, for 2 seconds, and let go to shoot it, like a bow. A bar below the crosshair shows when it is ready. If you let go too early, nothing happens and the charge stays.
   The bolt goes straight to where you look, at once and as far as an arrow can fly (120 blocks), and hits the first one there for 100 damage that armor doesn't reduce.
-  That kills even the strongest leader of a group of zombies. Bosses and those who almost are, such as ravagers, lose 25. It also breaks end crystals.
-  From there it jumps to up to 5 others within 4 blocks and takes 2 hearts from each. Those are chosen like when the hammer is thrown, so animals, villagers and pets are safe. A bolt that hits nobody
-  costs a charge too. It passes your pets and your team, but not walls or glass. Players can be hit where they can fight each other.
+  That kills even the strongest leader of a group of zombies. Bosses and those who almost are, such as ravagers, lose 25, but the ender dragon only when you hit its head:
+  everywhere else it loses about 7, because it withstands every weapon there. The bolt also breaks end crystals.
+  From there it jumps to up to 5 others within 4 blocks and takes 2 hearts from each. Those are chosen like when the hammer is thrown: monsters, whoever attacks you, and more of the kind that you shot at. Everyone else is safe. A bolt that hits nobody
+  costs a charge too. It passes your pets and your team, but not walls or glass. Players can be hit where they can fight each other, and neither armor nor a shield saves them.
 - T still opens the chat when you don't hold a charged hammer, unless you look at a tesla coil with an empty one. Both keys can be changed in the controls.
 
 ### Villager buckets

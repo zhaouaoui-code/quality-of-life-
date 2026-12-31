@@ -185,8 +185,30 @@ public class HammerBoltTest {
 				}).thenSucceed();
 	}
 
+	/** Someone who pushes the player from behind is not in the way, but someone in front is, no matter how close. */
+	@GameTest(maxTicks = 200)
+	public void boltIgnoresThoseBehind(GameTestHelper helper) {
+		ServerPlayer player = shooter(helper, 2);
+		Mob husk = husk(helper, 5.5, 1.0, 5.5);
+		Mob villager = helper.spawnWithNoFreeWill(EntityTypes.VILLAGER, SHOOTER);
+		int ticks = HammerBolt.CHARGE_TICKS + 4;
+		helper.startSequence().thenIdle(3)
+				.thenExecute(() -> {
+					aimAt(player, husk);
+					chargeAndShoot(helper, player);
+				}).thenExecuteFor(ticks, () -> villager.snapTo(helper.absoluteVec(SHOOTER.add(-0.25, 0.0, -0.25))))
+				.thenExecute(() -> {
+					helper.assertTrue(lost(villager) == 0.0F && lost(husk) > 0.0F, "The one behind was hit, or nobody");
+					helper.assertTrue(charges(player) == 1, "It should cost a charge");
+				}).thenIdle(28)
+				.thenExecute(() -> chargeAndShoot(helper, player))
+				.thenExecuteFor(ticks, () -> villager.snapTo(helper.absoluteVec(SHOOTER.add(0.25, 0.0, 0.25))))
+				.thenExecute(() -> helper.assertTrue(lost(villager) > 0.0F, "It went through the one in front"))
+				.thenSucceed();
+	}
+
 	/** Bosses and those who almost are lose only a quarter as much. */
-	@GameTest(environment = QualityOfLifeTests.ALONE, maxTicks = 200)
+	@GameTest(maxTicks = 300)
 	public void bossesLoseLess(GameTestHelper helper) {
 		ServerPlayer player = shooter(helper, 2);
 		Mob ravager = helper.spawnWithNoFreeWill(EntityTypes.RAVAGER, new Vec3(4.5, 1.0, 5.0));
@@ -206,19 +228,29 @@ public class HammerBoltTest {
 				.thenExecute(() -> {
 					helper.getLevel().addFreshEntity(dragon);
 					chargeAndShoot(helper, player);
-				}).thenExecuteFor(HammerBolt.CHARGE_TICKS + 4, () -> {
-					// Only its head is here.
-					for (EnderDragonPart part : dragon.getSubEntities()) {
-						part.setPos(helper.absoluteVec(new Vec3(3.5, 40.0, 14.0)));
-					}
-
-					dragon.head.setPos(helper.absoluteVec(new Vec3(4.5, 2.0, 5.0)));
-					aimAt(player, dragon.head);
-				}).thenExecute(() -> {
+				}).thenExecuteFor(HammerBolt.CHARGE_TICKS + 4, () -> onlyHere(helper, player, dragon, dragon.head))
+				.thenExecute(() -> {
+					helper.assertTrue(lost(dragon) == HammerBolt.BOSS_DAMAGE, "The dragon lost " + lost(dragon));
+					dragon.setHealth(dragon.getMaxHealth());
+					player.getInventory().setItem(3, ThorsHammerTest.hammer(2));
+				}).thenIdle(28)
+				.thenExecute(() -> chargeAndShoot(helper, player))
+				// As with every weapon, everything but its head is hard.
+				.thenExecuteFor(HammerBolt.CHARGE_TICKS + 4, () -> onlyHere(helper, player, dragon, List.of(dragon.getSubEntities()).stream().filter(part -> part.name.equals("body")).findFirst().orElseThrow()))
+				.thenExecute(() -> {
 					float lost = lost(dragon);
 					dragon.discard();
-					helper.assertTrue(lost == HammerBolt.BOSS_DAMAGE, "The dragon lost " + lost);
+					helper.assertTrue(lost == HammerBolt.BOSS_DAMAGE / 4.0F + 1.0F, "Its body lost " + lost);
 				}).thenSucceed();
+	}
+
+	/** Moves everything but this part of the dragon away, and aims at it. */
+	private static void onlyHere(GameTestHelper helper, ServerPlayer player, EnderDragon dragon, EnderDragonPart here) {
+		for (EnderDragonPart part : dragon.getSubEntities()) {
+			part.setPos(helper.absoluteVec(part == here ? new Vec3(4.5, 2.0, 5.0) : new Vec3(3.5, 40.0, 14.0)));
+		}
+
+		aimAt(player, here);
 	}
 
 	/** Whoever lets go too early, puts the hammer away or is stunned keeps the charge. */
@@ -258,6 +290,8 @@ public class HammerBoltTest {
 				.thenIdle(HammerBolt.CHARGE_TICKS)
 				.thenExecute(nothingHappened)
 				.thenExecute(() -> {
+					// Nothing wears off by itself without a connection.
+					player.removeEffect(Lightning.SHOCKED);
 					chargeAndShoot(helper, player);
 					ThorsHammerTest.throwAt(player, husk);
 				}).thenIdle(3)

@@ -28,6 +28,10 @@ public final class QualityOfLifeClient implements ClientModInitializer {
 			ModelLayerRegistry.registerModelLayer(GremlinModel.layer(type), () -> GremlinModel.createLayer(type));
 			EntityRenderers.register(entity, context -> new GremlinRenderer(context, type));
 		});
+		Gremlins.JOCKS.forEach((type, entity) -> {
+			ModelLayerRegistry.registerModelLayer(JockModel.layer(type), () -> JockModel.createLayer(type));
+			EntityRenderers.register(entity, context -> new JockRenderer(context, type));
+		});
 		Saplingers.TYPES.forEach((type, entity) -> {
 			ModelLayerRegistry.registerModelLayer(SaplingerModel.layer(type), () -> SaplingerModel.createLayer(type));
 			EntityRenderers.register(entity, context -> new SaplingerRenderer(context, type));

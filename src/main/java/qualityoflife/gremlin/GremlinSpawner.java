@@ -16,8 +16,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.StructureManager;
@@ -68,6 +70,10 @@ public final class GremlinSpawner {
 	private static final int AROUND_GEODE = 9;
 	private static final int TRIES = 40;
 	private static final int TRIES_IN_CAVES = 80;
+	/** One of this many that appear in caves or in the Nether is an ore jock. Diamond gremlins are about as rare where their ore is. */
+	private static final int JOCK_RARITY = 100;
+	/** There is never more than one in this distance. */
+	private static final double JOCK_DISTANCE = 64.0;
 
 	private GremlinSpawner() {
 	}
@@ -93,7 +99,7 @@ public final class GremlinSpawner {
 
 	/** Tries to add gremlins to all kinds of places around here. This happens every ten seconds for every player. */
 	public static void spawnAround(ServerLevel level, BlockPos center) {
-		if (spawnInStructure(level, center) == null) {
+		if (spawnInStructure(level, center) == null && (level.getRandom().nextInt(JOCK_RARITY) != 0 || spawnJock(level, center) == null)) {
 			spawnNear(level, center);
 		}
 
@@ -126,6 +132,33 @@ public final class GremlinSpawner {
 				GremlinHome home = isNether ? null : GremlinHome.landscape(level, floor);
 				GremlinType type = home == null ? pick(random, floor.getY(), isNether) : home.pick(random, floor.getY());
 				return type == null ? null : spawn(level, type, floor);
+			}
+		}
+
+		return null;
+	}
+
+	/** Tries to add an ore jock where a gremlin could be, if it is big enough for one. Returns it, or null if there is no place, there is one already, or the world is peaceful. */
+	public static @Nullable OreJock spawnJock(ServerLevel level, BlockPos center) {
+		if (level.getDifficulty() == Difficulty.PEACEFUL || !level.getGameRules().get(GameRules.SPAWN_MONSTERS) || isFull(level, center)
+				|| !level.getEntitiesOfClass(OreJock.class, new AABB(center).inflate(JOCK_DISTANCE), jock -> !jock.isPersistenceRequired()).isEmpty()) {
+			return null;
+		}
+
+		RandomSource random = level.getRandom();
+		PlacedLights lights = new PlacedLights(level);
+		boolean isNether = level.dimension() == Level.NETHER;
+
+		for (int i = 0; i < TRIES_IN_CAVES; i++) {
+			int up = random.nextIntBetweenInclusive(-MAX_HEIGHT_DIFFERENCE, MAX_HEIGHT_DIFFERENCE);
+			BlockPos floor = findFloor(level, somewhereAround(random, center).above(up), lights);
+
+			if (floor != null && level.getBlockState(floor.below()).is(isNether ? NETHER_GROUND : CAVE_GROUND)) {
+				OreJock jock = spawn(level, Gremlins.JOCKS.get(isNether ? JockType.NETHER : JockType.OVERWORLD), floor);
+
+				if (jock != null) {
+					return jock;
+				}
 			}
 		}
 
@@ -409,20 +442,24 @@ public final class GremlinSpawner {
 	}
 
 	private static @Nullable Gremlin spawn(ServerLevel level, GremlinType kind, BlockPos pos) {
-		EntityType<Gremlin> type = Gremlins.TYPES.get(kind);
+		return spawn(level, Gremlins.TYPES.get(kind), pos);
+	}
 
-		if (!level.noCollision(type.getSpawnAABB(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5))) {
+	private static <T extends Mob> @Nullable T spawn(ServerLevel level, EntityType<T> type, BlockPos pos) {
+		AABB box = type.getSpawnAABB(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+
+		if (!level.noCollision(box) || level.containsAnyLiquid(box)) {
 			return null;
 		}
 
-		Gremlin gremlin = type.create(level, EntitySpawnReason.NATURAL);
+		T mob = type.create(level, EntitySpawnReason.NATURAL);
 
-		if (gremlin == null) {
+		if (mob == null) {
 			return null;
 		}
 
-		gremlin.snapTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, level.getRandom().nextFloat() * 360.0F, 0.0F);
-		gremlin.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), EntitySpawnReason.NATURAL, null);
-		return level.addFreshEntity(gremlin) ? gremlin : null;
+		mob.snapTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, level.getRandom().nextFloat() * 360.0F, 0.0F);
+		mob.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), EntitySpawnReason.NATURAL, null);
+		return level.addFreshEntity(mob) ? mob : null;
 	}
 }

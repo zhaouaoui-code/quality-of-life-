@@ -23,6 +23,14 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.monster.zombie.Husk;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -47,6 +55,8 @@ import qualityoflife.gremlin.GremlinHome;
 import qualityoflife.gremlin.GremlinSpawner;
 import qualityoflife.gremlin.GremlinType;
 import qualityoflife.gremlin.Gremlins;
+import qualityoflife.gremlin.JockType;
+import qualityoflife.gremlin.OreJock;
 import qualityoflife.gremlin.PlacedLights;
 
 /** Looks at all gremlins, and for them: in the caves, a geode and the Nether of a normal world. */
@@ -81,14 +91,20 @@ public class GremlinPlaythroughTest extends Playthrough {
 			step("gremlins picture", this::photographGremlins);
 			step("gremlins in the dark", this::filmInTheDark);
 			step("light stays with them", this::watchLight);
+			step("ore jocks picture", this::photographJocks);
+			step("an ore jock walks", this::filmJockWalking);
+			step("an ore jock fights", this::filmJockFighting);
+			step("an ore jock against a player", this::fightJock);
 			step("killing one by hand", this::killByHand);
 			step("gremlins spawn in caves", this::spawnInCaves);
 			step("gremlins love structures", this::spawnInStructures);
 			step("gremlins love landscapes", this::spawnInLandscapes);
 			step("gremlins stay away from lights", this::avoidLights);
 			step("gremlins spawn by themselves", this::waitInCave);
+			step("ore jocks spawn in caves", this::spawnJocksInCaves);
 			step("gremlins spawn around a geode", this::spawnAroundGeode);
 			step("gremlins spawn in the nether", this::spawnInNether);
+			step("ore jocks spawn in the nether", this::spawnJocksInNether);
 			step("getting ready to leave", this::prepareToLeave);
 		}
 
@@ -109,7 +125,10 @@ public class GremlinPlaythroughTest extends Playthrough {
 		command("weather clear");
 		fly(0.5, FLOOR + 1.0, 0.5, 0.0F);
 		context.waitTicks(20);
-		server(level -> arenaGremlins(level).forEach(Entity::discard));
+		server(level -> {
+			arenaGremlins(level).forEach(Entity::discard);
+			level.getEntitiesOfClass(Monster.class, ARENA).forEach(Entity::discard);
+		});
 		command("kill @e[type=item]");
 		command("fill -12 " + FLOOR + " -12 12 " + (FLOOR + 9) + " 12 air");
 		command("fill -12 " + (FLOOR - 1) + " -12 12 " + (FLOOR - 1) + " 12 smooth_stone");
@@ -135,6 +154,10 @@ public class GremlinPlaythroughTest extends Playthrough {
 
 			for (GremlinType type : GremlinType.values()) {
 				container.setItem(i++, new ItemStack(Gremlins.SPAWN_EGGS.get(type)));
+			}
+
+			for (JockType type : JockType.values()) {
+				container.setItem(i++, new ItemStack(Gremlins.JOCK_SPAWN_EGGS.get(type)));
 			}
 
 			player().openMenu(new SimpleMenuProvider((id, inventory, player) -> ChestMenu.threeRows(id, inventory, container), Component.literal("Gremlins")));
@@ -198,6 +221,143 @@ public class GremlinPlaythroughTest extends Playthrough {
 		check(light == GremlinGlowBlock.LIGHT, "The light at a gremlin is " + light);
 		server(level -> arenaGremlins(level).forEach(gremlin -> gremlin.setNoAi(false)));
 		film("gremlins-walking", 100, 1);
+	}
+
+	private static OreJock putJock(ServerLevel level, JockType type, double x, double z, float yaw) {
+		OreJock jock = spawn(level, Gremlins.JOCKS.get(type), new Vec3(x, FLOOR, z), yaw);
+		jock.setPersistenceRequired();
+		return jock;
+	}
+
+	/** Beside a gremlin and a zombie. */
+	private void photographJocks() {
+		for (boolean isNether : new boolean[] {false, true}) {
+			JockType type = isNether ? JockType.NETHER : JockType.OVERWORLD;
+
+			for (boolean isDark : new boolean[] {false, true}) {
+				if (isDark) {
+					darkRoom();
+				} else {
+					arena();
+				}
+
+				if (isDark || isNether) {
+					command("fill -8 " + (FLOOR - 1) + " -8 8 " + (FLOOR - 1) + " 8 " + (isNether ? "netherrack" : "deepslate"));
+				}
+
+				server(level -> {
+					OreJock jock = putJock(level, type, 0.5, 2.0, 180.0F);
+					jock.finalizeSpawn(level, level.getCurrentDifficultyAt(jock.blockPosition()), EntitySpawnReason.SPAWN_ITEM_USE, null);
+					jock.setNoAi(true);
+					check(jock.isDeepslate() == (isDark && !isNether), "It looks wrong");
+					put(level, isNether ? GremlinType.ANCIENT_DEBRIS : GremlinType.DIAMOND, 2.5, 1.6, 180.0F).setNoAi(true);
+					EntityType<? extends Mob> other = isNether ? EntityTypes.ZOMBIFIED_PIGLIN : EntityTypes.HUSK;
+					spawn(level, other, new Vec3(-1.6, FLOOR, 2.0), 180.0F).setNoAi(true);
+				});
+				fly(0.5, FLOOR, -2.8, 5.0F);
+				context.waitTicks(10);
+				photograph(type.id + (isDark ? "-in-the-dark" : ""));
+
+				if (!isDark) {
+					// From the other sides.
+					server(level -> {
+						level.getEntitiesOfClass(OreJock.class, ARENA).forEach(jock -> {
+							jock.setYBodyRot(320.0F);
+							jock.setYHeadRot(320.0F);
+							jock.setYRot(320.0F);
+						});
+					});
+					context.waitTicks(20);
+					photograph(type.id + "-from-behind");
+				}
+			}
+		}
+	}
+
+	private void filmJockWalking() {
+		for (JockType type : JockType.values()) {
+			arena();
+			OreJock jock = onServer(level -> putJock(level, type, 5.5, 3.0, 90.0F));
+			fly(0.5, FLOOR + 0.2, -2.6, 8.0F);
+			server(level -> jock.getNavigation().moveTo(-6.0, FLOOR, 3.0, 1.0));
+			Vec3 from = onServer(level -> jock.position());
+			film(type.id + "-walking", 80, 1, level -> {
+				// Nothing else comes to its mind.
+				jock.getNavigation().moveTo(-6.0, FLOOR, 3.0, 1.0);
+				return jock.getX() < -4.5;
+			});
+			check(onServer(level -> jock.position().distanceTo(from)) > 5.0, type + " did not walk");
+		}
+	}
+
+	private void filmJockFighting() {
+		for (JockType type : JockType.values()) {
+			arena();
+			OreJock jock = onServer(level -> {
+				OreJock made = putJock(level, type, 3.4, 3.0, 90.0F);
+				Husk husk = spawn(level, EntityTypes.HUSK, new Vec3(-1.4, FLOOR, 3.0), -90.0F);
+				husk.setNoAi(true);
+				husk.getAttribute(Attributes.MAX_HEALTH).setBaseValue(200.0);
+				husk.setHealth(200.0F);
+				made.setTarget(husk);
+				return made;
+			});
+			fly(0.5, FLOOR + 0.2, -1.6, 8.0F);
+			film(type.id + "-fighting", 90, 1);
+			// Slowly, one blow.
+			waitUntil(level -> jock.getSmash(0.0F) == 1.0F, 40, "It never rests");
+			float lost = onServer(level -> level.getEntitiesOfClass(Husk.class, ARENA).stream().map(husk -> husk.getMaxHealth() - husk.getHealth()).findFirst().orElse(0.0F));
+			System.out.println("PLAYTHROUGH measured: " + type + " took " + lost + " in 90 ticks");
+			check(lost > 0.0F, type + " did not hit");
+			film(type.id + "-smash", 24, 3);
+		}
+	}
+
+	/** It hunts players that it sees, and they can fight back. */
+	private void fightJock() {
+		arena();
+		OreJock jock = onServer(level -> {
+			player().setGameMode(GameType.SURVIVAL);
+			player().getAbilities().flying = false;
+			player().onUpdateAbilities();
+			player().teleportTo(0.5, FLOOR, -5.0);
+			player().getAttribute(Attributes.MAX_HEALTH).setBaseValue(400.0);
+			player().setHealth(400.0F);
+			return putJock(level, JockType.OVERWORLD, 0.5, 6.0, 180.0F);
+		});
+		context.waitTicks(3);
+		context.getInput().lookAt(0.0F, 5.0F);
+		film("ore-jock-attacks", 90, 1);
+		float lost = onServer(level -> 400.0F - player().getHealth());
+		System.out.println("PLAYTHROUGH measured: it took " + lost + " health from the player in 90 ticks");
+		check(lost >= 6.0F && onServer(level -> jock.getTarget() == player()), "It does not attack, the player lost " + lost);
+
+		// With a sword of diamond it takes a while.
+		server(level -> player().setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_SWORD)));
+		context.waitTicks(20);
+		int ticks = 0;
+
+		while (ticks < 1200 && onServer(level -> jock.isAlive())) {
+			lookAt(onServer(level -> jock.getEyePosition()));
+			context.getInput().pressKey(options -> options.keyAttack);
+			context.waitTicks(12);
+			ticks += 12;
+		}
+
+		float all = onServer(level -> 400.0F - player().getHealth());
+		System.out.println("PLAYTHROUGH measured: killing it with a diamond sword took " + ticks + " ticks, and " + (all - lost) + " health");
+		check(onServer(level -> !jock.isAlive()), "It is still alive");
+		context.waitTicks(5);
+		photograph("ore-jock-dies");
+		context.waitTicks(20);
+		String drops = onServer(level -> level.getEntitiesOfClass(ItemEntity.class, ARENA).stream().map(item -> item.getItem().toString()).toList() + ", experience " + player().totalExperience);
+		System.out.println("PLAYTHROUGH measured: it dropped " + drops);
+		check(onServer(level -> player().totalExperience >= 20 || !level.getEntitiesOfClass(ExperienceOrb.class, ARENA).isEmpty()), "It gave no experience");
+		server(level -> {
+			player().getAttribute(Attributes.MAX_HEALTH).setBaseValue(20.0);
+			player().setHealth(20.0F);
+			player().setGameMode(GameType.CREATIVE);
+		});
 	}
 
 	private static long countLights(ServerLevel level) {
@@ -313,7 +473,8 @@ public class GremlinPlaythroughTest extends Playthrough {
 	}
 
 	/** Takes a picture of one that appeared by itself. */
-	private void photographWild(Gremlin gremlin, String name) {
+	private void photographWild(Mob gremlin, String name) {
+		boolean isBig = gremlin instanceof OreJock;
 		server(level -> gremlin.setNoAi(true));
 		Vec3 eyes = onServer(level -> {
 			// From the most open side.
@@ -322,7 +483,7 @@ public class GremlinPlaythroughTest extends Playthrough {
 			for (int i = 0; i < 16; i++) {
 				Vec3 way = Vec3.directionFromRotation(0.0F, i * 22.5F);
 
-				for (double far = 1.0; far <= 3.2; far += 0.2) {
+				for (double far = 1.0; far <= (isBig ? 5.0 : 3.2); far += 0.2) {
 					Vec3 pos = gremlin.position().add(way.scale(far)).add(0.0, 1.0, 0.0);
 
 					if (!gremlin.level().isEmptyBlock(BlockPos.containing(pos))) {
@@ -343,7 +504,7 @@ public class GremlinPlaythroughTest extends Playthrough {
 			return best;
 		});
 		context.waitTicks(10);
-		lookAt(gremlin.position().add(0.0, 0.4, 0.0));
+		lookAt(gremlin.position().add(0.0, isBig ? 1.1 : 0.4, 0.0));
 		context.waitTicks(10);
 		photograph(name);
 	}
@@ -774,6 +935,137 @@ public class GremlinPlaythroughTest extends Playthrough {
 			check(others().size() == 16, "With eight that someone keeps there are " + others());
 			near(here()).forEach(Entity::discard);
 		});
+	}
+
+	private static List<OreJock> jocksNear(ServerLevel level, Vec3 pos) {
+		return level.getEntitiesOfClass(OreJock.class, new AABB(pos, pos).inflate(100.0));
+	}
+
+	/** Lets them appear one after another, and looks at each. Returns how many tries worked. */
+	private int spawnManyJocks(JockType type, int rounds) {
+		int[] count = {0};
+
+		for (int i = 0; i < rounds; i++) {
+			server(level -> {
+				ServerLevel there = here();
+				near(there).forEach(Entity::discard);
+				jocksNear(there, player().position()).forEach(Entity::discard);
+				OreJock jock = GremlinSpawner.spawnJock(there, player().blockPosition());
+
+				if (jock != null) {
+					count[0]++;
+					check(jock.kind == type && !jock.isInWall() && there.noCollision(jock), jock.kind + " does not fit at " + jock.blockPosition());
+					check(type == JockType.NETHER || !there.canSeeSky(jock.blockPosition()), "It appeared out in the open");
+					check(jock.distanceTo(player()) >= 12.0F, "It appeared in front of the player");
+					check(!jock.isDeepslate() || there.getBlockState(jock.blockPosition().below()).is(net.minecraft.tags.BlockTags.DEEPSLATE_ORE_REPLACEABLES), "It looks wrong");
+					check(GremlinSpawner.spawnJock(there, player().blockPosition()) == null, "There are two at a time");
+				}
+			});
+
+			if (i % 10 == 9) {
+				context.waitTick();
+			}
+		}
+
+		return count[0];
+	}
+
+	private OreJock letJockAppear() {
+		return onServer(level -> {
+			near(here()).forEach(Entity::discard);
+			jocksNear(here(), player().position()).forEach(Entity::discard);
+
+			for (int i = 0; i < 60; i++) {
+				OreJock jock = GremlinSpawner.spawnJock(here(), player().blockPosition());
+
+				if (jock != null) {
+					return jock;
+				}
+			}
+
+			throw new AssertionError("No ore jock appeared");
+		});
+	}
+
+	private void spawnJocksInCaves() {
+		goToCave();
+		int worked = spawnManyJocks(JockType.OVERWORLD, 100);
+		System.out.println("PLAYTHROUGH measured: in a cave " + worked + " of 100 tries for an ore jock worked");
+		check(worked > 30, "Only " + worked + " ore jocks appeared");
+
+		// As it happens in the game: every ten seconds for each player.
+		int[] jocks = {0};
+		int[] gremlins = {0};
+		Map<GremlinType, Integer> kinds = new EnumMap<>(GremlinType.class);
+
+		for (int i = 0; i < 300; i++) {
+			server(level -> {
+				for (int j = 0; j < 10; j++) {
+					near(here()).forEach(Entity::discard);
+					jocksNear(here(), player().position()).forEach(Entity::discard);
+					GremlinSpawner.spawnAround(here(), player().blockPosition());
+					jocks[0] += jocksNear(here(), player().position()).size();
+					near(here()).stream().filter(gremlin -> gremlin.ore != GremlinType.AMETHYST).forEach(gremlin -> {
+						gremlins[0]++;
+						kinds.merge(gremlin.ore, 1, Integer::sum);
+					});
+				}
+			});
+			context.waitTick();
+		}
+
+		System.out.println("PLAYTHROUGH measured: of 3000 tries " + jocks[0] + " gave an ore jock and " + gremlins[0] + " a gremlin: " + kinds);
+		check(jocks[0] >= 8 && jocks[0] <= 50, jocks[0] + " ore jocks in 3000 tries");
+
+		OreJock wild = letJockAppear();
+		// None comes close to a torch, or in a peaceful world.
+		server(level -> {
+			ServerLevel there = here();
+			BlockPos torch = wild.blockPosition();
+			wild.discard();
+			there.setBlockAndUpdate(torch, Blocks.TORCH.defaultBlockState());
+
+			for (int i = 0; i < 100; i++) {
+				OreJock jock = GremlinSpawner.spawnJock(there, player().blockPosition());
+
+				if (jock != null) {
+					check(!jock.blockPosition().closerThan(torch, 16.0), "One appeared beside a torch");
+					jock.discard();
+				}
+			}
+
+			there.setBlockAndUpdate(torch, Blocks.AIR.defaultBlockState());
+			level.getServer().setDifficulty(Difficulty.PEACEFUL, true);
+			check(GremlinSpawner.spawnJock(there, player().blockPosition()) == null, "One appeared in a peaceful world");
+			level.getServer().setDifficulty(Difficulty.NORMAL, true);
+		});
+		context.waitTicks(3);
+		photographWild(letJockAppear(), "wild-ore-jock");
+		server(level -> jocksNear(here(), player().position()).forEach(Entity::discard));
+	}
+
+	private void spawnJocksInNether() {
+		int worked = 0;
+
+		for (int place = 0; place < 4; place++) {
+			goTo(Level.NETHER, place * 96, place % 2 == 0 ? 24 : 60, 40);
+			worked += spawnManyJocks(JockType.NETHER, 50);
+		}
+
+		System.out.println("PLAYTHROUGH measured: in the Nether " + worked + " of 200 tries for an ore jock worked");
+		check(worked > 30, "Only " + worked + " appeared in the Nether");
+
+		for (int place = 0; place < 4; place++) {
+			goTo(Level.NETHER, place * 96, place % 2 == 0 ? 24 : 60, 40);
+
+			if (spawnManyJocks(JockType.NETHER, 20) > 5) {
+				photographWild(letJockAppear(), "wild-nether-ore-jock");
+				server(level -> jocksNear(here(), player().position()).forEach(Entity::discard));
+				break;
+			}
+		}
+
+		goTo(Level.OVERWORLD, 0.5, FLOOR, 0.5);
 	}
 
 	private BlockPos findBud(int size) {

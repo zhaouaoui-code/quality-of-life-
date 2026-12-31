@@ -69,6 +69,9 @@ they **give off a tiny bit of light**, so a faint glow around a corner is often 
 
 They drop up to 2 of their material: copper, iron and gold ones drop raw ore, and nether gold ones up to 9 gold nuggets.
 
+**Beware of the Ore Jock!** Very rarely you meet the gremlins' big brother: a muscular giant with every ore of its world on it. It attacks you with both fists and has 60 hearts,
+more than the toughest leader zombie. If you beat it, it drops 5 random ores of its world, such as diamonds, emeralds and iron, but never coal. The one in the Nether can drop ancient debris.
+
 ### Grazes and waves
 
 There is a blaze and a breeze, so here are their two missing siblings.
@@ -133,7 +136,7 @@ Craft it from **2 iron blocks, a netherite ingot, 2 wind charges, a breeze rod a
   Tesla Coil. With an empty hammer in your hand, look at a charged coil and press T, or right-click it, to take its charge. A battery can charge the coil, but not the hammer itself.
 - **Press T with a charged hammer** to lift it over your head and smash it into the ground. Lightning deals 5 hearts to everyone within 5 blocks and throws them back.
   Without a charge, T opens the chat as always, unless you look at a Tesla Coil.
-- **Hold R for 2 seconds and let go** to shoot a lightning bolt as far as an arrow can fly. It does 100 damage, enough for the toughest leader zombie, and 25 to bosses.
+- **Hold R for 2 seconds and let go** to shoot a lightning bolt as far as an arrow can fly. It does 100 damage, enough for the toughest leader zombie, and 25 to bosses (the ender dragon only when you hit its head).
   From there it jumps to monsters close by for 2 hearts each.
 - A strike of lightning gives the hammer 2 charges, and that is all it can hold. Each slam and each bolt takes one. You can change both keys in the controls.
 
@@ -189,6 +192,7 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 
 ## Changelog for 1.7.1
 
+- New monster: the Ore Jock, a big version of all ore gremlins in one, with 60 hearts and heavy fists. It appears in caves about as rarely as a diamond gremlin, and in the Nether, and drops 5 random ores of its world, but never coal.
 - Ore gremlins no longer appear within 16 blocks of torches, lanterns and other lights that someone placed, so the parts of a cave that you have lit up are safe. Natural light, such as lava, glow lichen and the sun, doesn't bother them. Lava, glow lichen and lights inside structures that you placed before this update have to be placed again to count.
 - The Obsidian Shuriken does 7 damage instead of 8: half a heart more than an arrow's usual 6, instead of a whole heart.
 - Shuriken fly about half as far as an arrow from a fully drawn bow.

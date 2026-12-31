@@ -1,5 +1,6 @@
 package qualityoflife.client;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -10,6 +11,7 @@ import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
+import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.util.Mth;
 
 import qualityoflife.QualityOfLife;
@@ -43,21 +45,29 @@ public class GremlinModel extends EntityModel<GremlinRenderer.State> {
 	}
 
 	public static LayerDefinition createLayer(GremlinType type) {
-		MeshDefinition mesh = new MeshDefinition();
+		return build(GremlinShapes.of(type), GremlinShapes.TEXTURE_WIDTH, GremlinShapes.TEXTURE_HEIGHT);
+	}
 
-		for (Map.Entry<String, Part> entry : GremlinShapes.of(type).entrySet()) {
+	/** A name like "body/left_arm" is a part of another one, which comes before it. */
+	static LayerDefinition build(Map<String, Part> shapes, int textureWidth, int textureHeight) {
+		MeshDefinition mesh = new MeshDefinition();
+		Map<String, PartDefinition> parts = new HashMap<>();
+
+		for (Map.Entry<String, Part> entry : shapes.entrySet()) {
 			Part part = entry.getValue();
+			int slash = entry.getKey().lastIndexOf('/');
+			PartDefinition parent = slash < 0 ? mesh.getRoot() : parts.get(entry.getKey().substring(0, slash));
 			CubeListBuilder boxes = CubeListBuilder.create();
 
 			for (Box box : part.boxes) {
 				boxes.texOffs(box.u, box.v).addBox(box.x, box.y, box.z, box.width, box.height, box.depth);
 			}
 
-			mesh.getRoot().addOrReplaceChild(entry.getKey(), boxes, PartPose.offsetAndRotation(part.x, part.y, part.z,
-					part.xRot * Mth.DEG_TO_RAD, part.yRot * Mth.DEG_TO_RAD, part.zRot * Mth.DEG_TO_RAD));
+			parts.put(entry.getKey(), parent.addOrReplaceChild(entry.getKey().substring(slash + 1), boxes, PartPose.offsetAndRotation(part.x, part.y, part.z,
+					part.xRot * Mth.DEG_TO_RAD, part.yRot * Mth.DEG_TO_RAD, part.zRot * Mth.DEG_TO_RAD)));
 		}
 
-		return LayerDefinition.create(mesh, GremlinShapes.TEXTURE_WIDTH, GremlinShapes.TEXTURE_HEIGHT);
+		return LayerDefinition.create(mesh, textureWidth, textureHeight);
 	}
 
 	@Override

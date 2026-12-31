@@ -6,9 +6,12 @@ import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer;
 import net.minecraft.client.renderer.state.level.PlayerRenderState;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import qualityoflife.client.lightning.BoltPose;
 import qualityoflife.client.lightning.SmashPose;
@@ -22,5 +25,16 @@ abstract class FirstPersonHandsAndItemsRendererMixin {
 		if (player.avatarRenderState == null || !SmashPose.hold(player.avatarRenderState, arm, pose) && !BoltPose.hold(player.avatarRenderState, arm, pose)) {
 			swingArm.call(renderer, progress, pose, side, arm);
 		}
+	}
+
+	@Inject(method = "submitArmWithItem", at = @At("HEAD"))
+	private void qualityOfLife$raise(CallbackInfo info, @Local(argsOnly = true) InteractionHand hand, @Local(argsOnly = true) PoseStack pose) {
+		pose.pushPose();
+		BoltPose.raise(hand, pose);
+	}
+
+	@Inject(method = "submitArmWithItem", at = @At("RETURN"))
+	private void qualityOfLife$lower(CallbackInfo info, @Local(argsOnly = true) PoseStack pose) {
+		pose.popPose();
 	}
 }
