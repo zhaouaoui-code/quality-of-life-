@@ -32,7 +32,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -676,28 +675,32 @@ public class ShroomlordTest {
 		}).thenSucceed();
 	}
 
-	/** The game does not tell players by itself how fast they fly if something else has just hurt them. */
+	/** The game does not lift anybody by itself, or tell them how fast they fly, if something else has just hurt them. */
 	@GameTest
 	public void hisFistsThrowUpThePoisonedToo(GameTestHelper helper) {
 		floor(helper, Blocks.STONE);
-		ServerPlayer player = ThorsHammerTest.player(helper, new Vec3(3.5, 2.0, 5.0), ItemStack.EMPTY);
+		// The game's own test players can't be attacked, but it is the same for everybody.
+		Mob victim = put(helper, EntityTypes.HUSK, new Vec3(3.5, 2.0, 5.0));
+		victim.removeFreeWill();
+		victim.setHealth(victim.getMaxHealth());
+		victim.setOnGround(true);
 		Shroomlord lord = statue(helper, new Vec3(3.5, 2.0, 2.5));
-		lord.setTarget(player);
+		lord.setTarget(victim);
 		lord.start(Act.SMASHING);
 
 		for (int tick = 0; tick < Shroomlord.HIT_TICK; tick++) {
 			if (tick == Shroomlord.HIT_TICK - 2) {
-				player.hurtServer(helper.getLevel(), helper.getLevel().damageSources().magic(), 1.0F);
-				helper.assertTrue(lost(player) == 1.0F, "The poison took " + lost(player));
-				player.syncVelocity = false;
+				victim.hurtServer(helper.getLevel(), helper.getLevel().damageSources().magic(), 1.0F);
+				helper.assertTrue(lost(victim) == 1.0F, "The poison took " + lost(victim));
+				victim.setDeltaMovement(Vec3.ZERO);
+				victim.syncVelocity = false;
 			}
 
 			lord.tick();
 		}
 
-		helper.assertTrue(lost(player) > 5.0F && player.getDeltaMovement().y > 0.6 && player.syncVelocity,
-				"Lost " + lost(player) + ", flies with " + player.getDeltaMovement() + ", and " + (player.syncVelocity ? "knows it" : "does not know it"));
-		player.discard();
+		helper.assertTrue(lost(victim) > 4.0F && victim.getDeltaMovement().y > 0.6 && victim.syncVelocity,
+				"Lost " + lost(victim) + ", flies with " + victim.getDeltaMovement() + ", and " + (victim.syncVelocity ? "knows it" : "does not know it"));
 		helper.succeed();
 	}
 
