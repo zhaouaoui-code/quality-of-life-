@@ -81,8 +81,9 @@ There is a blaze and a breeze, so here are their two missing siblings.
 - **Graze rods** make **graze balls**: throw one for a small earthquake. It leaves only a few cracks in
   natural ground, and crafted blocks and crops stay whole.
 - The **wave** lives at ocean monuments and shoots three wave balls at a time at whoever swims too close.
-- **Wave rods** make **wave balls**: they fly straight through up to three enemies, splash everyone around each of them, and are just as
-  fast under water. A wave rod is also part of the Sea Stone.
+- **Wave rods** make **wave balls**: one bursts at the first enemy it hits or on the ground, and a big splash of water rolls 8 blocks
+  far in every direction. Everyone it reaches loses a heart, and that includes you! They are just as fast under water. A wave rod is
+  also part of the Sea Stone.
 
 ### Shulker bullets
 
@@ -195,6 +196,7 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 - A strike of lightning gives Thor's Hammer 3 charges instead of 2, and so does a Tesla Coil. It can hold 3 now.
 - T does everything with a charged Thor's Hammer now: tap it to slam the ground, or hold it for 2 seconds and let go to shoot the lightning bolt. R is free again.
 - Liquid Aether is harder to make: a totem of undying with a breeze, blaze, wave and graze rod around it, and a potion of Healing or Regeneration in each corner. It no longer needs diamonds or nether wart.
+- Wave balls no longer fly through three enemies. They burst at the first one, or on the ground, with a much bigger splash: water rolls 8 blocks far in every direction and does 2 damage to everyone it reaches, even to whoever threw it.
 - Fixed: a click on Liquid Aether in the recipe book could put a water bottle or another wrong potion into the crafting table.
 
 ## Changelog for 1.7.1

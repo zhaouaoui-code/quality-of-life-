@@ -43,6 +43,7 @@ public final class Elementals {
 
 	public static final ResourceKey<DamageType> QUAKE_DAMAGE = ResourceKey.create(Registries.DAMAGE_TYPE, QualityOfLife.id("earthquake"));
 	public static final ResourceKey<DamageType> WAVE_BALL_DAMAGE = ResourceKey.create(Registries.DAMAGE_TYPE, QualityOfLife.id("wave_ball"));
+	public static final ResourceKey<DamageType> WAVE_SPLASH_DAMAGE = ResourceKey.create(Registries.DAMAGE_TYPE, QualityOfLife.id("wave_splash"));
 
 	public static final EntityType<Graze> GRAZE = registerEntity("graze",
 			EntityType.Builder.<Graze>of(Graze::new, MobCategory.MONSTER).sized(0.7F, 1.8F).eyeHeight(1.45F).clientTrackingRange(10).notInPeaceful());
@@ -52,6 +53,9 @@ public final class Elementals {
 			EntityType.Builder.<GrazeBall>of(GrazeBall::new, MobCategory.MISC).sized(0.25F, 0.25F).noLootTable().clientTrackingRange(4).updateInterval(10));
 	public static final EntityType<WaveBall> THROWN_WAVE_BALL = registerEntity("wave_ball",
 			EntityType.Builder.<WaveBall>of(WaveBall::new, MobCategory.MISC).sized(0.3F, 0.3F).noLootTable().clientTrackingRange(6).updateInterval(10));
+	public static final EntityType<WaveSplash> WAVE_SPLASH = registerEntity("wave_splash",
+			EntityType.Builder.<WaveSplash>of(WaveSplash::new, MobCategory.MISC)
+					.sized(0.5F, 0.5F).noSave().noSummon().noLootTable().fireImmune().clientTrackingRange(6).updateInterval(20));
 	/** As wide as it gets, so it is still drawn when its middle is out of view. */
 	public static final EntityType<Earthquake> EARTHQUAKE = registerEntity("earthquake",
 			EntityType.Builder.<Earthquake>of(Earthquake::new, MobCategory.MISC)

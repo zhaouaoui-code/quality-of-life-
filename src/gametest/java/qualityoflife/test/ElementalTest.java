@@ -74,6 +74,7 @@ import qualityoflife.elemental.Graze;
 import qualityoflife.elemental.GrazeBall;
 import qualityoflife.elemental.Wave;
 import qualityoflife.elemental.WaveBall;
+import qualityoflife.elemental.WaveSplash;
 import qualityoflife.metallurgy.Metallurgy;
 
 public class ElementalTest {
@@ -685,10 +686,15 @@ public class ElementalTest {
 		return new WaveBall(helper.getLevel(), thrower, new ItemStack(Elementals.WAVE_BALL));
 	}
 
-	/** Four in a row: it goes through three of them, and the last one only gets wet. */
-	@GameTest
-	public void waveBallPiercesThree(GameTestHelper helper) {
-		ServerPlayer player = player(helper, new Vec3(3.5, 2.0, 0.4));
+	private static void assertLost(GameTestHelper helper, String who, LivingEntity entity, float damage) {
+		// A husk has two points of armor, which take away less than a twelfth.
+		helper.assertTrue(damage == 0.0F ? lost(entity) == 0.0F : lost(entity) > damage * 0.85F && lost(entity) <= damage, who + " lost " + lost(entity) + " and not " + damage);
+	}
+
+	/** Four in a row: only the first one is hit, and all others get wet, just like whoever threw it. */
+	@GameTest(environment = QualityOfLifeTests.ALONE)
+	public void waveBallHitsOnlyOne(GameTestHelper helper) {
+		ServerPlayer player = ThorsHammerTest.player(helper, new Vec3(3.5, 2.0, 0.4), ItemStack.EMPTY);
 		List<Mob> row = new ArrayList<>();
 
 		for (int i = 0; i < 4; i++) {
@@ -696,42 +702,105 @@ public class ElementalTest {
 		}
 
 		row.forEach(husk -> husk.setNoGravity(true));
-		fly(helper, waveBall(helper, player), new Vec3(3.5, 3.0, 0.6), new Vec3(0.0, 0.0, 1.0), 1.5F);
+		Vec3 end = fly(helper, waveBall(helper, player), new Vec3(3.5, 3.0, 0.6), new Vec3(0.0, 0.0, 1.0), 1.5F);
+		helper.assertTrue(end.z < row.get(1).getZ(), "It flew on");
+		assertLost(helper, "The first one", row.getFirst(), WaveBall.DAMAGE);
+		helper.startSequence().thenIdle(25).thenExecute(() -> {
+			assertLost(helper, "The first one", row.getFirst(), WaveBall.DAMAGE);
 
-		// A husk has two points of armor, which take away less than a twelfth.
-		for (int i = 0; i < 3; i++) {
-			helper.assertTrue(lost(row.get(i)) > WaveBall.DAMAGE * 0.85F && lost(row.get(i)) <= WaveBall.DAMAGE, "Husk " + i + " lost " + lost(row.get(i)));
-		}
+			for (int i = 1; i < 4; i++) {
+				assertLost(helper, "Husk " + i, row.get(i), WaveSplash.Size.LARGE.damage);
+			}
 
-		helper.assertTrue(lost(row.get(3)) > 0.0F && lost(row.get(3)) <= WaveBall.SPLASH_DAMAGE, "The fourth lost " + lost(row.get(3)));
-		player.discard();
-		helper.succeed();
+			assertLost(helper, "The thrower", player, WaveSplash.Size.LARGE.damage);
+			helper.assertTrue(all(helper, WaveSplash.class).isEmpty(), "The water stays");
+			player.discard();
+		}).thenSucceed();
 	}
 
-	/** It bursts where it hits, and hurts everyone around, but not behind walls, and not the thrower or their dog. */
-	@GameTest
-	public void waveBallHurtsAllAround(GameTestHelper helper) {
-		floor(helper, Blocks.STONE);
-		ServerPlayer player = player(helper, new Vec3(3.5, 2.0, 0.8));
-		Mob hit = dummy(helper, EntityTypes.HUSK, new Vec3(3.5, 2.0, 3.5));
-		Mob beside = dummy(helper, EntityTypes.HUSK, new Vec3(5.3, 2.0, 3.5));
-		helper.setBlock(new BlockPos(2, 2, 3), Blocks.STONE);
-		helper.setBlock(new BlockPos(2, 3, 3), Blocks.STONE);
-		helper.setBlock(new BlockPos(2, 2, 2), Blocks.STONE);
-		helper.setBlock(new BlockPos(2, 3, 2), Blocks.STONE);
-		Mob behindWall = dummy(helper, EntityTypes.HUSK, new Vec3(1.5, 2.0, 3.5));
-		Mob far = dummy(helper, EntityTypes.HUSK, new Vec3(7.5, 2.0, 3.5));
-		Wolf wolf = dummy(helper, EntityTypes.WOLF, new Vec3(4.6, 2.0, 2.4));
+	/** On the floor it hurts nobody much, but everyone far around, except for those behind walls and the dog of whoever threw it. */
+	@GameTest(environment = QualityOfLifeTests.ALONE)
+	public void waveBallDrenchesEveryoneAround(GameTestHelper helper) {
+		// High above, because it gets farther than the walls of this room.
+		int y = 30;
+		float reach = WaveSplash.Size.LARGE.radius;
+		BlockPos from = new BlockPos(-6, y - 1, -6);
+		BlockPos to = new BlockPos(14, y - 1, 13);
+		BlockPos.betweenClosed(from, to).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.STONE));
+		List<BlockPos> wall = List.of(new BlockPos(2, y, 3), new BlockPos(2, y + 1, 3), new BlockPos(2, y, 2), new BlockPos(2, y + 1, 2));
+		wall.forEach(pos -> helper.setBlock(pos, Blocks.STONE));
+		// It rolls over a step.
+		BlockPos step = new BlockPos(6, y, 3);
+		helper.setBlock(step, Blocks.STONE);
+		ServerPlayer player = ThorsHammerTest.player(helper, new Vec3(3.5, y, 0.8), ItemStack.EMPTY);
+		Mob near = dummy(helper, EntityTypes.HUSK, new Vec3(4.5, y, 3.5));
+		Mob far = dummy(helper, EntityTypes.HUSK, new Vec3(3.5 + reach, y, 3.0));
+		Mob tooFar = dummy(helper, EntityTypes.HUSK, new Vec3(3.5 + reach + 1.0, y, 5.0));
+		Mob above = dummy(helper, EntityTypes.HUSK, new Vec3(5.5, y + 5.0, 5.5));
+		Mob behindWall = dummy(helper, EntityTypes.HUSK, new Vec3(1.5, y, 3.0));
+		Wolf wolf = dummy(helper, EntityTypes.WOLF, new Vec3(4.6, y, 1.4));
 		wolf.tame(player);
-		// Down, so it ends on the floor right behind the first one.
-		fly(helper, waveBall(helper, player), new Vec3(3.5, 3.5, 2.0), new Vec3(0.0, -1.0, 1.0), 1.5F);
-		helper.assertTrue(lost(hit) > WaveBall.DAMAGE * 0.85F, "The one it hit lost " + lost(hit));
-		helper.assertTrue(lost(beside) > WaveBall.SPLASH_DAMAGE * 0.85F && lost(beside) <= WaveBall.SPLASH_DAMAGE, "The one beside lost " + lost(beside));
-		helper.assertTrue(lost(behindWall) == 0.0F, "It hurts through walls");
-		helper.assertTrue(lost(far) == 0.0F, "It reaches too far");
-		helper.assertTrue(lost(player) == 0.0F && lost(wolf) == 0.0F, "It hurt whoever threw it, or their dog");
-		player.discard();
-		helper.succeed();
+		List<Mob> mobs = List.of(near, far, tooFar, above, behindWall, wolf);
+		mobs.forEach(mob -> mob.setNoGravity(true));
+		Vec3 place = near.position();
+		int[] ticks = {0};
+		int[] reached = {0, 0};
+		helper.onEachTick(() -> {
+			ticks[0]++;
+			reached[0] = reached[0] == 0 && lost(near) > 0.0F ? ticks[0] : reached[0];
+			reached[1] = reached[1] == 0 && lost(far) > 0.0F ? ticks[0] : reached[1];
+		});
+		fly(helper, waveBall(helper, player), new Vec3(3.5, y + 2.0, 3.0), new Vec3(0.0, -1.0, 0.0), 1.5F);
+		helper.startSequence().thenIdle(25).thenExecute(() -> {
+			System.out.println("ELEMENTAL the water of a wave ball reached someone near after " + reached[0] + " ticks, and someone far away after " + reached[1]);
+			assertLost(helper, "The near one", near, WaveSplash.Size.LARGE.damage);
+			assertLost(helper, "The far one", far, WaveSplash.Size.LARGE.damage);
+			assertLost(helper, "The one above", above, WaveSplash.Size.LARGE.damage);
+			assertLost(helper, "The thrower", player, WaveSplash.Size.LARGE.damage);
+			assertLost(helper, "The one too far away", tooFar, 0.0F);
+			assertLost(helper, "The one behind the wall", behindWall, 0.0F);
+			assertLost(helper, "The dog", wolf, 0.0F);
+			helper.assertTrue(reached[0] > 0 && reached[1] > reached[0] + 5, "It should spread: " + reached[0] + " and " + reached[1]);
+			helper.assertTrue(near.position().distanceTo(place) < 0.01, "It pushed someone");
+			mobs.forEach(Entity::discard);
+			player.discard();
+			wall.forEach(pos -> helper.setBlock(pos, Blocks.AIR));
+			helper.setBlock(step, Blocks.AIR);
+			BlockPos.betweenClosed(from, to).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+		}).thenSucceed();
+	}
+
+	/** The thrower can die from it, and is told so. */
+	@GameTest(environment = QualityOfLifeTests.ALONE)
+	public void waveBallCanKillItsThrower(GameTestHelper helper) {
+		floor(helper, Blocks.STONE);
+		ServerPlayer player = ThorsHammerTest.player(helper, new Vec3(3.5, 2.0, 3.5), ItemStack.EMPTY);
+		player.setHealth(1.0F);
+		fly(helper, waveBall(helper, player), new Vec3(3.5, 3.0, 4.5), new Vec3(0.0, -1.0, 0.0), 1.0F);
+		helper.startSequence().thenIdle(10).thenExecute(() -> {
+			helper.assertTrue(player.isDeadOrDying(), "They are still alive");
+			String message = player.getCombatTracker().getDeathMessage().getString();
+			helper.assertTrue(message.endsWith("was washed away by Wave Ball") || message.contains("wave_ball"), message);
+			player.discard();
+		}).thenSucceed();
+	}
+
+	/** The balls of a wave only splash a little, and never on the wave itself. */
+	@GameTest
+	public void wavesSplashLess(GameTestHelper helper) {
+		floor(helper, Blocks.STONE);
+		Wave wave = dummy(helper, Elementals.WAVE, new Vec3(1.5, 2.0, 2.5));
+		Mob hit = dummy(helper, EntityTypes.IRON_GOLEM, new Vec3(3.0, 2.0, 3.0));
+		Mob beside = dummy(helper, EntityTypes.VILLAGER, new Vec3(4.4, 2.0, 3.0));
+		Mob far = dummy(helper, EntityTypes.VILLAGER, new Vec3(7.5, 2.0, 7.5));
+		fly(helper, waveBall(helper, wave), new Vec3(3.0, 6.5, 3.0), new Vec3(0.0, -1.0, 0.0), 1.5F);
+		helper.startSequence().thenIdle(12).thenExecute(() -> {
+			assertLost(helper, "The golem", hit, WaveBall.DAMAGE);
+			assertLost(helper, "The one beside", beside, WaveSplash.Size.SMALL.damage);
+			assertLost(helper, "The one far away", far, 0.0F);
+			assertLost(helper, "The wave", wave, 0.0F);
+			helper.assertTrue(all(helper, WaveSplash.class).isEmpty(), "The water stays");
+		}).thenSucceed();
 	}
 
 	/** How far it gets in this many ticks. */

@@ -209,11 +209,13 @@ dries out.
 
 - It charges, and then shoots three wave balls one after the other.
 - It drops a **wave rod**, more with Looting. One makes 4 **wave balls**, or it goes into a Sea Stone.
-- A wave ball flies through up to 3 enemies. Each takes 6 damage, and each time it bursts and does 3 damage to everyone else within
-  2.5 blocks. It is just as fast under water as in the air, and does not sink there. It flies straight and
-  follows nobody, and it glows, so you can see it coming in dark water.
+- A wave ball bursts at the first enemy it hits, or on the ground. Whoever it hits takes 6 damage, and then a big splash of water
+  spreads up to 8 blocks in every direction: 2 damage (1 heart) for everyone it reaches, **you too** if you are that close. Walls keep it
+  out, it pushes nobody, and no water stays behind. It is just as fast under water as in the air, and does not sink there. It flies
+  straight and follows nobody, and it glows, so you can see it coming in dark water.
+- The balls that a wave shoots burst at the first one they hit as well, but only splash 2.5 blocks far, for 3 damage.
 
-Neither ball hurts whoever threw it, their pets or their team. Data packs can change where they live with the structure tags
+Neither ball hurts the pets or the team of whoever threw it, but animals and villagers do get wet, so mind where you throw a wave ball. Data packs can change where they live with the structure tags
 `quality_of_life:grazes_live_in` and `waves_live_in`, where grazes are pale with the biome tag `pale_grazes_live_in`, and what graze
 balls shake off with the block tags `graze_balls_shake_off` and `graze_ball_soil`.
 

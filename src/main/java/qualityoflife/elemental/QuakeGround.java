@@ -12,13 +12,13 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
-/** The ground that an earthquake runs over. It goes up and down one block at a time, but walls and chasms stop it. */
-final class QuakeGround {
+/** The ground that an earthquake or a wave runs over. It goes up and down one block at a time, but walls and chasms stop it. */
+public final class QuakeGround {
 	/** Carpets, pressure plates and a little snow only lie on the ground. */
 	private static final double MIN_HEIGHT = 0.5;
 
 	/** One block of the ground. */
-	record Piece(BlockPos pos, double top, double distance) {
+	public record Piece(BlockPos pos, double top, double distance) {
 	}
 
 	private QuakeGround() {

@@ -176,6 +176,7 @@
   "entity.quality_of_life.wave": "Wave",
   "entity.quality_of_life.graze_ball": "Graze Ball",
   "entity.quality_of_life.wave_ball": "Wave Ball",
+  "entity.quality_of_life.wave_splash": "Wave Ball",
   "entity.quality_of_life.earthquake": "Earthquake",
   "death.attack.quality_of_life.earthquake": "%1$s was thrown into the air by %2$s",
   "death.attack.quality_of_life.earthquake.item": "%1$s was thrown into the air by %2$s using %3$s",
