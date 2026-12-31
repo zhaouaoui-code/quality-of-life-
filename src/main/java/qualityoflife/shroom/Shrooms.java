@@ -57,6 +57,8 @@ public final class Shrooms {
 
 	/** Of the spores that the shroomlord shoots. His fists do the damage of any other monster. */
 	public static final ResourceKey<DamageType> SHROOMLORD_SPORE_DAMAGE = ResourceKey.create(Registries.DAMAGE_TYPE, QualityOfLife.id("shroomlord_spore"));
+	/** Those that burst out of him when he is weak. They fly everywhere at once, so they are no projectile. */
+	public static final ResourceKey<DamageType> GREEN_SPORES_DAMAGE = ResourceKey.create(Registries.DAMAGE_TYPE, QualityOfLife.id("green_spores"));
 
 	public static final EntityType<Shroomlord> SHROOMLORD = registerEntity("shroomlord",
 			EntityType.Builder.<Shroomlord>of(Shroomlord::new, MobCategory.MONSTER).sized(1.8F, 3.6F).eyeHeight(2.1F).fireImmune().clientTrackingRange(10).notInPeaceful());

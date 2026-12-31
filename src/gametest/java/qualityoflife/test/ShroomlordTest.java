@@ -157,7 +157,7 @@ public class ShroomlordTest {
 		floor(helper, Blocks.STONE);
 		Shroomlord lord = statue(helper, MIDDLE);
 		helper.assertTrue(lord.getMaxHealth() == 200.0F && lord.getHealth() == 200.0F, "Health: " + lord.getHealth() + " of " + lord.getMaxHealth());
-		helper.assertTrue(lord.getAttributeValue(Attributes.ARMOR) == 4.0 && lord.getAttributeValue(Attributes.ATTACK_DAMAGE) == 6.0
+		helper.assertTrue(lord.getAttributeValue(Attributes.ARMOR) == 4.0 && lord.getAttributeValue(Attributes.ATTACK_DAMAGE) == Shroomlord.DAMAGE
 				&& lord.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE) == 1.0, "Wrong attributes");
 		TagKey<EntityType<?>> bosses = TagKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath("c", "bosses"));
 		helper.assertTrue(lord.getType().builtInRegistryHolder().is(bosses) && lord.getType().builtInRegistryHolder().is(SporeEffects.WARP_IMMUNE), "He is not in the tags of bosses");
@@ -559,7 +559,7 @@ public class ShroomlordTest {
 
 	// His green spores
 
-	/** They come once, when a quarter of his health is left, reach everyone who isn't behind a wall, and hurt nobody. */
+	/** They come once, when a quarter of his health is left, reach everyone who isn't behind a wall, and hurt those most who are close. */
 	@GameTest(maxTicks = 160)
 	public void greenSporesBurstOutOnce(GameTestHelper helper) {
 		floor(helper, Blocks.STONE);
@@ -579,10 +579,12 @@ public class ShroomlordTest {
 				.thenIdle(Shroomlord.SPREADING_TICKS + 6).thenExecute(() -> {
 					for (Mob victim : List.of(close, further)) {
 						MobEffectInstance nausea = victim.getEffect(MobEffects.NAUSEA);
-						helper.assertTrue(nausea != null && nausea.getAmplifier() == 0 && nausea.getDuration() > Shroomlord.NAUSEA - 20 && lost(victim) == 0.0F, "Nausea: " + nausea + ", lost " + lost(victim));
+						helper.assertTrue(nausea != null && nausea.getAmplifier() == 0 && nausea.getDuration() > Shroomlord.NAUSEA - 20, "Nausea: " + nausea + ", lost " + lost(victim));
 					}
 
-					helper.assertTrue(!behind.hasEffect(MobEffects.NAUSEA) && !friend.hasEffect(MobEffects.NAUSEA), "It goes through walls, or reaches his friends");
+					helper.assertTrue(!behind.hasEffect(MobEffects.NAUSEA) && !friend.hasEffect(MobEffects.NAUSEA) && lost(behind) == 0.0F && lost(friend) == 0.0F, "It goes through walls, or reaches his friends");
+					System.out.println("SHROOMLORD the green spores did " + lost(close) + " damage close to him, and " + lost(further) + " further away");
+					helper.assertTrue(lost(close) <= Shroomlord.MOST_BURST_DAMAGE && lost(close) > lost(further) + 0.5F && lost(further) >= Shroomlord.LEAST_BURST_DAMAGE, "They did " + lost(close) + " and " + lost(further) + " damage");
 				}).thenIdle(20).thenExecute(() -> {
 					helper.assertTrue(lord.getAct() == Act.NONE, "He never stops");
 					close.removeAllEffects();

@@ -448,7 +448,7 @@ public class ShroomlordPlaythroughTest extends Playthrough {
 		context.waitTicks(10);
 		server(level -> lord.setHealth(50.0F));
 		filmWithoutHud("shroom-lord-green-spores", 72, 1);
-		check(onServer(level -> victim.hasEffect(MobEffects.NAUSEA) && lost(victim) == 0.0F), "The villager is not dizzy, or hurt");
+		check(onServer(level -> victim.hasEffect(MobEffects.NAUSEA) && lost(victim) >= Shroomlord.LEAST_BURST_DAMAGE), "The villager is not dizzy, or not hurt");
 	}
 
 	private void filmGreenSporesThroughYourEyes() {
@@ -457,7 +457,7 @@ public class ShroomlordPlaythroughTest extends Playthrough {
 		stand(0.5, 0.0, -10.0F);
 		server(level -> lord.setHealth(50.0F));
 		film("shroom-lord-green-spores-through-your-eyes", 112, 1);
-		check(onServer(level -> player().hasEffect(MobEffects.NAUSEA) && lost(player()) == 0.0F), "The player is not dizzy, or hurt");
+		check(onServer(level -> player().hasEffect(MobEffects.NAUSEA) && lost(player()) >= Shroomlord.LEAST_BURST_DAMAGE && lost(player()) <= Shroomlord.MOST_BURST_DAMAGE), "The player is not dizzy, or lost " + onServer(level -> lost(player())));
 		photographWithHud("shroom-lord-you-are-dizzy");
 		server(level -> player().removeAllEffects());
 	}
@@ -642,8 +642,8 @@ public class ShroomlordPlaythroughTest extends Playthrough {
 
 		System.out.println("PLAYTHROUGH measured: fight " + round + " in iron armor " + (won ? "won" : "lost") + " after " + ticks / 20 + " seconds, with " + health + " health left, and "
 				+ onServer(level -> lord.getHealth()) + " for him, " + onServer(level -> player().getInventory().getItem(1).getCount()) + " golden apples left, lost " + all + " in all, and " + worst + " at once: " + this.wounds);
-		// What a wither's skull does to someone in iron armor.
-		check(worst <= 4.5F, "He took " + worst + " health at once");
+		// What a wither's skull does to someone in iron armor, and what poison or fire may add in the same tick.
+		check(worst <= 5.0F, "He took " + worst + " health at once");
 		return won;
 	}
 

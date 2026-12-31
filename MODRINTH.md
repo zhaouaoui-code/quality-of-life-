@@ -46,7 +46,7 @@ halfway between an iron golem and a wither, beatable in iron armor.
 
 - He shoots spores that poison you, burn you, teleport you away or lock you in between mushroom stems.
 - He smashes the ground, digs his way to whoever hides, and calls 3 or 4 angry mushlings to help him.
-- When a quarter of his health is left, green spores burst out of him and make everyone around him dizzy.
+- When a quarter of his health is left, he stops and swells up. Step back! 2 seconds later green spores burst out of him, hurt everyone around him and make them dizzy.
 
 He drops the **Spore Chestplate**. It is as durable as netherite and protects a little better than iron. Below 2 hearts, it gives
 you a random good effect for a few seconds, and below 1 heart another one. It can't be enchanted, mobs can't wear it, and **mushroom tissue**

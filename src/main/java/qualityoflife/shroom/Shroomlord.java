@@ -3,8 +3,10 @@ package qualityoflife.shroom;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -17,7 +19,6 @@ import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -88,7 +89,7 @@ public class Shroomlord extends Monster {
 	/** So much more or less it can be. */
 	public static final double DAMAGE_SPREAD = 1.0;
 	/** And they throw his victim up into the air. An iron golem does that with 0.4. */
-	public static final double TOSS = 0.3;
+	public static final double TOSS = 0.25;
 	private static final Identifier SWING = QualityOfLife.id("shroomlord_swing");
 	/** In blocks. */
 	private static final double SIGHT = 40.0;
@@ -144,7 +145,7 @@ public class Shroomlord extends Monster {
 	public static final double MIN_CALL = 2.0;
 	public static final double MAX_CALL = 4.0;
 
-	/** Once, when only so much of his health is left, green spores burst out of him, and make everyone around him dizzy. */
+	/** Once, when only so much of his health is left, green spores burst out of him. They hurt everyone around him, and make them dizzy. */
 	public static final float BURST_HEALTH = 0.25F;
 	/** Before that he stands still, and after so many ticks begins to swell. */
 	public static final int SWELL_TICK = 18;
@@ -153,6 +154,9 @@ public class Shroomlord extends Monster {
 	/** For so many ticks they spread, until they are so many blocks away. */
 	public static final int SPREADING_TICKS = 8;
 	public static final double BURST_REACH = 8.0;
+	/** Right beside him, and where the last of them get to. */
+	public static final float MOST_BURST_DAMAGE = 6.0F;
+	public static final float LEAST_BURST_DAMAGE = 2.0F;
 	/** Ten seconds, but the game takes most of that to begin and to end. */
 	public static final int NAUSEA = 200;
 	private static final int GREEN = 0x7CC83A;
@@ -205,8 +209,9 @@ public class Shroomlord extends Monster {
 	/** Ticks of fighting until he may call mushlings again, and the last ones that he called. */
 	private int callPause = FIRST_CALL;
 	private List<UUID> mushlings = List.of();
-	/** Whether the green spores are out already. */
+	/** Whether the green spores are out already, and the ids of those they have reached. */
 	private boolean burst;
+	private final Set<Integer> reached = new HashSet<>();
 	/** For how long he has neither seen his target nor got closer to it. */
 	private int stuckTicks;
 	private double closest = Double.MAX_VALUE;
@@ -493,10 +498,11 @@ public class Shroomlord extends Monster {
 		}
 	}
 
-	/** A ring of them that gets bigger, as high as he is close to him, and lower further away. Whoever it reaches gets dizzy, but isn't hurt. */
+	/** A ring of them that gets bigger, as high as he is close to him, and lower further away. It hurts whoever it reaches, but only once, and makes them dizzy. */
 	private void spreadGreenSpores(ServerLevel level, int tick) {
 		if (tick == 0) {
 			this.burst = true;
+			this.reached.clear();
 			playSound(Shrooms.SHROOMLORD_ROAR, 4.0F, 1.2F);
 			playSound(Shrooms.SPORE_BURST, 3.0F, 0.5F);
 			level.sendParticles(new DustParticleOptions(GREEN, 2.6F), getX(), getY() + 2.4, getZ(), 70, 1.1, 0.9, 1.1, 0.0);
@@ -521,15 +527,18 @@ public class Shroomlord extends Monster {
 
 		Vec3 middle = getBoundingBox().getCenter();
 
-		for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(BURST_REACH), victim -> isDizzying(victim, reach) && isOpen(middle, victim.getEyePosition()))) {
+		for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(BURST_REACH), victim -> isReached(victim, reach) && isOpen(middle, victim.getEyePosition()))) {
+			this.reached.add(victim.getId());
+			float far = (float) Mth.clamp((victim.position().subtract(position()).horizontalDistance() - width) / (BURST_REACH - width), 0.0, 1.0);
 			victim.addEffect(new MobEffectInstance(MobEffects.NAUSEA, NAUSEA), this);
+			victim.hurtServer(level, level.damageSources().source(Shrooms.GREEN_SPORES_DAMAGE, this), Mth.lerp(far, MOST_BURST_DAMAGE, LEAST_BURST_DAMAGE));
 		}
 	}
 
 	/** Whether they have just got to somebody they work on. */
-	private boolean isDizzying(LivingEntity victim, double reach) {
+	private boolean isReached(LivingEntity victim, double reach) {
 		return victim.isAlive() && Foes.isFoe(this, victim) && !(victim instanceof Player player && player.isCreative())
-				&& victim.position().subtract(position()).horizontalDistance() <= reach && !victim.hasEffect(MobEffects.NAUSEA);
+				&& victim.position().subtract(position()).horizontalDistance() <= reach && !this.reached.contains(victim.getId());
 	}
 
 	/** The whole cap throws out spores. They do nothing to anybody. */
@@ -579,12 +588,8 @@ public class Shroomlord extends Monster {
 		}
 
 		victim.setDeltaMovement(victim.getDeltaMovement().add(0.0, TOSS * strength, 0.0));
+		// The hit itself tells the clients in this tick how fast he flies. Telling a player twice would throw him twice as far.
 		victim.needsSync = true;
-		playSound(SoundEvents.IRON_GOLEM_ATTACK, 1.2F, 0.8F);
-
-		if (victim instanceof ServerPlayer player) {
-			player.connection.send(new ClientboundSetEntityMotionPacket(player));
-		}
 	}
 
 	/** Where the spores come from. */

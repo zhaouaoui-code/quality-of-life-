@@ -83,6 +83,8 @@ public class SurvivalTest implements FabricClientGameTest {
 	private final Set<BlockPos> battlefields = new HashSet<>();
 	/** Where every thrown shuriken was last. */
 	private final Map<Integer, Vec3> flights = new HashMap<>();
+	/** Where the zombies were one tick ago. */
+	private final Map<Integer, AABB> stood = new HashMap<>();
 	private final Set<Integer> crossed = new HashSet<>();
 	private final Set<Integer> struck = new HashSet<>();
 
@@ -632,11 +634,18 @@ public class SurvivalTest implements FabricClientGameTest {
 			Vec3 from = this.flights.put(shuriken.getId(), to);
 
 			for (Zombie zombie : zombies(level)) {
-				if (!to.equals(from) && zombie.getBoundingBox().inflate(0.1).clip(from == null ? player().getEyePosition() : from, to).isPresent()) {
+				Vec3 start = from == null ? player().getEyePosition() : from;
+				AABB now = zombie.getBoundingBox();
+
+				// They move in the same tick, and nobody knows who was first. So it only counts if it went through both places.
+				if (!to.equals(from) && now.clip(start, to).isPresent() && this.stood.getOrDefault(zombie.getId(), now).clip(start, to).isPresent()) {
 					this.crossed.add(shuriken.getId());
 				}
 			}
 		}
+
+		this.stood.clear();
+		zombies(level).forEach(zombie -> this.stood.put(zombie.getId(), zombie.getBoundingBox()));
 	}
 
 	/** Two places on the ground with nothing between them. */
