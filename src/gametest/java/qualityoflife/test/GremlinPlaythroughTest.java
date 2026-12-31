@@ -307,8 +307,9 @@ public class GremlinPlaythroughTest extends Playthrough {
 			OreJock jock = onServer(level -> {
 				OreJock made = putJock(level, type, 3.4, 3.0, 90.0F);
 				Husk husk = spawn(level, EntityTypes.HUSK, new Vec3(-1.4, FLOOR, 3.0), -90.0F);
-				// It stays where it is, but blows push it away.
+				// It stays where it is, so that the camera sees both.
 				husk.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.0);
+				husk.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1.0);
 				husk.getAttribute(Attributes.MAX_HEALTH).setBaseValue(200.0);
 				husk.setHealth(200.0F);
 				made.setTarget(husk);
