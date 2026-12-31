@@ -2928,6 +2928,11 @@ public class PlaythroughTest implements FabricClientGameTest {
 		deepArena(Blocks.GRASS_BLOCK);
 		landmarks();
 		placePlayer(0.5, 0.0, 0.0F, 80.0F);
+		// The dynamite of the steps before may have hurt.
+		server(level -> {
+			player().setHealth(20.0F);
+			player().getFoodData().setFoodLevel(20);
+		});
 		hold(new ItemStack(Dynamite.NAUSEA_BOMB, 8));
 		context.waitTicks(20);
 		context.getInput().pressKey(options -> options.keyUse);
