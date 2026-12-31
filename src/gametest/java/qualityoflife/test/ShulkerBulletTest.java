@@ -71,10 +71,12 @@ public class ShulkerBulletTest {
 	}
 
 	/** Looks this many degrees past the middle of someone. */
-	private static void aim(ServerPlayer player, Entity entity, float aside) {
-		Vec3 way = entity.getBoundingBox().getCenter().subtract(player.getEyePosition());
-		player.setYRot((float) Math.toDegrees(Math.atan2(-way.x, way.z)) + aside);
-		player.setXRot((float) -Math.toDegrees(Math.atan2(way.y, way.horizontalDistance())));
+	private static void aim(LivingEntity thrower, Entity entity, float aside) {
+		Vec3 way = entity.getBoundingBox().getCenter().subtract(thrower.getEyePosition());
+		float yaw = (float) Math.toDegrees(Math.atan2(-way.x, way.z)) + aside;
+		thrower.setYRot(yaw);
+		thrower.setYHeadRot(yaw);
+		thrower.setXRot((float) -Math.toDegrees(Math.atan2(way.y, way.horizontalDistance())));
 	}
 
 	private static float lost(LivingEntity entity) {
@@ -269,6 +271,24 @@ public class ShulkerBulletTest {
 		helper.succeed();
 	}
 
+	/** Those who are after the thrower count as monsters. Nobody is after players who have only just arrived, so here someone else throws. */
+	@GameTest
+	public void bulletChoosesAttackers(GameTestHelper helper) {
+		Mob thrower = dummy(helper, EntityTypes.VILLAGER, THROWER);
+
+		for (EntityType<? extends Mob> type : List.of(EntityTypes.WOLF, EntityTypes.IRON_GOLEM, EntityTypes.ZOMBIFIED_PIGLIN)) {
+			Mob mob = dummy(helper, type, new Vec3(3.5, 2.0, 6.5));
+			aim(thrower, mob, 11.5F);
+			helper.assertTrue(bullet(helper, thrower).getTarget() == null, "A calm " + type + " is a target");
+			mob.setTarget(thrower);
+			helper.assertTrue(mob.getTarget() == thrower && bullet(helper, thrower).getTarget() == mob, "An angry " + type + ", who is after " + mob.getTarget() + ", is no target");
+			mob.discard();
+		}
+
+		thrower.discard();
+		helper.succeed();
+	}
+
 	/** Those who stand right behind the thrower, or beside them, are not in the way. */
 	@GameTest
 	public void bulletLeavesTheHand(GameTestHelper helper) {
@@ -290,8 +310,9 @@ public class ShulkerBulletTest {
 		ServerPlayer player = player(helper);
 		ServerPlayer other = player(helper);
 		other.snapTo(helper.absoluteVec(new Vec3(3.5, 2.0, 6.5)), 180.0F, 0.0F);
-		Mob husk = dummy(helper, EntityTypes.HUSK, new Vec3(4.4, 2.0, 6.5));
-		aim(player, other, 5.0F);
+		// The player is closer to the crosshair, 8 degrees to the left, and the husk is 10 degrees to the right.
+		Mob husk = dummy(helper, EntityTypes.HUSK, new Vec3(1.55, 2.0, 6.5));
+		aim(player, other, 8.0F);
 		helper.assertTrue(bullet(helper, player).getTarget() == husk, "Beside the crosshair it follows " + bullet(helper, player).getTarget());
 		husk.discard();
 		helper.assertTrue(bullet(helper, player).getTarget() == null, "It follows a player beside the crosshair");
@@ -341,13 +362,6 @@ public class ShulkerBulletTest {
 			Mob mob = dummy(helper, type, ahead);
 			aim(player, mob, 11.5F);
 			helper.assertTrue((bullet(helper, player).getTarget() == mob) == isMonster, type + " beside the crosshair is " + (isMonster ? "not " : "") + "a target");
-
-			// These two remember their enemies in another way, or have none.
-			if (type != EntityTypes.PIGLIN && type != EntityTypes.VILLAGER) {
-				mob.setTarget(player);
-				helper.assertTrue(bullet(helper, player).getTarget() == mob, "An angry " + type + " is no target");
-				mob.setTarget(null);
-			}
 
 			aim(player, mob, 13.0F);
 			helper.assertTrue(bullet(helper, player).getTarget() == null, type + " is too far aside");
