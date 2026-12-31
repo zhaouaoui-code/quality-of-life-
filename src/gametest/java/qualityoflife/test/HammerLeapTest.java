@@ -16,6 +16,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
+import qualityoflife.BrokenItems;
 import qualityoflife.lightning.GroundSlam;
 import qualityoflife.lightning.HammerBolt;
 import qualityoflife.lightning.HammerLeap;
@@ -107,6 +108,27 @@ public class HammerLeapTest {
 			helper.assertTrue(lost == 0.0F, "The fall cost " + lost);
 			player.discard();
 		}).thenSucceed();
+	}
+
+	/** The leap that breaks the hammer is as high as any other, and its way back does not hurt either. */
+	@GameTest(maxTicks = 60)
+	public void lastLeapGoesAllTheWay(GameTestHelper helper) {
+		ServerPlayer player = leaper(helper, 3);
+		double ground = player.getY();
+		ItemStack hammer = player.getMainHandItem();
+		hammer.setDamageValue(hammer.getMaxDamage() - 2);
+		helper.assertTrue(HammerLeap.tryToLeap(player), "It should work");
+		helper.assertTrue(BrokenItems.isBroken(hammer) && hammer.get(Lightning.CHARGE).left() == 2, "The hammer has " + hammer.getComponentsPatch());
+
+		helper.startSequence().thenIdle(HammerLeap.RISE_TICKS - 7)
+				.thenExecute(() -> helper.assertTrue(player.hasAttached(HammerLeap.LEAPING), "The leap ended too early"))
+				.thenIdle(12).thenExecute(() -> {
+					helper.assertFalse(player.hasAttached(HammerLeap.LEAPING), "The player should be at the top");
+					float lost = fall(player, ground + HammerLeap.HEIGHT, ground);
+					helper.assertTrue(lost == 0.0F, "The fall cost " + lost);
+					helper.assertFalse(HammerLeap.tryToLeap(player), "It leaps although it is broken");
+					player.discard();
+				}).thenSucceed();
 	}
 
 	/** The first tap already lifts the hammer for a ground slam. That must not happen any more, nor cost anything. */

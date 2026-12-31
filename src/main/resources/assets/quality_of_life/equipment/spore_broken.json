@@ -10,7 +10,7 @@
         "dyeable": {
           "color_when_undyed": -8508378
         },
-        "texture": "minecraft:leather"
+        "texture": "quality_of_life:spore_broken"
       }
     ]
   }

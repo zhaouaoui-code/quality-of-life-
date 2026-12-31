@@ -1,5 +1,6 @@
 package qualityoflife.client.shroom;
 
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityRenderLayerRegistrationCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
 import net.minecraft.client.renderer.entity.EntityRenderers;
@@ -20,5 +21,6 @@ public final class ShroomClient {
 		ModelLayerRegistry.registerModelLayer(SporeChestplateLayer.LAYER, SporeChestplateLayer::createLayer);
 		ModelLayerRegistry.registerModelLayer(SporeChestplateLayer.BROKEN_LAYER, SporeChestplateLayer::createBrokenLayer);
 		LivingEntityRenderLayerRegistrationCallback.EVENT.register((type, renderer, helper, context) -> SporeChestplateLayer.addTo(renderer, helper, context));
+		ClientLifecycleEvents.CLIENT_STARTED.register(client -> TornLeatherTexture.addTo(client.getTextureManager()));
 	}
 }

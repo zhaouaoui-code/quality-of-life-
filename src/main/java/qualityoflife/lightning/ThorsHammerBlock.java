@@ -24,6 +24,8 @@ import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -37,6 +39,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jspecify.annotations.Nullable;
 
 import qualityoflife.BrokenItems;
 
@@ -135,9 +138,12 @@ public class ThorsHammerBlock extends BaseEntityBlock {
 
 	@Override
 	public BlockState getStateForPlacement(BlockPlaceContext context) {
-		ItemStack hammer = context.getItemInHand();
-		return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite())
-				.setValue(LIT, ThorsHammerItem.slamsIn(hammer) > 0).setValue(BROKEN, BrokenItems.isBroken(hammer));
+		return like(context.getItemInHand(), defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite()));
+	}
+
+	/** Shows what this hammer is like. */
+	static BlockState like(ItemStack hammer, BlockState state) {
+		return state.setValue(LIT, ThorsHammerItem.slamsIn(hammer) > 0).setValue(BROKEN, BrokenItems.isBroken(hammer));
 	}
 
 	@Override
@@ -188,6 +194,11 @@ public class ThorsHammerBlock extends BaseEntityBlock {
 	@Override
 	public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
 		return new ThorsHammerBlockEntity(pos, state);
+	}
+
+	@Override
+	public <T extends BlockEntity> @Nullable BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
+		return level.isClientSide() ? null : createTickerHelper(type, Lightning.THORS_HAMMER_ENTITY, ThorsHammerBlockEntity::tick);
 	}
 
 	@Override

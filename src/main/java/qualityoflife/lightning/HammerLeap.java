@@ -25,6 +25,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
+import qualityoflife.BrokenItems;
 import qualityoflife.QualityOfLife;
 
 /**
@@ -178,8 +179,9 @@ public final class HammerLeap {
 		}
 
 		long ticks = player.level().getGameTime() - leap.start();
+		ItemStack hammer = player.getItemInHand(leap.hand());
 
-		if (ticks >= RISE_TICKS || !player.isAlive() || !(player.getItemInHand(leap.hand()).getItem() instanceof ThorsHammerItem)) {
+		if (ticks >= RISE_TICKS || !player.isAlive() || !(hammer.getItem() instanceof ThorsHammerItem)) {
 			player.removeAttached(LEAPING);
 			return;
 		}
@@ -187,6 +189,11 @@ public final class HammerLeap {
 		// Whoever holds on to a ladder or a vine would only climb it.
 		if (ticks > 0 && player.onClimbable()) {
 			move(player, speedAfter(ticks));
+		}
+
+		// If this leap was the last thing it could do, it still pulls them up, but there is no lightning in it any more.
+		if (BrokenItems.isBroken(hammer)) {
+			return;
 		}
 
 		Vec3 above = player.getEyePosition().add(HammerBolt.side(player, leap.hand()).scale(0.4)).add(0.0, 0.9, 0.0);

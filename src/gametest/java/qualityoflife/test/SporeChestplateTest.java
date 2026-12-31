@@ -25,6 +25,8 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -45,6 +47,7 @@ import net.minecraft.world.inventory.EnchantmentMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SmithingRecipeInput;
@@ -712,6 +715,21 @@ public class SporeChestplateTest {
 		SporeChestplate.update(player);
 		assertHelps(helper, player, 1.0F, 2, "After it is repaired");
 		leave(helper, player);
+		helper.succeed();
+	}
+
+	/** Whoever reads the tooltip of a broken one must not rely on it. */
+	@GameTest
+	public void promisesItsHelpOnlyWhenItIsNotBroken(GameTestHelper helper) {
+		ItemStack stack = broken();
+
+		for (int hitsLeft = 0; hitsLeft <= 1; hitsLeft++) {
+			stack.setDamageValue(stack.getMaxDamage() - 1 - hitsLeft);
+			List<Component> lines = stack.getTooltipLines(Item.TooltipContext.of(helper.getLevel()), null, TooltipFlag.NORMAL);
+			boolean promises = lines.stream().anyMatch(line -> line.getContents() instanceof TranslatableContents text && text.getKey().equals("item.quality_of_life.spore_chestplate.help"));
+			helper.assertTrue(promises == (hitsLeft == 1), "With " + hitsLeft + " hits left it says " + lines);
+		}
+
 		helper.succeed();
 	}
 

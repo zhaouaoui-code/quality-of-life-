@@ -20,6 +20,10 @@ public class SporeChestplateItem extends Item {
 	@Override
 	public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> lines, TooltipFlag flag) {
 		BrokenItems.addTooltip(stack, lines);
-		lines.accept(Component.translatable(getDescriptionId() + ".help").withStyle(ChatFormatting.GRAY));
+
+		// A broken one does not help.
+		if (!BrokenItems.isBroken(stack)) {
+			lines.accept(Component.translatable(getDescriptionId() + ".help").withStyle(ChatFormatting.GRAY));
+		}
 	}
 }

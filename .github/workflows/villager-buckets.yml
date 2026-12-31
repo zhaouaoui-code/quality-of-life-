@@ -33,6 +33,11 @@ jobs:
           distribution: 'microsoft'
       - name: make gradle wrapper executable
         run: chmod +x ./gradlew
+      - name: download libraries
+        run: |
+          # The servers with the libraries fail now and then. A mistake in the code fails in the next step again, where it counts.
+          chmod +x ./gradlew
+          for attempt in 1 2 3 4; do ./gradlew testClasses gametestClasses && break; sleep 20; done
       - name: build
         run: ./gradlew build
       - name: capture build artifacts
@@ -68,6 +73,11 @@ jobs:
             sleep 5; sudo dpkg --configure -a
           done
           exit 1
+      - name: download libraries
+        run: |
+          # The servers with the libraries fail now and then. A mistake in the code fails in the next step again, where it counts.
+          chmod +x ./gradlew
+          for attempt in 1 2 3 4; do ./gradlew testClasses gametestClasses && break; sleep 20; done
       - name: play through the features
         run: chmod +x ./gradlew && ./gradlew runProductionClientGameTest
       - name: capture screenshots

@@ -1732,6 +1732,31 @@ public class ThorsHammerTest {
 		});
 	}
 
+	/** Before version 1.8.0 worn out ones went on glowing, and their block did not say that they are worn out. */
+	@GameTest(maxTicks = 40)
+	public void oldHammerOnTheGroundIsBrokenToo(GameTestHelper helper) {
+		ground(helper);
+		var level = helper.getLevel();
+
+		for (ItemStack hammer : List.of(broken(2), hammer(2))) {
+			BlockPos pos = BrokenItems.isBroken(hammer) ? PLACE : PLACE.east(2);
+			put(helper, hammer.copy(), pos);
+			BlockState old = helper.getBlockState(pos).setValue(ThorsHammerBlock.BROKEN, false).setValue(ThorsHammerBlock.LIT, true);
+			var saved = helper.getBlockEntity(pos, ThorsHammerBlockEntity.class).saveWithFullMetadata(level.registryAccess());
+			helper.setBlock(pos, Blocks.AIR);
+			helper.setBlock(pos, old);
+			level.setBlockEntity(BlockEntity.loadStatic(helper.absolutePos(pos), old, saved, level.registryAccess()));
+		}
+
+		// Nobody touches it, and no lightning hits it.
+		helper.runAfterDelay(5, () -> {
+			assertLiesBroken(helper, PLACE, broken(2));
+			assertSlams(helper, PLACE.east(2), 2);
+			helper.assertBlockProperty(PLACE.east(2), ThorsHammerBlock.BROKEN, false);
+			helper.succeed();
+		});
+	}
+
 	/** Whatever breaks it on its flight, everyone sees it, and it comes back. */
 	@GameTest(maxTicks = 100)
 	public void breaksOnItsFlight(GameTestHelper helper) {

@@ -142,7 +142,7 @@
   "death.attack.quality_of_life.hammer_bolt_arc.item": "%1$s stood too close to a target of %2$s using %3$s",
   "tooltip.quality_of_life.ground_slams": "Lightning charges: %s / %s",
   "tooltip.quality_of_life.broken": "Broken",
-  "tooltip.quality_of_life.broken.repair": "Broken. Repair it in an anvil with %s",
+  "tooltip.quality_of_life.broken.repair": "Broken. To repair it in an anvil you need: %s",
   "item.quality_of_life.coal_gremlin_spawn_egg": "Coal Gremlin Spawn Egg",
   "entity.quality_of_life.coal_gremlin": "Coal Gremlin",
   "item.quality_of_life.copper_gremlin_spawn_egg": "Copper Gremlin Spawn Egg",

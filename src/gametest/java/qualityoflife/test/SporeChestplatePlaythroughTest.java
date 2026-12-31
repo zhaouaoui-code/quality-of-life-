@@ -1,6 +1,8 @@
 package qualityoflife.test;
 
+import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -12,6 +14,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
+import net.minecraft.client.renderer.texture.TextureContents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
@@ -19,6 +22,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.stats.Stats;
+import net.minecraft.util.ARGB;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.SimpleMenuProvider;
@@ -48,6 +52,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import qualityoflife.BrokenItems;
+import qualityoflife.client.shroom.TornLeatherTexture;
 import qualityoflife.mushroom.MushroomType;
 import qualityoflife.mushroom.Mushrooms;
 import qualityoflife.shroom.Shrooms;
@@ -94,6 +99,7 @@ public class SporeChestplatePlaythroughTest extends Playthrough {
 			step("broken chestplate items", this::photographBrokenItems);
 			step("broken chestplate from all sides", this::photographBrokenSides);
 			step("broken chestplate on others", () -> photographOthers("shroom-chestplate-broken-on-others", broken(chestplate())));
+			step("broken chestplate on little ones", this::photographBrokenOnBabies);
 			step("broken chestplate with thin and wide arms", this::photographBrokenArms);
 			step("broken chestplate with trims", () -> photographTrims("shroom-chestplate-broken-trims", true));
 			step("chestplate on you", this::photographPlayer);
@@ -525,6 +531,35 @@ public class SporeChestplatePlaythroughTest extends Playthrough {
 				photograph("shroom-chestplate-whole-and-broken-" + sides.get(i) + "-at-" + time);
 			}
 		}
+	}
+
+	/** Each time a whole one, a broken one, and a broken one with a trim. Their picture is made from the one of the game when the client starts. */
+	private void photographBrokenOnBabies() throws IOException {
+		check(context.computeOnClient(client -> client.getTextureManager().getTexture(TornLeatherTexture.LOCATION)) instanceof TornLeatherTexture, "They wear another picture");
+		int[] pixels = context.computeOnClient(client -> {
+			try (TextureContents leather = TextureContents.load(client.getResourceManager(), TornLeatherTexture.LEATHER);
+					TextureContents torn = new TornLeatherTexture().loadContents(client.getResourceManager())) {
+				return new int[] {visiblePixels(leather), visiblePixels(torn)};
+			}
+		});
+		check(pixels[1] < pixels[0] * 0.9 && pixels[1] > pixels[0] * 0.5, "Of " + pixels[0] + " pixels there are " + pixels[1] + " left");
+
+		for (String side : List.of("front", "back")) {
+			arena("noon");
+			server(level -> {
+				List<ItemStack> chestplates = List.of(chestplate(), broken(chestplate()), broken(trimmed(level).getFirst()));
+
+				for (int i = 0; i < chestplates.size(); i++) {
+					dress(level, EntityTypes.HUSK, -0.6 + i * 1.1, 5.0, side.equals("front") ? 180.0F : 0.0F, chestplates.get(i)).setBaby(true);
+				}
+			});
+			fly(0.5, FLOOR + 0.1, 3.0, 28.0F);
+			photograph("shroom-chestplate-broken-on-little-ones-" + side);
+		}
+	}
+
+	private static int visiblePixels(TextureContents picture) {
+		return (int) Arrays.stream(picture.image().getPixels()).filter(color -> ARGB.alpha(color) > 0).count();
 	}
 
 	/** Thin arms, wide ones, and one can look into the empty one through its holes. */
