@@ -71,7 +71,7 @@ public class PutDownTest {
 	private static void comesOutAt(GameTestHelper helper, ServerPlayer player, BlockState clicked, double height) {
 		helper.setBlock(CENTER, clicked);
 		player.setItemInHand(InteractionHand.MAIN_HAND, fill(helper, villager(helper, VillagerProfession.CLERIC)));
-		helper.assertTrue(click(helper, player, CENTER, Direction.UP) == InteractionResult.SUCCESS, "Should come out on " + clicked);
+		helper.assertTrue(click(helper, player, CENTER, Direction.UP).consumesAction(), "Should come out on " + clicked);
 		Villager after = helper.getEntities(EntityTypes.VILLAGER).getFirst();
 		double y = after.getY() - helper.absolutePos(CENTER).getY();
 		helper.assertTrue(Math.abs(y - height) < 1.0E-4, "Stands at " + y + " on " + clicked);
@@ -88,7 +88,7 @@ public class PutDownTest {
 		for (BlockPos clicked : List.of(CENTER.south().above(), CENTER.above(3))) {
 			player.setItemInHand(InteractionHand.MAIN_HAND, fill(helper, villager(helper, VillagerProfession.CLERIC)));
 			Direction face = clicked.getX() == CENTER.getX() && clicked.getZ() == CENTER.getZ() ? Direction.DOWN : Direction.NORTH;
-			helper.assertTrue(click(helper, player, clicked, face) == InteractionResult.SUCCESS, "Should come out at the " + face + " side");
+			helper.assertTrue(click(helper, player, clicked, face).consumesAction(), "Should come out at the " + face + " side");
 			Villager after = helper.getEntities(EntityTypes.VILLAGER).getFirst();
 			helper.assertTrue(after.blockPosition().equals(helper.absolutePos(CENTER)), "Came out at " + helper.relativePos(after.blockPosition()));
 			after.discard();
@@ -105,7 +105,7 @@ public class PutDownTest {
 		helper.setBlock(CENTER.south(), Blocks.STONE);
 		ServerPlayer player = player(helper, GameType.SURVIVAL);
 		player.setItemInHand(InteractionHand.MAIN_HAND, fill(helper, villager(helper, VillagerProfession.CLERIC)));
-		helper.assertTrue(click(helper, player, CENTER.south(), Direction.NORTH) == InteractionResult.SUCCESS, "There is room on the table");
+		helper.assertTrue(click(helper, player, CENTER.south(), Direction.NORTH).consumesAction(), "There is room on the table");
 		double y = helper.getEntities(EntityTypes.VILLAGER).getFirst().getY() - helper.absolutePos(CENTER).getY();
 		helper.assertTrue(Math.abs(y - 0.75) < 1.0E-4, "Stands at " + y + " instead of on the table");
 		helper.succeed();
@@ -153,7 +153,7 @@ public class PutDownTest {
 			player.setItemInHand(InteractionHand.MAIN_HAND, fill(helper, villager(helper, VillagerProfession.CLERIC)).copyWithCount(3));
 
 			for (int out = 1; out <= 3; out++) {
-				helper.assertTrue(click(helper, player, CENTER.below(), Direction.UP) == InteractionResult.SUCCESS, "Number " + out + " should come out in " + mode);
+				helper.assertTrue(click(helper, player, CENTER.below(), Direction.UP).consumesAction(), "Number " + out + " should come out in " + mode);
 				helper.assertTrue(helper.getEntities(EntityTypes.VILLAGER).size() == out, "Not everyone is there in " + mode);
 				int left = player.getInventory().countItem(VillagerBucketItem.VILLAGER_BUCKET);
 				helper.assertTrue(left == 3 - out, "There are " + left + " full buckets left in " + mode);

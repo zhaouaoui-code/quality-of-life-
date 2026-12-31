@@ -599,7 +599,7 @@ public class Shroomlord extends Monster {
 		return true;
 	}
 
-	/** Three or four of random kinds, but never two of the same one after the other. They go after his target. */
+	/** Three or four of random kinds, but never two of the same one after the other. They go after the same player as he does. */
 	private void letMushlingsGrow(ServerLevel level) {
 		roar(level);
 		List<BlockPos> spots = findSpots(level);
@@ -624,7 +624,11 @@ public class Shroomlord extends Monster {
 			mushling.yBodyRot = this.yBodyRot;
 			mushling.yHeadRot = this.yBodyRot;
 			mushling.setLord(this);
-			mushling.setTarget(getTarget());
+
+			// By now he can be after somebody else, like a wolf that bit him. Then they look for a player by themselves.
+			if (getTarget() instanceof Player player) {
+				mushling.setTarget(player);
+			}
 
 			if (level.addFreshEntity(mushling)) {
 				called.add(mushling.getUUID());

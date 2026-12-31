@@ -50,6 +50,7 @@ import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.trading.MerchantOffers;
+import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
@@ -90,7 +91,7 @@ public class PickUpTest {
 			String name = profession.is(VillagerProfession.NONE) ? "Villager Bucket" : profession.value().name().getString() + " Villager Bucket";
 			helper.assertTrue(isCalled(bucket, name), "Bucket is called " + bucket.getHoverName().getString() + " instead of " + name);
 
-			helper.assertTrue(click(helper, player, CENTER.below(), Direction.UP) == InteractionResult.SUCCESS, "Should put down " + profession);
+			helper.assertTrue(click(helper, player, CENTER.below(), Direction.UP).consumesAction(), "Should put down " + profession);
 			helper.assertTrue(isEmptyHanded(player), "The bucket should be empty");
 			helper.assertTrue(helper.getEntities(EntityTypes.VILLAGER).size() == 1, "One villager should be there");
 			Villager after = helper.getEntities(EntityTypes.VILLAGER).getFirst();
@@ -180,7 +181,7 @@ public class PickUpTest {
 			machine.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BUCKET));
 			helper.assertTrue(click(machine, villager(helper, VillagerProfession.CLERIC)) == InteractionResult.SUCCESS
 					&& machine.getMainHandItem().is(VillagerBucketItem.VILLAGER_BUCKET), "The machine should pick up number " + i);
-			helper.assertTrue(click(helper, machine, CENTER.below(), Direction.UP) == InteractionResult.SUCCESS && isEmptyHanded(machine),
+			helper.assertTrue(click(helper, machine, CENTER.below(), Direction.UP).consumesAction() && isEmptyHanded(machine),
 					"The machine should put down number " + i);
 			helper.getEntities(EntityTypes.VILLAGER).forEach(Entity::discard);
 		}
@@ -250,21 +251,33 @@ public class PickUpTest {
 		int reputation = villager.getPlayerReputation(customer);
 		ServerPlayer player = playerWithBucket(helper);
 
+		// The same without a bucket.
+		Villager other = villager(helper, VillagerProfession.CLERIC);
+		other.getGossips().add(customer.getUUID(), GossipType.MAJOR_POSITIVE, 20);
+		customer.interactOn(other, InteractionHand.MAIN_HAND, Vec3.ZERO);
+		customer.closeContainer();
+
 		customer.interactOn(villager, InteractionHand.MAIN_HAND, Vec3.ZERO);
 		helper.assertTrue(customer.containerMenu instanceof MerchantMenu && villager.getTradingPlayer() == customer, "The trades did not open");
 		customer.containerMenu.getSlot(0).set(new ItemStack(Items.ROTTEN_FLESH, 7));
+		List<Integer> open = prices(villager);
 
 		helper.assertTrue(click(player, villager).consumesAction(), "A trading villager should be picked up");
 		helper.assertTrue(customer.containerMenu == customer.inventoryMenu, "The trades are still open");
 		helper.assertTrue(customer.getInventory().countItem(Items.ROTTEN_FLESH) == 7, "The customer lost something");
 
 		Villager after = release(helper, player.getMainHandItem());
-		helper.assertTrue(!after.isTrading() && after.getOffers().stream().allMatch(offer -> offer.getSpecialPriceDiff() == 0), "The prices of the customer stayed");
+		helper.assertFalse(after.isTrading(), "It is still trading");
+		helper.assertTrue(after.getOffers().stream().allMatch(offer -> offer.getSpecialPriceDiff() == 0), "The prices of the customer stayed: " + prices(after) + ", they were " + open + ", and in the world they are " + prices(other));
 		helper.assertTrue(after.getPlayerReputation(customer) == reputation, "It forgot what it thinks of the customer");
 		customer.interactOn(after, InteractionHand.MAIN_HAND, Vec3.ZERO);
 		helper.assertTrue(customer.containerMenu instanceof MerchantMenu, "The customer can't trade again");
 		customer.closeContainer();
 		helper.succeed();
+	}
+
+	private static List<Integer> prices(Villager villager) {
+		return villager.getOffers().stream().map(MerchantOffer::getSpecialPriceDiff).toList();
 	}
 
 	/** Between the last trade and the next level there are two seconds. */
@@ -275,7 +288,8 @@ public class PickUpTest {
 		int offers = villager.getOffers().size();
 		villager.setVillagerXp(10);
 		Villager after = release(helper, fill(helper, villager));
-		helper.assertTrue(after.getVillagerData().level() == 1 && after.getOffers().size() == offers, "Too early");
+		helper.assertTrue(after.getVillagerData().level() == 1 && after.getOffers().size() == offers,
+				"Too early: level " + after.getVillagerData().level() + " with " + after.getOffers().size() + " trades instead of " + offers);
 		helper.runAfterDelay(80, () -> {
 			helper.assertTrue(after.getVillagerData().level() == 2 && after.getOffers().size() > offers, "It never got to the next level");
 			helper.assertTrue(after.getVillagerXp() == 10 && helper.getEntities(EntityTypes.EXPERIENCE_ORB).isEmpty(), "It got experience for nothing");

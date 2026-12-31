@@ -19,6 +19,7 @@ import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.ai.util.DefaultRandomPos;
 import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -47,7 +48,14 @@ public class Mushling extends Animal {
 		this.goalSelector.addGoal(0, new FloatGoal(this));
 		this.goalSelector.addGoal(1, new PanicGoal(this, 1.4));
 		this.goalSelector.addGoal(2, new FleePlayersGoal(this));
-		this.goalSelector.addGoal(3, new FollowParentGoal(this, 1.1));
+		this.goalSelector.addGoal(3, new FollowParentGoal(this, 1.1) {
+			/** The game would also take the angry ones of the shroomlord for parents. So small ones don't choose one next to those. */
+			@Override
+			public boolean canUse() {
+				return super.canUse() && level().getEntitiesOfClass(Mushling.class,
+						getBoundingBox().inflate(HORIZONTAL_SCAN_RANGE, VERTICAL_SCAN_RANGE, HORIZONTAL_SCAN_RANGE), other -> other instanceof Enemy).isEmpty();
+			}
+		});
 		this.goalSelector.addGoal(4, new WaterAvoidingRandomStrollGoal(this, 1.0));
 		this.goalSelector.addGoal(5, new RandomLookAroundGoal(this));
 	}

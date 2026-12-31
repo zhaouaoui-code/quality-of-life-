@@ -108,6 +108,7 @@ public class ShroomlordPlaythroughTest extends Playthrough {
 			step("green spores", this::filmGreenSpores);
 			step("green spores through your eyes", this::filmGreenSporesThroughYourEyes);
 			step("angry mushlings attack you", this::filmMushlingsThroughYourEyes);
+			step("shroomlord calls mushlings by himself", this::waitForMushlings);
 			step("angry mushling", this::photographAngryMushling);
 			step("shroomlord dies", this::filmDeath);
 			step("shroomlord boss bar", this::photographBossBar);
@@ -706,6 +707,36 @@ public class ShroomlordPlaythroughTest extends Playthrough {
 		float lost = onServer(level -> lost(player()));
 		System.out.println("PLAYTHROUGH measured: angry mushlings did " + lost + " damage to the player within 80 ticks");
 		check(lost >= 2.0F, "They did " + lost + " damage");
+	}
+
+	/** Nobody tells him what to do here, or whom to fight. The player only stands there. */
+	private void waitForMushlings() {
+		arena();
+		stand(0.5, 0.5, 4.0F);
+		// Or his fists would throw the player off the arena before the first ones come.
+		toughen(1000.0, 1.0);
+
+		try {
+			Shroomlord lord = onServer(level -> put(level, Shrooms.SHROOMLORD, 0.5, 9.0, 180.0F));
+			long start = onServer(ServerLevel::getGameTime);
+			waitUntil(level -> lord.getAct() == Act.CALLING, 2 * Shroomlord.FIRST_CALL, "He does not call anybody");
+			long time = onServer(ServerLevel::getGameTime) - start;
+			waitUntil(level -> !all(level, AngryMushling.class).isEmpty(), Shroomlord.CALL_TICK + 5, "Nobody comes");
+			List<Entity> targets = onServer(level -> all(level, AngryMushling.class).stream().<Entity>map(Mob::getTarget).toList());
+			System.out.println("PLAYTHROUGH measured: the shroomlord called " + targets.size() + " mushlings after " + time + " ticks");
+			check(time >= Shroomlord.FIRST_CALL, "He called them after only " + time + " ticks");
+			check(targets.size() >= Shroomlord.MIN_MUSHLINGS && targets.size() <= Shroomlord.MAX_MUSHLINGS && targets.stream().allMatch(target -> target == player()), "They are after " + targets);
+		} finally {
+			toughen(20.0, 0.0);
+		}
+	}
+
+	private void toughen(double health, double resistance) {
+		server(level -> {
+			player().getAttribute(Attributes.MAX_HEALTH).setBaseValue(health);
+			player().getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(resistance);
+			player().setHealth(player().getMaxHealth());
+		});
 	}
 
 	/** On the left an angry one, on the right one like all others. */

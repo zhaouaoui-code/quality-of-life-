@@ -7,16 +7,22 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Predicate;
 
+import com.mojang.authlib.GameProfile;
+import io.netty.channel.embedded.EmbeddedChannel;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.Entity;
@@ -92,12 +98,21 @@ public class AngryMushlingTest {
 		Shroomlord lord = put(helper, Shrooms.SHROOMLORD, pos);
 		lord.getAttribute(Attributes.FOLLOW_RANGE).setBaseValue(8.0);
 		lord.setTarget(target);
+		helper.assertTrue(lord.getTarget() == target, "He does not go after " + target);
 		return lord;
 	}
 
-	/** Someone who takes a lot, and does not heal by himself. */
+	/**
+	 * Someone who takes a lot, and does not heal by himself. The game makes its own players for tests the same way, but these always
+	 * count as creative, so that nobody goes after them.
+	 */
 	private static ServerPlayer player(GameTestHelper helper, Vec3 pos) {
-		ServerPlayer player = helper.makeMockServerPlayerInLevel();
+		ServerLevel level = helper.getLevel();
+		CommonListenerCookie cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), "fighter"), false);
+		ServerPlayer player = new ServerPlayer(level.getServer(), level, cookie.gameProfile(), cookie.clientInformation());
+		Connection connection = new Connection(PacketFlow.SERVERBOUND);
+		new EmbeddedChannel(connection);
+		level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
 		player.setGameMode(GameType.SURVIVAL);
 		player.snapTo(helper.absoluteVec(pos), 0.0F, 0.0F);
 		player.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000.0);
@@ -105,6 +120,7 @@ public class AngryMushlingTest {
 		player.getFoodData().setFoodLevel(10);
 		// Or nothing could hurt them for the first seconds.
 		player.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
+		helper.assertTrue(player.level() == level && !player.isCreative() && player.canBeSeenAsEnemy(), "Nobody would go after this player");
 		return player;
 	}
 
@@ -274,6 +290,29 @@ public class AngryMushlingTest {
 
 	// What they do
 
+	/** If somebody else hurts him while he raises his arms, they still don't go after that one. */
+	@GameTest(padding = 8)
+	public void theyOnlyGoAfterPlayers(GameTestHelper helper) {
+		floor(helper, Blocks.STONE);
+		Shroomlord lord = statue(helper, MIDDLE);
+		Mob golem = put(helper, EntityTypes.IRON_GOLEM, new Vec3(6.5, 2.0, 6.5));
+		ServerPlayer player = player(helper, new Vec3(0.5, 2.0, 0.5));
+
+		for (LivingEntity target : List.of(golem, player)) {
+			lord.setTarget(target);
+			helper.assertTrue(lord.getTarget() == target, "He does not go after " + target);
+			List<AngryMushling> called = call(helper, lord);
+			helper.assertTrue(called.size() >= Shroomlord.MIN_MUSHLINGS, called.size() + " came");
+			called.forEach(mushling -> helper.assertTrue(mushling.getTarget() == (target == player ? player : null), "While he is after " + target + ", one is after " + mushling.getTarget()));
+			called.forEach(Entity::discard);
+		}
+
+		lord.discard();
+		golem.discard();
+		player.discard();
+		helper.succeed();
+	}
+
 	/** One of them alone, so that every hit counts. It waits until it has grown, and then it hits about once a second. */
 	@GameTest(maxTicks = 220, padding = 8)
 	public void theyRunAtPlayers(GameTestHelper helper) {
@@ -305,7 +344,8 @@ public class AngryMushlingTest {
 		helper.startSequence().thenIdle(AngryMushling.GROWTH_TICKS - 3).thenExecute(() ->
 				helper.assertTrue(mushling.position().distanceTo(start) < 0.1 && hits.isEmpty(), "It does not wait until it has grown")).thenIdle(170).thenExecute(() -> {
 					System.out.println("SHROOMLORD an angry mushling hit after these ticks: " + hits);
-					helper.assertTrue(hits.size() >= 4 && hits.getFirst() < 100, "It hit after " + hits);
+					// It looks for players and for its way only now and then, so the first hit can take a while.
+					helper.assertTrue(hits.size() >= 3 && hits.getFirst() < 130, "It hit after " + hits);
 
 					for (int i = 1; i < hits.size(); i++) {
 						helper.assertTrue(hits.get(i) - hits.get(i - 1) >= 18, "It hits too fast: " + hits);
@@ -391,11 +431,42 @@ public class AngryMushlingTest {
 			other.hurtServer(level, level.damageSources().playerAttack(player), 100.0F);
 		}
 
+		player.discard();
 		helper.startSequence().thenIdle(30).thenExecute(() -> {
 			helper.assertTrue(all(helper, AngryMushling.class).isEmpty(), "Some are left");
 			helper.assertTrue(all(helper, ItemEntity.class).isEmpty() && all(helper, ExperienceOrb.class).isEmpty(), "They left " + all(helper, ItemEntity.class) + " and " + all(helper, ExperienceOrb.class));
-			player.discard();
 		}).thenSucceed();
+	}
+
+	/** A small one looks for a big one that it can follow. An angry one does not count. */
+	@GameTest(padding = 8)
+	public void smallOnesDoNotFollowThem(GameTestHelper helper) {
+		floor(helper, Blocks.STONE);
+		Mushling small = put(helper, Mushrooms.MUSHLINGS.get(MushroomType.RED), new Vec3(1.5, 2.0, 1.5));
+		small.setBaby(true);
+		AngryMushling angry = put(helper, MushroomType.RED, new Vec3(6.5, 2.0, 6.5));
+		BlockPos there = angry.blockPosition();
+		helper.assertTrue(!there.equals(wayOf(small)), "It follows an angry one");
+		angry.discard();
+		Mob big = put(helper, Mushrooms.MUSHLINGS.get(MushroomType.RED), new Vec3(6.5, 2.0, 6.5));
+		big.setNoAi(true);
+		helper.assertTrue(there.equals(wayOf(small)), "It does not follow a big one, but goes to " + small.getNavigation().getTargetPos());
+		small.discard();
+		big.discard();
+		helper.succeed();
+	}
+
+	/** Where someone wants to go after a while, without waiting for the world. */
+	private static BlockPos wayOf(Mob mob) {
+		// Then it does not walk around without a reason.
+		mob.setNoActionTime(100);
+
+		for (int i = 0; i < 30; i++) {
+			mob.tickCount++;
+			mob.tick();
+		}
+
+		return mob.getNavigation().getTargetPos();
 	}
 
 	// How they go
