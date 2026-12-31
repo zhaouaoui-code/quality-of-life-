@@ -7,6 +7,7 @@ import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -65,30 +66,35 @@ public class HammerBoltTest {
 		return ThorsHammerItem.slamsIn(player.getInventory().getItem(3));
 	}
 
-	/** A strike is good for three attacks of any kind. */
-	@GameTest(maxTicks = 220)
-	public void strikeIsGoodForThreeAttacks(GameTestHelper helper) {
+	/** A strike is good for six attacks of any kind. */
+	@GameTest(maxTicks = 520)
+	public void strikeIsGoodForSixAttacks(GameTestHelper helper) {
 		ServerPlayer player = shooter(helper, 0);
 		Mob husk = husk(helper, 5.5, 1.0, 5.5);
-		helper.assertTrue(ChargedWeapons.charge(player.getMainHandItem()) && charges(player) == 3, "It has " + charges(player) + " charges");
+		helper.assertTrue(ChargedWeapons.charge(player.getMainHandItem()) && charges(player) == 6, "It has " + charges(player) + " charges");
 		helper.assertFalse(ChargedWeapons.charge(player.getMainHandItem()), "It should be full");
+		GameTestSequence sequence = helper.startSequence().thenIdle(3);
 
-		helper.startSequence().thenIdle(3)
-				.thenExecute(() -> helper.assertTrue(GroundSlam.tryToSlam(player), "The first slam should work"))
-				.thenIdle(40)
-				.thenExecute(() -> {
-					helper.assertTrue(charges(player) == 2, "After a slam it has " + charges(player) + " charges");
+		for (int attack = 1; attack <= 6; attack++) {
+			int number = attack;
+			boolean slams = attack % 2 == 1;
+			sequence.thenExecute(() -> {
+				if (slams) {
+					helper.assertTrue(GroundSlam.tryToSlam(player), "Attack " + number + " should work");
+				} else {
 					aimAt(player, husk);
 					chargeAndShoot(helper, player);
-				}).thenIdle(HammerBolt.CHARGE_TICKS + 40)
-				.thenExecute(() -> {
-					helper.assertTrue(charges(player) == 1 && (husk.isRemoved() || husk.isDeadOrDying()), "After a bolt it has " + charges(player) + " charges, and the husk " + husk.getHealth() + " health");
-					helper.assertTrue(GroundSlam.tryToSlam(player), "The second slam should work");
-				}).thenIdle(40)
-				.thenExecute(() -> {
-					helper.assertTrue(charges(player) == 0 && !player.getMainHandItem().has(Lightning.CHARGE), "It should be empty, but it has " + charges(player) + " charges");
-					helper.assertFalse(GroundSlam.tryToSlam(player) || HammerBolt.startCharging(player), "Nothing is left");
-				}).thenSucceed();
+				}
+			}).thenIdle(slams ? 40 : HammerBolt.CHARGE_TICKS + 40).thenExecute(() -> {
+				helper.assertTrue(charges(player) == 6 - number, "After attack " + number + " it has " + charges(player) + " charges");
+				helper.assertTrue(number == 1 || husk.isRemoved() || husk.isDeadOrDying(), "The husk has " + husk.getHealth() + " health");
+			});
+		}
+
+		sequence.thenExecute(() -> {
+			helper.assertTrue(!player.getMainHandItem().has(Lightning.CHARGE), "It should be empty, but it has " + charges(player) + " charges");
+			helper.assertFalse(GroundSlam.tryToSlam(player) || HammerBolt.startCharging(player), "Nothing is left");
+		}).thenSucceed();
 	}
 
 	/** The strongest leader that there can be, in the best armor. */

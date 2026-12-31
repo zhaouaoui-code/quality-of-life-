@@ -1097,7 +1097,7 @@ public class ThorsHammerTest {
 
 	// Charging
 
-	/** Three ground slams for a strike, and never more than that. The rod stands beside it. */
+	/** Six ground slams for a strike, and never more than that. The rod stands beside it. */
 	@GameTest(maxTicks = 100)
 	public void rodBesideItChargesIt(GameTestHelper helper) {
 		ground(helper);
@@ -1118,22 +1118,30 @@ public class ThorsHammerTest {
 		helper.assertTrue(numbers.equals(List.of(left, full)), "It says " + numbers + " instead of " + left + " / " + full);
 	}
 
-	/** One that is not empty gets full again, also one from when a full hammer had only two charges. */
+	/** One that is not empty gets full again, also one from when a full hammer had only two or three charges. */
 	@GameTest(maxTicks = 60)
 	public void strikeFillsItUp(GameTestHelper helper) {
 		ground(helper);
-		ItemStack old = hammer(0);
-		old.set(Lightning.CHARGE, new LightningCharge(2, 2));
-		assertSays(helper, old, 2, 3);
-		put(helper, old, PLACE);
-		put(helper, hammer(1), new BlockPos(6, 1, 6));
-		strike(helper, PLACE);
-		strike(helper, new BlockPos(6, 1, 6));
+		List<BlockPos> places = List.of(PLACE, new BlockPos(1, 1, 1), new BlockPos(6, 1, 6));
+
+		for (int i = 0; i < places.size(); i++) {
+			ItemStack old = hammer(1);
+
+			if (i > 0) {
+				old.set(Lightning.CHARGE, new LightningCharge(i + 1, i + 1));
+			}
+
+			assertSays(helper, old, i + 1, 6);
+			put(helper, old, places.get(i));
+			strike(helper, places.get(i));
+		}
+
 		helper.runAfterDelay(8, () -> {
-			assertSlams(helper, PLACE, 3);
-			assertSlams(helper, new BlockPos(6, 1, 6), 3);
-			ItemStack full = helper.getBlockEntity(PLACE, ThorsHammerBlockEntity.class).getHammer();
-			assertSays(helper, full, 3, 3);
+			for (BlockPos place : places) {
+				assertSlams(helper, place, 6);
+				assertSays(helper, helper.getBlockEntity(place, ThorsHammerBlockEntity.class).getHammer(), 6, 6);
+			}
+
 			helper.succeed();
 		});
 	}

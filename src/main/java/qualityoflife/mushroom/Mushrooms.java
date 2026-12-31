@@ -13,6 +13,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
@@ -37,6 +38,8 @@ import qualityoflife.QualityOfLife;
 public final class Mushrooms {
 	/** One in this many broken mushrooms turns into a mushling. */
 	private static final int MUSHLING_ODDS = 10;
+	/** Four and a half seconds to break one, with any tool. */
+	private static final float ROOT_HARDNESS = 3.0F;
 
 	public static final Map<MushroomType, EntityType<Mushling>> MUSHLINGS = forEachType(Mushrooms::registerMushling);
 	public static final EntityType<SporeBall> SPORE_BALL = registerEntity("spore_ball",
@@ -53,7 +56,9 @@ public final class Mushrooms {
 	public static final Map<MushroomType, Item> SPAWN_EGGS = forEachType(type ->
 			registerItem(type.id() + "_mushling_spawn_egg", SpawnEggItem::new, new Item.Properties().spawnEgg(MUSHLINGS.get(type))));
 
-	public static final Block SLOWING_ROOTS = registerSlowingRoots();
+	public static final Block SLOWING_ROOTS = registerRoots("slowing_roots", false);
+	public static final Block THORNY_ROOTS = registerRoots("thorny_roots", true);
+	public static final ResourceKey<DamageType> THORNS_DAMAGE = ResourceKey.create(Registries.DAMAGE_TYPE, QualityOfLife.id("thorny_roots"));
 
 	private Mushrooms() {
 	}
@@ -113,10 +118,10 @@ public final class Mushrooms {
 		return Registry.register(BuiltInRegistries.ITEM, key, factory.apply(properties.setId(key)));
 	}
 
-	private static Block registerSlowingRoots() {
-		ResourceKey<Block> key = ResourceKey.create(Registries.BLOCK, QualityOfLife.id("slowing_roots"));
-		return Registry.register(BuiltInRegistries.BLOCK, key, new SlowingRootsBlock(BlockBehaviour.Properties.of()
-				.setId(key).sound(SoundType.ROOTS).noCollision().instabreak().noLootTable().pushReaction(PushReaction.POPPED)));
+	private static Block registerRoots(String name, boolean haveThorns) {
+		ResourceKey<Block> key = ResourceKey.create(Registries.BLOCK, QualityOfLife.id(name));
+		return Registry.register(BuiltInRegistries.BLOCK, key, new SlowingRootsBlock(haveThorns, BlockBehaviour.Properties.of()
+				.setId(key).sound(SoundType.ROOTS).noCollision().strength(ROOT_HARDNESS, 0.0F).noLootTable().pushReaction(PushReaction.POPPED)));
 	}
 
 	public static <T> Map<MushroomType, T> forEachType(Function<MushroomType, T> factory) {

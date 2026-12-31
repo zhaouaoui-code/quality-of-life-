@@ -14,6 +14,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.CreativeModeTabs;
@@ -45,6 +46,8 @@ public final class Obsidian {
 	/** As easy to enchant as a bow. */
 	public static final Item SHURIKEN_POUCH = registerItem("shuriken_pouch", ShurikenPouchItem::new, new Item.Properties().stacksTo(1).enchantable(1));
 	public static final EntityType<ObsidianShuriken> THROWN_SHURIKEN = registerShuriken();
+	/** For stepping on one that lies on the ground. */
+	public static final ResourceKey<DamageType> UNDERFOOT_DAMAGE = ResourceKey.create(Registries.DAMAGE_TYPE, QualityOfLife.id("shuriken_underfoot"));
 
 	private Obsidian() {
 	}

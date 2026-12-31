@@ -1,0 +1,21 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "quality_of_life:block/thorny_roots"
+      },
+      {
+        "model": "quality_of_life:block/thorny_roots",
+        "y": 90
+      },
+      {
+        "model": "quality_of_life:block/thorny_roots",
+        "y": 180
+      },
+      {
+        "model": "quality_of_life:block/thorny_roots",
+        "y": 270
+      }
+    ]
+  }
+}

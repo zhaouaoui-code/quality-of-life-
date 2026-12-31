@@ -94,18 +94,18 @@ Craft spores with one other item, then throw the ball.
 
 | Ball | Craft with | Where it lands |
 | --- | --- | --- |
-| Warped | Copper ingot | Mobs within 3 blocks are teleported 6 blocks away from you |
-| Crimson | Gunpowder | A circle of fire, 5 blocks in radius |
+| Warped | Copper ingot | Thorny roots cover the ground, slow whoever walks through them and hurt them all the time, a heart per second |
+| Crimson | Gunpowder | A giant crimson fungus and small plants of the Nether grow on natural ground, with a few flames between them |
 | Red | Apple | Random oak, birch, spruce or acacia trees, crops, flowers and berries grow on natural ground |
 | Brown | Apple | Roots cover the ground and slow anything that walks through them |
 
-- Warped balls never move players, bosses or near-bosses (ender dragon, wither, warden, elder guardian,
-  ravager and breeze), and no mob that a player rides. Other mods can add to the `quality_of_life:warp_immune` entity tag.
-- Red balls grow plants on dirt, grass, sand, gravel, clay, stone, cobblestone, netherrack, end stone and
+- Thorny roots hurt you too, and pets and villagers. Bosses and near-bosses (ender dragon, wither, warden, elder guardian,
+  ravager and breeze) are neither hurt nor slowed down by them. Other mods can add to the `quality_of_life:warp_immune` entity tag.
+- Red and crimson balls grow plants on dirt, grass, sand, gravel, clay, stone, cobblestone, netherrack, end stone and
   other natural ground. Built floors such as planks and bricks are left alone. Data packs can change the
   list with the `quality_of_life:red_spores_grow_on` block tag.
-- Where a crop grows, the ground turns into farmland.
-- Roots wither away after 20 to 30 seconds, or when you break them.
+- Where a crop grows, the ground turns into farmland. Under plants of the Nether it turns into nylium or soul sand if they can't grow otherwise.
+- Both kinds of roots wither away after 20 to 30 seconds. Breaking one takes about 4½ seconds, whatever you hold. Water washes them away.
 - Balls do not work on the surface of water or lava.
 
 ### Mushroom hut and the Shroomlord
@@ -276,6 +276,8 @@ Cave spiders no longer poison you. Their bite hurts a little more instead: 3 dam
   - It cuts off vines, together with everything that hangs below, and they drop like with shears. This also works on weeping vines and cave vines, but it leaves the ones that you are climbing alone.
   - It does neither in adventure mode, or while the game rule `projectiles_can_break_blocks` is off. Data packs can change the blocks with the tags
     `quality_of_life:shuriken_breaks` and `quality_of_life:shuriken_cuts`.
+  - Those that lie on the ground hurt whoever walks over them: one heart, at most once a second for each. That includes you, but if you sneak you can
+    pick them up safely. Your pets, bosses, and anybody who stands still are safe, and nobody gets angry at you for it.
 - **Shuriken Pouch:** an empty bundle with an iron ingot on each of its four sides. It holds 16 shuriken, filled and emptied like a bundle,
   and throws them on right-click. **Power, Punch and Flame** from an enchanting table or a book work on the shuriken thrown
   from it, by the same amounts as on a bow.
@@ -358,7 +360,7 @@ that is enchanted with **Loyalty**, at any level.
 - **You can't lose it.** If you die it doesn't drop. Two seconds after you respawn, wherever that is, it comes flying from the direction where you died and lands in your inventory again,
   with its charge. Only in hardcore it drops like everything else. If you leave or change the dimension it is back in your inventory, and if there is no room it falls at your feet.
 - **Sneak and right-click puts it down**, and right-click picks it up again. Neither explosions nor the ender dragon destroy it, and as an item it withstands fire and lightning.
-- **Charge:** a strike of lightning gives it 3 charges, which is all it can hold. Each is good for one ground slam, one leap or one lightning bolt. It takes that where it stands, from a lightning rod right beside or
+- **Charge:** a strike of lightning gives it 6 charges, which is all it can hold. Each is good for one ground slam, one leap or one lightning bolt. It takes that where it stands, from a lightning rod right beside or
   above it, a copper wire, or a charged tesla coil that it touches or is wired to. In your hand, look at a charged tesla coil and press T, or right-click it, and the charge moves into the hammer.
   A battery only works through a tesla coil: battery → coil → hammer. An enchanted hammer can't be charged.
 - **Tap T to slam the ground** with a charged hammer in your hand: you lift it over your head and smash it down, for 10 damage (5 hearts) to everyone within 5 blocks, and it throws

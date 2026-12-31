@@ -1,6 +1,7 @@
 package qualityoflife.obsidian;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
@@ -32,11 +33,13 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
+import qualityoflife.Foes;
 import qualityoflife.QualityOfLife;
+import qualityoflife.mushroom.SporeEffects;
 
 /**
  * A thrown shuriken. It goes through glass and vines. One in four shatters on impact, and the others stay where they land
- * until someone picks them up.
+ * until someone picks them up. On the ground they hurt whoever walks over them.
  */
 public class ObsidianShuriken extends AbstractArrow {
 	/** Glass. It breaks these and flies on. */
@@ -46,6 +49,16 @@ public class ObsidianShuriken extends AbstractArrow {
 
 	/** An arrow at full speed does 6, not counting critical hits, and a shuriken half a heart more: three and a half hearts. */
 	public static final int DAMAGE = 7;
+	/** For everyone who steps on one: a whole heart. */
+	public static final int STEP_DAMAGE = 2;
+	/** For so many ticks after that it hurts nobody. */
+	private static final int STEP_PAUSE = 20;
+	/** How much higher or lower than it feet can be that step on it, for example on a carpet. */
+	private static final double STEP_HEIGHT = 0.5;
+	/** How far from it feet still touch it. */
+	private static final double STEP_MARGIN = 0.1;
+	/** In blocks per tick, and the square of it. Whoever is slower stands still. It is the same for berry bushes. */
+	private static final double WALKING_SPEED_SQUARED = 0.003 * 0.003;
 	/** One in this many shatters. */
 	private static final int SHATTER_CHANCE = 4;
 	/** Blocks per tick of an arrow from a fully drawn bow. */
@@ -68,6 +81,10 @@ public class ObsidianShuriken extends AbstractArrow {
 	/** Set once it has hit something, so one that drops off a mob or out of a wall hurts nobody. */
 	private boolean spent;
 	private boolean striking;
+	/** Whether it landed on top of a block, where feet can get to it, and not in a wall or ceiling. */
+	private boolean liesOnTop;
+	/** When it can hurt someone again. */
+	private long sharpAt;
 	/** Where it was at the beginning of this tick. */
 	private Vec3 start = Vec3.ZERO;
 	private float spin;
@@ -112,6 +129,7 @@ public class ObsidianShuriken extends AbstractArrow {
 			cutBetween(level, this.start, position());
 		}
 
+		hurtWalkers();
 		this.oldSpin = this.spin;
 
 		if (!isStuck()) {
@@ -141,6 +159,69 @@ public class ObsidianShuriken extends AbstractArrow {
 
 	public boolean isStuck() {
 		return isInGround();
+	}
+
+	private boolean isUnderfoot() {
+		return isStuck() && this.liesOnTop;
+	}
+
+	/** Everyone but players, who take it along. */
+	private void hurtWalkers() {
+		if (!isUnderfoot() || !(level() instanceof ServerLevel level) || level.getGameTime() < this.sharpAt) {
+			return;
+		}
+
+		for (LivingEntity walker : level.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(STEP_MARGIN, STEP_HEIGHT, STEP_MARGIN), entity -> !(entity instanceof Player))) {
+			if (isTouchedByFeetOf(walker)) {
+				stepOn(level, walker);
+			}
+		}
+	}
+
+	/** Players step on it before they have it, unless they sneak. Then they pick it up with care, from as far away as everything else. */
+	@Override
+	public void playerTouch(Player player) {
+		// On a ledge beside them nobody can step on it, so they just take it.
+		if (level() instanceof ServerLevel level && isUnderfoot() && this.shakeTime <= 0 && player.onGround() && !player.isPassenger()
+				&& !player.isSteppingCarefully() && !player.getAbilities().invulnerable && isLevelWithFeetOf(player)) {
+			if (!isTouchedByFeetOf(player)) {
+				return;
+			}
+
+			stepOn(level, player);
+		}
+
+		super.playerTouch(player);
+	}
+
+	private boolean isLevelWithFeetOf(LivingEntity entity) {
+		return Math.abs(entity.getY() - getY()) < STEP_HEIGHT;
+	}
+
+	private boolean isTouchedByFeetOf(LivingEntity entity) {
+		return entity.isAlive() && entity.onGround() && !entity.isPassenger() && !entity.isSteppingCarefully() && isLevelWithFeetOf(entity)
+				&& entity.getBoundingBox().inflate(STEP_MARGIN, STEP_HEIGHT, STEP_MARGIN).intersects(getBoundingBox());
+	}
+
+	private void stepOn(ServerLevel level, LivingEntity entity) {
+		if (level.getGameTime() < this.sharpAt || !isWalking(entity) || !hurtsFeetOf(entity)) {
+			return;
+		}
+
+		// Nobody did this to them, so they don't get angry at whoever threw it.
+		if (entity.hurtServer(level, level.damageSources().source(Obsidian.UNDERFOOT_DAMAGE), STEP_DAMAGE)) {
+			this.sharpAt = level.getGameTime() + STEP_PAUSE;
+		}
+	}
+
+	private static boolean isWalking(LivingEntity entity) {
+		Vec3 movement = entity.isClientAuthoritative() ? entity.getKnownMovement() : entity.position().subtract(entity.oldPosition());
+		return movement.horizontalDistanceSqr() > WALKING_SPEED_SQUARED;
+	}
+
+	/** Also those of its owner, but not of their pets and friends. Bosses don't even notice it. */
+	private boolean hurtsFeetOf(LivingEntity entity) {
+		return !entity.is(SporeEffects.WARP_IMMUNE) && (entity == getOwner() || Foes.isFoe(getOwner(), entity));
 	}
 
 	@Override
@@ -195,6 +276,7 @@ public class ObsidianShuriken extends AbstractArrow {
 		}
 
 		super.onHitBlock(hit);
+		this.liesOnTop = hit.getDirection() == Direction.UP;
 		impact();
 	}
 
@@ -304,12 +386,14 @@ public class ObsidianShuriken extends AbstractArrow {
 	protected void addAdditionalSaveData(ValueOutput output) {
 		super.addAdditionalSaveData(output);
 		output.putBoolean("spent", this.spent);
+		output.putBoolean("lies_on_top", this.liesOnTop);
 	}
 
 	@Override
 	protected void readAdditionalSaveData(ValueInput input) {
 		super.readAdditionalSaveData(input);
 		this.spent = input.getBooleanOr("spent", false);
+		this.liesOnTop = input.getBooleanOr("lies_on_top", false);
 		takeGleamFrom(getWeaponItem());
 	}
 

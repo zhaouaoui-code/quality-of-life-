@@ -33,10 +33,10 @@ Now and then they also leave a piece of **mushroom tissue**, which repairs the S
 
 Craft the spores into balls and throw them:
 
-- **Warped** (copper ingot): teleports mobs 6 blocks away from you. Bosses are immune.
-- **Crimson** (gunpowder): leaves a circle of fire, 5 blocks in radius.
+- **Warped** (copper ingot): covers the ground for 20 to 30 seconds in thorny roots that slow whoever walks through and hurt them. Bosses are immune.
+- **Crimson** (gunpowder): grows a giant crimson fungus and other plants of the Nether on natural ground, with a few flames between them.
 - **Red** (apple): grows random trees, crops and flowers on natural ground, even sand and stone.
-- **Brown** (apple): covers the ground for 20 to 30 seconds in roots that slow anything walking through.
+- **Brown** (apple): covers the ground for 20 to 30 seconds in roots that slow anything walking through. Like the thorny ones, they take over 4 seconds each to break.
 
 ### Mushroom huts and the Shroomlord
 
@@ -118,6 +118,7 @@ Cave spiders don't poison you any more. Their bite just hurts a little more.
 - **Obsidian Shuriken** (3 chips in any order): throw it every 1.5 seconds for 7 damage, half a heart more than an arrow's usual 6. It flies about half as far as an arrow, spins, sticks where it lands
   and stays there until you pick it up, but 1 in 4 breaks on impact. If everyone goes far away or leaves the server, it is gone.
 - Shuriken **break glass** and fly on, so you can hit someone behind a window. They also **cut vines** off trees, with everything that hangs below, and the vines drop for you to pick up.
+- Shuriken **on the ground hurt** whoever walks over them, one heart at a time. Sneak to pick your own up safely.
 - **Shuriken Pouch** (an empty bundle with an iron ingot on each of its four sides): holds 16 shuriken and throws them. Enchant it with
   **Power, Punch and Flame** at a table or an anvil, and the shuriken thrown from it hit harder, push and burn.
 
@@ -177,7 +178,7 @@ It never disappears: when it is worn out it cracks, and is just an item until yo
   then up to 4 mobs there take the damage instead of you, 2 hearts each.
 - **Hold T for 2 seconds and let go** to shoot a lightning bolt as far as an arrow can fly. It does 100 damage, enough for the toughest leader zombie, and 25 to bosses (the ender dragon only when you hit its head).
   From there it jumps to monsters close by for 2 hearts each.
-- A strike of lightning gives the hammer 3 charges, and that is all it can hold. Each slam, each leap and each bolt takes one. You can give the hammer another key in the controls.
+- A strike of lightning gives the hammer 6 charges, and that is all it can hold. Each slam, each leap and each bolt takes one. You can give the hammer another key in the controls.
 
 ### Speed alloys
 
@@ -228,6 +229,11 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 
 - New: shuriken break glass and fly on, a little slower each time. They get through about 4 blocks of glass in a row.
 - New: shuriken cut vines off trees, together with everything that hangs below. The vines drop, as if you had used shears.
+- A strike of lightning gives Thor's Hammer 6 charges instead of 3, and so does a Tesla Coil. It can hold 6 now, and so can the hammers that you already have.
+- New: shuriken that lie on the ground hurt whoever walks over them: one heart, at most once a second for each. You too, but sneak and you can pick them up safely. Pets, bosses and anybody who stands still are safe.
+- Changed: the warped spore ball no longer teleports mobs. It covers the ground in thorny roots, which slow like those of the brown ball and also hurt, a heart per second.
+- Changed: the crimson spore ball grows a giant crimson fungus and other plants of the Nether, with a few flames, instead of a big circle of fire.
+- Roots from spore balls take about 4½ seconds to break instead of none.
 
 ## Changelog for 1.9.1
 

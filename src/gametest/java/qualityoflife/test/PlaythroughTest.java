@@ -56,6 +56,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.monster.hoglin.Hoglin;
 import net.minecraft.world.entity.monster.skeleton.Skeleton;
+import net.minecraft.world.entity.monster.zombie.Husk;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.arrow.Arrow;
@@ -77,6 +78,7 @@ import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoublePlantBlock;
@@ -101,6 +103,7 @@ import qualityoflife.mushroom.MushroomType;
 import qualityoflife.mushroom.Mushling;
 import qualityoflife.mushroom.Mushrooms;
 import qualityoflife.mushroom.SporeBall;
+import qualityoflife.mushroom.SporeEffects;
 import qualityoflife.obsidian.ChippedObsidianBlock;
 import qualityoflife.obsidian.Obsidian;
 import qualityoflife.obsidian.ObsidianShuriken;
@@ -237,7 +240,10 @@ public class PlaythroughTest implements FabricClientGameTest {
 	private void ballSteps() {
 		step("balls in flight", this::photographFlight);
 		step("warped ball", this::throwWarped);
-		step("crimson ball", this::throwCrimson);
+
+		for (Block ground : List.of(Blocks.GRASS_BLOCK, Blocks.STONE, Blocks.NETHERRACK, Blocks.OAK_PLANKS)) {
+			step("crimson ball on " + ground, () -> throwCrimson(ground));
+		}
 
 		for (Block ground : List.of(Blocks.GRASS_BLOCK, Blocks.DIRT, Blocks.STONE, Blocks.COBBLESTONE, Blocks.SAND, Blocks.GRAVEL, Blocks.NETHERRACK, Blocks.END_STONE, Blocks.FARMLAND)) {
 			step("red ball on " + ground, () -> throwRed(ground, false));
@@ -249,7 +255,8 @@ public class PlaythroughTest implements FabricClientGameTest {
 
 		step("red ball in the dark", () -> throwRed(Blocks.DEEPSLATE, true));
 		step("brown ball", this::throwBrown);
-		step("red ball at your own feet", this::throwRedAtFeet);
+		step("red ball at your own feet", () -> throwAtFeet(MushroomType.RED));
+		step("crimson ball at your own feet", () -> throwAtFeet(MushroomType.CRIMSON));
 		step("filming the balls", this::filmBalls);
 	}
 
@@ -313,6 +320,8 @@ public class PlaythroughTest implements FabricClientGameTest {
 		step("shuriken and glass in slow motion", this::filmShurikenAndGlass);
 		step("shuriken do not stop at glass on the screen", this::watchShurikenAtGlass);
 		step("cutting vines off a tree", this::cutVines);
+		step("a husk walks over shuriken", this::walkOverShuriken);
+		step("stepping on your own shuriken", this::stepOnOwnShuriken);
 		step("filling a pouch", this::fillPouch);
 		step("throwing from a pouch", this::throwFromPouch);
 		step("pouch on an enchanting table", this::enchantPouch);
@@ -665,38 +674,93 @@ public class PlaythroughTest implements FabricClientGameTest {
 
 	// Spore balls
 
+	/** The same roots as from a brown one, but with thorns, and they take long to break. */
 	private void throwWarped() {
 		arena(Blocks.GRASS_BLOCK);
-		placePlayer(0.0, 0.0, 0.0F, 22.0F);
+		placePlayer(0.5, -2.0, 0.0F, 22.0F);
 		hold(new ItemStack(Mushrooms.SPORE_BALLS.get(MushroomType.WARPED)));
-		server(level -> {
-			for (int i = -1; i <= 1; i++) {
-				spawn(level, EntityTypes.PIG, new Vec3(i * 1.5, FLOOR, 4.0), 180.0F).setNoAi(true);
-			}
-		});
-		Vec3 start = onServer(level -> player().position());
-		photograph("warped-ball-before");
-		use();
-		context.waitTicks(12);
-		photograph("warped-ball-after");
-		server(level -> {
-			for (Mob pig : all(level, net.minecraft.world.entity.animal.pig.Pig.class)) {
-				check(pig.distanceTo(player()) > 9.0F, "Pig is only " + pig.distanceTo(player()) + " blocks away");
-			}
+		server(level -> spawn(level, EntityTypes.HUSK, new Vec3(0.5, FLOOR, 3.5), 180.0F).setNoAi(true));
+		context.waitTicks(10);
+		context.getInput().pressKey(options -> options.keyUse);
+		film("warped-ball-thorns", 80, 1);
+		int roots = onServer(level -> count(level, state -> state.is(Mushrooms.THORNY_ROOTS)));
+		check(roots == 13, "There are " + roots + " thorny roots");
+		float lost = onServer(level -> all(level, Husk.class).stream().findFirst().map(husk -> husk.getMaxHealth() - husk.getHealth()).orElse(-1.0F));
+		Vec3 spot = onServer(level -> all(level, Husk.class).getFirst().position());
+		check(lost >= 4.0F && lost <= 7.0F && spot.distanceTo(new Vec3(0.5, FLOOR, 3.5)) < 0.1, "It lost " + lost + " and is at " + spot);
+		closeOverview("thorny-roots-on-ground");
+		clearEntities();
+		server(level -> player().setGameMode(GameType.SURVIVAL));
+		double open = walkDistance(-12.0, 40);
+		check(onServer(level -> player().getHealth() == player().getMaxHealth()), "Something hurt the player before");
+		carpet(Mushrooms.THORNY_ROOTS);
+		double rooted = walkDistance(-12.0, 40);
+		float health = onServer(level -> player().getHealth());
+		check(rooted < open * 0.6, "Walked " + rooted + " through thorny roots and " + open + " without");
+		check(health <= 16.0F && health >= 10.0F, "After almost three seconds in there the player has " + health + " health");
+		server(level -> player().setHealth(player().getMaxHealth()));
+		mineRoots(Mushrooms.THORNY_ROOTS);
+	}
 
-			check(player().position().distanceTo(start) < 0.1, "The thrower was moved");
+	private void carpet(Block roots) {
+		server(level -> {
+			for (BlockPos pos : BlockPos.betweenClosed(-1, FLOOR, -13, 1, FLOOR, 13)) {
+				level.setBlockAndUpdate(pos, roots.defaultBlockState());
+			}
 		});
 	}
 
-	private void throwCrimson() {
-		arena(Blocks.SMOOTH_STONE);
+	/** By hand, and with the best axe that there is. */
+	private void mineRoots(Block roots) {
+		for (ItemStack tool : List.of(ItemStack.EMPTY, new ItemStack(Items.NETHERITE_AXE))) {
+			arena(Blocks.GRASS_BLOCK);
+			BlockPos pos = new BlockPos(0, FLOOR, 2);
+			placePlayer(0.5, 0.0, 0.0F, 30.0F);
+			hold(tool);
+			server(level -> {
+				player().setGameMode(GameType.SURVIVAL);
+				level.setBlockAndUpdate(pos, roots.defaultBlockState());
+			});
+			context.waitTicks(5);
+			context.runOnClient(client -> client.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, Vec3.atBottomCenterOf(pos).add(0.0, 0.1, 0.0)));
+			context.waitTicks(3);
+			context.getInput().holdKey(options -> options.keyAttack);
+			int ticks = 0;
+
+			while (ticks < 140 && onServer(level -> level.getBlockState(pos).is(roots))) {
+				context.waitTick();
+				ticks++;
+
+				if (ticks == 60 && tool.isEmpty()) {
+					photograph("mining-" + BuiltInRegistries.BLOCK.getKey(roots).getPath());
+				}
+			}
+
+			context.getInput().releaseKey(options -> options.keyAttack);
+			System.out.println("PLAYTHROUGH measured: " + roots + " took " + ticks + " ticks with " + tool);
+			check(ticks >= 75 && ticks <= 110, roots + " took " + ticks + " ticks with " + tool);
+			check(onServer(level -> all(level, ItemEntity.class).isEmpty()), "They dropped something");
+			context.waitTicks(5);
+		}
+	}
+
+	/** Plants of the Nether and only a little fire. On built floors there is only the fire. */
+	private void throwCrimson(Block ground) {
+		arena(ground);
 		placePlayer(0.0, -9.0, 0.0F, 14.0F);
 		hold(new ItemStack(Mushrooms.SPORE_BALLS.get(MushroomType.CRIMSON)));
-		use();
-		waitUntil(level -> count(level, state -> state.is(Blocks.FIRE)) > 0, 60, "No fire");
-		int fires = onServer(level -> count(level, state -> state.is(Blocks.FIRE)));
-		check(fires >= 70 && fires <= 81, fires + " fires, a 5 block circle has 81");
-		overview("crimson-ball");
+		context.waitTicks(5);
+		context.getInput().pressKey(options -> options.keyUse);
+		film("crimson-ball-on-" + BuiltInRegistries.BLOCK.getKey(ground).getPath(), 50, 1);
+		boolean natural = ground.defaultBlockState().is(SporeEffects.RED_SPORES_GROW_ON);
+		int plants = onServer(level -> count(level, state -> NETHER_PLANTS.contains(state.getBlock())));
+		int fires = onServer(level -> count(level, state -> state.getBlock() instanceof BaseFireBlock));
+		int stems = onServer(level -> count(level, state -> state.is(Blocks.CRIMSON_STEM)));
+		System.out.println("PLAYTHROUGH measured: on " + ground + " there are " + plants + " plants, " + fires + " fires and " + stems + " stems");
+		overview("crimson-ball-" + BuiltInRegistries.BLOCK.getKey(ground).getPath());
+		check(natural ? plants >= 8 && stems >= 3 : plants == 0 && stems == 0, plants + " plants and " + stems + " stems on " + ground);
+		// Some go out by themselves, and grass can burn.
+		check(fires <= 12, fires + " fires are more than a little");
 	}
 
 	private void throwRed(Block ground, boolean dark) {
@@ -741,6 +805,8 @@ public class PlaythroughTest implements FabricClientGameTest {
 		});
 	}
 
+	private static final List<Block> NETHER_PLANTS = List.of(Blocks.CRIMSON_ROOTS, Blocks.CRIMSON_FUNGUS, Blocks.NETHER_SPROUTS, Blocks.WARPED_ROOTS, Blocks.WARPED_FUNGUS, Blocks.NETHER_WART);
+
 	private void throwBrown() {
 		arena(Blocks.GRASS_BLOCK);
 		placePlayer(0.0, 0.0, 0.0F, 25.0F);
@@ -752,23 +818,21 @@ public class PlaythroughTest implements FabricClientGameTest {
 		closeOverview("roots-on-ground");
 		server(level -> player().setGameMode(GameType.SURVIVAL));
 		double open = walkDistance(-12.0, 40);
-		double rooted = walkDistance(onServer(level -> {
-			for (BlockPos pos : BlockPos.betweenClosed(-1, FLOOR, -13, 1, FLOOR, 13)) {
-				level.setBlockAndUpdate(pos, Mushrooms.SLOWING_ROOTS.defaultBlockState());
-			}
-
-			return -12.0;
-		}), 40);
+		carpet(Mushrooms.SLOWING_ROOTS);
+		double rooted = walkDistance(-12.0, 40);
 		check(rooted < open * 0.6, "Walked " + rooted + " through roots and " + open + " without");
+		check(onServer(level -> player().getHealth() == player().getMaxHealth()), "Brown roots hurt");
+		mineRoots(Mushrooms.SLOWING_ROOTS);
 	}
 
-	private void throwRedAtFeet() {
+	private void throwAtFeet(MushroomType type) {
 		for (int i = 0; i < 8; i++) {
 			arena(Blocks.GRASS_BLOCK);
 			placePlayer(0.5, 0.5, 0.0F, 90.0F);
-			hold(new ItemStack(Mushrooms.SPORE_BALLS.get(MushroomType.RED)));
+			hold(new ItemStack(Mushrooms.SPORE_BALLS.get(type)));
 			use();
 			checkNobodySuffocates(25);
+			server(level -> player().setHealth(player().getMaxHealth()));
 		}
 	}
 
@@ -1902,6 +1966,86 @@ public class PlaythroughTest implements FabricClientGameTest {
 		System.out.println("PLAYTHROUGH measured: in " + stopped + " ticks a shuriken stood still on the screen although it flew");
 		check(countBlocks(Blocks.GLASS) <= 75 - 6, countBlocks(Blocks.GLASS) + " of 75 blocks of glass are left");
 		check(stopped <= 3, "On the screen they stood still for " + stopped + " ticks");
+	}
+
+	/** Rows of them on the ground, each at its own angle. */
+	private void scatterShuriken(double fromX, double toX, double fromZ, double toZ) {
+		server(level -> {
+			for (double x = fromX; x <= toX; x += 0.8) {
+				for (double z = fromZ; z <= toZ; z += 0.8) {
+					// One in four breaks.
+					for (int i = 0; i < 2; i++) {
+						ObsidianShuriken shuriken = new ObsidianShuriken(level, player(), new ItemStack(Obsidian.SHURIKEN), null);
+						shuriken.setPos(x + level.getRandom().nextDouble() * 0.3, FLOOR + 1.5, z + level.getRandom().nextDouble() * 0.3);
+						shuriken.shoot(level.getRandom().nextDouble() - 0.5, -2.0, level.getRandom().nextDouble() - 0.5, 1.0F, 0.0F);
+						level.addFreshEntity(shuriken);
+					}
+				}
+			}
+		});
+		context.waitTicks(20);
+		check(onServer(level -> !shuriken(level).isEmpty() && shuriken(level).stream().allMatch(ObsidianShuriken::isStuck)), "They do not lie there");
+	}
+
+	private void walkOverShuriken() {
+		arena(Blocks.GRASS_BLOCK);
+		placePlayer(0.5, -6.0, 0.0F, 12.0F);
+		hold(ItemStack.EMPTY);
+		scatterShuriken(-1.5, 2.5, 0.0, 4.5);
+		int lying = onServer(level -> shuriken(level).size());
+		server(level -> {
+			Husk husk = spawn(level, EntityTypes.HUSK, new Vec3(0.5, FLOOR, 9.0), 180.0F);
+			husk.setPersistenceRequired();
+			husk.setTarget(player());
+		});
+		film("husk-walks-over-shuriken", 110, 1);
+		float lost = onServer(level -> all(level, Husk.class).stream().findFirst().map(husk -> husk.getMaxHealth() - husk.getHealth()).orElse(20.0F));
+		System.out.println("PLAYTHROUGH measured: the husk lost " + lost + " health on its way");
+		check(lost >= 3.0F, "It only lost " + lost);
+		check(onServer(level -> shuriken(level).size()) == lying, "They should stay there");
+		check(onServer(level -> all(level, Husk.class).stream().allMatch(husk -> husk.getLastHurtByMob() == null)), "It blames the player");
+		clearEntities();
+	}
+
+	/** Walking costs a heart, and sneaking does not. Both pick it up. */
+	private void stepOnOwnShuriken() {
+		for (boolean sneaks : new boolean[] {false, true}) {
+			arena(Blocks.GRASS_BLOCK);
+			server(level -> {
+				player().setGameMode(GameType.SURVIVAL);
+				player().getInventory().clearContent();
+				player().setHealth(player().getMaxHealth());
+			});
+			placePlayer(0.5, -3.0, 0.0F, 35.0F);
+			server(level -> {
+				for (int i = 0; i < 12; i++) {
+					ObsidianShuriken shuriken = new ObsidianShuriken(level, player(), new ItemStack(Obsidian.SHURIKEN), null);
+					shuriken.setPos(0.5, FLOOR + 1.0, 1.0);
+					shuriken.shoot(0.0, -1.0, 0.0, 1.0F, 0.0F);
+					level.addFreshEntity(shuriken);
+				}
+			});
+			context.waitTicks(15);
+			server(level -> shuriken(level).stream().skip(1).toList().forEach(Entity::discard));
+			check(onServer(level -> shuriken(level).size()) == 1, "All of them broke");
+
+			if (sneaks) {
+				context.getInput().holdKey(options -> options.keyShift);
+				context.waitTicks(3);
+			}
+
+			context.getInput().holdKey(options -> options.keyUp);
+			film(sneaks ? "sneaking-to-a-shuriken" : "stepping-on-a-shuriken", sneaks ? 70 : 30, 1);
+			context.getInput().releaseKey(options -> options.keyUp);
+
+			if (sneaks) {
+				context.getInput().releaseKey(options -> options.keyShift);
+			}
+
+			float health = onServer(level -> player().getHealth());
+			check(health == (sneaks ? 20.0F : 20.0F - ObsidianShuriken.STEP_DAMAGE), "The player has " + health + " health" + (sneaks ? " after sneaking" : ""));
+			check(onServer(level -> shuriken(level).isEmpty() && player().getInventory().countItem(Obsidian.SHURIKEN) == 1), "It was not picked up");
+		}
 	}
 
 	private void cutVines() {

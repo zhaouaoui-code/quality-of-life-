@@ -9,6 +9,7 @@ import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.data.worldgen.features.TreeFeatures;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -18,17 +19,18 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.NetherWartBlock;
 import net.minecraft.world.level.block.StemBlock;
 import net.minecraft.world.level.block.SweetBerryBushBlock;
 import net.minecraft.world.level.block.grower.TreeGrower;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -38,23 +40,23 @@ import qualityoflife.sapling.GrowingPlant;
 
 /** What each spore ball does where it lands. */
 public final class SporeEffects {
-	/** Bosses and near-bosses, which warped spore balls cannot move. */
+	/** Bosses and near-bosses, which warped spore balls do nothing to. */
 	public static final TagKey<EntityType<?>> WARP_IMMUNE = TagKey.create(Registries.ENTITY_TYPE, QualityOfLife.id("warp_immune"));
 
-	/** Natural ground that red spore balls grow plants on. Built floors are left alone. */
+	/** Natural ground that red and crimson spore balls grow plants on. Built floors are left alone. */
 	public static final TagKey<Block> RED_SPORES_GROW_ON = TagKey.create(Registries.BLOCK, QualityOfLife.id("red_spores_grow_on"));
 
-	private static final double WARP_REACH = 3.0;
-	private static final double WARP_DISTANCE = 6.0;
 	private static final int RING_POINTS = 24;
 	private static final int MAX_DROP = 24;
-	private static final int FIRE_RADIUS = 5;
 	private static final int PLANT_RADIUS = 4;
 	private static final int PLANT_COUNT = 24;
 	private static final int PLANT_ATTEMPTS = 100;
 	private static final int TREE_COUNT = 2;
 	private static final int TREE_ATTEMPTS = 12;
 	private static final int ROOT_RADIUS = 2;
+	private static final int NETHER_PLANT_COUNT = 20;
+	private static final int FLAME_COUNT = 5;
+	private static final int FLAME_ATTEMPTS = 40;
 	/** How many blocks above its foot even the lowest tree needs. */
 	private static final int LOWEST_TREE = 4;
 
@@ -66,6 +68,11 @@ public final class SporeEffects {
 			Blocks.SHORT_GRASS, Blocks.FERN, Blocks.DANDELION, Blocks.POPPY, Blocks.AZURE_BLUET, Blocks.OXEYE_DAISY,
 			Blocks.CORNFLOWER, Blocks.ALLIUM, Blocks.SWEET_BERRY_BUSH);
 
+	/** What crimson spore balls grow. Those that are in here more than once are more common. */
+	private static final List<Block> NETHER_PLANTS = List.of(
+			Blocks.CRIMSON_ROOTS, Blocks.CRIMSON_ROOTS, Blocks.CRIMSON_ROOTS, Blocks.CRIMSON_FUNGUS, Blocks.CRIMSON_FUNGUS,
+			Blocks.NETHER_SPROUTS, Blocks.NETHER_SPROUTS, Blocks.WARPED_ROOTS, Blocks.WARPED_FUNGUS, Blocks.NETHER_WART);
+
 	private SporeEffects() {
 	}
 
@@ -73,10 +80,10 @@ public final class SporeEffects {
 		splat(type, level, center);
 
 		switch (type) {
-			case WARPED -> warp(level, center, thrower);
-			case CRIMSON -> burn(level, dropToGround(level, pos), thrower);
+			case WARPED -> root(level, dropToGround(level, pos), thrower, Mushrooms.THORNY_ROOTS);
+			case CRIMSON -> growNether(level, dropToGround(level, pos), thrower);
 			case RED -> grow(level, dropToGround(level, pos), thrower);
-			case BROWN -> root(level, dropToGround(level, pos), thrower);
+			case BROWN -> root(level, dropToGround(level, pos), thrower, Mushrooms.SLOWING_ROOTS);
 		}
 	}
 
@@ -113,64 +120,100 @@ public final class SporeEffects {
 		return state.isFaceSturdy(level, pos, Direction.UP) || state.is(Blocks.FARMLAND) || state.is(Blocks.DIRT_PATH);
 	}
 
-	/** Teleports every mob near the landing spot 6 blocks away from the thrower, but never the thrower. */
-	private static void warp(ServerLevel level, Vec3 center, @Nullable Entity thrower) {
-		level.sendParticles(ParticleTypes.REVERSE_PORTAL, center.x, center.y + 0.5, center.z, 60, 1.0, 0.5, 1.0, 0.1);
-		AABB area = AABB.ofSize(center, WARP_REACH * 2, WARP_REACH * 2, WARP_REACH * 2);
+	private static void root(ServerLevel level, BlockPos center, @Nullable Entity thrower, Block roots) {
+		level.playSound(null, center, SoundEvents.ROOTS_PLACE, SoundSource.BLOCKS, 1.0F, 1.0F);
+		forEachGroundInCircle(level, center, ROOT_RADIUS, thrower, pos ->
+				level.setBlockAndUpdate(pos, roots.defaultBlockState()));
+	}
 
-		for (Mob target : level.getEntitiesOfClass(Mob.class, area, mob -> canWarp(mob))) {
-			Vec3 away = target.position().subtract(thrower == null ? center : thrower.position()).multiply(1.0, 0.0, 1.0);
+	/** Grows a giant fungus and small plants of the Nether, with a few flames between them. */
+	private static void growNether(ServerLevel level, BlockPos center, @Nullable Entity thrower) {
+		RandomSource random = level.getRandom();
+		level.playSound(null, center, SoundEvents.FIRECHARGE_USE, SoundSource.BLOCKS, 1.0F, 1.0F);
+		level.playSound(null, center, SoundEvents.BONE_MEAL_USE, SoundSource.BLOCKS, 1.0F, 0.7F);
+		level.sendParticles(ParticleTypes.CRIMSON_SPORE, center.getX() + 0.5, center.getY() + 1.0, center.getZ() + 0.5, 80, 2.5, 1.0, 2.5, 0.0);
+		boolean grown = false;
 
-			if (away.lengthSqr() < 1.0E-4) {
-				away = new Vec3(1.0, 0.0, 0.0);
-			}
-
-			target.stopRiding();
-			warpBack(level, target, away.normalize());
+		for (int i = 0; i < TREE_ATTEMPTS && !grown; i++) {
+			BlockPos pos = randomNaturalGround(level, center, random, thrower);
+			grown = pos != null && growGiantFungus(level, pos, random);
 		}
-	}
 
-	/** Whoever carries a player stays, because the player would be moved along. */
-	private static boolean canWarp(Mob mob) {
-		return mob.isAlive() && mob.countPlayerPassengers() == 0 && !mob.getType().builtInRegistryHolder().is(WARP_IMMUNE);
-	}
+		int plants = 0;
 
-	private static void warpBack(ServerLevel level, Mob target, Vec3 direction) {
-		// A wall or drop can block the full distance, so settle for the furthest free spot.
-		for (double distance = WARP_DISTANCE; distance >= 1.0; distance--) {
-			for (int up = 0; up <= 3; up++) {
-				Vec3 goal = target.position().add(direction.scale(distance)).add(0.0, up, 0.0);
+		for (int i = 0; i < PLANT_ATTEMPTS && plants < NETHER_PLANT_COUNT; i++) {
+			BlockPos pos = randomNaturalGround(level, center, random, thrower);
 
-				if (level.noCollision(target, target.getBoundingBox().move(goal.subtract(target.position())))) {
-					target.getNavigation().stop();
-					target.teleportTo(goal.x, goal.y, goal.z);
-					target.setDeltaMovement(Vec3.ZERO);
-					level.sendParticles(ParticleTypes.PORTAL, goal.x, goal.y + target.getBbHeight() / 2, goal.z, 30, 0.3, 0.5, 0.3, 0.2);
-					level.playSound(null, target.blockPosition(), SoundEvents.CHORUS_FRUIT_TELEPORT, SoundSource.NEUTRAL, 1.0F, 1.0F);
-					return;
+			if (pos != null && !isNetherPlant(level, pos) && growNetherPlant(level, pos, random)) {
+				plants++;
+			}
+		}
+
+		int flames = 0;
+
+		for (int i = 0; i < FLAME_ATTEMPTS && flames < FLAME_COUNT; i++) {
+			BlockPos pos = randomGround(level, center, random, thrower);
+
+			if (pos != null && !isNetherPlant(level, pos) && !(level.getBlockState(pos).getBlock() instanceof BaseFireBlock)) {
+				level.destroyBlock(pos, false);
+
+				if (BaseFireBlock.canBePlacedAt(level, pos, Direction.UP)) {
+					level.setBlockAndUpdate(pos, BaseFireBlock.getState(level, pos));
+					flames++;
 				}
 			}
 		}
 	}
 
-	/** Leaves a filled circle of fire. */
-	private static void burn(ServerLevel level, BlockPos center, @Nullable Entity thrower) {
-		level.playSound(null, center, SoundEvents.FIRECHARGE_USE, SoundSource.BLOCKS, 1.0F, 1.0F);
-		forEachGroundInCircle(level, center, FIRE_RADIUS, thrower, pos -> {
-			if (!level.getBlockState(pos).isAir()) {
-				level.destroyBlock(pos, false);
-			}
-
-			if (BaseFireBlock.canBePlacedAt(level, pos, Direction.UP)) {
-				level.setBlockAndUpdate(pos, BaseFireBlock.getState(level, pos));
-			}
-		});
+	private static boolean isNetherPlant(ServerLevel level, BlockPos pos) {
+		return NETHER_PLANTS.contains(level.getBlockState(pos).getBlock());
 	}
 
-	private static void root(ServerLevel level, BlockPos center, @Nullable Entity thrower) {
-		level.playSound(null, center, SoundEvents.ROOTS_PLACE, SoundSource.BLOCKS, 1.0F, 1.0F);
-		forEachGroundInCircle(level, center, ROOT_RADIUS, thrower, pos ->
-				level.setBlockAndUpdate(pos, Mushrooms.SLOWING_ROOTS.defaultBlockState()));
+	/** The same as from bone meal, but it leaves the ground as it is. */
+	private static boolean growGiantFungus(ServerLevel level, BlockPos pos, RandomSource random) {
+		if (!isFreeForTrunk(level, pos)) {
+			return false;
+		}
+
+		BlockPos below = pos.below();
+		Feature fungus = level.registryAccess().lookupOrThrow(Registries.FEATURE).getOrThrow(TreeFeatures.CRIMSON_FUNGUS_PLANTED).value();
+		List<GrowingPlant.Growth> plan = GrowingPlant.plan(level, pos, () -> {
+			level.setBlock(below, Blocks.CRIMSON_NYLIUM.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+			return fungus.place(level, level.getChunkSource().getGenerator(), random, pos);
+		});
+
+		if (plan == null) {
+			return false;
+		}
+
+		GrowingPlant.growNow(level, pos, plan.stream().filter(growth -> !growth.pos().equals(below)).toList());
+		return true;
+	}
+
+	/** Most of them need ground from the Nether, so it changes where they could not grow otherwise. */
+	private static boolean growNetherPlant(ServerLevel level, BlockPos pos, RandomSource random) {
+		BlockState plant = NETHER_PLANTS.get(random.nextInt(NETHER_PLANTS.size())).defaultBlockState();
+
+		if (plant.is(Blocks.NETHER_WART)) {
+			plant = plant.setValue(NetherWartBlock.AGE, random.nextInt(NetherWartBlock.MAX_AGE + 1));
+		}
+
+		BlockPos below = pos.below();
+		BlockState ground = level.getBlockState(below);
+
+		if (!plant.canSurvive(level, pos)) {
+			// Suspicious sand holds an item, so leave it alone.
+			if (ground.hasBlockEntity()) {
+				return false;
+			}
+
+			Block needed = plant.is(Blocks.NETHER_WART) ? Blocks.SOUL_SAND
+					: plant.is(Blocks.WARPED_ROOTS) || plant.is(Blocks.WARPED_FUNGUS) ? Blocks.WARPED_NYLIUM : Blocks.CRIMSON_NYLIUM;
+			level.removeBlock(pos, false);
+			level.setBlockAndUpdate(below, needed.defaultBlockState());
+		}
+
+		return level.setBlockAndUpdate(pos, plant);
 	}
 
 	/** Grows trees, crops and wild plants on natural ground. Crops turn the ground into farmland, so they grow on sand and stone too. */
@@ -181,7 +224,7 @@ public final class SporeEffects {
 		int trees = 0;
 
 		for (int i = 0; i < TREE_ATTEMPTS && trees < TREE_COUNT; i++) {
-			BlockPos pos = randomGround(level, center, random, thrower);
+			BlockPos pos = randomNaturalGround(level, center, random, thrower);
 
 			if (pos != null && growTree(level, pos, random, thrower)) {
 				trees++;
@@ -192,7 +235,7 @@ public final class SporeEffects {
 
 		// Low branches of the trees can cover much of the ground, so look for other spots.
 		for (int i = 0; i < PLANT_ATTEMPTS && plants < PLANT_COUNT; i++) {
-			BlockPos pos = randomGround(level, center, random, thrower);
+			BlockPos pos = randomNaturalGround(level, center, random, thrower);
 
 			if (pos == null) {
 				continue;
@@ -207,9 +250,7 @@ public final class SporeEffects {
 	}
 
 	private static boolean growTree(ServerLevel level, BlockPos pos, RandomSource random, @Nullable Entity thrower) {
-		// Leave room around anything alive, so nobody ends up inside a trunk. The ground turns to dirt, so nothing may be hidden in it.
-		if (!level.getEntitiesOfClass(LivingEntity.class, new AABB(pos).inflate(1.0)).isEmpty()
-				|| level.getBlockState(pos.below()).hasBlockEntity() || !hasRoomForTrunk(level, pos)) {
+		if (!isFreeForTrunk(level, pos)) {
 			return false;
 		}
 
@@ -227,6 +268,12 @@ public final class SporeEffects {
 
 		GrowingPlant.growNow(level, pos, plan);
 		return true;
+	}
+
+	/** Leaves room around anything alive, so nobody ends up inside a trunk. The ground can turn to dirt, so nothing may be hidden in it, and trunks can't replace roots. */
+	private static boolean isFreeForTrunk(ServerLevel level, BlockPos pos) {
+		return level.getEntitiesOfClass(LivingEntity.class, new AABB(pos).inflate(1.0)).isEmpty()
+				&& !level.getBlockState(pos.below()).hasBlockEntity() && level.getBlockState(pos).canBeReplaced() && hasRoomForTrunk(level, pos);
 	}
 
 	/** Whether the lowest tree of the game would fit. Trying to grow one takes much longer than looking first. */
@@ -287,7 +334,11 @@ public final class SporeEffects {
 	private static @Nullable BlockPos randomGround(ServerLevel level, BlockPos center, RandomSource random, @Nullable Entity thrower) {
 		int x = random.nextIntBetweenInclusive(-PLANT_RADIUS, PLANT_RADIUS);
 		int z = random.nextIntBetweenInclusive(-PLANT_RADIUS, PLANT_RADIUS);
-		BlockPos pos = findGround(level, center.offset(x, 0, z), thrower);
+		return findGround(level, center.offset(x, 0, z), thrower);
+	}
+
+	private static @Nullable BlockPos randomNaturalGround(ServerLevel level, BlockPos center, RandomSource random, @Nullable Entity thrower) {
+		BlockPos pos = randomGround(level, center, random, thrower);
 		return pos != null && level.getBlockState(pos.below()).is(RED_SPORES_GROW_ON) ? pos : null;
 	}
 
@@ -311,7 +362,8 @@ public final class SporeEffects {
 			for (BlockPos pos : List.of(start.below(step), start.above(step))) {
 				BlockState state = level.getBlockState(pos);
 
-				if (state.canBeReplaced() && state.getFluidState().isEmpty()
+				// Roots make way for whatever comes next, or a second ball would do nothing.
+				if ((state.canBeReplaced() || state.getBlock() instanceof SlowingRootsBlock) && state.getFluidState().isEmpty()
 						&& isGround(level, pos.below())) {
 					return mayChange(level, pos, thrower) ? pos : null;
 				}
