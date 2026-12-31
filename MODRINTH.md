@@ -11,8 +11,8 @@
 | Categories | Equipment, Mobs, Adventure |
 | License | MIT |
 | Icon | `src/main/resources/assets/quality_of_life/icon.png` |
-| Version | 1.10.0, release |
-| File | `build/libs/armors-mushrooms-and-conveniences-1.10.0.jar` (not the `-sources` jar) |
+| Version | 1.11.0, release |
+| File | `build/libs/armors-mushrooms-and-conveniences-1.11.0.jar` (not the `-sources` jar) |
 | Dependencies | Fabric API (required) |
 
 ## Description
@@ -122,10 +122,12 @@ Cave spiders don't poison you any more. Their bite just hurts a little more.
 - **Shuriken Pouch** (an empty bundle with an iron ingot on each of its four sides): holds 16 shuriken and throws them. Enchant it with
   **Power, Punch and Flame** at a table or an anvil, and the shuriken thrown from it hit harder, push and burn.
 
-### Dynamite and Fire TNT
+### Dynamite, Mining TNT and Fire TNT
 
 - Craft 1 TNT into **4 sticks of Dynamite**. Right-click throws one, twice a second, and it explodes where it lands. Dispensers can throw it too.
 - The blast is small, good for mining: about 4 or 5 blocks of stone per stick, and more of softer blocks. Everything it breaks drops, and items that already lie around survive.
+- **Mining TNT** (1 TNT with 4 iron ingots around it) breaks about 3 times as much stone as normal TNT, and **leaves all ores in the wall** for you to mine. It hurts as much as normal TNT, so step back.
+- Craft 1 of it into **4 sticks of Mining Dynamite**, which do the same on a smaller scale. What they break drops, and the next blast does not destroy it.
 - **Fire TNT** (1 TNT with 4 blaze powder around it) and **Soul Fire TNT** (1 Fire TNT with 4 soul sand around it) leave patches of fire around the crater.
 - Craft 1 of them into **4 sticks of Fire Dynamite** or **Soul Fire Dynamite**, which leave smaller patches.
 - Careful: the fire spreads to wood and leaves, and burns items that lie in it. The soul fire hurts more, but does not spread and goes out by itself.
@@ -224,6 +226,11 @@ every armor trim works on it. Chainmail
 and leather cannot take alloys.
 
 Requires Fabric API. In multiplayer, the server and every player need the mod.
+
+## Changelog for 1.11.0
+
+- New: Mining TNT, crafted from TNT with 4 iron ingots around it. It breaks about 3 times as much stone as normal TNT, and leaves all ores in the wall for you to mine.
+- New: Mining Dynamite, 4 sticks from 1 Mining TNT. It does the same on a smaller scale.
 
 ## Changelog for 1.10.0
 

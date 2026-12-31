@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "quality_of_life:mining_tnt",
+            "state": {
+              "unstable": "false"
+            }
+          },
+          "name": "quality_of_life:mining_tnt"
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "quality_of_life:blocks/mining_tnt"
+}

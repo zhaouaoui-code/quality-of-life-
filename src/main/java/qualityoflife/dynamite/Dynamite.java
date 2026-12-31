@@ -34,6 +34,7 @@ public final class Dynamite {
 	public static final FilledTntBlock SOUL_FIRE_TNT = registerTnt("soul_fire_tnt", Flames.SOUL_FIRE);
 	public static final FilledTntBlock SMOKE_TNT = registerTnt("smoke_tnt", Gas.SMOKE);
 	public static final FilledTntBlock NAUSEA_TNT = registerTnt("nausea_tnt", Gas.SULFUR);
+	public static final FilledTntBlock MINING_TNT = registerTnt("mining_tnt", Splinters.IRON);
 	/** What gunpowder is on the ground. */
 	public static final GunpowderFuseBlock GUNPOWDER_FUSE = registerBlock("gunpowder_fuse", GunpowderFuseBlock::new, BlockBehaviour.Properties.of()
 			.noCollision().instabreak().sound(SoundType.SAND).lightLevel(GunpowderFuseBlock::light).pushReaction(PushReaction.POPPED));
@@ -46,6 +47,7 @@ public final class Dynamite {
 	public static final Item SOUL_FIRE_DYNAMITE = registerDynamite("soul_fire_dynamite", Flames.SOUL_FIRE);
 	public static final Item SMOKE_DYNAMITE = registerDynamite("smoke_dynamite", Gas.SMOKE);
 	public static final Item NAUSEA_DYNAMITE = registerDynamite("nausea_dynamite", Gas.SULFUR);
+	public static final Item MINING_DYNAMITE = registerDynamite("mining_dynamite", Splinters.IRON);
 
 	public static final Item BASALT_DUST = registerItem("basalt_dust", Item::new);
 	public static final Item SULFUR_POWDER = registerItem("sulfur_powder", Item::new);
@@ -70,8 +72,13 @@ public final class Dynamite {
 	/** Bosses, and those who don't need eyes. */
 	public static final TagKey<EntityType<?>> SEES_THROUGH_SMOKE = TagKey.create(Registries.ENTITY_TYPE, QualityOfLife.id("sees_through_smoke"));
 
-	private static final List<FilledTntBlock> TNT = List.of(FIRE_TNT, SOUL_FIRE_TNT, SMOKE_TNT, NAUSEA_TNT);
-	private static final List<Item> STICKS = List.of(DYNAMITE, FIRE_DYNAMITE, SOUL_FIRE_DYNAMITE, SMOKE_DYNAMITE, NAUSEA_DYNAMITE);
+	/** Stone as it lies in the ground. Explosives for mining break more of it. */
+	public static final TagKey<Block> MINING_DIGS_THROUGH = TagKey.create(Registries.BLOCK, QualityOfLife.id("mining_tnt_digs_through"));
+	/** Ores and crystals. Explosives for mining leave them in the wall. */
+	public static final TagKey<Block> MINING_SPARES = TagKey.create(Registries.BLOCK, QualityOfLife.id("mining_tnt_spares"));
+
+	private static final List<FilledTntBlock> TNT = List.of(MINING_TNT, FIRE_TNT, SOUL_FIRE_TNT, SMOKE_TNT, NAUSEA_TNT);
+	private static final List<Item> STICKS = List.of(DYNAMITE, MINING_DYNAMITE, FIRE_DYNAMITE, SOUL_FIRE_DYNAMITE, SMOKE_DYNAMITE, NAUSEA_DYNAMITE);
 	private static final List<Item> BOMBS = List.of(SMOKE_BOMB, NAUSEA_BOMB);
 
 	private Dynamite() {

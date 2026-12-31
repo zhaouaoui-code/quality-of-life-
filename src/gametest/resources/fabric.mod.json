@@ -22,6 +22,7 @@
 			"qualityoflife.test.LagTest",
 			"qualityoflife.test.LightningTest",
 			"qualityoflife.test.MetallurgyTest",
+			"qualityoflife.test.MiningTntTest",
 			"qualityoflife.test.MushroomHutTest",
 			"qualityoflife.test.MushroomTest",
 			"qualityoflife.test.ObsidianTest",

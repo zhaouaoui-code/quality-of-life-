@@ -339,7 +339,11 @@ public class PlaythroughTest implements FabricClientGameTest {
 		step("dynamite in slow motion", this::filmDynamiteFlight);
 		step("dynamite from the side", this::filmDynamiteFromSide);
 		step("throwing dynamite at a hill", this::throwDynamiteAtHill);
-		step("mining with dynamite", this::mineWithDynamite);
+		step("mining with dynamite", () -> mineWithDynamite(Dynamite.DYNAMITE));
+		step("mining with mining dynamite", () -> mineWithDynamite(Dynamite.MINING_DYNAMITE));
+		step("mining tnt", this::photographMiningTnt);
+		step("mining tnt from close up", this::filmMiningTntCloseUp);
+		step("mining tnt in a wall", this::blastWall);
 		step("dynamite compared with tnt", this::compareWithTnt);
 		step("dynamite against mobs", this::throwDynamiteAtMobs);
 		step("dynamite beside a shield", this::throwDynamiteBesideShield);
@@ -2682,6 +2686,9 @@ public class PlaythroughTest implements FabricClientGameTest {
 		Item blaze = Items.BLAZE_POWDER;
 		Item soul = Items.SOUL_SAND;
 		craft("crafting-dynamite", Dynamite.DYNAMITE, 4, none, none, none, none, Items.TNT);
+		Item iron = Items.IRON_INGOT;
+		craft("crafting-mining-tnt", Dynamite.MINING_TNT.asItem(), 1, none, iron, none, iron, Items.TNT, iron, none, iron);
+		craft("crafting-mining-dynamite", Dynamite.MINING_DYNAMITE, 4, none, none, none, none, Dynamite.MINING_TNT.asItem());
 		craft("crafting-fire-tnt", Dynamite.FIRE_TNT.asItem(), 1, none, blaze, none, blaze, Items.TNT, blaze, none, blaze);
 		craft("crafting-soul-fire-tnt", Dynamite.SOUL_FIRE_TNT.asItem(), 1, none, soul, none, soul, Dynamite.FIRE_TNT.asItem(), soul, none, soul);
 		craft("crafting-fire-dynamite", Dynamite.FIRE_DYNAMITE, 4, none, none, none, none, Dynamite.FIRE_TNT.asItem());
@@ -2800,8 +2807,13 @@ public class PlaythroughTest implements FabricClientGameTest {
 		photograph("dynamite-hill-afterwards");
 	}
 
-	/** A wall of stone with ores in it. Everything that breaks drops, and the next stick leaves it alone. */
-	private void mineWithDynamite() {
+	private int oresLeft() {
+		return onServer(level -> (int) BlockPos.betweenClosedStream(-15, FLOOR - 9, -15, 15, FLOOR + 14, 15).filter(pos -> level.getBlockState(pos).is(Dynamite.MINING_SPARES)).count());
+	}
+
+	/** A wall of stone with ores in it. Everything that breaks drops, and the next stick leaves it alone. The ones for mining leave the ores too. */
+	private void mineWithDynamite(Item kind) {
+		String name = kind == Dynamite.MINING_DYNAMITE ? "mining-dynamite" : "dynamite";
 		deepArena(Blocks.STONE);
 		command("fill -7 " + FLOOR + " 8 7 " + (FLOOR + 6) + " 14 stone");
 		// Or they would dig through the wall, and the drops would fall out of the world.
@@ -2813,23 +2825,106 @@ public class PlaythroughTest implements FabricClientGameTest {
 		}
 
 		placePlayer(0.5, -1.0, 0.0F, -10.0F);
-		hold(new ItemStack(Dynamite.DYNAMITE, 16));
+		hold(new ItemStack(kind, 16));
 		context.waitTicks(10);
 		int before = blocksLeft();
+		int ore = oresLeft();
 		context.getInput().holdKey(options -> options.keyUse);
-		film("dynamite-mining", 110, 1);
+		film(kind == Dynamite.DYNAMITE ? "dynamite-mining" : "mining-dynamite-thrown", 110, 1);
 		context.getInput().releaseKey(options -> options.keyUse);
 		context.waitTicks(20);
 		int thrown = 16 - treatsLeft();
 		int gone = before - blocksLeft();
 		// The blast can throw some of them to the player.
 		int dropped = onServer(level -> all(level, ItemEntity.class).stream().mapToInt(item -> item.getItem().getCount()).sum()
-				+ player().getInventory().getNonEquipmentItems().stream().filter(stack -> !stack.is(Dynamite.DYNAMITE)).mapToInt(ItemStack::getCount).sum());
-		System.out.println("PLAYTHROUGH measured: " + thrown + " sticks of dynamite broke " + gone + " blocks of stone, and " + dropped + " items lie around");
+				+ player().getInventory().getNonEquipmentItems().stream().filter(stack -> !stack.is(kind)).mapToInt(ItemStack::getCount).sum());
+		System.out.println("PLAYTHROUGH measured: " + thrown + " sticks of " + name + " broke " + gone + " blocks of stone, " + dropped + " items lie around, and " + oresLeft() + " of " + ore + " ores are left");
 		check(thrown >= 9 && thrown <= 12, thrown + " were thrown");
 		check(gone > 2 * thrown, "They only broke " + gone + " blocks");
 		check(dropped >= gone, "Some drops are gone");
-		photograph("dynamite-mine-afterwards");
+		check(kind == Dynamite.DYNAMITE || oresLeft() == ore, "Only " + oresLeft() + " of " + ore + " ores are left");
+		photograph(name + "-mine-afterwards");
+	}
+
+	private void photographMiningTnt() {
+		arena(Blocks.GRASS_BLOCK);
+		placePlayer(0.5, 0.0, 0.0F, 12.0F);
+		command("setblock 1 " + FLOOR + " 4 tnt");
+		command("setblock -1 " + FLOOR + " 4 quality_of_life:mining_tnt");
+		photograph("mining-tnt-beside-tnt");
+
+		for (Item kind : List.of(Dynamite.MINING_DYNAMITE, Dynamite.MINING_TNT.asItem())) {
+			hold(new ItemStack(kind, 16));
+			context.waitTicks(20);
+			photographWithHud("holding-" + BuiltInRegistries.ITEM.getKey(kind).getPath());
+		}
+
+		openChest("mining-tnt-items", "Explosives", List.of(new ItemStack(Items.TNT), new ItemStack(Dynamite.DYNAMITE, 4), new ItemStack(Items.IRON_INGOT, 4),
+				new ItemStack(Dynamite.MINING_TNT), new ItemStack(Dynamite.MINING_DYNAMITE, 4)));
+	}
+
+	/** The gleam on the iron, and then a stick in the air in slow motion. */
+	private void filmMiningTntCloseUp() {
+		deepArena(Blocks.GRASS_BLOCK);
+		command("setblock 1 " + FLOOR + " 4 quality_of_life:mining_tnt");
+		server(level -> {
+			level.setBlockAndUpdate(new BlockPos(-1, FLOOR, 4), Blocks.SMOOTH_STONE.defaultBlockState());
+			ItemEntity stick = new ItemEntity(level, -0.5, FLOOR + 1.0, 4.5, new ItemStack(Dynamite.MINING_DYNAMITE), 0.0, 0.0, 0.0);
+			stick.setNeverPickUp();
+			level.addFreshEntity(stick);
+		});
+		fly(0.5, FLOOR + 0.3, 1.2, 14.0F);
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		context.waitTicks(20);
+		film("mining-tnt-close-up-dynamite", 72, 1);
+		deepArena(Blocks.GRASS_BLOCK);
+		fly(0.5, FLOOR + 0.8, 0.2, 0.0F);
+		server(level -> launch(level, new ItemStack(Dynamite.MINING_DYNAMITE), new Vec3(0.5, FLOOR + 0.6, 3.6), new Vec3(0.0, 1.0, 0.0), 0.5F));
+		film("mining-dynamite-tumbling", 20, 4);
+		context.getInput().pressKey(InputConstants.KEY_F1);
+	}
+
+	/** The same wall full of ores, once with TNT and once with the one for mining, lit with flint and steel. */
+	private void blastWall() {
+		int[] stone = new int[2];
+		int[] ores = new int[2];
+		int all = 0;
+		List<Block> kinds = List.of(Blocks.COAL_ORE, Blocks.IRON_ORE, Blocks.GOLD_ORE, Blocks.DIAMOND_ORE, Blocks.REDSTONE_ORE, Blocks.LAPIS_ORE, Blocks.EMERALD_ORE, Blocks.COPPER_ORE);
+
+		for (int i = 0; i < 2; i++) {
+			Block kind = i == 0 ? Blocks.TNT : Dynamite.MINING_TNT;
+			String name = i == 0 ? "usual-tnt" : "mining-tnt";
+			deepArena(Blocks.STONE);
+			command("fill -7 " + FLOOR + " 4 7 " + (FLOOR + 6) + " 12 stone");
+
+			for (int ore = 0; ore < 70; ore++) {
+				command("setblock " + (ore * 7 % 9 - 4) + " " + (FLOOR + ore * 3 % 5) + " " + (4 + ore * 5 % 4) + " " + BuiltInRegistries.BLOCK.getKey(kinds.get(ore % 8)));
+			}
+
+			command("fill 0 " + FLOOR + " 4 0 " + (FLOOR + 1) + " 4 air");
+			placePlayer(0.5, 1.0, 0.0F, 25.0F);
+			command("setblock 0 " + (FLOOR + 1) + " 4 " + BuiltInRegistries.BLOCK.getKey(kind));
+			int before = blocksLeft() - 1;
+			all = oresLeft();
+			hold(new ItemStack(Items.FLINT_AND_STEEL));
+			context.getInput().lookAt(new BlockPos(0, FLOOR + 1, 4));
+			context.waitTicks(2);
+			use();
+			check(onServer(level -> all(level, PrimedTnt.class).size() == 1 && all(level, PrimedTnt.class).getFirst().getBlockState().is(kind)), "It was not lit");
+			fly(0.5, FLOOR + 2.0, -4.5, 8.0F);
+			context.getInput().pressKey(InputConstants.KEY_F1);
+			server(level -> all(level, PrimedTnt.class).getFirst().setFuse(30));
+			film(name + "-in-a-wall-dynamite", 90, 1);
+			context.getInput().pressKey(InputConstants.KEY_F1);
+			ores[i] = oresLeft();
+			stone[i] = before - blocksLeft() - (all - ores[i]);
+			fly(0.5, FLOOR + 1.6, -0.5, 8.0F);
+			photograph(name + "-wall-afterwards");
+		}
+
+		System.out.println("PLAYTHROUGH measured: in a wall with " + all + " ores, tnt broke " + stone[0] + " blocks of stone and left " + ores[0] + " ores, and mining tnt broke " + stone[1] + " and left " + ores[1]);
+		check(ores[1] == all && ores[0] < all, "Ores left: " + ores[0] + " and " + ores[1] + " of " + all);
+		check(stone[1] > 2 * stone[0], "Stone broken: " + stone[0] + " and " + stone[1]);
 	}
 
 	private void compareWithTnt() {

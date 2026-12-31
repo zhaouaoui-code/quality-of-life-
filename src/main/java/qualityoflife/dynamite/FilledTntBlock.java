@@ -11,6 +11,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Explosion;
+import net.minecraft.world.level.ExplosionDamageCalculator;
 import net.minecraft.world.level.block.DispenserBlock;
 import net.minecraft.world.level.block.TntBlock;
 import net.minecraft.world.level.gameevent.GameEvent;
@@ -27,6 +28,11 @@ public class FilledTntBlock extends TntBlock {
 	public FilledTntBlock(Filling filling, Properties properties) {
 		super(properties);
 		this.filling = filling;
+	}
+
+	/** What lit TNT breaks, if that depends on what it is filled with. */
+	public static @Nullable ExplosionDamageCalculator blast(PrimedTnt tnt, @Nullable ExplosionDamageCalculator usual) {
+		return tnt.getBlockState().getBlock() instanceof FilledTntBlock block ? block.filling.blast(Filling.Amount.TNT, usual) : usual;
 	}
 
 	/** After lit TNT has exploded. */

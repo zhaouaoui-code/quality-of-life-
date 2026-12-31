@@ -113,7 +113,8 @@ public class ThrownDynamite extends ThrowableItemProjectile {
 
 			// Without the thrower, who may have left the server, nobody knows what it may break.
 			if (level.getGameRules().get(GameRules.TNT_EXPLODES) && (this.owner == null || getOwner() != null)) {
-				level.explode(this, Explosion.getDefaultDamageSource(level, this), DAMAGE, spot, POWER, false, Level.ExplosionInteraction.TNT);
+				ExplosionDamageCalculator blast = filling().blast(Filling.Amount.STICK, DAMAGE);
+				level.explode(this, Explosion.getDefaultDamageSource(level, this), blast, spot, POWER, false, Level.ExplosionInteraction.TNT);
 				filling().spill(level, spot, Filling.Amount.STICK, getOwner());
 			} else {
 				level.addFreshEntity(new ItemEntity(level, spot.x, spot.y, spot.z, getItem().copy()));
