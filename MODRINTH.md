@@ -133,7 +133,7 @@ Cave spiders don't poison you any more. Their bite just hurts a little more.
 - Craft 1 basalt into 4 **Basalt Dust**, and 1 sulfur block into 4 **Sulfur Powder**.
 - **Smoke TNT** (1 TNT with 4 basalt dust around it) explodes and leaves thick smoke behind for 20 seconds. You only see about 3 blocks far in it. Mobs lose sight of you too, but bosses don't.
 - **Nausea TNT** (1 TNT with 4 sulfur powder around it) leaves yellow fumes behind that make everyone in them dizzy, also you. It ends a few seconds after you get out.
-- Put 4 more powder of its kind around 1 of them for **4 sticks of Smoke Dynamite** or **Nausea Dynamite**.
+- Craft 1 of them into **4 sticks of Smoke Dynamite** or **Nausea Dynamite**.
 - **Smoke Bombs** and **Nausea Bombs** (3 of the powder, 1 gunpowder and 1 sand) only make the cloud. They don't explode, break nothing and hurt nobody.
 - Clouds fill rooms and get around corners, but not through walls.
 
@@ -226,8 +226,8 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 ## Changelog for 1.9.0
 
 - New: basalt dust and sulfur powder, 4 from 1 basalt or 1 sulfur block.
-- New: Smoke TNT, crafted from TNT with 4 basalt dust around it, and 4 sticks of Smoke Dynamite from 1 of these with 4 more basalt dust. They explode and leave a cloud of smoke that nobody can see through. Mobs lose sight of you in it too, but bosses don't.
-- New: Nausea TNT, crafted from TNT with 4 sulfur powder around it, and 4 sticks of Nausea Dynamite from 1 of these with 4 more sulfur powder. Whoever stands in their yellow fumes gets dizzy, until a few seconds after getting out.
+- New: Smoke TNT, crafted from TNT with 4 basalt dust around it, and 4 sticks of Smoke Dynamite from 1 of these. They explode and leave a cloud of smoke that nobody can see through. Mobs lose sight of you in it too, but bosses don't.
+- New: Nausea TNT, crafted from TNT with 4 sulfur powder around it, and 4 sticks of Nausea Dynamite from 1 of these. Whoever stands in their yellow fumes gets dizzy, until a few seconds after getting out.
 - New: Smoke Bombs and Nausea Bombs, crafted from 3 basalt dust or sulfur powder, 1 gunpowder and 1 sand. They only leave the cloud, and break nothing.
 - New: gunpowder can be poured on the ground as a fuse. Light it with flint and steel, and the flame runs along it and lights the TNT at its end.
 

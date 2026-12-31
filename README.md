@@ -293,7 +293,7 @@ Cave spiders no longer poison you. Their bite hurts a little more instead: 3 dam
 ### Smoke and nausea
 
 - 1 basalt makes 4 **Basalt Dust**, and 1 sulfur block makes 4 **Sulfur Powder**.
-- **Smoke TNT** is 1 TNT with 4 basalt dust around it, and **Nausea TNT** is 1 TNT with 4 sulfur powder around it. 1 of them with 4 more powder of its kind around it makes **4 sticks of Smoke Dynamite** or **Nausea Dynamite**, so each stick takes 2 powder.
+- **Smoke TNT** is 1 TNT with 4 basalt dust around it, and **Nausea TNT** is 1 TNT with 4 sulfur powder around it. 1 of them makes **4 sticks of Smoke Dynamite** or **Nausea Dynamite**.
   They explode like normal TNT and dynamite, and leave a cloud behind.
 - A **Smoke Bomb** is 3 basalt dust, 1 gunpowder and 1 sand, and a **Nausea Bomb** is 3 sulfur powder, 1 gunpowder and 1 sand. Red sand works too.
   Bombs don't explode: they break nothing and hurt nobody. So they also work in adventure mode and if `tnt_explodes` is off. Dispensers throw them too.

@@ -130,10 +130,10 @@ public class GasTest {
 			Item tnt = (smoke ? Dynamite.SMOKE_TNT : Dynamite.NAUSEA_TNT).asItem();
 			Item bomb = smoke ? Dynamite.SMOKE_BOMB : Dynamite.NAUSEA_BOMB;
 			assertMade(helper, craft(helper, 3, none, dust, none, dust, Items.TNT, dust, none, dust, none), tnt, 1);
-			assertMade(helper, craft(helper, 3, none, dust, none, dust, tnt, dust, none, dust, none), smoke ? Dynamite.SMOKE_DYNAMITE : Dynamite.NAUSEA_DYNAMITE, 4);
+			assertMade(helper, craft(helper, 1, tnt), smoke ? Dynamite.SMOKE_DYNAMITE : Dynamite.NAUSEA_DYNAMITE, 4);
 			assertMade(helper, craft(helper, 3, dust, dust, dust, Items.GUNPOWDER, Items.SAND, none, none, none, none), bomb, 1);
 			assertMade(helper, craft(helper, 3, Items.RED_SAND, none, dust, none, dust, Items.GUNPOWDER, dust, none, none), bomb, 1);
-			helper.assertTrue(craft(helper, 1, tnt).isEmpty() && craft(helper, 2, dust, Items.GUNPOWDER, Items.SAND, none).isEmpty(), "They should take more powder");
+			helper.assertTrue(craft(helper, 2, dust, Items.GUNPOWDER, Items.SAND, none).isEmpty(), "A bomb should take more powder");
 			helper.assertTrue(craft(helper, 3, none, dust, none, dust, Dynamite.FIRE_TNT.asItem(), dust, none, dust, none).isEmpty(), "It should take normal TNT");
 			helper.assertTrue(craft(helper, 3, dust, dust, dust, Items.GUNPOWDER, none, none, none, none, none).isEmpty(), "A bomb should take sand");
 		}

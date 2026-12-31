@@ -2769,7 +2769,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 			Item tnt = (smoke ? Dynamite.SMOKE_TNT : Dynamite.NAUSEA_TNT).asItem();
 			craft("crafting-" + BuiltInRegistries.ITEM.getKey(dust).getPath(), dust, 4, none, none, none, none, smoke ? Items.BASALT : Items.SULFUR);
 			craft("crafting-" + name + "-tnt", tnt, 1, none, dust, none, dust, Items.TNT, dust, none, dust);
-			craft("crafting-" + name + "-dynamite", smoke ? Dynamite.SMOKE_DYNAMITE : Dynamite.NAUSEA_DYNAMITE, 4, none, dust, none, dust, tnt, dust, none, dust);
+			craft("crafting-" + name + "-dynamite", smoke ? Dynamite.SMOKE_DYNAMITE : Dynamite.NAUSEA_DYNAMITE, 4, none, none, none, none, tnt);
 			craft("crafting-" + name + "-bomb", smoke ? Dynamite.SMOKE_BOMB : Dynamite.NAUSEA_BOMB, 1, dust, dust, dust, Items.GUNPOWDER, Items.SAND);
 		}
 	}

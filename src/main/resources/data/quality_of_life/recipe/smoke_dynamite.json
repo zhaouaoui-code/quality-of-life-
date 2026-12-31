@@ -1,14 +1,8 @@
 {
-  "type": "minecraft:crafting_shaped",
+  "type": "minecraft:crafting_shapeless",
   "category": "equipment",
-  "key": {
-    "#": "quality_of_life:basalt_dust",
-    "T": "quality_of_life:smoke_tnt"
-  },
-  "pattern": [
-    " # ",
-    "#T#",
-    " # "
+  "ingredients": [
+    "quality_of_life:smoke_tnt"
   ],
   "result": {
     "count": 4,
