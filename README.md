@@ -86,7 +86,6 @@ and run away from players.
 - Nothing tempts them, and they can't be bred. Only breaking mushrooms gives you more of them.
 - They drop 1 spore of their kind, and possibly more with Looting.
 - 1 in 10 also drops its **mushroom cap**, which you can wear on your head. It does nothing but look silly.
-- 1 in 10 also drops a piece of **mushroom tissue**, which repairs a quarter of a Spore Chestplate in an anvil.
 
 ### Spore balls
 
@@ -107,11 +106,6 @@ Craft spores with one other item, then throw the ball.
 - Where a crop grows, the ground turns into farmland.
 - Roots wither away after 20 to 30 seconds, or when you break them.
 - Balls do not work on the surface of water or lava.
-
-### Mushroom hut
-
-With commands allowed, `/teleport mushroom_hut` (or `/tp mushroom_hut`) takes you to the door of the nearest mushroom hut, no matter
-which dimension you are in.
 
 ### Saplingers
 
@@ -298,8 +292,8 @@ Lightning that hits a lightning rod runs through copper wire, one block per tick
 An iron block, a netherite ingot and an iron block in the top row, a wind charge, a breeze rod and a wind charge in the middle, and below them a trident
 that is enchanted with **Loyalty**, at any level.
 
-- **Hits as hard as a trident**, and does the same 8 damage when thrown. It lasts 1000 uses. In an anvil, each popped chorus fruit or block of iron
-  repairs a quarter of that.
+- **Hits as hard as a trident**, and does the same 8 damage when thrown. It lasts 1000 uses. In an anvil, a single end rod repairs all of that,
+  and a block of iron repairs a quarter.
 - **Right-click throws it**, head first and with a little wobble. After the first mob it flies on to others by itself, up to 3 altogether, and then back to your hand,
   through walls if it has to. When it is back it rests for a second before you can use it again. It only seeks monsters within 10 blocks that it can see, whoever attacks you, and more of the kind of mob that you threw
   it at. It leaves villagers, pets and mobs with a name or a lead alone, unless they attack you or you throw it right at them.

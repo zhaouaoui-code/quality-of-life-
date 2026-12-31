@@ -6,7 +6,6 @@ import net.minecraft.client.renderer.entity.EntityRenderers;
 import net.minecraft.world.item.ItemStack;
 
 import qualityoflife.client.lightning.LightningClient;
-import qualityoflife.client.shroom.ShroomClient;
 import qualityoflife.dynamite.Dynamite;
 import qualityoflife.elemental.Elementals;
 import qualityoflife.elemental.GrazeBall;
@@ -48,6 +47,5 @@ public final class QualityOfLifeClient implements ClientModInitializer {
 		EntityRenderers.register(Elementals.EARTHQUAKE, EarthquakeRenderer::new);
 		EntityRenderers.register(ShulkerBullets.THROWN_BULLET, ThrownShulkerBulletRenderer::new);
 		LightningClient.initialize();
-		ShroomClient.initialize();
 	}
 }

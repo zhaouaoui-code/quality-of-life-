@@ -24,6 +24,7 @@ import net.minecraft.core.GlobalPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.inventory.AnvilMenu;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.inventory.RecipeBookMenu;
@@ -922,24 +923,52 @@ public class ThorsHammerTest {
 		helper.succeed();
 	}
 
+	private static ItemStack repair(GameTestHelper helper, AnvilMenu anvil, ItemStack worn, ItemStack material) {
+		anvil.getSlot(AnvilMenu.INPUT_SLOT).set(worn);
+		anvil.getSlot(AnvilMenu.ADDITIONAL_SLOT).set(material);
+		ItemStack repaired = anvil.getSlot(AnvilMenu.RESULT_SLOT).getItem();
+		helper.assertTrue(isHammer(repaired) && worn.get(Lightning.CHARGE).equals(repaired.get(Lightning.CHARGE)), material + " makes it " + repaired);
+		return repaired;
+	}
+
+	private static ItemStack worn(int damage) {
+		ItemStack hammer = hammer(2);
+		hammer.setDamageValue(damage);
+		return hammer;
+	}
+
+	/** One end rod repairs all of it, however worn out it is, and a block of iron a quarter. */
 	@GameTest
 	public void isRepairedInAnAnvil(GameTestHelper helper) {
 		ServerPlayer player = player(helper, THROWER, ItemStack.EMPTY);
 		player.setExperienceLevels(30);
 		AnvilMenu anvil = new AnvilMenu(1, player.getInventory(), ContainerLevelAccess.create(helper.getLevel(), helper.absolutePos(BlockPos.ZERO)));
+		int most = worn(0).getMaxDamage();
 
-		for (Item item : List.of(Items.POPPED_CHORUS_FRUIT, Items.IRON_BLOCK)) {
-			ItemStack worn = hammer(2);
-			worn.setDamageValue(900);
-			anvil.getSlot(AnvilMenu.INPUT_SLOT).set(worn);
-			anvil.getSlot(AnvilMenu.ADDITIONAL_SLOT).set(new ItemStack(item, 2));
-			ItemStack repaired = anvil.getSlot(AnvilMenu.RESULT_SLOT).getItem();
-			helper.assertTrue(isHammer(repaired) && repaired.getDamageValue() == 900 - 2 * worn.getMaxDamage() / 4, "Two of " + item + " make it " + repaired + " with a damage of " + repaired.getDamageValue());
-			helper.assertTrue(worn.get(Lightning.CHARGE).equals(repaired.get(Lightning.CHARGE)), "It lost its charges");
-			helper.assertTrue(anvil.getCost() == 2, "It costs " + anvil.getCost() + " levels");
+		for (int damage : new int[] {1, most / 4, 900, most - 1}) {
+			int left = repair(helper, anvil, worn(damage), new ItemStack(Items.END_ROD, 3)).getDamageValue();
+			helper.assertTrue(left == 0 && anvil.getCost() == 1, "An end rod leaves a damage of " + left + " of " + damage + " for " + anvil.getCost() + " levels");
 		}
 
-		for (Item item : List.of(Items.CHORUS_FRUIT, Items.IRON_INGOT)) {
+		int left = repair(helper, anvil, worn(900), new ItemStack(Items.IRON_BLOCK, 2)).getDamageValue();
+		helper.assertTrue(left == 900 - 2 * (most / 4) && anvil.getCost() == 2, "Two blocks of iron leave a damage of " + left + " for " + anvil.getCost() + " levels");
+
+		// Taking it out uses up just one of them.
+		repair(helper, anvil, worn(900), new ItemStack(Items.END_ROD, 3));
+		anvil.clicked(AnvilMenu.RESULT_SLOT, 0, ContainerInput.PICKUP, player);
+		int rods = anvil.getSlot(AnvilMenu.ADDITIONAL_SLOT).getItem().getCount();
+		helper.assertTrue(isHammer(anvil.getCarried()) && anvil.getCarried().getDamageValue() == 0 && rods == 2 && player.experienceLevel == 29,
+				"There is " + anvil.getCarried() + " in the hand, and there are " + rods + " end rods and " + player.experienceLevel + " levels left");
+
+		// Other things are not repaired by end rods, and a hammer is not by these.
+		ItemStack trident = new ItemStack(Items.TRIDENT);
+		trident.setDamageValue(100);
+		anvil.getSlot(AnvilMenu.INPUT_SLOT).set(trident);
+		anvil.getSlot(AnvilMenu.ADDITIONAL_SLOT).set(new ItemStack(Items.END_ROD));
+		helper.assertTrue(anvil.getSlot(AnvilMenu.RESULT_SLOT).getItem().isEmpty(), "An end rod repairs a trident");
+		anvil.getSlot(AnvilMenu.INPUT_SLOT).set(worn(900));
+
+		for (Item item : List.of(Items.POPPED_CHORUS_FRUIT, Items.IRON_INGOT)) {
 			anvil.getSlot(AnvilMenu.ADDITIONAL_SLOT).set(new ItemStack(item));
 			helper.assertTrue(anvil.getSlot(AnvilMenu.RESULT_SLOT).getItem().isEmpty(), item + " repairs it");
 		}

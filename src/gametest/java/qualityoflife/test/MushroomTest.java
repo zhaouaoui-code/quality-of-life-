@@ -11,7 +11,6 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -33,10 +32,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.loot.LootParams;
-import net.minecraft.world.level.storage.loot.LootTable;
-import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
-import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -170,64 +165,26 @@ public class MushroomTest {
 	}
 
 	@GameTest
-	public void aboutOneInTenDropsAWearableCapOrTissue(GameTestHelper helper) {
+	public void aboutOneInTenDropsAWearableCap(GameTestHelper helper) {
 		helper.setBlock(CENTER.below(), Blocks.STONE);
 		ServerPlayer player = helper.makeMockServerPlayerInLevel();
 
 		for (MushroomType type : MushroomType.values()) {
 			int caps = 0;
-			int tissue = 0;
 
 			for (int i = 0; i < 200; i++) {
 				helper.spawnWithNoFreeWill(Mushrooms.MUSHLINGS.get(type), CENTER).kill(helper.getLevel());
 
 				for (ItemEntity item : helper.getEntities(EntityTypes.ITEM)) {
 					caps += item.getItem().is(Mushrooms.CAPS.get(type)) ? 1 : 0;
-					tissue += item.getItem().is(Mushrooms.TISSUE) ? 1 : 0;
 					item.discard();
 				}
 			}
 
 			helper.assertTrue(caps >= 4 && caps <= 45, caps + " caps from 200 mushlings of " + type);
-			helper.assertTrue(tissue >= 4 && tissue <= 45, tissue + " pieces of tissue from 200 mushlings of " + type);
 			helper.assertTrue(player.getEquipmentSlotForItem(new ItemStack(Mushrooms.CAPS.get(type))) == EquipmentSlot.HEAD, "Caps should go on the head");
 		}
 
-		helper.succeed();
-	}
-
-	/** Whether there is a cap says nothing about the tissue, so one in a hundred drops both. Nobody has to kill them for that. */
-	@GameTest
-	public void tissueIsAsRareAsCaps(GameTestHelper helper) {
-		ServerLevel level = helper.getLevel();
-		int rolls = 10000;
-
-		for (MushroomType type : MushroomType.values()) {
-			Mushling mushling = helper.spawnWithNoFreeWill(Mushrooms.MUSHLINGS.get(type), CENTER);
-			LootTable table = level.getServer().reloadableRegistries().getLootTable(mushling.getType().getDefaultLootTable().orElseThrow());
-			LootParams params = new LootParams.Builder(level).withParameter(LootContextParams.THIS_ENTITY, mushling).withParameter(LootContextParams.ORIGIN, mushling.position())
-					.withParameter(LootContextParams.DAMAGE_SOURCE, level.damageSources().fall()).create(LootContextParamSets.ENTITY);
-			RandomSource random = RandomSource.create(type.ordinal());
-			int caps = 0;
-			int tissue = 0;
-			int both = 0;
-
-			for (int i = 0; i < rolls; i++) {
-				List<ItemStack> drops = table.getRandomItems(params, random);
-				boolean hasCap = drops.stream().anyMatch(stack -> stack.is(Mushrooms.CAPS.get(type)));
-				boolean hasTissue = drops.stream().anyMatch(stack -> stack.is(Mushrooms.TISSUE));
-				helper.assertTrue(drops.stream().allMatch(stack -> stack.getCount() == 1) && drops.size() == 1 + (hasCap ? 1 : 0) + (hasTissue ? 1 : 0), type + " drops " + drops);
-				caps += hasCap ? 1 : 0;
-				tissue += hasTissue ? 1 : 0;
-				both += hasCap && hasTissue ? 1 : 0;
-			}
-
-			String counts = type + " dropped " + caps + " caps, " + tissue + " pieces of tissue, and " + both + " times both, of " + rolls;
-			helper.assertTrue(Math.abs(caps - rolls / 10) < 150 && Math.abs(tissue - rolls / 10) < 150 && Math.abs(both - rolls / 100) < 50, counts);
-			mushling.discard();
-		}
-
-		helper.assertTrue(new ItemStack(Mushrooms.TISSUE).getMaxStackSize() == 64, "It should stack");
 		helper.succeed();
 	}
 
