@@ -937,7 +937,7 @@ public class ThorsHammerTest {
 		return hammer;
 	}
 
-	/** One end rod repairs all of it, however worn out it is, and a block of iron a quarter. */
+	/** Each end rod repairs an eighth of it for one level, and no more of them are used up than it takes. */
 	@GameTest
 	public void isRepairedInAnAnvil(GameTestHelper helper) {
 		ServerPlayer player = player(helper, THROWER, ItemStack.EMPTY);
@@ -945,20 +945,26 @@ public class ThorsHammerTest {
 		AnvilMenu anvil = new AnvilMenu(1, player.getInventory(), ContainerLevelAccess.create(helper.getLevel(), helper.absolutePos(BlockPos.ZERO)));
 		int most = worn(0).getMaxDamage();
 
-		for (int damage : new int[] {1, most / 4, 900, most - 1}) {
-			int left = repair(helper, anvil, worn(damage), new ItemStack(Items.END_ROD, 3)).getDamageValue();
-			helper.assertTrue(left == 0 && anvil.getCost() == 1, "An end rod leaves a damage of " + left + " of " + damage + " for " + anvil.getCost() + " levels");
+		for (int rods = 1; rods <= 10; rods++) {
+			int left = repair(helper, anvil, worn(most - 1), new ItemStack(Items.END_ROD, rods)).getDamageValue();
+			int expected = Math.max(most - 1 - rods * (most / 8), 0);
+			helper.assertTrue(left == expected && anvil.getCost() == Math.min(rods, 8),
+					rods + " end rods leave a damage of " + left + " instead of " + expected + " for " + anvil.getCost() + " levels");
 		}
 
-		int left = repair(helper, anvil, worn(900), new ItemStack(Items.IRON_BLOCK, 2)).getDamageValue();
-		helper.assertTrue(left == 900 - 2 * (most / 4) && anvil.getCost() == 2, "Two blocks of iron leave a damage of " + left + " for " + anvil.getCost() + " levels");
+		int left = repair(helper, anvil, worn(1), new ItemStack(Items.END_ROD)).getDamageValue();
+		helper.assertTrue(left == 0 && anvil.getCost() == 1, "An end rod leaves a damage of " + left + " of 1 for " + anvil.getCost() + " levels");
 
-		// Taking it out uses up just one of them.
-		repair(helper, anvil, worn(900), new ItemStack(Items.END_ROD, 3));
+		// Taking it out uses up just as many as it takes.
+		repair(helper, anvil, worn(300), new ItemStack(Items.END_ROD, 5));
 		anvil.clicked(AnvilMenu.RESULT_SLOT, 0, ContainerInput.PICKUP, player);
 		int rods = anvil.getSlot(AnvilMenu.ADDITIONAL_SLOT).getItem().getCount();
-		helper.assertTrue(isHammer(anvil.getCarried()) && anvil.getCarried().getDamageValue() == 0 && rods == 2 && player.experienceLevel == 29,
+		helper.assertTrue(isHammer(anvil.getCarried()) && anvil.getCarried().getDamageValue() == 0 && rods == 2 && player.experienceLevel == 27,
 				"There is " + anvil.getCarried() + " in the hand, and there are " + rods + " end rods and " + player.experienceLevel + " levels left");
+
+		// Two worn ones still make a better one.
+		int both = repair(helper, anvil, worn(900), worn(900)).getDamageValue();
+		helper.assertTrue(both < 900, "Two hammers leave a damage of " + both);
 
 		// Other things are not repaired by end rods, and a hammer is not by these.
 		ItemStack trident = new ItemStack(Items.TRIDENT);
@@ -968,7 +974,7 @@ public class ThorsHammerTest {
 		helper.assertTrue(anvil.getSlot(AnvilMenu.RESULT_SLOT).getItem().isEmpty(), "An end rod repairs a trident");
 		anvil.getSlot(AnvilMenu.INPUT_SLOT).set(worn(900));
 
-		for (Item item : List.of(Items.POPPED_CHORUS_FRUIT, Items.IRON_INGOT)) {
+		for (Item item : List.of(Items.POPPED_CHORUS_FRUIT, Items.IRON_BLOCK)) {
 			anvil.getSlot(AnvilMenu.ADDITIONAL_SLOT).set(new ItemStack(item));
 			helper.assertTrue(anvil.getSlot(AnvilMenu.RESULT_SLOT).getItem().isEmpty(), item + " repairs it");
 		}

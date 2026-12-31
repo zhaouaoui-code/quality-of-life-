@@ -130,7 +130,7 @@ Catch lightning with a lightning rod and lead it through your base.
 ### Thor's Hammer
 
 Craft it from **2 iron blocks, a netherite ingot, 2 wind charges, a breeze rod and a trident with Loyalty**. It hits as hard as a trident.
-In an anvil, a single **end rod** repairs it completely, and a block of iron repairs a quarter.
+**End rods** repair it in an anvil, an eighth of its durability each.
 
 - **Right-click throws it.** It flies head first, hits up to 3 mobs, one after the other, and then comes back to your hand by itself.
   After that it rests for a second. Each throw makes you a little hungry, like sprinting does.
@@ -199,7 +199,7 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 - Liquid Aether is harder to make: a totem of undying with a breeze, blaze, wave and graze rod around it, and a potion of Healing or Regeneration in each corner. It no longer needs diamonds or nether wart.
 - Wave balls no longer fly through three enemies. They burst at the first one, or on the ground, into jets and drops of water. These fly 8 blocks far in every direction, in the air and under water, and take 2 hearts from everyone they reach, even from whoever threw it.
 - Carrying villagers in buckets is a small mod of its own now: Villagers and Buckets, by the same author. Install it as well to go on picking villagers up. If a villager still sits in one of your buckets, right-click the ground to put it down as before.
-- A single end rod repairs Thor's Hammer completely in an anvil. A block of iron still repairs a quarter.
+- End rods repair Thor's Hammer in an anvil now, an eighth of its durability each, instead of blocks of iron.
 - Fixed: a click on Liquid Aether in the recipe book could put a water bottle or another wrong potion into the crafting table.
 
 ## Changelog for 1.7.1
