@@ -195,7 +195,7 @@ public class MushroomTest {
 	}
 
 	/** Under a ceiling there is only a fungus that fits, and nothing of it above. */
-	@GameTest
+	@GameTest(environment = QualityOfLifeTests.ALONE)
 	public void giantFungiStayBelowTheCeiling(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		BlockPos corner = helper.absolutePos(BlockPos.ZERO).above(120);
@@ -218,7 +218,7 @@ public class MushroomTest {
 	}
 
 	/** Paths and soul sand are lower than the nylium that takes their place. */
-	@GameTest
+	@GameTest(environment = QualityOfLifeTests.ALONE)
 	public void nobodySinksIntoTheGround(GameTestHelper helper) {
 		int raised = 0;
 

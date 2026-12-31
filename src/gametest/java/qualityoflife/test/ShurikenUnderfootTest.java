@@ -174,6 +174,9 @@ public class ShurikenUnderfootTest {
 			player.setShiftKeyDown(i == 2);
 			player.setPos(helper.absoluteVec(SPOT.add(i >= 2 ? 0.9 : 0.0, 0.0, 0.0)));
 			helper.setBlock(BlockPos.containing(SPOT.add(0.9, 0.0, 0.0)), i == 3 ? Blocks.LADDER : Blocks.AIR);
+			// The game remembers which block someone is in until they get to another one.
+			player.setPos(helper.absoluteVec(SPOT.add(-1.0, 0.0, 0.0)));
+			player.setPos(helper.absoluteVec(SPOT.add(i >= 2 ? 0.9 : 0.0, 0.0, 0.0)));
 			player.setOnGround(i != 3);
 			player.setKnownMovement(new Vec3(i == 1 ? 0.0 : 0.1, 0.0, 0.0));
 			shuriken.playerTouch(player);
@@ -183,6 +186,8 @@ public class ShurikenUnderfootTest {
 		}
 
 		helper.setBlock(BlockPos.containing(SPOT.add(0.9, 0.0, 0.0)), Blocks.AIR);
+		player.setPos(helper.absoluteVec(SPOT.add(-1.0, 0.0, 0.0)));
+		player.setPos(helper.absoluteVec(SPOT.add(0.9, 0.0, 0.0)));
 		// Beside it nothing happens to those who walk.
 		player.setGameMode(GameType.SURVIVAL);
 		ObsidianShuriken shuriken = lying(helper, player);
@@ -210,6 +215,14 @@ public class ShurikenUnderfootTest {
 		player.setPos(helper.absoluteVec(SPOT));
 		ObsidianShuriken above = lying(helper, player, new Vec3(4.3, 3.0, 3.5), new Vec3(0.0, -1.0, 0.0));
 		helper.assertTrue(step(above, player, 0.1) == 0.0F && above.isRemoved(), "They can't take it from a ledge");
+		// Nor can they reach a higher one without jumping.
+		helper.setBlock(new BlockPos(4, 2, 3), Blocks.STONE);
+		helper.setBlock(new BlockPos(4, 3, 3), Blocks.STONE);
+		ObsidianShuriken high = lying(helper, player, new Vec3(4.3, 5.0, 3.5), new Vec3(0.0, -1.0, 0.0));
+		player.setPos(helper.absoluteVec(SPOT.add(0.0, 1.0, 0.0)));
+		player.setOnGround(false);
+		high.playerTouch(player);
+		helper.assertTrue(high.isRemoved() && player.getHealth() == player.getMaxHealth(), "They can't take it from a high ledge");
 		player.discard();
 		helper.succeed();
 	}

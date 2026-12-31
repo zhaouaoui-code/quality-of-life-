@@ -210,16 +210,13 @@ public class ObsidianShuriken extends AbstractArrow {
 
 	/** Whether they get to it on foot. Whoever jumps past it gets it after landing on it, and whoever goes up stairs after the next step. */
 	private boolean hasToStepOnIt(Player player) {
-		if (player.isSteppingCarefully() || player.getAbilities().invulnerable || player.isPassenger()) {
+		// On a ledge that is too high for that, they just take it.
+		if (player.isSteppingCarefully() || player.getAbilities().invulnerable || player.isPassenger()
+				|| getY() - player.getY() >= player.maxUpStep() + STEP_MARGIN) {
 			return false;
 		}
 
-		if (!player.onGround()) {
-			return !player.isInWater() && !player.onClimbable() && !player.isFallFlying();
-		}
-
-		// On a ledge that is too high for that, they just take it.
-		return getY() - player.getY() < player.maxUpStep() + STEP_MARGIN;
+		return player.onGround() || !player.isInWater() && !player.onClimbable() && !player.isFallFlying();
 	}
 
 	private boolean isTouchedByFeetOf(LivingEntity entity) {

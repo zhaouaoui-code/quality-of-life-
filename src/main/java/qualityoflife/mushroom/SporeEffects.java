@@ -189,7 +189,7 @@ public final class SporeEffects {
 			return fungus.place(level, level.getChunkSource().getGenerator(), random, pos);
 		});
 
-		if (plan == null || !isWhole(plan, pos)) {
+		if (plan == null || !isWhole(level, plan, pos)) {
 			return false;
 		}
 
@@ -197,11 +197,11 @@ public final class SporeEffects {
 		return true;
 	}
 
-	/** The game lets a giant fungus go on above a ceiling, so this looks for a stem without a gap up to its top. */
-	private static boolean isWhole(List<GrowingPlant.Growth> plan, BlockPos foot) {
+	/** The game lets a giant fungus go on above a ceiling or roof, so this looks for a stem without a gap, and for the middle of the hat on top of it. */
+	private static boolean isWhole(ServerLevel level, List<GrowingPlant.Growth> plan, BlockPos foot) {
 		int top = plan.stream().mapToInt(growth -> growth.pos().getY()).max().orElse(foot.getY());
 		long stems = plan.stream().filter(growth -> growth.after().is(Blocks.CRIMSON_STEM) && growth.pos().getX() == foot.getX() && growth.pos().getZ() == foot.getZ()).count();
-		return stems >= top - foot.getY();
+		return stems >= top - foot.getY() && level.getBlockState(foot.atY(top)).canBeReplaced();
 	}
 
 	/** Most of them need ground from the Nether, so it changes where they could not grow otherwise. */
