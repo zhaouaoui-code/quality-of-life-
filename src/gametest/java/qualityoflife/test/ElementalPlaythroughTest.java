@@ -1,6 +1,7 @@
 package qualityoflife.test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,6 +32,8 @@ import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biomes;
@@ -244,9 +247,17 @@ public class ElementalPlaythroughTest extends Playthrough {
 		craft("crafting-graze-ball", Elementals.GRAZE_BALL, 4, none, none, none, none, Elementals.GRAZE_ROD);
 		craft("crafting-wave-ball", Elementals.WAVE_BALL, 4, none, none, none, none, Elementals.WAVE_ROD);
 		craft("crafting-sea-stone", Metallurgy.SEA_STONE, 1, none, Items.TRIDENT, none, Items.SPONGE, Items.HEART_OF_THE_SEA, Items.GLOW_INK_SAC, none, Elementals.WAVE_ROD);
+		craft("crafting-liquid-aether", Metallurgy.LIQUID_AETHER, 1, List.of(
+				PotionContents.createItemStack(Items.POTION, Potions.HEALING), new ItemStack(Items.BREEZE_ROD), PotionContents.createItemStack(Items.POTION, Potions.REGENERATION),
+				new ItemStack(Items.BLAZE_ROD), new ItemStack(Items.TOTEM_OF_UNDYING), new ItemStack(Elementals.WAVE_ROD),
+				PotionContents.createItemStack(Items.POTION, Potions.REGENERATION), new ItemStack(Elementals.GRAZE_ROD), PotionContents.createItemStack(Items.POTION, Potions.HEALING)));
 	}
 
 	private void craft(String name, Item result, int amount, Item... ingredients) {
+		craft(name, result, amount, Arrays.stream(ingredients).map(item -> item == Items.AIR ? ItemStack.EMPTY : new ItemStack(item)).toList());
+	}
+
+	private void craft(String name, Item result, int amount, List<ItemStack> ingredients) {
 		arena(Blocks.GRASS_BLOCK);
 		command("setblock 0 " + FLOOR + " 2 crafting_table");
 		stand(0.5, 0.0, 0.5, 0.0F, 30.0F, ItemStack.EMPTY);
@@ -254,8 +265,8 @@ public class ElementalPlaythroughTest extends Playthrough {
 		context.waitTicks(8);
 		check(onServer(level -> player().containerMenu instanceof CraftingMenu), "The table did not open");
 		server(level -> {
-			for (int i = 0; i < ingredients.length; i++) {
-				player().containerMenu.getSlot(i + 1).set(ingredients[i] == Items.AIR ? ItemStack.EMPTY : new ItemStack(ingredients[i]));
+			for (int i = 0; i < ingredients.size(); i++) {
+				player().containerMenu.getSlot(i + 1).set(ingredients.get(i));
 			}
 		});
 		context.waitTicks(5);

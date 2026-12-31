@@ -176,8 +176,8 @@ faster underwater for a minute.
 
 ### Liquid Aether
 
-Surround a totem of undying with **2 diamonds, 2 nether wart and 2 Instant Health potions**
-(normal, splash or lingering, in any mix) to make Liquid Aether.
+Surround a totem of undying with **a breeze rod above, a blaze rod and a wave rod left and right, and a graze rod below**,
+and put a **potion of Healing or Regeneration** in each corner (normal, splash or lingering, in any mix) to make Liquid Aether.
 Combine it with a metal or gem, then craft the result with armor of the same material. An aether
 chestplate, or any two other aether pieces, gives you 2.5 extra hearts.
 
@@ -193,6 +193,7 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 ## Changelog for 1.7.2
 
 - A strike of lightning gives Thor's Hammer 3 charges instead of 2, and so does a Tesla Coil. It can hold 3 now.
+- Liquid Aether is harder to make: a totem of undying with a breeze, blaze, wave and graze rod around it, and a potion of Healing or Regeneration in each corner. It no longer needs diamonds or nether wart.
 
 ## Changelog for 1.7.1
 

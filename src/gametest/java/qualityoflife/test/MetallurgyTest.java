@@ -1,5 +1,7 @@
 package qualityoflife.test;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -47,6 +49,9 @@ import qualityoflife.metallurgy.AlloyLook;
 import qualityoflife.metallurgy.Metallurgy;
 
 public class MetallurgyTest {
+	/** What belongs around the totem: above, left, right and below. */
+	private static final List<Item> AETHER_RODS = List.of(Items.BREEZE_ROD, Items.BLAZE_ROD, Elementals.WAVE_ROD, Elementals.GRAZE_ROD);
+
 	@GameTest
 	public void craftsSpeedMaterials(GameTestHelper helper) {
 		Map.of(
@@ -92,36 +97,52 @@ public class MetallurgyTest {
 		helper.succeed();
 	}
 
+	/** A totem, one of each rod, and four potions that heal, in any mix. */
 	@GameTest
 	public void craftsLiquidAetherFromAnyHealingPotions(GameTestHelper helper) {
 		List<ItemStack> healing = Stream.of(Items.POTION, Items.SPLASH_POTION, Items.LINGERING_POTION)
-				.flatMap(bottle -> Stream.of(Potions.HEALING, Potions.STRONG_HEALING)
+				.flatMap(bottle -> Stream.of(Potions.HEALING, Potions.STRONG_HEALING, Potions.REGENERATION, Potions.LONG_REGENERATION, Potions.STRONG_REGENERATION)
 						.map(potion -> PotionContents.createItemStack(bottle, potion)))
 				.toList();
 
-		for (ItemStack first : healing) {
-			for (ItemStack second : healing) {
-				helper.assertTrue(craftAether(helper, first, second).is(Metallurgy.LIQUID_AETHER),
-						"Should craft from " + first.getHoverName().getString() + " and " + second.getHoverName().getString());
+		for (int i = 0; i < healing.size(); i++) {
+			List<ItemStack> potions = List.of(healing.get(i), healing.get((i + 1) % healing.size()), healing.get((i + 4) % healing.size()), healing.get((i + 8) % healing.size()));
+			ItemStack made = craftAether(helper, potions, AETHER_RODS);
+			helper.assertTrue(made.is(Metallurgy.LIQUID_AETHER) && made.getCount() == 1, "Should craft from " + potions + ", but gave " + made);
+			helper.assertTrue(craftAether(helper, Collections.nCopies(4, healing.get(i)), AETHER_RODS).is(Metallurgy.LIQUID_AETHER), "Should craft from four " + healing.get(i));
+		}
+
+		List<Item> mirrored = List.of(Items.BREEZE_ROD, Elementals.WAVE_ROD, Items.BLAZE_ROD, Elementals.GRAZE_ROD);
+		List<ItemStack> potions = Collections.nCopies(4, healing.getFirst());
+		helper.assertTrue(craftAether(helper, potions, mirrored).is(Metallurgy.LIQUID_AETHER), "Left and right should not matter");
+
+		for (int i = 0; i < 4; i++) {
+			for (ItemStack wrong : List.of(ItemStack.EMPTY, PotionContents.createItemStack(Items.POTION, Potions.WATER), PotionContents.createItemStack(Items.POTION, Potions.POISON))) {
+				List<ItemStack> three = new ArrayList<>(potions);
+				three.set(i, wrong);
+				helper.assertTrue(craftAether(helper, three, AETHER_RODS).isEmpty(), "Three potions and " + wrong + " should not be enough");
+			}
+
+			for (Item wrong : List.of(Items.AIR, Items.STICK, AETHER_RODS.get((i + 1) % 4))) {
+				List<Item> three = new ArrayList<>(AETHER_RODS);
+				three.set(i, wrong);
+				helper.assertTrue(craftAether(helper, potions, three).isEmpty(), "Three rods and " + wrong + " should not be enough");
 			}
 		}
 
-		ItemStack water = PotionContents.createItemStack(Items.POTION, Potions.WATER);
-		helper.assertTrue(craftAether(helper, healing.getFirst(), water).isEmpty(), "Water bottles should not work");
-		helper.assertTrue(craftAether(helper, healing.getFirst(), healing.getFirst(), ItemStack.EMPTY).isEmpty(), "Nether wart should be required");
+		ItemStack diamond = new ItemStack(Items.DIAMOND);
+		ItemStack wart = new ItemStack(Items.NETHER_WART);
+		helper.assertTrue(craft(helper, CraftingInput.of(3, 3, List.of(ItemStack.EMPTY, healing.getFirst(), ItemStack.EMPTY,
+				diamond, new ItemStack(Items.TOTEM_OF_UNDYING), diamond, wart, healing.getFirst(), wart))).isEmpty(), "The old recipe should be gone");
 		helper.succeed();
 	}
 
-	private static ItemStack craftAether(GameTestHelper helper, ItemStack top, ItemStack bottom) {
-		return craftAether(helper, top, bottom, new ItemStack(Items.NETHER_WART));
-	}
-
-	private static ItemStack craftAether(GameTestHelper helper, ItemStack top, ItemStack bottom, ItemStack wart) {
-		ItemStack diamond = new ItemStack(Items.DIAMOND);
+	private static ItemStack craftAether(GameTestHelper helper, List<ItemStack> potions, List<Item> rods) {
+		List<ItemStack> sides = rods.stream().map(rod -> rod == Items.AIR ? ItemStack.EMPTY : new ItemStack(rod)).toList();
 		return craft(helper, CraftingInput.of(3, 3, List.of(
-				ItemStack.EMPTY, top, ItemStack.EMPTY,
-				diamond, new ItemStack(Items.TOTEM_OF_UNDYING), diamond,
-				wart, bottom, wart)));
+				potions.get(0), sides.get(0), potions.get(1),
+				sides.get(1), new ItemStack(Items.TOTEM_OF_UNDYING), sides.get(2),
+				potions.get(2), sides.get(3), potions.get(3))));
 	}
 
 	@GameTest

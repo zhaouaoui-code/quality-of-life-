@@ -2,10 +2,7 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "D": "minecraft:diamond",
-    "T": "minecraft:totem_of_undying",
-    "W": "minecraft:nether_wart",
-    "H": {
+    "P": {
       "fabric:type": "fabric:any",
       "ingredients": [
         {
@@ -33,14 +30,58 @@
               "potion": "minecraft:strong_healing"
             }
           }
+        },
+        {
+          "fabric:type": "fabric:components",
+          "base": [
+            "minecraft:potion",
+            "minecraft:splash_potion",
+            "minecraft:lingering_potion"
+          ],
+          "components": {
+            "minecraft:potion_contents": {
+              "potion": "minecraft:regeneration"
+            }
+          }
+        },
+        {
+          "fabric:type": "fabric:components",
+          "base": [
+            "minecraft:potion",
+            "minecraft:splash_potion",
+            "minecraft:lingering_potion"
+          ],
+          "components": {
+            "minecraft:potion_contents": {
+              "potion": "minecraft:long_regeneration"
+            }
+          }
+        },
+        {
+          "fabric:type": "fabric:components",
+          "base": [
+            "minecraft:potion",
+            "minecraft:splash_potion",
+            "minecraft:lingering_potion"
+          ],
+          "components": {
+            "minecraft:potion_contents": {
+              "potion": "minecraft:strong_regeneration"
+            }
+          }
         }
       ]
-    }
+    },
+    "T": "minecraft:totem_of_undying",
+    "R": "minecraft:breeze_rod",
+    "B": "minecraft:blaze_rod",
+    "W": "quality_of_life:wave_rod",
+    "G": "quality_of_life:graze_rod"
   },
   "pattern": [
-    " H ",
-    "DTD",
-    "WHW"
+    "PRP",
+    "BTW",
+    "PGP"
   ],
   "result": {
     "id": "quality_of_life:liquid_aether"

@@ -59,9 +59,9 @@ Speed: 50% more speed for walking and swimming underwater, only while the sea ar
 
 ### Liquid Aether
 
-1. Surround a **totem of undying** with 2 diamonds (left and right), 2 **Instant Health** potions
-   (above and below) and 2 nether wart (bottom corners) to make Liquid Aether.
-   Normal, splash and lingering potions of either level all work, in any mix.
+1. Surround a **totem of undying** with one of each rod: a breeze rod above, a blaze rod and a wave rod
+   left and right, and a graze rod below. Put a potion of **Healing** or **Regeneration** in each corner.
+   Normal, splash and lingering potions of every level and length all work, in any mix. That makes one Liquid Aether.
 2. Craft Liquid Aether with a copper, iron, gold or netherite ingot, or a diamond, for the aether
    version of it.
 3. Craft that with an armor piece of the same material. A turtle shell uses the aether iron
