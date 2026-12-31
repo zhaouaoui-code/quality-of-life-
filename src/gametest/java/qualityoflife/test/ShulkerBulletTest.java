@@ -515,7 +515,7 @@ public class ShulkerBulletTest {
 	}
 
 	/** Those of shulkers are gone at once in peaceful worlds. */
-	@GameTest(environment = QualityOfLifeTests.ALONE, maxTicks = 100)
+	@GameTest(environment = QualityOfLifeTests.PEACEFUL, maxTicks = 100)
 	public void bulletsWorkInPeacefulWorlds(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		Difficulty before = level.getDifficulty();

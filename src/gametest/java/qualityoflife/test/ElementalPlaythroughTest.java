@@ -25,6 +25,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.player.ChatVisiblity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.ContainerInput;
@@ -76,6 +77,8 @@ public class ElementalPlaythroughTest extends Playthrough {
 		}).create()) {
 			this.world = singleplayer;
 			context.getInput().resizeWindow(1280, 720);
+			// Or the answers to all the commands would cover the pictures.
+			context.runOnClient(client -> client.options.chatVisibility().set(ChatVisiblity.HIDDEN));
 			context.waitTicks(5);
 
 			if (part == null || part.equals("elementals")) {
