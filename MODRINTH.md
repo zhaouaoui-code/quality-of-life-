@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Name | Armors, Mushrooms, and Conveniences |
-| Summary | Mushroom huts with a boss, grazes and waves, homing shulker bullets, Thor's Hammer, lightning power, ore gremlins, mushroom creatures, walking saplings that turn into giant trees, obsidian shuriken, dynamite and fire TNT, and armor alloys. |
+| Summary | Mushroom huts with a boss, grazes and waves, homing shulker bullets, Thor's Hammer, lightning power, ore gremlins, mushroom creatures, walking saplings that turn into giant trees, obsidian shuriken, dynamite, fire TNT, smoke bombs, and armor alloys. |
 | Project type | Mod |
 | Loader | Fabric |
 | Game version | 26.3 |
@@ -11,8 +11,8 @@
 | Categories | Equipment, Mobs, Adventure |
 | License | MIT |
 | Icon | `src/main/resources/assets/quality_of_life/icon.png` |
-| Version | 1.8.0, release |
-| File | `build/libs/armors-mushrooms-and-conveniences-1.8.0.jar` (not the `-sources` jar) |
+| Version | 1.9.0, release |
+| File | `build/libs/armors-mushrooms-and-conveniences-1.9.0.jar` (not the `-sources` jar) |
 | Dependencies | Fabric API (required) |
 
 ## Description
@@ -128,6 +128,15 @@ Cave spiders don't poison you any more. Their bite just hurts a little more.
 - Craft 1 of them into **4 sticks of Fire Dynamite** or **Soul Fire Dynamite**, which leave smaller patches.
 - Careful: the fire spreads to wood and leaves, and burns items that lie in it. The soul fire hurts more, but does not spread and goes out by itself.
 
+### Smoke and Nausea
+
+- Craft 1 basalt into 4 **Basalt Dust**, and 1 sulfur block into 4 **Sulfur Powder**.
+- **Smoke TNT** (1 TNT with 4 basalt dust around it) explodes and leaves thick smoke behind for 20 seconds. You only see about 3 blocks far in it. Mobs lose sight of you too, but bosses don't.
+- **Nausea TNT** (1 TNT with 4 sulfur powder around it) leaves yellow fumes behind that make everyone in them dizzy, also you.
+- Craft 1 of them into **4 sticks of Smoke Dynamite** or **Nausea Dynamite**.
+- **Smoke Bombs** and **Nausea Bombs** (1 of the powder, 1 gunpowder and 1 sand) only make the cloud. They don't explode, break nothing and hurt nobody.
+- Clouds fill rooms and get around corners, but not through walls.
+
 ### Lightning power
 
 Catch lightning with a lightning rod and lead it through your base.
@@ -207,6 +216,13 @@ every armor trim works on it. Chainmail
 and leather cannot take alloys.
 
 Requires Fabric API. In multiplayer, the server and every player need the mod.
+
+## Changelog for 1.9.0
+
+- New: basalt dust and sulfur powder, 4 from 1 basalt or 1 sulfur block.
+- New: Smoke TNT, crafted from TNT with 4 basalt dust around it, and 4 sticks of Smoke Dynamite from 1 of these. They explode and leave a cloud of smoke that nobody can see through. Mobs lose sight of you in it too, but bosses don't.
+- New: Nausea TNT, crafted from TNT with 4 sulfur powder around it, and 4 sticks of Nausea Dynamite from 1 of these. Whoever stands in their yellow fumes gets dizzy.
+- New: Smoke Bombs and Nausea Bombs, crafted from 1 basalt dust or sulfur powder, 1 gunpowder and 1 sand. They only leave the cloud, and break nothing.
 
 ## Changelog for 1.8.0
 

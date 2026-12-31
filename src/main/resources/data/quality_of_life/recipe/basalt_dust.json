@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:basalt"
+  ],
+  "result": {
+    "count": 4,
+    "id": "quality_of_life:basalt_dust"
+  }
+}

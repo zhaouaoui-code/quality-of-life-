@@ -7,7 +7,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import qualityoflife.dynamite.FireTntBlock;
+import qualityoflife.dynamite.FilledTntBlock;
 
 @Mixin(PrimedTnt.class)
 abstract class PrimedTntMixin {
@@ -15,11 +15,11 @@ abstract class PrimedTntMixin {
 	@Inject(method = "explode", at = @At(value = "INVOKE", shift = At.Shift.AFTER,
 			target = "Lnet/minecraft/world/level/Level;explode(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/damagesource/DamageSource;"
 					+ "Lnet/minecraft/world/level/ExplosionDamageCalculator;DDDFZLnet/minecraft/world/level/Level$ExplosionInteraction;)V"))
-	private void qualityOfLife$leaveFire(CallbackInfo info) {
+	private void qualityOfLife$spillFilling(CallbackInfo info) {
 		PrimedTnt tnt = (PrimedTnt) (Object) this;
 
 		if (tnt.level() instanceof ServerLevel level) {
-			FireTntBlock.scatterFlames(level, tnt);
+			FilledTntBlock.spill(level, tnt);
 		}
 	}
 }

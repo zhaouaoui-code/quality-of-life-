@@ -34,13 +34,13 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 import qualityoflife.dynamite.Dynamite;
-import qualityoflife.dynamite.FireTntBlock;
+import qualityoflife.dynamite.FilledTntBlock;
 import qualityoflife.dynamite.ThrownDynamite;
 
 /** TNT and dynamite that leave patches of fire or soul fire behind. */
 public class FireTntTest {
 	private static final BlockPos PLACE = new BlockPos(3, 1, 3);
-	private static final Map<FireTntBlock, Block> FIRES = Map.of(Dynamite.FIRE_TNT, Blocks.FIRE, Dynamite.SOUL_FIRE_TNT, Dynamite.FADING_SOUL_FIRE);
+	private static final Map<FilledTntBlock, Block> FIRES = Map.of(Dynamite.FIRE_TNT, Blocks.FIRE, Dynamite.SOUL_FIRE_TNT, Dynamite.FADING_SOUL_FIRE);
 
 	/** A closed room, or the blast would reach the other tests. Not of obsidian, because the fire would make it a portal to the Nether. */
 	private static void room(GameTestHelper helper) {
@@ -77,7 +77,7 @@ public class FireTntTest {
 		Item tnt = Items.TNT;
 		Item powder = Items.GUNPOWDER;
 
-		for (FireTntBlock kind : FIRES.keySet()) {
+		for (FilledTntBlock kind : FIRES.keySet()) {
 			boolean soul = kind == Dynamite.SOUL_FIRE_TNT;
 			Item four = soul ? Items.SOUL_SAND : Items.BLAZE_POWDER;
 			// One is made from the other.
@@ -101,7 +101,7 @@ public class FireTntTest {
 	public void leavesPatchesOfFire(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 
-		for (FireTntBlock kind : FIRES.keySet()) {
+		for (FilledTntBlock kind : FIRES.keySet()) {
 			List<Integer> patches = new ArrayList<>();
 			int burning = 0;
 
@@ -204,7 +204,7 @@ public class FireTntTest {
 		player.setGameMode(GameType.SURVIVAL);
 		player.snapTo(helper.absoluteVec(new Vec3(1.5, 1.0, 1.5)));
 
-		for (FireTntBlock kind : FIRES.keySet()) {
+		for (FilledTntBlock kind : FIRES.keySet()) {
 			room(helper);
 			helper.setBlock(PLACE, kind);
 			helper.setBlock(PLACE.east(), Blocks.REDSTONE_BLOCK);
@@ -273,7 +273,7 @@ public class FireTntTest {
 	public void dropsWhenMined(GameTestHelper helper) {
 		room(helper);
 
-		for (FireTntBlock kind : FIRES.keySet()) {
+		for (FilledTntBlock kind : FIRES.keySet()) {
 			helper.setBlock(PLACE, kind);
 			helper.getLevel().destroyBlock(helper.absolutePos(PLACE), true);
 			List<ItemEntity> items = all(helper, ItemEntity.class);

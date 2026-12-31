@@ -1,6 +1,8 @@
 {
   "values": [
     "quality_of_life:fire_tnt",
-    "quality_of_life:soul_fire_tnt"
+    "quality_of_life:soul_fire_tnt",
+    "quality_of_life:smoke_tnt",
+    "quality_of_life:nausea_tnt"
   ]
 }

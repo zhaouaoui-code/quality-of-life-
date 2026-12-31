@@ -8,6 +8,7 @@ import net.minecraft.world.item.ItemStack;
 import qualityoflife.client.lightning.LightningClient;
 import qualityoflife.client.shroom.ShroomClient;
 import qualityoflife.dynamite.Dynamite;
+import qualityoflife.dynamite.ThrownGasBomb;
 import qualityoflife.elemental.Elementals;
 import qualityoflife.elemental.GrazeBall;
 import qualityoflife.gremlin.Gremlins;
@@ -24,6 +25,8 @@ public final class QualityOfLifeClient implements ClientModInitializer {
 		Mushrooms.MUSHLINGS.values().forEach(type ->
 				EntityRenderers.register(type, MushlingRenderer::new));
 		EntityRenderers.register(Dynamite.THROWN_DYNAMITE, ThrownDynamiteRenderer::new);
+		EntityRenderers.register(Dynamite.THROWN_GAS_BOMB, context -> new BallRenderer<>(context, ThrownGasBomb::getItem));
+		GasClouds.initialize();
 		EntityRenderers.register(Obsidian.THROWN_SHURIKEN, ObsidianShurikenRenderer::new);
 		Gremlins.TYPES.forEach((type, entity) -> {
 			ModelLayerRegistry.registerModelLayer(GremlinModel.layer(type), () -> GremlinModel.createLayer(type));

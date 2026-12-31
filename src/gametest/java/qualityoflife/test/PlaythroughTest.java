@@ -54,6 +54,7 @@ import net.minecraft.world.entity.decoration.LeashFenceKnotEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.monster.hoglin.Hoglin;
+import net.minecraft.world.entity.monster.skeleton.Skeleton;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.arrow.Arrow;
@@ -89,8 +90,10 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import qualityoflife.dynamite.Dynamite;
-import qualityoflife.dynamite.FireTntBlock;
+import qualityoflife.dynamite.FilledTntBlock;
+import qualityoflife.dynamite.GasCloud;
 import qualityoflife.dynamite.ThrownDynamite;
+import qualityoflife.dynamite.ThrownGasBomb;
 import qualityoflife.metallurgy.Metallurgy;
 import qualityoflife.mushroom.MushroomType;
 import qualityoflife.mushroom.Mushling;
@@ -332,6 +335,19 @@ public class PlaythroughTest implements FabricClientGameTest {
 		step("soul fire tnt", () -> filmFireTnt("soul-fire-tnt-dynamite", Dynamite.SOUL_FIRE_TNT, Dynamite.FADING_SOUL_FIRE));
 		step("fire dynamite", () -> throwFireDynamite("fire-dynamite", Dynamite.FIRE_DYNAMITE, Blocks.FIRE));
 		step("soul fire dynamite", () -> throwFireDynamite("soul-fire-dynamite", Dynamite.SOUL_FIRE_DYNAMITE, Dynamite.FADING_SOUL_FIRE));
+		step("making smoke and nausea bombs", this::craftGas);
+		step("all kinds of smoke and nausea", this::photographGas);
+		step("smoke and nausea from close up", this::filmGasCloseUp);
+		step("smoke tnt", () -> filmGasTnt("smoke-tnt", Dynamite.SMOKE_TNT));
+		step("nausea tnt", () -> filmGasTnt("nausea-tnt", Dynamite.NAUSEA_TNT));
+		step("smoke dynamite", () -> throwGas("smoke-dynamite", Dynamite.SMOKE_DYNAMITE, true));
+		step("nausea dynamite", () -> throwGas("nausea-dynamite", Dynamite.NAUSEA_DYNAMITE, true));
+		step("smoke bomb", () -> throwGas("smoke-bomb", Dynamite.SMOKE_BOMB, false));
+		step("nausea bomb", () -> throwGas("nausea-bomb", Dynamite.NAUSEA_BOMB, false));
+		step("inside the smoke", this::standInSmoke);
+		step("inside the fumes", this::standInFumes);
+		step("smoke in a house", this::fillHouse);
+		step("smoke hides you", this::hideFromSkeleton);
 	}
 
 	private void step(String name, Step step) {
@@ -2686,7 +2702,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 	}
 
 	/** Lit with flint and steel, then filmed from some distance at dusk. */
-	private void filmFireTnt(String name, FireTntBlock kind, Block fire) {
+	private void filmFireTnt(String name, FilledTntBlock kind, Block fire) {
 		deepArena(Blocks.GRASS_BLOCK);
 		command("time set 12800");
 		placePlayer(0.5, 1.0, 0.0F, 25.0F);
@@ -2733,6 +2749,257 @@ public class PlaythroughTest implements FabricClientGameTest {
 		film(name + "-in-slow-motion", 22, 4);
 		context.getInput().pressKey(InputConstants.KEY_F1);
 		command("time set noon");
+	}
+
+	// Smoke and nausea
+
+	private void craftGas() {
+		Item none = Items.AIR;
+
+		for (boolean smoke : new boolean[] {true, false}) {
+			String name = smoke ? "smoke" : "nausea";
+			Item dust = smoke ? Dynamite.BASALT_DUST : Dynamite.SULFUR_POWDER;
+			Item tnt = (smoke ? Dynamite.SMOKE_TNT : Dynamite.NAUSEA_TNT).asItem();
+			craft("crafting-" + BuiltInRegistries.ITEM.getKey(dust).getPath(), dust, 4, none, none, none, none, smoke ? Items.BASALT : Items.SULFUR);
+			craft("crafting-" + name + "-tnt", tnt, 1, none, dust, none, dust, Items.TNT, dust, none, dust);
+			craft("crafting-" + name + "-dynamite", smoke ? Dynamite.SMOKE_DYNAMITE : Dynamite.NAUSEA_DYNAMITE, 4, none, none, none, none, tnt);
+			craft("crafting-" + name + "-bomb", smoke ? Dynamite.SMOKE_BOMB : Dynamite.NAUSEA_BOMB, 1, none, none, none, dust, Items.GUNPOWDER, Items.SAND);
+		}
+	}
+
+	private void photographGas() {
+		arena(Blocks.GRASS_BLOCK);
+		placePlayer(0.5, 0.0, 0.0F, 12.0F);
+		command("setblock 2 " + FLOOR + " 4 tnt");
+		command("setblock 0 " + FLOOR + " 4 quality_of_life:smoke_tnt");
+		command("setblock -2 " + FLOOR + " 4 quality_of_life:nausea_tnt");
+		photograph("smoke-and-nausea-tnt");
+
+		for (Item kind : List.of(Dynamite.SMOKE_BOMB, Dynamite.NAUSEA_BOMB, Dynamite.SMOKE_DYNAMITE, Dynamite.NAUSEA_DYNAMITE, Dynamite.BASALT_DUST, Dynamite.SULFUR_POWDER)) {
+			hold(new ItemStack(kind, 16));
+			context.waitTicks(20);
+			photographWithHud("holding-" + BuiltInRegistries.ITEM.getKey(kind).getPath());
+		}
+
+		openChest("smoke-and-nausea-items", "Smoke and Nausea", List.of(new ItemStack(Items.BASALT), new ItemStack(Dynamite.BASALT_DUST, 4), new ItemStack(Dynamite.SMOKE_TNT),
+				new ItemStack(Dynamite.SMOKE_DYNAMITE, 4), new ItemStack(Dynamite.SMOKE_BOMB), new ItemStack(Items.SULFUR), new ItemStack(Dynamite.SULFUR_POWDER, 4),
+				new ItemStack(Dynamite.NAUSEA_TNT), new ItemStack(Dynamite.NAUSEA_DYNAMITE, 4), new ItemStack(Dynamite.NAUSEA_BOMB)));
+	}
+
+	private ThrownGasBomb launchBomb(ServerLevel level, Item kind, Vec3 from, Vec3 way, float speed) {
+		ThrownGasBomb bomb = new ThrownGasBomb(level, player(), new ItemStack(kind));
+		bomb.setPos(from);
+		bomb.shoot(way.x, way.y, way.z, speed, 0.0F);
+		level.addFreshEntity(bomb);
+		return bomb;
+	}
+
+	/** What creeps up the blocks, and then the sticks and the bombs in the air in slow motion. */
+	private void filmGasCloseUp() {
+		deepArena(Blocks.GRASS_BLOCK);
+		command("setblock 1 " + FLOOR + " 4 quality_of_life:smoke_tnt");
+		command("setblock -1 " + FLOOR + " 4 quality_of_life:nausea_tnt");
+		fly(0.5, FLOOR + 0.3, 1.2, 14.0F);
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		context.waitTicks(20);
+		film("smoke-and-nausea-tnt-close-up-dynamite", 64, 1);
+		deepArena(Blocks.GRASS_BLOCK);
+		fly(0.5, FLOOR + 0.8, 0.2, 0.0F);
+		server(level -> {
+			Vec3 up = new Vec3(0.0, 1.0, 0.0);
+			launch(level, new ItemStack(Dynamite.SMOKE_DYNAMITE), new Vec3(2.7, FLOOR + 0.6, 3.6), up, 0.5F);
+			launchBomb(level, Dynamite.SMOKE_BOMB, new Vec3(1.2, FLOOR + 0.6, 3.6), up, 0.5F);
+			launchBomb(level, Dynamite.NAUSEA_BOMB, new Vec3(-0.2, FLOOR + 0.6, 3.6), up, 0.5F);
+			launch(level, new ItemStack(Dynamite.NAUSEA_DYNAMITE), new Vec3(-1.7, FLOOR + 0.6, 3.6), up, 0.5F);
+		});
+		film("smoke-and-nausea-flying-dynamite", 20, 4);
+		context.getInput().pressKey(InputConstants.KEY_F1);
+	}
+
+	private int filled() {
+		return onServer(level -> all(level, GasCloud.class).stream().mapToInt(cloud -> cloud.filled().size()).sum());
+	}
+
+	/** Lit with flint and steel and filmed from some distance, until it is gone by itself. */
+	private void filmGasTnt(String name, FilledTntBlock kind) {
+		deepArena(Blocks.GRASS_BLOCK);
+		command("fill 3 " + FLOOR + " 5 5 " + (FLOOR + 3) + " 5 oak_planks");
+		placePlayer(0.5, 1.0, 0.0F, 25.0F);
+		command("setblock 0 " + FLOOR + " 3 " + BuiltInRegistries.BLOCK.getKey(kind));
+		hold(new ItemStack(Items.FLINT_AND_STEEL));
+		context.getInput().lookAt(new BlockPos(0, FLOOR, 3));
+		context.waitTicks(2);
+		use();
+		check(onServer(level -> all(level, PrimedTnt.class).size() == 1 && all(level, PrimedTnt.class).getFirst().getBlockState().is(kind)), "It was not lit");
+		fly(0.5, FLOOR + 4.0, -11.0, 18.0F);
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		server(level -> all(level, PrimedTnt.class).getFirst().setFuse(20));
+		film(name + "-dynamite", 90, 1);
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		int filled = filled();
+		System.out.println("PLAYTHROUGH measured: " + name + " fills " + filled + " blocks, and shows " + context.computeOnClient(client -> client.particleEngine.countParticles()) + " particles");
+		check(filled > 400 && filled < 1500, "It fills " + filled + " blocks");
+		photograph(name + "-cloud");
+		context.waitTicks(255);
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		film(name + "-vanishing-dynamite", 90, 1);
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		check(onServer(level -> all(level, GasCloud.class).isEmpty()), "It should be gone after 20 seconds");
+		photograph(name + "-crater");
+	}
+
+	/** At a pillar of planks, out of the own hand. */
+	private void throwGas(String name, Item kind, boolean breaks) {
+		deepArena(Blocks.GRASS_BLOCK);
+		command("fill -1 " + FLOOR + " 5 1 " + (FLOOR + 3) + " 5 oak_planks");
+		int before = blocksLeft();
+		placePlayer(0.5, -5.0, 0.0F, 4.0F);
+		hold(new ItemStack(kind, 8));
+		context.waitTicks(20);
+		context.getInput().pressKey(options -> options.keyUse);
+		film(name + (name.endsWith("dynamite") ? "" : "-dynamite") + "-thrown", 60, 1);
+		int gone = before - blocksLeft();
+		int filled = filled();
+		System.out.println("PLAYTHROUGH measured: one " + name + " broke " + gone + " blocks and fills " + filled);
+		check(treatsLeft() == 7, treatsLeft() + " are left");
+		check(breaks ? gone > 3 : gone == 0, "It broke " + gone + " blocks");
+		check(filled > 60 && filled < 700, "It fills " + filled + " blocks");
+		fly(0.5, FLOOR + 3.0, -7.0, 14.0F);
+		photograph(name + "-cloud");
+	}
+
+	/** Something to look at, or nobody could tell what the smoke hides. */
+	private void landmarks() {
+		command("fill -2 " + FLOOR + " 2 -2 " + (FLOOR + 1) + " 2 red_wool");
+		command("fill 2 " + FLOOR + " 4 2 " + (FLOOR + 2) + " 4 yellow_wool");
+		command("fill -1 " + FLOOR + " 8 1 " + (FLOOR + 3) + " 8 lime_wool");
+		command("fill 5 " + FLOOR + " 9 7 " + (FLOOR + 5) + " 9 oak_log");
+	}
+
+	/** Dropped at the own feet, by day, in the dark and with a torch, and then out of it. */
+	private void standInSmoke() {
+		deepArena(Blocks.GRASS_BLOCK);
+		landmarks();
+		placePlayer(0.5, 0.0, 0.0F, 80.0F);
+		hold(new ItemStack(Dynamite.SMOKE_BOMB, 8));
+		context.waitTicks(20);
+		context.getInput().lookAt(0.0F, 4.0F);
+		context.waitTicks(3);
+		photographWithHud("before-the-smoke");
+		context.getInput().lookAt(0.0F, 80.0F);
+		context.waitTick();
+		context.getInput().pressKey(options -> options.keyUse);
+		context.waitTicks(4);
+		context.getInput().lookAt(0.0F, 4.0F);
+		film("inside-the-smoke-dynamite", 60, 1);
+		photographWithHud("inside-the-smoke");
+		check(!onServer(level -> player().hasEffect(MobEffects.NAUSEA)), "Smoke should not make dizzy");
+		check(onServer(level -> all(level, GasCloud.class).size() == 1 && all(level, GasCloud.class).getFirst().fills(BlockPos.containing(player().getEyePosition()))), "The eyes are not in it");
+		context.getInput().holdKey(options -> options.keyUp);
+		film("out-of-the-smoke-dynamite", 50, 1);
+		context.getInput().releaseKey(options -> options.keyUp);
+		context.waitTicks(20);
+		photographWithHud("out-of-the-smoke");
+
+		deepArena(Blocks.GRASS_BLOCK);
+		landmarks();
+		command("time set midnight");
+		placePlayer(0.5, 0.0, 0.0F, 4.0F);
+		server(level -> launchBomb(level, Dynamite.SMOKE_BOMB, new Vec3(0.5, FLOOR + 1.0, 1.0), new Vec3(0.0, -1.0, 0.0), 1.0F));
+		context.waitTicks(50);
+		photographWithHud("inside-the-smoke-at-night");
+		command("setblock 1 " + FLOOR + " 1 torch");
+		context.waitTicks(40);
+		photographWithHud("inside-the-smoke-with-a-torch");
+		command("time set noon");
+	}
+
+	private void standInFumes() {
+		deepArena(Blocks.GRASS_BLOCK);
+		landmarks();
+		placePlayer(0.5, 0.0, 0.0F, 80.0F);
+		hold(new ItemStack(Dynamite.NAUSEA_BOMB, 8));
+		context.waitTicks(20);
+		context.getInput().pressKey(options -> options.keyUse);
+		context.waitTicks(4);
+		context.getInput().lookAt(0.0F, 4.0F);
+		film("inside-the-fumes-dynamite", 120, 1);
+		photographWithHud("inside-the-fumes");
+		check(onServer(level -> player().hasEffect(MobEffects.NAUSEA) && player().getEffect(MobEffects.NAUSEA).getDuration() > 150), "The player is not dizzy");
+		check(onServer(level -> player().getHealth()) == 20.0F, "It should not hurt");
+		placePlayer(12.5, 0.0, 0.0F, 4.0F);
+		context.waitTicks(100);
+		check(onServer(level -> player().hasEffect(MobEffects.NAUSEA)), "It ended too early");
+		context.waitTicks(105);
+		check(!onServer(level -> player().hasEffect(MobEffects.NAUSEA)), "It should end about ten seconds after leaving");
+	}
+
+	/** It fills the room, comes out of the open door, and does not show through the walls. */
+	private void fillHouse() {
+		deepArena(Blocks.GRASS_BLOCK);
+		command("fill -4 " + FLOOR + " 2 4 " + (FLOOR + 5) + " 10 oak_planks hollow");
+		command("fill -4 " + FLOOR + " 2 4 " + FLOOR + " 10 stone_bricks");
+		command("fill 0 " + (FLOOR + 1) + " 2 0 " + (FLOOR + 2) + " 2 air");
+		command("fill -3 " + (FLOOR + 2) + " 2 -2 " + (FLOOR + 3) + " 2 glass");
+		command("fill 2 " + (FLOOR + 2) + " 2 3 " + (FLOOR + 3) + " 2 glass");
+		server(level -> launchBomb(level, Dynamite.SMOKE_BOMB, new Vec3(0.5, FLOOR + 2.5, 6.0), new Vec3(0.0, -1.0, 0.0), 1.0F));
+		fly(0.5, FLOOR + 2.5, -7.0, 8.0F);
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		film("smoke-in-a-house-dynamite", 80, 1);
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		photograph("smoke-in-a-house");
+		fly(9.5, FLOOR + 5.0, -5.0, 20.0F);
+		context.getInput().lookAt(35.0F, 20.0F);
+		context.waitTicks(20);
+		photograph("smoke-in-a-house-from-the-side");
+		check(!onServer(level -> all(level, GasCloud.class).getFirst().fills(new BlockPos(6, FLOOR + 1, 6))), "It got through the wall");
+	}
+
+	/** A skeleton keeps shooting without smoke, and stops with it. */
+	private void hideFromSkeleton() {
+		int[] arrows = new int[2];
+
+		for (int round = 0; round < 2; round++) {
+			deepArena(Blocks.GRASS_BLOCK);
+			command("difficulty normal");
+			placePlayer(0.5, -5.0, 0.0F, 4.0F);
+			hold(new ItemStack(Dynamite.SMOKE_BOMB, 8));
+			Skeleton skeleton = onServer(level -> {
+				Skeleton archer = spawn(level, EntityTypes.SKELETON, new Vec3(0.5, FLOOR, 5.5), 180.0F);
+				archer.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
+				archer.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+				archer.setPersistenceRequired();
+				archer.setTarget(player());
+				return archer;
+			});
+			waitUntil(level -> !all(level, AbstractArrow.class).isEmpty(), 200, "The skeleton never shot");
+
+			if (round == 1) {
+				server(level -> launchBomb(level, Dynamite.SMOKE_BOMB, player().getEyePosition(), new Vec3(0.0, -1.0, 0.3), 0.6F));
+			}
+
+			// Until it has spread, and the last arrow has landed.
+			context.waitTicks(25);
+
+			for (int i = 0; i < 160; i++) {
+				server(level -> player().setHealth(20.0F));
+				int shot = onServer(level -> {
+					List<AbstractArrow> fresh = all(level, AbstractArrow.class);
+					fresh.forEach(Entity::discard);
+					return fresh.size();
+				});
+				arrows[round] += shot;
+				context.waitTick();
+			}
+
+			if (round == 1) {
+				photographWithHud("hidden-from-a-skeleton");
+				System.out.println("PLAYTHROUGH measured: in 8 seconds a skeleton shot " + arrows[0] + " arrows without smoke and " + arrows[1] + " with it, and then its target was " + onServer(level -> skeleton.getTarget()));
+				check(onServer(level -> skeleton.getTarget()) == null, "It still knows where the player is");
+			}
+		}
+
+		check(arrows[0] >= 2 && arrows[1] <= 1, "It shot " + arrows[0] + " arrows without smoke and " + arrows[1] + " with it");
 	}
 
 	// Armor, on a real player

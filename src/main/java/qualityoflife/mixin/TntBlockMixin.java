@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 
-import qualityoflife.dynamite.FireTntBlock;
+import qualityoflife.dynamite.FilledTntBlock;
 
 @Mixin(TntBlock.class)
 abstract class TntBlockMixin {
@@ -21,7 +21,7 @@ abstract class TntBlockMixin {
 	private static Entity qualityOfLife$rememberKind(Entity entity, @Local(argsOnly = true) Level level, @Local(argsOnly = true) BlockPos pos) {
 		BlockState state = level.getBlockState(pos);
 
-		if (entity instanceof PrimedTnt tnt && state.getBlock() instanceof FireTntBlock block) {
+		if (entity instanceof PrimedTnt tnt && state.getBlock() instanceof FilledTntBlock block) {
 			tnt.setBlockState(block.defaultBlockState());
 		}
 

@@ -290,6 +290,18 @@ Cave spiders no longer poison you. Their bite hurts a little more instead: 3 dam
 - On servers, players can't blow up or burn with thrown sticks what they are not allowed to break, such as the protected spawn. TNT and dispensers are not checked, like in the normal game.
 - All of them follow the rules for TNT: in water they break and burn nothing, and if the game rule `tnt_explodes` is off, they can't be lit or thrown. Nobody can throw dynamite in adventure mode.
 
+### Smoke and nausea
+
+- 1 basalt makes 4 **Basalt Dust**, and 1 sulfur block makes 4 **Sulfur Powder**.
+- **Smoke TNT** is 1 TNT with 4 basalt dust around it, and **Nausea TNT** is 1 TNT with 4 sulfur powder around it. 1 of them makes **4 sticks of Smoke Dynamite** or **Nausea Dynamite**.
+  They explode like normal TNT and dynamite, and leave a cloud behind.
+- A **Smoke Bomb** is 1 basalt dust, 1 gunpowder and 1 sand, and a **Nausea Bomb** is 1 sulfur powder, 1 gunpowder and 1 sand. Red sand works too.
+  Bombs don't explode: they break nothing and hurt nobody. So they also work in adventure mode and if `tnt_explodes` is off. Dispensers throw them too.
+- In smoke you see about 3 blocks far, and so do mobs: whoever is on the other side of it can't see you, and forgets you after a while. Bosses still see you.
+- Sulfur fumes give Nausea to everyone in them, also to whoever threw them. It ends 10 seconds after leaving them. They do no damage. Mobs don't care, because in Minecraft nausea does nothing to mobs.
+- A cloud of TNT reaches 6 blocks far and stays for 20 seconds, of a bomb 4.5 blocks and 15 seconds, and of one stick 3.5 blocks and 10 seconds. More of the same in one place join into one cloud that is a little bigger.
+- Clouds fill open space, also around corners, through leaves and past doors, but not through walls. In water nothing comes out.
+
 ### Lightning
 
 Lightning that hits a lightning rod runs through copper wire, one block per tick, and charges what it reaches.

@@ -1,0 +1,26 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "property": "minecraft:display_context",
+    "cases": [
+      {
+        "when": "gui",
+        "model": {
+          "type": "minecraft:model",
+          "model": "quality_of_life:item/nausea_dynamite"
+        }
+      },
+      {
+        "when": "none",
+        "model": {
+          "type": "minecraft:model",
+          "model": "quality_of_life:item/nausea_dynamite_lit"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "quality_of_life:item/nausea_dynamite_3d"
+    }
+  }
+}

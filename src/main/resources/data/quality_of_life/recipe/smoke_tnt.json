@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "#": "quality_of_life:basalt_dust",
+    "T": "minecraft:tnt"
+  },
+  "pattern": [
+    " # ",
+    "#T#",
+    " # "
+  ],
+  "result": {
+    "id": "quality_of_life:smoke_tnt"
+  }
+}

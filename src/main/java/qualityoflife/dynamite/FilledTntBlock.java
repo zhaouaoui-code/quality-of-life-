@@ -18,25 +18,21 @@ import net.minecraft.world.level.gamerules.GameRules;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Works like TNT in every way, and leaves patches of fire behind. The game lights it as its own TNT that shows and remembers
- * this block. The mixins for TNT and fire do the rest.
+ * Works like TNT in every way, and leaves behind what it is filled with. The game lights it as its own TNT that shows and
+ * remembers this block. The mixins for TNT and fire do the rest.
  */
-public class FireTntBlock extends TntBlock {
-	/** In blocks. The crater in open ground is about as wide. */
-	private static final double REACH = 6.0;
-	private static final int PATCHES = 12;
+public class FilledTntBlock extends TntBlock {
+	private final Filling filling;
 
-	private final Flames flames;
-
-	public FireTntBlock(Flames flames, Properties properties) {
+	public FilledTntBlock(Filling filling, Properties properties) {
 		super(properties);
-		this.flames = flames;
+		this.filling = filling;
 	}
 
 	/** After lit TNT has exploded. */
-	public static void scatterFlames(ServerLevel level, PrimedTnt tnt) {
-		if (tnt.getBlockState().getBlock() instanceof FireTntBlock block) {
-			block.flames.scatter(level, tnt.position(), REACH, PATCHES, tnt.getOwner());
+	public static void spill(ServerLevel level, PrimedTnt tnt) {
+		if (tnt.getBlockState().getBlock() instanceof FilledTntBlock block) {
+			block.filling.spill(level, tnt.position(), Filling.Amount.TNT, tnt.getOwner());
 		}
 	}
 

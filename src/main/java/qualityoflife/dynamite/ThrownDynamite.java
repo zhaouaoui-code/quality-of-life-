@@ -30,9 +30,6 @@ import net.minecraft.world.phys.Vec3;
 public class ThrownDynamite extends ThrowableItemProjectile {
 	/** Small, because TNT has 4. A direct hit takes up to 9 hearts without armor. */
 	private static final float POWER = 1.25F;
-	/** For fire that it leaves behind, in blocks. */
-	private static final double REACH = 3.5;
-	private static final int PATCHES = 4;
 	private static final double WEIGHT = 0.05;
 	/** How fast it tumbles while it flies, in degrees per tick. */
 	public static final float SPIN = 24.0F;
@@ -81,8 +78,8 @@ public class ThrownDynamite extends ThrowableItemProjectile {
 		return Dynamite.DYNAMITE;
 	}
 
-	private Flames flames() {
-		return getItem().getItem() instanceof DynamiteItem dynamite ? dynamite.flames : Flames.NONE;
+	private Filling filling() {
+		return getItem().getItem() instanceof DynamiteItem dynamite ? dynamite.filling : Flames.NONE;
 	}
 
 	@Override
@@ -101,7 +98,7 @@ public class ThrownDynamite extends ThrowableItemProjectile {
 			level().addParticle(ParticleTypes.SMOKE, tip.x, tip.y, tip.z, 0.0, 0.02, 0.0);
 
 			if (this.tickCount % 2 == 0) {
-				level().addParticle(flames().particle, tip.x, tip.y, tip.z, 0.0, 0.0, 0.0);
+				level().addParticle(filling().sparks(), tip.x, tip.y, tip.z, 0.0, 0.0, 0.0);
 			}
 		}
 	}
@@ -117,7 +114,7 @@ public class ThrownDynamite extends ThrowableItemProjectile {
 			// Without the thrower, who may have left the server, nobody knows what it may break.
 			if (level.getGameRules().get(GameRules.TNT_EXPLODES) && (this.owner == null || getOwner() != null)) {
 				level.explode(this, Explosion.getDefaultDamageSource(level, this), DAMAGE, spot, POWER, false, Level.ExplosionInteraction.TNT);
-				flames().scatter(level, spot, REACH, PATCHES, getOwner());
+				filling().spill(level, spot, Filling.Amount.STICK, getOwner());
 			} else {
 				level.addFreshEntity(new ItemEntity(level, spot.x, spot.y, spot.z, getItem().copy()));
 			}

@@ -21,7 +21,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import org.jspecify.annotations.Nullable;
 
 /** What an explosive leaves behind: nothing, or patches of fire here and there. */
-public enum Flames {
+public enum Flames implements Filling {
 	NONE(ParticleTypes.SMALL_FLAME),
 	FIRE(ParticleTypes.FLAME),
 	SOUL_FIRE(ParticleTypes.SOUL_FIRE_FLAME);
@@ -29,18 +29,32 @@ public enum Flames {
 	/** Flames can land on ledges, and fall into the crater or further. */
 	private static final int HIGHEST = 3;
 	private static final int DEEPEST = 6;
+	/** In blocks. The crater of TNT in open ground is about as wide. */
+	private static final double WHOLE_REACH = 6.0;
+	private static final double STICK_REACH = 3.5;
 
-	public final SimpleParticleType particle;
+	private final SimpleParticleType particle;
 
 	Flames(SimpleParticleType particle) {
 		this.particle = particle;
+	}
+
+	@Override
+	public SimpleParticleType sparks() {
+		return this.particle;
+	}
+
+	@Override
+	public void spill(ServerLevel level, Vec3 center, Amount amount, @Nullable Entity owner) {
+		boolean whole = amount == Amount.TNT;
+		scatter(level, center, whole ? WHOLE_REACH : STICK_REACH, whole ? 12 : 4, owner);
 	}
 
 	/**
 	 * After the explosion, so that they also burn in the crater. The patches lie in all directions, with gaps between them.
 	 * Water stops the flames as it stops the blast.
 	 */
-	public void scatter(ServerLevel level, Vec3 center, double reach, int patches, @Nullable Entity owner) {
+	private void scatter(ServerLevel level, Vec3 center, double reach, int patches, @Nullable Entity owner) {
 		if (this == NONE || !level.getFluidState(BlockPos.containing(center)).isEmpty()) {
 			return;
 		}

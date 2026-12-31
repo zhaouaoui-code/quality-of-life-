@@ -279,5 +279,33 @@
         "pitch": 1.6
       }
     ]
+  },
+  "entity.gas_cloud.smoke": {
+    "subtitle": "subtitles.quality_of_life.entity.gas_cloud.smoke",
+    "sounds": [
+      {
+        "name": "minecraft:block.fire.extinguish",
+        "type": "event",
+        "volume": 1,
+        "pitch": 0.6
+      }
+    ]
+  },
+  "entity.gas_cloud.sulfur": {
+    "subtitle": "subtitles.quality_of_life.entity.gas_cloud.sulfur",
+    "sounds": [
+      {
+        "name": "minecraft:block.potent_sulfur.noxious_gas",
+        "type": "event",
+        "volume": 1,
+        "pitch": 1.0
+      },
+      {
+        "name": "minecraft:block.fire.extinguish",
+        "type": "event",
+        "volume": 0.8,
+        "pitch": 0.9
+      }
+    ]
   }
 }

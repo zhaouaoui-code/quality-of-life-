@@ -11,6 +11,7 @@
 			"qualityoflife.test.DynamiteTest",
 			"qualityoflife.test.ElementalTest",
 			"qualityoflife.test.FireTntTest",
+			"qualityoflife.test.GasTest",
 			"qualityoflife.test.GremlinTest",
 			"qualityoflife.test.PlacedLightsTest",
 			"qualityoflife.test.HammerBoltTest",

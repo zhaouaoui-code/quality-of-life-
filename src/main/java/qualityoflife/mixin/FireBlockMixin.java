@@ -12,7 +12,7 @@ import net.minecraft.world.level.gameevent.GameEvent;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-import qualityoflife.dynamite.FireTntBlock;
+import qualityoflife.dynamite.FilledTntBlock;
 
 @Mixin(FireBlock.class)
 abstract class FireBlockMixin {
@@ -20,7 +20,7 @@ abstract class FireBlockMixin {
 	@WrapOperation(method = "checkBurnOut", at = @At(value = "INVOKE",
 			target = "Lnet/minecraft/world/level/block/TntBlock;prime(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Z"))
 	private boolean qualityOfLife$lightFireTnt(Level level, BlockPos pos, Operation<Boolean> prime, @Local BlockState burned) {
-		return burned.getBlock() instanceof FireTntBlock block && level instanceof ServerLevel serverLevel
+		return burned.getBlock() instanceof FilledTntBlock block && level instanceof ServerLevel serverLevel
 				? block.light(serverLevel, pos, GameEvent.PRIME_FUSE) : prime.call(level, pos);
 	}
 }
