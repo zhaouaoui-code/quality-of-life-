@@ -2942,6 +2942,8 @@ public class PlaythroughTest implements FabricClientGameTest {
 		check(onServer(level -> player().hasEffect(MobEffects.NAUSEA)), "It ended too early");
 		context.waitTicks(105);
 		check(!onServer(level -> player().hasEffect(MobEffects.NAUSEA)), "It should end about ten seconds after leaving");
+		// The arena ends before this one.
+		command("fill -1 " + FLOOR + " 16 1 " + (FLOOR + 5) + " 16 air");
 	}
 
 	/** It fills the room, comes out of the open door, and does not show through the walls. */
