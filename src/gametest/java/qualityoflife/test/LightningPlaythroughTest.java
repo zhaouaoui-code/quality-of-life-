@@ -1014,7 +1014,8 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 			}
 
 			last[0] = z;
-			return false;
+			// Someone who is never frozen would walk over the edge.
+			return z > 14.5;
 		});
 		context.getInput().releaseKey(options -> options.keyUp);
 		double z = onServer(level -> player().getZ());

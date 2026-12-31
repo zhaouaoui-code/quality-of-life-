@@ -193,7 +193,7 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 ## Changelog for 1.7.1
 
 - New monster: the Ore Jock, a big version of all ore gremlins in one, with 60 hearts and heavy fists. It appears in caves about as rarely as a diamond gremlin, and in the Nether, and drops 5 random ores of its world, but never coal.
-- Ore gremlins no longer appear within 16 blocks of torches, lanterns and other lights that someone placed, so the parts of a cave that you have lit up are safe. Natural light, such as lava, glow lichen and the sun, doesn't bother them. Lava, glow lichen and lights inside structures that you placed before this update have to be placed again to count.
+- Ore gremlins no longer appear within 16 blocks of torches, lanterns and other lights that someone placed, so the parts of a cave that you have lit up are safe. Natural light, such as lava, glow lichen and the sun, doesn't bother them. Lava, glow lichen, glow berries, lights inside structures, and glowstone and shroomlights in the Nether that you placed before this update have to be placed again to count.
 - The Obsidian Shuriken does 7 damage instead of 8: half a heart more than an arrow's usual 6, instead of a whole heart.
 - Shuriken fly about half as far as an arrow from a fully drawn bow.
 - You can throw a shuriken every 1.5 seconds instead of every second.

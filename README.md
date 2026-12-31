@@ -160,10 +160,10 @@ and run away when they are hurt. Their eyes shine in the dark, and each gives of
   gold ones, by day and by night.
 - Sculk sensors don't hear them unless one steps right onto a sensor, and the warden leaves them alone.
 - **They stay away from places that you have lit up.** None appears within 16 blocks of a torch, lantern, campfire, candle, lamp or any other light that
-  someone placed, not even behind a wall or in a dark corner. Natural light doesn't bother them: lava, glow lichen, glow berries, amethyst, fire, and sunlight
-  that falls into a cave. But lava that you pour out, and glow lichen and glow berries that you plant, count as yours. The lights that belong to mineshafts, trial
+  someone placed, not even behind a wall or in a dark corner. Natural light doesn't bother them: lava, glow lichen, glow berries, amethyst, fire, glowstone and shroomlights in the Nether, and sunlight
+  that falls into a cave. But lava that you pour out, glow lichen and glow berries that you plant, and glowstone and shroomlights that you place, count as yours. The lights that belong to mineshafts, trial
   chambers, ancient cities and bastions don't keep them away either. Those that are already there can still walk into the light.
-  Of lava, glow lichen and glow berries, and of lights inside such structures, only those count that were placed with version 1.7.1 or later. Placing old ones again is enough.
+  Of lava, glow lichen, glow berries, glowstone and shroomlights in the Nether, and lights inside such structures, only those count that were placed with version 1.7.1 or later. Placing old ones again is enough.
 - Up to 8 live in caves around you, plus 4 at a geode, 10 on top of mountains and 3 on mesas. Those you keep don't count. A new one
   may appear every 10 seconds, on natural ground or the floors of those structures. On top of mountains up to 3 come at a time, and on
   mesas it takes about a minute.
@@ -180,7 +180,7 @@ and run away when they are hurt. Their eyes shine in the dark, and each gives of
 The big brother of all gremlins of its world, 2.3 blocks tall and with all of their ores on it. There is one in the Overworld, made
 of stone or deepslate, and one in the Nether, which fire doesn't hurt.
 
-- **It fights.** It attacks players that it sees, smashes both fists down for 6 damage (3 hearts) and pushes them back. It has 120 health (60 hearts), a little more than the
+- **It fights.** It attacks players that it sees, smashes both fists down for 6 damage (3 hearts) on Normal difficulty and pushes them back. It has 120 health (60 hearts), a little more than the
   strongest leader of zombies, and a little armor. It can't be pushed around easily.
 - **It is as rare as a diamond gremlin:** one of 100 that appear in caves or in the Nether, on natural ground where it has enough room. There is never more than one
   around you. Like them it stays away from lights that someone placed. None appear in peaceful worlds.
