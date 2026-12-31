@@ -210,8 +210,8 @@ dries out.
 - It charges, and then shoots three wave balls one after the other.
 - It drops a **wave rod**, more with Looting. One makes 4 **wave balls**, or it goes into a Sea Stone.
 - A wave ball bursts at the first enemy it hits, or on the ground. Whoever it hits takes 6 damage, and then a big splash of water
-  spreads up to 8 blocks in every direction: 2 damage (1 heart) for everyone it reaches, **you too** if you are that close. Walls keep it
-  out, it pushes nobody, and no water stays behind. It is just as fast under water as in the air, and does not sink there. It flies
+  rolls up to 8 blocks in every direction, on land and under water: 6 damage (3 hearts) for everyone else it reaches, **you too** if you are
+  that close. Walls keep it out, it pushes nobody, and no water stays behind. The ball is just as fast under water as in the air, and does not sink there. It flies
   straight and follows nobody, and it glows, so you can see it coming in dark water.
 - The balls that a wave shoots burst at the first one they hit as well, but only splash 2.5 blocks far, for 3 damage.
 

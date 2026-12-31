@@ -32,14 +32,15 @@ import org.jspecify.annotations.Nullable;
 import qualityoflife.Foes;
 
 /**
- * The water of a wave ball that burst. It spreads from the middle, and everyone whom it reaches gets hurt a little. Over the
- * ground it rolls as a wave, and under water it is a cloud of bubbles. No water is left behind.
+ * The water of a wave ball that burst. It spreads from the middle, and everyone whom it reaches gets hurt. It rolls over the
+ * ground as a wave, on land and under water, and high above the ground of the sea it rolls through the water as a ring. No
+ * water is left behind.
  */
 public class WaveSplash extends Entity {
 	/** How big it is. */
 	public enum Size {
 		/** Of a ball that someone has thrown. It gets everywhere, and so to them as well. */
-		LARGE(8.0F, 2.0F, 1.1F, 0.6F, 2.6F),
+		LARGE(8.0F, 6.0F, 1.1F, 0.6F, 2.6F),
 		/** Of a ball that a wave has shot. */
 		SMALL(2.5F, 3.0F, 0.5F, 0.5F, 1.4F);
 
@@ -64,6 +65,8 @@ public class WaveSplash extends Entity {
 
 	/** The ball can hit a wall, or something that flies. The ground can be this far below. */
 	private static final int MAX_DROP = 4;
+	/** Water doesn't fall through water, so there it has to be this close. */
+	private static final int MAX_DROP_UNDER_WATER = 1;
 	private static final DustParticleOptions WATER = new DustParticleOptions(0x4FD8E8, 1.3F);
 
 	private static final EntityDataAccessor<Boolean> SMALL = SynchedEntityData.defineId(WaveSplash.class, EntityDataSerializers.BOOLEAN);
@@ -73,6 +76,7 @@ public class WaveSplash extends Entity {
 	/** From where it finds its way to everyone: a little above the middle, so that it gets over a step. */
 	private @Nullable Vec3 source;
 	private @Nullable Map<BlockPos, QuakeGround.Piece> ground;
+	private boolean floating;
 
 	public WaveSplash(EntityType<? extends WaveSplash> type, Level level) {
 		super(type, level);
@@ -121,7 +125,7 @@ public class WaveSplash extends Entity {
 		return (float) (size.height * (1.0 - 0.6 * distance / size.radius) * Math.sin(Math.PI * Math.sqrt(way)));
 	}
 
-	/** The ground that it runs over, without what is under water. It is only there to be seen. */
+	/** The ground that it runs over, or the water that it runs through. It is only there to be seen. */
 	public Map<BlockPos, QuakeGround.Piece> ground() {
 		if (this.ground == null) {
 			this.ground = findGround();
@@ -130,18 +134,30 @@ public class WaveSplash extends Entity {
 		return this.ground;
 	}
 
-	private Map<BlockPos, QuakeGround.Piece> findGround() {
-		BlockPos below = BlockPos.containing(position());
+	/** Whether it runs through the water, far away from the ground. */
+	public boolean isFloating() {
+		ground();
+		return this.floating;
+	}
 
-		for (int down = 0; down <= MAX_DROP; down++, below = below.below()) {
+	private Map<BlockPos, QuakeGround.Piece> findGround() {
+		BlockPos middle = BlockPos.containing(position());
+		boolean wet = isUnderWater();
+
+		for (int down = 0; down <= (wet ? MAX_DROP_UNDER_WATER : MAX_DROP); down++) {
+			BlockPos below = middle.below(down);
+
 			if (QuakeGround.isGround(level(), below)) {
-				Map<BlockPos, QuakeGround.Piece> found = QuakeGround.around(level(), new Vec3(getX(), below.getY() + 1.0, getZ()), size().radius);
-				found.values().removeIf(piece -> isWater(piece.pos().above()));
-				return found;
+				return QuakeGround.around(level(), new Vec3(getX(), below.getY() + 1.0, getZ()), size().radius);
 			}
 		}
 
-		return Map.of();
+		this.floating = wet;
+		return wet ? QuakeGround.waterAround(level(), position(), size().radius) : Map.of();
+	}
+
+	public boolean isUnderWater() {
+		return isWater(BlockPos.containing(position()));
 	}
 
 	private boolean isWater(BlockPos pos) {
@@ -212,8 +228,13 @@ public class WaveSplash extends Entity {
 				double x = piece.pos().getX() + this.random.nextDouble();
 				double z = piece.pos().getZ() + this.random.nextDouble();
 				double y = piece.top() + 0.2 + size.height * this.random.nextDouble();
-				level().addParticle(ParticleTypes.SPLASH, x, y, z, 0.0, 0.1, 0.0);
-				level().addParticle(ParticleTypes.FALLING_WATER, x, y + 0.2, z, 0.0, 0.0, 0.0);
+
+				if (isWater(BlockPos.containing(x, y, z))) {
+					level().addParticle(ParticleTypes.BUBBLE, x, y, z, 0.0, 0.1, 0.0);
+				} else {
+					level().addParticle(ParticleTypes.SPLASH, x, y, z, 0.0, 0.1, 0.0);
+					level().addParticle(ParticleTypes.FALLING_WATER, x, y + 0.2, z, 0.0, 0.0, 0.0);
+				}
 			}
 		}
 

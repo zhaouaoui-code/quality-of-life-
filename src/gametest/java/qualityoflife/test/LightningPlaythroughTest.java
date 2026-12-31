@@ -1537,8 +1537,14 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		// The same in front of a tesla coil.
 		BlockPos coil = new BlockPos(0, FLOOR, -1);
 		build(Lightning.TESLA_COIL, coil);
-		server(level -> LightningNetwork.strike(level, coil));
+		stand(new BlockPos(0, FLOOR, -4));
 		context.getInput().pressKey(options -> options.keyHotbarSlots[0]);
+		context.waitTicks(3);
+		server(level -> {
+			LightningNetwork.strike(level, coil);
+			player().getInventory().setItem(0, new ItemStack(Items.IRON_SWORD));
+			player().getInventory().setItem(1, hammer(0));
+		});
 		lookAt(Vec3.atCenterOf(coil));
 		context.waitTicks(5);
 		context.runOnClient(client -> {

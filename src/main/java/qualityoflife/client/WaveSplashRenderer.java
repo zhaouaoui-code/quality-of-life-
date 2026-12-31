@@ -24,7 +24,7 @@ import qualityoflife.QualityOfLife;
 import qualityoflife.elemental.QuakeGround;
 import qualityoflife.elemental.WaveSplash;
 
-/** Shows the wave that rolls over the ground, made of columns of water that are half a block wide. */
+/** Shows the wave that rolls over the ground or through the sea, made of columns of water that are half a block wide. */
 public class WaveSplashRenderer extends EntityRenderer<WaveSplash, WaveSplashRenderer.State> {
 	private static final Identifier TEXTURE = QualityOfLife.id("textures/entity/elemental/wave_splash.png");
 	/** How many columns fit next to each other in a block. */
@@ -35,6 +35,8 @@ public class WaveSplashRenderer extends EntityRenderer<WaveSplash, WaveSplashRen
 	private static final int WATER = 0x3FA9D6;
 	private static final int FOAM = 0xFFFFFF;
 	private static final int SEE_THROUGH = 200;
+	/** Or nobody would see it deep down in the sea, where it is dark. */
+	private static final int LIGHT_UNDER_WATER = 13;
 	/** For each column where it is, where the ground is, how high the water is, and how high it is in each direction from there. */
 	private static final int NUMBERS = 9;
 
@@ -45,6 +47,12 @@ public class WaveSplashRenderer extends EntityRenderer<WaveSplash, WaveSplashRen
 	@Override
 	public State createRenderState() {
 		return new State();
+	}
+
+	@Override
+	protected int getBlockLightLevel(WaveSplash splash, BlockPos pos) {
+		int light = super.getBlockLightLevel(splash, pos);
+		return splash.isUnderWater() ? Math.max(light, LIGHT_UNDER_WATER) : light;
 	}
 
 	@Override
@@ -60,6 +68,7 @@ public class WaveSplashRenderer extends EntityRenderer<WaveSplash, WaveSplashRen
 		WaveSplash.Size size = splash.size();
 		float front = splash.front(partialTick);
 		state.height = size.height;
+		state.floating = splash.isFloating();
 		Long2FloatMap tops = new Long2FloatOpenHashMap();
 		tops.defaultReturnValue(Float.NaN);
 
@@ -110,13 +119,21 @@ public class WaveSplashRenderer extends EntityRenderer<WaveSplash, WaveSplashRen
 	@Override
 	public void submit(State state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
 		if (!state.columns.isEmpty()) {
-			collector.submitCustomGeometry(pose, RenderTypes.entityTranslucent(TEXTURE), (last, buffer) -> drawColumns(state, last, buffer));
+			collector.submitCustomGeometry(pose, RenderTypes.entityTranslucent(TEXTURE), (last, buffer) -> {
+				drawColumns(state, last, buffer, 1.0F);
+
+				// In the middle of the sea it goes down as well as up.
+				if (state.floating) {
+					drawColumns(state, last, buffer, -1.0F);
+				}
+			});
 		}
 
 		super.submit(state, pose, collector, camera);
 	}
 
-	private static void drawColumns(State state, PoseStack.Pose pose, VertexConsumer buffer) {
+	/** @param up 1, or -1 to draw it upside down */
+	private static void drawColumns(State state, PoseStack.Pose pose, VertexConsumer buffer, float up) {
 		FloatList columns = state.columns;
 
 		for (int i = 0; i < columns.size(); i += NUMBERS) {
@@ -128,23 +145,23 @@ public class WaveSplashRenderer extends EntityRenderer<WaveSplash, WaveSplashRen
 			float u = half % 1.0F;
 			float v = half >= 2.0F ? WIDE : 0.0F;
 			int color = color(state, top - base);
-			corner(state, pose, buffer, x, top, z, u, v, color, 0.0F, 1.0F, 0.0F);
-			corner(state, pose, buffer, x, top, z + WIDE, u, v + WIDE, color, 0.0F, 1.0F, 0.0F);
-			corner(state, pose, buffer, x + WIDE, top, z + WIDE, u + WIDE, v + WIDE, color, 0.0F, 1.0F, 0.0F);
-			corner(state, pose, buffer, x + WIDE, top, z, u + WIDE, v, color, 0.0F, 1.0F, 0.0F);
+			corner(state, pose, buffer, x, up * top, z, u, v, color, 0.0F, up, 0.0F);
+			corner(state, pose, buffer, x, up * top, z + WIDE, u, v + WIDE, color, 0.0F, up, 0.0F);
+			corner(state, pose, buffer, x + WIDE, up * top, z + WIDE, u + WIDE, v + WIDE, color, 0.0F, up, 0.0F);
+			corner(state, pose, buffer, x + WIDE, up * top, z, u + WIDE, v, color, 0.0F, up, 0.0F);
 			int number = i + 5;
 
 			for (Direction side : Direction.Plane.HORIZONTAL) {
 				float bottom = columns.getFloat(number++);
 
 				if (bottom < top) {
-					drawSide(state, pose, buffer, side, x, z, base, bottom, top);
+					drawSide(state, pose, buffer, side, x, z, base, bottom, top, up);
 				}
 			}
 		}
 	}
 
-	private static void drawSide(State state, PoseStack.Pose pose, VertexConsumer buffer, Direction side, float x, float z, float base, float bottom, float top) {
+	private static void drawSide(State state, PoseStack.Pose pose, VertexConsumer buffer, Direction side, float x, float z, float base, float bottom, float top, float up) {
 		Direction right = side.getCounterClockWise();
 		float middleX = x + WIDE / 2.0F + side.getStepX() * WIDE / 2.0F;
 		float middleZ = z + WIDE / 2.0F + side.getStepZ() * WIDE / 2.0F;
@@ -154,10 +171,10 @@ public class WaveSplashRenderer extends EntityRenderer<WaveSplash, WaveSplashRen
 		int dark = color(state, bottom - base);
 		// The picture hangs from the top, and is used again below.
 		float deep = Math.min(top - bottom, 1.0F);
-		corner(state, pose, buffer, middleX - acrossX, top, middleZ - acrossZ, 0.0F, 0.0F, light, side.getStepX(), 0.0F, side.getStepZ());
-		corner(state, pose, buffer, middleX - acrossX, bottom, middleZ - acrossZ, 0.0F, deep, dark, side.getStepX(), 0.0F, side.getStepZ());
-		corner(state, pose, buffer, middleX + acrossX, bottom, middleZ + acrossZ, WIDE, deep, dark, side.getStepX(), 0.0F, side.getStepZ());
-		corner(state, pose, buffer, middleX + acrossX, top, middleZ + acrossZ, WIDE, 0.0F, light, side.getStepX(), 0.0F, side.getStepZ());
+		corner(state, pose, buffer, middleX - acrossX, up * top, middleZ - acrossZ, 0.0F, 0.0F, light, side.getStepX(), 0.0F, side.getStepZ());
+		corner(state, pose, buffer, middleX - acrossX, up * bottom, middleZ - acrossZ, 0.0F, deep, dark, side.getStepX(), 0.0F, side.getStepZ());
+		corner(state, pose, buffer, middleX + acrossX, up * bottom, middleZ + acrossZ, WIDE, deep, dark, side.getStepX(), 0.0F, side.getStepZ());
+		corner(state, pose, buffer, middleX + acrossX, up * top, middleZ + acrossZ, WIDE, 0.0F, light, side.getStepX(), 0.0F, side.getStepZ());
 	}
 
 	/** Foam where it is high. */
@@ -173,5 +190,6 @@ public class WaveSplashRenderer extends EntityRenderer<WaveSplash, WaveSplashRen
 	public static class State extends EntityRenderState {
 		final FloatArrayList columns = new FloatArrayList();
 		float height;
+		boolean floating;
 	}
 }

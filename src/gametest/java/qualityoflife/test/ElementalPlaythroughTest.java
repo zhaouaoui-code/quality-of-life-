@@ -530,7 +530,17 @@ public class ElementalPlaythroughTest extends Playthrough {
 		withoutHudQuietly(() -> film("wave-ball-bursts", 24, 4));
 		List<Float> lost = onServer(level -> row.stream().map(ElementalPlaythroughTest::lost).toList());
 		System.out.println("PLAYTHROUGH measured: four drowned in a row lost " + lost);
-		check(lost.getFirst() > 4.0F && lost.stream().skip(1).allMatch(some -> some > 0.0F && some <= WaveSplash.Size.LARGE.damage), "They lost " + lost);
+		check(lost.getFirst() > 4.0F && lost.stream().skip(1).allMatch(some -> some > 4.0F && some <= WaveSplash.Size.LARGE.damage), "They lost " + lost);
+		// The same on the ground of the sea.
+		clearEntities();
+		server(level -> {
+			for (int i = 0; i < 4; i++) {
+				dummy(level, EntityTypes.DROWNED, 5.0 - 3.0 * i, 0.0, i % 3 == 0 ? 3.0 : 6.0, 180.0F).setNoGravity(true);
+			}
+		});
+		fly(0.5, FLOOR + 3.2, -5.5, 20.0F);
+		server(level -> launch(level, new WaveBall(level, player(), new ItemStack(Elementals.WAVE_BALL)), 0.5, 3.5, -1.5, new Vec3(0.0, -0.7, 1.0), 1.0F));
+		withoutHudQuietly(() -> film("wave-ball-rolls-under-water", 24, 4));
 	}
 
 	private void filmWaveBallOnLand() {
