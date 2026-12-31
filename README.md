@@ -217,7 +217,7 @@ Cave spiders no longer poison you. Their bite hurts a little more instead: 3 dam
 
 - **Obsidian Chipper:** an iron ingot over a blaze rod. Hold right-click on obsidian to chip it away; each block gives
   9 to 12 chips and gets visibly smaller. It lasts 250 chips.
-- **Obsidian Shuriken:** 3 chips in any order. It deals 5 damage (2½ hearts), 1 less than an arrow's usual 6, and can
+- **Obsidian Shuriken:** 3 chips in any order. It deals 7 damage (3½ hearts), half a heart more than an arrow's usual 6, and can
   be thrown once a second, about as fast as a bow shoots. It sticks where it lands, but 1 in 4 breaks on impact.
   The others stay there until someone picks them up. They are only gone once everybody is so far away, or has left the server, that the game unloads the place.
 - **Shuriken Pouch:** a bundle with an iron ingot on each of its four sides. It holds 16 shuriken, filled and emptied like a bundle,

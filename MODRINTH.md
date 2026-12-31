@@ -93,7 +93,7 @@ Cave spiders don't poison you any more. Their bite just hurts a little more.
 ### Obsidian shuriken
 
 - **Obsidian Chipper** (an iron ingot over a blaze rod): right-click obsidian to chip it away. Each block gives 9 to 12 chips.
-- **Obsidian Shuriken** (3 chips in any order): throw it once a second for 5 damage, 1 less than an arrow's usual 6. It spins, sticks where it lands
+- **Obsidian Shuriken** (3 chips in any order): throw it once a second for 7 damage, half a heart more than an arrow's usual 6. It spins, sticks where it lands
   and stays there until you pick it up, but 1 in 4 breaks on impact. If everyone goes far away or leaves the server, it is gone.
 - **Shuriken Pouch** (a bundle with an iron ingot on each of its four sides): holds 16 shuriken and throws them. Enchant it with
   **Power, Punch and Flame** at a table or an anvil, and the shuriken thrown from it hit harder, push and burn.
@@ -184,7 +184,7 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 
 ## Changelog for 1.7.1
 
-- The Obsidian Shuriken does 5 damage instead of 8: 1 less than an arrow from a fully drawn bow, since it needs no bow.
+- The Obsidian Shuriken does 7 damage instead of 8: half a heart more than an arrow from a fully drawn bow, instead of a whole heart.
 - The Shuriken Pouch is made of a bundle and 4 iron ingots, one on each side, instead of 8 iron nuggets.
 
 ## Changelog for 1.7.0

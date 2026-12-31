@@ -1839,7 +1839,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 		for (float speed : new float[] {0.8F, 1.5F, 2.5F}) {
 			float shuriken = healthLostTo(level -> level.addFreshEntity(shurikenFrom(level, null, speed)));
 			System.out.println("PLAYTHROUGH measured: arrow " + arrow + ", shuriken at speed " + speed + " " + shuriken);
-			check(arrow == 6.0F && shuriken == ObsidianShuriken.DAMAGE && shuriken == 5.0F, "Arrow did " + arrow + ", shuriken " + shuriken);
+			check(arrow == 6.0F && shuriken == ObsidianShuriken.DAMAGE && shuriken == arrow + 1.0F, "Arrow did " + arrow + ", shuriken " + shuriken);
 			check(onServer(level -> all(level, IronGolem.class).getFirst().getArrowCount() == 0), "An arrow is stuck in it");
 		}
 
@@ -2228,7 +2228,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 			float arrow = healthLostTo(level -> level.addFreshEntity(arrow(level, enchanted(level, new ItemStack(Items.BOW), Enchantments.POWER, power))));
 			float shuriken = healthLostTo(level -> level.addFreshEntity(shurikenFrom(level, enchanted(level, pouch(16), Enchantments.POWER, power), 2.5F)));
 			System.out.println("PLAYTHROUGH measured: power " + power + " arrow " + arrow + ", shuriken " + shuriken);
-			check(shuriken == arrow - 1.0F && (power == 0 || arrow > 6.0F), "Power " + power + ": arrow " + arrow + ", shuriken " + shuriken);
+			check(shuriken == arrow + 1.0F && (power == 0 || arrow > 6.0F), "Power " + power + ": arrow " + arrow + ", shuriken " + shuriken);
 		}
 
 		// The same with real clicks.
@@ -2240,8 +2240,8 @@ public class PlaythroughTest implements FabricClientGameTest {
 		context.waitTicks(10);
 		float lost = onServer(level -> 100.0F - all(level, IronGolem.class).getFirst().getHealth());
 		System.out.println("PLAYTHROUGH measured: thrown from a power 5 pouch " + lost);
-		// An arrow from a power 5 bow does 15, and a shuriken one less.
-		check(lost >= 14.0F, "Thrown from a power 5 pouch it did only " + lost);
+		// An arrow from a power 5 bow does 15, and a shuriken half a heart more.
+		check(lost >= 16.0F, "Thrown from a power 5 pouch it did only " + lost);
 	}
 
 	/** How far a mob slides. */
