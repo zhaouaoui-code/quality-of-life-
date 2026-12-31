@@ -5,16 +5,24 @@ import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.stats.Stat;
+import net.minecraft.stats.Stats;
+import net.minecraft.util.Unit;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.InsideBlockEffectApplier;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
@@ -63,9 +71,9 @@ public class GunpowderFuseTest {
 		return state.is(Dynamite.GUNPOWDER_FUSE) ? state.getValue(GunpowderFuseBlock.BURNING) : -1;
 	}
 
-	private static void click(GameTestHelper helper, ServerPlayer player, BlockPos pos) {
+	private static InteractionResult click(GameTestHelper helper, ServerPlayer player, BlockPos pos) {
 		BlockPos real = helper.absolutePos(pos);
-		player.gameMode.useItemOn(player, helper.getLevel(), player.getMainHandItem(), InteractionHand.MAIN_HAND,
+		return player.gameMode.useItemOn(player, helper.getLevel(), player.getMainHandItem(), InteractionHand.MAIN_HAND,
 				new BlockHitResult(Vec3.atCenterOf(real).add(0.0, 0.5, 0.0), Direction.UP, real, false));
 	}
 
@@ -73,9 +81,13 @@ public class GunpowderFuseTest {
 	public void gunpowderIsPoured(GameTestHelper helper) {
 		room(helper);
 		ServerPlayer player = ThorsHammerTest.player(helper, new Vec3(1.5, 1.0, 1.5), new ItemStack(Items.GUNPOWDER, 8));
+		Stat<Item> used = Stats.ITEM_USED.get(Items.GUNPOWDER);
+		int before = player.getStats().getValue(used);
 		click(helper, player, new BlockPos(3, 0, 3));
 		helper.assertBlockPresent(Dynamite.GUNPOWDER_FUSE, new BlockPos(3, 1, 3));
-		click(helper, player, new BlockPos(3, 1, 3));
+		helper.assertTrue(player.getStats().getValue(used) == before + 1, "It counts as " + (player.getStats().getValue(used) - before));
+		// Anything else would let the other hand have a go, which may hold flint and steel.
+		helper.assertTrue(click(helper, player, new BlockPos(3, 1, 3)) == InteractionResult.FAIL && click(helper, player, new BlockPos(3, 0, 3)) == InteractionResult.FAIL, "The other hand would be next");
 		helper.assertBlockPresent(Blocks.AIR, new BlockPos(3, 2, 3));
 		// Chests still open.
 		helper.setBlock(new BlockPos(5, 1, 5), Blocks.CHEST);
@@ -168,6 +180,39 @@ public class GunpowderFuseTest {
 		});
 	}
 
+	/** The TNT goes off, but the powder on top of it passes the flame on before it falls. */
+	@GameTest(maxTicks = 60)
+	public void theFlameGetsOverTnt(GameTestHelper helper) {
+		room(helper);
+		helper.setBlock(new BlockPos(2, 1, 3), Blocks.TNT);
+		helper.setBlock(new BlockPos(3, 1, 3), Blocks.TNT);
+		BlockPos end = new BlockPos(5, 1, 3);
+		pour(helper, new BlockPos(1, 1, 3), new BlockPos(2, 2, 3), new BlockPos(3, 2, 3), new BlockPos(4, 1, 3), end);
+		ignite(helper, new BlockPos(1, 1, 3));
+		helper.runAfterDelay(STEP * 4 + 2, () -> {
+			List<PrimedTnt> lit = all(helper, PrimedTnt.class);
+			lit.forEach(PrimedTnt::discard);
+			helper.assertTrue(lit.size() == 2, lit.size() + " of the two are lit");
+			helper.assertTrue(burning(helper, end) == 1, "It did not get over the TNT");
+			room(helper);
+			helper.succeed();
+		});
+	}
+
+	/** Somebody closes a gap while the end before it still burns. */
+	@GameTest(maxTicks = 60)
+	public void whatIsPouredLateBurnsToo(GameTestHelper helper) {
+		room(helper);
+		BlockPos place = new BlockPos(3, 1, 3);
+		pour(helper, place);
+		ignite(helper, place);
+		helper.runAfterDelay(STEP * 2 + 2, () -> pour(helper, place.east()));
+		helper.runAfterDelay(STEP * 3 + 2, () -> {
+			helper.assertTrue(burning(helper, place.east()) == 1, "It stayed cold");
+			helper.succeed();
+		});
+	}
+
 	/** Beside it, above it and under it, and every kind stays what it is. */
 	@GameTest(maxTicks = 60)
 	public void itLightsTnt(GameTestHelper helper) {
@@ -195,17 +240,26 @@ public class GunpowderFuseTest {
 	public void itObeysTheRuleForTnt(GameTestHelper helper) {
 		room(helper);
 		ServerLevel level = helper.getLevel();
-		pour(helper, new BlockPos(3, 1, 3));
-		helper.setBlock(new BlockPos(4, 1, 3), Blocks.TNT);
+		BlockPos place = new BlockPos(3, 1, 3);
+		pour(helper, place);
+		helper.setBlock(place.east(), Blocks.TNT);
+		ignite(helper, place);
+		// Other tests need the rule, so it only changes within this moment.
 		level.getGameRules().set(GameRules.TNT_EXPLODES, false, level.getServer());
-		ignite(helper, new BlockPos(3, 1, 3));
-		helper.runAfterDelay(STEP * 4 + 3, () -> {
+
+		try {
+			helper.getBlockState(place).tick(level, helper.absolutePos(place), level.getRandom());
+		} finally {
 			level.getGameRules().set(GameRules.TNT_EXPLODES, true, level.getServer());
-			helper.assertBlockPresent(Blocks.TNT, new BlockPos(4, 1, 3));
-			helper.assertBlockPresent(Blocks.AIR, new BlockPos(3, 1, 3));
-			room(helper);
-			helper.succeed();
-		});
+		}
+
+		helper.assertBlockPresent(Blocks.TNT, place.east());
+		helper.assertTrue(burning(helper, place) == 2, "It should go on burning");
+		helper.getBlockState(place).tick(level, helper.absolutePos(place), level.getRandom());
+		helper.assertBlockPresent(Blocks.AIR, place.east());
+		all(helper, PrimedTnt.class).forEach(PrimedTnt::discard);
+		room(helper);
+		helper.succeed();
 	}
 
 	@GameTest(maxTicks = 60)
@@ -213,9 +267,14 @@ public class GunpowderFuseTest {
 		room(helper);
 		ServerLevel level = helper.getLevel();
 		BlockPos place = new BlockPos(3, 1, 3);
-		ServerPlayer player = ThorsHammerTest.player(helper, new Vec3(1.5, 1.0, 1.5), ItemStack.EMPTY);
+		// In survival, so that it wears out what it holds.
+		ServerPlayer player = AngryMushlingTest.player(helper, new Vec3(1.5, 1.0, 1.5));
+		ItemStack flint = new ItemStack(Items.FLINT_AND_STEEL);
+		ItemStack unbreakable = new ItemStack(Items.FLINT_AND_STEEL);
+		unbreakable.set(DataComponents.UNBREAKABLE, Unit.INSTANCE);
+		ItemStack charge = new ItemStack(Items.FIRE_CHARGE, 2);
 
-		for (ItemStack lighter : List.of(new ItemStack(Items.FLINT_AND_STEEL), new ItemStack(Items.FIRE_CHARGE, 2))) {
+		for (ItemStack lighter : List.of(flint, unbreakable, charge)) {
 			room(helper);
 			pour(helper, place);
 			player.setItemInHand(InteractionHand.MAIN_HAND, lighter);
@@ -223,7 +282,32 @@ public class GunpowderFuseTest {
 			helper.assertTrue(burning(helper, place) == 1, lighter + " did not light it");
 		}
 
+		helper.assertTrue(flint.getDamageValue() == 1 && unbreakable.getCount() == 1 && charge.getCount() == 1, "Left are " + flint + ", " + unbreakable + " and " + charge);
 		player.discard();
+
+		// Into the fire itself.
+		room(helper);
+		helper.setBlock(place.below(), Blocks.NETHERRACK);
+		helper.setBlock(place, Blocks.FIRE);
+		pour(helper, place);
+		helper.assertTrue(burning(helper, place) == 1, "Powder poured into fire should burn");
+		// A burning mob, but not if mobs may not change anything.
+		room(helper);
+		pour(helper, place);
+		Mob husk = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new Vec3(5.5, 1.0, 5.5));
+		husk.igniteForSeconds(10.0F);
+		level.getGameRules().set(GameRules.MOB_GRIEFING, false, level.getServer());
+
+		try {
+			helper.getBlockState(place).entityInside(level, helper.absolutePos(place), husk, InsideBlockEffectApplier.NOOP, true);
+			helper.assertTrue(burning(helper, place) == 0, "A mob lit it against the rule");
+		} finally {
+			level.getGameRules().set(GameRules.MOB_GRIEFING, true, level.getServer());
+		}
+
+		helper.getBlockState(place).entityInside(level, helper.absolutePos(place), husk, InsideBlockEffectApplier.NOOP, true);
+		husk.discard();
+		helper.assertTrue(burning(helper, place) == 1, "A burning mob did not light it");
 
 		for (Block fire : List.of(Blocks.FIRE, Dynamite.FADING_SOUL_FIRE, Blocks.LAVA)) {
 			room(helper);

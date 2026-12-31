@@ -297,7 +297,7 @@ Cave spiders no longer poison you. Their bite hurts a little more instead: 3 dam
   They explode like normal TNT and dynamite, and leave a cloud behind.
 - A **Smoke Bomb** is 1 basalt dust, 1 gunpowder and 1 sand, and a **Nausea Bomb** is 1 sulfur powder, 1 gunpowder and 1 sand. Red sand works too.
   Bombs don't explode: they break nothing and hurt nobody. So they also work in adventure mode and if `tnt_explodes` is off. Dispensers throw them too.
-- In smoke you see about 3 blocks far, and so do mobs. Those that are further away can't see you through it, and forget you after about 3 seconds.
+- In smoke you see about 3 blocks far, and so do mobs. Those that are further away can't see you through it, and forget you after about 3 seconds, or about 15 if you have hit them.
   Until then they still walk to you, so don't stay where you are. Bosses always see you.
 - Sulfur fumes give Nausea to everyone in them, also to whoever threw them. It ends 10 seconds after leaving them. They do no damage. Mobs don't care, because in Minecraft nausea does nothing to mobs.
 - A cloud of TNT reaches 6 blocks far and stays for 20 seconds, of a bomb 4.5 blocks and 15 seconds, and of one stick 3.5 blocks and 10 seconds. More of the same in one place join into one cloud that is a little bigger.
@@ -306,7 +306,7 @@ Cave spiders no longer poison you. Their bite hurts a little more instead: 3 dam
 ### Gunpowder fuse
 
 - Right-click the ground with **gunpowder** to pour it out. It connects like redstone wire, also up and down one block, and to TNT. Break it to get the gunpowder back.
-- Light it with flint and steel or a fire charge. Fire or lava beside it, burning arrows and mobs, and a dispenser with flint and steel light it too. Torches don't.
+- Light it with flint and steel or a fire charge. Fire or lava beside it, burning arrows and mobs (not with `mob_griefing` off), and a dispenser with flint and steel light it too. Torches don't.
 - The flame runs along it, 4 blocks in a second, with sparks and light. What has burned is gone.
 - It lights all TNT that it touches, also fire, smoke and nausea TNT, unless the game rule `tnt_explodes` is off. It sets nothing else on fire. Water washes it away.
 

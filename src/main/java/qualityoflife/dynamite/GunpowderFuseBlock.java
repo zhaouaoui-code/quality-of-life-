@@ -7,6 +7,7 @@ import java.util.function.Function;
 import net.minecraft.advancements.triggers.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.dispenser.BlockSource;
 import net.minecraft.core.dispenser.DispenseItemBehavior;
 import net.minecraft.core.particles.ParticleTypes;
@@ -23,6 +24,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.InsideBlockEffectApplier;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -47,6 +49,7 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.block.state.properties.RedstoneSide;
 import net.minecraft.world.level.gameevent.GameEvent;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.redstone.Orientation;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.phys.BlockHitResult;
@@ -148,12 +151,12 @@ public class GunpowderFuseBlock extends Block {
 		Player player = context.getPlayer();
 
 		if (!context.canPlace() || !level.getFluidState(pos).isEmpty() || !state.canSurvive(level, pos) || !level.setBlock(pos, state, UPDATE_ALL_IMMEDIATE)) {
-			return InteractionResult.PASS;
+			// Or flint and steel in the other hand would light it for somebody who holds the button down.
+			return isFuse(level, use.getClickedPos()) || isFuse(level, pos) ? InteractionResult.FAIL : InteractionResult.PASS;
 		}
 
 		if (player instanceof ServerPlayer serverPlayer) {
 			CriteriaTriggers.PLACED_BLOCK.trigger(serverPlayer, pos, stack);
-			player.awardStat(Stats.ITEM_USED.get(stack.getItem()));
 		}
 
 		SoundType sound = state.getSoundType();
@@ -302,9 +305,8 @@ public class GunpowderFuseBlock extends Block {
 			return;
 		}
 
-		if (stage == 1) {
-			spread(level, pos);
-		}
+		// Later also to what was only just put beside it.
+		spread(level, pos);
 
 		// The TNT that it lay on could have been the last thing under it.
 		if (level.getBlockState(pos) == state) {
@@ -332,6 +334,11 @@ public class GunpowderFuseBlock extends Block {
 		}
 
 		for (Direction direction : Direction.values()) {
+			// If the line goes on over the TNT, the powder on top of it must not lose its ground yet, and lights it a moment later.
+			if (direction.getAxis().isHorizontal() && goesUp(level, pos, direction)) {
+				continue;
+			}
+
 			BlockPos beside = pos.relative(direction);
 
 			if (level.getBlockState(beside).getBlock() instanceof TntBlock && TntBlock.prime(level, beside)) {
@@ -358,7 +365,7 @@ public class GunpowderFuseBlock extends Block {
 		if (level instanceof ServerLevel serverLevel) {
 			if (state.getValue(BURNING) > 0) {
 				serverLevel.scheduleTick(pos, this, STEP);
-			} else if (isFireBeside(level, pos)) {
+			} else if (oldState.is(BlockTags.FIRE) || isFireBeside(level, pos)) {
 				ignite(serverLevel, pos);
 			}
 		}
@@ -386,7 +393,8 @@ public class GunpowderFuseBlock extends Block {
 			level.gameEvent(player, GameEvent.BLOCK_CHANGE, pos);
 			player.awardStat(Stats.ITEM_USED.get(stack.getItem()));
 
-			if (stack.isDamageableItem()) {
+			// Also if it can't break, because it must not be used up then.
+			if (stack.has(DataComponents.MAX_DAMAGE)) {
 				stack.hurtAndBreak(1, player, hand.asEquipmentSlot());
 			} else {
 				stack.consume(1, player);
@@ -396,10 +404,11 @@ public class GunpowderFuseBlock extends Block {
 		return InteractionResult.SUCCESS;
 	}
 
-	/** Burning arrows and mobs light it. */
+	/** Burning arrows, players and mobs light it. */
 	@Override
 	protected void entityInside(BlockState state, Level level, BlockPos pos, Entity entity, InsideBlockEffectApplier effects, boolean intersects) {
-		if (level instanceof ServerLevel serverLevel && state.getValue(BURNING) == 0 && entity.isOnFire() && entity.mayInteract(serverLevel, pos)) {
+		if (level instanceof ServerLevel serverLevel && state.getValue(BURNING) == 0 && entity.isOnFire() && entity.mayInteract(serverLevel, pos)
+				&& (!(entity instanceof Mob) || serverLevel.getGameRules().get(GameRules.MOB_GRIEFING))) {
 			ignite(serverLevel, pos);
 		}
 	}

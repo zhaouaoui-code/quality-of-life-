@@ -496,11 +496,12 @@ public class GasTest {
 		BlockPos high = helper.absolutePos(new BlockPos(3, 60, 3));
 		List<GasCloud> clouds = new ArrayList<>();
 
+		// One above the other, because the chunks further away may not be loaded.
 		for (int i = 0; i < 12; i++) {
-			GasCloud.release(level, Vec3.atCenterOf(high.offset(i % 4 * 7, 0, i / 4 * 7)), Gas.SMOKE, 6.0F, 400);
+			GasCloud.release(level, Vec3.atCenterOf(high.above(i * 7)), Gas.SMOKE, 6.0F, 400);
 		}
 
-		level.getEntitiesOfClass(GasCloud.class, new AABB(high).inflate(40.0)).forEach(clouds::add);
+		level.getEntitiesOfClass(GasCloud.class, new AABB(high).expandTowards(0.0, 80.0, 0.0)).forEach(clouds::add);
 		helper.assertTrue(clouds.size() == 12, "There are " + clouds.size());
 		helper.runAfterDelay(16, () -> {
 			// Those that were just loaded look for their space at once, and all others every ten ticks.

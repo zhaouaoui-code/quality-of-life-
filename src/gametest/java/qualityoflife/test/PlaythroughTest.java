@@ -352,8 +352,8 @@ public class PlaythroughTest implements FabricClientGameTest {
 		step("smoke under the sky of the End", this::hideEndSky);
 		step("smoke hides you", this::hideFromSkeleton);
 		step("pouring a gunpowder fuse", this::pourFuse);
-		step("a burning gunpowder fuse", this::filmFuse);
 		step("a gunpowder fuse from close up", this::filmFuseCloseUp);
+		step("a burning gunpowder fuse", this::filmFuse);
 	}
 
 	private void step(String name, Step step) {
@@ -2878,7 +2878,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 	private void landmarks() {
 		command("fill -2 " + FLOOR + " 2 -2 " + (FLOOR + 1) + " 2 red_wool");
 		command("fill 2 " + FLOOR + " 4 2 " + (FLOOR + 2) + " 4 yellow_wool");
-		command("fill -1 " + FLOOR + " 8 1 " + (FLOOR + 3) + " 8 lime_wool");
+		command("fill -1 " + FLOOR + " 16 1 " + (FLOOR + 5) + " 16 lime_wool");
 		command("fill 5 " + FLOOR + " 9 7 " + (FLOOR + 5) + " 9 oak_log");
 	}
 
@@ -2905,6 +2905,9 @@ public class PlaythroughTest implements FabricClientGameTest {
 		film("out-of-the-smoke-dynamite", 50, 1);
 		context.getInput().releaseKey(options -> options.keyUp);
 		context.waitTicks(20);
+		// Back at it from outside.
+		context.getInput().lookAt(180.0F, 2.0F);
+		context.waitTicks(3);
 		photographWithHud("out-of-the-smoke");
 
 		deepArena(Blocks.GRASS_BLOCK);
@@ -2949,7 +2952,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 		command("fill -3 " + (FLOOR + 2) + " 2 -2 " + (FLOOR + 3) + " 2 glass");
 		command("fill 2 " + (FLOOR + 2) + " 2 3 " + (FLOOR + 3) + " 2 glass");
 		fly(0.5, FLOOR + 2.5, -7.0, 8.0F);
-		server(level -> launchBomb(level, Dynamite.SMOKE_BOMB, new Vec3(0.5, FLOOR + 2.5, 4.0), new Vec3(0.0, -1.0, 0.0), 1.0F));
+		server(level -> launchBomb(level, Dynamite.SMOKE_BOMB, new Vec3(0.5, FLOOR + 2.5, 5.0), new Vec3(0.0, -1.0, 0.0), 1.0F));
 		context.getInput().pressKey(InputConstants.KEY_F1);
 		film("smoke-in-a-house-dynamite", 80, 1);
 		context.getInput().pressKey(InputConstants.KEY_F1);
@@ -2972,7 +2975,11 @@ public class PlaythroughTest implements FabricClientGameTest {
 		context.waitTicks(50);
 		photographWithHud("moon-in-the-smoke");
 		command("time set noon");
-		command("execute in minecraft:the_end run fill 95 99 -5 105 99 5 end_stone");
+		// Commands can't fill what is not loaded.
+		server(level -> {
+			ServerLevel end = level.getServer().getLevel(Level.END);
+			BlockPos.betweenClosed(95, 99, -5, 105, 99, 5).forEach(pos -> end.setBlockAndUpdate(pos, Blocks.END_STONE.defaultBlockState()));
+		});
 		command("execute in minecraft:the_end run tp @a 100.5 100 0.5 0 -15");
 		context.waitTicks(80);
 
@@ -2981,6 +2988,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 			server(level -> launchBomb((ServerLevel) player().level(), Dynamite.SMOKE_BOMB, new Vec3(100.5, 101.0, -2.0), new Vec3(0.0, -1.0, 0.0), 1.0F));
 			context.waitTicks(50);
 			photographWithHud("the-end-in-the-smoke");
+			check(onServer(level -> player().level().dimension() == Level.END && player().onGround() && player().level().getEntitiesOfClass(GasCloud.class, new AABB(90, 95, -10, 110, 115, 10)).size() == 1), "There is no smoke in the End, or no ground");
 		} finally {
 			command("execute in minecraft:overworld run tp @a 0.5 " + FLOOR + " 0.5");
 			context.waitTicks(60);
@@ -3043,25 +3051,26 @@ public class PlaythroughTest implements FabricClientGameTest {
 		placePlayer(0.5, 0.0, 0.0F, 40.0F);
 		hold(new ItemStack(Items.GUNPOWDER, 8));
 
-		for (int z = 2; z < 5; z++) {
-			context.getInput().lookAt(new BlockPos(0, FLOOR - 1, z));
+		// At the middle of the top of three blocks in a row.
+		for (float pitch : new float[] {47.2F, 32.9F, 24.8F}) {
+			context.getInput().lookAt(0.0F, pitch);
 			context.waitTicks(5);
 			use();
 		}
 
 		check(treatsLeft() == 5, treatsLeft() + " are left");
-		check(onServer(level -> BlockPos.betweenClosedStream(0, FLOOR, 2, 0, FLOOR, 4).allMatch(pos -> level.getBlockState(pos).is(Dynamite.GUNPOWDER_FUSE))), "Some is missing");
+		check(onServer(level -> BlockPos.betweenClosedStream(0, FLOOR, 1, 0, FLOOR, 3).allMatch(pos -> level.getBlockState(pos).is(Dynamite.GUNPOWDER_FUSE))), "Some is missing");
 		context.getInput().lookAt(0.0F, 40.0F);
 		context.waitTicks(3);
 		photographWithHud("gunpowder-poured");
 		ItemStack flint = new ItemStack(Items.FLINT_AND_STEEL);
 		hold(flint);
-		context.getInput().lookAt(new BlockPos(0, FLOOR, 2));
+		context.getInput().lookAt(0.0F, 47.2F);
 		context.waitTicks(5);
 		context.getInput().pressKey(options -> options.keyUse);
 		film("gunpowder-lit-by-hand-dynamite", 50, 1);
 		check(onServer(level -> player().getMainHandItem().getDamageValue()) == 1, "The flint and steel should wear out");
-		check(onServer(level -> BlockPos.betweenClosedStream(0, FLOOR, 2, 0, FLOOR, 4).allMatch(pos -> level.getBlockState(pos).isAir())), "Some is left");
+		check(onServer(level -> BlockPos.betweenClosedStream(0, FLOOR, 1, 0, FLOOR, 3).allMatch(pos -> level.getBlockState(pos).isAir())), "Some is left");
 	}
 
 	private void layFuse() {
@@ -3075,10 +3084,10 @@ public class PlaythroughTest implements FabricClientGameTest {
 	/** Around a corner, past a branch and up a step to TNT with smoke in it, at dusk. */
 	private void filmFuse() {
 		deepArena(Blocks.GRASS_BLOCK);
-		command("time set 13500");
+		command("time set 13000");
 		layFuse();
 		command("setblock 6 " + (FLOOR + 1) + " 5 quality_of_life:smoke_tnt");
-		fly(0.5, FLOOR + 4.5, -4.0, 32.0F);
+		fly(0.5, FLOOR + 3.0, -1.5, 32.0F);
 		context.getInput().pressKey(InputConstants.KEY_F1);
 		context.waitTicks(20);
 		photographWithHud("gunpowder-fuse");
