@@ -22,6 +22,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.stats.Stats;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
@@ -205,7 +206,9 @@ public final class HammerLeap {
 		ServerLevel level = player.level();
 		Vec3 feet = player.position();
 		AABB below = player.getBoundingBox().inflate(LANDING_ROOM);
-		List<LivingEntity> foes = GroundSlam.findFoes(player, feet, LANDING_RADIUS, LANDING_HEIGHT).stream().filter(LivingEntity::canBeSeenAsEnemy)
+		DamageSource source = level.damageSources().source(Lightning.LANDING_DAMAGE, player);
+		List<LivingEntity> foes = GroundSlam.findFoes(player, feet, LANDING_RADIUS, LANDING_HEIGHT).stream()
+				.filter(foe -> foe.canBeSeenAsEnemy() && !foe.isInvulnerableTo(level, source))
 				.sorted(Comparator.comparingDouble(foe -> GroundSlam.distance(feet, foe))).toList();
 
 		// Somebody has to take the damage, or it stays with the player.
@@ -213,7 +216,7 @@ public final class HammerLeap {
 			return false;
 		}
 
-		foes.stream().limit(MOST_VICTIMS).forEach(foe -> foe.hurtServer(level, level.damageSources().source(Lightning.LANDING_DAMAGE, player), damage));
+		foes.stream().limit(MOST_VICTIMS).forEach(foe -> foe.hurtServer(level, source, damage));
 		// A little of what the smash of a mace looks like.
 		level.levelEvent(2013, BlockPos.containing(feet.subtract(0.0, 0.2, 0.0)), 200);
 		level.playSound(null, feet.x, feet.y, feet.z, SoundEvents.MACE_SMASH_GROUND, SoundSource.PLAYERS, 1.0F, 1.0F);

@@ -25,6 +25,8 @@ import qualityoflife.lightning.HammerBolt;
 import qualityoflife.lightning.HammerLeap;
 import qualityoflife.lightning.Lightning;
 import qualityoflife.lightning.ThorsHammerItem;
+import qualityoflife.shroom.Shroomlord;
+import qualityoflife.shroom.Shrooms;
 
 /** The hammer pulls its owner up. Players in these tests don't move by themselves, so how high they really get is part of the playthrough. */
 public class HammerLeapTest {
@@ -235,6 +237,22 @@ public class HammerLeapTest {
 		husk.setPermanentlyInvulnerable(true);
 		fall = leapAndFall(helper, player, HammerLeap.HEIGHT);
 		helper.assertTrue(fall == 9.0F, "On one that nothing hurts it cost the player " + fall);
+		player.discard();
+		helper.succeed();
+	}
+
+	/** Nothing can hurt him while he digs himself in. */
+	@GameTest
+	public void nobodyFallsForFreeOnTheShroomlord(GameTestHelper helper) {
+		ServerPlayer player = leaper(helper, 3);
+		Shroomlord lord = helper.spawnWithNoFreeWill(Shrooms.SHROOMLORD, PLACE);
+		lord.start(Shroomlord.Act.SINKING);
+		float fall = leapAndFall(helper, player, HammerLeap.HEIGHT);
+		helper.assertTrue(fall == 9.0F && lost(lord) == 0.0F, "On the shroomlord in the ground it cost the player " + fall + " and him " + lost(lord));
+		lord.start(Shroomlord.Act.NONE);
+		fall = leapAndFall(helper, player, HammerLeap.HEIGHT);
+		helper.assertTrue(fall == 0.0F && lost(lord) > 0.0F, "On the shroomlord it cost the player " + fall + " and him " + lost(lord));
+		lord.discard();
 		player.discard();
 		helper.succeed();
 	}
