@@ -21,7 +21,6 @@ import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -146,9 +145,13 @@ public final class SporeChestplate {
 
 	/** Once in each tick. */
 	public static void update(ServerPlayer player) {
-		ItemStack chestplate = player.getItemBySlot(EquipmentSlot.CHEST);
-		// A broken one does nothing, and the steps wait until it is repaired. What it gave before goes on.
-		boolean canHelp = chestplate.is(Shrooms.SPORE_CHESTPLATE) && !BrokenItems.isBroken(chestplate);
+		// If they died of the hit that broke it, it goes where all their things go.
+		if (BrokenItems.isBroken(player.getItemBySlot(EquipmentSlot.CHEST)) && player.isAlive()) {
+			BrokenItems.takeOff(player, EquipmentSlot.CHEST);
+		}
+
+		// Without it the steps wait. What it gave before goes on.
+		boolean canHelp = player.getItemBySlot(EquipmentSlot.CHEST).is(Shrooms.SPORE_CHESTPLATE);
 		Map<Step, Given> given = player.getAttachedOrElse(GIVEN, Map.of());
 
 		// That is all for almost everybody.

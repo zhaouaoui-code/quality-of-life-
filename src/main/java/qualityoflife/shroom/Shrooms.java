@@ -17,6 +17,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.BlockItem;
@@ -99,10 +100,11 @@ public final class Shrooms {
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.SPAWN_EGGS).register(tab -> tab.accept(SHROOMLORD_SPAWN_EGG));
 	}
 
-	/** The same as {@link Item.Properties#humanoidArmor}, but without what an enchanting table asks for. Anvils ask the tags for enchantments, and it is in none of them. */
+	/** The same as {@link Item.Properties#humanoidArmor}, but without what an enchanting table asks for. Anvils ask the tags for enchantments, and it is in none of them. No mob can wear it. */
 	private static Item.Properties chestplateWithoutEnchantments(ArmorMaterial material) {
 		return new Item.Properties().durability(ArmorType.CHESTPLATE.getDurability(material.durability())).attributes(material.createAttributes(ArmorType.CHESTPLATE))
-				.component(DataComponents.EQUIPPABLE, Equippable.builder(EquipmentSlot.CHEST).setEquipSound(material.equipSound()).setAsset(material.assetId()).build())
+				.component(DataComponents.EQUIPPABLE, Equippable.builder(EquipmentSlot.CHEST).setEquipSound(material.equipSound()).setAsset(material.assetId())
+						.setAllowedEntities(EntityTypes.PLAYER, EntityTypes.MANNEQUIN, EntityTypes.ARMOR_STAND).build())
 				.repairable(material.repairIngredient());
 	}
 

@@ -87,7 +87,6 @@ and run away from players.
 - They drop 1 spore of their kind, and possibly more with Looting.
 - 1 in 10 also drops its **mushroom cap**, which you can wear on your head. It does nothing but look silly.
 - 1 in 10 also drops a piece of **mushroom tissue**, which repairs a quarter of a Spore Chestplate in an anvil.
-- A Spore Chestplate never disappears: when it is worn out it looks broken and protects you from nothing, until you repair it with tissue.
 
 ### Spore balls
 
@@ -111,8 +110,8 @@ Craft spores with one other item, then throw the ball.
 
 ### Mushroom hut and the Shroomlord
 
-Every mushroom island that you haven't explored yet has one **mushroom hut**, a house in a giant red mushroom. Its chests hold spores, spore
-balls and some everyday loot. Nothing in it comes from the Nether but a few mushrooms.
+Every mushroom island that you haven't explored yet has one **mushroom hut**, a house in a giant red mushroom. Only some
+small islands have none. Its chests hold spores, spore balls and some everyday loot. Nothing in it comes from the Nether.
 
 - With cheats on, `/teleport mushroom_hut` (or `/tp mushroom_hut`) brings you to the door of the nearest one.
 - In the middle stands a T of mushroom stems with a **Spore Heart** in it, a block that is found nowhere else. Put any mushroom cap on top
@@ -136,7 +135,9 @@ It is as durable as a netherite chestplate and protects a little better than an 
 - Below 2 hearts it gives you a random good effect for a few seconds, and below 1 heart another one: speed, regeneration, resistance,
   strength, absorption, or very rarely instant health. Each of the two helps once a minute at most.
 - It can't be enchanted, but it takes every armor trim.
-- **Mushroom tissue** repairs a quarter of it in an anvil.
+- **Mushroom tissue** repairs a quarter of it in an anvil, as often as you like: it never gets more expensive.
+- It never disappears. When it is worn out it breaks, comes off by itself and lies in your inventory. Then it is just an item that nobody can wear, until you repair it.
+- Only players and armor stands can wear it, no mobs.
 
 ### Saplingers
 
@@ -324,8 +325,8 @@ An iron block, a netherite ingot and an iron block in the top row, a wind charge
 that is enchanted with **Loyalty**, at any level.
 
 - **Hits as hard as a trident**, and does the same 8 damage when thrown. It lasts 1000 uses. In an anvil, each end rod repairs an eighth of that.
-  Blocks of iron don't repair it any more.
-  It never disappears: when it is worn out it looks cracked, hits like a bare hand and can't be thrown or use its charge, until you repair it.
+  Blocks of iron don't repair it any more. You can repair it as often as you like: it never gets more expensive.
+  It never disappears. When it is worn out it cracks, and then it is just an item: you can't throw it, put it down or use its charge until you repair it, and it hits like a bare hand.
 - **Right-click throws it**, head first and with a little wobble. After the first mob it flies on to others by itself, up to 3 altogether, and then back to your hand,
   through walls if it has to. When it is back it rests for a second before you can use it again. It only seeks monsters within 10 blocks that it can see, whoever attacks you, and more of the kind of mob that you threw
   it at. It leaves villagers, pets and mobs with a name or a lead alone, unless they attack you or you throw it right at them.
@@ -338,7 +339,8 @@ that is enchanted with **Loyalty**, at any level.
   A battery only works through a tesla coil: battery → coil → hammer. An enchanted hammer can't be charged.
 - **Tap T to slam the ground** with a charged hammer in your hand: you lift it over your head and smash it down, for 10 damage (5 hearts) to everyone within 5 blocks, and it throws
   everyone back. It does not go through walls and spares you, your pets, your mount and your team. It needs a pause of 1.5 seconds and ground within 3 blocks below you.
-- **Tap T twice, quickly, to leap** 12 blocks up into the air: you point the hammer at the sky, and it pulls you up. The way back down to where you began does not hurt, but everything below that does.
+- **Tap T twice, quickly, to leap** 12 blocks up into the air: you point the hammer at the sky, and it pulls you up. The way down hurts like any other fall.
+  But if you land on a mob, you take no damage. That mob and those within 2.5 blocks, 4 altogether, take the damage of the fall instead, up to 4 (2 hearts) each. Your pets and your team are safe, but they don't soften your fall either.
   You keep running in the same direction, and it works in the air, too, for example out of a fall. There has to be room above your head, and you can't be stuck in a cobweb, a berry bush or
   powder snow, or else two taps are just a ground slam. After a second you can go on, for example slam the ground when you land.
 - **Hold T to charge a lightning bolt**, for 2 seconds, and let go to shoot it, like a bow. A bar below the crosshair shows when it is ready. If you let go too early, nothing happens and the charge stays,

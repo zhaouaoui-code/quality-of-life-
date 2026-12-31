@@ -159,12 +159,24 @@ public class ThorsHammerTest {
 	}
 
 	private static void put(GameTestHelper helper, ItemStack stack, BlockPos pos) {
+		if (BrokenItems.isBroken(stack)) {
+			layBroken(helper, stack, pos);
+			return;
+		}
+
 		Block block = Block.byItem(stack.getItem());
 		BlockPos below = helper.absolutePos(pos.below());
 		BlockHitResult hit = new BlockHitResult(Vec3.upFromBottomCenterOf(below, 1.0), Direction.UP, below, false);
 		// Without a player hammers are placed too.
 		stack.useOn(new UseOnContext(helper.getLevel(), null, InteractionHand.MAIN_HAND, stack, hit));
 		helper.assertBlockPresent(block, pos);
+	}
+
+	/** Nobody can put a broken one down, but one from before version 1.8.0 may still stand somewhere. */
+	private static void layBroken(GameTestHelper helper, ItemStack hammer, BlockPos pos) {
+		put(helper, new ItemStack(Lightning.THORS_HAMMER), pos);
+		helper.getBlockEntity(pos, ThorsHammerBlockEntity.class).applyComponentsFromItemStack(hammer);
+		helper.setBlock(pos, helper.getBlockState(pos).setValue(ThorsHammerBlock.BROKEN, true));
 	}
 
 	private static void put(GameTestHelper helper, Block block, int x, int y, int z) {
@@ -1697,18 +1709,46 @@ public class ThorsHammerTest {
 		helper.succeed();
 	}
 
-	/** It is put down and picked up like any other, and does not forget anything. */
+	/** Neither by someone who sneaks, nor in creative mode, nor by something that is no player. */
+	@GameTest
+	public void nobodyPutsABrokenHammerDown(GameTestHelper helper) {
+		ground(helper);
+
+		for (GameType mode : List.of(GameType.SURVIVAL, GameType.CREATIVE)) {
+			for (InteractionHand hand : InteractionHand.values()) {
+				ServerPlayer player = player(helper, THROWER, ItemStack.EMPTY);
+				player.setGameMode(mode);
+				player.setItemInHand(hand, broken(2));
+				player.setShiftKeyDown(true);
+				BlockPos below = helper.absolutePos(PLACE.below());
+				BlockHitResult hit = new BlockHitResult(Vec3.upFromBottomCenterOf(below, 1.0), Direction.UP, below, false);
+				InteractionResult result = player.gameMode.useItemOn(player, player.level(), player.getItemInHand(hand), hand, hit);
+				helper.assertFalse(result.consumesAction(), "Something happened: " + result);
+				helper.assertBlockPresent(Blocks.AIR, PLACE);
+				assertSame(helper, player.getItemInHand(hand), broken(2), "After the click");
+				helper.assertFalse(ThorsHammerItem.rests(player), "It should not need a pause");
+				player.discard();
+			}
+		}
+
+		ItemStack hammer = broken(2);
+		BlockPos below = helper.absolutePos(PLACE.below());
+		hammer.useOn(new UseOnContext(helper.getLevel(), null, InteractionHand.MAIN_HAND, hammer, new BlockHitResult(Vec3.upFromBottomCenterOf(below, 1.0), Direction.UP, below, false)));
+		helper.assertBlockPresent(Blocks.AIR, PLACE);
+		assertSame(helper, hammer, broken(2), "Without a player");
+		helper.succeed();
+	}
+
+	/** One that has been standing there since before version 1.8.0 can be picked up, and does not forget anything. */
 	@GameTest(maxTicks = 60)
-	public void brokenHammerLiesThereBroken(GameTestHelper helper) {
+	public void brokenHammerOnTheGroundIsNotLost(GameTestHelper helper) {
 		ground(helper);
 		ItemStack hammer = broken(2);
 		hammer.set(DataComponents.CUSTOM_NAME, Component.literal("Crusher"));
 		ItemStack before = hammer.copy();
-		ServerPlayer player = player(helper, THROWER, hammer);
-		player.setShiftKeyDown(true);
-		clickGround(helper, player, PLACE);
+		ServerPlayer player = player(helper, THROWER, ItemStack.EMPTY);
+		put(helper, hammer, PLACE);
 		assertLiesBroken(helper, PLACE, before);
-		helper.assertTrue(player.getMainHandItem().isEmpty(), "It should not be in the hand any more");
 
 		BlockEntity entity = helper.getBlockEntity(PLACE, ThorsHammerBlockEntity.class);
 		var registries = helper.getLevel().registryAccess();

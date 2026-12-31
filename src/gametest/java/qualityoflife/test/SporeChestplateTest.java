@@ -602,22 +602,29 @@ public class SporeChestplateTest {
 
 	// When it is broken
 
+	/** It comes off when it breaks. This repairs it, and puts it on again. */
+	private static void repairAndWear(GameTestHelper helper, ServerPlayer player, int damage) {
+		helper.assertTrue(player.getItemBySlot(EquipmentSlot.CHEST).isEmpty(), "It is still worn");
+		ItemStack stack = player.getInventory().removeItemNoUpdate(player.getInventory().findSlotMatchingItem(broken()));
+		stack.setDamageValue(damage);
+		player.setItemSlot(EquipmentSlot.CHEST, stack);
+	}
+
 	/** Neither of the two steps is used up by that. As soon as it is a bit better, it helps. */
 	@GameTest
 	public void doesNotHelpWhenItIsBroken(GameTestHelper helper) {
 		ServerPlayer player = wearer(helper, 20.0F);
 		player.setItemSlot(EquipmentSlot.CHEST, broken());
 
-		for (float health : new float[] {20.0F, 3.0F, 1.0F, 20.0F, 1.0F}) {
+		for (float health : new float[] {1.0F, 20.0F, 3.0F, 1.0F, 20.0F}) {
 			assertHelpsAt(helper, player, health, 0, "Broken, with " + health + " health");
 		}
 
-		ItemStack stack = player.getItemBySlot(EquipmentSlot.CHEST);
-		stack.setDamageValue(stack.getMaxDamage() - 2);
+		repairAndWear(helper, player, broken().getMaxDamage() - 2);
 		assertHelpsAt(helper, player, 3.0F, 1, "With one more durability, below two hearts");
-		stack.setDamageValue(stack.getMaxDamage() - 1);
+		player.setItemSlot(EquipmentSlot.CHEST, broken());
 		assertHelpsAt(helper, player, 1.0F, 0, "Broken again, below one heart");
-		stack.setDamageValue(0);
+		repairAndWear(helper, player, 0);
 		assertHelpsAt(helper, player, 1.0F, 1, "As good as new, below one heart");
 		leave(helper, player);
 		helper.succeed();
@@ -641,7 +648,7 @@ public class SporeChestplateTest {
 
 		helper.assertTrue(effects.equals(new HashSet<>(player.getActiveEffects())) && player.getAbsorptionAmount() == absorption, "It gave " + effects + ", and now there is " + player.getActiveEffects());
 		// Both steps were used, and breaking and repairing it does not change that.
-		stack.setDamageValue(0);
+		repairAndWear(helper, player, 0);
 		assertHelpsAt(helper, player, 1.0F, 0, "Repaired");
 		leave(helper, player);
 		helper.succeed();
@@ -660,12 +667,11 @@ public class SporeChestplateTest {
 		helper.startSequence().thenIdle(5)
 				.thenExecute(() -> {
 					assertHelps(helper, player, left, 0, "After the hit that broke it");
-					helper.assertTrue(player.getItemBySlot(EquipmentSlot.CHEST).is(Shrooms.SPORE_CHESTPLATE), "It is gone");
 					player.setHealth(3.0F);
-					player.getItemBySlot(EquipmentSlot.CHEST).setDamageValue(0);
+					repairAndWear(helper, player, 0);
 				}).thenIdle(5)
 				.thenExecute(() -> {
-					assertHelps(helper, player, 3.0F, 1, "Repaired while it is worn");
+					assertHelps(helper, player, 3.0F, 1, "Repaired");
 					leave(helper, player);
 				}).thenSucceed();
 	}
@@ -681,7 +687,7 @@ public class SporeChestplateTest {
 
 		helper.runAfterDelay(SporeChestplate.RECOVERY_TICKS + 10, () -> {
 			assertHelpsAt(helper, player, 3.0F, 0, "Still broken after a minute");
-			player.getItemBySlot(EquipmentSlot.CHEST).setDamageValue(100);
+			repairAndWear(helper, player, 100);
 			assertHelpsAt(helper, player, 3.0F, 1, "Repaired after a minute");
 			leave(helper, player);
 			helper.succeed();
@@ -761,11 +767,7 @@ public class SporeChestplateTest {
 			}
 		}
 
-		helper.assertTrue(json(helper, "equipment/spore_broken").getAsJsonObject("layers").keySet().equals(json(helper, "equipment/spore").getAsJsonObject("layers").keySet()), "Somebody can not wear a broken one");
-
-		for (String picture : List.of("item/spore_chestplate_broken", "entity/spore_chestplate_broken", "entity/equipment/humanoid/spore_broken")) {
-			helper.assertTrue(SporeChestplateTest.class.getResource("/assets/quality_of_life/textures/" + picture + ".png") != null, "There is no picture " + picture);
-		}
+		helper.assertTrue(SporeChestplateTest.class.getResource("/assets/quality_of_life/textures/item/spore_chestplate_broken.png") != null, "There is no picture");
 
 		helper.succeed();
 	}

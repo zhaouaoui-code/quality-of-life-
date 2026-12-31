@@ -231,6 +231,7 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		step("a bolt seen from the side", this::filmBoltFromTheSide);
 		step("letting go too early", this::letGoTooEarly);
 		step("leaping with the hammer", this::leapWithHammer);
+		step("landing on somebody after a leap", this::landOnSomebody);
 		step("leaping from a horse", this::leapFromHorse);
 		step("tapping very quickly", this::tapVeryQuickly);
 		step("leaping on a ladder", this::leapOnLadder);
@@ -1306,6 +1307,14 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		frame.setItem(hammer.copy(), false);
 		level.addFreshEntity(frame);
 		BlockPos below = new BlockPos(2 * x, FLOOR - 1, 1);
+
+		// Nobody can put a broken one down, but in an older world one may still stand there.
+		if (BrokenItems.isBroken(hammer)) {
+			level.setBlockAndUpdate(below.above(), Lightning.THORS_HAMMER.defaultBlockState());
+			level.getBlockEntity(below.above()).applyComponentsFromItemStack(hammer);
+			return;
+		}
+
 		hammer.useOn(new UseOnContext(level, null, InteractionHand.MAIN_HAND, hammer, new BlockHitResult(Vec3.upFromBottomCenterOf(below, 1.0), Direction.UP, below, false)));
 	}
 
@@ -1929,12 +1938,50 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 			});
 			System.out.println("PLAYTHROUGH measured: the hammer pulled the player " + top[0] + " blocks up");
 			check(top[0] > 11.0 && top[0] < 13.5, "It pulled the player " + top[0] + " blocks up");
-			check(landed[0] && onServer(level -> player().getHealth() == player().getMaxHealth()), "The way down cost " + onServer(level -> player().getMaxHealth() - player().getHealth()));
+			float lost = onServer(level -> player().getMaxHealth() - player().getHealth());
+			// The husk is too far away to land on it.
+			check(landed[0] && lost >= 7.0F && lost <= 10.0F, "The way down cost " + lost);
 			check(slams() == 2 && hurtHusks() == 0 && !isChatOpen(), "It has " + slams() + " charges, and hurt " + hurtHusks() + " husks");
 			// Right after the landing the hammer can slam the ground, and a slow second tap is one for itself.
 			context.getInput().pressKey(InputConstants.KEY_T);
 			context.waitTicks(GroundSlam.WINDUP + 5);
 			check(slams() == 1 && hurtHusks() == 1 && onServer(level -> player().getY()) < FLOOR + 1.0, "One tap should slam the ground, but there are " + slams() + " charges");
+			setCamera(CameraType.FIRST_PERSON);
+		}
+	}
+
+	/** Down onto one of them, who stands there with others around. It is the same from behind and from the front. */
+	private void landOnSomebody() {
+		for (String view : List.of("from-the-front", "from-behind")) {
+			arena();
+			stand(new BlockPos(0, FLOOR, 0));
+			hold(hammer(3));
+			context.getInput().lookAt(0.0F, 12.0F);
+			setCamera(view.equals("from-behind") ? CameraType.THIRD_PERSON_BACK : CameraType.THIRD_PERSON_FRONT);
+			context.waitTicks(10);
+			tapTwice();
+			int[] ticks = {0};
+			boolean[] landed = {false};
+			film("hammer-landing-" + view, 60, 2, level -> {
+				if (++ticks[0] == HammerLeap.RISE_TICKS) {
+					// Four around the place where the player comes down, and one who is too far away.
+					for (Vec3 place : List.of(new Vec3(0.6, FLOOR, 0.6), new Vec3(1.8, FLOOR, 0.9), new Vec3(-0.9, FLOOR, 0.3), new Vec3(0.3, FLOOR, 2.0), new Vec3(4.5, FLOOR, 1.5))) {
+						spawn(level, EntityTypes.HUSK, place, 180.0F).removeFreeWill();
+					}
+				}
+
+				if (ticks[0] > HammerLeap.RISE_TICKS && player().onGround()) {
+					landed[0] = true;
+				}
+
+				return false;
+			});
+			float lost = onServer(level -> player().getMaxHealth() - player().getHealth());
+			List<Float> theirs = onServer(level -> all(level, Husk.class).stream().map(husk -> husk.getMaxHealth() - husk.getHealth()).toList());
+			System.out.println("PLAYTHROUGH measured: landing on somebody cost the player " + lost + " health, and the husks " + theirs);
+			check(landed[0] && lost == 0.0F, "It cost the player " + lost);
+			check(hurtHusks() == 4 && theirs.stream().allMatch(health -> health <= HammerLeap.MOST_DAMAGE), "The husks lost " + theirs);
+			check(slams() == 2, "It has " + slams() + " charges");
 			setCamera(CameraType.FIRST_PERSON);
 		}
 	}
@@ -2005,7 +2052,7 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		tapTwice();
 		double top = highest(50);
 		System.out.println("PLAYTHROUGH measured: the hammer pulled the player " + top + " blocks up from a horse");
-		check(top > 9.0 && slams() == 0 && onServer(level -> !player().isPassenger() && player().getHealth() == player().getMaxHealth()), "From a horse it is " + top + " blocks, with " + slams() + " charges left");
+		check(top > 9.0 && slams() == 0 && onServer(level -> !player().isPassenger() && player().isAlive()), "From a horse it is " + top + " blocks, with " + slams() + " charges left");
 	}
 
 	/** Once with the hammer in the hand, and once while it is in the air. Everything else stays where they died. */
@@ -2098,7 +2145,7 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		command("time set noon");
 	}
 
-	/** A click only says what is wrong, the key opens the chat, and a coil keeps its charge. But it can be put down and picked up. */
+	/** A click only says what is wrong, the key opens the chat, a coil keeps its charge, and it can not be put down. */
 	private void useBrokenHammer() {
 		arena();
 		stand(new BlockPos(0, FLOOR, -4));
@@ -2129,12 +2176,10 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		context.getInput().holdKey(options -> options.keyShift);
 		context.waitTicks(3);
 		clickOn(Vec3.atBottomCenterOf(pos));
+		photographWithHud("hammer-broken-is-not-put-down");
 		context.getInput().releaseKey(options -> options.keyShift);
-		check(blockAt(pos).is(Lightning.THORS_HAMMER) && blockAt(pos).getValue(ThorsHammerBlock.BROKEN) && !holdsHammer(), "It was not put down");
-		photographWithHud("hammer-broken-put-down");
-		context.waitTicks(15);
-		clickOn(Vec3.atBottomCenterOf(pos).add(0.0, 0.3, 0.0));
-		check(blockAt(pos).isAir() && holdsBroken(2), "It was picked up as " + onServer(level -> player().getMainHandItem()));
+		context.waitTicks(3);
+		check(blockAt(pos).isAir() && context.computeOnClient(client -> client.level.getBlockState(pos).isAir()) && holdsBroken(2), "It was put down");
 	}
 
 	/** It still hits, and comes back broken. */
@@ -2372,6 +2417,7 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		server(level -> {
 			player().getInventory().clearContent();
 			player().removeAllEffects();
+			player().setHealth(player().getMaxHealth());
 		});
 		context.waitTicks(5);
 	}

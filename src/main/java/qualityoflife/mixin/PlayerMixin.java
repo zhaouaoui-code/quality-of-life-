@@ -2,6 +2,7 @@ package qualityoflife.mixin;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
@@ -15,7 +16,9 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import qualityoflife.lightning.HammerLeap;
 import qualityoflife.lightning.ReturningHammers;
 import qualityoflife.metallurgy.Alloy;
 import qualityoflife.metallurgy.SeabedWalker;
@@ -46,6 +49,14 @@ abstract class PlayerMixin extends LivingEntity implements SeabedWalker {
 	private void qualityOfLife$keepHammerInMenu(ServerLevel level, CallbackInfo info) {
 		if ((Object) this instanceof ServerPlayer player) {
 			ReturningHammers.emptyMenu(player);
+		}
+	}
+
+	/** The game asks this when someone hits the ground. */
+	@Inject(method = "causeFallDamage", at = @At("HEAD"), cancellable = true)
+	private void qualityOfLife$landOnSomebody(double distance, float multiplier, DamageSource source, CallbackInfoReturnable<Boolean> info) {
+		if ((Object) this instanceof ServerPlayer player && HammerLeap.land(player, distance)) {
+			info.setReturnValue(false);
 		}
 	}
 

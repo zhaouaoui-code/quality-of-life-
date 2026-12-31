@@ -11,9 +11,13 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.stats.Stats;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -22,8 +26,8 @@ import net.minecraft.world.item.enchantment.Repairable;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Items that never disappear. Like an elytra they keep their last durability, and then they are broken: they protect nobody and hit
- * like a bare hand, until somebody repairs them. Nothing remembers that they are broken, only their durability says so.
+ * Items that never disappear. Like an elytra they keep their last durability, and then they are broken: just an item that nobody can
+ * wear, throw, put down or use, until somebody repairs it. Nothing remembers that they are broken, only their durability says so.
  */
 public final class BrokenItems {
 	/** All items that are like that. They have to tell it themselves in their tooltip, with {@link #addTooltip}. */
@@ -50,6 +54,33 @@ public final class BrokenItems {
 		Holder<Item> first = repairable == null ? null : repairable.items().stream().findFirst().orElse(null);
 		return first == null ? Component.translatable("tooltip.quality_of_life.broken")
 				: Component.translatable("tooltip.quality_of_life.broken.repair", new ItemStack(first).getHoverName());
+	}
+
+	/** For someone who tries to use a broken one. It tells them why nothing happens. */
+	public static InteractionResult refuse(Player player, ItemStack stack) {
+		if (player instanceof ServerPlayer) {
+			player.sendOverlayMessage(describe(stack));
+		}
+
+		return InteractionResult.FAIL;
+	}
+
+	/** Puts what they wear into their inventory, because it broke. If there is no room, it lies at their feet and waits there. */
+	public static void takeOff(ServerPlayer player, EquipmentSlot slot) {
+		ItemStack stack = player.getItemBySlot(slot);
+		player.setItemSlot(slot, ItemStack.EMPTY);
+		player.sendOverlayMessage(describe(stack));
+		int free = player.getInventory().getFreeSlot();
+
+		if (free >= 0) {
+			player.getInventory().setItem(free, stack);
+			return;
+		}
+
+		ItemEntity item = new ItemEntity(player.level(), player.getX(), player.getY(), player.getZ(), stack);
+		item.setDefaultPickUpDelay();
+		item.setUnlimitedLifetime();
+		player.level().addFreshEntity(item);
 	}
 
 	/**

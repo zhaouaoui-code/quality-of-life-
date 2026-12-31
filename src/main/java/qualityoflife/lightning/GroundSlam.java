@@ -1,5 +1,7 @@
 package qualityoflife.lightning;
 
+import java.util.List;
+
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
@@ -149,21 +151,12 @@ public class GroundSlam extends Entity {
 
 	private static void slam(ServerLevel level, ServerPlayer player, Vec3 center) {
 		DamageSource source = level.damageSources().source(Lightning.SLAM_DAMAGE, player);
-		// Seen from a little above the ground, or every carpet would be a wall.
-		Vec3 eye = center.add(0.0, 0.6, 0.0);
 
-		for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(RADIUS, HEIGHT, RADIUS),
-				entity -> Foes.isFoe(player, entity))) {
-			Vec3 way = victim.position().subtract(center).multiply(1.0, 0.0, 1.0);
-			float distance = Math.max((float) way.length() - victim.getBbWidth() / 2.0F, 0.0F);
-
-			if (distance <= RADIUS && ServerExplosion.getSeenPercent(eye, victim) > 0.0F) {
-				float power = 1.0F - distance / RADIUS;
-
-				if (victim.hurtServer(level, source, DAMAGE)) {
-					ShockArcs.show(level, victim, ChargedWeapons.SHOCK_TICKS);
-					push(victim, way.lengthSqr() < 1.0E-4 ? player.getLookAngle().multiply(1.0, 0.0, 1.0) : way, power);
-				}
+		for (LivingEntity victim : findFoes(player, center, RADIUS, HEIGHT)) {
+			if (victim.hurtServer(level, source, DAMAGE)) {
+				Vec3 way = victim.position().subtract(center).multiply(1.0, 0.0, 1.0);
+				ShockArcs.show(level, victim, ChargedWeapons.SHOCK_TICKS);
+				push(victim, way.lengthSqr() < 1.0E-4 ? player.getLookAngle().multiply(1.0, 0.0, 1.0) : way, 1.0F - distance(center, victim) / RADIUS);
 			}
 		}
 
@@ -177,6 +170,19 @@ public class GroundSlam extends Entity {
 		GroundSlam lightning = new GroundSlam(Lightning.GROUND_SLAM, level);
 		lightning.snapTo(center);
 		level.addFreshEntity(lightning);
+	}
+
+	/** Everybody around this place on the ground whom the player may hit, and whom no wall protects. */
+	static List<LivingEntity> findFoes(ServerPlayer player, Vec3 center, float radius, double height) {
+		// Seen from a little above the ground, or every carpet would be a wall.
+		Vec3 eye = center.add(0.0, 0.6, 0.0);
+		return player.level().getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(radius, height, radius),
+				entity -> Foes.isFoe(player, entity) && distance(center, entity) <= radius && ServerExplosion.getSeenPercent(eye, entity) > 0.0F);
+	}
+
+	/** How far it is along the ground to the side of someone. */
+	static float distance(Vec3 center, LivingEntity entity) {
+		return Math.max((float) entity.position().subtract(center).horizontalDistance() - entity.getBbWidth() / 2.0F, 0.0F);
 	}
 
 	private static void play(ServerLevel level, Vec3 pos, SoundEvent sound, float volume, float pitch) {

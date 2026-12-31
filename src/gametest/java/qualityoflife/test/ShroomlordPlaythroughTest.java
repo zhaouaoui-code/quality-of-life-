@@ -722,10 +722,11 @@ public class ShroomlordPlaythroughTest extends Playthrough {
 			waitUntil(level -> lord.getAct() == Act.CALLING, 2 * Shroomlord.FIRST_CALL, "He does not call anybody");
 			long time = onServer(ServerLevel::getGameTime) - start;
 			waitUntil(level -> !all(level, AngryMushling.class).isEmpty(), Shroomlord.CALL_TICK + 5, "Nobody comes");
-			List<Entity> targets = onServer(level -> all(level, AngryMushling.class).stream().<Entity>map(Mob::getTarget).toList());
-			System.out.println("PLAYTHROUGH measured: the shroomlord called " + targets.size() + " mushlings after " + time + " ticks");
+			// Whether each of them is after the player.
+			List<Boolean> after = onServer(level -> all(level, AngryMushling.class).stream().map(mushling -> mushling.getTarget() == player()).toList());
+			System.out.println("PLAYTHROUGH measured: the shroomlord called " + after.size() + " mushlings after " + time + " ticks");
 			check(time >= Shroomlord.FIRST_CALL, "He called them after only " + time + " ticks");
-			check(targets.size() >= Shroomlord.MIN_MUSHLINGS && targets.size() <= Shroomlord.MAX_MUSHLINGS && targets.stream().allMatch(target -> target == player()), "They are after " + targets);
+			check(after.size() >= Shroomlord.MIN_MUSHLINGS && after.size() <= Shroomlord.MAX_MUSHLINGS && !after.contains(false), "Are they after the player? " + after);
 		} finally {
 			toughen(20.0, 0.0);
 		}

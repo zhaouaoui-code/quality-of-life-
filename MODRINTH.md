@@ -40,7 +40,7 @@ Craft the spores into balls and throw them:
 
 ### Mushroom huts and the Shroomlord
 
-Every newly explored mushroom island hides a **mushroom hut**, a house in a giant red mushroom with a few chests to loot. In the middle
+Almost every newly explored mushroom island hides a **mushroom hut**, a house in a giant red mushroom with a few chests to loot. In the middle
 stands a **Spore Heart** between mushroom stems. Put a mushroom cap on top of it, and the **Shroomlord** climbs out of the ground: a boss
 halfway between an iron golem and a wither, beatable in iron armor.
 
@@ -48,9 +48,9 @@ halfway between an iron golem and a wither, beatable in iron armor.
 - He smashes the ground, digs his way to whoever hides, and calls 3 or 4 angry mushlings to help him.
 - When a quarter of his health is left, green spores burst out of him and make everyone around him dizzy.
 
-He drops the **Spore Chestplate**. It is as durable as netherite and protects a little better than iron. When you are down to 2 hearts, it gives
-you a random good effect for a few seconds, and at 1 heart another one. It can't be enchanted, and **mushroom tissue** repairs it. It never
-disappears: when it is worn out it looks broken and does nothing, until you repair it.
+He drops the **Spore Chestplate**. It is as durable as netherite and protects a little better than iron. Below 2 hearts, it gives
+you a random good effect for a few seconds, and below 1 heart another one. It can't be enchanted, mobs can't wear it, and **mushroom tissue**
+repairs it. It never disappears: when it is worn out it breaks and comes off, and is just an item until you repair it.
 
 With cheats on, `/teleport mushroom_hut` brings you to the nearest hut.
 
@@ -148,7 +148,7 @@ Catch lightning with a lightning rod and lead it through your base.
 
 Craft it from **2 iron blocks, a netherite ingot, 2 wind charges, a breeze rod and a trident with Loyalty**. It hits as hard as a trident.
 **End rods** repair it in an anvil, an eighth of its durability each.
-When it is worn out it doesn't disappear, but it is broken and good for nothing until you repair it.
+It never disappears: when it is worn out it cracks, and is just an item until you repair it.
 
 - **Right-click throws it.** It flies head first, hits up to 3 mobs, one after the other, and then comes back to your hand by itself.
   After that it rests for a second. Each throw makes you a little hungry, like sprinting does.
@@ -157,7 +157,8 @@ When it is worn out it doesn't disappear, but it is broken and good for nothing 
   Tesla Coil. With an empty hammer in your hand, look at a charged coil and press T, or right-click it, to take its charge. A battery can charge the coil, but not the hammer itself.
 - **Tap T with a charged hammer** to lift it over your head and smash it into the ground. Lightning deals 5 hearts to everyone within 5 blocks and throws them back.
   Without a charge, T opens the chat as always, unless you look at a Tesla Coil.
-- **Tap T twice** to point the hammer at the sky and let it pull you 12 blocks up into the air. Falling back down to where you started doesn't hurt.
+- **Tap T twice** to point the hammer at the sky and let it pull you 12 blocks up into the air. The fall hurts, unless you land on a mob:
+  then up to 4 mobs there take the damage instead of you, 2 hearts each.
 - **Hold T for 2 seconds and let go** to shoot a lightning bolt as far as an arrow can fly. It does 100 damage, enough for the toughest leader zombie, and 25 to bosses (the ender dragon only when you hit its head).
   From there it jumps to monsters close by for 2 hearts each.
 - A strike of lightning gives the hammer 3 charges, and that is all it can hold. Each slam, each leap and each bolt takes one. You can give the hammer another key in the controls.
@@ -209,12 +210,13 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 
 ## Changelog for 1.8.0
 
-- New: mushroom huts. There is one on every mushroom island that you haven't explored yet, with chests full of spores, spore balls and some everyday loot.
+- New: mushroom huts. There is one on almost every mushroom island that you haven't explored yet, with chests full of spores, spore balls and some everyday loot.
 - New: the Shroomlord, a boss who sleeps in the Spore Heart of the hut. Put a mushroom cap on top of the heart to awaken him. He has 200 health, exactly between an iron golem and a wither, and can be beaten in iron armor. He calls angry mushlings, and green spores burst out of him when he is nearly beaten.
 - New: the Spore Chestplate, which the Shroomlord always drops. It is as durable as netherite, protects a little better than iron, and helps you with a random good effect when you are almost dead. It can't be enchanted.
 - New: mushroom tissue, a rare drop of mushlings. It repairs the Spore Chestplate in an anvil.
 - New: `/teleport mushroom_hut` and `/tp mushroom_hut` bring you to the nearest mushroom hut. You need cheats for that.
-- Thor's Hammer never disappears any more. When it is worn out it cracks and does nothing until you repair it in an anvil. The Spore Chestplate does the same.
+- Thor's Hammer never disappears any more. When it is worn out it cracks and is just an item until you repair it in an anvil. The Spore Chestplate does the same. An anvil never gets more expensive for these two.
+- Falling after a leap with Thor's Hammer hurts now, even where you started. But if you land on a mob, you take no damage, and up to 4 mobs there take it instead, 2 hearts each.
 
 ## Changelog for 1.7.2
 

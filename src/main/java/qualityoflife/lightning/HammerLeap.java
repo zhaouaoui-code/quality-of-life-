@@ -1,10 +1,13 @@
 package qualityoflife.lightning;
 
+import java.util.Comparator;
+
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -16,7 +19,11 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.stats.Stats;
+import net.minecraft.util.Mth;
+import net.minecraft.util.Unit;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Blocks;
@@ -26,11 +33,12 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 import qualityoflife.BrokenItems;
+import qualityoflife.Foes;
 import qualityoflife.QualityOfLife;
 
 /**
  * A charged hammer pulls its owner up into the air. They point it at the sky, and off they go. It costs a charge, like a ground
- * slam and a bolt. The fall back to where they began does not hurt.
+ * slam and a bolt. The way down hurts like any other fall, unless they land on somebody. Then those below get hurt instead.
  */
 public final class HammerLeap {
 	/** How high they get, in blocks. */
@@ -44,8 +52,23 @@ public final class HammerLeap {
 	public static final AttachmentType<Leap> LEAPING = AttachmentRegistry.create(QualityOfLife.id("hammer_leap"),
 			builder -> builder.syncWith(Leap.STREAM_CODEC, AttachmentSyncPredicate.all()));
 
+	/** The most that a landing does to each of those below. A ground slam does more than twice as much. */
+	public static final float MOST_DAMAGE = 4.0F;
+	/** How many of them it hits. */
+	public static final int MOST_VICTIMS = 4;
+	/** How far around the player they can be. */
+	public static final float LANDING_RADIUS = 2.5F;
+	private static final double LANDING_HEIGHT = 1.5;
+	/** Someone counts as below the player if they are this close to them. They may have moved since the player aimed at them. */
+	private static final double LANDING_ROOM = 0.5;
+
+	/** Who has not been on the ground since their leap. */
+	private static final AttachmentType<Unit> IN_THE_AIR = AttachmentRegistry.create(QualityOfLife.id("hammer_leap_landing"));
+
 	/** It is over before they are down again, so that they can slam the ground when they land. */
 	private static final int COOLDOWN = 20;
+	/** For this long the game does not wonder about their speed. It is the same after a wind charge. */
+	private static final int GRACE_TICKS = 40;
 	/** How much space there has to be over their head. */
 	private static final double ROOM = 1.0;
 
@@ -106,6 +129,7 @@ public final class HammerLeap {
 		show(level, player, hand);
 		pull(player);
 		player.setAttached(LEAPING, new Leap(hand, level.getGameTime()));
+		player.setAttached(IN_THE_AIR, Unit.INSTANCE);
 		return true;
 	}
 
@@ -123,15 +147,10 @@ public final class HammerLeap {
 	}
 
 	private static void pull(ServerPlayer player) {
-		Vec3 begin = player.position();
-		Vec3 before = player.currentImpulseImpactPos;
-
-		// Whoever leaps again in the air doesn't get hurt either when they are back where they began the first time.
-		if (before != null && player.isIgnoringFallDamageFromCurrentImpulse() && before.y < begin.y) {
-			begin = before;
-		}
-
-		player.setIgnoreFallDamageFromCurrentImpulse(true, begin);
+		// A wind charge from before does not make the way down any softer. The game only has to know that nobody cheats.
+		player.resetCurrentImpulseContext();
+		player.applyPostImpulseGraceTime(GRACE_TICKS);
+		// It stops a fall, and the next one begins at the top.
 		player.resetFallDistance();
 		move(player, SPEED);
 	}
@@ -170,11 +189,50 @@ public final class HammerLeap {
 		level.gameEvent(player, GameEvent.ITEM_INTERACT_FINISH, feet);
 	}
 
+	/**
+	 * Called when a player hits the ground after a fall. If that was a leap and there is somebody below, those take the damage.
+	 *
+	 * @param distance how far they fell
+	 * @return whether the player does not get hurt
+	 */
+	public static boolean land(ServerPlayer player, double distance) {
+		if (player.removeAttached(IN_THE_AIR) == null) {
+			return false;
+		}
+
+		float damage = Math.min(Mth.floor(distance + 1.0E-6 - player.getAttributeValue(Attributes.SAFE_FALL_DISTANCE)), MOST_DAMAGE);
+		AABB below = player.getBoundingBox().inflate(LANDING_ROOM);
+
+		if (damage <= 0.0F || player.isSpectator() || player.level().getEntitiesOfClass(LivingEntity.class, below, entity -> Foes.isFoe(player, entity)).isEmpty()) {
+			return false;
+		}
+
+		ServerLevel level = player.level();
+		Vec3 feet = player.position();
+		GroundSlam.findFoes(player, feet, LANDING_RADIUS, LANDING_HEIGHT).stream()
+				.sorted(Comparator.comparingDouble(foe -> GroundSlam.distance(feet, foe))).limit(MOST_VICTIMS)
+				.forEach(foe -> foe.hurtServer(level, level.damageSources().mace(player), damage));
+		// A little of what the smash of a mace looks like.
+		level.levelEvent(2013, BlockPos.containing(feet.subtract(0.0, 0.2, 0.0)), 200);
+		level.playSound(null, feet.x, feet.y, feet.z, SoundEvents.MACE_SMASH_GROUND, SoundSource.PLAYERS, 1.0F, 1.0F);
+		return true;
+	}
+
+	/** Whether they are not falling any more, although they may not have felt the ground. */
+	private static boolean isCaught(ServerPlayer player) {
+		return player.onGround() || player.isInWater() || player.isInLava() || player.onClimbable() || player.isPassenger() || player.isFallFlying()
+				|| player.getAbilities().flying || !player.isAlive();
+	}
+
 	/** Called in every tick of every player. */
 	public static void tick(ServerPlayer player) {
 		Leap leap = player.getAttached(LEAPING);
 
 		if (leap == null) {
+			if (player.hasAttached(IN_THE_AIR) && isCaught(player)) {
+				player.removeAttached(IN_THE_AIR);
+			}
+
 			return;
 		}
 

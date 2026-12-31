@@ -6,6 +6,7 @@
 		"AbstractCraftingMenuMixin",
 		"AnvilMenuMixin",
 		"BlockItemMixin",
+		"BrokenArmorMixin",
 		"BrokenItemMixin",
 		"BucketItemMixin",
 		"CaveSpiderMixin",
@@ -33,7 +34,6 @@
 	"client": [
 		"client.AbstractClientPlayerMixin",
 		"client.AvatarRendererMixin",
-		"client.EquipmentLayerRendererMixin",
 		"client.FirstPersonHandsAndItemsRendererMixin",
 		"client.HumanoidModelMixin",
 		"client.ItemInHandLayerMixin",

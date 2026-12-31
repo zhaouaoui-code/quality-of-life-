@@ -1,8 +1,10 @@
 package qualityoflife.test;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.stream.IntStream;
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
@@ -20,13 +22,18 @@ import net.minecraft.stats.Stats;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.EquipmentSlotGroup;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AnvilMenu;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -464,25 +471,126 @@ public class BrokenItemsTest {
 		helper.succeed();
 	}
 
-	/** The game itself notices what they wear, once in each tick. */
+	// Nobody wears a broken one
+
+	/** Where it is after it broke: once in the inventory, or nowhere. */
+	private static List<Integer> brokenOnes(ServerPlayer player) {
+		return IntStream.range(0, player.getInventory().getContainerSize()).filter(slot -> BrokenItems.isBroken(player.getInventory().getItem(slot))).boxed().toList();
+	}
+
+	/** By itself, at the end of the tick. All else that they carry stays where it is. */
 	@GameTest(maxTicks = 40)
-	public void mobsLoseTheArmorAndGetItBack(GameTestHelper helper) {
-		Mob husk = helper.spawnWithNoFreeWill(EntityTypes.HUSK, TARGET);
-		double bare = husk.getAttributeValue(Attributes.ARMOR);
-		husk.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Shrooms.SPORE_CHESTPLATE));
+	public void comesOffWhenItBreaks(GameTestHelper helper) {
+		ServerPlayer player = wearer(helper, worn(Shrooms.SPORE_CHESTPLATE, 1));
+		player.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
+		player.getInventory().setItem(0, new ItemStack(Items.APPLE, 5));
+		player.getInventory().setItem(1, new ItemStack(Items.BREAD));
+		hurt(player, 4.0F);
 
 		helper.startSequence().thenIdle(3)
 				.thenExecute(() -> {
-					assertArmor(helper, husk, bare + 7.0, 1.0, "Before it breaks");
-					husk.getItemBySlot(EquipmentSlot.CHEST).hurtAndBreak(HUGE, husk, EquipmentSlot.CHEST);
+					helper.assertTrue(player.getItemBySlot(EquipmentSlot.CHEST).isEmpty(), "It is still worn");
+					helper.assertTrue(brokenOnes(player).equals(List.of(2)), "It is at " + brokenOnes(player));
+					assertBroken(helper, player.getInventory().getItem(2), "In the inventory");
+					assertBrokeOnce(helper, player, Shrooms.SPORE_CHESTPLATE);
+					helper.assertTrue(player.getInventory().getItem(0).getCount() == 5 && player.getInventory().getItem(1).is(Items.BREAD) && player.getItemBySlot(EquipmentSlot.LEGS).is(Items.IRON_LEGGINGS), "Something else changed");
+					// However it got there, for example with a command.
+					player.setItemSlot(EquipmentSlot.CHEST, player.getInventory().removeItemNoUpdate(2));
 				}).thenIdle(3)
 				.thenExecute(() -> {
-					assertBroken(helper, husk.getItemBySlot(EquipmentSlot.CHEST), "On a mob");
-					assertArmor(helper, husk, bare, 0.0, "When it is broken");
-					husk.getItemBySlot(EquipmentSlot.CHEST).setDamageValue(100);
-				}).thenIdle(3)
-				.thenExecute(() -> assertArmor(helper, husk, bare + 7.0, 1.0, "When it is repaired"))
-				.thenSucceed();
+					helper.assertTrue(player.getItemBySlot(EquipmentSlot.CHEST).isEmpty() && brokenOnes(player).equals(List.of(2)), "Somebody wears it, or it is at " + brokenOnes(player));
+					leave(helper, player);
+				}).thenSucceed();
+	}
+
+	/** It must not be lost, whatever they carry, also in creative mode, where the game throws away what has no room. */
+	@GameTest(maxTicks = 40)
+	public void liesAtTheirFeetWhenThereIsNoRoom(GameTestHelper helper) {
+		List<ServerPlayer> players = List.of(wearer(helper, worn(Shrooms.SPORE_CHESTPLATE, 0)), wearer(helper, worn(Shrooms.SPORE_CHESTPLATE, 0)));
+		players.get(1).setGameMode(GameType.CREATIVE);
+
+		for (ServerPlayer player : players) {
+			for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
+				player.getInventory().setItem(slot, new ItemStack(Items.DIRT, 64));
+			}
+		}
+
+		helper.runAfterDelay(3, () -> {
+			List<ItemEntity> dropped = helper.getEntities(EntityTypes.ITEM);
+			helper.assertTrue(dropped.size() == 2 && dropped.stream().allMatch(item -> BrokenItems.isBroken(item.getItem())), "There lies " + dropped);
+
+			for (ServerPlayer player : players) {
+				helper.assertTrue(player.getItemBySlot(EquipmentSlot.CHEST).isEmpty() && brokenOnes(player).isEmpty(), "It is still worn, or at " + brokenOnes(player));
+				leave(helper, player);
+			}
+
+			helper.succeed();
+		});
+	}
+
+	/** With the mouse, with the shift key, with a right click, from a dispenser, and on an armor stand. A whole one goes there each time. */
+	@GameTest
+	public void nobodyCanPutOnABrokenOne(GameTestHelper helper) {
+		for (int hits = 0; hits <= 1; hits++) {
+			boolean whole = hits == 1;
+			String when = whole ? "Whole: " : "Broken: ";
+			ItemStack stack = worn(Shrooms.SPORE_CHESTPLATE, hits);
+			ServerPlayer player = player(helper, stack.copy());
+			// The slots of the armor are the fifth to the eighth, from the head to the feet.
+			helper.assertTrue(player.inventoryMenu.getSlot(6).mayPlace(stack) == whole, when + "the slot");
+			helper.assertTrue(player.canEquipWithDispenser(stack) == whole, when + "the dispenser");
+
+			player.gameMode.useItem(player, player.level(), player.getMainHandItem(), InteractionHand.MAIN_HAND);
+			helper.assertTrue(player.getItemBySlot(EquipmentSlot.CHEST).isEmpty() != whole && player.getMainHandItem().isEmpty() == whole, when + "the right click");
+
+			player.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+			player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+			player.getInventory().setItem(9, stack.copy());
+			player.inventoryMenu.clicked(9, 0, ContainerInput.QUICK_MOVE, player);
+			helper.assertTrue(player.getItemBySlot(EquipmentSlot.CHEST).isEmpty() != whole && player.getInventory().getItem(9).isEmpty(), when + "the shift key");
+
+			ArmorStand stand = helper.spawn(EntityTypes.ARMOR_STAND, TARGET);
+			player.setItemInHand(InteractionHand.MAIN_HAND, stack.copy());
+			stand.interact(player, InteractionHand.MAIN_HAND, new Vec3(0.0, 1.2, 0.0));
+			helper.assertTrue(stand.getItemBySlot(EquipmentSlot.CHEST).isEmpty() != whole && player.getMainHandItem().isEmpty() == whole, when + "the armor stand");
+			stand.discard();
+			leave(helper, player);
+		}
+
+		helper.succeed();
+	}
+
+	/** Not even a whole one. They pick up an iron one instead, so it is not because of something else. */
+	@GameTest(maxTicks = 80)
+	public void mobsNeverWearTheChestplate(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		Map<Mob, Item> found = new LinkedHashMap<>();
+		int place = 1;
+
+		for (EntityType<? extends Mob> type : List.of(EntityTypes.HUSK, EntityTypes.SKELETON, EntityTypes.PIGLIN)) {
+			Mob mob = helper.spawnWithNoFreeWill(type, new BlockPos(place, 1, 1));
+			helper.assertFalse(mob.isEquippableInSlot(new ItemStack(Shrooms.SPORE_CHESTPLATE), EquipmentSlot.CHEST) || mob.canEquipWithDispenser(new ItemStack(Shrooms.SPORE_CHESTPLATE)), type + " can wear it");
+			helper.assertTrue(mob.equipItemIfPossible(level, new ItemStack(Shrooms.SPORE_CHESTPLATE)).isEmpty() && mob.getItemBySlot(EquipmentSlot.CHEST).isEmpty(), type + " puts it on");
+			mob.discard();
+			place += 2;
+		}
+
+		place = 1;
+
+		for (Item item : List.of(Shrooms.SPORE_CHESTPLATE, Items.IRON_CHESTPLATE)) {
+			Mob husk = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new BlockPos(place, 1, 5));
+			husk.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+			husk.setCanPickUpLoot(true);
+			helper.spawnItem(item, new Vec3(place + 0.5, 1.0, 5.5)).setNoPickUpDelay();
+			found.put(husk, item);
+			place += 5;
+		}
+
+		helper.runAfterDelay(60, () -> {
+			found.forEach((husk, item) -> helper.assertTrue(husk.getItemBySlot(EquipmentSlot.CHEST).is(Items.IRON_CHESTPLATE) == (item == Items.IRON_CHESTPLATE), "Beside " + item + " it wears " + husk.getItemBySlot(EquipmentSlot.CHEST)));
+			helper.assertTrue(helper.getEntities(EntityTypes.ITEM).size() == 1, "There lies " + helper.getEntities(EntityTypes.ITEM));
+			helper.succeed();
+		});
 	}
 
 	// Repairing them
@@ -540,6 +648,39 @@ public class BrokenItemsTest {
 			anvil.getSlot(AnvilMenu.INPUT_SLOT).set(ItemStack.EMPTY);
 			anvil.getSlot(AnvilMenu.ADDITIONAL_SLOT).set(ItemStack.EMPTY);
 		});
+		leave(helper, player);
+		helper.succeed();
+	}
+
+	/** The game makes each repair more expensive than the one before, and after six it refuses. Then these would be broken forever. */
+	@GameTest
+	public void theAnvilNeverRefusesThem(GameTestHelper helper) {
+		ServerPlayer player = player(helper, ItemStack.EMPTY);
+		AnvilMenu anvil = anvil(helper, player);
+
+		for (Item item : SLOTS.keySet()) {
+			// Someone may have repaired it often before version 1.8.0.
+			ItemStack stack = worn(item, 0);
+			stack.set(DataComponents.REPAIR_COST, 63);
+
+			for (int repair = 1; repair <= 10; repair++) {
+				anvil.getSlot(AnvilMenu.INPUT_SLOT).set(stack);
+				anvil.getSlot(AnvilMenu.ADDITIONAL_SLOT).set(new ItemStack(firstRepairItem(stack)));
+				stack = anvil.getSlot(AnvilMenu.RESULT_SLOT).getItem().copy();
+				helper.assertTrue(stack.is(item) && !BrokenItems.isBroken(stack) && anvil.getCost() == 1, "Repair " + repair + " makes " + stack + " for " + anvil.getCost() + " levels");
+				stack.setDamageValue(stack.getMaxDamage() - 1);
+			}
+		}
+
+		// All else gets more expensive, as always.
+		ItemStack sword = new ItemStack(Items.IRON_SWORD);
+		sword.setDamageValue(200);
+		sword.set(DataComponents.REPAIR_COST, 63);
+		anvil.getSlot(AnvilMenu.INPUT_SLOT).set(sword);
+		anvil.getSlot(AnvilMenu.ADDITIONAL_SLOT).set(new ItemStack(Items.IRON_INGOT));
+		helper.assertTrue(anvil.getSlot(AnvilMenu.RESULT_SLOT).getItem().isEmpty(), "It repairs a sword for " + anvil.getCost() + " levels");
+		anvil.getSlot(AnvilMenu.INPUT_SLOT).set(ItemStack.EMPTY);
+		anvil.getSlot(AnvilMenu.ADDITIONAL_SLOT).set(ItemStack.EMPTY);
 		leave(helper, player);
 		helper.succeed();
 	}

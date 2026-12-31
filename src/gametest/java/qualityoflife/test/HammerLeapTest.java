@@ -6,10 +6,14 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.wolf.Wolf;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
@@ -74,19 +78,18 @@ public class HammerLeapTest {
 		helper.startSequence().thenIdle(HammerLeap.RISE_TICKS + 5).thenExecute(() -> {
 			helper.assertFalse(player.hasAttached(HammerLeap.LEAPING), "The player should be at the top");
 			helper.assertFalse(ThorsHammerItem.rests(player), "The pause should be over before the player lands");
-			// The way back does not hurt, but whatever is below that does.
-			helper.assertTrue(player.isIgnoringFallDamageFromCurrentImpulse(), "The game forgot about the leap");
+			// Nobody is below.
 			float lost = fall(player, ground + HammerLeap.HEIGHT, ground);
-			helper.assertTrue(lost == 0.0F, "The fall cost " + lost);
+			helper.assertTrue(lost == 9.0F, "The fall cost " + lost);
 		}).thenExecute(() -> {
 			helper.assertTrue(HammerLeap.tryToLeap(player) && charges(player) == 1, "The second time did not work");
-			float lost = fall(player, ground + HammerLeap.HEIGHT, ground - 10.0);
-			helper.assertTrue(lost >= 6.0F && lost <= 8.0F, "The fall into a hole cost " + lost);
+			float lost = fall(player, ground + HammerLeap.HEIGHT, ground - 5.0);
+			helper.assertTrue(lost == 14.0F, "The fall into a hole cost " + lost);
 			player.discard();
 		}).thenSucceed();
 	}
 
-	/** Three times, one after the other, each time from the top. */
+	/** Three times, one after the other. Each time it stops the fall, and the next one begins at the top. */
 	@GameTest(maxTicks = 100)
 	public void leapsAgainInTheAir(GameTestHelper helper) {
 		ServerPlayer player = leaper(helper, 3);
@@ -98,19 +101,130 @@ public class HammerLeapTest {
 			sequence = sequence.thenExecute(() -> {
 				player.setOnGround(before == 0);
 				player.setPos(player.getX(), ground + 2.0 * before, player.getZ());
+				player.fallDistance = 50.0;
 				helper.assertTrue(HammerLeap.tryToLeap(player), "It did not work in the air");
+				helper.assertTrue(player.fallDistance == 0.0, "The player is still falling " + player.fallDistance + " blocks");
 			}).thenIdle(24);
 		}
 
 		sequence.thenExecute(() -> {
 			helper.assertTrue(charges(player) == 0 && !HammerLeap.tryToLeap(player), "Without a charge it should not work");
-			float lost = fall(player, ground + 30.0, ground);
-			helper.assertTrue(lost == 0.0F, "The fall cost " + lost);
+			float lost = fall(player, ground + 16.0, ground);
+			helper.assertTrue(lost == 13.0F, "The fall cost " + lost);
 			player.discard();
 		}).thenSucceed();
 	}
 
-	/** The leap that breaks the hammer is as high as any other, and its way back does not hurt either. */
+	/** A wind charge would take care of the fall back to where it was used, but not of one from a leap. */
+	@GameTest
+	public void aWindChargeDoesNotSoftenIt(GameTestHelper helper) {
+		ServerPlayer player = leaper(helper, 1);
+		double ground = player.getY();
+		player.setIgnoreFallDamageFromCurrentImpulse(true, player.position());
+		helper.assertTrue(HammerLeap.tryToLeap(player), "It should work");
+		float lost = fall(player, ground + HammerLeap.HEIGHT, ground);
+		helper.assertTrue(lost == 9.0F, "The fall cost " + lost);
+		player.discard();
+		helper.succeed();
+	}
+
+	// Landing on somebody
+
+	private static Mob husk(GameTestHelper helper, double x, double z) {
+		Mob husk = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new Vec3(x, 1.0, z));
+		// Or the numbers would be a bit lower.
+		husk.getAttribute(Attributes.ARMOR).setBaseValue(0.0);
+		return husk;
+	}
+
+	private static float lost(LivingEntity entity) {
+		return entity.getMaxHealth() - entity.getHealth();
+	}
+
+	/** Without waiting for the top: this is only about the way down. */
+	private static float leapAndFall(GameTestHelper helper, ServerPlayer player, double height) {
+		double ground = player.getY();
+		player.getCooldowns().removeCooldown(player.getCooldowns().getCooldownGroup(new ItemStack(Lightning.THORS_HAMMER)));
+		helper.assertTrue(HammerLeap.tryToLeap(player), "It should work");
+		return fall(player, ground + height, ground);
+	}
+
+	/** The one below takes the damage, and only once for each leap. It is less than half of what a ground slam does. */
+	@GameTest
+	public void someoneBelowTakesTheDamage(GameTestHelper helper) {
+		helper.assertTrue(HammerLeap.MOST_DAMAGE <= GroundSlam.DAMAGE / 2.0F, "It is too strong");
+		ServerPlayer player = leaper(helper, 3);
+		double ground = player.getY();
+		Mob husk = husk(helper, PLACE.x + 0.4, PLACE.z);
+		helper.assertTrue(leapAndFall(helper, player, HammerLeap.HEIGHT) == 0.0F, "The player got hurt");
+		helper.assertTrue(lost(husk) == HammerLeap.MOST_DAMAGE, "The husk lost " + lost(husk));
+		helper.assertTrue(husk.getLastDamageSource().is(DamageTypes.MACE_SMASH) && husk.getLastDamageSource().getEntity() == player, "It was " + husk.getLastDamageSource());
+
+		husk.setHealth(husk.getMaxHealth());
+		husk.damageCooldownTime = 0;
+		float fall = fall(player, ground + HammerLeap.HEIGHT, ground);
+		helper.assertTrue(fall == 9.0F && lost(husk) == 0.0F, "A fall without a leap cost the player " + fall + ", and the husk " + lost(husk));
+
+		// The damage is that of the fall, so a short one does less.
+		helper.assertTrue(leapAndFall(helper, player, 5.0) == 0.0F && lost(husk) == 2.0F, "From five blocks the husk lost " + lost(husk));
+		husk.setHealth(husk.getMaxHealth());
+		husk.damageCooldownTime = 0;
+		helper.assertTrue(leapAndFall(helper, player, 3.0) == 0.0F && lost(husk) == 0.0F, "From three blocks the husk lost " + lost(husk));
+		player.discard();
+		helper.succeed();
+	}
+
+	/** The nearest ones, and nobody behind a wall. */
+	@GameTest
+	public void hitsFourAtMost(GameTestHelper helper) {
+		ServerPlayer player = leaper(helper, 3);
+		List<Mob> near = List.of(husk(helper, 3.5, 3.5), husk(helper, 4.4, 3.5), husk(helper, 2.6, 3.5), husk(helper, 3.5, 4.6));
+		List<Mob> others = List.of(husk(helper, 3.5, 1.5), husk(helper, 5.6, 3.5), husk(helper, 6.7, 6.7));
+		helper.assertTrue(leapAndFall(helper, player, HammerLeap.HEIGHT) == 0.0F, "The player got hurt");
+		helper.assertTrue(near.stream().allMatch(husk -> lost(husk) == HammerLeap.MOST_DAMAGE) && others.stream().allMatch(husk -> lost(husk) == 0.0F),
+				"The near ones lost " + near.stream().map(HammerLeapTest::lost).toList() + ", and the others " + others.stream().map(HammerLeapTest::lost).toList());
+
+		near.stream().skip(1).forEach(Mob::discard);
+		helper.setBlock(new BlockPos(3, 1, 2), Blocks.STONE);
+		helper.setBlock(new BlockPos(3, 2, 2), Blocks.STONE);
+		helper.assertTrue(leapAndFall(helper, player, HammerLeap.HEIGHT) == 0.0F, "The player got hurt the second time");
+		helper.assertTrue(lost(others.get(0)) == 0.0F && lost(others.get(1)) == HammerLeap.MOST_DAMAGE && lost(others.get(2)) == 0.0F, "They lost " + others.stream().map(HammerLeapTest::lost).toList());
+		player.discard();
+		helper.succeed();
+	}
+
+	/** One has to land on somebody. Those who only stand close by don't help, and neither does a pet. */
+	@GameTest
+	public void needsSomeoneRightBelow(GameTestHelper helper) {
+		ServerPlayer player = leaper(helper, 3);
+		Mob husk = husk(helper, 5.5, 3.5);
+		Wolf wolf = helper.spawnWithNoFreeWill(EntityTypes.WOLF, PLACE);
+		wolf.tame(player);
+		float fall = leapAndFall(helper, player, HammerLeap.HEIGHT);
+		helper.assertTrue(fall == 9.0F && lost(husk) == 0.0F && lost(wolf) == 0.0F, "It cost the player " + fall + ", the husk " + lost(husk) + " and the wolf " + lost(wolf));
+		player.discard();
+		helper.succeed();
+	}
+
+	/** After they were back on the ground, in water or on a ladder, the next fall is like any other. */
+	@GameTest(maxTicks = 60)
+	public void onlyCountsUntilTheGround(GameTestHelper helper) {
+		ServerPlayer player = leaper(helper, 1);
+		double ground = player.getY();
+		Mob husk = husk(helper, PLACE.x, PLACE.z);
+		helper.assertTrue(HammerLeap.tryToLeap(player), "It should work");
+		player.setOnGround(false);
+		helper.startSequence().thenIdle(HammerLeap.RISE_TICKS + 5).thenExecute(() -> {
+			player.setOnGround(true);
+			HammerLeap.tick(player);
+			player.setOnGround(false);
+			float fall = fall(player, ground + HammerLeap.HEIGHT, ground);
+			helper.assertTrue(fall == 9.0F && lost(husk) == 0.0F, "It cost the player " + fall + " and the husk " + lost(husk));
+			player.discard();
+		}).thenSucceed();
+	}
+
+	/** The leap that breaks the hammer is as high as any other, and one can land on somebody after it. */
 	@GameTest(maxTicks = 60)
 	public void lastLeapGoesAllTheWay(GameTestHelper helper) {
 		ServerPlayer player = leaper(helper, 3);
@@ -118,12 +232,14 @@ public class HammerLeapTest {
 		ItemStack hammer = player.getMainHandItem();
 		hammer.setDamageValue(hammer.getMaxDamage() - 2);
 		helper.assertTrue(HammerLeap.tryToLeap(player), "It should work");
+		player.setOnGround(false);
 		helper.assertTrue(BrokenItems.isBroken(hammer) && hammer.get(Lightning.CHARGE).left() == 2, "The hammer has " + hammer.getComponentsPatch());
 
 		helper.startSequence().thenIdle(HammerLeap.RISE_TICKS - 7)
 				.thenExecute(() -> helper.assertTrue(player.hasAttached(HammerLeap.LEAPING), "The leap ended too early"))
 				.thenIdle(12).thenExecute(() -> {
 					helper.assertFalse(player.hasAttached(HammerLeap.LEAPING), "The player should be at the top");
+					helper.assertTrue(husk(helper, PLACE.x, PLACE.z).isAlive(), "There should be somebody below");
 					float lost = fall(player, ground + HammerLeap.HEIGHT, ground);
 					helper.assertTrue(lost == 0.0F, "The fall cost " + lost);
 					helper.assertFalse(HammerLeap.tryToLeap(player), "It leaps although it is broken");

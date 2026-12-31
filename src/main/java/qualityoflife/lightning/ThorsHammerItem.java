@@ -138,11 +138,7 @@ public class ThorsHammerItem extends BlockItem {
 
 		// Tridents can't be thrown either when the next use would break them.
 		if (hammer.nextDamageWillBreak()) {
-			if (!level.isClientSide()) {
-				player.sendOverlayMessage(BrokenItems.describe(hammer));
-			}
-
-			return InteractionResult.FAIL;
+			return BrokenItems.refuse(player, hammer);
 		}
 
 		if (level instanceof ServerLevel serverLevel) {
@@ -161,14 +157,19 @@ public class ThorsHammerItem extends BlockItem {
 		return InteractionResult.SUCCESS;
 	}
 
-	/** Only someone who sneaks puts it down. Otherwise it is thrown, whatever is in front of them. */
+	/** Only someone who sneaks puts it down. Otherwise it is thrown, whatever is in front of them, and if it is broken, it says so. */
 	@Override
 	public InteractionResult useOn(UseOnContext context) {
-		return context.getPlayer() == null || context.isSecondaryUseActive() ? super.useOn(context) : InteractionResult.PASS;
+		boolean puts = context.getPlayer() == null || context.isSecondaryUseActive() && !BrokenItems.isBroken(context.getItemInHand());
+		return puts ? super.useOn(context) : InteractionResult.PASS;
 	}
 
 	@Override
 	public InteractionResult place(BlockPlaceContext context) {
+		if (BrokenItems.isBroken(context.getItemInHand())) {
+			return InteractionResult.FAIL;
+		}
+
 		InteractionResult result = super.place(context);
 
 		if (result.consumesAction() && context.getPlayer() != null) {
