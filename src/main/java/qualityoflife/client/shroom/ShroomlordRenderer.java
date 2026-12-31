@@ -62,7 +62,7 @@ public class ShroomlordRenderer extends MobRenderer<Shroomlord, ShroomlordRender
 		float light = lord.level().getMaxLocalRawBrightness(lord.blockPosition().above(3)) / 15.0F;
 		float swelling = state.act == Act.CHARGING ? Math.min(1.0F, state.actTime / Act.CHARGING.ticks)
 				: state.act == Act.SHOOTING ? 1.0F - Math.min(1.0F, state.actTime / Act.SHOOTING.ticks)
-				: state.act == Act.BURSTING ? Mth.clamp(Math.min(state.actTime / Shroomlord.BURST_TICK, (Act.BURSTING.ticks - state.actTime) / 10.0F), 0.0F, 1.0F) : 0.0F;
+				: state.act == Act.BURSTING ? Mth.clamp(Math.min((state.actTime - Shroomlord.SWELL_TICK) / (Shroomlord.BURST_TICK - Shroomlord.SWELL_TICK), (Act.BURSTING.ticks - state.actTime) / 10.0F), 0.0F, 1.0F) : 0.0F;
 		float pulse = 0.08F * Mth.sin(state.ageInTicks * Mth.lerp(state.anger, 0.08F, 0.25F)) + 0.12F * state.anger;
 		float glow = life * (Mth.lerp(light, NIGHT_GLOW, DAY_GLOW) + pulse);
 

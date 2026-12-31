@@ -416,7 +416,7 @@ public class ShroomlordPlaythroughTest extends Playthrough {
 			lord.start(Act.SMASHING);
 		});
 		filmWithoutHud("shroom-lord-smashes", 32, 2);
-		check(onServer(level -> lost(victim)) == Shroomlord.DAMAGE, "He did " + onServer(level -> lost(victim)) + " damage");
+		check(Math.abs(onServer(level -> lost(victim)) - Shroomlord.DAMAGE) <= Shroomlord.DAMAGE_SPREAD, "He did " + onServer(level -> lost(victim)) + " damage");
 	}
 
 	private void filmSmashThroughYourEyes() {
@@ -427,10 +427,16 @@ public class ShroomlordPlaythroughTest extends Playthrough {
 			lord.setTarget(player());
 			lord.start(Act.SMASHING);
 		});
-		film("shroom-lord-smashes-you", 32, 2);
+		double[] top = {0.0};
+		film("shroom-lord-smashes-you", 40, 2, level -> {
+			top[0] = Math.max(top[0], player().getY() - FLOOR);
+			return false;
+		});
 		float lost = onServer(level -> lost(player()));
+		System.out.println("PLAYTHROUGH measured: his fists threw the player " + top[0] + " blocks up");
+		check(top[0] > 1.3 && top[0] < 3.5, "They threw the player " + top[0] + " blocks up");
 		System.out.println("PLAYTHROUGH measured: his fists did " + lost + " damage to the player, who is at " + onServer(level -> player().position()));
-		check(lost > 4.0F && lost <= Shroomlord.DAMAGE, "He did " + lost + " damage");
+		check(lost > 5.0F && lost <= Shroomlord.DAMAGE + Shroomlord.DAMAGE_SPREAD, "He did " + lost + " damage");
 	}
 
 	/** They reach a villager next to him. */
@@ -441,7 +447,7 @@ public class ShroomlordPlaythroughTest extends Playthrough {
 		fly(0.5, FLOOR + 1.6, -4.5, 5.0F);
 		context.waitTicks(10);
 		server(level -> lord.setHealth(50.0F));
-		filmWithoutHud("shroom-lord-green-spores", 50, 1);
+		filmWithoutHud("shroom-lord-green-spores", 72, 1);
 		check(onServer(level -> victim.hasEffect(MobEffects.NAUSEA) && lost(victim) == 0.0F), "The villager is not dizzy, or hurt");
 	}
 
@@ -450,7 +456,7 @@ public class ShroomlordPlaythroughTest extends Playthrough {
 		Shroomlord lord = onServer(level -> statue(level, 0.5, 6.0, 180.0F));
 		stand(0.5, 0.0, -10.0F);
 		server(level -> lord.setHealth(50.0F));
-		film("shroom-lord-green-spores-through-your-eyes", 90, 1);
+		film("shroom-lord-green-spores-through-your-eyes", 112, 1);
 		check(onServer(level -> player().hasEffect(MobEffects.NAUSEA) && lost(player()) == 0.0F), "The player is not dizzy, or hurt");
 		photographWithHud("shroom-lord-you-are-dizzy");
 		server(level -> player().removeAllEffects());

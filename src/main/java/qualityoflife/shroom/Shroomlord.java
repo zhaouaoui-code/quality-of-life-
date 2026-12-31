@@ -17,9 +17,11 @@ import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -40,6 +42,7 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.SpawnGroupData;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
@@ -80,8 +83,13 @@ public class Shroomlord extends Monster {
 	public static final TagKey<Block> BREAKS = TagKey.create(Registries.BLOCK, QualityOfLife.id("shroomlord_breaks"));
 
 	public static final double HEALTH = 200.0;
-	/** Less than the 8 of a wither's skull. He has to be beatable in iron armor. */
-	public static final double DAMAGE = 6.0;
+	/** Like those of an iron golem, his fists do not always hit equally hard, but never harder than the 8 of a wither's skull. He has to be beatable in iron armor. */
+	public static final double DAMAGE = 7.0;
+	/** So much more or less it can be. */
+	public static final double DAMAGE_SPREAD = 1.0;
+	/** And they throw his victim up into the air. An iron golem does that with 0.4. */
+	public static final double TOSS = 0.3;
+	private static final Identifier SWING = QualityOfLife.id("shroomlord_swing");
 	/** In blocks. */
 	private static final double SIGHT = 40.0;
 	private static final double SPORE_RANGE = 24.0;
@@ -138,8 +146,10 @@ public class Shroomlord extends Monster {
 
 	/** Once, when only so much of his health is left, green spores burst out of him, and make everyone around him dizzy. */
 	public static final float BURST_HEALTH = 0.25F;
-	/** Ticks of swelling before that. */
-	public static final int BURST_TICK = 16;
+	/** Before that he stands still, and after so many ticks begins to swell. */
+	public static final int SWELL_TICK = 18;
+	/** Two seconds after he stopped. Whoever is close to him has time to get away. */
+	public static final int BURST_TICK = 40;
 	/** For so many ticks they spread, until they are so many blocks away. */
 	public static final int SPREADING_TICKS = 8;
 	public static final double BURST_REACH = 8.0;
@@ -172,8 +182,8 @@ public class Shroomlord extends Monster {
 		RISING(20),
 		/** Raises his arms and roars, and mushlings grow out of the ground. */
 		CALLING(40),
-		/** Swells, and throws green spores in all directions. */
-		BURSTING(36);
+		/** Stands still, swells, and throws green spores in all directions. */
+		BURSTING(60);
 
 		/** How long it takes. */
 		public final int ticks;
@@ -358,7 +368,7 @@ public class Shroomlord extends Monster {
 			case SINKING, RISING -> playSound(Shrooms.SHROOMLORD_BURROW, 2.0F, act == Act.SINKING ? 0.9F : 1.1F);
 			case CALLING -> playSound(Shrooms.SHROOMLORD_CHARGE, 2.5F, 0.7F);
 			case SMASHING -> playSound(Shrooms.SHROOMLORD_AMBIENT, 2.0F, 1.4F);
-			case BURSTING -> playSound(Shrooms.SHROOMLORD_CHARGE, 3.0F, 0.5F);
+			case BURSTING -> playSound(Shrooms.SHROOMLORD_AMBIENT, 3.0F, 0.6F);
 			default -> { }
 		}
 	}
@@ -446,6 +456,8 @@ public class Shroomlord extends Monster {
 			smash(level);
 		} else if (act == Act.CALLING && this.actTicks == CALL_TICK) {
 			letMushlingsGrow(level);
+		} else if (act == Act.BURSTING && this.actTicks == SWELL_TICK) {
+			playSound(Shrooms.SHROOMLORD_CHARGE, 3.0F, 0.5F);
 		} else if (act == Act.BURSTING && this.actTicks >= BURST_TICK && this.actTicks < BURST_TICK + SPREADING_TICKS) {
 			spreadGreenSpores(level, this.actTicks - BURST_TICK);
 		}
@@ -549,7 +561,29 @@ public class Shroomlord extends Monster {
 		LivingEntity target = getTarget();
 
 		if (target != null && target.isAlive() && isInReach(target, FIST_MARGIN) && hasLineOfSight(target)) {
-			doHurtTarget(level, target);
+			double more = Mth.lerp(this.random.nextDouble(), -DAMAGE_SPREAD, DAMAGE_SPREAD);
+			getAttribute(Attributes.ATTACK_DAMAGE).addOrUpdateTransientModifier(new AttributeModifier(SWING, more, AttributeModifier.Operation.ADD_VALUE));
+
+			// Not if a shield was in the way.
+			if (doHurtTarget(level, target)) {
+				toss(target);
+			}
+		}
+	}
+
+	private void toss(LivingEntity victim) {
+		double strength = 1.0 - victim.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE);
+
+		if (strength <= 0.0) {
+			return;
+		}
+
+		victim.setDeltaMovement(victim.getDeltaMovement().add(0.0, TOSS * strength, 0.0));
+		victim.needsSync = true;
+		playSound(SoundEvents.IRON_GOLEM_ATTACK, 1.2F, 0.8F);
+
+		if (victim instanceof ServerPlayer player) {
+			player.connection.send(new ClientboundSetEntityMotionPacket(player));
 		}
 	}
 
@@ -819,6 +853,10 @@ public class Shroomlord extends Monster {
 				level().addParticle(earth, getX() + distance * Math.cos(angle), getY() + 0.1, getZ() + distance * Math.sin(angle), 0.1 * Math.cos(angle), 0.25, 0.1 * Math.sin(angle));
 			}
 
+			return;
+		}
+
+		if (act == Act.BURSTING && this.actTicks < SWELL_TICK) {
 			return;
 		}
 

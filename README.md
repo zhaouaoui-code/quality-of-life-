@@ -122,10 +122,10 @@ The Shroomlord has 200 health, exactly between an iron golem and a wither, and c
 
 - He shoots spores of all four kinds. They do 3 damage, and poison you, set you on fire, teleport you away, or lock you in between mushroom
   stems that wither after a few seconds.
-- His fists do 6 damage, less than the skull of a wither.
+- His fists do 6 to 8 damage, at most as much as the skull of a wither, and throw you up into the air, like those of an iron golem but not as high.
 - He calls 3 or 4 small angry mushlings now and then. They drop nothing, and wither when he dies.
 - If you hide from him, he digs his way to you.
-- When a quarter of his health is left, green spores burst out of him once. They make everyone within 8 blocks dizzy for about 10 seconds.
+- When a quarter of his health is left, he stands still, swells up, and after 2 seconds green spores burst out of him, but only once. They make everyone within 8 blocks dizzy for about 10 seconds.
 - He always drops a **Spore Chestplate**, and a few spores and mushrooms.
 
 ### Spore Chestplate

@@ -211,7 +211,7 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 ## Changelog for 1.8.0
 
 - New: mushroom huts. There is one on almost every mushroom island that you haven't explored yet, with chests full of spores, spore balls and some everyday loot.
-- New: the Shroomlord, a boss who sleeps in the Spore Heart of the hut. Put a mushroom cap on top of the heart to awaken him. He has 200 health, exactly between an iron golem and a wither, and can be beaten in iron armor. He calls angry mushlings, and green spores burst out of him when he is nearly beaten.
+- New: the Shroomlord, a boss who sleeps in the Spore Heart of the hut. Put a mushroom cap on top of the heart to awaken him. He has 200 health, exactly between an iron golem and a wither, and can be beaten in iron armor. His fists throw you up into the air like an iron golem, he calls angry mushlings, and green spores burst out of him when he is nearly beaten.
 - New: the Spore Chestplate, which the Shroomlord always drops. It is as durable as netherite, protects a little better than iron, and helps you with a random good effect when you are almost dead. It can't be enchanted.
 - New: mushroom tissue, a rare drop of mushlings. It repairs the Spore Chestplate in an anvil.
 - New: `/teleport mushroom_hut` and `/tp mushroom_hut` bring you to the nearest mushroom hut. You need cheats for that.

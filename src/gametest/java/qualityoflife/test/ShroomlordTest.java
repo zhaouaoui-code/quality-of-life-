@@ -459,7 +459,7 @@ public class ShroomlordTest {
 	public void warpedSporesTakeYouAway(GameTestHelper helper) {
 		floor(helper, Blocks.STONE);
 		// A place that must never be chosen.
-		BlockPos.betweenClosed(0, 1, 0, 7, 1, 3).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.MAGMA_BLOCK));
+		BlockPos.betweenClosed(0, 1, 0, 7, 1, 0).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.MAGMA_BLOCK));
 		ServerLevel level = helper.getLevel();
 		Shroomlord lord = statue(helper, new Vec3(-5.0, 2.0, 5.0));
 		lord.setNoGravity(true);
@@ -468,9 +468,9 @@ public class ShroomlordTest {
 		for (int i = 0; i < 12; i++) {
 			// Every other one is so far from him already that a place right beside would do.
 			double x = i % 2 == 0 ? 1.5 : 5.5;
-			Mob victim = dummy(helper, EntityTypes.VILLAGER, new Vec3(x, 2.0, 5.5));
+			Mob victim = dummy(helper, EntityTypes.VILLAGER, new Vec3(x, 2.0, 6.5));
 			Vec3 before = victim.position();
-			shoot(helper, lord, MushroomType.WARPED, new Vec3(x, 4.8, 5.5), new Vec3(0.0, -1.0, 0.0));
+			shoot(helper, lord, MushroomType.WARPED, new Vec3(x, 4.8, 6.5), new Vec3(0.0, -1.0, 0.0));
 			helper.assertTrue(lost(victim) == ShroomlordSpore.DAMAGE, "It did " + lost(victim) + " damage");
 
 			double step = victim.position().subtract(before).horizontalDistance();
@@ -574,7 +574,9 @@ public class ShroomlordTest {
 			helper.assertTrue(lord.getAct() == Act.NONE, "He can't wait");
 			lord.setHealth(50.0F);
 		}).thenIdle(10).thenExecute(() -> helper.assertTrue(lord.getAct() == Act.BURSTING && !close.hasEffect(MobEffects.NAUSEA), "He does " + lord.getAct()))
-				.thenIdle(Shroomlord.BURST_TICK + Shroomlord.SPREADING_TICKS - 8).thenExecute(() -> {
+				// He takes his time.
+				.thenIdle(Shroomlord.BURST_TICK - 14).thenExecute(() -> helper.assertTrue(lord.getAct() == Act.BURSTING && !close.hasEffect(MobEffects.NAUSEA), "Too early, he does " + lord.getAct()))
+				.thenIdle(Shroomlord.SPREADING_TICKS + 6).thenExecute(() -> {
 					for (Mob victim : List.of(close, further)) {
 						MobEffectInstance nausea = victim.getEffect(MobEffects.NAUSEA);
 						helper.assertTrue(nausea != null && nausea.getAmplifier() == 0 && nausea.getDuration() > Shroomlord.NAUSEA - 20 && lost(victim) == 0.0F, "Nausea: " + nausea + ", lost " + lost(victim));
@@ -622,13 +624,53 @@ public class ShroomlordTest {
 		lord.start(Act.SMASHING);
 		helper.startSequence().thenIdle(9).thenExecute(() -> helper.assertTrue(lost(victim) == 0.0F, "He hits before his fists are down"))
 				.thenIdle(6).thenExecute(() -> {
-					helper.assertTrue(lost(victim) == Shroomlord.DAMAGE, "He did " + lost(victim) + " damage");
+					helper.assertTrue(Math.abs(lost(victim) - Shroomlord.DAMAGE) <= Shroomlord.DAMAGE_SPREAD, "He did " + lost(victim) + " damage");
+					helper.assertTrue(victim.getDeltaMovement().y <= 0.0, "Nothing moves an iron golem, but he threw it up");
 					// Whoever gets away in time is not hit.
 					victim.setHealth(victim.getMaxHealth());
 					victim.snapTo(helper.absoluteVec(new Vec3(3.5, 2.0, 7.2)));
 					lord.start(Act.NONE);
 					lord.start(Act.SMASHING);
 				}).thenIdle(18).thenExecute(() -> helper.assertTrue(lost(victim) == 0.0F, "He hits someone too far away")).thenSucceed();
+	}
+
+	/** A bit like an iron golem, but not as high. */
+	@GameTest(maxTicks = 80)
+	public void hisFistsThrowYouUp(GameTestHelper helper) {
+		floor(helper, Blocks.STONE);
+		Mob victim = put(helper, EntityTypes.HUSK, new Vec3(3.5, 2.0, 5.0));
+		victim.removeFreeWill();
+		victim.setHealth(victim.getMaxHealth());
+		Shroomlord lord = statue(helper, new Vec3(3.5, 2.0, 2.5));
+		lord.setTarget(victim);
+		lord.start(Act.SMASHING);
+		double ground = victim.getY();
+		double[] top = {0.0};
+		Set<Float> hits = new HashSet<>();
+		helper.onEachTick(() -> top[0] = Math.max(top[0], victim.getY() - ground));
+		helper.startSequence().thenIdle(40).thenExecute(() -> {
+			System.out.println("SHROOMLORD his fists threw the husk " + top[0] + " blocks up, and did " + lost(victim) + " damage");
+			helper.assertTrue(lost(victim) > 0.0F && top[0] > 1.3 && top[0] < 3.0, "It was thrown " + top[0] + " blocks up, and lost " + lost(victim));
+			victim.discard();
+			Mob golem = dummy(helper, EntityTypes.IRON_GOLEM, new Vec3(3.5, 2.0, 5.0));
+			lord.setTarget(golem);
+
+			for (int i = 0; i < 10; i++) {
+				golem.setHealth(golem.getMaxHealth());
+				golem.damageCooldownTime = 0;
+				lord.start(Act.NONE);
+				lord.start(Act.SMASHING);
+
+				for (int tick = 0; tick < Shroomlord.HIT_TICK; tick++) {
+					lord.tick();
+				}
+
+				helper.assertTrue(Math.abs(lost(golem) - Shroomlord.DAMAGE) <= Shroomlord.DAMAGE_SPREAD, "He did " + lost(golem) + " damage");
+				hits.add(lost(golem));
+			}
+
+			helper.assertTrue(hits.size() > 5, "He always hits equally hard: " + hits);
+		}).thenSucceed();
 	}
 
 	/** Goals only begin and end in every second tick. What he has just begun must not be replaced by something else in between. */

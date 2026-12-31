@@ -263,20 +263,21 @@ public class ShroomlordModel extends EntityModel<ShroomlordRenderState> {
 		scaleCap(1.0F - 0.05F * left, 1.0F + 0.2F * left * way * 4.0F - 0.08F * roar);
 	}
 
-	/** Pulls everything in and swells, and then flings his arms and his cap open. */
+	/** Slumps, and does not move for a moment. Then he pulls everything in and swells, and flings his arms and his cap open. */
 	private void burst(float time) {
-		float full = smooth(time / (Shroomlord.BURST_TICK - 2.0F));
+		float limp = smooth(time / 7.0F) * (1.0F - smooth((time - Shroomlord.SWELL_TICK) / 8.0F));
+		float full = smooth((time - Shroomlord.SWELL_TICK) / (Shroomlord.BURST_TICK - Shroomlord.SWELL_TICK - 2.0F));
 		float open = smooth((time - Shroomlord.BURST_TICK + 1.0F) / 2.5F);
 		float back = smooth((time - Shroomlord.BURST_TICK - 9.0F) / (Act.BURSTING.ticks - Shroomlord.BURST_TICK - 9.0F));
 		float shake = Mth.sin(time * 2.9F) * open * (1.0F - back);
 		swell(1.25F * full * (1.0F - open), time);
 		float wide = open * (1.0F - back);
-		turnArms(-0.35F * wide + 0.05F * shake, 1.15F * wide, -0.25F * wide);
-		this.body.xRot += 0.22F * full * (1.0F - open) - 0.16F * wide;
-		this.head.xRot -= 0.3F * wide;
+		turnArms(-0.35F * wide + 0.05F * shake + 0.12F * limp, 1.15F * wide - 0.08F * limp, -0.25F * wide);
+		this.body.xRot += 0.22F * full * (1.0F - open) - 0.16F * wide + 0.2F * limp;
+		this.head.xRot += 0.32F * limp - 0.3F * wide;
 		this.head.zRot += 0.05F * shake;
 		this.jaw.xRot += 0.9F * wide + 0.05F * shake;
-		scaleCap(1.0F + 0.16F * wide + 0.02F * shake, 1.0F - 0.16F * wide);
+		scaleCap(1.0F + 0.16F * wide + 0.02F * shake + 0.03F * limp, 1.0F - 0.16F * wide - 0.1F * limp);
 	}
 
 	/** Throws his arms up, and roars at the sky until his mushlings are there. */
