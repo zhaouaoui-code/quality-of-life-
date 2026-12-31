@@ -47,6 +47,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.animal.chicken.Chicken;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.decoration.ItemFrame;
@@ -348,6 +349,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 		step("inside the smoke", this::standInSmoke);
 		step("inside the fumes", this::standInFumes);
 		step("smoke in a house", this::fillHouse);
+		step("smoke under the sky of the End", this::hideEndSky);
 		step("smoke hides you", this::hideFromSkeleton);
 		step("pouring a gunpowder fuse", this::pourFuse);
 		step("a burning gunpowder fuse", this::filmFuse);
@@ -2946,8 +2948,8 @@ public class PlaythroughTest implements FabricClientGameTest {
 		command("fill 0 " + (FLOOR + 1) + " 2 0 " + (FLOOR + 2) + " 2 air");
 		command("fill -3 " + (FLOOR + 2) + " 2 -2 " + (FLOOR + 3) + " 2 glass");
 		command("fill 2 " + (FLOOR + 2) + " 2 3 " + (FLOOR + 3) + " 2 glass");
-		server(level -> launchBomb(level, Dynamite.SMOKE_BOMB, new Vec3(0.5, FLOOR + 2.5, 6.0), new Vec3(0.0, -1.0, 0.0), 1.0F));
 		fly(0.5, FLOOR + 2.5, -7.0, 8.0F);
+		server(level -> launchBomb(level, Dynamite.SMOKE_BOMB, new Vec3(0.5, FLOOR + 2.5, 4.0), new Vec3(0.0, -1.0, 0.0), 1.0F));
 		context.getInput().pressKey(InputConstants.KEY_F1);
 		film("smoke-in-a-house-dynamite", 80, 1);
 		context.getInput().pressKey(InputConstants.KEY_F1);
@@ -2956,7 +2958,33 @@ public class PlaythroughTest implements FabricClientGameTest {
 		context.getInput().lookAt(35.0F, 20.0F);
 		context.waitTicks(20);
 		photograph("smoke-in-a-house-from-the-side");
-		check(!onServer(level -> all(level, GasCloud.class).getFirst().fills(new BlockPos(6, FLOOR + 1, 6))), "It got through the wall");
+		check(!onServer(level -> all(level, GasCloud.class).getFirst().fills(new BlockPos(0, FLOOR + 6, 4))), "It got through the roof");
+		check(onServer(level -> all(level, GasCloud.class).getFirst().fills(new BlockPos(0, FLOOR + 1, 1))), "It did not get out of the door");
+	}
+
+	/** Neither the moon nor the sky of the End shows through it. */
+	private void hideEndSky() {
+		deepArena(Blocks.GRASS_BLOCK);
+		command("time set midnight");
+		placePlayer(0.5, 0.0, 0.0F, -80.0F);
+		photographWithHud("moon-without-smoke");
+		server(level -> launchBomb(level, Dynamite.SMOKE_BOMB, new Vec3(0.5, FLOOR + 1.0, 1.0), new Vec3(0.0, -1.0, 0.0), 1.0F));
+		context.waitTicks(50);
+		photographWithHud("moon-in-the-smoke");
+		command("time set noon");
+		command("execute in minecraft:the_end run fill 95 99 -5 105 99 5 end_stone");
+		command("execute in minecraft:the_end run tp @a 100.5 100 0.5 0 -15");
+		context.waitTicks(80);
+
+		try {
+			photographWithHud("the-end-without-smoke");
+			server(level -> launchBomb((ServerLevel) player().level(), Dynamite.SMOKE_BOMB, new Vec3(100.5, 101.0, -2.0), new Vec3(0.0, -1.0, 0.0), 1.0F));
+			context.waitTicks(50);
+			photographWithHud("the-end-in-the-smoke");
+		} finally {
+			command("execute in minecraft:overworld run tp @a 0.5 " + FLOOR + " 0.5");
+			context.waitTicks(60);
+		}
 	}
 
 	/** A skeleton keeps shooting without smoke, and stops with it. */
@@ -2973,7 +3001,8 @@ public class PlaythroughTest implements FabricClientGameTest {
 				archer.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
 				archer.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
 				archer.setPersistenceRequired();
-				archer.setTarget(player());
+				// This is only about what it sees. Otherwise it would walk to where it saw the player, and could get close enough.
+				archer.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.0);
 				return archer;
 			});
 			waitUntil(level -> !all(level, AbstractArrow.class).isEmpty(), 200, "The skeleton never shot");

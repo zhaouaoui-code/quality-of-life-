@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Queue;
+import java.util.stream.Stream;
 
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
@@ -125,10 +126,10 @@ public class GasCloud extends Entity {
 		return null;
 	}
 
-	/** It gets through leaves and past fences, slabs and doors, but not through whole blocks. */
+	/** It gets through leaves and past fences, slabs and doors, but not through whole blocks, or into mud and soul sand. */
 	private static boolean isOpen(Level level, BlockPos pos) {
 		BlockState state = level.getBlockState(pos);
-		return state.getFluidState().isEmpty() && (!state.isCollisionShapeFullBlock(level, pos) || state.is(BlockTags.LEAVES));
+		return state.getFluidState().isEmpty() && (state.is(BlockTags.LEAVES) || !state.isCollisionShapeFullBlock(level, pos) && !state.isSolidRender());
 	}
 
 	/** Whether another cloud from there would be more or less the same. Many explosions at once should not make many clouds. */
@@ -215,9 +216,9 @@ public class GasCloud extends Entity {
 		LongSet reached = new LongOpenHashSet();
 		Queue<BlockPos> next = new ArrayDeque<>();
 
-		if (isOpen(level(), start)) {
-			reached.add(start.asLong());
-			next.add(start);
+		for (BlockPos pos : findSources(start)) {
+			reached.add(pos.asLong());
+			next.add(pos);
 		}
 
 		while (!next.isEmpty()) {
@@ -234,6 +235,17 @@ public class GasCloud extends Entity {
 		}
 
 		this.filled = reached;
+	}
+
+	/** Where it spreads from. If something was put on the spot where it came from, the rest of it is still there. */
+	private List<BlockPos> findSources(BlockPos start) {
+		if (isOpen(level(), start)) {
+			return List.of(start);
+		}
+
+		// Nothing is filled yet if it was just loaded.
+		Stream<BlockPos> before = this.filled.isEmpty() ? Direction.stream().map(start::relative) : this.filled.longStream().mapToObj(BlockPos::of);
+		return before.filter(pos -> isOpen(level(), pos)).toList();
 	}
 
 	private void makeDizzy(ServerLevel level) {

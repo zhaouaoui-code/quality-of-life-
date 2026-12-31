@@ -293,11 +293,38 @@ public class GasTest {
 		});
 		helper.runAfterDelay(70, () -> {
 			helper.assertTrue(fills(helper, cloud, behind), "It should get past a door");
+			// Water that runs over the place where it came from is no reason to vanish.
 			helper.setBlock(new BlockPos(4, 1, 3), Blocks.WATER);
 		});
-		helper.runAfterDelay(85, () -> {
-			helper.assertTrue(!fills(helper, cloud, new BlockPos(4, 1, 3)), "It should not get into water");
+		helper.runAfterDelay(90, () -> {
+			helper.assertTrue(!helper.getBlockState(new BlockPos(2, 1, 3)).getFluidState().isEmpty(), "The water should be there by now");
+			helper.assertTrue(!fills(helper, cloud, new BlockPos(4, 1, 3)) && !fills(helper, cloud, new BlockPos(2, 1, 3)), "It should not get into water");
+			helper.assertTrue(fills(helper, cloud, new BlockPos(1, 5, 5)) && cloud.filled().size() > 60, "It vanished, and only fills " + cloud.filled().size());
 			cloud.discard();
+			room(helper);
+			helper.succeed();
+		});
+	}
+
+	/** Somebody puts a block on the spot where it came from, and mud and soul sand are as good as whole blocks. */
+	@GameTest(maxTicks = 80)
+	public void staysWithoutItsSource(GameTestHelper helper) {
+		room(helper);
+		BlockPos.betweenClosed(1, 1, 1, 6, 1, 6).forEach(pos -> helper.setBlock(pos.immutable(), pos.getX() < 4 ? Blocks.MUD : Blocks.SOUL_SAND));
+		// Bombs burst a little above what they hit, which is still inside of these blocks.
+		GasCloud cloud = release(helper, Gas.SMOKE, new Vec3(3.5, 1.97, 3.5), 4.5F, 1000);
+		int[] before = {0};
+		helper.runAfterDelay(25, () -> {
+			before[0] = cloud.filled().size();
+			helper.assertTrue(before[0] > 100 && BlockPos.betweenClosedStream(1, 1, 1, 6, 1, 6).noneMatch(pos -> fills(helper, cloud, pos)), "It went into the ground, and fills " + before[0]);
+			helper.setBlock(new BlockPos(3, 2, 3), Blocks.COBBLESTONE);
+		});
+		helper.runAfterDelay(40, () -> {
+			helper.assertTrue(cloud.filled().size() == before[0] - 1, "It filled " + before[0] + ", and now " + cloud.filled().size());
+			GasCloud loaded = reload(helper, cloud);
+			loaded.tick();
+			helper.assertTrue(loaded.filled().size() == before[0] - 1, "After loading it fills " + loaded.filled().size());
+			loaded.discard();
 			room(helper);
 			helper.succeed();
 		});
@@ -319,6 +346,9 @@ public class GasTest {
 		// One of them is safe behind a wall.
 		BlockPos.betweenClosed(5, 1, 1, 5, 6, 6).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.STONE));
 		ServerPlayer player = ThorsHammerTest.player(helper, new Vec3(2.5, 1.0, 3.5), ItemStack.EMPTY);
+		ServerPlayer ghost = AngryMushlingTest.player(helper, new Vec3(2.5, 1.0, 2.5));
+		ghost.setGameMode(GameType.SPECTATOR);
+		helper.assertTrue(ghost.isSpectator(), "The ghost is no ghost");
 		Mob cow = dummy(helper, EntityTypes.COW, new Vec3(1.5, 1.0, 5.5));
 		Mob safe = dummy(helper, EntityTypes.COW, new Vec3(6.5, 1.0, 3.5));
 		float health = player.getHealth();
@@ -327,10 +357,10 @@ public class GasTest {
 			MobEffectInstance dizzy = player.getEffect(MobEffects.NAUSEA);
 			helper.assertTrue(dizzy != null && dizzy.getDuration() > 150 && dizzy.getDuration() <= GasCloud.NAUSEA, "The player has " + dizzy);
 			helper.assertTrue(isDizzy(cow), "Everyone in it should get it");
-			helper.assertTrue(!isDizzy(safe), "Nobody should get it behind a wall");
+			helper.assertTrue(!isDizzy(safe) && !isDizzy(ghost), "Nobody should get it behind a wall or as a spectator");
 			helper.assertTrue(player.getHealth() == health, "It should not hurt");
 			cloud.discard();
-			List.of(player, cow, safe).forEach(Entity::discard);
+			List.of(player, ghost, cow, safe).forEach(Entity::discard);
 			room(helper);
 			helper.succeed();
 		});

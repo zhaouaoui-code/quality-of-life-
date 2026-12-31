@@ -48,7 +48,8 @@ public class GunpowderFuseTest {
 
 	private static void pour(GameTestHelper helper, BlockPos... places) {
 		for (BlockPos place : places) {
-			helper.setBlock(place, Dynamite.GUNPOWDER_FUSE);
+			BlockPos pos = helper.absolutePos(place);
+			helper.getLevel().setBlockAndUpdate(pos, Block.updateFromNeighbourShapes(Dynamite.GUNPOWDER_FUSE.defaultBlockState(), helper.getLevel(), pos));
 		}
 	}
 
@@ -110,6 +111,8 @@ public class GunpowderFuseTest {
 		// Taking away the powder on the step takes away the connection.
 		helper.setBlock(new BlockPos(3, 2, 2), Blocks.AIR);
 		helper.assertTrue(helper.getBlockState(new BlockPos(3, 1, 3)).getValue(GunpowderFuseBlock.NORTH) == RedstoneSide.NONE, "It still goes up");
+		pour(helper, new BlockPos(3, 2, 2));
+		helper.assertTrue(helper.getBlockState(new BlockPos(3, 1, 3)).getValue(GunpowderFuseBlock.NORTH) == RedstoneSide.UP, "The lower one did not notice the upper one");
 		room(helper);
 		helper.succeed();
 	}

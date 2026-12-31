@@ -106,7 +106,7 @@ public class AngryMushlingTest {
 	 * Someone who takes a lot, and does not heal by himself. The game makes its own players for tests the same way, but these always
 	 * count as creative, so that nobody goes after them.
 	 */
-	private static ServerPlayer player(GameTestHelper helper, Vec3 pos) {
+	static ServerPlayer player(GameTestHelper helper, Vec3 pos) {
 		ServerLevel level = helper.getLevel();
 		CommonListenerCookie cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), "fighter"), false);
 		ServerPlayer player = new ServerPlayer(level.getServer(), level, cookie.gameProfile(), cookie.clientInformation());

@@ -43,7 +43,8 @@
 		"client.KeyboardHandlerMixin",
 		"client.KeyboardInputMixin",
 		"client.LocalPlayerMixin",
-		"client.RecipeDisplayEntryMixin"
+		"client.RecipeDisplayEntryMixin",
+		"client.SkyRendererMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
