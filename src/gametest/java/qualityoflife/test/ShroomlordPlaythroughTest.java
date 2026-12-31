@@ -463,6 +463,8 @@ public class ShroomlordPlaythroughTest extends Playthrough {
 	private static final int BITE = 34;
 	private static final int LONGEST_FIGHT = 3600;
 	private static final int FIGHTS = 5;
+	/** How many pictures of the film of a whole fight go onto one sheet. That is eight seconds. */
+	private static final int SHEET = 160;
 
 	/** While this is true the player doesn't die, but that counts as a defeat. */
 	private volatile boolean immortal;
@@ -490,14 +492,50 @@ public class ShroomlordPlaythroughTest extends Playthrough {
 		int won = 0;
 
 		for (int round = 1; round <= FIGHTS; round++) {
-			won += fight(round) ? 1 : 0;
+			// The film ends well, so the first one that is won is the last one that is filmed.
+			won += fight(round, won == 0) ? 1 : 0;
 		}
 
 		System.out.println("PLAYTHROUGH measured: in iron armor " + won + " of " + FIGHTS + " fights are won");
 		check(won > 0, "Nobody can beat him in iron armor");
 	}
 
-	private boolean fight(int round) {
+	private void filmRound(int round, int picture) {
+		filmOne("shroom-lord-whole-fight-%d-part-%02d".formatted(round, picture / SHEET), picture % SHEET);
+	}
+
+	/** With a real click on the heart. Returns how many pictures it took. */
+	private int awakenHim(int round) {
+		command("setblock 0 " + FLOOR + " 6 mushroom_stem");
+		command("setblock 0 " + (FLOOR + 1) + " 6 quality_of_life:spore_heart");
+		command("setblock -1 " + (FLOOR + 1) + " 6 mushroom_stem");
+		command("setblock 1 " + (FLOOR + 1) + " 6 mushroom_stem");
+		server(level -> {
+			player().teleportTo(0.5, FLOOR, 2.7);
+			player().getInventory().setItem(2, new ItemStack(Mushrooms.CAPS.get(MushroomType.RED)));
+		});
+		context.getInput().pressKey(options -> options.keyHotbarSlots[2]);
+		context.waitTicks(5);
+		lookAt(new Vec3(0.5, FLOOR + 1.6, 6.0));
+		context.waitTicks(10);
+		int pictures = 0;
+
+		while (pictures < 60 && onServer(level -> all(level, Shroomlord.class).isEmpty())) {
+			filmRound(round, pictures++);
+
+			if (pictures == 25) {
+				context.getInput().pressKey(options -> options.keyUse);
+			}
+
+			context.waitTick();
+		}
+
+		context.getInput().pressKey(options -> options.keyHotbarSlots[0]);
+		return pictures;
+	}
+
+	/** One that is filmed begins with the heart, and ends with what he drops. */
+	private boolean fight(int round, boolean filmed) {
 		arena();
 
 		for (String side : List.of("-15 %1$d -15 15 %2$d -15", "-15 %1$d 15 15 %2$d 15", "-15 %1$d -15 -15 %2$d 15", "15 %1$d -15 15 %2$d 15")) {
@@ -519,7 +557,8 @@ public class ShroomlordPlaythroughTest extends Playthrough {
 		});
 		context.getInput().pressKey(options -> options.keyHotbarSlots[0]);
 		context.waitTicks(10);
-		Shroomlord lord = onServer(level -> put(level, Shrooms.SHROOMLORD, 0.5, 7.5, 180.0F));
+		int pictures = filmed ? awakenHim(round) : 0;
+		Shroomlord lord = onServer(level -> filmed ? all(level, Shroomlord.class).getFirst() : put(level, Shrooms.SHROOMLORD, 0.5, 7.5, 180.0F));
 		this.defeated = false;
 		this.wounds.clear();
 		this.immortal = true;
@@ -569,8 +608,8 @@ public class ShroomlordPlaythroughTest extends Playthrough {
 					context.getInput().pressKey(options -> options.keyAttack);
 				}
 
-				if (round == 1 && ticks >= 40 && ticks < 200) {
-					filmOne("shroom-lord-in-iron-armor", ticks - 40);
+				if (filmed) {
+					filmRound(round, pictures++);
 				}
 
 				context.waitTick();
@@ -587,6 +626,14 @@ public class ShroomlordPlaythroughTest extends Playthrough {
 		}
 
 		boolean won = !this.defeated && ticks < LONGEST_FIGHT;
+
+		for (int i = 0; filmed && won && i < 90; i++) {
+			// First he sinks down, and then everything lies there.
+			lookAt(onServer(level -> all(level, ItemEntity.class).stream().findFirst().map(Entity::position).orElse(lord.position().add(0.0, 1.0, 0.0))));
+			filmRound(round, pictures++);
+			context.waitTick();
+		}
+
 		System.out.println("PLAYTHROUGH measured: fight " + round + " in iron armor " + (won ? "won" : "lost") + " after " + ticks / 20 + " seconds, with " + health + " health left, and "
 				+ onServer(level -> lord.getHealth()) + " for him, " + onServer(level -> player().getInventory().getItem(1).getCount()) + " golden apples left, lost " + all + " in all, and " + worst + " at once: " + this.wounds);
 		// What a wither's skull does to someone in iron armor.

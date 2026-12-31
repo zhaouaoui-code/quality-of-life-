@@ -34,6 +34,7 @@ import net.minecraft.world.entity.monster.piglin.AbstractPiglin;
 import net.minecraft.world.entity.player.ChatVisiblity;
 import net.minecraft.world.inventory.AnvilMenu;
 import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
@@ -534,10 +535,9 @@ public class SporeChestplatePlaythroughTest extends Playthrough {
 		context.waitTicks(5);
 		pointAt(HOTBAR_SLOT);
 		photographWithHud("shroom-chestplate-broken-inventory");
-		context.getInput().holdShift();
-		click(HOTBAR_SLOT);
-		context.getInput().releaseShift();
-		context.waitTicks(3);
+		// What a click with the shift key does. The clicks of the test framework don't know about that key.
+		context.runOnClient(client -> client.gameMode.handleContainerInput(client.player.containerMenu.containerId, HOTBAR_SLOT, 0, ContainerInput.QUICK_MOVE, client.player));
+		context.waitTicks(5);
 		// The game moves it out of the hotbar, like any other item.
 		check(isAt(InventoryMenu.INV_SLOT_START), "The shift key puts it on");
 

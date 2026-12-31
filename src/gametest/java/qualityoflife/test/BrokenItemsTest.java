@@ -541,7 +541,8 @@ public class BrokenItemsTest {
 			helper.assertTrue(player.canEquipWithDispenser(stack) == whole, when + "the dispenser");
 
 			player.gameMode.useItem(player, player.level(), player.getMainHandItem(), InteractionHand.MAIN_HAND);
-			helper.assertTrue(player.getItemBySlot(EquipmentSlot.CHEST).isEmpty() != whole && player.getMainHandItem().isEmpty() == whole, when + "the right click");
+			// This player counts as one in creative mode, where a whole one stays in the hand too.
+			helper.assertTrue(player.getItemBySlot(EquipmentSlot.CHEST).isEmpty() != whole && (whole || BrokenItems.isBroken(player.getMainHandItem())), when + "the right click");
 
 			player.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
 			player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
