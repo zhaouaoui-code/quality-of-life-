@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "villagers_and_buckets:item/villager_bucket"
+  }
+}

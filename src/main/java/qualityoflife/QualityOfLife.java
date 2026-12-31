@@ -21,7 +21,6 @@ import qualityoflife.metallurgy.Metallurgy;
 import qualityoflife.mushroom.Mushrooms;
 import qualityoflife.obsidian.Obsidian;
 import qualityoflife.sapling.Saplingers;
-import qualityoflife.shroom.Shrooms;
 import qualityoflife.shulker.ShulkerBullets;
 import qualityoflife.villager.OldVillagerBucketItem;
 
@@ -40,7 +39,6 @@ public final class QualityOfLife implements ModInitializer {
 		Mushrooms.initialize();
 		Obsidian.initialize();
 		Saplingers.initialize();
-		Shrooms.initialize();
 		ShulkerBullets.initialize();
 		OldVillagerBucketItem.initialize();
 	}

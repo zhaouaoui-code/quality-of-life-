@@ -1,0 +1,95 @@
+# Builds and tests the small mod "Villagers and Buckets", but only when something about it changes.
+# The big mod has a workflow of its own.
+
+name: villager-buckets
+on:
+  push:
+    paths:
+      - 'villager-buckets/**'
+      - '.github/workflows/villager-buckets.yml'
+  pull_request:
+    paths:
+      - 'villager-buckets/**'
+      - '.github/workflows/villager-buckets.yml'
+
+defaults:
+  run:
+    working-directory: villager-buckets
+
+jobs:
+  # The big mod has jobs called "build" and "client" too, and both can run for the same commit.
+  build:
+    name: villager-buckets build
+    runs-on: ubuntu-24.04
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@v6
+      - name: validate gradle wrapper
+        uses: gradle/actions/wrapper-validation@v6
+      - name: setup jdk
+        uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: 'microsoft'
+      - name: make gradle wrapper executable
+        run: chmod +x ./gradlew
+      - name: build
+        run: ./gradlew build
+      - name: capture build artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: Villagers and Buckets
+          path: villager-buckets/build/libs/
+      - name: print the mod file
+        run: |
+          jar=$(ls build/libs/*.jar | grep -v sources)
+          echo "JARSUM $(basename "$jar") $(sha256sum < "$jar" | cut -d' ' -f1)"
+          base64 -w 3000 "$jar" | sed 's|^|JAR |'
+
+  client:
+    name: villager-buckets client
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@v6
+      - name: setup jdk
+        uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: 'microsoft'
+      - name: install display tools
+        timeout-minutes: 16
+        run: |
+          # The servers with the packages hang now and then.
+          printf 'Acquire::Retries "5";\nAcquire::http::Timeout "15";\n' | sudo tee /etc/apt/apt.conf.d/99hangs
+          for attempt in 1 2 3; do
+            sudo timeout -k 10 90 apt-get update && sudo timeout -k 10 240 apt-get install -y mesa-vulkan-drivers xvfb imagemagick && exit 0
+            sleep 5; sudo dpkg --configure -a
+          done
+          exit 1
+      - name: play through the features
+        run: chmod +x ./gradlew && ./gradlew runProductionClientGameTest
+      - name: capture screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: Screenshots of Villagers and Buckets
+          path: villager-buckets/build/run/clientGameTest/screenshots
+      - name: print screenshots
+        if: ${{ !cancelled() }}
+        run: |
+          cd build/run/clientGameTest/screenshots
+          for f in *.png; do
+            convert "$f" -quality 85 /tmp/s.jpg
+            base64 -w 3000 /tmp/s.jpg | sed "s|^|IMG $(basename "$f" .png) |"
+          done
+      # Many players will have both.
+      - name: build the big mod
+        working-directory: .
+        run: chmod +x ./gradlew && ./gradlew assemble
+      - name: play through the features together with the big mod
+        run: |
+          jar=$(ls ../build/libs/*.jar | grep -v sources)
+          rm -rf build/run/clientGameTest
+          ./gradlew runProductionClientGameTest -PwithMod="$PWD/$jar"

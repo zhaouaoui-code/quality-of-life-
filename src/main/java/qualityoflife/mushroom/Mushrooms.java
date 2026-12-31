@@ -48,8 +48,6 @@ public final class Mushrooms {
 			registerItem(type.id() + "_spore_ball", properties -> new SporeBallItem(type, properties), new Item.Properties().stacksTo(16)));
 	public static final Map<MushroomType, Item> CAPS = forEachType(type ->
 			registerItem(type.id() + "_mushroom_cap", Item::new, new Item.Properties().stacksTo(1).equippable(EquipmentSlot.HEAD)));
-	/** The same from every mushling. Repairs the spore chestplate, see its item tag. */
-	public static final Item TISSUE = registerItem("mushroom_tissue", MushroomTissueItem::new, new Item.Properties());
 	public static final Map<MushroomType, Item> SPAWN_EGGS = forEachType(type ->
 			registerItem(type.id() + "_mushling_spawn_egg", SpawnEggItem::new, new Item.Properties().spawnEgg(MUSHLINGS.get(type))));
 
@@ -65,7 +63,6 @@ public final class Mushrooms {
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.COMBAT).register(tab -> {
 			SPORE_BALLS.values().forEach(tab::accept);
 			CAPS.values().forEach(tab::accept);
-			tab.accept(TISSUE);
 		});
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.SPAWN_EGGS).register(tab -> SPAWN_EGGS.values().forEach(tab::accept));
 	}
@@ -119,7 +116,7 @@ public final class Mushrooms {
 				.setId(key).sound(SoundType.ROOTS).noCollision().instabreak().noLootTable().pushReaction(PushReaction.POPPED)));
 	}
 
-	public static <T> Map<MushroomType, T> forEachType(Function<MushroomType, T> factory) {
+	private static <T> Map<MushroomType, T> forEachType(Function<MushroomType, T> factory) {
 		Map<MushroomType, T> map = new EnumMap<>(MushroomType.class);
 
 		for (MushroomType type : MushroomType.values()) {

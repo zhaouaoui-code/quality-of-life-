@@ -35,7 +35,7 @@ jobs:
           base64 -w 3000 "$jar" | sed 's|^|JAR |'
 
   # Playing through everything takes about 90 minutes of computing time, so it only runs when the commit message asks for it:
-  # with "[test all]", which every release needs, or with "[test lightning]", "[test hammer]", "[test dynamite]", "[test gremlins]", "[test elementals]", "[test shulkers]" or "[test shroom]" for that part alone.
+  # with "[test all]", which every release needs, or with "[test lightning]", "[test hammer]", "[test dynamite]", "[test gremlins]", "[test elementals]" or "[test shulkers]" for that part alone.
   client:
     if: ${{ contains(github.event.head_commit.message, '[test ') }}
     runs-on: ubuntu-24.04
@@ -43,7 +43,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(contains(github.event.head_commit.message, '[test shroom]') && '["mushroom hut", "shroomlord", "spore chestplate"]' || contains(github.event.head_commit.message, '[test shulkers]') && '["shulkers"]' || contains(github.event.head_commit.message, '[test elementals]') && '["elementals", "wild elementals"]' || contains(github.event.head_commit.message, '[test gremlins]') && '["gremlins"]' || contains(github.event.head_commit.message, '[test dynamite]') && '["dynamite"]' || contains(github.event.head_commit.message, '[test hammer]') && '["hammer"]' || contains(github.event.head_commit.message, '[test lightning]') && '["lightning", "hammer"]' || '["armor", "creatures", "balls", "saplingers", "surroundings", "trees", "obsidian", "dynamite", "lightning", "hammer", "survival", "gremlins", "elementals", "wild elementals", "shulkers", "mushroom hut", "shroomlord", "spore chestplate"]') }}
+        part: ${{ fromJSON(contains(github.event.head_commit.message, '[test shulkers]') && '["shulkers"]' || contains(github.event.head_commit.message, '[test elementals]') && '["elementals", "wild elementals"]' || contains(github.event.head_commit.message, '[test gremlins]') && '["gremlins"]' || contains(github.event.head_commit.message, '[test dynamite]') && '["dynamite"]' || contains(github.event.head_commit.message, '[test hammer]') && '["hammer"]' || contains(github.event.head_commit.message, '[test lightning]') && '["lightning", "hammer"]' || '["armor", "creatures", "balls", "saplingers", "surroundings", "trees", "obsidian", "dynamite", "lightning", "hammer", "survival", "gremlins", "elementals", "wild elementals", "shulkers"]') }}
     env:
       PLAYTHROUGH_PART: ${{ matrix.part }}
     steps:
@@ -79,7 +79,7 @@ jobs:
           for clip in $(ls | sed -n 's/^\(clip-.*\)-[0-9]*\.png$/\1/p' | sort -u); do
             count=$(ls $clip-[0-9]*.png | wc -l)
             size=640x360
-            case $clip in *-floor*|*battery*|*with-key*|*dynamite*|*graze*|*wave*|*shulker*|*shroom*) size=960x540;; esac
+            case $clip in *-floor*|*battery*|*with-key*|*dynamite*|*graze*|*wave*|*shulker*) size=960x540;; esac
             montage $clip-[0-9]*.png -tile 8x -geometry $size+0+0 -quality 85 /tmp/s.jpg
             base64 -w 3000 /tmp/s.jpg | sed "s|^|IMG $clip-of-$count |"
             rm $clip-[0-9]*.png

@@ -1,0 +1,24 @@
+{
+	"schemaVersion": 1,
+	"id": "villagers_and_buckets",
+	"version": "${version}",
+	"name": "Villagers and Buckets",
+	"description": "Right-click a villager with a bucket to carry it, and right-click the ground to put it down. The same villager comes out, with its profession, level and trades.",
+	"license": "MIT",
+	"icon": "assets/villagers_and_buckets/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"villagersandbuckets.VillagersAndBuckets"
+		],
+		"client": [
+			"villagersandbuckets.client.VillagersAndBucketsClient"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

@@ -1,0 +1,20 @@
+{
+	"schemaVersion": 1,
+	"id": "villagers_and_buckets_test",
+	"version": "1.0.0",
+	"name": "Villagers and Buckets tests",
+	"environment": "*",
+	"entrypoints": {
+		"fabric-gametest": [
+			"villagersandbuckets.test.PickUpTest",
+			"villagersandbuckets.test.PutDownTest"
+		],
+		"fabric-client-gametest": [
+			"villagersandbuckets.test.PlaythroughTest"
+		]
+	},
+	"depends": {
+		"villagers_and_buckets": "*",
+		"fabric-api": "*"
+	}
+}

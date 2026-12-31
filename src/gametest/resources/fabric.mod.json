@@ -6,7 +6,6 @@
 	"environment": "*",
 	"entrypoints": {
 		"fabric-gametest": [
-			"qualityoflife.test.AngryMushlingTest",
 			"qualityoflife.test.DynamiteTest",
 			"qualityoflife.test.ElementalTest",
 			"qualityoflife.test.FireTntTest",
@@ -15,18 +14,14 @@
 			"qualityoflife.test.HammerBoltTest",
 			"qualityoflife.test.HammerLeapTest",
 			"qualityoflife.test.HoglinRepellentTest",
-			"qualityoflife.test.HutCommandTest",
 			"qualityoflife.test.LagTest",
 			"qualityoflife.test.LightningTest",
 			"qualityoflife.test.MetallurgyTest",
-			"qualityoflife.test.MushroomHutTest",
 			"qualityoflife.test.MushroomTest",
 			"qualityoflife.test.ObsidianTest",
 			"qualityoflife.test.SaplingerTest",
-			"qualityoflife.test.ShroomlordTest",
 			"qualityoflife.test.ShulkerBulletTest",
 			"qualityoflife.test.ShurikenPouchTest",
-			"qualityoflife.test.SporeChestplateTest",
 			"qualityoflife.test.ThorsHammerTest",
 			"qualityoflife.test.OldVillagerBucketTest"
 		],
@@ -34,11 +29,8 @@
 			"qualityoflife.test.ElementalPlaythroughTest",
 			"qualityoflife.test.GremlinPlaythroughTest",
 			"qualityoflife.test.LightningPlaythroughTest",
-			"qualityoflife.test.MushroomHutPlaythroughTest",
 			"qualityoflife.test.PlaythroughTest",
-			"qualityoflife.test.ShroomlordPlaythroughTest",
 			"qualityoflife.test.ShulkerPlaythroughTest",
-			"qualityoflife.test.SporeChestplatePlaythroughTest",
 			"qualityoflife.test.SurvivalTest"
 		]
 	},
