@@ -7,6 +7,7 @@ import java.util.Map;
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
@@ -25,8 +26,11 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DispenserBlock;
 import net.minecraft.world.level.block.TntBlock;
+import net.minecraft.world.level.block.entity.DispenserBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.AABB;
@@ -182,12 +186,32 @@ public class MiningTntTest {
 		}
 
 		System.out.println("MINING TNT broke " + broken + " blocks of stone between " + before.size() + " ores");
-		helper.assertTrue(broken.getFirst() >= 35, "Ores should not shield the stone: " + broken);
+		helper.assertTrue(broken.getFirst() >= 35, "They only broke " + broken);
 
 		// To be sure that they could break at all.
 		explode(helper, Blocks.TNT);
 		helper.assertTrue(before.entrySet().stream().anyMatch(entry -> !helper.getBlockState(entry.getKey()).is(entry.getValue().getBlock())), "Even TNT left the ores");
 		all(helper, ItemEntity.class).forEach(ItemEntity::discard);
+		fill(helper, 0, Blocks.AIR);
+		helper.succeed();
+	}
+
+	/** Even debris, which no other explosion gets through. */
+	@GameTest
+	public void digsBehindOres(GameTestHelper helper) {
+		int[] broken = new int[2];
+
+		for (int i = 0; i < 2; i++) {
+			fill(helper, 2, Blocks.STONE);
+			BlockPos.betweenClosed(0, 2, 0, 7, 2, 7).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.ANCIENT_DEBRIS));
+			explode(helper, i == 0 ? Blocks.TNT : Dynamite.MINING_TNT);
+			broken[i] = 8 * 8 * 2 - count(helper, Blocks.STONE);
+			helper.assertTrue(count(helper, Blocks.ANCIENT_DEBRIS) == 64, "It broke debris");
+			all(helper, ItemEntity.class).forEach(ItemEntity::discard);
+		}
+
+		System.out.println("MINING TNT broke " + broken[1] + " blocks of stone behind debris, and TNT " + broken[0]);
+		helper.assertTrue(broken[0] == 0 && broken[1] >= 5, "Behind debris they broke " + broken[0] + " and " + broken[1]);
 		fill(helper, 0, Blocks.AIR);
 		helper.succeed();
 	}
@@ -247,7 +271,16 @@ public class MiningTntTest {
 		land(helper, Dynamite.MINING_DYNAMITE, null, new Vec3(4.5, 5.5, 4.5));
 		helper.assertTrue(count(helper, Blocks.STONE) == before, "It broke blocks under water");
 		BlockPos.betweenClosed(0, 3, 0, 7, 6, 7).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+		fill(helper, 2, Blocks.STONE);
+		before = count(helper, Blocks.STONE);
+		BlockState crystal = Blocks.AMETHYST_CLUSTER.defaultBlockState().setValue(BlockStateProperties.WATERLOGGED, true);
+		BlockPos.betweenClosed(0, 2, 0, 7, 2, 7).forEach(pos -> helper.setBlock(pos.immutable(), crystal));
+		explode(helper, Dynamite.MINING_TNT);
+		int left = count(helper, Blocks.STONE);
+		// Before the stone, or they would fall off and leave the water.
+		BlockPos.betweenClosed(0, 2, 0, 7, 2, 7).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
 		fill(helper, 0, Blocks.AIR);
+		helper.assertTrue(left == before, "It broke " + (before - left) + " blocks behind crystals in water");
 		helper.succeed();
 	}
 
@@ -301,7 +334,7 @@ public class MiningTntTest {
 		helper.assertTrue(lying(helper, Dynamite.MINING_TNT.asItem()) == 1 && all(helper, PrimedTnt.class).isEmpty(), "It dropped " + all(helper, ItemEntity.class));
 		all(helper, ItemEntity.class).forEach(ItemEntity::discard);
 
-		// The normal way, from a dispenser or a fire, until it goes off by itself.
+		// Until it goes off by itself.
 		helper.setBlock(PLACE.below(), Blocks.STONE);
 		helper.assertTrue(Dynamite.MINING_TNT.light(level, pos, GameEvent.PRIME_FUSE), "It was not lit");
 		PrimedTnt lit = all(helper, PrimedTnt.class).getFirst();
@@ -314,6 +347,28 @@ public class MiningTntTest {
 		all(helper, ItemEntity.class).forEach(ItemEntity::discard);
 		room(helper, Blocks.AIR);
 		helper.succeed();
+	}
+
+	/** One lights the TNT in front of it, and the other throws a stick at the wall. */
+	@GameTest(maxTicks = 60)
+	public void dispensersUseThem(GameTestHelper helper) {
+		room(helper, Blocks.AIR);
+		Map<BlockPos, Item> places = Map.of(new BlockPos(1, 1, 2), Dynamite.MINING_TNT.asItem(), new BlockPos(1, 4, 5), Dynamite.MINING_DYNAMITE);
+		places.forEach((place, kind) -> {
+			helper.setBlock(place, Blocks.DISPENSER.defaultBlockState().setValue(DispenserBlock.FACING, Direction.EAST));
+			helper.getBlockEntity(place, DispenserBlockEntity.class).setItem(0, new ItemStack(kind, 2));
+		});
+		BlockPos.betweenClosed(6, 1, 4, 6, 6, 6).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.STONE));
+		int wall = count(helper, Blocks.STONE);
+		places.keySet().forEach(place -> helper.setBlock(place.above(), Blocks.REDSTONE_BLOCK));
+		helper.succeedWhen(() -> {
+			places.keySet().forEach(place -> helper.assertTrue(helper.getBlockEntity(place, DispenserBlockEntity.class).getItem(0).getCount() == 1, "It should use one"));
+			helper.assertTrue(count(helper, Blocks.STONE) < wall, "The stick broke nothing");
+			List<PrimedTnt> lit = all(helper, PrimedTnt.class);
+			helper.assertTrue(lit.size() == 1 && lit.getFirst().getBlockState().is(Dynamite.MINING_TNT), "Lit: " + lit);
+			lit.forEach(PrimedTnt::discard);
+			all(helper, ItemEntity.class).forEach(ItemEntity::discard);
+		});
 	}
 
 	/** Outside of the world border nobody may break anything, and at the spawn of a server only operators may. */

@@ -291,8 +291,9 @@ Cave spiders no longer poison you. Their bite hurts a little more instead: 3 dam
 - A direct hit takes up to 9 hearts without armor on Normal. That includes whoever threw it.
 - **Mining TNT** is 1 TNT with 4 iron ingots around it, and 1 of it makes **4 sticks of Mining Dynamite**. They break about 3 times as much stone as normal TNT and dynamite,
   and leave all ores in the wall, so that you can mine them yourself, for example with Fortune. They hurt just as much as the normal ones, so step back.
-  - Stone here is all stone that lies in the ground: stone, deepslate, tuff, granite, diorite, andesite, sandstone, terracotta of the badlands, basalt, blackstone, end stone and so on, and also cobblestone.
-    They break other blocks, like planks and stone bricks, as other explosives do. Netherrack is so soft that they don't break more of it than normal ones.
+  - Stone here is all stone that lies in the ground: stone, deepslate, tuff, granite, diorite, andesite, terracotta of the badlands, basalt, blackstone, end stone and so on, and also cobblestone.
+    They break other blocks, like planks and stone bricks, as other explosives do. Netherrack, sandstone, calcite and dripstone are so soft
+    that normal ones already break a lot of them, and these break hardly more.
   - Ores are all ores of the game and of other mods, ancient debris, gilded blackstone, blocks of raw metal, and the amethyst of geodes.
   - What they mine drops, and the next blast does not destroy it.
 - **Fire TNT** is 1 TNT with 4 blaze powder around it, and **Soul Fire TNT** is 1 Fire TNT with 4 soul sand around it.
