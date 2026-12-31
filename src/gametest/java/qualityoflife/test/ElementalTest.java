@@ -688,7 +688,8 @@ public class ElementalTest {
 
 	private static void assertLost(GameTestHelper helper, String who, LivingEntity entity, float damage) {
 		// A husk has two points of armor, which take away less than a twelfth.
-		helper.assertTrue(damage == 0.0F ? lost(entity) == 0.0F : lost(entity) > damage * 0.85F && lost(entity) <= damage, who + " lost " + lost(entity) + " and not " + damage);
+		helper.assertTrue(damage == 0.0F ? lost(entity) == 0.0F : lost(entity) > damage * 0.85F && lost(entity) <= damage, who + " lost " + lost(entity) + " and not " + damage
+				+ (entity.isRemoved() ? ", and is gone: " + entity.getRemovalReason() : ", at " + helper.relativeVec(entity.position())));
 	}
 
 	/** Four in a row: only the first one is hit, and all others get wet, just like whoever threw it. */

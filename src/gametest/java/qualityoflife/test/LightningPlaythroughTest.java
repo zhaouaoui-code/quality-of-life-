@@ -1534,6 +1534,19 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 			context.waitTicks(2);
 		}
 
+		// The same in front of a tesla coil.
+		BlockPos coil = new BlockPos(0, FLOOR, -1);
+		build(Lightning.TESLA_COIL, coil);
+		server(level -> LightningNetwork.strike(level, coil));
+		context.getInput().pressKey(options -> options.keyHotbarSlots[0]);
+		lookAt(Vec3.atCenterOf(coil));
+		context.waitTicks(5);
+		context.runOnClient(client -> {
+			KeyMapping.click(InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_2));
+			KeyMapping.click(InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_T));
+		});
+		context.waitTicks(5);
+		check(!isChatOpen() && holdsHammer() && slams() == ThorsHammerItem.MOST_SLAMS, "At a coil the chat is " + (isChatOpen() ? "open" : "closed") + ", and the hammer has " + slams());
 		context.getInput().pressKey(options -> options.keyHotbarSlots[0]);
 		context.waitTicks(2);
 		server(level -> player().getInventory().clearContent());

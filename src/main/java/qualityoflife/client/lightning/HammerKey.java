@@ -57,6 +57,8 @@ public final class HammerKey {
 	private static int waiting;
 	/** How much longer the chat stays closed. */
 	private static int pause;
+	/** The tesla coil whose charge the hammer gets at the end of this tick, or null. */
+	private static @Nullable BlockPos coil;
 
 	private HammerKey() {
 	}
@@ -126,10 +128,9 @@ public final class HammerKey {
 		}
 
 		// A server with an older version doesn't know about this. There it is the key for the chat, as it always was.
-		BlockPos coil = ClientPlayNetworking.canSend(CoilRequest.TYPE) ? findCoil(client) : null;
+		coil = ClientPlayNetworking.canSend(CoilRequest.TYPE) ? findCoil(client) : null;
 
 		if (coil != null) {
-			ClientPlayNetworking.send(new CoilRequest(coil));
 			return Use.DONE;
 		}
 
@@ -142,8 +143,15 @@ public final class HammerKey {
 		if (player == null) {
 			use = Use.NONE;
 			pause = 0;
+			coil = null;
 			BoltAim.forget();
 			return;
+		}
+
+		// Not earlier, or the server would not know yet that the hammer is in the hand now.
+		if (coil != null) {
+			ClientPlayNetworking.send(new CoilRequest(coil));
+			coil = null;
 		}
 
 		boolean charging = player.hasAttached(HammerBolt.CHARGING);

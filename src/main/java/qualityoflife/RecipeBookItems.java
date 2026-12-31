@@ -16,23 +16,30 @@ import org.jspecify.annotations.Nullable;
  * For a recipe of this mod that needs certain potions, a water bottle would do. This skips everything that doesn't fit.
  */
 public final class RecipeBookItems {
-	/** What the recipe that is just laid out needs, or null if it is not one of this mod. Only the thread of the server uses this. */
-	private static @Nullable List<Ingredient> ingredients;
+	/** What the recipe that is just laid out needs, or nothing if it is not one of this mod. The recipe book on the screen counts items at the same time, on another thread. */
+	private static final ThreadLocal<@Nullable List<Ingredient>> INGREDIENTS = new ThreadLocal<>();
 
 	private RecipeBookItems() {
 	}
 
 	public static void begin(RecipeHolder<?> recipe) {
-		ingredients = recipe.id().identifier().getNamespace().equals(QualityOfLife.MOD_ID) ? recipe.value().placementInfo().ingredients() : null;
+		if (recipe.id().identifier().getNamespace().equals(QualityOfLife.MOD_ID)) {
+			INGREDIENTS.set(recipe.value().placementInfo().ingredients());
+		}
 	}
 
 	public static void end() {
-		ingredients = null;
+		INGREDIENTS.remove();
+	}
+
+	/** Whether this must not be counted, because it can't be used. Or the game would look for a second splash potion where only a drinkable one is left. */
+	public static boolean ignores(ItemStack stack) {
+		return INGREDIENTS.get() != null && !fits(stack);
 	}
 
 	/** Returns another slot if what is in this one doesn't fit, or -1 if there is none. */
 	public static int correct(Inventory inventory, int slot, Holder<Item> item, ItemStack existing) {
-		if (ingredients == null || slot < 0 || fits(inventory.getItem(slot))) {
+		if (INGREDIENTS.get() == null || slot < 0 || fits(inventory.getItem(slot))) {
 			return slot;
 		}
 
@@ -51,6 +58,6 @@ public final class RecipeBookItems {
 	}
 
 	private static boolean fits(ItemStack stack) {
-		return ingredients.stream().anyMatch(ingredient -> ingredient.test(stack));
+		return INGREDIENTS.get().stream().anyMatch(ingredient -> ingredient.test(stack));
 	}
 }

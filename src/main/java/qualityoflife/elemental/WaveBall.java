@@ -37,7 +37,7 @@ public class WaveBall extends Projectile {
 	private static final int LIFETIME = 60;
 	/** Someone it only just misses is hit as well. */
 	private static final double MARGIN = 0.3;
-	private static final double VISIBLE = 96.0;
+	static final double VISIBLE = 96.0;
 	private static final double NOT_IN_FACE = 3.5;
 
 	private WaveSplash.Size size = WaveSplash.Size.LARGE;

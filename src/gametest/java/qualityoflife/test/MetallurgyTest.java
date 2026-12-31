@@ -32,6 +32,7 @@ import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.CraftingMenu;
+import net.minecraft.world.inventory.RecipeBookMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -156,7 +157,8 @@ public class MetallurgyTest {
 	public void recipeBookFindsTheRightPotions(GameTestHelper helper) {
 		ServerPlayer player = ThorsHammerTest.player(helper, new Vec3(1.5, 2.0, 1.5), ItemStack.EMPTY);
 		var recipe = helper.getLevel().recipeAccess().byKey(ResourceKey.create(Registries.RECIPE, QualityOfLife.id("liquid_aether"))).orElseThrow();
-		List<ItemStack> wrong = List.of(PotionContents.createItemStack(Items.POTION, Potions.WATER), PotionContents.createItemStack(Items.POTION, Potions.FIRE_RESISTANCE));
+		List<ItemStack> wrong = List.of(PotionContents.createItemStack(Items.POTION, Potions.WATER), PotionContents.createItemStack(Items.POTION, Potions.FIRE_RESISTANCE),
+				PotionContents.createItemStack(Items.SPLASH_POTION, Potions.POISON), PotionContents.createItemStack(Items.LINGERING_POTION, Potions.WATER));
 		List<ItemStack> right = List.of(PotionContents.createItemStack(Items.POTION, Potions.HEALING), PotionContents.createItemStack(Items.POTION, Potions.STRONG_REGENERATION),
 				PotionContents.createItemStack(Items.POTION, Potions.REGENERATION), PotionContents.createItemStack(Items.POTION, Potions.STRONG_HEALING));
 		Inventory inventory = player.getInventory();
@@ -180,8 +182,10 @@ public class MetallurgyTest {
 			}
 
 			CraftingMenu menu = new CraftingMenu(1, inventory, ContainerLevelAccess.create(helper.getLevel(), helper.absolutePos(new BlockPos(1, 1, 1))));
-			menu.handlePlacement(false, false, recipe, helper.getLevel(), inventory);
+			RecipeBookMenu.PostPlaceAction action = menu.handlePlacement(false, false, recipe, helper.getLevel(), inventory);
 			ItemStack made = menu.getResultSlot().getItem();
+			// Then the recipe is shown in the table, and nothing lies in it.
+			helper.assertTrue((action == RecipeBookMenu.PostPlaceAction.PLACE_GHOST_RECIPE) == (potions < 4), "With " + potions + " right potions: " + action);
 			helper.assertTrue(made.is(Metallurgy.LIQUID_AETHER) == (potions == 4), "With " + potions + " right potions the table offers " + made + " from " + menu.getInputGridSlots().stream().map(Slot::getItem).toList());
 
 			for (int i = 0; i < wrong.size(); i++) {

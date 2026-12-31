@@ -515,7 +515,7 @@ public class ElementalPlaythroughTest extends Playthrough {
 			List<Mob> all = new ArrayList<>();
 
 			for (int i = 0; i < 4; i++) {
-				Mob drowned = dummy(level, EntityTypes.DROWNED, 3.5 - 2.6 * i, 1.0, 3.5, 270.0F);
+				Mob drowned = dummy(level, EntityTypes.DROWNED, 3.5 - 2.3 * i, 1.0, 3.5, 270.0F);
 				drowned.setNoGravity(true);
 				all.add(drowned);
 			}

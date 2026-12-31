@@ -245,6 +245,12 @@ public class WaveSplash extends Entity {
 		return PushReaction.IGNORE_ENTITY;
 	}
 
+	/** As far as the ball. The game would only look at its own size, which is small. */
+	@Override
+	public boolean shouldRenderAtSqrDistance(double distance) {
+		return distance < WaveBall.VISIBLE * WaveBall.VISIBLE;
+	}
+
 	@Override
 	public boolean isIgnoringBlockTriggers() {
 		return true;

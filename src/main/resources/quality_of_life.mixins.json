@@ -23,6 +23,7 @@
 		"ServerPlayerMixin",
 		"ShockedEntityMixin",
 		"SmithingTransformRecipeMixin",
+		"StackedItemContentsMixin",
 		"SwingStateMixin",
 		"TntBlockMixin",
 		"WardenMixin"

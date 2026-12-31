@@ -53,9 +53,10 @@ public final class Elementals {
 			EntityType.Builder.<GrazeBall>of(GrazeBall::new, MobCategory.MISC).sized(0.25F, 0.25F).noLootTable().clientTrackingRange(4).updateInterval(10));
 	public static final EntityType<WaveBall> THROWN_WAVE_BALL = registerEntity("wave_ball",
 			EntityType.Builder.<WaveBall>of(WaveBall::new, MobCategory.MISC).sized(0.3F, 0.3F).noLootTable().clientTrackingRange(6).updateInterval(10));
+	/** Its light comes from where its eyes would be, and a little higher may already be a ceiling. */
 	public static final EntityType<WaveSplash> WAVE_SPLASH = registerEntity("wave_splash",
 			EntityType.Builder.<WaveSplash>of(WaveSplash::new, MobCategory.MISC)
-					.sized(0.5F, 0.5F).noSave().noSummon().noLootTable().fireImmune().clientTrackingRange(6).updateInterval(20));
+					.sized(0.5F, 0.5F).eyeHeight(0.0F).noSave().noSummon().noLootTable().fireImmune().clientTrackingRange(6).updateInterval(20));
 	/** As wide as it gets, so it is still drawn when its middle is out of view. */
 	public static final EntityType<Earthquake> EARTHQUAKE = registerEntity("earthquake",
 			EntityType.Builder.<Earthquake>of(Earthquake::new, MobCategory.MISC)
