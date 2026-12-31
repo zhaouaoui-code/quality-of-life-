@@ -24,13 +24,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.NeutralMob;
-import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.entity.monster.Enemy;
-import net.minecraft.world.entity.monster.piglin.AbstractPiglin;
-import net.minecraft.world.entity.npc.villager.AbstractVillager;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ProjectileDeflection;
@@ -46,6 +40,8 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
+
+import qualityoflife.Foes;
 
 /**
  * Thor's hammer in the air. After the first mob it looks for others by itself, and then it flies back to whoever threw
@@ -286,28 +282,11 @@ public class ThrownHammer extends AbstractArrow {
 		return next != null;
 	}
 
-	/** It only seeks monsters, whoever attacks its owner, and more of what it was thrown at. Everyone else has nothing to fear, and neither have pets. */
 	private boolean isWorthHitting(LivingEntity entity) {
 		// Those who teleport away from it or throw it back are not worth the way.
-		if (!(entity instanceof Mob mob) || this.struck.contains(mob) || !mob.isAlive() || !mob.canBeHitByProjectile() || mob.is(EntityTypes.ENDERMAN)
-				|| mob.deflection(this) != ProjectileDeflection.NONE || distanceToSqr(mob) > SEEK_REACH * SEEK_REACH) {
-			return false;
-		}
-
-		Entity owner = getOwner();
-		boolean attacks = owner != null && mob.getTarget() == owner;
-		boolean monster = mob instanceof Enemy && !(mob instanceof NeutralMob) && !(mob instanceof AbstractPiglin);
-		boolean prey = mob.getType() == this.prey && !(mob instanceof AbstractVillager);
-
-		if (!attacks && (isSomeones(mob) || !monster && !prey)) {
-			return false;
-		}
-
-		return (owner == null || !owner.isAlliedTo(mob) && !owner.isPassengerOfSameVehicle(mob)) && canReach(mob);
-	}
-
-	private static boolean isSomeones(Mob mob) {
-		return mob.hasCustomName() || mob.isLeashed() || mob instanceof OwnableEntity pet && pet.getOwnerReference() != null;
+		return !this.struck.contains(entity) && entity.isAlive() && entity.canBeHitByProjectile() && !entity.is(EntityTypes.ENDERMAN)
+				&& entity.deflection(this) == ProjectileDeflection.NONE && distanceToSqr(entity) <= SEEK_REACH * SEEK_REACH
+				&& Foes.isWorthSeeking(getOwner(), entity, this.prey) && canReach(entity);
 	}
 
 	private boolean canReach(Entity entity) {

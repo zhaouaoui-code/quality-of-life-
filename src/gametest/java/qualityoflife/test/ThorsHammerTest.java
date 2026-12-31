@@ -68,13 +68,13 @@ public class ThorsHammerTest {
 
 	// Helpers
 
-	private static void ground(GameTestHelper helper) {
+	static void ground(GameTestHelper helper) {
 		for (BlockPos pos : BlockPos.betweenClosed(0, 0, 0, 7, 0, 7)) {
 			helper.setBlock(pos.immutable(), Blocks.STONE);
 		}
 	}
 
-	private static ItemStack hammer(int slams) {
+	static ItemStack hammer(int slams) {
 		ItemStack hammer = new ItemStack(Lightning.THORS_HAMMER);
 
 		if (slams > 0) {
@@ -89,7 +89,7 @@ public class ThorsHammerTest {
 	}
 
 	/** In survival mode, with this in the fourth slot, which is in the hand. */
-	private static ServerPlayer player(GameTestHelper helper, Vec3 pos, ItemStack stack) {
+	static ServerPlayer player(GameTestHelper helper, Vec3 pos, ItemStack stack) {
 		ServerPlayer player = helper.makeMockServerPlayerInLevel();
 		player.setGameMode(GameType.SURVIVAL);
 		player.snapTo(helper.absoluteVec(pos));
@@ -112,7 +112,7 @@ public class ThorsHammerTest {
 		player.gameMode.useItem(player, player.level(), player.getItemInHand(hand), hand);
 	}
 
-	private static void throwAt(ServerPlayer player, LivingEntity target) {
+	static void throwAt(ServerPlayer player, LivingEntity target) {
 		throwAt(player, target.getBoundingBox().getCenter(), InteractionHand.MAIN_HAND);
 	}
 
@@ -315,6 +315,28 @@ public class ThorsHammerTest {
 				again[0] = true;
 			}
 		});
+	}
+
+	/** Four throws cost as much as half a drumstick, or first as much saturation. */
+	@GameTest
+	public void throwingMakesHungry(GameTestHelper helper) {
+		ground(helper);
+		ServerPlayer player = player(helper, THROWER, hammer(0));
+		player.getFoodData().setSaturation(5.0F);
+
+		for (int thrown = 1; thrown <= 5; thrown++) {
+			throwAt(player, helper.absoluteVec(new Vec3(5.5, 1.0, 5.5)), InteractionHand.MAIN_HAND);
+			helper.assertTrue(player.getMainHandItem().isEmpty(), "It was not thrown");
+			inTheAir(helper).forEach(ThrownHammer::discard);
+			player.setItemInHand(InteractionHand.MAIN_HAND, hammer(0));
+			player.getCooldowns().removeCooldown(player.getCooldowns().getCooldownGroup(player.getMainHandItem()));
+			// The game only looks at it once in a while.
+			player.getFoodData().tick(player);
+			float left = player.getFoodData().getSaturationLevel();
+			helper.assertTrue(left == (thrown > 4 ? 4.0F : 5.0F), "After " + thrown + " throws there is " + left + " left");
+		}
+
+		helper.succeed();
 	}
 
 	/** A thrown one does as much as a thrown trident. */

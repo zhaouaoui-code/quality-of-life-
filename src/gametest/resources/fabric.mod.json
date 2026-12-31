@@ -11,6 +11,7 @@
 			"qualityoflife.test.FireTntTest",
 			"qualityoflife.test.GremlinTest",
 			"qualityoflife.test.PlacedLightsTest",
+			"qualityoflife.test.HammerBoltTest",
 			"qualityoflife.test.HoglinRepellentTest",
 			"qualityoflife.test.LagTest",
 			"qualityoflife.test.LightningTest",

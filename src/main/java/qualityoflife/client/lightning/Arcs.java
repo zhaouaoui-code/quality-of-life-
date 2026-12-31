@@ -64,12 +64,21 @@ public final class Arcs {
 
 	/** A bolt between two points, with some smaller ones that leave it on the way. */
 	public void bolt(float x0, float y0, float z0, float x1, float y1, float z1, float thickness, int branches, int seed) {
+		this.draw(x0, y0, z0, x1, y1, z1, thickness, branches, seed, true);
+	}
+
+	/** A part of a longer bolt, which goes on where this one ends. */
+	public void piece(float x0, float y0, float z0, float x1, float y1, float z1, float thickness, int branches, int seed) {
+		this.draw(x0, y0, z0, x1, y1, z1, thickness, branches, seed, false);
+	}
+
+	private void draw(float x0, float y0, float z0, float x1, float y1, float z1, float thickness, int branches, int seed, boolean isPointed) {
 		if (!this.aim(x0, y0, z0, x1, y1, z1)) {
 			return;
 		}
 
 		int bends = Mth.clamp(Math.round(this.length / BEND_EVERY), 3, 12);
-		this.tube(bends, thickness, seed);
+		this.tube(bends, thickness, seed, isPointed);
 
 		for (int branch = 1; branch <= branches; branch++) {
 			int branchSeed = Mth.murmurHash3Mixer(seed + branch);
@@ -84,7 +93,7 @@ public final class Arcs {
 
 			if (this.aim(this.x(along, side, rise), this.y(along, side, rise), this.z(along, side, rise),
 					this.x(endAlong, endSide, endRise), this.y(endAlong, endSide, endRise), this.z(endAlong, endSide, endRise))) {
-				this.tube(3, thickness * 0.6F, branchSeed);
+				this.tube(3, thickness * 0.6F, branchSeed, true);
 			}
 
 			this.aim(x0, y0, z0, x1, y1, z1);
@@ -125,7 +134,7 @@ public final class Arcs {
 		return true;
 	}
 
-	private void tube(int bends, float thickness, int seed) {
+	private void tube(int bends, float thickness, int seed, boolean isPointed) {
 		for (int hull = 0; hull < HULL_SIZES.length; hull++) {
 			float halfThickness = Math.min(thickness, this.length * MAX_THICKNESS) * HULL_SIZES[hull] * 0.5F;
 			float along = 0.0F;
@@ -139,7 +148,7 @@ public final class Arcs {
 				float nextSide = this.sway(seed, bend, progress, 1);
 				float nextRise = this.sway(seed, bend, progress, 2);
 				// It gets thinner towards its end, and ends in a point.
-				float nextHalf = halfThickness * Math.min(1.0F, 3.0F * (1.0F - progress));
+				float nextHalf = isPointed ? halfThickness * Math.min(1.0F, 3.0F * (1.0F - progress)) : halfThickness * 0.5F;
 
 				for (int corner = 0; corner < 4; corner++) {
 					int next = (corner + 1) % 4;

@@ -27,6 +27,7 @@
 	],
 	"client": [
 		"client.AbstractClientPlayerMixin",
+		"client.AvatarRendererMixin",
 		"client.FirstPersonHandsAndItemsRendererMixin",
 		"client.HumanoidModelMixin",
 		"client.ItemInHandLayerMixin",

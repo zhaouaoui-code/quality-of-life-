@@ -10,13 +10,14 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
 import qualityoflife.lightning.GroundSlam;
+import qualityoflife.lightning.HammerBolt;
 
-// Right after a blow vanilla would leave the arm where it is, and the ground slam could not be seen coming.
+// Right after a blow vanilla would leave the arm where it is, and neither a ground slam nor a bolt could be seen coming.
 @Mixin(LivingEntity.SwingState.class)
 abstract class SwingStateMixin {
 	@ModifyExpressionValue(method = "startIfAble", at = @At(value = "FIELD", ordinal = 0, opcode = Opcodes.GETFIELD,
 			target = "Lnet/minecraft/world/entity/LivingEntity$SwingState;currentSwing:Lnet/minecraft/world/entity/LivingEntity$SwingDescription;"))
 	private LivingEntity.@Nullable SwingDescription qualityOfLife$startSlam(LivingEntity.@Nullable SwingDescription current, @Local(argsOnly = true) SwingAnimation next) {
-		return next.equals(GroundSlam.SMASH) ? null : current;
+		return next.equals(GroundSlam.SMASH) || next.equals(HammerBolt.SHOT) ? null : current;
 	}
 }

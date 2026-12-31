@@ -1,11 +1,16 @@
 package qualityoflife;
 
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.NeutralMob;
 import net.minecraft.world.entity.OwnableEntity;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragonPart;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.monster.piglin.AbstractPiglin;
+import net.minecraft.world.entity.npc.villager.AbstractVillager;
 import net.minecraft.world.entity.player.Player;
 import org.jspecify.annotations.Nullable;
 
@@ -32,5 +37,36 @@ public final class Foes {
 		return !attacker.isAlliedTo(entity) && !attacker.isPassengerOfSameVehicle(entity)
 				&& !(attacker instanceof Player player && entity instanceof Player other && !player.canHarmPlayer(other))
 				&& !(entity instanceof OwnableEntity pet && pet.getOwner() == attacker);
+	}
+
+	/**
+	 * Whom something that finds its way by itself may hit: monsters, whoever attacks its owner, and more of what it was meant for.
+	 * Everyone else has nothing to fear, and neither have pets.
+	 *
+	 * @param prey what it was meant for
+	 */
+	public static boolean isWorthSeeking(@Nullable Entity attacker, LivingEntity entity, @Nullable EntityType<?> prey) {
+		if (!(entity instanceof Mob mob)) {
+			return false;
+		}
+
+		boolean attacks = attacker != null && mob.getTarget() == attacker;
+		boolean monster = mob instanceof Enemy && !(mob instanceof NeutralMob) && !(mob instanceof AbstractPiglin);
+		boolean isPrey = mob.getType() == prey && !(mob instanceof AbstractVillager);
+
+		if (!attacks && (isSomeones(mob) || !monster && !isPrey)) {
+			return false;
+		}
+
+		return attacker == null || !attacker.isAlliedTo(mob) && !attacker.isPassengerOfSameVehicle(mob);
+	}
+
+	private static boolean isSomeones(Mob mob) {
+		return mob.hasCustomName() || mob.isLeashed() || mob instanceof OwnableEntity pet && pet.getOwnerReference() != null;
+	}
+
+	/** The whole dragon if this is one of its parts. */
+	public static Entity bodyOf(Entity entity) {
+		return entity instanceof EnderDragonPart part ? part.parentMob : entity;
 	}
 }

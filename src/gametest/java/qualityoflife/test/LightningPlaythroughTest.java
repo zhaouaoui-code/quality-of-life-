@@ -42,8 +42,13 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.animal.equine.Horse;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.zombie.Husk;
@@ -75,6 +80,7 @@ import qualityoflife.lightning.ChargedWeapons;
 import qualityoflife.lightning.CopperWireBlock;
 import qualityoflife.lightning.ElectrifiedFloor;
 import qualityoflife.lightning.GroundSlam;
+import qualityoflife.lightning.HammerBolt;
 import qualityoflife.lightning.Lightning;
 import qualityoflife.lightning.LightningBall;
 import qualityoflife.lightning.LightningCharge;
@@ -205,6 +211,12 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		step("throwing on a slow server", this::throwHammerOnSlowServer);
 		step("slamming the ground", this::slamGround);
 		step("slamming the ground from a jump", this::slamGroundFromJump);
+		step("shooting a bolt", this::shootBolt);
+		step("shooting a bolt from far away", this::shootFar);
+		step("shooting an end crystal", this::shootCrystal);
+		step("a bolt seen from the side", this::filmBoltFromTheSide);
+		step("letting go of the bolt key too early", this::letGoTooEarly);
+		step("the bolt key without a charge", this::pressBoltKeyInVain);
 		step("leaving while the hammer is in the air", this::leaveWithoutHammer);
 	}
 
@@ -647,6 +659,7 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 
 	private void releaseKeys() {
 		KEYS.forEach(key -> context.getInput().releaseKey(key));
+		context.getInput().releaseKey(InputConstants.KEY_R);
 	}
 
 	/** Another player hits this one, who then is stunned. */
@@ -1557,6 +1570,194 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		check(hurtHusks() == 1 && slams() == 0, "It did not work");
 		check(onServer(level -> player().getHealth() == player().getMaxHealth()), "It hurt the player");
 		check(onServer(level -> player().onGround()), "The player should be back on the ground");
+	}
+
+	/** A leader of zombies in armor, with others around it. */
+	private void spawnLeader(double z) {
+		server(level -> {
+			Husk leader = spawn(level, EntityTypes.HUSK, new Vec3(0.5, FLOOR, z), 180.0F);
+			leader.removeFreeWill();
+			leader.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100.0);
+			leader.setHealth(100.0F);
+			leader.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+			leader.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+			spawn(level, EntityTypes.COW, new Vec3(-0.5, FLOOR, z + 2.5), 90.0F).removeFreeWill();
+		});
+		spawnHusks(new Vec3(2.5, FLOOR, z + 0.5), new Vec3(-1.8, FLOOR, z + 0.8), new Vec3(8.5, FLOOR, z));
+	}
+
+	private boolean isLeaderDead() {
+		return onServer(level -> all(level, Husk.class).stream().noneMatch(husk -> husk.isAlive() && husk.getMaxHealth() > 50.0F));
+	}
+
+	private void holdBoltKey(int ticks) {
+		context.getInput().holdKey(InputConstants.KEY_R);
+		context.waitTicks(ticks);
+	}
+
+	private void shootBolt() {
+		String others = context.computeOnClient(client -> java.util.Arrays.stream(client.options.keyMappings)
+				.filter(key -> key.getDefaultKey().getValue() == InputConstants.KEY_R && key.getCategory() != KeyMapping.Category.DEBUG).map(KeyMapping::getName).toList().toString());
+		check(others.equals("[key.quality_of_life.hammer_bolt]"), "The key is also used for " + others);
+
+		for (CameraType camera : List.of(CameraType.FIRST_PERSON, CameraType.THIRD_PERSON_FRONT, CameraType.THIRD_PERSON_BACK)) {
+			arena();
+			boolean first = camera == CameraType.FIRST_PERSON;
+			String name = first ? "hammer-bolt" : camera == CameraType.THIRD_PERSON_BACK ? "hammer-bolt-from-behind" : "hammer-bolt-from-the-front";
+			spawnLeader(9.0);
+			stand(new BlockPos(0, FLOOR, -8));
+			hold(hammer(ThorsHammerItem.MOST_SLAMS));
+			lookAt(new Vec3(0.5, FLOOR + 1.2, 9.0));
+			setCamera(camera);
+			context.waitTicks(10);
+			context.getInput().holdKey(InputConstants.KEY_R);
+			film(name + "-charging", 48, 1);
+			check(onServer(level -> player().hasAttached(HammerBolt.CHARGING)), "It does not gather lightning");
+			check(slams() == 2 && !isLeaderDead(), "It should wait until the key is let go");
+			photographWithHud(name + "-ready");
+			context.getInput().releaseKey(InputConstants.KEY_R);
+			film(name, 18, 2);
+			setCamera(CameraType.FIRST_PERSON);
+			check(isLeaderDead(), "The leader is still alive");
+			check(slams() == 1 && holdsHammer(), "It has " + slams() + " charges left");
+			check(hurtHusks() == (onServer(level -> all(level, Husk.class).size()) == 3 ? 2 : 3), "It hurt " + hurtHusks() + " husks");
+			check(onServer(level -> all(level, Husk.class).stream().filter(husk -> husk.getHealth() == husk.getMaxHealth() - HammerBolt.ARC_DAMAGE).count()) == 2, "It should jump to two others");
+			check(onServer(level -> all(level, Cow.class).stream().allMatch(cow -> cow.getHealth() == cow.getMaxHealth())), "The cow should not be hurt");
+			check(!isChatOpen() && onServer(level -> player().getHealth() == player().getMaxHealth()), "Something happened to the player");
+		}
+
+		// The second charge, in a cave or at night.
+		arena();
+		command("time set midnight");
+		spawnLeader(9.0);
+		stand(new BlockPos(0, FLOOR, -8));
+		hold(hammer(1));
+		lookAt(new Vec3(0.5, FLOOR + 1.2, 9.0));
+		holdBoltKey(46);
+		context.getInput().releaseKey(InputConstants.KEY_R);
+		film("hammer-bolt-at-night", 18, 2);
+		check(isLeaderDead() && slams() == 0, "It did not work at night");
+		command("time set noon");
+	}
+
+	/** As far as an arrow. */
+	private void shootFar() {
+		arena();
+		command("fill -3 " + (FLOOR - 1) + " 57 9 " + (FLOOR - 1) + " 63 smooth_stone");
+		server(level -> level.getEntitiesOfClass(Husk.class, new AABB(-20.0, FLOOR - 10.0, 40.0, 20.0, FLOOR + 20.0, 80.0)).forEach(Entity::discard));
+		spawnLeader(60.0);
+		stand(new BlockPos(0, FLOOR, -8));
+		hold(hammer(ThorsHammerItem.MOST_SLAMS));
+		lookAt(new Vec3(0.5, FLOOR + 1.2, 60.0));
+		holdBoltKey(46);
+		film("hammer-bolt-far-ready", 2, 1);
+		context.getInput().releaseKey(InputConstants.KEY_R);
+		film("hammer-bolt-far", 18, 2);
+		float left = onServer(level -> level.getEntitiesOfClass(Husk.class, new AABB(-20.0, FLOOR - 10.0, 40.0, 20.0, FLOOR + 20.0, 80.0)).stream()
+				.filter(husk -> husk.getMaxHealth() > 50.0F).map(LivingEntity::getHealth).findFirst().orElse(0.0F));
+		check(left <= 0.0F && slams() == 1, "The leader has " + left + " health, and the hammer " + slams() + " charges");
+
+		// Into the empty sky.
+		context.waitTicks(40);
+		context.getInput().lookAt(0.0F, -35.0F);
+		holdBoltKey(46);
+		context.getInput().releaseKey(InputConstants.KEY_R);
+		context.waitTicks(4);
+		double length = onServer(level -> (double) all(level, HammerBolt.class).getFirst().getWay().length());
+		System.out.println("PLAYTHROUGH measured: a bolt into the sky is " + length + " blocks long");
+		check(length > 60.0 && length < HammerBolt.RANGE + 2.0, "It is " + length + " blocks long");
+		check(slams() == 0, "It should cost a charge anyway");
+		server(level -> level.getEntitiesOfClass(LivingEntity.class, new AABB(-20.0, FLOOR - 10.0, 40.0, 20.0, FLOOR + 20.0, 80.0)).forEach(Entity::discard));
+		command("fill -3 " + (FLOOR - 1) + " 57 9 " + (FLOOR - 1) + " 63 air");
+	}
+
+	private void shootCrystal() {
+		arena();
+		server(level -> spawn(level, EntityTypes.END_CRYSTAL, new Vec3(0.5, FLOOR, 12.0), 0.0F));
+		stand(new BlockPos(0, FLOOR, -10));
+		hold(hammer(1));
+		lookAt(new Vec3(0.5, FLOOR + 1.0, 12.0));
+		holdBoltKey(46);
+		context.getInput().releaseKey(InputConstants.KEY_R);
+		context.waitTicks(6);
+		check(onServer(level -> all(level, EndCrystal.class).isEmpty()) && slams() == 0, "The crystal is still there, and the hammer has " + slams() + " charges");
+	}
+
+	/** The camera is a stand beside the way of the bolt. */
+	private void filmBoltFromTheSide() {
+		arena();
+		spawnLeader(9.0);
+		int stand = onServer(level -> {
+			ArmorStand camera = spawn(level, EntityTypes.ARMOR_STAND, new Vec3(-11.0, FLOOR + 0.5, 0.0), -90.0F);
+			camera.setNoGravity(true);
+			camera.setInvisible(true);
+			return camera.getId();
+		});
+		stand(new BlockPos(0, FLOOR, -8));
+		hold(hammer(1));
+		lookAt(new Vec3(0.5, FLOOR + 1.2, 9.0));
+		context.waitTicks(5);
+		context.runOnClient(client -> client.setCameraEntity(client.level.getEntity(stand)));
+		context.waitTicks(5);
+		context.getInput().holdKey(InputConstants.KEY_R);
+		film("hammer-bolt-from-the-side-charging", 46, 1);
+		context.getInput().releaseKey(InputConstants.KEY_R);
+		film("hammer-bolt-from-the-side", 24, 2);
+		context.runOnClient(client -> client.setCameraEntity(client.player));
+		check(isLeaderDead(), "The leader is still alive");
+	}
+
+	/** Neither that nor opening the inventory shoots. */
+	private void letGoTooEarly() {
+		arena();
+		spawnHusks(new Vec3(0.5, FLOOR, 4.0));
+		stand(new BlockPos(0, FLOOR, -4));
+		hold(hammer(2));
+		lookAt(new Vec3(0.5, FLOOR + 1.2, 4.0));
+		holdBoltKey(25);
+		check(onServer(level -> player().hasAttached(HammerBolt.CHARGING)), "It does not gather lightning");
+		context.getInput().releaseKey(InputConstants.KEY_R);
+		context.waitTicks(30);
+		check(slams() == 2 && hurtHusks() == 0 && !onServer(level -> player().hasAttached(HammerBolt.CHARGING)), "It went on after 25 ticks");
+
+		holdBoltKey(50);
+		context.getInput().pressKey(options -> options.keyInventory);
+		context.waitTicks(5);
+		context.getInput().releaseKey(InputConstants.KEY_R);
+		context.setScreen(() -> null);
+		context.waitTicks(10);
+		check(slams() == 2 && hurtHusks() == 0 && !onServer(level -> player().hasAttached(HammerBolt.CHARGING)), "Opening the inventory should not shoot");
+
+		// Two at once: the ground slam comes first.
+		holdBoltKey(20);
+		context.getInput().pressKey(InputConstants.KEY_T);
+		context.waitTicks(GroundSlam.WINDUP + 5);
+		check(slams() == 1 && !onServer(level -> player().hasAttached(HammerBolt.CHARGING)), "The ground slam should come first");
+		context.waitTicks(30);
+		context.getInput().releaseKey(InputConstants.KEY_R);
+		context.waitTicks(5);
+		check(slams() == 1, "It should not shoot after a ground slam");
+	}
+
+	private void pressBoltKeyInVain() {
+		arena();
+		stand(new BlockPos(0, FLOOR, -4));
+		context.getInput().lookAt(0.0F, 10.0F);
+
+		for (ItemStack stack : List.of(ItemStack.EMPTY, hammer(0))) {
+			hold(stack);
+			holdBoltKey(5);
+			check(!onServer(level -> player().hasAttached(HammerBolt.CHARGING)) && context.computeOnClient(client -> client.gui.screen() == null), "Something happened with " + stack);
+
+			if (!stack.isEmpty()) {
+				photographWithHud("hammer-bolt-without-charge");
+			}
+
+			context.waitTicks(45);
+			context.getInput().releaseKey(InputConstants.KEY_R);
+			context.waitTicks(5);
+			check(onServer(level -> all(level, HammerBolt.class).isEmpty()), "A bolt came out of " + stack);
+		}
 	}
 
 	private void leaveWithoutHammer() {

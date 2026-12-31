@@ -128,11 +128,14 @@ Catch lightning with a lightning rod and lead it through your base.
 Craft it from **2 iron blocks, a netherite ingot, 2 wind charges, a breeze rod and a trident**. It hits as hard as a trident.
 
 - **Right-click throws it.** It flies head first, hits up to 3 mobs, one after the other, and then comes back to your hand by itself.
-  After that it rests for a second.
+  After that it rests for a second. Each throw makes you a little hungry, like sprinting does.
 - **Sneak and right-click puts it down**, so that lightning can charge it: from a lightning rod, a copper wire or a charged
   Tesla Coil. With an empty hammer in your hand, look at a charged coil and press T, or right-click it, to take its charge. A battery can charge the coil, but not the hammer itself.
 - **Press T with a charged hammer** to lift it over your head and smash it into the ground. Lightning deals 5 hearts to everyone within 5 blocks and throws them back.
-  A strike of lightning is good for 2 slams, and that is all it can hold. Without a charge, T opens the chat as always, unless you look at a Tesla Coil. You can change the key.
+  Without a charge, T opens the chat as always, unless you look at a Tesla Coil.
+- **Hold R for 2 seconds and let go** to shoot a lightning bolt as far as an arrow can fly. It does 100 damage, enough for the toughest leader zombie, and 25 to bosses.
+  From there it jumps to monsters close by for 2 hearts each.
+- A strike of lightning gives the hammer 2 charges, and that is all it can hold. Each slam and each bolt takes one. You can change both keys in the controls.
 
 ### Villager buckets
 
@@ -190,7 +193,8 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 - The Obsidian Shuriken does 7 damage instead of 8: half a heart more than an arrow's usual 6, instead of a whole heart.
 - Shuriken fly about half as far as an arrow from a fully drawn bow.
 - You can throw a shuriken every 1.5 seconds instead of every second.
-- Thor's Hammer rests for a second when it is back in your hand, before you can throw it again.
+- New attack for Thor's Hammer: hold R for 2 seconds with a charged hammer and let go to shoot a long-range lightning bolt. It takes one charge, does 100 damage (25 to bosses), and jumps to monsters around the target for 2 hearts each.
+- Throwing Thor's Hammer makes you a little hungry, and it rests for a second when it is back in your hand.
 - The Shuriken Pouch is made of an empty bundle and 4 iron ingots, one on each side, instead of 8 iron nuggets.
 - Gold gremlins walk around on top of mesas twice as often: about one a minute, and up to 3 around you.
 

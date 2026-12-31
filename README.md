@@ -281,14 +281,20 @@ An iron block, a netherite ingot and an iron block in the top row, a wind charge
 - **Right-click throws it**, head first and with a little wobble. After the first mob it flies on to others by itself, up to 3 altogether, and then back to your hand,
   through walls if it has to. When it is back it rests for a second before you can use it again. It only seeks monsters within 10 blocks that it can see, whoever attacks you, and more of the kind of mob that you threw
   it at. It leaves villagers, pets and mobs with a name or a lead alone, unless they attack you or you throw it right at them.
+  Each throw makes you a little hungry, as much as sprinting for 10 blocks: four throws cost half a drumstick.
 - **You can't lose it.** If you die it lies where you died, if you leave or change the dimension it is back in your inventory, and if there is no room it falls at your feet.
 - **Sneak and right-click puts it down**, and right-click picks it up again. Neither explosions nor the ender dragon destroy it, and as an item it withstands fire and lightning.
-- **Charge:** a strike of lightning gives it 2 ground slams, which is all it can hold. It takes that where it stands, from a lightning rod right beside or
+- **Charge:** a strike of lightning gives it 2 charges, which is all it can hold. Each is good for one ground slam or one lightning bolt. It takes that where it stands, from a lightning rod right beside or
   above it, a copper wire, or a charged tesla coil that it touches or is wired to. In your hand, look at a charged tesla coil and press T, or right-click it, and the charge moves into the hammer.
   A battery only works through a tesla coil: battery → coil → hammer. An enchanted hammer can't be charged.
 - **T slams the ground** with a charged hammer in your hand: you lift it over your head and smash it down, for 10 damage (5 hearts) to everyone within 5 blocks, and it throws
   everyone back. It does not go through walls and spares you, your pets, your mount and your team. It needs a pause of 1.5 seconds and ground within 3 blocks below you.
-- T still opens the chat when you don't hold a charged hammer, unless you look at a tesla coil with an empty one. The key can be changed in the controls.
+- **Hold R to charge a lightning bolt**, for 2 seconds, and let go to shoot it, like a bow. A bar below the crosshair shows when it is ready. If you let go too early, nothing happens and the charge stays.
+  The bolt goes straight to where you look, at once and as far as an arrow can fly (120 blocks), and hits the first one there for 100 damage that armor doesn't reduce.
+  That kills even the strongest leader of a group of zombies. Bosses and those who almost are, such as ravagers, lose 25. It also breaks end crystals.
+  From there it jumps to up to 5 others within 4 blocks and takes 2 hearts from each. Those are chosen like when the hammer is thrown, so animals, villagers and pets are safe. A bolt that hits nobody
+  costs a charge too. It passes your pets and your team, but not walls or glass. Players can be hit where they can fight each other.
+- T still opens the chat when you don't hold a charged hammer, unless you look at a tesla coil with an empty one. Both keys can be changed in the controls.
 
 ### Villager buckets
 

@@ -50,7 +50,7 @@ public final class SmashPose {
 		return new SmashPose(state.swingAnimation * swing.durationTicks(), Math.min(swing.durationTicks(), GroundSlam.SMASH.duration()));
 	}
 
-	private static ItemStack heldIn(ArmedEntityRenderState state, HumanoidArm arm) {
+	static ItemStack heldIn(ArmedEntityRenderState state, HumanoidArm arm) {
 		return arm == HumanoidArm.RIGHT ? state.rightHandItemStack : state.leftHandItemStack;
 	}
 

@@ -10,6 +10,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import qualityoflife.lightning.GroundSlam;
+import qualityoflife.lightning.HammerBolt;
 import qualityoflife.lightning.SlammingPlayer;
 import qualityoflife.metallurgy.SeabedWalker;
 
@@ -36,6 +37,8 @@ abstract class ServerPlayerMixin implements SlammingPlayer {
 				this.qualityOfLife$slamTicks = 0;
 			}
 		}
+
+		HammerBolt.tick((ServerPlayer) (Object) this);
 	}
 
 	// Two messages can arrive within one tick, and then only the last would count.

@@ -84,7 +84,7 @@ public class GroundSlam extends Entity {
 		return true;
 	}
 
-	private static boolean canSlam(ServerPlayer player, InteractionHand hand) {
+	static boolean canSlam(ServerPlayer player, InteractionHand hand) {
 		ItemStack hammer = player.getItemInHand(hand);
 		return hammer.getItem() instanceof ThorsHammerItem && ThorsHammerItem.slamsIn(hammer) > 0
 				&& player.isAlive() && !player.isSpectator() && !player.isSleeping() && !ShockEffect.isShocked(player);

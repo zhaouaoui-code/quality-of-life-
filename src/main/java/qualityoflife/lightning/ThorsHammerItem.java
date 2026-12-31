@@ -24,7 +24,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Hits as hard as a trident, and comes back when it is thrown. Put down where lightning reaches it, it gets charged,
- * and then it can slam the ground.
+ * and then it can slam the ground or shoot a bolt of lightning. Both cost the same.
  */
 public class ThorsHammerItem extends BlockItem {
 	/** How many ground slams each strike of lightning gives it. */
@@ -33,6 +33,8 @@ public class ThorsHammerItem extends BlockItem {
 	public static final int MOST_SLAMS = SLAMS_PER_STRIKE;
 
 	private static final float THROW_SPEED = 2.5F;
+	/** How hungry a throw makes. That is as much as sprinting for ten blocks, and four throws cost half a drumstick. */
+	public static final float THROW_EXHAUSTION = 1.0F;
 	/** About as long as between two blows with it. It rests this long after it was thrown, and again when it is back in the hand. */
 	static final int THROW_COOLDOWN = 20;
 	/** Someone who holds the button a little too long should not throw it right after picking it up, or pick it up after putting it down. */
@@ -145,6 +147,7 @@ public class ThorsHammerItem extends BlockItem {
 			level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.TRIDENT_THROW, SoundSource.PLAYERS, 1.0F, 0.8F);
 		}
 
+		player.causeFoodExhaustion(THROW_EXHAUSTION);
 		player.awardStat(Stats.ITEM_USED.get(this));
 		rest(player, THROW_COOLDOWN);
 		// It also leaves the hand in creative mode, because it comes back.

@@ -15,7 +15,6 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.boss.enderdragon.EnderDragonPart;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileDeflection;
 import net.minecraft.world.item.ItemStack;
@@ -123,7 +122,7 @@ public class WaveBall extends Projectile {
 				return;
 			}
 
-			if (!this.struck.add(bodyOf(target))) {
+			if (!this.struck.add(Foes.bodyOf(target))) {
 				continue;
 			}
 
@@ -141,14 +140,9 @@ public class WaveBall extends Projectile {
 		return box.contains(from) || box.clip(from, to).isPresent();
 	}
 
-	/** The dragon has many parts, but counts only once. */
-	private static Entity bodyOf(Entity entity) {
-		return entity instanceof EnderDragonPart part ? part.parentMob : entity;
-	}
-
 	@Override
 	protected boolean canHitEntity(Entity entity) {
-		return !this.struck.contains(bodyOf(entity)) && super.canHitEntity(entity) && !(entity instanceof LivingEntity living && !Foes.isFoe(getOwner(), living));
+		return !this.struck.contains(Foes.bodyOf(entity)) && super.canHitEntity(entity) && !(entity instanceof LivingEntity living && !Foes.isFoe(getOwner(), living));
 	}
 
 	private void strike(ServerLevel level, Entity target, Vec3 spot) {

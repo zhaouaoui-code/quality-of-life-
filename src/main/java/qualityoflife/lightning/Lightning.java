@@ -85,6 +85,10 @@ public final class Lightning {
 	public static final EntityType<GroundSlam> GROUND_SLAM = registerEntity("ground_slam",
 			EntityType.Builder.<GroundSlam>of(GroundSlam::new, MobCategory.MISC)
 					.sized(2.0F * GroundSlam.RADIUS, 1.0F).noSave().noSummon().noLootTable().fireImmune().clientTrackingRange(6).updateInterval(20));
+	/** Seen from where it hits too. */
+	public static final EntityType<HammerBolt> HAMMER_BOLT = registerEntity("hammer_bolt",
+			EntityType.Builder.<HammerBolt>of(HammerBolt::new, MobCategory.MISC)
+					.sized(0.5F, 0.5F).noSave().noSummon().noLootTable().fireImmune().clientTrackingRange(16).updateInterval(20));
 
 	/** How often a weapon can still strike like lightning. Only a charged weapon has it. */
 	public static final DataComponentType<LightningCharge> CHARGE = Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, QualityOfLife.id("lightning_charge"),
@@ -110,6 +114,8 @@ public final class Lightning {
 	public static final ResourceKey<DamageType> FLOOR_DAMAGE = ResourceKey.create(Registries.DAMAGE_TYPE, QualityOfLife.id("electrified_floor"));
 	public static final ResourceKey<DamageType> HAMMER_DAMAGE = ResourceKey.create(Registries.DAMAGE_TYPE, QualityOfLife.id("thors_hammer"));
 	public static final ResourceKey<DamageType> SLAM_DAMAGE = ResourceKey.create(Registries.DAMAGE_TYPE, QualityOfLife.id("ground_slam"));
+	public static final ResourceKey<DamageType> BOLT_DAMAGE = ResourceKey.create(Registries.DAMAGE_TYPE, QualityOfLife.id("hammer_bolt"));
+	public static final ResourceKey<DamageType> BOLT_ARC_DAMAGE = ResourceKey.create(Registries.DAMAGE_TYPE, QualityOfLife.id("hammer_bolt_arc"));
 
 	private Lightning() {
 	}
@@ -130,6 +136,7 @@ public final class Lightning {
 		ThorsHammerItem.initialize();
 		ThrownHammer.initialize();
 		GroundSlam.initialize();
+		HammerBolt.initialize();
 		TeslaCoilBlock.initialize();
 	}
 
