@@ -68,8 +68,8 @@ public class HammerBolt extends Entity {
 	/** How far it jumps. */
 	public static final double ARC_REACH = 4.0;
 	public static final int MOST_ARCS = 5;
-	/** How long it takes to gather enough lightning. */
-	public static final int CHARGE_TICKS = 40;
+	/** How long it takes to gather enough lightning. The key has to be held down for a moment before that, which makes two seconds. */
+	public static final int CHARGE_TICKS = 32;
 	/** How long it can be seen. */
 	public static final int VISIBLE_TICKS = 12;
 	/** Everyone gets to know how a player swings their arm. This is how they can tell that a bolt came out of the hammer. */

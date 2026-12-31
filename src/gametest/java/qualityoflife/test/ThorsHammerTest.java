@@ -944,7 +944,7 @@ public class ThorsHammerTest {
 		ground(helper);
 		put(helper, Lightning.TESLA_COIL, 3, 1, 3);
 		strike(helper, PLACE);
-		ServerPlayer player = player(helper, THROWER, hammer(2));
+		ServerPlayer player = player(helper, THROWER, hammer(ThorsHammerItem.MOST_SLAMS));
 		clickOn(helper, player, PLACE);
 		helper.assertBlockProperty(PLACE, TeslaCoilBlock.LIT, true);
 		player.setItemInHand(InteractionHand.MAIN_HAND, hammer(0));
@@ -954,6 +954,12 @@ public class ThorsHammerTest {
 		player.setItemInHand(InteractionHand.MAIN_HAND, hammer(0));
 		clickOn(helper, player, PLACE);
 		helper.assertTrue(ThorsHammerItem.slamsIn(player.getMainHandItem()) == 0, "An empty coil has nothing to give");
+		// A click also fills up one that is not empty.
+		strike(helper, PLACE);
+		player.setItemInHand(InteractionHand.MAIN_HAND, hammer(1));
+		clickOn(helper, player, PLACE);
+		helper.assertTrue(ThorsHammerItem.slamsIn(player.getMainHandItem()) == ThorsHammerItem.MOST_SLAMS, "It was not filled up");
+		helper.assertBlockProperty(PLACE, TeslaCoilBlock.LIT, false);
 		helper.succeed();
 	}
 

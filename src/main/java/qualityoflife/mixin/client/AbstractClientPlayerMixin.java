@@ -9,7 +9,7 @@ import net.minecraft.world.entity.ai.attributes.Attribute;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-import qualityoflife.client.lightning.BoltKey;
+import qualityoflife.client.lightning.BoltAim;
 import qualityoflife.lightning.ShockEffect;
 
 // The slower a player is, the more vanilla zooms in. At a standstill they would only see half as much.
@@ -23,6 +23,6 @@ abstract class AbstractClientPlayerMixin {
 
 	@ModifyReturnValue(method = "getFieldOfViewModifier", at = @At("RETURN"))
 	private float qualityOfLife$aimBolt(float view, boolean firstPerson, float strength) {
-		return firstPerson ? BoltKey.zoom((AbstractClientPlayer) (Object) this, view, strength) : view;
+		return firstPerson ? BoltAim.zoom((AbstractClientPlayer) (Object) this, view, strength) : view;
 	}
 }

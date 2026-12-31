@@ -299,15 +299,16 @@ An iron block, a netherite ingot and an iron block in the top row, a wind charge
 - **Charge:** a strike of lightning gives it 3 charges, which is all it can hold. Each is good for one ground slam or one lightning bolt. It takes that where it stands, from a lightning rod right beside or
   above it, a copper wire, or a charged tesla coil that it touches or is wired to. In your hand, look at a charged tesla coil and press T, or right-click it, and the charge moves into the hammer.
   A battery only works through a tesla coil: battery → coil → hammer. An enchanted hammer can't be charged.
-- **T slams the ground** with a charged hammer in your hand: you lift it over your head and smash it down, for 10 damage (5 hearts) to everyone within 5 blocks, and it throws
+- **Tap T to slam the ground** with a charged hammer in your hand: you lift it over your head and smash it down, for 10 damage (5 hearts) to everyone within 5 blocks, and it throws
   everyone back. It does not go through walls and spares you, your pets, your mount and your team. It needs a pause of 1.5 seconds and ground within 3 blocks below you.
-- **Hold R to charge a lightning bolt**, for 2 seconds, and let go to shoot it, like a bow. A bar below the crosshair shows when it is ready. If you let go too early, nothing happens and the charge stays.
+- **Hold T to charge a lightning bolt**, for 2 seconds, and let go to shoot it, like a bow. A bar below the crosshair shows when it is ready. If you let go too early, nothing happens and the charge stays,
+  but within less than half a second it is a tap, and slams the ground.
   The bolt goes straight to where you look, at once and as far as an arrow can fly (120 blocks), and hits the first one there for 100 damage that armor doesn't reduce.
   That kills even the strongest leader of a group of zombies. Bosses and those who almost are, such as ravagers, lose 25, but the ender dragon only when you hit its head:
   everywhere else it loses about 7, because it withstands every weapon there. The bolt also breaks end crystals.
   From there it jumps to up to 5 others within 4 blocks and takes 2 hearts from each. Those are chosen like when the hammer is thrown: monsters, whoever attacks you, and more of the kind that you shot at. Everyone else is safe. A bolt that hits nobody
   costs a charge too. It passes your pets and your team, but not walls or glass. Players can be hit where they can fight each other, and neither armor nor a shield saves them.
-- T still opens the chat when you don't hold a charged hammer, unless you look at a tesla coil with an empty one. Both keys can be changed in the controls.
+- T still opens the chat when you don't hold a charged hammer, unless you look at a tesla coil with an empty one. You can give the hammer another key in the controls.
 
 ### Villager buckets
 

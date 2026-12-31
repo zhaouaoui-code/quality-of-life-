@@ -26,7 +26,6 @@ public final class LightningClient {
 		ChargedWeaponModels.initialize();
 		LightningMeter.initialize();
 		HammerKey.initialize();
-		BoltKey.initialize();
 		// This also stops a hand that is already digging.
 		ClientPreAttackCallback.EVENT.register((client, player, clicks) -> ShockEffect.isShocked(player));
 		ClientTickEvents.START_CLIENT_TICK.register(LightningClient::lowerHands);

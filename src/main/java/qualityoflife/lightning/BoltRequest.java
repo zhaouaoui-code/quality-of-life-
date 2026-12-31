@@ -7,7 +7,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 import qualityoflife.QualityOfLife;
 
-/** Tells the server what a player does with the key for a lightning bolt. */
+/** Tells the server what a player who wants a lightning bolt does with the key. */
 public record BoltRequest(Action action) implements CustomPacketPayload {
 	public static final Type<BoltRequest> TYPE = new Type<>(QualityOfLife.id("hammer_bolt"));
 	public static final StreamCodec<RegistryFriendlyByteBuf, BoltRequest> STREAM_CODEC = StreamCodec.composite(
@@ -16,7 +16,7 @@ public record BoltRequest(Action action) implements CustomPacketPayload {
 	public enum Action {
 		/** They let go too early, or can't go on. */
 		STOP,
-		/** They hold it down now. */
+		/** They hold it down long enough that it can't be a tap. */
 		CHARGE,
 		/** They let go after long enough. */
 		SHOOT;

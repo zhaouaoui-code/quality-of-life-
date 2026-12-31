@@ -75,6 +75,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
+import qualityoflife.client.lightning.HammerKey;
 import qualityoflife.lightning.BatteryBlock;
 import qualityoflife.lightning.BatteryBlockEntity;
 import qualityoflife.lightning.ChargedWeapons;
@@ -208,7 +209,8 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		step("charging the hammer with a battery and a coil", this::chargeHammerThroughCoil);
 		step("taking the charge of a coil with the key", this::chargeHammerWithKey);
 		step("the chat without a charge", this::openChatWithHammer);
-		step("holding the slam key down", this::holdSlamKey);
+		step("holding the key down", this::holdKeyDown);
+		step("a slow tap", this::tapSlowly);
 		step("throwing on a slow server", this::throwHammerOnSlowServer);
 		step("slamming the ground", this::slamGround);
 		step("slamming the ground from a jump", this::slamGroundFromJump);
@@ -217,8 +219,7 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		step("shooting an end crystal", this::shootCrystal);
 		step("holding the key too soon", this::holdTooSoon);
 		step("a bolt seen from the side", this::filmBoltFromTheSide);
-		step("letting go of the bolt key too early", this::letGoTooEarly);
-		step("the bolt key without a charge", this::pressBoltKeyInVain);
+		step("letting go too early", this::letGoTooEarly);
 		step("leaving while the hammer is in the air", this::leaveWithoutHammer);
 	}
 
@@ -661,7 +662,7 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 
 	private void releaseKeys() {
 		KEYS.forEach(key -> context.getInput().releaseKey(key));
-		context.getInput().releaseKey(InputConstants.KEY_R);
+		context.getInput().releaseKey(InputConstants.KEY_T);
 	}
 
 	/** Another player hits this one, who then is stunned. */
@@ -1477,8 +1478,8 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		context.waitTicks(2);
 	}
 
-	/** Keyboards repeat a key that is held down. That is still only one slam, and it does not open the chat afterwards. */
-	private void holdSlamKey() {
+	/** Keyboards repeat a key that is held down. That is only one bolt, and it does not open the chat, not even right after the last charge. */
+	private void holdKeyDown() {
 		for (int slams : new int[] {2, 1}) {
 			arena();
 			stand(new BlockPos(0, FLOOR, -4));
@@ -1492,14 +1493,39 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 				check(!isChatOpen(), "The chat opened after " + tick + " ticks with " + slams);
 			}
 
+			check(slams() == slams, "It should wait until the key is let go, but it has " + slams() + " charges left of " + slams);
 			context.getInput().releaseKey(InputConstants.KEY_T);
-			check(slams() == slams - 1, "It has " + slams() + " slams left of " + slams);
+			context.waitTicks(5);
+			check(slams() == slams - 1, "It has " + slams() + " charges left of " + slams);
+			context.getInput().pressKey(InputConstants.KEY_T);
 			context.waitTicks(3);
+			check(!isChatOpen() && slams() == slams - 1, "The hammer should rest, and the chat should stay closed for a moment");
+			context.waitTicks(40);
 			context.getInput().pressKey(InputConstants.KEY_T);
 			context.waitTicks(GroundSlam.WINDUP + 4);
 			check(isChatOpen() == (slams == 1) && slams() == 0, "The next press did not work with " + slams);
 			context.setScreen(() -> null);
 			context.waitTicks(2);
+		}
+	}
+
+	/** A tap may take a moment. Whoever holds the key longer than that, but not long enough for a bolt, keeps the charge. */
+	private void tapSlowly() {
+		arena();
+		stand(new BlockPos(0, FLOOR, -4));
+		hold(hammer(ThorsHammerItem.MOST_SLAMS));
+		context.waitTicks(40);
+		int left = ThorsHammerItem.MOST_SLAMS;
+
+		for (int ticks : new int[] {1, HammerKey.HOLD_TICKS - 2, HammerKey.HOLD_TICKS + 4}) {
+			context.getInput().holdKey(InputConstants.KEY_T);
+			context.waitTicks(ticks);
+			context.getInput().releaseKey(InputConstants.KEY_T);
+			context.waitTicks(GroundSlam.WINDUP + 5);
+			left -= ticks < HammerKey.HOLD_TICKS ? 1 : 0;
+			check(slams() == left && !isChatOpen(), "After " + ticks + " ticks it has " + slams() + " charges instead of " + left);
+			check(onServer(level -> !player().hasAttached(HammerBolt.CHARGING) && all(level, HammerBolt.class).isEmpty()), "After " + ticks + " ticks there is a bolt");
+			context.waitTicks(40);
 		}
 	}
 
@@ -1594,14 +1620,14 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 	}
 
 	private void holdBoltKey(int ticks) {
-		context.getInput().holdKey(InputConstants.KEY_R);
+		context.getInput().holdKey(InputConstants.KEY_T);
 		context.waitTicks(ticks);
 	}
 
 	private void shootBolt() {
-		String others = context.computeOnClient(client -> java.util.Arrays.stream(client.options.keyMappings)
-				.filter(key -> key.getDefaultKey().getValue() == InputConstants.KEY_R && key.getCategory() != KeyMapping.Category.DEBUG).map(KeyMapping::getName).toList().toString());
-		check(others.equals("[key.quality_of_life.hammer_bolt]"), "The key is also used for " + others);
+		String keys = context.computeOnClient(client -> java.util.Arrays.stream(client.options.keyMappings)
+				.filter(key -> key.getDefaultKey().getValue() == InputConstants.KEY_T && key.getCategory() != KeyMapping.Category.DEBUG).map(KeyMapping::getName).sorted().toList().toString());
+		check(keys.equals("[key.chat, key.quality_of_life.ground_slam]"), "The key is used for " + keys);
 
 		for (CameraType camera : List.of(CameraType.FIRST_PERSON, CameraType.THIRD_PERSON_FRONT, CameraType.THIRD_PERSON_BACK)) {
 			arena();
@@ -1613,12 +1639,12 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 			lookAt(new Vec3(0.5, FLOOR + 1.2, 9.0));
 			setCamera(camera);
 			context.waitTicks(10);
-			context.getInput().holdKey(InputConstants.KEY_R);
+			context.getInput().holdKey(InputConstants.KEY_T);
 			film(name + "-charging", 48, 1);
 			check(onServer(level -> player().hasAttached(HammerBolt.CHARGING)), "It does not gather lightning");
 			check(slams() == ThorsHammerItem.MOST_SLAMS && !isLeaderDead(), "It should wait until the key is let go");
 			photographWithHud(name + "-ready");
-			context.getInput().releaseKey(InputConstants.KEY_R);
+			context.getInput().releaseKey(InputConstants.KEY_T);
 			film(name, 18, 2);
 			setCamera(CameraType.FIRST_PERSON);
 			check(isLeaderDead(), "The leader is still alive");
@@ -1637,7 +1663,7 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		hold(hammer(1));
 		lookAt(new Vec3(0.5, FLOOR + 1.2, 9.0));
 		holdBoltKey(46);
-		context.getInput().releaseKey(InputConstants.KEY_R);
+		context.getInput().releaseKey(InputConstants.KEY_T);
 		film("hammer-bolt-at-night", 18, 2);
 		check(isLeaderDead() && slams() == 0, "It did not work at night");
 		command("time set noon");
@@ -1654,7 +1680,7 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		lookAt(new Vec3(0.5, FLOOR + 1.2, 60.0));
 		holdBoltKey(46);
 		film("hammer-bolt-far-ready", 2, 1);
-		context.getInput().releaseKey(InputConstants.KEY_R);
+		context.getInput().releaseKey(InputConstants.KEY_T);
 		film("hammer-bolt-far", 18, 2);
 		float left = onServer(level -> level.getEntitiesOfClass(Husk.class, new AABB(-20.0, FLOOR - 10.0, 40.0, 20.0, FLOOR + 20.0, 80.0)).stream()
 				.filter(husk -> husk.getMaxHealth() > 50.0F).map(LivingEntity::getHealth).findFirst().orElse(0.0F));
@@ -1664,7 +1690,7 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		context.waitTicks(40);
 		context.getInput().lookAt(0.0F, -35.0F);
 		holdBoltKey(46);
-		context.getInput().releaseKey(InputConstants.KEY_R);
+		context.getInput().releaseKey(InputConstants.KEY_T);
 		context.waitTicks(4);
 		double length = onServer(level -> (double) all(level, HammerBolt.class).getFirst().getWay().length());
 		System.out.println("PLAYTHROUGH measured: a bolt into the sky is " + length + " blocks long");
@@ -1683,7 +1709,7 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		// The hammer still rests from the last one.
 		context.waitTicks(40);
 		holdBoltKey(46);
-		context.getInput().releaseKey(InputConstants.KEY_R);
+		context.getInput().releaseKey(InputConstants.KEY_T);
 		context.waitTicks(6);
 		check(onServer(level -> all(level, EndCrystal.class).isEmpty()) && slams() == 0, "The crystal is still there, and the hammer has " + slams() + " charges");
 	}
@@ -1697,10 +1723,10 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		lookAt(new Vec3(0.5, FLOOR + 1.2, 4.0));
 		context.waitTicks(40);
 		holdBoltKey(46);
-		context.getInput().releaseKey(InputConstants.KEY_R);
+		context.getInput().releaseKey(InputConstants.KEY_T);
 		// Before the server answers.
 		context.waitTick();
-		context.getInput().holdKey(InputConstants.KEY_R);
+		context.getInput().holdKey(InputConstants.KEY_T);
 		// The first charge ends in the same tick.
 		waitUntil(level -> slams() == 1, 20, "The first bolt did not come");
 		waitUntil(level -> player().hasAttached(HammerBolt.CHARGING), 60, "The key does not wait for the hammer");
@@ -1711,14 +1737,14 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		check(onServer(level -> !player().hasAttached(HammerBolt.CHARGING)), "The stun should interrupt it");
 		context.waitTicks(40);
 		check(onServer(level -> !player().hasAttached(HammerBolt.CHARGING)), "It begins again by itself");
-		context.getInput().releaseKey(InputConstants.KEY_R);
+		context.getInput().releaseKey(InputConstants.KEY_T);
 		context.waitTicks(3);
 		server(level -> player().addEffect(new MobEffectInstance(Lightning.SHOCKED, 15)));
 		context.waitTick();
-		context.getInput().holdKey(InputConstants.KEY_R);
+		context.getInput().holdKey(InputConstants.KEY_T);
 		waitUntil(level -> player().hasAttached(HammerBolt.CHARGING), 60, "The key does not wait for the end of the stun");
 		context.waitTicks(46);
-		context.getInput().releaseKey(InputConstants.KEY_R);
+		context.getInput().releaseKey(InputConstants.KEY_T);
 		context.waitTicks(6);
 		check(slams() == 0, "The second bolt did not come, the hammer has " + slams() + " charges");
 	}
@@ -1739,9 +1765,9 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		context.waitTicks(5);
 		context.runOnClient(client -> client.setCameraEntity(client.level.getEntity(stand)));
 		context.waitTicks(5);
-		context.getInput().holdKey(InputConstants.KEY_R);
+		context.getInput().holdKey(InputConstants.KEY_T);
 		film("hammer-bolt-from-the-side-charging", 46, 1);
-		context.getInput().releaseKey(InputConstants.KEY_R);
+		context.getInput().releaseKey(InputConstants.KEY_T);
 		film("hammer-bolt-from-the-side", 24, 2);
 		context.runOnClient(client -> client.setCameraEntity(client.player));
 		check(isLeaderDead(), "The leader is still alive");
@@ -1756,48 +1782,27 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		lookAt(new Vec3(0.5, FLOOR + 1.2, 4.0));
 		holdBoltKey(25);
 		check(onServer(level -> player().hasAttached(HammerBolt.CHARGING)), "It does not gather lightning");
-		context.getInput().releaseKey(InputConstants.KEY_R);
+		context.getInput().releaseKey(InputConstants.KEY_T);
 		context.waitTicks(30);
 		check(slams() == 2 && hurtHusks() == 0 && !onServer(level -> player().hasAttached(HammerBolt.CHARGING)), "It went on after 25 ticks");
 
 		holdBoltKey(50);
 		context.getInput().pressKey(options -> options.keyInventory);
 		context.waitTicks(5);
-		context.getInput().releaseKey(InputConstants.KEY_R);
+		context.getInput().releaseKey(InputConstants.KEY_T);
 		context.setScreen(() -> null);
 		context.waitTicks(10);
 		check(slams() == 2 && hurtHusks() == 0 && !onServer(level -> player().hasAttached(HammerBolt.CHARGING)), "Opening the inventory should not shoot");
 
-		// Two at once: the ground slam comes first.
+		// Whoever closes it while they still hold the key does not begin again, and does not slam the ground.
 		holdBoltKey(20);
-		context.getInput().pressKey(InputConstants.KEY_T);
-		context.waitTicks(GroundSlam.WINDUP + 5);
-		check(slams() == 1 && !onServer(level -> player().hasAttached(HammerBolt.CHARGING)), "The ground slam should come first");
-		context.waitTicks(30);
-		context.getInput().releaseKey(InputConstants.KEY_R);
+		context.getInput().pressKey(options -> options.keyInventory);
 		context.waitTicks(5);
-		check(slams() == 1, "It should not shoot after a ground slam");
-	}
-
-	private void pressBoltKeyInVain() {
-		arena();
-		stand(new BlockPos(0, FLOOR, -4));
-		context.getInput().lookAt(0.0F, 10.0F);
-
-		for (ItemStack stack : List.of(ItemStack.EMPTY, hammer(0))) {
-			hold(stack);
-			holdBoltKey(5);
-			check(!onServer(level -> player().hasAttached(HammerBolt.CHARGING)) && context.computeOnClient(client -> client.gui.screen() == null), "Something happened with " + stack);
-
-			if (!stack.isEmpty()) {
-				photographWithHud("hammer-bolt-without-charge");
-			}
-
-			context.waitTicks(45);
-			context.getInput().releaseKey(InputConstants.KEY_R);
-			context.waitTicks(5);
-			check(onServer(level -> all(level, HammerBolt.class).isEmpty()), "A bolt came out of " + stack);
-		}
+		context.setScreen(() -> null);
+		context.waitTicks(3);
+		context.getInput().releaseKey(InputConstants.KEY_T);
+		context.waitTicks(GroundSlam.WINDUP + 5);
+		check(slams() == 2 && !isChatOpen() && !onServer(level -> player().hasAttached(HammerBolt.CHARGING)), "Closing the inventory did something, it has " + slams() + " charges");
 	}
 
 	private void leaveWithoutHammer() {

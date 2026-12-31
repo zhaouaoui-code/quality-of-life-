@@ -134,11 +134,11 @@ Craft it from **2 iron blocks, a netherite ingot, 2 wind charges, a breeze rod a
   After that it rests for a second. Each throw makes you a little hungry, like sprinting does.
 - **Sneak and right-click puts it down**, so that lightning can charge it: from a lightning rod, a copper wire or a charged
   Tesla Coil. With an empty hammer in your hand, look at a charged coil and press T, or right-click it, to take its charge. A battery can charge the coil, but not the hammer itself.
-- **Press T with a charged hammer** to lift it over your head and smash it into the ground. Lightning deals 5 hearts to everyone within 5 blocks and throws them back.
+- **Tap T with a charged hammer** to lift it over your head and smash it into the ground. Lightning deals 5 hearts to everyone within 5 blocks and throws them back.
   Without a charge, T opens the chat as always, unless you look at a Tesla Coil.
-- **Hold R for 2 seconds and let go** to shoot a lightning bolt as far as an arrow can fly. It does 100 damage, enough for the toughest leader zombie, and 25 to bosses (the ender dragon only when you hit its head).
+- **Hold T for 2 seconds and let go** to shoot a lightning bolt as far as an arrow can fly. It does 100 damage, enough for the toughest leader zombie, and 25 to bosses (the ender dragon only when you hit its head).
   From there it jumps to monsters close by for 2 hearts each.
-- A strike of lightning gives the hammer 3 charges, and that is all it can hold. Each slam and each bolt takes one. You can change both keys in the controls.
+- A strike of lightning gives the hammer 3 charges, and that is all it can hold. Each slam and each bolt takes one. You can give the hammer another key in the controls.
 
 ### Villager buckets
 
@@ -193,6 +193,7 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 ## Changelog for 1.7.2
 
 - A strike of lightning gives Thor's Hammer 3 charges instead of 2, and so does a Tesla Coil. It can hold 3 now.
+- T does everything with a charged Thor's Hammer now: tap it to slam the ground, or hold it for 2 seconds and let go to shoot the lightning bolt. R is free again.
 - Liquid Aether is harder to make: a totem of undying with a breeze, blaze, wave and graze rod around it, and a potion of Healing or Regeneration in each corner. It no longer needs diamonds or nether wart.
 
 ## Changelog for 1.7.1
