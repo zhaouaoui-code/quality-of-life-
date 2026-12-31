@@ -27,6 +27,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.DeathScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -221,6 +222,7 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		step("holding the key too soon", this::holdTooSoon);
 		step("a bolt seen from the side", this::filmBoltFromTheSide);
 		step("letting go too early", this::letGoTooEarly);
+		step("dying with the hammer", this::dieWithHammer);
 		step("leaving while the hammer is in the air", this::leaveWithoutHammer);
 	}
 
@@ -331,10 +333,18 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		context.waitTicks(3);
 	}
 
+	private ItemStack loyalTrident() {
+		return onServer(level -> {
+			ItemStack trident = new ItemStack(Items.TRIDENT);
+			trident.enchant(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.LOYALTY), 1);
+			return trident;
+		});
+	}
+
 	private void craftHammer() {
 		arena();
 		craft(Lightning.THORS_HAMMER, 1, List.of(new ItemStack(Items.IRON_BLOCK, 2), new ItemStack(Items.NETHERITE_INGOT), new ItemStack(Items.WIND_CHARGE, 2),
-				new ItemStack(Items.BREEZE_ROD), new ItemStack(Items.TRIDENT)), () -> {
+				new ItemStack(Items.BREEZE_ROD), loyalTrident()), () -> {
 			lay(Items.IRON_BLOCK, 1, 3);
 			lay(Items.NETHERITE_INGOT, 2);
 			lay(Items.WIND_CHARGE, 4, 6);
@@ -1853,6 +1863,50 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		context.getInput().releaseKey(InputConstants.KEY_T);
 		context.waitTicks(GroundSlam.WINDUP + 5);
 		check(slams() == 2 && !isChatOpen() && !onServer(level -> player().hasAttached(HammerBolt.CHARGING)), "Closing the inventory did something, it has " + slams() + " charges");
+	}
+
+	/** Once with the hammer in the hand, and once while it is in the air. Everything else stays where they died. */
+	private void dieWithHammer() {
+		for (boolean thrown : new boolean[] {false, true}) {
+			String name = thrown ? "hammer-comes-back-from-behind" : "hammer-comes-back";
+			arena();
+			command("spawnpoint @a 0 " + FLOOR + " -10");
+			stand(new BlockPos(2, FLOOR, 12));
+			context.getInput().pressKey(options -> options.keyHotbarSlots[4]);
+			context.waitTicks(3);
+			hold(hammer(2));
+			server(level -> player().getInventory().setItem(0, new ItemStack(Items.IRON_SWORD)));
+
+			if (thrown) {
+				context.getInput().lookAt(0.0F, -60.0F);
+				context.waitTicks(3);
+				context.getInput().pressKey(options -> options.keyUse);
+				context.waitTicks(4);
+				check(onServer(level -> all(level, ThrownHammer.class).size() == 1), "It should be in the air");
+			}
+
+			server(level -> player().hurtServer(level, level.damageSources().genericKill(), Float.MAX_VALUE));
+			context.waitFor(client -> client.gui.screen() instanceof DeathScreen);
+			context.waitTicks(10);
+			check(onServer(level -> all(level, ItemEntity.class).stream().map(item -> item.getItem().getItem()).toList()).equals(List.of(Items.IRON_SWORD)),
+					"These lie on the ground: " + onServer(level -> all(level, ItemEntity.class).stream().map(ItemEntity::getItem).toList()));
+			context.runOnClient(client -> client.player.respawn());
+			context.waitFor(client -> client.player.isAlive() && client.gui.screen() == null);
+			setCamera(thrown ? CameraType.THIRD_PERSON_BACK : CameraType.FIRST_PERSON);
+			context.getInput().lookAt(0.0F, thrown ? 0.0F : -6.0F);
+			check(onServer(level -> player().getInventory().isEmpty()), "It should not be there yet");
+			boolean[] flew = {false};
+			int[] back = {0};
+			film(name, 110, 1, level -> {
+				flew[0] |= !all(level, ThrownHammer.class).isEmpty();
+				return flew[0] && all(level, ThrownHammer.class).isEmpty() && ++back[0] > 12;
+			});
+			photographWithHud(name + "-is-back");
+			setCamera(CameraType.FIRST_PERSON);
+			check(flew[0], "It did not fly");
+			ItemStack found = onServer(level -> player().getInventory().getItem(4).copy());
+			check(ThorsHammerItem.slamsIn(found) == 2 && onServer(level -> player().getInventory().countItem(Lightning.THORS_HAMMER.asItem())) == 1, "Its slot has " + found);
+		}
 	}
 
 	private void leaveWithoutHammer() {

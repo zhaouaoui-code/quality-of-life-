@@ -5,7 +5,11 @@
     "B": "minecraft:breeze_rod",
     "I": "minecraft:iron_block",
     "N": "minecraft:netherite_ingot",
-    "T": "minecraft:trident",
+    "T": {
+      "fabric:type": "quality_of_life:enchanted",
+      "item": "minecraft:trident",
+      "enchantment": "minecraft:loyalty"
+    },
     "W": "minecraft:wind_charge"
   },
   "pattern": [

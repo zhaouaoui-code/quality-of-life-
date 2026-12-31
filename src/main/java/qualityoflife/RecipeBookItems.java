@@ -4,6 +4,7 @@ import java.util.List;
 
 import net.minecraft.core.Holder;
 import net.minecraft.core.NonNullList;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -35,6 +36,13 @@ public final class RecipeBookItems {
 	/** Whether this must not be counted, because it can't be used. Or the game would look for a second splash potion where only a drinkable one is left. */
 	public static boolean ignores(ItemStack stack) {
 		return INGREDIENTS.get() != null && !fits(stack);
+	}
+
+	/** Whether this can be used although it is enchanted or damaged, because the recipe asks for something enchanted. Not if someone has given it a name. */
+	public static boolean allows(ItemStack stack) {
+		List<Ingredient> ingredients = INGREDIENTS.get();
+		return ingredients != null && !stack.has(DataComponents.CUSTOM_NAME)
+				&& ingredients.stream().anyMatch(ingredient -> ingredient.getCustomIngredient() instanceof EnchantedIngredient && ingredient.test(stack));
 	}
 
 	/** Returns another slot if what is in this one doesn't fit, or -1 if there is none. */

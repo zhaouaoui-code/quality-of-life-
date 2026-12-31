@@ -81,8 +81,8 @@ There is a blaze and a breeze, so here are their two missing siblings.
 - **Graze rods** make **graze balls**: throw one for a small earthquake. It leaves only a few cracks in
   natural ground, and crafted blocks and crops stay whole.
 - The **wave** lives at ocean monuments and shoots three wave balls at a time at whoever swims too close.
-- **Wave rods** make **wave balls**: one bursts at the first enemy it hits or on the ground, and a big splash of water rolls 8 blocks
-  far in every direction, on land and under water. Everyone it reaches loses 3 hearts, and that includes you! They are just as fast under water. A wave rod is
+- **Wave rods** make **wave balls**: one bursts at the first enemy it hits or on the ground, into a big plume of water that flies
+  8 blocks far in every direction, in the air and under water. Everyone it reaches loses 3 hearts, and that includes you! They are just as fast under water. A wave rod is
   also part of the Sea Stone.
 
 ### Shulker bullets
@@ -129,10 +129,11 @@ Catch lightning with a lightning rod and lead it through your base.
 
 ### Thor's Hammer
 
-Craft it from **2 iron blocks, a netherite ingot, 2 wind charges, a breeze rod and a trident**. It hits as hard as a trident.
+Craft it from **2 iron blocks, a netherite ingot, 2 wind charges, a breeze rod and a trident with Loyalty**. It hits as hard as a trident.
 
 - **Right-click throws it.** It flies head first, hits up to 3 mobs, one after the other, and then comes back to your hand by itself.
   After that it rests for a second. Each throw makes you a little hungry, like sprinting does.
+- **It never leaves you.** If you die it doesn't drop: 2 seconds after you respawn, it comes flying from where you died and lands in your inventory.
 - **Sneak and right-click puts it down**, so that lightning can charge it: from a lightning rod, a copper wire or a charged
   Tesla Coil. With an empty hammer in your hand, look at a charged coil and press T, or right-click it, to take its charge. A battery can charge the coil, but not the hammer itself.
 - **Tap T with a charged hammer** to lift it over your head and smash it into the ground. Lightning deals 5 hearts to everyone within 5 blocks and throws them back.
@@ -194,9 +195,11 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 ## Changelog for 1.7.2
 
 - A strike of lightning gives Thor's Hammer 3 charges instead of 2, and so does a Tesla Coil. It can hold 3 now.
+- Thor's Hammer is harder to make: the trident for it must be enchanted with Loyalty.
+- You keep Thor's Hammer when you die. 2 seconds after you respawn, it comes flying from where you died and lands in your inventory.
 - T does everything with a charged Thor's Hammer now: tap it to slam the ground, or hold it for 2 seconds and let go to shoot the lightning bolt. R is free again.
 - Liquid Aether is harder to make: a totem of undying with a breeze, blaze, wave and graze rod around it, and a potion of Healing or Regeneration in each corner. It no longer needs diamonds or nether wart.
-- Wave balls no longer fly through three enemies. They burst at the first one, or on the ground, with a much bigger splash: water rolls 8 blocks far in every direction, on land and under water, and takes 3 hearts from everyone it reaches, even from whoever threw it.
+- Wave balls no longer fly through three enemies. They explode at the first one, or on the ground, into a big plume of water. It flies 8 blocks far in every direction, in the air and under water, and takes 3 hearts from everyone it reaches, even from whoever threw it.
 - Fixed: a click on Liquid Aether in the recipe book could put a water bottle or another wrong potion into the crafting table.
 
 ## Changelog for 1.7.1

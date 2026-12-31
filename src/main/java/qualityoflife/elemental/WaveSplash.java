@@ -1,7 +1,6 @@
 package qualityoflife.elemental;
 
 import java.util.HashSet;
-import java.util.Map;
 import java.util.Set;
 
 import net.minecraft.core.BlockPos;
@@ -32,41 +31,36 @@ import org.jspecify.annotations.Nullable;
 import qualityoflife.Foes;
 
 /**
- * The water of a wave ball that burst. It spreads from the middle, and everyone whom it reaches gets hurt. It rolls over the
- * ground as a wave, on land and under water, and high above the ground of the sea it rolls through the water as a ring. No
- * water is left behind.
+ * The water of a wave ball that burst. It flies from the middle in all directions, in the air and under water, and everyone whom
+ * it reaches gets hurt. No water is left behind.
  */
 public class WaveSplash extends Entity {
 	/** How big it is. */
 	public enum Size {
 		/** Of a ball that someone has thrown. It gets everywhere, and so to them as well. */
-		LARGE(8.0F, 6.0F, 1.1F, 0.6F, 2.6F),
+		LARGE(8.0F, 6.0F, 12, 400, 150),
 		/** Of a ball that a wave has shot. */
-		SMALL(2.5F, 3.0F, 0.5F, 0.5F, 1.4F);
+		SMALL(2.5F, 3.0F, 6, 90, 30);
 
 		/** How far it gets, in blocks. */
 		public final float radius;
 		public final float damage;
-		/** How high the wave is, in blocks. */
-		public final float height;
-		/** How fast it spreads, in blocks per tick. */
-		public final float speed;
-		/** How wide the wave is, in blocks. */
-		public final float width;
+		/** After how many ticks it is that far. */
+		final int ticks;
+		/** How many drops fly around. */
+		final int drops;
+		/** How many more shoot up in the middle. */
+		final int fountain;
 
-		Size(float radius, float damage, float height, float speed, float width) {
+		Size(float radius, float damage, int ticks, int drops, int fountain) {
 			this.radius = radius;
 			this.damage = damage;
-			this.height = height;
-			this.speed = speed;
-			this.width = width;
+			this.ticks = ticks;
+			this.drops = drops;
+			this.fountain = fountain;
 		}
 	}
 
-	/** The ball can hit a wall, or something that flies. The ground can be this far below. */
-	private static final int MAX_DROP = 4;
-	/** Water doesn't fall through water, so there it has to be this close. */
-	private static final int MAX_DROP_UNDER_WATER = 1;
 	private static final DustParticleOptions WATER = new DustParticleOptions(0x4FD8E8, 1.3F);
 
 	private static final EntityDataAccessor<Boolean> SMALL = SynchedEntityData.defineId(WaveSplash.class, EntityDataSerializers.BOOLEAN);
@@ -75,8 +69,7 @@ public class WaveSplash extends Entity {
 	private final Set<Entity> struck = new HashSet<>();
 	/** From where it finds its way to everyone: a little above the middle, so that it gets over a step. */
 	private @Nullable Vec3 source;
-	private @Nullable Map<BlockPos, QuakeGround.Piece> ground;
-	private boolean floating;
+	private @Nullable WaterPlume plume;
 
 	public WaveSplash(EntityType<? extends WaveSplash> type, Level level) {
 		super(type, level);
@@ -110,50 +103,17 @@ public class WaveSplash extends Entity {
 	}
 
 	/** How far it has got, in blocks. */
-	public float front(float partialTick) {
-		return (this.tickCount + partialTick) * size().speed;
+	private float front() {
+		return size().radius * WaterPlume.progress(this.tickCount, size());
 	}
 
-	/** How high the wave is this far away from the middle, in blocks. It is steep in front, gets lower behind, and loses its strength on its way. */
-	public static float heightAt(Size size, double front, double distance) {
-		double way = (front - distance) / size.width;
-
-		if (way <= 0.0 || way >= 1.0 || distance > size.radius) {
-			return 0.0F;
+	/** What there is to be seen. Only clients ask for it. */
+	public WaterPlume plume() {
+		if (this.plume == null) {
+			this.plume = new WaterPlume(level(), position(), size(), isUnderWater(), this.random);
 		}
 
-		return (float) (size.height * (1.0 - 0.6 * distance / size.radius) * Math.sin(Math.PI * Math.sqrt(way)));
-	}
-
-	/** The ground that it runs over, or the water that it runs through. It is only there to be seen. */
-	public Map<BlockPos, QuakeGround.Piece> ground() {
-		if (this.ground == null) {
-			this.ground = findGround();
-		}
-
-		return this.ground;
-	}
-
-	/** Whether it runs through the water, far away from the ground. */
-	public boolean isFloating() {
-		ground();
-		return this.floating;
-	}
-
-	private Map<BlockPos, QuakeGround.Piece> findGround() {
-		BlockPos middle = BlockPos.containing(position());
-		boolean wet = isUnderWater();
-
-		for (int down = 0; down <= (wet ? MAX_DROP_UNDER_WATER : MAX_DROP); down++) {
-			BlockPos below = middle.below(down);
-
-			if (QuakeGround.isGround(level(), below)) {
-				return QuakeGround.around(level(), new Vec3(getX(), below.getY() + 1.0, getZ()), size().radius);
-			}
-		}
-
-		this.floating = wet;
-		return wet ? QuakeGround.waterAround(level(), position(), size().radius) : Map.of();
+		return this.plume;
 	}
 
 	public boolean isUnderWater() {
@@ -171,16 +131,14 @@ public class WaveSplash extends Entity {
 
 	@Override
 	public void tick() {
-		float front = front(0.0F);
-
 		if (level() instanceof ServerLevel level) {
-			drench(level, Math.min(front, size().radius));
-
-			if (front - size().width > size().radius) {
+			if (this.tickCount <= size().ticks) {
+				drench(level, front());
+			} else if (this.tickCount > WaterPlume.life(size())) {
 				discard();
 			}
-		} else if (front <= size().radius) {
-			spray(front);
+		} else {
+			spray();
 		}
 	}
 
@@ -219,25 +177,20 @@ public class WaveSplash extends Entity {
 		return level.damageSources().source(Elementals.WAVE_SPLASH_DAMAGE, this, victim == this.owner ? null : this.owner);
 	}
 
-	/** Drops all along the wave, and all around in the air or in the water. */
-	private void spray(float front) {
-		Size size = size();
-
-		for (QuakeGround.Piece piece : ground().values()) {
-			if (piece.distance() <= front && piece.distance() > front - size.speed) {
-				double x = piece.pos().getX() + this.random.nextDouble();
-				double z = piece.pos().getZ() + this.random.nextDouble();
-				double y = piece.top() + 0.2 + size.height * this.random.nextDouble();
-
-				if (isWater(BlockPos.containing(x, y, z))) {
-					level().addParticle(ParticleTypes.BUBBLE, x, y, z, 0.0, 0.1, 0.0);
-				} else {
-					level().addParticle(ParticleTypes.SPLASH, x, y, z, 0.0, 0.1, 0.0);
-					level().addParticle(ParticleTypes.FALLING_WATER, x, y + 0.2, z, 0.0, 0.0, 0.0);
-				}
+	/** Splashes where drops land, and many little drops or bubbles between the big ones. */
+	private void spray() {
+		for (WaterPlume.Drop drop : plume().drops()) {
+			if (plume().landed(drop, this.tickCount) && this.random.nextInt(3) > 0) {
+				Vec3 spot = position().add(plume().position(drop, this.tickCount - 1.0F));
+				level().addParticle(ParticleTypes.SPLASH, spot.x, spot.y + 0.1, spot.z, 0.0, 0.1, 0.0);
 			}
 		}
 
+		if (this.tickCount > size().ticks) {
+			return;
+		}
+
+		float front = front();
 		int drops = Mth.ceil(8.0F * front);
 
 		for (int i = 0; i < drops; i++) {
@@ -246,7 +199,7 @@ public class WaveSplash extends Entity {
 			double turn = 2.0 * Math.PI * this.random.nextDouble();
 			double flat = Math.sqrt(1.0 - up * up);
 			Vec3 way = new Vec3(flat * Math.cos(turn), up, flat * Math.sin(turn));
-			Vec3 drop = position().add(way.scale(front - size.speed * this.random.nextDouble()));
+			Vec3 drop = position().add(way.scale(front * (1.0 - 0.3 * this.random.nextDouble())));
 			BlockPos pos = BlockPos.containing(drop);
 
 			if (level().getBlockState(pos).getCollisionShape(level(), pos).isEmpty()) {

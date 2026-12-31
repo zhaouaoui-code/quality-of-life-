@@ -706,7 +706,7 @@ public class ElementalTest {
 		Vec3 end = fly(helper, waveBall(helper, player), new Vec3(3.5, 3.0, 0.6), new Vec3(0.0, 0.0, 1.0), 1.5F);
 		helper.assertTrue(end.z < row.get(1).getZ(), "It flew on");
 		assertLost(helper, "The first one", row.getFirst(), WaveBall.DAMAGE);
-		helper.startSequence().thenIdle(25).thenExecute(() -> {
+		helper.startSequence().thenIdle(32).thenExecute(() -> {
 			assertLost(helper, "The first one", row.getFirst(), WaveBall.DAMAGE);
 
 			for (int i = 1; i < 4; i++) {
@@ -733,7 +733,7 @@ public class ElementalTest {
 		BlockPos.betweenClosed(from, to).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.STONE));
 		List<BlockPos> wall = List.of(new BlockPos(2, y, 3), new BlockPos(2, y + 1, 3), new BlockPos(2, y, 2), new BlockPos(2, y + 1, 2));
 		wall.forEach(pos -> helper.setBlock(pos, Blocks.STONE));
-		// It rolls over a step.
+		// It gets over a step.
 		BlockPos step = new BlockPos(6, y, 3);
 		helper.setBlock(step, Blocks.STONE);
 		ServerPlayer player = ThorsHammerTest.player(helper, new Vec3(3.5, y, 0.8), ItemStack.EMPTY);
@@ -755,7 +755,7 @@ public class ElementalTest {
 			reached[1] = reached[1] == 0 && lost(far) > 0.0F ? ticks[0] : reached[1];
 		});
 		fly(helper, waveBall(helper, player), new Vec3(3.5, y + 2.0, 3.0), new Vec3(0.0, -1.0, 0.0), 1.5F);
-		helper.startSequence().thenIdle(25).thenExecute(() -> {
+		helper.startSequence().thenIdle(32).thenExecute(() -> {
 			System.out.println("ELEMENTAL the water of a wave ball reached someone near after " + reached[0] + " ticks, and someone far away after " + reached[1]);
 			assertLost(helper, "The near one", near, WaveSplash.Size.LARGE.damage);
 			assertLost(helper, "The far one", far, WaveSplash.Size.LARGE.damage);
@@ -783,7 +783,7 @@ public class ElementalTest {
 		Mob beside = dummy(helper, EntityTypes.VILLAGER, new Vec3(4.4, 2.0, 3.0));
 		Mob far = dummy(helper, EntityTypes.VILLAGER, new Vec3(7.5, 2.0, 7.5));
 		fly(helper, waveBall(helper, wave), new Vec3(3.0, 6.5, 3.0), new Vec3(0.0, -1.0, 0.0), 1.5F);
-		helper.startSequence().thenIdle(12).thenExecute(() -> {
+		helper.startSequence().thenIdle(18).thenExecute(() -> {
 			assertLost(helper, "The golem", hit, WaveBall.DAMAGE);
 			assertLost(helper, "The one beside", beside, WaveSplash.Size.SMALL.damage);
 			assertLost(helper, "The one far away", far, 0.0F);

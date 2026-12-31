@@ -525,22 +525,12 @@ public class ElementalPlaythroughTest extends Playthrough {
 
 			return all;
 		});
-		fly(0.0, FLOOR + 1.2, -3.8, 5.0F);
+		fly(0.0, FLOOR + 2.5, -11.5, 0.0F);
 		server(level -> launch(level, new WaveBall(level, player(), new ItemStack(Elementals.WAVE_BALL)), 7.5, 2.2, 3.5, new Vec3(-1.0, 0.0, 0.0), 1.5F));
-		withoutHudQuietly(() -> film("wave-ball-bursts", 24, 4));
+		withoutHudQuietly(() -> film("wave-ball-bursts", 32, 3));
 		List<Float> lost = onServer(level -> row.stream().map(ElementalPlaythroughTest::lost).toList());
 		System.out.println("PLAYTHROUGH measured: four drowned in a row lost " + lost);
 		check(lost.getFirst() > 4.0F && lost.stream().skip(1).allMatch(some -> some > 4.0F && some <= WaveSplash.Size.LARGE.damage), "They lost " + lost);
-		// The same on the ground of the sea.
-		clearEntities();
-		server(level -> {
-			for (int i = 0; i < 4; i++) {
-				dummy(level, EntityTypes.DROWNED, 5.0 - 3.0 * i, 0.0, i % 3 == 0 ? 3.0 : 6.0, 180.0F).setNoGravity(true);
-			}
-		});
-		fly(0.5, FLOOR + 3.2, -5.5, 20.0F);
-		server(level -> launch(level, new WaveBall(level, player(), new ItemStack(Elementals.WAVE_BALL)), 0.5, 3.5, -1.5, new Vec3(0.0, -0.7, 1.0), 1.0F));
-		withoutHudQuietly(() -> film("wave-ball-rolls-under-water", 24, 4));
 	}
 
 	private void filmWaveBallOnLand() {
@@ -552,9 +542,15 @@ public class ElementalPlaythroughTest extends Playthrough {
 
 			dummy(level, EntityTypes.HUSK, 0.4, 0.0, 5.0, 220.0F);
 		});
-		fly(0.0, FLOOR + 1.0, -3.5, 10.0F);
+		fly(0.0, FLOOR + 3.0, -13.0, 0.0F);
 		server(level -> launch(level, new WaveBall(level, player(), new ItemStack(Elementals.WAVE_BALL)), 7.5, 1.5, 3.5, new Vec3(-1.0, 0.05, 0.0), 1.5F));
-		withoutHudQuietly(() -> film("wave-ball-on-land", 14, 6));
+		withoutHudQuietly(() -> film("wave-ball-on-land", 32, 3));
+		// High up in the air, where nothing is in its way.
+		arena(Blocks.GRASS_BLOCK);
+		server(level -> dummy(level, EntityTypes.PHANTOM, 0.5, 8.0, 5.0, 90.0F).setNoGravity(true));
+		fly(0.5, FLOOR + 6.0, -14.0, -4.0F);
+		server(level -> launch(level, new WaveBall(level, player(), new ItemStack(Elementals.WAVE_BALL)), 7.5, 8.2, 5.0, new Vec3(-1.0, 0.0, 0.0), 1.5F));
+		withoutHudQuietly(() -> film("wave-ball-in-the-air", 32, 3));
 		// The whole of it, from far away. The last two are too far away to get wet.
 		arena(Blocks.GRASS_BLOCK);
 		List<Mob> mobs = onServer(level -> {
@@ -591,7 +587,7 @@ public class ElementalPlaythroughTest extends Playthrough {
 		stand(0.5, 0.0, -2.0, 0.0F, 28.0F, new ItemStack(Elementals.WAVE_BALL, 16));
 		server(level -> player().getFoodData().setFoodLevel(15));
 		context.getInput().pressKey(options -> options.keyUse);
-		film("wave-ball-through-your-eyes-on-land", 30, 2);
+		film("wave-ball-through-your-eyes-on-land", 40, 2);
 		List<Float> lost = onServer(level -> all(level, net.minecraft.world.entity.monster.zombie.Husk.class).stream().map(ElementalPlaythroughTest::lost).toList());
 		check(lost.size() == 3 && lost.stream().allMatch(some -> some > 0.0F && some <= WaveSplash.Size.LARGE.damage), "They lost " + lost);
 		check(onServer(level -> lost(player())) == WaveSplash.Size.LARGE.damage, "The thrower lost " + onServer(level -> lost(player())));

@@ -135,6 +135,7 @@ public final class Lightning {
 		ChargedWeapons.initialize();
 		ThorsHammerItem.initialize();
 		ThrownHammer.initialize();
+		ReturningHammers.initialize();
 		GroundSlam.initialize();
 		HammerBolt.initialize();
 		TeslaCoilBlock.initialize();

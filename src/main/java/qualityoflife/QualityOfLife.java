@@ -30,6 +30,7 @@ public final class QualityOfLife implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		EnchantedIngredient.initialize();
 		Dynamite.initialize();
 		Elementals.initialize();
 		Lightning.initialize();

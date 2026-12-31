@@ -209,8 +209,8 @@ dries out.
 
 - It charges, and then shoots three wave balls one after the other.
 - It drops a **wave rod**, more with Looting. One makes 4 **wave balls**, or it goes into a Sea Stone.
-- A wave ball bursts at the first enemy it hits, or on the ground. Whoever it hits takes 6 damage, and then a big splash of water
-  rolls up to 8 blocks in every direction, on land and under water: 6 damage (3 hearts) for everyone else it reaches, **you too** if you are
+- A wave ball bursts at the first enemy it hits, or on the ground. Whoever it hits takes 6 damage, and then the ball explodes
+  into a big plume of water that flies up to 8 blocks in every direction, in the air and under water: 6 damage (3 hearts) for everyone else it reaches, **you too** if you are
   that close. Walls keep it out, it pushes nobody, and no water stays behind. The ball is just as fast under water as in the air, and does not sink there. It flies
   straight and follows nobody, and it glows, so you can see it coming in dark water.
 - The balls that a wave shoots burst at the first one they hit as well, but only splash 2.5 blocks far, for 3 damage.
@@ -289,14 +289,16 @@ Lightning that hits a lightning rod runs through copper wire, one block per tick
 
 ### Thor's Hammer
 
-An iron block, a netherite ingot and an iron block in the top row, a wind charge, a breeze rod and a wind charge in the middle, and a trident below.
+An iron block, a netherite ingot and an iron block in the top row, a wind charge, a breeze rod and a wind charge in the middle, and below them a trident
+that is enchanted with **Loyalty**, at any level.
 
 - **Hits as hard as a trident**, and does the same 8 damage when thrown. It lasts 1000 uses, and blocks of iron repair it in an anvil.
 - **Right-click throws it**, head first and with a little wobble. After the first mob it flies on to others by itself, up to 3 altogether, and then back to your hand,
   through walls if it has to. When it is back it rests for a second before you can use it again. It only seeks monsters within 10 blocks that it can see, whoever attacks you, and more of the kind of mob that you threw
   it at. It leaves villagers, pets and mobs with a name or a lead alone, unless they attack you or you throw it right at them.
   Each throw makes you a little hungry, as much as sprinting for 10 blocks: four throws cost half a drumstick.
-- **You can't lose it.** If you die it lies where you died, if you leave or change the dimension it is back in your inventory, and if there is no room it falls at your feet.
+- **You can't lose it.** If you die it doesn't drop. Two seconds after you respawn, wherever that is, it comes flying from the direction where you died and lands in your inventory again,
+  with its charge. If you leave or change the dimension it is back in your inventory, and if there is no room it falls at your feet.
 - **Sneak and right-click puts it down**, and right-click picks it up again. Neither explosions nor the ender dragon destroy it, and as an item it withstands fire and lightning.
 - **Charge:** a strike of lightning gives it 3 charges, which is all it can hold. Each is good for one ground slam or one lightning bolt. It takes that where it stands, from a lightning rod right beside or
   above it, a copper wire, or a charged tesla coil that it touches or is wired to. In your hand, look at a charged tesla coil and press T, or right-click it, and the charge moves into the hammer.

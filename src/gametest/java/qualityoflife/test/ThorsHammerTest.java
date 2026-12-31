@@ -2,6 +2,9 @@ package qualityoflife.test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.function.Consumer;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -17,6 +20,16 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.inventory.ContainerLevelAccess;
+import net.minecraft.world.inventory.CraftingMenu;
+import net.minecraft.world.inventory.RecipeBookMenu;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -55,6 +68,8 @@ import qualityoflife.lightning.LightningBall;
 import qualityoflife.lightning.LightningCharge;
 import qualityoflife.lightning.LightningNetwork;
 import qualityoflife.lightning.TeslaCoilBlock;
+import qualityoflife.QualityOfLife;
+import qualityoflife.lightning.ReturningHammers;
 import qualityoflife.lightning.ThorsHammerBlock;
 import qualityoflife.lightning.ThorsHammerBlockEntity;
 import qualityoflife.lightning.ThorsHammerItem;
@@ -177,13 +192,17 @@ public class ThorsHammerTest {
 
 	// The item
 
-	private static ItemStack craft(GameTestHelper helper, Item... items) {
-		List<ItemStack> grid = new ArrayList<>();
+	private static ItemStack trident(GameTestHelper helper, Map<ResourceKey<Enchantment>, Integer> enchantments) {
+		ItemStack trident = new ItemStack(Items.TRIDENT);
+		enchantments.forEach((enchantment, power) -> trident.enchant(helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(enchantment), power));
+		return trident;
+	}
 
-		for (Item item : items) {
-			grid.add(item == Items.AIR ? ItemStack.EMPTY : new ItemStack(item));
-		}
-
+	/** The usual recipe, but with these three things instead of the usual ones. */
+	private static ItemStack craftHammer(GameTestHelper helper, Item metal, Item rod, ItemStack trident) {
+		ItemStack iron = new ItemStack(Items.IRON_BLOCK);
+		ItemStack wind = new ItemStack(Items.WIND_CHARGE);
+		List<ItemStack> grid = List.of(iron, new ItemStack(metal), iron, wind, new ItemStack(rod), wind, ItemStack.EMPTY, trident, ItemStack.EMPTY);
 		CraftingInput input = CraftingInput.of(3, 3, grid);
 		return helper.getLevel().recipeAccess().getRecipeFor(RecipeType.CRAFTING, input, helper.getLevel())
 				.map(recipe -> recipe.value().assemble(input)).orElse(ItemStack.EMPTY);
@@ -191,14 +210,66 @@ public class ThorsHammerTest {
 
 	@GameTest
 	public void craftsHammer(GameTestHelper helper) {
-		Item iron = Items.IRON_BLOCK;
-		Item wind = Items.WIND_CHARGE;
-		ItemStack hammer = craft(helper, iron, Items.NETHERITE_INGOT, iron, wind, Items.BREEZE_ROD, wind, Items.AIR, Items.TRIDENT, Items.AIR);
-		helper.assertTrue(isHammer(hammer) && hammer.getCount() == 1, "Gave " + hammer);
-		helper.assertTrue(ItemStack.isSameItemSameComponents(hammer, new ItemStack(Lightning.THORS_HAMMER)), "It should be new and empty: " + hammer.getComponentsPatch());
-		helper.assertTrue(craft(helper, iron, Items.NETHERITE_INGOT, iron, wind, Items.BLAZE_ROD, wind, Items.AIR, Items.TRIDENT, Items.AIR).isEmpty(), "With a blaze rod");
-		helper.assertTrue(craft(helper, iron, Items.IRON_INGOT, iron, wind, Items.BREEZE_ROD, wind, Items.AIR, Items.TRIDENT, Items.AIR).isEmpty(), "Without netherite");
-		helper.assertTrue(craft(helper, iron, Items.NETHERITE_INGOT, iron, wind, Items.BREEZE_ROD, wind, Items.AIR, Items.STICK, Items.AIR).isEmpty(), "Without a trident");
+		ItemStack loyal = trident(helper, Map.of(Enchantments.LOYALTY, 1));
+		ItemStack used = trident(helper, Map.of(Enchantments.LOYALTY, 3, Enchantments.CHANNELING, 1));
+		used.setDamageValue(100);
+
+		for (ItemStack trident : List.of(loyal, used)) {
+			ItemStack hammer = craftHammer(helper, Items.NETHERITE_INGOT, Items.BREEZE_ROD, trident);
+			helper.assertTrue(isHammer(hammer) && hammer.getCount() == 1, "Gave " + hammer);
+			helper.assertTrue(ItemStack.isSameItemSameComponents(hammer, new ItemStack(Lightning.THORS_HAMMER)), "It should be new and empty: " + hammer.getComponentsPatch());
+		}
+
+		ItemStack book = new ItemStack(Items.ENCHANTED_BOOK);
+		book.set(DataComponents.STORED_ENCHANTMENTS, loyal.get(DataComponents.ENCHANTMENTS));
+		helper.assertTrue(craftHammer(helper, Items.NETHERITE_INGOT, Items.BLAZE_ROD, loyal).isEmpty(), "With a blaze rod");
+		helper.assertTrue(craftHammer(helper, Items.IRON_INGOT, Items.BREEZE_ROD, loyal).isEmpty(), "Without netherite");
+		helper.assertTrue(craftHammer(helper, Items.NETHERITE_INGOT, Items.BREEZE_ROD, book).isEmpty(), "With a book instead of a trident");
+		helper.assertTrue(craftHammer(helper, Items.NETHERITE_INGOT, Items.BREEZE_ROD, new ItemStack(Items.TRIDENT)).isEmpty(), "Without an enchantment");
+		helper.assertTrue(craftHammer(helper, Items.NETHERITE_INGOT, Items.BREEZE_ROD, trident(helper, Map.of(Enchantments.RIPTIDE, 3))).isEmpty(), "With another enchantment");
+		helper.succeed();
+	}
+
+	/** The recipe book never uses enchanted things, but here there is no other way. It leaves tridents without loyalty and those with a name alone. */
+	@GameTest
+	public void recipeBookFindsTheLoyalTrident(GameTestHelper helper) {
+		ServerPlayer player = player(helper, THROWER, ItemStack.EMPTY);
+		var recipe = helper.getLevel().recipeAccess().byKey(ResourceKey.create(Registries.RECIPE, QualityOfLife.id("thors_hammer"))).orElseThrow();
+		Inventory inventory = player.getInventory();
+		ItemStack named = trident(helper, Map.of(Enchantments.LOYALTY, 3));
+		named.set(DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Mine"));
+		List<ItemStack> wrong = List.of(new ItemStack(Items.TRIDENT), trident(helper, Map.of(Enchantments.IMPALING, 2)), named);
+
+		for (boolean loyal : new boolean[] {true, false}) {
+			inventory.clearContent();
+			int slot = 0;
+
+			for (ItemStack stack : wrong) {
+				inventory.setItem(slot++, stack.copy());
+			}
+
+			for (Item item : List.of(Items.IRON_BLOCK, Items.IRON_BLOCK, Items.WIND_CHARGE, Items.WIND_CHARGE, Items.NETHERITE_INGOT, Items.BREEZE_ROD)) {
+				inventory.setItem(slot++, new ItemStack(item));
+			}
+
+			if (loyal) {
+				ItemStack right = trident(helper, Map.of(Enchantments.LOYALTY, 2));
+				right.setDamageValue(50);
+				inventory.setItem(slot, right);
+			}
+
+			CraftingMenu menu = new CraftingMenu(1, inventory, ContainerLevelAccess.create(helper.getLevel(), helper.absolutePos(new BlockPos(1, 1, 1))));
+			RecipeBookMenu.PostPlaceAction action = menu.handlePlacement(false, false, recipe, helper.getLevel(), inventory);
+			ItemStack made = menu.getResultSlot().getItem();
+			helper.assertTrue((action == RecipeBookMenu.PostPlaceAction.PLACE_GHOST_RECIPE) == !loyal, (loyal ? "With" : "Without") + " a loyal trident: " + action);
+			helper.assertTrue(isHammer(made) == loyal, "The table offers " + made + " from " + menu.getInputGridSlots().stream().map(Slot::getItem).toList());
+
+			for (int i = 0; i < wrong.size(); i++) {
+				helper.assertTrue(ItemStack.isSameItemSameComponents(inventory.getItem(i), wrong.get(i)), wrong.get(i).getComponentsPatch() + " was used");
+			}
+		}
+
+		player.discard();
 		helper.succeed();
 	}
 
@@ -569,34 +640,116 @@ public class ThorsHammerTest {
 		});
 	}
 
+	/** With the game rule it is already there. */
 	@GameTest
-	public void liesWhereItsOwnerDied(GameTestHelper helper) {
+	public void staysWithTheInventoryOfTheDead(GameTestHelper helper) {
 		ground(helper);
 		ServerLevel level = helper.getLevel();
+		ServerPlayer player = player(helper, THROWER, hammer(2));
+		throwAt(player, helper.absoluteVec(new Vec3(5.5, 1.0, 5.5)), InteractionHand.MAIN_HAND);
+		inTheAir(helper).getFirst().tick();
+		boolean before = level.getGameRules().get(GameRules.KEEP_INVENTORY);
+		level.getGameRules().set(GameRules.KEEP_INVENTORY, true, level.getServer());
 
-		for (boolean keep : new boolean[] {true, false}) {
-			ServerPlayer player = player(helper, THROWER, hammer(2));
-			throwAt(player, helper.absoluteVec(new Vec3(5.5, 1.0, 5.5)), InteractionHand.MAIN_HAND);
-			inTheAir(helper).getFirst().tick();
-			boolean before = level.getGameRules().get(GameRules.KEEP_INVENTORY);
-			level.getGameRules().set(GameRules.KEEP_INVENTORY, keep, level.getServer());
-
-			try {
-				player.setHealth(0.0F);
-				endTick(helper);
-			} finally {
-				level.getGameRules().set(GameRules.KEEP_INVENTORY, before, level.getServer());
-			}
-
-			if (keep) {
-				assertBack(helper, player, 3);
-			} else {
-				helper.assertTrue(inTheAir(helper).isEmpty() && player.getInventory().isEmpty(), "It should not be with a dead player");
-				helper.assertTrue(hammersOnTheGround(helper).size() == 1, "It should lie on the ground");
-			}
+		try {
+			player.setHealth(0.0F);
+			endTick(helper);
+		} finally {
+			level.getGameRules().set(GameRules.KEEP_INVENTORY, before, level.getServer());
+			player.setHealth(20.0F);
 		}
 
+		assertBack(helper, player, 3);
+		helper.assertFalse(ReturningHammers.isWaiting(player), "There should not be another one");
 		helper.succeed();
+	}
+
+	/** All hammers that belong to them, also far outside of the test. */
+	private static List<ThrownHammer> onTheirWay(ServerPlayer player) {
+		return player.level().getEntitiesOfClass(ThrownHammer.class, player.getBoundingBox().inflate(50.0), hammer -> hammer.getOwner() == player);
+	}
+
+	/**
+	 * Everything else drops. Two seconds after they are back they get all hammers: those that they carried, the one at the mouse
+	 * pointer, the one in the crafting grid, and the one in the air.
+	 */
+	@GameTest(maxTicks = 160)
+	public void fliesBackToThoseWhoDied(GameTestHelper helper) {
+		ground(helper);
+		ServerPlayer player = player(helper, THROWER, hammer(3));
+		Inventory inventory = player.getInventory();
+		throwAt(player, helper.absoluteVec(new Vec3(5.5, 1.0, 5.5)), InteractionHand.MAIN_HAND);
+		inTheAir(helper).getFirst().tick();
+		inventory.setItem(20, hammer(2));
+		inventory.setItem(Inventory.SLOT_OFFHAND, hammer(1));
+		inventory.setItem(5, new ItemStack(Items.DIAMOND, 7));
+		player.inventoryMenu.setCarried(hammer(0));
+		player.inventoryMenu.getInputGridSlots().getFirst().set(hammer(0));
+
+		player.setHealth(0.0F);
+		inventory.dropAll();
+		endTick(helper);
+		endTick(helper);
+		helper.assertTrue(inventory.isEmpty() && player.inventoryMenu.getCarried().isEmpty() && inTheAir(helper).isEmpty(), "Someone dead should have nothing");
+		helper.assertTrue(hammersOnTheGround(helper).isEmpty(), "Hammers should not drop");
+		helper.assertTrue(helper.getEntities(EntityTypes.ITEM).stream().anyMatch(item -> item.getItem().is(Items.DIAMOND)), "The diamonds should drop");
+		helper.assertTrue(ReturningHammers.isWaiting(player), "They should be kept");
+
+		// The player who comes back is another one for the game, and gets the hammers from the one who died. Here it is the same one.
+		player.setHealth(20.0F);
+		player.setLastDeathLocation(Optional.of(GlobalPos.of(helper.getLevel().dimension(), player.blockPosition().offset(0, -3, 300))));
+		long back = helper.getLevel().getGameTime();
+		boolean[] seen = {false};
+		helper.onEachTick(() -> {
+			List<ThrownHammer> hammers = onTheirWay(player);
+
+			if (!seen[0] && !hammers.isEmpty()) {
+				seen[0] = true;
+				// Other tests let time pass faster for all players now and then.
+				long waited = helper.getLevel().getGameTime() - back;
+				helper.assertTrue(waited >= ReturningHammers.PAUSE / 2 && waited <= ReturningHammers.PAUSE + 3, "They came after " + waited + " ticks");
+				helper.assertTrue(hammers.size() == 5, "There are " + hammers.size() + " in the air");
+
+				for (ThrownHammer hammer : hammers) {
+					Vec3 way = hammer.position().subtract(player.position());
+					helper.assertTrue(hammer.isReturning() && way.z > 2.0 && way.z > Math.abs(way.x), "One comes from " + way);
+				}
+			}
+		});
+		helper.startSequence().thenIdle(ReturningHammers.PAUSE + 60).thenExecute(() -> {
+			helper.assertTrue(seen[0], "Nobody could see them");
+			helper.assertTrue(onTheirWay(player).isEmpty() && !ReturningHammers.isWaiting(player), "Some are still missing");
+			helper.assertTrue(inventory.countItem(Lightning.THORS_HAMMER.asItem()) == 5, "There are " + inventory.countItem(Lightning.THORS_HAMMER.asItem()) + " hammers");
+			helper.assertTrue(ThorsHammerItem.slamsIn(inventory.getItem(20)) == 2 && ThorsHammerItem.slamsIn(inventory.getItem(Inventory.SLOT_OFFHAND)) == 1, "They should be in their places");
+			helper.assertTrue(inventory.getNonEquipmentItems().stream().anyMatch(stack -> ThorsHammerItem.slamsIn(stack) == 3), "The one in the air lost its charge");
+			helper.assertTrue(hammersOnTheGround(helper).isEmpty(), "Some lie on the ground");
+			player.discard();
+		}).thenSucceed();
+	}
+
+	/** Leaving while one is dead, or right after coming back, does not cost the hammer. */
+	@GameTest(maxTicks = 160)
+	public void isSavedWithThoseWhoDied(GameTestHelper helper) {
+		ground(helper);
+		ServerPlayer player = player(helper, THROWER, hammer(2));
+		player.setHealth(0.0F);
+		player.getInventory().dropAll();
+		TagValueOutput saved = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, helper.getLevel().registryAccess());
+		player.saveWithoutId(saved);
+		player.setHealth(20.0F);
+		player.getInventory().clearContent();
+		helper.getLevel().getServer().getPlayerList().remove(player);
+
+		ServerPlayer later = player(helper, THROWER, ItemStack.EMPTY);
+		UUID id = later.getUUID();
+		later.load(TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), saved.buildResult()));
+		later.setUUID(id);
+		later.setHealth(20.0F);
+		helper.assertTrue(ReturningHammers.isWaiting(later), "It was not saved");
+		helper.startSequence().thenIdle(ReturningHammers.PAUSE + 60).thenExecute(() -> {
+			helper.assertTrue(ThorsHammerItem.slamsIn(later.getInventory().getItem(3)) == 2, "It did not come back: " + later.getInventory().getItem(3));
+			later.discard();
+		}).thenSucceed();
 	}
 
 	/** After a throw at a monster it leaves everyone else alone. */

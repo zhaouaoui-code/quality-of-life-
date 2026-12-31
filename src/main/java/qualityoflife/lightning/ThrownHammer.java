@@ -67,6 +67,8 @@ public class ThrownHammer extends AbstractArrow {
 	private static final double RETURN_SPEED = 1.2;
 	private static final double MOST_RETURN_SPEED = 3.0;
 	private static final double CATCH_REACH = 0.6;
+	/** Something is wrong if it takes longer than that to get back. */
+	private static final int MOST_HOME_TICKS = 200;
 	/** How far its handle swings up and down in the air, in degrees, and how fast, in radians per tick. */
 	public static final float MOST_WOBBLE = 20.0F;
 	private static final float WOBBLE_SPEED = 0.8F;
@@ -90,6 +92,8 @@ public class ThrownHammer extends AbstractArrow {
 	private int returnTicks;
 	/** Whether it flies right into the hand of its owner in this tick. */
 	private boolean arrives;
+	/** How long its way back took so far, even where the world does not move. */
+	private int homeTicks;
 	/** For how many ticks it was in the air. */
 	private int airTicks;
 	/** Where its head points. */
@@ -274,6 +278,20 @@ public class ThrownHammer extends AbstractArrow {
 		playSound(SoundEvents.TRIDENT_RETURN, 1.0F, 0.9F);
 	}
 
+	/** Lets it fly to its owner from there. Returns whether that works. */
+	boolean comeFrom(ServerPlayer owner, Vec3 start) {
+		setPos(start);
+		setDeltaMovement(owner.getEyePosition().subtract(start).normalize().scale(RETURN_SPEED));
+		goBack();
+
+		if (!owner.level().addFreshEntity(this)) {
+			return false;
+		}
+
+		IN_FLIGHT.add(this);
+		return true;
+	}
+
 	/** Flies on to the next mob. Returns whether there is one. */
 	private boolean seekNext(ServerLevel level) {
 		LivingEntity next = level.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(SEEK_REACH), this::isWorthHitting).stream()
@@ -359,7 +377,11 @@ public class ThrownHammer extends AbstractArrow {
 
 		ServerPlayer owner = findOwner(server);
 
-		if (owner != null && (!owner.isAlive() || owner.level() != level() || distanceToSqr(owner) > TOO_FAR * TOO_FAR)) {
+		if (isReturning()) {
+			this.homeTicks++;
+		}
+
+		if (owner != null && (this.homeTicks > MOST_HOME_TICKS || !owner.isAlive() || owner.level() != level() || distanceToSqr(owner) > TOO_FAR * TOO_FAR)) {
 			giveTo(owner);
 		}
 	}
@@ -369,14 +391,14 @@ public class ThrownHammer extends AbstractArrow {
 	}
 
 	/** Puts it back into the slot that it came from, or anywhere else if there is something that can't make room for it. */
-	private void giveTo(ServerPlayer player) {
+	void giveTo(ServerPlayer player) {
 		ItemStack hammer = getPickupItemStackOrigin().copy();
 		discard();
 		IN_FLIGHT.remove(this);
 
-		// Someone who died has dropped everything else already. Someone who sees the end of the game is only gone for a while.
+		// Someone who died gets it later. Someone who sees the end of the game is only gone for a while.
 		if (player.isDeadOrDying() && !player.level().getGameRules().get(GameRules.KEEP_INVENTORY)) {
-			drop(player.level(), player.position(), hammer);
+			ReturningHammers.keep(player, hammer, this.slot);
 			return;
 		}
 
@@ -461,12 +483,16 @@ public class ThrownHammer extends AbstractArrow {
 		output.putInt("slot", this.slot);
 	}
 
+	/** Armor slots and the like are no place for a hammer. */
+	static int validSlot(int slot) {
+		return slot == Inventory.SLOT_OFFHAND ? slot : Mth.clamp(slot, 0, Inventory.INVENTORY_SIZE - 1);
+	}
+
 	/** One that was saved in the air has forgotten whom it hit, so it only flies back. */
 	@Override
 	protected void readAdditionalSaveData(ValueInput input) {
 		super.readAdditionalSaveData(input);
-		int savedSlot = input.getIntOr("slot", 0);
-		this.slot = savedSlot == Inventory.SLOT_OFFHAND ? savedSlot : Mth.clamp(savedSlot, 0, Inventory.INVENTORY_SIZE - 1);
+		this.slot = validSlot(input.getIntOr("slot", 0));
 		this.entityData.set(HAMMER, getPickupItemStackOrigin().copy());
 		setNoPhysics(true);
 	}
