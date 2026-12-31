@@ -82,7 +82,7 @@ There is a blaze and a breeze, so here are their two missing siblings.
   natural ground, and crafted blocks and crops stay whole.
 - The **wave** lives at ocean monuments and shoots three wave balls at a time at whoever swims too close.
 - **Wave rods** make **wave balls**: one bursts at the first enemy it hits or on the ground, into jets and drops of water that
-  fly 8 blocks far in every direction, in the air and under water. Everyone it reaches loses 3 hearts, and that includes you! They are just as fast under water. A wave rod is
+  fly 8 blocks far in every direction, in the air and under water. Everyone it reaches loses 2 hearts, and that includes you! They are just as fast under water. A wave rod is
   also part of the Sea Stone.
 
 ### Shulker bullets
@@ -196,7 +196,7 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 - New move for Thor's Hammer: tap T twice, and it pulls you 12 blocks up into the air. It takes one charge, and falling back down to where you started doesn't hurt.
 - T does everything with a charged Thor's Hammer now: tap it to slam the ground, tap it twice to leap, or hold it for 2 seconds and let go to shoot the lightning bolt. R is free again.
 - Liquid Aether is harder to make: a totem of undying with a breeze, blaze, wave and graze rod around it, and a potion of Healing or Regeneration in each corner. It no longer needs diamonds or nether wart.
-- Wave balls no longer fly through three enemies. They burst at the first one, or on the ground, into jets and drops of water. These fly 8 blocks far in every direction, in the air and under water, and take 3 hearts from everyone they reach, even from whoever threw it.
+- Wave balls no longer fly through three enemies. They burst at the first one, or on the ground, into jets and drops of water. These fly 8 blocks far in every direction, in the air and under water, and take 2 hearts from everyone they reach, even from whoever threw it.
 - Carrying villagers in buckets is a mod of its own now: Villagers and Buckets. If a villager still sits in one of your buckets, right-click the ground to put it down as before, or install the other mod, which takes your old buckets over.
 - Fixed: a click on Liquid Aether in the recipe book could put a water bottle or another wrong potion into the crafting table.
 

@@ -31,7 +31,7 @@ import qualityoflife.Foes;
  */
 public class WaveBall extends Projectile {
 	/** For whoever it hits. */
-	public static final float DAMAGE = 6.0F;
+	public static final float DAMAGE = 4.0F;
 	/** In the air it falls a little, like a snowball. */
 	private static final double WEIGHT = 0.03;
 	private static final int LIFETIME = 60;

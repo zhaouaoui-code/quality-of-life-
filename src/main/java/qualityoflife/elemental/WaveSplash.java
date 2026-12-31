@@ -40,7 +40,7 @@ public class WaveSplash extends Entity {
 	/** How big it is. */
 	public enum Size {
 		/** Of a ball that someone has thrown. It gets everywhere, and so to them as well. */
-		LARGE(8.0F, 6.0F, 12, 170, 9, 50, 110),
+		LARGE(8.0F, 4.0F, 12, 170, 9, 50, 110),
 		/** Of a ball that a wave has shot. */
 		SMALL(2.5F, 3.0F, 6, 45, 6, 15, 25);
 
