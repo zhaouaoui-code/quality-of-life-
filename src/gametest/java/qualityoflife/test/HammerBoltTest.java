@@ -296,8 +296,36 @@ public class HammerBoltTest {
 					ThorsHammerTest.throwAt(player, husk);
 				}).thenIdle(3)
 				.thenExecute(() -> helper.assertFalse(player.hasAttached(HammerBolt.CHARGING), "The hammer is in the air"))
-				.thenWaitUntil(() -> helper.assertTrue(charges(player) == 2, "It should come back with both charges"))
+				.thenIdle(60)
+				.thenExecute(() -> helper.assertTrue(charges(player) == 2, whereIsIt(helper, player, husk)))
 				.thenSucceed();
+	}
+
+	/** The hammer is in the air then, and comes back as always. */
+	@GameTest(maxTicks = 100)
+	public void throwingEndsTheCharge(GameTestHelper helper) {
+		ServerPlayer player = shooter(helper, 2);
+		Mob husk = husk(helper, 5.5, 1.0, 5.5);
+		helper.startSequence().thenIdle(3)
+				.thenExecute(() -> {
+					aimAt(player, husk);
+					chargeAndShoot(helper, player);
+					ThorsHammerTest.throwAt(player, husk);
+				}).thenIdle(3)
+				.thenExecute(() -> helper.assertFalse(player.hasAttached(HammerBolt.CHARGING), "The hammer is in the air"))
+				.thenIdle(60)
+				.thenExecute(() -> {
+					helper.assertTrue(charges(player) == 2, whereIsIt(helper, player, husk));
+					helper.assertTrue(lost(husk) > 0.0F && lost(husk) < husk.getMaxHealth(), "The husk lost " + lost(husk));
+				}).thenSucceed();
+	}
+
+	private static String whereIsIt(GameTestHelper helper, ServerPlayer player, Mob husk) {
+		return "It should come back with both charges. In the air: " + helper.getEntities(Lightning.THROWN_HAMMER).stream()
+				.map(hammer -> hammer.position().subtract(helper.absoluteVec(Vec3.ZERO)) + (hammer.isReturning() ? " returning" : "")).toList()
+				+ ", in the slots: " + java.util.stream.IntStream.range(0, player.getInventory().getContainerSize()).mapToObj(player.getInventory()::getItem)
+				.filter(stack -> !stack.isEmpty()).map(stack -> stack + " " + stack.getComponentsPatch()).toList()
+				+ ", the player at " + player.position().subtract(helper.absoluteVec(Vec3.ZERO)) + " alive " + player.isAlive() + ", the husk lost " + lost(husk);
 	}
 
 	@GameTest

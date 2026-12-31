@@ -72,6 +72,8 @@ public final class GremlinSpawner {
 	private static final int TRIES_IN_CAVES = 80;
 	/** One of this many that appear in caves or in the Nether is an ore jock. Diamond gremlins are about as rare where their ore is. */
 	private static final int JOCK_RARITY = 100;
+	/** Few places are big enough, so it takes longer to find one. This hardly ever happens. */
+	private static final int TRIES_FOR_JOCKS = 400;
 	/** There is never more than one in this distance. */
 	private static final double JOCK_DISTANCE = 64.0;
 
@@ -149,7 +151,7 @@ public final class GremlinSpawner {
 		PlacedLights lights = new PlacedLights(level);
 		boolean isNether = level.dimension() == Level.NETHER;
 
-		for (int i = 0; i < TRIES_IN_CAVES; i++) {
+		for (int i = 0; i < TRIES_FOR_JOCKS; i++) {
 			int up = random.nextIntBetweenInclusive(-MAX_HEIGHT_DIFFERENCE, MAX_HEIGHT_DIFFERENCE);
 			BlockPos floor = findFloor(level, somewhereAround(random, center).above(up), lights);
 

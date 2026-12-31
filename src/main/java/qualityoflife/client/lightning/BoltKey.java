@@ -100,8 +100,9 @@ public final class BoltKey {
 				held = false;
 				ticks = 0;
 			} else if (!begun && ++waiting >= PATIENCE) {
-				// The server knew something that the client didn't, for example that the hammer still rests.
-				held = false;
+				// The server knew something that the client didn't, for example that the hammer still rests. It ignores this if it only is slow.
+				send(BoltRequest.Action.CHARGE);
+				waiting = 0;
 			}
 		} else if (BOLT.isDown() && !charging && client.gui.screen() == null && !player.isSpectator() && ClientPlayNetworking.canSend(BoltRequest.TYPE)) {
 			begin(player, pressed);

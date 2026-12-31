@@ -327,6 +327,7 @@ public class GremlinPlaythroughTest extends Playthrough {
 		});
 		context.waitTicks(3);
 		context.getInput().lookAt(0.0F, 5.0F);
+		waitUntil(level -> jock.distanceTo(player()) < 6.0F, 200, "It does not come");
 		film("ore-jock-attacks", 90, 1);
 		float lost = onServer(level -> 400.0F - player().getHealth());
 		System.out.println("PLAYTHROUGH measured: it took " + lost + " health from the player in 90 ticks");
@@ -989,9 +990,11 @@ public class GremlinPlaythroughTest extends Playthrough {
 
 	private void spawnJocksInCaves() {
 		goToCave();
+		long start = System.nanoTime();
 		int worked = spawnManyJocks(JockType.OVERWORLD, 100);
+		System.out.println("PLAYTHROUGH measured: looking for places for ore jocks took " + (System.nanoTime() - start) / 100000000 + " ms per try");
 		System.out.println("PLAYTHROUGH measured: in a cave " + worked + " of 100 tries for an ore jock worked");
-		check(worked > 30, "Only " + worked + " ore jocks appeared");
+		check(worked > 45, "Only " + worked + " ore jocks appeared");
 
 		// As it happens in the game: every ten seconds for each player.
 		int[] jocks = {0};

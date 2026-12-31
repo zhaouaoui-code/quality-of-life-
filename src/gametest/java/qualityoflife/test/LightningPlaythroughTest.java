@@ -1700,6 +1700,8 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		// Before the server answers.
 		context.waitTick();
 		context.getInput().holdKey(InputConstants.KEY_R);
+		// The first charge ends in the same tick.
+		waitUntil(level -> slams() == 1, 20, "The first bolt did not come");
 		waitUntil(level -> player().hasAttached(HammerBolt.CHARGING), 60, "The key does not wait for the hammer");
 		check(slams() == 1, "The first bolt did not come, the hammer has " + slams() + " charges");
 		// Only on the server, so that the client can't know it.
