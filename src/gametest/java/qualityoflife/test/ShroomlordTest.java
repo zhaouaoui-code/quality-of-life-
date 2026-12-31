@@ -32,6 +32,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -694,7 +695,7 @@ public class ShroomlordTest {
 			lord.tick();
 		}
 
-		helper.assertTrue(lost(player) > 5.0F && player.getDeltaMovement().y > 0.2 && player.syncVelocity,
+		helper.assertTrue(lost(player) > 5.0F && player.getDeltaMovement().y > 0.6 && player.syncVelocity,
 				"Lost " + lost(player) + ", flies with " + player.getDeltaMovement() + ", and " + (player.syncVelocity ? "knows it" : "does not know it"));
 		player.discard();
 		helper.succeed();

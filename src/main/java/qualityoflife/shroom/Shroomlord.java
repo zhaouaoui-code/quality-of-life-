@@ -90,6 +90,8 @@ public class Shroomlord extends Monster {
 	public static final double DAMAGE_SPREAD = 1.0;
 	/** And they throw his victim up into the air. An iron golem does that with 0.4. */
 	public static final double TOSS = 0.25;
+	/** What every hit does to somebody on the ground. */
+	private static final double LIFT = 0.4;
 	private static final Identifier SWING = QualityOfLife.id("shroomlord_swing");
 	/** In blocks. */
 	private static final double SIGHT = 40.0;
@@ -587,9 +589,10 @@ public class Shroomlord extends Monster {
 			return;
 		}
 
-		victim.setDeltaMovement(victim.getDeltaMovement().add(0.0, TOSS * strength, 0.0));
-		// The game tells the clients once in this tick how fast he flies. A hit does not ask for that by itself if something
-		// else, like poison, has just hurt the victim.
+		// Shortly after another hit, even of poison, the game neither lifts the victim nor tells its client.
+		Vec3 movement = victim.getDeltaMovement();
+		double up = victim.onGround() ? Math.max(movement.y, LIFT * strength) : movement.y;
+		victim.setDeltaMovement(movement.x, up + TOSS * strength, movement.z);
 		victim.needsSync = true;
 		victim.syncVelocity = true;
 	}
