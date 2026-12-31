@@ -14,6 +14,7 @@ import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -44,7 +45,11 @@ public class SlowingRootsBlock extends Block {
 
 	@Override
 	protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
-		level.scheduleTick(pos, this, level.getRandom().nextIntBetweenInclusive(MIN_LIFETIME, MAX_LIFETIME));
+		if (level instanceof ServerLevel serverLevel) {
+			// Roots that were here before would still have their time, and the game keeps the first one.
+			serverLevel.getBlockTicks().clearArea(new BoundingBox(pos));
+			level.scheduleTick(pos, this, level.getRandom().nextIntBetweenInclusive(MIN_LIFETIME, MAX_LIFETIME));
+		}
 	}
 
 	@Override

@@ -34,7 +34,7 @@ Now and then they also leave a piece of **mushroom tissue**, which repairs the S
 Craft the spores into balls and throw them:
 
 - **Warped** (copper ingot): covers the ground for 20 to 30 seconds in thorny roots that slow whoever walks through and hurt them. Bosses are immune.
-- **Crimson** (gunpowder): grows a giant crimson fungus and other plants of the Nether on natural ground, with a few flames between them.
+- **Crimson** (gunpowder): grows a giant crimson fungus and other plants of the Nether on natural ground, with a few flames between them. Careful with wooden floors.
 - **Red** (apple): grows random trees, crops and flowers on natural ground, even sand and stone.
 - **Brown** (apple): covers the ground for 20 to 30 seconds in roots that slow anything walking through. Like the thorny ones, they take over 4 seconds each to break.
 

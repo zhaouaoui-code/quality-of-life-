@@ -149,7 +149,8 @@ public class MushroomTest {
 	@GameTest(maxTicks = 60)
 	public void warpedBallsGrowThorns(GameTestHelper helper) {
 		fillFloor(helper, Blocks.STONE);
-		Zombie zombie = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, CENTER);
+		// Zombies burn in the sun.
+		Zombie zombie = helper.spawnWithNoFreeWill(EntityTypes.HUSK, CENTER);
 		Vec3 before = zombie.position();
 		SporeEffects.burst(MushroomType.WARPED, helper.getLevel(), before, zombie.blockPosition(), null);
 		helper.assertTrue(count(helper, Mushrooms.THORNY_ROOTS) == 13 && zombie.position().equals(before), count(helper, Mushrooms.THORNY_ROOTS) + " roots, and the zombie is at " + zombie.position());
@@ -166,13 +167,82 @@ public class MushroomTest {
 	@GameTest(maxTicks = 40)
 	public void brownBallsHaveNoThorns(GameTestHelper helper) {
 		fillFloor(helper, Blocks.STONE);
-		Zombie zombie = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, CENTER);
+		// Zombies burn in the sun.
+		Zombie zombie = helper.spawnWithNoFreeWill(EntityTypes.HUSK, CENTER);
 		SporeEffects.burst(MushroomType.BROWN, helper.getLevel(), zombie.position(), zombie.blockPosition(), null);
 		helper.assertTrue(count(helper, Mushrooms.SLOWING_ROOTS) == 13, count(helper, Mushrooms.SLOWING_ROOTS) + " roots");
 		helper.runAfterDelay(25, () -> {
-			helper.assertTrue(zombie.getHealth() == zombie.getMaxHealth(), "They hurt");
+			helper.assertTrue(zombie.getHealth() == zombie.getMaxHealth(), "It lost " + (zombie.getMaxHealth() - zombie.getHealth()) + (zombie.isOnFire() ? " and burns" : ""));
 			helper.succeed();
 		});
+	}
+
+	/** Thirteen new ones take the place of old ones, and get the whole time from then on. */
+	@GameTest(maxTicks = 720)
+	public void anotherBallRenewsTheRoots(GameTestHelper helper) {
+		fillFloor(helper, Blocks.STONE);
+		Vec3 spot = helper.absoluteVec(new Vec3(3.5, 1.0, 3.5));
+		SporeEffects.burst(MushroomType.WARPED, helper.getLevel(), spot, helper.absolutePos(CENTER), null);
+		helper.runAfterDelay(300, () -> {
+			// One was broken in the meantime.
+			helper.setBlock(CENTER, Blocks.AIR);
+			SporeEffects.burst(MushroomType.WARPED, helper.getLevel(), spot, helper.absolutePos(CENTER), null);
+		});
+		helper.runAfterDelay(690, () -> {
+			helper.assertTrue(count(helper, Mushrooms.THORNY_ROOTS) == 13, "Only " + count(helper, Mushrooms.THORNY_ROOTS) + " are left");
+			helper.succeed();
+		});
+	}
+
+	/** Under a ceiling there is only a fungus that fits, and nothing of it above. */
+	@GameTest
+	public void giantFungiStayBelowTheCeiling(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		BlockPos corner = helper.absolutePos(BlockPos.ZERO).above(120);
+		List<BlockPos> room = BlockPos.betweenClosedStream(corner.offset(-6, 0, -6), corner.offset(18, 36, 18)).map(BlockPos::immutable).toList();
+		int grown = 0;
+
+		for (int i = 0; i < 12; i++) {
+			room.forEach(pos -> level.setBlock(pos, (pos.getY() == corner.getY() ? Blocks.STONE : pos.getY() == corner.getY() + 7 ? Blocks.OAK_PLANKS : Blocks.AIR).defaultBlockState(),
+					Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS));
+			BlockPos middle = corner.offset(6, 1, 6);
+			SporeEffects.burst(MushroomType.CRIMSON, level, Vec3.atBottomCenterOf(middle), middle, null);
+			GrowingPlant.finishAll();
+			helper.assertTrue(room.stream().filter(pos -> pos.getY() > corner.getY() + 7).allMatch(pos -> level.getBlockState(pos).isAir()), "Something grew above the ceiling");
+			grown += room.stream().anyMatch(pos -> level.getBlockState(pos).is(Blocks.CRIMSON_STEM)) ? 1 : 0;
+		}
+
+		room.forEach(pos -> level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS));
+		helper.assertTrue(grown > 0, "Nothing fits in there");
+		helper.succeed();
+	}
+
+	/** Paths and soul sand are lower than the nylium that takes their place. */
+	@GameTest
+	public void nobodySinksIntoTheGround(GameTestHelper helper) {
+		int raised = 0;
+
+		for (Block ground : List.of(Blocks.DIRT_PATH, Blocks.SOUL_SAND)) {
+			for (int i = 0; i < 12; i++) {
+				BlockPos.betweenClosed(0, 1, 0, 7, 7, 7).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+				fillFloor(helper, ground);
+				Pig pig = helper.spawnWithNoFreeWill(EntityTypes.PIG, new BlockPos(3, 1, 3));
+				double height = helper.getBlockState(new BlockPos(3, 0, 3)).getCollisionShape(helper.getLevel(), helper.absolutePos(new BlockPos(3, 0, 3))).max(net.minecraft.core.Direction.Axis.Y);
+				pig.setPos(helper.absoluteVec(new Vec3(3.5, height, 3.5)));
+				SporeEffects.burst(MushroomType.CRIMSON, helper.getLevel(), pig.position(), pig.blockPosition(), null);
+				GrowingPlant.finishAll();
+
+				if (!helper.getBlockState(new BlockPos(3, 0, 3)).is(ground)) {
+					raised++;
+					helper.assertTrue(helper.getLevel().noCollision(pig), "The pig is in the ground");
+				}
+
+				pig.discard();
+			}
+		}
+
+		helper.assertTrue(raised > 0, "The ground below it never changed");
+		helper.succeed();
 	}
 
 	/** They are neither slowed down nor hurt by thorns. */
@@ -188,6 +258,12 @@ public class MushroomTest {
 
 		helper.runAfterDelay(25, () -> {
 			bosses.forEach(boss -> helper.assertTrue(boss.getHealth() == boss.getMaxHealth(), boss + " was hurt"));
+			Mob ravager = bosses.get(1);
+			ravager.setPos(helper.absoluteVec(new Vec3(3.5, 1.0, 2.5)));
+			Vec3 before = ravager.position();
+			// The first step of whoever is stuck in something is short.
+			ravager.move(net.minecraft.world.entity.MoverType.SELF, new Vec3(0.0, 0.0, 0.2));
+			helper.assertTrue(ravager.position().distanceTo(before) > 0.19, "It only moved " + ravager.position().distanceTo(before));
 			bosses.forEach(Entity::discard);
 			helper.assertTrue(EntityTypes.ENDER_DRAGON.builtInRegistryHolder().is(SporeEffects.WARP_IMMUNE), "The dragon should be immune");
 			helper.succeed();

@@ -178,28 +178,52 @@ public class ObsidianShuriken extends AbstractArrow {
 		}
 	}
 
-	/** Players step on it before they have it, unless they sneak. Then they pick it up with care, from as far away as everything else. */
+	/**
+	 * Players step on it before they have it. Those who sneak pick it up with care, and from as far away as everything else.
+	 */
 	@Override
 	public void playerTouch(Player player) {
-		// On a ledge beside them nobody can step on it, so they just take it.
-		if (level() instanceof ServerLevel level && isUnderfoot() && this.shakeTime <= 0 && player.onGround() && !player.isPassenger()
-				&& !player.isSteppingCarefully() && !player.getAbilities().invulnerable && isLevelWithFeetOf(player)) {
+		if (!(level() instanceof ServerLevel level) || !isUnderfoot() || this.shakeTime > 0) {
+			super.playerTouch(player);
+			return;
+		}
+
+		if (hasToStepOnIt(player)) {
 			if (!isTouchedByFeetOf(player)) {
 				return;
 			}
 
 			stepOn(level, player);
+
+			if (!player.isAlive()) {
+				return;
+			}
 		}
 
 		super.playerTouch(player);
+
+		// Those from creative mode are for nobody else, but without this nobody could ever get them out of the way.
+		if (!isRemoved() && this.pickup == Pickup.CREATIVE_ONLY) {
+			discard();
+		}
 	}
 
-	private boolean isLevelWithFeetOf(LivingEntity entity) {
-		return Math.abs(entity.getY() - getY()) < STEP_HEIGHT;
+	/** Whether they get to it on foot. Whoever jumps past it gets it after landing on it, and whoever goes up stairs after the next step. */
+	private boolean hasToStepOnIt(Player player) {
+		if (player.isSteppingCarefully() || player.getAbilities().invulnerable || player.isPassenger()) {
+			return false;
+		}
+
+		if (!player.onGround()) {
+			return !player.isInWater() && !player.onClimbable() && !player.isFallFlying();
+		}
+
+		// On a ledge that is too high for that, they just take it.
+		return getY() - player.getY() < player.maxUpStep() + STEP_MARGIN;
 	}
 
 	private boolean isTouchedByFeetOf(LivingEntity entity) {
-		return entity.isAlive() && entity.onGround() && !entity.isPassenger() && !entity.isSteppingCarefully() && isLevelWithFeetOf(entity)
+		return entity.isAlive() && entity.onGround() && !entity.isPassenger() && !entity.isSteppingCarefully() && Math.abs(entity.getY() - getY()) < STEP_HEIGHT
 				&& entity.getBoundingBox().inflate(STEP_MARGIN, STEP_HEIGHT, STEP_MARGIN).intersects(getBoundingBox());
 	}
 
@@ -393,7 +417,8 @@ public class ObsidianShuriken extends AbstractArrow {
 	protected void readAdditionalSaveData(ValueInput input) {
 		super.readAdditionalSaveData(input);
 		this.spent = input.getBooleanOr("spent", false);
-		this.liesOnTop = input.getBooleanOr("lies_on_top", false);
+		// Those from before version 1.10.0 did not know.
+		this.liesOnTop = input.getBooleanOr("lies_on_top", true);
 		takeGleamFrom(getWeaponItem());
 	}
 

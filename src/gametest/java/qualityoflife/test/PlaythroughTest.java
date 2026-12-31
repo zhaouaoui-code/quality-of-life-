@@ -687,10 +687,16 @@ public class PlaythroughTest implements FabricClientGameTest {
 		check(roots == 13, "There are " + roots + " thorny roots");
 		float lost = onServer(level -> all(level, Husk.class).stream().findFirst().map(husk -> husk.getMaxHealth() - husk.getHealth()).orElse(-1.0F));
 		Vec3 spot = onServer(level -> all(level, Husk.class).getFirst().position());
-		check(lost >= 4.0F && lost <= 7.0F && spot.distanceTo(new Vec3(0.5, FLOOR, 3.5)) < 0.1, "It lost " + lost + " and is at " + spot);
+		check(lost >= 5.0F && lost <= 8.5F && spot.distanceTo(new Vec3(0.5, FLOOR, 3.5)) < 0.1, "It lost " + lost + " and is at " + spot);
 		closeOverview("thorny-roots-on-ground");
 		clearEntities();
-		server(level -> player().setGameMode(GameType.SURVIVAL));
+		server(level -> {
+			player().setGameMode(GameType.SURVIVAL);
+			player().setHealth(player().getMaxHealth());
+			// Too hungry to heal, but not too hungry to run.
+			player().getFoodData().setFoodLevel(10);
+		});
+		command("fill -3 " + FLOOR + " -13 3 " + FLOOR + " 13 air");
 		double open = walkDistance(-12.0, 40);
 		check(onServer(level -> player().getHealth() == player().getMaxHealth()), "Something hurt the player before");
 		carpet(Mushrooms.THORNY_ROOTS);
@@ -2015,6 +2021,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 				player().setGameMode(GameType.SURVIVAL);
 				player().getInventory().clearContent();
 				player().setHealth(player().getMaxHealth());
+				player().getFoodData().setFoodLevel(10);
 			});
 			placePlayer(0.5, -3.0, 0.0F, 35.0F);
 			server(level -> {
@@ -3718,6 +3725,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 			player().getInventory().clearContent();
 			player().removeAllEffects();
 			player().clearFire();
+			player().getFoodData().setFoodLevel(20);
 		});
 		context.waitTicks(5);
 	}

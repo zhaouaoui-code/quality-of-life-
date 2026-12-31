@@ -392,9 +392,18 @@ public class LagTest {
 			floor(level, corner, 8, Blocks.STONE);
 			floor(level, corner.above(4), 8, Blocks.STONE);
 		}, () -> SporeEffects.burst(MushroomType.RED, level, Vec3.atBottomCenterOf(corner.offset(4, 1, 4)), corner.offset(4, 1, 4), player));
+		// Most giant fungi don't fit in there, so it tries more often.
+		measure("crimson spores under a ceiling", 1, () -> {
+			GrowingPlant.finishAll();
+			clear(level, corner, 8, 7);
+			floor(level, corner, 8, Blocks.STONE);
+			floor(level, corner.above(7), 8, Blocks.STONE);
+		}, () -> SporeEffects.burst(MushroomType.CRIMSON, level, Vec3.atBottomCenterOf(corner.offset(4, 1, 4)), corner.offset(4, 1, 4), player));
+		GrowingPlant.finishAll();
 		clear(level, corner.offset(-12, 0, -12), 32, 40);
 		player.discard();
 		assertBelow(helper, "red spores under a low ceiling", 10000.0);
+		assertBelow(helper, "crimson spores under a ceiling", 40000.0);
 		helper.succeed();
 	}
 

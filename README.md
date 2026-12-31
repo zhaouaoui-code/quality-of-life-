@@ -102,10 +102,11 @@ Craft spores with one other item, then throw the ball.
 - Thorny roots hurt you too, and pets and villagers. Bosses and near-bosses (ender dragon, wither, warden, elder guardian,
   ravager and breeze) are neither hurt nor slowed down by them. Other mods can add to the `quality_of_life:warp_immune` entity tag.
 - Red and crimson balls grow plants on dirt, grass, sand, gravel, clay, stone, cobblestone, netherrack, end stone and
-  other natural ground. Built floors such as planks and bricks are left alone. Data packs can change the
+  other natural ground. Nothing grows on built floors such as planks and bricks, but the few flames of a crimson
+  ball appear there too, and they spread to wood like any other fire. Data packs can change the
   list with the `quality_of_life:red_spores_grow_on` block tag.
 - Where a crop grows, the ground turns into farmland. Under plants of the Nether it turns into nylium or soul sand if they can't grow otherwise.
-- Both kinds of roots wither away after 20 to 30 seconds. Breaking one takes about 4½ seconds, whatever you hold. Water washes them away.
+- Both kinds of roots wither away after 20 to 30 seconds, counted from the last ball that landed there. Breaking one takes about 4½ seconds, whatever you hold. Water washes them away.
 - Balls do not work on the surface of water or lava.
 
 ### Mushroom hut and the Shroomlord
@@ -276,7 +277,7 @@ Cave spiders no longer poison you. Their bite hurts a little more instead: 3 dam
   - It cuts off vines, together with everything that hangs below, and they drop like with shears. This also works on weeping vines and cave vines, but it leaves the ones that you are climbing alone.
   - It does neither in adventure mode, or while the game rule `projectiles_can_break_blocks` is off. Data packs can change the blocks with the tags
     `quality_of_life:shuriken_breaks` and `quality_of_life:shuriken_cuts`.
-  - Those that lie on the ground hurt whoever walks over them: one heart, at most once a second for each. That includes you, but if you sneak you can
+  - Those that lie on the ground hurt whoever walks over them: one heart, at most once a second for each. That includes you, even if you jump and land on one, but if you sneak you can
     pick them up safely. Your pets, bosses, and anybody who stands still are safe, and nobody gets angry at you for it.
 - **Shuriken Pouch:** an empty bundle with an iron ingot on each of its four sides. It holds 16 shuriken, filled and emptied like a bundle,
   and throws them on right-click. **Power, Punch and Flame** from an enchanting table or a book work on the shuriken thrown

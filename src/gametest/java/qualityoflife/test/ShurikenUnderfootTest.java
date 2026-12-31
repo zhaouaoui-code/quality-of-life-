@@ -5,7 +5,10 @@ import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
@@ -18,6 +21,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -99,12 +104,12 @@ public class ShurikenUnderfootTest {
 		Mob golem = stand(helper, EntityTypes.IRON_GOLEM, SPOT);
 		helper.assertTrue(step(shuriken, golem, 0.0) == 0.0F, "It hurts who only stands there");
 		helper.assertTrue(step(shuriken, golem, 0.1) == ObsidianShuriken.STEP_DAMAGE, "It lost " + (golem.getMaxHealth() - golem.getHealth()));
-		golem.setInvulnerableTime(0);
+		golem.damageCooldownTime = 0;
 		helper.assertTrue(step(shuriken, golem, 0.1) == 0.0F, "It hurts again at once");
 		helper.assertTrue(golem.getLastHurtByMob() == null && golem.getTarget() == null, "It blames somebody");
 		helper.assertTrue(golem.getDeltaMovement().horizontalDistance() < 0.01, "It was pushed");
 		helper.runAfterDelay(21, () -> {
-			golem.setInvulnerableTime(0);
+			golem.damageCooldownTime = 0;
 			helper.assertTrue(step(shuriken, golem, 0.1) == ObsidianShuriken.STEP_DAMAGE, "It should hurt again after a second");
 			golem.discard();
 			// Beside it, above it, and in the air.
@@ -126,10 +131,15 @@ public class ShurikenUnderfootTest {
 	public void someAreSafe(GameTestHelper helper) {
 		floor(helper);
 		ServerPlayer thrower = AngryMushlingTest.player(helper, new Vec3(0.5, 1.0, 0.5));
+		// It would hit the low back of a dog on its way down.
+		ObsidianShuriken below = lying(helper, thrower);
 		Wolf dog = stand(helper, EntityTypes.WOLF, SPOT);
 		dog.tame(thrower);
-		helper.assertTrue(step(lying(helper, thrower), dog, 0.1) == 0.0F, "It hurts pets");
+		helper.assertTrue(step(below, dog, 0.1) == 0.0F, "It hurts pets");
 		dog.discard();
+		Wolf stranger = stand(helper, EntityTypes.WOLF, SPOT);
+		helper.assertTrue(step(below, stranger, 0.1) > 1.0F, "It does not hurt a wolf that belongs to nobody");
+		stranger.discard();
 
 		for (EntityType<? extends Mob> type : List.of(EntityTypes.RAVAGER, EntityTypes.WARDEN)) {
 			Mob boss = stand(helper, type, SPOT);
@@ -154,15 +164,16 @@ public class ShurikenUnderfootTest {
 		floor(helper);
 		ServerPlayer player = AngryMushlingTest.player(helper, SPOT);
 
-		// They walk over it, stand on it, sneak beside it, jump beside it, or can't be hurt.
+		// They walk over it, stand on it, sneak beside it, climb beside it, or can't be hurt.
 		for (int i = 0; i < 5; i++) {
 			player.getInventory().clearContent();
 			player.setHealth(player.getMaxHealth());
-			player.setInvulnerableTime(0);
+			player.damageCooldownTime = 0;
 			ObsidianShuriken shuriken = lying(helper, player);
 			player.setGameMode(i == 4 ? GameType.CREATIVE : GameType.SURVIVAL);
 			player.setShiftKeyDown(i == 2);
 			player.setPos(helper.absoluteVec(SPOT.add(i >= 2 ? 0.9 : 0.0, 0.0, 0.0)));
+			helper.setBlock(BlockPos.containing(SPOT.add(0.9, 0.0, 0.0)), i == 3 ? Blocks.LADDER : Blocks.AIR);
 			player.setOnGround(i != 3);
 			player.setKnownMovement(new Vec3(i == 1 ? 0.0 : 0.1, 0.0, 0.0));
 			shuriken.playerTouch(player);
@@ -171,12 +182,28 @@ public class ShurikenUnderfootTest {
 			helper.assertTrue(i == 4 || player.getInventory().countItem(Obsidian.SHURIKEN) == 1, "Try " + i + ": there are " + player.getInventory().countItem(Obsidian.SHURIKEN));
 		}
 
+		helper.setBlock(BlockPos.containing(SPOT.add(0.9, 0.0, 0.0)), Blocks.AIR);
 		// Beside it nothing happens to those who walk.
 		player.setGameMode(GameType.SURVIVAL);
 		ObsidianShuriken shuriken = lying(helper, player);
 		player.setHealth(player.getMaxHealth());
 		helper.assertTrue(step(shuriken, player, 0.1) == 0.0F && !shuriken.isRemoved(), "They step on it from the side");
+		// Nor to those who jump past it or right over it.
+		player.setOnGround(false);
+		shuriken.playerTouch(player);
+		player.setPos(helper.absoluteVec(SPOT.add(0.9, 0.4, 0.0)));
+		shuriken.playerTouch(player);
+		helper.assertTrue(!shuriken.isRemoved() && player.getHealth() == player.getMaxHealth(), "They get it in the air");
 		shuriken.discard();
+		// One step further up they are not on it yet.
+		helper.setBlock(new BlockPos(4, 1, 3), Blocks.STONE_SLAB);
+		player.setPos(helper.absoluteVec(SPOT));
+		ObsidianShuriken stairs = lying(helper, player, new Vec3(4.3, 3.0, 3.5), new Vec3(0.0, -1.0, 0.0));
+		helper.assertTrue(step(stairs, player, 0.1) == 0.0F && !stairs.isRemoved(), "They take it from the step below");
+		player.setPos(helper.absoluteVec(new Vec3(4.3, 1.5, 3.5)));
+		helper.assertTrue(step(stairs, player, 0.1) == ObsidianShuriken.STEP_DAMAGE && stairs.isRemoved(), "It should hurt on stairs");
+		player.setHealth(player.getMaxHealth());
+		player.damageCooldownTime = 0;
 		// On a ledge beside them they can't step on it, so they take it.
 		helper.setBlock(new BlockPos(4, 1, 3), Blocks.STONE);
 		player.getInventory().clearContent();
@@ -200,10 +227,75 @@ public class ShurikenUnderfootTest {
 		ObsidianShuriken shuriken = lying(helper, player);
 		player.setHealth(player.getMaxHealth());
 		helper.assertTrue(step(shuriken, player, 0.1) == ObsidianShuriken.STEP_DAMAGE && !shuriken.isRemoved(), "It should stay");
-		player.setInvulnerableTime(0);
+		player.damageCooldownTime = 0;
 		helper.assertTrue(step(shuriken, player, 0.1) == 0.0F && !shuriken.isRemoved(), "It hurts twice at once");
 		shuriken.discard();
 		player.discard();
+		helper.succeed();
+	}
+
+	/** Nobody gets those from creative mode in survival, but they can be cleared away. */
+	@GameTest
+	public void creativeOnesCanBeClearedAway(GameTestHelper helper) {
+		floor(helper);
+		ServerPlayer player = AngryMushlingTest.player(helper, SPOT);
+
+		for (boolean sneaks : new boolean[] {false, true}) {
+			player.setHealth(player.getMaxHealth());
+			player.damageCooldownTime = 0;
+			player.setShiftKeyDown(sneaks);
+			ObsidianShuriken shuriken = lying(helper, player);
+			shuriken.pickup = AbstractArrow.Pickup.CREATIVE_ONLY;
+			helper.assertTrue(step(shuriken, player, 0.1) == (sneaks ? 0.0F : ObsidianShuriken.STEP_DAMAGE) && shuriken.isRemoved(), "It is still there");
+			helper.assertTrue(player.getInventory().countItem(Obsidian.SHURIKEN) == 0, "They got it");
+		}
+
+		player.discard();
+		helper.succeed();
+	}
+
+	/** Whoever dies of it doesn't take it along. */
+	@GameTest
+	public void itStaysWhereSomeoneDied(GameTestHelper helper) {
+		floor(helper);
+		ServerPlayer player = AngryMushlingTest.player(helper, SPOT);
+		ObsidianShuriken shuriken = lying(helper, player);
+		player.setHealth(1.0F);
+		step(shuriken, player, 0.1);
+		helper.assertTrue(!player.isAlive() && !shuriken.isRemoved() && player.getInventory().countItem(Obsidian.SHURIKEN) == 0, "It is gone, or the player still lives");
+		shuriken.discard();
+		player.discard();
+		helper.succeed();
+	}
+
+	/** Also one that was saved before they hurt anybody. */
+	@GameTest
+	public void itStillHurtsAfterLoading(GameTestHelper helper) {
+		floor(helper);
+		ServerLevel level = helper.getLevel();
+
+		for (boolean old : new boolean[] {false, true}) {
+			ObsidianShuriken saved = lying(helper, null);
+			TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
+			saved.saveWithoutId(output);
+			CompoundTag tag = output.buildResult();
+			helper.assertTrue(tag.contains("lies_on_top"), "It is not saved");
+			saved.discard();
+
+			if (old) {
+				tag.remove("lies_on_top");
+			}
+
+			ObsidianShuriken loaded = new ObsidianShuriken(Obsidian.THROWN_SHURIKEN, level);
+			loaded.load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), tag));
+			loaded.setUUID(java.util.UUID.randomUUID());
+			level.addFreshEntity(loaded);
+			Mob husk = stand(helper, EntityTypes.HUSK, SPOT);
+			helper.assertTrue(step(loaded, husk, 0.1) > 1.0F, "It does not hurt any more" + (old ? ", and it is an old one" : ""));
+			husk.discard();
+			loaded.discard();
+		}
+
 		helper.succeed();
 	}
 

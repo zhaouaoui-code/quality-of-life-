@@ -122,8 +122,14 @@ public final class SporeEffects {
 
 	private static void root(ServerLevel level, BlockPos center, @Nullable Entity thrower, Block roots) {
 		level.playSound(null, center, SoundEvents.ROOTS_PLACE, SoundSource.BLOCKS, 1.0F, 1.0F);
-		forEachGroundInCircle(level, center, ROOT_RADIUS, thrower, pos ->
-				level.setBlockAndUpdate(pos, roots.defaultBlockState()));
+		forEachGroundInCircle(level, center, ROOT_RADIUS, thrower, pos -> {
+			// The same roots again would change nothing, and wither when the old ones would have.
+			if (level.getBlockState(pos).is(roots)) {
+				level.removeBlock(pos, false);
+			}
+
+			level.setBlockAndUpdate(pos, roots.defaultBlockState());
+		});
 	}
 
 	/** Grows a giant fungus and small plants of the Nether, with a few flames between them. */
@@ -154,7 +160,8 @@ public final class SporeEffects {
 		for (int i = 0; i < FLAME_ATTEMPTS && flames < FLAME_COUNT; i++) {
 			BlockPos pos = randomGround(level, center, random, thrower);
 
-			if (pos != null && !isNetherPlant(level, pos) && !(level.getBlockState(pos).getBlock() instanceof BaseFireBlock)) {
+			if (pos != null && !isNetherPlant(level, pos) && !(level.getBlockState(pos).getBlock() instanceof BaseFireBlock)
+					&& (thrower == null || !thrower.getBoundingBox().intersects(new AABB(pos)))) {
 				level.destroyBlock(pos, false);
 
 				if (BaseFireBlock.canBePlacedAt(level, pos, Direction.UP)) {
@@ -182,12 +189,19 @@ public final class SporeEffects {
 			return fungus.place(level, level.getChunkSource().getGenerator(), random, pos);
 		});
 
-		if (plan == null) {
+		if (plan == null || !isWhole(plan, pos)) {
 			return false;
 		}
 
 		GrowingPlant.growNow(level, pos, plan.stream().filter(growth -> !growth.pos().equals(below)).toList());
 		return true;
+	}
+
+	/** The game lets a giant fungus go on above a ceiling, so this looks for a stem without a gap up to its top. */
+	private static boolean isWhole(List<GrowingPlant.Growth> plan, BlockPos foot) {
+		int top = plan.stream().mapToInt(growth -> growth.pos().getY()).max().orElse(foot.getY());
+		long stems = plan.stream().filter(growth -> growth.after().is(Blocks.CRIMSON_STEM) && growth.pos().getX() == foot.getX() && growth.pos().getZ() == foot.getZ()).count();
+		return stems >= top - foot.getY();
 	}
 
 	/** Most of them need ground from the Nether, so it changes where they could not grow otherwise. */
@@ -210,7 +224,8 @@ public final class SporeEffects {
 			Block needed = plant.is(Blocks.NETHER_WART) ? Blocks.SOUL_SAND
 					: plant.is(Blocks.WARPED_ROOTS) || plant.is(Blocks.WARPED_FUNGUS) ? Blocks.WARPED_NYLIUM : Blocks.CRIMSON_NYLIUM;
 			level.removeBlock(pos, false);
-			level.setBlockAndUpdate(below, needed.defaultBlockState());
+			// Paths and soul sand are lower than that, and nobody should sink into it.
+			level.setBlockAndUpdate(below, Block.pushEntitiesUp(ground, needed.defaultBlockState(), level, below));
 		}
 
 		return level.setBlockAndUpdate(pos, plant);
@@ -321,7 +336,7 @@ public final class SporeEffects {
 				? growing.getStateForAge(random.nextInt(growing.getMaxAge() + 1))
 				: block.defaultBlockState().setValue(StemBlock.AGE, random.nextInt(StemBlock.MAX_AGE + 1));
 		level.removeBlock(pos, false);
-		level.setBlockAndUpdate(below, Blocks.FARMLAND.defaultBlockState());
+		level.setBlockAndUpdate(below, Block.pushEntitiesUp(level.getBlockState(below), Blocks.FARMLAND.defaultBlockState(), level, below));
 
 		if (crop.canSurvive(level, pos)) {
 			level.setBlockAndUpdate(pos, crop);
