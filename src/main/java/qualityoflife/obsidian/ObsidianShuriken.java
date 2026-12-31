@@ -1,36 +1,61 @@
 package qualityoflife.obsidian;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
-/** A thrown shuriken. One in four shatters on impact, and the others stay where they land until someone picks them up. */
+import qualityoflife.QualityOfLife;
+
+/**
+ * A thrown shuriken. It goes through glass and vines. One in four shatters on impact, and the others stay where they land
+ * until someone picks them up.
+ */
 public class ObsidianShuriken extends AbstractArrow {
+	/** Glass. It breaks these and flies on. */
+	public static final TagKey<Block> BREAKS = TagKey.create(Registries.BLOCK, QualityOfLife.id("shuriken_breaks"));
+	/** Vines. It cuts these off, together with what hangs below. */
+	public static final TagKey<Block> CUTS = TagKey.create(Registries.BLOCK, QualityOfLife.id("shuriken_cuts"));
+
 	/** An arrow at full speed does 6, not counting critical hits, and a shuriken half a heart more: three and a half hearts. */
 	public static final int DAMAGE = 7;
 	/** One in this many shatters. */
 	private static final int SHATTER_CHANCE = 4;
 	/** Blocks per tick of an arrow from a fully drawn bow. */
 	private static final double ARROW_SPEED = 3.0;
+	/** How much of its speed is left after breaking glass. */
+	private static final double SPEED_AFTER_GLASS = 0.75;
+	/** In blocks per tick. If it is slower than this, glass stops it like everything else. One that was just thrown gets through four blocks of it. */
+	private static final double GLASS_BREAKING_SPEED = 0.6;
+	/** In blocks. What hangs even lower falls by itself. */
+	private static final int LONGEST_STRAND = 32;
+	/** Longer than any way that it can fly in a tick, so something else moved it. */
+	private static final double LONGEST_STEP = 8.0;
 	/** Degrees per tick. */
 	private static final float SPIN = 50.0F;
 
@@ -73,7 +98,18 @@ public class ObsidianShuriken extends AbstractArrow {
 
 	@Override
 	public void tick() {
+		Vec3 start = position();
+		boolean flew = !this.spent && !isStuck();
 		super.tick();
+
+		if (flew && level() instanceof ServerLevel level && start.closerThan(position(), LONGEST_STEP)) {
+			// Nothing bumps into vines, so it has to look for them on its way.
+			BlockGetter.traverseBlocks(start, position(), level, (world, pos) -> {
+				cut(world, pos.immutable());
+				return null;
+			}, world -> null);
+		}
+
 		this.oldSpin = this.spin;
 
 		if (!isStuck()) {
@@ -147,8 +183,65 @@ public class ObsidianShuriken extends AbstractArrow {
 
 	@Override
 	protected void onHitBlock(BlockHitResult hit) {
+		if (breaksThrough(hit.getBlockPos())) {
+			return;
+		}
+
 		super.onHitBlock(hit);
 		impact();
+	}
+
+	/** Breaks this block if it is glass, and gets ready to fly on. */
+	private boolean breaksThrough(BlockPos pos) {
+		Vec3 movement = getDeltaMovement();
+
+		if (this.spent || !level().getBlockState(pos).is(BREAKS) || movement.length() < GLASS_BREAKING_SPEED) {
+			return false;
+		}
+
+		if (level() instanceof ServerLevel level) {
+			if (!mayChange(level, pos) || !level.destroyBlock(pos, true, this)) {
+				return false;
+			}
+
+			setDeltaMovement(movement.scale(SPEED_AFTER_GLASS));
+			this.needsSync = true;
+		}
+
+		// Clients don't know yet whether the glass breaks. They wait right in front of it, because inside of it they would think that it is stuck.
+		setPos(position().subtract(movement.normalize().scale(0.05)));
+		return true;
+	}
+
+	/** Cuts off the vine at this place and all that hangs below it. They drop as if someone had used shears. */
+	private void cut(ServerLevel level, BlockPos pos) {
+		if (!isVine(level, pos) || getOwner() != null && getOwner().getBoundingBox().intersects(new AABB(pos))) {
+			// Whoever throws one while climbing should not fall.
+			return;
+		}
+
+		int length = 1;
+
+		while (length < LONGEST_STRAND && isVine(level, pos.below(length))) {
+			length++;
+		}
+
+		// From below, because without the upper ones the lower ones disappear and leave nothing.
+		for (int i = length - 1; i >= 0; i--) {
+			BlockPos part = pos.below(i);
+			Block.dropResources(level.getBlockState(part), level, part, null, this, new ItemStack(Items.SHEARS));
+			level.destroyBlock(part, false, this);
+		}
+	}
+
+	/** One that it may cut. */
+	private boolean isVine(ServerLevel level, BlockPos pos) {
+		return level.getBlockState(pos).is(CUTS) && mayChange(level, pos);
+	}
+
+	/** Without the thrower, who may have left the server, nobody knows what it may break. */
+	private boolean mayChange(ServerLevel level, BlockPos pos) {
+		return (this.owner == null || getOwner() != null) && mayInteract(level, pos) && mayBreak(level, pos);
 	}
 
 	/** Shatters or not, once per throw. */

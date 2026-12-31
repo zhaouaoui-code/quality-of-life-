@@ -309,6 +309,9 @@ public class PlaythroughTest implements FabricClientGameTest {
 		step("throwing with a shield in the other hand", this::throwBesideShield);
 		step("creative shuriken", this::creativeShuriken);
 		step("shuriken nobody picks up", this::leaveShuriken);
+		step("throwing a shuriken through a window", this::throwThroughWindow);
+		step("shuriken and glass in slow motion", this::filmShurikenAndGlass);
+		step("cutting vines off a tree", this::cutVines);
 		step("filling a pouch", this::fillPouch);
 		step("throwing from a pouch", this::throwFromPouch);
 		step("pouch on an enchanting table", this::enchantPouch);
@@ -1810,6 +1813,97 @@ public class PlaythroughTest implements FabricClientGameTest {
 
 		check(broken, "None of 30 broke");
 		check(onServer(level -> all(level, ItemEntity.class).isEmpty()), "It should leave nothing");
+	}
+
+	private int countBlocks(Block block) {
+		return onServer(level -> (int) BlockPos.betweenClosedStream(-15, FLOOR, -15, 15, FLOOR + 14, 15).filter(pos -> level.getBlockState(pos).is(block)).count());
+	}
+
+	/** What the player sees should be where it really is. */
+	private void checkShurikenOnClient() {
+		context.waitTicks(3);
+		List<Vec3> real = onServer(level -> shuriken(level).stream().map(Entity::position).toList());
+		List<Vec3> seen = context.computeOnClient(client -> client.level.getEntitiesOfClass(ObsidianShuriken.class, new AABB(-20.0, FLOOR - 5, -20.0, 20.0, FLOOR + 20, 20.0)).stream().map(Entity::position).toList());
+		check(real.size() == seen.size() && real.stream().allMatch(spot -> seen.stream().anyMatch(other -> other.distanceTo(spot) < 0.3)), "They are at " + real + ", and the player sees them at " + seen);
+	}
+
+	/** At somebody behind it. */
+	private void throwThroughWindow() {
+		arena(Blocks.GRASS_BLOCK);
+		command("fill -4 " + FLOOR + " 6 4 " + (FLOOR + 4) + " 6 oak_planks");
+		command("fill -1 " + (FLOOR + 1) + " 6 1 " + (FLOOR + 2) + " 6 glass_pane[east=true,west=true]");
+		server(level -> {
+			IronGolem golem = spawn(level, EntityTypes.IRON_GOLEM, new Vec3(0.5, FLOOR, 9.5), 180.0F);
+			golem.setNoAi(true);
+		});
+		placePlayer(0.5, 0.0, 0.0F, -2.0F);
+		hold(new ItemStack(Obsidian.SHURIKEN, 3));
+		context.waitTicks(10);
+		context.getInput().pressKey(options -> options.keyUse);
+		film("shuriken-through-a-window", 40, 1);
+		check(countBlocks(Blocks.GLASS_PANE) == 5, countBlocks(Blocks.GLASS_PANE) + " of 6 panes are left");
+		float lost = onServer(level -> all(level, IronGolem.class).getFirst().getMaxHealth() - all(level, IronGolem.class).getFirst().getHealth());
+		check(lost == ObsidianShuriken.DAMAGE, "Behind the window it did " + lost + " damage");
+		checkShurikenOnClient();
+	}
+
+	/** Three blocks of glass one after another. */
+	private void filmShurikenAndGlass() {
+		arena(Blocks.GRASS_BLOCK);
+		command("fill -5 " + FLOOR + " 2 -5 " + (FLOOR + 4) + " 6 spruce_planks");
+
+		for (int x : new int[] {-2, 0, 2}) {
+			command("fill " + x + " " + FLOOR + " 2 " + x + " " + (FLOOR + 2) + " 5 " + (x == 0 ? "light_blue_stained_glass" : "glass"));
+		}
+
+		placePlayer(0.5, -1.0, 0.0F, 5.0F);
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		server(level -> {
+			ObsidianShuriken shuriken = new ObsidianShuriken(level, player(), new ItemStack(Obsidian.SHURIKEN), null);
+			shuriken.setPos(5.5, FLOOR + 1.8, 2.5);
+			shuriken.shoot(-1.0, 0.12, 0.0, ObsidianShurikenItem.SPEED, 0.0F);
+			level.addFreshEntity(shuriken);
+		});
+		film("shuriken-breaks-glass-slowly", 24, 5);
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		int left = onServer(level -> (int) BlockPos.betweenClosedStream(-15, FLOOR, -15, 15, FLOOR + 14, 15).filter(pos -> level.getBlockState(pos).is(ObsidianShuriken.BREAKS)).count());
+		check(left == 33, left + " of 36 blocks of glass are left");
+		checkShurikenOnClient();
+	}
+
+	private void cutVines() {
+		arena(Blocks.GRASS_BLOCK);
+		command("fill -3 " + (FLOOR + 6) + " 5 3 " + (FLOOR + 8) + " 11 jungle_leaves[persistent=true]");
+		command("fill 0 " + FLOOR + " 8 0 " + (FLOOR + 7) + " 8 jungle_log");
+		command("fill 0 " + FLOOR + " 7 0 " + (FLOOR + 5) + " 7 vine[south=true]");
+		command("fill -1 " + FLOOR + " 8 -1 " + (FLOOR + 5) + " 8 vine[east=true]");
+
+		// These hang from the edge of the leaves.
+		for (int y = FLOOR + 7; y >= FLOOR + 2; y--) {
+			command("setblock 2 " + y + " 4 vine[south=true]");
+			command("setblock -2 " + y + " 4 vine[south=true]");
+		}
+
+		int before = countBlocks(Blocks.VINE);
+		check(before == 24, "There are only " + before + " vines");
+		int logs = countBlocks(Blocks.JUNGLE_LOG);
+		placePlayer(0.5, 0.0, 0.0F, -20.0F);
+		hold(new ItemStack(Obsidian.SHURIKEN, 3));
+		context.waitTicks(10);
+		context.getInput().pressKey(options -> options.keyUse);
+		film("shuriken-cuts-vines", 40, 1);
+		int left = countBlocks(Blocks.VINE);
+		int items = onServer(level -> all(level, ItemEntity.class).stream().map(ItemEntity::getItem).filter(stack -> stack.is(Items.VINE)).mapToInt(ItemStack::getCount).sum());
+		check(left < 22 && left >= 19 && items == before - left && countBlocks(Blocks.JUNGLE_LOG) == logs, left + " vines are left, and " + items + " dropped");
+		checkShurikenOnClient();
+		// And one that hangs, after the cooldown.
+		context.waitTicks(20);
+		context.getInput().lookAt(-24.0F, -36.0F);
+		context.waitTicks(5);
+		context.getInput().pressKey(options -> options.keyUse);
+		film("shuriken-cuts-hanging-vines", 40, 1);
+		check(countBlocks(Blocks.VINE) < left, "It did not cut the hanging ones");
+		photograph("shuriken-vines-afterwards");
 	}
 
 	private float healthLostTo(Consumer<ServerLevel> attack) {

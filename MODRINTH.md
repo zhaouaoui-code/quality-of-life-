@@ -11,8 +11,8 @@
 | Categories | Equipment, Mobs, Adventure |
 | License | MIT |
 | Icon | `src/main/resources/assets/quality_of_life/icon.png` |
-| Version | 1.9.1, release |
-| File | `build/libs/armors-mushrooms-and-conveniences-1.9.1.jar` (not the `-sources` jar) |
+| Version | 1.10.0, release |
+| File | `build/libs/armors-mushrooms-and-conveniences-1.10.0.jar` (not the `-sources` jar) |
 | Dependencies | Fabric API (required) |
 
 ## Description
@@ -117,6 +117,7 @@ Cave spiders don't poison you any more. Their bite just hurts a little more.
 - **Obsidian Chipper** (an iron ingot over a blaze rod): right-click obsidian to chip it away. Each block gives 9 to 12 chips.
 - **Obsidian Shuriken** (3 chips in any order): throw it every 1.5 seconds for 7 damage, half a heart more than an arrow's usual 6. It flies about half as far as an arrow, spins, sticks where it lands
   and stays there until you pick it up, but 1 in 4 breaks on impact. If everyone goes far away or leaves the server, it is gone.
+- Shuriken **break glass** and fly on, so you can hit someone behind a window. They also **cut vines** off trees, with everything that hangs below, and the vines drop for you to pick up.
 - **Shuriken Pouch** (an empty bundle with an iron ingot on each of its four sides): holds 16 shuriken and throws them. Enchant it with
   **Power, Punch and Flame** at a table or an anvil, and the shuriken thrown from it hit harder, push and burn.
 
@@ -222,6 +223,11 @@ every armor trim works on it. Chainmail
 and leather cannot take alloys.
 
 Requires Fabric API. In multiplayer, the server and every player need the mod.
+
+## Changelog for 1.10.0
+
+- New: shuriken break glass and fly on, a little slower each time. They get through up to 4 blocks of glass in a row.
+- New: shuriken cut vines off trees, together with everything that hangs below. The vines drop, as if you had used shears.
 
 ## Changelog for 1.9.1
 

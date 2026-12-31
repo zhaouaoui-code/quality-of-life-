@@ -272,6 +272,10 @@ Cave spiders no longer poison you. Their bite hurts a little more instead: 3 dam
 - **Obsidian Shuriken:** 3 chips in any order. It deals 7 damage (3½ hearts), half a heart more than an arrow's usual 6, and can
   be thrown every 1.5 seconds, a little slower than a bow shoots. It flies about half as far as an arrow from a fully drawn bow. It sticks where it lands, but 1 in 4 breaks on impact.
   The others stay there until someone picks them up. They are only gone once everybody is so far away, or has left the server, that the game unloads the place.
+  - It breaks glass blocks and panes and flies on, a quarter slower each time. That gets it through up to 4 blocks of glass in a row, and it still does its full damage behind them.
+  - It cuts off vines, together with everything that hangs below, and they drop like with shears. This also works on weeping vines and cave vines, but not on those that you are climbing.
+  - It does neither in adventure mode, or while the game rule `projectiles_can_break_blocks` is off. Data packs can change the blocks with the tags
+    `quality_of_life:shuriken_breaks` and `quality_of_life:shuriken_cuts`.
 - **Shuriken Pouch:** an empty bundle with an iron ingot on each of its four sides. It holds 16 shuriken, filled and emptied like a bundle,
   and throws them on right-click. **Power, Punch and Flame** from an enchanting table or a book work on the shuriken thrown
   from it, by the same amounts as on a bow.
