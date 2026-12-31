@@ -446,7 +446,7 @@ public class ShroomlordPlaythroughTest extends Playthrough {
 		Mob victim = onServer(level -> dummy(level, EntityTypes.VILLAGER, 5.5, 6.0, 90.0F));
 		fly(0.5, FLOOR + 1.6, -4.5, 5.0F);
 		context.waitTicks(10);
-		server(level -> lord.setHealth(50.0F));
+		server(level -> lord.setHealth(Shroomlord.BURST_HEALTH * (float) Shroomlord.HEALTH));
 		filmWithoutHud("shroom-lord-green-spores", 72, 1);
 		check(onServer(level -> victim.hasEffect(MobEffects.NAUSEA) && lost(victim) >= Shroomlord.LEAST_BURST_DAMAGE), "The villager is not dizzy, or not hurt");
 	}
@@ -455,7 +455,7 @@ public class ShroomlordPlaythroughTest extends Playthrough {
 		arena();
 		Shroomlord lord = onServer(level -> statue(level, 0.5, 6.0, 180.0F));
 		stand(0.5, 0.0, -10.0F);
-		server(level -> lord.setHealth(50.0F));
+		server(level -> lord.setHealth(Shroomlord.BURST_HEALTH * (float) Shroomlord.HEALTH));
 		film("shroom-lord-green-spores-through-your-eyes", 112, 1);
 		check(onServer(level -> player().hasEffect(MobEffects.NAUSEA) && lost(player()) >= Shroomlord.LEAST_BURST_DAMAGE && lost(player()) <= Shroomlord.MOST_BURST_DAMAGE), "The player is not dizzy, or lost " + onServer(level -> lost(player())));
 		photographWithHud("shroom-lord-you-are-dizzy");
@@ -851,7 +851,7 @@ public class ShroomlordPlaythroughTest extends Playthrough {
 	private void comeBack() {
 		waitUntil(level -> all(level, Shroomlord.class).stream().anyMatch(lord -> lord.getBossBar().getPlayers().contains(player())), 200, "There is no shroomlord with a bar for the player");
 		Shroomlord lord = onServer(level -> all(level, Shroomlord.class).getFirst());
-		check(onServer(level -> lord.getHealth() == 70.0F && Math.abs(lord.getBossBar().getProgress() - 0.35F) < 0.001F),
+		check(onServer(level -> lord.getHealth() == 70.0F && Math.abs(lord.getBossBar().getProgress() - 70.0F / (float) Shroomlord.HEALTH) < 0.001F),
 				"He came back as " + onServer(level -> lord.getAct() + " with " + lord.getHealth()));
 		fly(0.5, FLOOR + 1.0, -2.0, 0.0F);
 		context.waitTicks(40);

@@ -101,6 +101,11 @@ public class ShroomlordTest {
 		return player;
 	}
 
+	/** What he has when so much of his health is left. */
+	private static float health(float share) {
+		return (float) Shroomlord.HEALTH * share;
+	}
+
 	private static float lost(LivingEntity entity) {
 		return entity.getMaxHealth() - entity.getHealth();
 	}
@@ -156,7 +161,7 @@ public class ShroomlordTest {
 	public void heIsABoss(GameTestHelper helper) {
 		floor(helper, Blocks.STONE);
 		Shroomlord lord = statue(helper, MIDDLE);
-		helper.assertTrue(lord.getMaxHealth() == 200.0F && lord.getHealth() == 200.0F, "Health: " + lord.getHealth() + " of " + lord.getMaxHealth());
+		helper.assertTrue(lord.getMaxHealth() == 180.0F && lord.getHealth() == 180.0F, "Health: " + lord.getHealth() + " of " + lord.getMaxHealth());
 		helper.assertTrue(lord.getAttributeValue(Attributes.ARMOR) == 4.0 && lord.getAttributeValue(Attributes.ATTACK_DAMAGE) == Shroomlord.DAMAGE
 				&& lord.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE) == 1.0, "Wrong attributes");
 		TagKey<EntityType<?>> bosses = TagKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath("c", "bosses"));
@@ -240,15 +245,15 @@ public class ShroomlordTest {
 		ServerPlayer player = player(helper, new Vec3(1.0, 2.0, 1.0));
 		Shroomlord lord = statue(helper, MIDDLE);
 		lord.startSeenByPlayer(player);
-		lord.setHealth(60.0F);
+		lord.setHealth(health(0.5F));
 		lord.tick();
-		helper.assertTrue(lord.getBossBar().getPlayers().contains(player) && lord.getBossBar().getProgress() == 0.3F, "The bar shows " + lord.getBossBar().getProgress());
+		helper.assertTrue(lord.getBossBar().getPlayers().contains(player) && lord.getBossBar().getProgress() == 0.5F, "The bar shows " + lord.getBossBar().getProgress());
 		lord.setCustomName(Component.literal("Ben"));
 		lord.stopSeenByPlayer(player);
 		helper.assertTrue(!lord.getBossBar().getPlayers().contains(player), "The bar stays");
 		Shroomlord loaded = reload(helper, lord);
 		loaded.tick();
-		helper.assertTrue(loaded.getHealth() == 60.0F && loaded.getBossBar().getProgress() == 0.3F
+		helper.assertTrue(loaded.getHealth() == health(0.5F) && loaded.getBossBar().getProgress() == 0.5F
 				&& loaded.getBossBar().getName().getString().equals("Ben") && loaded.getAct() == Act.NONE, "He came back wrong: " + loaded.getBossBar().getName().getString());
 		// In the middle of growing out of the ground.
 		Shroomlord young = statue(helper, MIDDLE);
@@ -534,7 +539,7 @@ public class ShroomlordTest {
 					helper.assertTrue(lord.getAct() == Act.NONE, "He still does " + lord.getAct());
 					spores.clear();
 					kinds.clear();
-					lord.setHealth(99.0F);
+					lord.setHealth(health(0.5F) - 1.0F);
 					lord.charge(MushroomType.BROWN);
 				}).thenIdle(25).thenExecute(() -> helper.assertTrue(spores.size() == 5 && kinds.equals(Set.of(MushroomType.BROWN)), "Angry he shot " + spores.size() + " of " + kinds))
 				.thenSucceed();
@@ -569,10 +574,10 @@ public class ShroomlordTest {
 		Mob further = dummy(helper, EntityTypes.VILLAGER, new Vec3(3.0, 2.0, 7.3));
 		Mob behind = dummy(helper, EntityTypes.VILLAGER, new Vec3(7.5, 2.0, 2.0));
 		Mob friend = dummy(helper, EntityTypes.HUSK, new Vec3(4.0, 2.0, 5.0));
-		lord.setHealth(51.0F);
+		lord.setHealth(health(Shroomlord.BURST_HEALTH) + 1.0F);
 		helper.startSequence().thenIdle(5).thenExecute(() -> {
 			helper.assertTrue(lord.getAct() == Act.NONE, "He can't wait");
-			lord.setHealth(50.0F);
+			lord.setHealth(health(Shroomlord.BURST_HEALTH));
 		}).thenIdle(10).thenExecute(() -> helper.assertTrue(lord.getAct() == Act.BURSTING && !close.hasEffect(MobEffects.NAUSEA), "He does " + lord.getAct()))
 				// He takes his time.
 				.thenIdle(Shroomlord.BURST_TICK - 14).thenExecute(() -> helper.assertTrue(lord.getAct() == Act.BURSTING && !close.hasEffect(MobEffects.NAUSEA), "Too early, he does " + lord.getAct()))
@@ -593,7 +598,7 @@ public class ShroomlordTest {
 					Shroomlord loaded = reload(helper, lord);
 					loaded.tick();
 					loaded.tick();
-					helper.assertTrue(loaded.getHealth() == 50.0F && loaded.getAct() == Act.NONE, "It happens again after loading");
+					helper.assertTrue(loaded.getHealth() == health(Shroomlord.BURST_HEALTH) && loaded.getAct() == Act.NONE, "It happens again after loading");
 				}).thenSucceed();
 	}
 

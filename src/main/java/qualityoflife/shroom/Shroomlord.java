@@ -83,7 +83,7 @@ public class Shroomlord extends Monster {
 	/** What he can't be kept from by. He tears it down without leaving anything behind. */
 	public static final TagKey<Block> BREAKS = TagKey.create(Registries.BLOCK, QualityOfLife.id("shroomlord_breaks"));
 
-	public static final double HEALTH = 200.0;
+	public static final double HEALTH = 180.0;
 	/** Like those of an iron golem, his fists do not always hit equally hard, but never harder than the 8 of a wither's skull. He has to be beatable in iron armor. */
 	public static final double DAMAGE = 7.0;
 	/** So much more or less it can be. */
@@ -102,9 +102,9 @@ public class Shroomlord extends Monster {
 	private static final double FIST_MARGIN = 0.4;
 
 	/** In ticks, from the start of an attack to the next one of its kind. */
-	public static final int SPORE_PAUSE = 100;
-	public static final int ANGRY_SPORE_PAUSE = 75;
-	public static final int SMASH_PAUSE = 50;
+	public static final int SPORE_PAUSE = 120;
+	public static final int ANGRY_SPORE_PAUSE = 90;
+	public static final int SMASH_PAUSE = 60;
 	/** How many spores he shoots at once. */
 	public static final int SPORES = 3;
 	public static final int ANGRY_SPORES = 5;
@@ -134,10 +134,10 @@ public class Shroomlord extends Monster {
 	/** As long as he can't see them from there either, it's only worth it from further away than this. */
 	private static final double WORTH_DIGGING = 9.0;
 
-	/** In ticks: no mushlings come in the first seconds of a fight, and then about every 25 to 30 seconds, but only if there is room. */
+	/** In ticks: no mushlings come in the first seconds of a fight, and then about every 30 to 35 seconds, but only if there is room. */
 	public static final int FIRST_CALL = 240;
-	public static final int MIN_CALL_PAUSE = 500;
-	public static final int MAX_CALL_PAUSE = 600;
+	public static final int MIN_CALL_PAUSE = 600;
+	public static final int MAX_CALL_PAUSE = 700;
 	private static final int NO_ROOM_PAUSE = 60;
 	/** Ticks after which his arms are up, and they begin to grow. */
 	public static final int CALL_TICK = 12;

@@ -11,8 +11,8 @@
 | Categories | Equipment, Mobs, Adventure |
 | License | MIT |
 | Icon | `src/main/resources/assets/quality_of_life/icon.png` |
-| Version | 1.9.0, release |
-| File | `build/libs/armors-mushrooms-and-conveniences-1.9.0.jar` (not the `-sources` jar) |
+| Version | 1.9.1, release |
+| File | `build/libs/armors-mushrooms-and-conveniences-1.9.1.jar` (not the `-sources` jar) |
 | Dependencies | Fabric API (required) |
 
 ## Description
@@ -42,7 +42,7 @@ Craft the spores into balls and throw them:
 
 Almost every newly explored mushroom island hides a **mushroom hut**, a house in a giant red mushroom with a few chests to loot. In the middle
 stands a **Spore Heart** between mushroom stems. Put a mushroom cap on top of it, and the **Shroomlord** climbs out of the ground: a boss
-halfway between an iron golem and a wither, beatable in iron armor.
+between an iron golem and a wither, beatable in iron armor.
 
 - He shoots spores that poison you, burn you, teleport you away or lock you in between mushroom stems.
 - He smashes the ground, digs his way to whoever hides, and calls 3 or 4 angry mushlings to help him.
@@ -222,6 +222,10 @@ every armor trim works on it. Chainmail
 and leather cannot take alloys.
 
 Requires Fabric API. In multiplayer, the server and every player need the mod.
+
+## Changelog for 1.9.1
+
+- The Shroomlord is a little easier: he has 180 health instead of 200, and attacks and calls mushlings a little less often.
 
 ## Changelog for 1.9.0
 
