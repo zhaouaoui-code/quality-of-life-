@@ -268,11 +268,20 @@ public class PickUpTest {
 
 		Villager after = release(helper, player.getMainHandItem());
 		helper.assertFalse(after.isTrading(), "It is still trading");
-		helper.assertTrue(after.getOffers().stream().allMatch(offer -> offer.getSpecialPriceDiff() == 0), "The prices of the customer stayed: " + prices(after) + ", they were " + open + ", and in the world they are " + prices(other));
 		helper.assertTrue(after.getPlayerReputation(customer) == reputation, "It forgot what it thinks of the customer");
-		customer.interactOn(after, InteractionHand.MAIN_HAND, Vec3.ZERO);
-		helper.assertTrue(customer.containerMenu instanceof MerchantMenu, "The customer can't trade again");
-		customer.closeContainer();
+		// The game keeps the prices of the last customer for a while. They have to stay the same as those of a villager that never was in a bucket.
+		helper.assertTrue(open.stream().allMatch(price -> price < 0) && prices(after).equals(open), "The prices changed from " + open + " to " + prices(after));
+
+		for (ServerPlayer buyer : List.of(customer, customer, player, customer)) {
+			buyer.interactOn(other, InteractionHand.MAIN_HAND, Vec3.ZERO);
+			List<Integer> usual = prices(other);
+			buyer.closeContainer();
+			buyer.interactOn(after, InteractionHand.MAIN_HAND, Vec3.ZERO);
+			helper.assertTrue(buyer.containerMenu instanceof MerchantMenu && after.getTradingPlayer() == buyer, "Nobody can trade with it any more");
+			helper.assertTrue(prices(after).equals(usual), "The prices are " + prices(after) + " instead of " + usual);
+			buyer.closeContainer();
+		}
+
 		helper.succeed();
 	}
 
@@ -280,18 +289,18 @@ public class PickUpTest {
 		return villager.getOffers().stream().map(MerchantOffer::getSpecialPriceDiff).toList();
 	}
 
-	/** Between the last trade and the next level there are two seconds. */
+	/** Between the last trade and the next level there is a moment in which it can be picked up. */
 	@GameTest(maxTicks = 200)
-	public void levelsUpAfterThePause(GameTestHelper helper) {
+	public void levelsUpExactlyOnce(GameTestHelper helper) {
 		pen(helper);
 		Villager villager = employ(helper.spawn(EntityTypes.VILLAGER, CENTER), VillagerProfession.CLERIC);
 		int offers = villager.getOffers().size();
 		villager.setVillagerXp(10);
 		Villager after = release(helper, fill(helper, villager));
-		helper.assertTrue(after.getVillagerData().level() == 1 && after.getOffers().size() == offers,
-				"Too early: level " + after.getVillagerData().level() + " with " + after.getOffers().size() + " trades instead of " + offers);
 		helper.runAfterDelay(80, () -> {
-			helper.assertTrue(after.getVillagerData().level() == 2 && after.getOffers().size() > offers, "It never got to the next level");
+			helper.assertTrue(after.getVillagerData().level() == 2 && after.getOffers().size() == offers + 2,
+					"It has level " + after.getVillagerData().level() + " and " + after.getOffers().size() + " trades, and it had " + offers);
+			helper.assertTrue(prices(after).stream().allMatch(price -> price == 0), "It has strange prices");
 			helper.assertTrue(after.getVillagerXp() == 10 && helper.getEntities(EntityTypes.EXPERIENCE_ORB).isEmpty(), "It got experience for nothing");
 			helper.succeed();
 		});

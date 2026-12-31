@@ -358,8 +358,8 @@ public class VillagerBucketItem extends Item {
 	}
 
 	/**
-	 * After a trade it takes two seconds until a villager gets to its next level. The game forgets about that when it saves the
-	 * villager, so this makes it think of it again, with a trade that gives nothing.
+	 * After a trade it takes a moment until a villager gets to its next level. If it was picked up in that moment, this makes it think
+	 * of it again, with a trade that gives nothing.
 	 */
 	private static void continueLevelUp(ServerLevel level, Villager villager) {
 		int now = villager.getVillagerData().level();

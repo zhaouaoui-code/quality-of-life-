@@ -30,7 +30,6 @@ Break a mushroom or nether fungus and 1 in 10 times it jumps up as a **mushling*
 that runs away from you. They drop spores, and sometimes a
 **mushroom cap** you can wear.
 Now and then they also leave a piece of **mushroom tissue**, which repairs the Spore Chestplate in an anvil.
-A Spore Chestplate never disappears: when it is worn out it looks broken and does nothing, until you repair it with tissue.
 
 Craft the spores into balls and throw them:
 
@@ -50,7 +49,8 @@ halfway between an iron golem and a wither, beatable in iron armor.
 - When a quarter of his health is left, green spores burst out of him and make everyone around him dizzy.
 
 He drops the **Spore Chestplate**. It is as durable as netherite and protects a little better than iron. When you are down to 2 hearts, it gives
-you a random good effect for a few seconds, and at 1 heart another one. It can't be enchanted, and **mushroom tissue** repairs it.
+you a random good effect for a few seconds, and at 1 heart another one. It can't be enchanted, and **mushroom tissue** repairs it. It never
+disappears: when it is worn out it looks broken and does nothing, until you repair it.
 
 With cheats on, `/teleport mushroom_hut` brings you to the nearest hut.
 
@@ -210,10 +210,11 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 ## Changelog for 1.8.0
 
 - New: mushroom huts. There is one on every mushroom island that you haven't explored yet, with chests full of spores, spore balls and some everyday loot.
-- New: the Shroomlord, a boss who sleeps in the Spore Heart of the hut. Put a mushroom cap on top of the heart to awaken him. He has 200 health, exactly between an iron golem and a wither, and can be beaten in iron armor.
+- New: the Shroomlord, a boss who sleeps in the Spore Heart of the hut. Put a mushroom cap on top of the heart to awaken him. He has 200 health, exactly between an iron golem and a wither, and can be beaten in iron armor. He calls angry mushlings, and green spores burst out of him when he is nearly beaten.
 - New: the Spore Chestplate, which the Shroomlord always drops. It is as durable as netherite, protects a little better than iron, and helps you with a random good effect when you are almost dead. It can't be enchanted.
 - New: mushroom tissue, a rare drop of mushlings. It repairs the Spore Chestplate in an anvil.
 - New: `/teleport mushroom_hut` and `/tp mushroom_hut` bring you to the nearest mushroom hut. You need cheats for that.
+- Thor's Hammer never disappears any more. When it is worn out it cracks and does nothing until you repair it in an anvil. The Spore Chestplate does the same.
 
 ## Changelog for 1.7.2
 
