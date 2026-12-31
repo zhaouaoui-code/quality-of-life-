@@ -89,7 +89,7 @@ and run away from players.
 
 ### Spore balls
 
-Craft spores with one other item, then throw the ball.
+Craft spores with one other item, then throw the ball. One spore of each kind also goes into a [Shuriken Pouch](#obsidian-chipper-and-shuriken).
 
 | Ball | Craft with | Where it lands |
 | --- | --- | --- |
@@ -159,9 +159,9 @@ and run away when they are hurt. Their eyes shine in the dark, and each gives of
 - On top of mountains, from a height of 100 up, coal gremlins and very few emerald ones (1 of 100) walk around, and on mesas only
   gold ones, by day and by night.
 - Sculk sensors don't hear them unless one steps right onto a sensor, and the warden leaves them alone.
-- Up to 8 live in the dark around you, plus 4 at a geode, 10 on top of mountains and 2 on mesas. Those you keep don't count. A new one
+- Up to 8 live in the dark around you, plus 4 at a geode, 10 on top of mountains and 3 on mesas. Those you keep don't count. A new one
   may appear every 10 seconds, on natural ground or the floors of those structures. On top of mountains up to 3 come at a time, and on
-  mesas it takes about 2 minutes.
+  mesas it takes about a minute.
 - Data packs can change the ground with the block tags `quality_of_life:cave_gremlins_spawn_on`, `structure_gremlins_spawn_on`,
   `surface_gremlins_spawn_on`, `amethyst_gremlins_spawn_on` and `nether_gremlins_spawn_on`, and the places that they love with the
   structure tags `gremlins_love/ancient_cities`, `trial_chambers`, `mineshafts`, `fortresses` and `bastions` and the biome tags `gremlins_love/mesas` and `mountains`.
@@ -218,9 +218,10 @@ Cave spiders no longer poison you. Their bite hurts a little more instead: 3 dam
 - **Obsidian Chipper:** an iron ingot over a blaze rod. Hold right-click on obsidian to chip it away; each block gives
   9 to 12 chips and gets visibly smaller. It lasts 250 chips.
 - **Obsidian Shuriken:** 3 chips in any order. It deals 7 damage (3½ hearts), half a heart more than an arrow's usual 6, and can
-  be thrown once a second, about as fast as a bow shoots. It sticks where it lands, but 1 in 4 breaks on impact.
+  be thrown every 1.5 seconds, a little slower than a bow shoots. It sticks where it lands, but 1 in 4 breaks on impact.
   The others stay there until someone picks them up. They are only gone once everybody is so far away, or has left the server, that the game unloads the place.
-- **Shuriken Pouch:** a bundle with an iron ingot on each of its four sides. It holds 16 shuriken, filled and emptied like a bundle,
+- **Shuriken Pouch:** an empty bundle, 4 iron ingots and 1 spore of each of the four kinds (red, brown, crimson and warped), in any order.
+  It holds 16 shuriken, filled and emptied like a bundle,
   and throws them on right-click. **Power, Punch and Flame** from an enchanting table or a book work on the shuriken thrown
   from it, by the same amounts as on a bow.
 
@@ -273,7 +274,7 @@ An iron block, a netherite ingot and an iron block in the top row, a wind charge
 
 - **Hits as hard as a trident**, and does the same 8 damage when thrown. It lasts 1000 uses, and blocks of iron repair it in an anvil.
 - **Right-click throws it**, head first and with a little wobble. After the first mob it flies on to others by itself, up to 3 altogether, and then back to your hand,
-  through walls if it has to. It only seeks monsters within 10 blocks that it can see, whoever attacks you, and more of the kind of mob that you threw
+  through walls if it has to. When it is back it rests for a second before you can use it again. It only seeks monsters within 10 blocks that it can see, whoever attacks you, and more of the kind of mob that you threw
   it at. It leaves villagers, pets and mobs with a name or a lead alone, unless they attack you or you throw it right at them.
 - **You can't lose it.** If you die it lies where you died, if you leave or change the dimension it is back in your inventory, and if there is no room it falls at your feet.
 - **Sneak and right-click puts it down**, and right-click picks it up again. Neither explosions nor the ender dragon destroy it, and as an item it withstands fire and lightning.

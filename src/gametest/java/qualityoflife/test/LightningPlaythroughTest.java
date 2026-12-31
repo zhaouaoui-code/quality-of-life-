@@ -1292,14 +1292,19 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		server(level -> player().setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.TORCH, 8)));
 		context.getInput().lookAt(0.0F, 35.0F);
 		context.waitTicks(3);
-		context.getInput().holdKeyFor(options -> options.keyUse, 60);
+		context.getInput().holdKeyFor(options -> options.keyUse, 50);
 		waitUntil(level -> holdsHammer(), 100, "It did not come back");
+		context.waitTicks(2);
+		check(context.computeOnClient(client -> client.player.getCooldowns().isOnCooldown(client.player.getMainHandItem())), "It does not rest when it is back");
+		photographWithHud("hammer-rests");
 		int torches = onServer(level -> player().getOffhandItem().getCount());
 		check(torches == 8, "It put down " + (8 - torches) + " torches");
 		check(onServer(level -> player().getInventory().countItem(Lightning.THORS_HAMMER.asItem())) == 1, "There are several hammers now");
 		int wear = onServer(level -> player().getMainHandItem().getDamageValue());
 		System.out.println("PLAYTHROUGH measured: thrown " + wear + " times altogether");
-		check(wear >= 4 && wear <= 6, "It was thrown " + wear + " times");
+		// Two times alone, and two times while the button was held.
+		check(wear == 4, "It was thrown " + wear + " times");
+		context.waitTicks(20);
 	}
 
 	/** With real lightning, a rod beside it, and real clicks. */

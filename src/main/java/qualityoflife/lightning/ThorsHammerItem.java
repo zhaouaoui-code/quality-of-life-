@@ -33,8 +33,8 @@ public class ThorsHammerItem extends BlockItem {
 	public static final int MOST_SLAMS = SLAMS_PER_STRIKE;
 
 	private static final float THROW_SPEED = 2.5F;
-	/** About as long as between two blows with it. */
-	private static final int THROW_COOLDOWN = 20;
+	/** About as long as between two blows with it. It rests this long after it was thrown, and again when it is back in the hand. */
+	static final int THROW_COOLDOWN = 20;
 	/** Someone who holds the button a little too long should not throw it right after picking it up, or pick it up after putting it down. */
 	static final int HANDLING_COOLDOWN = 10;
 

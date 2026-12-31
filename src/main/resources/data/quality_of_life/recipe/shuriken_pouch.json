@@ -1,20 +1,22 @@
 {
-  "type": "minecraft:crafting_shaped",
+  "type": "minecraft:crafting_shapeless",
   "category": "equipment",
-  "key": {
-    "B": {
+  "ingredients": [
+    "quality_of_life:red_spores",
+    "minecraft:iron_ingot",
+    "quality_of_life:brown_spores",
+    "minecraft:iron_ingot",
+    {
       "fabric:type": "fabric:components",
       "base": "#minecraft:bundles",
       "components": {
         "minecraft:bundle_contents": []
       }
     },
-    "I": "minecraft:iron_ingot"
-  },
-  "pattern": [
-    " I ",
-    "IBI",
-    " I "
+    "minecraft:iron_ingot",
+    "quality_of_life:crimson_spores",
+    "minecraft:iron_ingot",
+    "quality_of_life:warped_spores"
   ],
   "result": {
     "id": "quality_of_life:shuriken_pouch"

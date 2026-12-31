@@ -1759,10 +1759,10 @@ public class PlaythroughTest implements FabricClientGameTest {
 		film("throwing-from-front", 8, 6);
 		context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
 
-		// Holding the button throws one every second.
+		// Holding the button throws one every one and a half seconds.
 		hold(new ItemStack(Obsidian.SHURIKEN, 3));
-		context.waitTicks(25);
-		context.getInput().holdKeyFor(options -> options.keyUse, 30);
+		context.waitTicks(35);
+		context.getInput().holdKeyFor(options -> options.keyUse, 45);
 		check(treatsLeft() == 1, "Threw the wrong number: " + treatsLeft() + " left");
 	}
 
@@ -1849,7 +1849,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 		hold(new ItemStack(Obsidian.SHURIKEN, 3));
 		context.waitTicks(10);
 		context.getInput().holdKey(options -> options.keyUse);
-		film("shuriken-hits", 75, 1);
+		film("shuriken-hits", 90, 1);
 		context.getInput().releaseKey(options -> options.keyUse);
 		check(onServer(level -> all(level, Zombie.class).stream().noneMatch(Zombie::isAlive)), "The zombie survived");
 	}
@@ -1912,7 +1912,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 		context.waitTicks(10);
 		context.getInput().holdKey(options -> options.keyUse);
 
-		for (int i = 0; i < 30; i++) {
+		for (int i = 0; i < 45; i++) {
 			context.waitTick();
 			check(!onServer(level -> player().isUsingItem()), "The shield went up after " + i + " ticks");
 		}
@@ -1920,6 +1920,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 		context.getInput().releaseKey(options -> options.keyUse);
 		server(level -> player().setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY));
 		check(inPouch() == 14, inPouch() + " left in the pouch");
+		context.waitTicks(20);
 	}
 
 	private void creativeShuriken() {
@@ -2113,7 +2114,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 		hold(pouch(16));
 		context.waitTicks(10);
 		context.getInput().holdKey(options -> options.keyUse);
-		film("pouch-throwing", 55, 1);
+		film("pouch-throwing", 75, 1);
 		context.getInput().releaseKey(options -> options.keyUse);
 		context.waitTicks(10);
 		check(inPouch() == 13, inPouch() + " left in the pouch");
@@ -2132,10 +2133,10 @@ public class PlaythroughTest implements FabricClientGameTest {
 		arena(Blocks.GRASS_BLOCK);
 		placePlayer(0.5, 0.0, 0.0F, 0.0F);
 		hold(pouch(1));
-		context.waitTicks(25);
+		context.waitTicks(35);
 		use();
 		check(inPouch() == 0 && onServer(level -> player().getMainHandItem().is(Obsidian.SHURIKEN_POUCH)) && onServer(level -> shuriken(level).size() == 1), "It should throw its last shuriken");
-		context.waitTicks(25);
+		context.waitTicks(35);
 		clearEntities();
 		use();
 		check(onServer(level -> shuriken(level).isEmpty()), "An empty pouch threw something");
@@ -2276,7 +2277,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 			placePlayer(0.5, 0.0, 0.0F, 4.0F);
 			hold(onServer(level -> enchanted(level, pouch(16), Enchantments.FLAME, flame ? 1 : 0)));
 			server(level -> spawn(level, EntityTypes.COW, new Vec3(0.5, FLOOR, 5.5), 180.0F).setNoAi(true));
-			context.waitTicks(25);
+			context.waitTicks(35);
 			context.getInput().pressKey(options -> options.keyUse);
 			context.waitTick();
 			check(onServer(level -> shuriken(level).stream().allMatch(shuriken -> shuriken.isOnFire() == flame && shuriken.gleams() == flame)), "The shuriken should " + (flame ? "" : "not ") + "burn");
@@ -2290,7 +2291,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 		command("fill -4 " + FLOOR + " 9 4 " + (FLOOR + 5) + " 9 spruce_planks");
 		placePlayer(0.5, 0.0, 0.0F, -2.0F);
 		hold(onServer(level -> enchanted(level, enchanted(level, pouch(16), Enchantments.PUNCH, 2), Enchantments.POWER, 5)));
-		context.waitTicks(20);
+		context.waitTicks(30);
 		photographWithHud("holding-enchanted-pouch");
 		context.getInput().holdKey(options -> options.keyUse);
 		film("enchanted-pouch", 40, 1);
@@ -2316,6 +2317,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 	private void photographObsidianItems() {
 		openChest("obsidian-items", "Obsidian", List.of(new ItemStack(Items.IRON_INGOT), new ItemStack(Items.BLAZE_ROD), new ItemStack(Obsidian.CHIPPER),
 				new ItemStack(Obsidian.CHIP, 12), new ItemStack(Obsidian.SHURIKEN, 3), new ItemStack(Items.BUNDLE), new ItemStack(Items.IRON_INGOT, 4),
+				new ItemStack(Mushrooms.SPORES.get(MushroomType.RED)), new ItemStack(Mushrooms.SPORES.get(MushroomType.BROWN)), new ItemStack(Mushrooms.SPORES.get(MushroomType.CRIMSON)), new ItemStack(Mushrooms.SPORES.get(MushroomType.WARPED)),
 				new ItemStack(Obsidian.SHURIKEN_POUCH), pouch(16), onServer(level -> enchanted(level, pouch(16), Enchantments.FLAME, 1))));
 		arena(Blocks.GRASS_BLOCK);
 		placePlayer(0.5, 0.0, 0.0F, 5.0F);

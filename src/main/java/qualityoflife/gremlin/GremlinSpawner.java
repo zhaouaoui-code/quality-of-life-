@@ -52,9 +52,9 @@ public final class GremlinSpawner {
 	private static final int MAX_NEARBY = 8;
 	/** Those around a geode don't count for the others, but there are never more than this. */
 	private static final int MAX_AROUND_GEODE = 4;
-	/** Those under the open sky don't count for the others either. They only come every twelfth time. No more than this walk out of caves. */
-	private static final int MAX_ON_TOP = 2;
-	private static final int ON_TOP_RARITY = 12;
+	/** Those under the open sky don't count for the others either. They only come every sixth time. No more than this walk out of caves. */
+	private static final int MAX_ON_TOP = 3;
+	private static final int ON_TOP_RARITY = 6;
 	/** But on mountains there are lots of them. */
 	private static final int MAX_IN_CROWD = 10;
 	/** This many come every time on mountains. */
@@ -87,22 +87,27 @@ public final class GremlinSpawner {
 
 			for (ServerPlayer player : level.players()) {
 				if (!player.isSpectator()) {
-					if (spawnInStructure(level, player.blockPosition()) == null) {
-						spawnNear(level, player.blockPosition());
-					}
-
-					for (int i = 0; i < CROWD; i++) {
-						spawnOnTop(level, player.blockPosition(), GremlinHome::isCrowdedOnTop);
-					}
-
-					if (level.getRandom().nextInt(ON_TOP_RARITY) == 0) {
-						spawnOnTop(level, player.blockPosition(), home -> !home.isCrowdedOnTop());
-					}
-
-					spawnAroundGeode(level, player.blockPosition());
+					spawnAround(level, player.blockPosition());
 				}
 			}
 		});
+	}
+
+	/** Tries to add gremlins to all kinds of places around here. This happens every ten seconds for every player. */
+	public static void spawnAround(ServerLevel level, BlockPos center) {
+		if (spawnInStructure(level, center) == null) {
+			spawnNear(level, center);
+		}
+
+		for (int i = 0; i < CROWD; i++) {
+			spawnOnTop(level, center, GremlinHome::isCrowdedOnTop);
+		}
+
+		if (level.getRandom().nextInt(ON_TOP_RARITY) == 0) {
+			spawnOnTop(level, center, home -> !home.isCrowdedOnTop());
+		}
+
+		spawnAroundGeode(level, center);
 	}
 
 	/** Tries to add one gremlin in a cave around here, or anywhere in the Nether. Returns it, or null if there is no place or there are enough. */

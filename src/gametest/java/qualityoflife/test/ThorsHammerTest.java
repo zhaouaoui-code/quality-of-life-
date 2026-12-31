@@ -283,6 +283,40 @@ public class ThorsHammerTest {
 				}).thenSucceed();
 	}
 
+	/** The pause starts when it is back in the hand, because while it is away nobody can throw it anyway. */
+	@GameTest(maxTicks = 150)
+	public void restsForASecondWhenItIsBack(GameTestHelper helper) {
+		ground(helper);
+		ServerPlayer player = player(helper, THROWER, hammer(0));
+		Vec3 spot = helper.absoluteVec(new Vec3(5.5, 1.0, 5.5));
+		throwAt(player, spot, InteractionHand.MAIN_HAND);
+		helper.assertTrue(player.getMainHandItem().isEmpty(), "It was not thrown");
+		int[] rested = {0};
+		boolean[] again = {false};
+		helper.onEachTick(() -> {
+			if (!isHammer(player.getMainHandItem())) {
+				return;
+			}
+
+			if (again[0]) {
+				assertBack(helper, player, 3);
+				helper.assertTrue(player.getMainHandItem().getDamageValue() == 2, "Two throws should wear it by two, not " + player.getMainHandItem().getDamageValue());
+				helper.succeed();
+				return;
+			}
+
+			// Someone who clicks again and again.
+			throwAt(player, spot, InteractionHand.MAIN_HAND);
+
+			if (isHammer(player.getMainHandItem())) {
+				rested[0]++;
+			} else {
+				helper.assertTrue(rested[0] >= 18 && rested[0] <= 21, "It could be thrown again after " + rested[0] + " ticks");
+				again[0] = true;
+			}
+		});
+	}
+
 	/** A thrown one does as much as a thrown trident. */
 	@GameTest(maxTicks = 100)
 	public void throwsHurtAsMuchAsTridents(GameTestHelper helper) {

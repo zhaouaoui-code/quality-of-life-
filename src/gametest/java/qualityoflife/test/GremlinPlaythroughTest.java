@@ -512,7 +512,7 @@ public class GremlinPlaythroughTest extends Playthrough {
 
 				return near(here()).size();
 			});
-			check(most == (home == GremlinHome.MOUNTAIN ? 10 : 2), most + " on top at a time");
+			check(most == (home == GremlinHome.MOUNTAIN ? 10 : 3), most + " on top at a time");
 
 			if (home == GremlinHome.MESA) {
 				server(level -> {
@@ -526,8 +526,9 @@ public class GremlinPlaythroughTest extends Playthrough {
 						GremlinSpawner.spawnOnTop(here(), player().blockPosition(), any -> true);
 					}
 
-					check(near(here()).size() == 4 && near(here()).stream().filter(gremlin -> gremlin.ore == GremlinType.GOLD).count() == 2, "Beside two coal ones there are " + near(here()).size());
+					check(near(here()).size() == 6 && near(here()).stream().filter(gremlin -> gremlin.ore == GremlinType.GOLD).count() == 3, "Beside three coal ones there are " + near(here()).size());
 				});
+				waitOnMesa();
 			}
 
 			if (home == GremlinHome.MOUNTAIN) {
@@ -552,6 +553,25 @@ public class GremlinPlaythroughTest extends Playthrough {
 			System.out.println("PLAYTHROUGH measured: below " + home + " of 300 tries " + below.count + " worked and were below it: " + below.kinds);
 			check(below.count > 40 && below.kinds.getOrDefault(home.favorite, 0) > below.count * home.share / 5, "Too few at home below " + home + ": " + below.kinds);
 		});
+	}
+
+	/** What happens there in two hours, without the waiting: about once a minute a gold one comes out into the open. */
+	private void waitOnMesa() {
+		int came = onServer(level -> {
+			int golden = 0;
+
+			for (int i = 0; i < 720; i++) {
+				near(here()).forEach(Entity::discard);
+				GremlinSpawner.spawnAround(here(), player().blockPosition());
+				golden += (int) near(here()).stream().filter(gremlin -> gremlin.ore == GremlinType.GOLD && here().getBrightness(LightLayer.SKY, gremlin.blockPosition()) > 0).count();
+			}
+
+			near(here()).forEach(Entity::discard);
+			return golden;
+		});
+		System.out.println("PLAYTHROUGH measured: in 120 minutes on a mesa " + came + " gold gremlins came");
+		// Chance alone stays within 40 of 120.
+		check(came > 80 && came < 160, came + " gold gremlins came in 120 minutes");
 	}
 
 	/** Nobody helps here either. It should soon be full of coal ones. */

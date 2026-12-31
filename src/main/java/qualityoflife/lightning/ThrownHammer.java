@@ -254,6 +254,8 @@ public class ThrownHammer extends AbstractArrow {
 
 			if ((this.arrives || way.length() <= CATCH_REACH) && owner instanceof ServerPlayer player) {
 				giveTo(player);
+				// While it was away the first pause was of no use.
+				ThorsHammerItem.rest(player, ThorsHammerItem.THROW_COOLDOWN);
 				level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 0.3F, 1.0F);
 				return;
 			}

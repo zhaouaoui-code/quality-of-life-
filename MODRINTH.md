@@ -61,7 +61,7 @@ they **give off a tiny bit of light**, so a faint glow around a corner is often 
   down are made of deepslate. Diamond ones are rare.
 - **Everyone has a favorite place:** look for diamond gremlins in ancient cities, copper ones in trial chambers, iron ones in
   mineshafts, gold ones in mesas and emerald ones in the caves under mountains. Lots of coal ones
-  walk around on top of mountains, and rarely an emerald one.
+  walk around on top of mountains, and rarely an emerald one. On top of mesas you meet a gold one now and then.
 - **Amethyst gremlins** live around geodes.
 - **In the Nether** live many nether gold and quartz gremlins, and very rarely one made of ancient debris. Fortresses have a few more
   gold ones, and bastions are the best place to look for ancient debris.
@@ -93,9 +93,9 @@ Cave spiders don't poison you any more. Their bite just hurts a little more.
 ### Obsidian shuriken
 
 - **Obsidian Chipper** (an iron ingot over a blaze rod): right-click obsidian to chip it away. Each block gives 9 to 12 chips.
-- **Obsidian Shuriken** (3 chips in any order): throw it once a second for 7 damage, half a heart more than an arrow's usual 6. It spins, sticks where it lands
+- **Obsidian Shuriken** (3 chips in any order): throw it every 1.5 seconds for 7 damage, half a heart more than an arrow's usual 6. It spins, sticks where it lands
   and stays there until you pick it up, but 1 in 4 breaks on impact. If everyone goes far away or leaves the server, it is gone.
-- **Shuriken Pouch** (a bundle with an iron ingot on each of its four sides): holds 16 shuriken and throws them. Enchant it with
+- **Shuriken Pouch** (an empty bundle, 4 iron ingots and 1 spore of each of the four kinds, in any order): holds 16 shuriken and throws them. Enchant it with
   **Power, Punch and Flame** at a table or an anvil, and the shuriken thrown from it hit harder, push and burn.
 
 ### Dynamite and Fire TNT
@@ -127,6 +127,7 @@ Catch lightning with a lightning rod and lead it through your base.
 Craft it from **2 iron blocks, a netherite ingot, 2 wind charges, a breeze rod and a trident**. It hits as hard as a trident.
 
 - **Right-click throws it.** It flies head first, hits up to 3 mobs, one after the other, and then comes back to your hand by itself.
+  After that it rests for a second.
 - **Sneak and right-click puts it down**, so that lightning can charge it: from a lightning rod, a copper wire or a charged
   Tesla Coil. With an empty hammer in your hand, look at a charged coil and press T, or right-click it, to take its charge. A battery can charge the coil, but not the hammer itself.
 - **Press T with a charged hammer** to lift it over your head and smash it into the ground. Lightning deals 5 hearts to everyone within 5 blocks and throws them back.
@@ -185,7 +186,10 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 ## Changelog for 1.7.1
 
 - The Obsidian Shuriken does 7 damage instead of 8: half a heart more than an arrow from a fully drawn bow, instead of a whole heart.
-- The Shuriken Pouch is made of a bundle and 4 iron ingots, one on each side, instead of 8 iron nuggets.
+- You can throw a shuriken every 1.5 seconds instead of every second.
+- Thor's Hammer rests for a second when it is back in your hand, before you can throw it again.
+- The Shuriken Pouch is made of an empty bundle, 4 iron ingots and 1 spore of each of the four kinds, instead of a bundle and 8 iron nuggets.
+- Gold gremlins walk around on top of mesas twice as often: about one a minute, and up to 3 around you.
 
 ## Changelog for 1.7.0
 

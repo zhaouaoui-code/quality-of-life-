@@ -16,8 +16,8 @@ import org.jspecify.annotations.Nullable;
 
 public class ObsidianShurikenItem extends Item {
 	private static final float SPEED = 2.5F;
-	/** As long as it takes to draw a bow, because each hits about as hard as an arrow. */
-	private static final int COOLDOWN = 20;
+	/** Half as long again as it takes to draw a bow, because each hits a little harder than an arrow. */
+	private static final int COOLDOWN = 30;
 
 	public ObsidianShurikenItem(Properties properties) {
 		super(properties);
