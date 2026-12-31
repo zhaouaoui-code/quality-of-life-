@@ -197,7 +197,7 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 - T does everything with a charged Thor's Hammer now: tap it to slam the ground, tap it twice to leap, or hold it for 2 seconds and let go to shoot the lightning bolt. R is free again.
 - Liquid Aether is harder to make: a totem of undying with a breeze, blaze, wave and graze rod around it, and a potion of Healing or Regeneration in each corner. It no longer needs diamonds or nether wart.
 - Wave balls no longer fly through three enemies. They burst at the first one, or on the ground, into jets and drops of water. These fly 8 blocks far in every direction, in the air and under water, and take 2 hearts from everyone they reach, even from whoever threw it.
-- Carrying villagers in buckets is a mod of its own now: Villagers and Buckets. If a villager still sits in one of your buckets, right-click the ground to put it down as before, or install the other mod, which takes your old buckets over.
+- Carrying villagers in buckets is a small mod of its own now: Villagers and Buckets, by the same author. Install it as well to go on picking villagers up. If a villager still sits in one of your buckets, right-click the ground to put it down as before.
 - Fixed: a click on Liquid Aether in the recipe book could put a water bottle or another wrong potion into the crafting table.
 
 ## Changelog for 1.7.1

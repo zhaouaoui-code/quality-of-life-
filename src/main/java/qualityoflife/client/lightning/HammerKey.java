@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
@@ -36,8 +37,6 @@ public final class HammerKey {
 
 	/** Whoever presses it again within this many ticks after a tap wants to leap. By then the hammer is only on its way up. */
 	private static final int SECOND_TAP = GroundSlam.WINDUP - 2;
-	/** Only someone who let go of it in between can press it again that soon. Held down it clicks by itself, but later. In ticks. */
-	private static final int QUICK_TAP = 4;
 
 	/** Right after the last charge was used the chat would be in the way of someone who pressed the key once more. In ticks. */
 	private static final int PAUSE = 35;
@@ -56,6 +55,8 @@ public final class HammerKey {
 	}
 
 	private static Use use = Use.NONE;
+	/** How often it clicked since the last tick only because it is held down. */
+	private static int repeats;
 	/** For how many ticks it is down. */
 	private static int held;
 	/** Whether the hammer has begun to gather lightning. If it is interrupted, it doesn't begin again by itself. */
@@ -83,8 +84,17 @@ public final class HammerKey {
 		BoltAim.initialize();
 	}
 
+	/** Called when the keyboard repeats a key that is held down. */
+	public static void repeat(KeyEvent event) {
+		if (KEY.matches(event)) {
+			repeats++;
+		}
+	}
+
 	private static void press(Minecraft client) {
 		int clicks = drain(KEY);
+		int taps = clicks - repeats;
+		repeats = 0;
 		LocalPlayer player = client.player;
 
 		if (player != null && HammerBolt.isAboutToShoot(player)) {
@@ -104,12 +114,12 @@ public final class HammerKey {
 			held = 0;
 
 			// Both taps can come within the same tick.
-			if (use == Use.PRESSED && (secondTap > 0 || (clicks == 2 || clicks > 2 && !KEY.isDown()) && !ThorsHammerItem.rests(player))) {
+			if (use == Use.PRESSED && (secondTap > 0 || taps > 1 && !ThorsHammerItem.rests(player))) {
 				leap();
 			}
 
 			secondTap = 0;
-		} else if (use == Use.PRESSED && held < QUICK_TAP && !ThorsHammerItem.rests(player)) {
+		} else if (use == Use.PRESSED && taps > 0 && held < HOLD_TICKS && !ThorsHammerItem.rests(player)) {
 			// They let go of it and pressed it again between two ticks.
 			leap();
 		}

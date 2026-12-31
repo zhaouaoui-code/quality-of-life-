@@ -306,7 +306,8 @@ that is enchanted with **Loyalty**, at any level.
 - **Tap T to slam the ground** with a charged hammer in your hand: you lift it over your head and smash it down, for 10 damage (5 hearts) to everyone within 5 blocks, and it throws
   everyone back. It does not go through walls and spares you, your pets, your mount and your team. It needs a pause of 1.5 seconds and ground within 3 blocks below you.
 - **Tap T twice, quickly, to leap** 12 blocks up into the air: you point the hammer at the sky, and it pulls you up. The way back down to where you began does not hurt, but everything below that does.
-  You keep running in the same direction, and it works in the air, too, for example out of a fall. There has to be room above your head. After a second you can go on, for example slam the ground when you land.
+  You keep running in the same direction, and it works in the air, too, for example out of a fall. There has to be room above your head, and you can't be stuck in a cobweb, a berry bush or
+  powder snow, or else two taps are just a ground slam. After a second you can go on, for example slam the ground when you land.
 - **Hold T to charge a lightning bolt**, for 2 seconds, and let go to shoot it, like a bow. A bar below the crosshair shows when it is ready. If you let go too early, nothing happens and the charge stays,
   but within less than half a second it is a tap, and slams the ground.
   The bolt goes straight to where you look, at once and as far as an arrow can fly (120 blocks), and hits the first one there for 100 damage that armor doesn't reduce.
@@ -318,8 +319,8 @@ that is enchanted with **Loyalty**, at any level.
 
 ### Villager buckets
 
-Carrying villagers in buckets is a mod of its own since version 1.7.2: **Villagers and Buckets**. If you still have a full
-bucket from an older version, right-click the ground to put the villager down. The other mod takes over old buckets, too.
+Carrying villagers in buckets is a mod of its own since version 1.7.2: **Villagers and Buckets**, by the same author. If you still
+have a full bucket from an older version, right-click the ground to put the villager down. This mod can still do that.
 
 ## Installing
 

@@ -23,6 +23,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
 import net.minecraft.client.Screenshot;
@@ -1527,7 +1528,7 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 			context.getInput().holdKey(InputConstants.KEY_T);
 
 			for (int tick = 0; tick < 80; tick++) {
-				context.runOnClient(client -> KeyMapping.click(InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_T)));
+				context.runOnClient(client -> client.keyboardHandler.keyPress(client.getWindow().handle(), InputConstants.REPEAT, new KeyEvent(InputConstants.KEY_T, InputConstants.KEY_T, 0)));
 				context.waitTick();
 				check(!isChatOpen(), "The chat opened after " + tick + " ticks with " + slams);
 			}

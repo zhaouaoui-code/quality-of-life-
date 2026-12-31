@@ -1,7 +1,0 @@
-{
- "type": "quality_of_life:mushroom_hut",
- "biomes": "#quality_of_life:has_structure/mushroom_hut",
- "spawn_overrides": {},
- "step": "surface_structures",
- "terrain_adaptation": "beard_thin"
-}

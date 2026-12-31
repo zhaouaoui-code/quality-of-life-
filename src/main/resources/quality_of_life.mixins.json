@@ -34,6 +34,7 @@
 		"client.FirstPersonHandsAndItemsRendererMixin",
 		"client.HumanoidModelMixin",
 		"client.ItemInHandLayerMixin",
+		"client.KeyboardHandlerMixin",
 		"client.KeyboardInputMixin",
 		"client.LocalPlayerMixin",
 		"client.RecipeDisplayEntryMixin"

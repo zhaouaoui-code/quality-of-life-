@@ -1,6 +1,5 @@
 package qualityoflife.villager;
 
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponents;
@@ -32,18 +31,14 @@ import qualityoflife.QualityOfLife;
  * down with this one, and nothing else. Without it the game would throw the bucket away, and the villager with it.
  */
 public class OldVillagerBucketItem extends Item {
-	/** The other mod. It takes the old buckets over by itself, and then they must not be here as well. */
-	private static final String OWN_MOD = "villagers_and_buckets";
-
 	public OldVillagerBucketItem(Properties properties) {
 		super(properties);
 	}
 
 	public static void initialize() {
-		if (!FabricLoader.getInstance().isModLoaded(OWN_MOD)) {
-			ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, QualityOfLife.id("villager_bucket"));
-			Registry.register(BuiltInRegistries.ITEM, key, new OldVillagerBucketItem(new Item.Properties().setId(key).stacksTo(1)));
-		}
+		// Also together with the other mod: a server may only have this one, and then all its players need the item.
+		ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, QualityOfLife.id("villager_bucket"));
+		Registry.register(BuiltInRegistries.ITEM, key, new OldVillagerBucketItem(new Item.Properties().setId(key).stacksTo(1)));
 	}
 
 	@Override

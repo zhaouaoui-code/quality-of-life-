@@ -165,12 +165,12 @@ public class HammerLeapTest {
 				}).thenSucceed();
 	}
 
-	/** Things that one can stand on touch their feet, but they are not in the way. */
+	/** The boat of the server is never exactly where the one of the client is, on which they stand. That is not in the way. */
 	@GameTest
 	public void leapsFromABoat(GameTestHelper helper) {
 		ServerPlayer player = leaper(helper, 1);
 		Entity boat = helper.spawn(EntityTypes.OAK_BOAT, PLACE);
-		player.setPos(player.getX(), boat.getBoundingBox().maxY, player.getZ());
+		player.setPos(player.getX(), boat.getBoundingBox().maxY - 0.002, player.getZ());
 		helper.assertTrue(HammerLeap.tryToLeap(player), "The boat is not above the player");
 		player.discard();
 		helper.succeed();

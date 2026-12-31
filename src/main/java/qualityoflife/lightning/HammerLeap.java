@@ -110,13 +110,15 @@ public final class HammerLeap {
 
 	/** What keeps them on the ground, or null. */
 	private static @Nullable String findProblem(ServerLevel level, ServerPlayer player) {
-		AABB box = player.getBoundingBox().deflate(1.0E-5);
+		AABB box = player.getBoundingBox();
 
-		if (level.getBlockStates(box).anyMatch(state -> state.is(Blocks.COBWEB) || state.is(Blocks.SWEET_BERRY_BUSH) || state.is(Blocks.POWDER_SNOW))) {
+		if (level.getBlockStates(box.deflate(1.0E-5)).anyMatch(state -> state.is(Blocks.COBWEB) || state.is(Blocks.SWEET_BERRY_BUSH) || state.is(Blocks.POWDER_SNOW))) {
 			return ".stuck";
 		}
 
-		return level.noCollision(player, box.expandTowards(0.0, ROOM, 0.0)) ? null : ".no_room";
+		// Not where they are already: the feet of someone on a boat are a tiny bit inside of it.
+		AABB above = new AABB(box.minX, box.maxY, box.minZ, box.maxX, box.maxY + ROOM, box.maxZ).deflate(1.0E-5);
+		return level.noCollision(player, above) ? null : ".no_room";
 	}
 
 	private static void pull(ServerPlayer player) {

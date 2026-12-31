@@ -1,5 +1,8 @@
 package qualityoflife.client.lightning;
 
+import java.util.Map;
+import java.util.WeakHashMap;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
@@ -33,13 +36,28 @@ public final class LeapPose {
 	private record Rising(HumanoidArm arm, float amount) {
 	}
 
+	/** Since when this client knows about a leap, in ticks of the player's life. */
+	private record Seen(HammerLeap.Leap leap, float since) {
+	}
+
+	private static final Map<LivingEntity, Seen> SEEN = new WeakHashMap<>();
+
 	private LeapPose() {
 	}
 
 	/** How much of the pose there is, from 0 to 1. */
 	private static float amount(LivingEntity entity, HammerLeap.Leap leap, float partialTick) {
-		float time = Math.max(entity.level().getGameTime() - leap.start() + partialTick, 0.0F);
-		float value = Math.min(Math.min(time / LIFT_TICKS, (HammerLeap.RISE_TICKS + 1.0F - time) / LOWER_TICKS), 1.0F);
+		float now = entity.tickCount + partialTick;
+		Seen seen = SEEN.get(entity);
+
+		// The news about it are late, and the arm must not jump to where it would be by now.
+		if (seen == null || !seen.leap.equals(leap) || seen.since > now) {
+			seen = new Seen(leap, now);
+			SEEN.put(entity, seen);
+		}
+
+		float time = entity.level().getGameTime() - leap.start() + partialTick;
+		float value = Math.min(Math.min((now - seen.since) / LIFT_TICKS, (HammerLeap.RISE_TICKS + 1.0F - time) / LOWER_TICKS), 1.0F);
 		float clamped = Math.max(value, 0.0F);
 		return clamped * clamped * (3.0F - 2.0F * clamped);
 	}
