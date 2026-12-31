@@ -6,7 +6,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
+import java.util.function.Predicate;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
@@ -274,14 +276,23 @@ public class GremlinPlaythroughTest extends Playthrough {
 		}
 	}
 
+	/** Without the texts on the screen. */
+	private void filmCleanly(String name, int ticks, int picturesPerTick, Predicate<ServerLevel> end) {
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		context.waitTick();
+		film(name, ticks, picturesPerTick, end);
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		context.waitTick();
+	}
+
 	private void filmJockWalking() {
 		for (JockType type : JockType.values()) {
 			arena();
 			OreJock jock = onServer(level -> putJock(level, type, 5.5, 3.0, 90.0F));
-			fly(0.5, FLOOR + 0.2, -2.6, 8.0F);
+			fly(0.5, FLOOR - 0.2, -1.2, 7.0F);
 			server(level -> jock.getNavigation().moveTo(-6.0, FLOOR, 3.0, 1.0));
 			Vec3 from = onServer(level -> jock.position());
-			film(type.id + "-walking", 80, 1, level -> {
+			filmCleanly(type.id + "-walking", 80, 1, level -> {
 				// Nothing else comes to its mind.
 				jock.getNavigation().moveTo(-6.0, FLOOR, 3.0, 1.0);
 				return jock.getX() < -4.5;
@@ -296,20 +307,23 @@ public class GremlinPlaythroughTest extends Playthrough {
 			OreJock jock = onServer(level -> {
 				OreJock made = putJock(level, type, 3.4, 3.0, 90.0F);
 				Husk husk = spawn(level, EntityTypes.HUSK, new Vec3(-1.4, FLOOR, 3.0), -90.0F);
-				husk.setNoAi(true);
+				// It stays where it is, but blows push it away.
+				husk.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.0);
 				husk.getAttribute(Attributes.MAX_HEALTH).setBaseValue(200.0);
 				husk.setHealth(200.0F);
 				made.setTarget(husk);
 				return made;
 			});
-			fly(0.5, FLOOR + 0.2, -1.6, 8.0F);
-			film(type.id + "-fighting", 90, 1);
+			fly(-1.0, FLOOR - 0.2, -1.2, 7.0F);
+			filmCleanly(type.id + "-fighting", 90, 1, level -> false);
 			// Slowly, one blow.
-			waitUntil(level -> jock.getSmash(0.0F) == 1.0F, 40, "It never rests");
+			int id = onServer(level -> jock.getId());
+			context.waitFor(client -> client.level.getEntity(id) instanceof OreJock there && there.getSmash(0.0F) < 0.9F, 60);
+			context.waitFor(client -> client.level.getEntity(id) instanceof OreJock there && there.getSmash(0.0F) == 1.0F, 40);
 			float lost = onServer(level -> level.getEntitiesOfClass(Husk.class, ARENA).stream().map(husk -> husk.getMaxHealth() - husk.getHealth()).findFirst().orElse(0.0F));
 			System.out.println("PLAYTHROUGH measured: " + type + " took " + lost + " in 90 ticks");
 			check(lost > 0.0F, type + " did not hit");
-			film(type.id + "-smash", 24, 3);
+			filmCleanly(type.id + "-smash", 24, 3, level -> false);
 		}
 	}
 
@@ -320,21 +334,26 @@ public class GremlinPlaythroughTest extends Playthrough {
 			player().setGameMode(GameType.SURVIVAL);
 			player().getAbilities().flying = false;
 			player().onUpdateAbilities();
-			player().teleportTo(0.5, FLOOR, -5.0);
+			player().teleportTo(0.5, FLOOR, 1.0);
 			player().getAttribute(Attributes.MAX_HEALTH).setBaseValue(400.0);
 			player().setHealth(400.0F);
-			return putJock(level, JockType.OVERWORLD, 0.5, 6.0, 180.0F);
+			return putJock(level, JockType.OVERWORLD, 0.5, 10.0, 180.0F);
 		});
 		context.waitTicks(3);
 		context.getInput().lookAt(0.0F, 5.0F);
-		waitUntil(level -> jock.distanceTo(player()) < 6.0F, 200, "It does not come");
-		film("ore-jock-attacks", 90, 1);
+		waitUntil(level -> jock.distanceTo(player()) < 7.0F, 200, "It does not come");
+		filmCleanly("ore-jock-attacks", 90, 1, level -> false);
 		float lost = onServer(level -> 400.0F - player().getHealth());
 		System.out.println("PLAYTHROUGH measured: it took " + lost + " health from the player in 90 ticks");
 		check(lost >= 6.0F && onServer(level -> jock.getTarget() == player()), "It does not attack, the player lost " + lost);
 
 		// With a sword of diamond it takes a while.
-		server(level -> player().setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_SWORD)));
+		server(level -> {
+			player().setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_SWORD));
+			// Or they would fall off sooner or later.
+			player().getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1.0);
+			player().teleportTo(0.5, FLOOR, 0.5);
+		});
 		context.waitTicks(20);
 		int ticks = 0;
 
@@ -356,6 +375,7 @@ public class GremlinPlaythroughTest extends Playthrough {
 		check(onServer(level -> player().totalExperience >= 20 || !level.getEntitiesOfClass(ExperienceOrb.class, ARENA).isEmpty()), "It gave no experience");
 		server(level -> {
 			player().getAttribute(Attributes.MAX_HEALTH).setBaseValue(20.0);
+			player().getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(0.0);
 			player().setHealth(20.0F);
 			player().setGameMode(GameType.CREATIVE);
 		});

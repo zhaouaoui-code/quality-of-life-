@@ -182,7 +182,7 @@ of stone or deepslate, and one in the Nether, which fire doesn't hurt.
 
 - **It fights.** It attacks players that it sees, smashes both fists down for 6 damage (3 hearts) and pushes them back. It has 120 health (60 hearts), a little more than the
   strongest leader of zombies, and a little armor. It can't be pushed around easily.
-- **It is as rare as a diamond gremlin:** one of 100 that appear in caves or in the Nether, in the same places as the gremlins there, but only where it has enough room. There is never more than one
+- **It is as rare as a diamond gremlin:** one of 100 that appear in caves or in the Nether, on natural ground where it has enough room. There is never more than one
   around you. Like them it stays away from lights that someone placed. None appear in peaceful worlds.
 - **It always drops 5 times** one of its ores, picked at random, and 20 experience. In the Overworld that is raw copper, raw iron, raw gold, redstone, lapis lazuli, an emerald, a diamond or
   an amethyst shard, all equally likely, but never coal. In the Nether it is nether quartz, 2 to 6 gold nuggets, or ancient debris, which is rarer: about 4 of 10 drop at least one.

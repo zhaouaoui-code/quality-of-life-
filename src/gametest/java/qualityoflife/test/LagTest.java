@@ -221,7 +221,7 @@ public class LagTest {
 					== wire.setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.LIT, false), "The wire was " + wire);
 			measure("sending lightning through all wires", 1, () -> LightningNetwork.strike(level, wires.getFirst()));
 			clear(level, corner, 16, 2);
-			chunks.forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), false));
+			// They stay loaded: others that run at the same time may need them.
 			assertBelow(helper, "a battery with " + wires.size() + " wires, all 10 ticks", 20000.0);
 			assertBelow(helper, "sending lightning through all wires", 20000.0);
 			helper.succeed();

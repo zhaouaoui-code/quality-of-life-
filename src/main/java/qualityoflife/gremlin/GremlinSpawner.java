@@ -101,7 +101,9 @@ public final class GremlinSpawner {
 
 	/** Tries to add gremlins to all kinds of places around here. This happens every ten seconds for every player. */
 	public static void spawnAround(ServerLevel level, BlockPos center) {
-		if (spawnInStructure(level, center) == null && (level.getRandom().nextInt(JOCK_RARITY) != 0 || spawnJock(level, center) == null)) {
+		boolean isJock = level.getRandom().nextInt(JOCK_RARITY) == 0 && spawnJock(level, center) != null;
+
+		if (!isJock && spawnInStructure(level, center) == null) {
 			spawnNear(level, center);
 		}
 

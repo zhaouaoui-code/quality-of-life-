@@ -9,6 +9,7 @@ import java.util.Set;
 import java.util.function.Function;
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Registry;
@@ -174,6 +175,9 @@ public class GremlinTest {
 			OreJock jock = spawnJock(helper, type, SPOT);
 			Mob pig = helper.spawnWithNoFreeWill(EntityTypes.PIG, SPOT.east(2));
 			helper.assertTrue(jock.getHealth() == 120.0F, type + " has " + jock.getHealth() + " health");
+			// It pushes where it looks.
+			jock.lookAt(EntityAnchorArgument.Anchor.EYES, pig.getBoundingBox().getCenter());
+			jock.setYBodyRot(jock.getYRot());
 			jock.doHurtTarget(level, pig);
 			helper.assertTrue(pig.getMaxHealth() - pig.getHealth() == 6.0F, type + " takes " + (pig.getMaxHealth() - pig.getHealth()));
 			helper.assertTrue(pig.getDeltaMovement().horizontalDistance() > 0.4, type + " should push others away");
@@ -458,6 +462,7 @@ public class GremlinTest {
 		BlockPos sensor = new BlockPos(3, 2, 3);
 		helper.setBlock(sensor, Blocks.SCULK_SENSOR);
 		// A sensor only listens while all chunks around its own are running. Where the test stands is random.
+		// They stay loaded, because others that run at the same time may need them.
 		ServerLevel level = helper.getLevel();
 		ChunkPos middle = ChunkPos.containing(helper.absolutePos(sensor));
 		List<ChunkPos> chunks = ChunkPos.rangeClosed(middle, 1).toList();
@@ -478,8 +483,6 @@ public class GremlinTest {
 		}).thenExecute(() -> gremlins.add(spawn(helper, GremlinType.DIAMOND, new BlockPos(3, 2, 5)))).thenExecuteFor(40, () -> {
 			gremlins.getFirst().gameEvent(GameEvent.STEP);
 			helper.assertTrue(SculkSensorBlock.getPhase(helper.getBlockState(sensor)) == SculkSensorPhase.INACTIVE, "The sensor heard a gremlin");
-		}).thenExecute(() -> {
-			chunks.forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), false));
 		}).thenSucceed();
 	}
 
