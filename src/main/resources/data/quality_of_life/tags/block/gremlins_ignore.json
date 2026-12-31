@@ -17,6 +17,7 @@
     "minecraft:vault",
     "minecraft:end_portal",
     "minecraft:end_gateway",
-    "quality_of_life:gremlin_glow"
+    "quality_of_life:gremlin_glow",
+    "quality_of_life:fading_soul_fire"
   ]
 }

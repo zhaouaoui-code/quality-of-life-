@@ -505,16 +505,23 @@ public class GremlinPlaythroughTest extends Playthrough {
 			check(spot != null, "No place in " + home);
 			near(here()).forEach(Entity::discard);
 			BlockState before = here().getBlockState(spot);
-			BlockState own = (here().dimension() == Level.NETHER ? Blocks.GLOWSTONE : Blocks.SOUL_LANTERN).defaultBlockState();
 			int quietly = Block.UPDATE_CLIENTS | Block.UPDATE_SKIP_ALL_SIDEEFFECTS;
-			here().setBlock(spot, own, quietly);
-			check(!new PlacedLights(here()).areAround(spot), own + " belongs to " + home);
-			PlacedLights.remember(here(), spot, own);
-			check(new PlacedLights(here()).areAround(spot), own + " of a player in " + home);
+			// Before anything is remembered here, because then every light would count.
 			here().setBlock(spot, Blocks.TORCH.defaultBlockState(), quietly);
 			check(new PlacedLights(here()).areAround(spot), "A torch in " + home);
 			here().setBlock(spot, before, quietly);
 			check(!new PlacedLights(here()).areAround(spot), "The torch in " + home + " is gone");
+
+			for (Block light : here().dimension() == Level.NETHER ? List.of(Blocks.GLOWSTONE, Blocks.LANTERN) : List.of(Blocks.SOUL_LANTERN, Blocks.LANTERN)) {
+				here().setBlock(spot, light.defaultBlockState(), quietly);
+				check(!new PlacedLights(here()).areAround(spot), light + " belongs to " + home);
+			}
+
+			BlockState own = here().getBlockState(spot);
+			PlacedLights.remember(here(), spot, own);
+			check(new PlacedLights(here()).areAround(spot), own + " of a player in " + home);
+			here().setBlock(spot, before, quietly);
+			check(!new PlacedLights(here()).areAround(spot), own + " in " + home + " is gone");
 		});
 	}
 
@@ -651,17 +658,19 @@ public class GremlinPlaythroughTest extends Playthrough {
 	/** Where they appear in 400 tries. */
 	private List<BlockPos> findSpots(BlockPos center) {
 		List<BlockPos> spots = new ArrayList<>();
+		// The player may be somewhere else, and leftovers would soon be as many as can live there.
+		AABB around = new AABB(center).inflate(96.0);
+		here().getEntitiesOfClass(Gremlin.class, around).forEach(Entity::discard);
 
 		for (int i = 0; i < 400; i++) {
-			near(here()).forEach(Entity::discard);
 			Gremlin gremlin = GremlinSpawner.spawnNear(here(), center);
 
 			if (gremlin != null) {
 				spots.add(gremlin.blockPosition());
+				here().getEntitiesOfClass(Gremlin.class, around).forEach(Entity::discard);
 			}
 		}
 
-		near(here()).forEach(Entity::discard);
 		return spots;
 	}
 
@@ -710,6 +719,7 @@ public class GremlinPlaythroughTest extends Playthrough {
 			List<BlockPos> after = onServer(level -> findSpots(center));
 			System.out.println("PLAYTHROUGH measured: around " + light + " " + around(after, place).size() + " of " + after.size() + " gremlins, before " + usual + " of " + before.size() + ", " + dark + " of them in the dark");
 			check(around(after, place).isEmpty(), "Beside " + light + " appeared " + around(after, place));
+			check(after.size() > (before.size() - usual) / 2, "Far away from " + light + " there are only " + after.size() + " of " + (before.size() - usual));
 			server(level -> here().setBlockAndUpdate(place, Blocks.AIR.defaultBlockState()));
 			context.waitTicks(200);
 			int again = onServer(level -> around(findSpots(center), place).size());

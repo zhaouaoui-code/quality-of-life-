@@ -8,6 +8,7 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
@@ -40,7 +41,7 @@ public final class PlacedLights {
 
 	/** How far away from such a light they stay, also behind a wall. */
 	public static final int DISTANCE = 16;
-	/** Weaker lights than this, such as brown mushrooms, light nothing up. */
+	/** Weaker lights than this, such as brown mushrooms, light nothing up. But of what people make every light counts, also a single candle. */
 	public static final int WEAKEST = 4;
 
 	/** Where someone placed a light that looks as if it was always there. Saved with each chunk. */
@@ -107,7 +108,7 @@ public final class PlacedLights {
 		List<Light> lights = new ArrayList<>();
 
 		for (BlockPos pos : chunk.getAttachedOrElse(PLACED, List.of())) {
-			if (SectionPos.blockToSectionCoord(pos.getY()) == y && shines(chunk.getBlockState(pos))) {
+			if (SectionPos.blockToSectionCoord(pos.getY()) == y && shinesAt(chunk, pos)) {
 				lights.add(new Light(pos, true));
 			}
 		}
@@ -136,7 +137,27 @@ public final class PlacedLights {
 	}
 
 	private static boolean shines(BlockState state) {
-		return state.getLightEmission() >= WEAKEST;
+		int light = state.getLightEmission();
+		return light >= WEAKEST || light > 0 && state.is(AVOIDED);
+	}
+
+	/** Whether what someone placed here shines now. Vines that they planted grow down, and any part of them may get glow berries. */
+	private static boolean shinesAt(LevelChunk chunk, BlockPos pos) {
+		if (!chunk.getBlockState(pos).is(BlockTags.CAVE_VINES)) {
+			return shines(chunk.getBlockState(pos));
+		}
+
+		BlockPos.MutableBlockPos part = pos.mutable();
+
+		while (chunk.getBlockState(part).is(BlockTags.CAVE_VINES)) {
+			if (shines(chunk.getBlockState(part))) {
+				return true;
+			}
+
+			part.move(Direction.DOWN);
+		}
+
+		return false;
 	}
 
 	/** Whether this is no light of nature. */
@@ -174,8 +195,8 @@ public final class PlacedLights {
 		chunk.setAttached(PLACED, List.copyOf(placed));
 	}
 
-	/** Candles and lamps may be lit later. */
+	/** Candles and lamps may be lit later, and vines may get glow berries. */
 	private static boolean canShine(BlockState state) {
-		return shines(state) || state.is(AVOIDED);
+		return shines(state) || state.is(AVOIDED) || state.is(BlockTags.CAVE_VINES);
 	}
 }

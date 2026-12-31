@@ -1,6 +1,7 @@
 {
   "values": [
     "#minecraft:candles",
+    "minecraft:lantern",
     "minecraft:soul_lantern",
     "minecraft:redstone_lamp",
     "minecraft:redstone_torch",

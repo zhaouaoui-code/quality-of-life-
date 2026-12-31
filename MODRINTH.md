@@ -62,7 +62,7 @@ they **give off a tiny bit of light**, so a faint glow around a corner is often 
 - **Everyone has a favorite place:** look for diamond gremlins in ancient cities, copper ones in trial chambers, iron ones in
   mineshafts, gold ones in mesas and emerald ones in the caves under mountains. Lots of coal ones
   walk around on top of mountains, and rarely an emerald one. On top of mesas you meet a gold one now and then.
-- **Light keeps them away:** none appears near torches, lanterns or other lights that you place. Natural light, such as lava or glow lichen, doesn't bother them.
+- **Light keeps them away:** none appears near torches, lanterns or other lights that you place. Natural light, such as lava or glow lichen, doesn't bother them, unless you placed it yourself.
 - **Amethyst gremlins** live around geodes.
 - **In the Nether** live many nether gold and quartz gremlins, and very rarely one made of ancient debris. Fortresses have a few more
   gold ones, and bastions are the best place to look for ancient debris.
@@ -186,7 +186,7 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 
 ## Changelog for 1.7.1
 
-- Ore gremlins no longer appear within 16 blocks of torches, lanterns and other lights that someone placed, so the parts of a cave that you have lit up are safe. Natural light, such as lava, glow lichen and the sun, doesn't bother them.
+- Ore gremlins no longer appear within 16 blocks of torches, lanterns and other lights that someone placed, so the parts of a cave that you have lit up are safe. Natural light, such as lava, glow lichen and the sun, doesn't bother them. Lava, glow lichen and lights inside structures that you placed before this update have to be placed again to count.
 - The Obsidian Shuriken does 7 damage instead of 8: half a heart more than an arrow's usual 6, instead of a whole heart.
 - Shuriken fly about half as far as an arrow from a fully drawn bow.
 - You can throw a shuriken every 1.5 seconds instead of every second.

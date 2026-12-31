@@ -52,13 +52,13 @@ public class PlacedLightsTest {
 
 		for (Block block : BuiltInRegistries.BLOCK) {
 			BlockState state = brightest(block);
-			boolean isBright = state.getLightEmission() >= PlacedLights.WEAKEST;
+			int light = state.getLightEmission();
 
-			if (isBright && !state.is(PlacedLights.AVOIDED) && !state.is(PlacedLights.IGNORED)) {
+			if (light >= PlacedLights.WEAKEST && !state.is(PlacedLights.AVOIDED) && !state.is(PlacedLights.IGNORED)) {
 				unknown.add(block);
 			}
 
-			if (!isBright && (state.is(PlacedLights.AVOIDED) || state.is(PlacedLights.IGNORED))) {
+			if (light == 0 && state.is(PlacedLights.AVOIDED) || light < PlacedLights.WEAKEST && state.is(PlacedLights.IGNORED)) {
 				dark.add(block);
 			}
 
@@ -78,7 +78,8 @@ public class PlacedLightsTest {
 		for (Block block : BuiltInRegistries.BLOCK) {
 			BlockState state = brightest(block);
 
-			if (state.getLightEmission() >= PlacedLights.WEAKEST) {
+			// Of those that people make also the weak ones count, such as a cake with a candle.
+			if (state.getLightEmission() >= PlacedLights.WEAKEST || state.is(PlacedLights.AVOIDED)) {
 				level.setBlock(pos, state, QUIETLY);
 				helper.assertTrue(level.getBlockState(pos) == state, block + " is not there");
 				helper.assertTrue(areAround(helper, pos.east(5)) == state.is(PlacedLights.AVOIDED), block + " is wrong");
@@ -146,6 +147,23 @@ public class PlacedLightsTest {
 		level.setBlock(pool, air, QUIETLY);
 		helper.assertTrue(((BucketItem) Items.WATER_BUCKET).emptyContents(player, level, pool, null) && !areAround(helper, pool.east(8)), "Water is no light");
 		level.setBlock(pool, air, QUIETLY);
+
+		// Planted vines only count while they have glow berries, no matter how far down.
+		BlockPos ceiling = ground.above(7);
+		level.setBlock(ceiling, Blocks.STONE.defaultBlockState(), QUIETLY);
+		ItemStack berries = new ItemStack(Items.GLOW_BERRIES);
+		berries.useOn(new UseOnContext(level, player, InteractionHand.MAIN_HAND, berries, new BlockHitResult(Vec3.atBottomCenterOf(ceiling), Direction.DOWN, ceiling, false)));
+		BlockPos vine = ceiling.below();
+		helper.assertTrue(level.getBlockState(vine).is(Blocks.CAVE_VINES), "The vine is not there but " + level.getBlockState(vine));
+		helper.assertTrue(!areAround(helper, vine.east(8)), "A vine without berries");
+		BlockState withBerries = brightest(Blocks.CAVE_VINES);
+		level.setBlock(vine, Blocks.CAVE_VINES_PLANT.defaultBlockState(), QUIETLY);
+		level.setBlock(vine.below(), withBerries, QUIETLY);
+		helper.assertTrue(areAround(helper, vine.east(8)), "Glow berries on a vine that a player planted");
+		level.setBlock(vine, air, QUIETLY);
+		helper.assertTrue(!areAround(helper, vine.east(8)), "Glow berries that grew there");
+		level.setBlock(vine.below(), air, QUIETLY);
+		level.setBlock(ceiling, air, QUIETLY);
 
 		// Only while it burns.
 		BlockState candle = Blocks.CANDLE.defaultBlockState();
