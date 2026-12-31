@@ -311,6 +311,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 		step("shuriken nobody picks up", this::leaveShuriken);
 		step("throwing a shuriken through a window", this::throwThroughWindow);
 		step("shuriken and glass in slow motion", this::filmShurikenAndGlass);
+		step("shuriken do not stop at glass on the screen", this::watchShurikenAtGlass);
 		step("cutting vines off a tree", this::cutVines);
 		step("filling a pouch", this::fillPouch);
 		step("throwing from a pouch", this::throwFromPouch);
@@ -1871,8 +1872,42 @@ public class PlaythroughTest implements FabricClientGameTest {
 		checkShurikenOnClient();
 	}
 
+	/** The game of the player doesn't know yet whether the glass will break. */
+	private void watchShurikenAtGlass() {
+		arena(Blocks.GRASS_BLOCK);
+
+		for (int z : new int[] {4, 6, 8}) {
+			command("fill -2 " + FLOOR + " " + z + " 2 " + (FLOOR + 4) + " " + z + " glass");
+		}
+
+		placePlayer(0.5, 0.0, 0.0F, -8.0F);
+		int stopped = 0;
+
+		for (int i = 0; i < 3; i++) {
+			hold(new ItemStack(Obsidian.SHURIKEN, 3));
+			context.getInput().lookAt(-10.0F + 10.0F * i, -8.0F);
+			context.waitTicks(32);
+			server(level -> shuriken(level).forEach(Entity::discard));
+			context.waitTicks(3);
+			context.getInput().pressKey(options -> options.keyUse);
+
+			for (int tick = 0; tick < 16; tick++) {
+				context.waitTick();
+				boolean flies = onServer(level -> shuriken(level).stream().anyMatch(shuriken -> !shuriken.isStuck()));
+				boolean stands = context.computeOnClient(client -> client.level.getEntitiesOfClass(ObsidianShuriken.class, new AABB(-20.0, FLOOR - 5, -20.0, 20.0, FLOOR + 20, 20.0)).stream().anyMatch(ObsidianShuriken::isStuck));
+				stopped += flies && stands ? 1 : 0;
+			}
+		}
+
+		System.out.println("PLAYTHROUGH measured: in " + stopped + " ticks a shuriken stood still on the screen although it flew");
+		check(countBlocks(Blocks.GLASS) <= 75 - 6, countBlocks(Blocks.GLASS) + " of 75 blocks of glass are left");
+		check(stopped <= 3, "On the screen they stood still for " + stopped + " ticks");
+	}
+
 	private void cutVines() {
 		arena(Blocks.GRASS_BLOCK);
+		// Or some could grow back while this counts them.
+		command("gamerule spread_vines false");
 		command("fill -3 " + (FLOOR + 6) + " 5 3 " + (FLOOR + 8) + " 11 jungle_leaves[persistent=true]");
 		command("fill 0 " + FLOOR + " 8 0 " + (FLOOR + 7) + " 8 jungle_log");
 		command("fill 0 " + FLOOR + " 7 0 " + (FLOOR + 5) + " 7 vine[south=true]");
@@ -1903,6 +1938,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 		context.getInput().pressKey(options -> options.keyUse);
 		film("shuriken-cuts-hanging-vines", 40, 1);
 		check(countBlocks(Blocks.VINE) < left, "It did not cut the hanging ones");
+		command("gamerule spread_vines true");
 		photograph("shuriken-vines-afterwards");
 	}
 

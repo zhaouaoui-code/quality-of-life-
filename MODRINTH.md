@@ -226,7 +226,7 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 
 ## Changelog for 1.10.0
 
-- New: shuriken break glass and fly on, a little slower each time. They get through up to 4 blocks of glass in a row.
+- New: shuriken break glass and fly on, a little slower each time. They get through about 4 blocks of glass in a row.
 - New: shuriken cut vines off trees, together with everything that hangs below. The vines drop, as if you had used shears.
 
 ## Changelog for 1.9.1

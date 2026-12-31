@@ -15,6 +15,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -22,6 +23,7 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
@@ -50,10 +52,12 @@ public class ObsidianShuriken extends AbstractArrow {
 	private static final double ARROW_SPEED = 3.0;
 	/** How much of its speed is left after breaking glass. */
 	private static final double SPEED_AFTER_GLASS = 0.75;
-	/** In blocks per tick. If it is slower than this, glass stops it like everything else. One that was just thrown gets through four blocks of it. */
+	/** In blocks per tick. If it is slower than this, glass stops it like everything else. One that was just thrown gets through about four blocks of it. */
 	private static final double GLASS_BREAKING_SPEED = 0.6;
-	/** In blocks. What hangs even lower falls by itself. */
+	/** In blocks. It takes another throw to cut off even more, unless that hangs in the air and falls by itself. */
 	private static final int LONGEST_STRAND = 32;
+	/** In blocks, from its middle to its edge. */
+	private static final double HALF_WIDTH = 0.25;
 	/** Longer than any way that it can fly in a tick, so something else moved it. */
 	private static final double LONGEST_STEP = 8.0;
 	/** Degrees per tick. */
@@ -64,6 +68,8 @@ public class ObsidianShuriken extends AbstractArrow {
 	/** Set once it has hit something, so one that drops off a mob or out of a wall hurts nobody. */
 	private boolean spent;
 	private boolean striking;
+	/** Where it was at the beginning of this tick. */
+	private Vec3 start = Vec3.ZERO;
 	private float spin;
 	private float oldSpin;
 
@@ -98,16 +104,12 @@ public class ObsidianShuriken extends AbstractArrow {
 
 	@Override
 	public void tick() {
-		Vec3 start = position();
+		this.start = position();
 		boolean flew = !this.spent && !isStuck();
 		super.tick();
 
-		if (flew && level() instanceof ServerLevel level && start.closerThan(position(), LONGEST_STEP)) {
-			// Nothing bumps into vines, so it has to look for them on its way.
-			BlockGetter.traverseBlocks(start, position(), level, (world, pos) -> {
-				cut(world, pos.immutable());
-				return null;
-			}, world -> null);
+		if (flew && level() instanceof ServerLevel level) {
+			cutBetween(level, this.start, position());
 		}
 
 		this.oldSpin = this.spin;
@@ -183,6 +185,11 @@ public class ObsidianShuriken extends AbstractArrow {
 
 	@Override
 	protected void onHitBlock(BlockHitResult hit) {
+		if (!this.spent && level() instanceof ServerLevel level) {
+			// Before the glass that they may hang on is gone, or they would leave nothing.
+			cutBetween(level, this.start, hit.getLocation());
+		}
+
 		if (breaksThrough(hit.getBlockPos())) {
 			return;
 		}
@@ -213,17 +220,39 @@ public class ObsidianShuriken extends AbstractArrow {
 		return true;
 	}
 
-	/** Cuts off the vine at this place and all that hangs below it. They drop as if someone had used shears. */
-	private void cut(ServerLevel level, BlockPos pos) {
-		if (!isVine(level, pos) || getOwner() != null && getOwner().getBoundingBox().intersects(new AABB(pos))) {
-			// Whoever throws one while climbing should not fall.
+	/** Nothing bumps into vines, so it has to look for them on its way. */
+	private void cutBetween(ServerLevel level, Vec3 from, Vec3 to) {
+		if (!from.closerThan(to, LONGEST_STEP)) {
 			return;
 		}
 
+		BlockGetter.traverseBlocks(from, to, level, (world, pos) -> {
+			if (isVine(world, pos) && touches(world, pos, from, to)) {
+				cut(world, pos.immutable());
+			}
+
+			return null;
+		}, world -> null);
+	}
+
+	/** Vines are only a thin sheet on one side of their block. */
+	private static boolean touches(ServerLevel level, BlockPos pos, Vec3 from, Vec3 to) {
+		return level.getBlockState(pos).getShape(level, pos).toAabbs().stream().map(box -> box.move(pos).inflate(HALF_WIDTH))
+				.anyMatch(box -> box.contains(from) || box.clip(from, to).isPresent());
+	}
+
+	/** Cuts off the vine at this place and all that hangs below it. They drop as if someone had used shears. */
+	private void cut(ServerLevel level, BlockPos pos) {
 		int length = 1;
 
 		while (length < LONGEST_STRAND && isVine(level, pos.below(length))) {
 			length++;
+		}
+
+		// Whoever throws one while climbing should not fall.
+		if (getOwner() instanceof LivingEntity thrower && thrower.onClimbable() && !thrower.onGround()
+				&& thrower.getBoundingBox().intersects(new AABB(pos).expandTowards(0.0, 1 - length, 0.0))) {
+			return;
 		}
 
 		// From below, because without the upper ones the lower ones disappear and leave nothing.
@@ -239,9 +268,16 @@ public class ObsidianShuriken extends AbstractArrow {
 		return level.getBlockState(pos).is(CUTS) && mayChange(level, pos);
 	}
 
-	/** Without the thrower, who may have left the server, nobody knows what it may break. */
 	private boolean mayChange(ServerLevel level, BlockPos pos) {
-		return (this.owner == null || getOwner() != null) && mayInteract(level, pos) && mayBreak(level, pos);
+		Entity thrower = getOwner();
+
+		// Without the thrower, who may have left the server, nobody knows what it may break.
+		if (this.owner != null && thrower == null || !level.getGameRules().get(GameRules.PROJECTILES_CAN_BREAK_BLOCKS)) {
+			return false;
+		}
+
+		return thrower instanceof Player player ? player.mayBuild() && player.mayInteract(level, pos)
+				: thrower == null || level.getGameRules().get(GameRules.MOB_GRIEFING);
 	}
 
 	/** Shatters or not, once per throw. */

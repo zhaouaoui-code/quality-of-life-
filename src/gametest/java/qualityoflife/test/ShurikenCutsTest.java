@@ -134,8 +134,8 @@ public class ShurikenCutsTest {
 			room(helper);
 			fill(helper, 1, 1, 3, 6, 6, 3, glass);
 			Mob cow = dummy(helper, EntityTypes.COW, new Vec3(3.5, 1.0, 5.5));
-			land(helper, launch(helper, null, new Vec3(3.5, 2.0, 1.4)));
-			helper.assertTrue(helper.getBlockState(new BlockPos(3, 1, 3)).isAir() || helper.getBlockState(new BlockPos(3, 2, 3)).isAir(), "It did not break the " + glass);
+			land(helper, launch(helper, null, new Vec3(3.5, 2.3, 1.4)));
+			helper.assertTrue(helper.getBlockState(new BlockPos(3, 2, 3)).isAir(), "It did not break the " + glass);
 			helper.assertTrue(count(helper, glass) == 35, "Of the 36 " + glass + " " + count(helper, glass) + " are left");
 			helper.assertTrue(lost(cow) == ObsidianShuriken.DAMAGE, "Behind the " + glass + " it did " + lost(cow) + " damage");
 			// As if someone had broken it by hand.
@@ -169,8 +169,16 @@ public class ShurikenCutsTest {
 
 		for (int i = 0; i < 40 && stayed < 3; i++) {
 			Mob golem = dummy(helper, EntityTypes.IRON_GOLEM, new Vec3(3.5, 2.0, 5.0));
-			ObsidianShuriken shuriken = land(helper, launch(helper, null, new Vec3(3.5, 3.5, 1.5)));
+			ObsidianShuriken shuriken = launch(helper, null, new Vec3(3.5, 3.5, 1.5));
+
+			for (int tick = 0; tick < 10 && lost(golem) == 0.0F; tick++) {
+				shuriken.tick();
+			}
+
 			helper.assertTrue(lost(golem) == ObsidianShuriken.DAMAGE, "It missed");
+			// As after a deep fall, fast enough for glass.
+			shuriken.setDeltaMovement(0.0, -1.0, 0.0);
+			land(helper, shuriken);
 			stayed += shuriken.isRemoved() ? 0 : 1;
 			shuriken.discard();
 			golem.discard();
@@ -185,8 +193,7 @@ public class ShurikenCutsTest {
 		room(helper);
 		fill(helper, 1, 1, 4, 6, 6, 4, Blocks.GLASS);
 		BlockPos.betweenClosed(1, 1, 3, 6, 6, 3).forEach(pos -> helper.setBlock(pos.immutable(), VINE));
-		ObsidianShuriken shuriken = launch(helper, owner, new Vec3(3.5, 3.5, 1.4));
-		land(helper, shuriken);
+		land(helper, launch(helper, owner, new Vec3(3.5, 3.5, 1.4)));
 		int glass = count(helper, Blocks.GLASS);
 		int vines = count(helper, Blocks.VINE);
 		helper.assertTrue(may ? glass == 35 && vines < 36 : glass == 36 && vines == 36, who + " left " + glass + " glass and " + vines + " vines");
@@ -220,6 +227,7 @@ public class ShurikenCutsTest {
 		player.setGameMode(GameType.ADVENTURE);
 		assertBreaks(helper, player, false, "A player on an adventure");
 		player.setGameMode(GameType.SURVIVAL);
+		assertBreaks(helper, player, true, "A player after the adventure");
 		golem.discard();
 		assertBreaks(helper, golem, false, "Somebody who is gone");
 		player.discard();
@@ -246,7 +254,7 @@ public class ShurikenCutsTest {
 			helper.assertTrue(helper.getBlockState(new BlockPos(3, y, 3)).is(Blocks.VINE) == y > 4, "Wrong at height " + y);
 		}
 
-		helper.assertTrue(count(helper, Blocks.VINE) <= 2 + others && count(helper, Blocks.JUNGLE_LOG) == 6, "It cut more than that");
+		helper.assertTrue(count(helper, Blocks.VINE) == 2 + others && count(helper, Blocks.JUNGLE_LOG) == 6, "It cut more than that");
 		helper.assertTrue(dropped(helper, Items.VINE) == 4, dropped(helper, Items.VINE) + " vines dropped");
 		helper.assertTrue(shuriken.isRemoved() || helper.relativeVec(shuriken.position()).z > 3.8, "The vines stopped it");
 		room(helper);
@@ -283,6 +291,60 @@ public class ShurikenCutsTest {
 		helper.succeed();
 	}
 
+	/** Without the glass behind it a vine would only disappear. */
+	@GameTest
+	public void vinesOnGlassDropToo(GameTestHelper helper) {
+		// From different places, so that it gets to both of them in one tick or not.
+		for (double z : new double[] {1.2, 1.6, 2.0, 2.4, 2.8}) {
+			room(helper);
+			fill(helper, 3, 1, 4, 3, 4, 4, Blocks.GLASS);
+			BlockPos.betweenClosed(3, 1, 3, 3, 4, 3).forEach(pos -> helper.setBlock(pos.immutable(), VINE));
+			land(helper, launch(helper, null, new Vec3(3.5, 4.6, z)));
+			helper.assertTrue(count(helper, Blocks.GLASS) == 3 && count(helper, Blocks.VINE) == 0 && dropped(helper, Items.VINE) == 4,
+					"From " + z + " it left " + count(helper, Blocks.GLASS) + " glass and " + count(helper, Blocks.VINE) + " vines, and " + dropped(helper, Items.VINE) + " dropped");
+		}
+
+		room(helper);
+		helper.succeed();
+	}
+
+	/** They are flat, and what flies past in front of them does nothing. */
+	@GameTest
+	public void itHasToTouchThem(GameTestHelper helper) {
+		for (double x : new double[] {3.8, 3.2}) {
+			room(helper);
+			fill(helper, 4, 1, 3, 4, 6, 3, Blocks.JUNGLE_LOG);
+			BlockPos.betweenClosed(3, 1, 3, 3, 6, 3).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.VINE.defaultBlockState().setValue(VineBlock.EAST, true)));
+			land(helper, launch(helper, null, new Vec3(x, 4.6, 1.2)));
+			helper.assertTrue(count(helper, Blocks.VINE) == (x > 3.5 ? 2 : 6), "At " + x + " it left " + count(helper, Blocks.VINE) + " vines");
+		}
+
+		room(helper);
+		helper.succeed();
+	}
+
+	/** Whoever stands right in front of a tree stands in its vines, but only climbers hold on to them. */
+	@GameTest
+	public void itCutsTheOnesRightInFront(GameTestHelper helper) {
+		room(helper);
+		fill(helper, 3, 1, 5, 3, 6, 5, Blocks.JUNGLE_LOG);
+		BlockPos.betweenClosed(3, 1, 4, 3, 6, 4).forEach(pos -> helper.setBlock(pos.immutable(), VINE));
+		ServerPlayer player = AngryMushlingTest.player(helper, new Vec3(3.5, 1.0, 4.3));
+		player.setOnGround(true);
+		throwFrom(helper, player, AHEAD);
+		helper.assertTrue(count(helper, Blocks.VINE) == 4, count(helper, Blocks.VINE) + " vines are left");
+		player.discard();
+		room(helper);
+		helper.succeed();
+	}
+
+	private static void throwFrom(GameTestHelper helper, ServerPlayer player, Vec3 way) {
+		ObsidianShuriken shuriken = new ObsidianShuriken(helper.getLevel(), player, new ItemStack(Obsidian.SHURIKEN), null);
+		shuriken.shoot(way.x, way.y, way.z, ObsidianShurikenItem.SPEED, 0.0F);
+		helper.getLevel().addFreshEntity(shuriken);
+		land(helper, shuriken);
+	}
+
 	/** Not the ones that its thrower holds on to. */
 	@GameTest
 	public void climbersDoNotFall(GameTestHelper helper) {
@@ -293,12 +355,20 @@ public class ShurikenCutsTest {
 			helper.setBlock(new BlockPos(3, y, 3), Blocks.VINE.defaultBlockState().setValue(VineBlock.NORTH, true));
 		}
 
-		ServerPlayer player = AngryMushlingTest.player(helper, new Vec3(3.5, 2.0, 3.5));
-		ObsidianShuriken shuriken = new ObsidianShuriken(helper.getLevel(), player, new ItemStack(Obsidian.SHURIKEN), null);
-		shuriken.shoot(AHEAD.x, AHEAD.y, AHEAD.z, ObsidianShurikenItem.SPEED, 0.0F);
-		helper.getLevel().addFreshEntity(shuriken);
-		land(helper, shuriken);
-		helper.assertTrue(count(helper, Blocks.VINE) == 6, count(helper, Blocks.VINE) + " vines are left");
+		ServerPlayer player = AngryMushlingTest.player(helper, new Vec3(3.5, 2.0, 3.3));
+		player.setOnGround(false);
+
+		// Level, up, and at the tree right above.
+		for (Vec3 way : List.of(AHEAD, new Vec3(0.0, 1.0, 0.3), new Vec3(0.0, 1.0, -0.2))) {
+			throwFrom(helper, player, way);
+			helper.assertTrue(count(helper, Blocks.VINE) == 6, "After throwing one to " + way + " " + count(helper, Blocks.VINE) + " vines are left");
+		}
+
+		// Those are below, and do not hold anybody.
+		player.snapTo(helper.absoluteVec(new Vec3(3.5, 4.2, 3.3)));
+		player.setOnGround(false);
+		throwFrom(helper, player, new Vec3(0.0, -1.0, 0.0));
+		helper.assertTrue(count(helper, Blocks.VINE) < 6 && helper.getBlockState(new BlockPos(3, 4, 3)).is(Blocks.VINE), "Below the climber it left " + count(helper, Blocks.VINE) + " vines");
 		player.discard();
 		room(helper);
 		helper.succeed();
