@@ -30,10 +30,13 @@ abstract class ServerPlayerMixin implements SlammingPlayer {
 	}
 
 	@Override
-	public boolean qualityOfLife$stopSlam() {
-		boolean lifted = this.qualityOfLife$slamTicks > 0;
+	public boolean qualityOfLife$isSlamming() {
+		return this.qualityOfLife$slamTicks > 0;
+	}
+
+	@Override
+	public void qualityOfLife$stopSlam() {
 		this.qualityOfLife$slamTicks = 0;
-		return lifted;
 	}
 
 	@Inject(method = "tick", at = @At("HEAD"))

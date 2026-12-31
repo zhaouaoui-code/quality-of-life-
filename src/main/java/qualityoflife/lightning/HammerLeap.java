@@ -19,8 +19,11 @@ import net.minecraft.stats.Stats;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.gameevent.GameEvent;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 import qualityoflife.QualityOfLife;
 
@@ -66,7 +69,7 @@ public final class HammerLeap {
 	public static boolean tryToLeap(ServerPlayer player) {
 		InteractionHand hand = ThorsHammerItem.findHammer(player);
 		// The first of the two taps has already lifted the hammer for a ground slam.
-		boolean lifted = ((SlammingPlayer) player).qualityOfLife$stopSlam();
+		boolean lifted = ((SlammingPlayer) player).qualityOfLife$isSlamming();
 
 		if (hand == null || !lifted && ThorsHammerItem.rests(player) || !GroundSlam.canSlam(player, hand) || HammerBolt.isAboutToShoot(player)) {
 			return false;
@@ -74,11 +77,18 @@ public final class HammerLeap {
 
 		ServerLevel level = player.level();
 
-		if (!level.noCollision(player, player.getBoundingBox().expandTowards(0.0, ROOM, 0.0))) {
-			player.sendOverlayMessage(Component.translatable(Lightning.THORS_HAMMER.getDescriptionId() + ".no_room"));
+		String problem = findProblem(level, player);
+
+		if (problem != null) {
+			// If it can't be a leap, it still is a ground slam.
+			if (!lifted) {
+				player.sendOverlayMessage(Component.translatable(Lightning.THORS_HAMMER.getDescriptionId() + problem));
+			}
+
 			return false;
 		}
 
+		((SlammingPlayer) player).qualityOfLife$stopSlam();
 		// If the first tap was in the air, it only said that the ground is too far away.
 		player.sendOverlayMessage(Component.empty());
 		HammerBolt.stopCharging(player);
@@ -98,6 +108,17 @@ public final class HammerLeap {
 		return true;
 	}
 
+	/** What keeps them on the ground, or null. */
+	private static @Nullable String findProblem(ServerLevel level, ServerPlayer player) {
+		AABB box = player.getBoundingBox().deflate(1.0E-5);
+
+		if (level.getBlockStates(box).anyMatch(state -> state.is(Blocks.COBWEB) || state.is(Blocks.SWEET_BERRY_BUSH) || state.is(Blocks.POWDER_SNOW))) {
+			return ".stuck";
+		}
+
+		return level.noCollision(player, box.expandTowards(0.0, ROOM, 0.0)) ? null : ".no_room";
+	}
+
 	private static void pull(ServerPlayer player) {
 		Vec3 begin = player.position();
 		Vec3 before = player.currentImpulseImpactPos;
@@ -109,10 +130,25 @@ public final class HammerLeap {
 
 		player.setIgnoreFallDamageFromCurrentImpulse(true, begin);
 		player.resetFallDistance();
+		move(player, SPEED);
+	}
+
+	private static void move(ServerPlayer player, double speed) {
 		// They keep running. Only their client knows how fast that is, but it tells where they are.
 		Vec3 way = player.getKnownMovement();
-		player.setDeltaMovement(way.x, SPEED, way.z);
+		player.setDeltaMovement(way.x, speed, way.z);
 		player.connection.send(new ClientboundSetEntityMotionPacket(player));
+	}
+
+	/** How fast they rise after this many ticks. */
+	private static double speedAfter(long ticks) {
+		double speed = SPEED;
+
+		for (long i = 0; i < ticks; i++) {
+			speed = (speed - 0.08) * 0.98;
+		}
+
+		return speed;
 	}
 
 	/** Lightning comes down to the hammer, and pulls it up. */
@@ -144,6 +180,11 @@ public final class HammerLeap {
 		if (ticks >= RISE_TICKS || !player.isAlive() || !(player.getItemInHand(leap.hand()).getItem() instanceof ThorsHammerItem)) {
 			player.removeAttached(LEAPING);
 			return;
+		}
+
+		// Whoever holds on to a ladder or a vine would only climb it.
+		if (ticks > 0 && player.onClimbable()) {
+			move(player, speedAfter(ticks));
 		}
 
 		Vec3 above = player.getEyePosition().add(HammerBolt.side(player, leap.hand()).scale(0.4)).add(0.0, 0.9, 0.0);

@@ -24,7 +24,7 @@ abstract class FirstPersonHandsAndItemsRendererMixin {
 	private void qualityOfLife$smash(FirstPersonHandsAndItemsRenderer renderer, float progress, PoseStack pose, int side, HumanoidArm arm, Operation<Void> swingArm,
 			@Local(argsOnly = true) PlayerRenderState player) {
 		// Someone who is pulled up may just have lifted the hammer for something else.
-		if (player.avatarRenderState != null && LeapPose.holds(player.avatarRenderState, arm)) {
+		if (player.avatarRenderState != null && LeapPose.hold(player.avatarRenderState, arm, pose)) {
 			return;
 		}
 

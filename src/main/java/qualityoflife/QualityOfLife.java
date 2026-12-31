@@ -22,7 +22,7 @@ import qualityoflife.mushroom.Mushrooms;
 import qualityoflife.obsidian.Obsidian;
 import qualityoflife.sapling.Saplingers;
 import qualityoflife.shulker.ShulkerBullets;
-import qualityoflife.villager.VillagerBucketItem;
+import qualityoflife.villager.OldVillagerBucketItem;
 
 public final class QualityOfLife implements ModInitializer {
 	public static final String MOD_ID = "quality_of_life";
@@ -40,7 +40,7 @@ public final class QualityOfLife implements ModInitializer {
 		Obsidian.initialize();
 		Saplingers.initialize();
 		ShulkerBullets.initialize();
-		VillagerBucketItem.initialize();
+		OldVillagerBucketItem.initialize();
 	}
 
 	/** Lets all other listeners go first, so that mods that protect land can refuse something before it happens. */

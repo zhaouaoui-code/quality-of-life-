@@ -23,7 +23,7 @@
 			"qualityoflife.test.ShulkerBulletTest",
 			"qualityoflife.test.ShurikenPouchTest",
 			"qualityoflife.test.ThorsHammerTest",
-			"qualityoflife.test.VillagerBucketTest"
+			"qualityoflife.test.OldVillagerBucketTest"
 		],
 		"fabric-client-gametest": [
 			"qualityoflife.test.ElementalPlaythroughTest",

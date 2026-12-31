@@ -55,8 +55,6 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.monster.hoglin.Hoglin;
 import net.minecraft.world.entity.monster.zombie.Zombie;
-import net.minecraft.world.entity.npc.villager.Villager;
-import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
@@ -108,7 +106,6 @@ import qualityoflife.sapling.Saplinger;
 import qualityoflife.sapling.SaplingerSpawner;
 import qualityoflife.sapling.SaplingerType;
 import qualityoflife.sapling.Saplingers;
-import qualityoflife.villager.VillagerBucketItem;
 
 /** Plays every feature the way a player would, with real keys in a real client, and photographs it. */
 public class PlaythroughTest implements FabricClientGameTest {
@@ -229,7 +226,6 @@ public class PlaythroughTest implements FabricClientGameTest {
 		step("breaking mushrooms by hand", this::breakMushrooms);
 		step("mushling flees", this::mushlingFlees);
 		step("mushling ignores beetroot", this::mushlingIgnoresBeetroot);
-		step("villager bucket", this::carryVillager);
 	}
 
 	private void ballSteps() {
@@ -712,46 +708,6 @@ public class PlaythroughTest implements FabricClientGameTest {
 			return -12.0;
 		}), 40);
 		check(rooted < open * 0.6, "Walked " + rooted + " through roots and " + open + " without");
-	}
-
-	// Villagers
-
-	private void carryVillager() {
-		arena(Blocks.GRASS_BLOCK);
-		placePlayer(0.0, 0.0, 0.0F, 15.0F);
-		hold(new ItemStack(Items.BUCKET));
-		String before = onServer(level -> {
-			Villager villager = spawn(level, EntityTypes.VILLAGER, new Vec3(0.0, FLOOR, 2.0), 180.0F);
-			villager.setVillagerData(villager.getVillagerData().withProfession(
-					BuiltInRegistries.VILLAGER_PROFESSION.getOrThrow(VillagerProfession.CLERIC)).withLevel(2));
-			villager.setVillagerXp(20);
-			villager.setNoAi(true);
-			return describe(villager);
-		});
-		photograph("villager-before");
-		use();
-		context.waitTicks(5);
-		String name = context.computeOnClient(client -> client.player.getMainHandItem().getHoverName().getString());
-		check(name.equals("Cleric Villager Bucket"), "Holding " + name);
-		check(onServer(level -> all(level, Villager.class).isEmpty()), "The villager is still there");
-		photographWithHud("villager-in-bucket");
-		context.getInput().lookAt(0.0F, 40.0F);
-		context.waitTicks(3);
-		use();
-		context.waitTicks(5);
-		check(onServer(level -> all(level, Villager.class).size() == 1), "The villager did not come out");
-		String after = onServer(level -> describe(all(level, Villager.class).getFirst()));
-		check(before.equals(after), "Villager changed from " + before + " to " + after);
-		check(onServer(level -> player().getMainHandItem().is(Items.BUCKET)), "The bucket should be empty again");
-		context.getInput().lookAt(0.0F, 15.0F);
-		photograph("villager-after");
-	}
-
-	private static String describe(Villager villager) {
-		StringBuilder text = new StringBuilder(villager.getUUID() + " " + villager.getVillagerData().profession().getRegisteredName()
-				+ " " + villager.getVillagerData().level() + " " + villager.getVillagerXp());
-		villager.getOffers().forEach(offer -> text.append("; ").append(offer.getCostA()).append(" for ").append(offer.getResult()));
-		return text.toString();
 	}
 
 	private void throwRedAtFeet() {

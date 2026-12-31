@@ -1,14 +1,18 @@
 package qualityoflife.test;
 
+import java.util.List;
+
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
@@ -130,11 +134,44 @@ public class HammerLeapTest {
 		helper.setBlock(above, Blocks.STONE);
 		helper.assertFalse(HammerLeap.tryToLeap(player), "Right below a ceiling");
 		helper.setBlock(above, Blocks.AIR);
+
+		for (Block sticky : List.of(Blocks.COBWEB, Blocks.SWEET_BERRY_BUSH, Blocks.POWDER_SNOW)) {
+			helper.setBlock(new BlockPos(3, 1, 3), sticky);
+			helper.assertFalse(HammerLeap.tryToLeap(player), "In " + sticky);
+		}
+
+		helper.setBlock(new BlockPos(3, 1, 3), Blocks.AIR);
 		player.addEffect(new MobEffectInstance(Lightning.SHOCKED, 10));
 		helper.assertFalse(HammerLeap.tryToLeap(player), "While they are stunned");
 		player.removeAllEffects();
 		helper.assertTrue(charges(player) == 2 && !player.hasAttached(HammerLeap.LEAPING), "It should not have cost anything");
 		helper.assertTrue(HammerLeap.tryToLeap(player), "Now it should work");
+		player.discard();
+		helper.succeed();
+	}
+
+	/** In a low cave the second tap does nothing, and the first one still slams the ground. */
+	@GameTest(maxTicks = 60)
+	public void slamsBelowALowCeiling(GameTestHelper helper) {
+		ServerPlayer player = leaper(helper, 3);
+		helper.setBlock(new BlockPos(3, 3, 3), Blocks.STONE);
+		Mob husk = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new BlockPos(5, 1, 5));
+		helper.assertTrue(GroundSlam.tryToSlam(player), "The slam should begin");
+		helper.startSequence().thenIdle(3).thenExecute(() -> helper.assertFalse(HammerLeap.tryToLeap(player), "There is no room"))
+				.thenIdle(GroundSlam.WINDUP + 5).thenExecute(() -> {
+					helper.assertTrue(charges(player) == 2, "Both together cost " + (3 - charges(player)) + " charges");
+					helper.assertTrue(husk.getHealth() < husk.getMaxHealth(), "The hammer did not hit the ground");
+					player.discard();
+				}).thenSucceed();
+	}
+
+	/** Things that one can stand on touch their feet, but they are not in the way. */
+	@GameTest
+	public void leapsFromABoat(GameTestHelper helper) {
+		ServerPlayer player = leaper(helper, 1);
+		Entity boat = helper.spawn(EntityTypes.OAK_BOAT, PLACE);
+		player.setPos(player.getX(), boat.getBoundingBox().maxY, player.getZ());
+		helper.assertTrue(HammerLeap.tryToLeap(player), "The boat is not above the player");
 		player.discard();
 		helper.succeed();
 	}

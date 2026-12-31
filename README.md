@@ -318,11 +318,8 @@ that is enchanted with **Loyalty**, at any level.
 
 ### Villager buckets
 
-Right-click a villager with an empty **bucket** to pick it up, and right-click the ground to put it down.
-The same villager comes out, with its profession, level, trades, health and name. The bucket is named after
-its profession, such as Cleric Villager Bucket.
-
-It lets go of its bed and workstation when picked up, so it can use new ones where you put it down.
+Carrying villagers in buckets is a mod of its own since version 1.7.2: **Villagers and Buckets**. If you still have a full
+bucket from an older version, right-click the ground to put the villager down. The other mod takes over old buckets, too.
 
 ## Installing
 

@@ -65,6 +65,7 @@ public final class LeapPose {
 
 		float amount = rising.amount;
 		float inwards = rising.arm == HumanoidArm.RIGHT ? 1.0F : -1.0F;
+		SmashPose.applyLifted(model, state, rising.arm, 1.0F - amount);
 		turn(model.getArm(rising.arm), amount, -178.0F, inwards * 6.0F);
 		turn(model.getArm(rising.arm.getOpposite()), amount, 22.0F, inwards * -14.0F);
 
@@ -95,14 +96,20 @@ public final class LeapPose {
 			return false;
 		}
 
-		stack.rotateDegrees(Axis.XP, rising.amount * -42.0F);
+		stack.rotateDegrees(Axis.XP, Mth.lerp(rising.amount, SmashPose.tiltLifted(state, arm), -42.0F));
 		return true;
 	}
 
-	/** Whether the hand of the player is already where it should be, so that nothing else must move it. */
-	public static boolean holds(ArmedEntityRenderState state, HumanoidArm arm) {
+	/** Called when the hand of the player is in its place, except for what is left of lifting the hammer. Returns whether nothing else must move it. */
+	public static boolean hold(ArmedEntityRenderState state, HumanoidArm arm, PoseStack stack) {
 		Rising rising = state.getData(RISING);
-		return rising != null && rising.arm == arm && holdsHammer(state, arm);
+
+		if (rising == null || rising.arm != arm || !holdsHammer(state, arm)) {
+			return false;
+		}
+
+		SmashPose.holdLifted(state, arm, stack, 1.0F - rising.amount);
+		return true;
 	}
 
 	/** What the player sees in front of them. Called before the hand gets to its place. */

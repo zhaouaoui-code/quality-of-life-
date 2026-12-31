@@ -39,6 +39,9 @@ public final class ReturningHammers {
 	private static final double[] CLIMBS = {0.25, 0.1, 0.0};
 	/** How far beside the right direction they may appear, in degrees. */
 	private static final float[] ASIDE = {0.0F, 25.0F, -25.0F, 50.0F, -50.0F};
+	/** If a wall is closer than this in all of these directions, they come from somewhere else. In blocks. */
+	private static final double TOO_CLOSE = 4.0;
+	private static final float[] ELSEWHERE = {80.0F, -80.0F, 110.0F, -110.0F, 140.0F, -140.0F, 180.0F};
 	/** How far apart several of them fly, in degrees. */
 	private static final float SPREAD = 12.0F;
 
@@ -157,18 +160,31 @@ public final class ReturningHammers {
 
 	/** As far away as they can see in that direction, or a little beside it: most beds are in a room, and behind a wall nobody would notice it. */
 	private static Vec3 findStart(ServerPlayer player, float way, double distance) {
+		Vec3 eye = player.getEyePosition();
+		Vec3 best = findStart(player, way, distance, ASIDE, 120.0);
+
+		if (best.distanceTo(eye) < TOO_CLOSE) {
+			Vec3 other = findStart(player, way, distance, ELSEWHERE, 360.0);
+			return other.distanceTo(eye) > best.distanceTo(eye) ? other : best;
+		}
+
+		return best;
+	}
+
+	/** One that is this many degrees beside the right direction would be worth nothing. */
+	private static Vec3 findStart(ServerPlayer player, float way, double distance, float[] directions, double worthless) {
 		ServerLevel level = player.level();
 		Vec3 eye = player.getEyePosition();
-		Vec3 best = null;
+		Vec3 best = eye;
 		double most = 0.0;
 
-		for (float aside : ASIDE) {
+		for (float aside : directions) {
 			for (double climb : CLIMBS) {
 				Vec3 direction = Vec3.directionFromRotation(0.0F, way + aside).add(0.0, climb, 0.0).normalize();
 				Vec3 end = level.clip(new ClipContext(eye, eye.add(direction.scale(distance)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player)).getLocation();
 				double seen = eye.distanceTo(end);
 				// Better a little less far than from the wrong side.
-				double worth = seen * (1.0 - Math.abs(aside) / 120.0);
+				double worth = seen * (1.0 - Math.abs(aside) / worthless);
 
 				if (worth > most && level.isPositionEntityTicking(BlockPos.containing(end))) {
 					most = worth;
@@ -177,7 +193,7 @@ public final class ReturningHammers {
 			}
 		}
 
-		return best == null ? eye : best;
+		return best;
 	}
 
 	/** In which direction they died, in degrees, or right ahead if that is in another world or just here. */

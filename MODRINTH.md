@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Name | Armors, Mushrooms, and Conveniences |
-| Summary | Grazes and waves, homing shulker bullets, Thor's Hammer, lightning power, ore gremlins, mushroom creatures, walking saplings that turn into giant trees, obsidian shuriken, dynamite and fire TNT, villagers in buckets, and armor alloys. |
+| Summary | Grazes and waves, homing shulker bullets, Thor's Hammer, lightning power, ore gremlins, mushroom creatures, walking saplings that turn into giant trees, obsidian shuriken, dynamite and fire TNT, and armor alloys. |
 | Project type | Mod |
 | Loader | Fabric |
 | Game version | 26.3 |
@@ -133,7 +133,7 @@ Craft it from **2 iron blocks, a netherite ingot, 2 wind charges, a breeze rod a
 
 - **Right-click throws it.** It flies head first, hits up to 3 mobs, one after the other, and then comes back to your hand by itself.
   After that it rests for a second. Each throw makes you a little hungry, like sprinting does.
-- **It never leaves you.** If you die it doesn't drop: 2 seconds after you respawn, it comes flying from where you died and lands in your inventory.
+- **It never leaves you.** If you die it doesn't drop, except in hardcore: 2 seconds after you respawn, it comes flying from where you died and lands in your inventory.
 - **Sneak and right-click puts it down**, so that lightning can charge it: from a lightning rod, a copper wire or a charged
   Tesla Coil. With an empty hammer in your hand, look at a charged coil and press T, or right-click it, to take its charge. A battery can charge the coil, but not the hammer itself.
 - **Tap T with a charged hammer** to lift it over your head and smash it into the ground. Lightning deals 5 hearts to everyone within 5 blocks and throws them back.
@@ -142,11 +142,6 @@ Craft it from **2 iron blocks, a netherite ingot, 2 wind charges, a breeze rod a
 - **Hold T for 2 seconds and let go** to shoot a lightning bolt as far as an arrow can fly. It does 100 damage, enough for the toughest leader zombie, and 25 to bosses (the ender dragon only when you hit its head).
   From there it jumps to monsters close by for 2 hearts each.
 - A strike of lightning gives the hammer 3 charges, and that is all it can hold. Each slam, each leap and each bolt takes one. You can give the hammer another key in the controls.
-
-### Villager buckets
-
-Right-click a villager with a bucket to carry it, and right-click the ground to put it down. The same villager
-comes out, with its profession, level, trades and name.
 
 ### Speed alloys
 
@@ -197,11 +192,12 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 
 - A strike of lightning gives Thor's Hammer 3 charges instead of 2, and so does a Tesla Coil. It can hold 3 now.
 - Thor's Hammer is harder to make: the trident for it must be enchanted with Loyalty.
-- You keep Thor's Hammer when you die. 2 seconds after you respawn, it comes flying from where you died and lands in your inventory.
+- You keep Thor's Hammer when you die, except in hardcore. 2 seconds after you respawn, it comes flying from where you died and lands in your inventory.
 - New move for Thor's Hammer: tap T twice, and it pulls you 12 blocks up into the air. It takes one charge, and falling back down to where you started doesn't hurt.
 - T does everything with a charged Thor's Hammer now: tap it to slam the ground, tap it twice to leap, or hold it for 2 seconds and let go to shoot the lightning bolt. R is free again.
 - Liquid Aether is harder to make: a totem of undying with a breeze, blaze, wave and graze rod around it, and a potion of Healing or Regeneration in each corner. It no longer needs diamonds or nether wart.
 - Wave balls no longer fly through three enemies. They burst at the first one, or on the ground, into jets and drops of water. These fly 8 blocks far in every direction, in the air and under water, and take 3 hearts from everyone they reach, even from whoever threw it.
+- Carrying villagers in buckets is a mod of its own now: Villagers and Buckets. If a villager still sits in one of your buckets, right-click the ground to put it down as before, or install the other mod, which takes your old buckets over.
 - Fixed: a click on Liquid Aether in the recipe book could put a water bottle or another wrong potion into the crafting table.
 
 ## Changelog for 1.7.1

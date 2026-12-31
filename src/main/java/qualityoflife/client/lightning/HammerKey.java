@@ -36,6 +36,8 @@ public final class HammerKey {
 
 	/** Whoever presses it again within this many ticks after a tap wants to leap. By then the hammer is only on its way up. */
 	private static final int SECOND_TAP = GroundSlam.WINDUP - 2;
+	/** Only someone who let go of it in between can press it again that soon. Held down it clicks by itself, but later. In ticks. */
+	private static final int QUICK_TAP = 4;
 
 	/** Right after the last charge was used the chat would be in the way of someone who pressed the key once more. In ticks. */
 	private static final int PAUSE = 35;
@@ -101,18 +103,28 @@ public final class HammerKey {
 			use = findUse(client, player);
 			held = 0;
 
-			// On a slow computer both taps can come within the same tick.
-			if (use == Use.PRESSED && (secondTap > 0 || clicks > 1 && !KEY.isDown() && !ThorsHammerItem.rests(player)) && ClientPlayNetworking.canSend(LeapRequest.TYPE)) {
-				use = Use.DONE;
-				leaps = true;
-				pause = PAUSE;
+			// Both taps can come within the same tick.
+			if (use == Use.PRESSED && (secondTap > 0 || (clicks == 2 || clicks > 2 && !KEY.isDown()) && !ThorsHammerItem.rests(player))) {
+				leap();
 			}
 
 			secondTap = 0;
+		} else if (use == Use.PRESSED && held < QUICK_TAP && !ThorsHammerItem.rests(player)) {
+			// They let go of it and pressed it again between two ticks.
+			leap();
 		}
 
 		if (use != Use.NONE && isChatKey(client)) {
 			drain(client.options.keyChat);
+		}
+	}
+
+	private static void leap() {
+		if (ClientPlayNetworking.canSend(LeapRequest.TYPE)) {
+			use = Use.DONE;
+			leaps = true;
+			pause = PAUSE;
+			secondTap = 0;
 		}
 	}
 

@@ -123,6 +123,7 @@
   "block.quality_of_life.thors_hammer.hint_bolt": "Hold %s: charge a lightning bolt, let go to shoot",
   "block.quality_of_life.thors_hammer.hint_leap": "Tap %s twice: leap up into the air",
   "block.quality_of_life.thors_hammer.no_room": "There is no room above you",
+  "block.quality_of_life.thors_hammer.stuck": "You are stuck in here",
   "block.quality_of_life.thors_hammer.ready": "Let go of %s to shoot",
   "block.quality_of_life.thors_hammer.no_ground": "You are too high above the ground",
   "block.quality_of_life.thors_hammer.worn_out": "The hammer is too worn out to be thrown. A block of iron repairs it in an anvil.",

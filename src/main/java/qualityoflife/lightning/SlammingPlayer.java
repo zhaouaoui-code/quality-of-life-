@@ -6,6 +6,8 @@ import net.minecraft.world.InteractionHand;
 public interface SlammingPlayer {
 	void qualityOfLife$startSlam(InteractionHand hand);
 
-	/** Something else happens instead. Returns whether they were at it. */
-	boolean qualityOfLife$stopSlam();
+	boolean qualityOfLife$isSlamming();
+
+	/** Something else happens instead. */
+	void qualityOfLife$stopSlam();
 }

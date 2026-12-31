@@ -3,7 +3,7 @@
 	"id": "quality_of_life",
 	"version": "${version}",
 	"name": "Armors, Mushrooms, and Conveniences",
-	"description": "Grazes and waves, Thor's Hammer, lightning power, ore gremlins, homing shulker bullets, mushroom creatures, walking saplings that turn into giant trees, obsidian shuriken, throwable dynamite, villagers in buckets, armor alloys, and a warped fungus that scares hoglins.",
+	"description": "Grazes and waves, Thor's Hammer, lightning power, ore gremlins, homing shulker bullets, mushroom creatures, walking saplings that turn into giant trees, obsidian shuriken, throwable dynamite, armor alloys, and a warped fungus that scares hoglins.",
 	"license": "MIT",
 	"icon": "assets/quality_of_life/icon.png",
 	"environment": "*",

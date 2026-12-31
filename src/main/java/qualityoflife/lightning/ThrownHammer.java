@@ -80,6 +80,8 @@ public class ThrownHammer extends AbstractArrow {
 	private static final EntityDataAccessor<ItemStack> HAMMER = SynchedEntityData.defineId(ThrownHammer.class, EntityDataSerializers.ITEM_STACK);
 	/** The id of the mob it flies to, or 0. */
 	private static final EntityDataAccessor<Integer> TARGET = SynchedEntityData.defineId(ThrownHammer.class, EntityDataSerializers.INT);
+	/** How fast it comes back, compared to other times. From close by it is slower, or nobody would see it. */
+	private static final EntityDataAccessor<Float> PACE = SynchedEntityData.defineId(ThrownHammer.class, EntityDataSerializers.FLOAT);
 
 	/** All hammers on the server that did not get back yet. */
 	private static final Set<ThrownHammer> IN_FLIGHT = new ReferenceOpenHashSet<>();
@@ -94,8 +96,6 @@ public class ThrownHammer extends AbstractArrow {
 	private int returnTicks;
 	/** Whether it flies right into the hand of its owner in this tick. */
 	private boolean arrives;
-	/** How fast it comes back, compared to other times. From close by it is slower, or nobody would see it. */
-	private double pace = 1.0;
 	/** How long its way back took so far, even where the world does not move. */
 	private int homeTicks;
 	/** For how many ticks it was in the air. */
@@ -136,6 +136,7 @@ public class ThrownHammer extends AbstractArrow {
 		super.defineSynchedData(data);
 		data.define(HAMMER, ItemStack.EMPTY);
 		data.define(TARGET, 0);
+		data.define(PACE, 1.0F);
 	}
 
 	/** The hammer as an item, also known to clients. */
@@ -254,7 +255,8 @@ public class ThrownHammer extends AbstractArrow {
 			}
 
 			Vec3 way = owner.getEyePosition().subtract(0.0, 0.4, 0.0).subtract(position());
-			double speed = Math.min(RETURN_SPEED + this.returnTicks * 0.06, MOST_RETURN_SPEED) * Math.min(this.pace + this.returnTicks * 0.01, 1.0);
+			float pace = this.entityData.get(PACE);
+			double speed = Math.min(RETURN_SPEED + this.returnTicks * 0.06, MOST_RETURN_SPEED) * Math.min(pace + this.returnTicks * 0.01, 1.0);
 
 			if ((this.arrives || way.length() <= CATCH_REACH) && owner instanceof ServerPlayer player) {
 				giveTo(player);
@@ -271,7 +273,7 @@ public class ThrownHammer extends AbstractArrow {
 			setDeltaMovement(this.arrives ? way : getDeltaMovement().lerp(way.normalize().scale(speed), turn));
 			this.returnTicks++;
 
-			if (this.pace < 1.0 && level() instanceof ServerLevel level) {
+			if (pace < 1.0F && level() instanceof ServerLevel level) {
 				// Its owner has been waiting for it, and should see it from far away.
 				level.sendParticles(ParticleTypes.ELECTRIC_SPARK, getX(), getY(), getZ(), 4, 0.15, 0.15, 0.15, 0.05);
 			}
@@ -290,9 +292,10 @@ public class ThrownHammer extends AbstractArrow {
 	/** Lets it fly to its owner from there. Returns whether that works. */
 	boolean comeFrom(ServerPlayer owner, Vec3 start) {
 		Vec3 way = owner.getEyePosition().subtract(start);
-		this.pace = Mth.clamp(way.length() / FULL_PACE, 0.2, 1.0);
+		float pace = (float) Mth.clamp(way.length() / FULL_PACE, 0.2, 1.0);
+		this.entityData.set(PACE, pace);
 		setPos(start);
-		setDeltaMovement(way.normalize().scale(RETURN_SPEED * this.pace));
+		setDeltaMovement(way.normalize().scale(RETURN_SPEED * pace));
 		goBack();
 
 		if (!owner.level().addFreshEntity(this)) {

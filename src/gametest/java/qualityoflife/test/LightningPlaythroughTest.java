@@ -86,6 +86,7 @@ import qualityoflife.lightning.CopperWireBlock;
 import qualityoflife.lightning.ElectrifiedFloor;
 import qualityoflife.lightning.GroundSlam;
 import qualityoflife.lightning.HammerBolt;
+import qualityoflife.lightning.HammerLeap;
 import qualityoflife.lightning.Lightning;
 import qualityoflife.lightning.LightningBall;
 import qualityoflife.lightning.LightningCharge;
@@ -226,6 +227,8 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		step("letting go too early", this::letGoTooEarly);
 		step("leaping with the hammer", this::leapWithHammer);
 		step("leaping from a horse", this::leapFromHorse);
+		step("tapping very quickly", this::tapVeryQuickly);
+		step("leaping on a ladder", this::leapOnLadder);
 		step("dying with the hammer", this::dieWithHammer);
 		step("leaving while the hammer is in the air", this::leaveWithoutHammer);
 	}
@@ -1896,26 +1899,15 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		context.getInput().pressKey(InputConstants.KEY_T);
 	}
 
-	/** From the side, from behind, and through the eyes of the player. */
+	/** From behind, from the front, and through the eyes of the player. */
 	private void leapWithHammer() {
-		for (String view : List.of("from-the-side", "from-behind", "through-your-eyes")) {
+		for (String view : List.of("from-behind", "from-the-front", "through-your-eyes")) {
 			arena();
 			spawnHusks(new Vec3(3.0, FLOOR, 1.0));
-			int stand = onServer(level -> {
-				ArmorStand camera = spawn(level, EntityTypes.ARMOR_STAND, new Vec3(-12.0, FLOOR + 5.5, 0.5), -90.0F);
-				camera.setNoGravity(true);
-				camera.setInvisible(true);
-				return camera.getId();
-			});
 			stand(new BlockPos(0, FLOOR, 0));
 			hold(hammer(3));
 			context.getInput().lookAt(0.0F, view.equals("through-your-eyes") ? 5.0F : 0.0F);
-			setCamera(view.equals("from-behind") ? CameraType.THIRD_PERSON_BACK : CameraType.FIRST_PERSON);
-
-			if (view.equals("from-the-side")) {
-				context.runOnClient(client -> client.setCameraEntity(client.level.getEntity(stand)));
-			}
-
+			setCamera(view.equals("from-behind") ? CameraType.THIRD_PERSON_BACK : view.equals("from-the-front") ? CameraType.THIRD_PERSON_FRONT : CameraType.FIRST_PERSON);
 			context.waitTicks(10);
 			tapTwice();
 			double[] top = {0.0};
@@ -1925,7 +1917,6 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 				landed[0] |= top[0] > 5.0 && player().onGround();
 				return landed[0];
 			});
-			context.runOnClient(client -> client.setCameraEntity(client.player));
 			System.out.println("PLAYTHROUGH measured: the hammer pulled the player " + top[0] + " blocks up");
 			check(top[0] > 11.0 && top[0] < 13.5, "It pulled the player " + top[0] + " blocks up");
 			check(landed[0] && onServer(level -> player().getHealth() == player().getMaxHealth()), "The way down cost " + onServer(level -> player().getMaxHealth() - player().getHealth()));
@@ -1936,6 +1927,58 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 			check(slams() == 1 && hurtHusks() == 1 && onServer(level -> player().getY()) < FLOOR + 1.0, "One tap should slam the ground, but there are " + slams() + " charges");
 			setCamera(CameraType.FIRST_PERSON);
 		}
+	}
+
+	/** Whoever taps very quickly lets go and presses again between two ticks, or does all of it within one. */
+	private void tapVeryQuickly() {
+		for (int pause = 0; pause < 2; pause++) {
+			arena();
+			spawnHusks(new Vec3(3.0, FLOOR, 1.0));
+			stand(new BlockPos(0, FLOOR, 0));
+			hold(hammer(3));
+			context.waitTicks(10);
+			context.getInput().holdKey(InputConstants.KEY_T);
+
+			if (pause > 0) {
+				context.waitTick();
+			}
+
+			context.getInput().releaseKey(InputConstants.KEY_T);
+			context.getInput().holdKey(InputConstants.KEY_T);
+			context.waitTick();
+			context.getInput().releaseKey(InputConstants.KEY_T);
+			double top = highest(50);
+			check(top > 11.0 && slams() == 2 && hurtHusks() == 0 && !isChatOpen(), "With " + pause + " ticks in between it is " + top + " blocks, with " + slams() + " charges left");
+		}
+	}
+
+	/** Climbing would slow the player down. */
+	private void leapOnLadder() {
+		arena();
+		command("fill 0 " + FLOOR + " 1 0 " + (FLOOR + 25) + " 1 stone");
+		command("fill 0 " + FLOOR + " 0 0 " + (FLOOR + 25) + " 0 ladder[facing=north]");
+		stand(new BlockPos(0, FLOOR, 0));
+		hold(hammer(1));
+		context.getInput().lookAt(0.0F, 0.0F);
+		context.waitTicks(10);
+		context.getInput().holdKey(InputConstants.KEY_W);
+		tapTwice();
+		double top = highest(HammerLeap.RISE_TICKS + 5);
+		context.getInput().releaseKey(InputConstants.KEY_W);
+		System.out.println("PLAYTHROUGH measured: the hammer pulled the player " + top + " blocks up on a ladder");
+		check(top > 9.0 && slams() == 0, "On a ladder it is " + top + " blocks, with " + slams() + " charges left");
+	}
+
+	/** How high the player gets within this many ticks, in blocks. */
+	private double highest(int ticks) {
+		double top = 0.0;
+
+		for (int i = 0; i < ticks; i++) {
+			context.waitTick();
+			top = Math.max(top, onServer(level -> player().getY() - FLOOR));
+		}
+
+		return top;
 	}
 
 	private void leapFromHorse() {
@@ -1950,13 +1993,7 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		});
 		context.waitTicks(10);
 		tapTwice();
-		double top = 0.0;
-
-		for (int i = 0; i < 50; i++) {
-			context.waitTick();
-			top = Math.max(top, onServer(level -> player().getY() - FLOOR));
-		}
-
+		double top = highest(50);
 		System.out.println("PLAYTHROUGH measured: the hammer pulled the player " + top + " blocks up from a horse");
 		check(top > 9.0 && slams() == 0 && onServer(level -> !player().isPassenger() && player().getHealth() == player().getMaxHealth()), "From a horse it is " + top + " blocks, with " + slams() + " charges left");
 	}

@@ -30,11 +30,15 @@ public final class WaterPlume {
 	private static final int LARGE_LIFE = 23;
 	/** This far below the surface the fountain still gets out of the water, in blocks. */
 	private static final double SHALLOW = 3.0;
+	/** From where water gets onto a step right beside it. */
+	private static final Vec3 STEP = new Vec3(0.0, 1.0, 0.0);
 	/** How many drops one jet of water is made of. */
 	private static final int JET_DROPS = 11;
 
 	/** One drop. */
 	public static final class Drop {
+		/** Where it begins, seen from the middle. */
+		private final Vec3 from;
 		private final Vec3 way;
 		/** How far it gets, in blocks. */
 		private final float reach;
@@ -50,6 +54,11 @@ public final class WaterPlume {
 		private boolean lands;
 
 		private Drop(Vec3 way, float reach, float size, float start, float life, float foam, boolean wet) {
+			this(Vec3.ZERO, way, reach, size, start, life, foam, wet);
+		}
+
+		private Drop(Vec3 from, Vec3 way, float reach, float size, float start, float life, float foam, boolean wet) {
+			this.from = from;
 			this.way = way;
 			this.reach = reach;
 			this.size = size;
@@ -108,7 +117,7 @@ public final class WaterPlume {
 					0.0F, time * (13.0F + 7.0F * random.nextFloat()), 0.6F + 0.4F * random.nextFloat(), wet));
 		}
 
-		turnAway(level, center);
+		turnAway(level, center, random);
 		this.drops.forEach(drop -> findEnd(level, center, drop));
 	}
 
@@ -149,7 +158,7 @@ public final class WaterPlume {
 	/** How far this drop is from the middle. */
 	public Vec3 position(Drop drop, float time) {
 		float fall = Math.max(time - drop.falls, 0.0F);
-		return drop.way.scale(drop.reach * progress(time - drop.start, this.size)).subtract(0.0, 0.5 * GRAVITY * fall * fall, 0.0);
+		return drop.from.add(drop.way.scale(drop.reach * progress(time - drop.start, this.size))).subtract(0.0, 0.5 * GRAVITY * fall * fall, 0.0);
 	}
 
 	/** In blocks per tick. */
@@ -175,20 +184,33 @@ public final class WaterPlume {
 		return drop.lands && drop.end > tick - 1 && drop.end <= tick;
 	}
 
-	/** Right at a wall or at the ground everything flies away from it. */
-	private void turnAway(Level level, Vec3 center) {
+	/** Right at a wall or at the ground everything flies away from it. If the wall is only one block high, half of it gets over it instead. */
+	private void turnAway(Level level, Vec3 center, RandomSource random) {
 		boolean[] closed = new boolean[6];
+		boolean[] high = new boolean[6];
+		Vec3 above = center.add(STEP);
+		boolean isFreeAbove = findWall(level, center, above) == null;
 
 		for (Direction side : Direction.values()) {
 			closed[side.ordinal()] = findWall(level, center, center.relative(side, CLOSE)) != null;
+			high[side.ordinal()] = closed[side.ordinal()] && !(isFreeAbove && findWall(level, above, above.relative(side, CLOSE)) == null);
 		}
 
 		this.drops.replaceAll(drop -> {
+			if (hits(drop.way, closed) && !hits(drop.way, high) && random.nextBoolean()) {
+				return new Drop(STEP, new Vec3(drop.way.x, Math.abs(drop.way.y), drop.way.z), drop.reach, drop.size, drop.start, drop.end - drop.start, drop.foam, this.wet);
+			}
+
 			Vec3 way = new Vec3(turnAway(drop.way.x, closed[Direction.WEST.ordinal()], closed[Direction.EAST.ordinal()]),
 					turnAway(drop.way.y, closed[Direction.DOWN.ordinal()], closed[Direction.UP.ordinal()]),
 					turnAway(drop.way.z, closed[Direction.NORTH.ordinal()], closed[Direction.SOUTH.ordinal()]));
 			return new Drop(way, drop.reach, drop.size, drop.start, drop.end - drop.start, drop.foam, this.wet);
 		});
+	}
+
+	/** Whether something that flies this way gets to one of these walls. */
+	private static boolean hits(Vec3 way, boolean[] walls) {
+		return walls[(way.x < 0.0 ? Direction.WEST : Direction.EAST).ordinal()] || walls[(way.z < 0.0 ? Direction.NORTH : Direction.SOUTH).ordinal()];
 	}
 
 	private static double turnAway(double way, boolean closedBelow, boolean closedAbove) {
@@ -201,7 +223,7 @@ public final class WaterPlume {
 
 	/** It ends where it hits something, or falls into water. */
 	private void findEnd(Level level, Vec3 center, Drop drop) {
-		Vec3 before = center;
+		Vec3 before = center.add(drop.from);
 		float time = drop.start;
 
 		while (time < drop.end) {
