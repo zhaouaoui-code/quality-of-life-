@@ -466,13 +466,17 @@ public class ShroomlordTest {
 		int moved = 0;
 
 		for (int i = 0; i < 12; i++) {
-			Mob victim = dummy(helper, EntityTypes.VILLAGER, new Vec3(1.5, 2.0, 5.5));
+			// Every other one is so far from him already that a place right beside would do.
+			double x = i % 2 == 0 ? 1.5 : 5.5;
+			Mob victim = dummy(helper, EntityTypes.VILLAGER, new Vec3(x, 2.0, 5.5));
 			Vec3 before = victim.position();
-			shoot(helper, lord, MushroomType.WARPED, new Vec3(1.5, 4.8, 5.5), new Vec3(0.0, -1.0, 0.0));
+			shoot(helper, lord, MushroomType.WARPED, new Vec3(x, 4.8, 5.5), new Vec3(0.0, -1.0, 0.0));
 			helper.assertTrue(lost(victim) == ShroomlordSpore.DAMAGE, "It did " + lost(victim) + " damage");
 
-			if (victim.position().distanceTo(before) > 0.1) {
-				moved++;
+			double step = victim.position().subtract(before).horizontalDistance();
+
+			if (step > 0.1) {
+				moved += step >= ShroomlordSpore.MIN_WARP_STEP ? 1 : 0;
 				double distance = victim.position().subtract(lord.position()).horizontalDistance();
 				BlockPos feet = victim.blockPosition();
 				helper.assertTrue(distance >= ShroomlordSpore.MIN_WARP && distance <= ShroomlordSpore.MAX_WARP, "It took him " + distance + " blocks away");

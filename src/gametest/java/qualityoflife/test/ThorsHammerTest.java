@@ -38,6 +38,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -80,6 +81,7 @@ import qualityoflife.lightning.ThorsHammerBlock;
 import qualityoflife.lightning.ThorsHammerBlockEntity;
 import qualityoflife.lightning.ThorsHammerItem;
 import qualityoflife.lightning.ThrownHammer;
+import qualityoflife.shroom.Shrooms;
 
 public class ThorsHammerTest {
 	private static final Block ROD = Blocks.LIGHTNING_ROD.weathering().unaffected();
@@ -509,6 +511,30 @@ public class ThorsHammerTest {
 		helper.runAfterDelay(50, () -> {
 			helper.assertTrue(player.getMainHandItem().is(Items.IRON_SWORD), "The sword should stay in the hand");
 			assertBack(helper, player, 0);
+			helper.succeed();
+		});
+	}
+
+	/** A chestplate that breaks while the hammer flies goes into the first empty slot, and that often is the one of the hammer. */
+	@GameTest(maxTicks = 100)
+	public void aBrokenChestplateMakesRoom(GameTestHelper helper) {
+		ground(helper);
+		ServerPlayer player = player(helper, THROWER, hammer(1));
+		throwAt(player, helper.absoluteVec(new Vec3(5.5, 1.0, 5.5)), InteractionHand.MAIN_HAND);
+
+		for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
+			player.getInventory().setItem(slot, new ItemStack(Items.IRON_SWORD));
+		}
+
+		ItemStack torn = new ItemStack(Shrooms.SPORE_CHESTPLATE);
+		torn.hurtAndBreak(1000000, player, EquipmentSlot.CHEST);
+		helper.assertTrue(BrokenItems.isBroken(torn), "It should be broken");
+		player.getInventory().setItem(3, torn);
+		helper.runAfterDelay(50, () -> {
+			helper.assertTrue(player.getMainHandItem().is(Lightning.THORS_HAMMER.asItem()), "In the hand is " + player.getMainHandItem());
+			helper.assertTrue(hammersOnTheGround(helper).isEmpty(), "The hammer lies on the ground");
+			List<ItemEntity> items = helper.getEntities(EntityTypes.ITEM);
+			helper.assertTrue(items.size() == 1 && items.getFirst().getItem().is(Shrooms.SPORE_CHESTPLATE), "There lies " + items);
 			helper.succeed();
 		});
 	}

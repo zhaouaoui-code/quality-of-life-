@@ -356,7 +356,7 @@ public class ShroomlordPlaythroughTest extends Playthrough {
 		switch (kind) {
 			case BROWN -> check(onServer(level -> victim.hasEffect(MobEffects.POISON)), "No poison");
 			case CRIMSON -> check(onServer(level -> victim.getRemainingFireTicks() > 0), "He does not burn");
-			case WARPED -> check(after.distanceTo(before) > 1.0, "He is still there");
+			case WARPED -> check(after.distanceTo(before) >= ShroomlordSpore.MIN_WARP_STEP, "He is still there");
 			case RED -> {
 				int stems = countStems();
 				check(stems >= 8, "Only " + stems + " stems grew");

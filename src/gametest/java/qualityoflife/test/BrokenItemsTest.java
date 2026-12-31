@@ -587,9 +587,16 @@ public class BrokenItemsTest {
 			place += 5;
 		}
 
+		// They hide what they can't put on, and nobody would find it again.
+		Mob piglin = helper.spawnWithNoFreeWill(EntityTypes.PIGLIN, new BlockPos(3, 1, 2));
+		piglin.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+		piglin.setCanPickUpLoot(true);
+		helper.spawnItem(Shrooms.SPORE_CHESTPLATE, new Vec3(3.5, 1.0, 2.5)).setNoPickUpDelay();
+		found.put(piglin, Shrooms.SPORE_CHESTPLATE);
+
 		helper.runAfterDelay(60, () -> {
 			found.forEach((husk, item) -> helper.assertTrue(husk.getItemBySlot(EquipmentSlot.CHEST).is(Items.IRON_CHESTPLATE) == (item == Items.IRON_CHESTPLATE), "Beside " + item + " it wears " + husk.getItemBySlot(EquipmentSlot.CHEST)));
-			helper.assertTrue(helper.getEntities(EntityTypes.ITEM).size() == 1, "There lies " + helper.getEntities(EntityTypes.ITEM));
+			helper.assertTrue(helper.getEntities(EntityTypes.ITEM).size() == 2, "There lies " + helper.getEntities(EntityTypes.ITEM));
 			helper.succeed();
 		});
 	}

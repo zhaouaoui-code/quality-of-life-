@@ -439,6 +439,15 @@ public class ThrownHammer extends AbstractArrow {
 
 		if (inSlot.isEmpty()) {
 			inventory.setItem(this.slot, hammer);
+		} else if (this.slot != Inventory.SLOT_OFFHAND && BrokenItems.isBroken(inSlot)) {
+			// A chestplate that broke and came off in the meantime is of no use in the hand.
+			inventory.setItem(this.slot, hammer);
+
+			if (free >= 0) {
+				inventory.setItem(free, inSlot);
+			} else {
+				drop(player.level(), player.position(), inSlot);
+			}
 		} else if (free < 0) {
 			drop(player.level(), player.position(), hammer);
 		} else if (this.slot != Inventory.SLOT_OFFHAND && inSlot.isStackable() && inSlot != player.getUseItem()) {
@@ -450,8 +459,8 @@ public class ThrownHammer extends AbstractArrow {
 		}
 	}
 
-	private static void drop(ServerLevel level, Vec3 pos, ItemStack hammer) {
-		ItemEntity item = new ItemEntity(level, pos.x, pos.y, pos.z, hammer);
+	private static void drop(ServerLevel level, Vec3 pos, ItemStack stack) {
+		ItemEntity item = new ItemEntity(level, pos.x, pos.y, pos.z, stack);
 		item.setDefaultPickUpDelay();
 		item.setUnlimitedLifetime();
 		level.addFreshEntity(item);

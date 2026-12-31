@@ -2131,6 +2131,8 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 			show(level, hammer(0), 1);
 			show(level, broken(3), -1);
 		});
+		// It takes a look at itself in its first tick.
+		context.waitTicks(3);
 		BlockState lying = blockAt(new BlockPos(-2, FLOOR, 1));
 		check(lying.is(Lightning.THORS_HAMMER) && lying.getValue(ThorsHammerBlock.BROKEN) && !lying.getValue(ThorsHammerBlock.LIT), "There stands " + lying);
 		fly(0.5, FLOOR, -2.0, 15.0F);

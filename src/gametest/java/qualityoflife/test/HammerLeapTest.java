@@ -206,6 +206,39 @@ public class HammerLeapTest {
 		helper.succeed();
 	}
 
+	/** They tap the key at the end of a jump. The server still sees that end after it has said yes. */
+	@GameTest
+	public void theEndOfAJumpIsNotTheLanding(GameTestHelper helper) {
+		ServerPlayer player = leaper(helper, 1);
+		double ground = player.getY();
+		Mob husk = husk(helper, PLACE.x, PLACE.z);
+		helper.assertTrue(HammerLeap.tryToLeap(player), "It should work");
+		player.causeFallDamage(0.4, 1.0F, player.damageSources().fall());
+		HammerLeap.tick(player);
+		float fall = fall(player, ground + HammerLeap.HEIGHT, ground);
+		helper.assertTrue(fall == 0.0F && lost(husk) == HammerLeap.MOST_DAMAGE, "It cost the player " + fall + " and the husk " + lost(husk));
+		player.discard();
+		helper.succeed();
+	}
+
+	/** Somebody has to take the damage. Those who are dead already can't, and neither can those below a closed trapdoor. */
+	@GameTest
+	public void nobodyFallsForFree(GameTestHelper helper) {
+		ServerPlayer player = leaper(helper, 3);
+		Mob husk = husk(helper, PLACE.x, PLACE.z);
+		husk.setHealth(0.0F);
+		float fall = leapAndFall(helper, player, HammerLeap.HEIGHT);
+		helper.assertTrue(fall == 9.0F, "On a dead one it cost the player " + fall);
+		husk.discard();
+
+		husk = husk(helper, PLACE.x, PLACE.z);
+		husk.setPermanentlyInvulnerable(true);
+		fall = leapAndFall(helper, player, HammerLeap.HEIGHT);
+		helper.assertTrue(fall == 9.0F, "On one that nothing hurts it cost the player " + fall);
+		player.discard();
+		helper.succeed();
+	}
+
 	/** After they were back on the ground, in water or on a ladder, the next fall is like any other. */
 	@GameTest(maxTicks = 60)
 	public void onlyCountsUntilTheGround(GameTestHelper helper) {

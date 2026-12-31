@@ -71,6 +71,8 @@ public class ShroomlordSpore extends Projectile {
 	public static final double MAX_WARP = 14.0;
 	/** How much higher or lower they can end up. */
 	public static final int MAX_WARP_CLIMB = 6;
+	/** And at least this far from where he was, or he would hardly notice it. */
+	public static final double MIN_WARP_STEP = 4.0;
 	private static final int WARP_ATTEMPTS = 64;
 
 	private static final EntityDataAccessor<Integer> KIND = SynchedEntityData.defineId(ShroomlordSpore.class, EntityDataSerializers.INT);
@@ -283,9 +285,10 @@ public class ShroomlordSpore extends Projectile {
 		level.playSound(null, victim.getX(), victim.getY(), victim.getZ(), SoundEvents.CHORUS_FRUIT_TELEPORT, SoundSource.HOSTILE, 1.0F, 0.8F);
 	}
 
-	/** A safe place this far from the center, rather behind him than elsewhere, that he can see or that is under the open sky. */
+	/** A safe place this far from the center, rather behind him than elsewhere, that he can see or that is under the open sky. If all of them are close to him, it is one of those. */
 	private static @Nullable Vec3 findRefuge(ServerLevel level, LivingEntity victim, Vec3 center) {
 		double away = Mth.atan2(victim.getZ() - center.z, victim.getX() - center.x);
+		Vec3 near = null;
 
 		for (int i = 0; i < WARP_ATTEMPTS; i++) {
 			// Looks further and further around him.
@@ -302,13 +305,17 @@ public class ShroomlordSpore extends Projectile {
 					Vec3 spot = Vec3.atBottomCenterOf(pos);
 
 					if (isSafe(level, victim, victim.getDimensions(victim.getPose()), pos) && (level.canSeeSky(pos) || canSee(level, victim, spot.add(0.0, victim.getEyeHeight(), 0.0)))) {
-						return spot;
+						if (victim.position().subtract(spot).horizontalDistance() >= MIN_WARP_STEP) {
+							return spot;
+						}
+
+						near = near == null ? spot : near;
 					}
 				}
 			}
 		}
 
-		return null;
+		return near;
 	}
 
 	private static boolean canSee(ServerLevel level, LivingEntity victim, Vec3 spot) {

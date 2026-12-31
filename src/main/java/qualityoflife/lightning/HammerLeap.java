@@ -1,6 +1,7 @@
 package qualityoflife.lightning;
 
 import java.util.Comparator;
+import java.util.List;
 
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
@@ -20,7 +21,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.stats.Stats;
 import net.minecraft.util.Mth;
-import net.minecraft.util.Unit;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -33,7 +33,6 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 import qualityoflife.BrokenItems;
-import qualityoflife.Foes;
 import qualityoflife.QualityOfLife;
 
 /**
@@ -62,8 +61,8 @@ public final class HammerLeap {
 	/** Someone counts as below the player if they are this close to them. They may have moved since the player aimed at them. */
 	private static final double LANDING_ROOM = 0.5;
 
-	/** Who has not been on the ground since their leap. */
-	private static final AttachmentType<Unit> IN_THE_AIR = AttachmentRegistry.create(QualityOfLife.id("hammer_leap_landing"));
+	/** Who has not been on the ground since their leap, and the game time when they left it. */
+	private static final AttachmentType<Long> IN_THE_AIR = AttachmentRegistry.create(QualityOfLife.id("hammer_leap_landing"));
 
 	/** It is over before they are down again, so that they can slam the ground when they land. */
 	private static final int COOLDOWN = 20;
@@ -129,7 +128,7 @@ public final class HammerLeap {
 		show(level, player, hand);
 		pull(player);
 		player.setAttached(LEAPING, new Leap(hand, level.getGameTime()));
-		player.setAttached(IN_THE_AIR, Unit.INSTANCE);
+		player.setAttached(IN_THE_AIR, level.getGameTime());
 		return true;
 	}
 
@@ -196,22 +195,25 @@ public final class HammerLeap {
 	 * @return whether the player does not get hurt
 	 */
 	public static boolean land(ServerPlayer player, double distance) {
-		if (player.removeAttached(IN_THE_AIR) == null) {
-			return false;
-		}
-
 		float damage = Math.min(Mth.floor(distance + 1.0E-6 - player.getAttributeValue(Attributes.SAFE_FALL_DISTANCE)), MOST_DAMAGE);
-		AABB below = player.getBoundingBox().inflate(LANDING_ROOM);
 
-		if (damage <= 0.0F || player.isSpectator() || player.level().getEntitiesOfClass(LivingEntity.class, below, entity -> Foes.isFoe(player, entity)).isEmpty()) {
+		// Until their client takes off, the server can still see the end of a jump or a step down. That is not the landing.
+		if (damage <= 0.0F || player.removeAttached(IN_THE_AIR) == null || player.isSpectator()) {
 			return false;
 		}
 
 		ServerLevel level = player.level();
 		Vec3 feet = player.position();
-		GroundSlam.findFoes(player, feet, LANDING_RADIUS, LANDING_HEIGHT).stream()
-				.sorted(Comparator.comparingDouble(foe -> GroundSlam.distance(feet, foe))).limit(MOST_VICTIMS)
-				.forEach(foe -> foe.hurtServer(level, level.damageSources().mace(player), damage));
+		AABB below = player.getBoundingBox().inflate(LANDING_ROOM);
+		List<LivingEntity> foes = GroundSlam.findFoes(player, feet, LANDING_RADIUS, LANDING_HEIGHT).stream().filter(LivingEntity::canBeSeenAsEnemy)
+				.sorted(Comparator.comparingDouble(foe -> GroundSlam.distance(feet, foe))).toList();
+
+		// Somebody has to take the damage, or it stays with the player.
+		if (foes.stream().noneMatch(foe -> foe.getBoundingBox().intersects(below))) {
+			return false;
+		}
+
+		foes.stream().limit(MOST_VICTIMS).forEach(foe -> foe.hurtServer(level, level.damageSources().mace(player), damage));
 		// A little of what the smash of a mace looks like.
 		level.levelEvent(2013, BlockPos.containing(feet.subtract(0.0, 0.2, 0.0)), 200);
 		level.playSound(null, feet.x, feet.y, feet.z, SoundEvents.MACE_SMASH_GROUND, SoundSource.PLAYERS, 1.0F, 1.0F);
@@ -229,7 +231,10 @@ public final class HammerLeap {
 		Leap leap = player.getAttached(LEAPING);
 
 		if (leap == null) {
-			if (player.hasAttached(IN_THE_AIR) && isCaught(player)) {
+			Long start = player.getAttached(IN_THE_AIR);
+
+			// If the hammer left their hand right at the start, they may not even have taken off yet.
+			if (start != null && player.level().getGameTime() - start >= RISE_TICKS && isCaught(player)) {
 				player.removeAttached(IN_THE_AIR);
 			}
 
