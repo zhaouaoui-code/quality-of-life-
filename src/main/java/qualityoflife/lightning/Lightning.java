@@ -114,6 +114,8 @@ public final class Lightning {
 	public static final ResourceKey<DamageType> FLOOR_DAMAGE = ResourceKey.create(Registries.DAMAGE_TYPE, QualityOfLife.id("electrified_floor"));
 	public static final ResourceKey<DamageType> HAMMER_DAMAGE = ResourceKey.create(Registries.DAMAGE_TYPE, QualityOfLife.id("thors_hammer"));
 	public static final ResourceKey<DamageType> SLAM_DAMAGE = ResourceKey.create(Registries.DAMAGE_TYPE, QualityOfLife.id("ground_slam"));
+	/** Unlike the smash of a mace it pushes nobody away. */
+	public static final ResourceKey<DamageType> LANDING_DAMAGE = ResourceKey.create(Registries.DAMAGE_TYPE, QualityOfLife.id("hammer_landing"));
 	public static final ResourceKey<DamageType> BOLT_DAMAGE = ResourceKey.create(Registries.DAMAGE_TYPE, QualityOfLife.id("hammer_bolt"));
 	public static final ResourceKey<DamageType> BOLT_ARC_DAMAGE = ResourceKey.create(Registries.DAMAGE_TYPE, QualityOfLife.id("hammer_bolt_arc"));
 

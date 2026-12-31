@@ -213,7 +213,7 @@ public final class HammerLeap {
 			return false;
 		}
 
-		foes.stream().limit(MOST_VICTIMS).forEach(foe -> foe.hurtServer(level, level.damageSources().mace(player), damage));
+		foes.stream().limit(MOST_VICTIMS).forEach(foe -> foe.hurtServer(level, level.damageSources().source(Lightning.LANDING_DAMAGE, player), damage));
 		// A little of what the smash of a mace looks like.
 		level.levelEvent(2013, BlockPos.containing(feet.subtract(0.0, 0.2, 0.0)), 200);
 		level.playSound(null, feet.x, feet.y, feet.z, SoundEvents.MACE_SMASH_GROUND, SoundSource.PLAYERS, 1.0F, 1.0F);

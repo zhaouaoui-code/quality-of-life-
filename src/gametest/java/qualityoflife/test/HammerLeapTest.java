@@ -6,7 +6,6 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
@@ -158,7 +157,8 @@ public class HammerLeapTest {
 		Mob husk = husk(helper, PLACE.x + 0.4, PLACE.z);
 		helper.assertTrue(leapAndFall(helper, player, HammerLeap.HEIGHT) == 0.0F, "The player got hurt");
 		helper.assertTrue(lost(husk) == HammerLeap.MOST_DAMAGE, "The husk lost " + lost(husk));
-		helper.assertTrue(husk.getLastDamageSource().is(DamageTypes.MACE_SMASH) && husk.getLastDamageSource().getEntity() == player, "It was " + husk.getLastDamageSource());
+		helper.assertTrue(husk.getLastDamageSource().is(Lightning.LANDING_DAMAGE) && husk.getLastDamageSource().getEntity() == player, "It was " + husk.getLastDamageSource());
+		helper.assertTrue(husk.getDeltaMovement().horizontalDistance() < 0.001 && husk.getDeltaMovement().y <= 0.0, "It was pushed away: " + husk.getDeltaMovement());
 
 		husk.setHealth(husk.getMaxHealth());
 		husk.damageCooldownTime = 0;

@@ -1952,6 +1952,9 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 
 	/** Down onto one of them, who stands there with others around. It is the same from behind and from the front. */
 	private void landOnSomebody() {
+		// Four around the place where the player comes down, and one who is too far away.
+		List<Vec3> places = List.of(new Vec3(0.6, FLOOR, 0.6), new Vec3(1.8, FLOOR, 0.9), new Vec3(-0.9, FLOOR, 0.3), new Vec3(0.3, FLOOR, 2.0), new Vec3(4.5, FLOOR, 1.5));
+
 		for (String view : List.of("from-the-front", "from-behind")) {
 			arena();
 			stand(new BlockPos(0, FLOOR, 0));
@@ -1964,8 +1967,7 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 			boolean[] landed = {false};
 			film("hammer-landing-" + view, 60, 2, level -> {
 				if (++ticks[0] == HammerLeap.RISE_TICKS) {
-					// Four around the place where the player comes down, and one who is too far away.
-					for (Vec3 place : List.of(new Vec3(0.6, FLOOR, 0.6), new Vec3(1.8, FLOOR, 0.9), new Vec3(-0.9, FLOOR, 0.3), new Vec3(0.3, FLOOR, 2.0), new Vec3(4.5, FLOOR, 1.5))) {
+					for (Vec3 place : places) {
 						spawn(level, EntityTypes.HUSK, place, 180.0F).removeFreeWill();
 					}
 				}
@@ -1978,7 +1980,10 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 			});
 			float lost = onServer(level -> player().getMaxHealth() - player().getHealth());
 			List<Float> theirs = onServer(level -> all(level, Husk.class).stream().map(husk -> husk.getMaxHealth() - husk.getHealth()).toList());
-			System.out.println("PLAYTHROUGH measured: landing on somebody cost the player " + lost + " health, and the husks " + theirs);
+			// Those who stand inside of each other make room, but nobody flies away.
+			double moved = onServer(level -> all(level, Husk.class).stream().mapToDouble(husk -> places.stream().mapToDouble(place -> place.distanceTo(husk.position())).min().orElseThrow()).max().orElseThrow());
+			System.out.println("PLAYTHROUGH measured: landing on somebody cost the player " + lost + " health, and the husks " + theirs + ", and moved them " + moved + " blocks at most");
+			check(moved < 1.0, "It pushed somebody " + moved + " blocks away");
 			check(landed[0] && lost == 0.0F, "It cost the player " + lost);
 			check(hurtHusks() == 4 && theirs.stream().allMatch(health -> health <= HammerLeap.MOST_DAMAGE), "The husks lost " + theirs);
 			check(slams() == 2, "It has " + slams() + " charges");

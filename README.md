@@ -340,7 +340,7 @@ that is enchanted with **Loyalty**, at any level.
 - **Tap T to slam the ground** with a charged hammer in your hand: you lift it over your head and smash it down, for 10 damage (5 hearts) to everyone within 5 blocks, and it throws
   everyone back. It does not go through walls and spares you, your pets, your mount and your team. It needs a pause of 1.5 seconds and ground within 3 blocks below you.
 - **Tap T twice, quickly, to leap** 12 blocks up into the air: you point the hammer at the sky, and it pulls you up. The way down hurts like any other fall.
-  But if you land on a mob, you take no damage. That mob and those within 2.5 blocks, 4 altogether, take the damage of the fall instead, up to 4 (2 hearts) each. Your pets and your team are safe, but they don't soften your fall either.
+  But if you land on a mob, you take no damage. That mob and those within 2.5 blocks, 4 altogether, take the damage of the fall instead, up to 4 (2 hearts) each. Nobody gets pushed away. Your pets and your team are safe, but they don't soften your fall either.
   You keep running in the same direction, and it works in the air, too, for example out of a fall. There has to be room above your head, and you can't be stuck in a cobweb, a berry bush or
   powder snow, or else two taps are just a ground slam. After a second you can go on, for example slam the ground when you land.
 - **Hold T to charge a lightning bolt**, for 2 seconds, and let go to shoot it, like a bow. A bar below the crosshair shows when it is ready. If you let go too early, nothing happens and the charge stays,
