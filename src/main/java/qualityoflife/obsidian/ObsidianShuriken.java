@@ -25,8 +25,8 @@ import org.jspecify.annotations.Nullable;
 
 /** A thrown shuriken. One in four shatters on impact, and the others stay where they land until someone picks them up. */
 public class ObsidianShuriken extends AbstractArrow {
-	/** An arrow from a fully drawn bow does 6, and a shuriken two more: four hearts. */
-	public static final int DAMAGE = 8;
+	/** An arrow from a fully drawn bow does 6, and a shuriken, which needs no bow and no drawing, one less: two and a half hearts. */
+	public static final int DAMAGE = 5;
 	/** One in this many shatters. */
 	private static final int SHATTER_CHANCE = 4;
 	/** Blocks per tick of an arrow from a fully drawn bow. */

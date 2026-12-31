@@ -51,7 +51,11 @@ public class ShurikenPouchTest {
 	private static final Set<ResourceKey<Enchantment>> ALLOWED = Set.of(Enchantments.POWER, Enchantments.PUNCH, Enchantments.FLAME);
 
 	private static ItemStack craft(GameTestHelper helper, ItemStack middle) {
-		List<ItemStack> grid = new ArrayList<>(Collections.nCopies(9, new ItemStack(Items.IRON_NUGGET)));
+		// An iron ingot on each side of the bundle.
+		List<ItemStack> grid = new ArrayList<>(Collections.nCopies(9, ItemStack.EMPTY));
+		for (int slot : new int[] {1, 3, 5, 7}) {
+			grid.set(slot, new ItemStack(Items.IRON_INGOT));
+		}
 		grid.set(4, middle);
 		CraftingInput input = CraftingInput.of(3, 3, grid);
 		return helper.getLevel().recipeAccess().getRecipeFor(RecipeType.CRAFTING, input, helper.getLevel())

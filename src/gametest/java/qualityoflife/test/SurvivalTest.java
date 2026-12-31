@@ -495,14 +495,15 @@ public class SurvivalTest implements FabricClientGameTest {
 
 	private void craftPouch() {
 		int shuriken = count(Obsidian.SHURIKEN);
-		give(Items.BUNDLE, 1, Items.IRON_NUGGET, 8);
+		int ingots = count(Items.IRON_INGOT);
+		give(Items.BUNDLE, 1, Items.IRON_INGOT, 4);
 		openTable();
 		lay(Items.BUNDLE, 5);
-		lay(Items.IRON_NUGGET, 1, 2, 3, 4, 6, 7, 8, 9);
+		lay(Items.IRON_INGOT, 2, 4, 6, 8);
 		check(inSlot(0).is(Obsidian.SHURIKEN_POUCH), "The table offers " + inSlot(0));
 		context.takeScreenshot(TestScreenshotOptions.of("crafting-pouch").disableCounterPrefix());
 		takeResult();
-		check(count(Obsidian.SHURIKEN_POUCH) == 1 && count(Items.IRON_NUGGET) == 0 && count(Items.BUNDLE) == 0, "It should cost the bundle and eight nuggets");
+		check(count(Obsidian.SHURIKEN_POUCH) == 1 && count(Items.IRON_INGOT) == ingots && count(Items.BUNDLE) == 0, "It should cost the bundle and four iron ingots");
 
 		// Fill it in the inventory.
 		closeScreen();

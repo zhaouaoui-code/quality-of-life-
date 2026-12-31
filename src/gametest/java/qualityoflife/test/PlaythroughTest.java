@@ -1839,7 +1839,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 		for (float speed : new float[] {0.8F, 1.5F, 2.5F}) {
 			float shuriken = healthLostTo(level -> level.addFreshEntity(shurikenFrom(level, null, speed)));
 			System.out.println("PLAYTHROUGH measured: arrow " + arrow + ", shuriken at speed " + speed + " " + shuriken);
-			check(arrow == 6.0F && shuriken == arrow + 2.0F, "Arrow did " + arrow + ", shuriken " + shuriken);
+			check(arrow == 6.0F && shuriken == ObsidianShuriken.DAMAGE && shuriken == 5.0F, "Arrow did " + arrow + ", shuriken " + shuriken);
 			check(onServer(level -> all(level, IronGolem.class).getFirst().getArrowCount() == 0), "An arrow is stuck in it");
 		}
 
@@ -1869,7 +1869,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 		Vec3 spot = onServer(level -> shuriken(level).getFirst().position());
 		check(spot.y < FLOOR + 0.6 && spot.distanceTo(new Vec3(0.5, FLOOR, 6.5)) < 3.0, "It should lie at the feet of the golem, not at " + spot);
 		float health = onServer(level -> all(level, IronGolem.class).getFirst().getHealth());
-		check(health == 92.0F, "It hurt twice: " + health);
+		check(health == 100.0F - ObsidianShuriken.DAMAGE, "It hurt twice: " + health);
 		server(level -> all(level, IronGolem.class).forEach(Entity::discard));
 		hold(ItemStack.EMPTY);
 		placePlayer(spot.x, spot.z, 0.0F, 30.0F);
@@ -1898,7 +1898,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 			context.waitTicks(10);
 			context.getInput().releaseKey(options -> options.keyUse);
 			float lost = before - onServer(level -> player().getHealth());
-			check(lost == (shield ? 0.0F : 8.0F), "Lost " + lost + (shield ? " behind a shield" : " without a shield"));
+			check(lost == (shield ? 0.0F : ObsidianShuriken.DAMAGE), "Lost " + lost + (shield ? " behind a shield" : " without a shield"));
 			server(level -> player().setHealth(player().getMaxHealth()));
 		}
 	}
@@ -2228,7 +2228,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 			float arrow = healthLostTo(level -> level.addFreshEntity(arrow(level, enchanted(level, new ItemStack(Items.BOW), Enchantments.POWER, power))));
 			float shuriken = healthLostTo(level -> level.addFreshEntity(shurikenFrom(level, enchanted(level, pouch(16), Enchantments.POWER, power), 2.5F)));
 			System.out.println("PLAYTHROUGH measured: power " + power + " arrow " + arrow + ", shuriken " + shuriken);
-			check(shuriken == arrow + 2.0F && (power == 0 || arrow > 6.0F), "Power " + power + ": arrow " + arrow + ", shuriken " + shuriken);
+			check(shuriken == arrow - 1.0F && (power == 0 || arrow > 6.0F), "Power " + power + ": arrow " + arrow + ", shuriken " + shuriken);
 		}
 
 		// The same with real clicks.
@@ -2240,7 +2240,8 @@ public class PlaythroughTest implements FabricClientGameTest {
 		context.waitTicks(10);
 		float lost = onServer(level -> 100.0F - all(level, IronGolem.class).getFirst().getHealth());
 		System.out.println("PLAYTHROUGH measured: thrown from a power 5 pouch " + lost);
-		check(lost >= 16.0F, "Thrown from a power 5 pouch it did only " + lost);
+		// An arrow from a power 5 bow does 15, and a shuriken one less.
+		check(lost >= 14.0F, "Thrown from a power 5 pouch it did only " + lost);
 	}
 
 	/** How far a mob slides. */
@@ -2314,7 +2315,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 
 	private void photographObsidianItems() {
 		openChest("obsidian-items", "Obsidian", List.of(new ItemStack(Items.IRON_INGOT), new ItemStack(Items.BLAZE_ROD), new ItemStack(Obsidian.CHIPPER),
-				new ItemStack(Obsidian.CHIP, 12), new ItemStack(Obsidian.SHURIKEN, 3), new ItemStack(Items.BUNDLE), new ItemStack(Items.IRON_NUGGET, 8),
+				new ItemStack(Obsidian.CHIP, 12), new ItemStack(Obsidian.SHURIKEN, 3), new ItemStack(Items.BUNDLE), new ItemStack(Items.IRON_INGOT, 4),
 				new ItemStack(Obsidian.SHURIKEN_POUCH), pouch(16), onServer(level -> enchanted(level, pouch(16), Enchantments.FLAME, 1))));
 		arena(Blocks.GRASS_BLOCK);
 		placePlayer(0.5, 0.0, 0.0F, 5.0F);

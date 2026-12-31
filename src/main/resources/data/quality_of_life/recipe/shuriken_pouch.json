@@ -9,12 +9,12 @@
         "minecraft:bundle_contents": []
       }
     },
-    "N": "minecraft:iron_nugget"
+    "I": "minecraft:iron_ingot"
   },
   "pattern": [
-    "NNN",
-    "NBN",
-    "NNN"
+    " I ",
+    "IBI",
+    " I "
   ],
   "result": {
     "id": "quality_of_life:shuriken_pouch"
