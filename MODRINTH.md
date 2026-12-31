@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Name | Armors, Mushrooms, and Conveniences |
-| Summary | Grazes and waves, Thor's Hammer, lightning power, ore gremlins, mushroom creatures, walking saplings that turn into giant trees, obsidian shuriken, dynamite and fire TNT, villagers in buckets, and armor alloys. |
+| Summary | Grazes and waves, homing shulker bullets, Thor's Hammer, lightning power, ore gremlins, mushroom creatures, walking saplings that turn into giant trees, obsidian shuriken, dynamite and fire TNT, villagers in buckets, and armor alloys. |
 | Project type | Mod |
 | Loader | Fabric |
 | Game version | 26.3 |
@@ -11,8 +11,8 @@
 | Categories | Equipment, Mobs, Adventure |
 | License | MIT |
 | Icon | `src/main/resources/assets/quality_of_life/icon.png` |
-| Version | 1.6.1, release |
-| File | `build/libs/armors-mushrooms-and-conveniences-1.6.1.jar` (not the `-sources` jar) |
+| Version | 1.7.0, release |
+| File | `build/libs/armors-mushrooms-and-conveniences-1.7.0.jar` (not the `-sources` jar) |
 | Dependencies | Fabric API (required) |
 
 ## Description
@@ -79,6 +79,12 @@ There is a blaze and a breeze, so here are their two missing siblings.
 - The **wave** lives at ocean monuments and shoots three wave balls at a time at whoever swims too close.
 - **Wave rods** make **wave balls**: they fly straight through up to three enemies, splash everyone around each of them, and are just as
   fast under water. A wave rod is also part of the Sea Stone.
+
+### Shulker bullets
+
+Shulkers now drop 1 or 2 **Shulker Cartridges**, which look just like the bullets that they shoot. Craft one with a **wind charge** into a
+**Shulker Bullet** and throw it: it **follows whoever you throw it at**, does 4 damage and makes them **float up for 10 seconds**. Each one works
+once. It leaves your pets and your team alone.
 
 ### Cave spiders
 
@@ -175,6 +181,11 @@ every armor trim works on it. Chainmail
 and leather cannot take alloys.
 
 Requires Fabric API. In multiplayer, the server and every player need the mod.
+
+## Changelog for 1.7.0
+
+- Shulkers now also drop 1 or 2 Shulker Cartridges, which look like the bullets that they shoot.
+- Added the Shulker Bullet, made of a cartridge and a wind charge. Throw it once: it follows its target, does 4 damage and makes them float up for 10 seconds.
 
 ## Changelog for 1.6.1
 

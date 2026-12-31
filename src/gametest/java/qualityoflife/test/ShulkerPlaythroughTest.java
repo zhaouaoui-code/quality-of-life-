@@ -21,6 +21,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.ChatVisiblity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ShulkerBullet;
 import net.minecraft.world.inventory.ChestMenu;
@@ -61,6 +62,8 @@ public class ShulkerPlaythroughTest extends Playthrough {
 		}).create()) {
 			this.world = singleplayer;
 			context.getInput().resizeWindow(1280, 720);
+			// Or the answers to all the commands would cover the pictures.
+			context.runOnClient(client -> client.options.chatVisibility().set(ChatVisiblity.HIDDEN));
 			context.waitTicks(5);
 			step("shulker items", this::photographItems);
 			step("shulker bullet recipe", this::craft);
@@ -263,26 +266,26 @@ public class ShulkerPlaythroughTest extends Playthrough {
 		check(onServer(level -> lost(husk) > 3.0F && husk.getY() > FLOOR + 1.0), "It did not hit, or the husk stays on the ground");
 	}
 
-	/** Thrown ahead of a runner, from the side of the arena. */
+	/** From above: thrown at someone who runs away to the side, faster than any husk. */
 	private void filmFollowing() {
 		city();
 		Mob runner = onServer(level -> {
-			Mob mob = put(level, EntityTypes.HUSK, 5.0, 0.0, 1.0, 0.0F);
+			Mob mob = put(level, EntityTypes.HUSK, 3.0, 0.0, -3.0, 0.0F);
 			mob.setNoAi(true);
 			return mob;
 		});
-		fly(0.0, FLOOR + 2.4, -5.0, 14.0F);
+		fly(-0.5, FLOOR + 6.5, -7.0, 40.0F);
 		ThrownShulkerBullet bullet = onServer(level -> {
 			ThrownShulkerBullet thrown = new ThrownShulkerBullet(level, player(), new ItemStack(ShulkerBullets.BULLET));
 			follow(thrown, runner);
-			return launch(level, thrown, -6.0, 1.3, 1.0, new Vec3(1.0, 0.0, 0.0), ThrownShulkerBullet.SPEED);
+			return launch(level, thrown, -8.0, 1.3, -3.0, new Vec3(1.0, 0.0, 0.0), ThrownShulkerBullet.SPEED);
 		});
 		context.getInput().pressKey(InputConstants.KEY_F1);
 
 		// Moves before each picture.
-		film("shulker-bullet-follows", 28, 3, level -> {
+		film("shulker-bullet-follows", 30, 3, level -> {
 			if (!bullet.isRemoved()) {
-				runner.snapTo(runner.getX() - 0.2, FLOOR, runner.getZ() + 0.22, 40.0F, 0.0F);
+				runner.snapTo(runner.getX(), FLOOR, runner.getZ() + 0.38, 0.0F, 0.0F);
 			} else if (runner.isNoAi()) {
 				runner.setNoAi(false);
 				runner.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.0);
@@ -329,6 +332,10 @@ public class ShulkerPlaythroughTest extends Playthrough {
 		filmWithoutHud("shulker-bullets-make-them-float", 110, 1);
 		System.out.println("PLAYTHROUGH measured: they are " + onServer(level -> all(level, Mob.class).stream().map(mob -> "%.1f".formatted(mob.getY() - FLOOR)).toList()) + " blocks up");
 		check(onServer(level -> all(level, Mob.class).stream().allMatch(mob -> mob.getY() > FLOOR + 1.5)), "Not all of them float");
+		context.waitTicks(150);
+		List<Float> lost = onServer(level -> all(level, Mob.class).stream().map(ShulkerPlaythroughTest::lost).toList());
+		System.out.println("PLAYTHROUGH measured: after they fell down again they have lost " + lost);
+		check(onServer(level -> all(level, Mob.class).stream().noneMatch(mob -> mob.hasEffect(MobEffects.LEVITATION))), "They float for too long");
 	}
 
 	/** Into the wall of the city. */

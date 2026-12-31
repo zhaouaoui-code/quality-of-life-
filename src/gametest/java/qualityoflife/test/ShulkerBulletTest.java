@@ -21,6 +21,8 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.animal.wolf.Wolf;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragonPart;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Shulker;
 import net.minecraft.world.entity.projectile.ShulkerBullet;
@@ -235,7 +237,99 @@ public class ShulkerBulletTest {
 		helper.succeed();
 	}
 
-	/** It takes the monster next to the crosshair, and flies past animals, villagers and friends unless it is thrown right at them. */
+	/** From every distance, and also when they run at it. At some of them it ends a tick right inside of someone. */
+	@GameTest
+	public void bulletNeverFliesThrough(GameTestHelper helper) {
+		ServerPlayer player = player(helper);
+
+		for (EntityType<? extends Mob> type : List.of(EntityTypes.HUSK, EntityTypes.RAVAGER, EntityTypes.HOGLIN, EntityTypes.SPIDER)) {
+			for (double speed : new double[] {0.0, 0.12, 0.3}) {
+				for (int i = 0; i < 40; i++) {
+					double distance = 3.0 + i * 0.09;
+					Mob mob = dummy(helper, type, THROWER.add(0.0, 0.0, distance));
+					aim(player, mob, 0.0F);
+					ThrownShulkerBullet bullet = bullet(helper, player);
+					int ticks = 0;
+
+					while (!bullet.isRemoved() && ticks++ < 40) {
+						bullet.tickCount++;
+						bullet.tick();
+						mob.snapTo(mob.position().add(0.0, 0.0, -speed));
+					}
+
+					String who = type + " at " + distance + " with a speed of " + speed + ", after " + ticks + " ticks,";
+					helper.assertTrue(lost(mob) > 0.0F && ticks < 20, who + " lost " + lost(mob));
+					bullet.discard();
+					mob.discard();
+				}
+			}
+		}
+
+		player.discard();
+		helper.succeed();
+	}
+
+	/** Those who stand right behind the thrower, or beside them, are not in the way. */
+	@GameTest
+	public void bulletLeavesTheHand(GameTestHelper helper) {
+		ServerPlayer player = player(helper);
+		Mob cow = dummy(helper, EntityTypes.COW, THROWER.add(0.0, 0.0, -0.5));
+		Mob villager = dummy(helper, EntityTypes.VILLAGER, THROWER.add(0.5, 0.0, 0.0));
+		Mob husk = dummy(helper, EntityTypes.HUSK, new Vec3(3.5, 2.0, 6.0));
+		fly(bullet(helper, player));
+		assertUnhurt(helper, cow, "The cow behind the thrower");
+		assertUnhurt(helper, villager, "The villager beside the thrower");
+		assertHit(helper, husk, "The husk");
+		player.discard();
+		helper.succeed();
+	}
+
+	/** Other players only when it is thrown right at them, or when they attacked first. */
+	@GameTest
+	public void bulletLeavesPeacefulPlayersAlone(GameTestHelper helper) {
+		ServerPlayer player = player(helper);
+		ServerPlayer other = player(helper);
+		other.snapTo(helper.absoluteVec(new Vec3(3.5, 2.0, 6.5)), 180.0F, 0.0F);
+		Mob husk = dummy(helper, EntityTypes.HUSK, new Vec3(4.4, 2.0, 6.5));
+		aim(player, other, 5.0F);
+		helper.assertTrue(bullet(helper, player).getTarget() == husk, "Beside the crosshair it follows " + bullet(helper, player).getTarget());
+		husk.discard();
+		helper.assertTrue(bullet(helper, player).getTarget() == null, "It follows a player beside the crosshair");
+		player.setLastHurtByMob(other);
+		helper.assertTrue(bullet(helper, player).getTarget() == other, "It does not follow an attacker");
+		player.setLastHurtByMob(null);
+		aim(player, other, 0.0F);
+		helper.assertTrue(bullet(helper, player).getTarget() == other, "It does not follow the player it was thrown at");
+		player.discard();
+		other.discard();
+		helper.succeed();
+	}
+
+	/** The dragon can only be aimed at and hit at its parts. */
+	@GameTest(environment = QualityOfLifeTests.ALONE)
+	public void bulletFollowsTheDragon(GameTestHelper helper) {
+		ServerPlayer player = player(helper);
+		EnderDragon dragon = dummy(helper, EntityTypes.ENDER_DRAGON, new Vec3(3.5, 2.0, 14.0));
+		Vec3 aside = helper.absoluteVec(new Vec3(3.5, 40.0, 14.0));
+
+		for (EnderDragonPart part : dragon.getSubEntities()) {
+			part.setPos(aside);
+		}
+
+		dragon.head.setPos(helper.absoluteVec(new Vec3(4.0, 3.0, 5.0)));
+		aim(player, dragon.head, 0.0F);
+		ThrownShulkerBullet bullet = bullet(helper, player);
+		helper.assertTrue(bullet.getTarget() == dragon.head, "It follows " + bullet.getTarget());
+		dragon.head.setPos(helper.absoluteVec(new Vec3(6.0, 4.0, 5.0)));
+		fly(bullet);
+		float lost = lost(dragon);
+		dragon.discard();
+		player.discard();
+		helper.assertTrue(lost > 0.0F, "The dragon was not hurt");
+		helper.succeed();
+	}
+
+	/** It follows the monster next to the crosshair, but animals, villagers and others only when it is thrown right at them. */
 	@GameTest
 	public void bulletChoosesMonsters(GameTestHelper helper) {
 		ServerPlayer player = player(helper);
@@ -248,8 +342,8 @@ public class ShulkerBulletTest {
 			aim(player, mob, 11.5F);
 			helper.assertTrue((bullet(helper, player).getTarget() == mob) == isMonster, type + " beside the crosshair is " + (isMonster ? "not " : "") + "a target");
 
-			// They remember their enemies in another way.
-			if (type != EntityTypes.PIGLIN) {
+			// These two remember their enemies in another way, or have none.
+			if (type != EntityTypes.PIGLIN && type != EntityTypes.VILLAGER) {
 				mob.setTarget(player);
 				helper.assertTrue(bullet(helper, player).getTarget() == mob, "An angry " + type + " is no target");
 				mob.setTarget(null);
@@ -365,7 +459,7 @@ public class ShulkerBulletTest {
 		for (int i = 0; i < 40; i++) {
 			open(shulker);
 			shulker.setHealth(shulker.getMaxHealth());
-			shulker.setInvulnerableTime(0);
+			shulker.damageCooldownTime = 0;
 			ThrownShulkerBullet bullet = new ThrownShulkerBullet(level, player, new ItemStack(ShulkerBullets.BULLET));
 			bullet.setPos(helper.absoluteVec(new Vec3(3.5, 2.5, 2.0)));
 			bullet.shoot(0.0, 0.0, 1.0, ThrownShulkerBullet.SPEED, 0.0F);
@@ -374,15 +468,20 @@ public class ShulkerBulletTest {
 		}
 
 		int withOurs = shulkers(level, shulker).size();
-		open(shulker);
-		shulker.setHealth(shulker.getMaxHealth());
-		shulker.setInvulnerableTime(0);
-		shulker.hurtServer(level, level.damageSources().mobProjectile(new ShulkerBullet(EntityTypes.SHULKER_BULLET, level), null), 4.0F);
+
+		// It only makes a new one if it finds another place to go to.
+		for (int i = 0; i < 60 && shulkers(level, shulker).size() == withOurs; i++) {
+			open(shulker);
+			shulker.setHealth(shulker.getMaxHealth());
+			shulker.damageCooldownTime = 0;
+			shulker.hurtServer(level, level.damageSources().mobProjectile(new ShulkerBullet(EntityTypes.SHULKER_BULLET, level), null), 4.0F);
+		}
+
 		int withReal = shulkers(level, shulker).size();
 		shulkers(level, shulker).forEach(Entity::discard);
 		player.discard();
 		helper.assertTrue(withOurs == 1 && hits == 40, hits + " hits made " + withOurs + " shulkers out of one");
-		helper.assertTrue(withReal == 2, "The test does not work: a real bullet made " + withReal);
+		helper.assertTrue(withReal > withOurs, "The test does not work: a real bullet made " + withReal);
 		helper.succeed();
 	}
 
@@ -407,8 +506,10 @@ public class ShulkerBulletTest {
 		ServerLevel level = helper.getLevel();
 		Difficulty before = level.getDifficulty();
 		level.getServer().setDifficulty(Difficulty.PEACEFUL, true);
+		floor(helper, Blocks.STONE);
 		ServerPlayer player = player(helper);
-		Mob cow = dummy(helper, EntityTypes.COW, new Vec3(3.5, 2.6, 6.0));
+		Mob cow = dummy(helper, EntityTypes.COW, new Vec3(3.5, 2.0, 6.0));
+		aim(player, cow, 0.0F);
 		cow.setNoGravity(false);
 		cow.setNoAi(false);
 		player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ShulkerBullets.BULLET));
@@ -418,7 +519,7 @@ public class ShulkerBulletTest {
 					level.getServer().setDifficulty(before, true);
 					double height = cow.getY() - helper.absoluteVec(Vec3.ZERO).y;
 					System.out.println("SHULKER a cow is at " + height + " a second after it was hit, and lost " + lost(cow));
-					helper.assertTrue(height > 2.8, "It does not float, " + height);
+					helper.assertTrue(height > 2.5, "It does not float, " + height);
 					cow.discard();
 					player.discard();
 				}).thenSucceed();

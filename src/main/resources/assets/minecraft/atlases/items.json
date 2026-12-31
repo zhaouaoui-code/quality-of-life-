@@ -2,7 +2,8 @@
   "sources": [
     {
       "type": "minecraft:single",
-      "resource": "minecraft:entity/shulker/spark"
+      "resource": "minecraft:entity/shulker/spark",
+      "sprite": "quality_of_life:item/shulker_spark"
     }
   ]
 }

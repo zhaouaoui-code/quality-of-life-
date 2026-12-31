@@ -199,6 +199,16 @@ Neither ball hurts whoever threw it, their pets or their team. Data packs can ch
 `quality_of_life:grazes_live_in` and `waves_live_in`, where grazes are pale with the biome tag `pale_grazes_live_in`, and what graze
 balls shake off with the block tags `graze_balls_shake_off` and `graze_ball_soil`.
 
+### Shulker Cartridges and Bullets
+
+- Every shulker drops 1 or 2 **Shulker Cartridges**, which look like the bullets that they shoot. They still drop their shells as before.
+- A cartridge and a **wind charge**, in any order, make a **Shulker Bullet**. Right-click throws it, twice a second at most, and each works once.
+- It does what a shulker's does: it follows its target, does 4 damage (2 hearts) and makes whoever it hurt float up for 10 seconds. Shields stop it.
+- It follows whoever you aim at, up to 32 blocks away. If you just miss, it takes the monster closest to your crosshair. It only follows
+  animals, villagers, players and others that did nothing to you when you aim right at them. Without a target it flies straight ahead.
+- It hits whoever is in its way, bursts at walls and after 5 seconds, breaks no blocks, and one hit stops it in the air, like the ones of shulkers. You, your pets, what you ride and your team are safe.
+- Unlike a shulker's it works in peaceful worlds too, and never turns one shulker into two.
+
 ### Cave spiders
 
 Cave spiders no longer poison you. Their bite hurts a little more instead: 3 damage on Normal difficulty, where it was 2.

@@ -15,6 +15,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.NeutralMob;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragonPart;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.monster.piglin.AbstractPiglin;
 import net.minecraft.world.entity.player.Player;
@@ -44,7 +45,7 @@ public class ThrownShulkerBullet extends Projectile {
 	public static final double REACH = 32.0;
 	/** It also follows monsters that are only just beside the crosshair, up to this many degrees. */
 	private static final double MOST_ASIDE = 12.0;
-	/** It counts as aimed at them if they are only just missed, in blocks. */
+	/** It counts as aimed at them, or as a hit, if they are only just missed, in blocks. The game does the same for arrows. */
 	private static final double MARGIN = 0.3;
 	/** How much it turns towards them in each tick. */
 	private static final double TURN = 0.3;
@@ -77,12 +78,13 @@ public class ThrownShulkerBullet extends Projectile {
 	private static @Nullable Entity findTarget(Level level, LivingEntity thrower) {
 		Vec3 eye = thrower.getEyePosition();
 		Vec3 look = thrower.getLookAngle();
-		List<LivingEntity> around = level.getEntitiesOfClass(LivingEntity.class, thrower.getBoundingBox().inflate(REACH),
-				entity -> entity.isAlive() && entity.canBeHitByProjectile() && Foes.isFoe(thrower, entity));
+		// Of the dragon one can only aim at the parts.
+		List<Entity> around = level.getEntities(thrower, thrower.getBoundingBox().inflate(REACH), entity -> entity.canBeHitByProjectile()
+				&& (entity instanceof LivingEntity living ? Foes.isFoe(thrower, living) : entity instanceof EnderDragonPart));
 		Entity best = null;
 		double bestScore = Double.MAX_VALUE;
 
-		for (LivingEntity entity : around) {
+		for (Entity entity : around) {
 			Vec3 way = entity.getBoundingBox().getCenter().subtract(eye);
 			boolean isAimedAt = entity.getBoundingBox().inflate(MARGIN).clip(eye, eye.add(look.scale(REACH))).isPresent();
 			double aside = Math.toDegrees(Math.acos(Math.clamp(way.normalize().dot(look), -1.0, 1.0)));
@@ -103,17 +105,17 @@ public class ThrownShulkerBullet extends Projectile {
 		return best;
 	}
 
-	/** It never picks animals, villagers or those who are only angry when someone hits them, unless it is thrown right at them. */
-	private static boolean isThreat(LivingEntity entity, LivingEntity thrower) {
+	/** It never picks animals, villagers, peaceful players or those who are only angry when someone hits them, unless it is thrown right at them. */
+	private static boolean isThreat(Entity entity, LivingEntity thrower) {
 		if (entity.isInvisible()) {
 			return false;
 		}
 
 		if (entity instanceof Player player) {
-			return !player.isCreative();
+			return player == thrower.getLastHurtByMob() && !player.isCreative();
 		}
 
-		return entity instanceof Mob mob && mob.getTarget() == thrower
+		return entity instanceof EnderDragonPart || entity instanceof Mob mob && mob.getTarget() == thrower
 				|| entity instanceof Enemy && !(entity instanceof NeutralMob) && !(entity instanceof AbstractPiglin);
 	}
 
@@ -133,7 +135,9 @@ public class ThrownShulkerBullet extends Projectile {
 			}
 
 			steer();
-			HitResult hit = ProjectileUtil.getHitResultOnMoveVector(this, this::canHitEntity);
+			// From inside of someone it would never run into them.
+			Entity around = findAround(level);
+			HitResult hit = around != null ? new EntityHitResult(around, position()) : ProjectileUtil.getHitResultOnMoveVector(this, this::canHitEntity);
 
 			if (hit.getType() != HitResult.Type.MISS) {
 				hitTargetOrDeflectSelf(hit);
@@ -149,6 +153,13 @@ public class ThrownShulkerBullet extends Projectile {
 		setPos(position().add(getDeltaMovement()));
 		updateRotation();
 		applyEffectsFromBlocks();
+	}
+
+	/** Others than the target only when it has left the hand, or it would hit those who stand right behind the thrower. */
+	private @Nullable Entity findAround(ServerLevel level) {
+		return level.getEntities(this, getBoundingBox().inflate(MARGIN), entity -> (entity == this.target || this.tickCount > STRAIGHT_TICKS)
+						&& canHitEntity(entity) && entity.getBoundingBox().inflate(MARGIN).contains(position()))
+				.stream().findFirst().orElse(null);
 	}
 
 	private void steer() {

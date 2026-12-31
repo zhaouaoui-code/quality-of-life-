@@ -1,7 +1,7 @@
 {
   "textures": {
-    "spark": "minecraft:entity/shulker/spark",
-    "particle": "minecraft:entity/shulker/spark"
+    "spark": "quality_of_life:item/shulker_spark",
+    "particle": "quality_of_life:item/shulker_spark"
   },
   "gui_light": "side",
   "display": {
@@ -88,13 +88,13 @@
       ],
       "translation": [
         0,
-        3,
+        3.5,
         0
       ],
       "scale": [
-        0.6,
-        0.6,
-        0.6
+        0.42,
+        0.42,
+        0.42
       ]
     },
     "firstperson_lefthand": {
@@ -105,13 +105,13 @@
       ],
       "translation": [
         0,
-        3,
+        3.5,
         0
       ],
       "scale": [
-        0.6,
-        0.6,
-        0.6
+        0.42,
+        0.42,
+        0.42
       ]
     }
   },
