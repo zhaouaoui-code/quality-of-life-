@@ -1,0 +1,41 @@
+{
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "quality_of_life:block/gunpowder_fuse_dot_0",
+    "powder": "quality_of_life:block/gunpowder_fuse_line_0"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0.3,
+        0
+      ],
+      "to": [
+        16,
+        0.3,
+        8
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            8
+          ],
+          "texture": "#powder"
+        },
+        "down": {
+          "uv": [
+            0,
+            8,
+            16,
+            0
+          ],
+          "texture": "#powder"
+        }
+      }
+    }
+  ]
+}

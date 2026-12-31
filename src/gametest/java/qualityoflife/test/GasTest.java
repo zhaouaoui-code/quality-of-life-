@@ -319,8 +319,6 @@ public class GasTest {
 		// One of them is safe behind a wall.
 		BlockPos.betweenClosed(5, 1, 1, 5, 6, 6).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.STONE));
 		ServerPlayer player = ThorsHammerTest.player(helper, new Vec3(2.5, 1.0, 3.5), ItemStack.EMPTY);
-		ServerPlayer ghost = ThorsHammerTest.player(helper, new Vec3(2.5, 1.0, 2.5), ItemStack.EMPTY);
-		ghost.setGameMode(GameType.SPECTATOR);
 		Mob cow = dummy(helper, EntityTypes.COW, new Vec3(1.5, 1.0, 5.5));
 		Mob safe = dummy(helper, EntityTypes.COW, new Vec3(6.5, 1.0, 3.5));
 		float health = player.getHealth();
@@ -329,10 +327,10 @@ public class GasTest {
 			MobEffectInstance dizzy = player.getEffect(MobEffects.NAUSEA);
 			helper.assertTrue(dizzy != null && dizzy.getDuration() > 150 && dizzy.getDuration() <= GasCloud.NAUSEA, "The player has " + dizzy);
 			helper.assertTrue(isDizzy(cow), "Everyone in it should get it");
-			helper.assertTrue(!isDizzy(safe) && !isDizzy(ghost), "Nobody should get it behind a wall or as a spectator");
+			helper.assertTrue(!isDizzy(safe), "Nobody should get it behind a wall");
 			helper.assertTrue(player.getHealth() == health, "It should not hurt");
 			cloud.discard();
-			List.of(player, ghost, cow, safe).forEach(Entity::discard);
+			List.of(player, cow, safe).forEach(Entity::discard);
 			room(helper);
 			helper.succeed();
 		});

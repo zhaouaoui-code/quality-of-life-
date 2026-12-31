@@ -15,6 +15,7 @@
 		"CreeperMixin",
 		"EntityMixin",
 		"FireBlockMixin",
+		"GunpowderItemMixin",
 		"HoglinSpecificSensorMixin",
 		"InventoryMixin",
 		"ItemStackMixin",

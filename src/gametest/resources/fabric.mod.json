@@ -14,6 +14,7 @@
 			"qualityoflife.test.GasTest",
 			"qualityoflife.test.GremlinTest",
 			"qualityoflife.test.PlacedLightsTest",
+			"qualityoflife.test.GunpowderFuseTest",
 			"qualityoflife.test.HammerBoltTest",
 			"qualityoflife.test.HammerLeapTest",
 			"qualityoflife.test.HoglinRepellentTest",

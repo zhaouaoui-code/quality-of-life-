@@ -23,7 +23,9 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DispenserBlock;
+import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.material.PushReaction;
 
 import qualityoflife.QualityOfLife;
 
@@ -32,6 +34,9 @@ public final class Dynamite {
 	public static final FilledTntBlock SOUL_FIRE_TNT = registerTnt("soul_fire_tnt", Flames.SOUL_FIRE);
 	public static final FilledTntBlock SMOKE_TNT = registerTnt("smoke_tnt", Gas.SMOKE);
 	public static final FilledTntBlock NAUSEA_TNT = registerTnt("nausea_tnt", Gas.SULFUR);
+	/** What gunpowder is on the ground. */
+	public static final GunpowderFuseBlock GUNPOWDER_FUSE = registerBlock("gunpowder_fuse", GunpowderFuseBlock::new, BlockBehaviour.Properties.of()
+			.noCollision().instabreak().sound(SoundType.SAND).lightLevel(GunpowderFuseBlock::light).pushReaction(PushReaction.POPPED));
 	/** What the soul fire variants leave behind. */
 	public static final FadingSoulFireBlock FADING_SOUL_FIRE = registerBlock("fading_soul_fire", FadingSoulFireBlock::new,
 			BlockBehaviour.Properties.ofFullCopy(Blocks.SOUL_FIRE).noLootTable());
@@ -60,6 +65,7 @@ public final class Dynamite {
 	public static final SimpleParticleType SULFUR_PUFF = registerParticle("sulfur_puff");
 	public static final SoundEvent SMOKE_SPREADS = registerSound("entity.gas_cloud.smoke");
 	public static final SoundEvent SULFUR_SPREADS = registerSound("entity.gas_cloud.sulfur");
+	public static final SoundEvent FUSE_BURNS = registerSound("block.gunpowder_fuse.burn");
 
 	/** Bosses, and those who don't need eyes. */
 	public static final TagKey<EntityType<?>> SEES_THROUGH_SMOKE = TagKey.create(Registries.ENTITY_TYPE, QualityOfLife.id("sees_through_smoke"));
@@ -95,6 +101,7 @@ public final class Dynamite {
 		BOMBS.forEach(DispenserBlock::registerProjectileBehavior);
 		QualityOfLife.keepOtherHandDown(stack -> stack.getItem() instanceof DynamiteItem || stack.getItem() instanceof GasBombItem);
 		GasCloud.initialize();
+		GunpowderFuseBlock.registerDispensing();
 	}
 
 	private static FilledTntBlock registerTnt(String name, Filling filling) {

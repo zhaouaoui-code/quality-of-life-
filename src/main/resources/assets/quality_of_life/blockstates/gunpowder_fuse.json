@@ -1,0 +1,434 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "burning": "0"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_dot_0"
+      }
+    },
+    {
+      "when": {
+        "burning": "0",
+        "north": "side|up"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_side_0"
+      }
+    },
+    {
+      "when": {
+        "burning": "0",
+        "north": "up"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_up_0"
+      }
+    },
+    {
+      "when": {
+        "burning": "0",
+        "east": "side|up"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_side_0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "burning": "0",
+        "east": "up"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_up_0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "burning": "0",
+        "south": "side|up"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_side_0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "burning": "0",
+        "south": "up"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_up_0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "burning": "0",
+        "west": "side|up"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_side_0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "burning": "0",
+        "west": "up"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_up_0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "burning": "1"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_dot_1"
+      }
+    },
+    {
+      "when": {
+        "burning": "1",
+        "north": "side|up"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_side_1"
+      }
+    },
+    {
+      "when": {
+        "burning": "1",
+        "north": "up"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_up_1"
+      }
+    },
+    {
+      "when": {
+        "burning": "1",
+        "east": "side|up"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_side_1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "burning": "1",
+        "east": "up"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_up_1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "burning": "1",
+        "south": "side|up"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_side_1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "burning": "1",
+        "south": "up"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_up_1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "burning": "1",
+        "west": "side|up"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_side_1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "burning": "1",
+        "west": "up"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_up_1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "burning": "2"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_dot_2"
+      }
+    },
+    {
+      "when": {
+        "burning": "2",
+        "north": "side|up"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_side_2"
+      }
+    },
+    {
+      "when": {
+        "burning": "2",
+        "north": "up"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_up_2"
+      }
+    },
+    {
+      "when": {
+        "burning": "2",
+        "east": "side|up"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_side_2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "burning": "2",
+        "east": "up"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_up_2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "burning": "2",
+        "south": "side|up"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_side_2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "burning": "2",
+        "south": "up"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_up_2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "burning": "2",
+        "west": "side|up"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_side_2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "burning": "2",
+        "west": "up"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_up_2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "burning": "3"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_dot_3"
+      }
+    },
+    {
+      "when": {
+        "burning": "3",
+        "north": "side|up"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_side_3"
+      }
+    },
+    {
+      "when": {
+        "burning": "3",
+        "north": "up"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_up_3"
+      }
+    },
+    {
+      "when": {
+        "burning": "3",
+        "east": "side|up"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_side_3",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "burning": "3",
+        "east": "up"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_up_3",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "burning": "3",
+        "south": "side|up"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_side_3",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "burning": "3",
+        "south": "up"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_up_3",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "burning": "3",
+        "west": "side|up"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_side_3",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "burning": "3",
+        "west": "up"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_up_3",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "burning": "4"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_dot_4"
+      }
+    },
+    {
+      "when": {
+        "burning": "4",
+        "north": "side|up"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_side_4"
+      }
+    },
+    {
+      "when": {
+        "burning": "4",
+        "north": "up"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_up_4"
+      }
+    },
+    {
+      "when": {
+        "burning": "4",
+        "east": "side|up"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_side_4",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "burning": "4",
+        "east": "up"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_up_4",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "burning": "4",
+        "south": "side|up"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_side_4",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "burning": "4",
+        "south": "up"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_up_4",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "burning": "4",
+        "west": "side|up"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_side_4",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "burning": "4",
+        "west": "up"
+      },
+      "apply": {
+        "model": "quality_of_life:block/gunpowder_fuse_up_4",
+        "y": 270
+      }
+    }
+  ]
+}

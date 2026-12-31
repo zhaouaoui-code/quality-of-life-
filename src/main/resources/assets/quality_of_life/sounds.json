@@ -307,5 +307,22 @@
         "pitch": 0.9
       }
     ]
+  },
+  "block.gunpowder_fuse.burn": {
+    "subtitle": "subtitles.quality_of_life.block.gunpowder_fuse.burn",
+    "sounds": [
+      {
+        "name": "minecraft:entity.creeper.primed",
+        "type": "event",
+        "volume": 0.35,
+        "pitch": 1.5
+      },
+      {
+        "name": "minecraft:block.fire.ambient",
+        "type": "event",
+        "volume": 0.9,
+        "pitch": 1.6
+      }
+    ]
   }
 }

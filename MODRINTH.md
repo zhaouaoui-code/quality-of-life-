@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Name | Armors, Mushrooms, and Conveniences |
-| Summary | Mushroom huts with a boss, grazes and waves, homing shulker bullets, Thor's Hammer, lightning power, ore gremlins, mushroom creatures, walking saplings that turn into giant trees, obsidian shuriken, dynamite, fire TNT, smoke bombs, and armor alloys. |
+| Summary | Mushroom huts with a boss, grazes and waves, homing shulker bullets, Thor's Hammer, lightning power, ore gremlins, mushroom creatures, walking saplings that turn into giant trees, obsidian shuriken, dynamite, fire TNT, smoke bombs, gunpowder fuses, and armor alloys. |
 | Project type | Mod |
 | Loader | Fabric |
 | Game version | 26.3 |
@@ -137,6 +137,12 @@ Cave spiders don't poison you any more. Their bite just hurts a little more.
 - **Smoke Bombs** and **Nausea Bombs** (1 of the powder, 1 gunpowder and 1 sand) only make the cloud. They don't explode, break nothing and hurt nobody.
 - Clouds fill rooms and get around corners, but not through walls.
 
+### Gunpowder Fuse
+
+- Right-click the ground with **gunpowder** to pour out a line. It connects like redstone, also up and down one block.
+- Light it with **flint and steel**, and the flame runs along it with sparks and light, 4 blocks in a second, until all of it has burned away.
+- It lights every kind of TNT that it touches. It sets nothing else on fire.
+
 ### Lightning power
 
 Catch lightning with a lightning rod and lead it through your base.
@@ -223,6 +229,7 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 - New: Smoke TNT, crafted from TNT with 4 basalt dust around it, and 4 sticks of Smoke Dynamite from 1 of these. They explode and leave a cloud of smoke that nobody can see through. Mobs lose sight of you in it too, but bosses don't.
 - New: Nausea TNT, crafted from TNT with 4 sulfur powder around it, and 4 sticks of Nausea Dynamite from 1 of these. Whoever stands in their yellow fumes gets dizzy.
 - New: Smoke Bombs and Nausea Bombs, crafted from 1 basalt dust or sulfur powder, 1 gunpowder and 1 sand. They only leave the cloud, and break nothing.
+- New: gunpowder can be poured on the ground as a fuse. Light it with flint and steel, and the flame runs along it and lights the TNT at its end.
 
 ## Changelog for 1.8.0
 

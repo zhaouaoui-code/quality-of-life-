@@ -92,6 +92,7 @@ import net.minecraft.world.phys.Vec3;
 import qualityoflife.dynamite.Dynamite;
 import qualityoflife.dynamite.FilledTntBlock;
 import qualityoflife.dynamite.GasCloud;
+import qualityoflife.dynamite.GunpowderFuseBlock;
 import qualityoflife.dynamite.ThrownDynamite;
 import qualityoflife.dynamite.ThrownGasBomb;
 import qualityoflife.metallurgy.Metallurgy;
@@ -348,6 +349,9 @@ public class PlaythroughTest implements FabricClientGameTest {
 		step("inside the fumes", this::standInFumes);
 		step("smoke in a house", this::fillHouse);
 		step("smoke hides you", this::hideFromSkeleton);
+		step("pouring a gunpowder fuse", this::pourFuse);
+		step("a burning gunpowder fuse", this::filmFuse);
+		step("a gunpowder fuse from close up", this::filmFuseCloseUp);
 	}
 
 	private void step(String name, Step step) {
@@ -3000,6 +3004,71 @@ public class PlaythroughTest implements FabricClientGameTest {
 		}
 
 		check(arrows[0] >= 2 && arrows[1] <= 1, "It shot " + arrows[0] + " arrows without smoke and " + arrows[1] + " with it");
+	}
+
+	// Gunpowder on the ground
+
+	/** By hand, block for block, and then lit by hand. */
+	private void pourFuse() {
+		deepArena(Blocks.GRASS_BLOCK);
+		placePlayer(0.5, 0.0, 0.0F, 40.0F);
+		hold(new ItemStack(Items.GUNPOWDER, 8));
+
+		for (int z = 2; z < 5; z++) {
+			context.getInput().lookAt(new BlockPos(0, FLOOR - 1, z));
+			context.waitTicks(5);
+			use();
+		}
+
+		check(treatsLeft() == 5, treatsLeft() + " are left");
+		check(onServer(level -> BlockPos.betweenClosedStream(0, FLOOR, 2, 0, FLOOR, 4).allMatch(pos -> level.getBlockState(pos).is(Dynamite.GUNPOWDER_FUSE))), "Some is missing");
+		context.getInput().lookAt(0.0F, 40.0F);
+		context.waitTicks(3);
+		photographWithHud("gunpowder-poured");
+		ItemStack flint = new ItemStack(Items.FLINT_AND_STEEL);
+		hold(flint);
+		context.getInput().lookAt(new BlockPos(0, FLOOR, 2));
+		context.waitTicks(5);
+		context.getInput().pressKey(options -> options.keyUse);
+		film("gunpowder-lit-by-hand-dynamite", 50, 1);
+		check(onServer(level -> player().getMainHandItem().getDamageValue()) == 1, "The flint and steel should wear out");
+		check(onServer(level -> BlockPos.betweenClosedStream(0, FLOOR, 2, 0, FLOOR, 4).allMatch(pos -> level.getBlockState(pos).isAir())), "Some is left");
+	}
+
+	private void layFuse() {
+		command("fill 4 " + FLOOR + " 2 6 " + FLOOR + " 6 stone");
+		command("fill -6 " + FLOOR + " 2 -6 " + FLOOR + " 5 quality_of_life:gunpowder_fuse");
+		command("fill -6 " + FLOOR + " 5 3 " + FLOOR + " 5 quality_of_life:gunpowder_fuse");
+		command("fill 4 " + (FLOOR + 1) + " 5 5 " + (FLOOR + 1) + " 5 quality_of_life:gunpowder_fuse");
+		command("setblock 0 " + FLOOR + " 6 quality_of_life:gunpowder_fuse");
+	}
+
+	/** Around a corner, past a branch and up a step to TNT with smoke in it, at dusk. */
+	private void filmFuse() {
+		deepArena(Blocks.GRASS_BLOCK);
+		command("time set 13500");
+		layFuse();
+		command("setblock 6 " + (FLOOR + 1) + " 5 quality_of_life:smoke_tnt");
+		fly(0.5, FLOOR + 4.5, -4.0, 32.0F);
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		context.waitTicks(20);
+		photographWithHud("gunpowder-fuse");
+		server(level -> GunpowderFuseBlock.ignite(level, new BlockPos(-6, FLOOR, 2)));
+		film("gunpowder-fuse-dynamite", 190, 1);
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		check(onServer(level -> all(level, GasCloud.class).size()) == 1, "The TNT at its end did not go off");
+		command("time set noon");
+	}
+
+	private void filmFuseCloseUp() {
+		deepArena(Blocks.GRASS_BLOCK);
+		command("fill -4 " + FLOOR + " 3 4 " + FLOOR + " 3 quality_of_life:gunpowder_fuse");
+		fly(0.5, FLOOR + 0.6, 0.6, 28.0F);
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		context.waitTicks(20);
+		server(level -> GunpowderFuseBlock.ignite(level, new BlockPos(4, FLOOR, 3)));
+		film("gunpowder-fuse-close-up-dynamite", 70, 2);
+		context.getInput().pressKey(InputConstants.KEY_F1);
 	}
 
 	// Armor, on a real player

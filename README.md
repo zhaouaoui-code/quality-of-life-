@@ -302,6 +302,13 @@ Cave spiders no longer poison you. Their bite hurts a little more instead: 3 dam
 - A cloud of TNT reaches 6 blocks far and stays for 20 seconds, of a bomb 4.5 blocks and 15 seconds, and of one stick 3.5 blocks and 10 seconds. More of the same in one place join into one cloud that is a little bigger.
 - Clouds fill open space, also around corners, through leaves and past doors, but not through walls. In water nothing comes out.
 
+### Gunpowder fuse
+
+- Right-click the ground with **gunpowder** to pour it out. It connects like redstone wire, also up and down one block, and to TNT. Break it to get the gunpowder back.
+- Light it with flint and steel or a fire charge. Fire or lava beside it, burning arrows and mobs, and a dispenser with flint and steel light it too. Torches don't.
+- The flame runs along it, 4 blocks in a second, with sparks and light. What has burned is gone.
+- It lights all TNT that it touches, also fire, smoke and nausea TNT, unless the game rule `tnt_explodes` is off. It sets nothing else on fire. Water washes it away.
+
 ### Lightning
 
 Lightning that hits a lightning rod runs through copper wire, one block per tick, and charges what it reaches.
