@@ -13,6 +13,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -786,7 +787,7 @@ public class ThorsHammerTest {
 
 	// Charging
 
-	/** Two ground slams for a strike, and never more than that. The rod stands beside it. */
+	/** Three ground slams for a strike, and never more than that. The rod stands beside it. */
 	@GameTest(maxTicks = 100)
 	public void rodBesideItChargesIt(GameTestHelper helper) {
 		ground(helper);
@@ -796,10 +797,35 @@ public class ThorsHammerTest {
 
 		for (int strikes = 1; strikes <= 3; strikes++) {
 			helper.runAfterDelay(10L * strikes, () -> strike(helper, new BlockPos(4, 1, 3)));
-			helper.runAfterDelay(10L * strikes + 8, () -> assertSlams(helper, PLACE, 2));
+			helper.runAfterDelay(10L * strikes + 8, () -> assertSlams(helper, PLACE, ThorsHammerItem.MOST_SLAMS));
 		}
 
 		helper.runAfterDelay(45, helper::succeed);
+	}
+
+	private static void assertSays(GameTestHelper helper, ItemStack hammer, int left, int full) {
+		List<Object> numbers = List.of(((TranslatableContents) ChargedWeapons.describe(hammer).getContents()).getArgs());
+		helper.assertTrue(numbers.equals(List.of(left, full)), "It says " + numbers + " instead of " + left + " / " + full);
+	}
+
+	/** One that is not empty gets full again, also one from when a full hammer had only two charges. */
+	@GameTest(maxTicks = 60)
+	public void strikeFillsItUp(GameTestHelper helper) {
+		ground(helper);
+		ItemStack old = hammer(0);
+		old.set(Lightning.CHARGE, new LightningCharge(2, 2));
+		assertSays(helper, old, 2, 3);
+		put(helper, old, PLACE);
+		put(helper, hammer(1), new BlockPos(6, 1, 6));
+		strike(helper, PLACE);
+		strike(helper, new BlockPos(6, 1, 6));
+		helper.runAfterDelay(8, () -> {
+			assertSlams(helper, PLACE, 3);
+			assertSlams(helper, new BlockPos(6, 1, 6), 3);
+			ItemStack full = helper.getBlockEntity(PLACE, ThorsHammerBlockEntity.class).getHammer();
+			assertSays(helper, full, 3, 3);
+			helper.succeed();
+		});
 	}
 
 	/** Real lightning from the sky, into a rod on a block above it. */
@@ -812,7 +838,7 @@ public class ThorsHammerTest {
 		bolt.snapTo(Vec3.atBottomCenterOf(helper.absolutePos(PLACE.above(2))));
 		helper.getLevel().addFreshEntity(bolt);
 		helper.runAfterDelay(30, () -> {
-			assertSlams(helper, PLACE, 2);
+			assertSlams(helper, PLACE, ThorsHammerItem.MOST_SLAMS);
 			helper.succeed();
 		});
 	}
@@ -826,7 +852,7 @@ public class ThorsHammerTest {
 		put(helper, hammer(0), PLACE);
 		strike(helper, new BlockPos(0, 1, 3));
 		helper.runAfterDelay(20, () -> {
-			assertSlams(helper, PLACE, 2);
+			assertSlams(helper, PLACE, ThorsHammerItem.MOST_SLAMS);
 			helper.succeed();
 		});
 	}
@@ -840,7 +866,7 @@ public class ThorsHammerTest {
 		ball.shoot(0.0, -1.0, 0.0, 1.0F, 0.0F);
 		helper.getLevel().addFreshEntity(ball);
 		helper.runAfterDelay(30, () -> {
-			assertSlams(helper, PLACE, 2);
+			assertSlams(helper, PLACE, ThorsHammerItem.MOST_SLAMS);
 			helper.succeed();
 		});
 	}
@@ -894,10 +920,10 @@ public class ThorsHammerTest {
 		BlockPos off = new BlockPos(6, 1, 1);
 		helper.setBlock(off, helper.getBlockState(off).setValue(BatteryBlock.ON, false));
 		helper.runAfterDelay(150, () -> {
-			assertSlams(helper, new BlockPos(2, 1, 1), 2);
+			assertSlams(helper, new BlockPos(2, 1, 1), ThorsHammerItem.MOST_SLAMS);
 			helper.assertBlockProperty(new BlockPos(1, 1, 1), TeslaCoilBlock.LIT, true);
 			helper.assertTrue(charge(helper, 0, 1, 1) == 0, "The first battery has " + charge(helper, 0, 1, 1) + " left");
-			assertSlams(helper, new BlockPos(5, 1, 6), 2);
+			assertSlams(helper, new BlockPos(5, 1, 6), ThorsHammerItem.MOST_SLAMS);
 			helper.assertBlockProperty(new BlockPos(2, 1, 6), TeslaCoilBlock.LIT, false);
 			helper.assertTrue(charge(helper, 0, 1, 6) == little, "The battery at the wire has " + charge(helper, 0, 1, 6) + " left");
 			assertSlams(helper, new BlockPos(6, 1, 3), 0);
@@ -923,7 +949,7 @@ public class ThorsHammerTest {
 		helper.assertBlockProperty(PLACE, TeslaCoilBlock.LIT, true);
 		player.setItemInHand(InteractionHand.MAIN_HAND, hammer(0));
 		clickOn(helper, player, PLACE);
-		helper.assertTrue(ThorsHammerItem.slamsIn(player.getMainHandItem()) == 2, "It has " + ThorsHammerItem.slamsIn(player.getMainHandItem()) + " slams");
+		helper.assertTrue(ThorsHammerItem.slamsIn(player.getMainHandItem()) == ThorsHammerItem.MOST_SLAMS, "It has " + ThorsHammerItem.slamsIn(player.getMainHandItem()) + " slams");
 		helper.assertBlockProperty(PLACE, TeslaCoilBlock.LIT, false);
 		player.setItemInHand(InteractionHand.MAIN_HAND, hammer(0));
 		clickOn(helper, player, PLACE);
@@ -965,17 +991,17 @@ public class ThorsHammerTest {
 		// Also while sneaking, which would put it down with a click, and in the other hand.
 		player.setShiftKeyDown(true);
 		helper.assertTrue(TeslaCoilBlock.chargeHammer(player, coil), "It should work");
-		helper.assertTrue(ThorsHammerItem.slamsIn(player.getMainHandItem()) == 2, "It has " + ThorsHammerItem.slamsIn(player.getMainHandItem()) + " slams");
+		helper.assertTrue(ThorsHammerItem.slamsIn(player.getMainHandItem()) == ThorsHammerItem.MOST_SLAMS, "It has " + ThorsHammerItem.slamsIn(player.getMainHandItem()) + " slams");
 		helper.assertBlockProperty(PLACE, TeslaCoilBlock.LIT, false);
 		strike(helper, PLACE);
 		player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.STICK));
 		player.setItemInHand(InteractionHand.OFF_HAND, hammer(0));
-		helper.assertTrue(TeslaCoilBlock.chargeHammer(player, coil) && ThorsHammerItem.slamsIn(player.getOffhandItem()) == 2, "It should work with the other hand");
+		helper.assertTrue(TeslaCoilBlock.chargeHammer(player, coil) && ThorsHammerItem.slamsIn(player.getOffhandItem()) == ThorsHammerItem.MOST_SLAMS, "It should work with the other hand");
 		helper.assertBlockProperty(PLACE, TeslaCoilBlock.LIT, false);
 		strike(helper, PLACE);
 		player.setItemInHand(InteractionHand.MAIN_HAND, enchanted);
 		player.setItemInHand(InteractionHand.OFF_HAND, hammer(0));
-		helper.assertTrue(TeslaCoilBlock.chargeHammer(player, coil) && ThorsHammerItem.slamsIn(player.getOffhandItem()) == 2, "The other hammer should get it if this one is enchanted");
+		helper.assertTrue(TeslaCoilBlock.chargeHammer(player, coil) && ThorsHammerItem.slamsIn(player.getOffhandItem()) == ThorsHammerItem.MOST_SLAMS, "The other hammer should get it if this one is enchanted");
 		helper.assertBlockProperty(PLACE, TeslaCoilBlock.LIT, false);
 		helper.succeed();
 	}
@@ -990,12 +1016,12 @@ public class ThorsHammerTest {
 		put(helper, hammer(0), PLACE);
 		helper.startSequence().thenIdle(25)
 				.thenExecute(() -> {
-					assertSlams(helper, PLACE, 2);
+					assertSlams(helper, PLACE, ThorsHammerItem.MOST_SLAMS);
 					helper.assertBlockProperty(coil, TeslaCoilBlock.LIT, false);
 					strike(helper, coil);
 				}).thenIdle(25)
 				.thenExecute(() -> {
-					assertSlams(helper, PLACE, 2);
+					assertSlams(helper, PLACE, ThorsHammerItem.MOST_SLAMS);
 					helper.assertBlockProperty(coil, TeslaCoilBlock.LIT, true);
 					helper.setBlock(PLACE, Blocks.AIR);
 					helper.setBlock(coil, Blocks.AIR);
@@ -1007,7 +1033,7 @@ public class ThorsHammerTest {
 					strike(helper, coil);
 				}).thenIdle(25)
 				.thenExecute(() -> {
-					assertSlams(helper, PLACE, 2);
+					assertSlams(helper, PLACE, ThorsHammerItem.MOST_SLAMS);
 					helper.assertBlockProperty(coil, TeslaCoilBlock.LIT, false);
 				}).thenSucceed();
 	}
@@ -1034,7 +1060,7 @@ public class ThorsHammerTest {
 		put(helper, hammer(0), new BlockPos(0, 1, 5));
 		strike(helper, new BlockPos(0, 1, 2));
 		helper.runAfterDelay(60, () -> {
-			assertSlams(helper, new BlockPos(0, 1, 5), 2);
+			assertSlams(helper, new BlockPos(0, 1, 5), ThorsHammerItem.MOST_SLAMS);
 			helper.assertBlockProperty(new BlockPos(1, 1, 1), TeslaCoilBlock.LIT, true);
 			helper.succeed();
 		});

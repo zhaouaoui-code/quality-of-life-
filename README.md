@@ -296,7 +296,7 @@ An iron block, a netherite ingot and an iron block in the top row, a wind charge
   Each throw makes you a little hungry, as much as sprinting for 10 blocks: four throws cost half a drumstick.
 - **You can't lose it.** If you die it lies where you died, if you leave or change the dimension it is back in your inventory, and if there is no room it falls at your feet.
 - **Sneak and right-click puts it down**, and right-click picks it up again. Neither explosions nor the ender dragon destroy it, and as an item it withstands fire and lightning.
-- **Charge:** a strike of lightning gives it 2 charges, which is all it can hold. Each is good for one ground slam or one lightning bolt. It takes that where it stands, from a lightning rod right beside or
+- **Charge:** a strike of lightning gives it 3 charges, which is all it can hold. Each is good for one ground slam or one lightning bolt. It takes that where it stands, from a lightning rod right beside or
   above it, a copper wire, or a charged tesla coil that it touches or is wired to. In your hand, look at a charged tesla coil and press T, or right-click it, and the charge moves into the hammer.
   A battery only works through a tesla coil: battery → coil → hammer. An enchanted hammer can't be charged.
 - **T slams the ground** with a charged hammer in your hand: you lift it over your head and smash it down, for 10 damage (5 hearts) to everyone within 5 blocks, and it throws

@@ -60,11 +60,16 @@ public final class ChargedWeapons {
 		return Math.max((stack.getMaxDamage() - stack.getDamageValue()) / 2, 1);
 	}
 
+	/** How much this weapon can hold. Hammers from before version 1.7.2 were full with less than that. */
+	public static int fullChargeOf(ItemStack stack, LightningCharge charge) {
+		return stack.getItem() instanceof ThorsHammerItem ? Math.max(charge.full(), ThorsHammerItem.MOST_SLAMS) : charge.full();
+	}
+
 	/** What the charge of a weapon is good for, and how much is left of it. */
 	public static Component describe(ItemStack stack) {
 		LightningCharge charge = stack.get(Lightning.CHARGE);
 		String key = stack.getItem() instanceof ThorsHammerItem ? "ground_slams" : "lightning_strikes";
-		return Component.translatable("tooltip.quality_of_life." + key, charge.left(), charge.full());
+		return Component.translatable("tooltip.quality_of_life." + key, charge.left(), fullChargeOf(stack, charge));
 	}
 
 	/** Charges a weapon as much as one strike of lightning can. Returns false if it could not get any more strikes. */

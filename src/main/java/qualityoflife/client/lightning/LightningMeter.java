@@ -49,7 +49,7 @@ public final class LightningMeter {
 
 		int x = slotX + BAR_X;
 		int y = slotY + BAR_Y - (stack.isBarVisible() ? BAR_HEIGHT : 0);
-		int filled = Mth.clamp(Math.round((float) charge.left() * BAR_WIDTH / charge.full()), 1, BAR_WIDTH);
+		int filled = Mth.clamp(Math.round((float) charge.left() * BAR_WIDTH / ChargedWeapons.fullChargeOf(stack, charge)), 1, BAR_WIDTH);
 		graphics.fill(RenderPipelines.GUI, x, y, x + BAR_WIDTH, y + BAR_HEIGHT, BLACK);
 		graphics.fill(RenderPipelines.GUI, x, y, x + filled, y + 1, ARGB.opaque(COLOR));
 	}

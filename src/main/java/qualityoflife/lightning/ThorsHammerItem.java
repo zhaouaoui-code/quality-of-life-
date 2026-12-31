@@ -28,7 +28,7 @@ import org.jspecify.annotations.Nullable;
  */
 public class ThorsHammerItem extends BlockItem {
 	/** How many ground slams each strike of lightning gives it. */
-	public static final int SLAMS_PER_STRIKE = 2;
+	public static final int SLAMS_PER_STRIKE = 3;
 	/** How many it can hold. */
 	public static final int MOST_SLAMS = SLAMS_PER_STRIKE;
 

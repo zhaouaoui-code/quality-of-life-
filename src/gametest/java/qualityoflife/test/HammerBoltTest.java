@@ -27,6 +27,8 @@ import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
+import qualityoflife.lightning.ChargedWeapons;
+import qualityoflife.lightning.GroundSlam;
 import qualityoflife.lightning.HammerBolt;
 import qualityoflife.lightning.Lightning;
 import qualityoflife.lightning.ThorsHammerItem;
@@ -61,6 +63,32 @@ public class HammerBoltTest {
 
 	private static int charges(ServerPlayer player) {
 		return ThorsHammerItem.slamsIn(player.getInventory().getItem(3));
+	}
+
+	/** A strike is good for three attacks of any kind. */
+	@GameTest(maxTicks = 220)
+	public void strikeIsGoodForThreeAttacks(GameTestHelper helper) {
+		ServerPlayer player = shooter(helper, 0);
+		Mob husk = husk(helper, 5.5, 1.0, 5.5);
+		helper.assertTrue(ChargedWeapons.charge(player.getMainHandItem()) && charges(player) == 3, "It has " + charges(player) + " charges");
+		helper.assertFalse(ChargedWeapons.charge(player.getMainHandItem()), "It should be full");
+
+		helper.startSequence().thenIdle(3)
+				.thenExecute(() -> helper.assertTrue(GroundSlam.tryToSlam(player), "The first slam should work"))
+				.thenIdle(40)
+				.thenExecute(() -> {
+					helper.assertTrue(charges(player) == 2, "After a slam it has " + charges(player) + " charges");
+					aimAt(player, husk);
+					chargeAndShoot(helper, player);
+				}).thenIdle(HammerBolt.CHARGE_TICKS + 40)
+				.thenExecute(() -> {
+					helper.assertTrue(charges(player) == 1 && (husk.isRemoved() || husk.isDeadOrDying()), "After a bolt it has " + charges(player) + " charges, and the husk " + husk.getHealth() + " health");
+					helper.assertTrue(GroundSlam.tryToSlam(player), "The second slam should work");
+				}).thenIdle(40)
+				.thenExecute(() -> {
+					helper.assertTrue(charges(player) == 0 && !player.getMainHandItem().has(Lightning.CHARGE), "It should be empty, but it has " + charges(player) + " charges");
+					helper.assertFalse(GroundSlam.tryToSlam(player) || HammerBolt.startCharging(player), "Nothing is left");
+				}).thenSucceed();
 	}
 
 	/** The strongest leader that there can be, in the best armor. */

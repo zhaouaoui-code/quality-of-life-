@@ -1526,7 +1526,7 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 			command("time set " + (first ? "midnight" : "noon"));
 			spawnHusks(new Vec3(0.5, FLOOR, 0.0), new Vec3(3.0, FLOOR, -1.0), new Vec3(-2.5, FLOOR, -0.5), new Vec3(0.5, FLOOR, 6.5));
 			stand(new BlockPos(0, FLOOR, -3));
-			hold(hammer(ThorsHammerItem.MOST_SLAMS));
+			hold(hammer(2));
 			setCamera(camera);
 			context.getInput().lookAt(first ? 0.0F : 20.0F, 25.0F);
 			context.waitTicks(10);
@@ -1616,20 +1616,20 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 			context.getInput().holdKey(InputConstants.KEY_R);
 			film(name + "-charging", 48, 1);
 			check(onServer(level -> player().hasAttached(HammerBolt.CHARGING)), "It does not gather lightning");
-			check(slams() == 2 && !isLeaderDead(), "It should wait until the key is let go");
+			check(slams() == ThorsHammerItem.MOST_SLAMS && !isLeaderDead(), "It should wait until the key is let go");
 			photographWithHud(name + "-ready");
 			context.getInput().releaseKey(InputConstants.KEY_R);
 			film(name, 18, 2);
 			setCamera(CameraType.FIRST_PERSON);
 			check(isLeaderDead(), "The leader is still alive");
-			check(slams() == 1 && holdsHammer(), "It has " + slams() + " charges left");
+			check(slams() == ThorsHammerItem.MOST_SLAMS - 1 && holdsHammer(), "It has " + slams() + " charges left");
 			check(hurtHusks() == (onServer(level -> all(level, Husk.class).size()) == 3 ? 2 : 3), "It hurt " + hurtHusks() + " husks");
 			check(onServer(level -> all(level, Husk.class).stream().filter(husk -> husk.getHealth() == husk.getMaxHealth() - HammerBolt.ARC_DAMAGE).count()) == 2, "It should jump to two others");
 			check(onServer(level -> all(level, Cow.class).stream().allMatch(cow -> cow.getHealth() == cow.getMaxHealth())), "The cow should not be hurt");
 			check(!isChatOpen() && onServer(level -> player().getHealth() == player().getMaxHealth()), "Something happened to the player");
 		}
 
-		// The second charge, in a cave or at night.
+		// The last charge, in a cave or at night.
 		arena();
 		command("time set midnight");
 		spawnLeader(9.0);
@@ -1650,7 +1650,7 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		server(level -> level.getEntitiesOfClass(Husk.class, new AABB(-20.0, FLOOR - 10.0, 40.0, 20.0, FLOOR + 20.0, 80.0)).forEach(Entity::discard));
 		spawnLeader(60.0);
 		stand(new BlockPos(0, FLOOR, -8));
-		hold(hammer(ThorsHammerItem.MOST_SLAMS));
+		hold(hammer(2));
 		lookAt(new Vec3(0.5, FLOOR + 1.2, 60.0));
 		holdBoltKey(46);
 		film("hammer-bolt-far-ready", 2, 1);
@@ -1693,7 +1693,7 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		arena();
 		spawnHusks(new Vec3(0.5, FLOOR, 4.0));
 		stand(new BlockPos(0, FLOOR, -4));
-		hold(hammer(ThorsHammerItem.MOST_SLAMS));
+		hold(hammer(2));
 		lookAt(new Vec3(0.5, FLOOR + 1.2, 4.0));
 		context.waitTicks(40);
 		holdBoltKey(46);

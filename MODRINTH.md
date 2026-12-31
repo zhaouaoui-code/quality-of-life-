@@ -11,8 +11,8 @@
 | Categories | Equipment, Mobs, Adventure |
 | License | MIT |
 | Icon | `src/main/resources/assets/quality_of_life/icon.png` |
-| Version | 1.7.1, release |
-| File | `build/libs/armors-mushrooms-and-conveniences-1.7.1.jar` (not the `-sources` jar) |
+| Version | 1.7.2, release |
+| File | `build/libs/armors-mushrooms-and-conveniences-1.7.2.jar` (not the `-sources` jar) |
 | Dependencies | Fabric API (required) |
 
 ## Description
@@ -138,7 +138,7 @@ Craft it from **2 iron blocks, a netherite ingot, 2 wind charges, a breeze rod a
   Without a charge, T opens the chat as always, unless you look at a Tesla Coil.
 - **Hold R for 2 seconds and let go** to shoot a lightning bolt as far as an arrow can fly. It does 100 damage, enough for the toughest leader zombie, and 25 to bosses (the ender dragon only when you hit its head).
   From there it jumps to monsters close by for 2 hearts each.
-- A strike of lightning gives the hammer 2 charges, and that is all it can hold. Each slam and each bolt takes one. You can change both keys in the controls.
+- A strike of lightning gives the hammer 3 charges, and that is all it can hold. Each slam and each bolt takes one. You can change both keys in the controls.
 
 ### Villager buckets
 
@@ -189,6 +189,10 @@ every armor trim works on it. Chainmail
 and leather cannot take alloys.
 
 Requires Fabric API. In multiplayer, the server and every player need the mod.
+
+## Changelog for 1.7.2
+
+- A strike of lightning gives Thor's Hammer 3 charges instead of 2, and so does a Tesla Coil. It can hold 3 now.
 
 ## Changelog for 1.7.1
 
