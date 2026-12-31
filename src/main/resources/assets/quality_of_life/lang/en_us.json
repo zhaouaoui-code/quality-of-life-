@@ -183,5 +183,10 @@
   "subtitles.quality_of_life.entity.wave.charge": "Wave swells",
   "subtitles.quality_of_life.entity.wave.shoot": "Wave shoots",
   "subtitles.quality_of_life.entity.wave_ball.throw": "Wave Ball flies",
-  "subtitles.quality_of_life.entity.wave_ball.burst": "Wave Ball bursts"
+  "subtitles.quality_of_life.entity.wave_ball.burst": "Wave Ball bursts",
+  "item.quality_of_life.shulker_cartridge": "Shulker Cartridge",
+  "item.quality_of_life.shulker_bullet": "Shulker Bullet",
+  "entity.quality_of_life.shulker_bullet": "Shulker Bullet",
+  "death.attack.quality_of_life.shulker_bullet": "%1$s was sent flying by %2$s",
+  "death.attack.quality_of_life.shulker_bullet.item": "%1$s was sent flying by %2$s using %3$s"
 }

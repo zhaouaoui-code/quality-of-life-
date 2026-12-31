@@ -12,17 +12,18 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
-/** A ball that players throw: a graze ball or a wave ball. */
+/** Something that players throw once: a graze ball, a wave ball or a shulker bullet. */
 public class BallItem extends Item {
-	private static final float SPEED = 1.5F;
-
 	private final Projectile.ProjectileFactory<?> ball;
 	private final SoundEvent sound;
+	/** In blocks per tick. */
+	private final float speed;
 
-	public BallItem(Projectile.ProjectileFactory<?> ball, SoundEvent sound, Properties properties) {
+	public BallItem(Projectile.ProjectileFactory<?> ball, SoundEvent sound, float speed, Properties properties) {
 		super(properties);
 		this.ball = ball;
 		this.sound = sound;
+		this.speed = speed;
 	}
 
 	@Override
@@ -32,7 +33,7 @@ public class BallItem extends Item {
 				0.6F, 0.8F + 0.3F * level.getRandom().nextFloat());
 
 		if (level instanceof ServerLevel serverLevel) {
-			Projectile.spawnProjectileFromRotation(this.ball, serverLevel, stack, player, 0.0F, SPEED, 1.0F);
+			Projectile.spawnProjectileFromRotation(this.ball, serverLevel, stack, player, 0.0F, this.speed, 1.0F);
 		}
 
 		player.awardStat(Stats.ITEM_USED.get(this));

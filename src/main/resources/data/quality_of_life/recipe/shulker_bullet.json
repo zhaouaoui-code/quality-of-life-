@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "quality_of_life:shulker_cartridge",
+    "minecraft:wind_charge"
+  ],
+  "result": {
+    "count": 1,
+    "id": "quality_of_life:shulker_bullet"
+  }
+}

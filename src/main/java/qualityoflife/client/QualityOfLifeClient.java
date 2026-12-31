@@ -14,6 +14,7 @@ import qualityoflife.mushroom.Mushrooms;
 import qualityoflife.mushroom.SporeBall;
 import qualityoflife.obsidian.Obsidian;
 import qualityoflife.sapling.Saplingers;
+import qualityoflife.shulker.ShulkerBullets;
 
 public final class QualityOfLifeClient implements ClientModInitializer {
 	@Override
@@ -39,6 +40,7 @@ public final class QualityOfLifeClient implements ClientModInitializer {
 		EntityRenderers.register(Elementals.THROWN_GRAZE_BALL, context -> new BallRenderer<>(context, GrazeBall::getItem));
 		EntityRenderers.register(Elementals.THROWN_WAVE_BALL, context -> new BallRenderer<>(context, ball -> new ItemStack(Elementals.WAVE_BALL), 15));
 		EntityRenderers.register(Elementals.EARTHQUAKE, EarthquakeRenderer::new);
+		EntityRenderers.register(ShulkerBullets.THROWN_BULLET, ThrownShulkerBulletRenderer::new);
 		LightningClient.initialize();
 	}
 }

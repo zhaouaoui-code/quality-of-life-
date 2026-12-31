@@ -17,6 +17,7 @@
 			"qualityoflife.test.MushroomTest",
 			"qualityoflife.test.ObsidianTest",
 			"qualityoflife.test.SaplingerTest",
+			"qualityoflife.test.ShulkerBulletTest",
 			"qualityoflife.test.ShurikenPouchTest",
 			"qualityoflife.test.ThorsHammerTest",
 			"qualityoflife.test.VillagerBucketTest"
@@ -26,6 +27,7 @@
 			"qualityoflife.test.GremlinPlaythroughTest",
 			"qualityoflife.test.LightningPlaythroughTest",
 			"qualityoflife.test.PlaythroughTest",
+			"qualityoflife.test.ShulkerPlaythroughTest",
 			"qualityoflife.test.SurvivalTest"
 		]
 	},

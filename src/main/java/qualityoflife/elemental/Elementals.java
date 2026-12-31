@@ -57,10 +57,13 @@ public final class Elementals {
 			EntityType.Builder.<Earthquake>of(Earthquake::new, MobCategory.MISC)
 					.sized(2.0F * Earthquake.Size.LARGE.radius, 1.0F).noSave().noSummon().noLootTable().fireImmune().clientTrackingRange(6).updateInterval(20));
 
+	/** As fast as a snowball. */
+	private static final float BALL_SPEED = 1.5F;
+
 	public static final Item GRAZE_ROD = registerItem("graze_rod", Item::new, new Item.Properties());
 	public static final Item WAVE_ROD = registerItem("wave_rod", Item::new, new Item.Properties());
-	public static final Item GRAZE_BALL = registerItem("graze_ball", properties -> new BallItem(GrazeBall::new, GRAZE_BALL_THROW, properties), new Item.Properties().stacksTo(16));
-	public static final Item WAVE_BALL = registerItem("wave_ball", properties -> new BallItem(WaveBall::new, WAVE_BALL_THROW, properties), new Item.Properties().stacksTo(16));
+	public static final Item GRAZE_BALL = registerItem("graze_ball", properties -> new BallItem(GrazeBall::new, GRAZE_BALL_THROW, BALL_SPEED, properties), new Item.Properties().stacksTo(16));
+	public static final Item WAVE_BALL = registerItem("wave_ball", properties -> new BallItem(WaveBall::new, WAVE_BALL_THROW, BALL_SPEED, properties), new Item.Properties().stacksTo(16));
 	public static final Item GRAZE_SPAWN_EGG = registerItem("graze_spawn_egg", SpawnEggItem::new, new Item.Properties().spawnEgg(GRAZE));
 	public static final Item WAVE_SPAWN_EGG = registerItem("wave_spawn_egg", SpawnEggItem::new, new Item.Properties().spawnEgg(WAVE));
 
