@@ -31,11 +31,11 @@
 		"client.AbstractClientPlayerMixin",
 		"client.AvatarRendererMixin",
 		"client.FirstPersonHandsAndItemsRendererMixin",
+		"client.GuiMixin",
 		"client.HumanoidModelMixin",
 		"client.ItemInHandLayerMixin",
 		"client.KeyboardInputMixin",
-		"client.LocalPlayerMixin",
-		"client.MinecraftMixin"
+		"client.LocalPlayerMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
