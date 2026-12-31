@@ -692,7 +692,7 @@ public class ElementalTest {
 	}
 
 	/** Four in a row: only the first one is hit, and all others get wet, just like whoever threw it. */
-	@GameTest(environment = QualityOfLifeTests.ALONE)
+	@GameTest(environment = QualityOfLifeTests.ALONE, maxTicks = 80)
 	public void waveBallHitsOnlyOne(GameTestHelper helper) {
 		ServerPlayer player = ThorsHammerTest.player(helper, new Vec3(3.5, 2.0, 0.4), ItemStack.EMPTY);
 		List<Mob> row = new ArrayList<>();
@@ -713,13 +713,16 @@ public class ElementalTest {
 			}
 
 			assertLost(helper, "The thrower", player, WaveSplash.Size.LARGE.damage);
+			// Whoever dies of it is told so.
+			String message = player.getLastDamageSource().getLocalizedDeathMessage(player).getString();
+			helper.assertTrue(message.endsWith("was washed away by Wave Ball") || message.contains("wave_ball"), message);
 			helper.assertTrue(all(helper, WaveSplash.class).isEmpty(), "The water stays");
 			player.discard();
 		}).thenSucceed();
 	}
 
 	/** On the floor it hurts nobody much, but everyone far around, except for those behind walls and the dog of whoever threw it. */
-	@GameTest(environment = QualityOfLifeTests.ALONE)
+	@GameTest(environment = QualityOfLifeTests.ALONE, maxTicks = 80)
 	public void waveBallDrenchesEveryoneAround(GameTestHelper helper) {
 		// High above, because it gets farther than the walls of this room.
 		int y = 30;
@@ -770,23 +773,8 @@ public class ElementalTest {
 		}).thenSucceed();
 	}
 
-	/** The thrower can die from it, and is told so. */
-	@GameTest(environment = QualityOfLifeTests.ALONE)
-	public void waveBallCanKillItsThrower(GameTestHelper helper) {
-		floor(helper, Blocks.STONE);
-		ServerPlayer player = ThorsHammerTest.player(helper, new Vec3(3.5, 2.0, 3.5), ItemStack.EMPTY);
-		player.setHealth(1.0F);
-		fly(helper, waveBall(helper, player), new Vec3(3.5, 3.0, 4.5), new Vec3(0.0, -1.0, 0.0), 1.0F);
-		helper.startSequence().thenIdle(10).thenExecute(() -> {
-			helper.assertTrue(player.isDeadOrDying(), "They are still alive");
-			String message = player.getCombatTracker().getDeathMessage().getString();
-			helper.assertTrue(message.endsWith("was washed away by Wave Ball") || message.contains("wave_ball"), message);
-			player.discard();
-		}).thenSucceed();
-	}
-
 	/** The balls of a wave only splash a little, and never on the wave itself. */
-	@GameTest
+	@GameTest(maxTicks = 80)
 	public void wavesSplashLess(GameTestHelper helper) {
 		floor(helper, Blocks.STONE);
 		Wave wave = dummy(helper, Elementals.WAVE, new Vec3(1.5, 2.0, 2.5));

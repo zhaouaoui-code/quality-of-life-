@@ -49,8 +49,6 @@ public final class HammerKey {
 	}
 
 	private static Use use = Use.NONE;
-	/** Whether it was pressed in this tick without a use. The game may still put a hammer in the hand after that. */
-	private static boolean undecided;
 	/** For how many ticks it is down. */
 	private static int held;
 	/** Whether the hammer has begun to gather lightning. If it is interrupted, it doesn't begin again by itself. */
@@ -75,7 +73,6 @@ public final class HammerKey {
 	private static void press(Minecraft client) {
 		boolean pressed = drain(KEY);
 		LocalPlayer player = client.player;
-		undecided = false;
 
 		if (player != null && HammerBolt.isAboutToShoot(player)) {
 			pause = PAUSE;
@@ -89,8 +86,9 @@ public final class HammerKey {
 
 		// A key that is held down clicks again and again.
 		if (use == Use.NONE) {
-			decide(client, player);
-			undecided = use == Use.NONE;
+			switchSlot(client, player);
+			use = findUse(client, player);
+			held = 0;
 		}
 
 		if (use != Use.NONE && isChatKey(client)) {
@@ -98,26 +96,22 @@ public final class HammerKey {
 		}
 	}
 
-	private static void decide(Minecraft client, LocalPlayer player) {
-		use = findUse(client, player);
-		held = 0;
+	/** Whoever takes a hammer in their hand and uses it in the same tick wants to use that one. The game would open the chat first, and forget about the slot. */
+	private static void switchSlot(Minecraft client, LocalPlayer player) {
+		// In creative mode these make the numbers mean something else.
+		if (client.options.keySaveHotbarActivator.isDown() || client.options.keyLoadHotbarActivator.isDown()) {
+			return;
+		}
+
+		for (int slot = 0; slot < client.options.keyHotbarSlots.length; slot++) {
+			if (drain(client.options.keyHotbarSlots[slot])) {
+				player.getInventory().setSelectedSlot(slot);
+			}
+		}
 	}
 
 	private static boolean isChatKey(Minecraft client) {
 		return KeyMappingHelper.getBoundKeyOf(KEY).equals(KeyMappingHelper.getBoundKeyOf(client.options.keyChat));
-	}
-
-	/** Called when the game is about to open the chat. Returns whether it must not, because the player took a hammer in their hand in the same tick. */
-	public static boolean keepsChatClosed(Minecraft client) {
-		if (!undecided || client.player == null || !isChatKey(client)) {
-			return false;
-		}
-
-		if (use == Use.NONE) {
-			decide(client, client.player);
-		}
-
-		return use != Use.NONE;
 	}
 
 	private static Use findUse(Minecraft client, LocalPlayer player) {
@@ -147,18 +141,10 @@ public final class HammerKey {
 
 		if (player == null) {
 			use = Use.NONE;
-			undecided = false;
 			pause = 0;
 			BoltAim.forget();
 			return;
 		}
-
-		// With another key than the one for the chat nobody has asked again.
-		if (undecided && use == Use.NONE && client.gui.screen() == null) {
-			decide(client, player);
-		}
-
-		undecided = false;
 
 		boolean charging = player.hasAttached(HammerBolt.CHARGING);
 

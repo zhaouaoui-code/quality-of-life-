@@ -31,7 +31,6 @@
 		"client.AbstractClientPlayerMixin",
 		"client.AvatarRendererMixin",
 		"client.FirstPersonHandsAndItemsRendererMixin",
-		"client.GuiMixin",
 		"client.HumanoidModelMixin",
 		"client.ItemInHandLayerMixin",
 		"client.KeyboardInputMixin",
