@@ -1,0 +1,17 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "quality_of_life:spore_broken"
+      }
+    ],
+    "humanoid_baby": [
+      {
+        "dyeable": {
+          "color_when_undyed": -8508378
+        },
+        "texture": "minecraft:leather"
+      }
+    ]
+  }
+}

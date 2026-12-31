@@ -87,6 +87,7 @@ and run away from players.
 - They drop 1 spore of their kind, and possibly more with Looting.
 - 1 in 10 also drops its **mushroom cap**, which you can wear on your head. It does nothing but look silly.
 - 1 in 10 also drops a piece of **mushroom tissue**, which repairs a quarter of a Spore Chestplate in an anvil.
+- A Spore Chestplate never disappears: when it is worn out it looks broken and protects you from nothing, until you repair it with tissue.
 
 ### Spore balls
 
@@ -324,6 +325,7 @@ that is enchanted with **Loyalty**, at any level.
 
 - **Hits as hard as a trident**, and does the same 8 damage when thrown. It lasts 1000 uses. In an anvil, each end rod repairs an eighth of that.
   Blocks of iron don't repair it any more.
+  It never disappears: when it is worn out it looks cracked, hits like a bare hand and can't be thrown or use its charge, until you repair it.
 - **Right-click throws it**, head first and with a little wobble. After the first mob it flies on to others by itself, up to 3 altogether, and then back to your hand,
   through walls if it has to. When it is back it rests for a second before you can use it again. It only seeks monsters within 10 blocks that it can see, whoever attacks you, and more of the kind of mob that you threw
   it at. It leaves villagers, pets and mobs with a name or a lead alone, unless they attack you or you throw it right at them.

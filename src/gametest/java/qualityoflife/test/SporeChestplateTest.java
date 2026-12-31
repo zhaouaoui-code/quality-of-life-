@@ -1,5 +1,10 @@
 package qualityoflife.test;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumMap;
@@ -9,6 +14,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.fabricmc.fabric.api.item.v1.EnchantingContext;
@@ -54,6 +62,7 @@ import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.Vec3;
 
+import qualityoflife.BrokenItems;
 import qualityoflife.QualityOfLife;
 import qualityoflife.metallurgy.Metallurgy;
 import qualityoflife.mushroom.Mushrooms;
@@ -69,6 +78,13 @@ public class SporeChestplateTest {
 
 	private static ItemStack chestplate() {
 		return new ItemStack(Shrooms.SPORE_CHESTPLATE);
+	}
+
+	/** With only its last durability. */
+	private static ItemStack broken() {
+		ItemStack stack = chestplate();
+		stack.setDamageValue(stack.getMaxDamage() - 1);
+		return stack;
 	}
 
 	/** Nothing in the game goes on for them by itself: their effects don't run out, and they don't heal. */
@@ -579,6 +595,170 @@ public class SporeChestplateTest {
 		assertHelpsAt(helper, afterDeath, 1.0F, 2, "After dying");
 		List.of(player, loaded, fromTheEnd, afterDeath).forEach(ServerPlayer::discard);
 		helper.succeed();
+	}
+
+	// When it is broken
+
+	/** Neither of the two steps is used up by that. As soon as it is a bit better, it helps. */
+	@GameTest
+	public void doesNotHelpWhenItIsBroken(GameTestHelper helper) {
+		ServerPlayer player = wearer(helper, 20.0F);
+		player.setItemSlot(EquipmentSlot.CHEST, broken());
+
+		for (float health : new float[] {20.0F, 3.0F, 1.0F, 20.0F, 1.0F}) {
+			assertHelpsAt(helper, player, health, 0, "Broken, with " + health + " health");
+		}
+
+		ItemStack stack = player.getItemBySlot(EquipmentSlot.CHEST);
+		stack.setDamageValue(stack.getMaxDamage() - 2);
+		assertHelpsAt(helper, player, 3.0F, 1, "With one more durability, below two hearts");
+		stack.setDamageValue(stack.getMaxDamage() - 1);
+		assertHelpsAt(helper, player, 1.0F, 0, "Broken again, below one heart");
+		stack.setDamageValue(0);
+		assertHelpsAt(helper, player, 1.0F, 1, "As good as new, below one heart");
+		leave(helper, player);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void whatItGaveGoesOnWhenItBreaks(GameTestHelper helper) {
+		ServerPlayer player = wearer(helper, 1.0F);
+		SporeChestplate.update(player);
+		assertHelps(helper, player, 1.0F, 2, "After a hard hit");
+		Set<MobEffectInstance> effects = new HashSet<>();
+		player.getActiveEffects().forEach(effect -> effects.add(new MobEffectInstance(effect)));
+		float absorption = player.getAbsorptionAmount();
+		ItemStack stack = player.getItemBySlot(EquipmentSlot.CHEST);
+		stack.hurtAndBreak(100_000, player, EquipmentSlot.CHEST);
+		helper.assertTrue(BrokenItems.isBroken(stack), "It is not broken");
+
+		for (int i = 0; i < 5; i++) {
+			SporeChestplate.update(player);
+		}
+
+		helper.assertTrue(effects.equals(new HashSet<>(player.getActiveEffects())) && player.getAbsorptionAmount() == absorption, "It gave " + effects + ", and now there is " + player.getActiveEffects());
+		// Both steps were used, and breaking and repairing it does not change that.
+		stack.setDamageValue(0);
+		assertHelpsAt(helper, player, 1.0F, 0, "Repaired");
+		leave(helper, player);
+		helper.succeed();
+	}
+
+	/** The game wears the armor down first, so at the end of the tick there is nothing left that could help. */
+	@GameTest(maxTicks = 40)
+	public void theHitThatBreaksItGetsNoHelp(GameTestHelper helper) {
+		ServerPlayer player = wearer(helper, 20.0F);
+		ItemStack stack = player.getItemBySlot(EquipmentSlot.CHEST);
+		stack.setDamageValue(stack.getMaxDamage() - 3);
+		player.hurtServer(helper.getLevel(), helper.getLevel().damageSources().cactus(), 18.0F);
+		float left = player.getHealth();
+		helper.assertTrue(left > 0.0F && left < 4.0F && BrokenItems.isBroken(stack), "The hit left " + left + " health and a damage of " + stack.getDamageValue());
+
+		helper.startSequence().thenIdle(5)
+				.thenExecute(() -> {
+					assertHelps(helper, player, left, 0, "After the hit that broke it");
+					helper.assertTrue(player.getItemBySlot(EquipmentSlot.CHEST).is(Shrooms.SPORE_CHESTPLATE), "It is gone");
+					player.setHealth(3.0F);
+					player.getItemBySlot(EquipmentSlot.CHEST).setDamageValue(0);
+				}).thenIdle(5)
+				.thenExecute(() -> {
+					assertHelps(helper, player, 3.0F, 1, "Repaired while it is worn");
+					leave(helper, player);
+				}).thenSucceed();
+	}
+
+	/** It is the wearer who recovers, so it does not matter what the chestplate looks like meanwhile. */
+	@GameTest(maxTicks = 1300)
+	public void itsWearerRecoversWhileItIsBroken(GameTestHelper helper) {
+		ServerPlayer player = wearer(helper, 3.0F);
+		SporeChestplate.update(player);
+		assertHelps(helper, player, 3.0F, 1, "Below two hearts");
+		player.setItemSlot(EquipmentSlot.CHEST, broken());
+		assertHelpsAt(helper, player, 20.0F, 0, "Healed");
+
+		helper.runAfterDelay(SporeChestplate.RECOVERY_TICKS + 10, () -> {
+			assertHelpsAt(helper, player, 3.0F, 0, "Still broken after a minute");
+			player.getItemBySlot(EquipmentSlot.CHEST).setDamageValue(100);
+			assertHelpsAt(helper, player, 3.0F, 1, "Repaired after a minute");
+			leave(helper, player);
+			helper.succeed();
+		});
+	}
+
+	/** One piece is enough, and it stays trimmed. */
+	@GameTest
+	public void tissueMakesABrokenOneHelpAgain(GameTestHelper helper) {
+		BlockPos anvil = new BlockPos(2, 1, 2);
+		helper.setBlock(anvil, Blocks.ANVIL);
+		ServerPlayer player = wearer(helper, 1.0F);
+		player.giveExperienceLevels(50);
+		ItemStack stack = broken();
+		stack.set(DataComponents.TRIM, new ArmorTrim(helper.getLevel().registryAccess().lookupOrThrow(Registries.TRIM_MATERIAL).listElements().findFirst().orElseThrow(),
+				helper.getLevel().registryAccess().lookupOrThrow(Registries.TRIM_PATTERN).listElements().findFirst().orElseThrow()));
+		player.setItemSlot(EquipmentSlot.CHEST, stack.copy());
+		SporeChestplate.update(player);
+		assertHelps(helper, player, 1.0F, 0, "Before it is repaired");
+
+		AnvilMenu menu = new AnvilMenu(1, player.getInventory(), ContainerLevelAccess.create(helper.getLevel(), helper.absolutePos(anvil)));
+		menu.getSlot(AnvilMenu.INPUT_SLOT).set(stack.copy());
+		menu.getSlot(AnvilMenu.ADDITIONAL_SLOT).set(new ItemStack(Mushrooms.TISSUE));
+		menu.clicked(AnvilMenu.RESULT_SLOT, 0, ContainerInput.PICKUP, player);
+		ItemStack repaired = menu.getCarried().copy();
+		menu.setCarried(ItemStack.EMPTY);
+		helper.assertTrue(repaired.is(Shrooms.SPORE_CHESTPLATE) && repaired.getDamageValue() == 591 - 148 && !BrokenItems.isBroken(repaired), "It gave " + repaired + " with a damage of " + repaired.getDamageValue());
+		helper.assertTrue(stack.get(DataComponents.TRIM).equals(repaired.get(DataComponents.TRIM)), "The trim is " + repaired.get(DataComponents.TRIM));
+
+		player.setItemSlot(EquipmentSlot.CHEST, repaired);
+		SporeChestplate.update(player);
+		assertHelps(helper, player, 1.0F, 2, "After it is repaired");
+		leave(helper, player);
+		helper.succeed();
+	}
+
+	/** Or there would be a black and purple thing in the inventory, or a whole one that is broken. */
+	@GameTest
+	public void hasABrokenLookWithEveryTrim(GameTestHelper helper) {
+		JsonObject model = json(helper, "items/spore_chestplate").getAsJsonObject("model");
+		helper.assertTrue(model.get("property").getAsString().equals("minecraft:broken"), "It looks at " + model.get("property"));
+		Set<String> materials = new HashSet<>();
+		helper.getLevel().registryAccess().lookupOrThrow(Registries.TRIM_MATERIAL).listElements().forEach(material -> materials.add(material.key().identifier().toString()));
+
+		for (String look : List.of("on_true", "on_false")) {
+			String picture = "quality_of_life:item/spore_chestplate" + (look.equals("on_true") ? "_broken" : "");
+			JsonObject choice = model.getAsJsonObject(look);
+			Set<String> cases = new HashSet<>();
+			List<JsonObject> models = new ArrayList<>(List.of(choice.getAsJsonObject("fallback")));
+
+			for (JsonElement trim : choice.getAsJsonArray("cases")) {
+				cases.add(trim.getAsJsonObject().get("when").getAsString());
+				models.add(trim.getAsJsonObject().getAsJsonObject("model"));
+			}
+
+			helper.assertTrue(cases.equals(materials), look + " knows " + cases + " instead of " + materials);
+
+			for (JsonObject one : models) {
+				String name = one.get("model").getAsString();
+				String shown = json(helper, "models/" + name.substring(name.indexOf(':') + 1)).getAsJsonObject("textures").get("layer0").getAsString();
+				helper.assertTrue(shown.equals(picture), name + " shows " + shown);
+			}
+		}
+
+		helper.assertTrue(json(helper, "equipment/spore_broken").getAsJsonObject("layers").keySet().equals(json(helper, "equipment/spore").getAsJsonObject("layers").keySet()), "Somebody can not wear a broken one");
+
+		for (String picture : List.of("item/spore_chestplate_broken", "entity/spore_chestplate_broken", "entity/equipment/humanoid/spore_broken")) {
+			helper.assertTrue(SporeChestplateTest.class.getResource("/assets/quality_of_life/textures/" + picture + ".png") != null, "There is no picture " + picture);
+		}
+
+		helper.succeed();
+	}
+
+	private static JsonObject json(GameTestHelper helper, String name) {
+		try (InputStream file = SporeChestplateTest.class.getResourceAsStream("/assets/quality_of_life/" + name + ".json")) {
+			helper.assertTrue(file != null, "There is no " + name);
+			return JsonParser.parseReader(new InputStreamReader(file, StandardCharsets.UTF_8)).getAsJsonObject();
+		} catch (IOException problem) {
+			throw new UncheckedIOException(problem);
+		}
 	}
 
 	// How it helps

@@ -31,6 +31,8 @@ import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jspecify.annotations.Nullable;
 
+import qualityoflife.BrokenItems;
+
 /** Stores lightning, keeps the metal floors it is connected to electrified with it, and charges tesla coils. */
 public class BatteryBlock extends BaseEntityBlock {
 	private static final int QUARTERS = 4;
@@ -68,7 +70,7 @@ public class BatteryBlock extends BaseEntityBlock {
 			InteractionHand hand, BlockHitResult hit) {
 		if (stack.getItem() instanceof ThorsHammerItem) {
 			if (!level.isClientSide()) {
-				player.sendOverlayMessage(Component.translatable(getDescriptionId() + ".hammer"));
+				player.sendOverlayMessage(BrokenItems.isBroken(stack) ? BrokenItems.describe(stack) : Component.translatable(getDescriptionId() + ".hammer"));
 			}
 
 			return InteractionResult.SUCCESS;

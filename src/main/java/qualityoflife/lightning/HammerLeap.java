@@ -99,7 +99,7 @@ public final class HammerLeap {
 
 		ItemStack hammer = player.getItemInHand(hand);
 		ThorsHammerItem.useSlam(hammer);
-		hammer.hurtWithoutBreaking(1, player);
+		hammer.hurtAndBreak(1, player, hand);
 		ThorsHammerItem.rest(player, COOLDOWN);
 		player.awardStat(Stats.ITEM_USED.get(hammer.getItem()));
 		show(level, player, hand);

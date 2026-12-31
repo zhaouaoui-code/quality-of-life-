@@ -30,6 +30,7 @@ Break a mushroom or nether fungus and 1 in 10 times it jumps up as a **mushling*
 that runs away from you. They drop spores, and sometimes a
 **mushroom cap** you can wear.
 Now and then they also leave a piece of **mushroom tissue**, which repairs the Spore Chestplate in an anvil.
+A Spore Chestplate never disappears: when it is worn out it looks broken and does nothing, until you repair it with tissue.
 
 Craft the spores into balls and throw them:
 
@@ -147,6 +148,7 @@ Catch lightning with a lightning rod and lead it through your base.
 
 Craft it from **2 iron blocks, a netherite ingot, 2 wind charges, a breeze rod and a trident with Loyalty**. It hits as hard as a trident.
 **End rods** repair it in an anvil, an eighth of its durability each.
+When it is worn out it doesn't disappear, but it is broken and good for nothing until you repair it.
 
 - **Right-click throws it.** It flies head first, hits up to 3 mobs, one after the other, and then comes back to your hand by itself.
   After that it rests for a second. Each throw makes you a little hungry, like sprinting does.

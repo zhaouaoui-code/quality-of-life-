@@ -62,10 +62,13 @@ import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
+import qualityoflife.BrokenItems;
 import qualityoflife.lightning.BatteryBlock;
 import qualityoflife.lightning.BatteryBlockEntity;
 import qualityoflife.lightning.ChargedWeapons;
 import qualityoflife.lightning.GroundSlam;
+import qualityoflife.lightning.HammerBolt;
+import qualityoflife.lightning.HammerLeap;
 import qualityoflife.lightning.Lightning;
 import qualityoflife.lightning.LightningBall;
 import qualityoflife.lightning.LightningCharge;
@@ -1565,5 +1568,208 @@ public class ThorsHammerTest {
 		helper.startSequence().thenIdle(GroundSlam.WINDUP + 1)
 				.thenExecute(() -> helper.assertFalse(player.getMainHandItem().has(Lightning.CHARGE), "The charge should be gone"))
 				.thenSucceed();
+	}
+
+	// Broken
+
+	/** It has these charges, but can't use them. */
+	private static ItemStack broken(int slams) {
+		ItemStack hammer = hammer(slams);
+		hammer.setDamageValue(hammer.getMaxDamage() - 1);
+		return hammer;
+	}
+
+	private static void assertSame(GameTestHelper helper, ItemStack hammer, ItemStack before, String when) {
+		helper.assertTrue(ItemStack.isSameItemSameComponents(hammer, before), when + " it is " + hammer + " with " + hammer.getComponentsPatch() + " instead of " + before.getComponentsPatch());
+	}
+
+	/** One that stands here like before, broken and without any light. */
+	private static void assertLiesBroken(GameTestHelper helper, BlockPos pos, ItemStack before) {
+		assertSame(helper, helper.getBlockEntity(pos, ThorsHammerBlockEntity.class).getHammer(), before, "At " + pos.toShortString());
+		helper.assertBlockProperty(pos, ThorsHammerBlock.BROKEN, true);
+		helper.assertBlockProperty(pos, ThorsHammerBlock.LIT, false);
+		helper.assertTrue(helper.getBlockState(pos).getLightEmission() == 0, "It glows at " + pos.toShortString());
+	}
+
+	/** It keeps its charge, but nothing works with it until it is repaired. Then all is as before. */
+	@GameTest(maxTicks = 60)
+	public void brokenHammerCanDoNothing(GameTestHelper helper) {
+		ground(helper);
+		ServerPlayer player = player(helper, THROWER, broken(2));
+		helper.assertFalse(GroundSlam.tryToSlam(player), "It slams the ground");
+		helper.assertFalse(HammerBolt.startCharging(player), "It gathers lightning");
+		helper.assertFalse(HammerLeap.tryToLeap(player), "It leaps");
+		throwAt(player, helper.absoluteVec(new Vec3(5.5, 1.0, 5.5)), InteractionHand.MAIN_HAND);
+		helper.assertTrue(inTheAir(helper).isEmpty(), "It was thrown");
+		assertSame(helper, player.getMainHandItem(), broken(2), "After all that");
+		helper.assertTrue(ThorsHammerItem.findHammer(player) == InteractionHand.MAIN_HAND, "It is still a hammer");
+		player.setItemInHand(InteractionHand.OFF_HAND, hammer(1));
+		helper.assertTrue(ThorsHammerItem.findHammer(player) == InteractionHand.OFF_HAND, "The one that is not broken is better");
+		player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+
+		AnvilMenu anvil = new AnvilMenu(1, player.getInventory(), ContainerLevelAccess.create(helper.getLevel(), helper.absolutePos(BlockPos.ZERO)));
+		player.setItemInHand(InteractionHand.MAIN_HAND, repair(helper, anvil, broken(2), new ItemStack(Items.END_ROD)).copy());
+		anvil.getSlot(AnvilMenu.INPUT_SLOT).set(ItemStack.EMPTY);
+		anvil.getSlot(AnvilMenu.ADDITIONAL_SLOT).set(ItemStack.EMPTY);
+		helper.assertTrue(ThorsHammerItem.slamsIn(player.getMainHandItem()) == 2, "The repaired one has " + ThorsHammerItem.slamsIn(player.getMainHandItem()) + " slams");
+		helper.assertTrue(GroundSlam.tryToSlam(player), "The repaired one should slam the ground");
+		helper.startSequence().thenIdle(GroundSlam.WINDUP + 5)
+				.thenExecute(() -> helper.assertTrue(ThorsHammerItem.slamsIn(player.getMainHandItem()) == 1, "After that it has " + ThorsHammerItem.slamsIn(player.getMainHandItem()) + " slams"))
+				.thenSucceed();
+	}
+
+	/** If something breaks it after it was lifted for a slam, or while it gathers lightning, that is over and costs nothing. */
+	@GameTest(maxTicks = 100)
+	public void breakingEndsWhatItDoes(GameTestHelper helper) {
+		ground(helper);
+		ServerPlayer player = player(helper, THROWER, hammer(2));
+		Runnable breakIt = () -> player.getMainHandItem().hurtAndBreak(5000, player, InteractionHand.MAIN_HAND);
+		helper.startSequence().thenIdle(3)
+				.thenExecute(() -> helper.assertTrue(GroundSlam.tryToSlam(player), "It should work"))
+				.thenIdle(2)
+				.thenExecute(breakIt)
+				.thenIdle(GroundSlam.WINDUP + 5)
+				.thenExecute(() -> {
+					helper.assertTrue(helper.getEntities(Lightning.GROUND_SLAM).isEmpty(), "It hit the ground");
+					assertSame(helper, player.getMainHandItem(), broken(2), "After the slam");
+					player.setItemInHand(InteractionHand.MAIN_HAND, hammer(2));
+					player.getCooldowns().removeCooldown(player.getCooldowns().getCooldownGroup(new ItemStack(Lightning.THORS_HAMMER)));
+					helper.assertTrue(HammerBolt.startCharging(player), "It should gather lightning");
+				}).thenIdle(5)
+				.thenExecute(() -> {
+					breakIt.run();
+					HammerBolt.release(player);
+				}).thenIdle(HammerBolt.CHARGE_TICKS)
+				.thenExecute(() -> {
+					helper.assertTrue(!player.hasAttached(HammerBolt.CHARGING) && helper.getEntities(Lightning.HAMMER_BOLT).isEmpty(), "It went on");
+					assertSame(helper, player.getMainHandItem(), broken(2), "After the bolt");
+				}).thenSucceed();
+	}
+
+	/** Neither when it is hit itself, nor from a wire, nor from a coil beside it, which keeps its charge for others. */
+	@GameTest(maxTicks = 80)
+	public void lightningDoesNotChargeBrokenHammer(GameTestHelper helper) {
+		ground(helper);
+		put(helper, broken(1), PLACE);
+		put(helper, ROD, 0, 1, 6);
+		put(helper, Lightning.COPPER_WIRE, 1, 1, 6);
+		BlockPos atWire = new BlockPos(2, 1, 6);
+		put(helper, broken(0), atWire);
+		BlockPos coil = new BlockPos(6, 1, 5);
+		put(helper, Lightning.TESLA_COIL, 6, 1, 5);
+		BlockPos atCoil = new BlockPos(6, 1, 6);
+		put(helper, broken(2), atCoil);
+		strike(helper, PLACE);
+		strike(helper, new BlockPos(0, 1, 6));
+		strike(helper, coil);
+		helper.assertFalse(ChargedWeapons.charge(broken(1)), "It got a charge");
+		helper.runAfterDelay(50, () -> {
+			assertLiesBroken(helper, PLACE, broken(1));
+			assertLiesBroken(helper, atWire, broken(0));
+			assertLiesBroken(helper, atCoil, broken(2));
+			helper.assertBlockProperty(coil, TeslaCoilBlock.LIT, true);
+			helper.succeed();
+		});
+	}
+
+	/** With a click and with the key. If there is another hammer in the other hand, the key charges that one. */
+	@GameTest
+	public void coilDoesNotChargeBrokenHammer(GameTestHelper helper) {
+		ground(helper);
+		put(helper, Lightning.TESLA_COIL, 3, 1, 3);
+		strike(helper, PLACE);
+		BlockPos coil = helper.absolutePos(PLACE);
+
+		for (int slams = 0; slams < ThorsHammerItem.MOST_SLAMS; slams++) {
+			ServerPlayer player = player(helper, THROWER, broken(slams));
+			clickOn(helper, player, PLACE);
+			assertSame(helper, player.getMainHandItem(), broken(slams), "After a click");
+			helper.assertFalse(TeslaCoilBlock.chargeHammer(player, coil), "The key charges one with " + slams);
+			assertSame(helper, player.getMainHandItem(), broken(slams), "After the key");
+			helper.assertBlockProperty(PLACE, TeslaCoilBlock.LIT, true);
+			player.discard();
+		}
+
+		ServerPlayer player = player(helper, THROWER, broken(1));
+		player.setItemInHand(InteractionHand.OFF_HAND, hammer(0));
+		helper.assertTrue(TeslaCoilBlock.chargeHammer(player, coil) && ThorsHammerItem.slamsIn(player.getOffhandItem()) == ThorsHammerItem.MOST_SLAMS, "The other one should get it");
+		assertSame(helper, player.getMainHandItem(), broken(1), "Beside the other one");
+		helper.succeed();
+	}
+
+	/** It is put down and picked up like any other, and does not forget anything. */
+	@GameTest(maxTicks = 60)
+	public void brokenHammerLiesThereBroken(GameTestHelper helper) {
+		ground(helper);
+		ItemStack hammer = broken(2);
+		hammer.set(DataComponents.CUSTOM_NAME, Component.literal("Crusher"));
+		ItemStack before = hammer.copy();
+		ServerPlayer player = player(helper, THROWER, hammer);
+		player.setShiftKeyDown(true);
+		clickGround(helper, player, PLACE);
+		assertLiesBroken(helper, PLACE, before);
+		helper.assertTrue(player.getMainHandItem().isEmpty(), "It should not be in the hand any more");
+
+		BlockEntity entity = helper.getBlockEntity(PLACE, ThorsHammerBlockEntity.class);
+		var registries = helper.getLevel().registryAccess();
+		BlockEntity loaded = BlockEntity.loadStatic(entity.getBlockPos(), entity.getBlockState(), entity.saveWithFullMetadata(registries), registries);
+		assertSame(helper, ((ThorsHammerBlockEntity) loaded).getHammer(), before, "Loaded again");
+
+		helper.runAfterDelay(15, () -> {
+			player.setShiftKeyDown(false);
+			helper.useBlock(PLACE, player);
+			helper.assertBlockPresent(Blocks.AIR, PLACE);
+			assertSame(helper, player.getMainHandItem(), before, "Picked up");
+
+			// As soon as it is repaired, it glows there again.
+			ItemStack repaired = before.copy();
+			repaired.setDamageValue(500);
+			put(helper, repaired, PLACE);
+			helper.assertBlockProperty(PLACE, ThorsHammerBlock.BROKEN, false);
+			assertSlams(helper, PLACE, 2);
+			helper.assertTrue(helper.getBlockState(PLACE).getLightEmission() > 0, "It should glow");
+			helper.succeed();
+		});
+	}
+
+	/** Whatever breaks it on its flight, everyone sees it, and it comes back. */
+	@GameTest(maxTicks = 100)
+	public void breaksOnItsFlight(GameTestHelper helper) {
+		ground(helper);
+		ServerPlayer player = player(helper, THROWER, hammer(2));
+		throwAt(player, helper.absoluteVec(new Vec3(5.5, 1.0, 5.5)), InteractionHand.MAIN_HAND);
+		ThrownHammer thrown = inTheAir(helper).getFirst();
+		thrown.tick();
+		helper.assertFalse(BrokenItems.isBroken(thrown.getHammer()), "It should be whole until then");
+		thrown.getWeaponItem().hurtAndBreak(5000, helper.getLevel(), player, whole -> {
+		});
+		thrown.tick();
+		assertSame(helper, thrown.getHammer(), broken(2), "In the air");
+		helper.runAfterDelay(80, () -> {
+			assertBack(helper, player, 3);
+			assertSame(helper, player.getMainHandItem(), broken(2), "Back in the hand");
+			helper.succeed();
+		});
+	}
+
+	/** Those who died get broken ones back too, just as they were. */
+	@GameTest(maxTicks = 160)
+	public void brokenHammerFliesBackToThoseWhoDied(GameTestHelper helper) {
+		ground(helper);
+		ServerPlayer player = player(helper, THROWER, broken(2));
+		player.setHealth(0.0F);
+		dropEverything(player);
+		helper.assertTrue(player.getInventory().isEmpty() && hammersOnTheGround(helper).isEmpty() && ReturningHammers.isWaiting(player), "It should be kept");
+		player.setHealth(20.0F);
+		boolean[] seen = {false};
+		helper.onEachTick(() -> onTheirWay(player).forEach(thrown -> {
+			seen[0] = true;
+			assertSame(helper, thrown.getHammer(), broken(2), "On its way");
+		}));
+		helper.startSequence().thenIdle(ReturningHammers.PAUSE + 60).thenExecute(() -> {
+			helper.assertTrue(seen[0], "Nobody could see it");
+			assertSame(helper, player.getInventory().getItem(3), broken(2), "Back again");
+			player.discard();
+		}).thenSucceed();
 	}
 }

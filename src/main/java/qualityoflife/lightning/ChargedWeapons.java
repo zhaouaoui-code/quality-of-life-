@@ -16,6 +16,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
+import qualityoflife.BrokenItems;
 import qualityoflife.QualityOfLife;
 import qualityoflife.mushroom.SporeEffects;
 
@@ -45,14 +46,14 @@ public final class ChargedWeapons {
 		return source.getDirectEntity() instanceof LivingEntity attacker && !source.is(DamageTypes.THORNS) && ShockEffect.isShocked(attacker);
 	}
 
-	/** Whether a tesla coil can charge this. Both enchantments and lightning would be too much for one weapon. */
+	/** Whether a tesla coil can charge this. Both enchantments and lightning would be too much for one weapon, and a broken one has to be repaired first. */
 	public static boolean canCharge(ItemStack stack) {
-		return stack.is(Lightning.CHARGEABLE) && !stack.isEnchanted();
+		return stack.is(Lightning.CHARGEABLE) && !stack.isEnchanted() && !BrokenItems.isBroken(stack);
 	}
 
-	/** The charge that this weapon can use, or null. If it was enchanted after it was charged, its lightning sleeps. */
+	/** The charge that this weapon can use, or null. If it was enchanted after it was charged, its lightning sleeps, and so it does while it is broken. */
 	public static @Nullable LightningCharge chargeOf(ItemStack stack) {
-		return stack.isEnchanted() ? null : stack.get(Lightning.CHARGE);
+		return stack.isEnchanted() || BrokenItems.isBroken(stack) ? null : stack.get(Lightning.CHARGE);
 	}
 
 	/** A full charge lasts for half of the durability that the weapon has left. */

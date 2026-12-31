@@ -38,12 +38,16 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/** Thor's hammer standing on its head, waiting for lightning. It never breaks for good: whatever happens to it, the hammer drops. */
+import qualityoflife.BrokenItems;
+
+/** Thor's hammer standing on its head, waiting for lightning. It never breaks for good: whatever happens to it, the hammer drops. A broken one can lie there too, but lightning does nothing to it. */
 public class ThorsHammerBlock extends BaseEntityBlock {
 	/** The side that whoever put it down looks at. */
 	public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
-	/** Whether it is charged. */
+	/** Whether it is charged, and can use that. */
 	public static final BooleanProperty LIT = BlockStateProperties.LIT;
+	/** Whether it has to be repaired. Clients only know this from here, because nobody tells them which hammer it is. */
+	public static final BooleanProperty BROKEN = BooleanProperty.create("broken");
 
 	private static final VoxelShape HANDLE = Block.box(7.0, 7.0, 7.0, 9.0, 12.0, 9.0);
 	private static final VoxelShape ALONG_X = Shapes.or(Block.box(2.5, 0.0, 4.5, 13.5, 7.0, 11.5), HANDLE, Block.box(5.5, 12.0, 7.0, 10.5, 16.0, 9.0));
@@ -51,7 +55,7 @@ public class ThorsHammerBlock extends BaseEntityBlock {
 
 	public ThorsHammerBlock(Properties properties) {
 		super(properties);
-		registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH).setValue(LIT, false));
+		registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH).setValue(LIT, false).setValue(BROKEN, false));
 	}
 
 	/** Lightning hits the hammer here. */
@@ -131,8 +135,9 @@ public class ThorsHammerBlock extends BaseEntityBlock {
 
 	@Override
 	public BlockState getStateForPlacement(BlockPlaceContext context) {
+		ItemStack hammer = context.getItemInHand();
 		return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite())
-				.setValue(LIT, ThorsHammerItem.slamsIn(context.getItemInHand()) > 0);
+				.setValue(LIT, ThorsHammerItem.slamsIn(hammer) > 0).setValue(BROKEN, BrokenItems.isBroken(hammer));
 	}
 
 	@Override
@@ -197,6 +202,6 @@ public class ThorsHammerBlock extends BaseEntityBlock {
 
 	@Override
 	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-		builder.add(FACING, LIT);
+		builder.add(FACING, LIT, BROKEN);
 	}
 }

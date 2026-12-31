@@ -1,18 +1,33 @@
 {
   "variants": {
-    "facing=north": {
+    "broken=false,facing=north": {
       "model": "quality_of_life:block/thors_hammer"
     },
-    "facing=east": {
+    "broken=false,facing=east": {
       "model": "quality_of_life:block/thors_hammer",
       "y": 90
     },
-    "facing=south": {
+    "broken=false,facing=south": {
       "model": "quality_of_life:block/thors_hammer",
       "y": 180
     },
-    "facing=west": {
+    "broken=false,facing=west": {
       "model": "quality_of_life:block/thors_hammer",
+      "y": 270
+    },
+    "broken=true,facing=north": {
+      "model": "quality_of_life:block/thors_hammer_broken"
+    },
+    "broken=true,facing=east": {
+      "model": "quality_of_life:block/thors_hammer_broken",
+      "y": 90
+    },
+    "broken=true,facing=south": {
+      "model": "quality_of_life:block/thors_hammer_broken",
+      "y": 180
+    },
+    "broken=true,facing=west": {
+      "model": "quality_of_life:block/thors_hammer_broken",
       "y": 270
     }
   }

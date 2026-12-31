@@ -6,14 +6,30 @@
       {
         "when": "gui",
         "model": {
-          "type": "minecraft:model",
-          "model": "quality_of_life:item/thors_hammer"
+          "type": "minecraft:condition",
+          "property": "minecraft:broken",
+          "on_true": {
+            "type": "minecraft:model",
+            "model": "quality_of_life:item/thors_hammer_broken"
+          },
+          "on_false": {
+            "type": "minecraft:model",
+            "model": "quality_of_life:item/thors_hammer"
+          }
         }
       }
     ],
     "fallback": {
-      "type": "minecraft:model",
-      "model": "quality_of_life:item/thors_hammer_3d"
+      "type": "minecraft:condition",
+      "property": "minecraft:broken",
+      "on_true": {
+        "type": "minecraft:model",
+        "model": "quality_of_life:item/thors_hammer_broken_3d"
+      },
+      "on_false": {
+        "type": "minecraft:model",
+        "model": "quality_of_life:item/thors_hammer_3d"
+      }
     }
   }
 }

@@ -37,6 +37,8 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jspecify.annotations.Nullable;
 
+import qualityoflife.BrokenItems;
+
 /** Keeps the lightning that hits it or that a battery gives it, until somebody charges a weapon with it, or a hammer stands at it. */
 public class TeslaCoilBlock extends BaseEntityBlock {
 	/** Whether it is charged. */
@@ -78,7 +80,7 @@ public class TeslaCoilBlock extends BaseEntityBlock {
 
 		if (hand == null || ThorsHammerItem.slamsIn(player.getItemInHand(hand)) > 0 || !player.isAlive() || player.isSpectator()
 				|| !player.isWithinBlockInteractionRange(pos, 1.0) || !level.isLoaded(pos) || !level.mayInteract(player, pos)
-				|| !(level.getBlockState(pos).getBlock() instanceof TeslaCoilBlock coil)) {
+				|| !(level.getBlockState(pos).getBlock() instanceof TeslaCoilBlock)) {
 			return false;
 		}
 
@@ -96,10 +98,10 @@ public class TeslaCoilBlock extends BaseEntityBlock {
 		}
 
 		ItemStack hammer = player.getItemInHand(hand);
-		String problem = findProblem(hammer, level.getBlockState(pos));
+		Component problem = findProblem(hammer, level.getBlockState(pos));
 
 		if (problem != null) {
-			player.sendOverlayMessage(Component.translatable(coil.getDescriptionId() + problem));
+			player.sendOverlayMessage(problem);
 			return false;
 		}
 
@@ -136,7 +138,7 @@ public class TeslaCoilBlock extends BaseEntityBlock {
 			return super.useItemOn(stack, state, level, pos, player, hand, hit);
 		}
 
-		String problem = findProblem(stack, state);
+		Component problem = findProblem(stack, state);
 
 		if (problem == null) {
 			if (level instanceof ServerLevel serverLevel) {
@@ -152,7 +154,7 @@ public class TeslaCoilBlock extends BaseEntityBlock {
 		}
 
 		if (!level.isClientSide()) {
-			player.sendOverlayMessage(Component.translatable(getDescriptionId() + problem));
+			player.sendOverlayMessage(problem);
 		}
 
 		return InteractionResult.CONSUME;
@@ -162,17 +164,25 @@ public class TeslaCoilBlock extends BaseEntityBlock {
 		return stack.is(Lightning.CHARGEABLE) || stack.is(ItemTags.SWORDS) || stack.is(ItemTags.AXES) || stack.is(ItemTags.SPEARS);
 	}
 
-	/** Why this coil can't charge a weapon, as the end of a translation key, or null if it can. */
-	private static @Nullable String findProblem(ItemStack weapon, BlockState state) {
+	/** Why this coil can't charge a weapon, or null if it can. */
+	private static @Nullable Component findProblem(ItemStack weapon, BlockState state) {
+		if (BrokenItems.isBroken(weapon)) {
+			return BrokenItems.describe(weapon);
+		}
+
 		if (!ChargedWeapons.canCharge(weapon)) {
-			return weapon.is(Lightning.CHARGEABLE) ? ".weapon_enchanted" : ".wrong_weapon";
+			return say(state, weapon.is(Lightning.CHARGEABLE) ? "weapon_enchanted" : "wrong_weapon");
 		}
 
 		if (!state.getValue(LIT)) {
-			return ".empty";
+			return say(state, "empty");
 		}
 
-		return ChargedWeapons.charge(weapon.copy()) ? null : ".weapon_full";
+		return ChargedWeapons.charge(weapon.copy()) ? null : say(state, "weapon_full");
+	}
+
+	private static Component say(BlockState coil, String key) {
+		return Component.translatable(coil.getBlock().getDescriptionId() + "." + key);
 	}
 
 	@Override

@@ -34,6 +34,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -59,6 +60,7 @@ import net.minecraft.world.entity.monster.zombie.Husk;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
+import net.minecraft.world.inventory.AnvilMenu;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.inventory.InventoryMenu;
@@ -66,6 +68,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.item.crafting.display.SlotDisplay;
 import net.minecraft.world.item.enchantment.Enchantments;
@@ -79,6 +82,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
+import qualityoflife.BrokenItems;
 import qualityoflife.client.lightning.HammerKey;
 import qualityoflife.lightning.BatteryBlock;
 import qualityoflife.lightning.BatteryBlockEntity;
@@ -230,6 +234,10 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		step("leaping from a horse", this::leapFromHorse);
 		step("tapping very quickly", this::tapVeryQuickly);
 		step("leaping on a ladder", this::leapOnLadder);
+		step("what a broken hammer looks like", this::photographBrokenHammer);
+		step("a broken hammer can do nothing", this::useBrokenHammer);
+		step("the last throw of a hammer", this::breakHammer);
+		step("repairing the hammer in an anvil", this::repairHammer);
 		step("dying with the hammer", this::dieWithHammer);
 		step("leaving while the hammer is in the air", this::leaveWithoutHammer);
 	}
@@ -1273,19 +1281,8 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		arena();
 		command("fill -4 " + FLOOR + " 4 4 " + (FLOOR + 3) + " 4 spruce_planks");
 		server(level -> {
-			ThorsHammerItem item = (ThorsHammerItem) Lightning.THORS_HAMMER.asItem();
-
-			for (int slams : new int[] {0, ThorsHammerItem.MOST_SLAMS}) {
-				int x = slams == 0 ? 1 : -1;
-				ItemEntity dropped = new ItemEntity(level, x + 0.5, FLOOR, 2.0, hammer(slams), 0.0, 0.0, 0.0);
-				dropped.setNeverPickUp();
-				level.addFreshEntity(dropped);
-				ItemFrame frame = new ItemFrame(level, new BlockPos(x, FLOOR + 1, 3), Direction.NORTH);
-				frame.setItem(hammer(slams), false);
-				level.addFreshEntity(frame);
-				BlockPos below = new BlockPos(2 * x, FLOOR - 1, 1);
-				item.useOn(new UseOnContext(level, null, InteractionHand.MAIN_HAND, hammer(slams), new BlockHitResult(Vec3.upFromBottomCenterOf(below, 1.0), Direction.UP, below, false)));
-			}
+			show(level, hammer(0), 1);
+			show(level, hammer(ThorsHammerItem.MOST_SLAMS), -1);
 		});
 		check(blockAt(new BlockPos(2, FLOOR, 1)).is(Lightning.THORS_HAMMER) && blockAt(new BlockPos(-2, FLOOR, 1)).getValue(ThorsHammerBlock.LIT), "The hammers do not stand there");
 		fly(0.5, FLOOR, -2.0, 15.0F);
@@ -1298,6 +1295,18 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		film("hammer-charged-at-night", 30, 1);
 		context.getInput().pressKey(InputConstants.KEY_F1);
 		command("time set noon");
+	}
+
+	/** On the ground, in a frame, and as a block. The wall for the frame is there already. */
+	private static void show(ServerLevel level, ItemStack hammer, int x) {
+		ItemEntity dropped = new ItemEntity(level, x + 0.5, FLOOR, 2.0, hammer.copy(), 0.0, 0.0, 0.0);
+		dropped.setNeverPickUp();
+		level.addFreshEntity(dropped);
+		ItemFrame frame = new ItemFrame(level, new BlockPos(x, FLOOR + 1, 3), Direction.NORTH);
+		frame.setItem(hammer.copy(), false);
+		level.addFreshEntity(frame);
+		BlockPos below = new BlockPos(2 * x, FLOOR - 1, 1);
+		hammer.useOn(new UseOnContext(level, null, InteractionHand.MAIN_HAND, hammer, new BlockHitResult(Vec3.upFromBottomCenterOf(below, 1.0), Direction.UP, below, false)));
 	}
 
 	private void throwHammer() {
@@ -2000,6 +2009,224 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 	}
 
 	/** Once with the hammer in the hand, and once while it is in the air. Everything else stays where they died. */
+	private static ItemStack broken(int slams) {
+		ItemStack hammer = hammer(slams);
+		hammer.setDamageValue(hammer.getMaxDamage() - 1);
+		return hammer;
+	}
+
+	/** Whether the hammer in the hand is broken, for the server and for the client, and still has this charge. */
+	private boolean holdsBroken(int slams) {
+		return onServer(level -> ItemStack.isSameItemSameComponents(player().getMainHandItem(), broken(slams)))
+				&& context.computeOnClient(client -> BrokenItems.isBroken(client.player.getMainHandItem()));
+	}
+
+	/** What the client says about it. */
+	private List<String> tooltip(ItemStack stack) {
+		return context.computeOnClient(client -> stack.getTooltipLines(Item.TooltipContext.of(client.level), client.player, TooltipFlag.NORMAL).stream()
+				.map(Component::getContents).filter(TranslatableContents.class::isInstance).map(line -> ((TranslatableContents) line).getKey()).toList());
+	}
+
+	/** Beside whole ones: in the inventory, in the hands, on the ground, in a frame, and as a block. */
+	private void photographBrokenHammer() {
+		arena();
+		command("fill -4 " + FLOOR + " 6 4 " + (FLOOR + 5) + " 6 spruce_planks");
+		stand(new BlockPos(0, FLOOR, 0));
+		List<ItemStack> stacks = List.of(hammer(0), broken(0), hammer(3), broken(3));
+		server(level -> {
+			for (int i = 0; i < stacks.size(); i++) {
+				player().getInventory().setItem(i, stacks.get(i).copy());
+			}
+		});
+		context.waitTicks(5);
+		context.getInput().pressKey(options -> options.keyInventory);
+		context.waitTicks(5);
+		context.getInput().setCursorPos(5.0, 5.0);
+		context.waitTicks(2);
+		photographWithHud("hammer-broken-in-the-inventory");
+		double[] position = slotPosition(slot(stack -> BrokenItems.isBroken(stack) && stack.has(Lightning.CHARGE)));
+		context.getInput().setCursorPos(position[0], position[1]);
+		context.waitTicks(3);
+		photographWithHud("hammer-broken-tooltip");
+		context.setScreen(() -> null);
+		context.waitTicks(3);
+
+		for (ItemStack stack : stacks) {
+			List<String> lines = tooltip(stack);
+			boolean broken = BrokenItems.isBroken(stack);
+			check(lines.stream().anyMatch(line -> line.startsWith("tooltip.quality_of_life.broken")) == broken, stack + " says " + lines);
+			check(lines.stream().anyMatch(line -> line.contains(".hint_")) == !broken, "What " + stack + " can do: " + lines);
+			check(lines.contains("tooltip.quality_of_life.ground_slams") == stack.has(Lightning.CHARGE), "The charge of " + stack + ": " + lines);
+		}
+
+		// First alone, and then with a whole one in the other hand.
+		for (boolean both : new boolean[] {false, true}) {
+			String name = both ? "hammer-broken-and-whole" : "hammer-broken";
+			hold(broken(2));
+			server(level -> player().setItemInHand(InteractionHand.OFF_HAND, both ? hammer(0) : ItemStack.EMPTY));
+			context.getInput().lookAt(0.0F, 5.0F);
+			context.waitTicks(20);
+			photographWithHud(name + "-in-hand");
+			context.getInput().lookAt(140.0F, 0.0F);
+			setCamera(CameraType.THIRD_PERSON_FRONT);
+			context.waitTicks(10);
+			photographWithHud(name + "-from-the-front");
+			setCamera(CameraType.THIRD_PERSON_BACK);
+			context.getInput().lookAt(20.0F, 10.0F);
+			context.waitTicks(10);
+			photographWithHud(name + "-from-behind");
+			setCamera(CameraType.FIRST_PERSON);
+		}
+
+		arena();
+		command("fill -4 " + FLOOR + " 4 4 " + (FLOOR + 3) + " 4 spruce_planks");
+		server(level -> {
+			show(level, hammer(0), 1);
+			show(level, broken(3), -1);
+		});
+		BlockState lying = blockAt(new BlockPos(-2, FLOOR, 1));
+		check(lying.is(Lightning.THORS_HAMMER) && lying.getValue(ThorsHammerBlock.BROKEN) && !lying.getValue(ThorsHammerBlock.LIT), "There stands " + lying);
+		fly(0.5, FLOOR, -2.0, 15.0F);
+		context.waitTicks(10);
+		photograph("hammer-broken-in-the-world");
+		fly(-0.9, FLOOR - 0.4, -0.7, 28.0F);
+		photograph("hammer-broken-on-the-ground");
+		// In the dark nothing of its charge should be seen.
+		command("time set midnight");
+		context.waitTicks(15);
+		photograph("hammer-broken-at-night");
+		command("time set noon");
+	}
+
+	/** A click only says what is wrong, the key opens the chat, and a coil keeps its charge. But it can be put down and picked up. */
+	private void useBrokenHammer() {
+		arena();
+		stand(new BlockPos(0, FLOOR, -4));
+		hold(broken(2));
+		context.getInput().lookAt(0.0F, 0.0F);
+		context.waitTicks(3);
+		context.getInput().pressKey(options -> options.keyUse);
+		context.waitTicks(3);
+		photographWithHud("hammer-broken-is-not-thrown");
+		check(holdsBroken(2) && onServer(level -> all(level, ThrownHammer.class).isEmpty()), "It was thrown");
+		context.getInput().pressKey(InputConstants.KEY_T);
+		context.waitTicks(2);
+		check(isChatOpen(), "The chat did not open");
+		context.setScreen(() -> null);
+		context.waitTicks(GroundSlam.WINDUP + 3);
+		check(holdsBroken(2), "The key did something with it: " + onServer(level -> player().getMainHandItem()));
+
+		BlockPos coil = new BlockPos(1, FLOOR, -2);
+		build(Lightning.TESLA_COIL, coil);
+		server(level -> LightningNetwork.strike(level, coil));
+		stand(new BlockPos(0, FLOOR, -4));
+		hold(broken(2));
+		clickOn(Vec3.atCenterOf(coil));
+		photographWithHud("hammer-broken-at-coil");
+		check(holdsBroken(2) && blockAt(coil).getValue(TeslaCoilBlock.LIT), "The coil charged it");
+
+		BlockPos pos = new BlockPos(-1, FLOOR, -2);
+		context.getInput().holdKey(options -> options.keyShift);
+		context.waitTicks(3);
+		clickOn(Vec3.atBottomCenterOf(pos));
+		context.getInput().releaseKey(options -> options.keyShift);
+		check(blockAt(pos).is(Lightning.THORS_HAMMER) && blockAt(pos).getValue(ThorsHammerBlock.BROKEN) && !holdsHammer(), "It was not put down");
+		photographWithHud("hammer-broken-put-down");
+		context.waitTicks(15);
+		clickOn(Vec3.atBottomCenterOf(pos).add(0.0, 0.3, 0.0));
+		check(blockAt(pos).isAir() && holdsBroken(2), "It was picked up as " + onServer(level -> player().getMainHandItem()));
+	}
+
+	/** It still hits, and comes back broken. */
+	private void breakHammer() {
+		arena();
+		spawnHusks(new Vec3(0.5, FLOOR, 2.5));
+		stand(new BlockPos(0, FLOOR, -5));
+		ItemStack last = broken(1);
+		last.setDamageValue(last.getDamageValue() - 1);
+		hold(last);
+		lookAt(new Vec3(0.5, FLOOR + 1.2, 2.5));
+		context.waitTicks(5);
+		context.getInput().pressKey(options -> options.keyUse);
+		boolean[] flew = {false};
+		int[] back = {0};
+		film("hammer-breaks", 45, 2, level -> {
+			flew[0] |= !all(level, ThrownHammer.class).isEmpty();
+			return flew[0] && all(level, ThrownHammer.class).isEmpty() && ++back[0] > 7;
+		});
+		photographWithHud("hammer-broke");
+		check(flew[0] && hurtHusks() == 1, "It did not hit");
+		check(holdsBroken(1), "It came back as " + onServer(level -> player().getMainHandItem()));
+	}
+
+	/** In survival mode and with real clicks, first with one end rod and then with more than it takes. */
+	private void repairHammer() {
+		arena();
+		BlockPos anvil = new BlockPos(0, FLOOR, -2);
+		server(level -> {
+			level.setBlockAndUpdate(anvil, Blocks.ANVIL.defaultBlockState());
+			player().getInventory().setItem(9, broken(2));
+			player().getInventory().setItem(10, new ItemStack(Items.END_ROD));
+			player().getInventory().setItem(11, new ItemStack(Items.END_ROD, 8));
+			player().giveExperienceLevels(10);
+		});
+		int levels = onServer(level -> player().experienceLevel);
+		stand(new BlockPos(0, FLOOR, -4));
+		clickOn(Vec3.atCenterOf(anvil));
+		waitUntil(level -> player().containerMenu instanceof AnvilMenu, 20, "The anvil did not open");
+		context.waitTicks(5);
+
+		// After the three slots of the anvil come the three rows of the inventory.
+		click(3, false);
+		click(AnvilMenu.INPUT_SLOT, false);
+		click(4, false);
+		click(AnvilMenu.ADDITIONAL_SLOT, false);
+		context.getInput().setCursorPos(5.0, 5.0);
+		context.waitTicks(3);
+		photographWithHud("hammer-anvil-with-one-end-rod");
+		int most = broken(2).getMaxDamage();
+		check(wearIn(AnvilMenu.RESULT_SLOT) == most - 1 - most / 8, "One end rod leaves a damage of " + wearIn(AnvilMenu.RESULT_SLOT));
+		click(5, false);
+		click(AnvilMenu.ADDITIONAL_SLOT, false);
+		context.getInput().setCursorPos(5.0, 5.0);
+		context.waitTicks(3);
+		photographWithHud("hammer-anvil-with-nine-end-rods");
+		check(wearIn(AnvilMenu.RESULT_SLOT) == 0, "Nine end rods leave a damage of " + wearIn(AnvilMenu.RESULT_SLOT));
+		click(AnvilMenu.RESULT_SLOT, false);
+		click(3, false);
+		context.waitTicks(3);
+		photographWithHud("hammer-repaired");
+		check(wearIn(3) == 0, "It was not taken out of the anvil");
+		int left = onServer(level -> player().containerMenu.getSlot(AnvilMenu.ADDITIONAL_SLOT).getItem().getCount());
+		int cost = levels - onServer(level -> player().experienceLevel);
+		check(left == 1 && cost == 8, left + " end rods are left, and it cost " + cost + " levels");
+		context.setScreen(() -> null);
+		server(level -> {
+			player().closeContainer();
+			player().giveExperienceLevels(-player().experienceLevel);
+			ItemStack repaired = player().getInventory().removeItemNoUpdate(9);
+			player().setItemInHand(InteractionHand.MAIN_HAND, repaired);
+		});
+		context.waitTicks(3);
+
+		// Its charge works again.
+		check(slams() == 2, "The repaired one has " + slams() + " slams");
+		context.getInput().lookAt(180.0F, 20.0F);
+		context.waitTicks(10);
+		photographWithHud("hammer-repaired-in-hand");
+		context.getInput().pressKey(InputConstants.KEY_T);
+		context.waitTicks(GroundSlam.WINDUP + 3);
+		check(!isChatOpen() && slams() == 1, "The repaired one did not slam the ground");
+	}
+
+	/** Of the hammer in this slot, or -1 if there is none. */
+	private int wearIn(int slot) {
+		return onServer(level -> {
+			ItemStack stack = player().containerMenu.getSlot(slot).getItem();
+			return stack.is(Lightning.THORS_HAMMER.asItem()) ? stack.getDamageValue() : -1;
+		});
+	}
+
 	private void dieWithHammer() {
 		for (boolean thrown : new boolean[] {false, true}) {
 			String name = thrown ? "hammer-comes-back-from-behind" : "hammer-comes-back";

@@ -18,6 +18,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.TooltipDisplay;
 
+import qualityoflife.BrokenItems;
 import qualityoflife.lightning.Lightning;
 import qualityoflife.lightning.ChargedWeapons;
 import qualityoflife.lightning.LightningCharge;
@@ -55,6 +56,15 @@ public final class LightningMeter {
 	}
 
 	private static void addTooltip(ItemStack stack, Item.TooltipContext context, TooltipFlag flag, List<Component> lines) {
+		// Below what says that it is broken. The charge is not lost, and what a whole one can do would be of no use.
+		if (BrokenItems.isBroken(stack)) {
+			if (stack.has(Lightning.CHARGE)) {
+				addLine(2, stack, Lightning.CHARGE, lines, ChargedWeapons.describe(stack).copy().withStyle(ChatFormatting.GRAY));
+			}
+
+			return;
+		}
+
 		LightningCharge charge = ChargedWeapons.chargeOf(stack);
 
 		if (charge != null) {
@@ -83,7 +93,7 @@ public final class LightningMeter {
 	private static void addLine(int index, ItemStack stack, DataComponentType<?> component, List<Component> lines, Component line) {
 		// A stack without a tooltip has an empty list that can't be changed.
 		if (!lines.isEmpty() && stack.getOrDefault(DataComponents.TOOLTIP_DISPLAY, TooltipDisplay.DEFAULT).shows(component)) {
-			lines.add(index, line);
+			lines.add(Math.min(index, lines.size()), line);
 		}
 	}
 }

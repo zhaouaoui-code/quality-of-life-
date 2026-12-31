@@ -226,7 +226,7 @@ public class HammerBolt extends Entity {
 		bolt.entityData.set(WAY, hit.spot.subtract(start).toVector3f());
 
 		ThorsHammerItem.useSlam(hammer);
-		hammer.hurtWithoutBreaking(WEAR, player);
+		hammer.hurtAndBreak(WEAR, player, hand);
 		ThorsHammerItem.rest(player, COOLDOWN);
 		player.awardStat(Stats.ITEM_USED.get(hammer.getItem()));
 		player.swing(hand, SHOT, true);

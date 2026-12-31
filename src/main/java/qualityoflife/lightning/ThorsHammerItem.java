@@ -1,5 +1,7 @@
 package qualityoflife.lightning;
 
+import java.util.function.Consumer;
+
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.core.component.DataComponents;
@@ -16,11 +18,15 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import org.jspecify.annotations.Nullable;
+
+import qualityoflife.BrokenItems;
 
 /**
  * Hits as hard as a trident, and comes back when it is thrown. Put down where lightning reaches it, it gets charged,
@@ -93,7 +99,7 @@ public class ThorsHammerItem extends BlockItem {
 		return found;
 	}
 
-	/** How many ground slams it can do. If it is enchanted, its lightning sleeps. */
+	/** How many ground slams it can do. If it is enchanted or broken, its lightning sleeps. */
 	public static int slamsIn(ItemStack hammer) {
 		LightningCharge charge = ChargedWeapons.chargeOf(hammer);
 		return charge == null ? 0 : charge.left();
@@ -133,7 +139,7 @@ public class ThorsHammerItem extends BlockItem {
 		// Tridents can't be thrown either when the next use would break them.
 		if (hammer.nextDamageWillBreak()) {
 			if (!level.isClientSide()) {
-				player.sendOverlayMessage(Component.translatable(getDescriptionId() + ".worn_out"));
+				player.sendOverlayMessage(BrokenItems.describe(hammer));
 			}
 
 			return InteractionResult.FAIL;
@@ -141,7 +147,7 @@ public class ThorsHammerItem extends BlockItem {
 
 		if (level instanceof ServerLevel serverLevel) {
 			int slot = hand == InteractionHand.MAIN_HAND ? player.getInventory().getSelectedSlot() : Inventory.SLOT_OFFHAND;
-			hammer.hurtWithoutBreaking(1, player);
+			hammer.hurtAndBreak(1, serverLevel, player instanceof ServerPlayer owner ? owner : null, whole -> BrokenItems.showBreaking(serverLevel, player, whole));
 			Projectile.spawnProjectileFromRotation((world, owner, stack) -> new ThrownHammer(world, owner, stack, slot),
 					serverLevel, hammer, player, 0.0F, THROW_SPEED, 0.5F);
 			level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.TRIDENT_THROW, SoundSource.PLAYERS, 1.0F, 0.8F);
@@ -170,5 +176,10 @@ public class ThorsHammerItem extends BlockItem {
 		}
 
 		return result;
+	}
+
+	@Override
+	public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> lines, TooltipFlag flag) {
+		BrokenItems.addTooltip(stack, lines);
 	}
 }

@@ -21,9 +21,11 @@ import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
+import qualityoflife.BrokenItems;
 import qualityoflife.QualityOfLife;
 
 /**
@@ -144,11 +146,13 @@ public final class SporeChestplate {
 
 	/** Once in each tick. */
 	public static void update(ServerPlayer player) {
-		boolean isWorn = player.getItemBySlot(EquipmentSlot.CHEST).is(Shrooms.SPORE_CHESTPLATE);
+		ItemStack chestplate = player.getItemBySlot(EquipmentSlot.CHEST);
+		// A broken one does nothing, and the steps wait until it is repaired. What it gave before goes on.
+		boolean canHelp = chestplate.is(Shrooms.SPORE_CHESTPLATE) && !BrokenItems.isBroken(chestplate);
 		Map<Step, Given> given = player.getAttachedOrElse(GIVEN, Map.of());
 
 		// That is all for almost everybody.
-		if (!isWorn && given.isEmpty() || !player.isAlive()) {
+		if (!canHelp && given.isEmpty() || !player.isAlive()) {
 			return;
 		}
 
@@ -158,7 +162,7 @@ public final class SporeChestplate {
 		float health = player.getHealth();
 		Map<Step, Given> next = recover(given, health, now);
 
-		if (isWorn && !player.getAbilities().invulnerable) {
+		if (canHelp && !player.getAbilities().invulnerable) {
 			for (Step step : Step.values()) {
 				if (health < step.health && !next.containsKey(step)) {
 					next = with(next, step, new Given(help(level, player, step, next), now, false));

@@ -18,6 +18,7 @@ public final class ShroomClient {
 		EntityRenderers.register(Shrooms.SHROOMLORD_SPORE, ShroomlordSporeRenderer::new);
 		Shrooms.ANGRY_MUSHLINGS.values().forEach(type -> EntityRenderers.register(type, AngryMushlingRenderer::new));
 		ModelLayerRegistry.registerModelLayer(SporeChestplateLayer.LAYER, SporeChestplateLayer::createLayer);
+		ModelLayerRegistry.registerModelLayer(SporeChestplateLayer.BROKEN_LAYER, SporeChestplateLayer::createBrokenLayer);
 		LivingEntityRenderLayerRegistrationCallback.EVENT.register((type, renderer, helper, context) -> SporeChestplateLayer.addTo(renderer, helper, context));
 	}
 }

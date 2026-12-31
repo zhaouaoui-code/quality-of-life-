@@ -116,7 +116,7 @@ public class GroundSlam extends Entity {
 		if (ground != null) {
 			ItemStack hammer = player.getItemInHand(hand);
 			ThorsHammerItem.useSlam(hammer);
-			hammer.hurtWithoutBreaking(WEAR, player);
+			hammer.hurtAndBreak(WEAR, player, hand);
 			slam(player.level(), player, ground);
 		}
 

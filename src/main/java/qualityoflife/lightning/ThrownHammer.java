@@ -41,6 +41,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
+import qualityoflife.BrokenItems;
 import qualityoflife.Foes;
 
 /**
@@ -179,6 +180,7 @@ public class ThrownHammer extends AbstractArrow {
 		if (level() instanceof ServerLevel level) {
 			IN_FLIGHT.add(this);
 			decide(level);
+			lookLikeIt();
 		}
 
 		if (!isRemoved()) {
@@ -204,9 +206,18 @@ public class ThrownHammer extends AbstractArrow {
 				this.oldHeading = this.heading;
 			}
 
-			if (level().isClientSide() && getHammer().has(Lightning.CHARGE)) {
+			if (level().isClientSide() && ChargedWeapons.chargeOf(getHammer()) != null) {
 				level().addParticle(ParticleTypes.ELECTRIC_SPARK, getRandomX(1.0), getRandomY(), getRandomZ(1.0), 0.0, 0.0, 0.0);
 			}
+		}
+	}
+
+	/** Something may have damaged it in the air, and if that broke it, everyone should see it. */
+	private void lookLikeIt() {
+		ItemStack hammer = getPickupItemStackOrigin();
+
+		if (hammer.getDamageValue() != getHammer().getDamageValue()) {
+			this.entityData.set(HAMMER, hammer.copy());
 		}
 	}
 
@@ -274,8 +285,9 @@ public class ThrownHammer extends AbstractArrow {
 			this.returnTicks++;
 
 			if (pace < 1.0F && level() instanceof ServerLevel level) {
-				// Its owner has been waiting for it, and should see it from far away.
-				level.sendParticles(ParticleTypes.ELECTRIC_SPARK, getX(), getY(), getZ(), 4, 0.15, 0.15, 0.15, 0.05);
+				// Its owner has been waiting for it, and should see it from far away. There is no lightning in a broken one.
+				level.sendParticles(BrokenItems.isBroken(getHammer()) ? ParticleTypes.WHITE_SMOKE : ParticleTypes.ELECTRIC_SPARK,
+						getX(), getY(), getZ(), 4, 0.15, 0.15, 0.15, 0.05);
 			}
 		} else if (target != null && !isInGround()) {
 			setDeltaMovement(target.getBoundingBox().getCenter().subtract(position()).normalize().scale(SEEK_SPEED));

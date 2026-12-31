@@ -5,6 +5,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -17,6 +18,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.stats.Stats;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.SimpleMenuProvider;
@@ -45,6 +47,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import qualityoflife.BrokenItems;
 import qualityoflife.mushroom.MushroomType;
 import qualityoflife.mushroom.Mushrooms;
 import qualityoflife.shroom.Shrooms;
@@ -85,12 +88,20 @@ public class SporeChestplatePlaythroughTest extends Playthrough {
 			step("repairing it in an anvil", this::repair);
 			step("chestplate in the inventory", this::photographInventory);
 			step("chestplate from all sides", this::photographSides);
-			step("chestplate on others", this::photographOthers);
+			step("chestplate on others", () -> photographOthers("shroom-chestplate-on-others", chestplate()));
 			step("chestplate with something on the head", this::photographHeads);
-			step("chestplate with trims", this::photographTrims);
+			step("chestplate with trims", () -> photographTrims("shroom-chestplate-trims", false));
+			step("broken chestplate items", this::photographBrokenItems);
+			step("broken chestplate from all sides", this::photographBrokenSides);
+			step("broken chestplate on others", () -> photographOthers("shroom-chestplate-broken-on-others", broken(chestplate())));
+			step("broken chestplate with thin and wide arms", this::photographBrokenArms);
+			step("broken chestplate with trims", () -> photographTrims("shroom-chestplate-broken-trims", true));
 			step("chestplate on you", this::photographPlayer);
 			step("walking in it", this::filmWalking);
 			step("raising the arms in it", this::filmArms);
+			step("it breaks", this::filmBreaking);
+			step("a broken one does not help", this::getHurtInABrokenOne);
+			step("repairing a broken one", this::repairBroken);
 			step("it helps below two hearts", this::filmFirstHelp);
 			step("it helps below one heart", this::filmSecondHelp);
 			step("it does not help again at once", this::comeBackDown);
@@ -129,6 +140,12 @@ public class SporeChestplatePlaythroughTest extends Playthrough {
 
 	private static ItemStack chestplate() {
 		return new ItemStack(Shrooms.SPORE_CHESTPLATE);
+	}
+
+	/** With only its last durability. */
+	private static ItemStack broken(ItemStack stack) {
+		stack.setDamageValue(stack.getMaxDamage() - 1);
+		return stack;
 	}
 
 	/** One with each material, and each of them with another pattern. */
@@ -247,26 +264,10 @@ public class SporeChestplatePlaythroughTest extends Playthrough {
 
 	/** In survival mode and with real clicks, first with one piece and then with four more. */
 	private void repair() {
-		arena("noon");
-		BlockPos anvil = new BlockPos(0, FLOOR, 2);
-		server(level -> {
-			level.setBlockAndUpdate(anvil, Blocks.ANVIL.defaultBlockState());
-			ItemStack worn = chestplate();
-			worn.setDamageValue(500);
-			player().getInventory().setItem(9, worn);
-			player().getInventory().setItem(10, new ItemStack(Mushrooms.TISSUE));
-			player().getInventory().setItem(11, new ItemStack(Mushrooms.TISSUE, 4));
-			player().setGameMode(GameType.SURVIVAL);
-			player().giveExperienceLevels(10);
-			player().teleportTo(0.5, FLOOR, 0.0);
-		});
+		ItemStack worn = chestplate();
+		worn.setDamageValue(500);
+		openAnvil(worn, new ItemStack(Mushrooms.TISSUE), new ItemStack(Mushrooms.TISSUE, 4));
 		int levels = onServer(level -> player().experienceLevel);
-		context.waitTicks(10);
-		lookAt(Vec3.atCenterOf(anvil));
-		context.waitTicks(3);
-		context.getInput().pressKey(options -> options.keyUse);
-		waitUntil(level -> player().containerMenu instanceof AnvilMenu, 20, "The anvil did not open");
-		context.waitTicks(5);
 
 		// After the three slots of the anvil come the three rows of the inventory.
 		click(3);
@@ -292,6 +293,33 @@ public class SporeChestplatePlaythroughTest extends Playthrough {
 		check(left == 1, left + " pieces are left, but four should be enough");
 		int cost = levels - onServer(level -> player().experienceLevel);
 		check(cost == 4, "It cost " + cost + " levels");
+		closeAnvil();
+	}
+
+	/** Puts these things into the first row of the inventory, and clicks on an anvil. */
+	private void openAnvil(ItemStack... things) {
+		arena("noon");
+		BlockPos anvil = new BlockPos(0, FLOOR, 2);
+		server(level -> {
+			level.setBlockAndUpdate(anvil, Blocks.ANVIL.defaultBlockState());
+
+			for (int i = 0; i < things.length; i++) {
+				player().getInventory().setItem(9 + i, things[i]);
+			}
+
+			player().setGameMode(GameType.SURVIVAL);
+			player().giveExperienceLevels(10);
+			player().teleportTo(0.5, FLOOR, 0.0);
+		});
+		context.waitTicks(10);
+		lookAt(Vec3.atCenterOf(anvil));
+		context.waitTicks(3);
+		context.getInput().pressKey(options -> options.keyUse);
+		waitUntil(level -> player().containerMenu instanceof AnvilMenu, 20, "The anvil did not open");
+		context.waitTicks(5);
+	}
+
+	private void closeAnvil() {
 		context.setScreen(() -> null);
 		server(level -> {
 			player().closeContainer();
@@ -373,19 +401,23 @@ public class SporeChestplatePlaythroughTest extends Playthrough {
 		filmWithoutHud("shroom-chestplate-heart-at-midnight", 50, 1);
 	}
 
-	private void photographOthers() {
+	private void photographOthers(String name, ItemStack chestplate) {
 		arena("noon");
 		server(level -> {
-			dress(level, EntityTypes.ARMOR_STAND, -4.5, 5.0, 160.0F, chestplate());
-			dress(level, EntityTypes.HUSK, -1.0, 5.0, 170.0F, chestplate());
-			dress(level, EntityTypes.HUSK, 0.6, 5.0, 180.0F, chestplate()).setBaby(true);
-			dress(level, EntityTypes.PIGLIN, 2.2, 5.0, 190.0F, chestplate());
-			dress(level, EntityTypes.WITHER_SKELETON, 4.0, 5.0, 200.0F, chestplate());
-			dress(level, EntityTypes.PIGLIN_BRUTE, 5.8, 5.0, 210.0F, chestplate());
+			dress(level, EntityTypes.ARMOR_STAND, -4.5, 5.0, 160.0F, chestplate.copy());
+			dress(level, EntityTypes.HUSK, -1.0, 5.0, 170.0F, chestplate.copy());
+			dress(level, EntityTypes.HUSK, 0.6, 5.0, 180.0F, chestplate.copy()).setBaby(true);
+			dress(level, EntityTypes.PIGLIN, 2.2, 5.0, 190.0F, chestplate.copy());
+			dress(level, EntityTypes.WITHER_SKELETON, 4.0, 5.0, 200.0F, chestplate.copy());
+			dress(level, EntityTypes.PIGLIN_BRUTE, 5.8, 5.0, 210.0F, chestplate.copy());
 		});
-		command("summon armor_stand -2.8 " + FLOOR + " 5.0 {Small:1b,ShowArms:1b,Rotation:[170f,0f],equipment:{chest:{id:\"quality_of_life:spore_chestplate\"}}}");
+		command("summon armor_stand -2.8 " + FLOOR + " 5.0 {Small:1b,ShowArms:1b,Rotation:[170f,0f],equipment:{chest:" + inCommand(chestplate) + "}}");
 		fly(0.6, FLOOR + 0.4, 0.0, 8.0F);
-		photograph("shroom-chestplate-on-others");
+		photograph(name);
+	}
+
+	private static String inCommand(ItemStack chestplate) {
+		return "{id:\"quality_of_life:spore_chestplate\",components:{\"minecraft:damage\":" + chestplate.getDamageValue() + "}}";
 	}
 
 	/** Nothing that one wears on the head may cut into the mushrooms on the shoulder, also when the head is turned. The last one has thin arms. */
@@ -409,10 +441,14 @@ public class SporeChestplatePlaythroughTest extends Playthrough {
 		photograph("shroom-chestplate-with-thin-arms-close");
 	}
 
-	private void photographTrims() {
+	private void photographTrims(String name, boolean isBroken) {
 		arena("noon");
 		int wearers = onServer(level -> {
 			List<ItemStack> stacks = trimmed(level);
+
+			if (isBroken) {
+				stacks.forEach(SporeChestplatePlaythroughTest::broken);
+			}
 
 			for (int i = 0; i < stacks.size(); i++) {
 				dress(level, EntityTypes.MANNEQUIN, -4.5 + (i % 6) * 2.0, 5.0 + (i / 6) * 3.0, 165.0F, stacks.get(i));
@@ -422,10 +458,172 @@ public class SporeChestplatePlaythroughTest extends Playthrough {
 		});
 		check(wearers >= 11, "Only " + wearers + " chestplates");
 		fly(0.5, FLOOR + 2.4, -0.5, 18.0F);
-		photograph("shroom-chestplate-trims");
+		photograph(name);
 		fly(-3.5, FLOOR + 0.2, 2.6, 8.0F);
-		photograph("shroom-chestplate-trims-close");
+		photograph(name + "-close");
 	}
+
+	// What it looks like when it is broken
+
+	/** Each broken one lies below a whole one with the same trim. */
+	private void photographBrokenItems() {
+		arena("noon");
+		server(level -> {
+			SimpleContainer container = new SimpleContainer(54);
+			container.setItem(2, new ItemStack(Items.IRON_CHESTPLATE));
+			container.setItem(3, chestplate());
+			container.setItem(4, broken(chestplate()));
+			container.setItem(5, new ItemStack(Items.NETHERITE_CHESTPLATE));
+			container.setItem(6, broken(new ItemStack(Items.ELYTRA)));
+			List<ItemStack> trimmed = trimmed(level);
+
+			for (int i = 0; i < Math.min(trimmed.size(), 18); i++) {
+				// The third and fourth row, and then the last two.
+				int slot = 18 + i / 9 * 18 + i % 9;
+				container.setItem(slot, trimmed.get(i));
+				container.setItem(slot + 9, broken(trimmed.get(i).copy()));
+			}
+
+			player().setGameMode(GameType.CREATIVE);
+			player().openMenu(new SimpleMenuProvider((id, inventory, player) -> ChestMenu.sixRows(id, inventory, container), Component.literal("Whole and broken")));
+		});
+		context.waitTicks(10);
+		pointAway();
+		photographWithHud("shroom-chestplate-broken-items");
+		pointAt(4);
+		photographWithHud("shroom-chestplate-broken-tooltip");
+		pointAt(28);
+		photographWithHud("shroom-chestplate-broken-tooltip-with-a-trim");
+		context.setScreen(() -> null);
+		server(level -> player().closeContainer());
+		context.waitTicks(3);
+	}
+
+	/** First only broken ones, turned like the whole ones above. Then a whole one and a broken one next to each other, from the front, the side and behind. */
+	private void photographBrokenSides() {
+		for (String time : List.of("noon", "midnight")) {
+			arena(time);
+			server(level -> {
+				for (int i = 0; i < 5; i++) {
+					dress(level, EntityTypes.MANNEQUIN, -3.5 + i * 2.0, 5.0, 180.0F - i * 45.0F, broken(chestplate()));
+				}
+			});
+			fly(0.5, FLOOR + 0.3, 0.2, 8.0F);
+			photograph("shroom-chestplate-broken-all-sides-at-" + time);
+
+			arena(time);
+			List<String> sides = List.of("front", "side", "back");
+			server(level -> {
+				for (int i = 0; i < sides.size(); i++) {
+					dress(level, EntityTypes.MANNEQUIN, -5.0 + i * 5.0, 5.0, 180.0F - i * 90.0F, chestplate());
+					dress(level, EntityTypes.MANNEQUIN, -3.4 + i * 5.0, 5.0, 180.0F - i * 90.0F, broken(chestplate()));
+				}
+			});
+
+			for (int i = 0; i < sides.size(); i++) {
+				fly(-4.2 + i * 5.0, FLOOR + 0.1, 2.9, 10.0F);
+				photograph("shroom-chestplate-whole-and-broken-" + sides.get(i) + "-at-" + time);
+			}
+		}
+	}
+
+	/** Thin arms, wide ones, and one can look into the empty one through its holes. */
+	private void photographBrokenArms() {
+		arena("noon");
+		String equipment = ",Rotation:[200f,0f],equipment:{chest:" + inCommand(broken(chestplate())) + "}}";
+		command("summon mannequin -1.5 " + FLOOR + " 5.0 {profile:{model:\"slim\"}" + equipment);
+		command("summon mannequin 0.5 " + FLOOR + " 5.0 {profile:{model:\"wide\"}" + equipment);
+		command("summon armor_stand 2.5 " + FLOOR + " 5.0 {ShowArms:1b" + equipment);
+		fly(0.5, FLOOR + 0.1, 2.0, 10.0F);
+		photograph("shroom-chestplate-broken-with-thin-and-wide-arms");
+		fly(2.5, FLOOR + 0.6, 3.4, 16.0F);
+		photograph("shroom-chestplate-broken-on-an-armor-stand-close");
+	}
+
+	/** In survival mode, by a hit that armor helps against. */
+	private void filmBreaking() {
+		arena("noon");
+		stand(0.5, 0.5, 0.0F, 8.0F, CameraType.THIRD_PERSON_FRONT);
+		int before = onServer(level -> {
+			ItemStack chestplate = player().getItemBySlot(EquipmentSlot.CHEST);
+			chestplate.setDamageValue(chestplate.getMaxDamage() - 3);
+			return timesBroken();
+		});
+		context.waitTicks(5);
+		check(onServer(level -> player().getArmorValue()) == 7, "It protects like " + onServer(level -> player().getArmorValue()) + " before it breaks");
+		AtomicInteger tick = new AtomicInteger();
+		// Two hits, and only the first one breaks it.
+		film("shroom-chestplate-breaks", 45, 1, level -> {
+			int now = tick.incrementAndGet();
+
+			if (now == 8 || now == 30) {
+				player().hurtServer(level, level.damageSources().cactus(), 8.0F);
+			}
+
+			return false;
+		});
+		int breaks = onServer(level -> timesBroken()) - before;
+		check(breaks == 1, "It broke " + breaks + " times");
+		check(onServer(level -> BrokenItems.isBroken(player().getItemBySlot(EquipmentSlot.CHEST))), "It is not worn any more, or not broken");
+		check(onServer(level -> player().getArmorValue()) == 0, "It still protects like " + onServer(level -> player().getArmorValue()));
+
+		photographWithHud("shroom-chestplate-broken-on-you");
+		context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+		context.waitTicks(3);
+		photographWithHud("shroom-chestplate-broken-on-you-from-behind");
+		context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
+		context.getInput().pressKey(options -> options.keyInventory);
+		context.waitTicks(5);
+		pointAt(CHEST_SLOT);
+		photographWithHud("shroom-chestplate-broken-inventory");
+		context.setScreen(() -> null);
+		context.waitTicks(3);
+	}
+
+	private int timesBroken() {
+		return player().getStats().getValue(Stats.ITEM_BROKEN, Shrooms.SPORE_CHESTPLATE);
+	}
+
+	/** Comes before all that helps, so both steps would be ready. */
+	private void getHurtInABrokenOne() {
+		arena("noon");
+		stand(0.5, 0.5, 0.0F, 8.0F, CameraType.THIRD_PERSON_FRONT);
+		server(level -> broken(player().getItemBySlot(EquipmentSlot.CHEST)));
+		int helps = hit(19.0F, 1.0F, "shroom-chestplate-broken-does-not-help", 20);
+		check(helps == 0, "It helped " + helps + " times, although it is broken");
+	}
+
+	/** With real clicks, one piece of tissue, and a trim that has to stay. Then it is worn again. */
+	private void repairBroken() {
+		ItemStack chestplate = onServer(level -> broken(trimmed(level).getFirst()));
+		openAnvil(chestplate, new ItemStack(Mushrooms.TISSUE));
+		click(3);
+		click(AnvilMenu.INPUT_SLOT);
+		click(4);
+		click(AnvilMenu.ADDITIONAL_SLOT);
+		pointAway();
+		photographWithHud("shroom-chestplate-broken-in-the-anvil");
+		check(damageOf(AnvilMenu.RESULT_SLOT) == 591 - 592 / 4, "One piece leaves a damage of " + damageOf(AnvilMenu.RESULT_SLOT));
+		click(AnvilMenu.RESULT_SLOT);
+		click(3);
+		pointAt(3);
+		photographWithHud("shroom-chestplate-broken-and-repaired");
+		check(damageOf(3) == 591 - 592 / 4, "It was not taken out of the anvil");
+		closeAnvil();
+
+		server(level -> {
+			player().setItemSlot(EquipmentSlot.CHEST, player().getInventory().removeItemNoUpdate(9));
+			// Far enough from the anvil for the camera.
+			player().teleportTo(0.5, FLOOR, -8.0);
+		});
+		context.getInput().lookAt(0.0F, 8.0F);
+		context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+		context.waitTicks(10);
+		photographWithHud("shroom-chestplate-repaired-on-you");
+		check(onServer(level -> player().getItemBySlot(EquipmentSlot.CHEST).has(DataComponents.TRIM) && player().getArmorValue() == 7), "It lost its trim, or protects like " + onServer(level -> player().getArmorValue()));
+	}
+
+	// On the player
 
 	private void photographPlayer() {
 		for (String time : List.of("noon", "midnight")) {
