@@ -675,6 +675,31 @@ public class ShroomlordTest {
 		}).thenSucceed();
 	}
 
+	/** The game does not tell players by itself how fast they fly if something else has just hurt them. */
+	@GameTest
+	public void hisFistsThrowUpThePoisonedToo(GameTestHelper helper) {
+		floor(helper, Blocks.STONE);
+		ServerPlayer player = ThorsHammerTest.player(helper, new Vec3(3.5, 2.0, 5.0), ItemStack.EMPTY);
+		Shroomlord lord = statue(helper, new Vec3(3.5, 2.0, 2.5));
+		lord.setTarget(player);
+		lord.start(Act.SMASHING);
+
+		for (int tick = 0; tick < Shroomlord.HIT_TICK; tick++) {
+			if (tick == Shroomlord.HIT_TICK - 2) {
+				player.hurtServer(helper.getLevel(), helper.getLevel().damageSources().magic(), 1.0F);
+				helper.assertTrue(lost(player) == 1.0F, "The poison took " + lost(player));
+				player.syncVelocity = false;
+			}
+
+			lord.tick();
+		}
+
+		helper.assertTrue(lost(player) > 5.0F && player.getDeltaMovement().y > 0.2 && player.syncVelocity,
+				"Lost " + lost(player) + ", flies with " + player.getDeltaMovement() + ", and " + (player.syncVelocity ? "knows it" : "does not know it"));
+		player.discard();
+		helper.succeed();
+	}
+
 	/** Goals only begin and end in every second tick. What he has just begun must not be replaced by something else in between. */
 	@GameTest
 	public void heFinishesWhatHeBegins(GameTestHelper helper) {

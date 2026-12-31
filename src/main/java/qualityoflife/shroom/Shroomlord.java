@@ -588,8 +588,10 @@ public class Shroomlord extends Monster {
 		}
 
 		victim.setDeltaMovement(victim.getDeltaMovement().add(0.0, TOSS * strength, 0.0));
-		// The hit itself tells the clients in this tick how fast he flies. Telling a player twice would throw him twice as far.
+		// The game tells the clients once in this tick how fast he flies. A hit does not ask for that by itself if something
+		// else, like poison, has just hurt the victim.
 		victim.needsSync = true;
+		victim.syncVelocity = true;
 	}
 
 	/** Where the spores come from. */

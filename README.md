@@ -118,7 +118,7 @@ small islands have none. Its chests hold spores, spore balls and some everyday l
   of the heart, and the **Shroomlord** awakens.
 - You can build the T somewhere else: a mushroom stem below the heart, and one on each of two opposite sides.
 
-The Shroomlord has 200 health, exactly between an iron golem and a wither, and can be beaten in iron armor.
+The Shroomlord has 200 health, exactly between an iron golem and a wither, and can be beaten in iron armor. The damage below is on Normal difficulty and without armor.
 
 - He shoots spores of all four kinds. They do 3 damage, and poison you, set you on fire, teleport you away, or lock you in between mushroom
   stems that wither after a few seconds.
