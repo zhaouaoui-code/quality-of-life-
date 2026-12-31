@@ -211,6 +211,7 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		step("the chat without a charge", this::openChatWithHammer);
 		step("holding the key down", this::holdKeyDown);
 		step("a slow tap", this::tapSlowly);
+		step("taking the hammer and using it at once", this::useKeyAtOnce);
 		step("throwing on a slow server", this::throwHammerOnSlowServer);
 		step("slamming the ground", this::slamGround);
 		step("slamming the ground from a jump", this::slamGroundFromJump);
@@ -1507,6 +1508,36 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 			context.setScreen(() -> null);
 			context.waitTicks(2);
 		}
+	}
+
+	/** The hammer is taken in the hand and used in the same tick. The game only then changes the slot. */
+	private void useKeyAtOnce() {
+		arena();
+		stand(new BlockPos(0, FLOOR, -4));
+
+		for (int slams : new int[] {1, 0}) {
+			context.getInput().pressKey(options -> options.keyHotbarSlots[0]);
+			context.waitTicks(3);
+			server(level -> {
+				player().getInventory().setItem(0, new ItemStack(Items.IRON_SWORD));
+				player().getInventory().setItem(1, hammer(slams));
+			});
+			context.waitTicks(40);
+			context.runOnClient(client -> {
+				KeyMapping.click(InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_2));
+				KeyMapping.click(InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_T));
+			});
+			context.waitTicks(GroundSlam.WINDUP + 5);
+			check(holdsHammer(), "The hammer should be in the hand");
+			check(isChatOpen() == (slams == 0) && slams() == 0, "With " + slams + " charges the chat is " + (isChatOpen() ? "open" : "closed") + ", and it has " + slams() + " left");
+			context.setScreen(() -> null);
+			context.waitTicks(2);
+		}
+
+		context.getInput().pressKey(options -> options.keyHotbarSlots[0]);
+		context.waitTicks(2);
+		server(level -> player().getInventory().clearContent());
+		context.waitTicks(2);
 	}
 
 	/** A tap may take a moment. Whoever holds the key longer than that, but not long enough for a bolt, keeps the charge. */

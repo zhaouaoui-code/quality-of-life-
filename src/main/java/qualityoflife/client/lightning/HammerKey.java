@@ -49,6 +49,8 @@ public final class HammerKey {
 	}
 
 	private static Use use = Use.NONE;
+	/** Whether it was pressed in this tick without a use. The game may still put a hammer in the hand after that. */
+	private static boolean undecided;
 	/** For how many ticks it is down. */
 	private static int held;
 	/** Whether the hammer has begun to gather lightning. If it is interrupted, it doesn't begin again by itself. */
@@ -73,8 +75,11 @@ public final class HammerKey {
 	private static void press(Minecraft client) {
 		boolean pressed = drain(KEY);
 		LocalPlayer player = client.player;
+		undecided = false;
 
-		if (pause > 0) {
+		if (player != null && HammerBolt.isAboutToShoot(player)) {
+			pause = PAUSE;
+		} else if (pause > 0) {
 			pause--;
 		}
 
@@ -84,13 +89,35 @@ public final class HammerKey {
 
 		// A key that is held down clicks again and again.
 		if (use == Use.NONE) {
-			use = findUse(client, player);
-			held = 0;
+			decide(client, player);
+			undecided = use == Use.NONE;
 		}
 
-		if (use != Use.NONE && KeyMappingHelper.getBoundKeyOf(KEY).equals(KeyMappingHelper.getBoundKeyOf(client.options.keyChat))) {
+		if (use != Use.NONE && isChatKey(client)) {
 			drain(client.options.keyChat);
 		}
+	}
+
+	private static void decide(Minecraft client, LocalPlayer player) {
+		use = findUse(client, player);
+		held = 0;
+	}
+
+	private static boolean isChatKey(Minecraft client) {
+		return KeyMappingHelper.getBoundKeyOf(KEY).equals(KeyMappingHelper.getBoundKeyOf(client.options.keyChat));
+	}
+
+	/** Called when the game is about to open the chat. Returns whether it must not, because the player took a hammer in their hand in the same tick. */
+	public static boolean keepsChatClosed(Minecraft client) {
+		if (!undecided || client.player == null || !isChatKey(client)) {
+			return false;
+		}
+
+		if (use == Use.NONE) {
+			decide(client, client.player);
+		}
+
+		return use != Use.NONE;
 	}
 
 	private static Use findUse(Minecraft client, LocalPlayer player) {
@@ -120,10 +147,18 @@ public final class HammerKey {
 
 		if (player == null) {
 			use = Use.NONE;
+			undecided = false;
 			pause = 0;
 			BoltAim.forget();
 			return;
 		}
+
+		// With another key than the one for the chat nobody has asked again.
+		if (undecided && use == Use.NONE && client.gui.screen() == null) {
+			decide(client, player);
+		}
+
+		undecided = false;
 
 		boolean charging = player.hasAttached(HammerBolt.CHARGING);
 

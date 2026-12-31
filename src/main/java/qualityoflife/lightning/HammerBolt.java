@@ -29,6 +29,7 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.SwingAnimationType;
 import net.minecraft.world.item.component.SwingAnimation;
@@ -145,6 +146,12 @@ public class HammerBolt extends Entity {
 		if (charge != null) {
 			player.setAttached(CHARGING, charge.release());
 		}
+	}
+
+	/** Whether they let go already, but the server is slow, and the bolt is still to come. */
+	public static boolean isAboutToShoot(Player player) {
+		BoltCharge charge = player.getAttached(CHARGING);
+		return charge != null && charge.released();
 	}
 
 	public static void stopCharging(ServerPlayer player) {

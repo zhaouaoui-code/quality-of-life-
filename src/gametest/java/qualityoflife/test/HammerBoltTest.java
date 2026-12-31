@@ -115,6 +115,7 @@ public class HammerBoltTest {
 				}).thenIdle(HammerBolt.CHARGE_TICKS - 4)
 				.thenExecute(() -> {
 					helper.assertTrue(player.hasAttached(HammerBolt.CHARGING), "It should still gather lightning");
+					helper.assertFalse(GroundSlam.tryToSlam(player), "Who let go already gets their bolt, and no ground slam instead");
 					helper.assertTrue(lost(leader) == 0.0F && charges(player) == 2 && helper.getEntities(Lightning.HAMMER_BOLT).isEmpty(), "That is too early");
 				}).thenIdle(8)
 				.thenExecute(() -> {

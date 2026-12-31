@@ -16,6 +16,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.util.ProblemReporter;
@@ -28,6 +29,10 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.monster.piglin.PiglinAi;
 import net.minecraft.world.entity.monster.zombie.Zombie;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.ContainerLevelAccess;
+import net.minecraft.world.inventory.CraftingMenu;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -41,6 +46,7 @@ import net.minecraft.world.item.equipment.Equippable;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.phys.Vec3;
 
 import qualityoflife.QualityOfLife;
 import qualityoflife.elemental.Elementals;
@@ -143,6 +149,48 @@ public class MetallurgyTest {
 				potions.get(0), sides.get(0), potions.get(1),
 				sides.get(1), new ItemStack(Items.TOTEM_OF_UNDYING), sides.get(2),
 				potions.get(2), sides.get(3), potions.get(3))));
+	}
+
+	/** A click on the recipe in the recipe book must not put water or another potion into a corner. */
+	@GameTest
+	public void recipeBookFindsTheRightPotions(GameTestHelper helper) {
+		ServerPlayer player = ThorsHammerTest.player(helper, new Vec3(1.5, 2.0, 1.5), ItemStack.EMPTY);
+		var recipe = helper.getLevel().recipeAccess().byKey(ResourceKey.create(Registries.RECIPE, QualityOfLife.id("liquid_aether"))).orElseThrow();
+		List<ItemStack> wrong = List.of(PotionContents.createItemStack(Items.POTION, Potions.WATER), PotionContents.createItemStack(Items.POTION, Potions.FIRE_RESISTANCE));
+		List<ItemStack> right = List.of(PotionContents.createItemStack(Items.POTION, Potions.HEALING), PotionContents.createItemStack(Items.POTION, Potions.STRONG_REGENERATION),
+				PotionContents.createItemStack(Items.POTION, Potions.REGENERATION), PotionContents.createItemStack(Items.POTION, Potions.STRONG_HEALING));
+		Inventory inventory = player.getInventory();
+
+		for (int potions = 4; potions >= 3; potions--) {
+			inventory.clearContent();
+			int slot = 0;
+
+			for (ItemStack stack : wrong) {
+				inventory.setItem(slot++, stack.copy());
+			}
+
+			for (ItemStack stack : right.subList(0, potions)) {
+				inventory.setItem(slot++, stack.copy());
+			}
+
+			inventory.setItem(slot++, new ItemStack(Items.TOTEM_OF_UNDYING));
+
+			for (Item rod : AETHER_RODS) {
+				inventory.setItem(slot++, new ItemStack(rod));
+			}
+
+			CraftingMenu menu = new CraftingMenu(1, inventory, ContainerLevelAccess.create(helper.getLevel(), helper.absolutePos(new BlockPos(1, 1, 1))));
+			menu.handlePlacement(false, false, recipe, helper.getLevel(), inventory);
+			ItemStack made = menu.getResultSlot().getItem();
+			helper.assertTrue(made.is(Metallurgy.LIQUID_AETHER) == (potions == 4), "With " + potions + " right potions the table offers " + made + " from " + menu.getInputGridSlots().stream().map(Slot::getItem).toList());
+
+			for (int i = 0; i < wrong.size(); i++) {
+				helper.assertTrue(ItemStack.isSameItemSameComponents(inventory.getItem(i), wrong.get(i)), wrong.get(i) + " was used");
+			}
+		}
+
+		player.discard();
+		helper.succeed();
 	}
 
 	@GameTest

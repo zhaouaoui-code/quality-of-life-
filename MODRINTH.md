@@ -195,6 +195,7 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 - A strike of lightning gives Thor's Hammer 3 charges instead of 2, and so does a Tesla Coil. It can hold 3 now.
 - T does everything with a charged Thor's Hammer now: tap it to slam the ground, or hold it for 2 seconds and let go to shoot the lightning bolt. R is free again.
 - Liquid Aether is harder to make: a totem of undying with a breeze, blaze, wave and graze rod around it, and a potion of Healing or Regeneration in each corner. It no longer needs diamonds or nether wart.
+- Fixed: a click on Liquid Aether in the recipe book could put a water bottle or another wrong potion into the crafting table.
 
 ## Changelog for 1.7.1
 

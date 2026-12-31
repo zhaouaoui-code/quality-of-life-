@@ -72,7 +72,7 @@ public class GroundSlam extends Entity {
 	public static boolean tryToSlam(ServerPlayer player) {
 		InteractionHand hand = ThorsHammerItem.findHammer(player);
 
-		if (hand == null || ThorsHammerItem.rests(player) || !canSlam(player, hand) || findGroundOrTell(player) == null) {
+		if (hand == null || ThorsHammerItem.rests(player) || !canSlam(player, hand) || HammerBolt.isAboutToShoot(player) || findGroundOrTell(player) == null) {
 			return false;
 		}
 
