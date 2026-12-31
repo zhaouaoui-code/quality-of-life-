@@ -29,6 +29,7 @@ placed on the ground. Hoglins already attacking you calm down and back off. The 
 Break a mushroom or nether fungus and 1 in 10 times it jumps up as a **mushling**, a shy little creature
 that runs away from you. They drop spores, and sometimes a
 **mushroom cap** you can wear.
+Now and then they also leave a piece of **mushroom tissue**, which repairs the Spore Chestplate in an anvil.
 
 Craft the spores into balls and throw them:
 

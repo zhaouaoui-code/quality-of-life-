@@ -86,6 +86,7 @@ and run away from players.
 - Nothing tempts them, and they can't be bred. Only breaking mushrooms gives you more of them.
 - They drop 1 spore of their kind, and possibly more with Looting.
 - 1 in 10 also drops its **mushroom cap**, which you can wear on your head. It does nothing but look silly.
+- 1 in 10 also drops a piece of **mushroom tissue**, which repairs a quarter of a Spore Chestplate in an anvil.
 
 ### Spore balls
 
@@ -106,6 +107,11 @@ Craft spores with one other item, then throw the ball.
 - Where a crop grows, the ground turns into farmland.
 - Roots wither away after 20 to 30 seconds, or when you break them.
 - Balls do not work on the surface of water or lava.
+
+### Mushroom hut
+
+With commands allowed, `/teleport mushroom_hut` (or `/tp mushroom_hut`) takes you to the door of the nearest mushroom hut, no matter
+which dimension you are in.
 
 ### Saplingers
 
