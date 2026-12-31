@@ -317,7 +317,7 @@ public class ShulkerBulletTest {
 		husk.discard();
 		helper.assertTrue(bullet(helper, player).getTarget() == null, "It follows a player beside the crosshair");
 		player.setLastHurtByMob(other);
-		helper.assertTrue(bullet(helper, player).getTarget() == other, "It does not follow an attacker");
+		helper.assertTrue(bullet(helper, player).getTarget() == other, "It does not follow an attacker: " + player.getLastHurtByMob() + ", " + other.isCreative() + ", " + other.hasInfiniteMaterials());
 		player.setLastHurtByMob(null);
 		aim(player, other, 0.0F);
 		helper.assertTrue(bullet(helper, player).getTarget() == other, "It does not follow the player it was thrown at");

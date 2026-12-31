@@ -112,7 +112,7 @@ public class ThrownShulkerBullet extends Projectile {
 		}
 
 		if (entity instanceof Player player) {
-			return player == thrower.getLastHurtByMob() && !player.isCreative();
+			return player == thrower.getLastHurtByMob() && !player.hasInfiniteMaterials();
 		}
 
 		return entity instanceof EnderDragonPart || entity instanceof Mob mob && mob.getTarget() == thrower
