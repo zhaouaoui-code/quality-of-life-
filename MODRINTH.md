@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Name | Armors, Mushrooms, and Conveniences |
-| Summary | Grazes and waves, homing shulker bullets, Thor's Hammer, lightning power, ore gremlins, mushroom creatures, walking saplings that turn into giant trees, obsidian shuriken, dynamite and fire TNT, and armor alloys. |
+| Summary | Mushroom huts with a boss, grazes and waves, homing shulker bullets, Thor's Hammer, lightning power, ore gremlins, mushroom creatures, walking saplings that turn into giant trees, obsidian shuriken, dynamite and fire TNT, and armor alloys. |
 | Project type | Mod |
 | Loader | Fabric |
 | Game version | 26.3 |
@@ -11,8 +11,8 @@
 | Categories | Equipment, Mobs, Adventure |
 | License | MIT |
 | Icon | `src/main/resources/assets/quality_of_life/icon.png` |
-| Version | 1.7.2, release |
-| File | `build/libs/armors-mushrooms-and-conveniences-1.7.2.jar` (not the `-sources` jar) |
+| Version | 1.8.0, release |
+| File | `build/libs/armors-mushrooms-and-conveniences-1.8.0.jar` (not the `-sources` jar) |
 | Dependencies | Fabric API (required) |
 
 ## Description
@@ -29,6 +29,7 @@ placed on the ground. Hoglins already attacking you calm down and back off. The 
 Break a mushroom or nether fungus and 1 in 10 times it jumps up as a **mushling**, a shy little creature
 that runs away from you. They drop spores, and sometimes a
 **mushroom cap** you can wear.
+Now and then they also leave a piece of **mushroom tissue**, which repairs the Spore Chestplate in an anvil.
 
 Craft the spores into balls and throw them:
 
@@ -36,6 +37,21 @@ Craft the spores into balls and throw them:
 - **Crimson** (gunpowder): leaves a circle of fire, 5 blocks in radius.
 - **Red** (apple): grows random trees, crops and flowers on natural ground, even sand and stone.
 - **Brown** (apple): covers the ground for 20 to 30 seconds in roots that slow anything walking through.
+
+### Mushroom huts and the Shroomlord
+
+Every newly explored mushroom island hides a **mushroom hut**, a house in a giant red mushroom with a few chests to loot. In the middle
+stands a **Spore Heart** between mushroom stems. Put a mushroom cap on top of it, and the **Shroomlord** climbs out of the ground: a boss
+halfway between an iron golem and a wither, beatable in iron armor.
+
+- He shoots spores that poison you, burn you, teleport you away or lock you in between mushroom stems.
+- He smashes the ground, digs his way to whoever hides, and calls 3 or 4 angry mushlings to help him.
+- When a quarter of his health is left, green spores burst out of him and make everyone around him dizzy.
+
+He drops the **Spore Chestplate**. It is as durable as netherite and protects a little better than iron. When you are down to 2 hearts, it gives
+you a random good effect for a few seconds, and at 1 heart another one. It can't be enchanted, and **mushroom tissue** repairs it.
+
+With cheats on, `/teleport mushroom_hut` brings you to the nearest hut.
 
 ### Saplingers
 
@@ -188,6 +204,14 @@ every armor trim works on it. Chainmail
 and leather cannot take alloys.
 
 Requires Fabric API. In multiplayer, the server and every player need the mod.
+
+## Changelog for 1.8.0
+
+- New: mushroom huts. There is one on every mushroom island that you haven't explored yet, with chests full of spores, spore balls and some everyday loot.
+- New: the Shroomlord, a boss who sleeps in the Spore Heart of the hut. Put a mushroom cap on top of the heart to awaken him. He has 200 health, exactly between an iron golem and a wither, and can be beaten in iron armor.
+- New: the Spore Chestplate, which the Shroomlord always drops. It is as durable as netherite, protects a little better than iron, and helps you with a random good effect when you are almost dead. It can't be enchanted.
+- New: mushroom tissue, a rare drop of mushlings. It repairs the Spore Chestplate in an anvil.
+- New: `/teleport mushroom_hut` and `/tp mushroom_hut` bring you to the nearest mushroom hut. You need cheats for that.
 
 ## Changelog for 1.7.2
 

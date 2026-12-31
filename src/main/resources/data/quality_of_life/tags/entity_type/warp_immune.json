@@ -9,6 +9,7 @@
     "minecraft:warden",
     "minecraft:elder_guardian",
     "minecraft:ravager",
-    "minecraft:breeze"
+    "minecraft:breeze",
+    "quality_of_life:shroomlord"
   ]
 }

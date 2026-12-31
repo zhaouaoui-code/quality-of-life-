@@ -86,6 +86,7 @@ and run away from players.
 - Nothing tempts them, and they can't be bred. Only breaking mushrooms gives you more of them.
 - They drop 1 spore of their kind, and possibly more with Looting.
 - 1 in 10 also drops its **mushroom cap**, which you can wear on your head. It does nothing but look silly.
+- 1 in 10 also drops a piece of **mushroom tissue**, which repairs a quarter of a Spore Chestplate in an anvil.
 
 ### Spore balls
 
@@ -106,6 +107,35 @@ Craft spores with one other item, then throw the ball.
 - Where a crop grows, the ground turns into farmland.
 - Roots wither away after 20 to 30 seconds, or when you break them.
 - Balls do not work on the surface of water or lava.
+
+### Mushroom hut and the Shroomlord
+
+Every mushroom island that you haven't explored yet has one **mushroom hut**, a house in a giant red mushroom. Its chests hold spores, spore
+balls and some everyday loot. Nothing in it comes from the Nether but a few mushrooms.
+
+- With cheats on, `/teleport mushroom_hut` (or `/tp mushroom_hut`) brings you to the door of the nearest one.
+- In the middle stands a T of mushroom stems with a **Spore Heart** in it, a block that is found nowhere else. Put any mushroom cap on top
+  of the heart, and the **Shroomlord** awakens.
+- You can build the T somewhere else: a mushroom stem below the heart, and one on each of two opposite sides.
+
+The Shroomlord has 200 health, exactly between an iron golem and a wither, and can be beaten in iron armor.
+
+- He shoots spores of all four kinds. They do 3 damage, and poison you, set you on fire, teleport you away, or lock you in between mushroom
+  stems that wither after a few seconds.
+- His fists do 6 damage, less than the skull of a wither.
+- He calls 3 or 4 small angry mushlings now and then. They drop nothing, and wither when he dies.
+- If you hide from him, he digs his way to you.
+- When a quarter of his health is left, green spores burst out of him once. They make everyone within 8 blocks dizzy for about 10 seconds.
+- He always drops a **Spore Chestplate**, and a few spores and mushrooms.
+
+### Spore Chestplate
+
+It is as durable as a netherite chestplate and protects a little better than an iron one (7 armor, 1 toughness).
+
+- Below 2 hearts it gives you a random good effect for a few seconds, and below 1 heart another one: speed, regeneration, resistance,
+  strength, absorption, or very rarely instant health. Each of the two helps once a minute at most.
+- It can't be enchanted, but it takes every armor trim.
+- **Mushroom tissue** repairs a quarter of it in an anvil.
 
 ### Saplingers
 

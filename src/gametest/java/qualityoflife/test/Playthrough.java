@@ -115,6 +115,12 @@ abstract class Playthrough implements FabricClientGameTest {
 		context.waitFor(client -> unsaved.get() == 0);
 	}
 
+	/** One picture of a clip, for those who have something else to do in every tick. */
+	protected void filmOne(String name, int number) {
+		AtomicInteger unsaved = new AtomicInteger(1);
+		context.runOnClient(client -> photographNow(client, "clip-%s-%03d.png".formatted(name, number), 0.0F, unsaved));
+	}
+
 	/** Without waiting for the next tick, unlike the pictures of the test framework. */
 	private static void photographNow(Minecraft client, String file, float partialTick, AtomicInteger unsaved) {
 		DeltaTracker time = new DeltaTracker() {

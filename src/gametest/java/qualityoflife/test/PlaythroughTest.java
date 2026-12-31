@@ -222,6 +222,7 @@ public class PlaythroughTest implements FabricClientGameTest {
 		step("mushlings picture", this::photographMushlings);
 		step("mushling close-ups", this::photographCloseUps);
 		step("caps", this::photographCaps);
+		step("what mushlings leave behind", this::photographMushlingDrops);
 		step("hoglin", this::hoglinKeepsAway);
 		step("breaking mushrooms by hand", this::breakMushrooms);
 		step("mushling flees", this::mushlingFlees);
@@ -492,6 +493,30 @@ public class PlaythroughTest implements FabricClientGameTest {
 		context.getInput().pressKey(options -> options.keyTogglePerspective);
 		photograph("cap-worn");
 		context.getInput().pressKey(options -> options.keyTogglePerspective);
+	}
+
+	/** On the ground in front of each of them, and the tissue also in the hand. */
+	private void photographMushlingDrops() {
+		arena(Blocks.GRASS_BLOCK);
+		server(level -> {
+			for (int i = 0; i < 4; i++) {
+				MushroomType type = MushroomType.values()[i];
+				double x = -2.25 + i * 1.5;
+				spawn(level, Mushrooms.MUSHLINGS.get(type), new Vec3(x, FLOOR, 4.0), 180.0F).setNoAi(true);
+				List<Item> drops = List.of(Mushrooms.SPORES.get(type), Mushrooms.TISSUE, Mushrooms.CAPS.get(type));
+
+				for (int j = 0; j < 3; j++) {
+					ItemEntity drop = new ItemEntity(level, x - 0.45 + j * 0.45, FLOOR, 2.8, new ItemStack(drops.get(j)), 0.0, 0.0, 0.0);
+					drop.setNeverPickUp();
+					level.addFreshEntity(drop);
+				}
+			}
+		});
+		placePlayer(0.0, 0.0, 0.0F, 25.0F);
+		hold(new ItemStack(Mushrooms.TISSUE, 3));
+		context.waitTicks(15);
+		photographWithHud("mushling-drops");
+		check(onServer(level -> all(level, ItemEntity.class).stream().filter(item -> item.getItem().is(Mushrooms.TISSUE)).count()) == 4, "Some of the tissue is gone");
 	}
 
 	private void photographFlight() {
