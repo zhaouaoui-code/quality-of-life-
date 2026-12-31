@@ -556,7 +556,10 @@ public class ElementalPlaythroughTest extends Playthrough {
 		return box;
 	}
 
-	/** Counts all that appear by themselves around a player who does nothing. Ours have to be at home. */
+	/**
+	 * Counts all that appear by themselves around a player who does nothing. Ours have to be at home.
+	 * The game removes monsters this far away again after a while. If all are gone at the end, it waits until another one comes.
+	 */
 	private <T extends Mob> List<T> wait(Class<T> type, BoundingBox home, int ticks) {
 		Map<UUID, T> found = new HashMap<>();
 		Map<String, Integer> inside = new HashMap<>();
@@ -565,9 +568,12 @@ public class ElementalPlaythroughTest extends Playthrough {
 		int[] most = {0};
 		server(level -> level.getEntitiesOfClass(Mob.class, AABB.of(home).inflate(128.0), mob -> mob instanceof net.minecraft.world.entity.monster.Enemy).forEach(Entity::discard));
 
-		for (int i = 0; i < ticks; i += 10) {
+		int waited = 0;
+
+		while (waited < ticks || waited < ticks * 3 && !found.isEmpty() && onServer(level -> found.values().stream().noneMatch(Entity::isAlive))) {
 			context.waitTicks(10);
-			int tick = i;
+			int tick = waited;
+			waited += 10;
 			server(level -> {
 				level.getEntitiesOfClass(Mob.class, AABB.of(home).inflate(100.0), mob -> mob instanceof net.minecraft.world.entity.monster.Enemy && seen.add(mob.getUUID())).forEach(mob -> {
 					if (home.isInside(mob.blockPosition())) {
@@ -585,7 +591,7 @@ public class ElementalPlaythroughTest extends Playthrough {
 			});
 		}
 
-		System.out.println("PLAYTHROUGH measured: in " + ticks + " ticks " + found.size() + " " + type.getSimpleName() + ", the first after " + first[0] + ", up to " + most[0] + " at a time; monsters inside: " + inside);
+		System.out.println("PLAYTHROUGH measured: in " + waited + " ticks " + found.size() + " " + type.getSimpleName() + ", the first after " + first[0] + ", up to " + most[0] + " at a time; monsters inside: " + inside);
 		check(!found.isEmpty(), "None appeared");
 		return found.values().stream().filter(Entity::isAlive).toList();
 	}
