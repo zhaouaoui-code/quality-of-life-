@@ -13,6 +13,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import qualityoflife.client.lightning.BoltPose;
+import qualityoflife.client.lightning.LeapPose;
 import qualityoflife.client.lightning.SmashPose;
 
 @Mixin(ItemInHandLayer.class)
@@ -21,7 +22,9 @@ abstract class ItemInHandLayerMixin {
 			target = "Lnet/minecraft/client/renderer/item/ItemStackRenderState;submit(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;III)V"))
 	private void qualityOfLife$turnHammer(ArmedEntityRenderState state, ItemStackRenderState item, ItemStack stack, HumanoidArm arm, PoseStack pose,
 			SubmitNodeCollector collector, int light, CallbackInfo info) {
-		SmashPose.turnHammer(state, arm, pose);
-		BoltPose.turnHammer(state, arm, pose);
+		if (!LeapPose.turnHammer(state, arm, pose)) {
+			SmashPose.turnHammer(state, arm, pose);
+			BoltPose.turnHammer(state, arm, pose);
+		}
 	}
 }

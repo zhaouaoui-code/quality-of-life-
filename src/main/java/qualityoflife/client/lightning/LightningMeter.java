@@ -70,7 +70,8 @@ public final class LightningMeter {
 				addLine(1, stack, Lightning.CHARGE, lines, Component.translatable("block.quality_of_life.thors_hammer.hint_coil", key).withStyle(ChatFormatting.GRAY));
 			} else {
 				addLine(2, stack, Lightning.CHARGE, lines, Component.translatable("block.quality_of_life.thors_hammer.hint_charged", key).withStyle(ChatFormatting.GRAY));
-				addLine(3, stack, Lightning.CHARGE, lines, Component.translatable("block.quality_of_life.thors_hammer.hint_bolt", key).withStyle(ChatFormatting.GRAY));
+				addLine(3, stack, Lightning.CHARGE, lines, Component.translatable("block.quality_of_life.thors_hammer.hint_leap", key).withStyle(ChatFormatting.GRAY));
+				addLine(4, stack, Lightning.CHARGE, lines, Component.translatable("block.quality_of_life.thors_hammer.hint_bolt", key).withStyle(ChatFormatting.GRAY));
 			}
 		}
 	}

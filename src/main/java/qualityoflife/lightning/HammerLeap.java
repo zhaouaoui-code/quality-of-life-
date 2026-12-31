@@ -1,0 +1,152 @@
+package qualityoflife.lightning;
+
+import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.stats.Stats;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.gameevent.GameEvent;
+import net.minecraft.world.phys.Vec3;
+
+import qualityoflife.QualityOfLife;
+
+/**
+ * A charged hammer pulls its owner up into the air. They point it at the sky, and off they go. It costs a charge, like a ground
+ * slam and a bolt. The fall back to where they began does not hurt.
+ */
+public final class HammerLeap {
+	/** How high they get, in blocks. */
+	public static final double HEIGHT = 12.0;
+	/** That takes this speed, in blocks per tick. */
+	public static final double SPEED = 1.5;
+	/** After this many ticks they are at the top. */
+	public static final int RISE_TICKS = 17;
+
+	/** Who is on their way up, with which hand and since when. */
+	public static final AttachmentType<Leap> LEAPING = AttachmentRegistry.create(QualityOfLife.id("hammer_leap"),
+			builder -> builder.syncWith(Leap.STREAM_CODEC, AttachmentSyncPredicate.all()));
+
+	/** It is over before they are down again, so that they can slam the ground when they land. */
+	private static final int COOLDOWN = 20;
+	/** How much space there has to be over their head. */
+	private static final double ROOM = 1.0;
+
+	/**
+	 * @param hand the hand with the hammer
+	 * @param start the game time when they left the ground
+	 */
+	public record Leap(InteractionHand hand, long start) {
+		static final StreamCodec<RegistryFriendlyByteBuf, Leap> STREAM_CODEC = StreamCodec.composite(
+				InteractionHand.STREAM_CODEC, Leap::hand, ByteBufCodecs.VAR_LONG, Leap::start, Leap::new);
+	}
+
+	private HammerLeap() {
+	}
+
+	static void initialize() {
+		PayloadTypeRegistry.serverboundPlay().register(LeapRequest.TYPE, LeapRequest.STREAM_CODEC);
+		ServerPlayNetworking.registerGlobalReceiver(LeapRequest.TYPE, (request, context) -> tryToLeap(context.player()));
+	}
+
+	/** Pulls the player up if they can do that right now. Returns whether they go. */
+	public static boolean tryToLeap(ServerPlayer player) {
+		InteractionHand hand = ThorsHammerItem.findHammer(player);
+		// The first of the two taps has already lifted the hammer for a ground slam.
+		boolean lifted = ((SlammingPlayer) player).qualityOfLife$stopSlam();
+
+		if (hand == null || !lifted && ThorsHammerItem.rests(player) || !GroundSlam.canSlam(player, hand) || HammerBolt.isAboutToShoot(player)) {
+			return false;
+		}
+
+		ServerLevel level = player.level();
+
+		if (!level.noCollision(player, player.getBoundingBox().expandTowards(0.0, ROOM, 0.0))) {
+			player.sendOverlayMessage(Component.translatable(Lightning.THORS_HAMMER.getDescriptionId() + ".no_room"));
+			return false;
+		}
+
+		// If the first tap was in the air, it only said that the ground is too far away.
+		player.sendOverlayMessage(Component.empty());
+		HammerBolt.stopCharging(player);
+
+		if (player.isPassenger()) {
+			player.stopRiding();
+		}
+
+		ItemStack hammer = player.getItemInHand(hand);
+		ThorsHammerItem.useSlam(hammer);
+		hammer.hurtWithoutBreaking(1, player);
+		ThorsHammerItem.rest(player, COOLDOWN);
+		player.awardStat(Stats.ITEM_USED.get(hammer.getItem()));
+		show(level, player, hand);
+		pull(player);
+		player.setAttached(LEAPING, new Leap(hand, level.getGameTime()));
+		return true;
+	}
+
+	private static void pull(ServerPlayer player) {
+		Vec3 begin = player.position();
+		Vec3 before = player.currentImpulseImpactPos;
+
+		// Whoever leaps again in the air doesn't get hurt either when they are back where they began the first time.
+		if (before != null && player.isIgnoringFallDamageFromCurrentImpulse() && before.y < begin.y) {
+			begin = before;
+		}
+
+		player.setIgnoreFallDamageFromCurrentImpulse(true, begin);
+		player.resetFallDistance();
+		// They keep running. Only their client knows how fast that is, but it tells where they are.
+		Vec3 way = player.getKnownMovement();
+		player.setDeltaMovement(way.x, SPEED, way.z);
+		player.connection.send(new ClientboundSetEntityMotionPacket(player));
+	}
+
+	/** Lightning comes down to the hammer, and pulls it up. */
+	private static void show(ServerLevel level, ServerPlayer player, InteractionHand hand) {
+		Vec3 head = player.getEyePosition();
+		Vec3 above = head.add(HammerBolt.side(player, hand).scale(0.45)).add(0.0, 0.3, 0.0);
+		Vec3 sky = level.clip(new ClipContext(above, above.add(0.0, HEIGHT + 2.0, 0.0), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player)).getLocation();
+		HammerBolt.show(level, above, sky);
+
+		Vec3 feet = player.position();
+		level.sendParticles(ParticleTypes.GUST, feet.x, feet.y + 0.2, feet.z, 1, 0.0, 0.0, 0.0, 0.0);
+		level.sendParticles(ParticleTypes.CLOUD, feet.x, feet.y + 0.1, feet.z, 14, 0.3, 0.05, 0.3, 0.12);
+		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, feet.x, feet.y + 0.3, feet.z, 25, 0.3, 0.2, 0.3, 0.4);
+		level.playSound(null, feet.x, feet.y, feet.z, SoundEvents.TRIDENT_RIPTIDE_2, SoundSource.PLAYERS, 1.0F, 1.1F);
+		level.playSound(null, feet.x, feet.y, feet.z, SoundEvents.LIGHTNING_BOLT_IMPACT, SoundSource.PLAYERS, 0.8F, 1.5F);
+		level.gameEvent(player, GameEvent.ITEM_INTERACT_FINISH, feet);
+	}
+
+	/** Called in every tick of every player. */
+	public static void tick(ServerPlayer player) {
+		Leap leap = player.getAttached(LEAPING);
+
+		if (leap == null) {
+			return;
+		}
+
+		long ticks = player.level().getGameTime() - leap.start();
+
+		if (ticks >= RISE_TICKS || !player.isAlive() || !(player.getItemInHand(leap.hand()).getItem() instanceof ThorsHammerItem)) {
+			player.removeAttached(LEAPING);
+			return;
+		}
+
+		Vec3 above = player.getEyePosition().add(HammerBolt.side(player, leap.hand()).scale(0.4)).add(0.0, 0.9, 0.0);
+		player.level().sendParticles(ParticleTypes.ELECTRIC_SPARK, above.x, above.y, above.z, 3, 0.1, 0.2, 0.1, 0.1);
+	}
+}

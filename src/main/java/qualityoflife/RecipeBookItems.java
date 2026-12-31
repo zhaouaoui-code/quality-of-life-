@@ -2,6 +2,7 @@ package qualityoflife;
 
 import java.util.List;
 
+import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import net.minecraft.core.Holder;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
@@ -25,8 +26,12 @@ public final class RecipeBookItems {
 
 	public static void begin(RecipeHolder<?> recipe) {
 		if (recipe.id().identifier().getNamespace().equals(QualityOfLife.MOD_ID)) {
-			INGREDIENTS.set(recipe.value().placementInfo().ingredients());
+			begin(recipe.value().placementInfo().ingredients());
 		}
+	}
+
+	public static void begin(List<Ingredient> ingredients) {
+		INGREDIENTS.set(ingredients);
 	}
 
 	public static void end() {
@@ -45,24 +50,40 @@ public final class RecipeBookItems {
 				&& ingredients.stream().anyMatch(ingredient -> ingredient.getCustomIngredient() instanceof EnchantedIngredient && ingredient.test(stack));
 	}
 
-	/** Returns another slot if what is in this one doesn't fit, or -1 if there is none. */
+	/** Returns another slot if what is in this one doesn't fit, or -1 if there is none. Of several enchanted things it takes the one that is worth the least. */
 	public static int correct(Inventory inventory, int slot, Holder<Item> item, ItemStack existing) {
-		if (INGREDIENTS.get() == null || slot < 0 || fits(inventory.getItem(slot))) {
+		List<Ingredient> ingredients = INGREDIENTS.get();
+
+		if (ingredients == null || slot < 0) {
 			return slot;
 		}
 
+		boolean enchanted = ingredients.stream().anyMatch(ingredient -> ingredient.getCustomIngredient() instanceof EnchantedIngredient custom && custom.item().equals(item));
 		NonNullList<ItemStack> stacks = inventory.getNonEquipmentItems();
+		int best = -1;
 
-		for (int other = slot + 1; other < stacks.size(); other++) {
+		for (int other = slot; other < stacks.size(); other++) {
 			ItemStack stack = stacks.get(other);
 
 			if (!stack.isEmpty() && stack.is(item) && Inventory.isUsableForCrafting(stack)
 					&& (existing.isEmpty() || ItemStack.isSameItemSameComponents(existing, stack)) && fits(stack)) {
-				return other;
+				if (!enchanted) {
+					return other;
+				}
+
+				if (best < 0 || worth(stack) < worth(stacks.get(best))) {
+					best = other;
+				}
 			}
 		}
 
-		return -1;
+		return best;
+	}
+
+	/** Every level of an enchantment counts more than any damage. */
+	private static int worth(ItemStack stack) {
+		int levels = stack.getEnchantments().entrySet().stream().mapToInt(Object2IntMap.Entry::getIntValue).sum();
+		return levels * 10000 - stack.getDamageValue();
 	}
 
 	private static boolean fits(ItemStack stack) {

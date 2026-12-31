@@ -138,6 +138,7 @@ public final class Lightning {
 		ReturningHammers.initialize();
 		GroundSlam.initialize();
 		HammerBolt.initialize();
+		HammerLeap.initialize();
 		TeslaCoilBlock.initialize();
 	}
 

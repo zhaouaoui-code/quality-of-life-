@@ -23,6 +23,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.inventory.AnvilMenu;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.inventory.RecipeBookMenu;
@@ -42,6 +43,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -243,6 +245,12 @@ public class ThorsHammerTest {
 		for (boolean loyal : new boolean[] {true, false}) {
 			inventory.clearContent();
 			int slot = 0;
+			// A click must not take the best one that they have.
+			ItemStack best = trident(helper, Map.of(Enchantments.LOYALTY, 3, Enchantments.IMPALING, 5));
+
+			if (loyal) {
+				inventory.setItem(20, best);
+			}
 
 			for (ItemStack stack : wrong) {
 				inventory.setItem(slot++, stack.copy());
@@ -255,13 +263,14 @@ public class ThorsHammerTest {
 			if (loyal) {
 				ItemStack right = trident(helper, Map.of(Enchantments.LOYALTY, 2));
 				right.setDamageValue(50);
-				inventory.setItem(slot, right);
+				inventory.setItem(25, right);
 			}
 
 			CraftingMenu menu = new CraftingMenu(1, inventory, ContainerLevelAccess.create(helper.getLevel(), helper.absolutePos(new BlockPos(1, 1, 1))));
 			RecipeBookMenu.PostPlaceAction action = menu.handlePlacement(false, false, recipe, helper.getLevel(), inventory);
 			ItemStack made = menu.getResultSlot().getItem();
 			helper.assertTrue((action == RecipeBookMenu.PostPlaceAction.PLACE_GHOST_RECIPE) == !loyal, (loyal ? "With" : "Without") + " a loyal trident: " + action);
+			helper.assertTrue(!loyal || ItemStack.isSameItemSameComponents(inventory.getItem(20), best) && inventory.getItem(25).isEmpty(), "It took the wrong trident");
 			helper.assertTrue(isHammer(made) == loyal, "The table offers " + made + " from " + menu.getInputGridSlots().stream().map(Slot::getItem).toList());
 
 			for (int i = 0; i < wrong.size(); i++) {
@@ -664,6 +673,54 @@ public class ThorsHammerTest {
 		helper.succeed();
 	}
 
+	/** The same as when someone really dies. */
+	private static void dropEverything(ServerPlayer player) {
+		try {
+			var dropEquipment = Player.class.getDeclaredMethod("dropEquipment", ServerLevel.class);
+			dropEquipment.setAccessible(true);
+			dropEquipment.invoke(player, player.level());
+		} catch (ReflectiveOperationException problem) {
+			throw new IllegalStateException(problem);
+		}
+	}
+
+	/** Whoever dies while they repair it does not lose it either. */
+	@GameTest(environment = QualityOfLifeTests.ALONE)
+	public void isNotLostInAnAnvil(GameTestHelper helper) {
+		ground(helper);
+		ServerLevel level = helper.getLevel();
+		boolean before = level.getGameRules().get(GameRules.KEEP_INVENTORY);
+
+		for (boolean keep : new boolean[] {true, false}) {
+			ServerPlayer player = player(helper, THROWER, new ItemStack(Items.STICK));
+			AnvilMenu menu = new AnvilMenu(1, player.getInventory(), ContainerLevelAccess.create(level, helper.absolutePos(PLACE)));
+			player.containerMenu = menu;
+			ItemStack worn = hammer(2);
+			worn.setDamageValue(500);
+			menu.getSlot(AnvilMenu.INPUT_SLOT).set(worn);
+			menu.getSlot(AnvilMenu.ADDITIONAL_SLOT).set(new ItemStack(Items.IRON_BLOCK, 3));
+			level.getGameRules().set(GameRules.KEEP_INVENTORY, keep, level.getServer());
+
+			try {
+				player.setHealth(0.0F);
+				dropEverything(player);
+			} finally {
+				level.getGameRules().set(GameRules.KEEP_INVENTORY, before, level.getServer());
+				player.setHealth(20.0F);
+			}
+
+			int found = player.getInventory().countItem(Lightning.THORS_HAMMER.asItem());
+			helper.assertTrue(player.containerMenu == player.inventoryMenu && hammersOnTheGround(helper).isEmpty(), "It should not lie around");
+			helper.assertTrue(found == (keep ? 1 : 0) && ReturningHammers.isWaiting(player) == !keep, "With the game rule " + keep + " there are " + found);
+			boolean iron = helper.getEntities(EntityTypes.ITEM).stream().anyMatch(item -> item.getItem().is(Items.IRON_BLOCK));
+			helper.assertTrue(iron == !keep, "The iron should be where everything else is");
+			helper.getEntities(EntityTypes.ITEM).forEach(ItemEntity::discard);
+			player.discard();
+		}
+
+		helper.succeed();
+	}
+
 	/** All hammers that belong to them, also far outside of the test. */
 	private static List<ThrownHammer> onTheirWay(ServerPlayer player) {
 		return player.level().getEntitiesOfClass(ThrownHammer.class, player.getBoundingBox().inflate(50.0), hammer -> hammer.getOwner() == player);
@@ -687,7 +744,7 @@ public class ThorsHammerTest {
 		player.inventoryMenu.getInputGridSlots().getFirst().set(hammer(0));
 
 		player.setHealth(0.0F);
-		inventory.dropAll();
+		dropEverything(player);
 		endTick(helper);
 		endTick(helper);
 		helper.assertTrue(inventory.isEmpty() && player.inventoryMenu.getCarried().isEmpty() && inTheAir(helper).isEmpty(), "Someone dead should have nothing");
@@ -733,7 +790,7 @@ public class ThorsHammerTest {
 		ground(helper);
 		ServerPlayer player = player(helper, THROWER, hammer(2));
 		player.setHealth(0.0F);
-		player.getInventory().dropAll();
+		dropEverything(player);
 		TagValueOutput saved = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, helper.getLevel().registryAccess());
 		player.saveWithoutId(saved);
 		player.setHealth(20.0F);

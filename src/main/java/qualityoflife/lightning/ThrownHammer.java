@@ -67,6 +67,8 @@ public class ThrownHammer extends AbstractArrow {
 	private static final double RETURN_SPEED = 1.2;
 	private static final double MOST_RETURN_SPEED = 3.0;
 	private static final double CATCH_REACH = 0.6;
+	/** From this far away it comes back as fast as it can, in blocks. */
+	private static final double FULL_PACE = 32.0;
 	/** Something is wrong if it takes longer than that to get back. */
 	private static final int MOST_HOME_TICKS = 200;
 	/** How far its handle swings up and down in the air, in degrees, and how fast, in radians per tick. */
@@ -92,6 +94,8 @@ public class ThrownHammer extends AbstractArrow {
 	private int returnTicks;
 	/** Whether it flies right into the hand of its owner in this tick. */
 	private boolean arrives;
+	/** How fast it comes back, compared to other times. From close by it is slower, or nobody would see it. */
+	private double pace = 1.0;
 	/** How long its way back took so far, even where the world does not move. */
 	private int homeTicks;
 	/** For how many ticks it was in the air. */
@@ -250,7 +254,7 @@ public class ThrownHammer extends AbstractArrow {
 			}
 
 			Vec3 way = owner.getEyePosition().subtract(0.0, 0.4, 0.0).subtract(position());
-			double speed = Math.min(RETURN_SPEED + this.returnTicks * 0.06, MOST_RETURN_SPEED);
+			double speed = Math.min(RETURN_SPEED + this.returnTicks * 0.06, MOST_RETURN_SPEED) * Math.min(this.pace + this.returnTicks * 0.01, 1.0);
 
 			if ((this.arrives || way.length() <= CATCH_REACH) && owner instanceof ServerPlayer player) {
 				giveTo(player);
@@ -266,6 +270,11 @@ public class ThrownHammer extends AbstractArrow {
 			double turn = Math.min(0.25 + this.returnTicks * 0.08, 1.0);
 			setDeltaMovement(this.arrives ? way : getDeltaMovement().lerp(way.normalize().scale(speed), turn));
 			this.returnTicks++;
+
+			if (this.pace < 1.0 && level() instanceof ServerLevel level) {
+				// Its owner has been waiting for it, and should see it from far away.
+				level.sendParticles(ParticleTypes.ELECTRIC_SPARK, getX(), getY(), getZ(), 4, 0.15, 0.15, 0.15, 0.05);
+			}
 		} else if (target != null && !isInGround()) {
 			setDeltaMovement(target.getBoundingBox().getCenter().subtract(position()).normalize().scale(SEEK_SPEED));
 		}
@@ -280,8 +289,10 @@ public class ThrownHammer extends AbstractArrow {
 
 	/** Lets it fly to its owner from there. Returns whether that works. */
 	boolean comeFrom(ServerPlayer owner, Vec3 start) {
+		Vec3 way = owner.getEyePosition().subtract(start);
+		this.pace = Mth.clamp(way.length() / FULL_PACE, 0.2, 1.0);
 		setPos(start);
-		setDeltaMovement(owner.getEyePosition().subtract(start).normalize().scale(RETURN_SPEED));
+		setDeltaMovement(way.normalize().scale(RETURN_SPEED * this.pace));
 		goBack();
 
 		if (!owner.level().addFreshEntity(this)) {
@@ -398,7 +409,12 @@ public class ThrownHammer extends AbstractArrow {
 
 		// Someone who died gets it later. Someone who sees the end of the game is only gone for a while.
 		if (player.isDeadOrDying() && !player.level().getGameRules().get(GameRules.KEEP_INVENTORY)) {
-			ReturningHammers.keep(player, hammer, this.slot);
+			if (ReturningHammers.canKeep(player)) {
+				ReturningHammers.keep(player, hammer, this.slot);
+			} else {
+				drop(player.level(), player.position(), hammer);
+			}
+
 			return;
 		}
 

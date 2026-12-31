@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import qualityoflife.lightning.GroundSlam;
 import qualityoflife.lightning.HammerBolt;
+import qualityoflife.lightning.HammerLeap;
 import qualityoflife.lightning.SlammingPlayer;
 import qualityoflife.metallurgy.SeabedWalker;
 
@@ -28,6 +29,13 @@ abstract class ServerPlayerMixin implements SlammingPlayer {
 		this.qualityOfLife$slamTicks = GroundSlam.WINDUP;
 	}
 
+	@Override
+	public boolean qualityOfLife$stopSlam() {
+		boolean lifted = this.qualityOfLife$slamTicks > 0;
+		this.qualityOfLife$slamTicks = 0;
+		return lifted;
+	}
+
 	@Inject(method = "tick", at = @At("HEAD"))
 	private void qualityOfLife$slam(CallbackInfo info) {
 		if (this.qualityOfLife$slamTicks > 0) {
@@ -39,6 +47,7 @@ abstract class ServerPlayerMixin implements SlammingPlayer {
 		}
 
 		HammerBolt.tick((ServerPlayer) (Object) this);
+		HammerLeap.tick((ServerPlayer) (Object) this);
 	}
 
 	// Two messages can arrive within one tick, and then only the last would count.

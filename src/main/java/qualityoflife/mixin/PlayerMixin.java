@@ -1,5 +1,6 @@
 package qualityoflife.mixin;
 
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -15,6 +16,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import qualityoflife.lightning.ReturningHammers;
 import qualityoflife.metallurgy.Alloy;
 import qualityoflife.metallurgy.SeabedWalker;
 
@@ -39,6 +41,13 @@ abstract class PlayerMixin extends LivingEntity implements SeabedWalker {
 
 	@Shadow
 	protected abstract boolean canPlayerFitWithinBlocksAndEntitiesWhen(Pose pose);
+
+	@Inject(method = "dropEquipment", at = @At("TAIL"))
+	private void qualityOfLife$keepHammerInMenu(ServerLevel level, CallbackInfo info) {
+		if ((Object) this instanceof ServerPlayer player) {
+			ReturningHammers.emptyMenu(player);
+		}
+	}
 
 	@Inject(method = "updateSwimming", at = @At("HEAD"), cancellable = true)
 	private void qualityOfLife$runOnSeabed(CallbackInfo info) {

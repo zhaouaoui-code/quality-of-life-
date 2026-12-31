@@ -209,8 +209,8 @@ dries out.
 
 - It charges, and then shoots three wave balls one after the other.
 - It drops a **wave rod**, more with Looting. One makes 4 **wave balls**, or it goes into a Sea Stone.
-- A wave ball bursts at the first enemy it hits, or on the ground. Whoever it hits takes 6 damage, and then the ball explodes
-  into a big plume of water that flies up to 8 blocks in every direction, in the air and under water: 6 damage (3 hearts) for everyone else it reaches, **you too** if you are
+- A wave ball bursts at the first enemy it hits, or on the ground. Whoever it hits takes 6 damage, and then the ball bursts
+  into jets and drops of water that fly up to 8 blocks in every direction, in the air and under water: 6 damage (3 hearts) for everyone else it reaches, **you too** if you are
   that close. Walls keep it out, it pushes nobody, and no water stays behind. The ball is just as fast under water as in the air, and does not sink there. It flies
   straight and follows nobody, and it glows, so you can see it coming in dark water.
 - The balls that a wave shoots burst at the first one they hit as well, but only splash 2.5 blocks far, for 3 damage.
@@ -298,13 +298,15 @@ that is enchanted with **Loyalty**, at any level.
   it at. It leaves villagers, pets and mobs with a name or a lead alone, unless they attack you or you throw it right at them.
   Each throw makes you a little hungry, as much as sprinting for 10 blocks: four throws cost half a drumstick.
 - **You can't lose it.** If you die it doesn't drop. Two seconds after you respawn, wherever that is, it comes flying from the direction where you died and lands in your inventory again,
-  with its charge. If you leave or change the dimension it is back in your inventory, and if there is no room it falls at your feet.
+  with its charge. Only in hardcore it drops like everything else. If you leave or change the dimension it is back in your inventory, and if there is no room it falls at your feet.
 - **Sneak and right-click puts it down**, and right-click picks it up again. Neither explosions nor the ender dragon destroy it, and as an item it withstands fire and lightning.
-- **Charge:** a strike of lightning gives it 3 charges, which is all it can hold. Each is good for one ground slam or one lightning bolt. It takes that where it stands, from a lightning rod right beside or
+- **Charge:** a strike of lightning gives it 3 charges, which is all it can hold. Each is good for one ground slam, one leap or one lightning bolt. It takes that where it stands, from a lightning rod right beside or
   above it, a copper wire, or a charged tesla coil that it touches or is wired to. In your hand, look at a charged tesla coil and press T, or right-click it, and the charge moves into the hammer.
   A battery only works through a tesla coil: battery → coil → hammer. An enchanted hammer can't be charged.
 - **Tap T to slam the ground** with a charged hammer in your hand: you lift it over your head and smash it down, for 10 damage (5 hearts) to everyone within 5 blocks, and it throws
   everyone back. It does not go through walls and spares you, your pets, your mount and your team. It needs a pause of 1.5 seconds and ground within 3 blocks below you.
+- **Tap T twice, quickly, to leap** 12 blocks up into the air: you point the hammer at the sky, and it pulls you up. The way back down to where you began does not hurt, but everything below that does.
+  You keep running in the same direction, and it works in the air, too, for example out of a fall. There has to be room above your head. After a second you can go on, for example slam the ground when you land.
 - **Hold T to charge a lightning bolt**, for 2 seconds, and let go to shoot it, like a bow. A bar below the crosshair shows when it is ready. If you let go too early, nothing happens and the charge stays,
   but within less than half a second it is a tap, and slams the ground.
   The bolt goes straight to where you look, at once and as far as an arrow can fly (120 blocks), and hits the first one there for 100 damage that armor doesn't reduce.

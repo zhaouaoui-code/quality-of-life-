@@ -9,11 +9,13 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import qualityoflife.client.lightning.BoltPose;
+import qualityoflife.client.lightning.LeapPose;
 
 @Mixin(AvatarRenderer.class)
 abstract class AvatarRendererMixin {
 	@Inject(method = "extractRenderState(Lnet/minecraft/world/entity/Avatar;Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;F)V", at = @At("TAIL"))
 	private void qualityOfLife$gatherLightning(Avatar avatar, AvatarRenderState state, float partialTick, CallbackInfo info) {
 		BoltPose.extract(avatar, state, partialTick);
+		LeapPose.extract(avatar, state, partialTick);
 	}
 }

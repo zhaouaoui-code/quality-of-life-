@@ -203,8 +203,16 @@ public class HammerBolt extends Entity {
 	}
 
 	/** Where the hand is, seen from the middle of the player. */
-	private static Vec3 side(ServerPlayer player, InteractionHand hand) {
+	static Vec3 side(ServerPlayer player, InteractionHand hand) {
 		return Vec3.directionFromRotation(0.0F, player.getYRot() + (hand.asArm(player.getMainArm()) == HumanoidArm.RIGHT ? 90.0F : -90.0F));
+	}
+
+	/** Lightning from here to there that only can be seen. */
+	static void show(ServerLevel level, Vec3 from, Vec3 to) {
+		HammerBolt bolt = new HammerBolt(Lightning.HAMMER_BOLT, level);
+		bolt.entityData.set(WAY, to.subtract(from).toVector3f());
+		bolt.snapTo(from);
+		level.addFreshEntity(bolt);
 	}
 
 	private static void shoot(ServerPlayer player, InteractionHand hand) {

@@ -14,6 +14,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import qualityoflife.client.lightning.BoltPose;
+import qualityoflife.client.lightning.LeapPose;
 import qualityoflife.client.lightning.SmashPose;
 
 @Mixin(FirstPersonHandsAndItemsRenderer.class)
@@ -22,6 +23,11 @@ abstract class FirstPersonHandsAndItemsRendererMixin {
 			target = "Lnet/minecraft/client/renderer/FirstPersonHandsAndItemsRenderer;swingArm(FLcom/mojang/blaze3d/vertex/PoseStack;ILnet/minecraft/world/entity/HumanoidArm;)V"))
 	private void qualityOfLife$smash(FirstPersonHandsAndItemsRenderer renderer, float progress, PoseStack pose, int side, HumanoidArm arm, Operation<Void> swingArm,
 			@Local(argsOnly = true) PlayerRenderState player) {
+		// Someone who is pulled up may just have lifted the hammer for something else.
+		if (player.avatarRenderState != null && LeapPose.holds(player.avatarRenderState, arm)) {
+			return;
+		}
+
 		if (player.avatarRenderState == null || !SmashPose.hold(player.avatarRenderState, arm, pose) && !BoltPose.hold(player.avatarRenderState, arm, pose)) {
 			swingArm.call(renderer, progress, pose, side, arm);
 		}
@@ -31,6 +37,7 @@ abstract class FirstPersonHandsAndItemsRendererMixin {
 	private void qualityOfLife$raise(CallbackInfo info, @Local(argsOnly = true) InteractionHand hand, @Local(argsOnly = true) PoseStack pose) {
 		pose.pushPose();
 		BoltPose.raise(hand, pose);
+		LeapPose.raise(hand, pose);
 	}
 
 	@Inject(method = "submitArmWithItem", at = @At("RETURN"))

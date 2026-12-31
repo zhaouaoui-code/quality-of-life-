@@ -3,6 +3,8 @@ package qualityoflife.elemental;
 import java.util.HashSet;
 import java.util.Set;
 
+import java.util.List;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleOptions;
@@ -38,26 +40,32 @@ public class WaveSplash extends Entity {
 	/** How big it is. */
 	public enum Size {
 		/** Of a ball that someone has thrown. It gets everywhere, and so to them as well. */
-		LARGE(8.0F, 6.0F, 12, 400, 150),
+		LARGE(8.0F, 6.0F, 12, 170, 9, 50, 110),
 		/** Of a ball that a wave has shot. */
-		SMALL(2.5F, 3.0F, 6, 90, 30);
+		SMALL(2.5F, 3.0F, 6, 45, 6, 15, 25);
 
 		/** How far it gets, in blocks. */
 		public final float radius;
 		public final float damage;
 		/** After how many ticks it is that far. */
 		final int ticks;
-		/** How many drops fly around. */
+		/** How many drops burst out of the middle. */
 		final int drops;
-		/** How many more shoot up in the middle. */
+		/** How many jets of water shoot out between them. */
+		final int jets;
+		/** How many drops shoot up in the middle. */
 		final int fountain;
+		/** How many tiny drops fly as far as it hurts. */
+		final int mist;
 
-		Size(float radius, float damage, int ticks, int drops, int fountain) {
+		Size(float radius, float damage, int ticks, int drops, int jets, int fountain, int mist) {
 			this.radius = radius;
 			this.damage = damage;
 			this.ticks = ticks;
 			this.drops = drops;
+			this.jets = jets;
 			this.fountain = fountain;
+			this.mist = mist;
 		}
 	}
 
@@ -190,21 +198,17 @@ public class WaveSplash extends Entity {
 			return;
 		}
 
-		float front = front();
-		int drops = Mth.ceil(8.0F * front);
+		List<WaterPlume.Drop> drops = plume().drops();
 
-		for (int i = 0; i < drops; i++) {
-			// The same number everywhere on the sphere.
-			double up = 2.0 * this.random.nextDouble() - 1.0;
-			double turn = 2.0 * Math.PI * this.random.nextDouble();
-			double flat = Math.sqrt(1.0 - up * up);
-			Vec3 way = new Vec3(flat * Math.cos(turn), up, flat * Math.sin(turn));
-			Vec3 drop = position().add(way.scale(front * (1.0 - 0.3 * this.random.nextDouble())));
-			BlockPos pos = BlockPos.containing(drop);
+		for (int i = 0; i < drops.size() / 10; i++) {
+			// Beside one of the big drops, or some of them would be behind walls.
+			WaterPlume.Drop drop = drops.get(this.random.nextInt(drops.size()));
 
-			if (level().getBlockState(pos).getCollisionShape(level(), pos).isEmpty()) {
-				ParticleOptions kind = isWater(pos) ? ParticleTypes.BUBBLE : ParticleTypes.FALLING_WATER;
-				level().addParticle(kind, drop.x, drop.y, drop.z, 0.3 * way.x, 0.3 * way.y, 0.3 * way.z);
+			if (plume().isVisible(drop, this.tickCount)) {
+				Vec3 spot = position().add(plume().position(drop, this.tickCount));
+				Vec3 motion = plume().motion(drop, this.tickCount).scale(0.3);
+				ParticleOptions kind = isWater(BlockPos.containing(spot)) ? ParticleTypes.BUBBLE : ParticleTypes.FALLING_WATER;
+				level().addParticle(kind, spot.x, spot.y, spot.z, motion.x, motion.y, motion.z);
 			}
 		}
 	}

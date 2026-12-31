@@ -8,13 +8,14 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import qualityoflife.client.lightning.BoltPose;
+import qualityoflife.client.lightning.LeapPose;
 import qualityoflife.client.lightning.SmashPose;
 
 @Mixin(HumanoidModel.class)
 abstract class HumanoidModelMixin {
 	@Inject(method = "setupAttackAnimation", at = @At("HEAD"), cancellable = true)
 	private void qualityOfLife$smash(HumanoidRenderState state, CallbackInfo info) {
-		if (SmashPose.apply((HumanoidModel<?>) (Object) this, state) || BoltPose.apply((HumanoidModel<?>) (Object) this, state)) {
+		if (LeapPose.apply((HumanoidModel<?>) (Object) this, state) || SmashPose.apply((HumanoidModel<?>) (Object) this, state) || BoltPose.apply((HumanoidModel<?>) (Object) this, state)) {
 			info.cancel();
 		}
 	}

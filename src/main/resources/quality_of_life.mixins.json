@@ -35,7 +35,8 @@
 		"client.HumanoidModelMixin",
 		"client.ItemInHandLayerMixin",
 		"client.KeyboardInputMixin",
-		"client.LocalPlayerMixin"
+		"client.LocalPlayerMixin",
+		"client.RecipeDisplayEntryMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

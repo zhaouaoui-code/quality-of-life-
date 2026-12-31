@@ -24,7 +24,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Hits as hard as a trident, and comes back when it is thrown. Put down where lightning reaches it, it gets charged,
- * and then it can slam the ground or shoot a bolt of lightning. Both cost the same.
+ * and then it can slam the ground, shoot a bolt of lightning, or pull its owner up into the air. All of that costs the same.
  */
 public class ThorsHammerItem extends BlockItem {
 	/** How many ground slams each strike of lightning gives it. */

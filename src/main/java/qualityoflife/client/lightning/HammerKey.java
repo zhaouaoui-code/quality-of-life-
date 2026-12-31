@@ -15,15 +15,17 @@ import org.jspecify.annotations.Nullable;
 
 import qualityoflife.lightning.BoltRequest;
 import qualityoflife.lightning.CoilRequest;
+import qualityoflife.lightning.GroundSlam;
 import qualityoflife.lightning.HammerBolt;
+import qualityoflife.lightning.LeapRequest;
 import qualityoflife.lightning.ShockEffect;
 import qualityoflife.lightning.SlamRequest;
 import qualityoflife.lightning.TeslaCoilBlock;
 import qualityoflife.lightning.ThorsHammerItem;
 
 /**
- * The key for everything that a charged hammer can do. A tap slams the ground. Held down it gathers lightning for a bolt,
- * and let go it shoots, like a bow. With an empty hammer it takes the charge of the tesla coil that the player looks at. It is
+ * The key for everything that a charged hammer can do. A tap slams the ground, and a second tap right after it turns that into a
+ * leap into the air. Held down it gathers lightning for a bolt, and let go it shoots, like a bow. With an empty hammer it takes the charge of the tesla coil that the player looks at. It is
  * the same key as the one for the chat, which only opens if none of this is possible.
  */
 public final class HammerKey {
@@ -31,6 +33,9 @@ public final class HammerKey {
 
 	/** Whoever holds it down for this many ticks wants a bolt, and no ground slam. Together with the time that the hammer needs, that is two seconds. */
 	public static final int HOLD_TICKS = 8;
+
+	/** Whoever presses it again within this many ticks after a tap wants to leap. By then the hammer is only on its way up. */
+	private static final int SECOND_TAP = GroundSlam.WINDUP - 2;
 
 	/** Right after the last charge was used the chat would be in the way of someone who pressed the key once more. In ticks. */
 	private static final int PAUSE = 35;
@@ -55,6 +60,10 @@ public final class HammerKey {
 	private static boolean begun;
 	/** For how many ticks the server has not answered. */
 	private static int waiting;
+	/** For how many more ticks another tap is the second one. */
+	private static int secondTap;
+	/** Whether the server is asked for a leap at the end of this tick. */
+	private static boolean leaps;
 	/** How much longer the chat stays closed. */
 	private static int pause;
 	/** The tesla coil whose charge the hammer gets at the end of this tick, or null. */
@@ -73,7 +82,7 @@ public final class HammerKey {
 	}
 
 	private static void press(Minecraft client) {
-		boolean pressed = drain(KEY);
+		int clicks = drain(KEY);
 		LocalPlayer player = client.player;
 
 		if (player != null && HammerBolt.isAboutToShoot(player)) {
@@ -82,7 +91,7 @@ public final class HammerKey {
 			pause--;
 		}
 
-		if (!pressed || player == null || player.isSpectator()) {
+		if (clicks == 0 || player == null || player.isSpectator()) {
 			return;
 		}
 
@@ -91,6 +100,15 @@ public final class HammerKey {
 			switchSlot(client, player);
 			use = findUse(client, player);
 			held = 0;
+
+			// On a slow computer both taps can come within the same tick.
+			if (use == Use.PRESSED && (secondTap > 0 || clicks > 1 && !KEY.isDown() && !ThorsHammerItem.rests(player)) && ClientPlayNetworking.canSend(LeapRequest.TYPE)) {
+				use = Use.DONE;
+				leaps = true;
+				pause = PAUSE;
+			}
+
+			secondTap = 0;
 		}
 
 		if (use != Use.NONE && isChatKey(client)) {
@@ -106,7 +124,7 @@ public final class HammerKey {
 		}
 
 		for (int slot = 0; slot < client.options.keyHotbarSlots.length; slot++) {
-			if (drain(client.options.keyHotbarSlots[slot])) {
+			if (drain(client.options.keyHotbarSlots[slot]) > 0) {
 				player.getInventory().setSelectedSlot(slot);
 			}
 		}
@@ -143,6 +161,8 @@ public final class HammerKey {
 		if (player == null) {
 			use = Use.NONE;
 			pause = 0;
+			secondTap = 0;
+			leaps = false;
 			coil = null;
 			BoltAim.forget();
 			return;
@@ -152,6 +172,13 @@ public final class HammerKey {
 		if (coil != null) {
 			ClientPlayNetworking.send(new CoilRequest(coil));
 			coil = null;
+		}
+
+		if (leaps) {
+			ClientPlayNetworking.send(new LeapRequest());
+			leaps = false;
+		} else if (secondTap > 0) {
+			secondTap--;
 		}
 
 		boolean charging = player.hasAttached(HammerBolt.CHARGING);
@@ -194,6 +221,7 @@ public final class HammerKey {
 				&& !ThorsHammerItem.rests(player) && ClientPlayNetworking.canSend(SlamRequest.TYPE)) {
 			ClientPlayNetworking.send(new SlamRequest());
 			pause = PAUSE;
+			secondTap = SECOND_TAP;
 		}
 	}
 
@@ -226,14 +254,14 @@ public final class HammerKey {
 				&& client.level.getBlockState(hit.getBlockPos()).getBlock() instanceof TeslaCoilBlock ? hit.getBlockPos() : null;
 	}
 
-	/** Forgets all clicks of a key. Returns whether there were any. */
-	private static boolean drain(KeyMapping key) {
-		boolean clicked = false;
+	/** Forgets all clicks of a key. Returns how many there were. */
+	private static int drain(KeyMapping key) {
+		int clicks = 0;
 
 		while (key.consumeClick()) {
-			clicked = true;
+			clicks++;
 		}
 
-		return clicked;
+		return clicks;
 	}
 }

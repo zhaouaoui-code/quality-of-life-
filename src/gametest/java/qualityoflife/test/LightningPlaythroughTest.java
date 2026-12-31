@@ -45,6 +45,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.StackedItemContents;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.entity.LightningBolt;
@@ -65,6 +66,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.item.crafting.display.SlotDisplay;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
@@ -222,6 +224,8 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		step("holding the key too soon", this::holdTooSoon);
 		step("a bolt seen from the side", this::filmBoltFromTheSide);
 		step("letting go too early", this::letGoTooEarly);
+		step("leaping with the hammer", this::leapWithHammer);
+		step("leaping from a horse", this::leapFromHorse);
 		step("dying with the hammer", this::dieWithHammer);
 		step("leaving while the hammer is in the air", this::leaveWithoutHammer);
 	}
@@ -343,6 +347,27 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 
 	private void craftHammer() {
 		arena();
+		// The client has to find out by itself what can be crafted.
+		for (boolean loyal : new boolean[] {false, true}) {
+			ItemStack trident = loyal ? loyalTrident() : new ItemStack(Items.TRIDENT);
+			server(level -> {
+				player().getInventory().clearContent();
+
+				for (ItemStack stack : List.of(new ItemStack(Items.IRON_BLOCK, 2), new ItemStack(Items.NETHERITE_INGOT), new ItemStack(Items.WIND_CHARGE, 2), new ItemStack(Items.BREEZE_ROD), trident)) {
+					player().getInventory().add(stack.copy());
+				}
+			});
+			context.waitTicks(5);
+			List<Boolean> craftable = context.computeOnClient(client -> {
+				StackedItemContents contents = new StackedItemContents();
+				client.player.getInventory().fillStackedContents(contents);
+				return client.player.getRecipeBook().getCollections().stream().flatMap(collection -> collection.getRecipes().stream())
+						.filter(entry -> entry.display().result() instanceof SlotDisplay.ItemStackSlotDisplay result && result.stack().item().value() == Lightning.THORS_HAMMER.asItem())
+						.map(entry -> entry.canCraft(contents)).toList();
+			});
+			check(craftable.equals(List.of(loyal)), (loyal ? "With" : "Without") + " loyalty the recipe book says " + craftable);
+		}
+
 		craft(Lightning.THORS_HAMMER, 1, List.of(new ItemStack(Items.IRON_BLOCK, 2), new ItemStack(Items.NETHERITE_INGOT), new ItemStack(Items.WIND_CHARGE, 2),
 				new ItemStack(Items.BREEZE_ROD), loyalTrident()), () -> {
 			lay(Items.IRON_BLOCK, 1, 3);
@@ -1863,6 +1888,77 @@ public class LightningPlaythroughTest implements FabricClientGameTest {
 		context.getInput().releaseKey(InputConstants.KEY_T);
 		context.waitTicks(GroundSlam.WINDUP + 5);
 		check(slams() == 2 && !isChatOpen() && !onServer(level -> player().hasAttached(HammerBolt.CHARGING)), "Closing the inventory did something, it has " + slams() + " charges");
+	}
+
+	private void tapTwice() {
+		context.getInput().pressKey(InputConstants.KEY_T);
+		context.waitTicks(1);
+		context.getInput().pressKey(InputConstants.KEY_T);
+	}
+
+	/** From the side, from behind, and through the eyes of the player. */
+	private void leapWithHammer() {
+		for (String view : List.of("from-the-side", "from-behind", "through-your-eyes")) {
+			arena();
+			spawnHusks(new Vec3(3.0, FLOOR, 1.0));
+			int stand = onServer(level -> {
+				ArmorStand camera = spawn(level, EntityTypes.ARMOR_STAND, new Vec3(-12.0, FLOOR + 5.5, 0.5), -90.0F);
+				camera.setNoGravity(true);
+				camera.setInvisible(true);
+				return camera.getId();
+			});
+			stand(new BlockPos(0, FLOOR, 0));
+			hold(hammer(3));
+			context.getInput().lookAt(0.0F, view.equals("through-your-eyes") ? 5.0F : 0.0F);
+			setCamera(view.equals("from-behind") ? CameraType.THIRD_PERSON_BACK : CameraType.FIRST_PERSON);
+
+			if (view.equals("from-the-side")) {
+				context.runOnClient(client -> client.setCameraEntity(client.level.getEntity(stand)));
+			}
+
+			context.waitTicks(10);
+			tapTwice();
+			double[] top = {0.0};
+			boolean[] landed = {false};
+			film("hammer-leap-" + view, 50, 2, level -> {
+				top[0] = Math.max(top[0], player().getY() - FLOOR);
+				landed[0] |= top[0] > 5.0 && player().onGround();
+				return landed[0];
+			});
+			context.runOnClient(client -> client.setCameraEntity(client.player));
+			System.out.println("PLAYTHROUGH measured: the hammer pulled the player " + top[0] + " blocks up");
+			check(top[0] > 11.0 && top[0] < 13.5, "It pulled the player " + top[0] + " blocks up");
+			check(landed[0] && onServer(level -> player().getHealth() == player().getMaxHealth()), "The way down cost " + onServer(level -> player().getMaxHealth() - player().getHealth()));
+			check(slams() == 2 && hurtHusks() == 0 && !isChatOpen(), "It has " + slams() + " charges, and hurt " + hurtHusks() + " husks");
+			// Right after the landing the hammer can slam the ground, and a slow second tap is one for itself.
+			context.getInput().pressKey(InputConstants.KEY_T);
+			context.waitTicks(GroundSlam.WINDUP + 5);
+			check(slams() == 1 && hurtHusks() == 1 && onServer(level -> player().getY()) < FLOOR + 1.0, "One tap should slam the ground, but there are " + slams() + " charges");
+			setCamera(CameraType.FIRST_PERSON);
+		}
+	}
+
+	private void leapFromHorse() {
+		arena();
+		stand(new BlockPos(0, FLOOR, 0));
+		hold(hammer(1));
+		server(level -> {
+			Horse horse = spawn(level, EntityTypes.HORSE, new Vec3(0.5, FLOOR, 0.5), 0.0F);
+			horse.setTamed(true);
+			horse.setItemSlot(EquipmentSlot.SADDLE, new ItemStack(Items.SADDLE));
+			check(player().startRiding(horse), "The player did not get onto the horse");
+		});
+		context.waitTicks(10);
+		tapTwice();
+		double top = 0.0;
+
+		for (int i = 0; i < 50; i++) {
+			context.waitTick();
+			top = Math.max(top, onServer(level -> player().getY() - FLOOR));
+		}
+
+		System.out.println("PLAYTHROUGH measured: the hammer pulled the player " + top + " blocks up from a horse");
+		check(top > 9.0 && slams() == 0 && onServer(level -> !player().isPassenger() && player().getHealth() == player().getMaxHealth()), "From a horse it is " + top + " blocks, with " + slams() + " charges left");
 	}
 
 	/** Once with the hammer in the hand, and once while it is in the air. Everything else stays where they died. */

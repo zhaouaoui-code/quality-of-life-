@@ -17,9 +17,9 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.CraftingContainer;
-import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -33,10 +33,12 @@ public final class ReturningHammers {
 	/** How long the owner has to be back before they come, in ticks. */
 	public static final int PAUSE = 40;
 	/** How far away they appear, in blocks. */
-	private static final double FARTHEST = 28.0;
+	private static final double FARTHEST = 20.0;
 	private static final double CLOSEST = 8.0;
-	/** How much higher than the owner they appear, for each block that they are away. */
-	private static final double CLIMB = 0.25;
+	/** How much higher than the owner they may appear, for each block that they are away. */
+	private static final double[] CLIMBS = {0.25, 0.1, 0.0};
+	/** How far beside the right direction they may appear, in degrees. */
+	private static final float[] ASIDE = {0.0F, 25.0F, -25.0F, 50.0F, -50.0F};
 	/** How far apart several of them fly, in degrees. */
 	private static final float SPREAD = 12.0F;
 
@@ -62,6 +64,10 @@ public final class ReturningHammers {
 
 	/** Takes all hammers away from someone who is about to drop everything. */
 	public static void keepAll(ServerPlayer player) {
+		if (!canKeep(player)) {
+			return;
+		}
+
 		Inventory inventory = player.getInventory();
 
 		for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
@@ -72,24 +78,28 @@ public final class ReturningHammers {
 				keep(player, stack, slot);
 			}
 		}
+	}
 
-		// Or at the mouse pointer, or in a crafting table.
+	/**
+	 * Called when someone who died has dropped what they had. They may have been in the middle of repairing a hammer, and what lies in
+	 * an anvil or at the mouse pointer only drops when the game closes the menu a moment later.
+	 */
+	public static void emptyMenu(ServerPlayer player) {
 		AbstractContainerMenu menu = player.containerMenu;
-		ItemStack carried = menu.getCarried();
 
-		if (isHammer(carried)) {
-			menu.setCarried(ItemStack.EMPTY);
-			keep(player, carried, inventory.getSelectedSlot());
-		}
+		if (isHammer(menu.getCarried()) || menu.slots.stream().anyMatch(slot -> !(slot.container instanceof Inventory) && isHammer(slot.getItem()))) {
+			// Everything goes back into the inventory, unless it lies in a chest.
+			player.doCloseContainer();
 
-		for (Slot slot : menu.slots) {
-			ItemStack stack = slot.getItem();
-
-			if (slot.container instanceof CraftingContainer && isHammer(stack)) {
-				slot.set(ItemStack.EMPTY);
-				keep(player, stack, inventory.getSelectedSlot());
+			if (!player.level().getGameRules().get(GameRules.KEEP_INVENTORY)) {
+				player.getInventory().dropAll();
 			}
 		}
+	}
+
+	/** Whether a hammer of someone who died stays with them. In hardcore they never come back, and their friends would never see it again. */
+	static boolean canKeep(ServerPlayer player) {
+		return !player.level().getServer().isHardcore();
 	}
 
 	private static boolean isHammer(ItemStack stack) {
@@ -138,19 +148,36 @@ public final class ReturningHammers {
 	}
 
 	private static void send(ServerPlayer player, Kept kept, float way, double distance) {
+		ThrownHammer hammer = new ThrownHammer(player.level(), player, kept.hammer(), ThrownHammer.validSlot(kept.slot()));
+
+		if (!hammer.comeFrom(player, findStart(player, way, distance))) {
+			hammer.giveTo(player);
+		}
+	}
+
+	/** As far away as they can see in that direction, or a little beside it: most beds are in a room, and behind a wall nobody would notice it. */
+	private static Vec3 findStart(ServerPlayer player, float way, double distance) {
 		ServerLevel level = player.level();
-		ThrownHammer hammer = new ThrownHammer(level, player, kept.hammer(), ThrownHammer.validSlot(kept.slot()));
+		Vec3 eye = player.getEyePosition();
+		Vec3 best = null;
+		double most = 0.0;
 
-		// Where nothing moves the hammer would not either.
-		for (double from = distance; from >= CLOSEST / 2.0; from -= CLOSEST / 2.0) {
-			Vec3 start = player.getEyePosition().add(Vec3.directionFromRotation(0.0F, way).scale(from)).add(0.0, from * CLIMB, 0.0);
+		for (float aside : ASIDE) {
+			for (double climb : CLIMBS) {
+				Vec3 direction = Vec3.directionFromRotation(0.0F, way + aside).add(0.0, climb, 0.0).normalize();
+				Vec3 end = level.clip(new ClipContext(eye, eye.add(direction.scale(distance)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player)).getLocation();
+				double seen = eye.distanceTo(end);
+				// Better a little less far than from the wrong side.
+				double worth = seen * (1.0 - Math.abs(aside) / 120.0);
 
-			if (level.isPositionEntityTicking(BlockPos.containing(start)) && hammer.comeFrom(player, start)) {
-				return;
+				if (worth > most && level.isPositionEntityTicking(BlockPos.containing(end))) {
+					most = worth;
+					best = eye.add(direction.scale(Math.max(seen - 0.4, 0.5)));
+				}
 			}
 		}
 
-		hammer.giveTo(player);
+		return best == null ? eye : best;
 	}
 
 	/** In which direction they died, in degrees, or right ahead if that is in another world or just here. */
