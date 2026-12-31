@@ -56,11 +56,12 @@ public final class Lightning {
 			.mapColor(MapColor.COLOR_ORANGE).strength(0.5F).sound(SoundType.COPPER).noOcclusion());
 	/** What can't destroy a hammer that lies on the ground. */
 	private static final TagKey<DamageType> HAMMER_RESISTS = TagKey.create(Registries.DAMAGE_TYPE, QualityOfLife.id("thors_hammer_resists"));
+	private static final TagKey<Item> REPAIRS_HAMMER = TagKey.create(Registries.ITEM, QualityOfLife.id("repairs_thors_hammer"));
 	/** Explosions can't move it, and it drops by itself. */
 	public static final Block THORS_HAMMER = registerBlock("thors_hammer", ThorsHammerBlock::new, BlockBehaviour.Properties.of()
 			.mapColor(MapColor.METAL).strength(3.0F, 1200.0F).sound(SoundType.HEAVY_CORE).noOcclusion().noLootTable()
 			.lightLevel(state -> state.getValue(ThorsHammerBlock.LIT) ? 10 : 0), ThorsHammerItem::new, new Item.Properties()
-			.durability(HAMMER_USES).repairable(Items.IRON_BLOCK).rarity(Rarity.EPIC)
+			.durability(HAMMER_USES).repairable(REPAIRS_HAMMER).rarity(Rarity.EPIC)
 			.delayedComponent(DataComponents.DAMAGE_RESISTANT, registries -> new DamageResistant(
 					registries.get(HAMMER_RESISTS).orElseGet(() -> registries.getOrThrow(DamageTypeTags.IS_FIRE))))
 			.attributes(TridentItem.createAttributes()).component(DataComponents.TOOL, TridentItem.createToolProperties())

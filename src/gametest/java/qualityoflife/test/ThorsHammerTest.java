@@ -919,7 +919,31 @@ public class ThorsHammerTest {
 		ServerPlayer player = player(helper, THROWER, hammer);
 		throwAt(player, helper.absoluteVec(new Vec3(5.5, 1.0, 5.5)), InteractionHand.MAIN_HAND);
 		helper.assertTrue(inTheAir(helper).isEmpty() && isHammer(player.getMainHandItem()), "It was thrown");
-		helper.assertTrue(hammer.isValidRepairItem(new ItemStack(Items.IRON_BLOCK)), "A block of iron should repair it");
+		helper.succeed();
+	}
+
+	@GameTest
+	public void isRepairedInAnAnvil(GameTestHelper helper) {
+		ServerPlayer player = player(helper, THROWER, ItemStack.EMPTY);
+		player.setExperienceLevels(30);
+		AnvilMenu anvil = new AnvilMenu(1, player.getInventory(), ContainerLevelAccess.create(helper.getLevel(), helper.absolutePos(BlockPos.ZERO)));
+
+		for (Item item : List.of(Items.POPPED_CHORUS_FRUIT, Items.IRON_BLOCK)) {
+			ItemStack worn = hammer(2);
+			worn.setDamageValue(900);
+			anvil.getSlot(AnvilMenu.INPUT_SLOT).set(worn);
+			anvil.getSlot(AnvilMenu.ADDITIONAL_SLOT).set(new ItemStack(item, 2));
+			ItemStack repaired = anvil.getSlot(AnvilMenu.RESULT_SLOT).getItem();
+			helper.assertTrue(isHammer(repaired) && repaired.getDamageValue() == 900 - 2 * worn.getMaxDamage() / 4, "Two of " + item + " make it " + repaired + " with a damage of " + repaired.getDamageValue());
+			helper.assertTrue(worn.get(Lightning.CHARGE).equals(repaired.get(Lightning.CHARGE)), "It lost its charges");
+			helper.assertTrue(anvil.getCost() == 2, "It costs " + anvil.getCost() + " levels");
+		}
+
+		for (Item item : List.of(Items.CHORUS_FRUIT, Items.IRON_INGOT)) {
+			anvil.getSlot(AnvilMenu.ADDITIONAL_SLOT).set(new ItemStack(item));
+			helper.assertTrue(anvil.getSlot(AnvilMenu.RESULT_SLOT).getItem().isEmpty(), item + " repairs it");
+		}
+
 		helper.succeed();
 	}
 
