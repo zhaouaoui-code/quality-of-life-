@@ -8,6 +8,7 @@ import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.QuartPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -46,6 +47,12 @@ public class PanItem extends BlockItem {
 	private static final int USE_TICKS = 72000;
 	private static final int DESERT_ODDS = 8;
 	private static final int MESA_ODDS = 4;
+	/** How far a river can be from the desert or mesa that its gold comes from. */
+	private static final int RIVER_REACH = 32;
+	private static final int RIVER_STEP = 8;
+	private static final int RIVER_DIRECTIONS = 16;
+	/** Caves below a mesa can be biomes of their own, so this far above is looked at too. */
+	private static final int[] RIVER_HEIGHTS = {0, 64};
 
 	/** What everyone is sifting. In singleplayer you are two players with the same number, one of the client and one of the server, so this must not use equals. */
 	private static final Map<Player, Sifting> SIFTING = new MapMaker().weakKeys().makeMap();
@@ -121,7 +128,7 @@ public class PanItem extends BlockItem {
 
 			// Mods that protect land can refuse it.
 			if (PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(level, player, pos, state, null)) {
-				int nuggets = findGold(level.getBiome(pos), level.getRandom());
+				int nuggets = findGold(goldOdds(level, pos), level.getRandom());
 				serverLevel.destroyBlock(pos, false, player);
 
 				if (nuggets > 0) {
@@ -138,22 +145,56 @@ public class PanItem extends BlockItem {
 
 	private static boolean canSift(Level level, Player player, BlockPos pos) {
 		BlockState state = level.getBlockState(pos);
-		return (state.is(Blocks.SAND) || state.is(Blocks.RED_SAND) || state.is(Blocks.GRAVEL)) && goldOdds(level.getBiome(pos)) > 0
-				&& player.mayBuild() && level.mayInteract(player, pos);
+		return (state.is(Blocks.SAND) || state.is(Blocks.RED_SAND) || state.is(Blocks.GRAVEL)) && player.mayBuild() && level.mayInteract(player, pos)
+				&& goldOdds(level, pos) > 0;
 	}
 
-	/** One in this many blocks has gold in it, or none if this is 0. */
+	/** One in this many blocks here has gold in it, or none if this is 0. A river has as much as the nearest desert or mesa. */
+	public static int goldOdds(Level level, BlockPos pos) {
+		Holder<Biome> biome = level.getBiome(pos);
+
+		if (!biome.is(BiomeTags.IS_RIVER)) {
+			return goldOdds(biome);
+		}
+
+		for (int distance = RIVER_STEP; distance <= RIVER_REACH; distance += RIVER_STEP) {
+			int odds = 0;
+
+			for (int i = 0; i < RIVER_DIRECTIONS; i++) {
+				double angle = i * Math.TAU / RIVER_DIRECTIONS;
+				int x = QuartPos.fromBlock(pos.getX() + (int) Math.round(distance * Math.cos(angle)));
+				int z = QuartPos.fromBlock(pos.getZ() + (int) Math.round(distance * Math.sin(angle)));
+
+				for (int height : RIVER_HEIGHTS) {
+					int near = goldOdds(level.getNoiseBiome(x, QuartPos.fromBlock(pos.getY() + height), z));
+
+					if (near == MESA_ODDS) {
+						return near;
+					}
+
+					odds = Math.max(odds, near);
+				}
+			}
+
+			if (odds > 0) {
+				return odds;
+			}
+		}
+
+		return 0;
+	}
+
 	private static int goldOdds(Holder<Biome> biome) {
 		return biome.is(BiomeTags.IS_BADLANDS) ? MESA_ODDS : biome.is(Biomes.DESERT) ? DESERT_ODDS : 0;
 	}
 
 	/** How many nuggets are in a block. */
-	public static int findGold(Holder<Biome> biome, RandomSource random) {
-		if (random.nextInt(goldOdds(biome)) != 0) {
+	public static int findGold(int odds, RandomSource random) {
+		if (random.nextInt(odds) != 0) {
 			return 0;
 		}
 
-		return biome.is(BiomeTags.IS_BADLANDS) ? 1 + random.nextInt(2) : 1;
+		return odds == MESA_ODDS ? 1 + random.nextInt(2) : 1;
 	}
 
 	/** Grains fly up where the pan scrapes over the block. */

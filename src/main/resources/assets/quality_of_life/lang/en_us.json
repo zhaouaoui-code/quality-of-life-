@@ -302,7 +302,7 @@
   "effect.quality_of_life.coffee_rush": "Coffee Rush",
   "block.quality_of_life.pan": "Pan",
   "block.quality_of_life.pan.dries": "Dries coffee berries in the sun",
-  "block.quality_of_life.pan.sifts": "Hold on sand or gravel in deserts and mesas to pan for gold",
+  "block.quality_of_life.pan.sifts": "Hold on sand or gravel in deserts, mesas and their rivers to pan for gold",
   "block.quality_of_life.pan.days": "Needs %s more days of sun for a light roast",
   "block.quality_of_life.pan.day": "Needs 1 more day of sun for a light roast",
   "block.quality_of_life.pan.soon": "Needs less than a day of sun for a light roast",

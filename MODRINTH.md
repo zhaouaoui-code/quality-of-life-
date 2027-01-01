@@ -82,7 +82,7 @@ A villager without a job who finds a French press becomes a **barista**. Barista
 Small **cafés** out of coffee wood stand in savannas that you newly explore. A barista sells coffee through the window there, and two chests have berries, beans and some everyday loot.
 `/teleport cafe` brings you to the nearest one.
 
-The pan also **finds gold**: hold right-click with it on sand or gravel in a desert or a mesa to sift the block away. Sometimes a gold nugget is left, and mesas have the most.
+The pan also **finds gold**: hold right-click with it on sand or gravel in a desert, a mesa or one of their rivers to sift the block away. Sometimes a gold nugget is left, and mesas have the most.
 
 The trees are made of **coffee wood**, a new light red-brown wood with everything that the other woods have: planks, stairs, slabs, fences, doors, trapdoors, shelves, signs, hanging signs, boats and more.
 Plant **coffee saplings** to grow your own.
@@ -256,7 +256,7 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 - New: coffee. Sprinting costs no hunger for 3, 6 or 9 minutes.
 - New: the barista, a villager who works at a French press, buys berries and beans, and sells coffee. With the mod Villagers and Buckets you can carry baristas in a bucket.
 - New: cafés in savannas, in newly generated land, each with a barista, a French press and 2 chests. `/teleport cafe` and `/tp cafe` bring you to the nearest one. You need cheats for that.
-- New: panning for gold. Hold right-click with the pan on sand, red sand or gravel in deserts and mesas.
+- New: panning for gold. Hold right-click with the pan on sand, red sand or gravel in deserts, mesas and their rivers.
 - New: goats can be tamed with coffee berries. They follow you and ram your enemies. Wild goats are the same as before.
 
 ## Changelog for 1.11.1
