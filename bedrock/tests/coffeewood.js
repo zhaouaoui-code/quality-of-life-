@@ -758,14 +758,10 @@ test("no quick signal is missed", async (t) => {
             kinds.forEach((_, k) => t.set(k * 6, 0, 0, i % 2 ? "minecraft:air" : "minecraft:redstone_block"));
             await t.wait(length);
         }
-        const trace = [];
-        for (let i = 0; i < 10; i++) {
-            trace.push(kinds.map((_, k) => `${t.block(k * 6, 0, 1).getRedstonePower()}${state(t.block(k * 6, 0, 1), "powered") ? "p" : "-"}${state(t.block(k * 6, 0, 1), "open") ? "o" : "-"}`).join(" "));
-            await t.wait(1);
-        }
+        await t.wait(10);
         kinds.forEach((kind, k) => {
             const theirs = t.block(k * 6, 0, -1).permutation.getState("open_bit"), ours = state(t.block(k * 6, 0, 1), "open");
-            if (theirs !== ours || theirs !== (round % 2 === 1)) wrong.push(`${kind} ${pulses} pulses of ${length}: ${ours} instead of ${theirs}: ${trace.join(", ")}`);
+            if (theirs !== ours || theirs !== (round % 2 === 1)) wrong.push(`${kind} ${pulses} pulses of ${length}: ${ours} instead of ${theirs}`);
         });
         kinds.forEach((_, k) => t.set(k * 6, 0, 0, "minecraft:air"));
         await t.wait(6);
