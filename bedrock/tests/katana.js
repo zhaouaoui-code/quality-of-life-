@@ -1040,6 +1040,8 @@ async function strikeAll(t, player, mobs, { step = 1, ticks = 9, wait = 13, befo
 }
 const wornBoth = (t, player) => [wearOf(t.held(player)), wearOf(other(player))];
 /** How much somebody has lost. */
+/** Some monsters come with armor. */
+const bare = (mob) => { for (const slot of ["head", "chest", "legs", "feet"]) mob.runCommand(`replaceitem entity @s slot.armor.${slot} 0 air`); };
 const lossOf = (mob) => round(healthOf(mob).effectiveMax - healthOf(mob).currentValue);
 
 test("one swing, two cuts and three cuts among 1, 2, 3, 6 and 30", async (t) => {
@@ -1113,7 +1115,6 @@ test("three clicks on three of them", async (t) => {
 test("how far they are pushed", async (t) => {
     const { player, cow } = await crowd(t), HUSK = `${M}husk`, far = {};
     cow.remove();
-    const bare = (mob) => { for (const slot of ["head", "chest", "legs", "feet"]) mob.runCommand(`replaceitem entity @s slot.armor.${slot} 0 air`); };
     const DOUBLE = [KATANA, KATANA], sharp = (level) => made(KATANA, { knockback: level });
     // How far and how high they fly: the one that is clicked on, and one beside
     for (const type of [HUSK, `${M}zombie`, `${M}spider`, "player"]) {
@@ -1445,7 +1446,7 @@ test("whom a click spares", async (t) => {
 test("the small sweep of a swing", async (t) => {
     const { player, cow } = await crowd(t), friend = t.player(4, 0, 3), husk = place(t, `${M}husk`, -1.3, 1.9), all = [[cow, 0, 2], [place(t, COW, 1.4, 1.8), 1.4, 1.8], [husk, -1.3, 1.9]], [, [beside]] = all;
     await t.wait(2);
-    for (const slot of ["head", "chest", "legs", "feet"]) husk.runCommand(`replaceitem entity @s slot.armor.${slot} 0 air`);
+    bare(husk);
     const swing = async (message, expected, options) => {
         const losses = await strikeAll(t, player, all, { step: 0, ...options });
         t.log(message, losses);
@@ -1523,6 +1524,7 @@ test("riders and mounts in reach", async (t) => {
     // Each of them counts for itself
     const spider = place(t, `${M}spider`, 1.9, 1), skeleton = place(t, `${M}skeleton`, 1.9, 1);
     await t.wait(2);
+    bare(skeleton);
     full(skeleton);
     ride(spider, skeleton);
     const jockey = await strikeAll(t, player, [[cow, 0, 2], [spider, 1.9, 1]], { step: 2, ticks: 0 });
@@ -1645,11 +1647,10 @@ test("players in reach are safe without PvP", async (t) => {
 }, { alone: true });
 
 test("each cut has the enchantments of its katana", async (t) => {
-    const { player, cow } = await crowd(t), husk = place(t, `${M}husk`, 1.4, 1.5), bug = place(t, `${M}silverfish`, -1.8, 1.8);
-    const all = [[cow, 0, 2], [husk, 1.4, 1.5], [bug, -1.8, 1.8]];
+    const { player, cow } = await crowd(t), husk = place(t, `${M}husk`, 1.4, 1.5), bug = place(t, `${M}silverfish`, -1.3, 1.3);
+    const all = [[cow, 0, 2], [husk, 1.4, 1.5], [bug, -1.3, 1.3]];
     await t.wait(2);
-    // Some of them come with armor
-    for (const slot of ["head", "chest", "legs", "feet"]) husk.runCommand(`replaceitem entity @s slot.armor.${slot} 0 air`);
+    bare(husk);
     const hit = (main, off, options) => {
         arm(t, player, made(KATANA, main), made(KATANA, off));
         return strikeAll(t, player, all, { step: 2, ...options });
