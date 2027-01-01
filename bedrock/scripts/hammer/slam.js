@@ -101,8 +101,8 @@ function smash(player, center) {
     throwDust(dimension, center, 200, 3.5);
     showSlam(dimension, center);
     playSound(dimension, "quality_of_life.heavy_smash", center, { volume: 1, pitch: 1 });
-    playSound(dimension, "ambient.weather.lightning.impact", center, { volume: 1.5, pitch: 0.9 });
-    playSound(dimension, "ambient.weather.thunder", center, { volume: 1.5, pitch: 1.3 });
+    playSound(dimension, "quality_of_life.shock", center, { volume: 1.5, pitch: 0.9 });
+    playSound(dimension, "quality_of_life.thunderclap", center, { volume: 1.5, pitch: 1.3 });
 }
 
 /** Throws someone away from the middle, and up into the air. @param {Entity} victim @param {{x: number, z: number}} way @param {number} power */

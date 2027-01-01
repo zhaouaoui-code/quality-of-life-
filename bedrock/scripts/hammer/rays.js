@@ -33,7 +33,7 @@ export function findWall(dimension, from, to) {
 
 /** The closest place to this one that belongs to the world. Somebody can be above the highest block or below the lowest one, but the game knows no blocks and creates nothing there. @param {Dimension} dimension @param {Vector3} place @returns {Vector3} */
 export function inWorld({ heightRange: { min, max } }, place) {
-    return { ...place, y: Math.min(Math.max(place.y, min), max - 1) };
+    return { ...place, y: Math.min(Math.max(place.y, min), max - 0.01) };
 }
 
 /** Where a way first touches a box, as a part of the way from 0 to 1. Undefined if it misses. @param {Vector3} from @param {Vector3} to @param {{center: Vector3, extent: Vector3}} box @param {number} [margin] */

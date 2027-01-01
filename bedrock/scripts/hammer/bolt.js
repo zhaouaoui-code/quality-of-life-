@@ -11,7 +11,7 @@ import { throwHammer } from "./flight.js";
 import { beside, findCharged, held, rest, rests, spend } from "./hand.js";
 import { showBolt, showJump } from "./looks.js";
 import { play } from "./poses.js";
-import { findEntry, findWall, seesSome } from "./rays.js";
+import { findEntry, findWall, inWorld, seesSome } from "./rays.js";
 import { stopSlam } from "./slam.js";
 import { isBroken } from "./stack.js";
 import { hurt } from "./strike.js";
@@ -102,7 +102,7 @@ function gather(player, ticks) {
     if (done === whole) {
         playSound(dimension, "beacon.power", above, { volume: 0.6, pitch: 2 });
         sparks(dimension, above, 15, 0.8);
-    } else if (done % CRACKLE_EVERY === 0) playSound(dimension, "ambient.weather.lightning.impact", above, { volume: 0.3, pitch: 0.8 + 1.1 * done / whole });
+    } else if (done % CRACKLE_EVERY === 0) playSound(dimension, "quality_of_life.shock", above, { volume: 0.3, pitch: 0.8 + 1.1 * done / whole });
 }
 
 /** @param {Player} player @param {number} part @param {number} ticks */
@@ -125,9 +125,9 @@ function shoot(player) {
     rest(player, PAUSE);
     play(player, "shoot");
     showBolt(dimension, start, hit.place);
-    playSound(dimension, "ambient.weather.thunder", start, { volume: 1.5, pitch: 1.7 });
-    playSound(dimension, "ambient.weather.lightning.impact", start, { volume: 1, pitch: 1.4 });
-    playSound(dimension, "ambient.weather.lightning.impact", hit.place, { volume: 2, pitch: 1 });
+    playSound(dimension, "quality_of_life.thunderclap", start, { volume: 1.5, pitch: 1.7 });
+    playSound(dimension, "quality_of_life.shock", start, { volume: 1, pitch: 1.4 });
+    playSound(dimension, "quality_of_life.shock", hit.place, { volume: 2, pitch: 1 });
     sparks(dimension, hit.place, 30, 1);
     if (hit.target) strike(player, hit.target, hit.place, eye, distance(start, hit.place));
 }
@@ -138,7 +138,7 @@ function aim(player, eye, look) {
     let from = eye;
     for (let way = STEP; way - STEP < RANGE; way += STEP) {
         const to = add(eye, times(look, Math.min(way, RANGE)));
-        if (!blockAt(dimension, to) || !blockAt(dimension, times(add(from, to), 0.5))) break;
+        if ([to, times(add(from, to), 0.5)].some((place) => !blockAt(dimension, inWorld(dimension, place)))) break;
         const wall = findWall(dimension, from, to), end = wall?.place ?? to;
         const hit = findTarget(player, from, end);
         if (hit || wall) return hit ?? { place: end };

@@ -87,7 +87,7 @@ function show(player) {
     showParticle(dimension, "quality_of_life:leap_cloud", feet);
     sparks(dimension, { ...feet, y: feet.y + 0.3 }, 25, 0.8, 0.5);
     playSound(dimension, "item.trident.riptide_2", feet, { volume: 1, pitch: 1.1 });
-    playSound(dimension, "ambient.weather.lightning.impact", feet, { volume: 0.8, pitch: 1.5 });
+    playSound(dimension, "quality_of_life.shock", feet, { volume: 0.8, pitch: 1.5 });
 }
 
 every(1, () => {

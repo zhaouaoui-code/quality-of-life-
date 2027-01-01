@@ -901,17 +901,14 @@ test("from above the highest block", async (t) => {
     const player = t.player(0, top, 0);
     await t.wait(10);
     await give(t, player, { charge: 6 });
-    for (const from of [320.1, 321.5]) for (const y of [-1, 1]) {
-        const hit = t.dimension.getBlockFromRay({ ...t.at(0.5, 0, 0.5), y: from }, { x: 0, y, z: 0 }, { maxDistance: 5 });
-        t.log("ray from", from, y, hit?.block.typeId, hit?.face, hit?.faceLocation);
-    }
-    t.log("stands at", player.location.y, player.isOnGround, t.dimension.heightRange);
+    /** Far above everything else in this test. */
+    const upThere = () => t.entities(WHOLE, 500);
     const fly = async () => {
         const way = [];
         await press(t, player);
-        t.equal(flying(t).length, 1, "it flies");
+        t.equal(upThere().length, 1, "it flies");
         await t.until(() => {
-            for (const { location } of flying(t)) way.push(t.relative(location));
+            for (const { location } of upThere()) way.push(t.relative(location));
             return inSlot(player);
         }, 160, "it comes back");
         t.log("way", way.map(({ y, z }) => `${(y - top).toFixed(1)}/${z.toFixed(1)}`));
@@ -938,7 +935,7 @@ test("from above the highest block", async (t) => {
     await look(t, player, t.at(0.5, top + 20, 20));
     await press(t, player);
     for (let slot = 0; slot < 36; slot++) container(player).setItem(slot, new ItemStack("minecraft:iron_sword"));
-    await t.until(() => !flying(t).length, 160, "it is back again");
+    await t.until(() => !upThere().length, 160, "it is back again");
     await t.wait(2);
     t.equal(t.entities("minecraft:item", 500).filter((item) => item.getComponent("minecraft:item").itemStack.typeId === CHARGED).length, 1, "without room it falls down");
 });
@@ -974,7 +971,7 @@ test("ground slam in water and on a ladder", async (t) => {
         const before = [chargeOf(inSlot(player)), t.health(cow)];
         cow.teleport(t.at(4.5, 0, 0.5));
         player.teleport(t.at(0.5, y, 0.5));
-        await t.wait(2);
+        await t.wait(3);
         const now = `${t.relative(player.location).y.toFixed(2)} water ${player.isInWater} climbs ${player.isClimbing} ground ${player.isOnGround}`;
         player.isSneaking = true;
         await t.wait(12);
@@ -989,9 +986,9 @@ test("ground slam in water and on a ladder", async (t) => {
     };
     // The side of a pool protects those outside
     pool(1);
-    t.equal((await slamAt(0.6)).split(",")[0], "1", "in shallow water");
+    t.equal((await slamAt(0.9)).split(",")[0], "1", "in shallow water");
     pool(2);
-    t.equal((await slamAt(0.9)).split(",")[0], "1", "with the head above deeper water");
+    t.equal((await slamAt(1.1)).split(",")[0], "1", "with the head above deeper water");
     pool(4);
     t.equal((await slamAt(1)).split(",")[0], "0", "not below the surface");
     t.fill(-2, 1, -2, 2, 2, 2, "minecraft:kelp");

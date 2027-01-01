@@ -6,7 +6,7 @@ import { add, distance, eyes, normalize, times } from "../lib/vectors.js";
 import { isPlayer } from "../lib/who.js";
 import { comeFrom } from "./flight.js";
 import { forget, giveBack, keep, keptBy, send } from "./kept.js";
-import { findWall } from "./rays.js";
+import { findWall, inWorld } from "./rays.js";
 import { isHammer, read, staysAfterDeath } from "./stack.js";
 
 /** @typedef {import("@minecraft/server").Player} Player */
@@ -132,7 +132,7 @@ function findBest(player, way, far, directions, worthless) {
             const end = findWall(player.dimension, eye, add(eye, times(look, far)))?.place ?? add(eye, times(look, far)), seen = distance(eye, end);
             // Better a little less far than from the wrong side
             const worth = seen * (1 - Math.abs(aside) / worthless), place = add(eye, times(look, Math.max(seen - 0.4, 0.5)));
-            if (worth <= most || !blockAt(player.dimension, place)) continue;
+            if (worth <= most || !blockAt(player.dimension, inWorld(player.dimension, place))) continue;
             most = worth;
             best = { place, seen };
         }
