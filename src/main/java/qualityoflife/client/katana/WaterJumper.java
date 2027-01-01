@@ -90,8 +90,11 @@ public final class WaterJumper {
 		ClientPlayNetworking.send(new WaterJumpRequest(asked));
 		show(player.level(), new WaterJumpSplash(player.position(), surface, asked == last));
 		boolean runs = player.isSprinting() || running > 0 && player.input.hasForwardImpulse();
-		Vec3 way = player.getDeltaMovement().add(steer(player).scale(runs ? RUNNING_PUSH : PUSH));
-		player.setDeltaMovement(way.x, Math.max(way.y, speed(power, surface - player.getY())), way.z);
+		double depth = Math.max(surface - player.getY(), 0.0);
+		// They are longer in the air if they come from below, and should not get further than someone who presses the key in time.
+		double push = runs ? Math.max(RUNNING_PUSH - 0.1 * depth, PUSH) : PUSH;
+		Vec3 way = player.getDeltaMovement().add(steer(player).scale(push));
+		player.setDeltaMovement(way.x, Math.max(way.y, speed(power, depth)), way.z);
 		player.setSprinting(runs);
 		player.resetFallDistance();
 		return true;
@@ -108,7 +111,7 @@ public final class WaterJumper {
 
 	/** A jump begins at the surface of the water. From inside of it, it has to be faster to get as high. */
 	private static double speed(double power, double depth) {
-		double height = height(power) + Math.max(depth, 0.0);
+		double height = height(power) + depth;
 		double speed = power;
 
 		while (height(speed) < height) {

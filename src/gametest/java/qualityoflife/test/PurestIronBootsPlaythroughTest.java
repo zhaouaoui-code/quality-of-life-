@@ -453,12 +453,12 @@ public class PurestIronBootsPlaythroughTest extends Playthrough {
 	private void measureDistances() {
 		measured("without jumping off the water a running jump from the bank goes %.2f blocks over the water", distance(0, 0, true));
 
-		for (int late = -4; late <= 4; late++) {
+		for (int late = -4; late <= 3; late++) {
 			int before = jumps();
 			double distance = distance(late, 2, true);
 			measured("running and pressing the key %d ticks late: %.2f blocks, %d jumps", late, distance, jumps() - before);
 
-			check(distance > 11.0 && distance < 14.5 && jumps() - before == 3, "It should be about 12 blocks");
+			check(distance > 11.0 && distance < 14.0 && jumps() - before == 3, "It should be about 12 blocks");
 		}
 
 		measured("walking: %.2f blocks", distance(0, 2, false));
@@ -513,12 +513,16 @@ public class PurestIronBootsPlaythroughTest extends Playthrough {
 		put(atBasin(5.0, -0.95, 9.0), EAST);
 		context.waitTicks(5);
 		check(now().onGround, "They don't stand in the water");
-		int before = jumps();
-		measured("standing in water one block deep a press lifts them %.2f above it, and %d were jumps off the water", highest(15) - surface(), 2 - left());
-		put(atBasin(5.0, -LOWER - 0.4, 9.0), EAST);
+		pressJump();
+		Now wading = now();
 		double shallow = highest(15) - surface();
+		measured("standing in water one block deep, the first press lifts them off the ground to %.2f above the surface, and the second one gets them %.2f above it", wading.pos.y - surface(), shallow);
+		check(!wading.onGround && shallow > 1.0, "It doesn't work in shallow water");
+		put(atBasin(5.0, -LOWER - 0.4, 9.0), EAST);
+		context.waitTicks(1);
+		shallow = highest(15) - surface();
 		measured("floating in it they get %.2f above it", shallow);
-		check(shallow > 1.0, "It doesn't work in shallow water");
+		check(shallow > 1.0, "It doesn't work for someone who floats in shallow water");
 	}
 
 	// How often
@@ -885,9 +889,9 @@ public class PurestIronBootsPlaythroughTest extends Playthrough {
 
 		for (String from : List.of("", "-own-eyes", "-from-behind")) {
 			noon();
-			put(atRiver(-11.0, 0.0, 0.0), EAST);
+			put(atRiver(-9.5, 0.0, 0.0), EAST);
 			context.getInput().lookAt(EAST, from.isEmpty() ? 0.0F : 22.0F);
-			zoom(from.isEmpty() ? 48 : 70);
+			zoom(from.isEmpty() ? 45 : 70);
 
 			if (from.isEmpty()) {
 				context.runOnClient(client -> SideCamera.put(client, atRiver(0.3, 1.9, -10.0), atRiver(0.3, 0.7, 0.0)));

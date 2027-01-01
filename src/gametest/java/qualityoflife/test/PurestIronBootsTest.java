@@ -400,8 +400,13 @@ public class PurestIronBootsTest {
 
 		BlockPos ladder = player.blockPosition();
 		helper.getLevel().setBlock(ladder, Blocks.LADDER.defaultBlockState(), 18);
+		// They only look again which block they are in when they come into another one.
+		moveTo(helper, player, 2.0);
+		moveTo(helper, player, 0.5);
 		helper.assertFalse(canJump(player), "It works on a ladder");
 		helper.getLevel().setBlock(ladder, Blocks.AIR.defaultBlockState(), 18);
+		moveTo(helper, player, 2.0);
+		moveTo(helper, player, 0.5);
 
 		helper.assertTrue(canJump(player) && WaterJumps.left(player) == 1, "It should work again");
 		Entity boat = helper.spawn(EntityTypes.OAK_BOAT, new Vec3(3.5, SURFACE, 3.5));
