@@ -455,13 +455,14 @@ test("whoever makes a pouch gets back what was in the bundle", async (t) => {
             await t.wait(3);
         }
         const now = everything();
+        t.log(name, now === expected ? "right" : "wrong", now, Array.from({ length: slots.size }, (_, i) => slots.getItem(i)?.typeId.split(":")[1] ?? "-").join(" "));
         if (now !== expected) wrong.push(`${name}: ${now} instead of ${expected}`);
     };
     const into = () => { slots.setItem(4); slots.setItem(20); };
     const pouch = () => slots.setItem(12, new ItemStack(`${Q}shuriken_pouch`));
     const IN_IT = "apple 5, diamond 7, obsidian_shuriken 3";
     await scene("out of the grid", `${IN_IT}, shuriken_pouch_filled 1`, [into, pouch]);
-    t.equal(filling(slots.getItem(12)), 3, "the shuriken in the new pouch");
+    if (filling(slots.getItem(12)) !== 3) wrong.push("the shuriken are not in the new pouch");
     await scene("out of the recipe book", `${IN_IT}, shuriken_pouch_filled 1`, [() => { into(); pouch(); }]);
     await scene("into the same slot", `${IN_IT}, shuriken_pouch_filled 1`, [() => { slots.setItem(20); slots.setItem(4, new ItemStack(`${Q}shuriken_pouch`)); }]);
     await scene("no bundle", "apple 5, diamond 7, obsidian_shuriken 3, red_bundle 1, shuriken_pouch 1", [into, () => slots.setItem(6, red()), pouch]);
@@ -487,9 +488,11 @@ test("a pouch while stunned", async (t) => {
     p.lookAtLocation(t.at(-10, 1, 0.5));
     other.lookAtBlock(t.at(2, 0, 2));
     await t.wait(10);
-    other.interactWithBlock(t.at(2, 0, 2), Direction.West);
+    await t.until(() => other.useItemInSlotOnBlock(0, t.at(2, 0, 2), Direction.West), 20, "charging the axe");
+    other.stopUsingItem();
     other.stopInteracting();
     await t.wait(5);
+    t.ok(t.held(other).getRawLore().length > 0, "the axe is charged");
     other.lookAtEntity(p);
     await t.wait(2);
     await t.until(() => other.attackEntity(p), 20, "a blow");
