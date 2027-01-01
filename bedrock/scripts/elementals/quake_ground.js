@@ -8,10 +8,12 @@ import { Direction } from "@minecraft/server";
 const MIN_HEIGHT = 0.5;
 const DOWN = { x: 0, y: -1, z: 0 };
 
-/** The first thing below, or nothing where the world isn't loaded. @param {Dimension} dimension @param {number} x @param {number} from @param {number} z @param {number} far */
-function lookDown(dimension, x, from, z, far) {
+/** The first thing from a height down to a block, or nothing, also where the world isn't loaded. @param {Dimension} dimension @param {number} x @param {number} from @param {number} z @param {number} lowest */
+function lookDown(dimension, x, from, z, lowest) {
     try {
-        return dimension.getBlockFromRay({ x: x + 0.5, y: from, z: z + 0.5 }, DOWN, { maxDistance: far, includePassableBlocks: false, includeLiquidBlocks: false });
+        // The distance is the number of steps to other blocks, and 0 would find nothing at all.
+        const hit = dimension.getBlockFromRay({ x: x + 0.5, y: from, z: z + 0.5 }, DOWN, { maxDistance: Math.max(Math.floor(from) - lowest, 1), includePassableBlocks: false, includeLiquidBlocks: false });
+        return hit && hit.block.y >= lowest ? hit : undefined;
     } catch {
         return undefined;
     }
@@ -30,8 +32,8 @@ function findGround(dimension, x, y, z, up, down) {
     // A little above the block, so that it is seen from outside.
     let from = highest + 1.001;
     while (from > lowest) {
-        const hit = lookDown(dimension, x, from, z, from - lowest);
-        if (!hit || hit.block.y < lowest) return undefined;
+        const hit = lookDown(dimension, x, from, z, lowest);
+        if (!hit) return undefined;
         const at = hit.block.y;
         if (at > highest) {
             // This only hangs over it.
@@ -40,7 +42,7 @@ function findGround(dimension, x, y, z, up, down) {
         }
         const height = heightOf(hit);
         if (height >= MIN_HEIGHT) {
-            const above = up && at === highest ? lookDown(dimension, x, at + 1.999, z, 0.998) : undefined;
+            const above = up && at === highest ? lookDown(dimension, x, at + 1.999, z, at + 1) : undefined;
             // Two blocks higher than the ground before is a wall.
             if (above && heightOf(above) >= MIN_HEIGHT) return undefined;
             return { y: at, top: at + height, type: hit.block.typeId };

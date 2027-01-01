@@ -1,4 +1,4 @@
-import { world } from "@minecraft/server";
+import { Direction, world } from "@minecraft/server";
 
 /** @typedef {import("@minecraft/server").Dimension} Dimension */
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
@@ -26,16 +26,30 @@ export function showParticle(dimension, particle, location, variables) {
     } catch { /* nothing is loaded there */ }
 }
 
-/** Whether a straight line between two places is free of solid blocks. @param {Dimension} dimension @param {Vector3} from @param {Vector3} to */
+/**
+ * Whether a straight line between two places is free of solid blocks.
+ * The maxDistance of Bedrock is not a length: it is the number of steps from one block to the next one, sideways, up or down. So a slanted line needs more of them than it is long.
+ * @param {Dimension} dimension @param {Vector3} from @param {Vector3} to
+ */
 export function sees(dimension, from, to) {
     const way = { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z };
     const length = Math.hypot(way.x, way.y, way.z);
-    if (length < 0.01) return true;
+    const steps = Math.abs(Math.floor(to.x) - Math.floor(from.x)) + Math.abs(Math.floor(to.y) - Math.floor(from.y)) + Math.abs(Math.floor(to.z) - Math.floor(from.z));
+    if (!steps) return true;
     try {
-        return !dimension.getBlockFromRay(from, { x: way.x / length, y: way.y / length, z: way.z / length }, { maxDistance: length, includePassableBlocks: false, includeLiquidBlocks: false });
+        const hit = dimension.getBlockFromRay(from, { x: way.x / length, y: way.y / length, z: way.z / length }, { maxDistance: steps, includePassableBlocks: false, includeLiquidBlocks: false });
+        return !hit || isBeyond(hit, from, way);
     } catch {
         return false;
     }
+}
+
+/** Whether a ray only hit something behind its end, such as the slab that the end is right above. @param {import("@minecraft/server").BlockRaycastHit} hit @param {Vector3} from @param {Vector3} way */
+function isBeyond({ block, face, faceLocation }, from, way) {
+    const axis = face === Direction.Up || face === Direction.Down ? "y" : face === Direction.East || face === Direction.West ? "x" : "z";
+    // The far side of a whole block is not 1 but 0, because the next block begins there.
+    const far = face === Direction.Up || face === Direction.East || face === Direction.South;
+    return (block[axis] + (faceLocation[axis] || Number(far)) - from[axis]) / way[axis] > 1;
 }
 
 export const mobsMayChangeBlocks = () => world.gameRules.mobGriefing;

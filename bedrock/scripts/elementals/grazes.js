@@ -109,8 +109,8 @@ function jumpBelowCeiling(entity) {
     let room = height(JUMP);
     for (const [x, z] of [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
         const from = { x: head.x + x * extent.x, y: head.y, z: head.z + z * extent.z };
-        const hit = entity.dimension.getBlockFromRay(from, { x: 0, y: 1, z: 0 }, { maxDistance: room, includePassableBlocks: false, includeLiquidBlocks: false });
-        if (hit) room = Math.min(room, Math.max(hit.block.y + hit.faceLocation.y % 1 - head.y, 0));
+        const hit = entity.dimension.getBlockFromRay(from, { x: 0, y: 1, z: 0 }, { maxDistance: Math.ceil(room) + 1, includePassableBlocks: false, includeLiquidBlocks: false });
+        if (hit) room = Math.min(room, Math.max(hit.block.y + hit.faceLocation.y - head.y, 0));
     }
     let jump = JUMP;
     while (jump > LOW_JUMP && height(jump) > room) jump -= 0.06;
