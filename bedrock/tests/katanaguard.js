@@ -1111,21 +1111,34 @@ test("explosions", async (t) => {
 
 test("whoever hits them goes back a little", async (t) => {
     const player = await fighter(t), far = {};
-    for (const type of ["husk", "spider", "enderman", "iron_golem"]) {
+    for (const type of ["husk", "spider", ...Array(12).fill(["enderman", "iron_golem"]).flat()]) {
         await cross(t, player);
         const mob = still(t, type, 0, 1.5);
         await t.wait(2);
-        const from = mob.location;
+        const from = mob.location, way = [];
+        const near = () => {
+            const found = [];
+            for (let x = -2; x <= 2; x++) for (let y = -1; y <= 2; y++) for (let z = 0; z <= 4; z++) {
+                const id = t.block(x, y, z).typeId.slice(10);
+                if (y < 0 ? id !== "grass_block" : id !== "air") found.push(`${id} ${x} ${y} ${z}`);
+            }
+            return [...found, ...t.dimension.getEntities({ location: from, maxDistance: 6 }).map((one) => `${one.typeId.slice(10)} ${round(one.location.x - from.x)} ${round(one.location.y - from.y)} ${round(one.location.z - from.z)}`)].join(", ");
+        };
+        const before = near();
         hit(player, 4, Cause.entityAttack, mob);
-        await t.wait(14);
-        far[type] = round(flat(mob.location, from));
+        for (let n = 0; n < 14; n++) {
+            await t.wait(1);
+            way.push([mob.location.x - from.x, mob.location.y - from.y, mob.location.z - from.z].map(round).join("/"));
+        }
+        const now = round(flat(mob.location, from));
+        if (type === "iron_golem" && now > 0) t.log("a golem that moves", before, "way", way.join(" "), "then", near());
+        far[type] = Math.max(far[type] ?? 0, now);
         mob.remove();
     }
     t.log("how far they go back", far);
     t.near(far.husk, 1, 0.6, "a husk");
-    // Now and then it takes a step by itself
-    t.ok(far.iron_golem < 0.5, `an iron golem goes back ${far.iron_golem}`);
-});
+    t.ok(far.iron_golem < 0.1, `an iron golem goes back ${far.iron_golem}`);
+}, { ticks: 1800 });
 
 test("arrows bounce off", async (t) => {
     const player = await brave(t);
