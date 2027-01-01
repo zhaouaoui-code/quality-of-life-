@@ -79,7 +79,9 @@ public final class Dash {
 	/** As far as the eyes can be away from somebody that they pass. */
 	private static final double SIGHT = 6.0;
 	/** How strong each level of Knockback pushes. With a hit it would be 0.5. */
-	private static final float PUSH = 0.2F;
+	private static final float PUSH = 0.25F;
+	/** How fast they go up by that at most, in blocks per tick. */
+	private static final double HOP = 0.2;
 	/** Who is no further beside the way than this is in the middle of it. */
 	private static final double MIDDLE = 0.2;
 	/** As long as somebody moves less than this, they stand still. */
@@ -511,6 +513,8 @@ public final class Dash {
 		}
 
 		body.knockback(strength, -right.x, -right.z, player.damageSources().playerAttack(player), 0.0F);
+		Vec3 speed = body.getDeltaMovement();
+		body.setDeltaMovement(speed.x, Math.min(speed.y, HOP), speed.z);
 		body.syncVelocity = true;
 	}
 

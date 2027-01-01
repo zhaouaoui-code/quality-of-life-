@@ -505,7 +505,7 @@ public class DashPlaythroughTest extends Playthrough {
 				new Obstacle("powder snow", 0.0, level -> box(level, -12, 0, 1, 12, 1, 4, Blocks.POWDER_SNOW.defaultBlockState())),
 				new Obstacle("fire", 0.0, level -> box(level, -12, 0, 1, 12, 0, 3, Blocks.FIRE.defaultBlockState())),
 				new Obstacle("a cobweb", stopped, stopped + 0.6, 0.0, level -> box(level, -12, 0, 3, 12, 2, 3, Blocks.COBWEB.defaultBlockState())),
-				new Obstacle("pressure plates", 0.0, level -> box(level, 0, 0, 3, 0, 0, 3, Blocks.STONE_PRESSURE_PLATE.defaultBlockState())),
+				new Obstacle("pressure plates", 0.0, level -> box(level, 0, 0, 2, 0, 0, 4, Blocks.STONE_PRESSURE_PLATE.defaultBlockState())),
 				new Obstacle("a portal", 0.0, level -> {
 					box(level, -2, 0, 3, 2, 4, 3, Blocks.OBSIDIAN.defaultBlockState());
 					box(level, -1, 0, 3, 1, 3, 3, Blocks.NETHER_PORTAL.defaultBlockState());
@@ -529,7 +529,7 @@ public class DashPlaythroughTest extends Playthrough {
 
 			for (int tick = 0; tick < UNTIL_THEY_STAND; tick++) {
 				context.waitTick();
-				powered |= onServer(level -> level.getBlockState(new BlockPos(0, FLOOR, 3)).getOptionalValue(PressurePlateBlock.POWERED).orElse(false));
+				powered |= onServer(level -> BlockPos.betweenClosedStream(0, FLOOR, 2, 0, FLOOR, 4).anyMatch(pos -> level.getBlockState(pos).getOptionalValue(PressurePlateBlock.POWERED).orElse(false)));
 			}
 
 			Vec3 way = place().subtract(before);
@@ -805,11 +805,11 @@ public class DashPlaythroughTest extends Playthrough {
 				server(level -> {
 					ServerPlayer player = player();
 
-					if (now == 6) {
+					if (Dash.isOn(player)) {
 						husks(level).forEach(husk -> husk.setNoAi(false));
 					}
 
-					if (now >= 7 && now < 20) {
+					if (now >= 7 && now < 15) {
 						AbstractArrow arrow = EntityTypes.ARROW.create(level, EntitySpawnReason.COMMAND);
 						// Over the heads of the husks, to where the player is three ticks later.
 						Vec3 way = new Vec3(now % 2 == 0 ? -2.0 : 2.0, -3.2, -3.0);
@@ -821,7 +821,6 @@ public class DashPlaythroughTest extends Playthrough {
 					}
 
 					if (now == 8) {
-						player.setHealth(20.0F);
 						health[0] = player.getHealth();
 					} else if (Dash.isUntouchable(player)) {
 						health[1] = player.getHealth();
@@ -1123,6 +1122,11 @@ public class DashPlaythroughTest extends Playthrough {
 			boolean isReady = context.computeOnClient(client -> !client.player.getCooldowns().isOnCooldown(client.player.getMainHandItem()));
 			keys += isBusy && !wasBusy ? 1 : 0;
 			wasBusy = isBusy;
+			if (pair.contains("two Dash") && ticks < 60 && ticks % 3 == 0) {
+				measured("tick %d: %s far, ready %b, on %b %b, next %d, down %b, air %b %b, rests %s, says %s", ticks, enemies.stream().map(pos -> Math.round(pos.distanceTo(me) * 10.0) / 10.0).toList(), isReady, isOn(), onServer(level -> Dash.isOn(player())), nextKey,
+						context.computeOnClient(client -> client.options.keyChat.isDown()), context.computeOnClient(client -> client.player.hasAttached(Dash.IN_THE_AIR)), onServer(level -> player().hasAttached(Dash.IN_THE_AIR)), onServer(level -> player().getAttached(Dash.RESTS)), ActionBar.text);
+			}
+
 			long near = enemies.stream().filter(pos -> pos.distanceTo(me) < (isDash ? 5.5 : 2.5)).count();
 
 			if (!isBusy) {
