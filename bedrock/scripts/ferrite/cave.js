@@ -1,6 +1,7 @@
 // Makes a cave of ferrite out of its plan: which block comes where. Nothing in the world is touched here.
 import { makeNoise, mix, noiseAt } from "./dice.js";
-import { AIR, CAVE, DECOR, FERRITE, GRASS, IRON, LAVA, LEAVES, LOG, MOSS, PETALS, PLANT, POOL, ROCK, SOIL, STRANGE, THERMITE, VINE, WATER } from "./land.js";
+import { AIR, BUILT, CAVE, COBBLE, DECOR, FERRITE, GRASS, IRON, LAVA, LEAVES, LOG, MOSS, MOSSY, ORE, PETALS, PLANT, POOL, ROCK, SOIL, STRANGE, THERMITE, VINE, WATER } from "./land.js";
+import { pickOre } from "./ores.js";
 import { COVER, SIZES } from "./plan.js";
 
 /** @typedef {import("./dice.js").Dice} Dice */
@@ -17,15 +18,18 @@ const THICKEST = 10;
 const PIECE = 300;
 /** How far lava could run, from where it is now. */
 const LAVA_REACH = 7;
+/** How many blocks a patch of cobblestone has, with the ore in it, and how far it stays away from the veins of the cave itself. */
+const PATCH = /** @type {const} */ ([12, 30]), APART = 3;
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 class Digger {
-    /** @param {Land} land @param {Plan} plan @param {Dice} dice @param {number} number something that is different for every cave @param {Int16Array} cover the lowest ground around every column @param {Int16Array} near the same for what is right beside it */
-    constructor(land, plan, dice, number, cover, near) {
+    /** @param {Land} land @param {Plan} plan @param {Dice} dice @param {number} number something that is different for every cave @param {boolean} hasEmeralds @param {Int16Array} cover the lowest ground around every column @param {Int16Array} near the same for what is right beside it */
+    constructor(land, plan, dice, number, hasEmeralds, cover, near) {
         this.land = land;
         this.plan = plan;
         this.dice = dice;
         this.number = number;
+        this.hasEmeralds = hasEmeralds;
         this.cover = cover;
         this.near = near;
         // Softer and rougher noise. It takes a while to make, so it comes later.
@@ -156,7 +160,7 @@ class Digger {
             for (const i of piece) {
                 if (holds) state[i] = 2;
                 // Dripstone falls with what it hangs on
-                else if (land.kind(i) === DECOR) continue;
+                else if (land.kind(i) === DECOR || land.kind(i) === BUILT) continue;
                 else if (land.taboo[i] === 2 || land.kind(i) === LOG || steps.some((step) => land.cells[i + step] === WATER || land.cells[i + step] === LAVA)) changes[i] = 0;
                 else if (steps.slice(0, 4).some((step) => changes[i + step] === POOL)) changes[i] = POOL;
                 else this.dig(i);
@@ -436,6 +440,60 @@ class Digger {
         }
     }
 
+    /** Normal ores. They are not in the ferrite itself: each vein sits in a patch of cobblestone in the wall, the floor or the ceiling. */
+    * addPatches() {
+        const { land, plan, dice } = this, { changes, steps, high } = land, { spike } = plan;
+        const { seen } = yield* this.findWalls(), isSeen = new Set(seen);
+        /** @param {number} i */
+        const isAlone = (i) => {
+            const { x, y, z } = land.place(i);
+            if (spike && Math.hypot(x - spike.x, z - spike.z) < 6) return false;
+            for (let a = x - APART; a <= x + APART; a++) for (let c = z - APART; c <= z + APART; c++) for (let b = y - APART; b <= y + APART; b++) {
+                if (land.has(a, b, c) && (changes[land.at(a, b, c)] === IRON || changes[land.at(a, b, c)] === THERMITE)) return false;
+            }
+            return true;
+        };
+        const count = dice.whole(...SIZES[plan.size].patches);
+        let done = 0;
+        for (const start of yield* this.spread(seen, 2 * count, 9, isAlone)) {
+            if (done === count) break;
+            if (changes[start] !== FERRITE) continue;
+            const { ore, count: wanted } = pickOre(dice, start % high + land.from.y, this.hasEmeralds), vein = new Set([start]), all = [start];
+            /** Something beside what is there already. @param {(i: number) => boolean} isGood */
+            const grow = (isGood) => {
+                for (let n = 0; n < 40; n++) {
+                    const next = dice.pick(all) + dice.pick(steps);
+                    if (changes[next] === FERRITE && !all.includes(next) && isGood(next)) return next;
+                }
+                return undefined;
+            };
+            // At least two blocks of it can be seen
+            while (vein.size < wanted) {
+                const next = grow((i) => vein.size > 1 || isSeen.has(i));
+                if (next === undefined) break;
+                vein.add(next);
+                all.push(next);
+            }
+            if (vein.size < Math.min(2, wanted)) continue;
+            // All around the ore there is cobblestone, and then it goes on a little, with an edge that is never even
+            for (const i of vein) for (const step of steps) if (changes[i + step] === FERRITE && !all.includes(i + step)) all.push(i + step);
+            for (const wide = dice.whole(...PATCH); all.length < wide;) {
+                const next = grow(() => true);
+                if (next === undefined) break;
+                all.push(next);
+            }
+            for (const i of all) changes[i] = vein.has(i) ? ORE + ore : this.isDamp(i) && dice.chance(0.4) ? MOSSY : COBBLE;
+            done++;
+            yield;
+        }
+    }
+
+    /** Whether moss grows there on cobblestone: beside water, or where daylight falls in. @param {number} i */
+    isDamp(i) {
+        const { land } = this;
+        return this.isWayInAt(i) || land.steps.some((step) => [step, 2 * step].some((far) => land.kind(i + far) === POOL || land.kind(i + far) === WATER));
+    }
+
     /** Moss and petals where light falls in, and grass on earth that has come to light. */
     * dressOpening() {
         const { land, plan, number } = this, { mouth } = plan;
@@ -540,12 +598,13 @@ class Digger {
         yield* this.dressOpening();
         yield* this.addOres();
         this.addSpike();
+        yield* this.addPatches();
         return walked;
     }
 }
 
-/** Writes a cave into `land.changes`. Returns where one can walk from its biggest room, or nothing if there is no cave. @param {Land} land @param {Plan} plan @param {Dice} dice @param {number} number */
-export function* digCave(land, plan, dice, number) {
+/** Writes a cave into `land.changes`. Returns where one can walk from its biggest room, or nothing if there is no cave. @param {Land} land @param {Plan} plan @param {Dice} dice @param {number} number @param {boolean} hasEmeralds */
+export function* digCave(land, plan, dice, number, hasEmeralds) {
     const cover = yield* land.lowest(5), near = yield* land.lowest(2);
-    return yield* new Digger(land, plan, dice, number, cover, near).make();
+    return yield* new Digger(land, plan, dice, number, hasEmeralds, cover, near).make();
 }

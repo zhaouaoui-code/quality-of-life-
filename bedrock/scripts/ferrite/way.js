@@ -4,12 +4,13 @@ import { addWay, findGround } from "../lib/buildings.js";
 import { blockAt, sees } from "../lib/places.js";
 import { add } from "../lib/vectors.js";
 import { slowly, stayAt, visited } from "./growing.js";
-import { isCave, KIND, placesAround, recall } from "./places.js";
+import { isCave, placesAround, recall } from "./places.js";
 
 /** @typedef {import("@minecraft/server").Player} Player */
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
 /** @typedef {import("./places.js").Cave} Cave */
 
+const NAME = "ferritecave";
 /** How far it looks, and in how wide rings. */
 const RADIUS = 16384, RING = 1024;
 const EYES = 1.62;
@@ -59,7 +60,7 @@ function depthOf({ at, room }) {
 
 /** @param {Player} player @param {Promise<void>} others those who asked earlier */
 async function bring(player, others) {
-    const texts = `commands.quality_of_life.${KIND.name}`;
+    const texts = `commands.quality_of_life.${NAME}`;
     /** @param {string} text @param {string | number} more */
     const say = (text, more) => {
         if (player.isValid) player.sendMessage({ translate: `${texts}.${text}`, with: [String(more)] });
@@ -90,4 +91,4 @@ async function bring(player, others) {
     }
 }
 
-addWay(KIND.name, bring);
+addWay(NAME, bring);

@@ -1,5 +1,5 @@
 // Where the rooms and tunnels of a ferrite cave are, and how one gets in. It is thought out for the land that is really there, so its tunnels lead into the normal caves around it.
-import { AIR, LEAVES, LOG, PLANT, ROCK, SOIL, WATER } from "./land.js";
+import { AIR, LAID, LEAVES, LOG, PLANT, ROCK, SOIL, WATER } from "./land.js";
 
 /** @typedef {import("./dice.js").Dice} Dice */
 /** @typedef {import("./land.js").Land} Land */
@@ -21,11 +21,11 @@ import { AIR, LEAVES, LOG, PLANT, ROCK, SOIL, WATER } from "./land.js";
  * @property {number} [low] how high the lowest block of the land is that it was made for
  */
 
-/** All lengths in blocks. `far` is how far its rooms are from the middle at most, and `half` how much land it looks at to each side. The others are a least and a most. @type {{share: number, far: number, half: number, rooms: Range, widths: Range, forks: Range, ways: Range, iron: Range, thermite: Range, vines: Range}[]} */
+/** All lengths in blocks. `far` is how far its rooms are from the middle at most, and `half` how much land it looks at to each side. The others are a least and a most. @type {{share: number, far: number, half: number, rooms: Range, widths: Range, forks: Range, ways: Range, iron: Range, thermite: Range, patches: Range, vines: Range}[]} */
 export const SIZES = [
-    { share: 0.45, far: 13, half: 48, rooms: [1, 2], widths: [4, 6.5], forks: [0, 1], ways: [1, 2], iron: [4, 6], thermite: [1, 1], vines: [1, 2] },
-    { share: 0.35, far: 27, half: 64, rooms: [3, 5], widths: [4, 8], forks: [1, 3], ways: [2, 3], iron: [10, 14], thermite: [2, 3], vines: [2, 4] },
-    { share: 0.2, far: 50, half: 80, rooms: [7, 11], widths: [4, 9], forks: [3, 5], ways: [3, 4], iron: [19, 25], thermite: [3, 5], vines: [4, 7] },
+    { share: 0.45, far: 13, half: 48, rooms: [1, 2], widths: [4, 6.5], forks: [0, 1], ways: [1, 2], iron: [4, 6], thermite: [1, 1], patches: [3, 5], vines: [1, 2] },
+    { share: 0.35, far: 27, half: 64, rooms: [3, 5], widths: [4, 8], forks: [1, 3], ways: [2, 3], iron: [10, 14], thermite: [2, 3], patches: [8, 12], vines: [2, 4] },
+    { share: 0.2, far: 50, half: 80, rooms: [7, 11], widths: [4, 9], forks: [3, 5], ways: [3, 4], iron: [19, 25], thermite: [3, 5], patches: [14, 20], vines: [4, 7] },
 ];
 /** How much rock stays above everything but the way in. */
 export const COVER = 6;
@@ -53,11 +53,11 @@ export function sizeOf(dice, last = SIZES.length - 1) {
 function* findCaves(land) {
     const { cells, ground, high, steps } = land, seen = new Uint8Array(cells.length);
     /** @param {number} i */
-    const isCave = (i) => cells[i] === AIR && i % high < ground[Math.floor(i / high)] - 4 && land.isPlace(i);
+    const isCave = (i) => (cells[i] === AIR || cells[i] === LAID) && i % high < ground[Math.floor(i / high)] - 4 && land.isPlace(i);
     const caves = [];
     for (let start = 1; start < cells.length; start++) {
         if (start % 8192 === 8191) yield;
-        if (cells[start] !== AIR || seen[start] || !isCave(start)) continue;
+        if (seen[start] || !isCave(start)) continue;
         const found = [start];
         seen[start] = 1;
         for (let k = 0; k < found.length; k++) {

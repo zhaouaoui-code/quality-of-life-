@@ -6,7 +6,7 @@ import { digCave } from "./cave.js";
 import { Dice, mix } from "./dice.js";
 import { rememberSpace } from "./inside.js";
 import { CAVE } from "./land.js";
-import { APART, cavesAround, isCave, isHalf, KIND, placesAround, recall, remember, SEED, unfinished } from "./places.js";
+import { APART, cavesAround, isCave, isHalf, kindOf, placesAround, recall, remember, SEED, unfinished } from "./places.js";
 import { makePlan, SIZES, sizeOf } from "./plan.js";
 import { readLand, writeLand } from "./reading.js";
 
@@ -114,12 +114,12 @@ async function visit(place) {
     }
 }
 
-/** Marks what belongs to the grove. @param {Land} land @param {number} high */
-function* findGrove(land, high) {
+/** Marks what belongs to the grove, or to the garden. @param {Land} land @param {number} high @param {string} biome */
+function* findGrove(land, high, biome) {
     const { from, grove, wide, deep } = land, dimension = overworld();
     for (let x = 0; x < wide; x += 4) {
         for (let z = 0; z < deep; z += 4) {
-            const isGrove = biomeAt(dimension, { x: from.x + x + 2, y: Math.max(high, from.y + land.ground[(x + 2) * deep + z + 2]), z: from.z + z + 2 })?.id === KIND.biomes[0];
+            const isGrove = biomeAt(dimension, { x: from.x + x + 2, y: Math.max(high, from.y + land.ground[(x + 2) * deep + z + 2]), z: from.z + z + 2 })?.id === biome;
             for (let a = x; a < x + 4; a++) grove.fill(isGrove ? 1 : 0, a * deep + z, a * deep + z + 4);
         }
         yield;
@@ -128,7 +128,7 @@ function* findGrove(land, high) {
 
 /** @param {Place} place @param {import("@minecraft/server").Vector3} seed @param {import("./places.js").Half} [half] @returns {Promise<Cave | null | undefined>} */
 async function grow(place, seed, half) {
-    const dimension = overworld(), number = half?.number ?? mix(place.x, place.z, Number(BigInt.asIntN(32, BigInt(world.seed))));
+    const dimension = overworld(), kind = kindOf(place), number = half?.number ?? mix(place.x, place.z, Number(BigInt.asIntN(32, BigInt(world.seed))));
     const wide = SIZES[half?.plan.size ?? sizeOf(new Dice(number))].half;
     if (!await load(place, wide)) return undefined;
     let highest = seed.y;
@@ -138,14 +138,14 @@ async function grow(place, seed, half) {
     await slowly(land.survey());
     let plan = half?.plan;
     if (!plan) {
-        await slowly(findGrove(land, seed.y));
+        await slowly(findGrove(land, seed.y, kind.biomes[0]));
         const dice = new Dice(number), others = cavesAround(place);
         plan = await slowly(makePlan(land, dice, sizeOf(dice), (x, z) => others.every(({ middle }) => Math.hypot(middle.x - from.x - x, middle.z - from.z - z) >= APART)));
         if (!plan) return null;
         plan.low = low;
         remember(place, { number, plan });
     }
-    if (!await slowly(digCave(land, plan, new Dice(mix(number, 1)), number))) return null;
+    if (!await slowly(digCave(land, plan, new Dice(mix(number, 1)), number, kind.hasEmeralds))) return null;
     const { mouth, spike, rooms: [room] } = plan;
     /** @param {number} x @param {number} y @param {number} z */
     const spot = (x, y, z) => ({ x: Math.round(x) + from.x, y: Math.round(y) + from.y, z: Math.round(z) + from.z });
@@ -156,7 +156,7 @@ async function grow(place, seed, half) {
     const cave = { ...(sign && { sign: mouth ? "opening" : "spike" }), at: mouth ? spot(mouth.x, mouth.y, mouth.z) : ground(spike ?? room), ...(mouth && { ahead: mouth.ahead }), room: spot(room.x, room.y, room.z), middle: { x: plan.middle.x + from.x, z: plan.middle.z + from.z }, size: plan.size };
     // Nothing comes out of the ground in front of somebody
     for (let n = 0; n < WAIT && sign && dimension.getPlayers({ location: cave.at, maxDistance: TOO_NEAR }).length; n += 20) await system.waitTicks(20);
-    await slowly(writeLand(dimension, land, (x, z) => sign !== undefined && Math.hypot(x - sign.x, z - sign.z) < 10));
+    await slowly(writeLand(dimension, land, (x, z) => sign !== undefined && Math.hypot(x - sign.x, z - sign.z) < 10, kind.greens));
     await slowly(rememberSpace(place, land));
     return cave;
 }
@@ -211,3 +211,42 @@ export function begin() {
         look().catch((error) => console.error(`ferrite caves: ${error} ${error instanceof Error ? error.stack : ""}`)).finally(() => void (isBusy = false));
     });
 }
+
+/** Writes down the land of a place, for the workshop of this area. @param {Place} place */
+export const told = (place) => inTurn(async () => {
+    const dimension = overworld(), wide = 80;
+    try {
+        if (!await load(place, 16)) return false;
+        const seed = findSeed(place);
+        if (!seed || !await load(place, wide)) return false;
+        let highest = seed.y, words = "", grove = "";
+        for (let x = place.x - wide; x < place.x + wide; x += 4) for (let z = place.z - wide; z < place.z + wide; z += 4) highest = Math.max(highest, dimension.getTopmostBlock({ x, z })?.y ?? 0);
+        const low = Math.max(BOTTOM, seed.y - DOWN), from = { x: place.x - wide, y: low, z: place.z - wide };
+        const land = await slowly(readLand(dimension, from, { x: 2 * wide, y: Math.min(TOP, highest + UP) - low, z: 2 * wide })), { cells, high } = land;
+        const ores = ["coal", "copper", "iron", "gold", "redstone", "lapis", "diamond", "emerald"];
+        for (let x = from.x; x < from.x + 2 * wide; x += 16) for (let z = from.z; z < from.z + 2 * wide; z += 16) {
+            for (const [n, ore] of ores.entries()) for (const at of dimension.getBlocks(new BlockVolume({ x, y: low, z }, { x: x + 15, y: low + high - 1, z: z + 15 }), { includeTypes: [`minecraft:${ore}_ore`, `minecraft:deepslate_${ore}_ore`] }, true).getBlockLocationIterator()) cells[land.at(at.x - from.x, at.y - from.y, at.z - from.z)] = 13 + n;
+            await system.waitTicks(1);
+        }
+        for (let x = 0; x < 160; x += 4) for (let z = 0; z < 160; z += 4) {
+            let y = high - 1;
+            const start = ((x + 2) * 160 + z + 2) * high;
+            while (y > 0 && ![1, 2, 10].includes(cells[start + y])) y--;
+            grove += biomeAt(dimension, { x: from.x + x + 2, y: Math.max(seed.y, low + y), z: from.z + z + 2 })?.id === kindOf(place).biomes[0] ? "1" : "0";
+        }
+        console.info(`[LAND] begin ${place.x}_${place.z} ${from.x} ${from.y} ${from.z} ${land.wide} ${high} ${land.deep} ${seed.y} ${world.seed} ${grove} ${kindOf(place).biomes[0]}`);
+        for (let column = 0; column < land.ground.length; column++) {
+            words += `${String.fromCharCode(...cells.subarray(column * high, column * high + high).map((kind) => 65 + kind)).replace(/(.)\1+/g, (same) => same[0] + same.length)},`;
+            if (words.length > 3000) {
+                console.info(`[LAND] ${words}`);
+                words = "";
+            }
+            if (column % 256 === 255) await system.waitTicks(1);
+        }
+        console.info(`[LAND] ${words}`);
+        console.info("[LAND] end");
+        return true;
+    } finally {
+        letGo();
+    }
+});

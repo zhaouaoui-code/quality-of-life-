@@ -1,17 +1,33 @@
 // A piece of land as plain numbers, so that a cave can be thought out without asking the game for every block.
 
-/** What lies somewhere. Everything from FERRITE on is only ever put there by a cave. */
+/** The normal ores that a cave can have. */
+export const ORES = ["coal", "copper", "iron", "gold", "redstone", "lapis", "diamond", "emerald"];
+/** What lies somewhere. */
 export const AIR = 0, ROCK = 1, SOIL = 2, WATER = 3, LAVA = 4, PLANT = 5, LEAVES = 6, LOG = 7,
-    /** Dripstone, geodes, vines and the like. It hangs on the rock and stays as it is. */
+    /** Dripstone, crystals, vines, chests and the like. It hangs on the rock or stands on it, and stays as it is. */
     DECOR = 8,
     /** Anything else. Perhaps somebody built it. */
     STRANGE = 9,
-    FERRITE = 10, IRON = 11, THERMITE = 12, GRASS = 13, MOSS = 14, PETALS = 15, VINE = 16, POOL = 17, CAVE = 18;
+    /** Moss, clay and the like. Up in the grass it is soil, and deep down it belongs to a cave. */
+    SOFT = 10,
+    /** What caves of the game are made of besides rock: their moss and dripstone, geodes, the planks of mineshafts, the walls of monster rooms. It stays as it is. */
+    BUILT = 11,
+    /** Rails and the like, which nobody runs into. They stay as well. */
+    LAID = 12,
+    // And these are only ever put there by a cave
+    CAVE = 13, FERRITE = 14, IRON = 15, THERMITE = 16, GRASS = 17, MOSS = 18, PETALS = 19, VINE = 20, POOL = 21, COBBLE = 22, MOSSY = 23,
+    /** The first of the ores. The others follow. */
+    ORE = 24;
 
-const IS_SOLID = new Uint8Array(19);
-for (const kind of [ROCK, SOIL, LOG, FERRITE, IRON, THERMITE, GRASS, MOSS]) IS_SOLID[kind] = 1;
-const IS_OPEN = new Uint8Array(19);
-for (const kind of [AIR, PLANT, PETALS, VINE, CAVE]) IS_OPEN[kind] = 1;
+const KINDS = ORE + ORES.length;
+const IS_SOLID = new Uint8Array(KINDS).fill(1, ORE);
+for (const kind of [ROCK, SOIL, LOG, SOFT, BUILT, FERRITE, IRON, THERMITE, GRASS, MOSS, COBBLE, MOSSY]) IS_SOLID[kind] = 1;
+const IS_OPEN = new Uint8Array(KINDS);
+for (const kind of [AIR, PLANT, LAID, CAVE, PETALS, VINE]) IS_OPEN[kind] = 1;
+/** How far one has to stay away when digging. @type {Record<number, number>} */
+const DISTANCES = { [WATER]: 2, [LAVA]: 2, [DECOR]: 1, [STRANGE]: 3, [BUILT]: 1, [LAID]: 1 };
+/** How far below the grass there is soil. */
+const SOIL_DEPTH = 7;
 
 export class Land {
     /** @param {{x: number, y: number, z: number}} from @param {{x: number, y: number, z: number}} size */
@@ -85,18 +101,20 @@ export class Land {
         for (let column = 0; column < this.ground.length; column++) {
             let y = high - 1;
             const start = column * high;
-            while (y > 0 && cells[start + y] !== ROCK && cells[start + y] !== SOIL) y--;
+            while (y > 0 && cells[start + y] !== ROCK && cells[start + y] !== SOIL && cells[start + y] !== SOFT) y--;
             this.ground[column] = y;
-            // Lumps of dirt in the rock are as good as rock
-            for (let low = y - 7; low >= 0; low--) if (cells[start + low] === SOIL) cells[start + low] = ROCK;
+            for (let low = y; low >= 0; low--) {
+                const isDeep = low <= y - SOIL_DEPTH, kind = cells[start + low];
+                if (kind === SOFT) cells[start + low] = isDeep ? BUILT : SOIL;
+                // Lumps of dirt in the rock are as good as rock
+                else if (kind === SOIL && isDeep) cells[start + low] = ROCK;
+            }
             if (column % 512 === 511) yield;
         }
         const steps = this.steps;
         for (let i = 0; i < cells.length; i++) {
             const kind = cells[i];
-            if (kind === WATER || kind === LAVA || kind === DECOR || kind === STRANGE) {
-                if (steps.some((step) => cells[i + step] !== kind)) this.forbid(i, kind);
-            }
+            if (kind in DISTANCES && steps.some((step) => cells[i + step] !== kind)) this.forbid(i, kind);
             if (i % 8192 === 8191) yield;
         }
     }
@@ -104,7 +122,7 @@ export class Land {
     /** @param {number} i @param {number} kind */
     forbid(i, kind) {
         const { x, y, z } = this.place(i);
-        const far = kind === STRANGE ? 3 : kind === DECOR ? 1 : 2;
+        const far = DISTANCES[kind];
         // Nothing runs upwards, so a cave may lie above a lake
         const over = kind === WATER ? 0 : far;
         for (let a = Math.max(0, x - far); a <= Math.min(this.wide - 1, x + far); a++) {

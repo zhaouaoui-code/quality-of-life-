@@ -1,12 +1,12 @@
-"""Ferrite, iron ferrite and thermite, and the caves below cherry groves that are made of them."""
+"""Ferrite, iron ferrite and thermite, and the caves below cherry groves and pale gardens that are made of them."""
 from .dynamite_air import billboard, on_sheet, once, particle, scattered, smoke
 from .katana import smelted
 from .lib import NS, full
 from .structures import Structure
 
 SEED = full("ferrite_cave_seed")
-# The same numbers as in scripts/ferrite/places.js
-PLACEMENT = {"salt": 73190462, "spacing": 10, "separation": 4}
+# In which biomes there are caves. The same numbers as in scripts/ferrite/places.js
+PLACEMENTS = {"cherry_grove": {"salt": 73190462, "spacing": 10, "separation": 4}, "pale_garden": {"salt": 51873206, "spacing": 10, "separation": 4}}
 # How far below the grass the seed lies
 DEPTH = 24
 
@@ -45,7 +45,7 @@ def fire(pack):
 
 
 def caves(pack):
-    """The game only puts one hidden block into the ground of a new cherry grove. scripts/ferrite/growing.js makes a cave of it that fits into the land."""
+    """The game only puts one hidden block into the ground of a new cherry grove or pale garden. scripts/ferrite/growing.js makes a cave of it that fits into the land."""
     pack.block(SEED, {
         "geometry": "minecraft:geometry.full_block", "material_instances": {"*": {"texture": "stone", "isotropic": True}}, "light_dampening": 15,
         "destructible_by_mining": False, "destructible_by_explosion": False, "movable": {"movement_type": "immovable"}, "map_color": "#707070",
@@ -59,29 +59,31 @@ def caves(pack):
         "minecraft:template_pool": {"description": {"identifier": name}, "elements": [
             {"weight": 1, "element": {"element_type": "minecraft:single_pool_element", "location": "quality_of_life/ferrite_cave", "projection": "rigid"}}]},
     })
-    pack.behavior("worldgen/structures/ferrite_cave.json", {
-        "format_version": "1.21.20",
-        "minecraft:jigsaw": {
-            "description": {"identifier": name},
-            "biome_filters": [{"test": "has_biome_tag", "value": "cherry_grove"}],
-            "step": "underground_structures",
-            "start_pool": name,
-            "max_depth": 1,
-            "heightmap_projection": "ocean_floor",
-            "start_height": {"type": "constant", "value": {"absolute": -DEPTH}},
-            "dimension_padding": 0,
-            "liquid_settings": "ignore_waterlogging",
-            "terrain_adaptation": "none",
-        },
-    })
-    pack.behavior("worldgen/structure_sets/ferrite_cave.json", {
-        "format_version": "1.21.20",
-        "minecraft:structure_set": {
-            "description": {"identifier": name},
-            "placement": {"type": "minecraft:random_spread", **PLACEMENT, "spread_type": "linear"},
-            "structures": [{"structure": name, "weight": 1}],
-        },
-    })
+    for biome, placement in PLACEMENTS.items():
+        cave = f"ferrite_cave_{biome}"
+        pack.behavior(f"worldgen/structures/{cave}.json", {
+            "format_version": "1.21.20",
+            "minecraft:jigsaw": {
+                "description": {"identifier": full(cave)},
+                "biome_filters": [{"test": "has_biome_tag", "value": biome}],
+                "step": "underground_structures",
+                "start_pool": name,
+                "max_depth": 1,
+                "heightmap_projection": "ocean_floor",
+                "start_height": {"type": "constant", "value": {"absolute": -DEPTH}},
+                "dimension_padding": 0,
+                "liquid_settings": "ignore_waterlogging",
+                "terrain_adaptation": "none",
+            },
+        })
+        pack.behavior(f"worldgen/structure_sets/{cave}.json", {
+            "format_version": "1.21.20",
+            "minecraft:structure_set": {
+                "description": {"identifier": full(cave)},
+                "placement": {"type": "minecraft:random_spread", **placement, "spread_type": "linear"},
+                "structures": [{"structure": full(cave), "weight": 1}],
+            },
+        })
 
 
 def texts(pack):
