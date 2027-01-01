@@ -83,6 +83,14 @@ export class Plant {
         this.lost = 0;
     }
 
+    /** Starts again with an empty sheet. */
+    clear() {
+        this.parts.fill(0);
+        this.cells = [];
+        this.branches = 0;
+        this.lost = 0;
+    }
+
     /** A whole number from low to high, both included. @param {number} low @param {number} high */
     whole(low, high) {
         return low + Math.floor(this.random.next() * (high - low + 1));

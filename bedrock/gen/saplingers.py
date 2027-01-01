@@ -53,11 +53,12 @@ def behavior(pack, kind, name):
                 "minecraft:is_hidden_when_invisible": {},
                 "minecraft:conditional_bandwidth_optimization": {},
                 "minecraft:loot": {"table": f"loot_tables/entities/{name}.json"},
-                # Only for the button on a touch screen. The script does the rest.
+                # The script does the rest. Somebody who sneaks lets go of its lead instead.
                 "minecraft:interact": {"interactions": [{
-                    "on_interact": {"filters": {"all_of": [
+                    "on_interact": {"event": "quality_of_life:fed", "target": "self", "filters": {"all_of": [
                         {"test": "is_family", "subject": "other", "value": "player"},
-                        {"any_of": [{"test": "has_equipment", "subject": "other", "domain": "hand", "value": treat} for treat in treats]}]}},
+                        {"any_of": [{"test": "has_equipment", "subject": "other", "domain": "hand", "value": treat} for treat in treats]},
+                        {"none_of": [{"all_of": [{"test": "is_sneaking", "subject": "other", "value": True}, {"test": "is_leashed_to", "subject": "other", "value": True}]}]}]}},
                     "use_item": False, "swing": True, "interact_text": "action.interact.feed"}]},
                 "minecraft:behavior.float": {"priority": 0},
                 "minecraft:behavior.panic": {"priority": 1, "speed_multiplier": 1.5},
@@ -66,6 +67,7 @@ def behavior(pack, kind, name):
                 "minecraft:behavior.look_at_player": {"priority": 4, "look_distance": 6, "probability": 0.02},
                 "minecraft:behavior.random_look_around": {"priority": 5},
             },
+            "events": {"quality_of_life:fed": {}},
         },
     })
 
