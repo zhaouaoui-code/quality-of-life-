@@ -6,6 +6,7 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -121,11 +122,82 @@ public class CoffeeWoodGapTest {
 		return flat.substring(0, Math.min(flat.length(), 200));
 	}
 
-	private static String size(Path file) throws IOException {
+	private static BufferedImage read(Path file) throws IOException {
 		try (InputStream stream = Files.newInputStream(file)) {
-			BufferedImage image = ImageIO.read(stream);
-			return image.getWidth() + " by " + image.getHeight();
+			return ImageIO.read(stream);
 		}
+	}
+
+	private static String size(Path file) throws IOException {
+		BufferedImage image = read(file);
+		return image.getWidth() + " by " + image.getHeight();
+	}
+
+	private static BufferedImage picture(String block) throws IOException {
+		return read(FabricLoader.getInstance().getModContainer(QualityOfLife.MOD_ID).orElseThrow().findPath("assets/quality_of_life/textures/block/" + block + ".png").orElseThrow());
+	}
+
+	/** A trapdoor has holes, but the models of the game take its narrow sides from the same picture. */
+	@GameTest
+	public void trapdoorsHaveNoHolesInTheirSides(GameTestHelper helper) throws IOException {
+		BufferedImage picture = picture("coffee_trapdoor");
+		int sides = 0;
+
+		for (Path root : FabricLoader.getInstance().getModContainer("minecraft").orElseThrow().getRootPaths()) {
+			for (String kind : List.of("bottom", "top", "open")) {
+				Path model = root.resolve("assets/minecraft/models/block/template_orientable_trapdoor_" + kind + ".json");
+
+				if (!Files.exists(model)) {
+					continue;
+				}
+
+				for (JsonElement element : JsonParser.parseString(Files.readString(model)).getAsJsonObject().getAsJsonArray("elements")) {
+					for (Map.Entry<String, JsonElement> face : element.getAsJsonObject().getAsJsonObject("faces").entrySet()) {
+						int[] uv = face.getValue().getAsJsonObject().getAsJsonArray("uv").asList().stream().mapToInt(JsonElement::getAsInt).toArray();
+						int left = Math.min(uv[0], uv[2]);
+						int right = Math.max(uv[0], uv[2]);
+						int top = Math.min(uv[1], uv[3]);
+						int bottom = Math.max(uv[1], uv[3]);
+
+						if (right - left == 16 && bottom - top == 16) {
+							continue;
+						}
+
+						sides++;
+
+						for (int x = left; x < right; x++) {
+							for (int y = top; y < bottom; y++) {
+								expect(picture.getRGB(x, y) >>> 24 == 255, "the side " + face.getKey() + " of a trapdoor (" + kind + ") has a hole at " + x + ", " + y);
+							}
+						}
+					}
+				}
+			}
+		}
+
+		helper.assertTrue(sides == 12, "There are " + sides + " narrow sides");
+		finish(helper);
+	}
+
+	/** Three shelves with a redstone signal are one long compartment. The two halves of the picture are its ends, and the part at the lower left is its middle. */
+	@GameTest
+	public void poweredShelvesHaveNoWallsBetweenThem(GameTestHelper helper) throws IOException {
+		BufferedImage picture = picture("coffee_shelf");
+		int[] light = new int[48];
+
+		for (int x = 0; x < light.length; x++) {
+			for (int y = 17; y < 23; y++) {
+				int color = x < 16 ? picture.getRGB(x, y) : x < 32 ? picture.getRGB(x - 16, y + 8) : picture.getRGB(x - 16, y);
+				light[x] += ((color >> 16 & 255) + (color >> 8 & 255) + (color & 255)) / 18;
+			}
+		}
+
+		for (int x = 3; x < 46; x++) {
+			expect(Math.abs(light[x] - light[x - 1]) < 20, "there is a wall at " + x + " in " + Arrays.toString(light));
+		}
+
+		expect(light[0] > light[1] + 40 && light[47] > light[46] + 40, "the shelf has no frame: " + Arrays.toString(light));
+		finish(helper);
 	}
 
 	private void compare(String where, JsonElement expected, JsonElement found) {

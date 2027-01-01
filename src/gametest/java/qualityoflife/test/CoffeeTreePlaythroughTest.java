@@ -16,6 +16,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.gui.screens.inventory.AbstractSignEditScreen;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
+import net.minecraft.client.renderer.block.ModelBlockRenderer;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -24,6 +25,7 @@ import net.minecraft.core.QuartPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BiomeTags;
 import net.minecraft.tags.BlockTags;
@@ -51,6 +53,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.ShelfBlock;
 import net.minecraft.world.level.block.SweetBerryBushBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.entity.ShelfBlockEntity;
@@ -58,6 +61,7 @@ import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.entity.SignText;
 import net.minecraft.world.level.block.entity.SignTextSlot;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.SideChainPart;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
@@ -111,15 +115,21 @@ public class CoffeeTreePlaythroughTest extends Playthrough {
 			step("trees in a savanna", this::visitSavanna);
 			step("the site", this::prepareSite);
 			step("a sapling grows", this::grow);
+			step("a field grows", this::growField);
 			step("felling a tree", this::fell);
 			step("all sizes", this::compareSizes);
+			step("leaves without holes", this::turnOffCutoutLeaves);
 			step("items", this::photographItems);
 			step("other woods", this::compareWoods);
+			step("shelves with a signal", this::powerShelves);
+			step("trapdoors from the side", this::compareTrapdoors);
 			step("signs", this::writeSigns);
 			step("a house", this::build);
 			step("its door", this::openDoor);
 			step("boats", this::row);
 			step("trees in a jungle", this::visitJungle);
+			step("trees in a sparse jungle", () -> visitOtherJungle("sparse jungle", Biomes.SPARSE_JUNGLE));
+			step("trees in a bamboo jungle", () -> visitOtherJungle("bamboo jungle", Biomes.BAMBOO_JUNGLE));
 		}
 
 		finish();
@@ -127,23 +137,31 @@ public class CoffeeTreePlaythroughTest extends Playthrough {
 
 	// Getting around
 
+	/** The first big one around the middle of the world, or the biggest. */
 	private BlockPos find(String name, Predicate<Holder<Biome>> biome) {
 		BlockPos pos = onServer(level -> {
 			BiomeResolver biomes = level.getChunkSource().getGenerator().getBiomeSource().createUncachedResolver(level.getChunkSource().randomState());
 			Predicate<BlockPos> isThere = place -> biome.test(biomes.getNoiseBiome(QuartPos.fromBlock(place.getX()), QuartPos.fromBlock(80), QuartPos.fromBlock(place.getZ())));
+			BlockPos best = null;
+			long most = 0;
 
 			for (BlockPos place : BlockPos.spiralAround(BlockPos.ZERO, 60, Direction.EAST, Direction.SOUTH)) {
 				BlockPos middle = place.multiply(128);
+				long size = isThere.test(middle) ? BlockPos.betweenClosedStream(-4, 0, -4, 4, 0, 4).filter(offset -> isThere.test(middle.offset(offset.getX() * 24, 0, offset.getZ() * 24))).count() : 0;
 
-				// A big one, not just a few blocks of it.
-				if (isThere.test(middle) && BlockPos.betweenClosedStream(-4, 0, -4, 4, 0, 4).filter(offset -> isThere.test(middle.offset(offset.getX() * 24, 0, offset.getZ() * 24))).count() > 70) {
-					return middle;
+				if (size > most) {
+					best = middle;
+					most = size;
+				}
+
+				if (most > 70) {
+					break;
 				}
 			}
 
-			return null;
+			return best;
 		});
-		check(pos != null, "There is no big " + name + " in this world");
+		check(pos != null, "There is no " + name + " in this world");
 		System.out.println("PLAYTHROUGH measured: a " + name + " at " + pos.toShortString());
 		goTo(Level.OVERWORLD, pos.getX() + 0.5, 160.0, pos.getZ() + 0.5);
 		context.waitTicks(100);
@@ -321,8 +339,6 @@ public class CoffeeTreePlaythroughTest extends Playthrough {
 			watch(view.getValue().camera, view.getValue().target);
 			photograph(name + view.getKey());
 		}
-
-		fly(name, trees);
 	}
 
 	/** Past as many trees as possible, and through as few other things as possible. */
@@ -378,12 +394,21 @@ public class CoffeeTreePlaythroughTest extends Playthrough {
 	private void visitSavanna() {
 		BlockPos savanna = find("savanna", biome -> biome.is(Biomes.SAVANNA));
 		this.place = onServer(level -> top(level, savanna)).below();
-		photographTrees("coffee-trees-in-a-savanna", countTrees("savanna", biome -> biome.is(BiomeTags.IS_SAVANNA)));
+		List<Tree> trees = countTrees("savanna", biome -> biome.is(BiomeTags.IS_SAVANNA));
+		photographTrees("coffee-trees-in-a-savanna", trees);
+		fly("coffee-trees-in-a-savanna", trees);
 	}
 
 	private void visitJungle() {
 		find("jungle", biome -> biome.is(Biomes.JUNGLE));
-		photographTrees("coffee-trees-in-a-jungle", countTrees("jungle", biome -> biome.is(BiomeTags.IS_JUNGLE)));
+		List<Tree> trees = countTrees("jungle", biome -> biome.is(Biomes.JUNGLE));
+		photographTrees("coffee-trees-in-a-jungle", trees);
+		fly("coffee-trees-in-a-jungle", trees);
+	}
+
+	private void visitOtherJungle(String name, ResourceKey<Biome> key) {
+		find(name, biome -> biome.is(key));
+		photographTrees("coffee-trees-in-a-" + name.replace(' ', '-'), countTrees(name, biome -> biome.is(key)));
 	}
 
 	// A flat site
@@ -448,6 +473,30 @@ public class CoffeeTreePlaythroughTest extends Playthrough {
 		roll(clip, 14);
 		context.getInput().releaseKey(options -> options.keyDown);
 		roll(clip, 20);
+	}
+
+	/** Saplings with one free block between them all become trees. Each one gets a random tick every second tick, or it would take half an hour. */
+	private void growField() {
+		clear();
+		List<BlockPos> field = BlockPos.betweenClosedStream(0, 0, 0, 4, 0, 2).map(pos -> this.place.offset(pos.getX() * 2 - 4, 1, pos.getZ() * 2)).toList();
+		server(level -> field.forEach(pos -> level.setBlockAndUpdate(pos, CoffeeWood.SAPLING.defaultBlockState())));
+		watch(at(0.0, 5.0, -6.5), at(0.0, 1.0, 1.5));
+		photograph("coffee-saplings-in-a-field");
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		this.frames = 0;
+		String clip = "coffee-trees-growing-in-a-field";
+		roll(clip, 10);
+
+		for (int i = 0; i < 100 && field.stream().anyMatch(pos -> isThere(pos, CoffeeWood.SAPLING)); i++) {
+			server(level -> field.stream().filter(pos -> level.getBlockState(pos).is(CoffeeWood.SAPLING)).forEach(pos -> level.getBlockState(pos).randomTick(level, pos, level.getRandom())));
+			roll(clip, 2);
+		}
+
+		roll(clip, 20);
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		photograph("coffee-trees-in-a-field");
+		check(field.stream().allMatch(pos -> isThere(pos, CoffeeWood.LOG)), "These did not grow: " + field.stream().filter(pos -> !isThere(pos, CoffeeWood.LOG)).toList());
+		server(level -> BlockPos.betweenClosed(this.place.offset(-7, 1, -3), this.place.offset(7, 6, 7)).forEach(pos -> level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS)));
 	}
 
 	/** Until it is gone. */
@@ -545,6 +594,23 @@ public class CoffeeTreePlaythroughTest extends Playthrough {
 		server(level -> BlockPos.betweenClosed(this.place.offset(-12, 1, 5), this.place.offset(14, 9, 17)).forEach(pos -> level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE)));
 	}
 
+	/** In the fast graphics preset the game fills the holes of all leaves. The twigs are nearly all hole. */
+	private void turnOffCutoutLeaves() {
+		clear();
+		plant(this.place.offset(-2, 1, 3), 77);
+		server(level -> BlockPos.betweenClosed(this.place.offset(2, 1, 3), this.place.offset(3, 2, 4)).forEach(pos -> level.setBlock(pos, Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true), Block.UPDATE_CLIENTS)));
+		watch(at(0.3, 2.6, -2.2), at(0.3, 1.7, 3.0));
+		photograph("coffee-tree-with-cutout-leaves");
+		context.runOnClient(client -> client.options.cutoutLeaves().set(false));
+		context.waitTicks(20);
+		photograph("coffee-tree-without-cutout-leaves");
+		context.runOnClient(client -> client.options.cutoutLeaves().set(true));
+		context.waitTicks(20);
+		System.out.println("PLAYTHROUGH measured: holes are filled: oak " + ModelBlockRenderer.forceOpaque(false, Blocks.OAK_LEAVES.defaultBlockState()) + ", coffee " + ModelBlockRenderer.forceOpaque(false, CoffeeWood.LEAVES.defaultBlockState()));
+		check(ModelBlockRenderer.forceOpaque(false, Blocks.OAK_LEAVES.defaultBlockState()), "The game does not fill the holes of oak leaves");
+		check(!ModelBlockRenderer.forceOpaque(false, CoffeeWood.LEAVES.defaultBlockState()), "The holes of the twigs are filled");
+	}
+
 	private static final List<Item> ITEMS = List.of(CoffeeWood.LOG.asItem(), CoffeeWood.WOOD.asItem(), CoffeeWood.STRIPPED_LOG.asItem(), CoffeeWood.STRIPPED_WOOD.asItem(), CoffeeWood.PLANKS.asItem(), CoffeeWood.STAIRS.asItem(),
 			CoffeeWood.SLAB.asItem(), CoffeeWood.FENCE.asItem(), CoffeeWood.FENCE_GATE.asItem(), CoffeeWood.DOOR.asItem(), CoffeeWood.TRAPDOOR.asItem(), CoffeeWood.PRESSURE_PLATE.asItem(), CoffeeWood.BUTTON.asItem(), CoffeeWood.SHELF.asItem(),
 			CoffeeWood.SIGN.asItem(), CoffeeWood.HANGING_SIGN.asItem(), CoffeeWood.BOAT_ITEM, CoffeeWood.CHEST_BOAT_ITEM, CoffeeWood.LEAVES.asItem(), CoffeeWood.SAPLING.asItem(), BERRIES, Items.OAK_SIGN, Items.OAK_HANGING_SIGN, Items.OAK_BOAT, Items.OAK_CHEST_BOAT,
@@ -602,6 +668,53 @@ public class CoffeeTreePlaythroughTest extends Playthrough {
 		watch(at(7.5, 2.6, 2.0), at(7.5, 1.9, 7.0));
 		photograph("coffee-logs-as-a-wall");
 		server(level -> BlockPos.betweenClosed(this.place.offset(-12, 1, 4), this.place.offset(12, 9, 7)).forEach(pos -> level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE)));
+	}
+
+	/** One, two and three side by side, of coffee wood and of cherry wood below. */
+	private void powerShelves() {
+		clear();
+		List<Integer> places = List.of(-4, -2, -1, 1, 2, 3);
+		server(level -> {
+			BlockPos.betweenClosed(-5, 1, 5, 4, 4, 5).forEach(pos -> put(level, pos.getX(), pos.getY(), pos.getZ(), "smooth_stone"));
+
+			for (int x : places) {
+				put(level, x, 3, 4, "coffee_shelf[facing=north]");
+				put(level, x, 1, 4, "cherry_shelf[facing=north]");
+			}
+
+			for (int x : places) {
+				put(level, x, 3, 5, "redstone_block");
+				put(level, x, 1, 5, "redstone_block");
+			}
+		});
+		context.waitTicks(10);
+		List<BlockState> shelves = onServer(level -> places.stream().map(x -> level.getBlockState(this.place.offset(x, 3, 4))).toList());
+		check(shelves.stream().allMatch(shelf -> shelf.getValue(ShelfBlock.POWERED)) && shelves.get(4).getValue(ShelfBlock.SIDE_CHAIN_PART) == SideChainPart.CENTER, "They are " + shelves);
+		watch(at(-0.5, 2.6, -1.5), at(-0.5, 2.5, 4.0));
+		photograph("coffee-shelves-with-a-signal");
+		watch(at(2.0, 3.6, 1.6), at(2.0, 3.5, 4.0));
+		photograph("coffee-shelves-with-a-signal-near");
+		server(level -> BlockPos.betweenClosed(this.place.offset(-5, 1, 4), this.place.offset(4, 4, 5)).forEach(pos -> level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS)));
+	}
+
+	/** Closed below, closed above, and open. In front those of coffee wood, behind them those of cherry wood. */
+	private void compareTrapdoors() {
+		clear();
+		server(level -> {
+			for (int i = 0; i < 2; i++) {
+				String wood = i == 0 ? "coffee" : "cherry";
+				put(level, -3, 1 + i * 2, 2 + i, wood + "_trapdoor[facing=north,half=bottom]");
+				put(level, -1, 1 + i * 2, 2 + i, wood + "_trapdoor[facing=north,half=top]");
+				put(level, 1, 1 + i * 2, 2 + i, wood + "_trapdoor[facing=north,open=true]");
+				put(level, 3, 1 + i * 2, 2 + i, wood + "_trapdoor[facing=east,open=true]");
+			}
+		});
+		watch(at(0.0, 2.4, -1.5), at(0.0, 2.1, 2.0));
+		photograph("coffee-trapdoors");
+		watch(at(-4.6, 2.2, 0.2), at(-2.0, 1.5, 2.3));
+		photograph("coffee-trapdoors-closed-near");
+		watch(at(2.6, 2.1, 0.4), at(1.9, 1.5, 2.2));
+		photograph("coffee-trapdoors-open-near");
 	}
 
 	// Building

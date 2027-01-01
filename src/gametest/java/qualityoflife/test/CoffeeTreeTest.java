@@ -39,6 +39,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoublePlantBlock;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.SaplingBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.feature.Feature;
 
@@ -116,7 +117,7 @@ public class CoffeeTreeTest {
 
 	@GameTest
 	public void treesNeedRoom(GameTestHelper helper) {
-		for (Block obstacle : List.of(Blocks.STONE, Blocks.OAK_LEAVES, Blocks.OAK_LOG, Blocks.WATER, Blocks.COBBLESTONE_WALL, CoffeeWood.LEAVES)) {
+		for (Block obstacle : List.of(Blocks.STONE, Blocks.WATER, Blocks.COBBLESTONE_WALL)) {
 			CoffeeTest.ground(helper, Blocks.GRASS_BLOCK);
 			helper.setBlock(PLACE.above().east(), obstacle);
 			BlockState before = helper.getBlockState(PLACE.above().east());
@@ -137,6 +138,20 @@ public class CoffeeTreeTest {
 			clear(helper);
 		}
 
+		// Other trees are no hindrance. They keep what they have, and only the trunk takes the room of leaves.
+		for (Block neighbor : List.of(Blocks.OAK_LEAVES, Blocks.OAK_LOG, CoffeeWood.LEAVES, CoffeeWood.LOG)) {
+			for (int i = 0; i < 20; i++) {
+				CoffeeTest.ground(helper, Blocks.GRASS_BLOCK);
+				helper.setBlock(PLACE.above().east(), neighbor);
+				BlockState before = helper.getBlockState(PLACE.above().east());
+				helper.setBlock(PLACE.above(), Blocks.OAK_LEAVES);
+				helper.assertTrue(grow(helper, i), neighbor + " stopped it");
+				helper.assertTrue(helper.getBlockState(PLACE.above().east()).is(before.getBlock()), "It took the room of " + neighbor);
+				helper.assertBlockPresent(CoffeeWood.LOG, PLACE.above());
+				clear(helper);
+			}
+		}
+
 		// What a tree of the game grows through is no hindrance, and no half of a tall plant is left over.
 		for (int i = 0; i < 20; i++) {
 			CoffeeTest.ground(helper, Blocks.GRASS_BLOCK);
@@ -146,6 +161,36 @@ public class CoffeeTreeTest {
 			helper.assertTrue(grow(helper, i), "Grass stopped it");
 			helper.assertTrue(find(helper, Blocks.TALL_GRASS).isEmpty(), "Half of the grass is left");
 			clear(helper);
+		}
+
+		helper.succeed();
+	}
+
+	/** Planted as close together as possible, and with one free block between them. */
+	@GameTest(padding = 12)
+	public void wholeFieldsGrow(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+
+		for (int distance : new int[] {1, 2}) {
+			List<BlockPos> field = BlockPos.betweenClosedStream(0, 0, 0, 5, 0, 5).map(pos -> PLACE.offset((pos.getX() - 2) * distance, 0, (pos.getZ() - 2) * distance)).toList();
+			BlockPos.betweenClosed(PLACE.offset(-7, -1, -7), PLACE.offset(9, -1, 9)).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.GRASS_BLOCK));
+			field.forEach(pos -> helper.setBlock(pos, CoffeeWood.SAPLING));
+
+			for (int i = 0; i < 100; i++) {
+				for (BlockPos pos : field) {
+					BlockState state = helper.getBlockState(pos);
+
+					if (state.getBlock() instanceof SaplingBlock sapling) {
+						sapling.advanceTree(level, helper.absolutePos(pos), state, level.getRandom());
+					}
+				}
+			}
+
+			long grown = field.stream().filter(pos -> helper.getBlockState(pos).is(CoffeeWood.LOG) && helper.getBlockState(pos.above()).is(CoffeeWood.LOG)).count();
+			List<BlockPos> leaves = BlockPos.betweenClosedStream(PLACE.offset(-7, 0, -7), PLACE.offset(9, 5, 9)).map(BlockPos::immutable).filter(pos -> helper.getBlockState(pos).is(CoffeeWood.LEAVES)).toList();
+			System.out.println("COFFEE " + grown + " of " + field.size() + " saplings at a distance of " + distance + " have grown, with " + leaves.size() + " leaves");
+			helper.assertTrue(grown == field.size(), "Only " + grown + " of " + field.size() + " saplings have grown at a distance of " + distance);
+			BlockPos.betweenClosed(PLACE.offset(-7, -1, -7), PLACE.offset(9, 5, 9)).forEach(pos -> level.setBlock(helper.absolutePos(pos), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS));
 		}
 
 		helper.succeed();
@@ -267,7 +312,7 @@ public class CoffeeTreeTest {
 
 		System.out.println("COFFEE leaves drop " + averages);
 		helper.assertTrue(Math.abs(averages.get("by hand two of them") - 1.0 / 3.0) < 0.04, "Two berries are too rare or too common: " + averages);
-		helper.assertTrue(Math.abs(averages.get("by hand saplings") - 0.05) < 0.02, "Saplings are too rare or too common: " + averages);
+		helper.assertTrue(Math.abs(averages.get("by hand saplings") - 0.2) < 0.03, "Saplings are too rare or too common: " + averages);
 		helper.assertTrue(averages.get("by hand sticks") > 0.01, "There are no sticks: " + averages);
 		helper.assertTrue(averages.get("with Fortune III berries") > averages.get("by hand berries") + 0.5, "Fortune is no use: " + averages);
 
@@ -282,6 +327,28 @@ public class CoffeeTreeTest {
 			helper.assertTrue(new ItemStack(tool).getDestroySpeed(leaves) == new ItemStack(tool).getDestroySpeed(Blocks.OAK_LEAVES.defaultBlockState()), tool + " is not as fast as with other leaves");
 		}
 
+		helper.succeed();
+	}
+
+	/** The leaves don't get new berries, so every harvest needs a new tree. */
+	@GameTest
+	public void treesGiveBackTheirSaplings(GameTestHelper helper) {
+		int trees = 400;
+		int saplings = 0;
+		int without = 0;
+
+		for (int i = 0; i < trees; i++) {
+			CoffeeTest.ground(helper, Blocks.GRASS_BLOCK);
+			helper.assertTrue(grow(helper, i), "Nothing grew");
+			int found = find(helper, CoffeeWood.LEAVES).stream().flatMap(pos -> drops(helper, ItemStack.EMPTY).stream()).filter(stack -> stack.is(CoffeeWood.SAPLING.asItem())).mapToInt(ItemStack::getCount).sum();
+			saplings += found;
+			without += found == 0 ? 1 : 0;
+			clear(helper);
+		}
+
+		System.out.println("COFFEE a tree gives back " + saplings / (double) trees + " saplings, and " + without + " of " + trees + " trees give none");
+		helper.assertTrue(saplings > trees * 1.5 && saplings < trees * 3, trees + " trees gave " + saplings + " saplings");
+		helper.assertTrue(without < trees / 5, without + " of " + trees + " trees gave no sapling");
 		helper.succeed();
 	}
 

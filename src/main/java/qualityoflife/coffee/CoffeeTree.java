@@ -16,6 +16,7 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BiomeTags;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
@@ -66,14 +67,15 @@ public record CoffeeTree() implements Feature {
 		return CODEC;
 	}
 
-	/** A smaller one if there is no room for a bigger one. It never grows into something else, and never has to do without some of its leaves. */
+	/** A smaller one if there is no room for a bigger one. It never grows into something else. Only beside other trees it does without some of its leaves. */
 	@Override
 	public boolean place(WorldGenLevel level, ChunkGenerator generator, RandomSource random, BlockPos base) {
 		for (int size = random.nextInt(Size.values().length); size >= 0; size--) {
 			for (int i = 0; i < ATTEMPTS; i++) {
 				Map<BlockPos, BlockState> tree = draw(Size.values()[size], base, random);
 
-				if (tree.keySet().stream().allMatch(pos -> hasRoom(level, pos))) {
+				if (tree.entrySet().stream().allMatch(part -> hasRoom(level, part.getKey(), part.getValue()))) {
+					tree.entrySet().removeIf(part -> part.getValue().is(CoffeeWood.LEAVES) && isTree(level.getBlockState(part.getKey())));
 					tree.keySet().forEach(pos -> clear(level, pos));
 					tree.forEach((pos, state) -> setBlock(level, pos, state));
 
@@ -89,9 +91,16 @@ public record CoffeeTree() implements Feature {
 		return false;
 	}
 
-	private static boolean hasRoom(WorldGenLevel level, BlockPos pos) {
+	private static boolean isTree(BlockState state) {
+		return state.is(BlockTags.LEAVES) || state.is(BlockTags.LOGS);
+	}
+
+	/** Trees that somebody planted may grow into each other, like those of the game. In new land they keep away from others, so that every crown is whole. */
+	private static boolean hasRoom(WorldGenLevel level, BlockPos pos, BlockState part) {
 		BlockState state = level.getBlockState(pos);
-		return level.isInsideBuildHeight(pos) && (state.isAir() || state.is(BlockTags.REPLACEABLE_BY_TREES) && state.getFluidState().isEmpty() && !state.is(BlockTags.LEAVES) && !state.is(Blocks.VINE));
+		boolean isPlant = state.is(BlockTags.REPLACEABLE_BY_TREES) && state.getFluidState().isEmpty();
+		boolean isFree = level instanceof ServerLevel ? isPlant || part.is(CoffeeWood.LEAVES) && isTree(state) : isPlant && !isTree(state) && !state.is(Blocks.VINE);
+		return level.isInsideBuildHeight(pos) && (state.isAir() || isFree);
 	}
 
 	/** The other half of a tall plant would be left over. */
