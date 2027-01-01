@@ -14,6 +14,7 @@ import net.minecraft.world.level.levelgen.structure.Structure;
 import org.jspecify.annotations.Nullable;
 
 import qualityoflife.QualityOfLife;
+import qualityoflife.ferrite.Ferrite;
 import qualityoflife.ferrite.FerriteCavePiece;
 
 /** Places where one kind is more common than its ore would make it. */
@@ -35,6 +36,9 @@ public enum GremlinHome {
 	private static final int MOUNTAIN_TOP = 100;
 	/** How many of those on top are the favorite of the place. */
 	private static final float FAVORITE_ON_TOP = 0.01F;
+	/** So much ferrite is so near to every place in a ferrite cave. */
+	private static final int ENOUGH_FERRITE = 12;
+	private static final int NEAR = 3;
 
 	/** The kind that is at home in the dark here. */
 	public final GremlinType favorite;
@@ -65,12 +69,19 @@ public enum GremlinHome {
 		return null;
 	}
 
-	/** Whether this is inside of a ferrite cave. Around it there are rock and other caves, and someone may have built something in it. */
+	/**
+	 * Whether this is inside of a ferrite cave. Around it there are rock and other caves, and someone may have built something in it.
+	 * Where it runs through a huge cave of the land, nothing of it is left.
+	 */
 	public static boolean isInFerriteCave(ServerLevel level, BlockPos pos) {
 		Registry<Structure> structures = level.registryAccess().lookupOrThrow(Registries.STRUCTURE);
 		return level.structureManager().startsForStructure(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ()),
 				structure -> structures.wrapAsHolder(structure).is(FERRITE_CAVE.structures)).stream().flatMap(start -> start.getPieces().stream())
-				.anyMatch(piece -> piece instanceof FerriteCavePiece cave ? cave.isHollow(pos) && !cave.isHollow(pos.below()) : piece.getBoundingBox().isInside(pos));
+				.anyMatch(piece -> piece instanceof FerriteCavePiece cave ? cave.isHollow(pos) && !cave.isHollow(pos.below()) && isFerriteAround(level, pos) : piece.getBoundingBox().isInside(pos));
+	}
+
+	private static boolean isFerriteAround(ServerLevel level, BlockPos pos) {
+		return BlockPos.betweenClosedStream(pos.offset(-NEAR, -NEAR, -NEAR), pos.offset(NEAR, NEAR, NEAR)).filter(near -> level.getBlockState(near).is(Ferrite.FERRITE)).limit(ENOUGH_FERRITE).count() == ENOUGH_FERRITE;
 	}
 
 	/** The landscape above this place, or null if it is none of these. Caves have biomes of their own, so only the surface counts. */

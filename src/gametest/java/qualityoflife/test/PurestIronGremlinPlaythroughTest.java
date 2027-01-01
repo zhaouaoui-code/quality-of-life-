@@ -223,7 +223,7 @@ public class PurestIronGremlinPlaythroughTest extends CavePlaythrough {
 
 						if (gremlin.ore == GremlinType.PUREST_IRON) {
 							check(isInside, "One of purest iron outside of all ferrite caves: " + pos);
-							check(BlockPos.betweenClosedStream(pos.offset(-3, -3, -3), pos.offset(3, 3, 3)).filter(near -> level.getBlockState(near).is(Ferrite.FERRITE)).count() > 12, "No ferrite around " + pos);
+							check(BlockPos.betweenClosedStream(pos.offset(-3, -3, -3), pos.offset(3, 3, 3)).filter(near -> level.getBlockState(near).is(Ferrite.FERRITE)).count() >= 12, "No ferrite around " + pos);
 						}
 
 						(isInside ? inside : outside).add(level, gremlin);
