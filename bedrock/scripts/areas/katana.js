@@ -21,8 +21,8 @@ system.beforeEvents.startup.subscribe(({ itemComponentRegistry }) => {
 // The line below the name that says what two of them do
 const LORE = "quality_of_life.katana.lore";
 world.afterEvents.playerInventoryItemChange.subscribe(({ player, slot }) => {
-    const container = player.getComponent("minecraft:inventory")?.container;
-    // It may be somewhere else by now
+    // They may have left, and it may be somewhere else by now
+    const container = player.isValid ? player.getComponent("minecraft:inventory")?.container : undefined;
     const katana = container?.getItem(slot), lore = katana?.typeId === KATANA ? katana.getRawLore() : undefined;
     if (!katana || !lore || lore.some((line) => JSON.stringify(line).includes(LORE))) return;
     katana.setLore([{ translate: LORE }, ...lore]);
