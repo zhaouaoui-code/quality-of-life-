@@ -28,15 +28,18 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.BlocksAttacks;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 import qualityoflife.QualityOfLife;
@@ -319,6 +322,28 @@ public final class Guard {
 	public static @Nullable ItemStack heldUp(ServerPlayer player) {
 		Block block = isHit(player) ? player.getAttached(BLOCKS) : null;
 		return block == null ? null : block.shield;
+	}
+
+	/**
+	 * Called when the game wants to know from which side something hits somebody with a shield. For the game that is where it touches
+	 * them, so an arrow from in front of them comes from behind if it only grazes their side. At katanas it comes from where it flew.
+	 *
+	 * @param angle between where they look and where it touches them
+	 */
+	public static double angleOf(DamageSource source, double angle) {
+		if (target == null || !(source.getDirectEntity() instanceof Projectile projectile) || source.is(DamageTypeTags.IS_EXPLOSION)) {
+			return angle;
+		}
+
+		Vec3 back = projectile.getDeltaMovement().horizontal().reverse();
+
+		// It falls on them from above.
+		if (back.horizontalDistance() < 0.01) {
+			return angle;
+		}
+
+		double ahead = Vec3.directionFromRotation(0.0F, target.getYHeadRot()).dot(back.normalize());
+		return Math.min(angle, Math.acos(Math.clamp(ahead, -1.0, 1.0)));
 	}
 
 	/** Called when somebody hits it who can keep others from using their shield for a while. */

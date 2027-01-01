@@ -440,6 +440,47 @@ public class GuardTest {
 		level.addFreshEntity(projectile);
 	}
 
+	/** Arrows that come from the front are stopped, also if they only graze a side. */
+	@GameTest
+	public void arrowsFromTheSide(GameTestHelper helper) {
+		ground(helper);
+		Fighter samurai = defender(helper, 2.5, 1.5, Defence.KATANAS);
+		Fighter knight = defender(helper, 2.5, 6.0, Defence.SHIELD);
+		TreeMap<Integer, List<Integer>> passed = new TreeMap<>();
+
+		for (int angle : new int[] {-100, -85, -60, -45, 0, 45, 60, 85, 100, 180}) {
+			int[] passes = {0, 0};
+
+			for (double beside = -0.25; beside < 0.3; beside += 0.125) {
+				for (Fighter player : List.of(samurai, knight)) {
+					int i = player == samurai ? 0 : 1;
+					prepare(player, i == 0 ? Defence.KATANAS : Defence.SHIELD);
+					Vec3 from = new Vec3(Math.cos(Math.toRadians(angle)), 0.0, Math.sin(Math.toRadians(angle)));
+					AbstractArrow arrow = EntityTypes.ARROW.create(helper.getLevel(), EntitySpawnReason.COMMAND);
+					arrow.setPos(player.position().add(from.scale(2.0)).add(-from.z * beside, 1.2, from.x * beside));
+					arrow.shoot(-from.x, 0.0, -from.z, 1.6F, 0.0F);
+
+					for (int tick = 0; tick < 3 && !arrow.isRemoved() && arrow.getDeltaMovement().dot(from) < 0.0; tick++) {
+						arrow.tick();
+					}
+
+					boolean isBack = !arrow.isRemoved() && arrow.getDeltaMovement().dot(from) > 0.0;
+					helper.assertTrue(isBack == (lost(player) == 0.0F), "At " + angle + " degrees and " + beside + " beside the middle it does " + lost(player) + " and flies on with " + arrow.getDeltaMovement());
+					passes[i] += isBack ? 0 : 1;
+					arrow.discard();
+				}
+			}
+
+			passed.put(angle, List.of(passes[0], passes[1]));
+		}
+
+		measured("of 5 arrows from each angle, so many get past katanas and past a shield: " + passed);
+		passed.forEach((angle, passes) -> helper.assertTrue(Math.abs(angle) < 90 ? passes.get(0) == 0 : passes.get(0).equals(passes.get(1)), "At " + angle + " degrees " + passes.get(0) + " arrows get past them, and " + passes.get(1) + " past a shield"));
+		helper.assertTrue(passed.get(180).get(0) == 5, "They stop arrows from behind");
+		leave(samurai, knight);
+		helper.succeed();
+	}
+
 	@GameTest(maxTicks = 100, padding = 8)
 	public void creeper(GameTestHelper helper) {
 		BlockPos.betweenClosed(0, 0, 0, 7, 0, 7).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.BEDROCK));

@@ -817,16 +817,22 @@ public class GuardPlaythroughTest extends Playthrough {
 			server(level -> samurai.setHealth(20.0F));
 			this.frames = 0;
 			double farthest = 0.0;
+			float[] lost = {0.0F};
 
 			for (int tick = 0; tick < 84; tick++) {
 				int now = tick;
 				server(level -> {
 					if (now == 3) {
+						samurai.setHealth(20.0F);
 						samurai.setArrowCount(0);
 						check(Guard.start(samurai), "They can't cross them");
 					}
 
 					samurai.doTick();
+
+					if (Guard.isOn(samurai)) {
+						lost[0] = Math.max(lost[0], 20.0F - samurai.getHealth());
+					}
 				});
 				filmOne(clip, this.frames++);
 
@@ -841,7 +847,8 @@ public class GuardPlaythroughTest extends Playthrough {
 				}
 			}
 
-			measured("%s: afterwards the nearest husk is %.1f blocks away", clip, farthest);
+			measured("%s: they lose %.1f health, and afterwards the nearest husk is %.1f blocks away", clip, lost[0], farthest);
+			check(lost[0] == 0.0F, "In " + clip + " they lose " + lost[0] + " health while they block");
 			check(farthest > 4.0, "After " + clip + " a husk only gets " + farthest + " blocks away");
 			leave(samurai);
 		}
