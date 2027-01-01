@@ -44,5 +44,6 @@ Sneak to put the Pan down on sand or gravel there. On everything else, and in al
 - While you are too hungry to sprint, Coffee Rush shows 3½ food, because the game lets nobody sprint with less. What you don't really have goes away when you eat or when the rush ends.
   You don't starve meanwhile.
 - The strongest beans always lie first in the Pan.
+- Blocks, buckets and everything else in your hand take beans out of the Pan too. Sneak to place a block next to it.
 - The Pan only knows about rain from the moment on when the weather changes. If it is raining while you add this version to your world, berries dry until the next rain.
 - While you sift, the Pan moves like a brush.
