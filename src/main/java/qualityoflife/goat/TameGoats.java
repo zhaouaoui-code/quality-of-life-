@@ -41,7 +41,17 @@ public final class TameGoats {
 	static final byte LOWER_HEAD = 58;
 	static final byte RAISE_HEAD = 59;
 
+	/** PROBE: what the goats with the tag "probe" think. */
+	public static final java.util.Map<Goat, String> TRACE = new java.util.WeakHashMap<>();
+	public static final java.util.Map<Goat, String> CHOICE = new java.util.WeakHashMap<>();
+
 	private TameGoats() {
+	}
+
+	/** Whether it has no time for a ride. Boats pick up whoever touches them, and it would sit next to its enemy and do nothing. */
+	public static boolean staysOutOf(Goat goat, net.minecraft.world.entity.Entity vehicle) {
+		return !goat.entityTags().contains("probe_old") && goat.hasAttached(TAME) && (goat.getBrain().hasMemoryValue(net.minecraft.world.entity.ai.memory.MemoryModuleType.ATTACK_TARGET)
+				|| vehicle.hasPassenger(rider -> rider instanceof LivingEntity living && qualityoflife.Foes.isWorthSeeking(owner(goat), living, null)));
 	}
 
 	/** Attachments have to be known before the first world is loaded. */

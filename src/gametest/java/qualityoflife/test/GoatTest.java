@@ -1244,4 +1244,735 @@ public class GoatTest {
 		helper.onEachTick(() -> helper.assertTrue(lost(owner) == 0.0F, "It rams its new owner"));
 		helper.runAfterDelay(80, () -> finish(helper, owner));
 	}
+
+	// PROBE
+
+	private static String at(GameTestHelper helper, Entity entity) {
+		Vec3 pos = helper.relativeVec(entity.position());
+		return String.format(java.util.Locale.ROOT, "(%.2f %.2f %.2f)", pos.x, pos.y, pos.z);
+	}
+
+	private static String type(Entity entity) {
+		return entity == null ? "-" : entity.getType().toShortString();
+	}
+
+	private static final java.util.Map<String, Integer> SHOWN = new java.util.HashMap<>();
+
+	/** Plays the situation for 198 ticks and tells what happened. Nothing fails here. */
+	private static void probe(GameTestHelper helper, String name, boolean old, EntityType<?> vehicle, double angle, boolean lake) {
+		double x = 5.5;
+		double y = 1.0;
+		double z = 5.5;
+		Herder owner;
+
+		if (lake) {
+			lake(helper);
+			x = 7.5;
+			y = 3.95;
+			owner = player(helper, 0.5, 5.5, ItemStack.EMPTY);
+			owner.snapTo(helper.absoluteVec(new Vec3(0.5, 4.0, 5.5)));
+		} else {
+			ground(helper, 8, 8);
+			owner = player(helper, 1.5, 1.5, ItemStack.EMPTY);
+		}
+
+		Goat goat = angle >= 0.0 ? wildGoat(helper, 4.0 + 3.2 * Math.cos(angle), 4.0 + 3.2 * Math.sin(angle)) : wildGoat(helper, lake ? 2.5 : 1.5, lake ? 5.5 : 3.5);
+
+		if (angle >= 0.0) {
+			x = z = 4.0;
+		}
+
+		if (lake) {
+			goat.snapTo(helper.absoluteVec(new Vec3(2.5, 3.0, 5.5)));
+		}
+
+		if (old) {
+			goat.addTag("probe_old");
+		}
+
+		tame(goat, owner);
+		Mob husk = dummy(helper, EntityTypes.HUSK, x, y, z);
+		Entity boat = put(helper, vehicle, x, y, z);
+		helper.assertTrue(husk.startRiding(boat), "It doesn't get in");
+		hitsOwner(owner, goat, husk);
+		List<String> lines = new ArrayList<>();
+		String[] last = {""};
+		long[] hit = {-1L};
+		long[] rode = {-1L};
+		helper.onEachTick(() -> {
+			if (hit[0] == Long.MAX_VALUE) {
+				return;
+			}
+
+			long tick = helper.getTick();
+			String now = "ram " + goat.getBrain().isActive(Activity.RAM) + " target " + type(goat.getBrain().getMemory(MemoryModuleType.ATTACK_TARGET).orElse(null))
+					+ " cooldown " + goat.getBrain().getMemory(MemoryModuleType.RAM_COOLDOWN_TICKS).isPresent() + " rides " + type(goat.getVehicle()) + " | " + TameGoats.TRACE.get(goat) + " | " + TameGoats.CHOICE.get(goat)
+					+ " | owner hit by " + type(owner.getLastHurtByMob()) + " husk rides " + type(husk.getVehicle()) + " lost " + lost(husk) + " | goat " + at(helper, goat) + " husk " + at(helper, husk) + " boat " + at(helper, boat);
+
+			if (!now.equals(last[0])) {
+				lines.add("t" + tick + " " + now);
+				last[0] = now;
+			}
+
+			if (rode[0] < 0 && goat.isPassenger()) {
+				rode[0] = tick;
+			}
+
+			if (hit[0] < 0 && lost(husk) > 0.0F) {
+				hit[0] = tick;
+			}
+
+			if (tick >= 197) {
+				String group = name + (old ? " old" : " new") + (hit[0] < 0 ? " MISSED" : " HIT");
+				System.out.println("GOATS probe " + group + " at " + hit[0] + ", rides from " + rode[0] + " on " + type(goat.getVehicle()) + ", angle " + Math.round(Math.toDegrees(angle)) + ", goat " + at(helper, goat) + " husk " + at(helper, husk) + " lost " + lost(husk));
+
+				if (SHOWN.merge(group, 1, Integer::sum) <= 2) {
+					lines.stream().limit(90).forEach(line -> System.out.println("GOATS trace " + group + " #" + SHOWN.get(group) + " " + line));
+				}
+
+				hit[0] = Long.MAX_VALUE;
+				finish(helper, owner);
+			}
+		});
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameOld0(GameTestHelper helper) {
+		probe(helper, "same", true, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameOld1(GameTestHelper helper) {
+		probe(helper, "same", true, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameOld2(GameTestHelper helper) {
+		probe(helper, "same", true, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameOld3(GameTestHelper helper) {
+		probe(helper, "same", true, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameOld4(GameTestHelper helper) {
+		probe(helper, "same", true, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameOld5(GameTestHelper helper) {
+		probe(helper, "same", true, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameOld6(GameTestHelper helper) {
+		probe(helper, "same", true, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameOld7(GameTestHelper helper) {
+		probe(helper, "same", true, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameOld8(GameTestHelper helper) {
+		probe(helper, "same", true, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameOld9(GameTestHelper helper) {
+		probe(helper, "same", true, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameOld10(GameTestHelper helper) {
+		probe(helper, "same", true, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameOld11(GameTestHelper helper) {
+		probe(helper, "same", true, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameOld12(GameTestHelper helper) {
+		probe(helper, "same", true, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameOld13(GameTestHelper helper) {
+		probe(helper, "same", true, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameOld14(GameTestHelper helper) {
+		probe(helper, "same", true, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameOld15(GameTestHelper helper) {
+		probe(helper, "same", true, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameOld16(GameTestHelper helper) {
+		probe(helper, "same", true, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameOld17(GameTestHelper helper) {
+		probe(helper, "same", true, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameOld18(GameTestHelper helper) {
+		probe(helper, "same", true, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameOld19(GameTestHelper helper) {
+		probe(helper, "same", true, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameOld20(GameTestHelper helper) {
+		probe(helper, "same", true, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameOld21(GameTestHelper helper) {
+		probe(helper, "same", true, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameOld22(GameTestHelper helper) {
+		probe(helper, "same", true, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameOld23(GameTestHelper helper) {
+		probe(helper, "same", true, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeAroundOld0(GameTestHelper helper) {
+		probe(helper, "around", true, EntityTypes.OAK_BOAT, 0 * Math.PI / 8.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeAroundOld1(GameTestHelper helper) {
+		probe(helper, "around", true, EntityTypes.OAK_BOAT, 1 * Math.PI / 8.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeAroundOld2(GameTestHelper helper) {
+		probe(helper, "around", true, EntityTypes.OAK_BOAT, 2 * Math.PI / 8.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeAroundOld3(GameTestHelper helper) {
+		probe(helper, "around", true, EntityTypes.OAK_BOAT, 3 * Math.PI / 8.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeAroundOld4(GameTestHelper helper) {
+		probe(helper, "around", true, EntityTypes.OAK_BOAT, 4 * Math.PI / 8.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeAroundOld5(GameTestHelper helper) {
+		probe(helper, "around", true, EntityTypes.OAK_BOAT, 5 * Math.PI / 8.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeAroundOld6(GameTestHelper helper) {
+		probe(helper, "around", true, EntityTypes.OAK_BOAT, 6 * Math.PI / 8.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeAroundOld7(GameTestHelper helper) {
+		probe(helper, "around", true, EntityTypes.OAK_BOAT, 7 * Math.PI / 8.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeAroundOld8(GameTestHelper helper) {
+		probe(helper, "around", true, EntityTypes.OAK_BOAT, 8 * Math.PI / 8.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeAroundOld9(GameTestHelper helper) {
+		probe(helper, "around", true, EntityTypes.OAK_BOAT, 9 * Math.PI / 8.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeAroundOld10(GameTestHelper helper) {
+		probe(helper, "around", true, EntityTypes.OAK_BOAT, 10 * Math.PI / 8.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeAroundOld11(GameTestHelper helper) {
+		probe(helper, "around", true, EntityTypes.OAK_BOAT, 11 * Math.PI / 8.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeAroundOld12(GameTestHelper helper) {
+		probe(helper, "around", true, EntityTypes.OAK_BOAT, 12 * Math.PI / 8.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeAroundOld13(GameTestHelper helper) {
+		probe(helper, "around", true, EntityTypes.OAK_BOAT, 13 * Math.PI / 8.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeAroundOld14(GameTestHelper helper) {
+		probe(helper, "around", true, EntityTypes.OAK_BOAT, 14 * Math.PI / 8.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeAroundOld15(GameTestHelper helper) {
+		probe(helper, "around", true, EntityTypes.OAK_BOAT, 15 * Math.PI / 8.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeCartOld0(GameTestHelper helper) {
+		probe(helper, "minecart", true, EntityTypes.MINECART, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeCartOld1(GameTestHelper helper) {
+		probe(helper, "minecart", true, EntityTypes.MINECART, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeCartOld2(GameTestHelper helper) {
+		probe(helper, "minecart", true, EntityTypes.MINECART, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeCartOld3(GameTestHelper helper) {
+		probe(helper, "minecart", true, EntityTypes.MINECART, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeCartOld4(GameTestHelper helper) {
+		probe(helper, "minecart", true, EntityTypes.MINECART, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeCartOld5(GameTestHelper helper) {
+		probe(helper, "minecart", true, EntityTypes.MINECART, -1.0, false);
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 220)
+	public void probeLakeOld0(GameTestHelper helper) {
+		probe(helper, "lake", true, EntityTypes.OAK_BOAT, -1.0, true);
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 220)
+	public void probeLakeOld1(GameTestHelper helper) {
+		probe(helper, "lake", true, EntityTypes.OAK_BOAT, -1.0, true);
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 220)
+	public void probeLakeOld2(GameTestHelper helper) {
+		probe(helper, "lake", true, EntityTypes.OAK_BOAT, -1.0, true);
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 220)
+	public void probeLakeOld3(GameTestHelper helper) {
+		probe(helper, "lake", true, EntityTypes.OAK_BOAT, -1.0, true);
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 220)
+	public void probeLakeOld4(GameTestHelper helper) {
+		probe(helper, "lake", true, EntityTypes.OAK_BOAT, -1.0, true);
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 220)
+	public void probeLakeOld5(GameTestHelper helper) {
+		probe(helper, "lake", true, EntityTypes.OAK_BOAT, -1.0, true);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameNew0(GameTestHelper helper) {
+		probe(helper, "same", false, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameNew1(GameTestHelper helper) {
+		probe(helper, "same", false, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameNew2(GameTestHelper helper) {
+		probe(helper, "same", false, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameNew3(GameTestHelper helper) {
+		probe(helper, "same", false, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameNew4(GameTestHelper helper) {
+		probe(helper, "same", false, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameNew5(GameTestHelper helper) {
+		probe(helper, "same", false, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameNew6(GameTestHelper helper) {
+		probe(helper, "same", false, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameNew7(GameTestHelper helper) {
+		probe(helper, "same", false, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameNew8(GameTestHelper helper) {
+		probe(helper, "same", false, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameNew9(GameTestHelper helper) {
+		probe(helper, "same", false, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameNew10(GameTestHelper helper) {
+		probe(helper, "same", false, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameNew11(GameTestHelper helper) {
+		probe(helper, "same", false, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameNew12(GameTestHelper helper) {
+		probe(helper, "same", false, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameNew13(GameTestHelper helper) {
+		probe(helper, "same", false, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameNew14(GameTestHelper helper) {
+		probe(helper, "same", false, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameNew15(GameTestHelper helper) {
+		probe(helper, "same", false, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameNew16(GameTestHelper helper) {
+		probe(helper, "same", false, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameNew17(GameTestHelper helper) {
+		probe(helper, "same", false, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameNew18(GameTestHelper helper) {
+		probe(helper, "same", false, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameNew19(GameTestHelper helper) {
+		probe(helper, "same", false, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameNew20(GameTestHelper helper) {
+		probe(helper, "same", false, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameNew21(GameTestHelper helper) {
+		probe(helper, "same", false, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameNew22(GameTestHelper helper) {
+		probe(helper, "same", false, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeSameNew23(GameTestHelper helper) {
+		probe(helper, "same", false, EntityTypes.OAK_BOAT, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeAroundNew0(GameTestHelper helper) {
+		probe(helper, "around", false, EntityTypes.OAK_BOAT, 0 * Math.PI / 8.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeAroundNew1(GameTestHelper helper) {
+		probe(helper, "around", false, EntityTypes.OAK_BOAT, 1 * Math.PI / 8.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeAroundNew2(GameTestHelper helper) {
+		probe(helper, "around", false, EntityTypes.OAK_BOAT, 2 * Math.PI / 8.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeAroundNew3(GameTestHelper helper) {
+		probe(helper, "around", false, EntityTypes.OAK_BOAT, 3 * Math.PI / 8.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeAroundNew4(GameTestHelper helper) {
+		probe(helper, "around", false, EntityTypes.OAK_BOAT, 4 * Math.PI / 8.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeAroundNew5(GameTestHelper helper) {
+		probe(helper, "around", false, EntityTypes.OAK_BOAT, 5 * Math.PI / 8.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeAroundNew6(GameTestHelper helper) {
+		probe(helper, "around", false, EntityTypes.OAK_BOAT, 6 * Math.PI / 8.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeAroundNew7(GameTestHelper helper) {
+		probe(helper, "around", false, EntityTypes.OAK_BOAT, 7 * Math.PI / 8.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeAroundNew8(GameTestHelper helper) {
+		probe(helper, "around", false, EntityTypes.OAK_BOAT, 8 * Math.PI / 8.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeAroundNew9(GameTestHelper helper) {
+		probe(helper, "around", false, EntityTypes.OAK_BOAT, 9 * Math.PI / 8.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeAroundNew10(GameTestHelper helper) {
+		probe(helper, "around", false, EntityTypes.OAK_BOAT, 10 * Math.PI / 8.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeAroundNew11(GameTestHelper helper) {
+		probe(helper, "around", false, EntityTypes.OAK_BOAT, 11 * Math.PI / 8.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeAroundNew12(GameTestHelper helper) {
+		probe(helper, "around", false, EntityTypes.OAK_BOAT, 12 * Math.PI / 8.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeAroundNew13(GameTestHelper helper) {
+		probe(helper, "around", false, EntityTypes.OAK_BOAT, 13 * Math.PI / 8.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeAroundNew14(GameTestHelper helper) {
+		probe(helper, "around", false, EntityTypes.OAK_BOAT, 14 * Math.PI / 8.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeAroundNew15(GameTestHelper helper) {
+		probe(helper, "around", false, EntityTypes.OAK_BOAT, 15 * Math.PI / 8.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeCartNew0(GameTestHelper helper) {
+		probe(helper, "minecart", false, EntityTypes.MINECART, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeCartNew1(GameTestHelper helper) {
+		probe(helper, "minecart", false, EntityTypes.MINECART, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeCartNew2(GameTestHelper helper) {
+		probe(helper, "minecart", false, EntityTypes.MINECART, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeCartNew3(GameTestHelper helper) {
+		probe(helper, "minecart", false, EntityTypes.MINECART, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeCartNew4(GameTestHelper helper) {
+		probe(helper, "minecart", false, EntityTypes.MINECART, -1.0, false);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void probeCartNew5(GameTestHelper helper) {
+		probe(helper, "minecart", false, EntityTypes.MINECART, -1.0, false);
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 220)
+	public void probeLakeNew0(GameTestHelper helper) {
+		probe(helper, "lake", false, EntityTypes.OAK_BOAT, -1.0, true);
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 220)
+	public void probeLakeNew1(GameTestHelper helper) {
+		probe(helper, "lake", false, EntityTypes.OAK_BOAT, -1.0, true);
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 220)
+	public void probeLakeNew2(GameTestHelper helper) {
+		probe(helper, "lake", false, EntityTypes.OAK_BOAT, -1.0, true);
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 220)
+	public void probeLakeNew3(GameTestHelper helper) {
+		probe(helper, "lake", false, EntityTypes.OAK_BOAT, -1.0, true);
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 220)
+	public void probeLakeNew4(GameTestHelper helper) {
+		probe(helper, "lake", false, EntityTypes.OAK_BOAT, -1.0, true);
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 220)
+	public void probeLakeNew5(GameTestHelper helper) {
+		probe(helper, "lake", false, EntityTypes.OAK_BOAT, -1.0, true);
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 300)
+	public void probeDeep0(GameTestHelper helper) {
+		ramsInDeepWater(helper);
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 400)
+	public void probeSwimmers0(GameTestHelper helper) {
+		protectsSwimmers(helper);
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 1200)
+	public void probeLava0(GameTestHelper helper) {
+		runsAroundLava(helper);
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 1200)
+	public void probeSnow0(GameTestHelper helper) {
+		runsAroundPowderSnow(helper);
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 300)
+	public void probeDeep1(GameTestHelper helper) {
+		ramsInDeepWater(helper);
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 400)
+	public void probeSwimmers1(GameTestHelper helper) {
+		protectsSwimmers(helper);
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 1200)
+	public void probeLava1(GameTestHelper helper) {
+		runsAroundLava(helper);
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 1200)
+	public void probeSnow1(GameTestHelper helper) {
+		runsAroundPowderSnow(helper);
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 300)
+	public void probeDeep2(GameTestHelper helper) {
+		ramsInDeepWater(helper);
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 400)
+	public void probeSwimmers2(GameTestHelper helper) {
+		protectsSwimmers(helper);
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 1200)
+	public void probeLava2(GameTestHelper helper) {
+		runsAroundLava(helper);
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 1200)
+	public void probeSnow2(GameTestHelper helper) {
+		runsAroundPowderSnow(helper);
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 300)
+	public void probeDeep3(GameTestHelper helper) {
+		ramsInDeepWater(helper);
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 400)
+	public void probeSwimmers3(GameTestHelper helper) {
+		protectsSwimmers(helper);
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 1200)
+	public void probeLava3(GameTestHelper helper) {
+		runsAroundLava(helper);
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 1200)
+	public void probeSnow3(GameTestHelper helper) {
+		runsAroundPowderSnow(helper);
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 300)
+	public void probeDeep4(GameTestHelper helper) {
+		ramsInDeepWater(helper);
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 400)
+	public void probeSwimmers4(GameTestHelper helper) {
+		protectsSwimmers(helper);
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 1200)
+	public void probeLava4(GameTestHelper helper) {
+		runsAroundLava(helper);
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 1200)
+	public void probeSnow4(GameTestHelper helper) {
+		runsAroundPowderSnow(helper);
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 300)
+	public void probeDeep5(GameTestHelper helper) {
+		ramsInDeepWater(helper);
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 400)
+	public void probeSwimmers5(GameTestHelper helper) {
+		protectsSwimmers(helper);
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 1200)
+	public void probeLava5(GameTestHelper helper) {
+		runsAroundLava(helper);
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 1200)
+	public void probeSnow5(GameTestHelper helper) {
+		runsAroundPowderSnow(helper);
+	}
 }
