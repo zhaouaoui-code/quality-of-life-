@@ -6,7 +6,7 @@ from PIL import Image
 
 from .lib import JAVA, block_model, full
 from .lightning_looks import check_size
-from .shroomlord_hut import VERSION, Byte, write_bedrock
+from .structures import VERSION, Byte, write_bedrock
 
 # What it grows on, in the same order as in scripts/coffeewood/sapling.js
 GROUND = ["grass_block", "dirt", "coarse_dirt", "podzol", "dirt_with_roots", "mycelium", "mud", "muddy_mangrove_roots", "moss_block", "pale_moss_block", "farmland"]

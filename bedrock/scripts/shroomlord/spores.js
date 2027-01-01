@@ -3,11 +3,11 @@
 import { Direction, system, world } from "@minecraft/server";
 import { steadinessOf } from "../armor/protection.js";
 import { mobsMayChangeBlocks, playSound, showParticle } from "../lib/places.js";
+import { findGround, isOpen } from "../lib/room.js";
 import { every } from "../lib/ticks.js";
 import { SIDES, add, distance, minus, times } from "../lib/vectors.js";
 import { isAlive, isBoss, isMonster, isOut, isPlayer, shotDamage } from "../lib/who.js";
 import { GLOW, KINDS, cloud, gust, poof } from "./clouds.js";
-import { findGround, isOpen } from "./room.js";
 
 /** @typedef {import("@minecraft/server").Dimension} Dimension */
 /** @typedef {import("@minecraft/server").Entity} Entity */

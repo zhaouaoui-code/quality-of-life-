@@ -2,9 +2,9 @@
 // the stems of his hut and those that somebody put down are none of his business.
 import { BlockPermutation, system } from "@minecraft/server";
 import { blockAt, playSound } from "../lib/places.js";
+import { findGround } from "../lib/room.js";
 import { middle } from "../lib/vectors.js";
 import { bits, groundOf } from "./clouds.js";
-import { findGround } from "./room.js";
 
 /** @typedef {import("@minecraft/server").Dimension} Dimension */
 /** @typedef {import("@minecraft/server").Entity} Entity */

@@ -1,6 +1,7 @@
 // The Shroomlord: what he decides, and everything that he does. Walking is up to the game, see gen/shroomlord_mobs.py.
 import { BlockVolume, Difficulty, EntityDamageCause, system, world } from "@minecraft/server";
 import { blockAt, mobsMayChangeBlocks, playSound, sees, showParticle } from "../lib/places.js";
+import { canStandAt, hasRoom, isSafe, isWeak, shuffled, standing } from "../lib/room.js";
 import { TESTING } from "../lib/testing.js";
 import { every } from "../lib/ticks.js";
 import { add, distance, floor, key, middle, normalize, times } from "../lib/vectors.js";
@@ -8,7 +9,6 @@ import { isAlive, isOut, isPlayer } from "../lib/who.js";
 import { Act, TICKS, isAttack } from "./acts.js";
 import { DARK_GREEN, GLOW, GREEN, bits, cloud, groundOf, materialOf, poof, ring } from "./clouds.js";
 import { grow, isAnyLeft } from "./mushlings.js";
-import { canStandAt, hasRoom, isSafe, isWeak, shuffled, standing } from "./room.js";
 import { aim, distanceTo, isFoe, shoot } from "./spores.js";
 import { GrownStems } from "./stems.js";
 

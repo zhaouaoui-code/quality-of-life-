@@ -1,0 +1,246 @@
+// Buildings that the game puts on new land (gen/structures.py), and the commands that bring a player to the door of the nearest one.
+import { BlockVolume, CommandPermissionLevel, CustomCommandStatus, Player, system, world } from "@minecraft/server";
+import { blockAt, sees } from "./places.js";
+import { isSafe, isWeak, standing, topOf } from "./room.js";
+import { add } from "./vectors.js";
+
+/** @typedef {import("@minecraft/server").Dimension} Dimension */
+/** @typedef {import("@minecraft/server").Vector3} Vector3 */
+/** @typedef {{x: number, z: number}} Place */
+/**
+ * A kind of building. All lengths are in blocks.
+ * @typedef {object} Kind
+ * @property {string} name also that of its command and its texts
+ * @property {string[]} biomes where it stands
+ * @property {{spacing: number, separation: number, salt: bigint}} placement how the game chooses the places for it, in chunks: one in every square of so many chunks. The same numbers as in its gen file.
+ * @property {Place} middle the block of its structure that everything else is counted from. Its door is straight ahead of it, to the south as long as it isn't turned.
+ * @property {number} reach how far it goes from there to each side at most
+ * @property {[type: string, up: number][]} marks blocks that nobody takes away all at once, and how far above its floor the lowest of them is
+ * @property {number} door how far its door is from the middle
+ * @property {number} sight how far above the floor players look when they arrive
+ * @property {{best: number, min: number, max: number, aside: number}} arrival how far from the middle they stand then
+ * @property {number[]} doorstep here one always stands well, on something that is one block higher than the floor
+ */
+/** What is known about a building: the middle of its floor and the way to its door. @typedef {{middle: Vector3, door: Vector3}} Building */
+
+/** How far it looks, and how big the squares are in which it looks for the right land one after the other. */
+const RADIUS = 16384, SQUARE = 2048;
+/** How long it may look for land in one tick, in milliseconds. */
+const BUSY = 15;
+/** Ticks that it waits for the land of a building. */
+const PATIENCE = 400;
+/** How much higher or lower than the floor of the building somebody can arrive. */
+const MAX_STEP = 8;
+const EYES = 1.62;
+
+/** What was found before, by kind and start chunk. */
+const known = /** @type {Map<string, Building | undefined>} */ (new Map());
+const busy = new Set();
+
+/** The random numbers of the game, which decide where its structures stand. */
+class Chance {
+    /** @param {bigint} seed */
+    constructor(seed) {
+        this.seed = BigInt.asUintN(48, seed ^ 0x5DEECE66Dn);
+    }
+
+    /** @param {number} bits */
+    next(bits) {
+        this.seed = BigInt.asUintN(48, this.seed * 0x5DEECE66Dn + 0xBn);
+        return BigInt.asIntN(32, this.seed >> BigInt(48 - bits));
+    }
+
+    /** @param {number} bound */
+    below(bound) {
+        const number = Number(BigInt.asUintN(31, this.next(31)));
+        return (bound & bound - 1) === 0 ? Math.floor(bound * number / 2 ** 31) : number % bound;
+    }
+
+    long() {
+        return BigInt.asIntN(64, (this.next(32) << 32n) + this.next(32));
+    }
+}
+
+/** The chunk in which the building of a square of chunks starts, if the land is right. @param {Kind} kind @param {number} x @param {number} z @param {bigint} seed */
+function startIn({ placement: { spacing, separation, salt } }, x, z, seed) {
+    const chance = new Chance(BigInt(x) * 341873128712n + BigInt(z) * 132897987541n + seed + salt);
+    const range = spacing - separation;
+    return { x: x * spacing + chance.below(range), z: z * spacing + chance.below(range) };
+}
+
+/** From the corner of its start chunk a building reaches into one of four directions, and its door turns with it. @type {((place: Place) => Place)[]} */
+const TURNS = [({ x, z }) => ({ x, z }), ({ x, z }) => ({ x: -z, z: x }), ({ x, z }) => ({ x: -x, z: -z }), ({ x, z }) => ({ x: z, z: -x })];
+
+/** Where the middle of the building is that starts in a chunk. @param {Kind} kind @param {Place} chunk @param {bigint} seed */
+function planned({ name, middle }, chunk, seed) {
+    const first = new Chance(seed);
+    const a = first.long(), b = first.long();
+    const turn = TURNS[new Chance(BigInt.asIntN(64, BigInt(chunk.x) * a) ^ BigInt.asIntN(64, BigInt(chunk.z) * b) ^ seed).below(4)];
+    const inside = turn(middle);
+    return { key: `${name} ${chunk.x} ${chunk.z}`, x: chunk.x * 16 + inside.x, z: chunk.z * 16 + inside.z, door: { y: 0, ...turn({ x: 0, z: 1 }) } };
+}
+
+/** Whether the right land is within about 64 blocks, or anywhere in a bigger square around a place. @param {Kind} kind @param {Dimension} dimension @param {Place} place @param {number} [size] */
+function isNearLand({ biomes }, dimension, place, size = 128) {
+    return biomes.some((biome) => dimension.calculateClosestBiomeFromSeed({ x: place.x, y: 64, z: place.z }, biome, { boundingSize: { x: size, y: 128, z: size } }) !== undefined);
+}
+
+/** The nearest building that was really built, or undefined. @param {Kind} kind @param {Dimension} dimension @param {Place} from */
+async function find(kind, dimension, from) {
+    const seed = BigInt(world.seed);
+    let start = Date.now();
+    const rest = async () => {
+        if (Date.now() - start < BUSY) return;
+        await system.waitTicks(1);
+        start = Date.now();
+    };
+    for (let ring = 0; ring * SQUARE <= RADIUS; ring++) {
+        const places = [];
+        for (let x = -ring; x <= ring; x++) {
+            for (let z = -ring; z <= ring; z++) {
+                if (Math.max(Math.abs(x), Math.abs(z)) !== ring) continue;
+                const middle = { x: from.x + x * SQUARE, z: from.z + z * SQUARE };
+                await rest();
+                if (!isNearLand(kind, dimension, middle, SQUARE)) continue;
+                const [west, east, north, south] = [middle.x - SQUARE / 2, middle.x + SQUARE / 2, middle.z - SQUARE / 2, middle.z + SQUARE / 2].map((n) => Math.floor(n / 16 / kind.placement.spacing));
+                for (let a = west; a <= east; a++) {
+                    for (let b = north; b <= south; b++) {
+                        const place = planned(kind, startIn(kind, a, b, seed), seed);
+                        await rest();
+                        if (isNearLand(kind, dimension, place)) places.push(place);
+                    }
+                }
+            }
+        }
+        places.sort((a, b) => Math.hypot(a.x - from.x, a.z - from.z) - Math.hypot(b.x - from.x, b.z - from.z));
+        for (const place of places) {
+            const building = known.get(place.key) ?? await visit(kind, dimension, place);
+            if (building) return building;
+        }
+    }
+    return undefined;
+}
+
+/** Loads the land there and looks whether the building was built. Land that was there before there were any has none. @param {Kind} kind @param {Dimension} dimension @param {ReturnType<typeof planned>} place @returns {Promise<Building | undefined>} */
+async function visit(kind, dimension, place) {
+    if (known.has(place.key)) return undefined;
+    if (!await load(kind, dimension, place)) return undefined;
+    const { marks, reach } = kind;
+    const box = new BlockVolume({ x: place.x - reach, y: 40, z: place.z - reach }, { x: place.x + reach, y: 220, z: place.z + reach });
+    for (const [type, up] of marks) {
+        const found = [...dimension.getBlocks(box, { includeTypes: [type] }, true).getBlockLocationIterator()].map(({ y }) => y);
+        if (!found.length) continue;
+        const building = { middle: { x: place.x, y: Math.min(...found) - up, z: place.z }, door: place.door };
+        known.set(place.key, building);
+        return building;
+    }
+    known.set(place.key, undefined);
+    return undefined;
+}
+
+/** @param {Kind} kind */
+const areaOf = ({ name }) => `quality_of_life_${name}`;
+
+/** Keeps the land around a building loaded, until another one is asked for or it is let go. @param {Kind} kind @param {Dimension} dimension @param {Place} place */
+async function load(kind, dimension, place) {
+    const areas = world.tickingAreaManager;
+    letGo(kind);
+    const far = kind.reach + kind.arrival.max;
+    const area = { dimension, from: { x: place.x - far, y: 0, z: place.z - far }, to: { x: place.x + far, y: 0, z: place.z + far } };
+    if (!areas.hasCapacity(area)) return false;
+    await areas.createTickingArea(areaOf(kind), area);
+    for (let i = 0; i < PATIENCE; i += 5) {
+        if ([-far, 0, far].every((x) => [-far, 0, far].every((z) => dimension.isChunkLoaded({ x: place.x + x, y: 64, z: place.z + z })))) return true;
+        await system.waitTicks(5);
+    }
+    return false;
+}
+
+/** @param {Kind} kind */
+function letGo(kind) {
+    if (world.tickingAreaManager.hasTickingArea(areaOf(kind))) world.tickingAreaManager.removeTickingArea(areaOf(kind));
+}
+
+/** Where a player stands on the ground at this place. Not on top of huge mushrooms or trees, and not in a cave. @param {Dimension} dimension @param {Vector3} place */
+function findGround(dimension, place) {
+    let ground = dimension.getTopmostBlock({ x: place.x, z: place.z });
+    while (ground && (ground.isAir || isWeak(ground.typeId) || ground.typeId.endsWith("_log") || !ground.isLiquid && !topOf(dimension, ground.location))) ground = ground.below();
+    if (!ground || Math.abs(ground.location.y - place.y) > MAX_STEP) return undefined;
+    const feet = add(ground.location, { x: 0, y: 1, z: 0 });
+    return isSafe(dimension, feet) ? standing(feet) : undefined;
+}
+
+/** Preferably on the ground a few blocks in front of the building, where one sees its door. Or else on its doorstep, or wherever one can stand. @param {Kind} kind @param {Dimension} dimension @param {Building} building @param {Vector3} entrance */
+function findSpot({ arrival: { best, min, max, aside }, doorstep }, dimension, { middle, door }, entrance) {
+    const across = { x: -door.z, y: 0, z: door.x };
+    /** @param {number} far @param {number} side */
+    const at = (far, side) => ({ x: middle.x + door.x * far + across.x * side, y: middle.y, z: middle.z + door.z * far + across.z * side });
+    const places = [];
+    for (let far = min; far <= max; far++) for (let side = -aside; side <= aside; side++) places.push({ far, side, worse: Math.abs(far - best) + 2 * Math.abs(side) });
+    places.sort((a, b) => a.worse - b.worse);
+    let other;
+    for (const { far, side } of places) {
+        const feet = findGround(dimension, at(far, side));
+        if (feet && sees(dimension, add(feet, { x: 0, y: EYES, z: 0 }), entrance)) return feet;
+        other ??= feet;
+    }
+    const step = doorstep.map((far) => add(at(far, 0), { x: 0, y: 1, z: 0 })).find((feet) => isSafe(dimension, feet));
+    return step ? standing(step) : other;
+}
+
+/** @param {Kind} kind @param {Player} player */
+async function bring(kind, player) {
+    const overworld = world.getDimension("overworld"), texts = `commands.quality_of_life.${kind.name}`;
+    // From the Nether it counts from where a portal would lead to.
+    const scale = player.dimension.id === "minecraft:nether" ? 8 : 1;
+    /** @param {string} text @param {string | number} [more] */
+    const say = (text, more) => {
+        if (player.isValid) player.sendMessage({ translate: `${texts}.${text}`, with: more === undefined ? [] : [String(more)] });
+    };
+    // On a phone this can take a few seconds.
+    const looking = system.runInterval(() => {
+        if (player.isValid) player.onScreenDisplay.setActionBar({ translate: `${texts}.looking` });
+    }, 30);
+    try {
+        const building = await find(kind, overworld, { x: Math.floor(player.location.x * scale), z: Math.floor(player.location.z * scale) });
+        if (!building) {
+            say("not_found", RADIUS);
+            return;
+        }
+        const { middle, door } = building;
+        const name = `${middle.x}, ${middle.y + 1}, ${middle.z}`;
+        // It is remembered, but its land is perhaps not there any more.
+        const entrance = { x: middle.x + 0.5 + kind.door * door.x, y: middle.y + 1 + kind.sight, z: middle.z + 0.5 + kind.door * door.z };
+        const spot = blockAt(overworld, entrance) || await load(kind, overworld, middle) ? findSpot(kind, overworld, building, entrance) : undefined;
+        if (!spot) {
+            say("blocked", name);
+            return;
+        }
+        if (!player.isValid) return;
+        player.teleport(spot, { dimension: overworld, facingLocation: entrance });
+        player.clearVelocity();
+        say("success", name);
+        await system.waitTicks(20);
+    } finally {
+        system.clearRun(looking);
+        letGo(kind);
+    }
+}
+
+/** Adds the command that brings a player with cheats to the nearest building of a kind. @param {Kind} kind */
+export function addCommand(kind) {
+    const { name } = kind;
+    system.beforeEvents.startup.subscribe(({ customCommandRegistry }) => {
+        customCommandRegistry.registerCommand({
+            name: `quality_of_life:${name}`,
+            description: `commands.quality_of_life.${name}.description`,
+            permissionLevel: CommandPermissionLevel.GameDirectors,
+            cheatsRequired: true,
+        }, ({ sourceEntity }) => {
+            if (!(sourceEntity instanceof Player) || busy.has(name)) return { status: CustomCommandStatus.Failure };
+            busy.add(name);
+            system.run(() => bring(kind, sourceEntity).catch((error) => console.error(`${name}: ${error}`)).finally(() => busy.delete(name)));
+            return { status: CustomCommandStatus.Success };
+        });
+    });
+}

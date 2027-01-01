@@ -36,7 +36,7 @@ def is_not(name):
 
 
 # Nobody that a goat rams, no matter who started it: those who help people, and what isn't alive. Ore gremlins only count as such so that wardens and withers leave them alone.
-SPARED = [is_not("villager"), is_not("wandering_trader"), is_not("irongolem"), {"any_of": [is_not("inanimate"), is_family("gremlin")]}]
+SPARED = [is_not("villager"), is_not("barista"), is_not("wandering_trader"), is_not("irongolem"), {"any_of": [is_not("inanimate"), is_family("gremlin")]}]
 HAS_TARGET = {"test": "has_target", "subject": "self", "value": True}
 IS_WILD = {"test": "is_tamed", "subject": "other", "value": False}
 # Those that leave people alone until somebody hurts them. Spiders do so in the light.

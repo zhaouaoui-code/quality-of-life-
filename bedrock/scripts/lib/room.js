@@ -1,7 +1,7 @@
 // Where somebody can stand, and what can be torn down.
 import { BlockVolume } from "@minecraft/server";
-import { blockAt, sees } from "../lib/places.js";
-import { add } from "../lib/vectors.js";
+import { blockAt, sees } from "./places.js";
+import { add } from "./vectors.js";
 
 /** @typedef {import("@minecraft/server").Block} Block */
 /** @typedef {import("@minecraft/server").Dimension} Dimension */
@@ -25,6 +25,8 @@ const HARMLESS = blocks(`
     air light_block_0 short_grass tall_grass fern large_fern bush short_dry_grass tall_dry_grass deadbush firefly_bush vine glow_lichen leaf_litter hanging_roots crimson_roots warped_roots nether_sprouts
     dandelion golden_dandelion poppy blue_orchid allium azure_bluet red_tulip orange_tulip white_tulip pink_tulip oxeye_daisy cornflower lily_of_the_valley torchflower open_eyeblossom closed_eyeblossom
     red_mushroom brown_mushroom crimson_fungus warped_fungus snow_layer pink_petals wildflowers`);
+/** @param {string} type */
+export const isHarmless = (type) => HARMLESS.includes(type);
 const DANGEROUS = new Set(blocks("magma cactus campfire soul_campfire wither_rose sweet_berry_bush web powder_snow fire soul_fire"));
 
 /** The blocks that somebody of this size who stands here is in. @param {Vector3} feet a block @param {number} side how many blocks he is in each way @param {number} high */
