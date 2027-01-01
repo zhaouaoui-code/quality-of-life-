@@ -516,8 +516,7 @@ public class AngryMushlingTest {
 				.thenSucceed();
 	}
 
-	// Not among those that stay peaceful for a while, where no monster can come.
-	@GameTest(environment = QualityOfLifeTests.ALONE, maxTicks = 60)
+	@GameTest(environment = QualityOfLifeTests.PEACEFUL, maxTicks = 60)
 	public void theyDoNotLikePeace(GameTestHelper helper) {
 		floor(helper, Blocks.STONE);
 		ServerLevel level = helper.getLevel();

@@ -520,8 +520,6 @@ public class ShulkerBulletTest {
 		ServerLevel level = helper.getLevel();
 		Difficulty before = level.getDifficulty();
 		level.getServer().setDifficulty(Difficulty.PEACEFUL, true);
-		// Also when it takes too long, or it would stay peaceful for all tests after it.
-		helper.runAtTickTime(95, () -> level.getServer().setDifficulty(before, true));
 		floor(helper, Blocks.STONE);
 		ServerPlayer player = player(helper);
 		Mob cow = dummy(helper, EntityTypes.COW, new Vec3(3.5, 2.0, 6.0));
