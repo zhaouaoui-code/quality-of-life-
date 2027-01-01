@@ -22,20 +22,15 @@ MARKS = [[row.ljust(6, ".") for row in side] for side in (
     ["------", "------", "-", "-  ##", "- ##", "- #", "-", "-", "-", "-", "-", "-  #", "- #", "-", "-", "-", "-", "-", "-", "-"],
     ["------", "------", *["-"] * 18],
 )]
-TEXTS = {
-    "empty": "Add 2 roasted coffee beans and a water bottle", "no_beans": "Add 2 roasted coffee beans", "one_bean": "Add 1 more roasted coffee bean", "no_water": "Add a water bottle",
-    "brewing": "Brewing…", "ready": "Take the coffee with a glass bottle", "berries": "Dry the berries in a Pan first",
-}
 
 
 def build(pack):
     press(pack)
     steam(pack)
-    bottle = "glass_bottle"
-    pack.shaped("french_press", ["B", "P", "B"], {"B": bottle, "P": full("pan")}, "french_press",
+    pack.shaped("french_press", ["B", "P", "B"], {"B": "glass_bottle", "P": full("pan")}, "french_press",
                 unlock=[{"item": full(name)} for name in ("pan", *(f"{roast}_roast_beans" for roast in ROASTS))])
-    for key, text in TEXTS.items():
-        pack.name(f"block.quality_of_life.french_press.{key}", text)
+    for key in ("empty", "no_beans", "one_bean", "no_water", "brewing", "ready", "berries"):
+        pack.name(f"block.quality_of_life.french_press.{key}", pack.java_names[f"block.quality_of_life.french_press.{key}"])
 
 
 def state(name):
@@ -126,7 +121,7 @@ def press(pack):
         permutations=[
             *((" || ".join(conditions), {"geometry": json.loads(made)}) for made, conditions in looks.items()),
             *((f"q.block_state('minecraft:cardinal_direction') == '{side}'", {"transformation": {"rotation": [0, angle, 0]}}) for side, angle in (("south", 0), ("east", 90), ("north", 180), ("west", -90))),
-        ], category="items", name="French Press", sound="lantern")
+        ], category="items", sound="lantern")
 
 
 def steam(pack):
