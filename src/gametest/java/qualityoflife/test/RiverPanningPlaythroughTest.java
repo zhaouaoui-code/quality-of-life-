@@ -952,7 +952,7 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 	/** The pan goes down there like any other block, and there is no message. */
 	private void placeIn(String what, BlockPos pos, @Nullable String picture) {
 		check(onServer(level -> level.getBiome(pos).is(Biomes.DESERT) && level.getFluidState(pos).isSource()), what + " is not in the desert, or has no water");
-		stand(Vec3.atBottomCenterOf(pos.above()).add(0.0, 0.5, 2.0), Vec3.atCenterOf(pos).add(0.0, 0.3, 0.4), new ItemStack(Coffee.PAN));
+		stand(Vec3.atBottomCenterOf(pos.above()).add(0.0, 0.5, 2.0), Vec3.atCenterOf(pos).add(0.0, 0.2, 0.1), new ItemStack(Coffee.PAN));
 		ActionBar.text = "";
 		context.getInput().pressKey(options -> options.keyUse);
 
