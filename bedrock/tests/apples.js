@@ -259,6 +259,8 @@ for (const [name, kinds] of [["sticks of dynamite", STICKS], ["TNT", [...BLOCKS,
 function cityChest(t, side, { x = 0, z = 0, things = [[13, GOLDEN, 1]], hasFrame = true, type = "chest" } = {}) {
     const [dx, dz] = { north: [0, -1], south: [0, 1], west: [-1, 0], east: [1, 0] }[side];
     if (hasFrame) for (let i = -10; i <= 11; i++) t.set(x - 4 * dx + i * dz, 9, z - 4 * dz - i * dx, "minecraft:reinforced_deepslate");
+    // Otherwise a chest that is there already keeps what is in it
+    t.set(x, 0, z, "minecraft:air");
     t.set(x, 0, z, `minecraft:${type}`, { "minecraft:cardinal_direction": side });
     for (const [slot, item, amount] of things) boxOf(t.block(x, 0, z)).setItem(slot, new ItemStack(item, amount));
     return t.at(x, 0, z);
@@ -480,7 +482,7 @@ test("on a touch screen", async (t) => {
 });
 
 test("eating beside a horse on a touch screen", async (t) => {
-    const player = t.player(0, 0, 0), results = {};
+    const player = t.player(0, 0, 0), results = {}, wrong = [];
     await t.wait(10);
     say("touch", { player: player.name });
     for (const [name, spawnEvent, hearts] of [["a healthy one", "minecraft:spawn_tame_adult"], ["a hurt one", "minecraft:spawn_tame_adult", 5], ["a foal", "minecraft:entity_born"], ["a wild one", "minecraft:spawn_adult"]]) for (const item of [APPLE, ENCHANTED]) for (const beside of [30, -25, 0]) {
@@ -494,6 +496,7 @@ test("eating beside a horse on a touch screen", async (t) => {
         player.teleport(t.at(0.5, 0, 0.5), { facingLocation: { ...horse.location, y: horse.location.y + 0.6 } });
         player.setRotation({ x: player.getRotation().x, y: beside });
         await t.wait(5);
+        const seen = player.getEntitiesFromViewDirection()[0]?.distance;
         player.useItemInSlot(0);
         await t.wait(beside ? 38 : 10);
         player.stopUsingItem();
@@ -502,8 +505,9 @@ test("eating beside a horse on a touch screen", async (t) => {
         const { isTaken } = await ask(t, player, "click", { mob: horse.id, amount });
         await t.wait(3);
         const isFed = name === "a healthy one" ? !isTaken : name === "a hurt one" ? isHealed : undefined;
-        results[`${name}, ${item === APPLE ? "normal" : "enchanted"}, ${beside}`] = `${amount} ${ate ? "ate" : "-"} ${isFed ?? "?"}`;
-        t.equal(`${amount} ${ate} ${isFed ?? !beside}`, `1 ${beside !== 0} ${beside === 0}`, `how many are left, whether they ate, and whether the horse did: ${name}, ${item}, ${beside} degrees beside it`);
+        const what = `${name}, ${item === APPLE ? "normal" : "enchanted"}, ${beside} degrees beside it`;
+        results[what] = `${amount} ${ate ? "ate" : "-"} ${isFed ?? "?"} ${seen?.toFixed(2)}`;
+        if (`${amount} ${ate} ${isFed ?? !beside}` !== `1 ${beside !== 0} ${beside === 0}`) wrong.push(what);
         horse.remove();
         await t.wait(8);
     }
@@ -519,6 +523,7 @@ test("eating beside a horse on a touch screen", async (t) => {
     await t.wait(38);
     results["far away"] = `${far?.toFixed(1)} blocks, ${t.held(player).amount} left, ${effectsOf(player)}`;
     t.log(results);
+    t.equal(wrong.join("; "), "", "whether one apple was used up, and who had it");
     t.ok(far > 3 && far < 5 && t.held(player).amount === 1 && player.getEffect("strength"), `a horse that is too far away: ${results["far away"]}`);
 }, { ticks: 2400 });
 

@@ -47,6 +47,7 @@ const blocks = new Map();
 client.on("update_block", (p) => blocks.set(`${p.position.x} ${p.position.y} ${p.position.z}`, p.block_runtime_id));
 client.on("update_subchunk_blocks", (p) => { for (const one of p.blocks) blocks.set(`${one.position.x} ${one.position.y} ${one.position.z}`, one.runtime_id); });
 client.on("update_trade", (p) => {
+    window = { window_id: p.window_id, window_type: p.window_type };
     const plain = (v) => Array.isArray(v) ? v.map(plain) : v && typeof v === "object" ? "value" in v && "type" in v ? plain(v.value) : Object.fromEntries(Object.entries(v).map(([k, one]) => [k, plain(one)])) : v;
     const { Recipes: recipes = [] } = plain(p.offers), listOf = (r) => r.value ?? r;
     say("trades", p.trade_tier, String(p.villager_unique_id), listOf(recipes).slice(0, 4).map(({ buyA, buyCountA, sell }) => `${buyA?.Count} of ${buyCountA} ${buyA?.Name.split(":")[1]} for ${sell?.Name.split(":")[1]}`));
@@ -95,7 +96,7 @@ const does = {
         say("clicks a block", like, inventory[0]?.network_id, position);
         setTimeout(() => { if (!window) { say("the other way"); client.write("inventory_transaction", { transaction: { ...rest, transaction_data: data } }); } }, 300);
     },
-    close() { if (window) client.write("container_close", { window_id: window.window_id, window_type: window.window_type, server: false }); },
+    close() { say("closes", window?.window_id, window?.window_type); if (window) client.write("container_close", { window_id: window.window_id, window_type: window.window_type, server: false }); },
     run(on) { runs = on === "true"; },
     leave() { client.disconnect(); setTimeout(() => process.exit(0), 300); },
 };

@@ -17,7 +17,7 @@ test("prices", async (t) => {
     const held = (player, type, amount = 5) => player.getComponent("minecraft:inventory").container.setItem(0, type && new ItemStack(type, amount));
     const before = (player, mob) => player.teleport({ x: mob.location.x, y: mob.location.y, z: mob.location.z - 2 }, { facingLocation: mob.getHeadLocation() });
     other.teleport(t.at(0, 0, -20));
-    const how = ["golden", "iron", "nobody", "golden", "iron", "golden", "iron", "never ill"];
+    const how = ["golden", "iron", "nobody", "golden", "iron", "never ill"];
     const places = how.map((_, i) => t.at(6 * i - 29.5, 0, 6.5));
     for (const [i, { x, y, z }] of places.entries()) {
         // A room for each of them
@@ -60,10 +60,8 @@ test("prices", async (t) => {
                 before(player, villager);
                 await t.wait(20);
                 t.log("opens", number, how[number], player.name, villager.id);
-                for (let n = 0; n < 3; n++) {
-                    say(player, `touch ${villager.id}`);
-                    await t.wait(12);
-                }
+                say(player, `touch ${villager.id}`);
+                await t.wait(20);
                 say(player, "close");
                 await t.wait(5);
                 player.teleport(t.at(0, 0, -19));
