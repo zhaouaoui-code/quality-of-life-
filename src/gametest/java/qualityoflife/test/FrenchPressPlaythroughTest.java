@@ -275,9 +275,10 @@ public class FrenchPressPlaythroughTest extends Playthrough {
 		this.frames = 0;
 		String clip = "press-1-filling";
 		roll(clip, 6);
-		use(clip, 8);
+		use(clip, 2);
 		check(press().is(Coffee.FRENCH_PRESS) && press().getValue(FrenchPressBlock.FACING) == Direction.NORTH, "There is " + press());
 		lookAt(MIDDLE);
+		roll(clip, 6);
 		context.getInput().pressKey(options -> options.keyHotbarSlots[1]);
 		roll(clip, 10);
 		use(clip, 10);
