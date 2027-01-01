@@ -1,7 +1,7 @@
 // The Colory in real land.
 // world: normal
-import { BlockPermutation, BlockVolume, system, world } from "@minecraft/server";
-import { dump, overworld } from "./coloryland.js";
+import { BlockVolume, world } from "@minecraft/server";
+import { dump } from "./coloryland.js";
 import { visit } from "./ferriteland.js";
 import { test } from "./harness.js";
 
@@ -30,13 +30,14 @@ test("land for the plan", async (t) => {
         n++;
         try {
             await visit(t, place, 64, async (dimension) => {
-                const found = [];
-                for (let y = -64; y <= -60; y++) for (const at of dimension.getBlocks(new BlockVolume({ x: place.x - 64, y, z: place.z - 64 }, { x: place.x + 63, y, z: place.z + 63 }), { includeTypes: [SEED] }, true).getBlockLocationIterator()) found.push(at);
-                const xs = found.map(({ x }) => x), zs = found.map(({ z }) => z), from = { x: Math.min(...xs) - 8, z: Math.min(...zs) - 8 };
-                t.log("place", place.x, place.z, "seeds", found.length, found[0]?.y, "from", from.x, from.z, "to", Math.max(...xs) + 7, Math.max(...zs) + 7, "surface", dimension.getTopmostBlock(place)?.location.y, "in", Date.now() - now, "ms");
-                if (!found.length) return;
+                const found = {};
+                for (const type of ["gold_block", "diamond_block", "emerald_block", "lapis_block", "netherite_block", "iron_block", "redstone_block", "coal_block", "quartz_block", "sponge", "sea_lantern"].map((name) => `minecraft:${name}`).concat(SEED)) {
+                    const all = [...dimension.getBlocks(new BlockVolume({ x: place.x - 64, y: -64, z: place.z - 64 }, { x: place.x + 63, y: 100, z: place.z + 63 }), { includeTypes: [type] }, true).getBlockLocationIterator()];
+                    if (all.length) found[type.slice(10)] = `${all.length} at ${all[0].x - place.x} ${all[0].y} ${all[0].z - place.z}`;
+                }
+                t.log("place", place.x, place.z, found, "surface", dimension.getTopmostBlock(place)?.location.y, "in", Date.now() - now, "ms");
                 const start = Date.now();
-                await dump(t, `land_${place.x}_${place.z}`, { x: from.x - 16, y: -62, z: from.z - 16 }, { x: from.x + 79, y: 76, z: from.z + 79 });
+                await dump(t, `land_${place.x}_${place.z}`, { x: place.x - 48, y: -62, z: place.z - 48 }, { x: place.x + 47, y: 76, z: place.z + 47 });
                 t.log("read in", Date.now() - start, "ms", dimension.getBiome({ ...place, y: 64 }).id, dimension.getBiome({ ...place, y: -40 }).id);
             });
         } catch (error) {
@@ -44,20 +45,3 @@ test("land for the plan", async (t) => {
         }
     }
 }, { ticks: 20 * 60 * 22, alone: true });
-
-test("how lichen holds on", async (t) => {
-    const at = t.at(0, 260, 0), dimension = overworld();
-    for (let bit = 0; bit < 6; bit++) {
-        const middle = { x: at.x + 4 * bit, y: at.y, z: at.z };
-        for (const [side, x, y, z] of [["down", 0, -1, 0], ["up", 0, 1, 0], ["north", 0, 0, -1], ["south", 0, 0, 1], ["west", -1, 0, 0], ["east", 1, 0, 0]]) {
-            dimension.fillBlocks(new BlockVolume({ x: middle.x - 1, y: middle.y - 1, z: middle.z - 1 }, { x: middle.x + 1, y: middle.y + 1, z: middle.z + 1 }), "minecraft:air");
-            dimension.setBlockType({ x: middle.x + x, y: middle.y + y, z: middle.z + z }, "minecraft:stone");
-            dimension.setBlockPermutation(middle, BlockPermutation.resolve("minecraft:glow_lichen", { multi_face_direction_bits: 1 << bit }));
-            // Something else beside it, so that it looks whether it still holds on
-            dimension.setBlockType({ x: middle.x - (x || 1), y: middle.y, z: middle.z }, "minecraft:stone");
-            await system.waitTicks(4);
-            const block = dimension.getBlock(middle);
-            t.log("bit", 1 << bit, "wall", side, block?.typeId, JSON.stringify(block?.permutation.getAllStates()));
-        }
-    }
-});
