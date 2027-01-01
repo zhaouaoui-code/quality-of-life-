@@ -78,7 +78,7 @@ def build_wire(pack):
         "material_instances": materials(pack, lit_textures, "blend", glowing=("wire", "arc", "glow")),
         # As bright as the lightning itself has to look, Bedrock has no light of its own for textures
         "light_emission": 11,
-        "tick": {"interval_range": [20, 20], "looping": True}, full("glow"): {},
+        "tick": {"interval_range": [20, 20], "looping": True}, full("wire"): {}, full("glow"): {},
     })]
     # What can be tapped is a little wider than what can be seen, and there can only be one box
     for shape in range(32):

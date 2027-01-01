@@ -30,18 +30,14 @@ async function use(t, player, x, y, z, face = Direction.Up) {
     await t.wait(2);
     return used;
 }
-/** Uses a block with an empty hand. */
+/** Uses a block once. What it returns says nothing, because the add-on handles it itself. */
 async function touch(t, player, x, y, z, face) {
     player.lookAtBlock(t.at(x, y, z));
-    await t.wait(2);
-    let used = false;
-    for (let i = 0; i < 20 && !used; i++) {
-        used = player.interactWithBlock(t.at(x, y, z), face);
-        await t.wait(1);
-    }
+    await t.wait(6);
+    player.interactWithBlock(t.at(x, y, z), face);
+    await t.wait(1);
     player.stopInteracting();
     await t.wait(2);
-    return used;
 }
 /** Hits somebody. */
 async function hit(t, player, target) {
@@ -206,6 +202,16 @@ test("lightning runs through wires", async (t) => {
     t.set(8, 0, 9, WIRE, { [`${Q}lit`]: true });
     await t.wait(14);
     t.ok(!isLit(t, 8, 0, 9), "it goes out");
+    // A glowing one still connects and breaks like any other
+    t.set(8, 0, 9, WIRE, { [`${Q}lit`]: true });
+    await t.wait(2);
+    t.set(9, 0, 9, WIRE);
+    await t.wait(3);
+    t.ok(isLit(t, 8, 0, 9), "it still glows");
+    t.equal(state(t.block(8, 0, 9), "east"), "side", "it connects while it glows");
+    t.set(8, -1, 9, "minecraft:air");
+    await t.wait(3);
+    t.equal(t.block(8, 0, 9).typeId, "minecraft:air", "it breaks while it glows");
     const wire = t.block(1, 0, 5);
     wire.setPermutation(wire.permutation.withState(`${Q}lit`, true));
     await t.until(() => !isLit(t, 1, 0, 5), 45, "one that nobody else puts out");
@@ -370,7 +376,8 @@ test("batteries power floors", async (t) => {
     await t.wait(10);
     empty(player);
     for (const z of [2, -2]) {
-        t.ok(await touch(t, player, -3, 0, z, Direction.West), "use a battery");
+        player.teleport(t.at(-4.5, 0, z + 0.5));
+        await touch(t, player, -3, 0, z, Direction.West);
         t.equal(state(t.block(-3, 0, z), "on"), false, "switched off");
     }
     await t.wait(25);
@@ -525,7 +532,7 @@ test("how often metals stop somebody", async (t) => {
     const stops = [0, 0, 0], was = new Map();
     const hits = [0, 0, 0], gaps = [{}, {}, {}], last = new Map(), lastHit = new Map(), hitGaps = [{}, {}, {}];
     const kindOf = (cow) => cows.findIndex((herd) => herd.some(({ id }) => id === cow.id));
-    let tick = 0;
+    let tick = 0, lost = 0;
     const hurts = world.afterEvents.entityHurt.subscribe(({ hurtEntity: cow, damageSource }) => {
         const i = kindOf(cow);
         if (i < 0 || damageSource.cause !== "lightning") return;
@@ -539,6 +546,8 @@ test("how often metals stop somebody", async (t) => {
         cows.forEach((herd, i) => herd.forEach((cow) => {
             if (!cow.isValid) return;
             if (tick % 5 === 0) cow.getComponent("minecraft:health").resetToMaxValue();
+            const quiet = tick - (lastHit.get(cow.id) ?? 0);
+            if (quiet > 20 && quiet % 10 === 1 && lost++ < 25) t.log("no hit for", quiet, kinds[i][0], t.relative(cow.location), cow.isOnGround, cow.getVelocity(), cow.dimension.getBlock({ x: cow.location.x, y: cow.location.y - 0.01, z: cow.location.z })?.typeId, cow.getEffect("slowness")?.duration);
             const now = cow.getEffect("slowness") !== undefined;
             if (now && !was.get(cow.id)) {
                 stops[i]++;
