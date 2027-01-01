@@ -146,7 +146,11 @@ export class Land {
         for (let a = Math.max(0, x - far); a <= Math.min(this.wide - 1, x + far); a++) {
             for (let c = Math.max(0, z - far); c <= Math.min(this.deep - 1, z + far); c++) {
                 const from = this.at(a, 0, c);
-                for (let b = Math.max(0, y - far); b <= Math.min(this.high - 1, y + over); b++) this.taboo[from + b] = Math.max(this.taboo[from + b], kind === STRANGE ? 2 : 1);
+                for (let b = Math.max(0, y - far); b <= Math.min(this.high - 1, y + over); b++) {
+                    if (kind !== STRANGE) this.taboo[from + b] ||= 1;
+                    // A box of old rock in the wall of a cave would catch the eye
+                    else if ((a - x) ** 2 + (b - y) ** 2 + (c - z) ** 2 <= far * far + 2) this.taboo[from + b] = 2;
+                }
             }
         }
     }

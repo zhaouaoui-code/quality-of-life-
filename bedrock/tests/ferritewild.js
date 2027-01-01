@@ -6,9 +6,9 @@ import { ask, inBox, overworld, visit } from "./ferriteland.js";
 import { restartTest, test } from "./harness.js";
 
 /** How many places it looks at, how far away, and of how many caves the blocks are written down. */
-const PLACES = 20, FAR = 12000, SHOWN = 14;
+const PLACES = 20, FAR = 12000, SHOWN = 8;
 /** What grew in the first test, for the others. @type {{place: {x: number, z: number}, cave: any}[]} */
-let grown = [];
+const grown = [];
 /** @type {{x: number, z: number}[]} */
 let places = [];
 /** The next place where nobody was yet. */
@@ -19,7 +19,7 @@ async function findNew(t) {
 
 test("caves grow in cherry groves", async (t) => {
     places = await findPlaces(t, "minecraft:cherry_grove", FAR);
-    grown = await growCaves(t, { biome: "minecraft:cherry_grove", places: places.slice(0, PLACES), shown: SHOWN, connected: 0.8 });
+    await growCaves(t, { biome: "minecraft:cherry_grove", places: places.slice(0, PLACES), shown: SHOWN, connected: 0.8, grown });
 }, { ticks: 20 * 60 * 30, alone: true });
 
 test("the command brings a player to every kind of cave", (t) => goThere(t, grown), { ticks: 6000, alone: true });

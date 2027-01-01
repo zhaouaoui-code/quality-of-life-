@@ -136,22 +136,15 @@ const OWN = marked("FITB"), ORE = marked(ALL_ORES), COBBLE = marked("cq"), ROCK 
 /** What the game puts into caves, and where the walls of them have it. All of it has to stay. */
 const GAMES = marked("iGDJKPrMcqhv");
 
-/** Everything that the game put into the caves of a piece of land. @param {any} dimension @param {any} from @param {any} size */
-export function* findGames(dimension, from, size) {
-    const land = new Blocks(from, size), places = [], counts = {};
-    yield* land.read(dimension);
-    for (let i = 0; i < land.letters.length; i++) {
-        if (i % 65536 === 65535) yield;
-        if (!GAMES[land.letters[i]]) continue;
-        const [x, y, z] = land.place(i), letter = String.fromCharCode(land.letters[i]);
-        places.push({ x: x + from.x, y: y + from.y, z: z + from.z, letter });
-        counts[letter] = (counts[letter] ?? 0) + 1;
-    }
-    return { places, counts };
+/** How much there is of everything that the game put into the caves of a piece of land. @param {Blocks} land */
+export function countGames(land) {
+    const counts = {};
+    for (const letter of land.letters) if (GAMES[letter]) counts[String.fromCharCode(letter)] = (counts[String.fromCharCode(letter)] ?? 0) + 1;
+    return counts;
 }
 
-/** Looks at the land around a cave block by block: what there is, how far somebody can walk from its biggest room and back, and what looks wrong. */
-export function* examine(dimension, place, cave, half, games = []) {
+/** Looks at the land around a cave block by block: what there is, how far somebody can walk from its biggest room and back, and what looks wrong. @param {any} dimension @param {any} place @param {any} cave @param {number} half @param {Blocks} [before] a part of this land as it was without the cave */
+export function* examine(dimension, place, cave, half, before) {
     const low = Math.max(-60, cave.room.y - 50), from = { x: place.x - half, y: low, z: place.z - half };
     const land = new Blocks(from, { x: 2 * half, y: Math.min(319, cave.at.y + 50) - low, z: 2 * half }), { letters, high, deep, wide, steps } = land;
     yield* land.read(dimension);
@@ -190,40 +183,50 @@ export function* examine(dimension, place, cave, half, games = []) {
     };
 
     // What was there before the cave, what of it is gone now, and how much of it the cave comes near
-    const gone = [], near = {};
-    for (const { x, y, z, letter } of games) {
-        if (!land.has(x - from.x, y - from.y, z - from.z)) continue;
-        const i = land.at(x - from.x, y - from.y, z - from.z);
-        if (letters[i] !== code(letter)) gone.push(`${letter} ${x} ${y} ${z} is ${String.fromCharCode(letters[i])}`);
-        if (!land.isEdge(i) && steps.some((step) => isOwn(i + step))) near[letter] = (near[letter] ?? 0) + 1;
-    }
-    yield;
-
-    // Patches of cobblestone with a vein of a normal ore in each
-    const old = new Set(games.filter(({ letter }) => letter === "c" || letter === "q").map(({ x, y, z }) => land.at(x - from.x, y - from.y, z - from.z))), known = new Uint8Array(letters.length);
-    const isPatch = (i) => ORE[letters[i]] === 1 || COBBLE[letters[i]] === 1 && !old.has(i);
-    /** All blocks that touch each other. */
-    const together = (start, done, is) => {
-        const all = [start];
-        done[start] = 1;
-        for (let k = 0; k < all.length; k++) if (!land.isEdge(all[k])) for (const step of steps) if (!done[all[k] + step] && is(all[k] + step)) {
-            done[all[k] + step] = 1;
-            all.push(all[k] + step);
+    const gone = [], near = {}, patches = [], veins = [];
+    let berries = 0;
+    if (before) {
+        /** Where the same block is in the land before. */
+        const old = (i) => {
+            const [x, y, z] = land.place(i), a = x + from.x - before.from.x, b = y + from.y - before.from.y, c = z + from.z - before.from.z;
+            return before.has(a, b, c) ? before.at(a, b, c) : -1;
+        };
+        for (let i = 0; i < letters.length; i++) {
+            if (i % 16384 === 16383) yield;
+            const k = old(i), was = k < 0 ? 0 : before.letters[k];
+            if (k >= 0 && was !== letters[i] && letters[i] === code("v")) berries++;
+            if (!GAMES[was]) continue;
+            const letter = String.fromCharCode(was);
+            if (letters[i] !== was) gone.push(`${letter} ${land.place(i).map((n, axis) => n + [from.x, from.y, from.z][axis]).join(" ")} is ${String.fromCharCode(letters[i])}`);
+            if (!land.isEdge(i) && steps.some((step) => isOwn(i + step))) near[letter] = (near[letter] ?? 0) + 1;
         }
-        return all;
-    };
-    const patches = [], veins = [], apart = new Uint8Array(letters.length);
-    for (let i = 0; i < letters.length; i++) {
-        if (i % 16384 === 16383) yield;
-        if (!COBBLE[letters[i]] || old.has(i) || known[i] || land.isEdge(i)) continue;
-        const all = together(i, known, isPatch);
-        patches.push(all.length);
-        for (const start of all) {
-            if (!ORE[letters[start]] || apart[start]) continue;
-            const vein = together(start, apart, (k) => letters[k] === letters[start]);
-            // One that the game put there reaches out of the cobblestone
-            if (vein.some((k) => steps.some((step) => letters[k + step] === code("s")))) continue;
-            veins.push({ ore: ORES[String.fromCharCode(letters[start])], count: vein.length, seen: vein.filter((k) => steps.some((step) => FREE[letters[k + step]])).length, y: land.place(start)[1] + from.y, isBare: vein.some((k) => steps.some((step) => isOwn(k + step))) });
+
+        // Patches of cobblestone with a vein of a normal ore in each
+        const isNew = (i) => {
+            const k = old(i);
+            return k >= 0 && !land.isEdge(i) && before.letters[k] !== letters[i];
+        };
+        /** All blocks that touch each other. */
+        const together = (start, done, is) => {
+            const all = [start];
+            done[start] = 1;
+            for (let k = 0; k < all.length; k++) for (const step of steps) if (!done[all[k] + step] && is(all[k] + step)) {
+                done[all[k] + step] = 1;
+                all.push(all[k] + step);
+            }
+            return all;
+        };
+        const known = new Uint8Array(letters.length), apart = new Uint8Array(letters.length);
+        for (let i = 0; i < letters.length; i++) {
+            if (i % 16384 === 16383) yield;
+            if (!COBBLE[letters[i]] || known[i] || !isNew(i)) continue;
+            const all = together(i, known, (k) => (ORE[letters[k]] === 1 || COBBLE[letters[k]] === 1) && isNew(k));
+            patches.push(all.length);
+            for (const start of all) {
+                if (!ORE[letters[start]] || apart[start]) continue;
+                const vein = together(start, apart, (k) => letters[k] === letters[start] && isNew(k));
+                veins.push({ ore: ORES[String.fromCharCode(letters[start])], count: vein.length, seen: vein.filter((k) => steps.some((step) => FREE[letters[k + step]])).length, y: land.place(start)[1] + from.y, isBare: vein.some((k) => steps.some((step) => isOwn(k + step))) });
+            }
         }
     }
 
@@ -269,7 +272,7 @@ export function* examine(dimension, place, cave, half, games = []) {
     for (let i = 0; i < letters.length; i++) if (OWN[letters[i]] && !held[i]) loose.push(land.place(i).map((n, axis) => n + [from.x, from.y, from.z][axis]));
     const back = (/** @type {number[]} */ [x, y, z]) => ({ x: x + from.x, y: y + from.y, z: z + from.z });
     return {
-        ferrite: counts.F, iron: counts.I, seen, thermite: counts.T, burning: counts.B, seeds: counts.S, besideLava, ores, patches, veins, gone: gone.length, lost: gone.slice(0, 5), near, berries: letters.reduce((sum, letter) => sum + (letter === code("v") ? 1 : 0), 0) - games.filter(({ letter }) => letter === "v").length, loose: loose.length, where: loose.slice(0, 2),
+        ferrite: counts.F, iron: counts.I, seen, thermite: counts.T, burning: counts.B, seeds: counts.S, besideLava, ores, patches, veins, gone: gone.length, lost: gone.slice(0, 5), near, berries, loose: loose.length, where: loose.slice(0, 2),
         size: most.map((n, axis) => n - least[axis] + 1), walk, border: Math.round(100 * edges[0] / Math.max(1, others)) / 100, from: back(least), to: back(most),
     };
 }
