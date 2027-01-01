@@ -14,6 +14,11 @@ function dropBall(t, kind, x, z, y = 3) {
     ball.getComponent("minecraft:projectile").shoot({ x: 0, y: -0.8, z: 0 });
     return ball;
 }
+/** Waits until all of the land is there, not only its corners and the middle. */
+const wholeLand = (t) => t.until(() => {
+    for (let x = -40; x <= 40; x += 8) for (let z = -40; z <= 40; z += 8) if (!t.dimension.isChunkLoaded(t.at(x, 0, z))) return false;
+    return true;
+}, 200, "some of the land is not loaded");
 /** How many blocks there are of each type, without air. */
 function census(t, x1, y1, z1, x2, y2, z2) {
     const found = {};
@@ -296,6 +301,7 @@ test("roots go with their ground, with water and with lava", async (t) => {
 const GROWN = /_log$|_leaves$|^(short_grass|fern|dandelion|poppy|azure_bluet|oxeye_daisy|cornflower|allium|sweet_berry_bush|wheat|carrots|potatoes|beetroot|melon_stem|pumpkin_stem)$/;
 for (const ground of ["grass_block", "sand", "stone"]) {
     test(`red balls grow trees and crops on ${ground}`, async (t) => {
+        await wholeLand(t);
         t.fill(-36, -1, -36, 36, -1, 36, `minecraft:${ground}`);
         if (ground === "sand") t.fill(-36, -2, -36, 36, -2, 36, "minecraft:stone");
         for (const x of [-24, 0, 24]) for (const z of [-24, 0, 24]) dropBall(t, "red", x, z);
@@ -315,6 +321,7 @@ for (const ground of ["grass_block", "sand", "stone"]) {
 
 for (const ground of ["grass_block", "netherrack"]) {
     test(`crimson balls grow plants of the Nether on ${ground}`, async (t) => {
+        await wholeLand(t);
         t.fill(-36, -1, -36, 36, -1, 36, `minecraft:${ground}`);
         for (const x of [-24, 0, 24]) for (const z of [-24, 0, 24]) dropBall(t, "crimson", x, z);
         await t.wait(60);
@@ -372,6 +379,7 @@ test("nothing grows through a ceiling", async (t) => {
 });
 
 test("built floors and suspicious sand are left alone", async (t) => {
+    await wholeLand(t);
     const floors = ["oak_planks", "stone_bricks", "barrel", "suspicious_sand"];
     for (const [i, name] of floors.entries()) for (const z of [-12, 12]) {
         const x = i * 18 - 27;
