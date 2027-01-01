@@ -290,19 +290,18 @@ function cutAll(dash, from, length, steps = []) {
 
 /** Each cut is like a hit with the Dash Katana, with all of its enchantments. @param {Dash} dash @param {Entity} other @returns {boolean} whether it hurt them */
 function cut(dash, other) {
-    const { katana, player } = dash, speed = other.getVelocity(), hadTotem = hasTotem(other);
-    if (!strike(player, other, strengthOf(player, katana, other, DAMAGE))) return false;
+    const { katana, player } = dash, speed = other.getVelocity(), hadTotem = hasTotem(other), isHurt = strike(player, other, strengthOf(player, katana, other, DAMAGE)) !== undefined;
     // A totem also saves them from the fire
-    if (other.isValid && hadTotem === hasTotem(other)) enchant(katana, other);
-    if (!isAlive(other)) return true;
-    if (!HEAVY.has(other.typeId)) pushAside(dash, other, speed);
-    bleed(player, other);
-    return true;
+    if (isHurt && other.isValid && hadTotem === hasTotem(other)) enchant(katana, other);
+    if (!isAlive(other)) return isHurt;
+    if (!HEAVY.has(other.typeId)) pushAside(dash, other, speed, isHurt ? levelOf(katana, "knockback") : 0);
+    if (isHurt) bleed(player, other);
+    return isHurt;
 }
 
-/** They hardly notice who rushed past, unless the katana has Knockback. @param {Dash} dash @param {Entity} other @param {Vector3} speed how they moved before the cut */
-function pushAside({ katana, met, player, way }, other, speed) {
-    const level = levelOf(katana, "knockback"), side = { x: -way.z, y: 0, z: way.x }, far = dot(minus(other.location, player.location), side);
+/** They hardly notice who rushed past, unless it was with Knockback. @param {Dash} dash @param {Entity} other @param {Vector3} speed how they moved before the cut @param {number} level */
+function pushAside({ met, player, way }, other, speed, level) {
+    const side = { x: -way.z, y: 0, z: way.x }, far = dot(minus(other.location, player.location), side);
     const force = PUSH * level * (Math.abs(far) > MIDDLE ? Math.sign(far) : met.size % 2 ? 1 : -1);
     try {
         other.clearVelocity();
