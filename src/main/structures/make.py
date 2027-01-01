@@ -53,7 +53,8 @@ def contents(block, state):
     if 'loot' in state:
         return {'id': block, 'LootTable': state.pop('loot')}
     if 'text' in state:
-        return {'id': 'minecraft:sign', 'front_text': {'messages': ['', state.pop('text'), '', ''], 'color': 'white', 'has_glowing_text': Byte(1)}}
+        lines = [{'text': line, 'bold': Byte(1)} for line in ['', state.pop('text'), '', '']]
+        return {'id': 'minecraft:sign', 'front_text': {'messages': lines, 'color': 'white', 'has_glowing_text': Byte(1)}}
     if 'items' in state:
         return {'id': 'minecraft:shelf', 'Items': [{'Slot': Byte(slot), 'id': item, 'count': 1} for slot, item in enumerate(state.pop('items'))]}
     if 'berries' in state:

@@ -212,7 +212,7 @@ public class CafeTest {
 		for (Rotation rotation : Rotation.values()) {
 			// Not in the middle of a chunk, so that all of its chunks cut it differently.
 			BlockPos ground = Structures.surface(level, 44000 + 103 * rotation.ordinal(), 44005);
-			BlockPos middle = ground.above(rotation.ordinal() * 2);
+			BlockPos middle = ground.above(rotation.ordinal());
 			level.setBlockAndUpdate(ground.above(), Blocks.LAVA.defaultBlockState());
 			level.setBlockAndUpdate(ground.above().north(9), Blocks.LAVA.defaultBlockState());
 			BlockPos.betweenClosed(ground.offset(-9, 1, -9), ground.offset(-5, 6, -5)).forEach(pos -> level.setBlockAndUpdate(pos, Blocks.DIRT.defaultBlockState()));

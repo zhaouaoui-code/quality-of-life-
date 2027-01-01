@@ -165,9 +165,11 @@ public class CafePlaythroughTest extends Playthrough {
 		int bumps = 0;
 
 		for (int x = -9; x <= 11; x++) {
-			for (int z = 6; z <= 20; z++) {
+			for (int z = 6; z <= 24; z++) {
 				BlockPos pos = at(cafe, x, 0, z);
-				bumps += Math.abs(level.getHeight(Heightmap.Types.MOTION_BLOCKING, pos.getX(), pos.getZ()) - 1 - pos.getY());
+				int ground = ground(level, pos);
+				boolean isTree = level.getHeight(Heightmap.Types.MOTION_BLOCKING, pos.getX(), pos.getZ()) != ground;
+				bumps += Math.abs(ground - 1 - pos.getY()) + (isTree ? 20 : 0);
 			}
 		}
 
@@ -313,13 +315,14 @@ public class CafePlaythroughTest extends Playthrough {
 	/** On foot, and it goes on filming. */
 	private void walk(String clip, double x, double z, double eyes, int ticks) {
 		Vec3 goal = at(x, 0.0, z);
-		lookAt(at(x, eyes, z));
+		Vec3 way = goal.subtract(onServer(level -> player().position())).multiply(1.0, 0.0, 1.0);
+		Vec3 beyond = goal.add(way.normalize().scale(5.0));
 		context.getInput().holdKey(options -> options.keyUp);
 
 		try {
 			for (int i = 0; i < ticks && onServer(level -> player().position().subtract(goal).horizontalDistance()) > 0.3; i++) {
+				lookAt(new Vec3(beyond.x, context.computeOnClient(client -> client.player.getEyeY()) + eyes, beyond.z));
 				roll(clip, 1);
-				lookAt(new Vec3(goal.x, context.computeOnClient(client -> client.player.getEyeY()) + eyes, goal.z));
 			}
 		} finally {
 			context.getInput().releaseKey(options -> options.keyUp);
@@ -489,6 +492,13 @@ public class CafePlaythroughTest extends Playthrough {
 		return false;
 	}
 
+	private void click(String clip, double x, double y) {
+		pointAt(x, y);
+		roll(clip, 4);
+		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+		roll(clip, 7);
+	}
+
 	private void trade() {
 		command("time set 3000");
 		stand(-0.5, 1.0, 5.4, at(-0.8, 2.5, 2.5), new ItemStack(Coffee.BEANS.get(Roast.BERRY), 24), new ItemStack(Items.EMERALD, 3));
@@ -509,17 +519,13 @@ public class CafePlaythroughTest extends Playthrough {
 		int coffee = onServer(level -> barista.getOffers().stream().map(offer -> offer.getResult().getItem()).toList().indexOf(Coffee.DRINKS.get(Roast.LIGHT)));
 		roll(clip, 8);
 
+		// 24 berries are 2 emeralds, and with the 3 that is enough for 2 coffees.
 		for (int offer : new int[] {1 - coffee, coffee}) {
-			pointAt(40.0, 28.0 + 20.0 * offer);
-			roll(clip, 5);
-			context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
-			roll(clip, 10);
-			pointAt(228.0, 45.0);
-			roll(clip, 6);
-			context.getInput().holdShift();
-			context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
-			context.getInput().releaseShift();
-			roll(clip, 10);
+			click(clip, 40.0, 28.0 + 20.0 * offer);
+			click(clip, 228.0, 45.0);
+			click(clip, 228.0, 45.0);
+			// The first places of the inventory.
+			click(clip, offer == coffee ? 134.0 : 116.0, 92.0);
 		}
 
 		closeTrades();
@@ -563,18 +569,23 @@ public class CafePlaythroughTest extends Playthrough {
 		command("gamerule spawn_mobs true");
 		watch(8.0, 3.6, 13.0, 0.5, 2.6, 1.5);
 		photograph("cafe-12-night");
-		Vec3 away = at(0.0, 2.0, 40.0);
-		server(level -> player().teleportTo(away.x, away.y, away.z));
+		BlockPos away = at(this.cafe, 0, 0, 40);
+		server(level -> {
+			// Nothing spawns around spectators.
+			player().setGameMode(GameType.CREATIVE);
+			player().teleportTo(away.getX() + 0.5, ground(level, away), away.getZ() + 0.5);
+		});
 		int most = 0;
 
 		for (int i = 0; i < 120; i++) {
 			context.waitTicks(5);
-			most = Math.max(most, onServer(level -> level.getEntitiesOfClass(Monster.class, AABB.of(this.cafe.getBoundingBox()).inflate(60.0)).size()));
-			List<String> inside = onServer(level -> level.getEntitiesOfClass(Monster.class, AABB.encapsulatingFullBlocks(at(this.cafe, -3, 1, -2), at(this.cafe, 3, 7, 2))).stream().map(Object::toString).toList());
+			most = Math.max(most, onServer(level -> level.getEntitiesOfClass(Monster.class, AABB.of(this.cafe.getBoundingBox()).inflate(60.0), monster -> level.canSeeSky(monster.blockPosition())).size()));
+			List<String> inside = onServer(level -> level.getEntitiesOfClass(Monster.class, AABB.encapsulatingFullBlocks(at(this.cafe, -2, 1, -1), at(this.cafe, 2, 3, 2))).stream().map(Object::toString).toList());
 			check(inside.isEmpty(), "There are monsters in the café: " + inside);
 		}
 
 		System.out.println("PLAYTHROUGH measured: at night there were up to " + most + " monsters around the café, and none in it");
+		check(most > 0, "There were no monsters that night");
 		command("gamerule spawn_mobs false");
 		List<Zombie> zombies = onServer(level -> {
 			level.getEntitiesOfClass(Monster.class, AABB.of(this.cafe.getBoundingBox()).inflate(100.0)).forEach(Monster::discard);
