@@ -432,7 +432,7 @@ public class CornTest {
 		CoffeeTest.Reader player = hungry(helper, ItemStack.EMPTY);
 		player.getInventory().clearContent();
 		player.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
-		helper.getLevel().getServer().getCommands().performPrefixedCommand(player.createCommandSourceStack().withMaximumPermission(LevelBasedPermissionSet.OWNER).withSuppressedOutput(), "give @s quality_of_life:buttered_popcorn_bag 2");
+		helper.getLevel().getServer().getCommands().performPrefixedCommand(player.createCommandSourceStack().withPermission(LevelBasedPermissionSet.OWNER).withSuppressedOutput(), "give @s quality_of_life:buttered_popcorn_bag 2");
 		helper.assertTrue(player.getMainHandItem().is(Corn.BUTTERED_BAG), "They got " + carried(player));
 		player.gameMode.useItem(player, helper.getLevel(), player.getMainHandItem(), InteractionHand.MAIN_HAND);
 		helper.assertTrue(player.isUsingItem(), "They don't eat");

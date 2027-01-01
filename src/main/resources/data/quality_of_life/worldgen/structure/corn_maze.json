@@ -1,0 +1,6 @@
+{
+ "type": "quality_of_life:corn_maze",
+ "biomes": "#quality_of_life:has_structure/corn_maze",
+ "spawn_overrides": {},
+ "step": "top_layer_modification"
+}

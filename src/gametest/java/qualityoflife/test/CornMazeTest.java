@@ -1,0 +1,504 @@
+package qualityoflife.test;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.stream.IntStream;
+
+import com.mojang.brigadier.CommandDispatcher;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
+import net.minecraft.tags.StructureTags;
+import net.minecraft.world.Container;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CarvedPumpkinBlock;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.border.WorldBorder;
+import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
+import net.minecraft.world.level.chunk.PalettedContainerFactory;
+import net.minecraft.world.level.chunk.ProtoChunk;
+import net.minecraft.world.level.chunk.UpgradeData;
+import net.minecraft.world.level.levelgen.GenerationStep;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.BuiltinStructureSets;
+import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructurePiece;
+import net.minecraft.world.level.levelgen.structure.StructureSet;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.level.levelgen.structure.pieces.PiecesContainer;
+import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
+import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
+import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
+import net.minecraft.world.phys.Vec3;
+
+import qualityoflife.building.BuildingSearch;
+import qualityoflife.corn.Corn;
+import qualityoflife.corn.CornMazePiece;
+import qualityoflife.corn.CornStalksBlock;
+import qualityoflife.corn.MazePlan;
+
+/** The corn maze: its walls, its blocks, and where it stands. */
+public class CornMazeTest {
+	private static final int SIZE = MazePlan.SIZE;
+
+	// The plan
+
+	/** How many blocks each open column is away from the way in, without those that are closed by something. */
+	private static Map<MazePlan.Column, Integer> reach(MazePlan plan, Set<MazePlan.Column> closed) {
+		MazePlan.Column start = new MazePlan.Column(plan.entrance(), SIZE - 1);
+		Map<MazePlan.Column, Integer> steps = new HashMap<>(Map.of(start, 0));
+		ArrayDeque<MazePlan.Column> waiting = new ArrayDeque<>(List.of(start));
+
+		while (!waiting.isEmpty()) {
+			MazePlan.Column column = waiting.poll();
+
+			for (Direction side : Direction.Plane.HORIZONTAL) {
+				MazePlan.Column next = new MazePlan.Column(column.x() + side.getStepX(), column.z() + side.getStepZ());
+
+				if (Mazes.isInside(next.x(), next.z()) && !plan.isWall(next.x(), next.z()) && !closed.contains(next) && !steps.containsKey(next)) {
+					steps.put(next, steps.get(column) + 1);
+					waiting.add(next);
+				}
+			}
+		}
+
+		return steps;
+	}
+
+	private static String draw(MazePlan plan) {
+		StringBuilder picture = new StringBuilder();
+
+		for (int z = 0; z < SIZE; z++) {
+			for (int x = 0; x < SIZE; x++) {
+				MazePlan.Column column = new MazePlan.Column(x, z);
+				picture.append(plan.isWall(x, z) ? '#' : plan.lanterns().contains(column) ? 'o' : plan.corners().contains(column) ? 'h' : ' ');
+			}
+
+			picture.append('\n');
+		}
+
+		return picture.toString();
+	}
+
+	@GameTest
+	public void everyPlanIsARealMaze(GameTestHelper helper) {
+		Set<String> pictures = new HashSet<>();
+		List<Integer> ways = new ArrayList<>();
+		List<Integer> blocks = new ArrayList<>();
+		List<Integer> walls = new ArrayList<>();
+		Map<Integer, Integer> lanterns = new TreeMap<>();
+		int plans = 3000;
+
+		for (long seed = 0; seed < plans; seed++) {
+			MazePlan plan = MazePlan.of(seed * 1000003L - 17L);
+			String picture = draw(plan);
+			pictures.add(picture);
+			Set<MazePlan.Column> closed = new HashSet<>(plan.lanterns());
+			closed.addAll(plan.corners());
+			closed.add(new MazePlan.Column(Mazes.HALF, Mazes.HALF));
+			Map<MazePlan.Column, Integer> steps = reach(plan, closed);
+			int open = 0;
+
+			for (int x = 0; x < SIZE; x++) {
+				for (int z = 0; z < SIZE; z++) {
+					boolean isEdge = Math.min(x, z) == 0 || Math.max(x, z) == SIZE - 1;
+					helper.assertTrue(plan.isWall(x, z) || !isEdge || z == SIZE - 1 && plan.isEntrance(x), "There is another way in at " + x + ", " + z + ":\n" + picture);
+					helper.assertTrue(!plan.isWall(x, z) || Math.max(Math.abs(x - Mazes.HALF), Math.abs(z - Mazes.HALF)) > 2, "The room is too small:\n" + picture);
+					helper.assertTrue(!plan.isWall(x, z) || isEdge || isThin(plan, x, z), "The wall is thick at " + x + ", " + z + ":\n" + picture);
+					open += plan.isWall(x, z) ? 0 : 1;
+				}
+			}
+
+			helper.assertTrue(steps.size() == open - closed.size(), "One reaches " + steps.size() + " of " + open + " columns:\n" + picture);
+			helper.assertTrue(plan.way() >= MazePlan.MIN_WAY && plan.lanterns().size() >= 2 && plan.lanterns().size() <= 3 && plan.corners().size() == 3, "It has a way of " + plan.way() + ":\n" + picture);
+			ways.add(plan.way());
+			blocks.add(IntStream.rangeClosed(-2, 2).boxed().flatMap(x -> IntStream.rangeClosed(-2, 2).mapToObj(z -> new MazePlan.Column(Mazes.HALF + x, Mazes.HALF + z))).filter(steps::containsKey).mapToInt(steps::get).min().orElseThrow());
+			walls.add(SIZE * SIZE - open);
+			lanterns.merge(plan.lanterns().size(), 1, Integer::sum);
+		}
+
+		System.out.println("CORN mazes: " + pictures.size() + " of " + plans + " are different, the way to the middle goes through " + spread(ways) + " cells and " + spread(blocks) + " blocks, there are " + spread(walls)
+				+ " columns of corn, lanterns " + lanterns + "\n" + draw(MazePlan.of(1L)) + "\n" + draw(MazePlan.of(2L)));
+		helper.assertTrue(pictures.size() == plans, "Only " + pictures.size() + " are different");
+		helper.assertTrue(draw(MazePlan.of(77L)).equals(draw(MazePlan.of(77L))), "The same number gives another maze");
+		helper.succeed();
+	}
+
+	/** Each column of a wall has a path on two sides at least, which face each other or meet at a corner. */
+	private static boolean isThin(MazePlan plan, int x, int z) {
+		return !(plan.isWall(x + 1, z) && plan.isWall(x, z + 1) && plan.isWall(x + 1, z + 1)) && !(plan.isWall(x - 1, z) && plan.isWall(x, z - 1) && plan.isWall(x - 1, z - 1));
+	}
+
+	private static String spread(List<? extends Number> numbers) {
+		double[] sorted = numbers.stream().mapToDouble(Number::doubleValue).sorted().toArray();
+		return sorted.length == 0 ? "no" : "%.1f to %.1f (%.1f in the middle)".formatted(sorted[0], sorted[sorted.length - 1], sorted[sorted.length / 2]);
+	}
+
+	// The blocks
+
+	private static CornMazePiece build(ServerLevel level, BlockPos middle, Direction entrance, long seed, byte[] heights, List<BoundingBox> houses) {
+		CornMazePiece maze = new CornMazePiece(middle, entrance, seed, heights, houses);
+		Structures.place(level, new StructureStart(Mazes.structure(level).value(), ChunkPos.containing(middle), 0, new PiecesContainer(List.of(maze))), (int) seed);
+		return maze;
+	}
+
+	private static void growOak(ServerLevel level, BlockPos foot) {
+		BlockPos.betweenClosed(foot.offset(-2, 3, -2), foot.offset(2, 5, 2)).forEach(pos -> level.setBlock(pos, Blocks.OAK_LEAVES.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE));
+		BlockPos.betweenClosed(foot, foot.above(4)).forEach(pos -> level.setBlock(pos, Blocks.OAK_LOG.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE));
+	}
+
+	/** In four directions, on land that rises and falls, with trees, water and holes in the way. */
+	@GameTest(maxTicks = 100)
+	public void isBuiltInEveryDirection(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+
+		for (Direction entrance : Direction.Plane.HORIZONTAL) {
+			BlockPos ground = Structures.surface(level, 52000 + 128 * entrance.ordinal(), 52005);
+			byte[] heights = new byte[SIZE * SIZE];
+
+			for (int x = 0; x < SIZE; x++) {
+				for (int z = 0; z < SIZE; z++) {
+					heights[x + z * SIZE] = (byte) ((x - Mazes.HALF) / 6);
+				}
+			}
+
+			growOak(level, ground.offset(-3, 1, 4));
+			growOak(level, ground.offset(14, 1, -3));
+			growOak(level, ground.offset(-24, 1, 2));
+			BlockPos.betweenClosed(ground.offset(6, 1, 6), ground.offset(8, 1, 8)).forEach(pos -> level.setBlockAndUpdate(pos, Blocks.WATER.defaultBlockState()));
+			BlockPos.betweenClosed(ground.offset(-8, 1, -8), ground.offset(-6, 6, -6)).forEach(pos -> level.setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState()));
+			BlockPos.betweenClosed(ground.offset(2, -2, -9), ground.offset(4, 0, -7)).forEach(pos -> level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState()));
+			// A wall of logs, as some houses have.
+			BoundingBox house = BoundingBox.fromCorners(ground.offset(-16, 1, 10), ground.offset(-16, 4, 12));
+			BlockPos.betweenClosedStream(house).forEach(pos -> level.setBlockAndUpdate(pos, Blocks.SPRUCE_LOG.defaultBlockState()));
+			CornMazePiece maze = build(level, ground, entrance, 40L + entrance.ordinal(), heights, List.of(house));
+			String where = " with the way in in the " + entrance;
+			List<String> problems = Mazes.inspect(level, maze);
+			helper.assertTrue(problems.isEmpty(), problems.size() + " problems" + where + ": " + problems.stream().limit(8).toList());
+			helper.assertTrue(maze.entranceSide() == entrance, "It is in the " + maze.entranceSide() + where);
+			BlockPos gate = maze.at(maze.plan().entrance(), SIZE - 1);
+			helper.assertTrue(gate.subtract(ground).get(entrance.getAxis()) * entrance.getAxisDirection().getStep() == Mazes.HALF, "The way in is at " + gate.subtract(ground) + where);
+			helper.assertTrue(level.getBlockState(ground.offset(-24, 1, 2)).is(Blocks.OAK_LOG) && !level.getBlockState(ground.offset(14, 1, -3)).is(Blocks.OAK_LOG), "The wrong trees are gone" + where);
+			helper.assertTrue(BlockPos.betweenClosedStream(house).allMatch(pos -> level.getBlockState(pos).is(Blocks.SPRUCE_LOG)), "A house was felled" + where);
+			Map<Integer, Integer> steps = Mazes.steps(level, maze, 1, 5);
+			helper.assertTrue(Collections.max(steps.keySet()) <= 1, "Around it there are steps of " + steps + where);
+
+			for (int far = 0; far < 5; far++) {
+				for (int side = 0; side < 2; side++) {
+					BlockPos path = maze.at(maze.plan().entrance() + side, SIZE + far);
+					path = path.atY(Structures.ground(level, path));
+					helper.assertTrue(level.getBlockState(path).is(Blocks.COARSE_DIRT) && level.getBlockState(path.above()).isAir() && level.getBlockState(path.above(2)).isAir(), "There is no path" + where + " after " + far + " blocks");
+				}
+			}
+
+			BlockPos lantern = maze.at(maze.plan().entrance() - 2, SIZE);
+			lantern = lantern.atY(Structures.ground(level, lantern));
+			helper.assertTrue(level.getBlockState(lantern).getValueOrElse(CarvedPumpkinBlock.FACING, null) == entrance, "On the hay there is " + level.getBlockState(lantern) + where);
+			assertBarrel(helper, level, maze);
+		}
+
+		helper.succeed();
+	}
+
+	private static BlockPos barrel(ServerLevel level, CornMazePiece maze) {
+		return maze.plan().corners().stream().map(corner -> maze.at(corner.x(), corner.z()).above(2)).filter(pos -> level.getBlockState(pos).is(Blocks.BARREL)).findFirst().orElseThrow();
+	}
+
+	private static Map<Item, Integer> count(Container container) {
+		Map<Item, Integer> counts = new HashMap<>();
+		container.forEach(stack -> counts.merge(stack.getItem(), stack.getCount(), Integer::sum));
+		counts.remove(Items.AIR);
+		return counts;
+	}
+
+	private static void assertBarrel(GameTestHelper helper, ServerLevel level, CornMazePiece maze) {
+		BarrelBlockEntity barrel = (BarrelBlockEntity) level.getBlockEntity(barrel(level, maze));
+		helper.assertTrue(barrel.getLootTable() != null, "The barrel has no loot");
+		barrel.unpackLootTable(null);
+		Map<Item, Integer> loot = count(barrel);
+		helper.assertTrue(loot.getOrDefault(Corn.CORN, 0) >= 3 && loot.getOrDefault(Corn.CORN, 0) <= 6 && loot.getOrDefault(Corn.BAG, 0) >= 1 && loot.getOrDefault(Corn.BAG, 0) <= 3
+				&& loot.getOrDefault(Corn.BUTTER, 0) >= 1 && loot.getOrDefault(Corn.BUTTER, 0) <= 3 && loot.containsKey(Items.WHEAT_SEEDS), "The barrel has " + loot);
+	}
+
+	/** The chunks around it may come much later, and until then somebody may have taken something. */
+	@GameTest(maxTicks = 100)
+	public void isSavedAndFinishedLater(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		BlockPos ground = Structures.surface(level, 52600, 52005);
+		byte[] heights = new byte[SIZE * SIZE];
+		Arrays.fill(heights, 0, SIZE * 5, (byte) 1);
+		CornMazePiece maze = build(level, ground, Direction.WEST, 99L, heights, List.of(new BoundingBox(1, 2, 3, 4, 5, 6)));
+		StructureStart start = new StructureStart(Mazes.structure(level).value(), ChunkPos.containing(ground), 0, new PiecesContainer(List.of(maze)));
+		CompoundTag tag = start.createTag(StructurePieceSerializationContext.fromLevel(level), ChunkPos.containing(ground));
+		StructureStart loaded = StructureStart.loadStaticStart(StructurePieceSerializationContext.fromLevel(level), tag, level.getSeed());
+		helper.assertTrue(loaded != null && loaded.isValid(), "It doesn't load: " + tag);
+		CornMazePiece other = CornMazePiece.of(loaded);
+		helper.assertTrue(draw(other.plan()).equals(draw(maze.plan())) && other.middle().equals(maze.middle()) && other.entranceSide() == maze.entranceSide() && other.getBoundingBox().equals(maze.getBoundingBox()), "It is another one after loading");
+
+		for (int x = 0; x < SIZE; x++) {
+			for (int z = 0; z < SIZE; z++) {
+				helper.assertTrue(other.at(x, z).equals(maze.at(x, z)), "The ground is at " + other.at(x, z) + " and not " + maze.at(x, z));
+			}
+		}
+
+		BarrelBlockEntity barrel = (BarrelBlockEntity) level.getBlockEntity(barrel(level, maze));
+		barrel.unpackLootTable(null);
+		Map<Item, Integer> loot = count(barrel);
+		Structures.place(level, loaded, 3);
+		helper.assertTrue(level.getBlockEntity(barrel(level, maze)) == barrel && count(barrel).equals(loot), "The barrel is another one");
+		List<String> problems = Mazes.inspect(level, maze);
+		helper.assertTrue(problems.isEmpty(), "After building it twice: " + problems.stream().limit(8).toList());
+		int ears = 0;
+		int middles = 0;
+
+		for (int x = 0; x < SIZE; x++) {
+			for (int z = 0; z < SIZE; z++) {
+				BlockState state = level.getBlockState(maze.at(x, z).above(2));
+				middles += state.is(Corn.STALKS) ? 1 : 0;
+				ears += state.getValueOrElse(CornStalksBlock.EARS, false) ? 1 : 0;
+			}
+		}
+
+		System.out.println("CORN a maze has " + middles + " columns of corn and " + ears + " ears");
+		helper.assertTrue(ears > middles / 12 && ears < middles / 3, ears + " ears on " + middles + " columns");
+		helper.succeed();
+	}
+
+	/** Fishermen work at barrels. One who has to go into the maze for that is lost. */
+	@GameTest(maxTicks = 700)
+	public void villagersDoNotWorkInIt(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		BlockPos ground = Structures.surface(level, 52800, 52005);
+		CornMazePiece maze = build(level, ground, Direction.SOUTH, 5L, new byte[SIZE * SIZE], List.of());
+		List<Villager> villagers = new ArrayList<>();
+		ChunkPos.rangeClosed(ChunkPos.containing(ground), 3).forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), true));
+
+		for (int[] place : new int[][] {{Mazes.HALF - 1, Mazes.HALF + 1}, {Mazes.HALF + 1, Mazes.HALF + 1}, {Mazes.HALF + 1, Mazes.HALF - 1}, {Mazes.HALF - 1, Mazes.HALF - 1}}) {
+			Villager villager = EntityTypes.VILLAGER.create(level, EntitySpawnReason.COMMAND);
+			Vec3 feet = Vec3.atBottomCenterOf(maze.at(place[0], place[1]).above());
+			villager.snapTo(feet.x, feet.y, feet.z, 0.0F, 0.0F);
+			level.addFreshEntity(villager);
+			villagers.add(villager);
+		}
+
+		BlockPos onTheGround = maze.at(Mazes.HALF, SIZE + 6).above();
+		Villager outside = EntityTypes.VILLAGER.create(level, EntitySpawnReason.COMMAND);
+		outside.snapTo(onTheGround.getX() + 2.5, onTheGround.getY(), onTheGround.getZ() + 0.5, 0.0F, 0.0F);
+		level.addFreshEntity(outside);
+		helper.startSequence().thenExecuteAfter(300, () -> {
+			List<String> jobs = villagers.stream().map(villager -> villager.getVillagerData().profession().getRegisteredName()).toList();
+			helper.assertTrue(villagers.stream().allMatch(villager -> villager.getVillagerData().profession().is(VillagerProfession.NONE)) && outside.getVillagerData().profession().is(VillagerProfession.NONE), "They work as " + jobs);
+			// The same with a barrel where they can go.
+			level.setBlockAndUpdate(onTheGround, Blocks.BARREL.defaultBlockState());
+		}).thenExecuteAfter(300, () -> {
+			helper.assertTrue(outside.getVillagerData().profession().is(VillagerProfession.FISHERMAN), "Outside they work as " + outside.getVillagerData().profession().getRegisteredName() + ", so this test is worth nothing");
+			villagers.forEach(Villager::discard);
+			outside.discard();
+			level.setBlockAndUpdate(onTheGround, Blocks.AIR.defaultBlockState());
+			ChunkPos.rangeClosed(ChunkPos.containing(ground), 3).forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), false));
+		}).thenSucceed();
+	}
+
+	// Where it is
+
+	/** What the game itself lets start in a chunk. */
+	private static Map<Structure, StructureStart> starts(Structures.World world, ChunkGeneratorStructureState state, ChunkPos pos) {
+		ServerLevel level = world.level();
+		ProtoChunk chunk = new ProtoChunk(pos, UpgradeData.EMPTY, world.height(), PalettedContainerFactory.create(level.registryAccess()), null);
+		world.generator().createStructures(level.registryAccess(), state, level.structureManager(), chunk, level.getStructureTemplateManager(), Level.OVERWORLD);
+		Map<Structure, StructureStart> starts = new HashMap<>(chunk.getAllStarts());
+		starts.values().removeIf(start -> !start.isValid());
+		return starts;
+	}
+
+	private static ChunkGeneratorStructureState state(Structures.World world) {
+		// The places of the strongholds take long to find, and nobody asks for them here.
+		return ChunkGeneratorStructureState.createForFlat(world.random(), world.seed(), ChunkPos.ZERO, world.generator().getBiomeSource(), world.level().registryAccess().lookupOrThrow(Registries.STRUCTURE_SET).listElements()
+				.filter(set -> !set.is(BuiltinStructureSets.STRONGHOLDS)).map(set -> (Holder<StructureSet>) set));
+	}
+
+	private static int distance(BoundingBox one, BoundingBox other) {
+		return Math.max(Math.max(one.minX() - other.maxX(), other.minX() - one.maxX()), Math.max(one.minZ() - other.maxZ(), other.minZ() - one.maxZ()));
+	}
+
+	private static boolean isHouse(StructurePiece piece) {
+		return piece instanceof PoolElementStructurePiece part && part.getElement().getProjection() == StructureTemplatePool.Projection.RIGID && Math.min(piece.getBoundingBox().getXSpan(), piece.getBoundingBox().getZSpan()) >= 5;
+	}
+
+	/** In several worlds: which villages have one, how close it is, and that it touches nothing of them. */
+	@GameTest(maxTicks = 600)
+	public void standsBesideVillages(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		Structure structure = Mazes.structure(level).value();
+		RandomSpreadStructurePlacement villages = (RandomSpreadStructurePlacement) level.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET).getOrThrow(BuiltinStructureSets.VILLAGES).value().placement();
+		RandomSpreadStructurePlacement mazes = Structures.placement(level, "corn_mazes");
+		Map<String, Integer> counts = new TreeMap<>();
+		Map<String, Integer> withMaze = new TreeMap<>();
+		List<Integer> toHouse = new ArrayList<>();
+		List<Integer> toVillage = new ArrayList<>();
+		List<Integer> slopes = new ArrayList<>();
+		List<Double> times = new ArrayList<>();
+		List<Integer> fromStart = new ArrayList<>();
+		int neighbors = 0;
+		int looked = 0;
+		helper.assertTrue(mazes.spacing() == villages.spacing() && mazes.separation() == villages.separation(), "It asks every " + mazes.spacing() + " chunks");
+
+		for (long seed : new long[] {1L, 42L, 20261231L, -5L, 777L, 123456789L}) {
+			Structures.World world = Structures.World.overworld(level, seed);
+			ChunkGeneratorStructureState state = state(world);
+
+			for (int cellX = -5; cellX <= 5; cellX++) {
+				for (int cellZ = -5; cellZ <= 5; cellZ++) {
+					ChunkPos chunk = villages.getPotentialStructureChunk(seed, cellX * villages.spacing(), cellZ * villages.spacing());
+					helper.assertTrue(chunk.equals(mazes.getPotentialStructureChunk(seed, cellX * villages.spacing(), cellZ * villages.spacing())) && mazes.isStructureChunk(state, chunk.x(), chunk.z()), "The maze asks in another chunk than " + chunk);
+					long time = System.nanoTime();
+					StructureStart alone = world.forgetful().ask(Mazes.structure(level), chunk, structure.biomes()::contains);
+					double milliseconds = (System.nanoTime() - time) / 1e6;
+					Map<Structure, StructureStart> starts = starts(world, state, chunk);
+					StructureStart maze = starts.get(structure);
+					StructureStart village = starts.values().stream().filter(start -> level.registryAccess().lookupOrThrow(Registries.STRUCTURE).wrapAsHolder(start.getStructure()).is(StructureTags.VILLAGE)).findFirst().orElse(null);
+					helper.assertTrue(alone.isValid() == (maze != null) && (maze == null || CornMazePiece.of(alone).middle().equals(CornMazePiece.of(maze).middle())), "The answer is not always the same at " + chunk);
+					String where = " in the world " + seed + " at " + chunk;
+
+					if (village == null) {
+						helper.assertTrue(maze == null, "There is a maze without a village" + where);
+						continue;
+					}
+
+					String kind = level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getKey(village.getStructure()).getPath();
+					counts.merge(kind, 1, Integer::sum);
+					times.add(milliseconds);
+
+					if (maze == null) {
+						continue;
+					}
+
+					withMaze.merge(kind, 1, Integer::sum);
+					helper.assertTrue(kind.equals("village_plains") || kind.equals("village_taiga"), "There is a maze at a " + kind + where);
+					CornMazePiece piece = CornMazePiece.of(maze);
+					BoundingBox corn = Mazes.corn(piece);
+					int house = village.getPieces().stream().filter(CornMazeTest::isHouse).mapToInt(part -> distance(corn, part.getBoundingBox())).min().orElseThrow();
+					int any = village.getPieces().stream().mapToInt(part -> distance(corn, part.getBoundingBox())).min().orElseThrow();
+					toHouse.add(house);
+					toVillage.add(any);
+					helper.assertTrue(any > 6 && house <= 32, "It is " + any + " blocks away from the village and " + house + " from a house" + where);
+					BoundingBox box = maze.getBoundingBox();
+					helper.assertTrue(Math.max(Math.max((box.maxX() >> 4) - chunk.x(), chunk.x() - (box.minX() >> 4)), Math.max((box.maxZ() >> 4) - chunk.z(), chunk.z() - (box.minZ() >> 4))) <= 8, "It is too far away from where it starts" + where);
+					fromStart.add((int) Math.hypot(piece.middle().getX() - chunk.getMiddleBlockX(), piece.middle().getZ() - chunk.getMiddleBlockZ()));
+					int lowest = Integer.MAX_VALUE;
+					int highest = Integer.MIN_VALUE;
+
+					for (int x = 0; x < SIZE; x++) {
+						for (int z = 0; z < SIZE; z++) {
+							int y = piece.at(x, z).getY();
+							lowest = Math.min(lowest, y);
+							highest = Math.max(highest, y);
+							helper.assertTrue((x == 0 || Math.abs(y - piece.at(x - 1, z).getY()) <= 1) && (z == 0 || Math.abs(y - piece.at(x, z - 1).getY()) <= 1), "There is a step at " + x + ", " + z + where);
+						}
+					}
+
+					slopes.add(highest - lowest);
+					helper.assertTrue(lowest >= world.generator().getSeaLevel() - 1, "It is as low as " + lowest + where);
+
+					if (looked++ < 12) {
+						neighbors += countNeighbors(helper, world, state, piece, where);
+					}
+				}
+			}
+		}
+
+		System.out.println("CORN villages " + counts + ", with a maze " + withMaze + ". To the next house " + spread(toHouse) + " blocks, to anything of the village " + spread(toVillage) + ", to where it starts " + spread(fromStart)
+				+ ". It goes up and down by " + spread(slopes) + ". To ask for one takes " + spread(times) + " ms. Other buildings near " + looked + " of them: " + neighbors);
+		int plains = counts.get("village_plains");
+		int taiga = counts.get("village_taiga");
+		helper.assertTrue(withMaze.getOrDefault("village_plains", 0) * 10 > plains * 5 && withMaze.getOrDefault("village_plains", 0) * 10 < plains * 8, "Of " + plains + " villages in plains " + withMaze + " have one");
+		helper.assertTrue(withMaze.getOrDefault("village_taiga", 0) * 10 > taiga * 4, "Of " + taiga + " villages in forests " + withMaze + " have one");
+		helper.succeed();
+	}
+
+	/** Asks for everything else that starts around it and stands on the ground. Nothing of that may be in the maze. */
+	private static int countNeighbors(GameTestHelper helper, Structures.World world, ChunkGeneratorStructureState state, CornMazePiece piece, String where) {
+		ChunkPos middle = ChunkPos.containing(piece.middle());
+		BoundingBox corn = Mazes.corn(piece);
+		int neighbors = 0;
+
+		for (ChunkPos chunk : ChunkPos.rangeClosed(middle, 6).toList()) {
+			for (StructureStart start : starts(world, state, chunk).values()) {
+				Structure structure = start.getStructure();
+				boolean isOnTheGround = structure.step() == GenerationStep.Decoration.SURFACE_STRUCTURES || structure.step() == GenerationStep.Decoration.TOP_LAYER_MODIFICATION;
+
+				if (structure == Mazes.structure(world.level()).value() || !isOnTheGround) {
+					continue;
+				}
+
+				neighbors++;
+				helper.assertTrue(start.getPieces().stream().allMatch(part -> distance(corn, part.getBoundingBox()) > 0), world.level().registryAccess().lookupOrThrow(Registries.STRUCTURE).getKey(structure) + " stands in the maze" + where);
+			}
+		}
+
+		return neighbors;
+	}
+
+	/** The server waits while somebody looks for one, also in a world where many chunks were there before there were any. */
+	@GameTest(maxTicks = 400)
+	public void isFoundQuickly(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+
+		for (long seed : new long[] {1L, 20250731L}) {
+			for (int old : new int[] {0, 4000}) {
+				Structures.World world = Structures.World.overworld(level, seed);
+				BuildingSearch search = new BuildingSearch(Mazes.KEY, level.registryAccess(), world.generator(), state(world), level.getStructureTemplateManager(), world.height(), new WorldBorder(),
+						chunk -> Math.hypot(chunk.getMiddleBlockX(), chunk.getMiddleBlockZ()) < old ? StructureStart.INVALID_START : null);
+				long time = System.nanoTime();
+				BuildingSearch.Result result = search.find(BlockPos.ZERO, start -> true);
+				long duration = (System.nanoTime() - time) / 1000000;
+				helper.assertTrue(result.start() != null, "No maze beyond " + old + " blocks of old land, it ends after " + result.radius());
+				BlockPos middle = CornMazePiece.of(result.start()).middle();
+				double distance = Math.hypot(middle.getX(), middle.getZ());
+				System.out.println("CORN the nearest maze beyond " + old + " blocks of old land is " + (int) distance + " blocks away, found in " + duration + " ms");
+				helper.assertTrue(distance > old - 150 && distance < old + 4000 && duration < 1900, "It is " + distance + " blocks away, found in " + duration + " ms");
+			}
+		}
+
+		helper.succeed();
+	}
+
+	@GameTest
+	public void theCommands(GameTestHelper helper) {
+		CommandDispatcher<CommandSourceStack> commands = helper.getLevel().getServer().getCommands().getDispatcher();
+		CommandSourceStack operator = helper.getLevel().getServer().createCommandSourceStack().withPermission(LevelBasedPermissionSet.GAMEMASTER);
+
+		for (String command : List.of("teleport corn_maze", "tp corn_maze", "locate structure quality_of_life:corn_maze", "place structure quality_of_life:corn_maze")) {
+			helper.assertTrue(!commands.parse(command, operator).getReader().canRead(), "Nobody knows /" + command);
+			helper.assertTrue(commands.parse(command, operator.withPermission(LevelBasedPermissionSet.ALL)).getReader().canRead(), "Everybody can use /" + command);
+		}
+
+		helper.succeed();
+	}
+}

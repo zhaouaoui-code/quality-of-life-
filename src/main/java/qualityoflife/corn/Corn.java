@@ -49,6 +49,7 @@ public final class Corn {
 	}
 
 	public static void initialize() {
+		CornMaze.initialize();
 		FlammableBlockRegistry.getDefaultInstance().add(STALKS, 30, 60);
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.NATURAL_BLOCKS).register(tab -> tab.insertAfter(Items.BEETROOT_SEEDS, KERNELS, STALKS_ITEM));
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.FOOD_AND_DRINKS).register(tab -> {

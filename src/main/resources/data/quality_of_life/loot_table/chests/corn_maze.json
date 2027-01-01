@@ -1,0 +1,104 @@
+{
+ "type": "minecraft:chest",
+ "pools": [
+  {
+   "entries": [
+    {
+     "type": "minecraft:item",
+     "modifier": {
+      "type": "minecraft:set_count",
+      "count": {
+       "type": "minecraft:uniform",
+       "min": 3,
+       "max": 6
+      }
+     },
+     "name": "quality_of_life:corn"
+    }
+   ],
+   "rolls": 1
+  },
+  {
+   "entries": [
+    {
+     "type": "minecraft:item",
+     "modifier": {
+      "type": "minecraft:set_count",
+      "count": {
+       "type": "minecraft:uniform",
+       "min": 1,
+       "max": 3
+      }
+     },
+     "name": "quality_of_life:popcorn_bag"
+    }
+   ],
+   "rolls": 1
+  },
+  {
+   "entries": [
+    {
+     "type": "minecraft:item",
+     "modifier": {
+      "type": "minecraft:set_count",
+      "count": {
+       "type": "minecraft:uniform",
+       "min": 1,
+       "max": 3
+      }
+     },
+     "name": "quality_of_life:butter"
+    }
+   ],
+   "rolls": 1
+  },
+  {
+   "condition": {
+    "type": "minecraft:random_chance",
+    "chance": 0.3
+   },
+   "entries": [
+    {
+     "type": "minecraft:item",
+     "name": "quality_of_life:buttered_popcorn_bag"
+    }
+   ],
+   "rolls": 1
+  },
+  {
+   "entries": [
+    {
+     "type": "minecraft:item",
+     "modifier": {
+      "type": "minecraft:set_count",
+      "count": {
+       "type": "minecraft:uniform",
+       "min": 2,
+       "max": 5
+      }
+     },
+     "name": "minecraft:wheat_seeds"
+    }
+   ],
+   "rolls": 1
+  },
+  {
+   "entries": [
+    {
+     "type": "minecraft:item",
+     "modifier": {
+      "type": "minecraft:set_count",
+      "count": {
+       "type": "minecraft:uniform",
+       "min": 0,
+       "max": 2
+      }
+     },
+     "name": "minecraft:emerald"
+    }
+   ],
+   "rolls": 1
+  }
+ ],
+ "random_sequence": "quality_of_life:chests/corn_maze"
+}

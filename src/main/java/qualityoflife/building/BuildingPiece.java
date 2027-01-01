@@ -74,7 +74,7 @@ public abstract class BuildingPiece extends TemplateStructurePiece {
 	}
 
 	/** So that nothing of the building hangs in the air or stands in the water, on plants or in a tree. */
-	protected static void fillBelow(WorldGenLevel level, BlockPos floor, Block block) {
+	public static void fillBelow(WorldGenLevel level, BlockPos floor, Block block) {
 		BlockPos.MutableBlockPos pos = floor.mutable();
 
 		for (int depth = 1; depth <= DEEPEST && floor.getY() - depth > level.getMinY(); depth++) {

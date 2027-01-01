@@ -66,6 +66,17 @@ final class Structures {
 		return new BlockPos(x, level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1, z);
 	}
 
+	/** How high the land is there, without trees and plants. */
+	static int ground(ServerLevel level, BlockPos column) {
+		BlockPos.MutableBlockPos pos = column.atY(level.getHeight(Heightmap.Types.WORLD_SURFACE, column.getX(), column.getZ()) - 1).mutable();
+
+		while (pos.getY() > level.getMinY() && (!level.getBlockState(pos).isCollisionShapeFullBlock(level, pos) || level.getBlockState(pos).is(BlockTags.LOGS) || level.getBlockState(pos).is(BlockTags.LEAVES))) {
+			pos.move(Direction.DOWN);
+		}
+
+		return pos.getY();
+	}
+
 	/** Chunk by chunk, in any order, as the game does it. */
 	static void place(ServerLevel level, StructureStart start, int seed) {
 		place(level, start, seed, chunk -> {

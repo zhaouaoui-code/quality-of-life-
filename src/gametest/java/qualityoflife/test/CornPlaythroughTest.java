@@ -84,6 +84,8 @@ public class CornPlaythroughTest extends Playthrough {
 		command("fill -12 " + FLOOR + " -12 12 " + (FLOOR + 6) + " 12 air");
 		command("fill -12 " + (FLOOR - 1) + " -12 12 " + (FLOOR - 1) + " 12 grass_block");
 		server(level -> level.getEntitiesOfClass(Entity.class, new AABB(0.0, FLOOR, 0.0, 1.0, FLOOR + 1.0, 1.0).inflate(40.0), entity -> entity != player()).forEach(Entity::discard));
+		// Until the pieces of what was there have vanished.
+		context.waitTicks(40);
 	}
 
 	/** In survival mode, with these in the first places of the hotbar. */
@@ -244,7 +246,7 @@ public class CornPlaythroughTest extends Playthrough {
 		field();
 		List<BlockPos> plants = BlockPos.betweenClosedStream(-4, FLOOR, 1, 4, FLOOR, 5).filter(pos -> pos.getZ() != 3).map(BlockPos::immutable).toList();
 		server(level -> plants.forEach(pos -> put(level, pos, 0)));
-		watch(new Vec3(0.5, FLOOR + 3.2, -3.6), new Vec3(0.5, FLOOR + 0.5, 2.6));
+		watch(new Vec3(2.6, FLOOR + 2.7, -1.9), new Vec3(0.2, FLOOR + 0.6, 2.6));
 		hideHud();
 		this.frames = 0;
 		String clip = "corn-2-growing-in-a-field";
@@ -421,7 +423,8 @@ public class CornPlaythroughTest extends Playthrough {
 	private void eat() {
 		for (CameraType camera : List.of(CameraType.FIRST_PERSON, CameraType.THIRD_PERSON_FRONT)) {
 			kitchen();
-			stand(0.5, -1.5, new Vec3(0.5, FLOOR + 1.0, 4.0), new ItemStack(Corn.BUTTERED_BAG));
+			// The camera in front of them must not be in the crafting table.
+			stand(0.5, camera == CameraType.FIRST_PERSON ? -1.5 : -5.0, new Vec3(0.5, FLOOR + 1.0, 4.0), new ItemStack(Corn.BUTTERED_BAG));
 			server(level -> player().getFoodData().setFoodLevel(8));
 			context.runOnClient(client -> client.options.setCameraType(camera));
 			context.waitTicks(10);

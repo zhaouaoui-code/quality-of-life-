@@ -1,0 +1,12 @@
+{
+  "structures": [
+    {
+      "structure": "quality_of_life:corn_maze",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "quality_of_life:beside",
+    "beside": "minecraft:villages"
+  }
+}
