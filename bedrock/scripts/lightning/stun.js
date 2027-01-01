@@ -102,8 +102,21 @@ function stop(entity, until) {
 
 // Players
 
+/** Who is using an item right now, such as drawing a bow. @type {Set<string>} */
+const using = new Set();
+world.afterEvents.itemStartUse.subscribe(({ source }) => void using.add(source.id));
+world.afterEvents.itemStopUse.subscribe(({ source }) => void using.delete(source.id));
+
 /** @param {Player} player */
 function holdPlayer(player) {
+    if (using.has(player.id)) {
+        // Only another item in the hand makes them stop, and a moment of that is enough
+        const slot = player.selectedSlotIndex;
+        player.selectedSlotIndex = (slot + 1) % 9;
+        system.run(() => {
+            if (player.isValid) player.selectedSlotIndex = slot;
+        });
+    }
     const { inputPermissions: may } = player;
     // If something else doesn't let them move, they don't get that back afterwards
     if (may.isPermissionCategoryEnabled(InputPermissionCategory.Movement)) {
@@ -144,6 +157,7 @@ function forget(id) {
     recovered.delete(id);
     thawed.delete(id);
     arcs.delete(id);
+    using.delete(id);
 }
 
 /** @param {{cancel: boolean}} event @param {Entity | undefined} entity */

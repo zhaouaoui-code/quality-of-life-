@@ -144,7 +144,10 @@ export const wire = {
     onNamedTick({ block }) {
         goOut(block);
     },
-    // Only glowing ones do this, in case nobody else puts them out after the world was loaded again
+};
+
+/** In case nobody else puts a wire out after the world was loaded again. @type {import("@minecraft/server").BlockCustomComponent} */
+export const glow = {
     onTick({ block }) {
         goOut(block);
     },

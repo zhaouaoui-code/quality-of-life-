@@ -1,12 +1,11 @@
-// Whether a side of a block is solid all over. The game doesn't tell that to scripts, but a ray from the inside to the outside only hits the side if there is something.
-import { UP } from "./parts.js";
+// Whether a side of a block is solid all over. The game doesn't tell that to scripts, but rays find out.
+import { beside, UP } from "./parts.js";
 
 /** @typedef {import("./parts.js").Block} Block */
 /** @typedef {import("./parts.js").Way} Way */
 
 /** The middle and the four corners of a side. */
 const SPOTS = [[0.5, 0.5], [0.06, 0.06], [0.06, 0.94], [0.94, 0.06], [0.94, 0.94]];
-const DEPTH = 0.05;
 /** They are a little lower than a whole block, but hold things like one. */
 const HOLDS = new Set(["minecraft:soul_sand", "minecraft:mud", "minecraft:hopper"]);
 /** Whole blocks that redstone dust runs up beside. */
@@ -24,21 +23,27 @@ export function isSturdy(block, way) {
     const key = `${way.name}${type}${JSON.stringify(block.permutation.getAllStates())}`;
     let sturdy = known.get(key);
     if (sturdy === undefined) {
-        sturdy = SPOTS.every(([a, b]) => isSolidAt(block, way, a, b));
+        sturdy = isSolid(block, way);
         if (known.size > 2000) known.clear();
         known.set(key, sturdy);
     }
     return sturdy;
 }
 
-/** @param {Block} block @param {Way} way @param {number} a @param {number} b */
-function isSolidAt(block, way, a, b) {
-    const { x, y, z } = block.location;
-    const edge = way.x + way.y + way.z > 0 ? 1 - DEPTH : DEPTH;
-    const [dx, dy, dz] = way.axis === "x" ? [edge, a, b] : way.axis === "y" ? [a, edge, b] : [a, b, edge];
-    const from = { x: x + dx, y: y + dy, z: z + dz };
-    const hit = block.dimension.getBlockFromRay(from, { x: way.x, y: way.y, z: way.z }, { maxDistance: 2 * DEPTH, includeTypes: [block.typeId], includePassableBlocks: false });
-    return hit !== undefined && hit.face === way.face && hit.block.x === x && hit.block.y === y && hit.block.z === z;
+/** @param {Block} block @param {Way} way */
+function isSolid(block, way) {
+    const { dimension, location: { x, y, z }, typeId } = block, { axis, back, face } = way;
+    // Rays only look for blocks of the same kind. If there is another one on that side, they have to start inside, and can only tell whether the block is solid from there to the other end.
+    const isInside = beside(block, way)?.typeId === typeId;
+    const ahead = way[axis] > 0 ? (isInside ? 0.999 : 1.5) : isInside ? 0.001 : -0.5;
+    return SPOTS.every(([a, b]) => {
+        const [dx, dy, dz] = axis === "x" ? [ahead, a, b] : axis === "y" ? [a, ahead, b] : [a, b, ahead];
+        const hit = dimension.getBlockFromRay({ x: x + dx, y: y + dy, z: z + dz }, { x: back.x, y: back.y, z: back.z }, { maxDistance: 1.5, includeTypes: [typeId], includePassableBlocks: false });
+        if (!hit || hit.block.x !== x || hit.block.y !== y || hit.block.z !== z) return false;
+        // It has to be hit right at its edge
+        const depth = hit.faceLocation[axis];
+        return isInside ? hit.face === back.face : hit.face === face && Math.abs(depth - Math.round(depth)) < 1e-3;
+    });
 }
 
 /** Whether a wire can lie on this block. @param {Block} block */

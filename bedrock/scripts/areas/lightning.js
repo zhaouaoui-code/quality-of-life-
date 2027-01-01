@@ -4,13 +4,13 @@ import { coil } from "../lightning/coil.js";
 import { BATTERY, COIL, HAMMER } from "../lightning/parts.js";
 import { resistor } from "../lightning/resistor.js";
 import { chargeAt, isWeapon } from "../lightning/weapons.js";
-import { wire } from "../lightning/wire.js";
+import { glow, wire } from "../lightning/wire.js";
 import "../lightning/ball.js";
 import "../lightning/network.js";
 import "../lightning/hooks.js";
 
 system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
-    for (const [name, component] of Object.entries({ wire, coil, battery, resistor })) blockComponentRegistry.registerCustomComponent(`quality_of_life:${name}`, component);
+    for (const [name, component] of Object.entries({ wire, glow, coil, battery, resistor })) blockComponentRegistry.registerCustomComponent(`quality_of_life:${name}`, component);
 });
 
 /** Items that place a block with another name. */

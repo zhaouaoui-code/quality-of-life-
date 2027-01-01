@@ -15,6 +15,26 @@ const row = (t, x1, x2, z = 0, y = 0) => { for (let x = x1; x <= x2; x++) t.set(
 const rod = (t, x, y, z, facing = 1) => t.set(x, y, z, "minecraft:lightning_rod", { facing_direction: facing });
 const empty = (player) => player.getComponent("minecraft:equippable").setEquipment("Mainhand", undefined);
 
+/** Uses what a player holds on a block. */
+async function use(t, player, x, y, z, face = Direction.Up) {
+    player.lookAtBlock(t.at(x, y, z));
+    await t.wait(2);
+    const used = player.useItemInSlotOnBlock(0, t.at(x, y, z), face);
+    await t.wait(1);
+    player.stopUsingItem();
+    player.stopInteracting();
+    await t.wait(2);
+    return used;
+}
+/** Hits somebody. */
+async function hit(t, player, target) {
+    player.lookAtEntity(target);
+    await t.wait(1);
+    const hits = player.attackEntity(target);
+    await t.wait(2);
+    return hits;
+}
+
 /** Asks the add-on about a block. */
 let asked = 0;
 async function ask(t, x, y, z) {
@@ -122,16 +142,12 @@ test("wires break", async (t) => {
     const player = t.player(0, 0, 10);
     await t.wait(10);
     t.hold(player, WIRE, 10);
-    player.lookAtBlock(t.at(2, -1, 10));
-    await t.wait(2);
-    t.ok(player.useItemInSlotOnBlock(0, t.at(2, -1, 10), Direction.Up), "place a wire");
-    await t.wait(2);
+    t.ok(await use(t, player, 2, -1, 10), "place a wire");
     t.equal(t.block(2, 0, 10).typeId, WIRE, "placed");
     t.equal(t.held(player).amount, 9, "wires left");
     t.set(3, 0, 12, "minecraft:smooth_stone_slab");
     await t.wait(2);
-    player.useItemInSlotOnBlock(0, t.at(3, 0, 12), Direction.Up);
-    await t.wait(2);
+    await use(t, player, 3, 0, 12);
     t.equal(t.block(3, 1, 12).typeId, "minecraft:air", "not on a slab");
     t.equal(t.held(player).amount, 9, "and no wire is lost");
     player.breakBlock(t.at(2, 0, 10), Direction.Up);
@@ -292,10 +308,7 @@ test("players place resistors and batteries", async (t) => {
     await t.wait(10);
     for (const [type, x, z, name, expected] of [[RESISTOR, 3, 0, `${Q}axis`, "x"], [RESISTOR, 0, 3, `${Q}axis`, "z"], [BATTERY, -3, 0, "minecraft:cardinal_direction", "east"], [BATTERY, 0, -3, "minecraft:cardinal_direction", "south"]]) {
         player.setItem(new ItemStack(type, 2), 0, true);
-        player.lookAtBlock(t.at(x, -1, z));
-        await t.wait(3);
-        t.ok(player.useItemInSlotOnBlock(0, t.at(x, -1, z), Direction.Up), `place ${type}`);
-        await t.wait(2);
+        t.ok(await use(t, player, x, -1, z), `place ${type}`);
         t.equal(t.block(x, 0, z).permutation.getState(name), expected, `${type} at ${x} ${z}`);
     }
 });
@@ -338,6 +351,8 @@ test("batteries power floors", async (t) => {
         player.lookAtBlock(t.at(-3, 0, z));
         await t.wait(2);
         t.ok(player.interactWithBlock(t.at(-3, 0, z), Direction.West), "use a battery");
+        await t.wait(1);
+        player.stopInteracting();
         await t.wait(2);
         t.equal(state(t.block(-3, 0, z), "on"), false, "switched off");
     }
@@ -346,13 +361,11 @@ test("batteries power floors", async (t) => {
     t.ok(!isLit(t, -1, 0, 2), "the wire is dark");
     player.setItem(new ItemStack("minecraft:stick"), 0, true);
     await t.wait(2);
-    player.useItemInSlotOnBlock(0, t.at(-3, 0, 2), Direction.West);
-    await t.wait(2);
+    await use(t, player, -3, 0, 2, Direction.West);
     t.equal(state(t.block(-3, 0, 2), "on"), true, "switched on with a stick in the hand");
     player.setItem(new ItemStack("minecraft:stone"), 0, true);
     await t.wait(2);
-    player.useItemInSlotOnBlock(0, t.at(-3, 0, 2), Direction.Up);
-    await t.wait(2);
+    await use(t, player, -3, 0, 2);
     t.equal(t.block(-3, 1, 2).typeId, "minecraft:stone", "a block is placed on it");
     t.equal(state(t.block(-3, 0, 2), "on"), true, "which doesn't switch it");
     fill(t, -3, 0, 2, 15);
@@ -489,8 +502,11 @@ test("how often metals stop somebody", async (t) => {
     await t.wait(5);
     for (const i of [0, 1, 2]) fill(t, -21 + i * 15, 0, 0, 2 * STRIKE);
     const stops = [0, 0, 0], was = new Map();
+    const deaths = world.afterEvents.entityDie.subscribe(({ deadEntity, damageSource }) => { if (deadEntity.isValid && deadEntity.typeId === "minecraft:cow") t.log("a cow died", damageSource.cause, t.relative(deadEntity.location)); });
+    t.cleanup.push(() => world.afterEvents.entityDie.unsubscribe(deaths));
     for (let tick = 0; tick < 400; tick++) {
         cows.forEach((herd, i) => herd.forEach((cow) => {
+            if (!cow.isValid) return;
             if (tick % 5 === 0) cow.getComponent("minecraft:health").resetToMaxValue();
             const now = cow.getEffect("slowness") !== undefined;
             if (now && !was.get(cow.id)) stops[i]++;
@@ -509,11 +525,7 @@ const left = (stack) => { const found = /"with":\["(\d+)","(\d+)"\]/.exec(lore(s
 async function chargeWeapon(t, player, x, y, z) {
     t.set(x, y, z, COIL, { [`${Q}lit`]: true });
     await t.wait(2);
-    player.lookAtBlock(t.at(x, y, z));
-    await t.wait(1);
-    const used = player.useItemInSlotOnBlock(0, t.at(x, y, z), Direction.Up);
-    await t.wait(3);
-    return used;
+    return use(t, player, x, y, z);
 }
 
 test("coils charge weapons", async (t) => {
@@ -568,33 +580,32 @@ test("charged weapons stun", async (t) => {
     t.equal(left(t.held(player)), "125/125", "charged");
     const golem = t.spawn("minecraft:iron_golem", 2, 0, 0);
     await t.wait(5);
-    const hit = async (target) => { player.lookAtEntity(target); await t.wait(1); const hits = player.attackEntity(target); await t.wait(2); return hits; };
-    t.ok(await hit(golem), "hit a golem");
+    t.ok(await hit(t, player, golem), "hit a golem");
     t.equal(left(t.held(player)), "124/125", "one strike is used");
     const effect = golem.getEffect("slowness");
     t.ok(effect && effect.amplifier >= 200, "it is stunned");
     await t.wait(12);
-    await hit(golem);
+    await hit(t, player, golem);
     t.equal(left(t.held(player)), "124/125", "no strike for somebody who has just been stunned");
     await t.wait(20);
     t.ok(!golem.getEffect("slowness"), "after one and a half seconds it can move again");
-    await hit(golem);
+    await hit(t, player, golem);
     t.equal(left(t.held(player)), "124/125", "nor for three seconds after that");
     await t.wait(55);
-    await hit(golem);
+    await hit(t, player, golem);
     t.equal(left(t.held(player)), "123/125", "but then again");
     golem.remove();
     // Bosses
     const ravager = t.spawn("minecraft:ravager", 2, 0, 0);
     await t.wait(5);
-    await hit(ravager);
+    await hit(t, player, ravager);
     t.equal(left(t.held(player)), "123/125", "no strike for a boss");
     t.ok(!ravager.getEffect("slowness"), "which isn't stunned");
     ravager.remove();
     // Killed by the blow
     const chicken = t.spawn("minecraft:chicken", 2, 0, 0);
     await t.wait(5);
-    await hit(chicken);
+    await hit(t, player, chicken);
     t.equal(left(t.held(player)), "122/125", "a strike for who died of it");
     // The last one
     const old = new ItemStack("minecraft:golden_sword");
@@ -605,7 +616,7 @@ test("charged weapons stun", async (t) => {
     t.equal(left(t.held(player)), "1/1", "the smallest charge");
     const cow = t.spawn("minecraft:cow", 2, 0, 0);
     await t.wait(5);
-    await hit(cow);
+    await hit(t, player, cow);
     t.equal(left(t.held(player)), "none", "the last strike");
     t.equal(t.held(player)?.getRawLore().length, 0, "no line any more");
     t.ok(cow.getEffect("slowness"), "stunned by it");
@@ -615,7 +626,7 @@ test("charged weapons stun", async (t) => {
     cow.remove();
     const pig = t.spawn("minecraft:cow", 2, 0, 0);
     await t.wait(5);
-    await hit(pig);
+    await hit(t, player, pig);
     t.equal(left(t.held(player)), "124/125", "a stab uses a strike");
     t.ok(pig.getEffect("slowness"), "and stuns");
 }, { ticks: 900 });
@@ -664,6 +675,8 @@ test("stunned players", async (t) => {
     await t.wait(1);
     t.equal(t.block(3, 0, 3).typeId, "minecraft:air", "places nothing");
     await t.until(() => !held(), 12, "free again");
+    victim.stopUsingItem();
+    victim.stopInteracting();
     const health2 = t.health(player);
     await t.wait(10);
     victim.attackEntity(player);
@@ -713,9 +726,7 @@ test("stunned mobs stay", async (t) => {
         mob.teleport(t.at(2.5, high, 0.5));
         player.getComponent("minecraft:health").resetToMaxValue();
         await t.wait(1);
-        player.lookAtEntity(mob);
-        player.attackEntity(mob);
-        await t.wait(2);
+        await hit(t, player, mob);
         t.ok(mob.isValid && mob.getEffect("slowness"), `${type} is stunned`);
         const from = mob.location, health = t.health(player);
         let most = 0, rose = 0;
@@ -740,9 +751,7 @@ test("stunned mobs stay", async (t) => {
     player.teleport(t.at(0.5, 5, 0.5));
     t.set(0, 4, 0, "minecraft:stone");
     await t.wait(4);
-    player.lookAtEntity(husk);
-    player.attackEntity(husk);
-    await t.wait(2);
+    await hit(t, player, husk);
     t.ok(husk.getEffect("slowness"), "stunned on a pillar");
     t.near(t.relative(husk.location).x, 2.5, 0.5, "not pushed down");
     t.set(2, 4, 0, "minecraft:air");
@@ -764,9 +773,9 @@ test("stunned creepers calm down", async (t) => {
     t.cleanup.push(() => world.beforeEvents.explosion.unsubscribe(listener));
     const creeper = t.spawn("minecraft:creeper", 2, 0, 0), control = t.spawn("minecraft:creeper", 22, 0, 0);
     await t.wait(12);
-    player.lookAtEntity(creeper);
-    player.attackEntity(creeper);
-    await t.wait(29);
+    await hit(t, player, creeper);
+    t.ok(creeper.getEffect("slowness"), "stunned");
+    await t.wait(27);
     t.ok(!booms.includes(creeper.id), "a stunned one doesn't explode");
     t.ok(booms.includes(control.id), "the other one does");
     t.ok(other.isValid, "");
@@ -795,18 +804,18 @@ test("lightning balls", async (t) => {
         return bolts.splice(0);
     };
     t.fill(5, 0, -1, 5, 3, 1, COIL);
-    let hit = await throwAt(t.at(5, 2.5, 0.5));
-    t.equal(hit.length, 1, "one bolt");
+    let struck = await throwAt(t.at(5, 2.5, 0.5));
+    t.equal(struck.length, 1, "one bolt");
     const lit = [];
     for (let y = 0; y < 4; y++) for (let z = -1; z < 2; z++) if (state(t.block(5, y, z), "lit")) lit.push([y, z]);
     t.equal(lit.length, 1, "one coil is charged");
     t.fill(5, 0, -1, 5, 3, 1, "minecraft:air");
     // A rod near the place where it lands
     rod(t, 6, 0, 1);
-    hit = await throwAt(t.at(6.5, 0, 0.5));
-    t.near(hit[0].x, 6.5, 0.01, "at the rod");
-    t.near(hit[0].z, 1.5, 0.01, "at the rod");
-    t.near(hit[0].y, 1, 0.01, "on top of the rod");
+    struck = await throwAt(t.at(6.5, 0, 0.5));
+    t.near(struck[0].x, 6.5, 0.01, "at the rod");
+    t.near(struck[0].z, 1.5, 0.01, "at the rod");
+    t.near(struck[0].y, 1, 0.01, "on top of the rod");
     t.set(6, 0, 1, "minecraft:air");
     // A wire on the ground, with a coil behind it
     t.fill(5, 0, -2, 9, 0, 2, WIRE);
@@ -819,8 +828,8 @@ test("lightning balls", async (t) => {
     await t.wait(5);
     const golem = t.spawn("minecraft:iron_golem", 5, 0, 0);
     await t.wait(3);
-    hit = await throwAt({ ...golem.location, y: golem.location.y + 1.3 });
-    t.near(Math.hypot(hit[0].x - t.relative(golem.location).x, hit[0].z - t.relative(golem.location).z), 0, 1, "at the one who was hit");
+    struck = await throwAt({ ...golem.location, y: golem.location.y + 1.3 });
+    t.near(Math.hypot(struck[0].x - t.relative(golem.location).x, struck[0].z - t.relative(golem.location).z), 0, 1, "at the one who was hit");
     t.ok(t.health(golem) < 100, "which hurts");
 }, { ticks: 900 });
 
