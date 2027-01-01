@@ -8,7 +8,7 @@ import { stopSwimming, swim } from "../armor/sea.js";
 import { protectionOf, steady, toughened } from "../armor/protection.js";
 import * as speed from "../armor/speed.js";
 import { worn } from "../lib/items.js";
-import { playSound } from "../lib/places.js";
+import { blockAt, playSound } from "../lib/places.js";
 import { every, everyPlayer } from "../lib/ticks.js";
 
 /** @typedef {import("@minecraft/server").Player} Player */
@@ -64,7 +64,7 @@ everyPlayer(4, (player) => {
 /** @param {Player} player */
 function isUnderWater(player) {
     if (!player.isInWater) return false;
-    const block = player.dimension.getBlock(player.getHeadLocation());
+    const block = blockAt(player.dimension, player.getHeadLocation());
     return block !== undefined && (block.isLiquid || block.isWaterlogged);
 }
 
@@ -102,6 +102,7 @@ world.afterEvents.entityHurt.subscribe(({ hurtEntity, damageSource }) => {
 
 // Armor from the creative inventory or a command does not say yet what it does.
 world.afterEvents.playerInventoryItemChange.subscribe(({ player, slot }) => {
+    if (!player.isValid) return;
     const container = player.getComponent("minecraft:inventory")?.container;
     // it may be somewhere else by now
     const armor = container?.getItem(slot);
@@ -111,13 +112,13 @@ world.afterEvents.playerInventoryItemChange.subscribe(({ player, slot }) => {
 }, { includeTags: ["quality_of_life:alloy_armor"] });
 
 world.afterEvents.itemCompleteUse.subscribe(({ itemStack, source }) => {
-    if (itemStack.typeId === "minecraft:milk_bucket") endGoldfish(source);
+    if (source.isValid && itemStack.typeId === "minecraft:milk_bucket") endGoldfish(source);
 });
 world.afterEvents.entityDie.subscribe(({ deadEntity }) => {
     if (deadEntity.isValid) endGoldfish(/** @type {Player} */ (deadEntity));
 }, { entityTypes: ["minecraft:player"] });
 world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
-    if (!initialSpawn) return;
+    if (!initialSpawn || !player.isValid) return;
     speed.restore(player);
     stopSwimming(player);
 });

@@ -357,6 +357,10 @@ test("TNT hears redstone while land with redstone on it is unloaded", async (t) 
         if (way(i) === ways[1]) t.set(x, 0, z + 1, "minecraft:stone");
         if (way(i) === ways[2]) t.set(x, 0, z + 1, "minecraft:redstone_wire");
     });
+    // Whether the game forgets blocks at all meanwhile
+    const control = [];
+    for (let x = -32; x <= 32; x += 4) control.push([x, 34], [x, 38]);
+    let forgotten = 0;
     let over = false, unloaded = 0;
     const unload = async (lane) => {
         for (let n = 0; !over; n++) {
@@ -373,15 +377,16 @@ test("TNT hears redstone while land with redstone on it is unloaded", async (t) 
             await t.wait(5 + n % 5);
             t.dimension.runCommand(`tickingarea remove tnt${lane}_${n}`);
             unloaded++;
-            await t.wait(5 + n % 9);
+            await t.wait(1 + n % 5);
         }
     };
-    const lanes = [unload(0), unload(1)], missed = {}, late = {};
+    const lanes = [unload(0), unload(1), unload(2)], missed = {}, late = {};
     let early = 0, longest = 0;
     const clear = () => { for (const entity of t.dimension.getEntities({ location: t.at(0, 0, 0), maxDistance: 60, excludeTypes: ["minecraft:player"] })) entity.remove(); };
     try {
         for (let round = 0; round < 40; round++) {
             all.forEach(([x, z], i) => t.set(x, 0, z, kindOf(i)));
+            for (const [x, z] of control) { t.set(x, 0, z, `${Q}resistor`); t.set(x, 0, z + 1, "minecraft:air"); }
             await t.wait(3 + round % 9);
             early += all.filter(([x, z], i) => t.block(x, 0, z).typeId !== kindOf(i)).length;
             const signal = (on) => all.forEach(([x, z], i) => {
@@ -390,9 +395,11 @@ test("TNT hears redstone while land with redstone on it is unloaded", async (t) 
             });
             signal(true);
             const left = () => all.filter(([x, z], i) => t.block(x, 0, z).typeId === kindOf(i)), start = system.currentTick;
+            for (const [x, z] of control) t.set(x, 0, z + 1, "minecraft:redstone_block");
             await t.wait(2 + round % 3);
             all.forEach(([x, z], i) => { if (way(i) === ways[3]) t.set(x, 0, z + 1, "minecraft:air"); });
             await t.wait(6);
+            forgotten += control.filter(([x, z]) => !t.block(x, 0, z).getRedstonePower()).length;
             for (const at of left()) {
                 const name = `${kindOf(all.indexOf(at)) === "minecraft:tnt" ? "that of the game" : "ours"} beside ${way(all.indexOf(at))}`;
                 late[name] = (late[name] ?? 0) + 1;
@@ -412,7 +419,7 @@ test("TNT hears redstone while land with redstone on it is unloaded", async (t) 
         over = true;
         await Promise.all(lanes);
     }
-    t.log("of", all.length * 40, "signals, while land was unloaded", unloaded, "times, late:", late, "never:", missed, "lit without one:", early, "the longest took", longest);
+    t.log("of", all.length * 40, "signals, while land was unloaded", unloaded, "times, late:", late, "never:", missed, "lit without one:", early, "the longest took", longest, "resistors without power:", forgotten, "of", control.length * 40);
     t.equal(early, 0, "lit without a signal");
     t.equal(Object.keys(missed).filter((name) => name.startsWith("ours")).join(), "", "what never heard its signal");
 }, { ticks: 5000, alone: true });

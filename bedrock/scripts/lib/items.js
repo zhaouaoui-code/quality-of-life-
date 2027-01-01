@@ -3,8 +3,9 @@ import { EquipmentSlot, GameMode, ItemStack, PlayerPermissionLevel } from "@mine
 /** @typedef {import("@minecraft/server").Player} Player */
 /** @typedef {import("@minecraft/server").Entity} Entity */
 
-/** @param {Entity} entity @param {EquipmentSlot | number} [slot] a number is one of the inventory */
+/** Nothing if somebody has just left, because the game still tells what they did. @param {Entity} entity @param {EquipmentSlot | number} [slot] a number is one of the inventory */
 export function worn(entity, slot = EquipmentSlot.Mainhand) {
+    if (!entity.isValid) return undefined;
     if (typeof slot === "number") return entity.getComponent("minecraft:inventory")?.container?.getItem(slot);
     return entity.getComponent("minecraft:equippable")?.getEquipment(slot);
 }

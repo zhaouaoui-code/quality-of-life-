@@ -181,6 +181,7 @@ function describe(stack) {
 
 // Those of the Shroomlord, from the creative inventory or from a command don't say it yet.
 world.afterEvents.playerInventoryItemChange.subscribe(({ player, slot }) => {
+    if (!player.isValid) return;
     const container = player.getComponent("minecraft:inventory")?.container;
     // It may be somewhere else by now.
     const stack = container?.getItem(slot);
@@ -207,7 +208,7 @@ function setDamage(stack, like) {
 
 // A repaired one is as good as before. The anvil doesn't know that it is another item, so this happens as soon as somebody has it.
 world.afterEvents.playerInventoryItemChange.subscribe(({ player, itemStack, slot }) => {
-    if (itemStack?.typeId !== BROKEN || isWornOut(itemStack)) return;
+    if (!player.isValid || itemStack?.typeId !== BROKEN || isWornOut(itemStack)) return;
     const container = player.getComponent("minecraft:inventory")?.container;
     const stack = container?.getItem(slot);
     const durability = stack?.getComponent("minecraft:durability");
@@ -251,7 +252,7 @@ world.beforeEvents.playerInteractWithBlock.subscribe(({ block, player }) => {
 });
 world.afterEvents.playerLeave.subscribe(({ playerId }) => void atAnvil.delete(playerId));
 world.afterEvents.playerInventoryItemChange.subscribe(({ beforeItemStack, itemStack, player, slot }) => {
-    if (itemStack?.typeId !== CHESTPLATE || beforeItemStack?.typeId === CHESTPLATE || (atAnvil.get(player.id) ?? 0) < system.currentTick) return;
+    if (!player.isValid || itemStack?.typeId !== CHESTPLATE || beforeItemStack?.typeId === CHESTPLATE || (atAnvil.get(player.id) ?? 0) < system.currentTick) return;
     const container = player.getComponent("minecraft:inventory")?.container;
     const stack = renew(container?.getItem(slot));
     if (stack) container?.setItem(slot, stack);

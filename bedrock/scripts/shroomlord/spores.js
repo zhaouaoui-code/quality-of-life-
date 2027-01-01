@@ -82,7 +82,7 @@ every(1, () => {
 
 // Nobody knows any more whose it is after the world was opened again.
 world.afterEvents.entityLoad.subscribe(({ entity }) => {
-    if (entity.typeId === SPORE && !flying.has(entity.id)) entity.remove();
+    if (entity.isValid && entity.typeId === SPORE && !flying.has(entity.id)) entity.remove();
 });
 
 /**

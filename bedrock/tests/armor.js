@@ -121,6 +121,47 @@ test("alloys protect like the armor of the game", async (t) => {
     t.equal(JSON.stringify(wrong), "[]", "different from the armor of the game");
 }, { ticks: 600 });
 
+test("what the game does with damage that scripts change", async (t) => {
+    const tries = {
+        "nothing set": [[6], [7], [9]], "first set": [[6, 4], [7], [9]], "second set low": [[6], [9, 2], [10]], "second set as it was": [[6], [9, 0], [10]], "second set high": [[6], [14, 7], [20]], "second set between": [[6], [14, 6.01], [15]],
+        "all set": [[6, 4], [14, 5], [16, 6]], "cancelled": [[6], [9, -1], [10]], "override": [[6], [3, 3, "override"], [7], [9]],
+    };
+    let x = -36;
+    await Promise.all(Object.entries(tries).map(async ([name, hits], i) => {
+        const player = t.player(x += 6, 0, 0), told = [], after = [];
+        let wanted;
+        const hook = world.beforeEvents.entityHurt.subscribe((event) => {
+            if (event.hurtEntity.id !== player.id) return;
+            told.push(+event.damage.toFixed(2), +t.health(player).toFixed(2));
+            if (wanted === -1) event.cancel = true;
+            else if (wanted !== undefined) event.damage = wanted || event.damage;
+        });
+        const late = world.afterEvents.entityHurt.subscribe(({ hurtEntity, damage }) => void (hurtEntity.id === player.id && after.push(+damage.toFixed(2))));
+        t.cleanup.push(() => world.beforeEvents.entityHurt.unsubscribe(hook), () => world.afterEvents.entityHurt.unsubscribe(late));
+        await t.wait(10);
+        player.getComponent("minecraft:health").setCurrentValue(20);
+        const list = [];
+        for (const [damage, set, cause = "entityAttack"] of hits) {
+            wanted = set;
+            told.length = 0;
+            const before = t.health(player);
+            player.applyDamage(damage, { cause: EntityDamageCause[cause] });
+            list.push(`hit ${damage}, told ${told.join(" with health ")}, set ${set}, lost ${(before - t.health(player)).toFixed(2)}`);
+            await t.wait(2);
+        }
+        t.log(name, list.join(" / "), "after", after);
+    }));
+    for (let pause = 6; pause <= 13; pause++) {
+        const player = t.player(pause * 3 - 30, 0, 8);
+        await t.wait(10);
+        const before = t.health(player);
+        player.applyDamage(4, { cause: EntityDamageCause.entityAttack });
+        await t.wait(pause);
+        player.applyDamage(5, { cause: EntityDamageCause.entityAttack });
+        t.log("4 and then 5 after", pause, "lost", before - t.health(player));
+    }
+}, { ticks: 600 });
+
 test("a stronger hit right after a weaker one", async (t) => {
     let x = -36;
     /** What somebody loses who is hit twice, the second time while they are still red. */

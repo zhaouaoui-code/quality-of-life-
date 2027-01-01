@@ -6,7 +6,7 @@ import { test } from "./harness.js";
 const Q = "quality_of_life:", M = "minecraft:", Y = 120;
 
 test("where snow lies on the blocks of the add-on", async (t) => {
-    const overworld = world.getDimension("overworld"), game = ["stone", "redstone_wire", "unpowered_repeater", "lectern", "lightning_rod", "hanging_roots", "tnt", "shroomlight", "anvil", "rail", "brown_mushroom_block", "enchanting_table", "ladder", "torch", "moss_carpet"].map((name) => M + name);
+    const overworld = world.getDimension("overworld"), game = ["stone", "redstone_wire", "unpowered_repeater", "lectern", "lightning_rod", "hanging_roots", "tnt", "anvil", "rail", "brown_mushroom_block", "enchanting_table", "ladder", "moss_carpet", "wooden_door"].map((name) => M + name);
     const names = [...game, ...BlockTypes.getAll().map(({ id }) => id).filter((id) => id.startsWith(Q) && !/_seed$|barista_post|gremlin_glow|burning_thermite|fading_soul_fire|pan_with_(little|much)|corn_crop/.test(id))];
     const edge = overworld.calculateClosestBiomeFromSeed({ x: 0, y: 80, z: 0 }, "minecraft:ice_plains");
     t.ok(edge, "there are no ice plains");

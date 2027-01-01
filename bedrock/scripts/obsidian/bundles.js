@@ -79,7 +79,7 @@ function unpack(grid) {
 /** Looks what somebody at a crafting table has put into the grid, taken out or made. @param {Player} player */
 export function settle(player) {
     const work = working.get(player.id);
-    if (!work) return;
+    if (!work || !player.isValid) return;
     const { before, grid } = work, now = countAll(player);
     /** @type {Counts} */
     const gone = new Map();

@@ -77,6 +77,7 @@ export function recall(player) {
     }
 }
 world.afterEvents.playerSpawn.subscribe(({ initialSpawn, player }) => {
+    if (!player.isValid) return;
     if (initialSpawn) recall(player);
     if (keptBy(player).length) backFor.set(player.id, 0);
 });

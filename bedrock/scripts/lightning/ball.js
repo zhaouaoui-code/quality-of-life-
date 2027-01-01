@@ -1,7 +1,7 @@
 // A lightning ball calls down lightning where it lands, whatever the weather is like.
 import { world } from "@minecraft/server";
 import { blockAt } from "../lib/places.js";
-import { distance, floor, middle } from "../lib/vectors.js";
+import { add, distance, floor, middle, SIDES } from "../lib/vectors.js";
 import { BATTERY, COIL, isReceiver, isRod, WIRE } from "./parts.js";
 
 /** @typedef {import("./parts.js").Block} Block */
@@ -52,8 +52,10 @@ world.afterEvents.projectileHitBlock.subscribe((event) => {
     if (!projectile.isValid || projectile.typeId !== BALL) return;
     projectile.remove();
     const { block: landed, face } = event.getBlockHit();
+    // At the edge of what is loaded
+    if (!landed.isValid) return;
     // Balls fly right through a wire, and hit what is behind it
-    const inFront = { Up: landed.above(), Down: landed.below(), North: landed.north(), South: landed.south(), East: landed.east(), West: landed.west() }[face];
+    const inFront = blockAt(dimension, add(landed.location, SIDES[/** @type {keyof typeof SIDES} */ (face.toLowerCase())]));
     if (takesLightning(landed) || isRod(landed.typeId)) callDown(dimension, topOf(landed));
     else if (inFront && takesLightning(inFront)) callDown(dimension, topOf(inFront));
     else callDown(dimension, topOf(findRod(dimension, location) ?? landed));

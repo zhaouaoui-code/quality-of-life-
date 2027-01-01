@@ -13,8 +13,9 @@ const rows = [];
 /** Adds something that somebody can see all the time. It is asked for a row of signs, or nothing. @param {(player: Player) => string} row */
 export const addRow = (row) => void rows.push(row);
 
-/** Tells somebody something. @param {Player} player @param {Message} message */
+/** Tells somebody something, unless they have just left. @param {Player} player @param {Message} message */
 export function showMessage(player, message) {
+    if (!player.isValid) return;
     told.set(player.id, { message, tick: system.currentTick });
     showAgain(player);
 }

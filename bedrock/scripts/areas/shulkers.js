@@ -5,5 +5,5 @@ import "../shulkers/bullet.js";
 
 // Their own drops stay as they are, also when another pack has changed them.
 world.afterEvents.entityDie.subscribe(({ deadEntity }) => {
-    if (world.gameRules.doMobLoot) drop(deadEntity.dimension, deadEntity.location, "quality_of_life:shulker_cartridge", 1 + Math.floor(Math.random() * 2));
+    if (deadEntity.isValid && world.gameRules.doMobLoot) drop(deadEntity.dimension, deadEntity.location, "quality_of_life:shulker_cartridge", 1 + Math.floor(Math.random() * 2));
 }, { entityTypes: ["minecraft:shulker"] });

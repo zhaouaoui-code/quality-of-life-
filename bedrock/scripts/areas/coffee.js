@@ -46,9 +46,9 @@ world.beforeEvents.playerInteractWithBlock.subscribe((event) => {
 });
 
 world.afterEvents.itemStartUse.subscribe(({ itemStack, source }) => {
-    if (isPan(itemStack.typeId)) startPanning(source);
+    if (source.isValid && isPan(itemStack.typeId)) startPanning(source);
 });
-world.afterEvents.itemStopUse.subscribe(({ source }) => stopPanning(source));
+world.afterEvents.itemStopUse.subscribe(({ source }) => source.isValid && stopPanning(source));
 every(1, goOnPanning);
 everyPlayer(GLINT_EVERY, glint);
 // On a touch screen
@@ -56,7 +56,7 @@ world.beforeEvents.playerBreakBlock.subscribe((event) => {
     if (isPan(event.itemStack?.typeId) && digsAt(event.player, event.block, Direction.Up)) event.cancel = true;
 });
 world.afterEvents.playerSwingStart.subscribe(({ heldItemStack, player, swingSource }) => {
-    if (swingSource === EntitySwingSource.Mine && isPan(heldItemStack?.typeId)) goesOnDigging(player);
+    if (player.isValid && swingSource === EntitySwingSource.Mine && isPan(heldItemStack?.typeId)) goesOnDigging(player);
 });
 world.afterEvents.entityHitBlock.subscribe(({ blockFace, damagingEntity, hitBlock }) => {
     const player = /** @type {Player} */ (damagingEntity);
@@ -64,6 +64,7 @@ world.afterEvents.entityHitBlock.subscribe(({ blockFace, damagingEntity, hitBloc
 }, { entityTypes: ["minecraft:player"] });
 // The block with metal is no item that anybody should have. Whoever picks it in creative mode gets a normal pan
 world.afterEvents.playerInventoryItemChange.subscribe(({ player, slot }) => {
+    if (!player.isValid) return;
     const inSlot = player.getComponent("minecraft:inventory")?.container?.getSlot(slot), stack = inSlot?.getItem();
     if (stack?.typeId === METAL_PAN) inSlot?.setItem(new ItemStack(PAN, stack.amount));
 }, { includeItems: [METAL_PAN] });
@@ -80,13 +81,13 @@ world.afterEvents.playerBreakBlock.subscribe(({ block, dimension }) => {
 everyPlayer(1, rush);
 everyPlayer(20, countRush);
 world.afterEvents.itemCompleteUse.subscribe(({ itemStack, source }) => {
-    if (itemStack.typeId === "minecraft:milk_bucket") endRush(source);
+    if (source.isValid && itemStack.typeId === "minecraft:milk_bucket") endRush(source);
 });
 world.afterEvents.entityDie.subscribe(({ deadEntity }) => {
     if (deadEntity.isValid) forgetRush(/** @type {Player} */ (deadEntity));
 }, { entityTypes: ["minecraft:player"] });
 world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
-    if (initialSpawn) welcome(player);
+    if (initialSpawn && player.isValid) welcome(player);
 });
 world.afterEvents.playerLeave.subscribe(({ playerId }) => {
     leave(playerId);

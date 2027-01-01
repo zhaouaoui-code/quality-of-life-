@@ -51,7 +51,7 @@ function shines(block) {
 
 /** Whether what somebody placed here shines now. Vines that they planted grow down, and any part of them may get glow berries. @param {Block | undefined} block */
 function shinesNow(block) {
-    if (!block || !canShine(block.typeId)) return false;
+    if (!block?.isValid || !canShine(block.typeId)) return false;
     if (!block.typeId.startsWith("minecraft:cave_vines")) return shines(block);
     for (let part = /** @type {Block | undefined} */ (block); part?.typeId.startsWith("minecraft:cave_vines"); part = part.below()) if (part.typeId !== "minecraft:cave_vines") return true;
     return false;
@@ -90,7 +90,7 @@ function load(chunk) {
 
 /** Somebody placed this. If it is a light that could also have been there before, only this knows that it was not. @param {Block | undefined} block */
 function remember(block) {
-    if (!block || !canShine(block.typeId) || isMadeByPeople(block)) return;
+    if (!block?.isValid || !canShine(block.typeId) || isMadeByPeople(block)) return;
     const chunk = chunkKey(block.dimension, block.x, block.z);
     // The others may be gone by now.
     const places = load(chunk).filter((place) => key(place) !== key(block.location) && canShine(blockAt(block.dimension, place)?.typeId ?? ""));

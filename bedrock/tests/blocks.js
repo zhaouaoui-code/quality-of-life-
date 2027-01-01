@@ -27,13 +27,16 @@ test("what fences, panes, bars and walls hold on to", async (t) => {
                 return ![undefined, false, "none"].includes(states[`minecraft:connection_${BACK[way]}`] ?? states[`wall_connection_type_${BACK[way]}`]);
             }).length;
         }).join(" ");
-        t.fill(-36, 0, -30, 36, 14, 33, "minecraft:air");
+        clear(t, 0, 14);
         await t.wait(2);
     }
     const kinds = {};
     for (const [name, held] of Object.entries(found)) (kinds[held] ??= []).push(name.replace(Q, "").replace(M, "m:"));
     for (const [held, those] of Object.entries(kinds)) t.log(held, "|", those.join(" "));
 });
+
+/** One fill can't take more than 32768 blocks. */
+const clear = (t, from, to, type = "minecraft:air") => { for (let y = from; y <= to; y += 5) t.fill(-39, y, -37, 39, Math.min(y + 4, to), 39, type); };
 
 /** How a block can go, and what is there then. */
 const ENDS = {
@@ -70,8 +73,9 @@ for (const [how, end] of Object.entries(ENDS)) test(`what is left of every block
             const around = t.dimension.getEntities({ location: t.at(x + 0.5, 1, z + 0.5), maxDistance: 5 }).map((e) => (e.typeId === "minecraft:item" ? `${e.getComponent("minecraft:item").itemStack.amount} ${e.getComponent("minecraft:item").itemStack.typeId}` : `ENTITY ${e.typeId}`).replace(Q, "")).filter((what) => !/grass|dirt|redstone_block|piston|seeds/.test(what));
             found[name.replace(Q, "")] = `${before[i].startsWith(name) ? "" : `(was ${before[i]}) `}${all.join(" ") || "nothing"} | ${around.join(", ") || "no items"}`;
         });
-        t.fill(-36, 0, -31, 36, 6, 34, "minecraft:air");
-        t.fill(-36, -1, -31, 36, -1, 34, "minecraft:grass_block");
+        clear(t, -3, -2, "minecraft:dirt");
+        clear(t, -1, -1, "minecraft:grass_block");
+        clear(t, 0, 8);
         for (const entity of t.dimension.getEntities({ location: t.at(0, 0, 0), maxDistance: 60, excludeTypes: ["minecraft:player"] })) entity.remove();
         await t.wait(3);
     }

@@ -65,6 +65,7 @@ if (TESTING) {
 const ARM = 8, LATE = 5;
 /** Who just used one of these items on a mob, if that player may change things here. The event of the mob itself doesn't tell who it was. @param {Entity} entity @param {string[]} items */
 export function userOn(entity, items) {
+    if (!entity.isValid) return undefined;
     const near = entity.dimension.getPlayers({ location: entity.location, maxDistance: ARM, closest: 20 });
     const clicked = near.filter((player) => {
         const use = lastUse.get(player.id);

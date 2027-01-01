@@ -8,7 +8,7 @@ import { spawnNear } from "../saplingers/spawner.js";
 
 world.afterEvents.worldLoad.subscribe(resume);
 world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
-    if (initialSpawn) leaveTrunk(player);
+    if (initialSpawn && player.isValid) leaveTrunk(player);
 });
 
 if (TESTING) {

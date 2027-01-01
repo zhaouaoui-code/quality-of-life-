@@ -57,6 +57,7 @@ world.afterEvents.playerBreakBlock.subscribe(({ block, brokenBlockPermutation, d
 // A pouch that changes somewhere in the inventory, and the one in the hand, because what goes into a pouch does not count as a change of the pouch everywhere.
 /** @param {Player} player @param {number} slot */
 function tidyPouch(player, slot) {
+    if (!player.isValid) return;
     // a pouch is only new until it is tidy
     settle(player);
     tidy(player, slot);

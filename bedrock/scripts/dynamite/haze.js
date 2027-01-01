@@ -135,6 +135,6 @@ function clear(player) {
 }
 // The game remembers fogs of players who leave
 world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
-    if (initialSpawn) clear(player);
+    if (initialSpawn && player.isValid) clear(player);
 });
 world.afterEvents.playerLeave.subscribe(({ playerId }) => views.delete(playerId));

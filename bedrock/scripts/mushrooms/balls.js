@@ -37,7 +37,7 @@ const NEXT_TO = {
 };
 
 world.afterEvents.itemUse.subscribe(({ itemStack, source }) => {
-    if (BALLS.has(itemStack.typeId)) playSound(source.dimension, "entity.snowball.throw", source.location, { volume: 0.5, pitch: 0.4 / (Math.random() * 0.4 + 0.8) });
+    if (source.isValid && BALLS.has(itemStack.typeId)) playSound(source.dimension, "entity.snowball.throw", source.location, { volume: 0.5, pitch: 0.4 / (Math.random() * 0.4 + 0.8) });
 });
 
 world.afterEvents.projectileHitBlock.subscribe((event) => {

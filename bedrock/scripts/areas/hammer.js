@@ -89,7 +89,7 @@ world.beforeEvents.itemUse.subscribe((event) => {
     });
 });
 world.afterEvents.itemStartUse.subscribe(({ itemStack, source }) => {
-    if (isHammer(itemStack) && !waits(source)) startCharging(source);
+    if (source.isValid && isHammer(itemStack) && !waits(source)) startCharging(source);
 });
 // The game still has the item in its own hands then, and would put it back
 world.afterEvents.itemReleaseUse.subscribe(({ source }) => {
@@ -115,9 +115,9 @@ function isDiving(player) {
     const head = player.isInWater ? blockAt(player.dimension, eyes(player)) : undefined;
     return player.isSwimming || head?.isLiquid === true || head?.isWaterlogged === true;
 }
-world.afterEvents.entityStartSneaking.subscribe(({ entity }) => sneak(/** @type {Player} */ (entity)));
+world.afterEvents.entityStartSneaking.subscribe(({ entity }) => entity.isValid && sneak(/** @type {Player} */ (entity)));
 world.afterEvents.playerButtonInput.subscribe(({ button, newButtonState, player }) => {
-    if (button === InputButton.Jump && newButtonState === ButtonState.Pressed && player.isSneaking) tryLeap(player);
+    if (player.isValid && button === InputButton.Jump && newButtonState === ButtonState.Pressed && player.isSneaking) tryLeap(player);
 });
 
 // The item always looks like what it is

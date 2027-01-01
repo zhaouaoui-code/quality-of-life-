@@ -9,6 +9,7 @@ world.afterEvents.playerButtonInput.subscribe(({ player }) => press(player), { b
 // The line below the name that says what they do
 const LORE = "quality_of_life.purest_iron_boots.lore";
 world.afterEvents.playerInventoryItemChange.subscribe(({ player, slot }) => {
+    if (!player.isValid) return;
     const container = player.getComponent("minecraft:inventory")?.container;
     // They may be somewhere else by now
     const boots = container?.getItem(slot), lore = boots?.typeId === BOOTS ? boots.getRawLore() : undefined;
