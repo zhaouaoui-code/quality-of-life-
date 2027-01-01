@@ -28,6 +28,8 @@ const AREA = "quality_of_life_ferrite";
 /** How much of the land around has to belong to the grove for a cave of its size. */
 const ENOUGH = 0.7;
 
+/** @param {...any} what */
+const say = (...what) => console.info(`[TEST] grow ${system.currentTick} ${what.map((x) => JSON.stringify(x)).join(" ")}`);
 const overworld = () => world.getDimension("overworld");
 
 /** Does a long job a little in every tick. @template T @param {Generator<void, T, void>} job @returns {Promise<T>} */
@@ -51,11 +53,14 @@ async function load({ x, z }, half) {
     const areas = world.tickingAreaManager, dimension = overworld();
     letGo();
     const area = { dimension, from: { x: x - half, y: 0, z: z - half }, to: { x: x + half - 1, y: 0, z: z + half - 1 } };
+    say("load", x, z, half, areas.hasCapacity(area));
     if (!areas.hasCapacity(area)) return false;
     await areas.createTickingArea(AREA, area);
+    say("area is there");
     for (let n = 0; n < PATIENCE; n += 5) {
         let isThere = true;
         for (let a = x - half; a < x + half && isThere; a += 16) for (let c = z - half; c < z + half && isThere; c += 16) isThere = dimension.isChunkLoaded({ x: a, y: 64, z: c });
+        if (n % 100 === 0) say("isThere", isThere, n);
         if (isThere) return true;
         await system.waitTicks(5);
     }
@@ -76,6 +81,7 @@ async function visit(place) {
     try {
         if (!await load(place, 16)) return undefined;
         const seed = findSeed(place);
+        say("seed", seed ?? null);
         if (!isHalf(before) && (!seed || isCrowded(place))) {
             // Land that is older than this add-on has none
             if (seed) overworld().setBlockType(seed, "minecraft:stone");
@@ -126,18 +132,22 @@ async function grow(place, seed, half) {
     for (let x = place.x - wide; x < place.x + wide; x += 4) for (let z = place.z - wide; z < place.z + wide; z += 4) highest = Math.max(highest, dimension.getTopmostBlock({ x, z })?.y ?? 0);
     const low = half?.plan.low ?? Math.max(BOTTOM, seed.y - DOWN), from = { x: place.x - wide, y: low, z: place.z - wide };
     const land = await slowly(readLand(dimension, from, { x: 2 * wide, y: Math.min(TOP, highest + UP) - low, z: 2 * wide }));
+    say("read", land.wide, land.high);
     await slowly(land.survey());
+    say("surveyed");
     let plan = half?.plan;
     if (!plan) {
         const share = await slowly(findGrove(land, seed.y)), dice = new Dice(number);
         let size = sizeOf(dice);
         while (size > 0 && share(SIZES[size].far) < ENOUGH) size--;
         plan = share(SIZES[0].far) < ENOUGH ? undefined : await slowly(makePlan(land, dice, size));
+        say("plan", plan ? JSON.stringify(plan).length : 0, size);
         if (!plan) return null;
         plan.low = low;
         remember(place, { number, plan });
     }
     if (!await slowly(digCave(land, plan, new Dice(mix(number, 1)), number))) return null;
+    say("dug");
     const { mouth, spike, rooms: [room] } = plan;
     /** @param {number} x @param {number} y @param {number} z */
     const spot = (x, y, z) => ({ x: Math.round(x) + from.x, y: Math.round(y) + from.y, z: Math.round(z) + from.z });
@@ -149,6 +159,7 @@ async function grow(place, seed, half) {
     // Nothing comes out of the ground in front of somebody
     for (let n = 0; n < WAIT && sign && dimension.getPlayers({ location: cave.at, maxDistance: TOO_NEAR }).length; n += 20) await system.waitTicks(20);
     await slowly(writeLand(dimension, land, (x, z) => sign !== undefined && Math.hypot(x - sign.x, z - sign.z) < 10));
+    say("written");
     return cave;
 }
 
