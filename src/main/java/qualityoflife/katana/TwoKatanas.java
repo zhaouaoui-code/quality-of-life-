@@ -587,7 +587,7 @@ public final class TwoKatanas {
 	}
 
 	/** Exchanges whatever is there, so that nothing gets lost or doubled if the player died and dropped it. */
-	static void exchangeHands(Inventory inventory, int slot) {
+	private static void exchangeHands(Inventory inventory, int slot) {
 		ItemStack main = inventory.getItem(slot);
 		inventory.setItem(slot, inventory.getItem(Inventory.SLOT_OFFHAND));
 		inventory.setItem(Inventory.SLOT_OFFHAND, main);

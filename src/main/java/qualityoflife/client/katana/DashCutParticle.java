@@ -17,7 +17,7 @@ import qualityoflife.katana.Dash;
 
 /** The traces of two blades that cut at once, in the shape of an X. It shows its face to whoever looks at it, in front of who was cut. */
 public class DashCutParticle extends SingleQuadParticle {
-	private static final int LIFETIME = 4;
+	private static final int LIFETIME = 3;
 	/** How far each of them is from upright. */
 	private static final float SLANT = 35.0F * Mth.DEG_TO_RAD;
 	/** Half as long as a cut is from a few blocks away. Near the eyes it is smaller, or nobody would see the way. */
@@ -33,12 +33,15 @@ public class DashCutParticle extends SingleQuadParticle {
 	private final SpriteSet sprites;
 	/** How wide the one is who was cut. */
 	private final double width;
+	/** In how many ticks it appears. */
+	private int delay;
 	private boolean isMirrored;
 
-	private DashCutParticle(ClientLevel level, double x, double y, double z, double width, SpriteSet sprites) {
+	private DashCutParticle(ClientLevel level, double x, double y, double z, double width, int delay, SpriteSet sprites) {
 		super(level, x, y, z, sprites.first());
 		this.sprites = sprites;
 		this.width = width;
+		this.delay = delay;
 		this.lifetime = LIFETIME;
 		setSpriteFromAge(sprites);
 	}
@@ -48,12 +51,14 @@ public class DashCutParticle extends SingleQuadParticle {
 	}
 
 	private static ParticleProvider<SimpleParticleType> provider(SpriteSet sprites) {
-		return (type, level, x, y, z, width, unused, unusedToo, random) -> new DashCutParticle(level, x, y, z, width, sprites);
+		return (type, level, x, y, z, width, delay, unused, random) -> new DashCutParticle(level, x, y, z, width, (int) Math.round(delay), sprites);
 	}
 
 	@Override
 	public void tick() {
-		if (this.age++ >= this.lifetime) {
+		if (this.delay > 0) {
+			this.delay--;
+		} else if (this.age++ >= this.lifetime) {
 			remove();
 		} else {
 			setSpriteFromAge(this.sprites);
@@ -62,6 +67,10 @@ public class DashCutParticle extends SingleQuadParticle {
 
 	@Override
 	public void extract(QuadParticleRenderState state, Camera camera, float partialTick) {
+		if (this.delay > 0) {
+			return;
+		}
+
 		Vec3 way = new Vec3(this.x, this.y, this.z).subtract(camera.position());
 		double distance = way.length();
 		Vec3 place = way.scale(Math.max(distance - 0.5 * this.width - IN_FRONT, 0.5 * distance) / distance);

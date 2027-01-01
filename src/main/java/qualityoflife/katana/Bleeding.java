@@ -31,7 +31,7 @@ public final class Bleeding extends MobEffect {
 	/** They lose half a heart each time. */
 	public static final float DAMAGE = 1.0F;
 	private static final int PAUSE = 10;
-	private static final int DROPS = 3;
+	private static final int DROPS = 5;
 
 	/** The game lets it fall from everybody who has the effect, now and then. */
 	public static final SimpleParticleType DROP = Registry.register(BuiltInRegistries.PARTICLE_TYPE, QualityOfLife.id("blood_drop"), FabricParticleTypes.simple());

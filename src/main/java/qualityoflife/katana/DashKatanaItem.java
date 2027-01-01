@@ -20,5 +20,6 @@ public class DashKatanaItem extends Item {
 		lines.accept(Component.translatable("tooltip.quality_of_life.katana").withStyle(ChatFormatting.GRAY));
 		lines.accept(Component.translatable("tooltip.quality_of_life.katana.dash", Component.keybind("key.quality_of_life.ground_slam")).withStyle(ChatFormatting.GRAY));
 		lines.accept(Component.translatable("tooltip.quality_of_life.katana.bleed").withStyle(ChatFormatting.GRAY));
+		lines.accept(Component.translatable("tooltip.quality_of_life.katana.dash_enchantments").withStyle(ChatFormatting.GRAY));
 	}
 }

@@ -111,8 +111,8 @@ public class DashPlaythroughTest extends Playthrough {
 			step("how far", this::measureJumps);
 			step("a slow connection", this::playFarAway);
 			step("own eyes", this::look);
-			step("from the side", () -> watch("dash-from-the-side", 45, at(-5.6, 1.3, 2.3), at(0.5, 1.0, 2.3)));
-			step("from the front", () -> watch("dash-from-the-front", 40, at(3.4, 1.9, 9.4), at(0.3, 0.9, 3.0)));
+			step("from the side", () -> watch("dash-from-the-side", 48, at(-5.6, 1.3, 2.9), at(0.5, 1.0, 2.9)));
+			step("from the front", () -> watch("dash-from-the-front", 42, at(4.8, 1.9, 8.9), at(0.4, 0.8, 3.1)));
 			step("attacked", this::rushThroughAttack);
 			step("the gap", this::jumpOverGap);
 			step("others", this::watchOthers);
@@ -150,6 +150,8 @@ public class DashPlaythroughTest extends Playthrough {
 			if (client.gui.hud.isHidden()) {
 				client.gui.hud.toggle();
 			}
+
+			client.gui.hud.setOverlayMessage(Component.empty(), false);
 		});
 		zoom(70);
 		command("time set noon");
@@ -221,11 +223,12 @@ public class DashPlaythroughTest extends Playthrough {
 		context.getInput().pressKey(InputConstants.KEY_T);
 	}
 
-	/** For a camera that stands still, the view doesn't get wider either. */
+	/** A camera that stands still doesn't shake, and its view doesn't get wider. */
 	private void zoom(int angle) {
 		context.runOnClient(client -> {
 			client.options.fov().set(angle);
 			client.options.fovEffectScale().set(angle == 70 ? 1.0 : 0.0);
+			client.options.damageTiltStrength().set(angle == 70 ? 1.0 : 0.0);
 		});
 	}
 
@@ -661,6 +664,7 @@ public class DashPlaythroughTest extends Playthrough {
 			ready();
 			SlowConnection.setDelay(delay);
 			context.waitTicks(2 * delay + 5);
+			SlowConnection.CORRECTIONS.set(0);
 			server(level -> player().getFoodData().setFoodLevel(0));
 			before = place();
 			tap();
@@ -718,7 +722,8 @@ public class DashPlaythroughTest extends Playthrough {
 		tap();
 		context.waitTicks(DashWay.TICKS + 1);
 		context.getInput().lookAt(180.0F, 5.0F);
-		context.waitTicks(4);
+		// Shortly after they lost some blood, and no longer red.
+		context.waitTicks(25);
 		photographWithHud("dash-they-bleed");
 	}
 
@@ -745,14 +750,15 @@ public class DashPlaythroughTest extends Playthrough {
 
 			if (!isNear) {
 				context.getInput().pressKey(InputConstants.KEY_F1);
-				zoom(45);
-				context.runOnClient(client -> SideCamera.put(client, at(-5.6, 1.5, 2.3), at(0.5, 1.0, 2.3)));
+				zoom(48);
+				context.runOnClient(client -> SideCamera.put(client, at(-5.6, 1.5, 2.9), at(0.5, 1.2, 2.9)));
 			}
 
 			server(level -> {
 				for (double[] place : new double[][] {{0.1, 0.4}, {1.2, 0.9}, {0.3, 2.3}, {0.9, 3.7}}) {
 					Mob husk = spawn(level, EntityTypes.HUSK, at(place[0], 0.0, place[1]), 180.0F);
 					husk.setBaby(false);
+					husk.setNoAi(true);
 					husk.setTarget(player());
 				}
 			});
@@ -765,7 +771,11 @@ public class DashPlaythroughTest extends Playthrough {
 				server(level -> {
 					ServerPlayer player = player();
 
-					if (now >= 4 && now < 20) {
+					if (now == 6) {
+						husks(level).forEach(husk -> husk.setNoAi(false));
+					}
+
+					if (now >= 7 && now < 20) {
 						AbstractArrow arrow = EntityTypes.ARROW.create(level, EntitySpawnReason.COMMAND);
 						// Over the heads of the husks, to where the player is three ticks later.
 						Vec3 way = new Vec3(now % 2 == 0 ? -2.0 : 2.0, -3.2, -3.0);
@@ -822,8 +832,8 @@ public class DashPlaythroughTest extends Playthrough {
 				}
 			});
 			context.getInput().pressKey(InputConstants.KEY_F1);
-			zoom(44);
-			context.runOnClient(client -> SideCamera.put(client, at(-9.5, 5.6, 5.5), at(0.5, 3.9, 5.5)));
+			zoom(46);
+			context.runOnClient(client -> SideCamera.put(client, at(-9.5, 5.6, 6.3), at(0.5, 3.9, 6.3)));
 			Vec3 end = jump(at(0.5, 4.0, -7.0), 1.0, dashes, dashes ? "dash-over-a-gap-with-it" : "dash-over-a-gap-without-it");
 			context.runOnClient(SideCamera::remove);
 			context.getInput().pressKey(InputConstants.KEY_F1);
@@ -856,11 +866,11 @@ public class DashPlaythroughTest extends Playthrough {
 		context.getInput().pressKey(InputConstants.KEY_F1);
 		server(level -> {
 			player().setGameMode(GameType.SPECTATOR);
-			player().teleportTo(-5.6, FLOOR - 0.3, 2.3);
+			player().teleportTo(-5.6, FLOOR - 0.3, 2.9);
 		});
-		zoom(45);
+		zoom(48);
 		context.waitTicks(3);
-		lookAt(at(0.5, 1.0, 2.3));
+		lookAt(at(0.5, 1.0, 2.9));
 
 		for (int i = 0; i < 10; i++) {
 			server(level -> samurai.doTick());
@@ -978,8 +988,11 @@ public class DashPlaythroughTest extends Playthrough {
 		photographItem(37, "dash-slash-katana-in-the-inventory");
 
 		for (boolean dashes : new boolean[] {true, false}) {
-			// The game gives back what was on the table.
-			server(level -> carryIngredients(player()));
+			server(level -> {
+				// The game gives back what was on the table before.
+				player().closeContainer();
+				carryIngredients(player());
+			});
 			server(level -> player().openMenu(new SimpleMenuProvider((id, inventory, player) -> {
 				CraftingMenu menu = new CraftingMenu(id, inventory, ContainerLevelAccess.create(level, player.blockPosition())) {
 					@Override
@@ -1055,7 +1068,7 @@ public class DashPlaythroughTest extends Playthrough {
 		int ticks = 0;
 		int keys = 0;
 		boolean wasBusy = false;
-		// The same key twice in a row would be held down.
+		// The server has to answer first.
 		int nextKey = 0;
 
 		for (; ticks < 1200 && !onServer(level -> husks(level).isEmpty()); ticks++) {
@@ -1082,9 +1095,10 @@ public class DashPlaythroughTest extends Playthrough {
 
 				if (!pair.contains("without") && isReady && near >= 2 && ticks >= nextKey) {
 					context.getInput().holdKey(InputConstants.KEY_T);
-					nextKey = ticks + 3;
-				} else if (pair.equals("one of each") && !isReady && otherIsReady) {
+					nextKey = ticks + 5;
+				} else if (pair.equals("one of each") && !isReady && otherIsReady && ticks >= nextKey) {
 					context.getInput().holdKey(options -> options.keySwapOffhand);
+					nextKey = ticks + 5;
 				} else if (enemies.getFirst().distanceTo(me) < 2.9 && context.computeOnClient(client -> client.player.getAttackStrengthScale(0.5F)) > 0.95F) {
 					context.getInput().holdKey(options -> options.keyAttack);
 				}

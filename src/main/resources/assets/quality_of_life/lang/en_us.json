@@ -401,6 +401,7 @@
   "tooltip.quality_of_life.katana.shove": "then throw enemies back",
   "tooltip.quality_of_life.katana.dash": "%s: cross them and dash through enemies,",
   "tooltip.quality_of_life.katana.bleed": "who bleed for 2 seconds",
+  "tooltip.quality_of_life.katana.dash_enchantments": "Its enchantments count for the dash, too",
   "effect.quality_of_life.bleeding": "Bleeding",
   "death.attack.quality_of_life.katana_dash": "%1$s was cut down by %2$s",
   "death.attack.quality_of_life.katana_dash.item": "%1$s was cut down by %2$s using %3$s",

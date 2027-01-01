@@ -34,6 +34,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
@@ -76,6 +77,10 @@ public final class Dash {
 	private static final int PATIENCE = 10;
 	/** As far as the eyes can be away from somebody that they pass. */
 	private static final double SIGHT = 6.0;
+	/** How strong each level of Knockback pushes. With a hit it would be 0.5. */
+	private static final float PUSH = 0.2F;
+	/** Who is no further beside the way than this is in the middle of it. */
+	private static final double MIDDLE = 0.2;
 	/** As long as somebody moves less than this, they stand still. */
 	private static final double STILL = 0.01;
 	/** Clients show that the katanas rest for a little longer than they do, or they would ask too early now and then. */
@@ -89,6 +94,8 @@ public final class Dash {
 	public static final SoundEvent CROSS_SOUND = Guard.registerSound("item.katana.cross");
 	public static final SoundEvent RUSH_SOUND = Guard.registerSound("item.katana.rush");
 	public static final SoundEvent CUT_SOUND = Guard.registerSound("item.katana.cut_through");
+	/** Everybody sees other players at the place where they were so many ticks ago. */
+	private static final int SEEN_LATE = 2;
 	/** One for each of the blades. */
 	public static final float[] CUT_PITCHES = {1.5F, 1.9F};
 
@@ -372,7 +379,7 @@ public final class Dash {
 
 		try {
 			for (Passed passed : findPassed(player, from, run.place, enemy -> GuardShove.isEnemy(player, enemy))) {
-				if (run.victims < MOST_VICTIMS && run.passed.add(Foes.bodyOf(passed.entity)) && TwoKatanas.isAllowed(player, passed.entity) && cut(player, run, passed.entity)) {
+				if (run.victims < MOST_VICTIMS && run.passed.add(Foes.bodyOf(passed.entity)) && TwoKatanas.isAllowed(player, passed.entity) && cut(player, run, passed.entity, run.place.subtract(from))) {
 					run.victims++;
 					wearOut(player, run, WEAR_PER_HIT);
 				}
@@ -419,32 +426,31 @@ public final class Dash {
 				.sorted(Comparator.comparingDouble(Passed::distance)).toList();
 	}
 
-	/** Returns whether it hurt them. */
-	private static boolean cut(ServerPlayer player, Run run, Entity target) {
+	/** Like a hit with the katana in the main hand. Returns whether it hurt them. */
+	private static boolean cut(ServerPlayer player, Run run, Entity target, Vec3 way) {
 		LivingEntity body = (LivingEntity) Foes.bodyOf(target);
 		LastHitAccessor hits = (LastHitAccessor) body;
-		Holder<Enchantment> looting = player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.LOOTING);
-		// The game only looks for it in the main hand.
-		boolean exchanges = EnchantmentHelper.getItemEnchantmentLevel(looting, player.getOffhandItem()) > EnchantmentHelper.getItemEnchantmentLevel(looting, player.getMainHandItem());
-		int selected = player.getInventory().getSelectedSlot();
+		DamageSource source = player.damageSources().source(DAMAGE_TYPE, player);
+		float damage = EnchantmentHelper.modifyDamage(player.level(), run.main, target, source, DAMAGE);
+		Inventory inventory = player.getInventory();
+		int selected = inventory.getSelectedSlot();
+		ItemStack held = inventory.getItem(selected);
+		ItemStack lucky = withBetterLooting(player, held);
 		int cooldown = body.damageCooldownTime;
 		float lastHurt = hits.qualityOfLife$getLastHurt();
 		boolean isHurt;
-
-		if (exchanges) {
-			TwoKatanas.exchangeHands(player.getInventory(), selected);
-		}
+		inventory.setItem(selected, lucky);
 
 		try {
 			// As if nothing had hit them a moment ago, and for whatever hits them next it was never there.
 			body.damageCooldownTime = 0;
-			isHurt = target.hurtServer(player.level(), player.damageSources().source(DAMAGE_TYPE, player), DAMAGE);
+			isHurt = target.hurtServer(player.level(), source, damage);
 		} finally {
 			body.damageCooldownTime = cooldown;
 			hits.qualityOfLife$setLastHurt(lastHurt);
 
-			if (exchanges) {
-				TwoKatanas.exchangeHands(player.getInventory(), selected);
+			if (inventory.getItem(selected) == lucky) {
+				inventory.setItem(selected, held);
 			}
 		}
 
@@ -452,6 +458,12 @@ public final class Dash {
 			return false;
 		}
 
+		if (damage > DAMAGE) {
+			player.magicCrit(target);
+		}
+
+		EnchantmentHelper.doPostAttackEffectsWithItemSource(player.level(), body, source, run.main);
+		pushAside(player, run, body, way, PUSH * EnchantmentHelper.modifyKnockback(player.level(), run.main, target, source, 0.0F));
 		player.setLastHurtMob(body);
 		showCut(player, target);
 
@@ -462,13 +474,48 @@ public final class Dash {
 		return true;
 	}
 
+	/**
+	 * The game only looks for Looting in the main hand.
+	 *
+	 * @return what it should find there: the same item, but with the Looting of the other one if that is better
+	 */
+	private static ItemStack withBetterLooting(ServerPlayer player, ItemStack held) {
+		Holder<Enchantment> looting = player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.LOOTING);
+		int level = EnchantmentHelper.getItemEnchantmentLevel(looting, player.getOffhandItem());
+
+		if (held.isEmpty() || level <= EnchantmentHelper.getItemEnchantmentLevel(looting, held)) {
+			return held;
+		}
+
+		ItemStack lucky = held.copy();
+		EnchantmentHelper.updateEnchantments(lucky, enchantments -> enchantments.set(looting, level));
+		return lucky;
+	}
+
+	/** To the side where they stand, out of the way of the player. Those in the middle go to the left and to the right by turns. */
+	private static void pushAside(ServerPlayer player, Run run, LivingEntity body, Vec3 way, float strength) {
+		if (strength <= 0.0F) {
+			return;
+		}
+
+		Vec3 right = new Vec3(-way.z, 0.0, way.x).normalize();
+		double side = body.position().subtract(run.start).dot(right);
+
+		if (Math.abs(side) < MIDDLE ? run.victims % 2 == 1 : side < 0.0) {
+			right = right.reverse();
+		}
+
+		body.knockback(strength, -right.x, -right.z, player.damageSources().playerAttack(player), 0.0F);
+		body.syncVelocity = true;
+	}
+
 	/** For everybody but the player, who has seen it already when they came there. */
 	private static void showCut(ServerPlayer player, Entity target) {
 		Vec3 chest = chestOf(target);
 
 		for (ServerPlayer other : player.level().players()) {
 			if (other != player) {
-				player.level().sendParticles(other, CROSS, false, false, chest.x, chest.y, chest.z, 0, target.getBbWidth(), 0.0, 0.0, 1.0);
+				player.level().sendParticles(other, CROSS, false, false, chest.x, chest.y, chest.z, 0, target.getBbWidth(), SEEN_LATE, 0.0, 1.0);
 			}
 		}
 

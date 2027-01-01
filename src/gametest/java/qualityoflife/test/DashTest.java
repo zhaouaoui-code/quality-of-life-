@@ -36,12 +36,14 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.wolf.Wolf;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragonPart;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.cubemob.Slime;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
@@ -49,6 +51,7 @@ import net.minecraft.world.entity.projectile.hurtingprojectile.AbstractHurtingPr
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
@@ -685,22 +688,131 @@ public class DashTest {
 		helper.succeed();
 	}
 
-	/** What one of the katanas has, and nothing of anything else. */
-	@GameTest(structure = LONG_ROOM, maxTicks = 60)
-	public void enchantments(GameTestHelper helper) {
-		floor(helper);
-		ItemStack strong = enchanted(helper, enchanted(helper, dashKatana(), Enchantments.SHARPNESS, 5), Enchantments.FIRE_ASPECT, 2);
-		ItemStack lucky = enchanted(helper, enchanted(helper, katana(), Enchantments.LOOTING, 200), Enchantments.KNOCKBACK, 2);
-		Fighter player = fighter(helper, X, Z, strong, lucky);
-		Mob husk = husk(helper, 5.0, Z);
-		Mob weak = husk(helper, 7.0, Z);
-		weak.setHealth(5.0F);
+	// Enchantments
+
+	/** What somebody loses by a dash through them. Nobody is there any more afterwards. */
+	private static float lostTo(GameTestHelper helper, Fighter player, EntityType<? extends Mob> type, ResourceKey<Enchantment> enchantment, int level) {
+		player.setItemInHand(InteractionHand.MAIN_HAND, enchanted(helper, dashKatana(), enchantment, level));
+		rest(helper, player);
+		Mob mob = target(helper, type, 5.0, Z);
 		new Client(player).dashNow(helper);
-		helper.assertTrue(lost(husk) == Dash.DAMAGE && !husk.isOnFire() && husk.getDeltaMovement().horizontalDistance() < 0.05, "With enchantments a husk loses " + lost(husk));
-		helper.assertTrue(player.getMainHandItem() == strong && player.getOffhandItem() == lucky, "They hold something else now");
-		int drops = helper.getEntities(EntityTypes.ITEM).stream().mapToInt(item -> item.getItem().getCount()).sum();
-		measured("with looting 200 in the other hand a dash got " + drops + " things out of a husk");
-		helper.assertTrue(weak.isDeadOrDying() && weak.getKillCredit() == player && drops > 10, "There are " + drops + " drops");
+		mob.discard();
+		return lost(mob);
+	}
+
+	/** As much more as a hit of a sword does, and only those of the katana in the main hand. */
+	@GameTest(structure = LONG_ROOM)
+	public void enchantmentsForDamage(GameTestHelper helper) {
+		floor(helper);
+		Fighter player = dasher(helper);
+		ItemStack strong = enchanted(helper, enchanted(helper, katana(), Enchantments.SHARPNESS, 5), Enchantments.FIRE_ASPECT, 2);
+		player.setItemInHand(InteractionHand.OFF_HAND, enchanted(helper, strong, Enchantments.KNOCKBACK, 2));
+		List<Float> sharp = List.of(lostTo(helper, player, EntityTypes.HUSK, Enchantments.SHARPNESS, 1), lostTo(helper, player, EntityTypes.HUSK, Enchantments.SHARPNESS, 5));
+		List<Float> smite = List.of(lostTo(helper, player, EntityTypes.HUSK, Enchantments.SMITE, 5), lostTo(helper, player, EntityTypes.SPIDER, Enchantments.SMITE, 5));
+		List<Float> bane = List.of(lostTo(helper, player, EntityTypes.SPIDER, Enchantments.BANE_OF_ARTHROPODS, 5), lostTo(helper, player, EntityTypes.HUSK, Enchantments.BANE_OF_ARTHROPODS, 5));
+		measured("a dash takes " + sharp + " with Sharpness I and V, " + smite + " of a husk and a spider with Smite V, and " + bane + " of a spider and a husk with Bane of Arthropods V");
+		helper.assertTrue(sharp.equals(List.of(7.0F, 9.0F)) && smite.equals(List.of(18.5F, 6.0F)) && bane.equals(List.of(18.5F, 6.0F)), "It is something else");
+
+		rest(helper, player);
+		player.setItemInHand(InteractionHand.MAIN_HAND, enchanted(helper, dashKatana(), Enchantments.BANE_OF_ARTHROPODS, 1));
+		Mob spider = target(helper, EntityTypes.SPIDER, 5.0, Z);
+		spider.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(0.0);
+		new Client(player).dashNow(helper);
+		helper.assertTrue(spider.hasEffect(MobEffects.SLOWNESS) && !spider.isOnFire() && spider.getDeltaMovement().horizontalDistance() < 0.05, "The wrong katana counts");
+		leave(player);
+		helper.succeed();
+	}
+
+	/** They burn and bleed at the same time. */
+	@GameTest(structure = LONG_ROOM, maxTicks = 80)
+	public void fireAspect(GameTestHelper helper) {
+		floor(helper);
+		Fighter player = fighter(helper, X, Z, enchanted(helper, dashKatana(), Enchantments.FIRE_ASPECT, 2), dashKatana());
+		Mob husk = husk(helper, 5.0, Z);
+		new Client(player).dashNow(helper);
+		helper.assertTrue(lost(husk) == Dash.DAMAGE && husk.getRemainingFireTicks() > 140, "They burn for " + husk.getRemainingFireTicks() + " ticks");
+		helper.startSequence().thenIdle(Bleeding.TICKS + 5).thenExecute(() -> {
+			measured("with Fire Aspect II a husk loses " + lost(husk) + " in " + (Bleeding.TICKS + 5) + " ticks");
+			helper.assertTrue(lost(husk) >= Dash.DAMAGE + 4 * Bleeding.DAMAGE + 1.0F && husk.isOnFire() && !bleeds(husk), "It lost " + lost(husk));
+			leave(player);
+		}).thenSucceed();
+	}
+
+	/** To both sides, out of the way. */
+	@GameTest(structure = LONG_ROOM, maxTicks = 80)
+	public void knockback(GameTestHelper helper) {
+		floor(helper);
+		Fighter player = fighter(helper, X, Z, enchanted(helper, dashKatana(), Enchantments.KNOCKBACK, 2), dashKatana());
+		List<Mob> husks = List.of(husk(helper, 4.0, Z - 0.6), husk(helper, 5.3, Z), husk(helper, 6.6, Z), husk(helper, 7.9, Z + 0.6));
+		husks.forEach(husk -> husk.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(0.0));
+		List<Vec3> before = husks.stream().map(Mob::position).toList();
+		new Client(player).dashNow(helper);
+		helper.startSequence().thenIdle(25).thenExecute(() -> {
+			List<Vec3> ways = new ArrayList<>();
+
+			for (int i = 0; i < husks.size(); i++) {
+				Vec3 way = husks.get(i).position().subtract(before.get(i));
+				ways.add(way);
+				helper.assertTrue(Math.abs(way.x) < 0.3 && Math.abs(way.z) > 0.8 && Math.abs(way.z) < 4.0 && lost(husks.get(i)) > Dash.DAMAGE, "One of them goes " + way);
+			}
+
+			measured("with Knockback II husks go " + ways.stream().map(way -> "%.1f".formatted(way.z)).toList() + " blocks to the side");
+			helper.assertTrue(ways.getFirst().z < 0.0 && ways.getLast().z > 0.0 && ways.get(1).z * ways.get(2).z < 0.0, "They go to the wrong side");
+			leave(player);
+		}).thenSucceed();
+	}
+
+	/** Of both katanas, whichever has more. All the others still come from the one in the main hand, and both stay what they are. */
+	@GameTest(structure = LONG_ROOM)
+	public void looting(GameTestHelper helper) {
+		floor(helper);
+
+		for (InteractionHand hand : InteractionHand.values()) {
+			ItemStack main = enchanted(helper, dashKatana(), Enchantments.FIRE_ASPECT, 1);
+			ItemStack off = enchanted(helper, katana(), Enchantments.LOOTING, 1);
+			enchanted(helper, hand == InteractionHand.MAIN_HAND ? main : off, Enchantments.LOOTING, 200);
+			ItemStack mainBefore = main.copy();
+			ItemStack offBefore = off.copy();
+			Fighter player = fighter(helper, X, Z, main, off);
+			Mob hoglin = target(helper, EntityTypes.HOGLIN, 5.0, Z);
+			hoglin.setHealth(5.0F);
+			new Client(player).dashNow(helper);
+			int cooked = drops(helper, Items.COOKED_PORKCHOP);
+			int raw = drops(helper, Items.PORKCHOP);
+			measured("with Fire Aspect, and Looting 200 in the " + hand + ", a hoglin drops " + cooked + " cooked pork chops and " + raw + " raw ones");
+			helper.assertTrue(hoglin.isDeadOrDying() && hoglin.getKillCredit() == player && cooked > 10 && raw == 0, "The drops are wrong");
+			mainBefore.setDamageValue(main.getDamageValue());
+			offBefore.setDamageValue(off.getDamageValue());
+			helper.assertTrue(player.getMainHandItem() == main && player.getOffhandItem() == off && ItemStack.matches(main, mainBefore) && ItemStack.matches(off, offBefore), "They hold something else now");
+			helper.killAllEntitiesOfClass(ItemEntity.class);
+			leave(player);
+		}
+
+		helper.succeed();
+	}
+
+	private static int drops(GameTestHelper helper, Item item) {
+		return helper.getEntities(EntityTypes.ITEM).stream().map(ItemEntity::getItem).filter(stack -> stack.is(item)).mapToInt(ItemStack::getCount).sum();
+	}
+
+	/** The experience of whom they cut down repairs it. */
+	@GameTest(structure = LONG_ROOM)
+	public void mending(GameTestHelper helper) {
+		floor(helper);
+		Fighter player = fighter(helper, X, Z, enchanted(helper, dashKatana(), Enchantments.MENDING, 1), dashKatana());
+		player.getMainHandItem().setDamageValue(100);
+		Mob husk = husk(helper, 5.0, Z);
+		husk.setHealth(5.0F);
+		new Client(player).dashNow(helper);
+		int before = wear(player, InteractionHand.MAIN_HAND);
+		List<ExperienceOrb> orbs = helper.getEntities(EntityTypes.EXPERIENCE_ORB);
+
+		for (ExperienceOrb orb : orbs) {
+			player.takeXpDelay = 0;
+			orb.playerTouch(player);
+		}
+
+		helper.assertTrue(before == 100 + Dash.WEAR + Dash.WEAR_PER_HIT && !orbs.isEmpty() && wear(player, InteractionHand.MAIN_HAND) < before, orbs.size() + " orbs make " + wear(player, InteractionHand.MAIN_HAND) + " out of " + before);
 		leave(player);
 		helper.succeed();
 	}
