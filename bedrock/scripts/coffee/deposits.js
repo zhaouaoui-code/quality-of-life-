@@ -41,8 +41,8 @@ export const land = { biomeAt };
 
 /** How long something is believed about a place, in ticks. What looks like nothing can just be land that isn't loaded yet. */
 const SURE = 1200, UNSURE = 60;
-/** So many places are remembered at most. */
-const MOST_KNOWN = 2000;
+/** So many places are remembered at most, and so many blocks of water. */
+const MOST_KNOWN = 2000, MOST_JOINED = 10000;
 
 /** Remembers what was found out about places, for whoever asks again and again. Nothing means that it isn't sure. @template T @param {(block: Block) => T} find @returns {(block: Block) => T} */
 function remembering(find) {
@@ -104,7 +104,7 @@ function isJoined({ dimension, location: { x, y, z } }) {
             todo.push(next);
         }
     }
-    if (joined.size >= MOST_KNOWN) joined.clear();
+    if (joined.size + waters.length > MOST_JOINED) joined.clear();
     const found = { isJoined: isRiver, until: now + (isRiver || isSure ? SURE : UNSURE) };
     for (const place of waters) joined.set(place, found);
     return isRiver;
