@@ -12,6 +12,7 @@ import { findSurface, isNearGround } from "./water.js";
 /** @typedef {{player: Player, used: number, wet: number}} Tired used: how many jumps they have done. wet: for how many ticks they have been in water since the last one. */
 
 export const BOOTS = "quality_of_life:purest_iron_boots";
+const ARMOR = [EquipmentSlot.Head, EquipmentSlot.Chest, EquipmentSlot.Legs];
 const JUMPS = 2;
 /** How far below the feet the water can be, in blocks. */
 const REACH = 8;
@@ -21,14 +22,16 @@ const REST = 60;
 const UP = 0.42, BOOST = 0.1;
 /** Who rises with more than this part of it has just left the ground. */
 const JUST_JUMPED = 0.7;
-/** Who swims needs a little more to get out of the water. */
-const OUT_OF_WATER = 0.1;
-/** How much faster one gets in the direction that one steers, while sprinting and otherwise. */
-const SPRINT = 0.1, WALK = 0.05;
+/** Water slows down whoever is deeper in it than this. */
+const SHALLOW = 0.4;
+/** How much faster one gets in the direction that one steers, while running and otherwise. Who touches the water stops sprinting, but is still that fast. */
+const RUN = 0.12, WALK = 0.05, RUNNING = 0.24;
+/** What one piece of the netherite armor of the game takes from a push, and what the game adds to one upwards then. */
+const HEAVY = 0.1, LIGHTER = 1.2;
 /** How hungry a jump makes, while sprinting and otherwise. */
 const SPRINT_COST = 0.2, COST = 0.05;
-/** In creative mode two quick presses start or end flying. The game needs a moment for that, and so many ticks can be between them. */
-const SWITCHES = 2, QUICK = 10;
+/** In creative mode two quick presses start or end flying. So many ticks can be between them. */
+const QUICK = 10;
 
 /** Who has jumped on water and hasn't got that back yet. @type {Map<string, Tired>} */
 const tired = new Map();
@@ -46,7 +49,7 @@ export function press(player, steer = player.inputInfo.getMovementVector()) {
     if (isNearGround(player)) return void tired.delete(player.id);
     if (!isFree(player)) return;
     if (!isCreative(player)) return tryJump(player, steer);
-    if (system.currentTick - (flew.get(player.id) ?? -Infinity) > QUICK) system.runTimeout(() => player.isValid && !player.isFlying && tryJump(player, steer), SWITCHES);
+    if (system.currentTick - (flew.get(player.id) ?? -Infinity) > QUICK) system.run(() => player.isValid && !player.isFlying && tryJump(player, steer));
 }
 
 /** Whether the button does nothing else for them. @param {Player} player */
@@ -72,29 +75,43 @@ function jumpSpeed(player) {
     return UP + (boost ? (boost.amplifier + 1) * BOOST : 0);
 }
 
+/** How high somebody gets who starts with this speed so deep in the water. @param {number} speed @param {number} deep */
+function heightOf(speed, deep) {
+    let height = 0;
+    while (speed > 0) {
+        height += speed;
+        speed = deep - height > SHALLOW ? speed * 0.8 - 0.005 : (speed - 0.08) * 0.98;
+    }
+    return height;
+}
+
+/** Every jump begins at the surface. Who is deeper than that has to be faster to get as high. @param {number} speed @param {number} deep */
+function speedFrom(speed, deep) {
+    const height = heightOf(speed, 0) + deep;
+    while (heightOf(speed, deep) < height) speed += 0.01;
+    return speed;
+}
+
 /** @param {Player} player @param {Vector2} steer */
 function tryJump(player, steer) {
-    const surface = findSurface(player, REACH);
-    const used = (tired.get(player.id)?.used ?? 0) + 1;
+    const surface = findSurface(player, REACH), used = (tired.get(player.id)?.used ?? 0) + 1;
     if (surface === undefined || used > JUMPS) return;
     tired.set(player.id, { player, used, wet: 0 });
-    const { x, z } = push(player, steer);
     splash(player, surface, used);
     stopFall(player);
-    // Otherwise a fall would take a part of it
-    player.clearVelocity();
-    // The game gives 0.4 blocks per tick for each 1 of it
-    player.applyKnockback({ x: x / 0.4, z: z / 0.4 }, jumpSpeed(player) + (player.isInWater ? OUT_OF_WATER : 0));
+    move(player, steer, speedFrom(jumpSpeed(player), Math.max(surface - player.location.y, 0)));
     if (!isCreative(player)) exhaust(player);
 }
 
-/** How fast they go on: as fast as they are, and a little faster to where they steer. @param {Player} player @param {Vector2} steer */
-function push(player, { x: left, y: ahead }) {
-    const { x, z } = player.getVelocity();
-    const far = Math.hypot(left, ahead), way = player.getRotation().y * Math.PI / 180;
-    if (far < 0.1) return { x, z };
-    const more = (player.isSprinting ? SPRINT : WALK) / far;
-    return { x: x + (left * Math.cos(way) - ahead * Math.sin(way)) * more, z: z + (left * Math.sin(way) + ahead * Math.cos(way)) * more };
+/** They go on as fast as they are, and a little faster to where they steer. @param {Player} player @param {Vector2} steer @param {number} up */
+function move(player, { x: left, y: ahead }, up) {
+    const { x, z } = player.getVelocity(), way = player.getRotation().y * Math.PI / 180, steers = Math.hypot(left, ahead);
+    const more = steers < 0.1 ? 0 : (player.isSprinting || Math.hypot(x, z) > RUNNING ? RUN : WALK) / steers;
+    // The game gives 0.4 blocks per tick for each 1 of it
+    const force = 0.4 * (1 - HEAVY * ARMOR.filter((slot) => worn(player, slot)?.typeId.startsWith("minecraft:netherite_")).length);
+    // Otherwise a fall would take a part of it
+    player.clearVelocity();
+    player.applyKnockback({ x: (x + (left * Math.cos(way) - ahead * Math.sin(way)) * more) / force, z: (z + (left * Math.sin(way) + ahead * Math.cos(way)) * more) / force }, up / Math.min(force / 0.4 * LIGHTER, 1));
 }
 
 /** @param {Player} player */
@@ -108,7 +125,7 @@ function splash({ dimension, location: feet }, surface, used) {
     const place = { ...feet, y: surface };
     showParticle(dimension, "quality_of_life:water_ring", place);
     if (feet.y - surface > 1) showParticle(dimension, "quality_of_life:water_step", feet);
-    playSound(dimension, "entity.generic.splash", place, { volume: 0.5, pitch: used === 1 ? 1.1 : 1.4 });
+    playSound(dimension, "entity.generic.splash", place, { volume: 0.5, pitch: used === 1 ? 1.2 : 1.5 });
 }
 
 every(1, () => {

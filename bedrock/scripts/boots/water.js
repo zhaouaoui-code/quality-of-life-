@@ -39,31 +39,26 @@ export function isNearGround(player) {
     return player.isOnGround || [[0, 0], [-wide, -wide], [-wide, wide], [wide, -wide], [wide, wide]].some(([x, z]) => solidBelow(dimension, { x: feet.x + x, y: feet.y + 0.01, z: feet.z + z }, CLOSE) !== undefined);
 }
 
-/** Whether a place is in water. @param {Dimension} dimension @param {Vector3} place */
-function isIn(dimension, place) {
-    const block = blockAt(dimension, place);
-    return block !== undefined && isWet(block) && place.y < block.y + levelIn(block);
-}
-
 /**
  * How high the surface is that somebody swims at, or that is the first thing below the feet. Undefined if there is something else, nothing so far down, or water over the head.
  * @param {Player} player @param {number} far
  */
 export function findSurface(player, far) {
     const { dimension, location: feet } = player;
-    if (isIn(dimension, player.getHeadLocation())) return undefined;
-    if (isIn(dimension, feet)) {
-        let y = Math.floor(feet.y);
-        while (isWet(blockAt(dimension, { ...feet, y: y + 1 }))) y++;
-        const top = blockAt(dimension, { ...feet, y });
-        return top && y + levelIn(top);
+    let y = Math.floor(feet.y), block = blockAt(dimension, feet);
+    if (block && isWet(block) && feet.y < y + levelIn(block)) {
+        const { center, extent } = player.getAABB(), head = center.y + extent.y;
+        for (let above = blockAt(dimension, { ...feet, y: y + 1 }); above && isWet(above) && y + 1 < head; above = blockAt(dimension, { ...feet, y: y + 1 })) {
+            block = above;
+            y++;
+        }
+        const surface = y + levelIn(block);
+        return surface < head ? surface : undefined;
     }
-    for (let y = Math.floor(feet.y); y + 1 > feet.y - far; y--) {
-        const block = blockAt(dimension, { ...feet, y });
-        if (!block) return undefined;
+    for (; block && feet.y - y - 1 < far; block = blockAt(dimension, { ...feet, y: --y })) {
         if (isWet(block)) {
-            const surface = y + levelIn(block);
-            return feet.y - surface <= far && (solidBelow(dimension, feet, feet.y - surface) ?? -Infinity) < surface ? surface : undefined;
+            const surface = y + levelIn(block), down = feet.y - surface;
+            return down <= far && (solidBelow(dimension, feet, down) ?? -Infinity) < surface ? surface : undefined;
         }
         // Lava
         if (block.isLiquid) return undefined;

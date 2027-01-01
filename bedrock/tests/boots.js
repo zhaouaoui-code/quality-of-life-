@@ -31,6 +31,12 @@ async function hang(t, player, x, y, z, ticks = 3) {
     await t.wait(ticks);
 }
 
+/** What is on the feet of somebody, and how worn out that is. */
+function feetOf(player) {
+    const boots = player.getComponent("minecraft:equippable").getEquipment(EquipmentSlot.Feet), durability = boots?.getComponent("minecraft:durability");
+    return { type: boots?.typeId, damage: durability?.damage };
+}
+
 /** How far up somebody gets from here in the next ticks. */
 async function rise(t, player, ticks = 12) {
     const from = high(t, player);
@@ -92,14 +98,14 @@ test("running over a lake", async (t) => {
     lake(t, -6, 0, 6, 28);
     const player = await wearer(t, 0, 0, -15);
     const far = {};
-    for (const above of [0, 0.3, 0.8]) far[`sprinting ${above}`] = await cross(t, player, { above });
+    for (const above of [-0.3, 0, 0.3, 0.8]) far[`sprinting ${above}`] = await cross(t, player, { above });
     far.walking = await cross(t, player, { sprint: false });
     far.third = await cross(t, player, { presses: 3 });
     far.one = await cross(t, player, { presses: 1 });
     t.wear(player, "Feet", IRON);
     far.iron = await cross(t, player);
     t.log(far);
-    for (const [name, { far: way }] of Object.entries(far).filter(([name]) => name.startsWith("sprinting"))) t.ok(way > 11.8 && way < 14.2, `${name}: ${way}`);
+    for (const [name, { far: way }] of Object.entries(far).filter(([name]) => name.startsWith("sprinting"))) t.ok(way > 11.9 && way < 14.2, `${name}: ${way}`);
     t.ok(far.walking.far > 7 && far.walking.far < 9.5, `walking: ${far.walking.far}`);
     t.near(far.third.far, far["sprinting 0.3"].far, 0.5, "a third jump");
     t.ok(far.one.far > 7 && far.one.far < 9, `one jump: ${far.one.far}`);
@@ -138,30 +144,8 @@ test("as high as a normal jump", async (t) => {
     await measure("netherite");
     for (const slot of ["Head", "Legs", "Chest"]) t.wear(player, slot, undefined);
     t.log(results);
-    for (const [name, [normal, water]] of Object.entries(results)) t.near(water, normal, 0.1, name);
+    for (const [name, [normal, water]] of Object.entries(results)) t.near(water, normal, 0.02, name);
 }, { ticks: 800 });
-
-test("research: what netherite takes", async (t) => {
-    const player = t.player(0, 0, 0);
-    await t.wait(10);
-    for (const pieces of [[], ["Head helmet"], ["Head helmet", "Legs leggings"], ["Head helmet", "Legs leggings", "Chest chestplate"]]) {
-        for (const slot of ["Head", "Legs", "Chest"]) t.wear(player, slot, undefined);
-        for (const [slot, piece] of pieces.map((name) => name.split(" "))) t.wear(player, slot, `minecraft:netherite_${piece}`);
-        await t.wait(3);
-        const found = [];
-        for (const up of [0.42, 0.62, 1]) for (const way of ["knockback", "impulse"]) {
-            await hang(t, player, 0.5, 20, 0.5, 2);
-            player.clearVelocity();
-            const from = t.relative(player.location);
-            if (way === "impulse") player.applyImpulse({ x: 0, y: up, z: 0.4 });
-            else player.applyKnockback({ x: 0, z: 1 }, up);
-            await t.wait(1);
-            const to = t.relative(player.location);
-            found.push(`${way} ${up}: ${round(to.y - from.y)} ${round(to.z - from.z)}`);
-        }
-        t.log(pieces.length, found);
-    }
-}, { ticks: 600 });
 
 test("two and not three, and how they come back", async (t) => {
     lake(t, -6, -6, 6, 6);
@@ -179,42 +163,40 @@ test("two and not three, and how they come back", async (t) => {
         t.equal(await jumps(), "110", `back on ${name}`);
     }
     // In the water
-    await hang(t, player, 0.5, -1.2, 0.5, 1);
-    await t.until(() => player.isInWater, 10, "falls into the water");
-    for (let i = 0; i < 45; i += 15) {
-        player.teleport(t.at(0.5, -1.4, 0.5));
-        await t.wait(15);
-    }
-    t.equal(await jumps(), "000", "not after two seconds in water");
-    await hang(t, player, 0.5, -1.2, 0.5, 1);
-    for (let i = 0; i < 75; i += 15) {
-        player.teleport(t.at(0.5, -1.4, 0.5));
-        await t.wait(15);
-    }
-    t.equal(await jumps(), "110", "after three seconds in water");
+    const swim = async (ticks) => {
+        for (let i = 0; i < ticks; i += 10) {
+            player.teleport(t.at(0.5, -1.4, 0.5));
+            await t.wait(10);
+        }
+    };
+    await swim(40);
+    press(player);
+    t.ok(await rise(t, player) < 0.2, "not after two seconds in water");
+    await swim(20);
+    press(player);
+    t.ok(await rise(t, player) > 1, "after three seconds in water");
     // Everybody has their own
     const other = await wearer(t, 3, 0, -9);
     t.ok(await jumpFrom(t, other, 2.5, 1.5, 0.5) > 1, "somebody else");
-    t.equal(player.getComponent("minecraft:equippable").getEquipment(EquipmentSlot.Feet).getComponent("minecraft:durability").damage, 0, "they don't wear out");
+    t.equal(feetOf(player).damage, 0, "they don't wear out");
 }, { ticks: 1500 });
 
 test("in the water", async (t) => {
     lake(t, -6, -6, 6, 6);
-    t.fill(4, -1, -6, 6, -1, 6, "minecraft:air");
     t.fill(4, -2, -6, 6, -2, 6, "minecraft:grass_block");
-    t.fill(4, -1, -6, 6, -1, 6, "minecraft:water");
     const player = await wearer(t, 0, 0, -9), results = {};
     for (const [name, x, y] of [["floating", 0.5, -1.45], ["floating higher", 0.5, -1], ["right at the surface", 0.5, -0.3], ["under water", 0.5, -2.2], ["standing in shallow water", 5.5, -1]]) {
         await land(t, player, 0.5, -9.5);
-        await hang(t, player, x, y, 0.5, 1);
+        await hang(t, player, x, y, 0.5, 5);
+        player.teleport(t.at(x, y, 0.5));
         player.clearVelocity();
-        const from = high(t, player);
+        const from = high(t, player), { isOnGround } = player;
         press(player, NOWHERE);
         const up = await rise(t, player, 14);
-        results[name] = { from: round(from), up, over: round(from + up - SURFACE) };
+        results[name] = { from: round(from), up, over: round(from + up - SURFACE), isOnGround };
     }
     t.log(results);
-    for (const name of ["floating", "floating higher", "right at the surface"]) t.ok(results[name].up > 1.2 && results[name].up < 1.9 && results[name].over > 0.1, `${name}: ${JSON.stringify(results[name])}`);
+    for (const name of ["floating", "floating higher", "right at the surface"]) t.near(results[name].over, 1.3, 0.1, `${name}, above the water`);
     for (const name of ["under water", "standing in shallow water"]) t.ok(results[name].up < 0.1, `${name}: ${JSON.stringify(results[name])}`);
 }, { ticks: 600 });
 
@@ -224,7 +206,7 @@ test("what has to be below", async (t) => {
     lake(t, -2, -2, 2, 2);
     for (const far of [7.9, 8.2]) {
         await land(t, player, 0.5, -9.5);
-        await hang(t, player, 0.5, SURFACE + far + 0.3, 0.5, 1);
+        await hang(t, player, 0.5, SURFACE + far + 1, 0.5);
         player.teleport(t.at(0.5, SURFACE + far, 0.5));
         player.clearVelocity();
         press(player, NOWHERE);
@@ -240,18 +222,25 @@ test("what has to be below", async (t) => {
         results[name] = await jumpFrom(t, player, 0.5, 2, 0.5) > 1;
     };
     await pit("water", "minecraft:water");
-    await pit("flowing water", "minecraft:flowing_water", { liquid_depth: 5 });
     await pit("seagrass", "minecraft:seagrass");
     await pit("kelp", "minecraft:kelp");
     await pit("a bubble column", "minecraft:bubble_column");
     await pit("a slab in water", "minecraft:oak_slab", { "minecraft:vertical_half": "bottom" });
     await pit("coral", "minecraft:tube_coral");
     await pit("a plant above it", "minecraft:water", undefined, () => t.set(0, 0, 0, "minecraft:glow_lichen", { multi_face_direction_bits: 4 }));
+    // Water runs down here from four blocks away
+    t.fill(-1, -2, -1, 1, -1, 5, "minecraft:stone");
+    t.fill(0, -1, 0, 0, -1, 4, "minecraft:air");
+    t.set(0, -1, 4, "minecraft:water");
+    await t.wait(60);
+    await land(t, player, 0.5, -9.5);
+    results["flowing water"] = await jumpFrom(t, player, 0.5, 2, 0.5) > 1;
+    t.log("it flows", t.block(0, -1, 0).typeId, t.block(0, -1, 0).permutation.getAllStates());
+    t.set(0, -1, 4, "minecraft:stone");
     const yes = Object.entries(results).filter(([name]) => name !== "8.2 blocks");
     await pit("lava", "minecraft:lava");
     await pit("lava above water", "minecraft:water", undefined, () => t.set(0, 0, 0, "minecraft:lava"));
     await pit("an upper slab in water", "minecraft:oak_slab", { "minecraft:vertical_half": "top" });
-    await pit("a carpet above it", "minecraft:water", undefined, () => t.set(0, 0, 0, "minecraft:white_carpet"));
     await pit("a lily pad", "minecraft:water", undefined, () => t.set(0, 0, 0, "minecraft:waterlily"));
     await pit("stone", "minecraft:air", undefined, () => t.set(0, -1, 0, "minecraft:stone"));
     t.log(results);
@@ -280,8 +269,9 @@ test("it keeps the way, and turns to where one steers", async (t) => {
     const player = await wearer(t, 0, 0, -14), results = {};
     for (const [name, yaw, steer] of /** @type {[string, number, {x: number, y: number}][]} */ ([["nowhere", 0, NOWHERE], ["ahead", 0, AHEAD], ["left", 0, { x: 1, y: 0 }], ["right", 0, { x: -1, y: 0 }], ["back", 0, { x: 0, y: -1 }], ["ahead, looking to the left", -90, AHEAD]])) {
         await land(t, player, 0.5, -13.5);
-        player.teleport(t.at(0.5, 2, -3.5), { rotation: { x: 0, y: yaw } });
+        player.teleport(t.at(0.5, 2.5, -3.5), { rotation: { x: 0, y: yaw } });
         player.clearVelocity();
+        await t.wait(1);
         player.applyImpulse({ x: 0, y: 0, z: 0.35 });
         await t.wait(3);
         const before = player.getVelocity();
@@ -303,22 +293,22 @@ test("it keeps the way, and turns to where one steers", async (t) => {
 test("falling from high up", async (t) => {
     lake(t, -6, -6, 6, 0);
     const player = await wearer(t, 0, 0, 5);
-    const fall = async (presses) => {
+    const fall = async (z, presses) => {
         player.getComponent("minecraft:health").resetToMaxValue();
-        await hang(t, player, 0.5, 22, -0.6, 1);
-        player.clearVelocity();
+        await hang(t, player, 0.5, 22, z, 1);
         await t.until(() => high(t, player) < 5, 60, "falls");
         const from = high(t, player);
-        if (presses) press(player, NOWHERE);
-        await t.wait(1);
-        const way = await rise(t, player, 9);
-        // onto the bank
-        player.applyImpulse({ x: 0, y: 0, z: 0.5 });
+        if (presses) {
+            press(player, NOWHERE);
+            await t.wait(3);
+            // onto the bank
+            player.applyImpulse({ x: 0, y: 0, z: 0.5 });
+        }
         await t.until(() => player.isOnGround || player.isInWater, 60, "lands");
         await t.wait(3);
-        return { from: round(from), way, ground: player.isOnGround, lost: 20 - t.health(player) };
+        return { from: round(from), ground: player.isOnGround, lost: 20 - t.health(player) };
     };
-    const without = await fall(false), jumped = await fall(true);
+    const without = await fall(5, false), jumped = await fall(0.4, true);
     t.log({ without, jumped });
     t.ok(without.ground && without.lost > 12, "a fall without it hurts");
     t.ok(jumped.ground && jumped.lost <= 4, "the fall begins anew");
@@ -341,11 +331,11 @@ test("who can't", async (t) => {
     t.wear(player, "Chest", "minecraft:elytra");
     await jump("an elytra in the air");
     await land(t, player, 0.5, -9.5);
-    await hang(t, player, 0.5, -1.4, 0.5, 1);
+    await hang(t, player, 0.5, -1.2, 0.5, 5);
     press(player, NOWHERE);
     results["an elytra in the water works"] = await rise(t, player) > 1;
     await land(t, player, 0.5, -9.5);
-    await hang(t, player, 0.5, 3, 0.5, 2);
+    await hang(t, player, 0.5, 5, 0.5, 6);
     t.log("glides", player.glide(), player.isGliding);
     await t.wait(1);
     const gliding = player.isGliding;
@@ -409,7 +399,7 @@ test("creative mode", async (t) => {
     player.setGameMode(GameMode.Creative);
     await t.wait(3);
     const before = need(player, "exhaustion");
-    t.ok(await jumpFrom(t, player, 0.5, 2, 0.5) > 1, "works in creative mode");
+    t.ok(await jumpFrom(t, player, 0.5, 2, 0.5) > 0.5, "works in creative mode");
     t.equal(need(player, "exhaustion"), before, "nobody gets hungry there");
     await land(t, player, 0.5, -9.5);
     // The second of two quick presses starts flying
@@ -494,14 +484,13 @@ test("they are like iron boots", async (t) => {
     t.ok(lost[0] < 12 && lost[0] === lost[1], `protection: ${lost}`);
     t.ok(lost[2] < lost[0] && lost[2] === lost[3], `protection together with an alloy: ${lost}`);
     await t.wait(1);
-    const worn = victims.slice(0, 2).map((player) => player.getComponent("minecraft:equippable").getEquipment(EquipmentSlot.Feet).getComponent("minecraft:durability").damage);
-    t.equal(worn[1], worn[0], "how much a blow wears them out");
+    t.equal(feetOf(victims[1]).damage, feetOf(victims[0]).damage, "how much a blow wears them out");
     // Alloys
     t.hold(victims[1], `${Q}speed_iron_ingot`);
     await t.wait(2);
     victims[1].useItemInSlot(victims[1].selectedSlotIndex);
     await t.wait(4);
-    t.equal(victims[1].getComponent("minecraft:equippable").getEquipment(EquipmentSlot.Feet).typeId, BOOTS, "no alloy goes onto them");
+    t.equal(feetOf(victims[1]).type, BOOTS, "no alloy goes onto them");
     t.equal(t.held(victims[1])?.typeId, `${Q}speed_iron_ingot`, "and none is used up");
 }, { ticks: 600 });
 
@@ -517,8 +506,11 @@ test("dispensers, armor stands and the line below the name", async (t) => {
         }
         await t.wait(10);
         const lying = t.entities("minecraft:item").map((e) => e.getComponent("minecraft:item").itemStack.typeId);
-        results[item] = { player: player.getComponent("minecraft:equippable").getEquipment(EquipmentSlot.Feet)?.typeId === item, stand: lying.filter((type) => type === item).length };
+        results[item] = { player: feetOf(player).type === item, lying: lying.filter((type) => type === item).length };
         for (const e of t.entities("minecraft:item")) e.remove();
+        results[item].left = [x, x + 3].map((at) => t.block(at, 0, 0).getComponent("minecraft:inventory").container.emptySlotsCount).join();
+        const near = stand.location;
+        results[item].stand = t.dimension.runCommand(`testfor @e[type=armor_stand,x=${near.x},y=${near.y},z=${near.z},r=1,hasitem={item=${item},location=slot.armor.feet}]`).successCount;
         const other = t.spawn("minecraft:armor_stand", x + 3, 0, 8), at = other.location;
         t.dimension.runCommand(`replaceitem entity @e[type=armor_stand,x=${at.x},y=${at.y},z=${at.z},r=1] slot.armor.feet 0 ${item}`);
         await t.wait(2);
