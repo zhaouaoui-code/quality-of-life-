@@ -3,7 +3,7 @@ import { EntityDamageCause, system, world } from "@minecraft/server";
 import { blockAt, playSound } from "../lib/places.js";
 import { every } from "../lib/ticks.js";
 import { add, distance, dot, eyes, minus, normalize, times } from "../lib/vectors.js";
-import { isBoss } from "../lib/who.js";
+import { isBoss, isOut, isPlayer } from "../lib/who.js";
 import { distanceToBox, isFoe } from "../elementals/foes.js";
 import { sparks } from "../lightning/looks.js";
 import { showArcs } from "../lightning/stun.js";
@@ -148,7 +148,7 @@ function findTarget(player, from, to) {
     /** @type {Entity | undefined} */
     let target;
     for (const entity of player.dimension.getEntities({ location: times(add(from, to), 0.5), maxDistance: distance(from, to) / 2 + 8 })) {
-        if (entity.typeId !== CRYSTAL && !isFoe(player, entity)) continue;
+        if (entity.typeId !== CRYSTAL && (!isFoe(player, entity) || (isPlayer(entity) && isOut(/** @type {Player} */ (entity))))) continue;
         const box = entity.getAABB();
         const part = findEntry(from, to, box, MARGIN);
         // Someone who touches the player may be right behind them
@@ -167,7 +167,8 @@ function strike(player, target, place, eye, far) {
     // Before it dies, because then it may be gone
     const others = findOthers(player, target, center);
     const damage = target.typeId === DRAGON ? dragonDamage(target, eye, place) : isBoss(target) ? BOSS_DAMAGE : DAMAGE;
-    if (hurt(player, target, damage, EntityDamageCause.sonicBoom) && target.isValid) showArcs(target, ARCS);
+    // Neither armor nor resistance helps against the first one. Totems still save players
+    if (hurt(player, target, damage, isPlayer(target) ? EntityDamageCause.sonicBoom : EntityDamageCause.override) && target.isValid) showArcs(target, ARCS);
     for (const other of others) {
         if (!other.isValid) continue;
         const middle = other.getAABB().center;

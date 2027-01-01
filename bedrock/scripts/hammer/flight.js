@@ -111,6 +111,7 @@ class Flight {
         // Gone with a command, for example, or where nothing is loaded any more
         const isLost = !entity.isValid || owner.dimension.id !== this.dimension.id || !isAlive(owner) || distance(owner.location, this.place) > TOO_FAR
             || this.returnTicks > MOST_HOME_TICKS || this.place.y < this.dimension.heightRange.min - 8;
+        console.info(`[TEST] note DEBUG ${system.currentTick} ${owner.name} lost ${isLost} valid ${entity.isValid} back ${this.returning} stuck ${this.stuckTicks} place ${JSON.stringify(this.place)} speed ${JSON.stringify(this.velocity)} loaded ${!!blockAt(this.dimension, add(this.place, this.velocity))} target ${this.target?.typeId} hits ${this.hits}`);
         if (isLost) {
             this.giveBack();
             return;

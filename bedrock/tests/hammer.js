@@ -90,12 +90,12 @@ async function dummy(t, type, x, y, z, health) {
 const leap = (player) => system.sendScriptEvent(`${Q}hammer_leap`, player.name);
 const lightning = (t, x, y, z) => t.dimension.spawnEntity("minecraft:lightning_bolt", t.at(x + 0.5, y, z + 0.5));
 /** Lifts a player up, and presses sneak in the air. */
-async function slam(t, player, high = 1.5) {
+async function slam(t, player, high = 2.2) {
     const { x, y, z } = player.location;
     player.isSneaking = false;
     await t.wait(1);
     player.teleport({ x, y: y + high, z });
-    await t.wait(1);
+    await t.wait(3);
     player.isSneaking = true;
 }
 
@@ -566,9 +566,14 @@ test("leap", async (t) => {
     await t.wait(14);
     const from = t.relative(player.location).y;
     leap(player);
+    let low = from;
+    for (let i = 0; i < 4; i++) {
+        low = Math.min(low, t.relative(player.location).y);
+        await t.wait(1);
+    }
     const second = await top();
-    t.log("out of a fall", from, second, "health", t.health(player));
-    t.near(second - from, 12, 1, "also in the air");
+    t.log("out of a fall", from, low, second, "health", t.health(player));
+    t.near(second - low, 12, 0.6, "also in the air");
 }, { ticks: 900 });
 
 test("leap while running", async (t) => {
@@ -723,6 +728,23 @@ test("what harms it", async (t) => {
         await t.wait(20);
         t.log("lying around", name, item.isValid, "cobblestone", other.isValid);
         t.ok(item.isValid, `${name} doesn't destroy it`);
+    }
+});
+
+test("probe: block entities", async (t) => {
+    const read = () => t.block(3, 0, 0).getComponent("minecraft:dynamic_properties")?.get("data");
+    for (let i = 0; i < 3; i++) {
+        t.set(3, 0, 0, WHOLE);
+        t.block(3, 0, 0).setPermutation(t.block(3, 0, 0).permutation.withState(`${Q}lit`, true));
+        t.block(3, 0, 0).getComponent("minecraft:dynamic_properties").set("data", `round ${i}`);
+        const said = [read()];
+        for (const ticks of [1, 1, 10, 20]) {
+            await t.wait(ticks);
+            said.push(read());
+        }
+        t.log("round", i, said);
+        t.block(3, 0, 0).setType("minecraft:air");
+        await t.wait(i ? 3 : 20);
     }
 });
 

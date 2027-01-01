@@ -49,12 +49,27 @@ addReceiver(WHOLE, {
         crackle(block.dimension, block.location);
     },
 });
-// A strike that it has no room for
 world.afterEvents.entitySpawn.subscribe(({ entity }) => {
     if (!entity.isValid || entity.typeId !== "minecraft:lightning_bolt") return;
     const { x, y, z } = entity.location, block = blockAt(entity.dimension, { x, y: y - 1e-4, z });
+    // Everybody notices it, also if the hammer has no room for it
     for (const struck of [block, block?.above()]) if (struck?.typeId === WHOLE) crackle(struck.dimension, struck.location);
+    spareItems(entity);
 });
+
+/** How far away lightning destroys what lies around, and how long it does. */
+const BURNS = 8, BURNS_FOR = 15;
+/** So high up it doesn't. */
+const SAFE = 16;
+/** Lightning doesn't harm a hammer that lies around. The game only knows that about fire, so the hammer is somewhere else for a moment. @param {import("@minecraft/server").Entity} bolt */
+function spareItems({ dimension, location }) {
+    for (const item of dimension.getEntities({ type: "minecraft:item", location, maxDistance: BURNS })) {
+        const at = item.location, stack = item.getComponent("minecraft:item")?.itemStack;
+        if (!isHammer(stack)) continue;
+        item.teleport({ x: at.x, y: at.y + SAFE, z: at.z });
+        system.runTimeout(() => item.isValid && item.teleport(at), BURNS_FOR);
+    }
+}
 
 /** @type {Record<Direction, Vector3>} */
 const NEXT = {
@@ -116,15 +131,14 @@ export function pickUp(player, block) {
 /** Those that somebody picks up right now. @type {Set<string>} */
 const taken = new Set();
 
-/** @type {Map<string, Player>} */
+/** Who breaks a hammer, and since when. @type {Map<string, {player: Player, when: number}>} */
 const breakers = new Map();
 world.beforeEvents.playerBreakBlock.subscribe((event) => {
     const { block, player } = event;
     if (event.cancel || block.typeId !== WHOLE) return;
     const key = placeKey(block.dimension, block.location);
     standing.set(key, read(block));
-    breakers.set(key, player);
-    system.run(() => void breakers.delete(key));
+    breakers.set(key, { player, when: system.currentTick });
 });
 
 /** In creative mode blocks drop nothing, but one that is charged or has a name is not lost. @param {Player} player @param {Hammer} hammer */
@@ -137,9 +151,11 @@ export const hammer = {
         if (player && !worn(player)) pickUp(player, block);
     },
     onBreak({ block, brokenBlockPermutation, dimension }) {
-        const key = placeKey(dimension, block.location), hammer = standing.get(key) ?? guess(brokenBlockPermutation), player = breakers.get(key);
+        const key = placeKey(dimension, block.location), hammer = standing.get(key) ?? guess(brokenBlockPermutation), breaker = breakers.get(key);
         standing.delete(key);
-        if (taken.has(key) || (player?.isValid && isSpared(player, hammer))) return;
+        breakers.delete(key);
+        const isJustNow = breaker?.player.isValid && system.currentTick - breaker.when < 5;
+        if (taken.has(key) || (isJustNow && isSpared(breaker.player, hammer))) return;
         dimension.spawnItem(make(hammer), block.center());
     },
     // Twice a second
