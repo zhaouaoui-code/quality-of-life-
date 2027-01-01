@@ -26,6 +26,8 @@
   "coffeewoodwild": ["coffeewood", "coffee"],
   "cafe": ["coffeewood", "coffeepress", "coffee"],
   "cafewild": ["cafe", "coffeewood", "coffeepress", "coffee"],
+  "corn": ["obsidian", "coffeewood", "coffee"],
+  "cornwild": ["corn", "obsidian", "coffeewood", "coffee"],
   "goats": ["coffee"],
   "katana": ["coffee", "elementals"],
   "katanadash": ["katanaguard", "katana", "coffee", "elementals"],
