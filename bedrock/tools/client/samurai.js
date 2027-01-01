@@ -65,6 +65,12 @@ client.on("spawn", () => setInterval(() => {
     teleported = false;
     ran = runs;
 }, 50));
+// What one sees and hears of a click
+let noise;
+for (const name of ["animate", "level_sound_event", "play_sound", "level_event", "spawn_particle_effect"]) client.on(name, (p) => {
+    const what = name === "animate" ? p.action_id === "swing_arm" ? undefined : p.action_id : p.sound_id ?? p.name ?? p.event ?? p.particle_name;
+    if (noise && what) noise.push(`${Math.round(performance.now() - noise.at)}${what}`);
+});
 let watched;
 for (const name of ["move_entity", "move_entity_delta", "set_entity_motion"]) client.on(name, (p) => {
     if (!watched || String(p.runtime_entity_id) !== watched.number) return;
@@ -79,6 +85,7 @@ const does = {
         client.write("inventory_transaction", { transaction: { legacy: { legacy_request_id: 0, legacy_transactions: undefined }, transaction_type: "item_use_on_entity", actions: [], transaction_data: {
             entity_runtime_id: target, action_type: "attack", hotbar_slot: 0, hand: "main_hand", held_item: inventory[0] ?? empty, player_pos: position, click_pos: { x: 0, y: 1, z: 0 } } } });
     },
+    noise(name) { noise = []; noise.at = performance.now(); setTimeout(() => { say("NOISE", name, noise.join(" ")); noise = undefined; }, 700); },
     run(how) { runs = how === "false" ? false : how; },
     watch(id) { watched = { number: String(id === "self" ? client.entityId : numbers.get(id)), at: performance.now(), heard: [] }; setTimeout(() => { say("where", watched.heard.join(" ")); watched = undefined; }, 1000); },
     /** From now on pushes move this player. */

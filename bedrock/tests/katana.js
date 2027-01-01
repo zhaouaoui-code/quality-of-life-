@@ -1626,8 +1626,6 @@ test("clicks that come too early push nobody away", async (t) => {
                 one.high = Math.max(one.high, at.y);
                 one.away = Math.max(one.away, Math.hypot(...["x", "y", "z"].map((axis) => Math.max(Math.abs(center[axis] - eyes[axis]) - extent[axis], 0))));
             }
-            // The own game of a player hears of both pushes at once, and so only the last one moves them
-            if (type === "player") clicks.forEach(([player, mob]) => tap(player, mob));
             if (clicks.length) send(t, ...clicks);
             await t.wait(1);
         }
@@ -2008,9 +2006,9 @@ test("what stops a click stops a cut too", async (t) => {
 });
 
 test("whoever is clicked on crosses two katanas between two cuts", async (t) => {
-    const player = t.player(0, 0, 0), victim = t.player(0, 0, 2), asked = [];
+    const player = t.player(0, 0, 0), victim = t.player(0, 0, 2), stops = [];
     await t.wait(20);
-    listen(t, player, "ask", ({ target }) => { if (target === victim.id) asked.push(system.currentTick); });
+    listen(t, player, "ask", ({ target, isStopped }) => { if (isStopped && target === victim.id) stops.push(system.currentTick); });
     /** Two cuts or three, and after how many ticks they are crossed. Before the click if it is less than 0. */
     const cutsAt = async (step, after) => {
         const cross = () => victim.runCommand("scriptevent quality_of_life:guard_use");
@@ -2030,7 +2028,7 @@ test("whoever is clicked on crosses two katanas between two cuts", async (t) => 
         next(player, step);
         if (after < 0) cross();
         await t.wait(3);
-        asked.length = 0;
+        stops.length = 0;
         const from = player.location, start = system.currentTick;
         let far = 0;
         const look = system.runInterval(() => { far = Math.max(far, Math.hypot(player.location.x - from.x, player.location.z - from.z)); });
@@ -2040,18 +2038,18 @@ test("whoever is clicked on crosses two katanas between two cuts", async (t) => 
         });
         await t.wait(11);
         system.clearRun(look);
-        return { losses, asked: asked.map((tick) => tick - start), far: round(far), worn: wornBoth(t, player), cost: [...wornBoth(t, victim), 20 - victim.getComponent("minecraft:player.hunger").currentValue] };
+        return { losses, stops: stops.map((tick) => tick - start), far: round(far), worn: wornBoth(t, player), cost: [...wornBoth(t, victim), 20 - victim.getComponent("minecraft:player.hunger").currentValue] };
     };
     const blocked = await cutsAt(1, -1);
     t.log("crossed before the click", blocked);
     same(t, blocked.losses, NOTHING, "a click on crossed katanas");
     same(t, blocked.cost, [2, 2, 1], "what one hit costs whoever blocks it");
     t.near(blocked.far, 1.2, 0.8, "how far it throws back whoever clicks");
-    for (const [step, after, asks] of [[1, 1, [3]], [1, 2, [3]], [2, 1, [3, 6]], [2, 2, [3, 6]]]) {
+    for (const [step, after, stopped] of [[1, 1, [3]], [1, 2, [3]], [2, 1, [3, 6]], [2, 2, [3, 6]]]) {
         const found = await cutsAt(step, after), name = `${step + 1} cuts, crossed ${after} ticks after the first one`;
         t.log(name, found);
         same(t, found.losses, SWING, `${name}: only the first one hurts`);
-        same(t, found.asked, asks, `${name}: when the further ones are stopped`);
+        same(t, found.stops, stopped, `${name}: each further one is stopped once`);
         same(t, found.worn, [1, 0], `${name}: a cut that is stopped wears no katana`);
         same(t, found.cost, [2, 2, 1], `${name}: what it costs whoever blocks`);
         t.near(found.far, blocked.far, 0.25, `${name}: how far whoever cuts is thrown back`);

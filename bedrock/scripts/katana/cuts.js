@@ -13,14 +13,14 @@ import { APART, LOST, count, holdsTwo, isUnbroken, stepAt } from "./pattern.js";
 import { pushSoftly } from "./push.js";
 import { REACH, beside, canBeHurt, isSpared, nearestInReach } from "./reach.js";
 import { showCut, showSwing } from "./slash.js";
-import { enchant, levelOf, protectionOf, strengthOf, strike, unheardOf } from "./strike.js";
+import { doInstead, enchant, levelOf, protectionOf, strengthOf, strike, unheardOf } from "./strike.js";
 
 /** @typedef {import("@minecraft/server").Entity} Entity */
 /** @typedef {import("@minecraft/server").ItemStack} ItemStack */
 /** @typedef {import("@minecraft/server").Player} Player */
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
 /** @typedef {import("./strike.js").Blow} Blow */
-/** @typedef {{target: Entity, tick: number, strength: number, left: number, far: number, box: import("@minecraft/server").AABB, isPushed: boolean, runs: boolean, from: Vector3, isFriend: boolean, isLate: boolean}} Hit What the game is just working out. strength: what it would do to somebody without armor. left: the health that the game wants to leave. far: how far away the target is. runs: whether the player does. from: where the target stood. isFriend: whether the player can't have meant them. isLate: whether the click had to wait. */
+/** @typedef {{target: Entity, tick: number, strength: number, left: number, far: number, box: import("@minecraft/server").AABB, isPushed: boolean, runs: boolean, from: Vector3, isFriend: boolean, isLate: boolean}} Hit What the game is just working out. strength: what it would do to somebody without armor. left: the health that the game wants to leave. far: how far away the target is. runs: whether the player does. from: where the target stood. isFriend: whether the player can't have meant them. isLate: whether a script does it. */
 /** @typedef {{player: Player, tick: number, reach: number, struck: Map<string, {target: Entity, blow: Blow | undefined, isFriend?: boolean}>}} Cuts The cuts of one click. tick: when that was. struck: who got one, and what the last one did. First comes the one that the player clicked on. */
 
 /** How many ticks each cut comes after the one before. */
@@ -37,7 +37,7 @@ const hits = new Map();
 const landed = new Map();
 /** The players with a click that has to wait. @type {Set<string>} */
 const waiting = new Set();
-/** How strong such a click was, while it is done. @type {number | undefined} */
+/** How a click was that a script does right now. @type {{strength: number, runs?: boolean} | undefined} */
 let late;
 /** @param {Entity} player @param {Entity} target */
 const keyOf = (player, target) => `${player.id} ${target.id}`;
@@ -53,17 +53,21 @@ const isMistake = (player, target) => isSpared(player, target) && (!attacks(play
 /** Whether somebody has hit somebody by hand, and no script did. @param {import("@minecraft/server").EntityDamageSource} source */
 const isClick = ({ cause, damagingEntity, damagingProjectile }) => cause === EntityDamageCause.entityAttack && !damagingProjectile && damagingEntity !== undefined && damagingEntity.isValid && isPlayer(damagingEntity);
 
-world.beforeEvents.entityHurt.subscribe(({ damageSource, hurtEntity }) => {
+world.beforeEvents.entityHurt.subscribe((event) => {
+    const { damageSource, hurtEntity } = event;
     if (isHarming() || !isClick(damageSource)) return;
     const player = /** @type {Player} */ (damageSource.damagingEntity);
     if (!holdsTwo(player) || !isSomebody(hurtEntity)) return;
+    const strength = late?.strength ?? strengthNow(player, hurtEntity), runs = late?.runs ?? player.isSprinting;
+    // The game would push other players at once, and they can already have moved when the add-on hears of it. Nobody can bring them back without a jerk
+    if (isPlayer(hurtEntity) && !late && !event.cancel) doInstead(event, () => click(player, hurtEntity, { strength, runs }));
     hits.set(keyOf(player, hurtEntity), {
-        target: hurtEntity, tick: system.currentTick, strength: late ?? strengthNow(player, hurtEntity), isLate: late !== undefined,
+        target: hurtEntity, tick: system.currentTick, strength, isLate: late !== undefined,
         // At this moment the health has already gone down
         left: hurtEntity.getComponent("minecraft:health")?.currentValue ?? 0,
         far: distanceToBox(hurtEntity, player.getHeadLocation()), box: hurtEntity.getAABB(),
         // The game pushes nobody who was hurt a moment ago
-        isPushed: !protectionOf(hurtEntity), runs: player.isSprinting, from: hurtEntity.location,
+        isPushed: !protectionOf(hurtEntity), runs, from: hurtEntity.location,
         // From now on a golem is angry, and the next click is meant
         isFriend: isMistake(player, hurtEntity),
     });
@@ -80,7 +84,7 @@ world.afterEvents.entityHurt.subscribe(({ damage, damageSource, hurtEntity }) =>
     // The hit itself can be a tick ago
     if (!hit || hit.tick < system.currentTick - 1 || damage <= 0) return;
     landed.set(player.id, { id: hurtEntity.id, tick: hit.tick });
-    // Of a click that has to wait the game only wears the katana
+    // Of a click that a script does the game only wears the katana
     if (hit.isLate && hurtEntity.isValid) enchant(worn(player), hurtEntity);
     if (hit.isPushed) pushSoftly(player, hurtEntity, { runs: hit.runs, from: hit.from, level: levelOf(worn(player), "knockback") });
     const step = count(player, hit.tick);
@@ -108,21 +112,26 @@ function comeEarly(player, target) {
     // The game is just working it out
     if ((hits.get(keyOf(player, target))?.tick ?? 0) >= now - 1) return;
     const strength = strengthNow(player, target), reach = Math.max(distanceToBox(target, player.getHeadLocation()), REACH);
-    const click = () => {
+    const come = () => {
         waiting.delete(id);
         // Another click can have taken its place
-        if (!canCut(player) || !holdsTwo(player) || player.selectedSlotIndex !== slot || stepAt(player, system.currentTick) === undefined || !isNear(player, target, reach)) return;
-        late = strength;
-        try {
-            target.applyDamage(strength, { cause: EntityDamageCause.entityAttack, damagingEntity: player });
-        } finally {
-            late = undefined;
-        }
+        if (canCut(player) && holdsTwo(player) && player.selectedSlotIndex === slot && stepAt(player, system.currentTick) !== undefined && isNear(player, target, reach)) click(player, target, { strength });
     };
     // If the last one waited as well, the game protects them a little longer than ten ticks
-    if (!rest) return click();
+    if (!rest) return come();
     waiting.add(id);
-    system.runTimeout(click, rest);
+    system.runTimeout(come, rest);
+}
+
+/** Does what a click of the game would do, and the rest follows from that. @param {Player} player @param {Entity} target @param {{strength: number, runs?: boolean}} how */
+function click(player, target, how) {
+    if (!player.isValid || !target.isValid) return;
+    late = how;
+    try {
+        target.applyDamage(how.strength, { cause: EntityDamageCause.entityAttack, damagingEntity: player });
+    } finally {
+        late = undefined;
+    }
 }
 
 /** Whether somebody still can do anything with a katana. @param {Player} player */

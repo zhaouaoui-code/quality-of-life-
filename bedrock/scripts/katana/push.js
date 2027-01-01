@@ -35,7 +35,7 @@ const normal = (more) => more ? REST + more : 1;
 export function pushSoftly(player, target, { runs = false, level = 0, from } = {}) {
     if (!isAlive(target) || HEAVY.has(target.typeId)) return;
     const moved = from ? distance(from, target.location) : 0;
-    // The own game of a player moves them, and hears of both pushes at once
+    // A script hits players, so the game hasn't moved them yet
     const isBack = from !== undefined && moved > MOVED && moved < FLEW && !isPlayer(target) && !target.hasComponent("minecraft:riding");
     if (isBack) target.teleport(from);
     const turn = player.getRotation().y * Math.PI / 180, x = target.location.x - player.location.x, z = target.location.z - player.location.z, far = Math.hypot(x, z);

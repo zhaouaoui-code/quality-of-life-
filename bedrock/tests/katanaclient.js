@@ -63,8 +63,29 @@ test("real players click", async (t) => {
     }
     cow.remove();
 
+    // What one click on another player looks and sounds like, on the ground and out of a jump
+    for (const [name, hands] of [["an iron sword", [SWORD]], ["two katanas", [KATANA, KATANA]]]) for (const falls of [false, true]) {
+        arm(real, ...hands);
+        target.teleport(t.at(0.5, 0, 2.5), { rotation: { x: 10, y: 180 } });
+        real.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 10, y: 0 } });
+        full(target);
+        await t.wait(35);
+        if (falls) real.applyKnockback({ x: 0, z: 0 }, 0.5);
+        await t.wait(falls ? 9 : 1);
+        const ticks = [], hooks = [world.afterEvents.entityHitEntity.subscribe(() => ticks.push(`hit ${system.currentTick}`)), world.afterEvents.entityHurt.subscribe(({ damage }) => ticks.push(`hurt ${system.currentTick} ${round(damage)}`))];
+        say(real, `noise ${name}${falls ? ", falling" : ""}`);
+        say(target, `noise ${name}${falls ? ", falling" : ""}`);
+        say(real, `hit ${target.id}`);
+        const state = [];
+        for (let i = 0; i < 6; i++) { state.push([real.isFalling, real.isOnGround, round(t.relative(real.location).y)].join("/")); await t.wait(1); }
+        await t.wait(15);
+        world.afterEvents.entityHitEntity.unsubscribe(hooks[0]);
+        world.afterEvents.entityHurt.unsubscribe(hooks[1]);
+        t.log("ONE", name, falls ? "falling" : "", ticks.join(", "), state.join(" "));
+    }
+
     // 2. How far a real player flies
-    for (const round2 of [1, 2]) for (const [name, hands] of [["two katanas", [KATANA, KATANA]], ["an iron sword", [SWORD]]]) for (const runs of [false, true]) for (const gap of round2 === 1 || hands.length === 2 ? [1, 3, 5, 8, 10, 100] : []) {
+    for (const turn of [1, 2, 3]) for (const [name, hands] of [["two katanas", [KATANA, KATANA]], ["an iron sword", [SWORD]]]) for (const runs of [false, true]) for (const gap of turn === 1 || hands.length === 2 ? [1, 3, 5, 8, 10, 100] : []) {
         say(real, "run false");
         arm(real, ...hands);
         real.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 10, y: 0 } });

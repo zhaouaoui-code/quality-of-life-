@@ -26,7 +26,7 @@ const STRONGER = 1.25, STRONGEST = 10000;
 /** How long fire aspect burns, in seconds, and how likely thorns sting, for each level. */
 const BURNS = 4, STINGS = 0.15;
 
-/** When the game began to hurt somebody, and how much it wanted to do in that tick. It tells what came of it later. @type {Map<string, {tick: number, damage: number}>} */
+/** When the game began to hurt somebody, and how much it wanted to do in that tick. It tells what came of it later. before: the same without the last hit. @type {Map<string, {tick: number, damage: number, before: number}>} */
 const began = new Map();
 /** What the last hits of anybody did to somebody, added up as long as they follow each other so closely that only stronger ones count. @type {Map<string, {tick: number, did: number}>} */
 const lately = new Map();
@@ -37,7 +37,7 @@ let question = NOTHING;
 world.beforeEvents.entityHurt.subscribe(({ damage, hurtEntity: { id } }) => {
     const tick = system.currentTick, last = began.get(id), before = last?.tick === tick ? last.damage : 0;
     // A question hurts nobody
-    began.set(id, { tick, damage: id === question.id ? before : before + damage });
+    began.set(id, { tick, damage: id === question.id ? before : before + damage, before });
 });
 // Only what really hurt somebody counts
 world.afterEvents.entityHurt.subscribe(({ damage, hurtEntity }) => {
@@ -56,8 +56,26 @@ export function protectionOf(target) {
     const { tick, did } = lately.get(target.id) ?? { tick: -SAFE, did: 0 };
     return system.currentTick - tick < SAFE && did > SCRATCH * 2 ? did : 0;
 }
+/** Hits of the game that a script does in its place, still in the same tick. id: whom. @type {{id: string, action: () => void}[]} */
+const instead = [];
+/** Stops a hit before it begins, and lets a script do it. @param {import("@minecraft/server").EntityHurtBeforeEvent} event @param {() => void} action */
+export function doInstead(event, action) {
+    const one = { id: event.hurtEntity.id, action };
+    event.cancel = true;
+    instead.push(one);
+    system.run(() => doNow(one));
+}
+/** @param {{id: string, action: () => void}} one */
+function doNow(one) {
+    const at = instead.indexOf(one);
+    if (at < 0) return;
+    instead.splice(at, 1);
+    one.action();
+}
+
 /** What a hit of this very tick does, for example a click on the one that the next cut comes to. The game hasn't told yet what came of it. @param {Entity} target */
 export function unheardOf({ id }) {
+    instead.filter((one) => one.id === id).forEach(doNow);
     const now = system.currentTick, hit = began.get(id);
     return hit?.tick === now && lately.get(id)?.tick !== now ? hit.damage : 0;
 }
@@ -89,12 +107,15 @@ function ask(player, target, strength, below = 0) {
     const asked = question = { id: target.id, below, did: undefined, isStopped: false };
     const hasHurt = harm(target, strength, { cause: EntityDamageCause.entityAttack, damagingEntity: player });
     question = NOTHING;
-    if (TESTING) system.sendScriptEvent("quality_of_life_test:ask", JSON.stringify({ player: player.name, target: target.id, strength }));
+    if (TESTING) system.sendScriptEvent("quality_of_life_test:ask", JSON.stringify({ player: player.name, target: target.id, isStopped: asked.isStopped }));
     return { isStopped: !hasHurt || asked.isStopped, did: asked.did };
 }
 // After everybody else who can say no. It is asked all the same then
 system.run(() => world.beforeEvents.entityHurt.subscribe((event) => {
-    if (event.hurtEntity.id !== question.id) return;
+    const { id } = event.hurtEntity, hit = began.get(id);
+    // Nothing comes of it
+    if (event.cancel && hit) hit.damage = hit.before;
+    if (id !== question.id) return;
     // Being stronger doesn't help against that
     question.isStopped = event.cancel;
     if (event.cancel) return;
