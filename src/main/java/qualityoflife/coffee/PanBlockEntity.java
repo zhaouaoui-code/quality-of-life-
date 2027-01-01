@@ -48,7 +48,7 @@ public class PanBlockEntity extends BlockEntity {
 	/** When that was. Unlike the clock nobody can change this. */
 	private long time;
 	private boolean rained;
-	private long lastClick;
+	private long lastClick = -HELD_TICKS - 1;
 	private boolean lastClickPutIn;
 
 	public PanBlockEntity(BlockPos pos, BlockState state) {
@@ -224,7 +224,8 @@ public class PanBlockEntity extends BlockEntity {
 	@Override
 	protected void saveAdditional(ValueOutput output) {
 		super.saveAdditional(output);
-		output.putIntArray(BEANS_KEY, this.beans);
+		// A copy, because the game may only write it down later.
+		output.putIntArray(BEANS_KEY, this.beans.clone());
 		output.putLong(CLOCK_KEY, this.clock);
 		output.putLong(TIME_KEY, this.time);
 	}

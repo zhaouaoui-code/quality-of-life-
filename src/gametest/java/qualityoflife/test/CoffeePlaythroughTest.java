@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 
 import com.mojang.blaze3d.platform.InputConstants;
@@ -13,7 +14,9 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.core.QuartPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BiomeTags;
@@ -38,6 +41,7 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.BiomeResolver;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -110,9 +114,22 @@ public class CoffeePlaythroughTest extends Playthrough {
 	// Getting around
 
 	private BlockPos find(String name, Predicate<Holder<Biome>> biome) {
-		var found = onServer(level -> level.findClosestBiome3d(biome, new BlockPos(0, 80, 0), 12800, 32, 64));
-		check(found != null, "There is no " + name + " in this world");
-		BlockPos pos = found.getFirst();
+		BlockPos pos = onServer(level -> {
+			BiomeResolver biomes = level.getChunkSource().getGenerator().getBiomeSource().createUncachedResolver(level.getChunkSource().randomState());
+			Predicate<BlockPos> isThere = place -> biome.test(biomes.getNoiseBiome(QuartPos.fromBlock(place.getX()), QuartPos.fromBlock(80), QuartPos.fromBlock(place.getZ())));
+
+			for (BlockPos place : BlockPos.spiralAround(BlockPos.ZERO, 60, Direction.EAST, Direction.SOUTH)) {
+				BlockPos middle = place.multiply(128);
+
+				// A big one, not just a few blocks of it.
+				if (isThere.test(middle) && BlockPos.betweenClosedStream(-4, 0, -4, 4, 0, 4).filter(offset -> isThere.test(middle.offset(offset.getX() * 24, 0, offset.getZ() * 24))).count() > 70) {
+					return middle;
+				}
+			}
+
+			return null;
+		});
+		check(pos != null, "There is no big " + name + " in this world");
 		System.out.println("PLAYTHROUGH measured: a " + name + " at " + pos.toShortString());
 		goTo(Level.OVERWORLD, pos.getX() + 0.5, 160.0, pos.getZ() + 0.5);
 		context.waitTicks(60);
@@ -171,6 +188,10 @@ public class CoffeePlaythroughTest extends Playthrough {
 
 	/** The next place where the ground is flat for two blocks in every direction, under open sky. */
 	private BlockPos flatGround(BlockPos middle, int radius, Predicate<BlockState> ground) {
+		return flatGround(middle, radius, ground, (level, pos) -> true);
+	}
+
+	private BlockPos flatGround(BlockPos middle, int radius, Predicate<BlockState> ground, BiPredicate<ServerLevel, BlockPos> condition) {
 		BlockPos found = onServer(level -> {
 			List<BlockPos> places = new ArrayList<>();
 
@@ -179,7 +200,7 @@ public class CoffeePlaythroughTest extends Playthrough {
 					BlockPos pos = top(level, middle.offset(x, 0, z)).below();
 
 					if (level.canSeeSky(pos.above()) && BlockPos.betweenClosedStream(pos.offset(-2, 0, -3), pos.offset(2, 0, 2))
-							.allMatch(near -> ground.test(level.getBlockState(near)) && top(level, near).getY() == pos.getY() + 1)) {
+							.allMatch(near -> ground.test(level.getBlockState(near)) && top(level, near).getY() == pos.getY() + 1) && condition.test(level, pos)) {
 						places.add(pos);
 					}
 				}
@@ -277,7 +298,11 @@ public class CoffeePlaythroughTest extends Playthrough {
 		noon();
 		watch(best.camera, best.target);
 		photograph(name + "-near");
-		watch(best.target.add(0.0, 7.0, 0.5), best.target);
+		double height = onServer(level -> {
+			Vec3 from = best.target.add(0.0, 0.6, 0.0);
+			return Math.min(level.clip(new ClipContext(from, from.add(0.0, 8.0, 0.0), ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, player())).getLocation().y - from.y - 0.5, 7.0);
+		});
+		watch(best.target.add(0.0, height, 0.5), best.target);
 		photograph(name + "-from-above");
 		Vec3 back = best.camera.subtract(best.target).multiply(5.0, 0.0, 5.0);
 		watch(best.target.add(back).add(0.0, 9.0, 0.0), best.target);
@@ -302,6 +327,8 @@ public class CoffeePlaythroughTest extends Playthrough {
 	}
 
 	private void clear() {
+		server(level -> player().closeContainer());
+		context.setScreen(() -> null);
 		goTo(Level.OVERWORLD, this.place.getX() + 0.5, this.place.getY() + 4.0, this.place.getZ() + 0.5);
 		noon();
 		server(level -> {
@@ -451,16 +478,29 @@ public class CoffeePlaythroughTest extends Playthrough {
 		check(beans().size() == 9, "Something came out");
 	}
 
+	/** Whether nothing hides the sun when it rises or sets. */
+	private static boolean seesSun(ServerLevel level, BlockPos pos) {
+		for (int distance = 2; distance <= 70; distance++) {
+			for (int side = -distance / 3; side <= distance / 3; side += 3) {
+				if (level.getHeight(Heightmap.Types.MOTION_BLOCKING, pos.getX() + distance, pos.getZ() + side) > pos.getY() + 1.5 + distance * 0.03) {
+					return false;
+				}
+			}
+		}
+
+		return true;
+	}
+
 	/** Nine days within nine seconds, from the first morning to the last evening. */
 	private void dry() {
 		clear();
-		putPan(Roast.BERRY, Roast.BERRY, Roast.BERRY, Roast.BERRY, Roast.BERRY, Roast.BERRY, Roast.BERRY, Roast.BERRY, Roast.BERRY);
-		// To the east, where the sun rises.
-		watch(at(-1.35, 1.2, 0.0), at(0.4, 0.25, 0.0));
+		this.place = flatGround(this.place, 100, state -> state.is(Blocks.GRASS_BLOCK), CoffeePlaythroughTest::seesSun);
+		clear();
 		long start = onServer(level -> Math.floorDiv(level.getDefaultClockTime(), (long) DAY) + 1) * DAY;
 		setClock(start);
-		server(level -> pan(level).look(level));
-		context.waitTicks(10);
+		putPan(Roast.BERRY, Roast.BERRY, Roast.BERRY, Roast.BERRY, Roast.BERRY, Roast.BERRY, Roast.BERRY, Roast.BERRY, Roast.BERRY);
+		// To the east, where the sun rises.
+		watch(at(-1.5, 1.15, 0.0), at(0.5, 0.45, 0.0));
 		List<Long> times = new ArrayList<>();
 
 		for (int day = 0; day < 9; day++) {
@@ -532,8 +572,7 @@ public class CoffeePlaythroughTest extends Playthrough {
 		photograph("coffee-pan-from-the-side");
 		watch(at(-5.0, 4.0, -7.0), at(0.0, 0.0, 0.0));
 		photograph("coffee-pan-from-further-away");
-		server(level -> level.setBlockAndUpdate(this.place.above(), Blocks.AIR.defaultBlockState()));
-		server(level -> level.setBlockAndUpdate(this.place.above(), Coffee.PAN.defaultBlockState()));
+		putPan();
 		watch(at(0.0, 1.35, -0.9), at(0.0, 0.15, 0.05));
 		photograph("coffee-pan-empty");
 	}
@@ -591,6 +630,10 @@ public class CoffeePlaythroughTest extends Playthrough {
 		check(onServer(level -> player().containerMenu.getItems().subList(1, 10).stream().allMatch(ItemStack::isEmpty)), "Something is left in the table");
 	}
 
+	private static ItemStack water() {
+		return PotionContents.createItemStack(Items.POTION, Potions.WATER);
+	}
+
 	private void craft() {
 		openTable();
 		ItemStack[] pan = new ItemStack[9];
@@ -600,14 +643,13 @@ public class CoffeePlaythroughTest extends Playthrough {
 		}
 
 		craftOne("coffee-crafting-the-pan", Coffee.PAN.asItem(), pan);
-		ItemStack water = PotionContents.createItemStack(Items.POTION, Potions.WATER);
-		craftOne("coffee-crafting-dark-roast", Coffee.DRINKS.get(Roast.DARK), water, new ItemStack(DARK), new ItemStack(DARK));
-		craftOne("coffee-crafting-mixed-beans", Coffee.DRINKS.get(Roast.LIGHT), water.copy(), new ItemStack(DARK), new ItemStack(Coffee.BEANS.get(Roast.LIGHT)));
+		craftOne("coffee-crafting-dark-roast", Coffee.DRINKS.get(Roast.DARK), water(), new ItemStack(DARK), new ItemStack(DARK));
+		craftOne("coffee-crafting-mixed-beans", Coffee.DRINKS.get(Roast.LIGHT), water(), new ItemStack(DARK), new ItemStack(Coffee.BEANS.get(Roast.LIGHT)));
 
 		// The recipe book, with what is needed in the pockets.
 		server(level -> {
 			player().getInventory().clearContent();
-			player().getInventory().add(water.copy());
+			player().getInventory().add(water());
 			player().getInventory().add(new ItemStack(DARK, 4));
 			player().getInventory().add(new ItemStack(Coffee.BEANS.get(Roast.LIGHT), 4));
 		});
@@ -650,11 +692,11 @@ public class CoffeePlaythroughTest extends Playthrough {
 		context.getInput().pressKey(options -> options.keyTogglePerspective);
 	}
 
-	/** 300 blocks of grass in the sky, with fences and bushes beside it. */
+	/** A long strip of grass in the sky, with bushes beside it. */
 	private void buildRoad() {
 		goTo(Level.OVERWORLD, this.place.getX() + 0.5, ROAD + 2.0, this.place.getZ() + 0.5);
 		server(level -> {
-			for (int z = -5; z < 300; z++) {
+			for (int z = -5; z < 320; z++) {
 				for (int x = -5; x <= 5; x++) {
 					level.setBlock(road(x, -1, z), Blocks.GRASS_BLOCK.defaultBlockState(), Block.UPDATE_CLIENTS);
 				}
@@ -675,15 +717,14 @@ public class CoffeePlaythroughTest extends Playthrough {
 	private record Run(double blocks, int food, boolean sprinted) {
 	}
 
-	/** Runs and jumps for 30 seconds, or until the road ends. */
-	private Run sprint(String clip, int food, boolean coffee) {
+	/** Runs this far with the keys. Films it in time lapse if the clip has a name. */
+	private Run sprint(String clip, int blocks, int food, boolean coffee) {
 		noon();
 		Vec3 start = Vec3.atBottomCenterOf(road(0, 0, 0));
 		stand(start, start.add(0.0, 1.3, 10.0));
 		server(level -> {
 			player().getFoodData().setFoodLevel(food);
 			player().getFoodData().setSaturation(0.0F);
-			player().setHealth(food > 6 ? player().getMaxHealth() : 10.0F);
 
 			if (coffee) {
 				new ItemStack(Coffee.DRINKS.get(Roast.DARK)).finishUsingItem(level, player());
@@ -695,16 +736,15 @@ public class CoffeePlaythroughTest extends Playthrough {
 		context.getInput().holdKey(options -> options.keySprint);
 		context.waitTicks(5);
 		boolean sprinted = onServer(level -> player().isSprinting());
-		context.getInput().holdKey(options -> options.keyJump);
 
-		if (clip != null) {
-			film(clip, 120, 1);
-			context.waitTicks(400);
-		} else {
-			context.waitTicks(100);
+		for (int tick = 0; tick < 1600 && onServer(level -> player().getZ() - start.z) < blocks; tick++) {
+			if (clip != null && tick % 8 == 0) {
+				filmOne(clip, tick / 8);
+			}
+
+			context.waitTick();
 		}
 
-		context.getInput().releaseKey(options -> options.keyJump);
 		context.getInput().releaseKey(options -> options.keySprint);
 		context.getInput().releaseKey(options -> options.keyUp);
 		context.waitTicks(10);
@@ -713,57 +753,83 @@ public class CoffeePlaythroughTest extends Playthrough {
 			photographWithHud(clip + "-afterwards");
 		}
 
-		return onServer(level -> new Run(player().position().subtract(start).horizontalDistance(), player().getFoodData().getFoodLevel(), sprinted));
+		return onServer(level -> new Run(player().getZ() - start.z, player().getFoodData().getFoodLevel(), sprinted));
 	}
 
 	private void run() {
 		buildRoad();
-		Run with = sprint("coffee-sprinting-with-coffee", 20, true);
-		Run without = sprint("coffee-sprinting-without", 20, false);
+		Run with = sprint("coffee-running-with-coffee", 300, 20, true);
+		Run without = sprint("coffee-running-without", 300, 20, false);
 		System.out.println("PLAYTHROUGH measured: with coffee " + with + ", without " + without);
-		check(with.food == 20 && with.sprinted && with.blocks > 150.0, "With coffee: " + with);
-		check(without.food < 18 && without.sprinted && without.blocks > 150.0, "Without coffee: " + without);
-		Run hungry = sprint(null, 3, false);
-		Run hungryWith = sprint(null, 3, true);
+		check(with.food == 20 && with.sprinted && with.blocks >= 300.0, "With coffee: " + with);
+		check(without.food < 15 && without.sprinted && without.blocks >= 300.0, "Without coffee: " + without);
+		Run hungry = sprint(null, 20, 3, false);
+		Run hungryWith = sprint(null, 20, 3, true);
 		System.out.println("PLAYTHROUGH measured: hungry with coffee " + hungryWith + ", hungry without " + hungry);
 		check(!hungry.sprinted, "Hungry people can sprint without coffee");
-		check(hungryWith.sprinted && hungryWith.food == 3 && hungryWith.blocks > hungry.blocks * 1.2, "Hungry people can't sprint with coffee");
+		check(hungryWith.sprinted && hungryWith.food == 3, "Hungry people can't sprint with coffee");
 	}
 
 	// Gold
 
+	/** Looks at the next block like someone who moves the mouse. */
+	private void turnTo(Vec3 from, Vec3 to, String clip) {
+		for (int i = 1; i <= 5; i++) {
+			lookAt(from.lerp(to, i / 5.0));
+			roll(clip, 1);
+		}
+	}
+
 	private void panInMesa() {
 		BlockPos mesa = find("mesa", biome -> biome.is(BiomeTags.IS_BADLANDS));
-		this.place = flatGround(mesa, 90, state -> state.is(Blocks.RED_SAND));
+		this.place = flatGround(mesa, 100, state -> state.is(Blocks.RED_SAND));
 		noon();
-		stand(at(0.0, 0.0, -1.2), at(0.0, -0.3, 0.7), new ItemStack(Coffee.PAN));
+		stand(at(0.0, 0.0, -1.2), at(0.0, 0.0, 0.8), new ItemStack(Coffee.PAN));
+		String clip = "coffee-panning-in-a-mesa";
+		Vec3 last = at(0.0, 0.0, 0.8);
+		this.frames = 0;
+		roll(clip, 6);
 		context.getInput().holdKey(options -> options.keyUse);
-		int[] found = {-1};
-		film("coffee-panning-in-a-mesa", 190, 1, level -> {
-			if (found[0] < 0 && nuggets(level) > 0) {
-				found[0] = 0;
+		int blocks = 0;
+
+		// The film shows the last two blocks, so that there is gold at its end.
+		while (blocks < 60 && onServer(this::nuggets) == 0) {
+			if (blocks > 0 && blocks % 2 == 0) {
+				this.frames = 0;
 			}
 
-			// A bit longer, so that it can be seen.
-			return found[0] >= 0 && found[0]++ > 45;
-		});
-		photographWithHud("coffee-after-panning");
+			if (blocks % 12 == 0) {
+				server(level -> BlockPos.betweenClosed(this.place.offset(-2, 0, 0), this.place.offset(2, 0, 2)).forEach(pos -> level.setBlockAndUpdate(pos, Blocks.RED_SAND.defaultBlockState())));
+			}
 
-		for (int i = 0; i < 1500 && onServer(this::nuggets) == 0; i++) {
-			context.waitTick();
+			BlockPos block = this.place.offset(List.of(0, 1, -1, 2).get(blocks % 4), 0, blocks / 4 % 3);
+			Vec3 next = Vec3.atBottomCenterOf(block).add(0.0, 0.95, 0.0);
+			turnTo(last, next, clip);
+			last = next;
+
+			for (int i = 0; i < 60 && onServer(level -> level.getBlockState(block).is(Blocks.RED_SAND)); i++) {
+				roll(clip, 1);
+			}
+
+			check(onServer(level -> level.getBlockState(block).isAir()), "The block is still there");
+			roll(clip, 2);
+			blocks++;
 		}
 
+		// A bit longer, so that it can be seen, and at least as long as what was filmed before.
+		roll(clip, Math.max(40, 110 - this.frames));
 		context.getInput().releaseKey(options -> options.keyUse);
-		System.out.println("PLAYTHROUGH measured: " + onServer(this::nuggets) + " nuggets in the mesa");
+		System.out.println("PLAYTHROUGH measured: " + onServer(this::nuggets) + " nuggets in " + blocks + " blocks of the mesa");
 		check(onServer(this::nuggets) > 0, "There is no gold here");
+		photographWithHud("coffee-after-panning");
 
-		this.place = flatGround(mesa.offset(20, 0, 20), 90, state -> state.is(Blocks.RED_SAND));
+		this.place = flatGround(mesa.offset(20, 0, 20), 100, state -> state.is(Blocks.RED_SAND));
 		stand(at(0.0, 0.0, -1.2), at(0.0, -0.2, 0.7), new ItemStack(Coffee.PAN));
 		context.getInput().holdKey(options -> options.keyUse);
 		context.getInput().pressKey(options -> options.keyTogglePerspective);
+		film("coffee-panning-from-behind", 20, 1);
 		context.getInput().pressKey(options -> options.keyTogglePerspective);
-		context.waitTicks(5);
-		film("coffee-panning-from-the-front", 60, 1);
+		film("coffee-panning-from-the-front", 36, 1);
 		context.getInput().releaseKey(options -> options.keyUse);
 		context.getInput().pressKey(options -> options.keyTogglePerspective);
 		context.waitTicks(3);

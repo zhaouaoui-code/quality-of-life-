@@ -8,6 +8,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import qualityoflife.client.coffee.PanPose;
 import qualityoflife.client.lightning.BoltPose;
 import qualityoflife.client.lightning.LeapPose;
 
@@ -17,5 +18,6 @@ abstract class AvatarRendererMixin {
 	private void qualityOfLife$gatherLightning(Avatar avatar, AvatarRenderState state, float partialTick, CallbackInfo info) {
 		BoltPose.extract(avatar, state, partialTick);
 		LeapPose.extract(avatar, state, partialTick);
+		PanPose.extract(avatar, state, partialTick);
 	}
 }

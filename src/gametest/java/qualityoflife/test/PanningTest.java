@@ -43,9 +43,7 @@ public class PanningTest {
 
 	private static void look(GameTestHelper helper, ServerPlayer player, BlockPos pos) {
 		Vec3 way = helper.absoluteVec(Vec3.atCenterOf(pos)).subtract(player.getEyePosition());
-		player.setYRot((float) Math.toDegrees(Math.atan2(-way.x, way.z)));
-		player.setXRot((float) -Math.toDegrees(Math.atan2(way.y, way.horizontalDistance())));
-		player.setYHeadRot(player.getYRot());
+		player.snapTo(player.position(), (float) Math.toDegrees(Math.atan2(-way.x, way.z)), (float) -Math.toDegrees(Math.atan2(way.y, way.horizontalDistance())));
 	}
 
 	private static void hold(ServerPlayer player, int ticks) {
@@ -104,7 +102,7 @@ public class PanningTest {
 		hold(player, 30);
 		helper.assertBlockPresent(Blocks.SAND, BLOCK);
 		// At the sky and back.
-		player.setXRot(-90.0F);
+		player.snapTo(player.position(), 0.0F, -90.0F);
 		hold(player, 2);
 		look(helper, player, BLOCK);
 		hold(player, 30);

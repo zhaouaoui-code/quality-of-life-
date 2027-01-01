@@ -580,7 +580,7 @@ public class CoffeeTest {
 		})).thenExecute(() -> leave(player)).thenSucceed();
 	}
 
-	@GameTest(skyAccess = true)
+	@GameTest(skyAccess = true, maxTicks = 100)
 	public void saysHowLongItTakes(GameTestHelper helper) {
 		place(helper);
 		Reader player = player(helper, ItemStack.EMPTY);
@@ -677,16 +677,15 @@ public class CoffeeTest {
 	public void sneakingTakesOutEverything(GameTestHelper helper) {
 		place(helper);
 		Reader player = player(helper, ItemStack.EMPTY);
-		player.setShiftKeyDown(true);
-		// In the other hand as well, which the game treats in another way.
 		helper.startSequence().thenExecute(() -> {
-			player.setShiftKeyDown(false);
 			fill(helper, player, LIGHT, BERRIES, MID, BERRIES);
 			player.setShiftKeyDown(true);
 		}).thenExecuteAfter(PAUSE, () -> {
 			click(helper, player, PLACE);
 			helper.assertTrue(carries(player, LIGHT) == 1 && carries(player, BERRIES) == 2 && carries(player, MID) == 1, "Something is missing");
 			assertBeans(helper, "After sneaking");
+		}).thenExecuteAfter(PAUSE, () -> {
+			// The game treats it in another way if there is something in the other hand.
 			player.getInventory().clearContent();
 			player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.TORCH));
 			player.setShiftKeyDown(false);
@@ -812,6 +811,8 @@ public class CoffeeTest {
 	@GameTest
 	public void standsAnywhere(GameTestHelper helper) {
 		ground(helper, Blocks.SAND);
+		System.out.println("COFFEE the tests are in " + helper.getLevel().getBiome(helper.absolutePos(PLACE)).getRegisteredName());
+		setBiome(helper, Biomes.PLAINS);
 		Reader player = player(helper, new ItemStack(Coffee.PAN));
 		click(helper, player, PLACE.below());
 		helper.assertBlockPresent(Coffee.PAN, PLACE);

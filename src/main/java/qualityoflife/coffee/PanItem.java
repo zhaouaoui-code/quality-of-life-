@@ -22,7 +22,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.ItemUseAnimation;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.TooltipDisplay;
@@ -42,7 +41,7 @@ public class PanItem extends BlockItem {
 	/** How long one block takes. */
 	public static final int SIFT_TICKS = 40;
 	/** Two shakes a second. */
-	private static final int SHAKE_TICKS = 10;
+	public static final int SHAKE_TICKS = 10;
 	/** As long as anyone holds the button. */
 	private static final int USE_TICKS = 72000;
 	private static final int DESERT_ODDS = 8;
@@ -59,6 +58,11 @@ public class PanItem extends BlockItem {
 		super(block, properties);
 	}
 
+	/** Whether someone is panning for gold at the moment. */
+	public static boolean isSifting(Player player) {
+		return player.isUsingItem() && player.getUseItem().getItem() instanceof PanItem && SIFTING.containsKey(player);
+	}
+
 	/** Whoever sneaks places it. */
 	@Override
 	public InteractionResult useOn(UseOnContext context) {
@@ -71,11 +75,6 @@ public class PanItem extends BlockItem {
 		SIFTING.put(player, new Sifting(context.getClickedPos().immutable(), 0));
 		player.startUsingItem(context.getHand());
 		return InteractionResult.CONSUME;
-	}
-
-	@Override
-	public ItemUseAnimation getUseAnimation(ItemStack stack) {
-		return ItemUseAnimation.BRUSH;
 	}
 
 	@Override

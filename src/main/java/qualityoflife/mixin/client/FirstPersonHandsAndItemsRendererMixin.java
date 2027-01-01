@@ -13,6 +13,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import qualityoflife.client.coffee.PanPose;
 import qualityoflife.client.lightning.BoltPose;
 import qualityoflife.client.lightning.LeapPose;
 import qualityoflife.client.lightning.SmashPose;
@@ -38,6 +39,7 @@ abstract class FirstPersonHandsAndItemsRendererMixin {
 		pose.pushPose();
 		BoltPose.raise(hand, pose);
 		LeapPose.raise(hand, pose);
+		PanPose.raise(hand, pose);
 	}
 
 	@Inject(method = "submitArmWithItem", at = @At("RETURN"))
