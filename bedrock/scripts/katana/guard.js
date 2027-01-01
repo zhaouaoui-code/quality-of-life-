@@ -49,8 +49,8 @@ const MOST_FOOD = 6;
 const HARD = 10, HARD_COUNTS = 3;
 /** Slimes and the like hit whoever they touch again and again. That only counts as often as it would hurt somebody. */
 const SAME_HIT = 10;
-/** So long after a hit its push can still come, in ticks, and a push is at least so fast. */
-const PUSHES = 2, PUSH = 0.12;
+/** So long after a hit its push and its fire can still come, in ticks, and a push is at least so fast. */
+const LATE = 2, PUSH = 0.12;
 /** How far whoever hits it is pushed back, and how high. */
 const BACK = 1, UP = 0.3;
 /** What a hit can leave behind. */
@@ -95,7 +95,7 @@ export function cross(player) {
     if (getsHungry(player) && foodOf(player) <= 0) return say(player, "hungry");
     guards.set(player.id, {
         player, dimension: player.dimension.id, slot: player.selectedSlotIndex, start: system.currentTick,
-        food: 0, stopped: -1, burns: false, isBroken: false, hits: new Map(), poisons: [], push: undefined,
+        food: 0, stopped: -LATE - 1, burns: false, isBroken: false, hits: new Map(), poisons: [], push: undefined,
     });
     setGuarding(player.id, true);
     player.setDynamicProperty(LEFT, REST);
@@ -142,7 +142,8 @@ every(1, () => {
         }
         onlyWalk(player, true);
         showToOthers(player, now - start);
-        if (push && now <= push.tick + PUSHES) hold(guard, push);
+        if (push && now <= push.tick + LATE) hold(guard, push);
+        if (now <= guard.stopped + LATE) cool(guard);
     }
     for (const [id, { player, until }] of resting) {
         if (!player.isValid) resting.delete(id);
@@ -197,7 +198,7 @@ world.beforeEvents.entityHurt.subscribe((event) => {
 
 /** @param {Guard} guard @param {import("@minecraft/server").EntityDamageSource} source */
 function stops(guard, source) {
-    if (source.cause === Cause.fireTick) return guard.stopped === system.currentTick && !guard.burns;
+    if (source.cause === Cause.fireTick) return system.currentTick <= guard.stopped + LATE && !guard.burns;
     return !guard.isBroken && meetsShield(guard.player, source);
 }
 
@@ -207,7 +208,7 @@ function meet(guard, source, damage) {
     const isNew = last === undefined || now - last >= SAME_HIT;
     if (isNew) guard.hits.set(attacker, now);
     if (guard.stopped !== now) {
-        guard.burns = player.hasComponent("minecraft:onfire");
+        if (now > guard.stopped + LATE) guard.burns = player.hasComponent("minecraft:onfire");
         guard.push = { tick: now, speed: player.getVelocity(), way };
     }
     guard.stopped = now;
@@ -219,7 +220,7 @@ function meet(guard, source, damage) {
     const from = isNew && !source.damagingProjectile ? source.damagingEntity : undefined;
     system.run(() => {
         if (!player.isValid) return;
-        if (!guard.burns && player.hasComponent("minecraft:onfire")) player.extinguishFire();
+        cool(guard);
         for (const poison of poisons) heal(player, poison);
         if (from?.isValid) remember(player, from);
         if (from?.isValid && way) pushBack(from, way);
@@ -229,6 +230,14 @@ function meet(guard, source, damage) {
     });
 }
 
+/** Puts out the fire that came with a hit, such as that of a blaze. @param {Guard} guard */
+function cool({ burns, player }) {
+    if (!burns && player.hasComponent("minecraft:onfire")) player.extinguishFire();
+}
+
+/** The game tells the name of an effect, such as MiningFatigue, and asks for mining_fatigue. @param {string} name */
+const idOf = (name) => name.replace(/(?<=[a-z]) ?(?=[A-Z])/g, "_").toLowerCase();
+
 /** What the game adds right after a hit that was stopped came with it. */
 world.beforeEvents.effectAdd.subscribe((event) => {
     const guard = guards.get(event.entity.id), { effectType: type } = event, tick = system.currentTick;
@@ -237,8 +246,8 @@ world.beforeEvents.effectAdd.subscribe((event) => {
         event.cancel = true;
         return;
     }
-    const before = guard.player.getEffect(type);
-    guard.poisons = [...guard.poisons.filter((poison) => poison.tick === tick), { type, tick, before: before && { duration: before.duration, amplifier: before.amplifier } }];
+    const id = idOf(type), before = guard.player.getEffect(id);
+    guard.poisons = [...guard.poisons.filter((poison) => poison.tick === tick), { type: id, tick, before: before && { duration: before.duration, amplifier: before.amplifier } }];
 });
 
 /** Takes an effect away that came with a hit. @param {Player} player @param {Poison} poison */
