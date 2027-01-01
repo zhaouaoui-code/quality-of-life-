@@ -400,6 +400,8 @@ public class CafeTest {
 		level.getChunk(chunk.x(), chunk.z()).setStartForStructure(cafe(level).value(), new StructureStart(cafe(level).value(), chunk, 0, new PiecesContainer(List.of(cafe))));
 		level.getChunk(chunk.x(), chunk.z()).addReferenceForStructure(cafe(level).value(), chunk.pack());
 		ChunkPos.rangeClosed(chunk, 1).forEach(each -> level.setChunkForced(each.x(), each.z(), true));
+		// Mobs only move where the land around is there too, and nobody waits for it.
+		ChunkPos.rangeClosed(chunk, 3).forEach(each -> level.getChunk(each.x(), each.z()));
 		return cafe;
 	}
 
