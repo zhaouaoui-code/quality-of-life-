@@ -19,6 +19,8 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
 import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import net.minecraft.resources.ResourceKey;
@@ -40,6 +42,7 @@ import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.animal.wolf.Wolf;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragonPart;
@@ -62,8 +65,10 @@ import net.minecraft.world.level.block.FenceBlock;
 import net.minecraft.world.level.block.IronBarsBlock;
 import net.minecraft.world.level.block.SnowLayerBlock;
 import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.WallBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.block.state.properties.WallSide;
 import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
@@ -148,7 +153,7 @@ public class DashTest {
 		}
 
 		private void say(DashMessage.Kind kind) {
-			Dash.hear(this.player, new DashMessage(kind, this.player.getYRot()));
+			Dash.hear(this.player, new DashMessage(kind, 0, this.player.getYRot()));
 		}
 
 		/** All of it before anything else happens. Returns how far they got. */
@@ -360,6 +365,58 @@ public class DashTest {
 
 		box(helper, 0, 1, 0, LENGTH - 1, 6, WIDTH - 1, air);
 		measured("dashing ends like this: " + ends);
+		leave(player);
+		helper.assertTrue(wrong.isEmpty(), "Wrong: " + wrong);
+		helper.succeed();
+	}
+
+	/** A jump doesn't help them over a fence. They climb what they could climb from the ground, and not more. */
+	@GameTest(structure = LONG_ROOM)
+	public void outOfAJump(GameTestHelper helper) {
+		BlockState stone = Blocks.STONE.defaultBlockState();
+		BlockState wall = Blocks.COBBLESTONE_WALL.defaultBlockState().setValue(WallBlock.NORTH, WallSide.LOW).setValue(WallBlock.SOUTH, WallSide.LOW);
+		double stopped = 6.0 - 0.3 - X;
+		List<Obstacle> obstacles = List.of(
+				new Obstacle("nothing", DashWay.LENGTH, 0.0, all -> {
+				}),
+				new Obstacle("a fence", stopped + 0.375, 0.0, all -> box(all, 6, 1, 0, 6, 1, 10, fence())),
+				new Obstacle("a cobblestone wall", stopped + 0.25, 0.0, all -> box(all, 6, 1, 0, 6, 1, 10, wall)),
+				new Obstacle("two blocks", stopped, 0.0, all -> box(all, 6, 1, 0, 6, 2, 10, stone)),
+				new Obstacle("one block", DashWay.LENGTH, 1.0, all -> box(all, 6, 1, 0, 29, 1, 10, stone)),
+				new Obstacle("stairs up", DashWay.LENGTH, 4.0, all -> {
+					for (int i = 0; i < 4; i++) {
+						box(all, 5 + i, 1 + i, 0, 29, 1 + i, 10, stone);
+						box(all, 5 + i, 1 + i, 0, 5 + i, 1 + i, 10, stairs(Direction.EAST));
+					}
+				}));
+		Fighter player = dasher(helper);
+		Client client = new Client(player);
+		Map<String, String> ends = new TreeMap<>();
+		List<String> wrong = new ArrayList<>();
+
+		for (Obstacle obstacle : obstacles) {
+			box(helper, 0, 1, 0, LENGTH - 1, 6, WIDTH - 1, Blocks.AIR.defaultBlockState());
+			floor(helper);
+			obstacle.builder.accept(helper);
+
+			// As high as they are in each tick of a jump.
+			for (double height : new double[] {0.42, 0.75, 1.0, 1.17, 1.25}) {
+				rest(helper, player);
+				player.snapTo(helper.absoluteVec(new Vec3(X, 1.0 + height, Z)), -90.0F, 0.0F);
+				player.setOnGround(false);
+				Vec3 way = client.dashNow(helper);
+				// Nobody climbs anything if they are above it already.
+				double end = obstacle.height == 0.0 ? height : Math.max(height > 1.0 && obstacle.name.equals("one block") ? height : 0.0, obstacle.height);
+				ends.merge(obstacle.name, "%.2f far and %.2f high".formatted(way.horizontalDistance(), height + way.y), (first, second) -> first.equals(second) ? first : first + ", " + second);
+
+				if (way.horizontalDistance() < obstacle.least || way.horizontalDistance() > obstacle.most || Math.abs(height + way.y - end) > 0.02 || !player.level().noCollision(player)) {
+					wrong.add(obstacle.name + " from " + height + " above the ground: " + way);
+				}
+			}
+		}
+
+		box(helper, 0, 1, 0, LENGTH - 1, 6, WIDTH - 1, Blocks.AIR.defaultBlockState());
+		measured("out of a jump dashing ends like this: " + ends);
 		leave(player);
 		helper.assertTrue(wrong.isEmpty(), "Wrong: " + wrong);
 		helper.succeed();
@@ -588,7 +645,17 @@ public class DashTest {
 		}
 
 		spared.add(helper.spawn(EntityTypes.ARMOR_STAND, new Vec3(7.5, 1.0, Z)));
+
+		// Monsters, but they only attack those who have done something to them.
+		for (EntityType<? extends Mob> type : List.of(EntityTypes.ZOMBIFIED_PIGLIN, EntityTypes.PIGLIN, EntityTypes.ENDERMAN)) {
+			spared.add(target(helper, type, 8.0, Z));
+		}
+
+		List<Entity> seen = Dash.findPassed(player, player.position(), player.position().add(DashWay.LENGTH, 0.0, 0.0));
+		helper.assertTrue(seen.equals(List.of(protectedHusk)), "Their client shows a cut at " + seen);
+		player.messages(Packet.class);
 		new Client(player).dashNow(helper);
+		helper.assertTrue(cutsShownTo(player) == 0, "The server shows them a cut");
 
 		for (LivingEntity entity : spared) {
 			helper.assertTrue(lost(entity) == 0.0F && !bleeds(entity) && entity.getLastHurtByMob() == null && !(entity instanceof Mob mob && mob.getTarget() != null), entity + " lost " + lost(entity));
@@ -597,6 +664,11 @@ public class DashTest {
 		helper.assertTrue(wear(player, InteractionHand.MAIN_HAND) == Dash.WEAR, "They wore out the katanas");
 		leave(player, creative, peaceful);
 		helper.succeed();
+	}
+
+	/** Since the last time, and only those that the server showed them. */
+	private static int cutsShownTo(Fighter player) {
+		return (int) player.messages(ClientboundLevelParticlesPacket.class).stream().filter(packet -> packet.particle() == Dash.CROSS).count();
 	}
 
 	@GameTest(structure = LONG_ROOM, maxTicks = 60)
@@ -609,13 +681,39 @@ public class DashTest {
 		Mob horse = target(helper, EntityTypes.ZOMBIE_HORSE, 7.0, Z);
 		Mob rider = husk(helper, 7.0, Z);
 		rider.startRiding(horse, true, false);
+		Vec3 end = player.position().add(DashWay.LENGTH, 0.0, 0.0);
+		helper.assertTrue(Set.copyOf(Dash.findPassed(player, player.position(), end)).equals(Set.of(rider)), "Their client shows the wrong cuts at once");
+		player.messages(Packet.class);
 		new Client(player).dashNow(helper);
+		helper.assertTrue(cutsShownTo(player) == 2, "The server doesn't show them what their client didn't know");
 		helper.assertTrue(lost(other) == Dash.DAMAGE && bleeds(other) && other.getLastHurtByMob() == player, "Another player lost " + lost(other));
 		helper.assertTrue(lost(angry) == Dash.DAMAGE && bleeds(angry), "Somebody who attacks lost " + lost(angry));
 		helper.assertTrue(lost(rider) == Dash.DAMAGE && bleeds(rider), "A rider lost " + lost(rider));
 		helper.assertTrue(player.getLastHurtMob() != null, "Wolves don't help");
 		measured("the horse below a husk lost " + lost(horse));
-		leave(player, other);
+		List.of(angry, horse, rider).forEach(Entity::discard);
+		leave(other);
+		rest(helper, player);
+		Mob zombified = target(helper, EntityTypes.ZOMBIFIED_PIGLIN, 4.5, Z);
+		zombified.setTarget(player);
+		Mob piglin = target(helper, EntityTypes.PIGLIN, 6.0, Z);
+		piglin.getBrain().setMemory(MemoryModuleType.ATTACK_TARGET, player);
+		Mob enderman = target(helper, EntityTypes.ENDERMAN, 7.5, Z);
+		enderman.setTarget(player);
+
+		for (Mob mob : List.of(zombified, piglin, enderman)) {
+			mob.setAggressive(true);
+		}
+
+		helper.assertTrue(Dash.findPassed(player, player.position(), end).equals(List.of(zombified, piglin, enderman)), "Their client doesn't see who is angry");
+		new Client(player).dashNow(helper);
+
+		for (Mob mob : List.of(zombified, piglin, enderman)) {
+			helper.assertTrue(lost(mob) == Dash.DAMAGE && bleeds(mob), mob + " is angry and lost " + lost(mob));
+		}
+
+		helper.assertTrue(cutsShownTo(player) == 0, "They see a cut twice");
+		leave(player);
 		helper.succeed();
 	}
 
@@ -845,21 +943,42 @@ public class DashTest {
 		}).thenSucceed();
 	}
 
-	/** It is still the player who killed them. */
-	@GameTest(structure = LONG_ROOM, maxTicks = 80)
+	/** It is still the player who killed them, and Looting counts on whichever katana it is, as long as they hold both. */
+	@GameTest(structure = LONG_ROOM, maxTicks = 120)
 	public void bleedingToDeath(GameTestHelper helper) {
 		floor(helper);
-		Fighter player = fighter(helper, X, Z, enchanted(helper, dashKatana(), Enchantments.LOOTING, 200), dashKatana());
-		Mob husk = husk(helper, 5.0, Z);
-		husk.setHealth(Dash.DAMAGE + 1.0F);
-		new Client(player).dashNow(helper);
-		helper.assertTrue(husk.isAlive(), "It died too soon");
-		helper.startSequence().thenIdle(12).thenExecute(() -> {
-			int drops = helper.getEntities(EntityTypes.ITEM).stream().mapToInt(item -> item.getItem().getCount()).sum();
-			int experience = player.totalExperience + helper.getEntities(EntityTypes.EXPERIENCE_ORB).size();
-			helper.assertTrue(husk.isDeadOrDying() && husk.getKillCredit() == player && experience > 0 && drops > 10, "It has " + husk.getHealth() + " health, " + drops + " drops and " + experience + " experience");
-			leave(player);
-		}).thenSucceed();
+		var sequence = helper.startSequence();
+
+		for (String looting : List.of("main hand", "off hand", "hand that puts it away")) {
+			Fighter[] player = {null};
+			Mob[] husk = {null};
+			ItemStack lucky = enchanted(helper, dashKatana(), Enchantments.LOOTING, 200);
+			ItemStack before = lucky.copy();
+			boolean isMain = looting.equals("main hand");
+			sequence.thenExecute(() -> {
+				player[0] = fighter(helper, X, Z, isMain ? lucky : dashKatana(), isMain ? dashKatana() : lucky);
+				husk[0] = husk(helper, 5.0, Z);
+				husk[0].setHealth(Dash.DAMAGE + 1.0F);
+				new Client(player[0]).dashNow(helper);
+				helper.assertTrue(husk[0].isAlive(), "It died too soon");
+
+				if (looting.endsWith("away")) {
+					player[0].setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+				}
+			}).thenIdle(12).thenExecute(() -> {
+				int drops = helper.getEntities(EntityTypes.ITEM).stream().mapToInt(item -> item.getItem().getCount()).sum();
+				int experience = player[0].totalExperience + helper.getEntities(EntityTypes.EXPERIENCE_ORB).size();
+				measured("with Looting 200 in the " + looting + " a husk that bleeds to death drops " + drops + " things");
+				helper.assertTrue(husk[0].isDeadOrDying() && husk[0].getKillCredit() == player[0] && experience > 0 && drops > 10 != looting.endsWith("away"), "It has " + husk[0].getHealth() + " health, " + drops + " drops and " + experience + " experience");
+				before.setDamageValue(lucky.getDamageValue());
+				helper.assertTrue(ItemStack.matches(lucky, before) && (looting.endsWith("away") || player[0].getItemInHand(isMain ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND) == lucky), "They hold something else now");
+				helper.killAllEntitiesOfClass(ItemEntity.class);
+				helper.killAllEntitiesOfClass(ExperienceOrb.class);
+				leave(player[0]);
+			});
+		}
+
+		sequence.thenSucceed();
 	}
 
 	/** Players: yellow hearts go first, milk ends it, and so does a totem. */
@@ -894,6 +1013,44 @@ public class DashTest {
 
 	// What can happen to them on the way
 
+	/** If somebody takes them somewhere else in the middle of it, it is over, and nobody in between is cut. */
+	@GameTest(structure = LONG_ROOM)
+	public void takenAway(GameTestHelper helper) {
+		floor(helper);
+
+		for (boolean arrives : new boolean[] {false, true}) {
+			// Back to where they came from, and further ahead, but not further than a dash can be.
+			for (double to : new double[] {X - 1.0, X + 6.5}) {
+				Fighter player = dasher(helper);
+				Client client = new Client(player);
+				helper.assertTrue(client.press(), "They don't dash");
+
+				for (int i = 0; i < 5; i++) {
+					client.tick();
+				}
+
+				Dash.tick(player);
+				double x = helper.relativeVec(player.position()).x;
+				helper.assertTrue(x > X + 4.0 && x < X + 4.5 && Dash.isOn(player), "They are at " + x);
+				Mob husk = husk(helper, 0.5 * (x + to), Z);
+				player.snapTo(helper.absoluteVec(new Vec3(to, 1.0, Z)), -90.0F, 0.0F);
+
+				if (arrives) {
+					Dash.hear(player, new DashMessage(DashMessage.Kind.ARRIVES));
+				} else {
+					Dash.tick(player);
+				}
+
+				helper.assertTrue(lost(husk) == 0.0F && !bleeds(husk), "On the way to " + to + " a husk lost " + lost(husk));
+				helper.assertTrue(!Dash.isOn(player) && player.getAttachedOrElse(Dash.RESTS, 0) >= Dash.REST - 1, "It goes on at " + to);
+				husk.discard();
+				leave(player);
+			}
+		}
+
+		helper.succeed();
+	}
+
 	/** Every kind of damage, from the moment when the blades cross until two ticks after the dash, and not any longer. */
 	@GameTest(structure = LONG_ROOM, maxTicks = 60)
 	public void nothingHurts(GameTestHelper helper) {
@@ -912,7 +1069,6 @@ public class DashTest {
 
 			ticks[0]++;
 			client.tick();
-			player.snapTo(helper.absoluteVec(new Vec3(X, 1.0, Z)), -90.0F, 0.0F);
 			boolean isSafe = player.isInvulnerableTo(level, GuardTest.arrow(helper, player, 1.5));
 
 			if (isSafe) {

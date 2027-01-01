@@ -1,6 +1,7 @@
 package qualityoflife.katana;
 
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
@@ -12,6 +13,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
@@ -65,13 +67,21 @@ public final class Bleeding extends MobEffect {
 	/** It is no blow: whatever hits them next hurts them as much as it would have without this. */
 	@Override
 	public boolean applyEffectTick(ServerLevel level, LivingEntity victim, int amplifier) {
-		UUID by = victim.getAttached(CUT_BY);
-		DamageSource source = level.damageSources().source(DAMAGE_TYPE, null, by == null ? null : level.getPlayerByUUID(by));
+		UUID id = victim.getAttached(CUT_BY);
+		Player by = id == null ? null : level.getPlayerByUUID(id);
+		DamageSource source = level.damageSources().source(DAMAGE_TYPE, null, by);
 		LastHitAccessor hits = (LastHitAccessor) victim;
 		int cooldown = victim.damageCooldownTime;
 		float lastHurt = hits.qualityOfLife$getLastHurt();
 		victim.damageCooldownTime = 0;
-		victim.hurtServer(level, source, DAMAGE * (amplifier + 1));
+		BooleanSupplier hurt = () -> victim.hurtServer(level, source, DAMAGE * (amplifier + 1));
+
+		if (by instanceof ServerPlayer player) {
+			Dash.withBetterLooting(player, hurt);
+		} else {
+			hurt.getAsBoolean();
+		}
+
 		victim.damageCooldownTime = cooldown;
 		hits.qualityOfLife$setLastHurt(lastHurt);
 		level.sendParticles(DROP, victim.getX(), victim.getY(0.6), victim.getZ(), DROPS, 0.35 * victim.getBbWidth(), 0.1 * victim.getBbHeight(), 0.35 * victim.getBbWidth(), 0.0);

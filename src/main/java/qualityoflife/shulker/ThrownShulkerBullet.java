@@ -14,10 +14,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.NeutralMob;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragonPart;
-import net.minecraft.world.entity.monster.Enemy;
-import net.minecraft.world.entity.monster.piglin.AbstractPiglin;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
@@ -116,7 +113,7 @@ public class ThrownShulkerBullet extends Projectile {
 		}
 
 		return entity instanceof EnderDragonPart || entity instanceof Mob mob && mob.getTarget() == thrower
-				|| entity instanceof Enemy && !(entity instanceof NeutralMob) && !(entity instanceof AbstractPiglin);
+				|| Foes.isMonster(entity);
 	}
 
 	/** Whom it follows. Only the server knows. */

@@ -51,14 +51,18 @@ public final class Foes {
 		}
 
 		boolean attacks = attacker != null && mob.getTarget() == attacker;
-		boolean monster = mob instanceof Enemy && !(mob instanceof NeutralMob) && !(mob instanceof AbstractPiglin);
 		boolean isPrey = mob.getType() == prey && !(mob instanceof AbstractVillager);
 
-		if (!attacks && (isSomeones(mob) || !monster && !isPrey)) {
+		if (!attacks && (isSomeones(mob) || !isMonster(mob) && !isPrey)) {
 			return false;
 		}
 
 		return attacker == null || !attacker.isAlliedTo(mob) && !attacker.isPassengerOfSameVehicle(mob);
+	}
+
+	/** Whoever attacks everybody, and not only those who have hurt or annoyed them, like endermen and piglins. */
+	public static boolean isMonster(Entity entity) {
+		return entity instanceof Enemy && !(entity instanceof NeutralMob) && !(entity instanceof AbstractPiglin);
 	}
 
 	private static boolean isSomeones(Mob mob) {

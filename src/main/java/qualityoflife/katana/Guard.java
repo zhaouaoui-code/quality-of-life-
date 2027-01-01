@@ -10,6 +10,7 @@ import com.mojang.serialization.Codec;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+import net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -131,6 +132,12 @@ public final class Guard {
 		PayloadTypeRegistry.serverboundPlay().register(GuardRequest.TYPE, GuardRequest.STREAM_CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(GuardOver.TYPE, GuardOver.STREAM_CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(GuardRequest.TYPE, (request, context) -> start(context.player()));
+		// Their client has a new player there, who doesn't show it.
+		ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register((player, from, to) -> {
+			if (player.hasAttached(RESTS)) {
+				showRest(player, player.getAttachedOrThrow(RESTS));
+			}
+		});
 		// They can't begin to dig, but a client could say that it finished what it began before.
 		PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, entity) -> !isOn(player) && !Dash.isOn(player));
 	}

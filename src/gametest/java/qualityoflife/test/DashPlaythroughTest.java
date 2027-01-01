@@ -52,6 +52,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
@@ -59,8 +60,11 @@ import net.minecraft.world.level.block.FenceBlock;
 import net.minecraft.world.level.block.IronBarsBlock;
 import net.minecraft.world.level.block.PressurePlateBlock;
 import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.WallBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.block.state.properties.WallSide;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -111,15 +115,20 @@ public class DashPlaythroughTest extends Playthrough {
 			step("the key", this::pressKey);
 			step("the chat", this::openChat);
 			step("the way", this::findWay);
+			step("out of a jump", this::jumpAtFences);
 			step("the border", this::meetBorder);
 			step("how far", this::measureJumps);
 			step("a slow connection", this::playFarAway);
+			step("too early", this::tapTooEarly);
+			step("taken away", this::takeAway);
+			step("another dimension", this::travel);
 			step("own eyes", this::look);
 			step("from the side", () -> watch("dash-from-the-side", 48, at(-5.6, 1.3, 2.9), at(0.5, 1.0, 2.9)));
 			step("from the front", () -> watch("dash-from-the-front", 42, at(4.8, 1.9, 8.9), at(0.4, 0.8, 3.1)));
 			step("enchantments", this::rushWithEnchantments);
 			step("attacked", this::rushThroughAttack);
 			step("the gap", this::jumpOverGap);
+			step("other players", this::meetPlayers);
 			step("others", this::watchOthers);
 			step("a click right after it", this::clickAfterwards);
 			step("the items", this::showItems);
@@ -553,6 +562,42 @@ public class DashPlaythroughTest extends Playthrough {
 		check(wrong.isEmpty(), "Wrong: " + wrong);
 	}
 
+	/** A jump doesn't carry them over fences and walls, no matter when they press the key. */
+	private void jumpAtFences() {
+		Map<String, BlockState> obstacles = new TreeMap<>(Map.of(
+				"a fence", Blocks.OAK_FENCE.defaultBlockState().setValue(FenceBlock.EAST, true).setValue(FenceBlock.WEST, true),
+				"a cobblestone wall", Blocks.COBBLESTONE_WALL.defaultBlockState().setValue(WallBlock.EAST, WallSide.LOW).setValue(WallBlock.WEST, WallSide.LOW),
+				"one block", Blocks.STONE_BRICKS.defaultBlockState()));
+		Map<String, String> ends = new TreeMap<>();
+		List<String> wrong = new ArrayList<>();
+		obstacles.forEach((name, state) -> {
+			for (int ticks : new int[] {1, 3, 5, 7}) {
+				clear();
+				server(level -> box(level, -12, 0, 3, 12, 0, 3, state));
+				ready();
+				int corrections = SlowConnection.CORRECTIONS.get();
+				context.getInput().holdKeyFor(options -> options.keyJump, 1);
+				context.waitTicks(ticks - 1);
+				double height = place().y - FLOOR;
+				tap();
+				context.waitTicks(UNTIL_THEY_STAND + 5);
+				Vec3 end = place();
+				ends.merge(name, String.format(Locale.ROOT, "%.2f from %.2f", end.z, height), (first, second) -> first + ", " + second);
+
+				if (name.equals("one block") ? end.z < 5.9 : end.z < 2.9 || end.z > 3.1) {
+					wrong.add(name + " from " + height + ": " + end);
+				}
+
+				if (end.y != FLOOR || SlowConnection.CORRECTIONS.get() != corrections) {
+					wrong.add(name + " from " + height + ": they stand at " + end + ", and were corrected " + (SlowConnection.CORRECTIONS.get() - corrections) + " times");
+				}
+			}
+		});
+		measured("with something at 3.0, a dash out of a jump ends at (from how high): %s", ends);
+		clear();
+		check(wrong.isEmpty(), "Wrong: " + wrong);
+	}
+
 	private void meetBorder() {
 		clear();
 		command("worldborder center 0.5 0.5");
@@ -644,6 +689,8 @@ public class DashPlaythroughTest extends Playthrough {
 		}
 
 		double wading = place().z - before;
+		// The server hears about the end of it a little later.
+		context.waitTicks(3);
 		measured("a jump out of a sprint is %.1f blocks long, with a dash in it %.1f, and in water a dash is %.1f", without + 0.1, with + 0.1, wading);
 		check(with - without > 5.5 && lost == 0.0F && wading > 3.0 && wading < 4.2 && SlowConnection.CORRECTIONS.get() == corrections, "They jump " + without + " and " + with + ", and wade " + wading);
 	}
@@ -659,6 +706,7 @@ public class DashPlaythroughTest extends Playthrough {
 			SlowConnection.setDelay(delay);
 			context.waitTicks(2 * delay + 5);
 			SlowConnection.CORRECTIONS.set(0);
+			int cuts = CutsSeen.count;
 			Vec3 before = place();
 			tap();
 			check(isOn(), "They wait for the server");
@@ -668,7 +716,9 @@ public class DashPlaythroughTest extends Playthrough {
 			List<Float> lost = onServer(level -> husks(level).stream().sorted(Comparator.comparingDouble(Entity::getZ)).map(husk -> husk.getMaxHealth() - husk.getHealth()).toList());
 			double onServer = onServer(level -> player().position()).distanceTo(place());
 			measured("with %d ms to the server they get %.2f blocks far at once, and are corrected %d times. The husks lost %s", delay * 50, way, SlowConnection.CORRECTIONS.get(), lost);
-			check(way > DashWay.LENGTH - 0.05 && way < DashWay.LENGTH + 0.4 && SlowConnection.CORRECTIONS.get() == 0 && onServer < 0.01 && lost.size() == 4 && lost.stream().allMatch(health -> health >= Dash.DAMAGE), "It doesn't work from far away");
+			check(way > DashWay.LENGTH - 0.05 && way < DashWay.LENGTH + 0.4 && SlowConnection.CORRECTIONS.get() == 0 && onServer < 0.01, "It doesn't work from far away");
+			checkCutOnce(lost);
+			check(CutsSeen.count - cuts == 4, "They see " + (CutsSeen.count - cuts) + " cuts");
 
 			SlowConnection.setDelay(0);
 			ready();
@@ -686,6 +736,127 @@ public class DashPlaythroughTest extends Playthrough {
 			SlowConnection.setDelay(0);
 			context.waitTicks(3);
 		}
+	}
+
+	/** All four of a row, by the blades, and by nothing else than the blood that they lost since then. */
+	private static void checkCutOnce(List<Float> lost) {
+		check(lost.size() == 4 && lost.stream().allMatch(health -> health >= Dash.DAMAGE && health <= Dash.DAMAGE + 4.0F * Bleeding.DAMAGE), "They don't cut everybody once: " + lost);
+	}
+
+	/**
+	 * Again and again while the katanas get ready. The server answers the taps that came too early when the dash has begun already, and
+	 * that doesn't stop it.
+	 */
+	private void tapTooEarly() {
+		try {
+			for (int delay = 0; delay < 4; delay++) {
+				clear();
+				ready();
+				server(level -> player().setAttached(Dash.RESTS, 30));
+				context.waitTicks(3);
+				SlowConnection.setDelay(delay);
+				context.waitTicks(10);
+				SlowConnection.CORRECTIONS.set(0);
+				ActionBar.text = "";
+				Vec3 before = place();
+				int taps = 0;
+
+				while (!isOn() && taps++ < 60) {
+					tap();
+				}
+
+				String text = ActionBar.text;
+				context.waitTicks(DashWay.TICKS);
+				double way = place().subtract(before).horizontalDistance();
+				context.waitTicks(2 * delay + 5);
+				double onServer = onServer(level -> player().position()).distanceTo(place());
+				int food = onServer(level -> player().getFoodData().getFoodLevel());
+				measured("with %d ms to the server, tap number %d is the first one that isn't too early. It gets them %.2f blocks far, and the server corrects them %d times", delay * 50, taps, way, SlowConnection.CORRECTIONS.get());
+				check(taps > 5 && way > DashWay.LENGTH - 0.05 && SlowConnection.CORRECTIONS.get() == 0 && onServer < 0.01 && food == 19, "They get " + way + " blocks far, for the server they are " + onServer + " blocks away, and they have " + food + " food");
+				check(text.startsWith("Ready again in "), "Too early it says " + text);
+				SlowConnection.setDelay(0);
+			}
+		} finally {
+			SlowConnection.setDelay(0);
+			context.waitTicks(3);
+		}
+	}
+
+	/** A command or an ender pearl takes them to the other side of some husks. None of them was on the way of the dash. */
+	private void takeAway() {
+		clear();
+		stand(at(0.5, 0.0, -1.0), at(0.5, 1.62, -30.0), dashKatana(), dashKatana());
+		List<Mob> row = onServer(level -> List.of(standingHusk(level, 0.5, 0.6), standingHusk(level, 0.5, 1.8)));
+		server(level -> row.forEach(husk -> husk.setNoAi(true)));
+		tap();
+		context.waitTicks(4);
+		server(level -> {
+			ServerPlayer player = player();
+			check(Dash.isOn(player) && player.getZ() < -2.0, "They don't dash, and are at " + player.position());
+			player.teleportTo(0.5, FLOOR, 3.5);
+		});
+		context.waitTicks(DashWay.TICKS);
+		Vec3 end = place();
+		List<Float> lost = onServer(level -> row.stream().map(husk -> husk.getMaxHealth() - husk.getHealth()).toList());
+		measured("taken away in the middle of a dash, from -1.0 to 3.5, they end at %.1f, and the husks in between lost %s", end.z, lost);
+		check(lost.equals(List.of(0.0F, 0.0F)) && !isOn() && onServer(level -> player().position()).distanceTo(end) < 0.01, "The husks lost " + lost);
+	}
+
+	private List<Boolean> seenRests() {
+		return context.computeOnClient(client -> List.of(client.player.getCooldowns().isOnCooldown(dashKatana()), client.player.getCooldowns().isOnCooldown(slashKatana())));
+	}
+
+	/** The client makes a new player there, and still shows how long the katanas have to rest. And it never counts faster than the server. */
+	private void travel() {
+		clear();
+		ready();
+		server(level -> player().getInventory().setItem(1, slashKatana()));
+
+		for (ResourceKey<Level> dimension : List.of(Level.NETHER, Level.OVERWORLD)) {
+			server(level -> {
+				player().setAttached(Dash.RESTS, Dash.REST);
+				player().setAttached(Guard.RESTS, Guard.REST);
+			});
+			context.waitTicks(3);
+			check(seenRests().equals(List.of(true, true)), "They don't see that the katanas rest");
+			command("execute in " + dimension.identifier() + " run tp @p 0.5 " + (dimension == Level.NETHER ? 129 : FLOOR) + " -1.0");
+			context.waitTicks(20);
+			world.getConnection().waitForChunksRender();
+			clearToasts();
+			check(seenRests().equals(List.of(true, true)), "In " + dimension.identifier() + " they see " + seenRests());
+			ActionBar.text = "";
+			Vec3 before = place();
+			tap();
+			check(!isOn(), "In " + dimension.identifier() + " they dash before they have rested");
+			context.waitTicks(4);
+			check(place().distanceTo(before) < 0.01 && ActionBar.text.startsWith("Ready again in "), "In " + dimension.identifier() + " it says " + ActionBar.text);
+
+			if (dimension == Level.NETHER) {
+				photographWithHud("dash-rests-in-the-nether");
+			}
+		}
+
+		// As if the server was slow, and the client had counted to the end already.
+		ready();
+		server(level -> player().setAttached(Dash.RESTS, 60));
+		context.waitTicks(3);
+		context.runOnClient(client -> client.player.getCooldowns().removeCooldown(client.player.getCooldowns().getCooldownGroup(dashKatana())));
+		Vec3 before = place();
+		tap();
+		check(!isOn(), "They don't wait for the server");
+		context.waitTicks(4);
+		check(seenRests().equals(List.of(true, false)) && place().distanceTo(before) < 0.01, "They see " + seenRests());
+		// And if the client was slow, it is ready as soon as the server is.
+		context.runOnClient(client -> client.player.getCooldowns().addCooldown(dashKatana(), 1000));
+		int ticks = 0;
+
+		while (seenRests().getFirst() && ticks++ < 100) {
+			context.waitTick();
+		}
+
+		tap();
+		check(ticks > 30 && ticks < 60 && isOn(), "After " + ticks + " ticks they can't dash");
+		context.waitTicks(UNTIL_THEY_STAND);
 	}
 
 	// Films
@@ -887,26 +1058,69 @@ public class DashPlaythroughTest extends Playthrough {
 		}
 	}
 
+	/** Another player with a Dash Katana in each hand, whom nobody plays. */
+	private static ServerPlayer samurai(ServerLevel level, Vec3 pos, float yaw) {
+		CommonListenerCookie cookie = CommonListenerCookie.createInitial(new GameProfile(new UUID(0x4000L, 3L), "Samurai"), false);
+		ServerPlayer player = new ServerPlayer(level.getServer(), level, cookie.gameProfile(), cookie.clientInformation());
+		Connection connection = new Connection(PacketFlow.SERVERBOUND);
+		new EmbeddedChannel(connection);
+		level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
+		player.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
+		player.setGameMode(GameType.SURVIVAL);
+		player.snapTo(pos.x, pos.y, pos.z, yaw, 0.0F);
+		player.setYHeadRot(yaw);
+		player.setYBodyRot(yaw);
+		player.setOnGround(true);
+		player.setItemInHand(InteractionHand.MAIN_HAND, dashKatana());
+		player.setItemInHand(InteractionHand.OFF_HAND, dashKatana());
+		return player;
+	}
+
+	/** Right through another player. They are only cut if players can hurt each other, and only then the player sees and hears it. */
+	private void meetPlayers() {
+		try {
+			for (boolean fights : new boolean[] {true, false}) {
+				clear();
+				server(level -> level.getGameRules().set(GameRules.PVP, fights, level.getServer()));
+				ServerPlayer samurai = onServer(level -> samurai(level, at(0.5, 0.0, 2.2), 180.0F));
+				ready();
+				context.getInput().pressKey(InputConstants.KEY_F1);
+				zoom(48);
+				context.runOnClient(client -> SideCamera.put(client, at(-5.2, 1.3, 2.6), at(0.5, 1.0, 2.6)));
+				context.waitTicks(2);
+				this.frames = 0;
+				int crosses = CutsSeen.count;
+
+				for (int tick = 0; tick < 24; tick++) {
+					if (tick == 2) {
+						context.getInput().holdKey(InputConstants.KEY_T);
+					} else if (tick == 3) {
+						context.getInput().releaseKey(InputConstants.KEY_T);
+					}
+
+					server(level -> samurai.doTick());
+					filmOne(fights ? "dash-through-another-player" : "dash-through-a-friend", this.frames++);
+					context.waitTick();
+				}
+
+				context.runOnClient(SideCamera::remove);
+				context.getInput().pressKey(InputConstants.KEY_F1);
+				float lost = onServer(level -> samurai.getMaxHealth() - samurai.getHealth());
+				int seen = CutsSeen.count - crosses;
+				measured("if players %s hurt each other, somebody on the way loses %.0f health, and the player sees %d cuts", fights ? "can" : "can't", lost, seen);
+				server(level -> level.getServer().getPlayerList().remove(samurai));
+				check(fights ? lost >= Dash.DAMAGE && seen == 1 : lost == 0.0F && seen == 0, "They lost " + lost + ", and the player sees " + seen + " cuts");
+			}
+		} finally {
+			server(level -> level.getGameRules().set(GameRules.PVP, true, level.getServer()));
+		}
+	}
+
 	/** Somebody else, and whoever looks at them gets to know where they are only every now and then. */
 	private void watchOthers() {
 		clear();
 		List<Mob> row = onServer(DashPlaythroughTest::row);
-		ServerPlayer samurai = onServer(level -> {
-			CommonListenerCookie cookie = CommonListenerCookie.createInitial(new GameProfile(new UUID(0x4000L, 3L), "Samurai"), false);
-			ServerPlayer player = new ServerPlayer(level.getServer(), level, cookie.gameProfile(), cookie.clientInformation());
-			Connection connection = new Connection(PacketFlow.SERVERBOUND);
-			new EmbeddedChannel(connection);
-			level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
-			player.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
-			player.setGameMode(GameType.SURVIVAL);
-			player.snapTo(HERE.x, HERE.y, HERE.z, 0.0F, 0.0F);
-			player.setYHeadRot(0.0F);
-			player.setYBodyRot(0.0F);
-			player.setOnGround(true);
-			player.setItemInHand(InteractionHand.MAIN_HAND, dashKatana());
-			player.setItemInHand(InteractionHand.OFF_HAND, dashKatana());
-			return player;
-		});
+		ServerPlayer samurai = onServer(level -> samurai(level, HERE, 0.0F));
 		DashTest.Client client = new DashTest.Client(samurai);
 		context.getInput().pressKey(InputConstants.KEY_F1);
 		server(level -> {
@@ -952,7 +1166,7 @@ public class DashPlaythroughTest extends Playthrough {
 		check(places >= 5 && farthest < 3.0, "They see " + places + " places, " + farthest + " blocks apart");
 		List<Float> lost = onServer(level -> row.stream().map(husk -> husk.getMaxHealth() - husk.getHealth()).toList());
 		measured("somebody else: the husks lost %s", lost);
-		check(lost.stream().allMatch(health -> health >= Dash.DAMAGE), "They don't cut everybody");
+		checkCutOnce(lost);
 	}
 
 	/** Nobody has to wait until the arms are back. */

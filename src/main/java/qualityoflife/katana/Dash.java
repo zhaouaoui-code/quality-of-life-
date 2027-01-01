@@ -4,12 +4,14 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
 import com.mojang.serialization.Codec;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+import net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.particle.v1.FabricParticleTypes;
@@ -33,7 +35,6 @@ import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -72,8 +73,6 @@ public final class Dash {
 
 	/** How far to each side the blades reach, in blocks. */
 	private static final double WIDTH = 0.5;
-	/** How much further than the whole way somebody can come who doesn't cheat. */
-	private static final double ROOM = 0.5;
 	/** If the client hasn't said for so much longer than the way takes that they have arrived, it never will. */
 	private static final int PATIENCE = 10;
 	/** As far as the eyes can be away from somebody that they pass. */
@@ -86,7 +85,7 @@ public final class Dash {
 	private static final double MIDDLE = 0.2;
 	/** As long as somebody moves less than this, they stand still. */
 	private static final double STILL = 0.01;
-	/** Clients show that the katanas rest for a little longer than they do, or they would ask too early now and then. */
+	/** Clients would show that the katanas rest for a little longer than they do. The server tells them when it is over. */
 	private static final int MARGIN = 2;
 
 	public static final ResourceKey<DamageType> DAMAGE_TYPE = ResourceKey.create(Registries.DAMAGE_TYPE, QualityOfLife.id("katana_dash"));
@@ -113,6 +112,9 @@ public final class Dash {
 	/** For how many more ticks somebody has to rest. It is there from the beginning, so that nobody can get around it by leaving. */
 	public static final AttachmentType<Integer> RESTS = AttachmentRegistry.create(QualityOfLife.id("dash_rest"),
 			builder -> builder.persistent(Codec.INT).copyOnDeath());
+	/** What their own client knows about that. If it counted by itself, it would be too early whenever the server is slow. */
+	public static final AttachmentType<Boolean> RESTING = AttachmentRegistry.create(QualityOfLife.id("rests_from_dash"),
+			builder -> builder.syncWith(ByteBufCodecs.BOOL.cast(), AttachmentSyncPredicate.targetOnly()));
 
 	/** What only the server knows about it. */
 	private static final class Run {
@@ -120,6 +122,8 @@ public final class Dash {
 		private final ItemStack main;
 		private final ItemStack off;
 		private final Set<Entity> passed = new HashSet<>();
+		/** Which of the dashes of their client it is. */
+		private int number;
 		private int ticks;
 		private int victims;
 		/** Where they rushed off, or null as long as the blades cross. */
@@ -150,13 +154,28 @@ public final class Dash {
 		PayloadTypeRegistry.serverboundPlay().register(DashMessage.TYPE, DashMessage.STREAM_CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(DashOver.TYPE, DashOver.STREAM_CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(DashMessage.TYPE, (message, context) -> hear(context.player(), message));
+		// Their client has a new player there, who doesn't show it.
+		ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register((player, from, to) -> {
+			if (player.hasAttached(RESTS)) {
+				showRest(player, player.getAttachedOrThrow(RESTS));
+			}
+		});
 	}
 
 	/** Called when the client of a player says something about their dash. */
 	public static void hear(ServerPlayer player, DashMessage message) {
+		// They may have come down in the same tick.
+		land(player);
+
 		switch (message.kind()) {
 			case ASKS -> refuse(player, findProblem(player));
-			case CROSSES -> start(player);
+			case CROSSES -> {
+				if (start(player)) {
+					player.getAttachedOrThrow(RUNS).number = message.number();
+				} else {
+					tellOver(player, message.number());
+				}
+			}
 			case RUSHES -> rush(player, message.yaw());
 			case ARRIVES -> arrive(player);
 		}
@@ -256,15 +275,14 @@ public final class Dash {
 		}
 
 		if (!isOn(player)) {
-			// Their client may think that it began.
+			// Their client may think something else.
 			showRest(player, player.getAttachedOrElse(RESTS, 0));
-			tellOver(player);
 		}
 	}
 
-	private static void tellOver(ServerPlayer player) {
+	private static void tellOver(ServerPlayer player, int number) {
 		if (ServerPlayNetworking.canSend(player, DashOver.TYPE)) {
-			ServerPlayNetworking.send(player, new DashOver());
+			ServerPlayNetworking.send(player, new DashOver(number));
 		}
 	}
 
@@ -335,14 +353,21 @@ public final class Dash {
 
 		if (run != null && !run.isOver) {
 			goOn(player, run);
-			return;
+		} else {
+			if (run != null && --run.safe < 0) {
+				player.removeAttached(RUNS);
+			}
+
+			land(player);
+			recover(player);
 		}
 
-		if (run != null && --run.safe < 0) {
-			player.removeAttached(RUNS);
+		if (player.hasAttached(RESTS) != player.hasAttached(RESTING)) {
+			player.setAttached(RESTING, player.hasAttached(RESTS) ? true : null);
 		}
+	}
 
-		land(player);
+	private static void recover(ServerPlayer player) {
 		Integer rest = player.getAttached(RESTS);
 
 		if (rest == null) {
@@ -361,33 +386,37 @@ public final class Dash {
 		}
 
 		player.removeAttached(RESTS);
+		showRest(player, 0);
 		Guard.playReady(player);
 	}
 
 	private static void goOn(ServerPlayer player, Run run) {
 		if (++run.ticks > DashWay.TICKS + PATIENCE || !player.isAlive() || player.isPassenger() || player.level() != run.level || !hitOnTheWay(player, run)) {
 			end(player, run);
-			tellOver(player);
+			tellOver(player, run.number);
 		}
 	}
 
-	/** Cuts everybody between the place where they were and the one where they are now. Returns whether the blades can have carried them there. */
+	/**
+	 * Cuts everybody between the place where they were and the one where they are now.
+	 *
+	 * @return false if it wasn't the dash that brought them there. Then nobody is cut, because nobody was in their way.
+	 */
 	private static boolean hitOnTheWay(ServerPlayer player, Run run) {
 		if (run.start == null) {
 			return true;
 		}
 
-		Vec3 from = run.place;
-		run.place = player.position();
-
-		if (run.place.subtract(run.start).horizontalDistance() > DashWay.LENGTH + ROOM) {
+		if (!player.getAttachedOrThrow(WAY).hasCarried(player)) {
 			return false;
 		}
 
+		Vec3 from = run.place;
+		run.place = player.position();
 		striking = player;
 
 		try {
-			for (Passed passed : findPassed(player, from, run.place, enemy -> GuardShove.isEnemy(player, enemy))) {
+			for (Passed passed : findPassed(player, from, run.place, enemy -> isEnemy(player, enemy))) {
 				if (run.victims < MOST_VICTIMS && run.passed.add(Foes.bodyOf(passed.entity)) && TwoKatanas.isAllowed(player, passed.entity) && cut(player, run, passed.entity, run.place.subtract(from))) {
 					run.victims++;
 					wearOut(player, run, WEAR_PER_HIT);
@@ -400,11 +429,19 @@ public final class Dash {
 		return true;
 	}
 
-	/** Whom the blades cut between two places, as far as a client can tell. */
+	/** As with a push, but whoever only fights those who have hurt or annoyed them has to be after the player. A push wouldn't make them angry. */
+	private static boolean isEnemy(ServerPlayer player, LivingEntity entity) {
+		return GuardShove.isEnemy(player, entity) && (entity instanceof Player || Foes.isMonster(entity) || entity instanceof Mob mob && mob.getTarget() == player);
+	}
+
+	/** Whom the blades cut between two places, as far as a client can tell. It shows that at once, without waiting for the server. */
 	public static List<Entity> findPassed(Player player, Vec3 from, Vec3 to) {
-		return findPassed(player, from, to,
-				enemy -> (enemy instanceof Enemy || enemy instanceof Player || enemy instanceof Mob mob && mob.isAggressive()) && !WithinReach.isSpared(player, enemy))
-				.stream().map(Passed::entity).toList();
+		return findPassed(player, from, to, enemy -> isForeseen(player, enemy)).stream().map(Passed::entity).toList();
+	}
+
+	/** Whether a client can tell that they get cut. It doesn't know which players its own can hurt, or whom an angry mob is after. */
+	private static boolean isForeseen(Player player, LivingEntity entity) {
+		return (Foes.isMonster(entity) || entity instanceof Mob mob && mob.isAggressive()) && !WithinReach.isSpared(player, entity);
 	}
 
 	/** Every enemy on the way, in the order in which they come. */
@@ -441,26 +478,17 @@ public final class Dash {
 		LastHitAccessor hits = (LastHitAccessor) body;
 		DamageSource source = player.damageSources().source(DAMAGE_TYPE, player);
 		float damage = EnchantmentHelper.modifyDamage(player.level(), run.main, target, source, DAMAGE);
-		Inventory inventory = player.getInventory();
-		int selected = inventory.getSelectedSlot();
-		ItemStack held = inventory.getItem(selected);
-		ItemStack lucky = withBetterLooting(player, held);
 		int cooldown = body.damageCooldownTime;
 		float lastHurt = hits.qualityOfLife$getLastHurt();
 		boolean isHurt;
-		inventory.setItem(selected, lucky);
 
 		try {
 			// As if nothing had hit them a moment ago, and for whatever hits them next it was never there.
 			body.damageCooldownTime = 0;
-			isHurt = target.hurtServer(player.level(), source, damage);
+			isHurt = withBetterLooting(player, () -> target.hurtServer(player.level(), source, damage));
 		} finally {
 			body.damageCooldownTime = cooldown;
 			hits.qualityOfLife$setLastHurt(lastHurt);
-
-			if (inventory.getItem(selected) == lucky) {
-				inventory.setItem(selected, held);
-			}
 		}
 
 		if (!isHurt) {
@@ -484,21 +512,33 @@ public final class Dash {
 	}
 
 	/**
-	 * The game only looks for Looting in the main hand.
+	 * The game only looks for Looting in the main hand. As long as something hurts somebody here, and the player holds both katanas, it
+	 * finds the same one there, but with the Looting of the other one if that is better.
 	 *
-	 * @return what it should find there: the same item, but with the Looting of the other one if that is better
+	 * @return whether it hurt them
 	 */
-	private static ItemStack withBetterLooting(ServerPlayer player, ItemStack held) {
+	static boolean withBetterLooting(ServerPlayer player, BooleanSupplier hurt) {
 		Holder<Enchantment> looting = player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.LOOTING);
 		int level = EnchantmentHelper.getItemEnchantmentLevel(looting, player.getOffhandItem());
+		Inventory inventory = player.getInventory();
+		int selected = inventory.getSelectedSlot();
+		ItemStack held = inventory.getItem(selected);
 
-		if (held.isEmpty() || level <= EnchantmentHelper.getItemEnchantmentLevel(looting, held)) {
-			return held;
+		if (!holdsIt(player) || level <= EnchantmentHelper.getItemEnchantmentLevel(looting, held)) {
+			return hurt.getAsBoolean();
 		}
 
 		ItemStack lucky = held.copy();
 		EnchantmentHelper.updateEnchantments(lucky, enchantments -> enchantments.set(looting, level));
-		return lucky;
+		inventory.setItem(selected, lucky);
+
+		try {
+			return hurt.getAsBoolean();
+		} finally {
+			if (inventory.getItem(selected) == lucky) {
+				inventory.setItem(selected, held);
+			}
+		}
 	}
 
 	/** To the side where they stand, out of the way of the player. Those in the middle go to the left and to the right by turns. */
@@ -520,18 +560,19 @@ public final class Dash {
 		body.syncVelocity = true;
 	}
 
-	/** For everybody but the player, who has seen it already when they came there. */
+	/** For everybody, but not for the player if they have seen it already when they came there. */
 	private static void showCut(ServerPlayer player, Entity target) {
 		Vec3 chest = chestOf(target);
+		ServerPlayer knows = isForeseen(player, (LivingEntity) Foes.bodyOf(target)) ? player : null;
 
 		for (ServerPlayer other : player.level().players()) {
-			if (other != player) {
-				player.level().sendParticles(other, CROSS, false, false, chest.x, chest.y, chest.z, 0, target.getBbWidth(), SEEN_LATE, 0.0, 1.0);
+			if (other != knows) {
+				player.level().sendParticles(other, CROSS, false, false, chest.x, chest.y, chest.z, 0, target.getBbWidth(), other == player ? 0 : SEEN_LATE, 0.0, 1.0);
 			}
 		}
 
 		for (float pitch : CUT_PITCHES) {
-			player.level().playSound(player, chest.x, chest.y, chest.z, CUT_SOUND, SoundSource.PLAYERS, 1.0F, pitch);
+			player.level().playSound(knows, chest.x, chest.y, chest.z, CUT_SOUND, SoundSource.PLAYERS, 1.0F, pitch);
 		}
 	}
 

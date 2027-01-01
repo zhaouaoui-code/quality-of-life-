@@ -34,11 +34,12 @@ public final class DashWay {
 	private static final double PIECE = 0.35;
 	/** How much of a piece has to be left at a wall that they only brush. */
 	private static final double LEAST = 0.5;
-	/** How high they climb. Down they follow the same steps, and the next one can begin before they are all the way down. In the air they climb as much as everybody. */
+	/** How high they climb. Down they follow the same steps, and the next one can begin before they are all the way down. */
 	private static final float STEP = 1.0F;
 	private static final double STEP_DOWN = 1.6;
-	private static final float STEP_IN_THE_AIR = 0.6F;
 	private static final double CLOSE = 0.01;
+	/** Nobody is further than this from where the dash brought them, in blocks, unless something else took them away. */
+	private static final double NEAR = 0.5;
 	/** In the air they go on like someone who jumped while they ran. */
 	private static final double SPEED_IN_THE_AIR = 0.33;
 	private static final double SPEED_ON_THE_GROUND = 0.12;
@@ -51,6 +52,10 @@ public final class DashWay {
 	private @Nullable Vec3 direction;
 	/** Whether there is ground that they follow. Who jumped first has none until they land somewhere. */
 	private boolean follows;
+	/** How high the next piece can climb. */
+	private float step;
+	/** Where the last tick brought them. */
+	private Vec3 place = Vec3.ZERO;
 	private boolean isOver;
 
 	public boolean isOver() {
@@ -74,6 +79,12 @@ public final class DashWay {
 	public void start(Player player, float yaw) {
 		this.direction = Vec3.directionFromRotation(0.0F, yaw);
 		this.follows = player.onGround();
+		this.place = player.position();
+	}
+
+	/** Whether they are where the dash brought them. */
+	public boolean hasCarried(Player player) {
+		return this.place.closerThan(player.position(), NEAR);
 	}
 
 	/** The rest of the way, but not more blocks of it than this. */
@@ -94,7 +105,7 @@ public final class DashWay {
 
 	/** How high a step can be that they climb. */
 	public float step(float normally) {
-		return !isRushing() ? normally : this.follows ? STEP : STEP_IN_THE_AIR;
+		return isRushing() ? this.step : normally;
 	}
 
 	/** Called in each tick in which they rush, instead of whatever else would move them. */
@@ -105,6 +116,8 @@ public final class DashWay {
 		for (int i = 0; i < pieces && !this.isOver; i++) {
 			this.isOver = !move(player, this.direction.scale(length / pieces)) || i == pieces - 1 && this.ticks == SPEEDS.length;
 		}
+
+		this.place = player.position();
 	}
 
 	/** The game finds out about this only once in a tick, and the server not always in the same one. */
@@ -123,6 +136,8 @@ public final class DashWay {
 			return false;
 		}
 
+		// Who jumped gets no higher than from the ground, or the jump and the step together would carry them over a fence.
+		this.step = this.follows ? STEP : (float) Math.max(0.0, STEP + CLOSE - heightOf(player, STEP + CLOSE));
 		// Or they would climb nothing.
 		player.setOnGround(true);
 		player.move(MoverType.SELF, piece);
@@ -132,7 +147,7 @@ public final class DashWay {
 		double length = piece.length();
 
 		if (this.follows) {
-			double down = -Entity.collideBoundingBox(player, new Vec3(0.0, -STEP_DOWN - CLOSE, 0.0), player.getBoundingBox(), player.level(), List.of()).y;
+			double down = heightOf(player, STEP_DOWN + CLOSE);
 
 			// No steeper than stairs, or they would fall into every little hole.
 			if (down <= STEP_DOWN) {
@@ -141,5 +156,10 @@ public final class DashWay {
 		}
 
 		return moved.horizontalDistance() >= LEAST * length && !Dash.isHeld(player);
+	}
+
+	/** How far they are above the ground, but not more than this. */
+	private static double heightOf(Player player, double most) {
+		return -Entity.collideBoundingBox(player, new Vec3(0.0, -most, 0.0), player.getBoundingBox(), player.level(), List.of()).y;
 	}
 }

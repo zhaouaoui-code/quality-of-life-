@@ -26,7 +26,9 @@ public final class DashKey {
 	private static final double AHEAD_FROM_OUTSIDE = 0.3;
 
 	/** What the server hears at the end of this tick, or null. */
-	private static DashMessage.@Nullable Kind says;
+	private static @Nullable DashMessage says;
+	/** The number of the last dash. */
+	private static int dashes;
 
 	private DashKey() {
 	}
@@ -34,7 +36,11 @@ public final class DashKey {
 	public static void initialize() {
 		// By then the server knows what is in the hands.
 		ClientTickEvents.END_CLIENT_TICK.register(DashKey::tick);
-		ClientPlayNetworking.registerGlobalReceiver(DashOver.TYPE, (over, context) -> context.player().removeAttached(Dash.WAY));
+		ClientPlayNetworking.registerGlobalReceiver(DashOver.TYPE, (over, context) -> {
+			if (over.number() == dashes) {
+				context.player().removeAttached(Dash.WAY);
+			}
+		});
 		ClientPreAttackCallback.EVENT.register((client, player, clicks) -> Dash.isOn(player));
 	}
 
@@ -55,8 +61,9 @@ public final class DashKey {
 		}
 
 		if (taps > 0) {
-			boolean starts = Dash.canMove(player) && !player.hasAttached(Dash.IN_THE_AIR) && !player.getCooldowns().isOnCooldown(player.getMainHandItem()) && !Guard.isTooHungry(player);
-			says = starts ? DashMessage.Kind.CROSSES : DashMessage.Kind.ASKS;
+			boolean starts = Dash.canMove(player) && !player.hasAttached(Dash.IN_THE_AIR) && !player.hasAttached(Dash.RESTING)
+					&& !player.getCooldowns().isOnCooldown(player.getMainHandItem()) && !Guard.isTooHungry(player);
+			says = starts ? new DashMessage(DashMessage.Kind.CROSSES, ++dashes, 0.0F) : new DashMessage(DashMessage.Kind.ASKS);
 
 			if (starts) {
 				player.setAttached(Dash.WAY, new DashWay());
@@ -82,7 +89,7 @@ public final class DashKey {
 			}
 
 			way.start(player, player.getYRot());
-			ClientPlayNetworking.send(new DashMessage(DashMessage.Kind.RUSHES, player.getYRot()));
+			ClientPlayNetworking.send(new DashMessage(DashMessage.Kind.RUSHES, 0, player.getYRot()));
 			player.level().playLocalSound(player, Dash.RUSH_SOUND, SoundSource.PLAYERS, 1.0F, 1.0F);
 		}
 
@@ -117,7 +124,7 @@ public final class DashKey {
 		}
 
 		if (says != null) {
-			ClientPlayNetworking.send(new DashMessage(says));
+			ClientPlayNetworking.send(says);
 			says = null;
 		}
 
