@@ -75,6 +75,8 @@ async function watch(t, victims, ticks, act) {
     world.afterEvents.entityHurt.unsubscribe(hook);
     return losses;
 }
+/** Simulated players can't click on two of them within half a second, real ones can. For the add-on this is the same as a click. */
+const tap = (player, victim) => victim.applyDamage(DAMAGE, { cause: entityAttack, damagingEntity: player });
 /** What happens to the victim in the ticks after a click. */
 const click = async (t, { player, victim }, ticks = 9) => (await watch(t, [victim], ticks, () => player.attackEntity(victim)))[0];
 /** One click on somebody who wasn't hurt lately and is healthy. */
@@ -1037,14 +1039,41 @@ test("a one-two hits everybody in reach", async (t) => {
     t.fill(1, 1, 0, 1, 1, 3, "minecraft:short_grass");
     await edge("behind grass", true, [2.2, 1], front);
     t.fill(1, 0, 0, 1, 2, 3, "minecraft:air");
-    t.fill(1, 0, 0, 1, 1, 1, "minecraft:glass");
+    t.set(1, 0, 0, "minecraft:glass");
+    t.set(1, 1, 0, "minecraft:glass");
     await edge("half behind a corner of glass", true, [2, 1.8], front);
-    t.fill(1, 0, 0, 1, 1, 1, "minecraft:air");
+    t.fill(1, 0, 0, 1, 1, 0, "minecraft:air");
     // A floor between them
     t.fill(1, 2, 0, 3, 2, 2, "minecraft:stone");
     await edge("upstairs", false, [1.7, 1, 3], front);
     t.fill(1, 2, 0, 3, 2, 2, "minecraft:air");
 }, { ticks: 900 });
+
+test("the second hit of a one-two reaches who got away a little", async (t) => {
+    const { player, cow } = await crowd(t), all = [[1.7, 1.5], [-1.7, 1.5], [1.2, 2.2], [-1.2, 2.2]].map(([x, z]) => [place(t, COW, x, z), x, z]), [[a], [b], [c], [d]] = all;
+    const losses = await strikeAll(t, player, [[cow, 0, 2], ...all], { ticks: 1 });
+    same(t, losses, [STRIKE, STRIKE, STRIKE, STRIKE, STRIKE], "the first hits");
+    // Without the push
+    for (const mob of [a, b, c, d]) mob.clearVelocity();
+    a.teleport(t.at(0.5, 0, 0.5 + 4.7));
+    b.teleport(t.at(0.5 - 3, 0, 0.5 + 4.7));
+    c.teleport(t.at(0.5, 0, 0.5 - 1.5));
+    const beef = place(t, COW, 2.1, 0.5);
+    await t.wait(1);
+    full(beef);
+    d.remove();
+    cow.remove();
+    await t.wait(6);
+    const lost = [a, b, c, beef].map((mob) => healthOf(mob).effectiveMax - healthOf(mob).currentValue);
+    same(t, lost, [14, 7, 14, 0], "a step back, far away, behind the player, and somebody who came later");
+    same(t, [wearOf(t.held(player)), wearOf(other(player))], [1, 1], "the wear");
+    // Nobody is left
+    await strikeAll(t, player, [[a, 0, 2]], { ticks: 1 });
+    a.teleport(t.at(0.5, 0, 0.5 + 9));
+    await t.wait(6);
+    t.equal(healthOf(a).effectiveMax - healthOf(a).currentValue, 7, "somebody who got away alone");
+    same(t, [wearOf(t.held(player)), wearOf(other(player))], [2, 1], "the wear after that");
+});
 
 test("whom a one-two spares", async (t) => {
     const { player, cow } = await crowd(t), friend = t.player(0, 0, 12), front = [cow, 0, 2];
@@ -1163,7 +1192,7 @@ test("other players in reach", async (t) => {
     t.wear(victim, "Offhand", `${M}shield`);
     victim.isSneaking = true;
     await t.wait(20);
-    same(t, await losses("a shield", { before: () => victim.lookAtEntity(player) }), { 0: 7, 3: 7 }, "a shield that is still turned away");
+    same(t, await losses("a shield that is turned away", { before: () => victim.teleport(victim.location, { rotation: { x: 0, y: 0 } }) }), ONE_TWO, "a shield that is turned away");
     restore(t, [front, beside]);
     victim.lookAtEntity(player);
     next(player, 1);
@@ -1194,6 +1223,9 @@ test("players in reach are safe without PvP", async (t) => {
 test("each katana uses its enchantments on everybody", async (t) => {
     const { player, cow } = await crowd(t), husk = place(t, `${M}husk`, 1.7, 1.5), spider = place(t, `${M}spider`, -1.8, 1.5);
     const all = [[cow, 0, 2], [husk, 1.7, 1.5], [spider, -1.8, 1.5]];
+    await t.wait(2);
+    // Some of them come with armor
+    for (const slot of ["head", "chest", "legs", "feet"]) husk.runCommand(`replaceitem entity @s slot.armor.${slot} 0 air`);
     const hit = (main, off, options) => {
         arm(t, player, made(KATANA, main), made(KATANA, off));
         return strikeAll(t, player, all, options);
@@ -1201,7 +1233,7 @@ test("each katana uses its enchantments on everybody", async (t) => {
     const plain = (await hit({}, {}))[1], smite = (await hit({ smite: 2 }, { smite: 5 }))[1];
     t.log("a husk beside", { plain, smite });
     t.near(plain[3], plain[0], 0.01, "two plain katanas on a husk");
-    t.near(smite[0] - plain[0], 5, 0.1, "smite 2 on a husk");
+    t.near(smite[0] - plain[0], 5, 0.1, "smite 2 on a husk, which has a little armor of its own");
     t.near(smite[3] - plain[0], 12, 0.2, "smite 5 on a husk");
     const both = await hit({ sharpness: 5 }, { bane_of_arthropods: 2 });
     same(t, [both[0], both[2]], [{ 0: 13, 3: 7 }, { 0: 13, 3: 12 }], "sharpness in one hand and bane of arthropods in the other");
@@ -1250,7 +1282,8 @@ test("some die from the first hit of a one-two", async (t) => {
     same(t, [wearOf(t.held(player)), wearOf(other(player))], [2, 1], "nobody is left for the other katana");
     // The pattern goes on all the same
     const last = place(t, COW, 0, 2);
-    await t.wait(1);
+    await t.wait(2);
+    full(last);
     player.attackEntity(last);
     await t.wait(4);
     t.equal(healthOf(last).effectiveMax - healthOf(last).currentValue, 14, "the other one-two");
@@ -1372,7 +1405,7 @@ test("when the pattern starts over", async (t) => {
     const beside = place(t, COW, 1.8, 1.5);
     spare.push([beside, 1.8, 1.5]);
     await between("a click that comes too early", "one-two", async () => {
-        t.log("too early", player.attackEntity(beside), beside.location, player.location, healthOf(beside).currentValue, healthOf(beside).effectiveMax);
+        tap(player, beside);
         await t.wait(4);
         t.equal(healthOf(beside).effectiveMax - healthOf(beside).currentValue, 7, "what it does");
     });
@@ -1433,7 +1466,7 @@ test("clicks that come late and in bunches", async (t) => {
         restore(t, all);
         next(player, step);
         await t.wait(1);
-        const losses = await watch(t, all.map(([mob]) => mob), 9, () => targets.forEach((target) => player.attackEntity(target)));
+        const losses = await watch(t, all.map(([mob]) => mob), 9, () => targets.forEach((target) => tap(player, target)));
         t.log(message, losses);
         same(t, losses, expected, message);
     };

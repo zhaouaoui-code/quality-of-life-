@@ -169,6 +169,7 @@ function hitToo(oneTwo, target) {
     struck = { id: target.id, oneTwo };
     const landed = harm(target, firstStrength(player, target), { cause: EntityDamageCause.entityAttack, damagingEntity: player });
     struck = NOBODY;
+    if (target.typeId === "minecraft:ender_dragon") console.info(`[TEST] note dragon harm ${landed}`);
     if (!landed) return;
     afterHit(katana, target);
     // The game has already pushed them, but not as far as it does for a click
