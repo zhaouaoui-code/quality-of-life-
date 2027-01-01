@@ -178,14 +178,14 @@ for (const biome of ["desert", "mesa"]) {
             await letGo();
             t.equal(`${block(2, 1, 2).typeId} ${pans()}`, `${PAN} 3`, "on stone");
             // creative works, adventure doesn't
-            for (const [mode, goes] of [[GameMode.Creative, true], [GameMode.Adventure, false]]) {
+            for (const mode of [GameMode.Creative, GameMode.Adventure]) {
                 player.setGameMode(mode);
                 set(0, 1, 2, "minecraft:air");
                 set(0, 0, 2, "minecraft:sand");
                 await t.wait(5);
                 await hold(0, 0, 2);
                 await t.wait(55);
-                t.equal(block(0, 0, 2).typeId, goes ? "minecraft:air" : "minecraft:sand", `in ${mode} mode`);
+                t.equal(block(0, 0, 2).typeId, mode === GameMode.Creative ? "minecraft:air" : "minecraft:sand", `in ${mode} mode`);
                 await letGo();
             }
         });
@@ -193,7 +193,7 @@ for (const biome of ["desert", "mesa"]) {
 }
 
 test("how much gold there is", async (t) => {
-    for (const [biome, odds, most] of [["desert", 8, 1], ["mesa", 4, 2]]) {
+    for (const { biome, odds, most } of [{ biome: "desert", odds: 8, most: 1 }, { biome: "mesa", odds: 4, most: 2 }]) {
         await platform(t, biome, async ({ overworld, at, block, set, nuggets }) => {
             const players = [];
             for (let i = 0; i < 20; i++) players.push({ x: (i % 5) * 4 - 8, z: Math.floor(i / 5) * 5 - 9 });
