@@ -432,7 +432,7 @@ public class BaristaPlaythroughTest extends Playthrough {
 		stand(0.5, -0.1, POST.add(0.0, 1.3, 0.0), new ItemStack(Items.BUCKET));
 		this.frames = 0;
 		// The librarian of the step before left green stars.
-		context.waitTicks(40);
+		context.waitTicks(100);
 		clearToasts();
 		String clip = "barista-in-a-bucket";
 		roll(clip, 14);
