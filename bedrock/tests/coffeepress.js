@@ -267,6 +267,7 @@ test("holding the button puts both beans in", async (t) => {
     t.hold(player, BOTTLE);
     const heard = listen(t, player);
     await t.wait(10);
+    heard();
     player.startBuild();
     player.useItemInSlotOnBlock(player.selectedSlotIndex, t.at(0, 0, 2), Direction.Up);
     await t.wait(20);
@@ -408,8 +409,9 @@ test("however a press goes, its beans stay", async (t) => {
         "fill stone": (x) => command(t, "fill", x, 0, 0, `${Object.values(t.at(x, 1, 0)).join(" ")} stone`),
         "script air": (x) => t.set(x, 0, 0, "minecraft:air"),
         dynamite: async (x) => {
-            t.dimension.spawnEntity(/** @type {any} */ (`${Q}dynamite`), t.at(x + 0.5, 3, 0.5)).getComponent("minecraft:projectile").shoot({ x: 0, y: -1, z: 0 });
-            await t.until(() => t.entities(`${Q}dynamite`).length === 0, 40, "it goes off");
+            const stick = t.dimension.spawnEntity(/** @type {any} */ (`${Q}dynamite`), t.at(x + 0.5, 3, 0.5));
+            stick.getComponent("minecraft:projectile").shoot({ x: 0, y: -1, z: 0 });
+            await t.until(() => !stick.isValid, 40, "the stick lands");
         },
         hand: async (x) => {
             player.teleport(t.at(x + 0.5, 0, -1.5));
