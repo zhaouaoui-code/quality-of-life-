@@ -124,6 +124,7 @@ test("the ground shakes in a ring", async (t) => {
     // The second cow has annoyed it.
     graze.applyDamage(1, { cause: "entityAttack", damagingEntity: far });
     await t.until(() => t.entities(QUAKE).length, 200, "the ground moves");
+    await t.wait(1);
     const looks = t.entities(QUAKE).map((quake) => [quake.getProperty("quality_of_life:look"), shown(quake), short(t.relative(quake.location))]);
     t.log("ground", looks);
     const grass = looks.find(([look]) => look === 0)?.[1] ?? {};
@@ -188,7 +189,9 @@ test("a graze ball cracks the ground and shakes it a little", async (t) => {
     t.equal(t.held(player).amount, 7, "it is used up");
     await t.until(() => t.entities(QUAKE).length, 40, "the ground moves");
     t.ok(t.entities(QUAKE).every((quake) => quake.getProperty("quality_of_life:small")), "a small one");
+    t.log("quake at", t.entities(QUAKE).map((quake) => short(t.relative(quake.location))), "husk", short(t.relative(husk.location)), husk.id, "far", short(t.relative(far.location)), far.id, "player", short(t.relative(player.location)));
     await t.until(() => list.length, 20, "the husk is hurt");
+    t.log("hurt", list);
     t.equal(list[0].who, husk.id, "who is hurt");
     t.near(list[0].damage, 4, 0.01, "damage");
     await t.wait(20);
@@ -204,7 +207,10 @@ test("a graze ball leaves everything alone in adventure mode", async (t) => {
     const player = t.player(0, 0, 0, { mode: "Adventure" });
     await t.wait(10);
     const husk = still(t, "minecraft:husk", 0, 0, 4);
-    for (let i = 0; i < 5; i++) await toss(t, player, GRAZE_BALL, 30), await t.wait(20);
+    for (let i = 0; i < 5; i++) {
+        await toss(t, player, GRAZE_BALL, 30);
+        for (let j = 0; j < 20; j++, await t.wait(1)) if (i === 0) t.log(j, t.entities(QUAKE).map((quake) => short(t.relative(quake.location))), t.entities(GRAZE_BALL).map((ball) => short(t.relative(ball.location))), short(t.relative(husk.location)), t.health(husk));
+    }
     t.equal(t.count(-6, -1, -6, 6, -1, 10, "minecraft:dirt"), 0, "no cracks");
     t.ok(t.health(husk) < 20, "but it still hurts");
 });
@@ -219,7 +225,10 @@ test("a graze ball finds the ground below a wall", async (t) => {
     await t.wait(30);
     await toss(t, player, GRAZE_BALL, -45);
     let some = false;
-    for (let i = 0; i < 40; i++, await t.wait(1)) some ||= t.entities(QUAKE).length > 0;
+    for (let i = 0; i < 40; i++, await t.wait(1)) {
+        some ||= t.entities(QUAKE).length > 0;
+        t.log(i, t.entities(QUAKE).map((quake) => short(t.relative(quake.location))), t.entities(GRAZE_BALL).map((ball) => short(t.relative(ball.location))));
+    }
     t.ok(!some, "nothing happens high above the ground");
 });
 

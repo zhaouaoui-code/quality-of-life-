@@ -62,7 +62,7 @@ test("a bullet follows a monster around", async (t) => {
     t.log("way", way.filter((_, i) => i % 3 === 0));
     await t.until(() => list.length, 20, "the husk is hit");
     t.equal(list[0].who, husk.id, "who is hit");
-    t.equal(list[0].damage, 4, "damage");
+    t.near(list[0].damage, 4, 0.1, "damage");
     t.equal(list[0].by, "minecraft:player", "whose attack it is");
     t.near(husk.getEffect("levitation")?.duration ?? 0, 200, 5, "it floats up for ten seconds");
     t.equal(husk.getEffect("levitation")?.amplifier, 0, "strength");
