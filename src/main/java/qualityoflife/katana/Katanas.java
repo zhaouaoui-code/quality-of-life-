@@ -25,7 +25,7 @@ public final class Katanas {
 	public static final Item FERRITE_DUST = registerItem("ferrite_dust", Item::new, new Item.Properties());
 	public static final Item PUREST_IRON_NUGGET = registerItem("purest_iron_nugget", Item::new, new Item.Properties());
 	public static final Item PUREST_IRON_INGOT = registerItem("purest_iron_ingot", Item::new, new Item.Properties());
-	public static final Item KATANA = registerItem("katana", Item::new, new Item.Properties().sword(PUREST_IRON, 3.0F, -2.4F));
+	public static final Item KATANA = registerItem("katana", KatanaItem::new, new Item.Properties().sword(PUREST_IRON, 3.0F, -2.4F));
 
 	private Katanas() {
 	}

@@ -20,6 +20,8 @@
 		"HoglinSpecificSensorMixin",
 		"InventoryMixin",
 		"ItemStackMixin",
+		"KnockbackMixin",
+		"LastHitAccessor",
 		"LightningBoltMixin",
 		"LivingEntityMixin",
 		"PiercingWeaponMixin",
@@ -33,6 +35,7 @@
 		"StackedItemContentsMixin",
 		"SwingStateMixin",
 		"TntBlockMixin",
+		"TwoKatanasMixin",
 		"WardenMixin",
 		"WolfMixin",
 		"WorkAtPoiMixin"

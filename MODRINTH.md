@@ -183,6 +183,14 @@ Catch lightning with a lightning rod and lead it through your base.
   through the resistor, and redstone from either side opens or closes it.
 - **Lightning Ball** (creative only) calls down lightning where it lands.
 
+### Katana
+
+Smelt **ferrite dust**, which you find while panning in rivers near cherry groves, into nuggets of **purest iron**. 9 of them make an ingot, and **2 ingots above a stick are a katana**.
+
+- One katana is as good as an iron sword.
+- **With a katana in each hand every click hits twice**, once from each hand, and you can click faster too. Together they do 2.5 times the damage of one.
+- Each katana uses its own enchantments, for example Smite in one hand and Looting in the other.
+
 ### Thor's Hammer
 
 Craft it from **2 iron blocks, a netherite ingot, 2 wind charges, a breeze rod and a trident with Loyalty**. It hits as hard as a trident.
@@ -258,6 +266,7 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 - New: cafés in savannas, in newly generated land, each with a barista, a French press and 2 chests. `/teleport cafe` and `/tp cafe` bring you to the nearest one. You need cheats for that.
 - New: panning for gold. Hold right-click with the pan on sand, red sand or gravel in deserts, mesas and their rivers.
 - New: goats can be tamed with coffee berries. They follow you and ram your enemies. Wild goats are the same as before.
+- New: the katana, made of 2 purest iron ingots above a stick. Purest iron comes from ferrite dust in a furnace. One katana is like an iron sword, and with one in each hand every click hits twice.
 
 ## Changelog for 1.11.1
 

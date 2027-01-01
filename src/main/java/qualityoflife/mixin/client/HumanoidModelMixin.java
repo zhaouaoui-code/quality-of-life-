@@ -8,6 +8,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import qualityoflife.client.coffee.PanPose;
+import qualityoflife.client.katana.TwoKatanasPose;
 import qualityoflife.client.lightning.BoltPose;
 import qualityoflife.client.lightning.LeapPose;
 import qualityoflife.client.lightning.SmashPose;
@@ -19,5 +20,10 @@ abstract class HumanoidModelMixin {
 		if (PanPose.apply((HumanoidModel<?>) (Object) this, state) || LeapPose.apply((HumanoidModel<?>) (Object) this, state) || SmashPose.apply((HumanoidModel<?>) (Object) this, state) || BoltPose.apply((HumanoidModel<?>) (Object) this, state)) {
 			info.cancel();
 		}
+	}
+
+	@Inject(method = "setupAttackAnimation", at = @At("TAIL"))
+	private void qualityOfLife$finishSwing(HumanoidRenderState state, CallbackInfo info) {
+		TwoKatanasPose.apply((HumanoidModel<?>) (Object) this, state);
 	}
 }

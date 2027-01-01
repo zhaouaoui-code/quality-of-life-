@@ -446,6 +446,19 @@ have a full bucket from an older version, right-click the ground to put the vill
     dangerous when somebody provokes them alone, and monsters with a name or a lead, unless they attack you.
   - It has 30 health instead of 10, and each berry heals 4. Wheat, buckets, leads, name tags and boats work as before. It no longer leaps about or rams others at random. Wild goats are the same as always.
 
+### Katana
+
+A sword out of purest iron, and the only one that is worth holding in both hands.
+
+- **Purest iron:** smelt **ferrite dust** in a furnace or a blast furnace. Each makes a purest iron nugget, and 9 nuggets are an ingot. Purest iron is not iron: recipes that need iron don't take it, and the other way round.
+- **Katana:** 2 purest iron ingots above a stick. One katana is like an iron sword: as much damage, as fast, the same enchantments, and it lasts as long. Purest iron ingots repair it in an anvil.
+- **A katana in each hand:** every click hits twice. The first hit comes from your main hand, the second one from your other hand 3 ticks later, a seventh of a second.
+  - Both do full damage, and each katana uses its own enchantments. So one can have Sharpness and the other one Smite or Looting.
+  - You are also faster: 2 clicks in a second at full strength instead of 1.6. Altogether two katanas do 2.5 times the damage of one, 24 in a second. If you click before the indicator is full, both hits are weaker.
+  - Only the first hit pushes its target back, sweeps, and can be critical. The second one still reaches targets that were pushed up to 1.5 blocks out of your reach. Armor stands, item frames and boats get just one hit.
+  - Each katana wears out by its own hits. Change what you hold before the second hit, and there is none.
+- A katana in your other hand alone does nothing.
+
 ## Installing
 
 Put the jar in your `mods` folder with [Fabric Loader](https://fabricmc.net/use/).

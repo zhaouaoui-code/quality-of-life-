@@ -1,0 +1,635 @@
+package qualityoflife.test;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+
+import com.mojang.authlib.GameProfile;
+import com.mojang.blaze3d.platform.InputConstants;
+import io.netty.channel.embedded.EmbeddedChannel;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.AttackIndicatorStatus;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.Connection;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.game.ServerboundAttackPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
+import net.minecraft.network.protocol.game.ServerboundPunchPacket;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.decoration.ItemFrame;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.ChatVisiblity;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.CraftingMenu;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+import qualityoflife.katana.Katanas;
+
+/** Makes two katanas out of ferrite dust, looks at them from everywhere, and fights with them. */
+public class KatanaPlaythroughTest extends Playthrough {
+	private static final int FLOOR = -60;
+	/** More don't fit on the sheet of a clip. */
+	private static final int MOST_PICTURES = 190;
+	/** Of the window that the recipe book opens in. */
+	private static final int WINDOW_WIDTH = 176;
+	private static final int WINDOW_HEIGHT = 166;
+
+	private int frames;
+
+	@Override
+	public void runTest(ClientGameTestContext context) {
+		String part = System.getenv("PLAYTHROUGH_PART");
+
+		if (part != null && !part.equals("katana")) {
+			return;
+		}
+
+		this.context = context;
+
+		try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+			this.world = singleplayer;
+			context.getInput().resizeWindow(1280, 720);
+			// Or the answers to all the commands would cover the pictures.
+			context.runOnClient(client -> {
+				client.options.chatVisibility().set(ChatVisiblity.HIDDEN);
+				client.options.attackIndicator().set(AttackIndicatorStatus.CROSSHAIR);
+			});
+			command("gamerule advance_time false");
+			command("gamerule spawn_mobs false");
+			step("smelting", this::smelt);
+			step("the recipe book", this::openRecipeBook);
+			step("crafting", this::craft);
+			step("items", this::photographItems);
+			step("on the ground", this::photographGround);
+			step("holding them", this::hold);
+			step("somebody else holds them", this::watchHolding);
+			step("hitting twice", this::hitTwice);
+			step("ten clicks", this::clickTenTimes);
+			step("hitting twice from the side", this::watchHittingTwice);
+			step("a fight", this::fight);
+			step("a fight from behind", this::fightFromBehind);
+		}
+
+		finish();
+	}
+
+	private static Vec3 at(double x, double y, double z) {
+		return new Vec3(x, FLOOR + y, z);
+	}
+
+	/** Grass at noon, with nothing on it. */
+	private void clear() {
+		context.setScreen(() -> null);
+		context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
+		command("time set noon");
+		command("weather clear");
+		command("fill -12 " + FLOOR + " -12 12 " + (FLOOR + 6) + " 12 air");
+		server(level -> level.getEntitiesOfClass(Entity.class, new AABB(0.0, FLOOR, 0.0, 1.0, FLOOR + 1.0, 1.0).inflate(40.0), entity -> !(entity instanceof ServerPlayer)).forEach(Entity::discard));
+	}
+
+	/** In survival mode, with these in the hands. */
+	private void stand(Vec3 pos, Vec3 target, ItemStack main, ItemStack off) {
+		server(level -> {
+			ServerPlayer player = player();
+			player.setGameMode(GameType.SURVIVAL);
+			player.teleportTo(pos.x, pos.y, pos.z);
+			player.getInventory().clearContent();
+			player.removeAllEffects();
+			player.setHealth(player.getMaxHealth());
+			player.getFoodData().setFoodLevel(20);
+			player.getInventory().setItem(0, main);
+			player.getInventory().setItem(Inventory.SLOT_OFFHAND, off);
+		});
+		context.getInput().pressKey(options -> options.keyHotbarSlots[0]);
+		context.waitTicks(5);
+		lookAt(target);
+		context.waitTicks(15);
+		clearToasts();
+	}
+
+	private void watch(Vec3 camera, Vec3 target) {
+		server(level -> {
+			player().setGameMode(GameType.SPECTATOR);
+			player().teleportTo(camera.x, camera.y - 1.62, camera.z);
+		});
+		context.waitTicks(5);
+		lookAt(target);
+		context.waitTicks(5);
+	}
+
+	private void zoom(int angle) {
+		context.runOnClient(client -> client.options.fov().set(angle));
+	}
+
+	/** The next pictures of a clip that began with a 0. */
+	private void roll(String name, int ticks) {
+		for (int i = 0; i < ticks; i++) {
+			if (this.frames < MOST_PICTURES) {
+				filmOne(name, this.frames++);
+			}
+
+			context.waitTick();
+		}
+	}
+
+	private static ItemStack katana() {
+		return new ItemStack(Katanas.KATANA);
+	}
+
+	// Making them
+
+	private void smelt() {
+		clear();
+		command("setblock 0 " + FLOOR + " 2 furnace[facing=north]");
+		BlockPos pos = new BlockPos(0, FLOOR, 2);
+		stand(at(0.5, 0.0, 0.0), at(0.5, 0.5, 2.5), ItemStack.EMPTY, ItemStack.EMPTY);
+		server(level -> {
+			AbstractFurnaceBlockEntity furnace = (AbstractFurnaceBlockEntity) level.getBlockEntity(pos);
+			furnace.setItem(0, new ItemStack(Katanas.FERRITE_DUST, 5));
+			furnace.setItem(1, new ItemStack(Items.COAL, 3));
+		});
+		context.waitTicks(490);
+		context.getInput().pressKey(options -> options.keyUse);
+		context.waitTicks(10);
+		context.getInput().setCursorPos(5.0, 5.0);
+		context.waitTicks(3);
+		clearToasts();
+		photographWithHud("katana-smelting-the-dust");
+		ItemStack made = onServer(level -> ((AbstractFurnaceBlockEntity) level.getBlockEntity(pos)).getItem(2).copy());
+		check(made.is(Katanas.PUREST_IRON_NUGGET) && made.getCount() == 2, "The furnace made " + made);
+		server(level -> player().closeContainer());
+		context.waitTicks(3);
+	}
+
+	/** Of the window in the middle of the screen. */
+	private void click(double x, double y) {
+		double[] position = context.computeOnClient(client -> {
+			int scale = client.getWindow().getGuiScale();
+			return new double[] {((client.getWindow().getGuiScaledWidth() - WINDOW_WIDTH) / 2 + x) * scale, ((client.getWindow().getGuiScaledHeight() - WINDOW_HEIGHT) / 2 + y) * scale};
+		});
+		context.getInput().setCursorPos(position[0], position[1]);
+		context.waitTicks(3);
+		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+		context.waitTicks(6);
+	}
+
+	private void openTable() {
+		context.getInput().pressKey(options -> options.keyUse);
+		context.waitTicks(8);
+		check(onServer(level -> player().containerMenu instanceof CraftingMenu), "The table did not open");
+		context.getInput().setCursorPos(5.0, 5.0);
+		context.waitTicks(3);
+		clearToasts();
+	}
+
+	/** Who picks up ingots finds both recipes in the book, and a click on the one of the katana puts it into the table. */
+	private void openRecipeBook() {
+		clear();
+		command("recipe take @a *");
+		command("setblock 0 " + FLOOR + " 2 crafting_table");
+		stand(at(0.5, 0.0, 0.0), at(0.5, 0.8, 2.5), ItemStack.EMPTY, ItemStack.EMPTY);
+		server(level -> level.addFreshEntity(new ItemEntity(level, 0.5, FLOOR + 0.2, 0.2, new ItemStack(Katanas.PUREST_IRON_INGOT, 2), 0.0, 0.0, 0.0)));
+		waitUntil(level -> player().getInventory().countItem(Katanas.PUREST_IRON_INGOT) == 2, 60, "Nobody picked up the ingots");
+		context.waitTicks(20);
+		photographWithHud("katana-recipes-are-new");
+		openTable();
+		// The button beside the grid.
+		click(15.0, 43.0);
+		context.getInput().setCursorPos(5.0, 5.0);
+		context.waitTicks(5);
+		photographWithHud("katana-in-the-recipe-book");
+		server(level -> player().getInventory().add(new ItemStack(Items.STICK)));
+		context.waitTicks(10);
+		clearToasts();
+
+		for (int place = 0; place < 10 && !onServer(level -> player().containerMenu.getSlot(0).getItem().is(Katanas.KATANA)); place++) {
+			// With the book the window is further to the right.
+			click(-58.0 + 25.0 * (place % 5), 44.0 + 25.0 * (place / 5));
+		}
+
+		photographWithHud("katana-from-the-recipe-book");
+		check(onServer(level -> player().containerMenu.getSlot(0).getItem().is(Katanas.KATANA)), "No click in the recipe book made a katana");
+		// The next one who opens a table sees no book again.
+		click(15.0 + 77.0, 43.0);
+		server(level -> player().closeContainer());
+		context.waitTicks(5);
+	}
+
+	private void craft() {
+		clear();
+		command("setblock 0 " + FLOOR + " 2 crafting_table");
+		stand(at(0.5, 0.0, 0.0), at(0.5, 0.8, 2.5), ItemStack.EMPTY, ItemStack.EMPTY);
+		server(level -> {
+			player().getInventory().setItem(3, new ItemStack(Katanas.PUREST_IRON_NUGGET, 18));
+			player().getInventory().setItem(4, new ItemStack(Items.STICK));
+		});
+		context.waitTicks(5);
+		openTable();
+		this.frames = 0;
+		String clip = "katana-crafting";
+		roll(clip, 4);
+
+		for (int i = 1; i <= 9; i++) {
+			int slot = i;
+			server(level -> {
+				player().containerMenu.getSlot(slot).set(new ItemStack(Katanas.PUREST_IRON_NUGGET, 2));
+				player().getInventory().getItem(3).shrink(2);
+			});
+			roll(clip, 2);
+		}
+
+		roll(clip, 6);
+		server(level -> {
+			player().containerMenu.clicked(0, 0, ContainerInput.QUICK_MOVE, player());
+			player().containerMenu.broadcastChanges();
+		});
+		roll(clip, 10);
+		check(onServer(level -> player().getInventory().countItem(Katanas.PUREST_IRON_INGOT)) == 2, "18 nuggets made " + onServer(level -> player().getInventory().countItem(Katanas.PUREST_IRON_INGOT)) + " ingots");
+
+		for (int i = 0; i < 3; i++) {
+			int slot = 2 + 3 * i;
+			ItemStack stack = new ItemStack(i == 2 ? Items.STICK : Katanas.PUREST_IRON_INGOT);
+			server(level -> {
+				player().getInventory().clearOrCountMatchingItems(item -> item.is(stack.getItem()), false, 1, player().inventoryMenu.getCraftSlots());
+				player().containerMenu.getSlot(slot).set(stack);
+			});
+			roll(clip, 9);
+		}
+
+		photographWithHud("katana-in-the-crafting-table");
+		server(level -> player().containerMenu.clicked(0, 0, ContainerInput.QUICK_MOVE, player()));
+		roll(clip, 12);
+		check(onServer(level -> player().getInventory().countItem(Katanas.KATANA)) == 1, "It did not arrive");
+		server(level -> player().closeContainer());
+		context.waitTicks(5);
+	}
+
+	// How they look
+
+	private void photographItems() {
+		clear();
+		stand(at(0.5, 0.0, 0.0), at(0.5, 0.8, 5.0), ItemStack.EMPTY, ItemStack.EMPTY);
+		// What looks alike stands one below the other.
+		List<Item> items = List.of(Items.GHAST_TEAR, Katanas.PUREST_IRON_NUGGET, Items.IRON_NUGGET, Katanas.PUREST_IRON_INGOT, Items.IRON_INGOT, Katanas.FERRITE_DUST, Katanas.KATANA, Items.IRON_SWORD, Items.NETHERITE_SWORD);
+		server(level -> {
+			SimpleContainer container = new SimpleContainer(27);
+
+			for (int i = 0; i < items.size(); i++) {
+				container.setItem(i + 9, new ItemStack(items.get(i)));
+			}
+
+			player().openMenu(new SimpleMenuProvider((id, inventory, player) -> ChestMenu.threeRows(id, inventory, container), Component.literal("Katana")));
+		});
+		context.waitTicks(10);
+		context.getInput().setCursorPos(5.0, 5.0);
+		context.waitTicks(3);
+		clearToasts();
+		photographWithHud("katana-in-the-inventory");
+
+		for (Item item : List.of(Katanas.KATANA, Katanas.PUREST_IRON_NUGGET)) {
+			double[] position = context.computeOnClient(client -> {
+				Slot slot = ((AbstractContainerScreen<?>) client.gui.screen()).getMenu().slots.get(9 + items.indexOf(item));
+				int scale = client.getWindow().getGuiScale();
+				return new double[] {((client.getWindow().getGuiScaledWidth() - WINDOW_WIDTH) / 2 + slot.x + 8) * scale, ((client.getWindow().getGuiScaledHeight() - WINDOW_HEIGHT) / 2 + slot.y + 8) * scale};
+			});
+			context.getInput().setCursorPos(position[0], position[1]);
+			context.waitTicks(4);
+			photographWithHud(item == Katanas.KATANA ? "katana-tooltip" : "katana-nugget-tooltip");
+		}
+
+		context.setScreen(() -> null);
+		context.waitTicks(3);
+	}
+
+	private void photographGround() {
+		clear();
+		List<Item> items = List.of(Items.IRON_SWORD, Katanas.KATANA, Katanas.PUREST_IRON_INGOT, Katanas.PUREST_IRON_NUGGET, Katanas.FERRITE_DUST);
+		server(level -> {
+			for (int i = 0; i < items.size(); i++) {
+				ItemEntity drop = new ItemEntity(level, 2.0 - 0.8 * i, FLOOR + 0.1, 2.0, new ItemStack(items.get(i)), 0.0, 0.0, 0.0);
+				drop.setNeverPickUp();
+				level.addFreshEntity(drop);
+			}
+		});
+		watch(at(0.4, 1.0, 0.0), at(0.4, 0.3, 2.0));
+		photograph("katana-on-the-ground");
+
+		// In frames it can be seen at rest.
+		clear();
+		command("fill -2 " + FLOOR + " 3 3 " + (FLOOR + 3) + " 3 white_concrete");
+		server(level -> {
+			for (int i = 0; i < 3; i++) {
+				ItemFrame frame = new ItemFrame(level, new BlockPos(1 - i, FLOOR + 1, 2), Direction.NORTH);
+				frame.setItem(new ItemStack(List.of(Items.IRON_SWORD, Katanas.KATANA, Katanas.PUREST_IRON_NUGGET).get(i)));
+				level.addFreshEntity(frame);
+			}
+		});
+		watch(at(0.5, 1.6, 0.6), at(0.5, 1.5, 3.0));
+		photograph("katana-in-a-frame");
+	}
+
+	/** One in each hand, in the eyes of who holds them and of everybody else, and one alone in either hand. */
+	private void hold() {
+		clear();
+		Vec3 pos = at(0.5, 0.0, 0.0);
+		Vec3 target = at(0.5, 1.6, 10.0);
+		stand(pos, target, katana(), katana());
+		photographWithHud("katana-in-each-hand");
+		photographFromOutside("katana-in-each-hand");
+		stand(pos, target, katana(), ItemStack.EMPTY);
+		photographWithHud("katana-in-the-main-hand");
+		stand(pos, target, ItemStack.EMPTY, katana());
+		photographWithHud("katana-in-the-off-hand");
+		photographFromOutside("katana-in-the-off-hand");
+		stand(pos, target, new ItemStack(Items.IRON_SWORD), new ItemStack(Items.IRON_SWORD));
+		photographWithHud("katana-iron-swords-to-compare");
+		photographFromOutside("katana-iron-swords-to-compare");
+		stand(pos, target, katana(), katana());
+		context.runOnClient(client -> {
+			client.options.mainHand().set(HumanoidArm.LEFT);
+			client.options.broadcastOptions();
+		});
+		context.waitTicks(10);
+		photographWithHud("katana-in-each-hand-left-handed");
+		context.runOnClient(client -> {
+			client.options.mainHand().set(HumanoidArm.RIGHT);
+			client.options.broadcastOptions();
+		});
+		context.waitTicks(5);
+	}
+
+	private void photographFromOutside(String name) {
+		zoom(45);
+
+		for (CameraType camera : List.of(CameraType.THIRD_PERSON_FRONT, CameraType.THIRD_PERSON_BACK)) {
+			context.runOnClient(client -> client.options.setCameraType(camera));
+			context.waitTicks(10);
+			photograph(name + "-" + camera.name().toLowerCase(Locale.ROOT).replace('_', '-'));
+		}
+
+		context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
+		zoom(70);
+	}
+
+	/** Another player, because nobody can see themselves from the side. */
+	private ServerPlayer samurai(ServerLevel level, Vec3 pos, float yaw) {
+		CommonListenerCookie cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.nameUUIDFromBytes(new byte[] {7}), "Samurai"), false);
+		ServerPlayer samurai = new ServerPlayer(level.getServer(), level, cookie.gameProfile(), cookie.clientInformation());
+		Connection connection = new Connection(PacketFlow.SERVERBOUND);
+		new EmbeddedChannel(connection);
+		level.getServer().getPlayerList().placeNewPlayer(connection, samurai, cookie);
+		samurai.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
+		samurai.setGameMode(GameType.SURVIVAL);
+		samurai.snapTo(pos.x, pos.y, pos.z, yaw, 0.0F);
+		samurai.setYHeadRot(yaw);
+		samurai.setYBodyRot(yaw);
+		samurai.setItemInHand(InteractionHand.MAIN_HAND, katana());
+		samurai.setItemInHand(InteractionHand.OFF_HAND, katana());
+		return samurai;
+	}
+
+	private void leave(ServerPlayer samurai) {
+		server(level -> level.getServer().getPlayerList().remove(samurai));
+		context.waitTicks(5);
+	}
+
+	/** Once around them. */
+	private void watchHolding() {
+		clear();
+		ServerPlayer samurai = onServer(level -> samurai(level, at(0.5, 0.0, 0.5), 180.0F));
+		server(level -> samurai.doTick());
+		context.waitTicks(10);
+		this.frames = 0;
+		context.getInput().pressKey(InputConstants.KEY_F1);
+
+		for (int angle = 0; angle < 360; angle += 15) {
+			Vec3 camera = at(0.5, 1.5, 0.5).add(new Vec3(0.0, 0.0, -2.8).yRot((float) Math.toRadians(angle)));
+			server(level -> {
+				player().setGameMode(GameType.SPECTATOR);
+				player().teleportTo(camera.x, camera.y - 1.62, camera.z);
+			});
+			context.waitTicks(3);
+			lookAt(at(0.5, 1.0, 0.5));
+			context.waitTicks(2);
+			filmOne("katana-from-all-sides", this.frames++);
+			context.waitTick();
+		}
+
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		leave(samurai);
+	}
+
+	// What they do
+
+	/** Gets knocked back, but does nothing else. */
+	private static Mob victim(ServerLevel level, EntityType<? extends Mob> type, Vec3 pos, float yaw) {
+		Mob mob = spawn(level, type, pos, yaw);
+		mob.removeFreeWill();
+		mob.setPersistenceRequired();
+		return mob;
+	}
+
+	/** In slow motion, and then at the normal speed until it falls. */
+	private void hitTwice() {
+		clear();
+		Mob zombie = onServer(level -> {
+			Mob mob = victim(level, EntityTypes.ZOMBIE, at(0.5, 0.0, 3.2), 180.0F);
+			mob.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+			return mob;
+		});
+		stand(at(0.5, 0.0, 0.7), at(0.5, 1.3, 3.2), katana(), katana());
+		check(context.computeOnClient(client -> Math.abs(client.player.getCurrentItemAttackStrengthDelay() - 10.0F) < 0.01F), "For the client the katanas are as slow as one");
+		context.getInput().pressKey(options -> options.keyAttack);
+		film("katana-hits-twice-slowly", 14, 4);
+		float lost = onServer(level -> zombie.getMaxHealth() - zombie.getHealth());
+		// It has 2 points of armor, and 2 more from the helmet.
+		System.out.println("PLAYTHROUGH measured: one click on a zombie with a helmet did " + lost);
+		check(lost > 9.5F && lost < 12.0F, "The zombie lost " + lost);
+
+		clear();
+		server(level -> victim(level, EntityTypes.HUSK, at(0.5, 0.0, 3.2), 180.0F));
+		stand(at(0.5, 0.0, 0.9), at(0.5, 1.3, 3.2), katana(), katana());
+		this.frames = 0;
+		String clip = "katana-hits-twice";
+		roll(clip, 5);
+
+		for (int i = 0; i < 3; i++) {
+			server(level -> level.getEntitiesOfClass(Mob.class, player().getBoundingBox().inflate(8.0)).forEach(mob -> mob.teleportTo(0.5, FLOOR, 3.2)));
+			roll(clip, 2);
+			context.getInput().pressKey(options -> options.keyAttack);
+			roll(clip, 12);
+		}
+
+		roll(clip, 10);
+		check(onServer(level -> level.getEntitiesOfClass(Mob.class, player().getBoundingBox().inflate(8.0)).stream().noneMatch(Entity::isAlive)), "The husk is still there after six hits");
+	}
+
+	/** As fast as the indicator allows. Every click has to land twice, also on the way from a real client to the server. */
+	private void clickTenTimes() {
+		clear();
+		Mob husk = onServer(level -> {
+			Mob mob = victim(level, EntityTypes.HUSK, at(0.5, 0.0, 3.2), 180.0F);
+			mob.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000.0);
+			mob.getAttribute(Attributes.ARMOR).setBaseValue(0.0);
+			mob.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1.0);
+			mob.setHealth(1000.0F);
+			return mob;
+		});
+		stand(at(0.5, 0.0, 0.9), at(0.5, 1.3, 3.2), katana(), katana());
+		this.frames = 0;
+
+		for (int i = 0; i < 10; i++) {
+			context.getInput().pressKey(options -> options.keyAttack);
+			roll("katana-ten-clicks", 9);
+		}
+
+		context.waitTicks(10);
+		float lost = onServer(level -> husk.getMaxHealth() - husk.getHealth());
+		System.out.println("PLAYTHROUGH measured: ten clicks of a real client did " + lost);
+		check(lost == 120.0F, "Ten clicks did " + lost);
+		check(onServer(level -> player().getMainHandItem().getDamageValue() == 10 && player().getOffhandItem().getDamageValue() == 10), "They did not wear out evenly");
+	}
+
+	private void watchHittingTwice() {
+		clear();
+		zoom(45);
+		watch(at(-3.4, 1.6, 1.0), at(0.5, 1.0, 1.9));
+		ServerPlayer samurai = onServer(level -> samurai(level, at(0.5, 0.0, 0.7), 0.0F));
+		Mob husk = onServer(level -> victim(level, EntityTypes.HUSK, at(0.5, 0.0, 3.0), 180.0F));
+		context.getInput().pressKey(InputConstants.KEY_F1);
+
+		for (int i = 0; i < 20; i++) {
+			server(level -> samurai.doTick());
+			context.waitTick();
+		}
+
+		for (String clip : List.of("katana-hits-twice-from-the-side", "katana-hits-twice-from-the-front")) {
+			if (clip.endsWith("front")) {
+				watch(at(2.9, 1.9, 4.2), at(0.5, 1.0, 1.3));
+			}
+
+			server(level -> {
+				husk.setHealth(husk.getMaxHealth());
+				husk.teleportTo(0.5, FLOOR, 3.0);
+			});
+			this.frames = 0;
+
+			for (int tick = 0; tick < 36; tick++) {
+				if (tick % 14 == 4) {
+					server(level -> {
+						husk.teleportTo(0.5, FLOOR, 3.0);
+						husk.setHealth(husk.getMaxHealth());
+						samurai.connection.handleAttack(new ServerboundAttackPacket(husk.getId()));
+						samurai.connection.handlePunch(new ServerboundPunchPacket());
+					});
+				}
+
+				server(level -> samurai.doTick());
+
+				for (int i = 0; i < 3; i++) {
+					film(clip, i / 3.0F);
+				}
+
+				context.waitTick();
+			}
+		}
+
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		zoom(70);
+		leave(samurai);
+	}
+
+	private void film(String clip, float partialTick) {
+		if (this.frames < MOST_PICTURES) {
+			filmOne(clip, this.frames++, partialTick);
+		}
+	}
+
+	private List<Mob> husks(ServerLevel level) {
+		return level.getEntitiesOfClass(Mob.class, player().getBoundingBox().inflate(30.0), mob -> mob.isAlive() && mob.getType() == EntityTypes.HUSK);
+	}
+
+	/** Against four of them, always the nearest one first. */
+	private void fight(String clip) {
+		clear();
+		stand(at(0.5, 0.0, -4.0), at(0.5, 1.2, 5.0), katana(), katana());
+		server(level -> {
+			player().setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+			player().setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+			player().setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
+			player().setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
+
+			for (int i = 0; i < 4; i++) {
+				Mob husk = spawn(level, EntityTypes.HUSK, at(-2.5 + 2.0 * i, 0.0, 2.0 + i % 2 * 1.5), 180.0F);
+				husk.setBaby(false);
+				husk.setTarget(player());
+			}
+		});
+		this.frames = 0;
+		int clicks = 0;
+		int wait = 0;
+		int ticks = 0;
+
+		for (; ticks < MOST_PICTURES - 10 && onServer(level -> !husks(level).isEmpty()); ticks++) {
+			Vec3 nearest = onServer(level -> {
+				ServerPlayer player = player();
+				return husks(level).stream().min(Comparator.comparingDouble(player::distanceToSqr)).map(mob -> mob.position().add(0.0, 1.2, 0.0)).orElse(at(0.5, 1.2, 5.0));
+			});
+			lookAt(nearest);
+
+			if (wait-- <= 0 && nearest.distanceTo(context.computeOnClient(client -> client.player.getEyePosition())) < 2.9) {
+				context.getInput().pressKey(options -> options.keyAttack);
+				ticks++;
+				clicks++;
+				wait = 9;
+			}
+
+			roll(clip, 1);
+		}
+
+		roll(clip, 10);
+		int left = onServer(level -> husks(level).size());
+		System.out.println("PLAYTHROUGH measured: " + clicks + " clicks and " + ticks + " ticks against four husks, " + left + " left, the player has " + onServer(level -> player().getHealth()) + " health");
+		check(left == 0 && onServer(level -> player().isAlive()), left + " husks are left");
+		server(level -> player().getInventory().clearContent());
+	}
+
+	private void fight() {
+		fight("katana-fight");
+	}
+
+	private void fightFromBehind() {
+		clear();
+		context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+		fight("katana-fight-from-behind");
+	}
+}

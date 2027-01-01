@@ -118,8 +118,13 @@ abstract class Playthrough implements FabricClientGameTest {
 
 	/** One picture of a clip, for those who have something else to do in every tick. */
 	protected void filmOne(String name, int number) {
+		filmOne(name, number, 0.0F);
+	}
+
+	/** Also one between two ticks. */
+	protected void filmOne(String name, int number, float partialTick) {
 		AtomicInteger unsaved = new AtomicInteger(1);
-		context.runOnClient(client -> photographNow(client, "clip-%s-%03d.png".formatted(name, number), 0.0F, unsaved));
+		context.runOnClient(client -> photographNow(client, "clip-%s-%03d.png".formatted(name, number), partialTick, unsaved));
 	}
 
 	/** Without waiting for the next tick, unlike the pictures of the test framework. */
