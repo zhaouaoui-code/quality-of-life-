@@ -5,7 +5,7 @@ import { ask, guestsOf, inspect, isJock, overworld } from "./colorytools.js";
 import { visit } from "./ferriteland.js";
 import { test } from "./harness.js";
 
-const SQUARE = 20 * 16;
+const SQUARE = 22 * 16;
 const round = (n) => Math.round(n * 10) / 10;
 /** How long it may take to look for them, in milliseconds. */
 const TIME = 13 * 60 * 1000;
@@ -14,14 +14,18 @@ const PICTURES = 5;
 test("colories in real land", async (t) => {
     t.log("seed", world.seed);
     const { places } = await ask(t, "places", { from: { x: 0, z: 0 }, far: 2400 }), domes = [], wrong = [], totals = {}, start = Date.now(), times = [], ticks = [];
-    let last = Date.now(), looked = 0;
+    let last = Date.now(), looked = 0, isBusy = false;
     const clock = system.runInterval(() => {
-        ticks.push(Date.now() - last);
+        // What the test does itself doesn't count
+        if (isBusy) ticks.push(Date.now() - last);
         last = Date.now();
     });
     for (const [x, z] of places) {
         if (Date.now() - start > TIME) break;
+        await t.wait(2);
+        isBusy = true;
         const { dome, ticks } = await ask(t, "visit", { place: { x, z } });
+        isBusy = false;
         looked++;
         times.push(ticks);
         if (dome === undefined) wrong.push(`nothing is known about ${x} ${z}`);

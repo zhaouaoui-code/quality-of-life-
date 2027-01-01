@@ -177,14 +177,20 @@ function isLikely(view) {
 
 /** Which blocks of the front somebody sees who stands there. @param {View} view @param {Place} feet @param {Place[]} front @param {Set<number>} wall where the dome is */
 function seenFrom(view, [x, y, z], front, wall) {
-    return front.filter(([a, b, c]) => {
-        const way = [a - x, b + 0.5 - y - EYES, c - z], far = Math.hypot(...way), target = view.index(a, b, c);
-        for (let n = 0.5; n < far; n += 0.25) {
-            const at = [x + way[0] * n / far, y + EYES + way[1] * n / far, z + way[2] * n / far], spot = view.index(Math.round(at[0]), Math.floor(at[1]), Math.round(at[2]));
-            if (spot === target) return true;
+    // Goes from block to block up to the middle of the target. Whole numbers are the edges of blocks here
+    const eyes = [x + 0.5, y + EYES, z + 0.5];
+    return front.filter((target) => {
+        const way = target.map((n, axis) => n + 0.5 - eyes[axis]), at = [x, Math.floor(eyes[1]), z], steps = way.map(Math.sign);
+        /** How much of the way it is to the next block on each axis. */
+        const next = way.map((far, axis) => (far ? ((far > 0 ? at[axis] + 1 : at[axis]) - eyes[axis]) / far : Infinity)), each = way.map((far) => (far ? 1 / Math.abs(far) : Infinity));
+        for (;;) {
+            const axis = next[0] < next[1] ? next[0] < next[2] ? 0 : 2 : next[1] < next[2] ? 1 : 2;
+            at[axis] += steps[axis];
+            next[axis] += each[axis];
+            if (at.every((n, i) => n === target[i])) return true;
+            const spot = view.index(at[0], at[1], at[2]);
             if (wall.has(spot) || view.cells[spot] !== AIR) return false;
         }
-        return false;
     });
 }
 

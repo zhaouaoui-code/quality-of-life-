@@ -42,7 +42,9 @@ export function inspect({ at, turn, feet }) {
     /** @type {(...place: any[]) => string} */
     const name = (x, y, z) => `${x} ${y} ${z}`;
     for (const place of new BlockVolume({ x: at.x - WIDE, y: at.y - LOW, z: at.z - WIDE }, { x: at.x + WIDE, y: at.y + HIGH, z: at.z + WIDE }).getBlockLocationIterator()) types.set(name(place.x, place.y, place.z), dimension.getBlock(place).typeId.replace("minecraft:", ""));
+    /** @type {(place: any[]) => string} */
     const typeAt = ([x, y, z]) => types.get(name(x, y, z)) ?? "nothing", isOpen = (place) => OPEN.has(typeAt(place));
+    /** @type {(a: any[], b: any[]) => any[]} */
     const plus = ([x, y, z], [a, b, c]) => [x + a, y + b, z + c];
 
     // All air that one can reach from the middle without breaking anything
@@ -73,8 +75,8 @@ export function inspect({ at, turn, feet }) {
     const xs = hollow.map(([x]) => x), ys = hollow.map(([, y]) => y), zs = hollow.map(([, , z]) => z), size = [xs, ys, zs].map((all) => Math.max(...all) - Math.min(...all) + 1);
     if (Math.min(size[0], size[2]) < 8 || Math.max(size[0], size[2]) > 10 || size[1] !== 5) wrong.push(`${size} inside`);
 
-    // One layer: no more of the dark stone anywhere around than in the shell
-    const allBasalt = [...types.values()].filter((type) => type === "smooth_basalt").length, inShell = shell.filter((place) => typeAt(place) === "smooth_basalt").length;
+    // One layer: no more of the dark stone near to it than in the shell. A geode is never that near.
+    const allBasalt = [...types].filter(([key, type]) => type === "smooth_basalt" && key.split(" ").every((n, axis) => Math.abs(Number(n) - [at.x, at.y, at.z][axis]) <= 8)).length, inShell = shell.filter((place) => typeAt(place) === "smooth_basalt").length;
     if (allBasalt !== inShell) wrong.push(`${allBasalt} smooth basalt around, but ${inShell} in its one layer`);
     // Nothing hangs in the air
     for (const [x, y, z] of shell) if (!shell.some(([a, b, c]) => a === x && c === z && b === y - 1) && !hollow.some(([a, b, c]) => a === x && c === z && b === y - 1) && isOpen([x, y - 1, z])) wrong.push(`nothing below ${[x, y, z]}`);

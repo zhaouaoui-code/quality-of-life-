@@ -1,5 +1,5 @@
 // The Colory in caves that the tests make themselves: how it is built, who lives in it, and what happens when somebody opens it. Real caves are in colorylands.js.
-import { BlockPermutation, BlockVolume, Difficulty, Direction, EntityDamageCause, GameMode, system, world } from "@minecraft/server";
+import { BlockVolume, Difficulty, Direction, EntityDamageCause, GameMode, system, world } from "@minecraft/server";
 import { ask, guestsOf, inspect, isJock, overworld } from "./colorytools.js";
 import { ask as askGremlins } from "./gremlintools.js";
 import { CLOSING, restartTest, test } from "./harness.js";
@@ -76,12 +76,12 @@ function playerAt(t, place, mode) {
     const { x, y, z } = t.relative(place);
     return t.player(x, y, z, { mode });
 }
-/** The front of the wall in the middle: how far ahead it is at this height. */
-function frontOf(dome, found, x = 0, y = 1) {
+/** The front of the wall in the middle: how far ahead it is at this height. The back is as many blocks behind. */
+function frontOf(dome, found, x = 0, y = 1, side = 1) {
     const all = new Set(found.cells.wall.map((place) => place.join()));
     for (let z = 7; z > 0; z--) {
-        const place = seenFrom(dome, x, y, z);
-        if (all.has([place.x, place.y, place.z].join())) return z;
+        const place = seenFrom(dome, x, y, z * side);
+        if (all.has([place.x, place.y, place.z].join())) return z * side;
     }
     throw new Error("there is no wall");
 }
@@ -167,7 +167,7 @@ test("a hole that the jock doesn't see anybody through", async (t) => {
     playerAt(t, seenFrom(dome, 0, 0, frontOf(dome, found, 0, 0) + 2), GameMode.Survival);
     await t.wait(20);
     // At the back, where there is rock
-    t.dimension.createExplosion(middle(seenFrom(dome, 0, 2, -7)), 3, { breaksBlocks: true });
+    t.dimension.createExplosion(middle(seenFrom(dome, 0, 2, frontOf(dome, found, 0, 2, -1))), 3, { breaksBlocks: true });
     await t.until(() => found.cells.wall.some(([x, y, z]) => t.dimension.getBlock({ x, y, z }).isAir), 20, "the blast breaks the wall");
     await t.wait(10);
     t.equal((await known(t)).state, "open", "state");
@@ -296,7 +296,7 @@ test("gremlins still come to a cave with a Colory, but not into it", async (t) =
 }, { ticks: 6000, alone: true });
 
 test("monsters come into the cave, but not into the Colory", async (t) => {
-    const { dome } = await colory(t), before = names(guestsOf(dome)), place = t.relative(seenFrom(dome, 0, 0, 30)), jock = jockIn(dome);
+    const { dome, found } = await colory(t), before = names(guestsOf(dome)), place = t.relative(seenFrom(dome, 0, 0, 30)), jock = jockIn(dome), hollow = new Set(found.cells.hollow.map((cell) => cell.join()));
     const player = t.player(0, 0, 17, { mode: GameMode.Creative });
     player.teleport(t.at(Math.max(-19, Math.min(19, place.x)) + 0.5, 0, Math.max(2, Math.min(32, place.z)) + 0.5));
     const came = new Set(), inside = new Set();
@@ -304,7 +304,8 @@ test("monsters come into the cave, but not into the Colory", async (t) => {
     try {
         for (let n = 0; n < 300; n++) {
             await t.wait(20);
-            const guests = guestsOf(dome);
+            // Some lean on the wall from outside
+            const guests = guestsOf(dome).filter(({ location: { x, y, z } }) => hollow.has([Math.floor(x), Math.floor(y + 0.1), Math.floor(z)].join()));
             for (const mob of t.dimension.getEntities({ families: ["mob"], location: t.at(0, 4, 17), maxDistance: 26 })) if (!guests.some(({ id }) => id === mob.id)) came.add(mob.id);
             if (names(guests) !== before) inside.add(names(guests));
         }
@@ -333,7 +334,8 @@ restartTest("a Colory after the world was closed", async (t) => {
     const jock = jockIn(dome);
     jock.applyDamage(20, { cause: EntityDamageCause.magic });
     t.equal(t.health(jock), 120, "health of the jock");
-    for (const [[x, y, z]] of wall.slice(0, 40)) t.dimension.getBlock({ x, y, z }).setPermutation(BlockPermutation.resolve("minecraft:air"));
+    const [aheadX, aheadZ] = AWAY[dome.turn];
+    for (const [[x, y, z]] of wall) if ((x - dome.at.x) * aheadX + (z - dome.at.z) * aheadZ > 2) t.dimension.getBlock({ x, y, z }).setType("minecraft:air");
     const player = playerAt(t, dome.feet, GameMode.Survival);
     await t.until(() => jock.target?.id === player.id || t.health(player) < 20, 600, "it still wakes up");
 }, { ticks: 4000 });

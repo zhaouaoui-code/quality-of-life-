@@ -219,9 +219,14 @@ def common(table, experience):
     }
 
 
-# For those who live in a Colory, see scripts/colory/guests.js. As long as it is closed, nothing hurts or pushes them through the wall.
-SAFE = {"minecraft:damage_sensor": {"triggers": [{"cause": "all", "deals_damage": "no"}]}, "minecraft:knockback_resistance": {"value": 1}}
-NOBODY = {"test": "is_family", "subject": "other", "value": "nobody"}
+def guest(**groups):
+    """What those from the Overworld need to live in a Colory, see scripts/colory/guests.js. As long as it is closed they are safe: nothing hurts or pushes them through the wall."""
+    safe = {"minecraft:damage_sensor": {"triggers": [{"cause": "all", "deals_damage": "no"}]}, "minecraft:knockback_resistance": {"value": 1}, **groups.pop("safe", {})}
+    add = {"add": {"component_groups": [f"{NS}:safe", *(f"{NS}:{name}" for name in groups)]}}
+    return {f"{NS}:safe": safe, **{f"{NS}:{name}": group for name, group in groups.items()}}, {
+        f"{NS}:settle": add, f"{NS}:settle_in_deepslate": {**add, "set_property": {f"{NS}:deepslate": True}},
+        f"{NS}:open": {"remove": {"component_groups": [f"{NS}:safe"]}},
+    }
 
 
 def build_gremlin(pack, kind, home, health, experience, sounds, parts):
@@ -245,14 +250,14 @@ def build_gremlin(pack, kind, home, health, experience, sounds, parts):
         "behavior.random_stroll": {"priority": 2, "speed_multiplier": 1},
     }
     components["fire_immune" if home == "NETHER" else "hurt_on_condition"] = {} if home == "NETHER" else LAVA_HURTS
+    groups, events = guest() if has_deepslate else ({}, {})
     entity(pack, name, has_deepslate, components, "misc",
-           groups={f"{NS}:wild": {"minecraft:despawn": {"despawn_from_distance": {}}}, f"{NS}:safe": SAFE},
+           groups={f"{NS}:wild": {"minecraft:despawn": {"despawn_from_distance": {}}}, **groups},
            events={
                "minecraft:entity_spawned": {"add": {"component_groups": [f"{NS}:wild"]}},
                f"{NS}:keep": {"remove": {"component_groups": [f"{NS}:wild"]}},
                f"{NS}:let_go": {"filters": {"test": "has_nametag", "subject": "self", "operator": "==", "value": False}, "add": {"component_groups": [f"{NS}:wild"]}},
-               f"{NS}:settle": {"add": {"component_groups": [f"{NS}:safe"]}},
-               f"{NS}:open": {"remove": {"component_groups": [f"{NS}:safe"]}},
+               **events,
            })
 
 
@@ -298,14 +303,14 @@ def build_jock(pack, name, sounds, parts):
                                                "entity_types": [{"filters": {"test": "is_family", "subject": "other", "value": "player"}, "max_dist": 24}]},
     }
     components["hurt_on_condition" if has_deepslate else "fire_immune"] = LAVA_HURTS if has_deepslate else {}
-    entity(pack, name, has_deepslate, components, "monster",
-           groups={
-               f"{NS}:safe": {**SAFE, "minecraft:ambient_sound_interval": {"value": 45, "range": 45, "event_name": "ambient"}},
-               f"{NS}:home": {"minecraft:persistent": {}, "minecraft:despawn": {"filters": {**NOBODY, "subject": "self"}}},
-               f"{NS}:calm": {"minecraft:behavior.nearest_attackable_target": {"priority": 2, "must_see": True, "within_radius": 0, "entity_types": [{"filters": NOBODY, "max_dist": 0}]}},
-           },
-           events={
-               f"{NS}:settle": {"add": {"component_groups": [f"{NS}:safe", f"{NS}:home", f"{NS}:calm"]}},
-               f"{NS}:open": {"remove": {"component_groups": [f"{NS}:safe"]}},
-               f"{NS}:wake": {"remove": {"component_groups": [f"{NS}:safe", f"{NS}:calm"]}},
-           })
+    nobody = {"test": "is_family", "subject": "self", "value": "nobody"}
+    groups, events = guest(
+        safe={"minecraft:ambient_sound_interval": {"value": 45, "range": 45, "event_name": "ambient"}},
+        home={"minecraft:persistent": {}, "minecraft:despawn": {"filters": nobody}},
+        calm={"minecraft:behavior.nearest_attackable_target": {"priority": 2, "entity_types": [{"filters": {**nobody, "subject": "other"}, "max_dist": 24}]}},
+    ) if has_deepslate else ({}, {})
+    if events:
+        # What the others took the place of doesn't come back by itself
+        groups[f"{NS}:awake"] = {f"minecraft:{name}": components[name] for name in ("behavior.nearest_attackable_target", "knockback_resistance", "ambient_sound_interval")}
+        events[f"{NS}:wake"] = {"remove": {"component_groups": [f"{NS}:safe", f"{NS}:calm"]}, "add": {"component_groups": [f"{NS}:awake"]}}
+    entity(pack, name, has_deepslate, components, "monster", groups, events)

@@ -43,9 +43,8 @@ export function settle(dimension, { at, turn, number }, shape) {
     for (const [i, stand] of standsOf(number, shape).entries()) {
         if (!i && isPeaceful) continue;
         const [x, y, z] = place(stand);
-        const guest = dimension.spawnEntity(`quality_of_life:${names[i]}`, { x: x + 0.5, y, z: z + 0.5 }, { initialPersistence: true, initialRotation: random(360) - 180, spawnEvent: "quality_of_life:settle" });
-        guest.addTag(TAG);
-        guest.setProperty("quality_of_life:deepslate", y < 0);
+        const spawnEvent = `quality_of_life:settle${y < 0 ? "_in_deepslate" : ""}`;
+        dimension.spawnEntity(`quality_of_life:${names[i]}`, { x: x + 0.5, y, z: z + 0.5 }, { initialPersistence: true, initialRotation: random(360) - 180, spawnEvent }).addTag(TAG);
     }
 }
 

@@ -4,7 +4,7 @@ from .structures import Structure
 
 SEED = full("colory_seed")
 # The same numbers as in scripts/colory/places.js
-PLACEMENT = {"salt": 58204417, "spacing": 20, "separation": 9}
+PLACEMENT = {"salt": 58204417, "spacing": 22, "separation": 10}
 # How many chunks wide the land is in which a dome can stand
 CHUNKS = 6
 

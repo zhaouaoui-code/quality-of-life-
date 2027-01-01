@@ -34,6 +34,9 @@ let lists;
 /** The game doesn't say which blocks it has before the world is there. */
 const blockLists = () => (lists ??= makeLists());
 
+/** @param {string} [type] */
+export const isRock = (type = "") => blockLists().rocks.includes(type) || blockLists().cobbled.includes(type);
+
 /** What a dome may take the place of. */
 export const replaceable = () => [...blockLists().rocks, ...blockLists().cobbled, ...blockLists().kinds.filter(([kind]) => kind === SOFT).flatMap(([, types]) => types), "minecraft:air"];
 

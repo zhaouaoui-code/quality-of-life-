@@ -9,7 +9,7 @@ import { every } from "../lib/ticks.js";
 import { add, distance, middle } from "../lib/vectors.js";
 import { blocksOf, HIGH, lichenOf, nameOf, REACH, shapeOf } from "./dome.js";
 import { settle } from "./guests.js";
-import { readLand, replaceable } from "./land.js";
+import { isRock, readLand, replaceable } from "./land.js";
 import { APART, domesAround, placesAround, recall, remember, SEED, SEED_HEIGHT, WIDE } from "./places.js";
 import { findSpot, turned } from "./search.js";
 
@@ -87,7 +87,9 @@ function plan({ seen, fill }, number, shape, place) {
     }
     for (const [name, type] of types) {
         const at = place(/** @type {Block} */ (name.split(" ").map(Number)));
-        put(madeOf(type, at.y), at);
+        // Gravel would fall into a cave below
+        const isLoose = type === "gravel" && !isRock(overworld().getBlock({ ...at, y: at.y - 1 })?.typeId);
+        put(madeOf(isLoose ? "cobblestone" : type, at.y), at);
     }
     all.set("minecraft:air", shape.hollow.map(place));
     return all;
