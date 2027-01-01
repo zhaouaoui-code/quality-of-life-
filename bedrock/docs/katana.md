@@ -45,10 +45,10 @@ Everybody else gets hit, also cows. Take care at your farm.
 
 - **Both do full damage** to each of them. Only the first one can be critical, and only the first one pushes.
 - **Each katana has its own enchantments**, and they work on everybody it hits. So one can have Sharpness, and the other one Smite or Fire Aspect.
-- If your wolf, your goat or somebody else has hurt your target in the half second before, your first hit only adds what it is stronger, like with any sword. The second one still does all of its damage.
+- If your wolf, your goat or somebody else has hurt your target in the half second before, your first hit only adds what it is stronger, like with any sword. The second one still does all of its damage. But if the first one isn't stronger, neither of them does anything.
 - Each katana wears out by 1 for each of its hits, however many it strikes. If one breaks, you go on with the other.
 - The second hit still reaches somebody who got away up to a block and a half further than you can reach.
-- Put one of them away before the second hit, and there is none.
+- Put one of them away before the second hit, and there is none, and the pattern starts over.
 - Whoever raises a shield in time stops a hit with it, and the shield has to bear that one hit.
 - Things that one click breaks, such as boats and armor stands, get just one hit, and they don't count for the pattern.
 
