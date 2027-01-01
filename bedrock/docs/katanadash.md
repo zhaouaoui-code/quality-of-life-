@@ -24,7 +24,7 @@ Hold a katana in each hand and **use** the Dash Katana: right-click, the left tr
 - Walls, closed doors, fences and panes stop you. You never end inside of a block or behind a wall.
 - You go up steps of one block, stairs and slabs, and down stairs and slopes.
 - It breaks nothing and opens nothing.
-- Cobwebs and roots hold you. Through water up to your hips, and through lava, you get half as far.
+- Cobwebs and roots hold you. Through water up to your hips, and through lava, you only get half as far.
 
 **In the air** you fly the 7 blocks level, and then you fall on like after a jump while running. So with a jump before it you get over a gap of about 11 blocks. You can do it once until your feet touch the ground, water or a ladder again. A dash doesn't make a deep fall less dangerous: you still lose what the whole way down costs you, unless you land in the middle of the dash.
 
@@ -38,7 +38,7 @@ Each enemy whom you touch, up to half a block beside you, gets a cut of both bla
 - It hits monsters, whoever fights with you right now, and other players where PvP is on. You go past animals, pets, villagers, baristas, traders, calm golems and whoever is on a lead without hurting them.
 - Nobody is pushed away, and bleeding doesn't get in the way of your next hit.
 - Another dash lets them bleed for 2 seconds from the beginning again. It doesn't add up.
-- Milk and a totem end it. Whoever bleeds to death was killed by you, with everything that they drop.
+- Milk and a totem end it. Whoever bleeds to death was killed by you, with everything that they drop. Looting helps with that in either hand. No other enchantment changes the dash.
 - The wither, the Ender Dragon, wardens, elder guardians and the Shroom Lord get the 6 damage, but they don't bleed.
 
 **You are unhurt** from the moment in which the blades cross until a tenth of a second after the way. Nothing does any damage, pushes you, sets you on fire or poisons you. Only the void and the command /kill still do. If you end in lava, it burns you as always.
@@ -56,5 +56,4 @@ Each enemy whom you touch, up to half a block beside you, gets a cut of both bla
 - If you run while you dash, or if the server is slow, you get up to 7.7 blocks far.
 - A boat or a shulker is as solid as a block in Bedrock. You jump past it in one go if there is room behind it, and otherwise it stops you.
 - If you use it in the air while it recharges, nothing says how long it still takes, because the game doesn't tell the add-on about it. You see the gray, and at a block it says "Ready again in 7 seconds".
-- Looting works in either hand.
 - An animal or a golem that is angry with you only counts as an enemy once it has hit you, or you have hit it.
