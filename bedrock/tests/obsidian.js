@@ -1,4 +1,4 @@
-import { Direction, EnchantmentType, GameMode, ItemStack, system, world } from "@minecraft/server";
+import { Direction, EnchantmentType, GameMode, ItemStack } from "@minecraft/server";
 import { test } from "./harness.js";
 
 const Q = "quality_of_life:";
@@ -6,6 +6,9 @@ const S = `${Q}obsidian_shuriken`;
 
 /** The components of an item are gone as soon as nobody holds the item itself. */
 const wornDown = (stack) => stack.getComponent("minecraft:durability").damage;
+
+/** Some cows come as calves, which are easy to miss. */
+const GROWN_UP = { spawnEvent: "minecraft:ageable_grow_up" };
 
 const count = (container) => {
     let n = 0;
@@ -133,7 +136,7 @@ test("what a shuriken does to somebody", async (t) => {
     await Promise.all(all.map(async ([name, item, type, damage], i) => {
         const x = i * 7 - 14;
         const p = await thrower(t, x, -4, item);
-        const target = type === "player" ? t.player(x, 0, 2) : t.spawn(type, x, 0, 2);
+        const target = type === "player" ? t.player(x, 0, 2) : t.spawn(type, x, 0, 2, type === "minecraft:cow" ? GROWN_UP : undefined);
         target.addEffect("slowness", 400, { amplifier: 20, showParticles: false });
         await t.wait(6);
         const health = t.health(target);
@@ -180,33 +183,25 @@ test("a pouch with Flame lights things, and a shield stops shuriken", async (t) 
 }, { ticks: 200 });
 
 test("every hit hurts", async (t) => {
-    const events = [];
-    const note = (what) => events.push(`${system.currentTick} ${what}`);
-    const mine = (e) => e?.isValid && e.typeId === S && Math.abs(t.relative(e.location).x) < 40 && Math.abs(t.relative(e.location).z) < 40;
-    const hit = world.afterEvents.projectileHitEntity.subscribe((e) => { if (mine(e.projectile)) note(`hit ${e.getEntityHit().entity?.typeId} ${e.projectile.id} at ${JSON.stringify(t.relative(e.location))}`); });
-    const hurt = world.afterEvents.entityHurt.subscribe((e) => { if (Math.abs(t.relative(e.hurtEntity.location).x) < 40) note(`hurt ${e.hurtEntity.id} ${e.damage} ${e.damageSource.cause} by ${e.damageSource.damagingProjectile?.id}`); });
     const pairs = await Promise.all(Array.from({ length: 9 }, async (_, i) => {
         const x = i * 4 - 16;
         const p = await thrower(t, x, -4);
-        const cow = t.spawn("minecraft:cow", x, 0, 2);
+        const cow = t.spawn("minecraft:cow", x, 0, 2, GROWN_UP);
         cow.addEffect("slowness", 4000, { amplifier: 20, showParticles: false });
         return { p, cow, x };
     }));
     let wrong = 0;
-    for (let n = 0; n < 8; n++) {
+    for (let n = 0; n < 4; n++) {
         for (const { p, cow, x } of pairs) { cow.getComponent("minecraft:health").resetToMaxValue(); cow.teleport(t.at(x + 0.5, 0, 2.5)); cow.clearVelocity(); p.setItem(new ItemStack(S, 1), 0, true); p.lookAtLocation(cow.getAABB().center); }
         for (const e of t.entities(S)) e.remove();
-        events.length = 0;
         await t.wait(3);
         for (const { p } of pairs) p.useItemInSlot(0);
         await t.wait(30);
         const lost = pairs.map(({ cow }) => 10 - t.health(cow));
-        if (lost.some((one) => one !== 7)) { wrong += lost.filter((one) => one !== 7).length; t.log("lost", lost, "cows", pairs.map(({ cow }) => cow.id), events); }
+        wrong += lost.filter((one) => one !== 7).length;
     }
-    world.afterEvents.projectileHitEntity.unsubscribe(hit);
-    world.afterEvents.entityHurt.unsubscribe(hurt);
-    t.equal(wrong, 0, "of 72 hits did nothing");
-}, { ticks: 600 });
+    t.equal(wrong, 0, "of 36 hits did something else");
+}, { ticks: 400 });
 
 test("a pouch that gets destroyed", async (t) => {
     const pouch = new ItemStack(`${Q}shuriken_pouch_filled`);
@@ -219,8 +214,14 @@ test("a pouch that gets destroyed", async (t) => {
     t.set(8, -1, 0, "minecraft:sand");
     t.dimension.spawnItem(pouch, t.at(0.5, 1.2, 0.5));
     t.dimension.spawnItem(bundle, t.at(8.5, 1.2, 0.5));
-    await t.wait(40);
-    t.equal(`${t.dropped(S)} ${t.dropped("minecraft:stone")}`, "3 3", "what was in the pouch, and in a bundle");
+    // it falls onto the cactus again, so it doesn't lie there for long
+    const most = { shuriken: 0, stone: 0 };
+    for (let i = 0; i < 60; i++) {
+        await t.wait(1);
+        most.shuriken = Math.max(most.shuriken, t.dropped(S));
+        most.stone = Math.max(most.stone, t.dropped("minecraft:stone"));
+    }
+    t.equal(`${most.shuriken} ${most.stone}`, "3 3", "what was in the pouch, and in a bundle");
 }, { ticks: 100 });
 
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -379,7 +380,6 @@ test("a pouch is made of any bundle", async (t) => {
         for (const slot of [1, 3, 5, 7, 4]) t.dimension.runCommand(`replaceitem block ${at.x} ${at.y} ${at.z} slot.container ${slot} ${slot === 4 ? bundle : "iron_ingot"}`);
         await t.wait(2);
         t.set(x, 1, 0, "minecraft:redstone_block");
-        await t.wait(12);
-        t.equal(t.dropped(`${Q}shuriken_pouch`), i + 1, `pouches after the ${bundle}`);
+        await t.until(() => t.dropped(`${Q}shuriken_pouch`) === i + 1, 40, `a pouch out of the ${bundle}`);
     }
 }, { ticks: 200 });

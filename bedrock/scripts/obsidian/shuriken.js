@@ -5,7 +5,7 @@ import { every } from "../lib/ticks.js";
 import { add, length, normalize, times } from "../lib/vectors.js";
 import { isAlive, isBoss, isMonster, isPlayer, mayHurt } from "../lib/who.js";
 import { splinter } from "./chipping.js";
-import { breakGlass, cutVines, mayChange } from "./cutting.js";
+import { breakGlass, cutVines, lightCampfire, mayChange } from "./cutting.js";
 
 /** @typedef {import("@minecraft/server").Entity} Entity */
 /** @typedef {import("@minecraft/server").Player} Player */
@@ -122,11 +122,13 @@ function shatters(flight) {
 world.afterEvents.projectileHitBlock.subscribe((event) => {
     const { projectile } = event;
     if (!projectile.isValid || projectile.typeId !== SHURIKEN) return;
+    const { block, face } = event.getBlockHit();
     const flight = flying.get(projectile.id);
+    if (flight && !flight.spent && projectile.hasComponent("minecraft:onfire") && mayChange(throwerOf(projectile), true)) lightCampfire(block);
     if (flight && shatters(flight)) return;
     flying.delete(projectile.id);
     projectile.setProperty(STUCK, true);
-    projectile.setDynamicProperty(ON_TOP, event.getBlockHit().face === "Up");
+    projectile.setDynamicProperty(ON_TOP, face === "Up");
     lie(projectile, SHAKES_FOR);
 });
 

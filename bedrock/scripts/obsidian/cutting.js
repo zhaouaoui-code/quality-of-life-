@@ -110,6 +110,11 @@ function cut(block, thrower) {
     }
 }
 
+/** A burning shuriken lights TNT and candles by itself, but no campfires. @param {Block} block */
+export function lightCampfire(block) {
+    if (/^minecraft:(soul_)?campfire$/.test(block.typeId) && !block.isWaterlogged) block.setPermutation(block.permutation.withState("extinguished", false));
+}
+
 /** @param {Block} part @param {Player} thrower */
 function holds(part, thrower) {
     const { x, y, z } = part.location;
