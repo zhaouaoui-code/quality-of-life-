@@ -215,6 +215,11 @@ final class CavePlan {
 
 	private boolean build() {
 		makeRooms();
+
+		if (rooms.isEmpty()) {
+			return false;
+		}
+
 		joinRooms();
 
 		if (look == CaveLook.OPENING) {
@@ -281,11 +286,12 @@ final class CavePlan {
 		double biggest = (5.2 + reach * 0.19) * between(0.85, 1.2);
 
 		for (int i = 0; i < count; i++) {
-			double size = i == 0 ? biggest : biggest * between(0.45, 0.9);
+			boolean isFirst = rooms.isEmpty();
+			double size = isFirst ? biggest : biggest * between(0.45, 0.9);
 
 			for (int attempt = 0; attempt < 30; attempt++) {
 				double angle = between(0, 2 * Math.PI);
-				double far = i == 0 ? between(0, 0.3) * reach : Math.sqrt(random.nextDouble()) * Math.max(0, reach - size);
+				double far = isFirst ? between(0, 0.3) * reach : Math.sqrt(random.nextDouble()) * Math.max(0, reach - size);
 				double along = far * Math.cos(angle);
 				double across = far * Math.sin(angle) * narrow;
 				double x = middleX + along * Math.cos(turn) - across * Math.sin(turn);
@@ -300,7 +306,7 @@ final class CavePlan {
 				double highestFloor = lowestGround(x, z, size + 2) - COVER - high - between(1, 4);
 				double floor = highestFloor;
 
-				if (i > 0) {
+				if (!isFirst) {
 					Room first = rooms.get(0);
 					double apart = Math.hypot(x - first.x, z - first.z);
 					floor = first.floor(first.x, first.z) + between(-0.95, 0.3) * Math.min(apart, 34);
@@ -309,7 +315,7 @@ final class CavePlan {
 				}
 
 				Pocket pocket = random.nextInt(5) < 2 ? nearestPocket(x, z, floor, size + 14) : null;
-				floor = Math.min(highestFloor, pocket != null && i > 0 ? pocket.floor + between(-2, 2) : floor);
+				floor = Math.min(highestFloor, pocket != null && !isFirst ? pocket.floor + between(-2, 2) : floor);
 
 				if (floor >= LOWEST_FLOOR && hasRoom(x, z, floor, size, high) && !isCavern(x, z, floor, size, high)) {
 					rooms.add(room(x, z, floor, size, high));
@@ -321,7 +327,11 @@ final class CavePlan {
 		if (rooms.isEmpty()) {
 			// The land is low here, so it lies as high as it can.
 			double high = 6.0;
-			rooms.add(room(middleX, middleZ, Math.max(LOWEST_FLOOR, lowestGround(middleX, middleZ, 7) - COVER - high - 1), 5.0, high));
+			double floor = Math.max(LOWEST_FLOOR, lowestGround(middleX, middleZ, 7) - COVER - high - 1);
+
+			if (!isCavern(middleX, middleZ, floor, 5.0, high)) {
+				rooms.add(room(middleX, middleZ, floor, 5.0, high));
+			}
 		}
 	}
 

@@ -176,7 +176,7 @@ public class FerriteFilmTest extends CaveFilms {
 	/** From its biggest room to a cave of the land, and a bit on in there. */
 	private static List<BlockPos> wayOut(ServerLevel level, FerriteCavePiece cave) {
 		Caves.load(level, cave.cave().inflatedBy(36));
-		Map<BlockPos, BlockPos> before = Caves.walk(level, cave.room(), cave.cave().inflatedBy(20), 1);
+		Map<BlockPos, BlockPos> before = Caves.walkBelow(level, cave, cave.cave().inflatedBy(20), 1);
 		Map<BlockPos, Integer> elsewhere = new HashMap<>();
 
 		for (Map.Entry<BlockPos, BlockPos> step : before.entrySet()) {

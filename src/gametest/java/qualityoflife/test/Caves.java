@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.Predicate;
+import java.util.stream.IntStream;
 
 import net.fabricmc.fabric.api.tag.convention.v2.ConventionalBlockTags;
 import net.minecraft.core.BlockPos;
@@ -116,6 +118,15 @@ final class Caves {
 	 * @return for every place where one can stand the one before it, the nearest first
 	 */
 	static Map<BlockPos, BlockPos> walk(BlockGetter level, BlockPos start, BoundingBox box, int drop) {
+		return walk(level, start, box, drop, pos -> true);
+	}
+
+	/** The same, but never through the open air outside. */
+	static Map<BlockPos, BlockPos> walkBelow(ServerLevel level, FerriteCavePiece cave, BoundingBox box, int drop) {
+		return walk(level, cave.room(), box, drop, pos -> cave.isHollow(pos) || isBelowGround(level, pos));
+	}
+
+	private static Map<BlockPos, BlockPos> walk(BlockGetter level, BlockPos start, BoundingBox box, int drop, Predicate<BlockPos> isAllowed) {
 		Map<BlockPos, BlockPos> before = new LinkedHashMap<>();
 		ArrayDeque<BlockPos> waiting = new ArrayDeque<>();
 		before.put(start, start);
@@ -146,7 +157,7 @@ final class Caves {
 			}
 
 			for (BlockPos pos : next) {
-				if (box.isInside(pos) && !before.containsKey(pos) && isFooting(level, pos)) {
+				if (box.isInside(pos) && !before.containsKey(pos) && isFooting(level, pos) && isAllowed.test(pos)) {
 					before.put(pos, at);
 					waiting.add(pos);
 				}
@@ -167,9 +178,15 @@ final class Caves {
 		return way;
 	}
 
+	/** Whether there are at least three blocks of ground above it. Trees aren't ground. */
+	private static boolean isBelowGround(ServerLevel level, BlockPos pos) {
+		return IntStream.range(pos.getY() + 2, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, pos.getX(), pos.getZ())).mapToObj(pos::atY).map(level::getBlockState)
+				.filter(state -> state.blocksMotion() && !state.is(BlockTags.LOGS) && !state.is(BlockTags.LEAVES)).limit(3).count() == 3;
+	}
+
 	/** In another cave, and not below the sky. */
 	static boolean isElsewhere(ServerLevel level, FerriteCavePiece cave, BlockPos pos) {
-		return pos.getY() < level.getHeight(Heightmap.Types.OCEAN_FLOOR, pos.getX(), pos.getZ()) - 3 && BlockPos.betweenClosedStream(pos.offset(-2, -2, -2), pos.offset(2, 2, 2)).noneMatch(cave::isHollow);
+		return isBelowGround(level, pos) && BlockPos.betweenClosedStream(pos.offset(-2, -2, -2), pos.offset(2, 2, 2)).noneMatch(cave::isHollow);
 	}
 
 	// Looking at the blocks
@@ -344,8 +361,8 @@ final class Caves {
 
 		counts.put("edge percent", edges[0][0] == 0 ? 100 : Math.round(1500.0F * edges[1][0] / edges[0][0]));
 		BoundingBox surroundings = box.inflatedBy(16);
-		Map<BlockPos, BlockPos> both = walk(level, cave.room(), surroundings, 1);
-		Map<BlockPos, BlockPos> drops = walk(level, cave.room(), surroundings, 3);
+		Map<BlockPos, BlockPos> both = walkBelow(level, cave, surroundings, 1);
+		Map<BlockPos, BlockPos> drops = walkBelow(level, cave, surroundings, 3);
 
 		for (BlockPos pos : both.keySet()) {
 			if (level.getBlockState(pos).is(Ferrite.THERMITE)) {
