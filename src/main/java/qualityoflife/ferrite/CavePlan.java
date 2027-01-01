@@ -25,6 +25,8 @@ final class CavePlan {
 	/** The space between the grass and the highest air of the cave. */
 	static final int COVER = 5;
 	private static final int TRIES = 6;
+	/** At least so far to each side it looks for other caves. */
+	private static final double NEIGHBORHOOD = 64.0;
 	/** A tunnel rather leads to a cave of the land that has at least so many places on the grid. */
 	private static final int WIDE = 8;
 	/** How many numbers each part of a spike has. */
@@ -159,7 +161,7 @@ final class CavePlan {
 	 * @return a cave that one can walk through, or null if there is no room for one
 	 */
 	static @Nullable CavePlan make(CaveLand land, long seed, int middleX, int middleZ, double reach, int furthest, CaveLook look) {
-		int half = (int) Math.ceil((reach + 24) / GRID);
+		int half = (int) Math.ceil(Math.max(reach + 24, NEIGHBORHOOD) / GRID);
 		int size = 2 * half + 1;
 		byte[][] columns = new byte[size * size][];
 
@@ -659,7 +661,7 @@ final class CavePlan {
 
 	private void joinCaves() {
 		int wanted = reach < 17 ? 1 + random.nextInt(2) : reach < 36 ? 2 + random.nextInt(2) : 3 + random.nextInt(3);
-		int most = wanted + 2;
+		int enough = wanted;
 		List<Pocket> pockets = new ArrayList<>(this.pockets);
 
 		for (int i = 0; i < 12 && joined.size() < wanted && !pockets.isEmpty(); i++) {
@@ -669,7 +671,7 @@ final class CavePlan {
 			Room room = null;
 
 			for (Pocket pocket : pockets) {
-				double badness = 4 * Math.max(0, WIDE - pocket.size);
+				double badness = 2 * Math.max(0, WIDE - pocket.size);
 
 				for (Room one : rooms) {
 					double cost = badness + Math.hypot(one.x - pocket.x, one.z - pocket.z) - one.size + 1.7 * Math.abs(one.floor(one.x, one.z) - pocket.floor);
@@ -699,7 +701,7 @@ final class CavePlan {
 			Pocket pocket = best;
 			pockets.remove(pocket);
 
-			if (lowest > 105) {
+			if (lowest > (joined.size() < enough ? 105 : 60)) {
 				break;
 			}
 
@@ -713,7 +715,7 @@ final class CavePlan {
 				ways.add(way);
 				joined.add(pocket);
 				// Such a small one is soon at its end, so there is another one besides it.
-				wanted += pocket.size < WIDE && wanted < most ? 1 : 0;
+				wanted += pocket.size < WIDE && wanted < enough + 2 ? 1 : 0;
 				pockets.removeIf(other -> Math.hypot(other.x - pocket.x, other.z - pocket.z) < 18 + reach * 0.3);
 			}
 		}

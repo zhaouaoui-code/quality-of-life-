@@ -347,7 +347,13 @@ final class Caves {
 			}
 
 			if (state.is(Blocks.CHERRY_LOG) && hangs(level, at)) {
-				problems.add("a tree without ground at " + at.toShortString());
+				BlockPos log = at.immutable();
+
+				if (IntStream.rangeClosed(1, 8).anyMatch(down -> cave.isHollow(log.below(down)) || level.getBlockState(log.below(down)).is(Ferrite.FERRITE))) {
+					problems.add("a tree without ground at " + at.toShortString());
+				} else {
+					counts.merge("ends of branches", 1, Integer::sum);
+				}
 			}
 
 			if (state.is(Blocks.PALE_OAK_LOG) && hangsOver(level, at)) {
