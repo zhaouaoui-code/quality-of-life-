@@ -1,4 +1,5 @@
 import { BlockVolume, Direction, EntityDamageCause, GameMode, ItemStack, system, world } from "@minecraft/server";
+import { spawnSimulatedPlayer } from "@minecraft/server-gametest";
 import { test } from "./harness.js";
 
 const Q = "quality_of_life:";
@@ -1002,3 +1003,34 @@ test("ground slam in water and on a ladder", async (t) => {
     t.equal(await slamAt(2), "1,10", "on a ladder");
     t.equal(await slamAt(6), "0,0", "but not far up on it");
 });
+
+for (const far of [160, 320]) test(`TRY somebody leaves ${far} blocks away`, async (t) => {
+    const player = t.player(0, 0, 0), gone = {}, results = [];
+    await t.wait(10);
+    await give(t, player, { damage: 10 });
+    const isThere = (z) => { try { return t.block(0, 0, z) !== undefined; } catch { return false; } };
+    for (let round = 0; round < 24; round++) {
+        const row = [];
+        for (const z of [6, 10, 13]) row.push(await dummy(t, "minecraft:zombie", 0, 0, z, 20));
+        const at = { x: t.origin.x - far, y: t.origin.y, z: t.origin.z }, area = `away${far}_${round}`;
+        t.dimension.runCommand(`tickingarea add circle ${at.x} ${at.y} ${at.z} 4 ${area} true`);
+        const other = spawnSimulatedPlayer({ dimension: t.dimension, ...at }, area, GameMode.Survival);
+        await look(t, player, middle(row[0]));
+        await t.wait(20);
+        const early = round % 8, start = system.currentTick;
+        let thrown = -1, back = -1;
+        for (let tick = 0; tick < 60; tick++) {
+            if (tick === 0) { other.disconnect(); if (round % 3) t.dimension.runCommand(`tickingarea remove ${area}`); }
+            if (tick === early) { player.useItemInSlot(0); thrown = system.currentTick; }
+            if (tick === early + 1) player.stopUsingItem();
+            if (back < 0 && tick > early + 3 && inSlot(player)) back = system.currentTick - thrown;
+            for (const z of [3, 9, 20, 35]) if (!isThere(z)) gone[`${round % 3 ? "area" : "player"} ${tick}`] = (gone[`${round % 3 ? "area" : "player"} ${tick}`] ?? 0) + 1;
+            await t.wait(1);
+        }
+        if (!(round % 3)) t.dimension.runCommand(`tickingarea remove ${area}`);
+        results.push(`${early}:${row.filter((mob) => mob.isValid && t.health(mob) < 20).length}/${back}`);
+        for (const mob of row) if (mob.isValid) mob.remove();
+        await t.wait(5);
+    }
+    t.log("hits and when it was back", results.join(" "), "land gone in ticks", gone);
+}, { ticks: 3600 });
