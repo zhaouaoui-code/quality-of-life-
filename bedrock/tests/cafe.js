@@ -260,18 +260,19 @@ test("the barista stays behind the counter", async (t) => {
     const player = t.player(0, 0, 8);
     await t.wait(60);
     const [barista] = t.entities(BARISTA);
-    const where = {};
+    const where = {}, spots = new Set();
     const watch = async (ticks) => {
         for (let i = 0; i < ticks; i += 10) {
             await t.wait(10);
             const at = t.relative(barista.location);
             where[cell(at)] = (where[cell(at)] ?? 0) + 1;
+            spots.add(short(at).join());
             t.ok(isInside(at), `it is at ${short(at)}`);
         }
     };
     await watch(4000);
     t.log("where it was", where);
-    t.ok(Object.keys(where).length > 1, "it never moves");
+    t.ok(spots.size > 1, "it never moves");
     // Pushed out, also to places that are near its own press: on the terrace, and in the shop
     for (const [x, z] of [[3.5, 8.5], [0.5, 5.5], [-1.5, 5.5], [-1.5, 6.5], [0.5, 4.5], [1.5, 2.5]]) {
         barista.teleport(t.at(x, 0, z));
@@ -417,6 +418,8 @@ test("monsters hunt a barista only where it has no press", async (t) => {
 // ---- trading
 
 test("what a barista trades", async (t) => {
+    // So that it stays near the player
+    t.set(-2, 0, 0, PRESS);
     const player = t.player(0, 0, 3), barista = t.spawn(BARISTA, 0, 0, 0);
     await t.wait(20);
     t.equal(await isSoldOut(t, barista), false, "sold out");
@@ -450,6 +453,8 @@ test("new supplies twice a day", async (t) => {
 
 test("a barista in a bucket is still the same", async (t) => {
     const kept = () => world.structureManager.getWorldStructureIds().filter((id) => id.startsWith(BARISTA)).length, others = kept();
+    // So that it stays near the player, before and after
+    for (const x of [-2, 10]) t.set(x, 0, 0, PRESS);
     const player = t.player(0, 0, 3), clara = known(t, "clara", 0, 0, 0);
     await t.wait(110);
     clara.getComponent("minecraft:health").setCurrentValue(13);
