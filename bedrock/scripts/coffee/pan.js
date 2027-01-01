@@ -1,7 +1,8 @@
 // The pan: up to nine coffee berries lie in it and dry in the sun, each on its own.
-import { ItemStack, PlayerPermissionLevel, system } from "@minecraft/server";
+import { ItemStack, PlayerPermissionLevel } from "@minecraft/server";
 import { drop, give, useUp, worn } from "../lib/items.js";
 import { playSound } from "../lib/places.js";
+import { isNewClick } from "./clicks.js";
 import { BERRY, DARK, DAY_OF_SUN, LIGHT, LONGEST, PAN, PLACES, STAGES, fillingOf, showFilling, stageOf } from "./roasts.js";
 import { LOOK_EVERY, hasSky, hasSun, lookAtSun } from "./sun.js";
 
@@ -14,21 +15,6 @@ import { LOOK_EVERY, hasSky, hasSun, lookAtSun } from "./sun.js";
 const CONTENT = "content";
 /** The name of the scheduled event that makes a pan look at the sun. Only one with something to dry does. */
 const DRY = "quality_of_life:dry";
-/** While somebody holds the button, a click comes at least this often. */
-const HELD = 6;
-
-/** When somebody clicked on a pan the last time, and whether that put something in. @type {Map<string, {tick: number, putsIn: boolean}>} */
-const clicks = new Map();
-/** @param {string} playerId */
-export const forgetClicks = (playerId) => void clicks.delete(playerId);
-
-/** Holding the button goes on putting in. It never takes out, or the beans would go in and out. @param {Player} player @param {boolean} putsIn */
-function isNewClick(player, putsIn) {
-    const last = clicks.get(player.id), isHeld = last !== undefined && system.currentTick - last.tick <= HELD;
-    const counts = !isHeld || (putsIn && last.putsIn);
-    clicks.set(player.id, { tick: system.currentTick, putsIn: counts ? putsIn : last.putsIn });
-    return counts;
-}
 
 /** @param {number[]} beans */
 const count = (beans) => STAGES.map((_, stage) => beans.filter((sun) => stageOf(sun) === stage).length);
@@ -91,7 +77,7 @@ export function use(player, block) {
 }
 
 /** Puts something into the inventory, but into the empty hand only if there is no other place. Otherwise the next click would put it back. @param {Player} player @param {Stack} stack */
-function store(player, stack) {
+export function store(player, stack) {
     const container = player.getComponent("minecraft:inventory")?.container;
     const slots = Array.from({ length: container?.size ?? 0 }, (_, slot) => slot).filter((slot) => slot !== player.selectedSlotIndex);
     const isThere = slots.some((slot) => container?.getItem(slot)?.typeId === stack.typeId), free = slots.find((slot) => !container?.getItem(slot));

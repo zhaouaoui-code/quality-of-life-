@@ -379,6 +379,361 @@ test("how far a pan reaches", async (t) => {
     }
 });
 
+// ---- metal in the pan
+
+const GOLD_INGOT = "minecraft:gold_ingot", IRON_INGOT = "minecraft:iron_ingot", GOLD = "minecraft:gold_nugget", IRON = "minecraft:iron_nugget", DUST = `${Q}ferrite_dust`;
+const METAL = [GOLD_INGOT, IRON_INGOT, GOLD, IRON, DUST], METAL_PAN = `${Q}pan_with_metal`;
+const isPan = (type) => type === PAN || /pan_with_(little|much)_/.test(type);
+/** Lets somebody find something, as if it had been in a block. */
+async function find(t, player, found) {
+    system.sendScriptEvent(`${Q}coffee_find`, JSON.stringify({ player: player.name, found }));
+    await t.wait(2);
+}
+/** Gives somebody a pan with this in it. */
+async function holdFilled(t, player, found) {
+    t.hold(player, PAN);
+    await find(t, player, found);
+}
+const carriedMetal = async (t, player) => (await rushOf(t, player)).carried.join("/");
+const pocketed = (t, player) => METAL.map((type) => t.carried(player, type)).join("/");
+const metalAround = (t, distance = 30) => METAL.map((type) => t.dropped(type, distance)).join("/");
+const metalIn = async (t, x, y, z) => (await inPan(t, x, y, z)).metal?.join("/");
+const lore = (stack) => stack.getRawLore().map(({ translate, with: what }) => `${translate.split(".").slice(3).join(".")} ${what ?? ""}`.trim()).join(", ");
+
+test("what is found stays in the pan", async (t) => {
+    const player = t.player(0, 0, 0);
+    await t.wait(10);
+    t.hold(player, PAN, 5);
+    await find(t, player, [0, 0, 2, 0, 0]);
+    t.equal(`${t.held(player).typeId} ${t.held(player).amount} ${t.carried(player, PAN)} ${t.dropped(PAN)}`, `${Q}pan_with_little_gold 1 4 0`, "one pan has it, the others are put away");
+    t.log("lore", t.held(player).getRawLore());
+    t.equal(lore(t.held(player)), "holds.gold_nugget 2, take", "what it says");
+    await find(t, player, [0, 0, 1, 0, 0]);
+    await find(t, player, [0, 0, 3, 0, 0]);
+    t.equal(`${t.held(player).typeId} ${await carriedMetal(t, player)}`, `${Q}pan_with_much_gold 0/0/6/0/0`, "more of it");
+    await find(t, player, [1, 0, 0, 0, 0]);
+    await find(t, player, [0, 0, 0, 2, 1]);
+    await find(t, player, [0, 1, 0, 0, 1]);
+    t.equal(`${t.held(player).typeId} ${await carriedMetal(t, player)}`, `${Q}pan_with_much_gold_ingot_and_iron_ingot_and_dust 1/1/6/2/2`, "everything");
+    t.equal(lore(t.held(player)), "holds.gold_ingot 1, holds.iron_ingot 1, holds.gold_nugget 6, holds.iron_nugget 2, holds.ferrite_dust 2, take", "what it says");
+    t.equal(metalAround(t), "0/0/0/0/0", "nothing falls down");
+    // 64 of each fit in
+    await find(t, player, [0, 0, 57, 0, 64]);
+    await find(t, player, [0, 0, 2, 1, 1]);
+    t.equal(await carriedMetal(t, player), "1/1/64/3/64", "a full pan");
+    await t.wait(20);
+    t.equal(METAL.map((type) => t.dropped(type) + t.carried(player, type)).join("/"), "0/0/1/0/3", "what doesn't fit");
+    // a name stays
+    const named = new ItemStack(PAN);
+    named.nameTag = "Goldie";
+    t.hold(player, named);
+    await find(t, player, [0, 0, 1, 0, 0]);
+    t.equal(t.held(player).nameTag, "Goldie", "its name");
+}, { ticks: 300 });
+
+test("every look of a pan with metal", async (t) => {
+    const player = t.player(0, 0, 0);
+    await t.wait(10);
+    const seen = new Set();
+    for (const gold of [0, 1, 2]) for (const iron of [0, 1, 2]) for (const dust of [0, 1]) for (const much of [0, 1]) {
+        if (!gold && !iron && !dust) continue;
+        // 1: nuggets, 2: an ingot, and nuggets only if it is much
+        const nuggets = (kind) => (kind === 1 || (kind === 2 && much) ? (much ? 6 : 1) : 0);
+        const found = [Number(gold === 2), Number(iron === 2), nuggets(gold), nuggets(iron), dust * (much ? 6 : 1)];
+        await holdFilled(t, player, found);
+        t.equal(await carriedMetal(t, player), found.join("/"), "what is in it");
+        seen.add(t.held(player).typeId);
+        await use(t, player, 0, -1, 2);
+        t.equal(`${t.block(0, 0, 2).typeId} ${await metalIn(t, 0, 0, 2)}`, `${METAL_PAN} ${found.join("/")}`, "the block");
+        t.ok(!t.held(player), "the pan is not in the hand any more");
+        await touch(t, player, 0, 0, 2);
+        t.equal(`${t.block(0, 0, 2).typeId} ${pocketed(t, player)}`, `${PAN} ${found.join("/")}`, "what comes out");
+        container(player).clearAll();
+        t.set(0, 0, 2, "minecraft:air");
+    }
+    t.log([...seen].map((type) => type.slice(Q.length)).join(" "));
+    t.equal(seen.size, 34, "looks");
+}, { ticks: 2600 });
+
+test("putting metal down and taking it out", async (t) => {
+    const player = t.player(0, 0, 0);
+    await t.wait(10);
+    await holdFilled(t, player, [2, 0, 40, 0, 0]);
+    await use(t, player, 0, -1, 2);
+    t.equal(await metalIn(t, 0, 0, 2), "2/0/40/0/0", "on grass");
+    // berries in the hand: first the metal comes out, and then one goes in
+    t.hold(player, BERRIES, 3);
+    await use(t, player, 0, 0, 2);
+    t.equal(`${t.block(0, 0, 2).typeId} ${shown(t, 0, 0, 2)} ${pocketed(t, player)} ${t.carried(player, BERRIES)}`, `${PAN} 0/0/0/0 2/0/40/0/0 3`, "the first click with berries");
+    await use(t, player, 0, 0, 2);
+    t.equal(`${shown(t, 0, 0, 2)} ${pocketed(t, player)} ${t.carried(player, BERRIES)}`, "0/0/0/1 2/0/40/0/0 2", "the second one");
+    // on sand the script puts it down
+    container(player).clearAll();
+    t.set(2, -1, 2, "minecraft:sand");
+    await holdFilled(t, player, [0, 1, 0, 64, 7]);
+    await t.wait(15);
+    await use(t, player, 2, -1, 2);
+    t.equal(`${await metalIn(t, 2, 0, 2)} ${t.held(player)?.typeId}`, "0/1/0/64/7 undefined", "on sand");
+    // pockets that are full: what has no place falls down
+    for (let slot = 0; slot < container(player).size; slot++) container(player).setItem(slot, new ItemStack("minecraft:stone", 64));
+    container(player).setItem(20, new ItemStack(IRON, 60));
+    await use(t, player, 2, 0, 2);
+    await t.wait(5);
+    t.equal(`${t.block(2, 0, 2).typeId} ${pocketed(t, player)} ${metalAround(t)}`, `${PAN} 0/0/0/64/0 0/1/0/60/7`, "with full pockets");
+    for (const item of t.entities("minecraft:item")) item.remove();
+    // a stack of pans, and no room for the others
+    t.hold(player, PAN, 3);
+    await find(t, player, [0, 0, 1, 0, 0]);
+    t.equal(`${t.held(player).typeId} ${t.carried(player, PAN)} ${t.dropped(PAN)}`, `${Q}pan_with_little_gold 0 2`, "the others");
+}, { ticks: 400 });
+
+test("holding the button with a pan with metal", async (t) => {
+    const player = t.player(0, 0, 0), events = [];
+    for (const name of ["itemStartUse", "itemStopUse", "itemReleaseUse", "itemUse"]) {
+        const listener = world.afterEvents[name].subscribe(({ source, itemStack }) => source.id === player.id && events.push(`${system.currentTick} ${name} ${itemStack?.typeId.slice(Q.length)}`));
+        t.cleanup.push(() => world.afterEvents[name].unsubscribe(listener));
+    }
+    await t.wait(10);
+    // what the game does when something changes in the hand that is being used
+    t.hold(player, PAN, 2);
+    player.useItemInSlot(0);
+    await t.wait(10);
+    for (const found of [[0, 0, 1, 0, 0], [0, 0, 1, 0, 0], [0, 0, 5, 0, 0]]) {
+        events.push(`${system.currentTick} finds ${found}`);
+        await find(t, player, found);
+        await t.wait(10);
+        events.push(`${system.currentTick} presses again ${player.useItemInSlot(0)}`);
+        await t.wait(10);
+    }
+    t.log(events);
+    player.stopUsingItem();
+    await t.wait(20);
+    // somebody who still holds the button doesn't put it down on the next best block
+    t.set(0, 0, 2, "minecraft:stone");
+    player.lookAtBlock(t.at(0, 0, 2));
+    await t.wait(4);
+    await find(t, player, [0, 0, 1, 0, 0]);
+    for (let i = 0; i < 6; i++) {
+        player.useItemInSlotOnBlock(0, t.at(0, 0, 2), Direction.Up);
+        await t.wait(5);
+    }
+    t.equal(`${t.block(0, 1, 2).typeId} ${await carriedMetal(t, player)}`, "minecraft:air 0/0/8/0/0", "while the button is held");
+    player.stopUsingItem();
+    await t.wait(20);
+    await use(t, player, 0, 0, 2);
+    t.equal(await metalIn(t, 0, 1, 2), "0/0/8/0/0", "a new click");
+    // and doesn't empty it at once
+    await holdFilled(t, player, [0, 0, 3, 0, 0]);
+    await t.wait(20);
+    player.lookAtBlock(t.at(0, -1, 3));
+    await t.wait(4);
+    player.useItemInSlotOnBlock(0, t.at(0, -1, 3), Direction.Up);
+    await t.until(() => t.block(0, 0, 3).typeId === METAL_PAN, 5, "it is put down");
+    for (let i = 0; i < 4; i++) {
+        await t.wait(4);
+        player.interactWithBlock(t.at(0, 0, 3), Direction.Up);
+    }
+    t.equal(`${await metalIn(t, 0, 0, 3)} ${pocketed(t, player)}`, "0/0/3/0/0 0/0/0/0/0", "while the button is still held");
+}, { ticks: 500 });
+
+test("metal in creative mode", async (t) => {
+    const player = t.player(0, 0, 0, { mode: GameMode.Creative });
+    await t.wait(10);
+    t.set(2, -1, 2, "minecraft:gravel");
+    for (const [x, where] of [[0, "on grass"], [2, "on gravel"]]) {
+        container(player).clearAll();
+        t.hold(player, PAN, 3);
+        await find(t, player, [1, 0, 9, 0, 0]);
+        t.equal(`${await carriedMetal(t, player)} ${t.carried(player, PAN)}`, "1/0/9/0/0 2", "one pan has it");
+        await t.wait(15);
+        await use(t, player, x, -1, 2);
+        t.equal(`${await metalIn(t, x, 0, 2)} ${t.held(player)?.typeId} ${t.held(player)?.amount}`, `1/0/9/0/0 ${PAN} 1`, `the pan in the hand is empty ${where}`);
+    }
+    empty(player);
+    await touch(t, player, 0, 0, 2);
+    t.equal(`${t.block(0, 0, 2).typeId} ${pocketed(t, player)}`, `${PAN} 1/0/9/0/0`, "taking it out");
+    player.breakBlock(t.at(2, 0, 2), Direction.Up);
+    await t.until(() => t.block(2, 0, 2).typeId === "minecraft:air", 60, "it breaks");
+    await t.wait(3);
+    t.equal(`${metalAround(t)} ${t.dropped(PAN)}`, "1/0/9/0/0 0", "breaking it");
+    // what the button for picking a block gives
+    container(player).setItem(3, new ItemStack(METAL_PAN));
+    container(player).setItem(20, new ItemStack(METAL_PAN));
+    await t.wait(3);
+    t.equal(`${container(player).getItem(3)?.typeId} ${container(player).getItem(20)?.typeId}`, `${PAN} ${PAN}`, "a copy of the block");
+}, { ticks: 400 });
+
+test("however a pan goes, its metal stays", async (t) => {
+    const player = t.player(0, 0, -6);
+    await t.wait(10);
+    /** Puts down a pan with these things, and goes away from it. */
+    const ready = async (x) => {
+        player.teleport(t.at(x + 0.5, 0, -1.5));
+        await t.wait(5);
+        await holdFilled(t, player, [1, 2, 64, 30, 11]);
+        await use(t, player, x, -1, 0);
+        t.equal(await metalIn(t, x, 0, 0), "1/2/64/30/11", "the pan");
+    };
+    const ways = {
+        explosion: (x) => t.dimension.createExplosion(t.at(x + 0.5, 0.5, 0.5), 2, { breaksBlocks: true }),
+        "setblock air": (x) => t.dimension.runCommand(`setblock ${Object.values(t.at(x, 0, 0)).join(" ")} air`),
+        "setblock destroy": (x) => t.dimension.runCommand(`setblock ${Object.values(t.at(x, 0, 0)).join(" ")} air destroy`),
+        "a script": (x) => t.set(x, 0, 0, "minecraft:stone"),
+    };
+    for (const [i, [name, way]] of Object.entries(ways).entries()) {
+        const x = i * 14 - 24;
+        await ready(x);
+        player.teleport(t.at(x + 0.5, 0, -9.5));
+        await t.wait(5);
+        way(x);
+        await t.wait(5);
+        const near = t.entities("minecraft:item").filter((item) => Math.abs(item.location.x - t.at(x, 0, 0).x) < 6).map((item) => item.getComponent("minecraft:item").itemStack);
+        const count = (type) => near.filter((stack) => stack.typeId === type).reduce((sum, { amount }) => sum + amount, 0);
+        t.log(name, t.block(x, 0, 0).typeId, near.map((stack) => `${stack.typeId} ${stack.amount}`));
+        t.equal(METAL.map(count).join("/"), "1/2/64/30/11", name);
+        t.ok(near.every(({ typeId }) => !typeId.includes("pan_with")), "the pan itself is empty");
+    }
+    for (const item of t.entities("minecraft:item")) item.remove();
+    await ready(4);
+    t.set(3, 0, 0, "minecraft:piston", { facing_direction: 4 });
+    t.set(2, 0, 0, "minecraft:redstone_block");
+    await t.wait(20);
+    t.equal(await metalIn(t, 4, 0, 0), "1/2/64/30/11", "in front of a piston");
+    empty(player);
+    player.breakBlock(t.at(4, 0, 0), Direction.Up);
+    await t.until(() => t.block(4, 0, 0).typeId === "minecraft:air", 60, "it breaks");
+    await t.wait(2);
+    t.equal([...METAL, PAN].map((type) => t.dropped(type) + t.carried(player, type)).join("/"), "1/2/64/30/11/1", "by hand");
+    // the next one at the same place has nothing of it
+    for (const item of t.entities("minecraft:item")) item.remove();
+    container(player).clearAll();
+    await holdFilled(t, player, [0, 0, 64, 0, 0]);
+    await use(t, player, 4, -1, 0);
+    t.equal(await metalIn(t, 4, 0, 0), "0/0/64/0/0", "the next pan at this place");
+}, { ticks: 900 });
+
+test("two players at one pan with metal", async (t) => {
+    const players = [t.player(-1, 0, 0), t.player(1, 0, 0)];
+    await t.wait(10);
+    await holdFilled(t, players[0], [1, 0, 20, 0, 0]);
+    await use(t, players[0], 0, -1, 2);
+    t.equal(await metalIn(t, 0, 0, 2), "1/0/20/0/0", "the pan");
+    for (const player of players) player.lookAtBlock(t.at(0, 0, 2));
+    await t.wait(5);
+    for (const player of players) player.interactWithBlock(t.at(0, 0, 2), Direction.Up);
+    await t.wait(5);
+    t.log(players.map((player) => pocketed(t, player)));
+    t.equal(METAL.map((type) => t.carried(players[0], type) + t.carried(players[1], type)).join("/"), "1/0/20/0/0", "both together");
+    // and both put one down at the same place
+    for (const [i, player] of players.entries()) {
+        container(player).clearAll();
+        await holdFilled(t, player, [0, 0, 10 + i, 0, 0]);
+    }
+    await t.wait(15);
+    for (const player of players) player.lookAtBlock(t.at(0, -1, 4));
+    await t.wait(5);
+    for (const player of players) player.useItemInSlotOnBlock(0, t.at(0, -1, 4), Direction.Up);
+    await t.wait(5);
+    const inBlocks = await Promise.all([[0, 0, 4], [0, 1, 4]].map(async ([x, y, z]) => (t.block(x, y, z).typeId === METAL_PAN ? (await inPan(t, x, y, z)).metal[2] : 0)));
+    const inHands = await Promise.all(players.map(async (player) => (await rushOf(t, player)).carried[2]));
+    t.log("in blocks", inBlocks, "in hands", inHands);
+    t.equal([...inBlocks, ...inHands].reduce((sum, n) => sum + n), 21, "all nuggets");
+});
+
+test("a pan with metal is dropped, dies, and waits in a chest", async (t) => {
+    const player = t.player(0, 0, 0);
+    await t.wait(10);
+    await holdFilled(t, player, [1, 0, 12, 0, 3]);
+    player.lookAtLocation(t.at(0.5, 0, 6));
+    await t.wait(3);
+    player.dropSelectedItem();
+    await t.until(() => t.dropped(`${Q}pan_with_much_gold_ingot_and_dust`) === 1, 10, "it lies there");
+    t.ok(!t.held(player), "nothing is in the hand");
+    const [item] = t.entities("minecraft:item");
+    await t.wait(40);
+    player.teleport(item.location);
+    await t.until(() => t.held(player), 60, "it is picked up");
+    t.equal(await carriedMetal(t, player), "1/0/12/0/3", "after dropping it");
+    player.kill();
+    await t.wait(30);
+    t.equal(`${t.dropped(`${Q}pan_with_much_gold_ingot_and_dust`)} ${metalAround(t)}`, "1 0/0/0/0/0", "after dying");
+    const [lost] = t.entities("minecraft:item"), place = lost.location;
+    player.respawn();
+    await t.wait(20);
+    player.teleport(place);
+    await t.until(() => t.held(player), 60, "it is picked up again");
+    t.equal(await carriedMetal(t, player), "1/0/12/0/3", "after dying");
+    t.set(0, 0, 4, "minecraft:chest");
+    await t.wait(2);
+    const chest = t.block(0, 0, 4).getComponent("minecraft:inventory").container;
+    container(player).transferItem(player.selectedSlotIndex, chest);
+    await t.wait(5);
+    chest.moveItem(0, player.selectedSlotIndex, container(player));
+    await t.wait(2);
+    t.equal(await carriedMetal(t, player), "1/0/12/0/3", "out of a chest");
+}, { ticks: 400 });
+
+test("a pan with metal doesn't become a French press", async (t) => {
+    const B = "minecraft:glass_bottle";
+    t.equal(await craft(t, 0, [B, "air", "air", PAN, "air", "air", B]), `${Q}french_press 1`, "a pan without metal");
+    const player = t.player(8, 0, 0);
+    await t.wait(10);
+    await holdFilled(t, player, [0, 0, 5, 0, 0]);
+    t.set(4, 0, 0, "minecraft:crafter", { orientation: "north_up" });
+    await t.wait(2);
+    const crafter = t.block(4, 0, 0).getComponent("minecraft:inventory").container;
+    crafter.setItem(0, new ItemStack(B));
+    crafter.setItem(6, new ItemStack(B));
+    container(player).moveItem(player.selectedSlotIndex, 3, crafter);
+    await t.wait(2);
+    t.set(4, 1, 0, "minecraft:redstone_block");
+    await t.wait(30);
+    t.equal(`${crafter.getItem(3)?.typeId} ${t.dropped(`${Q}french_press`)}`, `${Q}pan_with_little_gold 1`, "a pan with metal");
+});
+
+test("putting a pan down in water", async (t) => {
+    t.fill(-2, -2, 1, 2, -2, 5, "minecraft:stone");
+    t.fill(-2, -1, 1, 2, 0, 5, "minecraft:water");
+    for (const [x1, z1, x2, z2] of [[-3, 0, 3, 0], [-3, 6, 3, 6], [-3, 0, -3, 6], [3, 0, 3, 6]]) t.fill(x1, -2, z1, x2, 0, z2, "minecraft:stone");
+    t.set(1, -2, 2, "minecraft:sand");
+    const player = t.player(0, 1, 0);
+    player.addEffect("water_breathing", 2000, { showParticles: false });
+    await t.wait(10);
+    for (const [x, where] of [[0, "on stone"], [1, "on sand"]]) {
+        await holdFilled(t, player, [0, 0, 4, 2, 0]);
+        await t.wait(15);
+        await use(t, player, x, -2, 2);
+        t.log(where, t.block(x, -1, 2).typeId, t.block(x, -1, 2).isWaterlogged);
+        t.equal(`${await metalIn(t, x, -1, 2)} ${t.block(x, -1, 2).isWaterlogged}`, "0/0/4/2/0 true", `${where} in water`);
+        container(player).clearAll();
+        await touch(t, player, x, -1, 2);
+        t.equal(`${t.block(x, -1, 2).typeId} ${t.block(x, -1, 2).isWaterlogged} ${pocketed(t, player)}`, `${PAN} true 0/0/4/2/0`, `taken out ${where}`);
+        player.breakBlock(t.at(x, -1, 2), Direction.Up);
+        await t.until(() => t.block(x, -1, 2).typeId !== PAN, 200, "it breaks");
+        t.equal(t.block(x, -1, 2).typeId, "minecraft:water", "what is left");
+    }
+}, { ticks: 900 });
+
+test("how often something is found", async (t) => {
+    const times = 300000, near = (count, odds, what) => t.near(count / times, 1 / odds, 4 * Math.sqrt((1 / odds) * (1 - 1 / odds) / times), what);
+    for (const { biome, nugget, ingot, odds, most, dust } of [
+        { biome: "desert", nugget: 2, ingot: 0, odds: 8, most: 1, dust: false }, { biome: "mesa", nugget: 2, ingot: 0, odds: 4, most: 2, dust: false }, { biome: "cherry_grove", nugget: 3, ingot: 1, odds: 4, most: 2, dust: true },
+    ]) {
+        const { counts } = await ask(t, { biome, times });
+        t.log(biome, counts);
+        const finds = Object.entries(counts).map(([found, count]) => ({ found: found.split(",").map(Number), count }));
+        const total = (isOne) => finds.filter(({ found }) => isOne(found)).reduce((sum, { count }) => sum + count, 0);
+        near(total((found) => found[ingot] === 1), 300, `${biome}: ingots`);
+        near(total((found) => found[nugget] > 0), odds / (1 - 1 / 300), `${biome}: blocks with nuggets`);
+        for (let amount = 1; amount <= most; amount++) near(total((found) => found[nugget] === amount), (odds * most) / (1 - 1 / 300), `${biome}: ${amount} nuggets at once`);
+        if (dust) {
+            near(total((found) => found[4] === 1), 10, "dust");
+            near(total((found) => found[4] === 1 && found[nugget] > 0), (10 * odds) / (1 - 1 / 300), "dust and nuggets");
+        }
+        t.equal(total((found) => (found[ingot] && found[nugget]) || found[nugget] > most || found[ingot] > 1 || found[4] > Number(dust) || found[1 - ingot] || found[5 - nugget]), 0, `${biome}: what can't be`);
+    }
+});
+
 // ---- coffee
 
 test("drinking coffee", async (t) => {

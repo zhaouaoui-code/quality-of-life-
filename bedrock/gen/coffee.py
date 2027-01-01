@@ -1,4 +1,5 @@
-"""The pan that dries coffee berries and finds gold, and the coffee itself."""
+"""The pan that dries coffee berries and finds gold and iron, and the coffee itself. What it looks like with metal in it is in coffee_metal.py."""
+from . import coffee_metal
 from .armor import explained
 from .lib import block_model, full
 
@@ -10,14 +11,25 @@ PLACES = 9
 APART = 3.7
 # Coffee berries are red or yellow. In these places of a pan they are yellow, as in Java.
 YELLOW = {1, 3, 8}
-GOLDEN = ["sand", "red_sand", "gravel"]
+SIFTED = ["sand", "red_sand", "gravel"]
+IN_HAND = {"rotation": [75, 45, 0], "translation": [0, 2.5, 1], "scale": [0.45, 0.45, 0.45]}
+# As in Java
+DISPLAY = {
+    "gui": {"rotation": [45, 225, 0], "translation": [0, 2.5, 0], "scale": [0.68, 0.68, 0.68]},
+    "ground": {"translation": [0, 3, 0], "scale": [0.35, 0.35, 0.35]},
+    "fixed": {"rotation": [-90, 0, 0], "translation": [0, 0, -6], "scale": [0.9, 0.9, 0.9]},
+    "thirdperson_righthand": IN_HAND, "thirdperson_lefthand": IN_HAND,
+    "firstperson_righthand": {"rotation": [10, 45, 0], "translation": [0, 3.5, 0], "scale": [0.5, 0.5, 0.5]},
+    "firstperson_lefthand": {"rotation": [10, 225, 0], "translation": [0, 3.5, 0], "scale": [0.5, 0.5, 0.5]},
+}
 
 
 def build(pack):
     berries_and_beans(pack)
     pan(pack)
     pan_item(pack)
-    for block in GOLDEN:
+    coffee_metal.build(pack)
+    for block in SIFTED:
         dust(pack, block)
     coffee(pack)
 
@@ -42,32 +54,25 @@ def shown(filling=(0, 0, 0, 0)):
             "bone_visibility": {f"{stage}_{place}": False for place in range(PLACES) for stage in STAGES if beans[place:place + 1] != [stage]}}
 
 
-def pan(pack):
+def in_place(model, name, place):
+    """One thing that lies in a pan, moved from the middle to one of the places."""
+    [bone], textures = block_model(model)
+    x, z = ((i - 1) * APART for i in (place % 3, place // 3))
+    cubes = [{**cube, "origin": [round(cube["origin"][0] + x, 4), cube["origin"][1], round(cube["origin"][2] + z, 4)]} for cube in bone["cubes"]]
+    return {"name": name, "pivot": [0, 0, 0], "cubes": cubes}, textures
+
+
+def body(pack, name, models):
+    """The model of a pan with things in it, as in_place() takes them. Returns the components that every pan has."""
     bones, textures = block_model("pan")
-    for stage in STAGES:
-        for place in range(PLACES):
-            [bean], more = block_model("pan_berry_yellow" if stage == "berry" and place in YELLOW else f"pan_{stage}")
-            textures.update(more)
-            x, z = ((i - 1) * APART for i in (place % 3, place // 3))
-            cubes = [{**cube, "origin": [round(cube["origin"][0] + x, 4), cube["origin"][1], round(cube["origin"][2] + z, 4)]} for cube in bean["cubes"]]
-            bones.append({"name": f"{stage}_{place}", "pivot": [0, 0, 0], "cubes": cubes})
-    hand = {"rotation": [75, 45, 0], "translation": [0, 2.5, 1], "scale": [0.45, 0.45, 0.45]}
-    pack.geometry("blocks/pan", "quality_of_life.pan", bones, (16, 16), item_display_transforms={
-        # As in Java
-        "gui": {"rotation": [45, 225, 0], "translation": [0, 2.5, 0], "scale": [0.68, 0.68, 0.68]},
-        "ground": {"translation": [0, 3, 0], "scale": [0.35, 0.35, 0.35]},
-        "fixed": {"rotation": [-90, 0, 0], "translation": [0, 0, -6], "scale": [0.9, 0.9, 0.9]},
-        "thirdperson_righthand": hand, "thirdperson_lefthand": hand,
-        "firstperson_righthand": {"rotation": [10, 45, 0], "translation": [0, 3.5, 0], "scale": [0.5, 0.5, 0.5]},
-        "firstperson_lefthand": {"rotation": [10, 225, 0], "translation": [0, 3.5, 0], "scale": [0.5, 0.5, 0.5]},
-    })
+    for model, bone, place in models:
+        thing, more = in_place(model, bone, place)
+        bones.append(thing)
+        textures.update(more)
+    pack.geometry(f"blocks/{name}", f"quality_of_life.{name}", bones, (16, 16), item_display_transforms=DISPLAY)
     materials = {material: {"texture": pack.block_texture(source.split("/")[-1]), "render_method": "alpha_test_single_sided"}
                  for material, source in textures.items() if material != "particle"}
-    # No state can have as many values as there are fillings, so three of them together say which one it is
-    states = {f"filling_{digit}": {"values": {"min": 0, "max": 8}} for digit in "abc"}
-    which = " + ".join(f"q.block_state('{full(name)}') * {worth}" for name, worth in zip(states, (81, 9, 1)))
-    pack.block("pan", {
-        "geometry": shown(),
+    return {
         "material_instances": {"*": materials["sticks"], **materials},
         "collision_box": [{"min": [0.5, 0, 0.5], "max": [15.5, 4, 15.5]}],
         "selection_box": {"origin": [-7.5, 0, -7.5], "size": [15, 4, 15]},
@@ -75,25 +80,39 @@ def pan(pack):
         "destructible_by_explosion": {"explosion_resistance": 0.5},
         "light_dampening": 0,
         "map_color": "#8f7748",
+        # Somebody can put it down in the river where they found something
+        "liquid_detection": {"detection_rules": [{"liquid_type": "water", "can_contain_liquid": True}]},
         # What is in it would be lost
         "movable": {"movement_type": "immovable"},
-        "block_entity": {"dynamic_properties": True},
         "tags": ["minecraft:is_axe_item_destructible"],
-        full("pan"): {},
-    }, states=states, permutations=[(f"{which} == {number}", {"geometry": shown(filling)}) for number, filling in enumerate(fillings()) if number],
-        sound="wood", hidden=True)
+    }
+
+
+def pan(pack):
+    parts = body(pack, "pan", [("pan_berry_yellow" if stage == "berry" and place in YELLOW else f"pan_{stage}", f"{stage}_{place}", place) for stage in STAGES for place in range(PLACES)])
+    # No state can have as many values as there are fillings, so three of them together say which one it is
+    states = {f"filling_{digit}": {"values": {"min": 0, "max": 8}} for digit in "abc"}
+    which = " + ".join(f"q.block_state('{full(name)}') * {worth}" for name, worth in zip(states, (81, 9, 1)))
+    pack.block("pan", {"geometry": shown(), **parts, "block_entity": {"dynamic_properties": True}, full("pan"): {}},
+               states=states, permutations=[(f"{which} == {number}", {"geometry": shown(filling)}) for number, filling in enumerate(fillings()) if number], sound="wood", hidden=True)
     for why in ("days", "day", "soon", "no_sky", "no_sun"):
         pack.name(f"block.quality_of_life.pan.{why}", pack.java_names[f"block.quality_of_life.pan.{why}"])
 
 
-def pan_item(pack):
-    pack.item("pan", {
-        # On sand and gravel the script puts it down, because only that knows whether there is gold (isLoose)
-        "block_placer": {"block": full("pan"), "replace_block_item": True, "use_on": [{"tags": "!q.any_tag('sand', 'gravel')"}]},
+def panning(block):
+    """How every pan is used."""
+    return {
+        # On sand and gravel the script puts it down, because only that knows whether there is metal (isLoose)
+        "block_placer": {"block": full(block), "replace_block_item": True, "use_on": [{"tags": "!q.any_tag('sand', 'gravel')"}]},
         "use_modifiers": {"use_duration": 3600, "movement_modifier": 0.35},
         "use_animation": "brush",
         "interact_button": "action.quality_of_life.pan",
-    }, category="equipment", name=explained(pack.java_name("block", "pan"), pack.java_names["block.quality_of_life.pan.dries"], "Hold on sand or gravel in deserts, mesas", "and their rivers to pan for gold"), icon=False)
+    }
+
+
+def pan_item(pack):
+    pack.item("pan", panning("pan"), category="equipment", icon=False, name=explained(
+        pack.java_name("block", "pan"), pack.java_names["block.quality_of_life.pan.dries"], "Hold on sand or gravel to pan for gold or iron:", "deserts, mesas and their rivers,", "and rivers near cherry groves"))
     pack.name("action.quality_of_life.pan", "Pan")
     pack.shaped("pan", ["SSS", "STS", "SSS"], {"S": "stick", "T": "string"}, "pan", unlock=[{"item": full("coffee_berries")}, {"item": "minecraft:string"}])
 

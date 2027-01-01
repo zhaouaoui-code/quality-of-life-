@@ -130,18 +130,25 @@ class Pack:
     def java_name(self, kind, identifier):
         return self.java_names[f"{kind}.{NS}.{short(identifier)}"]
 
+    @staticmethod
+    def _menu(category, group, hidden):
+        if hidden:
+            return {"category": "none", **({"is_hidden_in_commands": True} if hidden == "everywhere" else {})}
+        return {"category": category, **({"group": group} if group else {})}
+
     # items
 
     def item(self, identifier, components=None, category="items", group=None, name=None, icon=True, hidden=False):
-        """An item with the icon and the name that it has in Java. Components are those of Bedrock, without "minecraft:" if you like."""
+        """An item with the icon and the name that it has in Java. Components are those of Bedrock, without "minecraft:" if you like.
+
+        hidden=True hides it from the creative inventory, and hidden="everywhere" from commands as well.
+        """
         made = {key if ":" in key else f"minecraft:{key}": value for key, value in (components or {}).items()}
         if icon is True:
             made.setdefault("minecraft:icon", self.icon(identifier))
         elif icon:
             made.setdefault("minecraft:icon", icon)
-        menu = {"category": "none" if hidden else category}
-        if group and not hidden:
-            menu["group"] = group
+        menu = self._menu(category, group, hidden)
         self.name(f"item.{full(identifier)}", name or self.java_name("item", identifier))
         made.setdefault("minecraft:display_name", {"value": f"item.{full(identifier)}"})
         self.behavior(f"items/{short(identifier)}.json", {
@@ -197,9 +204,7 @@ class Pack:
     def block(self, identifier, components, states=None, traits=None, permutations=None, category="construction", group=None,
               name=None, sound=None, hidden=False):
         made = {key if ":" in key else f"minecraft:{key}": value for key, value in components.items()}
-        description = {"identifier": full(identifier), "menu_category": {"category": "none" if hidden else category}}
-        if group and not hidden:
-            description["menu_category"]["group"] = group
+        description = {"identifier": full(identifier), "menu_category": self._menu(category, group, hidden)}
         if states:
             description["states"] = {full(key): value for key, value in states.items()}
         if traits:
