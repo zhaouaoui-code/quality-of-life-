@@ -65,11 +65,11 @@ function describe(hammer) {
 /** Whether an item looks like what it is. Those that are crafted, repaired or worn down by the game don't. @param {ItemStack} stack */
 const isRight = (stack) => stack.typeId === typeOf(read(stack)) && stack.keepOnDeath === staysAfterDeath() && stack.getRawLore().length > 0;
 
-/** Makes the hammer in a slot look like what it is. @param {Player} player @param {number} slot */
-export function tidy(player, slot) {
+/** Makes the hammer in a slot look like what it is. @param {Player} player @param {number} slot @param {boolean} [anew] whether to replace it even if it does */
+export function tidy(player, slot, anew = false) {
     if (!player.isValid) return;
     const container = player.getComponent("minecraft:inventory")?.container, stack = container?.getItem(slot);
-    if (isHammer(stack) && !isRight(stack)) container?.setItem(slot, make(read(stack)));
+    if (isHammer(stack) && (anew || !isRight(stack))) container?.setItem(slot, make(read(stack)));
 }
 
 /** @param {Hammer} one @param {Hammer} other */

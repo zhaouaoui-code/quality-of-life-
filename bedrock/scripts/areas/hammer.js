@@ -5,7 +5,7 @@ import { TESTING } from "../lib/testing.js";
 import { add, eyes, minus, times } from "../lib/vectors.js";
 import { sparks } from "../lightning/looks.js";
 import { COIL } from "../lightning/parts.js";
-import { isBlock, hammer as block, pickUp, putDown } from "../hammer/block.js";
+import { hammer as block, pickUp, putDown } from "../hammer/block.js";
 import { release, startCharging, stopCharging } from "../hammer/bolt.js";
 import { throwHammer } from "../hammer/flight.js";
 import { hammer as item, held, hold, rests, sayBroken } from "../hammer/hand.js";
@@ -39,7 +39,7 @@ world.beforeEvents.playerInteractWithBlock.subscribe((event) => {
     let action;
     if (holds && player.isSneaking) action = (block) => putDown(player, block, blockFace);
     else if (holds && block.typeId === COIL) action = (block) => chargeAt(player, block);
-    else if (block.typeId === WHOLE && stack && !player.isSneaking && !isBlock(stack)) action = (block) => pickUp(player, block);
+    else if (block.typeId === WHOLE && stack && !player.isSneaking) action = (block) => pickUp(player, block);
     if (!action) return;
     event.cancel = true;
     busy.set(player.id, system.currentTick + BUSY);
@@ -114,8 +114,20 @@ world.afterEvents.playerButtonInput.subscribe(({ button, newButtonState, player 
 
 // The item always looks like what it is
 
-world.afterEvents.playerInventoryItemChange.subscribe(({ itemStack, player, slot }) => {
-    if (isHammer(itemStack)) tidy(player, slot);
+/** Who used an anvil lately, and until when that counts. Those who leave are forgotten. @type {Map<string, number>} */
+const repairs = new Map();
+const AT_ANVIL = 6000;
+world.afterEvents.playerLeave.subscribe(({ playerId }) => void repairs.delete(playerId));
+world.afterEvents.playerInteractWithBlock.subscribe(({ block, player }) => {
+    if (ANVILS.has(block.typeId)) repairs.set(player.id, system.currentTick + AT_ANVIL);
+});
+const ANVILS = new Set(["minecraft:anvil", "minecraft:chipped_anvil", "minecraft:damaged_anvil"]);
+
+world.afterEvents.playerInventoryItemChange.subscribe(({ beforeItemStack, itemStack, player, slot }) => {
+    if (!isHammer(itemStack)) return;
+    // Each repair makes the next one more expensive. A new hammer doesn't remember any
+    const isBack = !isHammer(beforeItemStack) && (repairs.get(player.id) ?? 0) > system.currentTick;
+    tidy(player, slot, isBack);
 });
 world.afterEvents.playerHotbarSelectedSlotChange.subscribe(({ itemStack, player }) => {
     const hammer = isHammer(itemStack) ? read(itemStack) : undefined;

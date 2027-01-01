@@ -1,5 +1,5 @@
 // The hammer as a block, which stands on its head and waits for lightning.
-import { BlockPermutation, BlockTypes, Direction, system, world } from "@minecraft/server";
+import { BlockPermutation, Direction, system, world } from "@minecraft/server";
 import { addReceiver } from "../lib/charge.js";
 import { isCreative, mayBuild, worn } from "../lib/items.js";
 import { blockAt, playSound } from "../lib/places.js";
@@ -106,9 +106,6 @@ function isOccupied(spot, front) {
         return Math.abs(center.x - x) < extent.x + wide.x / 16 && Math.abs(center.z - z) < extent.z + wide.z / 16 && Math.abs(center.y - y) < extent.y + 0.5;
     });
 }
-
-/** Whether an item is a block that can be placed against the hammer, like the rod that brings the lightning. @param {import("@minecraft/server").ItemStack} stack */
-export const isBlock = (stack) => BlockTypes.get(stack.typeId) !== undefined && !isHammer(stack);
 
 /** @param {Player} player @param {Block} block */
 export function pickUp(player, block) {

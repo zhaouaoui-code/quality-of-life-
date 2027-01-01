@@ -82,6 +82,8 @@ class Flight {
         this.arrives = false;
         /** How fast it comes back, compared to other times. */
         this.pace = 1;
+        /** How many it hit already. */
+        this.hits = 0;
         this.flightTicks = 0;
         this.seekTicks = 0;
         this.returnTicks = 0;
@@ -110,7 +112,7 @@ class Flight {
             return;
         }
         // Gone with a command, for example, or where nothing is loaded any more
-        const isLost = !entity.isValid || owner.dimension.id !== this.dimension.id || !isAlive(owner) || distance(owner.location, this.place) > TOO_FAR
+        const isLost = !entity.isValid || !isAlive(entity) || owner.dimension.id !== this.dimension.id || !isAlive(owner) || distance(owner.location, this.place) > TOO_FAR
             || this.returnTicks > MOST_HOME_TICKS || this.place.y < this.dimension.heightRange.min - 8;
         if (isLost) {
             this.giveBack();
@@ -205,7 +207,6 @@ class Flight {
         playSound(this.dimension, "mace.smash_air", this.place, { volume: 0.6, pitch: 1.2 });
         if (this.hits >= MOST_HITS || !this.seekNext()) this.goBack();
     }
-    hits = 0;
 
     /** Flies on to the next mob. Returns whether there is one. */
     seekNext() {

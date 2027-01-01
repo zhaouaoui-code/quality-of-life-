@@ -339,9 +339,10 @@ test("put down and pick up", async (t) => {
     t.equal(t.block(2, 0, 0).typeId, "minecraft:air", "picked up with a sword in the hand");
     t.equal(`${inSlot(player)?.typeId} ${describe(inSlot(player, 1))}`, "minecraft:iron_sword thors_hammer_charged charge 3 damage 200 named Mjolnir", "both are there");
     t.equal(t.carried(player, CHARGED) + t.dropped(CHARGED), 1, "there is only one");
-    // Blocks are placed against it
+    // Blocks are placed against it, as against a chest
     t.set(2, 0, 0, WHOLE);
     player.setItem(new ItemStack("minecraft:stone", 4), 0, true);
+    player.isSneaking = true;
     await t.wait(12);
     await use(t, player, 2, 0, 0, Direction.Up);
     t.log("stone on it", t.block(2, 1, 0).typeId, t.block(2, 0, 0).typeId);
@@ -769,9 +770,8 @@ test("a bolt at the head of the dragon", async (t) => {
     const player = t.player(0, 0, 0);
     await t.wait(10);
     await give(t, player, { charge: 6 });
-    const dragon = t.spawn("minecraft:ender_dragon", 0, 10, 25);
-    for (const [name, aim] of [["head", () => dragon.getHeadLocation()], ["body", () => middle(dragon)]]) {
-        await t.wait(32);
+    for (const name of ["head", "body"]) {
+        const dragon = t.spawn("minecraft:ender_dragon", 0, 10, 25), aim = () => (name === "head" ? dragon.getHeadLocation() : middle(dragon));
         player.useItemInSlot(0);
         for (let i = 0; i < 44; i++) {
             player.lookAtLocation(aim());
@@ -783,8 +783,9 @@ test("a bolt at the head of the dragon", async (t) => {
         t.log("dragon", name, before - t.health(dragon), "far", far, describe(inSlot(player)));
         if (name === "head") t.near(before - t.health(dragon), 25, 0.1, "at its head");
         else t.near(before - t.health(dragon), 7.25, 0.1, "everywhere else");
+        dragon.remove();
+        await t.wait(32);
     }
-    dragon.remove();
 }, { dimension: "the_end" });
 
 test("somebody leaves while it flies", async (t) => {
