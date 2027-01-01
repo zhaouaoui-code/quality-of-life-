@@ -57,6 +57,10 @@ public final class SlowConnection {
 			return false;
 		}
 
+		if (packet instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket move) {
+			System.out.println("PLAYTHROUGH sends " + move.getX(-1.0) + " " + move.getY(-1.0) + " " + move.getZ(-1.0) + " " + move.getYRot(-1.0F) + " " + move.getXRot(-1.0F) + " in tick " + time);
+		}
+
 		if (packet instanceof ClientboundPlayerPositionPacket) {
 			CORRECTIONS.incrementAndGet();
 		}

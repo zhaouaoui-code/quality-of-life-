@@ -30,8 +30,9 @@ public final class DashWay {
 	private static final double PIECE = 0.35;
 	/** How much of a piece has to be left at a wall that they only brush. */
 	private static final double LEAST = 0.5;
-	/** How high they climb, and how far down the ground can be that they follow. In the air it is as much as everybody climbs. */
+	/** How high they climb. Down they follow the same steps, and the next one can begin before they are all the way down. In the air they climb as much as everybody. */
 	private static final float STEP = 1.0F;
+	private static final double STEP_DOWN = 1.6;
 	private static final float STEP_IN_THE_AIR = 0.6F;
 	private static final double CLOSE = 0.01;
 	/** In the air they go on like someone who jumped while they ran. */
@@ -121,22 +122,23 @@ public final class DashWay {
 		Vec3 before = player.position();
 
 		// Nobody knows what is there.
-		if (player.level().getChunkForCollisions(SectionPos.blockToSectionCoord(before.x + piece.x), SectionPos.blockToSectionCoord(before.z + piece.z)) == null) {
+		if (!player.level().getChunkSource().hasChunk(SectionPos.blockToSectionCoord(before.x + piece.x), SectionPos.blockToSectionCoord(before.z + piece.z))) {
 			return false;
 		}
 
 		// Or they would climb nothing.
 		player.setOnGround(true);
 		player.move(MoverType.SELF, piece);
+		player.setOnGround(false);
 		Vec3 moved = player.position().subtract(before);
 		this.follows |= moved.y > 0.0;
 		double length = piece.length();
 
 		if (this.follows) {
-			double down = -Entity.collideBoundingBox(player, new Vec3(0.0, -STEP - CLOSE, 0.0), player.getBoundingBox(), player.level(), List.of()).y;
+			double down = -Entity.collideBoundingBox(player, new Vec3(0.0, -STEP_DOWN - CLOSE, 0.0), player.getBoundingBox(), player.level(), List.of()).y;
 
 			// No steeper than stairs, or they would fall into every little hole.
-			if (down <= STEP) {
+			if (down <= STEP_DOWN) {
 				player.move(MoverType.SELF, new Vec3(0.0, -Math.min(down + CLOSE, length), 0.0));
 			}
 		}

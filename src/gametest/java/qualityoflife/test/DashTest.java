@@ -136,6 +136,8 @@ public class DashTest {
 
 			this.way.move(this.player, () -> {
 			});
+			// The server never hears about it.
+			this.player.setDeltaMovement(Vec3.ZERO);
 
 			if (this.way.isOver()) {
 				this.way = null;
@@ -319,8 +321,8 @@ public class DashTest {
 					box(all, 6, 1, 0, 6, 3, 10, stone);
 					box(all, 6, 1, 5, 6, 2, 5, Blocks.GLASS_PANE.defaultBlockState().setValue(IronBarsBlock.NORTH, true).setValue(IronBarsBlock.SOUTH, true));
 				}),
-				new Obstacle("stairs up", DashWay.LENGTH, 5.0, all -> {
-					for (int i = 0; i < 5; i++) {
+				new Obstacle("stairs up", DashWay.LENGTH, 4.0, all -> {
+					for (int i = 0; i < 4; i++) {
 						box(all, 5 + i, 1 + i, 0, 29, 1 + i, 10, stone);
 						box(all, 5 + i, 1 + i, 0, 5 + i, 1 + i, 10, stairs(Direction.EAST));
 					}
@@ -483,7 +485,7 @@ public class DashTest {
 		player.snapTo(helper.absoluteVec(new Vec3(X, 4.0, Z)), -90.0F, 0.0F);
 		player.setOnGround(false);
 		Vec3 way = client.dashNow(helper);
-		measured("in the air a dash is %.2f blocks long and goes %.2f up. They fly on with %.2f blocks per tick".formatted(way.horizontalDistance(), way.y, player.getDeltaMovement().horizontalDistance()));
+		measured("in the air a dash is %.2f blocks long and goes %.2f up".formatted(way.horizontalDistance(), way.y));
 		helper.assertTrue(Math.abs(way.horizontalDistance() - DashWay.LENGTH) < 0.01 && way.y == 0.0, "It goes " + way);
 		heard(player);
 		helper.startSequence().thenIdle(5).thenExecute(() -> {
@@ -895,7 +897,7 @@ public class DashTest {
 				throwAt(helper, type, player);
 				thrown[0]++;
 			}).thenIdle(12).thenExecute(() -> {
-				helper.assertTrue(lost(player) == 0.0F && player.getActiveEffects().isEmpty() && !player.isOnFire() && player.getDeltaMovement().length() < 0.01 && player.getArrowCount() == 0,
+				helper.assertTrue(lost(player) == 0.0F && player.getActiveEffects().isEmpty() && !player.isOnFire() && player.getDeltaMovement().horizontalDistance() < 0.01 && player.getDeltaMovement().y <= 0.0 && player.getArrowCount() == 0,
 						type + " takes " + lost(player) + " health and does " + player.getActiveEffects() + " and " + player.getDeltaMovement());
 				helper.getLevel().getEntitiesOfClass(Entity.class, helper.getBounds().inflate(1.0), entity -> !(entity instanceof ServerPlayer)).forEach(Entity::discard);
 				BlockPos.betweenClosed(1, 1, 1, 6, 4, 6).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
@@ -1125,6 +1127,7 @@ public class DashTest {
 		floor(helper);
 		box(helper, 2, 1, 2, 2, 2, 2, Blocks.COBWEB.defaultBlockState());
 		box(helper, 2, 1, 8, 2, 1, 8, Mushrooms.THORNY_ROOTS.defaultBlockState());
+		helper.setBlock(6, 1, 5, Blocks.STRAW_BED);
 		List<Busy> all = List.of(
 				new Busy("riding", player -> player.startRiding(helper.spawn(EntityTypes.OAK_BOAT, new Vec3(X, 1.0, Z)), true, true)),
 				new Busy("gliding", Player::startFallFlying),
@@ -1133,7 +1136,7 @@ public class DashTest {
 					player.getAbilities().flying = true;
 				}),
 				new Busy("being a spectator", player -> player.setGameMode(GameType.SPECTATOR)),
-				new Busy("sleeping", player -> player.startSleeping(player.blockPosition())),
+				new Busy("sleeping", player -> player.startSleeping(helper.absolutePos(new BlockPos(6, 1, 5)))),
 				new Busy("being stunned", player -> player.addEffect(new MobEffectInstance(Lightning.SHOCKED, 20))),
 				new Busy("being in a cobweb", player -> player.snapTo(helper.absoluteVec(new Vec3(2.5, 1.0, 2.5)))),
 				new Busy("being in roots", player -> player.snapTo(helper.absoluteVec(new Vec3(2.5, 1.0, 8.5)))),

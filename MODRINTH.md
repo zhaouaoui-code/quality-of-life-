@@ -117,11 +117,11 @@ There is a blaze and a breeze, so here are their two missing siblings.
 - The **graze** lives in woodland mansions, and its wood and moss match the forest around it, dark or pale. It jumps at you, and
   where it lands **the ground shakes in a ring around it** and throws you into the air. Jump over the ring!
 - **Graze rods** make **graze balls**: throw one for a small earthquake. It leaves only a few cracks in
-  natural ground, and crafted blocks and crops stay whole.
+  natural ground, and crafted blocks and crops stay whole. A graze rod is also the handle of a Dash Katana.
 - The **wave** lives at ocean monuments and shoots three wave balls at a time at whoever swims too close.
 - **Wave rods** make **wave balls**: one bursts at the first enemy it hits or on the ground, into jets and drops of water that
   fly 8 blocks far in every direction, in the air and under water. Everyone it reaches loses 2 hearts, and that includes you! They are just as fast under water. A wave rod is
-  also part of the Sea Stone and the handle of a katana.
+  also part of the Sea Stone and the handle of a Slash Katana.
 
 ### Shulker bullets
 
@@ -192,14 +192,17 @@ Some have an opening between the trees. For others a **small spike of thermite**
 - **Iron ferrite** in the walls makes a whole **purest iron ingot** each when you smelt it.
 - **Thermite turns into lava.** Pour gunpowder beside it and light that: it burns white-hot for 2 seconds and is a source of lava then. Burning thermite and lava light all other thermite that they touch, so a whole vein goes off in a chain.
 
-### Katana
+### Slash Katana and Dash Katana
 
-Smelt **ferrite dust**, which you find while panning in rivers near cherry groves, into nuggets of **purest iron**. 9 of them make an ingot, and **2 ingots above a wave rod are a katana**.
+Smelt **ferrite dust**, which you find while panning in rivers near cherry groves, into nuggets of **purest iron**. 9 of them make an ingot, and **2 ingots above a wave rod are a Slash Katana**, or **above a graze rod a Dash Katana**.
 
 - One katana is as good as an iron sword.
 - **With a katana in each hand your clicks become a swing, two cuts and three cuts.** The big level swing sweeps everybody beside its target. Each of the steep cuts hits one enemy with full damage: first the one you point at, and then the nearest others in front of you, but not villagers, golems and pets. If nobody else is there, all of them hit the same one. So 3 clicks are 6 hits, and you click faster too. They push enemies back much less than a sword does, so you can keep hitting them.
 - Each katana uses its own enchantments, for example Smite in one hand and Looting in the other.
-- **Press T with a katana in each hand to cross them.** For 2.5 seconds they block everything from the front that a shield would block: hits, arrows, fireballs and explosions. Each blocked hit wears both katanas out a little and costs you half a drumstick of food, at most 3 drumsticks each time. **When you let them down, they throw the enemies in front of you about 4 blocks back**, without hurting them. Then you rest for 15 seconds. While you block you can walk and jump, but not sprint or attack. T doesn't open the chat while you hold two katanas, but the / key does.
+- **Press T with a katana in each hand.** The one in your main hand decides what happens.
+- **With a Slash Katana you cross them and block.** For 2.5 seconds they block everything from the front that a shield would block: hits, arrows, fireballs and explosions. Each blocked hit wears both katanas out a little and costs you half a drumstick of food, at most 3 drumsticks each time. **When you let them down, they throw the enemies in front of you about 4 blocks back**, without hurting them. Then you rest for 15 seconds. While you block you can walk and jump, but not sprint or attack.
+- **With a Dash Katana you cross them and dash**, 7 blocks straight ahead and right through your enemies. **Nothing hurts you on the way.** Up to 5 enemies in your way lose 3 hearts each, and then **bleed for 2 seconds**, which takes 2 more hearts, whatever armor they wear. In the air it makes your jump much longer: about 11 blocks out of a sprint. It costs half a drumstick of food, and then you rest for 10 seconds.
+- The block and the dash recharge on their own, so with one of each you can do both. T doesn't open the chat while you hold two katanas, but the / key does.
 
 ### Purest Iron Boots
 
@@ -284,7 +287,8 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 - New: cafés in savannas, in newly generated land, each with a barista, a French press and 2 chests. `/teleport cafe` and `/tp cafe` bring you to the nearest one. You need cheats for that.
 - New: panning for gold and iron. Hold right-click with the pan at the water of a river: near deserts and mesas for gold, and near cherry groves for iron and ferrite dust. A part of a river is empty after 40 scoops and fills up again within a day. Put the pan down and right-click it to take everything out.
 - New: goats can be tamed with coffee berries. They follow you and ram your enemies. Wild goats are the same as before.
-- New: the katana, made of 2 purest iron ingots above a wave rod. Purest iron comes from ferrite dust in a furnace. One katana is like an iron sword. With one in each hand, your clicks become a big swing that sweeps, two cuts for up to 2 enemies, and three cuts for up to 3 enemies. Press T to cross them: for 2.5 seconds they block what a shield blocks, for a little food and durability, and then letting them down throws enemies back. After that you rest for 15 seconds.
+- New: the Slash Katana, made of 2 purest iron ingots above a wave rod. Purest iron comes from ferrite dust in a furnace. One katana is like an iron sword. With one in each hand, your clicks become a big swing that sweeps, two cuts for up to 2 enemies, and three cuts for up to 3 enemies. Press T to cross them: for 2.5 seconds they block what a shield blocks, for a little food and durability, and then letting them down throws enemies back. After that you rest for 15 seconds.
+- New: the Dash Katana, made of 2 purest iron ingots above a graze rod. It cuts like a Slash Katana. With it in your main hand and any katana in the other one, press T to dash 7 blocks through your enemies. Nothing hurts you on the way, up to 5 of them lose 3 hearts and bleed for 2 seconds, and in the air it makes your jump longer. After that you rest for 10 seconds.
 - New: purest iron boots, made of 4 purest iron ingots. They are like iron boots, and let you jump again on water, twice. That gets you over a river without getting wet.
 - New: ferrite caves below about every second cherry grove, in newly generated land, in all sizes and shapes. Some have an opening, and some a small spike of thermite in the grass above them. `/teleport ferrite_cave` and `/tp ferrite_cave` bring you to the nearest one. You need cheats for that.
 - New: iron ferrite, an ore in these caves. 1 makes a purest iron ingot in a furnace.

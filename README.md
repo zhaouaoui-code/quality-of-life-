@@ -231,7 +231,7 @@ ring, up to 5.5 blocks away.
 
 - Whoever stands on the ring takes 6 damage, like from the fangs of an evoker, and is thrown up. Jump over it to stay safe.
 - The ring goes up and down one block at a time. Walls and chasms stop it. No block is changed.
-- It drops 1 or 2 **graze rods**, more with Looting. One makes 4 **graze balls**.
+- It drops 1 or 2 **graze rods**, more with Looting. One makes 4 **graze balls**, or it is the handle of a Dash Katana.
 - A graze ball makes a small earthquake where it lands: up to 2.5 blocks away, 4 damage. A few blocks of the ground get cracks (grass
   turns into dirt, stone into cobblestone) and some flowers and grass on soil fall off. Crafted blocks, crops, saplings, torches and
   carpets stay, but a floor of plain stone gets cracks like natural ground.
@@ -241,7 +241,7 @@ who are in the water, or who hit it first. It does not hum: you only hear it whe
 dries out.
 
 - It charges, and then shoots three wave balls one after the other.
-- It drops a **wave rod**, more with Looting. One makes 4 **wave balls**, or it goes into a Sea Stone, or it is the handle of a katana.
+- It drops a **wave rod**, more with Looting. One makes 4 **wave balls**, or it goes into a Sea Stone, or it is the handle of a Slash Katana.
 - A wave ball bursts at the first enemy it hits, or on the ground. Whoever it hits takes 4 damage (2 hearts), and then the ball bursts
   into jets and drops of water that fly up to 8 blocks in every direction, in the air and under water: 4 damage for everyone else it reaches, **you too** if you are
   that close. Walls keep it out, it pushes nobody, and no water stays behind. The ball is just as fast under water as in the air, and does not sink there. It flies
@@ -492,13 +492,13 @@ of halls and tunnels about 100 blocks across, with ledges, pillars, pools and gl
   - It burns under water too. The water turns the lava into obsidian, as always.
   - Thermite in caves never lies where lava could reach it, so nothing burns before you do something.
 
-### Katana
+### Slash Katana and Dash Katana
 
-A sword out of purest iron, and the only one that is worth holding in both hands.
+Two swords out of purest iron, and the only ones that are worth holding in both hands. They cut in the same way, and differ in what they do together when you press T.
 
 - **Purest iron:** smelt **ferrite dust**, which you pan for in rivers near cherry groves, in a furnace or a blast furnace. Each makes a purest iron nugget, and 9 nuggets are an ingot. Or smelt iron ferrite from ferrite caves: 1 makes a whole ingot. Purest iron is not iron: recipes that need iron don't take it, and the other way round.
-- **Katana:** 2 purest iron ingots above a **wave rod**, which waves drop. One katana is like an iron sword: as much damage, as fast, the same enchantments, and it lasts as long. Purest iron ingots repair it in an anvil.
-- **A katana in each hand:** your clicks follow a pattern: **a swing, two cuts, three cuts**, and then over again.
+- **Slash Katana:** 2 purest iron ingots above a **wave rod**, which waves drop. **Dash Katana:** 2 purest iron ingots above a **graze rod**, which grazes drop. One katana is like an iron sword: as much damage, as fast, the same enchantments, and it lasts as long. Purest iron ingots repair it in an anvil.
+- **A katana in each hand, no matter which:** your clicks follow a pattern: **a swing, two cuts, three cuts**, and then over again.
   - The **swing** is one big level swing of your main hand. It hits like a sword, and sweeps like one: everybody beside the target gets pushed back a little and 1 damage, more with Sweeping Edge. Unlike a sword it also does that while you run or jump.
   - **Two cuts:** your main hand cuts steeply down, and 3 ticks later your other hand does, for 2 enemies at most.
   - **Three cuts:** the same two, and after 3 more ticks your main hand cuts once more, straight down, for 3 enemies at most.
@@ -509,13 +509,23 @@ A sword out of purest iron, and the only one that is worth holding in both hands
   - Each katana uses its own enchantments, on the one it cuts. So one can have Sharpness and the other one Smite or Looting. Only the first cut of a click can be a critical hit. Who was hit already can be up to 1.5 blocks out of your reach for the next cut.
   - They push softly: about a third as far as a sword, never out of your reach, and only the first cut of a click that hits somebody does. So enemies stay where you can hit them again. The Knockback enchantment pushes as hard as always.
   - Each katana wears out by one with the swing and with each of its cuts. Change what you hold before the last cut, and the others don't come.
-- **Cross them with T:** with a katana in each hand, one tap on T crosses them in front of you for 2.5 seconds. They block what a shield blocks, from the front: hits of mobs and players, arrows, tridents, fireballs, shulker bullets and explosions, and what this mod throws as far as a shield helps against it. Arrows bounce off, and who hits you from close by is pushed back a little.
+- **T with a katana in each hand:** the one in your **main hand** decides. A Slash Katana blocks, and a Dash Katana dashes. Each of the two has a recharge of its own, so with one of each you can block, swap your hands with F, and dash.
+- **Block:** with a Slash Katana in your main hand, one tap on T crosses them in front of you for 2.5 seconds. They block what a shield blocks, from the front: hits of mobs and players, arrows, tridents, fireballs, shulker bullets and explosions, and what this mod throws as far as a shield helps against it. Arrows bounce off, and who hits you from close by is pushed back a little.
   - **When the 2.5 seconds are over, letting the blades down throws enemies back.** Monsters and whoever else is after you, no further than 4 blocks away in front of you and not behind a wall, fly about 4 blocks back, and so do other players whom you can hurt. It only pushes them: no damage, and nobody gets angry. Who is hard to push moves less, and bosses hardly move. Animals, villagers, pets, golems that aren't angry, and whoever is on a lead or on your team stay where they are. It also comes if nothing hit you, but not if the block ends early.
   - It starts at once, and you can walk and jump meanwhile, but not sprint, attack or use anything. Your next click is the first one of the pattern.
   - Each blocked hit wears each katana out by 2 and costs you 1 food point, which is half a drumstick, but never more than 6 in one block. A hit of 10 damage or more counts as three. Without any food you can't do it. If nothing hits you, it costs nothing. In creative mode it is free, and in peaceful it costs no food.
-  - Afterwards you rest for 15 seconds, and both katanas show it. Other katanas, dying or leaving the game don't make it shorter. You can attack meanwhile. A soft sound tells you when you can do it again.
+  - Afterwards you rest for 15 seconds, and all Slash Katanas show it. Other katanas, dying or leaving the game don't make it shorter. You can attack meanwhile. A soft sound tells you when you can do it again.
   - It ends early if you put a katana away, if one of them breaks, or if somebody hits it with an axe. It doesn't stop what goes through shields, like magic, the boom of a warden and arrows with Piercing, and nothing from behind.
-  - While you hold two katanas, T doesn't open the chat. The / key still does, or put one of them away. It is the same key as for Thor's Hammer, and you can change it in the controls.
+- **Dash:** with a Dash Katana in your main hand, one tap on T crosses them in front of you, and you rush 7 blocks straight ahead, right through everybody in your way. At the end you tear the blades apart. It takes less than half a second.
+  - **Nothing hurts you on the way**, from the moment when the blades cross until a moment after the end: no hits, arrows, explosions, fire or falls. Arrows fly right through you, and nobody can push you. Lava that you end up in burns you as always.
+  - **Every enemy on the way is cut**, up to half a block beside you and 5 at most, the first ones first. That is 6 damage, as much as a cut, and armor helps against it. Then they **bleed for 2 seconds**: 1 damage every half a second, 4 in all, and no armor helps. Another dash makes them bleed for 2 seconds again. Milk stops it. Bosses lose the 6, but don't bleed.
+  - Enemies are monsters, whoever else is after you, and other players whom you can hurt. You pass animals, villagers, pets, golems that aren't angry, and whoever is on a lead or on your team without doing anything to them.
+  - You go level and straight to where you looked. Blocks stop you, and you never get through walls, closed doors, fences, panes or gaps that are too low. You climb stairs, slabs and steps of one block, and follow them down. You break and open nothing. Cobwebs and thorny roots hold you, and in water or lava you only get half as far.
+  - **It makes jumps longer.** In the air you go 7 blocks level, and then fall on as fast as in any jump. So a jump out of a sprint gets you about 11 blocks far instead of 4. You can only do it once until you have been on the ground, in water or on a ladder. What you fell before still counts when you come down after the dash.
+  - It costs 1 food point, and 2 durability of each katana, and 1 more of each for every enemy that it hits. Without any food you can't do it. In creative mode it is free, and in peaceful it costs no food.
+  - Afterwards you rest for 10 seconds, and all Dash Katanas show it. You can attack at once, and a soft sound tells you when you can dash again.
+  - You can't dash while you ride, glide, fly, sleep, dive or are stunned. Looting works if one of the two has it, and no other enchantment changes anything.
+- While you hold two katanas, T doesn't open the chat. The / key still does, or put one of them away. It is the same key as for Thor's Hammer, and you can change it in the controls.
 - A katana in your other hand alone does nothing.
 
 ### Purest Iron Boots
