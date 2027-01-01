@@ -3,10 +3,12 @@ import { ItemStack, system, world } from "@minecraft/server";
 import { useUp, worn } from "../lib/items.js";
 import { everyPlayer } from "../lib/ticks.js";
 import { isStunned } from "../lightning/stun.js";
-import "../obsidian/bundles.js";
+import { remember, settle } from "../obsidian/bundles.js";
 import { CHIP, CHIPPED, CHIPPER, MIN_CHIPS, chip, chipsTaken, forgetChips } from "../obsidian/chipping.js";
-import { POUCHES, isPouch, throwFromPouch, tidy } from "../obsidian/pouch.js";
+import { isPouch, throwFromPouch, tidy } from "../obsidian/pouch.js";
 import { PLAIN, throwOne } from "../obsidian/shuriken.js";
+
+/** @typedef {import("@minecraft/server").Player} Player */
 
 system.beforeEvents.startup.subscribe(({ itemComponentRegistry }) => {
     itemComponentRegistry.registerCustomComponent("quality_of_life:chipper", {
@@ -53,8 +55,18 @@ world.afterEvents.playerBreakBlock.subscribe(({ block, brokenBlockPermutation, d
 }, { blockTypes: [CHIPPED] });
 
 // A pouch that changes somewhere in the inventory, and the one in the hand, because what goes into a pouch does not count as a change of the pouch everywhere.
-world.afterEvents.playerInventoryItemChange.subscribe(({ player, slot }) => tidy(player, slot), { includeItems: POUCHES });
+/** @param {Player} player @param {number} slot */
+function tidyPouch(player, slot) {
+    // a pouch is only new until it is tidy
+    settle(player);
+    tidy(player, slot);
+    remember(player);
+}
+world.afterEvents.playerInventoryItemChange.subscribe(({ itemStack, player, slot }) => {
+    if (isPouch(itemStack?.typeId)) tidyPouch(player, slot);
+    else settle(player);
+});
 everyPlayer(10, (player) => {
-    if (isPouch(worn(player)?.typeId)) tidy(player, player.selectedSlotIndex);
+    if (isPouch(worn(player)?.typeId)) tidyPouch(player, player.selectedSlotIndex);
 });
 world.afterEvents.playerLeave.subscribe(({ playerId }) => forgetChips(playerId));

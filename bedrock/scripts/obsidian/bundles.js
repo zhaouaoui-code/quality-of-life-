@@ -1,109 +1,148 @@
 import { world } from "@minecraft/server";
 import { give } from "../lib/items.js";
-import { fill, isPouch, stacksOf } from "./pouch.js";
+import { fill, isNew, isPouch, stacksOf } from "./pouch.js";
 import { SHURIKEN } from "./shuriken.js";
 
 /** @typedef {import("@minecraft/server").Player} Player */
 /** @typedef {import("@minecraft/server").ItemStack} ItemStack */
-/** @typedef {{type: string, key: string, stacks: ItemStack[], pouches: number}} Bundle What is in a bundle, and how many pouches that are. Two bundles with the same things in them have the same key. */
-/** @typedef {{bundles: Bundle[], pouches: number}} Held All bundles and pouches among some items, also those in other bundles. */
-/** @typedef {{before: Held, grid: Bundle[], pouches: number}} Work Somebody at a crafting table: what they had a moment ago, the bundles in the grid, the newest at the end, and how many pouches they have, those in the grid included, but not those in a bundle there. */
+/** @typedef {{kind: string, all: number, packed: number, stacks: {place: string, stack: ItemStack}[]}} Count How many there are of a kind, how many of them are in bundles and pouches, and where those are. */
+/** @typedef {Map<string, Count>} Counts */
+/** @typedef {{before: Counts, grid: Counts}} Work What somebody at a crafting table had a moment ago, and what lies in the grid now: bundles, what is in them, and new pouches. */
 
-// A recipe takes a full bundle as well, and the game throws away what is in it. So whoever makes a pouch gets it all back.
-// The game says neither what is in the grid nor what it was used for. But a bundle that leaves the slots and is not dropped must be in the grid, and a pouch that comes out of nowhere was made of it.
+// A recipe can't tell a full bundle from an empty one, and the game throws away what is in it. So whoever makes a pouch gets it all back.
+// No script can look into the grid, and the game doesn't tell what somebody makes. But a bundle that is gone must lie in the grid, and a pouch that is new was made of it.
+// Somebody can also take things out of a bundle in the grid. So this counts what they have, and what turns up again doesn't come back a second time.
+
+const NEW_POUCH = "new pouch";
+const POUCH = "pouch";
 
 /** @type {Map<string, Work>} */
 const working = new Map();
 
+/** @param {string} kind */
+const isBundle = (kind) => /^minecraft:(\w+_)?bundle$/.test(kind);
+
 /** @param {ItemStack} stack */
-const isBundle = (stack) => /^minecraft:(\w+_)?bundle$/.test(stack.typeId);
+const kindOf = (stack) => !isPouch(stack.typeId) ? stack.typeId : isNew(stack) ? NEW_POUCH : POUCH;
 
-/** @param {(ItemStack | undefined)[]} stacks */
-function find(stacks) {
-    /** @type {Held} */
-    const held = { bundles: [], pouches: 0 };
-    /** @param {ItemStack | undefined} stack @returns {string} */
-    const look = (stack) => {
-        if (!stack) return "";
-        const inside = stacksOf(stack);
-        const key = `${stack.typeId} ${stack.amount} ${stack.getComponent("minecraft:durability")?.damage ?? 0} (${inside.map(look).join()})`;
-        if (isBundle(stack)) held.bundles.push({ type: stack.typeId, key, stacks: inside, pouches: inside.filter((one) => isPouch(one.typeId)).length });
-        if (isPouch(stack.typeId)) held.pouches++;
-        return key;
-    };
-    stacks.forEach(look);
-    return held;
+/** Counts an item and all that is in it. @param {Counts} counts @param {ItemStack | undefined} stack @param {string} place */
+function count(counts, stack, place, packed = false) {
+    if (!stack) return;
+    const kind = kindOf(stack);
+    const enchantments = stack.getComponent("minecraft:enchantable")?.getEnchantments().map(({ type, level }) => `${type.id} ${level}`);
+    const key = JSON.stringify([kind, stack.nameTag, stack.getComponent("minecraft:durability")?.damage, enchantments]);
+    const known = counts.get(key) ?? { kind, all: 0, packed: 0, stacks: [] };
+    counts.set(key, known);
+    known.all += stack.amount;
+    if (packed) {
+        known.packed += stack.amount;
+        known.stacks.push({ place, stack });
+    }
+    stacksOf(stack).forEach((one, i) => count(counts, one, `${place} ${i}`, true));
 }
 
-/** In the slots and on the cursor. @param {Player} player */
-function findOn(player) {
+/** Everything in the slots and on the cursor. @param {Player} player */
+function countAll(player) {
+    /** @type {Counts} */
+    const counts = new Map();
     const slots = player.getComponent("minecraft:inventory")?.container;
-    return find([...Array.from({ length: slots?.size ?? 0 }, (_, i) => slots?.getItem(i)), player.getComponent("minecraft:cursor_inventory")?.item]);
+    for (let i = 0; slots && i < slots.size; i++) count(counts, slots.getItem(i), `${i}`);
+    count(counts, player.getComponent("minecraft:cursor_inventory")?.item, "cursor");
+    return counts;
 }
 
-/** Takes the newest one of this kind out of a list. @param {Bundle[]} list @param {"key" | "type"} by @param {Bundle} like */
-function take(list, by, like) {
-    const at = list.findLastIndex((one) => one[by] === like[by]);
-    if (at >= 0) list.splice(at, 1);
-    return at >= 0;
+/** Adds some of a kind. @param {Counts} counts @param {string} key @param {Count} more @param {1 | -1} [sign] */
+function add(counts, key, more, sign = 1) {
+    const { kind, all, packed, stacks } = counts.get(key) ?? { kind: more.kind, all: 0, packed: 0, stacks: [] };
+    counts.set(key, { kind, all: all + sign * more.all, packed: packed + sign * more.packed, stacks: [...stacks, ...more.stacks] });
 }
 
-/** @param {Bundle[]} list @param {Bundle[]} others */
-function without(list, others) {
-    const left = [...others];
-    return list.filter((one) => !take(left, "key", one));
-}
+/** How many bundles are in there that are not in another one. @param {Counts} counts */
+const bundlesIn = (counts) => [...counts.values()].reduce((sum, { kind, all, packed }) => sum + (isBundle(kind) ? all - packed : 0), 0);
 
-/** @param {Player} player */
-function check(player) {
+/** Looks what somebody at a crafting table has put into the grid, taken out or made. @param {Player} player */
+export function settle(player) {
     const work = working.get(player.id);
     if (!work) return;
-    const now = findOn(player);
-    const gone = without(work.before.bundles, now.bundles);
-    for (const one of without(now.bundles, work.before.bundles)) {
-        // it comes back out of the grid, or something was put into it or taken out
-        if (take(work.grid, "key", one)) work.pouches += one.pouches;
-        else take(gone, "type", one);
+    const { before, grid } = work, now = countAll(player);
+    /** @type {Counts} */
+    const gone = new Map();
+    let made = 0;
+    for (const key of new Set([...before.keys(), ...now.keys()])) {
+        const had = before.get(key), has = now.get(key);
+        const { kind } = /** @type {Count} */ (had ?? has);
+        const less = (had?.all ?? 0) - (has?.all ?? 0);
+        if (less > 0) {
+            const packed = Math.min(less, Math.max(0, (had?.packed ?? 0) - (has?.packed ?? 0)));
+            const all = isBundle(kind) || kind === NEW_POUCH ? less : packed;
+            const stacks = had?.stacks.filter(({ place }) => !has?.stacks.some((one) => one.place === place)) ?? [];
+            if (all > 0) gone.set(key, { kind, all, packed, stacks });
+        } else if (less < 0) {
+            // Iron ingots may come out of the bundle or from next to it, and nobody can tell. They count as from the bundle, or there could be more than before
+            const lies = grid.get(key);
+            const back = Math.min(-less, lies?.all ?? 0);
+            if (lies) grid.set(key, { ...lies, all: lies.all - back, packed: Math.max(0, lies.packed - back) });
+            if (kind === NEW_POUCH) made += -less - back;
+        }
     }
-    work.grid.push(...gone);
-    for (const one of gone) work.pouches -= one.pouches;
     work.before = now;
-    const made = now.pouches - work.pouches;
-    if (made <= 0) return;
-    work.pouches = now.pouches;
-    const used = work.grid.splice(-made);
-    work.grid = [];
-    for (const stack of used.flatMap((one) => one.stacks)) {
-        const left = stack.typeId === SHURIKEN ? fill(player, stack) : stack;
-        if (left) give(player, left);
+    // The recipe book takes a bundle out of the slots, while another one may lie in the grid
+    const used = made > 0 && bundlesIn(gone) > 0 && bundlesIn(grid) > 0 ? gone : grid;
+    if (used === grid) for (const [key, more] of gone) add(grid, key, more);
+    if (made > 0) {
+        giveBack(player, used);
+        remember(player);
+    }
+    // A new pouch may still lie there, and doesn't count again when it comes back
+    if ((made > 0 && used === grid) || bundlesIn(grid) === 0) for (const [key, { kind }] of grid) if (kind !== NEW_POUCH) grid.delete(key);
+}
+
+/** For whoever has changed the slots of a player in a way that has nothing to do with the grid. @param {Player} player */
+export function remember(player) {
+    const work = working.get(player.id);
+    if (work) work.before = countAll(player);
+}
+
+/** Gives somebody what was in a bundle. @param {Player} player @param {Counts} counts */
+function giveBack(player, counts) {
+    for (const { packed, stacks } of counts.values()) {
+        let left = packed;
+        for (const { stack } of stacks) {
+            if (left <= 0) break;
+            stack.amount = Math.min(left, stack.amount);
+            left -= stack.amount;
+            // what was in there is counted on its own
+            if (stacksOf(stack).length > 0) stack.getComponent("minecraft:inventory")?.container.clearAll();
+            const rest = stack.typeId === SHURIKEN ? fill(player, stack) : stack;
+            if (rest) give(player, rest);
+        }
     }
 }
 
+/** @param {{player: Player}} event */
+const stop = ({ player }) => void working.delete(player.id);
+world.beforeEvents.playerInteractWithBlock.subscribe(stop);
+world.beforeEvents.playerInteractWithEntity.subscribe(stop);
 world.afterEvents.playerInteractWithBlock.subscribe(({ block, player }) => {
-    working.delete(player.id);
-    if (block.typeId !== "minecraft:crafting_table") return;
-    const before = findOn(player);
-    working.set(player.id, { before, grid: [], pouches: before.pouches });
+    if (block.typeId === "minecraft:crafting_table") working.set(player.id, { before: countAll(player), grid: new Map() });
 });
-world.afterEvents.playerInteractWithEntity.subscribe(({ player }) => void working.delete(player.id));
 world.afterEvents.playerLeave.subscribe(({ playerId }) => void working.delete(playerId));
 world.afterEvents.entityDie.subscribe(({ deadEntity }) => void working.delete(deadEntity.id), { entityTypes: ["minecraft:player"] });
 
-// What is dropped or picked up is neither in the grid nor made. The game tells it before it tells what has changed in the slots.
-world.afterEvents.entityItemDrop.subscribe(({ entity, items }) => {
-    const work = working.get(entity.id);
+// What somebody drops or picks up doesn't go into the grid or come out of it. The game tells this before it tells what has changed in the slots.
+
+/** @param {string} id @param {(ItemStack | undefined)[]} stacks @param {1 | -1} sign */
+function correct(id, stacks, sign) {
+    const work = working.get(id);
     if (!work) return;
-    const { bundles, pouches } = find(items.map((item) => item.isValid ? item.getComponent("minecraft:item")?.itemStack : undefined));
-    for (const one of bundles) if (!take(work.before.bundles, "key", one) && take(work.grid, "key", one)) work.pouches += one.pouches;
-    work.pouches -= pouches;
-});
-world.afterEvents.entityItemPickup.subscribe(({ entity, items }) => {
-    const work = working.get(entity.id);
-    if (!work) return;
-    const { bundles, pouches } = find(items);
-    work.before.bundles.push(...bundles);
-    work.pouches += pouches;
-});
-for (const event of [world.afterEvents.playerInventoryItemChange, world.afterEvents.playerCursorItemGrab, world.afterEvents.playerCursorItemRelease]) {
-    event.subscribe(({ player }) => check(player));
+    /** @type {Counts} */
+    const counts = new Map();
+    for (const stack of stacks) count(counts, stack, "");
+    for (const [key, { kind, all, packed }] of counts) add(work.before, key, { kind, all, packed, stacks: [] }, sign);
 }
+world.afterEvents.entityItemDrop.subscribe(({ entity, items }) => {
+    correct(entity.id, items.map((item) => item.isValid ? item.getComponent("minecraft:item")?.itemStack : undefined), -1);
+});
+world.afterEvents.entityItemPickup.subscribe(({ entity, items }) => correct(entity.id, items, 1));
+world.afterEvents.playerCursorItemGrab.subscribe(({ player }) => settle(player));
+world.afterEvents.playerCursorItemRelease.subscribe(({ player }) => settle(player));

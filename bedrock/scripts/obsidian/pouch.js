@@ -10,9 +10,13 @@ import { COOLDOWN, COOLDOWN_TICKS, PLAIN, throwOne } from "./shuriken.js";
 
 const EMPTY = "quality_of_life:shuriken_pouch";
 const FILLED = "quality_of_life:shuriken_pouch_filled";
-export const POUCHES = [EMPTY, FILLED];
 /** @param {string | undefined} type */
 export const isPouch = (type) => type === EMPTY || type === FILLED;
+
+/** Every pouch that was in a slot once has this, so that it isn't taken for one that was just made. */
+const SEEN = "quality_of_life:seen";
+/** @param {ItemStack} pouch */
+export const isNew = (pouch) => !pouch.getDynamicProperty(SEEN);
 
 /** @param {ItemStack} pouch */
 const inside = (pouch) => pouch.getComponent("minecraft:inventory")?.container;
@@ -83,12 +87,13 @@ export function tidy(player, slot) {
     const type = stacks.length > 0 ? FILLED : EMPTY;
     const enchantments = pouch.getComponent("minecraft:enchantable");
     const useless = (enchantments?.getEnchantments() ?? []).filter((one) => INSTEAD[one.type.id]);
-    if (pouch.typeId === type && useless.length === 0) return;
+    if (pouch.typeId === type && useless.length === 0 && !isNew(pouch)) return;
     for (const { type: { id }, level } of useless) {
         enchantments?.removeEnchantment(id);
         if (!enchantments?.hasEnchantment(INSTEAD[id])) enchantments?.addEnchantment({ type: new EnchantmentType(INSTEAD[id]), level: INSTEAD[id] === "flame" ? 1 : level });
     }
     const after = copyOnto(pouch, new ItemStack(type));
+    after.setDynamicProperty(SEEN, true);
     const container = inside(after);
     for (const stack of stacks) container?.addItem(stack);
     slots.setItem(slot, after);
