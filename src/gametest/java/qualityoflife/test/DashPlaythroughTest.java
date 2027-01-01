@@ -732,8 +732,15 @@ public class DashPlaythroughTest extends Playthrough {
 		tap();
 		context.waitTicks(DashWay.TICKS + 1);
 		context.getInput().lookAt(180.0F, 5.0F);
-		// Shortly after they lost some blood, and no longer red.
-		context.waitTicks(25);
+		context.waitTicks(5);
+		float before = onServer(level -> husks(level).getLast().getHealth());
+
+		for (int tick = 0; tick < 12 && onServer(level -> husks(level).getLast().getHealth()) == before; tick++) {
+			context.waitTick();
+		}
+
+		// The drops fall, and nobody is red any more.
+		context.waitTicks(5);
 		photographWithHud("dash-they-bleed");
 	}
 
@@ -1021,11 +1028,8 @@ public class DashPlaythroughTest extends Playthrough {
 		photographItem(37, "dash-slash-katana-in-the-inventory");
 
 		for (boolean dashes : new boolean[] {true, false}) {
-			server(level -> {
-				// The game gives back what was on the table before.
-				player().closeContainer();
-				carryIngredients(player());
-			});
+			// The game gives back what was on the table before.
+			server(level -> carryIngredients(player()));
 			server(level -> player().openMenu(new SimpleMenuProvider((id, inventory, player) -> {
 				CraftingMenu menu = new CraftingMenu(id, inventory, ContainerLevelAccess.create(level, player.blockPosition())) {
 					@Override
@@ -1044,7 +1048,8 @@ public class DashPlaythroughTest extends Playthrough {
 			context.getInput().setCursorPos(0.0, 0.0);
 			context.waitTick();
 			photographWithHud(dashes ? "dash-katana-on-the-crafting-table" : "dash-slash-katana-on-the-crafting-table");
-			context.setScreen(() -> null);
+			// Or their client wouldn't hear about the other hand any more.
+			server(level -> player().closeContainer());
 			context.waitTicks(3);
 		}
 
@@ -1122,11 +1127,6 @@ public class DashPlaythroughTest extends Playthrough {
 			boolean isReady = context.computeOnClient(client -> !client.player.getCooldowns().isOnCooldown(client.player.getMainHandItem()));
 			keys += isBusy && !wasBusy ? 1 : 0;
 			wasBusy = isBusy;
-			if (pair.contains("two Dash") && ticks < 60 && ticks % 3 == 0) {
-				measured("tick %d: %s far, ready %b, on %b %b, next %d, down %b, air %b %b, rests %s, says %s", ticks, enemies.stream().map(pos -> Math.round(pos.distanceTo(me) * 10.0) / 10.0).toList(), isReady, isOn(), onServer(level -> Dash.isOn(player())), nextKey,
-						context.computeOnClient(client -> client.options.keyChat.isDown()), context.computeOnClient(client -> client.player.hasAttached(Dash.IN_THE_AIR)), onServer(level -> player().hasAttached(Dash.IN_THE_AIR)), onServer(level -> player().getAttached(Dash.RESTS)), ActionBar.text);
-			}
-
 			long near = enemies.stream().filter(pos -> pos.distanceTo(me) < (isDash ? 5.5 : 2.5)).count();
 
 			if (!isBusy) {

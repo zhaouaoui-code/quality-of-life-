@@ -74,7 +74,7 @@ public final class Bleeding extends MobEffect {
 		victim.hurtServer(level, source, DAMAGE * (amplifier + 1));
 		victim.damageCooldownTime = cooldown;
 		hits.qualityOfLife$setLastHurt(lastHurt);
-		level.sendParticles(DROP, victim.getX(), victim.getY(0.6), victim.getZ(), DROPS, 0.25 * victim.getBbWidth(), 0.1 * victim.getBbHeight(), 0.25 * victim.getBbWidth(), 0.0);
+		level.sendParticles(DROP, victim.getX(), victim.getY(0.6), victim.getZ(), DROPS, 0.35 * victim.getBbWidth(), 0.1 * victim.getBbHeight(), 0.35 * victim.getBbWidth(), 0.0);
 		return true;
 	}
 }
