@@ -20,7 +20,7 @@ In the other hand alone it does nothing.
 
 ## One in each hand
 
-Open your inventory and put the second katana into the slot for the other hand, which has a shield on it. That works with a mouse, a controller and a touch screen.
+Open your inventory and put the second katana into the slot for the other hand, the one with a shield on it.
 
 Now **every click hits twice**. The second hit comes from your other hand, 3 ticks after the first, which is a seventh of a second. Click twice in a second, and both hits land every time. Clicking faster does nothing more.
 

@@ -341,7 +341,7 @@ test("the second hit kills like a hit of the game", async (t) => {
     const two = { player: t.player(0, 0, 0) };
     await t.wait(20);
     const found = {};
-    for (const [name, main, off] of [["plain", {}, {}], ["looting", {}, { looting: 3 }]]) {
+    for (const [name, main, off, first] of [["plain", {}, {}], ["looting", {}, { looting: 3 }], ["the first hit kills", {}, { looting: 3 }, true]]) {
         t.entities("minecraft:item").forEach((item) => item.remove());
         t.entities("minecraft:xp_orb").forEach((orb) => orb.remove());
         const level = two.player.getTotalXp();
@@ -352,8 +352,9 @@ test("the second hit kills like a hit of the game", async (t) => {
             await t.wait(6);
             two.player.lookAtEntity(victim);
             await t.wait(1);
+            if (first) healthOf(victim).setCurrentValue(5);
             two.player.attackEntity(victim);
-            t.equal(healthOf(victim).currentValue, 3, "what the first hit leaves");
+            t.equal(healthOf(victim).currentValue, first ? 0 : 3, "what the first hit leaves");
             await t.wait(4);
             const left = victim.isValid ? healthOf(victim).currentValue : 0;
             t.ok(left <= 0, `it is dead after the second one: ${left}`);
@@ -366,7 +367,7 @@ test("the second hit kills like a hit of the game", async (t) => {
     t.log("forty cows", found);
     t.ok(found.looting.beef > found.plain.beef * 1.3, "looting of the other katana");
     t.ok(found.plain.orbs > 0 || found.plain.xp > 0, "experience");
-}, { ticks: 1300 });
+}, { ticks: 1900 });
 
 test("katanas wear out and break, one after the other", async (t) => {
     const two = await pair(t);

@@ -90,6 +90,10 @@ The same Pan finds **gold** in the sand and gravel of deserts, mesas and their r
 
 Coffee trees have a **wood of their own**, light red-brown: logs, planks, stairs, slabs, fences, gates, doors, trapdoors, pressure plates and buttons. Plant their saplings wherever you like.
 
+### The katana
+
+Smelt ferrite dust into **purest iron** and make a **katana** out of 2 ingots and a stick. One is as good as an iron sword. Hold **one in each hand**, and **every click hits twice**, each time with full damage and the enchantments of that katana.
+
 ### Purest iron boots
 
 Boots of **purest iron** let you **jump on water, twice**: run from the bank, jump, and press jump again above the water. That gets you across 12 blocks of it. They are as strong as iron boots.
@@ -122,6 +126,7 @@ Feed coffee berries to a **goat** to tame it. It follows you like a wolf and **r
 - New: an empty bucket takes a barista along.
 - New: goats can be tamed with coffee berries. They follow you and ram your enemies. Wild goats are the same as before.
 - New: purest iron boots. They let you jump on water twice, so you run across a river without swimming.
+- New: ferrite dust, purest iron and the katana. With a katana in each hand every click hits twice.
 
 ## Changelog for 1.11.1
 
