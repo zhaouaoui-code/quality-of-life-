@@ -35,8 +35,13 @@ final class RamEnemy extends Behavior<Goat> {
 	private static final double TOO_FAR = 10.0;
 	/** Closer than this it runs straight at the enemy instead of looking for a way. */
 	private static final double STRAIGHT = 3.0;
-	/** How far its horns reach. */
-	private static final double REACH = 0.3;
+	/** It runs about this far in a tick. An enemy this close is hit next. */
+	private static final double REACH = 1.0;
+	private static final double REACH_UP = 0.3;
+	/** Players see others this much later than they are there. It hits when they see its horns touch the enemy. */
+	private static final int HIT_DELAY = 3;
+	/** The enemy gets away if it is further away than this by then. */
+	private static final double ESCAPED = 3.0;
 	private static final double APPROACH_SPEED = 1.5;
 	/** As fast as wild goats ram. */
 	private static final double RAM_SPEED = 3.0;
@@ -44,7 +49,7 @@ final class RamEnemy extends Behavior<Goat> {
 	private static final int MOST_RUN_TICKS = 40;
 
 	private enum Step {
-		APPROACH, AIM, RUN, DONE
+		APPROACH, AIM, RUN, HIT, DONE
 	}
 
 	private Step step = Step.DONE;
@@ -52,6 +57,8 @@ final class RamEnemy extends Behavior<Goat> {
 	private int ticks;
 	/** Where its run began. */
 	private Vec3 start = Vec3.ZERO;
+	/** Whom it hits in the end, which may be another enemy that was in the way. */
+	private @Nullable LivingEntity victim;
 
 	RamEnemy() {
 		super(Map.of(MemoryModuleType.ATTACK_TARGET, MemoryStatus.VALUE_PRESENT, MemoryModuleType.RAM_COOLDOWN_TICKS, MemoryStatus.VALUE_ABSENT));
@@ -91,6 +98,7 @@ final class RamEnemy extends Behavior<Goat> {
 			case APPROACH -> approach(level, goat, enemy);
 			case AIM -> aim(level, goat, enemy);
 			case RUN -> run(level, goat, enemy);
+			case HIT -> touch(level, goat);
 			default -> {
 			}
 		}
@@ -124,14 +132,16 @@ final class RamEnemy extends Behavior<Goat> {
 
 	private void run(ServerLevel level, Goat goat, LivingEntity enemy) {
 		LivingEntity owner = ((OwnableEntity) goat).getOwner();
-		// Another enemy may be in the way.
-		LivingEntity victim = level.getEntitiesOfClass(LivingEntity.class, goat.getBoundingBox().inflate(REACH),
+		// Players should see such a fast run as it is.
+		goat.needsSync = true;
+		this.victim = level.getEntitiesOfClass(LivingEntity.class, goat.getBoundingBox().inflate(REACH, REACH_UP, REACH),
 				entity -> entity == enemy || ChooseEnemy.isThreat(goat, owner, entity) && ChooseEnemy.mayRam(goat, owner, entity))
-				.stream().min(Comparator.comparingDouble(goat::distanceToSqr)).orElse(null);
+				.stream().filter(goat.getSensing()::hasLineOfSight).min(Comparator.comparingDouble(goat::distanceToSqr)).orElse(null);
 
-		if (victim != null) {
-			hit(level, goat, victim, owner);
-			this.step = Step.DONE;
+		if (this.victim != null) {
+			goat.getNavigation().stop();
+			begin(Step.HIT);
+			touch(level, goat);
 		} else if (this.ticks > MOST_RUN_TICKS) {
 			this.step = Step.DONE;
 		} else if (goat.closerThan(enemy, STRAIGHT) && goat.getSensing().hasLineOfSight(enemy)) {
@@ -139,6 +149,25 @@ final class RamEnemy extends Behavior<Goat> {
 			goat.getMoveControl().setWantedPosition(enemy.getX(), enemy.getY(), enemy.getZ(), RAM_SPEED);
 		} else if (this.ticks % 3 == 0) {
 			goat.getNavigation().moveTo(enemy, RAM_SPEED);
+		}
+	}
+
+	/** Goes on until its horns touch the enemy, and hits a moment later. */
+	private void touch(ServerLevel level, Goat goat) {
+		LivingEntity owner = ((OwnableEntity) goat).getOwner();
+		Vec3 way = this.victim.position().subtract(goat.position()).horizontal();
+		// Its horns are half its width in front of it.
+		double gap = way.length() - goat.getBbWidth() - this.victim.getBbWidth() / 2.0;
+		Vec3 step = this.ticks == 0 && gap > 0.0 ? way.normalize().scale(gap) : Vec3.ZERO;
+		goat.setDeltaMovement(step.x, goat.getDeltaMovement().y, step.z);
+		goat.needsSync = true;
+
+		if (this.ticks >= HIT_DELAY) {
+			if (goat.closerThan(this.victim, ESCAPED) && ChooseEnemy.mayRam(goat, owner, this.victim)) {
+				hit(level, goat, this.victim, owner);
+			}
+
+			this.step = Step.DONE;
 		}
 	}
 
@@ -186,6 +215,7 @@ final class RamEnemy extends Behavior<Goat> {
 		level.broadcastEntityEvent(goat, TameGoats.RAISE_HEAD);
 		goat.getNavigation().stop();
 		this.step = Step.DONE;
+		this.victim = null;
 
 		if (!goat.getBrain().hasMemoryValue(MemoryModuleType.RAM_COOLDOWN_TICKS)) {
 			goat.getBrain().setMemory(MemoryModuleType.RAM_COOLDOWN_TICKS, COOLDOWN_AFTER_MISS);

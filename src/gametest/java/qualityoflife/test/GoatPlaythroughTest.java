@@ -1,13 +1,17 @@
 package qualityoflife.test;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
 import com.mojang.authlib.GameProfile;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.channel.embedded.EmbeddedChannel;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.Connection;
@@ -28,6 +32,7 @@ import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.animal.goat.Goat;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.ChatVisiblity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -58,6 +63,8 @@ public class GoatPlaythroughTest extends Playthrough {
 	/** The middle of the place, on top of the ground. */
 	private BlockPos place;
 	private int frames;
+	/** How far the horns were away from everyone who got hurt, as the player saw it. */
+	private final List<Double> gaps = new ArrayList<>();
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
@@ -79,6 +86,7 @@ public class GoatPlaythroughTest extends Playthrough {
 			context.getInput().resizeWindow(1280, 720);
 			// Or the answers to all the commands would cover the pictures.
 			context.runOnClient(client -> client.options.chatVisibility().set(ChatVisiblity.HIDDEN));
+			ClientTickEvents.END_CLIENT_TICK.register(this::watchHits);
 			command("gamerule spawn_mobs false");
 			command("weather clear");
 			context.waitTicks(5);
@@ -167,6 +175,7 @@ public class GoatPlaythroughTest extends Playthrough {
 		command("time set noon");
 		server(level -> level.getEntitiesOfClass(Entity.class, new AABB(this.place).inflate(80.0), entity -> entity != player()).forEach(Entity::discard));
 		context.waitTicks(3);
+		context.runOnClient(client -> this.gaps.clear());
 	}
 
 	private <T extends Mob> T put(ServerLevel level, EntityType<T> type, double x, double z, float yaw) {
@@ -396,6 +405,7 @@ public class GoatPlaythroughTest extends Playthrough {
 			check(husks(level).size() == 2 && lost > 11.0, "The goat rammed less than three times");
 			check(goat.getHealth() == goat.getMaxHealth(), "The goat got hurt");
 		});
+		checkHits();
 	}
 
 	/** So near that one sees its head go down. */
@@ -414,6 +424,29 @@ public class GoatPlaythroughTest extends Playthrough {
 		zoom(70);
 		server(level -> level.getServer().getPlayerList().remove(herder));
 		check(onServer(level -> husks(level).stream().anyMatch(husk -> husk.getHealth() < husk.getMaxHealth())), "The goat did nothing");
+		checkHits();
+	}
+
+	private void watchHits(Minecraft client) {
+		if (client.level == null) {
+			return;
+		}
+
+		for (Entity entity : client.level.entitiesForRendering()) {
+			// The moment when it turns red.
+			if (entity instanceof Enemy && entity instanceof Mob mob && mob.hurtTime > 0 && mob.hurtTime == mob.hurtDuration - 1) {
+				for (Goat goat : client.level.getEntitiesOfClass(Goat.class, mob.getBoundingBox().inflate(6.0))) {
+					double gap = goat.position().subtract(mob.position()).horizontalDistance() - goat.getBbWidth() - mob.getBbWidth() / 2.0;
+					System.out.println("PLAYTHROUGH measured: " + gap + " blocks between the horns and the enemy it hits");
+					this.gaps.add(gap);
+				}
+			}
+		}
+	}
+
+	private void checkHits() {
+		List<Double> seen = context.computeOnClient(client -> List.copyOf(this.gaps));
+		check(!seen.isEmpty() && Collections.max(seen) < 0.5, "The horns were not there yet: " + seen);
 	}
 
 	private List<Mob> husks(ServerLevel level) {
@@ -437,6 +470,7 @@ public class GoatPlaythroughTest extends Playthrough {
 		context.waitTicks(2);
 		film("goat-protects-you", 190, 1);
 		check(onServer(level -> husks(level).stream().anyMatch(husk -> husk.getHealth() < husk.getMaxHealth()) || husks(level).size() < 2), "The goat did nothing");
+		checkHits();
 	}
 
 	private void watchCreeper() {
@@ -454,5 +488,6 @@ public class GoatPlaythroughTest extends Playthrough {
 		zoom(70);
 		server(level -> level.getServer().getPlayerList().remove(herder));
 		check(creeper.getHealth() < creeper.getMaxHealth(), "The goat didn't ram the creeper");
+		checkHits();
 	}
 }
