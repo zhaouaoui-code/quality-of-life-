@@ -577,17 +577,6 @@ test("the mobs of this add-on and bigger ones", async (t) => {
         t.log(type, { one, both, worn: wearOf(other(player)) });
         if (type === LORD) {
             // His script looks at how strong a hit is said to be
-            const seen = [], start = system.currentTick, hooks = [["before", world.beforeEvents.entityHurt], ["after", world.afterEvents.entityHurt]];
-            const note = (what) => seen.push(`${system.currentTick - start} ${what}`);
-            for (const [name, event] of hooks) event.subscribe(({ damage, damageSource, hurtEntity }) => { if (hurtEntity.id === victim.id) note(`${name} ${round(damage)} ${damageSource.cause} health ${round(healthOf(victim)?.currentValue ?? -99)}`); });
-            let last = "";
-            system.runInterval(() => {
-                if (!victim.isValid) return;
-                const now = `is ${round(healthOf(victim)?.currentValue ?? -99)} act ${victim.getProperty(`${Q}act`)}`;
-                if (now !== last) note(now);
-                last = now;
-            });
-            t.cleanup.push(() => { while (seen.length) t.log("LORD", seen.splice(0, 20)); });
             face(t, two);
             full(victim);
             await t.wait(13);
@@ -601,7 +590,7 @@ test("the mobs of this add-on and bigger ones", async (t) => {
             next(player, 1);
             await t.wait(13);
             player.attackEntity(victim);
-            await t.wait(8);
+            await t.wait(6);
             t.equal(victim.isValid ? victim.getProperty(`${Q}act`) : 9, 9, "what a Shroom Lord does after the last hit");
         }
         if (victim.isValid) victim.remove();
@@ -1976,6 +1965,17 @@ test("big ones and bosses get the second cut", async (t) => {
         mob.remove();
         t.dimension.getEntities({ location: t.at(0, 0, 0), maxDistance: 75, excludeTypes: ["minecraft:player"] }).forEach((e) => { if (e.id !== cow.id) e.remove(); });
     }
+    // Nothing hurts a Shroom Lord who is still growing
+    newCow();
+    const young = t.dimension.spawnEntity(LORD, t.at(2.8, 0, 2.5)), calls = [];
+    for (const name of ["first", "second", "third"]) {
+        const hook = world.beforeEvents.entityHurt.subscribe((event) => { if (event.hurtEntity.id === cow.id) { calls.push(`${name} ${event.cancel}`); if (name === "second") event.cancel = true; } });
+        t.cleanup.push(() => world.beforeEvents.entityHurt.unsubscribe(hook));
+    }
+    cow.applyDamage(1, { cause: entityAttack, damagingEntity: player });
+    t.log("WHO IS ASKED", calls);
+    t.cleanup.forEach((action) => action());
+    same(t, await strikeAll(t, player, [[cow, -1, 0.8], [young, 2.3, 2]], { wait: 2 }), [SWING, NOTHING], "a Shroom Lord who is still growing");
 }, { ticks: 1400 });
 
 test("when the pattern starts over", async (t) => {

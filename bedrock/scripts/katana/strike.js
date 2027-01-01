@@ -90,7 +90,7 @@ function ask(player, target, strength, below = 0) {
     question = NOTHING;
     return { isStopped, did: asked.did };
 }
-// After everybody else who can say no. Nobody is asked any more as soon as one of them does
+// After everybody else who can say no
 system.run(() => world.beforeEvents.entityHurt.subscribe((event) => {
     if (event.hurtEntity.id !== question.id) return;
     question.did = event.damage;
