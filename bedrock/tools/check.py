@@ -42,13 +42,14 @@ class Known:
 
     def __init__(self, root):
         self.root = root
-        self.geometry, self.animations, self.controllers, self.particles = {}, {}, {}, {}
+        self.geometry, self.cubes, self.animations, self.controllers, self.particles = {}, {}, {}, {}, {}
         if not root:
             return
         for file in files(root, "models"):
             data = load(file)
             for entry in data.get("minecraft:geometry", []):
                 self.geometry[entry["description"]["identifier"]] = {b["name"].lower() for b in entry.get("bones", [])}
+                self.cubes[entry["description"]["identifier"]] = [cube for b in entry.get("bones", []) for cube in b.get("cubes", [])]
             for key, value in data.items():
                 if key.startswith("geometry."):
                     self.geometry[key.split(":")[0]] = {b["name"].lower() for b in value.get("bones", [])}
@@ -121,7 +122,9 @@ def main():
             count *= len(value) if isinstance(value, list) else value["values"]["max"] - value["values"]["min"] + 1
         if count > 1024:
             say(file, f"it has {count} states, which is a lot")
+        materials, shapes = {}, set()
         for parts in [block["components"]] + [p["components"] for p in block.get("permutations", [])]:
+            materials.update(parts.get("minecraft:material_instances", {}))
             for material in parts.get("minecraft:material_instances", {}).values():
                 if isinstance(material, dict) and "texture" in material and material["texture"] not in terrain and material["texture"] not in vanilla_terrain:
                     say(file, f"there is no block texture {material['texture']}")
@@ -129,6 +132,17 @@ def main():
             shape = shape.get("identifier") if isinstance(shape, dict) else shape
             if shape and not shape.startswith("minecraft:geometry."):
                 known(file, "model", shape, own.geometry, vanilla.geometry)
+                shapes.add(shape)
+        cubes = [cube for shape in shapes for cube in own.cubes.get(shape, [])]
+        faces = {face.get("material_instance", "*") for cube in cubes if isinstance(cube["uv"], dict) for face in cube["uv"].values()}
+        if cubes:
+            for material in materials.keys() - faces - {"*", *(own for own in materials.values() if isinstance(own, str))}:
+                say(file, f"no face of its models has the material {material}")
+        for shape in shapes:
+            for axis in range(3):
+                ends = [cube["origin"][axis] + more for cube in own.cubes.get(shape, []) for more in (0, cube["size"][axis])]
+                if ends and max(ends) - min(ends) > 30:
+                    say(file, f"its model {shape} is larger than 30 pixels")
         for condition in block.get("permutations", []):
             for state in re.findall(r"block_state\('([^']+)'\)", condition["condition"]):
                 if state.startswith(NS) and state not in states:

@@ -2,8 +2,8 @@
 // Lightning runs straight through it, and redstone comes in at the other two sides. It turns by itself to fit what is beside it.
 import { playSound } from "../lib/places.js";
 import { sparks } from "./looks.js";
+import { noteChange } from "./net.js";
 import { AROUND, BATTERY, beside, COIL, isMetal, isRod, RESISTOR, stateOf, WIRE } from "./parts.js";
-import { noteChange } from "./wire.js";
 
 /** @typedef {import("./parts.js").Block} Block */
 /** @typedef {"x" | "z"} Axis */
@@ -54,7 +54,8 @@ function change(block, states) {
     let { permutation } = block;
     for (const [name, value] of Object.entries(states)) permutation = permutation.withState(/** @type {any} */ (name), /** @type {any} */ (value));
     block.setPermutation(permutation);
-    noteChange();
+    // Lightning doesn't care about the signal itself
+    if (AXIS in states || OPEN in states) noteChange(block);
 }
 
 /** Every new signal opens or closes it. @param {Block} block */
@@ -74,7 +75,7 @@ function checkSignal(block) {
 
 /** Turns it, if its new neighbors want that. @param {Block} block @param {import("@minecraft/server").NeighborChange[]} changes */
 function turn(block, changes) {
-    noteChange();
+    noteChange(block);
     const axis = findAxis(block, axisOf(block));
     if (axis === axisOf(block)) return;
     // Only redstone that was just placed there can bring a new signal. Everything else may uncover one that has been there for a while.
@@ -93,9 +94,10 @@ export const resistor = {
     },
     /** A signal that is already there is no new one. */
     onPlace({ block }) {
+        noteChange(block);
         if (block.typeId === RESISTOR) change(block, { [POWERED]: findPower(block, axisOf(block)).length > 0 });
     },
-    onBreak: noteChange,
+    onBreak: ({ block }) => noteChange(block),
     onNeighborChanged(event) {
         const { block } = event, changes = event.getChanges();
         if (block.typeId !== RESISTOR) return;

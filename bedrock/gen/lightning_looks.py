@@ -57,11 +57,12 @@ def _round(values):
 
 
 def _extent(cube):
+    """From where to where a cube reaches, turned and not turned, because nobody knows which of them the game measures."""
     low, size = np.array(cube["origin"], float), np.array(cube["size"], float)
     pivot, matrix = np.array(cube.get("pivot", [0, 0, 0]), float), _turn(*(np.array(cube.get("rotation", [0, 0, 0]), float) * SIGNS))
     corners = [(low + size * [i & 1, i >> 1 & 1, i >> 2 & 1] - pivot) * MIRROR for i in range(8)]
     points = np.array([(matrix @ c) * MIRROR + pivot for c in corners])
-    return points.min(0), points.max(0)
+    return np.minimum(points.min(0), low), np.maximum(points.max(0), low + size)
 
 
 def inside(cubes, reach=14.95):

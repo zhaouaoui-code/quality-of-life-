@@ -1,7 +1,7 @@
 """Lightning: copper wire, tesla coil, battery, resistor and lightning ball."""
 from PIL import Image
 
-from .lib import JAVA, NEVER_RED, block_model, full
+from .lib import JAVA, NEVER_RED, NS, block_model, full
 from .lightning_looks import SIDES, build_particles, check_size, cubes_of, inside, turned
 
 COPPER = ("copper_block", "exposed_copper", "weathered_copper", "oxidized_copper", "waxed_copper", "waxed_exposed_copper", "waxed_weathered_copper", "waxed_oxidized_copper")
@@ -71,7 +71,7 @@ def build_wire(pack):
         arcs += [(f"arc_{kind}_{side}", f"arc_{kind}_{i % 3}", i, f"{state(side)} == '{kind}'") for kind in ("side", "up", "far")]
 
     def model(name, every):
-        bones = [{"name": bone, "pivot": [0, 0, 0], "cubes": inside(turned(cubes_of(f"copper_wire_{source}"), quarters))} for bone, source, quarters, _ in every]
+        bones = [{"name": bone, "pivot": [0, 0, 0], "cubes": inside(turned(inside(cubes_of(f"copper_wire_{source}")), quarters))} for bone, source, quarters, _ in every]
         check_size(bones)
         pack.geometry(f"blocks/{name}", f"quality_of_life.{name}", bones, (16, 16))
         return {"identifier": f"geometry.quality_of_life.{name}", "bone_visibility": {bone: shown for bone, _, _, shown in every}}
@@ -164,11 +164,11 @@ def build_resistor(pack):
     closed, textures = block_model("resistor")
     opened, _ = block_model("resistor_open")
     _, powered = block_model("resistor_powered")
+    for face in opened[0]["cubes"][-1]["uv"].values():
+        face["material_instance"] = "lamp"
     for name, bones in (("resistor", closed), ("resistor_open", opened)):
         check_size(bones)
         pack.geometry(f"blocks/{name}", f"quality_of_life.{name}", bones, (16, 16))
-    for face in opened[0]["cubes"][-1]["uv"].values():
-        face["material_instance"] = "lamp"
     textures["lamp"] = textures["resistor"]
 
     def looks(redstone):
@@ -215,8 +215,11 @@ def build_ball(pack):
         "identifier": full("lightning_ball"), "materials": {"default": "entity_emissive_alpha"}, "textures": {"default": textures["frame_0"], **textures},
         "geometry": {"default": "geometry.item_sprite"}, "render_controllers": ["controller.render.quality_of_life.lightning_ball"],
         "particle_effects": {"arcs": full("ball_arcs")},
-        "animations": {"flying": "animation.actor.billboard", "arcs": "controller.animation.quality_of_life.lightning_ball"}, "scripts": {"animate": ["flying", "arcs"]},
+        "animations": {"flying": f"animation.{NS}.lightning_ball", "arcs": "controller.animation.quality_of_life.lightning_ball"}, "scripts": {"animate": ["flying", "arcs"]},
     }}})
+    # Unlike the projectiles of the game it is turned the way it flies, so that has to be undone before it can face the camera
+    pack.resource("animations/lightning_ball.animation.json", {"format_version": "1.10.0", "animations": {f"animation.{NS}.lightning_ball": {
+        "loop": True, "bones": {"body": {"rotation": ["q.camera_rotation(0)", "q.camera_rotation(1) - q.body_y_rotation", 0]}}}}})
     # It starts so close to the eyes of the thrower that it would cover a large part of the view
     pack.resource("render_controllers/lightning_ball.render_controllers.json", {"format_version": "1.8.0", "render_controllers": {"controller.render.quality_of_life.lightning_ball": {
         "arrays": {"textures": {"Array.frames": [f"Texture.{name}" for name in textures]}}, "geometry": "Geometry.default", "materials": [{"*": "Material.default"}],
@@ -229,6 +232,7 @@ def build_recipes(pack):
     pack.shaped("copper_wire", ["NNN"], {"N": "copper_nugget"}, "copper_wire", 3)
     pack.shapeless("resistor", [full("copper_wire"), "redstone", "gold_nugget"], "resistor", unlock=BY_WIRE)
     pack.shapeless("battery", ["gold_ingot"] * 4 + ["copper_ingot"] * 4 + ["hopper"], "battery", unlock=BY_WIRE)
-    # Java takes any copper blocks. Bedrock has no name for all of them together, so there is a recipe for each kind.
+    # Java takes any copper blocks. Bedrock has no name for all of them together, so there is a recipe for each kind. Only those who have an unusual kind see its recipe in the recipe book.
     for copper in COPPER:
-        pack.shaped("tesla_coil" if copper == "copper_block" else f"tesla_coil_{copper}", [" I ", "IDI", "CCC"], {"I": "iron_ingot", "D": "diamond", "C": copper}, "tesla_coil", unlock=BY_WIRE)
+        usual = copper == "copper_block"
+        pack.shaped("tesla_coil" if usual else f"tesla_coil_{copper}", [" I ", "IDI", "CCC"], {"I": "iron_ingot", "D": "diamond", "C": copper}, "tesla_coil", unlock=BY_WIRE if usual else [{"item": f"minecraft:{copper}"}])

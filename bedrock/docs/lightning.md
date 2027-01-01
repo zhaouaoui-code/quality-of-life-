@@ -23,6 +23,7 @@ Lightning that hits a lightning rod runs through copper wire, one block per tick
 
 - A strike or a battery charges a coil. Use a netherite, iron, copper or gold sword, axe or spear on it to move the charge into the weapon.
 - A charged weapon holds as many strikes as half of the durability it has left. Each hit uses one and stuns a mob or player for 1.5 seconds.
+  Only hits with the weapon itself count, not what you throw.
   How many are left stands in the description of the weapon, and above the hotbar when you hit someone or take the weapon into your hand.
 - Whoever is stunned can't move, jump, attack, dig or use items. After that nobody can be stunned again for 3 seconds, and hits in that time use no strikes. Blocked hits don't stun.
 - Bosses and near-bosses (ender dragon, wither, warden, elder guardian, ravager, breeze and Shroomlord) are not stunned.
@@ -46,6 +47,7 @@ Lightning that hits a lightning rod runs through copper wire, one block per tick
 - Charged weapons have no blue bar below their picture. The strikes left are in the description and above the hotbar instead, and little bolts jump around the weapon in your hand.
 - A battery is switched with anything in your hand. Sneak to place a block on it, like on a chest.
 - The 3 copper blocks for a tesla coil have to be of the same kind, such as 3 waxed ones.
+  The recipe book shows the one with normal copper blocks, and the others once you have a block of their kind.
 - Redstone dust that runs past a resistor works, but it doesn't bend to it, so it looks as if it weren't connected.
 - There is no icon while you are stunned. When a weapon did it, a message above the hotbar tells you.
 - Glowing wires are a little brighter, and charged batteries that are on and open resistors give off a little light.

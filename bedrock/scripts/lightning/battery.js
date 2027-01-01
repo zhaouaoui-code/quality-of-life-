@@ -3,9 +3,9 @@ import { EquipmentSlot, system } from "@minecraft/server";
 import { blockAt, playSound } from "../lib/places.js";
 import { every } from "../lib/ticks.js";
 import { crackle } from "./looks.js";
+import { noteChange } from "./net.js";
 import { chargeCoils, powerFloors } from "./network.js";
 import { BATTERY, placeKey, setState, stateOf } from "./parts.js";
-import { noteChange } from "./wire.js";
 
 /** @typedef {import("./parts.js").Block} Block */
 /** @typedef {import("@minecraft/server").Player} Player */
@@ -68,9 +68,9 @@ const batteries = new Map();
 
 /** @type {import("@minecraft/server").BlockCustomComponent} */
 export const battery = {
-    onPlace: noteChange,
+    onPlace: ({ block }) => noteChange(block),
     onBreak({ block }) {
-        noteChange();
+        noteChange(block);
         batteries.delete(placeKey(block.dimension, block.location));
     },
     // Using it is handled before this, except for an empty hand that the game doesn't tell about. But with this, every device knows that the block can be used.

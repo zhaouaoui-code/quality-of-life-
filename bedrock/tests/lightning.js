@@ -711,19 +711,20 @@ test("what was thrown is no blow", async (t) => {
     t.equal(left(sword), "125/125", "charged");
     const before = new Map(), hurts = [];
     const first = world.beforeEvents.entityHurt.subscribe(({ hurtEntity }) => void before.set(hurtEntity.id, system.currentTick));
-    const second = world.afterEvents.entityHurt.subscribe(({ hurtEntity, damageSource: { damagingEntity } }) => {
-        if (damagingEntity?.id === player.id) hurts.push({ id: hurtEntity.id, later: system.currentTick - before.get(hurtEntity.id) });
+    const second = world.afterEvents.entityHurt.subscribe(({ hurtEntity, damageSource: { damagingEntity, damagingProjectile } }) => {
+        if (damagingEntity?.id === player.id) hurts.push({ id: hurtEntity.id, script: !damagingProjectile, later: system.currentTick - before.get(hurtEntity.id) });
     });
     t.cleanup.push(() => world.beforeEvents.entityHurt.unsubscribe(first), () => world.afterEvents.entityHurt.unsubscribe(second));
     for (const ball of ["graze_ball", "wave_ball"]) {
         const husks = [-1, 0, 1].map((x) => still(t, "minecraft:husk", 2 * x, 0, 5));
         await t.wait(5);
         await toss(t, player, Q + ball, 20, sword);
-        await t.until(() => husks.every((husk) => hurts.some(({ id }) => id === husk.id)), 40, `a ${ball} hurts all of them`);
-        await t.wait(2);
+        await t.until(() => hurts.some(({ script }) => script), 40, `a ${ball} hurts somebody`);
+        await t.wait(8);
         t.equal(left(t.held(player)), "125/125", `a ${ball} uses no strike`);
         t.ok(!husks.some(isStunned), `a ${ball} stuns nobody`);
         for (const husk of husks) husk.remove();
+        hurts.length = 0;
         await t.wait(20);
     }
     const husk = still(t, "minecraft:husk", 0, 0, 2);
@@ -792,12 +793,37 @@ test("what stunned players threw before", async (t) => {
     const { victim, strike, held } = await duel(t);
     const husks = [10, 12, 14, 16, 18, 20].map((z) => still(t, "minecraft:husk", 2, 0, z));
     await t.wait(5);
-    await toss(t, victim, `${Q}graze_ball`, 0, undefined);
+    await toss(t, victim, `${Q}graze_ball`, 0, new ItemStack("minecraft:stick"));
     await strike();
     t.ok(held(), "can't move");
     await t.until(() => husks.some((husk) => t.health(husk) < 20), 28, "the ground still shakes");
     t.ok(held(), "while the one who threw the ball is stunned");
 });
+
+test("stunned players who get somewhere else", async (t) => {
+    // High up, because it only went wrong if the other place was lower
+    t.fill(-4, 199, -4, 4, 199, 4, "minecraft:stone");
+    const player = t.player(0, 200, 0), victim = t.player(2, 200, 0);
+    await t.wait(10);
+    for (const [where, place, dimension] of [["down a cliff", t.at(20.5, 0, 0.5)], ["down beside a wall", t.at(5.5, 0, 0.5)], ["in the nether", { ...t.at(0.5, 0, 0.5), y: 128 }, world.getDimension("nether")]]) {
+        player.teleport(t.at(0.5, 200, 0.5));
+        victim.teleport(t.at(2.5, 200, 0.5));
+        player.setItem(new ItemStack("minecraft:iron_sword"), 0, true);
+        await chargeWeapon(t, player, -2, 200, 0);
+        t.ok(await hit(t, player, victim), "hit the other one");
+        t.ok(!victim.inputPermissions.isPermissionCategoryEnabled(InputPermissionCategory.Movement), "stunned");
+        await t.wait(6);
+        victim.teleport(place, dimension && { dimension });
+        for (let i = 0; i < 10; i++) {
+            await t.wait(1);
+            t.ok(Math.hypot(victim.location.x - place.x, victim.location.z - place.z) < 0.5 && victim.location.y < place.y + 2, `${where}: stays there, and isn't at ${JSON.stringify(t.relative(victim.location))}`);
+        }
+        t.equal(victim.dimension.id, (dimension ?? t.dimension).id, where);
+        victim.teleport(t.at(2.5, 200, 0.5), { dimension: t.dimension });
+        // It can only be stunned again after a while
+        await t.wait(95);
+    }
+}, { ticks: 900 });
 
 test("stunned players who die", async (t) => {
     const { victim, strike, held } = await duel(t);

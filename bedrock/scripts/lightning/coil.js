@@ -2,9 +2,9 @@
 import { setCoils } from "../lib/charge.js";
 import { playSound, showParticle } from "../lib/places.js";
 import { crackle, sparks } from "./looks.js";
+import { noteChange } from "./net.js";
 import { chargeHammer } from "./network.js";
 import { COIL, placeKey, setState, stateOf } from "./parts.js";
-import { noteChange } from "./wire.js";
 
 /** @typedef {import("./parts.js").Block} Block */
 
@@ -41,9 +41,9 @@ const ticked = new Map();
 
 /** @type {import("@minecraft/server").BlockCustomComponent} */
 export const coil = {
-    onPlace: noteChange,
+    onPlace: ({ block }) => noteChange(block),
     onBreak({ block }) {
-        noteChange();
+        noteChange(block);
         ticked.delete(placeKey(block.dimension, block.location));
     },
     // Twice a second

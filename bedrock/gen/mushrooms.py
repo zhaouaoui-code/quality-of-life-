@@ -241,7 +241,7 @@ def roots(pack, name):
     bones, textures = block_model(name)
     pack.geometry(f"blocks/{name}", f"{NS}.{name}", bones, (16, 16))
     materials = {material: {"texture": pack.block_texture(source.split("/")[-1], source.split(":")[-1]), "render_method": "opaque",
-                            "ambient_occlusion": 0.0} for material, source in textures.items()}
+                            "ambient_occlusion": 0.0} for material, source in textures.items() if material != "particle"}
     pack.behavior(f"loot_tables/quality_of_life/blocks/{name}.json", {"pools": []})
     pack.block(name, {
         "geometry": f"geometry.{NS}.{name}",

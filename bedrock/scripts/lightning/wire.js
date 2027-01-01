@@ -3,7 +3,8 @@ import { system } from "@minecraft/server";
 import { blockAt } from "../lib/places.js";
 import { every } from "../lib/ticks.js";
 import { canLieOn, isSturdy, isWhole } from "./faces.js";
-import { AROUND, BATTERY, beside, COIL, connects, DOWN, HAMMER, isThin, placeKey, setState, stateOf, UP, WIRE } from "./parts.js";
+import { noteChange } from "./net.js";
+import { AROUND, BATTERY, beside, COIL, connects, DOWN, HAMMER, isThin, placeKey, RESISTOR, setState, stateOf, UP, WIRE } from "./parts.js";
 
 /** @typedef {import("./parts.js").Block} Block */
 /** @typedef {import("./parts.js").Way} Way */
@@ -18,11 +19,6 @@ const ALWAYS_SAME = new Set([WIRE, COIL, BATTERY, HAMMER, "minecraft:redstone_wi
 
 /** Until when wires glow. @type {Map<string, {dimension: import("./parts.js").Dimension, at: import("./parts.js").Vector3, until: number}>} */
 const glowing = new Map();
-
-/** Grows with every change at a wire or a switch. Whoever knows a way through the wires has to look for it again then. */
-let changes = 0;
-export const countChanges = () => changes;
-export const noteChange = () => void changes++;
 
 /** Whether a wire can be here. @param {Block} block */
 function canStay(block) {
@@ -100,6 +96,13 @@ export function light(block, ticks) {
     setState(block, LIT, true);
 }
 
+/** Lets a wire glow for a while that may glow already. @param {import("./net.js").Place} place @param {number} ticks */
+export function keepLit({ dimension, at, key }, ticks) {
+    const known = glowing.get(key), block = known ? undefined : blockAt(dimension, at);
+    if (known) known.until = Math.max(known.until, system.currentTick + ticks);
+    else if (block) light(block, ticks);
+}
+
 every(1, () => {
     if (!glowing.size) return;
     const now = system.currentTick;
@@ -111,6 +114,12 @@ every(1, () => {
     }
 });
 
+/** Whether the block beside a wire is still the same for it. @param {import("@minecraft/server").NeighborChange} change */
+function isSame({ previousPermutation: before, blockPermutation: after }) {
+    const type = after.type.id, axis = /** @type {any} */ ("quality_of_life:axis");
+    return before.type.id === type && (ALWAYS_SAME.has(type) || (type === RESISTOR && before.getState(axis) === after.getState(axis)));
+}
+
 /** @type {import("@minecraft/server").BlockCustomComponent} */
 export const wire = {
     beforeOnPlayerPlace(event) {
@@ -118,7 +127,7 @@ export const wire = {
         else event.cancel = true;
     },
     onPlace({ block }) {
-        noteChange();
+        noteChange(block);
         glowing.delete(placeKey(block.dimension, block.location));
         if (block.typeId !== WIRE) return;
         update(block);
@@ -126,14 +135,13 @@ export const wire = {
         updateSteps(block);
     },
     onBreak({ block }) {
-        noteChange();
+        noteChange(block);
         glowing.delete(placeKey(block.dimension, block.location));
         updateSteps(block);
     },
     onNeighborChanged(event) {
-        const matters = event.getChanges().some(({ previousPermutation: before, blockPermutation: after }) => before.type.id !== after.type.id || !ALWAYS_SAME.has(after.type.id));
-        if (!matters || event.block.typeId !== WIRE) return;
-        noteChange();
+        if (event.getChanges().every(isSame) || event.block.typeId !== WIRE) return;
+        noteChange(event.block);
         update(event.block);
         updateSteps(event.block);
     },

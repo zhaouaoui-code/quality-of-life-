@@ -9,7 +9,7 @@ import { show, sparks } from "./looks.js";
 /** @typedef {import("@minecraft/server").Entity} Entity */
 /** @typedef {import("@minecraft/server").Player} Player */
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
-/** @typedef {{entity: Entity, since: number, until: number, at: Vector3}} Stunned at: where it has to stay. */
+/** @typedef {{entity: Entity, since: number, until: number, at: Vector3, id: string}} Stunned at: where it has to stay, and id: of the dimension that is in. */
 
 /** How long a charged weapon stuns: one and a half seconds. */
 const SHOCK = 30;
@@ -19,7 +19,7 @@ const RECOVERY = 60;
 const FREEZE = 10;
 /** So long a player can still be on the way to the place where the server stops them. */
 const LATE = 5;
-/** From farther away nobody is brought back: something else has taken them there. */
+/** From farther away nobody is brought back: something else has taken them there, and nobody falls that far in a tick. */
 const FAR = 4;
 /** They don't fall down when they stop flying. */
 const FLOATS = new Set(["minecraft:phantom", "minecraft:ghast", "minecraft:happy_ghast", "minecraft:vex", "minecraft:allay"]);
@@ -94,7 +94,7 @@ function stop(entity, until) {
     if (known) {
         known.until = Math.max(known.until, until);
     } else {
-        stunned.set(entity.id, { entity, since: now, until, at: entity.location });
+        stunned.set(entity.id, { entity, since: now, until, at: entity.location, id: entity.dimension.id });
         if (isPlayer(entity)) holdPlayer(/** @type {Player} */ (entity));
     }
     // It ends by itself, even if nobody is there any more to end it
@@ -188,13 +188,14 @@ world.afterEvents.entitySpawn.subscribe(({ entity }) => {
 
 /** Keeps somebody where they are. They only may fall. @param {Stunned} held @param {number} now */
 function keep(held, now) {
-    const { entity } = held, { x, y, z } = entity.location;
+    const { entity } = held, { x, y, z } = entity.location, { id } = entity.dimension;
     const isHuman = isPlayer(entity);
     if (entity.typeId === "minecraft:creeper") entity.triggerEvent("minecraft:stop_exploding");
     const away = Math.hypot(x - held.at.x, y - held.at.y, z - held.at.z);
     // What they ride is held instead, and somebody else may have brought them to another place
-    if (entity.hasComponent("minecraft:riding") || (isHuman && now - held.since < LATE) || (away > FAR && !TELEPORTS.has(entity.typeId) && held.at.y - y < FAR)) {
+    if (entity.hasComponent("minecraft:riding") || (isHuman && now - held.since < LATE) || id !== held.id || (away > FAR && !TELEPORTS.has(entity.typeId))) {
         held.at = { x, y, z };
+        held.id = id;
         return;
     }
     const speed = entity.getVelocity();

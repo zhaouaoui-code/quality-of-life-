@@ -90,5 +90,5 @@ export function isThin(block) {
     return isReceiver(block) || (type === LEVER && !isOnWall(block)) || (isRod(type) && facingOf(block).axis === "y");
 }
 
-/** A name for a place, different in every dimension. @param {Dimension} dimension @param {Vector3} at */
-export const placeKey = (dimension, at) => `${dimension.id}|${at.x},${at.y},${at.z}`;
+/** A name for a place, different in every dimension. @param {{id: string}} dimension @param {Vector3} at */
+export const placeKey = ({ id }, at) => `${id}|${at.x},${at.y},${at.z}`;
