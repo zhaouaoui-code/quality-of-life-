@@ -452,6 +452,94 @@ test("two slabs become one block", async (t) => {
     }
 }, { ticks: 1800 });
 
+// ---- together with the other things of this add-on
+
+// Every kind with the states that the one of the game and ours have
+const TWINS = {
+    planks: [[], []], log: [[], []], leaves: [[], []], fence: [[], []], pressure_plate: [[], []],
+    "bottom slab": [[], []], "top slab": [[["minecraft:vertical_half", "top"]], [["minecraft:vertical_half", "top"]]],
+    "double slab": [[], [[`${Q}double`, true]]],
+    "bottom stairs": [[], []], "top stairs": [[["upside_down_bit", true]], [["minecraft:vertical_half", "top"]]],
+    "closed fence_gate": [[], []], "open fence_gate": [[["open_bit", true]], [[`${Q}open`, true]]],
+    "bottom trapdoor": [[], []], "top trapdoor": [[["upside_down_bit", true]], [["minecraft:vertical_half", "top"]]],
+    "open trapdoor": [[["open_bit", true], ["upside_down_bit", true]], [[`${Q}open`, true], ["minecraft:vertical_half", "top"]]],
+};
+/** Puts the block of the game or ours somewhere. */
+function setTwin(t, x, y, z, kind, ours) {
+    const name = kind.split(" ").pop(), states = Object.fromEntries(TWINS[kind][ours ? 1 : 0]);
+    const theirs = name === "leaves" ? "minecraft:red_poplar_leaves" : kind === "double slab" ? `${POPLAR}double_slab` : POPLAR + name;
+    t.set(x, y, z, ours ? COFFEE + name : theirs, states);
+}
+
+test("gunpowder and copper wire lie on coffee wood as on other wood", async (t) => {
+    const wrong = [], lies = {};
+    for (const thing of ["gunpowder_fuse", "copper_wire"]) {
+        for (const kind of Object.keys(TWINS)) {
+            for (const x of [0, 4]) {
+                t.set(x, 0, 0, "minecraft:stone");
+                t.set(x, 1, 0, Q + thing);
+            }
+            await t.wait(3);
+            for (const x of [0, 4]) setTwin(t, x, 0, 0, kind, x > 0);
+            await t.wait(8);
+            const [theirs, ours] = [0, 4].map((x) => t.block(x, 1, 0).typeId === Q + thing);
+            lies[`${thing} ${kind}`] = `${theirs}/${ours}`;
+            if (theirs !== ours) wrong.push(`${thing} on ${kind}: ${ours} instead of ${theirs}`);
+            t.fill(0, 0, 0, 4, 1, 0, "minecraft:air");
+            sweep(t);
+        }
+    }
+    t.log(lies);
+    for (const thing of ["gunpowder_fuse", "copper_wire"]) t.equal(`${lies[`${thing} planks`]} ${lies[`${thing} bottom slab`]}`, "true/true false/false", thing);
+    t.equal(wrong.join("; "), "", "what lies there");
+}, { ticks: 900 });
+
+test("gas gets past coffee wood as past other wood", async (t) => {
+    const wrong = [], result = {}, rooms = [-9, 9];
+    for (const x of rooms) t.fill(x - 3, 0, -3, x + 3, 4, 3, "minecraft:stone_bricks");
+    for (const kind of Object.keys(TWINS)) {
+        for (const x of rooms) {
+            t.fill(x - 2, 0, -2, x + 2, 3, 2, "minecraft:air");
+            setTwin(t, x, 1, 3, kind, x > 0);
+            t.dimension.spawnEntity(`${Q}nausea_bomb`, t.at(x + 0.5, 2, 0.5)).getComponent("minecraft:projectile").shoot({ x: 0, y: -1, z: 0 });
+        }
+        await t.wait(40);
+        const clouds = t.entities(`${Q}gas_cloud`), cells = rooms.map((x) => clouds.filter((cloud) => Math.sign(t.relative(cloud.location).x) === Math.sign(x)).map((cloud) => JSON.parse(cloud.nameTag).cells > 100).join());
+        result[kind] = cells.join("/");
+        if (cells[0] !== cells[1]) wrong.push(`${kind}: ${cells[1]} instead of ${cells[0]}`);
+        for (const cloud of clouds) cloud.remove();
+        await t.wait(2);
+    }
+    t.log(result);
+    t.equal(`${result.planks} ${result.fence}`, "false/false true/true", "gas through planks and past a fence");
+    t.equal(wrong.join("; "), "", "gas");
+}, { ticks: 1200 });
+
+test("dynamite breaks as much coffee wood as other wood", async (t) => {
+    const broken = {}, wrong = [];
+    for (const kind of ["planks", "log", "bottom slab", "fence"]) {
+        const sums = [0, 0];
+        for (let round = 0; round < 8; round++) {
+            for (const [i, x] of [-10, 10].entries()) {
+                t.fill(x - 4, 0, -4, x + 4, 3, 4, "minecraft:air");
+                t.fill(x - 4, -2, -4, x + 4, -1, 4, "minecraft:obsidian");
+                for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) setTwin(t, x + dx, 0, dz, kind, i > 0);
+            }
+            await t.wait(3);
+            const types = [-10, 10].map((x) => t.block(x, 0, 0).typeId);
+            for (const x of [-10, 10]) t.dimension.spawnEntity(`${Q}dynamite`, t.at(x + 0.5, 3, 0.5)).getComponent("minecraft:projectile").shoot({ x: 0, y: -1, z: 0 });
+            await t.until(() => t.entities(`${Q}dynamite`).length === 0, 40, "landing");
+            await t.wait(3);
+            [-10, 10].forEach((x, i) => { sums[i] += 49 - t.count(x - 3, 0, -3, x + 3, 0, 3, types[i]); });
+            sweep(t);
+        }
+        broken[kind] = sums.join("/");
+        if (!sums[0] || Math.abs(sums[1] / sums[0] - 1) > 0.4) wrong.push(`${kind}: ${sums[1]} instead of ${sums[0]}`);
+    }
+    t.log(broken);
+    t.equal(wrong.join("; "), "", "broken blocks");
+}, { ticks: 1500 });
+
 // ---- fences
 
 test("fences have the shape of their twins", async (t) => {
