@@ -1,7 +1,7 @@
 // The Colory in real land. Each of the areas colorywild, colorywildb and colorywildc runs this in a world of its own.
 import { GameMode, system, world } from "@minecraft/server";
 import { dump } from "./coloryland.js";
-import { ask, guestsOf, inspect, isJock, overworld } from "./colorytools.js";
+import { ask, guestsOf, inspect, isJock, overworld, wildLichen } from "./colorytools.js";
 import { visit } from "./ferriteland.js";
 import { test } from "./harness.js";
 
@@ -13,7 +13,7 @@ const PICTURES = 5;
 
 test("colories in real land", async (t) => {
     t.log("seed", world.seed);
-    const { places } = await ask(t, "places", { from: { x: 0, z: 0 }, far: 2400 }), domes = [], wrong = [], totals = {}, start = Date.now(), times = [], ticks = [];
+    const { places } = await ask(t, "places", { from: { x: 0, z: 0 }, far: 2400 }), domes = [], wrong = [], totals = {}, start = Date.now(), times = [], ticks = [], lichen = { counts: [0, 0, 0, 0, 0, 0], loose: 0 };
     let last = Date.now(), looked = 0, isBusy = false;
     const clock = system.runInterval(() => {
         // What the test does itself doesn't count
@@ -33,6 +33,9 @@ test("colories in real land", async (t) => {
         await visit(t, { x: Math.floor(dome.at.x / 16) * 16, z: Math.floor(dome.at.z / 16) * 16 }, 48, async (dimension) => {
             const found = inspect(dome), { at } = dome;
             domes.push({ dome, found });
+            const { counts, loose } = wildLichen(dome);
+            counts.forEach((count, i) => void (lichen.counts[i] += count));
+            lichen.loose += loose;
             for (const [type, count] of Object.entries(found.counts)) totals[type] = (totals[type] ?? 0) + count;
             t.log("dome", at.x, at.y, at.z, "looks", dome.turn, dimension.getBiome(at).id.slice(10), { ...found, wrong: undefined, counts: undefined, cells: undefined }, "ticks", ticks);
             if (found.wrong.length) {
@@ -55,10 +58,12 @@ test("colories in real land", async (t) => {
     t.log("ores", domes.map(({ found }) => found.ores).sort((a, b) => a - b), "diamonds", domes.map(({ found }) => found.diamonds), "emeralds", domes.map(({ found }) => found.emeralds));
     t.log("all blocks of their walls", totals);
     t.log("all gremlins", domes.flatMap(({ found }) => found.gremlins).reduce((all, kind) => ({ ...all, [kind]: (all[kind] ?? 0) + 1 }), {}));
+    t.log("glow lichen around them that the game made", lichen);
     t.log("ticks for a place", { least: Math.min(...times), middle: [...times].sort((a, b) => a - b)[times.length >> 1], most: Math.max(...times) });
     t.log("milliseconds from tick to tick", { middle: ticks[ticks.length >> 1], "99 of 100": ticks[Math.floor(ticks.length * 0.99)], "999 of 1000": ticks[Math.floor(ticks.length * 0.999)], most: ticks[ticks.length - 1] }, "of", ticks.length);
     t.ok(domes.length > 2, `only ${domes.length} domes`);
     t.ok(Math.min(...apart) >= 300, "two of them are too near to each other");
+    t.ok(lichen.counts.every((count) => count > 5) && lichen.loose === 0, `the bits of glow lichen mean something else: ${JSON.stringify(lichen)}`);
     t.equal(wrong.join("; "), "", "what is wrong");
     saved = domes.map(({ dome }) => dome);
 }, { ticks: 20 * 60 * 20, alone: true });

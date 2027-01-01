@@ -183,13 +183,21 @@ function seenFrom(view, [x, y, z], front, wall) {
         const way = target.map((n, axis) => n + 0.5 - eyes[axis]), at = [x, Math.floor(eyes[1]), z], steps = way.map(Math.sign);
         /** How much of the way it is to the next block on each axis. */
         const next = way.map((far, axis) => (far ? ((far > 0 ? at[axis] + 1 : at[axis]) - eyes[axis]) / far : Infinity)), each = way.map((far) => (far ? 1 / Math.abs(far) : Infinity));
+        /** @param {number[]} spot */
+        const isFree = ([x, y, z]) => {
+            const spot = view.index(x, y, z);
+            return !wall.has(spot) && view.cells[spot] === AIR;
+        };
         for (;;) {
-            const axis = next[0] < next[1] ? next[0] < next[2] ? 0 : 2 : next[1] < next[2] ? 1 : 2;
-            at[axis] += steps[axis];
-            next[axis] += each[axis];
+            const soon = Math.min(...next), axes = [0, 1, 2].filter((axis) => next[axis] - soon < 1e-9);
+            // Right through an edge. Then nothing may be on either side of it
+            if (axes.length > 1 && !axes.every((axis) => isFree(at.map((n, i) => (i === axis ? n + steps[i] : n))))) return false;
+            for (const axis of axes) {
+                at[axis] += steps[axis];
+                next[axis] += each[axis];
+            }
             if (at.every((n, i) => n === target[i])) return true;
-            const spot = view.index(at[0], at[1], at[2]);
-            if (wall.has(spot) || view.cells[spot] !== AIR) return false;
+            if (!isFree(at)) return false;
         }
     });
 }

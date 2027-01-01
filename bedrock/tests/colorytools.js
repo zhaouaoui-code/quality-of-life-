@@ -36,6 +36,29 @@ const FRONTS = [[0, 1], [-1, 0], [0, -1], [1, 0]];
 export const guestsOf = (dome) => overworld().getEntities({ location: { x: dome.at.x + 0.5, y: dome.at.y + 2, z: dome.at.z + 0.5 }, maxDistance: 12, families: ["mob"] }).filter(({ location: { x, y, z } }) => Math.hypot(x - dome.at.x - 0.5, z - dome.at.z - 0.5) < 6 && y >= dome.at.y - 0.5 && y < dome.at.y + 5);
 export const isJock = ({ typeId }) => typeId === "quality_of_life:ore_jock";
 
+/** The blocks that glow lichen says it holds on to, by its bits. */
+const HOLDS = [[0, -1, 0], [0, 1, 0], [0, 0, 1], [-1, 0, 0], [0, 0, -1], [1, 0, 0]];
+/** Whether there is a block on every side on which glow lichen grows. */
+function isHeld(lichen) {
+    const bits = Number(lichen.permutation.getState("multi_face_direction_bits"));
+    return bits > 0 && HOLDS.every(([x, y, z], i) => {
+        const block = bits >> i & 1 ? lichen.offset({ x, y, z }) : undefined;
+        return !block || !block.isAir && !block.isLiquid && block.typeId !== "minecraft:glow_lichen";
+    });
+}
+/** Glow lichen that the game itself has put into the land around a dome: how much of it there is for each bit, and how much holds on to nothing. If that is none, the bits mean what the add-on takes them for. */
+export function wildLichen({ at }) {
+    const box = new BlockVolume({ x: at.x - WIDE, y: at.y - LOW, z: at.z - WIDE }, { x: at.x + WIDE, y: at.y + HIGH, z: at.z + WIDE }), counts = HOLDS.map(() => 0);
+    let loose = 0;
+    for (const place of overworld().getBlocks(box, { includeTypes: ["minecraft:glow_lichen"] }, true).getBlockLocationIterator()) {
+        const lichen = overworld().getBlock(place);
+        if (Math.hypot(place.x - at.x, place.z - at.z) < 7) continue;
+        if (!isHeld(lichen)) loose++;
+        for (const i of HOLDS.keys()) counts[i] += Number(lichen.permutation.getState("multi_face_direction_bits")) >> i & 1;
+    }
+    return { counts, loose };
+}
+
 /** Everything that can be said about a dome, and everything that is wrong with it. The land around has to be loaded. */
 export function inspect({ at, turn, feet }) {
     const dimension = overworld(), wrong = [], types = new Map();
@@ -78,6 +101,7 @@ export function inspect({ at, turn, feet }) {
     // One layer: no more of the dark stone near to it than in the shell. A geode is never that near.
     const allBasalt = [...types].filter(([key, type]) => type === "smooth_basalt" && key.split(" ").every((n, axis) => Math.abs(Number(n) - [at.x, at.y, at.z][axis]) <= 8)).length, inShell = shell.filter((place) => typeAt(place) === "smooth_basalt").length;
     if (allBasalt !== inShell) wrong.push(`${allBasalt} smooth basalt around, but ${inShell} in its one layer`);
+    for (const [x, y, z] of hollow) if (typeAt([x, y, z]) === "glow_lichen" && !isHeld(dimension.getBlock({ x, y, z }))) wrong.push(`glow lichen at ${[x, y, z]} holds on to nothing`);
     // Nothing hangs in the air
     for (const [x, y, z] of shell) if (!shell.some(([a, b, c]) => a === x && c === z && b === y - 1) && !hollow.some(([a, b, c]) => a === x && c === z && b === y - 1) && isOpen([x, y - 1, z])) wrong.push(`nothing below ${[x, y, z]}`);
     for (const place of shell) for (const [key, type] of types) if (WET.has(type)) {

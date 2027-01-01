@@ -34,6 +34,8 @@ const TOO_NEAR = 24, SIGHT = 160;
 const LICHEN = { "0 -1 0": 1, "0 1 0": 2, "0 0 1": 4, "-1 0 0": 8, "0 0 -1": 16, "1 0 0": 32 };
 /** What is used to fill holes below a dome, if it is right there. */
 const STONES = new Set(["stone", "deepslate", "tuff", "granite", "diorite", "andesite"].map((name) => `minecraft:${name}`));
+/** What falls. Above caves it often hangs in the air until something beside it changes. */
+const LOOSE = new Set(["gravel", "sand", "red_sand"].map((name) => `minecraft:${name}`));
 
 const overworld = () => world.getDimension("overworld");
 
@@ -78,18 +80,28 @@ function plan({ seen, fill }, number, shape, place) {
     const all = new Map();
     /** @param {string} type @param {Vector3} at */
     const put = (type, at) => void (all.get(type)?.push(at) ?? all.set(type, [at]));
-    for (const block of fill) {
-        if (types.has(nameOf(block))) continue;
-        const at = place(block), { y } = at;
+    /** @param {Vector3} at */
+    const putRock = (at) => {
         let below = overworld().getBlock(at);
-        while (below && !STONES.has(below.typeId) && y - below.y < 5) below = below.below();
-        put(below && STONES.has(below.typeId) ? below.typeId : y < 0 ? "minecraft:deepslate" : "minecraft:stone", at);
+        while (below && !STONES.has(below.typeId) && at.y - below.y < 5) below = below.below();
+        put(below && STONES.has(below.typeId) ? below.typeId : at.y < 0 ? "minecraft:deepslate" : "minecraft:stone", at);
+    };
+    for (const block of fill) if (!types.has(nameOf(block))) putRock(place(block));
+    const isFilled = new Set([...types.keys(), ...fill.map(nameOf)]), /** @type {Set<string>} */ isHollowBelow = new Set();
+    for (const [x, , z] of shape.ground) {
+        let y = -1;
+        while (isFilled.has(nameOf([x, y, z]))) y--;
+        const hanging = [];
+        let block = overworld().getBlock(place([x, y, z]));
+        for (; block && LOOSE.has(block.typeId); block = block.below()) hanging.push(block.location);
+        if (isRock(block?.typeId)) continue;
+        hanging.forEach(putRock);
+        if (!hanging.length) isHollowBelow.add(nameOf([x, -1, z]));
     }
     for (const [name, type] of types) {
         const at = place(/** @type {Block} */ (name.split(" ").map(Number)));
         // Gravel would fall into a cave below
-        const isLoose = type === "gravel" && !isRock(overworld().getBlock({ ...at, y: at.y - 1 })?.typeId);
-        put(madeOf(isLoose ? "cobblestone" : type, at.y), at);
+        put(madeOf(type === "gravel" && isHollowBelow.has(name) ? "cobblestone" : type, at.y), at);
     }
     all.set("minecraft:air", shape.hollow.map(place));
     return all;

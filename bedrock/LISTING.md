@@ -106,6 +106,10 @@ Below every second cherry grove and every fifth pale garden lies a cave of dark 
 
 Ferrite is a stone to build with. Make it into **polished ferrite, ferrite bricks, round roof tiles, pillars, chiseled ferrite** with two crossed katanas and **ironbound ferrite** with corners of purest iron. There are **stairs, slabs and walls** too, a button and a pressure plate: 21 blocks altogether, by hand or on a stonecutter. On a roof of tile stairs the tiles always hang down the right way, also around corners.
 
+### Colories
+
+Look at the walls of large caves: now and then a small dome of smooth basalt bulges out of one. That is a **Colory**, a colony for ore, with an **ore jock** and three ore gremlins inside. About 40 blocks of its wall are ores of all kinds, and **1 or 2 of them are always diamond**. The jock leaves you alone until you open the wall. Then it roars, and a second later it comes for you. With cheats on, `/colory` brings you to the nearest one.
+
 ### Purest iron boots
 
 Boots of **purest iron** let you **jump on water, twice**: run from the bank, jump, and press jump again above the water. That gets you across 12 blocks of it. They are as strong as iron boots.
@@ -127,7 +131,7 @@ Feed coffee berries to a **goat** to tame it. It follows you like a wolf and **r
 ### Good to know
 
 - Needs Minecraft 26.70 or newer. Make a copy of your world before you add it.
-- Mushroom huts, coffee trees, cafés, ferrite caves and corn mazes only appear on land that nobody has explored yet.
+- Mushroom huts, coffee trees, cafés, ferrite caves, Colories and corn mazes only appear on land that nobody has explored yet.
 - It changes hoglins, piglins and goats a little, so another add-on that changes them too can get in its way.
 - Cave spiders don't poison you any more. Their bite hurts a little more instead.
 
@@ -148,6 +152,7 @@ Feed coffee berries to a **goat** to tame it. It follows you like a wolf and **r
 - New: with the Dash Katana in your main hand you cross them and dash 7 blocks through your enemies instead. Nothing hurts you meanwhile, and they bleed for 2 seconds. Then it rests for 10 seconds.
 - New: ferrite caves below cherry groves and, less often, pale gardens that nobody has explored yet, with iron ferrite that smelts into purest iron ingots, and normal ores in patches of cobblestone. Some have an opening, and some a small spike of thermite in the grass. `/ferritecave` brings you to the nearest one, if cheats are on.
 - New: the Purest Iron Gremlin. 1 of 10 gremlins in ferrite caves is one, and it drops 3 to 6 purest iron nuggets. All the other gremlins of the Overworld live there too.
+- New: Colories, small domes of smooth basalt and ore in the walls of large caves that nobody has explored yet. About 40 blocks of the wall are ores, and 1 or 2 of them are diamond. Inside live an ore jock, who leaves you alone until you open the wall, and three ore gremlins. They are pretty rare. `/colory` brings you to the nearest one, if cheats are on.
 - New: corn mazes beside villages of plains and taiga forests that nobody has explored yet. `/cornmaze` brings you to the nearest one, if cheats are on.
 - New: corn, which grows on farmland from kernels and gets two blocks high, and corn stalks to build a maze of your own.
 - New: butter from a milk bucket, and popcorn in bundles, plain or buttered, from a furnace, a smoker or a campfire. Eating it gives the bundle back.
