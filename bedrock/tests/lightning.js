@@ -30,6 +30,19 @@ async function use(t, player, x, y, z, face = Direction.Up) {
     await t.wait(2);
     return used;
 }
+/** Uses a block with an empty hand. */
+async function touch(t, player, x, y, z, face) {
+    player.lookAtBlock(t.at(x, y, z));
+    await t.wait(2);
+    let used = false;
+    for (let i = 0; i < 20 && !used; i++) {
+        used = player.interactWithBlock(t.at(x, y, z), face);
+        await t.wait(1);
+    }
+    player.stopInteracting();
+    await t.wait(2);
+    return used;
+}
 /** Hits somebody. */
 async function hit(t, player, target) {
     let hits = false;
@@ -357,12 +370,7 @@ test("batteries power floors", async (t) => {
     await t.wait(10);
     empty(player);
     for (const z of [2, -2]) {
-        player.lookAtBlock(t.at(-3, 0, z));
-        await t.wait(2);
-        t.ok(player.interactWithBlock(t.at(-3, 0, z), Direction.West), "use a battery");
-        await t.wait(1);
-        player.stopInteracting();
-        await t.wait(2);
+        t.ok(await touch(t, player, -3, 0, z, Direction.West), "use a battery");
         t.equal(state(t.block(-3, 0, z), "on"), false, "switched off");
     }
     await t.wait(25);
@@ -515,22 +523,34 @@ test("how often metals stop somebody", async (t) => {
     await t.wait(5);
     for (const i of [0, 1, 2]) fill(t, -21 + i * 15, 0, 0, 2 * STRIKE);
     const stops = [0, 0, 0], was = new Map();
-    const deaths = world.afterEvents.entityDie.subscribe(({ deadEntity, damageSource }) => { if (deadEntity.isValid && deadEntity.typeId === "minecraft:cow") t.log("a cow died", damageSource.cause, t.relative(deadEntity.location)); });
-    t.cleanup.push(() => world.afterEvents.entityDie.unsubscribe(deaths));
-    const hurts = world.afterEvents.entityHurt.subscribe(({ hurtEntity, damage, damageSource }) => { if (hurtEntity.isValid && Math.abs(hurtEntity.location.x - t.origin.x) < 60 && Math.random() < 0.05) t.log("hurt", hurtEntity.typeId, damage, damageSource.cause, t.relative(hurtEntity.location)); });
+    const hits = [0, 0, 0], gaps = [{}, {}, {}], last = new Map(), lastHit = new Map(), hitGaps = [{}, {}, {}];
+    const kindOf = (cow) => cows.findIndex((herd) => herd.some(({ id }) => id === cow.id));
+    let tick = 0;
+    const hurts = world.afterEvents.entityHurt.subscribe(({ hurtEntity: cow, damageSource }) => {
+        const i = kindOf(cow);
+        if (i < 0 || damageSource.cause !== "lightning") return;
+        hits[i]++;
+        const gap = tick - (lastHit.get(cow.id) ?? 0);
+        hitGaps[i][gap] = (hitGaps[i][gap] ?? 0) + 1;
+        lastHit.set(cow.id, tick);
+    });
     t.cleanup.push(() => world.afterEvents.entityHurt.unsubscribe(hurts));
-    t.log("cows", cows.map((herd) => herd.map((cow) => cow.isValid && t.relative(cow.location))));
-    for (let tick = 0; tick < 400; tick++) {
-        if (tick === 30) t.log("cows", cows.map((herd) => herd.map((cow) => cow.isValid && t.relative(cow.location))), (await ask(t, 0, 0, 0)).floors.map(({ corner, size }) => [corner, size]));
+    for (; tick < 400; tick++) {
         cows.forEach((herd, i) => herd.forEach((cow) => {
             if (!cow.isValid) return;
             if (tick % 5 === 0) cow.getComponent("minecraft:health").resetToMaxValue();
             const now = cow.getEffect("slowness") !== undefined;
-            if (now && !was.get(cow.id)) stops[i]++;
+            if (now && !was.get(cow.id)) {
+                stops[i]++;
+                const gap = tick - (last.get(cow.id) ?? 0);
+                gaps[i][gap] = (gaps[i][gap] ?? 0) + 1;
+                last.set(cow.id, tick);
+            }
             was.set(cow.id, now);
         }));
         await t.wait(1);
     }
+    t.log("hits", hits, "gaps", hitGaps, "stops", gaps, cows.map((herd) => herd.filter((cow) => cow.isValid).length));
     t.log("stops of six cows in 20 seconds", stops, "average ticks between", stops.map((n) => 2400 / n));
     t.ok(stops[0] >= 45 && stops[0] <= 75, `iron about every two seconds: ${stops[0]}`);
     t.ok(stops[1] > stops[0] && stops[2] > stops[1], `gold more often, and netherite even more: ${stops}`);
@@ -737,6 +757,8 @@ test("stunned mobs stay", async (t) => {
     for (const type of ["zombie", "slime", "bee", "enderman", "horse", "ghast", "phantom", "rabbit", "skeleton", "blaze"]) {
         const high = ["ghast", "phantom", "bee", "blaze"].includes(type) ? 1 : 0;
         const mob = t.spawn(`minecraft:${type}`, 2, high, 0, type === "slime" ? { spawnEvent: "spawn_large" } : undefined);
+        // Otherwise the blow would kill the small ones
+        mob.addEffect("resistance", 1000, { amplifier: 3, showParticles: false });
         await t.wait(4);
         mob.teleport(t.at(2.5, high, 0.5));
         player.getComponent("minecraft:health").resetToMaxValue();

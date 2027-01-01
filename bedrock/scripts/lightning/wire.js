@@ -1,6 +1,7 @@
 // Copper wire lies and connects like redstone dust, but it can also stand on another wire, and it has nothing to do with redstone.
 import { system } from "@minecraft/server";
 import { blockAt } from "../lib/places.js";
+import { every } from "../lib/ticks.js";
 import { canLieOn, isSturdy, isWhole } from "./faces.js";
 import { AROUND, BATTERY, beside, COIL, connects, DOWN, HAMMER, isThin, placeKey, setState, stateOf, UP, WIRE } from "./parts.js";
 
@@ -10,13 +11,12 @@ import { AROUND, BATTERY, beside, COIL, connects, DOWN, HAMMER, isThin, placeKey
 /** @typedef {"none" | "side" | "up" | "far"} Side */
 
 const LIT = "quality_of_life:lit";
-const DARK = "dark";
 /** How long a wire glows that a command made glowing. */
 const SHORT_GLOW = 8;
 /** However they change, it makes no difference for a wire beside them. */
 const ALWAYS_SAME = new Set([WIRE, COIL, BATTERY, HAMMER, "minecraft:redstone_wire"]);
 
-/** Until when wires glow. @type {Map<string, number>} */
+/** Until when wires glow. @type {Map<string, {dimension: import("./parts.js").Dimension, at: import("./parts.js").Vector3, until: number}>} */
 const glowing = new Map();
 
 /** Grows with every change at a wire or a switch. Whoever knows a way through the wires has to look for it again then. */
@@ -95,25 +95,21 @@ function updateSteps(block) {
 /** Lets a wire glow for a while. Does nothing with other blocks. @param {Block} block @param {number} ticks */
 export function light(block, ticks) {
     if (!block.isValid || block.typeId !== WIRE) return;
-    const key = placeKey(block.dimension, block.location), now = system.currentTick;
-    glowing.set(key, Math.max(glowing.get(key) ?? 0, now + ticks));
-    // A change of the block stops its timer, so this comes first
+    const { dimension, location: at } = block, key = placeKey(dimension, at), until = system.currentTick + ticks;
+    glowing.set(key, { dimension, at, until: Math.max(glowing.get(key)?.until ?? 0, until) });
     setState(block, LIT, true);
-    if (!block.hasScheduledNamedTick(DARK)) block.scheduleNamedTick(DARK, ticks);
 }
 
-/** Lets a wire go out, unless it has to glow for longer. @param {Block} block @param {boolean} hasTimer whether it will be looked at again anyway */
-function goOut(block, hasTimer) {
-    if (block.typeId !== WIRE) return;
-    const key = placeKey(block.dimension, block.location);
-    const left = (glowing.get(key) ?? 0) - system.currentTick;
-    if (left > 0) {
-        if (!hasTimer) block.scheduleNamedTick(DARK, left);
-        return;
+every(1, () => {
+    if (!glowing.size) return;
+    const now = system.currentTick;
+    for (const [key, { dimension, at, until }] of glowing) {
+        if (until > now) continue;
+        glowing.delete(key);
+        const block = blockAt(dimension, at);
+        if (block?.typeId === WIRE) setState(block, LIT, false);
     }
-    glowing.delete(key);
-    setState(block, LIT, false);
-}
+});
 
 /** @type {import("@minecraft/server").BlockCustomComponent} */
 export const wire = {
@@ -126,7 +122,7 @@ export const wire = {
         glowing.delete(placeKey(block.dimension, block.location));
         if (block.typeId !== WIRE) return;
         update(block);
-        if (block.typeId === WIRE && stateOf(block, LIT)) block.scheduleNamedTick(DARK, SHORT_GLOW);
+        if (block.typeId === WIRE && stateOf(block, LIT)) light(block, SHORT_GLOW);
         updateSteps(block);
     },
     onBreak({ block }) {
@@ -141,14 +137,11 @@ export const wire = {
         update(event.block);
         updateSteps(event.block);
     },
-    onNamedTick({ block }) {
-        goOut(block, false);
-    },
 };
 
-/** In case nobody else puts a wire out after the world was loaded again. @type {import("@minecraft/server").BlockCustomComponent} */
+/** Only glowing wires have this. Nobody else would put them out if they were far away or the world was closed when it was time. @type {import("@minecraft/server").BlockCustomComponent} */
 export const glow = {
     onTick({ block }) {
-        goOut(block, block.hasScheduledNamedTick(DARK));
+        if (block.typeId === WIRE && !glowing.has(placeKey(block.dimension, block.location))) setState(block, LIT, false);
     },
 };
