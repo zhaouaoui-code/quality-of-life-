@@ -87,9 +87,11 @@ function push(victim, center, up) {
 }
 
 /** @type {Map<string, number>} */
-const lookOf = new Map(LOOKS.flatMap((look, i) => look.blocks.split(" ").map((name) => /** @type {[string, number]} */ (["minecraft:" + name, i]))));
-// The blocks of ferrite caves and what is built of them are about as dark as these
-for (const name of ["ferrite", "iron_ferrite", "thermite", "polished_ferrite", "ferrite_bricks", "cracked_ferrite_bricks", "ferrite_tiles", "chiseled_ferrite", "ferrite_pillar", "ironbound_ferrite"]) lookOf.set(`quality_of_life:${name}`, lookOf.get("minecraft:deepslate_bricks") ?? 1);
+const looks = new Map(LOOKS.flatMap((look, i) => look.blocks.split(" ").map((name) => /** @type {[string, number]} */ (["minecraft:" + name, i]))));
+/** What the blocks of this add-on look most like. As in the normal game, nothing is seen of walls and of what only lies on the ground. @type {[RegExp, string][]} */
+const ALIKE = [[/^quality_of_life:(thermite|\w*ferrite\w*(?<!_wall|_button|_plate|_seed))$/, "deepslate_bricks"], [/coffee_(planks|stairs|slab|log|wood)$/, "jungle_planks"]];
+/** The number of the look of a block, if it has one. @param {string} type */
+const lookOf = (type) => looks.get(type) ?? looks.get(`minecraft:${ALIKE.find(([ours]) => ours.test(type))?.[1]}`);
 /** @type {Map<string, number[]>} */
 const grassOf = new Map(GRASS.flatMap(({ color, biomes }) => biomes.split(" ").map((biome) => /** @type {[string, number[]]} */ (["minecraft:" + biome, color]))));
 const USUAL_GRASS = [145, 189, 89];
@@ -100,7 +102,7 @@ const colorOf = (look, grass) => look.color.map((part, i) => part / 255 * (look.
 /** @param {Quake} now @param {number} front */
 function throwDust({ dimension, ground, grass }, front) {
     for (const piece of ground.values()) {
-        const look = piece.distance <= front && piece.distance > front - SPEED ? lookOf.get(piece.type) : undefined;
+        const look = piece.distance <= front && piece.distance > front - SPEED ? lookOf(piece.type) : undefined;
         if (look !== undefined) crumbs(dimension, { x: piece.x + 0.5, y: piece.top + 0.1, z: piece.z + 0.5 }, colorOf(LOOKS[look], grass), 3, 0.5, 6);
     }
 }
@@ -114,8 +116,8 @@ export function crumbs(dimension, place, color, count, wide, speed) {
     variables.setFloat("variable.speed", speed);
     showParticle(dimension, "quality_of_life:crumbs", place, variables);
 }
-/** @param {string} type a block of the normal game @returns {number[]} */
-export const dustOf = (type) => colorOf(LOOKS[lookOf.get(type) ?? 1], USUAL_GRASS);
+/** @param {string} type a block @returns {number[]} */
+export const dustOf = (type) => colorOf(LOOKS[lookOf(type) ?? 1], USUAL_GRASS);
 
 // --- What one sees: an entity for all of the ground that looks the same. gen/elementals_quake.py has the same numbers. ---
 /** @type {string[]} */
@@ -133,7 +135,7 @@ function show(dimension, center, size, ground, grass) {
     const shown = new Map();
     /** @param {string | undefined} type @param {Piece} piece @param {boolean} above */
     const add = (type, piece, above) => {
-        const look = type === undefined ? undefined : lookOf.get(type);
+        const look = type === undefined ? undefined : lookOf(type);
         // In half blocks, where 0 means that there is nothing. What stands on the ground goes up with it.
         const height = Math.round((piece.top - floor) * 2) + BASE / 2;
         if (look === undefined || (LOOKS[look].kind !== "block") !== above || height < 1 || height >= BASE) return;

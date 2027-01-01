@@ -29,6 +29,7 @@ Ferrite is a stone to build with. Out of this one rock from the [ferrite caves](
 
 - Nothing takes these blocks for natural rock. Ore gremlins don't come out of them, and mining TNT and mining dynamite break them like stone bricks.
 - No iron comes back out of Ironbound Ferrite.
+- A note block on any of them plays the bass drum, as on all stone.
 
 ## Different from Java
 
