@@ -52,7 +52,7 @@ public class FerriteCavePlaythroughTest extends CavePlaythrough {
 			teleport(cave);
 			String name = "ferrite-above-" + ++number + "-" + look.name().toLowerCase();
 			photograph(name);
-			Vec3 show = Vec3.atBottomCenterOf(cave.show());
+			Vec3 show = look == CaveLook.OPENING ? onServer(level -> player().pick(20.0, 1.0F, false).getLocation()) : Vec3.atBottomCenterOf(cave.show());
 			server(level -> {
 				player().setGameMode(GameType.SPECTATOR);
 				Vec3 top = show.add(0.0, 1.5, 0.0);

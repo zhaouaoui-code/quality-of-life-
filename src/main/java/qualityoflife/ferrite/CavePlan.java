@@ -1595,7 +1595,7 @@ final class CavePlan {
 		showX = bestX;
 		showZ = bestZ;
 		int ground = ground(land.column(bestX, bestZ));
-		int high = random.nextInt(11) == 0 ? 4 : random.nextInt(5) < 3 ? 2 : 3;
+		int high = random.nextInt(5) < 3 ? 2 : 3;
 		int[] foot = SIDES[random.nextInt(4)];
 		List<int[]> parts = new ArrayList<>();
 

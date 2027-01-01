@@ -70,6 +70,7 @@ abstract class CavePlaythrough extends Playthrough {
 		world.getConnection().waitForChunksRender();
 		Vec3 feet = onServer(level -> player().position());
 		System.out.println("PLAYTHROUGH measured: " + cave.look() + " at " + cave.show().toShortString() + ", the player came to " + feet + ", on " + onServer(level -> level.getBlockState(BlockPos.containing(feet).below())));
-		check(feet.distanceTo(Vec3.atBottomCenterOf(cave.show())) < 24.0, "The player is somewhere else");
+		// The way into an opening is long.
+		check(feet.distanceTo(Vec3.atBottomCenterOf(cave.show())) < (cave.look() == CaveLook.OPENING ? 40.0 : 24.0), "The player is somewhere else");
 	}
 }

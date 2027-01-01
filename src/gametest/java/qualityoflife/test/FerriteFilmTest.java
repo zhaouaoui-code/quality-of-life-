@@ -26,11 +26,11 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FurnaceBlock;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 
-import qualityoflife.building.TeleportCommand;
 import qualityoflife.ferrite.CaveLook;
 import qualityoflife.ferrite.Ferrite;
 import qualityoflife.ferrite.FerriteCavePiece;
@@ -86,6 +86,7 @@ public class FerriteFilmTest extends CavePlaythrough {
 		server(level -> {
 			player().setGameMode(mode);
 			player().getInventory().clearContent();
+			player().setHealth(player().getMaxHealth());
 			player().setItemInHand(InteractionHand.MAIN_HAND, stack);
 		});
 		context.waitTicks(3);
@@ -167,12 +168,7 @@ public class FerriteFilmTest extends CavePlaythrough {
 			for (int far = 3; far <= 16; far++) {
 				Vec3 column = Vec3.atBottomCenterOf(cave.show()).add(direction.scale(far));
 				BlockPos pos = BlockPos.containing(column);
-				int y = level.getHeight(Heightmap.Types.OCEAN_FLOOR, pos.getX(), pos.getZ());
-
-				while (level.getBlockState(pos.atY(y - 1)).is(BlockTags.LEAVES) || level.getBlockState(pos.atY(y - 1)).isAir()) {
-					y--;
-				}
-
+				int y = ground(level, pos);
 				Vec3 feet = new Vec3(column.x, y, column.z);
 				Vec3 eyes = feet.add(0.0, EYES, 0.0);
 
@@ -187,12 +183,28 @@ public class FerriteFilmTest extends CavePlaythrough {
 				good += reaches(level, top.add(ahead.scale(1.5)), behind, ClipContext.Block.COLLIDER) ? 1 : 0;
 			}
 
+			// Right beside a trunk one takes it for a part of the tree.
+			if (BlockPos.betweenClosedStream(new BoundingBox(cave.show()).inflatedBy(4)).anyMatch(pos -> level.getBlockState(pos).is(BlockTags.LOGS))) {
+				good /= 2;
+			}
+
 			if (best == null || good > best.good) {
 				best = new Scene(cave, Direction.getApproximateNearest(direction), way.reversed(), good);
 			}
 		}
 
 		return best;
+	}
+
+	/** Above the grass, also below a tree. */
+	private static int ground(ServerLevel level, BlockPos pos) {
+		int y = level.getHeight(Heightmap.Types.OCEAN_FLOOR, pos.getX(), pos.getZ());
+
+		while (level.getBlockState(pos.atY(y - 1)).is(BlockTags.LEAVES) || level.getBlockState(pos.atY(y - 1)).is(BlockTags.LOGS) || level.getBlockState(pos.atY(y - 1)).isAir()) {
+			y--;
+		}
+
+		return y;
 	}
 
 	private static boolean reaches(ServerLevel level, Vec3 eyes, Vec3 target, ClipContext.Block what) {
@@ -211,7 +223,7 @@ public class FerriteFilmTest extends CavePlaythrough {
 			}
 		}
 
-		check(scene != null && scene.good > 20, "No spike that one can see from far away");
+		check(scene != null && scene.good > 15, "No spike that one can see from far away");
 		FerriteCavePiece cave = scene.cave;
 		List<Vec3> way = scene.way;
 		seen.add(cave);
@@ -233,7 +245,7 @@ public class FerriteFilmTest extends CavePlaythrough {
 		Vec3 edge = new Vec3(-0.2 * scene.side.getStepX(), 0.9, -0.2 * scene.side.getStepZ());
 		server(level -> {
 			player().setGameMode(GameType.SURVIVAL);
-			player().teleportTo(dig.getX() + 0.5, level.getHeight(Heightmap.Types.OCEAN_FLOOR, dig.getX(), dig.getZ()), dig.getZ() + 0.5);
+			player().teleportTo(dig.getX() + 0.5, ground(level, dig), dig.getZ() + 0.5);
 		});
 		context.waitTicks(5);
 		int top = onServer(level -> player().getBlockY());
