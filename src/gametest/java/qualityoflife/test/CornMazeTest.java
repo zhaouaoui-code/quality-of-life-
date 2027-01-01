@@ -40,6 +40,7 @@ import net.minecraft.world.entity.animal.feline.Cat;
 import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.world.entity.schedule.Activity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
@@ -82,6 +83,10 @@ import qualityoflife.corn.MazePlan;
 /** The corn maze: its walls, its blocks, and where it stands. */
 public class CornMazeTest {
 	private static final int SIZE = MazePlan.SIZE;
+	/** In how many chunks around a maze the tests ask for everything else. Villages reach 6 chunks far, and their mazes 9. */
+	private static final int AROUND = 11;
+	/** How far away other villages and their mazes are at least, so that the land around two of them doesn't meet. */
+	private static final int FAR = 10;
 
 	// The plan
 
@@ -515,6 +520,80 @@ public class CornMazeTest {
 		}).thenSucceed();
 	}
 
+	/** Three who do nothing by themselves, in the room in the middle. */
+	private static List<Mob> putIdle(ServerLevel level, CornMazePiece maze) {
+		List<Mob> mobs = List.of(put(level, EntityTypes.VILLAGER, maze.at(Mazes.HALF, Mazes.HALF + 1).above()), put(level, EntityTypes.IRON_GOLEM, maze.at(Mazes.HALF + 1, Mazes.HALF).above()),
+				put(level, EntityTypes.CAT, maze.at(Mazes.HALF - 1, Mazes.HALF).above()));
+		mobs.forEach(Mob::removeFreeWill);
+		return mobs;
+	}
+
+	private static boolean isLed(Mob mob) {
+		return mob.getBrain().hasMemoryValue(MemoryModuleType.WALK_TARGET);
+	}
+
+	/** They are still led after somebody has taken all the ears. Where the corn is cut, it is a field like any other. */
+	@GameTest(maxTicks = 500)
+	public void nobodyIsLedOverAField(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		Map<Boolean, List<Mob>> mobs = new LinkedHashMap<>();
+		Map<Mob, Vec3> before = new HashMap<>();
+		List<ChunkPos> chunks = new ArrayList<>();
+
+		for (boolean isCut : new boolean[] {false, true}) {
+			BlockPos ground = Structures.surface(level, isCut ? 54200 : 54000, 52005);
+			CornMazePiece maze = build(level, ground, Direction.SOUTH, 13L, new byte[SIZE * SIZE], List.of());
+
+			for (int i = 0; i < SIZE * SIZE; i++) {
+				// Each piece takes those above it with it.
+				BlockPos pos = maze.at(i % SIZE, i / SIZE).above(isCut ? 1 : 2);
+
+				if (level.getBlockState(pos).is(Corn.STALKS) && (isCut || level.getBlockState(pos).getValue(CornStalksBlock.EARS))) {
+					level.destroyBlock(pos, false);
+				}
+			}
+
+			ChunkPos.rangeClosed(ChunkPos.containing(ground), 3).forEach(chunks::add);
+			mobs.put(isCut, putIdle(level, maze));
+			mobs.get(isCut).forEach(mob -> before.put(mob, mob.position()));
+		}
+
+		chunks.forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), true));
+		helper.startSequence().thenExecuteAfter(200, () -> {
+			Map<Boolean, List<String>> led = new LinkedHashMap<>();
+			mobs.forEach((isCut, all) -> led.put(isCut, all.stream().filter(mob -> isLed(mob) || mob.position().distanceTo(before.get(mob)) > 1.0).map(mob -> mob.getType().toShortString()).toList()));
+			before.keySet().forEach(Mob::discard);
+			chunks.forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), false));
+			helper.assertTrue(led.get(false).size() == 3, "Of those in a maze without ears only these are led: " + led.get(false));
+			helper.assertTrue(led.get(true).isEmpty(), "On the field where the maze was these are led: " + led.get(true));
+		}).thenSucceed();
+	}
+
+	/** Somebody may have hung up a bell in the room. They stay for the meeting, and after it they go home. */
+	@GameTest(maxTicks = 500)
+	public void whoMeetsThereStays(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		BlockPos ground = Structures.surface(level, 54400, 52005);
+		CornMazePiece maze = build(level, ground, Direction.SOUTH, 14L, new byte[SIZE * SIZE], List.of());
+		ChunkPos.rangeClosed(ChunkPos.containing(ground), 3).forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), true));
+		BlockPos bell = maze.at(Mazes.HALF, Mazes.HALF + 2).above();
+		level.setBlockAndUpdate(bell, Blocks.BELL.defaultBlockState());
+		List<Mob> mobs = putIdle(level, maze);
+		Villager villager = (Villager) mobs.getFirst();
+		villager.getBrain().setMemory(MemoryModuleType.MEETING_POINT, GlobalPos.of(level.dimension(), bell));
+		villager.getBrain().setActiveActivityIfPossible(Activity.MEET);
+		helper.assertTrue(villager.getBrain().isActive(Activity.MEET), "They do " + villager.getBrain().getActiveNonCoreActivity());
+		helper.startSequence().thenExecuteAfter(100, () -> {
+			helper.assertTrue(!isLed(villager), "They are led out of their meeting");
+			villager.getBrain().setActiveActivityIfPossible(Activity.IDLE);
+		}).thenExecuteAfter(100, () -> {
+			boolean isLed = isLed(villager);
+			mobs.forEach(Mob::discard);
+			ChunkPos.rangeClosed(ChunkPos.containing(ground), 3).forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), false));
+			helper.assertTrue(isLed, "Nobody leads them after the meeting");
+		}).thenSucceed();
+	}
+
 	// Where it is
 
 	/** What the game itself lets start in a chunk. */
@@ -555,8 +634,7 @@ public class CornMazeTest {
 		List<Integer> slopes = new ArrayList<>();
 		List<Double> times = new ArrayList<>();
 		List<Integer> fromStart = new ArrayList<>();
-		int neighbors = 0;
-		int looked = 0;
+		Map<String, Integer> neighbors = new TreeMap<>();
 		helper.assertTrue(mazes.spacing() == villages.spacing() && mazes.separation() == villages.separation(), "It asks every " + mazes.spacing() + " chunks");
 
 		for (long seed : new long[] {1L, 42L, 20261231L, -5L, 777L, 123456789L}) {
@@ -572,7 +650,7 @@ public class CornMazeTest {
 					double milliseconds = (System.nanoTime() - time) / 1e6;
 					Map<Structure, StructureStart> starts = starts(world, state, chunk);
 					StructureStart maze = starts.get(structure);
-					StructureStart village = starts.values().stream().filter(start -> level.registryAccess().lookupOrThrow(Registries.STRUCTURE).wrapAsHolder(start.getStructure()).is(StructureTags.VILLAGE)).findFirst().orElse(null);
+					StructureStart village = village(level, starts);
 					helper.assertTrue(alone.isValid() == (maze != null) && (maze == null || CornMazePiece.of(alone).middle().equals(CornMazePiece.of(maze).middle())), "The answer is not always the same at " + chunk);
 					String where = " in the world " + seed + " at " + chunk;
 
@@ -615,16 +693,13 @@ public class CornMazeTest {
 
 					slopes.add(highest - lowest);
 					helper.assertTrue(lowest >= world.generator().getSeaLevel() - 1, "It is as low as " + lowest + where);
-
-					if (looked++ < 12) {
-						neighbors += countNeighbors(helper, world, state, piece, where);
-					}
+					countNeighbors(helper, world, state, maze, where, neighbors);
 				}
 			}
 		}
 
 		System.out.println("CORN villages " + counts + ", with a maze " + withMaze + ". To the next house " + spread(toHouse) + " blocks, to anything of the village " + spread(toVillage) + ", to where it starts " + spread(fromStart)
-				+ ". It goes up and down by " + spread(slopes) + ". To ask for one takes " + spread(times) + " ms. Other buildings near " + looked + " of them: " + neighbors);
+				+ ". It goes up and down by " + spread(slopes) + ". To ask for one takes " + spread(times) + " ms. Around these " + toHouse.size() + " mazes there are " + neighbors);
 		int plains = counts.get("village_plains");
 		int taiga = counts.get("village_taiga");
 		helper.assertTrue(withMaze.getOrDefault("village_plains", 0) * 10 > plains * 5 && withMaze.getOrDefault("village_plains", 0) * 10 < plains * 8, "Of " + plains + " villages in plains " + withMaze + " have one");
@@ -632,27 +707,114 @@ public class CornMazeTest {
 		helper.succeed();
 	}
 
-	/** Asks for everything else that starts around it and stands on the ground. Nothing of that may be in the maze. */
-	private static int countNeighbors(GameTestHelper helper, Structures.World world, ChunkGeneratorStructureState state, CornMazePiece piece, String where) {
-		ChunkPos middle = ChunkPos.containing(piece.middle());
-		BoundingBox corn = Mazes.corn(piece);
-		int neighbors = 0;
+	private static boolean isOnTheGround(Structure structure) {
+		return structure.step() == GenerationStep.Decoration.SURFACE_STRUCTURES || structure.step() == GenerationStep.Decoration.TOP_LAYER_MODIFICATION;
+	}
 
-		for (ChunkPos chunk : ChunkPos.rangeClosed(middle, 6).toList()) {
+	/** Asks for everything else that starts around it and stands on the ground, and counts it. Nothing of that may be in the maze, and other villages and their mazes have to be further away. */
+	private static void countNeighbors(GameTestHelper helper, Structures.World world, ChunkGeneratorStructureState state, StructureStart maze, String where, Map<String, Integer> neighbors) {
+		CornMazePiece piece = CornMazePiece.of(maze);
+		BoundingBox corn = Mazes.corn(piece);
+		var structures = world.level().registryAccess().lookupOrThrow(Registries.STRUCTURE);
+
+		for (ChunkPos chunk : ChunkPos.rangeClosed(ChunkPos.containing(piece.middle()), AROUND).toList()) {
+			// To let the game try the mineshafts of all these chunks would take minutes.
+			if (state.possibleStructureSets().stream().noneMatch(set -> set.value().structures().stream().anyMatch(entry -> isOnTheGround(entry.structure().value())) && set.value().placement().isStructureChunk(state, chunk.x(), chunk.z()))) {
+				continue;
+			}
+
 			for (StructureStart start : starts(world, state, chunk).values()) {
 				Structure structure = start.getStructure();
-				boolean isOnTheGround = structure.step() == GenerationStep.Decoration.SURFACE_STRUCTURES || structure.step() == GenerationStep.Decoration.TOP_LAYER_MODIFICATION;
+				boolean isMaze = structure == maze.getStructure();
+				boolean isVillage = structures.wrapAsHolder(structure).is(StructureTags.VILLAGE);
 
-				if (structure == Mazes.structure(world.level()).value() || !isOnTheGround) {
+				if (!isOnTheGround(structure) || (isMaze || isVillage) && chunk.equals(maze.getChunkPos())) {
 					continue;
 				}
 
-				neighbors++;
-				helper.assertTrue(start.getPieces().stream().allMatch(part -> distance(corn, part.getBoundingBox()) > 0), world.level().registryAccess().lookupOrThrow(Registries.STRUCTURE).getKey(structure) + " stands in the maze" + where);
+				int distance = isMaze ? distance(corn, Mazes.corn(CornMazePiece.of(start))) : start.getPieces().stream().mapToInt(part -> distance(corn, part.getBoundingBox())).min().orElseThrow();
+				String name = structures.getKey(structure).getPath();
+				neighbors.merge(name, 1, Integer::sum);
+				helper.assertTrue(distance > (isMaze || isVillage ? FAR : 0), "There are " + distance + " blocks from the maze to another " + name + where);
 			}
 		}
+	}
 
-		return neighbors;
+	/** Looks for pairs of villages that start close together, and how close their mazes come to the other one. */
+	@GameTest(maxTicks = 600)
+	public void searchClosePairs(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		Structure structure = Mazes.structure(level).value();
+		RandomSpreadStructurePlacement villages = (RandomSpreadStructurePlacement) level.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET).getOrThrow(BuiltinStructureSets.VILLAGES).value().placement();
+		long end = System.nanoTime() + 170_000_000_000L;
+		record Pair(ChunkPos one, ChunkPos other) {
+		}
+
+		for (long seed : new long[] {1L, 42L}) {
+			Structures.World world = Structures.World.overworld(level, seed);
+			ChunkGeneratorStructureState state = state(world);
+			List<Pair> pairs = new ArrayList<>();
+
+			for (int x = -110; x <= 110; x++) {
+				for (int z = -110; z <= 110; z++) {
+					ChunkPos one = villages.getPotentialStructureChunk(seed, x * villages.spacing(), z * villages.spacing());
+
+					for (int[] side : new int[][] {{1, 0}, {0, 1}, {1, 1}, {1, -1}}) {
+						ChunkPos other = villages.getPotentialStructureChunk(seed, (x + side[0]) * villages.spacing(), (z + side[1]) * villages.spacing());
+
+						if (one.getChessboardDistance(other) <= 12) {
+							pairs.add(new Pair(one, other));
+						}
+					}
+				}
+			}
+
+			pairs.sort(Comparator.comparingInt(pair -> pair.one.getChessboardDistance(pair.other)));
+			int looked = 0;
+			int both = 0;
+			int mazes = 0;
+
+			for (Pair pair : pairs) {
+				if (System.nanoTime() > end) {
+					break;
+				}
+
+				looked++;
+				Map<Structure, StructureStart> one = starts(world, state, pair.one);
+				StructureStart first = village(level, one);
+
+				if (first == null) {
+					continue;
+				}
+
+				Map<Structure, StructureStart> other = starts(world, state, pair.other);
+				StructureStart second = village(level, other);
+
+				if (second == null) {
+					continue;
+				}
+
+				both++;
+				StructureStart firstMaze = one.get(structure);
+				StructureStart secondMaze = other.get(structure);
+				mazes += (firstMaze == null ? 0 : 1) + (secondMaze == null ? 0 : 1);
+				int toSecond = firstMaze == null ? 999 : second.getPieces().stream().mapToInt(part -> distance(Mazes.corn(CornMazePiece.of(firstMaze)), part.getBoundingBox())).min().orElseThrow();
+				int toFirst = secondMaze == null ? 999 : first.getPieces().stream().mapToInt(part -> distance(Mazes.corn(CornMazePiece.of(secondMaze)), part.getBoundingBox())).min().orElseThrow();
+				int between = firstMaze == null || secondMaze == null ? 999 : distance(Mazes.corn(CornMazePiece.of(firstMaze)), Mazes.corn(CornMazePiece.of(secondMaze)));
+
+				if (Math.min(between, Math.min(toFirst, toSecond)) <= 24) {
+					System.out.println("CORN pair " + seed + " " + pair + " to the second " + toSecond + " to the first " + toFirst + " between " + between);
+				}
+			}
+
+			System.out.println("CORN pairs in " + seed + ": " + looked + " of " + pairs.size() + ", two villages " + both + ", mazes " + mazes);
+		}
+
+		helper.succeed();
+	}
+
+	private static StructureStart village(ServerLevel level, Map<Structure, StructureStart> starts) {
+		return starts.values().stream().filter(start -> level.registryAccess().lookupOrThrow(Registries.STRUCTURE).wrapAsHolder(start.getStructure()).is(StructureTags.VILLAGE)).findFirst().orElse(null);
 	}
 
 	/** The server waits while somebody looks for one, also in a world where many chunks were there before there were any. */

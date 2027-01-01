@@ -332,19 +332,26 @@ public class CornMazePlaythroughTest extends Playthrough {
 		BlockPos place = onServer(level -> IntStream.range(10, 100).mapToObj(i -> this.found.maze.middle().offset(64 * i, 0, 64 * i))
 				.filter(pos -> Mazes.structure(level).value().biomes().contains(level.getBiome(pos.atY(level.getMaxY()))) && Structures.surface(level, pos.getX(), pos.getZ()).getY() > level.getSeaLevel() + 2).findFirst().orElseThrow());
 		goTo(Level.OVERWORLD, place.getX(), 200.0, place.getZ());
-		execute("place structure quality_of_life:corn_maze " + place.getX() + " 64 " + place.getZ(), Vec3.atCenterOf(place));
-		Found before = this.found;
 		ChunkPos chunk = ChunkPos.containing(place);
-		BlockPos middle = onServer(level -> new BlockPos(chunk.getMiddleBlockX(), Structures.ground(level, new BlockPos(chunk.getMiddleBlockX() + 1, 0, chunk.getMiddleBlockZ() + 1)), chunk.getMiddleBlockZ()));
-		BlockState floor = onServer(level -> level.getBlockState(middle.offset(1, 0, 1)));
-		this.found = new Found(new CornMazePiece(middle, Direction.SOUTH, 0L, new byte[SIZE * SIZE], List.of()), "", null);
+		Found before = this.found;
+		// The game doesn't remember what this command has built, but it always builds the same.
+		this.found = onServer(level -> {
+			var chunks = level.getChunkSource();
+			StructureStart start = new Structures.World(level, chunks.getGenerator(), chunks.randomState(), level.getSeed(), level).ask(Mazes.structure(level), chunk, biome -> true);
+			return new Found(CornMazePiece.of(start), "", null);
+		});
+		execute("place structure quality_of_life:corn_maze " + place.getX() + " 64 " + place.getZ(), Vec3.atCenterOf(place));
 		watch(at(HALF, 32.0, SIZE + 18.0), at(HALF, 0.0, HALF + 2.0));
 		context.waitTicks(40);
 		photograph("maze-placed-by-hand");
-		List<String> problems = onServer(level -> Structures.remains(level, middle.offset(-HALF - 12, -6, -HALF - 12), middle.offset(HALF + 12, 30, HALF + 12), Mazes.corn(this.found.maze)));
+		BlockPos middle = this.found.maze.middle();
+		List<String> problems = onServer(level -> {
+			List<String> all = new ArrayList<>(inspect(level, this.found));
+			all.addAll(Structures.remains(level, middle.offset(-HALF - 12, -6, -HALF - 12), middle.offset(HALF + 12, 30, HALF + 12), Mazes.corn(this.found.maze)));
+			return all;
+		});
 		this.found = before;
 		check(problems.isEmpty(), String.join("; ", problems));
-		check(floor.is(Blocks.COARSE_DIRT) || floor.is(Blocks.DIRT), "In the middle there is " + floor);
 	}
 
 	// The films

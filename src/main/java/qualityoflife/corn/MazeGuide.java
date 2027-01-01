@@ -17,12 +17,16 @@ import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.entity.animal.feline.Cat;
 import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.schedule.Activity;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.phys.Vec3;
 
-/** Shows those who live in a village the way out of its maze. They look for ways of a few blocks only, so they would stay in there for good. */
+/**
+ * Shows those who live in a village the way out of its maze. They look for ways of a few blocks only, so they would stay in there
+ * for good. Where the corn is cut, nobody is lost any more and everybody goes where they want to.
+ */
 final class MazeGuide {
 	private static final int TICKS_BETWEEN = 40;
 	private static final float VILLAGER_SPEED = 0.5F;
@@ -66,7 +70,7 @@ final class MazeGuide {
 	private static void lead(Mob mob, CornMazePiece maze) {
 		BlockPos way = maze.wayOut(mob.blockPosition());
 
-		if (way == null) {
+		if (way == null || !maze.standsAround(mob.level(), mob.blockPosition())) {
 			return;
 		}
 
@@ -78,9 +82,14 @@ final class MazeGuide {
 		}
 	}
 
-	/** Somebody may have built a house or a shop into the maze. Whoever is still on the way to a workstation has none yet. */
+	/**
+	 * Somebody may have built a house or a shop into the maze. Whoever is still on the way to a workstation has none yet. A bell only
+	 * counts while they meet there, because after that they may want to go home to another place.
+	 */
 	private static boolean livesIn(Villager villager, CornMazePiece maze) {
-		return Stream.of(MemoryModuleType.HOME, MemoryModuleType.JOB_SITE, MemoryModuleType.POTENTIAL_JOB_SITE).flatMap(memory -> villager.getBrain().getMemory(memory).stream())
+		Brain<Villager> brain = villager.getBrain();
+		return Stream.of(MemoryModuleType.HOME, MemoryModuleType.JOB_SITE, MemoryModuleType.POTENTIAL_JOB_SITE, MemoryModuleType.MEETING_POINT)
+				.filter(memory -> memory != MemoryModuleType.MEETING_POINT || brain.isActive(Activity.MEET)).flatMap(memory -> brain.getMemory(memory).stream())
 				.anyMatch(place -> place.dimension() == villager.level().dimension() && maze.wayOut(place.pos()) != null);
 	}
 

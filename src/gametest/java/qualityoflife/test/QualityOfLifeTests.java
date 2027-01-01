@@ -13,6 +13,8 @@ final class QualityOfLifeTests {
 	static final String NIGHT = "quality_of_life_test:night";
 	/** It stays morning there. In the others it can be any time of day, and at night villagers don't go to a workstation. */
 	static final String DAY = "quality_of_life_test:day";
+	/** The same a bit later, when villagers are at work. */
+	static final String WORK = "quality_of_life_test:work";
 
 	private QualityOfLifeTests() {
 	}

@@ -1,10 +1,13 @@
 package qualityoflife.test;
 
 import java.lang.reflect.Constructor;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -21,6 +24,8 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.animal.bee.Bee;
 import net.minecraft.world.entity.monster.Ravager;
 import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.world.entity.schedule.Activity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -447,9 +452,9 @@ public class CornPlantTest {
 		}).thenSucceed();
 	}
 
-	/** Farmers keep to what they know. They neither harvest nor pick it up. */
+	/** Farmers keep to what they know. */
 	@GameTest(maxTicks = 60)
-	public void villagersLeaveItAlone(GameTestHelper helper) {
+	public void villagersDoNotWantIt(GameTestHelper helper) {
 		Villager villager = helper.spawnWithNoFreeWill(EntityTypes.VILLAGER, PLACE);
 
 		for (Item item : List.of(Corn.CORN, Corn.KERNELS, Corn.BUTTER, Corn.BUTTERED_BAG)) {
@@ -458,6 +463,61 @@ public class CornPlantTest {
 
 		villager.discard();
 		helper.succeed();
+	}
+
+	/** In a field of both, at the time of day when they work: they harvest the wheat and plant it again, and the corn beside it stays as it is. */
+	@GameTest(maxTicks = 8000, environment = QualityOfLifeTests.WORK)
+	public void farmersOnlyHarvestTheWheat(GameTestHelper helper) {
+		List<BlockPos> composters = List.of(PLACE, PLACE.offset(1, 0, 1));
+		List<BlockPos> wheat = new ArrayList<>();
+		List<BlockPos> corn = new ArrayList<>();
+		field(helper);
+
+		for (BlockPos pos : BlockPos.betweenClosedStream(0, 1, 0, 7, 1, 7).map(BlockPos::immutable).toList()) {
+			if (Math.min(pos.getX(), pos.getZ()) == 0 || Math.max(pos.getX(), pos.getZ()) == 7) {
+				helper.setBlock(pos, Blocks.GLASS);
+				helper.setBlock(pos.above(), Blocks.GLASS);
+			} else if (composters.contains(pos)) {
+				helper.setBlock(pos, Blocks.COMPOSTER);
+			} else if ((pos.getX() + pos.getZ()) % 2 == 0) {
+				helper.setBlock(pos, Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE, CropBlock.MAX_AGE));
+				wheat.add(pos);
+			} else {
+				helper.setBlock(pos, crop(0));
+				CornCropBlock.grow(helper.getLevel(), helper.absolutePos(pos), CornCropBlock.MAX_AGE);
+				corn.add(pos);
+			}
+		}
+
+		// Somebody has lost something there.
+		helper.spawnItem(Corn.CORN, PLACE.north());
+		helper.spawnItem(Corn.KERNELS, PLACE.north());
+		List<Villager> farmers = List.of(helper.spawn(EntityTypes.VILLAGER, PLACE.west()), helper.spawn(EntityTypes.VILLAGER, PLACE.offset(2, 0, 1)));
+		Set<BlockPos> harvested = new HashSet<>();
+		Set<BlockPos> reached = new HashSet<>();
+		int[] ticks = {0};
+		helper.onEachTick(() -> {
+			wheat.stream().filter(pos -> !helper.getBlockState(pos).is(Blocks.WHEAT) || helper.getBlockState(pos).getValue(CropBlock.AGE) < CropBlock.MAX_AGE).forEach(harvested::add);
+
+			for (Villager farmer : farmers) {
+				if (farmer.getVillagerData().profession().is(VillagerProfession.FARMER) && farmer.getBrain().isActive(Activity.WORK)) {
+					// They harvest what is beside them.
+					List<BlockPos> beside = corn.stream().filter(pos -> helper.absolutePos(pos).distChessboard(farmer.blockPosition()) <= 1).toList();
+					reached.addAll(beside);
+					ticks[0] += beside.isEmpty() ? 0 : 1;
+				}
+			}
+		});
+		helper.startSequence().thenWaitUntil(() -> {
+			corn.forEach(pos -> assertAge(helper, pos, CornCropBlock.MAX_AGE));
+			helper.assertTrue(harvested.size() >= wheat.size() / 2 && reached.size() >= corn.size() / 2 && ticks[0] >= 1000, "They harvested " + harvested.size() + " of " + wheat.size() + " plants of wheat, and were beside " + reached.size() + " of " + corn.size() + " of corn for " + ticks[0] + " ticks");
+		}).thenExecute(() -> {
+			System.out.println("CORN farmers harvested " + harvested.size() + " of " + wheat.size() + " plants of wheat after " + helper.getTick() + " ticks, and were beside " + reached.size() + " of " + corn.size() + " of corn for " + ticks[0] + " ticks");
+			Map<Item, Integer> items = CoffeeTest.items(helper);
+			helper.assertTrue(items.getOrDefault(Corn.CORN, 0) == 1 && items.getOrDefault(Corn.KERNELS, 0) == 1, "On the field there is " + items);
+			farmers.forEach(Villager::discard);
+			CoffeeTest.clearItems(helper);
+		}).thenSucceed();
 	}
 
 	// Stalks

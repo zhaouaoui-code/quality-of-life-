@@ -15,6 +15,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.BarrelBlock;
@@ -57,6 +58,8 @@ public class CornMazePiece extends StructurePiece {
 	private static final int EDGE = 1;
 	/** How high above the ground there may be grass and flowers. */
 	private static final int PLANT_HEIGHT = 3;
+	/** From every path and from the middle of the room there are walls within so many blocks. */
+	private static final int SIGHT = 4;
 
 	private final BlockPos middle;
 	private final Rotation rotation;
@@ -148,21 +151,46 @@ public class CornMazePiece extends StructurePiece {
 		return isInside(x, z) ? column.above(heights[x + z * MazePlan.SIZE]) : column;
 	}
 
-	/** Where somebody in the maze goes on who wants to leave it, or null outside of it. */
-	@Nullable BlockPos wayOut(BlockPos from) {
+	/** Where this is in the maze, which is the other way around of {@link #at}. */
+	private MazePlan.Column column(BlockPos pos) {
 		Rotation back = switch (rotation) {
 			case CLOCKWISE_90 -> Rotation.COUNTERCLOCKWISE_90;
 			case COUNTERCLOCKWISE_90 -> Rotation.CLOCKWISE_90;
 			default -> rotation;
 		};
-		BlockPos column = from.subtract(middle).rotate(back).offset(HALF, 0, HALF);
+		BlockPos column = pos.subtract(middle).rotate(back).offset(HALF, 0, HALF);
+		return new MazePlan.Column(column.getX(), column.getZ());
+	}
 
-		if (!isInside(column.getX(), column.getZ())) {
+	/** Where somebody in the maze goes on who wants to leave it, or null outside of it. */
+	@Nullable BlockPos wayOut(BlockPos from) {
+		MazePlan.Column column = column(from);
+
+		if (!isInside(column.x(), column.z())) {
 			return null;
 		}
 
-		MazePlan.Column next = plan.wayOut(column.getX(), column.getZ());
+		MazePlan.Column next = plan.wayOut(column.x(), column.z());
 		return at(next.x(), next.z()).above();
+	}
+
+	/** Whether most of the walls around somebody in the maze still stand, so high that nobody gets over them. */
+	boolean standsAround(Level level, BlockPos pos) {
+		MazePlan.Column column = column(pos);
+		int walls = 0;
+		int standing = 0;
+
+		for (int x = column.x() - SIGHT; x <= column.x() + SIGHT; x++) {
+			for (int z = column.z() - SIGHT; z <= column.z() + SIGHT; z++) {
+				if (isInside(x, z) && plan.isWall(x, z)) {
+					BlockPos second = at(x, z).above(2);
+					walls++;
+					standing += level.isLoaded(second) && level.getBlockState(second).is(Corn.STALKS) ? 1 : 0;
+				}
+			}
+		}
+
+		return 2 * standing > walls;
 	}
 
 	private static boolean isInside(int x, int z) {
