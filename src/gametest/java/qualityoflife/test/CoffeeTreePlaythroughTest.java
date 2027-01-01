@@ -286,8 +286,10 @@ public class CoffeeTreePlaythroughTest extends Playthrough {
 		// A bigger tree that grew later may take the room of some of the leaves, as with all trees.
 		Predicate<BlockPos> isLeaf = pos -> level.getBlockState(pos).is(BlockTags.LEAVES) || level.getBlockState(pos).is(BlockTags.LOGS);
 		int leaves = (int) BlockPos.betweenClosedStream(base.offset(-1, 1, -1), base.offset(1, trunk, 1)).filter(pos -> level.getBlockState(pos).is(CoffeeWood.LEAVES)).count();
+		// The chunk beside it may have put a patch of sand there afterwards.
+		BlockState ground = level.getBlockState(base.below());
 		String problem = trunk < 2 || trunk > 3 ? "a trunk of " + trunk
-				: !level.getBlockState(base.below()).is(BlockTags.SUBSTRATE_OVERWORLD) ? "it stands on " + level.getBlockState(base.below())
+				: !ground.is(BlockTags.SUBSTRATE_OVERWORLD) && !List.of(Blocks.SAND, Blocks.GRAVEL, Blocks.CLAY).contains(ground.getBlock()) ? "it stands on " + ground
 				: !isLeaf.test(base.above(trunk)) ? "no top, but " + level.getBlockState(base.above(trunk))
 				: Direction.Plane.HORIZONTAL.stream().anyMatch(side -> !isLeaf.test(base.above().relative(side))) ? "a hole in the crown"
 				: !level.getFluidState(base.above()).isEmpty() || Direction.Plane.HORIZONTAL.stream().anyMatch(side -> !level.getFluidState(base.above().relative(side)).isEmpty()) ? "it is in water" : null;
@@ -475,12 +477,12 @@ public class CoffeeTreePlaythroughTest extends Playthrough {
 		roll(clip, 20);
 	}
 
-	/** Saplings with one free block between them all become trees. Each one gets a random tick every second tick, or it would take half an hour. */
+	/** Saplings with one free block between them all become trees. Each one gets a random tick in every third tick, or it would take half an hour. */
 	private void growField() {
 		clear();
 		List<BlockPos> field = BlockPos.betweenClosedStream(0, 0, 0, 4, 0, 2).map(pos -> this.place.offset(pos.getX() * 2 - 4, 1, pos.getZ() * 2)).toList();
 		server(level -> field.forEach(pos -> level.setBlockAndUpdate(pos, CoffeeWood.SAPLING.defaultBlockState())));
-		watch(at(0.0, 5.0, -6.5), at(0.0, 1.0, 1.5));
+		watch(at(0.0, 4.6, -5.4), at(0.0, 0.8, 1.0));
 		photograph("coffee-saplings-in-a-field");
 		context.getInput().pressKey(InputConstants.KEY_F1);
 		this.frames = 0;
@@ -489,7 +491,7 @@ public class CoffeeTreePlaythroughTest extends Playthrough {
 
 		for (int i = 0; i < 100 && field.stream().anyMatch(pos -> isThere(pos, CoffeeWood.SAPLING)); i++) {
 			server(level -> field.stream().filter(pos -> level.getBlockState(pos).is(CoffeeWood.SAPLING)).forEach(pos -> level.getBlockState(pos).randomTick(level, pos, level.getRandom())));
-			roll(clip, 2);
+			roll(clip, 3);
 		}
 
 		roll(clip, 20);
@@ -594,7 +596,7 @@ public class CoffeeTreePlaythroughTest extends Playthrough {
 		server(level -> BlockPos.betweenClosed(this.place.offset(-12, 1, 5), this.place.offset(14, 9, 17)).forEach(pos -> level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE)));
 	}
 
-	/** In the fast graphics preset the game fills the holes of all leaves. The twigs are nearly all hole. */
+	/** In the fast graphics preset the game fills the holes of all leaves. */
 	private void turnOffCutoutLeaves() {
 		clear();
 		plant(this.place.offset(-2, 1, 3), 77);

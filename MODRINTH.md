@@ -86,7 +86,7 @@ The pan also **finds gold and iron**: hold right-click with it on sand or gravel
 Rivers near cherry groves have iron nuggets and **ferrite dust**. With a lot of luck it is a whole ingot. Everything stays in the pan until you put it down and right-click it.
 
 The trees are made of **coffee wood**, a new light red-brown wood with everything that the other woods have: planks, stairs, slabs, fences, doors, trapdoors, shelves, signs, hanging signs, boats and more.
-Plant **coffee saplings** to grow your own.
+Plant **coffee saplings** to grow your own. A tree gives back about two of them.
 
 Feed coffee berries to a **goat** to tame it. It follows you like a wolf and **rams your enemies** far away, creepers too. Right-click it with an empty hand to let it stay.
 
@@ -266,7 +266,7 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 
 ## Changelog for 1.12.0
 
-- New: coffee trees in savannas and jungles, in newly generated land. Their leaves drop coffee berries, and now and then a coffee sapling.
+- New: coffee trees in savannas and jungles, in newly generated land. Their leaves drop coffee berries, and about two coffee saplings per tree.
 - New: coffee wood, a light red-brown wood with everything that the other woods have: logs, planks, stairs, slabs, fences, fence gates, doors, trapdoors, pressure plates, buttons, shelves, signs, hanging signs and boats.
 - New: the pan, made of 8 sticks around 1 string. Up to 9 berries dry in it in the sun: 3 days for a light roast, 6 for a mid roast, 9 for a dark roast.
 - New: the French press, made of a glass bottle, a pan and another glass bottle. It brews coffee out of 2 roasted beans and a water bottle.

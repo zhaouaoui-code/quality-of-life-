@@ -395,9 +395,10 @@ have a full bucket from an older version, right-click the ground to put the vill
 
 - **Coffee trees** grow in every savanna and jungle that you newly explore, one or two in about every second chunk. They are only 3 or 4 blocks tall, with red and yellow berries all over their leaves, and hardly two
   look the same.
-  - Every block of **Coffee Leaves** that you break, or that decays after you felled the tree, drops 1 or 2 **Coffee Berries**, or more with Fortune, and now and then a **Coffee Sapling** or a stick. Shears or
-    Silk Touch give you the leaves themselves.
-  - A sapling grows on grass and dirt, also with bone meal. It needs 3 blocks of height and 1 block of room on every side.
+  - Every block of **Coffee Leaves** that you break, or that decays after you felled the tree, drops 1 or 2 **Coffee Berries**, or more with Fortune, and now and then a stick. One block in five drops a
+    **Coffee Sapling**, which makes about two per tree. Shears or Silk Touch give you the leaves themselves.
+  - A sapling grows on grass and dirt, also with bone meal. It needs 3 blocks of height and 1 block of room on every side. Leaves and logs of other trees are not in its way,
+    so saplings can stand right next to each other. With 2 free blocks between them, every tree gets all of its leaves and berries.
 - **Coffee wood** is a light red-brown wood with everything that the other woods have: logs, wood, both stripped, planks, stairs, slabs, fences, fence gates, doors, trapdoors, pressure plates, buttons, shelves, signs,
   hanging signs, boats and boats with a chest. It works in every recipe that takes any wood. Planks and bark have four looks each, mixed at random, so a wall doesn't repeat itself.
   Wandering traders sell saplings and logs now and then.

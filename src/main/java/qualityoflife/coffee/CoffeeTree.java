@@ -6,9 +6,11 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 
 import com.mojang.serialization.MapCodec;
 import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
+import net.fabricmc.fabric.api.biome.v1.BiomeSelectionContext;
 import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -22,6 +24,7 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.random.WeightedList;
 import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoublePlantBlock;
@@ -43,6 +46,7 @@ public record CoffeeTree() implements Feature {
 	static final TreeGrower GROWER = new TreeGrower("coffee", WeightedList.of(KEY), WeightedList.of(), WeightedList.of(), null);
 
 	private static final ResourceKey<PlacedFeature> IN_SAVANNAS = ResourceKey.create(Registries.PLACED_FEATURE, QualityOfLife.id("coffee_trees_in_savannas"));
+	private static final ResourceKey<PlacedFeature> IN_BAMBOO_JUNGLES = ResourceKey.create(Registries.PLACED_FEATURE, QualityOfLife.id("coffee_trees_in_bamboo_jungles"));
 	private static final ResourceKey<PlacedFeature> IN_JUNGLES = ResourceKey.create(Registries.PLACED_FEATURE, QualityOfLife.id("coffee_trees_in_jungles"));
 
 	/** In a tight place it may still fit when it is drawn again. */
@@ -58,8 +62,12 @@ public record CoffeeTree() implements Feature {
 
 	static void initialize() {
 		Registry.register(BuiltInRegistries.FEATURE_TYPE, KEY.identifier(), CODEC);
-		BiomeModifications.addFeature(BiomeSelectors.tag(BiomeTags.IS_SAVANNA), GenerationStep.Decoration.VEGETAL_DECORATION, IN_SAVANNAS);
-		BiomeModifications.addFeature(BiomeSelectors.tag(BiomeTags.IS_JUNGLE), GenerationStep.Decoration.VEGETAL_DECORATION, IN_JUNGLES);
+		// The fewer attempts find room, the more there are. A sparse jungle has as much room as a savanna, and a dense one the least.
+		Predicate<BiomeSelectionContext> sparse = BiomeSelectors.includeByKey(Biomes.SPARSE_JUNGLE);
+		Predicate<BiomeSelectionContext> bamboo = BiomeSelectors.includeByKey(Biomes.BAMBOO_JUNGLE);
+		BiomeModifications.addFeature(BiomeSelectors.tag(BiomeTags.IS_SAVANNA).or(sparse), GenerationStep.Decoration.VEGETAL_DECORATION, IN_SAVANNAS);
+		BiomeModifications.addFeature(bamboo, GenerationStep.Decoration.VEGETAL_DECORATION, IN_BAMBOO_JUNGLES);
+		BiomeModifications.addFeature(BiomeSelectors.tag(BiomeTags.IS_JUNGLE).and(sparse.or(bamboo).negate()), GenerationStep.Decoration.VEGETAL_DECORATION, IN_JUNGLES);
 	}
 
 	@Override
