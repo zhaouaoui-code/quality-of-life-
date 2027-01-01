@@ -6,10 +6,10 @@ The player model moves by an animation that scripts/coffee/scoop.js plays. How m
 import math
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image
 
 from .dynamite_held import FLIP, HOOK, ITEM_BONE, ON_HAND, bone, join, moves, turn
-from .hammer_poses import ARM_IN_VIEW, HEAD, LEFT, LOOK, RIGHT, USING, as_bone, back, either, number, only_outside, smooth, sum_of, times
+from .hammer_poses import ARM_IN_VIEW, HEAD, LEFT, LOOK, RIGHT, USING, as_bone, back, either, number, only_outside, smooth, sum_of, text, times
 from .lib import JAVA, block_model, full
 from .lightning_looks import particle
 
@@ -18,16 +18,19 @@ SCOOP, FULL, SWIRL, FIND = 50, 7, 16, 45
 ROUNDS = 3.5
 # How much of the swirling is over when there is less sand in it
 LESS = {4: .28, 3: .55, 2: .8}
-# What holds the pan: it is asked for the size that it has there
+# The right hand in DISPLAY, in the own view and in that of others
 VIEW, HAND = "firstperson_righthand", "thirdperson_righthand"
 
 # From where somebody looks into the pan, in radians, and where it is in front of their eyes, in blocks
 YAW, PITCH = .35, .78
 IN_FRONT = np.array([0, -.2, -.76])
-# The middle of the pan in front of others, in pixels above the feet, and how deep it goes down to the water
-OUTSIDE, DEEP = np.array([0, 13.0, -10.5]), .55
-# How far somebody bends forward who dips the pan in, and who swirls it, in degrees
-BOWS, BENT = 60, 16
+# The same as others see it, in pixels above the feet, and how much of the way down to the water it goes.
+# bows: how far they bend forward to dip it in, and bent: to swirl it, in degrees. scripts/coffee/scoop.js picks one of them by how deep they stand in the water.
+WAYS = {
+    "": {"place": np.array([0, 13.0, -10.5]), "deep": .74, "bows": 74, "bent": 16},
+    "_wading": {"place": np.array([0, 20.0, -11.0]), "deep": .6, "bows": 38, "bent": 8},
+    "_swimming": {"place": np.array([0, 24.5, -9.5]), "deep": .45, "bows": 16, "bent": 0},
+}
 HIPS = np.array([0, 12.0, 0])
 # The arms are held like this otherwise
 HANGING = np.array([-18.0, 0, 0])
@@ -64,11 +67,10 @@ def pose(t):
     return 1 + 1.2 * k, 0, 2 * k, .06 + .3 * k, 0
 
 
-def bow(t):
+def bow(way, t):
     """How far somebody bends forward."""
-    if t < FULL:
-        return BENT + (BOWS - BENT) * smooth(t / FULL)
-    return BENT + (BOWS - BENT) * (1 - smooth((t - FULL) / (SWIRL - FULL)))
+    dips = smooth(t / FULL) if t < FULL else 1 - smooth((t - FULL) / (SWIRL - FULL))
+    return way["bent"] + (way["bows"] - way["bent"]) * dips
 
 
 def axis_angle(matrix):
@@ -120,11 +122,11 @@ def seen(t):
     return matrix, place - matrix @ MIDDLE
 
 
-def shown(t):
+def shown(way, t):
     """The pan in front of somebody else, who looks along -z."""
     up, side, forward, tilt, lean = pose(t)
     matrix = turn([math.degrees(tilt), 0, 0]) @ turn([0, 0, math.degrees(lean)]) * display(HAND)["scale"][0]
-    return matrix, OUTSIDE + (side, up * (DEEP if up < 0 else 1), forward) - matrix @ MIDDLE
+    return matrix, way["place"] + (side, up * (way["deep"] if up < 0 else 1), forward) - matrix @ MIDDLE
 
 
 def body(angle):
@@ -142,22 +144,27 @@ def reaching(trunk, shoulder, place):
     return as_bone((matrix, shoulder - matrix @ shoulder), shoulder * FLIP)[1]
 
 
-def frame(t, amount, start, last):
-    """All bones at one moment. amount: how much of the movement there is already, and start: where the pan comes from, or nothing if it is in the hand as usual."""
-    trunk = body(bow(t) * amount if start is None else bow(SCOOP) + (bow(t) - bow(SCOOP)) * amount)
-    there = shown(t)
-    rim = turn([0, 0, 0])
+def only_empty(value):
+    """What is in the other hand stays where it is."""
+    return only_outside(value and f"q.is_item_equipped(1) ? 0 : ({text(value)})")
+
+
+def frame(way, t, amount, start, last):
+    """All bones at one moment. way: one of WAYS. amount: how much of the movement there is already, and start: where the pan comes from, or nothing if it is in the hand as usual."""
+    bent = bow(way, SCOOP) if start else 0
+    trunk = body(bent + (bow(way, t) - bent) * amount)
+    there = shown(way, t)
     made, arms = {}, {}
     free = amount if start is None else 1
     for side, pivot in (("right", RIGHT), ("left", LEFT)):
         shoulder = np.array(pivot, float) * FLIP
         pan = there if start is None else between(start["outside"], there, amount, MIDDLE)
         # The hands are at the rim of the pan, near the body
-        hand = pan[0] @ (MIDDLE + rim @ np.array([np.sign(shoulder[0]) * 7.5, 0, 2])) + pan[1]
+        hand = pan[0] @ (MIDDLE + (np.sign(shoulder[0]) * 7.5, 0, 2)) + pan[1]
         angles = reaching(trunk, shoulder, hand) * free
         arms[side] = angles
         values = [sum_of(angles[i], *filter(None, [times(-free, "this"), times(free - 1, USING[i]) if side == "right" else 0])) for i in range(3)]
-        made[f"{side}arm"] = {"rotation": [only_outside(v) for v in values]}
+        made[f"{side}arm"] = {"rotation": [only_outside(v) if side == "right" else only_empty(v) for v in values]}
     place, angles = as_bone(trunk, HEAD)
     made["body"] = {"position": [only_outside(v) for v in place], "rotation": [only_outside(v) for v in angles]}
     # The head looks where the player looks, whatever the body does
@@ -177,12 +184,12 @@ def frame(t, amount, start, last):
     return made
 
 
-def scoop(is_first):
+def scoop(way, is_first):
     """One scoop. The first one begins with the pan as it is held otherwise, and every other one where the last one ended."""
     last, bones = {}, {}
-    start = None if is_first else {"outside": shown(SCOOP), "inside": seen(SCOOP)}
+    start = None if is_first else {"outside": shown(way, SCOOP), "inside": seen(SCOOP)}
     for t in range(SCOOP + 1):
-        for name, parts in frame(t, smooth(t / FULL), start, last).items():
+        for name, parts in frame(way, t, smooth(t / FULL), start, last).items():
             for channel, values in parts.items():
                 bones.setdefault(name, {}).setdefault(channel, {})[f"{t / 20:.2f}"] = values
     bones["leftitem"] = {"position": [f"{CLOCK} = {RUNNING} + q.anim_time * 20; return 0;", 0, 0]}
@@ -191,8 +198,7 @@ def scoop(is_first):
 
 def poses(pack):
     pack.resource("animations/pan_poses.animation.json", {"format_version": "1.10.0", "animations": {
-        "animation.quality_of_life.pan.first_scoop": scoop(True),
-        "animation.quality_of_life.pan.scoop": scoop(False),
+        **{f"animation.quality_of_life.pan.{kind}{name}": scoop(way, kind == "first_scoop") for name, way in WAYS.items() for kind in ("first_scoop", "scoop")},
         # Takes the place of the others to end them
         "animation.quality_of_life.pan.rest": {"animation_length": .2, "bones": {"leftitem": {"position": [f"{CLOCK} = {OVER}; return 0;", 0, 0]}}},
     }})

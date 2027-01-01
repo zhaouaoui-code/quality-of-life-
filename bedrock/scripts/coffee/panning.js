@@ -193,13 +193,13 @@ export function pan() {
 }
 
 /** Starts a scoop, if there is anything in the river. @param {Panner} one @param {Water} water */
-function begin(one, { block }) {
-    const { player } = one, isPoor = !depositNear(block);
+function begin(one, water) {
+    const { player } = one, { block } = water, isPoor = !depositNear(block);
     if (isPoor || !scoopsLeft(block)) {
         tell(one, isPoor ? "none" : "empty");
         return false;
     }
-    startScoop(player, !one.isMoving);
+    startScoop(player, water, !one.isMoving);
     one.isMoving = true;
     return true;
 }
@@ -211,8 +211,8 @@ function tell(one, what) {
 }
 
 /** @param {Panner} one @param {Water} water */
-function finish(one, { block }) {
-    const { player } = one, deposit = depositNear(block);
+function finish(one, water) {
+    const { player } = one, { block } = water, deposit = depositNear(block);
     // Somebody else can have been faster
     if (!deposit || !takeScoop(block)) {
         tell(one, deposit ? "empty" : "none");
@@ -221,8 +221,8 @@ function finish(one, { block }) {
     }
     const found = findIn(deposit);
     if (isNothing(found)) return;
-    keep(player, found, panPlace(player));
-    shine(player);
+    keep(player, found, panPlace(player, water));
+    shine(player, water);
 }
 
 /** Puts something into the pan in the hand. What no longer fits falls down in front of them. @param {Player} player @param {Metal} found @param {Vector3} at */
