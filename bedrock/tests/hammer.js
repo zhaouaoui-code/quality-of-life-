@@ -173,8 +173,13 @@ test("throw", async (t) => {
     t.near(hammer.getProperty(`${Q}yaw`), 0, 6, "its head points to the front");
     t.equal(hammer.getProperty(`${Q}kind`), "whole", "its look");
     t.near(player.getComponent("minecraft:player.exhaustion").currentValue - hungry, 1, 0.3, "a throw makes hungry");
-    await t.until(() => inSlot(player), 120, "it comes back");
-    t.log("back after", system.currentTick - start, "health", [...row, ...spared, named].map((mob) => t.health(mob)), "before", before);
+    const way = [];
+    await t.until(() => {
+        const [one] = flying(t), at = one && t.relative(one.location);
+        if (at) way.push(`${at.y.toFixed(1)}/${at.z.toFixed(1)}`);
+        return inSlot(player);
+    }, 120, "it comes back");
+    t.log("looks", Math.round(player.getRotation().x), "down, flies", way, "back after", system.currentTick - start, "health", [...row, ...spared, named].map((mob) => t.health(mob)), "before", before);
     const lost = [...row, ...spared, named].map((mob, i) => before[i] - t.health(mob));
     t.equal(lost.slice(0, 4).map((n) => (n > 6 ? "hit" : n)).join(), "hit,hit,hit,0", "three of them are hit");
     t.equal(lost.slice(4).join(), "0,0,0,0", "nobody else is hit");
@@ -1002,27 +1007,3 @@ test("ground slam in water and on a ladder", async (t) => {
     t.equal(await slamAt(2), "1,10", "on a ladder");
     t.equal(await slamAt(6), "0,0", "but not far up on it");
 });
-
-for (let i = 0; i < 90; i++) test(i % 3 ? `TRY throw ${i}` : `TRY leave ${i}`, async (t) => {
-    const player = t.player(0, 0, 0);
-    if (i % 3 === 0) { await t.wait(20 + i % 11); return; }
-    await t.wait(10);
-    await give(t, player, { damage: 10, name: "Mjolnir" });
-    const isThere = (z) => { try { return t.block(0, 0, z) !== undefined; } catch { return false; } }, row = [], gone = [];
-    for (const z of [6, 10, 13, 16]) row.push(await dummy(t, "minecraft:zombie", 0, 0, z, 20));
-    await t.wait(5);
-    await look(t, player, middle(row[0]));
-    const start = system.currentTick, { x, y } = player.getRotation(), seen = [];
-    player.useItemInSlot(0);
-    let back = -1;
-    for (let tick = 1; tick < 45 && back < 0; tick++) {
-        await t.wait(1);
-        if (tick === 1) player.stopUsingItem();
-        const [hammer] = flying(t);
-        if (hammer) { const at = t.relative(hammer.location); seen.push(`${at.y.toFixed(1)}/${at.z.toFixed(1)}`); }
-        for (const z of [3, 7, 9, 20, 35, -9, -35]) if (!isThere(z)) gone.push(`${tick}:${z}`);
-        if (tick > 3 && inSlot(player)) back = system.currentTick - start;
-    }
-    const hits = row.filter((mob) => mob.isValid && t.health(mob) < 20).length;
-    t.log(hits === 3 ? "as always" : "LESS", hits, "back", back, "look", x.toFixed(1), y.toFixed(1), "gone", gone, hits === 3 ? "" : seen);
-}, { ticks: 300 });
