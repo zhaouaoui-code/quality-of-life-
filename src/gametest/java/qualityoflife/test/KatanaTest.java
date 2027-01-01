@@ -639,7 +639,7 @@ public class KatanaTest {
 	@GameTest(maxTicks = 60)
 	public void secondHit(GameTestHelper helper) {
 		ground(helper);
-		Fighter samurai = twoKatanas(helper);
+		Fighter samurai = fighter(helper, 1.5, 1.5, katana(), enchanted(helper, katana(), Enchantments.KNOCKBACK, 2));
 		Fighter knight = fighter(helper, 1.5, 5.5, katana(), ItemStack.EMPTY);
 		Mob first = cow(helper);
 		Mob second = target(helper, EntityTypes.COW, 3.5, 5.5);

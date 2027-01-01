@@ -490,7 +490,7 @@ public class KatanaPlaythroughTest extends Playthrough {
 		String clip = "katana-hits-twice";
 		roll(clip, 5);
 
-		for (int i = 0; i < 3; i++) {
+		for (int i = 0; i < 2; i++) {
 			server(level -> level.getEntitiesOfClass(Mob.class, player().getBoundingBox().inflate(8.0)).forEach(mob -> mob.teleportTo(0.5, FLOOR, 3.2)));
 			roll(clip, 6);
 			context.getInput().pressKey(options -> options.keyAttack);
@@ -498,7 +498,7 @@ public class KatanaPlaythroughTest extends Playthrough {
 		}
 
 		roll(clip, 10);
-		check(onServer(level -> level.getEntitiesOfClass(Mob.class, player().getBoundingBox().inflate(8.0)).stream().noneMatch(Entity::isAlive)), "The husk is still there after six hits");
+		check(onServer(level -> level.getEntitiesOfClass(Mob.class, player().getBoundingBox().inflate(8.0)).stream().noneMatch(Entity::isAlive)), "The husk is still there after four hits");
 	}
 
 	/** As fast as the indicator allows. Every click has to land twice, also on the way from a real client to the server. */
@@ -542,7 +542,7 @@ public class KatanaPlaythroughTest extends Playthrough {
 
 		for (String clip : List.of("katana-hits-twice-from-the-side", "katana-hits-twice-from-the-front")) {
 			if (clip.endsWith("front")) {
-				watch(at(2.9, 1.9, 4.2), at(0.5, 1.0, 1.3));
+				watch(at(4.0, 1.7, 2.6), at(0.5, 1.0, 1.9));
 			}
 
 			server(level -> {
@@ -638,9 +638,10 @@ public class KatanaPlaythroughTest extends Playthrough {
 	/** Somebody else, who turns to whoever is nearest. */
 	private void watchFight() {
 		clear();
-		zoom(50);
-		watch(at(-4.6, 1.9, -2.4), at(0.5, 0.9, -2.2));
+		zoom(45);
+		watch(at(-5.6, 1.9, -2.4), at(0.5, 0.9, -2.0));
 		ServerPlayer samurai = onServer(level -> samurai(level, at(0.5, 0.0, -4.0), 0.0F));
+		server(level -> samurai.doTick());
 		context.waitTicks(10);
 		server(level -> attack(level, samurai));
 		this.frames = 0;
