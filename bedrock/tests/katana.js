@@ -296,7 +296,8 @@ test("each katana has its own enchantments", async (t) => {
     for (const level of [1, 2, 3, 3, 3, 3, 3, 3]) for (const hand of ["main", "off"]) {
         spider.victim.removeEffect("slowness");
         const katanas = hand === "main" ? [{ bane_of_arthropods: level }, {}] : [{}, { bane_of_arthropods: level }];
-        t.log("spider round", level, hand, two.player.getComponent("minecraft:health").currentValue);
+        // The spider bites
+        full(two.player);
         const losses = await hit(spider, ...katanas, hand === "main" ? 1 : 5), slow = spider.victim.getEffect("slowness");
         // Nothing holds it now, and it can jump away
         if (losses[hand === "main" ? 0 : 3]) slowed[hand].push([level, slow?.amplifier, slow?.duration]);
@@ -615,18 +616,24 @@ test("players, with armor, yellow hearts and a totem", async (t) => {
     victim.removeEffect("absorption");
     await t.wait(2);
 
-    victim.getComponent("minecraft:equippable").setEquipment(EquipmentSlot.Offhand, new ItemStack("minecraft:totem_of_undying"));
-    face(t, two);
-    healthOf(victim).setCurrentValue(10);
-    await t.wait(13);
-    face(t, two);
-    healthOf(victim).setCurrentValue(10);
-    const before = healthOf(victim).currentValue;
-    await click(t, two, 6);
-    t.log("a totem", { before, after: healthOf(victim).currentValue, totem: other(victim)?.typeId, effects: victim.getEffects().map((e) => e.typeId) });
-    t.equal(other(victim), undefined, "the totem is used up");
-    t.ok(healthOf(victim).currentValue > 0, "the player lives");
-    for (const { typeId } of victim.getEffects()) victim.removeEffect(typeId);
+    // The totem leaves 1, and one comes back soon
+    for (const [red, enchantments, clothed] of [[10, {}], [8, {}], [10, { sharpness: 5 }], [5, { sharpness: 5 }, true]]) {
+        armor(clothed && {});
+        arm(t, player, KATANA, made(KATANA, enchantments));
+        t.wear(victim, "Offhand", `${M}totem_of_undying`);
+        full(victim);
+        face(t, two);
+        await t.wait(13);
+        face(t, two);
+        healthOf(victim).setCurrentValue(red);
+        await click(t, two, 6);
+        t.log("a totem", { red, enchantments, after: healthOf(victim).currentValue, totem: other(victim)?.typeId, effects: victim.getEffects().map((e) => e.typeId) });
+        t.equal(other(victim), undefined, "the totem is used up");
+        t.ok(t.health(victim) >= 1 && t.health(victim) <= 3, `the player lives: ${t.health(victim)}`);
+        for (const { typeId } of victim.getEffects()) victim.removeEffect(typeId);
+    }
+    armor();
+    arm(t, player, KATANA, KATANA);
 
     const died = [];
     const hook = world.afterEvents.entityDie.subscribe(({ deadEntity, damageSource }) => { if (deadEntity.id === victim.id) died.push(damageSource.cause, damageSource.damagingEntity?.name); });
@@ -636,7 +643,7 @@ test("players, with armor, yellow hearts and a totem", async (t) => {
     healthOf(victim).setCurrentValue(10);
     await click(t, two, 6);
     same(t, died, [entityAttack, player.name], "who killed the other player");
-}, { ticks: 900 });
+}, { ticks: 1000 });
 
 const IRON = { Head: "iron_helmet", Chest: "iron_chestplate", Legs: "iron_leggings", Feet: "iron_boots" };
 /** Puts all armor on somebody, or takes it off. */
@@ -804,6 +811,15 @@ test("what the second hit does to other things that somebody wears", async (t) =
     t.ok((await fresh(t, two))[3] > 0, "the second hit");
     await t.wait(3);
     t.equal(`${armorOf(victim)[1]?.typeId} ${t.carried(victim, `${Q}spore_chestplate_broken`)}`, "undefined 1", "a spore chestplate breaks into its pieces");
+    // The armor of a wolf takes the first hit, and the game tells nothing about that
+    victim.teleport(t.at(8.5, 0, 8.5));
+    const wolf = { ...two, victim: still(t, `${M}wolf`, 0, 2) };
+    wolf.victim.getComponent("minecraft:tameable").tame(victim);
+    await t.wait(4);
+    wolf.victim.runCommand("replaceitem entity @s slot.armor.body 0 wolf_armor");
+    const worn = wearOf(other(two.player));
+    same(t, await fresh(t, wolf), {}, "a wolf with armor");
+    t.equal(wearOf(other(two.player)), worn, "no second hit on it");
 }, { ticks: 400 });
 
 test("somebody who was hurt a moment before the click", async (t) => {

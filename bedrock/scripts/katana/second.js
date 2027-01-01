@@ -25,6 +25,8 @@ const REACH = 3, MORE_REACH = 1.5;
 /** What a katana does to somebody without armor, together with the hand that holds it. */
 const DAMAGE = 7;
 const CRITICAL = 1.5;
+/** As good as dead. */
+const LEAST = 0.5;
 /** How long fire aspect burns, in seconds, and how likely thorns sting, for each level. */
 const BURNS = 4, STINGS = 0.15;
 
@@ -39,8 +41,8 @@ const lately = new Map();
 /** Whom a player has hit last, and when. @type {Map<string, {id: string, tick: number}>} */
 const last = new Map();
 world.afterEvents.playerLeave.subscribe(({ playerId }) => last.delete(playerId));
-/** The second hit that the game is asked about right now. damage: what the game shall do, or 0 if it shall only tell whether that is allowed. */
-const NOTHING = { id: "", damage: 0, allowed: false };
+/** Whom the second hit would hurt that the game is asked about right now, and whether it may. */
+const NOTHING = { id: "", allowed: false };
 let asked = NOTHING;
 
 /** @param {Player} player */
@@ -139,7 +141,7 @@ function land(player, target, hit, lost, did) {
     const protection = protectionOf(target);
     let enough = Math.max(hit.strength, protection) + strength;
     // First as strong as it is, because that is what a shield has to bear. Armor can be so good that it takes a lot to be stronger than what somebody else did in between
-    const landed = strike(player, target, 0, [strength, enough, ...(protection > did + 0.01 ? [enough * 100] : [])]);
+    const landed = mayHit(player, target, [strength, enough, ...(protection > did + 0.01 ? [enough * 100] : [])]);
     playSound(player.dimension, landed ? "game.player.attack.strong" : "game.player.attack.nodamage", player.location);
     if (!landed) return;
     let damage = throughSameArmor(hit.strength, Math.min(did, hit.strength), strength);
@@ -156,20 +158,19 @@ function land(player, target, hit, lost, did) {
         health.setCurrentValue(left);
         wearArmor(target, strength);
         sting(target, player);
-    } else strike(player, target, enough, [enough, enough * 100]);
+    } else kill(player, target, health, [enough, enough * 100]);
     if (target.isValid && isAlive(target)) afterHit(katana, target);
     wearOut(player, 1, EquipmentSlot.Offhand);
 }
 
 /**
- * Hurts somebody who was hurt a moment ago, or only finds out whether that is allowed.
+ * Asks the game whether somebody who was hurt a moment ago may be hit again. Nothing happens to them yet.
  * @param {Player} player @param {Entity} target
- * @param {number} damage what the game shall take away, or 0 if it shall only tell. It has to be more than the last hits did
- * @param {number[]} strengths how strong the game shall take it for, one after the other until it is stronger than the last hits
+ * @param {number[]} strengths how strong the hit is said to be, one after the other until it is stronger than the last ones
  */
-function strike(player, target, damage, strengths) {
+function mayHit(player, target, strengths) {
     for (const strength of strengths) {
-        asked = { id: target.id, damage, allowed: false };
+        asked = { id: target.id, allowed: false };
         const hurt = harm(target, strength, { cause: EntityDamageCause.entityAttack, damagingEntity: player });
         const { allowed } = asked;
         asked = NOTHING;
@@ -178,6 +179,18 @@ function strike(player, target, damage, strengths) {
         if (!hurt) return false;
     }
     return false;
+}
+
+/** Lets the game kill somebody, because it knows about totems, what they drop and who did it. @param {Player} player @param {Entity} target @param {Health} health @param {number[]} strengths like above */
+function kill(player, target, health, strengths) {
+    const before = health.currentValue;
+    // Whatever gets through is enough then, and a totem leaves more
+    health.setCurrentValue(LEAST);
+    for (const strength of strengths) {
+        harm(target, strength, { cause: EntityDamageCause.entityAttack, damagingEntity: player });
+        if (!isAlive(target) || health.currentValue > LEAST) return;
+    }
+    health.setCurrentValue(before);
 }
 
 /** How much of a hit the yellow hearts of somebody leave for the red ones. Only the game can tell, by using them up. @param {Entity} target @param {Health} health @param {number} damage */
@@ -196,8 +209,7 @@ function throughYellowHearts(target, health, damage) {
 system.run(() => world.beforeEvents.entityHurt.subscribe((event) => {
     if (event.hurtEntity.id !== asked.id) return;
     asked.allowed = true;
-    if (asked.damage) event.damage = asked.damage;
-    else event.cancel = true;
+    event.cancel = true;
 }));
 
 /** What the armor of a player goes through, like with any other hit. Nothing happens to an elytra. @param {Entity} target @param {number} strength */
