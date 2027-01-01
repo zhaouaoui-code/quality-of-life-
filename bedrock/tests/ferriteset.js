@@ -303,13 +303,13 @@ function compare(t, game, ours) {
     for (const [what, names] of Object.entries(wrong)) t.log("DIFFERENT", what, names.slice(0, 40).join(" "));
     return Object.values(wrong).flat().join(" ");
 }
-// Left out: what falls, runs or burns, what only commands give, and what can't be put down in one piece
-const LEFT_OUT = /air$|water$|lava$|portal|fire$|command_block|structure|jigsaw|light_block|^minecraft:(sand|red_sand|gravel|.*concrete_powder|anvil|chipped_anvil|damaged_anvil|deprecated_anvil|dragon_egg|moving_block|.*piston_arm_collision|element.*|client_request.*|reserved.*|info_update.*|unknown|invisible.*|allow|deny|border_block|camera|underwater_torch)$/;
-const everything = () => BlockTypes.getAll().map(({ id }) => id).filter((id) => id.startsWith(M) && !LEFT_OUT.test(id));
+// Left out: what falls, runs or burns, what only commands give, what turns into something else, and what can't be put down in one piece
+const LEFT_OUT = /_seed$|barista_post$|burning_thermite$|gremlin_glow$|air$|water$|lava$|portal|fire$|command_block|structure|jigsaw|light_block|^minecraft:(sand|red_sand|gravel|.*concrete_powder|anvil|chipped_anvil|damaged_anvil|deprecated_anvil|dragon_egg|moving_block|.*piston_arm_collision|element.*|client_request.*|reserved.*|info_update.*|unknown|invisible.*|allow|deny|border_block|camera|underwater_torch)$/;
+const everything = (of) => BlockTypes.getAll().map(({ id }) => id).filter((id) => id.startsWith(of) && !LEFT_OUT.test(id));
 
-for (const [where, side] of [["beside", [[1, 0, 0], [0, 0, 1]]], ["above", [[0, 1, 0]]]]) {
-    test(`walls with every block of the game ${where} them`, async (t) => {
-        const game = {}, ours = {}, names = everything().flatMap((id) => [[id, WALL], [id, OURS]]);
+for (const [whose, of, atLeast] of [["the game", M, 1100], ["this add-on", Q, 50]]) for (const [where, side] of [["beside", [[1, 0, 0], [0, 0, 1]]], ["above", [[0, 1, 0]]]]) {
+    test(`walls with every block of ${whose} ${where} them`, async (t) => {
+        const game = {}, ours = {}, names = everything(of).flatMap((id) => [[id, WALL], [id, OURS]]);
         for (const x of [-39, 1]) t.fill(x, -1, -39, x + 38, -1, 39, "minecraft:stone");
         t.log(names.length / 2, "blocks");
         while (names.length) {
@@ -324,7 +324,7 @@ for (const [where, side] of [["beside", [[1, 0, 0], [0, 0, 1]]], ["above", [[0, 
             for (const [name, x, z] of now) for (const [dx, dy, dz] of /** @type {number[][]} */ (side)) try { t.set(x + dx, dy, z + dz, name); } catch { /* it can't stand there */ }
             await t.wait(5);
             const [dx, dy, dz] = /** @type {number[][]} */ (side)[0];
-            for (const [name, x, z, wall] of now) if (t.block(x + dx, dy, z + dz).typeId === name) (wall === WALL ? game : ours)[name.slice(10)] = looks(t, x, 0, z);
+            for (const [name, x, z, wall] of now) if (t.block(x + dx, dy, z + dz).typeId === name) (wall === WALL ? game : ours)[name.split(":")[1]] = looks(t, x, 0, z);
             for (const x of [-39, 1]) t.fill(x, 0, -39, x + 38, 2, 39, "minecraft:air");
             sweep(t);
             await t.wait(1);
@@ -332,7 +332,7 @@ for (const [where, side] of [["beside", [[1, 0, 0], [0, 0, 1]]], ["above", [[0, 
         // Some only stay beside one of the two, as flowers that are in the air
         // Corals are a little to the side, farther in some places than in others
         for (const name of Object.keys(game)) if (!(name in ours) || name.endsWith("_coral")) delete game[name];
-        t.ok(Object.keys(game).length > 1100, "too few blocks stay there");
+        t.ok(Object.keys(game).length > atLeast, "too few blocks stay there");
         t.equal(compare(t, game, ours), "", "blocks that our wall sees in another way");
     }, { ticks: 1200 });
 }
@@ -666,6 +666,46 @@ test("the button is one of stone", async (t) => {
     }
     t.equal(JSON.stringify(pressed), JSON.stringify({ [stone]: false, [BUTTON]: false }), "pressed by an arrow");
 }, { ticks: 600 });
+
+test("whoever holds a pan presses the button, and doesn't put the pan down", async (t) => {
+    const PAN = `${Q}pan`, found = {};
+    for (const [i, type] of [`${M}polished_blackstone_button`, `${M}stone_button`, `${Q}coffee_button`, BUTTON].entries()) {
+        const x = i * 5 - 8, player = t.player(x, 0, 0);
+        t.set(x, 1, 3, `${Q}polished_ferrite`);
+        t.set(x, 1, 2, type, type.startsWith(Q) ? { "minecraft:block_face": "north" } : { facing_direction: 2 });
+        const isIn = () => t.block(x, 1, 2).permutation.getState(type.startsWith(Q) ? `${Q}pressed` : "button_pressed_bit");
+        for (const isSneaking of [false, true]) {
+            player.isSneaking = isSneaking;
+            await t.wait(6);
+            await put(t, player, new ItemStack(PAN, 3), [x, 1, 2], Direction.North, "south");
+            found[type] = [...found[type] ?? [], `${isIn() ? "pressed" : "not pressed"}, ${t.block(x, 1, 1).typeId === PAN ? "a pan in front of it" : "no pan"}, ${t.carried(player, PAN)} left`];
+            t.set(x, 1, 1, "minecraft:air");
+            await t.until(() => !isIn(), 60, `${type} comes out again`);
+        }
+    }
+    t.log("a click, and one while sneaking", found);
+    const [theirs, ...others] = Object.values(found).map((line) => line.join("; "));
+    t.equal(theirs.split(";")[0], "pressed, no pan, 3 left", "the button of the game");
+    others.forEach((line, i) => t.equal(line, theirs, Object.keys(found)[i + 1]));
+}, { ticks: 900 });
+
+test("one sees an earthquake on all of them", async (t) => {
+    const floor = ["tuff", "tuff_slab", ...CUBES, ...SHAPES.filter((name) => !name.endsWith("wall")), "coffee_planks", "coffee_slab", "coffee_stairs", "coffee_log"].map((name) => (name.startsWith("tuff") ? M : Q) + name);
+    const typeAt = (x, z) => floor[(x + 20 + (z + 20) * 5) % floor.length];
+    for (let x = -12; x <= 12; x++) for (let z = -12; z <= 12; z++) t.set(x, 0, z, typeAt(x, z));
+    t.player(0, 1, 7);
+    await t.wait(20);
+    t.spawn(`${Q}graze`, 0, 1, 0);
+    await t.until(() => t.entities(`${Q}earthquake`).length, 200, "the ground moves");
+    const seen = new Set(), quakes = t.entities(`${Q}earthquake`), { x: left, z: front } = t.relative(quakes[0].location);
+    const places = [];
+    for (let x = -5; x <= 5; x++) for (let z = -5; z <= 5; z++) if (Math.hypot(Math.max(Math.abs(x) - 0.5, 0), Math.max(Math.abs(z) - 0.5, 0)) <= 5.5) places.push([x, z]);
+    for (const quake of quakes) places.forEach(([x, z], i) => Math.floor(quake.getProperty(`${Q}ground${Math.floor(i / 5)}`) / 22 ** (i % 5)) % 22 && seen.add(`${x},${z}`));
+    // Farther away from where it landed nothing moves
+    const still = places.filter(([x, z]) => Math.hypot(x - quakes[0].getProperty(`${Q}x`), z - quakes[0].getProperty(`${Q}z`)) < 5 && !seen.has(`${x},${z}`)).map(([x, z]) => typeAt(Math.floor(left) + x, Math.floor(front) + z));
+    t.log(seen.size, "blocks move in", quakes.length, "looks");
+    t.equal([...new Set(still)].sort().join(" "), "", "blocks that don't move");
+});
 
 test("the same things press the plate as one of the game", async (t) => {
     const places = [0, 8], result = {}, wrong = [];
