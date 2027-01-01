@@ -23,12 +23,12 @@ final class CaveSites {
 	/** At least this many chunks are between the middles of two caves. */
 	static final int DISTANCE = 10;
 	/** In smaller groves, in chunks, the cave would mostly lie below something else. */
-	static final int MIN_GROVE = 4;
+	static final int MIN_GROVE = 2;
 	/** The largest grove whose shape is looked at. In larger ones there can be a cave in each square with sides of so many chunks. */
 	static final int MAX_GROVE = 3000;
 	private static final int VAST_CELL = 24;
 	/** How many of the groves have one, as far as there is a good place for it. */
-	private static final double SHARE = 0.62;
+	private static final double SHARE = 0.75;
 	/** How many places are looked at closely. */
 	private static final int MAX_LOOKS = 6;
 	/** In the middle of large groves one place is as good as another, this many chunks away from the edge. */

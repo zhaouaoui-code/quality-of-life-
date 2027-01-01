@@ -39,8 +39,8 @@ public class FerriteCavePlaythroughTest extends Playthrough {
 		}
 
 		this.context = context;
-		play("cherry", () -> {
-			step("caves of cherry", this::findCaves);
+		play("42", () -> {
+			step("caves of 42", this::findCaves);
 			step("pictures from above", this::photographAbove);
 			step("pictures from inside", this::photographInside);
 			step("blocks", this::measure);
@@ -129,7 +129,7 @@ public class FerriteCavePlaythroughTest extends Playthrough {
 			goTo(Level.OVERWORLD, cave.room().getX() + 0.5, cave.room().getY(), cave.room().getZ() + 0.5);
 			server(level -> {
 				Caves.load(level, cave.cave().inflatedBy(20));
-				Caves.light(level, cave, 11);
+				Caves.light(level, cave, 7);
 			});
 			context.waitTicks(20);
 			number++;

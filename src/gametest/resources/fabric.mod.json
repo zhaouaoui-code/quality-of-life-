@@ -18,6 +18,8 @@
 			"qualityoflife.test.CoffeeWoodGapTest",
 			"qualityoflife.test.DynamiteTest",
 			"qualityoflife.test.ElementalTest",
+			"qualityoflife.test.FerriteCaveTest",
+			"qualityoflife.test.FerriteTest",
 			"qualityoflife.test.FireTntTest",
 			"qualityoflife.test.FrenchPressTest",
 			"qualityoflife.test.GasTest",
@@ -48,6 +50,7 @@
 			"qualityoflife.test.ShurikenPouchTest",
 			"qualityoflife.test.ShurikenUnderfootTest",
 			"qualityoflife.test.SporeChestplateTest",
+			"qualityoflife.test.ThermiteTest",
 			"qualityoflife.test.ThorsHammerTest",
 			"qualityoflife.test.OldVillagerBucketTest"
 		],

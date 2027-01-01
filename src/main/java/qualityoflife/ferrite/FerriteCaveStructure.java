@@ -3,6 +3,7 @@ package qualityoflife.ferrite;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
+import java.util.function.Predicate;
 
 import com.google.common.collect.MapMaker;
 import com.mojang.serialization.MapCodec;
@@ -16,6 +17,7 @@ import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.NoiseColumn;
 import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeResolver;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkGenerator;
@@ -188,29 +190,29 @@ public class FerriteCaveStructure extends Structure implements Findable {
 			return true;
 		}
 
-		/** Whether a building, such as a village, may be above it. It is enough that the game asks for one there. */
+		/** Whether there may be a building above it, such as a village. It is enough that the game asks for one in the right biome. */
 		private boolean hasNeighbor(ChunkPos chunk) {
 			return context.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET).listElements().anyMatch(set -> set.value().placement() instanceof RandomSpreadStructurePlacement other
-					&& (isVillage(set) || set.value().structures().stream().anyMatch(entry -> isAboveCherries(entry.structure().value())))
-					&& isNear(other, chunk, isVillage(set) ? VILLAGE_DISTANCE : OTHER_DISTANCE));
+					&& isNear(other, chunk, isVillage(set) ? VILLAGE_DISTANCE : OTHER_DISTANCE, start -> isAbove(set.value(), start)));
 		}
 
-		private boolean isAboveCherries(Structure other) {
-			return other.step() == GenerationStep.Decoration.SURFACE_STRUCTURES && other.biomes().stream().anyMatch(biomes()::contains);
+		private boolean isAbove(StructureSet set, ChunkPos start) {
+			Holder<Biome> biome = biomes.getNoiseBiome(QuartPos.fromBlock(start.getMiddleBlockX()), QuartPos.fromBlock(biomeHeight), QuartPos.fromBlock(start.getMiddleBlockZ()));
+			return set.structures().stream().map(entry -> entry.structure().value()).anyMatch(other -> other.step() == GenerationStep.Decoration.SURFACE_STRUCTURES && other.biomes().contains(biome));
 		}
 
 		private static boolean isVillage(Holder<StructureSet> set) {
 			return set.is(BuiltinStructureSets.VILLAGES) || set.is(BuiltinStructureSets.PILLAGER_OUTPOSTS);
 		}
 
-		private boolean isNear(RandomSpreadStructurePlacement other, ChunkPos chunk, int distance) {
+		private boolean isNear(RandomSpreadStructurePlacement other, ChunkPos chunk, int distance, Predicate<ChunkPos> isThere) {
 			int spacing = other.spacing();
 
 			for (int x = Math.floorDiv(chunk.x() - distance, spacing); x <= Math.floorDiv(chunk.x() + distance, spacing); x++) {
 				for (int z = Math.floorDiv(chunk.z() - distance, spacing); z <= Math.floorDiv(chunk.z() + distance, spacing); z++) {
 					ChunkPos start = other.getPotentialStructureChunk(context.seed(), x * spacing, z * spacing);
 
-					if (start.getChessboardDistance(chunk) <= distance && other.applyAdditionalChunkRestrictions(start.x(), start.z(), context.seed())) {
+					if (start.getChessboardDistance(chunk) <= distance && other.applyAdditionalChunkRestrictions(start.x(), start.z(), context.seed()) && isThere.test(start)) {
 						return true;
 					}
 				}
