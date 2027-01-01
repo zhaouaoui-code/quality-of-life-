@@ -4,8 +4,8 @@ import { beside, UP } from "./parts.js";
 /** @typedef {import("./parts.js").Block} Block */
 /** @typedef {import("./parts.js").Way} Way */
 
-/** The middle and the four corners of a side. */
-const SPOTS = [[0.5, 0.5], [0.06, 0.06], [0.06, 0.94], [0.94, 0.06], [0.94, 0.94]];
+/** About the middle and the four corners of a side. */
+const SPOTS = [[0.45, 0.55], [0.06, 0.06], [0.06, 0.94], [0.94, 0.06], [0.94, 0.94]];
 /** They are a little lower than a whole block, but hold things like one. */
 const HOLDS = new Set(["minecraft:soul_sand", "minecraft:mud", "minecraft:hopper"]);
 /** Whole blocks that redstone dust runs up beside. */

@@ -37,10 +37,14 @@ function findAxis(block, now) {
     return balance === 0 ? now : balance > 0 ? "x" : "z";
 }
 
-/** Whether redstone at one of the two sides for it has power. @param {Block} block @param {Axis} axis */
-const hasPowerBeside = (block, axis) => AROUND.some((way) => way.axis !== axis && (beside(block, way)?.getRedstonePower() ?? 0) > 0);
-/** Whether power comes in at one of these sides. Dust can also run past without giving any. @param {Block} block @param {Axis} axis */
-const hasSignal = (block, axis) => (block.getRedstonePower() ?? 0) > 0 && hasPowerBeside(block, axis);
+const DUST = "minecraft:redstone_wire";
+/** The blocks at the two sides for redstone that have power. @param {Block} block @param {Axis} axis */
+const findPower = (block, axis) => AROUND.filter((way) => way.axis !== axis).map((way) => beside(block, way)).filter((other) => (other?.getRedstonePower() ?? 0) > 0);
+/** Whether power comes in at one of these sides. In this edition dust that runs past doesn't bend to it and gives the block no power, but it counts too. @param {Block} block @param {Axis} axis */
+function hasSignal(block, axis) {
+    const power = findPower(block, axis);
+    return power.some((other) => other?.typeId === DUST) || (power.length > 0 && (block.getRedstonePower() ?? 0) > 0);
+}
 
 /** @param {Block} block */
 const axisOf = (block) => /** @type {Axis} */ (stateOf(block, AXIS));
@@ -68,6 +72,17 @@ function checkSignal(block) {
     sparks(block.dimension, middle, 4, 0.15);
 }
 
+/** Turns it, if its new neighbors want that. @param {Block} block @param {import("@minecraft/server").NeighborChange[]} changes */
+function turn(block, changes) {
+    noteChange();
+    const axis = findAxis(block, axisOf(block));
+    if (axis === axisOf(block)) return;
+    // Only redstone that was just placed there can bring a new signal. Everything else may uncover one that has been there for a while.
+    const isNew = changes.every(({ blockPermutation }) => isRedstone(blockPermutation.type.id));
+    change(block, { [AXIS]: axis, [POWERED]: stateOf(block, POWERED) === true || (!isNew && findPower(block, axis).length > 0) });
+    checkSignal(block);
+}
+
 /** @type {import("@minecraft/server").BlockCustomComponent} */
 export const resistor = {
     /** Without anything beside it, lightning will run in the direction in which the player looks. */
@@ -78,20 +93,15 @@ export const resistor = {
     },
     /** A signal that is already there is no new one. */
     onPlace({ block }) {
-        if (block.typeId === RESISTOR) change(block, { [POWERED]: hasPowerBeside(block, axisOf(block)) });
+        if (block.typeId === RESISTOR) change(block, { [POWERED]: findPower(block, axisOf(block)).length > 0 });
     },
     onBreak: noteChange,
     onNeighborChanged(event) {
-        const { block } = event;
-        // Only the kinds of the blocks count
-        if (block.typeId !== RESISTOR || event.getChanges().every(({ previousPermutation: before, blockPermutation: after }) => before.type.id === after.type.id)) return;
-        noteChange();
-        const axis = findAxis(block, axisOf(block));
-        if (axis === axisOf(block)) return;
-        // Only redstone that was just placed there can bring a new signal. Everything else may uncover one that has been there for a while.
-        const isNew = event.getChanges().every(({ blockPermutation }) => isRedstone(blockPermutation.type.id));
-        change(block, { [AXIS]: axis, [POWERED]: stateOf(block, POWERED) === true || (!isNew && hasPowerBeside(block, axis)) });
-        checkSignal(block);
+        const { block } = event, changes = event.getChanges();
+        if (block.typeId !== RESISTOR) return;
+        // Only the kinds of the blocks turn it
+        if (changes.some(({ previousPermutation: before, blockPermutation: after }) => before.type.id !== after.type.id)) turn(block, changes);
+        if (changes.some(({ previousPermutation: before, blockPermutation: after }) => before.type.id === DUST || after.type.id === DUST)) checkSignal(block);
     },
     onRedstoneUpdate({ block }) {
         if (block.typeId === RESISTOR) checkSignal(block);

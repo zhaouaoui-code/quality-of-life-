@@ -169,21 +169,17 @@ def build_resistor(pack):
     def looks(redstone):
         return materials(pack, {**textures, "redstone": redstone}, "opaque", glowing=("lamp",))
 
-    def leads(*sides):
-        """It gives no power. This only lets redstone dust bend to the sides where the signal comes in."""
-        return {"power": 0, "connected_faces": list(sides)}
-
     pack.block("resistor", {
         "geometry": "geometry.quality_of_life.resistor", "material_instances": looks(textures["redstone"]),
         "collision_box": [{"min": [2, 0, 4], "max": [14, 5, 12]}], "selection_box": {"origin": [-8, 0, -8], "size": [16, 6, 16]},
         "destructible_by_mining": {"base_time_to_destroy": 0.5}, "destructible_by_explosion": {"explosion_resistance": 0.5},
         "light_dampening": 0, "map_color": "#D87F33",
-        "neighbor_change": {"neighbor_directions": ["north", "south", "east", "west"]}, "redstone_consumer": {"min_power": 0}, "redstone_producer": leads("north", "south"),
+        "neighbor_change": {"neighbor_directions": ["north", "south", "east", "west"]}, "redstone_consumer": {"min_power": 0},
         full("resistor"): {},
     }, states={"axis": ["x", "z"], "open": [False, True], "powered": [False, True]}, permutations=[
         (state("open"), {"geometry": "geometry.quality_of_life.resistor_open", "light_emission": 4}),
         (state("powered"), {"material_instances": looks(powered["redstone"])}),
-        (f"{state('axis')} == 'z'", {"transformation": {"rotation": [0, 90, 0]}, "redstone_producer": leads("west", "east")}),
+        (f"{state('axis')} == 'z'", {"transformation": {"rotation": [0, 90, 0]}}),
     ], category="items", sound="copper")
     pack.item("resistor", {"block_placer": {"block": full("resistor"), "replace_block_item": True}}, category="items", name=pack.java_name("block", "resistor"))
 

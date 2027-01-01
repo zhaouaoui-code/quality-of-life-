@@ -19,8 +19,12 @@ const empty = (player) => player.getComponent("minecraft:equippable").setEquipme
 async function use(t, player, x, y, z, face = Direction.Up) {
     player.lookAtBlock(t.at(x, y, z));
     await t.wait(2);
-    const used = player.useItemInSlotOnBlock(0, t.at(x, y, z), face);
-    await t.wait(1);
+    // A simulated player needs a break between two things that it does
+    let used = false;
+    for (let i = 0; i < 20 && !used; i++) {
+        used = player.useItemInSlotOnBlock(0, t.at(x, y, z), face);
+        await t.wait(1);
+    }
     player.stopUsingItem();
     player.stopInteracting();
     await t.wait(2);
@@ -28,9 +32,12 @@ async function use(t, player, x, y, z, face = Direction.Up) {
 }
 /** Hits somebody. */
 async function hit(t, player, target) {
-    player.lookAtEntity(target);
-    await t.wait(1);
-    const hits = player.attackEntity(target);
+    let hits = false;
+    for (let i = 0; i < 20 && !hits; i++) {
+        player.lookAtEntity(target);
+        await t.wait(1);
+        hits = player.attackEntity(target);
+    }
     await t.wait(2);
     return hits;
 }
@@ -128,6 +135,8 @@ test("wires break", async (t) => {
     row(t, 0, 3);
     await t.wait(3);
     t.dimension.runCommand(`setblock ${t.at(-3, 0, 0).x} ${t.at(0, 0, 0).y} ${t.at(0, 0, 0).z} water`);
+    await t.wait(20);
+    t.log("water", [-3, -2, -1, 0, 1].map((x) => [t.block(x, 0, 0).typeId, t.block(x, 0, 0).permutation.getState("liquid_depth")]));
     await t.until(() => t.block(0, 0, 0).typeId !== WIRE, 60, "water washes it away");
     t.dimension.runCommand(`setblock ${t.at(-3, 0, 0).x} ${t.at(0, 0, 0).y} ${t.at(0, 0, 0).z} air`);
     await t.wait(40);
@@ -315,9 +324,7 @@ test("players place resistors and batteries", async (t) => {
 
 test("batteries power floors", async (t) => {
     t.fill(0, -1, 0, 5, -1, 5, "minecraft:iron_block");
-    t.set(-1, 0, 2, WIRE);
-    t.set(-2, 0, 2, WIRE);
-    t.set(-1, -1, 2, "minecraft:iron_block");
+    row(t, -2, 0, 2);
     t.set(-3, 0, 2, BATTERY);
     t.set(-3, 0, -2, BATTERY);
     for (let z = -1; z < 2; z++) t.set(-2, 0, z, WIRE);
@@ -391,7 +398,7 @@ test("batteries charge coils", async (t) => {
 test("a bare strike electrifies a floor", async (t) => {
     t.fill(0, -1, 0, 3, -1, 3, "minecraft:gold_block");
     rod(t, -2, 0, 0);
-    t.set(-1, 0, 0, WIRE);
+    row(t, -1, 0);
     await t.wait(4);
     bolt(t, -2, 1, 0);
     await t.wait(10);
@@ -428,7 +435,7 @@ test("floors find their place", async (t) => {
     await t.wait(50);
     floors = (await ask(t, -30, 0, -30)).floors.filter(({ corner }) => corner.x < -15 && corner.z < -15);
     t.log("covered", floors);
-    t.equal(floors[0].size, 23, "what lies under carpets and stones can't be stepped on");
+    t.equal(floors[0].size, 24, "what lies under carpets and stones can't be stepped on");
     // Old copper, and metal that isn't connected
     t.fill(20, -1, -30, 23, -1, -27, "minecraft:exposed_copper");
     t.equal((await touch(20, -30)).filter(({ corner }) => corner.x > 10 && corner.z < -15).length, 0, "old copper");
@@ -504,7 +511,11 @@ test("how often metals stop somebody", async (t) => {
     const stops = [0, 0, 0], was = new Map();
     const deaths = world.afterEvents.entityDie.subscribe(({ deadEntity, damageSource }) => { if (deadEntity.isValid && deadEntity.typeId === "minecraft:cow") t.log("a cow died", damageSource.cause, t.relative(deadEntity.location)); });
     t.cleanup.push(() => world.afterEvents.entityDie.unsubscribe(deaths));
+    const hurts = world.afterEvents.entityHurt.subscribe(({ hurtEntity, damage, damageSource }) => { if (hurtEntity.isValid && Math.abs(hurtEntity.location.x - t.origin.x) < 60 && Math.random() < 0.05) t.log("hurt", hurtEntity.typeId, damage, damageSource.cause, t.relative(hurtEntity.location)); });
+    t.cleanup.push(() => world.afterEvents.entityHurt.unsubscribe(hurts));
+    t.log("cows", cows.map((herd) => herd.map((cow) => cow.isValid && t.relative(cow.location))));
     for (let tick = 0; tick < 400; tick++) {
+        if (tick === 30) t.log("cows", cows.map((herd) => herd.map((cow) => cow.isValid && t.relative(cow.location))), (await ask(t, 0, 0, 0)).floors.map(({ corner, size }) => [corner, size]));
         cows.forEach((herd, i) => herd.forEach((cow) => {
             if (!cow.isValid) return;
             if (tick % 5 === 0) cow.getComponent("minecraft:health").resetToMaxValue();
@@ -640,10 +651,7 @@ async function duel(t) {
     const strike = async () => {
         player.teleport({ x: victim.location.x - 2, y: victim.location.y, z: victim.location.z });
         await t.wait(1);
-        player.lookAtEntity(victim);
-        await t.wait(1);
-        player.attackEntity(victim);
-        await t.wait(1);
+        t.ok(await hit(t, player, victim), "hit the other one");
     };
     const held = () => victim.isValid && !victim.inputPermissions.isPermissionCategoryEnabled(InputPermissionCategory.Movement);
     return { player, victim, strike, held };

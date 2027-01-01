@@ -102,13 +102,13 @@ export function light(block, ticks) {
     setState(block, LIT, true);
 }
 
-/** @param {Block} block */
-function goOut(block) {
+/** Lets a wire go out, unless it has to glow for longer. @param {Block} block @param {boolean} hasTimer whether it will be looked at again anyway */
+function goOut(block, hasTimer) {
     if (block.typeId !== WIRE) return;
     const key = placeKey(block.dimension, block.location);
     const left = (glowing.get(key) ?? 0) - system.currentTick;
     if (left > 0) {
-        if (!block.hasScheduledNamedTick(DARK)) block.scheduleNamedTick(DARK, left);
+        if (!hasTimer) block.scheduleNamedTick(DARK, left);
         return;
     }
     glowing.delete(key);
@@ -142,13 +142,13 @@ export const wire = {
         updateSteps(event.block);
     },
     onNamedTick({ block }) {
-        goOut(block);
+        goOut(block, false);
     },
 };
 
 /** In case nobody else puts a wire out after the world was loaded again. @type {import("@minecraft/server").BlockCustomComponent} */
 export const glow = {
     onTick({ block }) {
-        goOut(block);
+        goOut(block, block.hasScheduledNamedTick(DARK));
     },
 };
