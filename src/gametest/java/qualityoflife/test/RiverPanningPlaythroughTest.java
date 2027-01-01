@@ -467,7 +467,8 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 	private static int view(ServerLevel level, Land land, BlockPos from, Direction ahead) {
 		double eyes = from.getY() + 2.62;
 		double water = 0.0;
-		double sight = 0.0;
+		// A place without any trees is better than none.
+		double sight = land.isFar() ? 0.01 : 0.0;
 
 		for (int angle = -35; angle <= 35; angle += 5) {
 			Vec3 way = Vec3.directionFromRotation(0.0F, ahead.toYRot() + angle);
@@ -481,7 +482,12 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 					return 0;
 				}
 
-				if (steepness > horizon && steepness < 0.8) {
+				// Nobody sees what is behind a cliff.
+				if (steepness >= 0.8) {
+					break;
+				}
+
+				if (steepness > horizon) {
 					if (level.getFluidState(top).is(FluidTags.WATER)) {
 						water += steepness - horizon;
 					} else if (land.sight.test(level, top)) {
