@@ -43,7 +43,7 @@ record RiverWater(BlockPos pos, Vec3 surface) {
 		return (land == Deposit.DESERT || land == Deposit.MESA) && pos.getY() == level.getSeaLevel() - 1 && isJoinedToRiver(level, pos);
 	}
 
-	/** Whether someone could swim from here to a river. Wells and pools are joined to nothing. */
+	/** Whether someone could swim from here to a river, and not through the sea. Wells and pools are joined to nothing. */
 	private static boolean isJoinedToRiver(Level level, BlockPos pos) {
 		BlockPos river = nearestRiver(level, pos);
 
@@ -57,9 +57,14 @@ record RiverWater(BlockPos pos, Vec3 surface) {
 
 		while (!next.isEmpty() && seen.size() < SEARCHED) {
 			BlockPos here = next.remove();
+			Holder<Biome> biome = Deposit.biomeAt(level, here);
 
-			if (Deposit.biomeAt(level, here).is(BiomeTags.IS_RIVER)) {
+			if (biome.is(BiomeTags.IS_RIVER)) {
 				return true;
+			}
+
+			if (biome.is(BiomeTags.IS_OCEAN)) {
+				continue;
 			}
 
 			for (Direction side : Direction.Plane.HORIZONTAL) {
@@ -74,20 +79,15 @@ record RiverWater(BlockPos pos, Vec3 surface) {
 		return false;
 	}
 
-	/** Roughly where the nearest river is, or null if there is none or the sea is nearer. */
+	/** Roughly where the nearest river is, or null if there is none. */
 	private static @Nullable BlockPos nearestRiver(Level level, BlockPos pos) {
-		boolean isAtSea = false;
-
-		for (int distance = EDGE_STEP; distance <= EDGE && !isAtSea; distance += EDGE_STEP) {
+		for (int distance = EDGE_STEP; distance <= EDGE; distance += EDGE_STEP) {
 			for (int i = 0; i < Deposit.DIRECTIONS; i++) {
 				BlockPos near = Deposit.around(pos, distance, i);
-				Holder<Biome> biome = Deposit.biomeAt(level, near);
 
-				if (biome.is(BiomeTags.IS_RIVER)) {
+				if (Deposit.biomeAt(level, near).is(BiomeTags.IS_RIVER)) {
 					return near;
 				}
-
-				isAtSea |= biome.is(BiomeTags.IS_OCEAN);
 			}
 		}
 

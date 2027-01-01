@@ -398,6 +398,10 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 		while (!next.isEmpty()) {
 			BlockPos here = next.remove();
 
+			if (biomeAt(level, here).is(BiomeTags.IS_OCEAN)) {
+				continue;
+			}
+
 			for (Direction side : Direction.Plane.HORIZONTAL) {
 				BlockPos near = here.relative(side);
 
@@ -481,6 +485,10 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 
 			if (biomeAt(level, here).is(BiomeTags.IS_RIVER)) {
 				return Math.max(seen.size(), 1);
+			}
+
+			if (biomeAt(level, here).is(BiomeTags.IS_OCEAN)) {
+				continue;
 			}
 
 			for (Direction side : Direction.Plane.HORIZONTAL) {

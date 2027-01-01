@@ -674,9 +674,9 @@ public class PanningTest {
 			atEdge(helper, land, Map.of(far.multiply(3), Biomes.RIVER), far.multiply(3), () -> assertPlaces(helper, "in " + land.identifier() + " with a river far away"));
 		}
 
-		// The sea counts where it is nearer.
-		atEdge(helper, Biomes.DESERT, Map.of(far, Biomes.RIVER, near, Biomes.OCEAN), far, () -> assertPlaces(helper, "near the sea"));
-		atEdge(helper, Biomes.DESERT, Map.of(near, Biomes.RIVER, far, Biomes.OCEAN), near, () -> helper.assertTrue(deposit(helper) == Deposit.DESERT, "The sea is far away, and there is " + deposit(helper)));
+		// Where the sea is between them, and where a river flows into it.
+		atEdge(helper, Biomes.DESERT, Map.of(far, Biomes.RIVER, far.north(12), Biomes.OCEAN), far, () -> assertPlaces(helper, "behind the sea"));
+		atEdge(helper, Biomes.DESERT, Map.of(far, Biomes.RIVER, near, Biomes.OCEAN), far, () -> helper.assertTrue(deposit(helper) == Deposit.DESERT, "Beside the sea there is " + deposit(helper)));
 
 		// Poured water above a river, and a cave below it.
 		for (int height : List.of(-1, 1)) {
