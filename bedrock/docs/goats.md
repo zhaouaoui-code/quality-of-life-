@@ -33,7 +33,7 @@ The other things in this add-on that spare your pets, such as the hammer and wav
 
 ## Different from Java
 
-- Monsters that it rams turn against the goat. It gets out of their way until it can ram again.
+- Monsters that it rams turn against the goat. It gets out of their way until it can ram again. Angry zombified piglins are faster than it, and can kill it.
 - Enemies fly about half as far, so that the goat can go after them.
 - A tame goat and a wild one have no kids, and the kid of two tame goats with different owners belongs to one of them. In Java such kids are wild.
 - Anybody can heal it with berries, as with the wolves of Bedrock.

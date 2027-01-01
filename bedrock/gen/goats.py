@@ -166,9 +166,6 @@ def add_groups(groups, components):
         "minecraft:behavior.avoid_mob_type": {"priority": 2, "entity_types": [
             {"filters": {"all_of": FIGHTERS}, "max_dist": 5, "max_flee": 8, "walk_speed_multiplier": 1.3, "sprint_speed_multiplier": 1.3}]},
     }
-    for name, distance, speed in (("b", 5, 1.6), ("c", 8, 1.6)):
-        groups[full(f"trial_{name}")] = {"minecraft:behavior.avoid_mob_type": {"priority": 2, "entity_types": [
-            {"filters": {"all_of": FIGHTERS}, "max_dist": distance, "max_flee": 8, "walk_speed_multiplier": speed, "sprint_speed_multiplier": speed}]}}
     groups[full("goat_stays")] = {
         "minecraft:movement": {"value": 0},
         # A blow doesn't push it away either
@@ -204,9 +201,6 @@ def add_events(events):
     events[full("goat_follows")] = {"sequence": change(["goat_follows", "goat_rams"], all_states, "follows")}
     events[full("goat_stays")] = {"sequence": [{"filters": does("runs"), "trigger": full("goat_stops_running")}, *change(["goat_stays"], all_states, "stays")]}
     # Only after these there is something to read
-    for name in "bc":
-        events[full(f"trial_{name}")] = {"add": {"component_groups": [full(f"trial_{name}")]}}
-        events[full(f"trial_{name}_off")] = {"remove": {"component_groups": [full(f"trial_{name}")]}}
     events[full("goat_told_to_follow")] = {"trigger": full("goat_follows")}
     events[full("goat_told_to_stay")] = {"trigger": full("goat_stays")}
     events[full("goat_lowers_head")] = {"sequence": change(["goat_runs"], [], "runs")}
