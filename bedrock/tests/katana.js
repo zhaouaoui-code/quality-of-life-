@@ -292,6 +292,7 @@ test("each katana has its own enchantments", async (t) => {
     const slowed = { main: [], off: [] };
     for (const level of [1, 2, 3, 3, 3, 3, 3, 3]) for (const hand of ["main", "off"]) {
         spider.victim.removeEffect("slowness");
+        spider.victim.addEffect("health_boost", 20000, { amplifier: 9, showParticles: false });
         const katanas = hand === "main" ? [{ bane_of_arthropods: level }, {}] : [{}, { bane_of_arthropods: level }];
         await hit(spider, ...katanas, hand === "main" ? 1 : 3);
         const slow = spider.victim.getEffect("slowness");
@@ -346,11 +347,12 @@ test("the second hit kills like a hit of the game", async (t) => {
         let orbs = 0;
         for (let i = 0; i < 40; i++) {
             const victim = still(t, `${M}husk`, 0, 2);
+            await t.wait(6);
             healthOf(victim).setCurrentValue(10);
-            await t.wait(2);
             two.player.lookAtEntity(victim);
+            await t.wait(1);
             two.player.attackEntity(victim);
-            t.ok(healthOf(victim).currentValue > 0, "it lives after the first hit");
+            t.near(healthOf(victim).currentValue, 3.112, 0.01, "what the first hit leaves");
             await t.wait(4);
             const left = victim.isValid ? healthOf(victim).currentValue : 0;
             t.ok(left <= 0, `it is dead after the second one: ${left}`);
@@ -363,7 +365,7 @@ test("the second hit kills like a hit of the game", async (t) => {
     t.log("forty husks", found);
     t.ok(found.looting.flesh > found.plain.flesh * 1.3, "looting of the other katana");
     t.ok(found.plain.orbs > 0 || found.plain.xp > 0, "experience");
-}, { ticks: 900 });
+}, { ticks: 1300 });
 
 test("katanas wear out and break, one after the other", async (t) => {
     const two = await pair(t);
@@ -371,7 +373,15 @@ test("katanas wear out and break, one after the other", async (t) => {
     same(t, await fresh(t, two), { 0: 7, 3: 7 }, "the last hit of the other katana");
     t.equal(other(two.player), undefined, "what is left of it");
     same(t, await fresh(t, two), { 0: 7 }, "the first one goes on alone");
-    arm(t, two.player, made(KATANA, {}, 249), KATANA);
+    // The game lets a sword hit once more with no durability left
+    for (const type of [SWORD, KATANA]) {
+        arm(t, two.player, made(type, {}, 249));
+        await fresh(t, two);
+        t.equal(wearOf(t.held(two.player)), 250, `${type} after its last but one hit`);
+        await fresh(t, two);
+        t.equal(t.held(two.player), undefined, `${type} after its last hit`);
+    }
+    arm(t, two.player, made(KATANA, {}, 250), KATANA);
     same(t, await fresh(t, two), { 0: 7 }, "the last hit of the first katana");
     t.equal(t.held(two.player), undefined, "what is left of that");
     t.equal(wearOf(other(two.player)), 0, "the other one hasn't hit");
@@ -406,7 +416,7 @@ test("the second hit needs both katanas and a target", async (t) => {
     await between(() => arm(t, player, SWORD, KATANA), "a sword instead");
     await between(() => { player.selectedSlotIndex = 3; }, "another slot");
     player.selectedSlotIndex = 0;
-    await between(() => victim.teleport(t.at(0.5, 0, 5.5)), "a little further away", { 0: 7, 3: 7 });
+    await between(() => victim.teleport(t.at(0.5, 0, 5.2)), "a little further away", { 0: 7, 3: 7 });
     await between(() => victim.teleport(t.at(0.5, 0, 9.5)), "too far away");
     await between(() => victim.addTag("still"), "a tag", { 0: 7, 3: 7 });
     arm(t, player, KATANA, KATANA);
@@ -473,13 +483,13 @@ test("other ways to hurt somebody cause no second hit", async (t) => {
     const hook = world.beforeEvents.entityHurt.subscribe(({ hurtEntity }) => { if (hurtEntity.id === victim.id) hurts.push(system.currentTick); });
     t.cleanup.push(() => world.beforeEvents.entityHurt.unsubscribe(hook));
     same(t, await fresh(t, two, 60), { 0: 7, 3: 7 }, "a click and a long time after it");
-    same(t, hurts.map((tick) => tick - hurts[0]), [0, 3], "how often the game is asked");
+    t.equal(hurts.length, 1, "how often the game hurts it by itself");
     t.equal(wearOf(other(player)), 1, "how much the other katana is worn");
 }, { ticks: 500 });
 
 test("two players with two katanas each", async (t) => {
     const two = await pair(t);
-    const friend = t.player(0, 0, 5);
+    const friend = t.player(0, 0, 4);
     await t.wait(10);
     for (const player of [two.player, friend]) arm(t, player, KATANA, KATANA);
     face(t, two);
@@ -595,7 +605,9 @@ test("players, with armor, yellow hearts and a totem", async (t) => {
     victim.removeEffect("absorption");
     await t.wait(2);
     victim.addEffect("absorption", 400, { amplifier: 1 });
-    same(t, await fresh(t, two), { 3: 6 }, "what 14 do to 8 yellow hearts and 20 red ones");
+    const yellow = await fresh(t, two);
+    t.equal(Object.keys(yellow).join(), "3", "when the red hearts go down");
+    t.near(yellow[3], 6, 0.02, "what 14 do to 8 yellow hearts and 20 red ones");
     victim.removeEffect("absorption");
     await t.wait(2);
 

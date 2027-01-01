@@ -33,7 +33,7 @@ const hits = new Map();
 const last = new Map();
 world.afterEvents.playerLeave.subscribe(({ playerId }) => last.delete(playerId));
 /** The second hit that the game is asked about right now. damage: what the game shall do by itself, or 0 if it shall only tell whether that is allowed. */
-const NOTHING = { id: "", damage: 0, seen: false, allowed: false };
+const NOTHING = { id: "", damage: 0, allowed: false };
 let asked = NOTHING;
 
 /** @param {Player} player */
@@ -138,17 +138,16 @@ function ask(player, target, first, second, damage, did) {
     for (let factor = 1; factor < 100; factor *= 4) {
         asked = { ...NOTHING, id: target.id, damage: damage && Math.max(damage, did * factor + 0.01) };
         harm(target, first * factor + second, { cause: EntityDamageCause.entityAttack, damagingEntity: player });
-        const { seen, allowed } = asked;
+        const { allowed } = asked;
         asked = NOTHING;
-        if (seen) return allowed;
+        if (allowed) return true;
     }
     return false;
 }
-// After everybody else who has something to say about it
+// After everybody else who can say no. Nobody is asked any more as soon as one of them does
 system.run(() => world.beforeEvents.entityHurt.subscribe((event) => {
     if (event.hurtEntity.id !== asked.id) return;
-    asked.seen = true;
-    asked.allowed = !event.cancel;
+    asked.allowed = true;
     if (asked.damage) event.damage = asked.damage;
     else event.cancel = true;
 }));
@@ -169,5 +168,5 @@ function sting(target, player) {
 function afterHit(katana, target) {
     const burns = levelOf(katana, "fire_aspect") * BURNS, bane = levelOf(katana, "bane_of_arthropods");
     if ((target.getComponent("minecraft:onfire")?.onFireTicksRemaining ?? 0) < burns * 20) target.setOnFire(burns);
-    if (bane && isOf(target, "arthropod")) target.addEffect("slowness", 20 + Math.floor(Math.random() * 10 * bane), { amplifier: 3 });
+    if (bane && isOf(target, "arthropod")) target.addEffect("slowness", 20 + Math.floor(Math.random() * 10 * bane));
 }
