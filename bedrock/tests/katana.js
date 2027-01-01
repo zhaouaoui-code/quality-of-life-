@@ -11,6 +11,7 @@ function made(type, enchantments = {}) {
     for (const [name, level] of Object.entries(enchantments)) stack.getComponent("minecraft:enchantable").addEnchantment({ type: new EnchantmentType(name), level });
     return stack;
 }
+const wearOf = (stack) => { try { return stack?.getComponent("minecraft:durability")?.damage; } catch { return undefined; } };
 const round = (n) => Math.round(n * 1000) / 1000;
 
 /** Writes down every blow on somebody. */
@@ -36,51 +37,41 @@ function still(t, type, x, y, z) {
 test("research: what gets through", async (t) => {
     const player = t.player(0, 0, 0);
     await t.wait(10);
-    const camel = still(t, "minecraft:camel", 0, 0, 3);
+    let camel = still(t, "minecraft:camel", 0, 0, 3);
     await t.wait(20);
     const near = () => { camel.teleport(t.at(0.5, 0, 3)); player.lookAtEntity(camel); };
     t.hold(player, new ItemStack(SWORD));
-    const plain = (damage) => () => camel.applyDamage(damage, { cause: entityAttack, damagingEntity: player });
-    const ways = {
-        nothing: undefined,
-        seven: plain(7), fourteen: plain(14), hundred: plain(21),
-        override: () => camel.applyDamage(3, { cause: EntityDamageCause.override, damagingEntity: player }),
-        magic: () => camel.applyDamage(3, { cause: EntityDamageCause.magic, damagingEntity: player }),
-        projectile: () => camel.applyDamage(7, { cause: EntityDamageCause.projectile, damagingEntity: player }),
-    };
-    for (const [name, way] of Object.entries(ways)) {
-        for (let i = 0; i < 2; i++) {
-            full(camel); near();
-            await t.wait(25);
-            near();
-            await t.wait(1);
-            const list = blows(t, camel), first = t.health(camel);
-            const hit = player.attackEntity(camel), a = t.health(camel);
-            await t.wait(3);
-            let did = "";
-            const b0 = t.health(camel), speed = camel.getVelocity();
-            if (way) did = `${way()} ${round(t.health(camel) - b0)}`;
-            const later = camel.getVelocity();
-            await t.wait(6 + i);
-            near();
-            await t.wait(1);
-            const c0 = t.health(camel);
-            const again = player.attackEntity(camel);
-            t.log(name, { hit, first: round(a - first), did, again, after: i + 10, third: round(t.health(camel) - c0), pushed: [round(later.x - speed.x), round(later.y - speed.y), round(later.z - speed.z)] }, list.join(" "));
-            await t.wait(3);
-            t.log(name, list.join(" "));
-        }
+    for (const cause of Object.values(EntityDamageCause)) for (const damage of [3, 14]) {
+        if (!camel.isValid) camel = still(t, "minecraft:camel", 0, 0, 3);
+        full(camel); near(); camel.extinguishFire();
+        await t.wait(22);
+        near();
+        await t.wait(1);
+        const list = blows(t, camel);
+        player.attackEntity(camel);
+        await t.wait(3);
+        const b0 = t.health(camel);
+        let did;
+        try { did = camel.applyDamage(damage, { cause, damagingEntity: player }); } catch (error) { t.log(cause, "can't"); break; }
+        const second = round(t.health(camel) - b0);
+        await t.wait(6);
+        near();
+        await t.wait(1);
+        const c0 = t.health(camel);
+        player.attackEntity(camel);
+        t.log("CAUSE", cause, damage, { did, second, third: round(t.health(camel) - c0) }, list.join(" "));
+        await t.wait(1);
     }
-}, { ticks: 2000 });
+}, { ticks: 4000 });
 
-test("research: changing the damage in the event", async (t) => {
+test("research: when the next one lands", async (t) => {
     const player = t.player(0, 0, 0);
     await t.wait(10);
     const camel = still(t, "minecraft:camel", 0, 0, 3);
     await t.wait(20);
     const near = () => { camel.teleport(t.at(0.5, 0, 3)); player.lookAtEntity(camel); };
     t.hold(player, new ItemStack(SWORD));
-    for (const gap of [9, 10, 11]) {
+    for (const gap of [11, 12, 13, 14]) {
         full(camel); near();
         await t.wait(25);
         near();
@@ -88,44 +79,64 @@ test("research: changing the damage in the event", async (t) => {
         const list = blows(t, camel);
         player.attackEntity(camel);
         await t.wait(3);
-        const change = world.beforeEvents.entityHurt.subscribe((event) => { if (event.hurtEntity.id === camel.id) event.damage = 7; });
-        const before = t.health(camel), did = camel.applyDamage(100, { cause: entityAttack, damagingEntity: player });
-        world.beforeEvents.entityHurt.unsubscribe(change);
-        const second = round(t.health(camel) - before);
-        await t.wait(gap - 3);
+        camel.applyDamage(14, { cause: entityAttack, damagingEntity: player });
+        await t.wait(gap - 4);
         near();
-        const again = player.attackEntity(camel), third = t.health(camel);
-        t.log("changed", { gap, did, second, again, third: round(third - before - second) });
+        await t.wait(1);
+        player.attackEntity(camel);
+        await t.wait(2);
+        t.log("NEXT", gap, list.join(" "));
+    }
+    // Asks the game what it would do, and takes the health away by itself
+    for (const [name, x, change] of [["cancel", 100, (event) => { event.cancel = true; }], ["set 7", 14, (event) => { event.damage = 7; }], ["set 14", 100, (event) => { event.damage = 14; }], ["set 20", 100, (event) => { event.damage = 20; }], ["halve", 14, (event) => { event.damage /= 2; }]]) {
+        full(camel); near();
+        await t.wait(25);
+        near();
+        await t.wait(1);
+        const list = blows(t, camel);
+        player.attackEntity(camel);
         await t.wait(3);
-        t.log("changed", list.join(" "));
+        const listener = world.beforeEvents.entityHurt.subscribe((event) => { if (event.hurtEntity.id === camel.id) change(event); });
+        const b0 = t.health(camel), did = camel.applyDamage(x, { cause: entityAttack, damagingEntity: player });
+        world.beforeEvents.entityHurt.unsubscribe(listener);
+        const second = round(t.health(camel) - b0);
+        if (name === "cancel") camel.getComponent("minecraft:health").setCurrentValue(b0 - 7);
+        await t.wait(6);
+        near();
+        await t.wait(1);
+        player.attackEntity(camel);
+        await t.wait(2);
+        t.log("ASK", name, { did, second, left: t.health(camel), of: camel.getComponent("minecraft:health").effectiveMax }, list.join(" "));
     }
 }, { ticks: 1000 });
 
-test("research: through armor", async (t) => {
+test("research: players with armor and yellow hearts", async (t) => {
     const player = t.player(0, 0, 0);
     const other = t.player(0, 0, 3);
     await t.wait(20);
-    for (const [slot, item] of Object.entries({ Head: "helmet", Chest: "chestplate", Legs: "leggings", Feet: "boots" })) t.wear(other, slot, `minecraft:iron_${item}`);
     t.hold(player, new ItemStack(SWORD));
-    for (const second of [7, 14]) {
-        full(other);
+    const health = () => `${round(t.health(other))}`;
+    for (const how of ["bare", "absorption", "absorption and health", "armor", "armor and sharpness", "armor and thorns"]) {
+        full(other); full(player);
+        other.removeEffect("absorption");
+        t.hold(player, made(SWORD, how.includes("sharpness") ? { sharpness: 5 } : {}));
+        if (how.startsWith("absorption")) other.addEffect("absorption", 2000, { amplifier: 1 });
+        if (how.startsWith("armor")) for (const [slot, item] of Object.entries({ Head: "helmet", Chest: "chestplate", Legs: "leggings", Feet: "boots" })) t.wear(other, slot, made(`minecraft:iron_${item}`, how.includes("thorns") ? { thorns: 3 } : {}));
         other.teleport(t.at(0.5, 0, 3)); player.lookAtEntity(other);
         await t.wait(25);
-        const list = blows(t, other), a = t.health(other);
+        const list = blows(t, other), a = health();
         player.attackEntity(other);
-        const b = t.health(other);
+        const b = health();
         await t.wait(3);
-        const did = other.applyDamage(second, { cause: entityAttack, damagingEntity: player }), c = t.health(other);
-        t.log("armor", { first: round(a - b), did, second, then: round(b - c) });
-        await t.wait(2);
-        t.log("armor", list.join(" "));
-        await t.wait(5);
-        other.teleport(t.at(0.5, 0, 3)); player.lookAtEntity(other);
-        const again = player.attackEntity(other);
-        t.log("armor", { again, third: round(c - t.health(other)) });
-        await t.wait(2);
+        if (how === "absorption and health") other.getComponent("minecraft:health").setCurrentValue(t.health(other) - 7);
+        else other.applyDamage(how.includes("sharpness") ? 26.5 : 14, { cause: entityAttack, damagingEntity: player });
+        const c = health();
+        await t.wait(3);
+        other.removeEffect("absorption");
+        const armor = other.getComponent("minecraft:equippable").getEquipment(EquipmentSlot.Chest)?.getComponent("minecraft:durability")?.damage;
+        t.log("PLAYER", how, { a, b, c, attacker: t.health(player), armor }, list.join(" "));
     }
-}, { ticks: 400 });
+}, { ticks: 600 });
 
 test("research: what a sword does", async (t) => {
     const player = t.player(0, 0, 0);
@@ -146,7 +157,7 @@ test("research: what a sword does", async (t) => {
         const lost = round(before - t.health(victim));
         const fire = victim.getComponent("minecraft:onfire")?.onFireTicksRemaining;
         await t.wait(2);
-        t.log(name, { hit, lost, fire, wear: t.held(player)?.getComponent("minecraft:durability")?.damage, slow: [victim.getEffect("slowness")?.amplifier, victim.getEffect("slowness")?.duration], v: round(victim.location.z - t.at(0, 0, 2.5).z) }, list.join(" "));
+        t.log(name, { hit, lost, fire, wear: wearOf(t.held(player)), slow: [victim.getEffect("slowness")?.amplifier, victim.getEffect("slowness")?.duration], v: round(victim.location.z - t.at(0, 0, 2.5).z) }, list.join(" "));
         victim.extinguishFire();
         victim.teleport(t.at(30, 0, 0));
     };
@@ -186,7 +197,7 @@ test("research: what a sword does to blocks", async (t) => {
             player.stopBreakingBlock();
             await t.wait(3);
             const lying = t.entities("minecraft:item", 8).map((e) => e.getComponent("minecraft:item").itemStack).map((s) => `${s.amount} ${s.typeId}`);
-            took[item] = [ticks, t.held(player)?.getComponent("minecraft:durability")?.damage, lying.join()];
+            took[item] = [ticks, wearOf(t.held(player)), lying.join()];
             for (const e of t.entities("minecraft:item", 8)) e.remove();
             player.getComponent("minecraft:inventory").container.clearAll();
         }
@@ -215,7 +226,7 @@ test("research: looting and who holds it", async (t) => {
         t.hold(player, main);
         await t.wait(3);
         let n = 0;
-        for (let i = 0; i < 50; i++) {
+        for (let i = 0; i < 200; i++) {
             const pig = t.spawn("minecraft:husk", 20, 0, 0);
             const equipment = player.getComponent("minecraft:equippable");
             if (swap) equipment.setEquipment(EquipmentSlot.Mainhand, off);
@@ -227,35 +238,7 @@ test("research: looting and who holds it", async (t) => {
         counts[name] = n;
         for (const e of t.entities("minecraft:item")) e.remove();
     }
-    t.log("rotten flesh of 50 husks", counts);
-}, { ticks: 600 });
-
-test("research: armor stands, boats, villagers and the like", async (t) => {
-    const player = t.player(0, 0, 0);
-    await t.wait(10);
-    t.hold(player, new ItemStack(KATANA));
-    for (const type of ["armor_stand", "boat", "minecart", "villager_v2", "wolf", "ender_crystal", "shulker_bullet", "painting", "ender_dragon", "iron_golem", "tnt"]) {
-        let thing;
-        try { thing = t.spawn(`minecraft:${type}`, 0, 0, 2); } catch (error) { t.log(type, String(error)); continue; }
-        await t.wait(8);
-        if (!thing.isValid) { t.log(type, "gone"); continue; }
-        try { player.lookAtEntity(thing); } catch (error) { t.log(type, String(error)); }
-        await t.wait(1);
-        if (!thing.isValid) { t.log(type, "gone"); continue; }
-        const list = blows(t, thing), health = () => (thing.isValid ? thing.getComponent("minecraft:health")?.currentValue : "gone");
-        const before = health(), families = thing.getComponent("minecraft:type_family")?.getTypeFamilies();
-        let hit;
-        try { hit = player.attackEntity(thing); } catch (error) { hit = String(error); }
-        const after = health();
-        await t.wait(3);
-        let did = "";
-        try { if (thing.isValid) did = `${thing.applyDamage(14, { cause: entityAttack, damagingEntity: player })}`; } catch (error) { did = String(error); }
-        const then = health();
-        await t.wait(3);
-        t.log(type, { before, hit, after, did, then, families }, list.join(" "));
-        if (thing.isValid) thing.remove();
-        for (const e of t.entities("minecraft:item", 10)) e.remove();
-    }
+    t.log("rotten flesh of 200 husks", counts);
 }, { ticks: 600 });
 
 test("research: the off hand and enchantments", async (t) => {

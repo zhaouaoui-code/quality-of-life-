@@ -30,10 +30,12 @@ def smelted(pack, name, source, result):
 def katana(pack):
     """Like an iron sword."""
     pack.item("katana", {
-        "max_stack_size": 1, "hand_equipped": True, "allow_off_hand": True, "damage": 6, "durability": {"max_durability": 250},
+        "max_stack_size": 1, "hand_equipped": True, "allow_off_hand": True, "damage": 6, "durability": {"max_durability": 250, "damage_chance": {"min": 0, "max": 100}},
         "enchantable": {"slot": "sword", "value": 14},
-        "repairable": {"repair_items": [{"items": [INGOT], "repair_amount": "q.max_durability * 0.25"}]},
+        "repairable": {"repair_items": [
+            {"items": [full("katana")], "repair_amount": "context.other->q.remaining_durability + 0.12 * context.other->q.max_durability"},
+            {"items": [INGOT], "repair_amount": "q.max_durability * 0.25"}]},
         "can_destroy_in_creative": False,
-        "tags": {"tags": ["minecraft:is_sword"]},
+        "tags": {"tags": ["minecraft:is_sword", "minecraft:is_tool", "minecraft:iron_tier"]},
     }, category="equipment", group="minecraft:itemGroup.name.sword")
     pack.shaped("katana", ["I", "I", "S"], {"I": INGOT, "S": "stick"}, "katana")
