@@ -1,13 +1,11 @@
 // world: normal
-// Whether coffee bushes grow in savannas and jungles, and whether there is gold in deserts and mesas. Needs a world with land.
+// Whether there is gold in deserts and mesas. Needs a world with land.
 import { BlockPermutation, BlockVolume, Direction, GameMode, ItemStack, system, world } from "@minecraft/server";
 import { spawnSimulatedPlayer } from "@minecraft/server-gametest";
 import { test } from "./harness.js";
 
 const Q = "quality_of_life:";
-const PAN = `${Q}pan`, BUSH = `${Q}coffee_bush`;
-const WITH = ["savanna", "savanna_plateau", "savanna_mutated", "savanna_plateau_mutated", "jungle", "jungle_edge", "bamboo_jungle", "jungle_hills", "jungle_mutated"];
-const WITHOUT = ["plains", "forest", "desert", "taiga"];
+const PAN = `${Q}pan`;
 /** How many chunks are looked at each way from the middle. */
 const AROUND = 4;
 
@@ -41,47 +39,6 @@ async function findBiome(biome) {
     }
     return best;
 }
-
-test("bushes grow in savannas and jungles", async (t) => {
-    const all = { savanna: { chunks: 0, groups: 0 }, jungle: { chunks: 0, groups: 0 } };
-    for (const biome of [...WITH, ...WITHOUT]) {
-        const place = await findBiome(biome);
-        if (!place) {
-            t.log("there is no", biome);
-            continue;
-        }
-        const middle = { x: Math.floor(place.x / 16) * 16 + 8, z: Math.floor(place.z / 16) * 16 + 8 };
-        await visit(middle, async (overworld) => {
-            const perChunk = [], grounds = {}, biomes = {}, heights = [];
-            let chunks = 0;
-            for (let cx = -AROUND; cx <= AROUND; cx++) {
-                for (let cz = -AROUND; cz <= AROUND; cz++) {
-                    const x = middle.x + cx * 16 - 8, z = middle.z + cz * 16 - 8;
-                    // only land where they should be, or should not
-                    if (!overworld.getBiome({ x: x + 8, y: 80, z: z + 8 }).id.endsWith(`:${biome}`)) continue;
-                    chunks++;
-                    const found = [...overworld.getBlocks(new BlockVolume({ x, y: 50, z }, { x: x + 15, y: 200, z: z + 15 }), { includeTypes: [BUSH] }, true).getBlockLocationIterator()];
-                    perChunk.push(found.length);
-                    for (const at of found) {
-                        const ground = overworld.getBlock({ x: at.x, y: at.y - 1, z: at.z }).typeId.slice(10), where = overworld.getBiome(at).id.slice(10);
-                        grounds[ground] = (grounds[ground] ?? 0) + 1;
-                        biomes[where] = (biomes[where] ?? 0) + 1;
-                        heights.push(at.y);
-                    }
-                }
-            }
-            const bushes = perChunk.reduce((sum, n) => sum + n, 0), groups = perChunk.filter((n) => n > 0).length;
-            t.log(biome, middle, `${bushes} bushes in ${chunks} chunks, ${groups} chunks have some, ${(bushes / chunks).toFixed(2)} in each`, perChunk.join(" "), grounds, biomes, `from ${Math.min(...heights)} to ${Math.max(...heights)}`);
-            if (WITHOUT.includes(biome)) t.ok(Object.keys(biomes).every((where) => /savanna|jungle/.test(where)) || bushes < chunks / 8, `${bushes} bushes in ${biome}`);
-            else {
-                const kind = all[biome.startsWith("savanna") ? "savanna" : "jungle"];
-                kind.chunks += chunks;
-                kind.groups += groups;
-            }
-        });
-    }
-    for (const [kind, { chunks, groups }] of Object.entries(all)) t.ok(chunks >= 30 && groups > chunks * 0.25, `${groups} of ${chunks} chunks of ${kind} have some`);
-}, { ticks: 30000, alone: true });
 
 /** A stone floor high above the land, so that only the biome matters. */
 async function platform(t, biome, look) {

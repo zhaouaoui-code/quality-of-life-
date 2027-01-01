@@ -1,4 +1,4 @@
-"""Coffee bushes, the pan that dries their berries and finds gold, and the coffee itself."""
+"""The pan that dries coffee berries and finds gold, and the coffee itself."""
 from .armor import explained
 from .lib import block_model, full
 
@@ -8,87 +8,16 @@ STAGES = [*ROASTS, "berry"]
 PLACES = 9
 # How far the places in a pan are apart, in pixels
 APART = 3.7
-GROUND = ["grass_block", "dirt", "coarse_dirt", "podzol", "dirt_with_roots", "mycelium", "mud", "muddy_mangrove_roots", "moss_block", "pale_moss_block", "farmland"]
 GOLDEN = ["sand", "red_sand", "gravel"]
 
 
 def build(pack):
-    bush(pack)
-    bushes(pack)
     berries_and_beans(pack)
     pan(pack)
     pan_item(pack)
     for block in GOLDEN:
         dust(pack, block)
     coffee(pack)
-
-
-def minecraft(names):
-    return [f"minecraft:{name}" for name in names]
-
-
-# the bush
-
-def bush(pack):
-    bones, textures = block_model("coffee_bush")
-    pack.geometry("blocks/coffee_bush", "quality_of_life.coffee_bush", bones, (16, 16))
-    materials = {material: {"texture": pack.block_texture(source.split("/")[-1]), "render_method": "alpha_test_single_sided", "ambient_occlusion": 0.0, "face_dimming": False}
-                 for material, source in textures.items() if material != "particle"}
-    shears = [{"condition": "match_tool", "minecraft:match_tool_filter_any": ["minecraft:is_shears"]}]
-    pack.behavior("loot_tables/quality_of_life/blocks/coffee_bush.json", {"pools": [
-        {"rolls": 1, "conditions": shears, "entries": [{"type": "item", "name": full("coffee_bush")}]},
-        # The game can't ask for everything but shears
-        {"rolls": 1, "entries": [{"type": "item", "name": full("coffee_berries"), "functions": [
-            {"function": "set_count", "count": {"min": 2, "max": 3}}, {"function": "set_count", "count": 0, "conditions": shears}]}]},
-    ]})
-    pack.block("coffee_bush", {
-        "geometry": "geometry.quality_of_life.coffee_bush",
-        "material_instances": {"*": materials["bush"], **materials},
-        "collision_box": False,
-        "selection_box": {"origin": [-7, 0, -7], "size": [14, 15, 14]},
-        "destructible_by_mining": {"base_time_to_destroy": 0},
-        "destructible_by_explosion": {"explosion_resistance": 0},
-        "light_dampening": 0,
-        "map_color": "#007c00",
-        "flammable": {"catch_chance_modifier": 60, "destroy_chance_modifier": 100},
-        "movable": {"movement_type": "popped"},
-        "liquid_detection": {"detection_rules": [{"liquid_type": "water", "can_contain_liquid": False, "on_liquid_touches": "popped"}]},
-        "placement_filter": {"conditions": [{"allowed_faces": ["up"], "block_filter": minecraft(GROUND)}]},
-        "loot": "loot_tables/quality_of_life/blocks/coffee_bush.json",
-    }, sound="sweet_berry_bush", hidden=True)
-    pack.item("coffee_bush", {
-        "block_placer": {"block": full("coffee_bush"), "replace_block_item": True},
-        "compostable": {"composting_chance": 65},
-    }, category="nature", group="minecraft:itemGroup.name.grass", name=pack.java_name("block", "coffee_bush"), icon=pack.icon("coffee_bush", pack.texture("block/coffee_bush")))
-
-
-def bushes(pack):
-    """Small groups of them in savannas and jungles, with more tries than bushes because many don't find a place. They come before trees and grass, because the ground can't be found below a tree."""
-    def within(low, high):
-        return {"distribution": "uniform", "extent": [low, high]}
-
-    pack.behavior("features/coffee_bush.json", {"format_version": "1.13.0", "minecraft:single_block_feature": {
-        "description": {"identifier": full("coffee_bush")},
-        "places_block": full("coffee_bush"),
-        "enforce_placement_rules": True,
-        "enforce_survivability_rules": True,
-        "may_replace": ["minecraft:air"],
-    }})
-    pack.behavior("features/coffee_bush_group.json", {"format_version": "1.21.40", "minecraft:scatter_feature": {
-        "description": {"identifier": full("coffee_bush_group")},
-        "places_feature": full("coffee_bush"),
-        "project_input_to_floor": True,
-        "distribution": {"iterations": "math.random_integer(5, 9)", "x": within(-3, 3), "y": 0, "z": within(-3, 3)},
-    }})
-    pack.behavior("feature_rules/coffee_bushes.json", {"format_version": "1.13.0", "minecraft:feature_rules": {
-        "description": {"identifier": full("coffee_bushes"), "places_feature": full("coffee_bush_group")},
-        "conditions": {"placement_pass": "before_surface_pass", "minecraft:biome_filter": [{"any_of": [
-            {"test": "has_biome_tag", "operator": "==", "value": tag} for tag in ("savanna", "jungle")]}]},
-        "distribution": {
-            "iterations": 1, "scatter_chance": {"numerator": 1, "denominator": 2},
-            "x": within(0, 15), "y": "q.heightmap(v.worldx, v.worldz)", "z": within(0, 15),
-        },
-    }})
 
 
 def berries_and_beans(pack):

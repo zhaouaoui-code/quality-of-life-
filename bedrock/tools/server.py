@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Runs the add-on on a real Bedrock server.
 
-    python3 bedrock/tools/server.py <folder of the server> plain     starts without any experiment, like the world of a player, and looks whether coffee bushes grow there
+    python3 bedrock/tools/server.py <folder of the server> plain     starts without any experiment, like the world of a player, and looks whether coffee trees grow there
     python3 bedrock/tools/server.py <folder of the server> tests     runs the tests, which need the Beta APIs
 Fails if the server reports any error, or a test fails.
 """
@@ -150,8 +150,8 @@ class Server:
         time.sleep(1)
 
 
-def count_bushes(server, biome):
-    """How many coffee bushes grow in the middle of a biome."""
+def count_trees(server, biome):
+    """How many logs of coffee trees there are in the middle of a biome."""
     x, z = LAND[biome]
     server.say(f"tickingarea add {x - 48} 0 {z - 48} {x + 63} 0 {z + 63} {biome} true")
     time.sleep(30)
@@ -159,7 +159,7 @@ def count_bushes(server, biome):
     for cx in range(x - 48, x + 64, 16):
         for cz in range(z - 48, z + 64, 16):
             # As many blocks as the game allows at once
-            answer = server.ask(f"fill {cx} 60 {cz} {cx + 15} 187 {cz + 15} air replace quality_of_life:coffee_bush", r"(\d+) blocks filled|No blocks filled|Cannot place|rror")
+            answer = server.ask(f"fill {cx} 60 {cz} {cx + 15} 187 {cz + 15} air replace quality_of_life:coffee_log", r"(\d+) blocks filled|No blocks filled|Cannot place|rror")
             count += int(answer.group(1) or 0) if answer else 0
     server.say(f"tickingarea remove {biome}")
     return count
@@ -195,10 +195,10 @@ def main():
     else:
         # The world of the tests has experiments, so only this one tells what grows without them
         for biome in LAND:
-            count = count_bushes(server, biome)
-            print(f"{count} coffee bushes in a {biome}")
+            count = count_trees(server, biome)
+            print(f"{count} logs of coffee trees in a {biome}")
             if not count:
-                wrong.append(f"no coffee bushes in a {biome}")
+                wrong.append(f"no coffee trees in a {biome}")
     server.stop()
     for line in server.lines:
         if "[TEST]" in line:

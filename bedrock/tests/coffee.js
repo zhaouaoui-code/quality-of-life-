@@ -1,8 +1,8 @@
-import { BlockPermutation, Direction, EnchantmentType, EntityDamageCause, GameMode, ItemStack, system, world } from "@minecraft/server";
+import { Direction, GameMode, ItemStack, system, world } from "@minecraft/server";
 import { CLOSING, restartTest, test } from "./harness.js";
 
 const Q = "quality_of_life:";
-const PAN = `${Q}pan`, BUSH = `${Q}coffee_bush`, BERRIES = `${Q}coffee_berries`, LIGHT = `${Q}light_roast_beans`, MID = `${Q}mid_roast_beans`, DARK = `${Q}dark_roast_beans`;
+const PAN = `${Q}pan`, BERRIES = `${Q}coffee_berries`, LIGHT = `${Q}light_roast_beans`, MID = `${Q}mid_roast_beans`, DARK = `${Q}dark_roast_beans`;
 const SUN = 12000, DAY = 24000;
 
 const container = (player) => player.getComponent("minecraft:inventory").container;
@@ -86,103 +86,17 @@ async function craft(t, x, things, z = 0) {
     return found.map((e) => e.getComponent("minecraft:item").itemStack).map((stack) => `${stack.typeId} ${stack.amount}`).join();
 }
 
-// ---- the bush
-
-test("a bush breaks, and what it drops", async (t) => {
-    const player = t.player(0, 0, 0);
-    await t.wait(10);
-    const tools = { nothing: undefined, shears: ["minecraft:shears"], silk: ["minecraft:diamond_hoe", "silk_touch", 1], fortune: ["minecraft:diamond_hoe", "fortune", 3], sword: ["minecraft:iron_sword"] };
-    const results = {};
-    for (const [name, tool] of Object.entries(tools)) {
-        if (tool) {
-            const stack = new ItemStack(tool[0]);
-            if (tool[1]) stack.getComponent("minecraft:enchantable").addEnchantment({ type: new EnchantmentType(tool[1]), level: tool[2] });
-            t.hold(player, stack);
-        } else empty(player);
-        const found = [];
-        for (let i = 0; i < 12; i++) {
-            t.set(0, 0, 2, BUSH);
-            await t.wait(2);
-            player.lookAtBlock(t.at(0, 0, 2));
-            await t.wait(1);
-            player.breakBlock(t.at(0, 0, 2), Direction.Up);
-            await t.until(() => t.block(0, 0, 2).typeId !== BUSH, 20, `it breaks with ${name}`);
-            player.stopBreakingBlock();
-            await t.wait(3);
-            const items = t.entities("minecraft:item").filter((item) => Math.hypot(item.location.x - t.at(0.5, 0, 0).x) < 3);
-            found.push(`${t.dropped(BERRIES) + t.carried(player, BERRIES)}+${t.dropped(BUSH) + t.carried(player, BUSH)}`);
-            for (const item of items) item.remove();
-            for (let slot = 1; slot < 36; slot++) container(player).setItem(slot, undefined);
-            if (!tool) empty(player);
-        }
-        results[name] = found;
-    }
-    t.log(results);
-    const allowed = { nothing: /^[23]\+0$/, sword: /^[23]\+0$/, shears: /^0\+1$/, silk: /^0\+1$/, fortune: /^[2-6]\+0$/ };
-    for (const [name, pattern] of Object.entries(allowed)) for (const one of results[name]) t.ok(pattern.test(one), `${name}: ${one}`);
-}, { ticks: 1500 });
-
-test("a bush where it can stand, and what ends it", async (t) => {
-    const player = t.player(0, 0, -4);
-    await t.wait(10);
-    const grounds = { grass_block: true, dirt: true, podzol: true, coarse_dirt: true, farmland: true, mud: true, moss_block: true, sand: false, stone: false, oak_planks: false };
-    for (const [i, [ground, can]] of Object.entries(grounds).entries()) {
-        const x = i * 2 - 10;
-        t.set(x, -1, 0, `minecraft:${ground}`);
-        t.hold(player, BUSH, 5);
-        player.teleport(t.at(x + 0.5, 0, -2.5));
-        await use(t, player, x, -1, 0);
-        t.equal(t.block(x, 0, 0).typeId, can ? BUSH : "minecraft:air", `on ${ground}`);
-        t.equal(t.held(player).amount, can ? 4 : 5, `bushes left after ${ground}`);
-    }
-    // nothing takes its place, and it is in nobody's way
-    t.hold(player, "minecraft:stone", 5);
-    player.teleport(t.at(-9.5, 0, -2.5));
-    await use(t, player, -10, 0, 0);
-    t.equal(t.block(-10, 0, 0).typeId, BUSH, "after a click with stone");
-    player.teleport(t.at(-9.5, 0, 0.5));
-    await t.wait(5);
-    t.near(t.relative(player.location).y, 0, 0.1, "somebody stands in it");
-    t.equal(t.health(player), 20, "it does not hurt");
-    for (const item of t.entities("minecraft:item")) item.remove();
-    // water, a missing ground, an explosion
-    t.set(-8, 1, 0, "minecraft:flowing_water");
-    t.set(-4, -1, 0, "minecraft:air");
-    await t.wait(40);
-    for (const [x, what] of [[-8, "water"], [-4, "no ground"]]) {
-        t.ok(t.block(x, 0, 0).typeId !== BUSH, `it survives ${what}`);
-        const berries = t.entities("minecraft:item").filter((item) => Math.abs(item.location.x - t.at(x + 0.5, 0, 0).x) < 3);
-        t.log(what, berries.map((item) => `${item.getComponent("minecraft:item").itemStack.typeId} ${item.getComponent("minecraft:item").itemStack.amount}`));
-    }
-    t.ok(t.dropped(BERRIES) >= 4, `only ${t.dropped(BERRIES)} berries from water and missing ground`);
-    for (const item of t.entities("minecraft:item")) item.remove();
-    t.fill(-20, 0, -4, 0, 3, 4, "minecraft:air");
-    t.fill(10, -1, 10, 14, -1, 14, "minecraft:dirt");
-    t.fill(10, 0, 10, 14, 0, 14, BUSH);
-    await t.wait(2);
-    t.dimension.createExplosion(t.at(12.5, 0.5, 12.5), 3, { breaksBlocks: true });
-    await t.wait(10);
-    t.log("explosion: bushes left", t.count(10, 0, 10, 14, 0, 14, BUSH), "berries", t.dropped(BERRIES));
-    t.ok(t.count(10, 0, 10, 14, 0, 14, BUSH) < 10, "an explosion breaks them");
-}, { ticks: 1200 });
-
-test("berries, beans and bushes in a composter", async (t) => {
+test("berries and beans in a composter", async (t) => {
     const player = t.player(0, 0, 0);
     t.set(0, 0, 2, "minecraft:composter");
     await t.wait(10);
-    for (const item of [BERRIES, LIGHT, MID, DARK, BUSH]) {
+    for (const item of [BERRIES, LIGHT, MID, DARK]) {
         t.set(0, 0, 2, "minecraft:composter");
         t.hold(player, item, 64);
         for (let i = 0; i < 12 && t.block(0, 0, 2).permutation.getState("composter_fill_level") === 0; i++) await use(t, player, 0, 0, 2);
         t.ok(t.block(0, 0, 2).permutation.getState("composter_fill_level") > 0, `${item} can't be composted`);
     }
 }, { ticks: 1500 });
-
-test("fire burns a bush", async (t) => {
-    t.fill(-3, -1, -3, 3, -1, 3, "minecraft:netherrack");
-    for (let x = -2; x <= 2; x++) { t.set(x, -1, 0, "minecraft:dirt"); t.set(x, 0, 0, BUSH); t.set(x, 0, 1, "minecraft:fire"); }
-    await t.until(() => t.count(-2, 0, 0, 2, 0, 0, BUSH) < 5, 590, "a bush burns");
-});
 
 // ---- recipes
 

@@ -1,16 +1,13 @@
-// Coffee bushes, the pan, and coffee.
+// The pan, and coffee.
 import { system, world } from "@minecraft/server";
 import { canSift, isLoose, putDown, sift, startSifting, stopSifting } from "../coffee/panning.js";
 import { forgetClicks, pan, takes, use } from "../coffee/pan.js";
 import { PAN } from "../coffee/roasts.js";
 import { countRush, endRush, forgetRush, leave, rush, startRush, welcome } from "../coffee/rush.js";
-import { drop, isCreative } from "../lib/items.js";
 import { every, everyPlayer } from "../lib/ticks.js";
 import "../coffee/hooks.js";
 
 /** @typedef {import("@minecraft/server").Player} Player */
-
-const BUSH = "quality_of_life:coffee_bush", BERRIES = "quality_of_life:coffee_berries";
 
 system.beforeEvents.startup.subscribe(({ blockComponentRegistry, itemComponentRegistry }) => {
     blockComponentRegistry.registerCustomComponent("quality_of_life:pan", pan);
@@ -34,12 +31,6 @@ world.beforeEvents.playerInteractWithBlock.subscribe((event) => {
         if (isFirstEvent) system.run(() => player.isValid && block.isValid && putDown(player, block, blockFace));
     }
 });
-
-// Fortune is no part of what a loot table can count
-world.afterEvents.playerBreakBlock.subscribe(({ block, dimension, itemStackBeforeBreak, player }) => {
-    const enchantments = itemStackBeforeBreak?.getComponent("minecraft:enchantable"), level = enchantments?.getEnchantment("fortune")?.level ?? 0;
-    if (!isCreative(player) && world.gameRules.doTileDrops) drop(dimension, block.center(), BERRIES, Math.floor(Math.random() * (level + 1)));
-}, { blockTypes: [BUSH] });
 
 world.afterEvents.itemStartUse.subscribe(({ itemStack, source }) => {
     if (itemStack.typeId === PAN) startSifting(source);

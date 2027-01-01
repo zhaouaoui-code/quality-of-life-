@@ -83,8 +83,10 @@ Wear your armor, hold the alloy and use it. A chestplate is enough, or any two o
 
 ### Coffee
 
-**Coffee bushes** grow in savannas and jungles. Put their berries into a **Pan** (8 sticks around a string) and let them dry in the sun: 3 days make a light roast, 6 a mid roast and 9 a dark roast.
+**Coffee trees** grow in savannas and jungles, small ones with red berries. Put the berries into a **Pan** (8 sticks around a string) and let them dry in the sun: 3 days make a light roast, 6 a mid roast and 9 a dark roast.
 Brew 2 beans and a water bottle in a **French Press** (a Pan between two glass bottles), and you get a coffee that lets you **sprint without getting hungry** for 3, 6 or 9 minutes. And in deserts and mesas, the same Pan finds **gold nuggets** in sand and gravel.
+
+Coffee trees have a **wood of their own**, light red-brown: logs, planks, stairs, slabs, fences, gates, doors, trapdoors, pressure plates and buttons. Plant their saplings wherever you like.
 
 ### Tame goats
 
@@ -93,13 +95,14 @@ Feed coffee berries to a **goat** to tame it. It follows you like a wolf and **r
 ### Good to know
 
 - Needs Minecraft 26.70 or newer. Make a copy of your world before you add it.
-- Mushroom huts and coffee bushes only appear on land that nobody has explored yet.
+- Mushroom huts and coffee trees only appear on land that nobody has explored yet.
 - It changes hoglins, piglins and goats a little, so another add-on that changes them too can get in its way.
 - Cave spiders don't poison you any more. Their bite hurts a little more instead.
 
 ## Changelog for 1.12.0
 
-- New: coffee bushes in savannas and jungles, on land that nobody has explored yet.
+- New: coffee trees in savannas and jungles, on land that nobody has explored yet. Their leaves give coffee berries.
+- New: coffee wood, light red-brown, with planks, stairs, slabs, fences, gates, doors, trapdoors, pressure plates and buttons.
 - New: the Pan. Coffee berries dry in it to light, mid and dark roast beans, and in deserts and mesas it finds gold nuggets in sand and gravel.
 - New: coffee. You sprint without getting hungry for 3, 6 or 9 minutes.
 - New: the French Press. Put it down, add 2 roasted beans and a water bottle, watch the plunger go down, and take the coffee out with a glass bottle.

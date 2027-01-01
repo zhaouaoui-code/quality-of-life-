@@ -1,10 +1,6 @@
 # Coffee
 
-## Coffee bushes
-
-They grow in small groups in savannas and jungles, but only on land that nobody has explored before you added this version.
-A bush gives 2 or 3 **Coffee Berries**, and up to one more for each level of Fortune. Shears or Silk Touch get the bush itself, which you can plant again on grass, dirt and the like.
-You can walk through it, it doesn't hurt, and it burns. Berries, beans and bushes can go into a composter.
+**Coffee Berries** come from the leaves of [coffee trees](coffeewood.md), which grow in savannas and jungles. Berries and beans can go into a composter.
 
 ## The Pan
 
