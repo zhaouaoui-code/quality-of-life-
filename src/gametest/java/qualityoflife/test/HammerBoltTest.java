@@ -248,7 +248,8 @@ public class HammerBoltTest {
 		ServerPlayer player = shooter(helper, 2);
 		Mob ravager = helper.spawnWithNoFreeWill(EntityTypes.RAVAGER, new Vec3(4.5, 1.0, 5.0));
 		EnderDragon dragon = EntityTypes.ENDER_DRAGON.create(helper.getLevel(), EntitySpawnReason.COMMAND);
-		dragon.snapTo(helper.absoluteVec(new Vec3(3.5, 40.0, 14.0)));
+		// Not beside the test, where the land may not be there yet. Then nothing could hit it.
+		dragon.snapTo(helper.absoluteVec(new Vec3(3.5, 40.0, 3.5)));
 		dragon.setNoAi(true);
 
 		helper.startSequence().thenIdle(3)
@@ -282,7 +283,7 @@ public class HammerBoltTest {
 	/** Moves everything but this part of the dragon away, and aims at it. */
 	private static void onlyHere(GameTestHelper helper, ServerPlayer player, EnderDragon dragon, EnderDragonPart here) {
 		for (EnderDragonPart part : dragon.getSubEntities()) {
-			part.setPos(helper.absoluteVec(part == here ? new Vec3(4.5, 2.0, 5.0) : new Vec3(3.5, 40.0, 14.0)));
+			part.setPos(helper.absoluteVec(part == here ? new Vec3(4.5, 2.0, 5.0) : new Vec3(3.5, 40.0, 3.5)));
 		}
 
 		aimAt(player, here);

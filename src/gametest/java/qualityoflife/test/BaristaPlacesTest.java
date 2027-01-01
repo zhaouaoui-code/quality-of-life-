@@ -50,6 +50,8 @@ public class BaristaPlacesTest {
 		ServerLevel level = helper.getLevel();
 		ChunkPos chunk = new ChunkPos(3500 + 20 * number, 3500);
 		ChunkPos.rangeClosed(chunk, 1).forEach(each -> level.setChunkForced(each.x(), each.z(), true));
+		// Mobs only move where the land around is there too. Nobody waits for it, and a thousand ticks of an empty world are over in a moment.
+		ChunkPos.rangeClosed(chunk, 3).forEach(each -> level.getChunk(each.x(), each.z()));
 		return Structures.surface(level, chunk.getMinBlockX(), chunk.getMinBlockZ()).above();
 	}
 
@@ -86,7 +88,7 @@ public class BaristaPlacesTest {
 	}
 
 	/** The press stands on the floor behind a wall, and the door is at the other end. */
-	@GameTest(maxTicks = 1200)
+	@GameTest(maxTicks = 1200, environment = QualityOfLifeTests.DAY)
 	public void comesInThroughTheDoor(GameTestHelper helper) {
 		List<Worker> workers = IntStream.range(0, 6).mapToObj(i -> {
 			BlockPos corner = land(helper, i);
@@ -97,7 +99,7 @@ public class BaristaPlacesTest {
 	}
 
 	/** Only the French press may be further away than other workstations, because of counters. */
-	@GameTest(maxTicks = 1200)
+	@GameTest(maxTicks = 1200, environment = QualityOfLifeTests.DAY)
 	public void noOtherJobThroughTheWall(GameTestHelper helper) {
 		List<Worker> workers = IntStream.range(0, 6).mapToObj(i -> {
 			BlockPos corner = land(helper, 10 + i);
@@ -109,7 +111,7 @@ public class BaristaPlacesTest {
 	}
 
 	/** The game remembers for which place it looked for a way last, and then it takes the way on which the villager is for that one. */
-	@GameTest
+	@GameTest(maxTicks = 1200)
 	public void noPressThroughTheWallWhileWalking(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		BlockPos corner = land(helper, 24);
@@ -153,7 +155,6 @@ public class BaristaPlacesTest {
 		ServerLevel level = helper.getLevel();
 		ServerClockManager clocks = level.getServer().clockManager();
 		Holder<WorldClock> clock = level.dimensionType().defaultClock().orElseThrow();
-		long day = level.getDefaultClockTime();
 		List<BlockPos> places = IntStream.range(0, 8).mapToObj(i -> land(helper, 30 + i).offset(8, 0, 8)).toList();
 		List<Villager> villagers = new ArrayList<>();
 
@@ -178,7 +179,6 @@ public class BaristaPlacesTest {
 		})).thenExecuteAfter(3000, () -> {
 			System.out.println("Barista: in 3000 ticks of a night baristas walk " + walked[0] + " blocks, and librarians " + walked[1] + " at " + level.getDefaultClockTime() + ", they are "
 					+ villagers.stream().map(villager -> villager.getBrain().getActiveNonCoreActivity()).toList());
-			clocks.setTotalTicks(clock, day);
 			places.forEach(place -> leave(helper, place));
 			helper.assertTrue(walked[0] < walked[1] + 5.0, "Baristas walk " + walked[0] + " blocks at night, and librarians " + walked[1]);
 		}).thenSucceed();
@@ -209,7 +209,7 @@ public class BaristaPlacesTest {
 	}
 
 	/** No beds and no bell are there, so nobody should besiege or raid it. With any other workstation it is a village, as always. */
-	@GameTest(maxTicks = 2400, environment = QualityOfLifeTests.ALONE)
+	@GameTest(maxTicks = 2400, environment = QualityOfLifeTests.DAY)
 	public void aCafeIsNoVillage(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		BlockPos corner = land(helper, 22);
@@ -236,7 +236,7 @@ public class BaristaPlacesTest {
 	}
 
 	/** Others throw what fits to their job, and those without one seeds. */
-	@GameTest(maxTicks = 8000)
+	@GameTest(maxTicks = 8000, environment = QualityOfLifeTests.DAY)
 	public void thanksHeroes(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		BlockPos corner = land(helper, 23);
