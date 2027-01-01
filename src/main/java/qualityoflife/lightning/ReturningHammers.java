@@ -186,9 +186,11 @@ public final class ReturningHammers {
 				// Better a little less far than from the wrong side.
 				double worth = seen * (1.0 - Math.abs(aside) / worthless);
 
-				if (worth > most && level.isPositionEntityTicking(BlockPos.containing(end))) {
+				Vec3 start = eye.add(direction.scale(Math.max(seen - 0.4, 0.5)));
+
+				if (worth > most && level.isPositionEntityTicking(BlockPos.containing(start))) {
 					most = worth;
-					best = eye.add(direction.scale(Math.max(seen - 0.4, 0.5)));
+					best = start;
 				}
 			}
 		}
