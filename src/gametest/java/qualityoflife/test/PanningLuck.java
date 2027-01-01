@@ -37,7 +37,7 @@ final class PanningLuck {
 	static void find(ServerLevel level, Deposit deposit, Deposit.Find... finds) {
 		RandomSource random = level.getRandom();
 
-		for (long next = 0; ; next++) {
+		for (long next = 0; next < 1000000; next++) {
 			random.setSeed(next);
 
 			if (deposit.sift(random).equals(List.of(finds))) {
@@ -45,6 +45,8 @@ final class PanningLuck {
 				return;
 			}
 		}
+
+		throw new IllegalArgumentException("There is never " + List.of(finds) + " in the ground of " + deposit);
 	}
 
 	/** Like a mod that protects land. */

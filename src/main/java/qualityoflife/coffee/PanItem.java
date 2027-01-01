@@ -94,8 +94,7 @@ public class PanItem extends BlockItem {
 		InteractionResult result = super.place(context);
 
 		if (result.consumesAction() && player != null && player.hasInfiniteMaterials() && stack.has(Coffee.PAN_METAL)) {
-			separate(player, stack);
-			stack.remove(Coffee.PAN_METAL);
+			changeOne(player, stack, pan -> pan.remove(Coffee.PAN_METAL));
 		}
 
 		return result;
@@ -184,8 +183,7 @@ public class PanItem extends BlockItem {
 		int fits = Math.min(find.count(), PanMetal.room(stack, find.metal()));
 
 		if (fits > 0) {
-			separate(player, stack);
-			PanMetal.add(stack, find.metal(), fits);
+			changeOne(player, stack, pan -> PanMetal.add(pan, find.metal(), fits));
 		}
 
 		if (fits < find.count()) {
@@ -203,9 +201,10 @@ public class PanItem extends BlockItem {
 		}
 	}
 
-	/** What is in a pan is in every pan of a stack. So whoever changes one of them keeps that one in the hand, and the others go into the inventory. */
-	private static void separate(Player player, ItemStack stack) {
+	/** What is in a pan is in every pan of a stack. So whoever changes one of them keeps that one in the hand, and the others go into the inventory, where they must not land on it again. */
+	private static void changeOne(Player player, ItemStack stack, Consumer<ItemStack> change) {
 		ItemStack others = stack.split(stack.getCount() - 1);
+		change.accept(stack);
 
 		if (!others.isEmpty() && !player.level().isClientSide()) {
 			player.getInventory().placeItemBackInInventory(others, Prediction.SERVER_ONLY);

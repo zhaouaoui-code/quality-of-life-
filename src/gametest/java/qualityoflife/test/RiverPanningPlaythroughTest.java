@@ -155,8 +155,8 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 			step("other rivers", () -> explore(this.elsewhere));
 			step("how the pan looks", this::photographPans);
 			step("placing the pan in a river", () -> place(this.desert.shallow));
-			step("gold in a river of a mesa", () -> pan(this.mesa, this.mesa.shallow, "river-panning-in-a-mesa", gold(2), gold(1), gold(2)));
-			step("iron in a river near a cherry grove", () -> pan(this.grove, this.grove.shallow, "river-panning-near-a-cherry-grove", iron(2), List.of(new Deposit.Find(Metal.FERRITE_DUST, 1)), iron(2)));
+			step("gold in a river of a mesa", () -> pan(this.mesa, this.mesa.shallow, "river-panning-in-a-mesa", gold(2), gold(1)));
+			step("iron in a river near a cherry grove", () -> pan(this.grove, this.grove.shallow, "river-panning-near-a-cherry-grove", iron(2), List.of(new Deposit.Find(Metal.FERRITE_DUST, 1), new Deposit.Find(Metal.IRON_NUGGET, 1))));
 			step("an ingot", () -> pan(this.desert, this.desert.shallow, "river-panning-an-ingot", gold(1), List.of(new Deposit.Find(Metal.GOLD_INGOT, 1))));
 			step("gold at the bottom of a river", () -> pan(this.mesa, this.mesa.deep, "river-panning-under-water", gold(2), List.of()));
 			step("panning while swimming", () -> swim(this.desert.deep));
@@ -617,7 +617,7 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 		context.getInput().releaseKey(options -> options.keyUse);
 		photographWithHud(clip + "-found");
 		turnTo(view, 12, clip);
-		roll(clip, 30);
+		roll(clip, 20);
 		server(PanningLuck::end);
 		System.out.println("PLAYTHROUGH measured: " + clip + " took " + ticks + " ticks for " + finds.length + " blocks and gave " + expected);
 		check(found().equals(expected) && onServer(level -> level.getEntitiesOfClass(ItemEntity.class, player().getBoundingBox().inflate(8.0)).isEmpty()), "Something is on the ground");
@@ -645,7 +645,7 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 
 		context.getInput().releaseKey(options -> options.keyUse);
 		server(PanningLuck::end);
-		check(found().equals(Map.of(Metal.GOLD_NUGGET, 2)) && onServer(level -> player().getMainHandItem().getCount() == 1 && player().getInventory().countItem(Coffee.PAN.asItem()) == 5), "The pans are not right");
+		check(found().equals(Map.of(Metal.GOLD_NUGGET, 2)) && onServer(level -> player().getMainHandItem().getCount() == 1 && player().getInventory().countItem(Coffee.PAN.asItem()) == 5), "In the pan there is " + found() + ", and in the hand " + onServer(level -> player().getMainHandItem().getCount()));
 	}
 
 	/** At the surface, where nobody stands still. */

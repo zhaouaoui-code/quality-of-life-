@@ -20,6 +20,8 @@ import org.jspecify.annotations.Nullable;
 public record PanMetal(Map<Metal, Integer> pieces) {
 	/** Of each kind. */
 	public static final int MOST = 64;
+	/** For each place, whether its piece comes first, second or later. The first lies in the middle, where nothing hides it from whoever holds the pan. */
+	private static final int[] TURNS = {1, 7, 3, 5, 0, 6, 4, 8, 2};
 
 	public static final Codec<PanMetal> CODEC = ExtraCodecs.nonEmptyMap(Codec.unboundedMap(Metal.CODEC, ExtraCodecs.intRange(1, MOST))).xmap(PanMetal::new, PanMetal::pieces);
 	public static final StreamCodec<ByteBuf, PanMetal> STREAM_CODEC = ByteBufCodecs.fromCodec(CODEC);
@@ -62,7 +64,7 @@ public record PanMetal(Map<Metal, Integer> pieces) {
 			spare -= more;
 			next += 1 + more;
 
-			if (place < next) {
+			if (TURNS[place] < next) {
 				return entry.getKey();
 			}
 		}

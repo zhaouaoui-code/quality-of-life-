@@ -415,9 +415,21 @@ have a full bucket from an older version, right-click the ground to put the vill
 - **Coffee:** you can drink it at any time, and get the bottle back.
 - Coffee gives you **Coffee Rush**: sprinting, jumping while you sprint and swimming fast cost no hunger, and you can sprint even when you are too hungry for it.
   Everything else costs as much as always. It lasts 3 minutes for a light roast, 6 for a mid roast and 9 for a dark roast.
-- **Panning for gold:** in deserts and mesas, hold right-click with the pan on sand, red sand or gravel. After 2 seconds the block is gone, and sometimes a gold nugget lies there:
-  in 1 of 8 blocks in deserts, and in 1 of 4 in mesas, where it can be 2 nuggets. The pan does not wear out. Sneak and right-click to place it on such a block.
-  - It works in the rivers of deserts and mesas too, from the shore or under water. A river has as much gold as the nearest desert or mesa, and none if that is more than 32 blocks away.
+- **Panning for gold and iron:** in some places, hold right-click with the pan on sand, red sand or gravel. After 2 seconds the block is gone, and sometimes there is something in the pan.
+  It doesn't wear out, and in rivers it works from the shore and under water.
+
+  | Where | What | How often |
+  |---|---|---|
+  | Deserts, and rivers up to 32 blocks away from them | 1 gold nugget | 1 of 8 blocks |
+  | Mesas, and rivers up to 32 blocks away from them | 1 or 2 gold nuggets | 1 of 4 blocks |
+  | Rivers up to 64 blocks away from a cherry grove | 1 or 2 iron nuggets | 1 of 4 blocks |
+  | The same rivers, on its own | 1 ferrite dust | 1 of 10 blocks |
+  | All of these places | a whole ingot instead of nuggets, gold or iron | 1 of 300 blocks |
+
+  - The nearest land decides what a river has. There is no iron in the cherry groves themselves.
+  - What you find stays in the pan, and you see it lie there, also in your hand. Up to 64 of each kind fit in. What is too much falls on the ground.
+  - To take it out, put the pan down and right-click it. You get all of it at once. Sneak and right-click to put the pan down on sand or gravel where you could sift.
+  - If you break a pan, you get the empty pan and everything that was in it. A pan with metal in it can't be made into a French press.
 - **Barista:** put a French press near a villager without a job, on the ground or on a counter, and the villager becomes a barista. Baristas buy berries and beans and sell coffee.
   They do everything that other villagers do: they learn more when you trade, work at their press in the morning and have new goods then, and turn into zombies that you can cure.
 

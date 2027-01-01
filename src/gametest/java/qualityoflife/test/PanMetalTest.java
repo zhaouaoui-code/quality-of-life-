@@ -446,7 +446,7 @@ public class PanMetalTest {
 			player.setGameMode(GameType.CREATIVE);
 			place(helper, player);
 			helper.assertTrue(placed(helper).pieces().equals(Map.of(Metal.GOLD_NUGGET, 5)), "In the placed pan there is " + placed(helper));
-			assertMetal(helper, player.getMainHandItem(), count, Map.of());
+			assertMetal(helper, player.getMainHandItem(), 1, Map.of());
 			helper.assertTrue(all(helper, player).get(Items.GOLD_NUGGET) == 5 * count, "There is " + all(helper, player));
 			// Breaking it gives what was in it, like a chest.
 			player.gameMode.destroyBlock(helper.absolutePos(PLACE));
@@ -637,7 +637,7 @@ public class PanMetalTest {
 		pans.forEach((metal, expected) -> {
 			StringBuilder shown = new StringBuilder();
 
-			for (int place = 0; place < PanBlockEntity.PLACES; place++) {
+			for (int place : new int[] {4, 0, 8, 2, 6, 3, 5, 1, 7}) {
 				shown.append(letters.getOrDefault(new PanMetal(metal).shown(place), ""));
 			}
 
