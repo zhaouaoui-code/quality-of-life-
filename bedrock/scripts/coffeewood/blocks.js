@@ -59,7 +59,7 @@ export function facing(from) {
 }
 
 /** A ray takes our own stairs for a full block. @param {Block} stairs @param {Direction} side */
-function isWholeStairs(stairs, side) {
+export function isWholeStairs(stairs, side) {
     if (!AROUND.includes(side)) return side === (stateOf(stairs, "minecraft:vertical_half") === "top" ? Direction.Up : Direction.Down);
     const corner = stateOf(stairs, "minecraft:corner"), back = facing(stairs);
     return !/^outer/.test(`${corner}`) && (side === back || (corner === "inner_left" && side === toLeft(back)) || (corner === "inner_right" && side === toRight(back)));

@@ -501,7 +501,7 @@ test("gas gets past coffee wood as past other wood", async (t) => {
         for (const x of rooms) {
             t.fill(x - 2, 0, -2, x + 2, 3, 2, "minecraft:air");
             setTwin(t, x, 1, 3, kind, x > 0);
-            t.dimension.spawnEntity(`${Q}nausea_bomb`, t.at(x + 0.5, 2, 0.5)).getComponent("minecraft:projectile").shoot({ x: 0, y: -1, z: 0 });
+            t.dimension.spawnEntity(/** @type {any} */ (`${Q}nausea_bomb`), t.at(x + 0.5, 2, 0.5)).getComponent("minecraft:projectile").shoot({ x: 0, y: -1, z: 0 });
         }
         await t.wait(40);
         const clouds = t.entities(`${Q}gas_cloud`), cells = rooms.map((x) => clouds.filter((cloud) => Math.sign(t.relative(cloud.location).x) === Math.sign(x)).map((cloud) => JSON.parse(cloud.nameTag).cells > 100).join());
@@ -527,7 +527,7 @@ test("dynamite breaks as much coffee wood as other wood", async (t) => {
             }
             await t.wait(3);
             const types = [-10, 10].map((x) => t.block(x, 0, 0).typeId);
-            for (const x of [-10, 10]) t.dimension.spawnEntity(`${Q}dynamite`, t.at(x + 0.5, 3, 0.5)).getComponent("minecraft:projectile").shoot({ x: 0, y: -1, z: 0 });
+            for (const x of [-10, 10]) t.dimension.spawnEntity(/** @type {any} */ (`${Q}dynamite`), t.at(x + 0.5, 3, 0.5)).getComponent("minecraft:projectile").shoot({ x: 0, y: -1, z: 0 });
             await t.until(() => t.entities(`${Q}dynamite`).length === 0, 40, "landing");
             await t.wait(3);
             [-10, 10].forEach((x, i) => { sums[i] += 49 - t.count(x - 3, 0, -3, x + 3, 0, 3, types[i]); });
@@ -708,13 +708,17 @@ test("doors and trapdoors follow redstone and hands", async (t) => {
     t.set(1, 0, 2, "minecraft:redstone_wire");
     t.set(2, 0, 2, "minecraft:lever", { lever_direction: "up_north_south" });
     await t.wait(4);
-    await touch(t, player, 2, 0, 2);
-    await t.wait(6);
+    // Every now and then a simulated player does nothing
+    const pull = async (on) => {
+        for (let i = 0; i < 4 && t.block(2, 0, 2).permutation.getState("open_bit") !== on; i++) await touch(t, player, 2, 0, 2);
+        t.equal(t.block(2, 0, 2).permutation.getState("open_bit"), on, "the lever");
+        await t.wait(6);
+    };
+    await pull(true);
     t.equal(open(), "true,true,true", "with a lever and dust");
     await touch(t, player, 0, 1, 2);
     t.equal(state(t.block(0, 0, 2), "open"), false, "closed by hand while there is a signal");
-    await touch(t, player, 2, 0, 2);
-    await t.wait(6);
+    await pull(false);
     t.equal(open(), "false,false,false", "the lever is off");
     await touch(t, player, 3, 0, 2);
     t.equal(state(t.block(3, 0, 2), "open"), true, "a trapdoor by hand");
@@ -737,6 +741,34 @@ test("doors and trapdoors follow redstone and hands", async (t) => {
         t.equal(became[1], became[0], "dirt at a trapdoor");
     }
 }, { ticks: 900 });
+
+test("no quick signal is missed", async (t) => {
+    // The same redstone beside something of the game and something of ours
+    const wrong = [], kinds = ["trapdoor", "fence_gate", "door"];
+    kinds.forEach((kind, i) => {
+        for (const [dz, wood] of [[-1, POPLAR], [1, COFFEE]]) {
+            t.set(i * 6, 0, dz, wood + kind);
+            if (kind === "door") t.set(i * 6, 1, dz, wood + kind, wood === COFFEE ? { "minecraft:multi_block_part": 1 } : { upper_block_bit: true });
+        }
+    });
+    await t.wait(4);
+    for (let round = 0; round < 60; round++) {
+        const pulses = 1 + round % 3, length = 2 + round % 5;
+        for (let i = 0; i < pulses * 2 + round % 2; i++) {
+            kinds.forEach((_, k) => t.set(k * 6, 0, 0, i % 2 ? "minecraft:air" : "minecraft:redstone_block"));
+            await t.wait(length);
+        }
+        await t.wait(8);
+        kinds.forEach((kind, k) => {
+            const theirs = t.block(k * 6, 0, -1).permutation.getState("open_bit"), ours = state(t.block(k * 6, 0, 1), "open");
+            if (theirs !== ours || theirs !== (round % 2 === 1)) wrong.push(`${kind} ${pulses} pulses of ${length}: ${ours} instead of ${theirs}`);
+        });
+        kinds.forEach((_, k) => t.set(k * 6, 0, 0, "minecraft:air"));
+        await t.wait(6);
+    }
+    t.log(wrong);
+    t.equal(wrong.length, 0, "signals missed");
+}, { ticks: 3600 });
 
 test("monsters find their way over and through coffee wood", async (t) => {
     /** What is in the way, and whether somebody gets past it. @type {Record<string, [boolean, (wood: string, x: number) => void]>} */
