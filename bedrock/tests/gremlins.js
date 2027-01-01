@@ -1,5 +1,5 @@
 // world: normal
-import { BlockPermutation, BlockTypes, BlockVolume, Difficulty, Direction, EntityDamageCause, GameMode, ItemStack, system, world } from "@minecraft/server";
+import { BlockTypes, BlockVolume, Difficulty, Direction, EntityDamageCause, GameMode, ItemStack, system, world } from "@minecraft/server";
 import { test } from "./harness.js";
 
 const ID = "quality_of_life:";
@@ -630,6 +630,17 @@ test("rock above makes a cave, but no roof that somebody built", async (t) => {
         t.ok(isCave ? made.length > 0 && made.every((m) => t.relative(m.at).y === 0) : made.length === 0, `${made.length} below ${roof}`);
         removeAll(t);
     }
+    // A dark house is no mineshaft
+    for (const [roof, isMineshaft] of [["oak_planks", false], ["stone", true]]) {
+        t.fill(-20, 4, -20, 20, 4, 20, `minecraft:${roof}`);
+        t.fill(-20, -1, -20, 20, -1, 20, "minecraft:oak_planks");
+        for (let x = -18; x <= 18; x += 4) for (let z = -18; z <= 18; z += 4) t.set(x, 0, z, "minecraft:oak_fence");
+        await t.wait(10);
+        const { made } = await ask(t, "structure", { at: t.at(0, 1, 0), times: 25 });
+        t.log("fences below", roof, made.length);
+        t.ok(isMineshaft === made.length > 0, `${made.length} between fences below ${roof}`);
+        removeAll(t);
+    }
 }, { ticks: 1200 });
 
 test("nothing goes wrong at the edges of the world", async (t) => {
@@ -720,7 +731,7 @@ test("mountain tops and mesas", async (t) => {
     }
 }, { ticks: 8000 });
 
-// What the land is like
+// Real places
 
 const LIGHTS = ["torch", "soul_torch", "lantern", "soul_lantern", "redstone_torch", "redstone_lamp", "lit_redstone_lamp", "candle", "white_candle", "red_candle", "copper_bulb", "waxed_copper_bulb", "waxed_exposed_copper_bulb", "waxed_weathered_copper_bulb", "waxed_oxidized_copper_bulb", "glowstone", "shroomlight", "campfire", "end_rod", "sea_lantern", "ender_chest", "enchanting_table"];
 

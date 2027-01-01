@@ -5,6 +5,7 @@
 import { BlockPermutation, system, world } from "@minecraft/server";
 import { blockAt } from "../lib/places.js";
 import { every } from "../lib/ticks.js";
+import { isAlive } from "../lib/who.js";
 
 /** @typedef {import("@minecraft/server").Entity} Entity */
 /** @typedef {import("@minecraft/server").Block} Block */
@@ -72,9 +73,9 @@ function shine(entity) {
     if (block.typeId !== GLOW) block.setPermutation(BlockPermutation.resolve(GLOW));
 }
 
-/** @param {Entity} entity */
+/** The light of those who are dying is out already. @param {Entity} entity */
 function notice(entity) {
-    if (!shining.has(entity.id)) shining.set(entity.id, { entity });
+    if (!shining.has(entity.id) && isAlive(entity)) shining.set(entity.id, { entity });
 }
 
 system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
