@@ -157,15 +157,19 @@ test("lights of players keep them away in ferrite caves too, and glow berries do
     await grow(t, 1);
     const [cave] = caves, { room } = cave;
     await at(t, cave, async (dimension) => {
+        // Where the lantern will stand
+        const spot = [...box(room, 3).getBlockLocationIterator()].find((one) => dimension.getBlock(one)?.isAir && dimension.getBlock({ ...one, y: one.y - 1 })?.isSolid);
         const count = async () => {
-            let near = 0, all = 0;
+            let near = 0, all = 0, nearest = Infinity;
             for (let i = 0; i < 20; i++) {
                 const { made } = await ask(t, "near", { at: { ...room, x: room.x + 32 }, times: 8 });
-                all += made.length;
-                near += made.filter((one) => Math.hypot(one.at.x - room.x, one.at.y - room.y, one.at.z - room.z) < 15).length;
+                const far = made.map((one) => floored(one.at)).map((one) => Math.hypot(one.x - spot.x, one.y - spot.y, one.z - spot.z));
+                all += far.length;
+                near += far.filter((one) => one <= 16).length;
+                nearest = Math.min(nearest, ...far);
                 removeAll(room);
             }
-            return { near, all };
+            return { near, all, nearest };
         };
         const before = await count();
         // As the cave itself hangs them up
@@ -175,7 +179,6 @@ test("lights of players keep them away in ferrite caves too, and glow berries do
         const hanging = hooks.filter((one) => BERRIES.includes(dimension.getBlock(one)?.typeId ?? "")).length;
         const berries = await count();
         for (const one of hooks) dimension.setBlockType(one, "minecraft:air");
-        const spot = [...box(room, 3).getBlockLocationIterator()].find((one) => dimension.getBlock(one)?.isAir && dimension.getBlock({ ...one, y: one.y - 1 })?.isSolid);
         dimension.setBlockType(spot, "minecraft:lantern");
         await t.wait(5);
         const after = await count();
