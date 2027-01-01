@@ -751,6 +751,22 @@ test("stunned players who die", async (t) => {
     t.ok(t.health(victim) > 0, "alive");
 });
 
+test("after a restart", async (t) => {
+    const { strike, held } = await duel(t);
+    rod(t, 0, 0, 12);
+    row(t, 1, 12, 12);
+    t.set(13, 0, 12, COIL);
+    await t.wait(4);
+    await strike();
+    t.ok(held(), "can't move");
+    bolt(t, 0, 1, 12);
+    await t.wait(5);
+    t.ok(isLit(t, 2, 0, 12) && !state(t.block(13, 0, 12), "lit"), "lightning is on its way");
+    system.sendScriptEvent(`${Q}lightning_restart`, "");
+    await t.until(() => !held(), 22, "nobody stays held");
+    await t.until(() => state(t.block(13, 0, 12), "lit"), 40, "the lightning arrives");
+}, { alone: true });
+
 test("stunned players who leave", async (t) => {
     const { player, victim, strike, held } = await duel(t);
     await strike();

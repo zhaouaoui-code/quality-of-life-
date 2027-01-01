@@ -201,10 +201,12 @@ world.afterEvents.entitySpawn.subscribe(({ entity }) => {
 
 /** Lightning that was on its way when the world was closed starts again. @type {[string, number, number, number][]} */
 let waiting = [];
-world.afterEvents.worldLoad.subscribe(() => {
+export function recall() {
     const saved = world.getDynamicProperty(ON_ITS_WAY);
-    if (typeof saved === "string") waiting = JSON.parse(saved);
-});
+    pulses = [];
+    waiting = typeof saved === "string" ? JSON.parse(saved) : [];
+}
+world.afterEvents.worldLoad.subscribe(recall);
 every(20, () => {
     if (!waiting.length) return;
     waiting = waiting.filter(([dimension, x, y, z]) => {

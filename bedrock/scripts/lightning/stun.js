@@ -28,7 +28,7 @@ const TELEPORTS = new Set(["minecraft:enderman", "minecraft:shulker"]);
 const HELD = "quality_of_life:held";
 
 /** @type {Map<string, Stunned>} */
-const stunned = new Map();
+export const stunned = new Map();
 /** The ticks from which on somebody can be stunned again, and stopped by a floor again. @type {Map<string, number>} */
 const recovered = new Map();
 /** @type {Map<string, number>} */

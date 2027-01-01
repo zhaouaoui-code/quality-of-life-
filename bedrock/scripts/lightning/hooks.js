@@ -6,7 +6,9 @@ import { TESTING } from "../lib/testing.js";
 import { chargeOf, setCharge } from "./battery.js";
 import { isSturdy } from "./faces.js";
 import { allFloors } from "./floors.js";
+import { recall } from "./network.js";
 import { ALL_WAYS, placeKey } from "./parts.js";
+import { stunned } from "./stun.js";
 
 if (TESTING) {
     // Stands in for Thor's Hammer and takes two strikes
@@ -17,6 +19,12 @@ if (TESTING) {
     addReceiver("minecraft:lodestone", { wants: (block) => countStrikes(block) < 2, take: (block) => void strikes.set(placeKey(block.dimension, block.location), countStrikes(block) + 1) });
     system.afterEvents.scriptEventReceive.subscribe(({ id, message }) => {
         if (!id.startsWith("quality_of_life:lightning_")) return;
+        if (id.endsWith("_restart")) {
+            // All that is only in memory is lost when a world is closed
+            stunned.clear();
+            recall();
+            return;
+        }
         const { dimension, x, y, z, charge, number } = JSON.parse(message);
         const block = blockAt(world.getDimension(dimension), { x, y, z });
         if (!block) return;
