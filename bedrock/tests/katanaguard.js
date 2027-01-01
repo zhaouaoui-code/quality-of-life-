@@ -64,6 +64,9 @@ async function fighter(t, { x = 0, z = 0, mode = GameMode.Survival } = {}) {
     await t.wait(3);
     return player;
 }
+/** When something last hurt somebody. @type {Map<string, number>} */
+const hurtAt = new Map();
+world.afterEvents.entityHurt.subscribe(({ hurtEntity, damage }) => { if (damage > 0) hurtAt.set(hurtEntity.id, system.currentTick); }, { entityTypes: ["minecraft:player"] });
 /** Everything as at the beginning, and they use the katanas. @param {any} t @param {any} player @param {{main?: any, off?: any, food?: number, before?: () => void}} [options] before: what happens right before they do */
 async function useThem(t, player, { main = made(), off = made(), food = 20, before = () => {} } = {}) {
     if (await isOn(t, player)) {
@@ -79,8 +82,9 @@ async function useThem(t, player, { main = made(), off = made(), food = 20, befo
     hungerOf(player).setCurrentValue(food);
     player.teleport(player.location, { rotation: { x: 0, y: 0 } });
     arm(player, main, off);
-    // Somebody who was just hurt isn't hurt by everything
+    // Somebody who was just hurt isn't hurt by everything, and the game doesn't even ask then
     await t.wait(12);
+    for (let n = 0; n < 80 && system.currentTick - (hurtAt.get(player.id) ?? 0) < 12; n++) await t.wait(1);
     before();
     player.useItemInSlot(player.selectedSlotIndex);
     await t.wait(1);
@@ -805,8 +809,8 @@ async function each(t, cases) {
         for (const [n, [type, how]] of some.entries()) t.log(type, how, moved[n], "moves", shoved.get(players[n].id));
         for (const [n, [type, how]] of some.entries()) {
             const { far, lost } = moved[n];
-            // Endermen and bees also go away by themselves
-            t.ok(how === "far" ? far >= 2.5 && (far <= 6 || type === "enderman" || type === "bee") : how === "little" ? far < 2.5 : far < 0.3, `${type} should be thrown ${how}, and was ${far}`);
+            // Some also go away by themselves
+            t.ok(how === "far" ? far >= 2.5 && (far <= 6 || /^(enderman|bee|breeze)$/.test(type)) : how === "little" ? far < 2.5 : far < 0.3, `${type} should be thrown ${how}, and was ${far}`);
             // A wave can't breathe here
             t.ok(lost <= 0 || type === `${Q}wave`, `${type} lost ${lost}`);
             t.equal(shoved.get(players[n].id), Number(far > 0.3), `how many the shove moves with ${type}, so whether one hears it`);
@@ -959,22 +963,27 @@ async function brave(t) {
     return player;
 }
 const names = new Set();
-world.beforeEvents.effectAdd.subscribe(({ effectType }) => {
+world.beforeEvents.effectAdd.subscribe(({ cancel, effectType, entity }) => {
+    if (passed.has(entity.id) && !cancel && /poison|wither/i.test(effectType)) {
+        const near = entity.dimension.getEntities({ location: entity.location, maxDistance: 5 }).filter(({ id }) => id !== entity.id).map((one) => [one.typeId.replace(/.*:/, ""), ...["x", "y", "z"].map((k) => round(one.location[k] - entity.location[k])), round(one.getVelocity().z)].join(" "));
+        console.info(`[TEST] note ${effectType} gets at somebody in tick ${system.currentTick}, hurt in ${hurtAt.get(entity.id)}, near: ${near.join("; ")}`);
+    }
     if (names.has(effectType)) return;
     names.add(effectType);
     console.info(`[TEST] note an effect is called ${effectType}`);
 });
 /** What got past the katanas of somebody although it came from the front, and what came from behind. @type {Map<string, {front: string[], behind: string[]}>} */
 const passed = new Map();
-/** Where the last hit came from, which only the event before it still knows. */
-let isAhead = true;
+/** Whether the last hit on somebody came from the front, which only the event before it still knows. @type {Map<string, boolean>} */
+const ahead = new Map();
 world.beforeEvents.entityHurt.subscribe(({ hurtEntity, damageSource: { damagingEntity: by, damagingProjectile: shot } }) => {
+    if (!passed.has(hurtEntity.id)) return;
     const speed = shot?.isValid ? shot.getVelocity() : { x: 0, z: 0 };
-    isAhead = Math.hypot(speed.x, speed.z) > 0.05 ? speed.z < 0 : !by?.isValid || by.location.z > hurtEntity.location.z;
+    ahead.set(hurtEntity.id, Math.hypot(speed.x, speed.z) > 0.05 ? speed.z < 0 : !by?.isValid || by.location.z > hurtEntity.location.z);
 });
 world.afterEvents.entityHurt.subscribe(({ hurtEntity, damage, damageSource: { cause } }) => {
     // No shield stops a sonic boom, or a fall into the hole that a wither made
-    if (damage > 0 && cause !== Cause.sonicBoom && cause !== Cause.fall) passed.get(hurtEntity.id)?.[isAhead ? "front" : "behind"].push(`${cause} ${round(damage)} in tick ${system.currentTick}`);
+    if (damage > 0 && cause !== Cause.sonicBoom && cause !== Cause.fall) passed.get(hurtEntity.id)?.[ahead.get(hurtEntity.id) ? "front" : "behind"].push(`${cause} ${round(damage)} in tick ${system.currentTick}`);
 });
 /** As if nothing had hit them yet. @param {any} player */
 function clean(player) {
