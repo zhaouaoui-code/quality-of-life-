@@ -20,8 +20,11 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 import qualityoflife.QualityOfLife;
 import qualityoflife.building.Building;
@@ -36,7 +39,7 @@ public class CafePiece extends BuildingPiece {
 	private static final BlockPos MIDDLE = new BlockPos(5, 0, 5);
 
 	// These count from the middle, with the door in the south.
-	/** Where the barista stands, right behind the window. */
+	/** Where the barista stands at first, right behind the window. There is room for one more step to the west. */
 	private static final BlockPos POST = new BlockPos(-1, 1, 1);
 	/** Where the ground in front of the terrace begins, and how far it goes to each side. */
 	private static final int WAY = 5;
@@ -66,6 +69,10 @@ public class CafePiece extends BuildingPiece {
 	/** Where something is in the world that is here in a café whose door is in the south, counted from the middle of its floor. */
 	public BlockPos at(BlockPos offset) {
 		return middle().offset(offset.rotate(getRotation()));
+	}
+
+	boolean isBehindWindow(Vec3 pos) {
+		return AABB.encapsulatingFullBlocks(at(POST), at(POST.west())).contains(pos);
 	}
 
 	@Override
@@ -112,7 +119,9 @@ public class CafePiece extends BuildingPiece {
 	/** Removes trees that reach into the café, as a whole, and puts out lava next to it. Only what this chunk and the ones around it have. */
 	void clear(WorldGenLevel level, ChunkPos chunk) {
 		BoundingBox whole = getBoundingBox();
-		Map<BlockPos, Block> posts = Stream.of(CoffeeWood.LOG, CoffeeWood.STRIPPED_LOG).flatMap(block -> template.filterBlocks(templatePosition, placeSettings, block).stream())
+		// The game limits the settings to the chunk that it built last.
+		StructurePlaceSettings everywhere = placeSettings.copy().setBoundingBox(null);
+		Map<BlockPos, Block> posts = Stream.of(CoffeeWood.LOG, CoffeeWood.STRIPPED_LOG).flatMap(block -> template.filterBlocks(templatePosition, everywhere, block).stream())
 				.collect(Collectors.toMap(StructureBlockInfo::pos, info -> info.state().getBlock()));
 
 		for (BlockPos pos : BlockPos.betweenClosed(whole.minX() - FIRE, whole.minY() - FIRE, whole.minZ() - FIRE, whole.maxX() + FIRE, whole.maxY() + SKY, whole.maxZ() + FIRE)) {
