@@ -77,6 +77,18 @@ function mayReach(neighbor) {
     return IS_UNSURE.test(typeId) && (!typeId.startsWith("minecraft:") || behind(neighbor).some((one) => charges(one) && hasPower(one.other)));
 }
 
+import { TESTING } from "./testing.js";
+/** @type {Map<string, string[]>} */
+const notes = new Map();
+/** @param {string} name @param {string} what */
+export function note(name, what) {
+    if (!TESTING) return;
+    const all = notes.get(name) ?? [];
+    all.push(`${system.currentTick} ${what}`);
+    if (all.length > 40) all.shift();
+    notes.set(name, all);
+}
+if (TESTING) system.afterEvents.scriptEventReceive.subscribe(({ id, message }) => { if (id === "quality_of_life:trace") console.info(`[TEST] TRACE ${message}: ${(notes.get(message) ?? []).join(" | ")}`); });
 const JOINS_IN = 3, WATCH_FOR = 12;
 /** How often it is asked whether a signal is still there, and after how long everything around the block is looked at again. */
 const ASK_EVERY = 2, LOOK_EVERY = 40;
@@ -136,6 +148,7 @@ export class Watch {
     /** @param {Block} block */
     look(block) {
         const signal = this.check(block), name = nameOf(block), now = system.currentTick;
+        note(name, `look ${signal?.powered} ${signal?.isUnheard ?? ""} own ${block.getRedstonePower()} near ${around(block).map(({ other }) => other.getRedstonePower()).join()}`);
         if (signal?.powered) this.on.set(name, { dimension: block.dimension, location: block.location, givers: signal.givers, ask: now + ASK_EVERY, look: now + LOOK_EVERY });
         else if (!signal || signal.powered === false) this.on.delete(name);
         return signal;
@@ -144,6 +157,7 @@ export class Watch {
     /** When the game tells about a signal. That of a very quick one comes when it is over already, which matters as long as nobody has looked. @param {Block} block @param {number} power */
     hear(block, power) {
         this.isTold = power > 0 && !this.blocks.has(nameOf(block));
+        note(nameOf(block), `hear ${power} ${this.isTold}`);
         this.start(block);
         this.isTold = false;
     }
@@ -152,6 +166,7 @@ export class Watch {
     start(block, hasChanged = false) {
         const { dimension, location } = block, name = nameOf(block), now = system.currentTick;
         this.blocks.set(name, { dimension, location, joined: hasChanged ? now + JOINS_IN : this.blocks.get(name)?.joined ?? now, until: now + WATCH_FOR });
+        note(name, `start ${hasChanged}`);
         if (hasChanged) this.on.delete(name);
         else this.look(block);
         if (!this.isLooking) system.run(() => this.lookAtAll());

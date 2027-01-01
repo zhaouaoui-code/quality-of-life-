@@ -134,6 +134,7 @@ test("short signals while land with redstone on it is unloaded", async (t) => {
     }
     await t.wait(10);
     const land = unloadLand(t, 3), sums = {}, missed = {}, stuck = {}, raws = {};
+    let traced = 0;
     try {
         for (const start = system.currentTick; system.currentTick < start + 3000;) {
             for (const [i, place] of places.entries()) {
@@ -151,6 +152,11 @@ test("short signals while land with redstone on it is unloaded", async (t) => {
                 const name = `${kind.replace(Q, "").replace(M, "m:")} beside ${way}`;
                 if (place.given) {
                     (sums[name] ??= lengths.map(() => 0))[place.rounds % lengths.length]++;
+                    if (!place.heard && isOurs(kind) && way !== "dust" && lengths[place.rounds % lengths.length] < 8 && traced++ < 40) {
+                        const a = t.at(x, 0, z);
+                        t.log("TRACE missed", name, lengths[place.rounds % lengths.length], "on at", system.currentTick - age + 3, `${a.x} ${a.y} ${a.z}`);
+                        t.dimension.runCommand(`scriptevent quality_of_life:trace minecraft:overworld ${a.x} ${a.y} ${a.z}`);
+                    }
                     if (!place.heard) (missed[name] ??= lengths.map(() => 0))[place.rounds % lengths.length]++;
                     if (isOurs(kind) && place.raw) { const r = raws[`${place.raw} ${lengths[place.rounds % lengths.length]} ${way}`] ??= [0, 0]; r[place.heard ? 0 : 1]++; }
                     if (!turns && isOpen(t, x, z)) stuck[name] = (stuck[name] ?? 0) + 1;
