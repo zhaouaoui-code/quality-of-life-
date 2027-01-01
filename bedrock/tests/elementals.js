@@ -535,14 +535,9 @@ test("a graze that is slow stays slow after it has jumped", async (t) => {
     player.addEffect("resistance", 20000, { amplifier: 4, showParticles: false });
     await t.wait(10);
     const graze = t.spawn(GRAZE, 0, 0, 0);
-    await t.wait(2);
-    const speed = () => graze.getComponent("minecraft:movement").currentValue, normal = speed();
+    const speed = () => graze.getComponent("minecraft:movement").currentValue, normal = graze.getComponent("minecraft:movement").defaultValue;
     graze.addEffect("slowness", 20000, { amplifier: 2, showParticles: false });
-    await t.wait(1);
-    const slow = speed();
-    t.log("normal", normal, "slow", slow);
-    t.near(slow, normal * 0.55, 0.001, "what the effect does");
-    for (const expected of [slow, normal]) {
+    for (const expected of [normal * 0.55, normal]) {
         await t.until(() => graze.getProperty("quality_of_life:stance") === "leap", 120, "it jumps");
         t.equal(speed(), 0, "it doesn't walk then");
         await t.until(() => graze.getProperty("quality_of_life:stance") === "stand", 60, "it lands");
@@ -564,6 +559,28 @@ test("balls that got lost are gone in the end", async (t) => {
     t.ok(balls.every((ball) => ball.isValid), `scripts know nothing of them: ${balls.map((ball) => ball.isValid)}`);
     await t.until(() => !balls.some((ball) => ball.isValid), 320, "they are gone");
 }, { alone: true });
+
+test("balls whose land is unloaded don't stay", async (t) => {
+    const far = t.at(0.5, 20, 500.5), types = ["wave_ball", "shulker_bullet"];
+    const load = async () => {
+        await t.until(() => t.dimension.runCommand(`tickingarea add circle ${Math.floor(far.x)} 0 ${Math.floor(far.z)} 1 elementals_far true`).successCount > 0, 600, "no room for a ticking area");
+        await t.until(() => t.dimension.isChunkLoaded(far), 400, "loading");
+        await t.wait(20);
+    };
+    t.cleanup.push(() => t.dimension.runCommand("tickingarea remove elementals_far"));
+    await load();
+    t.dimension.setBlockType(far, "minecraft:water");
+    const balls = types.map((type, i) => t.dimension.spawnEntity(`quality_of_life:${type}`, { ...far, y: far.y + i * 4 + 0.5 }));
+    const start = system.currentTick;
+    t.dimension.runCommand("tickingarea remove elementals_far");
+    await t.until(() => !t.dimension.isChunkLoaded(far), 400, "unloading");
+    const time = system.currentTick - start;
+    await t.wait(20);
+    await load();
+    const found = () => t.dimension.getEntities({ location: far, maxDistance: 60 }).filter((entity) => balls.some((ball) => ball.id === entity.id) || types.some((type) => entity.typeId.endsWith(type))).map((entity) => entity.typeId);
+    t.log("unloaded after", time, "found", found());
+    t.equal(found().join(" "), "", "what came back");
+}, { ticks: 2000 });
 
 test("the balls of a wave follow the difficulty", async (t) => {
     t.cleanup.push(() => t.dimension.runCommand("difficulty normal"));
