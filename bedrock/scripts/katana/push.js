@@ -22,6 +22,8 @@ const FLAT = 0.2, LIFT = 0.12, HIGHEST = 0.4;
 
 /** The push of the game has moved somebody about this far when the add-on hears of it, in blocks. Who is further away went there by themselves, like an enderman. */
 const MOVED = 0.05, FLEW = 1.5;
+/** Who is brought back from there is still in the air for the game, and needs less to fly as far. */
+const IN_AIR = 0.67;
 
 /** How far a hit of the game pushes. @param {number} more */
 const normal = (more) => more ? REST + more : 1;
@@ -34,11 +36,12 @@ export function pushSoftly(player, target, { runs = false, level = 0, from } = {
     if (!isAlive(target) || HEAVY.has(target.typeId)) return;
     const moved = from ? distance(from, target.location) : 0;
     // The own game of a player moves them, and hears of both pushes at once
-    if (from && moved > MOVED && moved < FLEW && !isPlayer(target) && !target.hasComponent("minecraft:riding")) target.teleport(from);
+    const isBack = from !== undefined && moved > MOVED && moved < FLEW && !isPlayer(target) && !target.hasComponent("minecraft:riding");
+    if (isBack) target.teleport(from);
     const turn = player.getRotation().y * Math.PI / 180, x = target.location.x - player.location.x, z = target.location.z - player.location.z, far = Math.hypot(x, z);
     const way = far > 0.01 ? { x: x / far, z: z / far } : { x: -Math.sin(turn), z: Math.cos(turn) };
     const run = runs ? RUNNING : 0, knockback = level * EACH, room = Math.max(REACH - EDGE - distanceToBox(target, player.getHeadLocation()), 0);
-    const soft = Math.min(SOFT, ONE_BLOCK * room) + (normal(run) - 1) * SOFT, force = soft + normal(run + knockback) - normal(run);
+    const soft = Math.min(SOFT, ONE_BLOCK * room) + (normal(run) - 1) * SOFT, force = (soft + normal(run + knockback) - normal(run)) * (isBack ? IN_AIR : 1);
     try {
         target.clearVelocity();
         target.applyKnockback({ x: way.x * force, z: way.z * force }, level ? Math.min(FLAT + LIFT * (run + knockback), HIGHEST) : LOW * Math.min(soft / SOFT, 1));

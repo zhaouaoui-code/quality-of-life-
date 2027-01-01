@@ -103,28 +103,26 @@ world.afterEvents.playerLeave.subscribe(({ playerId }) => void landed.delete(pla
 
 /** Whoever clicks every ten ticks loses nothing if one of these clicks was faster on its way than the one before. It comes a tick or two too early then, and waits for that long. @param {Player} player @param {Entity} target */
 function comeEarly(player, target) {
-    const { id, selectedSlotIndex: slot } = player, key = keyOf(player, target), last = landed.get(id), ago = system.currentTick - (last?.tick ?? 0);
-    if (last?.id !== target.id || ago < APART - LOST || ago > APART + 1 || waiting.has(id) || !holdsTwo(player) || !isSomebody(target)) return;
+    const { id, selectedSlotIndex: slot } = player, last = landed.get(id), now = system.currentTick, rest = APART - now + (last?.tick ?? 0);
+    if (last?.id !== target.id || rest < 0 || rest > LOST || waiting.has(id) || !target.isValid || !holdsTwo(player) || !isSomebody(target)) return;
     // The game is just working it out
-    if ((hits.get(key)?.tick ?? 0) >= system.currentTick - 1) return;
+    if ((hits.get(keyOf(player, target))?.tick ?? 0) >= now - 1) return;
     const strength = strengthNow(player, target), reach = Math.max(distanceToBox(target, player.getHeadLocation()), REACH);
-    /** @param {number} tries */
-    const click = (tries) => {
-        const now = system.currentTick;
+    const click = () => {
+        waiting.delete(id);
         // Another click can have taken its place
-        if (!canCut(player) || !holdsTwo(player) || player.selectedSlotIndex !== slot || stepAt(player, now) === undefined || !isNear(player, target, reach)) return void waiting.delete(id);
+        if (!canCut(player) || !holdsTwo(player) || player.selectedSlotIndex !== slot || stepAt(player, system.currentTick) === undefined || !isNear(player, target, reach)) return;
         late = strength;
         try {
             target.applyDamage(strength, { cause: EntityDamageCause.entityAttack, damagingEntity: player });
         } finally {
             late = undefined;
         }
-        // It can be a tick later than ten until somebody can be hurt again
-        if (hits.get(key)?.tick !== now && tries > 1) system.run(() => click(tries - 1));
-        else waiting.delete(id);
     };
+    // If the last one waited as well, the game protects them a little longer than ten ticks
+    if (!rest) return click();
     waiting.add(id);
-    system.runTimeout(() => click(2), Math.max(APART - ago, 1));
+    system.runTimeout(click, rest);
 }
 
 /** Whether somebody still can do anything with a katana. @param {Player} player */

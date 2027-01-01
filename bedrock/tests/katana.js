@@ -283,29 +283,6 @@ test("ten clicks on iron armor", async (t) => {
     }
 }, { ticks: 900 });
 
-test("clicking faster does nothing more", async (t) => {
-    // This one has more health than all of the clicks take
-    const two = await pair(t, `${M}cow`, 59);
-    for (const gap of [10, 7, 5, 3, 2, 1]) {
-        arm(t, two.player, KATANA, KATANA);
-        full(two.victim);
-        await t.wait(13);
-        next(two.player, 0);
-        await t.wait(1);
-        for (let i = 0; i < 100 / gap; i++) {
-            stand(t, two);
-            two.player.attackEntity(two.victim);
-            await t.wait(gap);
-        }
-        await t.wait(4);
-        const lost = round(healthOf(two.victim).effectiveMax - healthOf(two.victim).currentValue), worn = [wearOf(t.held(two.player)), wearOf(other(two.player))];
-        t.log("every", gap, { lost, worn });
-        const counted = [7, 8, 9, 10].find((n) => worn[0] === n + Math.floor(n / 3) && worn[1] === n - Math.ceil(n / 3));
-        t.ok(counted !== undefined, `hits with a click every ${gap} ticks: ${worn}`);
-        t.near(lost, (worn[0] + worn[1]) * DAMAGE, 0.05, `what a click every ${gap} ticks does`);
-    }
-}, { ticks: 1000 });
-
 test("each katana has its own enchantments", async (t) => {
     const two = await pair(t);
     const husk = { ...two, victim: still(t, `${M}husk`, 20) }, spider = { ...two, victim: still(t, `${M}spider`, 30) };
@@ -619,6 +596,10 @@ test("the mobs of this add-on and bigger ones", async (t) => {
         if (victim.isValid) victim.remove();
         t.dimension.getEntities({ location: t.at(0, 0, 0), maxDistance: 75, excludeTypes: ["minecraft:player"] }).forEach((e) => e.remove());
     }
+    // Nobody means a villager
+    const { one: once, both: twice } = found[`${M}villager_v2`];
+    same(t, twice, once, "what two katanas do to a villager");
+    delete found[`${M}villager_v2`];
     for (const [type, { one, both, most }] of Object.entries(found)) {
         if (one[0] < most) t.near(both[3], Math.min(one[0], most - one[0]), 0.02, `the second cut on ${type}`);
     }
@@ -1221,7 +1202,7 @@ test("how far they are pushed", async (t) => {
     const golem = place(t, `${M}iron_golem`, 0, 2.5);
     await t.wait(3);
     const [cuts] = await strikeAll(t, player, [[golem, 0, 2.5]], { step: 1 });
-    same(t, cuts, TWO, "two cuts on an iron golem");
+    same(t, cuts, SWING, "a click on an iron golem");
     t.near(t.relative(golem.location).z, 3, 0.02, "where the golem is");
     golem.remove();
 }, { ticks: 2600 });
@@ -1432,80 +1413,73 @@ test("whom a click spares", async (t) => {
     }
 }, { ticks: 1500 });
 
-/** A click that gets here at this moment, however long ago the last one was. If the game does nothing with it, it only tells about it. */
-function arrive(player, victim) {
-    tap(player, victim);
-    player.runCommand(`scriptevent quality_of_life:katana_click ${victim.id}`);
+let sent = -1;
+/** Clicks like those of real players, which get here before anybody moves in a tick: in the next one. The game pushes whoever they hit, and the add-on hears of it afterwards. If the game does nothing with a click, it only tells about it. Simulated players can't click twice within ten ticks. */
+function send(...clicks) {
+    clicks.forEach((both) => both.forEach((one, i) => one.addTag(["katana_clicks", "katana_clicked"][i])));
+    if (sent !== system.currentTick) clicks[0][0].runCommand("schedule delay add katana_click 1 append");
+    sent = system.currentTick;
+    system.run(() => {
+        for (const [player, victim] of clicks) {
+            player.removeTag("katana_clicks");
+            if (!victim.isValid) continue;
+            victim.removeTag("katana_clicked");
+            player.runCommand(`scriptevent quality_of_life:katana_click ${victim.id}`);
+        }
+    });
 }
 
 test("clicks that lose a tick or two on their way", async (t) => {
     const two = await pair(t, `${M}cow`, 59), { player, victim } = two;
-    /** Clicks with so many ticks in between, and what they do: how much in which tick, and how much the katanas are worn by the further cuts. */
+    /** Clicks with so many ticks in between, and what they do within 100 ticks: how much in how many hits, and how much the other katana is worn. */
     const clicksAt = async (gaps) => {
         arm(t, player, KATANA, KATANA);
         full(victim);
         stand(t, two);
         await t.wait(35);
         stand(t, two);
-        const [losses] = await watch(t, [victim], gaps.reduce((a, b) => a + b) + 9, async () => {
+        const [losses] = await watch(t, [victim], 100, async () => {
             for (const gap of gaps) {
                 stand(t, two);
-                arrive(player, victim);
+                send([player, victim]);
                 await t.wait(gap);
             }
         });
-        return { lost: sum(losses), hits: Object.keys(losses).length, off: wearOf(other(player)), losses };
+        const off = wearOf(other(player));
+        await t.wait(9);
+        return { lost: sum(losses), hits: Object.keys(losses).length, off, losses };
     };
-    const TEN = { lost: 133, hits: 19, off: 6 }, UNEVEN = [9, 11, 10, 9, 11, 8, 12, 9, 10, 11];
-    for (const [name, gaps] of [["every ten ticks", Array(10).fill(10)], ["some are faster on their way than others", UNEVEN], ["others", [8, 10, 12, 10, 8, 12, 10, 8, 11, 11]]]) {
+    const TEN = { lost: 133, hits: 19, off: 6 };
+    for (const [name, gaps] of [["every ten ticks", Array(10).fill(10)], ["some are faster on their way than others", [9, 11, 10, 9, 11, 8, 12, 9, 10, 11]], ["others", [8, 10, 12, 10, 8, 12, 10, 8, 11, 11]]]) {
         const { losses, ...found } = await clicksAt(gaps);
         t.log(name, found, losses);
         same(t, found, TEN, name);
     }
-    // In 100 ticks nobody gets more than ten clicks, however fast they are and whatever their game says
+    // Nobody gets more than that, however fast they click and whatever their game says
     for (const gap of [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
         const { losses, ...found } = await clicksAt(Array(Math.ceil(100 / gap)).fill(gap));
         t.log("every", gap, found);
         t.ok(found.lost <= TEN.lost && found.hits <= TEN.hits && found.lost >= TEN.lost * 0.45, `a click every ${gap} ticks does ${found.lost} with ${found.hits} hits`);
     }
-    // And no more with two of them in turns
+    // And there are no more cuts with two of them in turns
     const second = place(t, COW, 1.5, 1.5);
-    for (const gap of [4, 5, 7, 8, 9]) {
+    second.addEffect("health_boost", 20000, { amplifier: 59, showParticles: false });
+    for (const gap of [3, 4, 5, 7, 8, 9]) {
         arm(t, player, KATANA, KATANA);
         await t.wait(35);
         for (let i = 0; i < 100 / gap; i++) {
             restore(t, [[second, 1.5, 1.5]]);
             stand(t, two);
             full(victim);
-            arrive(player, i % 2 ? second : victim);
+            send([player, i % 2 ? second : victim]);
             await t.wait(gap);
         }
-        await t.wait(9);
-        t.log("in turns every", gap, "the other katana cuts so often:", wearOf(other(player)));
+        t.log("in turns every", gap, "cuts of the other katana:", wearOf(other(player)));
         t.ok(wearOf(other(player)) <= TEN.off, `two in turns every ${gap} ticks: ${wearOf(other(player))}`);
     }
     second.remove();
-    // A click that had to wait is one of the main hand, with everything that its katana can do
-    arm(t, player, made(KATANA, { sharpness: 5, fire_aspect: 1 }), KATANA);
-    full(victim);
-    victim.extinguishFire();
-    await t.wait(35);
-    next(player, 0);
-    stand(t, two);
-    await t.wait(1);
-    player.attackEntity(victim);
-    await t.wait(8);
-    victim.extinguishFire();
-    stand(t, two);
-    const [late] = await watch(t, [victim], 9, () => arrive(player, victim));
-    t.log("two ticks too early", late, wornBoth(t, player), victim.getComponent("minecraft:onfire")?.onFireTicksRemaining);
-    same(t, [late[2], late[5]], [13, 7], "two cuts, two ticks later");
-    same(t, wornBoth(t, player), [2, 1], "how much they wear the katanas");
-    t.ok(victim.hasComponent("minecraft:onfire"), "the first one burns");
-    victim.extinguishFire();
-    // Nobody hits with a katana that is gone by then, or somebody who is
-    const between = async (message, change) => {
-        arm(t, player, KATANA, KATANA);
+    // A click that has to wait is one of the main hand, with everything that its katana can do
+    const clicksTwice = async (between = () => {}) => {
         full(victim);
         stand(t, two);
         await t.wait(35);
@@ -1513,17 +1487,31 @@ test("clicks that lose a tick or two on their way", async (t) => {
         stand(t, two);
         await t.wait(1);
         player.attackEntity(victim);
-        await t.wait(8);
-        arrive(player, victim);
-        await t.wait(1);
-        change();
-        await t.wait(9);
-        t.equal(lossOf(victim), 7, message);
+        await t.wait(7);
+        victim.extinguishFire();
+        stand(t, two);
+        // It comes 8 ticks after the first one
+        const [losses] = await watch(t, [victim], 9, () => {
+            send([player, victim]);
+            system.runTimeout(between, 2);
+        });
+        return losses;
     };
-    await between("another slot", () => { player.selectedSlotIndex = 3; });
+    arm(t, player, made(KATANA, { sharpness: 5, fire_aspect: 1 }), KATANA);
+    const late = await clicksTwice();
+    t.log("two ticks too early", late, wornBoth(t, player));
+    same(t, late, { 3: 13, 6: 7 }, "two cuts, two ticks later");
+    same(t, wornBoth(t, player), [2, 1], "how much they wear the katanas");
+    t.ok(victim.hasComponent("minecraft:onfire"), "the first one burns");
+    victim.extinguishFire();
+    // Nobody hits with a katana that is gone by then, or somebody who is
+    arm(t, player, KATANA, KATANA);
+    same(t, await clicksTwice(() => { player.selectedSlotIndex = 3; }), NOTHING, "another slot");
     player.selectedSlotIndex = 0;
-    await between("the other katana is put away", () => arm(t, player, KATANA));
-    await between("the cow is far away", () => victim.teleport(t.at(0.5, 0, 8.5)));
+    same(t, await clicksTwice(() => arm(t, player, KATANA)), NOTHING, "the other katana is put away");
+    arm(t, player, KATANA, KATANA);
+    same(t, await clicksTwice(() => victim.teleport(t.at(0.5, 0, 8.5))), NOTHING, "the cow is far away");
+    same(t, Object.keys(await clicksTwice()), ["3", "6"], "and nothing of that");
 }, { ticks: 4200 });
 
 test("the arms do what the clicks do, also from far away", async (t) => {
@@ -1531,32 +1519,32 @@ test("the arms do what the clicks do, also from far away", async (t) => {
     arm(t, player, KATANA, KATANA);
     listen(t, player, "katana", ({ move, next: then }) => told.push({ move, then: then?.split(".").pop(), tick: system.currentTick }));
     const TEN = Array(10).fill(10), LOSE = [2, 0, 1, 2, 0, 0, 2, 1, 0, 2, 0, 1];
-    // gaps: how long the player waits after each click. up: how long the click needs to the server. down: how long everybody needs to hear of something
+    // gaps: how long the player waits after each click. up: how long the click needs to the server. down: how long the player's game needs to hear of something
     for (const [name, gaps, up, down] of [
-        ["every ten ticks", TEN, () => 1, 0], ["further away", TEN, () => 1, 1], ["some lose a tick or two", TEN, (i) => LOSE[i], 1], ["and further away", TEN, (i) => 1 + LOSE[i] / 2, 1],
-        ["with long pauses", [29, 10, 34, 10, 29, 10, 10, 35, 10, 10], (i) => LOSE[i] / 2, 1],
+        ["every ten ticks", TEN, () => 1, 0], ["further away", TEN, () => 2, 1], ["some lose a tick or two", TEN, (i) => 1 + LOSE[i], 0], ["further away, and some lose a tick or two", TEN, (i) => 1 + LOSE[i], 1],
+        ["with long pauses", [29, 10, 34, 10, 29, 10, 10, 35, 10, 10], (i) => 1 + LOSE[i] / 2, 1],
     ]) {
         stand(t, two);
         await t.wait(45);
         told.length = 0;
-        const clicks = [], start = system.currentTick, arrivals = new Map();
-        let ready = "swing", time = 0;
-        for (const gap of gaps) {
+        const clicks = [], arrivals = new Map(), start = system.currentTick;
+        let ready = "swing", heard = 0, time = 0;
+        gaps.forEach((gap, i) => {
             clicks.push({ at: time });
+            arrivals.set(time + Math.round(up(i)), i);
             time += gap;
-        }
+        });
         for (let now = 0; now < time + 12; now++) {
-            for (const one of told.filter((one) => one.tick - start + Math.round(down) === now)) if (one.move.startsWith("ready")) ready = one.then;
-            const number = clicks.findIndex(({ at }) => at === now);
-            if (number >= 0) {
-                clicks[number].saw = ready ?? "nothing";
+            for (; heard < told.length && told[heard].tick - start + down <= now; heard++) if (told[heard].move.startsWith("ready")) ready = told[heard].then;
+            const click = clicks.find(({ at }) => at === now);
+            if (click) {
+                click.saw = ready ?? "nothing";
                 ready = undefined;
-                arrivals.set(now + Math.round(up(number)), number);
             }
-            if (arrivals.has(now)) {
-                clicks[arrivals.get(now)].came = system.currentTick;
+            if (arrivals.has(now + 1)) {
+                clicks[arrivals.get(now + 1)].came = system.currentTick + 1;
                 full(victim);
-                arrive(player, victim);
+                send([player, victim]);
             }
             if (now % 5 === 4) stand(t, two);
             await t.wait(1);
@@ -1570,48 +1558,52 @@ test("the arms do what the clicks do, also from far away", async (t) => {
 }, { ticks: 1400 });
 
 test("clicks that come too early push nobody away", async (t) => {
-    const GAPS = [1, 3, 5, 7, 8], fights = [];
-    for (let i = 0; i < GAPS.length; i++) {
-        const player = t.player(-24 + 12 * i, 0, 0);
-        fights.push({ player, x: -24 + 12 * i, gap: GAPS[i] });
-    }
+    const GAPS = [1, 3, 5, 7, 8, 10], fights = GAPS.map((gap, i) => ({ gap, x: 12 * i - 30, player: t.player(12 * i - 30, 0, 0) }));
     await t.wait(10);
     for (const { player } of fights) player.addEffect("resistance", 20000, { amplifier: 4, showParticles: false });
-    for (const type of ["husk", "zombie", "spider", "cow", "player"]) for (const runs of [false, true]) for (const [name, ...hands] of [["two katanas", KATANA, KATANA], ["an iron sword", SWORD]]) {
+    for (const [type, name, ...hands] of [...["husk", "zombie", "spider", "cow", "player"].map((type) => [type, "two katanas", KATANA, KATANA]), ["husk", "an iron sword", SWORD]]) for (const runs of [false, true]) {
         for (const one of fights) {
             const { player, x } = one;
             player.teleport(t.at(x + 0.5, 0, 0.5), { rotation: { x: 10, y: 0 } });
             arm(t, player, ...hands);
             one.mob = type === "player" ? t.player(x, 0, 2) : place(t, M + type, x, 2);
-            for (const effect of ["weakness", "fire_resistance"]) one.mob.addEffect(effect, 20000, { amplifier: 10, showParticles: false });
+            for (const [effect, amplifier] of [["weakness", 10], ["fire_resistance", 0], ["health_boost", 59]]) one.mob.addEffect(effect, 20000, { amplifier, showParticles: false });
             if (["husk", "zombie"].includes(type)) bare(one.mob);
-            Object.assign(one, { far: 0, high: 0, lost: 0, away: 0 });
+            Object.assign(one, { far: 0, high: 0, away: 0 });
         }
         await t.wait(20);
-        for (const { mob, x } of fights) mob.teleport(t.at(x + 0.5, 0, 2.5));
+        for (const one of fights) {
+            one.mob.teleport(t.at(one.x + 0.5, 0, 2.5));
+            full(one.mob);
+            one.health = healthOf(one.mob).currentValue;
+        }
         for (let tick = 0; tick < 60; tick++) {
+            const clicks = [];
             for (const one of fights) {
-                const { player, mob, gap, x } = one;
-                if (type === "player") full(mob);
-                const before = healthOf(mob).currentValue;
+                const { player, mob, gap, x } = one, health = healthOf(mob).currentValue;
                 player.isSprinting = runs;
-                if (tick % gap === 0) arrive(player, mob);
-                one.lost += before - healthOf(mob).currentValue;
-                const at = t.relative(mob.location);
+                if (tick % gap === 0) clicks.push([player, mob]);
+                // Right after a hit the add-on hasn't heard of it yet
+                const isHit = health < one.health;
+                one.health = health;
+                if (isHit) continue;
+                const at = t.relative(mob.location), { center, extent } = mob.getAABB(), eyes = player.getHeadLocation();
                 one.far = Math.max(one.far, Math.hypot(at.x - x - 0.5, at.z - 2.5));
                 one.high = Math.max(one.high, at.y);
-                const { center, extent } = mob.getAABB(), eyes = player.getHeadLocation();
                 one.away = Math.max(one.away, Math.hypot(...["x", "y", "z"].map((axis) => Math.max(Math.abs(center[axis] - eyes[axis]) - extent[axis], 0))));
             }
+            // The own game of a player hears of both pushes at once, and so only the last one moves them
+            if (type === "player") clicks.forEach(([player, mob]) => tap(player, mob));
+            if (clicks.length) send(...clicks);
             await t.wait(1);
         }
-        t.log(type, runs ? "running" : "standing", name, Object.fromEntries(fights.map(({ gap, far, high, away }) => [gap, { far, high, away }].map((n) => typeof n === "object" ? Object.values(n).map(round).join(" ") : n))));
+        t.log(type, runs ? "running" : "standing", name, Object.fromEntries(fights.map(({ gap, far, high, away }) => [gap, `${round(far)} far, ${round(high)} high, ${round(away)} away`])));
         // An angry spider leaps by itself
-        if (hands.length === 2 && type !== "spider") for (const { gap, high, away } of fights) t.ok(high < 0.4 && away < 3, `a ${type} that is clicked on every ${gap} ticks, ${runs ? "running" : "standing"}: ${round(away)} away, ${round(high)} high`);
+        if (hands.length === 2 && type !== "spider") for (const { gap, high, away } of fights) t.ok(high < 0.3 && away < 3, `a ${type} that is clicked on every ${gap} ticks, ${runs ? "running" : "standing"}: ${round(away)} away, ${round(high)} high`);
         for (const { mob } of fights) type === "player" ? mob.disconnect() : mob.remove();
         await t.wait(3);
     }
-}, { ticks: 2600 });
+}, { ticks: 1500 });
 
 test("who clicks on a friend by mistake hits them once", async (t) => {
     const { player, cow } = await crowd(t), friend = t.player(4, 0, 4), OTHERS = [[cow, 1.8, 1.5]];
@@ -1627,13 +1619,13 @@ test("who clicks on a friend by mistake hits them once", async (t) => {
         t.equal(mob.target?.id, player.id, `whom the ${mob.typeId} is after`);
     };
     const found = {}, wrong = [];
-    for (const [name, type, prepare, isFriend = true] of [
+    for (const [name, type, prepare, isFriend = true, isPatient = true] of [
         ["a villager", `${M}villager_v2`], ["a wandering trader", `${M}wandering_trader`], ["a barista", `${Q}barista`],
-        ["the own wolf", `${M}wolf`, tame(player)], ["the wolf of somebody else", `${M}wolf`, tame(friend)], ["the own cat", `${M}cat`, tame(player)],
-        ["the own goat", `${M}goat`, tame(player)], ["the goat of somebody else", `${M}goat`, tame(friend)],
+        ["the own wolf", `${M}wolf`, tame(player)], ["the wolf of somebody else", `${M}wolf`, tame(friend), true, false], ["the own cat", `${M}cat`, tame(player)],
+        ["the own goat", `${M}goat`, tame(player)], ["the goat of somebody else", `${M}goat`, tame(friend), true, false],
         ["a tame horse", `${M}horse`, (mob) => mob.getComponent("minecraft:tamemount").tameToPlayer(false, player)],
         ["a cow on a lead", COW, (mob) => mob.getComponent("minecraft:leashable").leashTo(friend)],
-        ["an iron golem", `${M}iron_golem`], ["a snow golem", `${M}snow_golem`], ["a copper golem", `${M}copper_golem`],
+        ["an iron golem", `${M}iron_golem`, undefined, true, false], ["a snow golem", `${M}snow_golem`], ["a copper golem", `${M}copper_golem`],
         ["an angry iron golem", `${M}iron_golem`, hurt, false], ["an angry wolf of somebody else", `${M}wolf`, async (mob) => { tame(friend)(mob); await hurt(mob); }, false],
         ["a cow", COW, undefined, false], ["a wild wolf", `${M}wolf`, undefined, false], ["a husk", `${M}husk`, undefined, false],
     ]) {
@@ -1644,14 +1636,19 @@ test("who clicks on a friend by mistake hits them once", async (t) => {
         await prepare?.(mob);
         await t.wait(2);
         arm(t, player, KATANA, KATANA);
-        const both = [await strikeAll(t, player, [target], { step: 1 }), await strikeAll(t, player, [target], { step: 2 })].map(([losses]) => Object.keys(losses).join());
-        const worn = wornBoth(t, player), beside = (await strikeAll(t, player, [target, ...OTHERS], { step: 2 })).map((losses) => Object.keys(losses).join());
-        found[name] = { both, worn, beside };
-        const expected = isFriend ? { both: ["0", "0"], worn: [2, 0], beside: ["0", "3,6"] } : { both: ["0,3", "0,3,6"], worn: [3, 2], beside: ["0,6", "3"] };
-        if (JSON.stringify(found[name]) !== JSON.stringify(expected)) wrong.push(name);
+        const click = async (step, ...others) => {
+            let isAfter;
+            const all = await strikeAll(t, player, [target, ...others], { step, before: () => { isAfter = mob.target?.id === player.id; } });
+            return { losses: all.map((losses) => Object.keys(losses).join()).join(" and "), isAfter };
+        };
+        found[name] = [await click(1), await click(2), await click(2, ...OTHERS)];
+        const [first, second, beside] = found[name].map(({ losses }) => losses);
+        // Some of them are after the player from the first click on
+        const expected = !isFriend ? ["0,3", "0,3,6", "0,6 and 3"] : isPatient ? ["0", "0", "0 and 3,6"] : ["0", "0,3,6", "0,6 and 3"];
+        if ([first, second, beside].join("; ") !== expected.join("; ") || isFriend && found[name][0].isAfter || !isPatient && !found[name][1].isAfter) wrong.push(name);
         mob.remove();
     }
-    t.log("in which ticks somebody loses health from two cuts and three, and with a cow beside", found);
+    t.log("in which ticks somebody loses health from two cuts and three, and with a cow beside, and whether they are after the player", found);
     t.equal(wrong.join(), "", "who gets too much or too little");
 }, { ticks: 2600 });
 

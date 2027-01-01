@@ -59,17 +59,17 @@ const does = {
             entity_runtime_id: target, action_type: "attack", hotbar_slot: 0, hand: "main_hand", held_item: inventory[0] ?? empty, player_pos: position, click_pos: { x: 0, y: 1, z: 0 } } } });
     },
     run(how) { runs = how === "false" ? false : how; },
-    watch(id) { watched = { number: String(numbers.get(id)), at: performance.now(), heard: [] }; setTimeout(() => { say("where", watched.heard.join(" ")); watched = undefined; }, 1000); },
+    watch(id) { watched = { number: String(id === "self" ? client.entityId : numbers.get(id)), at: performance.now(), heard: [] }; setTimeout(() => { say("where", watched.heard.join(" ")); watched = undefined; }, 1000); },
     leave() { client.disconnect(); setTimeout(() => process.exit(0), 300); },
 };
 // What the arm of this player does on the screen
-let ready, began = -1e9, down = 0, seen = [];
+let begin = 0, ready, began = -1e9, down = 0, seen = [];
 const now = () => performance.now();
 const short = (text) => text.split(".").pop();
 client.on("animate_entity", (p) => {
     const name = short(p.animation);
     if (p.animation.includes(".katana.")) setTimeout(() => {
-        if (name.startsWith("ready")) ready = name === "ready" ? undefined : short(p.next_state);
+        if (name.startsWith("ready")) { ready = name === "ready" ? undefined : short(p.next_state); if (p.next_state !== undefined) seen.push(`(${Math.round((now() - begin) / 5) / 10} ${ready})`); }
         else if (name.endsWith("_late") && now() - began > 350) { began = now(); seen.push(`${name}+${Math.round((now() - seen.at) / 50)}`); ready = undefined; }
     }, down);
 });
@@ -80,12 +80,13 @@ does.clicks = (how) => {
     seen = [];
     let time = 0;
     const start = now();
+    begin = start;
     gaps.forEach((gap, i) => {
         setTimeout(() => {
             const sees = ready ?? "normal";
             if (ready) began = now();
             ready = undefined;
-            seen.push(`${i + 1}:${sees}`);
+            seen.push(`${i + 1}:${sees}@${Math.round((now() - begin) / 5) / 10}`);
             seen.at = now();
             setTimeout(() => does.hit(id), up[i] * 50);
         }, start + time * 50 - now());
