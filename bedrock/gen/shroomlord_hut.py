@@ -181,7 +181,7 @@ def foundation(x, z):
     return None
 
 
-def structure(depth=DEPTH):
+def structure(depth=0):
     """The hut as a .mcstructure file. Its floor is the layer number depth."""
     java = read_java(SOURCE)
     palette = java["palette"]
@@ -279,11 +279,11 @@ def generation(pack):
             "start_pool": name,
             "max_depth": 1,
             "heightmap_projection": "ocean_floor",
-            "start_height": {"type": "constant", "value": {"absolute": -DEPTH}},
+            "start_height": {"type": "constant", "value": {"absolute": 0}},
             # The game gives up on a place where the hut would reach into this space above the bottom of the world
-            "dimension_padding": {"bottom": LOWEST_FLOOR - DEPTH - BOTTOM_OF_WORLD, "top": 0},
+            "dimension_padding": {"bottom": LOWEST_FLOOR - BOTTOM_OF_WORLD, "top": 0},
             "liquid_settings": "ignore_waterlogging",
-            "terrain_adaptation": "none",
+            "terrain_adaptation": "beard_thin",
         },
     })
     pack.behavior("worldgen/structure_sets/mushroom_hut.json", {
