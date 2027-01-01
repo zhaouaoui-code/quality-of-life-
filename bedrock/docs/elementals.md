@@ -29,7 +29,7 @@ who are in the water, and after everyone who hit it first. It does not hum: you 
 - The balls that a wave shoots burst at the first one they hit as well, but only splash 2.5 blocks far, for 3 damage.
 
 Neither ball hurts the pets or the team of whoever threw it, but animals and villagers do get wet, so mind where you throw a wave ball.
-Breezes throw both balls back.
+Breezes throw both balls back. Like other monsters, grazes and waves take less from you on Easy and more on Hard.
 
 ## Different from Java
 
