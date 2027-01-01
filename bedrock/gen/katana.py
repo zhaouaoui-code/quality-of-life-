@@ -1,7 +1,12 @@
 """Ferrite dust from rivers, the purest iron that it is smelted into, and the katana."""
+from . import katana_looks
 from .lib import full
 
 DUST, NUGGET, INGOT = full("ferrite_dust"), full("purest_iron_nugget"), full("purest_iron_ingot")
+
+# How much faster than the hand it breaks these blocks, like every sword
+LEAVES = ["oak_leaves", "spruce_leaves", "birch_leaves", "jungle_leaves", "acacia_leaves", "dark_oak_leaves", "mangrove_leaves", "cherry_leaves", "pale_oak_leaves", "azalea_leaves", "azalea_leaves_flowered"]
+CUTS = {"web": 15, "bamboo": 30, "bamboo_sapling": 30, **{block: 1.5 for block in ("pumpkin", "carved_pumpkin", "lit_pumpkin", "melon_block", "cocoa", "vine", *LEAVES)}}
 
 
 def build(pack):
@@ -36,6 +41,11 @@ def katana(pack):
             {"items": [full("katana")], "repair_amount": "context.other->q.remaining_durability + 0.12 * context.other->q.max_durability"},
             {"items": [INGOT], "repair_amount": "q.max_durability * 0.25"}]},
         "can_destroy_in_creative": False,
+        "digger": {"use_efficiency": False, "destroy_speeds": [{"block": f"minecraft:{name}", "speed": speed} for name, speed in CUTS.items()]},
+        "quality_of_life:katana": {},
         "tags": {"tags": ["minecraft:is_sword", "minecraft:is_tool", "minecraft:iron_tier"]},
     }, category="equipment", group="minecraft:itemGroup.name.sword")
+    # a script puts this below the name
+    pack.name("quality_of_life.katana.lore", "§r§7One in each hand: every click hits twice")
     pack.shaped("katana", ["I", "I", "S"], {"I": INGOT, "S": "stick"}, "katana")
+    katana_looks.build(pack)
