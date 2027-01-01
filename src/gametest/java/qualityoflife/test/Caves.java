@@ -291,6 +291,7 @@ final class Caves {
 		Map<String, Integer> counts = new HashMap<>();
 		List<String> problems = new ArrayList<>();
 		Set<BlockPos> seen = new HashSet<>();
+		Set<BlockPos> running = new HashSet<>();
 		int[][] edges = new int[2][2];
 
 		for (BlockPos at : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) {
@@ -324,6 +325,10 @@ final class Caves {
 
 				if (!state.getFluidState().isEmpty()) {
 					counts.merge(state.getFluidState().is(FluidTags.LAVA) ? "lava" : state.getFluidState().isSource() ? "water" : "running water", 1, Integer::sum);
+
+					if (state.getFluidState().is(FluidTags.WATER) && !state.getFluidState().isSource()) {
+						running.add(at.immutable());
+					}
 				}
 			}
 
@@ -365,6 +370,7 @@ final class Caves {
 			}
 		}
 
+		countSprings(level, running, counts);
 		counts.put("edge percent", edges[0][0] == 0 ? 100 : Math.round(1500.0F * edges[1][0] / edges[0][0]));
 		BoundingBox surroundings = box.inflatedBy(40);
 		Map<BlockPos, BlockPos> both = walkBelow(level, cave, surroundings, 1);
@@ -437,6 +443,33 @@ final class Caves {
 
 		seen.addAll(rock);
 		return true;
+	}
+
+	/** Where the water comes from that runs through the cave: a spring is a single block in the rock, everything else is a pool that the cave has cut open. */
+	private static void countSprings(ServerLevel level, Set<BlockPos> running, Map<String, Integer> counts) {
+		Set<BlockPos> seen = new HashSet<>(running);
+		ArrayDeque<BlockPos> waiting = new ArrayDeque<>(running);
+
+		while (!waiting.isEmpty() && seen.size() < 5000) {
+			BlockPos pos = waiting.poll();
+
+			for (Direction direction : Direction.values()) {
+				BlockPos beside = pos.relative(direction);
+
+				if (!level.getFluidState(beside).is(FluidTags.WATER) || !seen.add(beside)) {
+					continue;
+				}
+
+				if (!level.getFluidState(beside).isSource()) {
+					waiting.add(beside);
+					continue;
+				}
+
+				boolean isSpring = Direction.stream().noneMatch(side -> level.getFluidState(beside.relative(side)).is(FluidTags.WATER) && level.getFluidState(beside.relative(side)).isSource());
+				counts.merge(isSpring ? "springs" : "cut pools", 1, Integer::sum);
+				System.out.println("PLAYTHROUGH note: water runs from " + beside.toShortString() + " between " + Direction.stream().map(side -> BuiltInRegistries.BLOCK.getKey(level.getBlockState(beside.relative(side)).getBlock()).getPath()).toList());
+			}
+		}
 	}
 
 	/** Whether nothing but air is below the lowest log of a trunk. */
