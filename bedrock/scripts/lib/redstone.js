@@ -50,18 +50,27 @@ function charges(neighbor) {
     return typeId.endsWith("_button") && (permutation.getState("minecraft:block_face") ?? FACINGS[Number(permutation.getState("facing_direction"))]) === way;
 }
 
-/** Dust always bends to these. @param {Neighbor} neighbor */
-const drawsDust = ({ other }) => other.typeId === DUST || IS_SOURCE.test(other.typeId);
-/** Whether there is nothing at this side of dust that it may bend to, nor dust a step higher or lower. @param {Neighbor} neighbor */
-const leavesDust = ({ other }) => ![IS_UNSURE, IS_SOURCE, GIVES_AHEAD].some((kind) => kind.test(other.typeId)) && ![blockAbove(other), blockBelow(other)].some((step) => step?.typeId === DUST);
+/** Dust always bends to these. @param {string} type */
+const drawsDust = (type) => type === DUST || IS_SOURCE.test(type);
+
+/** Whether dust bends to what is at this side of it, or undefined if nobody can be sure. @param {Block} dust @param {Neighbor} side */
+function isBent(dust, { other, way }) {
+    const { typeId } = other;
+    if (drawsDust(typeId)) return true;
+    if (/(repeater|comparator)$/.test(typeId)) return [way, OPPOSITE[way]].includes(`${other.permutation.getState("minecraft:cardinal_direction")}`) || undefined;
+    // Dust a step higher or lower, if nothing is in between
+    if (blockAbove(other)?.typeId === DUST) return blockAbove(dust)?.isAir || undefined;
+    if (blockBelow(other)?.typeId === DUST) return other.isAir || undefined;
+    return GIVES_AHEAD.test(typeId) || IS_UNSURE.test(typeId) ? undefined : false;
+}
 
 /** Where dust beside us leads, or undefined if nobody can be sure. Like in the game it gives us nothing if it bends to one of the sides across. @param {Neighbor} dust */
 function findEnd({ other, way }) {
     if (way === "up" || way === "down") return undefined;
-    const sides = around(other).filter((one) => one.way !== "up" && one.way !== "down" && one.way !== OPPOSITE[way]), across = sides.filter((one) => one.way !== way), from = sides.find((one) => one.way === way);
-    if (across.some(drawsDust)) return "past us";
-    const isStraight = from && (drawsDust(from) || (GIVES_AHEAD.test(from.other.typeId) && looksAtUs(from)));
-    return isStraight && across.every(leavesDust) ? "here" : undefined;
+    const sides = around(other).filter((one) => one.way !== "up" && one.way !== "down" && one.way !== OPPOSITE[way]), from = sides.find((one) => one.way === way);
+    const bends = sides.filter((one) => one !== from).map((side) => isBent(other, side));
+    if (bends.includes(true)) return "past us";
+    return from && !bends.includes(undefined) && (drawsDust(from.other.typeId) || (GIVES_AHEAD.test(from.other.typeId) && looksAtUs(from))) ? "here" : undefined;
 }
 
 /** What beside us makes sure that the power of a neighbor reaches us as long as it has power itself. Or undefined, if it doesn't or nobody can be sure. @param {Neighbor} neighbor */

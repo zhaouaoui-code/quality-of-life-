@@ -84,7 +84,11 @@ function follow(event) {
 
 /** @type {BlockCustomComponent} The game also tells it while the land is being unloaded. */
 const follower = {
-    onPlace: ({ block }) => void tried.delete(nameOf(partsOf(block)[0])),
+    onPlace: ({ block }) => {
+        const [first] = partsOf(block);
+        tried.delete(nameOf(first));
+        watch.start(first, true);
+    },
     onNeighborChanged: follow,
     onRedstoneUpdate: ({ block, powerLevel }) => block.isValid && watch.hear(partsOf(block)[0], powerLevel),
     onTick: ({ block }) => {

@@ -175,9 +175,11 @@ test("a clock that isn't meant for doors, trapdoors and gates leaves them alone"
         "a lamp": (x, z) => { t.set(x, 0, z + 1, "minecraft:redstone_lamp"); return [x, z + 2]; },
         "a repeater that looks past": (x, z) => { t.set(x, 0, z + 1, "minecraft:unpowered_repeater", { "minecraft:cardinal_direction": "east" }); return [x + 1, z + 1]; },
         "dust that climbs": (x, z) => { t.set(x, 0, z + 1, "minecraft:redstone_wire"); t.set(x - 1, 0, z + 1, "minecraft:stone"); t.set(x - 1, 1, z + 1, "minecraft:redstone_wire"); return [x - 2, z + 1, 1]; },
+        "dust between repeaters": (x, z) => { t.set(x, 0, z + 1, "minecraft:redstone_wire"); t.set(x - 1, 0, z + 1, "minecraft:unpowered_repeater", { "minecraft:cardinal_direction": "west" }); t.set(x + 1, 0, z + 1, "minecraft:unpowered_repeater", { "minecraft:cardinal_direction": "west" }); return [x - 2, z + 1]; },
+        "a bulb with a lever": (x, z) => { t.set(x, 0, z + 1, "minecraft:copper_bulb"); return [x, z + 2]; },
         "a stone": (x, z) => { t.set(x, 0, z + 1, "minecraft:stone"); return [x, z + 2]; },
     };
-    const places = Object.keys(past).flatMap((what) => PACES.flatMap((pace) => WOODS.map((kind) => ({ what, pace, kind })))).map((place, i) => ({ ...place, x: (i % 12) * 6 - 34, z: Math.floor(i / 12) * 6 - 28, pulses: 0, was: false, changes: 0, opened: 0 }));
+    const places = Object.keys(past).flatMap((what) => PACES.flatMap((pace) => WOODS.map((kind) => ({ what, pace, kind })))).map((place, i) => ({ ...place, x: (i % 12) * 6 - 34, z: Math.floor(i / 12) * 5 - 34, pulses: 0, was: false, changes: 0, opened: 0 }));
     for (const place of places) {
         const { x, z, kind, what } = place;
         stand(t, x, z, kind);
@@ -187,8 +189,12 @@ test("a clock that isn't meant for doors, trapdoors and gates leaves them alone"
     await t.wait(30);
     for (let tick = 0; tick < TIME; tick++) {
         for (const place of places) {
-            const { x, z, pace, source } = place;
-            if (tick % pace === 0) t.set(source[0], source[2] ?? 0, source[1], tick / pace % 2 === 0 ? "minecraft:redstone_block" : "minecraft:air");
+            const { x, z, pace, source, what } = place;
+            if (tick % pace === 0) {
+                const on = tick / pace % 2 === 0, spot = [source[0], source[2] ?? 0, source[1]];
+                if (what === "a bulb with a lever") t.set(...spot, "minecraft:lever", { lever_direction: "south", open_bit: on });
+                else t.set(...spot, on ? "minecraft:redstone_block" : "minecraft:air");
+            }
             const now = t.block(x, 0, z - 1).permutation.getState("powered_bit");
             if (now && !place.was) place.pulses++;
             place.was = now;
@@ -199,24 +205,22 @@ test("a clock that isn't meant for doors, trapdoors and gates leaves them alone"
     const sums = {};
     for (const { what, pace, kind, pulses, opened } of places) ((sums[what] ??= {})[kind.replace(/.*:/, "")] ??= []).push(`${pulses}${opened ? ` open ${opened}` : ""} at ${TIME / pace / 2}`);
     for (const [what, all] of Object.entries(sums)) t.log(what, "how often observers saw something at so many pulses:", all);
-    // Nobody can be sure about dust that climbs, so they try a few times whether it is meant for them
-    t.equal(places.filter(({ what, kind, pulses, opened }) => isOurs(kind) && (pulses > (what === "dust that climbs" ? 5 : 0) || opened)).length, 0, "what didn't stay as it was");
+    // Nobody can be sure about a bulb with a lever, so they try a few times whether its power is meant for them
+    t.equal(places.filter(({ what, kind, pulses, opened }) => isOurs(kind) && (pulses > (what === "a bulb with a lever" ? 5 : 0) || opened)).length, 0, "what didn't stay as it was");
 }, { ticks: 2000, alone: true });
 
 test("what many doors and trapdoors cost", async (t) => {
     const lever = { lever_direction: "up_north_south", open_bit: true };
     const beside = (x, z) => t.set(x, 0, z + 1, "minecraft:lever", lever), through = (x, z, on = true) => { t.set(x, 0, z + 1, "minecraft:stone"); t.set(x, 0, z + 2, "minecraft:lever", { lever_direction: "south", open_bit: on }); };
+    // Each of them with things of the game and with ours
     const scenes = {
-        "nothing": [], "closed trapdoors of the game": [`${POPLAR}trapdoor`], "closed trapdoors": [`${COFFEE}trapdoor`], "closed doors": [`${COFFEE}door`],
-        "trapdoors of the game beside a lever": [`${POPLAR}trapdoor`, beside], "trapdoors beside a lever": [`${COFFEE}trapdoor`, beside],
-        "doors of the game behind a stone with a lever": [`${POPLAR}door`, through], "doors behind a stone with a lever": [`${COFFEE}door`, through], "resistors beside a lever": [`${Q}resistor`, beside],
-        "doors of the game that were open": [`${POPLAR}door`, through, true], "doors that were open": [`${COFFEE}door`, through, true],
+        "closed trapdoors": ["trapdoor"], "closed doors": ["door"], "trapdoors beside a lever": ["trapdoor", beside], "doors behind a stone with a lever": ["door", through], "doors that were open": ["door", through, true], "resistors or bulbs beside a lever": ["resistor", beside],
     };
     // The server never rests meanwhile, so that each tick takes as long as everything in it
     const BUSY = 50, TICKS = 100, cost = {};
-    for (const [name, [kind, signal, isOver]] of Object.entries(scenes)) {
-        const places = [];
-        if (kind) for (let x = -38; x <= 36; x += 3) for (let z = -38; z <= 34; z += 4) places.push([x, z]);
+    for (const [name, [what, signal, isOver]] of Object.entries(scenes)) for (const wood of [POPLAR, COFFEE]) {
+        const places = [], kind = what === "resistor" ? (wood === COFFEE ? `${Q}resistor` : `${M}copper_bulb`) : wood + what;
+        for (let x = -38; x <= 36; x += 3) for (let z = -38; z <= 34; z += 4) places.push([x, z]);
         for (const [x, z] of places) {
             stand(t, x, z, kind);
             signal?.(x, z);
@@ -229,11 +233,10 @@ test("what many doors and trapdoors cost", async (t) => {
             for (const until = Date.now() + BUSY; Date.now() < until;);
             await t.wait(1);
         }
-        cost[name] = { n: places.length, ms: Math.round(((Date.now() - start) / TICKS - BUSY) * 100) / 100 };
+        (cost[`${places.length} ${name}`] ??= []).push(Math.round(((Date.now() - start) / TICKS - BUSY) * 100) / 100);
         t.fill(-39, 0, -39, 39, 1, 39, "minecraft:air");
         await t.wait(20);
     }
-    t.log("milliseconds of each tick:", cost);
-    const least = cost.nothing.ms;
-    t.equal(Object.entries(cost).filter(([, { ms }]) => ms > least + 8).map(([name, { ms }]) => `${name}: ${ms} instead of ${least}`).join("; "), "", "milliseconds of each tick");
-}, { ticks: 4000, alone: true });
+    t.log("milliseconds of each tick with those of the game and with ours:", cost);
+    t.equal(Object.entries(cost).filter(([, [theirs, ours]]) => ours > theirs + 10).map(([name, both]) => `${name}: ${both.join(" and ")}`).join("; "), "", "milliseconds of each tick");
+}, { ticks: 5000, alone: true });

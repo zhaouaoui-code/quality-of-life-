@@ -807,12 +807,14 @@ test("the same things open doors, trapdoors and gates as those of the game", asy
         "dust behind a repeater": [[0, 0, 1, "redstone_wire"], [0, 0, 2, "unpowered_repeater", { "minecraft:cardinal_direction": "south" }], [0, 0, 3, source]], "dust beside a repeater": [[0, 0, 1, "redstone_wire"], [-1, 0, 1, "unpowered_repeater", { "minecraft:cardinal_direction": "east" }], [0, 0, 2, source]],
         "dust between stones": [[0, 0, 1, "redstone_wire"], [-1, 0, 1, "stone"], [1, 0, 1, "glass"], [0, 0, 2, source]], "dust between a piston and a lamp": [[0, 0, 1, "redstone_wire"], [-1, 0, 1, "piston", { facing_direction: 1 }], [1, 0, 1, "redstone_lamp"], [0, 0, 2, source]],
         "dust that also climbs": [[0, 0, 1, "redstone_wire"], [-1, 0, 1, "stone"], [-1, 1, 1, "redstone_wire"], [0, 0, 2, source]], "dust that also goes down": [[0, 0, 1, "redstone_wire"], [-1, -1, 1, "redstone_wire"], [0, 0, 2, source]],
+        "dust that a repeater at its side leads to": [[0, 0, 1, "redstone_wire"], [-1, 0, 1, "unpowered_repeater", { "minecraft:cardinal_direction": "west" }], [-2, 0, 1, source]], "dust beside a repeater that looks past it": [[0, 0, 1, "redstone_wire"], [-1, 0, 1, "unpowered_repeater", { "minecraft:cardinal_direction": "south" }], [0, 0, 2, source]],
+        "dust that can't climb": [[0, 0, 1, "redstone_wire"], [0, 1, 1, "stone"], [-1, 0, 1, "stone"], [-1, 1, 1, "redstone_wire"], [0, 0, 2, source]], "dust that can't go down": [[0, 0, 1, "redstone_wire"], [-1, 0, 1, "stone"], [-1, -1, 1, "redstone_wire"], [0, 0, 2, source]],
         "a comparator behind dust": [[0, 0, 1, "redstone_wire"], [0, 0, 2, "unpowered_comparator", { "minecraft:cardinal_direction": "south" }], [0, 0, 3, source]],
         "dust that climbs": [[0, 0, 1, "redstone_wire"], [-1, 0, 1, "stone"], [-1, 1, 1, "redstone_wire"], [-2, 1, 1, source]], "a button of coffee wood": [[0, 0, 1, `${COFFEE}button`, { "minecraft:block_face": "up", [`${Q}pressed`]: true }]],
     };
     const kinds = ["bottom trapdoor", "closed fence_gate", "closed door"], tries = kinds.flatMap((kind) => Object.entries(cases).map(([what, blocks]) => ({ kind, what, blocks }))), result = {}, wrong = [];
-    const places = tries.map((_, i) => [(i % 8) * 8 - 32, Math.floor(i / 8) * 5 - 37]), nameOf = (type) => (type.includes(":") ? type : M + type);
-    t.fill(-36, 0, -37, 32, 1, 37, "minecraft:stone");
+    const places = tries.map((_, i) => [(i % 8) * 8 - 32, Math.floor(i / 8) * 5 - 38]), nameOf = (type) => (type.includes(":") ? type : M + type);
+    t.fill(-36, 0, -38, 32, 1, 40, "minecraft:stone");
     tries.forEach(({ kind, blocks }, i) => [0, 4].forEach((more) => {
         const [x, z] = places[i];
         setTwin(t, x + more, 2, z, kind, more > 0);
