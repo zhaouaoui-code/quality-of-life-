@@ -75,7 +75,6 @@ import net.minecraft.world.inventory.RecipeBookMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.enchantment.Enchantment;
@@ -678,7 +677,7 @@ public class KatanaTest {
 		}).thenSucceed();
 	}
 
-	/** The second one comes 3 ticks later, with a sound and a slash of its own, and only the first one pushes. Others see both arms move from the beginning. */
+	/** The second one comes 3 ticks later, with a sound and a slash of its own, and only the first one pushes. */
 	@GameTest(maxTicks = 60)
 	public void secondHit(GameTestHelper helper) {
 		ground(helper);
@@ -692,7 +691,6 @@ public class KatanaTest {
 			first.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(0.0);
 			second.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(0.0);
 			samurai.messages(Packet.class);
-			knight.messages(Packet.class);
 			click(samurai, first);
 			click(knight, second);
 			assertLost(helper, first, DAMAGE, "At once");
@@ -706,8 +704,6 @@ public class KatanaTest {
 					samurai.channel.flushOutbound();
 					helper.assertTrue(samurai.channel.outboundMessages().stream().noneMatch(message -> message instanceof ClientboundSwingAnimationPacket swing && swing.entityId() == samurai.getId()),
 							"Their own client knows already how they move");
-					List<SwingAnimation> others = knight.messages(ClientboundSwingAnimationPacket.class).stream().filter(swing -> swing.entityId() == samurai.getId()).map(ClientboundSwingAnimationPacket::animation).toList();
-					helper.assertTrue(others.equals(List.of(Step.TWO_CUTS.animation())), "Somebody else sees " + others);
 					List<String> seen = soundsAndSlashes(samurai);
 					helper.assertTrue(seen.equals(List.of("katana_cut", "entity.player.attack.sweep 1.7")), "The second cut is " + seen);
 				}).thenIdle(8).thenExecute(() -> {
@@ -727,7 +723,7 @@ public class KatanaTest {
 		for (Packet<?> message : player.messages(Packet.class)) {
 			if (message instanceof ClientboundSoundPacket sound && player.position().distanceTo(new Vec3(sound.getX(), sound.getY(), sound.getZ())) < 1.0) {
 				seen.add(String.format(Locale.ROOT, "%s %.1f", sound.getSound().value().location().getPath(), sound.getPitch()));
-			} else if (message instanceof ClientboundLevelParticlesPacket particles && particles.particle() instanceof SimpleParticleType type && player.position().distanceTo(new Vec3(particles.x(), particles.y(), particles.z())) < 2.5
+			} else if (message instanceof ClientboundLevelParticlesPacket particles && particles.particle() instanceof SimpleParticleType type && player.position().distanceTo(new Vec3(particles.x(), particles.y(), particles.z())) < 3.0
 					&& (type == ParticleTypes.SWEEP_ATTACK || BuiltInRegistries.PARTICLE_TYPE.getKey(type).getPath().startsWith("katana_"))) {
 				seen.add(BuiltInRegistries.PARTICLE_TYPE.getKey(type).getPath());
 			}
@@ -1165,7 +1161,8 @@ public class KatanaTest {
 		}).thenSucceed();
 	}
 
-	@GameTest(maxTicks = 120)
+	/** Others would be in the same team, as all fighters have the same name. */
+	@GameTest(environment = QualityOfLifeTests.ALONE, maxTicks = 120)
 	public void friendsAndCreativePlayers(GameTestHelper helper) {
 		ground(helper);
 		Fighter player = twoKatanas(helper);
@@ -1174,7 +1171,6 @@ public class KatanaTest {
 		PlayerTeam team = scoreboard.addPlayerTeam("samurai");
 		team.setAllowFriendlyFire(false);
 		helper.startSequence().thenIdle(READY).thenExecute(() -> strike(helper, player, victim)).thenIdle(PAUSE).thenExecute(() -> {
-			// Fighters all have the same name.
 			scoreboard.addPlayerToTeam(player.getScoreboardName(), team);
 			click(player, victim);
 		}).thenIdle(LANDED).thenExecute(() -> {

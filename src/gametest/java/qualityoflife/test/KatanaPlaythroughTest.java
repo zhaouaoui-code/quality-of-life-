@@ -598,7 +598,7 @@ public class KatanaPlaythroughTest extends Playthrough {
 		stand(at(0.5, 0.0, 0.7), at(0.5, 1.3, 3.0), katana(), katana());
 		filmPattern("katana-pattern", 2 * PATTERN, () -> {
 		});
-		checkWear(player(), 2);
+		checkWear(onServer(level -> player()), 2);
 	}
 
 	/** What a samurai does, whose pattern has to start over before that. */
@@ -618,6 +618,12 @@ public class KatanaPlaythroughTest extends Playthrough {
 			server(level -> samurai.doTick());
 			filmTick(clip, 3);
 			context.waitTick();
+
+			if (tick % CLICK_TICKS == 6 && tick < clicks * CLICK_TICKS) {
+				SwingAnimation expected = qualityoflife.katana.Step.values()[tick / CLICK_TICKS % PATTERN].animation();
+				LivingEntity.SwingDescription seen = context.computeOnClient(client -> ((LivingEntity) client.level.getEntity(samurai.getId())).getCurrentSwing());
+				check(seen != null && seen.animation().equals(expected), "Click " + tick / CLICK_TICKS + " looks like " + seen + " for others");
+			}
 		}
 	}
 
@@ -629,7 +635,7 @@ public class KatanaPlaythroughTest extends Playthrough {
 		Mob husk = onServer(level -> strongHusk(level, at(0.5, 0.0, 3.0)));
 		context.getInput().pressKey(InputConstants.KEY_F1);
 		watchPattern("katana-pattern-from-the-side", samurai, husk, 2 * PATTERN);
-		watch(at(3.5, 1.7, 2.8), at(0.5, 1.0, 1.7));
+		watch(at(4.0, 1.9, 3.8), at(0.5, 1.0, 1.9));
 		watchPattern("katana-pattern-from-the-front", samurai, husk, 2 * PATTERN);
 		context.getInput().pressKey(InputConstants.KEY_F1);
 		zoom(70);
@@ -644,7 +650,8 @@ public class KatanaPlaythroughTest extends Playthrough {
 
 	private void checkThree(List<Mob> husks) {
 		List<Integer> hits = onServer(level -> husks.stream().map(husk -> Math.round((husk.getMaxHealth() - husk.getHealth()) / 5.4F)).toList());
-		check(hits.equals(List.of(3, 2, 1)), "The film shows so many full hits for each husk: " + hits);
+		// Each click pushes them a little, and then the other one can be nearer.
+		check(hits.equals(List.of(3, 2, 1)) || hits.equals(List.of(3, 1, 2)), "The film shows so many full hits for each husk: " + hits);
 	}
 
 	private void hitThree() {
@@ -653,7 +660,7 @@ public class KatanaPlaythroughTest extends Playthrough {
 		stand(at(0.5, 0.0, 0.7), at(0.5, 1.3, 2.8), katana(), katana());
 		filmPattern("katana-three-husks", PATTERN, () -> {
 		});
-		checkWear(player(), 1);
+		checkWear(onServer(level -> player()), 1);
 		checkThree(husks);
 	}
 
@@ -692,7 +699,7 @@ public class KatanaPlaythroughTest extends Playthrough {
 				context.getInput().lookAt(angles[0], angles[1]);
 			});
 			context.getInput().releaseKey(options -> options.keyLeft);
-			checkWear(player(), 1);
+			checkWear(onServer(level -> player()), 1);
 		}
 
 		context.runOnClient(client -> {

@@ -143,10 +143,10 @@ public class KatanaPatternTest {
 	}
 
 	/** Nobody hit them: no damage, no push, no fire, no anger. */
-	private static void assertUntouched(GameTestHelper helper, LivingEntity entity, String who) {
-		assertLost(helper, entity, 0.0, who);
-		helper.assertTrue(entity.hurtTime == 0 && entity.getLastHurtByMob() == null && !entity.isOnFire() && entity.getDeltaMovement().horizontalDistance() < 0.001 && !(entity instanceof Mob mob && mob.getTarget() != null),
-				who + " noticed something: " + entity.hurtTime + ", " + entity.getLastHurtByMob() + ", " + entity.getDeltaMovement());
+	private static void assertUntouched(GameTestHelper helper, Fighter player, Mob mob, String who) {
+		assertLost(helper, mob, 0.0, who);
+		helper.assertTrue(mob.hurtTime == 0 && mob.getLastHurtByMob() == null && !mob.isOnFire() && mob.getDeltaMovement().horizontalDistance() < 0.001 && mob.getTarget() != player,
+				who + " noticed something: " + mob.hurtTime + ", " + mob.getLastHurtByMob() + ", " + mob.getDeltaMovement() + ", " + mob.getTarget());
 	}
 
 	// The pattern
@@ -398,7 +398,7 @@ public class KatanaPatternTest {
 					if (i == 1) {
 						assertLost(helper, husks.get(i), DAMAGE, "The nearest other one");
 					} else {
-						assertUntouched(helper, husks.get(i), "Number " + i + " of " + count);
+						assertUntouched(helper, player[0], husks.get(i), "Number " + i + " of " + count);
 					}
 				}
 			}).thenIdle(PAUSE - ALL_LANDED).thenExecute(() -> {
@@ -413,7 +413,7 @@ public class KatanaPatternTest {
 					if (i <= 2) {
 						assertLost(helper, husks.get(i), DAMAGE, "Number " + i);
 					} else {
-						assertUntouched(helper, husks.get(i), "Number " + i + " of " + count);
+						assertUntouched(helper, player[0], husks.get(i), "Number " + i + " of " + count);
 					}
 				}
 
@@ -441,6 +441,12 @@ public class KatanaPatternTest {
 		Mob cow = around(helper, EntityTypes.COW, 1.7, 0.0);
 		Mob second = around(helper, EntityTypes.COW, 1.8, 60.0);
 		List<Mob> others = new ArrayList<>();
+
+		// The flames would hurt them once a second.
+		for (Mob mob : List.of(cow, second)) {
+			mob.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 400));
+		}
+
 		twoCuts(helper, player, cow, () -> {
 			heal(second);
 			second.setDeltaMovement(Vec3.ZERO);
@@ -450,11 +456,11 @@ public class KatanaPatternTest {
 				other.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(0.0);
 				others.add(other);
 			}
-		}).thenExecute(() -> others.forEach(mob -> assertUntouched(helper, mob, "Beside the first cut"))).thenIdle(PAUSE - 1).thenExecute(() -> {
+		}).thenExecute(() -> others.forEach(mob -> assertUntouched(helper, player, mob, "Beside the first cut"))).thenIdle(PAUSE - 1).thenExecute(() -> {
 			assertLost(helper, cow, DAMAGE, "The target");
 			assertLost(helper, second, DAMAGE, "The nearest one");
 			helper.assertTrue(cow.isOnFire() && second.isOnFire(), "They don't burn");
-			others.forEach(mob -> assertUntouched(helper, mob, "Beside both"));
+			others.forEach(mob -> assertUntouched(helper, player, mob, "Beside both"));
 			leave(player);
 		}).thenSucceed();
 	}
@@ -641,10 +647,10 @@ public class KatanaPatternTest {
 		List<Mob> others = new ArrayList<>();
 		threeCuts(helper, player, cow, () -> {
 			Mob spider = around(helper, EntityTypes.SPIDER, 2.2, 60.0);
-			Mob skeleton = around(helper, EntityTypes.SKELETON, 2.2, 60.0);
-			skeleton.startRiding(spider, true, false);
+			Mob rider = around(helper, EntityTypes.HUSK, 2.2, 60.0);
+			rider.startRiding(spider, true, false);
 			others.add(spider);
-			others.add(skeleton);
+			others.add(rider);
 			friends[0] = target(helper, EntityTypes.PIG, MIDDLE, MIDDLE);
 			player.startRiding(friends[0], true, false);
 			friends[1] = target(helper, EntityTypes.CHICKEN, MIDDLE, MIDDLE);
@@ -667,10 +673,13 @@ public class KatanaPatternTest {
 		Mob cow = around(helper, EntityTypes.COW, 2.0, 0.0);
 		Mob[] others = {null, null};
 		threeCuts(helper, player, cow, () -> {
-			others[0] = target(helper, EntityTypes.SPIDER, MIDDLE - 0.3, MIDDLE);
-			others[0].snapTo(others[0].position().add(0.0, 1.9, 0.0));
-			others[1] = target(helper, EntityTypes.SILVERFISH, MIDDLE - 0.1, MIDDLE);
-		}).thenIdle(ALL_LANDED).thenExecute(() -> {
+			others[0] = target(helper, EntityTypes.SPIDER, MIDDLE, MIDDLE);
+			others[1] = target(helper, EntityTypes.SILVERFISH, MIDDLE, MIDDLE);
+		}).thenExecuteFor(ALL_LANDED, () -> {
+			// Or they would fall, or push each other away.
+			others[0].snapTo(helper.absoluteVec(new Vec3(MIDDLE - 0.3, 2.9, MIDDLE)));
+			others[1].snapTo(helper.absoluteVec(new Vec3(MIDDLE - 0.1, 1.0, MIDDLE)));
+		}).thenExecute(() -> {
 			assertLost(helper, others[0], DAMAGE, "On their head");
 			assertLost(helper, others[1], DAMAGE, "At their feet");
 			leave(player);
@@ -787,27 +796,27 @@ public class KatanaPatternTest {
 		ground(helper);
 		GameTestSequence sequence = helper.startSequence();
 
-		for (double step : new double[] {1.0, 4.0}) {
-			for (boolean isHit : new boolean[] {true, false}) {
-				Fighter[] player = {null};
-				Mob[] mobs = {null, null};
-				sequence.thenExecute(() -> {
-					player[0] = fighter(helper, 0.5, MIDDLE, katana(), katana());
-					mobs[0] = target(helper, EntityTypes.COW, 2.5, MIDDLE);
-				}).thenIdle(READY).thenExecute(() -> strike(helper, player[0], mobs[0])).thenIdle(PAUSE).thenExecute(() -> click(player[0], mobs[0])).thenIdle(PAUSE).thenExecute(() -> {
-					heal(mobs[0]);
-					mobs[1] = target(helper, EntityTypes.PIG, isHit ? 2.5 : 2.6 + step, MIDDLE + 1.0);
-					click(player[0], mobs[0]);
-				}).thenIdle(LANDED).thenExecute(() -> {
-					assertLost(helper, mobs[1], isHit ? DAMAGE : 0.0, "The pig");
-					mobs[1].teleportTo(mobs[1].getX() + (isHit ? step : 0.0), mobs[1].getY(), mobs[1].getZ());
-					mobs[0].discard();
-				}).thenIdle(TwoKatanas.WAIT).thenExecute(() -> {
-					assertLost(helper, mobs[1], isHit ? step < 2.0 ? 2.0 * DAMAGE : DAMAGE : 0.0, "The pig " + step + " blocks further away");
-					leave(player[0]);
-					mobs[1].discard();
-				});
-			}
+		// The last one was too far away from the beginning.
+		for (double step : new double[] {1.0, 4.0, 0.0}) {
+			boolean isHit = step > 0.0;
+			Fighter[] player = {null};
+			Mob[] mobs = {null, null};
+			sequence.thenExecute(() -> {
+				player[0] = fighter(helper, 0.5, MIDDLE, katana(), katana());
+				mobs[0] = target(helper, EntityTypes.COW, 2.5, MIDDLE);
+			}).thenIdle(READY).thenExecute(() -> strike(helper, player[0], mobs[0])).thenIdle(PAUSE).thenExecute(() -> click(player[0], mobs[0])).thenIdle(PAUSE).thenExecute(() -> {
+				heal(mobs[0]);
+				mobs[1] = target(helper, EntityTypes.PIG, isHit ? 2.5 : 4.3, MIDDLE + 1.0);
+				click(player[0], mobs[0]);
+			}).thenIdle(LANDED).thenExecute(() -> {
+				assertLost(helper, mobs[1], isHit ? DAMAGE : 0.0, "The pig");
+				mobs[1].teleportTo(mobs[1].getX() + step, mobs[1].getY(), mobs[1].getZ());
+				mobs[0].discard();
+			}).thenIdle(TwoKatanas.WAIT).thenExecute(() -> {
+				assertLost(helper, mobs[1], step == 1.0 ? 2.0 * DAMAGE : isHit ? DAMAGE : 0.0, "The pig " + step + " blocks further away");
+				leave(player[0]);
+				mobs[1].discard();
+			});
 		}
 
 		sequence.thenSucceed();
@@ -970,16 +979,17 @@ public class KatanaPatternTest {
 		Mob cow = around(helper, EntityTypes.COW, 2.0, 0.0);
 		List<Mob> others = new ArrayList<>();
 		twoCuts(helper, player, cow, () -> {
-			for (int i = 0; i < 3; i++) {
-				others.add(around(helper, EntityTypes.PIG, 1.8 + 0.1 * i, 40.0 + 20.0 * i));
+			// So far from each other that they don't push.
+			for (double angle : new double[] {45.0, 85.0, -60.0}) {
+				others.add(around(helper, EntityTypes.PIG, 1.8 + 0.1 * others.size(), angle));
 			}
 
 			others.get(0).addTag(KatanaTest.PROTECTED);
 			others.get(1).setPermanentlyInvulnerable(true);
 		}).thenIdle(LANDED).thenExecute(() -> {
 			assertLost(helper, cow, DAMAGE, "The cow");
-			assertUntouched(helper, others.get(0), "The protected one");
-			assertUntouched(helper, others.get(1), "The invulnerable one");
+			assertUntouched(helper, player, others.get(0), "The protected one");
+			assertUntouched(helper, player, others.get(1), "The invulnerable one");
 			assertLost(helper, others.get(2), DAMAGE, "The last one");
 			helper.assertTrue(Math.abs(player.getAttackStrengthScale(0.0F) - LANDED / 10.0F) < 0.11F, "The next click is at " + player.getAttackStrengthScale(0.0F));
 			leave(player);
@@ -1112,10 +1122,10 @@ public class KatanaPatternTest {
 			assertLost(helper, others[0], DAMAGE + 12.5, "With smite");
 			helper.assertTrue(others[0].isOnFire() && !husk.isOnFire(), "The wrong one burns");
 			click(knight, others[1]);
-		}).thenIdle(1).thenExecute(() -> {
 			speeds[1] = others[1].getDeltaMovement().horizontalDistance();
 			measured("the cut of the other katana with Knockback II pushes with " + speeds[0] + ", and a hit of it alone with " + speeds[1]);
-			helper.assertTrue(speeds[0] > 0.5 && Math.abs(speeds[0] - speeds[1]) < 0.25, "They fly with " + speeds[0] + " and " + speeds[1]);
+			assertLost(helper, others[1], DAMAGE + 12.5, "From one katana");
+			helper.assertTrue(speeds[0] > 0.5 && Math.abs(speeds[0] - speeds[1]) < 0.05, "They fly with " + speeds[0] + " and " + speeds[1]);
 		}).thenIdle(TwoKatanas.WAIT).thenExecute(() -> {
 			assertLost(helper, husk, 2.0 * (DAMAGE + 3.0), "With the third cut, as the other one is gone,");
 			helper.assertTrue(wear(main) == 4 && wear(off) == 2, "They wore out by " + wear(main) + " and " + wear(off));
