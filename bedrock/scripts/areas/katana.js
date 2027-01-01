@@ -11,8 +11,8 @@ system.beforeEvents.startup.subscribe(({ itemComponentRegistry }) => {
             event.durabilityDamage = 1;
         },
         onMineBlock: ({ source, minedBlockPermutation }) => {
-            // Grass, flowers and torches are gone at once, and water takes them away too
-            const isSoft = minedBlockPermutation.canBeDestroyedByLiquidSpread(LiquidType.Water) && minedBlockPermutation.type.id !== "minecraft:web";
+            // Grass, flowers and torches are gone at once. The game doesn't tell, but water flows through them and no tool is made for them
+            const isSoft = !minedBlockPermutation.isLiquidBlocking(LiquidType.Water) && !minedBlockPermutation.getTags().some((tag) => tag.endsWith("_item_destructible"));
             if (isPlayer(source) && !isSoft) wearOut(/** @type {import("@minecraft/server").Player} */ (source), 2);
         },
     });
