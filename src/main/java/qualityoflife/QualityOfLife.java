@@ -16,6 +16,7 @@ import net.minecraft.world.level.Level;
 import qualityoflife.coffee.Coffee;
 import qualityoflife.dynamite.Dynamite;
 import qualityoflife.elemental.Elementals;
+import qualityoflife.goat.TameGoats;
 import qualityoflife.gremlin.Gremlins;
 import qualityoflife.lightning.Lightning;
 import qualityoflife.metallurgy.Metallurgy;
@@ -44,6 +45,7 @@ public final class QualityOfLife implements ModInitializer {
 		Saplingers.initialize();
 		Shrooms.initialize();
 		ShulkerBullets.initialize();
+		TameGoats.initialize();
 		OldVillagerBucketItem.initialize();
 	}
 

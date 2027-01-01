@@ -15,6 +15,7 @@
 		"CreeperMixin",
 		"EntityMixin",
 		"FireBlockMixin",
+		"GoatMixin",
 		"GunpowderItemMixin",
 		"HoglinSpecificSensorMixin",
 		"InventoryMixin",
@@ -31,7 +32,8 @@
 		"StackedItemContentsMixin",
 		"SwingStateMixin",
 		"TntBlockMixin",
-		"WardenMixin"
+		"WardenMixin",
+		"WolfMixin"
 	],
 	"client": [
 		"client.AbstractClientPlayerMixin",

@@ -239,6 +239,8 @@
   "entity.quality_of_life.angry_red_mushling": "Angry Red Mushling",
   "entity.quality_of_life.angry_warped_mushling": "Angry Warped Mushling",
   "entity.quality_of_life.angry_crimson_mushling": "Angry Crimson Mushling",
+  "entity.quality_of_life.tame_goat.stays": "Goat stays",
+  "entity.quality_of_life.tame_goat.follows": "Goat follows you",
   "structure.quality_of_life.mushroom_hut": "Mushroom Hut",
   "commands.quality_of_life.mushroom_hut.success": "Welcome to the mushroom hut at %s",
   "commands.quality_of_life.mushroom_hut.not_found": "There is no mushroom hut within %s blocks",
