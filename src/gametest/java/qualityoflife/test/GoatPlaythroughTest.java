@@ -2,7 +2,6 @@ package qualityoflife.test;
 
 import java.util.List;
 import java.util.UUID;
-import java.util.function.Predicate;
 
 import com.mojang.authlib.GameProfile;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -169,6 +168,8 @@ public class GoatPlaythroughTest extends Playthrough {
 
 	private <T extends Mob> T put(ServerLevel level, EntityType<T> type, double x, double z, float yaw) {
 		T mob = spawn(level, type, at(x, 0.0, z), yaw);
+		mob.setYHeadRot(yaw);
+		mob.setYBodyRot(yaw);
 		mob.setPersistenceRequired();
 		return mob;
 	}
@@ -222,9 +223,9 @@ public class GoatPlaythroughTest extends Playthrough {
 		}
 	}
 
-	private void filmWithoutHud(String name, int ticks, int picturesPerTick, Predicate<ServerLevel> end) {
+	private void filmWithoutHud(String name, int ticks, int picturesPerTick) {
 		context.getInput().pressKey(InputConstants.KEY_F1);
-		film(name, ticks, picturesPerTick, end);
+		film(name, ticks, picturesPerTick);
 		context.getInput().pressKey(InputConstants.KEY_F1);
 	}
 
@@ -244,7 +245,18 @@ public class GoatPlaythroughTest extends Playthrough {
 	}
 
 	private static void belongTo(Goat goat, ServerPlayer owner) {
-		goat.setAttached(TameGoats.TAME, new TameGoat(EntityReference.of((LivingEntity) owner), false));
+		belongTo(goat, owner, false);
+	}
+
+	private static void belongTo(Goat goat, ServerPlayer owner, boolean stays) {
+		goat.setAttached(TameGoats.TAME, new TameGoat(EntityReference.of((LivingEntity) owner), stays));
+	}
+
+	/** Lets the enemies come near before the film starts. Until then the goat stays where it is. */
+	private void letCome(Goat goat, ServerPlayer owner, int ticks) {
+		server(level -> belongTo(goat, owner, true));
+		context.waitTicks(ticks);
+		server(level -> belongTo(goat, owner));
 	}
 
 	// The goat
@@ -285,7 +297,7 @@ public class GoatPlaythroughTest extends Playthrough {
 		for (boolean stays : new boolean[] {true, false}) {
 			Goat goat = onServer(level -> {
 				Goat tame = goat(level, 0.0, 0.8, 200.0F);
-				tame.setAttached(TameGoats.TAME, new TameGoat(EntityReference.of((LivingEntity) player()), !stays));
+				belongTo(tame, player(), !stays);
 				return tame;
 			});
 			context.waitTicks(5);
@@ -300,30 +312,34 @@ public class GoatPlaythroughTest extends Playthrough {
 		}
 	}
 
-	/** The camera goes along beside them. */
+	/** The goat is so far behind that it starts right away. The camera goes along beside them. */
 	private void walk() {
 		clear();
-		zoom(60);
-		watch(at(-LENGTH + 1.0, 2.0, -7.5), at(-LENGTH + 1.0, 1.0, 0.0));
-		ServerPlayer herder = onServer(level -> herder(level, -LENGTH + 2.0, 0.0, -90.0F));
+		zoom(55);
+		watch(at(-LENGTH + 5.5, 1.8, -7.0), at(-LENGTH + 5.5, 0.9, 0.0));
+		double start = -LENGTH + 10.0;
+		double length = 2.0 * LENGTH - 13.0;
+		ServerPlayer herder = onServer(level -> herder(level, start, 0.0, -90.0F));
 		Goat goat = onServer(level -> {
-			Goat follower = goat(level, -LENGTH + 1.0, 1.5, -90.0F);
+			Goat follower = goat(level, -LENGTH + 1.0, 0.0, -90.0F);
 			belongTo(follower, herder);
 			return follower;
 		});
 		context.waitTicks(5);
 		context.getInput().pressKey(InputConstants.KEY_F1);
 		this.frames = 0;
+		double[] camera = {-LENGTH + 5.5};
 
-		for (int i = 0; i < 190; i++) {
-			double way = Math.min(i * 0.2, 2.0 * LENGTH - 5.0);
+		for (int i = 0; i < 160; i++) {
+			double way = Math.min(i * 0.2, length);
 			server(level -> {
-				Vec3 pos = at(-LENGTH + 2.0 + way, 0.0, 0.0);
-				herder.setDeltaMovement(way < 2.0 * LENGTH - 5.0 ? 0.2 : 0.0, 0.0, 0.0);
+				Vec3 pos = at(start + way, 0.0, 0.0);
+				herder.setDeltaMovement(way < length ? 0.2 : 0.0, 0.0, 0.0);
 				herder.snapTo(pos.x, pos.y, pos.z, -90.0F, 0.0F);
-				// A little behind them, because the goat is there.
-				Vec3 camera = at(-LENGTH + 1.0 + Math.max(0.0, way - 3.0), 2.0 - 1.62, -7.5);
-				player().teleportTo(camera.x, camera.y, camera.z);
+				double middle = (goat.getX() + herder.getX()) / 2.0 - at(0.0, 0.0, 0.0).x;
+				camera[0] += Math.clamp(middle - camera[0], -0.25, 0.25);
+				Vec3 eyes = at(camera[0], 1.8 - 1.62, -7.0);
+				player().teleportTo(eyes.x, eyes.y, eyes.z);
 			});
 			roll("goat-follows", 1);
 		}
@@ -336,29 +352,33 @@ public class GoatPlaythroughTest extends Playthrough {
 		check(distance < 5.0, "It doesn't follow");
 	}
 
-	/** Husks don't burn in daylight. The first one is nearly dead, the second one is not. */
+	/** Husks don't burn in daylight. The first one is nearly dead, the others are not. */
 	private void watchFight() {
 		clear();
-		zoom(55);
-		watch(at(1.5, 2.2, -8.0), at(1.5, 1.0, 0.0));
-		ServerPlayer herder = onServer(level -> herder(level, -5.0, 0.0, -90.0F));
+		zoom(50);
+		watch(at(0.8, 1.9, -7.0), at(0.8, 0.9, 0.0));
+		ServerPlayer herder = onServer(level -> herder(level, -4.0, 0.0, -90.0F));
 		context.waitTicks(20);
 		Goat goat = onServer(level -> {
-			Goat defender = goat(level, -3.3, 0.9, -90.0F);
-			belongTo(defender, herder);
-			attack(level, EntityTypes.HUSK, 5.0, 0.0, herder).setHealth(5.0F);
-			attack(level, EntityTypes.HUSK, 17.0, 0.0, herder);
-			return defender;
+			attack(level, EntityTypes.HUSK, 7.0, 0.0, herder).setHealth(5.0F);
+			attack(level, EntityTypes.HUSK, 15.0, 0.0, herder);
+			return goat(level, -2.3, 0.6, -90.0F);
 		});
-		context.waitTicks(2);
-		filmWithoutHud("goat-rams-husks", 300, 1, level -> false);
+		letCome(goat, herder, 30);
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		// In two parts, because the pictures of a clip have to fit on one sheet.
+		film("goat-rams-husks-1", 150, 1);
+		Mob third = onServer(level -> attack(level, EntityTypes.HUSK, 13.0, 0.0, herder));
+		film("goat-rams-husks-2", 150, 1);
+		context.getInput().pressKey(InputConstants.KEY_F1);
 		zoom(70);
 		server(level -> {
-			double lost = husks(level).stream().mapToDouble(husk -> husk.getMaxHealth() - husk.getHealth()).sum();
-			System.out.println("PLAYTHROUGH measured: " + husks(level).size() + " husks are left, and lost " + lost + ", their victim lost " + (herder.getMaxHealth() - herder.getHealth())
-					+ " and the goat " + (goat.getMaxHealth() - goat.getHealth()));
+			System.out.println("PLAYTHROUGH measured: " + husks(level).size() + " husks are left with " + husks(level).stream().map(Mob::getHealth).toList()
+					+ ", their victim lost " + (herder.getMaxHealth() - herder.getHealth()) + " and the goat " + (goat.getMaxHealth() - goat.getHealth()));
 			level.getServer().getPlayerList().remove(herder);
-			check(husks(level).size() < 2 && lost > 5.0 || husks(level).isEmpty(), "The husks lost only " + lost);
+			check(husks(level).size() == 2 && husks(level).stream().allMatch(husk -> husk.getHealth() < husk.getMaxHealth()), "The goat didn't ram all of them");
+			check(third.getHealth() < third.getMaxHealth(), "The goat didn't ram the third one");
+			check(goat.getHealth() == goat.getMaxHealth(), "The goat got hurt");
 		});
 	}
 
@@ -366,15 +386,15 @@ public class GoatPlaythroughTest extends Playthrough {
 	private void watchClosely() {
 		clear();
 		zoom(50);
-		watch(at(0.2, 1.5, -5.5), at(0.2, 0.8, 0.0));
+		watch(at(0.4, 1.4, -5.0), at(0.4, 0.8, 0.0));
 		ServerPlayer herder = onServer(level -> herder(level, -6.0, 0.0, -90.0F));
 		context.waitTicks(20);
-		server(level -> {
-			belongTo(goat(level, -3.0, 0.0, -90.0F), herder);
-			attack(level, EntityTypes.HUSK, 5.0, 0.0, herder);
+		Goat goat = onServer(level -> {
+			attack(level, EntityTypes.HUSK, 6.5, 0.0, herder);
+			return goat(level, -2.4, 0.0, -90.0F);
 		});
-		context.waitTicks(2);
-		filmWithoutHud("goat-rams-closely", 60, 2, level -> false);
+		letCome(goat, herder, 32);
+		filmWithoutHud("goat-rams-closely", 45, 2);
 		zoom(70);
 		server(level -> level.getServer().getPlayerList().remove(herder));
 		check(onServer(level -> husks(level).stream().anyMatch(husk -> husk.getHealth() < husk.getMaxHealth())), "The goat did nothing");
@@ -406,15 +426,15 @@ public class GoatPlaythroughTest extends Playthrough {
 	private void watchCreeper() {
 		clear();
 		zoom(55);
-		watch(at(1.0, 2.0, -7.0), at(1.0, 1.0, 0.0));
-		ServerPlayer herder = onServer(level -> herder(level, -5.0, 0.0, -90.0F));
+		watch(at(0.5, 1.8, -6.0), at(0.5, 0.9, 0.0));
+		ServerPlayer herder = onServer(level -> herder(level, -4.0, 0.0, -90.0F));
 		context.waitTicks(20);
 		Mob creeper = onServer(level -> {
-			belongTo(goat(level, -3.3, 0.9, -90.0F), herder);
+			belongTo(goat(level, -2.3, 0.6, -90.0F), herder);
 			return attack(level, EntityTypes.CREEPER, 4.5, 0.0, herder);
 		});
 		context.waitTicks(2);
-		filmWithoutHud("goat-rams-creeper", 90, 1, level -> false);
+		filmWithoutHud("goat-rams-creeper", 90, 1);
 		zoom(70);
 		server(level -> level.getServer().getPlayerList().remove(herder));
 		check(creeper.getHealth() < creeper.getMaxHealth(), "The goat didn't ram the creeper");

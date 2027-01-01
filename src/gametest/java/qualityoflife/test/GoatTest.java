@@ -308,19 +308,21 @@ public class GoatTest {
 		use(owner, goat);
 		owner.snapTo(helper.absoluteVec(new Vec3(17.0, 1.0, 5.5)));
 		Vec3 place = goat.position();
-		helper.runAfterDelay(100, () -> {
-			helper.assertTrue(goat.position().distanceTo(place) < 0.5, "It went to " + helper.relativeVec(goat.position()));
-			use(owner, goat);
-			// Without teleporting, which needs more than 16 blocks.
-			double[] last = {goat.getX()};
-			helper.onEachTick(() -> {
-				helper.assertTrue(goat.getX() - last[0] < 1.0, "It teleported from there");
-				last[0] = goat.getX();
+		// Without teleporting, which needs more than 16 blocks.
+		double[] last = {goat.getX()};
+		helper.onEachTick(() -> {
+			if (helper.getTick() <= 100) {
+				helper.assertTrue(goat.position().distanceTo(place) < 0.5, "It went to " + helper.relativeVec(goat.position()));
 
-				if (goat.closerThan(owner, 3.5)) {
-					finish(helper, owner);
+				if (helper.getTick() == 100) {
+					use(owner, goat);
 				}
-			});
+			} else if (goat.closerThan(owner, 3.5)) {
+				finish(helper, owner);
+			}
+
+			helper.assertTrue(goat.getX() - last[0] < 1.0, "It teleported from there");
+			last[0] = goat.getX();
 		});
 	}
 
@@ -511,6 +513,18 @@ public class GoatTest {
 					finish(helper, owner);
 				}
 			}
+		});
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 300)
+	public void comesBackBetweenRams(GameTestHelper helper) {
+		longRoom(helper);
+		Herder owner = player(helper, 3.5, 5.5, ItemStack.EMPTY);
+		Goat goat = tameGoat(helper, owner, 5.5, 5.5);
+		Mob creeper = dummy(helper, EntityTypes.CREEPER, 11.5, 1.0, 5.5);
+		whenRammed(helper, creeper, 60, damage -> {
+			helper.assertTrue(goat.closerThan(owner, 4.0), "It is at " + helper.relativeVec(goat.position()));
+			finish(helper, owner);
 		});
 	}
 

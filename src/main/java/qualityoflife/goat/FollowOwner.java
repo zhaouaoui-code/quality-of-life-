@@ -23,6 +23,8 @@ import org.jspecify.annotations.Nullable;
 /** Walks after its owner like a wolf, and turns up next to them when they are too far away. */
 final class FollowOwner extends Behavior<Goat> {
 	private static final double START_DISTANCE = 10.0;
+	/** Between two rams it comes back from here already, and can ram away from its owner the next time. */
+	private static final double START_DISTANCE_AFTER_RAM = 4.0;
 	private static final int STOP_DISTANCE = 2;
 	/** Further than for wolves, which don't run as far to fight. */
 	private static final double TELEPORT_DISTANCE = 16.0;
@@ -36,7 +38,8 @@ final class FollowOwner extends Behavior<Goat> {
 	@Override
 	protected boolean checkExtraStartConditions(ServerLevel level, Goat goat) {
 		LivingEntity owner = owner(goat);
-		return owner != null && !goat.closerThan(owner, START_DISTANCE);
+		boolean rammed = goat.getBrain().hasMemoryValue(MemoryModuleType.RAM_COOLDOWN_TICKS);
+		return owner != null && !goat.closerThan(owner, rammed ? START_DISTANCE_AFTER_RAM : START_DISTANCE);
 	}
 
 	@Override
