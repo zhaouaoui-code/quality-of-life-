@@ -239,17 +239,13 @@ export function wayAt(dimension, at) {
     // Gates and doors can be opened, but nobody walks on a closed gate.
     if (typeId.endsWith("fence_gate")) return block.permutation.getState("open_bit") ? WAY.OPEN : WAY.TOO_HIGH;
     if (typeId.endsWith("fence") || typeId.endsWith("_wall")) return WAY.BLOCKED | WAY.TOO_HIGH;
-    const top = topOf(block);
-    return top >= 0.5 ? WAY.BLOCKED : WAY.OPEN;
+    return isSolid(block) ? WAY.BLOCKED : WAY.OPEN;
 }
 
-/** How high the solid part of a block is in its middle, from 0 to 1. @param {Block} block */
-function topOf(block) {
-    const { x, y, z } = block;
-    const hit = block.dimension.getBlockFromRay({ x: x + 0.5, y: y + 0.999, z: z + 0.5 }, { x: 0, y: -1, z: 0 }, { maxDistance: 0.99, includePassableBlocks: false });
-    if (!hit || hit.block.y !== y) return 0;
-    // A ray that starts inside of a whole block ends at its start.
-    return hit.faceLocation.y === 0 ? 1 : hit.faceLocation.y;
+/** Whether a block is in the way of somebody, unlike a flower or a carpet. Doors and trapdoors are not. @param {Block} block */
+function isSolid(block) {
+    const { dimension, x, y, z } = block;
+    return !block.isAir && dimension.getBlockBelow({ x, y: y + 1, z }, { maxDistance: 1, includePassableBlocks: false }) !== undefined;
 }
 
 /** Grows a plan over a few seconds. @param {Kind} kind @param {Dimension} dimension @param {Vector3} base @param {import("./plan.js").Plan} plan */
@@ -303,7 +299,7 @@ export function leaveTrunk(player) {
     places.sort((one, other) => one.far - other.far);
     const isFree = (/** @type {Vector3} */ at) => {
         const block = blockAt(dimension, at);
-        return block !== undefined && !isWet(block) && (block.isAir || topOf(block) === 0);
+        return block !== undefined && !isWet(block) && !isSolid(block);
     };
     const place = places.find((at) => isFree(at) && isFree({ ...at, y: at.y + 1 }) && (wayAt(dimension, { ...at, y: at.y - 1 }) & WAY.BLOCKED) !== 0);
     if (place) player.teleport({ x: place.x + 0.5, y: place.y, z: place.z + 0.5 });

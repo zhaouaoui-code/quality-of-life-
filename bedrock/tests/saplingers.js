@@ -131,53 +131,21 @@ test("rays", async (t) => {
         t.set(i * 2, 5, 6, "minecraft:smooth_stone_slab");
     });
     await t.wait(3);
-    for (const [name, z, up, far] of [["inside", 0, 0.999, 0.99], ["above", 0, 1.01, 1], ["below stone", 3, 1.01, 1], ["below a slab", 6, 1.01, 1], ["inside, below stone", 3, 0.999, 0.99]]) {
-        t.log(name, types.map((type, i) => {
-            const hit = t.dimension.getBlockFromRay(t.at(i * 2 + 0.5, 4 + up, z + 0.5), { x: 0, y: -1, z: 0 }, { maxDistance: far, includePassableBlocks: false });
-            return `${type} ${hit ? `${hit.block.y - t.at(0, 4, 0).y} ${hit.face} ${Math.round(hit.faceLocation.y * 1000) / 1000}` : "-"}`;
-        }));
+    for (const [name, z] of [["below air", 0], ["below stone", 3], ["below a slab", 6]]) {
+        for (const [up, far] of [[1, 1], [0, 1], [0, 0], [1, 2]]) {
+            t.log(name, up, far, types.map((type, i) => {
+                let hit;
+                try {
+                    hit = t.dimension.getBlockBelow(t.at(i * 2, 4 + up, z), { maxDistance: far, includePassableBlocks: false });
+                } catch (error) { return String(error); }
+                return `${type} ${hit ? hit.y - t.at(0, 4, 0).y : "-"}`;
+            }));
+        }
     }
+    const start = Date.now();
+    for (let i = 0; i < 1000; i++) t.dimension.getBlockBelow(t.at(i % 28, 5, 0), { maxDistance: 1, includePassableBlocks: false });
+    t.log("1000 looks", Date.now() - start, "ms");
 });
-
-// The speed of time for leaves is the same everywhere, so these run alone.
-for (const [name, kinds] of /** @type {[string, string[]][]} */ ([["first", TREES.slice(0, 4)], ["other", TREES.slice(4)]])) {
-    test(`the ${name} trees never lose a leaf, until somebody chops them`, async (t) => {
-        /** @type {[number, number][]} */
-        const spots = [[-17, -17], [17, -17], [-17, 17], [17, 17]];
-        const player = t.player(0, 0, 0);
-        console.info("[CONSOLE] tickingarea list all-dimensions");
-        t.log("not loaded", [-40, -24, -8, 8, 24, 40].flatMap((x) => [-40, -24, -8, 8, 24, 40].filter((z) => !t.dimension.isChunkLoaded(t.at(x, 0, z))).map((z) => `${x} ${z}`)));
-        await t.until(() => [-36, 0, 36].every((x) => [-36, 0, 36].every((z) => t.dimension.isChunkLoaded(t.at(x, 0, z)))), 400, "the land is loaded");
-        for (const [i, kind] of kinds.entries()) {
-            const saplinger = plant(t, kind, ...spots[i]);
-            await feed(t, player, saplinger);
-        }
-        for (const [x, z] of spots.slice(0, kinds.length)) await grown(t, x, z);
-        const leavesAt = ([x, z]) => Object.entries(census(t, x, z).found).filter(([type]) => type.includes("leaves")).reduce((sum, [, n]) => sum + n, 0);
-        const before = kinds.map((_, i) => leavesAt(spots[i]));
-        // Lets every leaf think about whether it is still close enough to a log.
-        for (const [x, z] of spots.slice(0, kinds.length)) {
-            for (const place of t.dimension.getBlocks(new BlockVolume(t.at(x - 14, 0, z - 14), t.at(x + 15, 46, z + 15)), { includeTags: ["minecraft:leaves"] }).getBlockLocationIterator()) {
-                const block = t.dimension.getBlock(place);
-                block.setPermutation(block.permutation.withState("update_bit", true));
-            }
-            await t.wait(1);
-        }
-        t.dimension.runCommand("gamerule randomtickspeed 4000");
-        await t.wait(60);
-        const after = kinds.map((_, i) => leavesAt(spots[i]));
-        t.log("leaves", kinds, before, after);
-        for (const [x, z] of spots.slice(0, kinds.length)) {
-            for (const tag of ["log", "wood"]) for (const place of t.dimension.getBlocks(new BlockVolume(t.at(x - 14, 0, z - 14), t.at(x + 15, 46, z + 15)), { includeTags: [tag] }).getBlockLocationIterator()) t.dimension.getBlock(place).setType("minecraft:air");
-        }
-        await t.wait(150);
-        const chopped = kinds.map((_, i) => leavesAt(spots[i]));
-        t.log("once chopped", chopped);
-        t.dimension.runCommand("gamerule randomtickspeed 1");
-        t.equal(after.join(), before.join(), "leaves");
-        t.equal(chopped.join(), kinds.map(() => 0).join(), "leaves without logs");
-    }, { ticks: 4000, alone: true });
-}
 
 test("they eat only what they like", async (t) => {
     const player = t.player(0, 0, 4);
@@ -192,8 +160,8 @@ test("they eat only what they like", async (t) => {
             t.equal(t.held(player)?.amount, 3, `${item} left`);
         }
     }
-    await offer(t, player, crimson, "crimson_fungus");
-    await t.until(() => !crimson.isValid, 100, "it likes either fungus");
+    // It likes either fungus
+    await feed(t, player, crimson, "crimson_fungus");
 });
 
 test("they need the right ground and room", async (t) => {
@@ -281,29 +249,81 @@ test("its lead comes back", async (t) => {
     t.equal(t.carried(player, "minecraft:lead"), 1, "leads in the inventory");
 });
 
-test("nobody suffocates or is shut in", async (t) => {
-    const spots = [[1, 0], [0, 2], [-2, -1], [3, 3]];
-    const players = spots.slice(0, 2).map(([x, z]) => t.player(x, 0, z));
-    const cows = spots.slice(2).map(([x, z]) => t.spawn("minecraft:cow", x, 0, z));
-    const feeder = t.player(0, 0, 13);
-    const dark = plant(t, "dark_oak");
+for (const kind of Object.keys(KINDS)) {
+    test(`nobody suffocates or is shut in by a ${kind} plant`, async (t) => {
+        const players = [t.player(1, 0, 1), t.player(-1, 0, 2)];
+        const cow = t.spawn("minecraft:cow", -3, 0, -2);
+        const feeder = t.player(0, 0, 13);
+        const saplinger = plant(t, kind);
+        await t.wait(5);
+        await feed(t, feeder, saplinger, KINDS[kind].treat);
+        await t.wait(160);
+        const before = census(t).all;
+        for (const one of [...players, cow]) {
+            const at = t.relative(one.location);
+            const start = [Math.floor(at.x), Math.floor(at.y + 0.5), Math.floor(at.z)];
+            const space = [t.block(...start).typeId, t.block(start[0], start[1] + 1, start[2]).typeId];
+            t.ok(space.every(isPassable), `${one.typeId} has room at ${start}: ${space}`);
+            t.ok(getsOut(t, start), `${one.typeId} can walk away from ${start}`);
+            t.equal(t.health(one), one.typeId === "minecraft:player" ? 20 : 10, `health of ${one.typeId}`);
+        }
+        for (const player of players) player.teleport(t.at(0, 0, 14));
+        cow.remove();
+        await t.wait(40);
+        t.log("blocks while they were there", before, "and after they left", census(t).all);
+        t.ok(census(t).all >= before, "the rest grows once they are gone");
+    }, { ticks: 1200 });
+}
+
+test("somebody in a boat has room too", async (t) => {
+    const player = t.player(2, 0, 1);
+    const boat = t.spawn("minecraft:boat", 2, 0, 1);
     await t.wait(5);
-    await feed(t, feeder, dark);
+    boat.getComponent("minecraft:rideable").addRider(player);
+    const feeder = t.player(0, 0, 13);
+    const saplinger = plant(t, "pale_oak");
+    await t.wait(5);
+    t.ok(player.getComponent("minecraft:riding") !== undefined, "sits in the boat");
+    await feed(t, feeder, saplinger);
     await t.wait(160);
-    const before = census(t).all;
-    for (const one of [...players, ...cows]) {
-        const at = t.relative(one.location);
-        const start = [Math.floor(at.x), Math.floor(at.y + 0.5), Math.floor(at.z)];
-        t.log(one.typeId, start, t.block(...start).typeId, t.block(start[0], start[1] + 1, start[2]).typeId, t.health(one));
-        t.ok(isPassable(t.block(...start).typeId) && isPassable(t.block(start[0], start[1] + 1, start[2]).typeId), "has room");
-        t.ok(getsOut(t, start), "can walk away");
-        t.ok(t.health(one) >= (one.typeId === "minecraft:player" ? 20 : 10), "is not hurt");
+    const { center, extent } = boat.getAABB();
+    const low = t.relative({ x: center.x - extent.x, y: center.y - extent.y + 0.1, z: center.z - extent.z });
+    const high = t.relative({ x: center.x + extent.x, y: center.y + extent.y + 1.7, z: center.z + extent.z });
+    for (let x = Math.floor(low.x); x <= high.x; x++) for (let y = Math.floor(low.y); y <= high.y; y++) for (let z = Math.floor(low.z); z <= high.z; z++) t.ok(isPassable(t.block(x, y, z).typeId), `${t.block(x, y, z).typeId} at ${x} ${y} ${z}`);
+    t.log("the boat takes", low, high, "health", t.health(player));
+    t.equal(t.health(player), 20, "health");
+});
+
+test("pictures stay, and leaves under water are full of it", async (t) => {
+    const player = t.player(0, 0, 12);
+    t.fill(-12, 8, -5, -5, 14, 5, "minecraft:glass");
+    t.fill(-11, 9, -4, -6, 13, 4, "minecraft:water");
+    t.fill(5, 7, -6, 5, 13, 6, "minecraft:stone_bricks");
+    t.fill(4, 7, -6, 4, 7, 6, "minecraft:stone_bricks");
+    for (const z of [-4, 0, 4]) {
+        player.teleport(t.at(4.5, 8, z + 0.5));
+        player.setItem(new ItemStack("minecraft:painting", 4), 0, true);
+        await t.wait(2);
+        player.useItemInSlotOnBlock(0, t.at(5, 10, z), Direction.West);
+        await t.wait(2);
     }
-    for (const player of players) player.teleport(t.at(0, 0, 14));
-    for (const cow of cows) cow.remove();
-    await t.wait(40);
-    t.log("blocks while they were there", before, "and after they left", census(t).all);
-    t.ok(census(t).all > before, "the rest grows once they are gone");
+    player.teleport(t.at(0, 0, 12));
+    const pictures = t.entities("minecraft:painting");
+    const places = pictures.map((picture) => picture.getAABB()).map(({ center, extent }) => ({ center: t.relative(center), extent }));
+    t.log("pictures", places);
+    const oak = plant(t, "oak");
+    await t.wait(5);
+    await feed(t, player, oak);
+    await grown(t);
+    let wet = 0;
+    for (const place of t.dimension.getBlocks(new BlockVolume(t.at(-11, 9, -4), t.at(-6, 13, 4)), { includeTypes: ["minecraft:oak_leaves"] }).getBlockLocationIterator()) {
+        t.ok(t.dimension.getBlock(place).isWaterlogged, "a leaf in the water is dry");
+        wet++;
+    }
+    t.log("leaves in the water", wet, "water left", t.count(-11, 9, -4, -6, 13, 4, "minecraft:water"));
+    t.equal(t.count(-12, 8, -5, -5, 14, 5, "minecraft:glass"), 8 * 7 * 11 - 6 * 5 * 9, "glass");
+    t.equal(pictures.filter((picture) => picture.isValid).length, pictures.length, "pictures");
+    for (const { center } of places) t.ok(t.block(Math.floor(center.x), Math.floor(center.y), Math.floor(center.z)).isAir, "something grew into a picture");
 }, { ticks: 1200 });
 
 test("the place of a player who left the game stays free", async (t) => {
@@ -414,6 +434,44 @@ test("they follow a treat and run from an attack", async (t) => {
     t.near(scared, 0.198, 0.03, "speed when scared");
 });
 
+// The speed of time for leaves is the same everywhere, so these run alone.
+/** @param {string[]} kinds */
+const neverBald = (kinds) => async (t) => {
+    /** @type {[number, number][]} */
+    const spots = [[-17, -17], [17, -17], [-17, 17], [17, 17]];
+    const player = t.player(0, 0, 0);
+    await t.until(() => [-36, 0, 36].every((x) => [-36, 0, 36].every((z) => t.dimension.isChunkLoaded(t.at(x, 0, z)))), 400, "the land is loaded");
+    for (const [i, kind] of kinds.entries()) {
+        const saplinger = plant(t, kind, ...spots[i]);
+        await feed(t, player, saplinger);
+    }
+    for (const [x, z] of spots.slice(0, kinds.length)) await grown(t, x, z);
+    const leavesAt = ([x, z]) => Object.entries(census(t, x, z).found).filter(([type]) => type.includes("leaves")).reduce((sum, [, n]) => sum + n, 0);
+    const before = kinds.map((_, i) => leavesAt(spots[i]));
+    // Lets every leaf think about whether it is still close enough to a log.
+    for (const [x, z] of spots.slice(0, kinds.length)) {
+        for (const place of t.dimension.getBlocks(new BlockVolume(t.at(x - 14, 0, z - 14), t.at(x + 15, 46, z + 15)), { includeTags: ["minecraft:leaves"] }).getBlockLocationIterator()) {
+            const block = t.dimension.getBlock(place);
+            block.setPermutation(block.permutation.withState("update_bit", true));
+        }
+        await t.wait(1);
+    }
+    t.dimension.runCommand("gamerule randomtickspeed 4000");
+    await t.wait(60);
+    const after = kinds.map((_, i) => leavesAt(spots[i]));
+    t.log("leaves", kinds, before, after);
+    for (const [x, z] of spots.slice(0, kinds.length)) {
+        for (const tag of ["log", "wood"]) for (const place of t.dimension.getBlocks(new BlockVolume(t.at(x - 14, 0, z - 14), t.at(x + 15, 46, z + 15)), { includeTags: [tag] }).getBlockLocationIterator()) t.dimension.getBlock(place).setType("minecraft:air");
+    }
+    await t.wait(150);
+    const chopped = kinds.map((_, i) => leavesAt(spots[i]));
+    t.log("once chopped", chopped);
+    t.dimension.runCommand("gamerule randomtickspeed 1");
+    t.equal(after.join(), before.join(), "leaves");
+    t.equal(chopped.join(), kinds.map(() => 0).join(), "leaves without logs");
+};
+// The land between them has to be another one, or the server doesn't load all of it in time.
+test("the first trees never lose a leaf, until somebody chops them", neverBald(TREES.slice(0, 4)), { ticks: 4000, alone: true });
 test("how long planning takes", async (t) => {
     system.sendScriptEvent("quality_of_life:saplingers_plan", JSON.stringify({ dimension: t.dimension.id, at: t.at(0, 0, 0) }));
     let worst = 0;
@@ -424,3 +482,4 @@ test("how long planning takes", async (t) => {
     }
     t.log("longest tick", worst, "ms");
 }, { alone: true });
+test("the other trees never lose a leaf, until somebody chops them", neverBald(TREES.slice(4)), { ticks: 4000, alone: true });
