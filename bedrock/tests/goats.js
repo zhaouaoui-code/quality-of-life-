@@ -1,4 +1,4 @@
-import { system, world } from "@minecraft/server";
+import { GameMode, system, world } from "@minecraft/server";
 import { test } from "./harness.js";
 
 const GOAT = "minecraft:goat", BERRIES = "quality_of_life:coffee_berries";
@@ -73,11 +73,19 @@ async function rams(t, one, other, ticks, extra) {
             const from = other.isValid ? t.relative(other.location) : hit.at, v = other.isValid ? other.getVelocity() : undefined;
             const entry = { tick: i, damage: hit.damage, cause: hit.cause, at: short(from), v: v && [v.x, v.y, v.z].map((n) => +n.toFixed(2)) };
             log.push(entry);
-            void (async () => { await t.wait(40); if (other.isValid) entry.flew = +Math.hypot(t.relative(other.location).x - from.x, t.relative(other.location).z - from.z).toFixed(1); })();
+            void (async () => {
+                for (let j = 0; j < 30; j++) {
+                    await t.wait(1);
+                    if (!other.isValid) return;
+                    const now = t.relative(other.location);
+                    entry.flew = Math.max(entry.flew ?? 0, +Math.hypot(now.x - from.x, now.z - from.z).toFixed(1));
+                }
+                entry.angry = other.target?.typeId;
+            })();
         }
-        if (i % 10 === 0 && one.isValid && other.isValid) way.push(`${i}: ${distance(one, other).toFixed(1)} ${state(one)}`);
+        if (i % 10 === 0 && one.isValid && other.isValid) way.push(`${i}: ${distance(one, other).toFixed(1)} ${state(one)} ${t.health(one)}`);
     }
-    return { log, way, health: about(one).health };
+    return { log, way, health: one.isValid ? t.health(one) : "dead", hurt: list.filter((hit) => hit.who === "goat").length, xp: t.entities("minecraft:xp_orb").length };
 }
 
 /** What the add-on tells about a goat, such as what its owner reads. */
@@ -168,17 +176,22 @@ for (const [name, type, x, screams] of [["a husk", "minecraft:husk", 9], ["a hus
     t.log(await rams(t, one, other, 600));
 }, { ticks: 900 });
 
-for (const kind of ["cow", "pig", "sheep"]) test(`the ram of the normal game and a ${kind}`, async (t) => {
-    const p = t.player(0, 0, 0);
+test("what makes others angry", async (t) => {
+    const p = t.player(0, 0, 0, { mode: GameMode.Creative });
     await t.wait(20);
     const one = await own(t, p, await goat(t, -2, 0));
-    one.triggerEvent("try_c");
-    const standing = t.spawn(`minecraft:${kind}`, 3, 0, 0);
-    await t.wait(3);
-    p.lookAtEntity(standing);
-    await t.wait(2);
-    p.attackEntity(standing);
-    t.log(await rams(t, one, standing, 800));
+    one.triggerEvent("quality_of_life:goat_stays");
+    for (const cause of ["ramAttack", "entityAttack", "none", "contact", "ramAttack"]) {
+        const husk = t.spawn("minecraft:husk", 6, 0, 0);
+        await t.wait(10);
+        husk.applyDamage(5, { cause, damagingEntity: one });
+        await t.wait(10);
+        t.log(cause, t.health(husk), "angry with", husk.target?.typeId);
+        husk.applyDamage(50, { cause, damagingEntity: one });
+        await t.wait(30);
+        t.log("xp", t.entities("minecraft:xp_orb").length);
+        for (const orb of t.entities("minecraft:xp_orb")) orb.remove();
+    }
 }, { ticks: 1400 });
 
 test("a young one", async (t) => {

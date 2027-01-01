@@ -87,8 +87,6 @@ def build(pack):
     add_groups(groups, components)
     add_events(events)
     pack.behavior("entities/goat.json", {"format_version": "1.26.10", "minecraft:entity": goat})
-    groups["try_c"] = {"minecraft:behavior.ram_attack": {**json.loads(Path(__file__).with_name("goats_goat.json").read_text())["minecraft:entity"]["component_groups"]["ram_default"]["minecraft:behavior.ram_attack"], "cooldown_range": {"min": 1, "max": 1}}}
-    events["try_c"] = {"remove": {"component_groups": [full("goat_rams")]}, "add": {"component_groups": ["try_c"]}}
     add_animations(pack)
 
 
@@ -127,14 +125,18 @@ def add_groups(groups, components):
         "minecraft:interact": {"interactions": [*milk, telling("goat_told_to_stay", "action.interact.quality_of_life.goat_stay")]},
     }
     groups[full("goat_rams")] = {
-        "minecraft:behavior.melee_box_attack": {"priority": 2, "speed_multiplier": 1.6, "track_target": True, "on_attack": {"event": full("goat_rammed"), "target": "self"}},
+        "minecraft:behavior.melee_box_attack": {"priority": 2, "speed_multiplier": 1.6, "track_target": True, "cooldown_time": 0.1, "on_attack": {"event": full("goat_rammed"), "target": "self"}},
         "minecraft:environment_sensor": {"triggers": [
             {"filters": {"all_of": [does("follows"), HAS_TARGET, {"test": "target_distance", "subject": "self", "operator": "<=", "value": RUN_UP}]}, "event": full("goat_lowers_head")},
             {"filters": {"all_of": [does("runs"), {"any_of": [{**HAS_TARGET, "value": False}, {"test": "target_distance", "subject": "self", "operator": ">", "value": TOO_FAR}]}]}, "event": full("goat_raises_head")},
         ]},
     }
-    groups[full("goat_rests")] = {"minecraft:attack_cooldown": {
-        "attack_cooldown_time": [PAUSE, PAUSE], "attack_cooldown_complete_event": {"event": full("goat_rested"), "target": "self"}}}
+    groups[full("goat_rests")] = {
+        "minecraft:attack_cooldown": {"attack_cooldown_time": [PAUSE, PAUSE], "attack_cooldown_complete_event": {"event": full("goat_rested"), "target": "self"}},
+        # It gets out of the way until it can ram again, which also gives it room for a run-up
+        "minecraft:behavior.avoid_mob_type": {"priority": 2, "entity_types": [
+            {"filters": {"all_of": DANGEROUS}, "max_dist": 5, "max_flee": 8, "walk_speed_multiplier": 1.3, "sprint_speed_multiplier": 1.3}]},
+    }
     groups[full("goat_stays")] = {
         "minecraft:movement": {"value": 0},
         "minecraft:behavior.jump_to_block": {**components["minecraft:behavior.jump_to_block"], "cooldown_range": [100000, 100000]},
@@ -189,7 +191,8 @@ def add_animations(pack):
     """The head goes down as in the ram of the normal game, but faster, and up again with a blow. Young ones have another model with a lower neck."""
     def head(*turns):
         frames = {f"{time}": [f"query.is_baby ? {turn * 0.6:g} : {turn}", 0, 0] for time, turn in turns}
-        places = {f"{time}": [0, f"query.is_baby ? {-turn / 15:.3g} : {-turn / 7.5:.3g}", f"query.is_baby ? {-turn / 30:.3g} : {-turn / 20:.3g}"] for time, turn in turns}
+        low = [(time, max(turn, 0)) for time, turn in turns]
+        places = {f"{time}": [0, f"query.is_baby ? {-turn / 15:g} : {-turn / 7.5:g}", f"query.is_baby ? {-turn / 30:g} : {-turn / 20:g}"] for time, turn in low}
         return {"bones": {"head": {"rotation": frames, "position": places}}}
 
     pack.resource("animations/goats.animation.json", {"format_version": "1.10.0", "animations": {
