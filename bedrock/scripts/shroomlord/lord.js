@@ -542,15 +542,7 @@ class Lord {
         const around = new BlockVolume(
             floor({ x: center.x - extent.x - 0.4, y: center.y - extent.y + 0.1, z: center.z - extent.z - 0.4 }),
             floor({ x: center.x + extent.x + 0.4, y: center.y + extent.y, z: center.z + extent.z + 0.4 }));
-        for (const place of dimension.getBlocks(around, { excludeTypes: ["minecraft:air"] }, true).getBlockLocationIterator()) {
-            const block = blockAt(dimension, place);
-            if (!block || !isWeak(block.typeId)) continue;
-            bits(dimension, middle(place), materialOf(block.typeId), { amount: 20, wide: 0.5, high: 0.5, up: 2 });
-            playSound(dimension, "dig.fungus", middle(place), { volume: 0.8, pitch: 0.8 });
-            const other = block.permutation.getState("upper_block_bit") === undefined ? undefined : block.permutation.getState("upper_block_bit") ? block.below() : block.above();
-            if (other?.typeId === block.typeId) other.setType("minecraft:air");
-            block.setType("minecraft:air");
-        }
+        tearDownIn(dimension, around);
     }
 
     /** Digs to his target if there is a place to come out. */
@@ -698,10 +690,23 @@ export function hasRoomForLord(dimension, feet, own) {
 
 /** Lets him grow out of the ground here. @param {Dimension} dimension @param {Vector3} feet @param {number} yaw */
 export function awaken(dimension, feet, yaw) {
-    const entity = dimension.spawnEntity(LORD, standing(feet), { initialRotation: yaw, initialPersistence: true });
-    meet(entity);
     // The game would push him out of leaves and the like.
-    if (!hasRoom(dimension, feet, SIDE, HIGH)) lords.get(entity.id)?.tearDown();
+    if (!hasRoom(dimension, feet, SIDE, HIGH)) tearDownIn(dimension, new BlockVolume(add(feet, { x: -1, y: 0, z: -1 }), add(feet, { x: 1, y: HIGH - 1, z: 1 })));
+    dimension.spawnEntity(LORD, standing(feet), { initialRotation: yaw, initialPersistence: true });
+}
+
+/** Takes away what is weak enough for him, and leaves nothing behind. @param {Dimension} dimension @param {BlockVolume} around */
+function tearDownIn(dimension, around) {
+    for (const place of dimension.getBlocks(around, { excludeTypes: ["minecraft:air"] }, true).getBlockLocationIterator()) {
+        const block = blockAt(dimension, place);
+        if (!block || !isWeak(block.typeId)) continue;
+        bits(dimension, middle(place), materialOf(block.typeId), { amount: 20, wide: 0.5, high: 0.5, up: 2 });
+        playSound(dimension, "dig.fungus", middle(place), { volume: 0.8, pitch: 0.8 });
+        const upper = block.permutation.getState("upper_block_bit");
+        const other = upper === undefined ? undefined : upper ? block.below() : block.above();
+        if (other?.typeId === block.typeId) other.setType("minecraft:air");
+        block.setType("minecraft:air");
+    }
 }
 
 if (TESTING) {

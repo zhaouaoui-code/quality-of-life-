@@ -672,6 +672,36 @@ test("peaceful", async (t) => {
     t.equal(t.entities(LORD).length, 1, "Shroomlords on normal");
 }, { alone: true });
 
+test("his damage on other difficulties", async (t) => {
+    const before = world.getDifficulty();
+    t.cleanup.push(() => world.setDifficulty(before));
+    const player = t.player(0, 0, -2.6);
+    await t.wait(10);
+    const lord = await grown(t, 0, 0);
+    const hurt = watchHurt(t, player);
+    const found = {};
+    for (const difficulty of [Difficulty.Easy, Difficulty.Normal, Difficulty.Hard]) {
+        world.setDifficulty(difficulty);
+        found[difficulty] = [];
+        for (const act of ["next_smash", "spores"]) {
+            player.getComponent("minecraft:health").resetToMaxValue();
+            player.teleport(act === "spores" ? t.at(0.5, 0, -9.5) : { ...lord.location, z: lord.location.z - 2.6 });
+            await t.wait(20);
+            hurt.length = 0;
+            tell(lord, act, 0);
+            await t.until(() => hurt.length, 60, `no damage of ${act} on ${difficulty}`);
+            found[difficulty].push(hurt[0].damage);
+            player.removeEffect("poison");
+            await t.wait(20);
+        }
+    }
+    t.log("fists and spores", found);
+    const fits = (difficulty, low, high, spore) => t.ok(found[difficulty][0] >= low - 0.01 && found[difficulty][0] <= high + 0.01 && Math.abs(found[difficulty][1] - spore) < 0.01, `on ${difficulty}: ${found[difficulty]}`);
+    fits(Difficulty.Normal, 6, 8, 3);
+    fits(Difficulty.Easy, 4, 5, 2.5);
+    fits(Difficulty.Hard, 9, 12, 4.5);
+}, { ticks: 700, alone: true });
+
 test("without mob griefing", async (t) => {
     const player = t.player(0, 0, -10);
     t.cleanup.push(() => (world.gameRules.mobGriefing = true));

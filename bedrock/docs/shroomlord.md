@@ -8,7 +8,7 @@ Its chests hold spores, spore balls and some everyday loot. Nothing in it comes 
 - With cheats on, `/quality_of_life:mushroom_hut` (or `/mushroom_hut`) brings you to the door of the nearest one. This takes a few seconds, because the game has to look for the islands first.
 - In the middle stands a T of mushroom stems with a **Spore Heart** in it, a block that is found nowhere else. Put any mushroom cap on top
   of the heart, and the **Shroomlord** awakens.
-- You can build the T somewhere else: a mushroom stem below the heart, and one on each of two opposite sides. He needs room for it, about 2 blocks wide and 4 high.
+- You can build the T somewhere else: a mushroom stem below the heart, and one on each of two opposite sides. He needs room there, 3 blocks wide and 4 high. Leaves and plants don't count.
 
 The Shroomlord has 180 health, between an iron golem and a wither, and can be beaten in iron armor. The damage below is on Normal difficulty and without armor.
 
