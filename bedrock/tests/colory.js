@@ -94,8 +94,9 @@ for (const floor of [20, -20, -2]) test(`a Colory in a cave at ${floor}`, async 
     t.equal(seedsLeft(t), 0, "hidden blocks that are left");
     t.equal(dome.state, "closed", "state");
     t.ok(found.lichen >= 3 && found.lichen <= 7, `${found.lichen} glow lichens`);
-    const darkest = Math.min(...found.cells.hollow.filter(([, y]) => y === dome.at.y).map(([x, y, z]) => t.dimension.getLightLevel({ x, y, z })));
-    t.ok(darkest > 0, "a dark place inside");
+    const floorCells = found.cells.hollow.filter(([, y]) => y === dome.at.y);
+    // Light takes a moment to get everywhere
+    await t.until(() => floorCells.every(([x, y, z]) => t.dimension.getLightLevel({ x, y, z }) > 0), 40, "there is some light in every corner");
     await t.wait(100);
     t.equal(inspect(dome).wrong.join("; "), "", "what is wrong after a while");
 }, { ticks: 2400 });
