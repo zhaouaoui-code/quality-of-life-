@@ -46,6 +46,12 @@ def lord(pack):
                 f"{NS}:angry": {"type": "bool", "default": False, "client_sync": True},
             },
         },
+        # While he grows, dies or does anything else he must not look around
+        "component_groups": {f"{NS}:idle": {
+            "minecraft:behavior.random_stroll": {"priority": 3, "speed_multiplier": 0.6},
+            "minecraft:behavior.look_at_player": {"priority": 4, "look_distance": 16},
+            "minecraft:behavior.random_look_around": {"priority": 5},
+        }},
         "components": {
             "minecraft:type_family": {"family": ["shroomlord", "monster", "mob"]},
             "minecraft:collision_box": {"width": 1.8, "height": 3.6},
@@ -74,14 +80,11 @@ def lord(pack):
             "minecraft:behavior.float": {"priority": 0},
             # Only walks to his target. What he does there is up to the scripts: nobody is ever so close that this would hit
             "minecraft:behavior.melee_attack": {"priority": 2, "speed_multiplier": 1, "track_target": True, "reach_multiplier": 0, "require_complete_path": False, "random_stop_interval": 0},
-            "minecraft:behavior.random_stroll": {"priority": 3, "speed_multiplier": 0.6},
-            "minecraft:behavior.look_at_player": {"priority": 4, "look_distance": 16},
-            "minecraft:behavior.random_look_around": {"priority": 5},
             # The scripts choose who he is after, and mark them
             "minecraft:behavior.nearest_attackable_target": {"priority": 1, "must_see": False, "reselect_targets": True, "scan_interval": 10, "within_radius": 45, "persist_time": 0, "entity_types": [
                 {"filters": {"test": "has_tag", "subject": "other", "operator": "==", "value": full("shroomlord_prey")}, "max_dist": 45, "must_see": False}]},
         },
-        "events": {},
+        "events": {f"{NS}:idle": {"add": {"component_groups": [f"{NS}:idle"]}}, f"{NS}:busy": {"remove": {"component_groups": [f"{NS}:idle"]}}},
     }})
 
 

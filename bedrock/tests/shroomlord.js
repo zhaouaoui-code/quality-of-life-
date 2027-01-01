@@ -185,11 +185,11 @@ test("the heart brings him to life", async (t) => {
     const way = Math.atan2(lord.location.x - player.location.x, player.location.z - lord.location.z) * 180 / Math.PI;
     const past = () => r(((lord.getRotation().y - way) % 360 + 540) % 360 - 180);
     const looks = [];
-    for (let i = 0; i < 50; i++) {
+    while (act(lord) === 1) {
         looks.push(past());
         await t.wait(1);
     }
-    t.ok(looks.every((angle) => Math.abs(angle) < 2), `he looks past the player while he grows: ${looks}`);
+    t.ok(looks.length > 30 && looks.every((angle) => Math.abs(angle) < 2), `he looks past the player while he grows: ${looks}`);
 }, { ticks: 400 });
 
 test("he awakens", async (t) => {
@@ -556,7 +556,12 @@ test("how he dies", async (t) => {
     await t.wait(3);
     t.equal(act(lord), 9, "what he does then");
     lord.applyDamage(5000, { cause: EntityDamageCause.entityAttack, damagingEntity: player });
-    await t.wait(30);
+    const yaw = lord.getRotation().y, looks = [];
+    for (let i = 0; i < 30; i++) {
+        await t.wait(1);
+        looks.push(r(lord.getRotation().y - yaw));
+    }
+    t.ok(looks.every((angle) => Math.abs(angle) < 2), `he looks around while he dies: ${looks}`);
     t.ok(lord.isValid, "gone too early");
     t.equal(t.entities("minecraft:item").length, 0, "loot before he has fallen apart");
     await t.wait(15);
@@ -569,7 +574,7 @@ test("how he dies", async (t) => {
     for (const kind of KINDS) t.ok(carried(`quality_of_life:${kind}_spores`) >= 2 && carried(`quality_of_life:${kind}_spores`) <= 5, `${kind} spores`);
     for (const kind of ["red", "brown"]) t.ok(carried(`minecraft:${kind}_mushroom`) >= 3 && carried(`minecraft:${kind}_mushroom`) <= 6, `${kind} mushrooms`);
     await t.wait(60);
-    t.log("experience later", player.getTotalXp(), t.entities("minecraft:xp_orb").length);
+    t.ok(player.getTotalXp() > 0 || t.entities("minecraft:xp_orb").length, "no experience");
 }, { ticks: 500 });
 
 // Somebody who only stands there and strikes: he never steps back, has no shield and no bow.
@@ -612,6 +617,8 @@ test("he waits until somebody comes back", async (t) => {
     const lord = t.spawn(LORD, 0, 0, 0);
     await t.wait(70);
     t.equal(act(lord), 0, "what he does alone");
+    const start = [lord.location.x, lord.location.z, lord.getRotation().y].join();
+    await t.until(() => [lord.location.x, lord.location.z, lord.getRotation().y].join() !== start, 400, "he never looks or walks around");
     const cow = t.spawn("minecraft:cow", 3, 0, 0);
     const hurt = watchHurt(t, cow);
     await t.wait(80);
@@ -621,7 +628,7 @@ test("he waits until somebody comes back", async (t) => {
     t.log("golem", golem.isValid ? t.health(golem) : "dead", "lord", t.health(lord), golem.isValid ? golem.getTags() : "");
     t.ok(t.health(lord) < 180, "a golem does not attack him");
     t.ok(!golem.isValid || t.health(golem) < 100, "he does not hit back");
-}, { ticks: 600 });
+}, { ticks: 1000 });
 
 test("he remembers everything while nobody is near", async (t) => {
     const far = { x: 3000, y: 0, z: 0 }, areas = world.tickingAreaManager, name = "far_shroomlord";
