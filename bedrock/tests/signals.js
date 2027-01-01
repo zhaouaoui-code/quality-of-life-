@@ -1,48 +1,54 @@
-// An experiment: many resistors get a signal while a large net is built next to them.
+// An experiment: resistors and redstone lamps get the same signal, while land somewhere else is loaded and unloaded.
 import { system } from "@minecraft/server";
 import { test } from "./harness.js";
 
 const Q = "quality_of_life:";
 const state = (block, name) => block.permutation.getState(Q + name);
 const WIRE = `${Q}copper_wire`, RESISTOR = `${Q}resistor`;
-const resistor = (block) => ["axis", "open", "powered"].map((name) => String(state(block, name))[0]).join("");
+const resistor = (block) => ["open", "powered"].map((name) => String(state(block, name))[0]).join("");
+let over = 0, unloaded = [];
 
-test("load", async (t) => {
-    for (let n = 0; n < 6; n++) {
-        for (let x = -14; x <= 15; x++) {
-            for (let z = -14; z <= 15; z++) t.set(x, 0, z, WIRE);
-            await t.wait(1);
-        }
-        for (let x = -14; x <= 15; x++) for (let z = -14; z <= 15; z++) t.set(x, 0, z, "minecraft:air");
-    }
-}, { ticks: 2000 });
-
-for (let run = 0; run < 6; run++) {
+for (let run = 0; run < 2; run++) {
     test(`signals ${run}`, async (t) => {
-        await t.wait(1 + run * 23);
+        await t.wait(1 + run * 7);
         const all = [];
-        for (let x = -14; x <= 10; x += 6) for (let z = -14; z <= 14; z += 4) all.push([x, z]);
+        for (let x = -14; x <= 10; x += 12) for (let z = -14; z <= 14; z += 7) all.push([x, z]);
         for (const [x, z] of all) {
             t.set(x + 1, 0, z, WIRE);
-            t.set(x + 2, 0, z, RESISTOR, { [`${Q}axis`]: "z" });
+            t.set(x + 2, 0, z, RESISTOR, { [`${Q}axis`]: "x" });
             t.set(x + 3, 0, z, WIRE);
+            t.set(x + 2, 0, z + 2, "minecraft:redstone_lamp");
+            // Dust from a lever further away, as most people build it
+            t.set(x + 6, 0, z, RESISTOR, { [`${Q}axis`]: "x" });
+            t.set(x + 6, 0, z + 1, "minecraft:redstone_wire");
+            t.set(x + 6, 0, z + 2, "minecraft:redstone_wire");
         }
-        await t.wait(4);
-        for (const [what, type, states] of [["on", "minecraft:redstone_block"], ["off", "minecraft:air"], ["lever on", "minecraft:lever", { lever_direction: "up_north_south", open_bit: true }], ["lever gone", "minecraft:air"], ["on again", "minecraft:redstone_block"]]) {
-            const histories = all.map(() => []);
-            const start = system.currentTick;
-            for (const [x, z] of all) t.set(x + 2, 0, z + 1, type, states);
-            for (let i = 0; i < 40; i++) {
+        await t.wait(10);
+        for (let round = 0; round < 24; round++) {
+            for (const on of [true, false]) {
+                const start = system.currentTick;
+                const before = all.map(([x, z]) => [resistor(t.block(x + 2, 0, z)), resistor(t.block(x + 6, 0, z))]);
+                for (const [x, z] of all) for (const [dx, dz] of [[2, 1], [6, 3]]) t.set(x + dx, 0, z + dz, on ? "minecraft:redstone_block" : "minecraft:air");
+                await t.wait(20 + round % 3);
+                const kinds = {};
                 all.forEach(([x, z], k) => {
-                    const block = t.block(x + 2, 0, z), now = `${resistor(block)}:${block.getRedstonePower()}:${t.block(x + 2, 0, z + 1).getRedstonePower()}`;
-                    const h = histories[k];
-                    if (h.at(-1)?.[1] !== now) h.push([system.currentTick - start, now]);
+                    const key = `block ${before[k][0]}>${resistor(t.block(x + 2, 0, z))} lamp ${t.block(x + 2, 0, z + 2).typeId.slice(10)} dust ${before[k][1]}>${resistor(t.block(x + 6, 0, z))} ${t.block(x + 6, 0, z + 1).getRedstonePower()}`;
+                    kinds[key] = (kinds[key] ?? 0) + 1;
                 });
-                await t.wait(1);
+                t.log(String(round), on ? "on " : "off", "unloaded at", unloaded.map((tick) => tick - start).filter((n) => n > -12 && n < 22), kinds);
             }
-            const kinds = {};
-            for (const h of histories) { const key = h.map(([tick, now]) => `${tick} ${now}`).join(", "); kinds[key] = (kinds[key] ?? 0) + 1; }
-            for (const [key, n] of Object.entries(kinds)) t.log(what, "|", String(n), "x |", key);
         }
-    }, { ticks: 2000 });
+        over++;
+    }, { ticks: 4000 });
 }
+
+test("unload", async (t) => {
+    for (let n = 0; over < 2; n++) {
+        const x = 60000 + (n % 5) * 400;
+        t.dimension.runCommand(`tickingarea add circle ${x} -60 0 2 far${n} true`);
+        await t.wait(23 + n % 11);
+        t.dimension.runCommand(`tickingarea remove far${n}`);
+        unloaded.push(system.currentTick);
+        await t.wait(20 + n % 7);
+    }
+}, { ticks: 4000 });
