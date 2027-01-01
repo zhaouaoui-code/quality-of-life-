@@ -469,7 +469,8 @@ test("somebody builds a wall, and takes some of it away again", async (t) => {
         const first = looks(t, x, 0, z);
         await t.wait(5);
         builder.stopInteracting();
-        if (looks(t, x, 0, z) !== first) flickers.push(`${first} became ${looks(t, x, 0, z)}`);
+        // Walls of the game join a tick later
+        if (type === wall && looks(t, x, 0, z) !== first) flickers.push(`${first} became ${looks(t, x, 0, z)}`);
     };
     for (const [x, z] of [[-1, 3], [0, 3], [1, 3], [2, 3], [2, 2]]) await build(x, z);
     const row = () => [-1, 0, 1, 2].map((x) => looks(t, x, 0, 3)).join(", ");
@@ -500,6 +501,35 @@ test("somebody builds a wall, and takes some of it away again", async (t) => {
     await t.wait(14);
     t.equal([-1, 0, 1].map((x) => looks(t, x, 0, 10)).join(", "), "none low none none post, none low none low, none none none low post", "a wall that was pushed into a gap");
 }, { ticks: 900 });
+
+test("a lot of walls at once", async (t) => {
+    const took = {};
+    for (const [name, wall] of [["game", WALL], ["ours", OURS]]) {
+        const start = Date.now();
+        t.fill(-8, 0, -8, 7, 7, 7, wall);
+        const filled = Date.now();
+        await t.wait(1);
+        const next = Date.now();
+        await t.wait(9);
+        took[name] = { fill: filled - start, "first tick": next - filled, "nine more": Date.now() - next };
+        t.equal(`${looks(t, 0, 3, 0)}; ${looks(t, -8, 7, -8)}`, "tall tall tall tall post; none low low none post", `walls in the middle and at the corner of a heap of ${name}`);
+        t.fill(-8, 0, -8, 7, 7, 7, "minecraft:air");
+        await t.wait(5);
+    }
+    t.log("milliseconds for 2048 walls", took);
+}, { alone: true });
+
+test("walls at the end of the loaded land stay joined", async (t) => {
+    // The land of a test ends some chunks away from its middle
+    let x = 40;
+    while (t.dimension.isChunkLoaded(t.at(x, 0, 0))) x++;
+    const edge = x - 1;
+    t.log("the land ends at", edge);
+    t.set(edge, 0, 0, OURS, { [`${Q}east`]: "low", [`${Q}west`]: "none" });
+    t.set(edge - 1, 0, 0, OURS);
+    await t.wait(5);
+    t.equal(looks(t, edge, 0, 0), "none low none low", "a wall beside land that isn't there");
+}, { ticks: 400 });
 
 test("what hangs on walls, and chests below them", async (t) => {
     const things = ["torch", "ladder", "stone_button", "lever", "rail", "redstone", "lantern", "white_carpet", "candle", "tripwire_hook", "bell", "oak_sign", "banner", "glow_lichen", "vine", "frame", "flower_pot", "snow_layer", "cake", "iron_door",

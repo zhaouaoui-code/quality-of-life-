@@ -1,6 +1,6 @@
 // Walls. The game has nothing that joins the walls of an add-on, so each one looks for itself at what is beside and above it.
 import { Direction } from "@minecraft/server";
-import { AROUND, beside, changed, facing, stateOf, STEP } from "../coffeewood/blocks.js";
+import { AROUND, beside, change, changed, facing, stateOf, STEP } from "../coffeewood/blocks.js";
 import { isSturdy } from "../lightning/faces.js";
 import { AROUND as WAYS, UP } from "../lightning/parts.js";
 
@@ -19,9 +19,9 @@ const theirs = (block, name) => block.permutation.getState(/** @type {any} */ (n
 /** The way from a block on this side back to the wall. @param {Direction} side */
 const wayBack = (side) => /** @type {import("../lightning/parts.js").Way} */ (WAYS.find(({ face }) => face === side)).back;
 
-/** Whether a wall holds on to the block on that side of it. @param {Block | undefined} other @param {Direction} side */
+/** Whether a wall holds on to the block on that side of it. @param {Block} other @param {Direction} side */
 function holdsOnTo(other, side) {
-    if (!other || other.isAir || other.isLiquid) return false;
+    if (other.isAir || other.isLiquid) return false;
     const type = other.typeId;
     if (IS_WALL.test(type) || IS_THIN.test(type) || HOLDS.has(type) || (type === "minecraft:snow_layer" && theirs(other, "height") === 7)) return true;
     // Its posts are to the left and the right of the way that it looks
@@ -48,33 +48,39 @@ function coverOf(above) {
     if (!above || above.isAir || above.isLiquid) return () => false;
     const type = above.typeId;
     if (IS_WALL.test(type)) return (side) => side === "middle" || (IS_OURS.test(type) ? stateOf(above, nameOf(side)) : theirs(above, `wall_connection_type_${nameOf(side)}`)) !== "none";
+    if (COVERS.test(type)) return () => true;
     // Fences, panes and bars
     if (theirs(above, "minecraft:connection_north") !== undefined) return (side) => side === "middle" || theirs(above, `minecraft:connection_${nameOf(side)}`) === true;
-    if (COVERS.test(type) || isSturdy(above, UP.back)) return () => true;
+    if (isSturdy(above, UP.back)) return () => true;
     return (side) => (side === "middle" ? touches(above, 0.5, 0.5) : EDGES.some((edge) => touches(above, 0.5 + STEP[side].x * (0.5 - edge), 0.5 + STEP[side].z * (0.5 - edge))));
 }
 
-/** What a wall looks like at this place. @param {Block} block @param {BlockPermutation} permutation */
-function shaped(block, permutation) {
+/** What a wall looks like at this place, as states. @param {Block} block @param {BlockPermutation} now */
+function shapeAt(block, now) {
     const above = beside(block, Direction.Up), covers = coverOf(above);
-    const [north, east, south, west] = AROUND.map((side) => (!holdsOnTo(beside(block, side), side) ? "none" : covers(side) ? "tall" : "low"));
+    const [north, east, south, west] = AROUND.map((side) => {
+        const other = beside(block, side);
+        // Nobody can tell what is on land that isn't loaded
+        if (!other) return `${stateOf(now, nameOf(side))}`;
+        return !holdsOnTo(other, side) ? "none" : covers(side) ? "tall" : "low";
+    });
     // Only a straight wall can do without a post, if nothing small stands on it
     const isStraight = north === south && east === west && (north === "none") !== (east === "none");
     const post = !isStraight || (north === "tall" || east === "tall" ? hasPost(above) : covers("middle"));
-    return changed(permutation, { north, east, south, west, post });
+    return { north, east, south, west, post };
 }
 
 /** @param {{block: Block}} event */
 function follow({ block }) {
     if (!IS_OURS.test(block.typeId)) return;
-    const now = shaped(block, block.permutation);
-    if (now !== block.permutation) block.setPermutation(now);
+    const shape = shapeAt(block, block.permutation);
+    if (Object.entries(shape).some(([name, value]) => stateOf(block, name) !== value)) change(block, shape);
 }
 
 /** @type {BlockCustomComponent} */
 export const wall = {
     beforeOnPlayerPlace: (event) => {
-        event.permutationToPlace = shaped(event.block, event.permutationToPlace);
+        event.permutationToPlace = changed(event.permutationToPlace, shapeAt(event.block, event.permutationToPlace));
     },
     onPlace: follow,
     onNeighborChanged: follow,
