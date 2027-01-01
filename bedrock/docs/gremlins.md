@@ -32,7 +32,7 @@ Little gremlins of rock with their own ore growing on them. They walk around in 
   | Bastions | Ancient debris | 15 of 1000 |
 
 - On top of mountains, from a height of 100 up, coal gremlins and very few emerald ones (1 of 100) walk around, and on mesas only gold ones, by day and by night.
-- Sculk sensors don't hear them, and the warden leaves them alone.
+- Sculk sensors don't hear them unless one steps right onto a sensor, and the warden leaves them alone.
 - **They stay away from places that you have lit up.** None appears within 16 blocks of a torch, lantern, campfire, candle, lamp or any other light that someone placed, not even behind a wall. Natural light doesn't bother them: lava, glow lichen, glow berries, amethyst, fire, glowstone and shroomlights in the Nether, and sunlight that falls into a cave. But lava that you pour out, and glow lichen, glow berries, glowstone and shroomlights that you place, count as yours. The lights that belong to mineshafts, trial chambers, ancient cities and bastions don't keep them away either. Those that are already there can still walk into the light.
 - Up to 8 live in caves around you, plus 4 at a geode, 10 on top of mountains and 3 on mesas. Those you keep don't count. A new one may appear every 10 seconds, on natural ground or the floors of those structures.
 - Those that come out of deepslate are made of it. Those from the Nether don't burn.

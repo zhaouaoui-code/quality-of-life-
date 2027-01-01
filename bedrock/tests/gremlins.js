@@ -347,23 +347,26 @@ test("names and leads keep them", async (t) => {
 
 test("sculk does not hear them and wardens leave them alone", async (t) => {
     await high(t);
-    const phases = async (x, type) => {
-        t.set(x, 0, 0, "minecraft:sculk_sensor");
+    // In a cage beside the sensor, because anybody who steps right onto it sets it off
+    t.fill(2, 0, -1, 4, 2, 1, "minecraft:glass");
+    t.fill(3, 0, 0, 3, 2, 0, "minecraft:air");
+    const heard = async (type, x) => {
+        t.set(0, 0, 0, "minecraft:sculk_sensor");
         await t.wait(10);
-        const e = t.spawn(type, x + 1, 0, 0);
-        let heard = 0;
+        const e = t.spawn(type, x, 0, 0);
+        let times = 0;
         for (let i = 0; i < 40; i++) {
             if (i % 8 === 0) e.applyImpulse({ x: 0, y: 0.4, z: 0 });
             await t.wait(2);
-            if (t.block(x, 0, 0).permutation.getState("sculk_sensor_phase") !== 0) heard++;
+            if (t.block(0, 0, 0).permutation.getState("sculk_sensor_phase") !== 0) times++;
         }
         e.remove();
-        t.set(x, 0, 0, "minecraft:air");
-        return heard;
+        t.set(0, 0, 0, "minecraft:air");
+        return times;
     };
-    const gremlin = await phases(0, `${ID}copper_gremlin`);
-    const pig = await phases(0, "minecraft:pig");
-    t.log("gremlin", gremlin, "pig", pig);
+    const gremlin = await heard(`${ID}copper_gremlin`, 3) + await heard(`${ID}copper_gremlin`, 3);
+    const pig = await heard("minecraft:pig", 3);
+    t.log("gremlin", gremlin, "pig", pig, "gremlin on the sensor", await heard(`${ID}copper_gremlin`, 0));
     t.ok(pig > 0, "the sensor hears nobody");
     t.fill(-5, 0, -5, 5, 2, 5, "minecraft:glass");
     t.fill(-4, 0, -4, 4, 2, 4, "minecraft:air");
