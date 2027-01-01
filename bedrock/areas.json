@@ -1,5 +1,6 @@
 {
   "core": [],
+  "katanaguard": ["katana", "coffee"],
   "armor": ["elementals"],
   "small": [],
   "obsidian": ["lightning"],
@@ -25,7 +26,7 @@
   "cafe": ["coffeewood", "coffeepress", "coffee"],
   "cafewild": ["cafe", "coffeewood", "coffeepress", "coffee"],
   "goats": ["coffee"],
-  "katana": ["coffee"],
+  "katana": ["coffee", "elementals"],
   "boots": ["katana", "coffee", "hammer", "lightning"],
   "ferrite": ["katana", "coffee", "dynamite"],
   "ferritewild": ["ferrite", "katana", "coffee", "dynamite"],

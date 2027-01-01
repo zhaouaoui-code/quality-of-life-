@@ -8,7 +8,7 @@ You pan **ferrite dust** out of rivers near cherry groves, see [Coffee](coffee.m
 
 - 1 ferrite dust makes 1 **purest iron nugget**.
 - 9 nuggets make 1 **purest iron ingot**, and an ingot makes 9 nuggets again.
-- 2 ingots above a stick make a **katana**.
+- 2 ingots above a **wave rod** make a **katana**. Waves drop wave rods, and they live at ocean monuments, see [Grazes and waves](elementals.md).
 
 Purest iron is not iron: recipes that need iron don't take it, and the other way round.
 

@@ -1620,19 +1620,20 @@ test("from ferrite dust to a katana", async (t) => {
         }
     };
     const melting = gone();
-    const N = NUGGET, I = INGOT, S = "minecraft:stick";
+    const N = NUGGET, I = INGOT, S = "minecraft:stick", R = `${Q}wave_rod`;
     t.equal(await craft(t, 0, [N, N, N, N, N, N, N, N, N]), `${INGOT} 1`, "nine nuggets");
     t.equal(await craft(t, 4, [I]), `${NUGGET} 9`, "an ingot");
-    t.equal(await craft(t, -4, ["", I, "", "", I, "", "", S, ""]), `${KATANA} 1`, "two ingots on a stick");
+    t.equal(await craft(t, -4, ["", I, "", "", I, "", "", R, ""]), `${KATANA} 1`, "two ingots on a wave rod");
+    t.equal(await craft(t, -16, ["", I, "", "", I, "", "", S, ""]), "", "two ingots on a stick");
     t.equal(await craft(t, -8, ["", "iron_ingot", "", "", "iron_ingot", "", "", S, ""]), `${SWORD} 1`, "iron ingots still make a sword");
-    t.equal(await craft(t, -12, ["", I, "", "", "iron_ingot", "", "", S, ""]), "", "one of each");
+    t.equal(await craft(t, -12, ["", I, "", "", "iron_ingot", "", "", R, ""]), "", "one of each");
     await melting;
     t.log("furnaces", done);
     t.ok(done[10]?.startsWith(NUGGET) && done[12]?.startsWith(NUGGET) && !done[14], `what the furnaces make: ${JSON.stringify(done)}`);
 
     const player = t.player(0, 0, 6);
     await t.wait(5);
-    for (const [have, want] of [[DUST, NUGGET], [NUGGET, INGOT], [INGOT, KATANA]]) {
+    for (const [have, want] of [[DUST, NUGGET], [NUGGET, INGOT], [INGOT, KATANA], [`${Q}wave_rod`, KATANA]]) {
         player.addItem(new ItemStack(have));
         await t.wait(10);
         t.log("recipe of", want, t.dimension.runCommand(`recipe take "${player.name}" ${want}`).successCount);
