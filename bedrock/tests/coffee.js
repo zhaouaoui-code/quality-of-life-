@@ -1,4 +1,4 @@
-import { Direction, GameMode, ItemStack, system, world } from "@minecraft/server";
+import { Direction, EnchantmentType, GameMode, ItemStack, system, world } from "@minecraft/server";
 import { METAL, METAL_PAN, PAN, ask, carriedMetal as carriedBy, click, touch as touchBlock } from "./coffeetools.js";
 import { CLOSING, restartTest, test } from "./harness.js";
 
@@ -504,6 +504,47 @@ test("holding the button with a pan with metal", async (t) => {
     t.equal(`${await metalIn(t, 0, 0, 3)} ${pocketed(t, player)}`, "0/0/3/0/0 0/0/0/0/0", "while the button is still held");
 }, { ticks: 500 });
 
+test("letting go after something was found", async (t) => {
+    const player = t.player(0, 0, 0);
+    await t.wait(10);
+    /** One click that isn't repeated, whatever it does. */
+    const tap = async (x, y, z) => {
+        player.lookAtBlock(t.at(x, y, z));
+        await t.until(() => player.useItemInSlotOnBlock(0, t.at(x, y, z), Direction.Up), 20, "a click");
+        await t.wait(2);
+    };
+    const isOpen = () => t.block(0, 0, 2).permutation.getState("open_bit");
+    t.set(0, 0, 2, "minecraft:trapdoor");
+    t.set(2, -1, 2, "minecraft:sand");
+    for (const [before, what] of [[[0, 0, 0, 0, 0], "a pan that looks different now"], [[0, 0, 1, 0, 0], "a pan that looks the same"]]) {
+        t.hold(player, PAN);
+        if (before.some((amount) => amount)) await find(t, player, before);
+        await t.wait(20);
+        player.lookAtLocation(t.at(0.5, 8, 6));
+        await t.wait(3);
+        player.useItemInSlot(0);
+        await t.wait(10);
+        await find(t, player, [0, 0, 1, 0, 0]);
+        player.stopUsingItem();
+        await t.wait(3);
+        // tapping quickly: each of them counts
+        for (const expected of [true, false, true, false]) {
+            await tap(0, 0, 2);
+            t.equal(isOpen(), expected, `a trapdoor, and ${what}`);
+            await t.wait(2);
+        }
+        await find(t, player, [0, 0, 1, 0, 0]);
+        player.isSneaking = true;
+        await t.wait(2);
+        await tap(2, -1, 2);
+        t.equal(t.block(2, 0, 2).typeId, METAL_PAN, `on sand, and ${what}`);
+        player.isSneaking = false;
+        t.set(2, 0, 2, "minecraft:air");
+        player.stopUsingItem();
+        await t.wait(10);
+    }
+}, { ticks: 400 });
+
 test("metal in creative mode", async (t) => {
     const player = t.player(0, 0, 0, { mode: GameMode.Creative });
     await t.wait(10);
@@ -579,6 +620,32 @@ test("however a pan goes, its metal stays", async (t) => {
     await use(t, player, 4, -1, 0);
     t.equal(await metalIn(t, 4, 0, 0), "0/0/64/0/0", "the next pan at this place");
 }, { ticks: 900 });
+
+test("pans with metal and Silk Touch", async (t) => {
+    const player = t.player(0, 0, -2);
+    await t.wait(10);
+    for (const x of [0, 1]) {
+        await holdFilled(t, player, [1, 0, 10 + x, 3, 0]);
+        await use(t, player, x, -1, 1);
+        t.equal(await metalIn(t, x, 0, 1), `1/0/${10 + x}/3/0`, "the pan");
+    }
+    const axe = new ItemStack("minecraft:iron_axe");
+    axe.getComponent("minecraft:enchantable").addEnchantment({ type: new EnchantmentType("silk_touch"), level: 1 });
+    t.hold(player, axe);
+    for (const x of [0, 1]) {
+        player.breakBlock(t.at(x, 0, 1), Direction.Up);
+        await t.until(() => t.block(x, 0, 1).typeId === "minecraft:air", 60, "it breaks");
+    }
+    // until they lie on one pile
+    await t.wait(40);
+    const lying = t.entities("minecraft:item").map((item) => item.getComponent("minecraft:item").itemStack).map((stack) => `${stack.typeId} ${stack.amount}`).join();
+    t.log("lying there", lying);
+    for (const item of t.entities("minecraft:item")) item.teleport(player.location);
+    await t.until(() => t.entities("minecraft:item").length === 0, 100, "everything is picked up");
+    await t.wait(2);
+    t.equal(`${t.carried(player, PAN)} ${pocketed(t, player)}`, "2 2/0/21/6/0", "all of it");
+    t.ok(!lying.includes(METAL_PAN), "a hopper could get the block itself");
+}, { ticks: 500 });
 
 test("two players at one pan with metal", async (t) => {
     const players = [t.player(-1, 0, 0), t.player(1, 0, 0)];
