@@ -38,7 +38,7 @@ export function addSlab(event) {
     const slab = findHalf(block, blockFace, player.isSneaking);
     if (!slab) return;
     event.cancel = true;
-    if (!mayBuild(player) || !isNextUse(event)) return;
+    if (!mayBuild(player) || !isNextUse(event, slab)) return;
     system.run(() => {
         if (!player.isValid || !isHalf(slab) || isInTheWay(slab)) return;
         if (slab.isWaterlogged) slab.setWaterlogged(false);

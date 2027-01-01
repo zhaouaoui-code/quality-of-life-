@@ -8,8 +8,8 @@ const AGAIN_AFTER = 5;
 const last = new Map();
 world.afterEvents.playerLeave.subscribe(({ playerId }) => last.delete(playerId));
 
-/** Whether this is more than what the game says again and again about the same tap. @param {import("@minecraft/server").PlayerInteractWithBlockBeforeEvent} event */
-export function isNextUse({ block, isFirstEvent, player }) {
+/** Whether this is more than what the game says again and again about the same tap. @param {import("@minecraft/server").PlayerInteractWithBlockBeforeEvent} event @param {import("@minecraft/server").Block} [block] the one that will change */
+export function isNextUse({ block: tapped, isFirstEvent, player }, block = tapped) {
     const before = last.get(player.id), at = key(block.location), tick = system.currentTick;
     if (!isFirstEvent && before && before.at === at && tick - before.tick < AGAIN_AFTER) return false;
     last.set(player.id, { at, tick });

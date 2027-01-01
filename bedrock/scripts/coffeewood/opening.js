@@ -1,7 +1,6 @@
 // The door, the trapdoor and the fence gate: they open by hand and with redstone.
 import { Direction } from "@minecraft/server";
-import { Watch } from "../lib/redstone.js";
-import { key } from "../lib/vectors.js";
+import { hasPower, nameOf, Watch } from "../lib/redstone.js";
 import { AROUND, beside, change, changed, facing, isStable, isWhole, popOff, sound, stateOf, toLeft, toRight } from "./blocks.js";
 import { DOOR, GATE, TRAPDOOR } from "./kinds.js";
 
@@ -27,33 +26,32 @@ function open(block, states) {
     watch.start(partsOf(block)[0], true);
 }
 
-/** @param {Block | undefined} block */
-const hasPower = (block) => (block?.getRedstonePower() ?? 0) > 0;
-/** Whether something beside it has power. That can also run past it. @param {Block} block */
-const isBesidePower = (block) => partsOf(block).some((part) => Object.values(Direction).map((side) => beside(part, side)).some((other) => other?.typeId !== block.typeId && hasPower(other)));
+/** Everything around it. @param {Block} block */
+const neighborsOf = (block) => partsOf(block).flatMap((part) => Object.values(Direction).flatMap((side) => {
+    const other = beside(part, side);
+    return other && other.typeId !== block.typeId ? [{ other, way: side.toLowerCase() }] : [];
+}));
 
-/**
- * Like the ones of the game it follows each change of the redstone signal, whatever a hand did before.
- * If land with redstone on it is unloaded just when a block changes, the game tells that block nothing more about redstone until it changes again, and its power stays as it was.
- */
+/** Like the ones of the game it follows each change of the redstone signal, whatever a hand did before. */
 const watch = new Watch((block) => {
-    if (!SOUNDS[block.typeId] || !watch.knows(block)) return;
-    const powered = partsOf(block).some(hasPower) && isBesidePower(block);
-    if (powered !== stateOf(block, "powered")) open(block, { powered, open: powered });
+    if (!SOUNDS[block.typeId]) return;
+    const powered = watch.isPowered(partsOf(block), neighborsOf(block));
+    if (powered !== undefined && powered !== stateOf(block, "powered")) open(block, { powered, open: powered });
 });
 
-const TRIES = 3;
-/** @type {Map<string, number>} How often something was joined to the redstone again that doesn't hear the power beside it. */
+const TRIES = 5;
+/** @type {Map<string, number>} How often something was joined to the redstone again that doesn't hear the power beside it, which can also run past it. */
 const tried = new Map();
 
-/** @param {Block} block */
+/** The game doesn't always tell about a signal. @param {Block} block */
 function listenAgain(block) {
     watch.look(block);
-    if (!SOUNDS[block.typeId] || !watch.knows(block)) return;
-    const name = `${block.dimension.id} ${key(block.location)}`, tries = tried.get(name) ?? 0;
-    if (stateOf(block, "powered") || !isBesidePower(block)) tried.delete(name);
+    if (!SOUNDS[block.typeId]) return;
+    const name = nameOf(block), tries = tried.get(name) ?? 0;
+    if (stateOf(block, "powered") || !neighborsOf(block).some(({ other }) => hasPower(other))) tried.delete(name);
     else if (tries < TRIES) {
         tried.set(name, tries + 1);
+        // Any change will do, and nobody sees this one
         for (const powered of [true, false]) for (const part of partsOf(block)) change(part, { powered });
         watch.start(block, true);
     }

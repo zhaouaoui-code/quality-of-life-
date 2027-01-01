@@ -1,6 +1,7 @@
 // world: normal
 // Whether coffee trees grow in savannas and jungles, and whether all of them are whole. Needs a world with land.
-import { BlockPermutation, BlockVolume, system, world } from "@minecraft/server";
+import { BlockPermutation, BlockVolume, GameMode, system, world } from "@minecraft/server";
+import { spawnSimulatedPlayer } from "@minecraft/server-gametest";
 import { test } from "./harness.js";
 
 const Q = "quality_of_life:";
@@ -142,33 +143,33 @@ test("snow lies on coffee wood as on other wood", async (t) => {
         fence: [{}, {}], fence_gate: [{}, {}], "open fence_gate": [{ open_bit: true }, { [`${Q}open`]: true }], trapdoor: [{}, {}], "top trapdoor": [{ upside_down_bit: true }, top], "open trapdoor": [{ open_bit: true }, { [`${Q}open`]: true }],
         pressure_plate: [{}, {}], button: [{ facing_direction: 1 }, { "minecraft:block_face": "up" }], leaves: [{}, {}],
     };
-    const place = await findBiome("ice_plains"), names = Object.keys(kinds), y = 120;
+    const place = await findBiome("ice_plains"), names = Object.keys(kinds), y = 120, overworld = world.getDimension("overworld");
     t.ok(place, "there are no ice plains");
-    const middle = { x: Math.floor(place.x / 16) * 16, z: Math.floor(place.z / 16) * 16 };
-    await visit(middle, async (overworld) => {
-        t.cleanup.push(() => overworld.runCommand("weather clear"));
-        for (let cx = -3; cx <= 3; cx++) for (let cz = -3; cz <= 3; cz++) {
-            const x = middle.x + cx * 16, z = middle.z + cz * 16;
-            overworld.fillBlocks(new BlockVolume({ x, y: y - 1, z }, { x: x + 15, y: y - 1, z: z + 15 }), "minecraft:stone");
-            names.forEach((kind, i) => {
-                const name = kind.split(" ").pop(), theirs = name === "leaves" ? "minecraft:red_poplar_leaves" : kind === "double slab" ? `${P}double_slab` : P + name;
-                for (const [k, type] of [theirs, Q_ + name].entries()) for (let n = k; n < 16; n += 2) overworld.setBlockPermutation({ x: x + n, y, z: z + i }, BlockPermutation.resolve(type, kinds[kind][k]));
-            });
-            await t.wait(1);
-        }
-        overworld.runCommand("weather rain 1000000");
-        const count = (i, k, dy) => {
-            let n = 0;
-            for (let cx = -3; cx <= 3; cx++) for (let cz = -3; cz <= 3; cz++) {
-                const at = { x: middle.x + cx * 16, y: y + dy, z: middle.z + cz * 16 + i };
-                for (const { x } of overworld.getBlocks(new BlockVolume(at, { ...at, x: at.x + 15 }), { includeTypes: ["minecraft:snow_layer"] }, true).getBlockLocationIterator()) if ((x - at.x) % 2 === k) n++;
-            }
-            return n;
-        };
-        for (let i = 0; i < 20 && count(0, 0, 1) < 150; i++) await t.wait(200);
-        const snow = Object.fromEntries(names.map((kind, i) => [kind, [0, 1].map((k) => count(i, k, 1))]));
-        t.log("snow on", 7 * 7 * 8, "blocks of each kind:", snow, "biome", overworld.getBiome({ ...middle, y }).id);
-        t.ok(snow.planks[0] > 100, "it doesn't snow");
-        t.equal(names.filter((kind) => snow[kind][0] > 0 !== snow[kind][1] > 0).join(), "", "where snow lies on one of them only");
+    const middle = { x: Math.floor(place.x / 16) * 16, z: Math.floor(place.z / 16) * 16 }, chunks = [-16, 0, 16].flatMap((x) => [-16, 0, 16].map((z) => ({ x: middle.x + x, z: middle.z + z })));
+    await world.tickingAreaManager.createTickingArea("snow", { dimension: overworld, from: { x: middle.x - 16, y, z: middle.z - 16 }, to: { x: middle.x + 31, y, z: middle.z + 31 } });
+    t.cleanup.push(() => {
+        for (const command of ["weather clear", "gamerule randomtickspeed 1"]) overworld.runCommand(command);
+        world.tickingAreaManager.removeTickingArea("snow");
     });
-}, { ticks: 8000, alone: true });
+    await t.wait(20);
+    for (const { x, z } of chunks) {
+        overworld.fillBlocks(new BlockVolume({ x, y: y - 1, z }, { x: x + 15, y: y - 1, z: z + 15 }), "minecraft:stone");
+        names.forEach((kind, i) => {
+            const name = kind.split(" ").pop(), theirs = name === "leaves" ? "minecraft:red_poplar_leaves" : kind === "double slab" ? `${P}double_slab` : P + name;
+            for (const [k, type] of [theirs, Q_ + name].entries()) for (let n = k; n < 16; n += 2) overworld.setBlockPermutation({ x: x + n, y, z: z + i }, BlockPermutation.resolve(type, kinds[kind][k]));
+        });
+    }
+    const player = spawnSimulatedPlayer({ dimension: overworld, x: middle.x + 8, y: y + 2, z: middle.z + 8 }, "snowman", GameMode.Creative);
+    t.cleanup.push(() => player.disconnect());
+    overworld.runCommand("weather rain 1000000");
+    overworld.runCommand("gamerule randomtickspeed 200");
+    const count = (i, k, dy) => chunks.reduce((sum, { x, z }) => {
+        const at = { x, y: y + dy, z: z + i };
+        return sum + [...overworld.getBlocks(new BlockVolume(at, { ...at, x: x + 15 }), { includeTypes: ["minecraft:snow_layer"] }, true).getBlockLocationIterator()].filter((found) => (found.x - x) % 2 === k).length;
+    }, 0);
+    await t.wait(1200);
+    const snow = Object.fromEntries(names.map((kind, i) => [kind, [0, 1].map((k) => count(i, k, 1))]));
+    t.log("snow on 72 blocks of each kind:", snow);
+    t.ok(snow.planks[0] > 30, "it doesn't snow");
+    t.equal(names.filter((kind) => snow[kind][0] > 0 !== snow[kind][1] > 0).join(), "", "where snow lies on one of them only");
+}, { ticks: 3000, alone: true });

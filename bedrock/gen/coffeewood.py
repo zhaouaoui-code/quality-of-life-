@@ -16,6 +16,8 @@ WATER = {"detection_rules": [{"liquid_type": "water", "can_contain_liquid": True
 DRY = {"detection_rules": [{"liquid_type": "water", "can_contain_liquid": False}]}
 # Fences, panes and walls don't hold on to it
 ALONE = {"accepts_connections_from": "none"}
+# No snow lies on it
+KEEPS_RAIN_OUT = {"precipitation_behavior": "obstruct_rain"}
 # A chest below it opens, although something is in the way of its lid
 LETS_OPEN = {"obstruction_rule": "never"}
 
@@ -186,7 +188,7 @@ def fence(pack):
         "connection_rule": {"accepts_connections_from": "only_fences"},
         "support": {"shape": "fence"},
         "chest_obstruction": LETS_OPEN,
-        "precipitation_interactions": {"precipitation_behavior": "obstruct_rain"},
+        "precipitation_interactions": KEEPS_RAIN_OUT,
         "leashable": {"offset": [0, 12, 0]},
         "liquid_detection": WATER,
     }, block_tags=["wood", "minecraft:has_fence_connections"], traits={"minecraft:connection": {"enabled_states": ["minecraft:cardinal_connections"]}}, permutations=permutations)
@@ -205,7 +207,7 @@ def gate(pack):
         "selection_box": area([0, 0, 6], [16, 16, 10]),
         "flammable": BURNS,
         "chest_obstruction": LETS_OPEN,
-        "precipitation_interactions": {"precipitation_behavior": "obstruct_rain"},
+        "precipitation_interactions": KEEPS_RAIN_OUT,
         "liquid_detection": WATER,
         "redstone_consumer": {"min_power": 0},
         "tick": {"interval_range": [20, 20], "looping": True},
@@ -236,7 +238,7 @@ def door(pack):
         "light_dampening": 0,
         "movable": {"movement_type": "popped"},
         "connection_rule": ALONE,
-        "precipitation_interactions": {"precipitation_behavior": "obstruct_rain"},
+        "precipitation_interactions": KEEPS_RAIN_OUT,
         "liquid_detection": WATER,
         "redstone_consumer": {"min_power": 0},
         "tick": {"interval_range": [20, 20], "looping": True},
@@ -275,7 +277,7 @@ def trapdoor(pack):
         "light_dampening": 0,
         "connection_rule": ALONE,
         "chest_obstruction": LETS_OPEN,
-        "precipitation_interactions": {"precipitation_behavior": "obstruct_rain"},
+        "precipitation_interactions": KEEPS_RAIN_OUT,
         "liquid_detection": WATER,
         "redstone_consumer": {"min_power": 0},
         "tick": {"interval_range": [20, 20], "looping": True},
