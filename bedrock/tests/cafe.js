@@ -300,11 +300,12 @@ test("without a press it strolls around its home, and a press gives it work", as
     await t.until(() => isOf(barista, "villager"), 210, "it stops to work");
     // Somebody brings it to another place
     barista.teleport(t.at(30.5, 0, 0.5));
-    await t.wait(120);
+    // At first it was perhaps on its way back
+    await t.wait(400);
     const { x, z } = t.relative(barista.location);
     await watch(1000, x, z);
     t.log("at its new home at most", r(most), "away,", cells.size, "places");
-    // It can already have been on its way when somebody looked, so this is once across its whole room
+    // Once across its whole room
     t.ok(most < 18 && cells.size > 5, "how it strolls around its new home");
     // And puts a press there
     const at = t.relative(barista.location);

@@ -52,10 +52,17 @@ const lastUse = new Map();
 world.beforeEvents.playerInteractWithEntity.subscribe(({ player, target }) => void lastUse.set(player.id, { id: target.id, tick: system.currentTick }));
 world.afterEvents.playerLeave.subscribe(({ playerId }) => void lastUse.delete(playerId));
 
+/** How far away somebody can be who uses something on a mob. */
+const ARM = 8;
 /** Who just used one of these items on a mob, if that player may change things here. The event of the mob itself doesn't tell who it was. @param {Entity} entity @param {string[]} items */
 export function userOn(entity, items) {
-    return entity.dimension.getPlayers().find((player) => {
+    const near = entity.dimension.getPlayers({ location: entity.location, maxDistance: ARM, closest: 20 });
+    const clicked = near.filter((player) => {
         const use = lastUse.get(player.id);
-        return use?.id === entity.id && system.currentTick - use.tick <= 1 && mayBuild(player) && items.includes(worn(player)?.typeId ?? "");
+        return use?.id === entity.id && system.currentTick - use.tick <= 1;
     });
+    /** @param {Player} player */
+    const canUse = (player) => mayBuild(player) && items.includes(worn(player)?.typeId ?? "");
+    if (clicked.length) return clicked.find(canUse);
+    return near.find((player) => canUse(player) && player.getEntitiesFromViewDirection({ maxDistance: ARM }).some((seen) => seen.entity.id === entity.id));
 }
