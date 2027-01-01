@@ -1384,6 +1384,26 @@ test("whom a cut doesn't hurt", async (t) => {
     same(t, builder.worn, [2, 2], "the katanas then");
 }, { ticks: 900 });
 
+test("enchantments on somebody who was hurt a moment before", async (t) => {
+    const player = await fighter(t);
+    for (const [name, enchantments, expected] of /** @type {[string, Record<string, number>, number][]} */ ([["plain", {}, 6], ["with everything", { sharpness: 5, fire_aspect: 2, knockback: 2 }, 12]])) {
+        const mob = still(t, "vindicator", 0, 3), losses = [];
+        await t.wait(5);
+        let fire = 0;
+        await dash(t, player, { main: made(DASH, 0, enchantments), ticks: 20, each: (i) => {
+            if (i === 0) hit(mob, 3, Cause.entityAttack);
+            losses.push(lossOf(mob));
+            fire = Math.max(fire, fireOf(mob));
+        } });
+        const aside = Math.abs(t.relative(mob.location).x - 0.5);
+        t.log(name, losses.join(" "), "burns", fire, "pushed", round(aside));
+        t.ok(losses[0] === 3 && losses.slice(0, 10).includes(3 + expected), `what the cut does ${name}`);
+        t.equal(fire > 120, expected > 6, `whether they burn ${name}`);
+        t.ok(expected > 6 ? aside > 1.4 : aside < 0.4, `how far they are pushed ${name}`);
+        mob.remove();
+    }
+}, { ticks: 400 });
+
 test("enchantments and bosses", async (t) => {
     const player = await fighter(t), all = { sharpness: 5, fire_aspect: 2, knockback: 2 };
     for (const [type, z, near] of /** @type {[string, number, number][]} */ ([["warden", 4, 2], ["elder_guardian", 4, 2.5], [`${Q}shroomlord`, 5, 3]])) {
