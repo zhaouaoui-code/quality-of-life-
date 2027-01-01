@@ -679,7 +679,7 @@ public class DashTest {
 	public void enchantmentsForDamage(GameTestHelper helper) {
 		floor(helper);
 		Fighter player = dasher(helper);
-		ItemStack strong = enchanted(helper, enchanted(helper, katana(), Enchantments.SHARPNESS, 5), Enchantments.FIRE_ASPECT, 2);
+		ItemStack strong = enchanted(helper, enchanted(helper, dashKatana(), Enchantments.SHARPNESS, 5), Enchantments.FIRE_ASPECT, 2);
 		player.setItemInHand(InteractionHand.OFF_HAND, enchanted(helper, strong, Enchantments.KNOCKBACK, 2));
 		List<Float> sharp = List.of(lostTo(helper, player, EntityTypes.HUSK, Enchantments.SHARPNESS, 1), lostTo(helper, player, EntityTypes.HUSK, Enchantments.SHARPNESS, 5));
 		List<Float> smite = List.of(lostTo(helper, player, EntityTypes.HUSK, Enchantments.SMITE, 5), lostTo(helper, player, EntityTypes.SPIDER, Enchantments.SMITE, 5));
@@ -743,7 +743,7 @@ public class DashTest {
 
 		for (InteractionHand hand : InteractionHand.values()) {
 			ItemStack main = enchanted(helper, dashKatana(), Enchantments.FIRE_ASPECT, 1);
-			ItemStack off = enchanted(helper, katana(), Enchantments.LOOTING, 1);
+			ItemStack off = enchanted(helper, dashKatana(), Enchantments.LOOTING, 1);
 			enchanted(helper, hand == InteractionHand.MAIN_HAND ? main : off, Enchantments.LOOTING, 200);
 			ItemStack mainBefore = main.copy();
 			ItemStack offBefore = off.copy();
@@ -1037,7 +1037,7 @@ public class DashTest {
 		helper.assertTrue(player.getFoodData().getFoodLevel() == 20 && wear(player, InteractionHand.MAIN_HAND) == 2, "It costs something in creative mode");
 		player.setGameMode(GameType.SURVIVAL);
 
-		player.setItemInHand(InteractionHand.OFF_HAND, enchanted(helper, katana(), Enchantments.UNBREAKING, 3));
+		player.setItemInHand(InteractionHand.OFF_HAND, enchanted(helper, dashKatana(), Enchantments.UNBREAKING, 3));
 
 		for (int i = 0; i < 40; i++) {
 			rest(helper, player);

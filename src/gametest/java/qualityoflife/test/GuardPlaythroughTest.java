@@ -60,6 +60,8 @@ public class GuardPlaythroughTest extends Playthrough {
 	private static final int FLOOR = -60;
 	/** Until somebody can do it again, with some time for the messages. */
 	private static final int RESTED = Guard.REST + 10;
+	/** A message above the hotbar stays for 60 ticks, and the film showed a part of them already. */
+	private static final int UNTIL_IT_FADED = 42;
 	private static final Vec3 HERE = at(0.5, 0.0, 0.5);
 	private static final Vec3 AHEAD = at(0.5, 1.5, 10.0);
 
@@ -393,6 +395,7 @@ public class GuardPlaythroughTest extends Playthrough {
 		filmOn(8, 1);
 		filmKey(InputConstants.KEY_T, 22);
 		check(!isOn() && !isDashing() && ActionBar.text.equals("You need two of the same katana"), "With one of each they read " + ActionBar.text);
+		context.waitTicks(UNTIL_IT_FADED);
 
 		filmKey(InputConstants.KEY_2, 8);
 		filmKey(InputConstants.KEY_T, 20);
@@ -405,6 +408,7 @@ public class GuardPlaythroughTest extends Playthrough {
 		check(!isOnServer(), "With a Dash Katana in the middle of it the server goes on");
 		filmKey(InputConstants.KEY_T, 18);
 		check(!isOn() && !isDashing() && !hasChat() && ActionBar.text.equals("You need two of the same katana"), "After changing one of them they read " + ActionBar.text);
+		context.waitTicks(UNTIL_IT_FADED);
 
 		// The Dash Katana goes into the other hand, and the next one into the main hand.
 		filmKey(InputConstants.KEY_F, 6);
