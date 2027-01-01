@@ -1109,29 +1109,36 @@ test("explosions", async (t) => {
     t.equal(wrong.join("; "), "", "what went wrong");
 }, { ticks: 1800 });
 
+const hitsOn = [];
+world.beforeEvents.entityHurt.subscribe(({ cancel, damage, hurtEntity, damageSource: { cause, damagingEntity: by } }) => {
+    if (hurtEntity.typeId === "minecraft:player") hitsOn.push([hurtEntity.id, `${system.currentTick} ${cause} ${round(damage)} ${cancel} by ${by?.isValid ? `${by.typeId.slice(10)} ${round(by.location.x - hurtEntity.location.x)}/${round(by.location.z - hurtEntity.location.z)}` : ""}`]);
+});
 test("whoever hits them goes back a little", async (t) => {
     const player = await fighter(t), far = {};
     for (const type of ["husk", "spider", ...Array(12).fill(["enderman", "iron_golem"]).flat()]) {
-        await cross(t, player);
-        const mob = still(t, type, 0, 1.5);
-        await t.wait(2);
-        const from = mob.location, way = [];
-        const near = () => {
-            const found = [];
-            for (let x = -2; x <= 2; x++) for (let y = -1; y <= 2; y++) for (let z = 0; z <= 4; z++) {
-                const id = t.block(x, y, z).typeId.slice(10);
-                if (y < 0 ? id !== "grass_block" : id !== "air") found.push(`${id} ${x} ${y} ${z}`);
+        player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 0, y: 0 } });
+        const start = t.at(0.5, 0, 0.5), way = [];
+        hitsOn.length = 0;
+        let isOver = false;
+        /** @type {any} */
+        let mob;
+        void (async () => {
+            while (!isOver) {
+                const v = player.getVelocity(), p = player.location;
+                way.push(`${system.currentTick} ${round(p.x - start.x)}/${round(p.y - start.y)}/${round(p.z - start.z)} v ${round(v.x)}/${round(v.y)}/${round(v.z)} ${mob?.isValid ? `mob ${round(mob.location.x - start.x)}/${round(mob.location.z - start.z)}` : ""}`);
+                await t.wait(1);
             }
-            return [...found, ...t.dimension.getEntities({ location: from, maxDistance: 6 }).map((one) => `${one.typeId.slice(10)} ${round(one.location.x - from.x)} ${round(one.location.y - from.y)} ${round(one.location.z - from.z)}`)].join(", ");
-        };
-        const before = near();
+        })();
+        await cross(t, player);
+        mob = still(t, type, 0, 1.5);
+        await t.wait(2);
+        const from = mob.location;
+        way.push("HIT");
         hit(player, 4, Cause.entityAttack, mob);
-        for (let n = 0; n < 14; n++) {
-            await t.wait(1);
-            way.push([mob.location.x - from.x, mob.location.y - from.y, mob.location.z - from.z].map(round).join("/"));
-        }
+        await t.wait(14);
         const now = round(flat(mob.location, from));
-        if (type === "iron_golem" && now > 0) t.log("a golem that moves", before, "way", way.join(" "), "then", near());
+        isOver = true;
+        if (flat(player.location, start) > 0.05) t.log("who blocks moves", type, flat(player.location, start), hitsOn.filter(([id]) => id === player.id).map(([, what]) => what).join(", "), "way", way.join(" | "));
         far[type] = Math.max(far[type] ?? 0, now);
         mob.remove();
     }
