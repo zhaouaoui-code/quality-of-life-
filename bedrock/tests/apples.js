@@ -255,6 +255,61 @@ for (const [name, kinds] of [["sticks of dynamite", STICKS], ["TNT", [...BLOCKS,
     for (const [kind, found] of Object.entries(results)) t.equal(found, "1,0,1,0", kind);
 }, { ticks: 900 });
 
+/** A chest as in the middle of an ancient city: one golden apple in this slot, and far above it, behind it, a frame that nobody can build. */
+function cityChest(t, side, { x = 0, z = 0, things = [[13, GOLDEN, 1]], hasFrame = true, type = "chest" } = {}) {
+    const [dx, dz] = { north: [0, -1], south: [0, 1], west: [-1, 0], east: [1, 0] }[side];
+    if (hasFrame) for (let i = -10; i <= 11; i++) t.set(x - 4 * dx + i * dz, 9, z - 4 * dz - i * dx, "minecraft:reinforced_deepslate");
+    t.set(x, 0, z, `minecraft:${type}`, { "minecraft:cardinal_direction": side });
+    for (const [slot, item, amount] of things) boxOf(t.block(x, 0, z)).setItem(slot, new ItemStack(item, amount));
+    return t.at(x, 0, z);
+}
+for (const side of ["north", "south", "west", "east"]) test(`the golden apple of an ancient city, ${side}`, async (t) => {
+    const player = t.player(0, 0, -6), found = (at) => count(stacksIn(boxOf(t.dimension.getBlock(at)))).join(), results = [];
+    const open = async (at) => (await openAll(t, [player], [at]), results.push(found(at)));
+    await t.wait(10);
+    let at = cityChest(t, side);
+    await t.wait(2);
+    if (side === "north" || side === "east") await open(at);
+    else {
+        if (side === "south") {
+            player.setGameMode(GameMode.Creative);
+            player.teleport(t.at(0.5, 0, 2.5));
+            await t.wait(3);
+            player.breakBlock(at);
+            await t.until(() => t.dimension.getBlock(at).isAir, 40, "breaking it");
+        } else {
+            t.dimension.spawnEntity(`${Q}dynamite`, t.at(0.5, 2.5, 1.5)).getComponent("minecraft:projectile").shoot({ x: 0, y: -1, z: 0 });
+            await t.until(() => t.dimension.getBlock(at).typeId !== "minecraft:chest", 40, "blowing it up");
+        }
+        await t.wait(2);
+        results.push(count([...t.entities("minecraft:item").map((item) => item.getComponent("minecraft:item").itemStack), ...stacksIn(boxOf(player))]).join());
+        t.fill(-3, -3, -3, 3, -1, 3, "minecraft:stone");
+    }
+    // Nobody gets another one by putting a golden one there, or beside it
+    at = cityChest(t, side);
+    await open(at);
+    await open(cityChest(t, side, { [side === "north" || side === "south" ? "x" : "z"]: 2, hasFrame: false }));
+    t.equal(results.join(" "), "1,0,1,0 1,0,0,0 1,0,0,0", side);
+});
+
+test("golden apples like that of an ancient city", async (t) => {
+    const player = t.player(0, 0, -6), results = {}, tries = {
+        "without the frame": { hasFrame: false }, "in another slot": { things: [[12, GOLDEN, 1]] }, "two of them": { things: [[13, GOLDEN, 2]] }, "with something else": { things: [[13, GOLDEN, 1], [5, "minecraft:bread", 1]] },
+        "in another chest": { type: "trapped_chest" }, "an enchanted one": { things: [[13, ENCHANTED_GOLDEN, 1]] },
+    };
+    await t.wait(10);
+    for (const [name, how] of Object.entries(tries)) {
+        const at = cityChest(t, "south", how);
+        await openAll(t, [player], [at]);
+        const [golden, enchantedGolden, iron, enchanted] = count(stacksIn(boxOf(t.dimension.getBlock(at))));
+        results[name] = `${golden + enchantedGolden} golden and ${iron + enchanted} iron`;
+        t.ok(golden + enchantedGolden && !iron && !enchanted, `${name}: ${results[name]}`);
+        t.set(0, 0, 0, "minecraft:air");
+        t.fill(-20, 9, -20, 20, 9, 20, "minecraft:air");
+    }
+    t.log(results);
+});
+
 test("chests in minecarts", async (t) => {
     const player = t.player(0, 0, -2), AMOUNT = 60, results = {};
     await t.wait(10);

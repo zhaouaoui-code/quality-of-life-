@@ -26,13 +26,15 @@ It is to your hunger what the yellow hearts of golden apples are to your health.
 
 ## Where you find them
 
-Both are **wherever golden ones are**: in chests, in minecarts with a chest and in vaults, as many of them and as often. They come on top of everything else there, so nothing else gets rarer. The chests of mushroom huts have them too.
+Both are **wherever golden ones are**: in chests, in minecarts with a chest and in vaults, as many of them and as often. They come on top of everything else there, so nothing else gets rarer. The chests of mushroom huts have them too, and so does the single chest in the middle of some ancient cities.
+It doesn't matter whether you open a chest or break it, or whether something blows it up.
 In old worlds that is so for everything that nobody has opened yet.
 
 ## Who takes them
 
 - **Zombie villagers** with Weakness are healed by the normal one, like by a golden apple.
 - **Horses, donkeys and mules** eat both. Hurt ones get 5 hearts back, foals grow up faster, wild ones become calmer, and tame ones fall in love. It works together with golden apples and golden carrots, too.
+  Stand near one and look right at it. If you look past it, you eat the apple yourself, also on a touch screen.
 - Piglins don't care for them, because they aren't gold.
 
 ## Different from Java

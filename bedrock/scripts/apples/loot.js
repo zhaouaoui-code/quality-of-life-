@@ -3,7 +3,7 @@
 import { Entity, ItemStack, system, world } from "@minecraft/server";
 import { onBlast } from "../dynamite/blast.js";
 import { blockAt } from "../lib/places.js";
-import { distance, key, middle } from "../lib/vectors.js";
+import { add, distance, key, middle, SIDES, times } from "../lib/vectors.js";
 import { APPLES, COUNTERPARTS } from "./kinds.js";
 
 /** @typedef {import("@minecraft/server").Block} Block */
@@ -18,6 +18,10 @@ const CHESTS = new Set(["minecraft:chest", "minecraft:trapped_chest", "minecraft
 const FEEDERS = new Set(["minecraft:hopper", "minecraft:dropper", "minecraft:crafter"]);
 /** So far above the middle of a vault its loot appears. */
 const ABOVE_VAULT = 0.575;
+/** In the middle of some ancient cities the game puts a golden apple into a chest without any loot table, always into this slot. The chest stands so far in front of the big frame and so far below it, and there is only one in a city. */
+const CITY = { slot: 13, before: 4, below: 9, size: 64 }, FRAME = "minecraft:reinforced_deepslate";
+/** Where such chests were that somebody has opened, so that nobody gets more apples by putting another golden one there. */
+const OPENED = "quality_of_life:city_chests";
 /** What is being opened or broken right now, so that it only counts once. @type {Set<string>} */
 const looking = new Set();
 
@@ -53,7 +57,7 @@ export function fill(chest) {
 }
 
 /** @param {Block | Entity} chest @param {Container} box */
-const mayBeFed = (chest, box) => chest instanceof Entity || box.size > 27 || [chest.above(), chest.below(), chest.north(), chest.south(), chest.east(), chest.west()].some((block) => FEEDERS.has(block?.typeId ?? ""));
+const mayBeFed = (chest, box) => chest instanceof Entity || box.size > 27 || Object.values(SIDES).some((side) => FEEDERS.has(blockAt(chest.dimension, add(chest.location, side))?.typeId ?? ""));
 
 /** Any empty slot. The game likes to fill all of them with many small stacks of the same thing, and then two of these become one. @param {Container} box */
 function freeSlot(box) {
@@ -92,20 +96,39 @@ function accompany(item) {
     if (type) item.dimension.spawnItem(new ItemStack(type, stack?.amount), item.location).applyImpulse(item.getVelocity());
 }
 
-/** Called before the game opens something for somebody. @param {Block | Entity} place @param {string} id */
-function open(place, id) {
-    if (isEmpty(boxOf(place))) afterwards(id, () => fill(place));
+/** @returns {Vector3[]} */
+const openedCities = () => JSON.parse(String(world.getDynamicProperty(OPENED) ?? "[]"));
+/** Whether this is the chest of an ancient city, as the game has made it. @param {Block | Entity} place */
+function isFromCity(place) {
+    const box = boxOf(place);
+    if (!box || place instanceof Entity || place.typeId !== "minecraft:chest" || box.emptySlotsCount !== box.size - 1) return false;
+    const apple = box.getItem(CITY.slot), looks = SIDES[/** @type {"north"} */ (place.permutation.getState("minecraft:cardinal_direction"))];
+    return apple?.typeId === "minecraft:golden_apple" && apple.amount === 1 && blockAt(place.dimension, add(place.location, { ...times(looks, -CITY.before), y: CITY.below }))?.typeId === FRAME
+        && openedCities().every((other) => distance(other, place.location) > CITY.size);
 }
-world.beforeEvents.playerInteractWithBlock.subscribe(({ block }) => open(block, `${block.dimension.id} ${key(block.location)}`));
+
+/** What has to be done with a chest as soon as somebody has opened or broken it for the first time. @param {Block | Entity} place @param {string} id @param {() => void} action */
+function atFirst(place, id, action) {
+    const isCity = isFromCity(place), { location } = place;
+    if (!isCity && !isEmpty(boxOf(place))) return;
+    afterwards(id, () => {
+        action();
+        // Not if they weren't allowed to break it
+        if (isCity && !(place.isValid && isFromCity(place))) world.setDynamicProperty(OPENED, JSON.stringify([...openedCities(), location]));
+    });
+}
+/** @param {Block} block */
+const idOf = ({ dimension, location }) => `${dimension.id} ${key(location)}`;
+world.beforeEvents.playerInteractWithBlock.subscribe(({ block }) => atFirst(block, idOf(block), () => fill(block)));
 world.beforeEvents.playerInteractWithEntity.subscribe(({ target }) => {
-    if (target.typeId === CART) open(target, target.id);
+    if (target.typeId === CART) atFirst(target, target.id, () => fill(target));
 });
 
 /** @param {Block} block */
 function beforeBreaking(block) {
-    if (!isEmpty(boxOf(block))) return;
+    if (!boxOf(block)) return;
     const { dimension, location } = block, known = idsOf(itemsIn(dimension, location));
-    afterwards(`${dimension.id} ${key(location)}`, () => scatter(itemsIn(dimension, location), known));
+    atFirst(block, idOf(block), () => scatter(itemsIn(dimension, location), known));
 }
 world.beforeEvents.playerBreakBlock.subscribe(({ block }) => beforeBreaking(block));
 // Our own explosions break most blocks by themselves, and the game doesn't tell about those

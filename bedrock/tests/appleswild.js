@@ -37,3 +37,24 @@ test("chests of a real mansion", async (t) => {
     t.log(single.length, "of", chests.length, "chests, with golden, enchanted golden, purest iron and enchanted apples:", sum(found).join(" "));
     t.ok(found.every(areEqual), "as many as golden ones in each of them");
 }, { ticks: 6000, alone: true });
+
+// Another seed has other ones, and only some of them have a golden apple in the middle
+const CITY_CHEST = { x: 1296, y: -44, z: -5260 };
+
+test("the golden apple of a real ancient city", async (t) => {
+    const over = world.getDimension("overworld"), { x, z } = CITY_CHEST;
+    over.runCommand("tickingarea remove_all");
+    await t.wait(20);
+    over.runCommand(`tickingarea add circle ${x} 0 ${z} 4 city true`);
+    t.cleanup.push(() => over.runCommand("tickingarea remove_all"));
+    await t.until(() => [-48, -24, 0, 24, 48].every((dx) => [-48, -24, 0, 24, 48].every((dz) => over.isChunkLoaded({ x: x + dx, y: 0, z: z + dz }))), 3000, "it is loaded");
+    await t.wait(20);
+    const found = () => stacksIn(boxOf(over.getBlock(CITY_CHEST))).map(({ typeId, amount }) => `${typeId.split(":")[1]} ${amount}`).sort().join(", ");
+    t.equal(found(), "golden_apple 1", "what the game has put in");
+    const player = spawnSimulatedPlayer({ dimension: over, x: x + 0.5, y: CITY_CHEST.y, z: z + 2.5 }, "burglar", "Survival");
+    t.players.push(player);
+    await t.wait(20);
+    await openAll(t, [player], [CITY_CHEST]);
+    t.log("after opening it", found());
+    t.equal(found(), "golden_apple 1, purest_iron_apple 1", "after opening it");
+}, { ticks: 4500, alone: true });
