@@ -23,8 +23,8 @@ const STRAYED = 3, MOVED = 20;
 /** How far below it there has to be ground where somebody puts it. So far it can fall without getting hurt. */
 export const DROP = 3;
 const DIMENSIONS = ["overworld", "nether", "the_end"];
-/** How often it is looked after, in ticks. */
-export const LOOK_EVERY = 100;
+/** How often it is looked after, in ticks. Often enough that it doesn't stroll past a new press. */
+export const LOOK_EVERY = 20;
 
 /** The French presses near a place, or undefined where not everything is loaded. @param {Entity} barista @param {Vector3} place */
 function pressesAt({ dimension }, place) {

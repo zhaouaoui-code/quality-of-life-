@@ -16,6 +16,18 @@ const build = (t, options) => world.structureManager.place(`${Q}cafe`, t.dimensi
 /** Behind the window. */
 const isInside = ({ x, y, z }) => x >= -2 && x < 0 && z >= 2 && z < 3 && y > -0.1 && y < 0.1;
 const cell = ({ x, z }) => `${Math.floor(x)},${Math.floor(z)}`;
+/** Puts a press beside a barista that strolls around, until it works there. */
+async function giveWork(t, barista) {
+    const { dimension } = barista;
+    for (let i = 0; i < 5; i++) {
+        const { x, y, z } = barista.location, press = dimension.getBlock({ x: Math.floor(x) + 1, y: Math.floor(y + 0.5), z: Math.floor(z) });
+        press.setType(PRESS);
+        await t.wait(45);
+        if (!isOf(barista, "villager")) return press;
+        press.setType("minecraft:air");
+    }
+    throw new Error("it doesn't work at a press beside it");
+}
 /** Whether the barista has anything left to trade. */
 async function isSoldOut(t, barista) {
     barista.triggerEvent(`${Q}examine`);
@@ -308,10 +320,8 @@ test("without a press it strolls around its home, and a press gives it work", as
     // Once across its whole room
     t.ok(most < 18 && cells.size > 5, "how it strolls around its new home");
     // And puts a press there
-    const at = t.relative(barista.location);
-    t.set(Math.floor(at.x) + 2, 0, Math.floor(at.z), PRESS);
-    await t.until(() => !isOf(barista, "villager"), 1500, "it works at the press that it finds");
-}, { ticks: 8000 });
+    await giveWork(t, barista);
+}, { ticks: 6000 });
 
 test("a barista that somebody takes far away gets a new home", async (t) => {
     const areas = world.tickingAreaManager, { dimension } = t;
@@ -336,18 +346,15 @@ test("a barista that somebody takes far away gets a new home", async (t) => {
     seat.ejectRider(barista);
     cart.remove();
     await t.until(() => isOf(barista, "villager"), 320, "it knows that there is no press any more");
-    const works = async (press) => {
-        press.setType(PRESS);
-        // It strolls around meanwhile, and finds the press when it is near
-        await t.until(() => !isOf(barista, "villager"), 1500, "it works at a press that it finds");
+    const works = async () => {
+        const press = await giveWork(t, barista);
         const away = () => Math.hypot(barista.location.x - press.x - 0.5, barista.location.z - press.z - 0.5);
         barista.teleport({ x: press.x + 7.5, y: press.y, z: press.z + 0.5 });
         await t.until(() => away() < 5, 120, "it comes back to that press");
         await t.wait(40);
         t.ok(away() < 5, `it stays there, and not ${r(away())} away`);
     };
-    const { x, z } = t.relative(barista.location);
-    await works(t.block(Math.floor(x) + 2, 0, Math.floor(z)));
+    await works();
     // Through a portal, to a place with almost the same numbers
     const nether = world.getDimension("nether"), there = { ...t.at(0, 0, 0), y: 100 }, other = "its home in the nether";
     await areas.createTickingArea(other, { dimension: nether, from: { ...there, x: there.x - 32, z: there.z - 32 }, to: { ...there, x: there.x + 32, z: there.z + 32 } });
@@ -357,9 +364,9 @@ test("a barista that somebody takes far away gets a new home", async (t) => {
     nether.fillBlocks(new BlockVolume({ x: there.x - 24, y: 99, z: there.z - 24 }, { x: there.x + 24, y: 99, z: there.z + 24 }), "minecraft:stone");
     barista.teleport({ x: there.x + 0.5, y: 100, z: there.z + 0.5 }, { dimension: nether });
     await t.until(() => isOf(barista, "villager"), 320, "it knows that there is no press in the nether");
-    await works(nether.getBlock({ x: Math.floor(barista.location.x) + 2, y: 100, z: Math.floor(barista.location.z) }));
+    await works();
     barista.remove();
-}, { ticks: 7000 });
+}, { ticks: 5000 });
 
 test("a barista falls only once if the floor is dug away", async (t) => {
     // A shaft with a press in its wall
