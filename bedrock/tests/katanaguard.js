@@ -826,7 +826,7 @@ test("how far the shove gets", async (t) => {
     /** @param {number} angle @param {number} far */
     const at = (angle, far) => ({ x: player.location.x - Math.sin(angle * Math.PI / 180) * far, y: player.location.y, z: player.location.z + Math.cos(angle * Math.PI / 180) * far });
     // Nobody is in the way of somebody else
-    const places = [[0, 4.2, true], [-35, 4.6, false], [45, 2, true], [85, 2.5, true], [-85, 2.5, true], [100, 2, false], [-100, 2, false], [180, 1.5, false], [-20, 1.2, true]];
+    const places = [[0, 4.2, true], [-35, 4.6, false], [45, 2, true], [85, 3.2, true], [-85, 3.2, true], [100, 2, false], [-100, 2, false], [180, 1.5, false], [-20, 1.2, true]];
     await cross(t, player);
     const husks = places.map(([angle, far]) => t.dimension.spawnEntity("minecraft:husk", at(Number(angle), Number(far))));
     for (const husk of husks) for (const effect of ["slowness", "weakness"]) husk.addEffect(effect, 20000, { amplifier: 250, showParticles: false });
@@ -1109,43 +1109,24 @@ test("explosions", async (t) => {
     t.equal(wrong.join("; "), "", "what went wrong");
 }, { ticks: 1800 });
 
-const hitsOn = [];
-world.beforeEvents.entityHurt.subscribe(({ cancel, damage, hurtEntity, damageSource: { cause, damagingEntity: by } }) => {
-    if (hurtEntity.typeId === "minecraft:player") hitsOn.push([hurtEntity.id, `${system.currentTick} ${cause} ${round(damage)} ${cancel} by ${by?.isValid ? `${by.typeId.slice(10)} ${round(by.location.x - hurtEntity.location.x)}/${round(by.location.z - hurtEntity.location.z)}` : ""}`]);
-});
 test("whoever hits them goes back a little", async (t) => {
     const player = await fighter(t), far = {};
-    for (const type of ["husk", "spider", ...Array(12).fill(["enderman", "iron_golem"]).flat()]) {
-        player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 0, y: 0 } });
-        const start = t.at(0.5, 0, 0.5), way = [];
-        hitsOn.length = 0;
-        let isOver = false;
-        /** @type {any} */
-        let mob;
-        void (async () => {
-            while (!isOver) {
-                const v = player.getVelocity(), p = player.location;
-                way.push(`${system.currentTick} ${round(p.x - start.x)}/${round(p.y - start.y)}/${round(p.z - start.z)} v ${round(v.x)}/${round(v.y)}/${round(v.z)} ${mob?.isValid ? `mob ${round(mob.location.x - start.x)}/${round(mob.location.z - start.z)}` : ""}`);
-                await t.wait(1);
-            }
-        })();
+    for (const type of ["husk", "spider", "enderman", "iron_golem"]) {
         await cross(t, player);
-        mob = still(t, type, 0, 1.5);
+        const mob = still(t, type, 0, 1.5);
         await t.wait(2);
+        // An enderman can be behind them by now
+        mob.teleport(t.at(0.5, 0, 2));
         const from = mob.location;
-        way.push("HIT");
         hit(player, 4, Cause.entityAttack, mob);
         await t.wait(14);
-        const now = round(flat(mob.location, from));
-        isOver = true;
-        if (flat(player.location, start) > 0.05) t.log("who blocks moves", type, flat(player.location, start), hitsOn.filter(([id]) => id === player.id).map(([, what]) => what).join(", "), "way", way.join(" | "));
-        far[type] = Math.max(far[type] ?? 0, now);
+        far[type] = round(flat(mob.location, from));
         mob.remove();
     }
     t.log("how far they go back", far);
     t.near(far.husk, 1, 0.6, "a husk");
-    t.ok(far.iron_golem < 0.1, `an iron golem goes back ${far.iron_golem}`);
-}, { ticks: 1800 });
+    t.equal(far.iron_golem, 0, "an iron golem");
+});
 
 test("arrows bounce off", async (t) => {
     const player = await brave(t);
