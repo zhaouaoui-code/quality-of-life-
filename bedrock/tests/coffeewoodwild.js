@@ -4,7 +4,7 @@ import { BlockVolume, system, world } from "@minecraft/server";
 import { test } from "./harness.js";
 
 const Q = "quality_of_life:";
-const LOG = `${Q}coffee_log`, LEAVES = `${Q}coffee_leaves`;
+const LOG = `${Q}coffee_log`, LEAVES = `${Q}coffee_leaves`, PLANKS = `${Q}coffee_planks`;
 const WITH = ["savanna", "savanna_plateau", "savanna_mutated", "savanna_plateau_mutated", "jungle", "jungle_edge", "bamboo_jungle", "jungle_hills", "jungle_mutated"];
 const WITHOUT = ["plains", "forest", "desert", "taiga"];
 const GROUND = ["grass_block", "dirt", "coarse_dirt", "podzol", "dirt_with_roots", "mycelium", "mud", "muddy_mangrove_roots", "moss_block", "pale_moss_block"];
@@ -84,7 +84,9 @@ test("trees grow in savannas and jungles, and all of them are whole", async (t) 
                     if (!overworld.getBiome({ x: x + 8, y: 80, z: z + 8 }).id.endsWith(`:${biome}`)) continue;
                     const volume = new BlockVolume({ x, y: 50, z }, { x: x + 15, y: 200, z: z + 15 });
                     const logs = [...overworld.getBlocks(volume, { includeTypes: [LOG] }, true).getBlockLocationIterator()].map(({ x, y, z }) => ({ x, y, z }));
-                    const lowest = logs.filter((at) => overworld.getBlock({ x: at.x, y: at.y - 1, z: at.z }).typeId !== LOG);
+                    const lowest = logs.filter((at) => overworld.getBlock({ x: at.x, y: at.y - 1, z: at.z }).typeId !== LOG)
+                        // the wood of a house is no tree
+                        .filter((at) => !overworld.containsBlock(new BlockVolume({ x: at.x - 8, y: at.y - 5, z: at.z - 8 }, { x: at.x + 8, y: at.y + 5, z: at.z + 8 }), { includeTypes: [PLANKS] }, true));
                     perChunk.push(lowest.length);
                     for (const at of lowest) {
                         const tree = judge(overworld, at);

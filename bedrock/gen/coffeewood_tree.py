@@ -69,7 +69,7 @@ def leaves(pack):
         "map_color": "#007c00",
         "flammable": {"catch_chance_modifier": 30, "destroy_chance_modifier": 60, "lava_flammable": "always"},
         "movable": {"movement_type": "popped"},
-        "tags": ["minecraft:leaves", "minecraft:is_hoe_item_destructible", "minecraft:is_shears_item_destructible", "not_feature_replaceable"],
+        "tags": ["minecraft:is_hoe_item_destructible", "minecraft:is_shears_item_destructible", "not_feature_replaceable"],
         "loot": "loot_tables/quality_of_life/blocks/coffee_leaves.json",
         full("coffee_leaves"): {},
     }, states={"natural": [False, True], "loose": [False, True]}, sound="grass", hidden=True,
@@ -208,13 +208,13 @@ def growing_wild(pack):
         "places_feature": full("coffee_tree_snapped"),
         "distribution": {"iterations": "math.random_integer(1, 2)", "x": within(-4, 4), "y": 0, "z": within(-4, 4)},
     }})
-    # They come before trees and grass, because the ground can't be found below a tree
+    # They come after trees and grass, so that they stand between them
     pack.behavior("feature_rules/coffee_trees.json", {"format_version": "1.13.0", "minecraft:feature_rules": {
         "description": {"identifier": full("coffee_trees"), "places_feature": full("coffee_tree_group")},
         "conditions": {"placement_pass": "after_surface_pass", "minecraft:biome_filter": [{"any_of": [
             {"test": "has_biome_tag", "operator": "==", "value": tag} for tag in ("savanna", "jungle")]}]},
         "distribution": {
-            "iterations": 1, "scatter_chance": {"numerator": 4, "denominator": 5},
+            "iterations": "math.random_integer(1, 2)", "scatter_chance": {"numerator": 4, "denominator": 5},
             "x": within(0, 15), "y": "q.above_top_solid(v.worldx, v.worldz)", "z": within(0, 15),
         },
     }})

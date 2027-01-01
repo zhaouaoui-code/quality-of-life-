@@ -40,7 +40,7 @@ def turned():
 
 
 def area(a, b):
-    """What can be tapped, from one corner to the other. The game counts x from the east here."""
+    """What can be tapped, from one corner to the other. The game counts x from the east here, but not in what is solid."""
     return {"origin": [8 - b[0], a[1], a[2] - 8], "size": [round(b[i] - a[i], 4) for i in range(3)]}
 
 
