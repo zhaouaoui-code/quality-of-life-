@@ -159,6 +159,7 @@ def add_groups(groups, components):
             {"filters": {"all_of": [does("follows", "runs"), ON_LEAD, HAS_TARGET, enemy_is(">", REACH_ON_LEAD)]}, "event": full("goat_gives_up")},
         ]},
     }
+    groups[full("trial_old")] = {"minecraft:follow_range": {"value": 16, "max": 16}}
     groups[full("goat_runs")] = {"minecraft:timer": {"time": PATIENCE, "looping": False, "time_down_event": {"event": full("goat_gives_up"), "target": "self"}}}
     groups[full("goat_rests")] = {
         "minecraft:attack_cooldown": {"attack_cooldown_time": [PAUSE, PAUSE], "attack_cooldown_complete_event": {"event": full("goat_rested"), "target": "self"}},
@@ -201,6 +202,7 @@ def add_events(events):
     events[full("goat_follows")] = {"sequence": change(["goat_follows", "goat_rams"], all_states, "follows")}
     events[full("goat_stays")] = {"sequence": [{"filters": does("runs"), "trigger": full("goat_stops_running")}, *change(["goat_stays"], all_states, "stays")]}
     # Only after these there is something to read
+    events[full("trial_old")] = {"add": {"component_groups": [full("trial_old")]}}
     events[full("goat_told_to_follow")] = {"trigger": full("goat_follows")}
     events[full("goat_told_to_stay")] = {"trigger": full("goat_stays")}
     events[full("goat_lowers_head")] = {"sequence": change(["goat_runs"], [], "runs")}
