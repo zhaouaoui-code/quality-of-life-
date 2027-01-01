@@ -9,6 +9,7 @@ USES = 1000
 
 def build(pack):
     names(pack)
+    sounds(pack)
     items(pack)
     block(pack)
     flying(pack)
@@ -31,6 +32,12 @@ def names(pack):
     pack.name(f"{key}.hint_charged", "Sneak in the air: slam the ground")
     pack.name(f"{key}.hint_leap", "Sneak + jump: leap up into the air")
     pack.name(f"{key}.hint_bolt", "Hold use for 2 seconds, then let go: lightning bolt")
+
+
+def sounds(pack):
+    """The same as those of the mace, which end 6 blocks away however loud a script plays them."""
+    pack.sound("smash", [f"sounds/item/mace/smash_ground{i}" for i in range(1, 5)], "player")
+    pack.sound("heavy_smash", ["sounds/item/mace/smash_ground_heavy"], "player")
 
 
 def items(pack):
@@ -66,10 +73,10 @@ def block(pack):
     lit, broken = (f"q.block_state('{full(name)}')" for name in ("lit", "broken"))
     side = "q.block_state('minecraft:cardinal_direction')"
     textures = hammer_looks.block_textures(pack)
+    shape = {"identifier": "geometry.quality_of_life.thors_hammer_block", "bone_visibility": {"lightning": lit}}
     pack.behavior("loot_tables/quality_of_life/blocks/thors_hammer.json", {"pools": []})
     pack.block(NAME, {
-        "geometry": {"identifier": "geometry.quality_of_life.thors_hammer_block", "bone_visibility": {"lightning": lit}},
-        "material_instances": textures["whole"],
+        "geometry": shape, "material_instances": textures["whole"],
         "collision_box": [{"min": [2.5, 0, 4.5], "max": [13.5, 7, 11.5]}, {"min": [7, 7, 7], "max": [9, 12, 9]}, {"min": [5.5, 12, 7], "max": [10.5, 16, 9]}],
         "selection_box": {"origin": [-5.5, 0, -3.5], "size": [11, 16, 7]},
         "destructible_by_mining": {"base_time_to_destroy": 3},
@@ -85,7 +92,7 @@ def block(pack):
         traits={"minecraft:placement_direction": {"enabled_states": ["minecraft:cardinal_direction"], "y_rotation_offset": 180}},
         permutations=[
             (broken, {"geometry": "geometry.quality_of_life.thors_hammer_broken_block", "material_instances": textures["broken"]}),
-            (lit, {"light_emission": 10}),
+            (lit, {"light_emission": 10, "geometry": shape, "material_instances": textures["charged"]}),
             *((f"{side} == '{name}'", {"transformation": {"rotation": [0, angle, 0]}}) for name, angle in (("north", 0), ("west", 90), ("south", 180), ("east", -90))),
         ], sound="heavy_core", hidden=True)
 

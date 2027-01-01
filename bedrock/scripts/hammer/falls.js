@@ -55,7 +55,7 @@ function land(fall) {
         // Unlike the smash of a mace it pushes nobody away
         for (const foe of foes.slice(0, MOST_VICTIMS)) hurt(player, foe, damage);
         throwDust(dimension, feet, 80, 0);
-        playSound(dimension, "mace.smash_ground", feet);
+        playSound(dimension, "quality_of_life.smash", feet);
     };
 }
 

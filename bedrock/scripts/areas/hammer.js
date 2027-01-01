@@ -9,11 +9,12 @@ import { hammer as block, pickUp, putDown } from "../hammer/block.js";
 import { release, startCharging, stopCharging } from "../hammer/bolt.js";
 import { throwHammer } from "../hammer/flight.js";
 import { hammer as item, held, hold, rests, sayBroken } from "../hammer/hand.js";
+import { keep, keptBy } from "../hammer/kept.js";
 import { tryLeap } from "../hammer/leap.js";
 import { findWall } from "../hammer/rays.js";
 import { trySlam } from "../hammer/slam.js";
 import { chargesIn, describeCharge, FULL, isBroken, isHammer, make, read, tidy, WHOLE } from "../hammer/stack.js";
-import "../hammer/lost.js";
+import { recall } from "../hammer/lost.js";
 
 /** @typedef {import("@minecraft/server").Player} Player */
 
@@ -103,9 +104,15 @@ world.afterEvents.itemStopUse.subscribe(({ source }) => system.run(() => source.
 const IN_THE_AIR = 0.3;
 /** @param {Player} player */
 function sneak(player) {
-    if (player.isOnGround || player.isFlying || player.isGliding || player.isInWater || player.isClimbing || player.hasComponent("minecraft:riding")) return;
+    if (player.isOnGround || player.isFlying || player.isGliding || isDiving(player) || player.hasComponent("minecraft:riding")) return;
     const feet = player.location;
-    if (!findWall(player.dimension, feet, { ...feet, y: feet.y - IN_THE_AIR })) trySlam(player);
+    // In water and on a ladder this button also does something else, and then nobody wants to hear about the ground
+    if (!findWall(player.dimension, feet, { ...feet, y: feet.y - IN_THE_AIR })) trySlam(player, player.isInWater || player.isClimbing);
+}
+/** Whoever swims or has water over the head sneaks to get deeper. @param {Player} player */
+function isDiving(player) {
+    const head = player.isInWater ? blockAt(player.dimension, eyes(player)) : undefined;
+    return player.isSwimming || head?.isLiquid === true || head?.isWaterlogged === true;
 }
 world.afterEvents.entityStartSneaking.subscribe(({ entity }) => sneak(/** @type {Player} */ (entity)));
 world.afterEvents.playerButtonInput.subscribe(({ button, newButtonState, player }) => {
@@ -140,6 +147,11 @@ if (TESTING) {
         if (id === "quality_of_life:hammer_leap") {
             const player = world.getAllPlayers().find(({ name }) => name === message);
             if (player?.isSneaking) tryLeap(player);
+        } else if (id === "quality_of_life:hammer_recall") {
+            // They are somebody else when they come back into the world, so one gets what another one left behind
+            const [from, to] = JSON.parse(message).map((/** @type {string} */ wanted) => world.getAllPlayers().find(({ name }) => name === wanted));
+            for (const { hammer, slot, waits } of keptBy(from)) keep(to, hammer, slot, waits);
+            recall(to);
         } else if (id === "quality_of_life:hammer_give") {
             const { player: name, slot, ...hammer } = JSON.parse(message);
             world.getAllPlayers().find((player) => player.name === name)?.getComponent("minecraft:inventory")?.container?.setItem(slot, make(hammer));

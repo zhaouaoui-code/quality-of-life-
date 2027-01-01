@@ -1,5 +1,6 @@
 // Hammers that are away from their owner: in the air, or waiting until whoever died is back. They are written down in the player, so that none gets lost if the world is closed.
 import { ItemStack } from "@minecraft/server";
+import { inWorld } from "./rays.js";
 import { isHammer, isBroken, make, read } from "./stack.js";
 
 /** @typedef {import("@minecraft/server").Player} Player */
@@ -23,7 +24,7 @@ export function keep(player, hammer, slot, waits) {
     return id;
 }
 
-/** They are on their way now. @param {Player} player */
+/** All of them are on their way now. @param {Player} player */
 export const send = (player) => save(player, keptBy(player).map((kept) => ({ ...kept, waits: false })));
 /** @param {Player} player @param {number} id */
 export const forget = (player, id) => save(player, keptBy(player).filter((kept) => kept.id !== id));
@@ -32,7 +33,7 @@ export const forget = (player, id) => save(player, keptBy(player).filter((kept) 
 export function giveBack(player, hammer, slot) {
     const container = player.getComponent("minecraft:inventory")?.container, stack = make(hammer);
     if (!container) {
-        player.dimension.spawnItem(stack, player.location);
+        drop(player, stack);
         return;
     }
     const inSlot = container.getItem(slot), free = container.firstEmptySlot();
@@ -50,6 +51,9 @@ export function giveBack(player, hammer, slot) {
 
 /** @param {Player} player @param {ItemStack} stack @param {number | undefined} free */
 function move(player, stack, free) {
-    if (free === undefined) player.dimension.spawnItem(stack, player.location);
+    if (free === undefined) drop(player, stack);
     else player.getComponent("minecraft:inventory")?.container?.setItem(free, stack);
 }
+
+/** @param {Player} player @param {ItemStack} stack */
+export const drop = ({ dimension, location }, stack) => void dimension.spawnItem(stack, inWorld(dimension, location));

@@ -15,6 +15,8 @@ SNEAK = {"root": ((0, 1.25, 9), 28), "body": ((0, -2, 0), 0), "head": ((0, -1, 0
 STEP = 0.5
 # The hammer hits the ground after 7 ticks, like in scripts/hammer/slam.js, and not after 4
 WAIT = 3
+# How the game moves the right arm of whoever holds the button, in every view but the own one and the little figure on the screen. Nothing of that is meant for the hammer
+USING = [f"(v.is_paperdoll ? 0 : variable.use_item_startup_progress * {turned} + variable.use_item_interval_progress * 11.25)" for turned in (-60, -22.5, -5.625)]
 # Java hangs an item on the arm like this, with y down and the shoulder at (-5, 2, 0), and holds it in front of the eyes like that
 SWING = np.array([[-1.0, 0, 0], [0, 0, -1.0], [0, -1.0, 0]])
 MIRROR = np.diag([-1.0, -1.0, 1.0])
@@ -137,7 +139,7 @@ def times(value, expression):
 
 
 def write(pose, last, shake=None):
-    """The values of all bones for one moment. last remembers the rotations of the one before."""
+    """The values of all bones for one moment. last remembers the rotations of the one before. shake: how the hammer shakes while somebody holds the button."""
     others = {}
     lower = max(pose.bend, 0)
     body_turn = math.degrees(0.5 * pose.bend)
@@ -176,6 +178,9 @@ def write(pose, last, shake=None):
             if shake and side == "right":
                 extra[0].append(shake["x"])
                 extra[2].append(shake["z"])
+                # The pose already takes away the other part of it, together with everything else that the arm does
+                for i, using in enumerate(USING):
+                    extra[i].append(times(-left, using))
             set_bone(f"{side}arm", place, [sum_of(angles[i], *filter(None, [gone[i], *extra[i]])) for i in range(3)])
         if side in pose.legs or pose.legs_back or free:
             angles, left = pose.legs.get(side, ((0, 0, 0), 1))
@@ -255,12 +260,18 @@ def throwing():
     return {"animation_length": 0.3, "bones": {"rightarm": {"rotation": [f"v.is_first_person ? 0 : -({blow} * 1.2 + {there_and_back}) * 30", f"v.is_first_person ? 0 : {blow} * 30", 0]}}}
 
 
+def waiting():
+    """Until the hammer goes up, which is after 8 ticks in scripts/hammer/bolt.js, the arm stays as it is."""
+    return {"animation_length": 0.5, "bones": {"rightarm": {"rotation": [only_outside(f"-{using}") for using in USING]}}}
+
+
 def build(pack):
     gather = [(t, bolt(smooth(t / 6), 0)) for t in ticks(6)] + [(32, bolt(1, 0))]
     shot = [(t, bolt(1 - smooth(t / 1.5), smooth(t / 1.5) * (1 - smooth((t - 5) / 4)))) for t in ticks(9)]
     pack.resource("animations/hammer_poses.animation.json", {"format_version": "1.10.0", "animations": {
         f"animation.quality_of_life.hammer.{name}": made for name, made in (
             ("slam", animation([(t, slam(t)) for t in ticks(12 + WAIT)])),
+            ("wait", waiting()),
             ("gather", animation(gather, holds=True, shake=shaking())),
             ("shoot", animation(shot)),
             ("leap", animation([(t, leap(t)) for t in ticks(18)])),

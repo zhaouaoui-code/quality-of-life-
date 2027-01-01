@@ -6,12 +6,15 @@
     python3 bedrock/tools/preview.py out.gif quality_of_life:graze --play animation.x.walk --until 2      the same as a moving picture
     python3 bedrock/tools/preview.py out.png geometry.quality_of_life.battery --texture textures/x/y      any model with a texture. For blocks with several: --texture side=textures/a,top=textures/b
 --set query.modified_move_speed=.5,variable.x=1 sets what the formulas ask for, --view yaw,pitch turns the camera (several with /), --size 400.
+Without --texture and --geometry it draws what the render controllers say, with everything that they ask for from --set. What an entity works out in its scripts has to be given there too.
 Needs the built add-on in bedrock/build. Vanilla models and animations are found if the folder of Mojang's bedrock-samples is given with --samples.
 """
 import argparse
+import functools
 import math
 import re
 import sys
+from fnmatch import fnmatch
 from pathlib import Path
 
 import numpy as np
@@ -20,13 +23,16 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check import RP, files, load  # noqa: E402
 
+load = functools.cache(load)
+
 
 class Molang:
     """Enough of the formula language of Bedrock to play animations."""
     WORDS = re.compile(r"\s*(?:(\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+)f?|([A-Za-z_][\w.]*)|'([^']*)'|(\?\?|&&|\|\||[<>=!]=|[-+*/()<>?:,!;={}\[\]]))")
 
-    def __init__(self, values):
+    def __init__(self, values, arrays=None):
         self.values = {k.lower(): v for k, v in values.items()}
+        self.arrays = {k.lower(): [entry.lower() for entry in v] for k, v in (arrays or {}).items()}
 
     def __call__(self, text):
         if isinstance(text, (int, float)):
@@ -134,6 +140,13 @@ class Molang:
                 arguments.append(self.choice())
                 self.take(",")
         name = self.long(word)
+        # Only render controllers talk about these
+        if name in self.arrays and self.take("["):
+            at = self.choice()
+            self.take("]")
+            return self.arrays[name][max(int(at), 0) % len(self.arrays[name])]
+        if name.startswith(("texture.", "geometry.", "material.")):
+            return name
         if name.startswith("math."):
             return self.math(name[5:], arguments)
         if name in ("query.property", "query.block_state"):
@@ -253,16 +266,48 @@ def faces(cube, mirrored):
             yield side, start, size, face.get("material_instance"), face.get("uv_rotation", 0)
 
 
-def draw(model, textures, animations=(), time=0.0, values=None, yaw=-30.0, pitch=20.0, size=400, scale=None, center=None):
-    """A picture of a model. textures: None -> picture, or names of materials -> pictures."""
-    about = model["description"]
-    bones = model.get("bones", [])
+def layers_of(looks, values, find, picture):
+    """What the render controllers draw one over the other: a model, its texture, and the material of each bone that can be seen."""
+    made = []
+    for entry in looks.get("render_controllers", []):
+        name, condition = (entry, 1) if isinstance(entry, str) else next(iter(entry.items()))
+        if not Molang(values)(condition):
+            continue
+        controller = find("render_controllers", lambda data: data.get("render_controllers", {}).get(name))
+        molang = Molang(values, {k: v for lists in controller.get("arrays", {}).values() for k, v in lists.items()})
+
+        def chosen(kind, formula):
+            name = molang(formula).split(".", 1)[1]
+            return next(value for key, value in looks[kind].items() if key.lower() == name)
+
+        model = find("models", lambda data, shape=chosen("geometry", controller["geometry"]): model_in(data, shape))
+        bones = {}
+        for bone in (b["name"] for b in model.get("bones", [])):
+            def last(entries, usual):
+                return next((value for entry in reversed(entries) for pattern, value in entry.items() if fnmatch(bone.lower(), pattern.lower())), usual)
+            if molang(last(controller.get("part_visibility", []), 1)):
+                bones[bone.lower()] = chosen("materials", last(controller["materials"], "material.default"))
+        made.append((model, {"*": picture(chosen("textures", controller["textures"][0]))}, bones))
+    return made
+
+
+def model_in(data, shape):
+    """Looks for a model in a file, which can also be an old one."""
+    return next((m for m in data.get("minecraft:geometry", []) if m["description"]["identifier"] == shape), None) or next(
+        ({"description": {"texture_width": v.get("texturewidth", 64), "texture_height": v.get("textureheight", 32)}, "bones": v.get("bones", [])} for k, v in data.items() if k.split(":")[0] == shape), None)
+
+
+def sides_of(model, textures, animations, time, values, camera, seen=None):
+    """Every side of a model as the camera sees it: three corners, where its picture starts and how large that is, the picture, how many dots the model counts in it, the material, the light, and how the picture is turned."""
+    about, bones = model["description"], model.get("bones", [])
     places = pose(bones, animations, time, values or {})
-    camera = turn([pitch, 0, 0]) @ turn([0, yaw + 180, 0])
+    dots = about.get("texture_width", 16), about.get("texture_height", 16)
     light = {"up": 1.0, "down": 0.5, "north": 0.8, "south": 0.8, "east": 0.62, "west": 0.62}
-    quads = []
     for bone in bones:
-        matrix, shift = places[bone["name"].lower()]
+        name = bone["name"].lower()
+        if seen is not None and name not in seen:
+            continue
+        matrix, shift = places[name]
         for cube in bone.get("cubes", []):
             grow = cube.get("inflate", bone.get("inflate", 0))
             a = np.array(cube["origin"], float)
@@ -278,9 +323,17 @@ def draw(model, textures, animations=(), time=0.0, values=None, yaw=-30.0, pitch
             x1, y1, z1 = high
             corners = {"north": [(x1, y1, z0), (x0, y1, z0), (x1, y0, z0)], "south": [(x0, y1, z1), (x1, y1, z1), (x0, y0, z1)], "east": [(x1, y1, z1), (x1, y1, z0), (x1, y0, z1)],
                        "west": [(x0, y1, z0), (x0, y1, z1), (x0, y0, z0)], "up": [(x0, y1, z0), (x1, y1, z0), (x0, y1, z1)], "down": [(x0, y0, z1), (x1, y0, z1), (x0, y0, z0)]}
-            for side, start, extent, material, turned in faces(cube, bone.get("mirror", False)):
+            for side, start, extent, instance, turned in faces(cube, bone.get("mirror", False)):
                 points = [camera @ (matrix @ (inner[0] @ np.array(p) + inner[1]) + shift) for p in corners[side]]
-                quads.append((points, start, extent, material, light[side], turned))
+                picture = textures.get(instance) if instance in textures else textures.get("*", textures.get(None))
+                if picture is not None:
+                    yield points, start, extent, picture, dots, (seen or {}).get(name, ""), light[side], turned
+
+
+def draw(model, textures, animations=(), time=0.0, values=None, yaw=-30.0, pitch=20.0, size=400, scale=None, center=None, layers=None):
+    """A picture of a model. textures: None -> picture, or names of materials -> pictures. layers: what to draw instead of these two, from layers_of()."""
+    camera = turn([pitch, 0, 0]) @ turn([0, yaw + 180, 0])
+    quads = [quad for shape, pictures, *seen in layers or [(model, textures)] for quad in sides_of(shape, pictures, animations, time, values, camera, *seen)]
     if not quads:
         return Image.new("RGBA", (size, size), (96, 110, 130, 255))
     every = np.array([p for q in quads for p in (*q[0], q[0][1] + q[0][2] - q[0][0])])
@@ -290,11 +343,7 @@ def draw(model, textures, animations=(), time=0.0, values=None, yaw=-30.0, pitch
         center = (every.min(0) + every.max(0)) / 2
     image = np.zeros((size, size, 3)) + (96, 110, 130)
     depth = np.full((size, size), -1e9)
-    wide, tall = about.get("texture_width", 16), about.get("texture_height", 16)
-    for (a, b, c), start, extent, material, shade, turned in quads:
-        texture = textures.get(material) if material in textures else textures.get("*", textures.get(None))
-        if texture is None:
-            continue
+    for (a, b, c), start, extent, texture, (wide, tall), material, shade, turned in quads:
         across, down = b - a, c - a
         n, m = (max(2, int(np.linalg.norm(side) * scale * 1.5) + 2) for side in (across, down))
         u, v = np.meshgrid((np.arange(n) + 0.5) / n, (np.arange(m) + 0.5) / m)
@@ -307,14 +356,17 @@ def draw(model, textures, animations=(), time=0.0, values=None, yaw=-30.0, pitch
         tx = ((start[0] + u * extent[0]) * texture.shape[1] / wide - 1e-6 * np.sign(extent[0] or 1)).astype(int) % texture.shape[1]
         ty = ((start[1] + v * extent[1]) * texture.shape[0] / tall - 1e-6 * np.sign(extent[1] or 1)).astype(int) % texture.shape[0]
         color = texture[ty, tx]
-        keep = (px >= 0) & (px < size) & (py >= 0) & (py < size) & (color[:, 3] > 20)
+        shines = "emissive" in material
+        # A material that shines only leaves out what is black and clear at once, or nothing at all. The less solid the rest is, the less it needs the light of the world
+        solid = (color.any(1) if "alpha" in material else True) if shines else color[:, 3] > 20
+        keep = (px >= 0) & (px < size) & (py >= 0) & (py < size) & solid
         px, py, z, color = px[keep], py[keep], points[keep, 2], color[keep]
         order = np.argsort(z)
         px, py, z, color = px[order], py[order], z[order], color[order]
         front = z >= depth[py, px] - 1e-6
         px, py, z, color = px[front], py[front], z[front], color[front]
         alpha = color[:, 3:4] / 255
-        image[py, px] = color[:, :3] * shade * alpha + image[py, px] * (1 - alpha)
+        image[py, px] = color[:, :3] * (shade * alpha + 1 - alpha) if shines else color[:, :3] * shade * alpha + image[py, px] * (1 - alpha)
         depth[py, px] = z
     return Image.fromarray(image.clip(0, 255).astype("uint8"))
 
@@ -358,8 +410,7 @@ def main():
             return about if about.get("identifier") == o.what else None
         looks = next((d for root in roots for folder in ("entity", "attachables") for file in files(root, folder) if (d := describe(load(file)))), None) or sys.exit(f"there is no {o.what}")
         shape = o.geometry or looks["geometry"].get("default") or next(iter(looks["geometry"].values()))
-    model = find("models", lambda data: next((m for m in data.get("minecraft:geometry", []) if m["description"]["identifier"] == shape), None) or next(
-        ({"description": {"texture_width": v.get("texturewidth", 64), "texture_height": v.get("textureheight", 32)}, "bones": v.get("bones", [])} for k, v in data.items() if k.split(":")[0] == shape), None))
+    model = find("models", lambda data: model_in(data, shape))
     if o.texture and "=" in o.texture:
         textures = {k: picture(v) for k, v in (part.split("=") for part in o.texture.split(","))}
     else:
@@ -372,7 +423,12 @@ def main():
         views = [(-30, 20), (0, 0), (90, 0), (150, 20)]
     times = [i / 20 for i in range(int(o.until * 20))] if o.until else [float(t) for t in o.at.split(",")]
     scale = o.size * 0.72 / max(model["description"].get("visible_bounds_height", 2) * 16, 16) if o.play and "visible_bounds_height" in model["description"] and o.until else None
-    rows = [[draw(model, textures, animations, t, values, yaw, pitch, o.size, scale, np.array([0, model["description"].get("visible_bounds_height", 2) * 7, 0]) if scale else None) for yaw, pitch in views] for t in times]
+    center = np.array([0, model["description"].get("visible_bounds_height", 2) * 7, 0]) if scale else None
+    rows = []
+    for t in times:
+        now = {**values, "query.life_time": t, "query.anim_time": t}
+        layers = layers_of(looks, now, find, picture) if looks and not o.texture and not o.geometry else None
+        rows.append([draw(model, textures, animations, t, values, yaw, pitch, o.size, scale, center, layers) for yaw, pitch in views])
     sheets = []
     for row in rows:
         sheet = Image.new("RGB", (o.size * len(row), o.size))

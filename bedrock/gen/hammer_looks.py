@@ -46,13 +46,14 @@ def charged_icon(pack):
 
 
 def shining_frames(pack):
-    """The frames of the lightning on a hammer in the hand. With their material, the less solid a pixel is, the more it shines by itself."""
+    """The frames of the lightning on a hammer in the hand. With their material, the less solid a pixel is, the more it shines by itself, and only what is both clear and black can't be seen."""
     source = solid(Image.open(JAVA / f"textures/{LIGHTNING}.png"))
     size, made = source.width, {}
     for i in range(source.height // size):
         frame = source.crop((0, i * size, size, (i + 1) * size))
-        frame.putalpha(frame.getchannel("A").point(lambda alpha: 8 if alpha else 0))
-        made[f"frame_{i}"] = pack.image(f"item/lightning/hammer_3d_{i}", frame)
+        bright = frame.getchannel("A")
+        frame.putalpha(8)
+        made[f"frame_{i}"] = pack.image(f"item/lightning/hammer_3d_{i}", Image.composite(frame, Image.new("RGBA", frame.size), bright))
     return made
 
 
@@ -61,9 +62,9 @@ def block_textures(pack):
     pack.terrain[lightning] = {"textures": pack.image("block/thors_hammer_lightning", solid(Image.open(JAVA / f"textures/{LIGHTNING}.png")))}
     pack.flipbooks.append({"flipbook_texture": pack.terrain[lightning]["textures"], "atlas_tile": lightning, "ticks_per_frame": 2, "frames": order(), "blend_frames": False})
 
-    def instances(name):
-        plain = {"texture": pack.block_texture(name), "render_method": "alpha_test"}
-        return {"*": plain, "t": dict(plain), "arc": {"texture": lightning, "render_method": "alpha_test", "face_dimming": False, "ambient_occlusion": 0.0}}
+    def instances(texture, method):
+        plain = {"texture": texture, "render_method": method}
+        return {"*": plain, "t": dict(plain), "arc": {"texture": lightning, "render_method": method, "face_dimming": False, "ambient_occlusion": 0.0}}
 
     for name in ("thors_hammer", "thors_hammer_broken"):
         bones = [{"name": "hammer", "pivot": [0, 0, 0], "cubes": cubes_of(name)}]
@@ -71,7 +72,9 @@ def block_textures(pack):
             bones.append({"name": "lightning", "pivot": [0, 0, 0], "cubes": upside_down(cubes_of(f"../{LIGHTNING.replace('textures/', '')}"), 15.75)})
         check_size(bones)
         pack.geometry(f"blocks/{name}", f"quality_of_life.{name}_block", bones, (16, 16))
-    return {"whole": instances("thors_hammer"), "broken": {k: v for k, v in instances("thors_hammer_broken").items() if k != "arc"}}
+    # Lightning is clear in most places. Blocks like that can't be seen from far away, and all parts of a block have to be drawn in the same way, so only a charged one is like that
+    whole, broken = (pack.block_texture(name) for name in ("thors_hammer", "thors_hammer_broken"))
+    return {"whole": instances(whole, "opaque"), "charged": instances(whole, "alpha_test"), "broken": {k: v for k, v in instances(broken, "opaque").items() if k != "arc"}}
 
 
 def upside_down(cubes, height):
@@ -157,7 +160,8 @@ def flying(pack):
         ], (16, 16), visible=(3, 3, (0, 0.5, 0)))
     pack.resource("animations/flying_hammer.animation.json", {"format_version": "1.10.0", "animations": {
         "animation.quality_of_life.flying_hammer": {"loop": True, "bones": {
-            "aim": {"rotation": [0, "-v.yaw - 90", 0]},
+            # The game may turn the whole body to where it moves
+            "aim": {"rotation": [0, "-v.yaw - 90 - q.body_y_rotation", 0]},
             # It tumbles a little: 0.8 radians per tick, up to 20 degrees
             "hammer": {"rotation": [0, 0, f"v.pitch - 90 + ({prop['still']} ? 0 : math.sin(q.life_time * 916.73) * 20)"], "scale": 0.95},
         }},

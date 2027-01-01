@@ -10,6 +10,8 @@ import re
 import sys
 from pathlib import Path
 
+from PIL import Image
+
 HERE = Path(__file__).resolve().parents[1]
 BP, RP = HERE / "build/bp", HERE / "build/rp"
 NS = "quality_of_life:"
@@ -40,7 +42,7 @@ class Known:
 
     def __init__(self, root):
         self.root = root
-        self.geometry, self.animations, self.controllers, self.particles = {}, {}, set(), {}
+        self.geometry, self.animations, self.controllers, self.particles = {}, {}, {}, {}
         if not root:
             return
         for file in files(root, "models"):
@@ -135,9 +137,30 @@ def main():
         entity = load(file)["minecraft:entity"]
         entities[entity["description"]["identifier"]] = (file, entity)
 
+    def shining_textures(looks):
+        """The textures that are drawn with a material which shines and is clear in places."""
+        def named(kind, text, lists):
+            """Everything that a formula of a render controller can mean, also by a list."""
+            words = {word.lower() for word in re.findall(r"[\w.]+", text)}
+            words |= {entry.lower() for name, entries in lists.items() if name.lower() in words for entry in entries}
+            return [value for key, value in looks.get(kind, {}).items() if f"{kind[:-1]}.{key}".lower() in words]
+
+        found = set()
+        for entry in looks.get("render_controllers", []):
+            for name in [entry] if isinstance(entry, str) else entry:
+                controller = own.controllers.get(name, {})
+                lists = {key: value for kind in controller.get("arrays", {}).values() for key, value in kind.items()}
+                materials = [material for part in controller.get("materials", []) for formula in part.values() for material in named("materials", formula, lists)]
+                if any(material.startswith("entity_emissive_alpha") for material in materials):
+                    found.update(path for formula in controller["textures"] for path in named("textures", formula, lists))
+        return sorted(found)
+
     def check_looks(file, looks, kind):
         for path in looks.get("textures", {}).values():
             texture(file, path)
+        for path in shining_textures(looks):
+            if (RP / f"{path}.png").exists() and any(a == 0 and (r or g or b) for _, (r, g, b, a) in Image.open(RP / f"{path}.png").convert("RGBA").getcolors(1 << 24)):
+                say(file, f"{path} is clear at some dots that have a color, but what shines only leaves out what is clear and black")
         bones = set()
         for shape in looks.get("geometry", {}).values():
             known(file, "model", shape, own.geometry, vanilla.geometry)

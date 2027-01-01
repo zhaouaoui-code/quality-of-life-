@@ -8,9 +8,9 @@ import { isAlive, isFriend, isPlayer, pvp } from "../lib/who.js";
 import { isVictim } from "../elementals/foes.js";
 import { sparks } from "../lightning/looks.js";
 import { rest, rests, wearDown } from "./hand.js";
-import { forget, giveBack, keep } from "./kept.js";
+import { drop, forget, giveBack, keep } from "./kept.js";
 import { play } from "./poses.js";
-import { findEntry, findWall, isInside } from "./rays.js";
+import { findEntry, findWall, inWorld, isInside } from "./rays.js";
 import { chargesIn, isBroken, make, WHOLE } from "./stack.js";
 import { isWorthSeeking } from "./targets.js";
 
@@ -89,7 +89,7 @@ class Flight {
         this.returnTicks = 0;
         /** How long it is stuck in a block already, or -1. */
         this.stuckTicks = -1;
-        this.entity = this.dimension.spawnEntity(WHOLE, { x: place.x, y: place.y - MIDDLE, z: place.z }, { initialRotation: 0 });
+        this.entity = this.dimension.spawnEntity(WHOLE, inWorld(this.dimension, { x: place.x, y: place.y - MIDDLE, z: place.z }), { initialRotation: 0 });
         this.entity.setProperty("quality_of_life:kind", isBroken(hammer) ? "broken" : chargesIn(hammer) > 0 ? "charged" : "whole");
         this.point();
         flights.add(this);
@@ -147,7 +147,7 @@ class Flight {
         if (this.target) this.velocity = times(normalize(minus(this.target.getAABB().center, this.place)), SEEK_SPEED);
         const from = this.place, to = add(from, this.velocity);
         // It doesn't go where nothing is loaded
-        if (!blockAt(this.dimension, to)) {
+        if (!blockAt(this.dimension, inWorld(this.dimension, to))) {
             this.goBack();
             return;
         }
@@ -183,7 +183,7 @@ class Flight {
         this.stuckTicks = 0;
         this.velocity = { x: 0, y: 0, z: 0 };
         this.target = undefined;
-        playSound(this.dimension, "mace.smash_ground", this.place);
+        playSound(this.dimension, "quality_of_life.smash", this.place);
         if (!FRAGILE.has(block.typeId) || !world.gameRules.projectilesCanBreakBlocks || !mayBuild(this.owner)) return;
         const { x, y, z } = block.location;
         this.dimension.runCommand(`setblock ${x} ${y} ${z} air destroy`);
@@ -278,7 +278,7 @@ class Flight {
 function returnTo(owner, hammer, slot) {
     const isDead = (owner.getComponent("minecraft:health")?.currentValue ?? 0) <= 0;
     if (!isDead || world.gameRules.keepInventory) giveBack(owner, hammer, slot);
-    else if (world.isHardcore) owner.dimension.spawnItem(make(hammer), owner.location);
+    else if (world.isHardcore) drop(owner, make(hammer));
     // They get it later
     else keep(owner, hammer, slot, true);
 }
@@ -301,7 +301,7 @@ export function throwHammer(player, hammer) {
     const wrong = () => (Math.random() + Math.random() - 1) * SPREAD * 2;
     const look = normalize(add(player.getViewDirection(), { x: wrong(), y: wrong(), z: wrong() })), own = player.getVelocity();
     const velocity = add(times(look, SPEED), { x: own.x, y: player.isOnGround ? 0 : own.y, z: own.z });
-    new Flight(player, after, slot, keep(player, after, slot, false), add(eyes(player), { x: 0, y: -0.1, z: 0 }), velocity);
+    launch(player, { hammer: after, slot, id: keep(player, after, slot, false) }, add(eyes(player), { x: 0, y: -0.1, z: 0 }), velocity);
     playSound(player.dimension, "item.trident.throw", player.location, { volume: 1, pitch: 0.8 });
     play(player, "throw");
     rest(player, PAUSE);
@@ -309,11 +309,24 @@ export function throwHammer(player, hammer) {
     exhaustion?.setCurrentValue(Math.min(exhaustion.currentValue + EXHAUSTION, exhaustion.effectiveMax));
 }
 
+/** Lets a hammer fly that its owner keeps. If that goes wrong, they have it again at once. @param {Player} owner @param {{hammer: Hammer, slot: number, id: number}} kept @param {Vector3} place @param {Vector3} velocity */
+function launch(owner, { hammer, slot, id }, place, velocity) {
+    try {
+        return new Flight(owner, hammer, slot, id, place, velocity);
+    } catch (error) {
+        console.error(`Armors, Mushrooms, and Conveniences: a hammer can't fly: ${error}`);
+        forget(owner, id);
+        giveBack(owner, hammer, slot);
+        return undefined;
+    }
+}
+
 /** Lets a hammer fly to its owner from there. @param {Player} owner @param {import("./kept.js").Kept} kept @param {Vector3} start */
-export function comeFrom(owner, { hammer, slot, id }, start) {
+export function comeFrom(owner, kept, start) {
     const way = minus(eyes(owner), start);
     const pace = Math.min(Math.max(length(way) / FULL_PACE, 0.2), 1);
-    const flight = new Flight(owner, hammer, slot, id, start, times(normalize(way), RETURN_SPEED * pace));
+    const flight = launch(owner, kept, start, times(normalize(way), RETURN_SPEED * pace));
+    if (!flight) return;
     flight.pace = pace;
     flight.goBack();
 }

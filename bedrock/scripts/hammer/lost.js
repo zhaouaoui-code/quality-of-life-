@@ -69,7 +69,7 @@ world.afterEvents.entitySpawn.subscribe(({ entity }) => {
 });
 
 /** Hammers that were in the air when their owner left, or when the world was closed, are in the inventory again. @param {Player} player */
-function recall(player) {
+export function recall(player) {
     for (const { id, hammer, slot, waits } of keptBy(player)) {
         if (waits) continue;
         forget(player, id);

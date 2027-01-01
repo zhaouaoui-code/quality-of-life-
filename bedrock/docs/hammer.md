@@ -34,6 +34,7 @@
   In your hand it takes the charge of a tesla coil.
 - **Ground slam:** 10 damage to everyone within 5 blocks, and it throws them back. It does not go through walls and spares you, your pets and your mount.
   There has to be ground within 3 blocks below you, and it needs a pause of 1.5 seconds.
+  It also works in water and on a ladder, but not while you swim or your head is under water, because there you sneak to dive.
 - **Leap:** the way down hurts like any other fall. But if you land on a mob you take no damage. That mob and those within 2.5 blocks, 4 altogether, take it instead, up to 4 each. Nobody gets pushed away.
   It works in the air too, for example out of a fall. There has to be room above your head, and you can't be stuck in a cobweb, a berry bush or powder snow. After a second you can go on, for example slam the ground when you land.
 - **Lightning bolt:** a bar above the hotbar shows when it is ready. If you let go too early nothing happens and the charge stays, but within half a second it is a tap, and throws the hammer.
@@ -48,7 +49,8 @@
 - While you gather lightning for a bolt, you don't see everything closer.
 - For commands a whole, a charged and a broken hammer are three items: `thors_hammer`, `thors_hammer_charged` and `thors_hammer_broken`. They turn into each other by themselves.
 - It can't be enchanted at all.
-- You can't slam or leap while you ride something, because sneaking gets you off it.
+- You can't slam or leap while you ride something, because sneaking gets you off it. You can't do it while you glide or fly in creative mode either, and you can't slam under water.
 - Bedrock has no teams, so it only spares your pets and your mount, and other players where they can't fight each other.
 - Sneak to place a block against a hammer that stands somewhere, like with a chest.
+- A charged hammer that stands somewhere can only be seen up to half of your render distance, like a ladder. One without a charge can be seen from farther away.
 - When lightning strikes where a hammer lies around, the hammer is somewhere above for a moment, and then back.

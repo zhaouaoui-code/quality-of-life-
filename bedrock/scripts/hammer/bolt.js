@@ -54,7 +54,10 @@ const charging = new Map();
 world.afterEvents.playerLeave.subscribe(({ playerId }) => void charging.delete(playerId));
 
 /** @param {Player} player */
-export const startCharging = (player) => void charging.set(player.id, { player, since: system.currentTick, slot: player.selectedSlotIndex });
+export function startCharging(player) {
+    charging.set(player.id, { player, since: system.currentTick, slot: player.selectedSlotIndex });
+    play(player, "wait");
+}
 
 /** @param {Player} player @param {boolean} [quiet] whether something else shows what happens now */
 export function stopCharging(player, quiet = false) {

@@ -39,9 +39,9 @@ export const isSlamming = (player) => lifted.has(player.id);
 /** @param {Player} player */
 export const stopSlam = (player) => void lifted.delete(player.id);
 
-/** Lifts the hammer for a slam if the player can do that right now. @param {Player} player */
-export function trySlam(player) {
-    if (rests(player) || lifted.has(player.id) || !findCharged(player) || !findGroundOrTell(player)) return;
+/** Lifts the hammer for a slam if the player can do that right now. @param {Player} player @param {boolean} quiet whether to say nothing if the ground is too far away */
+export function trySlam(player, quiet) {
+    if (rests(player) || lifted.has(player.id) || !findCharged(player) || !(quiet ? findGround(player, DROP) : findGroundOrTell(player))) return;
     rest(player, PAUSE);
     play(player, "slam");
     stopFall(player);
@@ -100,7 +100,7 @@ function smash(player, center) {
     throwDust(dimension, center, 100, 0);
     throwDust(dimension, center, 200, 3.5);
     showSlam(dimension, center);
-    playSound(dimension, "mace.heavy_smash_ground", center, { volume: 1, pitch: 1 });
+    playSound(dimension, "quality_of_life.heavy_smash", center, { volume: 1, pitch: 1 });
     playSound(dimension, "ambient.weather.lightning.impact", center, { volume: 1.5, pitch: 0.9 });
     playSound(dimension, "ambient.weather.thunder", center, { volume: 1.5, pitch: 1.3 });
 }

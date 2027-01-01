@@ -894,38 +894,111 @@ test("a slam while gathering lightning", async (t) => {
     t.equal(describe(inSlot(player)), "thors_hammer_charged charge 3 damage 2", "it slams the ground, but doesn't shoot");
 });
 
-for (const dimension of ["overworld", "nether", "the_end"]) test(`throw above the highest place in ${dimension}`, async (t) => {
-    const { max, min } = t.dimension.heightRange, { x, z } = t.origin;
-    const tries = {};
-    for (const y of [min - 20, min - 5, max - 2, max + 5, max + 80]) {
-        const at = { x: x + 5.5, y, z: z + 0.5 };
-        for (const [name, action] of Object.entries({
-            block: () => t.dimension.getBlock(at)?.typeId, loaded: () => t.dimension.isChunkLoaded(at), entity: () => { const e = t.dimension.spawnEntity("minecraft:armor_stand", at); const there = e.location.y; e.remove(); return there; },
-            item: () => { const e = t.dimension.spawnItem(new ItemStack("minecraft:stick"), at); const there = e.location.y; e.remove(); return there; },
-            ray: () => t.dimension.getBlockFromRay(at, { x: 0, y: -1, z: 0 }, { maxDistance: 100 })?.block.typeId, particle: () => t.dimension.spawnParticle("minecraft:basic_flame_particle", at), sound: () => t.dimension.playSound("random.pop", at),
-        })) {
-            let result;
-            try { result = String(action()); } catch (error) { result = `${error?.constructor?.name ?? ""} ${error}`; }
-            (tries[y] ??= {})[name] = result;
-        }
+test("from above the highest block", async (t) => {
+    // Somebody who stands on the highest block that one can place has the eyes outside of the world
+    const top = t.dimension.heightRange.max - t.origin.y;
+    t.fill(-3, top - 1, -3, 3, top - 1, 12, "minecraft:stone");
+    const player = t.player(0, top, 0);
+    await t.wait(10);
+    await give(t, player, { charge: 6 });
+    for (const from of [320.1, 321.5]) for (const y of [-1, 1]) {
+        const hit = t.dimension.getBlockFromRay({ ...t.at(0.5, 0, 0.5), y: from }, { x: 0, y, z: 0 }, { maxDistance: 5 });
+        t.log("ray from", from, y, hit?.block.typeId, hit?.face, hit?.faceLocation);
     }
-    for (const [y, all] of Object.entries(tries)) t.log("y", y, all);
+    t.log("stands at", player.location.y, player.isOnGround, t.dimension.heightRange);
+    const fly = async () => {
+        const way = [];
+        await press(t, player);
+        t.equal(flying(t).length, 1, "it flies");
+        await t.until(() => {
+            for (const { location } of flying(t)) way.push(t.relative(location));
+            return inSlot(player);
+        }, 160, "it comes back");
+        t.log("way", way.map(({ y, z }) => `${(y - top).toFixed(1)}/${z.toFixed(1)}`));
+        await t.wait(25);
+        return way;
+    };
+    const zombie = await dummy(t, "minecraft:zombie", 0, top, 9, 40);
+    await look(t, player, middle(zombie));
+    await fly();
+    t.equal(t.health(zombie), 32, "it hits somebody up there");
+    await look(t, player, t.at(0.5, top + 20, 20));
+    t.ok((await fly()).some(({ y }) => y > top + 10), "it flies even higher");
+    await look(t, player, middle(zombie));
+    await press(t, player, 42);
+    await t.wait(3);
+    t.ok(!zombie.isValid || t.health(zombie) <= 0, "a bolt hits somebody up there");
+    const cow = await dummy(t, "minecraft:cow", 2, top, 0, 40);
+    await t.wait(35);
+    await slam(t, player, 1.5);
+    await t.wait(12);
+    t.equal(t.health(cow), 30, "a slam too");
+    // Without room in the inventory
+    await t.wait(25);
+    await look(t, player, t.at(0.5, top + 20, 20));
+    await press(t, player);
+    for (let slot = 0; slot < 36; slot++) container(player).setItem(slot, new ItemStack("minecraft:iron_sword"));
+    await t.until(() => !flying(t).length, 160, "it is back again");
+    await t.wait(2);
+    t.equal(t.entities("minecraft:item", 500).filter((item) => item.getComponent("minecraft:item").itemStack.typeId === CHARGED).length, 1, "without room it falls down");
+});
+
+test("somebody comes back who left while it was in the air", async (t) => {
+    const player = t.player(0, 0, 0), heir = t.player(5, 0, -5);
+    await t.wait(10);
+    await give(t, player, { charge: 3, damage: 20, name: "Mjolnir" }, 4);
+    await look(t, player, t.at(0.5, 8, 15));
+    await press(t, player, 2, 4);
+    await t.wait(2);
+    t.equal(flying(t).length, 1, "it flies");
+    const recall = (from) => system.sendScriptEvent(`${Q}hammer_recall`, JSON.stringify([from.name, heir.name]));
+    recall(player);
+    await t.wait(2);
+    t.equal(describe(inSlot(heir, 4)), "thors_hammer_charged charge 3 damage 21 named Mjolnir", "it is where it was");
+    player.disconnect();
+    await t.wait(3);
+    recall(heir);
+    await t.wait(3);
+    t.equal([flying(t).length, t.dropped(CHARGED), t.carried(heir, CHARGED)].join(), "0,0,1", "and there is only one");
+});
+
+test("ground slam in water and on a ladder", async (t) => {
     const player = t.player(0, 0, 0);
     await t.wait(10);
-    await give(t, player, { charge: 2 });
-    player.addEffect("levitation", 600, { amplifier: 0 });
-    for (const y of [max - 4, max + 5]) {
-        player.teleport({ x: x + 0.5, y, z: z + 0.5 });
-        await t.wait(25);
-        await look(t, player, { x: x + 0.5, y: y + 8, z: z + 20 });
-        await press(t, player);
-        const way = [];
-        for (let i = 0; i < 80; i++) {
-            const [hammer] = t.dimension.getEntities({ type: WHOLE, location: player.location, maxDistance: 60 });
-            if (hammer) way.push(`${hammer.location.y.toFixed(1)}/${(hammer.location.z - z).toFixed(1)}`);
-            if (!hammer && i > 3) break;
-            await t.wait(1);
-        }
-        t.log("thrown from", y, "now", player.location.y, "way", way, "has", describe(inSlot(player)));
-    }
+    await give(t, player, { charge: 6 });
+    const cow = await dummy(t, "minecraft:cow", 4, 0, 0, 400);
+    /** Presses sneak at a place, and tells how many charges that took and whether it hit. */
+    const slamAt = async (y) => {
+        player.isSneaking = false;
+        await t.wait(35);
+        const before = [chargeOf(inSlot(player)), t.health(cow)];
+        cow.teleport(t.at(4.5, 0, 0.5));
+        player.teleport(t.at(0.5, y, 0.5));
+        await t.wait(2);
+        const now = `${t.relative(player.location).y.toFixed(2)} water ${player.isInWater} climbs ${player.isClimbing} ground ${player.isOnGround}`;
+        player.isSneaking = true;
+        await t.wait(12);
+        const cost = [before[0] - chargeOf(inSlot(player)), before[1] - t.health(cow)].join();
+        t.log("slam at", y, now, cost);
+        return cost;
+    };
+    const pool = (deep) => {
+        t.fill(-3, 0, -3, 3, 5, 3, "minecraft:air");
+        t.fill(-3, 0, -3, 3, deep - 1, 3, "minecraft:glass");
+        t.fill(-2, 0, -2, 2, deep - 1, 2, "minecraft:water");
+    };
+    // The side of a pool protects those outside
+    pool(1);
+    t.equal((await slamAt(0.6)).split(",")[0], "1", "in shallow water");
+    pool(2);
+    t.equal((await slamAt(0.9)).split(",")[0], "1", "with the head above deeper water");
+    pool(4);
+    t.equal((await slamAt(1)).split(",")[0], "0", "not below the surface");
+    t.fill(-2, 1, -2, 2, 2, 2, "minecraft:kelp");
+    t.equal((await slamAt(1)).split(",")[0], "0", "and not among plants there");
+    t.fill(-3, 0, -3, 3, 5, 3, "minecraft:air");
+    t.fill(0, 0, -1, 0, 9, -1, "minecraft:stone");
+    t.fill(0, 0, 0, 0, 9, 0, "minecraft:ladder", { facing_direction: 3 });
+    t.equal(await slamAt(2), "1,10", "on a ladder");
+    t.equal(await slamAt(6), "0,0", "but not far up on it");
 });
