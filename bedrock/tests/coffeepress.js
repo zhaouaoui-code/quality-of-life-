@@ -246,7 +246,7 @@ test("holding the button puts both beans in", async (t) => {
     await t.wait(40);
     player.stopBuild();
     player.stopInteracting();
-    t.log("after holding for two seconds", inside(t, 0, 0, 2), t.held(player)?.amount);
+    t.equal(`${inside(t, 0, 0, 2)} ${t.held(player)?.amount}`, "mid_mid 0 3", "after holding for two seconds");
 });
 
 test("all kinds of beans", async (t) => {
@@ -409,6 +409,15 @@ test("however a press goes, its beans stay", async (t) => {
     t.log(results);
     t.equal(wrong.join("; "), "", "beans that got lost or doubled");
 }, { ticks: 2000 });
+
+test("presses next to TNT", async (t) => {
+    const places = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    places.forEach(([x, z], i) => t.set(x, 0, z, PRESS, press("light_dark", [0, WATER, PRESSING, READY][i])));
+    t.dimension.spawnEntity("minecraft:tnt", t.at(0.5, 0, 0.5));
+    await t.until(() => places.every(([x, z]) => t.block(x, 0, z).typeId !== PRESS), 120, "they break");
+    await t.wait(5);
+    t.equal(`${t.dropped(PRESS)} ${lying(t)}`, "4 4/0/4", "presses and beans that are left");
+});
 
 test("a piston can't push a press", async (t) => {
     t.set(0, 0, 0, PRESS, press("dark_dark"));
