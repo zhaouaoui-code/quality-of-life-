@@ -30,10 +30,8 @@ const REACH = 6;
 const STEPS = 12;
 /** How high a pan is. */
 const HEIGHT = 0.25;
-/** When something comes into a pan, the game can end the use, and whoever still holds the button clicks again so many ticks later at most. */
-const CLICKS_AGAIN = 10;
-/** And from then on at least this often. */
-const HELD = 6;
+/** When something comes into a pan, the game can end the use. Whoever still holds the button then clicks again, at least every so many ticks. */
+const HELD = 12;
 
 /** @type {Record<Direction, Vector3>} */
 const NEXT = {
@@ -116,7 +114,7 @@ export function keep(player, found, at) {
     if (!stack) return;
     const before = metalIn(stack), after = before.map((amount, kind) => Math.min(amount + found[kind], MOST));
     if (after.join() !== before.join()) {
-        holding.set(player.id, system.currentTick + CLICKS_AGAIN);
+        holding.set(player.id, system.currentTick + HELD);
         wear(player, panWith(after, stack.nameTag));
         // Of a whole stack only one gets it
         if (stack.amount > 1) {

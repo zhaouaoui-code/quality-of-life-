@@ -328,17 +328,22 @@ for (const [wanted, kinds] of Object.entries({ desert: [2, 0], mesa: [2, 0], che
             const wet = spots.find(({ block }) => PANNABLE.includes(block.type)) ?? spots[0], look = (at) => overworld.getBlock(at);
             t.log("in the water", wet, "on the shore", dry);
             for (const [where, spot] of Object.entries({ "in the water": wet, "on the shore": dry })) {
-                const { feet, block } = spot, above = { ...block, y: block.y + 1 }, player = somebody(t, overworld, feet, `river_${wanted}_${where.length}`);
+                const { feet } = spot, player = somebody(t, overworld, feet, `river_${wanted}_${where.length}`);
                 player.addEffect("water_breathing", 20000, { showParticles: false });
                 await t.wait(30);
                 player.setItem(new ItemStack(PAN, 5), 0, true);
-                if (!PANNABLE.includes(block.type)) look(block).setType("minecraft:sand");
                 // Plants are in the way, like for everything else that somebody does
-                overworld.fillBlocks(new BlockVolume({ x: feet.x - 2, y: block.y + 1, z: feet.z - 2 }, { x: feet.x + 2, y: SURFACE, z: feet.z + 3 }), "minecraft:water", { blockFilter: { includeTypes: ["minecraft:seagrass", "minecraft:kelp"] } });
-                const ground = look(block).typeId;
-                player.lookAtBlock(block);
+                overworld.fillBlocks(new BlockVolume({ x: feet.x - 3, y: spot.block.y + 1, z: feet.z - 3 }, { x: feet.x + 3, y: SURFACE, z: feet.z + 3 }), "minecraft:water", { blockFilter: { includeTypes: ["minecraft:seagrass", "minecraft:kelp"] } });
+                player.teleport({ x: feet.x + 0.5, y: feet.y, z: feet.z + 0.5 });
+                await t.wait(5);
+                player.lookAtBlock(spot.block);
                 await t.wait(3);
-                t.log(where, "feet", player.location, "in water", player.isInWater, "looks at", ground, "above it", look(above).typeId, "sees", player.getBlockFromViewDirection({ maxDistance: 12 })?.block.typeId);
+                // At the edge of a block it can be the one beside it
+                const block = player.getBlockFromViewDirection({ maxDistance: 12 }).block.location, above = { ...block, y: block.y + 1 };
+                if (!PANNABLE.includes(look(block).typeId)) look(block).setType("minecraft:sand");
+                const ground = look(block).typeId;
+                t.log(where, "feet", player.location, "in water", player.isInWater, "should see", spot.block, "sees", ground, block, "above it", look(above).typeId);
+                t.equal(look(above).typeId, "minecraft:water", "above it");
                 let letGo = press(t, player);
                 const took = await t.until(() => look(block).typeId !== ground, 90, `it is sifted away ${where}`);
                 t.near(took, 43, 8, `ticks ${where}`);

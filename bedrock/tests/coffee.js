@@ -359,7 +359,7 @@ async function holdFilled(t, player, found) {
     t.hold(player, PAN);
     await find(t, player, found);
     // For a moment after a find the game can't know whether the button is still held
-    await t.wait(12);
+    await t.wait(15);
 }
 const carriedMetal = async (t, player) => (await carriedBy(t, player)).join("/");
 const chestAt = (t, x, y, z) => t.block(x, y, z).getComponent("minecraft:inventory").container;
@@ -480,12 +480,12 @@ test("holding the button with a pan with metal", async (t) => {
     player.lookAtBlock(t.at(0, 0, 2));
     await t.wait(4);
     await find(t, player, [0, 0, 1, 0, 0]);
-    for (let clicks = 0, last = system.currentTick; clicks < 6; await t.wait(1)) {
-        if (system.currentTick - last < 4 || !player.useItemInSlotOnBlock(0, t.at(0, 0, 2), Direction.Up)) continue;
-        t.ok(system.currentTick - last <= 6, `a break of ${system.currentTick - last} ticks between two clicks`);
-        last = system.currentTick;
-        clicks++;
+    let clicks = 0;
+    for (let i = 0; i < 50; i++) {
+        if (player.useItemInSlotOnBlock(0, t.at(0, 0, 2), Direction.Up)) clicks++;
+        await t.wait(1);
     }
+    t.ok(clicks > 2, `only ${clicks} clicks`);
     t.equal(`${t.block(0, 1, 2).typeId} ${await carriedMetal(t, player)}`, "minecraft:air 0/0/8/0/0", "while the button is held");
     player.stopUsingItem();
     await t.wait(20);

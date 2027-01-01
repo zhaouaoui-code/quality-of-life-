@@ -64,7 +64,7 @@ export function press(t, player) {
         await held;
         player.stopUsingItem();
         player.stopInteracting();
-        await t.wait(12);
+        await t.wait(15);
     };
 }
 /** One click on a block, for as long as the game needs to see it. */
