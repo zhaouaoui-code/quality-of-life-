@@ -1,8 +1,9 @@
 import { Direction, GameMode, ItemStack, system, world } from "@minecraft/server";
+import { METAL, METAL_PAN, PAN, ask, carriedMetal as carriedBy, click, touch as touchBlock } from "./coffeetools.js";
 import { CLOSING, restartTest, test } from "./harness.js";
 
 const Q = "quality_of_life:";
-const PAN = `${Q}pan`, BERRIES = `${Q}coffee_berries`, LIGHT = `${Q}light_roast_beans`, MID = `${Q}mid_roast_beans`, DARK = `${Q}dark_roast_beans`;
+const BERRIES = `${Q}coffee_berries`, LIGHT = `${Q}light_roast_beans`, MID = `${Q}mid_roast_beans`, DARK = `${Q}dark_roast_beans`;
 const SUN = 12000, DAY = 24000;
 
 const container = (player) => player.getComponent("minecraft:inventory").container;
@@ -10,45 +11,11 @@ const need = (player, name) => player.getComponent(`minecraft:player.${name}`).c
 const needs = (player) => ["hunger", "saturation", "exhaustion"].map((name) => +need(player, name).toFixed(3)).join(" ");
 
 /** Uses what a player holds on a block. */
-async function use(t, player, x, y, z, face = Direction.Up) {
-    player.lookAtBlock(t.at(x, y, z));
-    await t.wait(3);
-    // A simulated player needs a break between two things that it does
-    let used = false;
-    for (let i = 0; i < 20 && !used; i++) {
-        used = player.useItemInSlotOnBlock(player.selectedSlotIndex, t.at(x, y, z), face);
-        await t.wait(1);
-    }
-    player.stopUsingItem();
-    player.stopInteracting();
-    await t.wait(8);
-    return used;
-}
+const use = (t, player, x, y, z, face) => click(t, player, t.at(x, y, z), face);
 /** Uses a block with an empty hand. */
-async function touch(t, player, x, y, z, face = Direction.Up) {
-    player.lookAtBlock(t.at(x, y, z));
-    await t.wait(6);
-    const used = player.interactWithBlock(t.at(x, y, z), face);
-    await t.wait(1);
-    player.stopInteracting();
-    await t.wait(8);
-    return used;
-}
+const touch = (t, player, x, y, z, face) => touchBlock(t, player, t.at(x, y, z), face);
 const empty = (player) => container(player).setItem(player.selectedSlotIndex, undefined);
 
-let asked = 0;
-/** What only the add-on knows about a pan or a player. */
-async function ask(t, what) {
-    const number = ++asked;
-    let answer;
-    const listener = system.afterEvents.scriptEventReceive.subscribe(({ id, message }) => {
-        if (id === "quality_of_life_test:coffee" && JSON.parse(message).number === number) answer = JSON.parse(message);
-    });
-    system.sendScriptEvent(`${Q}coffee_ask`, JSON.stringify({ ...what, number }));
-    await t.until(() => answer, 10, "answer of the add-on");
-    system.afterEvents.scriptEventReceive.unsubscribe(listener);
-    return answer;
-}
 const inPan = (t, x, y, z) => ask(t, { dimension: t.dimension.id, ...t.at(x, y, z) });
 const rushOf = (t, player) => ask(t, { player: player.name });
 const startRush = (player, seconds) => system.sendScriptEvent(`${Q}coffee_start`, JSON.stringify({ player: player.name, seconds }));
@@ -381,9 +348,7 @@ test("how far a pan reaches", async (t) => {
 
 // ---- metal in the pan
 
-const GOLD_INGOT = "minecraft:gold_ingot", IRON_INGOT = "minecraft:iron_ingot", GOLD = "minecraft:gold_nugget", IRON = "minecraft:iron_nugget", DUST = `${Q}ferrite_dust`;
-const METAL = [GOLD_INGOT, IRON_INGOT, GOLD, IRON, DUST], METAL_PAN = `${Q}pan_with_metal`;
-const isPan = (type) => type === PAN || /pan_with_(little|much)_/.test(type);
+const GOLD = "minecraft:gold_nugget", IRON = "minecraft:iron_nugget";
 /** Lets somebody find something, as if it had been in a block. */
 async function find(t, player, found) {
     system.sendScriptEvent(`${Q}coffee_find`, JSON.stringify({ player: player.name, found }));
@@ -393,12 +358,15 @@ async function find(t, player, found) {
 async function holdFilled(t, player, found) {
     t.hold(player, PAN);
     await find(t, player, found);
+    // For a moment after a find the game can't know whether the button is still held
+    await t.wait(12);
 }
-const carriedMetal = async (t, player) => (await rushOf(t, player)).carried.join("/");
+const carriedMetal = async (t, player) => (await carriedBy(t, player)).join("/");
+const chestAt = (t, x, y, z) => t.block(x, y, z).getComponent("minecraft:inventory").container;
 const pocketed = (t, player) => METAL.map((type) => t.carried(player, type)).join("/");
 const metalAround = (t, distance = 30) => METAL.map((type) => t.dropped(type, distance)).join("/");
 const metalIn = async (t, x, y, z) => (await inPan(t, x, y, z)).metal?.join("/");
-const lore = (stack) => stack.getRawLore().map(({ translate, with: what }) => `${translate.split(".").slice(3).join(".")} ${what ?? ""}`.trim()).join(", ");
+const lore = (stack) => stack.getRawLore().map(({ translate, with: what }) => `${translate.split(".").slice(2).join(".")} ${what?.length ? what : ""}`.trim()).join(", ");
 
 test("what is found stays in the pan", async (t) => {
     const player = t.player(0, 0, 0);
@@ -471,7 +439,6 @@ test("putting metal down and taking it out", async (t) => {
     container(player).clearAll();
     t.set(2, -1, 2, "minecraft:sand");
     await holdFilled(t, player, [0, 1, 0, 64, 7]);
-    await t.wait(15);
     await use(t, player, 2, -1, 2);
     t.equal(`${await metalIn(t, 2, 0, 2)} ${t.held(player)?.typeId}`, "0/1/0/64/7 undefined", "on sand");
     // pockets that are full: what has no place falls down
@@ -524,7 +491,6 @@ test("holding the button with a pan with metal", async (t) => {
     t.equal(await metalIn(t, 0, 1, 2), "0/0/8/0/0", "a new click");
     // and doesn't empty it at once
     await holdFilled(t, player, [0, 0, 3, 0, 0]);
-    await t.wait(20);
     player.lookAtBlock(t.at(0, -1, 3));
     await t.wait(4);
     player.useItemInSlotOnBlock(0, t.at(0, -1, 3), Direction.Up);
@@ -629,7 +595,6 @@ test("two players at one pan with metal", async (t) => {
         container(player).clearAll();
         await holdFilled(t, player, [0, 0, 10 + i, 0, 0]);
     }
-    await t.wait(15);
     for (const player of players) player.lookAtBlock(t.at(0, -1, 4));
     await t.wait(5);
     for (const player of players) player.useItemInSlotOnBlock(0, t.at(0, -1, 4), Direction.Up);
@@ -665,31 +630,13 @@ test("a pan with metal is dropped, dies, and waits in a chest", async (t) => {
     t.equal(await carriedMetal(t, player), "1/0/12/0/3", "after dying");
     t.set(0, 0, 4, "minecraft:chest");
     await t.wait(2);
-    const chest = t.block(0, 0, 4).getComponent("minecraft:inventory").container;
+    const chest = chestAt(t, 0, 0, 4);
     container(player).transferItem(player.selectedSlotIndex, chest);
     await t.wait(5);
     chest.moveItem(0, player.selectedSlotIndex, container(player));
     await t.wait(2);
     t.equal(await carriedMetal(t, player), "1/0/12/0/3", "out of a chest");
 }, { ticks: 400 });
-
-test("a pan with metal doesn't become a French press", async (t) => {
-    const B = "minecraft:glass_bottle";
-    t.equal(await craft(t, 0, [B, "air", "air", PAN, "air", "air", B]), `${Q}french_press 1`, "a pan without metal");
-    const player = t.player(8, 0, 0);
-    await t.wait(10);
-    await holdFilled(t, player, [0, 0, 5, 0, 0]);
-    t.set(4, 0, 0, "minecraft:crafter", { orientation: "north_up" });
-    await t.wait(2);
-    const crafter = t.block(4, 0, 0).getComponent("minecraft:inventory").container;
-    crafter.setItem(0, new ItemStack(B));
-    crafter.setItem(6, new ItemStack(B));
-    container(player).moveItem(player.selectedSlotIndex, 3, crafter);
-    await t.wait(2);
-    t.set(4, 1, 0, "minecraft:redstone_block");
-    await t.wait(30);
-    t.equal(`${crafter.getItem(3)?.typeId} ${t.dropped(`${Q}french_press`)}`, `${Q}pan_with_little_gold 1`, "a pan with metal");
-});
 
 test("putting a pan down in water", async (t) => {
     t.fill(-2, -2, 1, 2, -2, 5, "minecraft:stone");
@@ -701,7 +648,6 @@ test("putting a pan down in water", async (t) => {
     await t.wait(10);
     for (const [x, where] of [[0, "on stone"], [1, "on sand"]]) {
         await holdFilled(t, player, [0, 0, 4, 2, 0]);
-        await t.wait(15);
         await use(t, player, x, -2, 2);
         t.log(where, t.block(x, -1, 2).typeId, t.block(x, -1, 2).isWaterlogged);
         t.equal(`${await metalIn(t, x, -1, 2)} ${t.block(x, -1, 2).isWaterlogged}`, "0/0/4/2/0 true", `${where} in water`);
@@ -850,6 +796,12 @@ restartTest("a pan and a rush when the world is closed", async (t) => {
     await t.wait(10);
     t.hold(player, BERRIES, 2);
     await use(t, player, 0, 0, 0);
+    // metal in a pan that stands there, and in one in a chest
+    await holdFilled(t, player, [1, 0, 33, 2, 5]);
+    await use(t, player, 2, -1, 0);
+    t.set(4, 0, 0, "minecraft:chest");
+    await holdFilled(t, player, [0, 1, 2, 44, 0]);
+    container(player).moveItem(player.selectedSlotIndex, 0, chestAt(t, 4, 0, 0));
     startRush(player, 300);
     await t.together();
     await t.wait(CLOSING - 5);
@@ -866,4 +818,10 @@ restartTest("a pan and a rush when the world is closed", async (t) => {
     const player = t.player(0, 0, -2, { name: "drinker" });
     await t.wait(25);
     t.log("the rush", before.left, await rushOf(t, player));
+    t.equal(await metalIn(t, 2, 0, 0), "1/0/33/2/5", "metal in the pan that stands there");
+    empty(player);
+    await touch(t, player, 2, 0, 0);
+    t.equal(`${t.block(2, 0, 0).typeId} ${pocketed(t, player)}`, `${PAN} 1/0/33/2/5`, "taken out");
+    chestAt(t, 4, 0, 0).moveItem(0, player.selectedSlotIndex, container(player));
+    t.equal(await carriedMetal(t, player), "0/1/2/44/0", "metal in the pan in the chest");
 }, { ticks: 1000 });

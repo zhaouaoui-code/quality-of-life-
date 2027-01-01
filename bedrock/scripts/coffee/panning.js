@@ -30,8 +30,10 @@ const REACH = 6;
 const STEPS = 12;
 /** How high a pan is. */
 const HEIGHT = 0.25;
-/** For so long after a find the button may still be held, in ticks. Another item in the hand ends the use, and the game begins with a new click. */
-const HELD = 10;
+/** When a pan begins to look different, the game ends the use, and whoever still holds the button clicks again so many ticks later at most. */
+const CLICKS_AGAIN = 10;
+/** And from then on at least this often. */
+const HELD = 6;
 
 /** @type {Record<Direction, Vector3>} */
 const NEXT = {
@@ -41,7 +43,7 @@ const NEXT = {
 
 /** Who holds the button with a pan, in which slot it is, which block they look at, for how many ticks, and what there can be in it. @type {Map<string, {player: Player, slot: number, at?: string, ticks: number, deposit?: Deposit}>} */
 const sifting = new Map();
-/** When somebody found something, or clicked after that while they still held the button. @type {Map<string, number>} */
+/** Until when a click only means that somebody still holds the button. @type {Map<string, number>} */
 const holding = new Map();
 
 /** Whether the game leaves it to putDown() to place a pan next to this block. @param {Block} block */
@@ -49,11 +51,10 @@ export const isLoose = (block) => block.hasTag("sand") || block.hasTag("gravel")
 /** @param {Player} player @param {Block} block */
 export const canSift = (player, block) => block.typeId in GROUND && mayBuild(player) && depositAt(block) !== undefined;
 
-/** Whether this click only comes because somebody goes on holding the button after a find. They want to go on, and not to put the pan down on the next best block. @param {Player} player */
+/** Whether this click only comes because somebody goes on holding the button after a find. They don't want to put the pan down on the next best block. @param {Player} player */
 export function stillHolds(player) {
-    const last = holding.get(player.id);
-    if (last === undefined || system.currentTick - last > HELD) return false;
-    holding.set(player.id, system.currentTick);
+    if (system.currentTick > (holding.get(player.id) ?? -1)) return false;
+    holding.set(player.id, system.currentTick + HELD);
     return true;
 }
 
@@ -115,13 +116,14 @@ export function keep(player, found, at) {
     if (!stack) return;
     const before = metalIn(stack), after = before.map((amount, kind) => Math.min(amount + found[kind], MOST));
     if (after.join() !== before.join()) {
-        wear(player, panWith(after, stack.nameTag));
+        const pan = panWith(after, stack.nameTag);
+        if (pan.typeId !== stack.typeId) holding.set(player.id, system.currentTick + CLICKS_AGAIN);
+        wear(player, pan);
         // Of a whole stack only one gets it
         if (stack.amount > 1) {
             stack.amount--;
             give(player, stack);
         }
-        holding.set(player.id, system.currentTick);
     }
     found.forEach((amount, kind) => {
         const left = before[kind] + amount - after[kind];

@@ -5,7 +5,7 @@ from . import coffee
 from .lib import full
 
 # In this order they lie in a pan. In the same order as in scripts/coffee/metal.js.
-PIECES = {"gold_ingot": "a gold ingot!", "iron_ingot": "an iron ingot!", "gold_nugget": "a gold nugget", "iron_nugget": "an iron nugget", "ferrite_dust": "ferrite dust"}
+PIECES = ["gold_ingot", "iron_ingot", "gold_nugget", "iron_nugget", "ferrite_dust"]
 SMALL = 3
 # Which places of a pan are filled first: the middle, and then those that the rim doesn't hide in a slot of the inventory
 ORDER = [4, 8, 5, 7, 2, 6, 1, 3, 0]
@@ -45,9 +45,8 @@ def looks():
 
 def shown(filling):
     """The model of a pan with these pieces in it: ingots first, and then everything else in turns."""
-    names = list(PIECES)
-    pieces = sorted((-1 if names[kind].endswith("ingot") else i, kind) for kind, amount in enumerate(filling) for i in range(amount))
-    lying = {place: names[kind] for place, (_, kind) in zip(ORDER, pieces)}
+    pieces = sorted((-1 if PIECES[kind].endswith("ingot") else i, kind) for kind, amount in enumerate(filling) for i in range(amount))
+    lying = {place: PIECES[kind] for place, (_, kind) in zip(ORDER, pieces)}
     return {"identifier": "geometry.quality_of_life.pan_with_metal",
             "bone_visibility": {f"{piece}_{place}": False for piece in PIECES for place in range(coffee.PLACES) if lying.get(place) != piece}}
 
@@ -70,13 +69,12 @@ def item(pack, name, parts, filling):
 
 
 def messages(pack):
-    for piece, found in PIECES.items():
-        names = "Ferrite Dust" if piece == "ferrite_dust" else f"{piece.replace('_', ' ').title()}s"
-        pack.name(f"quality_of_life.pan.holds.{piece}", f"§r§7{names}: %s")
-        pack.name(f"quality_of_life.pan.found.{piece}", f"Found {found}")
-    for metal in ("gold", "iron"):
-        pack.name(f"quality_of_life.pan.found.{metal}_nuggets", f"Found %s {metal} nuggets")
-    # The dust only comes from where there is iron
-    for piece, found in {"iron_ingot": "an iron ingot and ferrite dust!", "iron_nugget": "an iron nugget and ferrite dust", "iron_nuggets": "%s iron nuggets and ferrite dust"}.items():
-        pack.name(f"quality_of_life.pan.found.{piece}.dust", f"Found {found}")
+    found = {key.split(".")[-1]: text for key, text in pack.java_names.items() if key.startswith("block.quality_of_life.pan.found.")}
+    for piece in PIECES:
+        pack.name(f"quality_of_life.pan.holds.{piece}", f"§r§f{piece.replace('_', ' ').title()} x%s")
+    for piece, text in found.items():
+        pack.name(f"quality_of_life.pan.found.{piece}", f"Found {text}")
+        # The dust only comes from where there is iron
+        if "iron" in piece:
+            pack.name(f"quality_of_life.pan.found.{piece}.dust", f"Found {text.rstrip('!')} and ferrite dust{'!' if text.endswith('!') else ''}")
     pack.name("quality_of_life.pan.take", "§r§7Put it down and use it to take this out")
