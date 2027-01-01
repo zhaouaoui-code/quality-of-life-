@@ -12,8 +12,8 @@ import { canBeHurt, isAhead, isOpen, isSpared } from "./reach.js";
 const REACH = 4, BIG = 7;
 /** How high above the feet of the player the blades are, and how high the eyes are above that. */
 const WAIST = 0.9, EYES = 1;
-/** How hard it pushes, and how high. That makes about 4 blocks on flat ground. */
-const PUSH = 2.05, LIFT = 0.35;
+/** How hard it pushes, and how high. That makes about 4 blocks on flat ground. Who is in the air already needs less to fly as far. */
+const PUSH = 2.05, LIFT = 0.35, IN_AIR = 0.55;
 /** The game doesn't know by itself that nothing moves these. */
 const HEAVY = new Set(["minecraft:ender_dragon", "minecraft:wither"]);
 /** What lies around in great numbers. */
@@ -42,8 +42,9 @@ function push(player, other) {
     if (!isAlive(other)) return;
     const turn = player.getRotation().y * Math.PI / 180, x = other.location.x - player.location.x, z = other.location.z - player.location.z, far = Math.hypot(x, z);
     const way = far > 0.01 ? { x: x / far, z: z / far } : { x: -Math.sin(turn), z: Math.cos(turn) };
+    const force = PUSH * (other.isOnGround || other.isInWater ? 1 : IN_AIR);
     try {
         other.clearVelocity();
-        other.applyKnockback({ x: way.x * PUSH, z: way.z * PUSH }, LIFT);
+        other.applyKnockback({ x: way.x * force, z: way.z * force }, LIFT);
     } catch { /* nothing moves it */ }
 }

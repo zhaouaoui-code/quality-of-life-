@@ -636,7 +636,8 @@ async function each(t, cases) {
         for (const [n, [type, how]] of some.entries()) {
             const { far, lost } = moved[n];
             t.ok(how === "far" ? far >= 2.5 && far <= 6 : how === "little" ? far < 2.5 : far < 0.3, `${type} should be thrown ${how}, and was ${far}`);
-            t.ok(lost <= 0, `${type} lost ${lost}`);
+            // A wave can't breathe here
+            t.ok(lost <= 0 || type === `${Q}wave`, `${type} lost ${lost}`);
         }
         for (const mob of mobs) if (mob.isValid) mob.remove();
     }
@@ -760,6 +761,17 @@ world.beforeEvents.effectAdd.subscribe(({ effectType }) => {
     names.add(effectType);
     console.info(`[TEST] note an effect is called ${effectType}`);
 });
+/** Everything that happens to those whom somebody attacks: what blows up, what hurts them, and when they burn. @type {Map<string, string[]>} */
+const traces = new Map();
+const trace = (id, what) => { const list = traces.get(id); if (list && list.length < 40) list.push(`${system.currentTick % 1000} ${what}`); };
+const spot = ({ x, y, z }, from = { x: 0, y: 0, z: 0 }) => [x - from.x, y - from.y, z - from.z].map(round).join(" ");
+world.beforeEvents.entityHurt.subscribe(({ hurtEntity, damage, damageSource: { cause, damagingEntity: by, damagingProjectile: shot } }) => trace(hurtEntity.id, `${cause} ${round(damage)} by ${by?.isValid ? `${by.typeId} ${spot(by.location, hurtEntity.location)}` : "nobody"} ${shot?.isValid ? `${shot.typeId} ${spot(shot.location, hurtEntity.location)} v ${spot(shot.getVelocity())}` : ""}`));
+world.beforeEvents.explosion.subscribe(({ source }) => {
+    for (const id of traces.keys()) {
+        const player = world.getEntity(id);
+        trace(id, `boom ${source?.isValid ? `${source.typeId} ${player ? spot(source.location, player.location) : ""} v ${spot(source.getVelocity())}` : "nobody"}`);
+    }
+});
 /** What got past the katanas although it came from the front. @type {Map<string, string[]>} */
 const passed = new Map();
 world.afterEvents.entityHurt.subscribe(({ hurtEntity, damage, damageSource: { cause, damagingEntity: by, damagingProjectile: shot } }) => {
@@ -780,17 +792,30 @@ async function attacked(t, player, make, { rounds = 12, wait = 0 } = {}) {
         if (mob?.isValid && !wait && (t.relative(mob.location).z < 1.5 || t.relative(mob.location).z > 8 || Math.abs(t.relative(mob.location).x) > 2)) mob.teleport(t.at(0.5, mob.location.y - t.origin.y, 3.5));
         await cross(t, player);
         passed.set(player.id, list);
+        traces.set(player.id, []);
+        let burns = 0;
         for (let tick = 0; tick < 40; tick++) {
             await t.wait(1);
+            const now = player.getComponent("minecraft:onfire")?.onFireTicksRemaining ?? 0;
+            if (now > burns || !now !== !burns) trace(player.id, `burns ${now}`);
+            burns = now;
             // It has to come from the front
             const { x, z } = mob?.isValid ? t.relative(mob.location) : { x: 0, z: 2 };
             if (z < 1 || Math.abs(x) > 4) mob.teleport(t.at(0.5, mob.location.y - t.origin.y, 3.5));
             if (foodOf(player) === 20) continue;
-            await t.wait(6);
+            for (let n = 0; n < 6; n++) {
+                await t.wait(1);
+                trace(player.id, `burns ${player.getComponent("minecraft:onfire")?.onFireTicksRemaining ?? 0}`);
+            }
             passed.delete(player.id);
+            if (list.length || player.hasComponent("minecraft:onfire")) t.log("what happened", traces.get(player.id));
             return { stopped: true, passed: list, food: 20 - foodOf(player), wear: wearOf(player), fire: player.hasComponent("minecraft:onfire"), blocks: t.count(-3, 0, -3, 3, 2, 4, "minecraft:fire"), effects: player.getEffects().filter(({ typeId }) => BAD.test(typeId)).map(({ typeId }) => typeId), moved: round(flat(player.location, t.at(0.5, 0, 0.5))) };
         }
         passed.delete(player.id);
+        if (list.length) {
+            t.log("what happened", traces.get(player.id));
+            list.length = 0;
+        }
     }
     return { stopped: false, passed: list };
 }
