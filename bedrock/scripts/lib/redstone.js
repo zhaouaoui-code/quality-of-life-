@@ -55,6 +55,9 @@ function gives(neighbor) {
     return chargers.some((charger) => hasPower(charger.other)) || (chargers.length > 0 && !others.some((beside) => hasPower(beside.other)));
 }
 
+/** Whether a neighbor can have been the one that gave power a moment ago. @param {Neighbor} neighbor */
+const mayGive = (neighbor) => neighbor.other.typeId === "minecraft:redstone_wire" || gives(neighbor);
+
 const JOINS_IN = 3, WATCH_FOR = 12;
 
 /** A name for the place of a block. @param {Block} block */
@@ -87,13 +90,10 @@ export class Watch {
         this.isLooking = true;
     }
 
-    /** Whether a block gets power from its neighbors, or undefined as long as nobody can tell. @param {Block[]} parts all blocks that belong to it, the one that is watched first @param {Neighbor[]} neighbors */
-    isPowered(parts, neighbors) {
+    /** Whether a block gets power from its neighbors, or undefined as long as nobody can tell. @param {Block[]} parts all blocks that belong to it, the one that is watched first @param {Neighbor[]} neighbors @param {Neighbor[]} [others] what it may also get power from, but doesn't care about */
+    isPowered(parts, neighbors, others = []) {
         const powered = neighbors.filter(({ other }) => hasPower(other));
-        if (!powered.length) {
-            const isFromElsewhere = () => around(parts[0]).some(({ other }) => hasPower(other));
-            return this.isTold && !isFromElsewhere() && neighbors.some((neighbor) => neighbor.other.typeId === "minecraft:redstone_wire" || gives(neighbor));
-        }
+        if (!powered.length) return this.isTold && neighbors.some(mayGive) && !others.some((other) => hasPower(other.other) || mayGive(other));
         if (powered.some(gives) || parts.some(hasPower)) return true;
         return (this.blocks.get(nameOf(parts[0]))?.joined ?? 0) <= system.currentTick ? false : undefined;
     }

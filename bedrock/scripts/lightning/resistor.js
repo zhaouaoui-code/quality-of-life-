@@ -1,7 +1,7 @@
 // A resistor stops lightning until a redstone signal opens it. The next signal closes it again, like a copper bulb changes its light.
 // Lightning runs straight through it, and redstone comes in at the other two sides. It turns by itself to fit what is beside it.
 import { playSound } from "../lib/places.js";
-import { hasPower, Watch } from "../lib/redstone.js";
+import { around, hasPower, Watch } from "../lib/redstone.js";
 import { sparks } from "./looks.js";
 import { noteChange } from "./net.js";
 import { AROUND, BATTERY, beside, COIL, isMetal, isRod, RESISTOR, stateOf, WIRE } from "./parts.js";
@@ -39,17 +39,14 @@ function findAxis(block, now) {
 }
 
 /** What is at the two sides for redstone. @param {Block} block @param {Axis} axis */
-const findGivers = (block, axis) => AROUND.filter((way) => way.axis !== axis).flatMap((way) => {
-    const other = beside(block, way);
-    return other ? [{ other, way: way.name }] : [];
-});
+const findGivers = (block, axis) => around(block).filter(({ way }) => AROUND.some(({ name, axis: other }) => name === way && other !== axis));
 /** Whether there is something with power at one of these sides. @param {Block} block @param {Axis} axis */
 const isBesidePower = (block, axis) => findGivers(block, axis).some(({ other }) => hasPower(other));
 /** Whether power comes in at one of these sides, or undefined as long as nobody can tell. @param {Block} block @param {Axis} axis */
 function hasSignal(block, axis) {
-    const givers = findGivers(block, axis);
+    const givers = findGivers(block, axis), others = around(block).filter(({ way }) => !givers.some((giver) => giver.way === way));
     // In this edition dust that runs past doesn't bend to a resistor and gives it no power, but it counts too
-    return givers.some(({ other }) => other.typeId === "minecraft:redstone_wire" && hasPower(other)) || watch.isPowered([block], givers);
+    return givers.some(({ other }) => other.typeId === "minecraft:redstone_wire" && hasPower(other)) || watch.isPowered([block], givers, others);
 }
 
 /** @param {Block} block */

@@ -442,28 +442,31 @@ test("resistors count every quick signal, like copper bulbs", async (t) => {
 }, { ticks: 3000, alone: true });
 
 test("resistors only hear redstone at their two sides", async (t) => {
-    // At the sides are a lever behind a stone and dust, both without power
-    t.set(0, 1, 0, RESISTOR, { [`${Q}axis`]: "x" });
-    for (const dx of [-1, 1]) t.set(dx, 1, 0, WIRE);
-    t.set(0, 1, 1, "minecraft:stone");
-    t.set(0, 1, 2, "minecraft:lever", { lever_direction: "south" });
-    t.set(0, 1, -1, "minecraft:redstone_wire");
-    await t.wait(20);
-    for (const [what, y] of [["below", 0], ["above", 2]]) {
-        const type = t.block(0, y, 0).typeId;
-        for (const length of [3, 4, 5, 20]) {
-            t.set(0, y, 0, "minecraft:redstone_block");
+    const lever = (place, way, on) => t.set(...place, "minecraft:lever", { lever_direction: way, open_bit: on });
+    // At the sides are a lever behind a stone and dust, both without power. Another lever is below the stone under it, and then on a stone above it.
+    t.fill(-1, 1, -1, 1, 1, 1, "minecraft:stone");
+    t.set(0, 2, 0, RESISTOR, { [`${Q}axis`]: "x" });
+    for (const dx of [-1, 1]) t.set(dx, 2, 0, WIRE);
+    t.set(0, 2, 1, "minecraft:stone");
+    t.set(0, 3, 0, "minecraft:stone");
+    t.set(0, 2, -1, "minecraft:redstone_wire");
+    const levers = { below: [[0, 0, 0], "down_north_south"], above: [[0, 4, 0], "up_north_south"], beside: [[0, 2, 2], "south"] };
+    lever(...levers.beside, false);
+    const turned = {};
+    for (const [where, place] of Object.entries(levers)) {
+        lever(...place, false);
+        await t.wait(20);
+        for (const length of [2, 3, 4, 5, 20]) {
+            const before = state(t.block(0, 2, 0), "open");
+            lever(...place, true);
             await t.wait(length);
-            t.set(0, y, 0, type);
+            lever(...place, false);
             await t.wait(16);
-            t.equal(state(t.block(0, 1, 0), "open"), false, `a signal of ${length} ticks ${what}`);
+            (turned[where] ??= []).push(state(t.block(0, 2, 0), "open") !== before);
         }
+        t.set(...place[0], "minecraft:air");
     }
-    t.set(0, 1, 2, "minecraft:lever", { lever_direction: "south", open_bit: true });
-    await t.wait(2);
-    t.set(0, 1, 2, "minecraft:lever", { lever_direction: "south" });
-    await t.wait(8);
-    t.equal(state(t.block(0, 1, 0), "open"), true, "a signal at its side");
+    t.equal(JSON.stringify(turned), JSON.stringify({ below: Array(5).fill(false), above: Array(5).fill(false), beside: Array(5).fill(true) }), "whether signals of 2, 3, 4, 5 and 20 ticks count");
 });
 
 test("resistors don't count a signal twice that only gets stronger and weaker", async (t) => {
