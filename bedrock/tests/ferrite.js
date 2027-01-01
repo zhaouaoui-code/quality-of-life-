@@ -44,8 +44,8 @@ test("the blocks are mined with a pickaxe and drop themselves", async (t) => {
         t.equal(hand.count, 0, `${type} by hand`);
         t.equal(wooden.count, type === IRON ? 0 : 1, `${type} with a wooden pickaxe`);
         t.equal(stone.count, 1, `${type} with a stone pickaxe`);
-        // By hand it goes faster than in the normal game, which add-ons can't change
-        for (const [i, { ticks }] of [wooden, stone].entries()) t.near(ticks, like[i + 1], 3, `how long ${type} takes`);
+        // With the wrong tool it goes faster than in the normal game, which add-ons can't change
+        for (const [i, { ticks, count }] of [wooden, stone].entries()) if (count) t.near(ticks, like[i + 1], 3, `how long ${type} takes`);
     }
 }, { ticks: 4000 });
 
@@ -120,13 +120,19 @@ test("the rest of the add-on takes ferrite for natural rock", async (t) => {
     await t.wait(2);
     t.equal(gremlin.getProperty(`${Q}deepslate`), true, "the look of a gremlin");
     gremlin.remove();
-    // A giant plant
+    // Saplingers don't grow on it, just as on stone, and a giant plant leaves it where it is
     const saplinger = t.spawn(/** @type {any} */ (`${Q}oak_saplinger`), 0, 0, 0);
     t.hold(player, "minecraft:carrot", 3);
     await t.wait(10);
     player.teleport(t.at(0, 0, 4), { facingLocation: saplinger.location });
     await t.wait(2);
-    t.log("takes it", player.interactWithEntity(saplinger));
+    player.interactWithEntity(saplinger);
+    await t.wait(60);
+    t.ok(saplinger.isValid, "a saplinger grows on ferrite");
+    t.fill(-2, -1, -2, 2, -1, 2, "minecraft:grass_block");
+    player.teleport(t.at(0, 0, 4), { facingLocation: saplinger.location });
+    await t.wait(2);
+    player.interactWithEntity(saplinger);
     await t.wait(2);
     player.teleport(t.at(0, 0, 12));
     await t.until(() => !saplinger.isValid, 200, "the saplinger eats");
@@ -174,7 +180,6 @@ test("burning powder lights thermite from every side, and it becomes lava after 
     for (const [x, y, z] of [[4, 1, 4], [-4, 0, 3]]) t.set(x, y, z, POWDER, { [`${Q}burning`]: 1 });
     await t.until(() => typeAt(t, 0, 0, 0) === BURNING, 60, "it burns");
     const start = system.currentTick;
-    t.equal(t.block(0, 1, 0).getLightLevel?.() ?? 14, 14, "its light");
     await t.until(() => LAVA.has(typeAt(t, 0, 0, 0)), 60, "it becomes lava");
     const ticks = system.currentTick - start;
     t.log("lava after", ticks);
@@ -281,6 +286,8 @@ test("nothing else lights it", async (t) => {
 
 test("whoever touches or stands on burning thermite is hurt", async (t) => {
     t.fill(-1, -1, -1, 1, -1, 1, "minecraft:stone");
+    // Mobs vanish where nobody is
+    t.player(8, 0, 0, { mode: GameMode.Creative });
     // Burns for the whole test, as the lava would hide it
     const burn = () => t.set(0, 0, 0, BURNING);
     burn();
@@ -293,14 +300,6 @@ test("whoever touches or stands on burning thermite is hurt", async (t) => {
         else fire++;
     });
     try {
-        await t.wait(12);
-        const { center, extent } = on.getAABB(), { x, y, z } = t.at(0, 0, 0);
-        t.log("cow at", center.x - x, center.y - y, center.z - z, extent, typeAt(t, 0, 0, 0), t.block(0, 0, 0).permutation.getAllStates());
-        for (const cause of ["magma", "fire", "lava", "contact", "none"]) {
-            t.log(cause, on.applyDamage(1, { cause: /** @type {any} */ (cause) }), t.health(on));
-            await t.wait(11);
-        }
-        burn();
         await t.until(() => hits >= 2, 40, "the cow is hurt twice");
         t.ok(on.getComponent("minecraft:onfire"), "the cow doesn't burn");
         t.equal(t.health(beside), full[1], "the pig that stands away");
@@ -394,6 +393,9 @@ test("powder, TNT and thermite side by side", async (t) => {
 test("in the Nether too", async (t) => {
     t.set(0, 0, 0, THERMITE);
     t.set(0, 1, 0, "minecraft:lava");
+    await t.until(() => typeAt(t, 0, 0, 0) === BURNING, 10, "it burns in the Nether");
+    await t.wait(2);
+    t.equal(t.block(1, 0, 0).getLightLevel(), 14, "its light");
     await t.until(() => LAVA.has(typeAt(t, 0, 0, 0)), 80, "lava in the Nether");
 }, { dimension: "nether" });
 
