@@ -1,7 +1,9 @@
 package qualityoflife.test;
 
+import java.lang.reflect.Method;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.IntStream;
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -79,55 +81,43 @@ public class BaristaPlacesTest {
 	/** The press stands on the floor behind a wall, and the door is at the other end. */
 	@GameTest(maxTicks = 1200)
 	public void comesInThroughTheDoor(GameTestHelper helper) {
-		ServerLevel level = helper.getLevel();
-
-		for (int i = 0; i < 6; i++) {
-			BlockPos corner = land(helper, 10 + i);
-			rooms(level, corner, true);
-			level.setBlockAndUpdate(corner.offset(5, 0, 1), Coffee.FRENCH_PRESS.defaultBlockState());
-			Villager villager = villager(level, Vec3.atLowerCornerOf(corner).add(i % 2 == 0 ? 3.5 : 3.69, 0.0, 1.5));
-			watch(helper, "door " + i, villager, corner);
-		}
-
-		helper.runAfterDelay(1150, helper::succeed);
+		List<Worker> workers = IntStream.range(0, 6).mapToObj(i -> {
+			BlockPos corner = land(helper, i);
+			rooms(helper.getLevel(), corner, true);
+			return startBehindWall(helper.getLevel(), corner, corner.offset(5, 0, 1), i);
+		}).toList();
+		helper.startSequence().thenWaitUntil(() -> workers.forEach(worker -> worker.assertWorks(helper))).thenExecute(() -> workers.forEach(worker -> leave(helper, worker.corner))).thenSucceed();
 	}
 
 	/** Only the French press may be further away than other workstations, because of counters. */
 	@GameTest(maxTicks = 1200)
 	public void noOtherJobThroughTheWall(GameTestHelper helper) {
-		ServerLevel level = helper.getLevel();
-
-		for (int i = 0; i < 6; i++) {
-			BlockPos corner = land(helper, 20 + i);
-			rooms(level, corner, false);
-			level.setBlockAndUpdate(corner.offset(5, 0, 1), Blocks.LECTERN.defaultBlockState());
-			level.setBlockAndUpdate(corner.offset(1, 0, SIZE - 2), Coffee.FRENCH_PRESS.defaultBlockState());
-			Villager villager = villager(level, Vec3.atLowerCornerOf(corner).add(i % 2 == 0 ? 3.5 : 3.69, 0.0, 1.5));
-			watch(helper, "lectern " + i, villager, corner);
-		}
-
-		helper.runAfterDelay(1150, helper::succeed);
+		List<Worker> workers = IntStream.range(0, 6).mapToObj(i -> {
+			BlockPos corner = land(helper, 10 + i);
+			rooms(helper.getLevel(), corner, false);
+			helper.getLevel().setBlockAndUpdate(corner.offset(5, 0, 1), Blocks.LECTERN.defaultBlockState());
+			return startBehindWall(helper.getLevel(), corner, corner.offset(1, 0, SIZE - 2), i);
+		}).toList();
+		helper.startSequence().thenWaitUntil(() -> workers.forEach(worker -> worker.assertWorks(helper))).thenExecute(() -> workers.forEach(worker -> leave(helper, worker.corner))).thenSucceed();
 	}
 
-	private static void watch(GameTestHelper helper, String name, Villager villager, BlockPos corner) {
-		String[] last = {""};
-		long start = helper.getTick();
-		helper.onEachTick(() -> {
-			String job = villager.getVillagerData().profession().getRegisteredName() + villager.getBrain().getMemory(MemoryModuleType.JOB_SITE).isPresent() + villager.getBrain().getMemory(MemoryModuleType.POTENTIAL_JOB_SITE).isPresent();
+	private record Worker(Villager villager, BlockPos press, BlockPos corner) {
+		private void assertWorks(GameTestHelper helper) {
+			helper.assertTrue(villager.getVillagerData().profession().is(Barista.PROFESSION) && worksAt(villager, press), describe(villager, corner));
+		}
+	}
 
-			if (!job.equals(last[0]) || (helper.getTick() - start) % 400 == 399) {
-				last[0] = job;
-				System.out.println("Barista: " + name + " after " + (helper.getTick() - start) + " ticks: " + describe(villager, corner));
-			}
-		});
-		helper.runAfterDelay(1100, () -> leave(helper, corner));
+	/** Every second one leans against the wall, from where it can almost touch what is behind it. */
+	private static Worker startBehindWall(ServerLevel level, BlockPos corner, BlockPos press, int number) {
+		level.setBlockAndUpdate(press, Coffee.FRENCH_PRESS.defaultBlockState());
+		return new Worker(villager(level, Vec3.atLowerCornerOf(corner).add(number % 2 == 0 ? 3.5 : 3.69, 0.0, 1.5)), press, corner);
 	}
 
 	/** Who has no bed stays at the workstation at night, and walks to no other place because that is a village. */
 	@GameTest(maxTicks = 4000)
 	public void staysAtItsPressAtNight(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
-		BlockPos[] places = {land(helper, 2).offset(8, 0, 8), land(helper, 3).offset(8, 0, 8)};
+		BlockPos[] places = {land(helper, 20).offset(8, 0, 8), land(helper, 21).offset(8, 0, 8)};
 		Villager barista = Barista.create(level, places[0], Direction.SOUTH);
 		Villager librarian = EntityTypes.VILLAGER.create(level, EntitySpawnReason.COMMAND);
 		librarian.snapTo(Vec3.atBottomCenterOf(places[1]));
@@ -154,6 +144,7 @@ public class BaristaPlacesTest {
 			helper.assertTrue(worksAt(librarian, places[1].south()), describe(librarian, places[1]));
 		}).thenExecute(() -> night.set(level.getGameTime())).thenExecuteAfter(2400, () -> {
 			System.out.println("Barista: at night it was up to " + furthest[0] + " blocks away from its press, and a librarian up to " + furthest[1] + " blocks from its lectern");
+			helper.assertTrue(furthest[0] < furthest[1] + 4.0, "The barista was " + furthest[0] + " blocks away from its press, and a librarian " + furthest[1]);
 			List.of(places).forEach(place -> leave(helper, place));
 		}).thenSucceed();
 	}
@@ -165,21 +156,20 @@ public class BaristaPlacesTest {
 		return player.hasEffect(MobEffects.RAID_OMEN);
 	}
 
+	/** By itself the game tries it only in one of ten nights, and not every place that it chooses is good. */
 	private static boolean startsSiege(ServerLevel level) {
 		try {
-			// By itself it tries that only in one of ten nights.
-			var method = VillageSiege.class.getDeclaredMethod("tryToSetupSiege", ServerLevel.class);
+			Method method = VillageSiege.class.getDeclaredMethod("tryToSetupSiege", ServerLevel.class);
 			method.setAccessible(true);
-			boolean[] starts = new boolean[1];
+			boolean starts = false;
 
-			for (int i = 0; i < 20; i++) {
-				starts[0] |= (boolean) method.invoke(new VillageSiege(), level);
+			for (int i = 0; i < 20 && !starts; i++) {
+				starts = (boolean) method.invoke(new VillageSiege(), level);
 			}
 
-			return starts[0];
+			return starts;
 		} catch (ReflectiveOperationException problem) {
-			System.out.println("Barista: " + problem + java.util.Arrays.toString(VillageSiege.class.getDeclaredMethods()) + problem.getCause());
-			return false;
+			throw new AssertionError(problem);
 		}
 	}
 
@@ -187,7 +177,7 @@ public class BaristaPlacesTest {
 	@GameTest(maxTicks = 2400, environment = QualityOfLifeTests.ALONE)
 	public void aCafeIsNoVillage(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
-		BlockPos corner = land(helper, 4);
+		BlockPos corner = land(helper, 22);
 		rooms(level, corner, false);
 		BlockPos press = corner.offset(1, 0, 1);
 		level.setBlockAndUpdate(press, Coffee.FRENCH_PRESS.defaultBlockState());
@@ -198,11 +188,13 @@ public class BaristaPlacesTest {
 		AtomicReference<Villager> librarian = new AtomicReference<>();
 		helper.startSequence().thenWaitUntil(() -> helper.assertTrue(worksAt(barista, press), describe(barista, corner))).thenExecuteAfter(20, () -> {
 			helper.assertTrue(level.isCloseToVillage(player.blockPosition(), 1), "Patrols should keep away from a press");
-			System.out.println("Barista: in a café a raid starts " + startsRaid(level, player) + ", a siege starts " + startsSiege(level));
+			helper.assertFalse(startsRaid(level, player), "A raid starts in a café");
+			helper.assertFalse(startsSiege(level), "Zombies besiege a café");
 			level.setBlockAndUpdate(lectern, Blocks.LECTERN.defaultBlockState());
 			librarian.set(villager(level, Vec3.atBottomCenterOf(corner.offset(6, 0, 2))));
 		}).thenWaitUntil(() -> helper.assertTrue(worksAt(librarian.get(), lectern), describe(librarian.get(), corner))).thenExecuteAfter(20, () -> {
-			System.out.println("Barista: with a librarian a raid starts " + startsRaid(level, player) + ", a siege starts " + startsSiege(level));
+			helper.assertTrue(startsRaid(level, player), "No raid starts where a librarian lives");
+			helper.assertTrue(startsSiege(level), "Zombies don't besiege a place where a librarian lives");
 			CoffeeTest.leave(player);
 			leave(helper, corner);
 		}).thenSucceed();
@@ -212,7 +204,7 @@ public class BaristaPlacesTest {
 	@GameTest(maxTicks = 8000)
 	public void thanksHeroes(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
-		BlockPos corner = land(helper, 5);
+		BlockPos corner = land(helper, 23);
 		rooms(level, corner, false);
 		level.setBlockAndUpdate(corner.offset(1, 0, 1), Coffee.FRENCH_PRESS.defaultBlockState());
 		Villager barista = Barista.create(level, corner.offset(2, 0, 2), Direction.SOUTH);
@@ -223,12 +215,13 @@ public class BaristaPlacesTest {
 		List<Item> gifts = List.of(Coffee.BEANS.get(Roast.BERRY), Coffee.BEANS.get(Roast.LIGHT));
 		// Not while they sleep.
 		helper.onEachTick(() -> barista.getBrain().setActiveActivityIfPossible(Activity.IDLE));
-		helper.runAfterDelay(7000, () -> {
+		helper.startSequence().thenWaitUntil(() -> {
 			List<ItemStack> thrown = level.getEntitiesOfClass(ItemEntity.class, new AABB(corner).inflate(12.0)).stream().map(ItemEntity::getItem).toList();
-			System.out.println("Barista: it throws " + thrown.size() + " of " + gifts.size() + " kinds: " + thrown.stream().map(stack -> BuiltInRegistries.ITEM.getKey(stack.getItem())).toList());
+			helper.assertTrue(!thrown.isEmpty(), "It thanks nobody");
+			helper.assertTrue(thrown.stream().allMatch(stack -> gifts.contains(stack.getItem())), "It throws " + thrown.stream().map(stack -> BuiltInRegistries.ITEM.getKey(stack.getItem())).toList());
+		}).thenExecute(() -> {
 			CoffeeTest.leave(player);
 			leave(helper, corner);
-			helper.succeed();
-		});
+		}).thenSucceed();
 	}
 }

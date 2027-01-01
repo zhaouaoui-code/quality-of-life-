@@ -1,5 +1,6 @@
 package qualityoflife.test;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -7,6 +8,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 import net.minecraft.core.BlockPos;
@@ -66,6 +68,12 @@ final class Structures {
 
 	/** Chunk by chunk, in any order, as the game does it. */
 	static void place(ServerLevel level, StructureStart start, int seed) {
+		place(level, start, seed, chunk -> {
+		});
+	}
+
+	/** @param decorate what else grows in each chunk, which the game does right before it builds there */
+	static void place(ServerLevel level, StructureStart start, int seed, Consumer<ChunkPos> decorate) {
 		BoundingBox box = start.getBoundingBox();
 		List<ChunkPos> chunks = new ArrayList<>();
 
@@ -77,8 +85,11 @@ final class Structures {
 		}
 
 		Collections.shuffle(chunks, new Random(seed));
-		chunks.forEach(chunk -> start.placeInChunk(level, level.structureManager(), level.getChunkSource().getGenerator(), level.getRandom(),
-				new BoundingBox(chunk.getMinBlockX(), level.getMinY(), chunk.getMinBlockZ(), chunk.getMaxBlockX(), level.getMaxY(), chunk.getMaxBlockZ()), chunk));
+		chunks.forEach(chunk -> {
+			decorate.accept(chunk);
+			start.placeInChunk(level, level.structureManager(), level.getChunkSource().getGenerator(), level.getRandom(),
+					new BoundingBox(chunk.getMinBlockX(), level.getMinY(), chunk.getMinBlockZ(), chunk.getMaxBlockX(), level.getMaxY(), chunk.getMaxBlockZ()), chunk);
+		});
 	}
 
 	/**
@@ -103,6 +114,13 @@ final class Structures {
 
 		for (int step = 1; step < LeavesBlock.DECAY_DISTANCE; step++) {
 			held.addAll(held.stream().flatMap(pos -> Direction.stream().map(pos::relative)).filter(leaves::contains).toList());
+		}
+
+		// The game itself lets crowns grow so far that their outermost leaves are not held. They vanish soon.
+		ArrayDeque<BlockPos> waiting = new ArrayDeque<>(held);
+
+		while (!waiting.isEmpty()) {
+			Direction.stream().map(waiting.poll()::relative).filter(pos -> leaves.contains(pos) && level.getBlockState(pos).getValueOrElse(LeavesBlock.DISTANCE, 0) == LeavesBlock.DECAY_DISTANCE && held.add(pos)).forEach(waiting::add);
 		}
 
 		BoundingBox area = BoundingBox.fromCorners(from, to);

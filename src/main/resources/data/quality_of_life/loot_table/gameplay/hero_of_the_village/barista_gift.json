@@ -1,0 +1,35 @@
+{
+ "type": "minecraft:gift",
+ "pools": [
+  {
+   "entries": [
+    {
+     "type": "minecraft:item",
+     "modifier": {
+      "type": "minecraft:set_count",
+      "count": {
+       "type": "minecraft:uniform",
+       "min": 1,
+       "max": 3
+      }
+     },
+     "name": "quality_of_life:coffee_berries"
+    },
+    {
+     "type": "minecraft:item",
+     "modifier": {
+      "type": "minecraft:set_count",
+      "count": {
+       "type": "minecraft:uniform",
+       "min": 1,
+       "max": 2
+      }
+     },
+     "name": "quality_of_life:light_roast_beans"
+    }
+   ],
+   "rolls": 1
+  }
+ ],
+ "random_sequence": "quality_of_life:gameplay/hero_of_the_village/barista_gift"
+}

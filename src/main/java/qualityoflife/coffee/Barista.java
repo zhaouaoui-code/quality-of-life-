@@ -1,11 +1,19 @@
 package qualityoflife.coffee;
 
+import java.util.Comparator;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.IntStream;
+
 import com.google.common.collect.ImmutableSet;
+import com.mojang.datafixers.util.Pair;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import net.fabricmc.fabric.api.object.builder.v1.world.poi.PoiHelper;
+import net.fabricmc.fabric.api.registry.VillagerInteractionRegistries;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -18,6 +26,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.tags.PoiTypeTags;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.village.poi.PoiManager;
 import net.minecraft.world.entity.ai.village.poi.PoiType;
@@ -28,6 +37,7 @@ import net.minecraft.world.entity.npc.villager.VillagerType;
 import net.minecraft.world.item.trading.TradeSet;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ServerLevelAccessor;
+import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
 
 import qualityoflife.QualityOfLife;
@@ -57,6 +67,7 @@ public final class Barista {
 		Registry.register(BuiltInRegistries.VILLAGER_PROFESSION, PROFESSION, new VillagerProfession(Component.translatable("entity.quality_of_life.villager.barista"),
 				poi -> poi.is(WORKSTATION), poi -> poi.is(WORKSTATION), ImmutableSet.of(), ImmutableSet.of(),
 				Registry.register(BuiltInRegistries.SOUND_EVENT, sound, SoundEvent.createVariableRangeEvent(sound)), trades));
+		VillagerInteractionRegistries.registerGiftLootTable(PROFESSION, ResourceKey.create(Registries.LOOT_TABLE, QualityOfLife.id("gameplay/hero_of_the_village/barista_gift")));
 	}
 
 	/** The barista of a café, who keeps the job for good and finds the French press by itself. It still has to be added to the world. */
@@ -75,12 +86,24 @@ public final class Barista {
 		return barista;
 	}
 
-	public static boolean reachesPress(ServerLevel level, Villager villager) {
-		return villager.getVillagerData().profession().is(PROFESSION) && villager.getBrain().getMemory(MemoryModuleType.JOB_SITE)
-				.filter(press -> press.dimension() == level.dimension() && press.pos().closerToCenterThan(villager.position(), REACH)).isPresent();
+	public static boolean isPress(PoiType type) {
+		return type == BuiltInRegistries.POINT_OF_INTEREST_TYPE.getValue(WORKSTATION);
 	}
 
-	/** Whether there is anything else around here that makes a village: beds, a bell, or other workstations that are in use. */
+	/** The way to the nearest French press whose counter is right beside that way. So there is never a wall in between. */
+	public static Optional<Path> findPressOnCounter(Mob villager, Set<Pair<Holder<PoiType>, BlockPos>> places) {
+		return places.stream().filter(place -> place.getFirst().is(WORKSTATION)).map(Pair::getSecond).sorted(Comparator.comparingDouble(press -> press.distSqr(villager.blockPosition())))
+				.flatMap(press -> Optional.ofNullable(villager.getNavigation().createPath(press.below(), 1)).filter(Path::canReach)
+						.map(path -> new Path(IntStream.range(0, path.getNodeCount()).mapToObj(path::getNode).toList(), press, true)).stream()).findFirst();
+	}
+
+	/** Over a counter, but not through a wall. */
+	public static boolean reachesPress(ServerLevel level, Villager villager) {
+		return villager.getVillagerData().profession().is(PROFESSION) && villager.getBrain().getMemory(MemoryModuleType.JOB_SITE)
+				.filter(press -> press.dimension() == level.dimension() && press.pos().getY() > villager.getBlockY() && press.pos().closerToCenterThan(villager.position(), REACH)).isPresent();
+	}
+
+	/** Whether there is anything else around here that makes a village worth a raid: beds, a bell, or other workstations that are in use. */
 	public static boolean isMoreThanCafe(ServerLevel level, BlockPos pos) {
 		SectionPos here = SectionPos.of(pos);
 		return ChunkPos.rangeClosed(here.chunk(), 1)

@@ -16,6 +16,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
@@ -64,28 +65,18 @@ public class CafeTreesTest {
 		return plants;
 	}
 
-	private static List<Tree> grow(ServerLevel level, BlockPos ground, boolean isSavanna, RandomSource random) {
-		List<Tree> trees = new ArrayList<>();
-
-		for (int i = 0; i < TREES; i++) {
-			ResourceKey<Feature> kind = isSavanna ? TreeFeatures.ACACIA : OTHERS.get(random.nextInt(OTHERS.size()));
-			BlockPos foot = ground.offset(random.nextInt(31) - 15, 1, random.nextInt(31) - 15);
-
-			if (!level.getBlockState(foot).isAir()) {
-				continue;
-			}
-
-			Map<BlockPos, BlockState> before = plants(level, foot, CROWN);
-			BlockPos.betweenClosed(foot.below(), foot.offset(1, -1, 1)).forEach(pos -> level.setBlockAndUpdate(pos, Blocks.GRASS_BLOCK.defaultBlockState()));
-
-			if (level.registryAccess().lookupOrThrow(Registries.FEATURE).getOrThrow(kind).value().place(level, level.getChunkSource().getGenerator(), random, foot)) {
-				Map<BlockPos, BlockState> blocks = plants(level, foot, CROWN);
-				blocks.keySet().removeIf(pos -> before.containsKey(pos) && before.get(pos).getBlock() == blocks.get(pos).getBlock());
-				trees.add(new Tree(kind, blocks));
-			}
+	private static void grow(ServerLevel level, ResourceKey<Feature> kind, BlockPos foot, RandomSource random, List<Tree> trees) {
+		if (!level.getBlockState(foot).isAir()) {
+			return;
 		}
 
-		return trees;
+		Map<BlockPos, BlockState> before = plants(level, foot, CROWN);
+
+		if (level.registryAccess().lookupOrThrow(Registries.FEATURE).getOrThrow(kind).value().place(level, level.getChunkSource().getGenerator(), random, foot)) {
+			Map<BlockPos, BlockState> blocks = plants(level, foot, CROWN);
+			blocks.keySet().removeIf(pos -> before.containsKey(pos) && before.get(pos).getBlock() == blocks.get(pos).getBlock());
+			trees.add(new Tree(kind, blocks));
+		}
 	}
 
 	/** Vines, cocoa and bee nests that nothing holds. */
@@ -97,7 +88,7 @@ public class CafeTreesTest {
 		}).map(plant -> plant.getValue() + " at " + plant.getKey().subtract(ground)).toList();
 	}
 
-	/** Far away from all other tests, each in the middle of its own chunk, as in real worlds. */
+	/** Far away from all other tests, each in the middle of its own chunk, and with trees that grow chunk by chunk as in real worlds. */
 	@GameTest(maxTicks = 200)
 	public void treesGoAsAWhole(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
@@ -107,35 +98,37 @@ public class CafeTreesTest {
 		Map<ResourceKey<Feature>, Integer> kinds = new HashMap<>();
 
 		for (int i = 0; i < 32; i++) {
+			RandomSource random = RandomSource.create(i * 7919L);
 			Rotation rotation = Rotation.values()[i % 4];
 			BlockPos ground = Structures.surface(level, 48008 + 80 * i, 48008);
-			List<Tree> trees = grow(level, ground, i % 2 == 0, RandomSource.create(i * 7919L));
-			BoundingBox box = new CafePiece(level.getStructureTemplateManager(), ground, rotation).getBoundingBox();
+			BlockPos.betweenClosed(ground.offset(-24, 0, -24), ground.offset(23, 0, 23)).forEach(pos -> level.setBlockAndUpdate(pos, Blocks.GRASS_BLOCK.defaultBlockState()));
+			List<ResourceKey<Feature>> mixture = i % 2 == 0 ? List.of(TreeFeatures.ACACIA) : OTHERS;
+			List<BlockPos> feet = Stream.generate(() -> ground.offset(random.nextInt(31) - 15, 1, random.nextInt(31) - 15)).limit(TREES).toList();
+			List<Tree> trees = new ArrayList<>();
+			CafePiece cafe = CafeTest.build(level, ground, rotation, i, chunk -> feet.stream().filter(foot -> ChunkPos.containing(foot).equals(chunk))
+					.forEach(foot -> grow(level, mixture.get(random.nextInt(mixture.size())), foot, random, trees)));
+			BoundingBox box = cafe.getBoundingBox();
 			BoundingBox inside = new BoundingBox(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY() + 4, box.maxZ());
 			String where = " around the café " + i + " at " + ground.toShortString() + " with " + rotation;
-			List<String> before = Structures.remains(level, ground.offset(-24, -2, -24), ground.offset(24, HEIGHT, 24), box);
-			List<String> looseBefore = loose(level, ground, 26);
-			CafePiece cafe = CafeTest.build(level, ground, rotation);
 			CafeTest.assertCafe(helper, level, cafe, ground.getY(), where);
-
-			List<String> remains = new ArrayList<>(Structures.remains(level, ground.offset(-24, -2, -24), ground.offset(24, HEIGHT, 24), box));
-			remains.addAll(loose(level, ground, 26));
-			remains.removeAll(before);
-			remains.removeAll(looseBefore);
+			List<String> remains = Stream.concat(Structures.remains(level, ground.offset(-24, -2, -24), ground.offset(24, HEIGHT, 24), box).stream(), loose(level, ground, 26).stream()).toList();
 			helper.assertTrue(remains.isEmpty(), "Parts of trees are left" + where + ": " + remains);
+			BlockPos.betweenClosed(inside.minX(), box.maxY() + 1, inside.minZ(), inside.maxX(), inside.maxY(), inside.maxZ())
+					.forEach(pos -> helper.assertTrue(level.getBlockState(pos).isAir(), level.getBlockState(pos) + " above" + where));
 
 			for (Tree tree : trees) {
-				long logs = tree.logs().count();
-				long left = tree.logs().filter(pos -> level.getBlockState(pos).is(BlockTags.LOGS)).count();
-				helper.assertTrue(left == 0 || left == logs, left + " of " + logs + " logs are left of the " + tree.kind.identifier().getPath() + where);
+				String name = tree.kind.identifier().getPath();
+				List<BlockPos> logs = tree.logs().toList();
+				List<BlockPos> gone = logs.stream().filter(pos -> !level.getBlockState(pos).is(BlockTags.LOGS)).toList();
+				helper.assertTrue(gone.isEmpty() || gone.size() == logs.size(), "Of the " + name + where + " with the logs " + logs + " only these are gone: " + gone);
+				boolean isGone = !gone.isEmpty();
+				// Trunks that touch are one tree.
 				boolean isCrowded = trees.stream().anyMatch(other -> other != tree && other.isAnywhere(inside) && other.touches(tree));
-				// Whose leaves are whose is not clear where crowns grow into each other.
-				helper.assertTrue(left == 0 || tree.blocks.keySet().stream().filter(inside::isInside).noneMatch(pos -> (level.getBlockState(pos).is(BlockTags.LOGS) || level.getBlockState(pos).is(BlockTags.LEAVES)) && !cafe.getBoundingBox().isInside(pos)), "A tree reaches in" + where);
-				helper.assertTrue(left == logs || tree.isAnywhere(inside) || isCrowded, "The " + tree.kind.identifier().getPath() + " was not in the way, but is gone" + where);
-				felled += left == 0 ? 1 : 0;
-				kept += left == 0 ? 0 : 1;
-				beside += left > 0 && isCrowded ? 1 : 0;
-				kinds.merge(tree.kind, left == 0 ? 1 : 0, Integer::sum);
+				helper.assertTrue(!isGone || tree.isAnywhere(inside) || isCrowded, "The " + name + " was not in the way, but is gone" + where);
+				felled += isGone ? 1 : 0;
+				kept += isGone ? 0 : 1;
+				beside += !isGone && isCrowded ? 1 : 0;
+				kinds.merge(tree.kind, isGone ? 1 : 0, Integer::sum);
 			}
 		}
 

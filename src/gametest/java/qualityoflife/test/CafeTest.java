@@ -213,8 +213,14 @@ public class CafeTest {
 	// The building
 
 	static CafePiece build(ServerLevel level, BlockPos middle, Rotation rotation) {
+		return build(level, middle, rotation, rotation.ordinal(), chunk -> {
+		});
+	}
+
+	/** @param decorate what grows in each chunk before something is built there */
+	static CafePiece build(ServerLevel level, BlockPos middle, Rotation rotation, int seed, Consumer<ChunkPos> decorate) {
 		CafePiece cafe = new CafePiece(level.getStructureTemplateManager(), middle, rotation);
-		Structures.place(level, new StructureStart(cafe(level).value(), ChunkPos.containing(middle), 0, new PiecesContainer(List.of(cafe))), rotation.ordinal());
+		Structures.place(level, new StructureStart(cafe(level).value(), ChunkPos.containing(middle), 0, new PiecesContainer(List.of(cafe))), seed, decorate);
 		// The game limits the one that it builds to the chunk that it built last.
 		return new CafePiece(level.getStructureTemplateManager(), middle, rotation);
 	}
