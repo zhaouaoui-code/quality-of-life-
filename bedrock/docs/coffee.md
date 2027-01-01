@@ -40,6 +40,7 @@ On a **touch screen** one tap on the water is a whole scoop. You can also hold y
 | within 32 blocks of a mesa | 1 or 2 **gold nuggets** in 1 of 4 |
 | within 32 blocks of a desert | a gold nugget in 1 of 8 |
 | within 64 blocks of a **cherry grove** | 1 or 2 **iron nuggets** in 1 of 4, and **ferrite dust** in 1 of 8 |
+| within 64 blocks of a **pale garden** | an iron nugget in 1 of 8, and ferrite dust in 1 of 16 |
 
 With a lot of luck, 1 in 300 scoops, there is a whole **ingot** in it instead of nuggets. If a river is near several of them, the nearest one counts. In all other rivers there is no gold and no iron, and the game tells you so.
 In deserts and mesas a river has gold along its whole width, also where its water belongs to the desert or mesa already. Wells, pools, poured water, lakes and the sea have nothing in them.
@@ -68,4 +69,4 @@ As long as you hold on while panning, the Pan stays in your hand, whatever you l
 - In your hand and your inventory the Pan shows what kinds of things are in it, whether there is an ingot, and whether it is little or much. When you put it down, you see up to 9 pieces.
   With gold and iron in it at once it shows no more than 3 pieces of each, and one ingot of each.
 - When the Pan begins to look different, it stops moving for a moment. Just keep holding.
-- A river only knows of a cherry grove on land that is loaded. That reaches 64 blocks at the shortest simulation distance.
+- A river only knows of a cherry grove or a pale garden on land that is loaded. That reaches 64 blocks at the shortest simulation distance.

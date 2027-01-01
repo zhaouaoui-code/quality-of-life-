@@ -7,17 +7,18 @@ import { DUST, GOLD, GOLD_INGOT, IRON, IRON_INGOT, PIECES } from "./metal.js";
 /** @typedef {import("@minecraft/server").Block} Block */
 /** @typedef {import("@minecraft/server").BiomeType} BiomeType */
 /** @typedef {import("./metal.js").Metal} Metal */
-/** @typedef {{biome: string, nugget: number, ingot: number, odds: number, most: number, dust: boolean, reach: number}} Deposit One in so many scoops has up to this many nuggets in it. reach: how far a river can be away from that biome. */
+/** @typedef {{biome: string, nugget: number, ingot: number, odds: number, most: number, dust: number, reach: number}} Deposit One in so many scoops has up to this many nuggets in it. dust: one in so many has some besides everything else, or 0 if there is none. reach: how far a river can be away from that biome. */
 
 /** If a river is equally far from two of them, the first one counts. @type {Deposit[]} */
 export const DEPOSITS = [
-    { biome: "mesa", nugget: GOLD, ingot: GOLD_INGOT, odds: 4, most: 2, dust: false, reach: 32 },
-    { biome: "desert", nugget: GOLD, ingot: GOLD_INGOT, odds: 8, most: 1, dust: false, reach: 32 },
+    { biome: "mesa", nugget: GOLD, ingot: GOLD_INGOT, odds: 4, most: 2, dust: 0, reach: 32 },
+    { biome: "desert", nugget: GOLD, ingot: GOLD_INGOT, odds: 8, most: 1, dust: 0, reach: 32 },
     // They lie high up in the mountains, so few rivers come nearer
-    { biome: "cherry_grove", nugget: IRON, ingot: IRON_INGOT, odds: 4, most: 2, dust: true, reach: 64 },
+    { biome: "cherry_grove", nugget: IRON, ingot: IRON_INGOT, odds: 4, most: 2, dust: 8, reach: 64 },
+    { biome: "pale_garden", nugget: IRON, ingot: IRON_INGOT, odds: 8, most: 1, dust: 16, reach: 64 },
 ];
-/** One in so many scoops has an ingot in it, or dust besides everything else. */
-const INGOT_ODDS = 300, DUST_ODDS = 8;
+/** One in so many scoops has an ingot in it. */
+const INGOT_ODDS = 300;
 /** Around a block of a river, these places are looked at. */
 const RINGS = Array.from({ length: 8 }, (_, i) => (i + 1) * 8).map((away) => ({
     away, places: Array.from({ length: 16 }, (_, i) => ({ x: Math.round(Math.cos((i * Math.PI) / 8) * away), z: Math.round(Math.sin((i * Math.PI) / 8) * away) })),
@@ -134,6 +135,6 @@ export function findIn({ nugget, ingot, odds, most, dust }) {
     const found = PIECES.map(() => 0);
     if (Math.random() * INGOT_ODDS < 1) found[ingot] = 1;
     else if (Math.random() * odds < 1) found[nugget] = 1 + Math.floor(Math.random() * most);
-    if (dust && Math.random() * DUST_ODDS < 1) found[DUST] = 1;
+    if (dust && Math.random() * dust < 1) found[DUST] = 1;
     return found;
 }

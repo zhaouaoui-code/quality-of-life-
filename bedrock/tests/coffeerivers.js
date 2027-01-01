@@ -21,7 +21,7 @@ function makeRiver(t, near = "mesa") {
     t.fill(-20, 0, -4, 20, SHORE - 1, 12, "minecraft:stone");
     fillRiver(t);
     if (near !== "lake") pretend(t, -40, -40, 80, "river");
-    if (near === "mesa" || near === "cherry_grove") pretend(t, -40, 14, 80, near);
+    if (["mesa", "cherry_grove", "pale_garden"].includes(near)) pretend(t, -40, 14, 80, near);
 }
 function fillRiver(t) {
     t.fill(-18, WATER - 2, 1, -2, WATER - 2, 10, "minecraft:sand");
@@ -175,7 +175,7 @@ test("where the pan is put down at a river", async (t) => {
     await stand(t, player, [-5.5, WATER - 1, 4.5], [-5.5, WATER - 1, 6.5]);
     await click(t, player, t.at(-6, WATER - 2, 6));
     t.log("in the waves", t.relative(player.getHeadLocation()));
-    t.equal(`${pansAround(t)} ${pansOf(t, player)}`, "0 5", "in the waves");
+    t.equal(`${pansAround(t)} ${pansOf(t, player)} ${(await said(t, player))?.what}`, "0 5 below", "in the waves");
     player.isSneaking = true;
     await t.wait(2);
     await click(t, player, t.at(-6, WATER - 2, 6));
@@ -412,6 +412,26 @@ test("who may pan", async (t) => {
         player.getComponent("minecraft:inventory").container.clearAll();
     }
 }, { ticks: 400 });
+
+test("rivers near pale gardens", async (t) => {
+    makeRiver(t, "pale_garden");
+    await t.wait(5);
+    const player = t.player(-6, SHORE, 0), nearest = async () => (await ask(t, { dimension: t.dimension.id, ...t.at(LEFT, WATER, 2) })).deposit;
+    await t.wait(10);
+    t.equal(await nearest(), "pale_garden", "with nothing else near");
+    await stand(t, player, ON_SHORE, AT_WATER);
+    const letGo = press(t, player);
+    await t.wait(FIND + 8);
+    await letGo();
+    t.equal(`${await scoopsAt(t, LEFT, 2)} ${pansAround(t)} ${pansOf(t, player)}`, `${WHOLE - 1} 0 5`, "panning there");
+    const { glints } = await ask(t, { player: player.name, glints: 50 });
+    t.ok(glints.length > 10 && glints.every(({ isIron }) => isIron), `${glints.length} glints, silver ones`);
+    // What is nearer counts, and the cherry grove if both are as near
+    pretend(t, -40, -40, 12, "cherry_grove");
+    t.equal(await nearest(), "pale_garden", "with a cherry grove further away");
+    pretend(t, 0, 14, 40, "cherry_grove");
+    t.equal(await nearest(), "cherry_grove", "with a cherry grove as near");
+}, { ticks: 300 });
 
 test("a stretch of a river gets empty", async (t) => {
     makeRiver(t);

@@ -735,7 +735,8 @@ test("putting a pan down in water", async (t) => {
 test("how often something is found", async (t) => {
     const times = 300000, near = (count, odds, what) => t.near(count / times, 1 / odds, 4 * Math.sqrt((1 / odds) * (1 - 1 / odds) / times), what);
     for (const { biome, nugget, ingot, odds, most, dust } of [
-        { biome: "desert", nugget: 2, ingot: 0, odds: 8, most: 1, dust: false }, { biome: "mesa", nugget: 2, ingot: 0, odds: 4, most: 2, dust: false }, { biome: "cherry_grove", nugget: 3, ingot: 1, odds: 4, most: 2, dust: true },
+        { biome: "desert", nugget: 2, ingot: 0, odds: 8, most: 1, dust: 0 }, { biome: "mesa", nugget: 2, ingot: 0, odds: 4, most: 2, dust: 0 },
+        { biome: "cherry_grove", nugget: 3, ingot: 1, odds: 4, most: 2, dust: 8 }, { biome: "pale_garden", nugget: 3, ingot: 1, odds: 8, most: 1, dust: 16 },
     ]) {
         const { counts } = await ask(t, { biome, times });
         t.log(biome, counts);
@@ -745,10 +746,10 @@ test("how often something is found", async (t) => {
         near(total((found) => found[nugget] > 0), odds / (1 - 1 / 300), `${biome}: scoops with nuggets`);
         for (let amount = 1; amount <= most; amount++) near(total((found) => found[nugget] === amount), (odds * most) / (1 - 1 / 300), `${biome}: ${amount} nuggets at once`);
         if (dust) {
-            near(total((found) => found[4] === 1), 8, "dust");
-            near(total((found) => found[4] === 1 && found[nugget] > 0), (8 * odds) / (1 - 1 / 300), "dust and nuggets");
+            near(total((found) => found[4] === 1), dust, `${biome}: dust`);
+            near(total((found) => found[4] === 1 && found[nugget] > 0), (dust * odds) / (1 - 1 / 300), `${biome}: dust and nuggets`);
         }
-        t.equal(total((found) => (found[ingot] && found[nugget]) || found[nugget] > most || found[ingot] > 1 || found[4] > Number(dust) || found[1 - ingot] || found[5 - nugget]), 0, `${biome}: what can't be`);
+        t.equal(total((found) => (found[ingot] && found[nugget]) || found[nugget] > most || found[ingot] > 1 || found[4] > Math.min(dust, 1) || found[1 - ingot] || found[5 - nugget]), 0, `${biome}: what can't be`);
     }
 });
 

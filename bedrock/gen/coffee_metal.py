@@ -88,5 +88,6 @@ def messages(pack):
         if "iron" in piece:
             pack.name(f"quality_of_life.pan.found.{piece}.dust", f"Found {text.rstrip('!')} and ferrite dust{'!' if text.endswith('!') else ''}")
     pack.name("quality_of_life.pan.none", pack.java_names["block.quality_of_life.pan.nothing"])
-    pack.name("quality_of_life.pan.empty", pack.java_names["block.quality_of_life.pan.empty"])
+    for what in ("empty", "below"):
+        pack.name(f"quality_of_life.pan.{what}", pack.java_names[f"block.quality_of_life.pan.{what}"])
     pack.name("quality_of_life.pan.take", "§r§7Put it down and use it to take this out")

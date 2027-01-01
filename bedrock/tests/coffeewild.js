@@ -39,7 +39,7 @@ const sum = (numbers) => numbers.reduce((all, n) => all + n, 0);
 /** The highest water in rivers. */
 const SURFACE = 62;
 /** How far a river can be from what it has its metal from. */
-const REACH = { mesa: 32, desert: 32, cherry_grove: 64 };
+const REACH = { mesa: 32, desert: 32, cherry_grove: 64, pale_garden: 64 };
 const KINDS = Object.keys(REACH);
 /** Between the places that are looked at. */
 const STEP = 4;
@@ -178,7 +178,7 @@ async function atRiver(t, overworld, { feet, water }, name) {
 const pansBy = (overworld, { x, y, z }) => [...overworld.getBlocks(new BlockVolume({ x: x - 6, y: y - 8, z: z - 6 }, { x: x + 6, y: y + 4, z: z + 6 }), { includeTypes: [PAN, METAL_PAN] }, true).getBlockLocationIterator()].length;
 const leftAt = async (t, overworld, water) => (await ask(t, { dimension: overworld.id, ...water })).scoops;
 
-for (const [wanted, kinds, enough] of [["desert", [2, 0], 1], ["mesa", [2, 0], 3], ["cherry_grove", [3, 1, 4], 3]]) {
+for (const [wanted, kinds, enough] of [["desert", [2, 0], 1], ["mesa", [2, 0], 3], ["cherry_grove", [3, 1, 4], 3], ["pale_garden", [3, 1, 4], 2]]) {
     test(`panning in a river at a ${wanted}`, async (t) => {
         await river(t, wanted, async ({ overworld, middle, biomes, wet, dry }) => {
             await compareMap(t, overworld, middle, wanted, biomes);
@@ -203,7 +203,7 @@ for (const [wanted, kinds, enough] of [["desert", [2, 0], 1], ["mesa", [2, 0], 3
                 t.equal(`${pansOf(player)} ${lost(overworld, spot.feet)} ${pansBy(overworld, spot.feet)}`, "5  0", "pans, and what lies around");
                 t.equal(overworld.getBlock(spot.water).typeId, "minecraft:water", "the water");
                 const { glints } = await ask(t, { player: player.name, glints: 300 });
-                t.ok(glints.length > 30 && glints.every(({ isIron }) => isIron === (wanted === "cherry_grove")), `${glints.length} glints ${where}: ${JSON.stringify(glints.slice(0, 2))}`);
+                t.ok(glints.length > 30 && glints.every(({ isIron }) => isIron === kinds.includes(3)), `${glints.length} glints ${where}: ${JSON.stringify(glints.slice(0, 2))}`);
                 world.setAbsoluteTime(clock);
                 player.disconnect();
             }

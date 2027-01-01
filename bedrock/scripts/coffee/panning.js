@@ -8,7 +8,7 @@ import { isAlive } from "../lib/who.js";
 import { depositNear, findIn } from "./deposits.js";
 import { DUST, GOLD, MOST, PIECES, isNothing, isPan, metalIn, panWith, stackOf } from "./metal.js";
 import { putDownFilled } from "./metalpan.js";
-import { NEXT, REACH, isSurface, waterBefore, waterInView, waterNear } from "./rivers.js";
+import { NEXT, REACH, isBetweenWaves, isSurface, waterBefore, waterInView, waterNear } from "./rivers.js";
 import { PAN } from "./roasts.js";
 import { FIND, SCOOP, endScoop, panPlace, shine, showScoop, startScoop } from "./scoop.js";
 import { scoopsLeft, takeScoop } from "./stretches.js";
@@ -186,6 +186,7 @@ export function pan() {
             }
             one.water = look(one);
             one.wasAtRiver ||= one.water !== undefined;
+            if (!one.water && isBetweenWaves(player)) tell(one, "below");
             if (!one.water || (one.ticks === 0 && !begin(one, one.water))) {
                 rest(one);
                 continue;
@@ -207,7 +208,7 @@ function begin(one, water) {
     one.isMoving = true;
     return true;
 }
-/** @param {Panner} one @param {"none" | "empty"} what */
+/** @param {Panner} one @param {"none" | "empty" | "below"} what */
 function tell(one, what) {
     if (system.currentTick - one.told < TELLS) return;
     one.told = system.currentTick;

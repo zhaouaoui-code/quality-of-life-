@@ -4,7 +4,7 @@ Swords out of **purest iron**, and the only ones that are worth holding in both 
 
 ## Purest iron
 
-You pan **ferrite dust** out of rivers near cherry groves, see [Coffee](coffee.md). Smelt it in a furnace or a blast furnace.
+You pan **ferrite dust** out of rivers near cherry groves and pale gardens, see [Coffee](coffee.md). Smelt it in a furnace or a blast furnace.
 
 - 1 ferrite dust makes 1 **purest iron nugget**.
 - 9 nuggets make 1 **purest iron ingot**, and an ingot makes 9 nuggets again.
