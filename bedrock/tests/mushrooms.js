@@ -460,9 +460,13 @@ test("dispensers shoot balls and put caps on heads", async (t) => {
     t.set(10, 0, 0, "minecraft:dispenser", { facing_direction: 3 });
     t.block(10, 0, 0).getComponent("minecraft:inventory").container.setItem(0, new ItemStack("quality_of_life:brown_mushroom_cap"));
     await t.wait(15);
+    player.teleport(t.at(10.5, 0, 1.5));
+    await t.wait(3);
+    const where = short(t.relative(player.location));
     t.set(11, 0, 0, "minecraft:redstone_block");
     await t.wait(20);
-    t.log("caps on the ground", t.dropped("quality_of_life:brown_mushroom_cap"), "player", short(t.relative(player.location)));
+    t.log("player", where, short(t.relative(player.location)), "caps on the ground", t.dropped("quality_of_life:brown_mushroom_cap"), "carried", t.carried(player, "quality_of_life:brown_mushroom_cap"),
+        "in the dispenser", t.block(10, 0, 0).getComponent("minecraft:inventory").container.getItem(0)?.typeId);
     t.equal(player.getComponent("minecraft:equippable").getEquipment(EquipmentSlot.Head)?.typeId, "quality_of_life:brown_mushroom_cap", "on the head of somebody in front of a dispenser");
 });
 
