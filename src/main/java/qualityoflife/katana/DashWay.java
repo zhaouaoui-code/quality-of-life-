@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Set;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -12,6 +13,7 @@ import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -36,6 +38,7 @@ public final class DashWay {
 	private static final double LEAST = 0.5;
 	/** How high they climb. Down they follow the same steps, and the next one can begin before they are all the way down. */
 	private static final float STEP = 1.0F;
+	private static final float STEP_IN_THE_AIR = 0.6F;
 	private static final double STEP_DOWN = 1.6;
 	private static final double CLOSE = 0.01;
 	/** Nobody is further than this from where the dash brought them, in blocks, unless something else took them away. */
@@ -136,8 +139,8 @@ public final class DashWay {
 			return false;
 		}
 
-		// Who jumped gets no higher than from the ground, or the jump and the step together would carry them over a fence.
-		this.step = this.follows ? STEP : (float) Math.max(0.0, STEP + CLOSE - heightOf(player, STEP + CLOSE));
+		// The jump and the step together would carry them over it.
+		this.step = this.follows ? STEP : isAtFence(player, piece) ? 0.0F : STEP_IN_THE_AIR;
 		// Or they would climb nothing.
 		player.setOnGround(true);
 		player.move(MoverType.SELF, piece);
@@ -147,7 +150,7 @@ public final class DashWay {
 		double length = piece.length();
 
 		if (this.follows) {
-			double down = heightOf(player, STEP_DOWN + CLOSE);
+			double down = -Entity.collideBoundingBox(player, new Vec3(0.0, -STEP_DOWN - CLOSE, 0.0), player.getBoundingBox(), player.level(), List.of()).y;
 
 			// No steeper than stairs, or they would fall into every little hole.
 			if (down <= STEP_DOWN) {
@@ -158,8 +161,12 @@ public final class DashWay {
 		return moved.horizontalDistance() >= LEAST * length && !Dash.isHeld(player);
 	}
 
-	/** How far they are above the ground, but not more than this. */
-	private static double heightOf(Player player, double most) {
-		return -Entity.collideBoundingBox(player, new Vec3(0.0, -most, 0.0), player.getBoundingBox(), player.level(), List.of()).y;
+	/** Whether the next piece leads to a fence, a wall or a gate, all of which are higher than their block. */
+	private static boolean isAtFence(Player player, Vec3 piece) {
+		AABB box = player.getBoundingBox().expandTowards(piece.x, -STEP_IN_THE_AIR, piece.z);
+		return BlockPos.betweenClosedStream(box).anyMatch(pos -> {
+			VoxelShape shape = player.level().getBlockState(pos).getCollisionShape(player.level(), pos);
+			return shape.max(Direction.Axis.Y) > 1.0 && shape.bounds().move(pos).intersects(box);
+		});
 	}
 }

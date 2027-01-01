@@ -931,7 +931,7 @@ public class PurestIronAppleTest {
 		}).thenSucceed();
 	}
 
-	/** A dash does as much as always, whatever they ate. */
+	/** Strength makes a dash stronger by as much as a hit. */
 	@GameTest(structure = DashTest.LONG_ROOM)
 	public void dashing(GameTestHelper helper) {
 		DashTest.floor(helper);
@@ -954,7 +954,7 @@ public class PurestIronAppleTest {
 		}
 
 		measured("the cut of a dash without an apple, with a regular and with an enchanted one: " + all);
-		helper.assertTrue(all.stream().allMatch(lost -> lost == Dash.DAMAGE), "It does " + all);
+		helper.assertTrue(all.equals(List.of(Dash.DAMAGE, Dash.DAMAGE + 3.0F, Dash.DAMAGE + 6.0F)), "It does " + all);
 		helper.succeed();
 	}
 }

@@ -2,6 +2,7 @@ package qualityoflife.test;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -32,6 +33,7 @@ import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -41,6 +43,7 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.animal.wolf.Wolf;
@@ -370,7 +373,7 @@ public class DashTest {
 		helper.succeed();
 	}
 
-	/** A jump doesn't help them over a fence. They climb what they could climb from the ground, and not more. */
+	/** A jump doesn't help them over a fence. They climb a little less than from the ground, also where there is nothing below them. */
 	@GameTest(structure = LONG_ROOM)
 	public void outOfAJump(GameTestHelper helper) {
 		BlockState stone = Blocks.STONE.defaultBlockState();
@@ -383,6 +386,14 @@ public class DashTest {
 				new Obstacle("a cobblestone wall", stopped + 0.25, 0.0, all -> box(all, 6, 1, 0, 6, 1, 10, wall)),
 				new Obstacle("two blocks", stopped, 0.0, all -> box(all, 6, 1, 0, 6, 2, 10, stone)),
 				new Obstacle("one block", DashWay.LENGTH, 1.0, all -> box(all, 6, 1, 0, 29, 1, 10, stone)),
+				new Obstacle("one block behind a gap", DashWay.LENGTH, 1.0, all -> {
+					box(all, 0, 0, 0, 5, 0, 10, Blocks.AIR.defaultBlockState());
+					box(all, 6, 1, 0, 29, 1, 10, stone);
+				}),
+				new Obstacle("a fence behind a gap", stopped + 0.375, 0.0, all -> {
+					box(all, 0, 0, 0, 5, 0, 10, Blocks.AIR.defaultBlockState());
+					box(all, 6, 1, 0, 6, 1, 10, fence());
+				}),
 				new Obstacle("stairs up", DashWay.LENGTH, 4.0, all -> {
 					for (int i = 0; i < 4; i++) {
 						box(all, 5 + i, 1 + i, 0, 29, 1 + i, 10, stone);
@@ -406,7 +417,7 @@ public class DashTest {
 				player.setOnGround(false);
 				Vec3 way = client.dashNow(helper);
 				// Nobody climbs anything if they are above it already.
-				double end = obstacle.height == 0.0 ? height : Math.max(height > 1.0 && obstacle.name.equals("one block") ? height : 0.0, obstacle.height);
+				double end = obstacle.height == 0.0 ? height : Math.max(height > 1.0 && obstacle.name.startsWith("one block") ? height : 0.0, obstacle.height);
 				ends.merge(obstacle.name, "%.2f far and %.2f high".formatted(way.horizontalDistance(), height + way.y), (first, second) -> first.equals(second) ? first : first + ", " + second);
 
 				if (way.horizontalDistance() < obstacle.least || way.horizontalDistance() > obstacle.most || Math.abs(height + way.y - end) > 0.02 || !isFree(player)) {
@@ -796,6 +807,69 @@ public class DashTest {
 		spider.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(0.0);
 		new Client(player).dashNow(helper);
 		helper.assertTrue(spider.hasEffect(MobEffects.SLOWNESS) && !spider.isOnFire() && spider.getDeltaMovement().horizontalDistance() < 0.05, "The wrong katana counts");
+		leave(player);
+		helper.succeed();
+	}
+
+	/** They change a dash as they change a hit with the katana, whatever the player holds in the middle of it. */
+	@GameTest(structure = LONG_ROOM)
+	public void strengthAndWeakness(GameTestHelper helper) {
+		floor(helper);
+		Fighter player = dasher(helper);
+		Map<String, Float> lost = new LinkedHashMap<>();
+
+		for (Holder<MobEffect> effect : List.of(MobEffects.STRENGTH, MobEffects.WEAKNESS)) {
+			for (int level = 1; level <= 2; level++) {
+				player.addEffect(new MobEffectInstance(effect, 1000, level - 1));
+				String name = effect == MobEffects.STRENGTH ? "Strength " + level : "Weakness " + level;
+				lost.put(name, lostTo(helper, player, EntityTypes.HUSK, Enchantments.UNBREAKING, 1));
+				lost.put(name + " and Sharpness V", lostTo(helper, player, EntityTypes.HUSK, Enchantments.SHARPNESS, 5));
+				player.setItemInHand(InteractionHand.MAIN_HAND, dashKatana());
+				player.getAttribute(Attributes.ATTACK_DAMAGE).addOrUpdateTransientModifier(new AttributeModifier(Item.BASE_ATTACK_DAMAGE_ID, 5.0, AttributeModifier.Operation.ADD_VALUE));
+				rest(helper, player);
+				Mob husk = husk(helper, 5.0, Z);
+				Client client = new Client(player);
+				client.press();
+				client.tick();
+				player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.NETHERITE_AXE));
+				// As the game does it at the end of a tick.
+				player.getAttribute(Attributes.ATTACK_DAMAGE).addOrUpdateTransientModifier(new AttributeModifier(Item.BASE_ATTACK_DAMAGE_ID, 9.0, AttributeModifier.Operation.ADD_VALUE));
+
+				while (client.way != null) {
+					client.tick();
+				}
+
+				lost.put(name + " and an axe in the middle of it", lost(husk));
+				helper.assertTrue(bleeds(husk) == lost(husk) > 0.0F, "With " + name + " they bleed: " + bleeds(husk));
+				husk.discard();
+			}
+
+			player.removeEffect(effect);
+		}
+
+		measured("a dash takes " + lost);
+		helper.assertTrue(List.copyOf(lost.values()).equals(List.of(9.0F, 12.0F, 9.0F, 12.0F, 15.0F, 12.0F, 2.0F, 5.0F, 2.0F, 0.0F, 3.0F, 0.0F)), "It takes " + lost);
+		leave(player);
+		helper.succeed();
+	}
+
+	/** Whom a totem saves from the cut doesn't burn. */
+	@GameTest(structure = LONG_ROOM)
+	public void totems(GameTestHelper helper) {
+		floor(helper);
+		Fighter player = fighter(helper, X, Z, enchanted(helper, dashKatana(), Enchantments.FIRE_ASPECT, 2), dashKatana());
+		Mob saved = husk(helper, 4.5, Z);
+		Mob unused = husk(helper, 6.0, Z);
+		saved.setHealth(3.0F);
+
+		for (Mob husk : List.of(saved, unused)) {
+			husk.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.TOTEM_OF_UNDYING));
+			husk.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.TOTEM_OF_UNDYING));
+		}
+
+		new Client(player).dashNow(helper);
+		helper.assertTrue(saved.isAlive() && saved.getMainHandItem().isEmpty() != saved.getOffhandItem().isEmpty() && !saved.isOnFire(), "The totem doesn't save them from the fire");
+		helper.assertTrue(lost(unused) == Dash.DAMAGE && !unused.getMainHandItem().isEmpty() && unused.isOnFire(), "Somebody with a totem doesn't burn");
 		leave(player);
 		helper.succeed();
 	}

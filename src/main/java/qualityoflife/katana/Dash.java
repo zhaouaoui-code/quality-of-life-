@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 import com.mojang.serialization.Codec;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
@@ -17,6 +18,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.particle.v1.FabricParticleTypes;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -28,6 +30,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.Entity;
@@ -35,8 +38,11 @@ import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
@@ -472,12 +478,28 @@ public final class Dash {
 				.sorted(Comparator.comparingDouble(Passed::distance)).toList();
 	}
 
+	/** What a cut does without enchantments. Whatever makes their hits stronger or weaker counts, but not what they hold by now. */
+	private static float damageOf(ServerPlayer player) {
+		AttributeInstance damage = new AttributeInstance(Attributes.ATTACK_DAMAGE, changed -> {
+		});
+		damage.replaceFrom(player.getAttribute(Attributes.ATTACK_DAMAGE));
+		damage.removeModifier(Item.BASE_ATTACK_DAMAGE_ID);
+		damage.setBaseValue(DAMAGE);
+		return (float) damage.getValue();
+	}
+
+	private static long countTotems(LivingEntity entity) {
+		return Stream.of(InteractionHand.values()).filter(hand -> entity.getItemInHand(hand).has(DataComponents.DEATH_PROTECTION)).count();
+	}
+
 	/** Like a hit with the katana in the main hand, with everything that this one is enchanted with. Returns whether it hurt them. */
 	private static boolean cut(ServerPlayer player, Run run, Entity target, Vec3 way) {
 		LivingEntity body = (LivingEntity) Foes.bodyOf(target);
 		LastHitAccessor hits = (LastHitAccessor) body;
 		DamageSource source = player.damageSources().source(DAMAGE_TYPE, player);
-		float damage = EnchantmentHelper.modifyDamage(player.level(), run.main, target, source, DAMAGE);
+		float plain = damageOf(player);
+		float damage = EnchantmentHelper.modifyDamage(player.level(), run.main, target, source, plain);
+		long totems = countTotems(body);
 		int cooldown = body.damageCooldownTime;
 		float lastHurt = hits.qualityOfLife$getLastHurt();
 		boolean isHurt;
@@ -485,7 +507,7 @@ public final class Dash {
 		try {
 			// As if nothing had hit them a moment ago, and for whatever hits them next it was never there.
 			body.damageCooldownTime = 0;
-			isHurt = withBetterLooting(player, () -> target.hurtServer(player.level(), source, damage));
+			isHurt = damage > 0.0F && withBetterLooting(player, () -> target.hurtServer(player.level(), source, damage));
 		} finally {
 			body.damageCooldownTime = cooldown;
 			hits.qualityOfLife$setLastHurt(lastHurt);
@@ -495,11 +517,15 @@ public final class Dash {
 			return false;
 		}
 
-		if (damage > DAMAGE) {
+		if (damage > plain) {
 			player.magicCrit(target);
 		}
 
-		EnchantmentHelper.doPostAttackEffectsWithItemSource(player.level(), body, source, run.main);
+		// A totem also saves them from the fire.
+		if (countTotems(body) == totems) {
+			EnchantmentHelper.doPostAttackEffectsWithItemSource(player.level(), body, source, run.main);
+		}
+
 		pushAside(player, run, body, way, PUSH * EnchantmentHelper.modifyKnockback(player.level(), run.main, target, source, 0.0F));
 		player.setLastHurtMob(body);
 		showCut(player, target);
