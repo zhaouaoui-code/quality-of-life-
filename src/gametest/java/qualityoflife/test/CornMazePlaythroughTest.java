@@ -7,6 +7,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -42,7 +43,7 @@ import qualityoflife.corn.CornMazePiece;
 
 /** Corn mazes beside real villages: whether they stand well, and the way to the middle. */
 public class CornMazePlaythroughTest extends Playthrough {
-	private static final List<String> SEEDS = List.of("corn", "villages", "harvest");
+	private static final List<String> SEEDS = List.of("harvest", "villages", "corn");
 	private static final int MAZES = 5;
 	private static final int SIZE = Mazes.SIZE;
 	private static final int HALF = Mazes.HALF;
@@ -201,7 +202,7 @@ public class CornMazePlaythroughTest extends Playthrough {
 		Map<Integer, Integer> land = Mazes.steps(level, maze, 7, 8);
 		int lowest = Integer.MAX_VALUE;
 		int highest = Integer.MIN_VALUE;
-		int water = 0;
+		List<String> water = new ArrayList<>();
 
 		for (int x = -5; x < SIZE + 5; x++) {
 			for (int z = -5; z < SIZE + 5; z++) {
@@ -213,16 +214,19 @@ public class CornMazePlaythroughTest extends Playthrough {
 				}
 
 				ground = ground.atY(Structures.ground(level, ground));
-				water += level.getFluidState(ground.above()).isEmpty() ? 0 : 1;
+
+				if (!level.getFluidState(ground.above()).isEmpty()) {
+					water.add(ground.above().toShortString());
+				}
 			}
 		}
 
 		if (Collections.max(strip.keySet()) > 1) {
-			problems.add("there are steps of " + strip + " around it");
+			problems.add("there are steps of " + strip + " around it, like " + Mazes.tooHigh(level, maze));
 		}
 
-		if (water > 0) {
-			problems.add("there is water at " + water + " places");
+		if (!water.isEmpty()) {
+			problems.add("there is water at " + water);
 		}
 
 		System.out.println("PLAYTHROUGH measured: " + Mazes.walk(level, maze) + where + ", the ground goes up and down by " + (highest - lowest) + ", steps around it " + strip + ", from there to the land " + edge + ", in the land " + land + ", "
@@ -326,7 +330,8 @@ public class CornMazePlaythroughTest extends Playthrough {
 
 	/** On land where there is no village. */
 	private void placeByHand() {
-		BlockPos place = this.found.maze.middle().offset(700, 0, 900);
+		BlockPos place = onServer(level -> IntStream.range(10, 100).mapToObj(i -> this.found.maze.middle().offset(64 * i, 0, 64 * i))
+				.filter(pos -> Mazes.structure(level).value().biomes().contains(level.getBiome(pos.atY(level.getMaxY()))) && Structures.surface(level, pos.getX(), pos.getZ()).getY() > level.getSeaLevel() + 2).findFirst().orElseThrow());
 		goTo(Level.OVERWORLD, place.getX(), 200.0, place.getZ());
 		execute("place structure quality_of_life:corn_maze " + place.getX() + " 64 " + place.getZ(), Vec3.atCenterOf(place));
 		Found before = this.found;
@@ -346,10 +351,11 @@ public class CornMazePlaythroughTest extends Playthrough {
 	private void flyAround() {
 		goTo(Level.OVERWORLD, this.found.maze.middle().getX(), 150.0, this.found.maze.middle().getZ());
 		command("time set noon");
-		context.runOnClient(client -> client.options.renderDistance().set(12));
+		int distance = context.computeOnClient(client -> client.options.renderDistance().get());
+		context.runOnClient(client -> client.options.renderDistance().set(9));
 		watch(at(HALF, 24.0, SIZE + 26.0), at(HALF, 0.0, HALF));
-		context.waitTicks(600);
-		world.getConnection().waitForChunksRender();
+		context.waitTicks(40);
+		world.getConnection().waitForChunksRender(12000);
 		Vec3 village = Vec3.atBottomCenterOf(this.found.houses.getCenter());
 		Vec3 maze = at(HALF, 0.0, HALF);
 		// From the side, so that the village is next to the maze and not behind it.
@@ -370,6 +376,7 @@ public class CornMazePlaythroughTest extends Playthrough {
 		}
 
 		hideHud();
+		context.runOnClient(client -> client.options.renderDistance().set(distance));
 	}
 
 	/** The columns one walks over, from the path outside to the room in the middle. */

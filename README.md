@@ -490,7 +490,7 @@ have a full bucket from an older version, right-click the ground to put the vill
 
 - **Corn mazes** stand beside villages in plains and taigas that you newly explore. About two of three of these villages have one, close to the houses and with its entrance towards them.
   - Each maze is 25 by 25 blocks with walls 3 blocks high, and no two are the same. Hay bales with jack o'lanterns on them mark the entrance. In the middle a scarecrow stands beside a barrel with corn, popcorn, butter, seeds and now and then emeralds.
-  - Some corn stalks have ears, about 50 in a maze. Break them to get 1 corn each. The ears don't grow back, but you can plant kernels.
+  - Some corn stalks have ears, about 40 in a maze. Break them to get 1 corn each. The ears don't grow back, but you can plant kernels.
   - With cheats on, `/teleport corn_maze` or `/tp corn_maze` brings you to the entrance of the nearest one. `/locate structure quality_of_life:corn_maze` works too.
 - **Corn:** food, or put it into the crafting grid to get 12 **Corn Kernels**. Plant those on farmland. They grow like wheat, in 6 steps, and need a free block above them, because corn gets two blocks high. A ripe plant gives 1 corn and now and then a second one,
   or more with Fortune. If you break it too early, you only get the kernel back.

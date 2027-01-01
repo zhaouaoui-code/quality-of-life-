@@ -241,13 +241,13 @@ public class CornMazePiece extends StructurePiece {
 		return things.getOrDefault(new BlockPos(x, above, z), Blocks.AIR.defaultBlockState());
 	}
 
-	/** Leaves the land as it is where it is not too steep. */
+	/** Leaves the land as it is where it is dry and not too steep. */
 	private void buildStrip(WorldGenLevel level, int x, int z, BlockPos ground) {
 		int before = findGround(level, ground);
 		boolean isPath = isPath(x, z);
 		boolean isCovered = thing(x, 1, z).is(Blocks.HAY_BLOCK);
 
-		if (isPath || isCovered || before != ground.getY()) {
+		if (isPath || isCovered || before != ground.getY() || !level.getFluidState(ground).isEmpty()) {
 			set(level, ground, (isPath ? Blocks.COARSE_DIRT : isCovered ? Blocks.DIRT : Blocks.GRASS_BLOCK).defaultBlockState());
 			BuildingPiece.fillBelow(level, ground, Blocks.DIRT);
 
@@ -281,7 +281,7 @@ public class CornMazePiece extends StructurePiece {
 		return Math.clamp(findGround(level, at(x, z)), inner - 1, inner + 1);
 	}
 
-	/** How high the land is there, without what grows on it. */
+	/** How high the land or the water is there, without what grows on it. */
 	private static int findGround(WorldGenLevel level, BlockPos column) {
 		BlockPos.MutableBlockPos pos = column.atY(level.getHeight(Heightmap.Types.WORLD_SURFACE, column.getX(), column.getZ()) - 1).mutable();
 
@@ -294,7 +294,7 @@ public class CornMazePiece extends StructurePiece {
 
 	private static boolean isGround(WorldGenLevel level, BlockPos pos) {
 		BlockState state = level.getBlockState(pos);
-		return state.isCollisionShapeFullBlock(level, pos) && !state.is(BlockTags.LOGS) && !state.is(BlockTags.LEAVES) && !state.is(Corn.STALKS) && !state.is(Blocks.HAY_BLOCK) && !state.is(Blocks.JACK_O_LANTERN)
+		return (!state.getFluidState().isEmpty() || state.isCollisionShapeFullBlock(level, pos)) && !state.is(BlockTags.LOGS) && !state.is(BlockTags.LEAVES) && !state.is(Corn.STALKS) && !state.is(Blocks.HAY_BLOCK) && !state.is(Blocks.JACK_O_LANTERN)
 				&& !state.is(Blocks.PUMPKIN) && !state.is(Blocks.MELON) && !state.is(Blocks.BEE_NEST) && !(state.getBlock() instanceof HugeMushroomBlock);
 	}
 

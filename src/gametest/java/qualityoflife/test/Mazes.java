@@ -188,6 +188,27 @@ final class Mazes {
 		return steps;
 	}
 
+	/** What is there where somebody cannot walk in the land right beside it. */
+	static List<String> tooHigh(ServerLevel level, CornMazePiece maze) {
+		List<String> places = new ArrayList<>();
+
+		for (int x = -5; x < SIZE + 5; x++) {
+			for (int z = -5; z < SIZE + 5; z++) {
+				BlockPos outer = maze.at(x, z).atY(ground(level, maze, x, z));
+				int distance = Math.max(Math.max(-x, x - SIZE + 1), Math.max(-z, z - SIZE + 1));
+				int innerX = Math.clamp(x, 1 - distance, SIZE - 2 + distance);
+				int innerZ = Math.clamp(z, 1 - distance, SIZE - 2 + distance);
+				BlockPos inner = maze.at(innerX, innerZ).atY(ground(level, maze, innerX, innerZ));
+
+				if (!isInside(x, z) && Math.abs(outer.getY() - inner.getY()) > 1) {
+					places.add(level.getBlockState(outer) + at(x, z) + " at " + outer.toShortString() + " beside " + level.getBlockState(inner) + " at " + inner.toShortString());
+				}
+			}
+		}
+
+		return places;
+	}
+
 	private static int ground(ServerLevel level, CornMazePiece maze, int x, int z) {
 		if (isInside(x, z)) {
 			return maze.at(x, z).getY();

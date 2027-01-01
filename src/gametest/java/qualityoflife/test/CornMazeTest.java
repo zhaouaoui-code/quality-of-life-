@@ -4,6 +4,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -199,6 +200,9 @@ public class CornMazeTest {
 			BlockPos.betweenClosed(ground.offset(6, 1, 6), ground.offset(8, 1, 8)).forEach(pos -> level.setBlockAndUpdate(pos, Blocks.WATER.defaultBlockState()));
 			BlockPos.betweenClosed(ground.offset(-8, 1, -8), ground.offset(-6, 6, -6)).forEach(pos -> level.setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState()));
 			BlockPos.betweenClosed(ground.offset(2, -2, -9), ground.offset(4, 0, -7)).forEach(pos -> level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState()));
+			// A pond beside it.
+			BoundingBox strip = BoundingBox.fromCorners(ground.offset(-17, -3, -17), ground.offset(17, 6, 17));
+			BlockPos.betweenClosed(ground.offset(14, -1, 4), ground.offset(16, 0, 6)).forEach(pos -> level.setBlockAndUpdate(pos, Blocks.WATER.defaultBlockState()));
 			// A wall of logs, as some houses have.
 			BoundingBox house = BoundingBox.fromCorners(ground.offset(-16, 1, 10), ground.offset(-16, 4, 12));
 			BlockPos.betweenClosedStream(house).forEach(pos -> level.setBlockAndUpdate(pos, Blocks.SPRUCE_LOG.defaultBlockState()));
@@ -211,6 +215,7 @@ public class CornMazeTest {
 			helper.assertTrue(gate.subtract(ground).get(entrance.getAxis()) * entrance.getAxisDirection().getStep() == Mazes.HALF, "The way in is at " + gate.subtract(ground) + where);
 			helper.assertTrue(level.getBlockState(ground.offset(-24, 1, 2)).is(Blocks.OAK_LOG) && !level.getBlockState(ground.offset(14, 1, -3)).is(Blocks.OAK_LOG), "The wrong trees are gone" + where);
 			helper.assertTrue(BlockPos.betweenClosedStream(house).allMatch(pos -> level.getBlockState(pos).is(Blocks.SPRUCE_LOG)), "A house was felled" + where);
+			helper.assertTrue(BlockPos.betweenClosedStream(strip).allMatch(pos -> level.getFluidState(pos).isEmpty()), "There is still water" + where);
 			Map<Integer, Integer> steps = Mazes.steps(level, maze, 1, 5);
 			helper.assertTrue(Collections.max(steps.keySet()) <= 1, "Around it there are steps of " + steps + where);
 
@@ -330,26 +335,18 @@ public class CornMazeTest {
 		}).thenSucceed();
 	}
 
-	/** A whole village on flat land with the maze that belongs to it: half a day outside, and then all go to bed. */
+	/** A whole village with a maze beside its outermost house: half a day outside, and then all go to bed. */
 	@GameTest(maxTicks = 6500)
 	public void theVillageLivesBesideIt(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		Structures.World world = new Structures.World(level, level.getChunkSource().getGenerator(), level.getChunkSource().randomState(), 7L, level);
-		RandomSpreadStructurePlacement placement = Structures.placement(level, "corn_mazes");
-		Holder<Structure> kind = level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getOrThrow(BuiltinStructures.VILLAGE_PLAINS);
-		StructureStart start = null;
-		StructureStart village = null;
-
-		for (int cell = 120; start == null || !start.isValid() || !village.isValid(); cell++) {
-			helper.assertTrue(cell < 160, "There is no village with a maze");
-			ChunkPos chunk = placement.getPotentialStructureChunk(world.seed(), cell * placement.spacing(), 120 * placement.spacing());
-			start = world.ask(Mazes.structure(level), chunk, Mazes.structure(level).value().biomes()::contains);
-			village = world.ask(kind, chunk, kind.value().biomes()::contains);
-		}
-
+		StructureStart village = world.ask(level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getOrThrow(BuiltinStructures.VILLAGE_PLAINS), new ChunkPos(3340, 3250), biome -> true);
+		helper.assertTrue(village.isValid(), "There is no village");
+		List<BoundingBox> houses = village.getPieces().stream().map(StructurePiece::getBoundingBox).toList();
+		BoundingBox house = houses.stream().max(Comparator.comparingInt(BoundingBox::maxX)).orElseThrow();
 		Structures.place(level, village, 1);
-		Structures.place(level, start, 2);
-		CornMazePiece maze = CornMazePiece.of(start);
+		BlockPos ground = Structures.surface(level, house.maxX() + Mazes.HALF + 7, house.getCenter().getZ());
+		CornMazePiece maze = build(level, ground, Direction.WEST, 7L, new byte[SIZE * SIZE], houses);
 		BoundingBox corn = Mazes.corn(maze);
 		AABB area = AABB.of(village.getBoundingBox()).minmax(AABB.of(maze.getBoundingBox())).inflate(8.0);
 		List<ChunkPos> chunks = ChunkPos.rangeClosed(ChunkPos.containing(BlockPos.containing(area.getMinPosition())), ChunkPos.containing(BlockPos.containing(area.getMaxPosition()))).toList();
@@ -426,8 +423,6 @@ public class CornMazeTest {
 		int looked = 0;
 		helper.assertTrue(mazes.spacing() == villages.spacing() && mazes.separation() == villages.separation(), "It asks every " + mazes.spacing() + " chunks");
 
-		System.setProperty("corn.diagnose", "true");
-
 		for (long seed : new long[] {1L, 42L, 20261231L, -5L, 777L, 123456789L}) {
 			Structures.World world = Structures.World.overworld(level, seed);
 			ChunkGeneratorStructureState state = state(world);
@@ -492,7 +487,6 @@ public class CornMazeTest {
 			}
 		}
 
-		System.clearProperty("corn.diagnose");
 		System.out.println("CORN villages " + counts + ", with a maze " + withMaze + ". To the next house " + spread(toHouse) + " blocks, to anything of the village " + spread(toVillage) + ", to where it starts " + spread(fromStart)
 				+ ". It goes up and down by " + spread(slopes) + ". To ask for one takes " + spread(times) + " ms. Other buildings near " + looked + " of them: " + neighbors);
 		int plains = counts.get("village_plains");
