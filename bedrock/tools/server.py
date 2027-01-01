@@ -17,6 +17,8 @@ from pathlib import Path
 
 BUILD = Path(__file__).resolve().parents[1] / "build"
 LIMIT = 1500
+# Where these are in a world with the seed below, as x and z
+LAND = {"savanna": (-472, -2840), "jungle": (1896, -1368)}
 # What the server says about itself, not about the add-on
 IGNORED = re.compile(r"Running AutoCompaction|NO LOG FILE|telemetry|Ipv6|IPv6|port|Session ID|Commit ID|Branch:|Build ID|Configuration:|player_idle|serveridentity|DTLS|NetherNet", re.I)
 BAD = re.compile(r"\b(ERROR|WARN)\b|\[error\]|\[warning\]|Unhandled|Plugin \[", re.I)
@@ -149,18 +151,15 @@ class Server:
 
 
 def count_bushes(server, biome):
-    """How many coffee bushes grow around the nearest place with this biome, or None if that can't be found out."""
-    place = server.ask(f"locate biome {biome}", r"is at block (-?\d+), [^,]*, (-?\d+)", 120)
-    if not place:
-        return None
-    x, z = (int(part) // 16 * 16 for part in place.groups())
+    """How many coffee bushes grow in the middle of a biome."""
+    x, z = LAND[biome]
     server.say(f"tickingarea add {x - 48} 0 {z - 48} {x + 63} 0 {z + 63} {biome} true")
     time.sleep(30)
     count = 0
     for cx in range(x - 48, x + 64, 16):
         for cz in range(z - 48, z + 64, 16):
             # As many blocks as the game allows at once
-            answer = server.ask(f"fill {cx} 60 {cz} {cx + 15} 187 {cz + 15} air replace quality_of_life:coffee_bush", r"(\d+) blocks filled|No blocks|0 blocks|outside")
+            answer = server.ask(f"fill {cx} 60 {cz} {cx + 15} 187 {cz + 15} air replace quality_of_life:coffee_bush", r"(\d+) blocks filled|No blocks filled|Cannot place|rror")
             count += int(answer.group(1) or 0) if answer else 0
     server.say(f"tickingarea remove {biome}")
     return count
@@ -195,11 +194,11 @@ def main():
                 wrong.append("The tests did not finish after the restart")
     else:
         # The world of the tests has experiments, so only this one tells what grows without them
-        for biome in ("savanna", "jungle"):
+        for biome in LAND:
             count = count_bushes(server, biome)
-            print(f"{count} coffee bushes in the nearest {biome}")
+            print(f"{count} coffee bushes in a {biome}")
             if not count:
-                wrong.append(f"{count} coffee bushes in the nearest {biome}")
+                wrong.append(f"no coffee bushes in a {biome}")
     server.stop()
     for line in server.lines:
         if "[TEST]" in line:
