@@ -91,11 +91,11 @@ async function cross(t, player, options) {
     t.ok((await look(t, player)).guards, "the katanas aren't crossed");
 }
 const isOn = async (t, player) => (await look(t, player)).guards;
-/** Nobody rides a foal, and one in five is one. */
-const GROWN = { horse: "minecraft:spawn_adult", llama: "minecraft:spawn_adult", skeleton_horse: "minecraft:spring_trap" };
+/** Nobody rides a foal, and one in five is one. After its event a zombified piglin is what one in 130 is: no monster for the game. */
+const EVENTS = { zombie_pigman: "minecraft:on_calm", horse: "minecraft:spawn_adult", llama: "minecraft:spawn_adult", skeleton_horse: "minecraft:spring_trap" };
 /** Somebody who stands there and does nothing by themselves. */
 function still(t, type, x, z) {
-    const mob = t.spawn(type.includes(":") ? type : M + type, x, 0, z, GROWN[type] && { spawnEvent: GROWN[type] });
+    const mob = t.spawn(type.includes(":") ? type : M + type, x, 0, z, EVENTS[type] && { spawnEvent: EVENTS[type] });
     mob.addEffect("slowness", 20000, { amplifier: 250, showParticles: false });
     mob.addEffect("weakness", 20000, { amplifier: 250, showParticles: false });
     return mob;

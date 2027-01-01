@@ -5,8 +5,8 @@ import { isAlive, isMonster, isPlayer, isThing, mayHurt } from "../lib/who.js";
 /** @typedef {import("@minecraft/server").Entity} Entity */
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
 
-/** Monsters that Bedrock itself doesn't count as monsters. */
-const MORE_MONSTERS = new Set(["minecraft:hoglin", "minecraft:ender_dragon"]);
+/** Monsters that Bedrock itself doesn't count as monsters. About one in 130 zombified piglins belongs to no family at all. */
+const MORE_MONSTERS = new Set(["minecraft:hoglin", "minecraft:ender_dragon", "minecraft:zombie_pigman"]);
 /** @param {Entity} entity */
 export const isEnemy = (entity) => isMonster(entity) || MORE_MONSTERS.has(entity.typeId);
 
