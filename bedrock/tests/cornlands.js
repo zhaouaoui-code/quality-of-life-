@@ -154,15 +154,21 @@ test("villagers don't stay in a corn maze for good", async (t) => {
     const named = overworld().spawnEntity("minecraft:villager_v2", { x: maze.middle.x + 1.5, y: maze.middle.y + 1, z: maze.middle.z + 1.5 });
     named.nameTag = "Bob";
     named.addEffect("slowness", 20000, { amplifier: 9 });
+    // Where a player has built something, in a corner of the maze, somebody is at home
+    const place = { x: maze.middle.x - 11, z: maze.middle.z - 11 }, top = (x) => overworld().getTopmostBlock({ x, z: place.z }).above();
+    const table = top(place.x + 1), atHome = overworld().spawnEntity("minecraft:villager_v2", top(place.x).bottomCenter());
+    table.setType("minecraft:crafting_table");
+    atHome.addEffect("slowness", 20000, { amplifier: 255 });
     const counts = [];
     for (let n = 0; n < 32 && (n < 2 || counts.at(-1) > 0); n++) {
         counts.push(all.filter((one) => one.isValid && isInside(one)).length);
         await t.wait(100);
     }
-    t.log("how many of 4 were in the maze every 5 seconds", counts, "and the one with a name", isInside(named));
+    t.log("how many of 4 were in the maze every 5 seconds", counts, "the one with a name", isInside(named), "the one beside a table", isInside(atHome));
     t.equal(counts.at(-1), 0, "how many are still in the maze");
     t.ok(all.slice(0, 3).every((one) => one.isValid), "somebody is gone");
     t.ok(isInside(named), "the one with a name was brought out");
+    t.ok(isInside(atHome), "the one beside a table was brought out");
 }, { ticks: 4500, alone: true });
 
 test("no maze grows in land that is older than the add-on, or where somebody has built everywhere", async (t) => {

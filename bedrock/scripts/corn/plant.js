@@ -113,6 +113,27 @@ export function trample() {
     }
 }
 
+/** How often it is looked where the bees are, in ticks. */
+export const LOOK_AT_BEES = 20;
+/** As in the game: the chance in every tick that a bee with nectar helps the plant below it, how often it can do that, and how high above it may be. */
+const HELP = 0.03, CHARGES = 10, HIGH = 2;
+/** How often bees have helped that still have nectar. @type {Map<string, number>} */
+const helped = new Map();
+
+/** Bees with nectar help corn to grow, as they do with wheat. */
+export function pollinate() {
+    const before = new Map(helped);
+    helped.clear();
+    for (const bee of world.getDimension("overworld").getEntities({ type: "minecraft:bee" })) {
+        if (!bee.getProperty("minecraft:has_nectar")) continue;
+        const count = before.get(bee.id) ?? 0, { dimension, location } = bee;
+        helped.set(bee.id, count);
+        if (count >= CHARGES || Math.random() < (1 - HELP) ** LOOK_AT_BEES) continue;
+        const below = Array.from({ length: HIGH + 2 }, (_, down) => blockAt(dimension, { ...location, y: location.y - down })).find((block) => isHalf(block, false));
+        if (below && grow(below, 1)) helped.set(bee.id, count + 1);
+    }
+}
+
 /** Whoever picks the plant in creative mode gets kernels. @param {import("@minecraft/server").PlayerInventoryItemChangeAfterEvent} event */
 export function swapPicked({ player, slot }) {
     const inSlot = player.getComponent("minecraft:inventory")?.container?.getSlot(slot), stack = inSlot?.getItem();

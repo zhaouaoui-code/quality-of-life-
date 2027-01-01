@@ -452,6 +452,21 @@ test("how much corn a plant gives", async (t) => {
     t.ok(got["fortune 3"] > got["silk_touch 1"], "Fortune gives more");
 }, { ticks: 2500 });
 
+test("bees with nectar help corn to grow", async (t) => {
+    for (const x of [0, 6]) {
+        field(t, x, 0);
+        t.set(x, 0, 0, CROP);
+        t.fill(x - 1, 0, -1, x + 1, 4, 1, "minecraft:glass");
+        t.fill(x, 0, 0, x, 3, 0, "minecraft:air");
+        t.set(x, 0, 0, CROP);
+        const bee = t.spawn("minecraft:bee", x, 2, 0);
+        if (!x) bee.triggerEvent("collected_nectar");
+    }
+    await t.until(() => plant(t, 0, 0) === "5 5+", 1600, "a ripe plant");
+    t.log("with nectar", plant(t, 0, 0), "without", plant(t, 6, 0));
+    t.ok(Number(plant(t, 6, 0)[0]) < 3, "the plant below a bee without nectar");
+}, { ticks: 1800 });
+
 test("what else breaks corn", async (t) => {
     // Everything happens to wheat as well, 20 blocks away
     const AWAY = 20, found = {}, wheat = {};

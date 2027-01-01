@@ -108,8 +108,6 @@ class Server:
             # A test that wants to read the answer of a command in the log writes this line
             if "[CONSOLE] " in line:
                 self.say(line.split("[CONSOLE] ", 1)[1].strip())
-            if "[RUN] " in line:
-                subprocess.Popen(line.split("[RUN] ", 1)[1].strip(), shell=True, cwd=BUILD.parent)
             with self.seen:
                 self.lines.append(line.rstrip())
                 self.seen.notify_all()

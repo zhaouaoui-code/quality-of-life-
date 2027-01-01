@@ -3,7 +3,7 @@ import { system, world } from "@minecraft/server";
 import { isNextUse } from "../coffeewood/held.js";
 import { comeToCrafter, leaveCrafter, takeBundle, warn } from "../corn/bags.js";
 import { begin } from "../corn/growing.js";
-import { CROP, canUseBoneMeal, crop, giveBoneMeal, harvest, swapPicked, trample } from "../corn/plant.js";
+import { CROP, LOOK_AT_BEES, canUseBoneMeal, crop, giveBoneMeal, harvest, pollinate, swapPicked, trample } from "../corn/plant.js";
 import { STALKS, stalks, takeAbove } from "../corn/stalks.js";
 import { mayBuild } from "../lib/items.js";
 import { every } from "../lib/ticks.js";
@@ -30,4 +30,5 @@ world.afterEvents.playerInventoryItemChange.subscribe(({ player }) => warn(playe
 world.afterEvents.playerCursorItemRelease.subscribe(({ player }) => warn(player));
 world.afterEvents.playerLeave.subscribe(({ playerId }) => leaveCrafter(playerId));
 every(10, trample);
+every(LOOK_AT_BEES, pollinate);
 begin();
