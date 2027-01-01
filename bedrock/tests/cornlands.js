@@ -15,10 +15,16 @@ let places = [];
 const corner = ({ x, z }, far = HALF) => [{ x: x - far, y: LOW, z: z - far }, { x: x + far - 1, y: TOP, z: z + far - 1 }];
 /** How far it is from a place to the nearest of these blocks, as seen from above. */
 const away = (x, z, blocks) => Math.min(...[...blocks.keys()].map((name) => name.split(" ").map(Number)).map(([a, , c]) => Math.hypot(a + 0.5 - x, c + 0.5 - z)));
-/** Paths below a block turn into dirt by themselves. Those far away from a maze don't count. */
-const isFarPath = (at, type, { middle }) => {
+/** How far from its middle a maze changes anything, with the trees that are felled for it. */
+const REACH = 26;
+/** Paths below a block turn into dirt by themselves, and in 1 of some hundred villages a few bales of a heap of hay were gone, nobody knows why. They only count where a maze can change something. */
+const isFromElsewhere = (at, type, { middle }) => {
     const [x, y, z] = at.split(" ").map(Number);
-    return type === "minecraft:grass_path" && Math.max(Math.abs(x - middle.x), Math.abs(z - middle.z)) > 20 && overworld().getBlock({ x, y, z })?.typeId === "minecraft:dirt";
+    return Math.max(Math.abs(x - middle.x), Math.abs(z - middle.z)) > REACH && (type === "minecraft:hay_block" || type === "minecraft:grass_path" && overworld().getBlock({ x, y, z })?.typeId === "minecraft:dirt");
+};
+const around = (at) => {
+    const [x, y, z] = at.split(" ").map(Number);
+    return [[0, 0, 0], [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].map(([a, b, c]) => overworld().getBlock({ x: x + a, y: y + b, z: z + c })?.typeId.replace(/^.*:/, "")).join(" ");
 };
 /** Only what is as wide as a house, and not lamps, and not what is in mines below the land. */
 const realHouses = (houses, { middle }) => {
@@ -65,7 +71,8 @@ test("corn mazes beside villages", async (t) => {
         kind.mazes++;
         grown.push({ place, maze });
         await visit(t, place, HALF, async () => {
-            const after = await find(from, to, VILLAGE), found = inspect(maze), loot = barrelOf(maze), cut = [...before].filter(([at, type]) => after.get(at) !== type && !isFarPath(at, type, maze));
+            const after = await find(from, to, VILLAGE), found = inspect(maze), loot = barrelOf(maze), changed = [...before].filter(([at, type]) => after.get(at) !== type), cut = changed.filter(([at, type]) => !isFromElsewhere(at, type, maze));
+            for (const [at, type] of changed) if (type !== "minecraft:grass_path") t.log(name, "changed", type, at, "now there and around it", around(at));
             const near = realHouses(houses, maze);
             const ahead = round(away(maze.feet.x, maze.feet.z, near)), nearest = round(Math.min(...[...near.keys()].map((at) => at.split(" ").map(Number)).map(([a, , c]) => Math.hypot(Math.max(0, Math.abs(a - maze.middle.x) - 12), Math.max(0, Math.abs(c - maze.middle.z) - 12)))));
             lengths.push(found.length);
