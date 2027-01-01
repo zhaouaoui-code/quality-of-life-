@@ -184,10 +184,9 @@ public class BaristaPlacesTest {
 				}
 			}
 		});
-		helper.startSequence().thenExecuteAfter(550, () -> {
-			workers.forEach(worker -> System.out.println("PLAYTHROUGH measured: at a counter " + worker.villager.position().distanceTo(Vec3.atCenterOf(worker.press)) + " from the press. "
-					+ describe(worker.villager, worker.corner)));
-			System.out.println("PLAYTHROUGH measured: " + distances.size() + " of " + workers.size() + " got the job, at " + distances.values().stream().sorted().toList());
+		helper.startSequence().thenWaitUntil(() -> workers.forEach(worker -> worker.assertWorks(helper))).thenExecute(() -> {
+			System.out.println("Barista: they got the job after " + helper.getTick() + " ticks, and were as far away from the press as " + distances.values().stream().sorted().toList());
+			helper.assertTrue(distances.values().stream().filter(distance -> distance > 2.0).count() >= 8, "They were too near to show anything: " + distances.values());
 			leave(helper, land);
 		}).thenSucceed();
 	}

@@ -13,6 +13,7 @@ import net.fabricmc.fabric.api.object.builder.v1.world.poi.PoiHelper;
 import net.fabricmc.fabric.api.registry.VillagerInteractionRegistries;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.SectionPos;
@@ -49,8 +50,8 @@ public final class Barista {
 	public static final ResourceKey<PoiType> WORKSTATION = ResourceKey.create(Registries.POINT_OF_INTEREST_TYPE, ID);
 	/** One more than with other workstations, because a French press often stands on a counter. */
 	private static final int STEPS_TO_PRESS = 2;
-	/** From here a villager can take a job. To work, the game wants it a bit nearer, which a counter prevents. */
-	private static final double REACH = 2.0;
+	/** How far to the side of a press on a counter they get the job and work. In front of the counter they stop up to 1.52 away from it, and behind a wall they are at least 1.8 away. */
+	private static final double REACH = 1.6;
 
 	private Barista() {
 	}
@@ -109,10 +110,15 @@ public final class Barista {
 		return Optional.of(new Path(IntStream.range(0, path.getNodeCount()).mapToObj(path::getNode).toList(), press, true));
 	}
 
-	/** Over a counter, but not through a wall. */
-	public static boolean reachesPress(ServerLevel level, Villager villager) {
-		return villager.getVillagerData().profession().is(PROFESSION) && villager.getBrain().getMemory(MemoryModuleType.JOB_SITE)
-				.filter(press -> press.dimension() == level.dimension() && press.pos().getY() > villager.getBlockY() && press.pos().closerToCenterThan(villager.position(), REACH)).isPresent();
+	/** Over a counter, but not through a wall. For the game a press that stands so high is often too far away. */
+	public static boolean reachesPress(ServerLevel level, Villager villager, MemoryModuleType<GlobalPos> workstation) {
+		return villager.getBrain().getMemory(workstation).filter(press -> press.dimension() == level.dimension() && isOverCounter(villager, press.pos())
+				&& level.getPoiManager().existsAtPosition(WORKSTATION, press.pos())).isPresent();
+	}
+
+	private static boolean isOverCounter(Villager villager, BlockPos press) {
+		Vec3 way = Vec3.atCenterOf(press).subtract(villager.position());
+		return press.getY() > villager.getBlockY() && way.y < 2.0 && way.horizontalDistance() < REACH;
 	}
 
 	/** Whether there is anything else around here that makes a village worth a raid: beds, a bell, or other workstations that are in use. */

@@ -263,6 +263,30 @@ public class BaristaTest {
 		restock(helper, barista, PRESS_ON_COUNTER);
 	}
 
+	/** As far away as they stop in front of a counter, and as near as they get behind a wall. They stand a bit lower on soul sand, and higher on a slab. */
+	@GameTest
+	public void reachesOverACounterButNotThroughAWall(GameTestHelper helper) {
+		helper.setBlock(PRESS_ON_COUNTER.below(), Blocks.OAK_PLANKS);
+		helper.setBlock(PRESS_ON_COUNTER, Coffee.FRENCH_PRESS);
+		Villager villager = helper.spawnWithNoFreeWill(EntityTypes.VILLAGER, MIDDLE);
+		villager.getBrain().setMemory(MemoryModuleType.JOB_SITE, GlobalPos.of(helper.getLevel().dimension(), helper.absolutePos(PRESS_ON_COUNTER)));
+		helper.startSequence().thenExecuteAfter(1, () -> {
+			for (double floor : new double[] {0.875, 1.0, 1.5}) {
+				helper.assertTrue(reaches(helper, villager, new Vec3(3.05, floor, 3.05)) && reaches(helper, villager, new Vec3(3.95, floor, 3.05)), "It doesn't reach over the counter from " + floor);
+				helper.assertFalse(reaches(helper, villager, new Vec3(3.5, floor, 2.7)), "It reaches through a wall from " + floor);
+			}
+
+			helper.assertFalse(reaches(helper, villager, new Vec3(3.5, 0.0, 3.5)), "It reaches a press above its head");
+			helper.assertTrue(reaches(helper, villager, new Vec3(3.5, 1.0, 3.5)), "It doesn't reach the press right in front of it");
+			helper.setBlock(PRESS_ON_COUNTER, Blocks.LECTERN);
+		}).thenExecuteAfter(1, () -> helper.assertFalse(reaches(helper, villager, new Vec3(3.5, 1.0, 3.5)), "It reaches a press that is gone")).thenSucceed();
+	}
+
+	private static boolean reaches(GameTestHelper helper, Villager villager, Vec3 pos) {
+		villager.snapTo(helper.absoluteVec(pos));
+		return Barista.reachesPress(helper.getLevel(), villager, MemoryModuleType.JOB_SITE);
+	}
+
 	// Trading
 
 	@GameTest

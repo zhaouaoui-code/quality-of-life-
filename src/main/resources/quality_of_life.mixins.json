@@ -6,6 +6,7 @@
 		"AbstractCraftingMenuMixin",
 		"AcquirePoiMixin",
 		"AnvilMenuMixin",
+		"AssignProfessionFromJobSiteMixin",
 		"BadOmenMobEffectMixin",
 		"BeeAccessor",
 		"BeeGrowCropMixin",
