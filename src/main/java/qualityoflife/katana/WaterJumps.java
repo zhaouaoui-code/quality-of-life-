@@ -151,7 +151,9 @@ public final class WaterJumps {
 			return surface < head ? surface : Double.NaN;
 		}
 
-		BlockHitResult hit = level.clip(new ClipContext(feet, feet.subtract(0.0, REACH + room, 0.0), ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, player));
+		// The game first looks at a point a thousandth of the way down. If that is in the water already, it takes it for the surface. So
+		// this begins a little above the feet.
+		BlockHitResult hit = level.clip(new ClipContext(feet.add(0.0, 0.01, 0.0), feet.subtract(0.0, REACH + room, 0.0), ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, player));
 
 		// Something solid can stand in the water and reach out of it.
 		return hit.getType() != HitResult.Type.MISS && Math.abs(hit.getLocation().y - heightOfWater(level, hit.getBlockPos())) < 0.001 ? hit.getLocation().y : Double.NaN;
