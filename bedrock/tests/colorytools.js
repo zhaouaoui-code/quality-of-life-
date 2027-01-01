@@ -39,6 +39,7 @@ export const isJock = ({ typeId }) => typeId === "quality_of_life:ore_jock";
 /** Everything that can be said about a dome, and everything that is wrong with it. The land around has to be loaded. */
 export function inspect({ at, turn, feet }) {
     const dimension = overworld(), wrong = [], types = new Map();
+    /** @type {(...place: any[]) => string} */
     const name = (x, y, z) => `${x} ${y} ${z}`;
     for (const place of new BlockVolume({ x: at.x - WIDE, y: at.y - LOW, z: at.z - WIDE }, { x: at.x + WIDE, y: at.y + HIGH, z: at.z + WIDE }).getBlockLocationIterator()) types.set(name(place.x, place.y, place.z), dimension.getBlock(place).typeId.replace("minecraft:", ""));
     const typeAt = ([x, y, z]) => types.get(name(x, y, z)) ?? "nothing", isOpen = (place) => OPEN.has(typeAt(place));
