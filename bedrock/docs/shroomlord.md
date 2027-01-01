@@ -35,6 +35,7 @@ It is as durable as a netherite chestplate and protects a little better than an 
 
 - The command is `/quality_of_life:mushroom_hut` or `/mushroom_hut`, because on Bedrock nothing can be added to `/teleport`.
 - Most islands have one hut, but big ones can have two or three, and some small ones have none.
+- The door of a hut looks to any side, sometimes to a hill or the water. In Java it looks to the best one.
 - The bar with his health always has the color that Bedrock gives it.
 - Some of his sounds are others, because Bedrock doesn't have all of those from Java.
 - His spots glow when it is night. In Java they glow in every dark place.
