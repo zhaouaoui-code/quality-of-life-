@@ -479,6 +479,8 @@ public class CoffeeTreePlaythroughTest extends Playthrough {
 		stand(at(0.0, 0.0, -3.2), at(0.0, 1.5, -1.0), ItemStack.EMPTY, new ItemStack(Items.IRON_AXE));
 		this.frames = 0;
 		String clip = "coffee-tree-felling";
+		// Until the sparks of the bone meal are gone.
+		context.waitTicks(40);
 		roll(clip, 8);
 		mine(clip, base.above().north());
 		context.getInput().pressKey(options -> options.keyHotbarSlots[1]);
@@ -785,7 +787,7 @@ public class CoffeeTreePlaythroughTest extends Playthrough {
 		photograph("coffee-house-signs");
 		watch(at(9.5, 2.9, -2.2), at(7.5, 2.0, 2.0));
 		photograph("coffee-house-sign-on-the-wall");
-		watch(at(3.2, 2.1, 1.2), at(3.0, 1.9, 4.0));
+		watch(at(1.6, 1.8, 1.3), at(3.6, 1.6, 4.0));
 		photograph("coffee-house-inside");
 		watch(at(3.0, 1.9, 2.6), at(3.0, 1.9, 4.0));
 		photograph("coffee-house-shelves");
