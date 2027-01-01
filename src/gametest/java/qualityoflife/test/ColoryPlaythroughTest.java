@@ -47,6 +47,7 @@ public class ColoryPlaythroughTest extends Playthrough {
 		}
 
 		this.context = context;
+		step("the films", () -> new ColoryFilms().runTest(context));
 
 		for (String seed : SEEDS) {
 			TestWorldSave save;
@@ -103,6 +104,7 @@ public class ColoryPlaythroughTest extends Playthrough {
 			System.out.println("PLAYTHROUGH measured: " + report + " after " + (System.nanoTime() - time) / 1000000 + " ms");
 			reports.add(report);
 			problems.addAll(report.problems());
+			problems.addAll(report.walked() < 60 ? List.of("no room to walk at " + colory.middle().toShortString()) : List.of());
 			problems.addAll(onServer(level -> Colories.wrongInside(level, colory, false)));
 			problems.addAll(onServer(level -> Colories.isOpen(level, colory)) ? List.of("one is open") : List.of());
 			command("forceload remove all");
@@ -174,9 +176,11 @@ public class ColoryPlaythroughTest extends Playthrough {
 			photograph(name + "-near");
 			view(colory, Colories.front(colory, 17.0, -6.0, 7.0), Colories.front(colory, 2.0, 0.0, 1.0));
 			photograph(name + "-far");
+			command("tick freeze");
 			Vec3[] inside = onServer(level -> bestInside(level, colory));
 			view(colory, inside[0], inside[1]);
 			photograph(name + "-inside");
+			command("tick unfreeze");
 		}
 	}
 
@@ -193,34 +197,40 @@ public class ColoryPlaythroughTest extends Playthrough {
 		context.waitTicks(3);
 	}
 
-	/** From where one sees most of those who live there at once. */
+	/** From where one sees most of those who live there at once, and where one looks for that. */
 	static Vec3[] bestInside(ServerLevel level, ColoryPiece colory) {
 		List<Vec3> all = new ArrayList<>();
 		Colories.gremlins(level, colory).forEach(gremlin -> all.add(gremlin.getBoundingBox().getCenter()));
-		Colories.jocks(level, colory).forEach(jock -> all.add(jock.getBoundingBox().getCenter()));
-		Vec3 middle = all.stream().reduce(Vec3.ZERO, Vec3::add).scale(1.0 / Math.max(1, all.size()));
+		Colories.jocks(level, colory).forEach(jock -> all.addAll(List.of(jock.getBoundingBox().getCenter(), jock.getEyePosition())));
 		Vec3 best = Vec3.atCenterOf(colory.middle());
+		Vec3 target = best;
 		double most = -Double.MAX_VALUE;
 
-		for (BlockPos pos : BlockPos.betweenClosed(colory.middle().offset(-5, 1, -5), colory.middle().offset(5, 3, 5))) {
+		for (BlockPos pos : BlockPos.betweenClosed(colory.middle().offset(-6, 1, -6), colory.middle().offset(6, 4, 6))) {
 			Vec3 eyes = Vec3.atCenterOf(pos);
 
-			if (!colory.isHollow(pos)) {
+			if (!colory.isHollow(pos) || all.isEmpty()) {
 				continue;
 			}
 
-			Vec3 ahead = middle.subtract(eyes).normalize();
-			double widest = all.stream().mapToDouble(one -> one.subtract(eyes).normalize().dot(ahead)).min().orElse(1.0);
-			double nearest = all.stream().mapToDouble(eyes::distanceTo).min().orElse(0.0);
-			double good = Math.min(widest, 0.8) * 4.0 + Math.min(nearest, 3.0);
+			// In the middle between those that are furthest apart.
+			List<Vec3> ways = all.stream().map(one -> one.subtract(eyes).normalize()).toList();
+			Vec3 ahead = ways.stream().reduce(Vec3.ZERO, Vec3::add).normalize();
+			double widest = ways.stream().mapToDouble(way -> way.dot(ahead)).min().orElseThrow();
+			double nearest = all.stream().mapToDouble(eyes::distanceTo).min().orElseThrow();
+			long seen = all.stream().filter(one -> Colories.look(level, eyes, one).getLocation().distanceTo(one) < 0.01).count();
+			// Nothing of the wall right before the eyes.
+			double open = DoubleStream.of(-50.0, -25.0, 0.0, 25.0, 50.0).map(turn -> Colories.look(level, eyes, eyes.add(ahead.yRot((float) Math.toRadians(turn)).scale(3.0))).getLocation().distanceTo(eyes)).min().orElseThrow();
+			double good = 2.0 * seen + 4.0 * Math.min(widest, 0.8) + Math.min(nearest, 2.5) + Math.min(open, 2.0);
 
 			if (good > most) {
 				most = good;
 				best = eyes;
+				target = eyes.add(ahead.scale(4.0));
 			}
 		}
 
-		return new Vec3[] {best, middle};
+		return new Vec3[] {best, target};
 	}
 
 	/** How long the game takes for new land, and how much of that is for them. */

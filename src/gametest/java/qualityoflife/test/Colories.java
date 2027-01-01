@@ -198,7 +198,6 @@ final class Colories {
 		check(report.count("emerald_ore") <= 2, report.count("emerald_ore") + " emeralds", problems);
 		check(2 * report.count("smooth_basalt") > report.count("wall") - report.ores(), "too little basalt", problems);
 		check(diamonds.stream().anyMatch(ore -> isSeen(level, colory, ore)), "nobody sees a diamond", problems);
-		check(report.walked >= 60, "no room to walk", problems);
 		return report;
 	}
 

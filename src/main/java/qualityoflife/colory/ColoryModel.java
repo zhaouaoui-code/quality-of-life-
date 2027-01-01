@@ -47,6 +47,7 @@ final class ColoryModel {
 	/** The rest of the wall comes in clumps, and so many of them are smooth basalt. */
 	private static final int CLUMPS = 80;
 	private static final int BASALT_CLUMPS = 58;
+	private static final double MIN_BASALT = 0.64;
 	/** How bright glow lichen is. */
 	private static final int LIGHT = 7;
 	private static final int MAX_LICHENS = 5;
@@ -196,17 +197,28 @@ final class ColoryModel {
 				kinds.add(i < BASALT_CLUMPS ? BASALT : new byte[] {ANDESITE, DIORITE, COBBLESTONE}[random.nextInt(3)]);
 			}
 
-			for (Cell cell : wall) {
+			int[] clumps = new int[wall.size()];
+
+			for (int at = 0; at < clumps.length; at++) {
+				Cell cell = wall.get(at);
 				double nearest = Double.MAX_VALUE;
 
-				for (int i = 0; i < middles.size(); i++) {
+				for (int i = 0; i < CLUMPS; i++) {
 					double distance = (square(cell.x - middles.get(i).x) + square(cell.y - middles.get(i).y) + square(cell.z - middles.get(i).z)) * (0.75 + 0.55 * random.nextDouble());
 
 					if (distance < nearest) {
 						nearest = distance;
-						set(cell.x, cell.y, cell.z, kinds.get(i));
+						clumps[at] = i;
 					}
 				}
+			}
+
+			for (int i = BASALT_CLUMPS; Arrays.stream(clumps).filter(clump -> kinds.get(clump) == BASALT).count() < MIN_BASALT * clumps.length; i++) {
+				kinds.set(i, BASALT);
+			}
+
+			for (int at = 0; at < clumps.length; at++) {
+				set(wall.get(at).x, wall.get(at).y, wall.get(at).z, kinds.get(clumps[at]));
 			}
 
 			return wall;

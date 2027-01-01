@@ -13,7 +13,6 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
@@ -23,7 +22,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -127,9 +125,7 @@ public class ColoryTest {
 
 	/** Somebody who lives on the other side of the wall. */
 	private static ServerPlayer visitor(GameTestHelper helper, ColoryPiece colory, double deep) {
-		ServerPlayer player = helper.makeMockServerPlayerInLevel();
-		player.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
-		player.setGameMode(GameType.SURVIVAL);
+		ServerPlayer player = AngryMushlingTest.player(helper, Vec3.ZERO);
 		Vec3 feet = Colories.front(colory, deep, 0.0, 0.0);
 		player.snapTo(Vec3.atBottomCenterOf(Colories.floor(helper.getLevel(), feet)));
 		return player;
