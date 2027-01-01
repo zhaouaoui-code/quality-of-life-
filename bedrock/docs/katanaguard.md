@@ -50,7 +50,7 @@ Then you need **15 seconds** until you can do it again. Slash Katanas show it in
 
 - You use the katana instead of pressing T.
 - If you use it in the air or with the button while the katanas rest, nothing says how long it still takes, because the game doesn't tell the add-on about it. You see the gray, and a click on a block says "Ready again in 7 seconds".
-- If you hold the key for running, you still see the field of view of somebody who runs, but you are only as fast as somebody who walks.
+- If you hold the key for running, you still see the field of view of somebody who runs, but you are only as fast as somebody who walks, also while you jump.
 - An animal or a golem that is angry with you only counts as an enemy once it has hit you, or you have hit it.
 - Arrows from a crossbow with Piercing are stopped too, because the game doesn't tell which ones those are.
 - An explosion of another add-on that breaks no blocks is always stopped, because the game doesn't tell where it is.

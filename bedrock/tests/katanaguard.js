@@ -1130,12 +1130,15 @@ test("what other players throw", async (t) => {
         const used = other.useItemInSlot(0);
         if (holds) await t.wait(holds);
         other.stopUsingItem();
+        // The quake isn't a blow with what they hold by then
+        if (item.includes("graze")) t.hold(other, "minecraft:iron_axe");
         for (let n = 0; n < (holds ? 15 : 40) && foodOf(player) === 20; n++) await t.wait(1);
         await t.wait(4);
         passed.delete(player.id);
         // Nothing throws whoever did that back, because they are far away
         const moved = round(flat(player.location, t.at(0.5, 0, 0.5))), back = round(flat(other.location, t.at(0.5, 0, 7.5)));
         t.log(item, { used, cost: costs(player), list, moved, back });
+        if (item.includes("graze") && !(await isOn(t, player))) wrong.push(`${item} breaks the block`);
         if (back > 0.1) wrong.push(`${item} pushes the one who used it by ${back}`);
         if (foodOf(player) === 20 && !item.includes("dynamite")) wrong.push(`${item} never hit the katanas`);
         if (list.front.length || moved > 0.8) wrong.push(`${item} ${list.front.join()} ${moved}`);
