@@ -19,6 +19,7 @@ import qualityoflife.elemental.Elementals;
 import qualityoflife.goat.TameGoats;
 import qualityoflife.gremlin.Gremlins;
 import qualityoflife.katana.Katanas;
+import qualityoflife.katana.PurestIronBoots;
 import qualityoflife.lightning.Lightning;
 import qualityoflife.metallurgy.Metallurgy;
 import qualityoflife.mushroom.Mushrooms;
@@ -44,6 +45,7 @@ public final class QualityOfLife implements ModInitializer {
 		Metallurgy.initialize();
 		Mushrooms.initialize();
 		Obsidian.initialize();
+		PurestIronBoots.initialize();
 		Saplingers.initialize();
 		Shrooms.initialize();
 		ShulkerBullets.initialize();

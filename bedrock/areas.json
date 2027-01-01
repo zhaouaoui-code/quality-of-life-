@@ -24,6 +24,7 @@
   "cafewild": ["cafe", "coffeewood", "coffeepress", "coffee"],
   "goats": ["coffee"],
   "katana": ["coffee"],
+  "boots": ["katana", "coffee"],
   "restart": [],
   "play": []
 }
