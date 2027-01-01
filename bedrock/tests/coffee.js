@@ -458,8 +458,6 @@ test("holding the button with a pan with metal", async (t) => {
         const listener = world.afterEvents[name].subscribe(({ source, itemStack }) => source.id === player.id && events.push(`${system.currentTick} ${name} ${itemStack?.typeId.slice(Q.length)}`));
         t.cleanup.push(() => world.afterEvents[name].unsubscribe(listener));
     }
-    const clicks = [], clicked = world.beforeEvents.playerInteractWithBlock.subscribe(({ player: who, block, isFirstEvent }) => who.id === player.id && clicks.push(`${system.currentTick} ${isFirstEvent} ${Object.values(t.relative(block.location))}`));
-    t.cleanup.push(() => world.beforeEvents.playerInteractWithBlock.unsubscribe(clicked));
     await t.wait(10);
     // what the game does when something changes in the hand that is being used
     t.hold(player, PAN, 2);
@@ -486,9 +484,9 @@ test("holding the button with a pan with metal", async (t) => {
         if (found) await find(t, player, found);
         player.lookAtBlock(t.at(0, -1, 2));
         await t.wait(50);
-        t.log("clicks", clicks.splice(0));
-        // Without a find it is like every other block
-        t.equal(`${t.block(0, 0, 2).typeId} ${await carriedMetal(t, player)}`, found ? `minecraft:air ${found.join("/")}` : `${PAN} 0/0/0/0/0`, `while the button is held, and ${found ? "something" : "nothing"} was found`);
+        // Without a find it is like every other block: it stands on the first one that they came across
+        const pans = [0, 1, 2, 3].filter((z) => [PAN, METAL_PAN].includes(t.block(0, 0, z).typeId)).length;
+        t.equal(`${pans} ${await carriedMetal(t, player)}`, found ? `0 ${found.join("/")}` : "1 0/0/0/0/0", `while the button is held, and ${found ? "something" : "nothing"} was found`);
         player.stopBuild();
         if (found) {
             await t.wait(3);
@@ -496,7 +494,7 @@ test("holding the button with a pan with metal", async (t) => {
             await t.wait(2);
             t.equal(await metalIn(t, 0, 0, 2), found.join("/"), "a new click");
         }
-        t.set(0, 0, 2, "minecraft:air");
+        t.fill(0, 0, 0, 0, 0, 3, "minecraft:air");
         await t.wait(10);
     }
     // and doesn't empty it at once

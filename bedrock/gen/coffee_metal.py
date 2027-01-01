@@ -87,6 +87,6 @@ def messages(pack):
         # The dust only comes from where there is iron
         if "iron" in piece:
             pack.name(f"quality_of_life.pan.found.{piece}.dust", f"Found {text.rstrip('!')} and ferrite dust{'!' if text.endswith('!') else ''}")
-    pack.name("quality_of_life.pan.none", "There is no gold or iron in this river")
-    pack.name("quality_of_life.pan.empty", "This part of the river is empty. Try further along or come back later")
+    pack.name("quality_of_life.pan.none", pack.java_names["block.quality_of_life.pan.nothing"])
+    pack.name("quality_of_life.pan.empty", pack.java_names["block.quality_of_life.pan.empty"])
     pack.name("quality_of_life.pan.take", "§r§7Put it down and use it to take this out")

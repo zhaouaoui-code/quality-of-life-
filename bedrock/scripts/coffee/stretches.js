@@ -3,11 +3,11 @@ import { system, world } from "@minecraft/server";
 import { every } from "../lib/ticks.js";
 
 /** @typedef {import("@minecraft/server").Block} Block */
-/** @typedef {{left: number, since: number, isEmpty: boolean}} Stretch How many scoops are left, when the last one came back, and whether it was emptied and isn't worth it yet. */
+/** @typedef {{left: number, since: number, isEmpty: boolean}} Stretch How many scoops are left, since when more of them come back, and whether it was emptied and isn't worth it yet. */
 
 /** How many scoops there are in a whole stretch. */
 const WHOLE = 40;
-/** One of them comes back every so many ticks. After a day all of them are there. */
+/** One of them comes back after so many ticks, if nobody takes any meanwhile, because that stirs everything up. After a day all of them are there. */
 const COMES_BACK = 600;
 /** An emptied stretch works again when so many are back. */
 const WORTH_IT = 10;
@@ -76,11 +76,10 @@ export function scoopsLeft(block) {
 
 /** Takes one scoop out of the river. Returns whether there was one. @param {Block} block */
 export function takeScoop(block) {
-    const key = keyOf(block), stretch = read(key) ?? { left: WHOLE, since: now(), isEmpty: false };
-    if (stretch.isEmpty) return false;
-    stretch.left--;
-    stretch.isEmpty = stretch.left === 0;
-    save(key, stretch);
+    const key = keyOf(block), last = read(key);
+    if (last?.isEmpty) return false;
+    const left = (last?.left ?? WHOLE) - 1;
+    save(key, { left, since: now(), isEmpty: left === 0 });
     saveClock();
     return true;
 }

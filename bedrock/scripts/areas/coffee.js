@@ -6,6 +6,7 @@ import { METAL_PAN, isPan } from "../coffee/metal.js";
 import { carriedPan, metalPan, takeMetal } from "../coffee/metalpan.js";
 import { pan, takes, use } from "../coffee/pan.js";
 import { clickAt, digsAt, forgetPanning, goesOnDigging, isLoose, pan as goOnPanning, putDown, riverBefore, startPanning, stillHolds, stopPanning } from "../coffee/panning.js";
+import { isBetweenWaves } from "../coffee/rivers.js";
 import { PAN } from "../coffee/roasts.js";
 import { countRush, endRush, forgetRush, leave, rush, startRush, welcome } from "../coffee/rush.js";
 import { worn } from "../lib/items.js";
@@ -37,7 +38,7 @@ world.beforeEvents.playerInteractWithBlock.subscribe((event) => {
         return;
     }
     if (!isPan(stack.typeId)) return;
-    const river = riverBefore(player, block, blockFace, faceLocation), isPutDown = !goesOn && !river;
+    const river = riverBefore(player, block, blockFace, faceLocation), isPutDown = !goesOn && !river && (player.isSneaking || !isBetweenWaves(player));
     if (river) system.run(() => clickAt(player, river));
     // The game leaves these blocks alone, and cancelling could stop the use of the pan that begins with the same click
     if (!isLoose(block)) event.cancel = !isPutDown;

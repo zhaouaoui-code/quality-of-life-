@@ -167,8 +167,20 @@ test("where the pan is put down at a river", async (t) => {
     }
     t.near(await scoopsAt(t, LEFT, 2), WHOLE - 6, 1, "scoops of all that");
     t.set(-6, WATER - 2, 2, "minecraft:sand");
-    // below the surface it is a block like any other
+    // somebody whose eyes are in the waves for a moment doesn't put it down either
     player.addEffect("water_breathing", 2000, { showParticles: false });
+    await stand(t, player, [-5.5, WATER - 1, 4.5], [-5.5, WATER - 1, 6.5]);
+    await click(t, player, t.at(-6, WATER - 2, 6));
+    t.log("in the waves", t.relative(player.getHeadLocation()));
+    t.equal(`${pansAround(t)} ${pansOf(t, player)}`, "0 5", "in the waves");
+    player.isSneaking = true;
+    await t.wait(2);
+    await click(t, player, t.at(-6, WATER - 2, 6));
+    player.isSneaking = false;
+    t.equal(`${t.block(-6, WATER - 1, 6).typeId} ${pansOf(t, player)}`, `${PAN} 4`, "sneaking in the waves");
+    t.set(-6, WATER - 1, 6, "minecraft:water");
+    player.getComponent("minecraft:inventory").container.clearAll();
+    // below the surface it is a block like any other
     t.fill(0, 1, 1, 18, WATER - 3, 10, "minecraft:stone");
     await stand(t, player, [5.5, WATER - 2, 4.5], [5.5, WATER - 2, 6]);
     nextDay();
@@ -279,15 +291,16 @@ test("a stretch of a river gets empty", async (t) => {
     t.equal(`${await scoopsAt(t, LEFT, 2)} ${await scoopsAt(t, RIGHT, 2)}`, `${WHOLE} ${WHOLE - 30}`, "before");
     const releases = people.map(({ player }) => press(t, player)), start = system.currentTick;
     const left = [];
+    let empty;
     while (system.currentTick - start < 24 * SCOOP) {
-        await t.wait(24);
+        await t.wait(20);
         left.push(`${await scoopsAt(t, LEFT, 2)}/${await scoopsAt(t, RIGHT, 2)}`);
+        if (left.at(-1) === "0/0") empty ??= system.currentTick - start;
     }
     t.log("left while two people pan at each", left.join(" "));
-    // Two of them come back meanwhile, which doesn't help yet
+    // 20 for each of them
     t.equal(left.at(-1), "0/0", "empty");
-    const empty = left.findIndex((one) => one.startsWith("0/")) * 26;
-    t.ok(empty > 18 * SCOOP, `it took ${empty} ticks`);
+    t.near(empty, WHOLE / 2 * SCOOP, 60, "how long it took them");
     for (const { player } of people) t.equal((await said(t, player)).what, "empty", "what they are told");
     const metal = [];
     for (const { player } of people) metal.push(await carriedMetal(t, player));
@@ -382,10 +395,12 @@ test("glints on a river", async (t) => {
     const see = async (who) => (await ask(t, { player: who.name, glints: 300 })).glints;
     t.equal((await see(player)).length, 0, "without a pan");
     player.setItem(new ItemStack(PAN), 0, true);
-    await t.wait(2);
+    player.teleport(t.at(-3.5, SHORE, 0.5), { rotation: { x: 20, y: 0 } });
+    await t.wait(3);
     const glints = await see(player);
     t.log(glints.length, "glints of 300", glints.slice(0, 3).map(({ at }) => t.relative(at)));
     t.ok(glints.length > 150, "most of the time");
+    t.ok(glints.every(({ at }) => t.relative(at).z > 1), "in front of them");
     t.ok(glints.every(({ isIron }) => !isIron), "gold");
     const wrong = glints.map(({ at }) => t.relative(at)).filter(({ x, y, z }) => t.block(Math.floor(x), WATER, Math.floor(z)).typeId !== "minecraft:water" || Math.abs(y - WATER - 0.92) > 0.01 || Math.hypot(x + 3.5, z - 0.5) > 16.5);
     t.equal(wrong.length, 0, `glints beside the water: ${JSON.stringify(wrong.slice(0, 3))}`);

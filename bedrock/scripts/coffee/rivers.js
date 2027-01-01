@@ -20,6 +20,8 @@ export const LEVEL = 0.89;
 const LOWER = [0, 10, 20, 30, 40, 50, 60];
 /** In radians. */
 const STRAIGHT_DOWN = 1.55;
+/** Somebody who swims can have the eyes this far below the surface for a moment. */
+const WAVES = 0.5;
 
 /** @type {Record<Direction, Vector3>} */
 export const NEXT = {
@@ -33,11 +35,18 @@ const isWater = ({ typeId }) => typeId === "minecraft:water" || typeId === "mine
 const PLANTS = ["minecraft:kelp", "minecraft:seagrass"];
 /** Plants and other things can stand in the water. @param {Block | undefined} block */
 const hasWater = (block) => block !== undefined && (isWater(block) || block.isWaterlogged);
-/** @param {Dimension} dimension @param {Vector3} location */
-const isBelowWater = (dimension, location) => {
+/** How far the water goes up from here, as far as that is less than two blocks. @param {Dimension} dimension @param {Vector3} location */
+function depthAt(dimension, location) {
     const block = blockAt(dimension, location);
-    return block !== undefined && hasWater(block) && (location.y < block.y + LEVEL || hasWater(blockAt(dimension, add(block.location, NEXT.Up))));
-};
+    if (!block || !hasWater(block)) return 0;
+    const isDeeper = hasWater(blockAt(dimension, add(block.location, NEXT.Up)));
+    return Math.max(block.y + Number(isDeeper) + LEVEL - location.y, 0);
+}
+/** Whether somebody swims in a river with the eyes just below the surface. @param {Player} player */
+export function isBetweenWaves(player) {
+    const eyes = player.getHeadLocation(), depth = depthAt(player.dimension, eyes), block = blockAt(player.dimension, eyes);
+    return depth > 0 && depth < WAVES && block !== undefined && isRiver(block);
+}
 /** Whether a block is the surface of a river. @param {Block} block */
 export const isSurface = (block) => hasWater(block) && !hasWater(blockAt(block.dimension, add(block.location, NEXT.Up))) && isRiver(block);
 
@@ -61,7 +70,7 @@ function waterAlong(dimension, eyes, way) {
 /** The surface of a river that somebody looks at. Who has the head below water doesn't see it. @param {Player} player @param {number[]} [lower] the first of these where there is some */
 export function waterInView(player, lower = [0]) {
     const eyes = player.getHeadLocation(), view = player.getViewDirection(), flat = Math.hypot(view.x, view.z) || 1e-6, pitch = Math.atan2(-view.y, flat);
-    if (isBelowWater(player.dimension, eyes)) return undefined;
+    if (depthAt(player.dimension, eyes) > 0) return undefined;
     for (const more of lower) {
         const down = Math.min(pitch + (more * Math.PI) / 180, Math.max(pitch, STRAIGHT_DOWN));
         const water = waterAlong(player.dimension, eyes, { x: (view.x / flat) * Math.cos(down), y: -Math.sin(down), z: (view.z / flat) * Math.cos(down) });
@@ -75,7 +84,7 @@ export const waterNear = (player) => waterInView(player, LOWER);
 /** The surface of a river between somebody and a block that they clicked on. @param {Player} player @param {Block} block @param {Direction} face @param {Vector3} [faceLocation] */
 export function waterBefore(player, block, face, faceLocation) {
     const eyes = player.getHeadLocation(), side = NEXT[face], middle = block.center();
-    if (isBelowWater(player.dimension, eyes)) return undefined;
+    if (depthAt(player.dimension, eyes) > 0) return undefined;
     // How high it was clicked on is not reliable
     const at = PLANTS.includes(block.typeId) ? middle : {
         x: side.x ? middle.x + side.x / 2 : block.x + (faceLocation?.x ?? 0.5), y: middle.y + side.y / 2, z: side.z ? middle.z + side.z / 2 : block.z + (faceLocation?.z ?? 0.5),
