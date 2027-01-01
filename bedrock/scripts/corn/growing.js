@@ -6,6 +6,7 @@ import { biomeAt } from "../lib/places.js";
 import { every } from "../lib/ticks.js";
 import { build, clear, packed } from "./building.js";
 import { Ground } from "./ground.js";
+import { findLost } from "./lost.js";
 import { AREA, DEEP, candidates, inWorld, isVillage, leveled } from "./site.js";
 import { treesIn } from "./trees.js";
 import { WOODS, isHalf, isMaze, recall, remember, unfinished, villagesAround } from "./villages.js";
@@ -114,6 +115,6 @@ export function begin() {
     every(40, () => {
         if (isBusy) return;
         isBusy = true;
-        look().catch((error) => console.error(`corn mazes: ${error} ${error instanceof Error ? error.stack : ""}`)).finally(() => void (isBusy = false));
+        look().then(() => slowly(findLost())).catch((error) => console.error(`corn mazes: ${error} ${error instanceof Error ? error.stack : ""}`)).finally(() => void (isBusy = false));
     });
 }

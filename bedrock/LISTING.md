@@ -111,6 +111,11 @@ Boots of **purest iron** let you **jump on water, twice**: run from the bank, ju
 Savannas that nobody has explored yet have small **cafés** of coffee wood. Stand at the window, and the **barista** buys your berries and beans and sells coffee. Inside are two chests, and the French Press in the window works.
 An empty bucket takes the barista along, with its name, its level and its trades. With cheats on, `/cafe` brings you to the nearest café.
 
+### Corn mazes and popcorn
+
+Most villages in plains and taiga forests that nobody has explored yet have a **corn maze** beside them: 25 x 25 blocks, 3 blocks high, and no two are the same. In the middle a scarecrow guards a barrel with corn, popcorn and butter. With cheats on, `/cornmaze` brings you to the nearest one.
+Break corn into **12 kernels** and plant them, or put 8 around a **bundle** and bake it in a furnace: that is a **popcorn bag**. A milk bucket makes 4 **butter**, and a **buttered popcorn bag** fills you up more than a baked potato. When it is empty, you have your bundle back.
+
 ### Tame goats
 
 Feed coffee berries to a **goat** to tame it. It follows you like a wolf and **rams your enemies** far away, creepers too. Use your empty hand on it to let it stay.
@@ -118,7 +123,7 @@ Feed coffee berries to a **goat** to tame it. It follows you like a wolf and **r
 ### Good to know
 
 - Needs Minecraft 26.70 or newer. Make a copy of your world before you add it.
-- Mushroom huts, coffee trees, cafés and ferrite caves only appear on land that nobody has explored yet.
+- Mushroom huts, coffee trees, cafés, ferrite caves and corn mazes only appear on land that nobody has explored yet.
 - It changes hoglins, piglins and goats a little, so another add-on that changes them too can get in its way.
 - Cave spiders don't poison you any more. Their bite hurts a little more instead.
 
@@ -139,6 +144,9 @@ Feed coffee berries to a **goat** to tame it. It follows you like a wolf and **r
 - New: with the Dash Katana in your main hand you cross them and dash 7 blocks through your enemies instead. Nothing hurts you meanwhile, and they bleed for 2 seconds. Then it rests for 10 seconds.
 - New: ferrite caves below cherry groves that nobody has explored yet, with iron ferrite that smelts into purest iron ingots. Some have an opening, and some a small spike of thermite in the grass. `/ferritecave` brings you to the nearest one, if cheats are on.
 - New: the Purest Iron Gremlin. 1 of 10 gremlins in ferrite caves is one, and it drops 3 to 6 purest iron nuggets. All the other gremlins of the Overworld live there too.
+- New: corn mazes beside villages of plains and taiga forests that nobody has explored yet. `/cornmaze` brings you to the nearest one, if cheats are on.
+- New: corn, which grows on farmland from kernels and gets two blocks high, and corn stalks to build a maze of your own.
+- New: butter from a milk bucket, and popcorn in bundles, plain or buttered, from a furnace, a smoker or a campfire. Eating it gives the bundle back.
 - New: thermite. Burning gunpowder, lava or other burning thermite lights it, and it turns into lava.
 - Fixed: a strong hit right after a weaker one did nothing to players. Now it adds what it is stronger, as in the normal game.
 - Fixed: resistors missed redstone signals that came through a block.

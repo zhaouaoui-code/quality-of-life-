@@ -141,6 +141,25 @@ test("a corn maze grows by itself, and only one, when two players come from two 
     await visit(t, place, HALF, async () => t.equal(grownAt(place), inspect(maze).corn * 3, "blocks of corn after another visit"));
 }, { ticks: 20 * 60 * 5, alone: true });
 
+test("villagers don't stay in a corn maze for good", async (t) => {
+    const [{ maze }] = grown, player = t.player(0, 0, 0, { mode: GameMode.Creative }), isInside = ({ location }) => Math.abs(location.x - maze.middle.x - 0.5) < 12.5 && Math.abs(location.z - maze.middle.z - 0.5) < 12.5;
+    player.teleport({ x: maze.middle.x + 40, y: maze.middle.y + 30, z: maze.middle.z }, { dimension: overworld() });
+    await t.wait(100);
+    const all = ["villager_v2", "villager_v2", "iron_golem", "cat"].map((type, i) => overworld().spawnEntity(`minecraft:${type}`, { x: maze.middle.x - 0.5 + i % 2 * 2, y: maze.middle.y + 1, z: maze.middle.z - 0.5 + (i >> 1) * 2 }));
+    const named = overworld().spawnEntity("minecraft:villager_v2", { x: maze.middle.x + 1.5, y: maze.middle.y + 1, z: maze.middle.z + 1.5 });
+    named.nameTag = "Bob";
+    named.addEffect("slowness", 20000, { amplifier: 9 });
+    const counts = [];
+    for (let n = 0; n < 32 && (n < 2 || counts.at(-1) > 0); n++) {
+        counts.push(all.filter((one) => one.isValid && isInside(one)).length);
+        await t.wait(100);
+    }
+    t.log("how many of 4 were in the maze every 5 seconds", counts, "and the one with a name", isInside(named));
+    t.equal(counts.at(-1), 0, "how many are still in the maze");
+    t.ok(all.slice(0, 3).every((one) => one.isValid), "somebody is gone");
+    t.ok(isInside(named), "the one with a name was brought out");
+}, { ticks: 4500, alone: true });
+
 test("no maze grows in land that is older than the add-on, or where somebody has built everywhere", async (t) => {
     for (const how of ["old", "built"]) {
         const place = places.shift(), planks = [];

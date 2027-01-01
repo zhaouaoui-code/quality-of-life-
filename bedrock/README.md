@@ -10,7 +10,7 @@ It needs Minecraft 26.70 or newer, and **no experiments**.
 3. Under **Behavior Packs** → **My Packs**, activate **Armors, Mushrooms, and Conveniences**. The resource pack is activated with it. If it isn't, activate it under **Resource Packs** too.
 4. Play. Friends who join get the pack from the world by themselves.
 
-Mushroom huts, coffee trees, cafés and ferrite caves only appear on land that nobody has explored yet. With cheats on, `/mushroom_hut` brings you to the nearest hut, `/cafe` to the nearest café, and `/ferritecave` to the nearest ferrite cave.
+Mushroom huts, coffee trees, cafés, ferrite caves and corn mazes only appear on land that nobody has explored yet. With cheats on, `/mushroom_hut` brings you to the nearest hut, `/cafe` to the nearest café, `/ferritecave` to the nearest ferrite cave, and `/cornmaze` to the nearest corn maze.
 
 ## What is different to use
 
@@ -26,6 +26,7 @@ Mushroom huts, coffee trees, cafés and ferrite caves only appear on land that n
 | To the mushroom hut | `/teleport mushroom_hut` | `/mushroom_hut` |
 | To the café | `/teleport cafe` | `/cafe` |
 | To the ferrite cave | `/teleport ferrite_cave` | `/ferritecave` |
+| To the corn maze | `/teleport corn_maze` | `/cornmaze` |
 | A barista in a bucket | With the mod Villagers and Buckets | Use an empty bucket on the barista |
 
 ## Everything in it
@@ -52,6 +53,7 @@ Mushroom huts, coffee trees, cafés and ferrite caves only appear on land that n
 - [The Dash Katana](docs/katanadash.md)
 - [Purest iron boots](docs/boots.md)
 - [Ferrite caves and thermite](docs/ferrite.md)
+- [Corn, popcorn and the corn maze](docs/corn.md)
 
 Each page ends with a list of what is different from Java.
 
