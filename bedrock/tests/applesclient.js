@@ -1,0 +1,65 @@
+// Only for now: what the game tells the add-on when a real player opens chests and uses apples.
+import { ItemStack, system, world } from "@minecraft/server";
+import { APPLE, ENCHANTED, GOLDEN, ask, boxOf, count, stacksIn } from "./appletools.js";
+import { test } from "./harness.js";
+
+test("a real player", async (t) => {
+    console.info("[RUN] cd tools/client && npm install --ignore-scripts --no-audit --no-fund > /tmp/npm.log 2>&1; tail -3 /tmp/npm.log; node eater.js Eater");
+    const find = () => world.getAllPlayers().find((one) => one.name === "Eater");
+    await t.until(find, 3000, "joining");
+    const p = find(), say = (text) => p.sendMessage(`DO ${text}`), events = [];
+    await t.wait(40);
+    const note = (what) => void events.push(`${system.currentTick} ${what}`);
+    world.beforeEvents.playerInteractWithEntity.subscribe((e) => { if (e.player.id === p.id) note(`before entity ${e.target.typeId} ${e.itemStack?.typeId} cancel ${e.cancel}`); });
+    world.afterEvents.playerInteractWithEntity.subscribe((e) => { if (e.player.id === p.id) note(`after entity ${e.target.typeId} ${e.beforeItemStack?.amount} ${e.itemStack?.amount}`); });
+    world.beforeEvents.playerInteractWithBlock.subscribe((e) => { if (e.player.id === p.id) note(`before block ${e.block.typeId} empty ${boxOf(e.block)?.emptySlotsCount} first ${e.isFirstEvent}`); });
+    world.beforeEvents.itemUse.subscribe((e) => { if (e.source.id === p.id) note(`use ${e.itemStack.typeId} cancel ${e.cancel}`); });
+    world.afterEvents.itemStartUse.subscribe((e) => { if (e.source.id === p.id) note(`start ${e.itemStack.typeId}`); });
+    world.afterEvents.itemCompleteUse.subscribe((e) => { if (e.source.id === p.id) note(`complete ${e.itemStack.typeId}`); });
+    world.afterEvents.itemStopUse.subscribe((e) => { if (e.source.id === p.id) note(`stop ${e.itemStack?.typeId}`); });
+    const go = async (x, z, facing) => { p.teleport(t.at(x, 0, z), { facingLocation: facing ?? t.at(x, 1, z + 5) }); await t.wait(10); };
+    const held = (type, amount = 5) => p.getComponent("minecraft:inventory").container.setItem(0, type && new ItemStack(type, amount));
+    world.structureManager.place("mystructure:apple_chests", t.dimension, t.at(-16, 0, 0));
+    held();
+    for (const i of [6, 0, 9, 15]) {
+        const at = t.at(-16 + 2 * i, 0, 0);
+        await go(-15.5 + 2 * i, 2.2, { x: at.x + 0.5, y: at.y + 0.5, z: at.z + 0.5 });
+        say(`open ${at.x} ${at.y} ${at.z}`);
+        await t.wait(20);
+        t.log("chest", i, count(stacksIn(boxOf(t.dimension.getBlock(at)))), stacksIn(boxOf(t.dimension.getBlock(at))).length, events.splice(0));
+        say("close");
+        await t.wait(10);
+    }
+    const mobs = { zombie: ["minecraft:zombie_villager_v2"], horse: ["minecraft:horse", { spawnEvent: "minecraft:spawn_tame_adult" }] };
+    for (const [name, [type, options]] of Object.entries(mobs)) for (const item of [GOLDEN, APPLE, ENCHANTED]) for (const both of [false, true]) {
+        const mob = t.spawn(type, 0, 0, 12, options);
+        mob.addEffect("slowness", 2000, { amplifier: 250 }), mob.addEffect("weakness", 2000);
+        if (name === "horse") mob.getComponent("minecraft:health").setCurrentValue(3);
+        held(item);
+        await go(0.5, 9.8, mob.getHeadLocation());
+        say(`touch ${mob.id}`);
+        if (both) say("use");
+        await t.wait(15);
+        say("release");
+        await t.wait(5);
+        t.log(name, item, both ? "and use" : "", "left", p.getComponent("minecraft:inventory").container.getItem(0)?.amount, "health", mob.getComponent("minecraft:health").currentValue, "shakes", mob.hasComponent("minecraft:is_shaking"), "rides", p.hasComponent("minecraft:riding"), events.splice(0));
+        mob.remove();
+        await t.wait(5);
+    }
+    // eating, and what is above the hotbar
+    await go(0.5, 20);
+    for (const item of [GOLDEN, APPLE, ENCHANTED]) {
+        held(item);
+        await t.wait(5);
+        say("use");
+        await t.wait(50);
+        say("release");
+        t.log("eating", item, p.getComponent("minecraft:inventory").container.getItem(0)?.amount, p.getEffects().map(({ typeId, amplifier }) => `${typeId} ${amplifier}`), await ask(t, p), events.splice(0));
+    }
+    system.sendScriptEvent("quality_of_life:coffee_start", JSON.stringify({ player: p.name, seconds: 30 }));
+    await t.wait(100);
+    // running: what it costs
+    p.getComponent("minecraft:player.saturation").setCurrentValue(0);
+    say("leave");
+    await t.wait(20);
+}, { ticks: 6000 });

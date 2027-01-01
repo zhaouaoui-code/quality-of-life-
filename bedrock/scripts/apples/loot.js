@@ -39,8 +39,8 @@ function afterwards(place, action) {
 /** Puts the apples into a chest that was opened for the first time. @param {Container} box */
 function fill(box) {
     const stacks = Array.from({ length: box.size }, (_, slot) => box.getItem(slot)), found = stacks.filter((stack) => stack);
-    // Somebody else may have put a golden apple into an empty chest in this moment
-    if (found.every((stack) => COUNTERPARTS.has(stack?.typeId)) || found.some((stack) => APPLES.includes(stack?.typeId ?? ""))) return;
+    // A hopper may have put a golden apple into an empty chest in this moment. It uses the first slots, and loot lies anywhere
+    if (stacks.slice(0, found.length).every((stack) => stack) || found.some((stack) => APPLES.includes(stack?.typeId ?? ""))) return;
     const free = stacks.flatMap((stack, slot) => stack ? [] : [slot]);
     for (const stack of found) {
         const type = COUNTERPARTS.get(stack?.typeId);

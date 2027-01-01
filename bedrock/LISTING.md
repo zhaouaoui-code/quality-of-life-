@@ -114,6 +114,11 @@ Look at the walls of large caves: now and then a small dome of smooth basalt bul
 
 Boots of **purest iron** let you **jump on water, twice**: run from the bank, jump, and press jump again above the water. That gets you across 12 blocks of it. They are as strong as iron boots.
 
+### Purest iron apples
+
+Put **8 purest iron ingots around an apple**, and you have the golden apple for fighters: **Strength and Speed for 2 minutes, and 2 silver drumsticks**. These are to your hunger what yellow hearts are to your health: running, fighting and dashing take them first.
+The **enchanted** one gives you Strength II, Speed II, Haste, Jump Boost and **8 silver drumsticks**. Nobody can craft it. Both are in every chest that has golden apples in it, zombie villagers are healed by them, and horses love them.
+
 ### Cafés and baristas
 
 Savannas that nobody has explored yet have small **cafés** of coffee wood. Stand at the window, and the **barista** buys your berries and beans and sells coffee. Inside are two chests, and the French Press in the window works.
@@ -150,6 +155,7 @@ Feed coffee berries to a **goat** to tame it. It follows you like a wolf and **r
 - New: ferrite dust, purest iron and two katanas, the Slash Katana and the Dash Katana. With a katana in each hand your clicks become a swing, two cuts and three cuts, and each cut hits one enemy.
 - New: two katanas can be crossed to block. Use the Slash Katana, and for 2.5 seconds they stop what a shield stops. When they go down, they shove enemies back. Then they rest for 15 seconds.
 - New: with the Dash Katana in your main hand you cross them and dash 7 blocks through your enemies instead. Nothing hurts you meanwhile, and they bleed for 2 seconds. Each cut has all enchantments of the Dash Katana, like a hit with a sword. Then it rests for 10 seconds.
+- New: purest iron apples, made of 8 purest iron ingots around an apple. They are like golden apples, but for fights: Strength and Speed for 2 minutes, and 2 silver drumsticks, which are used up before your normal hunger. The enchanted one gives you Strength II, Speed II, Haste, Jump Boost and 8 silver drumsticks, and nobody can craft it. Both are in the same chests as golden apples, in all that haven't been opened yet.
 - New: ferrite caves below cherry groves and, less often, pale gardens that nobody has explored yet, with iron ferrite that smelts into purest iron ingots, and normal ores in patches of cobblestone. Some have an opening, and some a small spike of thermite in the grass. `/ferritecave` brings you to the nearest one, if cheats are on.
 - New: the Purest Iron Gremlin. 1 of 10 gremlins in ferrite caves is one, and it drops 3 to 6 purest iron nuggets. All the other gremlins of the Overworld live there too.
 - New: Colories, small domes of smooth basalt and ore in the walls of large caves that nobody has explored yet. About 40 blocks of the wall are ores, and 1 or 2 of them are diamond. Inside live an ore jock, who leaves you alone until you open the wall, and three ore gremlins. They are pretty rare. `/colory` brings you to the nearest one, if cheats are on.

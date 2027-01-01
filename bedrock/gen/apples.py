@@ -6,23 +6,18 @@ from PIL import Image, ImageChops
 from .lib import JAVA, full
 
 INGOT = full("purest_iron_ingot")
-# As in Java: how many points of silver hunger there are, two for each drumstick, and the effects with their seconds and levels (0 is I)
-GIFTS = {
-    "purest_iron_apple": (4, [("strength", 120, 0), ("speed", 120, 0)]),
-    "enchanted_purest_iron_apple": (16, [("strength", 120, 1), ("speed", 120, 1), ("haste", 300, 0), ("jump_boost", 300, 0)]),
-}
 # The signs of a font have pages of 16 by 16. The game draws its own in the same size
 PAGE, CELL = "F6", 16
 
 
 def build(pack):
-    for name, (silver, effects) in GIFTS.items():
-        # Everything but the gifts is what golden apples have
+    for name in ("purest_iron_apple", "enchanted_purest_iron_apple"):
+        # As golden apples. What they give is in scripts/apples/kinds.js
         pack.item(name, {
             "food": {"nutrition": 4, "saturation_modifier": 1.2, "can_always_eat": True},
             "use_modifiers": {"use_duration": 1.6, "movement_modifier": 0.35}, "use_animation": "eat",
             "tags": {"tags": ["minecraft:is_food"]},
-            full("purest_iron_apple"): {"silver": silver, "effects": [{"effect": effect, "seconds": seconds, "level": level} for effect, seconds, level in effects]},
+            full("purest_iron_apple"): {},
             **({"glint": True, "rarity": "rare"} if name.startswith("enchanted") else {}),
         }, category="nature", group="minecraft:itemGroup.name.crop")
     pack.shaped("purest_iron_apple", ["III", "IAI", "III"], {"I": INGOT, "A": "apple"}, "purest_iron_apple", unlock=[{"item": INGOT}])

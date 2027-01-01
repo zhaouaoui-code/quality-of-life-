@@ -15,26 +15,34 @@ export const areEqual = ([golden, enchantedGolden, iron, enchanted]) => golden =
 
 /** Opens chests, as many at once as there are players. They look out to +z. */
 export async function openAll(t, players, places) {
-    for (const player of players) player.setItem(new ItemStack("minecraft:stick"), 0, true);
-    for (let i = 0; i < places.length; i += players.length) {
-        const now = places.slice(i, i + players.length);
-        now.forEach((at, n) => players[n].teleport({ x: at.x + 0.5, y: at.y, z: at.z + 2 }));
-        await t.wait(1);
-        now.forEach((at, n) => players[n].useItemInSlotOnBlock(0, at, Direction.South));
-        await t.wait(1);
-    }
+    const left = [...places];
+    await Promise.all(players.map(async (player) => {
+        player.setItem(new ItemStack("minecraft:stick"), 0, true);
+        for (let at = left.shift(); at; at = left.shift()) {
+            player.teleport({ x: at.x + 0.5, y: at.y, z: at.z + 2 });
+            await t.wait(1);
+            // They can't click in every tick
+            for (let i = 0, isOpen = false; i < 20 && !isOpen; i++) {
+                isOpen = player.useItemInSlotOnBlock(0, at, Direction.South);
+                await t.wait(1);
+            }
+            player.stopInteracting();
+        }
+    }));
     await t.wait(2);
 }
 
 /** Has the add-on do something that only happens in tests. */
 export const say = (what, message) => system.sendScriptEvent(`${Q}apples_${what}`, JSON.stringify(message));
 let asked = 0;
-/** Has the add-on do something for a player, and tells how much silver they have after that. */
-export async function ask(t, player, what = "ask", more = {}) {
+/** Has the add-on do something for a player, and tells how much silver they have after that. then: what happens in the same tick. */
+export async function ask(t, player, what = "ask", more = {}, then = () => {}) {
     const number = ++asked;
     let answer;
     const listener = system.afterEvents.scriptEventReceive.subscribe(({ id, message }) => {
-        if (id === "quality_of_life_test:apples" && JSON.parse(message).number === number) answer = JSON.parse(message);
+        if (id !== "quality_of_life_test:apples" || JSON.parse(message).number !== number) return;
+        answer = JSON.parse(message);
+        then(answer);
     });
     say(what, { ...more, player: player.name, number });
     await t.until(() => answer, 10, "answer of the add-on");
@@ -43,8 +51,7 @@ export async function ask(t, player, what = "ask", more = {}) {
 }
 /** Uses what somebody holds on a mob. The game doesn't tell the add-on about the clicks of simulated players, so the test does. Returns whether the add-on took the apple. */
 export async function click(t, player, mob) {
-    const { isTaken } = await ask(t, player, "click", { mob: mob.id });
-    if (!isTaken) player.interactWithEntity(mob);
+    const { isTaken } = await ask(t, player, "click", { mob: mob.id }, (answer) => answer.isTaken || player.interactWithEntity(mob));
     await t.wait(6);
     return isTaken;
 }

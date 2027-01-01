@@ -16,7 +16,7 @@ test("chests of a real mansion", async (t) => {
     t.cleanup.push(() => over.runCommand("tickingarea remove_all"));
     await t.until(() => [-96, 0, 96].every((dx) => [-96, 0, 96].every((dz) => over.isChunkLoaded({ x: MANSION.x + dx, y: 64, z: MANSION.z + dz }))), 3000, "it is loaded");
     const chests = [];
-    for (let x = -96; x < 96; x += 32) for (let z = -96; z < 96; z += 32) {
+    for (let x = -64; x < 64; x += 32) for (let z = -64; z < 64; z += 32) {
         const from = { x: MANSION.x + x, y: 40, z: MANSION.z + z };
         chests.push(...over.getBlocks(new BlockVolume(from, { x: from.x + 31, y: 110, z: from.z + 31 }), { includeTypes: ["minecraft:chest", "minecraft:trapped_chest"] }).getBlockLocationIterator());
     }

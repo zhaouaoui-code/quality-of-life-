@@ -52,6 +52,7 @@ Mushroom huts, coffee trees, cafés, ferrite caves, Colories and corn mazes only
 - [Crossed katanas](docs/katanaguard.md)
 - [The Dash Katana](docs/katanadash.md)
 - [Purest iron boots](docs/boots.md)
+- [Purest iron apples and silver hunger](docs/apples.md)
 - [Ferrite caves and thermite](docs/ferrite.md)
 - [Ferrite blocks for building](docs/ferriteset.md)
 - [Colories](docs/colory.md)
