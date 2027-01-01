@@ -16,7 +16,10 @@ import qualityoflife.client.katana.WaterJumper;
 
 @Mixin(LocalPlayer.class)
 abstract class WaterJumpMixin extends AbstractClientPlayer {
-	/** Whether they are on their way up out of the water. */
+	/** Whether they still go up after a jump off the water. */
+	@Unique
+	private boolean qualityOfLife$rises;
+	/** Whether they are on their way out of the water. */
 	@Unique
 	private boolean qualityOfLife$leavesWater;
 	@Unique
@@ -29,7 +32,8 @@ abstract class WaterJumpMixin extends AbstractClientPlayer {
 	@Inject(method = "aiStep", at = @At("HEAD"))
 	private void qualityOfLife$leaveWater(CallbackInfo info) {
 		this.qualityOfLife$autoJumps = false;
-		this.qualityOfLife$leavesWater &= super.isInWater() && getDeltaMovement().y > 0.0;
+		this.qualityOfLife$rises &= getDeltaMovement().y > 0.0;
+		this.qualityOfLife$leavesWater &= this.qualityOfLife$rises && super.isInWater();
 	}
 
 	/** The game presses the key itself for those who walk against a step. */
@@ -42,6 +46,7 @@ abstract class WaterJumpMixin extends AbstractClientPlayer {
 	@WrapOperation(method = "aiStep", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;tryToStartFallFlying()Z"))
 	private boolean qualityOfLife$jumpOffWater(LocalPlayer player, Operation<Boolean> tryToGlide) {
 		if (!this.qualityOfLife$autoJumps && WaterJumper.tryToJump(player, getJumpPower())) {
+			this.qualityOfLife$rises = true;
 			this.qualityOfLife$leavesWater = super.isInWater();
 			return false;
 		}
@@ -53,5 +58,12 @@ abstract class WaterJumpMixin extends AbstractClientPlayer {
 	@Override
 	public boolean isInWater() {
 		return !this.qualityOfLife$leavesWater && super.isInWater();
+	}
+
+	/** Sea armor makes them sink four times as fast, and the server needs a moment to see that they are no longer in the water. */
+	@Override
+	protected double getEffectiveGravity() {
+		double gravity = super.getEffectiveGravity();
+		return this.qualityOfLife$rises ? Math.min(gravity, DEFAULT_BASE_GRAVITY) : gravity;
 	}
 }

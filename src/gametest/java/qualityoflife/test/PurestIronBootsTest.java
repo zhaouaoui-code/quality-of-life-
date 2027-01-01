@@ -285,7 +285,7 @@ public class PurestIronBootsTest {
 	}
 
 	/** One block more than the client allows, because the server may see the player somewhere else. */
-	@GameTest
+	@GameTest(skyAccess = true)
 	public void howFarTheWaterCanBe(GameTestHelper helper) {
 		pool(helper);
 		ServerPlayer player = jumper(helper, 0.0);
@@ -382,9 +382,13 @@ public class PurestIronBootsTest {
 		helper.assertFalse(canJump(player), "It works while flying");
 		player.getAbilities().flying = false;
 
-		player.setGameMode(GameType.SPECTATOR);
-		player.getAbilities().flying = false;
-		helper.assertFalse(canJump(player), "It works for spectators");
+		ServerPlayer ghost = AngryMushlingTest.player(helper, new Vec3(3.5, SURFACE + 0.5, 3.5));
+		ghost.setItemSlot(EquipmentSlot.FEET, boots());
+		ghost.setOnGround(false);
+		ghost.setGameMode(GameType.SPECTATOR);
+		ghost.getAbilities().flying = false;
+		helper.assertFalse(canJump(ghost), "It works for spectators");
+		leave(helper, ghost);
 		player.setGameMode(GameType.CREATIVE);
 		player.getAbilities().flying = false;
 		helper.assertTrue(canJump(player), "It doesn't work in creative mode");

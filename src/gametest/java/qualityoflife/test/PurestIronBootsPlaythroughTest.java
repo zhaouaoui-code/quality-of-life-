@@ -458,9 +458,7 @@ public class PurestIronBootsPlaythroughTest extends Playthrough {
 			double distance = distance(late, 2, true);
 			measured("running and pressing the key %d ticks late: %.2f blocks, %d jumps", late, distance, jumps() - before);
 
-			if (Math.abs(late) <= 2) {
-				check(distance > 11.0 && distance < 14.0 && jumps() - before == 3, "It should be about 12 blocks");
-			}
+			check(distance > 11.0 && distance < 14.5 && jumps() - before == 3, "It should be about 12 blocks");
 		}
 
 		measured("walking: %.2f blocks", distance(0, 2, false));
@@ -922,10 +920,10 @@ public class PurestIronBootsPlaythroughTest extends Playthrough {
 	private void filmLeap() {
 		noon();
 		// The key goes down below the water, and holding it keeps them at the surface.
-		put(atRiver(-4.0, -2.9, 0.0), WEST);
+		put(atRiver(-4.9, -2.9, 0.0), WEST);
 		context.getInput().holdKey(options -> options.keyJump);
 		zoom(50);
-		context.runOnClient(client -> SideCamera.put(client, atRiver(-5.2, 1.7, -6.5), atRiver(-5.2, 0.9, 0.0)));
+		context.runOnClient(client -> SideCamera.put(client, atRiver(-5.9, 1.7, -6.0), atRiver(-5.9, 0.9, 0.0)));
 		hideHud();
 		context.waitTicks(25);
 		this.frames = 0;
