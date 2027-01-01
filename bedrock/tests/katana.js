@@ -296,11 +296,12 @@ test("each katana has its own enchantments", async (t) => {
     for (const level of [1, 2, 3, 3, 3, 3, 3, 3]) for (const hand of ["main", "off"]) {
         spider.victim.removeEffect("slowness");
         const katanas = hand === "main" ? [{ bane_of_arthropods: level }, {}] : [{}, { bane_of_arthropods: level }];
-        await hit(spider, ...katanas, hand === "main" ? 1 : 5);
-        const slow = spider.victim.getEffect("slowness");
-        slowed[hand].push([level, slow?.amplifier, slow?.duration]);
+        const losses = await hit(spider, ...katanas, hand === "main" ? 1 : 5), slow = spider.victim.getEffect("slowness");
+        // Nothing holds it now, and it can jump away
+        if (losses[hand === "main" ? 0 : 3]) slowed[hand].push([level, slow?.amplifier, slow?.duration]);
     }
     t.log("bane", slowed);
+    t.ok(slowed.off.length >= 5 && slowed.main.length >= 5, "most of the hits land on the spider");
     for (const [, amplifier, ticks] of slowed.off) t.ok(amplifier === slowed.main[0][1] && ticks > 15, "how slow the other katana makes a spider");
     const burning = async (main, off) => {
         await hit(two, main, off, 4);

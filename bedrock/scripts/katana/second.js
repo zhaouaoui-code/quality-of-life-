@@ -182,7 +182,7 @@ function throughYellowHearts(target, health, damage) {
     health.resetToMaxValue();
     // Nobody dies from this, and it is still more than the 16 yellow hearts that somebody can have. It gets through however short ago the last hit was
     const most = health.currentValue, part = Math.min(damage, most * 0.9);
-    harm(target, part, { cause: EntityDamageCause.selfDestruct });
+    harm(target, part, { cause: EntityDamageCause.override });
     const lost = most - health.currentValue;
     health.setCurrentValue(red);
     return lost + damage - part;
