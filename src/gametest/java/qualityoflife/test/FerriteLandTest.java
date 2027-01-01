@@ -50,6 +50,7 @@ public class FerriteLandTest extends CaveFilms {
 		play(SEED, () -> {
 			step("caves of " + SEED, this::findCaves);
 			step("below pale gardens from above", () -> photographAbove("ferrite-pale", somePale(CaveLook.OPENING, CaveLook.SPIKE, CaveLook.OPENING, CaveLook.SPIKE, CaveLook.HIDDEN)));
+			step("the others from above", () -> arriveEverywhere("ferrite-land", Stream.concat(pale.stream(), caves.stream()).toList()));
 			step("below pale gardens from inside", () -> photographInside("ferrite-pale", pale.stream().sorted(Comparator.comparingInt(cave -> -cave.cave().getXSpan() * cave.cave().getZSpan())).limit(3).toList()));
 			step("blocks below pale gardens", () -> measure("pale gardens", pale));
 			step("blocks below cherries", () -> measure("cherries", caves));

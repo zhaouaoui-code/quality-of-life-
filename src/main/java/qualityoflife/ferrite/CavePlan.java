@@ -1341,14 +1341,28 @@ final class CavePlan {
 		}
 
 		grow();
-		List<int[]> veins = veins(hollows, count);
+		int walls = walls();
+		List<int[]> veins = veins(hollows, count, walls);
 		vines(hollows, count);
-		patches(hollows, count, veins);
+		patches(hollows, count, walls, veins);
 
 		if (look == CaveLook.HIDDEN) {
 			showX = start[0];
 			showZ = start[2];
 		}
+	}
+
+	/** How many blocks of rock one sees in the whole cave. */
+	private int walls() {
+		int walls = 0;
+
+		for (int i = 0; i < cells.length; i++) {
+			if (!isHollow(i) && touchesAir(x(i), y(i), z(i))) {
+				walls++;
+			}
+		}
+
+		return walls;
 	}
 
 	/** The highest air of the cave in this column, or the lowest height there is. */
@@ -1497,11 +1511,11 @@ final class CavePlan {
 	}
 
 	/**
-	 * Ore and thermite in the walls, mostly where one can see them.
+	 * Iron ferrite and thermite in the walls, mostly where one can see them.
 	 *
 	 * @return all of their blocks
 	 */
-	private List<int[]> veins(int[] hollows, int count) {
+	private List<int[]> veins(int[] hollows, int count, int walls) {
 		List<int[]> others = new ArrayList<>();
 		double size = Math.clamp((reach - 11) / 47, 0, 1);
 		int thermite = Math.clamp(Math.round(0.9 + 3.4 * size + random.nextDouble()), 1, 5);
@@ -1510,7 +1524,9 @@ final class CavePlan {
 			i += vein(hollows[random.nextInt(count)], CaveModel.THERMITE, 4 + random.nextInt(6), others, 9) > 3 ? 1 : 0;
 		}
 
-		int iron = (int) Math.round(4.4 + 20 * Math.pow(size, 0.85) + between(-1, 1.5));
+		// What was planned says little about how big it has become with all its tunnels.
+		double across = Math.clamp((Math.max(sizeX, sizeZ) - 30) / 50.0, 0, 1);
+		int iron = (int) Math.round(2.5 + 8 * across + Math.min(13, walls / 450.0) + between(-1, 1.5));
 
 		for (int attempt = 0; iron > 0 && attempt < 900; attempt++) {
 			iron -= vein(hollows[random.nextInt(count)], CaveModel.IRON, Math.min(iron, 1 + random.nextInt(3)), others, attempt < 400 ? 6 : 3);
@@ -1576,9 +1592,9 @@ final class CavePlan {
 	}
 
 	/** Ordinary ores, each vein in a patch of cobblestone of its own. */
-	private void patches(int[] hollows, int count, List<int[]> veins) {
-		double size = Math.clamp((reach - 11) / 47, 0, 1);
-		long wanted = Math.round(3.2 + 24 * size * (1 - 0.35 * size) + between(-0.7, 0.7));
+	private void patches(int[] hollows, int count, int walls, List<int[]> veins) {
+		// So many that one sees about as many ores as in other caves.
+		long wanted = Math.round(Math.clamp(walls / 250.0, 3, 32) + between(-0.7, 0.7));
 
 		for (int attempt = 0; ores.size() < wanted && attempt < 1200; attempt++) {
 			int[] wall = wall(hollows[random.nextInt(count)], SIDES[random.nextInt(6)]);

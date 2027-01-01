@@ -2,6 +2,7 @@ package qualityoflife.test;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -12,6 +13,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import com.mojang.brigadier.CommandDispatcher;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -41,6 +43,7 @@ import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
 
+import qualityoflife.ferrite.CaveContents;
 import qualityoflife.ferrite.Ferrite;
 import qualityoflife.ferrite.FerriteCavePiece;
 
@@ -109,6 +112,11 @@ public class FerriteCaveTest {
 				for (FerriteCavePiece cave : caves) {
 					sums.merge("caves", 1, Integer::sum);
 					sums.merge("caves " + Caves.size(cave), 1, Integer::sum);
+					CaveContents contents = CaveContents.of(cave);
+					sums.merge("iron " + Caves.size(cave), contents.iron(), Integer::sum);
+					sums.merge("walls", contents.walls(), Integer::sum);
+					sums.merge("seen ores", contents.ores(), Integer::sum);
+					helper.assertTrue(contents.iron() >= (Caves.size(cave).equals("big") ? 10 : 2), "The " + Caves.size(cave) + " cave at " + cave.show() + " in " + seed + " has " + contents);
 					sums.merge("caves " + cave.look(), 1, Integer::sum);
 					boolean isPale = isBelow(cave, gardens);
 					sums.merge("pale caves " + Caves.size(cave), isPale ? 1 : 0, Integer::sum);
@@ -134,6 +142,11 @@ public class FerriteCaveTest {
 			helper.assertTrue(many > 100 && paleShare > 0.12 && paleShare < 0.28, "Of " + many + " pale gardens " + paleShare + " have a cave");
 			helper.assertTrue(nearest[0] > 120.0, "Two are only " + nearest[0] + " blocks apart");
 			helper.assertTrue(Math.abs((double) sums.get("caves OPENING") / sums.get("caves") - 0.25) < 0.12 && Math.abs((double) sums.get("caves SPIKE") / sums.get("caves") - 0.37) < 0.13, "They look like " + sums);
+			double[] iron = Stream.of("small", "middle", "big").mapToDouble(size -> (double) sums.get("iron " + size) / sums.get("caves " + size)).toArray();
+			double ores = 1000.0 * sums.get("seen ores") / sums.get("walls");
+			System.out.println("PLAYTHROUGH measured: small, middle and big caves have " + Arrays.toString(iron) + " iron ferrite, and of 1000 blocks that one sees " + ores + " are ordinary ores");
+			helper.assertTrue(iron[0] > 3.5 && iron[0] < 9.0 && iron[1] > 9.0 && iron[1] < 17.0 && iron[2] > 15.0 && iron[2] < 25.0, "Small, middle and big caves have " + Arrays.toString(iron) + " iron ferrite");
+			helper.assertTrue(ores > 13.0 && ores < 21.0, "Of 1000 blocks that one sees " + ores + " are ordinary ores");
 			helper.succeed();
 		});
 	}

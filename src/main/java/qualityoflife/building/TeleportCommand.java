@@ -204,6 +204,10 @@ public final class TeleportCommand {
 
 	/** Where one can stand on the ground above or below this block. Not on top of huge mushrooms or trees, and not in a cave. */
 	public static @Nullable Vec3 findGround(ServerLevel level, BlockPos pos) {
+		return findGround(level, pos, MAX_STEP);
+	}
+
+	public static @Nullable Vec3 findGround(ServerLevel level, BlockPos pos, int maxStep) {
 		// The heights are only known once the chunk is there.
 		level.getChunk(pos);
 		BlockPos.MutableBlockPos ground = pos.atY(level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, pos.getX(), pos.getZ()) - 1).mutable();
@@ -212,7 +216,7 @@ public final class TeleportCommand {
 			ground.move(Direction.DOWN);
 		}
 
-		return Math.abs(ground.getY() - pos.getY()) > MAX_STEP ? null : findFooting(level, ground.above());
+		return Math.abs(ground.getY() - pos.getY()) > maxStep ? null : findFooting(level, ground.above());
 	}
 
 	private static boolean isPlant(ServerLevel level, BlockPos pos) {

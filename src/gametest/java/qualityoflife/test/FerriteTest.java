@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -20,6 +21,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.SpawnPlacements;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.item.Item;
@@ -156,11 +160,32 @@ public class FerriteTest {
 	@GameTest
 	public void likeStoneForTheGame(GameTestHelper helper) {
 		BlockState ferrite = Ferrite.FERRITE.defaultBlockState();
-		Stream.of(BlockTags.DRIPSTONE_REPLACEABLE, BlockTags.MOSS_REPLACEABLE, BlockTags.LUSH_GROUND_REPLACEABLE, BlockTags.AZALEA_ROOT_REPLACEABLE, BlockTags.SCULK_REPLACEABLE, BlockTags.SCULK_REPLACEABLE_WORLD_GEN)
+		Stream.of(BlockTags.DRIPSTONE_REPLACEABLE, BlockTags.MOSS_REPLACEABLE, BlockTags.LUSH_GROUND_REPLACEABLE, BlockTags.AZALEA_ROOT_REPLACEABLE, BlockTags.SCULK_REPLACEABLE, BlockTags.SCULK_REPLACEABLE_WORLD_GEN, BlockTags.BATS_SPAWNABLE_ON)
 				.forEach(tag -> helper.assertTrue(ferrite.is(tag) && Blocks.STONE.defaultBlockState().is(tag), "Ferrite is not in " + tag.location()));
 		helper.assertTrue(ferrite.is(BlockTags.SULFUR_SPIKE_REPLACEABLE) == Blocks.STONE.defaultBlockState().is(BlockTags.SULFUR_SPIKE_REPLACEABLE), "Spikes of sulfur grow on one of ferrite and stone");
 		Stream.of(BlockTags.STONE_ORE_REPLACEABLES, BlockTags.DEEPSLATE_ORE_REPLACEABLES, BlockTags.BASE_STONE_OVERWORLD).forEach(tag -> helper.assertTrue(!ferrite.is(tag), "Ferrite is in " + tag.location()));
 		helper.succeed();
+	}
+
+	/** In a dark room with this floor. */
+	private static int bats(GameTestHelper helper, Block floor, BlockPos room) {
+		helper.setBlock(room.below(), floor);
+		return (int) IntStream.range(0, 400).filter(i -> SpawnPlacements.checkSpawnRules(EntityTypes.BAT, helper.getLevel(), EntitySpawnReason.NATURAL, helper.absolutePos(room), helper.getLevel().getRandom())).count();
+	}
+
+	@GameTest(maxTicks = 100)
+	public void batsLikeIt(GameTestHelper helper) {
+		BlockPos room = new BlockPos(3, 3, 3);
+		BlockPos.betweenClosed(1, 1, 1, 5, 6, 5).forEach(pos -> helper.setBlock(pos.immutable(), pos.equals(room) || pos.equals(room.above()) ? Blocks.AIR : Ferrite.FERRITE));
+		// Until it is dark in there.
+		helper.startSequence().thenIdle(40).thenExecute(() -> {
+			int ferrite = bats(helper, Ferrite.FERRITE, room);
+			int stone = bats(helper, Blocks.STONE, room);
+			int cobblestone = bats(helper, Blocks.COBBLESTONE, room);
+			System.out.println("PLAYTHROUGH measured: of 400 tries for a bat " + ferrite + " work on ferrite, " + stone + " on stone and " + cobblestone + " on cobblestone");
+			helper.assertTrue(stone > 120 && Math.abs(ferrite - stone) < 80 && cobblestone == 0, "Of 400 tries for a bat " + ferrite + " work on ferrite, " + stone + " on stone and " + cobblestone + " on cobblestone");
+			BlockPos.betweenClosed(1, 1, 1, 5, 6, 5).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+		}).thenSucceed();
 	}
 
 	/** In the patches of cobblestone it breaks the cobblestone and leaves the ore. */

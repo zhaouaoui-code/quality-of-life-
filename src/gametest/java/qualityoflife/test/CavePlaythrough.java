@@ -3,8 +3,10 @@ package qualityoflife.test;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -19,8 +21,13 @@ import net.minecraft.world.entity.player.ChatVisiblity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 
@@ -28,17 +35,22 @@ import org.jspecify.annotations.Nullable;
 
 import qualityoflife.QualityOfLife;
 import qualityoflife.ferrite.CaveLook;
+import qualityoflife.ferrite.Ferrite;
 import qualityoflife.ferrite.FerriteCavePiece;
 
 /** What is needed to play in the ferrite caves of a real world. */
 abstract class CavePlaythrough extends Playthrough {
 	protected static final int RADIUS = 480;
+	/** What one sees in an opening. */
+	private static final Set<Block> MADE = Set.of(Ferrite.FERRITE, Ferrite.IRON_FERRITE, Blocks.MOSS_BLOCK, Blocks.PALE_MOSS_BLOCK, Blocks.PINK_PETALS, Blocks.PALE_MOSS_CARPET);
 	/** Below cherry groves. */
 	protected List<FerriteCavePiece> caves = List.of();
 	/** Below pale gardens. */
 	protected List<FerriteCavePiece> pale = List.of();
 	/** Those that were shown already. */
 	protected final List<FerriteCavePiece> seen = new ArrayList<>();
+	/** Those to which somebody has come with the command. */
+	private final Set<FerriteCavePiece> shown = new HashSet<>();
 
 	protected void play(String seed, Runnable steps) {
 		try (TestSingleplayerContext singleplayer = context.worldBuilder().setUseConsistentSettings(false).adjustSettings(settings -> {
@@ -81,25 +93,86 @@ abstract class CavePlaythrough extends Playthrough {
 
 	/** With the command, as players do. */
 	protected void teleport(FerriteCavePiece cave) {
+		String problem = arrive(cave);
+		check(problem == null, problem);
+	}
+
+	/** Says what is wrong with the place to which the command brings a player, or null. */
+	private @Nullable String arrive(FerriteCavePiece cave) {
 		goTo(Level.OVERWORLD, cave.show().getX(), cave.show().getY() + 30, cave.show().getZ());
 		server(level -> player().setGameMode(GameType.CREATIVE));
+		shown.add(cave);
+		long start = System.nanoTime();
 		command("execute as @p at @s run teleport ferrite_cave");
+		long time = System.nanoTime() - start;
 		context.waitTicks(20);
 		world.getConnection().waitForChunksRender();
 		Vec3 feet = onServer(level -> player().position());
-		System.out.println("PLAYTHROUGH measured: " + cave.look() + " at " + cave.show().toShortString() + ", the player came to " + feet + ", on " + onServer(level -> level.getBlockState(BlockPos.containing(feet).below())));
+		double sight = onServer(level -> sight(level, cave));
+		System.out.println("PLAYTHROUGH measured: " + cave.look() + " at " + cave.show().toShortString() + ", the player came to " + feet + " after " + time / 1000000 + " ms, on " + onServer(level -> level.getBlockState(BlockPos.containing(feet).below())) + ", and it takes " + Math.round(1000.0 * sight) / 10.0 + "% of the picture");
+
 		// The way into an opening is long.
-		check(feet.distanceTo(Vec3.atBottomCenterOf(cave.show())) < (cave.look() == CaveLook.OPENING ? 40.0 : 24.0), "The player is somewhere else");
+		if (feet.distanceTo(Vec3.atBottomCenterOf(cave.show())) > (cave.look() == CaveLook.OPENING ? 40.0 : 24.0)) {
+			return "The player is at " + feet + " and not at " + cave.show().toShortString();
+		}
+
+		boolean isInSight = sight > (cave.look() == CaveLook.OPENING ? 0.05 : 0.002) || cave.look() == CaveLook.HIDDEN;
+		return isInSight ? null : "From " + feet + " one doesn't see the " + cave.look() + " at " + cave.show().toShortString();
+	}
+
+	/** What part of the picture of a player who has just arrived shows the thermite of a spike, or the rock, the moss and the dark of an opening. */
+	private double sight(ServerLevel level, FerriteCavePiece cave) {
+		Vec3 eyes = player().getEyePosition();
+		Vec3 ahead = player().getLookAngle();
+		Vec3 up = player().getUpVector(1.0F);
+		Vec3 aside = ahead.cross(up);
+		double edge = Math.tan(Math.toRadians(35.0));
+		int seen = 0;
+
+		for (int x = -64; x <= 64; x++) {
+			for (int y = -36; y <= 36; y++) {
+				Vec3 way = ahead.add(aside.scale(edge * x / 36.0)).add(up.scale(edge * y / 36.0)).normalize();
+				BlockHitResult hit = level.clip(new ClipContext(eyes, eyes.add(way.scale(40.0)), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, CollisionContext.empty()));
+				BlockState state = level.getBlockState(hit.getBlockPos());
+				BlockPos pos = cave.isHollow(hit.getBlockPos()) ? hit.getBlockPos() : hit.getBlockPos().relative(hit.getDirection());
+
+				if (hit.getType() == HitResult.Type.MISS) {
+					continue;
+				}
+
+				if (cave.look() == CaveLook.SPIKE ? state.is(Ferrite.THERMITE) : cave.isHollow(pos) && (MADE.contains(state.getBlock()) || level.getBrightness(LightLayer.SKY, pos) < 12)) {
+					seen++;
+				}
+			}
+		}
+
+		return seen / (129.0 * 73.0);
+	}
+
+	/** Every opening and every spike that no other step has shown. */
+	protected void arriveEverywhere(String prefix, List<FerriteCavePiece> all) {
+		List<String> problems = new ArrayList<>();
+		int number = 0;
+
+		for (FerriteCavePiece cave : all) {
+			if (cave.look() != CaveLook.HIDDEN && !shown.contains(cave)) {
+				Optional.ofNullable(arrive(cave)).ifPresent(problems::add);
+				photograph(prefix + "-arrival-" + ++number + "-" + cave.look().name().toLowerCase());
+			}
+		}
+
+		check(problems.isEmpty(), String.join("; ", problems));
 	}
 
 	// Pictures
 
 	protected void photographAbove(String prefix, List<FerriteCavePiece> some) {
+		List<String> problems = new ArrayList<>();
 		int number = 0;
 
 		for (FerriteCavePiece cave : some) {
 			CaveLook look = cave.look();
-			teleport(cave);
+			Optional.ofNullable(arrive(cave)).ifPresent(problems::add);
 			String name = prefix + "-above-" + ++number + "-" + look.name().toLowerCase();
 			photograph(name);
 			Vec3 show = look == CaveLook.OPENING ? onServer(level -> player().pick(20.0, 1.0F, false).getLocation()) : Vec3.atBottomCenterOf(cave.show());
@@ -118,6 +191,8 @@ abstract class CavePlaythrough extends Playthrough {
 			lookAt(show);
 			photograph(name + "-far");
 		}
+
+		check(problems.isEmpty(), String.join("; ", problems));
 	}
 
 	/** Where one sees furthest, in caves with torches. */

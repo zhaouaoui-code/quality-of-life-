@@ -27,6 +27,7 @@ public class FerriteCavePlaythroughTest extends CavePlaythrough {
 		play("42", () -> {
 			step("caves of 42", this::findCaves);
 			step("pictures from above", this::photographAbove);
+			step("the others from above", () -> arriveEverywhere("ferrite", caves));
 			step("pictures from inside", this::photographInside);
 			step("blocks", this::measure);
 		});

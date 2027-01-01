@@ -536,8 +536,8 @@ What the game puts into other caves can be in these too, such as a mineshaft, a 
 | Iron Ferrite | A stone pickaxe or better | Smelt 1 in a furnace or blast furnace to get 1 **purest iron ingot** |
 | Thermite | Any pickaxe | Gunpowder turns it into lava |
 
-- There is more iron ferrite the bigger the cave is: about 5 in a small one, and up to 25 in a big one, most of it where you can see it. Fortune doesn't give more. Mining TNT and mining dynamite leave it in the wall for you.
-- **Other ores lie in patches of cobblestone** in the walls, floors and ceilings, about 4 in a small cave and up to 20 in a big one: coal, copper, iron, gold, redstone, lapis, diamond, and emerald below cherry groves.
+- There is more iron ferrite the bigger the cave is: about 6 in a small one, and 15 to 25 in a big one, most of it where you can see it. Fortune doesn't give more. Mining TNT and mining dynamite leave it in the wall for you.
+- **Other ores lie in patches of cobblestone** in the walls, floors and ceilings, about 4 in a small cave and 10 to 30 in a big one: coal, copper, iron, gold, redstone, lapis, diamond, and emerald below cherry groves.
   They are about as frequent as in normal caves at the same height, so mostly you find coal and copper. Below height 0 it is cobbled deepslate. Mining TNT and mining dynamite break the cobblestone and leave these ores too.
 - **Thermite burns when gunpowder burns beside it, on it or below it.** Pour some there and light it, and see "Gunpowder fuse" for how. The thermite turns white-hot, sprays sparks, and 2 seconds later it is a **full source of lava**.
   - **Burning thermite and lava light all thermite that they touch.** So the fire runs through a whole vein, block after block, no matter how long it is. Lava does it at once, also from a bucket or a dispenser, and also while it flows.
