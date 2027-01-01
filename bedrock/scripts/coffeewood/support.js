@@ -11,6 +11,7 @@ const OPENS = new Set([GATE, TRAPDOOR]);
 export function holdsNot({ block, blockFace, itemStack, player }) {
     const thing = itemStack?.typeId ?? "", { typeId } = block;
     if (!NEEDS_SUPPORT.test(thing)) return false;
+    if (thing === "minecraft:ladder" && typeId === STAIRS) return true;
     if (typeId === FENCE) return thing === "minecraft:ladder";
     if (!IN_PARTS.has(typeId) || (OPENS.has(typeId) && !player.isSneaking)) return false;
     // Snow lies on leaves

@@ -81,7 +81,7 @@ export function isWhole(block, side) {
     if (!block || block.isAir || block.isLiquid) return false;
     if (block.typeId === STAIRS) return isWholeStairs(block, side);
     if (HOLDS_NOTHING.test(block.typeId)) return false;
-    if (side === Direction.Up && (HOLDS_ANYTHING.has(block.typeId) || (block.typeId === "minecraft:snow_layer" && stateOf(block, "minecraft:height") === 7))) return true;
+    if (side === Direction.Up && (HOLDS_ANYTHING.has(block.typeId) || (block.typeId === "minecraft:snow_layer" && block.permutation.getState("height") === 7))) return true;
     const step = STEP[side], middle = block.center(), axis = step.x ? "x" : step.y ? "y" : "z";
     const end = Math.floor(middle[axis]) + (step[axis] > 0 ? 1 : 0);
     const [across, along] = /** @type {("x" | "y" | "z")[]} */ (["x", "y", "z"]).filter((one) => one !== axis);
@@ -98,9 +98,12 @@ export function isWhole(block, side) {
     return true;
 }
 
+/** Takes a block away, but not the water in it. @param {Block} block */
+export const clear = (block) => block.setType(block.isWaterlogged ? "minecraft:water" : "minecraft:air");
+
 /** Takes a block away that has lost what it was attached to, and leaves it there as an item. @param {Block} block */
 export function popOff(block) {
     const { dimension, typeId } = block, middle = block.center();
-    block.setType("minecraft:air");
+    clear(block);
     drop(dimension, middle, typeId);
 }

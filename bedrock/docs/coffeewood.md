@@ -30,4 +30,3 @@ Planks and bark have four looks that are mixed at random, so that a big wall doe
 - You can walk through the leaf of an open door.
 - What you tap of stairs is always the whole block, not only the steps.
 - Dispensers can't put bone meal on Coffee Saplings.
-- Coffee Leaves can't hold water, unlike all other things of coffee wood that aren't whole blocks.

@@ -4,7 +4,7 @@ import { world } from "@minecraft/server";
 import { drop, isCreative } from "../lib/items.js";
 import { blockAt } from "../lib/places.js";
 import { add, key, SIDES } from "../lib/vectors.js";
-import { change, stateOf } from "./blocks.js";
+import { change, clear, stateOf } from "./blocks.js";
 import { LEAVES } from "./kinds.js";
 
 /** @typedef {import("@minecraft/server").Block} Block */
@@ -52,7 +52,7 @@ export function loosen({ block, dimension }) {
 function fall(block) {
     const { dimension, permutation } = block, middle = block.center();
     const left = world.gameRules.doTileDrops ? world.getLootTableManager().generateLootFromBlockPermutation(permutation) ?? [] : [];
-    block.setType("minecraft:air");
+    clear(block);
     for (const stack of left) dimension.spawnItem(stack, middle);
 }
 

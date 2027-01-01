@@ -4,6 +4,7 @@ from itertools import combinations
 import numpy as np
 from PIL import Image
 
+from . import coffeewood_models as models
 from .lib import JAVA, block_model, full
 from .lightning_looks import check_size
 from .structures import VERSION, Byte, write_bedrock
@@ -40,7 +41,8 @@ def leaves(pack):
         # A block can't be as wide here as it is in Java
         cube.update({"rotation": [max(-STEEPEST, min(angle, STEEPEST)) for angle in cube["rotation"]]} if "rotation" in cube else {})
     check_size(bones)
-    pack.geometry("blocks/coffee_leaves", "quality_of_life.coffee_leaves", bones, (16, 16))
+    # With its twigs it is wider than a slot, so it is shown a little smaller than other blocks
+    pack.geometry("blocks/coffee_leaves", "quality_of_life.coffee_leaves", bones, (16, 16), item_display_transforms=models.display(scale=0.5, down=-0.5))
     culling(pack, bones)
     materials = {material: {"texture": filled(pack, source.split("/")[-1]), "render_method": "alpha_test_single_sided_to_opaque"} for material, source in textures.items() if material != "particle"}
     materials["twig"].update({"ambient_occlusion": 0.0, "face_dimming": False})
@@ -69,6 +71,7 @@ def leaves(pack):
         "map_color": "#007c00",
         "flammable": {"catch_chance_modifier": 30, "destroy_chance_modifier": 60, "lava_flammable": "always"},
         "movable": {"movement_type": "popped"},
+        "liquid_detection": {"detection_rules": [{"liquid_type": "water", "can_contain_liquid": True}]},
         "tags": ["minecraft:is_hoe_item_destructible", "minecraft:is_shears_item_destructible", "not_feature_replaceable"],
         "loot": "loot_tables/quality_of_life/blocks/coffee_leaves.json",
         full("coffee_leaves"): {},

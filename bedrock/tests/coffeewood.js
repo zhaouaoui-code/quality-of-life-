@@ -941,6 +941,15 @@ test("coffee wood in water, in pots and on pistons", async (t) => {
         result[name] = [0, 4].map((z) => `${t.block(x, 0, z).canContainLiquid(LiquidType.Water)} ${t.block(x, 0, z).canBeDestroyedByLiquidSpread(LiquidType.Water)}`).join(" / ");
     }
     t.log("holds water, washed away", result);
+    for (const [name, holds] of Object.entries(result)) t.equal(holds.split(" / ")[1], holds.split(" / ")[0], `water and ${name}`);
+    // what falls down under water leaves the water there
+    t.set(-20, 0, 0, `${COFFEE}pressure_plate`);
+    t.set(-24, 0, 0, `${COFFEE}slab`);
+    for (const x of [-20, -24]) t.block(x, 0, 0).setWaterlogged(true);
+    await t.wait(2);
+    t.set(-20, -1, 0, "minecraft:air");
+    await t.wait(3);
+    t.equal(`${t.block(-20, 0, 0).typeId} ${t.block(-24, 0, 0).isWaterlogged}`, "minecraft:water true", "water where a plate was, and in a slab");
     const player = t.player(0, 0, 10);
     await t.wait(10);
     t.set(0, 0, 12, "minecraft:flower_pot");
