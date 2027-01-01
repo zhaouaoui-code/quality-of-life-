@@ -123,8 +123,8 @@ def cut(pack):
     picture = pack.image("particle/katana_cut", sheet)
     # Whoever dashes with two katanas rushes past them. So they come along a little, or that player wouldn't see them
     along = {"emitter_shape_point": {"direction": [f"variable.way.{way}" for way in "xyz"]}, "particle_initial_speed": "variable.speed"}
-    for name, moves in (("katana_cut", {}), ("katana_dash_cut", along)):
-        shown(pack, name, picture, sheet, len(DRAWN), {"size": ["variable.size", "variable.size"], "facing_camera_mode": "rotate_xyz"}, "variable.lean", LINE, LINE, "variable.light", moves)
+    for name, frames, moves in (("katana_cut", len(DRAWN), {}), ("katana_dash_cut", len(DRAWN) - 1, along)):
+        shown(pack, name, picture, sheet, frames, {"size": ["variable.size", "variable.size"], "facing_camera_mode": "rotate_xyz"}, "variable.lean", LINE, LINE, "variable.light", moves)
 
 
 def shade(part):

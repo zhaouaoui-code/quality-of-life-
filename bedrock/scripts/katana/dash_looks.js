@@ -1,8 +1,7 @@
 // What everybody sees and hears of a dash with two katanas. gen/katanadash.py makes the movements, and gen/katana_looks.py draws the cuts.
 import { MolangVariableMap, system, world } from "@minecraft/server";
 import { playSound, showParticle } from "../lib/places.js";
-import { add, times } from "../lib/vectors.js";
-import { drawLine } from "./slash.js";
+import { add, minus, normalize, times } from "../lib/vectors.js";
 
 /** @typedef {import("@minecraft/server").Entity} Entity */
 /** @typedef {import("@minecraft/server").Player} Player */
@@ -10,14 +9,14 @@ import { drawLine } from "./slash.js";
 
 /** How long the player stands there with the blades torn apart, in ticks, until the hands are back. */
 const OPENING = 12;
-/** Both cuts through whoever is in the way: to which side they lean, in degrees from straight down, and how high they sound. They cross each other. */
-const CROSS = [{ lean: -42, pitch: 1.3 }, { lean: 42, pitch: 1.5 }];
-/** How long these are, in blocks, how high above the feet, and how much later the second one sounds, in ticks. */
-const SIZE = 1.15, HEIGHT = 1.15, APART = 2;
+/** Both cuts through whoever is in the way: which line of the picture it is, 42 degrees to one side and to the other one, and how high they sound. So they cross each other, from wherever somebody looks at them. */
+const CROSS = [{ lean: 3, pitch: 1.3 }, { lean: 15, pitch: 1.5 }];
+/** How long these are, in blocks, how high above the feet, how far in front of somebody, and how much later the second one sounds, in ticks. */
+const SIZE = 1.15, HEIGHT = 1.15, IN_FRONT = 0.65, APART = 2;
 /** From how far one sees them, in blocks. */
 const SEEN = 48;
-/** For the player's own eyes they are this far ahead and come along this fast, in blocks per second. Otherwise they would be behind them at once. And they fill no more than this part of the view. */
-const AHEAD = 1.5, ALONG = 14, NEAR = 0.3;
+/** For the player's own eyes they are this far ahead and come along this fast, in blocks per second. Otherwise they would be behind them at once. So near they are only this long, or they would fill the view, and above the blades. */
+const AHEAD = 1.1, ALONG = 20, NEAR = 0.6, BELOW = 0.2;
 
 /** Who just tore the blades apart, and when. @type {Map<string, number>} */
 const opened = new Map();
@@ -54,13 +53,16 @@ export const showEnd = (player) => play(player, "still");
 
 /** Both blades cut somebody who is in the way. @param {Player} player @param {Entity} target @param {Vector3} way */
 export function showHit(player, target, way) {
-    const { dimension } = player, { center, extent } = target.getAABB(), side = { x: -way.z, y: 0, z: way.x };
-    const at = { ...center, y: center.y - extent.y + Math.min(HEIGHT, extent.y * 1.2) }, own = add(player.getHeadLocation(), { ...times(way, AHEAD), y: HEIGHT - 1.62 });
+    const { dimension } = player, { center, extent } = target.getAABB();
+    const at = { ...center, y: center.y - extent.y + Math.min(HEIGHT, extent.y * 1.2) }, own = add(player.getHeadLocation(), { ...times(way, AHEAD), y: -BELOW });
     for (const viewer of dimension.getPlayers({ location: at, maxDistance: SEEN })) for (const { lean } of CROSS) {
-        const angle = lean * Math.PI / 180, line = { ...times(side, Math.sin(angle)), y: -Math.cos(angle) }, isOwn = viewer.id === player.id, variables = new MolangVariableMap();
+        const isOwn = viewer.id === player.id, place = isOwn ? own : add(at, times(normalize(minus(viewer.getHeadLocation(), at)), IN_FRONT)), variables = new MolangVariableMap();
         variables.setVector3("variable.way", way);
         variables.setFloat("variable.speed", isOwn ? ALONG : 0);
-        drawLine(viewer, "katana_dash_cut", isOwn ? own : at, line, isOwn ? { size: AHEAD * NEAR * 2, light: 0.9 } : { size: SIZE, light: 1 }, variables);
+        variables.setFloat("variable.lean", lean);
+        variables.setFloat("variable.size", isOwn ? NEAR : SIZE);
+        variables.setFloat("variable.light", 1);
+        viewer.spawnParticle("quality_of_life:katana_dash_cut", place, variables);
     }
     CROSS.forEach(({ pitch }, i) => void system.runTimeout(() => playSound(dimension, "item.spear.attack_miss", at, { pitch }), i * APART));
 }

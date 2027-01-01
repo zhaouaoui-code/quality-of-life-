@@ -44,9 +44,10 @@ function wasSaved(wound) {
 
 /** @param {Wound} wound */
 function hurt({ by, target }) {
-    const health = target.getComponent("minecraft:health"), source = { cause: EntityDamageCause.override, damagingEntity: by.isValid ? by : undefined };
+    const health = target.getComponent("minecraft:health");
     if (!health) return;
-    const left = health.currentValue - DAMAGE;
+    // The game pushes them away from whoever hurts them, so it only hears who that is when they die
+    const left = health.currentValue - DAMAGE, source = { cause: EntityDamageCause.override, damagingEntity: left <= 0 && by.isValid ? by : undefined };
     // Only the game knows how many yellow hearts somebody has, and how they die
     if (target.getEffect("absorption")) harm(target, DAMAGE, source);
     else if (left > 0) {

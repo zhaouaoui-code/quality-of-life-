@@ -37,6 +37,7 @@ import { putOut, shelter, unshelter, wasHit } from "./unhurt.js";
  * @property {number} pushed how far the last push should have brought them since then
  * @property {boolean} follows whether the player goes along the ground, and not through the air
  * @property {number | undefined} end when it was over
+ * @property {number} rushed when the player was last seen shooting forward
  * @property {Set<string>} met everybody who got a cut
  */
 
@@ -45,12 +46,12 @@ const CROSSING = 2, AFTER = 2;
 /** How far the player gets in each tick, in blocks. That makes 7. And how much of that is left in water. */
 const STEPS = [1.5, 1.4, 1.25, 1.1, 0.95, 0.8], IN_WATER = 0.5;
 /** Whoever runs or walks meanwhile gets faster or slower by that. So each push makes up for the last ones, but not by more than this part of it. */
-const LEAST = 0.8, MOST = 1.1;
+const LEAST = 0.4, MOST = 1.1;
 /** Whoever gets no further than this part of a push, and has no more room than this, has come to a wall. */
 const STUCK = 0.3, NO_ROOM = 0.1;
 /** As fast somebody flies on who is in the air then, in blocks per tick, like after a jump while running. */
 const FLIES_ON = 0.28;
-/** With a slow connection the player can be behind by so many ticks, and is still on the way if they are faster than this, in blocks per tick. */
+/** Whoever is faster than this, in blocks per tick, is still on the way. With a slow connection that can be so many ticks later. */
 const LATE = 10, FAST = 0.5;
 /** So long after the end they can dash again. */
 const REST = 200;
@@ -94,7 +95,7 @@ const canDash = (player) => hasTwo(player) && isAlive(player) && player.getGameM
 export function dash(player) {
     if (isGuarding(player) || !canDash(player) || hasToRest(player, resting) || isTooHungry(player)) return;
     dashes.set(player.id, {
-        player, dimension: player.dimension.id, start: system.currentTick, way: { x: 0, y: 0, z: 1 }, part: 1, from: player.location, last: player.location, pushed: 0, follows: false, end: undefined, met: new Set(),
+        player, dimension: player.dimension.id, start: system.currentTick, way: { x: 0, y: 0, z: 1 }, part: 1, from: player.location, last: player.location, pushed: 0, follows: false, end: undefined, rushed: system.currentTick, met: new Set(),
     });
     setGuarding(player.id, true);
     shelter(player);
@@ -141,11 +142,12 @@ const wayFrom = (tick) => STEPS.slice(tick).reduce((sum, step) => sum + step, 0)
 function go(dash, tick) {
     const { end, from, last, part, player, pushed, way } = dash, at = player.location, moved = dot(minus(at, last), way), now = system.currentTick;
     dash.last = at;
+    if (moved > FAST) dash.rushed = now;
     if (end !== undefined) {
         cutAll(dash, last, moved);
         // What tried to hurt them may have pushed them
         if (wasHit(player)) send(() => move(player, flyOn(player, way)));
-        if (now - end >= AFTER && (moved < FAST || now - end >= LATE)) finish(dash);
+        if (now - Math.max(end, Math.min(dash.rushed, end + LATE)) >= AFTER) finish(dash);
         return;
     }
     dash.follows ||= player.isOnGround;
@@ -173,9 +175,10 @@ function move(player, speed) {
 
 /** The way is over, and the blades are torn apart. @param {Dash} dash */
 function arrive(dash) {
-    const { player, way } = dash;
+    const { follows, player, way } = dash, below = follows ? lookAhead(player, way, 0, true) : undefined;
     dash.end = system.currentTick;
-    send(() => move(player, flyOn(player, way)));
+    // Whoever just climbed a step is still a little above it
+    send(() => move(player, below?.isAbove ? { x: 0, y: Math.min(below.up, 0), z: 0 } : flyOn(player, way)));
     letGo(player);
     showOpening(player);
 }
@@ -266,5 +269,5 @@ if (TESTING) system.afterEvents.scriptEventReceive.subscribe(({ id, message, sou
     if (id === "quality_of_life:dash_lag") lag = Number(message);
     if (id === "quality_of_life:dash_rest" && player) resting.begin(player, Number(message));
     if (id === "quality_of_life:dash_forget" && player) resting.forget(player);
-    if (id === "quality_of_life:dash_look" && player) system.sendScriptEvent("quality_of_life_test:dash", JSON.stringify({ player: player.id, dashes: dashes.has(player.id), rests: resting.of(player) }));
+    if (id === "quality_of_life:dash_look" && player) system.sendScriptEvent("quality_of_life_test:dash", JSON.stringify({ player: player.id, dashes: dashes.has(player.id), waits: resting.of(player) }));
 });

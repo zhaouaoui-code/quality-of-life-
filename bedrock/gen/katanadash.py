@@ -13,7 +13,7 @@ from .katanaguard import FAR, FAR_TURN, own_view, ticks, turned
 from .lightning_looks import particle
 
 # When the blades are crossed, when they are apart, until when they stay there, and when the hands are back
-CROSSED, APART, STAYS, BACK = 2, 2.5, 7.5, 11.5
+CROSSED, APART, STAYS, BACK = 2, 3, 7.5, 11.5
 # It also ends by itself, if nothing else is played for so many ticks
 LONGEST = 24
 
@@ -33,10 +33,10 @@ class Stand:
 STRAIGHT, RUSHES, LOW = Stand(0, 0, (0, 0)), Stand(38, 2.4, (-32, 42)), Stand(24, 4.1, (-50, 48))
 # How far the arms are lifted when the blades are crossed, seen from the body that leans forward, and how much nearer the right one is
 ARM, ARM_IN_FRONT = -92, -0.7
-# Where the right arm and its blade point when they are apart
-ARM_APART, BLADE_APART, EDGE_APART = np.array([0.9, -0.22, 0.4]), np.array([0.5, -0.1, 0.86]), np.array([-0.86, 0, 0.5])
+# Where the right arm, its blade and the edge of that point on half of the way to the side, and when they are apart
+WAYS = [[np.array(way) for way in ways] for ways in (((0.75, -0.3, -0.6), (0.85, 0.05, -0.5), (0.5, 0, 0.85)), ((0.9, -0.22, 0.4), (0.5, -0.1, 0.86), (-0.86, 0, 0.5)))]
 # By the own eyes: how far back and down a hit would push crossed blades to get them where they are here. How far apart they go, in blocks, and how far they turn then
-NEARER, ASIDE, ASIDE_TURN = 1.5, np.array([0.5, 0.02, 0.05]), -118
+NEARER, ASIDE, ASIDE_TURN = 2, np.array([0.3, 0.02, 0]), -95
 
 
 def build(pack):
@@ -61,10 +61,14 @@ def turn_of(angle):
     return bone((0, 0, 0), rotation=(angle, 0, 0))[0]
 
 
+def along(crossed, half, whole, part):
+    return between(crossed, half, 2 * part) if part < 0.5 else between(half, whole, 2 * part - 1)
+
+
 def arm_of(side, lean, apart):
     """How the arm is turned compared to the body."""
-    way, hang = ARM_APART / np.linalg.norm(ARM_APART) * (side, 1, 1), frame(DOWN, AHEAD)
-    return between(turn_of(ARM), turn_of(lean).T @ frame(way, AHEAD) @ hang.T, apart)
+    hang = frame(DOWN, AHEAD)
+    return along(turn_of(ARM), *(turn_of(lean).T @ frame(arm * (side, 1, 1), AHEAD) @ hang.T for arm, _, _ in WAYS), apart)
 
 
 def katana_of(side, apart):
@@ -74,9 +78,9 @@ def katana_of(side, apart):
     if side < 0:
         flip = np.diag([-1.0, 1.0, 1.0])
         crossed, place = flip @ crossed @ flip, flip @ place
-    flip = (side, 1, 1)
-    open_ = (turn_of(LOW.values[0]) @ arm_of(side, LOW.values[0], 1)).T @ frame(BLADE_APART * flip, EDGE_APART * flip) @ lies.T
-    return between(crossed, open_, apart), (place + crossed @ holds - holds) * (1 - apart), holds
+    flip, lean = (side, 1, 1), LOW.values[0]
+    apart_ = ((turn_of(lean) @ arm_of(side, lean, part)).T @ frame(blade * flip, edge * flip) @ lies.T for part, (_, blade, edge) in zip((0.5, 1), WAYS))
+    return along(crossed, *apart_, apart), (place + crossed @ holds - holds) * (1 - apart), holds
 
 
 def timeline(moments):
