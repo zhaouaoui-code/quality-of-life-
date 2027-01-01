@@ -6,7 +6,8 @@
 
 Surround a **string** with 8 sticks to make a Pan. You can put it down anywhere. What is in it drops with it when it breaks.
 
-- Use it with Coffee Berries to put one in, and hold to go on. Up to 9 fit in, and **each of them dries on its own**.
+- Use it with Coffee Berries to put one in. Up to 9 fit in, and **each of them dries on its own**.
+  With a mouse or a controller, hold the button to put in more. On a touch screen tap again for each one, because holding breaks the Pan.
 - They dry while the sun shines on them: the Pan needs open sky above it, daytime, and no rain or snow. Glass above it is fine, leaves are not. Below glass, rain doesn't matter either.
   Nights don't count, whether you sleep through them or not. Berries also dry while you are far away.
 - After **3 days** in the sun they are a light roast, after **6 days** a mid roast, and after **9 days** a dark roast. You can see that in the Pan.

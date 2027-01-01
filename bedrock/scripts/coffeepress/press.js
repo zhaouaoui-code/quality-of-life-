@@ -32,8 +32,13 @@ const stepOf = (permutation) => Number(permutation.getState(STEP_STATE));
 const isBrewing = (permutation) => stepOf(permutation) >= WATER && stepOf(permutation) < READY && beansIn(permutation).length === ENOUGH;
 /** @param {string} roast */
 const beanOf = (roast) => `quality_of_life:${roast}_roast_beans`;
+/** @param {string} roast */
+const coffeeOf = (roast) => `quality_of_life:${roast}_roast_coffee`;
 /** Only water, and no other potion. @param {ItemStack} stack */
 const isWater = (stack) => stack.typeId === "minecraft:potion" && stack.getComponent("minecraft:potion")?.potionEffectType.id === "minecraft:water";
+
+/** Whoever has just taken one may still hold the button, or want to drink it. A press leaves it alone. @param {ItemStack | undefined} stack */
+export const isCoffee = (stack) => ROASTS.some((roast) => stack?.typeId === coffeeOf(roast));
 
 /** @param {Block} block @param {string[]} beans @param {number} step */
 function show(block, beans, step) {
@@ -70,9 +75,10 @@ function needs(permutation) {
 
 /** A click on a press, with whatever somebody holds. @param {Player} player @param {Block} block */
 export function use(player, block) {
-    if (!block.isValid || block.typeId !== PRESS || player.playerPermissionLevel === PlayerPermissionLevel.Visitor) return;
+    const stack = worn(player);
+    if (!block.isValid || block.typeId !== PRESS || player.playerPermissionLevel === PlayerPermissionLevel.Visitor || isCoffee(stack)) return;
     const { permutation } = block, beans = beansIn(permutation), step = stepOf(permutation), isReady = step === READY;
-    const isOpen = !isReady && !isBrewing(permutation), stack = worn(player), roast = ROASTS.find((one) => stack?.typeId === beanOf(one));
+    const isOpen = !isReady && !isBrewing(permutation), roast = ROASTS.find((one) => stack?.typeId === beanOf(one));
     if (isOpen && roast && beans.length < ENOUGH) {
         useUp(player);
         show(block, [...beans, roast], step);
@@ -84,7 +90,7 @@ export function use(player, block) {
         sound(block, "bottle.empty");
     } else if (isReady && stack?.typeId === BOTTLE) {
         useUp(player);
-        hand(player, new ItemStack(`quality_of_life:${beans[0] ?? ROASTS[0]}_roast_coffee`));
+        hand(player, new ItemStack(coffeeOf(beans[0] ?? ROASTS[0])));
         show(block, [], NO_WATER);
         sound(block, "bottle.fill");
     } else if (isOpen && !stack && player.isSneaking && beans.length) {

@@ -12,6 +12,12 @@ APART = 3.7
 # Coffee berries are red or yellow. In these places of a pan they are yellow, as in Java.
 YELLOW = {1, 3, 8}
 SIFTED = ["sand", "red_sand", "gravel"]
+# For what is no full block: a chest below it opens, fences and panes don't reach out to it, and no snow lies on it
+NOT_FULL = {
+    "chest_obstruction": {"obstruction_rule": "never"},
+    "connection_rule": {"accepts_connections_from": "none"},
+    "precipitation_interactions": {"precipitation_behavior": "obstruct_rain"},
+}
 IN_HAND = {"rotation": [75, 45, 0], "translation": [0, 2.5, 1], "scale": [0.45, 0.45, 0.45]}
 # As in Java
 DISPLAY = {
@@ -78,6 +84,7 @@ def body(pack, name, models):
         "selection_box": {"origin": [-7.5, 0, -7.5], "size": [15, 4, 15]},
         "destructible_by_mining": {"base_time_to_destroy": 0.5},
         "destructible_by_explosion": {"explosion_resistance": 0.5},
+        **NOT_FULL,
         "light_dampening": 0,
         "map_color": "#8f7748",
         # Somebody can put it down in the river where they found something

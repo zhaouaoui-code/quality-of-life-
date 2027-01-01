@@ -571,6 +571,15 @@ test("pouring gunpowder", async (t) => {
         t.ok(!isPowder(t, -1, 1, 3), `in the air above a ${low}`);
     }
     player.isSneaking = false;
+    // A pan with something in it is used, too
+    t.set(-1, 0, 3, `${Q}pan`);
+    player.setItem(new ItemStack(`${Q}coffee_berries`), 0, true);
+    await pour(-1, 0, 3);
+    t.ok(!t.held(player), "the berry went into the pan");
+    player.setItem(new ItemStack("minecraft:gunpowder", 8), 0, true);
+    await t.wait(4);
+    await use(t, player, -1, 0, 3, Direction.North);
+    t.ok(!isPowder(t, -1, 0, 2), "beside a pan that is used");
     t.set(-1, 0, 3, "minecraft:air");
     t.equal(t.held(player).amount, 8, "left after trying at a press and pans");
     t.set(-3, 0, 2, "minecraft:hopper");

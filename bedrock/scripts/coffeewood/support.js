@@ -1,10 +1,13 @@
 // The game takes blocks that are not its own for full blocks, and would hang torches on half a slab or on a gate.
 import { Direction } from "@minecraft/server";
+import { METAL_PAN } from "../coffee/metal.js";
+import { PAN } from "../coffee/roasts.js";
+import { PRESS } from "../coffeepress/press.js";
 import { beside, isWhole } from "./blocks.js";
 import { BUTTON, DOOR, FENCE, GATE, LEAVES, PLATE, SAPLING, SLAB, STAIRS, TRAPDOOR } from "./kinds.js";
 
 const NEEDS_SUPPORT = /(torch|rail|_button|lever|ladder|_pressure_plate|_door|lantern|:redstone|repeater|comparator|flower_pot|hanging_sign|snow_layer|candle|:bell|tripwire_hook|amethyst_(cluster|bud)|pointed_dripstone|leaf_litter|turtle_egg|sea_pickle|coral_fan|spore_blossom|hanging_roots|glow_berries|:vine|weeping_vines|twisting_vines|glow_lichen|sculk_vein|resin_clump)$/;
-const IN_PARTS = new Set([SLAB, STAIRS, FENCE, GATE, TRAPDOOR, LEAVES, PLATE, BUTTON, DOOR, SAPLING]);
+const IN_PARTS = new Set([SLAB, STAIRS, FENCE, GATE, TRAPDOOR, LEAVES, PLATE, BUTTON, DOOR, SAPLING, PRESS, PAN, METAL_PAN]);
 const IS_USED = new Set([GATE, TRAPDOOR, BUTTON, DOOR]);
 /** These hold on to leaves as well. */
 const CREEPS = /(:vine|glow_lichen|sculk_vein|resin_clump)$/, GROWS_ON_LEAVES = /(snow_layer|twisting_vines)$/;

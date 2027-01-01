@@ -262,6 +262,17 @@ test("holding the button puts both beans in", async (t) => {
     player.stopBuild();
     player.stopInteracting();
     t.equal(`${inside(t, 0, 0, 2)} ${t.held(player)?.amount}`, "mid_mid 0 3", "after holding for two seconds");
+    // and whoever takes the coffee with the last bottle has it in the hand while the button is still down
+    t.set(0, 0, 2, PRESS, press("mid_mid", READY));
+    t.hold(player, BOTTLE);
+    const heard = listen(t, player);
+    await t.wait(10);
+    player.startBuild();
+    player.useItemInSlotOnBlock(player.selectedSlotIndex, t.at(0, 0, 2), Direction.Up);
+    await t.wait(20);
+    player.stopBuild();
+    player.stopInteracting();
+    t.equal(`${inside(t, 0, 0, 2)} ${t.held(player)?.typeId} ${heard()}`, `none 0 ${coffee("mid")} `, "after holding the last bottle for a second");
 });
 
 test("all kinds of beans", async (t) => {

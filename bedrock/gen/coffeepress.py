@@ -3,6 +3,7 @@ import json
 
 from PIL import Image
 
+from .coffee import NOT_FULL
 from .dynamite_air import SMOKE, billboard, particle
 from .lib import JAVA, block_model, full, resolve_model
 from .lightning_looks import check_size
@@ -110,6 +111,7 @@ def press(pack):
         "selection_box": {"origin": [-4, 0, -4], "size": [8, 12, 8]},
         "destructible_by_mining": {"base_time_to_destroy": 0.3},
         "destructible_by_explosion": {"explosion_resistance": 0.3},
+        **NOT_FULL,
         "light_dampening": 0,
         "map_color": "#a9b3bb",
         # What is in it would be lost
