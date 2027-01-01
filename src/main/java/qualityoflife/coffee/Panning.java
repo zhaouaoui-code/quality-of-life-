@@ -30,6 +30,7 @@ final class Panning {
 	private int scoops;
 	private int ticks;
 	private int rest;
+	private long found;
 	private int untilLook;
 	private int untilTold;
 	/** Why there was no scoop, or null if the last message was another one. */
@@ -54,6 +55,11 @@ final class Panning {
 			stop(player);
 			this.untilLook = 0;
 			this.untilTold = 0;
+
+			// It only counts while the button is held.
+			if (player.level().getGameTime() - this.found >= REST_TICKS) {
+				this.rest = 0;
+			}
 		}
 
 		this.rest = Math.max(this.rest - 1, 0);
@@ -94,6 +100,7 @@ final class Panning {
 		ItemStack pan = this.pan;
 		this.pan = null;
 		this.rest = REST_TICKS;
+		this.found = player.level().getGameTime();
 
 		// Someone else may have been faster.
 		if (!RiverStretch.take(player.level(), this.water)) {

@@ -222,11 +222,15 @@ public class PanningTest {
 		return biomes;
 	}
 
-	/** The borders of biomes are blurred, so this is a little larger than the test. */
+	/** The borders of biomes are blurred, so this begins outside of the test. */
 	private static void setBiomeOfWater(GameTestHelper helper, ResourceKey<Biome> biome) {
+		ServerLevel level = helper.getLevel();
 		BlockPos from = helper.absolutePos(new BlockPos(-4, 0, -4));
-		BlockPos to = helper.absolutePos(new BlockPos(11, 7, 11));
+		BlockPos to = helper.absolutePos(new BlockPos(7, 7, 7));
+		// The command does not load anything.
+		ChunkPos.rangeClosed(ChunkPos.containing(from), ChunkPos.containing(to)).forEach(pos -> level.getChunk(pos.x(), pos.z()));
 		CoffeeTest.command(helper, "fillbiome %d %d %d %d %d %d %s".formatted(from.getX(), from.getY(), from.getZ(), to.getX(), to.getY(), to.getZ(), biome.identifier()));
+		helper.assertTrue(level.getBiome(helper.absolutePos(RIVER)).is(biome), "The water is not in " + biome.identifier());
 	}
 
 	static void setBiome(GameTestHelper helper, BlockPos way, ResourceKey<Biome> biome) {
@@ -352,6 +356,23 @@ public class PanningTest {
 		PanningLuck.end();
 		empty(helper);
 		helper.succeed();
+	}
+
+	/** Nobody has to wait again for a scoop that was over long ago. */
+	@GameTest(environment = QualityOfLifeTests.ALONE)
+	public void beginsAtOnce(GameTestHelper helper) {
+		CoffeeTest.Reader player = start(helper);
+		scoop(helper, player);
+		player.releaseUsingItem();
+		helper.runAfterDelay(Scoop.TICKS - Scoop.FIND_TICKS, () -> {
+			lookAtRiver(helper, player);
+			click(helper, player);
+			hold(player, 1);
+			helper.assertTrue(Scoop.of(player) != null, "They don't pan yet");
+			end(helper, player);
+			empty(helper);
+			helper.succeed();
+		});
 	}
 
 	/** Wherever there is water on top, and wherever someone stands or swims with their head out of it. */

@@ -165,7 +165,8 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 			step("placing the pan in a river", () -> place(this.desert.shallow));
 			step("something sparkles on the water", this::sparkle);
 			step("gold in a river of a mesa", () -> pan(this.mesa, this.mesa.dry, "river-panning-in-a-mesa", gold(2), List.of(), gold(1)));
-			step("gold from the side", () -> filmSomeoneElse(this.mesa));
+			step("gold from the side", () -> filmSomeoneElse(this.mesa, HumanoidArm.RIGHT, "river-panning-seen-by-others", 2));
+			step("a left hand from the side", () -> filmSomeoneElse(this.mesa, HumanoidArm.LEFT, "river-panning-with-the-left-hand-seen-by-others", 1));
 			step("iron in a river near a cherry grove", () -> pan(this.grove, this.grove.shallow, "river-panning-near-a-cherry-grove",
 					iron(2), List.of(new Deposit.Find(Metal.FERRITE_DUST, 1), new Deposit.Find(Metal.IRON_NUGGET, 1))));
 			step("an empty river", () -> runOut(this.mesa.dry));
@@ -699,7 +700,7 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 		context.waitTicks(20);
 		float height = handHeight();
 		this.frames = 0;
-		roll(clip, 40);
+		roll(clip, 24);
 		turnTo(spot.water, 8, clip);
 		context.getInput().holdKey(options -> options.keyUse);
 		scoop(spot, clip, height);
@@ -715,9 +716,11 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 		photographWithHud(clip + "-message");
 		context.getInput().releaseKey(options -> options.keyUse);
 		turnTo(view, 8, clip);
-		roll(clip, 40);
+		roll(clip, 30);
 		command("time add 6000");
 		find(gold(2));
+		clip = "river-full-again";
+		this.frames = 0;
 		roll(clip, 40);
 		turnTo(spot.water, 8, clip);
 		context.getInput().holdKey(options -> options.keyUse);
@@ -729,7 +732,6 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 		take(spot, 0, 0);
 	}
 
-	/** In first person, and then from the front. */
 	private void panWithTheLeftHand() {
 		Spot spot = this.desert.dry;
 		visit(spot, spot.water, new ItemStack(Coffee.PAN));
@@ -743,13 +745,10 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 		try {
 			context.getInput().holdKey(options -> options.keyUse);
 			scoop(spot, clip, height);
-			roll(clip, 4);
-			context.getInput().pressKey(options -> options.keyTogglePerspective);
-			context.getInput().pressKey(options -> options.keyTogglePerspective);
-			scoop(spot, clip, height);
+			roll(clip, 6);
 			context.getInput().releaseKey(options -> options.keyUse);
-			roll(clip, 10);
-			check(found().equals(Map.of(Metal.GOLD_INGOT, 2)), "In the pan there is " + found());
+			roll(clip, 8);
+			check(found().equals(Map.of(Metal.GOLD_INGOT, 1)), "In the pan there is " + found());
 		} finally {
 			setMainHand(HumanoidArm.RIGHT);
 		}
@@ -815,7 +814,7 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 	}
 
 	/** What others see of someone who stands at the edge of the shore. */
-	private void filmSomeoneElse(Land land) {
+	private void filmSomeoneElse(Land land, HumanoidArm arm, String clip, int scoops) {
 		Spot spot = land.dry;
 		check(spot != null, "There is no good shore in a " + land.name);
 		Vec3 feet = spot.feet().relative(spot.ahead, 0.35);
@@ -827,14 +826,19 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 		lookAt(feet.relative(spot.ahead, 0.55).add(0.0, 0.6, 0.0));
 		ServerPlayer other = onServer(level -> {
 			ServerPlayer player = CoffeeTest.join(level);
+			player.setMainArm(arm);
 			Vec3 way = spot.water.subtract(feet.add(0.0, player.getEyeHeight(), 0.0));
 			player.snapTo(feet, spot.ahead.toYRot(), (float) -Math.toDegrees(Math.atan2(way.y, way.horizontalDistance())));
+			player.setYHeadRot(player.getYRot());
 			player.setItemInHand(InteractionHand.MAIN_HAND, pan(Map.of(Metal.GOLD_NUGGET, 2)));
+			// Or the client would still see them stand like when they joined.
+			level.getChunkSource().removeEntity(player);
+			level.getChunkSource().addEntity(player);
 			return player;
 		});
 		world.getConnection().waitForChunksRender();
 		noon();
-		find(gold(2), List.of());
+		find(gold(2));
 		int fov = context.computeOnClient(client -> client.options.fov().get());
 		context.runOnClient(client -> client.options.fov().set(50));
 		context.getInput().pressKey(InputConstants.KEY_F1);
@@ -843,15 +847,15 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 			context.waitTicks(10);
 			server(level -> other.gameMode.useItem(other, level, other.getMainHandItem(), InteractionHand.MAIN_HAND));
 			AtomicInteger ticks = new AtomicInteger();
-			film("river-panning-seen-by-others", 2 * Scoop.TICKS + 20, 1, level -> {
-				if (ticks.incrementAndGet() == 2 * Scoop.TICKS) {
+			film(clip, scoops * Scoop.TICKS + 20, 1, level -> {
+				if (ticks.incrementAndGet() == scoops * Scoop.TICKS) {
 					other.releaseUsingItem();
 				}
 
 				other.doTick();
 				return false;
 			});
-			check(taken(spot) == 2 && onServer(level -> PanningTest.metal(other.getMainHandItem())).equals(Map.of(Metal.GOLD_NUGGET, 4)), "They took " + taken(spot) + " scoops and found something else");
+			check(taken(spot) == scoops && onServer(level -> PanningTest.metal(other.getMainHandItem())).equals(Map.of(Metal.GOLD_NUGGET, 4)), "They took " + taken(spot) + " scoops and found something else");
 		} finally {
 			context.getInput().pressKey(InputConstants.KEY_F1);
 			context.runOnClient(client -> client.options.fov().set(fov));
@@ -895,10 +899,13 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 		BlockPos bed = onServer(level -> bed(level, spot.river()));
 		visit(spot, spot.water, pan(Map.of(Metal.GOLD_NUGGET, 3)));
 		sneakAndPlace(Vec3.atBottomCenterOf(bed.above()), null);
-		check(onServer(level -> level.getBlockState(bed.above()).is(Coffee.PAN)), "Sneaking does not place it");
 		context.waitTicks(5);
 		photographWithHud("river-pan-placed");
-		server(level -> level.setBlockAndUpdate(bed.above(), Blocks.WATER.defaultBlockState()));
+		// It can be on ground that is nearer.
+		BlockPos placed = onServer(level -> BlockPos.betweenClosedStream(bed.offset(-4, -2, -4), bed.offset(4, 4, 4)).filter(pos -> level.getBlockState(pos).is(Coffee.PAN)).map(BlockPos::immutable).findFirst().orElse(null));
+		check(placed != null, "Sneaking does not place it");
+		check(onServer(level -> level.getFluidState(placed).is(FluidTags.WATER) && ((PanBlockEntity) level.getBlockEntity(placed)).getMetal().pieces().equals(Map.of(Metal.GOLD_NUGGET, 3))), "It is not in the water, or empty");
+		server(level -> level.setBlockAndUpdate(placed, Blocks.WATER.defaultBlockState()));
 	}
 
 	private void sneakAndPlace(Vec3 target, @Nullable String clip) {
