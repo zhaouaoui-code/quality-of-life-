@@ -37,6 +37,7 @@ Mushroom huts and coffee bushes only appear on land that nobody has explored yet
 - [Dynamite, TNT, smoke and fuses](docs/dynamite.md)
 - [Lightning](docs/lightning.md)
 - [Thor's Hammer](docs/hammer.md)
+- [Coffee trees and coffee wood](docs/coffeewood.md)
 - [Coffee and panning for gold](docs/coffee.md)
 - [Tame goats](docs/goats.md)
 - [The French press](docs/coffeepress.md)

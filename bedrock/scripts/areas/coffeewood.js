@@ -7,6 +7,7 @@ import { door, gate, trapdoor } from "../coffeewood/opening.js";
 import { giveBoneMeal, sapling } from "../coffeewood/sapling.js";
 import { button, plate, pressByArrow } from "../coffeewood/signals.js";
 import { addSlab, dropSecond, slab } from "../coffeewood/slab.js";
+import { holdsNot } from "../coffeewood/support.js";
 import { mayBuild } from "../lib/items.js";
 
 system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
@@ -27,7 +28,7 @@ world.beforeEvents.playerInteractWithBlock.subscribe((event) => {
     } else if (block.typeId === SAPLING && stack.typeId === "minecraft:bone_meal" && mayBuild(player)) {
         event.cancel = true;
         if (isFirstEvent) system.run(() => player.isValid && giveBoneMeal(player, block));
-    }
+    } else if (holdsNot(event)) event.cancel = true;
 });
 world.afterEvents.playerBreakBlock.subscribe(addFortune, { blockTypes: [LEAVES] });
 world.afterEvents.playerBreakBlock.subscribe(dropSecond, { blockTypes: [SLAB] });

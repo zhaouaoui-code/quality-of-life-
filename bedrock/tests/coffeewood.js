@@ -240,6 +240,8 @@ test("fire and explosions", async (t) => {
 // ---- shapes
 
 test("stairs are like those of the game", async (t) => {
+    // Without anybody there, the endermites would be gone at once
+    t.player(0, 0, 14, { mode: GameMode.Creative });
     const wrong = [], corners = {};
     /** One pair of stairs beside another one, of both kinds of wood. */
     const both = (x, z, way, half, other) => {
@@ -305,6 +307,8 @@ test("a player puts stairs, trapdoors and gates like those of the game", async (
 }, { ticks: 4500 });
 
 test("everything that opens has the shape of its twin", async (t) => {
+    // Without anybody there, the endermites would be gone at once
+    t.player(0, 0, 14, { mode: GameMode.Creative });
     const wrong = [];
     const compare = async (what, collides = true) => {
         const shapes = { tap: [0, 4].map((x) => scan(t, x, 0, 0, true)), collision: collides ? await Promise.all([0, 4].map((x) => solid(t, x, 0, 0))) : [] };
@@ -431,6 +435,8 @@ test("two slabs become one block", async (t) => {
 // ---- fences
 
 test("fences have the shape of their twins", async (t) => {
+    // Without anybody there, the endermites would be gone at once
+    t.player(0, 0, 14, { mode: GameMode.Creative });
     const wrong = [];
     for (let shape = 0; shape < 16; shape++) {
         t.fill(-1, 0, -1, 7, 0, 1, "minecraft:air");
@@ -762,24 +768,36 @@ test("what can stand on what", async (t) => {
         }
     }
     t.log("stand there differently:", differ);
-    // and what of the game stands on coffee wood
-    const things = ["torch", "rail", "wooden_pressure_plate", "stone_button", "lantern", "wooden_door", "ladder", "redstone_wire", "snow_layer", "flower_pot", "candle", "oak_hanging_sign", "white_carpet"], ours = {};
-    for (const [name, [a, b]] of Object.entries({
-        planks: [{}, {}], leaves: [{}, {}], slab: [{}, {}], "slab top": [{ "minecraft:vertical_half": "top" }, { "minecraft:vertical_half": "top" }], stairs: [{}, {}], "stairs top": [{ upside_down_bit: true }, { "minecraft:vertical_half": "top" }],
-        fence: [{}, {}], fence_gate: [{}, {}], trapdoor: [{}, {}], "trapdoor top": [{ upside_down_bit: true }, { "minecraft:vertical_half": "top" }], double_slab: [{}, { [`${Q}double`]: true }],
-    })) {
+}, { ticks: 9000 });
+
+test("what hangs on coffee wood", async (t) => {
+    const player = t.player(0, 0, 0, { mode: GameMode.Creative }), differ = {}, things = ["torch", "ladder", "stone_button", "rail", "redstone", "lantern", "white_carpet"];
+    await t.wait(10);
+    const sides = { Up: [0, 2, 2], North: [0, 1, 1], South: [0, 1, 3], West: [-1, 1, 2] }, twins = {
+        planks: [{}, {}], leaves: [{}, {}], slab: [{}, {}], "slab top": [{ "minecraft:vertical_half": "top" }, { "minecraft:vertical_half": "top" }], stairs: [{ weirdo_direction: STAIRS.north }, { "minecraft:cardinal_direction": "north" }],
+        fence: [{}, {}], fence_gate: [{}, {}], trapdoor: [{}, {}], "trapdoor top": [{ upside_down_bit: true }, { "minecraft:vertical_half": "top" }],
+    };
+    let same = 0;
+    for (const [name, states] of Object.entries(twins)) {
         const short = name.split(" ")[0];
-        t.fill(-8, 0, 8, 8, 3, 8, "minecraft:air");
-        t.set(-4, 1, 8, short === "leaves" ? "minecraft:red_poplar_leaves" : POPLAR + short, a);
-        t.set(4, 1, 8, COFFEE + short.replace("double_", ""), b);
-        for (const [face, x, y, z] of [["Up", 0, 2, 8], ["Down", 0, 0, 8], ["North", 0, 1, 7], ["South", 0, 1, 9], ["West", -1, 1, 8], ["East", 1, 1, 8]]) {
-            const fits = [-4, 4].map((dx) => things.filter((thing) => t.block(Number(x) + dx, Number(y), Number(z)).canPlace(`minecraft:${thing}`, Direction[face])));
-            const only = [fits[0].filter((thing) => !fits[1].includes(thing)).map((thing) => `no ${thing}`), fits[1].filter((thing) => !fits[0].includes(thing))].flat();
-            if (only.length) ours[`${name} ${face}`] = only.join();
+        for (const [side, [x, y, z]] of Object.entries(sides)) {
+            for (const thing of things) {
+                const hangs = [];
+                for (const [i, wood] of [POPLAR, COFFEE].entries()) {
+                    t.fill(-1, 0, 1, 1, 2, 3, "minecraft:air");
+                    t.set(0, 1, 2, short === "leaves" && !i ? "minecraft:red_poplar_leaves" : wood + short, states[i]);
+                    player.isSneaking = true;
+                    await put(t, player, `minecraft:${thing}`, [0, 1, 2], Direction[side], "south", side === "Up" ? 1 : 0.5);
+                    hangs.push(!t.block(x, y, z).isAir);
+                }
+                if (hangs[0] === hangs[1]) same++;
+                else (differ[`${name} ${side}`] ??= []).push(`${hangs[1] ? "only ours" : "only theirs"}: ${thing}`);
+            }
         }
     }
-    t.log("on ours, unlike on theirs:", ours);
-}, { ticks: 9000 });
+    t.log("things that hang the same way:", same, "unlike theirs:", differ);
+    t.ok(!Object.values(differ).flat().some((one) => one.startsWith("only ours")), "things hang in the air");
+}, { ticks: 12000 });
 
 // ---- leaves and trees
 
