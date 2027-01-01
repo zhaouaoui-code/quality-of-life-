@@ -86,8 +86,7 @@ def lord(pack):
 
 
 def spore(pack):
-    """Flies by itself. What it does where it bursts is in scripts/shroomlord/spores.js."""
-    friends = [full("shroomlord"), full("shroomlord_spore"), *(full(f"angry_{kind}_mushling") for kind in KINDS)]
+    """Flies by itself, also through everybody. Who it hits and what it does there is in scripts/shroomlord/spores.js."""
     pack.behavior("entities/shroomlord_spore.json", {"format_version": FORMAT, "minecraft:entity": {
         "description": {"identifier": full("shroomlord_spore"), "spawn_category": "misc", "is_spawnable": False, "is_summonable": True,
                         "properties": {f"{NS}:kind": {"type": "int", "range": [0, 3], "default": 0, "client_sync": True}}},
@@ -97,7 +96,7 @@ def spore(pack):
             "minecraft:physics": {},
             "minecraft:fire_immune": {},
             "minecraft:projectile": {"gravity": 0.01, "inertia": 1, "liquid_inertia": 1, "power": 1, "uncertainty_base": 0, "uncertainty_multiplier": 0, "anchor": "origin",
-                                     "shoot_target": False, "ignored_entities": friends, "on_hit": {"remove_on_hit": {}}},
+                                     "shoot_target": False, "multiple_targets": True, "on_hit": {}},
             "minecraft:conditional_bandwidth_optimization": {},
         },
     }})

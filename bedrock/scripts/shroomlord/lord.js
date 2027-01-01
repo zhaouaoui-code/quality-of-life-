@@ -46,8 +46,6 @@ const SPORE_PAUSE = 120, ANGRY_SPORE_PAUSE = 90, SMASH_PAUSE = 60;
 const SPORES = 3, ANGRY_SPORES = 5;
 /** Between one spore and the next, in radians. */
 const SPREAD = 7 * Math.PI / 180;
-/** And how far apart they start, in blocks. */
-const GAP = 0.6;
 /** Ticks after which his fists are on the ground. Whoever sees them go up has enough time to step back. */
 const HIT_TICK = 12;
 /** Ticks of growing until he roars, and of coming out after which he can be hurt again. */
@@ -462,9 +460,7 @@ class Lord {
         poof(dimension, mouth, { amount: 10, wide: 0.2, high: 0.2, speed: 0.08 });
         for (let i = 0; i < (this.isAngry ? ANGRY_SPORES : SPORES); i++) {
             const side = Math.ceil(i / 2) * (i % 2 ? -1 : 1), turn = side * SPREAD;
-            // Next to each other, or they would burst at each other.
-            const beside = add(mouth, { x: way.z / far * side * GAP, y: 0, z: -way.x / far * side * GAP });
-            shoot(this, this.kind, sees(dimension, mouth, beside) ? beside : mouth, {
+            shoot(this, this.kind, mouth, {
                 x: straight.x * Math.cos(turn) + straight.z * Math.sin(turn),
                 y: straight.y + (i ? 0.04 * distance(mouth, to) * Math.random() : 0),
                 z: straight.z * Math.cos(turn) - straight.x * Math.sin(turn),
@@ -646,7 +642,7 @@ world.afterEvents.worldLoad.subscribe(() => {
 });
 // Nobody may keep it who comes back after he was gone.
 world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
-    if (initialSpawn && ![...lords.values()].some((lord) => lord.target?.id === player.id)) player.removeTag(PREY);
+    if (initialSpawn && player.isValid && ![...lords.values()].some((lord) => lord.target?.id === player.id)) player.removeTag(PREY);
 });
 
 every(1, () => {

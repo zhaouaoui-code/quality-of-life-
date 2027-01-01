@@ -1,6 +1,6 @@
 // The glowing spores that the Shroomlord shoots. They fly in a slight arc and burst at whatever they hit. Whoever is close to that is poisoned, burns,
 // is locked in by plants, or finds himself somewhere else, depending on the kind of mushroom.
-import { Direction, EntityDamageCause, system, world } from "@minecraft/server";
+import { Direction, system, world } from "@minecraft/server";
 import { mobsMayChangeBlocks, playSound, sees, showParticle } from "../lib/places.js";
 import { every } from "../lib/ticks.js";
 import { SIDES, add, distance, minus, times } from "../lib/vectors.js";
@@ -61,19 +61,20 @@ const AWAY = { [Direction.Up]: SIDES.up, [Direction.Down]: SIDES.down, [Directio
 
 world.afterEvents.projectileHitBlock.subscribe((event) => {
     // Not inside of the wall, or it would be between the spores and everybody.
-    burst(event.projectile.id, event.dimension, add(event.location, times(AWAY[event.getBlockHit().face], 0.15)));
+    burst(event.projectile?.id, add(event.location, times(AWAY[event.getBlockHit().face], 0.15)));
 });
 
-world.afterEvents.projectileHitEntity.subscribe((event) => burst(event.projectile.id, event.dimension, event.location, event.getEntityHit().entity));
+// They fly through each other and through everybody that he doesn't mean. The game tells about each of them.
+world.afterEvents.projectileHitEntity.subscribe((event) => {
+    const spore = flying.get(event.projectile?.id);
+    const victim = event.getEntityHit().entity;
+    if (spore && victim?.isValid && isFoe(spore.lord, victim)) burst(spore.entity.id, event.location, victim);
+});
 
 every(1, () => {
     for (const [id, { entity, end }] of flying) {
-        // One that hit something is gone at once, but only later does the game tell where that was.
-        if (system.currentTick < end) continue;
-        if (entity.isValid) {
-            burst(id, entity.dimension, entity.location);
-            entity.remove();
-        } else flying.delete(id);
+        if (!entity.isValid) flying.delete(id);
+        else if (system.currentTick >= end) burst(id, entity.location);
     }
 });
 
@@ -83,22 +84,24 @@ world.afterEvents.entityLoad.subscribe(({ entity }) => {
 });
 
 /**
- * @param {string} id the spore
- * @param {Dimension} dimension
+ * @param {string | undefined} id the spore
  * @param {Vector3} spot where it bursts
  * @param {Entity} [hit] who was hit directly. He always gets the effect
  */
-function burst(id, dimension, spot, hit) {
-    const spore = flying.get(id);
-    if (!spore) return;
-    flying.delete(id);
-    const { lord, kind } = spore;
+function burst(id, spot, hit) {
+    const spore = flying.get(id ?? "");
+    if (!spore?.entity.isValid) return;
+    const { entity, lord, kind } = spore;
+    const { dimension } = entity;
+    flying.delete(entity.id);
+    // Shields stop it, and so does everything else that keeps somebody from being hurt.
+    hit?.applyDamage(DAMAGE, { damagingProjectile: entity, damagingEntity: lord.entity.isValid ? lord.entity : undefined });
+    entity.remove();
     cloud(dimension, spot, GLOW[kind], { amount: 45, size: 1.7, wide: 0.7, high: 0.6 });
     poof(dimension, spot, { amount: 8, wide: 0.3, high: 0.3, speed: 0.08 });
     sprinkle(dimension, spot, kind);
     playSound(dimension, "quality_of_life.shroomlord_spore.burst", spot, { volume: 1.4, pitch: 0.9 + 0.2 * Math.random() });
     if (!lord.entity.isValid) return;
-    if (hit?.isValid && isFoe(lord, hit)) hit.applyDamage(DAMAGE, { cause: EntityDamageCause.projectile, damagingEntity: lord.entity });
     for (const victim of dimension.getEntities({ location: spot, maxDistance: REACH + 3, excludeTypes: ["minecraft:item", SPORE] })) {
         if (isFoe(lord, victim) && (victim.id === hit?.id || distanceTo(spot, victim) <= REACH && isOpen(dimension, spot, victim))) infect(lord, kind, victim);
     }

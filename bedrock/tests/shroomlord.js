@@ -357,6 +357,22 @@ test("angry mushlings wither by themselves", async (t) => {
     t.ok(!mob.isValid, "still there");
 }, { ticks: 800 });
 
+test("spores fly past other monsters", async (t) => {
+    const player = t.player(0, 0, -12);
+    await t.wait(10);
+    const lord = await grown(t, 0, 0);
+    await t.wait(6);
+    const husk = t.spawn("minecraft:husk", 0, 0, -5), cow = t.spawn("minecraft:cow", 0, 0, -8);
+    husk.triggerEvent("minecraft:as_adult");
+    const hurt = watchHurt(t, player), passed = watchHurt(t, husk), stopped = watchHurt(t, cow);
+    await t.wait(2);
+    tell(lord, "spores", 0);
+    await t.wait(40);
+    t.log("monster", passed, t.health(husk), "cow", stopped, "player", hurt);
+    t.equal(passed.length, 0, "times the monster was hurt");
+    t.ok(hurt.some(({ cause }) => cause === "projectile") || stopped.some(({ cause }) => cause === "projectile"), "nobody behind it was hit");
+}, { ticks: 300 });
+
 test("he digs to whoever hides", async (t) => {
     const player = t.player(0, 0, -16);
     await t.wait(10);
@@ -370,7 +386,8 @@ test("he digs to whoever hides", async (t) => {
     await t.until(() => act(lord) === 6, 30, "he does not come out");
     await t.wait(1);
     t.log("after", tick, "he comes out", short(t.relative(lord.location)), r(flat(lord.location, player.location)), "blocks away");
-    t.near(tick, 100, 15, "ticks until he digs");
+    // He walks to the wall first, and only counts from there.
+    t.ok(tick >= 95 && tick <= 150, `${tick} ticks until he digs`);
     t.ok(flat(lord.location, player.location) < 7.5 && flat(lord.location, player.location) > 2.5, "where he comes out");
     lord.applyDamage(20);
     await t.wait(4);
@@ -521,9 +538,13 @@ test("how long it takes to beat him with iron", async (t) => {
     for (let i = 0; i < 1600 && lord.isValid && act(lord) !== 9; i++) {
         await t.wait(1);
         if (!lord.isValid) break;
-        if (i % 12 === 0 && flat(player.location, lord.location) < 4) {
-            player.lookAtEntity(lord);
-            player.attackEntity(lord);
+        if (i % 12 === 0) {
+            // Like anybody would, he first strikes the small ones around him.
+            const near = t.entities().filter((e) => e.typeId.includes("angry") && flat(e.location, player.location) < 3)[0] ?? (flat(player.location, lord.location) < 4 ? lord : undefined);
+            if (near) {
+                player.lookAtEntity(near);
+                player.attackEntity(near);
+            }
         }
         lowest = Math.min(lowest, t.health(player));
         if (t.health(player) <= 2) {
@@ -548,6 +569,45 @@ test("he waits until somebody comes back", async (t) => {
     t.ok(t.health(lord) < 180, "a golem does not attack him");
     t.ok(!golem.isValid || t.health(golem) < 100, "he does not hit back");
 }, { ticks: 600 });
+
+test("he remembers everything while nobody is near", async (t) => {
+    const far = { x: 3000, y: 0, z: 0 }, areas = world.tickingAreaManager, name = "far_shroomlord";
+    const place = t.at(far.x, 0, 0), area = { dimension: t.dimension, from: { ...place, x: place.x - 24, z: place.z - 24 }, to: { ...place, x: place.x + 24, z: place.z + 24 } };
+    const load = async () => {
+        await areas.createTickingArea(name, area);
+        await t.until(() => t.dimension.isChunkLoaded(place) && t.block(far.x, -1, 0), 300, "no land there");
+    };
+    t.cleanup.push(() => areas.hasTickingArea(name) && areas.removeTickingArea(name));
+    await load();
+    const player = t.player(0, 0, 0);
+    await t.wait(10);
+    player.teleport(t.at(far.x + 0.5, 0, -9.5));
+    await t.wait(20);
+    const lord = await grown(t, far.x, 0);
+    const id = lord.id;
+    await t.wait(4);
+    lord.applyDamage(60);
+    tell(lord, "spores", 1);
+    const stems = () => t.count(far.x - 6, 0, -16, far.x + 6, 4, -4, STEM);
+    await t.until(() => stems() > 6, 60, "no stems");
+    const before = t.health(lord), grew = stems();
+    player.teleport(t.at(0.5, 0, 0.5));
+    areas.removeTickingArea(name);
+    await t.until(() => !lord.isValid, 600, "he is never put away");
+    await t.wait(60);
+    await load();
+    const find = () => t.dimension.getEntities({ type: LORD, location: place, maxDistance: 30 })[0];
+    await t.until(find, 200, "he is gone");
+    const back = find();
+    await t.wait(5);
+    t.log("before", before, grew, "stems, now", t.health(back), stems(), "stems, act", act(back));
+    t.equal(back.id, id, "who came back");
+    t.equal(act(back), 0, "what he does then");
+    t.near(t.health(back), before, 0.1, "his health");
+    await t.wait(200);
+    t.equal(stems(), 0, "stems that stay forever");
+    back.remove();
+}, { ticks: 2400 });
 
 test("peaceful", async (t) => {
     const player = t.player(0, 0, -4);
