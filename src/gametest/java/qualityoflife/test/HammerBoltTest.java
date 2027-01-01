@@ -289,57 +289,6 @@ public class HammerBoltTest {
 		aimAt(player, here);
 	}
 
-	/** Bosses and those who almost are lose only a quarter as much. */
-	public void bossesBeside(GameTestHelper helper, String name) {
-		ServerPlayer player = shooter(helper, 2);
-		Mob ravager = helper.spawnWithNoFreeWill(EntityTypes.RAVAGER, new Vec3(4.5, 1.0, 5.0));
-		EnderDragon dragon = EntityTypes.ENDER_DRAGON.create(helper.getLevel(), EntitySpawnReason.COMMAND);
-		// Not beside the test, where the land may not be there yet. Then nothing could hit it.
-		dragon.snapTo(helper.absoluteVec(new Vec3(3.5, 40.0, 14.0)));
-		dragon.setNoAi(true);
-
-		helper.startSequence().thenIdle(3)
-				.thenExecute(() -> {
-					aimAt(player, ravager);
-					chargeAndShoot(helper, player);
-				}).thenIdle(HammerBolt.CHARGE_TICKS + 4)
-				.thenExecute(() -> {
-					helper.assertTrue(lost(ravager) == HammerBolt.BOSS_DAMAGE, "The ravager lost " + lost(ravager));
-					ravager.discard();
-				}).thenIdle(28)
-				.thenExecute(() -> {
-					helper.getLevel().addFreshEntity(dragon);
-					chargeAndShoot(helper, player);
-				}).thenExecuteFor(HammerBolt.CHARGE_TICKS + 4, () -> onlyHereBeside(helper, player, dragon, dragon.head))
-				.thenExecute(() -> {
-					net.minecraft.server.level.ServerLevel world = helper.getLevel();
-					net.minecraft.world.level.ChunkPos there = net.minecraft.world.level.ChunkPos.containing(BlockPos.containing(helper.absoluteVec(new Vec3(3.5, 40.0, 14.0))));
-					System.out.println("REPEAT " + name + " lost " + lost(dragon) + ", " + dragon.tickCount + " ticks, known " + (world.getEntity(dragon.getId()) != null) + ", its parts "
-							+ world.dragonParts().stream().filter(part -> part.parentMob == dragon).count() + ", goes on " + world.isPositionEntityTicking(dragon.blockPosition())
-							+ ", its land is there " + (world.getChunkSource().getChunkNow(there.x(), there.z()) != null) + ", " + charges(player) + " charges");
-					helper.assertTrue(lost(dragon) == HammerBolt.BOSS_DAMAGE, "The dragon lost " + lost(dragon));
-					dragon.setHealth(dragon.getMaxHealth());
-					player.getInventory().setItem(3, ThorsHammerTest.hammer(2));
-				}).thenIdle(28)
-				.thenExecute(() -> chargeAndShoot(helper, player))
-				// As with every weapon, everything but its head is hard.
-				.thenExecuteFor(HammerBolt.CHARGE_TICKS + 4, () -> onlyHereBeside(helper, player, dragon, List.of(dragon.getSubEntities()).stream().filter(part -> part.name.equals("body")).findFirst().orElseThrow()))
-				.thenExecute(() -> {
-					float lost = lost(dragon);
-					dragon.discard();
-					helper.assertTrue(lost == HammerBolt.BOSS_DAMAGE / 4.0F + 1.0F, "Its body lost " + lost);
-				}).thenSucceed();
-	}
-
-	/** Moves everything but this part of the dragon away, and aims at it. */
-	private static void onlyHereBeside(GameTestHelper helper, ServerPlayer player, EnderDragon dragon, EnderDragonPart here) {
-		for (EnderDragonPart part : dragon.getSubEntities()) {
-			part.setPos(helper.absoluteVec(part == here ? new Vec3(4.5, 2.0, 5.0) : new Vec3(3.5, 40.0, 14.0)));
-		}
-
-		aimAt(player, here);
-	}
-
 	/** Whoever lets go too early, puts the hammer away or is stunned keeps the charge. */
 	@GameTest(maxTicks = 300)
 	public void boltCanBeInterrupted(GameTestHelper helper) {
