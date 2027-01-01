@@ -13,7 +13,7 @@ client.on("close", () => { say("closed"); process.exit(0); });
 // the connection itself is encrypted already
 client.enableEncryption = () => {};
 let heard = 0;
-client.on("packet", (p) => { if (heard++ < 3 && !["move_entity_delta", "level_chunk", "set_entity_data"].includes(p.data.name)) say("hears", p.data.name, heard > 1 || p.data.name === "play_sound" ? p.data.params : ""); });
+client.on("packet", (p) => { if (heard++ < 0 && !["move_entity_delta", "level_chunk", "set_entity_data"].includes(p.data.name)) say("hears", p.data.name, heard > 1 || p.data.name === "play_sound" ? p.data.params : ""); });
 client.on("play_status", (p) => { say("status", p.status); if (p.status === "login_success" && client.status < 3) client.status = 3; });
 client.on("join", () => say("joined"));
 client.on("spawn", () => {
@@ -74,12 +74,13 @@ const kinds = ["take", "place", "swap", "drop", "destroy", "consume", "create", 
 let next = -1;
 /** The number of the last bundle that was in the grid. */
 let last = 0;
+const swapped = (n) => { const b = Buffer.alloc(4); b.writeUInt32LE(n); return b.readUInt32BE(); };
 const bundleId = (item) => item?.extra?.nbt?.nbt?.value?.bundle_id?.value;
 /** A place: 0 to 35 in the inventory, "cursor", "grid 4", "result". */
 function place(where) {
     if (typeof where === "number") return { slot_type: { container_id: where < 9 ? "hotbar" : "inventory" }, slot: where, stack_id: have.inventory[where]?.stack_id ?? 0 };
     const [kind, n, id] = where.split(" ");
-    if (kind === "in") return { slot_type: { container_id: "dynamic", dynamic_container_id: Number(id ?? last) }, slot: Number(n), stack_id: 0 };
+    if (kind === "in") return { slot_type: { container_id: "dynamic", dynamic_container_id: swapped(Number(id ?? last)) }, slot: Number(n), stack_id: 0 };
     if (kind === "cursor") return { slot_type: { container_id: "cursor" }, slot: 0, stack_id: have.ui[0]?.stack_id ?? 0 };
     if (kind === "grid") return { slot_type: { container_id: "crafting_input" }, slot: 32 + Number(n), stack_id: have.ui[32 + Number(n)]?.stack_id ?? 0 };
     return { slot_type: { container_id: "creative_output" }, slot: 50, stack_id: next };
@@ -128,8 +129,10 @@ const does = {
         const found = recipes.get(recipe);
         if (!found) return say("no recipe", recipe);
         const ingredients = found.input.filter((one) => one.type === "valid").map((one) => ({ type: "name", legacy_type: 1, name: one.name, metadata: one.metadata, count: one.count }));
+        say("needs", found.input.slice(0, 3));
+        const output = { type: "name", legacy_type: 1, name: "quality_of_life:shuriken_pouch", metadata: 0, count: 1, block_runtime_id: 0, extra: empty.extra };
         const first = auto ? { type_id: "craft_recipe_auto", recipe_network_id: found.network_id, times_crafted: 1, ingredients } : { type_id: "craft_recipe", recipe_network_id: found.network_id, times_crafted: 1 };
-        await request([first,
+        await request([first, { type_id: "results_deprecated", result_items: [output], times_crafted: 1 },
             ...from.map(([where, count]) => ({ type_id: "consume", count, source: place(where) })),
             { type_id: to === "cursor" ? "take" : "place", count: 1, source: place("result"), destination: place(to) }], `craft ${auto ? "from the book" : "from the grid"}`);
     },

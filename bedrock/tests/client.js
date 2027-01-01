@@ -130,8 +130,8 @@ test("a real player", async (t) => {
     const gone = [];
     world.afterEvents.playerInventoryItemChange.subscribe((e) => { if (mine(e) && isBundle(e.beforeItemStack)) gone.push(e.beforeItemStack); });
     world.afterEvents.playerCraftRecipe.subscribe((e) => { if (mine(e)) log("CRAFT", content(e.itemStack), e.block?.typeId, "then has", everything(), "and the bundles that are gone hold", gone.map(content)); });
-    world.afterEvents.playerCursorItemGrab?.subscribe((e) => { if (mine(e)) log("grab", content(e.itemStack), Object.keys(e)); });
-    world.afterEvents.playerCursorItemRelease?.subscribe((e) => { if (mine(e)) log("release", content(e.itemStack)); });
+    world.afterEvents.playerCursorItemGrab?.subscribe((e) => { if (mine(e)) log("grab", content(e.item)); });
+    world.afterEvents.playerCursorItemRelease?.subscribe((e) => { if (mine(e)) log("release", content(e.item)); });
     world.afterEvents.entityItemDrop?.subscribe((e) => log("drops", e.entity.typeId, e.items?.map((i) => content(i.getComponent("minecraft:item")?.itemStack))));
     world.beforeEvents.playerInteractWithBlock.subscribe((e) => { if (mine(e)) log("uses", e.block.typeId); });
     const ready = async (bundle) => {
@@ -190,6 +190,8 @@ test("a real player", async (t) => {
     t.log("a bundle that is only put into the grid, and the table closed");
     say("move", grid);
     await t.wait(40);
+    say("move", { moves: [["grid 4", 6, 1], ["grid 1", 20, 1], ["grid 3", 20, 1], ["grid 5", 20, 1], ["grid 7", 20, 1]] });
+    await t.wait(20);
     say("close");
     await t.wait(20);
     t.log("in the end", everything());
@@ -214,6 +216,12 @@ test("a real player", async (t) => {
     }
 
     await ready(filled("minecraft:red_bundle", ...loot()));
+    t.log("with the cursor, and back");
+    say("move", { moves: [[4, "cursor", 1], ["cursor", 7, 1], [7, "cursor", 1]] });
+    await t.wait(10);
+    t.log(everything());
+    say("move", { moves: [["cursor", 4, 1]] });
+    await t.wait(10);
     t.log("dropping");
     say("drop", { from: 4, count: 1 });
     await t.wait(20);
@@ -228,6 +236,7 @@ test("a real player", async (t) => {
     world.afterEvents.playerSpawn.subscribe((e) => { if (e.initialSpawn && mine(e)) t.log("spawns with", e.player.getComponent("minecraft:movement").currentValue, e.player.getComponent("minecraft:underwater_movement")?.currentValue, e.player.getEffects().map((one) => one.typeId)); });
     say("leave");
     await t.until(() => !find(), 200, "leaving");
+    await t.wait(100);
     console.info("[RUN] cd tools/client && node client.js Crafter");
     await t.until(find, 1000, "coming back");
     await t.wait(40);
