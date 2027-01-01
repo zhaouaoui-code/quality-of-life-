@@ -1,4 +1,4 @@
-import { BlockPermutation, Direction, EnchantmentType, EntityDamageCause, EquipmentSlot, GameMode, ItemStack, system, world } from "@minecraft/server";
+import { Direction, EnchantmentType, EntityDamageCause, EquipmentSlot, GameMode, ItemStack, system, world } from "@minecraft/server";
 import { test } from "./harness.js";
 
 const Q = "quality_of_life:", M = "minecraft:";
@@ -204,28 +204,6 @@ test("a katana breaks blocks like an iron sword", async (t) => {
     }
     t.equal(wrong.join(), "", "what a katana breaks in another way");
 }, { ticks: 2400 });
-
-test("research: when the health goes down", async (t) => {
-    const two = await pair(t);
-    const other = { ...two, victim: t.player(20, 0, 20) };
-    await t.wait(5);
-    arm(t, two.player, SWORD);
-    const list = [], note = (name) => ({ hurtEntity, hitEntity }) => {
-        const e = hurtEntity ?? hitEntity, h = e.getComponent("minecraft:health");
-        if ([two.victim.id, other.victim.id].includes(e.id)) list.push(`${name} ${h?.currentValue} ${h?.effectiveMax}`);
-    };
-    const hooks = [[world.beforeEvents.entityHurt, "before"], [world.afterEvents.entityHurt, "after"], [world.afterEvents.entityHitEntity, "hit"]].map(([event, name]) => [event, event.subscribe(note(name))]);
-    t.cleanup.push(() => hooks.forEach(([event, hook]) => event.unsubscribe(hook)));
-    for (const one of [two, other]) {
-        two.victim.teleport(t.at(20, 0, 10));
-        const losses = await fresh(t, one);
-        t.log("HEALTH", one.victim.typeId, list.splice(0), losses, healthOf(one.victim).currentValue);
-    }
-    for (const type of ["rail", "red_carpet", "lever", "snow_layer", "tnt", "slime", "ladder", "redstone_wire", "wheat", "waterlily", "deadbush", "reeds", "skeleton_skull", "bed", "cake", "flower_pot", "scaffolding", "wooden_button", "sapling", "oak_sapling", "brown_mushroom", "glow_lichen", "sweet_berry_bush", "seagrass", "kelp", "fire", "honey_block", "candle", "tripwire_hook", "powered_repeater", "unpowered_repeater", "nether_wart", "end_rod", "cactus", "chorus_plant", "cave_vines", "twisting_vines", "pink_petals", "leaf_litter", "decorated_pot", "turtle_egg", "frog_spawn", "hanging_roots", "pointed_dripstone", "resin_clump", "sea_pickle", "sniffer_egg", "tripWire", "trip_wire", "coral_fan", "tube_coral"]) try {
-        const p = BlockPermutation.resolve(`${M}${type}`);
-        t.log("SOFT", type, p.isLiquidBlocking("Water"), p.getTags().join());
-    } catch { t.log("SOFT", type, "unknown"); }
-});
 
 test("ten clicks with two katanas", async (t) => {
     const two = await pair(t);

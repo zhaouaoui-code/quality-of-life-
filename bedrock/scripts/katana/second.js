@@ -12,7 +12,7 @@ import { isStunned } from "../lightning/stun.js";
 /** @typedef {import("@minecraft/server").Entity} Entity */
 /** @typedef {import("@minecraft/server").ItemStack} ItemStack */
 /** @typedef {import("@minecraft/server").Player} Player */
-/** @typedef {{tick: number, slot: number, strength: number, health: number, far: number}} Hit strength: what it would do to somebody without armor. health: what the target had before. far: how far away that was. */
+/** @typedef {{tick: number, slot: number, strength: number, far: number}} Hit strength: what it would do to somebody without armor. far: how far away the target was. */
 
 export const KATANA = "quality_of_life:katana";
 /** How many ticks the second hit comes after the first one. */
@@ -32,8 +32,9 @@ const hits = new Map();
 /** Whom a player has hit last, and when. @type {Map<string, {id: string, tick: number}>} */
 const last = new Map();
 world.afterEvents.playerLeave.subscribe(({ playerId }) => last.delete(playerId));
-/** The second hit that the game is asked about right now. real: what the game shall do by itself, if that is better. */
-let asked = { id: "", real: 0, seen: false, allowed: false };
+/** The second hit that the game is asked about right now. health: what the target has. over: more than what the last hit did. done: the game did it by itself. */
+const NOTHING = { id: "", damage: 0, health: 0, over: 0, seen: false, allowed: false, done: false };
+let asked = { ...NOTHING };
 
 /** @param {Player} player */
 const holdsTwo = (player) => worn(player)?.typeId === KATANA && worn(player, EquipmentSlot.Offhand)?.typeId === KATANA;
@@ -70,7 +71,6 @@ world.beforeEvents.entityHurt.subscribe(({ damageSource: { cause, damagingEntity
     hits.set(hurtEntity.id, {
         tick: system.currentTick, slot: player.selectedSlotIndex,
         strength: strengthOf(player, worn(player), hurtEntity) * (isCritical(player) ? CRITICAL : 1),
-        health: hurtEntity.getComponent("minecraft:health")?.currentValue ?? 0,
         far: distanceToBox(hurtEntity, player.getHeadLocation()),
     });
 });
@@ -107,16 +107,12 @@ function land(player, target, hit, did) {
     const health = target.getComponent("minecraft:health");
     if (!health) return;
     player.playAnimation("animation.quality_of_life.second_swing", { controller: "quality_of_life.second_swing", blendOutTime: 0.05 });
-    const left = health.currentValue - damage;
-    // Yellow hearts or the armor of a wolf took the first hit
-    const saved = health.currentValue > hit.health - did / 2;
-    // Another hit of the game would protect the target from the next click. So the health goes down by itself, unless that hit is needed: only the game knows how somebody dies, and who has yellow hearts
-    const needsGame = saved || left <= 0;
-    const landed = ask(player, target, hit.strength, strength, needsGame ? damage : 0);
-    playSound(player.dimension, landed ? "game.player.attack.strong" : "game.player.attack.nodamage", player.location);
-    if (!landed) return;
-    if (!needsGame) {
-        health.setCurrentValue(left);
+    const before = health.currentValue;
+    const { allowed, done } = ask(player, target, { damage, health: before }, did, hit.strength, strength);
+    playSound(player.dimension, allowed ? "game.player.attack.strong" : "game.player.attack.nodamage", player.location);
+    if (!allowed) return;
+    if (!done) {
+        health.setCurrentValue(before - damage);
         wearArmor(target, strength);
         sting(target, player);
     }
@@ -125,28 +121,33 @@ function land(player, target, hit, did) {
 }
 
 /**
- * Hurts somebody who was hurt a moment ago, or only finds out whether that is allowed.
- * @param {Player} player @param {Entity} target
- * @param {number} first @param {number} second what both hits would do to somebody without armor
- * @param {number} real what the game shall take away, or 0 if it shall only tell
+ * Asks the game about a second hit. If it did that by itself, it would also protect the target from the next click. So it only does if somebody dies from it, or has yellow hearts
+ * or something else that only the game knows. Otherwise the health can go down without it.
+ * @param {Player} player @param {Entity} target @param {{damage: number, health: number}} hit
+ * @param {number} did what the first hit did
+ * @param {number} first @param {number} second what both would do to somebody without armor
  */
-function ask(player, target, first, second, real) {
-    // Only something that is stronger than the last hit gets through, which can be one of somebody else
-    for (let amount = first, tries = 0; tries < 4; amount *= 4, tries++) {
-        asked = { id: target.id, real: real && Math.max(real, amount + 0.01), seen: false, allowed: false };
-        harm(target, amount + second, { cause: EntityDamageCause.entityAttack, damagingEntity: player });
-        const { seen, allowed } = asked;
-        asked = { id: "", real: 0, seen: false, allowed: false };
-        if (seen) return allowed;
+function ask(player, target, hit, did, first, second) {
+    // Only what is stronger than the last hit gets through, and that one can be from somebody else
+    for (let factor = 1; factor < 100; factor *= 4) {
+        asked = { ...NOTHING, ...hit, id: target.id, over: did * factor + 0.01 };
+        harm(target, first * factor + second, { cause: EntityDamageCause.entityAttack, damagingEntity: player });
+        if (asked.seen) break;
     }
-    return false;
+    const answer = asked;
+    asked = { ...NOTHING };
+    return answer;
 }
 // After everybody else who has something to say about it
 system.run(() => world.beforeEvents.entityHurt.subscribe((event) => {
     if (event.hurtEntity.id !== asked.id) return;
     asked.seen = true;
     asked.allowed = !event.cancel;
-    if (asked.real) event.damage = asked.real;
+    if (event.cancel) return;
+    // At this moment the health already is what the game would leave
+    const taken = asked.health - (event.hurtEntity.getComponent("minecraft:health")?.currentValue ?? 0);
+    asked.done = asked.damage >= asked.health || taken < asked.damage - 0.01;
+    if (asked.done) event.damage = Math.max(asked.damage, asked.over);
     else event.cancel = true;
 }));
 
