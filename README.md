@@ -425,6 +425,12 @@ have a full bucket from an older version, right-click the ground to put the vill
   - With **Villagers and Buckets**, the other mod by the same author, you can carry a barista in a bucket like every villager. Job, level and trades stay as they are.
   - A barista that you cured gives you better prices for everything except dark roast beans. Otherwise you could get rich by buying them and selling them back.
   - Baristas alone are no village. They need a bed, a bell or other workstations around them before raids and zombie sieges can happen there.
+- **Cafés** stand in savannas that you newly explore, about one every 300 blocks, but never right next to a village or a pillager outpost. Each is a small shop out of coffee wood with a striped
+  awning, a smoking chimney, and a barista behind the window.
+  - Stand on the terrace to trade through the window. The barista stays behind the counter for good, and zombies can't get in there.
+  - Go in through the door and the little gate for the 2 chests. Each has coffee berries and beans of all 3 roasts, and some everyday things such as bread, paper and emeralds.
+  - The French press in the window works, and there are berries in the 2 pans at the side. They start to dry when you come there for the first time.
+  - `/locate structure quality_of_life:cafe` finds the nearest café, and `/teleport cafe` or `/tp cafe` brings you to its door.
 - **Tame goats:** feed a goat coffee berries. Each one tames it with a chance of 1 in 3, and you see hearts when it worked. Kids can be tamed too, and the kids of two of your goats are yours from the start.
   - It follows you like a wolf and turns up next to you when it falls too far behind. Right-click it with an empty hand to let it stay where it is, and again to take it along.
   - It rams your enemies: whoever attacks you or your goat, whomever you attack, and monsters within 10 blocks that it can see and reach, creepers too. It lowers its head, runs up and
