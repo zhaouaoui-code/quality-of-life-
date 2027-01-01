@@ -68,7 +68,7 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
             if (!block.hasScheduledNamedTick(WITHER)) block.scheduleNamedTick(WITHER, lifetime());
         },
         onNamedTick: ({ block, name }) => {
-            if (name === WITHER) vanish(block);
+            if (name === WITHER && isRoots(block.typeId)) vanish(block);
         },
         onNeighborChanged: ({ block }) => {
             if (!isRoots(block.typeId)) return;

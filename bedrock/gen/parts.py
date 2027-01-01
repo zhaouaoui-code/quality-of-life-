@@ -14,6 +14,8 @@ DRY = {"detection_rules": [{"liquid_type": "water", "can_contain_liquid": False}
 ALONE = {"accepts_connections_from": "none"}
 # No snow lies on it
 KEEPS_RAIN_OUT = {"precipitation_behavior": "obstruct_rain"}
+# Rain falls through it
+LETS_RAIN_THROUGH = {"precipitation_behavior": "none"}
 # A chest below it opens, although something is in the way of its lid
 LETS_OPEN = {"obstruction_rule": "never"}
 # Stairs with this tag make corners with each other

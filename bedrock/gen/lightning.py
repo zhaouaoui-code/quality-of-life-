@@ -2,6 +2,7 @@
 from PIL import Image
 
 from .lib import JAVA, NEVER_RED, NS, block_model, full
+from .parts import ALONE, KEEPS_RAIN_OUT, LETS_RAIN_THROUGH
 from .lightning_looks import SIDES, build_particles, check_size, cubes_of, inside, turned
 
 COPPER = ("copper_block", "exposed_copper", "weathered_copper", "oxidized_copper", "waxed_copper", "waxed_exposed_copper", "waxed_weathered_copper", "waxed_oxidized_copper")
@@ -97,6 +98,7 @@ def build_wire(pack):
         "collision_box": False, "destructible_by_mining": True, "destructible_by_explosion": True,
         "light_dampening": 0, "map_color": "#D87F33", "movable": {"movement_type": "popped"},
         "liquid_detection": {"detection_rules": [{"liquid_type": "water", "can_contain_liquid": False, "on_liquid_touches": "popped"}]},
+        "connection_rule": ALONE, "precipitation_interactions": LETS_RAIN_THROUGH,
         "neighbor_change": {"neighbor_directions": ["all"]},
         full("wire"): {},
     }, states={**{side: ["none", "side", "up", "far"] for side in SIDES}, "up": [False, True], "lit": [False, True]},
@@ -119,6 +121,7 @@ def build_coil(pack):
         "destructible_by_mining": {"base_time_to_destroy": 3}, "destructible_by_explosion": {"explosion_resistance": 6},
         "tags": ["minecraft:is_pickaxe_item_destructible"], "movable": {"movement_type": "immovable"},
         "light_dampening": 0, "map_color": "#D87F33", "tick": {"interval_range": [10, 10], "looping": True},
+        "connection_rule": ALONE, "precipitation_interactions": KEEPS_RAIN_OUT,
         full("coil"): {},
     }, states={"lit": [False, True]}, permutations=[(state("lit"), {
         "geometry": "geometry.quality_of_life.tesla_coil_lit",
@@ -152,7 +155,7 @@ def build_battery(pack):
         "destructible_by_mining": {"base_time_to_destroy": 3}, "destructible_by_explosion": {"explosion_resistance": 6},
         "tags": ["minecraft:is_pickaxe_item_destructible"], "movable": {"movement_type": "immovable"},
         "light_dampening": 0, "map_color": "#FAEE4D", "tick": {"interval_range": [10, 10], "looping": True},
-        "block_entity": {"dynamic_properties": True},
+        "block_entity": {"dynamic_properties": True}, "precipitation_interactions": KEEPS_RAIN_OUT,
         full("battery"): {},
     }, states={"charge": [0, 1, 2, 3, 4], "on": [True, False]}, permutations=permutations,
         traits={"minecraft:placement_direction": {"enabled_states": ["minecraft:cardinal_direction"], "y_rotation_offset": 180}}, category="items", sound="copper")
@@ -179,7 +182,7 @@ def build_resistor(pack):
         "collision_box": [{"min": [2, 0, 4], "max": [14, 5, 12]}], "selection_box": {"origin": [-8, 0, -8], "size": [16, 6, 16]},
         "destructible_by_mining": {"base_time_to_destroy": 0.5}, "destructible_by_explosion": {"explosion_resistance": 0.5},
         "tags": ["minecraft:is_pickaxe_item_destructible"],
-        "light_dampening": 0, "map_color": "#D87F33",
+        "light_dampening": 0, "map_color": "#D87F33", "connection_rule": ALONE, "precipitation_interactions": KEEPS_RAIN_OUT,
         "neighbor_change": {"neighbor_directions": ["north", "south", "east", "west"]}, "redstone_consumer": {"min_power": 0},
         "tick": {"interval_range": [10, 10], "looping": True}, full("resistor"): {},
     }, states={"axis": ["x", "z"], "open": [False, True], "powered": [False, True]}, permutations=[

@@ -4,6 +4,7 @@ import math
 from PIL import Image
 
 from .lib import JAVA, NS, block_model, full
+from .parts import ALONE, LETS_RAIN_THROUGH
 
 SIDES = ("north", "east", "south", "west")
 # How far gunpowder has burned away, and how bright it is then
@@ -98,6 +99,8 @@ def build_fuse(pack):
         "loot": "loot_tables/quality_of_life/blocks/gunpowder_fuse.json",
         "liquid_detection": {"detection_rules": [{"liquid_type": "water", "can_contain_liquid": False, "on_liquid_touches": "popped"}]},
         "movable": {"movement_type": "popped"},
+        "connection_rule": ALONE,
+        "precipitation_interactions": LETS_RAIN_THROUGH,
         "neighbor_change": {},
         "map_color": "#4d4d4d",
         full("gunpowder_fuse"): {},
@@ -146,6 +149,8 @@ def build_soul_fire(pack):
         "replaceable": {},
         "liquid_detection": {"detection_rules": [{"liquid_type": "water", "can_contain_liquid": False, "on_liquid_touches": "broken"}]},
         "movable": {"movement_type": "popped"},
+        "connection_rule": ALONE,
+        "precipitation_interactions": LETS_RAIN_THROUGH,
         "neighbor_change": {},
         "destruction_particles": {"particle_count": 0},
         "map_color": "#33c6cc",

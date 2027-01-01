@@ -307,9 +307,6 @@ function compare(t, game, ours) {
 const LEFT_OUT = /_seed$|barista_post$|burning_thermite$|gremlin_glow$|air$|water$|lava$|portal|fire$|command_block|structure|jigsaw|light_block|^minecraft:(sand|red_sand|gravel|.*concrete_powder|anvil|chipped_anvil|damaged_anvil|deprecated_anvil|dragon_egg|moving_block|.*piston_arm_collision|element.*|client_request.*|reserved.*|info_update.*|unknown|invisible.*|allow|deny|border_block|camera|underwater_torch)$/;
 const everything = (of) => BlockTypes.getAll().map(({ id }) => id).filter((id) => id.startsWith(of) && !LEFT_OUT.test(id));
 
-// The walls of the game also hold on to these, although they are small or flat
-const TOO_SMALL = /^(gunpowder_fuse|copper_wire|resistor|thorny_roots|slowing_roots|thors_hammer)$/;
-
 for (const [whose, of, ground, atLeast] of [["the game", M, "stone", 1100], ["this add-on", Q, "dirt", 80]]) for (const [where, side] of [["beside", [[1, 0, 0], [0, 0, 1]]], ["above", [[0, 1, 0]]]]) {
     test(`walls with every block of ${whose} ${where} them`, async (t) => {
         const game = {}, ours = {}, names = everything(of).flatMap((id) => [[id, WALL], [id, OURS]]);
@@ -334,7 +331,7 @@ for (const [whose, of, ground, atLeast] of [["the game", M, "stone", 1100], ["th
         }
         // Some only stay beside one of the two, as flowers that are in the air
         // Corals are a little to the side, farther in some places than in others
-        for (const name of Object.keys(game)) if (!(name in ours) || name.endsWith("_coral") || TOO_SMALL.test(name)) delete game[name];
+        for (const name of Object.keys(game)) if (!(name in ours) || name.endsWith("_coral")) delete game[name];
         if (of === Q) t.log("not compared:", everything(of).map((id) => id.split(":")[1]).filter((name) => !(name in game)).join(" "));
         t.ok(Object.keys(game).length > atLeast, "too few blocks stay there");
         t.equal(compare(t, game, ours), "", "blocks that our wall sees in another way");

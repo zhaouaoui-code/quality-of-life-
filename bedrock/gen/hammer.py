@@ -1,6 +1,7 @@
 """Thor's Hammer: the item, the block that waits for lightning, and the hammer that flies through the air."""
 from . import hammer_looks, hammer_poses
 from .lib import full
+from .parts import ALONE, KEEPS_RAIN_OUT
 
 NAME, CHARGED, BROKEN = "thors_hammer", "thors_hammer_charged", "thors_hammer_broken"
 COOLDOWN = "quality_of_life_thors_hammer"
@@ -83,7 +84,7 @@ def block(pack):
         # The same as in Java: the hammer always drops, so nothing but a player breaks it
         "destructible_by_explosion": False,
         "movable": {"movement_type": "immovable"},
-        "light_dampening": 0, "map_color": "#A7A7A7",
+        "light_dampening": 0, "map_color": "#A7A7A7", "connection_rule": ALONE, "precipitation_interactions": KEEPS_RAIN_OUT,
         "loot": "loot_tables/quality_of_life/blocks/thors_hammer.json",
         "block_entity": {"dynamic_properties": True},
         "tick": {"interval_range": [10, 10], "looping": True},

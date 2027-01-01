@@ -1,5 +1,6 @@
 // A slam and a leap stop a fall, so the game counts from too high up. Here it is known where the fall began.
 import { EntityDamageCause, system, world } from "@minecraft/server";
+import { changeDamage } from "../lib/hits.js";
 import { playSound } from "../lib/places.js";
 import { every } from "../lib/ticks.js";
 import { isOut, isPlayer } from "../lib/who.js";
@@ -65,7 +66,7 @@ world.beforeEvents.entityHurt.subscribe((event) => {
     if (!fall) return;
     const landing = land(fall);
     falls.delete(event.hurtEntity.id);
-    event.damage = Math.min(event.damage, damageOf(fall));
+    changeDamage(event, (damage) => Math.min(damage, damageOf(fall)));
     if (landing) system.run(landing);
     if (landing || event.damage <= 0) event.cancel = true;
 });

@@ -170,6 +170,8 @@ export const hammer = {
     },
     // Twice a second
     onTick({ block }) {
+        // Something else may have taken its place
+        if (block.typeId !== WHOLE) return;
         const { dimension, location: { x, y, z } } = block, key = placeKey(dimension, block.location);
         if (!standing.has(key)) standing.set(key, read(block));
         if (stateOf(block, LIT) !== true) return;

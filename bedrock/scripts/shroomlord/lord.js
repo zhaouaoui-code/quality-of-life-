@@ -1,5 +1,6 @@
 // The Shroomlord: what he decides, and everything that he does. Walking is up to the game, see gen/shroomlord_mobs.py.
 import { BlockVolume, Difficulty, EntityDamageCause, system, world } from "@minecraft/server";
+import { changeDamage } from "../lib/hits.js";
 import { blockAt, mobsMayChangeBlocks, playSound, sees, showParticle } from "../lib/places.js";
 import { canStandAt, hasRoom, isSafe, isWeak, shuffled, standing } from "../lib/room.js";
 import { TESTING } from "../lib/testing.js";
@@ -613,6 +614,13 @@ class Lord {
         return undefined;
     }
 
+    /** A hit that may be the last one. How much health he had before shows only when it is over. @param {number} damage behind his armor */
+    take(damage) {
+        if (this.act === Act.DYING || !this.entity.isValid) return;
+        if (damage < (this.health?.currentValue ?? 0)) this.entity.applyDamage(damage, { cause: EntityDamageCause.override });
+        else this.die();
+    }
+
     /** He has lost. Nothing falls out of him before he has fallen apart. */
     die() {
         if (this.act === Act.DYING || !this.entity.isValid) return;
@@ -683,11 +691,13 @@ world.beforeEvents.entityHurt.subscribe((event) => {
         event.cancel = true;
         return;
     }
-    if (!PAST_ARMOR.has(cause)) event.damage = throughArmor(event.damage);
+    if (!PAST_ARMOR.has(cause)) changeDamage(event, throughArmor);
     system.run(() => lord.strikeBack(damagingEntity));
-    if (event.damage < (lord.health?.currentValue ?? 0)) return;
+    // The game has already taken from his health what the hit would do without armor
+    if ((lord.health?.currentValue ?? 0) > 0) return;
+    const { damage } = event;
     event.cancel = true;
-    system.run(() => lord.die());
+    system.run(() => lord.take(damage));
 }, { entityFilter: { type: LORD } });
 
 world.beforeEvents.effectAdd.subscribe((event) => {

@@ -7,6 +7,7 @@ import { countGoldfish, eatGoldfish, endGoldfish, hasGoldfish } from "../armor/g
 import { stopSwimming, swim } from "../armor/sea.js";
 import { protectionOf, steady, toughened } from "../armor/protection.js";
 import * as speed from "../armor/speed.js";
+import { changeDamage } from "../lib/hits.js";
 import { worn } from "../lib/items.js";
 import { blockAt, playSound } from "../lib/places.js";
 import { every, everyPlayer } from "../lib/ticks.js";
@@ -85,12 +86,9 @@ everyPlayer(20, countGoldfish);
 
 // Bedrock has extra hearts only in steps of two. Together with a little less damage they are worth the two and a half of the Java version.
 world.beforeEvents.entityHurt.subscribe((event) => {
-    const wearer = wearers.get(event.hurtEntity.id), { cause } = event.damageSource;
+    const { damageSource: { cause }, hurtEntity } = event, wearer = wearers.get(hurtEntity.id);
     // That gets past everything, and the second katana counts yellow hearts with it
-    if (!wearer || cause === EntityDamageCause.override) return;
-    const damage = toughened(wearer.protection, event.damage, cause, event.hurtEntity) * (wearer.active.has("aether") ? AETHER_DAMAGE : 1);
-    // Somebody who was just hurt loses as much as the next hit is stronger. But as soon as a script sets that, even to what it was, the game compares it with the last hit again and mostly does nothing
-    if (damage !== event.damage) event.damage = damage;
+    if (wearer && cause !== EntityDamageCause.override) changeDamage(event, (damage) => toughened(wearer.protection, damage, cause, hurtEntity) * (wearer.active.has("aether") ? AETHER_DAMAGE : 1));
 }, { entityFilter: { type: "minecraft:player" } });
 
 // Netherite takes a part of the push away.

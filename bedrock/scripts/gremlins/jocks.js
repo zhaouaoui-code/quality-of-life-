@@ -1,5 +1,6 @@
 /** Ore jocks smash both fists down, which sounds and pushes like an iron golem, and their stone is as good as some armor. */
 import { Difficulty, EntityDamageCause, world } from "@minecraft/server";
+import { changeDamage } from "../lib/hits.js";
 import { playSound } from "../lib/places.js";
 import { every } from "../lib/ticks.js";
 import { minus } from "../lib/vectors.js";
@@ -13,7 +14,7 @@ const { anvil, blockExplosion, campfire, contact, entityAttack, entityExplosion,
 const allowedDamageCauses = [anvil, blockExplosion, campfire, contact, entityAttack, entityExplosion, fallingBlock, fire, fireworks, lava, lightning, maceSmash, magma, projectile, ramAttack, soulCampfire, stalactite, thorns];
 
 for (const type of JOCKS) world.beforeEvents.entityHurt.subscribe((event) => {
-    event.damage *= 1 - Math.min(Math.max(ARMOR - event.damage / 2, ARMOR * 0.2), 20) / 25;
+    changeDamage(event, (damage) => damage * (1 - Math.min(Math.max(ARMOR - damage / 2, ARMOR * 0.2), 20) / 25));
 }, { entityFilter: { type }, allowedDamageCauses });
 
 world.afterEvents.entityHitEntity.subscribe(({ damagingEntity }) => {

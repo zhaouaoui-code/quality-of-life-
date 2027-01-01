@@ -3,6 +3,7 @@ import json
 
 from . import cafe_barista
 from .lib import NS, ROOT, full
+from .parts import ALONE, LETS_RAIN_THROUGH
 from .structures import SIGNS, Byte, Structure, building, chest, loot, translate
 
 # The same plan as in Java. To change the building, only this file has to be replaced.
@@ -111,7 +112,8 @@ def post(pack):
     pack.geometry("blocks/nothing", f"{NS}.nothing", [{"name": "nothing", "pivot": [0, 0, 0]}], (16, 16))
     pack.block(POST, {
         "geometry": f"geometry.{NS}.nothing", "material_instances": {"*": {"texture": pack.block_texture("coffee_planks"), "render_method": "alpha_test"}},
-        "collision_box": False, "selection_box": False, "light_dampening": 0, "tick": {"interval_range": [20, 20], "looping": True}, full(POST): {},
+        "collision_box": False, "selection_box": False, "light_dampening": 0, "connection_rule": ALONE, "precipitation_interactions": LETS_RAIN_THROUGH,
+        "tick": {"interval_range": [20, 20], "looping": True}, full(POST): {},
     }, traits={"minecraft:placement_direction": {"enabled_states": ["minecraft:cardinal_direction"]}}, name="Barista", hidden=True)
 
 

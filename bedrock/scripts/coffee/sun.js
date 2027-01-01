@@ -1,5 +1,6 @@
 // Whether the sun shines on a pan, and for how long it did.
 import { system, world } from "@minecraft/server";
+import { TESTING } from "../lib/testing.js";
 import { DAY_OF_SUN } from "./roasts.js";
 
 /** @typedef {import("@minecraft/server").Block} Block */
@@ -8,21 +9,27 @@ import { DAY_OF_SUN } from "./roasts.js";
 const DAY = 24000;
 /** How often a pan looks at the sun, in ticks. */
 export const LOOK_EVERY = 20;
-const WEATHER = "quality_of_life:weather";
+/** How light the sky is as long as the sun dries something, unless it rains. */
+const CLEAR = 15;
 
-// The weather can't be asked for, only its changes are told.
+/** Whether it rains. The weather can't be asked for, only its changes are told, so nobody knows until the first one. @type {boolean | undefined} */
+let rains;
 world.afterEvents.weatherChange.subscribe(({ dimension, newWeather }) => {
-    if (dimension === "overworld" || dimension === "minecraft:overworld") world.setDynamicProperty(WEATHER, newWeather === "Clear" ? undefined : newWeather);
+    if (dimension === "overworld" || dimension === "minecraft:overworld") rains = newWeather !== "Clear";
 });
+if (TESTING) system.afterEvents.scriptEventReceive.subscribe(({ id }) => { if (id === "quality_of_life:forget_weather") rains = undefined; });
 
 /** Whether there is a sun at all. @param {Block} block */
 export const hasSun = (block) => block.dimension.id === "minecraft:overworld";
 /** Whether as much light comes from the sky as at the top of the world. At night and in the rain that is less than by day. Glass lets all of it through, leaves don't. @param {Block} block */
-export const hasSky = ({ dimension, location: { x, y, z } }) => dimension.getSkyLightLevel({ x, y, z }) === dimension.getSkyLightLevel({ x, y: dimension.heightRange.max - 1, z });
+export const hasSky = ({ dimension, location }) => dimension.getSkyLightLevel(location) === skyAbove(dimension, location);
+/** @param {import("@minecraft/server").Dimension} dimension @param {import("@minecraft/server").Vector3} location */
+const skyAbove = (dimension, { x, z }) => dimension.getSkyLightLevel({ x, y: dimension.heightRange.max - 1, z });
 
 /** Whether rain or snow falls on it. In dry land it does not. @param {Block} block */
 function isRainedOn(block) {
-    if (world.getDynamicProperty(WEATHER) === undefined) return false;
+    // Clouds also make the sky darker. In the evening it gets dark by itself, but then nothing dries any more
+    if (!(rains ?? (world.getTimeOfDay() < DAY_OF_SUN && skyAbove(block.dimension, block.location) < CLEAR))) return false;
     const biome = block.dimension.getBiome(block.location);
     const isDry = ["desert", "mesa", "savanna"].some((tag) => biome.hasTags([tag])) && biome.id !== "minecraft:savanna_plateau_mutated";
     return !isDry && (block.dimension.getTopmostBlock(block.location)?.y ?? block.y) <= block.y;

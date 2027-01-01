@@ -13,22 +13,26 @@ const SHORTEST = 300;
 const LONGEST = 500;
 const BURNS_ON = 8;
 
+/** Something else may have taken its place. @param {import("@minecraft/server").Block} block */
+const burns = (block) => block.typeId === "quality_of_life:fading_soul_fire";
+
 system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
     blockComponentRegistry.registerCustomComponent("quality_of_life:fading_soul_fire", {
         onPlace({ block }) {
             block.scheduleNamedTick("fade", SHORTEST + Math.floor(Math.random() * (LONGEST - SHORTEST + 1)));
         },
         onNamedTick({ block }) {
-            block.setType("minecraft:air");
+            if (burns(block)) block.setType("minecraft:air");
         },
         onNeighborChanged({ block }) {
-            const ground = block.below();
+            const ground = burns(block) ? block.below() : undefined;
             if (ground && !isSturdy(ground)) block.setType("minecraft:air");
         },
         onPlayerBreak({ block, dimension }) {
             playSound(dimension, "random.fizz", block.center(), { volume: 0.5, pitch: 2.6 });
         },
         onTick({ block, dimension }) {
+            if (!burns(block)) return;
             const { x, y, z } = block.location;
             if (Math.random() < 0.4) showParticle(dimension, "minecraft:basic_smoke_particle", { x: x + Math.random(), y: y + 0.5 + Math.random() / 2, z: z + Math.random() });
             if (Math.random() < 0.08) playSound(dimension, "fire.fire", block.center(), { volume: 1 + Math.random(), pitch: 0.3 + Math.random() * 0.7 });

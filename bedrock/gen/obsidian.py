@@ -5,6 +5,7 @@ from PIL import Image
 
 from .dynamite_held import HOOK, moves
 from .lib import JAVA, block_model, full
+from .parts import ALONE, KEEPS_RAIN_OUT
 
 # Which chip takes each of the 4x4x4 pieces of the block: along x, then z, then up. The same list as in ChippedObsidianBlock.java, its models come from it too.
 PIECES = "bbbabccaccca8cc566b46cca8caa885526642c77899733512244297439713311"
@@ -55,9 +56,20 @@ def chips_and_chipper(pack):
     pack.shaped("obsidian_chipper", ["I", "B"], {"I": "iron_ingot", "B": "blaze_rod"}, "obsidian_chipper")
 
 
+def pieces_left(chips):
+    return {(i % 4, i // 16, i // 4 % 4) for i, digit in enumerate(PIECES) if int(digit, 16) > chips}
+
+
+def whole_sides(chips):
+    """Fences, panes and walls only hold on to sides that no piece is missing from."""
+    sides = {"north": (2, 0), "east": (0, 3), "south": (2, 3), "west": (0, 0)}
+    whole = [side for side, (axis, edge) in sides.items() if sum(piece[axis] == edge for piece in pieces_left(chips)) == 16]
+    return {"accepts_connections_from": "all", "enabled_directions": whole} if whole else ALONE
+
+
 def remaining_boxes(chips):
     """The part of the block that is left, as a few boxes."""
-    left = {(i % 4, i // 16, i // 4 % 4) for i, digit in enumerate(PIECES) if int(digit, 16) > chips}
+    left = pieces_left(chips)
     todo, boxes = set(left), []
     sizes = [(w, h, d) for w in range(1, 5) for h in range(1, 5) for d in range(1, 5)]
     while todo:
@@ -79,7 +91,7 @@ def chipped_obsidian(pack):
         name = f"chipped_obsidian_{chips}"
         bones, _ = block_model(name)
         pack.geometry(f"blocks/{name}", f"quality_of_life.{name}", bones, (16, 16))
-        parts = {"geometry": f"geometry.quality_of_life.{name}", "collision_box": remaining_boxes(chips)}
+        parts = {"geometry": f"geometry.quality_of_life.{name}", "collision_box": remaining_boxes(chips), "connection_rule": whole_sides(chips)}
         if chips < MIN_CHIPS:
             parts["loot"] = f"loot_tables/quality_of_life/blocks/{name}.json"
             pack.behavior(parts["loot"], {"pools": [{
@@ -100,6 +112,7 @@ def chipped_obsidian(pack):
         "destructible_by_explosion": {"explosion_resistance": 1200},
         "movable": {"movement_type": "immovable"},
         "map_color": "#000000",
+        "precipitation_interactions": KEEPS_RAIN_OUT,
         "loot": "loot_tables/quality_of_life/blocks/chipped_obsidian_nothing.json",
         "tags": ["minecraft:is_pickaxe_item_destructible", "minecraft:diamond_tier_destructible"],
     }, states={"chips": {"values": {"min": 1, "max": STAGES}}}, permutations=permutations, sound="stone", hidden=True)

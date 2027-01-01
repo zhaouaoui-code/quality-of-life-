@@ -121,45 +121,30 @@ test("alloys protect like the armor of the game", async (t) => {
     t.equal(JSON.stringify(wrong), "[]", "different from the armor of the game");
 }, { ticks: 600 });
 
-test("what the game does with damage that scripts change", async (t) => {
-    const tries = {
-        "nothing set": [[6], [7], [9]], "first set": [[6, 4], [7], [9]], "second set low": [[6], [9, 2], [10]], "second set as it was": [[6], [9, 0], [10]], "second set high": [[6], [14, 7], [20]], "second set between": [[6], [14, 6.01], [15]],
-        "all set": [[6, 4], [14, 5], [16, 6]], "cancelled": [[6], [9, -1], [10]], "override": [[6], [3, 3, "override"], [7], [9]],
-    };
-    let x = -36;
-    await Promise.all(Object.entries(tries).map(async ([name, hits], i) => {
-        const player = t.player(x += 6, 0, 0), told = [], after = [];
-        let wanted;
-        const hook = world.beforeEvents.entityHurt.subscribe((event) => {
-            if (event.hurtEntity.id !== player.id) return;
-            told.push(+event.damage.toFixed(2), +t.health(player).toFixed(2));
-            if (wanted === -1) event.cancel = true;
-            else if (wanted !== undefined) event.damage = wanted || event.damage;
-        });
-        const late = world.afterEvents.entityHurt.subscribe(({ hurtEntity, damage }) => void (hurtEntity.id === player.id && after.push(+damage.toFixed(2))));
-        t.cleanup.push(() => world.beforeEvents.entityHurt.unsubscribe(hook), () => world.afterEvents.entityHurt.unsubscribe(late));
-        await t.wait(10);
-        player.getComponent("minecraft:health").setCurrentValue(20);
-        const list = [];
-        for (const [damage, set, cause = "entityAttack"] of hits) {
-            wanted = set;
-            told.length = 0;
-            const before = t.health(player);
-            player.applyDamage(damage, { cause: EntityDamageCause[cause] });
-            list.push(`hit ${damage}, told ${told.join(" with health ")}, set ${set}, lost ${(before - t.health(player)).toFixed(2)}`);
-            await t.wait(2);
+test("what the game tells about hits", async (t) => {
+    const told = [], after = [], ids = new Set();
+    const hook = world.beforeEvents.entityHurt.subscribe((event) => void (ids.has(event.hurtEntity.id) && told.push([event.damageSource.cause, +event.damage.toFixed(2), +t.health(event.hurtEntity).toFixed(2)].join(" "))));
+    const late = world.afterEvents.entityHurt.subscribe(({ hurtEntity, damage, damageSource }) => void (ids.has(hurtEntity.id) && after.push(`${damageSource.cause} ${damage.toFixed(2)}`)));
+    t.cleanup.push(() => world.beforeEvents.entityHurt.unsubscribe(hook), () => world.afterEvents.entityHurt.unsubscribe(late));
+    const show = async (name, entity, hits) => {
+        ids.clear();
+        ids.add(entity.id);
+        for (const [damage, pause, cause = "entityAttack"] of hits) {
+            told.length = after.length = 0;
+            const before = t.health(entity);
+            entity.applyDamage(damage, { cause: EntityDamageCause[cause] });
+            const lost = entity.isValid ? before - t.health(entity) : "all";
+            await t.wait(pause);
+            t.log(name, damage, cause, "pause", pause, "told", told.join(), "lost", lost, "after", after.join());
         }
-        t.log(name, list.join(" / "), "after", after);
-    }));
-    for (let pause = 6; pause <= 13; pause++) {
-        const player = t.player(pause * 3 - 30, 0, 8);
-        await t.wait(10);
-        const before = t.health(player);
-        player.applyDamage(4, { cause: EntityDamageCause.entityAttack });
-        await t.wait(pause);
-        player.applyDamage(5, { cause: EntityDamageCause.entityAttack });
-        t.log("4 and then 5 after", pause, "lost", before - t.health(player));
-    }
+    };
+    const players = [0, 2, 4, 6].map((x) => t.player(x, 0, 0));
+    await t.wait(10);
+    await show("a long row", players[0], [[1, 6], [2, 6], [3, 6], [4, 6], [5, 12]]);
+    await show("override in between", players[1], [[6, 2], [3, 2, "override"], [7, 2], [1, 2, "override"]]);
+    await show("more than all", players[2], [[30, 2]]);
+    await show("more than all, a moment later", players[3], [[5, 2], [60, 2]]);
+    await show("a cow", t.spawn("minecraft:cow", 0, 0, 6), [[4, 2], [50, 2]]);
 }, { ticks: 600 });
 
 test("a stronger hit right after a weaker one", async (t) => {
@@ -182,7 +167,7 @@ test("a stronger hit right after a weaker one", async (t) => {
         return { lost, told };
     };
     const all = (material) => PIECES.map((piece) => `${material}_${piece}`), wrong = [];
-    await Promise.all([["diamond", 6, 7, 2], ["diamond", 6, 14, 4], ["netherite", 6, 7, 2], ["netherite", 10, 11, 5], ["netherite", 10, 19, 2], ["netherite", 10, 8, 2], ["diamond", 10, 10, 2], ["iron", 6, 9, 2]].map(async ([material, first, second, pause]) => {
+    await Promise.all([["diamond", 6, 7, 2], ["diamond", 6, 14, 4], ["netherite", 6, 7, 2], ["netherite", 10, 11, 5], ["netherite", 10, 19, 2], ["netherite", 10, 8, 2], ["diamond", 10, 10, 2], ["iron", 6, 9, 2], ["diamond", 30, 31, 2], ["netherite", 36, 20, 2], ["diamond", 4, 30, 2], ["diamond", 40, 1, 2], ["netherite", 6, 7, 1]].map(async ([material, first, second, pause]) => {
         const game = await twice(all(`minecraft:${material}`), first, second, pause), ours = await twice(all(`fireproof_${material}`), first, second, pause), heavenly = await twice(all(`aether_${material}`), first, second, pause);
         t.log(material, first, "then", second, "after", pause, "game", game, "fireproof", ours, "aether", heavenly);
         game.lost.forEach((lost, i) => { if (Math.abs(lost - ours.lost[i]) > 0.05 || Math.abs(lost * 0.96 - heavenly.lost[i]) > 0.05) wrong.push(`${material} ${first} ${second}: ${lost}, ${ours.lost[i]} and ${heavenly.lost[i]}`); });

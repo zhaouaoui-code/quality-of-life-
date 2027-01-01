@@ -19,6 +19,9 @@ const ARROWS = new Set(["minecraft:arrow", "minecraft:thrown_trident"]);
 /** A plate also lies on these, although their top is narrow. */
 const IS_POST = /(_|:)(fence|wall|glass_pane|bars)$/;
 
+/** Whether a button or a plate is still there. Something else may have taken its place since the game began to tell what happened. @param {Block} block */
+const isStill = (block) => stateOf(block, "pressed") !== undefined;
+
 /** @param {Block} block @param {ButtonKind} kind */
 function press(block, { sound: click, ticks }) {
     if (!stateOf(block, "pressed")) {
@@ -39,6 +42,7 @@ const makeButton = (kind) => ({
         if (!isWhole(beside(event.block, OPPOSITE[side]), side)) event.cancel = true;
     },
     onNeighborChanged: ({ block }) => {
+        if (!isStill(block)) return;
         const side = sideOf(block), support = beside(block, OPPOSITE[side]);
         // It may be on land that isn't loaded
         if (support && !isWhole(support, side)) popOff(block);
@@ -47,7 +51,6 @@ const makeButton = (kind) => ({
         if (!stateOf(block, "pressed")) press(block, kind);
     },
     onNamedTick: ({ block }) => {
-        // A piston may have taken its place meanwhile
         if (!stateOf(block, "pressed")) return;
         if (kind.feelsArrows && block.dimension.getEntitiesAtBlockLocation(block.location).some(({ typeId }) => ARROWS.has(typeId))) {
             press(block, kind);
@@ -89,12 +92,11 @@ const makePlate = (material, feels = () => true) => ({
         if (!holdsPlate(event.block)) event.cancel = true;
     },
     onNeighborChanged: ({ block }) => {
-        if (!holdsPlate(block)) popOff(block);
+        if (isStill(block) && !holdsPlate(block)) popOff(block);
     },
     onTick: ({ block }) => {
         const before = stateOf(block, "pressed");
-        // A piston may have taken its place meanwhile
-        if (before === undefined) return;
+        if (!isStill(block)) return;
         const pressed = isSteppedOn(block, feels);
         if (pressed === before) return;
         change(block, { pressed });

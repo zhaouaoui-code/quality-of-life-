@@ -83,6 +83,8 @@ export const gate = {
         event.permutationToPlace = changed(event.permutationToPlace, { in_wall: isInWall(event.block, facing(event.permutationToPlace)) });
     },
     onNeighborChanged: ({ block }) => {
+        // A piston may have taken it away already
+        if (block.typeId !== GATE) return;
         const inWall = isInWall(block, facing(block));
         if (inWall === stateOf(block, "in_wall")) return;
         change(block, { in_wall: inWall });
@@ -120,7 +122,7 @@ export const door = {
         else event.permutationToPlace = changed(event.permutationToPlace, { hinge: findHinge(event.block, facing(event.permutationToPlace)) });
     },
     onNeighborChanged: ({ block }) => {
-        if (stateOf(block, "minecraft:multi_block_part") === 0 && !holdsDoor(block)) popOff(block);
+        if (block.typeId === DOOR && stateOf(block, "minecraft:multi_block_part") === 0 && !holdsDoor(block)) popOff(block);
     },
     onPlayerInteract: ({ block }) => open(block, { open: !stateOf(block, "open") }),
     ...follower,

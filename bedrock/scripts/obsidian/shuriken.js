@@ -1,4 +1,5 @@
 import { EntityDamageCause, ItemStack, system, world } from "@minecraft/server";
+import { changeDamage } from "../lib/hits.js";
 import { isCreative } from "../lib/items.js";
 import { playSound } from "../lib/places.js";
 import { TESTING } from "../lib/testing.js";
@@ -145,7 +146,7 @@ world.beforeEvents.entityHurt.subscribe((event) => {
     if (flight?.spent) event.cancel = true;
     else if (flight) {
         flight.struck = true;
-        event.damage *= damageOf(flight.force.power) / DAMAGE;
+        changeDamage(event, (damage) => damage * damageOf(flight.force.power) / DAMAGE);
     }
 });
 

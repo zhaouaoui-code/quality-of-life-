@@ -300,26 +300,6 @@ test("where the sun reaches a pan", async (t) => {
     }
 }, { alone: true, ticks: 900 });
 
-test("how light the sky is in each weather", async (t) => {
-    const overworld = world.getDimension("overworld"), top = () => overworld.getSkyLightLevel({ ...t.at(0, 0, 0), y: overworld.heightRange.max - 1 });
-    t.cleanup.push(() => { overworld.runCommand("weather clear"); world.setTimeOfDay(6000); });
-    for (const weather of ["clear", "rain", "thunder"]) {
-        overworld.runCommand(`weather ${weather}`);
-        world.setTimeOfDay(6000);
-        const first = [];
-        for (let i = 0; i < 130; i += 10) { first.push(top()); await t.wait(10); }
-        const levels = {};
-        for (let time = 0; time < 24000; time += 250) {
-            world.setTimeOfDay(time);
-            await t.wait(1);
-            (levels[top()] ??= []).push(time);
-        }
-        let said = "";
-        try { said = JSON.stringify(overworld.runCommand("weather query")); } catch (error) { said = String(error); }
-        t.log(weather, "at first", first, "then", Object.fromEntries(Object.entries(levels).map(([level, times]) => [level, `${times[0]}-${times[times.length - 1]} (${times.length})`])), said, overworld.getWeather?.());
-    }
-}, { alone: true, ticks: 1500 });
-
 test("rain", async (t) => {
     const overworld = world.getDimension("overworld");
     t.set(0, 0, 0, PAN, filled(0, 0, 0, 1));
@@ -344,6 +324,34 @@ test("rain", async (t) => {
     t.near(dry[0] - after[0], 1000, 60, "after the rain");
     world.setAbsoluteTime(6000);
 }, { alone: true });
+
+test("rain that was there before the add-on", async (t) => {
+    const overworld = world.getDimension("overworld"), beans = async () => (await inPan(t, 0, 0, 0)).beans[0];
+    t.set(0, 0, 0, PAN, filled(0, 0, 0, 1));
+    world.setAbsoluteTime(DAY);
+    const found = {};
+    for (const weather of ["thunder", "clear", "rain"]) {
+        overworld.runCommand(`weather ${weather}`);
+        // The sky gets darker and lighter bit by bit
+        await t.wait(100);
+        system.sendScriptEvent("quality_of_life:forget_weather", "");
+        await t.wait(25);
+        const before = await beans();
+        // In the morning, at noon and right before the evening
+        found[weather] = [];
+        for (const time of [0, 5000, 11000]) {
+            world.setTimeOfDay(time);
+            await t.wait(45);
+            found[weather].push((await beans()) - before);
+        }
+        world.setAbsoluteTime(world.getAbsoluteTime() + DAY - world.getTimeOfDay());
+        await t.wait(25);
+    }
+    overworld.runCommand("weather clear");
+    t.log("dried", found);
+    for (const weather of ["thunder", "rain"]) t.equal(found[weather].join(), "0,0,0", `what dries in ${weather}`);
+    [0, 5000, 11000].forEach((sun, i) => t.near(found.clear[i], sun, 200, "what dries when the sky is clear"));
+}, { alone: true, ticks: 1500 });
 
 test("no sun in the Nether", async (t) => {
     t.set(0, 0, 0, PAN, filled(0, 0, 0, 1));

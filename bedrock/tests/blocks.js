@@ -30,10 +30,22 @@ test("what fences, panes, bars and walls hold on to", async (t) => {
         clear(t, 0, 14);
         await t.wait(2);
     }
-    const kinds = {};
-    for (const [name, held] of Object.entries(found)) (kinds[held] ??= []).push(name.replace(Q, "").replace(M, "m:"));
+    const kinds = {}, wrong = [];
+    for (const [name, held] of Object.entries(found)) {
+        (kinds[held] ??= []).push(name.replace(Q, "").replace(M, "m:"));
+        if (name.startsWith(Q) && held !== "gone gone gone gone gone" && held !== sidesOf(name)) wrong.push(`${name}: ${held}`);
+    }
     for (const [held, those] of Object.entries(kinds)) t.log(held, "|", those.join(" "));
+    t.equal(wrong.join("; "), "", "what they hold on to");
 });
+/** How many sides of a block hold a fence, one of nether bricks, a pane, bars and a wall. @param {string} name */
+function sidesOf(name) {
+    if (name.endsWith("_stairs")) return "1 1 1 1 1";
+    if (name.endsWith("_gate")) return "2 2 2 2 2";
+    if (name.endsWith("_fence")) return "4 0 0 0 0";
+    if (name.endsWith("_wall")) return "0 0 4 4 4";
+    return /tnt$|log$|(coffee|ferrite)_(wood|planks|bricks|tiles|pillar)$|ferrite$|thermite$|obsidian$|heart$|battery$/.test(name) ? "4 4 4 4 4" : "0 0 0 0 0";
+}
 
 /** One fill can't take more than 32768 blocks. */
 const clear = (t, from, to, type = "minecraft:air") => { for (let y = from; y <= to; y += 5) t.fill(-39, y, -37, 39, Math.min(y + 4, to), 39, type); };
@@ -45,8 +57,8 @@ const ENDS = {
     "destroyed by a command": (t, x, y, z) => { const a = t.at(x, y, z); t.dimension.runCommand(`setblock ${a.x} ${a.y} ${a.z} air destroy`); },
     "without its ground": (t, x, y, z) => t.set(x, y - 1, z, "minecraft:air"),
     "blown up": (t, x, y, z) => { t.dimension.createExplosion(t.at(x + 0.5, y + 0.5, z + 1.5), 4, { breaksBlocks: true }); },
-    "in a flood": (t, x, y, z) => { t.set(x + 1, y, z, "minecraft:water"); },
-    "in lava": (t, x, y, z) => { t.set(x + 1, y, z, "minecraft:lava"); },
+    "in a flood": (t, x, y, z) => { t.set(x + 1, y, z, "minecraft:flowing_water", { liquid_depth: 0 }); },
+    "in lava": (t, x, y, z) => { t.set(x + 1, y, z, "minecraft:flowing_lava", { liquid_depth: 0 }); },
     "covered with snow": (t, x, y, z) => { const a = t.at(x, y, z); try { t.dimension.runCommand(`setblock ${a.x} ${a.y} ${a.z} snow_layer`); } catch { /* not there */ } },
     "pushed": (t, x, y, z) => { t.set(x - 1, y, z, "minecraft:piston", { facing_direction: 4 }); t.set(x - 2, y, z, "minecraft:redstone_block"); },
 };
@@ -63,7 +75,7 @@ for (const [how, end] of Object.entries(ENDS)) test(`what is left of every block
         await t.wait(4);
         const before = now.map(({ x, z }) => `${t.block(x, 1, z).typeId}+${t.block(x, 2, z).typeId}`);
         for (const { x, z } of now) end(t, x, 1, z);
-        await t.wait(how.startsWith("in ") ? 60 : 30);
+        await t.wait(how === "in lava" ? 90 : how === "in a flood" ? 60 : 30);
         now.forEach(({ name, x, z }, i) => {
             const all = [];
             for (let dx = -4; dx <= 4; dx++) for (let dy = -1; dy <= 3; dy++) for (let dz = -4; dz <= 4; dz++) {

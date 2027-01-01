@@ -62,6 +62,8 @@ export const leaves = { onBreak: loosen };
 /** @type {import("@minecraft/server").BlockCustomComponent} */
 export const looseLeaves = {
     onTick: ({ block, dimension }) => {
+        // Something else may have taken their place
+        if (block.typeId !== LEAVES) return;
         let unknown = false, hangs = false;
         const isHeld = search(dimension, block.location, (found) => {
             unknown ||= !found;

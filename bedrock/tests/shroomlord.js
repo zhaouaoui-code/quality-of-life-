@@ -689,7 +689,7 @@ test("when he is angry", async (t) => {
 test("no hit that is weaker than his health kills him", async (t) => {
     const wrong = [], left = (damage) => damage * (1 - Math.max(4 / 5, 4 - damage / 2) / 25);
     // What he had before, and how hard he is hit. Magic gets past armor
-    const tries = [[10, 6, "entityAttack"], [10, 9, "entityAttack"], [10, 9.5, "magic"], [20, 12, "entityAttack"], [20, 19, "projectile"], [5, 4, "fire"], [10, 11, "entityAttack"], [10, 10.5, "magic"]];
+    const tries = [[10, 6, "entityAttack"], [10, 9, "entityAttack"], [10, 9.5, "magic"], [20, 12, "entityAttack"], [20, 19, "entityAttack"], [20, 20, "entityAttack"], [60, 50, "entityExplosion"], [5, 4, "fire"], [10, 11, "entityAttack"], [10, 10.5, "magic"]];
     for (const [i, [health, damage, cause]] of tries.entries()) {
         const lord = await grown(t, 0, 0), attacker = t.spawn("minecraft:cow", 0, 0, -8);
         lord.getComponent("minecraft:health").setCurrentValue(health);

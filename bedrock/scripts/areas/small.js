@@ -1,5 +1,6 @@
 // Small changes to mobs: hoglins that are afraid of a warped fungus in somebody's hand, and cave spiders without poison.
 import { Difficulty, EquipmentSlot, system, world } from "@minecraft/server";
+import { changeDamage } from "../lib/hits.js";
 import { worn } from "../lib/items.js";
 import { everyPlayer } from "../lib/ticks.js";
 
@@ -31,7 +32,7 @@ world.beforeEvents.entityHurt.subscribe((event) => {
     bittenAt = system.currentTick;
     // Three health on normal difficulty, as in Java, where players lose a little less on easy
     const easy = event.hurtEntity.typeId === "minecraft:player" && world.getDifficulty() === Difficulty.Easy;
-    event.damage *= easy ? 1.25 : 1.5;
+    changeDamage(event, (damage) => damage * (easy ? 1.25 : 1.5));
 });
 
 world.beforeEvents.effectAdd.subscribe((event) => {

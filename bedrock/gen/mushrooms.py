@@ -1,6 +1,7 @@
 """Mushlings, mushroom caps, spores and spore balls with everything that grows out of them."""
 from . import mushrooms_looks as looks
 from .lib import NS, Model, block_model, full
+from .parts import ALONE, LETS_RAIN_THROUGH
 
 # The mushroom that a mushling comes out of, what its spores are crafted with, and the color of its spores.
 TYPES = {
@@ -253,6 +254,8 @@ def roots(pack, name):
         "light_dampening": 0,
         "map_color": "#6b5138" if name == "slowing_roots" else "#2f6f68",
         "movable": {"movement_type": "popped"},
+        "connection_rule": ALONE,
+        "precipitation_interactions": LETS_RAIN_THROUGH,
         "liquid_detection": {"detection_rules": [{"liquid_type": "water", "can_contain_liquid": False, "on_liquid_touches": "broken"}]},
         "loot": f"loot_tables/quality_of_life/blocks/{name}.json",
         # calls the script now and then, so that it knows where roots are
