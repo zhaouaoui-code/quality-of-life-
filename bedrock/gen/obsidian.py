@@ -19,6 +19,7 @@ def build(pack):
     throwing(pack)
     pouch(pack)
     splinters(pack)
+    trying(pack)
 
 
 def chips_and_chipper(pack):
@@ -73,7 +74,7 @@ def chipped_obsidian(pack):
         "selection_box": True,
         "collision_box": True,
         "light_dampening": 0,
-        "destructible_by_mining": {"base_time_to_destroy": 50},
+        "destructible_by_mining": {"base_time_to_destroy": 35},
         "destructible_by_explosion": {"explosion_resistance": 1200},
         "movable": {"movement_type": "immovable"},
         "map_color": "#000000",
@@ -196,6 +197,15 @@ def shuriken_entity(pack):
         },
         "render_controllers": ["controller.render.quality_of_life.obsidian_shuriken"],
     }}})
+
+
+def trying(pack):
+    for name, size in (("try_big", 0.5), ("try_middle", 0.25), ("try_small", 0.1)):
+        pack.behavior(f"entities/{name}.json", {"format_version": "1.26.70", "minecraft:entity": {
+            "description": {"identifier": full(name), "is_spawnable": False, "is_summonable": True},
+            "components": {"minecraft:collision_box": {"width": size, "height": size}, "minecraft:physics": {}, "minecraft:projectile": {
+                "gravity": 0.0, "power": 1.75, "on_hit": {"impact_damage": {"damage": {"min": 7, "max": 7}, "destroy_on_hit": False}, "stick_in_ground": {"shake_time": 0.35}}}},
+        }})
 
 
 def throwing(pack):

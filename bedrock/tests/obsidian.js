@@ -1,8 +1,11 @@
-import { Direction, ItemStack } from "@minecraft/server";
+import { Direction, EquipmentSlot, ItemStack } from "@minecraft/server";
 import { test } from "./harness.js";
 
 const Q = "quality_of_life:";
 const S = `${Q}obsidian_shuriken`;
+
+/** The components of an item are gone as soon as nobody holds the item itself. */
+const wornDown = (stack) => stack.getComponent("minecraft:durability").damage;
 
 test("chipping obsidian", async (t) => {
     const p = t.player(0, 0, 0);
@@ -13,78 +16,7 @@ test("chipping obsidian", async (t) => {
     await t.wait(3);
     t.log("state", t.block(0, 0, 2).permutation.getAllStates(), "chips", t.dropped(`${Q}obsidian_chip`), t.block(0, 0, 2).typeId);
     for (let i = 0; i < 40 && t.block(0, 0, 2).typeId !== "minecraft:air"; i++) { p.useItemInSlotOnBlock(0, t.at(0, 0, 2), Direction.North); await t.wait(3); }
-    t.log("after", t.block(0, 0, 2).typeId, "chips", t.dropped(`${Q}obsidian_chip`) + t.carried(p, `${Q}obsidian_chip`), "damage", t.held(p).getComponent("minecraft:durability").damage);
-});
-
-test("look: mining obsidian and chipped obsidian", async (t) => {
-    for (const { x, type, states } of [{ x: 0, type: "minecraft:obsidian" }, { x: 6, type: `${Q}chipped_obsidian`, states: { [`${Q}chips`]: 3 } }]) {
-        const p = t.player(x, 0, 0);
-        t.set(x, 0, 2, type, states);
-        p.setItem(new ItemStack("minecraft:diamond_pickaxe"), 0, true);
-        await t.wait(5);
-        p.lookAtBlock(t.at(x, 0, 2));
-        t.log(type, "starts", p.breakBlock(t.at(x, 0, 2), Direction.North));
-        let n = 0;
-        while (n < 400 && t.block(x, 0, 2).typeId !== "minecraft:air") { await t.wait(1); n++; }
-        t.log(type, "took", n, "ticks; dropped", t.entities("minecraft:item").map((e) => `${e.getComponent("minecraft:item").itemStack.typeId} x${e.getComponent("minecraft:item").itemStack.amount}`));
-    }
-}, { ticks: 900 });
-
-test("look: a thrown shuriken", async (t) => {
-    const p = t.player(0, 0, -10);
-    t.fill(-3, 0, 6, 3, 4, 6, "minecraft:stone");
-    p.setItem(new ItemStack(S, 3), 0, true);
-    p.lookAtBlock(t.at(0, 1, 6));
-    await t.wait(5);
-    t.log("use", p.useItemInSlot(0), "left", t.held(p)?.amount);
-    for (let i = 0; i < 20; i++) {
-        const [one] = t.entities(S);
-        if (one) t.log(i, "at", t.relative(one.location), "velocity", one.getVelocity(), "stuck", one.getProperty(`${Q}stuck`));
-        await t.wait(1);
-    }
-    t.log("again", p.useItemInSlot(0), "left", t.held(p)?.amount);
-    await t.wait(40);
-    t.log("after the cooldown", p.useItemInSlot(0), "left", t.held(p)?.amount, "cooldown", p.getItemCooldown("quality_of_life_shuriken"));
-    await t.wait(40);
-    t.log("there", t.entities(S).map((e) => [t.relative(e.location), e.getProperty(`${Q}stuck`)]));
-    t.fill(-3, 0, 6, 3, 4, 6, "minecraft:air");
-    await t.wait(20);
-    t.log("wall gone", t.entities(S).map((e) => [t.relative(e.location), e.getProperty(`${Q}stuck`)]));
-});
-
-test("look: a shuriken hits somebody", async (t) => {
-    const p = t.player(0, 0, -6);
-    const cow = t.spawn("minecraft:cow", 0, 0, 0);
-    await t.wait(5);
-    for (let n = 0; n < 4; n++) {
-        cow.teleport(t.at(0.5, 0, 0.5));
-        cow.clearVelocity();
-        cow.getComponent("minecraft:health").resetToMaxValue();
-        p.setItem(new ItemStack(S, 3), 0, true);
-        p.lookAtEntity(cow);
-        await t.wait(4);
-        p.useItemInSlot(0);
-        for (let i = 0; i < 12; i++) {
-            await t.wait(1);
-            const [one] = t.entities(S);
-            if (i % 2 === 1) t.log(n, i, "cow", t.health(cow), one && [t.relative(one.location), one.getVelocity(), one.getProperty(`${Q}stuck`)]);
-        }
-        await t.wait(30);
-        for (const e of t.entities(S)) { t.log("lies at", t.relative(e.location), e.getProperty(`${Q}stuck`)); e.remove(); }
-    }
-}, { ticks: 500 });
-
-test("look: glass and vines", async (t) => {
-    const p = t.player(0, 0, -6);
-    for (const z of [0, 2, 4, 6, 8, 10]) t.fill(-1, 0, z, 1, 3, z, "minecraft:glass");
-    t.set(0, 1, -2, "minecraft:oak_log");
-    t.set(0, 1, -2, "minecraft:air");
-    p.setItem(new ItemStack(S, 3), 0, true);
-    p.lookAtLocation(t.at(0.5, 1.9, 10));
-    await t.wait(5);
-    p.useItemInSlot(0);
-    for (let i = 0; i < 20; i++) { const [one] = t.entities(S); if (one) t.log(i, t.relative(one.location), one.getVelocity()); await t.wait(1); }
-    t.log("panes left", [0, 2, 4, 6, 8, 10].map((z) => t.count(-1, 0, z, 1, 3, z, "minecraft:glass")));
+    t.log("after", t.block(0, 0, 2).typeId, "chips", t.dropped(`${Q}obsidian_chip`) + t.carried(p, `${Q}obsidian_chip`), "damage", wornDown(t.held(p)));
 });
 
 const count = (container) => {
@@ -93,44 +25,82 @@ const count = (container) => {
     return n;
 };
 
-// One thing after the other: the server broke down somewhere in here.
-test("look: the pouch", async (t) => {
+test("look: how wide projectiles hit", async (t) => {
+    let z = -18;
+    for (const kind of ["try_big", "try_middle", "try_small"]) {
+        const hits = [];
+        for (const off of [0, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]) {
+            const cow = t.spawn("minecraft:cow", 0, 0, z);
+            cow.addEffect("slowness", 400, { amplifier: 20 });
+            await t.wait(3);
+            const at = cow.location;
+            const one = t.dimension.spawnEntity(/** @type {any} */ (Q + kind), { x: at.x - 4, y: at.y + 0.8, z: at.z + off });
+            one.getComponent("minecraft:projectile").shoot({ x: 1.75, y: 0, z: 0 });
+            await t.wait(8);
+            hits.push([off, t.health(cow)]);
+            one.remove();
+            cow.remove();
+        }
+        t.log(kind, "cow's health for each distance from its middle", hits);
+        // through a hole of one block
+        t.fill(6, 0, z - 2, 6, 3, z + 2, "minecraft:stone");
+        t.set(6, 1, z, "minecraft:air");
+        const through = [];
+        for (const y of [1.02, 1.3, 1.5, 1.7, 1.9]) {
+            const one = t.dimension.spawnEntity(/** @type {any} */ (Q + kind), t.at(3, y, z + 0.5));
+            one.getComponent("minecraft:projectile").shoot({ x: 1.75, y: 0, z: 0 });
+            await t.wait(5);
+            through.push([y, +(t.relative(one.location).x).toFixed(2), +(t.relative(one.location).y).toFixed(2)]);
+            one.remove();
+        }
+        t.log(kind, "through a hole from 1 to 2 at x 6: height, x, y", through);
+        t.fill(6, 0, z - 2, 6, 3, z + 2, "minecraft:air");
+        z += 10;
+    }
+}, { ticks: 600 });
+
+/** Tries one thing after the other and says what came out. */
+const attempt = (t, what, action) => { try { t.log(what, "->", action()); } catch (error) { t.log(what, "!!", String(error)); } };
+
+for (const [kind, thing] of [["minecraft:bundle", "minecraft:cobblestone"], [`${Q}shuriken_pouch`, S]]) test(`look: what is in a ${kind}`, async (t) => {
     const p = t.player(0, 0, 0);
     await t.wait(5);
     const slots = p.getComponent("minecraft:inventory").container;
-    const pouch = new ItemStack(`${Q}shuriken_pouch`);
-    const inside = pouch.getComponent("minecraft:inventory").container;
-    for (let i = 0; i < 7; i++) inside.addItem(new ItemStack(S, 3));
-    t.log("full", count(inside), inside.weight);
-    slots.setItem(5, pouch);
-    t.log("put into slot 5");
+    /** @type {any} */
+    let stack;
+    /** @type {any} */
+    let inside;
+    const open = (slot) => { stack = slots.getItem(slot); inside = stack.getComponent("minecraft:inventory").container; return count(inside); };
+    slots.setItem(5, new ItemStack(kind));
+    await t.wait(1);
+    attempt(t, "fresh", () => open(5));
+    attempt(t, "add 3", () => inside.addItem(new ItemStack(thing, 3))?.amount);
+    attempt(t, "the same", () => count(inside));
+    attempt(t, "read again in the same tick", () => open(5));
     await t.wait(2);
-    const again = slots.getItem(5);
-    t.log("read", again.typeId);
-    const its = again.getComponent("minecraft:inventory").container;
-    t.log("its size", its.size, its.isValid);
-    t.log("its count", count(its));
-    its.setItem(0);
-    t.log("one slot taken out", count(its), "in the slot without putting it back", count(slots.getItem(5).getComponent("minecraft:inventory").container));
-    slots.setItem(5, again);
+    attempt(t, "read again later", () => open(5));
+    attempt(t, "add 3 and put back", () => { inside.addItem(new ItemStack(thing, 3)); slots.setItem(5, stack); return open(5); });
     await t.wait(2);
-    t.log("after putting it back", count(slots.getItem(5).getComponent("minecraft:inventory").container));
-    const other = new ItemStack(`${Q}shuriken_pouch_filled`);
-    const into = other.getComponent("minecraft:inventory").container;
-    for (let i = 0; i < its.size; i++) into.setItem(i, its.getItem(i));
-    t.log("copied", count(into));
-    slots.setItem(6, other);
+    attempt(t, "read later", () => open(5));
+    attempt(t, "slot amount = 1", () => { inside.getSlot(0).amount = 1; return [count(inside), open(5)]; });
+    attempt(t, "getSlot.setItem(undefined)", () => { inside.getSlot(0).setItem(undefined); return [count(inside), open(5)]; });
+    attempt(t, "add 2", () => { inside.addItem(new ItemStack(thing, 2)); return [count(inside), open(5)]; });
+    attempt(t, "setItem(0)", () => { inside.setItem(0); return [count(inside), open(5)]; });
+    attempt(t, "clearAll", () => { inside.clearAll(); return [count(inside), open(5)]; });
+    attempt(t, "add 3 again", () => { inside.addItem(new ItemStack(thing, 3)); return [count(inside), open(5)]; });
+    attempt(t, "moveItem to slot 6", () => { slots.moveItem(5, 6, slots); return open(6); });
     await t.wait(2);
-    t.log("slot 6", count(slots.getItem(6).getComponent("minecraft:inventory").container));
-    p.selectedSlotIndex = 5;
-    await t.wait(25);
-    const held = slots.getItem(5);
-    t.log("held for a second", held.typeId, count(held.getComponent("minecraft:inventory").container));
-    for (let n = 0; n < 3; n++) {
-        t.log("use", p.useItemInSlot(5));
-        await t.wait(3);
-        const now = slots.getItem(5);
-        t.log("now", now.typeId, count(now.getComponent("minecraft:inventory").container), "flying", t.entities(S).length, "items", t.entities("minecraft:item").length);
-        await t.wait(35);
-    }
-}, { ticks: 400, alone: true });
+    attempt(t, "later", () => open(6));
+    attempt(t, "transferItem out of it", () => { inside.transferItem(0, slots); return [count(inside), open(6), t.carried(p, thing)]; });
+    attempt(t, "add 2 once more", () => { inside.addItem(new ItemStack(thing, 2)); return [count(inside), open(6)]; });
+    p.selectedSlotIndex = 6;
+    await t.wait(1);
+    const equipment = p.getComponent("minecraft:equippable");
+    attempt(t, "as equipment", () => { stack = equipment.getEquipment(EquipmentSlot.Mainhand); inside = stack.getComponent("minecraft:inventory").container; return count(inside); });
+    attempt(t, "setEquipment", () => { equipment.setEquipment(EquipmentSlot.Mainhand, stack); return open(6); });
+    attempt(t, "another stack that is filled before it is put down", () => { const other = new ItemStack(kind); const c = other.getComponent("minecraft:inventory").container; c.addItem(new ItemStack(thing, 3)); slots.setItem(7, other); return [count(c), open(7)]; });
+    attempt(t, "use", () => p.useItemInSlot(6));
+    await t.wait(4);
+    attempt(t, "after use", () => [open(6), "lying around", t.dropped(thing), "flying", t.entities(S).length]);
+    attempt(t, "components", () => stack.getComponents().map((c) => c.typeId));
+}, { ticks: 300, alone: true });
