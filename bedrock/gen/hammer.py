@@ -46,7 +46,7 @@ def items(pack):
         "hand_equipped": True,
         full("hammer"): {},
     }
-    whole = {**every, "damage": {"value": 8}, "cooldown": {"category": COOLDOWN, "duration": 1}, "interact_button": "action.quality_of_life.throw"}
+    whole = {**every, "damage": {"value": 8}, "cooldown": {"category": COOLDOWN, "duration": 0.05}, "interact_button": "action.quality_of_life.throw"}
     pack.item(NAME, {
         **whole,
         # It belongs to the block, but only the script puts it down: nobody wants to lose it by a throw at a wall
@@ -70,7 +70,7 @@ def block(pack):
         "material_instances": textures["whole"],
         "collision_box": [{"min": [2.5, 0, 4.5], "max": [13.5, 7, 11.5]}, {"min": [7, 7, 7], "max": [9, 12, 9]}, {"min": [5.5, 12, 7], "max": [10.5, 16, 9]}],
         "selection_box": {"origin": [-5.5, 0, -3.5], "size": [11, 16, 7]},
-        "destructible_by_mining": {"seconds_to_destroy": 4.5},
+        "destructible_by_mining": {"base_time_to_destroy": 3},
         # The same as in Java: the hammer always drops, so nothing but a player breaks it
         "destructible_by_explosion": False,
         "movable": {"movement_type": "immovable"},

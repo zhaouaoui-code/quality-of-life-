@@ -1,0 +1,154 @@
+// The hammer as a block, which stands on its head and waits for lightning.
+import { BlockPermutation, BlockTypes, Direction, system, world } from "@minecraft/server";
+import { addReceiver } from "../lib/charge.js";
+import { isCreative, mayBuild, worn } from "../lib/items.js";
+import { blockAt, playSound } from "../lib/places.js";
+import { isAlive } from "../lib/who.js";
+import { isReplaceable } from "../dynamite/matter.js";
+import { crackle, show, sparks } from "../lightning/looks.js";
+import { placeKey, setState, stateOf } from "../lightning/parts.js";
+import { hold, held, rest, rests } from "./hand.js";
+import { chargesIn, FULL, hasOneLike, isBroken, isHammer, make, WHOLE } from "./stack.js";
+
+/** @typedef {import("@minecraft/server").Block} Block */
+/** @typedef {import("@minecraft/server").Player} Player */
+/** @typedef {import("@minecraft/server").Vector3} Vector3 */
+/** @typedef {import("./stack.js").Hammer} Hammer */
+
+const LIT = "quality_of_life:lit", CRACKED = "quality_of_life:broken", FACING = "minecraft:cardinal_direction";
+const HAMMER = "hammer";
+/** Whoever holds the button a little too long should not throw it right after picking it up, or pick it up after putting it down. */
+const PAUSE = 10;
+
+/** What is known about the hammers that stand somewhere. When one is broken, the block is gone before it can be asked. @type {Map<string, Hammer>} */
+const standing = new Map();
+
+/** What the hammer that stands here is like. @param {Block} block @returns {Hammer} */
+function read(block) {
+    const saved = block.getComponent("minecraft:dynamic_properties")?.get(HAMMER);
+    return typeof saved === "string" ? JSON.parse(saved) : guess(block.permutation);
+}
+/** One that came from a command only shows what it is like. @param {BlockPermutation} permutation @returns {Hammer} */
+const guess = (permutation) => ({ charge: permutation.getState(/** @type {any} */ (LIT)) ? FULL : 0, damage: 0 });
+
+/** @param {Block} block @param {Hammer} hammer */
+function write(block, hammer) {
+    setState(block, LIT, chargesIn(hammer) > 0);
+    setState(block, CRACKED, isBroken(hammer));
+    block.getComponent("minecraft:dynamic_properties")?.set(HAMMER, JSON.stringify(hammer));
+    standing.set(placeKey(block.dimension, block.location), hammer);
+}
+
+addReceiver(WHOLE, {
+    wants: (block) => {
+        const hammer = read(block);
+        return !isBroken(hammer) && hammer.charge < FULL;
+    },
+    take: (block) => {
+        write(block, { ...read(block), charge: FULL });
+        crackle(block.dimension, block.location);
+    },
+});
+// A strike that it has no room for
+world.afterEvents.entitySpawn.subscribe(({ entity }) => {
+    if (!entity.isValid || entity.typeId !== "minecraft:lightning_bolt") return;
+    const { x, y, z } = entity.location, block = blockAt(entity.dimension, { x, y: y - 1e-4, z });
+    for (const struck of [block, block?.above()]) if (struck?.typeId === WHOLE) crackle(struck.dimension, struck.location);
+});
+
+/** @type {Record<Direction, Vector3>} */
+const NEXT = {
+    [Direction.Up]: { x: 0, y: 1, z: 0 }, [Direction.Down]: { x: 0, y: -1, z: 0 }, [Direction.North]: { x: 0, y: 0, z: -1 },
+    [Direction.South]: { x: 0, y: 0, z: 1 }, [Direction.East]: { x: 1, y: 0, z: 0 }, [Direction.West]: { x: -1, y: 0, z: 0 },
+};
+/** Its front looks at whoever puts it down. In the order of the quarters of a turn, from the south on. */
+const FRONTS = ["north", "east", "south", "west"];
+
+/** Puts down the hammer that somebody holds. @param {Player} player @param {Block} block what they look at @param {Direction} face */
+export function putDown(player, block, face) {
+    const hammer = held(player);
+    if (!hammer || isBroken(hammer) || rests(player) || !mayBuild(player)) return;
+    const { dimension, location: { x, y, z } } = block, next = NEXT[face];
+    const spot = isReplaceable(block) ? block : blockAt(dimension, { x: x + next.x, y: y + next.y, z: z + next.z });
+    if (!spot || !(isReplaceable(spot) || spot.isLiquid)) return;
+    const front = FRONTS[Math.round(player.getRotation().y / 90 + 4) % 4];
+    if (isTaken(spot, front)) return;
+    spot.setPermutation(BlockPermutation.resolve(WHOLE, { [FACING]: front }));
+    write(spot, hammer);
+    playSound(dimension, "place.heavy_core", spot.center(), { volume: 1, pitch: 0.8 });
+    rest(player, PAUSE);
+    // In creative mode it also stays in the hand, like every block
+    if (!isCreative(player)) hold(player, undefined);
+}
+
+/** Whether somebody stands where its head would be. @param {Block} spot @param {string} front */
+function isTaken(spot, front) {
+    const along = front === "north" || front === "south", wide = { x: along ? 5.5 : 3.5, z: along ? 3.5 : 5.5 };
+    const { x, y, z } = spot.center();
+    return spot.dimension.getEntities({ location: { x, y, z }, maxDistance: 8 }).some((entity) => {
+        if (!isAlive(entity)) return false;
+        const { center, extent } = entity.getAABB();
+        return Math.abs(center.x - x) < extent.x + wide.x / 16 && Math.abs(center.z - z) < extent.z + wide.z / 16 && Math.abs(center.y - y) < extent.y + 0.5;
+    });
+}
+
+/** Whether an item is a block that can be placed against the hammer, like the rod that brings the lightning. @param {import("@minecraft/server").ItemStack} stack */
+export const isBlock = (stack) => BlockTypes.get(stack.typeId) !== undefined && !isHammer(stack);
+
+/** @param {Player} player @param {Block} block */
+export function pickUp(player, block) {
+    if (block.typeId !== WHOLE || !mayBuild(player) || player.isSneaking || rests(player)) return;
+    rest(player, PAUSE);
+    const hammer = read(block), { dimension } = block;
+    // Nobody drops it then
+    standing.delete(placeKey(dimension, block.location));
+    taken.add(placeKey(dimension, block.location));
+    block.setType("minecraft:air");
+    taken.delete(placeKey(dimension, block.location));
+    playSound(dimension, "break.heavy_core", block.center(), { volume: 1, pitch: 0.8 });
+    // In creative mode it also stays in the hand when it is put down, and one is enough
+    if (isCreative(player) && hasOneLike(player, hammer)) return;
+    const container = player.getComponent("minecraft:inventory")?.container, free = container?.firstEmptySlot();
+    if (!worn(player)) hold(player, hammer);
+    else if (container && free !== undefined) container.setItem(free, make(hammer));
+    else dimension.spawnItem(make(hammer), block.center());
+}
+/** Those that somebody picks up right now. @type {Set<string>} */
+const taken = new Set();
+
+/** @type {Map<string, Player>} */
+const breakers = new Map();
+world.beforeEvents.playerBreakBlock.subscribe((event) => {
+    const { block, player } = event;
+    if (event.cancel || block.typeId !== WHOLE) return;
+    const key = placeKey(block.dimension, block.location);
+    standing.set(key, read(block));
+    breakers.set(key, player);
+    system.run(() => void breakers.delete(key));
+});
+
+/** In creative mode blocks drop nothing, but one that is charged or has a name is not lost. @param {Player} player @param {Hammer} hammer */
+const isSpared = (player, hammer) => isCreative(player) && ((!hammer.charge && !hammer.damage && !hammer.name) || hasOneLike(player, hammer));
+
+/** @type {import("@minecraft/server").BlockCustomComponent} */
+export const hammer = {
+    // Using it with something in the hand is handled before this. With this, every device also knows that the block can be used.
+    onPlayerInteract({ block, player }) {
+        if (player && !worn(player)) pickUp(player, block);
+    },
+    onBreak({ block, brokenBlockPermutation, dimension }) {
+        const key = placeKey(dimension, block.location), hammer = standing.get(key) ?? guess(brokenBlockPermutation), player = breakers.get(key);
+        standing.delete(key);
+        if (taken.has(key) || (player?.isValid && isSpared(player, hammer))) return;
+        dimension.spawnItem(make(hammer), block.center());
+    },
+    // Twice a second
+    onTick({ block }) {
+        const { dimension, location: { x, y, z } } = block, key = placeKey(dimension, block.location);
+        if (!standing.has(key)) standing.set(key, read(block));
+        if (stateOf(block, LIT) !== true) return;
+        show(dimension, "shock_arcs", { x: x + 0.5, y, z: z + 0.5 }, { width: 0.7, height: 0.46, count: 6, length: 0.3, time: 0.5 });
+        sparks(dimension, { x: x + 0.5, y: y + 0.4, z: z + 0.5 }, 1 + Math.floor(Math.random() * 4), 0.5, 0.4);
+        if (Math.random() < 1 / 3) playSound(dimension, "firework.twinkle", block.center(), { volume: 0.25, pitch: 1.6 + Math.random() * 0.4 });
+    },
+};
