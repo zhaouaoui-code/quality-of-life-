@@ -187,7 +187,8 @@ test("a katana breaks blocks like an iron sword", async (t) => {
         if (["wool", "big_dripleaf"].includes(block)) continue;
         const [sword, katana] = [await mine(block, SWORD), await mine(block, KATANA)];
         t.log(block, { sword, katana });
-        if (block === "red_mushroom_block") katana.drops = sword.drops;
+        // What they drop is a matter of luck
+        if (["red_mushroom_block", "short_grass"].includes(block)) katana.drops = sword.drops;
         // Where a sword is half as fast again as a hand, a katana is twice as fast
         const quicker = [20, 21, 5].includes(sword.ticks) && katana.ticks < sword.ticks && katana.ticks * 4 / 3 >= sword.ticks - 2;
         if (quicker) katana.ticks = sword.ticks;
@@ -276,6 +277,7 @@ test("clicking faster does nothing more", async (t) => {
 test("each katana has its own enchantments", async (t) => {
     const two = await pair(t);
     const husk = { ...two, victim: still(t, `${M}husk`, 20) }, spider = { ...two, victim: still(t, `${M}spider`, 30) };
+    spider.victim.addEffect("health_boost", 20000, { amplifier: 9, showParticles: false });
     const away = (...some) => some.forEach(({ victim }) => victim.teleport(t.at(20, 0, 10)));
     const hit = async (who, main, off, ticks) => {
         away(...[two, husk, spider].filter((one) => one !== who));
@@ -293,11 +295,10 @@ test("each katana has its own enchantments", async (t) => {
     const slowed = { main: [], off: [] };
     for (const level of [1, 2, 3, 3, 3, 3, 3, 3]) for (const hand of ["main", "off"]) {
         spider.victim.removeEffect("slowness");
-        spider.victim.addEffect("health_boost", 20000, { amplifier: 9, showParticles: false });
         const katanas = hand === "main" ? [{ bane_of_arthropods: level }, {}] : [{}, { bane_of_arthropods: level }];
-        const losses = await hit(spider, ...katanas, hand === "main" ? 1 : 5);
+        await hit(spider, ...katanas, hand === "main" ? 1 : 5);
         const slow = spider.victim.getEffect("slowness");
-        slowed[hand].push([level, slow?.amplifier, slow?.duration, losses, wearOf(other(two.player)), spider.victim.getEffects().map((e) => `${e.typeId} ${e.duration}`)]);
+        slowed[hand].push([level, slow?.amplifier, slow?.duration]);
     }
     t.log("bane", slowed);
     for (const [, amplifier, ticks] of slowed.off) t.ok(amplifier === slowed.main[0][1] && ticks > 15, "how slow the other katana makes a spider");
