@@ -1,5 +1,6 @@
 package qualityoflife.test;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -14,7 +15,6 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
@@ -23,17 +23,21 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 import qualityoflife.coffee.Coffee;
+import qualityoflife.coffee.Deposit;
+import qualityoflife.coffee.Metal;
 import qualityoflife.coffee.PanItem;
+import qualityoflife.coffee.PanMetal;
 
-/** Sifting sand and gravel for gold. */
+/** Sifting sand and gravel for gold and iron. */
 public class PanningTest {
-	private static final BlockPos BLOCK = new BlockPos(3, 1, 3);
-	private static final BlockPos NEXT = new BlockPos(5, 1, 3);
+	static final BlockPos BLOCK = new BlockPos(3, 1, 3);
+	static final BlockPos NEXT = new BlockPos(5, 1, 3);
 
 	/** A hill of this block on stone, and someone who looks at it. */
-	private static CoffeeTest.Reader start(GameTestHelper helper, ResourceKey<Biome> biome, Block block) {
+	static CoffeeTest.Reader start(GameTestHelper helper, ResourceKey<Biome> biome, Block block) {
 		CoffeeTest.setBiome(helper, biome);
 		CoffeeTest.ground(helper, Blocks.STONE);
 		helper.setBlock(BLOCK, block);
@@ -42,23 +46,29 @@ public class PanningTest {
 		return player;
 	}
 
-	private static void look(GameTestHelper helper, ServerPlayer player, BlockPos pos) {
+	static void look(GameTestHelper helper, ServerPlayer player, BlockPos pos) {
 		Vec3 way = helper.absoluteVec(Vec3.atCenterOf(pos)).subtract(player.getEyePosition());
 		player.snapTo(player.position(), (float) Math.toDegrees(Math.atan2(-way.x, way.z)), (float) -Math.toDegrees(Math.atan2(way.y, way.horizontalDistance())));
 	}
 
-	private static void hold(ServerPlayer player, int ticks) {
+	static void hold(ServerPlayer player, int ticks) {
 		for (int i = 0; i < ticks; i++) {
 			player.doTick();
 		}
 	}
 
-	private static int odds(GameTestHelper helper) {
-		return PanItem.goldOdds(helper.getLevel(), helper.absolutePos(BLOCK));
+	private static @Nullable Deposit deposit(GameTestHelper helper) {
+		return Deposit.at(helper.getLevel(), helper.absolutePos(BLOCK));
+	}
+
+	/** What lies in a pan. */
+	static Map<Metal, Integer> metal(ItemStack pan) {
+		PanMetal metal = pan.get(Coffee.PAN_METAL);
+		return metal == null ? Map.of() : metal.pieces();
 	}
 
 	/** Does something where the block is in a river, and these biomes are this far away from it. */
-	private static void inRiver(GameTestHelper helper, Map<BlockPos, ResourceKey<Biome>> biomes, Runnable test) {
+	static void inRiver(GameTestHelper helper, Map<BlockPos, ResourceKey<Biome>> biomes, Runnable test) {
 		try {
 			CoffeeTest.setBiome(helper, Biomes.RIVER);
 			biomes.forEach((way, biome) -> setBiome(helper, way, biome));
@@ -69,7 +79,7 @@ public class PanningTest {
 		}
 	}
 
-	private static void setBiome(GameTestHelper helper, BlockPos way, ResourceKey<Biome> biome) {
+	static void setBiome(GameTestHelper helper, BlockPos way, ResourceKey<Biome> biome) {
 		ServerLevel level = helper.getLevel();
 		BlockPos pos = helper.absolutePos(BLOCK).offset(way);
 		// The command does not load it.
@@ -80,7 +90,7 @@ public class PanningTest {
 	}
 
 	/** A bed of this block below so much water, and someone who stands on it and looks at the same place as always. */
-	private static CoffeeTest.Reader startInWater(GameTestHelper helper, Block block, int depth) {
+	static CoffeeTest.Reader startInWater(GameTestHelper helper, Block block, int depth) {
 		CoffeeTest.Reader player = start(helper, Biomes.RIVER, block);
 		BlockPos.betweenClosed(0, 1, 0, 7, 7, 7).forEach(pos -> {
 			boolean wall = pos.getX() == 0 || pos.getX() == 7 || pos.getZ() == 0 || pos.getZ() == 7;
@@ -91,23 +101,25 @@ public class PanningTest {
 		return player;
 	}
 
-	private static void empty(GameTestHelper helper) {
+	static void empty(GameTestHelper helper) {
 		BlockPos.betweenClosed(0, 1, 0, 7, 7, 7).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
 	}
 
-	private static void end(GameTestHelper helper, ServerPlayer player) {
+	static void end(GameTestHelper helper, ServerPlayer player) {
 		player.level().getServer().getPlayerList().remove(player);
 		helper.killAllEntitiesOfClass(ItemEntity.class);
 		CoffeeTest.setBiome(helper, Biomes.PLAINS);
 	}
 
-	/** For each block about two seconds, one after the other without letting go. */
+	/** For each block about two seconds, one after the other without letting go. What they find stays in the pan. */
 	@GameTest(environment = QualityOfLifeTests.ALONE)
 	public void siftsWhileHeld(GameTestHelper helper) {
 		for (ResourceKey<Biome> biome : List.of(Biomes.DESERT, Biomes.BADLANDS, Biomes.ERODED_BADLANDS, Biomes.WOODED_BADLANDS)) {
 			for (Block block : List.of(Blocks.SAND, Blocks.RED_SAND, Blocks.GRAVEL)) {
 				CoffeeTest.Reader player = start(helper, biome, block);
 				helper.setBlock(NEXT, block);
+				Deposit deposit = deposit(helper);
+				PanningLuck.find(helper.getLevel(), deposit, new Deposit.Find(Metal.GOLD_NUGGET, deposit.most));
 				CoffeeTest.click(helper, player, BLOCK);
 				helper.assertTrue(player.isUsingItem() && player.getUseItem().is(Coffee.PAN.asItem()), "Nothing happens with " + block + " in " + biome.identifier());
 				hold(player, PanItem.SIFT_TICKS - 1);
@@ -120,12 +132,15 @@ public class PanningTest {
 				helper.assertBlockPresent(block, NEXT);
 				hold(player, 3);
 				helper.assertBlockPresent(Blocks.AIR, NEXT);
-				helper.assertTrue(player.getMainHandItem().getCount() == 2 && !player.getMainHandItem().isDamaged(), "It took the pan");
-				helper.assertTrue(CoffeeTest.items(helper).keySet().stream().allMatch(item -> item == Items.GOLD_NUGGET), "There are " + CoffeeTest.items(helper));
+				helper.assertTrue(player.isUsingItem(), "It stopped after something was found");
+				helper.assertTrue(metal(player.getMainHandItem()).equals(Map.of(Metal.GOLD_NUGGET, 2 * deposit.most)), "There is " + metal(player.getMainHandItem()) + " in the pan");
+				helper.assertTrue(player.getInventory().countItem(Coffee.PAN.asItem()) == 2 && !player.getMainHandItem().isDamaged(), "It took the pan");
+				helper.assertTrue(CoffeeTest.items(helper).isEmpty(), "On the ground there are " + CoffeeTest.items(helper));
 				end(helper, player);
 			}
 		}
 
+		PanningLuck.end(helper.getLevel());
 		helper.succeed();
 	}
 
@@ -158,26 +173,31 @@ public class PanningTest {
 
 	@GameTest(environment = QualityOfLifeTests.ALONE)
 	public void siftsInRivers(GameTestHelper helper) {
-		for (ResourceKey<Biome> biome : List.of(Biomes.DESERT, Biomes.BADLANDS)) {
+		for (ResourceKey<Biome> biome : List.of(Biomes.DESERT, Biomes.BADLANDS, Biomes.CHERRY_GROVE)) {
+			Metal nugget = biome == Biomes.CHERRY_GROVE ? Metal.IRON_NUGGET : Metal.GOLD_NUGGET;
+
 			for (Block block : List.of(Blocks.SAND, Blocks.RED_SAND, Blocks.GRAVEL)) {
 				for (int depth : List.of(0, 1, 3)) {
 					inRiver(helper, Map.of(new BlockPos(0, 0, 16), biome), () -> {
 						String place = block + " below " + depth + " blocks of water near " + biome.identifier();
 						CoffeeTest.Reader player = startInWater(helper, block, depth);
+						PanningLuck.find(helper.getLevel(), deposit(helper), new Deposit.Find(nugget, 1));
 						CoffeeTest.click(helper, player, BLOCK);
 						helper.assertTrue(player.isUsingItem() && player.getUseItem().is(Coffee.PAN.asItem()), "Nothing happens with " + place);
 						hold(player, PanItem.SIFT_TICKS - 1);
 						helper.assertBlockPresent(block, BLOCK);
 						hold(player, 2);
 						helper.assertTrue(!helper.getBlockState(BLOCK).is(block), "It did not sift " + place);
-						helper.assertTrue(player.getMainHandItem().getCount() == 2, "It took the pan");
-						helper.assertTrue(CoffeeTest.items(helper).keySet().stream().allMatch(item -> item == Items.GOLD_NUGGET), "There are " + CoffeeTest.items(helper));
+						helper.assertTrue(metal(player.getMainHandItem()).equals(Map.of(nugget, 1)), "From " + place + " there is " + metal(player.getMainHandItem()) + " in the pan");
+						helper.assertTrue(player.getInventory().countItem(Coffee.PAN.asItem()) == 2, "It took the pan");
+						helper.assertTrue(CoffeeTest.items(helper).isEmpty(), "On the ground there are " + CoffeeTest.items(helper));
 						end(helper, player);
 					});
 				}
 			}
 		}
 
+		PanningLuck.end(helper.getLevel());
 		empty(helper);
 		helper.succeed();
 	}
@@ -201,32 +221,55 @@ public class PanningTest {
 		});
 	}
 
+	private static void assertRiver(GameTestHelper helper, Map<BlockPos, ResourceKey<Biome>> biomes, @Nullable Deposit expected) {
+		inRiver(helper, biomes, () -> helper.assertTrue(deposit(helper) == expected, "With " + biomes + " around it a river has " + deposit(helper) + " and not " + expected));
+	}
+
 	@GameTest(environment = QualityOfLifeTests.ALONE)
 	public void nearestLandDecidesAboutRivers(GameTestHelper helper) {
 		// In each ring, in different directions, next to it and far above it.
 		for (BlockPos way : List.of(new BlockPos(8, 0, 0), new BlockPos(0, 0, -16), new BlockPos(-17, 0, 17), new BlockPos(0, 0, 32), new BlockPos(-32, 0, 0), new BlockPos(0, 64, 8), new BlockPos(32, 64, 0))) {
-			Map.of(Biomes.DESERT, 8, Biomes.BADLANDS, 4, Biomes.WOODED_BADLANDS, 4, Biomes.ERODED_BADLANDS, 4, Biomes.SAVANNA, 0, Biomes.BEACH, 0).forEach((biome, odds) ->
-					inRiver(helper, Map.of(way, biome), () -> helper.assertTrue(odds(helper) == odds, biome.identifier() + " " + way.toShortString() + " away gives a river " + odds(helper))));
+			assertRiver(helper, Map.of(way, Biomes.DESERT), Deposit.DESERT);
+			assertRiver(helper, Map.of(way, Biomes.CHERRY_GROVE), Deposit.CHERRY_GROVE);
+			assertRiver(helper, Map.of(way, Biomes.SAVANNA), null);
+
+			for (ResourceKey<Biome> mesa : List.of(Biomes.BADLANDS, Biomes.WOODED_BADLANDS, Biomes.ERODED_BADLANDS)) {
+				assertRiver(helper, Map.of(way, mesa), Deposit.MESA);
+			}
+		}
+
+		// Iron comes from further away than gold.
+		for (BlockPos way : List.of(new BlockPos(40, 0, 0), new BlockPos(0, 64, -48), new BlockPos(-40, 0, 40), new BlockPos(0, 0, 64), new BlockPos(-64, 64, 0))) {
+			assertRiver(helper, Map.of(way, Biomes.CHERRY_GROVE), Deposit.CHERRY_GROVE);
+			assertRiver(helper, Map.of(way, Biomes.DESERT), null);
+			assertRiver(helper, Map.of(way, Biomes.BADLANDS), null);
 		}
 
 		BlockPos near = new BlockPos(8, 0, 0);
 		BlockPos far = new BlockPos(16, 0, 0);
 		BlockPos farOnTheOtherSide = new BlockPos(-16, 0, 0);
-		inRiver(helper, Map.of(near, Biomes.DESERT, far, Biomes.BADLANDS), () -> helper.assertTrue(odds(helper) == 8, "The mesa is further away"));
-		inRiver(helper, Map.of(near, Biomes.BADLANDS, far, Biomes.DESERT), () -> helper.assertTrue(odds(helper) == 4, "The desert is further away"));
-		inRiver(helper, Map.of(far, Biomes.DESERT, farOnTheOtherSide, Biomes.BADLANDS), () -> helper.assertTrue(odds(helper) == 4, "The mesa is as near as the desert"));
-		inRiver(helper, Map.of(far, Biomes.BADLANDS, farOnTheOtherSide, Biomes.DESERT), () -> helper.assertTrue(odds(helper) == 4, "The mesa is as near as the desert"));
+		Map<ResourceKey<Biome>, Deposit> lands = Map.of(Biomes.DESERT, Deposit.DESERT, Biomes.BADLANDS, Deposit.MESA, Biomes.CHERRY_GROVE, Deposit.CHERRY_GROVE);
+		lands.forEach((land, deposit) -> lands.forEach((other, otherDeposit) -> {
+			if (land != other) {
+				assertRiver(helper, Map.of(near, land, far, other), deposit);
+				assertRiver(helper, Map.of(far, land, farOnTheOtherSide, other), deposit.compareTo(otherDeposit) < 0 ? deposit : otherDeposit);
+			}
+		}));
+		// A desert that is too far away for gold doesn't keep the iron away.
+		assertRiver(helper, Map.of(new BlockPos(40, 0, 0), Biomes.DESERT, new BlockPos(-56, 0, 0), Biomes.CHERRY_GROVE), Deposit.CHERRY_GROVE);
+		helper.assertTrue(List.of(Deposit.values()).equals(List.of(Deposit.MESA, Deposit.DESERT, Deposit.CHERRY_GROVE)), "The order is wrong");
 		helper.succeed();
 	}
 
 	@GameTest(environment = QualityOfLifeTests.ALONE)
-	public void otherRiversHaveNoGold(GameTestHelper helper) {
+	public void otherRiversHaveNothing(GameTestHelper helper) {
 		BlockPos tooFar = new BlockPos(36, 0, 0);
+		BlockPos tooFarForIron = new BlockPos(0, 0, 72);
 
-		for (Map<BlockPos, ResourceKey<Biome>> biomes : List.<Map<BlockPos, ResourceKey<Biome>>>of(Map.of(), Map.of(tooFar, Biomes.BADLANDS, tooFar.multiply(-1), Biomes.DESERT))) {
+		for (Map<BlockPos, ResourceKey<Biome>> biomes : List.<Map<BlockPos, ResourceKey<Biome>>>of(Map.of(), Map.of(tooFar, Biomes.BADLANDS, tooFar.multiply(-1), Biomes.DESERT, tooFarForIron, Biomes.CHERRY_GROVE))) {
 			for (int depth : List.of(0, 1)) {
 				inRiver(helper, biomes, () -> {
-					helper.assertTrue(odds(helper) == 0, "There is gold although there is only " + biomes);
+					helper.assertTrue(deposit(helper) == null, "There is something although there is only " + biomes);
 					CoffeeTest.Reader player = startInWater(helper, Blocks.SAND, depth);
 					CoffeeTest.click(helper, player, BLOCK);
 					helper.assertTrue(!player.isUsingItem(), "They sift although there is only " + biomes);
@@ -243,61 +286,75 @@ public class PanningTest {
 			long time = System.nanoTime();
 
 			for (int i = 0; i < searches; i++) {
-				odds(helper);
+				deposit(helper);
 			}
 
 			long each = (System.nanoTime() - time) / searches;
-			System.out.println("COFFEE looking for a desert or a mesa around a river takes " + each + " ns");
+			System.out.println("COFFEE looking for a desert, a mesa or a cherry grove around a river takes " + each + " ns");
 			helper.assertTrue(each < 200000, "It takes " + each + " ns");
 		});
 		empty(helper);
 		helper.succeed();
 	}
 
+	/** How often there is something, and what. */
 	@GameTest(environment = QualityOfLifeTests.ALONE)
-	public void findsGold(GameTestHelper helper) {
+	public void odds(GameTestHelper helper) {
+		int blocks = 300000;
 		RandomSource random = RandomSource.create(7);
 
-		for (Map.Entry<ResourceKey<Biome>, Integer> entry : Map.of(Biomes.DESERT, 8, Biomes.BADLANDS, 4, Biomes.WOODED_BADLANDS, 4, Biomes.ERODED_BADLANDS, 4).entrySet()) {
-			CoffeeTest.setBiome(helper, entry.getKey());
-			findsGold(helper, random, entry.getKey().identifier().toString(), entry.getValue());
-			inRiver(helper, Map.of(new BlockPos(0, 0, 24), entry.getKey()), () -> findsGold(helper, random, "a river near " + entry.getKey().identifier(), entry.getValue()));
+		for (Deposit deposit : Deposit.values()) {
+			Map<Deposit.Find, Integer> counts = new HashMap<>();
+			int dustWithMetal = 0;
+
+			for (int i = 0; i < blocks; i++) {
+				List<Deposit.Find> finds = deposit.sift(random);
+				finds.forEach(find -> counts.merge(find, 1, Integer::sum));
+				dustWithMetal += finds.size() == 2 ? 1 : 0;
+			}
+
+			boolean iron = deposit == Deposit.CHERRY_GROVE;
+			Metal nugget = iron ? Metal.IRON_NUGGET : Metal.GOLD_NUGGET;
+			Metal ingot = iron ? Metal.IRON_INGOT : Metal.GOLD_INGOT;
+			double one = counts.getOrDefault(new Deposit.Find(nugget, 1), 0) / (double) blocks;
+			double two = counts.getOrDefault(new Deposit.Find(nugget, 2), 0) / (double) blocks;
+			double ingots = counts.getOrDefault(new Deposit.Find(ingot, 1), 0) / (double) blocks;
+			double dust = counts.getOrDefault(new Deposit.Find(Metal.FERRITE_DUST, 1), 0) / (double) blocks;
+			System.out.println("COFFEE of " + blocks + " blocks of " + deposit + " " + counts + ", " + dustWithMetal + " times dust and metal together");
+			helper.assertTrue(Math.abs(ingots - 1.0 / 300.0) < 0.0006, "An ingot is in " + ingots);
+			helper.assertTrue(Math.abs(one + two - (deposit == Deposit.DESERT ? 1.0 / 8.0 : 1.0 / 4.0)) < 0.005, "Nuggets are in " + (one + two));
+			helper.assertTrue(deposit == Deposit.DESERT ? two == 0.0 : Math.abs(one - two) < 0.005, one + " times one and " + two + " times two");
+			helper.assertTrue(iron ? Math.abs(dust - 0.1) < 0.003 && Math.abs(dustWithMetal / (double) blocks - 0.0253) < 0.002 : dust == 0.0, "Dust is in " + dust + ", with metal " + dustWithMetal);
+			helper.assertTrue(counts.size() == (deposit == Deposit.DESERT ? 2 : iron ? 4 : 3), "There is something else in " + counts);
 		}
 
-		// And really out of the ground.
-		digsUpGold(helper, Biomes.BADLANDS);
-		inRiver(helper, Map.of(new BlockPos(0, 0, 24), Biomes.BADLANDS), () -> digsUpGold(helper, Biomes.RIVER));
 		helper.succeed();
 	}
 
-	private static void findsGold(GameTestHelper helper, RandomSource random, String place, int expected) {
-		int odds = odds(helper);
-		int[] found = new int[3];
-
-		for (int i = 0; i < 80000; i++) {
-			found[PanItem.findGold(odds, random)]++;
-		}
-
-		double share = (found[1] + found[2]) / 80000.0;
-		System.out.println("COFFEE 80000 blocks of " + place + " have gold in " + share + " of them, " + found[1] + " times one and " + found[2] + " times two nuggets");
-		helper.assertTrue(Math.abs(share - 1.0 / expected) < 0.01, "It is in " + share);
-		helper.assertTrue(expected == 8 ? found[2] == 0 : Math.abs(found[1] - found[2]) < 1000, found[1] + " times one and " + found[2] + " times two");
+	/** Real luck, and really out of the ground. */
+	@GameTest(environment = QualityOfLifeTests.ALONE)
+	public void findsSomething(GameTestHelper helper) {
+		digsUp(helper, Biomes.BADLANDS, Metal.GOLD_NUGGET);
+		inRiver(helper, Map.of(new BlockPos(0, 0, 24), Biomes.BADLANDS), () -> digsUp(helper, Biomes.RIVER, Metal.GOLD_NUGGET));
+		inRiver(helper, Map.of(new BlockPos(0, 64, 40), Biomes.CHERRY_GROVE), () -> digsUp(helper, Biomes.RIVER, Metal.IRON_NUGGET));
+		helper.succeed();
 	}
 
-	private static void digsUpGold(GameTestHelper helper, ResourceKey<Biome> biome) {
-		CoffeeTest.Reader player = start(helper, biome, Blocks.RED_SAND);
+	private static void digsUp(GameTestHelper helper, ResourceKey<Biome> biome, Metal nugget) {
+		CoffeeTest.Reader player = start(helper, biome, Blocks.GRAVEL);
 		CoffeeTest.click(helper, player, BLOCK);
 
 		for (int i = 0; i < 80; i++) {
 			hold(player, PanItem.SIFT_TICKS + 2);
 			helper.assertBlockPresent(Blocks.AIR, BLOCK);
-			helper.setBlock(BLOCK, Blocks.RED_SAND);
+			helper.setBlock(BLOCK, Blocks.GRAVEL);
 		}
 
-		int nuggets = CoffeeTest.items(helper).getOrDefault(Items.GOLD_NUGGET, 0) + player.getInventory().countItem(Items.GOLD_NUGGET);
-		System.out.println("COFFEE 80 blocks of red sand in " + biome.identifier() + " gave " + nuggets + " nuggets");
+		Map<Metal, Integer> found = metal(player.getMainHandItem());
+		System.out.println("COFFEE 80 blocks of gravel in " + biome.identifier() + " gave " + found);
+		helper.assertTrue(CoffeeTest.items(helper).isEmpty(), "On the ground there are " + CoffeeTest.items(helper));
 		end(helper, player);
-		helper.assertTrue(nuggets >= 5 && nuggets <= 80, "80 blocks gave " + nuggets);
+		helper.assertTrue(found.getOrDefault(nugget, 0) >= 5 && found.getOrDefault(nugget, 0) <= 64, "80 blocks gave " + found);
 	}
 
 	@GameTest(environment = QualityOfLifeTests.ALONE)
@@ -315,11 +372,12 @@ public class PanningTest {
 		helper.assertBlockPresent(Coffee.PAN, BLOCK.above());
 		end(helper, player);
 
-		for (ResourceKey<Biome> biome : List.of(Biomes.BEACH, Biomes.PLAINS, Biomes.SAVANNA)) {
+		// There is no iron in the groves themselves.
+		for (ResourceKey<Biome> biome : List.of(Biomes.BEACH, Biomes.PLAINS, Biomes.SAVANNA, Biomes.CHERRY_GROVE)) {
 			player = start(helper, biome, Blocks.SAND);
 			helper.setBlock(BLOCK.above(), Blocks.AIR);
 			CoffeeTest.click(helper, player, BLOCK);
-			helper.assertTrue(!player.isUsingItem(), "There is gold in " + biome.identifier());
+			helper.assertTrue(!player.isUsingItem(), "There is something in " + biome.identifier());
 			helper.assertBlockPresent(Coffee.PAN, BLOCK.above());
 			end(helper, player);
 		}
@@ -366,9 +424,19 @@ public class PanningTest {
 		}
 
 		helper.assertTrue(player.isUsingItem(), "It stopped");
+		PanningLuck.refuse(true);
+
+		try {
+			hold(player, 2 * PanItem.SIFT_TICKS);
+			helper.assertBlockPresent(Blocks.SAND, BLOCK);
+			helper.assertTrue(metal(player.getMainHandItem()).isEmpty() && player.message == null, "They found something on protected land");
+		} finally {
+			PanningLuck.end(helper.getLevel());
+		}
+
 		hold(player, PanItem.SIFT_TICKS + 1);
 		helper.assertBlockPresent(Blocks.AIR, BLOCK);
-		helper.assertTrue(player.getMainHandItem().getCount() == 2, "Creative mode took the pan");
+		helper.assertTrue(player.getInventory().countItem(Coffee.PAN.asItem()) == 2, "Creative mode took the pan");
 		end(helper, player);
 		helper.succeed();
 	}

@@ -11,6 +11,7 @@ import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityT
 import net.fabricmc.fabric.api.particle.v1.FabricParticleTypes;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -39,6 +40,10 @@ public final class Coffee {
 	private static final int TICKS_PER_DAY_OF_DRYING = 60 * 20;
 
 	public static final Holder<MobEffect> COFFEE_RUSH = Registry.registerForHolder(BuiltInRegistries.MOB_EFFECT, QualityOfLife.id("coffee_rush"), new CoffeeRushEffect());
+
+	/** What someone found while panning and has not taken out yet. */
+	public static final DataComponentType<PanMetal> PAN_METAL = Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, QualityOfLife.id("pan_metal"),
+			DataComponentType.<PanMetal>builder().persistent(PanMetal.CODEC).networkSynchronized(PanMetal.STREAM_CODEC).build());
 
 	public static final Block PAN = registerBlock("pan", PanBlock::new, BlockBehaviour.Properties.of()
 			.mapColor(MapColor.WOOD).strength(0.5F).sound(SoundType.WOOD).noOcclusion(), PanItem::new, new Item.Properties());

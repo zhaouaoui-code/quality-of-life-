@@ -6,6 +6,7 @@ import java.util.List;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponentGetter;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
@@ -25,7 +26,7 @@ import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Keeps the beans in a pan and dries them. It reads the clock of its dimension instead of counting ticks, so it doesn't matter
+ * Keeps the beans in a pan and dries them, or the metal that someone found with it. It reads the clock of its dimension instead of counting ticks, so it doesn't matter
  * whether someone slept through the night or whether the pan was loaded.
  */
 public class PanBlockEntity extends BlockEntity {
@@ -42,9 +43,12 @@ public class PanBlockEntity extends BlockEntity {
 	private static final String BEANS_KEY = "beans";
 	private static final String CLOCK_KEY = "clock";
 	private static final String TIME_KEY = "time";
+	private static final String METAL_KEY = "metal";
 
 	/** For how many ticks each bean was in the sun. */
 	private final int[] beans = new int[PLACES];
+	/** It is taken out before anything else can be put in. */
+	private @Nullable PanMetal metal;
 	/** What the clock showed when it looked at the sun for the last time. */
 	private long clock;
 	/** When that was. Unlike the clock nobody can change this. */
@@ -63,8 +67,12 @@ public class PanBlockEntity extends BlockEntity {
 		return this.beans[place] == EMPTY ? null : Roast.after(this.beans[place]);
 	}
 
+	public @Nullable PanMetal getMetal() {
+		return this.metal;
+	}
+
 	boolean isEmpty() {
-		return Arrays.stream(this.beans).allMatch(bean -> bean == EMPTY);
+		return this.metal == null && longest() == EMPTY;
 	}
 
 	boolean hasRoom() {
@@ -73,7 +81,7 @@ public class PanBlockEntity extends BlockEntity {
 
 	/** The bean that was in the sun for the longest time decides. */
 	@Nullable Roast strongest() {
-		return isEmpty() ? null : Roast.after(longest());
+		return longest() == EMPTY ? null : Roast.after(longest());
 	}
 
 	private int longest() {
@@ -97,6 +105,11 @@ public class PanBlockEntity extends BlockEntity {
 
 		this.lastClickPutIn = putsIn;
 		return true;
+	}
+
+	/** Whoever holds the button a bit too long while they place a pan doesn't empty it at once. */
+	void wasPlaced() {
+		this.lastClick = this.level.getGameTime();
 	}
 
 	/** Only if there is room. */
@@ -133,6 +146,19 @@ public class PanBlockEntity extends BlockEntity {
 			}
 		}
 
+		return taken;
+	}
+
+	List<ItemStack> takeOutEverything() {
+		List<ItemStack> taken = new ArrayList<>(takeOutMetal());
+		taken.addAll(takeOut(Roast.BERRY));
+		return taken;
+	}
+
+	List<ItemStack> takeOutMetal() {
+		List<ItemStack> taken = this.metal == null ? List.of() : this.metal.stacks();
+		this.metal = null;
+		showChange();
 		return taken;
 	}
 
@@ -200,14 +226,21 @@ public class PanBlockEntity extends BlockEntity {
 		}
 	}
 
-	/** However the pan goes, its beans stay. */
+	/** However the pan goes, what was in it stays. */
 	@Override
 	public void preRemoveSideEffects(BlockPos pos, BlockState state) {
 		super.preRemoveSideEffects(pos, state);
 
 		if (this.level != null) {
-			takeOut(Roast.BERRY).forEach(stack -> Containers.dropItemStack(this.level, pos.getX(), pos.getY(), pos.getZ(), stack));
+			takeOutEverything().forEach(stack -> Containers.dropItemStack(this.level, pos.getX(), pos.getY(), pos.getZ(), stack));
 		}
+	}
+
+	/** Called when someone places an item with metal in it. */
+	@Override
+	protected void applyImplicitComponents(DataComponentGetter components) {
+		super.applyImplicitComponents(components);
+		this.metal = components.get(Coffee.PAN_METAL);
 	}
 
 	@Override
@@ -221,6 +254,7 @@ public class PanBlockEntity extends BlockEntity {
 
 		this.clock = input.getLongOr(CLOCK_KEY, 0);
 		this.time = input.getLongOr(TIME_KEY, NEVER);
+		this.metal = input.read(METAL_KEY, PanMetal.CODEC).orElse(null);
 	}
 
 	@Override
@@ -230,6 +264,7 @@ public class PanBlockEntity extends BlockEntity {
 		output.putIntArray(BEANS_KEY, this.beans.clone());
 		output.putLong(CLOCK_KEY, this.clock);
 		output.putLong(TIME_KEY, this.time);
+		output.storeNullable(METAL_KEY, PanMetal.CODEC, this.metal);
 	}
 
 	@Override
@@ -242,12 +277,13 @@ public class PanBlockEntity extends BlockEntity {
 		return saveCustomOnly(registries);
 	}
 
-	/** Not even in creative mode can someone copy it along with its beans. */
+	/** Not even in creative mode can someone copy it along with what is in it. */
 	@Override
 	public void removeComponentsFromTag(ValueOutput output) {
 		super.removeComponentsFromTag(output);
 		output.discard(BEANS_KEY);
 		output.discard(CLOCK_KEY);
 		output.discard(TIME_KEY);
+		output.discard(METAL_KEY);
 	}
 }

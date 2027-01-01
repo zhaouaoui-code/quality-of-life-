@@ -1,4 +1,5 @@
 {
+ "parent": "quality_of_life:block/pan",
  "textures": {
   "particle": "quality_of_life:block/pan_metal",
   "metal": "quality_of_life:block/pan_metal"

@@ -1,5 +1,6 @@
 package qualityoflife.coffee;
 
+import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
@@ -7,29 +8,27 @@ import com.google.common.collect.MapMaker;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
-import net.minecraft.core.QuartPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.tags.BiomeTags;
+import net.minecraft.util.Prediction;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.TooltipDisplay;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -37,7 +36,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
-/** Places the pan, and where there is gold in the ground it sifts sand and gravel for it. Holding the button keeps sifting. */
+/** Places the pan, and where there is gold or iron in the ground it sifts sand and gravel for it. Holding the button keeps sifting. What it finds stays in the pan. */
 public class PanItem extends BlockItem {
 	/** How long one block takes. */
 	public static final int SIFT_TICKS = 40;
@@ -45,43 +44,67 @@ public class PanItem extends BlockItem {
 	public static final int SHAKE_TICKS = 10;
 	/** As long as anyone holds the button. */
 	private static final int USE_TICKS = 72000;
-	private static final int DESERT_ODDS = 8;
-	private static final int MESA_ODDS = 4;
-	/** How far a river can be from the desert or mesa that its gold comes from. */
-	private static final int RIVER_REACH = 32;
-	private static final int RIVER_STEP = 8;
-	private static final int RIVER_DIRECTIONS = 16;
-	/** Caves below a mesa can be biomes of their own, so this far above is looked at too. */
-	private static final int[] RIVER_HEIGHTS = {0, 64};
 
 	/** What everyone is sifting. In singleplayer you are two players with the same number, one of the client and one of the server, so this must not use equals. */
 	private static final Map<Player, Sifting> SIFTING = new MapMaker().weakKeys().makeMap();
 
-	/** A block, and for how long the pan had been in use when it began with it. */
-	private record Sifting(BlockPos pos, int since) {
+	/** Which pan is on which block, whether there can be metal in it, and for how long the pan had been in use when it began with it. */
+	private record Sifting(ItemStack pan, BlockPos pos, boolean canHaveMetal, int since) {
 	}
 
 	public PanItem(Block block, Properties properties) {
 		super(block, properties);
 	}
 
-	/** Whether someone is panning for gold at the moment. */
+	/** Whether someone is panning for gold or iron at the moment. */
 	public static boolean isSifting(Player player) {
-		return player.isUsingItem() && player.getUseItem().getItem() instanceof PanItem && SIFTING.containsKey(player);
+		Sifting sifting = SIFTING.get(player);
+		return sifting != null && sifting.canHaveMetal && player.isUsingItem() && player.getUseItem().getItem() instanceof PanItem;
 	}
 
 	/** Whoever sneaks places it. */
 	@Override
 	public InteractionResult useOn(UseOnContext context) {
 		Player player = context.getPlayer();
+		Level level = context.getLevel();
+		BlockPos pos = context.getClickedPos();
 
-		if (player == null || context.isSecondaryUseActive() || !canSift(context.getLevel(), player, context.getClickedPos())) {
+		if (player == null || context.isSecondaryUseActive() || !maySift(level, player, pos)) {
 			return super.useOn(context);
 		}
 
-		SIFTING.put(player, new Sifting(context.getClickedPos().immutable(), 0));
-		player.startUsingItem(context.getHand());
+		if (Deposit.at(level, pos) == null) {
+			// Who can't be sure waits for the server, which starts to sift or places the pan. Or there would be a pan that is gone again at once.
+			return Deposit.canBeTooFarToSee(level, pos) ? InteractionResult.CONSUME : super.useOn(context);
+		}
+
+		if (!player.isUsingItem()) {
+			SIFTING.put(player, new Sifting(context.getItemInHand(), pos.immutable(), true, 0));
+			player.startUsingItem(context.getHand());
+		}
+
 		return InteractionResult.CONSUME;
+	}
+
+	/** The metal goes with the pan. In creative mode the item stays, but it must not have the same metal once more. */
+	@Override
+	public InteractionResult place(BlockPlaceContext context) {
+		ItemStack stack = context.getItemInHand();
+		Player player = context.getPlayer();
+		InteractionResult result = super.place(context);
+
+		if (result.consumesAction() && player != null && player.hasInfiniteMaterials() && stack.has(Coffee.PAN_METAL)) {
+			separate(player, stack);
+			stack.remove(Coffee.PAN_METAL);
+		}
+
+		return result;
+	}
+
+	/** Whoever is sifting doesn't see the hand go down and up again because there is something new in the pan. */
+	@Override
+	public boolean allowComponentsUpdateAnimation(Player player, InteractionHand hand, ItemStack before, ItemStack after) {
+		return !player.isUsingItem();
 	}
 
 	@Override
@@ -99,7 +122,7 @@ public class PanItem extends BlockItem {
 		BlockHitResult hit = lookedAt(player);
 
 		// It goes on being used without a block to sift. Or the next click of the held button could place it.
-		if (hit == null || !canSift(level, player, hit.getBlockPos())) {
+		if (hit == null || !maySift(level, player, hit.getBlockPos())) {
 			SIFTING.remove(player);
 			return;
 		}
@@ -107,9 +130,14 @@ public class PanItem extends BlockItem {
 		BlockPos pos = hit.getBlockPos();
 		Sifting sifting = SIFTING.get(player);
 
-		if (sifting == null || !sifting.pos.equals(pos)) {
-			sifting = new Sifting(pos.immutable(), used);
+		// Looking for deserts and groves around a river in every tick would be too much. And another pan starts over. Clients get a new stack whenever something in it changes.
+		if (sifting == null || !sifting.pos.equals(pos) || sifting.pan != stack && !level.isClientSide()) {
+			sifting = new Sifting(stack, pos.immutable(), Deposit.at(level, pos) != null || Deposit.canBeTooFarToSee(level, pos), used);
 			SIFTING.put(player, sifting);
+		}
+
+		if (!sifting.canHaveMetal) {
+			return;
 		}
 
 		int ticks = used - sifting.since;
@@ -125,14 +153,16 @@ public class PanItem extends BlockItem {
 
 		if (ticks >= SIFT_TICKS && level instanceof ServerLevel serverLevel) {
 			SIFTING.remove(player);
+			Deposit deposit = Deposit.at(level, pos);
 
 			// Mods that protect land can refuse it.
-			if (PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(level, player, pos, state, null)) {
-				int nuggets = findGold(goldOdds(level, pos), level.getRandom());
-				serverLevel.destroyBlock(pos, false, player);
+			if (deposit != null && PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(level, player, pos, state, null) && serverLevel.destroyBlock(pos, false, player)) {
+				List<Deposit.Find> finds = deposit.sift(level.getRandom());
 
-				if (nuggets > 0) {
-					Block.popResource(level, pos, new ItemStack(Items.GOLD_NUGGET, nuggets));
+				if (!finds.isEmpty()) {
+					finds.forEach(find -> keep(serverLevel, player, stack, pos, find));
+					player.sendOverlayMessage(Component.translatable(getDescriptionId() + ".found", finds.stream().map(this::describe)
+							.reduce((one, other) -> Component.translatable(getDescriptionId() + ".and", one, other)).orElseThrow()));
 				}
 			}
 		}
@@ -143,58 +173,52 @@ public class PanItem extends BlockItem {
 				&& hit.getType() == BlockHitResult.Type.BLOCK ? hit : null;
 	}
 
-	private static boolean canSift(Level level, Player player, BlockPos pos) {
+	/** Whether someone could sift this block if there was metal in it. */
+	private static boolean maySift(Level level, Player player, BlockPos pos) {
 		BlockState state = level.getBlockState(pos);
-		return (state.is(Blocks.SAND) || state.is(Blocks.RED_SAND) || state.is(Blocks.GRAVEL)) && player.mayBuild() && level.mayInteract(player, pos)
-				&& goldOdds(level, pos) > 0;
+		return (state.is(Blocks.SAND) || state.is(Blocks.RED_SAND) || state.is(Blocks.GRAVEL)) && player.mayBuild() && level.mayInteract(player, pos);
 	}
 
-	/** One in this many blocks here has gold in it, or none if this is 0. A river has as much as the nearest desert or mesa. */
-	public static int goldOdds(Level level, BlockPos pos) {
-		Holder<Biome> biome = level.getBiome(pos);
+	/** Puts it into the pan in the hand. What no longer fits falls down where the block was. */
+	private static void keep(ServerLevel level, Player player, ItemStack stack, BlockPos pos, Deposit.Find find) {
+		int fits = Math.min(find.count(), PanMetal.room(stack, find.metal()));
 
-		if (!biome.is(BiomeTags.IS_RIVER)) {
-			return goldOdds(biome);
+		if (fits > 0) {
+			separate(player, stack);
+			PanMetal.add(stack, find.metal(), fits);
 		}
 
-		for (int distance = RIVER_STEP; distance <= RIVER_REACH; distance += RIVER_STEP) {
-			int odds = 0;
-
-			for (int i = 0; i < RIVER_DIRECTIONS; i++) {
-				double angle = i * Math.TAU / RIVER_DIRECTIONS;
-				int x = QuartPos.fromBlock(pos.getX() + (int) Math.round(distance * Math.cos(angle)));
-				int z = QuartPos.fromBlock(pos.getZ() + (int) Math.round(distance * Math.sin(angle)));
-
-				for (int height : RIVER_HEIGHTS) {
-					int near = goldOdds(level.getNoiseBiome(x, QuartPos.fromBlock(pos.getY() + height), z));
-
-					if (near == MESA_ODDS) {
-						return near;
-					}
-
-					odds = Math.max(odds, near);
-				}
-			}
-
-			if (odds > 0) {
-				return odds;
-			}
+		if (fits < find.count()) {
+			Block.popResource(level, pos, new ItemStack(find.metal().item, find.count() - fits));
 		}
 
-		return 0;
+		if (find.metal() == Metal.FERRITE_DUST) {
+			playSound(level, player, SoundEvents.BRUSH_SAND_COMPLETED, 1.3F);
+		} else {
+			playSound(level, player, SoundEvents.AMETHYST_CLUSTER_HIT, 1.1F + level.getRandom().nextFloat() * 0.1F);
+		}
+
+		if (find.metal().isIngot()) {
+			playSound(level, player, SoundEvents.NOTE_BLOCK_BELL.value(), 1.6F);
+		}
 	}
 
-	private static int goldOdds(Holder<Biome> biome) {
-		return biome.is(BiomeTags.IS_BADLANDS) ? MESA_ODDS : biome.is(Biomes.DESERT) ? DESERT_ODDS : 0;
+	/** What is in a pan is in every pan of a stack. So whoever changes one of them keeps that one in the hand, and the others go into the inventory. */
+	private static void separate(Player player, ItemStack stack) {
+		ItemStack others = stack.split(stack.getCount() - 1);
+
+		if (!others.isEmpty() && !player.level().isClientSide()) {
+			player.getInventory().placeItemBackInInventory(others, Prediction.SERVER_ONLY);
+		}
 	}
 
-	/** How many nuggets are in a block. */
-	public static int findGold(int odds, RandomSource random) {
-		if (random.nextInt(odds) != 0) {
-			return 0;
-		}
+	private static void playSound(ServerLevel level, Player player, SoundEvent sound, float pitch) {
+		level.playSound(null, player.getX(), player.getEyeY(), player.getZ(), sound, SoundSource.PLAYERS, 0.8F, pitch);
+	}
 
-		return odds == MESA_ODDS ? 1 + random.nextInt(2) : 1;
+	private Component describe(Deposit.Find find) {
+		String key = getDescriptionId() + ".found." + find.metal().getSerializedName();
+		return find.count() == 1 ? Component.translatable(key) : Component.translatable(key + "s", find.count());
 	}
 
 	/** Grains fly up where the pan scrapes over the block. */
@@ -211,7 +235,14 @@ public class PanItem extends BlockItem {
 
 	@Override
 	public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> lines, TooltipFlag flag) {
-		lines.accept(Component.translatable(getDescriptionId() + ".dries").withStyle(ChatFormatting.GRAY));
-		lines.accept(Component.translatable(getDescriptionId() + ".sifts").withStyle(ChatFormatting.GRAY));
+		PanMetal metal = stack.get(Coffee.PAN_METAL);
+
+		if (metal != null) {
+			metal.stacks().forEach(piece -> lines.accept(Component.translatable(getDescriptionId() + ".holds", piece.getHoverName(), piece.getCount())));
+		}
+
+		for (String line : List.of(".dries", ".sifts", ".where")) {
+			lines.accept(Component.translatable(getDescriptionId() + line).withStyle(ChatFormatting.GRAY));
+		}
 	}
 }

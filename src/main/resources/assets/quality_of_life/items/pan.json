@@ -1,6 +1,332 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "quality_of_life:block/pan"
+    "type": "minecraft:composite",
+    "models": [
+      {"type": "minecraft:model", "model": "quality_of_life:block/pan"},
+      {
+        "type": "minecraft:select",
+        "property": "quality_of_life:pan_place",
+        "place": 0,
+        "cases": [
+          {
+            "when": "gold_ingot",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_gold_ingot"}
+          },
+          {
+            "when": "iron_ingot",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_iron_ingot"}
+          },
+          {
+            "when": "gold_nugget",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_gold_nugget"}
+          },
+          {
+            "when": "iron_nugget",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_iron_nugget"}
+          },
+          {
+            "when": "ferrite_dust",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_ferrite_dust"}
+          }
+        ],
+        "fallback": {
+          "type": "minecraft:empty"
+        },
+        "transformation": {
+          "translation": [-0.23125, 0, -0.23125],
+          "left_rotation": [0, 0, 0, 1],
+          "scale": [1, 1, 1],
+          "right_rotation": [0, 0, 0, 1]
+        }
+      },
+      {
+        "type": "minecraft:select",
+        "property": "quality_of_life:pan_place",
+        "place": 1,
+        "cases": [
+          {
+            "when": "gold_ingot",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_gold_ingot"}
+          },
+          {
+            "when": "iron_ingot",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_iron_ingot"}
+          },
+          {
+            "when": "gold_nugget",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_gold_nugget"}
+          },
+          {
+            "when": "iron_nugget",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_iron_nugget"}
+          },
+          {
+            "when": "ferrite_dust",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_ferrite_dust"}
+          }
+        ],
+        "fallback": {
+          "type": "minecraft:empty"
+        },
+        "transformation": {
+          "translation": [0.0, 0, -0.23125],
+          "left_rotation": [0, 0, 0, 1],
+          "scale": [1, 1, 1],
+          "right_rotation": [0, 0, 0, 1]
+        }
+      },
+      {
+        "type": "minecraft:select",
+        "property": "quality_of_life:pan_place",
+        "place": 2,
+        "cases": [
+          {
+            "when": "gold_ingot",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_gold_ingot"}
+          },
+          {
+            "when": "iron_ingot",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_iron_ingot"}
+          },
+          {
+            "when": "gold_nugget",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_gold_nugget"}
+          },
+          {
+            "when": "iron_nugget",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_iron_nugget"}
+          },
+          {
+            "when": "ferrite_dust",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_ferrite_dust"}
+          }
+        ],
+        "fallback": {
+          "type": "minecraft:empty"
+        },
+        "transformation": {
+          "translation": [0.23125, 0, -0.23125],
+          "left_rotation": [0, 0, 0, 1],
+          "scale": [1, 1, 1],
+          "right_rotation": [0, 0, 0, 1]
+        }
+      },
+      {
+        "type": "minecraft:select",
+        "property": "quality_of_life:pan_place",
+        "place": 3,
+        "cases": [
+          {
+            "when": "gold_ingot",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_gold_ingot"}
+          },
+          {
+            "when": "iron_ingot",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_iron_ingot"}
+          },
+          {
+            "when": "gold_nugget",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_gold_nugget"}
+          },
+          {
+            "when": "iron_nugget",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_iron_nugget"}
+          },
+          {
+            "when": "ferrite_dust",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_ferrite_dust"}
+          }
+        ],
+        "fallback": {
+          "type": "minecraft:empty"
+        },
+        "transformation": {
+          "translation": [-0.23125, 0, 0.0],
+          "left_rotation": [0, 0, 0, 1],
+          "scale": [1, 1, 1],
+          "right_rotation": [0, 0, 0, 1]
+        }
+      },
+      {
+        "type": "minecraft:select",
+        "property": "quality_of_life:pan_place",
+        "place": 4,
+        "cases": [
+          {
+            "when": "gold_ingot",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_gold_ingot"}
+          },
+          {
+            "when": "iron_ingot",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_iron_ingot"}
+          },
+          {
+            "when": "gold_nugget",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_gold_nugget"}
+          },
+          {
+            "when": "iron_nugget",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_iron_nugget"}
+          },
+          {
+            "when": "ferrite_dust",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_ferrite_dust"}
+          }
+        ],
+        "fallback": {
+          "type": "minecraft:empty"
+        },
+        "transformation": {
+          "translation": [0.0, 0, 0.0],
+          "left_rotation": [0, 0, 0, 1],
+          "scale": [1, 1, 1],
+          "right_rotation": [0, 0, 0, 1]
+        }
+      },
+      {
+        "type": "minecraft:select",
+        "property": "quality_of_life:pan_place",
+        "place": 5,
+        "cases": [
+          {
+            "when": "gold_ingot",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_gold_ingot"}
+          },
+          {
+            "when": "iron_ingot",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_iron_ingot"}
+          },
+          {
+            "when": "gold_nugget",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_gold_nugget"}
+          },
+          {
+            "when": "iron_nugget",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_iron_nugget"}
+          },
+          {
+            "when": "ferrite_dust",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_ferrite_dust"}
+          }
+        ],
+        "fallback": {
+          "type": "minecraft:empty"
+        },
+        "transformation": {
+          "translation": [0.23125, 0, 0.0],
+          "left_rotation": [0, 0, 0, 1],
+          "scale": [1, 1, 1],
+          "right_rotation": [0, 0, 0, 1]
+        }
+      },
+      {
+        "type": "minecraft:select",
+        "property": "quality_of_life:pan_place",
+        "place": 6,
+        "cases": [
+          {
+            "when": "gold_ingot",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_gold_ingot"}
+          },
+          {
+            "when": "iron_ingot",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_iron_ingot"}
+          },
+          {
+            "when": "gold_nugget",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_gold_nugget"}
+          },
+          {
+            "when": "iron_nugget",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_iron_nugget"}
+          },
+          {
+            "when": "ferrite_dust",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_ferrite_dust"}
+          }
+        ],
+        "fallback": {
+          "type": "minecraft:empty"
+        },
+        "transformation": {
+          "translation": [-0.23125, 0, 0.23125],
+          "left_rotation": [0, 0, 0, 1],
+          "scale": [1, 1, 1],
+          "right_rotation": [0, 0, 0, 1]
+        }
+      },
+      {
+        "type": "minecraft:select",
+        "property": "quality_of_life:pan_place",
+        "place": 7,
+        "cases": [
+          {
+            "when": "gold_ingot",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_gold_ingot"}
+          },
+          {
+            "when": "iron_ingot",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_iron_ingot"}
+          },
+          {
+            "when": "gold_nugget",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_gold_nugget"}
+          },
+          {
+            "when": "iron_nugget",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_iron_nugget"}
+          },
+          {
+            "when": "ferrite_dust",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_ferrite_dust"}
+          }
+        ],
+        "fallback": {
+          "type": "minecraft:empty"
+        },
+        "transformation": {
+          "translation": [0.0, 0, 0.23125],
+          "left_rotation": [0, 0, 0, 1],
+          "scale": [1, 1, 1],
+          "right_rotation": [0, 0, 0, 1]
+        }
+      },
+      {
+        "type": "minecraft:select",
+        "property": "quality_of_life:pan_place",
+        "place": 8,
+        "cases": [
+          {
+            "when": "gold_ingot",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_gold_ingot"}
+          },
+          {
+            "when": "iron_ingot",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_iron_ingot"}
+          },
+          {
+            "when": "gold_nugget",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_gold_nugget"}
+          },
+          {
+            "when": "iron_nugget",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_iron_nugget"}
+          },
+          {
+            "when": "ferrite_dust",
+            "model": {"type": "minecraft:model", "model": "quality_of_life:block/pan_ferrite_dust"}
+          }
+        ],
+        "fallback": {
+          "type": "minecraft:empty"
+        },
+        "transformation": {
+          "translation": [0.23125, 0, 0.23125],
+          "left_rotation": [0, 0, 0, 1],
+          "scale": [1, 1, 1],
+          "right_rotation": [0, 0, 0, 1]
+        }
+      }
+    ]
   }
 }

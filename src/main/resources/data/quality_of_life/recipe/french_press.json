@@ -3,7 +3,13 @@
   "category": "misc",
   "key": {
     "B": "minecraft:glass_bottle",
-    "P": "quality_of_life:pan"
+    "P": {
+      "fabric:type": "fabric:components",
+      "base": "quality_of_life:pan",
+      "components": {
+        "!quality_of_life:pan_metal": {}
+      }
+    }
   },
   "pattern": [
     "B",

@@ -50,7 +50,9 @@ import net.minecraft.world.phys.Vec3;
 
 import qualityoflife.coffee.Coffee;
 import qualityoflife.coffee.CoffeeWood;
+import qualityoflife.coffee.Metal;
 import qualityoflife.coffee.PanBlockEntity;
+import qualityoflife.coffee.PanMetal;
 import qualityoflife.coffee.Roast;
 
 /** Dries coffee berries for nine days, makes coffee, runs with it, and pans for gold in a mesa. */
@@ -726,7 +728,7 @@ public class CoffeePlaythroughTest extends Playthrough {
 		context.getInput().holdKey(options -> options.keyUse);
 		int blocks = 0;
 
-		// The film shows the last two blocks, so that there is gold at its end.
+		// The film shows the last two blocks, so that there is gold in the pan at its end.
 		while (blocks < 60 && onServer(this::nuggets) == 0) {
 			if (blocks > 0 && blocks % 2 == 0) {
 				this.frames = 0;
@@ -750,15 +752,9 @@ public class CoffeePlaythroughTest extends Playthrough {
 			blocks++;
 		}
 
-		// Has a look at it and picks it up.
+		// Has a look at what is in the pan.
 		context.getInput().releaseKey(options -> options.keyUse);
-		Vec3 nugget = onServer(level -> level.getEntitiesOfClass(ItemEntity.class, player().getBoundingBox().inflate(8.0), item -> item.getItem().is(Items.GOLD_NUGGET))
-				.stream().map(ItemEntity::position).findAny().orElse(null));
-		turnTo(last, nugget == null ? last : nugget, clip);
-		roll(clip, 15);
-		context.getInput().holdKey(options -> options.keyUp);
-		roll(clip, 8);
-		context.getInput().releaseKey(options -> options.keyUp);
+		turnTo(last, at(0.0, 1.0, 6.0), clip);
 		// At least as long as what was filmed before.
 		roll(clip, Math.max(25, 110 - this.frames));
 		System.out.println("PLAYTHROUGH measured: " + onServer(this::nuggets) + " nuggets in " + blocks + " blocks of the mesa");
@@ -802,8 +798,8 @@ public class CoffeePlaythroughTest extends Playthrough {
 	}
 
 	private int nuggets(ServerLevel level) {
-		return player().getInventory().countItem(Items.GOLD_NUGGET) + level.getEntitiesOfClass(ItemEntity.class, player().getBoundingBox().inflate(8.0)).stream()
-				.map(ItemEntity::getItem).filter(stack -> stack.is(Items.GOLD_NUGGET)).mapToInt(ItemStack::getCount).sum();
+		PanMetal metal = player().getMainHandItem().get(Coffee.PAN_METAL);
+		return metal == null ? 0 : metal.pieces().getOrDefault(Metal.GOLD_NUGGET, 0);
 	}
 
 	private void panInDesert() {
