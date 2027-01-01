@@ -1,15 +1,18 @@
-// Whom a one-two hits besides the one that the player clicked on.
+// Whom two katanas hit besides the one that the player clicked on.
 import { distanceToBox, isVictim } from "../elementals/foes.js";
 import { sees } from "../lib/places.js";
 import { distance } from "../lib/vectors.js";
 import { isFriend, isOut, isPlayer, pvp } from "../lib/who.js";
 
+/** @typedef {import("@minecraft/server").AABB} AABB */
 /** @typedef {import("@minecraft/server").Entity} Entity */
 /** @typedef {import("@minecraft/server").Player} Player */
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
 
 /** How much further away than any place on them the feet of somebody big can be, in blocks. */
 const BIG = 7;
+/** How far the small sweep goes, as in Java: so far around the one that was hit, sideways and up or down, and from the feet of the player. */
+const BESIDE = 1, ABOVE = 0.25, SWEEP = 3;
 /** What lies around in great numbers. */
 const LITTER = ["minecraft:item", "minecraft:xp_orb"];
 /** Nobody wants to hit these by mistake. */
@@ -41,9 +44,21 @@ function isOpen(eyes, other, reach) {
     return sees(other.dimension, eyes, nearest) || PLACES.map(on).some((place) => distance(eyes, place) <= reach && sees(other.dimension, eyes, place));
 }
 
-/** @param {Player} player @param {Entity} clicked who isn't among them @param {number} reach @returns {Entity[]} */
-export function othersInReach(player, clicked, reach) {
+/** Whom the next cut hits: the nearest one in reach. @param {Player} player @param {Map<string, unknown>} struck who isn't meant any more @param {number} reach @returns {Entity | undefined} */
+export function nearestInReach(player, struck, reach) {
     const eyes = player.getHeadLocation();
-    return player.dimension.getEntities({ location: eyes, maxDistance: reach + BIG, excludeTypes: LITTER }).filter((other) => other.id !== clicked.id && other.id !== player.id
-        && distanceToBox(other, eyes) <= reach && canBeHurt(other) && !isSpared(player, other) && isAhead(player, eyes, other) && isOpen(eyes, other, reach));
+    return player.dimension.getEntities({ location: eyes, maxDistance: reach + BIG, excludeTypes: LITTER })
+        .filter((other) => !struck.has(other.id) && other.id !== player.id && canBeHurt(other))
+        .map((other) => ({ other, far: distanceToBox(other, eyes) }))
+        .filter(({ other, far }) => far <= reach && !isSpared(player, other) && isAhead(player, eyes, other))
+        .sort((a, b) => a.far - b.far)
+        .find(({ other }) => isOpen(eyes, other, reach))?.other;
 }
+
+/** Whom the small sweep of a swing touches: everybody right beside the one that it hits. @param {Player} player @param {Entity} clicked @param {AABB} box where that one was */
+export const beside = (player, clicked, { center, extent }) => player.dimension.getEntities({ location: player.location, maxDistance: SWEEP, excludeTypes: LITTER }).filter((other) => {
+    if (other.id === clicked.id || other.id === player.id || !canBeHurt(other) || isSpared(player, other)) return false;
+    const its = other.getAABB();
+    return Math.abs(its.center.x - center.x) < its.extent.x + extent.x + BESIDE && Math.abs(its.center.z - center.z) < its.extent.z + extent.z + BESIDE
+        && Math.abs(its.center.y - center.y) < its.extent.y + extent.y + ABOVE;
+});

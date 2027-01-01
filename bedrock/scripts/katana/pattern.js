@@ -1,4 +1,4 @@
-// A katana in each hand: the clicks that hit somebody follow a pattern. First comes a strike as with one katana, then a one-two, and then another one-two.
+// A katana in each hand: the clicks that hit somebody follow a pattern. First comes a swing, then two cuts, and then three.
 import { EquipmentSlot, system, world } from "@minecraft/server";
 import { worn } from "../lib/items.js";
 import { TESTING } from "../lib/testing.js";
@@ -7,10 +7,10 @@ import { isAlive } from "../lib/who.js";
 import { isGuarding } from "./guarding.js";
 
 /** @typedef {import("@minecraft/server").Player} Player */
-/** @typedef {{player: Player, slot: number, dimension: string, next: number, tick: number}} Pattern next: what the next click is, 0 for a strike, 1 or 2 for a one-two. tick: when the last click came that counted. */
+/** @typedef {{player: Player, slot: number, dimension: string, next: number, tick: number}} Pattern next: what the next click is, 0 for a swing, 1 for two cuts, 2 for three. tick: when the last click came that counted. */
 
 export const KATANA = "quality_of_life:katana";
-/** A strike and two one-twos. */
+/** A swing, two cuts, three cuts. */
 const STEPS = 3;
 /** The next click goes on with the pattern if it comes so many ticks after the last one, or earlier. */
 const PATIENCE = 30;
@@ -29,16 +29,27 @@ export const hasTwo = (player) => worn(player)?.typeId === KATANA && worn(player
 const goesOn = ({ player, slot, dimension, tick }, now) => now - tick <= PATIENCE && player.isValid && isAlive(player) && player.dimension.id === dimension && player.selectedSlotIndex === slot && holdsTwo(player);
 
 /**
- * Called when a click of somebody with two katanas hurt somebody.
+ * What a click of somebody with two katanas is if it hits somebody at this moment.
  * @param {Player} player @param {number} now
- * @returns {number} what it is: 1 for the first one-two and 2 for the other one, 0 for a strike or if it doesn't count
+ * @returns {number | undefined} 0 for a swing, 1 for two cuts, 2 for three, and nothing if it comes too early to count
  */
-export function count(player, now) {
+export function stepAt(player, now) {
     const pattern = patterns.get(player.id);
-    if (pattern && now - pattern.tick < CHARGE) return 0;
-    const step = pattern && goesOn(pattern, now) ? pattern.next : 0;
-    patterns.set(player.id, { player, slot: player.selectedSlotIndex, dimension: player.dimension.id, next: (step + 1) % STEPS, tick: now });
+    if (pattern && now - pattern.tick < CHARGE) return undefined;
+    return pattern && goesOn(pattern, now) ? pattern.next : 0;
+}
+
+/** Called when a click of somebody with two katanas hurt somebody. Tells the same as stepAt(). @param {Player} player @param {number} now */
+export function count(player, now) {
+    const step = stepAt(player, now);
+    if (step !== undefined) patterns.set(player.id, { player, slot: player.selectedSlotIndex, dimension: player.dimension.id, next: (step + 1) % STEPS, tick: now });
     return step;
+}
+
+/** Whether what a click began may still go on: nobody put a katana away, died or went to another dimension since then, not even for a moment. @param {Player} player @param {number} tick when that click was */
+export function isUnbroken(player, tick) {
+    const pattern = patterns.get(player.id);
+    return pattern?.tick === tick && goesOn(pattern, system.currentTick);
 }
 
 // Whoever puts a katana away and takes it out again starts over

@@ -1,9 +1,9 @@
-// The katana: like an iron sword, and with one in each hand a strike is followed by two one-twos.
+// The katana: like an iron sword, and with one in each hand the clicks become a swing, two cuts and three cuts.
 import { LiquidType, system, world } from "@minecraft/server";
 import { wearOut } from "../lib/items.js";
 import { isPlayer } from "../lib/who.js";
 import { KATANA } from "../katana/pattern.js";
-import "../katana/second.js";
+import "../katana/cuts.js";
 
 system.beforeEvents.startup.subscribe(({ itemComponentRegistry }) => {
     itemComponentRegistry.registerCustomComponent("quality_of_life:katana", {
