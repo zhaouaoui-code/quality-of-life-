@@ -24,7 +24,7 @@ Lightning that hits a lightning rod runs through copper wire, one block per tick
 - A strike or a battery charges a coil. Use a netherite, iron, copper or gold sword, axe or spear on it to move the charge into the weapon.
 - A charged weapon holds as many strikes as half of the durability it has left. Each hit uses one and stuns a mob or player for 1.5 seconds.
   How many are left stands in the description of the weapon, and above the hotbar when you hit someone or take the weapon into your hand.
-- Whoever is stunned can't move, jump, attack, dig or use items. After that nobody can be stunned again for 3 seconds, and hits in that time use no strikes.
+- Whoever is stunned can't move, jump, attack, dig or use items. After that nobody can be stunned again for 3 seconds, and hits in that time use no strikes. Blocked hits don't stun.
 - Bosses and near-bosses (ender dragon, wither, warden, elder guardian, ravager, breeze and Shroomlord) are not stunned.
 - Enchanted weapons can't be charged. If you enchant a charged weapon, its lightning sleeps until the enchantments are gone.
 
