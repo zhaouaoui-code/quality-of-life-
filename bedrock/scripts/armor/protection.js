@@ -86,12 +86,13 @@ export function toughened({ points, toughness, missing }, damage, cause, wearer)
     return behind(low, points, toughness) * through;
 }
 
-/** The push of a hit, in blocks per tick. */
-const PUSH = 0.52;
-const PUSH_UP = 0.47;
+/** The push of a hit, in blocks per tick. Iron golems push harder than all others. */
+const PUSH = { away: 0.4, up: 0.38 };
+const GOLEM_PUSH = { away: 0.52, up: 0.47 };
 
-/** Takes a part of a push away. @param {import("@minecraft/server").Entity} entity @param {import("@minecraft/server").Vector3} from where the push came from @param {number} part */
+/** Takes a part of a push away. @param {import("@minecraft/server").Entity} entity @param {import("@minecraft/server").Entity} from who or what pushed it @param {number} part */
 export function steady(entity, from, part) {
-    const way = normalize({ x: entity.location.x - from.x, y: 0, z: entity.location.z - from.z });
-    entity.applyImpulse({ x: -way.x * PUSH * part, y: entity.isOnGround ? -PUSH_UP * part : 0, z: -way.z * PUSH * part });
+    const { away, up } = from.typeId === "minecraft:iron_golem" ? GOLEM_PUSH : PUSH;
+    const way = normalize({ x: entity.location.x - from.location.x, y: 0, z: entity.location.z - from.location.z });
+    entity.applyImpulse({ x: -way.x * away * part, y: entity.isOnGround ? -up * part : 0, z: -way.z * away * part });
 }

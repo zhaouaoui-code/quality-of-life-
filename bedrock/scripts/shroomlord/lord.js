@@ -3,7 +3,7 @@ import { BlockVolume, Difficulty, EntityDamageCause, system, world } from "@mine
 import { blockAt, mobsMayChangeBlocks, playSound, sees, showParticle } from "../lib/places.js";
 import { TESTING } from "../lib/testing.js";
 import { every } from "../lib/ticks.js";
-import { add, distance, floor, key, middle } from "../lib/vectors.js";
+import { add, distance, floor, key, middle, normalize, times } from "../lib/vectors.js";
 import { isAlive, isOut, isPlayer } from "../lib/who.js";
 import { Act, TICKS, isAttack } from "./acts.js";
 import { DARK_GREEN, GLOW, GREEN, bits, cloud, groundOf, materialOf, poof, ring } from "./clouds.js";
@@ -73,6 +73,8 @@ const SPREADING_TICKS = 8, BURST_REACH = 8;
 const MOST_BURST_DAMAGE = 6, LEAST_BURST_DAMAGE = 2;
 const NAUSEA = 200;
 const ARMOR = 4;
+/** How hard he pushes a minecart away, in blocks per tick. */
+const CART_PUSH = 0.5;
 const HOLDING = ["minecraft:web", "minecraft:sweet_berry_bush"];
 /** How long each breath of the roots on the ground slows somebody down, in ticks. They do nothing to him. */
 const ROOTS = 10;
@@ -203,6 +205,7 @@ class Lord {
     tick() {
         const { entity } = this;
         this.age++;
+        this.pushCartAway();
         // What he let grow stays behind when he is taken to another dimension.
         if (entity.dimension.id !== this.dimension.id) this.stems.takeAll(this.dimension);
         this.dimension = entity.dimension;
@@ -224,6 +227,16 @@ class Lord {
         if (this.stems.tick(this.dimension) || this.age % 20 === 0) this.save();
         this.callPause = this.target ? this.callPause - 1 : Math.max(this.callPause, FIRST_CALL);
         this.walk();
+    }
+
+    /** Nothing can carry him, but the game lets minecarts on rails catch everybody who touches them. */
+    pushCartAway() {
+        const cart = this.entity.getComponent("minecraft:riding")?.entityRidingOn;
+        if (!cart) return;
+        cart.getComponent("minecraft:rideable")?.ejectRider(this.entity);
+        // Not beside it, or he would never get past it.
+        this.entity.teleport(this.location);
+        cart.applyImpulse(times(normalize({ x: cart.location.x - this.location.x, y: 0, z: cart.location.z - this.location.z }), CART_PUSH));
     }
 
     /** He only walks if he does nothing else, and stops in front of his target. */

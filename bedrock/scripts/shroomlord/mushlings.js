@@ -53,7 +53,7 @@ world.afterEvents.entityLoad.subscribe(({ entity }) => meet(entity));
 
 // Because there are several of them, each one only gives a small push.
 world.afterEvents.entityHurt.subscribe(({ damageSource: { damagingEntity }, hurtEntity }) => {
-    if (damagingEntity?.isValid && hurtEntity.isValid && kindOf(damagingEntity.typeId) >= 0) steady(hurtEntity, damagingEntity.location, 1 - PUSH);
+    if (damagingEntity?.isValid && hurtEntity.isValid && kindOf(damagingEntity.typeId) >= 0) steady(hurtEntity, damagingEntity, 1 - PUSH);
 }, { entityTypes: ["minecraft:player"] });
 
 every(1, () => {

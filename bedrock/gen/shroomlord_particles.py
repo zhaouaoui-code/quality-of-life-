@@ -66,8 +66,8 @@ def build(pack):
     # Like those of a portal that fly apart. The one of the normal game goes on for ten seconds
     glow = "(v.particle_random_4 * 0.6 + 0.4)"
     particle(pack, "shroomlord_warp", {
-        "emitter_rate_instant": {"num_particles": 30}, "emitter_lifetime_once": {"active_time": 1}, "emitter_shape_custom": {"offset": [BELL.format(0.3)] * 3},
-        "particle_initial_speed": 0, "particle_motion_dynamic": {"linear_acceleration": [f"(v.particle_random_{i} - 0.5) * 2" for i in (1, 2, 3)]},
+        "emitter_rate_instant": {"num_particles": 40}, "emitter_lifetime_once": {"active_time": 1}, "emitter_shape_custom": {"offset": [BELL.format(0.3)] * 3},
+        "particle_initial_speed": 0, "particle_motion_dynamic": {"linear_acceleration": [f"(v.particle_random_{i} - 0.5) * 2.6" for i in (1, 2, 3)]},
         "particle_lifetime_expression": {"max_lifetime": "Math.random(3, 3.1)"},
         "particle_appearance_billboard": {"size": ["(v.particle_random_2 * 0.03 + 0.075) * (1 - v.particle_age / v.particle_lifetime / 1.5)"] * 2, "facing_camera_mode": "lookat_xyz", "uv": {
             "texture_width": 128, "texture_height": 128, "uv": ["Math.floor(v.particle_random_1 * 7.99) * 8", 0], "uv_size": [8, 8]}},

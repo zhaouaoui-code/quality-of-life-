@@ -68,7 +68,8 @@ test("alloys protect like the armor of the game", async (t) => {
     /** What blows do to somebody in armor. */
     const blows = async (names, protection, resistance) => {
         const player = t.player(x, 0, 0);
-        const golem = t.spawn("minecraft:iron_golem", x, 0, 6);
+        // Golems push harder than others
+        const attackers = ["minecraft:iron_golem", "minecraft:cow", "minecraft:iron_golem"].map((type) => t.spawn(type, x, 0, 6));
         x += 4;
         await t.wait(4);
         for (const name of names) {
@@ -79,19 +80,19 @@ test("alloys protect like the armor of the game", async (t) => {
         if (resistance) player.addEffect("resistance", 1000);
         await t.wait(6);
         const result = { lost: [], ways: [] };
-        for (const amount of [4, 10, 19]) {
+        for (const [i, amount] of [4, 10, 19].entries()) {
             player.getComponent("minecraft:health").resetToMaxValue();
             player.teleport(t.at(x + 0.5, 0, 0.5));
             await t.wait(2);
             const before = player.location;
-            player.applyDamage(amount, { cause: EntityDamageCause.entityAttack, damagingEntity: golem });
+            player.applyDamage(amount, { cause: EntityDamageCause.entityAttack, damagingEntity: attackers[i] });
             result.lost.push(+(20 - t.health(player)).toFixed(2));
             await t.wait(1);
             const v = player.getVelocity();
             await t.wait(14);
             result.ways.push([+Math.hypot(v.x, v.z).toFixed(3), +v.y.toFixed(3), +flat(player.location, before).toFixed(2)]);
         }
-        golem.remove();
+        for (const attacker of attackers) attacker.remove();
         return result;
     };
     const wrong = [];

@@ -94,7 +94,7 @@ world.beforeEvents.entityHurt.subscribe((event) => {
 world.afterEvents.entityHurt.subscribe(({ hurtEntity, damageSource }) => {
     const steadiness = wearers.get(hurtEntity.id)?.protection.steadiness ?? 0;
     const from = damageSource.damagingProjectile?.isValid ? damageSource.damagingProjectile : damageSource.damagingEntity;
-    if (steadiness > 0 && from?.isValid && hurtEntity.isValid) steady(hurtEntity, from.location, steadiness);
+    if (steadiness > 0 && from?.isValid && hurtEntity.isValid) steady(hurtEntity, from, steadiness);
 }, { entityTypes: ["minecraft:player"] });
 
 // Armor from the creative inventory or a command does not say yet what it does.
