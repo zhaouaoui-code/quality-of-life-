@@ -88,9 +88,10 @@ abstract class GoatMixin extends Animal implements OwnableEntity {
 		return super.shouldStayCloseToLeashHolder() && !(hasAttached(TameGoats.TAME) && getBrain().isActive(Activity.RAM));
 	}
 
+	/** Otherwise the boat of an enemy would pick it up before it hits. */
 	@Override
 	protected boolean canRide(Entity vehicle) {
-		return super.canRide(vehicle) && !TameGoats.staysOutOf((Goat) (Object) this, vehicle);
+		return super.canRide(vehicle) && !TameGoats.keepsOutOf((Goat) (Object) this, vehicle);
 	}
 
 	// The rest is the same as for other tame animals.

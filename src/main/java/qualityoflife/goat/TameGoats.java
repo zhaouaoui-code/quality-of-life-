@@ -12,16 +12,19 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityReference;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.animal.goat.Goat;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.gameevent.GameEvent;
 import org.jspecify.annotations.Nullable;
 
+import qualityoflife.Foes;
 import qualityoflife.QualityOfLife;
 import qualityoflife.coffee.Coffee;
 import qualityoflife.coffee.Roast;
@@ -41,17 +44,7 @@ public final class TameGoats {
 	static final byte LOWER_HEAD = 58;
 	static final byte RAISE_HEAD = 59;
 
-	/** PROBE: what the goats with the tag "probe" think. */
-	public static final java.util.Map<Goat, String> TRACE = new java.util.WeakHashMap<>();
-	public static final java.util.Map<Goat, String> CHOICE = new java.util.WeakHashMap<>();
-
 	private TameGoats() {
-	}
-
-	/** Whether it has no time for a ride. Boats pick up whoever touches them, and it would sit next to its enemy and do nothing. */
-	public static boolean staysOutOf(Goat goat, net.minecraft.world.entity.Entity vehicle) {
-		return !goat.entityTags().contains("probe_old") && goat.hasAttached(TAME) && (goat.getBrain().hasMemoryValue(net.minecraft.world.entity.ai.memory.MemoryModuleType.ATTACK_TARGET)
-				|| vehicle.hasPassenger(rider -> rider instanceof LivingEntity living && qualityoflife.Foes.isWorthSeeking(owner(goat), living, null)));
 	}
 
 	/** Attachments have to be known before the first world is loaded. */
@@ -62,6 +55,15 @@ public final class TameGoats {
 	static @Nullable LivingEntity owner(Goat goat) {
 		LivingEntity owner = ((OwnableEntity) goat).getOwner();
 		return owner == null || owner.level() != goat.level() ? null : owner;
+	}
+
+	/**
+	 * Boats pick up every animal that touches them, and so do minecarts that roll. Somebody who sits can't ram, so a tame
+	 * goat that has an enemy keeps out of them, and it never sits down next to a monster.
+	 */
+	public static boolean keepsOutOf(Goat goat, Entity vehicle) {
+		return !goat.entityTags().contains("probe_old") && goat.hasAttached(TAME) && (goat.getBrain().hasMemoryValue(MemoryModuleType.ATTACK_TARGET)
+				|| vehicle.hasPassenger(rider -> rider instanceof LivingEntity living && Foes.isWorthSeeking(owner(goat), living, null)));
 	}
 
 	/** What a player does to a goat, or null if it is up to the game. */

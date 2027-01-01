@@ -69,8 +69,6 @@ final class ChooseEnemy extends Behavior<Goat> {
 	protected void start(ServerLevel level, Goat goat, long time) {
 		Brain<?> brain = goat.getBrain();
 		Optional<LivingEntity> enemy = choose(goat, TameGoats.owner(goat), brain);
-		TameGoats.CHOICE.put(goat, "t" + goat.tickCount + " " + enemy.map(e -> e.getType().toShortString() + "@" + e.blockPosition().subtract(goat.blockPosition()).toShortString()).orElse("nobody")
-				+ " unreachable " + this.unreachable.size());
 		brain.setMemory(MemoryModuleType.ATTACK_TARGET, enemy);
 		enemy.ifPresent(found -> brain.setMemory(MemoryModuleType.LOOK_TARGET, new EntityTracker(found, true)));
 	}

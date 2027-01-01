@@ -107,7 +107,6 @@ final class RamEnemy extends Behavior<Goat> {
 			}
 		}
 
-		TameGoats.TRACE.put(goat, this.step + "/" + this.ticks + (this.victim == null ? "" : "/" + this.victim.getType().toShortString()));
 		this.ticks++;
 	}
 
@@ -228,7 +227,6 @@ final class RamEnemy extends Behavior<Goat> {
 	protected void stop(ServerLevel level, Goat goat, long time) {
 		level.broadcastEntityEvent(goat, TameGoats.RAISE_HEAD);
 		goat.getNavigation().stop();
-		TameGoats.TRACE.put(goat, "stopped at " + this.step + "/" + this.ticks);
 		this.step = Step.DONE;
 		this.victim = null;
 
