@@ -22,7 +22,10 @@ test("a visitor dashes and hurts nobody", async (t) => {
     await t.wait(4);
     player.applyDamage(3);
     await t.wait(50);
-    const far = t.relative(player.location).z - 0.5, worn = [EquipmentSlot.Mainhand, EquipmentSlot.Offhand].map((slot) => player.getComponent("minecraft:equippable").getEquipment(slot).getComponent("minecraft:durability").damage);
+    const far = t.relative(player.location).z - 0.5, worn = [EquipmentSlot.Mainhand, EquipmentSlot.Offhand].map((slot) => {
+        const katana = player.getComponent("minecraft:equippable").getEquipment(slot);
+        return katana.getComponent("minecraft:durability").damage;
+    });
     t.log("after the dash", healths(), "way", far, "worn", worn, "health", t.health(player));
     t.near(far, 7, 0.3, "the way");
     t.equal(JSON.stringify(healths()), JSON.stringify(before), "what the others have left");

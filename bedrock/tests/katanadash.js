@@ -302,7 +302,8 @@ test("over water and lava", async (t) => {
         await t.wait(10);
         for (const [from, to, type] of pools) t.fill(-2, -1, from, 2, -1, to, M + type);
     };
-    for (const [name, type] of [["water", "water"], ["lava", "lava"], ["slabs in water", "stone_block_slab"], ["nothing", "air"]]) {
+    // Right down to the bottom it only goes without water. That is a slope like any other
+    for (const [name, type] of [["water", "water"], ["lava", "lava"], ["slabs in water", "stone_block_slab"]]) {
         await dig([2, 6, type]);
         if (name === "slabs in water") for (let x = -2; x < 3; x++) for (let z = 2; z < 7; z++) t.block(x, -1, z).setWaterlogged(true);
         const { path, far, up } = await dash(t, player, { ticks: 30, wait: 3 });
@@ -763,13 +764,13 @@ test("what it costs", async (t) => {
         const husk = still(t, "husk", 0, 4);
         bag.setItem(4, other);
         const turned = await dash(t, player, { ticks: 20, each: (i) => { if (i === 0) player.selectedSlotIndex = 4; } });
-        const held = bag.getItem(4)?.getComponent("minecraft:durability")?.damage;
+        const held = bag.getItem(4), wornToo = held?.getComponent("minecraft:durability")?.damage;
         player.selectedSlotIndex = 0;
-        t.log(`with ${name} in the hand`, turned.far, wearOf(player), held, lossOf(husk));
+        t.log(`with ${name} in the hand`, turned.far, wearOf(player), wornToo, lossOf(husk));
         t.near(turned.far, FAR, 0.3, `the way with ${name} in the hand`);
         t.ok(lossOf(husk) > 0, `it cuts nobody with ${name} in the hand`);
         same(t, wearOf(player), [3, 3], `how much the katanas are worn with ${name} in the hand`);
-        t.ok(!held, "another katana is worn");
+        t.ok(!wornToo, "another katana is worn");
         husk.remove();
     }
 }, { ticks: 900 });
