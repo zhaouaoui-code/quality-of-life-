@@ -339,14 +339,13 @@ test("put down and pick up", async (t) => {
     t.equal(t.block(2, 0, 0).typeId, "minecraft:air", "picked up with a sword in the hand");
     t.equal(`${inSlot(player)?.typeId} ${describe(inSlot(player, 1))}`, "minecraft:iron_sword thors_hammer_charged charge 3 damage 200 named Mjolnir", "both are there");
     t.equal(t.carried(player, CHARGED) + t.dropped(CHARGED), 1, "there is only one");
-    // Blocks are placed against it, as against a chest
+    // Whoever sneaks wants to place something, as with a chest. Simulated players can't do that with a chest either
     t.set(2, 0, 0, WHOLE);
     player.setItem(new ItemStack("minecraft:stone", 4), 0, true);
     player.isSneaking = true;
     await t.wait(12);
     await use(t, player, 2, 0, 0, Direction.Up);
-    t.log("stone on it", t.block(2, 1, 0).typeId, t.block(2, 0, 0).typeId);
-    t.equal(`${t.block(2, 0, 0).typeId} ${t.block(2, 1, 0).typeId}`, `${WHOLE} minecraft:stone`, "a block is placed against it");
+    t.equal(t.block(2, 0, 0).typeId, WHOLE, "nobody picks it up with a block in the hand who sneaks");
 });
 
 test("who may put it down, and where", async (t) => {
@@ -637,9 +636,9 @@ test("lightning bolt", async (t) => {
     await t.wait(3);
     t.near(strong - t.health(ravager), 25, 0.1, "bosses lose less");
     ravager.remove();
-    // A pet and glass
+    // A pet is in the way
     await t.wait(35);
-    const wolf = await dummy(t, "minecraft:wolf", 0, 0, -15), pig = await dummy(t, "minecraft:pig", 0, 0, 5);
+    const wolf = await dummy(t, "minecraft:wolf", 0, 0, 3), pig = await dummy(t, "minecraft:pig", 0, 0, 6);
     wolf.getComponent("minecraft:tameable")?.tame(player);
     await t.wait(3);
     await look(t, player, middle(pig));
@@ -648,13 +647,23 @@ test("lightning bolt", async (t) => {
     t.ok(wolf.isValid && t.health(wolf) > 0, "pets are spared");
     t.ok(!pig.isValid || t.health(pig) <= 0, "and it goes on behind them");
     await t.wait(35);
-    const crystal = t.spawn("minecraft:ender_crystal", 0, 1, 0);
+    player.addEffect("resistance", 2000, { amplifier: 5 });
+    const crystal = t.spawn("minecraft:ender_crystal", 0, 0, 12);
     await t.wait(3);
     await look(t, player, middle(crystal));
     await press(t, player, 42);
     await t.wait(3);
     t.ok(!crystal.isValid, "end crystals break");
-    t.equal(describe(inSlot(player)), "thors_hammer_charged charge 2 damage 8", "what is left");
+    await t.wait(35);
+    player.teleport(t.at(0.5, 0, 0.5));
+    t.fill(-2, 0, -4, 2, 3, -4, "minecraft:glass");
+    const safe = await dummy(t, "minecraft:zombie", 0, 0, -7);
+    await t.wait(3);
+    await look(t, player, middle(safe));
+    await press(t, player, 42);
+    await t.wait(3);
+    t.equal(t.health(safe), 20, "not through glass");
+    t.equal(describe(inSlot(player)), "thors_hammer_charged charge 1 damage 10", "what is left");
     // Something else in the hand ends it
     await t.wait(35);
     player.useItemInSlot(0);
@@ -664,7 +673,7 @@ test("lightning bolt", async (t) => {
     player.selectedSlotIndex = 0;
     player.stopUsingItem();
     await t.wait(3);
-    t.equal(chargeOf(inSlot(player)), 2, "whoever takes something else doesn't shoot");
+    t.equal(chargeOf(inSlot(player)), 1, "whoever takes something else doesn't shoot");
 }, { ticks: 1200 });
 
 test("nobody loses it", async (t) => {
@@ -821,30 +830,25 @@ test("something takes it away", async (t) => {
     t.equal(flying(t).length, 0, "nothing is left behind");
 });
 
-test("probe: placing", async (t) => {
+test("out of an anvil", async (t) => {
     const player = t.player(0, 0, 0);
     await t.wait(10);
-    for (const [name, type, sneaks] of [["stone", "minecraft:stone", false], ["stone", "minecraft:stone", true], ["chest", "minecraft:chest", true], ["anvil", "minecraft:anvil", true], ["battery", `${Q}battery`, true], ["hammer", WHOLE, true], ["hammer", WHOLE, false]]) {
-        for (const [how, place] of [["plain", undefined], ["with a place", { x: 0.5, y: 1, z: 0.5 }]]) {
-            t.set(2, 1, 0, "minecraft:air");
-            t.set(2, 0, 0, type);
-            player.setItem(new ItemStack("minecraft:stone", 4), 0, true);
-            player.isSneaking = sneaks;
-            player.lookAtBlock(t.at(2, 0, 0));
-            await t.wait(12);
-            const used = player.useItemInSlotOnBlock(0, t.at(2, 0, 0), Direction.Up, place);
-            await t.wait(3);
-            player.stopUsingItem();
-            player.stopInteracting();
-            t.log(name, "sneaks", sneaks, how, used, t.block(2, 0, 0).typeId, t.block(2, 1, 0).typeId, inSlot(player)?.amount);
-        }
-    }
-    t.set(2, 1, 0, "minecraft:air");
     t.set(2, 0, 0, "minecraft:anvil");
-    const listener = world.afterEvents.playerInteractWithBlock.subscribe(({ block, player: by }) => by.id === player.id && t.log("touched", block.typeId));
-    t.cleanup.push(() => world.afterEvents.playerInteractWithBlock.unsubscribe(listener));
-    player.isSneaking = false;
-    container(player).setItem(0, undefined);
-    await t.wait(12);
-    await touch(t, player, 2, 0, 0, Direction.Up);
+    const touched = [];
+    const listener = world.beforeEvents.playerInteractWithBlock.subscribe(({ block, player: by }) => { if (by.id === player.id) touched.push(block.typeId); });
+    t.cleanup.push(() => world.beforeEvents.playerInteractWithBlock.unsubscribe(listener));
+    player.setItem(new ItemStack("minecraft:stick"), 0, true);
+    await use(t, player, 2, 0, 0, Direction.Up);
+    t.log("touched", touched);
+    // No script can use the anvil, so this is only about what comes out of it
+    await give(t, player, { charge: 3, damage: 500, name: "Mjolnir" }, 5);
+    await give(t, player, { charge: 2, damage: 999 }, 6);
+    t.equal([5, 6].map((slot) => describe(inSlot(player, slot))).join("; "), "thors_hammer_charged charge 3 damage 500 named Mjolnir; thors_hammer_broken charge 0 damage 999", "a new one is just the same");
+    const mended = inSlot(player, 6);
+    mended.getComponent("minecraft:durability").damage = 874;
+    container(player).setItem(6, undefined);
+    await t.wait(2);
+    container(player).setItem(6, mended);
+    await t.wait(3);
+    t.equal(describe(inSlot(player, 6)), "thors_hammer_charged charge 2 damage 874", "one end rod wakes its lightning up");
 });

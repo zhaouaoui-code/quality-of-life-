@@ -58,7 +58,7 @@ function goOn(slam) {
     slam.left--;
     stopFall(player);
     // They may have jumped off an edge since then. Nobody wants to be pulled into the void, and they may still reach the other side.
-    if (slam.left === PULL_TICKS && !player.isOnGround && !player.hasComponent("minecraft:riding") && findGround(player, DROP + PULL_TICKS * PULL_SPEED)) {
+    if (slam.left === PULL_TICKS && !player.isOnGround && findGround(player, DROP + PULL_TICKS * PULL_SPEED)) {
         player.applyImpulse({ x: 0, y: -PULL_SPEED - player.getVelocity().y, z: 0 });
     }
     if (slam.left > 0) return true;
@@ -83,11 +83,8 @@ function findGroundOrTell(player) {
 
 /** The place that a player would hit, or nothing if they are higher up in the air than this. @param {Player} player @param {number} far @returns {Vector3 | undefined} */
 function findGround(player, far) {
-    /** @type {Entity} */
-    let body = player;
-    for (let i = 0; i < 5; i++) body = body.getComponent("minecraft:riding")?.entityRidingOn ?? body;
-    const feet = body.location;
-    return body.isOnGround ? feet : findWall(player.dimension, { ...feet, y: feet.y + 0.1 }, { ...feet, y: feet.y - far })?.place;
+    const feet = player.location;
+    return player.isOnGround ? feet : findWall(player.dimension, { ...feet, y: feet.y + 0.1 }, { ...feet, y: feet.y - far })?.place;
 }
 
 /** @param {Player} player @param {Vector3} center */

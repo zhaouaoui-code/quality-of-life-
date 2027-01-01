@@ -322,7 +322,10 @@ every(1, () => {
     for (const flight of flights) flight.tick();
 });
 
-// Those that were in the air when the world was closed are in the inventory of their owner again
+// Those that were in the air when the world was closed, or when the scripts started anew, are in the inventory of their owner again
+world.afterEvents.worldLoad.subscribe(() => {
+    for (const id of ["overworld", "nether", "the_end"]) for (const entity of world.getDimension(id).getEntities({ type: WHOLE })) entity.remove();
+});
 world.afterEvents.entityLoad.subscribe(({ entity }) => {
     if (entity.typeId === WHOLE && ![...flights].some((flight) => flight.entity.id === entity.id)) system.run(() => entity.isValid && entity.remove());
 });

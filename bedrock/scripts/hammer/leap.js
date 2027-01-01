@@ -32,7 +32,7 @@ world.afterEvents.playerLeave.subscribe(({ playerId }) => void leaping.delete(pl
 export function tryLeap(player) {
     // Whoever jumps first and then sneaks has already lifted the hammer for a slam
     const lifted = isSlamming(player), hammer = findCharged(player);
-    if (!hammer || (!lifted && rests(player)) || player.isFlying || player.isGliding) return;
+    if (!hammer || (!lifted && rests(player)) || player.isFlying || player.isGliding || player.hasComponent("minecraft:riding")) return;
     const problem = findProblem(player);
     if (problem) {
         // If it can't be a leap, it still is a slam
@@ -42,7 +42,6 @@ export function tryLeap(player) {
     stopSlam(player);
     stopCharging(player, true);
     player.onScreenDisplay.setActionBar("");
-    player.getComponent("minecraft:riding")?.entityRidingOn?.getComponent("minecraft:rideable")?.ejectRider(player);
     spend(player, hammer, 1);
     rest(player, PAUSE);
     show(player);

@@ -117,11 +117,11 @@ world.afterEvents.playerButtonInput.subscribe(({ button, newButtonState, player 
 /** Who used an anvil lately, and until when that counts. Those who leave are forgotten. @type {Map<string, number>} */
 const repairs = new Map();
 const AT_ANVIL = 6000;
-world.afterEvents.playerLeave.subscribe(({ playerId }) => void repairs.delete(playerId));
-world.afterEvents.playerInteractWithBlock.subscribe(({ block, player }) => {
+const ANVILS = new Set(["minecraft:anvil", "minecraft:chipped_anvil", "minecraft:damaged_anvil"]);
+world.beforeEvents.playerInteractWithBlock.subscribe(({ block, player }) => {
     if (ANVILS.has(block.typeId)) repairs.set(player.id, system.currentTick + AT_ANVIL);
 });
-const ANVILS = new Set(["minecraft:anvil", "minecraft:chipped_anvil", "minecraft:damaged_anvil"]);
+world.afterEvents.playerLeave.subscribe(({ playerId }) => void repairs.delete(playerId));
 
 world.afterEvents.playerInventoryItemChange.subscribe(({ beforeItemStack, itemStack, player, slot }) => {
     if (!isHammer(itemStack)) return;
