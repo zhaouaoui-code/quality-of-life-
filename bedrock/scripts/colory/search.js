@@ -1,13 +1,14 @@
 // Looks for a big cave in a piece of land, and for a place in its wall where a Colory fits.
-import { HIGH, REACH } from "./dome.js";
+import { HIGH, nameOf, REACH } from "./dome.js";
 
 /** @typedef {import("./dome.js").Place} Place */
 /** @typedef {import("./dome.js").Shape} Shape */
 /** @typedef {{x: number, y: number, z: number}} Vector3 */
 /**
  * Where a dome fits. turn: which way it looks, see WAYS. at: the middle of its floor, in the land. Everything else is as in the plan of the dome.
- * feet: where somebody stands well who wants to see it. seen: blocks of its wall that one sees from there. fill: what has to be filled below it, so that it stands on the ground.
- * @typedef {{turn: number, at: Place, feet: Place, seen: Place[], fill: Place[]}} Spot
+ * feet: where somebody stands well who wants to see it. seen: blocks of its wall that one sees from there. beside: everything in the cave that is right beside its wall, on any side.
+ * fill: what has to be filled below it, so that it stands on the ground.
+ * @typedef {{turn: number, at: Place, feet: Place, seen: Place[], beside: Place[], fill: Place[]}} Spot
  */
 
 /** What lies somewhere. Soft is what hangs or grows on the rock, a dome may take its place. Strange is everything that nature doesn't make, and things that should stay whole. */
@@ -56,10 +57,10 @@ const LOWEST = 8, HIGHEST = 14;
 const STEP = 2;
 /** How far the middle of a dome is from the place in front of it where its floor and that of the cave should be level. */
 const AHEAD = 8;
-/** How much of each of these boxes around a dome has to be open, or rock: the cave in front, the space into which the front half goes, what one looks through at it, so that no pillar hides it, what is behind it, and the wall of the cave on both sides. */
-const ROOM = { from: [-7, 1, 6], to: [7, 7, 14], share: 0.84 }, FRONT = { from: [-4, 1, 1], to: [4, 4, 5], share: 0.72 }, VIEW = { from: [-4, 1, 7], to: [4, 4, 12], share: 0.97 }, BACK = { from: [-5, 0, -6], to: [5, 5, -1], share: 0.8 }, WALL = { from: [-9, 1, -4], to: [9, 5, 0], share: 0.6 };
-/** How much of the floor in front is level, and on how many blocks of it one can walk up to the dome. */
-const LEVEL = 0.7, WALK = 70;
+/** How much of each of these boxes around a dome has to be open, or rock: the cave in front, up to 14 blocks away from its wall, the space into which the front half goes, what one looks through at it, so that no pillar hides it, what is behind it, and the wall of the cave on both sides. */
+const ROOM = { from: [-7, 1, 6], to: [7, 7, 19], share: 0.88 }, FRONT = { from: [-4, 1, 1], to: [4, 4, 5], share: 0.72 }, VIEW = { from: [-4, 1, 7], to: [4, 4, 12], share: 0.97 }, BACK = { from: [-5, 0, -6], to: [5, 5, -1], share: 0.8 }, WALL = { from: [-9, 1, -4], to: [9, 5, 0], share: 0.6 };
+/** How much of the floor in front is level, up to so far from the middle, and on how many blocks of it one can walk up to the dome. */
+const LEVEL = 0.7, LEVEL_TO = 14, WALK = 70;
 /** Nothing strange and no water or lava is so near to it, and none that could flow there: so far to each side, and so high above its floor. */
 const CLEAR = REACH + 3, FLOW = 14, FALL = 22;
 /** How deep a hole below it may be, and how many blocks it may take to fill them all. */
@@ -141,12 +142,12 @@ class View {
         if (wall < WALL.share) return 0;
         let level = 0;
         for (let x = -5; x <= 5; x++) {
-            for (let z = 5; z <= ROOM.to[2]; z++) {
+            for (let z = 5; z <= LEVEL_TO; z++) {
                 const floor = this.floor(x, z, 0);
                 if (floor !== undefined && Math.abs(floor) <= (z < 9 ? 1 : 2)) level++;
             }
         }
-        level /= 11 * (ROOM.to[2] - 4);
+        level /= 11 * (LEVEL_TO - 4);
         return level < LEVEL ? 0 : 2 * room + front + back + wall + level;
     }
 
@@ -202,8 +203,24 @@ function seenFrom(view, [x, y, z], front, wall) {
     });
 }
 
+const SIDES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+/** Everything open that is right beside the wall of a dome, but not in it. @param {View} view @param {import("./dome.js").Shape} shape @returns {Place[]} */
+function besideOf(view, { hollow, wall }) {
+    const known = new Set([...hollow, ...wall].map(nameOf)), /** @type {Place[]} */ found = [];
+    for (const [x, y, z] of wall) {
+        for (const [a, b, c] of SIDES) {
+            const next = /** @type {Place} */ ([x + a, y + b, z + c]);
+            if (known.has(nameOf(next)) || !isOpen(view.kind(...next))) continue;
+            known.add(nameOf(next));
+            found.push(next);
+        }
+    }
+    return found;
+}
+
 /** Whether a dome fits exactly there, and how. @param {View} view @param {import("./dome.js").Shape} shape @returns {Spot | undefined} */
-function fit(view, { hollow, wall, ground }) {
+function fit(view, shape) {
+    const { hollow, wall, ground } = shape;
     /** @param {number} kind */
     const isWet = (kind) => kind === WATER || kind === LAVA;
     if (view.has([-CLEAR, -4, -CLEAR], [CLEAR, HIGH + 4, ROOM.to[2]], (kind) => kind === STRANGE || isWet(kind)) || view.has([-FLOW, 0, -FLOW], [FLOW, FALL, FLOW + REACH], isWet)) return undefined;
@@ -239,7 +256,7 @@ function fit(view, { hollow, wall, ground }) {
     const worse = ([x, , z]) => Math.abs(x) + Math.abs(z - 12);
     for (const feet of ways.filter(isGood).sort((a, b) => worse(a) - worse(b)).slice(0, 12)) {
         const seen = seenFrom(view, feet, front, blocks);
-        if (seen.length >= LEAST_SEEN) return { turn: view.turn, at: view.middle, feet, seen, fill };
+        if (seen.length >= LEAST_SEEN) return { turn: view.turn, at: view.middle, feet, seen, beside: besideOf(view, shape), fill };
     }
     return undefined;
 }

@@ -5,7 +5,7 @@ import { ask, guestsOf, inspect, isJock, overworld, wildLichen } from "./coloryt
 import { visit } from "./ferriteland.js";
 import { test } from "./harness.js";
 
-const SQUARE = 22 * 16;
+const SQUARE = 17 * 16;
 const round = (n) => Math.round(n * 10) / 10;
 /** How long it may take to look for them, in milliseconds. */
 const TIME = 13 * 60 * 1000;

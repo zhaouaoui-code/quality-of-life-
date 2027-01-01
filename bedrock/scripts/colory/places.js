@@ -12,7 +12,7 @@ import { HIGH, REACH } from "./dome.js";
  */
 
 /** As in gen/colory.py. Lengths in chunks. */
-export const KIND = { placement: { spacing: 22, separation: 10, salt: 58204417n } };
+export const KIND = { placement: { spacing: 17, separation: 10, salt: 58204417n } };
 export const SEED = "quality_of_life:colory_seed";
 /** In the lowest layer of the world. */
 export const SEED_HEIGHT = -64;
@@ -63,11 +63,15 @@ export function recall(place) {
     return domes().get(name) ?? (world.getDynamicProperty(name) === undefined ? undefined : null);
 }
 
-/** @param {Place} place @param {Dome | null} dome */
+/** @param {Place} place @param {Dome | null | false} dome false if there isn't even any land, as in a flat world */
 export function remember(place, dome) {
     world.setDynamicProperty(nameOf(place), JSON.stringify(dome));
     if (dome) domes().set(nameOf(place), dome);
+    else domes().delete(nameOf(place));
 }
+
+/** Whether somebody was there and found no land. @param {Place} place */
+export const isFlat = (place) => world.getDynamicProperty(nameOf(place)) === "false";
 
 /** Writes down that something about a dome is different now. @param {Dome} dome @param {Dome["state"]} state */
 export function change(dome, state) {

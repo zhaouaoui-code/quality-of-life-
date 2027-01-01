@@ -4,7 +4,7 @@ from .structures import Structure
 
 SEED = full("colory_seed")
 # The same numbers as in scripts/colory/places.js
-PLACEMENT = {"salt": 58204417, "spacing": 22, "separation": 10}
+PLACEMENT = {"salt": 58204417, "spacing": 17, "separation": 10}
 # How many chunks wide the land is in which a dome can stand
 CHUNKS = 6
 
@@ -71,6 +71,8 @@ def texts(pack):
     pack.name(f"{texts}.looking", "Looking for a Colory…")
     pack.name(f"{texts}.found", "The Colory is in front of you, at %s. You can see in the dark for 30 seconds")
     pack.name(f"{texts}.not_found", "There is no Colory within %s blocks")
+    pack.name(f"{texts}.not_yet", "There is no Colory within %s blocks. Use the command again to look farther away")
+    pack.name(f"{texts}.flat", "This world is flat. Without caves there are no Colories")
     pack.name(f"{texts}.blocked", "There is no safe place to stand in front of the Colory at %s")
 
 

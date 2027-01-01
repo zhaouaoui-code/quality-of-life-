@@ -29,7 +29,11 @@ const WET = new Set(["water", "flowing_water", "lava", "flowing_lava"]);
 const SIDES = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0], [0, -1, 0]];
 const EYES = 1.62;
 /** How far a box around a dome goes that is looked at. */
-const WIDE = 16, LOW = 6, HIGH = 12;
+const WIDE = 20, LOW = 6, HIGH = 12;
+/** So far water flows on level ground, and from so high above it can fall down. */
+const FLOW = 7, FALL = 20;
+/** How much of the cave in front of it is open at least, in percent. */
+const ROOM = 80;
 const FRONTS = [[0, 1], [-1, 0], [0, -1], [1, 0]];
 
 /** Everybody in a dome. */
@@ -109,6 +113,11 @@ export function inspect({ at, turn, feet }) {
         if (Math.max(Math.abs(x - place[0]), Math.abs(y - place[1]), Math.abs(z - place[2])) <= 3) wrong.push(`${type} at ${key}`);
     }
 
+    const reach = 6 + FLOW, around = new BlockVolume({ x: at.x - reach, y: at.y, z: at.z - reach }, { x: at.x + reach, y: at.y + FALL, z: at.z + reach });
+    for (const { x, y, z } of dimension.getBlocks(around, { includeTypes: [...WET].map((type) => `minecraft:${type}`) }, true).getBlockLocationIterator()) {
+        if (wall.some(([a, , c]) => Math.abs(a - x) + Math.abs(c - z) <= FLOW)) wrong.push(`${dimension.getBlock({ x, y, z }).typeId} at ${[x, y, z]} could flow there`);
+    }
+
     // What one sees who stands in front of it
     const eyes = { x: feet.x + 0.5, y: feet.y + EYES, z: feet.z + 0.5 };
     const isSeen = ([x, y, z]) => {
@@ -119,10 +128,12 @@ export function inspect({ at, turn, feet }) {
     if (!seenDiamonds) wrong.push("no diamond in sight");
     if (isOpen([feet.x, feet.y - 1, feet.z]) || !isOpen([feet.x, feet.y, feet.z]) || !isOpen([feet.x, feet.y + 1, feet.z])) wrong.push("no place to stand in front of it");
 
-    // The room in front: 14 wide, 14 deep, 8 high, and a way from there to the wall
+    // The room in front of its wall: 14 wide, 14 deep, 8 high, and a way from there to the wall
     const [aheadX, aheadZ] = FRONTS[turn], toWorld = (x, y, z) => [at.x + x * aheadZ + z * aheadX, at.y + y, at.z - x * aheadX + z * aheadZ];
     let open = 0, back = 0;
-    for (let x = -7; x < 7; x++) for (let z = 1; z <= 14; z++) for (let y = 0; y < 8; y++) if (isOpen(toWorld(x, y, z))) open++;
+    for (let x = -7; x < 7; x++) for (let z = 6; z < 20; z++) for (let y = 0; y < 8; y++) if (isOpen(toWorld(x, y, z))) open++;
+    const room = Math.round(open / (14 * 14 * 8) * 100);
+    if (room < ROOM) wrong.push(`only ${room} % of the cave in front is open`);
     for (const [x, , z] of hollow) if ((x - at.x) * aheadX + (z - at.z) * aheadZ < 0) back++;
     const walked = [[feet.x, feet.y, feet.z]], known = new Set([name(feet.x, feet.y, feet.z)]), walls = new Set(wall.map((place) => name(...place)));
     let isNear = false;
@@ -147,5 +158,5 @@ export function inspect({ at, turn, feet }) {
     }
     if (guests.length - gremlins.length !== 1 || gremlins.length !== 3 || new Set(gremlins).size !== 3) wrong.push(`the guests are ${guests.map(({ typeId }) => typeId)}`);
     if (gremlins.filter((kind) => kind === "diamond" || kind === "emerald").length > 1) wrong.push("more than one rare gremlin");
-    return { wrong, size, hollow: hollow.length, wall: wall.length, ores, diamonds, emeralds, counts, seenDiamonds, visible: visible.length, room: Math.round(open / (14 * 14 * 8) * 100), walk: walked.length, gremlins, lichen: hollow.filter((place) => typeAt(place) === "glow_lichen").length, cells: { hollow, wall, floor } };
+    return { wrong, size, hollow: hollow.length, wall: wall.length, ores, diamonds, emeralds, counts, seenDiamonds, visible: visible.length, room, walk: walked.length, gremlins, lichen: hollow.filter((place) => typeAt(place) === "glow_lichen").length, cells: { hollow, wall, floor } };
 }

@@ -32,8 +32,8 @@ async function freeLand(t) {
     return { x, z: found };
 }
 
-/** A block of rock with a big cave in it. Its floor is at y 0 of the test. The test moves there, because Colories are never near to each other. @param {any} t @param {{floor?: number, rock?: string, isMarked?: (x?: number, z?: number) => boolean}} [options] */
-async function cave(t, { floor = 20, rock = floor < 0 ? "minecraft:deepslate" : "minecraft:stone", isMarked = () => true } = {}) {
+/** A block of rock with a big cave in it. Its floor is at y 0 of the test. The test moves there, because Colories are never near to each other. @param {any} t @param {{floor?: number, half?: number, rock?: string, isMarked?: (x?: number, z?: number) => boolean}} [options] half: how wide it is to each side */
+async function cave(t, { floor = 20, half = 20, rock = floor < 0 ? "minecraft:deepslate" : "minecraft:stone", isMarked = () => true } = {}) {
     letGo(t);
     t.origin = { ...await freeLand(t), y: floor };
     await keep(t);
@@ -42,9 +42,9 @@ async function cave(t, { floor = 20, rock = floor < 0 ? "minecraft:deepslate" : 
         t.fill(x, -9, z, x + 31, 22, z + 31, rock);
         await t.wait(1);
     }
-    t.fill(-20, 0, 0, 20, 9, 34, "minecraft:air");
+    t.fill(-half, 0, 0, half, 9, 34, "minecraft:air");
     // Walls that are not quite straight
-    for (let x = -20; x <= 20; x++) for (let y = 0; y < 10; y++) if ((x * 7 + y * 13 + x * y * 5) % 4 === 0) {
+    for (let x = -half; x <= half; x++) for (let y = 0; y < 10; y++) if ((x * 7 + y * 13 + x * y * 5) % 4 === 0) {
         t.set(x, y, 0, rock);
         t.set(x, y, 34, rock);
     }
@@ -92,6 +92,24 @@ function frontOf(dome, found, x = 0, y = 1, side = 1) {
     }
     throw new Error("there is no wall");
 }
+/** Whether nothing is between two places. */
+function isFree(from, to) {
+    const way = { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z }, far = Math.hypot(way.x, way.y, way.z);
+    const hit = overworld().getBlockFromRay(from, way, { maxDistance: 100, includePassableBlocks: false });
+    return !hit || Math.hypot(...["x", "y", "z"].map((axis) => hit.block[axis] + hit.faceLocation[axis] - from[axis])) > far - 0.01;
+}
+/** How many blocks of a dome one sees from there. */
+const visibleFrom = (eyes, found) => found.cells.wall.filter(([x, y, z]) => {
+    const block = { x: x + 0.5, y: y + 0.5, z: z + 0.5 }, hit = overworld().getBlockFromRay(eyes, { x: block.x - eyes.x, y: block.y - eyes.y, z: block.z - eyes.z }, { maxDistance: 200, includePassableBlocks: false });
+    return hit?.block.x === x && hit.block.y === y && hit.block.z === z;
+}).length;
+/** Makes a hole into the front of a dome, 2 wide and 3 high. */
+function openFront(t, dome, found) {
+    for (let x = 0; x < 2; x++) for (let y = 0; y < 3; y++) for (let far = 4; far < 7; far++) {
+        const place = seenFrom(dome, x, y, far);
+        if (found.cells.wall.some((other) => other.join() === [place.x, place.y, place.z].join())) t.dimension.getBlock(place).setType("minecraft:air");
+    }
+}
 const jockIn = (dome, far = 40) => overworld().getEntities({ type: "quality_of_life:ore_jock", location: dome.at, maxDistance: far })[0];
 const names = (guests) => guests.map(({ typeId }) => typeId.replace("quality_of_life:", "")).sort().join();
 
@@ -136,11 +154,10 @@ test("somebody opens a Colory", async (t) => {
     player.breakBlock(seenFrom(dome, 0, 1, z), Direction.Up);
     await t.until(() => t.dimension.getBlock(seenFrom(dome, 0, 1, z)).isAir, 200, "the block breaks");
     const broken = system.currentTick;
-    for (let x = 0; x < 2; x++) for (let y = 0; y < 3; y++) for (let far = 4; far < 7; far++) {
-        const place = seenFrom(dome, x, y, far);
-        if (found.cells.wall.some((other) => other.join() === [place.x, place.y, place.z].join())) t.dimension.getBlock(place).setType("minecraft:air");
-    }
-    await t.until(() => jock.getEffect("slowness"), 400, "the jock roars");
+    openFront(t, dome, found);
+    // Where it sees him through the hole
+    jock.teleport(middle(seenFrom(dome, 0, 0, 0)));
+    await t.until(() => jock.getEffect("slowness"), 10, "the jock roars");
     const roared = system.currentTick;
     t.ok(!jock.target, "it is after him while it roars");
     const yaw = Math.atan2(jock.location.x - player.location.x, player.location.z - jock.location.z) * 180 / Math.PI;
@@ -168,6 +185,64 @@ test("somebody opens a Colory", async (t) => {
         await t.wait(2);
         t.ok(!gremlin.isValid || t.health(gremlin) < before, `${gremlin.typeId} is not hurt`);
     }
+}, { ticks: 4000 });
+
+test("a jock that stands beside the hole", async (t) => {
+    const { dome, found } = await colory(t), jock = jockIn(dome), player = playerAt(t, seenFrom(dome, 0, 0, frontOf(dome, found, 0, 0) + 5), GameMode.Survival);
+    await t.wait(20);
+    openFront(t, dome, found);
+    const hollow = new Set(found.cells.hollow.map((cell) => cell.join())), parts = () => [player.getHeadLocation(), player.getAABB().center, { ...player.location, y: player.location.y + 0.1 }];
+    /** Whether any part of a jock that stands there can be seen by him, by a few points all over it. */
+    const isInSight = ({ x, y, z }, half = 0.68) => [-half, 0, half].some((a) => [-half, 0, half].some((c) => [0.1, 1.2, 2.2].some((up) => parts().some((part) => isFree({ x: x + a, y: y + up, z: z + c }, part)))));
+    const places = found.cells.hollow.filter(([x, y, z]) => y === dome.at.y && [-1, 0, 1].every((a) => [-1, 0, 1].every((c) => [0, 1, 2].every((up) => hollow.has([x + a, y + up, z + c].join()))))).map(([x, y, z]) => middle({ x, y, z }));
+    const aside = places.find((place) => !isInSight(place, 1));
+    t.ok(aside, "there is no place beside the hole");
+    jock.teleport(aside);
+    let seen = 0, n = 0;
+    for (; n < 1500 && !jock.getEffect("slowness"); n++) {
+        t.ok(!jock.target, "it is after him before it roars");
+        // Its head or its middle
+        seen = parts().some((part) => isFree(jock.getHeadLocation(), part) || isFree(jock.getAABB().center, part)) ? seen + 1 : 0;
+        t.ok(seen <= 10, `it has seen him for ${seen} ticks`);
+        await t.wait(1);
+    }
+    const { x, y, z } = jock.location, rest = { x: x - dome.at.x, y: y - dome.at.y, z: z - dome.at.z };
+    t.log("put at", { x: aside.x - dome.at.x, z: aside.z - dome.at.z }, n < 1500 ? "roars" : "doesn't roar", "after", n, "ticks at", rest, "in sight", isInSight(jock.location), "its head", parts().some((part) => isFree(jock.getHeadLocation(), part)), "for", seen, "ticks");
+    t.ok(n > 1, "it roared through the wall");
+    if (n < 1500) return t.ok(isInSight(jock.location), "it roars, but nobody can see it");
+    jock.teleport(middle(seenFrom(dome, 0, 0, 0)));
+    await t.until(() => jock.getEffect("slowness"), 10, "the jock roars after it was put in front of the hole");
+}, { ticks: 4000 });
+
+test("a jock from a Colory fights like any other while it is hit all the time", async (t) => {
+    const { dome, found } = await colory(t), jock = jockIn(dome), other = t.dimension.spawnEntity(/** @type {any} */ ("quality_of_life:ore_jock"), t.at(16.5, 0, 20.5));
+    // So far apart that each of them only knows its own
+    const fights = [{ jock, x: -16 }, { jock: other, x: 16 }].map(({ jock, x }) => ({ jock, x, player: t.player(x, 0, 24), hits: 0 }));
+    openFront(t, dome, found);
+    jock.applyDamage(1, { cause: EntityDamageCause.entityAttack, damagingEntity: fights[0].player });
+    await t.wait(10);
+    jock.applyDamage(1, { cause: EntityDamageCause.entityAttack, damagingEntity: fights[0].player });
+    jock.teleport(t.at(-15.5, 0, 20.5));
+    await t.until(() => fights.every(({ jock, player }) => jock.target?.id === player.id), 400, "both are after somebody");
+    const count = world.afterEvents.entityHurt.subscribe(({ hurtEntity, damageSource: { damagingEntity } }) => {
+        for (const fight of fights) if (hurtEntity.id === fight.player.id && damagingEntity?.id === fight.jock.id) fight.hits++;
+    });
+    t.cleanup.push(() => world.afterEvents.entityHurt.unsubscribe(count));
+    let lost = 0;
+    for (let n = 0; n < 400; n++) {
+        for (const { jock, player, x } of fights) {
+            player.getComponent("minecraft:health").resetToMaxValue();
+            if (n % 10) continue;
+            player.teleport(t.at(x + 0.5, 0, 24.5));
+            jock.applyDamage(1, { cause: EntityDamageCause.entityAttack, damagingEntity: player });
+        }
+        if (!jock.target) lost++;
+        await t.wait(1);
+    }
+    const [ours, usual] = fights.map(({ hits }) => hits);
+    t.log("hits in 20 seconds", ours, "and", usual, "by an ordinary one; without a target for", lost, "ticks");
+    t.ok(usual > 8 && ours >= usual * 0.75, `it only hit ${ours} times, an ordinary one ${usual} times`);
+    t.ok(lost < 20, `it had nobody to fight for ${lost} ticks`);
 }, { ticks: 4000 });
 
 test("a hole that the jock doesn't see anybody through", async (t) => {
@@ -224,11 +299,49 @@ test("no Colory behind pillars", async (t) => {
     t.equal(basalt(t), 0, "smooth basalt");
 }, { ticks: 2400 });
 
-test("no Colory beside water and lava", async (t) => {
+test("no Colory in a cave full of water", async (t) => {
     await cave(t);
     t.fill(-20, 0, 1, 20, 0, 33, "minecraft:water");
     t.equal(await visited(t), null, "what becomes of it");
     t.equal(basalt(t), 0, "smooth basalt");
+}, { ticks: 2400 });
+
+/** What is put at one end of a narrow cave, z blocks away from its wall. */
+const DANGERS = {
+    "lava that falls down in front of the wall": (fill) => {
+        fill(0, 10, 3, 0, 17, 3, "minecraft:air");
+        fill(0, 17, 3, 0, 17, 3, "minecraft:lava");
+    },
+    // Behind a block of rock. It would flow 7 blocks as soon as that is gone
+    "a spring 10 blocks beside the place": (fill) => fill(10, 3, 4, 12, 3, 4, "minecraft:water"),
+};
+for (const [name, put] of Object.entries(DANGERS)) for (const ends of [0, 1, 2]) test(`${name}, at ${ends} ends of a cave`, async (t) => {
+    // Without them a dome comes to one of the ends, see the first case
+    await cave(t, { half: 8 });
+    if (ends) put((...args) => t.fill(...args));
+    if (ends > 1) put((x0, y0, z0, x1, y1, z1, type) => t.fill(x0, y0, 34 - z1, x1, y1, 34 - z0, type));
+    const dome = await visited(t);
+    if (ends > 1) {
+        t.equal(dome, null, "what becomes of it");
+        t.equal(basalt(t), 0, "smooth basalt");
+        return;
+    }
+    t.ok(dome, "there is none at the other end");
+    const { x, z } = t.relative(dome.at), { wrong } = inspect(dome);
+    t.log("at", x, z);
+    t.equal(wrong.join("; "), "", "what is wrong with it");
+    t.ok(ends ? z > 14 : x === 0 && z === 0, `it is at ${x} ${z}`);
+}, { ticks: 2400 });
+
+for (const side of [-1, 1]) test(`a lava pool on the ${side < 0 ? "left" : "right"} side of a cave`, async (t) => {
+    await cave(t);
+    t.fill(Math.min(0, 20 * side), -1, 1, Math.max(0, 20 * side), -1, 33, "minecraft:lava");
+    const dome = await visited(t);
+    t.ok(dome, "there is none on the dry side");
+    const { x } = t.relative(dome.at), { wrong } = inspect(dome);
+    t.log("at", x);
+    t.equal(wrong.join("; "), "", "what is wrong with it");
+    t.ok(x * side <= -9, `it is at ${x}`);
 }, { ticks: 2400 });
 
 test("a Colory that only fits into a part of the marked land", async (t) => {
@@ -265,9 +378,48 @@ test("nobody sees a Colory appear", async (t) => {
     t.equal(inspect(dome).wrong.join("; "), "", "what is wrong");
 }, { ticks: 3000 });
 
+/** Where somebody stands who sees the place from far away, and what else is in the cave. */
+const VIEWS = {
+    "straight from the front": { at: [-12, 0, 33] },
+    // Behind a wall. He only sees what is right beside the rock, which nobody sees from the front
+    "from the side": { at: [19, 0, 2], wall: [-3, 0, 2, -3, 9, 14] },
+};
+for (const [name, { at: [x, y, z], wall: [x0, y0, z0, x1, y1, z1] = [] }] of Object.entries(VIEWS)) test(`nobody sees a Colory appear from far away, ${name}`, async (t) => {
+    await cave(t);
+    if (x0 !== undefined) t.fill(x0, y0, z0, x1, y1, z1, "minecraft:stone");
+    const player = t.player(x, y, z, { mode: GameMode.Creative });
+    await t.wait(10);
+    const eyes = player.getHeadLocation();
+    t.equal(await visited(t), undefined, "what becomes of it while somebody is there");
+    t.equal(basalt(t), 0, "smooth basalt");
+    player.teleport(t.at(0, 60, 17));
+    await t.wait(5);
+    const dome = await visited(t);
+    t.ok(dome, "there is none after he left");
+    const found = inspect(dome), away = Math.hypot(dome.at.x - eyes.x, dome.at.z - eyes.z), visible = visibleFrom(eyes, found);
+    t.log(Math.round(away), "blocks away he would have seen", visible, "blocks of it at", t.relative(dome.at));
+    t.ok(away > 28 && visible > 3, "he would not have seen it there");
+    t.equal(found.wrong.join("; "), "", "what is wrong");
+}, { ticks: 3000 });
+
+test("the command in a flat world", async (t) => {
+    const player = t.player(0, 0, 0), start = system.currentTick, ask = () => player.runCommand("colory").successCount === 1;
+    await t.wait(5);
+    t.ok(ask(), "the command doesn't work");
+    t.ok(!ask(), "it can be asked twice");
+    // It can be asked again as soon as it has answered
+    await t.until(ask, 600, "an answer");
+    const ticks = system.currentTick - start, again = system.currentTick;
+    await t.until(ask, 20, "an answer that it knows already");
+    t.log("answers after", ticks, "ticks, and again after", system.currentTick - again);
+    t.ok(Math.hypot(player.location.x - t.origin.x, player.location.z - t.origin.z) < 2 && !player.getEffect("night_vision"), "he was brought somewhere");
+}, { ticks: 1200, alone: true });
+
 test("everybody is still in a Colory after its land was not loaded", async (t) => {
     const { dome } = await colory(t), before = guestsOf(dome).map(({ id }) => id).sort().join();
     for (let n = 0; n < 2; n++) {
+        // The second time the add-on remembers that it was open, but its land is from before that
+        if (n) await ask(t, "remember", { place: placeOf(t), dome: { ...dome, state: "awake" } });
         letGo(t);
         await land(t, false);
         await t.wait(200);
@@ -276,6 +428,7 @@ test("everybody is still in a Colory after its land was not loaded", async (t) =
         await t.wait(40);
         t.equal(guestsOf(dome).map(({ id }) => id).sort().join(), before, "who is inside");
         t.equal(inspect(dome).wrong.join("; "), "", "what is wrong");
+        t.equal((await known(t)).state, "closed", "state");
     }
 }, { ticks: 4000 });
 
@@ -346,10 +499,15 @@ test("monsters come into the cave, but not into the Colory", async (t) => {
     t.ok(jock.isValid && t.health(jock) === 120, "the jock");
 }, { ticks: 8000, alone: true });
 
-restartTest("a Colory after the world was closed", async (t) => {
+for (const isKnown of [true, false]) restartTest(isKnown ? "a Colory after the world was closed" : "a Colory that the add-on forgot, as if the game had ended before it was saved", async (t) => {
     const { dome, found } = await colory(t);
     await t.together();
-    await t.wait(CLOSING);
+    await t.wait(CLOSING - 20);
+    if (!isKnown) {
+        await ask(t, "remember", { place: placeOf(t), dome: null });
+        t.equal(await known(t), null, "what is known about it");
+    }
+    await t.wait(20);
     return { dome, wall: found.cells.wall.map((place) => [place, t.dimension.getBlock({ x: place[0], y: place[1], z: place[2] }).typeId]), guests: names(guestsOf(dome)), origin: t.origin };
 }, async (t, { dome, wall, guests, origin }) => {
     t.origin = origin;
@@ -366,6 +524,9 @@ restartTest("a Colory after the world was closed", async (t) => {
     for (const [[x, y, z]] of wall) if ((x - dome.at.x) * aheadX + (z - dome.at.z) * aheadZ > 2) t.dimension.getBlock({ x, y, z }).setType("minecraft:air");
     const player = playerAt(t, dome.feet, GameMode.Survival);
     await t.until(() => jock.target?.id === player.id || t.health(player) < 20, 600, "it still wakes up");
+    jock.applyDamage(5, { cause: EntityDamageCause.entityAttack, damagingEntity: player });
+    await t.wait(2);
+    t.ok(t.health(jock) < 120, "it still can't be hurt");
 }, { ticks: 4000 });
 
 restartTest("the world is closed while a Colory is built", async (t) => {
