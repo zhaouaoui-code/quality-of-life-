@@ -391,7 +391,7 @@ public class CoffeeTest {
 			assertSun(helper, "Under glass", 1000);
 		})).thenExecute(() -> {
 			BlockPos.betweenClosed(0, 4, 0, 7, 4, 7).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.OAK_PLANKS));
-		}).thenWaitUntil(() -> helper.assertTrue(!helper.getLevel().canSeeSky(helper.absolutePos(PLACE)), "The roof lets the light through")).thenExecute(() -> withClock(helper, () -> {
+		}).thenIdle(PAUSE).thenWaitUntil(() -> helper.assertTrue(!helper.getLevel().canSeeSky(helper.absolutePos(PLACE)), "The roof lets the light through")).thenExecute(() -> withClock(helper, () -> {
 			lookAt(helper, 0);
 			int before = sun(helper).getFirst();
 			lookAt(helper, 9 * DAY);
