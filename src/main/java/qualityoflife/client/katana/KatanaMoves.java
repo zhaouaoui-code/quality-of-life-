@@ -44,7 +44,7 @@ final class KatanaMoves {
 	 * @param arm where the arm points, for others
 	 */
 	record Hand(float weight, Quaternionf blade, Vector3f hilt, Vector3f arm) {
-		private Hand mirrored() {
+		Hand mirrored() {
 			return new Hand(this.weight, new Quaternionf(this.blade.x, -this.blade.y, -this.blade.z, this.blade.w),
 					new Vector3f(-this.hilt.x, this.hilt.y, this.hilt.z), new Vector3f(-this.arm.x, this.arm.y, this.arm.z));
 		}
@@ -165,7 +165,7 @@ final class KatanaMoves {
 		return 0.0F;
 	}
 
-	private static float smooth(float progress) {
+	static float smooth(float progress) {
 		float clamped = Mth.clamp(progress, 0.0F, 1.0F);
 		return clamped * clamped * (3.0F - 2.0F * clamped);
 	}

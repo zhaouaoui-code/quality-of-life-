@@ -12,9 +12,10 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 
 import qualityoflife.QualityOfLife;
+import qualityoflife.katana.Dash;
 import qualityoflife.katana.Guard;
 
-/** Players can't do anything with their hands while they are stunned or have two katanas crossed. They still can look around and open their inventory. */
+/** Players can't do anything with their hands while they are stunned, have two katanas crossed or dash with them. They still can look around and open their inventory. */
 public final class ShockedPlayers {
 	/** Before anything else that a click could do. */
 	private static final Identifier FIRST = QualityOfLife.id("shocked_first");
@@ -36,7 +37,7 @@ public final class ShockedPlayers {
 	}
 
 	private static InteractionResult refuse(Player player) {
-		if (!ShockEffect.isShocked(player) && !Guard.isOn(player)) {
+		if (!ShockEffect.isShocked(player) && !Guard.isOn(player) && !Dash.holdsBack(player)) {
 			return InteractionResult.PASS;
 		}
 

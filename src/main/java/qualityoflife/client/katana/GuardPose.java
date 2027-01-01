@@ -211,7 +211,8 @@ public final class GuardPose {
 			return;
 		}
 
-		float lift = smooth(Mth.lerp(partialTick, motion.lastLift, motion.lift));
+		// Whoever dashes right out of a block has them crossed for that already.
+		float lift = smooth(Mth.lerp(partialTick, motion.lastLift, motion.lift)) * (1.0F - DashPose.lift(state));
 		float ending = Mth.clamp((TREMBLES - motion.ticks + partialTick) / TREMBLES, 0.0F, 1.0F);
 		float shove = 1.0F - (float) Math.pow(1.0F - Mth.lerp(partialTick, motion.lastShove, motion.shove), 1.6);
 		float shake = ending == 0.0F ? 0.0F : 1.6F * (0.4F + 0.6F * ending) * (1.0F - shove) * Mth.sin((motion.ticks - partialTick) * 2.4F);
@@ -278,9 +279,10 @@ public final class GuardPose {
 		}
 	}
 
+	/** Also for those who cross them to dash. */
 	static float lift(@Nullable ArmedEntityRenderState state) {
 		Held held = state == null ? null : state.getData(HELD);
-		return held == null ? 0.0F : held.lift;
+		return Math.max(held == null ? 0.0F : held.lift, DashPose.lift(state));
 	}
 
 	/** What the player sees. Called before the hand gets to its place. */

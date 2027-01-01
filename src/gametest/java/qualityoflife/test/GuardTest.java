@@ -163,7 +163,7 @@ public class GuardTest {
 	}
 
 	/** Without an owner, and so the same for every difficulty. */
-	private static DamageSource arrow(GameTestHelper helper, ServerPlayer player, double distance) {
+	static DamageSource arrow(GameTestHelper helper, ServerPlayer player, double distance) {
 		return new DamageSource(type(helper, DamageTypes.ARROW), arrowAt(helper.getLevel(), player, distance));
 	}
 
@@ -173,7 +173,7 @@ public class GuardTest {
 		return arrow;
 	}
 
-	private static Holder<DamageType> type(GameTestHelper helper, ResourceKey<DamageType> key) {
+	static Holder<DamageType> type(GameTestHelper helper, ResourceKey<DamageType> key) {
 		return helper.getLevel().registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(key);
 	}
 
@@ -187,7 +187,7 @@ public class GuardTest {
 	}
 
 	/** What the server said above their items since the last time, and the names of the sounds that only they heard. */
-	private static List<String> heard(Fighter player) {
+	static List<String> heard(Fighter player) {
 		List<String> messages = new ArrayList<>();
 
 		for (Packet<?> packet : player.messages(Packet.class)) {

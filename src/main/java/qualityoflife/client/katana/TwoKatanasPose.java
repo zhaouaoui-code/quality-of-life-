@@ -77,17 +77,22 @@ public final class TwoKatanasPose {
 			KatanaMoves.Hand hand = motion.hand(state, side, false);
 
 			if (hand != null) {
-				Vector3f way = hand.arm();
-				Quaternionf aim = new Quaternionf().rotationZYX(0.0F, (float) Mth.atan2(way.x, -way.z), -(float) Math.acos(Mth.clamp(-way.y, -1.0F, 1.0F)));
-				Vector3f angles = new Quaternionf().rotationZYX(arm.zRot, arm.yRot, arm.xRot).slerp(aim, hand.weight()).getEulerAnglesZYX(new Vector3f());
+				aim(arm, hand);
 				// The game lowers them afterwards.
-				arm.xRot = angles.x - (state.isCrouching ? SNEAKING * hand.weight() : 0.0F);
-				arm.yRot = angles.y;
-				arm.zRot = angles.z;
+				arm.xRot -= state.isCrouching ? SNEAKING * hand.weight() : 0.0F;
 			}
 		}
 
 		return true;
+	}
+
+	static void aim(ModelPart arm, KatanaMoves.Hand hand) {
+		Vector3f way = hand.arm();
+		Quaternionf aim = new Quaternionf().rotationZYX(0.0F, (float) Mth.atan2(way.x, -way.z), -(float) Math.acos(Mth.clamp(-way.y, -1.0F, 1.0F)));
+		Vector3f angles = new Quaternionf().rotationZYX(arm.zRot, arm.yRot, arm.xRot).slerp(aim, hand.weight()).getEulerAnglesZYX(new Vector3f());
+		arm.xRot = angles.x;
+		arm.yRot = angles.y;
+		arm.zRot = angles.z;
 	}
 
 	/** Who swims or glides can't. */
@@ -100,17 +105,19 @@ public final class TwoKatanasPose {
 		Motion motion = motionForOthers(state);
 		KatanaMoves.Hand hand = motion == null ? null : motion.hand(state, arm, false);
 
-		if (hand == null) {
-			return;
+		if (hand != null) {
+			// Whoever crosses them in the middle of a cut doesn't finish it.
+			turnKatana(hand, hand.weight() * (1.0F - GuardPose.lift(state)), root, stack);
 		}
+	}
 
+	static void turnKatana(KatanaMoves.Hand hand, float weight, PoseStack.Pose root, PoseStack stack) {
 		Matrix4f toRoot = new Matrix4f(root.pose()).invert().mul(stack.last().pose());
 		Matrix4f katana = display(new Matrix4f(toRoot), 0.0F, 4.0F, 0.5F, 55.0F, 0.85F);
 		Vector3f grip = katana.transformPosition(new Vector3f(GRIP));
 		// Models are upside down.
 		Quaternionf blade = new Quaternionf().rotationZ(Mth.PI).mul(hand.blade());
-		// Whoever crosses them in the middle of a cut doesn't finish it.
-		Matrix4f turn = turn(katana, grip, blade, grip, hand.weight() * (1.0F - GuardPose.lift(state)));
+		Matrix4f turn = turn(katana, grip, blade, grip, weight);
 		stack.mulPose(new Matrix4f(toRoot).invert().mul(turn).mul(toRoot));
 	}
 
@@ -122,15 +129,17 @@ public final class TwoKatanasPose {
 	public static void raise(InteractionHand hand, @Nullable ArmedEntityRenderState state, float lowered, PoseStack stack) {
 		KatanaMoves.Hand moved = state == null ? null : findNear(state, hand.asArm(state.mainArm));
 
-		if (moved == null) {
-			return;
+		if (moved != null) {
+			raise(hand.asArm(state.mainArm), moved, stack);
+			stack.translate(0.0F, LOWERED * lowered * moved.weight(), 0.0F);
 		}
+	}
 
-		float side = hand.asArm(state.mainArm) == HumanoidArm.RIGHT ? 1.0F : -1.0F;
+	static void raise(HumanoidArm arm, KatanaMoves.Hand moved, PoseStack stack) {
+		float side = arm == HumanoidArm.RIGHT ? 1.0F : -1.0F;
 		Matrix4f katana = display(new Matrix4f().translate(side * HAND_X, HAND_Y, HAND_Z), side * 1.13F, 3.2F, 1.13F, 25.0F, 0.68F);
 		Vector3f grip = katana.transformPosition(new Vector3f(GRIP));
 		stack.mulPose(turn(katana, grip, moved.blade(), grip.lerp(moved.hilt(), moved.weight(), new Vector3f()), moved.weight()));
-		stack.translate(0.0F, LOWERED * lowered * moved.weight(), 0.0F);
 	}
 
 	/** Whether the player sees the hand somewhere else than the game would put it. */

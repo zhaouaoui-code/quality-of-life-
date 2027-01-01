@@ -14,6 +14,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import qualityoflife.client.coffee.PanPose;
+import qualityoflife.client.katana.DashPose;
 import qualityoflife.client.katana.GuardPose;
 import qualityoflife.client.katana.TwoKatanasPose;
 import qualityoflife.client.lightning.BoltPose;
@@ -41,6 +42,7 @@ abstract class FirstPersonHandsAndItemsRendererMixin {
 			@Local(argsOnly = true, ordinal = 3) float lowered) {
 		pose.pushPose();
 		GuardPose.raise(hand, player.avatarRenderState, pose);
+		DashPose.raise(hand, player.avatarRenderState, pose);
 		PoseStack.Pose crossed = pose.last().copy();
 		BoltPose.raise(hand, pose);
 		LeapPose.raise(hand, pose);

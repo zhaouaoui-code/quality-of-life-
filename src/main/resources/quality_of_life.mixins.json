@@ -17,6 +17,10 @@
 		"ChargedWeaponMixin",
 		"ChunkGeneratorMixin",
 		"CreeperMixin",
+		"DashingEntityMixin",
+		"DashingMixin",
+		"DashingPlayerMixin",
+		"DashingServerPlayerMixin",
 		"EntityMixin",
 		"FireBlockMixin",
 		"GoatMixin",
@@ -51,6 +55,7 @@
 	"client": [
 		"client.AbstractClientPlayerMixin",
 		"client.AvatarRendererMixin",
+		"client.DashingLocalPlayerMixin",
 		"client.FirstPersonHandsAndItemsMixin",
 		"client.FirstPersonHandsAndItemsRendererMixin",
 		"client.FogRendererMixin",

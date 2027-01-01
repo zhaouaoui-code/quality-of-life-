@@ -9,6 +9,7 @@ import net.minecraft.world.entity.ai.attributes.Attribute;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
+import qualityoflife.client.katana.DashPose;
 import qualityoflife.client.lightning.BoltAim;
 import qualityoflife.lightning.ShockEffect;
 
@@ -24,5 +25,10 @@ abstract class AbstractClientPlayerMixin {
 	@ModifyReturnValue(method = "getFieldOfViewModifier", at = @At("RETURN"))
 	private float qualityOfLife$aimBolt(float view, boolean firstPerson, float strength) {
 		return firstPerson ? BoltAim.zoom((AbstractClientPlayer) (Object) this, view, strength) : view;
+	}
+
+	@ModifyReturnValue(method = "getFieldOfViewModifier", at = @At("RETURN"))
+	private float qualityOfLife$dash(float view, boolean firstPerson, float strength) {
+		return DashPose.widen((AbstractClientPlayer) (Object) this, view, strength);
 	}
 }

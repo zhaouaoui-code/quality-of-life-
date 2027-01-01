@@ -6,10 +6,15 @@ import net.minecraft.client.renderer.entity.EntityRenderers;
 import net.minecraft.world.item.ItemStack;
 
 import qualityoflife.client.coffee.CoffeeClient;
+import qualityoflife.client.katana.BloodDropParticle;
+import qualityoflife.client.katana.DashCutParticle;
+import qualityoflife.client.katana.DashKey;
+import qualityoflife.client.katana.DashPose;
 import qualityoflife.client.katana.GuardKey;
 import qualityoflife.client.katana.GuardPose;
 import qualityoflife.client.katana.KatanaClicks;
 import qualityoflife.client.katana.SparkParticle;
+import qualityoflife.client.katana.StreakParticle;
 import qualityoflife.client.katana.WaterJumper;
 import qualityoflife.client.lightning.LightningClient;
 import qualityoflife.client.shroom.ShroomClient;
@@ -64,5 +69,10 @@ public final class QualityOfLifeClient implements ClientModInitializer {
 		SparkParticle.initialize();
 		GuardKey.initialize();
 		GuardPose.initialize();
+		DashKey.initialize();
+		DashPose.initialize();
+		DashCutParticle.initialize();
+		StreakParticle.initialize();
+		BloodDropParticle.initialize();
 	}
 }

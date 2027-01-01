@@ -116,7 +116,7 @@ public final class Guard {
 	private Guard() {
 	}
 
-	private static SoundEvent registerSound(String name) {
+	static SoundEvent registerSound(String name) {
 		Identifier id = QualityOfLife.id(name);
 		return Registry.register(BuiltInRegistries.SOUND_EVENT, id, SoundEvent.createVariableRangeEvent(id));
 	}
@@ -126,7 +126,7 @@ public final class Guard {
 		PayloadTypeRegistry.clientboundPlay().register(GuardOver.TYPE, GuardOver.STREAM_CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(GuardRequest.TYPE, (request, context) -> start(context.player()));
 		// They can't begin to dig, but a client could say that it finished what it began before.
-		PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, entity) -> !isOn(player));
+		PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, entity) -> !isOn(player) && !Dash.isOn(player));
 	}
 
 	/** Whether the player has their katanas crossed, and can't do anything else. Their own client knows it first. */
@@ -140,10 +140,10 @@ public final class Guard {
 	}
 
 	private static boolean canCross(ServerPlayer player) {
-		return player.isAlive() && !player.isSpectator() && !player.isSleeping() && !ShockEffect.isShocked(player);
+		return player.isAlive() && !player.isSpectator() && !player.isSleeping() && !ShockEffect.isShocked(player) && !Dash.isOn(player);
 	}
 
-	private static boolean getsHungry(Player player) {
+	static boolean getsHungry(Player player) {
 		return !player.getAbilities().invulnerable && player.level().getDifficulty() != Difficulty.PEACEFUL;
 	}
 
@@ -179,7 +179,7 @@ public final class Guard {
 		return true;
 	}
 
-	private static Component message(String name, Object... values) {
+	static Component message(String name, Object... values) {
 		return Component.translatable("item.quality_of_life.katana." + name, values);
 	}
 
@@ -208,6 +208,13 @@ public final class Guard {
 		}
 
 		return shield;
+	}
+
+	/** Called when they do something else instead. Nobody gets thrown back then. */
+	static void end(ServerPlayer player) {
+		if (player.hasAttached(BLOCKS)) {
+			stop(player);
+		}
 	}
 
 	private static void stop(ServerPlayer player) {
@@ -260,6 +267,11 @@ public final class Guard {
 		}
 
 		player.removeAttached(RESTS);
+		playReady(player);
+	}
+
+	/** Only they hear it. */
+	static void playReady(ServerPlayer player) {
 		player.connection.send(new ClientboundSoundPacket(BuiltInRegistries.SOUND_EVENT.wrapAsHolder(READY), SoundSource.PLAYERS,
 				player.getX(), player.getEyeY(), player.getZ(), 1.0F, 1.0F, player.getRandom().nextLong()));
 	}

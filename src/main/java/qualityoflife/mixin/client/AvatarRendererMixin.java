@@ -9,6 +9,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import qualityoflife.client.coffee.PanPose;
+import qualityoflife.client.katana.DashPose;
 import qualityoflife.client.katana.GuardPose;
 import qualityoflife.client.lightning.BoltPose;
 import qualityoflife.client.lightning.LeapPose;
@@ -20,6 +21,7 @@ abstract class AvatarRendererMixin {
 		BoltPose.extract(avatar, state, partialTick);
 		LeapPose.extract(avatar, state, partialTick);
 		PanPose.extract(avatar, state, partialTick);
+		DashPose.extract(avatar, state, partialTick);
 		GuardPose.extract(avatar, state, partialTick);
 	}
 }

@@ -16,6 +16,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import qualityoflife.client.coffee.PanPose;
+import qualityoflife.client.katana.DashPose;
 import qualityoflife.client.katana.GuardPose;
 import qualityoflife.client.katana.TwoKatanasPose;
 import qualityoflife.client.lightning.BoltPose;
@@ -41,5 +42,6 @@ abstract class ItemInHandLayerMixin {
 		PanPose.turnPan(state, arm, root.get(), pose);
 		TwoKatanasPose.turnKatana(state, arm, root.get(), pose);
 		GuardPose.turnKatana(state, arm, pose);
+		DashPose.turnKatana(state, arm, root.get(), pose);
 	}
 }

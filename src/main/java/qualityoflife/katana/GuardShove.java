@@ -87,7 +87,7 @@ final class GuardShove {
 	}
 
 	/** Monsters, whoever is after the player right now, and players whom a sweep would hit. */
-	private static boolean isEnemy(ServerPlayer player, LivingEntity entity) {
+	static boolean isEnemy(ServerPlayer player, LivingEntity entity) {
 		if (entity instanceof Mob mob && mob.getTarget() == player) {
 			return !mob.isLeashed() && !player.isAlliedTo(mob) && !player.isPassengerOfSameVehicle(mob);
 		}

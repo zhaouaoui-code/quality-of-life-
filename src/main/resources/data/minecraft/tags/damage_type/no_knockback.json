@@ -7,6 +7,8 @@
     "quality_of_life:hammer_landing",
     "quality_of_life:earthquake",
     "quality_of_life:wave_splash",
-    "quality_of_life:hammer_bolt_arc"
+    "quality_of_life:hammer_bolt_arc",
+    "quality_of_life:katana_dash",
+    "quality_of_life:bleeding"
   ]
 }
