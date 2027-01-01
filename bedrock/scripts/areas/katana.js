@@ -1,8 +1,8 @@
-// The katana: like an iron sword, and with one in each hand the clicks become a swing, two cuts and three cuts.
+// The katanas: like an iron sword, and with one in each hand the clicks become a swing, two cuts and three cuts.
 import { LiquidType, system, world } from "@minecraft/server";
 import { wearOut } from "../lib/items.js";
 import { isPlayer } from "../lib/who.js";
-import { KATANA } from "../katana/pattern.js";
+import { DASH_KATANA, KATANA } from "../katana/pattern.js";
 import "../katana/cuts.js";
 
 system.beforeEvents.startup.subscribe(({ itemComponentRegistry }) => {
@@ -19,13 +19,19 @@ system.beforeEvents.startup.subscribe(({ itemComponentRegistry }) => {
     });
 });
 
-// The line below the name that says what two of them do
+// The lines below the name that say what two of them do
 const LORE = "quality_of_life.katana.lore";
+/** @type {Record<string, string[]>} */
+const LINES = { [KATANA]: [LORE, "quality_of_life.katana.guard", "quality_of_life.katana.shove"], [DASH_KATANA]: [LORE, "quality_of_life.katana.dash", "quality_of_life.katana.bleed"] };
 world.afterEvents.playerInventoryItemChange.subscribe(({ player, slot }) => {
     // They may have left, and it may be somewhere else by now
     const container = player.isValid ? player.getComponent("minecraft:inventory")?.container : undefined;
-    const katana = container?.getItem(slot), lore = katana?.typeId === KATANA ? katana.getRawLore() : undefined;
-    if (!katana || !lore || lore.some((line) => JSON.stringify(line).includes(LORE))) return;
-    katana.setLore([{ translate: LORE }, ...lore]);
+    const katana = container?.getItem(slot), lines = LINES[katana?.typeId ?? ""];
+    if (!katana || !lines) return;
+    const lore = katana.getRawLore();
+    /** @param {import("@minecraft/server").RawMessage} line @param {string} key */
+    const says = (line, key) => JSON.stringify(line).includes(`"${key}"`);
+    if (lines.every((key) => lore.some((line) => says(line, key)))) return;
+    katana.setLore([...lines.map((translate) => ({ translate })), ...lore.filter((line) => !lines.some((key) => says(line, key)))]);
     container?.setItem(slot, katana);
-}, { includeItems: [KATANA] });
+}, { includeItems: Object.keys(LINES) });

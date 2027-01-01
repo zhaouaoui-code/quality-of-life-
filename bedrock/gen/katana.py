@@ -1,4 +1,4 @@
-"""Ferrite dust from rivers, the purest iron that it is smelted into, and the katana."""
+"""Ferrite dust from rivers, the purest iron that it is smelted into, and the katanas."""
 from . import katana_looks
 from .lib import full
 
@@ -15,7 +15,10 @@ def build(pack):
     smelted(pack, "purest_iron_nugget_from_smelting", DUST, NUGGET)
     pack.shaped("purest_iron_ingot", ["NNN", "NNN", "NNN"], {"N": NUGGET}, INGOT)
     pack.shapeless("purest_iron_nugget_from_ingot", [INGOT], NUGGET, count=9)
-    katana(pack)
+    katana(pack, "katana", "wave_rod")
+    # a script puts this below the name
+    pack.name("quality_of_life.katana.lore", "§r§7One in each hand: a swing, two cuts, three cuts")
+    katana_looks.build(pack)
 
 
 def smelted(pack, name, source, result):
@@ -32,22 +35,20 @@ def smelted(pack, name, source, result):
     })
 
 
-def katana(pack):
+def katana(pack, item, rod):
     """Like an iron sword."""
-    pack.item("katana", {
+    pack.item(item, {
         "max_stack_size": 1, "hand_equipped": True, "allow_off_hand": True, "damage": 6, "durability": {"max_durability": 250, "damage_chance": {"min": 0, "max": 100}},
         "enchantable": {"slot": "sword", "value": 14},
         "repairable": {"repair_items": [
-            {"items": [full("katana")], "repair_amount": "context.other->q.remaining_durability + 0.12 * context.other->q.max_durability"},
+            {"items": [full(item)], "repair_amount": "context.other->q.remaining_durability + 0.12 * context.other->q.max_durability"},
             {"items": [INGOT], "repair_amount": "q.max_durability * 0.25"}]},
         "can_destroy_in_creative": False,
         "digger": {"use_efficiency": False, "destroy_speeds": [{"block": f"minecraft:{name}", "speed": speed} for name, speed in CUTS.items()]},
         "quality_of_life:katana": {},
         # For crossing two of them: how long they rest, and a button on touch screens
-        "cooldown": {"category": "quality_of_life_katana", "duration": 0.05}, "interact_button": "action.quality_of_life.katana",
+        "cooldown": {"category": f"quality_of_life_{item}", "duration": 0.05}, "interact_button": f"action.quality_of_life.{item}",
         "tags": {"tags": ["minecraft:is_sword", "minecraft:is_tool", "minecraft:iron_tier"]},
     }, category="equipment", group="minecraft:itemGroup.name.sword")
-    # a script puts this below the name
-    pack.name("quality_of_life.katana.lore", "§r§7One in each hand: a swing, two cuts, three cuts")
-    pack.shaped("katana", ["I", "I", "R"], {"I": INGOT, "R": full("wave_rod")}, "katana")
-    katana_looks.build(pack)
+    pack.shaped(item, ["I", "I", "R"], {"I": INGOT, "R": full(rod)}, item)
+    katana_looks.held(pack, item)

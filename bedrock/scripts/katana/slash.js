@@ -53,18 +53,26 @@ function inFrontOf(eyes, target) {
     return add(eyes, times(way, Math.max(part - IN_FRONT / far, Math.min(part, NEAREST / far))));
 }
 
+/**
+ * Shows a cut to somebody. The picture always turns to whoever looks at it, so it has to show the line as it looks from there.
+ * @param {Player} viewer @param {"katana_cut" | "katana_dash_cut"} particle @param {Vector3} at @param {Vector3} line which way the cut goes @param {{size: number, light: number}} look @param {MolangVariableMap} [variables]
+ */
+export function drawLine(viewer, particle, at, line, { size, light }, variables = new MolangVariableMap()) {
+    const view = viewOf(viewer), way = minus(at, viewer.getHeadLocation()), near = dot(line, view.ahead) / Math.max(dot(way, view.ahead), 0.1);
+    const x = dot(line, view.right) - dot(way, view.right) * near, y = dot(line, view.up) - dot(way, view.up) * near;
+    variables.setFloat("variable.lean", Math.min(Math.max(Math.round(Math.atan2(x, -y) * 180 / Math.PI / EACH), -MOST), MOST) + MOST);
+    variables.setFloat("variable.size", size);
+    variables.setFloat("variable.light", light);
+    viewer.spawnParticle(`quality_of_life:${particle}`, at, variables);
+}
+
 /** @param {Player} player @param {number} number which cut of the click it is, from 0 @param {Entity} [target] whom it hits */
 export function showCut(player, number, target) {
     const { lean, size, light, pitch } = CUTS[number], eyes = player.getHeadLocation(), { ahead, right, up } = viewOf(player), angle = lean * Math.PI / 180;
     const at = target?.isValid ? inFrontOf(eyes, target) : add(eyes, times(ahead, IN_THE_AIR)), line = minus(times(right, Math.sin(angle)), times(up, Math.cos(angle)));
     for (const viewer of player.dimension.getPlayers({ location: at, maxDistance: SEEN })) {
-        // The picture always turns to whoever looks at it, so it has to show the line as it looks from there
-        const view = viewOf(viewer), way = minus(at, viewer.getHeadLocation()), far = Math.max(dot(way, view.ahead), 0.1), near = dot(line, view.ahead) / far;
-        const x = dot(line, view.right) - dot(way, view.right) * near, y = dot(line, view.up) - dot(way, view.up) * near, variables = new MolangVariableMap();
-        variables.setFloat("variable.lean", Math.min(Math.max(Math.round(Math.atan2(x, -y) * 180 / Math.PI / EACH), -MOST), MOST) + MOST);
-        variables.setFloat("variable.size", viewer.id === player.id ? Math.min(size, far * NEAR * size / CUTS[0].size) : size);
-        variables.setFloat("variable.light", light);
-        viewer.spawnParticle("quality_of_life:katana_cut", at, variables);
+        const far = Math.max(dot(minus(at, eyes), ahead), 0.1);
+        drawLine(viewer, "katana_cut", at, line, { size: viewer.id === player.id ? Math.min(size, far * NEAR * size / CUTS[0].size) : size, light });
     }
     playSound(player.dimension, target ? "item.spear.attack_miss" : "game.player.attack.nodamage", player.location, { pitch });
 }

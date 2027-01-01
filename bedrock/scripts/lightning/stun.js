@@ -1,5 +1,6 @@
 // Whoever was struck by a charged weapon or stopped by an electrified floor can't walk, fly, swim or attack for a moment, only fall.
 import { EntityDamageCause, InputPermissionCategory, system, world } from "@minecraft/server";
+import { isUnhurt } from "../katana/unhurt.js";
 import { isHarming } from "../lib/harm.js";
 import { playSound } from "../lib/places.js";
 import { every, everyPlayer } from "../lib/ticks.js";
@@ -40,8 +41,8 @@ const arcs = new Map();
 /** Whether somebody is stunned right now. @param {Entity} entity */
 export const isStunned = (entity) => stunned.has(entity.id);
 
-/** Whether a charged weapon stuns this. Bosses only feel the blow, and so does everyone who has just been stunned. @param {Entity} entity */
-export const canStun = (entity) => entity.hasComponent("minecraft:health") && !isThing(entity) && !isBoss(entity) && (recovered.get(entity.id) ?? 0) <= system.currentTick;
+/** Whether a charged weapon stuns this. Bosses only feel the blow, and so does everyone who has just been stunned. Nothing stops somebody who dashes with two katanas. @param {Entity} entity */
+export const canStun = (entity) => entity.hasComponent("minecraft:health") && !isThing(entity) && !isBoss(entity) && !isUnhurt(entity) && (recovered.get(entity.id) ?? 0) <= system.currentTick;
 
 /** Stuns somebody for one and a half seconds, and what they ride too, or it would carry them on. @param {Entity} target */
 export function stun(target) {

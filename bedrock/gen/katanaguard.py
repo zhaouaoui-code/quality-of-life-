@@ -89,16 +89,16 @@ def mirrored(move):
     return flip @ move[0] @ flip, flip @ move[1]
 
 
-def own_view(side, lift, push, shake, apart, last):
-    """What the item has to do in front of the eyes of the player, besides what it does anyway."""
+def own_view(side, lift, push, shake, apart, last, aside=ASIDE, aside_turn=ASIDE_TURN):
+    """What the item has to do in front of the eyes of the player, besides what it does anyway. aside and aside_turn: where it goes when the blades go apart."""
     place = NEAR + (0, -0.015 * push, 0.06 * push - (IN_FRONT if side == "right" else 0))
     matrix = turned(NEAR_TURN)
     if side == "left":
         place, matrix = mirrored((matrix, place))[::-1]
         place = np.array(place)
     sign = 1 if side == "right" else -1
-    rest, place = REST * (sign, 1, 1), place + apart * ASIDE * (sign, 1, 1)
-    matrix = part_of(turn((5 * push, 0, 0)) @ turn((0, 0, sign * (shake + ASIDE_TURN * apart))) @ matrix, lift)
+    rest, place = REST * (sign, 1, 1), place + apart * aside * (sign, 1, 1)
+    matrix = part_of(turn((5 * push, 0, 0)) @ turn((0, 0, sign * (shake + aside_turn * apart))) @ matrix, lift)
     seen = matrix, 16 * (place - rest) * lift
     if side == "right":
         move = join(join(back(ARM_IN_VIEW), join(inside(IN_VIEW, seen), ARM_IN_VIEW)), ITEM_IN_VIEW)

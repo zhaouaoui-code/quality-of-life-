@@ -8,15 +8,17 @@ import { isHarming } from "../lib/harm.js";
 import { isCreative, wearOut } from "../lib/items.js";
 import { blockAt } from "../lib/places.js";
 import { TESTING } from "../lib/testing.js";
-import { every, everyPlayer } from "../lib/ticks.js";
+import { every } from "../lib/ticks.js";
 import { normalize } from "../lib/vectors.js";
 import { isAlive, isBoss } from "../lib/who.js";
 import { isStunned } from "../lightning/stun.js";
 import { isGuarding, setGuarding } from "./guarding.js";
 import { endShow, show, showHit, showToOthers } from "./guard_looks.js";
 import { hasTwo } from "./pattern.js";
+import { Rest } from "./rest.js";
 import { attackerOf, breaksShields, meetsShield, wayTo } from "./shield.js";
 import { shove } from "./shove.js";
+import { POISONS } from "./unhurt.js";
 
 /** @typedef {import("@minecraft/server").Entity} Entity */
 /** @typedef {import("@minecraft/server").Player} Player */
@@ -54,21 +56,13 @@ const SAME_HIT = 10;
 const LATE = 2, PUSH = 0.12;
 /** How hard whoever hits it is pushed back, and how high. It is only a little, so that they stay close by. */
 const BACK = 0.62, UP = 0.25;
-/** What a hit can leave behind. */
-const POISONS = /poison|wither|slowness|weakness|hunger|fatigue|blindness|nausea|darkness|levitation|infested|oozing|weaving|wind|damage|harm/i;
 const SKULLS = ["minecraft:wither_skull", "minecraft:wither_skull_dangerous"];
 /** What the Shroomlord throws. */
 const SPORE = "quality_of_life:shroomlord_spore";
-/** The items have the same, so that everyone sees how long it still rests. */
-const COOLDOWN = "quality_of_life_katana";
-const SHOWN_LATE = 2;
-/** For how many more ticks a player has to rest. It is there from the beginning, so that nobody gets around it by leaving. */
-const LEFT = "quality_of_life:katana_rest";
 
 /** @type {Map<string, Guard>} */
 const guards = new Map();
-/** Until when somebody has to rest. @type {Map<string, {player: Player, until: number}>} */
-const resting = new Map();
+export const resting = new Rest({ property: "quality_of_life:katana_rest", cooldown: "quality_of_life_katana", isBusy: (player) => guards.has(player.id) });
 
 /** What was said last, for tests. @type {Map<string, string>} */
 const said = new Map();
@@ -79,30 +73,35 @@ export function say(player, what, values) {
 }
 
 /** @param {Player} player */
-const getsHungry = (player) => !isCreative(player) && world.getDifficulty() !== Difficulty.Peaceful;
+export const getsHungry = (player) => !isCreative(player) && world.getDifficulty() !== Difficulty.Peaceful;
 /** What somebody has eaten, without what coffee lends them. @param {Player} player */
-const foodOf = (player) => (player.getComponent("minecraft:player.hunger")?.currentValue ?? 0) - lentTo(player);
+export const foodOf = (player) => (player.getComponent("minecraft:player.hunger")?.currentValue ?? 0) - lentTo(player);
 /** @param {Player} player */
 const canGuard = (player) => hasTwo(player) && isAlive(player) && player.getGameMode() !== GameMode.Spectator && !player.isSleeping;
 
-/** How many more ticks somebody has to rest. @param {Player} player */
-function restOf(player) {
-    const rest = resting.get(player.id), left = player.getDynamicProperty(LEFT);
-    return rest ? rest.until - system.currentTick : typeof left === "number" ? left : 0;
+/** Says how long it still takes, if somebody has to rest. @param {Player} player @param {Rest} rest */
+export function hasToRest(player, rest) {
+    const seconds = Math.ceil(rest.of(player) / 20);
+    if (seconds > 0) say(player, seconds === 1 ? "rests_one" : "rests", [`${seconds}`]);
+    return seconds > 0;
+}
+
+/** Says so, if somebody has no food left to pay with. @param {Player} player */
+export function isTooHungry(player) {
+    const isHungry = getsHungry(player) && foodOf(player) <= 0;
+    if (isHungry) say(player, "hungry");
+    return isHungry;
 }
 
 /** Called when somebody uses a katana with another one in the other hand. @param {Player} player */
 export function cross(player) {
-    if (isGuarding(player) || !canGuard(player) || isStunned(player)) return;
-    const seconds = Math.ceil(restOf(player) / 20);
-    if (seconds > 0) return say(player, seconds === 1 ? "rests_one" : "rests", [`${seconds}`]);
-    if (getsHungry(player) && foodOf(player) <= 0) return say(player, "hungry");
+    if (isGuarding(player) || !canGuard(player) || isStunned(player) || hasToRest(player, resting) || isTooHungry(player)) return;
     guards.set(player.id, {
         player, dimension: player.dimension.id, slot: player.selectedSlotIndex, start: system.currentTick,
         food: 0, stopped: -LATE - 1, burns: player.hasComponent("minecraft:onfire"), fires: [], isBroken: false, hits: new Map(), poisons: [], push: undefined,
     });
     setGuarding(player.id, true);
-    player.setDynamicProperty(LEFT, REST);
+    resting.announce(player, REST);
     onlyWalk(player, true);
     show(player);
 }
@@ -111,7 +110,7 @@ export function cross(player) {
 export function lookAt(player) {
     const guard = guards.get(player.id), words = said.get(player.id);
     said.delete(player.id);
-    return { guards: guard !== undefined, food: guard?.food, rests: restOf(player), says: words };
+    return { guards: guard !== undefined, food: guard?.food, rests: resting.of(player), says: words };
 }
 
 /** @param {Guard} guard @param {boolean} [isLetDown] whether the time is over and nothing else ended it */
@@ -122,17 +121,7 @@ function end({ player }, isLetDown = false) {
     onlyWalk(player, false);
     endShow(player, isLetDown);
     if (isLetDown) shove(player);
-    rest(player, REST);
-}
-
-/** As if somebody had just joined, for tests. @param {Player} player */
-export const forget = (player) => void resting.delete(player.id);
-
-/** @param {Player} player @param {number} ticks */
-export function rest(player, ticks) {
-    resting.set(player.id, { player, until: system.currentTick + ticks });
-    player.setDynamicProperty(LEFT, ticks);
-    player.startItemCooldown(COOLDOWN, ticks);
+    resting.begin(player, REST);
 }
 
 every(1, () => {
@@ -154,35 +143,11 @@ every(1, () => {
             guard.fires = [];
         }
     }
-    for (const [id, { player, until }] of resting) {
-        if (!player.isValid) resting.delete(id);
-        else if (until <= now) {
-            resting.delete(id);
-            player.setDynamicProperty(LEFT, undefined);
-            if (isAlive(player)) player.playSound("quality_of_life.katanas.ready");
-        } else if ((until - now) % 20 === 0) {
-            player.setDynamicProperty(LEFT, until - now);
-            // While somebody goes to another dimension, what is shown stands still
-            if (Math.abs(player.getItemCooldown(COOLDOWN) - (until - now)) > SHOWN_LATE) player.startItemCooldown(COOLDOWN, until - now);
-        }
-    }
 });
 
-// Whoever comes back goes on resting, and their game has forgotten it
-/** @param {Player} player */
-const goOn = (player) => {
-    const left = guards.has(player.id) ? 0 : restOf(player);
-    if (left > 0) rest(player, left);
-};
-everyPlayer(20, (player) => {
-    if (!resting.has(player.id)) goOn(player);
-});
-world.afterEvents.playerSpawn.subscribe(({ player }) => goOn(player));
-world.afterEvents.playerDimensionChange.subscribe(({ player }) => goOn(player));
 world.afterEvents.playerLeave.subscribe(({ playerId }) => {
     guards.delete(playerId);
     setGuarding(playerId, false);
-    resting.delete(playerId);
 });
 // With some game rules one dies and is back before that is noticed
 world.afterEvents.entityDie.subscribe(({ deadEntity }) => {

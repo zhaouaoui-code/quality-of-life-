@@ -9,7 +9,10 @@ import { isGuarding } from "./guarding.js";
 /** @typedef {import("@minecraft/server").Player} Player */
 /** @typedef {{player: Player, slot: number, dimension: string, next: number, tick: number}} Pattern next: what the next click is, 0 for a swing, 1 for two cuts, 2 for three. tick: when the last click came that counted. */
 
-export const KATANA = "quality_of_life:katana";
+/** The Slash Katana and the Dash Katana. */
+export const KATANA = "quality_of_life:katana", DASH_KATANA = "quality_of_life:dash_katana";
+/** @param {import("@minecraft/server").ItemStack | undefined} stack */
+export const isKatana = (stack) => stack?.typeId === KATANA || stack?.typeId === DASH_KATANA;
 /** A swing, two cuts, three cuts. */
 const STEPS = 3;
 /** The next click goes on with the pattern if it comes so many ticks after the last one, or earlier. */
@@ -20,10 +23,10 @@ const CHARGE = 9;
 /** @type {Map<string, Pattern>} */
 const patterns = new Map();
 
-/** Whether a player has a katana in each hand and isn't just blocking with them. @param {Player} player */
+/** Whether a player has a katana in each hand and hasn't crossed them just now. @param {Player} player */
 export const holdsTwo = (player) => !isGuarding(player) && hasTwo(player);
-/** @param {Player} player */
-export const hasTwo = (player) => worn(player)?.typeId === KATANA && worn(player, EquipmentSlot.Offhand)?.typeId === KATANA;
+/** Any two do, also one of each. @param {Player} player */
+export const hasTwo = (player) => isKatana(worn(player)) && isKatana(worn(player, EquipmentSlot.Offhand));
 
 /** @param {Pattern} pattern @param {number} now */
 const goesOn = ({ player, slot, dimension, tick }, now) => now - tick <= PATIENCE && player.isValid && isAlive(player) && player.dimension.id === dimension && player.selectedSlotIndex === slot && holdsTwo(player);

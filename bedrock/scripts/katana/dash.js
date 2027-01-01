@@ -1,0 +1,270 @@
+// A Dash Katana that is crossed with another katana: the player shoots forward behind the blades, through everybody in the way, and nothing hurts them meanwhile. Then they have to rest.
+import { EntityDamageCause as Cause, EquipmentSlot, GameMode, system, world } from "@minecraft/server";
+import { hurry } from "../armor/speed.js";
+import { wearOut, worn } from "../lib/items.js";
+import { blockAt } from "../lib/places.js";
+import { isHarming } from "../lib/harm.js";
+import { TESTING } from "../lib/testing.js";
+import { every } from "../lib/ticks.js";
+import { add, dot, minus, times } from "../lib/vectors.js";
+import { isAlive } from "../lib/who.js";
+import { isStunned } from "../lightning/stun.js";
+import { isRoots } from "../mushrooms/ground.js";
+import { bleed } from "./bleeding.js";
+import { showCross, showEnd, showHit, showOpening, showRush, showWay } from "./dash_looks.js";
+import { lookAhead, pastSolid, reachOf } from "./dash_way.js";
+import { foodOf, getsHungry, hasToRest, isTooHungry } from "./guard.js";
+import { isGuarding, setGuarding } from "./guarding.js";
+import { hasTwo, isKatana } from "./pattern.js";
+import { isOpen } from "./reach.js";
+import { Rest } from "./rest.js";
+import { HEAVY, isMeant } from "./shove.js";
+import { strike } from "./strike.js";
+import { putOut, shelter, unshelter, wasHit } from "./unhurt.js";
+
+/** @typedef {import("@minecraft/server").Entity} Entity */
+/** @typedef {import("@minecraft/server").Player} Player */
+/** @typedef {import("@minecraft/server").Vector3} Vector3 */
+/**
+ * @typedef {object} Dash
+ * @property {Player} player
+ * @property {string} dimension
+ * @property {number} start
+ * @property {Vector3} way
+ * @property {number} part how much of the usual way it goes
+ * @property {Vector3} from where it began
+ * @property {Vector3} last where the player was a tick ago
+ * @property {number} pushed how far the last push should have brought them since then
+ * @property {boolean} follows whether the player goes along the ground, and not through the air
+ * @property {number | undefined} end when it was over
+ * @property {Set<string>} met everybody who got a cut
+ */
+
+/** How long the blades take to cross, and how long nothing hurts the player after the way, in ticks. */
+const CROSSING = 2, AFTER = 2;
+/** How far the player gets in each tick, in blocks. That makes 7. And how much of that is left in water. */
+const STEPS = [1.5, 1.4, 1.25, 1.1, 0.95, 0.8], IN_WATER = 0.5;
+/** Whoever runs or walks meanwhile gets faster or slower by that. So each push makes up for the last ones, but not by more than this part of it. */
+const LEAST = 0.8, MOST = 1.1;
+/** Whoever gets no further than this part of a push, and has no more room than this, has come to a wall. */
+const STUCK = 0.3, NO_ROOM = 0.1;
+/** As fast somebody flies on who is in the air then, in blocks per tick, like after a jump while running. */
+const FLIES_ON = 0.28;
+/** With a slow connection the player can be behind by so many ticks, and is still on the way if they are faster than this, in blocks per tick. */
+const LATE = 10, FAST = 0.5;
+/** So long after the end they can dash again. */
+const REST = 200;
+const DAMAGE = 6, MOST_HIT = 5;
+/** What it costs: food, how much it wears out each of the katanas, and how much more for each enemy. */
+const FOOD = 1, WEAR = 2, WEAR_EACH = 1;
+/** How far to the sides of the body the blades get, and how high above the feet they are. */
+const ASIDE = 0.5, CHEST = 0.9;
+/** How much further away than any place on them the feet of somebody big can be. */
+const BIG = 7;
+/** What lies around in great numbers. */
+const LITTER = ["minecraft:item", "minecraft:xp_orb"];
+const HANDS = [EquipmentSlot.Mainhand, EquipmentSlot.Offhand];
+
+/** @type {Map<string, Dash>} */
+const dashes = new Map();
+/** Who hasn't touched the ground since their last dash. @type {Map<string, Player>} */
+const flying = new Map();
+const resting = new Rest({ property: "quality_of_life:dash_rest", cooldown: "quality_of_life_dash_katana", isBusy: (player) => dashes.has(player.id), pitch: 1.2 });
+
+/** @param {Player} player */
+const touchesGround = (player) => player.isOnGround || player.isInWater || player.isClimbing || player.isFlying || player.hasComponent("minecraft:riding");
+
+/** @param {Player} player */
+function isHeld(player) {
+    const { dimension, location } = player, body = [location, { ...location, y: location.y + 1 }].map((place) => blockAt(dimension, place)?.typeId ?? "");
+    return isStunned(player) || body.some((type) => type === "minecraft:web" || isRoots(type));
+}
+
+/** @param {Player} player */
+function isUnderWater(player) {
+    const block = blockAt(player.dimension, player.getHeadLocation());
+    return block !== undefined && (block.isWaterlogged || block.typeId.endsWith("water"));
+}
+
+/** @param {Player} player */
+const canDash = (player) => hasTwo(player) && isAlive(player) && player.getGameMode() !== GameMode.Spectator && !flying.has(player.id) && !isHeld(player)
+    && !player.isSleeping && !player.isGliding && !player.isFlying && !player.isSwimming && !player.hasComponent("minecraft:riding") && !isUnderWater(player);
+
+/** Called when somebody uses a Dash Katana with another katana in the other hand. @param {Player} player */
+export function dash(player) {
+    if (isGuarding(player) || !canDash(player) || hasToRest(player, resting) || isTooHungry(player)) return;
+    dashes.set(player.id, {
+        player, dimension: player.dimension.id, start: system.currentTick, way: { x: 0, y: 0, z: 1 }, part: 1, from: player.location, last: player.location, pushed: 0, follows: false, end: undefined, met: new Set(),
+    });
+    setGuarding(player.id, true);
+    shelter(player);
+    resting.announce(player, REST);
+    const hunger = player.getComponent("minecraft:player.hunger");
+    if (hunger && getsHungry(player)) hunger.setCurrentValue(hunger.currentValue - Math.min(FOOD, foodOf(player)));
+    wear(player, WEAR);
+    showCross(player);
+}
+
+/** Both wear out, also if the first one breaks. @param {Player} player @param {number} amount */
+function wear(player, amount) {
+    for (const slot of HANDS) if (isKatana(worn(player, slot))) wearOut(player, amount, slot);
+}
+
+every(1, () => {
+    for (const dash of dashes.values()) {
+        const { dimension, player, start } = dash, age = system.currentTick - start - CROSSING;
+        if (!player.isValid || !isAlive(player) || player.dimension.id !== dimension || player.hasComponent("minecraft:riding")) {
+            finish(dash);
+            continue;
+        }
+        putOut(player);
+        if (age === 0) begin(dash);
+        if (age >= 0) go(dash, age);
+    }
+    for (const [id, player] of flying) if (!player.isValid || touchesGround(player)) flying.delete(id);
+});
+
+/** The blades are crossed, and the player shoots forward. @param {Dash} dash */
+function begin(dash) {
+    const { player } = dash, turn = player.getRotation().y * Math.PI / 180;
+    dash.way = { x: -Math.sin(turn), y: 0, z: Math.cos(turn) };
+    dash.from = dash.last = player.location;
+    dash.part = player.isInWater ? IN_WATER : 1;
+    hurry(player, true);
+    showRush(player);
+}
+
+/** How far the player gets from a tick on. @param {number} tick */
+const wayFrom = (tick) => STEPS.slice(tick).reduce((sum, step) => sum + step, 0);
+
+/** @param {Dash} dash @param {number} tick since the player began to shoot forward */
+function go(dash, tick) {
+    const { end, from, last, part, player, pushed, way } = dash, at = player.location, moved = dot(minus(at, last), way), now = system.currentTick;
+    dash.last = at;
+    if (end !== undefined) {
+        cutAll(dash, last, moved);
+        // What tried to hurt them may have pushed them
+        if (wasHit(player)) send(() => move(player, flyOn(player, way)));
+        if (now - end >= AFTER && (moved < FAST || now - end >= LATE)) finish(dash);
+        return;
+    }
+    dash.follows ||= player.isOnGround;
+    const left = wayFrom(0) * part - dot(minus(at, from), way), push = (STEPS[tick] ?? 0) * part * Math.min(Math.max(left / part / (wayFrom(tick) || 1), LEAST), MOST);
+    const ahead = push ? lookAhead(player, way, push, dash.follows) : undefined, isOver = !ahead || tick > 0 && moved < STUCK * pushed && ahead.room < NO_ROOM;
+    dash.pushed = push;
+    cutAll(dash, last, moved + (isOver ? 0 : Math.min(push, Math.max(ahead.room, 0))));
+    if (isOver) return arrive(dash);
+    const past = pastSolid(player, way, push, left);
+    showWay(player, way);
+    send(() => {
+        if (past) player.tryTeleport(past, { checkForBlocks: true });
+        move(player, { ...times(way, push), y: ahead.up });
+    });
+}
+
+/** How somebody moves on after it: in the air like after a jump, and on the ground they stand. @param {Player} player @param {Vector3} way */
+const flyOn = (player, way) => touchesGround(player) ? { x: 0, y: 0, z: 0 } : { ...times(way, FLIES_ON), y: Math.min(player.getVelocity().y, 0) };
+
+/** @param {Player} player @param {Vector3} speed in blocks per tick */
+function move(player, speed) {
+    player.clearVelocity();
+    player.applyImpulse(speed);
+}
+
+/** The way is over, and the blades are torn apart. @param {Dash} dash */
+function arrive(dash) {
+    const { player, way } = dash;
+    dash.end = system.currentTick;
+    send(() => move(player, flyOn(player, way)));
+    letGo(player);
+    showOpening(player);
+}
+
+/** They can use their hands again. @param {Player} player */
+function letGo(player) {
+    setGuarding(player.id, false);
+    hurry(player, false);
+    resting.begin(player, REST);
+}
+
+/** @param {Dash} dash */
+function finish({ end, player }) {
+    dashes.delete(player.id);
+    unshelter(player.id);
+    if (!player.isValid) return;
+    if (end === undefined) {
+        letGo(player);
+        showEnd(player);
+    }
+    if (!touchesGround(player)) flying.set(player.id, player);
+}
+
+world.afterEvents.playerLeave.subscribe(({ playerId }) => {
+    dashes.delete(playerId);
+    flying.delete(playerId);
+    unshelter(playerId);
+    setGuarding(playerId, false);
+});
+// With some game rules one dies and is back before that is noticed
+world.afterEvents.entityDie.subscribe(({ deadEntity }) => {
+    const dash = dashes.get(deadEntity.id);
+    if (dash) finish(dash);
+}, { entityTypes: ["minecraft:player"] });
+// They have no hand free for a blow
+world.beforeEvents.entityHurt.subscribe((event) => {
+    const { cause, damagingEntity: by, damagingProjectile: shot } = event.damageSource, dash = by && dashes.get(by.id);
+    if (dash && dash.end === undefined && !shot && !isHarming() && (cause === Cause.entityAttack || cause === Cause.maceSmash)) event.cancel = true;
+});
+
+// Whom it cuts
+
+/** Cuts everybody whom the player touches on a piece of the way, one after the other. @param {Dash} dash @param {Vector3} from @param {number} length */
+function cutAll(dash, from, length) {
+    const { met, player, way } = dash;
+    if (met.size >= MOST_HIT) return;
+    const { dimension } = player, { center, extent } = player.getAABB(), side = { x: -way.z, y: 0, z: way.x }, front = reachOf(extent, way), wide = reachOf(extent, side) + ASIDE, feet = Math.min(from.y, player.location.y);
+    /** @type {{other: Entity, far: number}[]} */
+    const found = [];
+    for (const other of dimension.getEntities({ location: add(from, times(way, length / 2)), maxDistance: Math.abs(length) / 2 + front + BIG, excludeTypes: LITTER })) {
+        if (met.has(other.id) || other.id === player.id) continue;
+        const its = other.getAABB(), to = minus(its.center, from), far = dot(to, way), deep = reachOf(its.extent, way);
+        if (far + deep < -front || far - deep > length + front || Math.abs(dot(to, side)) > wide + reachOf(its.extent, side)) continue;
+        if (its.center.y + its.extent.y < feet || its.center.y - its.extent.y > center.y + extent.y || !isMeant(player, other)) continue;
+        const beside = add(from, times(way, Math.min(Math.max(far, 0), Math.max(length, 0))));
+        if (isOpen({ ...beside, y: beside.y + CHEST }, other, BIG)) found.push({ other, far: far - deep });
+    }
+    let hits = 0;
+    for (const { other } of found.sort((a, b) => a.far - b.far).slice(0, MOST_HIT - met.size)) {
+        met.add(other.id);
+        if (cut(player, other, way)) hits++;
+    }
+    if (hits) wear(player, hits * WEAR_EACH);
+}
+
+/** @param {Player} player @param {Entity} other @param {Vector3} way @returns {boolean} whether it hurt them */
+function cut(player, other, way) {
+    const speed = other.getVelocity();
+    showHit(player, other, way);
+    if (!strike(player, other, DAMAGE)) return false;
+    if (!isAlive(other)) return true;
+    // They hardly notice who rushed past
+    if (!HEAVY.has(other.typeId)) try {
+        other.clearVelocity();
+        other.applyImpulse(speed);
+    } catch { /* nothing moves it */ }
+    bleed(player, other);
+    return true;
+}
+
+/** How much later a push gets to the player, in ticks. Tests act like a slow connection with it. */
+let lag = 0;
+/** @param {() => void} action */
+const send = (action) => lag ? void system.runTimeout(action, lag) : action();
+
+if (TESTING) system.afterEvents.scriptEventReceive.subscribe(({ id, message, sourceEntity }) => {
+    const player = /** @type {Player | undefined} */ (sourceEntity);
+    if (id === "quality_of_life:dash_lag") lag = Number(message);
+    if (id === "quality_of_life:dash_rest" && player) resting.begin(player, Number(message));
+    if (id === "quality_of_life:dash_forget" && player) resting.forget(player);
+    if (id === "quality_of_life:dash_look" && player) system.sendScriptEvent("quality_of_life_test:dash", JSON.stringify({ player: player.id, dashes: dashes.has(player.id), rests: resting.of(player) }));
+});

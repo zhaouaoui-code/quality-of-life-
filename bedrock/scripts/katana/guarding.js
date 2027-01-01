@@ -1,4 +1,4 @@
-// Who has two katanas crossed to block right now. Nobody hits with them meanwhile. guard.js does the rest.
+// Who has two katanas crossed right now, to block or to dash. Nobody hits with them meanwhile. guard.js and dash.js do the rest.
 
 /** @typedef {import("@minecraft/server").Player} Player */
 

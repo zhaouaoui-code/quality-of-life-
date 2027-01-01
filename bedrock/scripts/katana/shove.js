@@ -20,8 +20,8 @@ export const HEAVY = new Set(["minecraft:ender_dragon", "minecraft:wither"]);
 const LITTER = ["minecraft:item", "minecraft:xp_orb"];
 
 /** Monsters, whoever is after the player, and other players. @param {Player} player @param {Entity} other */
-function isMeant(player, other) {
-    if (other.id === player.id || HEAVY.has(other.typeId) || !canBeHurt(other)) return false;
+export function isMeant(player, other) {
+    if (other.id === player.id || !canBeHurt(other)) return false;
     if (attacks(player, other)) return !isFriend(player, other) && !other.getComponent("minecraft:leashable")?.isLeashed;
     return (isEnemy(other) || isPlayer(other)) && !isSpared(player, other);
 }
@@ -30,7 +30,7 @@ function isMeant(player, other) {
 export function shove(player) {
     const { dimension, location } = player, eyes = player.getHeadLocation(), waist = { ...location, y: location.y + WAIST };
     const met = dimension.getEntities({ location: waist, maxDistance: REACH + BIG, excludeTypes: LITTER })
-        .filter((other) => isMeant(player, other) && distanceToBox(other, waist) <= REACH && isAhead(player, eyes, other) && isOpen(eyes, other, REACH + EYES));
+        .filter((other) => !HEAVY.has(other.typeId) && isMeant(player, other) && distanceToBox(other, waist) <= REACH && isAhead(player, eyes, other) && isOpen(eyes, other, REACH + EYES));
     // Whoever rides flies back together with what carries them
     const moved = met.map((other) => other.getComponent("minecraft:riding")?.entityRidingOn ?? other);
     for (const other of new Map(moved.map((entity) => [entity.id, entity])).values()) push(player, other);

@@ -30,7 +30,9 @@ DRAWN, THINNEST = ((0, 0.6, 1.6), (0, 1, 2), (0.05, 1, 1.7), (0.35, 1, 1.3), (0.
 
 
 def build(pack):
-    held(pack)
+    pack.geometry("entity/katana", "quality_of_life.katana", [
+        {"name": "katana", "pivot": [float(v) for v in HOOK], "binding": "q.item_slot_to_bone_name(c.item_slot)", "cubes": cubes_of_icon("katana")},
+    ], (16, 16), visible=(3, 3, (0, 1, 0)))
     pack.resource("animations/katana.animation.json", {"format_version": "1.10.0", "animations": {
         **{f"animation.quality_of_life.katana.{way}_{hand}": {"loop": True, "bones": {"katana": moves(display[way], way == "first_person", hand == "left")}}
            for hand, display in (("right", DISPLAY), ("left", LEFT_DISPLAY)) for way in display},
@@ -40,16 +42,13 @@ def build(pack):
     cut(pack)
 
 
-def held(pack):
-    """The game doesn't draw a sword in the other hand like the one in the first, so this is for both."""
-    pack.geometry("entity/katana", "quality_of_life.katana", [
-        {"name": "katana", "pivot": [float(v) for v in HOOK], "binding": "q.item_slot_to_bone_name(c.item_slot)", "cubes": cubes_of_icon("katana")},
-    ], (16, 16), visible=(3, 3, (0, 1, 0)))
+def held(pack, item):
+    """The game doesn't draw a sword in the other hand like the one in the first, so this is for both. All katanas have the same shape."""
     shown = {f"{way}_{hand}": f"{'' if way == 'first_person' else '!'}c.is_first_person && c.item_slot {'==' if hand == 'left' else '!='} 'off_hand'" for way in DISPLAY for hand in ("right", "left")}
-    pack.resource("attachables/katana.json", {"format_version": "1.10.0", "minecraft:attachable": {"description": {
-        "identifier": full("katana"),
+    pack.resource(f"attachables/{item}.json", {"format_version": "1.10.0", "minecraft:attachable": {"description": {
+        "identifier": full(item),
         "materials": {"default": "entity_alphatest", "enchanted": "entity_alphatest_glint"},
-        "textures": {"default": pack.texture("item/katana"), "enchanted": "textures/misc/enchanted_item_glint"},
+        "textures": {"default": pack.texture(f"item/{item}"), "enchanted": "textures/misc/enchanted_item_glint"},
         "geometry": {"default": "geometry.quality_of_life.katana"},
         "animations": {name: f"animation.quality_of_life.katana.{name}" for name in shown},
         "scripts": {"animate": [{name: when} for name, when in shown.items()]},
@@ -100,7 +99,7 @@ def swing(pack):
         # The game turns the picture so that up is where it rises. If that is behind the fighter, it has to be the other way round
         sheet.paste(frame, (0, i * tall))
         sheet.paste(frame.rotate(180), (wide, i * tall))
-    shown(pack, "katana_swing", sheet, len(SWEEPS), {
+    shown(pack, "katana_swing", pack.image("particle/katana_swing", sheet), sheet, len(SWEEPS), {
         "size": [REACHES, 1.5], "facing_camera_mode": "direction_z", "direction": {"mode": "custom", "custom_direction": [f"variable.face.{way}" for way in "xyz"]}}, "variable.downwards", wide, tall)
 
 
@@ -121,7 +120,11 @@ def cut(pack):
                     # Pointed at both ends, and thickest a little after the middle
                     if start <= part <= end and aside < (wide := max(thick * min((part - start) / 0.6, (end - part) / 0.35, 1), THINNEST)):
                         sheet.putpixel((way * LINE + x, i * LINE + y), shade(aside / max(wide, 1) * 0.6 + (1 - part) * 0.25))
-    shown(pack, "katana_cut", sheet, len(DRAWN), {"size": ["variable.size", "variable.size"], "facing_camera_mode": "rotate_xyz"}, "variable.lean", LINE, LINE, "variable.light")
+    picture = pack.image("particle/katana_cut", sheet)
+    # Whoever dashes with two katanas rushes past them. So they come along a little, or that player wouldn't see them
+    along = {"emitter_shape_point": {"direction": [f"variable.way.{way}" for way in "xyz"]}, "particle_initial_speed": "variable.speed"}
+    for name, moves in (("katana_cut", {}), ("katana_dash_cut", along)):
+        shown(pack, name, picture, sheet, len(DRAWN), {"size": ["variable.size", "variable.size"], "facing_camera_mode": "rotate_xyz"}, "variable.lean", LINE, LINE, "variable.light", moves)
 
 
 def shade(part):
@@ -129,8 +132,8 @@ def shade(part):
     return ((255, 255, 255, 245), (236, 242, 250, 225), (206, 217, 234, 190), (176, 190, 212, 140))[min(int(part * 4), 3)]
 
 
-def shown(pack, name, sheet, frames, billboard, column, wide, tall, light="1"):
-    particle(pack, name, pack.image(f"particle/{name}", sheet), {
+def shown(pack, name, picture, sheet, frames, billboard, column, wide, tall, light="1", moves=None):
+    particle(pack, name, picture, {
         "emitter_rate_instant": {"num_particles": 1}, "emitter_lifetime_once": {"active_time": 0.05},
         "emitter_shape_point": {},
         "particle_lifetime_expression": {"max_lifetime": frames / 20},
@@ -139,4 +142,5 @@ def shown(pack, name, sheet, frames, billboard, column, wide, tall, light="1"):
         "particle_appearance_billboard": {**billboard, "uv": {
             "texture_width": sheet.width, "texture_height": sheet.height, "uv": [f"{column} * {wide}", f"math.min(math.floor(variable.particle_age * 20), {frames - 1}) * {tall}"], "uv_size": [wide, tall]}},
         "particle_appearance_tinting": {"color": [1, 1, 1, light]},
+        **(moves or {}),
     })
