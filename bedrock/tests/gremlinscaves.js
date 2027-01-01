@@ -1,7 +1,7 @@
 // Gremlins in real ferrite caves, which the game and the scripts of the add-on made in a normal world.
 // world: normal
 import { BlockVolume, GameMode, ItemStack, system, world } from "@minecraft/server";
-import { around, HALF, landAt } from "./ferritecaves.js";
+import { around, findSeed, HALF } from "./ferritecaves.js";
 import { ask as askFerrite, Blocks, inBox, overworld, slowly, visit } from "./ferriteland.js";
 import { ask } from "./gremlintools.js";
 import { restartTest, test } from "./harness.js";
@@ -18,7 +18,7 @@ const GLOW = `${Q}gremlin_glow`;
 /** Where nothing solid is, as the land is written down in ferriteland.js. */
 const FREE = new Set([..."avfeurhiwl"].map((letter) => letter.charCodeAt(0)));
 
-/** All caves that grew, each with the land as it was before. Only that says what was dug out, whatever the add-on thinks. @type {any[]} */
+/** All caves that grew, each with the places that were dug out for it: rock before, and open right after. That is so whatever the add-on thinks. @type {any[]} */
 const caves = [];
 /** @type {{x: number, z: number, biome: string}[]} */
 const places = [];
@@ -40,13 +40,12 @@ const berriesAround = ({ room: { x, y, z } }) => [-64, -32, 0, 32].flatMap((a) =
 const sum = (counts) => Object.values(counts).reduce((a, b) => a + b, 0);
 const away = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
-/** Whether there was rock before the caves grew. What is open now was dug out then. */
-const wasRock = ({ x, y, z }) => caves.some(({ before: land }) => {
-    const { from } = land, place = [x - from.x, y - from.y, z - from.z];
-    return land.has(...place) && !FREE.has(land.letters[land.at(...place)]);
+const wasDug = ({ x, y, z }) => caves.some(({ land, dug }) => {
+    const place = [x - land.from.x, y - land.from.y, z - land.from.z];
+    return land.has(...place) && dug.has(land.at(...place));
 });
 /** Where somebody stands on the floor of the biggest room. */
-const footing = (dimension, { room }) => [...box(room, 6).getBlockLocationIterator()].filter((spot) => wasRock(spot) && dimension.getBlock(spot).isAir && dimension.getBlock({ ...spot, y: spot.y + 1 }).isAir && dimension.getBlock({ ...spot, y: spot.y - 1 }).isSolid)
+const footing = (dimension, { room }) => [...box(room, 6).getBlockLocationIterator()].filter((spot) => wasDug(spot) && dimension.getBlock(spot).isAir && dimension.getBlock({ ...spot, y: spot.y + 1 }).isAir && dimension.getBlock({ ...spot, y: spot.y - 1 }).isSolid)
     .sort((a, b) => away(a, room) - away(b, room))[0];
 
 /** The next place for a cave below such land. */
@@ -60,13 +59,43 @@ async function nextPlace(t, biome = "minecraft:cherry_grove") {
     return i < 0 ? undefined : places.splice(i, 1)[0];
 }
 
+/** The land around a place as it is now. */
+const landAround = ({ x, z }, seed) => {
+    const low = Math.max(-60, seed.y - 52);
+    return slowly(new Blocks({ x: x - 80, y: low, z: z - 80 }, { x: 160, y: seed.y + 30 - low, z: 160 }).read(overworld()));
+};
+
+/**
+ * Lets a cave grow. Its land stays loaded all that time: the game forgets new land where nothing has changed, and makes it a little different the next time.
+ * @param {any} t @param {any} place @param {(land: Blocks) => () => void} [change] what to do with the land before that, and how to end it
+ */
+const growAt = (t, place, change) => visit(t, place, 96, async () => {
+    const seed = findSeed(place);
+    if (!seed) return undefined;
+    // The game goes on with new land for a while
+    await t.wait(100);
+    const before = await landAround(place, seed), end = change?.(before);
+    let cave;
+    try {
+        ({ cave } = await askFerrite(t, "visit", { place }));
+    } finally {
+        end?.();
+    }
+    if (!cave?.room) return undefined;
+    const land = await landAround(place, seed), dug = new Set();
+    before.letters.forEach((letter, i) => {
+        if (!FREE.has(letter) && FREE.has(land.letters[i])) dug.add(i);
+    });
+    return { ...cave, biome: place.biome, place, land, dug };
+});
+
 /** Lets the next caves below such land grow. */
 async function grow(t, count, biome) {
     while (caves.filter((one) => one.biome === (biome ?? "minecraft:cherry_grove")).length < count) {
         const place = await nextPlace(t, biome);
         if (!place) return;
-        const before = await landAt(t, place), { cave } = before ? await askFerrite(t, "visit", { place }) : {};
-        if (cave?.room) caves.push({ ...cave, biome: place.biome, place, before });
+        const cave = await growAt(t, place);
+        if (cave) caves.push(cave);
     }
 }
 
@@ -103,7 +132,7 @@ test("one of ten in ferrite caves is of purest iron, and nobody else's share cha
             calls += 8;
             const spots = made.map((one) => floored(one.at)), are = await isIn(t, spots);
             made.forEach(({ type }, i) => {
-                const spot = spots[i], kind = kindOf(type), ground = dimension.getBlock({ ...spot, y: spot.y - 1 }).typeId, isDug = wasRock(spot), isOwn = dimension.containsBlock(box(spot, 3), { includeTypes: OWN }, true);
+                const spot = spots[i], kind = kindOf(type), ground = dimension.getBlock({ ...spot, y: spot.y - 1 }).typeId, isDug = wasDug(spot), isOwn = dimension.containsBlock(box(spot, 3), { includeTypes: OWN }, true);
                 add((isPale ? isDug ? pale : paleOutside : isDug ? inside : outside)[Math.floor(spot.y / 16)] ??= {}, kind);
                 add(counts, isDug ? "in" : "out");
                 if (isDug) add(grounds, ground);
@@ -122,7 +151,7 @@ test("one of ten in ferrite caves is of purest iron, and nobody else's share cha
         for (let n = 0; n < 4 || !jocks.inside && n < 12; n++) {
             const { made: big } = await ask(t, "jock", { at: cave.room, times: 2 });
             if (big.some(({ type }) => type !== `${Q}ore_jock`) || big.length > 1) wrong.push("other jocks");
-            for (const one of big) add(jocks, wasRock(floored(one.at)) ? "inside" : "outside");
+            for (const one of big) add(jocks, wasDug(floored(one.at)) ? "inside" : "outside");
             removeAll(cave.room);
         }
         for (const { type } of (await ask(t, "crowd", { at: cave.at, times: 10 })).made) add(tops, kindOf(type));
@@ -134,7 +163,7 @@ test("one of ten in ferrite caves is of purest iron, and nobody else's share cha
     const all = each.reduce((n, one) => n + one.in, 0), purest = each.reduce((n, one) => n + one.purest, 0), below = each.filter((one) => one.below === "pale_garden");
     t.log("of", all, "in ferrite caves", purest, "are of purest iron:", purest / all, "other caves", each.reduce((n, one) => n + one.out, 0), "floors that the add-on doesn't know", missed, "ground", grounds);
     t.equal(`${wrong.length} ${wrong.slice(0, 10).join("; ")}`, "0 ", "what is wrong");
-    t.ok(all >= 800 && each.every((one) => one.in > 0), "too few to say something");
+    t.ok(all >= 800 && each.filter((one) => one.in >= 10).length >= 7, "too few to say something");
     t.ok(missed < 0.03 * all, `${missed} floors of ferrite caves count as normal ones`);
     t.near(purest / all, 0.1, 4 * Math.sqrt(0.09 / all), "the share of purest iron");
     t.ok(sum(beside) > 0, "nobody came on the ferrite of a normal cave");
@@ -147,15 +176,12 @@ test("one of ten in ferrite caves is of purest iron, and nobody else's share cha
     await compare(t, "in ferrite caves below pale gardens", pale, []);
 }, { ticks: 20 * 60 * 25, alone: true });
 
-/** The land of a cave as it is now, in the same way as it was written down before. */
-const landNow = ({ before: { from, wide, high, deep } }) => slowly(new Blocks(from, { x: wide, y: high, z: deep }).read(overworld()));
-
-/** The nearest place on the floor of a cave where a room of 5 x 5 fits into the rock behind its wall, which is so thick. @param {any} cave @param {Blocks} land @param {number} thick */
-function besideHall({ room }, land, thick) {
+/** The nearest place on the floor of a cave where a room of 5 x 5 fits into the rock behind its wall, which is so thick. @param {any} cave @param {number} thick */
+function besideHall({ room, land }, thick) {
     const { from } = land, isSolid = (x, y, z) => land.has(x, y, z) && !FREE.has(land.letters[land.at(x, y, z)]);
     for (const spot of [...box(room, 30, 12).getBlockLocationIterator()].sort((a, b) => away(a, room) - away(b, room))) {
         const [x, y, z] = [spot.x - from.x, spot.y - from.y, spot.z - from.z];
-        if (!wasRock(spot) || isSolid(x, y, z) || isSolid(x, y + 1, z) || !isSolid(x, y - 1, z)) continue;
+        if (!wasDug(spot) || isSolid(x, y, z) || isSolid(x, y + 1, z) || !isSolid(x, y - 1, z)) continue;
         for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
             /** The wall, and the room with a wall of its own around it. */
             const all = [];
@@ -171,7 +197,7 @@ test("rooms that somebody built around a ferrite cave are no ferrite caves", asy
     const found = { rooms: 0, cellars: 0, came: 0 };
     for (const cave of caves.slice(0, 4)) await visit(t, cave.place, 96, async (dimension) => {
         const { room } = cave, kinds = async (spot, times = 3000) => (await ask(t, "kinds", { at: spot, times })).counts;
-        const floor = footing(dimension, cave), land = await landNow(cave);
+        const floor = footing(dimension, cave);
         t.near((await kinds(floor))[PUREST] / 3000, 0.1, 0.025, "the share in the cave itself");
         // Who digs deeper or builds a floor of his own stands on something else
         t.equal((await isIn(t, [floor, { ...floor, y: floor.y - 1 }, { ...floor, y: floor.y + 1 }, { ...floor, y: floor.y + 2 }])).join(), "true,false,false,false", "what counts on the floor, below and above it");
@@ -183,7 +209,7 @@ test("rooms that somebody built around a ferrite cave are no ferrite caves", asy
         const spots = ({ x, y, z }, far) => [...new BlockVolume({ x: x - far, y, z: z - far }, { x: x + far, y, z: z + far }).getBlockLocationIterator()];
         // Right behind the wall of a hall
         for (const thick of [1, 2, 4]) {
-            const place = besideHall(cave, land, thick);
+            const place = besideHall(cave, thick);
             if (!place) continue;
             found.rooms++;
             build(place, "minecraft:cobblestone", 2, 3);
@@ -228,12 +254,10 @@ test("rooms that somebody built around a ferrite cave are no ferrite caves", asy
 }, { ticks: 20 * 60 * 8, alone: true });
 
 test("the light of gremlins that are there before a cave grows leaves no lumps of rock in it", async (t) => {
-    let cave, lights = [], changed = 0;
-    for (let n = 0; n < 4 && !cave; n++) {
-        const place = await nextPlace(t), before = await landAt(t, place);
-        if (!before) continue;
+    let cave, lights = [];
+    for (let n = 0; n < 4 && !cave; n++) cave = await growAt(t, await nextPlace(t), (land) => {
         // On the floors of the normal caves that are there
-        const { letters, high, deep } = before, floors = [], middle = before.wide / 2;
+        const { letters, high, deep, from } = land, floors = [], middle = land.wide / 2;
         for (let x = middle - 32; x < middle + 32; x++) for (let z = middle - 32; z < middle + 32; z++) {
             let depth = 0;
             for (let i = (x * deep + z) * high + high - 1; i % high; i--) {
@@ -241,21 +265,15 @@ test("the light of gremlins that are there before a cave grows leaves no lumps o
                 else if (depth > 6 && letters[i] === "a".charCodeAt(0) && !FREE.has(letters[i - 1])) floors.push(i);
             }
         }
-        lights = floors.filter((_, i) => i % Math.ceil(floors.length / 100) === 0).map((i) => before.place(i)).map(([x, y, z]) => ({ x: x + before.from.x, y: y + before.from.y, z: z + before.from.z }));
-        await visit(t, place, 96, async (dimension) => {
-            // It goes out by itself where nobody shines
-            const clock = system.runInterval(() => lights.forEach((one) => { if (dimension.getBlock(one)?.isAir) dimension.setBlockType(one, GLOW); }));
-            try {
-                ({ cave } = await askFerrite(t, "visit", { place }));
-            } finally {
-                system.clearRun(clock);
-            }
-            changed = lights.filter((one) => dimension.containsBlock(box(one, 1), { includeTypes: OWN }, true)).length;
-            t.log(place, "floors", floors.length, "lights", lights.length, "of them beside ferrite now", changed, "cave", cave);
-        });
-    }
+        lights = floors.filter((_, i) => i % Math.ceil(floors.length / 100) === 0).map((i) => land.place(i)).map(([x, y, z]) => ({ x: x + from.x, y: y + from.y, z: z + from.z }));
+        // It goes out by itself where nobody shines
+        const clock = system.runInterval(() => lights.forEach((one) => { if (overworld().getBlock(one)?.isAir) overworld().setBlockType(one, GLOW); }));
+        return () => system.clearRun(clock);
+    });
     t.ok(cave, "no cave grows there");
-    t.ok(changed > 0, `there is no ferrite beside any of ${lights.length} lights`);
+    const beside = await at(t, cave, (dimension) => lights.filter((one) => dimension.containsBlock(box(one, 1), { includeTypes: OWN }, true)).length);
+    t.log(cave.place, "lights", lights.length, "of them beside ferrite now", beside);
+    t.ok(beside > 0, `there is no ferrite beside any of ${lights.length} lights`);
 }, { ticks: 20 * 60 * 5, alone: true });
 
 test("lights of players keep them away in ferrite caves too, and glow berries do not", async (t) => {
@@ -369,31 +387,43 @@ restartTest("a purest iron gremlin with a name, and its cave, are still there af
     });
 }, { ticks: 2400 });
 
+/** All places on a floor in the middle of the land around a cave. @param {Blocks} land */
+function floorsOf({ letters, wide, high, deep }) {
+    const floors = [];
+    for (let x = wide / 2 - 40; x < wide / 2 + 40; x++) for (let z = deep / 2 - 40; z < deep / 2 + 40; z++) {
+        for (let i = (x * deep + z) * high + 1; i % high; i++) if (FREE.has(letters[i]) && !FREE.has(letters[i - 1])) floors.push(i);
+    }
+    return floors;
+}
+
 restartTest("all floors of a cave are known that was half done when the world was closed", async (t) => {
     const place = await nextPlace(t), { x, z } = place, dimension = overworld();
     // The land is there already, so that the cave starts at once
     await world.tickingAreaManager.createTickingArea("gremlins_restart", { dimension, from: { x: x - 96, y: 0, z: z - 96 }, to: { x: x + 95, y: 0, z: z + 95 } });
     await t.wait(400);
+    const seed = findSeed(place), floors = floorsOf(await landAround(place, seed));
     await t.together();
     askFerrite(t, "visit", { place }).catch(() => undefined);
     // The world is closed when the first of it is there
     await t.until(() => dimension.containsBlock(new BlockVolume({ x: x - 48, y: -60, z: z - 48 }, { x: x + 48, y: 200, z: z + 48 }), { includeTypes: OWN }, true), 3000, "a cave");
-    return place;
-}, async (t, place) => {
-    const recall = async () => (await askFerrite(t, "recall", { place })).cave, before = await recall();
-    let cave = before;
+    // As how far it is from one to the next, which is shorter
+    return { place, seed, floors: floors.map((i, n) => i - (floors[n - 1] ?? 0)).join(" ") };
+}, async (t, { place, seed, floors }) => {
+    const recall = async () => (await askFerrite(t, "recall", { place })).cave, first = await recall();
+    let cave = first, last = 0;
     for (let n = 0; n < 2400 && !cave?.room; n += 10) {
         await t.wait(10);
         cave = await recall();
     }
-    world.tickingAreaManager.removeTickingArea("gremlins_restart");
     t.ok(cave?.room, "the cave is never done");
-    await at(t, cave, async (dimension) => {
-        const typeAt = (one, up) => dimension.getBlock({ ...one, y: one.y + up }).typeId;
-        const floors = [...box(cave.room, 24, 10).getBlockLocationIterator()].filter((one) => typeAt(one, 0) === "minecraft:air" && typeAt(one, 1) === "minecraft:air" && [...OWN, ...COBBLED].includes(typeAt(one, -1)));
-        const known = (await isIn(t, floors)).filter(Boolean).length;
-        t.log("when it was opened again:", before === "half" ? "half done" : "done", "floors", floors.length, "known", known);
-        // The others are the floors of normal caves that became ferrite
-        t.ok(known > 0.6 * floors.length, `only ${known} of ${floors.length} floors are known`);
+    const old = new Set(floors.split(" ").map((step) => last += Number(step)));
+    await at(t, cave, async () => {
+        const land = await landAround(place, seed), own = new Set([..."FITBcq"].map((letter) => letter.charCodeAt(0)));
+        const spots = (all) => all.map((i) => land.place(i)).map(([x, y, z]) => ({ x: x + land.from.x, y: y + land.from.y, z: z + land.from.z }));
+        const all = floorsOf(land).filter((i) => own.has(land.letters[i - 1])), dug = all.filter((i) => !old.has(i)), others = all.filter((i) => old.has(i));
+        const known = (await isIn(t, spots(dug))).filter(Boolean).length, wrong = (await isIn(t, spots(others))).filter(Boolean).length;
+        t.log("when it was opened again:", first?.room ? "done" : first, "floors", dug.length, "known", known, "floors of normal caves", others.length, "known", wrong);
+        t.ok(known > 0.95 * dug.length, `only ${known} of ${dug.length} floors are known`);
+        t.ok(wrong < 0.02 * others.length + 1, `${wrong} of ${others.length} floors of normal caves are known`);
     });
 }, { ticks: 6000 });

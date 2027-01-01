@@ -45,6 +45,8 @@ function foreign(t, size = 38) {
     return types;
 }
 
+/** Those of them that are in the cave of the test. The game has made caves around it, and some come there. */
+const inCave = (t, made) => made.filter(({ at }) => { const { x, y, z } = t.relative(at); return Math.abs(x) < 38 && Math.abs(z) < 38 && Math.abs(y) < 1; });
 const gremlins = (t, distance = 70) => t.dimension.getEntities({ families: ["gremlin"], location: t.at(0, 0, 0), maxDistance: distance });
 const removeAll = (t) => t.dimension.getEntities({ families: ["shining"], location: t.at(0, 0, 0), maxDistance: 90 }).forEach((e) => e.remove());
 const glows = (t, size = 20) => t.count(-size, -1, -size, size, 6, size, GLOW);
@@ -728,7 +730,7 @@ test("they appear in the dark and not near lights", async (t) => {
     }
     for (let x = -36; x <= 36; x += 18) for (let z = -36; z <= 36; z += 18) t.set(x, 0, z, "minecraft:torch", { torch_facing_direction: "top" });
     await t.wait(10);
-    t.equal((await ask(t, "near", { at: center, times: 3 })).made.length, 0, "beside torches");
+    t.equal(inCave(t, (await ask(t, "near", { at: center, times: 3 })).made).length, 0, "beside torches");
 }, { ticks: 2500 });
 
 test("purest iron ones are some of the eight, and nobody finds them in rooms of ferrite or cobblestone", async (t) => {
@@ -743,8 +745,7 @@ test("purest iron ones are some of the eight, and nobody finds them in rooms of 
         await t.wait(4);
         const counts = {};
         for (let i = 0; i < (isGround ? 30 : 2); i++) {
-            // There are caves around that the game made
-            const made = (await ask(t, "near", { at: center, times: 8 })).made.filter((one) => Math.abs(one.at.x - center.x) < 38 && Math.abs(one.at.z - center.z) < 38 && Math.abs(one.at.y - center.y) < 1);
+            const made = inCave(t, (await ask(t, "near", { at: center, times: 8 })).made);
             for (const { type: kind } of made) counts[kind.slice(16)] = (counts[kind.slice(16)] ?? 0) + 1;
             removeAll(t);
         }
