@@ -30,9 +30,12 @@ async function craft(t, x, things, z = 0) {
     if (wrong) t.log("could not put in", wrong);
     await t.wait(2);
     t.set(x, 1, z, "minecraft:redstone_block");
-    await t.wait(12);
+    let found = [];
+    for (let i = 0; i < 40 && found.length === 0; i++) {
+        await t.wait(1);
+        found = t.dimension.getEntities({ type: "minecraft:item", location: t.at(x + 0.5, 0, z - 1), maxDistance: 1.9 });
+    }
     t.set(x, 1, z, "minecraft:air");
-    const found = t.dimension.getEntities({ type: "minecraft:item", location: t.at(x + 0.5, 0, z - 1), maxDistance: 1.9 });
     const items = found.map((e) => e.getComponent("minecraft:item").itemStack);
     for (const e of found) e.remove();
     return items;

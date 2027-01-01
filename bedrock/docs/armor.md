@@ -53,6 +53,7 @@ You have **2 extra hearts** and take **4% less damage** with aether armor.
 - Aether armor gives 2 extra hearts and 4% less damage instead of 2½ extra hearts, because Bedrock only has whole steps of two hearts.
 - Leaping armor lifts you 2½ blocks high instead of 2.1.
 - The effects end as soon as you take the armor off. In Java, Fire Resistance lasts up to 2 seconds longer.
-- Armor that has been on an anvil can't be read completely. If it also has a trim, the trim would get lost, so the game asks you to sneak first. It is best to put the alloy on before you use an anvil, or to add the trim afterwards.
+- Armor that has been on an anvil can't be read completely, so the game asks you to sneak first. If it has a trim, that gets lost. It is best to put the alloy on before you use an anvil, or to add the trim afterwards.
 - Liquid Aether takes any mix of normal potions, of splash potions or of lingering potions, and any two kinds across these. Three or four kinds across different bottles don't work.
+- Only players get something out of alloys. In Java, mobs that picked up such armor do too.
 - The effects of alloys show up as the normal icons of Fire Resistance, Jump Boost, Health Boost and Water Breathing.
