@@ -189,7 +189,7 @@ Catch lightning with a lightning rod and lead it through your base.
 Smelt **ferrite dust**, which you find while panning in rivers near cherry groves, into nuggets of **purest iron**. 9 of them make an ingot, and **2 ingots above a stick are a katana**.
 
 - One katana is as good as an iron sword.
-- **With a katana in each hand every click hits twice**, once from each hand, and you can click faster too. Together they do 2.5 times the damage of one.
+- **With a katana in each hand your clicks become a strike, a one-two and another one-two.** Each one-two hits twice, once from each hand, and both hits land on everyone within reach in front of you, but not on villagers, golems and pets. Together they do twice the damage of one, even to a single target.
 - Each katana uses its own enchantments, for example Smite in one hand and Looting in the other.
 
 ### Purest Iron Boots
@@ -275,7 +275,7 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 - New: cafés in savannas, in newly generated land, each with a barista, a French press and 2 chests. `/teleport cafe` and `/tp cafe` bring you to the nearest one. You need cheats for that.
 - New: panning for gold and iron. Hold right-click with the pan at the water of a river: near deserts and mesas for gold, and near cherry groves for iron and ferrite dust. A part of a river is empty after 40 scoops and fills up again within a day. Put the pan down and right-click it to take everything out.
 - New: goats can be tamed with coffee berries. They follow you and ram your enemies. Wild goats are the same as before.
-- New: the katana, made of 2 purest iron ingots above a stick. Purest iron comes from ferrite dust in a furnace. One katana is like an iron sword, and with one in each hand every click hits twice.
+- New: the katana, made of 2 purest iron ingots above a stick. Purest iron comes from ferrite dust in a furnace. One katana is like an iron sword. With one in each hand, your clicks become a strike and two one-twos, which hit twice and everyone within reach in front of you.
 - New: purest iron boots, made of 4 purest iron ingots. They are like iron boots, and let you jump again on water, twice. That gets you over a river without getting wet.
 
 ## Changelog for 1.11.1

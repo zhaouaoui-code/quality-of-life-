@@ -471,11 +471,14 @@ A sword out of purest iron, and the only one that is worth holding in both hands
 
 - **Purest iron:** smelt **ferrite dust**, which you pan for in rivers near cherry groves, in a furnace or a blast furnace. Each makes a purest iron nugget, and 9 nuggets are an ingot. Purest iron is not iron: recipes that need iron don't take it, and the other way round.
 - **Katana:** 2 purest iron ingots above a stick. One katana is like an iron sword: as much damage, as fast, the same enchantments, and it lasts as long. Purest iron ingots repair it in an anvil.
-- **A katana in each hand:** every click hits twice. The first hit comes from your main hand, the second one from your other hand 3 ticks later, a seventh of a second.
-  - Both do full damage, and each katana uses its own enchantments. So one can have Sharpness and the other one Smite or Looting.
-  - You are also faster: 2 clicks in a second at full strength instead of 1.6. Altogether two katanas do 2.5 times the damage of one, 24 in a second. If you click before the indicator is full, both hits are weaker.
-  - Only the first hit pushes its target back, sweeps, and can be critical, so Knockback and Sweeping Edge only help in your main hand. The second one still reaches targets that were pushed up to 1.5 blocks out of your reach. Armor stands, item frames and boats get just one hit.
-  - Each katana wears out by its own hits. Change what you hold before the second hit, and there is none.
+- **A katana in each hand:** your clicks follow a pattern: **strike, one-two, one-two**, and then over again.
+  - A strike is a hit of your main hand, just like the one of a sword. It sweeps, too.
+  - A one-two hits with your main hand, and with your other hand 3 ticks later, a seventh of a second. Both hits land on **everyone within your reach** in front of you, each with full damage, critical ones included.
+  - A one-two spares villagers, baristas, wandering traders, golems, pets and tamed animals, animals on a lead, armor stands, players who can't be hurt, and whatever you ride, unless you point right at them. It doesn't go through walls.
+  - You are also faster: 2 clicks in a second at full strength instead of 1.6. Altogether two katanas do twice the damage of one to a single target, 20 in a second, and as much to everybody beside it with the one-twos.
+  - The pattern goes on if your next click comes within a second and a half, also at somebody else. If you click before the indicator is full, you get a single weak hit, and the pattern waits for you. So it does if you click into the air.
+  - Each katana uses its own enchantments, on everyone it hits. So one can have Sharpness and the other one Smite or Looting. Only the first hit of a one-two pushes its targets back, so Knockback only helps in your main hand. The second one still reaches targets that were pushed up to 1.5 blocks out of your reach.
+  - Each katana wears out by one with each of its hits, no matter how many it strikes. Change what you hold before the second hit, and there is none, and the pattern starts over.
 - A katana in your other hand alone does nothing.
 
 ### Purest Iron Boots

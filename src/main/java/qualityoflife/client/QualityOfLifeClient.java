@@ -6,6 +6,7 @@ import net.minecraft.client.renderer.entity.EntityRenderers;
 import net.minecraft.world.item.ItemStack;
 
 import qualityoflife.client.coffee.CoffeeClient;
+import qualityoflife.client.katana.SlashParticle;
 import qualityoflife.client.katana.WaterJumper;
 import qualityoflife.client.lightning.LightningClient;
 import qualityoflife.client.shroom.ShroomClient;
@@ -56,5 +57,6 @@ public final class QualityOfLifeClient implements ClientModInitializer {
 		LightningClient.initialize();
 		ShroomClient.initialize();
 		WaterJumper.initialize();
+		SlashParticle.initialize();
 	}
 }

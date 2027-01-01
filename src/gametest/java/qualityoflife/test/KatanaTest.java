@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
@@ -20,6 +21,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -27,6 +30,7 @@ import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.network.protocol.game.ClientboundSwingAnimationPacket;
@@ -41,8 +45,6 @@ import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
-import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -93,25 +95,27 @@ import qualityoflife.katana.Katanas;
 import qualityoflife.katana.TwoKatanas;
 import qualityoflife.lightning.Lightning;
 
-/** Purest iron, one katana, and what two of them do. */
+/** Purest iron, one katana, and the two hits of two of them. What they do to several at once is in {@link OneTwoTest}. */
 public class KatanaTest {
-	private static final float DAMAGE = 6.0F;
+	static final float DAMAGE = 6.0F;
 	/** So long after a click the second hit has landed, seen from a test, which comes last in every tick. */
-	private static final int LANDED = TwoKatanas.WAIT + 1;
+	static final int LANDED = TwoKatanas.WAIT + 1;
 	/** Until every weapon is ready. */
-	private static final int READY = 15;
-	private static final double HUGE = 1000.0;
+	static final int READY = 15;
+	/** Until two katanas are ready again. */
+	static final int PAUSE = 10;
+	static final double HUGE = 1000.0;
 	/** A mod that protects land would refuse a click on these. */
-	private static final String PROTECTED = "protected";
+	static final String PROTECTED = "protected";
 
 	static {
 		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> entity.entityTags().contains(PROTECTED) ? InteractionResult.FAIL : InteractionResult.PASS);
 	}
 
 	/** Someone whose messages from the server can be read. */
-	private static final class Fighter extends ServerPlayer {
+	static final class Fighter extends ServerPlayer {
 		private final EmbeddedChannel channel;
-		private boolean fights = true;
+		boolean fights = true;
 
 		private Fighter(ServerLevel level, GameProfile profile, ClientInformation information, EmbeddedChannel channel) {
 			super(level.getServer(), level, profile, information);
@@ -125,7 +129,7 @@ public class KatanaTest {
 		}
 
 		/** What came since the last time. */
-		private <T extends Packet<?>> List<T> messages(Class<T> type) {
+		<T extends Packet<?>> List<T> messages(Class<T> type) {
 			this.channel.flushOutbound();
 			List<T> messages = new ArrayList<>();
 			Object message;
@@ -140,7 +144,7 @@ public class KatanaTest {
 		}
 	}
 
-	private static Fighter fighter(GameTestHelper helper, double x, double z, ItemStack main, ItemStack off) {
+	static Fighter fighter(GameTestHelper helper, double x, double z, ItemStack main, ItemStack off) {
 		ServerLevel level = helper.getLevel();
 		CommonListenerCookie cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), "samurai"), false);
 		Connection connection = new Connection(PacketFlow.SERVERBOUND);
@@ -158,7 +162,7 @@ public class KatanaTest {
 	}
 
 	/** Nobody is at the other end of the connection to do that. */
-	private static void keepGoing(GameTestHelper helper, ServerPlayer player) {
+	static void keepGoing(GameTestHelper helper, ServerPlayer player) {
 		helper.onEachTick(() -> {
 			if (player.isAlive() && !player.isRemoved() && !player.hasDisconnected()) {
 				player.doTick();
@@ -166,11 +170,11 @@ public class KatanaTest {
 		});
 	}
 
-	private static Fighter twoKatanas(GameTestHelper helper) {
+	static Fighter twoKatanas(GameTestHelper helper) {
 		return fighter(helper, 1.5, 1.5, katana(), katana());
 	}
 
-	private static ItemStack katana() {
+	static ItemStack katana() {
 		return new ItemStack(Katanas.KATANA);
 	}
 
@@ -178,13 +182,13 @@ public class KatanaTest {
 		return new ItemStack(Items.IRON_SWORD);
 	}
 
-	private static ItemStack enchanted(GameTestHelper helper, ItemStack stack, ResourceKey<Enchantment> enchantment, int level) {
+	static ItemStack enchanted(GameTestHelper helper, ItemStack stack, ResourceKey<Enchantment> enchantment, int level) {
 		stack.enchant(helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(enchantment), level);
 		return stack;
 	}
 
 	/** Takes a lot, has no armor, and stays where it is. */
-	private static <T extends Mob> T target(GameTestHelper helper, EntityType<T> type, double x, double z) {
+	static <T extends Mob> T target(GameTestHelper helper, EntityType<T> type, double x, double z) {
 		T mob = helper.spawnWithNoFreeWill(type, new Vec3(x, 1.0, z));
 		mob.getAttribute(Attributes.MAX_HEALTH).setBaseValue(HUGE);
 		mob.getAttribute(Attributes.ARMOR).setBaseValue(0.0);
@@ -193,33 +197,48 @@ public class KatanaTest {
 		return mob;
 	}
 
-	private static Mob cow(GameTestHelper helper) {
+	static Mob cow(GameTestHelper helper) {
 		return target(helper, EntityTypes.COW, 3.5, 1.5);
 	}
 
 	/** What a client tells the server about a click. */
-	private static void click(ServerPlayer player, Entity target) {
+	static void click(ServerPlayer player, Entity target) {
 		player.connection.handleAttack(new ServerboundAttackPacket(target.getId()));
 		player.connection.handlePunch(new ServerboundPunchPacket());
 	}
 
-	private static void press(Fighter player, ServerboundPlayerActionPacket.Action action) {
+	/** The first click of the pattern, and nobody remembers it. The next one is a one-two. */
+	static void strike(GameTestHelper helper, ServerPlayer player, LivingEntity target) {
+		float before = lost(target);
+		click(player, target);
+		helper.assertTrue(lost(target) > before, "The strike did nothing");
+		heal(target);
+	}
+
+	static void heal(LivingEntity... entities) {
+		for (LivingEntity entity : entities) {
+			entity.setHealth(entity.getMaxHealth());
+			entity.damageCooldownTime = 0;
+		}
+	}
+
+	static void press(Fighter player, ServerboundPlayerActionPacket.Action action) {
 		player.connection.handlePlayerAction(new ServerboundPlayerActionPacket(action, BlockPos.ZERO, Direction.DOWN));
 	}
 
-	private static float lost(LivingEntity entity) {
+	static float lost(LivingEntity entity) {
 		return entity.getMaxHealth() - entity.getHealth();
 	}
 
-	private static void assertLost(GameTestHelper helper, LivingEntity entity, double damage, String when) {
+	static void assertLost(GameTestHelper helper, LivingEntity entity, double damage, String when) {
 		helper.assertTrue(Math.abs(lost(entity) - damage) < 0.01, when + " it lost " + lost(entity) + " instead of " + damage);
 	}
 
-	private static void ground(GameTestHelper helper) {
+	static void ground(GameTestHelper helper) {
 		BlockPos.betweenClosed(0, 0, 0, 7, 0, 7).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.STONE));
 	}
 
-	private static void leave(ServerPlayer... players) {
+	static void leave(ServerPlayer... players) {
 		for (ServerPlayer player : players) {
 			if (!player.hasDisconnected()) {
 				player.level().getServer().getPlayerList().remove(player);
@@ -227,7 +246,7 @@ public class KatanaTest {
 		}
 	}
 
-	private static void measured(String text) {
+	static void measured(String text) {
 		System.out.println("PLAYTHROUGH measured: " + text);
 	}
 
@@ -492,8 +511,12 @@ public class KatanaTest {
 
 	// Two katanas
 
-	/** Ten clicks as fast as they are at full strength. */
-	private static void fight(GameTestHelper helper, String name, ItemStack main, ItemStack off, int pause, boolean armor, double expected) {
+	/**
+	 * Ten clicks as fast as they are at full strength.
+	 *
+	 * @param hits from both katanas together
+	 */
+	private static void fight(GameTestHelper helper, String name, ItemStack main, ItemStack off, int pause, boolean armor, int hits, double expected) {
 		ground(helper);
 		Fighter player = fighter(helper, 1.5, 1.5, main, off);
 		Mob target = armor ? target(helper, EntityTypes.HUSK, 3.5, 1.5) : cow(helper);
@@ -514,43 +537,46 @@ public class KatanaTest {
 		sequence.thenIdle(LANDED).thenExecute(() -> {
 			measured("10 clicks with " + name + " every " + pause + " ticks: " + lost(target) + " damage" + (armor ? " against iron armor" : ""));
 			assertLost(helper, target, expected, "After 10 clicks");
-			helper.assertTrue(main.getDamageValue() == 10 && off.getDamageValue() == (off.isEmpty() ? 0 : 10), "They wore out by " + main.getDamageValue() + " and " + off.getDamageValue());
+			helper.assertTrue(main.getDamageValue() == 10 && off.getDamageValue() == hits - 10, "They wore out by " + main.getDamageValue() + " and " + off.getDamageValue());
 			leave(player);
 		}).thenSucceed();
 	}
 
 	@GameTest(maxTicks = 200)
 	public void tenClicksWithTwo(GameTestHelper helper) {
-		fight(helper, "two katanas", katana(), katana(), 10, false, 120.0);
+		fight(helper, "two katanas", katana(), katana(), 10, false, 16, 96.0);
 	}
 
 	@GameTest(maxTicks = 200)
 	public void tenClicksWithOne(GameTestHelper helper) {
-		fight(helper, "one katana", katana(), ItemStack.EMPTY, 13, false, 60.0);
+		fight(helper, "one katana", katana(), ItemStack.EMPTY, 13, false, 10, 60.0);
 	}
 
 	@GameTest(maxTicks = 200)
 	public void tenClicksWithIronSword(GameTestHelper helper) {
-		fight(helper, "an iron sword", sword(), ItemStack.EMPTY, 13, false, 60.0);
+		fight(helper, "an iron sword", sword(), ItemStack.EMPTY, 13, false, 10, 60.0);
 	}
 
 	/** Against 15 points of armor, and the blow of a sword takes 2 / (2 / 4) = 3 from them: 6 x (1 - 12 / 25). */
 	@GameTest(maxTicks = 200)
 	public void tenClicksAgainstArmor(GameTestHelper helper) {
-		fight(helper, "two katanas", katana(), katana(), 10, true, 62.4);
+		fight(helper, "two katanas", katana(), katana(), 10, true, 16, 49.92);
 	}
 
 	@GameTest(maxTicks = 200)
 	public void tenClicksWithOneAgainstArmor(GameTestHelper helper) {
-		fight(helper, "one katana", katana(), ItemStack.EMPTY, 13, true, 31.2);
+		fight(helper, "one katana", katana(), ItemStack.EMPTY, 13, true, 10, 31.2);
 	}
 
 	@GameTest(maxTicks = 200)
 	public void tenClicksWithIronSwordAgainstArmor(GameTestHelper helper) {
-		fight(helper, "an iron sword", sword(), ItemStack.EMPTY, 13, true, 31.2);
+		fight(helper, "an iron sword", sword(), ItemStack.EMPTY, 13, true, 10, 31.2);
 	}
 
-	/** On their way to the server some clicks lose a tick or two, and the next one gets there later. */
+	/**
+	 * On their way to the server some clicks lose a tick or two, and the next one gets there later. The one that comes after 8 ticks is
+	 * too weak for a one-two, but it lands.
+	 */
 	@GameTest(maxTicks = 200)
 	public void clicksThatComeUnevenly(GameTestHelper helper) {
 		ground(helper);
@@ -572,7 +598,7 @@ public class KatanaTest {
 
 		sequence.thenExecute(() -> {
 			measured("10 clicks that come unevenly: " + lost(cow) + " damage in " + hits[0] + " hits");
-			helper.assertTrue(hits[0] == 20, "There were " + hits[0] + " hits");
+			helper.assertTrue(hits[0] == 16 && player.getMainHandItem().getDamageValue() == 10, "There were " + hits[0] + " hits");
 			leave(player);
 		}).thenSucceed();
 	}
@@ -590,7 +616,7 @@ public class KatanaTest {
 
 		sequence.thenExecute(() -> {
 			measured("100 ticks with a click every " + pause + " ticks: " + lost(cow) + " damage");
-			helper.assertTrue(lost(cow) <= 120.0F, "Clicking faster did " + lost(cow));
+			helper.assertTrue(lost(cow) <= 96.0F, "Clicking faster did " + lost(cow));
 			leave(player);
 		}).thenSucceed();
 	}
@@ -610,32 +636,32 @@ public class KatanaTest {
 		hurry(helper, 7);
 	}
 
-	/** Both hits lose the same share. */
-	@GameTest(maxTicks = 300)
-	public void weakClicksAreWeakTwice(GameTestHelper helper) {
+	/** From 90 % on both hits lose the same share. Before, there is no second one. */
+	@GameTest(maxTicks = 700)
+	public void weakClicksAreSingleOnes(GameTestHelper helper) {
 		ground(helper);
 		Fighter player = fighter(helper, 1.5, 1.5, enchanted(helper, katana(), Enchantments.SHARPNESS, 3), enchanted(helper, katana(), Enchantments.SHARPNESS, 3));
 		Mob cow = cow(helper);
 		float[] first = {0.0F};
 		StringBuilder hits = new StringBuilder();
-		GameTestSequence sequence = helper.startSequence().thenIdle(READY);
+		GameTestSequence sequence = helper.startSequence();
 
 		for (int wait = 1; wait <= 11; wait++) {
-			// This one only starts the wait.
-			sequence.thenExecute(() -> player.connection.handlePunch(new ServerboundPunchPacket())).thenIdle(wait).thenExecute(() -> {
-				cow.setHealth(cow.getMaxHealth());
-				cow.damageCooldownTime = 0;
+			boolean isStrong = wait >= 9;
+			// Until the pattern is forgotten.
+			sequence.thenIdle(TwoKatanas.PATIENCE + 2).thenExecute(() -> strike(helper, player, cow)).thenIdle(wait).thenExecute(() -> {
 				click(player, cow);
 				first[0] = lost(cow);
 				helper.assertTrue(first[0] > 0.0F, "It did nothing");
 			}).thenIdle(LANDED).thenExecute(() -> {
-				hits.append(" %.2f".formatted(first[0]));
-				assertLost(helper, cow, 2.0 * first[0], "After" + hits);
-			}).thenIdle(8);
+				hits.append(" %.2f".formatted(lost(cow)));
+				assertLost(helper, cow, (isStrong ? 2.0 : 1.0) * first[0], "After" + hits);
+				heal(cow);
+			});
 		}
 
 		sequence.thenExecute(() -> {
-			measured("the two hits are the same after 1 to 11 ticks:" + hits);
+			measured("the click after a strike does this after 1 to 11 ticks:" + hits);
 			leave(player);
 		}).thenSucceed();
 	}
@@ -648,17 +674,17 @@ public class KatanaTest {
 		Fighter knight = fighter(helper, 1.5, 5.5, katana(), ItemStack.EMPTY);
 		Mob first = cow(helper);
 		Mob second = target(helper, EntityTypes.COW, 3.5, 5.5);
-		first.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(0.0);
-		second.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(0.0);
-		helper.startSequence().thenIdle(READY).thenExecute(() -> {
+		helper.startSequence().thenIdle(READY).thenExecute(() -> strike(helper, samurai, first)).thenIdle(PAUSE).thenExecute(() -> {
 			helper.assertTrue(Math.abs(samurai.getAttributeValue(Attributes.ATTACK_SPEED) - 2.0) < 0.001 && Math.abs(samurai.getCurrentItemAttackStrengthDelay() - 10.0F) < 0.001F,
 					"The speed is " + samurai.getAttributeValue(Attributes.ATTACK_SPEED));
+			first.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(0.0);
+			second.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(0.0);
 			samurai.messages(Packet.class);
 			click(samurai, first);
 			click(knight, second);
 			assertLost(helper, first, DAMAGE, "At once");
-			List<SoundEvent> sounds = sounds(samurai);
-			measured("sounds of the first hit: " + names(sounds));
+			List<String> seen = soundsAndSlashes(samurai);
+			helper.assertTrue(seen.equals(List.of("entity.player.attack.sweep 1.1", "katana_slash_from_the_right")), "The first hit is " + seen);
 		}).thenExecuteFor(TwoKatanas.WAIT, () -> assertLost(helper, first, DAMAGE, "Too early"))
 				.thenIdle(1).thenExecute(() -> {
 					assertLost(helper, first, 2.0 * DAMAGE, "After " + LANDED + " ticks");
@@ -668,9 +694,8 @@ public class KatanaTest {
 					List<Object> messages = List.copyOf(samurai.channel.outboundMessages());
 					long swings = messages.stream().filter(message -> message instanceof ClientboundSwingAnimationPacket swing && swing.entityId() == samurai.getId()).count();
 					helper.assertTrue(swings == 1, "They see " + swings + " swings of their own");
-					List<SoundEvent> sounds = sounds(samurai);
-					measured("sounds of the second hit: " + names(sounds));
-					helper.assertTrue(sounds.equals(List.of(SoundEvents.PLAYER_ATTACK_STRONG)), "It sounds like " + names(sounds));
+					List<String> seen = soundsAndSlashes(samurai);
+					helper.assertTrue(seen.equals(List.of("entity.player.attack.sweep 1.2", "katana_slash_from_the_left")), "The second hit is " + seen);
 				}).thenIdle(8).thenExecute(() -> {
 					double apart = first.getX() - first.xo - (second.getX() - second.xo);
 					double way = first.position().distanceTo(helper.absoluteVec(new Vec3(3.5, 1.0, 1.5)));
@@ -681,13 +706,20 @@ public class KatanaTest {
 				}).thenSucceed();
 	}
 
-	/** Of the attacks, and only right here, because there are other tests next to this one. */
-	private static List<SoundEvent> sounds(Fighter player) {
-		return player.messages(ClientboundSoundPacket.class).stream().filter(message -> player.position().distanceTo(new Vec3(message.getX(), message.getY(), message.getZ())) < 1.0).map(message -> message.getSound().value()).toList();
-	}
+	/** Of the attacks, and only right here, because there are other tests next to this one. In the order in which they came. */
+	static List<String> soundsAndSlashes(Fighter player) {
+		List<String> seen = new ArrayList<>();
 
-	private static String names(List<SoundEvent> sounds) {
-		return sounds.stream().map(sound -> sound.location().getPath()).toList().toString();
+		for (Packet<?> message : player.messages(Packet.class)) {
+			if (message instanceof ClientboundSoundPacket sound && player.position().distanceTo(new Vec3(sound.getX(), sound.getY(), sound.getZ())) < 1.0) {
+				seen.add(String.format(Locale.ROOT, "%s %.1f", sound.getSound().value().location().getPath(), sound.getPitch()));
+			} else if (message instanceof ClientboundLevelParticlesPacket particles && particles.particle() instanceof SimpleParticleType type && player.position().distanceTo(new Vec3(particles.x(), particles.y(), particles.z())) < 2.5
+					&& (type == ParticleTypes.SWEEP_ATTACK || type == TwoKatanas.SLASH_FROM_THE_RIGHT || type == TwoKatanas.SLASH_FROM_THE_LEFT)) {
+				seen.add(BuiltInRegistries.PARTICLE_TYPE.getKey(type).getPath());
+			}
+		}
+
+		return seen;
 	}
 
 	/** Falling makes the first hit a critical one, and effects count for both. */
@@ -696,7 +728,7 @@ public class KatanaTest {
 		ground(helper);
 		Fighter player = twoKatanas(helper);
 		Mob cow = cow(helper);
-		helper.startSequence().thenIdle(READY).thenExecute(() -> {
+		helper.startSequence().thenIdle(READY).thenExecute(() -> strike(helper, player, cow)).thenIdle(PAUSE).thenExecute(() -> {
 			player.setOnGround(false);
 			player.fallDistance = 1.0;
 			click(player, cow);
@@ -725,7 +757,7 @@ public class KatanaTest {
 		Fighter knight = fighter(helper, 1.5, 5.5, enchanted(helper, enchanted(helper, sword(), Enchantments.SMITE, 5), Enchantments.FIRE_ASPECT, 2), ItemStack.EMPTY);
 		Mob husk = target(helper, EntityTypes.HUSK, 3.5, 1.5);
 		Mob other = target(helper, EntityTypes.HUSK, 3.5, 5.5);
-		helper.startSequence().thenIdle(READY).thenExecute(() -> {
+		helper.startSequence().thenIdle(READY).thenExecute(() -> strike(helper, player, husk)).thenIdle(PAUSE).thenExecute(() -> {
 			click(player, husk);
 			click(knight, other);
 			assertLost(helper, husk, DAMAGE + 3.0, "With sharpness");
@@ -733,7 +765,7 @@ public class KatanaTest {
 		}).thenIdle(LANDED).thenExecute(() -> {
 			assertLost(helper, husk, 2.0 * DAMAGE + 3.0 + 12.5, "With smite");
 			helper.assertTrue(husk.isOnFire() && Math.abs(husk.getRemainingFireTicks() - other.getRemainingFireTicks()) <= LANDED, "It burns for " + husk.getRemainingFireTicks() + " ticks instead of " + other.getRemainingFireTicks());
-			helper.assertTrue(player.getMainHandItem() == sharp && player.getOffhandItem() == holy && sharp.getDamageValue() == 1 && holy.getDamageValue() == 1,
+			helper.assertTrue(player.getMainHandItem() == sharp && player.getOffhandItem() == holy && sharp.getDamageValue() == 2 && holy.getDamageValue() == 1,
 					"They have " + sharp.getDamageValue() + " and " + holy.getDamageValue() + " damage");
 			leave(player, knight);
 		}).thenSucceed();
@@ -746,7 +778,7 @@ public class KatanaTest {
 		ItemStack lucky = enchanted(helper, katana(), Enchantments.LOOTING, 200);
 		Fighter player = fighter(helper, 1.5, 1.5, katana(), lucky);
 		Mob cow = cow(helper);
-		helper.startSequence().thenIdle(READY).thenExecute(() -> {
+		helper.startSequence().thenIdle(READY).thenExecute(() -> strike(helper, player, cow)).thenIdle(PAUSE).thenExecute(() -> {
 			cow.setHealth(DAMAGE + 1.0F);
 			click(player, cow);
 			helper.assertTrue(cow.isAlive(), "It died too soon");
@@ -768,7 +800,7 @@ public class KatanaTest {
 				new AttributeModifier(Item.BASE_ATTACK_DAMAGE_ID, 9.0, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND));
 		Fighter player = fighter(helper, 1.5, 1.5, katana(), strong);
 		Mob cow = cow(helper);
-		helper.startSequence().thenIdle(READY).thenExecute(() -> click(player, cow)).thenIdle(LANDED).thenExecute(() -> {
+		helper.startSequence().thenIdle(READY).thenExecute(() -> strike(helper, player, cow)).thenIdle(PAUSE).thenExecute(() -> click(player, cow)).thenIdle(LANDED).thenExecute(() -> {
 			assertLost(helper, cow, DAMAGE + 10.0, "With a strong one in the off hand");
 			helper.assertTrue(player.getAttributeValue(Attributes.ATTACK_DAMAGE) == DAMAGE, "The player now does " + player.getAttributeValue(Attributes.ATTACK_DAMAGE));
 			leave(player);
@@ -784,18 +816,22 @@ public class KatanaTest {
 		off.setDamageValue(off.getMaxDamage() - 1);
 		Fighter player = fighter(helper, 1.5, 1.5, main, off);
 		ItemStack last = katana();
-		last.setDamageValue(last.getMaxDamage() - 1);
+		// The strike before the one-two wears it out too.
+		last.setDamageValue(last.getMaxDamage() - 2);
 		ItemStack left = katana();
 		Fighter other = fighter(helper, 1.5, 5.5, last, left);
 		Mob cow = cow(helper);
 		Mob second = target(helper, EntityTypes.COW, 3.5, 5.5);
 		helper.startSequence().thenIdle(READY).thenExecute(() -> {
+			strike(helper, player, cow);
+			strike(helper, other, second);
+		}).thenIdle(PAUSE).thenExecute(() -> {
 			click(player, cow);
 			click(other, second);
 			helper.assertTrue(other.getMainHandItem().isEmpty(), "It should have broken");
 		}).thenIdle(LANDED).thenExecute(() -> {
 			assertLost(helper, cow, 2.0 * DAMAGE, "With the last hit of the off hand");
-			helper.assertTrue(player.getOffhandItem().isEmpty() && player.getMainHandItem() == main && main.getDamageValue() == 1, "They hold " + player.getMainHandItem() + " and " + player.getOffhandItem());
+			helper.assertTrue(player.getOffhandItem().isEmpty() && player.getMainHandItem() == main && main.getDamageValue() == 2, "They hold " + player.getMainHandItem() + " and " + player.getOffhandItem());
 			helper.assertTrue(player.getAttributeValue(Attributes.ATTACK_DAMAGE) == DAMAGE, "The whole one only does " + player.getAttributeValue(Attributes.ATTACK_DAMAGE));
 			assertLost(helper, second, DAMAGE, "With the last hit of the main hand");
 			helper.assertTrue(other.getOffhandItem() == left && left.getDamageValue() == 0, "The other one is gone too");
@@ -827,7 +863,7 @@ public class KatanaTest {
 			sequence.thenExecute(() -> {
 				player[0] = twoKatanas(helper);
 				target[0] = target(helper, EntityTypes.COW, 3.5, 1.5);
-			}).thenIdle(READY).thenExecute(() -> {
+			}).thenIdle(READY).thenExecute(() -> strike(helper, player[0], target[0])).thenIdle(PAUSE).thenExecute(() -> {
 				click(player[0], target[0]);
 				assertLost(helper, target[0], DAMAGE, "With the first hit before " + interruption.name);
 			}).thenIdle(1).thenExecute(() -> interruption.action.accept(player[0], target[0])).thenIdle(LANDED + 2).thenExecute(() -> {
@@ -841,7 +877,7 @@ public class KatanaTest {
 		sequence.thenSucceed();
 	}
 
-	@GameTest(maxTicks = 300)
+	@GameTest(maxTicks = 400)
 	public void puttingOneAwayCancelsTheSecondHit(GameTestHelper helper) {
 		interrupt(helper, List.of(
 				new Interruption("nothing", 2.0 * DAMAGE, (player, cow) -> {
@@ -859,7 +895,7 @@ public class KatanaTest {
 				})));
 	}
 
-	@GameTest(maxTicks = 300)
+	@GameTest(maxTicks = 400)
 	public void whoIsGoneHitsNobody(GameTestHelper helper) {
 		interrupt(helper, List.of(
 				new Interruption("dying", DAMAGE, (player, cow) -> {
@@ -874,7 +910,7 @@ public class KatanaTest {
 				new Interruption("becoming creative", 2.0 * DAMAGE, (player, cow) -> player.setGameMode(GameType.CREATIVE))));
 	}
 
-	@GameTest(maxTicks = 300)
+	@GameTest(maxTicks = 400)
 	public void whoIsGoneIsNotHit(GameTestHelper helper) {
 		interrupt(helper, List.of(
 				new Interruption("teleporting away", DAMAGE, (player, cow) -> cow.teleportTo(cow.getX() + 3.5, cow.getY(), cow.getZ() + 4.0)),
@@ -903,6 +939,8 @@ public class KatanaTest {
 		helper.startSequence().thenIdle(READY).thenExecute(() -> {
 			// As after an hour of play.
 			player.tickCount = 72000;
+			strike(helper, player, cow);
+		}).thenIdle(PAUSE).thenExecute(() -> {
 			click(player, cow);
 			player.showEndCredits();
 		}).thenIdle(LANDED).thenExecute(() -> {
@@ -917,7 +955,9 @@ public class KatanaTest {
 			assertLost(helper, cow, DAMAGE, "After the credits");
 			click(back[0], cow);
 		}).thenIdle(LANDED).thenExecute(() -> {
-			assertLost(helper, cow, 3.0 * DAMAGE, "With the first click after the credits");
+			assertLost(helper, cow, 2.0 * DAMAGE, "With the first click after the credits");
+		}).thenIdle(PAUSE - LANDED).thenExecute(() -> click(back[0], cow)).thenIdle(LANDED).thenExecute(() -> {
+			assertLost(helper, cow, 4.0 * DAMAGE, "With the one-two after the credits");
 			leave(back[0]);
 		}).thenSucceed();
 	}
@@ -928,12 +968,12 @@ public class KatanaTest {
 		ground(helper);
 		Fighter player = twoKatanas(helper);
 		Mob cow = cow(helper);
-		helper.startSequence().thenIdle(READY).thenExecute(() -> {
+		helper.startSequence().thenIdle(READY).thenExecute(() -> strike(helper, player, cow)).thenIdle(PAUSE).thenExecute(() -> {
 			cow.setHealth(1.0F);
 			click(player, cow);
 			helper.assertTrue(cow.isDeadOrDying(), "It should be dead");
 		}).thenIdle(LANDED + 1).thenExecute(() -> {
-			helper.assertTrue(player.getOffhandItem().getDamageValue() == 0 && player.getMainHandItem().getDamageValue() == 1, "The second katana hit something dead");
+			helper.assertTrue(player.getOffhandItem().getDamageValue() == 0 && player.getMainHandItem().getDamageValue() == 2, "The second katana hit something dead");
 			helper.assertTrue(player.getCurrentSwing() == null || player.getCurrentSwing().hand() == InteractionHand.MAIN_HAND, "The second arm swings at nothing");
 			leave(player);
 		}).thenSucceed();
@@ -946,9 +986,11 @@ public class KatanaTest {
 		Fighter player = twoKatanas(helper);
 		Mob husk = target(helper, EntityTypes.HUSK, 3.5, 1.5);
 		ItemStack plate = enchanted(helper, new ItemStack(Items.NETHERITE_CHESTPLATE), Enchantments.THORNS, 10);
-		husk.setItemSlot(EquipmentSlot.CHEST, plate);
 		int[] wear = {0};
 		helper.startSequence().thenIdle(READY).thenExecute(() -> {
+			strike(helper, player, husk);
+			husk.setItemSlot(EquipmentSlot.CHEST, plate);
+		}).thenIdle(PAUSE).thenExecute(() -> {
 			click(player, husk);
 			wear[0] = plate.getDamageValue();
 			helper.assertTrue(wear[0] > 1 && player.getHealth() < player.getMaxHealth(), "The thorns did nothing");
@@ -958,7 +1000,7 @@ public class KatanaTest {
 			helper.assertTrue(plate.getDamageValue() == 2 * wear[0], "The plate has " + plate.getDamageValue() + " damage instead of " + 2 * wear[0]);
 			helper.assertTrue(player.isDeadOrDying(), "The player has " + player.getHealth() + " health");
 			List<ItemEntity> drops = helper.getEntities(EntityTypes.ITEM);
-			helper.assertTrue(drops.size() == 2 && drops.stream().allMatch(drop -> drop.getItem().is(Katanas.KATANA) && drop.getItem().getDamageValue() == 1), "They dropped " + drops.stream().map(ItemEntity::getItem).toList());
+			helper.assertTrue(drops.size() == 2 && drops.stream().allMatch(drop -> drop.getItem().is(Katanas.KATANA)) && drops.stream().mapToInt(drop -> drop.getItem().getDamageValue()).sum() == 3, "They dropped " + drops.stream().map(ItemEntity::getItem).toList());
 			helper.assertTrue(player.getInventory().isEmpty(), "They still have something");
 			leave(player);
 		}).thenSucceed();
@@ -966,8 +1008,8 @@ public class KatanaTest {
 
 	// Whom it may hit
 
-	/** One click takes the picture out of a frame, and an armor stand only falls apart from two quick ones. */
-	@GameTest(maxTicks = 100)
+	/** One click takes the picture out of a frame, and an armor stand only falls apart from two quick ones. No one-two comes of a click on them. */
+	@GameTest(maxTicks = 300)
 	public void thingsGetOneHit(GameTestHelper helper) {
 		ground(helper);
 		ServerLevel level = helper.getLevel();
@@ -978,20 +1020,27 @@ public class KatanaTest {
 		level.addFreshEntity(frame);
 		ArmorStand stand = helper.spawn(EntityTypes.ARMOR_STAND, new Vec3(2.5, 1.0, 3.5));
 		Entity boat = helper.spawn(EntityTypes.OAK_BOAT, new Vec3(2.5, 1.0, 5.5));
-		helper.startSequence().thenIdle(READY).thenExecute(() -> {
-			player.attack(frame);
-			helper.assertTrue(frame.getItem().isEmpty() && !frame.isRemoved(), "The frame has " + frame.getItem());
-		}).thenIdle(READY).thenExecute(() -> {
-			helper.assertFalse(frame.isRemoved(), "The frame broke from one click");
-			click(player, stand);
-		}).thenIdle(READY).thenExecute(() -> {
-			helper.assertFalse(stand.isRemoved() || stand.isDeadOrDying(), "The armor stand broke from one click");
-			helper.assertTrue(player.getOffhandItem().getDamageValue() == 0, "The second katana hit something");
-			click(player, boat);
-		}).thenIdle(LANDED).thenExecute(() -> {
-			helper.assertTrue(player.getOffhandItem().getDamageValue() == 0, "The second katana hit a boat");
-			leave(player);
-		}).thenSucceed();
+		Mob cow = target(helper, EntityTypes.COW, 2.6, 0.5);
+		GameTestSequence sequence = helper.startSequence().thenIdle(READY);
+
+		for (Entity thing : List.of(frame, stand, boat)) {
+			sequence.thenExecute(() -> strike(helper, player, cow)).thenIdle(PAUSE).thenExecute(() -> {
+				click(player, thing);
+				helper.assertTrue(lost(cow) < 2.0F, "A click on a thing did " + lost(cow) + " to the cow beside it");
+				heal(cow);
+			}).thenIdle(LANDED).thenExecute(() -> {
+				helper.assertTrue(frame.getItem().isEmpty() && !frame.isRemoved(), "The frame has " + frame.getItem());
+				helper.assertFalse(stand.isRemoved() || stand.isDeadOrDying(), "The armor stand broke from one click");
+				helper.assertTrue(player.getOffhandItem().getDamageValue() == 0, "The second katana hit something");
+				assertLost(helper, cow, 0.0, "After a click on a thing");
+			}).thenIdle(PAUSE - LANDED).thenExecute(() -> click(player, cow)).thenIdle(LANDED).thenExecute(() -> {
+				assertLost(helper, cow, 2.0 * DAMAGE, "With the next click, where the pattern goes on,");
+				player.getOffhandItem().setDamageValue(0);
+				heal(cow);
+			}).thenIdle(TwoKatanas.PATIENCE);
+		}
+
+		sequence.thenExecute(() -> leave(player)).thenSucceed();
 	}
 
 	@GameTest(maxTicks = 100)
@@ -1013,7 +1062,8 @@ public class KatanaTest {
 			player.attack(dragon.head);
 			first[0] = lost(dragon);
 			helper.assertTrue(first[0] > 0.0F, "The dragon lost nothing");
-		}).thenExecuteFor(LANDED, onlyItsHead).thenExecute(() -> {
+			heal(dragon);
+		}).thenExecuteFor(PAUSE, onlyItsHead).thenExecute(() -> player.attack(dragon.head)).thenExecuteFor(LANDED, onlyItsHead).thenExecute(() -> {
 			float lost = lost(dragon);
 			dragon.discard();
 			helper.assertTrue(lost == 2.0F * first[0], "The dragon lost " + lost + " instead of twice " + first[0]);
@@ -1021,7 +1071,7 @@ public class KatanaTest {
 		}).thenSucceed();
 	}
 
-	/** Who stands beside the target is swept away by the first hit, and by nothing else. */
+	/** Who stands beside the target is swept away by the strike. A one-two hits them instead, and nothing else that hurts has to do with it. */
 	@GameTest(maxTicks = 100)
 	public void sweepingAndOtherDamage(GameTestHelper helper) {
 		ground(helper);
@@ -1031,14 +1081,20 @@ public class KatanaTest {
 		DamageSource blow = helper.getLevel().damageSources().playerAttack(player);
 		float[] swept = {0.0F};
 		helper.startSequence().thenIdle(READY).thenExecute(() -> {
+			player.messages(Packet.class);
 			click(player, cow);
 			swept[0] = lost(beside);
-			helper.assertTrue(swept[0] > 0.0F, "Nobody was swept away");
+			helper.assertTrue(swept[0] > 0.0F && swept[0] < DAMAGE, "Beside the strike it lost " + swept[0]);
+			List<String> seen = soundsAndSlashes(player);
+			helper.assertTrue(seen.equals(List.of("entity.player.attack.sweep 1.0", "sweep_attack")), "The strike is " + seen);
 		}).thenIdle(LANDED).thenExecute(() -> {
-			assertLost(helper, cow, 2.0 * DAMAGE, "With both hits");
+			assertLost(helper, cow, DAMAGE, "With the strike");
 			assertLost(helper, beside, swept[0], "Beside it");
+		}).thenIdle(PAUSE - LANDED).thenExecute(() -> click(player, cow)).thenIdle(LANDED).thenExecute(() -> {
+			assertLost(helper, cow, 3.0 * DAMAGE, "With the one-two");
+			assertLost(helper, beside, swept[0] + 2.0 * DAMAGE, "Beside it");
 		}).thenIdle(READY).thenExecute(() -> {
-			cow.setHealth(cow.getMaxHealth());
+			heal(cow);
 			cow.hurtServer(helper.getLevel(), blow, 3.0F);
 		}).thenIdle(LANDED + 1).thenExecute(() -> {
 			assertLost(helper, cow, 3.0, "Hurt by something else");
@@ -1058,7 +1114,8 @@ public class KatanaTest {
 		ground(helper);
 		Fighter player = twoKatanas(helper);
 		Fighter victim = victim(helper);
-		helper.startSequence().thenIdle(READY).thenExecute(() -> {
+		helper.startSequence().thenIdle(READY).thenExecute(() -> strike(helper, player, victim)).thenIdle(PAUSE).thenExecute(() -> {
+			victim.snapTo(helper.absoluteVec(new Vec3(3.5, 1.0, 1.5)));
 			victim.messages(Packet.class);
 			click(player, victim);
 			assertLost(helper, victim, DAMAGE, "With the first hit");
@@ -1071,23 +1128,28 @@ public class KatanaTest {
 			helper.assertTrue(pushes == 0, "They were pushed " + pushes + " times by the second hit");
 			player.fights = false;
 			victim.fights = false;
-			victim.setHealth(victim.getMaxHealth());
-		}).thenIdle(READY).thenExecute(() -> click(player, victim)).thenIdle(LANDED).thenExecute(() -> {
+			heal(victim);
+		}).thenIdle(PAUSE).thenExecute(() -> click(player, victim)).thenIdle(LANDED).thenExecute(() -> {
 			assertLost(helper, victim, 0.0, "Without PvP");
 			player.fights = true;
 			victim.fights = true;
+		}).thenIdle(PAUSE).thenExecute(() -> {
+			victim.snapTo(helper.absoluteVec(new Vec3(3.5, 1.0, 1.5)));
 			click(player, victim);
+			assertLost(helper, victim, DAMAGE, "With PvP again");
+			helper.assertTrue(player.getOffhandItem().getDamageValue() == 1, "The second katana wore out");
 		}).thenIdle(1).thenExecute(() -> {
 			player.fights = false;
 			victim.fights = false;
 			victim.setHealth(victim.getMaxHealth());
 		}).thenIdle(LANDED).thenExecute(() -> {
 			assertLost(helper, victim, 0.0, "When PvP ended in between");
+			helper.assertTrue(player.getCurrentSwing() != null && player.getCurrentSwing().hand() == InteractionHand.OFF_HAND, "That was no one-two");
 			leave(player, victim);
 		}).thenSucceed();
 	}
 
-	@GameTest(maxTicks = 100)
+	@GameTest(maxTicks = 120)
 	public void friendsAndCreativePlayers(GameTestHelper helper) {
 		ground(helper);
 		Fighter player = twoKatanas(helper);
@@ -1095,7 +1157,7 @@ public class KatanaTest {
 		Scoreboard scoreboard = helper.getLevel().getScoreboard();
 		PlayerTeam team = scoreboard.addPlayerTeam("samurai");
 		team.setAllowFriendlyFire(false);
-		helper.startSequence().thenIdle(READY).thenExecute(() -> {
+		helper.startSequence().thenIdle(READY).thenExecute(() -> strike(helper, player, victim)).thenIdle(PAUSE).thenExecute(() -> {
 			// Fighters all have the same name.
 			scoreboard.addPlayerToTeam(player.getScoreboardName(), team);
 			click(player, victim);
@@ -1103,9 +1165,9 @@ public class KatanaTest {
 			scoreboard.removePlayerTeam(team);
 			assertLost(helper, victim, 0.0, "As a friend");
 			victim.setGameMode(GameType.CREATIVE);
-		}).thenIdle(READY).thenExecute(() -> click(player, victim)).thenIdle(LANDED).thenExecute(() -> {
+		}).thenIdle(PAUSE).thenExecute(() -> click(player, victim)).thenIdle(LANDED).thenExecute(() -> {
 			assertLost(helper, victim, 0.0, "In creative mode");
-			helper.assertTrue(player.getMainHandItem().getDamageValue() == 0 && player.getOffhandItem().getDamageValue() == 0, "The katanas wore out");
+			helper.assertTrue(player.getMainHandItem().getDamageValue() == 1 && player.getOffhandItem().getDamageValue() == 0, "The katanas wore out");
 			leave(player, victim);
 		}).thenSucceed();
 	}
@@ -1119,13 +1181,17 @@ public class KatanaTest {
 		ItemStack shield = new ItemStack(Items.SHIELD);
 		victim.setItemInHand(InteractionHand.MAIN_HAND, shield);
 		victim.snapTo(victim.position(), 90.0F, 0.0F);
-		helper.startSequence().thenIdle(READY).thenExecute(() -> victim.startUsingItem(InteractionHand.MAIN_HAND)).thenIdle(10).thenExecute(() -> {
+		helper.startSequence().thenIdle(READY).thenExecute(() -> {
+			strike(helper, player, victim);
+			victim.startUsingItem(InteractionHand.MAIN_HAND);
+		}).thenIdle(PAUSE).thenExecute(() -> {
 			click(player, victim);
 			assertLost(helper, victim, 0.0, "Behind a shield");
 		}).thenIdle(LANDED).thenExecute(() -> {
 			assertLost(helper, victim, 0.0, "Behind a shield after both hits");
 			victim.stopUsingItem();
-		}).thenIdle(READY).thenExecute(() -> {
+		}).thenIdle(PAUSE).thenExecute(() -> {
+			// A shield doesn't count as a hit, so this is still the first one-two.
 			click(player, victim);
 			assertLost(helper, victim, DAMAGE, "Without the shield");
 			victim.startUsingItem(InteractionHand.MAIN_HAND);
@@ -1135,6 +1201,7 @@ public class KatanaTest {
 			}
 		}).thenIdle(LANDED).thenExecute(() -> {
 			assertLost(helper, victim, DAMAGE, "With the shield up again");
+			helper.assertTrue(player.getCurrentSwing() != null && player.getCurrentSwing().hand() == InteractionHand.OFF_HAND, "That was no one-two");
 			leave(player, victim);
 		}).thenSucceed();
 	}
@@ -1144,7 +1211,7 @@ public class KatanaTest {
 		ground(helper);
 		Fighter player = twoKatanas(helper);
 		Mob cow = cow(helper);
-		helper.startSequence().thenIdle(2).thenExecute(() -> player.setGameMode(GameType.CREATIVE)).thenIdle(READY).thenExecute(() -> click(player, cow)).thenIdle(LANDED).thenExecute(() -> {
+		helper.startSequence().thenIdle(2).thenExecute(() -> player.setGameMode(GameType.CREATIVE)).thenIdle(READY).thenExecute(() -> strike(helper, player, cow)).thenIdle(PAUSE).thenExecute(() -> click(player, cow)).thenIdle(LANDED).thenExecute(() -> {
 			assertLost(helper, cow, 2.0 * DAMAGE, "In creative mode");
 			helper.assertTrue(player.getMainHandItem().getDamageValue() == 0 && player.getOffhandItem().getDamageValue() == 0, "The katanas wore out");
 			helper.assertFalse(player.getMainHandItem().getItem().canDestroyBlock(player.getMainHandItem(), Blocks.STONE.defaultBlockState(), helper.getLevel(), BlockPos.ZERO, player), "It breaks blocks in creative mode");
@@ -1158,7 +1225,7 @@ public class KatanaTest {
 		ground(helper);
 		Fighter player = twoKatanas(helper);
 		Wolf wolf = target(helper, EntityTypes.WOLF, 3.5, 1.5);
-		helper.startSequence().thenIdle(READY).thenExecute(() -> click(player, wolf)).thenIdle(1).thenExecute(() -> {
+		helper.startSequence().thenIdle(READY).thenExecute(() -> strike(helper, player, wolf)).thenIdle(PAUSE).thenExecute(() -> click(player, wolf)).thenIdle(1).thenExecute(() -> {
 			wolf.getAttribute(Attributes.MAX_HEALTH).setBaseValue(HUGE);
 			wolf.tame(player);
 			wolf.getAttribute(Attributes.MAX_HEALTH).setBaseValue(HUGE);
@@ -1183,30 +1250,30 @@ public class KatanaTest {
 
 		for (int i = 1; i <= 3; i++) {
 			int round = i;
-			sequence.thenExecute(() -> click(first, cow)).thenIdle(10).thenExecute(() -> click(second, cow)).thenIdle(10)
-					.thenExecute(() -> assertLost(helper, cow, 4.0 * DAMAGE * round, "After round " + round));
+			sequence.thenExecute(() -> click(first, cow)).thenIdle(PAUSE).thenExecute(() -> click(second, cow)).thenIdle(PAUSE)
+					.thenExecute(() -> assertLost(helper, cow, 2.0 * DAMAGE * (2 * round - 1), "After round " + round));
 		}
 
-		sequence.thenIdle(READY).thenExecute(() -> {
-			cow.setHealth(cow.getMaxHealth());
+		sequence.thenExecute(() -> strike(helper, first, cow)).thenIdle(2).thenExecute(() -> strike(helper, second, cow)).thenIdle(PAUSE).thenExecute(() -> {
 			click(first, cow);
 			click(second, cow);
 		}).thenIdle(LANDED).thenExecute(() -> {
 			assertLost(helper, cow, 2.0 * DAMAGE, "When both click in the same moment");
-			helper.assertTrue(first.getOffhandItem().getDamageValue() == 4 && second.getOffhandItem().getDamageValue() == 3, "They hit " + first.getOffhandItem().getDamageValue() + " and " + second.getOffhandItem().getDamageValue() + " times");
+			helper.assertTrue(first.getOffhandItem().getDamageValue() == 3 && second.getOffhandItem().getDamageValue() == 2, "They hit " + first.getOffhandItem().getDamageValue() + " and " + second.getOffhandItem().getDamageValue() + " times");
 			leave(first, second);
 		}).thenSucceed();
 	}
 
-	/** On a slow server several clicks arrive in the same tick. */
+	/** On a slow server several clicks arrive in the same tick. Only the first one is charged, and the pattern goes one step further. */
 	@GameTest(maxTicks = 100)
 	public void severalClicksInOneTick(GameTestHelper helper) {
 		ground(helper);
 		Fighter player = twoKatanas(helper);
 		Mob cow = cow(helper);
-		Mob pig = target(helper, EntityTypes.PIG, 1.5, 4.0);
+		// Behind the player, where no one-two gets to.
+		Mob pig = target(helper, EntityTypes.PIG, 0.5, 3.0);
 		float[] weak = {0.0F};
-		helper.startSequence().thenIdle(READY).thenExecute(() -> {
+		helper.startSequence().thenIdle(READY).thenExecute(() -> strike(helper, player, cow)).thenIdle(PAUSE).thenExecute(() -> {
 			click(player, cow);
 			click(player, cow);
 			click(player, cow);
@@ -1217,8 +1284,13 @@ public class KatanaTest {
 			assertLost(helper, cow, DAMAGE, "After three clicks");
 		}).thenIdle(LANDED).thenExecute(() -> {
 			assertLost(helper, cow, 2.0 * DAMAGE, "With one second hit");
-			assertLost(helper, pig, 2.0 * weak[0], "The pig after its second hit");
-			helper.assertTrue(player.getMainHandItem().getDamageValue() == 2 && player.getOffhandItem().getDamageValue() == 2, "They wore out by " + player.getMainHandItem().getDamageValue() + " and " + player.getOffhandItem().getDamageValue());
+			assertLost(helper, pig, weak[0], "The pig after a weak click");
+			helper.assertTrue(player.getMainHandItem().getDamageValue() == 3 && player.getOffhandItem().getDamageValue() == 1, "They wore out by " + player.getMainHandItem().getDamageValue() + " and " + player.getOffhandItem().getDamageValue());
+		}).thenIdle(PAUSE - LANDED).thenExecute(() -> click(player, cow)).thenIdle(PAUSE).thenExecute(() -> {
+			assertLost(helper, cow, 4.0 * DAMAGE, "With the second one-two");
+			click(player, cow);
+		}).thenIdle(LANDED).thenExecute(() -> {
+			assertLost(helper, cow, 5.0 * DAMAGE, "With the strike after that");
 			leave(player);
 		}).thenSucceed();
 	}
@@ -1229,7 +1301,7 @@ public class KatanaTest {
 		ground(helper);
 		Fighter player = twoKatanas(helper);
 		GameTestSequence sequence = helper.startSequence().thenIdle(READY);
-		int[] results = {0, 0};
+		int[] results = {0, 0, 0};
 
 		for (int i = 0; i < 12; i++) {
 			Mob[] enderman = {null};
@@ -1241,12 +1313,14 @@ public class KatanaTest {
 				results[near ? 0 : 1]++;
 				helper.assertTrue(lost(enderman[0]) == DAMAGE || lost(enderman[0]) == 2.0F * DAMAGE, "It lost " + lost(enderman[0]));
 				helper.assertTrue(near || lost(enderman[0]) == DAMAGE, "It got away and was hit anyway");
+				results[2] += lost(enderman[0]) > DAMAGE ? 1 : 0;
 				enderman[0].discard();
 			}).thenIdle(10);
 		}
 
 		sequence.thenExecute(() -> {
-			measured(results[1] + " of 12 endermen got away from the second hit");
+			measured(results[1] + " of 12 endermen got away, and " + results[2] + " were hit twice by the 8 one-twos");
+			helper.assertTrue(results[2] > 0 && results[2] <= 8, results[2] + " were hit twice");
 			leave(player);
 		}).thenSucceed();
 	}

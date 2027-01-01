@@ -31,6 +31,7 @@ public final class Katanas {
 	}
 
 	public static void initialize() {
+		TwoKatanas.initialize();
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.INGREDIENTS).register(tab -> {
 			tab.insertAfter(Items.IRON_NUGGET, FERRITE_DUST, PUREST_IRON_NUGGET);
 			tab.insertAfter(Items.IRON_INGOT, PUREST_IRON_INGOT);
