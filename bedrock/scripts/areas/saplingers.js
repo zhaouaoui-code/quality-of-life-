@@ -12,11 +12,12 @@ world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
 });
 
 if (TESTING) {
-    /** What the tests can ask for: a saplinger around a place, the same as after a restart, and how long plans take. */
+    /** What the tests can ask for: a saplinger around a place, the same as after a restart or when a player joins, and how long plans take. */
     system.afterEvents.scriptEventReceive.subscribe(({ id, message }) => {
-        const { dimension, at } = JSON.parse(message || "{}");
+        const { dimension, at, name } = JSON.parse(message || "{}");
         if (id === "quality_of_life:saplingers_spawn") spawnNear(world.getDimension(dimension), at);
         else if (id === "quality_of_life:saplingers_restart") resume();
+        else if (id === "quality_of_life:saplingers_join") for (const player of world.getPlayers({ name })) leaveTrunk(player);
         else if (id === "quality_of_life:saplingers_plan") {
             for (const kind of KINDS) {
                 const work = planPlant(kind, world.getDimension(dimension), at);

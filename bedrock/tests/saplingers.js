@@ -54,6 +54,7 @@ async function feed(t, player, saplinger, treat = "carrot") {
     const back = player.location;
     player.teleport({ x, y, z: z + 4 }, { facingLocation: saplinger.location });
     await offer(t, player, saplinger, treat);
+    await t.wait(1);
     player.teleport(back);
     return t.until(() => !saplinger.isValid, 200, `${saplinger.isValid && saplinger.typeId} takes the treat`);
 }
@@ -299,17 +300,20 @@ test("the place of a player who left the game stays free", async (t) => {
 }, { ticks: 1200 });
 
 test("who comes back inside a trunk gets out", async (t) => {
-    t.fill(-2, 0, -2, 2, 5, 2, "minecraft:spruce_log");
-    const listener = world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => t.log("came", player.name, initialSpawn, t.relative(player.location), t.relative(player.getHeadLocation()), t.dimension.getBlock(player.getHeadLocation())?.typeId));
-    t.cleanup.push(() => world.afterEvents.playerSpawn.unsubscribe(listener));
-    await t.wait(5);
     const player = t.player(0, 0, 0);
-    for (let i = 0; i < 5; i++) {
-        t.log("stands at", t.relative(player.location));
+    await t.wait(5);
+    const join = async () => {
+        // Simulated players come into the world above or below the blocks, so the test says when somebody is there.
+        system.sendScriptEvent("quality_of_life:saplingers_join", JSON.stringify({ name: player.name }));
         await t.wait(2);
-    }
-    const at = t.relative(player.location);
-    t.ok(Math.max(Math.abs(at.x), Math.abs(at.z)) > 2, "beside the trunk");
+        return t.relative(player.location);
+    };
+    const before = await join();
+    t.ok(Math.abs(before.x - 0.5) < 0.1 && Math.abs(before.z - 0.5) < 0.1, "stays where there is room");
+    t.fill(-2, 0, -2, 2, 5, 2, "minecraft:spruce_log");
+    const at = await join();
+    t.log("stands at", at);
+    t.ok(Math.max(Math.abs(at.x - 0.5), Math.abs(at.z - 0.5)) > 2 && at.y > -0.1, "beside the trunk");
 });
 
 test("a plant goes on growing after a restart", async (t) => {
