@@ -39,6 +39,11 @@ public class MushroomHutStructure extends BuildingStructure {
 		return generator.getSeaLevel();
 	}
 
+	@Override
+	protected int reach() {
+		return HutSites.REACH;
+	}
+
 	/** By hand it is built right here, no matter whether the island has one. */
 	@Override
 	protected Optional<MushroomHutPiece> findPlace(GenerationContext context) {

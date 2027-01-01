@@ -80,7 +80,7 @@ For 3, 6 or 9 minutes, sprinting costs you no hunger at all, and you can even sp
 A villager without a job who finds a French press becomes a **barista**. Baristas buy your berries and beans and sell coffee, and later also saplings, pans, French presses and dark roast beans.
 
 Small **cafés** out of coffee wood stand in savannas that you newly explore. A barista sells coffee through the window there, and two chests have berries, beans and some everyday loot.
-`/teleport cafe` brings you to the nearest one.
+With cheats on, `/teleport cafe` brings you to the nearest one.
 
 The pan also **finds gold and iron**: hold right-click with it on sand or gravel to sift the block away. Deserts, mesas and their rivers have gold nuggets, and mesas have the most.
 Rivers near cherry groves have iron nuggets and **ferrite dust**. With a lot of luck it is a whole ingot. Everything stays in the pan until you put it down and right-click it.

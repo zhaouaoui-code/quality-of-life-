@@ -1,7 +1,6 @@
 package qualityoflife.test;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumMap;
@@ -15,7 +14,6 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
-import java.util.stream.Stream;
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -30,8 +28,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
@@ -61,8 +59,6 @@ import net.minecraft.world.level.block.entity.ShelfBlockEntity;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.entity.SignTextSlot;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.border.WorldBorder;
-import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
 import net.minecraft.world.level.levelgen.flat.FlatLayerInfo;
@@ -113,19 +109,19 @@ public class CafeTest {
 		return FROM_ELSEWHERE.stream().anyMatch(name::contains);
 	}
 
-	private static Holder<Structure> cafe(ServerLevel level) {
+	static Holder<Structure> cafe(ServerLevel level) {
 		return Structures.get(level, "cafe");
 	}
 
-	private static RandomSpreadStructurePlacement placement(ServerLevel level) {
+	static RandomSpreadStructurePlacement placement(ServerLevel level) {
 		return Structures.placement(level, "cafes");
 	}
 
-	private static Holder<StructureSet> cafes(ServerLevel level) {
+	static Holder<StructureSet> cafes(ServerLevel level) {
 		return level.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET).getOrThrow(ResourceKey.create(Registries.STRUCTURE_SET, QualityOfLife.id("cafes")));
 	}
 
-	private static CafePiece piece(StructureStart start) {
+	static CafePiece piece(StructureStart start) {
 		return (CafePiece) start.getPieces().getFirst();
 	}
 
@@ -180,9 +176,43 @@ public class CafeTest {
 		helper.succeed();
 	}
 
+	/** Counts the places in chests. It is a café and no bakery, and a few villager things are enough. */
+	@GameTest
+	public void chestsHaveMostlyCoffee(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		LootTable table = level.getServer().reloadableRegistries().getLootTable(LOOT);
+		LootParams params = new LootParams.Builder(level).withParameter(LootContextParams.ORIGIN, helper.absoluteVec(Vec3.ZERO)).create(LootContextParamSets.CHEST);
+		SimpleContainer chest = new SimpleContainer(27);
+		int places = 0;
+		int others = 0;
+		int crowded = 0;
+		int bread = 0;
+		int emeralds = 0;
+
+		for (int i = 1; i <= 2000; i++) {
+			chest.clearContent();
+			table.fill(chest, params, i);
+			Map<Item, Integer> counts = new HashMap<>();
+			chest.getItems().stream().filter(stack -> !stack.isEmpty()).forEach(stack -> counts.merge(stack.getItem(), 1, Integer::sum));
+			int all = counts.values().stream().mapToInt(Integer::intValue).sum();
+			int coffee = counts.getOrDefault(CoffeeWood.SAPLING.asItem(), 0) + Coffee.BEANS.values().stream().mapToInt(bean -> counts.getOrDefault(bean, 0)).sum();
+			places += all;
+			others += all - coffee;
+			crowded += all - coffee > coffee ? 1 : 0;
+			bread += Collections.max(counts.entrySet(), Map.Entry.comparingByValue()).getKey() == Items.BREAD ? 1 : 0;
+			emeralds += counts.containsKey(Items.EMERALD) ? 1 : 0;
+		}
+
+		System.out.println("Café: of 2000 chests " + 100 * others / places + " % of the places have no coffee in them, " + crowded + " chests have more of them than of coffee, " + bread
+				+ " have bread in the most places, and " + emeralds + " have emeralds");
+		helper.assertTrue(others * 100 < places * 40 && crowded < 100 && bread < 140, "Too much everyday loot: " + others + " of " + places + " places, more than coffee in " + crowded + " chests, mostly bread in " + bread);
+		helper.assertTrue(emeralds > 900, "Emeralds in only " + emeralds);
+		helper.succeed();
+	}
+
 	// The building
 
-	private static CafePiece build(ServerLevel level, BlockPos middle, Rotation rotation) {
+	static CafePiece build(ServerLevel level, BlockPos middle, Rotation rotation) {
 		CafePiece cafe = new CafePiece(level.getStructureTemplateManager(), middle, rotation);
 		Structures.place(level, new StructureStart(cafe(level).value(), ChunkPos.containing(middle), 0, new PiecesContainer(List.of(cafe))), rotation.ordinal());
 		// The game limits the one that it builds to the chunk that it built last.
@@ -240,7 +270,7 @@ public class CafeTest {
 		return level.getEntitiesOfClass(Villager.class, AABB.of(cafe.getBoundingBox()).inflate(4.0));
 	}
 
-	private static void assertCafe(GameTestHelper helper, ServerLevel level, CafePiece cafe, int groundHeight, String where) {
+	static void assertCafe(GameTestHelper helper, ServerLevel level, CafePiece cafe, int groundHeight, String where) {
 		Map<Block, Integer> counts = new HashMap<>();
 		BlockPos middle = cafe.middle();
 
@@ -261,6 +291,8 @@ public class CafeTest {
 				.forEach((block, count) -> helper.assertTrue(count.equals(counts.get(block)), counts.get(block) + " of " + block + where));
 		helper.assertTrue(counts.values().stream().mapToInt(Integer::intValue).sum() == 12 * 8 * 12 + 58, "Another number of blocks: " + counts + where);
 		helper.assertTrue(level.getBlockState(at(cafe, PRESS)).getValue(FrenchPressBlock.LIQUID) == FrenchPressBlock.Liquid.NONE, "The press is not empty" + where);
+		// The other way round its handle would be in front of the barista's face.
+		helper.assertTrue(level.getBlockState(at(cafe, PRESS)).getValue(FrenchPressBlock.FACING) == cafe.doorSide().getOpposite(), "The handle of the press points to the middle of the window" + where);
 
 		for (BlockPos pos : BlockPos.betweenClosed(at(cafe, -5, 0, -4), at(cafe, 6, 8, 7))) {
 			switch (level.getBlockEntity(pos)) {
@@ -514,7 +546,7 @@ public class CafeTest {
 
 	// Where in the world
 
-	private static boolean isSavanna(BiomeResolver biomes, int x, int y, int z) {
+	static boolean isSavanna(BiomeResolver biomes, int x, int y, int z) {
 		return SAVANNAS.stream().anyMatch(biomes.getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(y), QuartPos.fromBlock(z))::is);
 	}
 
@@ -522,7 +554,7 @@ public class CafeTest {
 		return world.ask(cafe(world.level()), chunk, cafe(world.level()).value().biomes()::contains);
 	}
 
-	private static String name(StructureStart start) {
+	static String name(StructureStart start) {
 		return start.isValid() ? start.getChunkPos() + " " + piece(start).middle().toShortString() + " " + piece(start).getRotation() : "nothing";
 	}
 
@@ -556,8 +588,8 @@ public class CafeTest {
 			int savannas = (int) asked.stream().filter(chunk -> isSavanna(biomes, chunk.getMiddleBlockX(), 319, chunk.getMiddleBlockZ())).count();
 			squares += savannas;
 			all += starts.size();
-			System.out.println("Café: " + starts.size() + " with the seed " + seed + " for " + savannas + " of " + asked.size() + " chunks that are in a savanna, " + duration / asked.size()
-					+ " us for each chunk that asks");
+			System.out.println("Café: " + starts.size() + " with the seed " + seed + " for " + savannas + " of " + asked.size() + " chunks that are in a savanna, " + duration / savannas / 1000
+					+ " ms for each of them");
 
 			for (StructureStart start : starts) {
 				CafePiece cafe = piece(start);
@@ -587,13 +619,14 @@ public class CafeTest {
 				}
 			}
 
-			BuildingSearch search = new BuildingSearch(Cafe.BUILDING.key(), level.registryAccess(), world.generator(),
-					ChunkGeneratorStructureState.createForFlat(world.random(), seed, ChunkPos.ZERO, world.generator().getBiomeSource(), Stream.of(cafes(level))), level.getStructureTemplateManager(),
-					Structures.OVERWORLD_HEIGHT, new WorldBorder());
+			BuildingSearch search = CafeCommandTest.search(world.forgetful(), chunk -> null);
 			StructureStart nearest = starts.stream().min(Comparator.comparingDouble(start -> Math.hypot(piece(start).middle().getX(), piece(start).middle().getZ()))).orElseThrow();
 			time = System.nanoTime();
 			String found = name(search.find(BlockPos.ZERO, start -> true).start());
-			System.out.println("Café: the nearest one is " + found + ", found in " + (System.nanoTime() - time) / 1000000 + " ms");
+			long first = (System.nanoTime() - time) / 1000000;
+			time = System.nanoTime();
+			search.find(BlockPos.ZERO, start -> true);
+			System.out.println("Café: the nearest one is " + found + ", found in " + first + " ms, and the second time in " + (System.nanoTime() - time) / 1000000 + " ms");
 			helper.assertTrue(found.equals(name(nearest)), "The command finds " + found + " instead of " + name(nearest) + " with the seed " + seed);
 
 			Collections.shuffle(asked, new Random(seed));
@@ -616,9 +649,9 @@ public class CafeTest {
 	public void oddWorldsAreFine(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		Holder<Biome> savanna = level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(Biomes.SAVANNA);
-		Structures.World overworld = Structures.World.overworld(level, 5L);
-		Structures.World nothing = new Structures.World(level, Structures.flat(savanna), overworld.random(), 5L, Structures.OVERWORLD_HEIGHT);
-		Structures.World grass = new Structures.World(level, Structures.flat(savanna, new FlatLayerInfo(130, Blocks.STONE)), overworld.random(), 5L, Structures.OVERWORLD_HEIGHT);
+		// A world of its own for each, because what is known about the land of a world is remembered.
+		Structures.World nothing = new Structures.World(level, Structures.flat(savanna), Structures.World.overworld(level, 5L).random(), 5L, Structures.OVERWORLD_HEIGHT);
+		Structures.World grass = new Structures.World(level, Structures.flat(savanna, new FlatLayerInfo(130, Blocks.STONE)), Structures.World.overworld(level, 5L).random(), 5L, Structures.OVERWORLD_HEIGHT);
 		List<ChunkPos> asked = ChunkPos.rangeClosed(new ChunkPos(0, 0), new ChunkPos(127, 127)).filter(chunk -> placement(level).getPotentialStructureChunk(5L, chunk.x(), chunk.z()).equals(chunk)).toList();
 		helper.assertTrue(asked.stream().noneMatch(chunk -> find(nothing, chunk).isValid()), "A café in the void");
 		helper.assertTrue(!nothing.ask(cafe(level), new ChunkPos(3, 3), biome -> true).isValid(), "A café in the void, by hand");

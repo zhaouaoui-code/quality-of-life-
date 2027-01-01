@@ -3,9 +3,12 @@ package qualityoflife.coffee;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.IntStream;
 
+import com.google.common.collect.MapMaker;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -21,6 +24,7 @@ import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.GenerationStep;
+import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.BuiltinStructureSets;
 import net.minecraft.world.level.levelgen.structure.Structure;
@@ -57,6 +61,9 @@ public class CafeStructure extends BuildingStructure {
 	private static final int VILLAGE_DISTANCE = 7;
 	private static final int OTHER_DISTANCE = 3;
 
+	/** What is known about the chunks of each world that were asked, because to look at the land takes long. The keys are weak, so that closed worlds are forgotten. */
+	private final Map<RandomState, Map<ChunkPos, Optional<Site>>> sites = new MapMaker().weakKeys().makeMap();
+
 	private record Site(BlockPos middle, Rotation rotation, int slope) {
 	}
 
@@ -71,9 +78,15 @@ public class CafeStructure extends BuildingStructure {
 	}
 
 	@Override
+	protected int reach() {
+		return REACH;
+	}
+
+	@Override
 	protected Optional<CafePiece> findPlace(GenerationContext context) {
-		Site site = isAskedByHand(context) ? look(context, context.chunkPos(), Integer.MAX_VALUE) : findSite(context);
-		return site == null ? Optional.empty() : Optional.of(new CafePiece(context.structureTemplateManager(), site.middle, site.rotation));
+		Optional<Site> site = isAskedByHand(context) ? Optional.ofNullable(look(context, context.chunkPos(), Integer.MAX_VALUE))
+				: sites.computeIfAbsent(context.randomState(), world -> new ConcurrentHashMap<>()).computeIfAbsent(context.chunkPos(), chunk -> Optional.ofNullable(findSite(context)));
+		return site.map(found -> new CafePiece(context.structureTemplateManager(), found.middle, found.rotation));
 	}
 
 	/** The start chunk itself, or the flattest place around it. */

@@ -208,7 +208,7 @@ public class HutCommandTest {
 	private static BuildingSearch search(ServerLevel level, ChunkGenerator generator, ResourceKey<NoiseGeneratorSettings> settings, long seed, WorldBorder border) {
 		return new BuildingSearch(Shrooms.HUT.key(), level.registryAccess(), generator,
 				ChunkGeneratorStructureState.createForFlat(random(level, settings, seed), seed, ChunkPos.ZERO, generator.getBiomeSource(), Stream.of(huts(level))),
-				level.getStructureTemplateManager(), OVERWORLD_HEIGHT, border);
+				level.getStructureTemplateManager(), OVERWORLD_HEIGHT, border, chunk -> null);
 	}
 
 	/** Even land, so that the hut of each island is near its middle. */

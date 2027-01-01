@@ -125,7 +125,7 @@
   {"pos": [0, 2, 2], "block": "minecraft:brown_carpet"},
   {"pos": [3, 2, 2], "block": "quality_of_life:coffee_planks"},
   {"pos": [-3, 2, 3], "block": "quality_of_life:coffee_log", "state": {"axis": "y"}},
-  {"pos": [-2, 2, 3], "block": "quality_of_life:french_press", "state": {"facing": "south"}},
+  {"pos": [-2, 2, 3], "block": "quality_of_life:french_press", "state": {"facing": "north"}},
   {"pos": [-1, 2, 3], "block": "minecraft:brown_carpet"},
   {"pos": [0, 2, 3], "block": "quality_of_life:stripped_coffee_log", "state": {"axis": "y"}},
   {"pos": [1, 2, 3], "block": "quality_of_life:coffee_door", "state": {"half": "upper", "facing": "north", "hinge": "left", "open": "false"}},

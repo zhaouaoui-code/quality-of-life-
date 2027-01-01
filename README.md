@@ -450,7 +450,7 @@ have a full bucket from an older version, right-click the ground to put the vill
   - Stand on the terrace to trade through the window. The barista stays behind the counter for good, and zombies can't get in there.
   - Go in through the door and the little gate for the 2 chests. Each has coffee berries and beans of all 3 roasts, and some everyday things such as bread, paper and emeralds.
   - The French press in the window works, and there are berries in the 2 pans at the side. They start to dry when you come there for the first time.
-  - `/locate structure quality_of_life:cafe` finds the nearest café, and `/teleport cafe` or `/tp cafe` brings you to its door.
+  - With cheats on, `/teleport cafe` or `/tp cafe` brings you to the door of the nearest café. `/locate structure quality_of_life:cafe` shows a place up to 45 blocks beside it; look for the smoke.
 - **Tame goats:** feed a goat coffee berries. Each one tames it with a chance of 1 in 3, and you see hearts when it worked. Kids can be tamed too, and the kids of two of your goats are yours from the start.
   - It follows you like a wolf and turns up next to you when it falls too far behind. Right-click it with an empty hand to let it stay where it is, and again to take it along.
   - It rams your enemies: whoever attacks you or your goat, whomever you attack, and monsters within 10 blocks that it can see and reach, creepers too. It lowers its head, runs up and

@@ -32,6 +32,9 @@ public abstract class BuildingStructure extends Structure {
 	/** At which height a chunk is asked for its biome, before anyone looks at the height of its ground. */
 	protected abstract int biomeHeight(ChunkGenerator generator, LevelHeightAccessor height);
 
+	/** How many chunks away from the one that it starts in the building may stand. */
+	protected abstract int reach();
+
 	/** The building that starts in this chunk, if there is a place for it. */
 	protected abstract Optional<? extends BuildingPiece> findPlace(GenerationContext context);
 

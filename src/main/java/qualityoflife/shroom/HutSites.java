@@ -33,7 +33,7 @@ final class HutSites {
 	/** What a place in the water costs. More than any hill. */
 	private static final int WET = 1000;
 	/** How many chunks away from its start chunk a hut may stand. The game allows 8, including half of the hut. */
-	private static final int REACH = 3;
+	static final int REACH = 3;
 	/** How many remembered answers there are at most for a world. */
 	private static final int MAX_ANSWERS = 1 << 15;
 

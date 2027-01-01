@@ -2,16 +2,20 @@ package qualityoflife.test;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Random;
+import java.util.Set;
 import java.util.function.Predicate;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelHeightAccessor;
@@ -19,6 +23,10 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.biome.MultiNoiseBiomeSource;
 import net.minecraft.world.level.biome.MultiNoiseBiomeSourceParameterLists;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.FlatLevelSource;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -71,6 +79,65 @@ final class Structures {
 		Collections.shuffle(chunks, new Random(seed));
 		chunks.forEach(chunk -> start.placeInChunk(level, level.structureManager(), level.getChunkSource().getGenerator(), level.getRandom(),
 				new BoundingBox(chunk.getMinBlockX(), level.getMinY(), chunk.getMinBlockZ(), chunk.getMaxBlockX(), level.getMaxY(), chunk.getMaxBlockZ()), chunk));
+	}
+
+	/**
+	 * What is left of trees around a building that were only taken away in part: logs without any leaf, and leaves that no log
+	 * holds. It goes by the blocks, because leaves remember how far away their log was. Fallen trees never have leaves.
+	 */
+	static List<String> remains(ServerLevel level, BlockPos from, BlockPos to, BoundingBox building) {
+		Set<BlockPos> leaves = new HashSet<>();
+		Set<BlockPos> held = new HashSet<>();
+
+		for (BlockPos pos : BlockPos.betweenClosed(from.offset(-LeavesBlock.DECAY_DISTANCE, 0, -LeavesBlock.DECAY_DISTANCE), to.offset(LeavesBlock.DECAY_DISTANCE, 0, LeavesBlock.DECAY_DISTANCE))) {
+			BlockState state = level.getBlockState(pos);
+
+			if (state.is(BlockTags.LEAVES) && !state.getValueOrElse(LeavesBlock.PERSISTENT, false)) {
+				leaves.add(pos.immutable());
+			} else if (state.is(BlockTags.LOGS) && !building.isInside(pos)) {
+				held.add(pos.immutable());
+			}
+		}
+
+		List<BlockPos> logs = List.copyOf(held);
+
+		for (int step = 1; step < LeavesBlock.DECAY_DISTANCE; step++) {
+			held.addAll(held.stream().flatMap(pos -> Direction.stream().map(pos::relative)).filter(leaves::contains).toList());
+		}
+
+		BoundingBox area = BoundingBox.fromCorners(from, to);
+		List<String> remains = new ArrayList<>(leaves.stream().filter(pos -> area.isInside(pos) && !held.contains(pos)).map(pos -> "a leaf without a log at " + pos.toShortString()).toList());
+		Set<BlockPos> seen = new HashSet<>();
+
+		for (BlockPos log : logs) {
+			if (!area.isInside(log) || !seen.add(log)) {
+				continue;
+			}
+
+			List<BlockPos> trunk = new ArrayList<>(List.of(log));
+			boolean isTree = false;
+
+			for (int i = 0; i < trunk.size(); i++) {
+				for (BlockPos next : BlockPos.betweenClosed(trunk.get(i).offset(-1, -1, -1), trunk.get(i).offset(1, 1, 1))) {
+					BlockState state = level.getBlockState(next);
+					isTree |= state.is(BlockTags.LEAVES);
+
+					if (state.is(BlockTags.LOGS) && !building.isInside(next) && !seen.contains(next)) {
+						seen.add(next.immutable());
+						trunk.add(next.immutable());
+					}
+				}
+			}
+
+			boolean isFallen = !level.getBlockState(log).is(Blocks.ACACIA_LOG) && (trunk.size() == 1 ? BlockPos.betweenClosedStream(log.offset(-5, -2, -5), log.offset(5, 2, 5)) : trunk.stream())
+					.map(level::getBlockState).anyMatch(state -> state.is(BlockTags.LOGS) && state.getValueOrElse(RotatedPillarBlock.AXIS, Direction.Axis.Y) != Direction.Axis.Y);
+
+			if (!isTree && !isFallen) {
+				remains.add(trunk.size() + " logs without leaves at " + log.toShortString());
+			}
+		}
+
+		return remains;
 	}
 
 	static boolean isFree(ServerLevel level, BlockPos pos) {

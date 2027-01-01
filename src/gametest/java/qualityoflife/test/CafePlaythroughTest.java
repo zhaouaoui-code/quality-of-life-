@@ -1,8 +1,10 @@
 package qualityoflife.test;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.stream.Stream;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -17,7 +19,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.tags.BlockTags;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.monster.Monster;
@@ -27,17 +28,19 @@ import net.minecraft.world.entity.player.ChatVisiblity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 
 import qualityoflife.building.BuildingPiece;
 import qualityoflife.building.BuildingSearch;
@@ -53,6 +56,8 @@ import qualityoflife.coffee.Roast;
 public class CafePlaythroughTest extends Playthrough {
 	private static final List<String> SEEDS = List.of("cafe", "savanna", "mushrooms");
 	private static final int CAFES = 7;
+	/** Where to look at one from. The best place is the one without trees in between. */
+	private static final List<Vec3> FRONT = List.of(new Vec3(9.0, 5.5, 15.0), new Vec3(-7.0, 5.5, 15.0), new Vec3(1.0, 5.5, 16.0), new Vec3(6.5, 4.0, 11.0), new Vec3(-5.0, 4.0, 11.0), new Vec3(1.0, 3.5, 11.0));
 
 	private int frames;
 	/** The one in the films. */
@@ -149,15 +154,27 @@ public class CafePlaythroughTest extends Playthrough {
 		for (int i = 0; i < cafes.size(); i++) {
 			CafePiece each = cafes.get(i);
 			this.cafe = each;
-			watch(9.0, 5.5, 15.0, 0.5, 2.0, 2.0);
+			String name = "cafe-in-the-world-" + onServer(level -> Long.toHexString(level.getSeed() & 0xffff)) + "-" + (i + 1);
+			Vec3 eyes = onServer(level -> Collections.max(FRONT, Comparator.comparingInt(place -> countVisible(level, place))));
+			watch(eyes.x, eyes.y, eyes.z, 0.5, 2.0, 2.0);
 			context.waitTicks(40);
 			world.getConnection().waitForChunksRender();
-			photograph("cafe-in-the-world-" + onServer(level -> Long.toHexString(level.getSeed() & 0xffff)) + "-" + (i + 1));
+			photograph(name);
+			// From behind and above one sees what is left of trees all around it.
+			watch(0.5, 24.0, -17.0, 0.5, 0.0, 0.0);
+			photograph(name + "-from-above");
 		}
 
 		this.cafe = onServer(level -> cafes.stream().min(Comparator.comparingInt(each -> bumps(level, each))).orElseThrow());
 		server(level -> cafes.forEach(each -> around(each).forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), false))));
 		check(problems.isEmpty(), String.join("; ", problems));
+	}
+
+	/** How many parts of it one sees from there. */
+	private int countVisible(ServerLevel level, Vec3 eyes) {
+		// The sign, the door, the window, the upper corners and the pans.
+		return (int) Stream.of(at(0.5, 4.6, 4.2), at(1.5, 1.8, 4.2), at(-1.0, 2.5, 4.2), at(-3.2, 4.5, 4.2), at(4.2, 4.5, 4.2), at(5.5, 2.5, 1.6))
+				.filter(part -> level.clip(new ClipContext(at(eyes.x, eyes.y, eyes.z), part, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty())).getType() == HitResult.Type.MISS).count();
 	}
 
 	/** How much there is in the way in front of it, and how even the land is there and around it. */
@@ -203,7 +220,6 @@ public class CafePlaythroughTest extends Playthrough {
 		int highest = Integer.MIN_VALUE;
 		int lowest = Integer.MAX_VALUE;
 		int open = 0;
-		int leaves = 0;
 
 		for (int x = -6; x <= 7; x++) {
 			for (int z = -5; z <= 8; z++) {
@@ -230,8 +246,6 @@ public class CafePlaythroughTest extends Playthrough {
 
 			if (!level.getFluidState(pos).isEmpty()) {
 				problems.add(state + " at " + pos.subtract(middle) + where);
-			} else if (state.is(BlockTags.LEAVES) && state.getValue(LeavesBlock.DISTANCE) == LeavesBlock.DECAY_DISTANCE && !state.getValue(LeavesBlock.PERSISTENT)) {
-				leaves++;
 			}
 		}
 
@@ -243,9 +257,12 @@ public class CafePlaythroughTest extends Playthrough {
 			}
 		}
 
-		// The outermost leaves of acacias never hold.
-		if (leaves > 8) {
-			problems.add(leaves + " leaves without a tree" + where);
+		for (String remains : Structures.remains(level, middle.offset(-16, -8, -16), middle.offset(16, 40, 16), cafe.getBoundingBox())) {
+			problems.add(remains + where);
+		}
+
+		for (String loose : CafeTreesTest.loose(level, middle.offset(0, -8, 0), 16)) {
+			problems.add(loose + where);
 		}
 
 		List<Villager> baristas = baristas(level, cafe);
@@ -407,6 +424,14 @@ public class CafePlaythroughTest extends Playthrough {
 			check(player().onGround() && player().getHealth() == player().getMaxHealth() && level.noCollision(player()), "The player fell or is stuck at " + player().position());
 			Vec3 way = Vec3.atCenterOf(goal.above(2)).subtract(player().getEyePosition());
 			check(way.length() < 22.0 && player().getLookAngle().dot(way.normalize()) > 0.9, "The player does not see the café, which is " + way + " away");
+
+			try {
+				long time = System.nanoTime();
+				level.getServer().getCommands().getDispatcher().execute("teleport cafe", player().createCommandSourceStack());
+				System.out.println("PLAYTHROUGH measured: the second time the server stood still for " + (System.nanoTime() - time) / 1000000 + " ms");
+			} catch (CommandSyntaxException problem) {
+				throw new AssertionError("The command does not find it a second time: " + problem.getMessage());
+			}
 		});
 	}
 
@@ -639,6 +664,7 @@ public class CafePlaythroughTest extends Playthrough {
 		server(level -> {
 			List<Villager> baristas = baristas(level, this.cafe);
 			check(baristas.size() == 1, "There are " + baristas.size() + " baristas");
+			check(BuildingPiece.of(findNext(level, this.cafe.middle(), List.of())).middle().equals(this.cafe.middle()), "The command doesn't find the café in the saved world");
 			check(AABB.encapsulatingFullBlocks(at(this.cafe, -2, 1, 2), at(this.cafe, -1, 3, 2)).contains(baristas.getFirst().position()), "The barista is at " + baristas.getFirst().position());
 			PanBlockEntity pan = (PanBlockEntity) level.getBlockEntity(at(this.cafe, 5, 2, 1));
 			System.out.println("PLAYTHROUGH measured: after three days the berries of the café are " + pan.get(0));

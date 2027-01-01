@@ -40,7 +40,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.TagValueInput;
@@ -451,20 +450,5 @@ public class BaristaTest {
 			player.closeContainer();
 			CoffeeTest.leave(player);
 		}).thenSucceed();
-	}
-
-	/** No beds and no bell are there, so nobody should besiege or raid it. With any other workstation it is a village, as always. */
-	@GameTest(maxTicks = 2400, environment = QualityOfLifeTests.ALONE)
-	public void aCafeIsNoVillage(GameTestHelper helper) {
-		pen(helper);
-		BlockPos here = helper.absolutePos(MIDDLE);
-		helper.setBlock(PRESS, Coffee.FRENCH_PRESS);
-		Villager barista = barista(helper, MIDDLE);
-		whenItWorksAt(helper, barista, PRESS).thenExecuteAfter(20, () -> {
-			helper.assertFalse(helper.getLevel().isVillage(here), "The café is a village");
-			helper.assertTrue(helper.getLevel().isCloseToVillage(here, 1), "The press should count for everything else");
-			helper.setBlock(1, 1, 1, Blocks.LECTERN);
-			helper.spawn(EntityTypes.VILLAGER, MIDDLE);
-		}).thenWaitUntil(() -> helper.assertTrue(helper.getLevel().isVillage(here), "With a librarian it should be a village")).thenSucceed();
 	}
 }

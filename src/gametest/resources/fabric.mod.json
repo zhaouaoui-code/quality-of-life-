@@ -8,8 +8,11 @@
 		"fabric-gametest": [
 			"qualityoflife.test.AngryMushlingTest",
 			"qualityoflife.test.BaristaTest",
+			"qualityoflife.test.BaristaPlacesTest",
 			"qualityoflife.test.BrokenItemsTest",
 			"qualityoflife.test.CafeTest",
+			"qualityoflife.test.CafeTreesTest",
+			"qualityoflife.test.CafeCommandTest",
 			"qualityoflife.test.CoffeeTest",
 			"qualityoflife.test.CoffeeTreeTest",
 			"qualityoflife.test.CoffeeWoodGapTest",
