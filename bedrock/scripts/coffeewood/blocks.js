@@ -34,7 +34,7 @@ export function stateOf(from, name) {
     return permutation.getState(/** @type {any} */ (name.includes(":") ? name : `quality_of_life:${name}`));
 }
 
-/** The same permutation with other states. @param {BlockPermutation} permutation @param {Record<string, string | boolean>} states without the namespace */
+/** The same permutation with other states. @param {BlockPermutation} permutation @param {Record<string, string | boolean | number>} states without the namespace */
 export function changed(permutation, states) {
     for (const [name, value] of Object.entries(states)) permutation = permutation.withState(/** @type {any} */ (name.includes(":") ? name : `quality_of_life:${name}`), /** @type {any} */ (value));
     return permutation;

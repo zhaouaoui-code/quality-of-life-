@@ -7,20 +7,27 @@ import { SHURIKEN } from "./shuriken.js";
 /** @typedef {import("@minecraft/server").ItemStack} ItemStack */
 /** @typedef {{kind: string, all: number, packed: number, stacks: {place: string, stack: ItemStack}[]}} Count How many there are of a kind, how many of them are in bundles and pouches, and where those are. */
 /** @typedef {Map<string, Count>} Counts */
-/** @typedef {{before: Counts, grid: Counts}} Work What somebody at a crafting table had a moment ago, and what lies in the grid now: bundles, what is in them, and new pouches. */
+/** @typedef {{before: Counts, grid: Counts}} Work What somebody at a crafting table had a moment ago, and what lies in the grid now: bundles, what is in them, and what is made of them. */
 
-// A recipe can't tell a full bundle from an empty one, and the game throws away what is in it. So whoever makes a pouch gets it all back.
-// No script can look into the grid, and the game doesn't tell what somebody makes. But a bundle that is gone must lie in the grid, and a pouch that is new was made of it.
+// A recipe can't tell a full bundle from an empty one, and the game throws away what is in it. So whoever makes a pouch or a popcorn bag gets it all back.
+// No script can look into the grid, and the game doesn't tell what somebody makes. But a bundle that is gone must lie in the grid, and a pouch or a bag that is new was made of it.
 // Somebody can also take things out of a bundle in the grid. So this counts what they have, and what turns up again doesn't come back a second time.
 
 const NEW_POUCH = "new pouch";
 const POUCH = "pouch";
+const POPCORN = "quality_of_life:unpopped_popcorn_bag";
+/** Made of a popcorn bag and butter, so afterwards there is no popcorn bag in the grid any more. */
+const BUTTERED = "quality_of_life:unpopped_buttered_popcorn_bag";
 
 /** @type {Map<string, Work>} */
 const working = new Map();
 
 /** @param {string} kind */
 const isBundle = (kind) => /^minecraft:(\w+_)?bundle$/.test(kind);
+/** @param {string} kind */
+const isMadeOfBundle = (kind) => kind === NEW_POUCH || kind === POPCORN;
+/** What can lie in the grid and come back without being new. @param {string} kind */
+const comesBack = (kind) => isMadeOfBundle(kind) || kind === BUTTERED;
 
 /** @param {ItemStack} stack */
 const kindOf = (stack) => !isPouch(stack.typeId) ? stack.typeId : isNew(stack) ? NEW_POUCH : POUCH;
@@ -76,14 +83,14 @@ export function settle(player) {
     const { before, grid } = work, now = countAll(player);
     /** @type {Counts} */
     const gone = new Map();
-    let made = 0;
+    let made = 0, buttered = 0;
     for (const key of new Set([...before.keys(), ...now.keys()])) {
         const had = before.get(key), has = now.get(key);
         const { kind } = /** @type {Count} */ (had ?? has);
         const less = (had?.all ?? 0) - (has?.all ?? 0);
         if (less > 0) {
             const packed = Math.min(less, Math.max(0, (had?.packed ?? 0) - (has?.packed ?? 0)));
-            const all = isBundle(kind) || kind === NEW_POUCH ? less : packed;
+            const all = isBundle(kind) || comesBack(kind) ? less : packed;
             const stacks = had?.stacks.filter(({ place }) => !has?.stacks.some((one) => one.place === place)) ?? [];
             if (all > 0) gone.set(key, { kind, all, packed, stacks });
         } else if (less < 0) {
@@ -91,7 +98,8 @@ export function settle(player) {
             const lies = grid.get(key);
             const back = Math.min(-less, lies?.all ?? 0);
             if (lies) grid.set(key, { ...lies, all: lies.all - back, packed: Math.max(0, lies.packed - back) });
-            if (kind === NEW_POUCH) made += -less - back;
+            if (isMadeOfBundle(kind)) made += -less - back;
+            else if (kind === BUTTERED) buttered += -less - back;
         }
     }
     work.before = now;
@@ -99,12 +107,18 @@ export function settle(player) {
     const used = made > 0 && bundlesIn(gone) > 0 && bundlesIn(grid) > 0 ? gone : grid;
     if (used === grid) for (const [key, more] of gone) add(grid, key, more);
     if (bundlesIn(grid) === 0) unpack(grid);
+    for (const known of grid.values()) {
+        if (known.kind !== POPCORN) continue;
+        const used = Math.min(buttered, known.all);
+        known.all -= used;
+        buttered -= used;
+    }
     if (made > 0 && bundlesIn(used) > 0) {
         giveBack(player, used);
         remember(player);
     }
-    // A new pouch may still lie there, and doesn't count again when it comes back
-    if ((made > 0 && used === grid) || bundlesIn(grid) === 0) for (const [key, { kind }] of grid) if (kind !== NEW_POUCH) grid.delete(key);
+    // What was made before may still lie there, and doesn't count again when it comes back
+    if ((made > 0 && used === grid) || bundlesIn(grid) === 0) for (const [key, { kind }] of grid) if (!comesBack(kind)) grid.delete(key);
 }
 
 /** For whoever has changed the slots of a player in a way that has nothing to do with the grid. @param {Player} player */
