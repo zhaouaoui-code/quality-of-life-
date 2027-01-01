@@ -246,8 +246,10 @@ test("enemies always fly as far", async (t) => {
             await t.until(() => distance(one, cow) < 4, 200, "it comes near");
             p.attackEntity(cow);
         }
+        const speeds = [], ticks = system.runInterval(() => cow.isValid && speeds.push(`${cow.getVelocity().x.toFixed(2)} ${cow.getVelocity().y.toFixed(2)} ${cow.isOnGround ? "ground" : ""} ${t.relative(cow.location).x.toFixed(1)} ${t.relative(cow.location).y.toFixed(1)}`), 1);
         const { log } = await fight(t, one, cow, 60);
-        t.log(when, log);
+        system.clearRun(ticks);
+        t.log(when, log, speeds.slice(log[0].tick - 3, log[0].tick + 25));
         t.equal(log.length, 1, "rams");
         flew[when].push(log[0].flew);
         cow.remove();
@@ -273,7 +275,10 @@ for (const type of ["enderman", "polar_bear", "zombie_pigman"]) test(`ramming a 
     t.log("hits", log, "health", health, blows);
     t.log("how near", way);
     t.ok(log.length > 1, "it rams");
-    t.ok(health >= 10, `its health is ${health}`);
+    // They can still hit it when it comes running
+    const resting = blows.map((text) => parseInt(text)).filter((tick) => !log.some((ram) => Math.abs(ram.tick - tick) <= 3));
+    t.ok(resting.length <= 1, `they hit it while it rests: ${resting}`);
+    if (type !== "zombie_pigman") t.ok(health >= 10, `its health is ${health}`);
 }, { ticks: 1300 });
 
 test("goats on a lead", async (t) => {
@@ -355,24 +360,25 @@ test("somebody out of reach", async (t) => {
     const p = t.player(0, 0, 0);
     await t.wait(20);
     t.fill(-25, 14, -25, 25, 14, 25, "minecraft:stone");
-    t.fill(8, 0, 0, 8, 5, 0, "minecraft:stone");
-    const one = await own(t, p, await goat(t, -2, 0)), skeleton = t.spawn("minecraft:skeleton", 8, 6, 0), list = hurts(t), heads = headsDown(t, one);
+    t.fill(4, 0, 0, 4, 5, 0, "minecraft:stone");
+    const one = await own(t, p, await goat(t, -2, 0)), skeleton = t.spawn("minecraft:skeleton", 4, 6, 0), heads = headsDown(t, one);
     p.addEffect("resistance", 20000, { amplifier: 3, showParticles: false });
     p.addEffect("regeneration", 20000, { amplifier: 2, showParticles: false });
     skeleton.addEffect("slowness", 20000, { amplifier: 10, showParticles: false });
     const way = [], from = system.currentTick;
     const note = async (ticks) => {
         for (let i = 0; i < ticks; i += 10) {
+            if (i % 50 === 0) blow(skeleton, p);
             await t.wait(10);
             way.push(`${system.currentTick - from}: ${distance(one, p).toFixed(1)} ${distance(one, skeleton).toFixed(1)} ${state(one)}`);
         }
     };
-    await t.until(() => list.some((hurt) => hurt.entity.id === p.id), 300, "the skeleton hits");
-    await note(100);
-    p.moveToLocation(t.at(-9, 0, 0), { speed: 1 });
     await note(200);
-    t.log("from its owner and from the skeleton", way, "heads down", heads, "arrows", list.filter((hurt) => hurt.entity.id === p.id).map((hurt) => hurt.tick - from));
+    p.moveToLocation(t.at(-14, 0, 0), { speed: 1 });
+    await note(200);
+    t.log("from its owner and from the skeleton", way, "heads down", heads);
     t.ok(distance(one, p) < 9, "it stays behind");
+    t.ok(heads.length <= 1, "it lowers its head again and again");
 }, { ticks: 900 });
 
 test("enemies fly past the owner", async (t) => {

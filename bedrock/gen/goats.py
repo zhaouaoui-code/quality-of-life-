@@ -23,6 +23,8 @@ PAUSE = 4
 WATCH, WATCH_WITH_OWNER = 10, 18
 # How near the enemy is when a goat lowers its head, and how far away when it gives up
 RUN_UP, TOO_FAR = 8, 11
+# It runs at somebody for no more than this many seconds. Usually one is enough
+PATIENCE = 3
 # The same for a goat on a lead. It keeps within 4 blocks of where it is tied, is pulled back from 7 on, and the lead tears at 12
 REACH_ON_LEAD = 5
 # What a goat does. "follows" also means that it is ready to ram somebody, "runs" that it does so with its head down, and "rests" that it just did
@@ -142,11 +144,14 @@ def add_groups(groups, components):
     groups[full("goat_rams")] = {
         "minecraft:behavior.melee_box_attack": {"priority": 2, "speed_multiplier": 1.6, "track_target": True, "require_complete_path": True, "cooldown_time": 0.1, "on_attack": {"event": full("goat_rammed"), "target": "self"}},
         "minecraft:environment_sensor": {"triggers": [
-            {"filters": {"all_of": [does("follows"), HAS_TARGET, {"test": "target_distance", "subject": "self", "operator": "<=", "value": RUN_UP}]}, "event": full("goat_lowers_head")},
+            # It only walks if there is a way
+            {"filters": {"all_of": [does("follows"), HAS_TARGET, {"test": "target_distance", "subject": "self", "operator": "<=", "value": RUN_UP}, {"any_of": [
+                {"test": "is_navigating", "subject": "self", "value": True}, {"test": "target_distance", "subject": "self", "operator": "<=", "value": 3}]}]}, "event": full("goat_lowers_head")},
             {"filters": {"all_of": [does("runs"), {"any_of": [{**HAS_TARGET, "value": False}, {"test": "target_distance", "subject": "self", "operator": ">", "value": TOO_FAR}]}]}, "event": full("goat_raises_head")},
             {"filters": {"all_of": [does("follows", "runs"), ON_LEAD, HAS_TARGET, {"test": "target_distance", "subject": "self", "operator": ">", "value": REACH_ON_LEAD}]}, "event": full("goat_gives_up")},
         ]},
     }
+    groups[full("goat_runs")] = {"minecraft:timer": {"time": PATIENCE, "looping": False, "time_down_event": {"event": full("goat_gives_up"), "target": "self"}}}
     groups[full("goat_rests")] = {
         "minecraft:attack_cooldown": {"attack_cooldown_time": [PAUSE, PAUSE], "attack_cooldown_complete_event": {"event": full("goat_rested"), "target": "self"}},
         # It gets out of the way until it can ram again, which also gives it room for a run-up
@@ -178,7 +183,7 @@ def add_events(events):
     tamed = is_self("is_tamed", True)
     # What the wild ones ram with, and their longer pause
     wild = ["ram_default", "ram_screamer", "interact_default", "interact_screamer", "attack_cooldown"]
-    all_states = ["goat_follows", "goat_rams", "goat_rests", "goat_stays"]
+    all_states = ["goat_follows", "goat_rams", "goat_runs", "goat_rests", "goat_stays"]
     events[full("goat_tamed")] = {"sequence": [
         *change(["goat_tame"], wild),
         {"filters": is_self("is_baby", True), "add": {"component_groups": [full("goat_tame_baby")]}},
@@ -190,12 +195,12 @@ def add_events(events):
     # Only after these there is something to read
     events[full("goat_told_to_follow")] = {"trigger": full("goat_follows")}
     events[full("goat_told_to_stay")] = {"trigger": full("goat_stays")}
-    events[full("goat_lowers_head")] = {"set_property": {STATE: "runs"}}
-    events[full("goat_raises_head")] = {"set_property": {STATE: "follows"}}
+    events[full("goat_lowers_head")] = {"sequence": change(["goat_runs"], [], "runs")}
+    events[full("goat_raises_head")] = {"sequence": change([], ["goat_runs"], "follows")}
     events[full("goat_gives_up")] = {"sequence": [{"filters": does("runs"), "trigger": full("goat_raises_head")}, {"reset_target": {}}]}
     # Only the script listens to this one. The one above would let it follow again
     events[full("goat_stops_running")] = {}
-    events[full("goat_rammed")] = {"sequence": [{**step, "filters": does("follows", "runs")} for step in change(["goat_rests"], ["goat_rams"], "rests")]}
+    events[full("goat_rammed")] = {"sequence": [{**step, "filters": does("follows", "runs")} for step in change(["goat_rests"], ["goat_rams", "goat_runs"], "rests")]}
     events[full("goat_rested")] = {"sequence": [{**step, "filters": does("rests")} for step in change(["goat_rams"], ["goat_rests"], "follows")]}
 
     # Kids of two goats of the same owner. The game tells whether a kid screams after it was born, and would give it back what the wild ones have

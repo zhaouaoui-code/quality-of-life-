@@ -8,7 +8,7 @@ import { isBoss } from "../lib/who.js";
 
 const GOATS = { entityTypes: ["minecraft:goat"] };
 /** How hard it throws somebody back, and how much of that a young one can do. */
-const FORCE = 1.9, LIFT = 0.4, YOUNG = 0.4;
+const FORCE = 1.8, LIFT = 0.4, YOUNG = 0.4;
 /** A ram dazes creepers for this many ticks, so that they aren't back before the goat can ram again. */
 const DAZED = 80;
 const SCREAMER = 1;
