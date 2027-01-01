@@ -164,7 +164,10 @@ Feed coffee berries to a **goat** to tame it. It follows you like a wolf and **r
 - New: butter from a milk bucket, and popcorn in bundles, plain or buttered, from a furnace, a smoker or a campfire. Eating it gives the bundle back.
 - New: thermite. Burning gunpowder, lava or other burning thermite lights it, and it turns into lava.
 - New: 21 blocks for building out of ferrite: polished ferrite, bricks, cracked bricks, roof tiles, a pillar, chiseled ferrite with crossed katanas, ironbound ferrite, stairs, slabs and walls, a button and a pressure plate.
-- Fixed: a strong hit right after a weaker one did nothing to players. Now it adds what it is stronger, as in the normal game.
+- Fixed: a strong hit right after a weaker one did nothing to players, ore jocks and the Shroomlord. Now it adds what it is stronger, as in the normal game.
+- Fixed: the Shroomlord could die while he still had some health left.
+- Fixed: snow lay in the air above copper wire, lines of gunpowder, resistors, batteries, tesla coils, Thor's Hammer and chipped obsidian.
+- Fixed: fences, walls, panes and bars reached out to copper wire, lines of gunpowder, resistors, tesla coils, Thor's Hammer and roots.
 - Fixed: resistors missed redstone signals that came through a block.
 - Fixed: copper wire could only be tapped on the wrong side when it led west or east.
 

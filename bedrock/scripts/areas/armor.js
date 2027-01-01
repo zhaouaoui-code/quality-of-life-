@@ -27,12 +27,12 @@ system.beforeEvents.startup.subscribe(({ itemComponentRegistry }) => {
     itemComponentRegistry.registerCustomComponent("quality_of_life:alloy", {
         onUse: ({ source }, { params }) => {
             const { alloy, fits } = /** @type {{alloy: Alloy, fits: string}} */ (params);
-            putOn(source, alloy, fits);
+            if (source?.isValid) putOn(source, alloy, fits);
         },
     });
     itemComponentRegistry.registerCustomComponent("quality_of_life:goldfish", {
         onConsume: ({ source }) => {
-            const player = world.getAllPlayers().find((one) => one.id === source.id);
+            const player = world.getAllPlayers().find((one) => one.id === source?.id);
             if (player) eatGoldfish(player, wearers.get(player.id)?.active.has("sea") ?? false);
         },
     });

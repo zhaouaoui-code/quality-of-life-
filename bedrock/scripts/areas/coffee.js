@@ -21,7 +21,7 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry, itemComponentRe
     blockComponentRegistry.registerCustomComponent("quality_of_life:pan_with_metal", metalPan);
     itemComponentRegistry.registerCustomComponent("quality_of_life:coffee", {
         onConsume: ({ source }, { params }) => {
-            const player = world.getAllPlayers().find((one) => one.id === source.id);
+            const player = world.getAllPlayers().find((one) => one.id === source?.id);
             if (player) startRush(player, /** @type {{seconds: number}} */ (params).seconds);
         },
     });

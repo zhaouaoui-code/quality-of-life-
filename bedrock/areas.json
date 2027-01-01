@@ -49,6 +49,7 @@
   "blocks": [],
   "blockswild": ["blocks"],
   "blocksredstone": ["blocks"],
+  "leaving": ["blocks"],
   "restart": [],
   "play": []
 }

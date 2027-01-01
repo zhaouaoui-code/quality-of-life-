@@ -14,12 +14,14 @@ system.beforeEvents.startup.subscribe(({ itemComponentRegistry }) => {
     itemComponentRegistry.registerCustomComponent("quality_of_life:chipper", {
         // the button on a touch screen doesn't say which block it means
         onUse: ({ source }) => {
-            const hit = source.getBlockFromViewDirection({ maxDistance: 5.5 });
+            // If they have just left, there is nobody
+            const hit = source?.isValid && source.getBlockFromViewDirection({ maxDistance: 5.5 });
             if (hit) chip(source, hit.block, hit.face, hit.faceLocation);
         },
     });
     itemComponentRegistry.registerCustomComponent("quality_of_life:shuriken", {
         onUse: ({ source }) => {
+            if (!source?.isValid) return;
             throwOne(source, PLAIN);
             useUp(source);
         },

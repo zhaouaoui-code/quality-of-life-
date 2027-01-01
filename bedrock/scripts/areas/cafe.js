@@ -11,7 +11,7 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry, itemComponentRe
     blockComponentRegistry.registerCustomComponent("quality_of_life:barista_post", { onTick: ({ block }) => open(block) });
     itemComponentRegistry.registerCustomComponent("quality_of_life:barista_bucket", {
         onUseOn: ({ block, blockFace, source }) => {
-            const player = world.getAllPlayers().find((one) => one.id === source.id);
+            const player = world.getAllPlayers().find((one) => one.id === source?.id);
             if (player) putDown(player, block, blockFace);
         },
     });

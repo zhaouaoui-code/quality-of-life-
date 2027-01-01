@@ -1,5 +1,5 @@
 // Every block of the add-on at once: what holds on to it, and what is left of it when it goes.
-import { BlockTypes, EntityDamageCause, EntityTypes, ItemStack, ItemTypes, system } from "@minecraft/server";
+import { BlockTypes, system } from "@minecraft/server";
 import { test } from "./harness.js";
 
 const Q = "quality_of_life:", M = "minecraft:";
@@ -91,11 +91,13 @@ for (const [how, end] of Object.entries(ENDS)) test(`what is left of every block
                 if (typeId.startsWith(Q) || typeId === name) all.push(`${typeId.replace(Q, "")}@${dx},${dy},${dz}`);
             }
             const around = t.dimension.getEntities({ location: t.at(x + 0.5, 1, z + 0.5), maxDistance: 5 }).map((e) => (e.typeId === "minecraft:item" ? `${e.getComponent("minecraft:item").itemStack.amount} ${e.getComponent("minecraft:item").itemStack.typeId}` : `ENTITY ${e.typeId}`).replace(Q, "")).filter((what) => !/grass|dirt|redstone_block|piston|seeds/.test(what)), short = name.replace(Q, "");
+            // Its fires go on burning
+            const others = all.filter((what) => !(short === "soul_fire_tnt" && how === "blown up" && what.startsWith("fading_soul_fire")));
             if (name.startsWith(Q)) {
                 // Only the block itself may still be there, or where a piston has pushed it. A door is there with both halves or not at all
-                const at = how === "pushed" && !all.some((what) => what.endsWith("@0,0,0")) ? "1,0,0" : "0,0,0", itself = all.length ? `${short === "pan_with_metal" ? "pan" : short}@${at}` : "";
+                const at = how === "pushed" && !others.some((what) => what.endsWith("@0,0,0")) ? "1,0,0" : "0,0,0", itself = others.length ? `${short === "pan_with_metal" ? "pan" : short}@${at}` : "";
                 const whole = itself && name.endsWith("_door") ? `${itself} ${short}@${at.replace(",0,", ",1,")}` : itself;
-                if (all.join(" ") !== whole || (whole && IS_GONE.test(how)) || around.some((what) => what.startsWith("ENTITY") && !(how === "blown up" && /_tnt$/.test(name)))) wrong.push(`${short}: ${all.join(" ")} ${around.join(" ")}`);
+                if (others.join(" ") !== whole || (whole && IS_GONE.test(how)) || around.some((what) => what.startsWith("ENTITY") && !(how === "blown up" && /_tnt$/.test(name)))) wrong.push(`${short}: ${all.join(" ")} ${around.join(" ")}`);
             }
             found[short] = `${before[i].startsWith(name) ? "" : `(was ${before[i]}) `}${all.join(" ") || "nothing"} | ${around.join(", ") || "no items"}`;
         });
@@ -111,57 +113,29 @@ for (const [how, end] of Object.entries(ENDS)) test(`what is left of every block
     t.equal(wrong.join("; "), "", "what stays behind");
 }, { ticks: 900 });
 
-// Whatever the add-on does wrong is written into the log, and then the run fails
-test("who leaves in the middle of something, and everything that is gone at once", async (t) => {
-    const items = ItemTypes.getAll().map(({ id }) => id).filter((id) => id.startsWith(Q)), mobs = EntityTypes.getAll().map(({ id }) => id).filter((id) => id.startsWith(Q));
-    const WAYS_TO_GO = [
-        // in the same tick in which they get it
-        () => undefined,
-        (player) => player.useItemInSlot(0),
-        async (player) => { await t.wait(2); player.useItemInSlot(0); },
-        async (player) => { await t.wait(2); player.useItemInSlot(0); await t.wait(1); player.stopUsingItem(); },
-        async (player, cow) => { await t.wait(1); player.attackEntity(cow); },
-        async (player, cow) => { await t.wait(2); player.attackEntity(cow); cow.applyDamage(1, { cause: EntityDamageCause.entityAttack, damagingEntity: player }); player.applyDamage(3, { cause: EntityDamageCause.entityAttack, damagingEntity: cow }); },
-        async (player, cow, x, z) => { await t.wait(2); player.useItemInSlotOnBlock(0, t.at(x, -1, z)); },
-        async (player, cow, x, z) => { player.isSneaking = true; await t.wait(2); player.jump(); player.useItemInSlotOnBlock(0, t.at(x, -1, z)); await t.wait(1); },
-        async (player) => { await t.wait(1); player.selectedSlotIndex = 1; player.dropSelectedItem(); },
-        async (player) => { await t.wait(2); player.kill(); },
-    ];
-    let count = 0, done = 0;
-    const wrong = [];
-    for (let at = 0; at < items.length * 2; at += 12) {
-        await Promise.all(Array.from({ length: 12 }, async (_, i) => {
-            const number = at + i, item = items[number % items.length], x = (i % 4) * 8 - 12, z = Math.floor(i / 4) * 8 - 8, go = WAYS_TO_GO[(number + Math.floor(number / items.length) * 3) % WAYS_TO_GO.length];
-            const cow = t.spawn("minecraft:cow", x, 0, z + 1), player = t.player(x, 0, z, { name: `gone${count++}` });
-            for (let slot = 0; slot < 9; slot++) player.getComponent("minecraft:inventory").container.setItem(slot, new ItemStack(slot % 2 ? items[(number + slot) % items.length] : item));
-            try {
-                t.wear(player, "Offhand", item);
-            } catch {
-                // Not everything goes there
-            }
-            try {
-                await go(player, cow, x, z);
-                done++;
-            } catch (error) {
-                wrong.push(`${item} ${error}`);
-            }
-            player.disconnect();
-            cow.remove();
-        }));
+test("every block at the top and at the bottom of the world", async (t) => {
+    const { min, max } = t.dimension.heightRange, names = ours(), player = t.player(0, 0, 0);
+    const at = (x, y, z) => ({ x: t.origin.x + x, y, z: t.origin.z + z });
+    const places = names.flatMap((name, i) => [min, max - 1].map((y) => ({ name, x: (i % 16) * 4 - 32, y, z: Math.floor(i / 16) * 4 - 20 })));
+    const set = ({ x, y, z }, type, dx = 0, dz = 0) => t.dimension.getBlock(at(x + dx, y, z + dz))?.setType(type);
+    t.cleanup.push(() => { for (const { x, z } of places) if (t.dimension.getBlock(at(x, min, z))) set({ x, y: min, z }, "minecraft:bedrock"); });
+    for (const place of places) set(place, place.name);
+    await t.wait(5);
+    t.log(names.length, "blocks, at the bottom", places.filter(({ name, x, y, z }) => y === min && t.dimension.getBlock(at(x, y, z)).typeId === name).length, "at the top", places.filter(({ name, x, y, z }) => y > min && t.dimension.getBlock(at(x, y, z)).typeId === name).length);
+    for (const place of places) set(place, "minecraft:redstone_block", 1);
+    await t.wait(30);
+    for (const place of places) set(place, "minecraft:fire", 0, 1);
+    for (const { x, y, z } of places.filter((_, i) => i % 4 === 1)) t.dimension.spawnEntity("minecraft:lightning_bolt", at(x + 0.5, y + 1, z + 0.5));
+    await t.wait(30);
+    for (const [i, { x, y, z }] of places.entries()) if (y > min) {
+        player.teleport(at(x + 1.5, y + 1, z + 0.5));
+        t.hold(player, i % 4 === 1 ? "minecraft:flint_and_steel" : "minecraft:bone_meal");
+        player.interactWithBlock(at(x, y, z));
         await t.wait(1);
-        for (const entity of t.dimension.getEntities({ location: t.at(0, 0, 0), maxDistance: 60, excludeTypes: ["minecraft:player"] })) entity.remove();
     }
-    t.log(count, "players left,", done, "of them in the middle of something", wrong.slice(0, 5));
-    for (const hurt of [false, true]) for (const [i, type] of mobs.entries()) {
-        const mob = t.spawn(type, (i % 8) * 4 - 14, 0, Math.floor(i / 8) * 4 - 16);
-        if (hurt) {
-            await t.wait(1);
-            if (!mob.isValid) continue;
-            mob.applyDamage(1);
-            mob.applyDamage(1000);
-        }
-        if (mob.isValid) mob.remove();
-    }
+    for (const place of places) set(place, "minecraft:air", 1);
     await t.wait(20);
-    t.log(mobs.length, "kinds of entities were gone at once");
-}, { ticks: 2400 });
+    for (const place of places) set(place, place.y === min ? "minecraft:bedrock" : "minecraft:air");
+    for (const place of places) for (const [dx, dz] of [[1, 0], [0, 1]]) set(place, place.y === min ? "minecraft:bedrock" : "minecraft:air", dx, dz);
+    await t.wait(20);
+}, { ticks: 900 });

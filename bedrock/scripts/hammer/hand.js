@@ -93,7 +93,7 @@ export const hammer = {
     onMineBlock({ minedBlockPermutation: { type }, source }) {
         if (SOFT.test(type.id)) return;
         system.run(() => {
-            const now = source.isValid && isPlayer(source) ? held(/** @type {Player} */ (source)) : undefined;
+            const now = source?.isValid && isPlayer(source) ? held(/** @type {Player} */ (source)) : undefined;
             if (now && !isBroken(now)) hold(/** @type {Player} */ (source), wearDown(/** @type {Player} */ (source), now, 2));
         });
     },
