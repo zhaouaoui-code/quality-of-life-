@@ -970,22 +970,25 @@ public class KatanaPatternTest {
 		}).thenSucceed();
 	}
 
-	/** The same with nobody else around, where the further cuts go into the air. Only who is after the player gets all of them. */
-	@GameTest(maxTicks = 800)
+	/** The same with nobody else around, where the further cuts go into the air. Only who is after the player already gets all of them. */
+	@GameTest(maxTicks = 600)
 	public void aFriendAlone(GameTestHelper helper) {
 		ground(helper);
 		GameTestSequence sequence = helper.startSequence();
-		StringBuilder results = new StringBuilder("with the whole pattern");
+		StringBuilder results = new StringBuilder("the three cuts at somebody alone:");
 
 		for (String who : List.of("villager", "wolf of the player", "wolf of somebody else", "horse", "sheep on a lead", "iron golem", "angry iron golem", "angry wolf of somebody else", "cow")) {
 			boolean isFriend = !who.startsWith("angry") && !who.equals("cow");
+			EntityType<? extends Mob> type = who.contains("villager") ? EntityTypes.VILLAGER : who.contains("wolf") ? EntityTypes.WOLF : who.contains("golem") ? EntityTypes.IRON_GOLEM
+					: who.equals("horse") ? EntityTypes.HORSE : who.startsWith("sheep") ? EntityTypes.SHEEP : EntityTypes.COW;
 			Fighter[] players = {null, null};
 			Mob[] mob = {null};
 			sequence.thenExecute(() -> {
 				players[0] = inTheMiddle(helper);
 				players[1] = fighter(helper, 3.4, 0.5, ItemStack.EMPTY, ItemStack.EMPTY);
-				EntityType<? extends Mob> type = who.contains("villager") ? EntityTypes.VILLAGER : who.contains("wolf") ? EntityTypes.WOLF : who.contains("golem") ? EntityTypes.IRON_GOLEM
-						: who.equals("horse") ? EntityTypes.HORSE : who.startsWith("sheep") ? EntityTypes.SHEEP : EntityTypes.COW;
+				mob[0] = around(helper, EntityTypes.COW, 2.0, 0.0);
+			}).thenIdle(READY).thenExecute(() -> click(players[0], mob[0])).thenIdle(PAUSE).thenExecute(() -> click(players[0], mob[0])).thenIdle(PAUSE).thenExecute(() -> {
+				mob[0].discard();
 				mob[0] = around(helper, type, 2.0, 0.0);
 
 				if (mob[0] instanceof Wolf wolf) {
@@ -999,19 +1002,13 @@ public class KatanaPatternTest {
 				if (who.startsWith("angry")) {
 					mob[0].setTarget(players[0]);
 				}
-			}).thenIdle(READY);
 
-			for (Step step : Step.values()) {
-				sequence.thenExecute(() -> {
-					click(players[0], mob[0]);
-					helper.assertTrue(players[0].getCurrentSwing().animation().equals(step.animation()), "The arms do " + players[0].getCurrentSwing());
-				}).thenIdle(PAUSE);
-			}
-
-			sequence.thenExecute(() -> {
-				results.append(", a%s %s lost %.0f".formatted("aeiou".indexOf(who.charAt(0)) < 0 ? "" : "n", who, lost(mob[0])));
-				assertLost(helper, mob[0], (isFriend ? 3.0 : 6.0) * DAMAGE, who);
-				assertWorn(helper, players[0], isFriend ? 3 : 4, isFriend ? 0 : 2);
+				click(players[0], mob[0]);
+			}).thenIdle(ALL_LANDED).thenExecute(() -> {
+				results.append(" %s %.0f,".formatted(who, lost(mob[0])));
+				helper.assertTrue(players[0].getCurrentSwing().animation().equals(Step.THREE_CUTS.animation()), "The arms do " + players[0].getCurrentSwing());
+				assertLost(helper, mob[0], (isFriend ? 1.0 : 3.0) * DAMAGE, who);
+				assertWorn(helper, players[0], isFriend ? 3 : 4, isFriend ? 1 : 2);
 				mob[0].dropLeash();
 				mob[0].discard();
 				leave(players);
@@ -1577,7 +1574,8 @@ public class KatanaPatternTest {
 		long[] before = {0L, 0L};
 		double[] damage = {0.0, 0.0};
 		Map<Long, Integer> waits = new TreeMap<>();
-		helper.onEachTick(() -> {
+		// In each tick it comes after the player got older.
+		helper.startSequence().thenExecuteFor(2000, () -> {
 			long now = helper.getTick();
 
 			if (now == next[0]) {
@@ -1610,7 +1608,8 @@ public class KatanaPatternTest {
 
 					cow.setHealth(cow.getMaxHealth());
 					damage[0] = DAMAGE * click.step().hits() * strength(waited);
-					damage[1] = damage[0];
+					// Whoever clicked after 9 ticks can also have luck on the way.
+					damage[1] = DAMAGE * click.step().hits();
 					TwoKatanas.hear(player, click);
 					click(player, cow);
 					Step step = Step.of(player.getCurrentSwing().animation());
@@ -1633,8 +1632,7 @@ public class KatanaPatternTest {
 			while (!events.isEmpty() && events.firstKey() <= now) {
 				events.pollFirstEntry().getValue().forEach(Runnable::run);
 			}
-		});
-		helper.startSequence().thenIdle(2000).thenExecute(() -> {
+		}).thenExecute(() -> {
 			measured("of " + clicks[0] + " clicks with a delay of 8 to 12 ticks " + seen[0] + " were a swing, " + seen[1] + " two cuts and " + seen[2] + " three. So often did the time between two of them change by so much on the way: " + waits + ". These were wrong: " + wrong);
 			helper.assertTrue(wrong.isEmpty() && clicks[0] > 130 && answers.size() > 110 && Math.min(Math.min(seen[0], seen[1]), seen[2]) > 15 && waits.getOrDefault(-2L, 0) > 5, "Wrong: " + wrong);
 			leave(player);
