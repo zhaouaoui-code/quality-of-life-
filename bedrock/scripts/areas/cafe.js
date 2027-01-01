@@ -8,8 +8,10 @@ import "../cafe/way.js";
 system.beforeEvents.startup.subscribe(({ blockComponentRegistry, itemComponentRegistry }) => {
     blockComponentRegistry.registerCustomComponent("quality_of_life:barista_post", {
         onTick: ({ block }) => {
-            console.info(`[TEST] note POST ${JSON.stringify(block.location)}`);
+            const { dimension, location } = block;
             block.setType("minecraft:air");
+            const barista = dimension.spawnEntity("quality_of_life:barista", block.bottomCenter());
+            console.info(`[TEST] note POST ${JSON.stringify(location)} ${JSON.stringify(barista.location)}`);
         },
     });
     itemComponentRegistry.registerCustomComponent("quality_of_life:barista_bucket", {

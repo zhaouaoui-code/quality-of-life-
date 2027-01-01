@@ -4,7 +4,7 @@ from pathlib import Path
 
 from . import cafe_barista
 from .lib import NS, full
-from .structures import SIGNS, Byte, Structure, building, chest, translate
+from .structures import SIGNS, Byte, Structure, building, chest, loot, translate
 
 # The same plan as in Java. To change the building, only this file has to be replaced.
 PLAN = json.loads(Path(__file__).with_name("cafe.json").read_text())
@@ -91,7 +91,6 @@ def structure():
     for x, z in standing() - floor():
         made.put(x - low[0], 0, z - low[2], "grass_block")
     made.put(*(PLAN["barista"][axis] - low[axis] for axis in range(3)), full("barista_post"))
-    made.entities.append(cafe_barista.entity([PLAN["barista"][axis] - low[axis] + (0 if axis == 1 else 0.5) for axis in range(3)]))
     return made.file()
 
 
@@ -114,35 +113,18 @@ def ground():
     return made.file()
 
 
-def loot(pack):
-    def item(name, low, high, weight=1):
-        return {"type": "item", "name": full(name) if ":" not in name else name, "weight": weight, "functions": [{"function": "set_count", "count": {"min": low, "max": high}}]}
-
-    pack.behavior(f"loot_tables/{NS}/{LOOT}.json", {"pools": [
-        *({"rolls": 1, "entries": [item(name, low, high)]} for name, low, high in (
-            ("coffee_berries", 4, 10), ("light_roast_beans", 2, 5), ("mid_roast_beans", 1, 4), ("dark_roast_beans", 1, 3))),
-        {"rolls": {"min": 2, "max": 4}, "entries": [
-            item("minecraft:bread", 1, 3, 4), item("minecraft:emerald", 1, 3, 2), item("minecraft:glass_bottle", 1, 3, 3),
-            item("minecraft:wheat", 2, 5, 3), item("minecraft:apple", 1, 3, 3), item("minecraft:paper", 1, 3, 2)]},
-        {"rolls": 1, "conditions": [{"condition": "random_chance", "chance": 0.2}], "entries": [item("coffee_sapling", 1, 1)]},
-    ]})
-
-
 def texts(pack):
-    for key, text in {
-        "success": "Welcome to the café at %s",
-        "not_found": "There is no café within %s blocks",
-        "blocked": "There is no safe place to stand near the café at %s",
-        "description": "Brings you to the nearest café",
-        "looking": "Looking for a café…",
-    }.items():
-        pack.name(f"commands.{NS}.cafe.{key}", text)
+    texts = f"commands.{NS}.cafe"
+    for key in ("success", "not_found", "blocked"):
+        pack.name(f"{texts}.{key}", pack.java_names[f"{texts}.{key}"])
+    pack.name(f"{texts}.description", "Brings you to the nearest café")
+    pack.name(f"{texts}.looking", "Looking for a café…")
 
 
 def build(pack):
     pack.behavior(f"structures/{NS}/cafe.mcstructure", structure())
     pack.behavior(f"structures/{NS}/cafe_ground.mcstructure", ground())
-    loot(pack)
+    loot(pack, LOOT)
     texts(pack)
     # The same numbers as in scripts/cafe/way.js
     building(pack, "cafe", LOOT, [{"test": "has_biome_tag", "value": "savanna"}], DEPTH, LOWEST_FLOOR, {"salt": 51873320, "spacing": 20, "separation": 8})

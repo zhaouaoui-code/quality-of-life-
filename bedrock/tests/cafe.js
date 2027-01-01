@@ -25,7 +25,7 @@ test("X four ways", async (t) => {
     t.log("baristas", t.entities(BARISTA).map((e) => [about(e), short(t.relative(e.location))]));
 }, { ticks: 800 });
 
-const WARES = ["minecraft:emerald", `${Q}coffee`, `${Q}light_roast_beans`, `${Q}mid_roast_beans`, `${Q}dark_roast_beans`, `${Q}pan`, `${Q}french_press`, `${Q}coffee_berries`, "minecraft:bread", "minecraft:wheat", "minecraft:carrot", "minecraft:potato", "minecraft:beetroot"];
+const WARES = ["minecraft:emerald", `${Q}light_roast_coffee`, `${Q}mid_roast_coffee`, `${Q}dark_roast_coffee`, `${Q}coffee_sapling`, `${Q}light_roast_beans`, `${Q}mid_roast_beans`, `${Q}dark_roast_beans`, `${Q}pan`, `${Q}french_press`, `${Q}coffee_berries`, "minecraft:bread", "minecraft:wheat", "minecraft:carrot", "minecraft:potato", "minecraft:beetroot"];
 const shown = (e) => WARES.filter((item) => { e.addTag("asked"); const n = e.dimension.runCommand(`testfor @e[tag=asked,hasitem={item=${item},location=slot.weapon.mainhand}]`).successCount; e.removeTag("asked"); return n; }).join();
 world.beforeEvents.playerInteractWithEntity.subscribe(({ player, target, itemStack, cancel }) => console.info(`[TEST] note EVENT before ${player.name} ${target.typeId} ${itemStack?.typeId} ${cancel}`));
 world.afterEvents.playerInteractWithEntity.subscribe(({ player, target, itemStack }) => console.info(`[TEST] note EVENT after ${player.name} ${target.typeId} ${itemStack?.typeId}`));
@@ -77,14 +77,16 @@ test("X bucket", async (t) => {
     }
 }, { ticks: 1400 });
 
-for (const which of ["a", "b", "c", "d"]) for (const place of ["work", "stroll"]) test(`X walks ${which} ${place}`, async (t) => {
+for (const [which, place] of [["e", "stroll"], ["f", "stroll"], ["g", "stroll"], ["h", "stroll"], ["e", "work"], ["h", "work"]]) test(`X walks ${which} ${place}`, async (t) => {
     if (place === "work") world.structureManager.place(`${Q}cafe`, t.dimension, t.at(-4, -1, -3), { includeEntities: false });
+    if (place === "work") t.fill(-1, 0, 1, -1, 0, 1, "minecraft:air");
     t.player(1, 0, 9);
     const one = t.spawn(BARISTA + "_" + which, -1, 0, 1);
     await t.wait(20);
     one.triggerEvent(Q + place);
     for (let part = 0; part < 8; part++) {
-        if (part === 4) one.teleport(place === "work" ? t.at(2, 0, 1) : t.at(14, 0, 1));
+        if (part === 3) one.teleport(place === "work" ? t.at(0, 0, 0) : t.at(14, 0, 1));
+        if (part === 6) one.triggerEvent(Q + place);
         const where = {};
         for (let i = 0; i < 40; i++) { await t.wait(10); const { x, z } = t.relative(one.location); const key = `${Math.floor(x)},${Math.floor(z)}`; where[key] = (where[key] ?? 0) + 1; }
         t.log("part", part, JSON.stringify(where), short(t.relative(one.location)));

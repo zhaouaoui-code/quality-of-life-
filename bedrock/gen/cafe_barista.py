@@ -1,11 +1,10 @@
 """The barista: a mob of its own that looks, sounds and trades like a villager, because Bedrock knows no new jobs for its villagers. What the game can't do by itself is in scripts/cafe."""
 import json
-import math
 
 from PIL import Image
 
 from .armor import explained
-from .lib import DATA, JAVA, NS, Model, full
+from .lib import DATA, NS, full
 from .structures import Byte, Long
 
 NAME = "barista"
@@ -140,40 +139,15 @@ def behavior(pack):
     }})
 
 
-def shape():
-    """A villager with a cap. The peak of the cap is the brim of the hats of other villagers, only right below the cap."""
-    m = Model()
-    m.part("body", boxes=[(16, 20, -4, 0, -3, 8, 12, 6), (0, 38, -4, 0, -3, 8, 18, 6, {"inflate": 0.5})])
-    m.part("head", "body", boxes=[(0, 0, -4, -10, -4, 8, 10, 8)])
-    m.part("helmet", "head", boxes=[(32, 0, -4, -10, -4, 8, 10, 8, {"inflate": 0.5})])
-    m.part("brim", "head", at=(0, -1.5, 0.5), turn=(-math.pi / 2, 0, 0), boxes=[(30, 47, -8, -8, -6, 16, 16, 1, {"inflate": 0.1})])
-    m.part("nose", "head", at=(0, -2, 0), boxes=[(24, 0, -1, -1, -6, 2, 4, 2)])
-    m.part("arms", "body", at=(0, 2, 0), boxes=[(40, 38, -4, 2, -2, 8, 4, 4), (44, 22, -8, -2, -2, 4, 8, 4), (44, 22, 4, -2, -2, 4, 8, 4, {"mirror": True})])
-    m.part("held_item", "arms", at=(0, 22, 0))
-    m.part("leg0", "body", at=(-2, 12, 0), boxes=[(0, 22, -2, 0, -2, 4, 12, 4)])
-    m.part("leg1", "body", at=(2, 12, 0), boxes=[(0, 22, -2, 0, -2, 4, 12, 4, {"mirror": True})])
-    return m.bones()
-
-
-def clothes(pack):
-    """The clothes of Java, with the peak of the cap in front. The upper edge of this part of the picture is at the back of the head."""
-    picture = Image.open(JAVA / "textures/entity/villager/profession/barista.png").convert("RGBA")
-    brim = picture.crop((31, 48, 47, 64))
-    if brim.getbbox() and brim.getbbox()[1] < 8:
-        picture.paste(brim.transpose(Image.Transpose.FLIP_TOP_BOTTOM), (31, 48))
-    return pack.image("entity/barista", picture)
-
-
 def looks(pack):
-    pack.geometry("entity/barista", f"{NS}.barista", shape(), (64, 64), visible=(1.5, 2.5, (0, 1.25, 0)))
     villager = "textures/entity/villager2"
-    layers = {"skin": f"{villager}/villager", "savanna": f"{villager}/biomes/biome_savanna", "clothes": clothes(pack),
+    layers = {"skin": f"{villager}/villager", "savanna": f"{villager}/biomes/biome_savanna", "clothes": pack.texture("entity/villager/profession/barista", f"textures/{NS}/entity/barista"),
               **{f"level_{metal}": f"{villager}/levels/level_{metal}" for metal in LEVELS}}
     pack.resource(f"entity/{NAME}.entity.json", {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
         "identifier": full(NAME),
         "materials": {"default": "villager_v2"},
         "textures": layers,
-        "geometry": {"default": f"geometry.{NS}.barista"},
+        "geometry": {"default": "geometry.villager_v2"},
         "scripts": {"scale": "0.9375", "pre_animation": ["variable.level = math.clamp(query.trade_tier, 0, 4);"]},
         "animations": {
             "general": "animation.villager.general", "look_at_target": "animation.common.look_at_target", "move": "animation.villager.move", "raise_arms": "animation.villager.raise_arms",
@@ -194,7 +168,7 @@ def looks(pack):
         f"controller.render.{NS}.barista_level": layer("Array.levels[variable.level]", arrays={"textures": {"Array.levels": [f"Texture.level_{metal}" for metal in LEVELS]}}),
     }})
     pack.entity_sounds(NAME, {"ambient": "mob.villager.idle", "death": "mob.villager.death", "hurt": "mob.villager.hit", "haggle": "mob.villager.haggle", "haggle.yes": "mob.villager.yes", "haggle.no": "mob.villager.no"})
-    pack.name(f"entity.{full(NAME)}.name", "Barista")
+    pack.name(f"entity.{full(NAME)}.name", pack.java_names[f"entity.{NS}.villager.barista"])
 
 
 def bucket(pack):
@@ -216,22 +190,26 @@ def bucket(pack):
 def variants(pack):
     """EXPERIMENT"""
     import copy
-    base = json.loads((pack.bp / f"entities/{NAME}.json").read_text()) if hasattr(pack, "bp") else None
+    base = json.loads((pack.bp / f"entities/{NAME}.json").read_text())
     at, free = f"{NS}:at_work", f"{NS}:free"
-    for which in "abcd":
+    for which in "efgh":
         made = copy.deepcopy(base)
         e = made["minecraft:entity"]
         e["description"]["identifier"] = full(f"{NAME}_{which}")
         groups = e["component_groups"]
+        e["components"]["minecraft:home"] = {"restriction_radius": 8, "restriction_type": "random_movement"} if which == "g" else {}
+        e["components"]["minecraft:behavior.move_towards_home_restriction"] = {"priority": 8, "speed_multiplier": 0.6}
         for group in (at, free):
-            if which != "d":
-                del groups[group]["minecraft:behavior.go_home"]
-            else:
-                groups[group]["minecraft:behavior.go_home"]["interval"] = 40
-            if which == "b":
-                groups[group]["minecraft:behavior.move_towards_home_restriction"] = {"priority": 8, "speed_multiplier": 0.6}
-            if which == "c":
+            if which == "g":
                 del groups[group]["minecraft:home"]
+            elif which == "f":
+                groups[group]["minecraft:home"]["restriction_type"] = "all_movement"
+            if which == "h":
+                groups[group]["minecraft:behavior.go_home"]["interval"] = 120
+            else:
+                del groups[group]["minecraft:behavior.go_home"]
+        for event in ("work", "stroll"):
+            e["events"][f"{NS}:{event}"]["set_home_position"] = {}
         pack.behavior(f"entities/{NAME}_{which}.json", made)
 
 
