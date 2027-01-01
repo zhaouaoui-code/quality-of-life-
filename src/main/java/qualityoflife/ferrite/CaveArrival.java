@@ -1,8 +1,8 @@
 package qualityoflife.ferrite;
 
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.Predicate;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -46,15 +46,18 @@ final class CaveArrival {
 		};
 	}
 
-	/** From where one sees most of the dark hole, without turning the head. */
+	/** From where one sees most of the dark hole without turning the head, or at least where the ground is gone. */
 	private static @Nullable Component standBesideOpening(ServerPlayer player, ServerLevel level, FerriteCavePiece cave, StructureStart start) {
-		List<Vec3> mouth = mouth(level, cave);
-		BlockPos middle = mouth.isEmpty() ? cave.show() : BlockPos.containing(middle(mouth)).atY(cave.show().getY());
+		BlockPos show = cave.show();
+		Vec3 edge = Vec3.atBottomCenterOf(show);
+		List<Vec3> mouth = some(show, pos -> isMouth(level, cave, pos));
+		List<Vec3> hole = some(show, pos -> pos.getY() < show.getY() - 1 && cave.isHollow(pos) && !hasRoof(level, pos));
+		BlockPos middle = mouth.isEmpty() ? show : BlockPos.containing(middle(mouth).lerp(edge, 0.5)).atY(show.getY());
 		double most = -Double.MAX_VALUE;
 		Vec3 best = null;
-		Vec3 target = Vec3.atBottomCenterOf(cave.show());
+		Vec3 target = edge;
 
-		for (BlockPos place : around(middle, FURTHEST).filter(pos -> pos.distSqr(middle) >= 9.0 && isSolid(cave.model(), pos)).toList()) {
+		for (BlockPos place : around(middle, FURTHEST).filter(pos -> (pos.getX() + pos.getZ()) % 2 == 0 && isSolid(cave.model(), pos)).toList()) {
 			Vec3 feet = TeleportCommand.findGround(level, place);
 
 			if (feet == null) {
@@ -62,13 +65,15 @@ final class CaveArrival {
 			}
 
 			Vec3 eyes = TeleportCommand.eyes(feet);
-			List<Vec3> visible = together(eyes, mouth.stream().filter(pos -> TeleportCommand.isOpen(level, eyes, pos) && isClear(level, eyes, pos)).toList());
-			double good = Math.min(SAMPLES, visible.size()) - Math.abs(Math.sqrt(place.distSqr(middle)) - NEAR);
+			List<Vec3> dark = together(level, eyes, mouth);
+			List<Vec3> visible = dark.isEmpty() ? together(level, eyes, hole) : dark;
+			Vec3 thing = visible.isEmpty() ? edge : middle(visible);
+			double good = Math.min(SAMPLES, visible.size()) * (dark.isEmpty() ? 0.4 : 1.0) - 0.5 * Math.abs(eyes.distanceTo(thing) - NEAR);
 
 			if (good > most) {
 				most = good;
 				best = feet;
-				target = visible.isEmpty() ? Vec3.atBottomCenterOf(middle) : middle(visible);
+				target = thing;
 			}
 		}
 
@@ -80,28 +85,22 @@ final class CaveArrival {
 	}
 
 	/** Most of these places that one sees at once. */
-	private static List<Vec3> together(Vec3 eyes, List<Vec3> places) {
-		return places.stream().map(one -> places.stream().filter(other -> one.subtract(eyes).normalize().dot(other.subtract(eyes).normalize()) > VIEW).toList())
-				.max(Comparator.comparingInt(List::size)).orElse(places);
+	private static List<Vec3> together(ServerLevel level, Vec3 eyes, List<Vec3> places) {
+		List<Vec3> visible = places.stream().filter(pos -> TeleportCommand.isOpen(level, eyes, pos) && isClear(level, eyes, pos)).toList();
+		return visible.stream().map(one -> visible.stream().filter(other -> one.subtract(eyes).normalize().dot(other.subtract(eyes).normalize()) > VIEW).toList())
+				.max(Comparator.comparingInt(List::size)).orElse(visible);
 	}
 
-	/** Some of the places where the way into the cave goes below a roof. */
-	private static List<Vec3> mouth(ServerLevel level, FerriteCavePiece cave) {
-		List<Vec3> mouth = new ArrayList<>();
+	/** Some of the places of this kind in the opening. */
+	private static List<Vec3> some(BlockPos show, Predicate<BlockPos> kind) {
+		List<Vec3> all = around(show, LONGEST).flatMap(column -> IntStream.rangeClosed(-LONGEST, 2).mapToObj(column::above)).filter(kind).map(Vec3::atCenterOf).toList();
+		return IntStream.range(0, all.size()).filter(i -> i % (all.size() / (2 * SAMPLES) + 1) == 0).mapToObj(all::get).toList();
+	}
 
-		for (BlockPos column : around(cave.show(), LONGEST).toList()) {
-			for (int y = -LONGEST; y <= 2; y++) {
-				BlockPos pos = column.above(y);
-
-				// Not where only a wall leans over a bit.
-				if (isBelowRoof(level, cave, pos) && Direction.Plane.HORIZONTAL.stream().anyMatch(side -> cave.isHollow(pos.relative(side)) && !hasRoof(level, pos.relative(side))
-						&& IntStream.rangeClosed(1, 4).allMatch(far -> isBelowRoof(level, cave, pos.relative(side, -far))))) {
-					mouth.add(Vec3.atCenterOf(pos));
-				}
-			}
-		}
-
-		return IntStream.range(0, mouth.size()).filter(i -> i % (mouth.size() / (2 * SAMPLES) + 1) == 0).mapToObj(mouth::get).toList();
+	/** Where the way into the cave goes below a roof, and not only below a wall that leans over a bit. */
+	private static boolean isMouth(ServerLevel level, FerriteCavePiece cave, BlockPos pos) {
+		return isBelowRoof(level, cave, pos) && Direction.Plane.HORIZONTAL.stream().anyMatch(side -> cave.isHollow(pos.relative(side)) && !hasRoof(level, pos.relative(side))
+				&& IntStream.rangeClosed(1, 4).allMatch(far -> isBelowRoof(level, cave, pos.relative(side, -far))));
 	}
 
 	private static boolean isBelowRoof(ServerLevel level, FerriteCavePiece cave, BlockPos pos) {
