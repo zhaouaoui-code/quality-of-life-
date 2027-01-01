@@ -49,6 +49,57 @@ function sidesOf(name) {
     return /tnt$|log$|(coffee|ferrite)_(wood|planks|bricks|tiles|pillar)$|ferrite$|thermite$|heart$|battery$/.test(name) ? "4 4 4 4 4" : "0 0 0 0 0";
 }
 
+/** What the stairs of the game call these ways, and how somebody turns to the left. */
+const STAIRS = { east: 0, west: 1, south: 2, north: 3 }, LEFT = { north: "west", west: "south", south: "east", east: "north" };
+test("what fences, panes, bars and walls hold on to at the corners of stairs", async (t) => {
+    const holders = [...["oak_fence", "nether_brick_fence", "glass_pane", "iron_bars", "cobblestone_wall"].map((name) => M + name), `${Q}coffee_fence`, `${Q}ferrite_brick_wall`];
+    const kinds = [`${M}tuff_stairs`, `${Q}coffee_stairs`, `${Q}ferrite_tile_stairs`];
+    const statesOf = (kind, way, half) => (kind.startsWith(M) ? { weirdo_direction: STAIRS[way], upside_down_bit: half === "top" } : { "minecraft:cardinal_direction": way, "minecraft:vertical_half": half });
+    // Another one behind or in front of them that is turned to a side makes the corner
+    const cases = Object.keys(WAYS).flatMap((way) => ["bottom", "top"].flatMap((half) => [undefined, ...["back", "front"].flatMap((at) => ["left", "right"].map((turn) => ({ at, turn })))].map((other) => ({ way, half, other }))));
+    const places = kinds.flatMap((kind) => holders.flatMap((holder) => cases.map((one) => ({ kind, holder, ...one })))).map((place, i) => ({ ...place, x: (i % 19) * 4 - 36, y: Math.floor(i / 361) * 3, z: Math.floor(i / 19) % 19 * 4 - 36 }));
+    const freeSidesOf = ({ way, other }) => {
+        const sides = { back: way, front: BACK[way], left: LEFT[way], right: BACK[LEFT[way]] };
+        return Object.entries(sides).filter(([name]) => name !== other?.at);
+    };
+    const held = { stairs: {}, corners: {} }, wrong = [];
+    // The corner comes before what holds on to it, or after it
+    for (const isLate of [false, true]) {
+        const steps = [
+            () => { for (const { kind, way, half, x, y, z } of places) t.set(x, y, z, kind, statesOf(kind, way, half)); },
+            () => { for (const { kind, way, half, other, x, y, z } of places) if (other) {
+                const at = other.at === "back" ? way : BACK[way], [dx, dz] = WAYS[at];
+                t.set(x + dx, y, z + dz, kind, statesOf(kind, other.turn === "left" ? LEFT[way] : BACK[LEFT[way]], half));
+            } },
+            () => { for (const place of places) for (const [, side] of freeSidesOf(place)) t.set(place.x + WAYS[side][0], place.y, place.z + WAYS[side][1], place.holder); },
+        ];
+        for (const step of isLate ? [steps[0], steps[2], steps[1]] : steps) {
+            step();
+            await t.wait(4);
+        }
+        const found = new Map();
+        for (const place of places) {
+            const { kind, holder, way, half, other, x, y, z } = place, corner = t.block(x, y, z).permutation.getState("minecraft:corner");
+            const joined = freeSidesOf(place).filter(([, side]) => {
+                const [dx, dz] = WAYS[side], { permutation } = t.block(x + dx, y, z + dz), states = permutation.getAllStates(), back = BACK[side];
+                return ![undefined, false, "none"].includes(states[`minecraft:connection_${back}`] ?? states[`wall_connection_type_${back}`] ?? states[Q + back]);
+            }).map(([name]) => name).join("+") || "nothing";
+            const name = `${holder} ${way} ${half} ${JSON.stringify(other)}`;
+            if (kind.startsWith(M)) {
+                found.set(name, `${corner} ${joined}`);
+                ((held.stairs[`${corner} ${half}`] ??= {})[joined] ??= new Set()).add(holder.replace(/.*:/, ""));
+            } else if (found.get(name) !== `${corner} ${joined}`) wrong.push(`${holder} at ${kind} that look ${way}, ${half}, ${isLate ? "corner last" : "corner first"}: ${corner} ${joined} instead of ${found.get(name)}`);
+            held.corners[corner] = (held.corners[corner] ?? 0) + 1;
+        }
+        clear(t, 0, 11);
+        await t.wait(3);
+    }
+    for (const [corner, all] of Object.entries(held.stairs)) t.log("stairs of the game,", corner, Object.fromEntries(Object.entries(all).map(([joined, those]) => [joined, [...those].join(" ")])));
+    t.log(held.corners, wrong.length, "differ");
+    for (const line of wrong.slice(0, 40)) t.log(line);
+    t.equal(wrong.length, 0, "what differs from the stairs of the game");
+});
+
 /** One fill can't take more than 32768 blocks. */
 const clear = (t, from, to, type = "minecraft:air") => { for (let y = from; y <= to; y += 5) t.fill(-39, y, -37, 39, Math.min(y + 4, to), 39, type); };
 

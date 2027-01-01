@@ -801,19 +801,23 @@ test("the same things open doors, trapdoors and gates as those of the game", asy
         "a repeater behind a stone": [[0, 0, 1, "stone"], [0, 0, 2, "unpowered_repeater", { "minecraft:cardinal_direction": "south" }], [0, 0, 3, source]], "a comparator": [[0, 0, 1, "unpowered_comparator", { "minecraft:cardinal_direction": "south" }], [0, 0, 2, source]],
         "a lamp": [[0, 0, 1, "redstone_lamp"], [0, 0, 2, source]], "a bulb": [[0, 0, 1, "copper_bulb"], [0, 0, 2, source]], "a trapdoor": [[0, 0, 1, "iron_trapdoor"], [0, 0, 2, source]], "a rail": [[0, 0, 1, "golden_rail"], [0, 0, 2, source]],
         "a piston": [[0, 0, 1, "piston", { facing_direction: 1 }], [0, 0, 2, source]], "a dispenser": [[0, 0, 1, "dispenser"], [0, 0, 2, source]], "a daylight detector": [[0, 0, 1, "daylight_detector"]],
+        "a lever on a lamp": [[0, 0, 1, "redstone_lamp"], [0, 0, 2, ...lever]], "a lever on a bulb": [[0, 0, 1, "copper_bulb"], [0, 0, 2, ...lever]], "a lever on a dispenser": [[0, 0, 1, "dispenser"], [0, 0, 2, ...lever]], "a lever on a piston": [[0, 0, 1, "piston", { facing_direction: 1 }], [0, 0, 2, ...lever]],
+        "dust that ends beside it": [[0, 0, 1, "redstone_wire"], [-1, 0, 1, "redstone_wire"], [-2, 0, 1, source]], "dust that comes around a corner": [[0, 0, 1, "redstone_wire"], [0, 0, 2, "redstone_wire"], [-1, 0, 2, "redstone_wire"], [-2, 0, 2, source]],
+        "dust that turns away": [[0, 0, 1, "redstone_wire"], [-1, 0, 1, "redstone_wire"], [0, 0, 2, source]], "dust beside a lever": [[0, 0, 1, "redstone_wire"], [-1, 0, 1, "lever", { lever_direction: "up_north_south", open_bit: true }]],
+        "dust that climbs": [[0, 0, 1, "redstone_wire"], [-1, 0, 1, "stone"], [-1, 1, 1, "redstone_wire"], [-2, 1, 1, source]], "a button of coffee wood": [[0, 0, 1, `${COFFEE}button`, { "minecraft:block_face": "up", [`${Q}pressed`]: true }]],
     };
     const kinds = ["bottom trapdoor", "closed fence_gate", "closed door"], tries = kinds.flatMap((kind) => Object.entries(cases).map(([what, blocks]) => ({ kind, what, blocks }))), result = {}, wrong = [];
-    const places = tries.map((_, i) => [(i % 8) * 8 - 32, Math.floor(i / 8) * 6 - 27]);
-    t.fill(-36, 1, -29, 32, 1, 30, "minecraft:stone");
+    const places = tries.map((_, i) => [(i % 8) * 8 - 32, Math.floor(i / 8) * 6 - 35]), nameOf = (type) => (type.includes(":") ? type : M + type);
+    t.fill(-36, 1, -37, 32, 1, 37, "minecraft:stone");
     tries.forEach(({ kind, blocks }, i) => [0, 4].forEach((more) => {
         const [x, z] = places[i];
         setTwin(t, x + more, 2, z, kind, more > 0);
-        for (const [dx, dy, dz, type, states] of blocks.slice(0, -1)) t.set(x + more + dx, 2 + dy, z + dz, M + type, states);
+        for (const [dx, dy, dz, type, states] of blocks.slice(0, -1)) t.set(x + more + dx, 2 + dy, z + dz, nameOf(type), states);
     }));
     await t.wait(20);
     tries.forEach(({ blocks }, i) => [0, 4].forEach((more) => {
         const [dx, dy, dz, type, states] = blocks[blocks.length - 1];
-        t.set(places[i][0] + more + dx, 2 + dy, places[i][1] + dz, M + type, states);
+        t.set(places[i][0] + more + dx, 2 + dy, places[i][1] + dz, nameOf(type), states);
     }));
     const isOpen = ([x, z], ours) => (ours ? state(t.block(x + 4, 2, z), "open") : t.block(x, 2, z).permutation.getState("open_bit"));
     // Long enough for something that is asked again and again in vain
@@ -835,32 +839,48 @@ test("the same things open doors, trapdoors and gates as those of the game", asy
 }, { ticks: 400 });
 
 test("no quick signal is missed", async (t) => {
-    // The same redstone beside something of the game and something of ours
-    const wrong = [], kinds = ["trapdoor", "fence_gate", "door"];
-    kinds.forEach((kind, i) => {
-        for (const [dz, wood] of [[-1, POPLAR], [1, COFFEE]]) {
-            t.set(i * 6, 0, dz, wood + kind);
-            if (kind === "door") t.set(i * 6, 1, dz, wood + kind, wood === COFFEE ? { "minecraft:multi_block_part": 1 } : { upper_block_bit: true });
-        }
-    });
+    // The same redstone beside something of the game and something of ours. Each way to give a signal has a row of its own
+    const wrong = [], kinds = ["trapdoor", "fence_gate", "door"], ways = ["a block of redstone", "a lever behind a stone", "a repeater behind a stone"];
+    const places = ways.flatMap((way, row) => kinds.flatMap((kind, i) => [[0, POPLAR], [4, COFFEE]].map(([dx, wood]) => ({ way, kind, wood, x: i * 9 - 9 + dx, z: row * 8 - 8 }))));
+    const give = (on) => { for (const { way, x, z } of places) {
+        if (way === ways[1]) t.set(x, 0, z + 2, "minecraft:lever", { lever_direction: "south", open_bit: on });
+        else t.set(x, 0, z + (way === ways[0] ? 1 : 3), on ? "minecraft:redstone_block" : "minecraft:air");
+    } };
+    for (const { way, kind, wood, x, z } of places) {
+        t.set(x, 0, z, wood + kind);
+        if (kind === "door") t.set(x, 1, z, wood + kind, wood === COFFEE ? { "minecraft:multi_block_part": 1 } : { upper_block_bit: true });
+        if (way !== ways[0]) t.set(x, 0, z + 1, "minecraft:stone");
+        if (way === ways[2]) t.set(x, 0, z + 2, "minecraft:unpowered_repeater", { "minecraft:cardinal_direction": "south" });
+    }
+    const isOpen = ({ wood, x, z }) => (wood === COFFEE ? state(t.block(x, 0, z), "open") : t.block(x, 0, z).permutation.getState("open_bit"));
+    give(false);
     await t.wait(4);
     for (let round = 0; round < 60; round++) {
-        const pulses = 1 + round % 3, length = 2 + round % 5;
-        for (let i = 0; i < pulses * 2 + round % 2; i++) {
-            kinds.forEach((_, k) => t.set(k * 6, 0, 0, i % 2 ? "minecraft:air" : "minecraft:redstone_block"));
-            await t.wait(length);
+        const pulses = 1 + round % 3, length = 2 + round % 5, seen = places.map(() => 0), was = places.map(() => false);
+        for (let i = 0; i < pulses * 2; i++) {
+            give(i % 2 === 0);
+            // A repeater holds a signal for a while
+            for (let tick = 0; tick < length + (i % 2) * 4; tick++) {
+                await t.wait(1);
+                places.forEach((place, j) => {
+                    const open = isOpen(place);
+                    if (open && !was[j]) seen[j]++;
+                    was[j] = open;
+                });
+            }
         }
         await t.wait(10);
-        kinds.forEach((kind, k) => {
-            const theirs = t.block(k * 6, 0, -1).permutation.getState("open_bit"), ours = state(t.block(k * 6, 0, 1), "open");
-            if (theirs !== ours || theirs !== (round % 2 === 1)) wrong.push(`${kind} ${pulses} pulses of ${length}: ${ours} instead of ${theirs}`);
-        });
-        kinds.forEach((_, k) => t.set(k * 6, 0, 0, "minecraft:air"));
-        await t.wait(6);
+        places.forEach((place, j) => { if (seen[j] !== pulses || isOpen(place)) wrong.push(`${place.wood}${place.kind} beside ${place.way}: opened ${seen[j]} times at ${pulses} signals of ${length}, and is ${isOpen(place) ? "open" : "closed"}`); });
+        // And whether it stays open
+        give(true);
+        await t.wait(10);
+        for (const place of places) if (!isOpen(place)) wrong.push(`${place.wood}${place.kind} beside ${place.way}: closed after ${pulses} signals of ${length}`);
+        give(false);
+        await t.wait(10);
     }
-    t.log(wrong);
-    t.equal(wrong.length, 0, "signals missed");
-}, { ticks: 3600 });
+    for (const line of wrong.slice(0, 30)) t.log(line);
+    t.equal(wrong.filter((line) => line.startsWith(COFFEE)).length, 0, "signals missed");
+}, { ticks: 6000 });
 
 test("doors, trapdoors and gates hear redstone while land with redstone on it is unloaded", async (t) => {
     // If that happens just when a block changes, the game never tells this block about redstone again. So they have to look for themselves, which takes them a moment

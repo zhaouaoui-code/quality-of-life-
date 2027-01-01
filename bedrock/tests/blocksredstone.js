@@ -96,3 +96,135 @@ test("signals are heard while land with redstone on it is unloaded", async (t) =
     t.log("wrong:", wrong);
     t.equal(Object.keys(wrong).filter((name) => !name.startsWith("m:")).join("; "), "", "signals that weren't heard soon");
 }, { ticks: 5000, alone: true });
+
+/** Coffee wood and another wood of the game, whose doors, trapdoors and gates have to do the same. */
+const COFFEE = `${Q}coffee_`, POPLAR = `${M}poplar_`, OPENS = ["trapdoor", "fence_gate", "door"];
+const WOODS = OPENS.flatMap((name) => [POPLAR + name, COFFEE + name]);
+const isOurs = (kind) => kind.startsWith(Q);
+/** Puts something there that redstone opens. A door has two halves. */
+function stand(t, x, z, kind, states = {}) {
+    t.set(x, 0, z, kind, states);
+    if (kind.endsWith("_door")) t.set(x, 1, z, kind, { ...states, ...(isOurs(kind) ? { "minecraft:multi_block_part": 1 } : { upper_block_bit: true }) });
+}
+const isOpen = (t, x, z) => {
+    const states = t.block(x, 0, z).permutation.getAllStates();
+    return states.open_bit ?? states[`${Q}open`] ?? states.lit;
+};
+
+test("short signals while land with redstone on it is unloaded", async (t) => {
+    // Resistors and copper bulbs change with each signal, the others are open as long as it lasts
+    const kinds = [...WOODS, `${Q}resistor`, `${M}copper_bulb`], ways = ["a block of redstone", "a lever behind a stone", "a repeater behind a stone", "dust"], lengths = [2, 4, 8, 12, 16], ROUND = 44, places = [];
+    for (let x = -36; x <= 36; x += 4) for (let z = -36; z <= 34; z += 5) places.push({ x, z, kind: kinds[places.length % kinds.length], way: ways[Math.floor(places.length / kinds.length) % ways.length], rounds: places.length });
+    const give = ({ x, z, way }, on) => {
+        if (way === ways[1]) t.set(x, 0, z + 2, "minecraft:lever", { lever_direction: "south", open_bit: on });
+        else t.set(x, 0, z + { [ways[0]]: 1, [ways[2]]: 3, [ways[3]]: 2 }[way], on ? "minecraft:redstone_block" : "minecraft:air");
+    };
+    /** Whether the signal is there. The game itself loses one now and then. */
+    const isGiven = ({ x, z, way, on }) => {
+        if (way === ways[2]) return t.block(x, 0, z + 2).typeId === "minecraft:powered_repeater";
+        return way === ways[3] ? t.block(x, 0, z + 1).permutation.getState("redstone_signal") > 0 : on;
+    };
+    for (const place of places) {
+        const { x, z, kind, way } = place;
+        stand(t, x, z, kind);
+        if (way === ways[1] || way === ways[2]) t.set(x, 0, z + 1, "minecraft:stone");
+        if (way === ways[2]) t.set(x, 0, z + 2, "minecraft:unpowered_repeater", { "minecraft:cardinal_direction": "south" });
+        if (way === ways[3]) t.set(x, 0, z + 1, "minecraft:redstone_wire");
+        give(place, false);
+    }
+    await t.wait(10);
+    const land = unloadLand(t, 3), sums = {}, missed = {}, stuck = {};
+    try {
+        for (const start = system.currentTick; system.currentTick < start + 3000;) {
+            for (const [i, place] of places.entries()) {
+                const age = (system.currentTick - start + i * 5) % ROUND, { kind, way, x, z } = place, turns = /resistor|bulb/.test(kind), length = lengths[place.rounds % lengths.length];
+                if (age === 3) Object.assign(place, { before: isOpen(t, x, z), given: false, heard: false, isUsed: true, on: true });
+                if (!place.isUsed) continue;
+                if (age === 3 || age === 3 + length) {
+                    place.on = age === 3;
+                    give(place, place.on);
+                }
+                place.given ||= isGiven(place);
+                place.heard ||= isOpen(t, x, z) !== place.before;
+                if (age !== ROUND - 1) continue;
+                const name = `${kind.replace(Q, "").replace(M, "m:")} beside ${way}`;
+                if (place.given) {
+                    (sums[name] ??= lengths.map(() => 0))[place.rounds % lengths.length]++;
+                    if (!place.heard) (missed[name] ??= lengths.map(() => 0))[place.rounds % lengths.length]++;
+                    if (!turns && isOpen(t, x, z)) stuck[name] = (stuck[name] ?? 0) + 1;
+                }
+                place.rounds++;
+            }
+            await t.wait(1);
+        }
+    } finally {
+        await land.end();
+    }
+    t.log("signals of", lengths, "ticks, while land was unloaded", land.state.times, "times:", sums);
+    t.log("missed:", missed, "still open:", stuck);
+    t.equal(Object.entries(missed).filter(([name, [, , , ...long]]) => !name.startsWith("m:") && long.some((n) => n > 0)).map(([name]) => name).join("; "), "", "long signals missed");
+    t.equal(Object.keys(stuck).filter((name) => !name.startsWith("m:")).join("; "), "", "what stays open");
+}, { ticks: 6000, alone: true });
+
+test("a clock that isn't meant for doors, trapdoors and gates leaves them alone", async (t) => {
+    // An observer looks at each of them and tells whenever something writes to it. Every clock has its own pace
+    const PACES = [3, 5, 10, 15], TIME = 1200, past = {
+        "dust that runs past": (x, z) => { for (const dx of [-1, 0, 1]) t.set(x + dx, 0, z + 1, "minecraft:redstone_wire"); return [x + 2, z + 1]; },
+        "a lamp": (x, z) => { t.set(x, 0, z + 1, "minecraft:redstone_lamp"); return [x, z + 2]; },
+        "a repeater that looks past": (x, z) => { t.set(x, 0, z + 1, "minecraft:unpowered_repeater", { "minecraft:cardinal_direction": "east" }); return [x + 1, z + 1]; },
+        "a stone": (x, z) => { t.set(x, 0, z + 1, "minecraft:stone"); return [x, z + 2]; },
+    };
+    const places = Object.keys(past).flatMap((what) => PACES.flatMap((pace) => WOODS.map((kind) => ({ what, pace, kind })))).map((place, i) => ({ ...place, x: (i % 12) * 6 - 34, z: Math.floor(i / 12) * 6 - 22, pulses: 0, was: false, changes: 0, opened: 0 }));
+    for (const place of places) {
+        const { x, z, kind, what } = place;
+        stand(t, x, z, kind);
+        place.source = past[what](x, z);
+        t.set(x, 0, z - 1, "minecraft:observer", { "minecraft:facing_direction": "south" });
+    }
+    await t.wait(30);
+    for (let tick = 0; tick < TIME; tick++) {
+        for (const place of places) {
+            const { x, z, pace, source } = place;
+            if (tick % pace === 0) t.set(source[0], 0, source[1], tick / pace % 2 === 0 ? "minecraft:redstone_block" : "minecraft:air");
+            const now = t.block(x, 0, z - 1).permutation.getState("powered_bit");
+            if (now && !place.was) place.pulses++;
+            place.was = now;
+            if (isOpen(t, x, z)) place.opened++;
+        }
+        await t.wait(1);
+    }
+    const sums = {};
+    for (const { what, pace, kind, pulses, opened } of places) ((sums[what] ??= {})[kind.replace(/.*:/, "")] ??= []).push(`${pulses}${opened ? ` open ${opened}` : ""} at ${TIME / pace / 2}`);
+    for (const [what, all] of Object.entries(sums)) t.log(what, "how often observers saw something at so many pulses:", all);
+    t.equal(places.filter(({ kind, pulses, opened }) => isOurs(kind) && (pulses || opened)).length, 0, "what didn't stay as it was");
+}, { ticks: 2000, alone: true });
+
+test("what many doors and trapdoors cost", async (t) => {
+    const lever = { lever_direction: "up_north_south", open_bit: true };
+    const beside = (x, z) => t.set(x, 0, z + 1, "minecraft:lever", lever), through = (x, z) => { t.set(x, 0, z + 1, "minecraft:stone"); t.set(x, 0, z + 2, "minecraft:lever", { ...lever, lever_direction: "south" }); };
+    const scenes = {
+        "nothing": [], "closed trapdoors of the game": [`${POPLAR}trapdoor`], "closed trapdoors": [`${COFFEE}trapdoor`], "closed doors": [`${COFFEE}door`],
+        "trapdoors of the game beside a lever": [`${POPLAR}trapdoor`, beside], "trapdoors beside a lever": [`${COFFEE}trapdoor`, beside],
+        "doors of the game behind a stone with a lever": [`${POPLAR}door`, through], "doors behind a stone with a lever": [`${COFFEE}door`, through], "resistors beside a lever": [`${Q}resistor`, beside],
+    };
+    // The server never rests meanwhile, so that each tick takes as long as everything in it
+    const BUSY = 50, TICKS = 100, cost = {};
+    for (const [name, [kind, signal]] of Object.entries(scenes)) {
+        let n = 0;
+        if (kind) for (let x = -38; x <= 36; x += 3) for (let z = -38; z <= 34; z += 4) {
+            stand(t, x, z, kind);
+            signal?.(x, z);
+            n++;
+        }
+        await t.wait(60);
+        const start = Date.now();
+        for (let i = 0; i < TICKS; i++) {
+            for (const until = Date.now() + BUSY; Date.now() < until;);
+            await t.wait(1);
+        }
+        cost[name] = { n, ms: Math.round(((Date.now() - start) / TICKS - BUSY) * 100) / 100 };
+        t.fill(-39, 0, -39, 39, 1, 39, "minecraft:air");
+        await t.wait(20);
+    }
+    t.log("milliseconds of each tick:", cost);
+}, { ticks: 4000, alone: true });
