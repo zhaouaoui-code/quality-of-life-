@@ -425,33 +425,49 @@ test("all TNT goes off", async (t) => {
 
 test("many at once", async (t) => {
     t.player(0, 0, 20);
-    stone(t);
-    // So that nothing falls out of the world
-    t.fill(-8, -4, -8, 8, -4, 8, "minecraft:obsidian");
-    for (let x = -4; x <= 4; x += 2) for (let z = -4; z <= 4; z += 2) t.set(x, 0, z, `${Q}mining_tnt`);
-    await t.wait(5);
-    const times = [];
-    let last = Date.now();
-    const clock = system.runInterval(() => {
-        times.push(Date.now() - last);
-        last = Date.now();
-    }, 1);
-    t.cleanup.push(() => system.clearRun(clock));
-    const lit = new Set();
-    const gone = new Set();
-    const counter = world.afterEvents.explosion.subscribe((event) => { if (event.source) gone.add(event.source.id); });
-    t.cleanup.push(() => world.afterEvents.explosion.unsubscribe(counter));
-    t.set(1, 0, 0, "minecraft:redstone_block");
-    for (let i = 0; i < 150; i++) {
-        for (const entity of primed(t, "mining_tnt")) lit.add(entity.id);
-        await t.wait(1);
-    }
-    t.equal(lit.size, 25, "lit TNT");
-    await t.until(() => primed(t, "mining_tnt").length === 0, 200, "all go off");
-    await t.wait(5);
-    t.log("slowest ticks", times.sort((a, b) => b - a).slice(0, 12), "items", t.entities("minecraft:item").length, "holes", holes(t));
-    t.equal([...lit].filter((id) => gone.has(id)).length, 25, "explosions");
-});
+    const field = async (how, light) => {
+        stone(t);
+        // So that nothing falls out of the world
+        t.fill(-8, -4, -8, 8, -4, 8, "minecraft:obsidian");
+        for (let x = -4; x <= 4; x += 2) for (let z = -4; z <= 4; z += 2) t.set(x, 0, z, `${Q}mining_tnt`);
+        await t.wait(5);
+        const times = [];
+        let last = Date.now();
+        /** Where each of them was first and last. */
+        const places = new Map();
+        const clock = system.runInterval(() => {
+            times.push(Date.now() - last);
+            last = Date.now();
+            for (const entity of primed(t, "mining_tnt")) places.set(entity.id, { first: t.relative(entity.location), ...places.get(entity.id), last: t.relative(entity.location) });
+        }, 1);
+        /** In which tick each of them went off. */
+        const gone = new Map();
+        const counter = world.afterEvents.explosion.subscribe((event) => { if (event.source) gone.set(event.source.id, system.currentTick); });
+        const stop = () => {
+            system.clearRun(clock);
+            world.afterEvents.explosion.unsubscribe(counter);
+        };
+        t.cleanup.push(stop);
+        light();
+        await t.until(() => places.size === 25, 150, `all 25 are lit by ${how}`);
+        await t.until(() => primed(t, "mining_tnt").length === 0, 150, `all of them go off, lit by ${how}`);
+        await t.wait(5);
+        stop();
+        t.equal([...places.keys()].filter((id) => gone.has(id)).length, 25, "explosions");
+        const ticks = [...new Set(gone.values())].sort((a, b) => a - b).map((tick) => [...gone.values()].filter((n) => n === tick).length);
+        t.log(how, "explosions in each tick", ticks, "slowest ticks", times.sort((a, b) => b - a).slice(0, 12), "items", t.entities("minecraft:item").length, "holes", holes(t));
+        t.ok(Math.max(...ticks) <= 2, `${Math.max(...ticks)} explosions in one tick`);
+        for (const item of t.entities("minecraft:item")) item.remove();
+        return { ticks, places: [...places.values()] };
+    };
+    await field("each other", () => t.set(1, 0, 0, "minecraft:redstone_block"));
+    const { ticks, places } = await field("one signal", () => t.fill(-4, 1, -4, 4, 1, 4, "minecraft:redstone_block"));
+    t.ok(ticks.length < 20, `one after the other in ${ticks.length} ticks`);
+    // Those that wait are not thrown away by the others
+    const moved = places.map(({ first, last }) => Math.hypot(first.x - last.x, first.z - last.z));
+    t.log("moved", Math.max(...moved), "heights", places.map(({ last }) => last.y.toFixed(1)).join(" "));
+    t.ok(Math.max(...moved) < 1, `one was thrown ${Math.max(...moved)} blocks away`);
+}, { alone: true, ticks: 900 });
 
 test("sticks that fall out of the world", async (t) => {
     t.player(0, 0, 0);
@@ -704,6 +720,64 @@ test("what lights gunpowder", async (t) => {
     t.set(0, 0, 0, `${Q}gunpowder_fuse`, { [`${Q}burning`]: 1 });
     await lit("nobody");
 }, { ticks: 1200 });
+
+test("PROBE", async (t) => {
+    const types = ["minecraft:stick", "minecraft:diamond", "minecraft:netherite_ingot", "minecraft:netherite_sword", "minecraft:netherite_scrap", "minecraft:ancient_debris", "minecraft:netherite_block", "minecraft:netherite_upgrade_smithing_template",
+        "minecraft:netherite_chestplate", "minecraft:nether_star", "minecraft:lodestone", "minecraft:lodestone_compass", "minecraft:recovery_compass", "minecraft:netherite_spear", "minecraft:netherite_horse_armor", "minecraft:netherite_nautilus_armor", "minecraft:beacon", "minecraft:dragon_egg", "minecraft:cobblestone",
+        `${Q}thors_hammer`, `${Q}thors_hammer_charged`, `${Q}thors_hammer_broken`, `${Q}spore_chestplate`, `${Q}spore_chestplate_broken`, `${Q}aether_netherite_ingot`, `${Q}fireproof_netherite_ingot`, `${Q}speed_netherite_ingot`, `${Q}aether_netherite_chestplate`, `${Q}fireproof_netherite_boots`, `${Q}aether_diamond`, `${Q}spore_heart`];
+    const left = () => t.entities("minecraft:item").map((e) => e.getComponent("minecraft:item").itemStack.typeId.split(":")[1]).join(" ");
+    const clean = () => { for (const item of t.entities("minecraft:item")) item.remove(); };
+    const put = () => types.map((type, i) => {
+        try { const e = t.dimension.spawnItem(new ItemStack(type), t.at((i % 6) * 2 - 5.5, 0.2, Math.floor(i / 6) * 2 - 5.5)); e.clearVelocity(); return e; } catch (error) { t.log("no", type, String(error)); return undefined; }
+    }).filter(Boolean);
+    for (const [how, action] of [["damage fire", (e) => e.applyDamage(2, { cause: "fire" })], ["damage fireTick", (e) => e.applyDamage(2, { cause: "fireTick" })], ["damage lava", (e) => e.applyDamage(2, { cause: "lava" })], ["damage none", (e) => e.applyDamage(2)], ["on fire", (e) => e.setOnFire(8, true)]]) {
+        const items = put();
+        await t.wait(3);
+        const said = [];
+        for (let i = 0; i < 8; i++) { for (const e of items) if (e.isValid) said.push(action(e)); await t.wait(10); }
+        t.log(how, "said", [...new Set(said)], "left:", left());
+        t.log(how, "burning", items.filter((e) => e.isValid && e.hasComponent("minecraft:onfire")).length, "health", items.filter((e) => e.isValid).map((e) => e.getComponent("minecraft:health")?.currentValue).slice(0, 4), "immune", items.filter((e) => e.isValid && e.hasComponent("minecraft:fire_immune")).map((e) => e.getComponent("minecraft:item").itemStack.typeId.split(":")[1]).join(" "));
+        clean();
+        await t.wait(2);
+    }
+    t.fill(-8, -1, -8, 8, -1, 8, "minecraft:netherrack");
+    t.fill(-8, 0, -8, 8, 0, 8, "minecraft:fire");
+    put();
+    await t.wait(200);
+    t.log("vanilla fire leaves:", left());
+    clean();
+    t.fill(-8, 0, -8, 8, 0, 8, "minecraft:air");
+    t.fill(-8, -1, -8, 8, -1, 8, "minecraft:soul_sand");
+    t.fill(-8, 0, -8, 8, 0, 8, "minecraft:soul_fire");
+    put();
+    await t.wait(200);
+    t.log("vanilla soul fire leaves:", left());
+    clean();
+    t.fill(-8, 0, -8, 8, 0, 8, "minecraft:air");
+    // Which things die
+    const dead = [];
+    const die = world.afterEvents.entityDie.subscribe((event) => { try { dead.push(event.deadEntity.typeId); } catch { dead.push("?"); } });
+    const hurt = [];
+    const pain = world.afterEvents.entityHurt.subscribe((event) => { try { hurt.push([event.hurtEntity.typeId, event.damage, event.damageSource.cause]); } catch { hurt.push("?"); } });
+    for (const type of ["dynamite", "smoke_bomb", "brown_mushroom_spore_ball", "brown_spore_ball", "red_spore_ball", "graze_ball", "wave_ball", "lightning_ball", "shulker_bullet", "obsidian_shuriken", "shroomlord_spore"]) {
+        try { throwDown(t, type, 0.5, 4, 0.5); } catch (error) { t.log("no", type, String(error)); }
+        await t.wait(20);
+    }
+    t.log("died", dead.splice(0), "hurt", hurt.splice(0));
+    for (const type of ["dynamite", "smoke_bomb", "brown_spore_ball", "red_spore_ball", "graze_ball", "wave_ball", "lightning_ball", "shulker_bullet", "obsidian_shuriken", "shroomlord_spore", "primed_fire_tnt", "thrown_hammer", "thors_hammer"]) {
+        try {
+            const e = t.dimension.spawnEntity(Q + type, t.at(0.5, 30, 0.5));
+            t.log(type, "health", e.getComponent("minecraft:health")?.currentValue, "damage", e.applyDamage(1), "fire", e.setOnFire(5, true), "burns", e.hasComponent("minecraft:onfire"));
+            e.remove();
+        } catch (error) { t.log("no", type, String(error)); }
+    }
+    t.log("died", dead.splice(0), "hurt", hurt.splice(0));
+    world.afterEvents.entityDie.unsubscribe(die);
+    world.afterEvents.entityHurt.unsubscribe(pain);
+    const player = t.player(0, 0, 10);
+    await t.wait(10);
+    try { t.log("system", player.clientSystemInfo?.platformType, player.clientSystemInfo?.memoryTier, player.clientSystemInfo?.maxRenderDistance); } catch (error) { t.log("no system", String(error)); }
+}, { ticks: 2500 });
 
 // Gas
 

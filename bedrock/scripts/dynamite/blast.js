@@ -1,5 +1,5 @@
 // Explosions. The game decides who gets hurt, and this decides what breaks, because blocks resist sticks only half as much, and mining explosives dig deep into stone.
-import { ItemStack, world } from "@minecraft/server";
+import { ItemStack, system, world } from "@minecraft/server";
 import { blockAt } from "../lib/places.js";
 import { isWall, resistanceOf } from "./matter.js";
 
@@ -70,6 +70,13 @@ const listeners = [];
 /** Lets somebody take blocks out of the list of what any explosion breaks. @param {(blocks: Block[], dimension: Dimension) => Block[]} change gets the blocks and returns those that still break */
 export const onBlast = (change) => listeners.push(change);
 
+/** So many in one tick, or everything would stand still for a moment when a whole field of TNT goes off. */
+const AT_ONCE = 2;
+let lastTick = -1;
+let inThisTick = 0;
+/** Whether another explosion may go off in this tick. If not, it has to wait for one of the next. */
+export const mayExplode = () => system.currentTick !== lastTick || inThisTick < AT_ONCE;
+
 /** What is left to the game in an explosion of this add-on. @type {Block[] | undefined} */
 let chosen;
 world.beforeEvents.explosion.subscribe((event) => {
@@ -85,6 +92,8 @@ world.beforeEvents.explosion.subscribe((event) => {
  * @param {{power: number, source: import("@minecraft/server").Entity | undefined, resists?: (block: Block) => number | undefined, spares?: (block: Block) => boolean, keepItems?: boolean}} options power: TNT has 4, source: what explodes, keepItems: whether items on the ground stay whole
  */
 export function explode(dimension, center, { power, source, resists = resistanceOf, spares, keepItems = false }) {
+    inThisTick = system.currentTick === lastTick ? inThisTick + 1 : 1;
+    lastTick = system.currentTick;
     const blocks = listeners.reduce((left, change) => change(left, dimension), findBroken(dimension, center, power, resists, spares));
     // The game lights its own TNT
     const ours = world.gameRules.tntExplosionDropDecay ? [] : blocks.filter((block) => block.typeId !== "minecraft:tnt");

@@ -1,8 +1,8 @@
 // Sticks of dynamite and bombs: throwing them, and what happens where they land.
-import { ItemStack, world } from "@minecraft/server";
+import { ItemStack, system, world } from "@minecraft/server";
 import { blockAt, playSound, tntExplodes } from "../lib/places.js";
 import { add, middle, times } from "../lib/vectors.js";
-import { explode } from "./blast.js";
+import { explode, mayExplode } from "./blast.js";
 import { release } from "./clouds.js";
 import { BOMBS, STICKS } from "./kinds.js";
 import { resistanceOf } from "./matter.js";
@@ -73,6 +73,7 @@ function land(dimension, spot, type, projectile) {
     const filling = STICKS.get(type);
     if (bomb) release(dimension, spot, bomb, 4.5, 300);
     else if (filling && !tntExplodes()) dimension.spawnItem(new ItemStack(type), spot);
+    else if (filling && !mayExplode()) system.run(() => land(dimension, spot, type, projectile));
     else if (filling) {
         const mining = filling === "iron";
         explode(dimension, spot, { power: POWER, source: projectile.isValid ? projectile : undefined, resists: mining ? resistsMining : resists, spares: mining ? spares : undefined, keepItems: true });

@@ -3,7 +3,7 @@ import { system, world } from "@minecraft/server";
 import { blockAt, playSound, tntExplodes } from "../lib/places.js";
 import { every } from "../lib/ticks.js";
 import { add, SIDES } from "../lib/vectors.js";
-import { explode, onBlast } from "./blast.js";
+import { explode, mayExplode, onBlast } from "./blast.js";
 import { blockOf, primedOf, TNT } from "./kinds.js";
 import { burns, isStruck, onLighter } from "./lighters.js";
 import { resistanceOf } from "./matter.js";
@@ -58,6 +58,8 @@ world.afterEvents.entityLoad.subscribe(({ entity }) => remember(entity));
 world.afterEvents.entitySpawn.subscribe(({ entity }) => remember(entity));
 
 every(1, () => {
+    /** @type {Entity[]} */
+    const waiting = [];
     for (const [id, lit] of burning) {
         if (!lit.entity.isValid) {
             // It can come back with the land that it is on
@@ -70,14 +72,18 @@ every(1, () => {
             lit.left--;
             if (lit.left % 10 === 0) entity.setDynamicProperty(LEFT, lit.left);
         } else if (blockAt(dimension, location)) {
-            burning.delete(id);
-            goOff(entity);
+            if (mayExplode()) {
+                burning.delete(id);
+                goOff(entity);
+            } else waiting.push(entity);
         } else if (location.y < dimension.heightRange.min) {
             // It fell out of the world. At the edge of what is loaded, or above the world, it waits.
             burning.delete(id);
             entity.remove();
         }
     }
+    // The explosions before them must not throw them away from where they should go off
+    for (const entity of waiting) if (entity.isValid) entity.clearVelocity();
 });
 
 /** @param {Entity} entity */
