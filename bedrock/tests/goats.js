@@ -274,7 +274,7 @@ for (const number of [1, 2, 3, 4, 5, 6]) test(`TRIAL stuck ${number}`, async (t)
                 since = j; blows = 0; way = [];
                 if (free) one.triggerEvent("quality_of_life:trial_free");
             }
-            if (now !== "rests" && (j - since) % 5 === 0) way.push(`${j - since} ${distance(one, other).toFixed(1)} g[${at(one.location)}] o[${at(other.location)}] ${Math.hypot(one.getVelocity().x, one.getVelocity().z).toFixed(2)} ${now} ${one.target ? (one.target.id === other.id ? "it" : one.target.typeId) : "-"} ${blows}`);
+            if (now !== "rests" && (j - since) % 5 === 0) way.push(`${j - since} ${distance(one, other).toFixed(1)} g[${at(one.location)}] o[${at(other.location)}] ${Math.hypot(one.getVelocity().x, one.getVelocity().z).toFixed(2)} ${now} ${one.target ? (one.target.id === other.id ? "it" : one.target.typeId) : "-"} ${blows}${one.isOnGround ? "" : " air"}${other.isOnGround ? "" : " other in the air"}`);
             if (now === "rests" && was !== "rests") {
                 times.push(j - since);
                 hit2.push(blows);
