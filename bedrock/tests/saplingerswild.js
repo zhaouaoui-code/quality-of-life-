@@ -115,6 +115,20 @@ test("the Nether and the End", async (t) => {
             });
         }
     }
+    // Where none of them lives, every search goes on to its end. How long that takes is in the log
+    for (const biome of ["hell", "soulsand_valley", "basalt_deltas"]) {
+        const place = nether.calculateClosestBiomeFromSeed({ x: 0, y: 64, z: 0 }, `minecraft:${biome}`);
+        if (!place) continue;
+        const middle = { x: Math.floor(place.x), y: 64, z: Math.floor(place.z) };
+        await visit(nether, middle, async () => {
+            system.sendScriptEvent("quality_of_life:saplingers_search", JSON.stringify({ dimension: nether.id, at: middle, name: biome }));
+            await system.waitTicks(2);
+            for (const saplinger of saplingersIn(nether, middle)) {
+                t.ok(/:(crimson|warped)_forest/.test(nether.getBiome(saplinger.location).id), `a saplinger in ${biome}`);
+                saplinger.remove();
+            }
+        });
+    }
     const end = world.getDimension("the_end");
     let outside = 0;
     for (const x of [0, 1200, 1500]) {

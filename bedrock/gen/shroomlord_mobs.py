@@ -67,6 +67,7 @@ def lord(pack):
             "minecraft:variable_max_auto_step": {"base_value": 1.1, "controlled_value": 1.1, "jump_prevented_value": 1.1},
             "minecraft:follow_range": {"value": 40, "max": 40},
             "minecraft:fire_immune": {},
+            "minecraft:damage_sensor": {"triggers": [{"cause": "fall", "deals_damage": "no"}]},
             "minecraft:breathable": {"total_supply": 120, "suffocate_time": 0},
             "minecraft:navigation.walk": {"can_path_over_water": True, "avoid_water": True, "avoid_damage_blocks": False, "can_sink": False},
             "minecraft:movement.basic": {},

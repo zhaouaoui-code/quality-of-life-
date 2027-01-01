@@ -12,6 +12,8 @@ const KINDS = ["brown", "red", "warped", "crimson"];
 const r = (n) => Math.round(n * 100) / 100;
 const short = (v) => (v ? [r(v.x), r(v.y), r(v.z)] : v);
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+/** The lines below the name of an item, as far as they come from the chestplate. */
+const linesOf = (stack) => stack?.getRawLore().flatMap((line) => JSON.stringify(line).match(/spore_chestplate\.lore[\w.]*/g) ?? []).join() ?? "nothing";
 
 /** The T of stems with a heart in it. */
 function buildT(t, x, z, alongZ = false) {
@@ -480,6 +482,119 @@ test("he walks around, up steps, and through roots", async (t) => {
     t.near(t.relative(lord.location).y, 2, 0.01, "how high he is");
 }, { ticks: 400 });
 
+test("a fall does not hurt him", async (t) => {
+    const lord = await grown(t, 0, 0);
+    const hurt = watchHurt(t, lord);
+    lord.teleport(t.at(0.5, 25, 0.5));
+    await t.wait(5);
+    await t.until(() => lord.isOnGround, 100, "he does not come down");
+    await t.wait(3);
+    t.near(t.relative(lord.location).y, 0, 0.01, "where he lands");
+    t.equal(`${hurt.length} ${t.health(lord)}`, "0 180", "how often he was hurt, and his health");
+});
+
+test("no minecart catches him", async (t) => {
+    const player = t.player(0, 0, -16);
+    for (const x of [-1, 0, 1]) t.set(x, 0, -5, "minecraft:rail", { rail_direction: 1 });
+    await t.wait(10);
+    const carts = [-1, 0, 1].map((x) => t.spawn("minecraft:minecart", x, 0, -5));
+    const lord = await grown(t, 0, 0);
+    let caught = 0, row = 0, longest = 0;
+    for (let i = 0; i < 250 && flat(lord.location, player.location) > 4; i++) {
+        await t.wait(1);
+        row = lord.hasComponent("minecraft:riding") ? row + 1 : 0;
+        if (row) caught++;
+        longest = Math.max(longest, row);
+    }
+    t.log("in a minecart for", caught, "ticks,", longest, "at once; he stands at", short(t.relative(lord.location)), "carts", carts.map((cart) => cart.isValid && short(t.relative(cart.location))));
+    t.ok(longest <= 2, `${longest} ticks in a minecart`);
+    t.ok(flat(lord.location, player.location) <= 4.2, "he does not get past them");
+}, { ticks: 400 });
+
+test("the lightning bolt of the hammer", async (t) => {
+    const player = t.player(0, 0, -12);
+    await t.wait(10);
+    const lord = t.spawn(LORD, 0, 0, 0);
+    /** The same as in scripts/hammer/bolt.js. */
+    const strike = () => lord.applyDamage(25, { cause: EntityDamageCause.override, damagingEntity: player });
+    const hurt = watchHurt(t, lord);
+    await t.wait(6);
+    const young = t.health(lord);
+    strike();
+    await t.wait(3);
+    t.ok(lord.isValid && act(lord) === 1 && t.health(lord) >= young, `while he grows: ${lord.isValid && [act(lord), young, t.health(lord)]}`);
+    t.equal(hurt.length, 0, "times he was hurt while he grew");
+    await t.until(() => act(lord) === 0, 100, "he does not awaken");
+    tell(lord, "next_spores", 100000);
+    await t.wait(2);
+    // With a real hammer
+    player.setItem(new ItemStack("quality_of_life:thors_hammer_charged"), 0, true);
+    await t.wait(5);
+    player.lookAtEntity(lord);
+    await t.wait(4);
+    player.useItemInSlot(0);
+    await t.wait(42);
+    player.stopUsingItem();
+    await t.wait(3);
+    t.log("hurt", hurt);
+    t.equal(`${hurt.length} ${r(t.health(lord))}`, "1 155", "how often he was hurt, and his health after a bolt");
+    tell(lord, "act", 5);
+    await t.wait(1);
+    strike();
+    await t.wait(2);
+    t.near(t.health(lord), 155, 0.1, "his health after a bolt while he digs");
+    await t.until(() => act(lord) === 0, 100, "he stays in the ground");
+    // The last one
+    lord.getComponent("minecraft:health").setCurrentValue(20);
+    strike();
+    await t.wait(2);
+    t.ok(lord.isValid, "gone at once");
+    t.equal(act(lord), 9, "what he does after the last bolt");
+    strike();
+    await t.wait(20);
+    t.ok(lord.isValid && t.health(lord) > 0, "gone while he falls apart");
+    await t.until(() => !lord.isValid || t.health(lord) <= 0, 60, "he never falls apart");
+    await t.wait(5);
+    t.equal(t.carried(player, CHESTPLATE) + t.dropped(CHESTPLATE), 1, "chestplates");
+}, { ticks: 500 });
+
+test("a command ends everything", async (t) => {
+    const player = t.player(0, 0, -8);
+    await t.wait(10);
+    const lord = await grown(t, 0, 0);
+    await t.wait(6);
+    t.ok(player.hasTag("quality_of_life:shroomlord_prey"), "he is after nobody");
+    tell(lord, "spores", 0);
+    await t.wait(2);
+    lord.runCommand("kill @s");
+    await t.wait(2);
+    t.ok(!player.hasTag("quality_of_life:shroomlord_prey"), "he is still after somebody");
+    for (let i = 0; i < 20; i++) {
+        t.equal(t.entities("quality_of_life:shroomlord_spore").length, 0, "spores of a dead one");
+        await t.wait(1);
+    }
+    t.ok(!lord.isValid || t.health(lord) <= 0, "he still lives");
+});
+
+test("angry mushlings push only half", async (t) => {
+    const ways = [];
+    for (const [i, type] of ["minecraft:iron_golem", "quality_of_life:angry_brown_mushling"].entries()) {
+        const player = t.player(i * 12 - 6, 0, 0), mob = t.spawn(type, i * 12 - 6, 0, 3);
+        await t.wait(8);
+        const before = player.location;
+        player.applyDamage(2, { cause: EntityDamageCause.entityAttack, damagingEntity: mob });
+        let high = 0;
+        for (let k = 0; k < 15; k++) {
+            await t.wait(1);
+            high = Math.max(high, player.location.y - before.y);
+        }
+        mob.remove();
+        ways.push([r(flat(player.location, before)), r(high)]);
+    }
+    t.log("pushed by a golem and by a mushling", ways);
+    t.ok(ways[0][0] > 1 && ways[1][0] > ways[0][0] * 0.3 && ways[1][0] < ways[0][0] * 0.7, `pushed ${ways[0][0]} and ${ways[1][0]} blocks`);
+});
+
 test("the green spores", async (t) => {
     const near = t.player(0, 0, -3), far = t.player(0, 0, 7), safe = t.player(7, 0, 0), away = t.player(-11, 0, 0);
     await t.wait(10);
@@ -850,6 +965,7 @@ test("the chestplate breaks and is repaired", async (t) => {
     t.equal(kept?.typeId, CHESTPLATE, "what it was before");
     t.equal(broken.nameTag, "Old friend", "its name");
     t.equal(broken.getComponent("minecraft:durability").damage, 591, "its damage");
+    t.equal(linesOf(broken), "spore_chestplate.lore.broken", "what the broken one says");
     // Nobody can wear it.
     player.setItem(broken, 0, true);
     await t.wait(3);
@@ -866,7 +982,43 @@ test("the chestplate breaks and is repaired", async (t) => {
     t.equal(whole?.typeId, CHESTPLATE, "the repaired one");
     t.equal(whole.nameTag, "Old friend", "its name");
     t.equal(whole.getComponent("minecraft:durability").damage, 443, "its damage");
+    t.equal(linesOf(whole), "spore_chestplate.lore", "what the repaired one says");
 }, { ticks: 600 });
+
+test("the chestplate says what it does", async (t) => {
+    const player = t.player(0, 0, 0), bag = player.getComponent("minecraft:inventory").container;
+    await t.wait(5);
+    t.equal(linesOf(new ItemStack(CHESTPLATE)), "", "what a new one says");
+    player.runCommand(`give @s ${CHESTPLATE}`);
+    bag.setItem(5, new ItemStack(BROKEN));
+    const mine = new ItemStack(CHESTPLATE);
+    mine.setLore(["Mine"]);
+    bag.setItem(6, mine);
+    await t.wait(3);
+    const at = Array.from({ length: bag.size }, (_, i) => i).find((i) => bag.getItem(i)?.typeId === CHESTPLATE);
+    t.equal(linesOf(bag.getItem(at)), "spore_chestplate.lore", "one from a command");
+    t.equal(linesOf(bag.getItem(5)), "spore_chestplate.lore.broken", "a broken one");
+    t.equal(`${linesOf(bag.getItem(6))} ${bag.getItem(6).getRawLore().length} ${JSON.stringify(bag.getItem(6).getRawLore()).includes("Mine")}`, "spore_chestplate.lore 2 true", "one with a line of its own");
+    bag.moveItem(at, 7, bag);
+    await t.wait(3);
+    t.equal(linesOf(bag.getItem(7)), "spore_chestplate.lore", "one that is somewhere else now");
+    // From the ground, like that of the Shroomlord
+    t.dimension.spawnItem(new ItemStack(CHESTPLATE), player.location);
+    await t.until(() => t.carried(player, CHESTPLATE) === 3, 60, "nobody picks it up");
+    await t.wait(2);
+    for (let i = 0; i < bag.size; i++) if (bag.getItem(i)?.typeId === CHESTPLATE) t.equal(linesOf(bag.getItem(i)), "spore_chestplate.lore", `the one in slot ${i}`);
+});
+
+/** The same things as soon as they belong to a player, with what the add-on writes below their names. */
+async function owned(t, bag, ...stacks) {
+    stacks.forEach((stack, i) => bag.setItem(20 + i, stack));
+    await t.wait(3);
+    return stacks.map((_, i) => {
+        const stack = bag.getItem(20 + i);
+        bag.setItem(20 + i, undefined);
+        return stack;
+    });
+}
 
 test("the trim of a chestplate that breaks and is repaired", async (t) => {
     // Scripts can't read trims, but a container can tell whether two things are the same.
@@ -879,11 +1031,12 @@ test("the trim of a chestplate that breaks and is repaired", async (t) => {
     chest.setItem(0, trimmed);
     t.ok(chest.contains(trimmed) && !chest.contains(plain), "the chest can't tell them apart");
     const player = t.player(0, 0, 0);
+    const bag = player.getComponent("minecraft:inventory").container;
+    const [trimmedOne, plainOne] = await owned(t, bag, trimmed, plain);
     t.wear(player, "Chest", before);
     await t.wait(5);
     player.applyDamage(4, { cause: EntityDamageCause.entityAttack });
     await t.wait(4);
-    const bag = player.getComponent("minecraft:inventory").container;
     const at = Array.from({ length: bag.size }, (_, i) => i).find((i) => bag.getItem(i)?.typeId === BROKEN);
     t.ok(at !== undefined, "it does not break");
     const broken = bag.getItem(at);
@@ -896,8 +1049,8 @@ test("the trim of a chestplate that breaks and is repaired", async (t) => {
     t.equal(whole.typeId, CHESTPLATE, "the repaired one");
     chest.clearAll();
     chest.setItem(0, whole);
-    t.ok(chest.contains(trimmed), "its trim is gone");
-    t.ok(!chest.contains(plain), "it is like one without a trim");
+    t.ok(chest.contains(trimmedOne), "its trim is gone");
+    t.ok(!chest.contains(plainOne), "it is like one without a trim");
 }, { ticks: 300 });
 
 test("a chestplate never gets more expensive in an anvil", async (t) => {
@@ -906,10 +1059,10 @@ test("a chestplate never gets more expensive in an anvil", async (t) => {
     await t.wait(2);
     const chest = t.block(0, 0, 3).getComponent("minecraft:inventory").container;
     // The same ones, as they are and as they come out of an anvil
-    const [trimmed, plain, trimmedUsed, plainUsed] = [1, 2, 3, 4].map((i) => chest.getItem(i));
     const player = t.player(0, 0, 0);
     const bag = player.getComponent("minecraft:inventory").container;
     await t.wait(10);
+    const [trimmed, plain, trimmedUsed, plainUsed] = await owned(t, bag, ...[1, 2, 3, 4].map((i) => chest.getItem(i)));
     const is = (stack, like) => {
         chest.clearAll();
         chest.setItem(0, stack);

@@ -105,6 +105,8 @@ def main():
         title = item["components"].get("minecraft:display_name", {}).get("value", "")
         if title not in names:
             say(file, "it has no name")
+        if "\\n" in names.get(title, "") and {"minecraft:durability", "minecraft:repairable", "minecraft:wearable"} & set(item["components"]):
+            say(file, "its name has several lines, and all of them would be in the text box of an anvil")
     for file in files(BP, "blocks"):
         block = load(file)["minecraft:block"]
         name = block["description"]["identifier"]
@@ -208,6 +210,9 @@ def main():
                 known(file, "particle", name, own.particles, vanilla.particles)
             for name in re.findall(r"playSound\((?:[^,()\"]+(?:\([^)]*\))?, *)?\"([^\"]+)\"", text):
                 known(file, "sound", name, own.sounds, vanilla.sounds)
+            for names_of_two in re.findall(r"playSound\([^;]*?\? *\"([^\"]+)\" *: *\"([^\"]+)\"", text):
+                for name in names_of_two:
+                    known(file, "sound", name, own.sounds, vanilla.sounds)
             for name in re.findall(r"spawnEntity\(\"(quality_of_life:[^\"]+)\"", text):
                 if name not in entities:
                     say(file, f"there is no entity {name}")

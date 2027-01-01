@@ -1,5 +1,6 @@
 // The small angry mushlings that the Shroomlord calls. They grow out of the ground, go after players, and wither after half a minute, or as soon as he is gone.
 import { Difficulty, world } from "@minecraft/server";
+import { steady } from "../armor/protection.js";
 import { playSound } from "../lib/places.js";
 import { every } from "../lib/ticks.js";
 import { KINDS, SPORE_COLORS, bits, cloud, groundOf, poof } from "./clouds.js";
@@ -12,6 +13,8 @@ import { KINDS, SPORE_COLORS, bits, cloud, groundOf, poof } from "./clouds.js";
 const GROWTH_TICKS = 16;
 const LIFETIME = 600;
 const WITHER_TICKS = 20;
+/** How much of the push of a bite is left. */
+const PUSH = 0.5;
 
 /** @type {Map<string, {entity: Entity, kind: number, age: number, isWanted: () => boolean}>} */
 const mushlings = new Map();
@@ -47,6 +50,11 @@ function meet(entity) {
     if (kind >= 0 && !mushlings.has(entity.id)) mushlings.set(entity.id, { entity, kind, age: LIFETIME - 1, isWanted: () => true });
 }
 world.afterEvents.entityLoad.subscribe(({ entity }) => meet(entity));
+
+// Because there are several of them, each one only gives a small push.
+world.afterEvents.entityHurt.subscribe(({ damageSource: { damagingEntity }, hurtEntity }) => {
+    if (damagingEntity?.isValid && hurtEntity.isValid && kindOf(damagingEntity.typeId) >= 0) steady(hurtEntity, damagingEntity.location, 1 - PUSH);
+}, { entityTypes: ["minecraft:player"] });
 
 every(1, () => {
     if (!mushlings.size) return;

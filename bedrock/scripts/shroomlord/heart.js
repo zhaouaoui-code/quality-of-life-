@@ -56,7 +56,7 @@ function bringToLife(dimension, heart, player) {
     for (const place of body) {
         const isHeart = place === heart;
         bits(dimension, middle(place), isHeart ? "red" : "stem", { amount: 40, wide: 0.5, high: 0.5, up: 2 });
-        playSound(dimension, isHeart ? "break.shroomlight" : "dig.wood", middle(place), { pitch: 0.8 });
+        playSound(dimension, isHeart ? "dig.shroomlight" : "dig.wood", middle(place), { pitch: 0.8 });
         dimension.setBlockType(place, "minecraft:air");
     }
     const yaw = Math.atan2(player.location.z - feet.z - 0.5, player.location.x - feet.x - 0.5) * 180 / Math.PI - 90;

@@ -14,7 +14,6 @@ DEGREE = 3.14159265 / 180
 
 def build(pack):
     java = pack.java_names
-    title = pack.java_name("item", NAME)
     repair = {"repair_items": [{"items": [TISSUE], "repair_amount": "q.max_durability * 0.25"}]}
     pack.item(NAME, {
         "max_stack_size": 1,
@@ -24,7 +23,7 @@ def build(pack):
         "fire_resistant": {"value": True},
         "rarity": "epic",
         "tags": {"tags": ["minecraft:is_armor", "minecraft:trimmable_armors"]},
-    }, category="equipment", group="minecraft:itemGroup.name.chestplate", name=f"{title}\\n§r§7{java[f'item.{NS}.{NAME}.help']}")
+    }, category="equipment", group="minecraft:itemGroup.name.chestplate")
     broken = java["tooltip.quality_of_life.broken.repair"] % java[f"item.{NS}.mushroom_tissue"]
     pack.item(BROKEN, {
         "max_stack_size": 1,
@@ -36,7 +35,10 @@ def build(pack):
         "storage_item": {"max_slots": 1, "allow_nested_storage_items": False, "allowed_items": [full(NAME)]},
         # Without a weight of its own the game forgets what is in it
         "storage_weight_limit": {"max_weight_limit": 64}, "storage_weight_modifier": {"weight_in_storage_item": 4},
-    }, category="equipment", name=f"{title}\\n§r§c{broken}", hidden=True)
+    }, category="equipment", name=pack.java_name("item", NAME), hidden=True)
+    # Scripts put these below the names. In the names themselves they would end up in the text box of the anvil
+    pack.name("quality_of_life.spore_chestplate.lore", f"§r§7{java[f'item.{NS}.{NAME}.help']}")
+    pack.name("quality_of_life.spore_chestplate.lore.broken", f"§r§c{broken}")
     pack.name("quality_of_life.spore_chestplate.broken", broken)
     pack.sound("spore_chestplate.help", ["sounds/block/beacon/power1", "sounds/block/beacon/power2", "sounds/block/beacon/power3"], "player", volume=0.6, pitch=1.6)
     # With each trim there is, for scripts/armor/trims.js

@@ -113,13 +113,13 @@ export function distanceTo(place, entity) {
     return Math.hypot(...[place.x - center.x, place.y - center.y, place.z - center.z].map((way, i) => Math.max(0, Math.abs(way) - [extent.x, extent.y, extent.z][i])));
 }
 
-/** What each kind leaves in the air. */
-const SPRINKLES = ["minecraft:mycelium_dust_particle", "minecraft:villager_happy", "minecraft:portal_reverse_particle", "minecraft:basic_flame_particle"];
+/** What each kind leaves in the air. That of the warped one is a whole puff. */
+const SPRINKLES = ["minecraft:mycelium_dust_particle", "minecraft:villager_happy", "quality_of_life:shroomlord_warp", "minecraft:basic_flame_particle"];
 
 /** @param {Dimension} dimension @param {Vector3} spot @param {number} kind */
 function sprinkle(dimension, spot, kind) {
-    const wide = KINDS[kind] === "warped" ? 0.4 : 1.5;
-    for (let i = 0; i < 12; i++) showParticle(dimension, SPRINKLES[kind], add(spot, { x: (Math.random() - 0.5) * wide, y: (Math.random() - 0.5) * wide, z: (Math.random() - 0.5) * wide }));
+    const [amount, wide] = KINDS[kind] === "warped" ? [1, 0] : [12, 1.5];
+    for (let i = 0; i < amount; i++) showParticle(dimension, SPRINKLES[kind], add(spot, { x: (Math.random() - 0.5) * wide, y: (Math.random() - 0.5) * wide, z: (Math.random() - 0.5) * wide }));
 }
 
 /** @param {Lord} lord @param {number} kind @param {Entity} victim */

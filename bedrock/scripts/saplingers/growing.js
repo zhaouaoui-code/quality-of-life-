@@ -21,6 +21,8 @@ const BLOCKS_PER_TICK = 300;
 /** Looking for a way out takes long. With more people than this, the blocks around the trunk wait for the next tick. */
 const WAYS_PER_TICK = 2;
 const SAVE_TICKS = 20;
+/** After so many errors a plant is given up, so that it does not stop the others for good. */
+const MAX_ERRORS = 5;
 /** Players move before the server hears about it, so blocks keep some distance from them. */
 const ELBOW_ROOM = 0.25;
 /** All of a chorus plant hangs on its lowest block, so that one doesn't wait for somebody who just stands beside it. */
@@ -51,6 +53,7 @@ class GrowingPlant {
         this.age = 0;
         /** How many blocks had their turn. */
         this.next = 0;
+        this.errors = 0;
         /** Blocks that had their turn while someone was in the way. @type {number[]} */
         this.waiting = [];
         /** Places that stay empty, because someone needs them to get out. @type {Set<number>} */
@@ -277,12 +280,17 @@ function tick() {
     const blocks = Math.ceil(BLOCKS_PER_TICK / Math.max(1, growing.length));
     growing = growing.filter((plant) => {
         if (!plant.isLoaded()) return true;
-        if (plant.tick(blocks)) {
-            plant.forget();
-            return false;
+        try {
+            if (!plant.tick(blocks)) {
+                if (plant.age % SAVE_TICKS === 0) plant.saveProgress();
+                return true;
+            }
+        } catch (error) {
+            console.error(`Armors, Mushrooms, and Conveniences: ${error} ${error instanceof Error ? error.stack : ""}`);
+            if (++plant.errors < MAX_ERRORS) return true;
         }
-        if (plant.age % SAVE_TICKS === 0) plant.saveProgress();
-        return true;
+        plant.forget();
+        return false;
     });
     if (growing.length === 0 && clock !== undefined) {
         system.clearRun(clock);

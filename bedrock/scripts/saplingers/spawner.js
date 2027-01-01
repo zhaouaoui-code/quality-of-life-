@@ -1,7 +1,7 @@
-import { world } from "@minecraft/server";
+import { BlockVolume, world } from "@minecraft/server";
 import { blockAt } from "../lib/places.js";
 import { everyPlayer } from "../lib/ticks.js";
-import { KINDS, canGrowAt, entityOf } from "./kinds.js";
+import { GROUND, KINDS, canGrowAt, entityOf } from "./kinds.js";
 import { wayAt } from "./growing.js";
 import { WAY } from "./way_out.js";
 
@@ -17,6 +17,9 @@ const MAX_DISTANCE = 48;
 const TRIES = 20;
 /** Nobody sees one appear closer than this. */
 const ALONE = 16;
+/** In the Nether: what they stand on, and how much higher or lower than the player. */
+const NYLIUM = [...GROUND.crimson, ...GROUND.warped];
+const MAX_HEIGHT_DIFFERENCE = 16;
 /** The islands of the End where chorus grows are at least this far from the dragon. */
 const OUTER_END = 700;
 
@@ -46,20 +49,19 @@ function spawnInColumn(dimension, column) {
         const ground = dimension.getBlockBelow({ ...column, y: dimension.heightRange.max - 1 }, { excludeTags: ["minecraft:leaves"], includeLiquidBlocks: true, includePassableBlocks: false });
         return ground !== undefined && spawnAt(dimension, { ...column, y: ground.y + 1 });
     }
-    // The Nether has floors at many heights, so look for one near the player's.
-    for (let up = 16; up >= -16; up--) if (spawnAt(dimension, { ...column, y: column.y + up })) return true;
-    return false;
+    // The Nether has floors at many heights, so look for one near the player's. In most of its land there is none, and the game finds that out at once.
+    const { min, max } = dimension.heightRange;
+    const feet = Math.min(Math.max(column.y, min + MAX_HEIGHT_DIFFERENCE + 1), max - MAX_HEIGHT_DIFFERENCE - 1);
+    const around = new BlockVolume({ ...column, y: feet - 1 - MAX_HEIGHT_DIFFERENCE }, { ...column, y: feet - 1 + MAX_HEIGHT_DIFFERENCE });
+    const floors = [...dimension.getBlocks(around, { includeTypes: NYLIUM }, true).getBlockLocationIterator()].map(({ y }) => y).sort((a, b) => b - a);
+    return floors.some((y) => spawnAt(dimension, { ...column, y: y + 1 }));
 }
 
 /** @param {Dimension} dimension @param {Vector3} at */
 function spawnAt(dimension, at) {
-    const block = blockAt(dimension, at);
-    // Most places in the Nether are not worth a closer look.
-    if (!block || !block.isAir && wayAt(dimension, at) !== WAY.OPEN) return false;
-    const fits = KINDS.filter((kind) => canGrowAt(kind, dimension, at));
-    if (fits.length === 0 || dimension.id === "minecraft:the_end" && Math.hypot(at.x, at.z) < OUTER_END) return false;
+    if (!blockAt(dimension, at) || dimension.id === "minecraft:the_end" && Math.hypot(at.x, at.z) < OUTER_END) return false;
     const biome = dimension.getBiome(at).id;
-    const choices = fits.filter((kind) => kind.biomes.includes(biome));
+    const choices = KINDS.filter((kind) => kind.biomes.includes(biome) && canGrowAt(kind, dimension, at));
     const middle = { x: at.x + 0.5, y: at.y, z: at.z + 0.5 };
     if (choices.length === 0 || dimension.getPlayers({ location: middle, maxDistance: ALONE }).some((player) => player.getGameMode() !== "Spectator")) return false;
     if (wayAt(dimension, at) !== WAY.OPEN || wayAt(dimension, { ...at, y: at.y + 1 }) !== WAY.OPEN) return false;

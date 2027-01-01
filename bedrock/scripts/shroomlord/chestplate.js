@@ -16,6 +16,8 @@ const BROKEN = "quality_of_life:spore_chestplate_broken";
 const STATE = "quality_of_life:spore_chestplate_help";
 /** Which trim it has, written on it before an anvil gets it. */
 const TRIM = "quality_of_life:trim";
+/** What stands below the name. @type {Record<string, string>} */
+const LORE = { [CHESTPLATE]: "quality_of_life.spore_chestplate.lore", [BROKEN]: "quality_of_life.spore_chestplate.lore.broken" };
 /** How often it looks at each player, in ticks. */
 const EVERY = 2;
 /** How long it takes at least until a step can help again: a minute. */
@@ -168,9 +170,26 @@ function left(stack) {
 /** @param {ItemStack} stack */
 const isWornOut = (stack) => left(stack) <= 1;
 
+/** Writes below the name what it does, or how to repair it. @param {ItemStack} stack @returns {boolean} whether that was missing */
+function describe(stack) {
+    const translate = LORE[stack.typeId], lore = stack.getRawLore();
+    if (!translate || lore.some((line) => JSON.stringify(line).includes(translate))) return false;
+    stack.setLore([{ translate }, ...lore]);
+    return true;
+}
+
+// Those of the Shroomlord, from the creative inventory or from a command don't say it yet.
+world.afterEvents.playerInventoryItemChange.subscribe(({ player, slot }) => {
+    const container = player.getComponent("minecraft:inventory")?.container;
+    // It may be somewhere else by now.
+    const stack = container?.getItem(slot);
+    if (stack && describe(stack)) container?.setItem(slot, stack);
+}, { includeItems: [CHESTPLATE, BROKEN] });
+
 /** @param {ItemStack} stack */
 function breakApart(stack) {
     const broken = new ItemStack(BROKEN);
+    describe(broken);
     if (stack.nameTag) broken.nameTag = stack.nameTag;
     setDamage(broken, stack);
     setDamage(stack, stack);

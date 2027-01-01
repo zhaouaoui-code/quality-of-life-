@@ -99,7 +99,7 @@ export const isWet = (block) => block.isLiquid || block.isWaterlogged;
 export const isDense = (block) => /(_log|_wood|_stem|_hyphae|wart_block|:shroomlight|:chorus_plant|:chorus_flower)$/.test(block.typeId);
 
 /** The same ground that the plant needs in the normal game. */
-const GROUND = {
+export const GROUND = {
     sapling: new Set([
         "grass_block", "dirt", "coarse_dirt", "dirt_with_roots", "podzol", "mycelium", "farmland", "moss_block", "pale_moss_block", "mud", "muddy_mangrove_roots",
     ].map((id) => `minecraft:${id}`)),

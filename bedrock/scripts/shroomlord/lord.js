@@ -212,6 +212,8 @@ class Lord {
             entity.remove();
             return;
         }
+        // Nothing carries him, but minecarts catch whoever touches them.
+        entity.getComponent("minecraft:riding")?.entityRidingOn?.getComponent("minecraft:rideable")?.ejectRider(entity);
         if (this.age % 10 === 1 && entity.getProperty(ANGRY) !== this.isAngry) entity.setProperty(ANGRY, this.isAngry);
         if (this.act === Act.DYING) {
             this.fallApart();
@@ -642,7 +644,8 @@ world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
 
 every(1, () => {
     for (const [id, lord] of lords) {
-        if (lord.entity.isValid) {
+        // After a command he lies there for a moment, but that is all he does.
+        if (lord.entity.isValid && (lord.health?.currentValue ?? 0) > 0) {
             lord.tick();
             continue;
         }
@@ -655,14 +658,14 @@ every(1, () => {
 
 /** What armor leaves of some damage, calculated like the game does. @param {number} damage */
 const throughArmor = (damage) => damage * (1 - Math.max(ARMOR / 5, ARMOR - damage / 2) / 25);
-const PAST_ARMOR = new Set([EntityDamageCause.fall, EntityDamageCause.drowning, EntityDamageCause.magic, EntityDamageCause.wither, EntityDamageCause.sonicBoom, EntityDamageCause.starve, EntityDamageCause.freezing]);
-/** From commands, or because the world ends below him. */
+const PAST_ARMOR = new Set([EntityDamageCause.drowning, EntityDamageCause.magic, EntityDamageCause.wither, EntityDamageCause.sonicBoom, EntityDamageCause.starve, EntityDamageCause.freezing, EntityDamageCause.override]);
+/** From commands, or because the world ends below him. But the lightning bolt of the hammer is an override too, and then it is somebody who hurts him. */
 const CERTAIN = new Set([EntityDamageCause.selfDestruct, EntityDamageCause.void, EntityDamageCause.override]);
 
 world.beforeEvents.entityHurt.subscribe((event) => {
     const lord = lords.get(event.hurtEntity.id);
     const { cause, damagingEntity } = event.damageSource;
-    if (!lord || CERTAIN.has(cause)) return;
+    if (!lord || CERTAIN.has(cause) && !damagingEntity) return;
     if (lord.isOutOfReach || cause === EntityDamageCause.suffocation) {
         event.cancel = true;
         return;

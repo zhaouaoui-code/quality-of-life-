@@ -12,12 +12,16 @@ world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
 });
 
 if (TESTING) {
-    /** What the tests can ask for: a saplinger around a place, the same as after a restart or when a player joins, whether a block is in the way, and how long plans take. */
+    /** What the tests can ask for: a saplinger around a place, how long it takes to look for one, the same as after a restart or when a player joins, whether a block is in the way, and how long plans take. */
     system.afterEvents.scriptEventReceive.subscribe(({ id, message }) => {
         if (!id.startsWith("quality_of_life:saplingers_")) return;
         const { dimension, at, name, expected } = JSON.parse(message || "{}");
         if (id === "quality_of_life:saplingers_spawn") spawnNear(world.getDimension(dimension), at);
-        else if (id === "quality_of_life:saplingers_restart") resume();
+        else if (id === "quality_of_life:saplingers_search") {
+            const start = Date.now();
+            for (let i = 0; i < 100; i++) spawnNear(world.getDimension(dimension), at);
+            console.info(`[TEST] note search: 100 times in ${name}, ${Date.now() - start} ms`);
+        } else if (id === "quality_of_life:saplingers_restart") resume();
         else if (id === "quality_of_life:saplingers_join") for (const player of world.getPlayers({ name })) leaveTrunk(player);
         else if (id === "quality_of_life:saplingers_way") {
             const way = wayAt(world.getDimension(dimension), at);
