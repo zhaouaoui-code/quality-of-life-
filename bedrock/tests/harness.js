@@ -11,12 +11,28 @@ const APART = 160;
  * Adds a test.
  * @param {string} name
  * @param {(t: Test) => Promise<void>} body
- * @param {{ticks?: number, dimension?: string, alone?: boolean}} [options] ticks: how long it may take, 600 at most if nothing else is said.
+ * @param {{ticks?: number, dimension?: string, alone?: boolean, after?: (t: Test, data: any) => Promise<void>}} [options] ticks: how long it may take, 600 at most if nothing else is said.
  * alone: runs without any other test beside it, for tests that change the weather, the time, the difficulty or a game rule.
  */
 export function test(name, body, options = {}) {
     tests.push({ name, body, ticks: 600, dimension: "overworld", ...options });
 }
+
+/**
+ * Adds a test that goes on after the world was closed and opened again, in the middle of everything.
+ * @param {string} name
+ * @param {(t: Test) => Promise<any>} before gets everything ready, waits for t.together(), and starts what will be interrupted CLOSING ticks later.
+ * What it returns is given to the second part.
+ * @param {(t: Test, data: any) => Promise<void>} after runs on the same land, as soon as the world is there again.
+ * @param {{ticks?: number, dimension?: string}} [options]
+ */
+export function restartTest(name, before, after, options = {}) {
+    test(name, before, { after, ...options });
+}
+/** The world is closed this many ticks after all tests are ready. */
+export const CLOSING = 60;
+const PROGRESS = "before the restart";
+let ready = 0;
 
 export class Test {
     constructor(entry, index) {
@@ -135,6 +151,12 @@ export class Test {
         if (!(Math.abs(value - expected) <= tolerance)) throw new Error(`${message}: ${value} instead of ${expected} (+-${tolerance})`);
     }
 
+    /** Waits until all tests that go on after a restart are ready for it. */
+    async together() {
+        ready++;
+        while (ready < tests.filter((entry) => entry.after).length) await system.waitTicks(1);
+    }
+
     /** Something to read in the log. */
     log(...parts) {
         console.info(`[TEST] note ${this.entry.name}: ${parts.map((p) => (typeof p === "string" ? p : JSON.stringify(p))).join(" ")}`);
@@ -179,16 +201,22 @@ export class Test {
     }
 }
 
-async function runOne(entry, index) {
+/** @param {any} [saved] what the first part returned, if this is the second part */
+async function runOne(entry, index, saved) {
     const t = new Test(entry, index);
     const start = system.currentTick;
     let over = false;
+    let result;
     try {
-        await t.prepare();
-        await Promise.race([entry.body(t), (async () => {
+        if (!saved) await t.prepare();
+        else t.area = `test${index}`;
+        await Promise.race([(async () => { result = await (saved ? entry.after(t, saved.data) : entry.body(t)); })(), (async () => {
             for (let i = 0; i < entry.ticks && !over; i += 5) await system.waitTicks(5);
             if (!over) throw new Error(`took longer than ${entry.ticks} ticks`);
         })()]);
+        over = true;
+        // The land stays as it is until the world is open again
+        if (entry.after && !saved) return { index, data: result ?? null };
         console.info(`[TEST] ok ${entry.name} (${system.currentTick - start} ticks)`);
     } catch (error) {
         console.info(`[TEST] FAIL ${entry.name}: ${error?.message ?? error} ${String(error?.stack ?? "").split("\n").slice(0, 3).join(" | ")}`);
@@ -204,12 +232,25 @@ export function run() {
         overworld.runCommand("time set 6000");
         await system.waitTicks(20);
         console.info(`[TEST] note ${tests.length} tests`);
+        const progress = world.getDynamicProperty(PROGRESS);
+        if (typeof progress === "string") {
+            world.setDynamicProperty(PROGRESS, undefined);
+            const saved = JSON.parse(progress);
+            await Promise.all(tests.filter((entry) => saved[entry.name]).map((entry) => runOne(entry, saved[entry.name].index, saved[entry.name])));
+            console.info("TESTS DONE");
+            return;
+        }
         let index = 0;
-        const together = tests.filter((entry) => !entry.alone);
+        const together = tests.filter((entry) => !entry.alone && !entry.after);
         await Promise.all(Array.from({ length: AT_ONCE }, async () => {
             while (together.length) await runOne(together.shift(), index++);
         }));
         for (const entry of tests.filter((entry) => entry.alone)) await runOne(entry, index++);
-        console.info("TESTS DONE");
+        const halves = tests.filter((entry) => entry.after);
+        if (halves.length) {
+            const done = await Promise.all(halves.map((entry) => runOne(entry, index++)));
+            world.setDynamicProperty(PROGRESS, JSON.stringify(Object.fromEntries(halves.map((entry, i) => [entry.name, done[i]]).filter(([, half]) => half))));
+            console.info("CLOSE THE WORLD");
+        } else console.info("TESTS DONE");
     });
 }

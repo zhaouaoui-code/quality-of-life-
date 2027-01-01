@@ -87,8 +87,8 @@ def change_world(server, tests):
 
 
 class Server:
-    def __init__(self, folder):
-        self.lines = []
+    def __init__(self, folder, lines=()):
+        self.lines = list(lines)
         self.seen = threading.Condition()
         self.process = subprocess.Popen(["./bedrock_server"], cwd=folder, env={"LD_LIBRARY_PATH": "."}, text=True, errors="replace",
                                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -152,8 +152,14 @@ def main():
     if not server.wait("Server started", 180):
         wrong.append("The server does not start with the add-on")
     elif tests:
-        if not server.wait(r"TESTS DONE", LIMIT):
+        if not server.wait(r"TESTS DONE|CLOSE THE WORLD", LIMIT):
             wrong.append("The tests did not finish")
+        elif any("CLOSE THE WORLD" in line for line in server.lines):
+            # Like somebody who closes the world in the middle of everything, and opens it again
+            server.stop()
+            server = Server(folder, server.lines)
+            if not server.wait(r"TESTS DONE", 300):
+                wrong.append("The tests did not finish after the restart")
     else:
         time.sleep(20)
     server.stop()

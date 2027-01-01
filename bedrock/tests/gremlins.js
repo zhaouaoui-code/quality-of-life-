@@ -469,6 +469,8 @@ test("a jock smashes with 6 damage and pushes", async (t) => {
     await t.wait(160);
     t.log("golem", t.health(golem), "jock", t.health(victim));
     t.ok(t.health(victim) < 120, "golems leave it alone");
+    // It would kill the jock right now, and somebody who dies still counts as being there for a while
+    golem.remove();
     world.setDifficulty(Difficulty.Peaceful);
     const g = t.spawn(`${ID}coal_gremlin`, 10, 0, 0);
     await t.wait(25);

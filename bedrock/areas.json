@@ -14,5 +14,7 @@
   "mansions": ["elementals"],
   "dynamite": [],
   "lightning": [],
-  "hammer": ["lightning"]
+  "hammer": ["lightning"],
+  "restart": [],
+  "play": []
 }
