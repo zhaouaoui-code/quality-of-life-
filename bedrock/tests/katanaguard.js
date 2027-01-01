@@ -875,6 +875,23 @@ test("explosions", async (t) => {
     t.equal(wrong.join("; "), "", "what went wrong");
 }, { ticks: 1800 });
 
+test("whoever hits them goes back a little", async (t) => {
+    const player = await fighter(t), far = {};
+    for (const type of ["husk", "spider", "enderman", "iron_golem"]) {
+        await cross(t, player);
+        const mob = still(t, type, 0, 1.5);
+        await t.wait(2);
+        const from = mob.location;
+        hit(player, 4, Cause.entityAttack, mob);
+        await t.wait(14);
+        far[type] = round(flat(mob.location, from));
+        mob.remove();
+    }
+    t.log("how far they go back", far);
+    t.near(far.husk, 1, 0.6, "a husk");
+    t.equal(far.iron_golem, 0, "an iron golem");
+});
+
 test("arrows bounce off", async (t) => {
     const player = await brave(t);
     const shoot = (x = 0) => {

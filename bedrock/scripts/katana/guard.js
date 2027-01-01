@@ -52,8 +52,8 @@ const HARD = 10, HARD_COUNTS = 3;
 const SAME_HIT = 10;
 /** So long after a hit its push and its fire can still come, in ticks, and a push is at least so fast. */
 const LATE = 2, PUSH = 0.12;
-/** How far whoever hits it is pushed back, and how high. */
-const BACK = 1, UP = 0.3;
+/** How hard whoever hits it is pushed back, and how high. It is only a little, so that they stay close by. */
+const BACK = 0.62, UP = 0.25;
 /** What a hit can leave behind. */
 const POISONS = /poison|wither|slowness|weakness|hunger|fatigue|blindness|nausea|darkness|levitation|infested|oozing|weaving|wind|damage|harm/i;
 const SKULLS = ["minecraft:wither_skull", "minecraft:wither_skull_dangerous"];
