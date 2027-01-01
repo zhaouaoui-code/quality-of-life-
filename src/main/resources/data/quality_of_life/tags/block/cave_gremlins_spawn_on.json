@@ -1,6 +1,7 @@
 {
   "values": [
     "#minecraft:base_stone_overworld",
+    "quality_of_life:ferrite",
     "minecraft:dripstone_block",
     "minecraft:calcite",
     "minecraft:smooth_basalt",

@@ -35,12 +35,12 @@ public class MushroomHutStructure extends BuildingStructure {
 	}
 
 	@Override
-	protected int biomeHeight(ChunkGenerator generator, LevelHeightAccessor height) {
+	public int biomeHeight(ChunkGenerator generator, LevelHeightAccessor height) {
 		return generator.getSeaLevel();
 	}
 
 	@Override
-	protected int reach() {
+	public int reach() {
 		return HutSites.REACH;
 	}
 

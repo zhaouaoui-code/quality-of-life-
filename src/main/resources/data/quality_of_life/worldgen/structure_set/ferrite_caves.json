@@ -1,0 +1,19 @@
+{
+ "structures": [
+  {
+   "structure": "quality_of_life:ferrite_cave",
+   "weight": 1
+  }
+ ],
+ "placement": {
+  "type": "minecraft:random_spread",
+  "spacing": 4,
+  "separation": 1,
+  "salt": 926174835,
+  "locate_offset": [
+   8,
+   0,
+   8
+  ]
+ }
+}

@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "quality_of_life:block/ferrite"
+      },
+      {
+        "model": "quality_of_life:block/ferrite_mirrored"
+      },
+      {
+        "model": "quality_of_life:block/ferrite",
+        "y": 180
+      },
+      {
+        "model": "quality_of_life:block/ferrite_mirrored",
+        "y": 180
+      }
+    ]
+  }
+}

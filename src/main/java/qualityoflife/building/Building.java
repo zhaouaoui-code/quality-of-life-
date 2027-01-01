@@ -22,8 +22,4 @@ public record Building(String name, int door, double doorMiddle, int bestDistanc
 	public ResourceKey<Structure> key() {
 		return ResourceKey.create(Registries.STRUCTURE, QualityOfLife.id(name));
 	}
-
-	String text(String key) {
-		return "commands.quality_of_life." + name + "." + key;
-	}
 }

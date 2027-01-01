@@ -1,0 +1,317 @@
+package qualityoflife.test;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.ChatVisiblity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.Vec3;
+
+import qualityoflife.dynamite.Dynamite;
+import qualityoflife.dynamite.GunpowderFuseBlock;
+import qualityoflife.ferrite.Ferrite;
+
+/** Films how thermite sets off other thermite, in a real cherry grove. */
+public class ThermiteFilmTest extends Playthrough {
+	/** So many pictures of a clip on one sheet, or the computer that puts them together has too little memory. */
+	private static final int PART = 120;
+	private BlockPos base = BlockPos.ZERO;
+
+	@Override
+	public void runTest(ClientGameTestContext context) {
+		if (!"ferrite".equals(System.getenv("PLAYTHROUGH_PART"))) {
+			return;
+		}
+
+		this.context = context;
+
+		try (TestSingleplayerContext singleplayer = context.worldBuilder().setUseConsistentSettings(false).adjustSettings(settings -> {
+			settings.setSeed("mushrooms");
+			settings.setGameMode(WorldCreationUiState.SelectedGameMode.CREATIVE);
+			settings.setAllowCommands(true);
+		}).create()) {
+			this.world = singleplayer;
+			context.getInput().resizeWindow(1280, 720);
+			context.runOnClient(client -> client.options.chatVisibility().set(ChatVisiblity.HIDDEN));
+			command("gamerule spawn_mobs false");
+			command("weather clear");
+			command("recipe give @a *");
+			context.waitTicks(150);
+			step("a grove", this::findGrove);
+			step("a vein", this::filmVein);
+			step("lava", this::filmLava);
+			step("a hill", this::filmHill);
+		}
+
+		finish();
+	}
+
+	private BlockPos at(int x, int y, int z) {
+		return base.offset(x, y, z);
+	}
+
+	private Vec3 spot(double x, double y, double z) {
+		return new Vec3(base.getX() + x, base.getY() + y, base.getZ() + z);
+	}
+
+	/** The flattest place of a big grove. */
+	private void findGrove() {
+		goTo(Level.OVERWORLD, 2870, 160, 4262);
+		server(level -> {
+			int best = Integer.MAX_VALUE;
+
+			for (int cx = 2870 - 72; cx <= 2870 + 72; cx += 4) {
+				for (int cz = 4262 - 72; cz <= 4262 + 72; cz += 4) {
+					int low = 999;
+					int high = -999;
+					int sum = 0;
+					int count = 0;
+
+					for (int x = -12; x <= 12; x += 4) {
+						for (int z = -8; z <= 20; z += 4) {
+							int y = level.getHeight(Heightmap.Types.OCEAN_FLOOR, cx + x, cz + z);
+
+							// A trunk or leaves, and not the ground.
+							while (!level.getBlockState(new BlockPos(cx + x, y - 1, cz + z)).is(Blocks.GRASS_BLOCK) && y > 60) {
+								y--;
+							}
+
+							low = Math.min(low, y);
+							high = Math.max(high, y);
+							sum += y;
+							count++;
+						}
+					}
+
+					BlockPos middle = new BlockPos(cx, Math.round((float) sum / count), cz);
+
+					if (high - low < best && low > 62 && level.getBiome(middle).is(Biomes.CHERRY_GROVE)) {
+						best = high - low;
+						base = middle;
+					}
+				}
+			}
+
+			System.out.println("PLAYTHROUGH measured: the place is " + base + ", its ground differs by " + best);
+		});
+		check(!base.equals(BlockPos.ZERO), "No grove");
+	}
+
+	private void clear() {
+		server(level -> {
+			player().setGameMode(GameType.SPECTATOR);
+			player().teleportTo(base.getX() + 0.5, base.getY() + 6.0, base.getZ() - 4.0);
+
+			// First what hangs on other things.
+			for (int y = 22; y >= -4; y--) {
+				for (int x = -14; x <= 14; x++) {
+					for (int z = -12; z <= 22; z++) {
+						Block block = y >= 0 ? Blocks.AIR : y == -1 ? Blocks.GRASS_BLOCK : Blocks.DIRT;
+						level.setBlock(at(x, y, z), block.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
+					}
+				}
+			}
+		});
+		command("kill @e[type=item]");
+		context.waitTicks(30);
+		world.getConnection().waitForChunksRender();
+	}
+
+	private void stand(double x, double y, double z, ItemStack stack) {
+		server(level -> {
+			player().setGameMode(GameType.CREATIVE);
+			player().getAbilities().flying = false;
+			player().onUpdateAbilities();
+			player().teleportTo(base.getX() + x, base.getY() + y, base.getZ() + z);
+			player().setItemInHand(InteractionHand.MAIN_HAND, stack);
+		});
+		context.waitTicks(10);
+		world.getConnection().waitForChunksRender();
+		clearToasts();
+	}
+
+	private static void put(ServerLevel level, BlockPos pos, Block block) {
+		level.setBlock(pos, block.defaultBlockState(), Block.UPDATE_CLIENTS);
+	}
+
+	/** Turns the eyes slowly from one thing to another while it films. */
+	private void filmTurning(String name, int ticks, int still, int turn, Vec3 from, Vec3 to) {
+		for (int tick = 0; tick < ticks; tick++) {
+			double part = Math.clamp((tick - still) / (double) turn, 0.0, 1.0);
+			part = part * part * (3.0 - 2.0 * part);
+			lookAt(from.lerp(to, part));
+			filmOne(part(name, tick), tick % PART);
+			context.waitTick();
+		}
+
+		context.waitTicks(20);
+	}
+
+	private static String part(String name, int tick) {
+		return name + "-" + (char) ('a' + tick / PART);
+	}
+
+	private static int front(int x, int y) {
+		return 6 + (int) Math.round(0.7 + 0.8 * Math.sin(x * 0.9 + y * 0.7) + y * 0.12);
+	}
+
+	private List<BlockPos> vein() {
+		List<BlockPos> vein = new ArrayList<>();
+
+		for (String path : List.of("-6,0URRURRURRDRRURRR", "-2,2DRRDRRR", "0,3UURURR")) {
+			int letters = path.indexOf(path.contains("U") && path.indexOf('U') < 6 ? 'U' : 'D');
+			String[] start = path.substring(0, letters).split(",");
+			int x = Integer.parseInt(start[0]);
+			int y = Integer.parseInt(start[1]);
+			vein.add(at(x, y, front(x, y)));
+
+			for (char way : path.substring(letters).toCharArray()) {
+				int oldX = x;
+				int oldY = y;
+				x += way == 'R' ? 1 : 0;
+				y += way == 'U' ? 1 : way == 'D' ? -1 : 0;
+				int deeper = Math.max(front(x, y), front(oldX, oldY));
+				vein.add(at(oldX, oldY, deeper));
+				vein.add(at(x, y, deeper));
+				vein.add(at(x, y, front(x, y)));
+			}
+		}
+
+		return vein;
+	}
+
+	/** A vein through a wall of ferrite, lit with gunpowder, flint and steel. */
+	private void filmVein() {
+		command("time set 9000");
+		clear();
+		List<BlockPos> vein = vein();
+		server(level -> {
+			for (int x = -11; x <= 11; x++) {
+				int height = (int) Math.round(8.4 - 0.045 * x * x + 0.9 * Math.sin(x * 1.3));
+
+				for (int y = 0; y < height; y++) {
+					for (int z = front(x, y); z <= 12; z++) {
+						put(level, at(x, y, z), Ferrite.FERRITE);
+					}
+				}
+			}
+
+			vein.forEach(pos -> put(level, pos, Ferrite.THERMITE));
+
+			for (int[] iron : new int[][] {{-9, 2}, {-9, 3}, {-4, 5}, {7, 0}, {8, 1}, {8, 2}}) {
+				put(level, at(iron[0], iron[1], front(iron[0], iron[1])), Ferrite.IRON_FERRITE);
+			}
+
+			for (int z = 1; z < front(-6, 0); z++) {
+				put(level, at(-6, 0, z), Dynamite.GUNPOWDER_FUSE);
+			}
+		});
+		stand(-4.0, 0.0, -2.0, new ItemStack(Items.FLINT_AND_STEEL));
+		Vec3 fuse = spot(-5.5, 0.03, 1.5);
+		Vec3 wall = spot(-0.5, 2.9, 7.0);
+		lookAt(wall);
+		photograph("ferrite-wall");
+		lookAt(fuse);
+		context.waitTicks(5);
+		context.getInput().pressKey(options -> options.keyUse);
+		filmTurning("ferrite-vein", 290, 12, 30, fuse, wall);
+		long left = onServer(level -> vein.stream().filter(pos -> !level.getFluidState(pos).is(FluidTags.LAVA)).distinct().count());
+		check(left == 0, left + " blocks of the vein are no lava");
+		photograph("ferrite-wall-after");
+	}
+
+	/** A bucket of lava beside a row of it. */
+	private void filmLava() {
+		command("time set 9000");
+		clear();
+		List<BlockPos> row = new ArrayList<>();
+		server(level -> {
+			for (int x = 1; x <= 9; x++) {
+				row.add(at(x, 0, 3));
+			}
+
+			for (int y = 1; y <= 3; y++) {
+				row.add(at(9, y, 3));
+			}
+
+			for (int x = 8; x >= 5; x--) {
+				row.add(at(x, 3, 3));
+			}
+
+			row.forEach(pos -> put(level, pos, Ferrite.THERMITE));
+
+			for (int x = -2; x <= 0; x++) {
+				for (int z = -2; z <= 0; z++) {
+					put(level, at(x, 0, z), Ferrite.FERRITE);
+				}
+			}
+		});
+		stand(-0.3, 1.0, 0.2, new ItemStack(Items.LAVA_BUCKET));
+		Vec3 ground = spot(0.5, 0.0, 3.5);
+		lookAt(ground);
+		context.waitTicks(5);
+		context.getInput().pressKey(options -> options.keyUse);
+		filmTurning("ferrite-lava", 240, 10, 25, ground, spot(4.6, 1.5, 3.5));
+		long left = onServer(level -> row.stream().filter(pos -> !level.getFluidState(pos).is(FluidTags.LAVA)).count());
+		check(left == 0, left + " blocks of the row are no lava");
+	}
+
+	/** Hundreds at once, at dusk. */
+	private void filmHill() {
+		command("time set 12600");
+		clear();
+		List<BlockPos> hill = new ArrayList<>();
+		server(level -> {
+			for (int x = -7; x <= 7; x++) {
+				for (int z = -7; z <= 7; z++) {
+					for (int y = 0; y <= 7; y++) {
+						if (x * x + z * z + y * y * 1.25 < 44.0 + 5.0 * Math.sin(x * 1.1 + z * 0.8)) {
+							hill.add(at(x, y, z + 11));
+						}
+					}
+				}
+			}
+
+			hill.forEach(pos -> put(level, pos, Ferrite.THERMITE));
+
+			for (int z = 0; level.getBlockState(at(-3, 0, z)).isAir(); z++) {
+				put(level, at(-3, 0, z), Dynamite.GUNPOWDER_FUSE);
+			}
+		});
+		System.out.println("PLAYTHROUGH measured: the hill has " + hill.size() + " blocks");
+		server(level -> {
+			player().setGameMode(GameType.SPECTATOR);
+			player().teleportTo(base.getX() - 6.5, base.getY() + 6.5, base.getZ() - 5.0);
+		});
+		context.waitTicks(10);
+		lookAt(spot(0.0, 1.8, 10.0));
+		context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_F1);
+		context.waitTicks(20);
+		world.getConnection().waitForChunksRender();
+		server(level -> GunpowderFuseBlock.ignite(level, at(-3, 0, 0)));
+
+		for (int tick = 0; tick < 340; tick++) {
+			filmOne(part("ferrite-hill", tick), tick % PART);
+			context.waitTick();
+		}
+
+		context.waitTicks(20);
+		context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_F1);
+		long left = onServer(level -> hill.stream().filter(pos -> level.getBlockState(pos).is(Ferrite.THERMITE) || level.getBlockState(pos).is(Ferrite.BURNING_THERMITE)).count());
+		check(left == 0, left + " blocks of the hill did not burn");
+	}
+}

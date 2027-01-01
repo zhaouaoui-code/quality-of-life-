@@ -161,8 +161,8 @@ public final class BuildingSearch {
 				} else {
 					StructureStart start = findIn(place.chunk);
 
-					if (start.isValid() && border.isWithinBounds(BuildingPiece.of(start).middle())) {
-						BlockPos middle = BuildingPiece.of(start).middle();
+					if (start.isValid() && border.isWithinBounds(structure().middle(start))) {
+						BlockPos middle = structure().middle(start);
 						places.add(new Place(place.chunk, start, Math.hypot(middle.getX() - from.getX(), middle.getZ() - from.getZ())));
 					}
 				}
@@ -189,8 +189,8 @@ public final class BuildingSearch {
 		return Math.max(Mth.absMax(border.getMinX() - from.getX(), border.getMaxX() - from.getX()), Mth.absMax(border.getMinZ() - from.getZ(), border.getMaxZ() - from.getZ()));
 	}
 
-	private BuildingStructure structure() {
-		return (BuildingStructure) building.value();
+	private Findable structure() {
+		return (Findable) building.value();
 	}
 
 	/** The building that starts in this chunk. It is the same one that the game builds there. */

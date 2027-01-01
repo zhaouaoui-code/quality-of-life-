@@ -24,6 +24,7 @@
 		"ItemStackMixin",
 		"KnockbackMixin",
 		"LastHitAccessor",
+		"LavaNearFerriteMixin",
 		"LightningBoltMixin",
 		"LivingEntityMixin",
 		"PiercingWeaponMixin",

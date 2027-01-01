@@ -1,0 +1,6 @@
+{
+ "type": "quality_of_life:ferrite_cave",
+ "biomes": "#quality_of_life:has_structure/ferrite_cave",
+ "spawn_overrides": {},
+ "step": "raw_generation"
+}

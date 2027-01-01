@@ -73,12 +73,12 @@ public class CafeStructure extends BuildingStructure {
 
 	/** High in the air, because there may be caves with a biome of their own below. */
 	@Override
-	protected int biomeHeight(ChunkGenerator generator, LevelHeightAccessor height) {
+	public int biomeHeight(ChunkGenerator generator, LevelHeightAccessor height) {
 		return height.getMaxY();
 	}
 
 	@Override
-	protected int reach() {
+	public int reach() {
 		return REACH;
 	}
 

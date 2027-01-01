@@ -2,16 +2,16 @@ package qualityoflife.building;
 
 import java.util.Optional;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.QuartPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.LevelHeightAccessor;
-import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
 
 /** A structure that is a single building. */
-public abstract class BuildingStructure extends Structure {
+public abstract class BuildingStructure extends Structure implements Findable {
 	protected BuildingStructure(StructureSettings settings) {
 		super(settings);
 	}
@@ -29,11 +29,10 @@ public abstract class BuildingStructure extends Structure {
 		return findPlace(context).map(piece -> new GenerationStub(piece.middle(), pieces -> pieces.addPiece(piece)));
 	}
 
-	/** At which height a chunk is asked for its biome, before anyone looks at the height of its ground. */
-	protected abstract int biomeHeight(ChunkGenerator generator, LevelHeightAccessor height);
-
-	/** How many chunks away from the one that it starts in the building may stand. */
-	protected abstract int reach();
+	@Override
+	public BlockPos middle(StructureStart start) {
+		return BuildingPiece.of(start).middle();
+	}
 
 	/** The building that starts in this chunk, if there is a place for it. */
 	protected abstract Optional<? extends BuildingPiece> findPlace(GenerationContext context);

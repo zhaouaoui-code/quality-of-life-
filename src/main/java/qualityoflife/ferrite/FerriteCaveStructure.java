@@ -1,0 +1,241 @@
+package qualityoflife.ferrite;
+
+import java.util.Map;
+import java.util.Optional;
+import java.util.Random;
+
+import com.google.common.collect.MapMaker;
+import com.mojang.serialization.MapCodec;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.QuartPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.level.WorldGenRegion;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.LevelHeightAccessor;
+import net.minecraft.world.level.NoiseColumn;
+import net.minecraft.world.level.StructureManager;
+import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.biome.BiomeResolver;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.levelgen.GenerationStep;
+import net.minecraft.world.level.levelgen.RandomState;
+import net.minecraft.world.level.levelgen.structure.BuiltinStructureSets;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructureSet;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.level.levelgen.structure.StructureType;
+import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
+import org.jspecify.annotations.Nullable;
+
+import qualityoflife.building.Findable;
+
+/** The caves below cherry groves. The game asks for one in many chunks, and {@link CaveSites} chooses which of them get it. */
+public class FerriteCaveStructure extends Structure implements Findable {
+	public static final MapCodec<FerriteCaveStructure> CODEC = simpleCodec(FerriteCaveStructure::new);
+
+	/** How far the smallest and the largest caves go to each side, in blocks. */
+	private static final double SMALLEST = 11.0;
+	private static final double LARGEST = 58.0;
+	/** Lower than this there isn't enough rock for a cave. */
+	private static final int LOWEST_GROUND = 45;
+	/** How many chunks away from the middle the next village or outpost has to be, whose houses reach far, and how many everything else, such as a ruined portal with its lava. */
+	private static final int VILLAGE_DISTANCE = 9;
+	private static final int OTHER_DISTANCE = 6;
+
+	/** What is known about each world. The keys are weak, so that closed worlds are forgotten. */
+	private final Map<RandomState, CaveSites> sites = new MapMaker().weakKeys().makeMap();
+
+	public FerriteCaveStructure(StructureSettings settings) {
+		super(settings);
+	}
+
+	/** High in the air, because there may be caves with a biome of their own below. */
+	@Override
+	public int biomeHeight(ChunkGenerator generator, LevelHeightAccessor height) {
+		return height.getMaxY();
+	}
+
+	@Override
+	public int reach() {
+		return 5;
+	}
+
+	@Override
+	public BlockPos middle(StructureStart start) {
+		return FerriteCavePiece.of(start).show().below();
+	}
+
+	@Override
+	protected Optional<GenerationStub> findGenerationPoint(GenerationContext context) {
+		ChunkPos chunk = context.chunkPos();
+		int x = chunk.getMiddleBlockX();
+		int y = biomeHeight(context.chunkGenerator(), context.heightAccessor());
+		int z = chunk.getMiddleBlockZ();
+
+		// Almost everywhere the search ends here.
+		if (!context.validBiome().test(context.biomeResolver().getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(y), QuartPos.fromBlock(z)))) {
+			return Optional.empty();
+		}
+
+		RandomSpreadStructurePlacement placement = isAskedByHand(context) ? null : findPlacement(context);
+		Land land = new Land(context, placement);
+		CaveSites.Site site = placement == null ? land.isHigh(chunk.x(), chunk.z()) ? new CaveSites.Site(chunk.x(), chunk.z(), 4) : null
+				: sites.computeIfAbsent(context.randomState(), world -> new CaveSites()).find(chunk.x(), chunk.z(), () -> land);
+
+		return Optional.ofNullable(site).map(found -> new GenerationStub(new BlockPos(x, y, z), pieces -> {
+			FerriteCavePiece cave = dig(land, context.random().nextLong(), x, z, found.inland());
+
+			if (cave != null) {
+				pieces.addPiece(cave);
+			}
+		}));
+	}
+
+	/** Small ones more often than large ones, and large ones only below large groves. */
+	private static @Nullable FerriteCavePiece dig(Land land, long seed, int x, int z, int inland) {
+		Random random = new Random(seed);
+		double largest = Math.min(LARGEST, 10 + 13 * inland);
+		double reach = SMALLEST + (largest - SMALLEST) * Math.pow(random.nextDouble(), 1.4);
+		double dice = random.nextDouble();
+		CaveLook look = dice < 0.26 ? CaveLook.OPENING : dice < 0.68 ? CaveLook.SPIKE : CaveLook.HIDDEN;
+		CavePlan plan = CavePlan.make(land, seed, x, z, reach, look);
+		return plan == null ? null : new FerriteCavePiece(plan, seed, CaveLand.BOTTOM + land.column(plan.showX(), plan.showZ()).length);
+	}
+
+	/** The place command allows every biome. Then the cave has to be right here. */
+	private boolean isAskedByHand(GenerationContext context) {
+		return context.registryAccess().lookupOrThrow(Registries.BIOME).listElements().anyMatch(biome -> !biomes().contains(biome) && context.validBiome().test(biome));
+	}
+
+	/** Tells in which chunks the game asks for this structure. Data packs can change it. */
+	private @Nullable RandomSpreadStructurePlacement findPlacement(GenerationContext context) {
+		return context.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET).listElements()
+				.filter(set -> set.value().structures().stream().anyMatch(entry -> entry.structure().value() == this))
+				.map(set -> set.value().placement())
+				.filter(RandomSpreadStructurePlacement.class::isInstance)
+				.map(RandomSpreadStructurePlacement.class::cast)
+				.findFirst().orElse(null);
+	}
+
+	/** Whether there is a ferrite cave so near to this place that lava would run into it. */
+	public static boolean isNear(WorldGenLevel level, BlockPos pos) {
+		return level.registryAccess().lookupOrThrow(Registries.STRUCTURE).get(Ferrite.CAVE).map(Holder::value)
+				.filter(cave -> !level.getChunk(pos).getReferencesForStructure(cave).isEmpty())
+				.map(cave -> {
+					StructureManager structures = level.getLevel().structureManager();
+					return (level instanceof WorldGenRegion region ? structures.forWorldGenRegion(region) : structures).getStructureWithPieceAt(pos.getX(), pos.getY(), pos.getZ(), cave).isValid();
+				}).orElse(false);
+	}
+
+	@Override
+	public StructureType<?> type() {
+		return Ferrite.CAVE_TYPE;
+	}
+
+	/** The world as the generator would build it. Nothing here loads or needs a chunk. */
+	private final class Land implements CaveSites.Land, CaveLand {
+		private final GenerationContext context;
+		private final @Nullable RandomSpreadStructurePlacement placement;
+		private final BiomeResolver biomes;
+		private final int biomeHeight;
+
+		private Land(GenerationContext context, @Nullable RandomSpreadStructurePlacement placement) {
+			this.context = context;
+			this.placement = placement;
+			// The one of the context is made for the surroundings of a single chunk.
+			biomes = context.biomeSource().createUncachedResolver(context.randomState());
+			biomeHeight = biomeHeight(context.chunkGenerator(), context.heightAccessor());
+		}
+
+		@Override
+		public long seed() {
+			return context.seed();
+		}
+
+		@Override
+		public boolean isGrove(int chunkX, int chunkZ) {
+			return isBelowCherries(chunkX * 16 + 8, chunkZ * 16 + 8);
+		}
+
+		@Override
+		public boolean isBelowCherries(int x, int z) {
+			return placement == null || biomes().contains(biomes.getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(biomeHeight), QuartPos.fromBlock(z)));
+		}
+
+		@Override
+		public boolean isStart(int chunkX, int chunkZ) {
+			ChunkPos start = placement.getPotentialStructureChunk(context.seed(), chunkX, chunkZ);
+			return start.x() == chunkX && start.z() == chunkZ && placement.applyAdditionalChunkRestrictions(chunkX, chunkZ, context.seed());
+		}
+
+		@Override
+		public boolean fits(int chunkX, int chunkZ) {
+			return !hasNeighbor(new ChunkPos(chunkX, chunkZ)) && isHigh(chunkX, chunkZ);
+		}
+
+		/** Also a little further away from the middle, and no lake above it. */
+		private boolean isHigh(int chunkX, int chunkZ) {
+			for (int i = 0; i < 9; i += 2) {
+				byte[] column = column(chunkX * 16 + 8 + (i / 3 - 1) * 12, chunkZ * 16 + 8 + (i % 3 - 1) * 12);
+
+				if (column.length + BOTTOM < LOWEST_GROUND || column[column.length - 1] == FLUID) {
+					return false;
+				}
+			}
+
+			return true;
+		}
+
+		/** Whether a building, such as a village, may be above it. It is enough that the game asks for one there. */
+		private boolean hasNeighbor(ChunkPos chunk) {
+			return context.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET).listElements().anyMatch(set -> set.value().placement() instanceof RandomSpreadStructurePlacement other
+					&& (isVillage(set) || set.value().structures().stream().anyMatch(entry -> isAboveCherries(entry.structure().value())))
+					&& isNear(other, chunk, isVillage(set) ? VILLAGE_DISTANCE : OTHER_DISTANCE));
+		}
+
+		private boolean isAboveCherries(Structure other) {
+			return other.step() == GenerationStep.Decoration.SURFACE_STRUCTURES && other.biomes().stream().anyMatch(biomes()::contains);
+		}
+
+		private static boolean isVillage(Holder<StructureSet> set) {
+			return set.is(BuiltinStructureSets.VILLAGES) || set.is(BuiltinStructureSets.PILLAGER_OUTPOSTS);
+		}
+
+		private boolean isNear(RandomSpreadStructurePlacement other, ChunkPos chunk, int distance) {
+			int spacing = other.spacing();
+
+			for (int x = Math.floorDiv(chunk.x() - distance, spacing); x <= Math.floorDiv(chunk.x() + distance, spacing); x++) {
+				for (int z = Math.floorDiv(chunk.z() - distance, spacing); z <= Math.floorDiv(chunk.z() + distance, spacing); z++) {
+					ChunkPos start = other.getPotentialStructureChunk(context.seed(), x * spacing, z * spacing);
+
+					if (start.getChessboardDistance(chunk) <= distance && other.applyAdditionalChunkRestrictions(start.x(), start.z(), context.seed())) {
+						return true;
+					}
+				}
+			}
+
+			return false;
+		}
+
+		@Override
+		public byte[] column(int x, int z) {
+			NoiseColumn blocks = context.chunkGenerator().getBaseColumn(x, z, context.heightAccessor(), context.randomState());
+			int top = context.heightAccessor().getMaxY();
+
+			while (top >= BOTTOM && blocks.getBlock(top).isAir()) {
+				top--;
+			}
+
+			byte[] column = new byte[Math.max(0, top + 1 - BOTTOM)];
+
+			for (int i = 0; i < column.length; i++) {
+				BlockState state = blocks.getBlock(BOTTOM + i);
+				column[i] = state.isAir() ? AIR : state.getFluidState().isEmpty() ? ROCK : FLUID;
+			}
+
+			return column;
+		}
+	}
+}
