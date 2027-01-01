@@ -34,9 +34,9 @@ export function changeDamage(event, change) {
     if (Math.abs(damage - event.damage) > TINY) event.damage = damage;
 }
 
-// After everybody else
+// After everybody else. It hears of a hit also if somebody stopped it
 system.run(() => system.run(() => world.beforeEvents.entityHurt.subscribe(({ cancel, damage, damageSource: { cause, damagingEntity }, hurtEntity }) => {
-    // Somebody stopped it. The katanas only ask with some hits what they would do
+    // The katanas ask with some hits only what they would do
     if (cancel) return;
     const { id } = hurtEntity, did = lastOf(id);
     if (cause === EntityDamageCause.override || damage === hit.told || damage > did) lately.set(id, { tick: system.currentTick, did: did + damage });

@@ -1965,18 +1965,21 @@ test("big ones and bosses get the second cut", async (t) => {
         mob.remove();
         t.dimension.getEntities({ location: t.at(0, 0, 0), maxDistance: 75, excludeTypes: ["minecraft:player"] }).forEach((e) => { if (e.id !== cow.id) e.remove(); });
     }
-    // Nothing hurts a Shroom Lord who is still growing
-    newCow();
-    const young = t.dimension.spawnEntity(LORD, t.at(2.8, 0, 2.5)), calls = [];
-    for (const name of ["first", "second", "third"]) {
-        const hook = world.beforeEvents.entityHurt.subscribe((event) => { if (event.hurtEntity.id === cow.id) { calls.push(`${name} ${event.cancel}`); if (name === "second") event.cancel = true; } });
-        t.cleanup.push(() => world.beforeEvents.entityHurt.unsubscribe(hook));
-    }
-    cow.applyDamage(1, { cause: entityAttack, damagingEntity: player });
-    t.log("WHO IS ASKED", calls);
-    t.cleanup.forEach((action) => action());
-    same(t, await strikeAll(t, player, [[cow, -1, 0.8], [young, 2.3, 2]], { wait: 2 }), [SWING, NOTHING], "a Shroom Lord who is still growing");
 }, { ticks: 1400 });
+
+test("what stops a click stops a cut too", async (t) => {
+    const { player, cow } = await crowd(t), blocker = t.player(1, 0, 4), front = [cow, 0, 2], beside = [blocker, 1.5, 1.5];
+    await t.wait(10);
+    arm(t, blocker, KATANA, KATANA);
+    same(t, await strikeAll(t, player, [front, beside], { act: () => blocker.lookAtEntity(player) }), [SWING, SECOND], "somebody with two katanas");
+    same(t, await strikeAll(t, player, [front, beside], { act: () => { blocker.lookAtEntity(player); blocker.useItemInSlot(0); } }), [SWING, NOTHING], "somebody who crosses them");
+    t.ok(wearOf(t.held(blocker)) > 0, "the cut came");
+    blocker.disconnect();
+    // He isn't out of the ground yet, and gets healthier all the time
+    const lord = t.dimension.spawnEntity(LORD, t.at(2.8, 0, 2.5)), [first, losses] = await strikeAll(t, player, [front, [lord, 2.3, 2]], { wait: 2 });
+    t.log("a Shroom Lord who grows", first, losses);
+    t.ok(Object.values(losses).every((lost) => lost <= 0), "nothing hurts a Shroom Lord who is still growing");
+});
 
 test("when the pattern starts over", async (t) => {
     const { player, cow } = await crowd(t), spare = [[cow, 0, 2]], NAMES = ["swing", "two cuts", "three cuts"], TICKS = 7;

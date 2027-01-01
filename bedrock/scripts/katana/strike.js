@@ -90,9 +90,9 @@ function ask(player, target, strength, below = 0) {
     question = NOTHING;
     return { isStopped, did: asked.did };
 }
-// After everybody else who can say no
+// After everybody else who can say no. It is asked all the same then
 system.run(() => world.beforeEvents.entityHurt.subscribe((event) => {
-    if (event.hurtEntity.id !== question.id) return;
+    if (event.cancel || event.hurtEntity.id !== question.id) return;
     question.did = event.damage;
     // The game still remembers who it was, for their anger and for what the player gets if they die later
     if (!question.below) event.cancel = true;
