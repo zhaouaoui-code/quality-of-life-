@@ -72,7 +72,7 @@ The pattern goes on if your next click hits somebody within a second and a half,
 - A swing or a cut wears its katana out by 1. If one breaks, you go on with the other.
 - A further cut on somebody who already got one still reaches them up to a block and a half further away.
 - Put one of them away, and the cuts that are still to come don't come, and the pattern starts over.
-- Whoever raises a shield in time stops a cut with it, and the shield has to bear that one.
+- Whoever raises a shield or crosses two Slash Katanas in time stops a cut with it, and the shield or the katanas have to bear that one.
 - Things that one click breaks, such as boats and armor stands, get just one hit, and they don't count for the pattern.
 
 **To block**, hold two Slash Katanas and use one: see [Crossed katanas](katanaguard.md). **To dash**, hold two Dash Katanas and use one: see [The Dash Katana](katanadash.md). With one of each you can't do either, only swing and cut.
