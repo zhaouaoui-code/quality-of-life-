@@ -1413,24 +1413,34 @@ test("whom a click spares", async (t) => {
     }
 }, { ticks: 1500 });
 
-test("a look at wolves and bears", async (t) => {
-    const { player, cow } = await crowd(t), front = [cow, 0, 2], short = (at) => `${at.x.toFixed(2)} ${at.y.toFixed(2)} ${at.z.toFixed(2)}`;
-    let start = 0, seen = [];
-    const hook = world.afterEvents.entityHurt.subscribe(({ hurtEntity, damage, damageSource: { damagingEntity } }) => void seen.push(`${system.currentTick - start} ${damagingEntity?.typeId} hurts ${hurtEntity.typeId} ${round(damage)}`));
+test("a look at wolves and a cow on a lead", async (t) => {
+    const { player, cow } = await crowd(t), friend = t.player(0, 0, 12), front = [cow, 0, 2], short = (at) => `${at.x.toFixed(2)} ${at.y.toFixed(2)} ${at.z.toFixed(2)}`, here = new Map();
+    let start = 0, seen = [], odd = 0, bites = 0;
+    const hook = world.afterEvents.entityHurt.subscribe(({ hurtEntity, damage, damageSource: { damagingEntity, cause } }) => {
+        if (!here.has(hurtEntity.id)) return;
+        if (damagingEntity?.id !== player.id) bites++;
+        seen.push(`${system.currentTick - start} ${here.get(damagingEntity?.id) ?? damagingEntity?.typeId} hurts ${here.get(hurtEntity.id)} ${round(damage)} ${cause}`);
+    });
     t.cleanup.push(() => world.afterEvents.entityHurt.unsubscribe(hook));
-    for (let i = 0; i < 20; i++) for (const kinds of [[COW, `${M}wolf`], [`${M}husk`, `${M}polar_bear`]]) {
-        const mobs = kinds.map((type, n) => [place(t, type, [1.6, -1.6][n], 1.8), [1.6, -1.6][n], 1.8]);
+    await t.wait(10);
+    for (let i = 0; i < 60; i++) {
+        const mobs = [[COW, 1.6], [`${M}wolf`, -1.6]].map(([type, x]) => [place(t, type, x, 1.8), x, 1.8]);
+        here.clear();
+        for (const [id, name] of [[player.id, "player"], [cow.id, "cow"], [mobs[0][0].id, "cow on a lead"], [mobs[1][0].id, "wolf"]]) here.set(id, name);
         await t.wait(3);
-        if (kinds[0] === COW) mobs[1][0].getComponent("minecraft:tameable").tame(player);
+        mobs[0][0].getComponent("minecraft:leashable").leashTo(friend);
+        mobs[1][0].getComponent("minecraft:tameable").tame(player);
         await t.wait(2);
-        await strikeAll(t, player, [front, ...mobs], { step: 0 });
         seen = [];
-        const places = [], losses = await strikeAll(t, player, [front, ...mobs], { step: 2, before: () => { start = system.currentTick; }, act: () => { for (const tick of [3, 6]) system.runTimeout(() => places.push(`${tick}: player ${short(t.relative(player.location))} last ${short(t.relative(mobs[1][0].location))}`), tick); } });
-        const odd = kinds[0] === COW ? losses[0][0] !== 7 : losses[0][3] || losses[0][6];
-        t.log(odd ? "ODD" : "usual", kinds[1], losses, places, odd || i < 2 ? seen : seen.filter((line) => !line.includes("player hurts")));
+        start = system.currentTick;
+        const all = [front, ...mobs], swing = await strikeAll(t, player, all, { step: 0 }), second = system.currentTick - start;
+        const cuts = await strikeAll(t, player, all, { step: 2 }), isOdd = JSON.stringify([swing, cuts]) !== '[[{"0":7},{},{}],[{"0":7,"3":7,"6":7},{},{}]]';
+        if (isOdd) odd++;
+        if (isOdd || i < 2 || seen.some((line) => !line.includes("player hurts"))) t.log(isOdd ? "ODD" : "usual", i, { swing, cuts }, "second click after", second + 14, seen, short(t.relative(mobs[1][0].location)));
         mobs.forEach(([mob]) => mob.remove());
     }
-}, { ticks: 4000 });
+    t.log("ALL", { odd, bites });
+}, { ticks: 4500 });
 
 let sent = -1;
 /** Clicks like those of real players, which get here before anybody moves in a tick: in the next one. The game pushes whoever they hit, and the add-on hears of it afterwards. If the game does nothing with a click, it only tells about it. Simulated players can't click twice within ten ticks. */
