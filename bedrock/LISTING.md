@@ -92,7 +92,7 @@ Coffee trees have a **wood of their own**, light red-brown: logs, planks, stairs
 
 ### The katanas
 
-Smelt ferrite dust into **purest iron**. 2 ingots and a wave rod make a **Slash Katana**, and 2 ingots and a graze rod make a **Dash Katana**. One is as good as an iron sword. Hold **one in each hand**, no matter which two, and your clicks become **one big level swing, two steep cuts and three steep cuts**. Every cut hits one enemy with full damage and the enchantments of its katana: two enemies at most with the second click, and three with the third. Villagers, golems and pets are safe.
+Smelt ferrite dust into **purest iron**. 2 ingots and a wave rod make a **Slash Katana**, and 2 ingots and a graze rod make a **Dash Katana**. One is as good as an iron sword. Hold **one in each hand**, no matter which two, and your clicks become **one big level swing, two steep cuts and three steep cuts**. Every cut hits one enemy with full damage and the enchantments of its katana: two enemies at most with the second click, and three with the third. Villagers, golems and pets are safe, and if you click on one by mistake, they get a single cut. Two katanas push so softly that your enemies stay within reach.
 
 **With a Slash Katana in each hand**, use one and you **cross them** in front of you: for 2.5 seconds they stop blows, arrows and explosions like a shield. Each hit costs a little food and wears the blades out. Then they go down and **shove your enemies 4 blocks back**, and you need 15 seconds until the next time.
 
@@ -152,7 +152,7 @@ Feed coffee berries to a **goat** to tame it. It follows you like a wolf and **r
 - New: an empty bucket takes a barista along.
 - New: goats can be tamed with coffee berries. They follow you and ram your enemies. Wild goats are the same as before.
 - New: purest iron boots. They let you jump on water twice, so you run across a river without swimming.
-- New: ferrite dust, purest iron and two katanas, the Slash Katana and the Dash Katana. With a katana in each hand your clicks become a swing, two cuts and three cuts, and each cut hits one enemy.
+- New: ferrite dust, purest iron and two katanas, the Slash Katana and the Dash Katana. With a katana in each hand your clicks become a swing, two cuts and three cuts, and each cut hits one enemy. They push less than a sword, and a friend whom you hit by mistake gets one cut.
 - New: two Slash Katanas can be crossed to block. Use one of them, and for 2.5 seconds they stop what a shield stops. When they go down, they shove enemies back. Then they rest for 15 seconds.
 - New: with two Dash Katanas you cross them and dash 7 blocks through your enemies. Nothing hurts you meanwhile, and they bleed for 2 seconds. Each cut has all enchantments of the one in your main hand, like a hit with a sword. Then it rests for 10 seconds.
 - New: purest iron apples, made of 8 purest iron ingots around an apple. They are like golden apples, but for fights: Strength and Speed for 2 minutes, and 2 silver drumsticks, which are used up before your normal hunger. The enchanted one gives you Strength II, Speed II, Haste, Jump Boost and 8 silver drumsticks, and nobody can craft it. Both are in the same chests as golden apples, in all that haven't been opened yet.

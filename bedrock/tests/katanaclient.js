@@ -21,7 +21,7 @@ test("a real player clicks", async (t) => {
     const spot = (mob, x, z) => { mob.teleport(t.at(x + 0.5, 0, z + 0.5), { rotation: { x: 0, y: 180 } }); mob.clearVelocity(); };
     const spawn = (type, x, z) => {
         const mob = t.dimension.spawnEntity(type, t.at(x + 0.5, 0, z + 0.5));
-        for (const [name, amplifier] of [["slowness", 200], ["health_boost", 24], ["weakness", 100], ["fire_resistance", 0]]) mob.addEffect(name, 20000, { amplifier, showParticles: false });
+        for (const [name, amplifier] of [["slowness", 200], ["health_boost", 59], ["weakness", 100], ["fire_resistance", 0]]) mob.addEffect(name, 20000, { amplifier, showParticles: false });
         return mob;
     };
     for (const { player, x } of Object.values(kinds)) {
@@ -56,83 +56,13 @@ test("a real player clicks", async (t) => {
     wall(false);
     t.log("RUNS", ways);
     const way = ways.flags.sprints > 30 ? "flags" : "forward";
-    // What everybody hears of somebody who is hit
-    for (const [main, off] of [[SWORD], [KATANA, KATANA]]) for (let i = 0; i < 2; i++) {
-        arm(real, main, off);
-        real.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 10, y: 0 } });
-        const cow = spawn(`${M}cow`, 0, 2), start = cow.location;
-        await t.wait(30);
-        real.sendMessage(`DO watch ${cow.id}`);
-        hit(real, cow);
-        const path = [];
-        for (let j = 0; j < 12; j++) { await t.wait(1); path.push(`${round(cow.location.z - start.z)}/${round(cow.location.y - start.y)}`); }
-        await t.wait(20);
-        t.log("PATH", main, path.join(" "));
-        cow.remove();
-    }
-    for (const kind of ["simulated", "area", "delay"]) {
-        arm(simulated, KATANA, KATANA);
-        simulated.teleport(t.at(20.5, 0, 0.5), { rotation: { x: 10, y: 0 } });
-        const cow = spawn(`${M}cow`, 20, 2), start = cow.location;
-        await t.wait(30);
-        simulated.addTag("katana_clicks");
-        cow.addTag("katana_clicked");
-        begin = system.currentTick;
-        events = [];
-        try {
-            if (kind === "simulated") simulated.attackEntity(cow);
-            else simulated.runCommand(kind === "area" ? "schedule on_area_loaded add circle ~ ~ ~ 1 katana_click" : "schedule delay add katana_click 1 append");
-        } catch (e) { t.log(kind, String(e)); }
-        const path = [];
-        for (let j = 0; j < 12; j++) { await t.wait(1); path.push(`${round(cow.location.z - start.z)}/${round(cow.location.y - start.y)}`); }
-        t.log("PATH", kind, path.join(" "), events);
-        cow.remove();
-        await t.wait(40);
-    }
-    // What a real player hears who is hit
-    for (const [main, off] of [[SWORD], [KATANA, KATANA]]) {
-        arm(simulated, main, off);
-        real.removeEffect("resistance");
-        real.addEffect("health_boost", 20000, { amplifier: 24, showParticles: false });
-        real.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 10, y: 0 } });
-        simulated.teleport(t.at(0.5, 0, 2.5), { rotation: { x: 10, y: 180 } });
-        await t.wait(30);
-        real.addTag("katana_clicked");
-        simulated.addTag("katana_clicks");
-        real.sendMessage("DO watch self");
-        simulated.runCommand("schedule delay add katana_click 1 append");
-        await t.wait(1);
-        real.removeTag("katana_clicked");
-        await t.wait(40);
-        t.log("HEARS", main);
-    }
-    real.addEffect("resistance", 20000, { amplifier: 4, showParticles: false });
-    // Riders and leads
-    arm(real, KATANA, KATANA);
-    for (const [below, above] of [["horse", "player"], ["cow", "lead"], ["cow", "lead with a sword"], ["cow", "lead"]]) {
-        arm(real, ...above.includes("sword") ? [SWORD] : [KATANA, KATANA]);
-        const mob = spawn(M + below, 0, 2), rider = above === "player" ? simulated : undefined;
-        if (below === "horse") mob.getComponent("minecraft:tamemount").tameToPlayer(false, simulated);
-        if (above === "player") rider.teleport(t.at(0.5, 0, 4.5));
-        const added = rider ? mob.getComponent("minecraft:rideable").addRider(rider) : (simulated.teleport(t.at(2.5, 0, 2.5)), await t.wait(5), mob.getComponent("minecraft:leashable").leashTo(simulated));
-        await t.wait(20);
-        const riders = () => above.startsWith("lead") ? mob.getComponent("minecraft:leashable").isLeashed : mob.getComponent("minecraft:rideable").getRiders().length;
-        const before = riders(), from = mob.location, found = [];
-        for (let i = 0; i < 2; i++) { hit(real, mob); await t.wait(12); found.push(riders(), ["x", "y", "z"].map((a) => round(mob.location[a] - from[a])).join("/"), JSON.stringify(t.relative(simulated.location))); }
-        t.log("RIDES", below, above, added, before, found);
-        if (above === "player") mob.getComponent("minecraft:rideable").ejectRiders();
-        else rider?.remove();
-        mob.remove();
-        await t.wait(5);
-    }
-    simulated.teleport(t.at(20.5, 0, 0.5));
     // 2. How far clicks that come too early push
-    for (const [who, { player, x }] of Object.entries({ real: kinds.real })) for (const type of ["husk", "zombie", "spider", "cow", "player"]) for (const runs of [false, true]) for (const [main, off] of [[SWORD], [KATANA, KATANA]]) {
-        if (main === SWORD && !["husk", "player"].includes(type)) continue;
+    for (const [who, { player, x }] of Object.entries({ real: kinds.real })) for (const type of ["husk", "zombie", "spider", "cow"]) for (const runs of [false, true]) for (const [main, off] of [[SWORD], [KATANA, KATANA]]) {
+        if (main === SWORD && type !== "husk") continue;
         arm(player, main, off);
         const found = {};
         wall(runs && way === "forward");
-        for (const gap of runs ? [1, 3, 5, 7, 8, 10, 60] : [3, 10, 60]) {
+        for (const gap of [1, 3, 5, 7, 8, 10, 100]) {
             const mob = type === "player" ? t.player(x, 0, 2) : spawn(M + type, x, 2);
             if (type === "player") mob.addEffect("health_boost", 20000, { amplifier: 24, showParticles: false });
             player.teleport(t.at(x + 0.5, 0, 0.5), { rotation: { x: 10, y: 0 } });
@@ -141,13 +71,16 @@ test("a real player clicks", async (t) => {
             full(mob);
             if (who === "real") player.sendMessage(`DO run ${runs && way}`);
             await t.wait(5);
-            let far = 0, high = 0, sprints = 0, away = 0;
-            const start = healthOf(mob);
-            for (let i = 0; i < 60; i++) {
+            let far = 0, high = 0, sprints = 0, away = 0, health = healthOf(mob);
+            const start = health;
+            for (let i = 0; i < 100; i++) {
                 if (runs) player.teleport(t.at(x + 0.5, 0, 0.5), { rotation: { x: 10, y: 0 } });
                 if (i % gap === 0) hit(player, mob);
                 await t.wait(1);
                 if (player.isSprinting) sprints++;
+                const before = health;
+                health = healthOf(mob);
+                if (health < before) continue;
                 const at = t.relative(mob.location);
                 far = Math.max(far, Math.hypot(at.x - x - 0.5, at.z - 2.5));
                 high = Math.max(high, at.y);

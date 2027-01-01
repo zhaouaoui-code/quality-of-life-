@@ -47,7 +47,9 @@ With Bedrock's 7 damage for an iron sword, ten clicks do this:
 | One katana, or an iron sword | 70 | 70 and 0 | 70, 0 and 0 |
 | Netherite sword | 90 | 90 and 0 | 90, 0 and 0 |
 
-Click twice in a second, and every click counts. If you click faster on somebody else, you hit like with one katana, and the pattern waits for you. So it does if you click into the air.
+Click twice in a second, and every click counts. Clicks on the same enemy that come faster do nothing. If you click faster on somebody else, you hit like with one katana, and the pattern waits for you. So it does if you click into the air.
+
+On a server a click can be a little slower or faster on its way than the one before. **You lose nothing by that**: up to a tenth of a second too early or too late, it still is what you saw when you clicked. Nobody gets more than two clicks in a second out of it.
 
 The pattern goes on if your next click hits somebody within a second and a half, no matter whom. It starts over with a swing if you wait longer, die, go to another dimension or take one of the katanas out of your hand.
 
@@ -59,10 +61,12 @@ The pattern goes on if your next click hits somebody within a second and a half,
 - players, where PvP is off or if they are in creative mode
 - armor stands, boats and the like
 
+**A click on a friend by mistake is one cut**, no matter how many it would have been. The others go to an enemy who is near enough, or through the air. Only who fights with you gets all of them: an iron golem or the wolf of somebody else after your first hit, for example.
+
 **What the hits do:**
 
 - **Each katana has its own enchantments**, for its own cuts. So one can have Sharpness, and the other one Smite or Fire Aspect. Nothing of that comes with the half heart of a swing.
-- **Two katanas push softly**, so that nobody flies out of reach of your next cut: about half a block, where a sword makes two, and never out of your reach. If you run, it is a little more. A further cut on the same enemy doesn't push at all. Knockback works as strongly as ever, so leave it out if you want to keep them near.
+- **Two katanas push softly**, so that nobody flies out of reach of your next cut: about half a block, where a sword makes two, and never out of your reach, however fast you click. If you run, it is a little more. A further cut on the same enemy doesn't push at all. Knockback works as strongly as ever, so leave it out if you want to keep them near.
 - Only the first hit of a click can be critical.
 - If your wolf, your goat or somebody else has hurt your target in the half second before, your click only adds what it is stronger, like with any sword. If it isn't stronger, it does nothing and doesn't count. The further cuts always do all of their damage, and none of them gets in the way of your next click.
 - A swing or a cut wears its katana out by 1. If one breaks, you go on with the other.
@@ -75,7 +79,9 @@ The pattern goes on if your next click hits somebody within a second and a half,
 
 ## Different from Java
 
-- You aren't faster with two katanas, because swords in Bedrock have no cooldown. Everybody can be hurt by a click twice in a second, with any sword. So a click that comes too early isn't weaker either, but it is only one hit.
+- You aren't faster with two katanas, because swords in Bedrock have no cooldown. Everybody can be hurt by a click twice in a second, with any sword. So a click that comes too early isn't weaker: on the same enemy it does nothing, and on another one it is one full hit.
+- A click that is a tick or two too early waits for that long until it hits. In Java it hits at once.
+- The game doesn't tell add-ons whom a mob is after. So an iron golem that comes for you because you hurt a villager gets only one cut from your first click, unless it has hit you already. From then on it gets all of them.
 - Swords in Bedrock don't sweep, so this swing is the only one that touches those beside your target. Sweeping Edge doesn't exist there.
 - While **yellow hearts** protect somebody, the click after a further cut can come too early. Wait a little longer then, or click again.
 - The **armor of a wolf** only takes the first cut.

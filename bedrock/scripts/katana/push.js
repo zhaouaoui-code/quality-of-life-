@@ -29,7 +29,7 @@ const IN_AIR = 0.67;
 const normal = (more) => more ? REST + more : 1;
 
 /**
- * Takes back how the game has just pushed somebody for a hit, and pushes them a little instead. Knockback does as much as ever, and who runs comes after them.
+ * Takes back how the game has just pushed somebody for a hit, and pushes them a little instead, a little more if the player runs. Knockback does as much as ever.
  * @param {Player} player @param {Entity} target @param {{runs?: boolean, level?: number, from?: Vector3}} [hit] runs: whether the player ran. level: how much knockback the katana has. from: where the target was before.
  */
 export function pushSoftly(player, target, { runs = false, level = 0, from } = {}) {
@@ -41,7 +41,7 @@ export function pushSoftly(player, target, { runs = false, level = 0, from } = {
     const turn = player.getRotation().y * Math.PI / 180, x = target.location.x - player.location.x, z = target.location.z - player.location.z, far = Math.hypot(x, z);
     const way = far > 0.01 ? { x: x / far, z: z / far } : { x: -Math.sin(turn), z: Math.cos(turn) };
     const run = runs ? RUNNING : 0, knockback = level * EACH, room = Math.max(REACH - EDGE - distanceToBox(target, player.getHeadLocation()), 0);
-    const soft = Math.min(SOFT, ONE_BLOCK * room) + (normal(run) - 1) * SOFT, force = (soft + normal(run + knockback) - normal(run)) * (isBack ? IN_AIR : 1);
+    const soft = Math.min(SOFT * normal(run), ONE_BLOCK * room), force = (soft + normal(run + knockback) - normal(run)) * (isBack ? IN_AIR : 1);
     try {
         target.clearVelocity();
         target.applyKnockback({ x: way.x * force, z: way.z * force }, level ? Math.min(FLAT + LIFT * (run + knockback), HIGHEST) : LOW * Math.min(soft / SOFT, 1));

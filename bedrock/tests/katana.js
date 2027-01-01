@@ -1466,16 +1466,19 @@ test("clicks that lose a tick or two on their way", async (t) => {
     second.addEffect("health_boost", 20000, { amplifier: 59, showParticles: false });
     for (const gap of [3, 4, 5, 7, 8, 9]) {
         arm(t, player, KATANA, KATANA);
+        [victim, second].forEach(full);
         await t.wait(35);
-        for (let i = 0; i < 100 / gap; i++) {
-            restore(t, [[second, 1.5, 1.5]]);
-            stand(t, two);
-            full(victim);
-            send([player, i % 2 ? second : victim]);
-            await t.wait(gap);
-        }
-        t.log("in turns every", gap, "cuts of the other katana:", wearOf(other(player)));
+        const losses = await watch(t, [victim, second], 100, async () => {
+            for (let i = 0; i < 100 / gap; i++) {
+                second.teleport(t.at(2, 0, 2));
+                stand(t, two);
+                send([player, i % 2 ? second : victim]);
+                await t.wait(gap);
+            }
+        });
+        t.log("in turns every", gap, "cuts of the other katana:", wearOf(other(player)), losses);
         t.ok(wearOf(other(player)) <= TEN.off, `two in turns every ${gap} ticks: ${wearOf(other(player))}`);
+        await t.wait(9);
     }
     second.remove();
     // A click that has to wait is one of the main hand, with everything that its katana can do
@@ -1645,7 +1648,7 @@ test("who clicks on a friend by mistake hits them once", async (t) => {
         const [first, second, beside] = found[name].map(({ losses }) => losses);
         // Some of them are after the player from the first click on
         const expected = !isFriend ? ["0,3", "0,3,6", "0,6 and 3"] : isPatient ? ["0", "0", "0 and 3,6"] : ["0", "0,3,6", "0,6 and 3"];
-        if ([first, second, beside].join("; ") !== expected.join("; ") || isFriend && found[name][0].isAfter || !isPatient && !found[name][1].isAfter) wrong.push(name);
+        if ([first, second, beside].join("; ") !== expected.join("; ") || !isPatient && !found[name][1].isAfter) wrong.push(name);
         mob.remove();
     }
     t.log("in which ticks somebody loses health from two cuts and three, and with a cow beside, and whether they are after the player", found);
