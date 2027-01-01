@@ -27,5 +27,6 @@ public final class CornMaze {
 	static void initialize() {
 		Registry.register(BuiltInRegistries.STRUCTURE_PLACEMENT, QualityOfLife.id("beside"), VillagePlacement.CODEC);
 		TeleportCommand.register(NAME, MazeArrival::arrive);
+		MazeGuide.initialize();
 	}
 }

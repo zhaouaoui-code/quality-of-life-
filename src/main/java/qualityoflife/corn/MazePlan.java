@@ -33,6 +33,9 @@ public final class MazePlan {
 	public static final int MIN_WAY = 15;
 	/** So many walls are open that would be closed in a strict maze. So there is more than one way, and no wall that one could follow to the end. */
 	private static final int EXTRA_GAPS = 3;
+	/** How many cells one is led at once. Golems and cats don't find ways that are much longer. */
+	private static final int LEAD = 3;
+	private static final int OUTSIDE = 3;
 	private static final int MIN_LANTERNS = 2;
 	private static final int MAX_LANTERNS = 3;
 	/** How much luck counts for where the room is open, in cells of the way to it. */
@@ -208,6 +211,24 @@ public final class MazePlan {
 	/** How many cells one walks through on the shortest way, from the way in to the one before the room. */
 	public int way() {
 		return way;
+	}
+
+	/** Where somebody goes on who stands in a column and wants to leave the maze: a few cells further on the shortest way, and in the end outside. */
+	public Column wayOut(int x, int z) {
+		Map<Cell, Integer> steps = countSteps();
+		Cell cell = new Cell(Math.min(x / PITCH, CELLS - 1), Math.min(z / PITCH, CELLS - 1));
+		// Of the room only the cell behind its door is counted.
+		cell = cell.isInRoom() ? steps.keySet().stream().filter(Cell::isInRoom).findFirst().orElseThrow() : cell;
+
+		for (int i = 0; i < LEAD; i++) {
+			if (cell.equals(start)) {
+				return new Column(entrance(), SIZE + OUTSIDE);
+			}
+
+			cell = openings.get(cell).stream().map(cell::relative).min(Comparator.comparingInt(steps::get)).orElseThrow();
+		}
+
+		return new Column(cell.x * PITCH + 1, cell.z * PITCH + 1);
 	}
 
 	/** Where a jack o'lantern lights up a dead end. */

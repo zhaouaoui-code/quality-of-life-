@@ -176,15 +176,14 @@ public class CornMazePlaythroughTest extends Playthrough {
 		photograph(name + "-from-behind");
 	}
 
-	/** How much the land goes up and down from the maze to the village and around both. */
+	/** How much the land goes up and down from the maze to the village and around both, and how many trees there are. */
 	private static int bumps(ServerLevel level, Found found) {
 		BoundingBox corn = Mazes.corn(found.maze);
 		int bumps = 0;
 
 		for (int x = Math.min(corn.minX(), found.houses.minX()); x <= Math.max(corn.maxX(), found.houses.maxX()); x += 4) {
 			for (int z = Math.min(corn.minZ(), found.houses.minZ()); z <= Math.max(corn.maxZ(), found.houses.maxZ()); z += 4) {
-				level.getChunk(x >> 4, z >> 4);
-				bumps += Math.abs(Structures.ground(level, new BlockPos(x, 0, z)) - found.maze.middle().getY());
+				bumps += Math.abs(Structures.surface(level, x, z).getY() - found.maze.middle().getY());
 			}
 		}
 
@@ -342,7 +341,9 @@ public class CornMazePlaythroughTest extends Playthrough {
 		watch(at(HALF, 32.0, SIZE + 18.0), at(HALF, 0.0, HALF + 2.0));
 		context.waitTicks(40);
 		photograph("maze-placed-by-hand");
+		List<String> problems = onServer(level -> Structures.remains(level, middle.offset(-HALF - 12, -6, -HALF - 12), middle.offset(HALF + 12, 30, HALF + 12), Mazes.corn(this.found.maze)));
 		this.found = before;
+		check(problems.isEmpty(), String.join("; ", problems));
 		check(floor.is(Blocks.COARSE_DIRT) || floor.is(Blocks.DIRT), "In the middle there is " + floor);
 	}
 
@@ -353,8 +354,7 @@ public class CornMazePlaythroughTest extends Playthrough {
 		command("time set noon");
 		setRenderDistance(8);
 		watch(at(HALF, 24.0, SIZE + 26.0), at(HALF, 0.0, HALF));
-		context.waitTicks(200);
-		world.getConnection().waitForChunksRender(3000);
+		context.waitTicks(500);
 		Vec3 village = Vec3.atBottomCenterOf(this.found.houses.getCenter());
 		Vec3 maze = at(HALF, 0.0, HALF);
 		// From the side, so that the village is next to the maze and not behind it.

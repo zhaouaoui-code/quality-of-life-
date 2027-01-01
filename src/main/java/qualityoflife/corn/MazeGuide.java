@@ -1,0 +1,77 @@
+package qualityoflife.corn;
+
+import java.util.stream.Stream;
+
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.WalkTarget;
+import net.minecraft.world.entity.animal.feline.Cat;
+import net.minecraft.world.entity.animal.golem.IronGolem;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.level.entity.EntityTypeTest;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.phys.Vec3;
+
+/** Shows those who live in a village the way out of its maze. They look for ways of a few blocks only, so they would stay in there for good. */
+final class MazeGuide {
+	private static final int TICKS_BETWEEN = 40;
+	private static final float VILLAGER_SPEED = 0.5F;
+	private static final double SPEED = 0.8;
+
+	private MazeGuide() {
+	}
+
+	static void initialize() {
+		ServerTickEvents.END_LEVEL_TICK.register(MazeGuide::tick);
+	}
+
+	private static void tick(ServerLevel level) {
+		if (level.getGameTime() % TICKS_BETWEEN != 0) {
+			return;
+		}
+
+		for (Mob mob : level.getEntities(EntityTypeTest.forClass(Mob.class), MazeGuide::isFree)) {
+			StructureStart start = level.structureManager().getStructureWithPieceAt(mob.blockPosition(), structure -> structure.value() instanceof CornMazeStructure);
+
+			if (start.isValid()) {
+				lead(mob, CornMazePiece.of(start));
+			}
+		}
+	}
+
+	/** Whether nobody has brought or made them and they have nothing else to do. */
+	private static boolean isFree(Mob mob) {
+		boolean isFree = switch (mob) {
+			case Villager villager -> !villager.isSleeping() && !villager.isTrading();
+			case IronGolem golem -> !golem.isPlayerCreated() && golem.getTarget() == null;
+			case Cat cat -> !cat.isTame();
+			default -> false;
+		};
+
+		return isFree && !mob.isPassenger() && !mob.isLeashed() && !mob.isNoAi();
+	}
+
+	private static void lead(Mob mob, CornMazePiece maze) {
+		BlockPos way = maze.wayOut(mob.blockPosition());
+
+		if (way == null) {
+			return;
+		}
+
+		if (!(mob instanceof Villager villager)) {
+			Vec3 feet = Vec3.atBottomCenterOf(way);
+			mob.getNavigation().moveTo(feet.x, feet.y, feet.z, SPEED);
+		} else if (!livesIn(villager, maze)) {
+			villager.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(way, VILLAGER_SPEED, 1));
+		}
+	}
+
+	/** Somebody may have built a house or a shop into the maze. */
+	private static boolean livesIn(Villager villager, CornMazePiece maze) {
+		return Stream.of(MemoryModuleType.HOME, MemoryModuleType.JOB_SITE).flatMap(memory -> villager.getBrain().getMemory(memory).stream())
+				.anyMatch(place -> place.dimension() == villager.level().dimension() && maze.wayOut(place.pos()) != null);
+	}
+}

@@ -25,7 +25,7 @@ import net.minecraft.world.level.block.state.BlockState;
 public final class Felling {
 	private static final int UPDATE = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
 	/** Leaves that are further away from a log don't hold. */
-	private static final int MAX_STEPS = LeavesBlock.DECAY_DISTANCE - 1;
+	public static final int MAX_STEPS = LeavesBlock.DECAY_DISTANCE - 1;
 
 	private Felling() {
 	}
@@ -57,7 +57,18 @@ public final class Felling {
 		removeLoose(level, trees, isInReach);
 	}
 
-	private static boolean isTree(BlockState state) {
+	/**
+	 * Takes away leaves that no log holds, because a chunk beside this one could only fell a part of their tree.
+	 *
+	 * @param trees all logs and leaves there are
+	 * @param mayGo which of them have everything around them that could hold them
+	 */
+	public static void removeHanging(WorldGenLevel level, Set<BlockPos> trees, Predicate<BlockPos> mayGo) {
+		Map<BlockPos, BlockPos> owners = findOwners(level, trees);
+		trees.stream().filter(pos -> !owners.containsKey(pos) && mayGo.test(pos)).forEach(pos -> level.setBlock(pos, Blocks.AIR.defaultBlockState(), UPDATE));
+	}
+
+	public static boolean isTree(BlockState state) {
 		return state.is(BlockTags.LOGS) || state.is(BlockTags.LEAVES) && !state.getValueOrElse(LeavesBlock.PERSISTENT, false);
 	}
 

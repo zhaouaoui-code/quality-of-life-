@@ -2,8 +2,10 @@ package qualityoflife.corn;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -29,6 +31,7 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
+import org.jspecify.annotations.Nullable;
 
 import qualityoflife.building.BuildingPiece;
 import qualityoflife.building.Felling;
@@ -145,6 +148,23 @@ public class CornMazePiece extends StructurePiece {
 		return isInside(x, z) ? column.above(heights[x + z * MazePlan.SIZE]) : column;
 	}
 
+	/** Where somebody in the maze goes on who wants to leave it, or null outside of it. */
+	@Nullable BlockPos wayOut(BlockPos from) {
+		Rotation back = switch (rotation) {
+			case CLOCKWISE_90 -> Rotation.COUNTERCLOCKWISE_90;
+			case COUNTERCLOCKWISE_90 -> Rotation.CLOCKWISE_90;
+			default -> rotation;
+		};
+		BlockPos column = from.subtract(middle).rotate(back).offset(HALF, 0, HALF);
+
+		if (!isInside(column.getX(), column.getZ())) {
+			return null;
+		}
+
+		MazePlan.Column next = plan.wayOut(column.getX(), column.getZ());
+		return at(next.x(), next.z()).above();
+	}
+
 	private static boolean isInside(int x, int z) {
 		return x >= 0 && z >= 0 && x < MazePlan.SIZE && z < MazePlan.SIZE;
 	}
@@ -189,6 +209,7 @@ public class CornMazePiece extends StructurePiece {
 	@Override
 	public void postProcess(WorldGenLevel level, StructureManager structures, ChunkGenerator generator, RandomSource random, BoundingBox box, ChunkPos chunk, BlockPos pos) {
 		fell(level, chunk);
+		removeHanging(level, chunk);
 
 		for (int x = -STRIP; x < MazePlan.SIZE + STRIP; x++) {
 			for (int z = -STRIP; z < MazePlan.SIZE + STRIP; z++) {
@@ -329,6 +350,34 @@ public class CornMazePiece extends StructurePiece {
 		}
 
 		Felling.fell(level, inTheWay, pos -> isInReach(level, chunk, pos), pos -> houses.stream().anyMatch(house -> house.isInside(pos)));
+	}
+
+	/** What the chunks beside this one have left of trees. */
+	private void removeHanging(WorldGenLevel level, ChunkPos chunk) {
+		Set<BlockPos> trees = new HashSet<>();
+		int around = STRIP + 2 * Felling.MAX_STEPS;
+
+		for (int x = -around; x < MazePlan.SIZE + around; x++) {
+			for (int z = -around; z < MazePlan.SIZE + around; z++) {
+				BlockPos column = at(x, z);
+
+				if (!isInReach(level, chunk, column)) {
+					continue;
+				}
+
+				for (int y = level.getHeight(Heightmap.Types.WORLD_SURFACE, column.getX(), column.getZ()) - 1; y > middle.getY() - STRIP; y--) {
+					BlockPos pos = column.atY(y);
+
+					if (Felling.isTree(level.getBlockState(pos))) {
+						trees.add(pos);
+					}
+				}
+			}
+		}
+
+		int side = HALF + STRIP + Felling.MAX_STEPS;
+		Felling.removeHanging(level, trees, pos -> Math.max(Math.abs(pos.getX() - middle.getX()), Math.abs(pos.getZ() - middle.getZ())) <= side
+				&& isInReach(level, chunk, pos.offset(-Felling.MAX_STEPS, 0, -Felling.MAX_STEPS)) && isInReach(level, chunk, pos.offset(Felling.MAX_STEPS, 0, Felling.MAX_STEPS)));
 	}
 
 	/** While the game builds a chunk, it only lets it change the chunks around it. */

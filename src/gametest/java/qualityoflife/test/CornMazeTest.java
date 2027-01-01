@@ -14,6 +14,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import com.mojang.brigadier.CommandDispatcher;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -25,6 +26,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.tags.StructureTags;
 import net.minecraft.world.Container;
@@ -32,6 +34,8 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.animal.feline.Cat;
+import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.item.Item;
@@ -41,6 +45,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CarvedPumpkinBlock;
+import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.border.WorldBorder;
@@ -171,12 +176,19 @@ public class CornMazeTest {
 
 	private static CornMazePiece build(ServerLevel level, BlockPos middle, Direction entrance, long seed, byte[] heights, List<BoundingBox> houses) {
 		CornMazePiece maze = new CornMazePiece(middle, entrance, seed, heights, houses);
-		Structures.place(level, new StructureStart(Mazes.structure(level).value(), ChunkPos.containing(middle), 0, new PiecesContainer(List.of(maze))), (int) seed);
+		Structure structure = Mazes.structure(level).value();
+		StructureStart start = new StructureStart(structure, ChunkPos.containing(middle), 0, new PiecesContainer(List.of(maze)));
+		Structures.place(level, start, (int) seed);
+		// The chunks know about it, as in new land.
+		level.structureManager().setStartForStructure(structure, start, level.getChunk(middle));
+		BoundingBox box = maze.getBoundingBox();
+		ChunkPos.rangeClosed(new ChunkPos(box.minX() >> 4, box.minZ() >> 4), new ChunkPos(box.maxX() >> 4, box.maxZ() >> 4))
+				.forEach(chunk -> level.structureManager().addReferenceForStructure(structure, start.getChunkPos().pack(), level.getChunk(chunk.x(), chunk.z())));
 		return maze;
 	}
 
 	private static void growOak(ServerLevel level, BlockPos foot) {
-		BlockPos.betweenClosed(foot.offset(-2, 3, -2), foot.offset(2, 5, 2)).forEach(pos -> level.setBlock(pos, Blocks.OAK_LEAVES.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE));
+		BlockPos.betweenClosed(foot.offset(-2, 3, -2), foot.offset(2, 5, 2)).forEach(pos -> level.setBlock(pos, Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.DISTANCE, 1), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE));
 		BlockPos.betweenClosed(foot, foot.above(4)).forEach(pos -> level.setBlock(pos, Blocks.OAK_LOG.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE));
 	}
 
@@ -234,6 +246,45 @@ public class CornMazeTest {
 			assertBarrel(helper, level, maze);
 		}
 
+		helper.succeed();
+	}
+
+	/** In an orchard, and with its chunks in any order: each tree is there or gone, and nothing of it hangs in the air. */
+	@GameTest(maxTicks = 100)
+	public void treesGoAsAWhole(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		int gone = 0;
+		int trees = 0;
+
+		for (int seed = 0; seed < 6; seed++) {
+			BlockPos ground = Structures.surface(level, 52000 + 100 * seed + 5 * seed, 53005 + 3 * seed);
+			List<BlockPos> feet = new ArrayList<>();
+
+			for (int x = -35; x <= 35; x += 7) {
+				for (int z = -35; z <= 35; z += 7) {
+					feet.add(ground.offset(x, 1, z));
+				}
+			}
+
+			feet.forEach(foot -> growOak(level, foot));
+			CornMazePiece maze = build(level, ground, Direction.SOUTH, seed, new byte[SIZE * SIZE], List.of());
+			List<String> problems = new ArrayList<>(Mazes.inspect(level, maze));
+			problems.addAll(Structures.remains(level, ground.offset(-40, -2, -40), ground.offset(40, 12, 40), Mazes.corn(maze)));
+
+			for (BlockPos foot : feet) {
+				long left = BlockPos.betweenClosedStream(foot.offset(-2, 0, -2), foot.offset(2, 5, 2)).filter(pos -> level.getBlockState(pos).is(BlockTags.LOGS) || level.getBlockState(pos).is(BlockTags.LEAVES)).count();
+				trees++;
+				gone += left == 0 ? 1 : 0;
+
+				if (left != 0 && left != 78) {
+					problems.add(left + " blocks are left of the tree at " + foot.subtract(ground).toShortString());
+				}
+			}
+
+			helper.assertTrue(problems.isEmpty(), "With the order " + seed + " there are " + problems.size() + " problems: " + problems.stream().limit(8).toList());
+		}
+
+		System.out.println("CORN " + gone + " of " + trees + " trees made room for a maze");
 		helper.succeed();
 	}
 
@@ -325,11 +376,11 @@ public class CornMazeTest {
 		helper.startSequence().thenExecuteAfter(300, () -> {
 			List<String> jobs = villagers.stream().map(villager -> villager.getVillagerData().profession().getRegisteredName()).toList();
 			helper.assertTrue(villagers.stream().allMatch(villager -> villager.getVillagerData().profession().is(VillagerProfession.NONE)) && outside.getVillagerData().profession().is(VillagerProfession.NONE), "They work as " + jobs);
+			villagers.forEach(Villager::discard);
 			// The same with a barrel where they can go.
 			level.setBlockAndUpdate(onTheGround, Blocks.BARREL.defaultBlockState());
 		}).thenExecuteAfter(300, () -> {
 			helper.assertTrue(outside.getVillagerData().profession().is(VillagerProfession.FISHERMAN), "Outside they work as " + outside.getVillagerData().profession().getRegisteredName() + ", so this test is worth nothing");
-			villagers.forEach(Villager::discard);
 			outside.discard();
 			level.setBlockAndUpdate(onTheGround, Blocks.AIR.defaultBlockState());
 			ChunkPos.rangeClosed(ChunkPos.containing(ground), 3).forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), false));
@@ -398,6 +449,32 @@ public class CornMazeTest {
 			chunks.forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), false));
 			CoffeeTest.setClock(helper, before);
 			helper.assertTrue(lost.isEmpty(), "At night there are " + lost + " in the maze");
+			helper.assertTrue(!leaves.containsValue(-1), "Not all of them left the maze: " + leaves.values());
+		}).thenSucceed();
+	}
+
+	/** Who was brought there or works there stays in the maze. */
+	@GameTest(maxTicks = 1300)
+	public void whoBelongsThereStays(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		BlockPos ground = Structures.surface(level, 53000, 52005);
+		CornMazePiece maze = build(level, ground, Direction.NORTH, 11L, new byte[SIZE * SIZE], List.of());
+		BoundingBox corn = Mazes.corn(maze);
+		ChunkPos.rangeClosed(ChunkPos.containing(ground), 3).forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), true));
+		BlockPos lectern = maze.at(Mazes.HALF + 1, Mazes.HALF + 2).above();
+		level.setBlockAndUpdate(lectern, Blocks.LECTERN.defaultBlockState());
+		Villager librarian = put(level, EntityTypes.VILLAGER, maze.at(Mazes.HALF + 1, Mazes.HALF + 1).above());
+		IronGolem golem = put(level, EntityTypes.IRON_GOLEM, maze.at(Mazes.HALF - 1, Mazes.HALF + 1).above());
+		golem.setPlayerCreated(true);
+		Cat cat = put(level, EntityTypes.CAT, maze.at(Mazes.HALF - 1, Mazes.HALF - 1).above());
+		cat.setTame(true, true);
+		helper.startSequence().thenExecuteAfter(1200, () -> {
+			List<String> gone = Stream.of(librarian, golem, cat).filter(mob -> !corn.isInside(mob.blockPosition())).map(mob -> mob.getType().toShortString()).toList();
+			boolean isLibrarian = librarian.getVillagerData().profession().is(VillagerProfession.LIBRARIAN);
+			Stream.of(librarian, golem, cat).forEach(Mob::discard);
+			ChunkPos.rangeClosed(ChunkPos.containing(ground), 3).forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), false));
+			helper.assertTrue(isLibrarian, "The villager found no work in the maze");
+			helper.assertTrue(gone.isEmpty(), gone + " left the maze");
 		}).thenSucceed();
 	}
 
