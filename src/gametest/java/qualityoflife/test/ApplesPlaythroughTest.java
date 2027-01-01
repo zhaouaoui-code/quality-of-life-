@@ -303,6 +303,19 @@ public class ApplesPlaythroughTest extends Playthrough {
 
 	// How they look
 
+	private static List<ItemEntity> drops(Level level) {
+		return level.getEntitiesOfClass(ItemEntity.class, new AABB(0.0, FLOOR, 0.0, 1.0, FLOOR + 1.0, 1.0).inflate(5.0));
+	}
+
+	private static void drop(ServerLevel level) {
+		drops(level).forEach(Entity::discard);
+		IntStream.range(0, APPLES.size()).forEach(i -> {
+			ItemEntity drop = new ItemEntity(level, 1.75 - i * 0.75, FLOOR + 0.1, 2.3, new ItemStack(APPLES.get(i)), 0.0, 0.0, 0.0);
+			drop.setNeverPickUp();
+			level.addFreshEntity(drop);
+		});
+	}
+
 	private void photographItems() {
 		clear();
 		stand(at(0.5, 0.0, 0.0), at(0.5, 0.8, 5.0));
@@ -334,13 +347,20 @@ public class ApplesPlaythroughTest extends Playthrough {
 		server(level -> player().closeContainer());
 		context.waitTicks(3);
 
-		// And on the ground.
-		server(level -> IntStream.range(0, APPLES.size()).forEach(i -> {
-			ItemEntity drop = new ItemEntity(level, 1.75 - i * 0.75, FLOOR + 0.1, 2.3, new ItemStack(APPLES.get(i)), 0.0, 0.0, 0.0);
-			drop.setNeverPickUp();
-			level.addFreshEntity(drop);
-		}));
+		// And on the ground. They turn all the time, each from another side, so they are dropped again until all of them show their front at once.
 		watch(at(0.6, 1.1, 0.2), at(0.6, 0.35, 2.3));
+		boolean areSeen = false;
+
+		for (int i = 0; i < 20 && !areSeen; i++) {
+			server(ApplesPlaythroughTest::drop);
+			context.waitTicks(5);
+
+			for (int tick = 0; tick < 63 && !areSeen; tick++) {
+				context.waitTick();
+				areSeen = context.computeOnClient(client -> drops(client.level).stream().filter(drop -> Math.abs(Math.cos(ItemEntity.getSpin(drop.getAge(), drop.bobOffs))) > 0.8).count() == APPLES.size());
+			}
+		}
+
 		photograph("apples-on-the-ground");
 	}
 
