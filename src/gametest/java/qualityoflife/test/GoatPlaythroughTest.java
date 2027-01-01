@@ -342,6 +342,8 @@ public class GoatPlaythroughTest extends Playthrough {
 		context.getInput().pressKey(InputConstants.KEY_F1);
 		this.frames = 0;
 		double[] camera = {-LENGTH + 5.5};
+		// Once it is there, it may walk about again.
+		double[] nearest = {Double.MAX_VALUE};
 
 		for (int i = 0; i < 160; i++) {
 			double way = Math.min(i * 0.2, length);
@@ -353,16 +355,16 @@ public class GoatPlaythroughTest extends Playthrough {
 				camera[0] += Math.clamp(middle - camera[0], -0.25, 0.25);
 				Vec3 eyes = at(camera[0], 1.8 - 1.62, -7.0);
 				player().teleportTo(eyes.x, eyes.y, eyes.z);
+				nearest[0] = Math.min(nearest[0], goat.distanceTo(herder));
 			});
 			roll("goat-follows", 1);
 		}
 
 		context.getInput().pressKey(InputConstants.KEY_F1);
 		zoom(70);
-		double distance = onServer(level -> (double) goat.distanceTo(herder));
-		System.out.println("PLAYTHROUGH measured: the goat is " + distance + " blocks behind");
+		System.out.println("PLAYTHROUGH measured: the goat came as near as " + nearest[0] + " blocks");
 		server(level -> level.getServer().getPlayerList().remove(herder));
-		check(distance < 5.0, "It doesn't follow");
+		check(nearest[0] < 3.5, "It doesn't follow");
 	}
 
 	/** Husks don't burn in daylight. The first one is nearly dead, the others are not. */
