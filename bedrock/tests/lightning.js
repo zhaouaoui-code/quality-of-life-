@@ -397,6 +397,13 @@ test("batteries power floors", async (t) => {
     player.isSneaking = true;
     await t.wait(2);
     await use(t, player, -3, 0, 2);
+    t.log("sneaks", player.isSneaking, t.held(player)?.amount, t.block(-3, 0, 2).permutation.getAllStates());
+    t.set(-3, 0, 6, "minecraft:crafting_table");
+    t.set(-3, 0, 8, COIL);
+    for (const z of [6, 8]) t.log("sneaks at", z, await use(t, player, -3, 0, z), t.block(-3, 1, z).typeId);
+    player.teleport(t.at(-4.5, 0, 2.5));
+    await t.wait(5);
+    for (const face of [Direction.Up, Direction.West]) t.log("sneaks", face, await use(t, player, -3, 0, 2, face), t.block(-3, 1, 2).typeId, t.block(-4, 0, 2).typeId);
     player.isSneaking = false;
     t.equal(t.block(-3, 1, 2).typeId, "minecraft:stone", "whoever sneaks places a block on it");
     t.equal(state(t.block(-3, 0, 2), "on"), true, "which doesn't switch it");
