@@ -604,7 +604,8 @@ test("who doesn't bleed, and how it ends", async (t) => {
         const boss = still(t, type, 0, 4);
         healthOf(boss).resetToMaxValue();
         boss.teleport(t.at(0.5, 0, 4.5));
-        await dash(t, player, { ticks: 50, wait: 6 });
+        // An elder guardian hops around on land
+        await dash(t, player, { ticks: 50, each: () => boss.teleport(t.at(0.5, 0, 4.5)) });
         t.log(type, "lost", lossOf(boss));
         t.near(lossOf(boss), 6, 0.01, `what ${type} loses`);
         boss.remove();
