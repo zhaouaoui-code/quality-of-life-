@@ -51,7 +51,7 @@ test("X snow", async (t) => {
         if (!place) { t.log("no", biome); continue; }
         const middle = { x: Math.floor(place.x / 16) * 16, z: Math.floor(place.z / 16) * 16 };
         await visit(middle, async (overworld) => {
-            t.cleanup.push(() => overworld.runCommand("weather clear"));
+            t.cleanup.push(() => { overworld.runCommand("weather clear"); overworld.runCommand("gamerule randomtickspeed 1"); });
             const top = overworld.getTopmostBlock(middle), y = Math.max(top.y + 6, 90);
             for (let cx = -3; cx <= 3; cx++) for (let cz = -3; cz <= 3; cz++) overworld.fillBlocks(new BlockVolume({ x: middle.x + cx * 16, y: y - 1, z: middle.z + cz * 16 }, { x: middle.x + cx * 16 + 15, y: y - 1, z: middle.z + cz * 16 + 15 }), cx < 0 ? "minecraft:stone" : "minecraft:water");
             const count = (type) => { let n = 0; for (let cx = -3; cx <= 3; cx++) for (let cz = -3; cz <= 3; cz++) for (const _ of overworld.getBlocks(new BlockVolume({ x: middle.x + cx * 16, y: y - 1, z: middle.z + cz * 16 }, { x: middle.x + cx * 16 + 15, y, z: middle.z + cz * 16 + 15 }), { includeTypes: [type] }, true).getBlockLocationIterator()) n++; return n; };
@@ -59,8 +59,9 @@ test("X snow", async (t) => {
             t.cleanup.push(() => player.isValid && player.disconnect());
             overworld.runCommand("weather rain 1000000");
             const seen = [];
-            for (let i = 0; i < 4; i++) { await t.wait(150); seen.push(`snow ${count("minecraft:snow_layer")} ice ${count("minecraft:ice")}`); }
+            for (let i = 0; i < 5; i++) { if (i === 2) overworld.runCommand("gamerule randomtickspeed 3000"); await t.wait(150); seen.push(`snow ${count("minecraft:snow_layer")} ice ${count("minecraft:ice")}`); }
             t.log(biome, middle, "top", top?.typeId, top.y, "y", y, overworld.getBiome({ ...middle, y }).id, seen, "weather", String(overworld.getWeather?.()));
+            overworld.runCommand("gamerule randomtickspeed 1");
             player.disconnect();
         });
     }
