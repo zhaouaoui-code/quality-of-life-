@@ -198,13 +198,5 @@ def coffee(pack):
             full("coffee"): {"seconds": minutes * 60},
         }, category="equipment", group="minecraft:itemGroup.name.miscFood",
             name=explained(pack.java_name("item", f"{roast}_roast_coffee"), f"Coffee Rush ({minutes}:00)", pack.java_names["tooltip.quality_of_life.coffee"], color="9"))
-    water = {"item": "minecraft:potion", "data": 0}
-    roasts = list(ROASTS)
-    for i, strong in enumerate(roasts):
-        for weak in roasts[i:]:
-            same = strong == weak
-            # Only those of one roast are in the recipe book, the others would look like the same thing three times
-            pack.shapeless(f"{weak}_roast_coffee" if same else f"{weak}_roast_coffee_with_{strong}", [water, full(f"{strong}_roast_beans"), full(f"{weak}_roast_beans")], f"{weak}_roast_coffee",
-                           unlock=[{"item": full(f"{weak}_roast_beans")}] if same else {"context": "None"})
     pack.name("quality_of_life.coffee_rush", "Coffee Rush %s")
     pack.name("quality_of_life.coffee_rush.over", "Coffee Rush is over")

@@ -11,7 +11,7 @@ Craft it from a **glass bottle**, a **Pan** and another **glass bottle**, one be
 - Use it with an empty hand, and it tells you what is missing. Berries have to dry in a Pan first.
 - Sneak with an empty hand to take the beans out again, as long as it doesn't brew yet.
 - It breaks quickly and drops itself. **You never lose beans:** until you take the coffee out, they drop too, even if the coffee is brewing or ready.
-- It goes on brewing while you are away. When nobody is near, it waits and finishes when somebody comes back.
+- You don't have to stay with it. If everybody goes far away or closes the world, it waits and goes on brewing when somebody comes back.
 - Players in adventure mode can use it, but visitors can't. Pistons can't push it.
 
 ## Different from Java

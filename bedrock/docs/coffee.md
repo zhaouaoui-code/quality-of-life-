@@ -20,7 +20,7 @@ Surround a **string** with 8 sticks to make a Pan. You can put it down anywhere.
 
 ## Coffee
 
-Craft a **water bottle** with 2 roasted beans, in any order. With two different roasts you get the weaker coffee. It stacks to 16, and you get the bottle back.
+Brew it in a **[French Press](coffeepress.md)** out of 2 roasted beans and a water bottle. It stacks to 16, and you get the bottle back when you drink it.
 
 | Coffee | How long |
 | --- | --- |

@@ -70,16 +70,12 @@ function shown(t, x, y, z) {
 const lying = (t, distance = 30) => [DARK, MID, LIGHT, BERRIES].map((type) => t.dropped(type, distance)).join("/");
 const has = (t, player) => [DARK, MID, LIGHT, BERRIES].map((type) => t.carried(player, type)).join("/");
 
-/** Puts things into a crafter and lets it work. Each thing is an id, or an id with a data value. */
+/** Puts things into a crafter and lets it work. */
 async function craft(t, x, things, z = 0) {
     t.set(x, 0, z, "minecraft:crafter", { orientation: "north_up" });
     await t.wait(2);
     const at = t.at(x, 0, z);
-    things.forEach((thing, i) => {
-        if (!thing) return;
-        const [type, data] = Array.isArray(thing) ? thing : [thing, 0];
-        try { t.dimension.runCommand(`replaceitem block ${at.x} ${at.y} ${at.z} slot.container ${i} ${type} 1 ${data}`); } catch (error) { t.log("replaceitem", String(error)); }
-    });
+    things.forEach((thing, i) => t.dimension.runCommand(`replaceitem block ${at.x} ${at.y} ${at.z} slot.container ${i} ${thing} 1`));
     await t.wait(2);
     t.set(x, 1, z, "minecraft:redstone_block");
     let found = [];
@@ -87,10 +83,7 @@ async function craft(t, x, things, z = 0) {
         await t.wait(1);
         found = t.dimension.getEntities({ type: "minecraft:item", location: t.at(x + 0.5, 0, z - 1), maxDistance: 1.9 });
     }
-    t.set(x, 1, z, "minecraft:air");
-    const items = found.map((e) => e.getComponent("minecraft:item").itemStack);
-    for (const e of found) e.remove();
-    return items;
+    return found.map((e) => e.getComponent("minecraft:item").itemStack).map((stack) => `${stack.typeId} ${stack.amount}`).join();
 }
 
 // ---- the bush
@@ -193,30 +186,20 @@ test("fire burns a bush", async (t) => {
 
 // ---- recipes
 
-test("everything can be crafted", async (t) => {
-    const S = "minecraft:stick", water = ["minecraft:potion", 0];
-    const roasts = { light: LIGHT, mid: MID, dark: DARK };
-    const all = [
-        [[S, S, S, S, "minecraft:string", S, S, S, S], "pan"],
-        ...["light", "mid", "dark"].flatMap((one, i, names) => names.slice(i).map((other) => [[roasts[other], water, roasts[one]], `${one}_roast_coffee`])),
-        [[water, BERRIES, BERRIES], undefined], [[water, LIGHT, BERRIES], undefined], [[water, DARK], undefined],
-        ...[1, 2, 3, 4, 5, 8, 14, 21, 25, 28, 32, 35, 42].map((data) => [[["minecraft:potion", data], LIGHT, LIGHT], undefined]),
-        [[["minecraft:splash_potion", 0], LIGHT, LIGHT], undefined], [[["minecraft:lingering_potion", 0], LIGHT, LIGHT], undefined], [["minecraft:glass_bottle", LIGHT, LIGHT], undefined],
-    ];
-    const results = await Promise.all(all.map(([things], i) => craft(t, (i % 9) * 4 - 16, things, Math.floor(i / 9) * 6 - 12)));
-    const wrong = all.map(([things, result], i) => [String(things), results[i].map((one) => `${one.typeId} x${one.amount}`).join(), result ? `${Q}${result} x1` : ""]).filter(([, got, wanted]) => got !== wanted);
-    for (const one of wrong) t.log("wrong", ...one);
-    t.equal(wrong.length, 0, "wrong recipes");
-}, { ticks: 400 });
+test("crafting a pan", async (t) => {
+    const S = "minecraft:stick";
+    t.equal(await craft(t, 0, [S, S, S, S, "minecraft:string", S, S, S, S]), `${PAN} 1`, "sticks around a string");
+    // coffee comes out of a French press
+    t.equal(await craft(t, 4, ["minecraft:potion", LIGHT, LIGHT]), "", "water and beans");
+});
 
-test("recipes in the recipe book", async (t) => {
-    for (const [item, known] of [["minecraft:stick", ""], ["minecraft:string", "pan"], [BERRIES, "pan"], [LIGHT, "light_roast_coffee"], [MID, "mid_roast_coffee"], [DARK, "dark_roast_coffee"]]) {
+test("the pan in the recipe book", async (t) => {
+    for (const item of ["minecraft:stick", "minecraft:string", BERRIES]) {
         const p = t.player(0, 0, 0);
         await t.wait(4);
         p.setItem(new ItemStack(item), 0);
         await t.wait(10);
-        const recipes = ["pan", "light_roast_coffee", "mid_roast_coffee", "dark_roast_coffee", "light_roast_coffee_with_mid", "light_roast_coffee_with_dark", "mid_roast_coffee_with_dark"];
-        t.equal(recipes.filter((name) => t.dimension.runCommand(`recipe take "${p.name}" ${Q}${name}`).successCount > 0).join(), known, `what ${item} unlocks`);
+        t.equal(t.dimension.runCommand(`recipe take "${p.name}" ${PAN}`).successCount, Number(item !== "minecraft:stick"), `whether ${item} unlocks it`);
         p.disconnect();
         await t.wait(4);
     }
