@@ -1,10 +1,12 @@
 """How a katana looks in both hands, and what one sees of a swing and of a cut."""
 import math
 
+import numpy as np
 from PIL import Image
 
 from . import katana_moves
-from .dynamite_held import HOOK, moves
+from .dynamite_held import HOOK, LEFT_ITEM_BONE, bone, moves
+from .hammer_poses import LOOK
 from .lib import JAVA, full
 from .lightning_looks import particle
 
@@ -14,6 +16,9 @@ DISPLAY = {
     "third_person": {"rotation": (0, -90, 55), "translation": (0, 4, .5), "scale": [.85] * 3},
 }
 LEFT_DISPLAY = {way: {**display, "rotation": [-a for a in display["rotation"]]} for way, display in DISPLAY.items()}
+# Where the game holds something in the other hand in front of the own eyes, and the bone there
+LEFT_IN_VIEW = (LOOK, LOOK @ (16 * np.array([-0.56, -0.52, -0.72])) + HOOK)
+LEFT_ITEM_IN_VIEW = bone(LEFT_ITEM_BONE, (0, 0, -1))
 # The crescent of a swing: how many pixels a block has, how far the picture goes to each side and behind the fighter, where the edge of the crescent is and how thick it is, all in blocks.
 # How far it opens to each side, how much of it can be seen behind the blade, in degrees, and for each tick where the blade is and where the crescent has already gone again. Ahead is 0, and the right is 90
 PIXELS, REACHES, BEHIND, CRESCENT, THICK = 16, 2.125, 0.5, 2.05, 0.75
