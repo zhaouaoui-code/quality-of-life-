@@ -3,6 +3,7 @@ import { EntityDamageCause, system, world } from "@minecraft/server";
 import { SLOTS } from "../armor/alloys.js";
 import { harm } from "../lib/harm.js";
 import { wearOut, worn } from "../lib/items.js";
+import { TESTING } from "../lib/testing.js";
 import { every } from "../lib/ticks.js";
 import { isAlive, isOf, isPlayer } from "../lib/who.js";
 
@@ -88,6 +89,7 @@ function ask(player, target, strength, below = 0) {
     const asked = question = { id: target.id, below, did: undefined };
     const isStopped = !harm(target, strength, { cause: EntityDamageCause.entityAttack, damagingEntity: player });
     question = NOTHING;
+    if (TESTING) system.sendScriptEvent("quality_of_life_test:ask", JSON.stringify({ player: player.name, target: target.id, strength }));
     return { isStopped, did: asked.did };
 }
 // After everybody else who can say no. It is asked all the same then
