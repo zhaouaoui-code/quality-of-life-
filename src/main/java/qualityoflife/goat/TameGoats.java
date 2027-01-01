@@ -62,7 +62,7 @@ public final class TameGoats {
 	 * goat that has an enemy keeps out of them, and it never sits down next to a monster.
 	 */
 	public static boolean keepsOutOf(Goat goat, Entity vehicle) {
-		return !goat.entityTags().contains("probe_old") && goat.hasAttached(TAME) && (goat.getBrain().hasMemoryValue(MemoryModuleType.ATTACK_TARGET)
+		return goat.hasAttached(TAME) && (goat.getBrain().hasMemoryValue(MemoryModuleType.ATTACK_TARGET)
 				|| vehicle.hasPassenger(rider -> rider instanceof LivingEntity living && Foes.isWorthSeeking(owner(goat), living, null)));
 	}
 

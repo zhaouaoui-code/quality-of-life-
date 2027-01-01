@@ -151,11 +151,6 @@ public class GoatTest {
 	/** A wild goat that doesn't ram anyone for a while. */
 	private static Goat wildGoat(GameTestHelper helper, double x, double z) {
 		Goat goat = put(helper, EntityTypes.GOAT, x, 1.0, z);
-
-		if (probeOld) {
-			goat.addTag("probe_old");
-		}
-
 		goat.getBrain().setMemory(MemoryModuleType.RAM_COOLDOWN_TICKS, 6000);
 		goat.getBrain().setMemory(MemoryModuleType.LONG_JUMP_COOLDOWN_TICKS, 6000);
 		return goat;
@@ -994,6 +989,8 @@ public class GoatTest {
 		Goat goat = tameGoat(helper, owner, 1.5, 4.5);
 		Entity boat = put(helper, EntityTypes.OAK_BOAT, 4.0, 1.0, 4.5);
 		Mob husk = dummy(helper, EntityTypes.HUSK, 6.5, 1.0, 4.5);
+		// Otherwise it may take a second to notice the husk, and get in before.
+		hitsOwner(owner, goat, husk);
 		helper.onEachTick(() -> {
 			if (!husk.isRemoved()) {
 				helper.assertFalse(goat.isPassenger(), "It got in, and the husk lost " + lost(husk));
@@ -1334,18 +1331,6 @@ public class GoatTest {
 
 	// PROBE: copies for one build
 
-	private static boolean probeOld;
-
-	private static void asBefore(GameTestHelper helper, Consumer<GameTestHelper> test) {
-		probeOld = true;
-
-		try {
-			test.accept(helper);
-		} finally {
-			probeOld = false;
-		}
-	}
-
 	@GameTest(maxTicks = 200)
 	public void copy0RamsMonstersInBoatsThatHitTheOwner(GameTestHelper helper) {
 		ramsMonstersInBoatsThatHitTheOwner(helper);
@@ -1586,66 +1571,6 @@ public class GoatTest {
 		ramsMonstersInBoatsThatHitTheOwner(helper);
 	}
 
-	@GameTest(maxTicks = 200, required = false)
-	public void before0RamsMonstersInBoatsThatHitTheOwner(GameTestHelper helper) {
-		asBefore(helper, this::ramsMonstersInBoatsThatHitTheOwner);
-	}
-
-	@GameTest(maxTicks = 200, required = false)
-	public void before1RamsMonstersInBoatsThatHitTheOwner(GameTestHelper helper) {
-		asBefore(helper, this::ramsMonstersInBoatsThatHitTheOwner);
-	}
-
-	@GameTest(maxTicks = 200, required = false)
-	public void before2RamsMonstersInBoatsThatHitTheOwner(GameTestHelper helper) {
-		asBefore(helper, this::ramsMonstersInBoatsThatHitTheOwner);
-	}
-
-	@GameTest(maxTicks = 200, required = false)
-	public void before3RamsMonstersInBoatsThatHitTheOwner(GameTestHelper helper) {
-		asBefore(helper, this::ramsMonstersInBoatsThatHitTheOwner);
-	}
-
-	@GameTest(maxTicks = 200, required = false)
-	public void before4RamsMonstersInBoatsThatHitTheOwner(GameTestHelper helper) {
-		asBefore(helper, this::ramsMonstersInBoatsThatHitTheOwner);
-	}
-
-	@GameTest(maxTicks = 200, required = false)
-	public void before5RamsMonstersInBoatsThatHitTheOwner(GameTestHelper helper) {
-		asBefore(helper, this::ramsMonstersInBoatsThatHitTheOwner);
-	}
-
-	@GameTest(maxTicks = 200, required = false)
-	public void before6RamsMonstersInBoatsThatHitTheOwner(GameTestHelper helper) {
-		asBefore(helper, this::ramsMonstersInBoatsThatHitTheOwner);
-	}
-
-	@GameTest(maxTicks = 200, required = false)
-	public void before7RamsMonstersInBoatsThatHitTheOwner(GameTestHelper helper) {
-		asBefore(helper, this::ramsMonstersInBoatsThatHitTheOwner);
-	}
-
-	@GameTest(maxTicks = 200, required = false)
-	public void before8RamsMonstersInBoatsThatHitTheOwner(GameTestHelper helper) {
-		asBefore(helper, this::ramsMonstersInBoatsThatHitTheOwner);
-	}
-
-	@GameTest(maxTicks = 200, required = false)
-	public void before9RamsMonstersInBoatsThatHitTheOwner(GameTestHelper helper) {
-		asBefore(helper, this::ramsMonstersInBoatsThatHitTheOwner);
-	}
-
-	@GameTest(maxTicks = 200, required = false)
-	public void before10RamsMonstersInBoatsThatHitTheOwner(GameTestHelper helper) {
-		asBefore(helper, this::ramsMonstersInBoatsThatHitTheOwner);
-	}
-
-	@GameTest(maxTicks = 200, required = false)
-	public void before11RamsMonstersInBoatsThatHitTheOwner(GameTestHelper helper) {
-		asBefore(helper, this::ramsMonstersInBoatsThatHitTheOwner);
-	}
-
 	@GameTest(maxTicks = 1000)
 	public void copy0KeepsOutOfTheBoatOfItsEnemy(GameTestHelper helper) {
 		keepsOutOfTheBoatOfItsEnemy(helper);
@@ -1696,34 +1621,14 @@ public class GoatTest {
 		keepsOutOfTheBoatOfItsEnemy(helper);
 	}
 
-	@GameTest(maxTicks = 1000, required = false)
-	public void before0KeepsOutOfTheBoatOfItsEnemy(GameTestHelper helper) {
-		asBefore(helper, this::keepsOutOfTheBoatOfItsEnemy);
+	@GameTest(maxTicks = 1000)
+	public void copy10KeepsOutOfTheBoatOfItsEnemy(GameTestHelper helper) {
+		keepsOutOfTheBoatOfItsEnemy(helper);
 	}
 
-	@GameTest(maxTicks = 1000, required = false)
-	public void before1KeepsOutOfTheBoatOfItsEnemy(GameTestHelper helper) {
-		asBefore(helper, this::keepsOutOfTheBoatOfItsEnemy);
-	}
-
-	@GameTest(maxTicks = 1000, required = false)
-	public void before2KeepsOutOfTheBoatOfItsEnemy(GameTestHelper helper) {
-		asBefore(helper, this::keepsOutOfTheBoatOfItsEnemy);
-	}
-
-	@GameTest(maxTicks = 1000, required = false)
-	public void before3KeepsOutOfTheBoatOfItsEnemy(GameTestHelper helper) {
-		asBefore(helper, this::keepsOutOfTheBoatOfItsEnemy);
-	}
-
-	@GameTest(maxTicks = 1000, required = false)
-	public void before4KeepsOutOfTheBoatOfItsEnemy(GameTestHelper helper) {
-		asBefore(helper, this::keepsOutOfTheBoatOfItsEnemy);
-	}
-
-	@GameTest(maxTicks = 1000, required = false)
-	public void before5KeepsOutOfTheBoatOfItsEnemy(GameTestHelper helper) {
-		asBefore(helper, this::keepsOutOfTheBoatOfItsEnemy);
+	@GameTest(maxTicks = 1000)
+	public void copy11KeepsOutOfTheBoatOfItsEnemy(GameTestHelper helper) {
+		keepsOutOfTheBoatOfItsEnemy(helper);
 	}
 
 	@GameTest(structure = LONG_ROOM, maxTicks = 300)
@@ -1776,34 +1681,14 @@ public class GoatTest {
 		ramsMonstersInBoatsOnTheWater(helper);
 	}
 
-	@GameTest(structure = LONG_ROOM, maxTicks = 300, required = false)
-	public void before0RamsMonstersInBoatsOnTheWater(GameTestHelper helper) {
-		asBefore(helper, this::ramsMonstersInBoatsOnTheWater);
+	@GameTest(structure = LONG_ROOM, maxTicks = 300)
+	public void copy10RamsMonstersInBoatsOnTheWater(GameTestHelper helper) {
+		ramsMonstersInBoatsOnTheWater(helper);
 	}
 
-	@GameTest(structure = LONG_ROOM, maxTicks = 300, required = false)
-	public void before1RamsMonstersInBoatsOnTheWater(GameTestHelper helper) {
-		asBefore(helper, this::ramsMonstersInBoatsOnTheWater);
-	}
-
-	@GameTest(structure = LONG_ROOM, maxTicks = 300, required = false)
-	public void before2RamsMonstersInBoatsOnTheWater(GameTestHelper helper) {
-		asBefore(helper, this::ramsMonstersInBoatsOnTheWater);
-	}
-
-	@GameTest(structure = LONG_ROOM, maxTicks = 300, required = false)
-	public void before3RamsMonstersInBoatsOnTheWater(GameTestHelper helper) {
-		asBefore(helper, this::ramsMonstersInBoatsOnTheWater);
-	}
-
-	@GameTest(structure = LONG_ROOM, maxTicks = 300, required = false)
-	public void before4RamsMonstersInBoatsOnTheWater(GameTestHelper helper) {
-		asBefore(helper, this::ramsMonstersInBoatsOnTheWater);
-	}
-
-	@GameTest(structure = LONG_ROOM, maxTicks = 300, required = false)
-	public void before5RamsMonstersInBoatsOnTheWater(GameTestHelper helper) {
-		asBefore(helper, this::ramsMonstersInBoatsOnTheWater);
+	@GameTest(structure = LONG_ROOM, maxTicks = 300)
+	public void copy11RamsMonstersInBoatsOnTheWater(GameTestHelper helper) {
+		ramsMonstersInBoatsOnTheWater(helper);
 	}
 
 	@GameTest(maxTicks = 300)
@@ -1856,93 +1741,153 @@ public class GoatTest {
 		getsIntoBoatsOnlyWithoutAnEnemy(helper);
 	}
 
-	@GameTest(maxTicks = 300, required = false)
-	public void before0GetsIntoBoatsOnlyWithoutAnEnemy(GameTestHelper helper) {
-		asBefore(helper, this::getsIntoBoatsOnlyWithoutAnEnemy);
+	@GameTest(maxTicks = 300)
+	public void copy10GetsIntoBoatsOnlyWithoutAnEnemy(GameTestHelper helper) {
+		getsIntoBoatsOnlyWithoutAnEnemy(helper);
 	}
 
-	@GameTest(maxTicks = 300, required = false)
-	public void before1GetsIntoBoatsOnlyWithoutAnEnemy(GameTestHelper helper) {
-		asBefore(helper, this::getsIntoBoatsOnlyWithoutAnEnemy);
+	@GameTest(maxTicks = 300)
+	public void copy11GetsIntoBoatsOnlyWithoutAnEnemy(GameTestHelper helper) {
+		getsIntoBoatsOnlyWithoutAnEnemy(helper);
 	}
 
-	@GameTest(maxTicks = 300, required = false)
-	public void before2GetsIntoBoatsOnlyWithoutAnEnemy(GameTestHelper helper) {
-		asBefore(helper, this::getsIntoBoatsOnlyWithoutAnEnemy);
+	@GameTest(maxTicks = 300)
+	public void copy12GetsIntoBoatsOnlyWithoutAnEnemy(GameTestHelper helper) {
+		getsIntoBoatsOnlyWithoutAnEnemy(helper);
 	}
 
-	@GameTest(maxTicks = 300, required = false)
-	public void before3GetsIntoBoatsOnlyWithoutAnEnemy(GameTestHelper helper) {
-		asBefore(helper, this::getsIntoBoatsOnlyWithoutAnEnemy);
+	@GameTest(maxTicks = 300)
+	public void copy13GetsIntoBoatsOnlyWithoutAnEnemy(GameTestHelper helper) {
+		getsIntoBoatsOnlyWithoutAnEnemy(helper);
 	}
 
-	@GameTest(maxTicks = 300, required = false)
-	public void before4GetsIntoBoatsOnlyWithoutAnEnemy(GameTestHelper helper) {
-		asBefore(helper, this::getsIntoBoatsOnlyWithoutAnEnemy);
+	@GameTest(maxTicks = 300)
+	public void copy14GetsIntoBoatsOnlyWithoutAnEnemy(GameTestHelper helper) {
+		getsIntoBoatsOnlyWithoutAnEnemy(helper);
 	}
 
-	@GameTest(maxTicks = 300, required = false)
-	public void before5GetsIntoBoatsOnlyWithoutAnEnemy(GameTestHelper helper) {
-		asBefore(helper, this::getsIntoBoatsOnlyWithoutAnEnemy);
+	@GameTest(maxTicks = 300)
+	public void copy15GetsIntoBoatsOnlyWithoutAnEnemy(GameTestHelper helper) {
+		getsIntoBoatsOnlyWithoutAnEnemy(helper);
 	}
 
-	@GameTest(maxTicks = 200)
-	public void copy0SparesMonstersInBoats(GameTestHelper helper) {
-		sparesMonstersInBoats(helper);
+	@GameTest(maxTicks = 300)
+	public void copy16GetsIntoBoatsOnlyWithoutAnEnemy(GameTestHelper helper) {
+		getsIntoBoatsOnlyWithoutAnEnemy(helper);
 	}
 
-	@GameTest(maxTicks = 200)
-	public void copy1SparesMonstersInBoats(GameTestHelper helper) {
-		sparesMonstersInBoats(helper);
+	@GameTest(maxTicks = 300)
+	public void copy17GetsIntoBoatsOnlyWithoutAnEnemy(GameTestHelper helper) {
+		getsIntoBoatsOnlyWithoutAnEnemy(helper);
 	}
 
-	@GameTest(maxTicks = 200)
-	public void copy2SparesMonstersInBoats(GameTestHelper helper) {
-		sparesMonstersInBoats(helper);
+	@GameTest(maxTicks = 300)
+	public void copy18GetsIntoBoatsOnlyWithoutAnEnemy(GameTestHelper helper) {
+		getsIntoBoatsOnlyWithoutAnEnemy(helper);
 	}
 
-	@GameTest(maxTicks = 200)
-	public void copy3SparesMonstersInBoats(GameTestHelper helper) {
-		sparesMonstersInBoats(helper);
+	@GameTest(maxTicks = 300)
+	public void copy19GetsIntoBoatsOnlyWithoutAnEnemy(GameTestHelper helper) {
+		getsIntoBoatsOnlyWithoutAnEnemy(helper);
 	}
 
-	@GameTest(maxTicks = 200)
-	public void copy4SparesMonstersInBoats(GameTestHelper helper) {
-		sparesMonstersInBoats(helper);
+	@GameTest(maxTicks = 300)
+	public void copy20GetsIntoBoatsOnlyWithoutAnEnemy(GameTestHelper helper) {
+		getsIntoBoatsOnlyWithoutAnEnemy(helper);
 	}
 
-	@GameTest(maxTicks = 200)
-	public void copy5SparesMonstersInBoats(GameTestHelper helper) {
-		sparesMonstersInBoats(helper);
+	@GameTest(maxTicks = 300)
+	public void copy21GetsIntoBoatsOnlyWithoutAnEnemy(GameTestHelper helper) {
+		getsIntoBoatsOnlyWithoutAnEnemy(helper);
 	}
 
-	@GameTest(maxTicks = 200)
-	public void copy0SparesMonstersInMinecarts(GameTestHelper helper) {
-		sparesMonstersInMinecarts(helper);
+	@GameTest(maxTicks = 300)
+	public void copy22GetsIntoBoatsOnlyWithoutAnEnemy(GameTestHelper helper) {
+		getsIntoBoatsOnlyWithoutAnEnemy(helper);
 	}
 
-	@GameTest(maxTicks = 200)
-	public void copy1SparesMonstersInMinecarts(GameTestHelper helper) {
-		sparesMonstersInMinecarts(helper);
+	@GameTest(maxTicks = 300)
+	public void copy23GetsIntoBoatsOnlyWithoutAnEnemy(GameTestHelper helper) {
+		getsIntoBoatsOnlyWithoutAnEnemy(helper);
 	}
 
-	@GameTest(maxTicks = 200)
-	public void copy2SparesMonstersInMinecarts(GameTestHelper helper) {
-		sparesMonstersInMinecarts(helper);
+	@GameTest(maxTicks = 300)
+	public void copy24GetsIntoBoatsOnlyWithoutAnEnemy(GameTestHelper helper) {
+		getsIntoBoatsOnlyWithoutAnEnemy(helper);
 	}
 
-	@GameTest(maxTicks = 200)
-	public void copy3SparesMonstersInMinecarts(GameTestHelper helper) {
-		sparesMonstersInMinecarts(helper);
+	@GameTest(maxTicks = 300)
+	public void copy25GetsIntoBoatsOnlyWithoutAnEnemy(GameTestHelper helper) {
+		getsIntoBoatsOnlyWithoutAnEnemy(helper);
 	}
 
-	@GameTest(maxTicks = 200)
-	public void copy4SparesMonstersInMinecarts(GameTestHelper helper) {
-		sparesMonstersInMinecarts(helper);
+	@GameTest(maxTicks = 300)
+	public void copy26GetsIntoBoatsOnlyWithoutAnEnemy(GameTestHelper helper) {
+		getsIntoBoatsOnlyWithoutAnEnemy(helper);
 	}
 
-	@GameTest(maxTicks = 200)
-	public void copy5SparesMonstersInMinecarts(GameTestHelper helper) {
-		sparesMonstersInMinecarts(helper);
+	@GameTest(maxTicks = 300)
+	public void copy27GetsIntoBoatsOnlyWithoutAnEnemy(GameTestHelper helper) {
+		getsIntoBoatsOnlyWithoutAnEnemy(helper);
+	}
+
+	@GameTest(maxTicks = 300)
+	public void copy28GetsIntoBoatsOnlyWithoutAnEnemy(GameTestHelper helper) {
+		getsIntoBoatsOnlyWithoutAnEnemy(helper);
+	}
+
+	@GameTest(maxTicks = 300)
+	public void copy29GetsIntoBoatsOnlyWithoutAnEnemy(GameTestHelper helper) {
+		getsIntoBoatsOnlyWithoutAnEnemy(helper);
+	}
+
+	@GameTest(maxTicks = 300)
+	public void copy30GetsIntoBoatsOnlyWithoutAnEnemy(GameTestHelper helper) {
+		getsIntoBoatsOnlyWithoutAnEnemy(helper);
+	}
+
+	@GameTest(maxTicks = 300)
+	public void copy31GetsIntoBoatsOnlyWithoutAnEnemy(GameTestHelper helper) {
+		getsIntoBoatsOnlyWithoutAnEnemy(helper);
+	}
+
+	@GameTest(maxTicks = 300)
+	public void copy32GetsIntoBoatsOnlyWithoutAnEnemy(GameTestHelper helper) {
+		getsIntoBoatsOnlyWithoutAnEnemy(helper);
+	}
+
+	@GameTest(maxTicks = 300)
+	public void copy33GetsIntoBoatsOnlyWithoutAnEnemy(GameTestHelper helper) {
+		getsIntoBoatsOnlyWithoutAnEnemy(helper);
+	}
+
+	@GameTest(maxTicks = 300)
+	public void copy34GetsIntoBoatsOnlyWithoutAnEnemy(GameTestHelper helper) {
+		getsIntoBoatsOnlyWithoutAnEnemy(helper);
+	}
+
+	@GameTest(maxTicks = 300)
+	public void copy35GetsIntoBoatsOnlyWithoutAnEnemy(GameTestHelper helper) {
+		getsIntoBoatsOnlyWithoutAnEnemy(helper);
+	}
+
+	@GameTest(maxTicks = 300)
+	public void copy36GetsIntoBoatsOnlyWithoutAnEnemy(GameTestHelper helper) {
+		getsIntoBoatsOnlyWithoutAnEnemy(helper);
+	}
+
+	@GameTest(maxTicks = 300)
+	public void copy37GetsIntoBoatsOnlyWithoutAnEnemy(GameTestHelper helper) {
+		getsIntoBoatsOnlyWithoutAnEnemy(helper);
+	}
+
+	@GameTest(maxTicks = 300)
+	public void copy38GetsIntoBoatsOnlyWithoutAnEnemy(GameTestHelper helper) {
+		getsIntoBoatsOnlyWithoutAnEnemy(helper);
+	}
+
+	@GameTest(maxTicks = 300)
+	public void copy39GetsIntoBoatsOnlyWithoutAnEnemy(GameTestHelper helper) {
+		getsIntoBoatsOnlyWithoutAnEnemy(helper);
 	}
 }
