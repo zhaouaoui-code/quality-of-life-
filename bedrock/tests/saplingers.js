@@ -35,23 +35,6 @@ function census(t, x = 0, z = 0) {
     return { found, box, all: Object.values(found).reduce((sum, n) => sum + n, 0) };
 }
 
-/* TEMP */
-function picture(t, name) {
-    const L = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let text = "";
-    for (const place of t.dimension.getBlocks(new BlockVolume(t.at(-14, 0, -14), t.at(15, 46, 15)), { excludeTypes: ["minecraft:air"] }).getBlockLocationIterator()) {
-        const block = t.dimension.getBlock(place);
-        const id = block.typeId;
-        const axis = block.permutation.getState("pillar_axis");
-        const part = /_(log|stem)$/.test(id) ? { x: 1, y: 2, z: 3 }[axis] : /_(wood|hyphae)$/.test(id) ? 4 : id.endsWith("chorus_plant") ? 5 : id.endsWith("chorus_flower") ? 6 : id.includes("orange_") ? 8 : id.includes("yellow_") ? 9 : /leaves|wart_block/.test(id) ? 7
-            : id.endsWith("shroomlight") ? 10 : id.endsWith("vine") || id.endsWith("vines") ? 11 : id.endsWith("moss") ? 12 : 13;
-        const at = t.relative(place);
-        text += L[at.x + 20] + L[at.y] + L[at.z + 20] + L[part];
-    }
-    for (let i = 0; i < text.length; i += 2000) console.info(`[TEST] note PIC ${name} ${i} ${text.slice(i, i + 2000)}`);
-}
-/* TEMP END */
-
 /** Puts the right ground around the middle of some land, and a saplinger onto it. */
 function plant(t, kind, x = 0, z = 0) {
     t.fill(x - 2, -1, z - 2, x + 2, -1, z + 2, `minecraft:${KINDS[kind].ground}`);
@@ -124,7 +107,6 @@ for (const [kind, { treat, trunk, log, leaves, blocks, tall, also = [] }] of Obj
         await grown(t);
         const { found, box, all } = census(t);
         t.log(`after ${first} ticks; halfway ${half.all}, then ${all} blocks, ${box.high + 1} high, ${box.wide} out`, found, `${system.currentTick - start} ticks`);
-        picture(t, kind); // TEMP
         t.ok(half.all > 0.1 * all && half.all < 0.9 * all, "it grows bit by bit");
         t.ok(all >= blocks[0] && all <= blocks[1], `${all} blocks`);
         t.ok(box.high + 1 >= tall[0] && box.high + 1 <= tall[1], `${box.high + 1} high`);

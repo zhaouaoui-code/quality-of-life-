@@ -311,7 +311,7 @@ export class Plant {
     }
 
     /** How many blocks each leaf is from the nearest log, as leaves count it. Those out of reach are left out. */
-    leafDistances(reach = LEAF_REACH) {
+    leafDistances() {
         const { parts } = this;
         /** @type {Map<number, number>} */
         const distances = new Map();
@@ -319,7 +319,7 @@ export class Plant {
         const logs = edge.length;
         for (let i = 0; i < edge.length; i++) {
             const distance = i < logs ? 1 : (distances.get(edge[i]) ?? 0) + 1;
-            if (distance > reach) break;
+            if (distance > LEAF_REACH) break;
             for (const side of SIDES) {
                 const near = edge[i] + side;
                 if (isLeaves(parts[near]) && !distances.has(near)) {

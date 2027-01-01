@@ -4,8 +4,12 @@ import { BlockVolume, GameMode, system, world } from "@minecraft/server";
 import { spawnSimulatedPlayer } from "@minecraft/server-gametest";
 import { test } from "./harness.js";
 
-const TREES = { forest: ["oak", "birch"], flower_forest: ["oak", "birch"], birch_forest: ["birch"], taiga: ["spruce"], mega_taiga: ["spruce"], jungle: ["jungle"], roofed_forest: ["dark_oak"], cherry_grove: ["cherry"], pale_garden: ["pale_oak"],
-    dappled_forest: ["poplar"], extreme_hills_plus_trees: ["oak", "spruce"] };
+const FORESTS = ["forest", "flower_forest", "birch_forest", "taiga", "mega_taiga", "jungle", "roofed_forest", "cherry_grove", "pale_garden", "dappled_forest", "extreme_hills_plus_trees"];
+/** The land that each of them may appear on. */
+const LIVES = {
+    oak: /:(forest|flower_forest|extreme_hills_plus_trees)/, birch: /:(forest|flower_forest|birch_forest)/, spruce: /taiga|:extreme_hills_plus_trees/, jungle: /jungle/, dark_oak: /:roofed_forest/, cherry: /:cherry_grove/, pale_oak: /:pale_garden/,
+    poplar: /:dappled_forest/, crimson: /:crimson_forest/, warped: /:warped_forest/, chorus: /:the_end/,
+};
 const GROUND = { crimson: /crimson_nylium/, warped: /warped_nylium/, chorus: /end_stone/ };
 
 /** Looks around the middle of a part of the world that is loaded meanwhile. */
@@ -24,7 +28,7 @@ async function visit(dimension, middle, look) {
 const saplingersIn = (dimension, middle) => dimension.getEntities({ families: ["saplinger"] }).filter(({ location }) => Math.max(Math.abs(location.x - middle.x), Math.abs(location.z - middle.z)) < 80);
 
 /** Lets some of them appear, and checks each. */
-async function appear(t, dimension, middle, kinds, name) {
+async function appear(t, dimension, middle, name) {
     const found = {};
     for (let i = 0; i < 8; i++) {
         system.sendScriptEvent("quality_of_life:saplingers_spawn", JSON.stringify({ dimension: dimension.id, at: middle }));
@@ -40,7 +44,8 @@ async function appear(t, dimension, middle, kinds, name) {
         const { x, y, z } = saplinger.location;
         const ground = dimension.getBlock({ x, y: y - 0.5, z }).typeId;
         found[kind] = (found[kind] ?? 0) + 1;
-        t.ok(kinds.includes(kind), `${name}: a ${kind} saplinger in ${dimension.getBiome(saplinger.location).id}`);
+        const biome = dimension.getBiome(saplinger.location).id;
+        t.ok(LIVES[kind].test(biome), `${name}: a ${kind} saplinger in ${biome}`);
         t.ok((GROUND[kind] ?? /grass_block|dirt|podzol|moss_block|mud|mycelium/).test(ground), `${name}: it stands on ${ground}`);
         t.ok(Math.hypot(x - middle.x, z - middle.z) < 55, `${name}: too far away`);
         saplinger.remove();
@@ -76,7 +81,7 @@ async function plantOf(t, dimension, saplinger, name) {
 
 test("forests", async (t) => {
     const overworld = world.getDimension("overworld");
-    for (const [biome, kinds] of Object.entries(TREES)) {
+    for (const biome of FORESTS) {
         const place = overworld.calculateClosestBiomeFromSeed({ x: 0, y: 80, z: 0 }, `minecraft:${biome}`);
         if (!place) {
             t.log("there is no", biome);
@@ -84,7 +89,7 @@ test("forests", async (t) => {
         }
         const middle = { x: Math.floor(place.x), y: 80, z: Math.floor(place.z) };
         await visit(overworld, middle, async () => {
-            const { found, last } = await appear(t, overworld, middle, [...new Set([...kinds, ...Object.values(TREES).flat()])], biome);
+            const { found, last } = await appear(t, overworld, middle, biome);
             t.log(biome, middle, found, last ? overworld.getBiome(last.location).id : "nothing came");
             if (last) await plantOf(t, overworld, last, biome);
             for (const saplinger of saplingersIn(overworld, middle)) saplinger.remove();
@@ -103,7 +108,7 @@ test("the Nether and the End", async (t) => {
         for (const y of [40, 72]) {
             const middle = { x: Math.floor(place.x), y, z: Math.floor(place.z) };
             await visit(nether, middle, async () => {
-                const { found, last } = await appear(t, nether, middle, ["crimson", "warped"], kind);
+                const { found, last } = await appear(t, nether, middle, kind);
                 t.log(kind, middle, found, last ? nether.getBiome(last.location).id : "nothing came");
                 if (last) await plantOf(t, nether, last, `${kind}${y}`);
                 for (const saplinger of saplingersIn(nether, middle)) saplinger.remove();
@@ -114,7 +119,8 @@ test("the Nether and the End", async (t) => {
     for (const x of [0, 1200, 1500]) {
         const middle = { x, y: 60, z: 0 };
         await visit(end, middle, async () => {
-            const { found, last } = await appear(t, end, middle, x === 0 ? [] : ["chorus"], `end at ${x}`);
+            const { found, last } = await appear(t, end, middle, `end at ${x}`);
+            t.equal(last === undefined, x === 0, "nobody lives on the island of the dragon");
             t.log("end", middle, end.getBiome(middle).id, found);
             if (last) await plantOf(t, end, last, `end${x}`);
             for (const saplinger of saplingersIn(end, middle)) saplinger.remove();
