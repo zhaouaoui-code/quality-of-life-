@@ -2,10 +2,11 @@
 import { EquipmentSlot, InputPermissionCategory, system, world } from "@minecraft/server";
 import { stopFall } from "../hammer/falls.js";
 import { findCharged } from "../hammer/hand.js";
+import { isLeaping } from "../hammer/leap.js";
 import { isCreative, worn } from "../lib/items.js";
 import { playSound, showParticle } from "../lib/places.js";
 import { every } from "../lib/ticks.js";
-import { findSurface, isNearGround } from "./water.js";
+import { findSurface, isCloseAbove } from "./water.js";
 
 /** @typedef {import("@minecraft/server").Player} Player */
 /** @typedef {import("@minecraft/server").Vector2} Vector2 */
@@ -22,6 +23,10 @@ const REST = 60;
 const UP = 0.42, BOOST = 0.1;
 /** Who rises with more than this part of it has just left the ground. */
 const JUST_JUMPED = 0.7;
+/** A jump that has just begun is not further away from the ground than its speed and this. */
+const ROOM = 0.08;
+/** Who is this close to the ground in water stands on it. */
+const STANDS = 0.1;
 /** Water slows down whoever is deeper in it than this. */
 const SHALLOW = 0.4;
 /** How much faster one gets in the direction that one steers, while running and otherwise. Who touches the water stops sprinting, but is still that fast. */
@@ -46,10 +51,20 @@ world.afterEvents.playerLeave.subscribe(({ playerId }) => {
 export function press(player, steer = player.inputInfo.getMovementVector()) {
     if (worn(player, EquipmentSlot.Feet)?.typeId !== BOOTS) return;
     if (player.isFlying) flew.set(player.id, system.currentTick);
-    if (isNearGround(player)) return void tired.delete(player.id);
+    const isClose = player.isOnGround || isCloseAbove(player, jumpSpeed(player) + ROOM);
+    // Who has the head out of water two blocks deep is close to the ground too
+    const floats = isClose && !player.isOnGround && player.isInWater && !isCloseAbove(player, STANDS);
+    if (isClose && !floats) return jumpOff(player);
     if (!isFree(player)) return;
-    if (!isCreative(player)) return tryJump(player, steer);
-    if (system.currentTick - (flew.get(player.id) ?? -Infinity) > QUICK) system.run(() => player.isValid && !player.isFlying && tryJump(player, steer));
+    if (!floats && !isCreative(player)) return tryJump(player, steer);
+    // A tick later one can see whether they have jumped off the ground, or started flying
+    if (!isCreative(player) || system.currentTick - (flew.get(player.id) ?? -Infinity) > QUICK) system.run(() => player.isValid && !player.isFlying && !rises(player) && tryJump(player, steer));
+}
+
+/** They can land and jump again before anybody has seen them on the ground. Then they get their jumps back too. @param {Player} player */
+function jumpOff(player) {
+    const { y } = player.location;
+    if (tired.has(player.id)) system.runTimeout(() => player.isValid && player.location.y > y && tired.delete(player.id), 2);
 }
 
 /** Whether the button does nothing else for them. @param {Player} player */
@@ -58,10 +73,13 @@ function isFree(player) {
     if (player.isFlying || player.isGliding || player.isClimbing || player.isSleeping || player.hasComponent("minecraft:riding")) return false;
     const { inputPermissions: may } = player;
     if (!may.isPermissionCategoryEnabled(InputPermissionCategory.Movement) || !may.isPermissionCategoryEnabled(InputPermissionCategory.Jump)) return false;
-    // The leap of Thor's Hammer
-    if (player.isSneaking && findCharged(player)) return false;
-    return (player.isInWater || !canGlide(player)) && player.getVelocity().y < jumpSpeed(player) * JUST_JUMPED;
+    // The leap of Thor's Hammer. The same press may have begun it a moment ago, with the last charge
+    if (isLeaping(player) || (player.isSneaking && findCharged(player))) return false;
+    return (player.isInWater || !canGlide(player)) && !rises(player);
 }
+
+/** Whether they are jumping already. @param {Player} player */
+const rises = (player) => player.getVelocity().y >= jumpSpeed(player) * JUST_JUMPED;
 
 /** @param {Player} player */
 function canGlide(player) {

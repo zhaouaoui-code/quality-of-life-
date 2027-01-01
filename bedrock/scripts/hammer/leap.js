@@ -28,6 +28,9 @@ const STICKY = new Set(["minecraft:web", "minecraft:sweet_berry_bush", "minecraf
 const leaping = new Map();
 world.afterEvents.playerLeave.subscribe(({ playerId }) => void leaping.delete(playerId));
 
+/** Whether the hammer pulls them up right now. @param {Player} player */
+export const isLeaping = (player) => leaping.has(player.id);
+
 /** Pulls the player up if they can do that right now. @param {Player} player */
 export function tryLeap(player) {
     // Whoever jumps first and then sneaks has already lifted the hammer for a slam

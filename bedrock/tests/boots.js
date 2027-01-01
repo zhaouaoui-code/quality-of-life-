@@ -258,25 +258,34 @@ test("a press close to the ground gives nothing back", async (t) => {
 test("above water with something beside it", async (t) => {
     lake(t, -6, -6, 6, 6);
     const player = await wearer(t, 0, 0, -9), results = {};
-    const below = { "a lily pad": [0.094, () => t.set(1, 0, 0, "minecraft:waterlily")], "a slab in the water": [-0.5, () => { t.set(1, -1, 0, "minecraft:oak_slab"); t.block(1, -1, 0).setWaterlogged(true); }], "a slab": [0.5, () => t.set(1, 0, 0, "minecraft:oak_slab")] };
-    for (const [name, [top, place]] of Object.entries(below)) {
-        t.fill(1, -1, 0, 1, -1, 0, "minecraft:water");
+    const near = [0.3, 0.45], far = [0.6, 0.8, 0.95, 1.1, 1.2, 1.4];
+    for (const [name, top, no, yes, place] of /** @type {[string, number, number[], number[], () => void][]} */ ([
+        ["a lily pad", 0.094, near, far, () => t.set(1, 0, 0, "minecraft:waterlily")],
+        ["a slab", 0.5, near, far, () => t.set(1, 0, 0, "minecraft:oak_slab")],
+        // The lowest of them is in the water already
+        ["a slab in the water", -0.5, [0.45], [0.3, ...far], () => { t.set(1, -1, 0, "minecraft:oak_slab"); t.block(1, -1, 0).setWaterlogged(true); }],
+    ])) {
         t.set(1, 0, 0, "minecraft:air");
         place();
         await t.wait(2);
-        for (const far of [0.3, 0.45, 0.6, 0.8, 0.95, 1.1, 1.2, 1.4]) {
+        const check = async (above, works, boost = "") => {
             await land(t, player, 0.5, -9.5);
             // The middle of them is above the water
-            await hang(t, player, 0.8, top + far + 1, 0.5);
-            await put(t, player, 0.8, top + far, 0.5);
-            const from = high(t, player) - top;
+            await hang(t, player, 0.8, top + above + 1, 0.5);
+            await put(t, player, 0.8, top + above, 0.5);
+            const from = round(high(t, player) - top);
             press(player, NOWHERE);
-            results[`${far} above ${name}`] = [round(from), await rise(t, player)];
-        }
+            results[`${above} above ${name}${boost}`] = { from, up: await rise(t, player), works };
+        };
+        for (const above of no) await check(above, false);
+        for (const above of yes) await check(above, true);
+        player.addEffect("jump_boost", 200, { amplifier: 1 });
+        await check(0.65, name === "a slab in the water", ", jump boost");
+        player.removeEffect("jump_boost");
     }
     t.log(results);
-    for (const [name, [from, up]] of Object.entries(results)) t.ok(from > 0.5 ? up > 1 : up < 0.1, `${name}: ${up}`);
-}, { ticks: 1200 });
+    for (const [name, { up, works }] of Object.entries(results)) t.ok(works ? up > 1 : up < 0.1, `${name}: ${up}`);
+}, { ticks: 1500 });
 
 test("jumping off the ground in shallow water", async (t) => {
     lake(t, -2, -2, 2, 2);
@@ -669,54 +678,3 @@ test("dispensers, armor stands and the line below the name", async (t) => {
     t.equal(container.getItem(3).getRawLore().map((line) => line.translate ?? line.rawtext?.[0]?.translate).join(), "quality_of_life.purest_iron_boots.lore", "what they say");
 });
 
-
-test("research", async (t) => {
-    t.fill(-3, 0, -3, 3, 0, 3, "minecraft:stone");
-    const look = (x, y, maxDistance) => {
-        const hit = t.dimension.getBlockFromRay(t.at(x, y, 0.5), { x: 0, y: -1, z: 0 }, { maxDistance, includePassableBlocks: false, includeLiquidBlocks: false });
-        return hit ? round(t.relative(hit.block.location).y + hit.faceLocation.y) + String(hit.face)[0] : "-";
-    };
-    t.set(0, 1, 0, "minecraft:waterlily");
-    t.set(1, 1, 0, "minecraft:oak_slab");
-    for (const [name, x] of [["pad", 0.5], ["pad corner", 0.09], ["slab", 1.5], ["stone", 2.5]]) t.log(name, [1.05, 1.11, 1.3, 1.45, 1.6, 1.9, 2.01, 2.21, 2.41, 2.6, 2.9, 3.05].map((y) => `${y}: ${[1, 2, 3].map((n) => look(x, y, n)).join(" ")}`));
-    // How soon a script sees what it has done itself
-    const player = t.player(5, 0, 5), speed = () => round(player.getVelocity().y), ways = {};
-    await t.wait(10);
-    for (const [name, x, y, pushes] of [["ground", 5.5, 0, [1.5]], ["air", 5.5, 4, [1.5]], ["twice", 5.5, 4, [1.5, 0.42]]]) {
-        await hang(t, player, x, y + 1, 5.5);
-        await put(t, player, x, y, 5.5);
-        ways[name] = [speed()];
-        for (const up of pushes) {
-            player.clearVelocity();
-            ways[name].push(speed());
-            player.applyKnockback({ x: 0, z: 0 }, up);
-            ways[name].push(speed());
-        }
-        for (let i = 0; i < 5; i++) { await t.wait(1); ways[name].push(`${round(high(t, player))} ${speed()}`); }
-        await land(t, player, 5.5, 5.5);
-    }
-    player.teleport(t.at(5.5, 3, 5.5));
-    ways.teleported = [speed()];
-    for (let i = 0; i < 5; i++) { await t.wait(1); ways.teleported.push(`${round(high(t, player))} ${speed()}`); }
-    t.log(ways);
-    const noted = [], note = system.afterEvents.scriptEventReceive.subscribe(({ id }) => noted.push([id, system.currentTick, speed(), t.held(player)?.typeId]));
-    t.cleanup.push(() => system.afterEvents.scriptEventReceive.unsubscribe(note));
-    system.sendScriptEvent(`${Q}hammer_give`, JSON.stringify({ player: player.name, slot: 0, charge: 1, damage: 0 }));
-    await t.wait(4);
-    await hang(t, player, 5.5, 4, 5.5);
-    await put(t, player, 5.5, 3, 5.5);
-    player.isSneaking = true;
-    noted.length = 0;
-    system.sendScriptEvent(`${Q}hammer_leap`, player.name);
-    system.sendScriptEvent(`${Q}boots_press`, JSON.stringify({ player: player.name, steer: NOWHERE }));
-    noted.push(["sent", system.currentTick, speed(), t.held(player)?.typeId]);
-    await t.wait(2);
-    t.log("messages", noted);
-    // Below the world
-    t.wear(player, "Feet", BOOTS);
-    player.teleport(t.at(5.5, -9, 5.5));
-    await t.wait(1);
-    press(player);
-    await t.wait(1);
-    t.log("below the world", round(high(t, player)));
-}, { ticks: 400 });

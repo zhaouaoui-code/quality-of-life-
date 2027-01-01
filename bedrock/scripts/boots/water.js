@@ -10,8 +10,6 @@ import { blockAt } from "../lib/places.js";
 const WATERS = new Set(["minecraft:water", "minecraft:flowing_water", "minecraft:bubble_column"]);
 /** How much of a block is water where the water ends. */
 const FULL = 8 / 9;
-/** The feet are on the ground if they are this close to it. A jump that has just begun is not further away than this either. */
-const CLOSE = 0.5;
 
 /** Also where the water is around a plant, a fence and the like. @param {Block | undefined} block */
 const isWet = (block) => block !== undefined && (WATERS.has(block.typeId) || block.isWaterlogged);
@@ -24,19 +22,22 @@ function levelIn(block) {
     return typeof depth === "number" && depth < 8 ? 1 - (depth + 1) / 9 : FULL;
 }
 
-/** How high the first solid thing below a place is, or undefined if there is none so far down. @param {Dimension} dimension @param {Vector3} from @param {number} far */
-function solidBelow(dimension, from, far) {
-    const steps = Math.floor(from.y) - Math.floor(from.y - far);
-    const hit = steps ? dimension.getBlockFromRay(from, { x: 0, y: -1, z: 0 }, { maxDistance: steps, includePassableBlocks: false, includeLiquidBlocks: false }) : undefined;
-    // At the top of a whole block the game says 0
-    return hit && hit.block.y + (hit.face === Direction.Up && hit.faceLocation.y < 0.001 ? 1 : hit.faceLocation.y);
+/** Whether there is something solid within so many blocks below a place. @param {Dimension} dimension @param {Vector3} from @param {number} far */
+function isSolidBelow(dimension, from, far) {
+    // The game can look a little further than it is told to
+    const maxDistance = Math.floor(from.y) - Math.floor(from.y - far) + 1;
+    const hit = dimension.getBlockFromRay(from, { x: 0, y: -1, z: 0 }, { maxDistance, includePassableBlocks: false, includeLiquidBlocks: false });
+    if (!hit) return false;
+    // At the top of a whole block it says 0
+    const top = hit.block.y + (hit.face === Direction.Up && hit.faceLocation.y < 0.001 ? 1 : hit.faceLocation.y);
+    return from.y - top <= far;
 }
 
-/** Whether somebody stands on something, or has just jumped off it. @param {Player} player */
-export function isNearGround(player) {
+/** Whether any part of the feet has something solid so close below it. @param {Player} player @param {number} far */
+export function isCloseAbove(player, far) {
     const { dimension, location: feet } = player, { extent } = player.getAABB();
     const wide = extent.x - 0.01;
-    return player.isOnGround || [[0, 0], [-wide, -wide], [-wide, wide], [wide, -wide], [wide, wide]].some(([x, z]) => solidBelow(dimension, { x: feet.x + x, y: feet.y + 0.01, z: feet.z + z }, CLOSE) !== undefined);
+    return [[0, 0], [-wide, -wide], [-wide, wide], [wide, -wide], [wide, wide]].some(([x, z]) => isSolidBelow(dimension, { x: feet.x + x, y: feet.y + 0.01, z: feet.z + z }, far));
 }
 
 /**
@@ -58,7 +59,7 @@ export function findSurface(player, far) {
     for (; block && feet.y - y - 1 < far; block = blockAt(dimension, { ...feet, y: --y })) {
         if (isWet(block)) {
             const surface = y + levelIn(block), down = feet.y - surface;
-            return down <= far && (solidBelow(dimension, feet, down) ?? -Infinity) < surface ? surface : undefined;
+            return down <= far && !isSolidBelow(dimension, feet, down) ? surface : undefined;
         }
         // Lava
         if (block.isLiquid) return undefined;
