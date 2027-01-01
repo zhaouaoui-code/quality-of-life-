@@ -58,12 +58,12 @@ export function press(player, steer = player.inputInfo.getMovementVector()) {
     if (!isFree(player)) return;
     if (!floats && !isCreative(player)) return tryJump(player, steer);
     // A tick later one can see whether they have jumped off the ground, or started flying
-    if (!isCreative(player) || system.currentTick - (flew.get(player.id) ?? -Infinity) > QUICK) system.run(() => player.isValid && !player.isFlying && !rises(player) && tryJump(player, steer));
+    if (!isCreative(player) || system.currentTick - (flew.get(player.id) ?? -Infinity) > QUICK) system.runTimeout(() => player.isValid && !player.isFlying && !rises(player) && tryJump(player, steer), 1);
 }
 
 /** They can land and jump again before anybody has seen them on the ground. Then they get their jumps back too. @param {Player} player */
 function jumpOff(player) {
-    if (tired.has(player.id)) system.run(() => player.isValid && rises(player) && tired.delete(player.id));
+    if (tired.has(player.id)) system.runTimeout(() => player.isValid && rises(player) && tired.delete(player.id), 1);
 }
 
 /** Whether the button does nothing else for them. @param {Player} player */

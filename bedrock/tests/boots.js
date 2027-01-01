@@ -222,8 +222,19 @@ test("floating where one could stand", async (t) => {
         press(player, NOWHERE);
         results[name] = { from: round(from), over: round(from + await rise(t, player, 14) - SURFACE), isOnGround };
     }
-    t.log(results);
+    // Somebody who has jumped off the ground a moment ago looks the same
+    const jumped = [];
+    for (const presses of [false, true]) {
+        await land(t, player, 0.5, -9.5);
+        await hang(t, player, 0.5, -1.8, 0.5, 5);
+        await put(t, player, 0.5, -1.6, 0.5);
+        if (presses) press(player, NOWHERE);
+        player.applyKnockback({ x: 0, z: 0 }, 0.42);
+        jumped.push(await rise(t, player, 14));
+    }
+    t.log(results, jumped);
     for (const [name, { over }] of Object.entries(results)) t.near(over, 1.25, 0.1, `${name}, above the water`);
+    t.equal(jumped[1], jumped[0], "a jump off the ground with and without the press");
 }, { ticks: 600 });
 
 test("a press close to the ground gives nothing back", async (t) => {
