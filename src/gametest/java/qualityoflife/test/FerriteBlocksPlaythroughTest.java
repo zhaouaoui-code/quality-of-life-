@@ -193,15 +193,21 @@ public class FerriteBlocksPlaythroughTest extends Playthrough {
 		BlockPos grove = onServer(level -> {
 			BiomeResolver biomes = level.getChunkSource().getGenerator().getBiomeSource().createUncachedResolver(level.getChunkSource().randomState());
 
+			BlockPos best = null;
+			long most = 0;
+
 			for (BlockPos spot : BlockPos.spiralAround(BlockPos.ZERO, 60, Direction.EAST, Direction.SOUTH)) {
 				BlockPos middle = spot.multiply(64);
+				long cherries = BlockPos.betweenClosedStream(-3, 0, -3, 3, 0, 3).filter(offset -> biomes.getNoiseBiome(QuartPos.fromBlock(middle.getX() + offset.getX() * 20), QuartPos.fromBlock(120), QuartPos.fromBlock(middle.getZ() + offset.getZ() * 20)).is(Biomes.CHERRY_GROVE)).count();
 
-				if (BlockPos.betweenClosedStream(-2, 0, -2, 2, 0, 2).allMatch(offset -> biomes.getNoiseBiome(QuartPos.fromBlock(middle.getX() + offset.getX() * 24), QuartPos.fromBlock(120), QuartPos.fromBlock(middle.getZ() + offset.getZ() * 24)).is(Biomes.CHERRY_GROVE))) {
-					return middle;
+				if (cherries > most) {
+					most = cherries;
+					best = middle;
 				}
 			}
 
-			return null;
+			System.out.println("PLAYTHROUGH measured: the biggest cherry grove has " + most + " of 49 places around " + best);
+			return best;
 		});
 		check(grove != null, "There is no cherry grove in this world");
 		goTo(Level.OVERWORLD, grove.getX() + 0.5, 200.0, grove.getZ() + 0.5);

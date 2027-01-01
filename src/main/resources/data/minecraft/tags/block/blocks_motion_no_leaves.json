@@ -8,6 +8,16 @@
     "quality_of_life:soul_fire_tnt",
     "quality_of_life:smoke_tnt",
     "quality_of_life:nausea_tnt",
-    "quality_of_life:mining_tnt"
+    "quality_of_life:mining_tnt",
+    "quality_of_life:ferrite",
+    "quality_of_life:iron_ferrite",
+    "quality_of_life:thermite",
+    "quality_of_life:polished_ferrite",
+    "quality_of_life:ferrite_bricks",
+    "quality_of_life:cracked_ferrite_bricks",
+    "quality_of_life:ferrite_tiles",
+    "quality_of_life:chiseled_ferrite",
+    "quality_of_life:ferrite_pillar",
+    "quality_of_life:ironbound_ferrite"
   ]
 }

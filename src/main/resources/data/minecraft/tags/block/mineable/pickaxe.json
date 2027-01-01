@@ -23,6 +23,7 @@
     "quality_of_life:ferrite_slab",
     "quality_of_life:polished_ferrite_slab",
     "quality_of_life:ferrite_brick_slab",
-    "quality_of_life:ferrite_tile_slab"
+    "quality_of_life:ferrite_tile_slab",
+    "quality_of_life:polished_ferrite_pressure_plate"
   ]
 }

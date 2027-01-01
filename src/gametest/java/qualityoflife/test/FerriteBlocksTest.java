@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -33,6 +34,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityTypes;
@@ -102,7 +104,7 @@ public class FerriteBlocksTest {
 			text = text.replace(name.getKey().substring(2), name.getValue());
 		}
 
-		return text.replaceAll("minecraft:([a-z_/]*ferrite)", "quality_of_life:$1");
+		return text.replace("ferrite_pillar_side", "ferrite_pillar").replaceAll("minecraft:([a-z_/]*ferrite)", "quality_of_life:$1");
 	}
 
 	/** The block of the game that does the same. */
@@ -149,7 +151,8 @@ public class FerriteBlocksTest {
 						String name = translate(file.getFileName().toString());
 						Path ours = find(folder.formatted(QualityOfLife.MOD_ID) + "/" + name);
 
-						if (!name.contains("ferrite") || name.equals("ferrite.json")) {
+						// Chiseled tuff has another picture on top, chiseled ferrite is like chiseled deepslate.
+						if (!name.contains("ferrite") || name.equals("ferrite.json") || file.getFileName().toString().startsWith("chiseled_tuff")) {
 							continue;
 						}
 
@@ -249,7 +252,7 @@ public class FerriteBlocksTest {
 
 		for (Map.Entry<String, Set<String>> kind : Map.of("models/block", models, "textures/block", pictures).entrySet()) {
 			try (Stream<Path> files = Files.list(find("assets/quality_of_life/" + kind.getKey()))) {
-				files.map(file -> "block/" + file.getFileName().toString().replaceAll("\\..*", "")).filter(name -> name.contains("ferrite") && !name.matches("block/(ferrite|ferrite_mirrored|iron_ferrite)") && !kind.getValue().contains(name))
+				files.map(file -> "block/" + file.getFileName().toString().replaceAll("\\..*", "")).filter(name -> name.contains("ferrite") && !name.matches("block/(ferrite|ferrite_mirrored|iron_ferrite|pan_.*)") && !kind.getValue().contains(name))
 						.forEach(name -> problems.add("Nobody uses " + kind.getKey() + " " + name));
 			}
 		}
@@ -378,7 +381,7 @@ public class FerriteBlocksTest {
 		ServerLevel level = helper.getLevel();
 		ServerPlayer player = CoffeeTest.player(helper, ItemStack.EMPTY);
 		BlockPos spot = PLACE.above();
-		Set<String> seen = new TreeSet<>();
+		Map<Block, Set<BlockState>> seen = new HashMap<>();
 		List<String> problems = new ArrayList<>();
 		int tries = 0;
 
@@ -414,7 +417,7 @@ public class FerriteBlocksTest {
 									}
 
 									if (ours != null) {
-										seen.add(ours.toString());
+										seen.computeIfAbsent(block, key -> new HashSet<>()).add(ours);
 									}
 								}
 							}
@@ -426,9 +429,14 @@ public class FerriteBlocksTest {
 
 		CoffeeTest.leave(player);
 		clear(helper);
-		System.out.println("FERRITE was placed in " + tries + " ways as " + seen.size() + " different states");
-		// The stairs alone have 4 directions, 2 halves and water.
-		helper.assertTrue(seen.size() > 200, "There were only " + seen.size() + " states");
+		System.out.println("FERRITE was placed in " + tries + " ways as " + seen.values().stream().mapToInt(Set::size).sum() + " different states");
+
+		for (Block block : ALL) {
+			// Stairs in 4 directions, both ways up, in air and in water
+			int least = block instanceof StairBlock ? 16 : block instanceof SlabBlock ? 4 : block instanceof WallBlock ? 6 : block == FerriteBlocks.PILLAR ? 3 : block == FerriteBlocks.BUTTON ? 12 : 1;
+			helper.assertTrue(seen.getOrDefault(block, Set.of()).size() >= least, block + " was only placed as " + seen.get(block));
+		}
+
 		finish(helper, problems.stream().distinct().limit(20).toList());
 	}
 
@@ -576,6 +584,29 @@ public class FerriteBlocksTest {
 		CoffeeTest.leave(player);
 		clear(helper);
 		helper.succeed();
+	}
+
+	/** Water runs over them and around them, like around every rock. */
+	@GameTest(maxTicks = 100)
+	public void waterDoesNotWashItAway(GameTestHelper helper) {
+		List<Block> rocks = Stream.concat(CUBES.stream(), Stream.of(Ferrite.FERRITE, Ferrite.IRON_FERRITE, Ferrite.THERMITE)).toList();
+		List<Block> shapes = ALL.stream().filter(block -> !CUBES.contains(block) && block != FerriteBlocks.BUTTON).toList();
+		Map<BlockPos, Block> places = new HashMap<>();
+		BlockPos.betweenClosed(0, 0, 0, 7, 0, 7).forEach(pos -> places.put(pos.immutable(), rocks.get((pos.getX() * 3 + pos.getZ()) % rocks.size())));
+
+		for (int i = 0; i < shapes.size(); i++) {
+			places.put(new BlockPos(i % 4 * 2, 1, i / 4 * 2), shapes.get(i));
+		}
+
+		places.forEach(helper::setBlock);
+		BlockPos.betweenClosed(0, 3, 0, 7, 3, 7).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.WATER));
+		helper.runAfterDelay(60, () -> {
+			places.forEach((pos, block) -> helper.assertBlockPresent(block, pos));
+			BlockPos below = new BlockPos(1, 1, 1);
+			helper.assertTrue(helper.getBlockState(below).getFluidState().is(FluidTags.WATER), "No water came to them");
+			clear(helper);
+			helper.succeed();
+		});
 	}
 
 	// Redstone
