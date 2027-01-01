@@ -173,35 +173,6 @@ test("staying and following", async (t) => {
     t.ok(lead.isLeashed && distance(one, q) < 5, "it runs away from who holds its lead");
 }, { ticks: 1600 });
 
-for (const number of [0, 1, 2, 3, 4, 5]) test(`TRIAL owner away ${number}`, async (t) => {
-    const p = t.player(0, 0, 0), q = t.player(10, 0, 10), old = number % 2 === 1, times = [];
-    await t.wait(20);
-    const one = await own(t, p, await goat(t, 3, 0));
-    if (old) one.triggerEvent("quality_of_life:trial_old");
-    for (let i = 0; i < 22; i++) {
-        one.teleport(t.at(3, 0, 0));
-        await use(t, p, one);
-        const { x, z } = one.location;
-        p.teleport(t.at(30, 0, 20));
-        await t.wait(i % 2 ? 300 : 40 + i * 5);
-        await use(t, q, one);
-        if (i % 4 < 2) await use(t, p, one, "minecraft:bucket", 1);
-        await use(t, p, one);
-        const now = state(one);
-        p.teleport(t.at(30, 0, 20));
-        const way = [], start = system.currentTick;
-        let j = 0;
-        for (; j < 300 && distance(one, p) >= 5; j++) {
-            if (j % 20 === 0) way.push(`${j} ${distance(one, p).toFixed(1)} ${state(one)} ${one.target?.typeId ?? "-"} ${Math.hypot(one.getVelocity().x, one.getVelocity().z).toFixed(2)} [${(one.location.x - t.origin.x).toFixed(1)} ${one.location.y} ${(one.location.z - t.origin.z).toFixed(1)}] p[${(p.location.x - t.origin.x).toFixed(1)} ${p.location.y} ${(p.location.z - t.origin.z).toFixed(1)}] ${p.isOnGround}`);
-            await t.wait(1);
-        }
-        times.push(system.currentTick - start);
-        if (j > 20) t.log("LATE", old ? "old" : "new", i, now, j, way);
-        await t.wait(20);
-    }
-    t.log("AWAY", old ? "old" : "new", "late", times.filter((n) => n > 90).length, times.join(" "));
-}, { ticks: 9000 });
-
 test("following on foot", async (t) => {
     const p = t.player(0, 0, 0);
     await t.wait(20);
@@ -252,12 +223,15 @@ test("ramming creepers", async (t) => {
         const creeper = t.spawn("minecraft:creeper", x, 0, 0);
         const { log, health, blows } = await fight(t, one, creeper, 600);
         t.log("hits", log, "health", health, blows, "killed by", killers, "explosions", bangs, creeper.isValid ? `gone away, ${distance(creeper, p)} blocks` : "");
-        // One that flew out of sight would come back together with the next one
-        if (creeper.isValid) creeper.remove();
+        // One that flew out of sight sometimes goes away. It would come back together with the next one
+        if (creeper.isValid) {
+            t.ok(distance(creeper, p) > 12, "one is still there");
+            creeper.remove();
+        }
         await t.wait(100);
     }
     t.equal(bangs.length, 0, "explosions");
-    t.ok(killers.filter((killer) => killer === GOAT).length >= 4, "the goat kills them");
+    t.ok(killers.length >= 2 && killers.every((killer) => killer === GOAT), `who kills them: ${killers}`);
     t.ok(t.health(one) >= 20, "it is hurt");
 }, { ticks: 4600 });
 
