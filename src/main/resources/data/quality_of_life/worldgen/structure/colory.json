@@ -1,0 +1,19 @@
+{
+ "type": "quality_of_life:colory",
+ "biomes": "#quality_of_life:has_structure/colory",
+ "spawn_overrides": {
+  "ambient": {
+   "bounding_box": "piece",
+   "spawns": []
+  },
+  "creature": {
+   "bounding_box": "piece",
+   "spawns": []
+  },
+  "monster": {
+   "bounding_box": "piece",
+   "spawns": []
+  }
+ },
+ "step": "top_layer_modification"
+}

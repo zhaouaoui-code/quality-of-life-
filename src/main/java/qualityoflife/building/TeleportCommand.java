@@ -222,7 +222,7 @@ public final class TeleportCommand {
 	}
 
 	/** Where the feet of a player are who stands in this block, or null if they would fall, drown, burn or get stuck. */
-	private static @Nullable Vec3 findFooting(ServerLevel level, BlockPos pos) {
+	public static @Nullable Vec3 findFooting(ServerLevel level, BlockPos pos) {
 		Vec3 feet = DismountHelper.findSafeDismountLocation(EntityTypes.PLAYER, level, pos, true);
 		return feet == null || level.containsAnyLiquid(EntityTypes.PLAYER.getDimensions().makeBoundingBox(feet)) || !level.getWorldBorder().isWithinBounds(feet) ? null : feet;
 	}

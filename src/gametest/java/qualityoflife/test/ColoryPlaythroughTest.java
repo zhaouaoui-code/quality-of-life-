@@ -1,0 +1,243 @@
+package qualityoflife.test;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.stream.DoubleStream;
+import java.util.stream.IntStream;
+
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
+import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.player.ChatVisiblity;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.phys.Vec3;
+
+import qualityoflife.colory.ColoryPiece;
+import qualityoflife.gremlin.OreJock;
+
+/** Looks for Colories in real worlds, and at what has become of them there: how many there are and where, whether they are whole, who lives in them, and how one gets there. */
+public class ColoryPlaythroughTest extends Playthrough {
+	private static final List<String> SEEDS = List.of("42", "colory", "gremlins", "jocks");
+	/** In squares in which the game asks for one. */
+	private static final int RADIUS = 5;
+	/** The server must not think for too long at once. */
+	private static final int VISITS = 12;
+	private List<ColoryPiece> colories = List.of();
+	private final Set<String> problems = new HashSet<>();
+
+	@Override
+	public void runTest(ClientGameTestContext context) {
+		if (!"colory".equals(System.getenv("PLAYTHROUGH_PART"))) {
+			return;
+		}
+
+		this.context = context;
+
+		for (String seed : SEEDS) {
+			TestWorldSave save;
+
+			try (TestSingleplayerContext singleplayer = context.worldBuilder().setUseConsistentSettings(false).adjustSettings(settings -> {
+				settings.setSeed(seed);
+				settings.setGameMode(WorldCreationUiState.SelectedGameMode.CREATIVE);
+				settings.setDifficulty(Difficulty.NORMAL);
+				settings.setAllowCommands(true);
+			}).create()) {
+				this.world = singleplayer;
+				save = singleplayer.getWorldSave();
+				context.getInput().resizeWindow(1280, 720);
+				context.runOnClient(client -> client.options.chatVisibility().set(ChatVisiblity.HIDDEN));
+				context.waitTicks(60);
+				step("where they are in " + seed, this::find);
+				step("blocks in " + seed, this::visit);
+				step("arriving in " + seed, () -> arrive(seed));
+				step("pictures in " + seed, () -> photographSome(seed));
+				step("leaving and coming back in " + seed, this::leave);
+			}
+
+			try (TestSingleplayerContext singleplayer = save.open()) {
+				this.world = singleplayer;
+				step("the next day in " + seed, this::comeBack);
+			}
+		}
+
+		finish();
+	}
+
+	private void find() {
+		Colories.Found found = onServer(level -> Colories.in(Caves.world(level), RADIUS));
+		colories = found.starts().stream().map(ColoryPiece::of).sorted(Comparator.comparingDouble(colory -> colory.middle().distSqr(new BlockPos(0, 0, 0)))).toList();
+		int side = 2 * RADIUS * onServer(level -> Structures.placement(level, "colories").spacing()) * 16;
+		double nearest = colories.stream().flatMapToDouble(one -> colories.stream().filter(other -> other != one).mapToDouble(other -> Math.hypot(one.middle().getX() - other.middle().getX(), one.middle().getZ() - other.middle().getZ()))).min().orElse(0.0);
+		double[] gaps = colories.stream().mapToDouble(one -> colories.stream().filter(other -> other != one).mapToDouble(other -> Math.hypot(one.middle().getX() - other.middle().getX(), one.middle().getZ() - other.middle().getZ())).min().orElse(0.0)).sorted().toArray();
+		System.out.println("PLAYTHROUGH measured: " + colories.size() + " of " + found.asked() + " in " + side + " x " + side + " blocks, one in " + (int) Math.sqrt((double) side * side / colories.size()) + " squared, the next one is "
+				+ (int) gaps[gaps.length / 2] + " blocks away, at least " + (int) nearest + ", heights " + colories.stream().map(colory -> colory.middle().getY()).sorted().toList() + ", " + found.time() / 1000000 / found.asked() + " ms each with all processors");
+		check(nearest >= 300.0, "Two are only " + nearest + " blocks apart");
+	}
+
+	private void visit() {
+		List<Colories.Report> reports = new ArrayList<>();
+
+		for (ColoryPiece colory : colories.stream().limit(VISITS).toList()) {
+			long time = System.nanoTime();
+			// As if somebody came there for the first time.
+			command("forceload add " + (colory.middle().getX() - 24) + " " + (colory.middle().getZ() - 24) + " " + (colory.middle().getX() + 24) + " " + (colory.middle().getZ() + 24));
+			context.waitTicks(20);
+			Colories.Report report = onServer(level -> Colories.report(level, colory));
+			System.out.println("PLAYTHROUGH measured: " + report + " after " + (System.nanoTime() - time) / 1000000 + " ms");
+			reports.add(report);
+			problems.addAll(report.problems());
+			problems.addAll(onServer(level -> Colories.wrongInside(level, colory, false)));
+			problems.addAll(onServer(level -> Colories.isOpen(level, colory)) ? List.of("one is open") : List.of());
+			command("forceload remove all");
+		}
+
+		Map<String, Integer> sums = new TreeMap<>();
+		reports.forEach(report -> report.counts().forEach((name, count) -> sums.merge(name, count, Integer::sum)));
+		System.out.println("PLAYTHROUGH measured: " + reports.size() + " of them have together " + sums + ", room wide/deep/high at least " + reports.stream().mapToInt(Colories.Report::wide).min().orElse(0) + "/"
+				+ reports.stream().mapToInt(Colories.Report::deep).min().orElse(0) + "/" + reports.stream().mapToInt(Colories.Report::high).min().orElse(0));
+		report();
+	}
+
+	private void report() {
+		List<String> all = List.copyOf(problems);
+		problems.clear();
+		check(all.isEmpty(), all.size() + " problems: " + all.stream().limit(12).toList());
+	}
+
+	private void arrive(String seed) {
+		for (int i = 0; i < 10; i++) {
+			double angle = i * 2.4;
+			double far = 400.0 * i;
+			goTo(Level.OVERWORLD, Math.cos(angle) * far, 200.0, Math.sin(angle) * far);
+			server(level -> player().setGameMode(GameType.CREATIVE));
+			long time = System.nanoTime();
+			command("execute as @p at @s run teleport colory");
+			long taken = (System.nanoTime() - time) / 1000000;
+			context.waitTicks(5);
+			String answer = onServer(level -> {
+				Vec3 feet = player().position();
+				ColoryPiece colory = colories.stream().min(Comparator.comparingDouble(one -> one.middle().distToCenterSqr(feet))).orElseThrow();
+				double far1 = feet.subtract(Vec3.atBottomCenterOf(colory.middle())).horizontalDistance();
+				boolean isGood = far1 > 9.5 && far1 < 15.5 && player().hasEffect(MobEffects.NIGHT_VISION) && !level.containsAnyLiquid(player().getBoundingBox()) && level.noCollision(player()) && !colory.isHollow(player().blockPosition())
+						&& Colories.look(level, player().getEyePosition(), Colories.front(colory, 7.0, 0.0, 2.0)).getLocation().distanceTo(Colories.front(colory, 7.0, 0.0, 2.0)) < 1.0;
+				problems.addAll(isGood ? List.of() : List.of("arrived at " + feet + " for " + colory.middle().toShortString()));
+				return "came to " + feet + ", " + (int) far1 + " blocks from the middle of the Colory at " + colory.middle().toShortString() + (isGood ? "" : " WRONG");
+			});
+			System.out.println("PLAYTHROUGH measured: in " + seed + " from " + (int) far + " blocks away the player " + answer + " after " + taken + " ms");
+
+			if (i % 3 == 0) {
+				photograph("colory-arrival-" + seed + "-" + i);
+			}
+		}
+
+		report();
+	}
+
+	/** From the cave, from above, and from inside. */
+	private void photographSome(String seed) {
+		for (int i = 0; i < 4; i++) {
+			ColoryPiece colory = colories.get(i + 1);
+			goTo(Level.OVERWORLD, colory.middle().getX(), colory.middle().getY() + 3, colory.middle().getZ());
+			server(level -> player().addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 20000, 0, false, false)));
+			String name = "colory-" + seed + "-" + i;
+			view(colory, Colories.front(colory, 12.0, 4.0, 3.0), Colories.front(colory, 0.0, 0.0, 2.0));
+			photograph(name + "-near");
+			view(colory, Colories.front(colory, 17.0, -6.0, 7.0), Colories.front(colory, 2.0, 0.0, 1.0));
+			photograph(name + "-far");
+			Vec3[] inside = onServer(level -> bestInside(level, colory));
+			view(colory, inside[0], inside[1]);
+			photograph(name + "-inside");
+		}
+	}
+
+	/** Puts the eyes there, or as near as they can be to that place without being in the rock. */
+	private void view(ColoryPiece colory, Vec3 eyes, Vec3 target) {
+		server(level -> {
+			player().setGameMode(GameType.SPECTATOR);
+			Vec3 front = Colories.front(colory, 7.0, 0.0, 2.5);
+			Vec3 open = colory.isHollow(BlockPos.containing(eyes)) ? eyes : Colories.look(level, front, eyes).getLocation().lerp(front, 0.1);
+			player().teleportTo(open.x, open.y - Colories.EYES, open.z);
+		});
+		context.waitTicks(5);
+		lookAt(target);
+		context.waitTicks(3);
+	}
+
+	/** From where one sees most of those who live there at once. */
+	static Vec3[] bestInside(ServerLevel level, ColoryPiece colory) {
+		List<Vec3> all = new ArrayList<>();
+		Colories.gremlins(level, colory).forEach(gremlin -> all.add(gremlin.getBoundingBox().getCenter()));
+		Colories.jocks(level, colory).forEach(jock -> all.add(jock.getBoundingBox().getCenter()));
+		Vec3 middle = all.stream().reduce(Vec3.ZERO, Vec3::add).scale(1.0 / Math.max(1, all.size()));
+		Vec3 best = Vec3.atCenterOf(colory.middle());
+		double most = -Double.MAX_VALUE;
+
+		for (BlockPos pos : BlockPos.betweenClosed(colory.middle().offset(-5, 1, -5), colory.middle().offset(5, 3, 5))) {
+			Vec3 eyes = Vec3.atCenterOf(pos);
+
+			if (!colory.isHollow(pos)) {
+				continue;
+			}
+
+			Vec3 ahead = middle.subtract(eyes).normalize();
+			double widest = all.stream().mapToDouble(one -> one.subtract(eyes).normalize().dot(ahead)).min().orElse(1.0);
+			double nearest = all.stream().mapToDouble(eyes::distanceTo).min().orElse(0.0);
+			double good = Math.min(widest, 0.8) * 4.0 + Math.min(nearest, 3.0);
+
+			if (good > most) {
+				most = good;
+				best = eyes;
+			}
+		}
+
+		return new Vec3[] {best, middle};
+	}
+
+	/** Nobody is there for a while, and then somebody comes near, goes away and comes back. */
+	private void leave() {
+		for (ColoryPiece colory : colories.stream().limit(3).toList()) {
+			BlockPos middle = colory.middle();
+			goTo(Level.OVERWORLD, middle.getX() + 200.0, 150.0, middle.getZ());
+			context.waitTicks(200);
+
+			for (double far : new double[] {60.0, 200.0, 100.0, 14.0}) {
+				goTo(Level.OVERWORLD, middle.getX() + far, middle.getY() + far / 4.0, middle.getZ());
+				context.waitTicks(200);
+			}
+
+			problems.addAll(onServer(level -> Colories.wrongInside(level, colory, false)));
+		}
+
+		report();
+		ColoryPiece last = colories.getFirst();
+		goTo(Level.OVERWORLD, last.middle().getX() + 9, last.middle().getY() + 3, last.middle().getZ());
+	}
+
+	private void comeBack() {
+		ColoryPiece first = colories.getFirst();
+		command("time add 24000");
+		context.waitTicks(100);
+		problems.addAll(onServer(level -> Colories.wrongInside(level, first, false)));
+
+		for (ColoryPiece colory : colories.stream().skip(1).limit(VISITS - 1).toList()) {
+			goTo(Level.OVERWORLD, colory.middle().getX() + 20.0, colory.middle().getY(), colory.middle().getZ());
+			problems.addAll(onServer(level -> Colories.wrongInside(level, colory, false)));
+		}
+
+		report();
+	}
+}

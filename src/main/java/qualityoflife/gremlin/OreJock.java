@@ -1,6 +1,8 @@
 package qualityoflife.gremlin;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -11,9 +13,11 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.SpawnGroupData;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -26,11 +30,14 @@ import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /** The big brother of all gremlins of its world, made of all their ores. Unlike them it fights, a little better than the leaders of zombies. */
@@ -41,6 +48,8 @@ public class OreJock extends Monster implements Shining {
 	public static final double DAMAGE = 6.0;
 	/** How long it takes to lift both fists, smash them down and lower them. */
 	public static final int SMASH_TICKS = 12;
+	/** How long it only roars and drums on the floor when somebody disturbs it at home. */
+	public static final int ROAR_TICKS = 24;
 
 	/** Tells clients that it smashes. The same number as for iron golems. */
 	private static final byte SMASH_EVENT = 4;
@@ -48,6 +57,10 @@ public class OreJock extends Monster implements Shining {
 
 	public final JockType kind;
 	private int smashTicks;
+	/** Whether it rests until somebody disturbs it, and how much longer it roars at whoever did. */
+	private boolean isResting;
+	private int roarTicks;
+	private @Nullable LivingEntity disturber;
 
 	public OreJock(EntityType<? extends OreJock> type, Level level, JockType kind) {
 		super(type, level);
@@ -87,6 +100,102 @@ public class OreJock extends Monster implements Shining {
 	/** Whether it came out of deepslate, and looks like it. */
 	public boolean isDeepslate() {
 		return this.entityData.get(DEEPSLATE);
+	}
+
+	/** For those who were always there, whatever they stand on. */
+	public void setDeepslate(boolean isDeepslate) {
+		this.entityData.set(DEEPSLATE, isDeepslate && this.kind.canBeDeepslate());
+	}
+
+	/** From now on it minds its own business, until it sees somebody whom it would fight. */
+	public void rest() {
+		this.isResting = true;
+	}
+
+	/** Whether it still does. While it roars it no longer does. */
+	public boolean isResting() {
+		return this.isResting && this.roarTicks == 0;
+	}
+
+	/** Whoever wakes it has about a second to get ready. */
+	private void wakeUp(ServerLevel level, @Nullable LivingEntity by) {
+		this.roarTicks = ROAR_TICKS;
+		this.disturber = by;
+		level.broadcastEntityEvent(this, SMASH_EVENT);
+		playSound(SoundEvents.RAVAGER_ROAR, 1.5F, 0.8F);
+	}
+
+	@Override
+	public void setTarget(@Nullable LivingEntity target) {
+		if (!this.isResting || target == null) {
+			super.setTarget(target);
+		} else if (this.roarTicks == 0 && level() instanceof ServerLevel level) {
+			wakeUp(level, target);
+		}
+	}
+
+	@Override
+	protected void customServerAiStep(ServerLevel level) {
+		super.customServerAiStep(level);
+
+		if (this.roarTicks == 0) {
+			return;
+		}
+
+		getNavigation().stop();
+
+		if (this.disturber != null) {
+			getLookControl().setLookAt(this.disturber, 30.0F, 30.0F);
+		}
+
+		if (--this.roarTicks == 0) {
+			this.isResting = false;
+			this.disturber = null;
+		} else if (this.roarTicks % SMASH_TICKS == 0) {
+			level.broadcastEntityEvent(this, SMASH_EVENT);
+		}
+
+		// Its fists come down in the middle of the movement.
+		if (this.roarTicks % SMASH_TICKS == SMASH_TICKS / 2) {
+			playSound(SoundEvents.IRON_GOLEM_ATTACK, 1.0F, 0.6F);
+			level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, getBlockStateOn()), getX(), getY() + 0.1, getZ(), 24, 0.7, 0.1, 0.7, 0.1);
+		}
+	}
+
+	/** While it rests behind a wall, nothing that happens on the other side reaches it. */
+	private boolean isOutOfReach(@Nullable Entity from, @Nullable Vec3 place) {
+		if (!isResting() || from == null && place == null) {
+			return false;
+		}
+
+		return !(from != null && hasLineOfSight(from) || place != null && level().clip(new ClipContext(place, getEyePosition(), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this)).getType() == HitResult.Type.MISS);
+	}
+
+	@Override
+	public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+		if (isOutOfReach(source.getEntity(), source.getSourcePosition())) {
+			return false;
+		}
+
+		boolean isHurt = super.hurtServer(level, source, amount);
+
+		if (isHurt && isResting() && isAlive()) {
+			wakeUp(level, source.getEntity() instanceof LivingEntity attacker ? attacker : null);
+		}
+
+		return isHurt;
+	}
+
+	@Override
+	public boolean addEffect(MobEffectInstance effect, @Nullable Entity from) {
+		return !isOutOfReach(from, null) && super.addEffect(effect, from);
+	}
+
+	@Override
+	public void knockback(double strength, double x, double z, @Nullable DamageSource source, float amount, boolean isExtra) {
+		if (!isResting()) {
+			super.knockback(strength, x, z, source, amount, isExtra);
+		}
 	}
 
 	@Override
@@ -141,8 +250,8 @@ public class OreJock extends Monster implements Shining {
 
 	/** Like someone who moves heavy rocks around. */
 	@Override
-	protected SoundEvent getAmbientSound() {
-		return this.kind.sounds.getPlaceSound();
+	protected @Nullable SoundEvent getAmbientSound() {
+		return isResting() ? null : this.kind.sounds.getPlaceSound();
 	}
 
 	@Override
@@ -157,18 +266,20 @@ public class OreJock extends Monster implements Shining {
 
 	@Override
 	protected void playStepSound(BlockPos pos, BlockState state) {
-		playSound(SoundEvents.IRON_GOLEM_STEP, 0.6F, 0.7F);
+		playSound(SoundEvents.IRON_GOLEM_STEP, isResting() ? 0.15F : 0.6F, 0.7F);
 	}
 
 	@Override
 	protected void addAdditionalSaveData(ValueOutput output) {
 		super.addAdditionalSaveData(output);
 		output.putBoolean("deepslate", isDeepslate());
+		output.putBoolean("resting", this.isResting);
 	}
 
 	@Override
 	protected void readAdditionalSaveData(ValueInput input) {
 		super.readAdditionalSaveData(input);
 		this.entityData.set(DEEPSLATE, input.getBooleanOr("deepslate", false));
+		this.isResting = input.getBooleanOr("resting", false);
 	}
 }

@@ -18,6 +18,8 @@
 		"CaveSpiderMixin",
 		"ChargedWeaponMixin",
 		"ChunkGeneratorMixin",
+		"ColoryLocateMixin",
+		"ColoryNeighborsMixin",
 		"CreeperMixin",
 		"DashingEntityMixin",
 		"DashingMixin",

@@ -66,6 +66,11 @@ public class Gremlin extends PathfinderMob implements Shining {
 		return this.entityData.get(DEEPSLATE);
 	}
 
+	/** For those who were always there, whatever they stand on. */
+	public void setDeepslate(boolean isDeepslate) {
+		this.entityData.set(DEEPSLATE, isDeepslate && this.ore.canBeDeepslate());
+	}
+
 	@Override
 	public @Nullable SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty, EntitySpawnReason reason, @Nullable SpawnGroupData group) {
 		this.entityData.set(DEEPSLATE, this.ore.canBeDeepslate() && level.getBlockState(blockPosition().below()).is(BlockTags.DEEPSLATE_ORE_REPLACEABLES));

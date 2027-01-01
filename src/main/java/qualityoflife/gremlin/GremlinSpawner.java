@@ -36,6 +36,7 @@ import net.minecraft.world.phys.AABB;
 import org.jspecify.annotations.Nullable;
 
 import qualityoflife.QualityOfLife;
+import qualityoflife.colory.Colory;
 
 /**
  * Spawns gremlins underground around players, but not where someone has placed lights: see {@link PlacedLights}. Which one it is
@@ -403,7 +404,7 @@ public final class GremlinSpawner {
 
 			if (!level.isEmptyBlock(below)) {
 				boolean isGood = level.isEmptyBlock(pos.above()) && level.getBlockState(below).isFaceSturdy(level, below, Direction.UP)
-						&& isUnderground(level, pos) && isAwayFromPlayers(level, pos) && !lights.areAround(pos);
+						&& isUnderground(level, pos) && isAwayFromPlayers(level, pos) && !lights.areAround(pos) && !Colory.isInside(level, pos);
 				return isGood ? pos.immutable() : null;
 			}
 		}
