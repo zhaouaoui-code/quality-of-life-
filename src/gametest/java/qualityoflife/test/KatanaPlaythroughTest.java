@@ -765,7 +765,7 @@ public class KatanaPlaythroughTest extends Playthrough {
 			boolean sneaks = arm == HumanoidArm.RIGHT;
 			clear();
 			zoom(45);
-			watch(at(3.5, 1.7, 2.8), at(0.5, 1.0, 1.7));
+			watch(at(4.2, 1.8, 3.2), at(0.5, 1.0, 2.35));
 			ServerPlayer samurai = onServer(level -> samurai(level, at(0.5, 0.0, 0.7), 0.0F, thin, arm));
 			Mob husk = onServer(level -> strongHusk(level, at(0.5, 0.0, 3.0)));
 			server(level -> samurai.setShiftKeyDown(sneaks));
