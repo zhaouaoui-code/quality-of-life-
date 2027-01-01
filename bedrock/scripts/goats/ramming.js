@@ -1,5 +1,5 @@
 // What makes a ram of the attack of a tame goat: it lowers its head on the way, and whoever it hits flies far away.
-import { world } from "@minecraft/server";
+import { system, world } from "@minecraft/server";
 import { playSound } from "../lib/places.js";
 import { isBoss } from "../lib/who.js";
 
@@ -8,7 +8,9 @@ import { isBoss } from "../lib/who.js";
 
 const GOATS = { entityTypes: ["minecraft:goat"] };
 /** How hard it throws somebody back, and how much of that a young one can do. */
-const FORCE = 3.5, LIFT = 0.4, YOUNG = 0.4;
+const FORCE = 1.9, LIFT = 0.4, YOUNG = 0.4;
+/** A ram dazes creepers for this many ticks, so that they aren't back before the goat can ram again. */
+const DAZED = 80;
 const SCREAMER = 1;
 
 /** @param {Entity} goat @param {"prepare_ram" | "ram_impact"} sound */
@@ -47,6 +49,15 @@ world.afterEvents.entityHitEntity.subscribe(({ damagingEntity: goat, hitEntity: 
     move(goat, "raise_head");
     cry(goat, "ram_impact");
     if (!enemy.isValid || isBoss(enemy)) return;
+    if (enemy.typeId === "minecraft:creeper") {
+        enemy.triggerEvent("minecraft:stop_exploding");
+        enemy.addEffect("slowness", DAZED, { amplifier: 3, showParticles: false });
+    }
     const { x, z } = away(goat, enemy), force = FORCE * (goat.hasComponent("minecraft:is_baby") ? YOUNG : 1);
-    enemy.applyKnockback({ x: x * force, z: z * force }, LIFT);
+    // The game pushes them too, but not when somebody else hit them right before. A tick later this push can be taken back, so that they always fly as far
+    system.run(() => {
+        if (!enemy.isValid) return;
+        enemy.clearVelocity();
+        enemy.applyKnockback({ x: x * force, z: z * force }, LIFT);
+    });
 }, GOATS);

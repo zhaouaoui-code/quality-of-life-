@@ -23,6 +23,8 @@ PAUSE = 4
 WATCH, WATCH_WITH_OWNER = 10, 18
 # How near the enemy is when a goat lowers its head, and how far away when it gives up
 RUN_UP, TOO_FAR = 8, 11
+# The same for a goat on a lead. It keeps within 4 blocks of where it is tied, is pulled back from 7 on, and the lead tears at 12
+REACH_ON_LEAD = 5
 # What a goat does. "follows" also means that it is ready to ram somebody, "runs" that it does so with its head down, and "rests" that it just did
 STATE = full("goat")
 
@@ -39,21 +41,29 @@ def is_not(name):
 SPARED = [is_not("villager"), is_not("barista"), is_not("wandering_trader"), is_not("irongolem"), {"any_of": [is_not("inanimate"), is_family("gremlin")]}]
 HAS_TARGET = {"test": "has_target", "subject": "self", "value": True}
 NO_LEAD = {"test": "is_leashed", "subject": "self", "value": False}
+ON_LEAD = {**NO_LEAD, "value": True}
 IS_WILD = {"test": "is_tamed", "subject": "other", "value": False}
 # Those that leave people alone until somebody hurts them. Spiders do so in the light.
-PEACEFUL = [is_not("zombie_pigman"), is_not("enderman"), {"any_of": [is_not("piglin"), is_family("piglin_brute")]},
+PEACEFUL = [is_not("zombie_pigman"), is_not("baby_zombie_pigman"), is_not("enderman"), {"any_of": [is_not("piglin"), is_family("piglin_brute")]},
             {"any_of": [{"all_of": [is_not("spider"), is_not("cavespider")]}, {"test": "is_brightness", "subject": "other", "operator": "<", "value": 0.49}]}]
 # Who has a name or is on a lead belongs to somebody
 NOBODYS = [{**IS_WILD, "test": test} for test in ("is_tamed", "has_nametag", "is_leashed")]
 DANGEROUS = [{"any_of": [is_family("monster"), is_family("hoglin")]}, *PEACEFUL, *NOBODYS, *SPARED]
+# Who might hit back when it rammed them: also those that were left alone until somebody provoked them
+FIGHTERS = [{"any_of": [is_family("monster"), is_family("hoglin"), {**HAS_TARGET, "subject": "other"}]}, IS_WILD]
 
 
 def does(*states):
     return {"any_of": [{"test": "enum_property", "subject": "self", "domain": STATE, "value": state} for state in states]}
 
 
+def within(distance, *filters):
+    """Who it goes for, and how far away they can be. On a lead it only takes those that the lead lets it reach."""
+    return [{"filters": {"all_of": [*filters, NO_LEAD]}, "max_dist": distance}, {"filters": {"all_of": [*filters, ON_LEAD]}, "max_dist": REACH_ON_LEAD}]
+
+
 def foes(*more):
-    return [{"filters": {"all_of": [*more, *SPARED]}, "max_dist": 16}]
+    return within(16, *more, *SPARED)
 
 
 def milking(group, variant):
@@ -105,13 +115,14 @@ def add_groups(groups, components):
             "priority": 1, "speed_multiplier": 1, "ignore_mob_damage": True,
             "damage_sources": ["campfire", "fire", "fire_tick", "freezing", "lightning", "lava", "magma", "temperature", "soul_campfire"],
         },
+        # It doesn't leap off a roof or a cliff any more: no way is as long as this
+        "minecraft:behavior.jump_to_block": {**components["minecraft:behavior.jump_to_block"], "minimum_path_length": 1000, "cooldown_range": [100000, 100000]},
     }
     groups[full("goat_tame_adult")] = {"minecraft:attack": {"damage": DAMAGE}}
     groups[full("goat_tame_baby")] = {"minecraft:attack": {"damage": BABY_DAMAGE}}
     groups[full("goat_follows")] = {
         "minecraft:movement": components["minecraft:movement"],
         "minecraft:knockback_resistance": {"value": 0},
-        "minecraft:behavior.jump_to_block": components["minecraft:behavior.jump_to_block"],
         "minecraft:behavior.follow_owner": {"priority": 5, "speed_multiplier": 0.9, "start_distance": 8, "stop_distance": 2, "post_teleport_distance": 2},
         # Like a wolf: not too far away for a fight either
         "minecraft:behavior.teleport_to_owner": {"priority": 1, "filters": {"all_of": [{"test": "owner_distance", "operator": ">", "value": 24}, HAS_TARGET, NO_LEAD]}},
@@ -122,30 +133,30 @@ def add_groups(groups, components):
         "minecraft:behavior.nearest_attackable_target": {
             "priority": 3, "must_see": True, "must_reach": True, "reselect_targets": True, "within_radius": WATCH_WITH_OWNER,
             "entity_types": [
-                {"filters": {"all_of": DANGEROUS}, "max_dist": WATCH},
-                {"filters": {"all_of": [*DANGEROUS, {"test": "distance_to_nearest_player", "subject": "other", "operator": "<=", "value": WATCH}]}, "max_dist": WATCH_WITH_OWNER},
+                *within(WATCH, *DANGEROUS),
+                {"filters": {"all_of": [*DANGEROUS, {"test": "distance_to_nearest_player", "subject": "other", "operator": "<=", "value": WATCH}, NO_LEAD]}, "max_dist": WATCH_WITH_OWNER},
             ],
         },
         "minecraft:interact": {"interactions": [*milk, telling("goat_told_to_stay", "action.interact.quality_of_life.goat_stay")]},
     }
     groups[full("goat_rams")] = {
-        "minecraft:behavior.melee_box_attack": {"priority": 2, "speed_multiplier": 1.6, "track_target": True, "cooldown_time": 0.1, "on_attack": {"event": full("goat_rammed"), "target": "self"}},
+        "minecraft:behavior.melee_box_attack": {"priority": 2, "speed_multiplier": 1.6, "track_target": True, "require_complete_path": True, "cooldown_time": 0.1, "on_attack": {"event": full("goat_rammed"), "target": "self"}},
         "minecraft:environment_sensor": {"triggers": [
             {"filters": {"all_of": [does("follows"), HAS_TARGET, {"test": "target_distance", "subject": "self", "operator": "<=", "value": RUN_UP}]}, "event": full("goat_lowers_head")},
             {"filters": {"all_of": [does("runs"), {"any_of": [{**HAS_TARGET, "value": False}, {"test": "target_distance", "subject": "self", "operator": ">", "value": TOO_FAR}]}]}, "event": full("goat_raises_head")},
+            {"filters": {"all_of": [does("follows", "runs"), ON_LEAD, HAS_TARGET, {"test": "target_distance", "subject": "self", "operator": ">", "value": REACH_ON_LEAD}]}, "event": full("goat_gives_up")},
         ]},
     }
     groups[full("goat_rests")] = {
         "minecraft:attack_cooldown": {"attack_cooldown_time": [PAUSE, PAUSE], "attack_cooldown_complete_event": {"event": full("goat_rested"), "target": "self"}},
         # It gets out of the way until it can ram again, which also gives it room for a run-up
         "minecraft:behavior.avoid_mob_type": {"priority": 2, "entity_types": [
-            {"filters": {"all_of": DANGEROUS}, "max_dist": 5, "max_flee": 8, "walk_speed_multiplier": 1.3, "sprint_speed_multiplier": 1.3}]},
+            {"filters": {"all_of": FIGHTERS}, "max_dist": 5, "max_flee": 8, "walk_speed_multiplier": 1.3, "sprint_speed_multiplier": 1.3}]},
     }
     groups[full("goat_stays")] = {
         "minecraft:movement": {"value": 0},
         # A blow doesn't push it away either
         "minecraft:knockback_resistance": {"value": 1},
-        "minecraft:behavior.jump_to_block": {**components["minecraft:behavior.jump_to_block"], "cooldown_range": [100000, 100000]},
         "minecraft:behavior.nearest_attackable_target": {"priority": 3, "entity_types": [{"filters": is_family("quality_of_life_nobody")}]},
         "minecraft:interact": {"interactions": [*milk, telling("goat_told_to_follow", "action.interact.quality_of_life.goat_follow")]},
     }
@@ -181,6 +192,7 @@ def add_events(events):
     events[full("goat_told_to_stay")] = {"trigger": full("goat_stays")}
     events[full("goat_lowers_head")] = {"set_property": {STATE: "runs"}}
     events[full("goat_raises_head")] = {"set_property": {STATE: "follows"}}
+    events[full("goat_gives_up")] = {"sequence": [{"filters": does("runs"), "trigger": full("goat_raises_head")}, {"reset_target": {}}]}
     # Only the script listens to this one. The one above would let it follow again
     events[full("goat_stops_running")] = {}
     events[full("goat_rammed")] = {"sequence": [{**step, "filters": does("follows", "runs")} for step in change(["goat_rests"], ["goat_rams"], "rests")]}

@@ -256,7 +256,7 @@ test("enemies always fly as far", async (t) => {
 }, { ticks: 1800 });
 
 // They only fight back when somebody attacks them, and hit hard
-for (const type of ["enderman", "polar_bear"]) test(`ramming a provoked ${type}`, async (t) => {
+for (const type of ["enderman", "polar_bear", "zombie_pigman"]) test(`ramming a provoked ${type}`, async (t) => {
     const p = t.player(0, 0, 0);
     await t.wait(20);
     const one = await own(t, p, await goat(t, -2, 0)), other = t.spawn(`minecraft:${type}`, 3, 0, 0);
@@ -264,8 +264,8 @@ for (const type of ["enderman", "polar_bear"]) test(`ramming a provoked ${type}`
     await t.wait(5);
     growUp(other);
     await hit(t, p, other);
-    // Then only the goat is left to fight back against
-    p.setGameMode(GameMode.Creative);
+    // Then only the goat is left to fight back against. An enderman would just leave
+    if (type !== "enderman") p.setGameMode(GameMode.Creative);
     const way = [], from = system.currentTick;
     const watch = system.runInterval(() => other.isValid && one.isValid && way.push(`${system.currentTick - from}: ${distance(one, other).toFixed(1)} ${state(one)}`), 10);
     t.cleanup.push(() => system.clearRun(watch));
