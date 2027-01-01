@@ -7,7 +7,7 @@ Below about every second **cherry grove** and every fifth **pale garden** that n
 From above you find them like this:
 
 - About 1 in 4 has an **opening**: a hole in the grass or in a slope, with moss and petals where the light falls in. Below pale gardens it is pale moss.
-- Of the others, about half have a **small spike of thermite** in the grass, 2 or 3 blocks high. Right below it is one of the cave's rooms, and a thin vein of thermite and ferrite leads down to it.
+- Of the others, about half have a **small spike of thermite** in the grass, 2 or 3 blocks high, now and then 4. Right below it is one of the cave's rooms, and a thin vein of thermite and ferrite leads down to it.
 - The rest shows nothing. You only come upon them from other caves, or while digging.
 
 With cheats on, `/quality_of_life:ferritecave` (or `/ferritecave`) brings you to the nearest one. You arrive in front of its opening or its spike. If there is neither, you stand right above its biggest room, and the chat says how many blocks below you the cave is. This can take up to a minute if nobody was there before, because the cave has to grow first.
