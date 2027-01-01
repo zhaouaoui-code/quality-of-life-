@@ -1,4 +1,4 @@
-import { Direction, EnchantmentType, GameMode, InputPermissionCategory, ItemStack, system, world } from "@minecraft/server";
+import { Direction, EnchantmentType, GameMode, InputPermissionCategory, ItemStack, system } from "@minecraft/server";
 import { test } from "./harness.js";
 
 const Q = "quality_of_life:";
@@ -405,28 +405,6 @@ test("a pouch is made of any bundle", async (t) => {
         t.equal(t.dropped(`${Q}shuriken_pouch`), i + 1, `pouches after the ${bundle}`);
     }
 }, { ticks: 400 });
-
-test("how things are picked up", async (t) => {
-    const p = t.player(0, 0, 0);
-    await t.wait(10);
-    const seen = (items) => { const list = []; try { for (const i of items) list.push(i?.typeId ?? String(i)); } catch (e) { list.push(String(e)); } return [typeof items, Array.isArray(items), items?.length, Object.prototype.toString.call(items), typeof items?.forEach, Object.getOwnPropertyNames(items ?? {}).slice(0, 8), list, JSON.stringify(items)]; };
-    for (const name of ["entityItemPickup", "entityItemDrop"]) world.afterEvents[name].subscribe((e) => { if (e.entity.name === p.name) t.log(name, seen(e.items)); });
-    world.beforeEvents.entityItemPickup.subscribe((e) => { if (e.entity.name === p.name) t.log("before", e.item.getComponent("minecraft:item")?.itemStack.typeId, e.item.getComponent("minecraft:item")?.itemStack.amount); });
-    world.afterEvents.playerInventoryItemChange.subscribe((e) => { if (e.player.name === p.name) t.log("slot", e.slot, e.beforeItemStack?.typeId, e.itemStack?.typeId, e.itemStack?.amount); });
-    for (const item of [new ItemStack("minecraft:stick", 5), new ItemStack(`${Q}shuriken_pouch`), new ItemStack("minecraft:red_bundle"), new ItemStack("minecraft:iron_sword")]) {
-        t.log("###", item.typeId);
-        t.dimension.spawnItem(item, p.location);
-        await t.wait(40);
-    }
-    const slots = p.getComponent("minecraft:inventory").container;
-    for (let i = 0; i < 36; i++) slots.setItem(i, new ItemStack("minecraft:stone", i === 7 ? 60 : 64));
-    await t.wait(5);
-    t.log("### a part");
-    t.dimension.spawnItem(new ItemStack("minecraft:stone", 10), p.location);
-    await t.wait(40);
-    p.dropSelectedItem();
-    await t.wait(10);
-});
 
 test("whoever makes a pouch gets back what was in the bundle", async (t) => {
     const p = t.player(0, 0, 0);

@@ -145,7 +145,8 @@ function correct(id, stacks, sign) {
     if (!work) return;
     /** @type {Counts} */
     const counts = new Map();
-    for (const stack of stacks) count(counts, stack, "");
+    // "for of" doesn't work with the lists of these events
+    stacks.forEach((stack) => count(counts, stack, ""));
     for (const [key, { kind, all, packed }] of counts) add(work.before, key, { kind, all, packed, stacks: [] }, sign);
 }
 world.afterEvents.entityItemDrop.subscribe(({ entity, items }) => {
