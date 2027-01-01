@@ -568,7 +568,7 @@ public class CafeTest {
 				// A narrow cave may come up to the surface there. The foundation fills it.
 				int lowest = ground[10];
 				int highest = ground[ground.length - 1];
-				holes += ground[0] < lowest - 3 ? 1 : 0;
+				holes += BlockPos.betweenClosedStream(box.inflatedBy(2, 0, 2)).filter(pos -> pos.getY() == box.minY()).anyMatch(pos -> world.ground(pos.getX(), pos.getZ()) < lowest - 4) ? 1 : 0;
 				helper.assertTrue(lowest >= world.generator().getSeaLevel(), "In the water, from " + lowest + " to " + highest + where);
 				// Between the places that it looked at there may be a bump or a hole.
 				helper.assertTrue(highest - lowest <= 6 && middle.getY() >= lowest - 1 && middle.getY() <= highest + 1, "The land goes from " + lowest + " to " + highest + where);
@@ -599,9 +599,10 @@ public class CafeTest {
 		}
 
 		Collections.sort(distances);
-		System.out.println("Café: " + all + ", " + holes + " of them over a cave, for " + squares + " chunks in savannas, " + directions + ", the next one is " + distances.get(distances.size() / 10) + " to "
+		System.out.println("Café: " + all + ", " + holes + " of them next to a hole, for " + squares + " chunks in savannas, " + directions + ", the next one is " + distances.get(distances.size() / 10) + " to "
 				+ distances.get(distances.size() * 9 / 10) + " blocks away, mostly " + distances.get(distances.size() / 2));
 		helper.assertTrue(all > squares / 2, "Only " + all + " cafés for " + squares + " chunks in savannas");
+		helper.assertTrue(holes < all / 25, holes + " of " + all + " cafés are next to a hole");
 		helper.assertTrue(directions.size() == 4, "Only in the directions " + directions);
 		helper.assertTrue(distances.getFirst() > 90, "Two are only " + distances.getFirst() + " blocks apart");
 		helper.succeed();
