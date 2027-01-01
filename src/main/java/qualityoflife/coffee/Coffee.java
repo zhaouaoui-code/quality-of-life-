@@ -55,6 +55,14 @@ public final class Coffee {
 			FabricBlockEntityTypeBuilder.create(FrenchPressBlockEntity::new, FRENCH_PRESS).build());
 	public static final SimpleParticleType STEAM = Registry.register(BuiltInRegistries.PARTICLE_TYPE, QualityOfLife.id("steam"), FabricParticleTypes.simple());
 
+	/** What runs out of a pan while someone pans with it, and the rings that it leaves on the water. */
+	public static final SimpleParticleType PAN_DROP = Registry.register(BuiltInRegistries.PARTICLE_TYPE, QualityOfLife.id("pan_drop"), FabricParticleTypes.simple());
+	public static final SimpleParticleType PAN_GRAIN = Registry.register(BuiltInRegistries.PARTICLE_TYPE, QualityOfLife.id("pan_grain"), FabricParticleTypes.simple());
+	public static final SimpleParticleType PAN_RIPPLE = Registry.register(BuiltInRegistries.PARTICLE_TYPE, QualityOfLife.id("pan_ripple"), FabricParticleTypes.simple());
+	/** What sparkles in a river. */
+	public static final SimpleParticleType GOLD_GLINT = Registry.register(BuiltInRegistries.PARTICLE_TYPE, QualityOfLife.id("gold_glint"), FabricParticleTypes.simple());
+	public static final SimpleParticleType IRON_GLINT = Registry.register(BuiltInRegistries.PARTICLE_TYPE, QualityOfLife.id("iron_glint"), FabricParticleTypes.simple());
+
 	/** What can be in a pan: berries and the beans they turn into. */
 	public static final Map<Roast, Item> BEANS = new EnumMap<>(Roast.class);
 	/** The drinks. There is none of berries. */
@@ -82,6 +90,9 @@ public final class Coffee {
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.FOOD_AND_DRINKS).register(tab -> tab.insertAfter(Items.HONEY_BOTTLE, DRINKS.values().toArray(Item[]::new)));
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.INGREDIENTS).register(tab -> tab.insertAfter(Items.WHEAT, BEANS.values().toArray(Item[]::new)));
 		PanBlock.initialize();
+		RiverStretch.initialize();
+		Panning.initialize();
+		RiverGlints.initialize();
 		CoffeeWood.initialize();
 		CoffeeTree.initialize();
 		FrenchPressBlock.initialize();

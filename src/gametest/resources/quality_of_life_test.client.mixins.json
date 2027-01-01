@@ -4,7 +4,8 @@
 	"compatibilityLevel": "JAVA_25",
 	"client": [
 		"CameraMixin",
-		"ConnectionMixin"
+		"ConnectionMixin",
+		"HudMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

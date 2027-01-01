@@ -7,8 +7,8 @@ import java.util.Deque;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
-import java.util.TreeMap;
+import java.util.Objects;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -20,6 +20,7 @@ import java.util.stream.StreamSupport;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.client.renderer.state.level.FirstPersonHandsAndItemsRenderState;
 import net.minecraft.core.BlockPos;
@@ -40,6 +41,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.ChatVisiblity;
@@ -47,7 +49,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
@@ -55,13 +57,10 @@ import net.minecraft.world.level.biome.BiomeResolver;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.RandomState;
-import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.phys.shapes.CollisionContext;
 import org.jspecify.annotations.Nullable;
 
 import qualityoflife.coffee.Coffee;
@@ -69,22 +68,29 @@ import qualityoflife.coffee.Deposit;
 import qualityoflife.coffee.Metal;
 import qualityoflife.coffee.PanBlockEntity;
 import qualityoflife.coffee.PanMetal;
+import qualityoflife.coffee.RiverStretch;
+import qualityoflife.coffee.Scoop;
 
-/** Finds rivers in the deserts and mesas and near the cherry groves of a new world, counts what their beds are made of, and pans for gold and iron in them. */
+/** Finds rivers in the deserts and mesas and near the cherry groves of a new world, and pans for gold and iron in their water. */
 public class RiverPanningPlaythroughTest extends Playthrough {
 	/** How many rivers to look at for each of them. */
 	private static final int RIVERS = 6;
 	/** How much of each river. */
 	private static final int RADIUS = 32;
-	private static final int DEEP = 2;
+	/** Someone swims here. */
+	private static final int DEEP = 4;
 	/** How many other worlds to look at for cherry groves, and how much of each. */
 	private static final int WORLDS = 8;
 	private static final int WORLD_RADIUS = 8000;
 
-	/** Where someone stands who looks that way, the blocks to sift from there, and how good the view is. */
-	private record Spot(BlockPos ground, Direction ahead, List<BlockPos> blocks, int view) {
+	/** Where someone stands who looks that way, where they look into the water, and how good the view is. */
+	private record Spot(BlockPos ground, Direction ahead, Vec3 water, int view) {
 		Vec3 feet() {
 			return Vec3.atBottomCenterOf(this.ground.above());
+		}
+
+		BlockPos river() {
+			return BlockPos.containing(this.water.x, this.water.y - 0.1, this.water.z);
 		}
 
 		static @Nullable Spot better(@Nullable Spot one, @Nullable Spot other) {
@@ -100,10 +106,6 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 		/** What makes a good picture, and how far away it can be. */
 		final BiPredicate<ServerLevel, BlockPos> sight;
 		final int sightDistance;
-		final Map<String, Integer> bed = new TreeMap<>();
-		final Map<String, Integer> shore = new TreeMap<>();
-		int depth;
-		int underPlants;
 		Spot shallow;
 		Spot deep;
 		Spot dry;
@@ -125,6 +127,8 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 	/** Rivers that have nothing. */
 	private final Land elsewhere = new Land("river without anything", null, biome -> true, (level, top) -> !level.getFluidState(top).is(FluidTags.WATER), 20);
 	private int frames;
+	/** What a river was like before the game was closed. */
+	private RiverStretch left;
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
@@ -135,6 +139,7 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 		}
 
 		this.context = context;
+		TestWorldSave save;
 
 		try (TestSingleplayerContext singleplayer = context.worldBuilder().setUseConsistentSettings(false).adjustSettings(settings -> {
 			settings.setSeed("mushrooms");
@@ -157,22 +162,32 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 			step("other rivers", () -> explore(this.elsewhere));
 			step("how the pan looks", this::photographPans);
 			step("placing the pan in a river", () -> place(this.desert.shallow));
-			step("gold in a river of a mesa", () -> pan(this.mesa, this.mesa.shallow, "river-panning-in-a-mesa", gold(2), gold(1)));
-			step("iron in a river near a cherry grove", () -> {
-				visit(this.grove.shallow);
-				withRenderDistance(7, () -> {
-					world.getConnection().waitForChunksRender(4000);
-					pan(this.grove, this.grove.shallow, "river-panning-near-a-cherry-grove", iron(2), List.of(new Deposit.Find(Metal.FERRITE_DUST, 1), new Deposit.Find(Metal.IRON_NUGGET, 1)));
-				});
-			});
-			step("an ingot", () -> pan(this.desert, this.desert.shallow, "river-panning-an-ingot", gold(1), List.of(new Deposit.Find(Metal.GOLD_INGOT, 1))));
-			step("gold at the bottom of a river", () -> pan(this.mesa, this.mesa.deep, "river-panning-under-water", gold(2), List.of()));
+			step("something sparkles on the water", this::sparkle);
+			step("gold in a river of a mesa", () -> pan(this.mesa, this.mesa.dry, "river-panning-in-a-mesa", gold(2), List.of(), gold(1)));
+			step("gold from the side", () -> filmSomeoneElse(this.mesa));
+			step("iron in a river near a cherry grove", () -> pan(this.grove, this.grove.shallow, "river-panning-near-a-cherry-grove",
+					iron(2), List.of(new Deposit.Find(Metal.FERRITE_DUST, 1), new Deposit.Find(Metal.IRON_NUGGET, 1))));
+			step("an empty river", () -> runOut(this.mesa.dry));
+			step("taking everything out", () -> takeOut(this.mesa, "river-taking-everything-out",
+					Map.of(Metal.GOLD_INGOT, 1, Metal.IRON_INGOT, 1, Metal.GOLD_NUGGET, 12, Metal.IRON_NUGGET, 7, Metal.FERRITE_DUST, 3)));
+			step("an ingot with the left hand", this::panWithTheLeftHand);
+			step("panning with the other hand", this::panWithTheOtherHand);
 			step("panning while swimming", () -> swim(this.desert.deep));
-			step("taking gold out", () -> takeOut(this.mesa, "river-taking-gold-out", Map.of(Metal.GOLD_INGOT, 1, Metal.GOLD_NUGGET, 5)));
-			step("taking iron out", () -> takeOut(this.grove, "river-taking-iron-out", Map.of(Metal.IRON_INGOT, 1, Metal.IRON_NUGGET, 4, Metal.FERRITE_DUST, 2)));
-			step("gold from the shore", () -> filmSomeoneElse(this.mesa));
-			step("a stack of pans", () -> panWithStack(this.mesa));
+			step("a stack of pans", () -> panWithStack(this.mesa.dry));
+			step("rivers without gold", () -> findNothing(this.elsewhere.shallow));
 			step("a client that sees little", () -> withRenderDistance(2, this::seeLittle));
+			step("before a restart", () -> {
+				visit(this.mesa.dry, this.mesa.dry.water, new ItemStack(Coffee.PAN));
+				take(this.mesa.dry, RiverStretch.SCOOPS, 0);
+				this.left = onServer(level -> stretch(level, this.mesa.dry));
+			});
+			save = singleplayer.getWorldSave();
+		}
+
+		try (TestSingleplayerContext singleplayer = save.open()) {
+			this.world = singleplayer;
+			singleplayer.getConnection().waitForChunksRender();
+			step("after a restart", () -> comeBack(this.mesa.dry));
 		}
 
 		finish();
@@ -262,19 +277,7 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 			context.waitTick();
 		}
 
-		int blocks = land.bed.values().stream().mapToInt(Integer::intValue).sum();
-		int canBePanned = Stream.of("sand", "red_sand", "gravel").mapToInt(block -> land.bed.getOrDefault(block, 0)).sum();
-		System.out.println("PLAYTHROUGH measured: the beds of " + rivers.size() + " rivers in a " + land.name + ", " + blocks + " blocks, on average " + land.depth / Math.max(blocks, 1)
-				+ " deep: " + shares(land.bed));
-		System.out.println("PLAYTHROUGH measured: of the beds in a " + land.name + " " + canBePanned * 100 / Math.max(blocks, 1) + " percent can be panned, " + land.underPlants + " of these blocks are below plants");
-		System.out.println("PLAYTHROUGH measured: the dry ground of rivers in a " + land.name + ": " + shares(land.shore));
 		System.out.println("PLAYTHROUGH measured: in a " + land.name + " shallow " + land.shallow + ", deep " + land.deep + ", dry " + land.dry + ", far " + land.far);
-	}
-
-	private static String shares(Map<String, Integer> blocks) {
-		int all = blocks.values().stream().mapToInt(Integer::intValue).sum();
-		return blocks.entrySet().stream().sorted(Map.Entry.<String, Integer>comparingByValue().reversed())
-				.map(entry -> "%s %d (%.1f%%)".formatted(entry.getKey(), entry.getValue(), entry.getValue() * 100.0 / all)).collect(Collectors.joining(", "));
 	}
 
 	private void explore(ServerLevel level, Land land, BlockPos river) {
@@ -298,32 +301,23 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 				BlockPos ground = bed(level, river.offset(x, 0, z));
 				int depth = depth(level, ground);
 
-				if (level.getBiome(ground).is(BiomeTags.IS_RIVER) && Deposit.at(level, ground) == land.deposit) {
-					(depth > 0 ? land.bed : land.shore).merge(level.getBlockState(ground).getBlock().builtInRegistryHolder().key().identifier().getPath(), 1, Integer::sum);
-					land.depth += depth;
-
-					if (depth > 0 && isSandOrGravel(level.getBlockState(ground)) && !level.getBlockState(ground.above()).is(Blocks.WATER)) {
-						land.underPlants++;
-					}
-				}
-
 				// Under open sky.
 				if (level.getHeight(Heightmap.Types.MOTION_BLOCKING, ground.getX(), ground.getZ()) != ground.getY() + depth + 1) {
 					continue;
 				}
 
 				for (Direction ahead : Direction.Plane.HORIZONTAL) {
-					if (depth == 0) {
-						land.dry = Spot.better(land.dry, onTheShore(level, land, ground, ahead));
+					if (depth == 0 && ground.getY() == level.getSeaLevel() - 1) {
+						land.dry = Spot.better(land.dry, atTheWater(level, land, ground, 0, ahead));
 					} else if (depth == 1) {
-						Spot spot = inTheWater(level, land, ground, depth, ahead);
+						Spot spot = atTheWater(level, land, ground, depth, ahead);
 						land.shallow = Spot.better(land.shallow, spot);
 
 						if (spot != null && land == this.grove) {
-							land.far = Spot.better(land.far, new Spot(spot.ground, spot.ahead, spot.blocks, distance(level, land, spot.blocks.getFirst())));
+							land.far = Spot.better(land.far, new Spot(spot.ground, spot.ahead, spot.water, distance(level, land, spot.river())));
 						}
 					} else if (depth == DEEP) {
-						land.deep = Spot.better(land.deep, inTheWater(level, land, ground, depth, ahead));
+						land.deep = Spot.better(land.deep, atTheWater(level, land, ground, depth, ahead));
 					}
 				}
 			}
@@ -345,48 +339,22 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 		return depth;
 	}
 
-	private static boolean isSandOrGravel(BlockState state) {
-		return state.is(Blocks.SAND) || state.is(Blocks.RED_SAND) || state.is(Blocks.GRAVEL);
-	}
+	/** Someone who stands here, or swims if it is deep, with nothing but water in front of them. */
+	private @Nullable Spot atTheWater(ServerLevel level, Land land, BlockPos ground, int depth, Direction ahead) {
+		for (int distance = 1; distance <= 4; distance++) {
+			for (int side = -1; side <= 1; side++) {
+				BlockPos top = ground.relative(ahead, distance).relative(ahead.getClockWise(), side).atY(level.getSeaLevel() - 1);
 
-	private static boolean canBeSifted(ServerLevel level, Land land, BlockPos pos) {
-		return isSandOrGravel(level.getBlockState(pos)) && level.getBlockState(pos.above()).is(Blocks.WATER) && Deposit.at(level, pos) == land.deposit;
-	}
-
-	/** Whether no plant is in the way of someone who stands on the ground and clicks the top of this block. */
-	private static boolean isSeen(ServerLevel level, BlockPos ground, BlockPos block) {
-		Vec3 eyes = Vec3.atBottomCenterOf(ground.above()).add(0.0, 1.62, 0.0);
-		return level.clip(new ClipContext(eyes, topOf(block), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, CollisionContext.empty())).getBlockPos().equals(block);
-	}
-
-	private static @Nullable Spot inTheWater(ServerLevel level, Land land, BlockPos ground, int depth, Direction ahead) {
-		List<BlockPos> blocks = new ArrayList<>();
-
-		for (int distance = 2; distance <= 3; distance++) {
-			for (int side : new int[] {0, 1, -1}) {
-				BlockPos block = bed(level, ground.relative(ahead, distance).relative(ahead.getClockWise(), side));
-
-				if (Math.abs(block.getY() - ground.getY()) <= 1 && canBeSifted(level, land, block) && isSeen(level, ground, block)) {
-					blocks.add(block);
-				} else if (blocks.isEmpty()) {
+				if (!level.getBlockState(top).is(Blocks.WATER) || !level.getBlockState(top.above()).isAir()) {
 					return null;
 				}
 			}
 		}
 
-		return new Spot(ground, ahead, List.copyOf(blocks), blocks.size() < 2 ? 0 : view(level, land, ground.above(depth), ahead));
-	}
-
-	private static @Nullable Spot onTheShore(ServerLevel level, Land land, BlockPos ground, Direction ahead) {
-		BlockPos near = bed(level, ground.relative(ahead));
-		BlockPos block = bed(level, ground.relative(ahead, 2));
-		BlockPos camera = ground.relative(ahead, 5).relative(ahead.getClockWise(), 2);
-
-		if (ground.getY() - block.getY() > 2 || near.getY() > block.getY() || depth(level, near) == 0 || !canBeSifted(level, land, block) || depth(level, bed(level, camera)) == 0) {
-			return null;
-		}
-
-		return new Spot(ground, ahead, List.of(block), view(level, land, camera, ahead.getOpposite()));
+		// Groves are far away and high up, so there they look further ahead.
+		Vec3 water = Vec3.atBottomCenterOf(ground).relative(ahead, land == this.grove ? 3.4 : 2.1);
+		Spot spot = new Spot(ground, ahead, new Vec3(water.x, level.getSeaLevel() - 0.111, water.z), view(level, land, ground.above(depth), ahead));
+		return level.getBiome(spot.river()).is(BiomeTags.IS_RIVER) && Deposit.at(level, spot.river()) == land.deposit ? spot : null;
 	}
 
 	/** How much water and how much of the land behind it someone sees who stands on this block, without anything in the way. */
@@ -588,18 +556,6 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 		}
 	}
 
-	private static Vec3 topOf(BlockPos block) {
-		return Vec3.atBottomCenterOf(block).add(0.0, 0.95, 0.0);
-	}
-
-	private void fill(Map<BlockPos, BlockState> blocks) {
-		server(level -> blocks.forEach(level::setBlockAndUpdate));
-	}
-
-	private Map<BlockPos, BlockState> states(List<BlockPos> blocks) {
-		return onServer(level -> blocks.stream().collect(Collectors.toMap(pos -> pos, level::getBlockState)));
-	}
-
 	/** What is in the pan in the hand. */
 	private Map<Metal, Integer> found() {
 		return onServer(level -> PanningTest.metal(player().getMainHandItem()));
@@ -613,23 +569,36 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 		return List.of(new Deposit.Find(Metal.IRON_NUGGET, nuggets));
 	}
 
-	private void find(Land land, List<Deposit.Find> finds) {
-		server(level -> PanningLuck.find(level, land.deposit, finds.toArray(Deposit.Find[]::new)));
+	@SafeVarargs
+	private void find(List<Deposit.Find>... scoops) {
+		server(level -> PanningLuck.findInTurn(scoops));
+	}
+
+	private void leaveItToLuck() {
+		server(level -> PanningLuck.end());
+	}
+
+	private static @Nullable RiverStretch stretch(ServerLevel level, Spot spot) {
+		return level.getChunkAt(spot.river()).getAttached(RiverStretch.ATTACHMENT);
+	}
+
+	/** How many scoops are missing. */
+	private int taken(Spot spot) {
+		return onServer(level -> {
+			RiverStretch stretch = stretch(level, spot);
+			return stretch == null ? 0 : stretch.taken();
+		});
+	}
+
+	/** In the part of the river where someone stands, and in all others that they can see. */
+	private void take(Spot spot, int here, int around) {
+		server(level -> ChunkPos.rangeClosed(ChunkPos.containing(spot.river()), 3).forEach(pos -> {
+			int taken = pos.equals(ChunkPos.containing(spot.river())) ? here : around;
+			level.getChunk(pos.x(), pos.z()).setAttached(RiverStretch.ATTACHMENT, taken == 0 ? null : new RiverStretch(taken, taken == RiverStretch.SCOOPS, level.getDefaultClockTime(), level.getGameTime()));
+		}));
 	}
 
 	// Gold and iron
-
-	/** The client decides too whether someone starts to sift, so both have to find the same. */
-	private void compareSides(Spot spot) {
-		List<BlockPos> places = onServer(level -> BlockPos.betweenClosedStream(spot.ground.offset(-24, 0, -24), spot.ground.offset(24, 0, 24)).map(pos -> bed(level, pos)).toList());
-		List<Optional<Deposit>> server = onServer(level -> places.stream().map(pos -> Optional.ofNullable(Deposit.at(level, pos))).toList());
-		long time = System.nanoTime();
-		List<Optional<Deposit>> client = context.computeOnClient(game -> places.stream().map(pos -> Optional.ofNullable(Deposit.at(game.level, pos))).toList());
-		time = System.nanoTime() - time;
-		Map<String, Long> counts = server.stream().collect(Collectors.groupingBy(Object::toString, TreeMap::new, Collectors.counting()));
-		System.out.println("PLAYTHROUGH measured: what there is in how many places around " + spot.ground.toShortString() + ": " + counts + ", the client needs " + time / places.size() + " ns for each");
-		check(server.equals(client), "The client finds something else in " + IntStream.range(0, places.size()).filter(i -> !server.get(i).equals(client.get(i))).count() + " places");
-	}
 
 	/** How far down the hand is. It goes down and up again when there is something new in it. */
 	private float handHeight() {
@@ -640,165 +609,292 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 		});
 	}
 
-	/** Sifts one block after the other, with this in them, and never lets go. What was found has to lie in the pan in the end. */
+	private boolean isPanning() {
+		return context.computeOnClient(client -> client.player.isUsingItem() && Scoop.of(client.player) != null);
+	}
+
+	/** In front of the water, and with everything in it again. */
+	private void visit(Spot spot, Vec3 target, ItemStack stack) {
+		check(spot != null, "There is no good place for this");
+		goTo(Level.OVERWORLD, spot.feet().x, spot.feet().y + 4.0, spot.feet().z);
+		noon();
+		take(spot, 0, 0);
+		stand(spot.feet(), target, stack);
+		ActionBar.text = "";
+	}
+
+	/** Goes on until there is one scoop less in the river. */
+	private void scoop(Spot spot, String clip, float height) {
+		RiverStretch before = onServer(level -> stretch(level, spot));
+
+		for (int ticks = 0; Objects.equals(onServer(level -> stretch(level, spot)), before); ticks++) {
+			check(ticks < Scoop.TICKS + 10, "They don't pan");
+			roll(clip, 1);
+			check(ticks < 3 || isPanning(), "The client stopped after " + ticks + " ticks");
+			check(handHeight() == height, "The hand went from " + height + " to " + handHeight() + " after " + ticks + " ticks");
+		}
+	}
+
+	/** Takes one scoop after the other, with this in them, and never lets go. What was found has to lie in the pan in the end, and the river must not change. */
 	@SafeVarargs
 	private void pan(Land land, Spot spot, String clip, List<Deposit.Find>... finds) {
-		check(spot != null && spot.blocks.size() >= finds.length, "There is no good place for this in a " + land.name);
-		Vec3 feet = spot.feet();
-		goTo(Level.OVERWORLD, feet.x, feet.y + 4.0, feet.z);
-		compareSides(spot);
+		check(spot != null, "There is no good place for this in a " + land.name);
 		// Groves are far away and high up.
-		Vec3 view = feet.add(0.0, land == this.grove ? 6.0 : 1.9, 0.0).relative(spot.ahead, 20.0);
-		Map<BlockPos, BlockState> river = states(spot.blocks);
-		noon();
-		stand(feet, view, new ItemStack(Coffee.PAN));
+		Vec3 view = spot.feet().add(0.0, land == this.grove ? 6.0 : 2.2, 0.0).relative(spot.ahead, 20.0);
+		visit(spot, view, new ItemStack(Coffee.PAN));
+
+		if (land == this.grove) {
+			setRenderDistance(7);
+			context.waitTicks(300);
+			noon();
+		}
+
+		find(finds);
 		float height = handHeight();
 		Map<Metal, Integer> expected = new EnumMap<>(Metal.class);
 		this.frames = 0;
 		roll(clip, 14);
-		int ticks = 0;
+		turnTo(spot.water, 10, clip);
+		context.getInput().holdKey(options -> options.keyUse);
 
 		for (int i = 0; i < finds.length; i++) {
-			BlockPos block = spot.blocks.get(i);
-			find(land, finds[i]);
-			turnTo(topOf(block), 8, clip);
-			context.getInput().holdKey(options -> options.keyUse);
-
-			for (; ticks < 150 && onServer(level -> level.getBlockState(block) == river.get(block)); ticks++) {
-				roll(clip, 1);
-				check(ticks < 3 || context.computeOnClient(client -> client.player.isUsingItem()), "The client stopped");
-				check(handHeight() == height, "The hand went from " + height + " to " + handHeight());
-			}
-
-			check(onServer(level -> level.getBlockState(block)) != river.get(block), "The block is still there");
+			scoop(spot, clip, height);
 			finds[i].forEach(find -> expected.merge(find.metal(), find.count(), Integer::sum));
 			roll(clip, 3);
 			check(found().equals(expected), "In the pan there is " + found() + " and not " + expected);
 			check(context.computeOnClient(client -> PanningTest.metal(client.player.getMainHandItem())).equals(expected), "The client shows something else");
 			check(handHeight() == height, "The hand went down when something was found");
+
+			if (i == 0) {
+				photographWithHud(clip + "-found");
+			}
 		}
 
 		context.getInput().releaseKey(options -> options.keyUse);
-		photographWithHud(clip + "-found");
-		turnTo(view, 12, clip);
-		roll(clip, 20);
-		server(PanningLuck::end);
-		System.out.println("PLAYTHROUGH measured: " + clip + " took " + ticks + " ticks for " + finds.length + " blocks and gave " + expected);
-		check(found().equals(expected) && onServer(level -> level.getEntitiesOfClass(ItemEntity.class, player().getBoundingBox().inflate(8.0)).isEmpty()), "Something is on the ground");
+		roll(clip, 6);
+		turnTo(view, 10, clip);
+		roll(clip, 16);
+		leaveItToLuck();
+		check(onServer(level -> level.getBlockState(spot.river()).is(Blocks.WATER) && level.getEntitiesOfClass(ItemEntity.class, player().getBoundingBox().inflate(8.0)).isEmpty()), "The water is gone, or something is on the ground");
 		photographWithHud(clip + "-afterwards");
-		fill(river);
+		setRenderDistance(5);
+	}
+
+	/** Two scoops are left. Later on there is something again. */
+	private void runOut(Spot spot) {
+		String clip = "river-running-empty";
+		visit(spot, spot.water, new ItemStack(Coffee.PAN));
+		command("time set 2000");
+		take(spot, RiverStretch.SCOOPS - 2, RiverStretch.SCOOPS);
+		find(gold(1), List.of());
+		Vec3 view = spot.feet().add(0.0, 0.9, 0.0).relative(spot.ahead, 8.0);
+		lookAt(view);
+		context.waitTicks(20);
+		float height = handHeight();
+		this.frames = 0;
+		roll(clip, 40);
+		turnTo(spot.water, 8, clip);
+		context.getInput().holdKey(options -> options.keyUse);
+		scoop(spot, clip, height);
+		scoop(spot, clip, height);
+		roll(clip, 20);
+		check(ActionBar.text.equals("This part of the river is empty. Try further along or come back later"), "It says " + ActionBar.text);
+
+		for (int i = 0; i < 30; i++) {
+			roll(clip, 1);
+			check(!isPanning() && handHeight() == height, "The pan still moves");
+		}
+
+		photographWithHud(clip + "-message");
+		context.getInput().releaseKey(options -> options.keyUse);
+		turnTo(view, 8, clip);
+		roll(clip, 40);
+		command("time add 6000");
+		find(gold(2));
+		roll(clip, 40);
+		turnTo(spot.water, 8, clip);
+		context.getInput().holdKey(options -> options.keyUse);
+		scoop(spot, clip, height);
+		roll(clip, 6);
+		context.getInput().releaseKey(options -> options.keyUse);
+		roll(clip, 10);
+		leaveItToLuck();
+		check(found().equals(Map.of(Metal.GOLD_NUGGET, 3)), "In the pan there is " + found());
+		take(spot, 0, 0);
+	}
+
+	/** In first person, and then from the front. */
+	private void panWithTheLeftHand() {
+		Spot spot = this.desert.dry;
+		visit(spot, spot.water, new ItemStack(Coffee.PAN));
+		setMainHand(HumanoidArm.LEFT);
+		find(List.of(new Deposit.Find(Metal.GOLD_INGOT, 1)));
+		float height = handHeight();
+		String clip = "river-panning-with-the-left-hand";
+		this.frames = 0;
+		roll(clip, 6);
+
+		try {
+			context.getInput().holdKey(options -> options.keyUse);
+			scoop(spot, clip, height);
+			roll(clip, 4);
+			context.getInput().pressKey(options -> options.keyTogglePerspective);
+			context.getInput().pressKey(options -> options.keyTogglePerspective);
+			scoop(spot, clip, height);
+			context.getInput().releaseKey(options -> options.keyUse);
+			roll(clip, 10);
+			check(found().equals(Map.of(Metal.GOLD_INGOT, 2)), "In the pan there is " + found());
+		} finally {
+			context.getInput().pressKey(options -> options.keyTogglePerspective);
+			setMainHand(HumanoidArm.RIGHT);
+			leaveItToLuck();
+		}
+	}
+
+	private void setMainHand(HumanoidArm arm) {
+		context.runOnClient(client -> {
+			client.options.mainHand().set(arm);
+			client.options.broadcastOptions();
+		});
+		context.waitTicks(10);
+	}
+
+	/** With something in the main hand that does nothing at a river. */
+	private void panWithTheOtherHand() {
+		Spot spot = this.mesa.shallow;
+		visit(spot, spot.water, new ItemStack(Items.STICK));
+		server(level -> player().setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Coffee.PAN)));
+		context.waitTicks(10);
+		find(gold(1));
+		String clip = "river-panning-with-the-other-hand";
+		this.frames = 0;
+		roll(clip, 4);
+		context.getInput().holdKey(options -> options.keyUse);
+		scoop(spot, clip, handHeight());
+		roll(clip, 6);
+		context.getInput().releaseKey(options -> options.keyUse);
+		roll(clip, 8);
+		leaveItToLuck();
+		check(onServer(level -> PanningTest.metal(player().getOffhandItem())).equals(Map.of(Metal.GOLD_NUGGET, 1)), "There is nothing in the pan");
 	}
 
 	/** The others go into the inventory, and the hand stays up when that happens. */
-	private void panWithStack(Land land) {
-		Spot spot = land.shallow;
-		Vec3 feet = spot.feet();
-		BlockPos block = spot.blocks.getFirst();
-		goTo(Level.OVERWORLD, feet.x, feet.y + 4.0, feet.z);
-		noon();
-		stand(feet, topOf(block), new ItemStack(Coffee.PAN, 5));
-		find(land, gold(2));
-		float height = handHeight();
+	private void panWithStack(Spot spot) {
+		visit(spot, spot.water, new ItemStack(Coffee.PAN, 5));
+		find(gold(2));
 		this.frames = 0;
 		context.getInput().holdKey(options -> options.keyUse);
-
-		for (int i = 0; i < 60; i++) {
-			roll("river-panning-with-five-pans", 1);
-			check(handHeight() == height, "The hand went from " + height + " to " + handHeight() + " after " + i + " ticks");
-		}
-
+		scoop(spot, "river-panning-with-five-pans", handHeight());
+		roll("river-panning-with-five-pans", 10);
 		context.getInput().releaseKey(options -> options.keyUse);
-		server(PanningLuck::end);
+		leaveItToLuck();
 		check(found().equals(Map.of(Metal.GOLD_NUGGET, 2)) && onServer(level -> player().getMainHandItem().getCount() == 1 && player().getInventory().countItem(Coffee.PAN.asItem()) == 5), "In the pan there is " + found() + ", and in the hand " + onServer(level -> player().getMainHandItem().getCount()));
 	}
 
 	/** At the surface, where nobody stands still. */
 	private void swim(Spot spot) {
 		check(spot != null, "No river is deep enough");
-		Vec3 feet = spot.feet();
-		goTo(Level.OVERWORLD, feet.x, feet.y + 6.0, feet.z);
-		noon();
-		BlockPos block = spot.blocks.stream().max(Comparator.comparingInt(BlockPos::getY)).orElseThrow();
-		BlockState before = states(spot.blocks).get(block);
-		stand(feet.add(0.0, 0.8, 0.0), topOf(block), new ItemStack(Coffee.PAN));
-		find(this.desert, gold(1));
+		visit(spot, spot.water, new ItemStack(Coffee.PAN));
+		server(level -> player().teleportTo(spot.feet().x, spot.water.y - 0.8, spot.feet().z));
+		find(gold(1));
 		context.getInput().holdKey(options -> options.keyJump);
 		context.waitTicks(30);
 		this.frames = 0;
+		context.getInput().holdKey(options -> options.keyUse);
 
-		for (int i = 0; i < 70; i++) {
-			lookAt(topOf(block));
-
-			if (i == 5) {
-				context.getInput().holdKey(options -> options.keyUse);
-			}
-
+		for (int i = 0; i < 75; i++) {
+			lookAt(spot.water);
 			roll("river-panning-while-swimming", 1);
 		}
 
 		context.getInput().releaseKey(options -> options.keyUse);
 		context.getInput().releaseKey(options -> options.keyJump);
-		server(PanningLuck::end);
-		check(onServer(level -> level.getBlockState(block)) != before, "They sifted nothing");
-		check(found().equals(Map.of(Metal.GOLD_NUGGET, 1)), "In the pan there is " + found());
+		leaveItToLuck();
+		check(taken(spot) == 1 && found().equals(Map.of(Metal.GOLD_NUGGET, 1)), "They took " + taken(spot) + " scoops, and in the pan there is " + found());
 	}
 
 	/** What others see of someone who stands on the shore. */
 	private void filmSomeoneElse(Land land) {
 		Spot spot = land.dry;
 		check(spot != null, "There is no good shore in a " + land.name);
-		Vec3 feet = spot.feet();
-		Vec3 camera = feet.relative(spot.ahead, 2.6).relative(spot.ahead.getClockWise(), 2.6).add(0.0, 1.8, 0.0);
+		Vec3 camera = spot.feet().relative(spot.ahead, 1.9).relative(spot.ahead.getClockWise(), 1.9).add(0.0, 1.3, 0.0);
 		goTo(Level.OVERWORLD, camera.x, camera.y, camera.z);
+		take(spot, 0, 0);
 		server(level -> player().teleportTo(camera.x, camera.y - 1.62, camera.z));
 		context.waitTicks(5);
-		lookAt(feet.relative(spot.ahead, 1.0).add(0.0, 0.4, 0.0));
-		Map<BlockPos, BlockState> river = states(spot.blocks);
-		BlockPos block = spot.blocks.getFirst();
+		lookAt(spot.feet().relative(spot.ahead, 0.6).add(0.0, 0.55, 0.0));
 		ServerPlayer other = onServer(level -> {
 			ServerPlayer player = CoffeeTest.join(level);
-			Vec3 way = topOf(block).subtract(feet.add(0.0, player.getEyeHeight(), 0.0));
-			player.snapTo(feet, spot.ahead.toYRot(), (float) -Math.toDegrees(Math.atan2(way.y, way.horizontalDistance())));
+			Vec3 way = spot.water.subtract(spot.feet().add(0.0, player.getEyeHeight(), 0.0));
+			player.snapTo(spot.feet(), spot.ahead.toYRot(), (float) -Math.toDegrees(Math.atan2(way.y, way.horizontalDistance())));
 			player.setItemInHand(InteractionHand.MAIN_HAND, pan(Map.of(Metal.GOLD_NUGGET, 2)));
 			return player;
 		});
 		world.getConnection().waitForChunksRender();
 		noon();
-		find(land, gold(2));
+		find(gold(2), List.of());
 		context.getInput().pressKey(InputConstants.KEY_F1);
 
 		try {
 			context.waitTicks(10);
-			server(level -> other.gameMode.useItemOn(other, level, other.getMainHandItem(), InteractionHand.MAIN_HAND, new BlockHitResult(topOf(block), Direction.UP, block, false)));
-			film("river-panning-seen-by-others", 70, 1, level -> {
+			server(level -> other.gameMode.useItem(other, level, other.getMainHandItem(), InteractionHand.MAIN_HAND));
+			AtomicInteger ticks = new AtomicInteger();
+			film("river-panning-seen-by-others", 2 * Scoop.TICKS + 20, 1, level -> {
+				if (ticks.incrementAndGet() == 2 * Scoop.TICKS) {
+					other.releaseUsingItem();
+				}
+
 				other.doTick();
 				return false;
 			});
-			check(onServer(level -> level.getBlockState(block)) != river.get(block), "They did not sift anything");
-			check(onServer(level -> PanningTest.metal(other.getMainHandItem())).equals(Map.of(Metal.GOLD_NUGGET, 4)), "They did not find anything");
+			check(taken(spot) == 2 && onServer(level -> PanningTest.metal(other.getMainHandItem())).equals(Map.of(Metal.GOLD_NUGGET, 4)), "They took " + taken(spot) + " scoops and found something else");
 		} finally {
 			context.getInput().pressKey(InputConstants.KEY_F1);
-			server(level -> {
-				CoffeeTest.leave(other);
-				PanningLuck.end(level);
-			});
-			fill(river);
+			server(level -> CoffeeTest.leave(other));
+			leaveItToLuck();
 		}
+	}
+
+	/** Gold on the water of a mesa. */
+	private void sparkle() {
+		Spot spot = this.mesa.dry;
+		visit(spot, spot.feet().add(0.0, 0.7, 0.0).relative(spot.ahead, 8.0), new ItemStack(Coffee.PAN));
+		context.waitTicks(20);
+		this.frames = 0;
+		roll("river-glints", 60);
+
+		for (int i = 1; i <= 4; i++) {
+			photographWithHud("river-glints-" + i);
+			context.waitTicks(7);
+		}
+	}
+
+	/** Holding the button only says that there is nothing. */
+	private void findNothing(Spot spot) {
+		visit(spot, spot.water, new ItemStack(Coffee.PAN));
+		context.getInput().holdKey(options -> options.keyUse);
+
+		for (int i = 0; i < 60; i++) {
+			context.waitTick();
+			check(!isPanning(), "They pan where there is nothing");
+		}
+
+		check(ActionBar.text.equals("There is no gold or iron in this river"), "It says " + ActionBar.text);
+		photographWithHud("river-without-gold");
+		context.getInput().releaseKey(options -> options.keyUse);
+		check(onServer(level -> level.getBlockState(spot.river()).is(Blocks.WATER) && player().getMainHandItem().is(Coffee.PAN.asItem()) && taken(spot) == 0), "The pan is in the water");
 	}
 
 	/** Sneaking places it. */
 	private void place(Spot spot) {
 		check(spot != null, "There is no good place for this");
-		Vec3 feet = spot.feet();
-		BlockPos block = spot.blocks.getFirst();
-		goTo(Level.OVERWORLD, feet.x, feet.y + 4.0, feet.z);
-		noon();
-		stand(feet, topOf(block), pan(Map.of(Metal.GOLD_NUGGET, 3)));
-		sneakAndPlace(topOf(block), null);
-		check(onServer(level -> level.getBlockState(block.above()).is(Coffee.PAN)), "Sneaking does not place it");
+		BlockPos bed = onServer(level -> bed(level, spot.river()));
+		visit(spot, spot.water, pan(Map.of(Metal.GOLD_NUGGET, 3)));
+		sneakAndPlace(Vec3.atCenterOf(bed), null);
+		check(onServer(level -> level.getBlockState(bed.above()).is(Coffee.PAN)), "Sneaking does not place it");
 		context.waitTicks(5);
 		photographWithHud("river-pan-placed");
-		fill(Map.of(block.above(), Blocks.WATER.defaultBlockState()));
+		server(level -> level.setBlockAndUpdate(bed.above(), Blocks.WATER.defaultBlockState()));
 	}
 
 	private void sneakAndPlace(Vec3 target, @Nullable String clip) {
@@ -947,38 +1043,25 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 
 	// Small view distance
 
-	/** Somebody who sees only two chunks may not know that there is a grove further away. Whatever the server finds, both have to do the same. */
+	/** Somebody who sees only two chunks can't know that there is a grove further away, and doesn't have to. */
 	private void seeLittle() {
-		check(this.grove.far != null, "There is no river near a cherry grove");
-
-		for (Spot spot : List.of(this.grove.shallow, this.grove.far, this.elsewhere.shallow)) {
-			BlockPos block = visit(spot);
-			Deposit there = onServer(level -> Deposit.at(level, block));
-			System.out.println("PLAYTHROUGH measured: with a view distance of 2 the server finds " + there + " and the client " + context.computeOnClient(client -> Deposit.at(client.level, block)) + " at " + block.toShortString()
-					+ ", where the grove is " + onServer(level -> distance(level, this.grove, block)) + " blocks away");
-
-			if (there == null) {
-				context.getInput().pressKey(options -> options.keyUse);
-				context.waitTicks(6);
-				check(onServer(level -> level.getBlockState(block.above()).is(Coffee.PAN) && player().getMainHandItem().isEmpty()), "The server did not place the pan");
-				check(context.computeOnClient(client -> client.level.getBlockState(block.above()).is(Coffee.PAN) && client.player.getMainHandItem().isEmpty() && !client.player.isUsingItem()), "The client does not show the pan");
-				fill(Map.of(block.above(), Blocks.WATER.defaultBlockState()));
-				continue;
-			}
-
-			find(this.grove, iron(2));
+		for (Spot spot : List.of(this.grove.shallow, this.grove.far)) {
+			visit(spot, spot.water, new ItemStack(Coffee.PAN));
+			System.out.println("PLAYTHROUGH measured: with a view distance of 2 the server finds " + onServer(level -> Deposit.at(level, spot.river())) + " and the client " + context.computeOnClient(client -> Deposit.at(client.level, spot.river()))
+					+ " at " + spot.river().toShortString() + ", where the grove is " + onServer(level -> distance(level, this.grove, spot.river())) + " blocks away");
+			find(iron(2));
+			float height = handHeight();
 			context.getInput().holdKey(options -> options.keyUse);
-			context.waitTicks(4);
 
-			for (int i = 0; i < 42; i++) {
-				check(context.computeOnClient(client -> client.player.isUsingItem() && client.level.getBlockState(block.above()).is(Blocks.WATER)), "The client does something else after " + i + " ticks");
+			for (int i = 0; i < Scoop.TICKS; i++) {
 				context.waitTick();
+				check(i < 3 || isPanning() && handHeight() == height, "The client does something else after " + i + " ticks");
 			}
 
 			context.getInput().releaseKey(options -> options.keyUse);
 			context.waitTicks(3);
-			check(found().equals(Map.of(Metal.IRON_NUGGET, 2)) && !context.computeOnClient(client -> client.player.isUsingItem()), "In the pan there is " + found());
-			server(PanningLuck::end);
+			leaveItToLuck();
+			check(found().equals(Map.of(Metal.IRON_NUGGET, 2)) && !isPanning(), "In the pan there is " + found());
 		}
 	}
 
@@ -1003,13 +1086,23 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 		context.waitTicks(20);
 	}
 
-	/** Stands in the water and looks at the first block. */
-	private BlockPos visit(Spot spot) {
-		check(spot != null, "There is no good place for this");
-		BlockPos block = spot.blocks.getFirst();
-		goTo(Level.OVERWORLD, spot.feet().x, spot.feet().y + 4.0, spot.feet().z);
-		noon();
-		stand(spot.feet(), topOf(block), new ItemStack(Coffee.PAN));
-		return block;
+	// After a restart
+
+	/** What was taken out of a river is still missing, and the clock goes on. */
+	private void comeBack(Spot spot) {
+		RiverStretch before = this.left;
+		RiverStretch after = onServer(level -> stretch(level, spot));
+		lookAt(spot.water);
+		check(before.equals(after), "Before it was " + before + " and now it is " + after);
+		context.getInput().holdKey(options -> options.keyUse);
+		context.waitTicks(20);
+		check(ActionBar.text.equals("This part of the river is empty. Try further along or come back later") && !isPanning(), "It says " + ActionBar.text);
+		context.getInput().releaseKey(options -> options.keyUse);
+		command("time add 6000");
+		context.waitTicks(5);
+		context.getInput().holdKey(options -> options.keyUse);
+		context.waitTicks(Scoop.TICKS + 5);
+		context.getInput().releaseKey(options -> options.keyUse);
+		check(taken(spot) == RiverStretch.SCOOPS - RiverStretch.ENOUGH + 1, "After five minutes and a scoop there are " + taken(spot) + " missing");
 	}
 }

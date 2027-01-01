@@ -41,7 +41,6 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ComposterBlock;
 import net.minecraft.world.level.block.CrafterBlock;
@@ -51,21 +50,18 @@ import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.Vec3;
 
 import qualityoflife.QualityOfLife;
 import qualityoflife.coffee.Coffee;
 import qualityoflife.coffee.Deposit;
 import qualityoflife.coffee.Metal;
 import qualityoflife.coffee.PanBlockEntity;
-import qualityoflife.coffee.PanItem;
 import qualityoflife.coffee.PanMetal;
 import qualityoflife.coffee.Roast;
 
 /** What someone found stays in the pan until they put it down and take it out, and never gets lost or doubled. */
 public class PanMetalTest {
-	private static final BlockPos BLOCK = PanningTest.BLOCK;
+	private static final BlockPos BLOCK = PanningTest.BANK;
 	private static final BlockPos PLACE = BLOCK.above();
 	private static final Item PAN = Coffee.PAN.asItem();
 	private static final Item BERRIES = Coffee.BEANS.get(Roast.BERRY);
@@ -77,18 +73,17 @@ public class PanMetalTest {
 		return stack;
 	}
 
-	/** In a mesa on a block of red sand, with this in the main hand. */
+	/** At a river near a mesa, with this in the main hand. */
 	private static CoffeeTest.Reader start(GameTestHelper helper, ItemStack stack) {
-		CoffeeTest.Reader player = PanningTest.start(helper, Biomes.BADLANDS, Blocks.RED_SAND);
-		helper.setBlock(PLACE, Blocks.AIR);
+		CoffeeTest.Reader player = PanningTest.start(helper);
 		player.setItemInHand(InteractionHand.MAIN_HAND, stack);
 		player.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
-		PanningLuck.find(helper.getLevel(), Deposit.MESA, new Deposit.Find(Metal.GOLD_NUGGET, 2));
+		PanningLuck.find(new Deposit.Find(Metal.GOLD_NUGGET, 2));
 		return player;
 	}
 
 	private static void end(GameTestHelper helper, ServerPlayer player) {
-		PanningLuck.end(helper.getLevel());
+		PanningLuck.end();
 		level(helper).getEntitiesOfClass(ItemEntity.class, helper.getBounds().inflate(12.0)).forEach(ItemEntity::discard);
 		PanningTest.end(helper, player);
 		PanningTest.empty(helper);
@@ -98,19 +93,14 @@ public class PanMetalTest {
 		return helper.getLevel();
 	}
 
-	/** Sifts one block, or a part of it. */
-	private static void sift(GameTestHelper helper, CoffeeTest.Reader player, int ticks) {
+	/** A part of a scoop. */
+	private static void pan(GameTestHelper helper, CoffeeTest.Reader player) {
 		if (!player.isUsingItem()) {
-			CoffeeTest.click(helper, player, BLOCK);
-			helper.assertTrue(player.isUsingItem(), "They don't sift");
+			PanningTest.click(helper, player);
+			helper.assertTrue(player.isUsingItem(), "They don't pan");
 		}
 
-		PanningTest.hold(player, ticks);
-	}
-
-	private static void siftAll(GameTestHelper helper, CoffeeTest.Reader player) {
-		sift(helper, player, PanItem.SIFT_TICKS + 1);
-		helper.assertBlockPresent(Blocks.AIR, BLOCK);
+		PanningTest.hold(player, 40);
 	}
 
 	private static void act(ServerPlayer player, ServerboundPlayerActionPacket.Action action) {
@@ -187,7 +177,7 @@ public class PanMetalTest {
 					fillInventory(player);
 				}
 
-				siftAll(helper, player);
+				PanningTest.scoop(helper, player);
 				assertMetal(helper, player.getMainHandItem(), 1, Map.of(Metal.GOLD_NUGGET, 2));
 				helper.assertTrue(player.isUsingItem(), "It stopped");
 				Map<Item, Integer> expected = with(count, Map.of(Metal.GOLD_NUGGET, 2));
@@ -199,18 +189,17 @@ public class PanMetalTest {
 				assertAll(helper, player, "With " + count + " pans", expected);
 				helper.assertTrue(CoffeeTest.items(helper).getOrDefault(PAN, 0) == (full ? count - 1 : 0), "On the ground there are " + CoffeeTest.items(helper));
 				// And the next one goes into the same.
-				helper.setBlock(BLOCK, Blocks.RED_SAND);
-				siftAll(helper, player);
+				PanningTest.scoop(helper, player);
 				assertMetal(helper, player.getMainHandItem(), 1, Map.of(Metal.GOLD_NUGGET, 4));
 				expected.put(Items.GOLD_NUGGET, 4);
-				assertAll(helper, player, "After another block", expected);
+				assertAll(helper, player, "After another scoop", expected);
 				end(helper, player);
 			}
 		}
 
 		// Pans with the same in them can be a stack too.
 		CoffeeTest.Reader player = start(helper, pans(3, Map.of(Metal.GOLD_NUGGET, 5)));
-		siftAll(helper, player);
+		PanningTest.scoop(helper, player);
 		assertMetal(helper, player.getMainHandItem(), 1, Map.of(Metal.GOLD_NUGGET, 7));
 		assertAll(helper, player, "With full pans", with(3, Map.of(Metal.GOLD_NUGGET, 17)));
 		end(helper, player);
@@ -221,12 +210,11 @@ public class PanMetalTest {
 	@GameTest(environment = QualityOfLifeTests.ALONE)
 	public void holds64OfEach(GameTestHelper helper) {
 		CoffeeTest.Reader player = start(helper, pans(2, Map.of(Metal.GOLD_NUGGET, 63, Metal.IRON_INGOT, 64)));
-		siftAll(helper, player);
+		PanningTest.scoop(helper, player);
 		assertMetal(helper, player.getMainHandItem(), 1, Map.of(Metal.GOLD_NUGGET, 64, Metal.IRON_INGOT, 64));
 		helper.assertTrue(CoffeeTest.items(helper).equals(Map.of(Items.GOLD_NUGGET, 1)), "On the ground there are " + CoffeeTest.items(helper));
 		helper.assertTrue(player.message.equals("Found 2 gold nuggets"), "It says " + player.message);
-		helper.setBlock(BLOCK, Blocks.RED_SAND);
-		siftAll(helper, player);
+		PanningTest.scoop(helper, player);
 		assertMetal(helper, player.getMainHandItem(), 1, Map.of(Metal.GOLD_NUGGET, 64, Metal.IRON_INGOT, 64));
 		assertAll(helper, player, "With full pans", with(2, Map.of(Metal.GOLD_NUGGET, 63 * 2 + 4, Metal.IRON_INGOT, 128)));
 		end(helper, player);
@@ -250,23 +238,22 @@ public class PanMetalTest {
 				List.of(dust, new Deposit.Find(Metal.IRON_NUGGET, 1)), "Found ferrite dust and an iron nugget",
 				List.of(dust, new Deposit.Find(Metal.IRON_NUGGET, 2)), "Found ferrite dust and 2 iron nuggets",
 				List.of(dust, new Deposit.Find(Metal.IRON_INGOT, 1)), "Found ferrite dust and an iron ingot!");
-		gold.forEach((finds, message) -> assertSays(helper, Deposit.MESA, finds, message));
-		PanningTest.inRiver(helper, Map.of(new BlockPos(0, 0, 40), Biomes.CHERRY_GROVE), () -> iron.forEach((finds, message) -> assertSays(helper, Deposit.CHERRY_GROVE, finds, message)));
+		gold.forEach((finds, message) -> assertSays(helper, finds, message));
+		iron.forEach((finds, message) -> assertSays(helper, finds, message));
 		helper.succeed();
 	}
 
-	private static void assertSays(GameTestHelper helper, Deposit deposit, List<Deposit.Find> finds, String message) {
-		CoffeeTest.Reader player = PanningTest.start(helper, deposit == Deposit.MESA ? Biomes.BADLANDS : Biomes.RIVER, Blocks.GRAVEL);
+	private static void assertSays(GameTestHelper helper, List<Deposit.Find> finds, String message) {
+		CoffeeTest.Reader player = start(helper, new ItemStack(PAN, 2));
 		player.message = "nothing";
-		PanningLuck.find(level(helper), deposit, finds.toArray(Deposit.Find[]::new));
-		siftAll(helper, player);
+		PanningLuck.find(finds.toArray(Deposit.Find[]::new));
+		PanningTest.scoop(helper, player);
 		helper.assertTrue(player.message.equals(message), "For " + finds + " it says " + player.message);
 		Map<Metal, Integer> metal = new HashMap<>();
 		finds.forEach(find -> metal.put(find.metal(), find.count()));
 		assertAll(helper, player, "With " + finds, with(2, metal));
 		assertMetal(helper, player.getMainHandItem(), finds.isEmpty() ? 2 : 1, metal);
-		PanningLuck.end(level(helper));
-		PanningTest.end(helper, player);
+		end(helper, player);
 	}
 
 	/** It goes into the pan that did the work, also if it is in the other hand. */
@@ -275,10 +262,9 @@ public class PanMetalTest {
 		for (ItemStack other : List.of(ItemStack.EMPTY, new ItemStack(Items.STICK), new ItemStack(PAN, 3))) {
 			CoffeeTest.Reader player = start(helper, other.copy());
 			player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(PAN, 2));
-			BlockPos real = helper.absolutePos(BLOCK);
-			player.gameMode.useItemOn(player, level(helper), player.getOffhandItem(), InteractionHand.OFF_HAND, new BlockHitResult(Vec3.atBottomCenterOf(real).add(0.0, 1.0, 0.0), Direction.UP, real, false));
+			PanningTest.click(helper, player, InteractionHand.OFF_HAND);
 			helper.assertTrue(player.getUsedItemHand() == InteractionHand.OFF_HAND, "They use the other hand");
-			siftAll(helper, player);
+			PanningTest.scoop(helper, player);
 			assertMetal(helper, player.getOffhandItem(), 1, Map.of(Metal.GOLD_NUGGET, 2));
 			helper.assertTrue(ItemStack.isSameItemSameComponents(player.getMainHandItem(), other) || other.isEmpty() && PanningTest.metal(player.getMainHandItem()).isEmpty(), "In the main hand there is " + player.getMainHandItem());
 			Map<Item, Integer> expected = with(2, Map.of(Metal.GOLD_NUGGET, 2));
@@ -306,12 +292,12 @@ public class PanMetalTest {
 			CoffeeTest.Reader player = start(helper, pans(1, Map.of(Metal.GOLD_INGOT, 1)));
 			player.getInventory().setItem(1, pans(1, Map.of(Metal.IRON_INGOT, 1)));
 			player.setItemInHand(InteractionHand.OFF_HAND, pans(1, Map.of(Metal.IRON_INGOT, 1)));
-			sift(helper, player, 35);
+			pan(helper, player);
 			way.accept(player);
-			sift(helper, player, 35);
-			helper.assertBlockPresent(Blocks.RED_SAND, BLOCK);
+			pan(helper, player);
+			helper.assertTrue(PanningTest.taken(helper) == 0, "It counts");
 			assertMetal(helper, player.getMainHandItem(), 1, Map.of(Metal.IRON_INGOT, 1));
-			siftAll(helper, player);
+			PanningTest.scoop(helper, player);
 			assertMetal(helper, player.getMainHandItem(), 1, Map.of(Metal.IRON_INGOT, 1, Metal.GOLD_NUGGET, 2));
 			assertAll(helper, player, "After " + name, with(3, Map.of(Metal.GOLD_INGOT, 1, Metal.IRON_INGOT, 2, Metal.GOLD_NUGGET, 2)));
 			end(helper, player);
@@ -323,26 +309,26 @@ public class PanMetalTest {
 	public void droppingIt(GameTestHelper helper) {
 		// All of it.
 		CoffeeTest.Reader player = start(helper, pans(2, SOME));
-		sift(helper, player, 35);
+		pan(helper, player);
 		act(player, ServerboundPlayerActionPacket.Action.DROP_ALL_ITEMS);
 		PanningTest.hold(player, 20);
 		helper.assertTrue(!player.isUsingItem() && player.getMainHandItem().isEmpty(), "They still have " + player.getMainHandItem());
-		helper.assertBlockPresent(Blocks.RED_SAND, BLOCK);
+		helper.assertTrue(PanningTest.taken(helper) == 0, "It counts");
 		assertMetal(helper, level(helper).getEntitiesOfClass(ItemEntity.class, helper.getBounds().inflate(12.0)).getFirst().getItem(), 2, SOME);
 		end(helper, player);
 
 		// One of them, and then it goes on with the other.
 		player = start(helper, pans(2, Map.of(Metal.GOLD_NUGGET, 5)));
-		sift(helper, player, 35);
+		pan(helper, player);
 		act(player, ServerboundPlayerActionPacket.Action.DROP_ITEM);
-		siftAll(helper, player);
+		PanningTest.scoop(helper, player);
 		assertMetal(helper, player.getMainHandItem(), 1, Map.of(Metal.GOLD_NUGGET, 7));
 		assertAll(helper, player, "After dropping one", with(2, Map.of(Metal.GOLD_NUGGET, 12)));
 		end(helper, player);
 
 		// By dying.
 		player = start(helper, new ItemStack(PAN, 3));
-		siftAll(helper, player);
+		PanningTest.scoop(helper, player);
 		player.die(level(helper).damageSources().generic());
 		helper.assertTrue(player.getMainHandItem().isEmpty(), "They kept " + player.getMainHandItem());
 		assertAll(helper, player, "After dying", with(3, Map.of(Metal.GOLD_NUGGET, 2)));
@@ -453,7 +439,7 @@ public class PanMetalTest {
 			player.gameMode.destroyBlock(helper.absolutePos(PLACE));
 			helper.assertTrue(CoffeeTest.items(helper).equals(Map.of(Items.GOLD_NUGGET, 5)), "Creative mode left " + CoffeeTest.items(helper));
 			CoffeeTest.clearItems(helper);
-			siftAll(helper, player);
+			PanningTest.scoop(helper, player);
 			assertMetal(helper, player.getMainHandItem(), 1, Map.of(Metal.GOLD_NUGGET, 2));
 			end(helper, player);
 		}
@@ -495,13 +481,12 @@ public class PanMetalTest {
 	/** In the river where they panned. Flowing water doesn't wash it away. */
 	@GameTest(environment = QualityOfLifeTests.ALONE)
 	public void standsInWater(GameTestHelper helper) {
-		PanningTest.inRiver(helper, Map.of(new BlockPos(0, 0, 16), Biomes.BADLANDS), () -> {
-			CoffeeTest.Reader player = PanningTest.startInWater(helper, Blocks.SAND, 2);
-			player.setItemInHand(InteractionHand.MAIN_HAND, pans(1, SOME));
-			place(helper, player);
-			CoffeeTest.leave(player);
-			CoffeeTest.clearItems(helper);
-		});
+		CoffeeTest.Reader player = start(helper, pans(1, SOME));
+		PanningTest.fill(helper, 3);
+		helper.setBlock(BLOCK, Blocks.STONE);
+		place(helper, player);
+		CoffeeTest.leave(player);
+		CoffeeTest.clearItems(helper);
 		helper.setBlock(PLACE.west(), Blocks.AIR);
 		helper.runAfterDelay(20, () -> {
 			helper.assertBlockPresent(Coffee.PAN, PLACE);
@@ -618,7 +603,7 @@ public class PanMetalTest {
 	public void tooltipLists(GameTestHelper helper) {
 		List<String> lines = pans(1, SOME).getTooltipLines(Item.TooltipContext.of(level(helper)), null, TooltipFlag.NORMAL).stream().map(Component::getString).toList();
 		helper.assertTrue(lines.equals(List.of("Pan", "Gold Ingot x1", "Gold Nugget x7", "Iron Nugget x3", "Ferrite Dust x2", "Dries coffee berries in the sun",
-				"Hold on sand or gravel to pan for gold or iron", "Deserts, mesas and their rivers, rivers near cherry groves")), "It says " + lines);
+				"Hold at a river to pan for gold or iron", "Rivers near deserts, mesas and cherry groves")), "It says " + lines);
 		helper.succeed();
 	}
 

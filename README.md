@@ -416,20 +416,23 @@ have a full bucket from an older version, right-click the ground to put the vill
 - **Coffee:** you can drink it at any time, and get the bottle back.
 - Coffee gives you **Coffee Rush**: sprinting, jumping while you sprint and swimming fast cost no hunger, and you can sprint even when you are too hungry for it.
   Everything else costs as much as always. It lasts 3 minutes for a light roast, 6 for a mid roast and 9 for a dark roast.
-- **Panning for gold and iron:** in some places, hold right-click with the pan on sand, red sand or gravel. After 2 seconds the block is gone, and sometimes there is something in the pan.
-  It doesn't wear out, and in rivers it works from the shore and under water. Only seagrass is in the way, so break it first.
+- **Panning for gold and iron:** hold right-click with the pan while you look at the water of a river. You scoop sand out of it and swirl the pan until the sand is gone, which takes 2.5 seconds, and sometimes something is left in the pan.
+  Keep holding and the next scoop follows. It works from the shore, standing in the water and swimming, but not with your head below it. The pan doesn't wear out, and the river stays as it is.
 
-  | Where | What | How often |
+  | Rivers near | What you find | How often |
   |---|---|---|
-  | Deserts, and rivers up to 32 blocks away from them | 1 gold nugget | 1 of 8 blocks |
-  | Mesas, and rivers up to 32 blocks away from them | 1 or 2 gold nuggets | 1 of 4 blocks |
-  | Rivers up to 64 blocks away from a cherry grove | 1 or 2 iron nuggets | 1 of 4 blocks |
-  | The same rivers, on its own | 1 ferrite dust | 1 of 10 blocks |
-  | All of these places | a whole ingot instead of nuggets, gold or iron | 1 of 300 blocks |
+  | Deserts, up to 32 blocks away | 1 gold nugget | 1 of 8 scoops |
+  | Mesas, up to 32 blocks away | 1 or 2 gold nuggets | 1 of 4 scoops |
+  | Cherry groves, up to 64 blocks away | 1 or 2 iron nuggets | 1 of 4 scoops |
+  | Cherry groves as well, on its own | 1 ferrite dust | 1 of 8 scoops |
+  | All of these rivers | a whole ingot instead of nuggets, gold or iron | 1 of 300 scoops |
 
-  - The nearest land decides what a river has. There is no iron in the cherry groves themselves.
+  - The nearest land decides what a river has. Other rivers have nothing, and the game says so.
+  - **A river runs out:** every part of it, 16 by 16 blocks, has 40 scoops. Then it is empty, for everyone, and you have to go along the river or come back later.
+  - **And it fills up again:** the river brings one scoop every 30 seconds, also while you sleep or are far away. An empty part works again after 5 minutes, and has everything again after a day of 20 minutes.
+  - With a pan in your hand you see gold or iron sparkle on the water now and then, where there is still some.
   - What you find stays in the pan, and you see it lie there, also in your hand. Up to 64 of each kind fit in. What is too much falls on the ground.
-  - To take it out, put the pan down and right-click it. You get all of it at once. Sneak and right-click to put the pan down on sand or gravel where you could sift.
+  - To take it out, put the pan down and right-click it. You get all of it at once. Sneak and right-click to put the pan down in a river.
   - If you break a pan, you get the empty pan and everything that was in it. A pan with metal in it can't be made into a French press.
 - **Barista:** put a French press near a villager without a job, on the ground or on a counter, and the villager becomes a barista. Baristas buy berries and beans and sell coffee.
   They do everything that other villagers do: they learn more when you trade, work at their press in the morning and have new goods then, and turn into zombies that you can cure.

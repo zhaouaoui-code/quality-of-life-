@@ -78,6 +78,8 @@ public class CoffeeTest {
 	/** Someone who remembers what was written above their hotbar. */
 	static class Reader extends ServerPlayer {
 		String message;
+		/** What the server sends them. */
+		EmbeddedChannel channel;
 
 		Reader(ServerLevel level, GameProfile profile, ClientInformation information) {
 			super(level.getServer(), level, profile, information);
@@ -101,7 +103,7 @@ public class CoffeeTest {
 		CommonListenerCookie cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), "barista"), false);
 		Reader player = new Reader(level, cookie.gameProfile(), cookie.clientInformation());
 		Connection connection = new Connection(PacketFlow.SERVERBOUND);
-		new EmbeddedChannel(connection);
+		player.channel = new EmbeddedChannel(connection);
 		level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
 		player.setGameMode(GameType.SURVIVAL);
 		return player;
@@ -176,7 +178,7 @@ public class CoffeeTest {
 		helper.killAllEntitiesOfClass(ItemEntity.class);
 	}
 
-	private static void setClock(GameTestHelper helper, long ticks) {
+	static void setClock(GameTestHelper helper, long ticks) {
 		ServerLevel level = helper.getLevel();
 		Holder<WorldClock> clock = level.dimensionType().defaultClock().orElseThrow();
 		level.getServer().clockManager().setTotalTicks(clock, ticks);
@@ -184,7 +186,7 @@ public class CoffeeTest {
 	}
 
 	/** Other tests must not notice that the clock changes, so everything happens within one tick. */
-	private static void withClock(GameTestHelper helper, Runnable test) {
+	static void withClock(GameTestHelper helper, Runnable test) {
 		long before = helper.getLevel().getDefaultClockTime();
 
 		try {
@@ -769,8 +771,8 @@ public class CoffeeTest {
 	@GameTest
 	public void tooltipsExplain(GameTestHelper helper) {
 		Map<Item, List<String>> tooltips = Map.of(
-				Coffee.PAN.asItem(), List.of("Pan", "Dries coffee berries in the sun", "Hold on sand or gravel to pan for gold or iron",
-						"Deserts, mesas and their rivers, rivers near cherry groves"),
+				Coffee.PAN.asItem(), List.of("Pan", "Dries coffee berries in the sun", "Hold at a river to pan for gold or iron",
+						"Rivers near deserts, mesas and cherry groves"),
 				Coffee.DRINKS.get(Roast.LIGHT), List.of("Light Roast Coffee", "Coffee Rush (03:00)", "Sprinting costs no hunger"),
 				Coffee.DRINKS.get(Roast.MID), List.of("Mid Roast Coffee", "Coffee Rush (06:00)", "Sprinting costs no hunger"),
 				Coffee.DRINKS.get(Roast.DARK), List.of("Dark Roast Coffee", "Coffee Rush (09:00)", "Sprinting costs no hunger"),

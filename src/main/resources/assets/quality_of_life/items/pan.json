@@ -3,6 +3,7 @@
     "type": "minecraft:composite",
     "models": [
       {"type": "minecraft:model", "model": "quality_of_life:block/pan"},
+      {"type": "quality_of_life:pan_sand"},
       {
         "type": "minecraft:select",
         "property": "quality_of_life:pan_place",

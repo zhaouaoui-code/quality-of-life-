@@ -73,6 +73,7 @@
 		]
 	},
 	"mixins": [
+		"quality_of_life_test.mixins.json",
 		{
 			"config": "quality_of_life_test.client.mixins.json",
 			"environment": "client"

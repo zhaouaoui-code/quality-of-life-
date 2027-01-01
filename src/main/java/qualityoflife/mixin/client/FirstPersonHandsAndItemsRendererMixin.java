@@ -40,7 +40,7 @@ abstract class FirstPersonHandsAndItemsRendererMixin {
 		pose.pushPose();
 		BoltPose.raise(hand, pose);
 		LeapPose.raise(hand, pose);
-		PanPose.raise(hand, pose);
+		PanPose.raise(hand, player.avatarRenderState, pose);
 		TwoKatanasPose.raise(hand, player.avatarRenderState, pose);
 	}
 

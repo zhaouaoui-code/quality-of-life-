@@ -17,12 +17,9 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.tags.BiomeTags;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Difficulty;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.Entity;
@@ -45,17 +42,14 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.storage.TagValueInput;
-import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 import qualityoflife.coffee.Coffee;
 import qualityoflife.coffee.CoffeeWood;
-import qualityoflife.coffee.Metal;
 import qualityoflife.coffee.PanBlockEntity;
-import qualityoflife.coffee.PanMetal;
 import qualityoflife.coffee.Roast;
 
-/** Dries coffee berries for nine days, makes coffee, runs with it, and pans for gold in a mesa. */
+/** Dries coffee berries for nine days, makes coffee and runs with it. */
 public class CoffeePlaythroughTest extends Playthrough {
 	private static final int DAY = 24000;
 	private static final int NOON = 6000;
@@ -104,8 +98,6 @@ public class CoffeePlaythroughTest extends Playthrough {
 			step("brewing", this::brew);
 			step("drinking", this::drink);
 			step("running", this::run);
-			step("gold in a mesa", this::panInMesa);
-			step("gold in a desert", this::panInDesert);
 		}
 
 		finish();
@@ -704,116 +696,5 @@ public class CoffeePlaythroughTest extends Playthrough {
 		System.out.println("PLAYTHROUGH measured: hungry with coffee " + hungryWith + ", hungry without " + hungry);
 		check(!hungry.sprinted, "Hungry people can sprint without coffee");
 		check(hungryWith.sprinted && hungryWith.food == 3, "Hungry people can't sprint with coffee");
-	}
-
-	// Gold
-
-	/** Looks at the next block like someone who moves the mouse. */
-	private void turnTo(Vec3 from, Vec3 to, String clip) {
-		for (int i = 1; i <= 5; i++) {
-			lookAt(from.lerp(to, i / 5.0));
-			roll(clip, 1);
-		}
-	}
-
-	private void panInMesa() {
-		BlockPos mesa = find("mesa", biome -> biome.is(BiomeTags.IS_BADLANDS));
-		this.place = flatGround(mesa, 100, state -> state.is(Blocks.RED_SAND));
-		noon();
-		stand(at(0.0, 0.0, -1.2), at(0.0, 0.0, 0.8), new ItemStack(Coffee.PAN));
-		String clip = "coffee-panning-in-a-mesa";
-		Vec3 last = at(0.0, 0.0, 0.8);
-		this.frames = 0;
-		roll(clip, 6);
-		context.getInput().holdKey(options -> options.keyUse);
-		int blocks = 0;
-
-		// The film shows the last two blocks, so that there is gold in the pan at its end.
-		while (blocks < 60 && onServer(this::nuggets) == 0) {
-			if (blocks > 0 && blocks % 2 == 0) {
-				this.frames = 0;
-			}
-
-			if (blocks % 12 == 0) {
-				server(level -> BlockPos.betweenClosed(this.place.offset(-2, 0, 0), this.place.offset(2, 0, 2)).forEach(pos -> level.setBlockAndUpdate(pos, Blocks.RED_SAND.defaultBlockState())));
-			}
-
-			BlockPos block = this.place.offset(List.of(0, 1, -1, 2).get(blocks % 4), 0, blocks / 4 % 3);
-			Vec3 next = Vec3.atBottomCenterOf(block).add(0.0, 0.95, 0.0);
-			turnTo(last, next, clip);
-			last = next;
-
-			for (int i = 0; i < 60 && onServer(level -> level.getBlockState(block).is(Blocks.RED_SAND)); i++) {
-				roll(clip, 1);
-			}
-
-			check(onServer(level -> level.getBlockState(block).isAir()), "The block is still there");
-			roll(clip, 2);
-			blocks++;
-		}
-
-		// Has a look at what is in the pan.
-		context.getInput().releaseKey(options -> options.keyUse);
-		turnTo(last, at(0.0, 1.0, 6.0), clip);
-		// At least as long as what was filmed before.
-		roll(clip, Math.max(25, 110 - this.frames));
-		System.out.println("PLAYTHROUGH measured: " + onServer(this::nuggets) + " nuggets in " + blocks + " blocks of the mesa");
-		check(onServer(this::nuggets) > 0, "There is no gold here");
-		photographWithHud("coffee-after-panning");
-
-		filmSomeoneElse(mesa.offset(20, 0, 20));
-
-		// Sneaking places it.
-		this.place = flatGround(mesa.offset(-20, 0, 20), 90, state -> state.is(Blocks.RED_SAND));
-		stand(at(0.0, 0.0, -1.3), at(0.0, 0.0, 0.0), new ItemStack(Coffee.PAN));
-		context.getInput().holdKey(options -> options.keyShift);
-		context.waitTicks(3);
-		context.getInput().pressKey(options -> options.keyUse);
-		context.waitTicks(5);
-		context.getInput().releaseKey(options -> options.keyShift);
-		check(onServer(level -> level.getBlockState(this.place.above()).is(Coffee.PAN)), "Sneaking does not place it");
-		context.waitTicks(5);
-		photographWithHud("coffee-pan-placed-in-a-mesa");
-	}
-
-	/** What others see of someone who pans for gold. */
-	private void filmSomeoneElse(BlockPos middle) {
-		this.place = flatGround(middle, 100, state -> state.is(Blocks.RED_SAND));
-		ServerPlayer other = onServer(level -> {
-			ServerPlayer player = CoffeeTest.join(level);
-			player.snapTo(at(0.0, 0.0, -1.2), 0.0F, 42.0F);
-			player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Coffee.PAN));
-			return player;
-		});
-		watch(at(-2.3, 1.7, 0.9), at(0.0, 0.8, -0.6));
-		world.getConnection().waitForChunksRender();
-		server(level -> other.gameMode.useItemOn(other, level, other.getMainHandItem(), InteractionHand.MAIN_HAND, new BlockHitResult(at(0.0, 0.0, 0.0), Direction.UP, this.place, false)));
-		filmWithoutHud("coffee-panning-seen-by-others", 70, level -> {
-			other.doTick();
-			return false;
-		});
-		boolean sifted = onServer(level -> level.getBlockState(this.place).isAir() || level.getBlockState(this.place.south()).isAir());
-		server(level -> level.getServer().getPlayerList().remove(other));
-		check(sifted, "They did not sift anything");
-	}
-
-	private int nuggets(ServerLevel level) {
-		PanMetal metal = player().getMainHandItem().get(Coffee.PAN_METAL);
-		return metal == null ? 0 : metal.pieces().getOrDefault(Metal.GOLD_NUGGET, 0);
-	}
-
-	private void panInDesert() {
-		BlockPos desert = find("desert", biome -> biome.is(Biomes.DESERT));
-		this.place = flatGround(desert, 90, state -> state.is(Blocks.SAND));
-		noon();
-		stand(at(0.0, 0.0, -1.2), at(0.0, -0.3, 0.7), new ItemStack(Coffee.PAN));
-		context.getInput().holdKey(options -> options.keyUse);
-		context.waitTicks(30);
-		photographWithHud("coffee-panning-in-a-desert");
-		context.waitTicks(20);
-		context.getInput().releaseKey(options -> options.keyUse);
-		long gone = onServer(level -> BlockPos.betweenClosedStream(this.place.offset(-1, -1, -1), this.place.offset(1, 0, 3)).filter(pos -> level.getBlockState(pos).isAir()).count());
-		System.out.println("PLAYTHROUGH measured: " + gone + " blocks gone from the desert");
-		check(gone == 1, gone + " blocks are gone after two seconds");
 	}
 }

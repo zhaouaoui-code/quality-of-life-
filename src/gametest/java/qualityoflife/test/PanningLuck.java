@@ -1,62 +1,39 @@
 package qualityoflife.test;
 
+import java.util.ArrayDeque;
+import java.util.Arrays;
+import java.util.Deque;
 import java.util.List;
 
-import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.RandomSource;
 import org.jspecify.annotations.Nullable;
 
 import qualityoflife.coffee.Deposit;
-import qualityoflife.coffee.PanItem;
 
-/** Decides what is in the next blocks that someone sifts, so that nobody has to wait for an ingot. */
-final class PanningLuck {
-	/** Everyone who sifts asks this right before the dice fall. */
-	private static volatile @Nullable Long seed;
-	private static volatile boolean refuses;
-
-	static {
-		PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, entity) -> {
-			if (!(player.getUseItem().getItem() instanceof PanItem)) {
-				return true;
-			}
-
-			if (seed != null) {
-				level.getRandom().setSeed(seed);
-			}
-
-			return !refuses;
-		});
-	}
+/** Decides what is in the next scoops, so that nobody has to wait for an ingot. */
+public final class PanningLuck {
+	private static final Deque<List<Deposit.Find>> NEXT = new ArrayDeque<>();
 
 	private PanningLuck() {
 	}
 
-	/** From now on there is exactly this in every block. */
-	static void find(ServerLevel level, Deposit deposit, Deposit.Find... finds) {
-		RandomSource random = level.getRandom();
-
-		for (long next = 0; next < 1000000; next++) {
-			random.setSeed(next);
-
-			if (deposit.sift(random).equals(List.of(finds))) {
-				seed = next;
-				return;
-			}
-		}
-
-		throw new IllegalArgumentException("There is never " + List.of(finds) + " in the ground of " + deposit);
+	/** From now on there is exactly this in every scoop. */
+	static void find(Deposit.Find... finds) {
+		findInTurn(List.of(finds));
 	}
 
-	/** Like a mod that protects land. */
-	static void refuse(boolean refuse) {
-		refuses = refuse;
+	/** One after the other. The last one stays. */
+	@SafeVarargs
+	static synchronized void findInTurn(List<Deposit.Find>... scoops) {
+		NEXT.clear();
+		NEXT.addAll(Arrays.asList(scoops));
 	}
 
-	static void end(ServerLevel level) {
-		seed = null;
-		refuses = false;
-		level.getRandom().setSeed(System.nanoTime());
+	/** Called when the dice would fall. Returns null if they should. */
+	public static synchronized @Nullable List<Deposit.Find> next() {
+		return NEXT.size() > 1 ? NEXT.removeFirst() : NEXT.peekFirst();
+	}
+
+	static synchronized void end() {
+		NEXT.clear();
 	}
 }
