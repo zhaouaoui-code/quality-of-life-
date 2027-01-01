@@ -1,7 +1,7 @@
 // world: normal
 // Small tries: what the game allows for the ferrite caves, and how long it takes.
 import { BlockPermutation, BlockVolume, ListBlockVolume, system, world } from "@minecraft/server";
-import { dump, inBox, isCherry, listed, overworld, SPACING, startIn, visit } from "./ferriteland.js";
+import { CHERRY, dump, inBox, isCherry, listed, overworld, SPACING, startIn, visit } from "./ferriteland.js";
 import { test } from "./harness.js";
 
 const SEED = "quality_of_life:ferrite_cave_seed", MARK = "quality_of_life:new_land", FERRITE = "quality_of_life:ferrite";
@@ -12,11 +12,7 @@ const timed = (action) => {
 };
 
 test("cherry groves", async (t) => {
-    for (const size of [1, 16, 32, 33, 64]) {
-        let answer;
-        try { answer = overworld().calculateClosestBiomeFromSeed({ x: 0, y: 100, z: 0 }, overworld().getBiome({ x: 0, y: 100, z: 0 }).id, { boundingSize: { x: size, y: 64, z: size } }); } catch (error) { answer = `${error}`; }
-        t.log("box of", size, answer);
-    }
+    for (const at of [[0, 0], [10, 10], [33, 50]]) t.log(at, overworld().calculateClosestBiomeFromSeed({ x: at[0], y: 100, z: at[1] }, CHERRY), isCherry(...at));
     // A map of cherry groves, and how many squares of a size have a start in them
     const far = 6000, step = 32, wide = Math.floor(2 * far / step), map = [];
     let start = Date.now();

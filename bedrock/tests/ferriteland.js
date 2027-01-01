@@ -25,7 +25,7 @@ export function startIn(x, z, spacing = SPACING, separation = SEPARATION, salt =
 }
 /** Whether a place is in a cherry grove, as well as one can tell without its land. */
 export function isCherry(x, z) {
-    const found = overworld().calculateClosestBiomeFromSeed({ x, y: 100, z }, CHERRY, { boundingSize: { x: 64, y: 64, z: 64 } });
+    const found = overworld().calculateClosestBiomeFromSeed({ x, y: 100, z }, CHERRY, { boundingSize: { x: 128, y: 128, z: 128 } });
     return found !== undefined && Math.hypot(found.x - x, found.z - z) < 24;
 }
 
