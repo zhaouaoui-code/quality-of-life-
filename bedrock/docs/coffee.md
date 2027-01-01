@@ -63,7 +63,6 @@ As long as you hold on while panning, the Pan stays in your hand, whatever you l
   You don't starve meanwhile.
 - The strongest beans always lie first in the Pan.
 - Blocks, buckets and everything else in your hand take beans out of the Pan too. Sneak to place a block on it.
-- The Pan only knows about rain from the moment on when the weather changes. If it is raining while you add this version to your world, berries dry until the next rain.
 - On a touch screen one tap is a whole scoop, because holding your finger on a block breaks it there. With a Pan in your hand you don't break the bed of a river where there is something.
 - You see your own Pan in front of the water, also while it dips in. For everybody else the bend is not deep enough to reach a river that lies far below the shore.
 - In your hand and your inventory the Pan shows what kinds of things are in it, whether there is an ingot, and whether it is little or much. When you put it down, you see up to 9 pieces.

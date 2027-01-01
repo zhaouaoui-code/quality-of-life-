@@ -36,7 +36,10 @@ test("where snow lies on the blocks of the add-on", async (t) => {
     }
     // Without this game rule it rains, but no snow falls
     for (const command of ["gamerule doweathercycle true", "weather rain 1000000", "gamerule randomtickspeed 200"]) overworld.runCommand(command);
-    await t.wait(700);
+    await t.wait(350);
+    // Roots wither later
+    const early = new Set(places.filter(({ name, at }) => name.startsWith(Q) && !isWhole(name) && overworld.getBlock(at).typeId === name && overworld.getBlock({ ...at, y: Y + 1 }).typeId === "minecraft:snow_layer").map(({ name }) => name));
+    await t.wait(350);
     const snow = {};
     for (const { name, at } of places) {
         const now = overworld.getBlock(at).typeId, above = overworld.getBlock({ ...at, y: Y + 1 }).typeId, sum = (snow[name] ??= { on: 0, inside: 0, there: 0, gone: "" });
@@ -47,6 +50,6 @@ test("where snow lies on the blocks of the add-on", async (t) => {
     }
     for (const [name, { on, inside, there, gone }] of Object.entries(snow)) t.log(name, "snow on it", on, "in its place", inside, "still there", there, gone);
     t.ok(snow["minecraft:stone"].on > 8, "it doesn't snow");
-    const wrong = Object.entries(snow).filter(([name, { on, inside }]) => name.startsWith(Q) && (inside > 0 || (isWhole(name) ? on < 9 : on > 0)));
+    const wrong = Object.entries(snow).filter(([name, { on, inside }]) => name.startsWith(Q) && ((inside > 0 && !name.endsWith("_roots")) || early.has(name) || (isWhole(name) ? on < 9 : on > 0)));
     t.equal(wrong.map(([name, { on, inside }]) => `${name} ${on}/${inside}`).join("; "), "", "blocks with too much or too little snow");
 }, { ticks: 3000, alone: true });

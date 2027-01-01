@@ -1,4 +1,4 @@
-import { ItemStack, world } from "@minecraft/server";
+import { EntityDamageCause, ItemStack, world } from "@minecraft/server";
 import { test } from "./harness.js";
 
 /** Puts somebody into a dark room with a cave spider, and waits for the first bite. Spiders only attack in the dark. @returns how much health it took */
@@ -27,6 +27,19 @@ async function bite(t) {
 test("cave spiders don't poison and bite for three", async (t) => {
     t.equal(await bite(t), 3, "health lost");
 }, { ticks: 1700 });
+
+test("a bite right after a weaker hit", async (t) => {
+    const player = t.player(0, 0, 0), spider = t.spawn("minecraft:cave_spider", 20, 0, 0);
+    await t.wait(10);
+    player.applyDamage(2, { cause: EntityDamageCause.entityAttack });
+    await t.wait(2);
+    player.applyDamage(2, { cause: EntityDamageCause.entityAttack, damagingEntity: spider });
+    await t.wait(1);
+    t.equal(t.health(player), 18, "a bite that is as strong as the hit does nothing by itself, and nobody hears of it");
+    player.applyDamage(4, { cause: EntityDamageCause.entityAttack, damagingEntity: spider });
+    await t.wait(3);
+    t.equal(20 - t.health(player), 6, "health lost");
+});
 
 for (const [difficulty, damage] of /** @type {[string, number][]} */ ([["easy", 2.5], ["hard", 4.5]])) {
     test(`cave spiders on ${difficulty}`, async (t) => {

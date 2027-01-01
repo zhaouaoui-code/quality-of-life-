@@ -692,6 +692,8 @@ test("no hit that is weaker than his health kills him", async (t) => {
     const tries = [[10, 6, "entityAttack"], [10, 9, "entityAttack"], [10, 9.5, "magic"], [20, 12, "entityAttack"], [20, 19, "entityAttack"], [20, 20, "entityAttack"], [60, 50, "entityExplosion"], [5, 4, "fire"], [10, 11, "entityAttack"], [10, 10.5, "magic"]];
     for (const [i, [health, damage, cause]] of tries.entries()) {
         const lord = await grown(t, 0, 0), attacker = t.spawn("minecraft:cow", 0, 0, -8);
+        // At first nothing can hurt him
+        await t.wait(5);
         lord.getComponent("minecraft:health").setCurrentValue(health);
         lord.applyDamage(damage, { cause: EntityDamageCause[cause], ...(cause === "fire" ? {} : { damagingEntity: attacker }) });
         const at = t.health(lord), rest = health - (cause === "magic" ? damage : left(damage));
@@ -703,6 +705,19 @@ test("no hit that is weaker than his health kills him", async (t) => {
         await t.wait(2);
     }
     t.equal(wrong.join("; "), "", "how he takes it");
+});
+
+test("a stronger hit right after a weaker one counts for him too", async (t) => {
+    const lord = await grown(t, 0, 0), left = (damage) => damage * (1 - Math.max(4 / 5, 4 - damage / 2) / 25), lost = [];
+    await t.wait(10);
+    for (const damage of [6, 7, 5, 20]) {
+        const before = t.health(lord);
+        lord.applyDamage(damage, { cause: EntityDamageCause.entityAttack });
+        await t.wait(3);
+        lost.push(before - t.health(lord));
+    }
+    t.log("lost", lost.map(r));
+    [left(6), left(7) - left(6), 0, left(20) - left(7)].forEach((expected, i) => t.near(lost[i], expected, 0.05, `what hit ${i + 1} does`));
 });
 
 test("how he dies", async (t) => {

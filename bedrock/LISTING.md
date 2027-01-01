@@ -104,7 +104,7 @@ Below every second cherry grove and every fifth pale garden lies a cave of dark 
 
 ### Ferrite blocks
 
-Ferrite is a stone to build with. Make it into **polished ferrite, ferrite bricks, round roof tiles, pillars, chiseled ferrite** with two crossed katanas and **ironbound ferrite** with corners of purest iron. There are **stairs, slabs and walls** too, a button and a pressure plate: 21 blocks altogether, by hand or on a stonecutter. On a roof of tile stairs the tiles always hang down the right way, also around corners.
+Ferrite is a stone to build with. Make it into **polished ferrite, ferrite bricks, round roof tiles, pillars, chiseled ferrite** with two crossed katanas and **ironbound ferrite** with corners of purest iron. There are **stairs, slabs and walls** too, a button and a pressure plate: 21 blocks altogether. A stonecutter makes most of them as well. On a roof of tile stairs the tiles always hang down the right way, also around corners.
 
 ### Colories
 

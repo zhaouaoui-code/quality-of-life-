@@ -614,13 +614,6 @@ class Lord {
         return undefined;
     }
 
-    /** A hit that may be the last one. How much health he had before shows only when it is over. @param {number} damage behind his armor */
-    take(damage) {
-        if (this.act === Act.DYING || !this.entity.isValid) return;
-        if (damage < (this.health?.currentValue ?? 0)) this.entity.applyDamage(damage, { cause: EntityDamageCause.override });
-        else this.die();
-    }
-
     /** He has lost. Nothing falls out of him before he has fallen apart. */
     die() {
         if (this.act === Act.DYING || !this.entity.isValid) return;
@@ -691,13 +684,13 @@ world.beforeEvents.entityHurt.subscribe((event) => {
         event.cancel = true;
         return;
     }
+    // The game has already taken from it what the hit would do without his armor
+    const health = (lord.health?.currentValue ?? 0) + event.damage;
     if (!PAST_ARMOR.has(cause)) changeDamage(event, throughArmor);
     system.run(() => lord.strikeBack(damagingEntity));
-    // The game has already taken from his health what the hit would do without armor
-    if ((lord.health?.currentValue ?? 0) > 0) return;
-    const { damage } = event;
+    if (event.damage < health) return;
     event.cancel = true;
-    system.run(() => lord.take(damage));
+    system.run(() => lord.die());
 }, { entityFilter: { type: LORD } });
 
 world.beforeEvents.effectAdd.subscribe((event) => {

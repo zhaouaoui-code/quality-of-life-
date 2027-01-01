@@ -44,7 +44,9 @@ function sidesOf(name) {
     if (name.endsWith("_gate")) return "2 2 2 2 2";
     if (name.endsWith("_fence")) return "4 0 0 0 0";
     if (name.endsWith("_wall")) return "0 0 4 4 4";
-    return /tnt$|log$|(coffee|ferrite)_(wood|planks|bricks|tiles|pillar)$|ferrite$|thermite$|obsidian$|heart$|battery$/.test(name) ? "4 4 4 4 4" : "0 0 0 0 0";
+    // The first chip is missing at two of them
+    if (name.endsWith("obsidian")) return "2 2 2 2 2";
+    return /tnt$|log$|(coffee|ferrite)_(wood|planks|bricks|tiles|pillar)$|ferrite$|thermite$|heart$|battery$/.test(name) ? "4 4 4 4 4" : "0 0 0 0 0";
 }
 
 /** One fill can't take more than 32768 blocks. */
@@ -57,8 +59,8 @@ const ENDS = {
     "destroyed by a command": (t, x, y, z) => { const a = t.at(x, y, z); t.dimension.runCommand(`setblock ${a.x} ${a.y} ${a.z} air destroy`); },
     "without its ground": (t, x, y, z) => t.set(x, y - 1, z, "minecraft:air"),
     "blown up": (t, x, y, z) => { t.dimension.createExplosion(t.at(x + 0.5, y + 0.5, z + 1.5), 4, { breaksBlocks: true }); },
-    "in a flood": (t, x, y, z) => { t.set(x + 1, y, z, "minecraft:flowing_water", { liquid_depth: 0 }); },
-    "in lava": (t, x, y, z) => { t.set(x + 1, y, z, "minecraft:flowing_lava", { liquid_depth: 0 }); },
+    "in a flood": (t, x, y, z) => { t.set(x + 1, y, z, "minecraft:flowing_water"); },
+    "in lava": (t, x, y, z) => { t.set(x + 1, y, z, "minecraft:flowing_lava"); },
     "covered with snow": (t, x, y, z) => { const a = t.at(x, y, z); try { t.dimension.runCommand(`setblock ${a.x} ${a.y} ${a.z} snow_layer`); } catch { /* not there */ } },
     "pushed": (t, x, y, z) => { t.set(x - 1, y, z, "minecraft:piston", { facing_direction: 4 }); t.set(x - 2, y, z, "minecraft:redstone_block"); },
 };
@@ -67,7 +69,9 @@ for (const [how, end] of Object.entries(ENDS)) test(`what is left of every block
     for (let at = 0; at < names.length; at += 24) {
         const now = names.slice(at, at + 24).map((name, i) => ({ name, x: (i % 6) * 12 - 30, z: Math.floor(i / 6) * 14 - 24 }));
         for (const { name, x, z } of now) {
-            t.fill(x - 2, 0, z - 2, x + 2, 0, z + 2, "minecraft:grass_block");
+            // What flows runs to the nearest edge
+            const wide = how.startsWith("in ") ? 5 : 2;
+            t.fill(x - wide, 0, z - wide, x + wide, 0, z + wide, "minecraft:grass_block");
             if (name.endsWith("corn_crop")) t.set(x, 0, z, "minecraft:farmland");
             t.set(x, 1, z, name);
             if (name.endsWith("_door")) t.set(x, 2, z, name, { "minecraft:multi_block_part": 1 });

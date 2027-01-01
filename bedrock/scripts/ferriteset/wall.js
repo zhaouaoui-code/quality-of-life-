@@ -9,8 +9,8 @@ import { AROUND as WAYS, UP } from "../lightning/parts.js";
 /** @typedef {import("@minecraft/server").BlockCustomComponent} BlockCustomComponent */
 
 const IS_WALL = /_wall$/, IS_OURS = /^quality_of_life:.*_wall$/, IS_GATE = /(^|_|:)fence_gate$/, IS_THIN = /(glass_pane|_bars)$/;
-/** Whole blocks that no wall of the game holds on to, and the other way around. */
-const HOLDS_NOTHING = /_leaves(_flowered)?$|corn_stalks$|shulker_box$|pumpkin$|melon_block$|barrier$|cauldron$|end_gateway$/, HOLDS = new Set(["minecraft:mud", "minecraft:soul_sand", "minecraft:honey_block"]);
+/** Whole blocks, or what rays take for one, that no wall of the game holds on to, and the other way around. */
+const HOLDS_NOTHING = /_leaves(_flowered)?$|corn_stalks$|shulker_box$|pumpkin$|melon_block$|barrier$|cauldron$|end_gateway$|tesla_coil$/, HOLDS = new Set(["minecraft:mud", "minecraft:soul_sand", "minecraft:honey_block"]);
 
 /** @param {Direction} side */
 const nameOf = (side) => side.toLowerCase();

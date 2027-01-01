@@ -1,6 +1,6 @@
 # Purest Iron Boots
 
-Craft them from 4 **purest iron ingots**, like any boots. They protect as well and last as long as iron boots, take the same enchantments and armor trims, and dispensers put them on you too.
+Craft them from 4 **[purest iron ingots](katana.md)**, like any boots. They protect as well and last as long as iron boots, take the same enchantments and armor trims, and dispensers put them on you too.
 In an anvil, purest iron ingots repair them. [Alloys](armor.md) don't go onto them, so put those onto the rest of your armor.
 
 ## Two jumps on water

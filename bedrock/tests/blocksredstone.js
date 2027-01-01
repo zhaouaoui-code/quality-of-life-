@@ -6,8 +6,10 @@ const Q = "quality_of_life:", M = "minecraft:";
 const TNT = ["mining_tnt", "fire_tnt", "soul_fire_tnt", "smoke_tnt", "nausea_tnt"].map((name) => Q + name);
 const KINDS = [...TNT, `${Q}coffee_trapdoor`, `${Q}coffee_fence_gate`, `${Q}coffee_door`, `${Q}resistor`, `${M}tnt`, `${M}redstone_lamp`];
 const WAYS = ["a block of redstone", "a lever behind a stone", "dust"];
-/** What happens in each round of a place, in ticks: a signal comes, it has to be heard, nobody waits for it any longer, it goes, and that has to be heard too. */
-const ROUND = 34, ON = 7, HEARD = 7, LATEST = 26, OFF = 27;
+/** When a place gets its signal and loses it again, in ticks since a new block was put down there. TNT hears only one of them. */
+const SIGNALS = new Map([[7, true], [25, false], [43, true], [61, false]]), ROUND = 79;
+/** So long anything takes at most to hear a signal. If the game forgets about it and a stone is in between, it has to look for itself whether there is one, and does so less often. */
+const SOON = 8, LATER = 18;
 
 /** Loads land with redstone on it, and lets go of it again. Whatever is placed or changes in that moment, the game may never tell about redstone again. */
 function unloadLand(t, lanes) {
@@ -36,56 +38,61 @@ function unloadLand(t, lanes) {
 
 test("signals are heard while land with redstone on it is unloaded", async (t) => {
     const places = [];
-    for (let x = -36; x <= 36; x += 4) for (let z = -36; z <= 34; z += 5) places.push({ x, z, kind: KINDS[places.length % KINDS.length], way: WAYS[Math.floor(places.length / KINDS.length) % 3], quiet: "", isUsed: false });
+    for (let x = -36; x <= 36; x += 4) for (let z = -36; z <= 34; z += 5) places.push({ x, z, kind: KINDS[places.length % KINDS.length], way: WAYS[Math.floor(places.length / KINDS.length) % 3], isUsed: false, wanted: undefined, since: 0 });
     for (const { x, z, way } of places) if (way !== WAYS[0]) t.set(x, 0, z + 1, way === WAYS[1] ? "minecraft:stone" : "minecraft:redstone_wire");
-    const signal = ({ x, z, way }, on) => {
+    const signal = (place, on) => {
+        const { x, z, way } = place;
         if (way === WAYS[1]) t.set(x, 0, z + 2, "minecraft:lever", { lever_direction: "south", open_bit: on });
         else t.set(x, 0, z + (way === WAYS[2] ? 2 : 1), on ? "minecraft:redstone_block" : "minecraft:air");
+        place.wanted = on;
+        place.since = system.currentTick;
     };
+    const isTnt = ({ kind }) => kind.endsWith("tnt");
     /** Whether it does what a signal makes it do. */
-    const hears = ({ x, z, kind }) => {
+    const isOn = ({ x, z, kind }) => {
         const block = t.block(x, 0, z), states = block.permutation.getAllStates();
         return kind.endsWith("tnt") || kind.endsWith("lamp") ? block.typeId !== kind : states[`${Q}powered`] === true;
     };
-    const land = unloadLand(t, 3), sums = {}, quiet = {};
+    const build = ({ x, z, kind }) => {
+        for (const y of [1, 0]) t.set(x, y, z, "minecraft:air");
+        t.set(x, 0, z, kind);
+        if (kind.endsWith("_door")) t.set(x, 1, z, kind, { "minecraft:multi_block_part": 1 });
+    };
+    const land = unloadLand(t, 3), delays = {}, wrong = {};
     const count = (sum, name) => void (sum[name] = (sum[name] ?? 0) + 1);
     let signals = 0;
     try {
-        for (const start = system.currentTick, end = start + 1700; system.currentTick < end;) {
-            const now = system.currentTick - start;
+        for (const start = system.currentTick; system.currentTick < start + 1800;) {
             for (const [i, place] of places.entries()) {
-                const age = (now + i * 5) % ROUND, { x, z, kind, way } = place, name = `${kind.replace(Q, "").replace(M, "m:")} beside ${way}`, isSwitch = !kind.endsWith("tnt");
+                const age = (system.currentTick - start + i * 5) % ROUND, { kind, way } = place, name = `${kind.replace(Q, "").replace(M, "m:")} beside ${way}`, next = SIGNALS.get(age);
+                if (place.wanted !== undefined && isOn(place) === place.wanted) {
+                    const took = system.currentTick - place.since;
+                    count(delays[`${name}, ${place.wanted ? "on" : "off"}`] ??= {}, took);
+                    if (took > (way === WAYS[1] ? LATER : SOON)) count(wrong, `${name}: late`);
+                    place.wanted = undefined;
+                }
                 if (!place.isUsed && age) continue;
-                place.isUsed = true;
-                if (age === 0) {
-                    if (kind.endsWith("_door")) t.set(x, 1, z, "minecraft:air");
-                    t.set(x, 0, z, "minecraft:air");
-                    t.set(x, 0, z, kind);
-                    if (kind.endsWith("_door")) t.set(x, 1, z, kind, { "minecraft:multi_block_part": 1 });
-                } else if (age === ON) {
-                    if (hears(place)) count(sums, `${name}: before the signal`);
-                    place.quiet = `${t.block(x, 0, z).getRedstonePower()}`;
-                    signal(place, true);
+                if (age === 0 || (isTnt(place) && next === false)) {
+                    if (place.wanted) count(wrong, `${name}: never`);
+                    if (place.isUsed) signal(place, false);
+                    build(place);
+                    place.isUsed = true;
+                    place.wanted = undefined;
+                } else if (next !== undefined) {
+                    if (place.wanted !== undefined) count(wrong, `${name}: never ${place.wanted}`);
+                    if (isOn(place) === next) count(wrong, `${name}: too early`);
+                    signal(place, next);
                     signals++;
-                } else if (age === ON + HEARD) {
-                    const isHeard = hears(place);
-                    if (!isHeard) count(sums, `${name}: late`);
-                    if (isSwitch) count(quiet, `power ${place.quiet} before, ${t.block(x, 0, z).getRedstonePower()} after, ${isHeard ? "heard" : "late"}`);
-                } else if (age === LATEST) {
-                    if (!hears(place)) count(sums, `${name}: never`);
-                } else if (age === OFF) {
-                    signal(place, false);
-                } else if (age === ROUND - 1 && isSwitch && hears(place)) {
-                    count(sums, `${name}: on without a signal`);
                 }
             }
-            if (now % 10 === 0) for (const entity of t.dimension.getEntities({ location: t.at(0, 0, 0), maxDistance: 70, excludeTypes: ["minecraft:player"] })) entity.remove();
+            if (system.currentTick % 10 === 0) for (const entity of t.dimension.getEntities({ location: t.at(0, 0, 0), maxDistance: 70, excludeTypes: ["minecraft:player"] })) entity.remove();
             await t.wait(1);
         }
     } finally {
         await land.end();
     }
-    t.log("of", signals, "signals, while land was unloaded", land.state.times, "times", sums);
-    t.log(quiet);
-    t.equal(Object.keys(sums).filter((name) => !name.startsWith("m:")).join("; "), "", "signals that weren't heard at once");
+    t.log("of", signals, "signals, while land was unloaded", land.state.times, "times");
+    for (const [name, took] of Object.entries(delays)) t.log(name, "after so many ticks:", took);
+    t.log("wrong:", wrong);
+    t.equal(Object.keys(wrong).filter((name) => !name.startsWith("m:")).join("; "), "", "signals that weren't heard soon");
 }, { ticks: 5000, alone: true });

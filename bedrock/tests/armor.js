@@ -144,6 +144,7 @@ test("what the game tells about hits", async (t) => {
     await show("override in between", players[1], [[6, 2], [3, 2, "override"], [7, 2], [1, 2, "override"]]);
     await show("more than all", players[2], [[30, 2]]);
     await show("more than all, a moment later", players[3], [[5, 2], [60, 2]]);
+    await show("an override at the end of the time", t.player(8, 0, 0), [[5, 8], [1, 4, "override"], [5, 2]]);
     await show("a cow", t.spawn("minecraft:cow", 0, 0, 6), [[4, 2], [50, 2]]);
 }, { ticks: 600 });
 
@@ -158,20 +159,48 @@ test("a stronger hit right after a weaker one", async (t) => {
         await t.wait(4);
         dress(t, player, ...names);
         await t.wait(6);
-        for (const amount of [first, second]) {
+        // Whoever is hungry doesn't heal meanwhile
+        player.getComponent("minecraft:player.hunger").setCurrentValue(10);
+        for (const [amount, wait] of [[first, pause], [second, 3]]) {
             const before = t.health(player);
             player.applyDamage(amount, { cause: EntityDamageCause.entityAttack });
+            await t.wait(wait);
             lost.push(+(before - t.health(player)).toFixed(2));
-            await t.wait(pause);
         }
         return { lost, told };
     };
     const all = (material) => PIECES.map((piece) => `${material}_${piece}`), wrong = [];
-    await Promise.all([["diamond", 6, 7, 2], ["diamond", 6, 14, 4], ["netherite", 6, 7, 2], ["netherite", 10, 11, 5], ["netherite", 10, 19, 2], ["netherite", 10, 8, 2], ["diamond", 10, 10, 2], ["iron", 6, 9, 2], ["diamond", 30, 31, 2], ["netherite", 36, 20, 2], ["diamond", 4, 30, 2], ["diamond", 40, 1, 2], ["netherite", 6, 7, 1]].map(async ([material, first, second, pause]) => {
+    await Promise.all([["diamond", 6, 7, 2], ["diamond", 6, 14, 4], ["netherite", 6, 7, 2], ["netherite", 10, 11, 5], ["netherite", 10, 19, 2], ["netherite", 10, 8, 2], ["diamond", 10, 10, 2], ["iron", 6, 9, 2], ["diamond", 30, 31, 2], ["netherite", 36, 20, 2], ["diamond", 4, 30, 2], ["netherite", 6, 7, 1], ["netherite", 6, 7, 8]].map(async ([material, first, second, pause]) => {
         const game = await twice(all(`minecraft:${material}`), first, second, pause), ours = await twice(all(`fireproof_${material}`), first, second, pause), heavenly = await twice(all(`aether_${material}`), first, second, pause);
         t.log(material, first, "then", second, "after", pause, "game", game, "fireproof", ours, "aether", heavenly);
         game.lost.forEach((lost, i) => { if (Math.abs(lost - ours.lost[i]) > 0.05 || Math.abs(lost * 0.96 - heavenly.lost[i]) > 0.05) wrong.push(`${material} ${first} ${second}: ${lost}, ${ours.lost[i]} and ${heavenly.lost[i]}`); });
     }));
+    t.equal(wrong.join("; "), "", "different from the armor of the game");
+}, { ticks: 600 });
+
+test("many hits right after each other", async (t) => {
+    const all = (material) => PIECES.map((piece) => `${material}_${piece}`), told = new Map();
+    const hook = world.afterEvents.entityHurt.subscribe(({ hurtEntity, damage }) => void told.get(hurtEntity.id)?.push(damage));
+    t.cleanup.push(() => world.afterEvents.entityHurt.unsubscribe(hook));
+    const wrong = [], row = async (names, x, hits) => {
+        const player = t.player(x, 0, 0);
+        await t.wait(4);
+        dress(t, player, ...names);
+        await t.wait(6);
+        told.set(player.id, []);
+        for (const amount of hits) {
+            player.applyDamage(amount, { cause: EntityDamageCause.entityAttack });
+            await t.wait(4);
+        }
+        return told.get(player.id);
+    };
+    // Each one is compared with all of those before, also when it takes longer altogether than somebody is red
+    for (const [i, hits] of [[5, 6, 7, 8, 9, 10], [5, 14, 15, 16, 30], [9, 5, 10, 4, 11]].entries()) {
+        const [game, ours] = await Promise.all([row(all("minecraft:diamond"), i * 6 - 6, hits), row(all("fireproof_diamond"), i * 6 - 4, hits)]), [theirs, sum] = [game, ours].map((list) => list.reduce((a, b) => a + b, 0));
+        const short = (list) => list.map((lost) => lost.toFixed(2)).join(" ");
+        t.log(hits, "game", short(game), "fireproof", short(ours));
+        if (Math.abs(theirs - sum) > 0.1 || game.length !== ours.length) wrong.push(`${hits}: ${short([theirs, sum])}`);
+    }
     t.equal(wrong.join("; "), "", "different from the armor of the game");
 }, { ticks: 600 });
 
