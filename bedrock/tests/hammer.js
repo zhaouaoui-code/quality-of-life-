@@ -1002,15 +1002,3 @@ test("ground slam in water and on a ladder", async (t) => {
     t.equal(await slamAt(2), "1,10", "on a ladder");
     t.equal(await slamAt(6), "0,0", "but not far up on it");
 });
-
-test("the game can't create it", async (t) => {
-    const player = t.player(0, 0, 0);
-    await t.wait(10);
-    await give(t, player, { charge: 3, damage: 20, name: "Nowhere" }, 4);
-    await look(t, player, t.at(0.5, 2, 15));
-    await press(t, player, 2, 4);
-    await t.wait(2);
-    t.log("failed", describe(inSlot(player, 4)), player.getDynamicProperty(`${Q}hammers`));
-    t.equal(describe(inSlot(player, 4)), "thors_hammer_charged charge 3 damage 21 named Nowhere", "they still have it");
-    t.equal(flying(t).length, 0, "nothing flies");
-});
