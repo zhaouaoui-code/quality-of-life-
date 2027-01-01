@@ -19,7 +19,7 @@ You make and use all of it like any other wood of the game:
 - Coffee Planks are planks in every recipe: crafting tables, sticks, chests, beds, tools and so on. Coffee Slabs are wooden slabs in all of them, and Coffee Logs make campfires and smokers.
 - Two slabs in one place become one block. Stairs make corners, also with the stairs of other woods. Fences hold on to other wooden fences, to gates and to whole blocks.
 - Doors, trapdoors and gates open by hand and with redstone, and two doors side by side make a double door. Arrows press the button, and everything that lies or stands on the plate presses it.
-- It burns like other wood.
+- It burns like other wood, and dynamite, gas, gunpowder and copper wire treat it like other wood too.
 
 Planks and bark have four looks that are mixed at random, so that a big wall doesn't look the same all over.
 
