@@ -9,6 +9,7 @@ import net.minecraft.client.player.LocalPlayer;
 import qualityoflife.katana.Guard;
 import qualityoflife.katana.GuardOver;
 import qualityoflife.katana.GuardRequest;
+import qualityoflife.katana.Katanas;
 import qualityoflife.katana.TwoKatanas;
 import qualityoflife.lightning.ShockEffect;
 
@@ -44,7 +45,7 @@ public final class GuardKey {
 	 */
 	public static boolean press(LocalPlayer player, int taps) {
 		// A server with an older version doesn't know about this.
-		if (!TwoKatanas.holdsTwo(player) || !ClientPlayNetworking.canSend(GuardRequest.TYPE)) {
+		if (!TwoKatanas.holdsTwo(player) || !player.getMainHandItem().is(Katanas.KATANA) || !ClientPlayNetworking.canSend(GuardRequest.TYPE)) {
 			return false;
 		}
 

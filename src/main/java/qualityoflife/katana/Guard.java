@@ -155,7 +155,7 @@ public final class Guard {
 
 		int rest = player.getAttachedOrElse(RESTS, 0);
 
-		if (!TwoKatanas.holdsTwo(player) || !canCross(player)) {
+		if (!TwoKatanas.holdsTwo(player) || !player.getMainHandItem().is(Katanas.KATANA) || !canCross(player)) {
 			refuse(player, null);
 			return false;
 		}

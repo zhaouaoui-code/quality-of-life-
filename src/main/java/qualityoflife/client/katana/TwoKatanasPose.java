@@ -45,7 +45,7 @@ public final class TwoKatanasPose {
 		}
 
 		private static boolean isKatana(ItemStack stack) {
-			return stack.is(Katanas.KATANA);
+			return stack.is(Katanas.KATANAS);
 		}
 
 		private KatanaMoves.@Nullable Hand hand(ArmedEntityRenderState state, HumanoidArm arm, boolean isNear) {

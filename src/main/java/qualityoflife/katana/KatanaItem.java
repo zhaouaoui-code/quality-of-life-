@@ -9,7 +9,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.TooltipDisplay;
 
-/** A sword like one of iron. Only two of them together are more than that, see {@link TwoKatanas}. */
+/** The Slash Katana, a sword like one of iron. Only two katanas together are more than that, see {@link TwoKatanas} and {@link Guard}. */
 public class KatanaItem extends Item {
 	public KatanaItem(Properties properties) {
 		super(properties);

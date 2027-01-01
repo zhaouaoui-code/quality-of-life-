@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "I": "quality_of_life:purest_iron_ingot",
+    "G": "quality_of_life:graze_rod"
+  },
+  "pattern": [
+    "I",
+    "I",
+    "G"
+  ],
+  "result": {
+    "id": "quality_of_life:dash_katana"
+  }
+}

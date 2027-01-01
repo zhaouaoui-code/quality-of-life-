@@ -1,0 +1,36 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_ingot": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "quality_of_life:purest_iron_ingot"
+          }
+        ]
+      }
+    },
+    "has_graze_rod": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "quality_of_life:graze_rod"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_ingot",
+      "has_graze_rod"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "quality_of_life:dash_katana"
+    ]
+  }
+}

@@ -158,7 +158,7 @@ public final class TwoKatanas {
 	}
 
 	public static boolean holdsTwo(Player player) {
-		return player.getMainHandItem().is(Katanas.KATANA) && player.getOffhandItem().is(Katanas.KATANA);
+		return player.getMainHandItem().is(Katanas.KATANAS) && player.getOffhandItem().is(Katanas.KATANAS);
 	}
 
 	private static boolean holds(ServerPlayer player, ServerLevel level, ItemStack main, ItemStack off) {
