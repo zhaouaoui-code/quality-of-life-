@@ -1,8 +1,8 @@
-// What all blocks of coffee wood have in common.
+// What all blocks of coffee wood have in common, and what other blocks with the same shapes use as well.
 import { Direction, world } from "@minecraft/server";
 import { drop } from "../lib/items.js";
 import { playSound } from "../lib/places.js";
-import { STAIRS } from "./kinds.js";
+import { isStairs } from "./kinds.js";
 
 /** @typedef {import("@minecraft/server").Block} Block */
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
@@ -79,7 +79,7 @@ export const isStable = (ground) => isWhole(ground, Direction.Up) || HOLDS_PLATE
 /** Whether a side of a block is whole, so that something can be attached to it. @param {Block | undefined} block @param {Direction} side */
 export function isWhole(block, side) {
     if (!block || block.isAir || block.isLiquid) return false;
-    if (block.typeId === STAIRS) return isWholeStairs(block, side);
+    if (isStairs(block.typeId)) return isWholeStairs(block, side);
     if (HOLDS_NOTHING.test(block.typeId)) return false;
     if (side === Direction.Up && (HOLDS_ANYTHING.has(block.typeId) || (block.typeId === "minecraft:snow_layer" && block.permutation.getState("height") === 7))) return true;
     const step = STEP[side], middle = block.center(), axis = step.x ? "x" : step.y ? "y" : "z";

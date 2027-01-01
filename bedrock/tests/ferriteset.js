@@ -2,69 +2,68 @@
 import { BlockTypes, GameMode } from "@minecraft/server";
 import { test } from "./harness.js";
 
-const M = "minecraft:", WALL = `${M}cobblestone_wall`;
+const M = "minecraft:", WALL = `${M}cobblestone_wall`, OURS = "quality_of_life:ferrite_brick_wall";
 const WAYS = { north: [0, -1], east: [1, 0], south: [0, 1], west: [-1, 0] };
 
 /** How a wall of the game looks, such as "low - tall - post". */
 function looks(t, x, y, z) {
     const states = t.block(x, y, z).permutation.getAllStates();
-    return [...Object.keys(WAYS).map((way) => states[`wall_connection_type_${way}`] ?? "?"), states.wall_post_bit ? "post" : ""].join(" ");
+    return [...Object.keys(WAYS).map((way) => (states[`wall_connection_type_${way}`] ?? states[`quality_of_life:${way}`] ?? "?").replace("short", "low")), states.wall_post_bit || states["quality_of_life:post"] ? "post" : ""].join(" ");
 }
 /** Writes long lists into the log in several lines. */
-function tell(t, groups) {
+function tell(t, game, ours) {
+    const groups = {};
+    for (const [name, made] of Object.entries(game)) (groups[made === ours[name] ? made : `OURS IS ${ours[name]} INSTEAD OF ${made}`] ??= []).push(name.slice(10));
     for (const [what, names] of Object.entries(groups)) for (let i = 0; i < names.length; i += 60) t.log(`${what} (${names.length}):`, names.slice(i, i + 60).join(" "));
 }
 const LEFT_OUT = /air$|water$|lava$|portal|fire$|command_block|structure|jigsaw|light_block|^minecraft:(sand|red_sand|gravel|.*concrete_powder|anvil|chipped_anvil|damaged_anvil|dragon_egg|moving_block|element.*|client_request.*|reserved.*|info_update.*|unknown|invisible.*|allow|deny|border_block|camera|underwater_torch)$/;
-const ALL = BlockTypes.getAll().map(({ id }) => id).filter((id) => id.startsWith(M) && !LEFT_OUT.test(id));
+const all = () => BlockTypes.getAll().map(({ id }) => id).filter((id) => id.startsWith(M) && !LEFT_OUT.test(id));
 
 test("study: what walls hold on to", async (t) => {
-    const groups = {}, names = [...ALL];
-    t.log(ALL.length, "blocks");
+    const groups = {}, others = {}, names = all().flatMap((id) => [[id, WALL], [id, OURS]]);
+    t.log(names.length / 2, "blocks");
     t.fill(-39, -1, -39, 0, -1, 39, "minecraft:stone");
     t.fill(1, -1, -39, 39, -1, 39, "minecraft:stone");
     while (names.length) {
         const now = [];
         for (let x = -36; x <= 36; x += 4) for (let z = -36; z <= 36; z += 4) {
-            const name = names.shift();
+            const [name, wall] = names.shift() ?? [];
             if (!name) break;
-            now.push([name, x, z]);
-            t.set(x, 0, z, WALL);
+            now.push([name, x, z, wall]);
+            t.set(x, 0, z, wall);
         }
         await t.wait(2);
         for (const [name, x, z] of now) try { t.set(x + 1, 0, z, name); t.set(x, 0, z + 1, name); } catch { /* it can't stand there */ }
         await t.wait(5);
-        for (const [name, x, z] of now) {
-            const made = looks(t, x, 0, z), stands = t.block(x + 1, 0, z).typeId === name;
-            (groups[stands ? made : "gone"] ??= []).push(name.slice(10));
-        }
+        for (const [name, x, z, wall] of now) ((wall === WALL ? groups : others)[name] = t.block(x + 1, 0, z).typeId === name ? looks(t, x, 0, z) : "gone");
         t.fill(-39, 0, -39, 0, 1, 39, "minecraft:air");
         t.fill(1, 0, -39, 39, 1, 39, "minecraft:air");
         for (const item of t.entities("minecraft:item")) item.remove();
         await t.wait(1);
     }
-    tell(t, groups);
+    tell(t, groups, others);
 }, { ticks: 1200 });
 
 test("study: what is above walls", async (t) => {
-    const groups = {}, names = [...ALL];
+    const groups = {}, others = {}, names = all().flatMap((id) => [[id, WALL], [id, OURS]]);
     while (names.length) {
         const now = [];
         for (let x = -36; x <= 36; x += 4) for (let z = -35; z <= 35; z += 5) {
-            const name = names.shift();
+            const [name, wall] = names.shift() ?? [];
             if (!name) break;
-            now.push([name, x, z]);
-            for (const dz of [-1, 0, 1]) t.set(x, 0, z + dz, WALL);
+            now.push([name, x, z, wall]);
+            for (const dz of [-1, 0, 1]) t.set(x, 0, z + dz, wall);
         }
         await t.wait(2);
         for (const [name, x, z] of now) try { t.set(x, 1, z, name); } catch { /* it can't stand there */ }
         await t.wait(5);
-        for (const [name, x, z] of now) (groups[t.block(x, 1, z).typeId === name ? looks(t, x, 0, z) : "gone"] ??= []).push(name.slice(10));
+        for (const [name, x, z, wall] of now) ((wall === WALL ? groups : others)[name] = t.block(x, 1, z).typeId === name ? looks(t, x, 0, z) : "gone");
         t.fill(-39, 0, -39, 0, 2, 39, "minecraft:air");
         t.fill(1, 0, -39, 39, 2, 39, "minecraft:air");
         for (const item of t.entities("minecraft:item")) item.remove();
         await t.wait(1);
     }
-    tell(t, groups);
+    tell(t, groups, others);
 }, { ticks: 1200 });
 
 test("study: what parts of blocks above walls do", async (t) => {
@@ -85,15 +84,14 @@ test("study: what parts of blocks above walls do", async (t) => {
         const line = [];
         for (const [i, [shape, around]] of Object.entries(shapes).entries()) {
             const x = i * 6 - 18;
-            t.set(x, 0, 0, WALL);
-            for (const [dx, dz] of around) t.set(x + dx, 0, dz, WALL);
-            for (const [type, dx = 0, dz = 0, states = undefined, up = 1] of /** @type {any[]} */ (blocks)) t.set(x + dx, up, dz, type.includes(":") ? type : M + type, states);
+            for (const [z, wall] of [[-8, WALL], [8, OURS]]) for (const [dx, dz] of [[0, 0], ...around]) t.set(x + dx, 0, z + dz, wall);
+            for (const [type, dx = 0, dz = 0, states = undefined, up = 1] of /** @type {any[]} */ (blocks)) for (const z of [-8, 8]) t.set(x + dx, up, z + dz, type.includes(":") ? type : M + type, states);
             line.push([shape, x]);
         }
         await t.wait(5);
-        made[what] = line.map(([shape, x]) => `${shape}: ${looks(t, Number(x), 0, 0)}`).join(" | ");
+        made[what] = line.map(([shape, x]) => [shape, looks(t, Number(x), 0, -8), looks(t, Number(x), 0, 8)]).map(([shape, game, ours]) => `${shape}: ${game}${game === ours ? "" : ` OURS ${ours}`}`).join(" | ");
         t.log(what, "->", made[what]);
-        t.fill(-20, 0, -2, 20, 3, 2, "minecraft:air");
+        t.fill(-20, 0, -12, 20, 3, 12, "minecraft:air");
         await t.wait(1);
     }
 }, { ticks: 900 });

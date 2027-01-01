@@ -1,7 +1,7 @@
-// Ferrite, iron ferrite and thermite give nothing to somebody without the right pickaxe. Loot tables could ask for the tool as well, but then explosions wouldn't drop anything either.
+// Ferrite, iron ferrite, thermite and everything built of ferrite but buttons give nothing to somebody without the right pickaxe. Loot tables could ask for the tool as well, but then explosions wouldn't drop anything either.
 import { system, world } from "@minecraft/server";
 
-const BLOCKS = new Set(["quality_of_life:ferrite", "quality_of_life:iron_ferrite", "quality_of_life:thermite"]);
+const NEEDS_PICKAXE = /^quality_of_life:(thermite|\w*ferrite\w*(?<!_button))$/;
 /** Too soft for iron. */
 const SOFT = ["minecraft:wooden_tier", "minecraft:golden_tier"];
 
@@ -13,7 +13,7 @@ const isRight = (type, tool) => tool !== undefined && tool.hasTag("minecraft:is_
 
 world.beforeEvents.playerBreakBlock.subscribe(({ block, itemStack }) => {
     const { typeId: type } = block;
-    if (!BLOCKS.has(type) || isRight(type, itemStack)) return;
+    if (!NEEDS_PICKAXE.test(type) || isRight(type, itemStack)) return;
     wasted = wasted.filter(({ tick }) => tick >= system.currentTick - 1);
     wasted.push({ type, ...block.location, tick: system.currentTick });
 });

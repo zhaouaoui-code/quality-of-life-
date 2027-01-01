@@ -1,25 +1,16 @@
 """The wood of coffee trees: logs, planks and everything that is made of them. It behaves like the other kinds of wood in the game."""
 from . import coffeewood_models as models
+from . import parts
 from .coffeewood_tree import tree
 from .lib import full
+from .parts import ALONE, DIRECTIONS, FACING, HALF, KEEPS_RAIN_OUT, LETS_OPEN, WATER, area, state, turned
 
 INSIDE, BARK = "#976d4d", "#815631"
 MIXED = ("coffee_planks", "coffee_log")
 AXE = "minecraft:is_axe_item_destructible"
 PLANKS, LOGS = {"tag": "minecraft:planks"}, ["coffee_log", "coffee_wood", "stripped_coffee_log", "stripped_coffee_wood"]
-DIRECTIONS = {"north": 0, "west": 90, "south": 180, "east": -90}
-FACING = "q.block_state('minecraft:cardinal_direction')"
-HALF = "q.block_state('minecraft:vertical_half')"
 # Burns, and turns to fire when lava is beside it
 BURNS = {"catch_chance_modifier": 5, "destroy_chance_modifier": 20, "lava_flammable": "always"}
-WATER = {"detection_rules": [{"liquid_type": "water", "can_contain_liquid": True}]}
-DRY = {"detection_rules": [{"liquid_type": "water", "can_contain_liquid": False}]}
-# Fences, panes and walls don't hold on to it
-ALONE = {"accepts_connections_from": "none"}
-# No snow lies on it
-KEEPS_RAIN_OUT = {"precipitation_behavior": "obstruct_rain"}
-# A chest below it opens, although something is in the way of its lid
-LETS_OPEN = {"obstruction_rule": "never"}
 
 
 def build(pack):
@@ -35,19 +26,6 @@ def build(pack):
     button(pack)
     recipes(pack)
     tree(pack)
-
-
-def state(name):
-    return f"q.block_state('{full(name)}')"
-
-
-def turned():
-    return [(f"{FACING} == '{side}'", {"transformation": {"rotation": [0, angle, 0]}}) for side, angle in DIRECTIONS.items()]
-
-
-def area(a, b):
-    """What can be tapped, from one corner to the other. The game counts x from the east here, but not in what is solid."""
-    return {"origin": [8 - b[0], a[1], a[2] - 8], "size": [round(b[i] - a[i], 4) for i in range(3)]}
 
 
 def wooden(pack, name, group, components, fuel=15, tags=(), category="construction", icon=False, block_tags=(), hardness=2, color=INSIDE, **more):
@@ -98,8 +76,6 @@ def shaped(pack, name, bones, **more):
 # blocks that are full
 
 def logs(pack):
-    lying = [(" || ".join(f"q.block_state('minecraft:block_face') == '{side}'" for side in sides), {"transformation": {"rotation": turn}})
-             for sides, turn in ((("west", "east"), [0, 0, 90]), (("north", "south"), [90, 0, 0]))]
     for name in LOGS:
         bark = "stripped_coffee_log" if name.startswith("stripped") else "coffee_log"
         wood = name.endswith("_wood")
@@ -108,8 +84,7 @@ def logs(pack):
             **whole(pack, side=bark, **ends),
             "flammable": {**BURNS, "destroy_chance_modifier": 5},
             full("coffee_log"): {},
-        }, tags=["minecraft:logs", "minecraft:logs_that_burn"], block_tags=["wood", "log"], category="nature", color=BARK if name.startswith("coffee") else INSIDE,
-            traits={"minecraft:placement_position": {"enabled_states": ["minecraft:block_face"]}}, permutations=lying)
+        }, tags=["minecraft:logs", "minecraft:logs_that_burn"], block_tags=["wood", "log"], category="nature", color=BARK if name.startswith("coffee") else INSIDE, **parts.lying())
 
 
 def planks(pack):
@@ -119,48 +94,13 @@ def planks(pack):
 # parts of blocks
 
 def stairs(pack):
-    look = shaped(pack, "coffee_stairs", models.stairs(), item_display_transforms=models.display(45, -45))
-    look["geometry"] = {"identifier": look["geometry"], "bone_visibility": models.stairs_shown(), "uv_lock": True}
-    corners = [(f"q.block_state('minecraft:corner') == '{corner}' && {HALF} == '{half}'", {"collision_box": [{"min": a, "max": b} for a, b in models.steps(corner, half == "top")]})
-               for corner in models.STEPS for half in ("bottom", "top")]
-    wooden(pack, "coffee_stairs", "stairs", {
-        **look,
-        "flammable": BURNS,
-        "support": {"shape": "stair"},
-        "precipitation_interactions": KEEPS_RAIN_OUT,
-        "chest_obstruction": LETS_OPEN,
-        "liquid_detection": WATER,
-    }, block_tags=["wood", "minecraft:cornerable_stairs"], traits={
-        "minecraft:placement_direction": {"enabled_states": ["minecraft:corner_and_cardinal_direction"], "blocks_to_corner_with": [{"tags": "q.any_tag('minecraft:cornerable_stairs')"}]},
-        "minecraft:placement_position": {"enabled_states": ["minecraft:vertical_half"]},
-    }, permutations=[
-        *corners,
-        *((condition, {**components, "connection_rule": {"accepts_connections_from": "all", "enabled_directions": [side]}}) for side, (condition, components) in zip(DIRECTIONS, turned())),
-    ])
+    look, rest = parts.stairs(pack, picture(pack, "coffee_planks"))
+    wooden(pack, "coffee_stairs", "stairs", {**look, "flammable": BURNS}, block_tags=["wood", parts.CORNERS], **rest)
 
 
 def slab(pack):
-    """Two of them in one place are one block that is full."""
-    look = {**shaped(pack, "coffee_slab", models.slab()), "light_dampening": 1}
-    look["geometry"] = {"identifier": look["geometry"], "bone_visibility": {half: f"{state('double')} || {HALF} == '{half}'" for half in ("bottom", "top")}}
-    loot = "loot_tables/quality_of_life/blocks/coffee_double_slab.json"
-    pack.behavior(loot, {"pools": [{"rolls": 1, "entries": [{"type": "item", "name": full("coffee_slab"), "functions": [{"function": "set_count", "count": 2}]}]}]})
-
-    def room(low, high):
-        return {"collision_box": [{"min": [0, low, 0], "max": [16, high, 16]}], "selection_box": area([0, low, 0], [16, high, 16])}
-
-    wooden(pack, "coffee_slab", "slab", {
-        **look, **room(0, 8),
-        "flammable": BURNS,
-        "precipitation_interactions": KEEPS_RAIN_OUT,
-        "connection_rule": ALONE,
-        "liquid_detection": WATER,
-        full("coffee_slab"): {},
-    }, fuel=7.5, tags=["minecraft:wooden_slabs"], block_tags=["wood"], states={"double": [False, True]},
-        traits={"minecraft:placement_position": {"enabled_states": ["minecraft:vertical_half"]}}, permutations=[
-            (f"{HALF} == 'top'", room(8, 16)),
-            (state("double"), {**room(0, 16), "precipitation_interactions": {"precipitation_behavior": "obstruct_rain_accumulate_snow"}, "connection_rule": {"accepts_connections_from": "all"}, "loot": loot, "liquid_detection": DRY, "light_dampening": 15, "redstone_conductivity": {"redstone_conductor": True}}),
-        ])
+    look, rest = parts.slab(pack, "coffee_slab", picture(pack, "coffee_planks"))
+    wooden(pack, "coffee_slab", "slab", {**look, "flammable": BURNS}, fuel=7.5, tags=["minecraft:wooden_slabs"], block_tags=["wood"], **rest)
 
 
 def fence(pack):
@@ -296,50 +236,14 @@ def trapdoor(pack):
 
 # what gives a signal
 
-def signal(power, side, **more):
-    return {"redstone_producer": {"power": power, "strongly_powered_face": side, **more}}
-
-
 def plate(pack):
-    """It looks around by itself whether somebody stands on it. While it is pressed it does that as rarely as those of the game."""
-    look = shaped(pack, "coffee_pressure_plate", models.plate())
-    pressed = state("pressed")
-    look["geometry"] = {"identifier": look["geometry"], "bone_visibility": {"up": f"!{pressed}", "down": pressed}}
-    wooden(pack, "coffee_pressure_plate", "pressurePlate", {
-        **look, **signal(0, "down"),
-        "collision_box": False,
-        "precipitation_interactions": KEEPS_RAIN_OUT,
-        "connection_rule": ALONE,
-        "selection_box": area([1, 0, 1], [15, 1, 15]),
-        "movable": {"movement_type": "popped"},
-        "liquid_detection": WATER,
-        "tick": {"interval_range": [3, 3], "looping": True},
-        "neighbor_change": {"neighbor_directions": ["down"]},
-        full("coffee_pressure_plate"): {},
-    }, hardness=0.5, category="items", states={"pressed": [False, True]}, permutations=[(pressed, {**signal(15, "down"), "tick": {"interval_range": [20, 20], "looping": True}})])
+    look, rest = parts.plate(pack, picture(pack, "coffee_planks"), "coffee_pressure_plate")
+    wooden(pack, "coffee_pressure_plate", "pressurePlate", look, hardness=0.5, category="items", **rest)
 
 
 def button(pack):
-    look = shaped(pack, "coffee_button", models.button())
-    pressed, face = state("pressed"), "q.block_state('minecraft:block_face')"
-    look["geometry"] = {"identifier": look["geometry"], "bone_visibility": {"out": f"!{pressed}", "in": pressed}}
-    pack.geometry("blocks/coffee_button_item", "quality_of_life.coffee_button_item", models.button_item(), (16, 16))
-    turns = {"north": [0, 0, 0], "west": [0, 90, 0], "south": [0, 180, 0], "east": [0, -90, 0], "up": [90, 0, 0], "down": [-90, 0, 0]}
-    wooden(pack, "coffee_button", "buttons", {
-        **look, **signal(0, "south", transform_relative=True),
-        "item_visual": {"geometry": "geometry.quality_of_life.coffee_button_item", "material_instances": look["material_instances"]},
-        "collision_box": False,
-        "precipitation_interactions": KEEPS_RAIN_OUT,
-        "connection_rule": ALONE,
-        "selection_box": area([5, 6, 14], [11, 10, 16]),
-        "movable": {"movement_type": "popped"},
-        "liquid_detection": WATER,
-        "neighbor_change": {},
-        full("coffee_button"): {},
-    }, fuel=5, hardness=0.5, category="items", states={"pressed": [False, True]}, traits={"minecraft:placement_position": {"enabled_states": ["minecraft:block_face"]}}, permutations=[
-        (pressed, {**signal(15, "south", transform_relative=True), "selection_box": area([5, 6, 15], [11, 10, 16])}),
-        *((f"{face} == '{side}'", {"transformation": {"rotation": turn}}) for side, turn in turns.items()),
-    ])
+    look, rest = parts.button(pack, picture(pack, "coffee_planks"), "coffee_button")
+    wooden(pack, "coffee_button", "buttons", look, fuel=5, hardness=0.5, category="items", **rest)
 
 
 def recipes(pack):

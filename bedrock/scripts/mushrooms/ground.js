@@ -1,5 +1,7 @@
 // Where roots and plants can go: the free places on top of the ground.
 import { BlockPermutation, Direction } from "@minecraft/server";
+import { isWholeStairs } from "../coffeewood/blocks.js";
+import { isStairs } from "../coffeewood/kinds.js";
 import { blockAt } from "../lib/places.js";
 import { key } from "../lib/vectors.js";
 
@@ -74,6 +76,7 @@ export class Ground {
         const block = blockAt(this.dimension, place);
         if (!block || block.isAir || block.isLiquid || NOT_GROUND.test(block.typeId)) return false;
         if (isNatural(block.typeId)) return true;
+        if (isStairs(block.typeId)) return isWholeStairs(block, Direction.Up);
         return [[0.5, 0.5], [0.02, 0.02], [0.98, 0.02], [0.02, 0.98], [0.98, 0.98]].every(([x, z]) => {
             const hit = this.dimension.getBlockFromRay({ x: place.x + x, y: place.y + 1.01, z: place.z + z }, { x: 0, y: -1, z: 0 },
                 { maxDistance: 1, includePassableBlocks: false, includeLiquidBlocks: false });

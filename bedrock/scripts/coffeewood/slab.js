@@ -3,7 +3,7 @@ import { Direction, system, world } from "@minecraft/server";
 import { drop, isCreative, mayBuild, useUp } from "../lib/items.js";
 import { beside, change, sound, stateOf } from "./blocks.js";
 import { isNextUse, isStillHeld } from "./held.js";
-import { SLAB } from "./kinds.js";
+import { isSlab, SLAB } from "./kinds.js";
 
 /** @typedef {import("@minecraft/server").Block} Block */
 /** @typedef {import("@minecraft/server").Player} Player */
@@ -12,14 +12,14 @@ import { SLAB } from "./kinds.js";
 const IS_USED = /chest$|barrel$|furnace$|smoker$|table$|crafter$|anvil$|stonecutter|loom$|hopper$|dropper$|dispenser$|shulker_box$|brewing_stand|beacon$|lectern$|lever$|button$|(^|_|:)(door|trapdoor|gate|fence_gate)$|repeater$|comparator$|noteblock$|jukebox$|bell$|bed$|cake|sign$|daylight_detector|frame$|composter$|cauldron$|campfire$|shelf$|pan$|french_press$/;
 const LIES_AROUND = new Set(["minecraft:item", "minecraft:xp_orb", "minecraft:arrow", "minecraft:painting", "minecraft:leash_knot"]);
 
-/** @param {Block | undefined} block @returns {block is Block} */
-const isHalf = (block) => block?.typeId === SLAB && !stateOf(block, "double");
+/** @param {Block | undefined} block @param {string} type the slab that it has to be @returns {block is Block} */
+const isHalf = (block, type) => block?.typeId === type && !stateOf(block, "double");
 
-/** The slab that another one would be added to, if somebody puts one against this side of a block. @param {Block} block @param {Direction} side @param {boolean} sneaks */
-function findHalf(block, side, sneaks) {
-    if (isHalf(block) && side === (stateOf(block, "minecraft:vertical_half") === "top" ? Direction.Down : Direction.Up)) return block;
+/** The slab that another one would be added to, if somebody puts one against this side of a block. @param {Block} block @param {Direction} side @param {boolean} sneaks @param {string} type */
+function findHalf(block, side, sneaks, type) {
+    if (isHalf(block, type) && side === (stateOf(block, "minecraft:vertical_half") === "top" ? Direction.Down : Direction.Up)) return block;
     const other = beside(block, side);
-    return isHalf(other) && (sneaks || !IS_USED.test(block.typeId)) ? other : undefined;
+    return isHalf(other, type) && (sneaks || !IS_USED.test(block.typeId)) ? other : undefined;
 }
 
 /** Whether somebody is where the other half would be. @param {Block} slab */
@@ -34,17 +34,17 @@ function isInTheWay(slab) {
 
 /** @param {import("@minecraft/server").PlayerInteractWithBlockBeforeEvent} event */
 export function addSlab(event) {
-    const { block, blockFace, player } = event;
-    const slab = findHalf(block, blockFace, player.isSneaking), isHeld = isStillHeld(event);
+    const { block, blockFace, itemStack, player } = event, type = itemStack?.typeId ?? "";
+    const slab = findHalf(block, blockFace, player.isSneaking, type), isHeld = isStillHeld(event);
     // One more would stand in front of the slab that has just become whole
     if (slab || isHeld) event.cancel = true;
     if (!slab) return;
     if (!mayBuild(player) || !isNextUse(event, slab)) return;
     system.run(() => {
-        if (!player.isValid || !isHalf(slab) || isInTheWay(slab)) return;
+        if (!player.isValid || !isHalf(slab, type) || isInTheWay(slab)) return;
         if (slab.isWaterlogged) slab.setWaterlogged(false);
         change(slab, { double: true });
-        sound(slab, "place.wood", 0.8);
+        sound(slab, type === SLAB ? "place.wood" : "place.tuff", 0.8);
         useUp(player);
     });
 }
@@ -57,6 +57,7 @@ export const slab = {
 
 /** With Silk Touch the game only drops one of the two. @param {import("@minecraft/server").PlayerBreakBlockAfterEvent} event */
 export function dropSecond({ block, brokenBlockPermutation, dimension, itemStackBeforeBreak, player }) {
-    if (stateOf(brokenBlockPermutation, "double") && !isCreative(player) && world.gameRules.doTileDrops && itemStackBeforeBreak?.getComponent("minecraft:enchantable")?.hasEnchantment("silk_touch")) drop(dimension, block.center(), SLAB);
+    const type = brokenBlockPermutation.type.id;
+    if (isSlab(type) && stateOf(brokenBlockPermutation, "double") && !isCreative(player) && world.gameRules.doTileDrops && itemStackBeforeBreak?.getComponent("minecraft:enchantable")?.hasEnchantment("silk_touch")) drop(dimension, block.center(), type);
 }
 

@@ -88,8 +88,8 @@ function push(victim, center, up) {
 
 /** @type {Map<string, number>} */
 const lookOf = new Map(LOOKS.flatMap((look, i) => look.blocks.split(" ").map((name) => /** @type {[string, number]} */ (["minecraft:" + name, i]))));
-// The blocks of ferrite caves are about as dark as these
-for (const name of ["ferrite", "iron_ferrite", "thermite"]) lookOf.set(`quality_of_life:${name}`, lookOf.get("minecraft:deepslate_bricks") ?? 1);
+// The blocks of ferrite caves and what is built of them are about as dark as these
+for (const name of ["ferrite", "iron_ferrite", "thermite", "polished_ferrite", "ferrite_bricks", "cracked_ferrite_bricks", "ferrite_tiles", "chiseled_ferrite", "ferrite_pillar", "ironbound_ferrite"]) lookOf.set(`quality_of_life:${name}`, lookOf.get("minecraft:deepslate_bricks") ?? 1);
 /** @type {Map<string, number[]>} */
 const grassOf = new Map(GRASS.flatMap(({ color, biomes }) => biomes.split(" ").map((biome) => /** @type {[string, number[]]} */ (["minecraft:" + biome, color]))));
 const USUAL_GRASS = [145, 189, 89];

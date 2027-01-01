@@ -1,4 +1,4 @@
-// The button and the pressure plate.
+// The button and the pressure plate, of wood and of stone.
 import { Direction, GameMode, Player, system } from "@minecraft/server";
 import { blockAt } from "../lib/places.js";
 import { add } from "../lib/vectors.js";
@@ -6,30 +6,34 @@ import { beside, change, isStable, isWhole, OPPOSITE, popOff, sound, stateOf, ST
 import { BUTTON } from "./kinds.js";
 
 /** @typedef {import("@minecraft/server").Block} Block */
+/** @typedef {import("@minecraft/server").Entity} Entity */
 /** @typedef {import("@minecraft/server").BlockCustomComponent} BlockCustomComponent */
 
-/** A button of wood stays in for so many ticks, and longer while an arrow is stuck in it. */
-const PRESSED_FOR = 30;
+/** @typedef {{ticks: number, sound: string, feelsArrows: boolean}} ButtonKind How long it stays in, and whether arrows press it and keep it there. */
+/** @type {ButtonKind} */
+const WOOD = { ticks: 30, sound: "random.wood_click", feelsArrows: true };
+/** @type {ButtonKind} */
+const STONE = { ticks: 20, sound: "random.stone_click", feelsArrows: false };
 const LET_GO = "quality_of_life:let_go";
 const ARROWS = new Set(["minecraft:arrow", "minecraft:thrown_trident"]);
 /** A plate also lies on these, although their top is narrow. */
 const IS_POST = /(_|:)(fence|wall|glass_pane|bars)$/;
 
-/** @param {Block} block */
-function press(block) {
+/** @param {Block} block @param {ButtonKind} kind */
+function press(block, { sound: click, ticks }) {
     if (!stateOf(block, "pressed")) {
         change(block, { pressed: true });
-        sound(block, "random.wood_click", 0.6);
+        sound(block, click, 0.6);
     }
     block.removeScheduledNamedTicks(LET_GO);
-    block.scheduleNamedTick(LET_GO, PRESSED_FOR);
+    block.scheduleNamedTick(LET_GO, ticks);
 }
 
 /** The side of its support that a button is on. @param {Block | import("@minecraft/server").BlockPermutation} from @returns {Direction} */
 const sideOf = (from) => /** @type {Direction} */ (Object.values(Direction).find((side) => side.toLowerCase() === stateOf(from, "minecraft:block_face")));
 
-/** @type {BlockCustomComponent} */
-export const button = {
+/** @param {ButtonKind} kind @returns {BlockCustomComponent} */
+const makeButton = (kind) => ({
     beforeOnPlayerPlace: (event) => {
         const side = sideOf(event.permutationToPlace);
         if (!isWhole(beside(event.block, OPPOSITE[side]), side)) event.cancel = true;
@@ -40,26 +44,27 @@ export const button = {
         if (support && !isWhole(support, side)) popOff(block);
     },
     onPlayerInteract: ({ block }) => {
-        if (!stateOf(block, "pressed")) press(block);
+        if (!stateOf(block, "pressed")) press(block, kind);
     },
     onNamedTick: ({ block }) => {
         // A piston may have taken its place meanwhile
         if (!stateOf(block, "pressed")) return;
-        if (block.dimension.getEntitiesAtBlockLocation(block.location).some(({ typeId }) => ARROWS.has(typeId))) {
-            press(block);
+        if (kind.feelsArrows && block.dimension.getEntitiesAtBlockLocation(block.location).some(({ typeId }) => ARROWS.has(typeId))) {
+            press(block, kind);
             return;
         }
         change(block, { pressed: false });
-        sound(block, "random.wood_click", 0.5);
+        sound(block, kind.sound, 0.5);
     },
-};
+});
+export const button = makeButton(WOOD), stoneButton = makeButton(STONE);
 
 /** An arrow that hits a button flies through it into the block behind. @param {import("@minecraft/server").ProjectileHitBlockAfterEvent} event */
 export function pressByArrow(event) {
     if (!ARROWS.has(event.projectile.typeId)) return;
     const { block, face } = event.getBlockHit();
     const hit = blockAt(event.dimension, add(block.location, STEP[face]));
-    if (hit?.typeId === BUTTON) system.run(() => hit.typeId === BUTTON && press(hit));
+    if (hit?.typeId === BUTTON) system.run(() => hit.typeId === BUTTON && press(hit, WOOD));
 }
 
 /** @param {Block} block */
@@ -68,15 +73,18 @@ const holdsPlate = (block) => isStable(block.below()) || IS_POST.test(block.belo
 /** How far from the edge of its block a plate begins, and how high it feels something. */
 const EDGE = 1 / 16, HEIGHT = 1 / 4;
 
-/** Whether something is on a plate, and not only somewhere in the same block. @param {Block} block */
-const isSteppedOn = (block) => block.dimension.getEntitiesAtBlockLocation(block.location).some((entity) => {
-    if (entity.typeId === "minecraft:xp_orb" || (entity instanceof Player && entity.getGameMode() === GameMode.Spectator)) return false;
+/** Plates of stone only feel who is alive. @param {Entity} entity */
+const isAlive = (entity) => entity.hasComponent("minecraft:health");
+
+/** Whether something is on a plate, and not only somewhere in the same block. @param {Block} block @param {(entity: Entity) => boolean} feels */
+const isSteppedOn = (block, feels) => block.dimension.getEntitiesAtBlockLocation(block.location).some((entity) => {
+    if (entity.typeId === "minecraft:xp_orb" || !feels(entity) || (entity instanceof Player && entity.getGameMode() === GameMode.Spectator)) return false;
     const { center, extent } = entity.getAABB(), middle = block.center();
     return center.y - extent.y < block.y + HEIGHT && Math.abs(center.x - middle.x) < extent.x + 0.5 - EDGE && Math.abs(center.z - middle.z) < extent.z + 0.5 - EDGE;
 });
 
-/** @type {BlockCustomComponent} */
-export const plate = {
+/** @param {string} material as in the names of its sounds @param {(entity: Entity) => boolean} [feels] @returns {BlockCustomComponent} */
+const makePlate = (material, feels = () => true) => ({
     beforeOnPlayerPlace: (event) => {
         if (!holdsPlate(event.block)) event.cancel = true;
     },
@@ -87,9 +95,10 @@ export const plate = {
         const before = stateOf(block, "pressed");
         // A piston may have taken its place meanwhile
         if (before === undefined) return;
-        const pressed = isSteppedOn(block);
+        const pressed = isSteppedOn(block, feels);
         if (pressed === before) return;
         change(block, { pressed });
-        sound(block, `click_${pressed ? "on" : "off"}.wooden_pressure_plate`, 1);
+        sound(block, `click_${pressed ? "on" : "off"}.${material}_pressure_plate`, 1);
     },
-};
+});
+export const plate = makePlate("wooden"), stonePlate = makePlate("stone", isAlive);

@@ -1,6 +1,6 @@
 // Whether a side of a block is solid all over. The game doesn't tell that to scripts, but rays find out.
 import { isWholeStairs } from "../coffeewood/blocks.js";
-import { STAIRS } from "../coffeewood/kinds.js";
+import { isStairs } from "../coffeewood/kinds.js";
 import { beside, UP } from "./parts.js";
 
 /** @typedef {import("./parts.js").Block} Block */
@@ -22,7 +22,7 @@ export function isSturdy(block, way) {
     if (block.isAir || block.isLiquid) return false;
     const type = block.typeId;
     if (type.includes("leaves")) return false;
-    if (type === STAIRS) return isWholeStairs(block, /** @type {import("@minecraft/server").Direction} */ (way.face));
+    if (isStairs(type)) return isWholeStairs(block, /** @type {import("@minecraft/server").Direction} */ (way.face));
     // Rays only look for blocks of the same kind. If there is another one on that side, they have to start inside, and can only tell whether the block is solid from there to the other end.
     const isInside = beside(block, way)?.typeId === type;
     const key = `${way.name}${isInside}${type}${JSON.stringify(block.permutation.getAllStates())}`;
