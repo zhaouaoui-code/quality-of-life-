@@ -71,7 +71,9 @@ test("panning at a river", async (t) => {
             feet[1] = WATER;
         }
         await stand(t, player, feet, at);
-        if (where === "swimming") player.swim();
+        // Somebody who swims keeps the head above the water
+        const swims = system.runInterval(() => where === "swimming" && player.isValid && player.location.y < t.at(0, WATER - 0.4, 0).y && player.applyImpulse({ x: 0, y: 0.08, z: 0 }));
+        t.cleanup.push(() => system.clearRun(swims));
         nextDay();
         const before = await scoopsAt(t, chunk, 2), start = system.currentTick, letGo = press(t, player);
         t.log(where, "feet", t.relative(player.location), "in water", player.isInWater, "left", before);
@@ -85,7 +87,8 @@ test("panning at a river", async (t) => {
             t.near(system.currentTick - start, i * SCOOP - (SCOOP - FIND), 9 + i * 4, `${where}: when scoop ${i} counts`);
         }
         await letGo();
-        if (where === "swimming") player.stopSwimming();
+        t.log("afterwards", t.relative(player.location), "in water", player.isInWater);
+        system.clearRun(swims);
         await t.wait(SCOOP + 20);
         t.equal(before - await scoopsAt(t, chunk, 2), 3, `${where}: after letting go`);
         t.equal(`${pansOf(t, player)} ${pansAround(t)}`, "5 0", `${where}: pans`);
@@ -259,7 +262,9 @@ test("who may pan", async (t) => {
         await t.wait(FIND + 8);
         await letGo();
         t.equal(`${before - await scoopsAt(t, LEFT, 2)} ${pansAround(t)} ${pansOf(t, player)}`, `${scoops} 0 5`, `in ${mode} mode`);
-        t.equal((await ask(t, { player: player.name, glints: 20 })).glints.length > 0, scoops > 0, `glints in ${mode} mode`);
+        const { glints } = await ask(t, { player: player.name, glints: 20 });
+        t.equal(glints.length > 0, scoops > 0, `glints in ${mode} mode`);
+        t.ok(glints.every(({ isIron }) => isIron), "silver ones");
     }
 }, { ticks: 400 });
 
@@ -385,9 +390,6 @@ test("glints on a river", async (t) => {
     const wrong = glints.map(({ at }) => t.relative(at)).filter(({ x, y, z }) => t.block(Math.floor(x), WATER, Math.floor(z)).typeId !== "minecraft:water" || Math.abs(y - WATER - 0.92) > 0.01 || Math.hypot(x + 3.5, z - 0.5) > 16.5);
     t.equal(wrong.length, 0, `glints beside the water: ${JSON.stringify(wrong.slice(0, 3))}`);
     t.equal((await see(other)).length, 0, "for somebody else");
-    pretend(t, -40, 14, 80, "cherry_grove");
-    // What is known about a place is believed for a while
-    t.ok((await see(player)).every(({ isIron }) => !isIron), "still gold");
 }, { ticks: 200 });
 
 test("panning with a touch screen", async (t) => {

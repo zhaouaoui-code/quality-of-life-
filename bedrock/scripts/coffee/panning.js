@@ -25,6 +25,7 @@ import { scoopsLeft, takeScoop } from "./stretches.js";
  * @property {number} slot where the pan is
  * @property {boolean} isUsing whether the game says that they use it
  * @property {number} until they hold it at least until this tick, because they clicked on something
+ * @property {boolean} wasAtRiver whether they have looked at the water of a river since they pressed it
  * @property {number} ticks of this scoop
  * @property {boolean} isMoving whether others see them pan
  * @property {number} told when they were told that there is nothing here
@@ -70,7 +71,7 @@ export const screens = {
  */
 export function stillHolds(player, isFirstEvent) {
     if (isFirstEvent) holding.delete(player.id);
-    if (isFirstEvent || !(panners.has(player.id) || system.currentTick <= (holding.get(player.id) ?? -1))) return false;
+    if (isFirstEvent || !(panners.get(player.id)?.wasAtRiver || system.currentTick <= (holding.get(player.id) ?? -1))) return false;
     holding.set(player.id, system.currentTick + HELD);
     return true;
 }
@@ -80,7 +81,7 @@ export const riverBefore = (player, block, face, faceLocation) => (player.isSnea
 /** @param {Player} player */
 function pannerOf(player) {
     let one = panners.get(player.id);
-    if (!one) panners.set(player.id, (one = { player, slot: player.selectedSlotIndex, isUsing: false, until: -1, ticks: 0, isMoving: false, told: -TELLS }));
+    if (!one) panners.set(player.id, (one = { player, slot: player.selectedSlotIndex, isUsing: false, until: -1, wasAtRiver: false, ticks: 0, isMoving: false, told: -TELLS }));
     return one;
 }
 /** @param {Player} player */
@@ -180,6 +181,7 @@ export function pan() {
                 continue;
             }
             one.water = look(one);
+            one.wasAtRiver ||= one.water !== undefined;
             if (!one.water || (one.ticks === 0 && !begin(one, one.water))) {
                 rest(one);
                 continue;

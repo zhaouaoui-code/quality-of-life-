@@ -53,6 +53,7 @@ function save(key, stretch) {
     if (stretch) all().set(key, stretch);
     else all().delete(key);
     world.setDynamicProperty(STRETCH + key, stretch && `${stretch.left} ${stretch.since} ${Number(stretch.isEmpty)}`);
+    if (!all().size) world.setDynamicProperty(CLOCK, undefined);
 }
 
 /** How a stretch is by now. Nothing means that it is full. @param {string} key */
@@ -89,9 +90,7 @@ export const notFull = () => all().size;
 
 /** Forgets what is full again. */
 export function tidy() {
-    if (!all().size) return;
     for (const key of [...all().keys()]) read(key);
     if (all().size) saveClock();
-    else world.setDynamicProperty(CLOCK, undefined);
 }
 every(TIDY, tidy);

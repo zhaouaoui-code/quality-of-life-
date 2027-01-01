@@ -484,7 +484,7 @@ test("holding the button with a pan with metal", async (t) => {
         if (found) await find(t, player, found);
         player.lookAtBlock(t.at(0, -1, 2));
         await t.wait(50);
-        // Without a find it is like any other block
+        // Without a find it is like every other block
         t.equal(`${t.block(0, 0, 2).typeId} ${await carriedMetal(t, player)}`, found ? `minecraft:air ${found.join("/")}` : `${PAN} 0/0/0/0/0`, `while the button is held, and ${found ? "something" : "nothing"} was found`);
         player.stopBuild();
         if (found) {
