@@ -72,6 +72,8 @@ public class PanningTest {
 	/** Without the blocks beside it noticing anything. */
 	private static final int QUIETLY = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
 	private static final Vec3 STANDING = new Vec3(3.1, 2.0, 1.5);
+	/** For how long they look at the river. */
+	private static final int MINUTES = 5;
 	private static final String EMPTY = "This part of the river is empty. Try further along or come back later";
 	private static final String NOTHING = "There is no gold or iron in this river";
 	private static final String BELOW = "Your head has to be above the water to pan";
@@ -1073,8 +1075,9 @@ public class PanningTest {
 				fill(helper, 1);
 				CoffeeTest.Reader player = wade(helper, new Vec3(3.5, 2.0, 0.5), new Vec3(3.5, 1.88, 5.0));
 				List<ClientboundLevelParticlesPacket> glints = glints(helper, player);
-				System.out.println("COFFEE in a minute near " + land.identifier() + " there are " + glints.size() + " glints");
-				helper.assertTrue(glints.size() > 60 && glints.size() < 125, "There are " + glints.size() + " glints in a minute");
+				double inAMinute = (double) glints.size() / MINUTES;
+				System.out.println("COFFEE in a minute near " + land.identifier() + " there are " + inAMinute + " glints");
+				helper.assertTrue(inAMinute > 60 && inAMinute < 125, "There are " + inAMinute + " glints in a minute");
 
 				for (ClientboundLevelParticlesPacket glint : glints) {
 					BlockPos pos = BlockPos.containing(glint.x(), glint.y() - 0.1, glint.z());
@@ -1099,19 +1102,19 @@ public class PanningTest {
 			CoffeeTest.Reader player = wade(helper, new Vec3(3.5, 2.0, 0.5), new Vec3(3.5, 1.88, 5.0));
 			long time = System.nanoTime();
 			helper.assertTrue(glints(helper, player).isEmpty(), "There is something in a river without gold");
-			System.out.println("COFFEE looking for glints costs " + (System.nanoTime() - time) / 1200 + " ns in every tick");
+			System.out.println("COFFEE looking for glints costs " + (System.nanoTime() - time) / (MINUTES * 1200) + " ns in every tick");
 			end(helper, player);
 		});
 		empty(helper);
 		helper.succeed();
 	}
 
-	/** What they see within a minute. */
+	/** What they see within five minutes. In a single one it can be a third less by chance. */
 	private static List<ClientboundLevelParticlesPacket> glints(GameTestHelper helper, CoffeeTest.Reader player) {
 		player.channel.flushOutbound();
 		player.channel.outboundMessages().clear();
 
-		for (int i = 0; i < 1200; i++) {
+		for (int i = 0; i < MINUTES * 1200; i++) {
 			RiverGlints.tick(helper.getLevel());
 		}
 
