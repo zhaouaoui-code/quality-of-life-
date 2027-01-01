@@ -24,6 +24,8 @@ A small cave has about 5 iron ferrite, a big one up to 25. Most of it sits in th
 
 Ferrite counts as natural rock: spore balls work on it, ore gremlins come out of it, and mining TNT and mining dynamite dig through it. They leave iron ferrite in the wall for you.
 
+1 of 10 [ore gremlins](gremlins.md) in these caves is a **Purest Iron Gremlin**, which lives nowhere else and drops 3 to 6 purest iron nuggets.
+
 ## Thermite
 
 **Burning gunpowder** lights it: [pour gunpowder](dynamite.md) beside it, on top of it or below it, and light that. The thermite gets white-hot, sprays sparks, and 2 seconds later it is a **full source of lava**, like one out of a bucket.

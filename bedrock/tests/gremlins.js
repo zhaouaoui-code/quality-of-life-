@@ -127,6 +127,7 @@ test("Looting brings no more nuggets", async (t) => {
         const each = [];
         for (let i = 0; i < 30; i++) {
             const g = t.spawn(`${ID}purest_iron_gremlin`, 0, 0, 0), before = all();
+            g.getComponent("minecraft:health").setCurrentValue(1);
             await t.wait(1);
             player.attackEntity(g);
             await t.until(() => all() > before, 40, "what it drops");
@@ -739,7 +740,9 @@ test("purest iron ones are some of the eight, and nobody finds them in rooms of 
         await t.wait(4);
         const counts = {};
         for (let i = 0; i < (isGround ? 30 : 2); i++) {
-            for (const { type: kind } of (await ask(t, "near", { at: center, times: 8 })).made) counts[kind.slice(16)] = (counts[kind.slice(16)] ?? 0) + 1;
+            // There are caves around that the game made
+            const made = (await ask(t, "near", { at: center, times: 8 })).made.filter((one) => Math.abs(one.at.x - center.x) < 38 && Math.abs(one.at.z - center.z) < 38 && Math.abs(one.at.y - center.y) < 1);
+            for (const { type: kind } of made) counts[kind.slice(16)] = (counts[kind.slice(16)] ?? 0) + 1;
             removeAll(t);
         }
         t.log("on", type, counts);

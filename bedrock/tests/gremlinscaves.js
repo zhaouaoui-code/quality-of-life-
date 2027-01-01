@@ -1,7 +1,7 @@
 // Gremlins in real ferrite caves, which the game and the scripts of the add-on made in a normal world.
 // world: normal
-import { BlockVolume, GameMode, system, world } from "@minecraft/server";
-import { ask as askFerrite, overworld, visit } from "./ferriteland.js";
+import { BlockVolume, GameMode, system } from "@minecraft/server";
+import { ask as askFerrite, inBox, overworld, visit } from "./ferriteland.js";
 import { ask } from "./gremlintools.js";
 import { restartTest, test } from "./harness.js";
 
@@ -27,6 +27,8 @@ const removeAll = (center) => overworld().getEntities({ families: ["shining"], l
 const kindOf = (type) => type.slice(Q.length, -"_gremlin".length);
 const isIn = async (t, all) => (await ask(t, "inside", { places: all.map(({ x, y, z }) => [x, y, z]) })).inside;
 const add = (counts, kind, n = 1) => { counts[kind] = (counts[kind] ?? 0) + n; };
+/** All glow berries around the biggest room of a cave. */
+const berriesAround = ({ room: { x, y, z } }) => [-64, -32, 0, 32].flatMap((a) => [-64, -32, 0, 32].flatMap((c) => inBox({ x: x + a, y: y - 32, z: z + c }, { x: x + a + 31, y: y + 32, z: z + c + 31 }, BERRIES)));
 const sum = (counts) => Object.values(counts).reduce((a, b) => a + b, 0);
 
 /** Lets the next caves grow. */
@@ -49,7 +51,8 @@ test("one of ten in ferrite caves is of purest iron, and nobody else's share cha
     const wrong = [], grounds = {}, each = [], biomes = {};
     let time = 0, calls = 0, nearBerries = 0, jocks = 0, tops = {};
     for (const cave of caves) await at(t, cave, async (dimension) => {
-        const counts = { in: 0, purest: 0, out: 0 };
+        const berries = berriesAround(cave), counts = { in: 0, purest: 0, out: 0, berries: berries.length };
+        for (const one of berries.slice(0, 3)) if ((await ask(t, "light", { at: { ...one, y: one.y - 1 } })).isLight) wrong.push(`glow berries at ${JSON.stringify(one)} count as a light that somebody placed`);
         add(biomes, dimension.getBiome({ ...cave.at, y: cave.at.y + 1 }).id);
         for (let round = 0; round < ROUNDS; round++) {
             const { made, time: took } = await ask(t, "near", { at: cave.room, times: 8 });
@@ -62,7 +65,7 @@ test("one of ten in ferrite caves is of purest iron, and nobody else's share cha
                 add(all[band] ??= {}, kind);
                 add(counts, are[i] ? "in" : "out");
                 if (are[i]) add(grounds, ground);
-                if (are[i] && dimension.containsBlock(box(spot, 8), { includeTypes: BERRIES }, true)) nearBerries++;
+                if (are[i] && berries.some((one) => Math.hypot(one.x - spot.x, one.y - spot.y, one.z - spot.z) < 16)) nearBerries++;
                 if (kind === PUREST) counts.purest++;
                 if (kind === PUREST && !are[i]) wrong.push(`one of purest iron outside at ${JSON.stringify(spot)}`);
                 if (are[i] && !isOwn) wrong.push(`${kind} without any ferrite around it at ${JSON.stringify(spot)} on ${ground}`);
@@ -208,24 +211,29 @@ test("they come by themselves, and the game doesn't wait for them", async (t) =>
 
 restartTest("a purest iron gremlin with a name, and its cave, are still there after the world was closed", async (t) => {
     await grow(t, 1);
-    const [cave] = caves, { room, place } = cave, far = HALF[cave.size], from = around(cave);
-    await world.tickingAreaManager.createTickingArea("gremlins_restart", { dimension: overworld(), from: { x: from.x - far, y: 0, z: from.z - far }, to: { x: from.x + far - 1, y: 0, z: from.z + far - 1 } });
-    await t.wait(20);
-    removeAll(room);
-    const named = overworld().spawnEntity(/** @type {any} */ (`${Q}purest_iron_gremlin`), { x: room.x + 0.5, y: room.y, z: room.z + 0.5 });
-    named.nameTag = "Silver";
-    const [spot] = await isIn(t, [room]);
-    t.ok(spot, "the room is no part of its cave");
+    const [cave] = caves, { room } = cave;
+    await at(t, cave, async (dimension) => {
+        removeAll(room);
+        const named = dimension.spawnEntity(/** @type {any} */ (`${Q}purest_iron_gremlin`), { x: room.x + 0.5, y: room.y, z: room.z + 0.5 }, { initialPersistence: false });
+        named.nameTag = "Silver";
+        named.applyDamage(2);
+        t.ok((await isIn(t, [room]))[0], "the room is no part of its cave");
+        await t.wait(40);
+    });
     await t.together();
-    return { cave, place, health: t.health(named) };
-}, async (t, { cave, health }) => {
-    const { room } = cave;
-    await t.until(() => overworld().isChunkLoaded(room) && overworld().getEntities({ type: `${Q}purest_iron_gremlin`, location: room, maxDistance: 60 }).length > 0, 600, "it comes back");
-    const [named] = overworld().getEntities({ type: `${Q}purest_iron_gremlin`, location: room, maxDistance: 60 });
-    t.equal(named.nameTag, "Silver", "its name");
-    t.equal(t.health(named), health, "its health");
-    t.equal((await isIn(t, [room]))[0], true, "whether the cave is still known");
-    t.near((await ask(t, "kinds", { at: room, times: 3000 })).counts[PUREST] / 3000, 0.1, 0.025, "the share");
-    named.remove();
-    world.tickingAreaManager.removeTickingArea("gremlins_restart");
+    return cave;
+}, async (t, cave) => {
+    const { room } = cave, player = t.player(0, 0, 0, { mode: GameMode.Creative });
+    await at(t, cave, async (dimension) => {
+        player.teleport(room, { dimension });
+        const silver = () => dimension.getEntities({ type: `${Q}purest_iron_gremlin`, location: room, maxDistance: 60 });
+        await t.until(() => silver().length > 0, 600, "it comes back");
+        const [named] = silver();
+        t.equal(named.nameTag, "Silver", "its name");
+        t.equal(t.health(named), 10, "its health");
+        await t.until(() => dimension.containsBlock(box(floored(named.location), 2), { includeTypes: [`${Q}gremlin_glow`] }, true), 100, "its light");
+        t.equal((await isIn(t, [room]))[0], true, "whether the cave is still known");
+        t.near((await ask(t, "kinds", { at: room, times: 3000 })).counts[PUREST] / 3000, 0.1, 0.025, "the share");
+        named.remove();
+    });
 }, { ticks: 2400 });
