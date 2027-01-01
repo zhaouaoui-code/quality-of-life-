@@ -77,6 +77,7 @@ def behavior(pack):
             f"{NS}:free": {
                 "minecraft:type_family": {"family": ["villager", "barista", "mob"]},
                 "minecraft:home": {"restriction_radius": 8, "restriction_type": "random_movement"},
+                "minecraft:behavior.move_towards_home_restriction": {"priority": 8, "speed_multiplier": 0.6},
                 "minecraft:behavior.random_stroll": {"priority": 11, "speed_multiplier": 0.6},
                 "minecraft:behavior.avoid_mob_type": {"priority": 4, "entity_types": [{"filters": danger, "max_dist": 8, "walk_speed_multiplier": 0.6, "sprint_speed_multiplier": 0.6}]},
                 "minecraft:jump.static": {},
@@ -96,7 +97,6 @@ def behavior(pack):
             "minecraft:breathable": {"total_supply": 15, "suffocate_time": 0},
             "minecraft:hurt_on_condition": {"damage_conditions": [{"cause": "lava", "damage_per_tick": 4, "filters": {"test": "in_lava", "value": True}}]},
             "minecraft:persistent": {},
-            "minecraft:behavior.move_towards_home_restriction": {"priority": 8, "speed_multiplier": 0.6},
             "minecraft:nameable": {},
             "minecraft:is_hidden_when_invisible": {},
             "minecraft:conditional_bandwidth_optimization": {},

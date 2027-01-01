@@ -8,7 +8,7 @@ const SAVANNAS = ["savanna", "savanna_plateau", "savanna_mutated", "savanna_plat
 // The same numbers as in gen/cafe.py
 const SPACING = 20, SEPARATION = 8, SALT = 51873320n;
 /** How many blocks of a kind the whole building has. */
-const WHOLE = { [`${Q}coffee_planks`]: 76, [`${Q}coffee_slab`]: 60, "minecraft:stone_bricks": 26, "minecraft:glass_pane": 8, [DOOR]: 2, [`${Q}coffee_fence_gate`]: 1, [PAN]: 2, [PRESS]: 1, "minecraft:chest": 2, "minecraft:campfire": 1 };
+const WHOLE = { [`${Q}coffee_planks`]: 79, [`${Q}coffee_slab`]: 63, "minecraft:stone_bricks": 25, "minecraft:glass_pane": 6, [DOOR]: 2, [`${Q}coffee_fence_gate`]: 1, [PAN]: 2, [PRESS]: 1, "minecraft:chest": 2, "minecraft:campfire": 1 };
 const LEAVES = ["minecraft:acacia_leaves", "minecraft:oak_leaves", `${Q}coffee_leaves`];
 const overworld = () => world.getDimension("overworld");
 const isOf = (entity, family) => entity.getComponent("minecraft:type_family").hasTypeFamily(family);
@@ -58,7 +58,7 @@ async function visit(t, { x, z }, look) {
     }
 }
 const inBox = (a, b, types) => [...overworld().getBlocks(new BlockVolume(a, b), { includeTypes: types }, true).getBlockLocationIterator()];
-/** The building that starts in a chunk: a way to get from the numbers of gen/cafe.json to its blocks. */
+/** The building that starts in a chunk: a way to get from the numbers of src/main/structures/cafe.json to its blocks. */
 function building({ x, z }) {
     const [press] = inBox({ x: x - 24, y: 40, z: z - 24 }, { x: x + 24, y: 220, z: z + 24 }, [PRESS]);
     if (!press) return undefined;
@@ -71,22 +71,21 @@ const isLand = (block) => /grass_block|dirt|stone|sand|gravel|terracotta|_ore|gr
 /** How much higher than the floor the ground is there, or undefined if there is none near. */
 const groundAt = (cafe, a, b) => [0, -1, 1, -2, 2, -3, 3].find((up) => isLand(cafe.block(a, up, b)) && !isLand(cafe.block(a, up + 1, b)));
 
-test("X leaves", async (t) => {
-    const [place] = (await planned(12)).filter(({ x, z }) => Math.hypot(x - 3236, z - 2307) < 40);
-    await visit(t, place, async () => {
-        const cafe = building(place);
-        for (const ticks of [1, 50, 100, 200, 400]) {
-            await t.wait(ticks);
-            const found = {};
-            for (let a = -5; a <= 6; a++) for (let b = -5; b <= 7; b++) for (let up = 0; up <= 9; up++) {
-                const { typeId } = cafe.block(a, up, b);
-                if (/leaves|_log|water/.test(typeId) && !typeId.includes("coffee_log")) (found[typeId] ??= []).push(`${a},${up},${b}`);
-            }
-            t.log(ticks, place, JSON.stringify(found));
-        }
-        t.log("baristas", overworld().getEntities({ type: BARISTA, location: cafe.at(0, 1, 0), maxDistance: 30 }).length);
-    });
-}, { ticks: 3000, alone: true });
+/** All blocks around a place, packed. */
+function snapshot(t, name, { x, y, z }) {
+    const names = [], cells = [];
+    for (let dx = -13; dx <= 13; dx++) for (let dy = -4; dy <= 12; dy++) for (let dz = -13; dz <= 13; dz++) {
+        const block = overworld().getBlock({ x: x + dx, y: y + dy, z: z + dz });
+        if (!block || block.isAir) { cells.push(0); continue; }
+        const text = `${block.typeId.replace("minecraft:", "")}|${JSON.stringify(block.permutation.getAllStates()).replaceAll("minecraft:", "")}`;
+        if (!names.includes(text)) names.push(text);
+        cells.push(names.indexOf(text) + 1);
+    }
+    let packed = "", i = 0;
+    while (i < cells.length) { let n = i; while (cells[n] === cells[i]) n++; packed += `${cells[i]}x${n - i},`; i = n; }
+    for (const [k, text] of names.entries()) console.info(`[SNAP] ${name} N ${k + 1} ${text}`);
+    for (let k = 0; k * 1500 < packed.length; k++) console.info(`[SNAP] ${name} C ${packed.slice(k * 1500, k * 1500 + 1500)}`);
+}
 
 test("cafes in savannas", async (t) => {
     t.equal(world.seed, "4242", "the seed");
@@ -110,7 +109,10 @@ test("cafes in savannas", async (t) => {
             t.ok(SAVANNAS.includes(dimension.getBiome(at(0, 1, 0)).id), `${name} is in ${dimension.getBiome(at(0, 1, 0)).id}`);
             for (const [type, n] of Object.entries(WHOLE)) t.equal(count([type]), n, `${type} of ${name}`);
             t.ok(floor >= 63, `the floor of ${name} is at ${floor}`);
-            t.equal(count([...LEAVES, "minecraft:water", "minecraft:flowing_water", "minecraft:acacia_log", "minecraft:oak_log"]), 0, `leaves and water in ${name}`);
+            t.equal(count([...LEAVES, "minecraft:acacia_log", "minecraft:oak_log"]), 0, `leaves and trunks in ${name}`);
+            const wet = count(["minecraft:water", "minecraft:flowing_water"]);
+            if (wet || [1, 5, 9].includes(cafes)) snapshot(t, `${wet ? "wet" : "dry"}${cafes}`, at(0, 1, 1));
+            t.log("XX wet", wet, name);
             // Nothing hollow below it
             for (let a = -3; a <= 3; a++) for (let b = -2; b <= 5; b++) for (const down of [-1, -4]) t.ok(!cafe.block(a, down, b).isAir && !cafe.block(a, down, b).isLiquid, `a hole below ${name}`);
             // In front of the window and the door

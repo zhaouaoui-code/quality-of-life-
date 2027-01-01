@@ -12,7 +12,7 @@ import { BARISTA, settle } from "./barista.js";
 /** The ways that the barista can look, in the order of the turns. */
 const WAYS = ["south", "west", "north", "east"];
 /** From the block to the corners of the building, if the barista looks to the south. */
-const WEST = -3, EAST = 6, NORTH = -4, SOUTH = 4, UP = 5;
+const WEST = -3, EAST = 6, NORTH = -5, SOUTH = 3, UP = 5;
 /** Trees that stand this close can reach into it. They grow after the building is there. */
 const TREES = 8;
 const LEAVES = ["minecraft:acacia_leaves", "minecraft:oak_leaves", "quality_of_life:coffee_leaves"];
@@ -34,7 +34,7 @@ export function open(post) {
         const pan = dimension.getBlock(place);
         if (pan) wake(pan);
     }
-    const barista = dimension.spawnEntity(BARISTA, standing(at(0, 0, 1)));
+    const barista = dimension.spawnEntity(BARISTA, standing(location));
     barista.setRotation({ x: 0, y: 90 * way });
     settle(barista);
 }

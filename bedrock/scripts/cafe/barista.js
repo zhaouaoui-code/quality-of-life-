@@ -18,7 +18,7 @@ const HALF_A_DAY = 12000;
 /** How far away the French press can be that it works at. */
 const NEAR = 3;
 /** At a French press it is never this far away from home by itself. And further away than the second number nobody goes without being brought there. */
-const STRAYED = 5, MOVED = 20;
+const STRAYED = 3, MOVED = 20;
 const DIMENSIONS = ["overworld", "nether", "the_end"];
 /** How often it is looked after, in ticks. */
 export const LOOK_EVERY = 100;

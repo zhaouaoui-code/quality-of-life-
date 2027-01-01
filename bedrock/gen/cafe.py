@@ -1,13 +1,14 @@
 """The cafe in savannas: turns the plan of the building into a structure of Bedrock, and writes how it generates."""
 import json
-from pathlib import Path
 
 from . import cafe_barista
-from .lib import NS, full
+from .lib import NS, ROOT, full
 from .structures import SIGNS, Byte, Structure, building, chest, loot, translate
 
 # The same plan as in Java. To change the building, only this file has to be replaced.
-PLAN = json.loads(Path(__file__).with_name("cafe.json").read_text())
+PLAN = json.loads((ROOT / "src/main/structures/cafe.json").read_text())
+# Where the barista stands, right behind the window
+BARISTA = (-1, 1, 2)
 LOOT = "chests/cafe"
 # How deep the ground under the cafe goes, for the places where the land falls away below it
 DEPTH = 12
@@ -73,7 +74,7 @@ def in_bedrock(block):
     if name == full("coffee_wall_sign"):
         return f"{STAND_IN}_wall_sign", {"facing_direction": SIGNS[p["facing"]]}, sign(p["text"])
     if name == full("coffee_shelf"):
-        return translate(f"{STAND_IN}_shelf", p, {"Items": []})
+        return translate(f"{STAND_IN}_shelf", p, {"Items": [{"id": item, "count": 1, "Slot": slot} for slot, item in enumerate(p["items"])]})
     if name.startswith(f"{NS}:"):
         return name, coffee_wood(name.removeprefix(f"{NS}:"), p), None
     return translate(name.removeprefix("minecraft:"), p, None)
@@ -89,27 +90,15 @@ def structure():
                 made.put(x, y, z, "air")
     for block in PLAN["blocks"]:
         made.put(*(block["pos"][axis] - low[axis] for axis in range(3)), *in_bedrock(block))
-    # What stands beside the floor needs ground as well
-    for x, z in standing() - floor():
-        made.put(x - low[0], 0, z - low[2], "grass_block")
-    made.put(*(PLAN["barista"][axis] - low[axis] for axis in range(3)), full(POST), {"minecraft:cardinal_direction": "south"})
+    made.put(*(BARISTA[axis] - low[axis] for axis in range(3)), full(POST), {"minecraft:cardinal_direction": "south"})
     return made.file()
-
-
-def floor():
-    return {(x, z) for x, y, z in (block["pos"] for block in PLAN["blocks"]) if y == 0}
-
-
-def standing():
-    """Everywhere where something stands on the floor or on the ground."""
-    return floor() | {(x, z) for x, y, z in (block["pos"] for block in PLAN["blocks"] if block["block"] != "minecraft:air") if y == 1}
 
 
 def ground():
     """What is below the cafe."""
     low, high = corners()
     made = Structure([high[0] - low[0] + 1, DEPTH, high[2] - low[2] + 1])
-    for x, z in standing():
+    for x, z in {(x, z) for x, y, z in (block["pos"] for block in PLAN["blocks"]) if y == 0}:
         for y in range(DEPTH):
             made.put(x - low[0], y, z - low[2], "dirt")
     return made.file()
