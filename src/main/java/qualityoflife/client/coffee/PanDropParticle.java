@@ -13,12 +13,12 @@ import net.minecraft.util.RandomSource;
 
 /** A drop or a grain of sand that falls out of a pan and is gone in the water. */
 public class PanDropParticle extends SingleQuadParticle {
-	private static final int[] WATER = {0x78AFEB, 0x96C8F5, 0x5A96E1};
-	private static final int[] SAND = {0xA58A5C, 0x866E46};
+	static final int[] WATER = {0x78AFEB, 0x96C8F5, 0x5A96E1};
+	static final int[] SAND = {0xA58A5C, 0x866E46};
 
 	private PanDropParticle(ClientLevel level, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed, TextureAtlasSprite sprite, int[] colors, RandomSource random) {
 		super(level, x, y, z, sprite);
-		this.quadSize = 0.015F + random.nextFloat() * 0.01F;
+		this.quadSize = 0.01F + random.nextFloat() * 0.007F;
 		this.lifetime = 24;
 		this.gravity = 1.0F;
 		int color = colors[random.nextInt(colors.length)];

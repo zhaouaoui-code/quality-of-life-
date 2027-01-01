@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -72,7 +73,7 @@ public class PanningTest {
 
 	/** Someone with two pans who stands at a river near a mesa and looks at the water. */
 	static CoffeeTest.Reader start(GameTestHelper helper) {
-		CoffeeTest.setBiome(helper, Biomes.RIVER);
+		setBiomeOfWater(helper, Biomes.RIVER);
 		setBiome(helper, LAND, Biomes.BADLANDS);
 		dig(helper);
 		return wade(helper, STANDING, SURFACE);
@@ -203,7 +204,7 @@ public class PanningTest {
 		});
 
 		try {
-			CoffeeTest.setBiome(helper, Biomes.RIVER);
+			setBiomeOfWater(helper, Biomes.RIVER);
 			biomes.forEach((way, biome) -> setBiome(helper, way, biome));
 			test.run();
 		} finally {
@@ -219,6 +220,13 @@ public class PanningTest {
 		Map<BlockPos, ResourceKey<Biome>> biomes = new HashMap<>();
 		BlockPos.betweenClosed(-3, 0, 2, 3, 1, 5).forEach(pos -> biomes.put(pos.multiply(4).above(height), biome));
 		return biomes;
+	}
+
+	/** The borders of biomes are blurred, so this is a little larger than the test. */
+	private static void setBiomeOfWater(GameTestHelper helper, ResourceKey<Biome> biome) {
+		BlockPos from = helper.absolutePos(new BlockPos(-4, 0, -4));
+		BlockPos to = helper.absolutePos(new BlockPos(11, 7, 11));
+		CoffeeTest.command(helper, "fillbiome %d %d %d %d %d %d %s".formatted(from.getX(), from.getY(), from.getZ(), to.getX(), to.getY(), to.getZ(), biome.identifier()));
 	}
 
 	static void setBiome(GameTestHelper helper, BlockPos way, ResourceKey<Biome> biome) {
@@ -238,7 +246,7 @@ public class PanningTest {
 	static void end(GameTestHelper helper, ServerPlayer player) {
 		CoffeeTest.leave(player);
 		helper.killAllEntitiesOfClass(ItemEntity.class);
-		CoffeeTest.setBiome(helper, Biomes.PLAINS);
+		setBiomeOfWater(helper, Biomes.PLAINS);
 		refill(helper);
 	}
 
@@ -307,7 +315,7 @@ public class PanningTest {
 					lookAtRiver(helper, player);
 				},
 				"looking at the bank", player -> {
-					look(helper, player, Vec3.atCenterOf(BANK));
+					look(helper, player, Vec3.atBottomCenterOf(BANK.above()));
 					hold(player, 20);
 					helper.assertTrue(player.isUsingItem() && Scoop.of(player) == null, "They pan in the ground");
 					assertNoPanAround(helper, "while the button is held");
@@ -371,7 +379,7 @@ public class PanningTest {
 				CoffeeTest.Reader player = wade(helper, STANDING, SURFACE);
 				assertPans(helper, player, where);
 				end(helper, player);
-				CoffeeTest.setBiome(helper, Biomes.RIVER);
+				setBiomeOfWater(helper, Biomes.RIVER);
 			});
 
 			Map<String, Vec3[]> places = Map.of(
@@ -384,7 +392,7 @@ public class PanningTest {
 				CoffeeTest.Reader player = wade(helper, place[0], place[1]);
 				assertPans(helper, player, where);
 				end(helper, player);
-				CoffeeTest.setBiome(helper, Biomes.RIVER);
+				setBiomeOfWater(helper, Biomes.RIVER);
 			});
 
 			// Five deep, so that the bed is too far away to click on. The eyes of the second one are only just above the water.
@@ -394,7 +402,7 @@ public class PanningTest {
 				player.setNoGravity(true);
 				assertPans(helper, player, "while they swim at " + height);
 				end(helper, player);
-				CoffeeTest.setBiome(helper, Biomes.RIVER);
+				setBiomeOfWater(helper, Biomes.RIVER);
 			}
 
 			// A fish swims past.
@@ -416,21 +424,22 @@ public class PanningTest {
 	/** Whoever wants to pan never loses the pan to the bed of the river, whatever the reason is that they can't. */
 	@GameTest(environment = QualityOfLifeTests.ALONE)
 	public void neverPutsItOnTheBed(GameTestHelper helper) {
-		Map<String, Consumer<CoffeeTest.Reader>> reasons = Map.of(
-				"in an empty river", player -> pretend(helper, RiverStretch.SCOOPS, 0, helper.getLevel().getDefaultClockTime()),
-				"in a river without gold", player -> {
+		Map<String, BiConsumer<CoffeeTest.Reader, Vec3>> reasons = Map.of(
+				"in an empty river", (player, standing) -> pretend(helper, RiverStretch.SCOOPS, 0, helper.getLevel().getDefaultClockTime()),
+				"in a river without gold", (player, standing) -> {
 				},
-				"in adventure mode", player -> player.setGameMode(GameType.ADVENTURE),
-				"between the waves", player -> player.snapTo(player.position().subtract(0.0, 1.62 + 0.3, 0.0)));
+				"in adventure mode", (player, standing) -> player.setGameMode(GameType.ADVENTURE),
+				"between the waves", (player, standing) -> player.snapTo(standing.subtract(0.0, 1.62 + 0.3, 0.0)));
 
 		for (int depth : List.of(1, 3)) {
 			reasons.forEach((reason, change) -> inRiver(helper, reason.endsWith("without gold") ? Map.of() : wide(Biomes.BADLANDS, 0), () -> {
 				CoffeeTest.ground(helper, Blocks.STONE);
 				fill(helper, depth);
 				CoffeeTest.Reader player = wade(helper, new Vec3(3.5, depth + 0.88, 3.5), new Vec3(1.5, depth + 0.88, 1.5));
-				change.accept(player);
+				Vec3 standing = player.position();
 
 				for (int i = 0; i < 5; i++) {
+					change.accept(player, standing);
 					click(helper, player);
 					hold(player, 20);
 					assertNoPanAround(helper, reason);
@@ -455,9 +464,9 @@ public class PanningTest {
 			for (Block block : List.of(Blocks.SAND, Blocks.RED_SAND, Blocks.GRAVEL)) {
 				inRiver(helper, Map.of(LAND, Biomes.BADLANDS), () -> {
 					dig(helper);
-					CoffeeTest.setBiome(helper, biome);
+					setBiomeOfWater(helper, biome);
 					helper.setBlock(BANK, block);
-					CoffeeTest.Reader player = wade(helper, STANDING, Vec3.atCenterOf(BANK));
+					CoffeeTest.Reader player = wade(helper, STANDING, Vec3.atBottomCenterOf(BANK.above()));
 					click(helper, player);
 					helper.assertTrue(!player.isUsingItem(), "They pan in " + block);
 					helper.assertBlockPresent(Coffee.PAN, BANK.above());
@@ -471,7 +480,7 @@ public class PanningTest {
 		for (ResourceKey<Biome> biome : List.of(Biomes.BADLANDS, Biomes.SWAMP, Biomes.OCEAN, Biomes.BEACH)) {
 			inRiver(helper, Map.of(LAND, Biomes.BADLANDS), () -> {
 				dig(helper);
-				CoffeeTest.setBiome(helper, biome);
+				setBiomeOfWater(helper, biome);
 				CoffeeTest.Reader player = wade(helper, STANDING, SURFACE);
 				click(helper, player);
 				helper.assertTrue(!player.isUsingItem() && player.message == null, "They pan in " + biome.identifier());

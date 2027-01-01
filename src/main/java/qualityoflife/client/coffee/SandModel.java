@@ -59,6 +59,8 @@ final class SandModel implements ItemModel, SpecialModelRenderer<Boolean> {
 	private static final float STEP = 3.7F;
 	private static final float WATER_SIZE = 13.0F;
 	private static final int WATER_ALPHA = 165;
+	/** The bottom of a river is darker than what is in the sun. */
+	private static final float WATER_BRIGHTNESS = 0.8F;
 	private static final float GLINT_TICKS = 9.0F;
 	private static final float GLINT_SIZE = 2.6F;
 
@@ -106,9 +108,11 @@ final class SandModel implements ItemModel, SpecialModelRenderer<Boolean> {
 			submitSand(held, pose, collector, light, outline);
 		}
 
-		// Others see the real water.
+		// Others see the real water, and real particles.
 		if (first) {
-			submitWater(held, pose, collector, light);
+			PoseStack view = PanPose.drawnView(held);
+			submitWater(held, view, collector, light);
+			held.drops().submit(view, collector, held.partialTick(), light);
 		}
 
 		if (held.glintTime() >= 0.0F && held.glintTime() < GLINT_TICKS) {
@@ -147,16 +151,9 @@ final class SandModel implements ItemModel, SpecialModelRenderer<Boolean> {
 		}
 
 		Minecraft client = Minecraft.getInstance();
-		int color = ARGB.color((int) (WATER_ALPHA * immersed), BiomeColors.getAverageWaterColor(client.level, client.player.blockPosition()));
-		pose.pushPose();
-		pose.mulPose(PanPose.inFrame(held).invert());
-		collector.order(1).submitCustomGeometry(pose, RenderTypes.entityTranslucent(WATER_TEXTURE), (last, buffer) -> {
-			vertex(last, buffer, -WATER_SIZE, PanMotion.WATER, -WATER_SIZE - 3.0F, 0.0F, 0.0F, color, light);
-			vertex(last, buffer, -WATER_SIZE, PanMotion.WATER, WATER_SIZE - 3.0F, 0.0F, 1.0F, color, light);
-			vertex(last, buffer, WATER_SIZE, PanMotion.WATER, WATER_SIZE - 3.0F, 1.0F, 1.0F, color, light);
-			vertex(last, buffer, WATER_SIZE, PanMotion.WATER, -WATER_SIZE - 3.0F, 1.0F, 0.0F, color, light);
-		});
-		pose.popPose();
+		int color = ARGB.color((int) (WATER_ALPHA * immersed), ARGB.scaleRGB(BiomeColors.getAverageWaterColor(client.level, client.player.blockPosition()), WATER_BRIGHTNESS));
+		collector.order(1).submitCustomGeometry(pose, RenderTypes.entityTranslucent(WATER_TEXTURE), (last, buffer) ->
+				quad(last, buffer, new Vector3f(0.0F, PanMotion.WATER, PanMotion.DIP_Z), new Vector3f(WATER_SIZE, 0.0F, 0.0F), new Vector3f(0.0F, 0.0F, -WATER_SIZE), color, light));
 	}
 
 	/** It flashes twice, and always faces whoever looks at it. */
@@ -164,20 +161,29 @@ final class SandModel implements ItemModel, SpecialModelRenderer<Boolean> {
 		float size = GLINT_SIZE * Mth.sin(time / GLINT_TICKS * Mth.PI) * (0.75F + 0.25F * Mth.cos(time / GLINT_TICKS * 2.0F * Mth.TWO_PI));
 		pose.pushPose();
 		pose.translate((place % 3 - 1) * STEP, 1.5F, (place / 3 - 1) * STEP);
-		pose.rotate(pose.last().pose().getUnnormalizedRotation(new Quaternionf()).conjugate());
+		pose.rotate(toCamera(pose));
 		// In front of everything in the pan.
 		pose.translate(0.0F, 0.0F, 3.0F);
-		collector.order(2).submitCustomGeometry(pose, RenderTypes.entityTranslucentEmissive(GLINT_TEXTURE), (last, buffer) -> {
-			vertex(last, buffer, -size, size, 0.0F, 0.0F, 0.0F, -1, LightCoordsUtil.FULL_BRIGHT);
-			vertex(last, buffer, -size, -size, 0.0F, 0.0F, 1.0F, -1, LightCoordsUtil.FULL_BRIGHT);
-			vertex(last, buffer, size, -size, 0.0F, 1.0F, 1.0F, -1, LightCoordsUtil.FULL_BRIGHT);
-			vertex(last, buffer, size, size, 0.0F, 1.0F, 0.0F, -1, LightCoordsUtil.FULL_BRIGHT);
-		});
+		collector.order(2).submitCustomGeometry(pose, RenderTypes.entityTranslucentEmissive(GLINT_TEXTURE), (last, buffer) ->
+				quad(last, buffer, new Vector3f(), new Vector3f(size, 0.0F, 0.0F), new Vector3f(0.0F, size, 0.0F), -1, LightCoordsUtil.FULL_BRIGHT));
 		pose.popPose();
 	}
 
-	private static void vertex(PoseStack.Pose pose, VertexConsumer buffer, float x, float y, float z, float u, float v, int color, int light) {
-		buffer.addVertex(pose, x, y, z).setColor(color).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, 0.0F, 1.0F, 0.0F);
+	/** Turns something to whoever looks at it. Hands are drawn like everything else in the world, as if the camera did not turn. */
+	static Quaternionf toCamera(PoseStack pose) {
+		return pose.last().pose().getUnnormalizedRotation(new Quaternionf()).conjugate().mul(Minecraft.getInstance().gameRenderer.mainCamera().rotation());
+	}
+
+	/** From its middle to the right and to the top. */
+	static void quad(PoseStack.Pose pose, VertexConsumer buffer, Vector3f middle, Vector3f right, Vector3f up, int color, int light) {
+		vertex(pose, buffer, new Vector3f(middle).sub(right).add(up), 0.0F, 0.0F, color, light);
+		vertex(pose, buffer, new Vector3f(middle).sub(right).sub(up), 0.0F, 1.0F, color, light);
+		vertex(pose, buffer, new Vector3f(middle).add(right).sub(up), 1.0F, 1.0F, color, light);
+		vertex(pose, buffer, new Vector3f(middle).add(right).add(up), 1.0F, 0.0F, color, light);
+	}
+
+	private static void vertex(PoseStack.Pose pose, VertexConsumer buffer, Vector3f place, float u, float v, int color, int light) {
+		buffer.addVertex(pose, place).setColor(color).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, 0.0F, 1.0F, 0.0F);
 	}
 
 	/** It is never drawn in a slot, where the game asks for this. */

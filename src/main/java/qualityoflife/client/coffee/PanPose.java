@@ -28,7 +28,7 @@ public final class PanPose {
 	private static final float HAND_Y = -0.52F;
 	private static final float HAND_Z = -0.72F;
 	/** How large a pixel of the pan is in front of the player, and in the hands of others. */
-	static final float NEAR_PIXEL = 0.52F / 16.0F;
+	private static final float NEAR_PIXEL = 0.52F / 16.0F;
 	private static final float FAR_PIXEL = 0.62F;
 	/** In pixels. A player is drawn a little smaller than their model. */
 	private static final float HIPS = 12.0F;
@@ -39,6 +39,8 @@ public final class PanPose {
 	private static ItemTransforms transforms = ItemTransforms.NO_TRANSFORMS;
 	/** What the next pan that is drawn belongs to, or null if nobody pans with it. */
 	private static @Nullable Held drawn;
+	/** The view of the player, in which the hands are drawn. */
+	private static PoseStack.Pose view = new PoseStack.Pose();
 
 	/**
 	 * @param lift from 0 in the hand to 1 in front of them
@@ -46,8 +48,9 @@ public final class PanPose {
 	 * @param pitch how far they look down, in degrees
 	 * @param sand how much of it is in the pan, and how far it has turned
 	 * @param found one bit for each place with something new in it, and since when it glints
+	 * @param partialTick for everything that falls out of it
 	 */
-	record Held(HumanoidArm arm, float lift, PanMotion motion, float water, float pitch, int sand, float turn, int found, float glintTime) {
+	record Held(HumanoidArm arm, float lift, PanMotion motion, float water, float pitch, int sand, float turn, int found, float glintTime, PanDrops drops, float partialTick) {
 		float side() {
 			return this.arm == HumanoidArm.RIGHT ? 1.0F : -1.0F;
 		}
@@ -84,7 +87,7 @@ public final class PanPose {
 
 		float water = (float) (sifting.water() - entity.getPosition(partialTick).y) / (PLAYER_PIXEL * entity.getScale());
 		return new Held(sifting.hand().asArm(mainArm), sifting.lift(partialTick), sifting.motion(partialTick), water, entity.getViewXRot(partialTick),
-				sifting.sand(partialTick), sifting.turn(partialTick), sifting.found(), sifting.glintTime(partialTick));
+				sifting.sand(partialTick), sifting.turn(partialTick), sifting.found(), sifting.glintTime(partialTick), sifting.drops(), partialTick);
 	}
 
 	/** Called whenever a player is about to be drawn. */
@@ -117,6 +120,14 @@ public final class PanPose {
 	/** For the sand in the pan, which the game draws right after the hand is in its place. */
 	static @Nullable Held drawn() {
 		return drawn;
+	}
+
+	/** Where the middle of the swirling is in front of the player, in pixels of the pan. */
+	static PoseStack drawnView(Held held) {
+		PoseStack stack = new PoseStack();
+		stack.last().set(view);
+		stack.mulPose(inView(held));
+		return stack;
 	}
 
 	/** Who swims or glides can't. */
@@ -210,6 +221,7 @@ public final class PanPose {
 			return;
 		}
 
+		view = stack.last().copy();
 		Matrix4f rest = new Matrix4f().translate(held.side() * HAND_X, HAND_Y, HAND_Z)
 				.mul(display(held.arm == HumanoidArm.RIGHT ? ItemDisplayContext.FIRST_PERSON_RIGHT_HAND : ItemDisplayContext.FIRST_PERSON_LEFT_HAND));
 		Matrix4f target = inView(held).mul(inFrame(held));
@@ -219,7 +231,7 @@ public final class PanPose {
 	/** Where the pan is swirled in front of the camera, in pixels of its model. It is as flat as the water is. */
 	static Matrix4f inView(Held held) {
 		float show = held.motion.show();
-		return new Matrix4f().translate(0.0F, -0.225F + 0.085F * show, -0.95F + 0.08F * show)
+		return new Matrix4f().translate(0.0F, -0.185F + 0.07F * show, -0.95F + 0.08F * show)
 				.rotateX(Mth.clamp(held.pitch, 40.0F, 60.0F) * Mth.DEG_TO_RAD).rotateY(held.side() * 0.35F).scale(NEAR_PIXEL);
 	}
 

@@ -16,6 +16,8 @@ import qualityoflife.coffee.Scoop;
 record PanMotion(float x, float y, float z, float dip, float tilt, float roll, float show) {
 	/** How far the water is below the pan. */
 	static final float WATER = -9.0F;
+	/** It goes into the water a little further away. */
+	static final float DIP_Z = -3.0F;
 	private static final float ROUNDS = 3.5F;
 	private static final float SWIRL_TICKS = Scoop.FIND_TICKS - Scoop.LIFT_TICKS;
 	/** When the steps of {@link #sand} end, and the last of it falls through the net. */
@@ -26,12 +28,12 @@ record PanMotion(float x, float y, float z, float dip, float tilt, float roll, f
 	static PanMotion at(float ticks) {
 		if (ticks < Scoop.DIP_TICKS) {
 			float amount = Mth.smoothstep(ticks / Scoop.DIP_TICKS);
-			return new PanMotion(0.0F, Mth.lerp(amount, 4.0F, -11.5F), -3.0F * amount, 0.62F * amount, 0.06F * amount, 0.0F, 0.0F);
+			return new PanMotion(0.0F, Mth.lerp(amount, 4.0F, -11.5F), DIP_Z * amount, 0.62F * amount, 0.06F * amount, 0.0F, 0.0F);
 		}
 
 		if (ticks < Scoop.LIFT_TICKS) {
 			float amount = Mth.smoothstep((ticks - Scoop.DIP_TICKS) / (Scoop.LIFT_TICKS - Scoop.DIP_TICKS));
-			return new PanMotion(0.0F, Mth.lerp(amount, -11.5F, 1.0F), -3.0F * (1.0F - amount), 0.62F * (1.0F - amount), 0.06F, 0.0F, 0.0F);
+			return new PanMotion(0.0F, Mth.lerp(amount, -11.5F, 1.0F), DIP_Z * (1.0F - amount), 0.62F * (1.0F - amount), 0.06F, 0.0F, 0.0F);
 		}
 
 		if (ticks < Scoop.FIND_TICKS) {

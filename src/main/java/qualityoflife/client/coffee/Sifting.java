@@ -41,6 +41,8 @@ final class Sifting {
 	private int glintTicks = NEVER;
 	/** One bit for each place where there is something new in the pan. */
 	private int found;
+	/** Only for the one who holds the pan. */
+	private final PanDrops drops = new PanDrops();
 
 	static void initialize() {
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -78,6 +80,7 @@ final class Sifting {
 
 	private void goOn(Minecraft client, Player player, @Nullable Scoop next) {
 		this.liftedBefore = this.lifted;
+		this.drops.tick();
 
 		if (next == null) {
 			letGo(client, player);
@@ -191,5 +194,9 @@ final class Sifting {
 
 	int found() {
 		return this.found;
+	}
+
+	PanDrops drops() {
+		return this.drops;
 	}
 }

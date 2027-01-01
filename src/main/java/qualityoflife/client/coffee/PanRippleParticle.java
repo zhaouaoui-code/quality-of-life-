@@ -10,9 +10,10 @@ import net.minecraft.util.Mth;
 
 /** A ring on the water that gets wider where a pan went in. */
 public class PanRippleParticle extends SingleQuadParticle {
-	private static final float ALPHA = 0.55F;
+	static final int TICKS = 14;
+	static final float ALPHA = 0.55F;
 	/** In pixels of the pan. */
-	private static final float WIDER_PER_TICK = 0.75F;
+	static final float WIDER_PER_TICK = 0.75F;
 
 	private final float pixel;
 	private final float radius;
@@ -21,7 +22,7 @@ public class PanRippleParticle extends SingleQuadParticle {
 		super(level, x, y, z, sprite);
 		this.pixel = pixel;
 		this.radius = radius;
-		this.lifetime = 14;
+		this.lifetime = TICKS;
 		this.hasPhysics = false;
 		setAlpha(ALPHA);
 	}
