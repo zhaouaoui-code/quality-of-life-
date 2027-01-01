@@ -102,6 +102,12 @@ public class CornStalksBlock extends Block {
 		return super.playerWillDestroy(level, pos, state, player);
 	}
 
+	/** Other full blocks darken everything that touches them so much that one would see black spots between the leaves. */
+	@Override
+	protected float getShadeBrightness(BlockState state, BlockGetter level, BlockPos pos) {
+		return 0.7F;
+	}
+
 	/** Like leaves, it is no support for torches, rails and such. */
 	@Override
 	protected VoxelShape getBlockSupportShape(BlockState state, BlockGetter level, BlockPos pos) {

@@ -40,6 +40,7 @@ import qualityoflife.building.TeleportCommand;
 import qualityoflife.corn.Corn;
 import qualityoflife.corn.CornCropBlock;
 import qualityoflife.corn.CornMazePiece;
+import qualityoflife.corn.MazePlan;
 
 /** Corn mazes beside real villages: whether they stand well, and the way to the middle. */
 public class CornMazePlaythroughTest extends Playthrough {
@@ -353,19 +354,23 @@ public class CornMazePlaythroughTest extends Playthrough {
 		goTo(Level.OVERWORLD, this.found.maze.middle().getX(), 150.0, this.found.maze.middle().getZ());
 		command("time set noon");
 		setRenderDistance(8);
-		watch(at(HALF, 24.0, SIZE + 26.0), at(HALF, 0.0, HALF));
-		context.waitTicks(500);
 		Vec3 village = Vec3.atBottomCenterOf(this.found.houses.getCenter());
 		Vec3 maze = at(HALF, 0.0, HALF);
 		// From the side, so that the village is next to the maze and not behind it.
 		double side = Math.atan2(village.z - maze.z, village.x - maze.x);
-		Vec3 target = maze.lerp(new Vec3(village.x, maze.y, village.z), 0.3);
+		Vec3 target = maze.lerp(new Vec3(village.x, maze.y, village.z), 0.2);
 		this.frames = 0;
 		hideHud();
 
 		for (int i = 0; i < 120; i++) {
 			double angle = side + Math.toRadians(215.0 - 100.0 * i / 119);
-			Vec3 eyes = target.add(Math.cos(angle) * 36.0, 23.0, Math.sin(angle) * 36.0);
+			Vec3 eyes = target.add(Math.cos(angle) * 42.0, 27.0, Math.sin(angle) * 42.0);
+
+			if (i == 0) {
+				watch(eyes, target);
+				context.waitTicks(700);
+			}
+
 			server(level -> player().teleportTo(eyes.x, eyes.y - 1.62, eyes.z));
 			context.waitTicks(2);
 			lookAt(target);
@@ -429,6 +434,13 @@ public class CornMazePlaythroughTest extends Playthrough {
 
 		way.addFirst(at(start.x + 0.5, 0.0, start.z + 0.5));
 		way.addFirst(at(start.x + 0.5, 0.0, SIZE + 3.5));
+
+		// Around the scarecrow, until one sees its face.
+		if (goal.z < HALF) {
+			way.add(at(goal.x < HALF ? HALF - 1.8 : HALF + 1.8, 0.0, HALF + 0.7));
+		}
+
+		way.add(at(HALF, 0.0, HALF + 1.7));
 		return way;
 	}
 
@@ -460,7 +472,7 @@ public class CornMazePlaythroughTest extends Playthrough {
 		try {
 			for (int i = 1; i < way.size(); i++) {
 				Vec3 goal = way.get(i);
-				double reach = i == way.size() - 1 ? 0.5 : 0.9;
+				double reach = i >= way.size() - 2 ? 0.4 : 0.9;
 
 				while (onServer(level -> player().position().subtract(goal).horizontalDistance()) > reach) {
 					check(++ticks < 1500, "They are stuck at " + onServer(level -> player().position()) + " on the way to " + goal);
@@ -479,8 +491,10 @@ public class CornMazePlaythroughTest extends Playthrough {
 
 		System.out.println("PLAYTHROUGH measured: to walk to the middle takes " + ticks + " ticks, through " + this.found.maze.plan().way() + " cells");
 
-		for (int i = 0; i < 24; i++) {
-			look(at(HALF, 1.0, HALF), 0.2F);
+		MazePlan.Column barrel = this.found.maze.plan().corners().getLast();
+
+		for (int i = 0; i < 50; i++) {
+			look(i < 26 ? at(HALF, 1.7, HALF) : at(barrel.x(), 1.3, barrel.z()), 0.2F);
 			filmLong(clip, this.frames++);
 			context.waitTick();
 		}

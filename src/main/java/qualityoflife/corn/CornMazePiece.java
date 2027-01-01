@@ -355,7 +355,9 @@ public class CornMazePiece extends StructurePiece {
 	/** What the chunks beside this one have left of trees. */
 	private void removeHanging(WorldGenLevel level, ChunkPos chunk) {
 		Set<BlockPos> trees = new HashSet<>();
-		int around = STRIP + 2 * Felling.MAX_STEPS;
+		// The branches of a tree reach as far out again as its leaves.
+		int crowns = STRIP + 2 * Felling.MAX_STEPS;
+		int around = crowns + Felling.MAX_STEPS;
 
 		for (int x = -around; x < MazePlan.SIZE + around; x++) {
 			for (int z = -around; z < MazePlan.SIZE + around; z++) {
@@ -375,8 +377,7 @@ public class CornMazePiece extends StructurePiece {
 			}
 		}
 
-		int side = HALF + STRIP + Felling.MAX_STEPS;
-		Felling.removeHanging(level, trees, pos -> Math.max(Math.abs(pos.getX() - middle.getX()), Math.abs(pos.getZ() - middle.getZ())) <= side
+		Felling.removeHanging(level, trees, pos -> Math.max(Math.abs(pos.getX() - middle.getX()), Math.abs(pos.getZ() - middle.getZ())) <= HALF + crowns
 				&& isInReach(level, chunk, pos.offset(-Felling.MAX_STEPS, 0, -Felling.MAX_STEPS)) && isInReach(level, chunk, pos.offset(Felling.MAX_STEPS, 0, Felling.MAX_STEPS)));
 	}
 
