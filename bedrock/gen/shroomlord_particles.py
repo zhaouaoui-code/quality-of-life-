@@ -63,15 +63,16 @@ def build(pack):
         "particle_appearance_tinting": {"color": ["v.particle_random_2 * 0.3 + 0.7"] * 3 + [1]},
         "particle_appearance_lighting": {},
     })
-    # Like those of a portal that fly apart. The one of the normal game goes on for ten seconds
-    glow = "(v.particle_random_4 * 0.6 + 0.4)"
-    particle(pack, "shroomlord_warp", {
-        "emitter_rate_instant": {"num_particles": 40}, "emitter_lifetime_once": {"active_time": 1}, "emitter_shape_custom": {"offset": [BELL.format(0.3)] * 3},
-        "particle_initial_speed": 0, "particle_motion_dynamic": {"linear_acceleration": [f"(v.particle_random_{i} - 0.5) * 2.6" for i in (1, 2, 3)]},
-        "particle_lifetime_expression": {"max_lifetime": "Math.random(3, 3.1)"},
-        "particle_appearance_billboard": {"size": ["(v.particle_random_2 * 0.03 + 0.075) * (1 - v.particle_age / v.particle_lifetime / 1.5)"] * 2, "facing_camera_mode": "lookat_xyz", "uv": {
-            "texture_width": 128, "texture_height": 128, "uv": ["Math.floor(v.particle_random_1 * 7.99) * 8", 0], "uv_size": [8, 8]}},
-        "particle_appearance_tinting": {"color": [f"{glow} * 0.9", f"{glow} * 0.3", glow, 1]},
+    # Blown away together with whoever his warped spores hit
+    speed = "Math.random(5, 14)"
+    particle(pack, "shroomlord_gust", {
+        "emitter_rate_instant": {"num_particles": 14}, "emitter_lifetime_once": {"active_time": 1}, "emitter_shape_custom": {"offset": ["Math.random(-0.6, 0.6)"] * 3},
+        "particle_initial_speed": [f"v.x * {speed}", "Math.random(0.5, 1.5)", f"v.z * {speed}"],
+        "particle_motion_dynamic": {"linear_acceleration": [0, 0.6, 0], "linear_drag_coefficient": 2},
+        "particle_lifetime_expression": {"max_lifetime": "0.4 / (v.particle_random_3 * 0.8 + 0.2) + 0.1"},
+        "particle_appearance_billboard": {"size": ["(v.particle_random_1 * 0.5 + 0.5) * 0.2"] * 2, "facing_camera_mode": "lookat_xyz", "uv": fading()},
+        "particle_appearance_tinting": {"color": ["v.particle_random_2 * 0.3 + 0.7"] * 3 + [1]},
+        "particle_appearance_lighting": {},
     })
     for name, texture in MATERIALS.items():
         particle(pack, f"shroomlord_bits_{name}", {

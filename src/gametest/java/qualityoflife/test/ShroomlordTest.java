@@ -459,62 +459,74 @@ public class ShroomlordTest {
 		helper.succeed();
 	}
 
-	/** Away from him, onto solid ground, and not hurt. There is only the ground of the test world outside of this room. */
-	@GameTest(skyAccess = true, padding = 16)
-	public void warpedSporesTakeYouAway(GameTestHelper helper) {
+	/** Straight back from him, no matter where it bursts, in a low arc of about seven blocks. Another one at the same time does not make it faster. */
+	@GameTest(maxTicks = 60)
+	public void warpedSporesPushYouBack(GameTestHelper helper) {
 		floor(helper, Blocks.STONE);
-		// A place that must never be chosen.
-		BlockPos.betweenClosed(0, 1, 0, 7, 1, 0).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.MAGMA_BLOCK));
-		ServerLevel level = helper.getLevel();
-		Shroomlord lord = statue(helper, new Vec3(-5.0, 2.0, 5.0));
+		Shroomlord lord = statue(helper, new Vec3(-1.5, 2.0, -1.5));
 		lord.setNoGravity(true);
-		int moved = 0;
+		// The longest way through this room goes from one corner to the other.
+		Mob victim = put(helper, EntityTypes.HUSK, new Vec3(1.2, 2.0, 1.2));
+		victim.removeFreeWill();
+		lord.setTarget(victim);
+		Vec3 before = victim.position();
 
-		for (int i = 0; i < 12; i++) {
-			// Every other one is so far from him already that a place right beside would do.
-			double x = i % 2 == 0 ? 1.5 : 5.5;
-			Mob victim = dummy(helper, EntityTypes.VILLAGER, new Vec3(x, 2.0, 6.5));
-			Vec3 before = victim.position();
-			shoot(helper, lord, MushroomType.WARPED, new Vec3(x, 4.8, 6.5), new Vec3(0.0, -1.0, 0.0));
-			helper.assertTrue(lost(victim) == ShroomlordSpore.DAMAGE, "It did " + lost(victim) + " damage");
+		for (int i = 0; i < 3; i++) {
+			// Behind him, so that the burst alone would throw him the other way.
+			shoot(helper, lord, MushroomType.WARPED, new Vec3(2.0, 4.8, 2.0), new Vec3(0.0, -1.0, 0.0));
+			Vec3 speed = victim.getDeltaMovement();
+			helper.assertTrue(Math.abs(speed.horizontalDistance() - ShroomlordSpore.PUSH) < 0.01 && Math.abs(speed.x - speed.z) < 0.01 && speed.x > 0.0 && Math.abs(speed.y - ShroomlordSpore.LIFT) < 0.01,
+					"After " + (i + 1) + " spores it flies with " + speed);
+		}
 
-			double step = victim.position().subtract(before).horizontalDistance();
+		double[] top = {0.0};
+		helper.onEachTick(() -> top[0] = Math.max(top[0], victim.getY() - before.y));
+		helper.startSequence().thenIdle(30).thenExecute(() -> {
+			Vec3 way = victim.position().subtract(before);
+			System.out.println("SHROOMLORD a warped spore pushed the husk " + way.horizontalDistance() + " blocks back and " + top[0] + " up, " + way + ", and did " + lost(victim) + " damage");
+			helper.assertTrue(way.horizontalDistance() > 5.0 && way.horizontalDistance() < 9.0 && Math.abs(way.x - way.z) < 0.1, "It was pushed " + way);
+			helper.assertTrue(top[0] > 0.5 && top[0] < 1.5 && Math.abs(way.y) < 0.01, "It was thrown " + top[0] + " blocks up");
+			helper.assertTrue(lost(victim) == 0.0F, "The fall did " + lost(victim) + " damage");
+			// He is outside of the room, where nobody cleans up.
+			lord.discard();
+			victim.discard();
+		}).thenSucceed();
+	}
 
-			if (step > 0.1) {
-				moved += step >= ShroomlordSpore.MIN_WARP_STEP ? 1 : 0;
-				double distance = victim.position().subtract(lord.position()).horizontalDistance();
-				BlockPos feet = victim.blockPosition();
-				helper.assertTrue(distance >= ShroomlordSpore.MIN_WARP && distance <= ShroomlordSpore.MAX_WARP, "It took him " + distance + " blocks away");
-				helper.assertTrue(Math.abs(victim.getY() - before.y) <= ShroomlordSpore.MAX_WARP_CLIMB, "It took him from " + before.y + " to " + victim.getY());
-				BlockState ground = level.getBlockState(feet.below());
-				helper.assertTrue(ground.isFaceSturdy(level, feet.below(), Direction.UP) && !ground.is(Blocks.MAGMA_BLOCK), "He stands on " + ground);
-				helper.assertTrue(level.noCollision(victim) && !level.containsAnyLiquid(victim.getBoundingBox()), "He is stuck");
-			}
+	/** Knockback resistance holds, bosses don't move, and nobody stays in a boat. */
+	@GameTest
+	public void someHoldAgainstWarpedSpores(GameTestHelper helper) {
+		floor(helper, Blocks.STONE);
+		Shroomlord lord = statue(helper, new Vec3(1.2, 2.0, 1.2));
+		double[] resistance = {0.0, 0.4, 1.0};
 
+		for (double share : resistance) {
+			Mob victim = put(helper, EntityTypes.HUSK, new Vec3(5.5, 2.0, 5.5));
+			victim.removeFreeWill();
+			victim.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(share);
+			lord.setTarget(victim);
+			shoot(helper, lord, MushroomType.WARPED, new Vec3(5.5, 4.8, 5.5), new Vec3(0.0, -1.0, 0.0));
+			double speed = victim.getDeltaMovement().horizontalDistance();
+			helper.assertTrue(lost(victim) > 0.0F && Math.abs(speed - ShroomlordSpore.PUSH * (1.0 - share)) < 0.01, "With a knockback resistance of " + share + " it flies with " + speed);
 			victim.discard();
 		}
 
-		// He is outside of the room, where nobody cleans up.
-		lord.discard();
-		helper.assertTrue(moved >= 10, "It only took " + moved + " of 12 away");
-		helper.succeed();
-	}
+		Mob boss = put(helper, EntityTypes.BREEZE, new Vec3(5.5, 2.0, 5.5));
+		boss.setNoAi(true);
+		boss.setDeltaMovement(Vec3.ZERO);
+		lord.setTarget(boss);
+		// Right beside it, so that only the wind could move it, and not the damage.
+		shoot(helper, lord, MushroomType.WARPED, new Vec3(6.6, 4.8, 6.6), new Vec3(0.0, -1.0, 0.0));
+		helper.assertTrue(boss.getDeltaMovement().horizontalDistance() < 0.01, "A breeze is pushed with " + boss.getDeltaMovement());
+		boss.discard();
 
-	/** Without a safe place nothing but the damage happens. Everything he could stand on is too far below him. */
-	@GameTest(skyAccess = true, padding = 16)
-	public void warpedSporesNeedASafePlace(GameTestHelper helper) {
-		Shroomlord lord = statue(helper, new Vec3(3.5, 3.0, 3.5));
-		lord.setNoGravity(true);
-		Mob victim = dummy(helper, EntityTypes.VILLAGER, new Vec3(3.5, 7.0, 6.5));
-		victim.setNoGravity(true);
-		Vec3 before = victim.position();
-		shoot(helper, lord, MushroomType.WARPED, new Vec3(3.5, 9.8, 6.5), new Vec3(0.0, -1.0, 0.0));
-		boolean stayed = victim.position().equals(before);
-		System.out.println("SHROOMLORD without a safe place he stayed: " + stayed + ", at " + victim.position().subtract(before));
-		// Unless the ground around the rooms is higher than we think.
-		helper.assertTrue(lost(victim) == ShroomlordSpore.DAMAGE && (stayed || helper.getLevel().getBlockState(victim.blockPosition().below()).isFaceSturdy(helper.getLevel(), victim.blockPosition().below(), Direction.UP)
-				&& before.y - victim.getY() <= ShroomlordSpore.MAX_WARP_CLIMB), "He is at " + victim.position());
-		victim.discard();
+		Entity boat = helper.spawn(EntityTypes.OAK_BOAT, new Vec3(5.5, 2.0, 5.5));
+		Mob rider = put(helper, EntityTypes.HUSK, new Vec3(5.5, 2.0, 5.5));
+		rider.removeFreeWill();
+		lord.setTarget(rider);
+		helper.assertTrue(rider.startRiding(boat, true, true), "It can't sit in a boat");
+		shoot(helper, lord, MushroomType.WARPED, new Vec3(5.5, 4.8, 5.5), new Vec3(0.0, -1.0, 0.0));
+		helper.assertTrue(!rider.isPassenger() && rider.getDeltaMovement().horizontalDistance() > 1.0, "It sits in " + rider.getVehicle() + " and flies with " + rider.getDeltaMovement());
 		helper.succeed();
 	}
 
@@ -767,7 +779,7 @@ public class ShroomlordTest {
 		float[] time = {0.0F};
 		helper.onEachTick(() -> {
 			Act act = lord.getAct();
-			// He could be sent away by warped spores.
+			// Nothing that he does moves it.
 			victim.snapTo(helper.absoluteVec(new Vec3(6.4, 2.0, 6.4)));
 
 			if (act != last[0]) {

@@ -21,7 +21,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileDeflection;
@@ -46,7 +46,7 @@ import qualityoflife.mushroom.SporeEffects;
 
 /**
  * A glowing spore that the shroomlord shoots. It flies in a slight arc, and bursts at whatever it hits. Whoever is close to that
- * is poisoned, burns, is locked in by plants, or finds himself somewhere else, depending on the kind of mushroom that it comes from.
+ * is poisoned, burns, is locked in by plants, or is blown away, depending on the kind of mushroom that it comes from.
  */
 public class ShroomlordSpore extends Projectile {
 	/** For whoever it hits directly. */
@@ -66,14 +66,9 @@ public class ShroomlordSpore extends Projectile {
 	private static final int POISON = 80;
 	private static final float BURN_SECONDS = 2.0F;
 
-	/** In blocks, how far away from the shroomlord it takes people. */
-	public static final double MIN_WARP = 8.0;
-	public static final double MAX_WARP = 14.0;
-	/** How much higher or lower they can end up. */
-	public static final int MAX_WARP_CLIMB = 6;
-	/** And at least this far from where he was, or he would hardly notice it. */
-	public static final double MIN_WARP_STEP = 4.0;
-	private static final int WARP_ATTEMPTS = 64;
+	/** How fast the wind blows people away from the shroomlord and up, in blocks a tick. On even ground that is about seven blocks. */
+	public static final double PUSH = 1.4;
+	public static final double LIFT = 0.4;
 
 	private static final EntityDataAccessor<Integer> KIND = SynchedEntityData.defineId(ShroomlordSpore.class, EntityDataSerializers.INT);
 
@@ -197,7 +192,10 @@ public class ShroomlordSpore extends Projectile {
 		switch (kind) {
 			case BROWN -> level.sendParticles(ParticleTypes.MYCELIUM, spot.x, spot.y, spot.z, 40, 0.9, 0.7, 0.9, 0.0);
 			case RED -> level.sendParticles(ParticleTypes.HAPPY_VILLAGER, spot.x, spot.y, spot.z, 14, 0.9, 0.6, 0.9, 0.0);
-			case WARPED -> level.sendParticles(ParticleTypes.REVERSE_PORTAL, spot.x, spot.y, spot.z, 40, 0.3, 0.3, 0.3, 0.12);
+			case WARPED -> {
+				level.sendParticles(ParticleTypes.GUST, spot.x, spot.y, spot.z, 1, 0.0, 0.0, 0.0, 0.0);
+				level.playSound(null, spot.x, spot.y, spot.z, SoundEvents.BREEZE_WIND_CHARGE_BURST, SoundSource.HOSTILE, 1.0F, 0.8F);
+			}
 			case CRIMSON -> level.sendParticles(ParticleTypes.FLAME, spot.x, spot.y, spot.z, 30, 0.4, 0.4, 0.4, 0.07);
 		}
 
@@ -227,7 +225,7 @@ public class ShroomlordSpore extends Projectile {
 			case BROWN -> victim.addEffect(new MobEffectInstance(MobEffects.POISON, POISON), getEffectSource());
 			case CRIMSON -> victim.igniteForSeconds(BURN_SECONDS);
 			case RED -> overgrow(level, victim);
-			case WARPED -> warp(level, victim);
+			case WARPED -> blowAway(level, victim);
 		}
 	}
 
@@ -254,72 +252,36 @@ public class ShroomlordSpore extends Projectile {
 		}
 	}
 
-	/** Takes him away from the shroomlord. If there is no safe place for that he just stays. */
-	private void warp(ServerLevel level, LivingEntity victim) {
-		if (victim.getType().builtInRegistryHolder().is(SporeEffects.WARP_IMMUNE)) {
+	/** Pushes him straight back from the shroomlord. However many of them burst at once, he gets no faster than by one. */
+	private void blowAway(ServerLevel level, LivingEntity victim) {
+		double strength = 1.0 - victim.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE);
+
+		if (strength <= 0.0 || victim.getType().builtInRegistryHolder().is(SporeEffects.WARP_IMMUNE)) {
 			return;
 		}
 
 		Entity owner = getOwner();
-		Vec3 refuge = findRefuge(level, victim, owner == null ? position() : owner.position());
+		Vec3 way = victim.position().subtract(owner == null ? position() : owner.position()).multiply(1.0, 0.0, 1.0);
 
-		if (refuge == null) {
-			return;
+		if (way.lengthSqr() < 1.0E-4) {
+			way = getDeltaMovement().multiply(1.0, 0.0, 1.0);
 		}
 
+		way = way.normalize();
+		// Nothing that he rides holds him.
 		victim.stopRiding();
-		showWarp(level, victim);
+		// Shortly after another hit the game would not tell his client.
+		victim.setDeltaMovement(way.x * PUSH * strength, Math.max(victim.getDeltaMovement().y, LIFT * strength), way.z * PUSH * strength);
+		victim.needsSync = true;
+		victim.syncVelocity = true;
+		Vec3 middle = victim.getBoundingBox().getCenter();
 
-		if (victim instanceof Mob mob) {
-			mob.getNavigation().stop();
+		for (int i = 0; i < 14; i++) {
+			Vec3 spot = middle.offsetRandom(this.random, 1.2F);
+			double speed = 0.3 + 0.5 * this.random.nextDouble();
+			// Without a number of them, this is where they fly.
+			level.sendParticles(ParticleTypes.POOF, spot.x, spot.y, spot.z, 0, way.x, 0.1, way.z, speed);
 		}
-
-		victim.teleportTo(refuge.x, refuge.y, refuge.z);
-		victim.setDeltaMovement(Vec3.ZERO);
-		victim.resetFallDistance();
-		showWarp(level, victim);
-	}
-
-	private static void showWarp(ServerLevel level, LivingEntity victim) {
-		level.sendParticles(ParticleTypes.PORTAL, victim.getX(), victim.getY(0.5), victim.getZ(), 40, 0.3, 0.6, 0.3, 0.3);
-		level.playSound(null, victim.getX(), victim.getY(), victim.getZ(), SoundEvents.CHORUS_FRUIT_TELEPORT, SoundSource.HOSTILE, 1.0F, 0.8F);
-	}
-
-	/** A safe place this far from the center, rather behind him than elsewhere, that he can see or that is under the open sky. If all of them are close to him, it is one of those. */
-	private static @Nullable Vec3 findRefuge(ServerLevel level, LivingEntity victim, Vec3 center) {
-		double away = Mth.atan2(victim.getZ() - center.z, victim.getX() - center.x);
-		Vec3 near = null;
-
-		for (int i = 0; i < WARP_ATTEMPTS; i++) {
-			// Looks further and further around him.
-			double angle = away + (victim.getRandom().nextDouble() - 0.5) * 2.0 * Math.PI * Math.min(1.0, (i + 16.0) / WARP_ATTEMPTS);
-			double distance = Mth.lerp(victim.getRandom().nextDouble(), MIN_WARP + 1.0, MAX_WARP - 1.0);
-			BlockPos start = BlockPos.containing(center.x + distance * Math.cos(angle), victim.getY(), center.z + distance * Math.sin(angle));
-
-			if (!level.isLoaded(start) || !level.getWorldBorder().isWithinBounds(start)) {
-				continue;
-			}
-
-			for (int step = 0; step <= MAX_WARP_CLIMB; step++) {
-				for (BlockPos pos : List.of(start.above(step), start.below(step))) {
-					Vec3 spot = Vec3.atBottomCenterOf(pos);
-
-					if (isSafe(level, victim, victim.getDimensions(victim.getPose()), pos) && (level.canSeeSky(pos) || canSee(level, victim, spot.add(0.0, victim.getEyeHeight(), 0.0)))) {
-						if (victim.position().subtract(spot).horizontalDistance() >= MIN_WARP_STEP) {
-							return spot;
-						}
-
-						near = near == null ? spot : near;
-					}
-				}
-			}
-		}
-
-		return near;
-	}
-
-	private static boolean canSee(ServerLevel level, LivingEntity victim, Vec3 spot) {
-		return level.clip(new ClipContext(victim.getEyePosition(), spot, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, victim)).getType() == HitResult.Type.MISS;
 	}
 
 	/** Solid ground, and nothing around him but air and harmless plants. */

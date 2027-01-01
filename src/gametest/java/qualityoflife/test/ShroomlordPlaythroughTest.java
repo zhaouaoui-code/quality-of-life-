@@ -339,10 +339,20 @@ public class ShroomlordPlaythroughTest extends Playthrough {
 	private void filmSpores(MushroomType kind) {
 		arena();
 		command("time set " + (isDark(kind) ? "midnight" : "noon"));
-		Mob victim = onServer(level -> dummy(level, EntityTypes.VILLAGER, 4.0, 3.5, 90.0F));
+		boolean wind = kind == MushroomType.WARPED;
+		// Only someone who is not frozen can be pushed.
+		Mob victim = onServer(level -> dummy(level, EntityTypes.VILLAGER, wind ? 1.0 : 4.0, 3.5, 90.0F));
+
+		if (wind) {
+			server(level -> {
+				victim.setNoAi(false);
+				victim.removeFreeWill();
+			});
+		}
+
 		Vec3 before = onServer(level -> victim.position());
 		Shroomlord lord = onServer(level -> statue(level, -5.5, 3.5, -90.0F));
-		fly(-0.5, FLOOR + 1.4, -5.5, 3.0F);
+		fly(wind ? 1.0 : -0.5, FLOOR + 1.4, wind ? -6.5 : -5.5, 3.0F);
 		context.waitTicks(15);
 		server(level -> {
 			lord.setTarget(victim);
@@ -356,7 +366,7 @@ public class ShroomlordPlaythroughTest extends Playthrough {
 		switch (kind) {
 			case BROWN -> check(onServer(level -> victim.hasEffect(MobEffects.POISON)), "No poison");
 			case CRIMSON -> check(onServer(level -> victim.getRemainingFireTicks() > 0), "He does not burn");
-			case WARPED -> check(after.distanceTo(before) >= ShroomlordSpore.MIN_WARP_STEP, "He is still there");
+			case WARPED -> check(after.x - before.x > 5.0 && after.x - before.x < 9.0 && Math.abs(after.z - before.z) < 1.5, "He was pushed " + after.subtract(before));
 			case RED -> {
 				int stems = countStems();
 				check(stems >= 8, "Only " + stems + " stems grew");
@@ -393,12 +403,13 @@ public class ShroomlordPlaythroughTest extends Playthrough {
 		check(lost >= 2.0F, "The spores missed");
 
 		if (kind == MushroomType.WARPED) {
-			double distance = onServer(level -> player().distanceTo(lord));
-			check(after.distanceTo(before) > 1.0 && distance > 7.0 && distance < 15.5, "The player is " + distance + " blocks away");
+			Vec3 way = after.subtract(before);
+			check(way.z < -5.0 && way.z > -9.0 && Math.abs(way.x) < 1.5, "The player was pushed " + way);
+			check(lost < 3.5F, "The push hurts: " + lost);
 			// The game of the player must know it as well.
 			double apart = context.computeOnClient(client -> client.player.position()).distanceTo(after);
 			check(apart < 0.5, "For the player he is " + apart + " blocks from there");
-			photographWithHud("shroom-lord-warped-away");
+			photographWithHud("shroom-lord-pushed-back");
 		} else if (kind == MushroomType.RED) {
 			check(countStems() >= 8, "Only " + countStems() + " stems grew");
 			photographWithHud("shroom-lord-locked-in");

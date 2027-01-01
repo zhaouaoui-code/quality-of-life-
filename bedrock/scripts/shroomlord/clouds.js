@@ -35,6 +35,8 @@ export const cloud = (dimension, place, color, how) => showParticle(dimension, "
 export const ring = (dimension, place, color, how) => showParticle(dimension, "quality_of_life:shroomlord_ring", place, variables(how, color));
 /** White smoke. @param {Dimension} dimension @param {Vector3} place @param {{amount: number, wide: number, high: number, speed: number}} how */
 export const poof = (dimension, place, how) => showParticle(dimension, "quality_of_life:shroomlord_poof", place, variables(how));
+/** Smoke that the wind drives in a direction. @param {Dimension} dimension @param {Vector3} place @param {{x: number, z: number}} way one block long */
+export const gust = (dimension, place, way) => showParticle(dimension, "quality_of_life:shroomlord_gust", place, variables({ x: way.x, z: way.z }));
 
 /** @type {[bits: string, pattern: RegExp][]} */
 const MATERIALS = [

@@ -1,12 +1,13 @@
 // The glowing spores that the Shroomlord shoots. They fly in a slight arc and burst at whatever they hit. Whoever is close to that is poisoned, burns,
-// is locked in by plants, or finds himself somewhere else, depending on the kind of mushroom.
+// is locked in by plants, or is blown away, depending on the kind of mushroom.
 import { Direction, system, world } from "@minecraft/server";
-import { mobsMayChangeBlocks, playSound, sees, showParticle } from "../lib/places.js";
+import { steadinessOf } from "../armor/protection.js";
+import { mobsMayChangeBlocks, playSound, showParticle } from "../lib/places.js";
 import { every } from "../lib/ticks.js";
 import { SIDES, add, distance, minus, times } from "../lib/vectors.js";
 import { isAlive, isBoss, isMonster, isOut, isPlayer, shotDamage } from "../lib/who.js";
-import { GLOW, KINDS, cloud, poof } from "./clouds.js";
-import { findGround, isOpen, isSafe, standing } from "./room.js";
+import { GLOW, KINDS, cloud, gust, poof } from "./clouds.js";
+import { findGround, isOpen } from "./room.js";
 
 /** @typedef {import("@minecraft/server").Dimension} Dimension */
 /** @typedef {import("@minecraft/server").Entity} Entity */
@@ -26,14 +27,12 @@ const REACH = 2;
 const LIFETIME = 80;
 const POISON = 80;
 const BURN_SECONDS = 2;
-/** In blocks, how far away from the Shroomlord it takes people. */
-const MIN_WARP = 8;
-const MAX_WARP = 14;
-/** How much higher or lower they can end up. */
-const MAX_WARP_CLIMB = 6;
-/** And at least this far from where they were, or they would hardly notice it. */
-const MIN_WARP_STEP = 4;
-const WARP_ATTEMPTS = 64;
+/** How fast the wind blows people away from the Shroomlord and up, in blocks a tick. On even ground that is about seven blocks. */
+const PUSH = 1.4;
+const LIFT = 0.4;
+/** The push of the damage itself comes first, and whoever was thrown out of a boat has to stand in the world again before the wind can take them. */
+const WIND_TICKS = 1;
+const DISMOUNT_TICKS = 2;
 
 /** All that fly right now. @type {Map<string, {entity: Entity, lord: Lord, kind: number, end: number}>} */
 const flying = new Map();
@@ -113,13 +112,15 @@ export function distanceTo(place, entity) {
     return Math.hypot(...[place.x - center.x, place.y - center.y, place.z - center.z].map((way, i) => Math.max(0, Math.abs(way) - [extent.x, extent.y, extent.z][i])));
 }
 
-/** What each kind leaves in the air. That of the warped one is a whole puff. */
-const SPRINKLES = ["minecraft:mycelium_dust_particle", "minecraft:villager_happy", "quality_of_life:shroomlord_warp", "minecraft:basic_flame_particle"];
+/** What each kind leaves in the air. That of the warped one is a whole gust of wind. */
+const SPRINKLES = ["minecraft:mycelium_dust_particle", "minecraft:villager_happy", "minecraft:breeze_wind_explosion_emitter", "minecraft:basic_flame_particle"];
 
 /** @param {Dimension} dimension @param {Vector3} spot @param {number} kind */
 function sprinkle(dimension, spot, kind) {
-    const [amount, wide] = KINDS[kind] === "warped" ? [1, 0] : [12, 1.5];
+    const wind = KINDS[kind] === "warped";
+    const [amount, wide] = wind ? [1, 0] : [12, 1.5];
     for (let i = 0; i < amount; i++) showParticle(dimension, SPRINKLES[kind], add(spot, { x: (Math.random() - 0.5) * wide, y: (Math.random() - 0.5) * wide, z: (Math.random() - 0.5) * wide }));
+    if (wind) playSound(dimension, "breeze_wind_charge.burst", spot, { volume: 1, pitch: 0.8 });
 }
 
 /** @param {Lord} lord @param {number} kind @param {Entity} victim */
@@ -136,7 +137,7 @@ function infect(lord, kind, victim) {
             overgrow(lord, victim);
             break;
         case "warped":
-            warp(lord, victim);
+            blowAway(lord, victim);
             break;
     }
 }
@@ -156,52 +157,23 @@ function overgrow(lord, victim) {
     lord.growAround(victim);
 }
 
-/** Takes him away from the Shroomlord. If there is no safe place for that he just stays. @param {Lord} lord @param {Entity} victim */
-function warp(lord, victim) {
+/** Pushes him straight back from the Shroomlord. However many of them burst at once, he gets no faster than by one. @param {Lord} lord @param {Entity} victim */
+function blowAway(lord, victim) {
     if (isBoss(victim)) return;
-    const refuge = findRefuge(victim, lord.entity.location);
-    if (!refuge) return;
-    showWarp(victim);
-    victim.getComponent("minecraft:riding")?.entityRidingOn?.getComponent("minecraft:rideable")?.ejectRider(victim);
-    victim.teleport(refuge);
-    victim.clearVelocity();
-    showWarp(victim);
-}
-
-/** @param {Entity} victim */
-function showWarp(victim) {
-    const { dimension } = victim;
-    const { center } = victim.getAABB();
-    for (let i = 0; i < 14; i++) showParticle(dimension, "minecraft:basic_portal_particle", add(center, { x: Math.random() - 0.5, y: 1.6 * (Math.random() - 0.5), z: Math.random() - 0.5 }));
-    cloud(dimension, center, GLOW[KINDS.indexOf("warped")], { amount: 24, size: 1.2, wide: 0.5, high: 0.8 });
-    playSound(dimension, "mob.endermen.portal", victim.location, { volume: 1, pitch: 0.8 });
-}
-
-/** A safe place this far from the center, rather behind him than elsewhere, that he can see or that is under the open sky. If all of them are close to him, it is one of those. @param {Entity} victim @param {Vector3} center */
-function findRefuge(victim, center) {
-    const { dimension, location } = victim;
-    const away = Math.atan2(location.z - center.z, location.x - center.x);
-    const high = Math.max(1, Math.ceil(2 * victim.getAABB().extent.y - 0.01));
-    const eyes = victim.getHeadLocation();
-    /** @type {Vector3 | undefined} */
-    let near;
-    for (let i = 0; i < WARP_ATTEMPTS; i++) {
-        // Looks further and further around him.
-        const angle = away + (Math.random() - 0.5) * 2 * Math.PI * Math.min(1, (i + 16) / WARP_ATTEMPTS);
-        const far = MIN_WARP + 1 + Math.random() * (MAX_WARP - MIN_WARP - 2);
-        const start = { x: Math.floor(center.x + far * Math.cos(angle)), y: Math.floor(location.y + 0.01), z: Math.floor(center.z + far * Math.sin(angle)) };
-        for (let step = 0; step <= MAX_WARP_CLIMB; step++) {
-            for (const y of step ? [start.y + step, start.y - step] : [start.y]) {
-                const place = { ...start, y };
-                if (!isSafe(dimension, place, 1, high)) continue;
-                const spot = standing(place);
-                if (dimension.getSkyLightLevel(place) < 15 && !sees(dimension, eyes, { ...spot, y: y + 1.6 })) continue;
-                if (Math.hypot(location.x - spot.x, location.z - spot.z) >= MIN_WARP_STEP) return spot;
-                near ??= spot;
-            }
-        }
-    }
-    return near;
+    const from = lord.entity.location;
+    const mount = victim.getComponent("minecraft:riding")?.entityRidingOn;
+    mount?.getComponent("minecraft:rideable")?.ejectRider(victim);
+    system.runTimeout(() => {
+        if (!victim.isValid || !isAlive(victim)) return;
+        const x = victim.location.x - from.x, z = victim.location.z - from.z, far = Math.max(Math.hypot(x, z), 0.01);
+        // The game gives 0.4 blocks per tick for each 1 of it, and looks how heavy somebody is.
+        const speed = PUSH / 0.4 * (1 - steadinessOf(victim));
+        gust(victim.dimension, victim.getAABB().center, { x: x / far, z: z / far });
+        try {
+            victim.clearVelocity();
+            victim.applyKnockback({ x: x / far * speed, z: z / far * speed }, LIFT);
+        } catch { /* nothing moves it */ }
+    }, mount ? DISMOUNT_TICKS : WIND_TICKS);
 }
 
 /** Where a shot has to go so that its arc ends at a place. @param {Vector3} from @param {Vector3} to */

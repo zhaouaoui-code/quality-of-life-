@@ -315,8 +315,11 @@ for (const [kind, name] of KINDS.entries()) {
         if (name === "brown") t.ok((player.getEffect("poison")?.duration ?? 0) > 60, "no poison");
         if (name === "crimson") t.ok((player.getComponent("minecraft:onfire")?.onFireTicksRemaining ?? 0) > 20, "no fire");
         if (name === "warped") {
-            const far = flat(player.location, lord.location);
-            t.ok(far >= 7.5 && far <= 14.5 && flat(t.relative(player.location), { x: 0.5, z: -9.5 }) > 3, `teleported ${r(far)} blocks away from him`);
+            await t.wait(25);
+            const now = t.relative(player.location), far = -9.5 - now.z;
+            t.log("pushed", r(far), "blocks back and", r(now.x - 0.5), "to the side");
+            t.ok(far > 5 && far < 9 && Math.abs(now.x - 0.5) < 1.5 && Math.abs(now.y) < 0.1, `pushed to ${short(now)}`);
+            t.near(t.health(player), 17, 0.01, "health after the push");
         }
         if (name === "red") {
             await t.wait(10);
@@ -401,10 +404,44 @@ test("warped spores take somebody out of a boat", async (t) => {
     await t.wait(6);
     tell(lord, "spores", 2);
     await t.until(() => flat(player.location, boat.location) > 3, 60, "the player stays in the boat");
-    await t.wait(10);
+    await t.wait(20);
     t.log("boat", short(t.relative(boat.location)), "player", short(t.relative(player.location)), player.getComponent("minecraft:riding")?.entityRidingOn?.typeId);
     t.ok(!player.hasComponent("minecraft:riding") && flat(player.location, boat.location) > 3, "the boat comes along");
 }, { ticks: 300 });
+
+test("the wind of warped spores", async (t) => {
+    // Everybody in a row of their own. He only shoots at one of them, and the spores are for all
+    const armor = { none: [], netherite: "minecraft:netherite_", alloyed: "quality_of_life:fireproof_netherite_" };
+    const far = {};
+    for (const [name, type] of Object.entries(armor)) {
+        const player = t.player(0, 0, -7);
+        if (type.length) for (const [slot, piece] of [["Head", "helmet"], ["Chest", "chestplate"], ["Legs", "leggings"], ["Feet", "boots"]]) t.wear(player, slot, type + piece);
+        await t.wait(25);
+        keepAlive(t, player);
+        const lord = await grown(t, 0, 0);
+        await t.wait(6);
+        const from = player.location, hurt = watchHurt(t, player);
+        tell(lord, "spores", 2);
+        let fast = 0, high = 0;
+        for (let i = 0; i < 70; i++) {
+            await t.wait(1);
+            const { x, z } = player.getVelocity();
+            fast = Math.max(fast, Math.hypot(x, z));
+            high = Math.max(high, player.location.y - from.y);
+        }
+        far[name] = from.z - player.location.z;
+        t.log(name, "flew", r(far[name]), "blocks far and", r(high), "high, at most", r(fast), "blocks a tick, hurt", hurt.length);
+        t.ok(fast < 1.5, `too fast: ${r(fast)}`);
+        t.ok(high > 0.4 && high < 1.6, `too high: ${r(high)}`);
+        lord.remove();
+        player.teleport(t.at(14, 0, 14));
+        player.disconnect?.();
+        await t.wait(5);
+    }
+    t.ok(far.none > 5 && far.none < 9, `without armor ${r(far.none)}`);
+    t.ok(far.netherite < 0.8 * far.none && far.netherite > 1.5, `netherite armor ${r(far.netherite)}`);
+    t.near(far.alloyed, far.netherite, 0.7, "alloyed netherite armor");
+}, { ticks: 900 });
 
 test("spores fly past other monsters", async (t) => {
     const player = t.player(0, 0, -12);

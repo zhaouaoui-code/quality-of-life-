@@ -51,6 +51,9 @@ export function protectionOf(types) {
     return sum;
 }
 
+/** What the alloyed netherite that somebody wears takes from a push. The game does this by itself for its own. @param {import("@minecraft/server").Entity} entity */
+export const steadinessOf = (entity) => protectionOf(SLOTS.map((slot) => worn(entity, slot)?.typeId)).steadiness;
+
 /** What is left of damage behind armor, the formula of the game. @param {number} damage @param {number} points @param {number} toughness */
 const behind = (damage, points, toughness) => damage * (1 - Math.min(20, Math.max(points / 5, points - damage / (2 + toughness / 4))) / 25);
 
