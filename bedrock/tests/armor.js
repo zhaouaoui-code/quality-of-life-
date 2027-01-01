@@ -121,6 +121,34 @@ test("alloys protect like the armor of the game", async (t) => {
     t.equal(JSON.stringify(wrong), "[]", "different from the armor of the game");
 }, { ticks: 600 });
 
+test("a stronger hit right after a weaker one", async (t) => {
+    let x = -36;
+    /** What somebody loses who is hit twice, the second time while they are still red. */
+    const twice = async (names, first, second, pause) => {
+        const player = t.player(x, 0, x % 8 ? 4 : -4), lost = [], told = [];
+        x += 2;
+        const hook = world.afterEvents.entityHurt.subscribe(({ hurtEntity, damage }) => void (hurtEntity.id === player.id && told.push(+damage.toFixed(2))));
+        t.cleanup.push(() => world.afterEvents.entityHurt.unsubscribe(hook));
+        await t.wait(4);
+        dress(t, player, ...names);
+        await t.wait(6);
+        for (const amount of [first, second]) {
+            const before = t.health(player);
+            player.applyDamage(amount, { cause: EntityDamageCause.entityAttack });
+            lost.push(+(before - t.health(player)).toFixed(2));
+            await t.wait(pause);
+        }
+        return { lost, told };
+    };
+    const all = (material) => PIECES.map((piece) => `${material}_${piece}`), wrong = [];
+    await Promise.all([["diamond", 6, 7, 2], ["diamond", 6, 14, 4], ["netherite", 6, 7, 2], ["netherite", 10, 11, 5], ["netherite", 10, 19, 2], ["netherite", 10, 8, 2], ["diamond", 10, 10, 2], ["iron", 6, 9, 2]].map(async ([material, first, second, pause]) => {
+        const game = await twice(all(`minecraft:${material}`), first, second, pause), ours = await twice(all(`fireproof_${material}`), first, second, pause), heavenly = await twice(all(`aether_${material}`), first, second, pause);
+        t.log(material, first, "then", second, "after", pause, "game", game, "fireproof", ours, "aether", heavenly);
+        game.lost.forEach((lost, i) => { if (Math.abs(lost - ours.lost[i]) > 0.05 || Math.abs(lost * 0.96 - heavenly.lost[i]) > 0.05) wrong.push(`${material} ${first} ${second}: ${lost}, ${ours.lost[i]} and ${heavenly.lost[i]}`); });
+    }));
+    t.equal(wrong.join("; "), "", "different from the armor of the game");
+}, { ticks: 600 });
+
 test("the Spore Chestplate together with alloys", async (t) => {
     const wrong = [];
     for (const [i, [material, points, toughness]] of [["diamond", 19, 7], ["netherite", 19, 10], ["iron", 16, 1]].entries()) {

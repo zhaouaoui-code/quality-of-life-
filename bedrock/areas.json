@@ -47,6 +47,8 @@
   "colorywild": ["colory", "gremlins", "ferrite", "katana", "coffee", "dynamite"],
   "colorywildb": ["colory", "gremlins", "ferrite", "katana", "coffee", "dynamite"],
   "colorywildc": ["colory", "gremlins", "ferrite", "katana", "coffee", "dynamite"],
+  "blocks": [],
+  "blockswild": ["blocks"],
   "restart": [],
   "play": []
 }

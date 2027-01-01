@@ -300,6 +300,26 @@ test("where the sun reaches a pan", async (t) => {
     }
 }, { alone: true, ticks: 900 });
 
+test("how light the sky is in each weather", async (t) => {
+    const overworld = world.getDimension("overworld"), top = () => overworld.getSkyLightLevel({ ...t.at(0, 0, 0), y: overworld.heightRange.max - 1 });
+    t.cleanup.push(() => { overworld.runCommand("weather clear"); world.setTimeOfDay(6000); });
+    for (const weather of ["clear", "rain", "thunder"]) {
+        overworld.runCommand(`weather ${weather}`);
+        world.setTimeOfDay(6000);
+        const first = [];
+        for (let i = 0; i < 130; i += 10) { first.push(top()); await t.wait(10); }
+        const levels = {};
+        for (let time = 0; time < 24000; time += 250) {
+            world.setTimeOfDay(time);
+            await t.wait(1);
+            (levels[top()] ??= []).push(time);
+        }
+        let said = "";
+        try { said = JSON.stringify(overworld.runCommand("weather query")); } catch (error) { said = String(error); }
+        t.log(weather, "at first", first, "then", Object.fromEntries(Object.entries(levels).map(([level, times]) => [level, `${times[0]}-${times[times.length - 1]} (${times.length})`])), said, overworld.getWeather?.());
+    }
+}, { alone: true, ticks: 1500 });
+
 test("rain", async (t) => {
     const overworld = world.getDimension("overworld");
     t.set(0, 0, 0, PAN, filled(0, 0, 0, 1));

@@ -348,6 +348,75 @@ test("what lights TNT", async (t) => {
     await expectLit("mining_tnt", "a burning arrow");
 }, { ticks: 1500 });
 
+test("TNT hears redstone while land with redstone on it is unloaded", async (t) => {
+    // If that happens just when a block is placed, the game never tells this block about redstone again. TNT has to look for itself
+    const all = [], ways = ["a block", "a lever behind a stone", "dust", "a short signal"];
+    for (let x = -30; x <= 30; x += 5) for (let z = -32; z <= 30; z += 5) all.push([x, z]);
+    const kindOf = (i) => (i % 5 === 4 ? "minecraft:tnt" : Q + BLOCKS[i % 5]), way = (i) => ways[Math.floor(i / 5) % 4];
+    all.forEach(([x, z], i) => {
+        if (way(i) === ways[1]) t.set(x, 0, z + 1, "minecraft:stone");
+        if (way(i) === ways[2]) t.set(x, 0, z + 1, "minecraft:redstone_wire");
+    });
+    let over = false, unloaded = 0;
+    const unload = async (lane) => {
+        for (let n = 0; !over; n++) {
+            const x = 60000 + lane * 20000 + n * 200, at = (dx, dz) => ({ x: x + dx, y: -60, z: dz });
+            t.dimension.runCommand(`tickingarea add circle ${x} -60 0 2 tnt${lane}_${n} true`);
+            for (let i = 0; i < 60 && !t.dimension.isChunkLoaded(at(20, 20)); i++) await t.wait(1);
+            await t.wait(3);
+            for (let dx = -16; dx <= 16; dx += 4) {
+                for (let dz = -16; dz <= 16 && t.dimension.isChunkLoaded(at(dx, dz)); dz += 4) {
+                    t.dimension.setBlockType(at(dx, dz), "minecraft:redstone_lamp");
+                    t.dimension.setBlockType(at(dx, dz + 1), "minecraft:redstone_block");
+                }
+            }
+            await t.wait(5 + n % 5);
+            t.dimension.runCommand(`tickingarea remove tnt${lane}_${n}`);
+            unloaded++;
+            await t.wait(5 + n % 9);
+        }
+    };
+    const lanes = [unload(0), unload(1)], missed = {}, late = {};
+    let early = 0, longest = 0;
+    const clear = () => { for (const entity of t.dimension.getEntities({ location: t.at(0, 0, 0), maxDistance: 60, excludeTypes: ["minecraft:player"] })) entity.remove(); };
+    try {
+        for (let round = 0; round < 40; round++) {
+            all.forEach(([x, z], i) => t.set(x, 0, z, kindOf(i)));
+            await t.wait(3 + round % 9);
+            early += all.filter(([x, z], i) => t.block(x, 0, z).typeId !== kindOf(i)).length;
+            const signal = (on) => all.forEach(([x, z], i) => {
+                if (way(i) === ways[1]) t.set(x, 0, z + 2, "minecraft:lever", { lever_direction: "south", open_bit: on });
+                else t.set(x, 0, z + (way(i) === ways[2] ? 2 : 1), on ? "minecraft:redstone_block" : "minecraft:air");
+            });
+            signal(true);
+            const left = () => all.filter(([x, z], i) => t.block(x, 0, z).typeId === kindOf(i)), start = system.currentTick;
+            await t.wait(2 + round % 3);
+            all.forEach(([x, z], i) => { if (way(i) === ways[3]) t.set(x, 0, z + 1, "minecraft:air"); });
+            await t.wait(6);
+            for (const at of left()) {
+                const name = `${kindOf(all.indexOf(at)) === "minecraft:tnt" ? "that of the game" : "ours"} beside ${way(all.indexOf(at))}`;
+                late[name] = (late[name] ?? 0) + 1;
+            }
+            while (left().length && system.currentTick - start < 60) await t.wait(1);
+            longest = Math.max(longest, system.currentTick - start);
+            for (const at of left()) {
+                const name = `${kindOf(all.indexOf(at)) === "minecraft:tnt" ? "that of the game" : "ours"} beside ${way(all.indexOf(at))}`;
+                missed[name] = (missed[name] ?? 0) + 1;
+            }
+            signal(false);
+            all.forEach(([x, z]) => t.set(x, 0, z, "minecraft:air"));
+            clear();
+            await t.wait(2);
+        }
+    } finally {
+        over = true;
+        await Promise.all(lanes);
+    }
+    t.log("of", all.length * 40, "signals, while land was unloaded", unloaded, "times, late:", late, "never:", missed, "lit without one:", early, "the longest took", longest);
+    t.equal(early, 0, "lit without a signal");
+    t.equal(Object.keys(missed).filter((name) => name.startsWith("ours")).join(), "", "what never heard its signal");
+}, { ticks: 5000, alone: true });
+
 test("fire next to TNT", async (t) => {
     t.fill(-3, -1, -3, 3, -1, 3, "minecraft:netherrack");
     // Soul fire does not spread
