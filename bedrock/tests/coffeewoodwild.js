@@ -56,7 +56,8 @@ function judge(overworld, { x, y, z }) {
     if (high !== 2 && high !== 3) wrong.push(`${high} logs`);
     if (!has(0, high, 0)) wrong.push(`${type(0, high, 0)} on top`);
     for (let dy = 1; dy < high; dy++) for (const [dx, dz] of SIDES) if (!has(dx, dy, dz)) wrong.push(`${type(dx, dy, dz)} instead of leaves`);
-    if (leaves.length < 6 || leaves.length > 14) wrong.push(`${leaves.length} leaves`);
+    // Another tree close by can have some of them
+    if (leaves.length < 6 || leaves.length > 18) wrong.push(`${leaves.length} leaves`);
     if (SIDES.every(([dx, dz]) => !/air|grass|fern|vine|flower|leaf_litter|melon|cocoa|bush|snow/.test(type(dx, 0, dz)))) wrong.push(`hidden between ${SIDES.map(([dx, dz]) => type(dx, 0, dz))}`);
     if (SIDES.some(([dx, dz]) => /water|lava/.test(type(dx, 0, dz)))) wrong.push("in water");
     const states = overworld.getBlock({ x, y: y + high, z }).permutation.getState(`${Q}natural`);

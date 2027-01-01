@@ -853,6 +853,55 @@ test("no quick signal is missed", async (t) => {
     t.equal(wrong.length, 0, "signals missed");
 }, { ticks: 3600 });
 
+test("doors, trapdoors and gates hear redstone while land with redstone on it is unloaded", async (t) => {
+    // If that happens just when a block changes, the game never tells this block about redstone again
+    const all = [], kinds = ["trapdoor", "fence_gate", "door"], isOpen = (x, z) => state(t.block(x, 0, z), "open") === true;
+    for (let x = -30; x <= 30; x += 4) for (let z = -30; z <= 30; z += 5) all.push([x, z]);
+    all.forEach(([x, z], i) => {
+        setTwin(t, x, 0, z, kinds[i % 3] === "trapdoor" ? "bottom trapdoor" : `closed ${kinds[i % 3]}`, true);
+        // For every second one the signal comes through a block
+        if (i % 2) t.set(x, 0, z + 1, "minecraft:stone");
+    });
+    await t.wait(5);
+    let over = false, unloaded = 0;
+    const unload = async (lane) => {
+        for (let n = 0; !over; n++) {
+            const x = 60000 + lane * 20000 + n * 200, at = (dx, dz) => ({ x: x + dx, y: -60, z: dz });
+            t.dimension.runCommand(`tickingarea add circle ${x} -60 0 2 wood${lane}_${n} true`);
+            for (let i = 0; i < 60 && !t.dimension.isChunkLoaded(at(20, 20)); i++) await t.wait(1);
+            await t.wait(3);
+            for (let dx = -16; dx <= 16; dx += 4) {
+                for (let dz = -16; dz <= 16 && t.dimension.isChunkLoaded(at(dx, dz)); dz += 4) {
+                    t.dimension.setBlockType(at(dx, dz), "minecraft:redstone_lamp");
+                    t.dimension.setBlockType(at(dx, dz + 1), "minecraft:redstone_block");
+                }
+            }
+            await t.wait(5 + n % 5);
+            t.dimension.runCommand(`tickingarea remove wood${lane}_${n}`);
+            unloaded++;
+            await t.wait(1 + n % 7);
+        }
+    };
+    const lanes = [unload(0), unload(1), unload(2)], wrong = {};
+    try {
+        for (let round = 0; round < 30; round++) {
+            for (const on of [true, false]) {
+                all.forEach(([x, z], i) => {
+                    if (i % 2) t.set(x, 0, z + 2, "minecraft:lever", { lever_direction: "south", open_bit: on });
+                    else t.set(x, 0, z + 1, on ? "minecraft:redstone_block" : "minecraft:air");
+                });
+                await t.wait(18 + round % 3);
+                all.forEach(([x, z], i) => { if (isOpen(x, z) !== on) wrong[`${kinds[i % 3]}${i % 2 ? " behind a stone" : ""}`] = (wrong[`${kinds[i % 3]}${i % 2 ? " behind a stone" : ""}`] ?? 0) + 1; });
+            }
+        }
+    } finally {
+        over = true;
+        await Promise.all(lanes);
+    }
+    t.log("of", all.length * 60, "signals, while land was unloaded", unloaded, "times, these were missed:", wrong);
+    t.equal(JSON.stringify(wrong), "{}", "signals missed");
+}, { ticks: 2400 });
+
 test("monsters find their way over and through coffee wood", async (t) => {
     /** What is in the way, and whether somebody gets past it. @type {Record<string, [boolean, (wood: string, x: number) => void]>} */
     const ways = {
