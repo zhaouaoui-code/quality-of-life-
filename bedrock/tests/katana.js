@@ -1667,7 +1667,7 @@ test("who clicks on a friend by mistake hits them once", async (t) => {
         ["an angry iron golem", `${M}iron_golem`, hurt, false], ["an angry wolf of somebody else", `${M}wolf`, async (mob) => { tame(friend)(mob); await hurt(mob); }, false],
         // Whoever fights with the player does that on a lead as well
         ["an angry iron golem on a lead", `${M}iron_golem`, async (mob) => { await hurt(mob); lead(mob); }, false],
-        ["an angry wolf on a lead", `${M}wolf`, async (mob) => { await hurt(mob); lead(mob); }, false],
+        ["an angry polar bear on a lead", `${M}polar_bear`, async (mob) => { await hurt(mob); lead(mob); }, false],
         ["a cow", COW, undefined, false], ["a wild wolf", `${M}wolf`, undefined, false], ["a husk", `${M}husk`, undefined, false],
     ]) {
         cow.teleport(t.at(12, 0, 12));

@@ -22,7 +22,11 @@ test("real players click", async (t) => {
         player.getComponent("minecraft:inventory").container.setItem(0, new ItemStack(main));
         player.getComponent("minecraft:equippable").setEquipment(EquipmentSlot.Offhand, off && new ItemStack(off));
     };
-    const wear = () => [EquipmentSlot.Mainhand, EquipmentSlot.Offhand].map((slot) => handOf(real, slot)?.getComponent("minecraft:durability")?.damage);
+    const wear = () => [EquipmentSlot.Mainhand, EquipmentSlot.Offhand].map((slot) => {
+        // The item has to stay there as long as one reads it
+        const katana = handOf(real, slot);
+        return katana?.getComponent("minecraft:durability")?.damage;
+    });
     for (const [player, z] of [[real, 0.5], [target, 20.5]]) {
         player.selectedSlotIndex = 0;
         player.teleport(t.at(0.5, 0, z), { rotation: { x: 10, y: 0 } });

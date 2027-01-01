@@ -1,17 +1,17 @@
 // What the clicks of somebody with a katana in each hand do besides the hit that the game does: the small sweep of a swing, and the second and the third cut.
 import { EntityDamageCause, EquipmentSlot, system, world } from "@minecraft/server";
 import { distanceToBox, isVictim } from "../elementals/foes.js";
-import { isHarming } from "../lib/harm.js";
+import { attacks } from "../hammer/targets.js";
+import { byHand, isHarming } from "../lib/harm.js";
 import { wearOut, worn } from "../lib/items.js";
 import { TESTING } from "../lib/testing.js";
 import { every } from "../lib/ticks.js";
-import { isAlive, isBoss, isPlayer, isThing } from "../lib/who.js";
+import { isAlive, isBoss, isFriend, isPlayer, isThing } from "../lib/who.js";
 import { isStunned } from "../lightning/stun.js";
 import { follow, play } from "./moves.js";
 import { APART, LOST, count, holdsTwo, isUnbroken, stepAt } from "./pattern.js";
 import { pushSoftly } from "./push.js";
 import { REACH, beside, canBeHurt, isSpared, nearestInReach } from "./reach.js";
-import { isMeant } from "./shove.js";
 import { showCut, showSwing } from "./slash.js";
 import { enchant, levelOf, protectionOf, strengthOf, strike, unheardOf } from "./strike.js";
 
@@ -48,6 +48,8 @@ const isCritical = (player) => player.isFalling && !player.isOnGround && !player
 const strengthNow = (player, target) => strengthOf(player, worn(player), target) * (isCritical(player) ? CRITICAL : 1);
 /** No boat and no armor stand. Somebody who dies from the hit counts too. @param {Entity} target */
 const isSomebody = (target) => !isThing(target) && target.hasComponent("minecraft:health");
+/** Whether a player can't have meant somebody who was clicked on. Whoever fights with the player was meant, also on a lead. But no pet goes for its owner, and no tame goat for any player. @param {Player} player @param {Entity} target */
+const isMistake = (player, target) => isSpared(player, target) && (!attacks(player, target) || isFriend(player, target) || target.typeId === "minecraft:goat");
 /** Whether somebody has hit somebody by hand, and no script did. @param {import("@minecraft/server").EntityDamageSource} source */
 const isClick = ({ cause, damagingEntity, damagingProjectile }) => cause === EntityDamageCause.entityAttack && !damagingProjectile && damagingEntity !== undefined && damagingEntity.isValid && isPlayer(damagingEntity);
 
@@ -62,8 +64,8 @@ world.beforeEvents.entityHurt.subscribe(({ damageSource, hurtEntity }) => {
         far: distanceToBox(hurtEntity, player.getHeadLocation()), box: hurtEntity.getAABB(),
         // The game pushes nobody who was hurt a moment ago
         isPushed: !protectionOf(hurtEntity), runs: player.isSprinting, from: hurtEntity.location,
-        // From now on a golem is angry, and the next click is meant. But a tame goat never goes for a player
-        isFriend: isSpared(player, hurtEntity) && (!isMeant(player, hurtEntity) || hurtEntity.typeId === "minecraft:goat"),
+        // From now on a golem is angry, and the next click is meant
+        isFriend: isMistake(player, hurtEntity),
     });
 });
 every(200, () => {
@@ -78,10 +80,8 @@ world.afterEvents.entityHurt.subscribe(({ damage, damageSource, hurtEntity }) =>
     // The hit itself can be a tick ago
     if (!hit || hit.tick < system.currentTick - 1 || damage <= 0) return;
     landed.set(player.id, { id: hurtEntity.id, tick: hit.tick });
-    if (hit.isLate) {
-        if (hurtEntity.isValid) enchant(worn(player), hurtEntity);
-        wearOut(player, 1);
-    }
+    // Of a click that has to wait the game only wears the katana
+    if (hit.isLate && hurtEntity.isValid) enchant(worn(player), hurtEntity);
     if (hit.isPushed) pushSoftly(player, hurtEntity, { runs: hit.runs, from: hit.from, level: levelOf(worn(player), "knockback") });
     const step = count(player, hit.tick);
     if (step === undefined) return;
@@ -133,7 +133,7 @@ const isNear = (player, target, reach) => canBeHurt(target) && player.dimension.
 /** @param {Player} player @param {Hit} hit what the click did */
 function swing(player, { target, box }) {
     // Thorns can hurt the player in between
-    for (const other of beside(player, target, box)) if (!protectionOf(other) && !unheardOf(other) && isAlive(player) && strike(player, other, SWEEP)) pushSoftly(player, other);
+    for (const other of beside(player, target, box)) if (!protectionOf(other) && !unheardOf(other) && isAlive(player) && byHand(() => strike(player, other, SWEEP))) pushSoftly(player, other);
     showSwing(player);
 }
 
@@ -164,7 +164,7 @@ function cut(all, number) {
     const slot = number === 1 ? EquipmentSlot.Offhand : EquipmentSlot.Mainhand, katana = worn(player, slot), before = struck.get(target.id)?.blow;
     // Nobody is pushed again who still flies from another hit
     const isPushed = !before && !protectionOf(target);
-    const blow = strike(player, target, strengthOf(player, katana, target), before);
+    const blow = byHand(() => strike(player, target, strengthOf(player, katana, target), before));
     struck.set(target.id, { target, blow: blow ?? before });
     if (!blow) return;
     if (target.isValid) enchant(katana, target);

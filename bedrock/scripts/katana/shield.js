@@ -1,7 +1,7 @@
 // What a shield stops, and where it comes from. The game only tells who did it.
 import { EntityDamageCause as Cause, system, world } from "@minecraft/server";
 import { placeOfBlast } from "../lib/blasts.js";
-import { isHarming } from "../lib/harm.js";
+import { isByHand } from "../lib/harm.js";
 import { worn } from "../lib/items.js";
 import { minus, times } from "../lib/vectors.js";
 import { isGuarding } from "./guarding.js";
@@ -76,7 +76,7 @@ export function meetsShield(player, source) {
 export const attackerOf = (source) => isBlast(source) ? `blast ${blast.number}` : (source.damagingProjectile ?? source.damagingEntity)?.id ?? "";
 
 /** Whether somebody hits with what is in their hand, or with their body. What they threw can do the rest far away from them, such as the quake of a graze ball. Only the event before the damage can ask. @param {Source} source */
-export const isBlow = ({ cause, damagingProjectile: shot }) => BLOWS.has(cause) && !shot && !isHarming();
+export const isBlow = ({ cause, damagingProjectile: shot }) => BLOWS.has(cause) && !shot && isByHand();
 
 /** Whether a hit keeps others from using their shield for a while. @param {Source} source */
 export function breaksShields(source) {

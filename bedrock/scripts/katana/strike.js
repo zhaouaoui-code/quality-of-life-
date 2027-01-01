@@ -31,7 +31,7 @@ const began = new Map();
 /** What the last hits of anybody did to somebody, added up as long as they follow each other so closely that only stronger ones count. @type {Map<string, {tick: number, did: number}>} */
 const lately = new Map();
 /** What the game is asked right now: whether a hit may hurt somebody, and how much. If it does less than below, it becomes a scratch, and with 0 nothing happens at all. */
-const NOTHING = { id: "", below: 0, did: /** @type {number | undefined} */ (undefined) };
+const NOTHING = { id: "", below: 0, did: /** @type {number | undefined} */ (undefined), isStopped: false };
 let question = NOTHING;
 
 world.beforeEvents.entityHurt.subscribe(({ damage, hurtEntity: { id } }) => {
@@ -84,17 +84,20 @@ function throughSameArmor(first, left, other) {
     return other * (1 - Math.max(armor / 5, armor - other / 2) / 25);
 }
 
-/** @param {Player} player @param {Entity} target @param {number} strength @param {number} [below] @returns {{isStopped: boolean, did: number | undefined}} isStopped: by a shield. If a hit is too weak, the game doesn't tell. did: nothing if it may not hurt them, or not with this strength. */
+/** @param {Player} player @param {Entity} target @param {number} strength @param {number} [below] @returns {{isStopped: boolean, did: number | undefined}} isStopped: by a shield, by crossed katanas or by anything else that says no. If a hit is too weak, the game doesn't tell. did: nothing if it may not hurt them, or not with this strength. */
 function ask(player, target, strength, below = 0) {
-    const asked = question = { id: target.id, below, did: undefined };
-    const isStopped = !harm(target, strength, { cause: EntityDamageCause.entityAttack, damagingEntity: player });
+    const asked = question = { id: target.id, below, did: undefined, isStopped: false };
+    const hasHurt = harm(target, strength, { cause: EntityDamageCause.entityAttack, damagingEntity: player });
     question = NOTHING;
     if (TESTING) system.sendScriptEvent("quality_of_life_test:ask", JSON.stringify({ player: player.name, target: target.id, strength }));
-    return { isStopped, did: asked.did };
+    return { isStopped: !hasHurt || asked.isStopped, did: asked.did };
 }
 // After everybody else who can say no. It is asked all the same then
 system.run(() => world.beforeEvents.entityHurt.subscribe((event) => {
-    if (event.cancel || event.hurtEntity.id !== question.id) return;
+    if (event.hurtEntity.id !== question.id) return;
+    // Being stronger doesn't help against that
+    question.isStopped = event.cancel;
+    if (event.cancel) return;
     question.did = event.damage;
     // The game still remembers who it was, for their anger and for what the player gets if they die later
     if (!question.below) event.cancel = true;
