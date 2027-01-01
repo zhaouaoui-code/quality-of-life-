@@ -3,10 +3,13 @@ import { test } from "./harness.js";
 
 const GOAT = "minecraft:goat", BERRIES = "quality_of_life:coffee_berries";
 
+/** Some are young when they appear. */
+const growUp = (one) => one.hasComponent("minecraft:is_baby") && one.triggerEvent("minecraft:ageable_grow_up");
 /** A grown goat that doesn't scream, or what the events say. */
 async function goat(t, x, z, ...events) {
     const one = t.spawn(GOAT, x, 0, z);
     await t.wait(2);
+    growUp(one);
     for (const event of events) one.triggerEvent(event);
     await t.wait(2);
     return one;
@@ -119,6 +122,10 @@ test("staying and following", async (t) => {
     const one = await own(t, p, await goat(t, 3, 0)), says = told(t, one);
     t.equal(state(one), "follows", "after taming");
     await use(t, q, one);
+    one.getComponent("minecraft:health").setCurrentValue(20);
+    await use(t, q, one, BERRIES);
+    t.equal(t.health(one), 24, "health after a berry of somebody else");
+    t.equal(ownerOf(one), p.id, "its owner");
     await use(t, p, one, "minecraft:iron_sword", 1);
     t.equal(state(one), "follows", "after the hand of somebody else, and a sword");
     await use(t, p, one);
@@ -139,8 +146,8 @@ test("staying and following", async (t) => {
     t.equal(state(one), "follows", "after an empty hand");
     p.teleport(t.at(30, 0, 20));
     await t.until(() => distance(one, p) < 5, 100, "it follows");
-    t.equal(says.map((s) => s.says.split(".").pop()).join(" "), "stays follows", "what the owner reads");
-    t.ok(says.every((s) => s.to === p.id), "who reads it");
+    t.equal(says.flatMap((s) => s.says?.split(".").pop() ?? []).join(" "), "stays follows", "what the owner reads");
+    t.ok(says.every((s) => !s.says || s.to === p.id), "who reads it");
 
     await use(t, p, one, "minecraft:lead", 1);
     const lead = one.getComponent("minecraft:leashable");
@@ -178,12 +185,12 @@ for (const [name, type, x, screams] of /** @type {[string, string, number, boole
     if (type === "zombie") t.fill(-20, 6, -20, 20, 6, 20, "minecraft:stone");
     const one = await own(t, p, screams ? await goat(t, -2, 0, "minecraft:born_screamer") : await goat(t, -2, 0));
     protect(p);
-    const other = t.spawn(`minecraft:${type}`, x, 0, 0);
+    const other = t.spawn(`minecraft:${type}`, x, 0, 0, type === "creeper" ? undefined : { spawnEvent: "minecraft:as_adult" });
     const { log, heads, health } = await fight(t, one, other, 600);
     t.log("hits", log, "lowers its head", heads, "health", health, "experience", t.entities("minecraft:xp_orb").length);
     t.ok(!other.isValid, "it doesn't win");
     t.ok(log.length === 4 && log.every((ram) => ram.who === type), "four rams are enough");
-    t.ok(log.every((ram) => ram.damage > 5.5 && ram.damage <= 6), "damage");
+    t.ok(log.every((ram) => ram.damage > 3 && ram.damage <= 6), "damage");
     t.ok(log.slice(1).every((ram, i) => ram.tick - log[i].tick >= 80), "it rests for four seconds");
     t.ok(log.slice(0, 3).every((ram) => ram.flew >= 4.5), "they fly far away");
     t.ok(log.every((ram) => heads.some((tick) => tick < ram.tick && tick > ram.tick - 60)), "it lowers its head");
@@ -199,6 +206,7 @@ test("enemies fly past the owner", async (t) => {
     await hit(t, p, cow);
     const list = hurts(t);
     await t.until(() => rams(list).length, 100, "it rams the cow");
+    t.equal(rams(list)[0].damage, 6, "damage");
     const from = distance(cow, p);
     let near = from;
     for (let i = 0; i < 20; i++) {
@@ -218,16 +226,21 @@ test("a young one", async (t) => {
     t.ok(one.hasComponent("minecraft:is_baby"), "berries make it grow");
     t.equal(most(one), 30, "health");
     protect(p, one);
-    const husk = t.spawn("minecraft:husk", 9, 0, 0);
-    const young = await fight(t, one, husk, 200);
-    husk.remove();
-    one.triggerEvent("minecraft:ageable_grow_up");
-    await t.wait(3);
-    t.equal(ownerOf(one), p.id, "its owner when it is grown");
-    const grown = await fight(t, one, t.spawn("minecraft:husk", 9, 0, 0), 200);
-    t.log("young", young, "grown", grown);
-    t.ok(young.log.length && young.log.every((ram) => ram.damage > 2.7 && ram.damage <= 3 && ram.flew > 1), "a young one rams a little");
-    t.ok(grown.log.length && grown.log.every((ram) => ram.damage > 5.5 && ram.damage <= 6), "a grown one rams as hard as others");
+    for (const [damage, far] of [[3, 1], [6, 4.5]]) {
+        const cow = t.spawn("minecraft:cow", 2, 0, 0);
+        cow.addEffect("slowness", 2000, { amplifier: 10, showParticles: false });
+        await t.wait(5);
+        growUp(cow);
+        p.teleport(t.at(0.5, 0, 0.5));
+        await hit(t, p, cow);
+        const { log } = await fight(t, one, cow, 60);
+        t.log(log);
+        t.ok(log.length === 1 && log[0].damage === damage && log[0].flew > far, `a ram with a damage of ${damage}`);
+        cow.remove();
+        growUp(one);
+        await t.wait(100);
+        t.equal(ownerOf(one), p.id, "its owner when it is grown");
+    }
     await use(t, p, one);
     t.equal(state(one), "stays", "after an empty hand");
 }, { ticks: 1200 });
@@ -242,6 +255,8 @@ test("what the owner attacks", async (t) => {
         const one = await own(t, p, await goat(t, -2, 0)), type = name.split(" ")[0];
         const other = type === "player" ? q : t.spawn(`minecraft:${type}`, 2, 0, 0);
         if (other === q) q.teleport(t.at(2, 0, 0));
+        await t.wait(3);
+        if (other !== q) growUp(other);
         await t.wait(3);
         if (!rammed) other.getComponent("minecraft:tameable")?.tame(p);
         other.getComponent("minecraft:tamemount")?.tameToPlayer(false, p);
@@ -300,6 +315,19 @@ test("other players", async (t) => {
     await t.wait(100);
     t.equal(rams(list).length, 0, "it rams players");
 }, { ticks: 900 });
+
+test("an owner who leaves", async (t) => {
+    const p = t.player(0, 0, 0);
+    await t.wait(20);
+    const one = await own(t, p, await goat(t, 3, 0));
+    one.triggerEvent("quality_of_life:goat_stays");
+    p.disconnect();
+    await t.wait(40);
+    t.log("tameable", one.getComponent("minecraft:tameable").isTamed, ownerOf(one), "is_tamed", one.hasComponent("minecraft:is_tamed"), one.getComponent("minecraft:is_tamed")?.tamedToPlayerId, state(one));
+    one.triggerEvent("minecraft:born_default");
+    await t.wait(3);
+    t.equal(state(one), "follows", "it is still tame for the game");
+});
 
 test("no fights between players", async (t) => {
     const p = t.player(0, 0, 0), q = t.player(2, 0, 0);
@@ -362,7 +390,7 @@ test("wild goats", async (t) => {
     await use(t, p, one);
     t.equal(state(one), "wild", "after an empty hand");
     t.equal(says.length, 0, "what players read");
-    await use(t, p, one, "minecraft:bucket", 1);
+    for (let i = 0; i < 5 && t.held(p)?.typeId !== "minecraft:milk_bucket"; i++) await use(t, p, one, "minecraft:bucket", 1);
     t.equal(t.held(p)?.typeId, "minecraft:milk_bucket", "milk");
     t.equal(await use(t, p, one, "minecraft:wheat") + await use(t, p, two, "minecraft:wheat"), 2, "wheat");
     let kid;

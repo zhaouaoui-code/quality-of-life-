@@ -38,6 +38,7 @@ Mushroom huts and coffee bushes only appear on land that nobody has explored yet
 - [Lightning](docs/lightning.md)
 - [Thor's Hammer](docs/hammer.md)
 - [Coffee and panning for gold](docs/coffee.md)
+- [Tame goats](docs/goats.md)
 - [The French press](docs/coffeepress.md)
 
 Each page ends with a list of what is different from Java.
