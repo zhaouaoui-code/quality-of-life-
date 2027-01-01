@@ -209,6 +209,133 @@ test("in the water", async (t) => {
     for (const name of ["under water", "standing in shallow water"]) t.ok(results[name].up < 0.1, `${name}: ${JSON.stringify(results[name])}`);
 }, { ticks: 600 });
 
+test("floating where one could stand", async (t) => {
+    // Two blocks deep, and somebody is 1.8 tall. So the feet are close to the ground as soon as the head is out of the water.
+    lake(t, -6, -6, 6, 6);
+    t.fill(-6, -3, -6, 2, -3, 6, "minecraft:stone");
+    const player = await wearer(t, 0, 0, -9), results = {};
+    for (const [name, x, high] of [["0.2 above the ground", 0.5, 0.2], ["0.3 above it", 0.5, 0.3], ["0.4 above it", 0.5, 0.4], ["0.7 above it", 0.5, 0.7], ["with one foot above a step", 3.2, 0.3]]) {
+        await land(t, player, 0.5, -9.5);
+        await hang(t, player, x, -2 + high, 0.5, 2);
+        await put(t, player, x, -2 + high, 0.5);
+        const from = high(t, player), { isOnGround } = player;
+        press(player, NOWHERE);
+        results[name] = { from: round(from), over: round(from + await rise(t, player, 14) - SURFACE), isOnGround };
+    }
+    t.log(results);
+    for (const [name, { over }] of Object.entries(results)) t.near(over, 1.25, 0.1, `${name}, above the water`);
+}, { ticks: 600 });
+
+test("a press close to the ground gives nothing back", async (t) => {
+    lake(t, -6, -6, 6, 6);
+    t.fill(-6, -3, -6, 6, -3, 6, "minecraft:stone");
+    t.set(1, 0, 0, "minecraft:waterlily");
+    const player = await wearer(t, 0, 0, -9), results = {};
+    const both = async () => {
+        await land(t, player, 0.5, -9.5);
+        return [await jumpFrom(t, player, -3.5, 1.5, 0.5) > 1, await jumpFrom(t, player, -3.5, 1.5, 0.5) > 1].join();
+    };
+    // Two places that they only come close to, without standing on anything
+    for (const [name, x, y] of [["a lily pad below one foot", 0.8, 0.4], ["a lily pad far below one foot", 0.8, 1.2], ["in the water", -3.5, -1.7]]) {
+        t.equal(await both(), "true,true", "two jumps");
+        await put(t, player, x, y, 0.5);
+        press(player, NOWHERE);
+        await t.wait(1);
+        results[name] = [round(high(t, player)), player.isOnGround, await jumpFrom(t, player, -3.5, 1.5, 0.5) > 1];
+    }
+    t.log(results);
+    for (const [name, [, , third]] of Object.entries(results)) t.ok(!third, `a third jump after a press: ${name}`);
+    // But somebody can land and jump off again before anybody has looked
+    t.equal(await both(), "true,true", "two jumps");
+    await put(t, player, 0.5, 0.3, -8.5);
+    press(player, NOWHERE);
+    player.applyKnockback({ x: 0, z: 0 }, 0.42);
+    await t.wait(4);
+    t.log("jumped off", round(high(t, player)), player.isOnGround);
+    t.ok(await jumpFrom(t, player, -3.5, 1.5, 0.5) > 1, "back after a jump off the ground");
+}, { ticks: 800 });
+
+test("above water with something beside it", async (t) => {
+    lake(t, -6, -6, 6, 6);
+    const player = await wearer(t, 0, 0, -9), results = {};
+    const below = { "a lily pad": [0.094, () => t.set(1, 0, 0, "minecraft:waterlily")], "a slab in the water": [-0.5, () => { t.set(1, -1, 0, "minecraft:oak_slab"); t.block(1, -1, 0).setWaterlogged(true); }], "a slab": [0.5, () => t.set(1, 0, 0, "minecraft:oak_slab")] };
+    for (const [name, [top, place]] of Object.entries(below)) {
+        t.fill(1, -1, 0, 1, -1, 0, "minecraft:water");
+        t.set(1, 0, 0, "minecraft:air");
+        place();
+        await t.wait(2);
+        for (const far of [0.3, 0.45, 0.6, 0.8, 0.95, 1.1, 1.2, 1.4]) {
+            await land(t, player, 0.5, -9.5);
+            // The middle of them is above the water
+            await hang(t, player, 0.8, top + far + 0.5, 0.5, 1);
+            await put(t, player, 0.8, top + far, 0.5);
+            const from = high(t, player) - top;
+            press(player, NOWHERE);
+            results[`${far} above ${name}`] = [round(from), await rise(t, player)];
+        }
+    }
+    t.log(results);
+    for (const [name, [from, up]] of Object.entries(results)) t.ok(from > 0.5 ? up > 1 : up < 0.1, `${name}: ${up}`);
+}, { ticks: 1200 });
+
+test("jumping off the ground in shallow water", async (t) => {
+    lake(t, -2, -2, 2, 2);
+    const player = await wearer(t, 0, 0, -9), results = {};
+    for (const [name, y, type] of [["one block deep", -1, "minecraft:stone"], ["on a slab", -0.5, "minecraft:oak_slab"]]) {
+        t.fill(-2, -2, -2, 2, -2, 2, "minecraft:stone");
+        if (type === "minecraft:oak_slab") for (let x = -2; x <= 2; x++) for (let z = -2; z <= 2; z++) { t.set(x, -1, z, type); t.block(x, -1, z).setWaterlogged(true); }
+        // So many ticks after they have left the ground
+        for (const late of [undefined, 0, 1, 2]) {
+            await land(t, player, 0.5, -9.5);
+            player.teleport(t.at(0.5, y, 0.5));
+            await t.wait(5);
+            const way = [[round(high(t, player)), player.isOnGround, player.isInWater].join(" ")];
+            way.push(String(player.jump()));
+            for (let i = 0; i < 12; i++) {
+                if (i === late) press(player, NOWHERE);
+                await t.wait(1);
+                way.push([round(high(t, player)), round(player.getVelocity().y), player.isInWater ? "w" : ""].join(" "));
+            }
+            t.log(name, String(late), way);
+            results[`${name} ${late}`] = round(Math.max(...way.slice(2).map(parseFloat)) - y);
+        }
+    }
+    t.log(results);
+    for (const name of ["one block deep", "on a slab"]) for (const late of [0, 1, 2]) t.near(results[`${name} ${late}`], results[`${name} undefined`], 0.05, `${name}, pressed after ${late} ticks`);
+}, { ticks: 600 });
+
+test("the leap of Thor's Hammer", async (t) => {
+    lake(t, -6, -6, 6, 6);
+    const player = await wearer(t, 0, 0, -9), results = {};
+    const { container } = player.getComponent("minecraft:inventory");
+    for (const [name, hammer, y, mode] of [["the last charge", { charge: 1 }, 2, "Survival"], ["two charges", { charge: 2 }, 2, "Survival"], ["it breaks", { charge: 3, damage: 998 }, 2, "Survival"], ["floating", { charge: 1 }, -1, "Survival"], ["creative mode", { charge: 1 }, 2, "Creative"]]) {
+        player.setGameMode(mode);
+        await land(t, player, 0.5, -9.5);
+        system.sendScriptEvent(`${Q}hammer_give`, JSON.stringify({ player: player.name, slot: 0, charge: 0, damage: 0, ...hammer }));
+        player.selectedSlotIndex = 0;
+        await t.wait(4);
+        await hang(t, player, 0.5, y + 0.3, 0.5, 2);
+        await put(t, player, 0.5, y, 0.5);
+        player.isSneaking = true;
+        // One press of the button, and both of them hear it
+        system.sendScriptEvent(`${Q}hammer_leap`, player.name);
+        press(player, NOWHERE);
+        await t.wait(1);
+        player.isSneaking = false;
+        press(player, NOWHERE);
+        const up = await rise(t, player, 30), left = container.getItem(0)?.typeId;
+        container.clearAll();
+        const jumps = [];
+        for (let i = 0; i < 3; i++) jumps.push(await jumpFrom(t, player, 0.5, 1.5, 0.5) > 1);
+        results[name] = { up, left, jumps: jumps.join() };
+    }
+    t.log(results);
+    for (const [name, { up, jumps }] of Object.entries(results)) {
+        t.ok(up > (name === "floating" ? 6 : 11.5), `${name}: ${up}`);
+        t.equal(jumps, "true,true,false", `${name}, the jumps after it`);
+    }
+}, { ticks: 1200 });
+
 test("what has to be below", async (t) => {
     const player = await wearer(t, 0, 0, -9), results = {};
     // How high the feet are above the water when it is pressed
