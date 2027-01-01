@@ -19,7 +19,7 @@ const ANGRY = 400;
 /** For each player: who fights with them, and when the last blow was. @type {Map<string, Map<string, number>>} */
 const fights = new Map();
 /** @param {Entity} player @param {Entity} other */
-function remember(player, other) {
+export function remember(player, other) {
     const now = system.currentTick, list = fights.get(player.id) ?? new Map();
     for (const [id, time] of list) if (now - time > ANGRY) list.delete(id);
     list.set(other.id, now);
@@ -32,8 +32,8 @@ world.afterEvents.entityHurt.subscribe(({ hurtEntity, damageSource: { damagingEn
 });
 world.afterEvents.playerLeave.subscribe(({ playerId }) => void fights.delete(playerId));
 
-/** @param {Player} player @param {Entity} mob */
-const attacks = (player, mob) => !isCreative(player) && system.currentTick - (fights.get(player.id)?.get(mob.id) ?? -Infinity) <= ANGRY;
+/** Whether a mob fights with a player. @param {Player} player @param {Entity} mob */
+export const attacks = (player, mob) => !isCreative(player) && system.currentTick - (fights.get(player.id)?.get(mob.id) ?? -Infinity) <= ANGRY;
 /** Mobs with a name, on a lead or of a player. @param {Entity} mob */
 const isSomeones = (mob) => mob.nameTag !== "" || mob.getComponent("minecraft:leashable")?.isLeashed === true || mob.hasComponent("minecraft:is_tamed") || ownerOf(mob) !== undefined;
 

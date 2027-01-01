@@ -1,7 +1,7 @@
 // Whoever uses a katana while there is another one in the other hand crosses them to block.
 import { InputMode, system, world } from "@minecraft/server";
 import { TESTING } from "../lib/testing.js";
-import { cross, lookAt, rest, say } from "../katana/guard.js";
+import { cross, forget, lookAt, rest, say } from "../katana/guard.js";
 import { isGuarding } from "../katana/guarding.js";
 import { hasTwo, KATANA } from "../katana/pattern.js";
 
@@ -57,8 +57,8 @@ system.run(() => {
 world.afterEvents.playerInteractWithBlock.subscribe(({ player }) => keepBusy(player));
 world.afterEvents.playerInteractWithEntity.subscribe(({ player }) => keepBusy(player));
 
-// The line below the name that says it, after the one about hitting with two of them
-const LORE = "quality_of_life.katana.lore", GUARD = "quality_of_life.katana.guard";
+// The lines below the name that say it, after the one about hitting with two of them
+const LORE = "quality_of_life.katana.lore", GUARD = "quality_of_life.katana.guard", WAVE = "quality_of_life.katana.wave";
 world.afterEvents.playerInventoryItemChange.subscribe(({ player, slot }) => {
     // They may have left, and it may be somewhere else by now
     const container = player.isValid ? player.getComponent("minecraft:inventory")?.container : undefined;
@@ -66,13 +66,14 @@ world.afterEvents.playerInventoryItemChange.subscribe(({ player, slot }) => {
     /** @param {string} key */
     const find = (key) => lore?.findIndex((line) => JSON.stringify(line).includes(`"${key}"`)) ?? -1;
     if (!katana || !lore || find(GUARD) >= 0) return;
-    katana.setLore(lore.toSpliced(find(LORE) + 1, 0, { translate: GUARD }));
+    katana.setLore(lore.toSpliced(find(LORE) + 1, 0, { translate: GUARD }, { translate: WAVE }));
     container?.setItem(slot, katana);
 }, { includeItems: [KATANA] });
 
-// A test can't see what is above the hotbar, and asks how somebody is. It can also say how long somebody has to rest
+// A test can't see what is above the hotbar, and asks how somebody is. It can also say how long somebody has to rest, or make the add-on forget it as if they had left
 if (TESTING) system.afterEvents.scriptEventReceive.subscribe(({ id, message, sourceEntity }) => {
     const player = /** @type {Player | undefined} */ (sourceEntity);
     if (id === "quality_of_life:guard_look" && player) system.sendScriptEvent("quality_of_life_test:guard", JSON.stringify({ player: player.id, ...lookAt(player) }));
     if (id === "quality_of_life:guard_rest" && player) rest(player, Number(message));
+    if (id === "quality_of_life:guard_forget" && player) forget(player);
 });

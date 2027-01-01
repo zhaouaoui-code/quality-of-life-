@@ -1,6 +1,6 @@
 // What everybody sees and hears of two katanas that are crossed. gen/katanaguard.py makes the movements.
 import { MolangVariableMap } from "@minecraft/server";
-import { playSound } from "../lib/places.js";
+import { playSound, showParticle } from "../lib/places.js";
 import { add, eyes, times } from "../lib/vectors.js";
 
 /** @typedef {import("@minecraft/server").Player} Player */
@@ -17,7 +17,7 @@ const OWN = { ahead: 0.6, up: -0.2 }, OTHERS = { ahead: 0.68, up: -0.33 };
 /** @type {Map<string, Look>} */
 const looks = new Map();
 
-/** One follows the other without a break, because they fit together. @param {Player} player @param {"cross" | "block" | "tremble" | "uncross"} move @param {Player[]} [players] who sees it, or everybody */
+/** One follows the other without a break, because they fit together. @param {Player} player @param {"cross" | "block" | "tremble" | "uncross" | "sweep"} move @param {Player[]} [players] who sees it, or everybody */
 const play = (player, move, players) => player.playAnimation(`animation.quality_of_life.katanas.${move}`, { controller: "quality_of_life.katanas", blendOutTime: 0, players });
 
 /** @param {Player} player */
@@ -29,10 +29,10 @@ export function show(player) {
     looks.set(player.id, { seen: new Set(others(player).map(({ id }) => id)), trembles: TREMBLES, heard: -1 });
 }
 
-/** @param {Player} player */
-export function endShow(player) {
+/** @param {Player} player @param {boolean} sweeps whether the blades go down with a swing, as they do when the time is over */
+export function endShow(player, sweeps) {
     looks.delete(player.id);
-    play(player, "uncross");
+    play(player, sweeps ? "sweep" : "uncross");
 }
 
 /** Called in every tick meanwhile. @param {Player} player @param {number} age */
@@ -72,4 +72,13 @@ function sparks(viewer, head, ahead, place, near) {
     variables.setVector3("variable.ahead", ahead);
     variables.setFloat("variable.near", near);
     viewer.spawnParticle("quality_of_life:katana_sparks", add(head, add(times(ahead, place.ahead), times(up, place.up))), variables);
+}
+
+/** The water that bursts out of the blades when they go down. @param {Player} player */
+export function showWave(player) {
+    const { dimension, location } = player, turn = player.getRotation().y * Math.PI / 180, variables = new MolangVariableMap();
+    variables.setVector3("variable.ahead", { x: -Math.sin(turn), y: 0, z: Math.cos(turn) });
+    for (const kind of ["front", "spray"]) showParticle(dimension, `quality_of_life:katana_wave_${kind}`, location, variables);
+    playSound(dimension, "quality_of_life.katanas.wave", location, { pitch: 0.95 + 0.1 * Math.random() });
+    playSound(dimension, "item.trident.throw", location, { pitch: 0.8, volume: 0.6 });
 }

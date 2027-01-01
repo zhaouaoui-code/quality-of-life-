@@ -26,17 +26,17 @@ const INSIDE = 0.9;
 export const canBeHurt = (other) => isVictim(other) && !(isPlayer(other) && (!pvp() || isOut(/** @type {Player} */ (other))));
 
 /** Pets, mounts, villagers, golems and whoever is on a lead. @param {Player} player @param {Entity} other */
-const isSpared = (player, other) => PEACEFUL.has(other.typeId) || isFriend(player, other)
+export const isSpared = (player, other) => PEACEFUL.has(other.typeId) || isFriend(player, other)
     || other.hasComponent("minecraft:is_tamed") || other.getComponent("minecraft:tameable")?.isTamed === true || other.getComponent("minecraft:leashable")?.isLeashed === true;
 
 /** No more than a quarter turn to either side. Whoever is above or below the player is always there. @param {Player} player @param {Vector3} eyes @param {Entity} other */
-function isAhead(player, eyes, other) {
+export function isAhead(player, eyes, other) {
     const { center, extent } = other.getAABB(), x = center.x - eyes.x, z = center.z - eyes.z, yaw = player.getRotation().y * Math.PI / 180;
     return Math.abs(x) <= extent.x && Math.abs(z) <= extent.z || z * Math.cos(yaw) - x * Math.sin(yaw) >= 0;
 }
 
 /** Whether any place on somebody is near enough and not behind a wall. @param {Vector3} eyes @param {Entity} other @param {number} reach */
-function isOpen(eyes, other, reach) {
+export function isOpen(eyes, other, reach) {
     const { center, extent } = other.getAABB();
     /** @param {number[]} place */
     const on = ([x, y, z]) => ({ x: center.x + x * extent.x * INSIDE, y: center.y + y * extent.y * INSIDE, z: center.z + z * extent.z * INSIDE });

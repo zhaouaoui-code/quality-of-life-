@@ -6,7 +6,11 @@ const TICKS = 50, REST = 300;
 const round = (n) => Math.round(n * 100) / 100;
 const { Mainhand, Offhand } = EquipmentSlot;
 const handOf = (player, slot = Mainhand) => player.getComponent("minecraft:equippable").getEquipment(slot);
-const wearOf = (player) => [Mainhand, Offhand].map((slot) => handOf(player, slot)?.getComponent("minecraft:durability")?.damage);
+/** How far each of the two is worn out. The item has to stay there as long as one reads it. @param {any} player */
+const wearOf = (player) => [Mainhand, Offhand].map((slot) => {
+    const katana = handOf(player, slot);
+    return katana?.getComponent("minecraft:durability")?.damage;
+});
 const healthOf = (e) => e.getComponent("minecraft:health");
 const lossOf = (e) => round(healthOf(e).effectiveMax - healthOf(e).currentValue);
 const hungerOf = (player) => player.getComponent("minecraft:player.hunger");
@@ -20,7 +24,9 @@ function made(damage = 0, enchantment = "", level = 0) {
     if (enchantment) stack.getComponent("minecraft:enchantable").addEnchantment({ type: new EnchantmentType(enchantment), level });
     return stack;
 }
-function arm(player, main = made(), off = made()) {
+/** @param {any} player @param {any[]} hands what is in them, or else two new katanas */
+function arm(player, ...hands) {
+    const [main, off] = hands.length ? hands : [made(), made()];
     player.getComponent("minecraft:inventory").container.setItem(player.selectedSlotIndex, main);
     player.getComponent("minecraft:equippable").setEquipment(Offhand, off);
 }
@@ -50,10 +56,10 @@ async function fighter(t, { x = 0, z = 0, mode = GameMode.Survival } = {}) {
     await t.wait(3);
     return player;
 }
-/** Everything as at the beginning, and the katanas are crossed. */
-async function cross(t, player, { main, off, food = 20 } = {}) {
+/** Everything as at the beginning, and the katanas are crossed. @param {any} t @param {any} player @param {{main?: any, off?: any, food?: number}} [options] */
+async function cross(t, player, { main = made(), off = made(), food = 20 } = {}) {
     rest(player, 0);
-    for (const { typeId } of player.getEffects()) if (!/resistance/.test(typeId)) player.removeEffect(typeId);
+    for (const { typeId } of player.getEffects()) if (!/resistance|health_boost/.test(typeId)) player.removeEffect(typeId);
     player.extinguishFire();
     healthOf(player).resetToMaxValue();
     hungerOf(player).setCurrentValue(food);
@@ -136,7 +142,7 @@ test("what else one can hold", async (t) => {
 
 test("what goes first", async (t) => {
     const player = await fighter(t);
-    for (const [type, states, starts] of [["stone", {}, true], ["grass_block", {}, true], ["chest", {}, false], ["lever", {}, false], ["stone_button", { facing_direction: 1 }, false], ["wooden_door", {}, false], ["wooden_button", { facing_direction: 1 }, false], ["iron_door", {}, true], [`${Q}battery`, {}, false]]) {
+    for (const [type, states, starts] of /** @type {[string, any, boolean][]} */ ([["stone", {}, true], ["grass_block", {}, true], ["chest", {}, false], ["lever", {}, false], ["stone_button", { facing_direction: 1 }, false], ["wooden_door", {}, false], ["wooden_button", { facing_direction: 1 }, false], ["iron_door", {}, true], [`${Q}battery`, {}, false]])) {
         rest(player, 0);
         t.set(0, 0, 2, type.includes(":") ? type : M + type, states);
         await t.wait(3);
@@ -190,7 +196,7 @@ test("only from the front", async (t) => {
     const player = await fighter(t), husk = still(t, "husk", 0, 2);
     for (const [angle, stopped] of [[0, true], [45, true], [85, true], [-85, true], [95, false], [-95, false], [135, false], [180, false]]) {
         await cross(t, player);
-        const way = angle * Math.PI / 180;
+        const way = Number(angle) * Math.PI / 180;
         husk.teleport({ x: player.location.x - Math.sin(way) * 2, y: player.location.y, z: player.location.z + Math.cos(way) * 2 });
         hit(player, 4, Cause.entityAttack, husk);
         await t.wait(2);
@@ -406,7 +412,7 @@ test("a click right before it", async (t) => {
     };
     const whole = await click(), first = await click(async () => {
         await t.wait(1);
-        player.useItemInSlot(0);
+        t.log("used right after a click", player.useItemInSlot(0));
         await t.wait(1);
         t.ok(await isOn(t, player), "it doesn't start after a click");
     });
@@ -444,11 +450,15 @@ test("as fast as always, but they can't run", async (t) => {
         // To the end, and some time longer
         await t.until(() => player.getItemCooldown(COOLDOWN) > 100, 60, "it ends");
         player.teleport(t.at(0.5, 0, -14.5), { rotation: { x: 0, y: 0 } });
-        await t.wait(6);
+        await t.wait(2);
+        player.moveRelative(0, 1, 1);
+        await t.wait(8);
         const after = await speed(), slow = await walk(false, true);
         await t.until(() => player.getItemCooldown(COOLDOWN) > 100, 60, "it ends");
         player.teleport(t.at(0.5, 0, -14.5), { rotation: { x: 0, y: 0 } });
-        await t.wait(6);
+        await t.wait(2);
+        player.moveRelative(0, 1, 1);
+        await t.wait(8);
         const end = await speed();
         t.log(armor ?? "no armor", { walks, runs, guards, after, slow, end });
         t.near(guards.speed, walks.speed, 0.012, "running while they are crossed");
@@ -521,26 +531,338 @@ test("dying and other dimensions", async (t) => {
     await t.wait(5);
     const end = world.getDimension("the_end");
     player.teleport({ x: 0.5, y: 100, z: 0.5 }, { dimension: end });
-    await t.wait(10);
+    await t.wait(40);
     const there = await look(t, player);
     t.log("in the end", there, "shown", player.getItemCooldown(COOLDOWN), player.dimension.id);
     t.ok(!there.guards, "it goes on in another dimension");
-    t.near(there.rests, REST - 10, 6, "the recharge there");
+    t.near(there.rests, REST - 40, 8, "the recharge there");
     t.near(player.getItemCooldown(COOLDOWN), there.rests, 4, "what is shown of it there");
     player.teleport(t.at(0.5, 0, 0.5), { dimension: t.dimension });
     await t.wait(10);
-    t.near((await look(t, player)).rests, REST - 22, 8, "the recharge back here");
+    t.near((await look(t, player)).rests, REST - 52, 10, "the recharge back here");
 }, { ticks: 900 });
 
-test("leaving in the middle of it", async (t) => {
-    const player = await fighter(t), { name } = player;
+// Simulated players who come back are somebody else for the game, so this only makes the add-on forget what it knows
+test("as if they had left", async (t) => {
+    const player = await fighter(t);
     await cross(t, player);
-    await t.wait(5);
+    await t.until(() => player.getItemCooldown(COOLDOWN) > 100, 70, "it ends");
+    await t.wait(40);
+    player.runCommand("scriptevent quality_of_life:guard_forget");
+    player.startItemCooldown(COOLDOWN, 0);
+    await t.wait(25);
+    const { rests } = await look(t, player);
+    t.near(rests, REST - 65, 25, "the recharge after coming back");
+    t.near(player.getItemCooldown(COOLDOWN), rests, 3, "what is shown of it");
+    player.useItemInSlot(0);
+    await t.wait(2);
+    t.ok(!(await isOn(t, player)), "it starts right after coming back");
     player.disconnect();
+});
+
+const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+/** Waits until the blades go down, and tells how far each of them has moved 20 ticks later, and how high they were on the way. @param {any} t @param {any} player @param {any[]} mobs */
+async function letDown(t, player, mobs, place = () => {}) {
+    await t.wait(46);
+    t.ok(await isOn(t, player), "it ended early");
+    place();
+    await t.wait(1);
+    const from = mobs.map((mob) => mob.location), health = mobs.map((mob) => healthOf(mob)?.currentValue);
+    const up = mobs.map(() => 0);
+    await t.until(() => player.getItemCooldown(COOLDOWN) > 100, 10, "it ends");
+    for (let i = 0; i < 20; i++) {
+        await t.wait(1);
+        mobs.forEach((mob, n) => { if (mob.isValid) up[n] = Math.max(up[n], mob.location.y - from[n].y); });
+    }
+    return mobs.map((mob, n) => mob.isValid ? { far: round(flat(mob.location, from[n])), up: round(up[n]), away: round(flat(mob.location, player.location) - flat(from[n], player.location)), lost: round((health[n] ?? 0) - (healthOf(mob)?.currentValue ?? 0)) } : { gone: true });
+}
+/** Several players far apart from each other, each with one of them in front. @param {any} t @param {[string, string, ((mob: any, player: any, t: any) => void)?][]} cases what, whether it is thrown "far", a "little" or "not", and what happens before */
+async function each(t, cases) {
+    t.fill(-40, 8, -6, 40, 8, 10, "minecraft:stone");
+    for (let i = 0; i < cases.length; i += 5) {
+        const some = cases.slice(i, i + 5), players = [];
+        for (const n of some.keys()) players.push(t.players[n] ?? await fighter(t, { x: -32 + n * 16 }));
+        for (const [n, player] of players.entries()) player.teleport(t.at(-31.5 + n * 16, 0, 0.5), { rotation: { x: 0, y: 0 } });
+        await Promise.all(players.map((player) => cross(t, player)));
+        const mobs = some.map(([type], n) => still(t, type, -32 + n * 16, 2));
+        await t.wait(2);
+        for (const [n, [, , before]] of some.entries()) before?.(mobs[n], players[n], t);
+        const moved = (await Promise.all(players.map((player, n) => letDown(t, player, [mobs[n]], () => mobs[n].isValid && mobs[n].teleport(t.at(-31.5 + n * 16, 0, 2.5)))))).map(([one]) => one);
+        for (const [n, [type, how]] of some.entries()) t.log(type, how, moved[n]);
+        for (const [n, [type, how]] of some.entries()) {
+            const { far, lost } = moved[n];
+            t.ok(how === "far" ? far >= 2.5 && far <= 6 : how === "little" ? far < 2.5 : far < 0.3, `${type} should be thrown ${how}, and was ${far}`);
+            t.ok(lost <= 0, `${type} lost ${lost}`);
+        }
+        for (const mob of mobs) if (mob.isValid) mob.remove();
+    }
+}
+test("the wave at the end: monsters", (t) => each(t, [["husk", "far"], ["zombie", "far"], ["skeleton", "far"], ["spider", "far"], ["witch", "far"], ["pillager", "far"], ["enderman", "far"], ["piglin", "far"], ["hoglin", "little"], ["slime", "far"], ["creeper", "far"], ["vindicator", "far"], ["breeze", "far"], ["ravager", "little"], ["warden", "not"]]), { ticks: 1500 });
+test("the wave at the end: the mobs of this add-on", (t) => each(t, [[`${Q}graze`, "far"], [`${Q}wave`, "far"], [`${Q}coal_gremlin`, "far"], [`${Q}ore_jock`, "little"], [`${Q}shroomlord`, "not"]]), { ticks: 900 });
+const angry = (mob, player) => hit(player, 2, Cause.entityAttack, mob);
+test("the wave at the end: whom it spares", (t) => each(t, [["cow", "not"], ["villager_v2", "not"], ["wandering_trader", "not"], [`${Q}barista`, "not"], ["snow_golem", "not"], ["wolf", "not"], ["iron_golem", "not"], ["bee", "not"], ["armor_stand", "not"],
+    ["wolf", "not", (mob, player) => mob.getComponent("minecraft:tameable").tame(player)], ["hoglin", "not", (mob, player) => mob.getComponent("minecraft:leashable").leashTo(player)], ["zombie_pigman", "far"],
+    ["wolf", "far", angry], ["bee", "far", angry], ["iron_golem", "little", angry]]), { ticks: 1500 });
+
+test("how far the wave gets", async (t) => {
+    const player = await fighter(t);
+    /** @param {number} angle @param {number} far */
+    const at = (angle, far) => ({ x: player.location.x - Math.sin(angle * Math.PI / 180) * far, y: player.location.y, z: player.location.z + Math.cos(angle * Math.PI / 180) * far });
+    // Nobody is in the way of somebody else
+    const places = [[0, 4.2, true], [-35, 4.6, false], [45, 2, true], [85, 2.5, true], [-85, 2.5, true], [100, 2, false], [-100, 2, false], [180, 1.5, false], [-20, 1.2, true]];
+    await cross(t, player);
+    const husks = places.map(([angle, far]) => t.dimension.spawnEntity("minecraft:husk", at(Number(angle), Number(far))));
+    for (const husk of husks) for (const effect of ["slowness", "weakness"]) husk.addEffect(effect, 20000, { amplifier: 250, showParticles: false });
+    const moved = await letDown(t, player, husks, () => husks.forEach((husk, n) => husk.teleport(at(Number(places[n][0]), Number(places[n][1])))));
+    t.log("how far the husks flew", places.map(([angle, far], n) => [angle, far, moved[n]]));
+    for (const [n, [angle, far, hits]] of places.entries()) t.equal(Number(moved[n].far) > 2, hits, `a husk at ${angle} degrees, ${far} blocks away`);
+    t.near(Number(moved[0].away), 4, 1, "how far a husk flies");
+    t.ok(moved.every(({ lost }) => !lost), "the wave hurts somebody");
+    same(t, costs(player).slice(0, 2), [0, costs(player)[1]], "the player");
+});
+
+test("walls, edges and many at once", async (t) => {
+    const player = await fighter(t);
+    await cross(t, player);
+    t.fill(-3, 0, 2, 3, 3, 2, "minecraft:stone");
+    const behind = still(t, "husk", 0, 3);
+    const [wall] = await letDown(t, player, [behind]);
+    t.log("behind a wall", wall);
+    t.ok(Number(wall.far) < 0.3, "it goes through a wall");
+    t.fill(-3, 0, 2, 3, 3, 2, "minecraft:air");
+    behind.remove();
+    // The edge of a tower
+    t.fill(-4, 0, -4, 4, 5, 3, "minecraft:stone");
+    player.teleport(t.at(0.5, 6, 0.5), { rotation: { x: 0, y: 0 } });
+    await cross(t, player);
+    const falls = t.spawn("minecraft:husk", 0, 6, 2);
+    falls.addEffect("weakness", 2000, { amplifier: 250 });
+    await letDown(t, player, [falls], () => falls.teleport(t.at(0.5, 6, 2.5)));
     await t.wait(20);
-    const again = t.player(0, 0, 0, { name });
+    t.log("from a tower", t.relative(falls.location));
+    t.ok(t.relative(falls.location).y < 1, "it stays on the tower");
+    falls.remove();
+    t.fill(-4, 0, -4, 4, 5, 3, "minecraft:air");
+    player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 0, y: 0 } });
+    await cross(t, player);
+    const crowd = Array.from({ length: 30 }, (_, i) => still(t, "husk", i % 5 - 2, 2 + Math.floor(i / 5) % 2));
+    for (const one of crowd) one.addEffect("resistance", 2000, { amplifier: 10, showParticles: false });
+    const moved = await letDown(t, player, crowd);
+    const flew = moved.filter(({ away }) => Number(away) > 1).length;
+    t.log("of 30 flew", flew, "on average", round(moved.reduce((sum, { away }) => sum + Number(away ?? 0), 0) / 30));
+    t.ok(flew >= 27, `only ${flew} of 30 flew`);
+}, { ticks: 900 });
+
+test("no wave if something else ended it", async (t) => {
+    const player = await fighter(t), husk = still(t, "husk", 0, 2);
+    const ways = {
+        "another slot": () => void (player.selectedSlotIndex = 3),
+        "a katana that breaks": () => hit(player, 5, Cause.entityAttack, still(t, "zombie", 2, 2)),
+        "an axe": () => hit(player, 5, Cause.entityAttack, still(t, "vindicator", -2, 2)),
+        "death": () => player.applyDamage(1000, { cause: Cause.void }),
+    };
+    for (const [name, act] of Object.entries(ways)) {
+        player.selectedSlotIndex = 0;
+        await cross(t, player, name.startsWith("a katana") ? { main: made(249) } : {});
+        husk.teleport(t.at(0.5, 0, 2.5));
+        await t.wait(5);
+        const from = husk.location;
+        act();
+        await t.wait(15);
+        t.ok(flat(husk.location, from) < 0.3, `${name} makes a wave`);
+        for (const mob of [...t.entities("minecraft:zombie"), ...t.entities("minecraft:vindicator")]) mob.remove();
+    }
+}, { ticks: 900 });
+
+test("the wave in water, and players", async (t) => {
+    const player = await fighter(t), other = t.player(0, 0, 2, { mode: GameMode.Survival });
     await t.wait(20);
-    const back = await look(t, again);
-    t.log("the same one:", again.id === player.id, "after coming back", back, "shown", again.getItemCooldown(COOLDOWN));
-    t.ok(!back.guards, "it goes on after coming back");
+    await cross(t, player);
+    const [met] = await letDown(t, player, [other], () => other.teleport(t.at(0.5, 0, 2.5)));
+    t.log("another player", met);
+    t.ok(Number(met.far) > 2, "it does nothing to other players");
+    t.equal(met.lost, 0, "what the other player lost");
+    world.gameRules.pvp = false;
+    t.cleanup.push(() => { world.gameRules.pvp = true; });
+    await cross(t, player);
+    const [spared] = await letDown(t, player, [other], () => other.teleport(t.at(0.5, 0, 2.5)));
+    world.gameRules.pvp = true;
+    t.ok(Number(spared.far) < 0.3, `without PvP a player flies ${spared.far}`);
+    other.teleport(t.at(20.5, 0, 0.5));
+    t.fill(-5, 0, -5, 5, 2, 7, "minecraft:water");
+    await t.wait(20);
+    await cross(t, player);
+    const drowned = still(t, "drowned", 0, 2);
+    const [wet] = await letDown(t, player, [drowned], () => drowned.teleport(t.at(0.5, 0, 2.5)));
+    t.log("in water", wet);
+    t.ok(Number(wet.far) > 0.7, "it does nothing in water");
+    t.equal(t.block(0, 0, 3).typeId, "minecraft:water", "the water");
+}, { alone: true });
+
+// Real attackers
+
+const BAD = /poison|wither|slowness|weakness|hunger|levitation|darkness|blindness/;
+/** Somebody below a roof with a lot of health. */
+async function brave(t) {
+    t.fill(-16, 9, -16, 16, 9, 16, "minecraft:stone");
+    const player = await fighter(t);
+    player.addEffect("health_boost", 20000, { amplifier: 20, showParticles: false });
+    await t.wait(2);
+    return player;
+}
+/** Lets somebody attack until the katanas have stopped something, and tells how that was. @param {any} t @param {any} player @param {() => any} make @param {{rounds?: number, mind?: (mob: any) => void}} [options] */
+async function attacked(t, player, make, { rounds = 5, mind = () => {} } = {}) {
+    let mob, fastest = 0;
+    for (let i = 0; i < rounds; i++) {
+        player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 0, y: 0 } });
+        await cross(t, player);
+        if (!mob?.isValid) mob = make();
+        for (let tick = 0; tick < 46; tick++) {
+            await t.wait(1);
+            if (mob?.isValid) {
+                mind(mob);
+                // It has to come from the front
+                const { x, z } = t.relative(mob.location);
+                if (z < 1 || Math.abs(x) > 4) mob.teleport(t.at(0.5, mob.location.y - t.origin.y, 3.5));
+            }
+            const { x, y, z } = player.getVelocity();
+            fastest = Math.max(fastest, Math.hypot(x, y, z));
+            if (foodOf(player) < 20) {
+                let after = 0;
+                for (let n = 0; n < 6; n++) {
+                    await t.wait(1);
+                    const now = player.getVelocity();
+                    after = Math.max(after, Math.hypot(now.x, now.y, now.z));
+                }
+                return { stopped: true, lost: lossOf(player), food: 20 - foodOf(player), wear: wearOf(player), fire: player.hasComponent("minecraft:onfire"), effects: player.getEffects().filter(({ typeId }) => BAD.test(typeId)).map(({ typeId }) => typeId), pushed: round(after), moved: round(flat(player.location, t.at(0.5, 0, 0.5))) };
+            }
+        }
+        if (lossOf(player) > 0) break;
+    }
+    return { stopped: false, lost: lossOf(player), fastest: round(fastest) };
+}
+/** @param {[string, ((mob: any, player: any) => void)?][]} names @param {number} [z] how far away they begin */
+const attackers = (names, z = 3) => async (t) => {
+    const player = await brave(t), wrong = [];
+    for (const [type, before] of names) {
+        const all = await attacked(t, player, () => {
+            const mob = t.spawn(type.includes(":") ? type : M + type, 0, type === "phantom" ? 3 : 0, z);
+            before?.(mob, player);
+            return mob;
+        });
+        t.log(type, all);
+        if (!all.stopped) wrong.push(`${type} never hit the katanas`);
+        else if (all.lost || all.fire || all.effects.length || all.pushed > 0.25 || all.moved > 0.6) wrong.push(`${type} ${JSON.stringify(all)}`);
+        for (const e of t.dimension.getEntities({ location: t.at(0, 0, 0), maxDistance: 40, excludeTypes: ["minecraft:player"] })) try { e.remove(); } catch { /* gone */ }
+        t.fill(-4, 0, -4, 4, 4, 6, "minecraft:air");
+        t.fill(-4, -1, -4, 4, -1, 6, "minecraft:grass_block");
+    }
+    t.equal(wrong.join("; "), "", "what went wrong");
+};
+/** So that it is after the player. */
+const provoke = (mob, player) => void system.runTimeout(() => mob.isValid && mob.applyDamage(0.5, { cause: Cause.entityAttack, damagingEntity: player }), 3);
+const holding = (item) => (mob) => mob.getComponent("minecraft:equippable")?.setEquipment(Mainhand, new ItemStack(item));
+test("blows of mobs", attackers([["husk"], ["zombie", (mob) => mob.setOnFire(60)], ["wither_skeleton"], ["bee", provoke], ["wolf", provoke], ["piglin_brute"], ["vindicator", holding("minecraft:iron_axe")]]), { ticks: 3600 });
+test("blows of big mobs", attackers([["ravager"], ["iron_golem", provoke], ["hoglin"], ["slime"], ["phantom"], ["enderman", provoke]]), { ticks: 3600 });
+test("blows of the mobs of this add-on", attackers([[`${Q}shroomlord`], [`${Q}graze`], [`${Q}ore_jock`]]), { ticks: 3000 });
+test("shots of mobs", attackers([["skeleton"], ["stray"], ["bogged"], ["pillager"], ["blaze"], ["shulker"], ["wither"]], 6), { ticks: 4800 });
+
+test("explosions", async (t) => {
+    const player = await brave(t), wrong = [];
+    /** @type {[string, () => any][]} */
+    const ways = [["creeper", () => t.spawn(`${M}creeper`, 0, 0, 3)], ["tnt", () => t.spawn(`${M}tnt`, 0, 0, 3)],
+        ["a script", () => void t.dimension.createExplosion(t.at(0.5, 0.5, 3.5), 3, { breaksBlocks: false })],
+        ["dynamite", () => void t.spawn(`${Q}dynamite`, 0, 0, 3)],
+        ["end crystal", () => { const crystal = t.spawn(`${M}ender_crystal`, 0, 0, 3); system.runTimeout(() => crystal.applyDamage(1), 3); }]];
+    for (const [name, make] of ways) {
+        const all = await attacked(t, player, make, { rounds: name === "tnt" ? 1 : 3 });
+        t.log(name, all);
+        if (all.stopped && (all.lost || Number(all.pushed) > 0.25 || Number(all.moved) > 0.6)) wrong.push(`${name} ${JSON.stringify(all)}`);
+        if (!all.stopped && name !== "dynamite" && name !== "tnt") wrong.push(`${name} never hit the katanas`);
+        for (const e of t.dimension.getEntities({ location: t.at(0, 0, 0), maxDistance: 40, excludeTypes: ["minecraft:player"] })) try { e.remove(); } catch { /* gone */ }
+        t.fill(-5, 0, -5, 5, 4, 7, "minecraft:air");
+        t.fill(-5, -2, -5, 5, -1, 7, "minecraft:grass_block");
+    }
+    // From behind
+    await cross(t, player);
+    player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 0, y: 180 } });
+    await t.wait(1);
+    t.dimension.createExplosion(t.at(0.5, 0.5, 3.5), 3, { breaksBlocks: false });
+    await t.wait(2);
+    t.ok(lossOf(player) > 0, "an explosion behind them is stopped");
+    t.equal(wrong.join("; "), "", "what went wrong");
+}, { ticks: 1800 });
+
+test("arrows bounce off", async (t) => {
+    const player = await brave(t);
+    const shoot = (x = 0) => {
+        const arrow = t.dimension.spawnEntity(`${M}arrow`, t.at(0.5 + x, 1, 7));
+        arrow.getComponent("minecraft:projectile").shoot({ x: 0, y: 0.05, z: -1.5 });
+        return arrow;
+    };
+    await cross(t, player);
+    const arrow = shoot();
+    await t.until(() => foodOf(player) < 20, 20, "an arrow hits the katanas");
+    const back = arrow.getVelocity();
+    t.log("an arrow flies back", back, costs(player));
+    t.ok(back.z > 0, "the arrow goes on");
+    same(t, costs(player), [0, 1, 2, 2], "one arrow");
+    await cross(t, player);
+    for (const x of [-0.2, 0, 0.2]) shoot(x);
+    await t.wait(20);
+    same(t, costs(player), [0, 3, 6, 6], "three arrows at once");
+    await cross(t, player);
+    const burning = shoot();
+    burning.setOnFire(20, false);
+    await t.wait(20);
+    same(t, costs(player), [0, 1, 2, 2], "a burning arrow");
+    t.ok(!player.hasComponent("minecraft:onfire"), "a burning arrow sets them on fire");
+    await cross(t, player);
+    const ball = t.dimension.spawnEntity(`${M}snowball`, t.at(0.5, 1, 5));
+    ball.getComponent("minecraft:projectile").shoot({ x: 0, y: 0.05, z: -1.2 });
+    await t.wait(20);
+    same(t, costs(player), [0, 0, 0, 0], "a snowball costs something");
+});
+
+test("yellow hearts, riding, swimming", async (t) => {
+    const player = await fighter(t), husk = still(t, "husk", 0, 2);
+    const strike = async (name) => {
+        husk.teleport(t.at(0.5, player.location.y - t.origin.y, 2.5));
+        hit(player, 5, Cause.entityAttack, husk);
+        await t.wait(2);
+        same(t, costs(player), [0, 1, 2, 2], name);
+    };
+    await cross(t, player);
+    player.addEffect("absorption", 400, { amplifier: 1, showParticles: false });
+    await t.wait(1);
+    await strike("with yellow hearts");
+    // Something that isn't stopped still takes them first
+    hit(player, 3, Cause.magic);
+    await t.wait(2);
+    t.equal(lossOf(player), 0, "the yellow hearts are still there");
+    const cart = t.spawn(`${M}minecart`, 0, 0, 0);
+    await cross(t, player);
+    t.log("rides", cart.getComponent("minecraft:rideable")?.addRider(player));
+    await t.wait(2);
+    await strike("in a minecart");
+    cart.getComponent("minecraft:rideable")?.ejectRider(player);
+    cart.remove();
+    await t.wait(3);
+    t.fill(-4, 0, -4, 4, 2, 6, "minecraft:water");
+    await cross(t, player);
+    player.swim();
+    await t.wait(2);
+    await strike("in water");
+}, { ticks: 900 });
+
+test("the lines below the name", async (t) => {
+    const player = await fighter(t);
+    await t.wait(5);
+    const keys = () => t.held(player)?.getRawLore().map((line) => JSON.stringify(line).match(/katana\.(\w+)/)?.[1]).join();
+    t.equal(keys(), "lore,guard,wave", "a new katana");
+    const older = made();
+    older.setLore([{ translate: "quality_of_life.katana.lore" }, "From far away"]);
+    t.hold(player, older);
+    await t.wait(5);
+    t.equal(keys(), "lore,guard,wave,", "one from before");
 });

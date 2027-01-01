@@ -1,4 +1,4 @@
-"""Two katanas that are crossed to block: how the arms and the blades move, the sparks of a hit, and the sounds.
+"""Two katanas that are crossed to block: how the arms and the blades move, the sparks of a hit, the wave at the end, and the sounds.
 
 The numbers are those of GuardPose of the Java mod, in degrees and blocks. They are given for the right hand, and the left one does the same the other way round.
 """
@@ -8,6 +8,7 @@ import numpy as np
 from PIL import Image
 
 from .dynamite_held import ITEM_BONE, LEFT_ITEM_BONE, bone, join, turn
+from .elementals_water import FOAM, SEE_THROUGH, SLOWING, WATER
 from .hammer_poses import ARM_IN_VIEW, IN_HAND, IN_VIEW, ITEM_IN_VIEW, as_bone, back, either, inside, smooth, sum_of, times
 from .katana_looks import LEFT_IN_VIEW, LEFT_ITEM_IN_VIEW
 from .lightning_looks import particle
@@ -16,6 +17,8 @@ from .lightning_looks import particle
 UP, DOWN = 0.4, 1 / 3
 # How long the blades tremble before the end, and how long a hit pushes them back, in ticks. A tick later so much of the push is left
 TREMBLES, PUSHED, REST_OF_PUSH = 10, 8, 0.6
+# When the time is over, the blades go apart and down in so many ticks: how far to the side, down and ahead in front of the player's own eyes, how far they turn, and how far the arms turn for everybody else
+APART, ASIDE, ASIDE_TURN, ARMS_ASIDE = 4, np.array([0.34, -0.1, 0]), -105, (24, 62, 12)
 # It also ends by itself, if nothing else is played for so many ticks
 LONGEST = 60
 # Where the game holds the right hand in front of the eyes, where it is for this, and how it is turned
@@ -43,17 +46,21 @@ BLOW = [
 def build(pack):
     pack.resource("animations/katanaguard.animation.json", {"format_version": "1.10.0", "animations": {
         f"animation.quality_of_life.katanas.{name}": made for name, made in (
-            ("cross", timeline([(t, min(UP * t, 1), 0, 0) for t in ticks(3)])),
-            ("block", timeline([(t, 1, min(t, 1) * REST_OF_PUSH ** max(t - 1, 0) * (1 - t / PUSHED), 0) for t in ticks(PUSHED)])),
-            ("tremble", timeline([(t, 1, 0, 1.6 * min(t, 1) * (0.4 + 0.6 * t / TREMBLES) * math.sin(2.4 * t)) for t in ticks(TREMBLES, 0.25)])),
-            ("uncross", timeline([(t, 1 - DOWN * t, 0, 0) for t in ticks(3)], stays=False)),
+            ("cross", timeline([(t, min(UP * t, 1), 0, 0, 0) for t in ticks(3)])),
+            ("block", timeline([(t, 1, min(t, 1) * REST_OF_PUSH ** max(t - 1, 0) * (1 - t / PUSHED), 0, 0) for t in ticks(PUSHED)])),
+            ("tremble", timeline([(t, 1, 0, 1.6 * min(t, 1) * (0.4 + 0.6 * t / TREMBLES) * math.sin(2.4 * t), 0) for t in ticks(TREMBLES, 0.25)])),
+            ("uncross", timeline([(t, 1 - DOWN * t, 0, 0, 0) for t in ticks(3)], stays=False)),
+            ("sweep", timeline([*((t, 1, 0, 0, smooth(t / APART)) for t in ticks(APART)), *((APART + t, 1 - DOWN * t, 0, 0, 1) for t in ticks(3)[1:])], stays=False)),
         )
     }})
     sparks(pack)
+    wave(pack)
+    pack.sound("katanas.wave", ["sounds/liquid/splash", "sounds/liquid/splash2"], "player", volume=0.35, pitch=1.5)
     pack.sound("katanas.block", [{"name": "sounds/random/anvil_land", "volume": 0.3, "pitch": 1.8}], category="player")
     pack.sound("katanas.ready", [{"name": "sounds/block/amethyst/shimmer", "volume": 0.6, "pitch": 1.4}], category="player")
     pack.name("action.quality_of_life.katana", "Cross katanas")
-    pack.name("quality_of_life.katana.guard", "§r§7Use: cross them to block for 2.5 seconds")
+    pack.name("quality_of_life.katana.guard", "§r§7Use: cross them to block for 2.5 seconds,")
+    pack.name("quality_of_life.katana.wave", "§r§7then throw enemies back")
     pack.name("quality_of_life.katana.rests", "Ready again in %s seconds")
     pack.name("quality_of_life.katana.rests_one", "Ready again in 1 second")
     pack.name("quality_of_life.katana.hungry", "You are too hungry")
@@ -85,15 +92,16 @@ def mirrored(move):
     return flip @ move[0] @ flip, flip @ move[1]
 
 
-def own_view(side, lift, push, shake, last):
+def own_view(side, lift, push, shake, apart, last):
     """What the item has to do in front of the eyes of the player, besides what it does anyway."""
     place = NEAR + (0, -0.015 * push, 0.06 * push - (IN_FRONT if side == "right" else 0))
     matrix = turned(NEAR_TURN)
     if side == "left":
         place, matrix = mirrored((matrix, place))[::-1]
         place = np.array(place)
-    rest = REST * (1 if side == "right" else -1, 1, 1)
-    matrix = part_of(turn((5 * push, 0, 0)) @ turn((0, 0, (1 if side == "right" else -1) * shake)) @ matrix, lift)
+    sign = 1 if side == "right" else -1
+    rest, place = REST * (sign, 1, 1), place + apart * ASIDE * (sign, 1, 1)
+    matrix = part_of(turn((5 * push, 0, 0)) @ turn((0, 0, sign * (shake + ASIDE_TURN * apart))) @ matrix, lift)
     seen = matrix, 16 * (place - rest) * lift
     if side == "right":
         move = join(join(back(ARM_IN_VIEW), join(inside(IN_VIEW, seen), ARM_IN_VIEW)), ITEM_IN_VIEW)
@@ -104,27 +112,28 @@ def own_view(side, lift, push, shake, last):
     return position - (0, 0, -1), angles
 
 
-def from_outside(side, lift, shake, last):
-    """What the item has to do in the hand for everybody else."""
-    held = part_of(turned(FAR_TURN) @ turn((shake, 0, 0)), lift), 16 * FAR * lift
+def from_outside(side, lift, shake, apart, last):
+    """What the item has to do in the hand for everybody else. Blades that go apart point away from the arms again."""
+    held = part_of(turned(FAR_TURN) @ turn((shake, 0, 0)), lift * (1 - apart)), 16 * FAR * lift * (1 - apart)
     position, angles = as_bone(inside(IN_HAND, held), ITEM_BONE, last.get("held"))
     last["held"] = angles
     return (position, angles) if side == "right" else (position * (-1, 1, 1), angles * (1, -1, -1))
 
 
 def timeline(moments, stays=True):
-    """moments are a tick, how much of the way the hands have gone, how far a hit has pushed them back, and how far the blades have trembled. stays: whether the last one stays until something else is played."""
+    """moments are a tick, how much of the way the hands have gone, how far a hit has pushed them back, how far the blades have trembled, and how far they have gone apart. stays: whether the last one stays until something else is played."""
     if stays:
-        moments = [*moments, (LONGEST, 1, 0, 0), *((LONGEST + t, 1 - DOWN * t, 0, 0) for t in ticks(3)[1:])]
+        moments = [*moments, (LONGEST, 1, 0, 0, 0), *((LONGEST + t, 1 - DOWN * t, 0, 0, 0) for t in ticks(3)[1:])]
     last, bones = {"right": {}, "left": {}}, {}
-    for tick, way, push, shake in moments:
+    for tick, way, push, shake, apart in moments:
         lift = smooth(way)
         for side in ("right", "left"):
-            seen, held = own_view(side, lift, push, shake, last[side]), from_outside(side, lift, shake, last[side])
+            seen, held = own_view(side, lift, push, shake, apart, last[side]), from_outside(side, lift, shake, apart, last[side])
             # Nothing else moves the arms meanwhile, neither walking nor a click
             swing = [[times(-lift, f"(v.attack_time > 0 ? {part} : 0)") if side == "right" else 0 for part in parts] for parts in BLOW]
-            lifted = [sum_of(lift * (ARM - 5 * push), *filter(None, [times(-lift, "this"), times(0.4 * lift, f"{LOOKS} * (1 - {LIES})"), times(-90 * lift, LIES), times(-LEAN * lift, f"{SNEAKS} * (1 - {LIES})")])),
-                      *[sum_of(*filter(None, [times(-lift, "this")]))] * 2]
+            aside = [lift * apart * angle * sign for angle, sign in zip(ARMS_ASIDE, (1, 1, 1) if side == "right" else (1, -1, -1))]
+            lifted = [sum_of(lift * (ARM - 5 * push) + aside[0], *filter(None, [times(-lift, "this"), times(0.4 * lift, f"{LOOKS} * (1 - {LIES})"), times(-90 * lift, LIES), times(-LEAN * lift, f"{SNEAKS} * (1 - {LIES})")])),
+                      *[sum_of(angle, *filter(None, [times(-lift, "this")])) for angle in aside[1:]]]
             shift = [0, sum_of(*filter(None, [times(AHEAD * lift, LIES)])), lift * ((ARM_IN_FRONT if side == "right" else 0) + 1.3 * push)]
             for name, channel, own, others in (("arm", "position", swing[0], shift), ("arm", "rotation", swing[1], lifted), ("item", "position", seen[0], held[0]), ("item", "rotation", seen[1], held[1])):
                 bones.setdefault(f"{side}{name}", {}).setdefault(channel, {})[f"{tick / 20:.4f}"] = [either(a, b) for a, b in zip(own, others)]
@@ -144,3 +153,34 @@ def sparks(pack):
                                           "uv": {"texture_width": 1, "texture_height": 1, "uv": [0, 0], "uv_size": [1, 1]}},
         "particle_appearance_tinting": {"color": [1, "0.95 - 0.5 * variable.particle_age / variable.particle_lifetime", "0.7 - 0.55 * variable.particle_age / variable.particle_lifetime", 1]},
     }, material="particles_alpha")
+
+
+def wave(pack):
+    """A flat, curved front of water that runs 4 blocks ahead over the ground and is gone within half a second, and some spray above it. variable.ahead is where the player looks, and everything begins at the feet."""
+    drops, time, begins, reach = pack.texture("entity/elemental/wave_splash"), 0.42, 0.55, 4
+    drag = SLOWING / time
+    ahead, side = "variable.ahead.{}", {"x": "variable.ahead.z", "z": "-variable.ahead.x"}
+    for kind, number, far, high, size, white in (
+            ("front", 115, "math.random(0.88, 1)", "math.random(0.1, 0.6)", ("0.11 + 0.08 * variable.particle_random_1", "0.045 + 0.04 * variable.particle_random_2"), "0.25 + 0.5 * variable.particle_random_3"),
+            ("spray", 50, "math.random(0.35, 0.98)", "math.random(0.3, 0.75)", ("0.03 + 0.025 * variable.particle_random_1",) * 2, "0.6 + 0.4 * variable.particle_random_3")):
+        # Most of it ahead, and less of it to the sides
+        remembered = f"variable.turn = 78 * math.random(-1, 1) * (0.55 + 0.45 * math.random(0, 1)); variable.far = {far}; variable.high = {high};"
+        out = {axis: f"({ahead.format(axis)} * math.cos(variable.turn) + {side[axis]} * math.sin(variable.turn))" for axis in "xz"}
+        particle(pack, f"katana_wave_{kind}", drops, {
+            "emitter_rate_instant": {"num_particles": number}, "emitter_lifetime_once": {"active_time": 0.05},
+            "emitter_shape_point": {"offset": [f"{remembered} return {begins} * {out['x']};", "variable.high", f"{begins} * {out['z']}"],
+                                    # It comes down on the way
+                                    "direction": [out["x"], f"{'0.1' if kind == 'spray' else '0'} - variable.high / {reach}", out["z"]]},
+            "particle_lifetime_expression": {"max_lifetime": f"{time} * math.random(0.85, 1.15)"},
+            "particle_initial_speed": f"variable.far * {(reach - begins) * drag / 0.95:.3f}",
+            "particle_motion_dynamic": {"linear_acceleration": [0, -6 if kind == "spray" else 0, 0], "linear_drag_coefficient": round(drag, 3)},
+            "particle_motion_collision": {"collision_radius": 0.05, "coefficient_of_restitution": 0.1},
+            "particle_initialization": {"per_render_expression": "variable.left = 1 - variable.particle_age / variable.particle_lifetime; variable.grown = math.min(variable.particle_age / 0.06, 1) * math.min(variable.left / 0.45, 1);"},
+            # The pieces of the front lie along it, so that they look like one wave
+            "particle_appearance_billboard": {"size": [f"({one}) * variable.grown" for one in size],
+                                              **({"facing_camera_mode": "lookat_direction", "direction": {"mode": "custom", "custom_direction": [f"({side[axis]} * math.cos(variable.turn) - {ahead.format(axis)} * math.sin(variable.turn))" if axis != "y" else 0 for axis in "xyz"]}}
+                                                 if kind == "front" else {"facing_camera_mode": "rotate_xyz"}),
+                                              "uv": {"texture_width": 16, "texture_height": 16, "uv": ["math.floor(variable.particle_random_4 * 4) * 4", 0], "uv_size": [4, 4]}},
+            "particle_appearance_tinting": {"color": [*(f"math.lerp({a:.3f}, {b:g}, {white})" for a, b in zip(WATER, FOAM)), SEE_THROUGH]},
+            "particle_appearance_lighting": {},
+        }, "particles_blend")

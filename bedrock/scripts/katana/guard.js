@@ -1,8 +1,9 @@
-// A katana in each hand, crossed in front of the player: for a moment they stop what a shield would stop. That costs hunger and wears them out, and afterwards the player has to rest.
+// A katana in each hand, crossed in front of the player: for a moment they stop what a shield would stop. That costs hunger and wears them out. When the time is over, a wave throws enemies back, and the player has to rest.
 import { Difficulty, EntityDamageCause as Cause, EquipmentSlot, GameMode, system, world } from "@minecraft/server";
 import { wholeDamage } from "../armor/protection.js";
 import { onlyWalk } from "../armor/speed.js";
 import { lentTo } from "../coffee/rush.js";
+import { remember } from "../hammer/targets.js";
 import { isHarming } from "../lib/harm.js";
 import { isCreative, wearOut } from "../lib/items.js";
 import { playSound } from "../lib/places.js";
@@ -15,6 +16,7 @@ import { isGuarding, setGuarding } from "./guarding.js";
 import { endShow, show, showHit, showToOthers } from "./guard_looks.js";
 import { hasTwo } from "./pattern.js";
 import { attackerOf, breaksShields, meetsShield, wayTo } from "./shield.js";
+import { wave } from "./wave.js";
 
 /** @typedef {import("@minecraft/server").Entity} Entity */
 /** @typedef {import("@minecraft/server").Player} Player */
@@ -55,6 +57,7 @@ const BACK = 1, UP = 0.3;
 const POISONS = /poison|wither|slowness|weakness|hunger|fatigue|blindness|nausea|darkness|levitation|infested|oozing|weaving|wind|damage|harm/i;
 /** The items have the same, so that everyone sees how long it still rests. */
 const COOLDOWN = "quality_of_life_katana";
+const SHOWN_LATE = 2;
 /** For how many more ticks a player has to rest. It is there from the beginning, so that nobody gets around it by leaving. */
 const LEFT = "quality_of_life:katana_rest";
 
@@ -107,15 +110,19 @@ export function lookAt(player) {
     return { guards: guard !== undefined, food: guard?.food, rests: restOf(player), says: words };
 }
 
-/** @param {Guard} guard */
-function end({ player }) {
+/** @param {Guard} guard @param {boolean} [isLetDown] whether the time is over and nothing else ended it */
+function end({ player }, isLetDown = false) {
     guards.delete(player.id);
     setGuarding(player.id, false);
     if (!player.isValid) return;
     onlyWalk(player, false);
-    endShow(player);
+    endShow(player, isLetDown);
+    if (isLetDown) wave(player);
     rest(player, REST);
 }
+
+/** As if somebody had just joined, for tests. @param {Player} player */
+export const forget = (player) => void resting.delete(player.id);
 
 /** @param {Player} player @param {number} ticks */
 export function rest(player, ticks) {
@@ -128,8 +135,9 @@ every(1, () => {
     const now = system.currentTick;
     for (const guard of guards.values()) {
         const { dimension, player, push, slot, start } = guard;
-        if (!player.isValid || now - start >= TICKS || guard.isBroken || !canGuard(player) || player.dimension.id !== dimension || player.selectedSlotIndex !== slot) {
-            end(guard);
+        const isUnbroken = player.isValid && !guard.isBroken && canGuard(player) && player.dimension.id === dimension && player.selectedSlotIndex === slot;
+        if (!isUnbroken || now - start >= TICKS) {
+            end(guard, isUnbroken);
             continue;
         }
         onlyWalk(player, true);
@@ -142,7 +150,11 @@ every(1, () => {
             resting.delete(id);
             player.setDynamicProperty(LEFT, undefined);
             if (isAlive(player)) player.playSound("quality_of_life.katanas.ready");
-        } else if ((until - now) % 20 === 0) player.setDynamicProperty(LEFT, until - now);
+        } else if ((until - now) % 20 === 0) {
+            player.setDynamicProperty(LEFT, until - now);
+            // While somebody goes to another dimension, what is shown stands still
+            if (Math.abs(player.getItemCooldown(COOLDOWN) - (until - now)) > SHOWN_LATE) player.startItemCooldown(COOLDOWN, until - now);
+        }
     }
 });
 
@@ -209,6 +221,7 @@ function meet(guard, source, damage) {
         if (!player.isValid) return;
         if (!guard.burns && player.hasComponent("minecraft:onfire")) player.extinguishFire();
         for (const poison of poisons) heal(player, poison);
+        if (from?.isValid) remember(player, from);
         if (from?.isValid && way) pushBack(from, way);
         if (isNew) showHit(player, now - guard.start);
         if (counts) pay(guard, counts);
