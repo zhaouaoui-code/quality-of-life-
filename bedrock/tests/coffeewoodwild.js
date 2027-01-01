@@ -1,7 +1,6 @@
 // world: normal
 // Whether coffee trees grow in savannas and jungles, and whether all of them are whole. Needs a world with land.
-import { BlockPermutation, BlockVolume, GameMode, system, world } from "@minecraft/server";
-import { spawnSimulatedPlayer } from "@minecraft/server-gametest";
+import { BlockPermutation, BlockVolume, system, world } from "@minecraft/server";
 import { test } from "./harness.js";
 
 const Q = "quality_of_life:";
@@ -148,7 +147,7 @@ test("snow lies on coffee wood as on other wood", async (t) => {
     const middle = { x: Math.floor(place.x / 16) * 16, z: Math.floor(place.z / 16) * 16 }, chunks = [-16, 0, 16].flatMap((x) => [-16, 0, 16].map((z) => ({ x: middle.x + x, z: middle.z + z })));
     await world.tickingAreaManager.createTickingArea("snow", { dimension: overworld, from: { x: middle.x - 16, y, z: middle.z - 16 }, to: { x: middle.x + 31, y, z: middle.z + 31 } });
     t.cleanup.push(() => {
-        for (const command of ["weather clear", "gamerule randomtickspeed 1"]) overworld.runCommand(command);
+        for (const command of ["weather clear", "gamerule doweathercycle false", "gamerule randomtickspeed 1"]) overworld.runCommand(command);
         world.tickingAreaManager.removeTickingArea("snow");
     });
     await t.wait(20);
@@ -159,15 +158,15 @@ test("snow lies on coffee wood as on other wood", async (t) => {
             for (const [k, type] of [theirs, Q_ + name].entries()) for (let n = k; n < 16; n += 2) overworld.setBlockPermutation({ x: x + n, y, z: z + i }, BlockPermutation.resolve(type, kinds[kind][k]));
         });
     }
-    const player = spawnSimulatedPlayer({ dimension: overworld, x: middle.x + 8, y: y + 2, z: middle.z + 8 }, "snowman", GameMode.Creative);
-    t.cleanup.push(() => player.disconnect());
+    // Without the game rule it rains, but no snow falls
+    overworld.runCommand("gamerule doweathercycle true");
     overworld.runCommand("weather rain 1000000");
     overworld.runCommand("gamerule randomtickspeed 200");
     const count = (i, k, dy) => chunks.reduce((sum, { x, z }) => {
         const at = { x, y: y + dy, z: z + i };
         return sum + [...overworld.getBlocks(new BlockVolume(at, { ...at, x: x + 15 }), { includeTypes: ["minecraft:snow_layer"] }, true).getBlockLocationIterator()].filter((found) => (found.x - x) % 2 === k).length;
     }, 0);
-    await t.wait(1200);
+    await t.wait(600);
     const snow = Object.fromEntries(names.map((kind, i) => [kind, [0, 1].map((k) => count(i, k, 1))]));
     t.log("snow on 72 blocks of each kind:", snow);
     t.ok(snow.planks[0] > 30, "it doesn't snow");
