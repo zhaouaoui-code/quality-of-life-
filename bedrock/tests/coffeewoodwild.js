@@ -139,7 +139,7 @@ test("snow lies on coffee wood as on other wood", async (t) => {
     const Q_ = `${Q}coffee_`, P = "minecraft:poplar_", top = { "minecraft:vertical_half": "top" };
     const kinds = {
         planks: [{}, {}], log: [{}, {}], "bottom slab": [{}, {}], "top slab": [top, top], "double slab": [{}, { [`${Q}double`]: true }], "bottom stairs": [{}, {}], "top stairs": [{ upside_down_bit: true }, top],
-        fence: [{}, {}], fence_gate: [{}, {}], "open fence_gate": [{ open_bit: true }, { [`${Q}open`]: true }], trapdoor: [{}, {}], "top trapdoor": [{ upside_down_bit: true }, top], "open trapdoor": [{ open_bit: true }, { [`${Q}open`]: true }],
+        fence: [{}, {}], fence_gate: [{}, {}], sapling: [{}, {}], trapdoor: [{}, {}], "top trapdoor": [{ upside_down_bit: true }, top], "open trapdoor": [{ open_bit: true }, { [`${Q}open`]: true }],
         pressure_plate: [{}, {}], button: [{ facing_direction: 1 }, { "minecraft:block_face": "up" }], leaves: [{}, {}],
     };
     const place = await findBiome("ice_plains"), names = Object.keys(kinds), y = 120, overworld = world.getDimension("overworld");
@@ -147,18 +147,22 @@ test("snow lies on coffee wood as on other wood", async (t) => {
     const middle = { x: Math.floor(place.x / 16) * 16, z: Math.floor(place.z / 16) * 16 }, chunks = [-16, 0, 16].flatMap((x) => [-16, 0, 16].map((z) => ({ x: middle.x + x, z: middle.z + z })));
     await world.tickingAreaManager.createTickingArea("snow", { dimension: overworld, from: { x: middle.x - 16, y, z: middle.z - 16 }, to: { x: middle.x + 31, y, z: middle.z + 31 } });
     t.cleanup.push(() => {
-        for (const command of ["weather clear", "gamerule doweathercycle false", "gamerule randomtickspeed 1"]) overworld.runCommand(command);
+        for (const command of ["weather clear", "gamerule doweathercycle false", "gamerule randomtickspeed 1", "time set 6000"]) overworld.runCommand(command);
         world.tickingAreaManager.removeTickingArea("snow");
     });
     await t.wait(20);
     for (const { x, z } of chunks) {
         overworld.fillBlocks(new BlockVolume({ x, y: y - 1, z }, { x: x + 15, y: y - 1, z: z + 15 }), "minecraft:stone");
+        const soil = { x, y: y - 1, z: z + names.indexOf("sapling") };
+        overworld.fillBlocks(new BlockVolume(soil, { ...soil, x: x + 15 }), "minecraft:dirt");
         names.forEach((kind, i) => {
             const name = kind.split(" ").pop(), theirs = name === "leaves" ? "minecraft:red_poplar_leaves" : kind === "double slab" ? `${P}double_slab` : P + name;
             for (const [k, type] of [theirs, Q_ + name].entries()) for (let n = k; n < 16; n += 2) overworld.setBlockPermutation({ x: x + n, y, z: z + i }, BlockPermutation.resolve(type, kinds[kind][k]));
         });
     }
-    // Without the game rule it rains, but no snow falls
+    // At night saplings don't grow
+    overworld.runCommand("time set 18000");
+    // Without this game rule it rains, but no snow falls
     overworld.runCommand("gamerule doweathercycle true");
     overworld.runCommand("weather rain 1000000");
     overworld.runCommand("gamerule randomtickspeed 200");

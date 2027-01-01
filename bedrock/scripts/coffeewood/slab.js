@@ -2,7 +2,7 @@
 import { Direction, system, world } from "@minecraft/server";
 import { drop, isCreative, mayBuild, useUp } from "../lib/items.js";
 import { beside, change, sound, stateOf } from "./blocks.js";
-import { isNextUse } from "./held.js";
+import { isNextUse, isStillHeld } from "./held.js";
 import { SLAB } from "./kinds.js";
 
 /** @typedef {import("@minecraft/server").Block} Block */
@@ -35,9 +35,10 @@ function isInTheWay(slab) {
 /** @param {import("@minecraft/server").PlayerInteractWithBlockBeforeEvent} event */
 export function addSlab(event) {
     const { block, blockFace, player } = event;
-    const slab = findHalf(block, blockFace, player.isSneaking);
+    const slab = findHalf(block, blockFace, player.isSneaking), isHeld = isStillHeld(event);
+    // One more would stand in front of the slab that has just become whole
+    if (slab || isHeld) event.cancel = true;
     if (!slab) return;
-    event.cancel = true;
     if (!mayBuild(player) || !isNextUse(event, slab)) return;
     system.run(() => {
         if (!player.isValid || !isHalf(slab) || isInTheWay(slab)) return;

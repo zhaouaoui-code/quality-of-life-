@@ -127,6 +127,7 @@ def stairs(pack):
         **look,
         "flammable": BURNS,
         "support": {"shape": "stair"},
+        "precipitation_interactions": KEEPS_RAIN_OUT,
         "chest_obstruction": LETS_OPEN,
         "liquid_detection": WATER,
     }, block_tags=["wood", "minecraft:cornerable_stairs"], traits={
@@ -151,13 +152,14 @@ def slab(pack):
     wooden(pack, "coffee_slab", "slab", {
         **look, **room(0, 8),
         "flammable": BURNS,
+        "precipitation_interactions": KEEPS_RAIN_OUT,
         "connection_rule": ALONE,
         "liquid_detection": WATER,
         full("coffee_slab"): {},
     }, fuel=7.5, tags=["minecraft:wooden_slabs"], block_tags=["wood"], states={"double": [False, True]},
         traits={"minecraft:placement_position": {"enabled_states": ["minecraft:vertical_half"]}}, permutations=[
             (f"{HALF} == 'top'", room(8, 16)),
-            (state("double"), {**room(0, 16), "connection_rule": {"accepts_connections_from": "all"}, "loot": loot, "liquid_detection": DRY, "light_dampening": 15, "redstone_conductivity": {"redstone_conductor": True}}),
+            (state("double"), {**room(0, 16), "precipitation_interactions": {"precipitation_behavior": "obstruct_rain_accumulate_snow"}, "connection_rule": {"accepts_connections_from": "all"}, "loot": loot, "liquid_detection": DRY, "light_dampening": 15, "redstone_conductivity": {"redstone_conductor": True}}),
         ])
 
 
@@ -306,6 +308,7 @@ def plate(pack):
     wooden(pack, "coffee_pressure_plate", "pressurePlate", {
         **look, **signal(0, "down"),
         "collision_box": False,
+        "precipitation_interactions": KEEPS_RAIN_OUT,
         "connection_rule": ALONE,
         "selection_box": area([1, 0, 1], [15, 1, 15]),
         "movable": {"movement_type": "popped"},
@@ -326,6 +329,7 @@ def button(pack):
         **look, **signal(0, "south", transform_relative=True),
         "item_visual": {"geometry": "geometry.quality_of_life.coffee_button_item", "material_instances": look["material_instances"]},
         "collision_box": False,
+        "precipitation_interactions": KEEPS_RAIN_OUT,
         "connection_rule": ALONE,
         "selection_box": area([5, 6, 14], [11, 10, 16]),
         "movable": {"movement_type": "popped"},

@@ -342,7 +342,7 @@ test("somebody who holds the button goes on with the next block", async (t) => {
     const result = {};
     for (const [what, item] of [["slab", undefined], ["log", "minecraft:iron_axe"]]) {
         for (const wood of [POPLAR, COFFEE]) {
-            t.fill(-4, 0, 2, 6, 1, 2, "minecraft:air");
+            t.fill(-6, 0, 1, 8, 1, 3, "minecraft:air");
             t.fill(-4, 0, 2, 6, 0, 2, wood + what);
             const player = t.player(-4, 0, 0);
             await t.wait(10);
@@ -356,17 +356,47 @@ test("somebody who holds the button goes on with the next block", async (t) => {
                 look(x);
                 await t.wait(5);
             }
+            // and then stays where he is
+            await t.wait(15);
             player.stopBuild();
             let changed = 0;
             for (let x = -4; x <= 6; x++) if (t.block(x, 0, 2).typeId !== wood + what || state(t.block(x, 0, 2), "double")) changed++;
-            result[wood + what] = `${changed}, ${t.count(-4, 1, 2, 6, 1, 2, wood + what)} above them`;
+            const all = [wood + what, `${POPLAR}double_slab`, `${M}stripped_poplar_log`, `${Q}stripped_coffee_log`].reduce((sum, type) => sum + t.count(-6, 0, 1, 8, 1, 3, type), 0);
+            result[wood + what] = `${changed}, ${all - 11} new ones`;
             player.disconnect();
             await t.wait(3);
         }
         t.equal(result[COFFEE + what], result[POPLAR + what], `a row of 11 of ${what}`);
     }
     t.log("blocks that changed:", result);
-    t.equal(result[`${POPLAR}log`], "11, 0 above them", "a row of logs of the game");
+    t.equal(result[`${POPLAR}log`], "11, 0 new ones", "a row of logs of the game");
+    // What opens does so once, and not again and again
+    const swings = {};
+    for (const kind of ["bottom trapdoor", "closed fence_gate", "closed door"]) for (const item of [undefined, "minecraft:stick"]) {
+        const both = [];
+        for (const ours of [false, true]) {
+            t.fill(-6, 0, 1, 8, 1, 3, "minecraft:air");
+            setTwin(t, 0, 0, 2, kind, ours);
+            const player = t.player(0, 0, 0), isOpen = () => (ours ? state(t.block(0, 0, 2), "open") : t.block(0, 0, 2).permutation.getState("open_bit"));
+            await t.wait(10);
+            if (item) player.setItem(new ItemStack(item), 0, true);
+            player.lookAtBlock(t.at(0, 0, 2));
+            await t.wait(4);
+            let before = isOpen(), times = 0;
+            player.startBuild(0);
+            for (let i = 0; i < 30; i++) {
+                await t.wait(1);
+                if (isOpen() !== before) times++;
+                before = isOpen();
+            }
+            player.stopBuild();
+            both.push(times);
+            player.disconnect();
+            await t.wait(3);
+        }
+        swings[`${kind} with ${item}`] = both.join("/");
+    }
+    t.log("how often it opened or closed in 30 ticks:", swings);
     // Bone meal helps a sapling again and again
     t.set(0, -1, 5, "minecraft:grass_block");
     t.set(0, 0, 5, SAPLING);
@@ -381,7 +411,7 @@ test("somebody who holds the button goes on with the next block", async (t) => {
     const used = 64 - t.carried(player, "minecraft:bone_meal");
     t.log("bone meal used in 40 ticks:", used, t.block(0, 0, 5).typeId);
     t.ok(used >= 2 && used <= 9, `${used} bone meal used in 40 ticks`);
-}, { ticks: 900 });
+}, { ticks: 1400 });
 
 test("everything that opens has the shape of its twin", async (t) => {
     // Without anybody there, the endermites would be gone at once

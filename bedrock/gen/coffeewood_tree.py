@@ -107,6 +107,7 @@ def sapling(pack):
         "embedded_visual": look,
         "flower_pottable": {},
         "collision_box": False,
+        "precipitation_interactions": {"precipitation_behavior": "obstruct_rain"},
         "connection_rule": {"accepts_connections_from": "none"},
         "selection_box": {"origin": [-5, 0, -5], "size": [10, 13, 10]},
         "destructible_by_mining": {"base_time_to_destroy": 0},
