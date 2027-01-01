@@ -153,7 +153,7 @@ def clothes(pack):
     """The clothes of Java, with the peak of the cap in front. The upper edge of this part of the picture is at the back of the head."""
     picture = Image.open(JAVA / "textures/entity/villager/profession/barista.png").convert("RGBA")
     brim = picture.crop((31, 48, 47, 64))
-    if brim.getbbox()[1] < 8:
+    if brim.getbbox() and brim.getbbox()[1] < 8:
         picture.paste(brim.transpose(Image.Transpose.FLIP_TOP_BOTTOM), (31, 48))
     return pack.image("entity/barista", picture)
 
