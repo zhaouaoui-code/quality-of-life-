@@ -14,6 +14,7 @@ async function give(t, player, hammer = {}, slot = 0) {
 const container = (player) => player.getComponent("minecraft:inventory").container;
 const inSlot = (player, slot = 0) => container(player).getItem(slot);
 const equip = (mob) => { for (const [slot, name] of [["head", "helmet"], ["chest", "chestplate"], ["legs", "leggings"], ["feet", "boots"]]) mob.runCommand(`replaceitem entity @s slot.armor.${slot} 0 diamond_${name}`); };
+const undress = (mob) => { for (const slot of ["head", "chest", "legs", "feet"]) mob.runCommand(`replaceitem entity @s slot.armor.${slot} 0 air`); };
 const wornOf = (stack) => {
     const durability = stack?.getComponent("minecraft:durability");
     return durability?.damage;
@@ -84,6 +85,8 @@ async function dummy(t, type, x, y, z, health) {
         mob.addEffect("health_boost", 20000, { amplifier: Math.ceil(health / 4), showParticles: false });
         await t.wait(1);
         mob.getComponent("minecraft:health").setCurrentValue(health);
+        // Some zombies come into the world with armor
+        if (type === "minecraft:zombie") undress(mob);
     }
     return mob;
 }
@@ -998,4 +1001,23 @@ test("ground slam in water and on a ladder", async (t) => {
     t.fill(0, 0, 0, 0, 9, 0, "minecraft:ladder", { facing_direction: 3 });
     t.equal(await slamAt(2), "1,10", "on a ladder");
     t.equal(await slamAt(6), "0,0", "but not far up on it");
+});
+
+test("measure zombies", async (t) => {
+    for (const naked of [false, true]) {
+        const mobs = [];
+        for (let i = 0; i < 150; i++) mobs.push(t.spawn("minecraft:zombie", 0, 0, 0));
+        await t.wait(2);
+        if (naked) mobs.forEach(undress);
+        await t.wait(1);
+        const lost = {};
+        for (const mob of mobs) {
+            const before = t.health(mob);
+            mob.applyDamage(8, { cause: "entityAttack", damagingEntity: mobs[0] === mob ? mobs[1] : mobs[0] });
+            const n = (before - t.health(mob)).toFixed(3);
+            lost[n] = (lost[n] ?? 0) + 1;
+        }
+        t.log("naked", naked, lost);
+        mobs.forEach((mob) => mob.isValid && mob.remove());
+    }
 });
