@@ -484,7 +484,7 @@ have a full bucket from an older version, right-click the ground to put the vill
   - You, villagers, iron golems and your other pets are always safe from it, and so are other players, unless you hit them first where players can fight each other. It leaves mobs that are only
     dangerous when somebody provokes them alone, monsters with a name or a lead or in a boat or minecart, and the pets and horses of other players, unless they attack you or the goat.
   - It doesn't ram zombie villagers that are weak or being cured. Before that they are enemies like all others, so tell your goat to stay when you want to cure one.
-  - It has 30 health instead of 10, and each berry heals 4. Wheat, buckets, leads, name tags and boats work as before. It no longer leaps about or rams others at random. If it dies, you read about it in the chat. Wild goats are the same as always.
+  - It has 30 health instead of 10, and each berry heals 4. Wheat, buckets, leads and name tags work as before, and so do boats and minecarts, but a goat that has an enemy doesn't get in, and none ever gets in with a monster. It no longer leaps about or rams others at random. If it dies, you read about it in the chat. Wild goats are the same as always.
 
 ### Corn and popcorn
 
