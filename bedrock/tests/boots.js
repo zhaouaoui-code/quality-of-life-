@@ -469,6 +469,10 @@ async function craft(t, x, things) {
 }
 
 test("they are like iron boots", async (t) => {
+    // The smithing table asks for one of them before it adds a trim
+    const tags = (type) => new ItemStack(type).getTags().filter((tag) => tag !== "minecraft:iron_tier").sort().join();
+    t.ok(new ItemStack(BOOTS).hasTag("minecraft:trimmable_armors"), "they take trims");
+    t.equal(tags(BOOTS), tags(IRON), "tags");
     const enchantments = ["protection", "fire_protection", "blast_protection", "projectile_protection", "feather_falling", "depth_strider", "frost_walker", "soul_speed", "swift_sneak", "respiration", "thorns", "unbreaking", "mending", "binding", "vanishing", "sharpness"];
     const about = (type) => {
         const stack = new ItemStack(type), durability = stack.getComponent("minecraft:durability"), able = stack.getComponent("minecraft:enchantable");
