@@ -815,11 +815,12 @@ public class DashTest {
 	@GameTest(structure = LONG_ROOM)
 	public void strengthAndWeakness(GameTestHelper helper) {
 		floor(helper);
-		Fighter player = dasher(helper);
 		Map<String, Float> lost = new LinkedHashMap<>();
 
 		for (Holder<MobEffect> effect : List.of(MobEffects.STRENGTH, MobEffects.WEAKNESS)) {
 			for (int level = 1; level <= 2; level++) {
+				// For a moment after a dash nothing bad can happen to them, and that would be a potion too.
+				Fighter player = dasher(helper);
 				player.addEffect(new MobEffectInstance(effect, 1000, level - 1));
 				String name = effect == MobEffects.STRENGTH ? "Strength " + level : "Weakness " + level;
 				lost.put(name, lostTo(helper, player, EntityTypes.HUSK, Enchantments.UNBREAKING, 1));
@@ -842,14 +843,12 @@ public class DashTest {
 				lost.put(name + " and an axe in the middle of it", lost(husk));
 				helper.assertTrue(bleeds(husk) == lost(husk) > 0.0F, "With " + name + " they bleed: " + bleeds(husk));
 				husk.discard();
+				leave(player);
 			}
-
-			player.removeEffect(effect);
 		}
 
 		measured("a dash takes " + lost);
 		helper.assertTrue(List.copyOf(lost.values()).equals(List.of(9.0F, 12.0F, 9.0F, 12.0F, 15.0F, 12.0F, 2.0F, 5.0F, 2.0F, 0.0F, 3.0F, 0.0F)), "It takes " + lost);
-		leave(player);
 		helper.succeed();
 	}
 
