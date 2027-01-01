@@ -96,9 +96,12 @@ function isInside(t, player) {
         return block?.typeId === "minecraft:stone";
     })));
 }
+/** Some husks come with armor. */
+const undress = (mob) => ["head", "chest", "legs", "feet"].forEach((slot) => void mob.runCommand(`replaceitem entity @s slot.armor.${slot} 0 air`));
 /** Somebody who stands there and does nothing by themselves. */
 function still(t, type, x, z, y = 0) {
     const mob = t.spawn(type.includes(":") ? type : M + type, x, y, z);
+    if (type === "husk") undress(mob);
     mob.addEffect("slowness", 20000, { amplifier: 250, showParticles: false });
     mob.addEffect("weakness", 20000, { amplifier: 250, showParticles: false });
     return mob;
@@ -322,6 +325,7 @@ test("through the air", async (t) => {
     // One until the feet are on something
     rest(player, 0);
     await t.wait(8);
+    healthOf(player).resetToMaxValue();
     player.teleport(t.at(0.5, 17, -19.5), { rotation: { x: 0, y: 0 } });
     await t.wait(2);
     await rush(t, player, { ticks: 10 });
@@ -404,7 +408,10 @@ test("nothing hurts meanwhile, and everything does after that", async (t) => {
         await t.wait(3);
         try {
             hit(player, 4, cause, husk);
-        } catch { continue; }
+        } catch {
+            await t.wait(8);
+            continue;
+        }
         await t.wait(1);
         if (lossOf(player)) bad += `${cause}: ${lossOf(player)}. `;
         await t.wait(6);
@@ -988,6 +995,7 @@ async function fight(t, main, off, { dashes = false, blocks = false } = {}) {
     arm(player, made(main), made(off));
     for (const [slot, piece] of [["Head", "helmet"], ["Chest", "chestplate"], ["Legs", "leggings"], ["Feet", "boots"]]) t.wear(player, slot, `minecraft:iron_${piece}`);
     for (let i = 0; i < 6; i++) husks.push(t.spawn("minecraft:husk", Math.round(Math.sin(i * 1.05) * 7), 0, Math.round(Math.cos(i * 1.05) * 7)));
+    husks.forEach(undress);
     let clicked = 0, used = 0;
     while (husks.some((husk) => husk.isValid && healthOf(husk)?.currentValue > 0) && healthOf(player).currentValue > 0 && system.currentTick - start < 900) {
         const near = husks.filter((husk) => husk.isValid && healthOf(husk)?.currentValue > 0).sort((a, b) => dist(a) - dist(b));
