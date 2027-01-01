@@ -603,7 +603,7 @@ public class PanMetalTest {
 	public void tooltipLists(GameTestHelper helper) {
 		List<String> lines = pans(1, SOME).getTooltipLines(Item.TooltipContext.of(level(helper)), null, TooltipFlag.NORMAL).stream().map(Component::getString).toList();
 		helper.assertTrue(lines.equals(List.of("Pan", "Gold Ingot x1", "Gold Nugget x7", "Iron Nugget x3", "Ferrite Dust x2", "Dries coffee berries in the sun",
-				"Hold at a river to pan for gold or iron", "Rivers near deserts, mesas and cherry groves")), "It says " + lines);
+				"Hold at a river to pan for gold or iron", "Rivers near deserts, mesas, cherry groves and pale gardens")), "It says " + lines);
 		helper.succeed();
 	}
 

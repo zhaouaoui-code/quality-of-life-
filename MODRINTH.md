@@ -83,7 +83,7 @@ Small **cafés** out of coffee wood stand in savannas that you newly explore. A 
 With cheats on, `/teleport cafe` brings you to the nearest one.
 
 The pan also **finds gold and iron in rivers**: hold right-click with it at the water to scoop up sand and swirl it out. Rivers near deserts and mesas have gold nuggets, and mesas have the most.
-Rivers near cherry groves have iron nuggets and **ferrite dust**. With a lot of luck it is a whole ingot. After a while that part of the river is empty, and fills up again with time. Everything stays in the pan until you put it down and right-click it.
+Rivers near cherry groves have iron nuggets and **ferrite dust**, and those near pale gardens have half as much of them. With a lot of luck it is a whole ingot. After a while that part of the river is empty, and fills up again with time. Everything stays in the pan until you put it down and right-click it.
 
 The trees are made of **coffee wood**, a new light red-brown wood with everything that the other woods have: planks, stairs, slabs, fences, doors, trapdoors, shelves, signs, hanging signs, boats and more.
 Plant **coffee saplings** to grow your own. A tree gives back about two of them.
@@ -194,7 +194,7 @@ Some have an opening between the trees. For others a **small spike of thermite**
 
 ### Slash Katana and Dash Katana
 
-Smelt **ferrite dust**, which you find while panning in rivers near cherry groves, into nuggets of **purest iron**. 9 of them make an ingot, and **2 ingots above a wave rod are a Slash Katana**, or **above a graze rod a Dash Katana**.
+Smelt **ferrite dust**, which you find while panning in rivers near cherry groves and pale gardens, into nuggets of **purest iron**. 9 of them make an ingot, and **2 ingots above a wave rod are a Slash Katana**, or **above a graze rod a Dash Katana**.
 
 - One katana is as good as an iron sword.
 - **With a katana in each hand your clicks become a swing, two cuts and three cuts.** The big level swing sweeps everybody beside its target. Each of the steep cuts hits one enemy with full damage: first the one you point at, and then the nearest others in front of you, but not villagers, golems and pets. If nobody else is there, all of them hit the same one. So 3 clicks are 6 hits, and you click faster too. They push enemies back much less than a sword does, so you can keep hitting them.
@@ -285,7 +285,7 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 - New: coffee. Sprinting costs no hunger for 3, 6 or 9 minutes.
 - New: the barista, a villager who works at a French press, buys berries and beans, and sells coffee. With the mod Villagers and Buckets you can carry baristas in a bucket.
 - New: cafés in savannas, in newly generated land, each with a barista, a French press and 2 chests. `/teleport cafe` and `/tp cafe` bring you to the nearest one. You need cheats for that.
-- New: panning for gold and iron. Hold right-click with the pan at the water of a river: near deserts and mesas for gold, and near cherry groves for iron and ferrite dust. A part of a river is empty after 40 scoops and fills up again within a day. Put the pan down and right-click it to take everything out.
+- New: panning for gold and iron. Hold right-click with the pan at the water of a river: near deserts and mesas for gold, and near cherry groves and pale gardens for iron and ferrite dust. A part of a river is empty after 40 scoops and fills up again within a day. Put the pan down and right-click it to take everything out.
 - New: goats can be tamed with coffee berries. They follow you and ram your enemies. Wild goats are the same as before.
 - New: the Slash Katana, made of 2 purest iron ingots above a wave rod. Purest iron comes from ferrite dust in a furnace. One katana is like an iron sword. With one in each hand, your clicks become a big swing that sweeps, two cuts for up to 2 enemies, and three cuts for up to 3 enemies. Press T to cross them: for 2.5 seconds they block what a shield blocks, for a little food and durability, and then letting them down throws enemies back. After that you rest for 15 seconds.
 - New: the Dash Katana, made of 2 purest iron ingots above a graze rod. It cuts like a Slash Katana. With it in your main hand and any katana in the other one, press T to dash 7 blocks through your enemies. Nothing hurts you on the way, up to 5 of them lose 3 hearts and bleed for 2 seconds, and in the air it makes your jump longer. After that you rest for 10 seconds.

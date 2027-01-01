@@ -24,7 +24,6 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.Vec3;
-import org.jspecify.annotations.Nullable;
 
 /** Places the pan, and whoever holds it at a river near gold or iron pans in the water. Holding the button goes on with it. What it finds stays in the pan. */
 public class PanItem extends BlockItem {
@@ -45,19 +44,42 @@ public class PanItem extends BlockItem {
 		}
 
 		RiverWater river = RiverWater.before(player, context.getClickLocation());
-		return river == null && !RiverWater.isBetweenWaves(player) ? super.useOn(context) : pan(player, context.getHand(), river);
+
+		if (river != null) {
+			return pan(player, context.getHand(), river);
+		}
+
+		return RiverWater.isBetweenWaves(player) ? surface(player) : super.useOn(context);
 	}
 
 	/** Called when nothing but water is near enough. */
 	@Override
 	public InteractionResult use(Level level, Player player, InteractionHand hand) {
-		RiverWater river = player.isSecondaryUseActive() ? null : RiverWater.lookedAt(player);
-		return river == null ? super.use(level, player, hand) : pan(player, hand, river);
+		if (player.isSecondaryUseActive()) {
+			return super.use(level, player, hand);
+		}
+
+		RiverWater river = RiverWater.lookedAt(player);
+
+		if (river != null) {
+			return pan(player, hand, river);
+		}
+
+		return RiverWater.isBetweenWaves(player) ? surface(player) : super.use(level, player, hand);
+	}
+
+	/** Someone stands or swims in a river with their eyes just below the surface. They don't want to lose the pan to its bed, and nobody can pan from there. */
+	private InteractionResult surface(Player player) {
+		if (player instanceof ServerPlayer swimmer && mayPan(player, player.blockPosition())) {
+			swimmer.sendOverlayMessage(Component.translatable(getDescriptionId() + ".below"));
+		}
+
+		return InteractionResult.FAIL;
 	}
 
 	/** Clients only know that the button is held. The server decides if there is anything to pan for. */
-	private static InteractionResult pan(Player player, InteractionHand hand, @Nullable RiverWater river) {
-		if (river == null || !mayPan(player, river.pos())) {
+	private static InteractionResult pan(Player player, InteractionHand hand, RiverWater river) {
+		if (!mayPan(player, river.pos())) {
 			return InteractionResult.FAIL;
 		}
 

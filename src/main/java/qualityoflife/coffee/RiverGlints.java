@@ -72,7 +72,7 @@ public final class RiverGlints {
 			return false;
 		}
 
-		level.sendParticles(player, deposit == Deposit.CHERRY_GROVE ? Coffee.IRON_GLINT : Coffee.GOLD_GLINT, false, false, x, pos.getY() + fluid.getHeight(level, pos) + 0.03, z, 1, 0.0, 0.0, 0.0, 0.0);
+		level.sendParticles(player, deposit.isIron() ? Coffee.IRON_GLINT : Coffee.GOLD_GLINT, false, false, x, pos.getY() + fluid.getHeight(level, pos) + 0.03, z, 1, 0.0, 0.0, 0.0, 0.0);
 		return true;
 	}
 }

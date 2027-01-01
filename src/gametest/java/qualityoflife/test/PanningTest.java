@@ -1,13 +1,14 @@
 package qualityoflife.test;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -68,9 +69,12 @@ public class PanningTest {
 	private static final Vec3 SURFACE = new Vec3(1.8, 1.889, 1.5);
 	/** In another corner of the test, as far away from the water as the nearest land that counts. */
 	private static final BlockPos LAND = new BlockPos(6, 0, 6);
+	/** Without the blocks beside it noticing anything. */
+	private static final int QUIETLY = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
 	private static final Vec3 STANDING = new Vec3(3.1, 2.0, 1.5);
 	private static final String EMPTY = "This part of the river is empty. Try further along or come back later";
 	private static final String NOTHING = "There is no gold or iron in this river";
+	private static final String BELOW = "Your head has to be above the water to pan";
 
 	/** Someone with two pans who stands at a river near a mesa and looks at the water. */
 	static CoffeeTest.Reader start(GameTestHelper helper) {
@@ -453,8 +457,10 @@ public class PanningTest {
 				},
 				"in adventure mode", (player, standing) -> player.setGameMode(GameType.ADVENTURE),
 				"between the waves", (player, standing) -> player.snapTo(standing.subtract(0.0, 1.62 + 0.3, 0.0)));
+		Map<String, String> messages = Map.of("in an empty river", EMPTY, "in a river without gold", NOTHING, "between the waves", BELOW);
 
-		for (int depth : List.of(1, 3)) {
+		// In the last one the bed is too far away to click on.
+		for (int depth : List.of(1, 3, 5)) {
 			reasons.forEach((reason, change) -> inRiver(helper, reason.endsWith("without gold") ? Map.of() : wide(Biomes.BADLANDS, 0), () -> {
 				CoffeeTest.ground(helper, Blocks.STONE);
 				fill(helper, depth);
@@ -471,6 +477,7 @@ public class PanningTest {
 				}
 
 				helper.assertTrue(player.getMainHandItem().getCount() == 2, "They lost a pan " + reason);
+				helper.assertTrue(Objects.equals(player.message, messages.get(reason)), "It says " + player.message + " " + reason + ", " + depth + " deep");
 				end(helper, player);
 			}));
 		}
@@ -593,6 +600,7 @@ public class PanningTest {
 		for (BlockPos way : List.of(new BlockPos(8, 0, 0), new BlockPos(0, 0, -16), new BlockPos(-17, 0, 17), new BlockPos(0, 0, 32), new BlockPos(-32, 0, 0), new BlockPos(0, 64, 8), new BlockPos(32, 64, 0))) {
 			assertRiver(helper, Map.of(way, Biomes.DESERT), Deposit.DESERT);
 			assertRiver(helper, Map.of(way, Biomes.CHERRY_GROVE), Deposit.CHERRY_GROVE);
+			assertRiver(helper, Map.of(way, Biomes.PALE_GARDEN), Deposit.PALE_GARDEN);
 			assertRiver(helper, Map.of(way, Biomes.SAVANNA), null);
 
 			for (ResourceKey<Biome> mesa : List.of(Biomes.BADLANDS, Biomes.WOODED_BADLANDS, Biomes.ERODED_BADLANDS)) {
@@ -603,6 +611,7 @@ public class PanningTest {
 		// Iron comes from further away than gold.
 		for (BlockPos way : List.of(new BlockPos(40, 0, 0), new BlockPos(0, 64, -48), new BlockPos(-40, 0, 40), new BlockPos(0, 0, 64), new BlockPos(-64, 64, 0))) {
 			assertRiver(helper, Map.of(way, Biomes.CHERRY_GROVE), Deposit.CHERRY_GROVE);
+			assertRiver(helper, Map.of(way, Biomes.PALE_GARDEN), Deposit.PALE_GARDEN);
 			assertRiver(helper, Map.of(way, Biomes.DESERT), null);
 			assertRiver(helper, Map.of(way, Biomes.BADLANDS), null);
 		}
@@ -610,7 +619,7 @@ public class PanningTest {
 		BlockPos near = new BlockPos(8, 0, 0);
 		BlockPos far = new BlockPos(16, 0, 0);
 		BlockPos farOnTheOtherSide = new BlockPos(-16, 0, 0);
-		Map<ResourceKey<Biome>, Deposit> lands = Map.of(Biomes.DESERT, Deposit.DESERT, Biomes.BADLANDS, Deposit.MESA, Biomes.CHERRY_GROVE, Deposit.CHERRY_GROVE);
+		Map<ResourceKey<Biome>, Deposit> lands = Map.of(Biomes.DESERT, Deposit.DESERT, Biomes.BADLANDS, Deposit.MESA, Biomes.CHERRY_GROVE, Deposit.CHERRY_GROVE, Biomes.PALE_GARDEN, Deposit.PALE_GARDEN);
 		lands.forEach((land, deposit) -> lands.forEach((other, otherDeposit) -> {
 			if (land != other) {
 				assertRiver(helper, Map.of(near, land, far, other), deposit);
@@ -619,25 +628,29 @@ public class PanningTest {
 		}));
 		// A desert that is too far away for gold doesn't keep the iron away.
 		assertRiver(helper, Map.of(new BlockPos(40, 0, 0), Biomes.DESERT, new BlockPos(-56, 0, 0), Biomes.CHERRY_GROVE), Deposit.CHERRY_GROVE);
-		helper.assertTrue(List.of(Deposit.values()).equals(List.of(Deposit.MESA, Deposit.DESERT, Deposit.CHERRY_GROVE)), "The order is wrong");
+		helper.assertTrue(List.of(Deposit.values()).equals(List.of(Deposit.MESA, Deposit.DESERT, Deposit.CHERRY_GROVE, Deposit.PALE_GARDEN)), "The order is wrong");
 		helper.succeed();
 	}
 
-	/** Does something in water that belongs to this land, as high as the sea, with a river that far away. */
-	private static void atEdge(GameTestHelper helper, ResourceKey<Biome> land, @Nullable BlockPos river, Runnable test) {
+	/** Does something in water that belongs to this land, as high as the sea, with these biomes around it. And so far there is more water. */
+	private static void atEdge(GameTestHelper helper, ResourceKey<Biome> land, Map<BlockPos, ResourceKey<Biome>> biomes, BlockPos canal, Runnable test) {
+		ServerLevel level = helper.getLevel();
+		BlockPos water = helper.absolutePos(RIVER);
+		BlockPos corner = water.offset(canal.getX(), 0, 0);
+		Map<BlockPos, BlockState> before = new HashMap<>();
+		dig(helper);
+		Stream.concat(BlockPos.betweenClosedStream(water, corner), BlockPos.betweenClosedStream(corner, water.offset(canal))).map(BlockPos::immutable).forEach(pos -> before.put(pos, level.getBlockState(pos)));
 		inRiver(helper, Map.of(), () -> {
 			setBiomeOfWater(helper, land);
-
-			if (river != null) {
-				setBiome(helper, river, Biomes.RIVER);
-			}
-
-			SeaLevel.level = helper.absolutePos(RIVER).getY() + 1;
+			biomes.forEach((way, biome) -> setBiome(helper, way, biome));
+			before.keySet().forEach(pos -> level.setBlock(pos, Blocks.WATER.defaultBlockState(), QUIETLY));
+			SeaLevel.level = water.getY() + 1;
 
 			try {
 				test.run();
 			} finally {
 				SeaLevel.level = null;
+				before.forEach((pos, state) -> level.setBlock(pos, state, QUIETLY));
 			}
 		});
 	}
@@ -646,41 +659,48 @@ public class PanningTest {
 	@GameTest(environment = QualityOfLifeTests.ALONE, skyAccess = true)
 	public void edgesOfRivers(GameTestHelper helper) {
 		BlockPos near = new BlockPos(8, 0, 0);
+		BlockPos far = new BlockPos(0, 0, 24);
 
-		for (BlockPos way : List.of(near, new BlockPos(0, 0, -12), new BlockPos(-16, 0, 0), new BlockPos(11, 0, 11))) {
-			Map.of(Biomes.DESERT, Deposit.DESERT, Biomes.BADLANDS, Deposit.MESA, Biomes.WOODED_BADLANDS, Deposit.MESA).forEach((land, expected) -> atEdge(helper, land, way, () ->
+		for (BlockPos way : List.of(near, new BlockPos(0, 0, -12), new BlockPos(-16, 0, 0), new BlockPos(11, 0, 11), far, new BlockPos(-32, 0, 0), new BlockPos(30, 0, -30), new BlockPos(48, 0, 0))) {
+			Map.of(Biomes.DESERT, Deposit.DESERT, Biomes.BADLANDS, Deposit.MESA, Biomes.WOODED_BADLANDS, Deposit.MESA).forEach((land, expected) -> atEdge(helper, land, Map.of(way, Biomes.RIVER), way, () ->
 					helper.assertTrue(deposit(helper) == expected, "With a river " + way.toShortString() + " away, water in " + land.identifier() + " has " + deposit(helper))));
 		}
 
-		// Wells, farms and pools, and a river that is too far away.
+		// Wells, farms and pools, also beside a river, and a river that is too far away.
 		for (ResourceKey<Biome> land : List.of(Biomes.DESERT, Biomes.BADLANDS)) {
-			for (BlockPos way : Arrays.asList(null, new BlockPos(24, 0, 0), new BlockPos(0, 0, -24))) {
-				atEdge(helper, land, way, () -> assertPlaces(helper, "in " + land.identifier() + " with a river " + way));
-			}
+			atEdge(helper, land, Map.of(), far, () -> assertPlaces(helper, "in " + land.identifier()));
+			atEdge(helper, land, Map.of(near, Biomes.RIVER), BlockPos.ZERO, () -> assertPlaces(helper, "in " + land.identifier() + " beside a river"));
+			atEdge(helper, land, Map.of(far, Biomes.RIVER), far.north(4), () -> assertPlaces(helper, "in " + land.identifier() + " where the water ends before the river"));
+			atEdge(helper, land, Map.of(far.multiply(3), Biomes.RIVER), far.multiply(3), () -> assertPlaces(helper, "in " + land.identifier() + " with a river far away"));
 		}
+
+		// The sea counts where it is nearer.
+		atEdge(helper, Biomes.DESERT, Map.of(far, Biomes.RIVER, near, Biomes.OCEAN), far, () -> assertPlaces(helper, "near the sea"));
+		atEdge(helper, Biomes.DESERT, Map.of(near, Biomes.RIVER, far, Biomes.OCEAN), near, () -> helper.assertTrue(deposit(helper) == Deposit.DESERT, "The sea is far away, and there is " + deposit(helper)));
 
 		// Poured water above a river, and a cave below it.
 		for (int height : List.of(-1, 1)) {
-			atEdge(helper, Biomes.DESERT, near, () -> {
+			atEdge(helper, Biomes.DESERT, Map.of(near, Biomes.RIVER), near, () -> {
 				SeaLevel.level += height;
 				assertPlaces(helper, "with the sea " + height + " higher");
 			});
 		}
 
-		for (ResourceKey<Biome> land : List.of(Biomes.OCEAN, Biomes.BEACH, Biomes.PLAINS, Biomes.SWAMP, Biomes.CHERRY_GROVE)) {
-			atEdge(helper, land, near, () -> assertPlaces(helper, "in " + land.identifier()));
+		for (ResourceKey<Biome> land : List.of(Biomes.OCEAN, Biomes.BEACH, Biomes.PLAINS, Biomes.SWAMP, Biomes.CHERRY_GROVE, Biomes.PALE_GARDEN)) {
+			atEdge(helper, land, Map.of(near, Biomes.RIVER), near, () -> assertPlaces(helper, "in " + land.identifier()));
 		}
 
 		PanningLuck.find(new Deposit.Find(Metal.GOLD_NUGGET, 1));
 
 		for (ResourceKey<Biome> land : List.of(Biomes.DESERT, Biomes.BADLANDS)) {
-			atEdge(helper, land, near, () -> {
-				dig(helper);
-				CoffeeTest.Reader player = wade(helper, STANDING, SURFACE);
-				assertPans(helper, player, "at the edge in " + land.identifier());
-				helper.assertTrue(!glints(helper, player).isEmpty(), "Nothing sparkles at the edge in " + land.identifier());
-				end(helper, player);
-			});
+			for (BlockPos way : List.of(near, far)) {
+				atEdge(helper, land, Map.of(way, Biomes.RIVER), way, () -> {
+					CoffeeTest.Reader player = wade(helper, STANDING, SURFACE);
+					assertPans(helper, player, "at the edge in " + land.identifier());
+					helper.assertTrue(!glints(helper, player).isEmpty(), "Nothing sparkles at the edge in " + land.identifier());
+					end(helper, player);
+				});
+			}
 		}
 
 		PanningLuck.end();
@@ -688,9 +708,45 @@ public class PanningTest {
 		helper.succeed();
 	}
 
+	/** A lake in a desert that isn't joined to the river beside it. This is the longest search for one. */
+	@GameTest(environment = QualityOfLifeTests.ALONE)
+	public void lakesDontTakeLong(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		// There is nothing in the air.
+		BlockPos up = new BlockPos(0, 40, 0);
+		BlockPos middle = helper.absolutePos(RIVER).offset(up);
+		List<BlockPos> lake = BlockPos.betweenClosedStream(middle.offset(-56, 0, -56), middle.offset(44, 0, 56)).map(BlockPos::immutable).toList();
+		Map<BlockPos, ResourceKey<Biome>> biomes = new HashMap<>(Map.of(up.offset(48, 0, 0), Biomes.RIVER));
+		BlockPos.betweenClosed(-2, -2, -2, 2, 2, 2).forEach(pos -> biomes.put(pos.multiply(4).offset(up), Biomes.DESERT));
+		inRiver(helper, biomes, () -> {
+			lake.forEach(pos -> level.setBlock(pos, Blocks.WATER.defaultBlockState(), QUIETLY));
+			SeaLevel.level = middle.getY() + 1;
+
+			try {
+				helper.assertTrue(level.getBiome(middle).is(Biomes.DESERT) && Deposit.at(level, middle) == null, "There is " + Deposit.at(level, middle) + " in a lake");
+				int searches = 500;
+				long time = System.nanoTime();
+
+				for (int i = 0; i < searches; i++) {
+					Deposit.at(level, middle);
+				}
+
+				long each = (System.nanoTime() - time) / searches;
+				System.out.println("COFFEE looking for a river around a lake in a desert takes " + each + " ns");
+				helper.assertTrue(each < 2000000, "It takes " + each + " ns");
+				// And with the last bit of water to it, it is an edge of this river.
+				BlockPos.betweenClosed(middle.offset(45, 0, 0), middle.offset(48, 0, 0)).forEach(pos -> level.setBlock(pos, Blocks.WATER.defaultBlockState(), QUIETLY));
+				helper.assertTrue(Deposit.at(level, middle) == Deposit.DESERT, "There is " + Deposit.at(level, middle) + " in a wide river");
+			} finally {
+				SeaLevel.level = null;
+				BlockPos.betweenClosed(middle.offset(-56, 0, -56), middle.offset(48, 0, 56)).forEach(pos -> level.setBlock(pos, Blocks.AIR.defaultBlockState(), QUIETLY));
+			}
+		});
+		helper.succeed();
+	}
+
 	/** There is nothing in the water, and no message, and the pan goes into it like any other block. */
 	private static void assertPlaces(GameTestHelper helper, String where) {
-		dig(helper);
 		CoffeeTest.Reader player = wade(helper, STANDING, SURFACE);
 		helper.assertTrue(deposit(helper) == null, "There is " + deposit(helper) + " " + where);
 		helper.assertTrue(glints(helper, player).isEmpty(), "Something sparkles " + where);
@@ -706,7 +762,7 @@ public class PanningTest {
 		BlockPos tooFar = new BlockPos(36, 0, 0);
 		BlockPos tooFarForIron = new BlockPos(0, 0, 72);
 
-		for (Map<BlockPos, ResourceKey<Biome>> biomes : List.<Map<BlockPos, ResourceKey<Biome>>>of(Map.of(), Map.of(tooFar, Biomes.BADLANDS, tooFar.multiply(-1), Biomes.DESERT, tooFarForIron, Biomes.CHERRY_GROVE))) {
+		for (Map<BlockPos, ResourceKey<Biome>> biomes : List.<Map<BlockPos, ResourceKey<Biome>>>of(Map.of(), Map.of(tooFar, Biomes.BADLANDS, tooFar.multiply(-1), Biomes.DESERT, tooFarForIron, Biomes.CHERRY_GROVE, tooFarForIron.multiply(-1), Biomes.PALE_GARDEN))) {
 			inRiver(helper, biomes, () -> {
 				helper.assertTrue(deposit(helper) == null, "There is something although there is only " + biomes);
 				dig(helper);
@@ -736,7 +792,7 @@ public class PanningTest {
 			}
 
 			long each = (System.nanoTime() - time) / searches;
-			System.out.println("COFFEE looking for a desert, a mesa or a cherry grove around a river takes " + each + " ns");
+			System.out.println("COFFEE looking for a desert, a mesa, a cherry grove or a pale garden around a river takes " + each + " ns");
 			helper.assertTrue(each < 200000, "It takes " + each + " ns");
 		});
 		empty(helper);
@@ -759,19 +815,21 @@ public class PanningTest {
 				dustWithMetal += finds.size() == 2 ? 1 : 0;
 			}
 
-			boolean iron = deposit == Deposit.CHERRY_GROVE;
+			boolean iron = deposit.isIron();
+			boolean half = deposit == Deposit.DESERT || deposit == Deposit.PALE_GARDEN;
 			Metal nugget = iron ? Metal.IRON_NUGGET : Metal.GOLD_NUGGET;
 			Metal ingot = iron ? Metal.IRON_INGOT : Metal.GOLD_INGOT;
 			double one = counts.getOrDefault(new Deposit.Find(nugget, 1), 0) / (double) scoops;
 			double two = counts.getOrDefault(new Deposit.Find(nugget, 2), 0) / (double) scoops;
 			double ingots = counts.getOrDefault(new Deposit.Find(ingot, 1), 0) / (double) scoops;
 			double dust = counts.getOrDefault(new Deposit.Find(Metal.FERRITE_DUST, 1), 0) / (double) scoops;
+			double dustOdds = deposit == Deposit.CHERRY_GROVE ? 1.0 / 8.0 : deposit == Deposit.PALE_GARDEN ? 1.0 / 16.0 : 0.0;
 			System.out.println("COFFEE of " + scoops + " scoops near a " + deposit + " " + counts + ", " + dustWithMetal + " times dust and metal together");
 			helper.assertTrue(Math.abs(ingots - 1.0 / 300.0) < 0.0006, "An ingot is in " + ingots);
-			helper.assertTrue(Math.abs(one + two - (deposit == Deposit.DESERT ? 1.0 / 8.0 : 1.0 / 4.0)) < 0.005, "Nuggets are in " + (one + two));
-			helper.assertTrue(deposit == Deposit.DESERT ? two == 0.0 : Math.abs(one - two) < 0.005, one + " times one and " + two + " times two");
-			helper.assertTrue(iron ? Math.abs(dust - 0.125) < 0.003 && Math.abs(dustWithMetal / (double) scoops - 0.0317) < 0.002 : dust == 0.0, "Dust is in " + dust + ", with metal " + dustWithMetal);
-			helper.assertTrue(counts.size() == (deposit == Deposit.DESERT ? 2 : iron ? 4 : 3), "There is something else in " + counts);
+			helper.assertTrue(Math.abs(one + two - (half ? 1.0 / 8.0 : 1.0 / 4.0)) < 0.005, "Nuggets are in " + (one + two));
+			helper.assertTrue(half ? two == 0.0 : Math.abs(one - two) < 0.005, one + " times one and " + two + " times two");
+			helper.assertTrue(Math.abs(dust - dustOdds) < 0.003 && Math.abs(dustWithMetal / (double) scoops - dustOdds * (one + two + ingots)) < 0.002 && (iron || dust == 0.0), "Dust is in " + dust + ", with metal " + dustWithMetal);
+			helper.assertTrue(counts.size() == (half ? 2 : 3) + (iron ? 1 : 0), "There is something else in " + counts);
 		}
 
 		helper.succeed();
@@ -780,17 +838,18 @@ public class PanningTest {
 	/** Real luck, and really out of the water. */
 	@GameTest(environment = QualityOfLifeTests.ALONE)
 	public void findsSomething(GameTestHelper helper) {
-		findsSomething(helper, new BlockPos(0, 0, 24), Biomes.BADLANDS, Metal.GOLD_NUGGET);
-		findsSomething(helper, new BlockPos(0, 64, 40), Biomes.CHERRY_GROVE, Metal.IRON_NUGGET);
+		findsSomething(helper, new BlockPos(0, 0, 24), Biomes.BADLANDS, Metal.GOLD_NUGGET, 80);
+		findsSomething(helper, new BlockPos(0, 64, 40), Biomes.CHERRY_GROVE, Metal.IRON_NUGGET, 80);
+		findsSomething(helper, new BlockPos(64, 0, 0), Biomes.PALE_GARDEN, Metal.IRON_NUGGET, 160);
 		helper.succeed();
 	}
 
-	private static void findsSomething(GameTestHelper helper, BlockPos way, ResourceKey<Biome> land, Metal nugget) {
+	private static void findsSomething(GameTestHelper helper, BlockPos way, ResourceKey<Biome> land, Metal nugget, int scoops) {
 		inRiver(helper, Map.of(way, land), () -> {
 			dig(helper);
 			CoffeeTest.Reader player = wade(helper, STANDING, SURFACE);
 
-			for (int i = 0; i < 80; i++) {
+			for (int i = 0; i < scoops; i++) {
 				scoop(helper, player);
 
 				if (i % 30 == 29) {
@@ -799,11 +858,11 @@ public class PanningTest {
 			}
 
 			Map<Metal, Integer> found = metal(player.getMainHandItem());
-			System.out.println("COFFEE 80 scoops in a river near " + land.identifier() + " gave " + found);
+			System.out.println("COFFEE " + scoops + " scoops in a river near " + land.identifier() + " gave " + found);
 			helper.assertTrue(CoffeeTest.items(helper).isEmpty(), "On the ground there are " + CoffeeTest.items(helper));
 			end(helper, player);
 			empty(helper);
-			helper.assertTrue(found.getOrDefault(nugget, 0) >= 5 && found.getOrDefault(nugget, 0) <= 64, "80 scoops gave " + found);
+			helper.assertTrue(found.getOrDefault(nugget, 0) >= 5 && found.getOrDefault(nugget, 0) <= 64, scoops + " scoops gave " + found);
 		});
 	}
 
@@ -942,6 +1001,37 @@ public class PanningTest {
 		helper.succeed();
 	}
 
+	/** New sand only settles while nobody pans there, so many slow scoops don't bring more than fast ones. */
+	@GameTest(environment = QualityOfLifeTests.ALONE)
+	public void nothingSettlesWhilePanning(GameTestHelper helper) {
+		CoffeeTest.Reader player = start(helper);
+		PanningLuck.find();
+		CoffeeTest.withClock(helper, () -> {
+			long clock = 1000000;
+
+			for (int i = 1; i <= RiverStretch.SCOOPS; i++) {
+				CoffeeTest.setClock(helper, clock);
+				helper.assertTrue(!isEmpty(helper), "It was empty after " + (i - 1) + " scoops");
+				scoop(helper, player);
+				helper.assertTrue(taken(helper) == i, "After " + i + " scoops there are " + taken(helper) + " missing");
+				clock += RiverStretch.TICKS_PER_SCOOP - 1;
+			}
+
+			helper.assertTrue(isEmpty(helper), "There is still something left");
+			refill(helper);
+			CoffeeTest.setClock(helper, clock);
+			scoop(helper, player);
+			scoop(helper, player);
+			CoffeeTest.setClock(helper, clock + RiverStretch.TICKS_PER_SCOOP);
+			scoop(helper, player);
+			helper.assertTrue(taken(helper) == 2, "After a break of 30 seconds there are " + taken(helper) + " missing");
+		});
+		PanningLuck.end();
+		end(helper, player);
+		empty(helper);
+		helper.succeed();
+	}
+
 	/** They are saved with the world, and are cheap. */
 	@GameTest(environment = QualityOfLifeTests.ALONE)
 	public void remembersRivers(GameTestHelper helper) {
@@ -969,7 +1059,7 @@ public class PanningTest {
 	/** Only who holds a pan sees something sparkle, and only where there is still something. */
 	@GameTest(environment = QualityOfLifeTests.ALONE, skyAccess = true)
 	public void sparkles(GameTestHelper helper) {
-		Map<ResourceKey<Biome>, Object> lands = Map.of(Biomes.BADLANDS, Coffee.GOLD_GLINT, Biomes.DESERT, Coffee.GOLD_GLINT, Biomes.CHERRY_GROVE, Coffee.IRON_GLINT);
+		Map<ResourceKey<Biome>, Object> lands = Map.of(Biomes.BADLANDS, Coffee.GOLD_GLINT, Biomes.DESERT, Coffee.GOLD_GLINT, Biomes.CHERRY_GROVE, Coffee.IRON_GLINT, Biomes.PALE_GARDEN, Coffee.IRON_GLINT);
 		lands.forEach((land, particle) -> {
 			inRiver(helper, wide(land, 0), () -> {
 				CoffeeTest.ground(helper, Blocks.STONE);

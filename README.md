@@ -425,12 +425,14 @@ have a full bucket from an older version, right-click the ground to put the vill
   | Mesas, up to 32 blocks away | 1 or 2 gold nuggets | 1 of 4 scoops |
   | Cherry groves, up to 64 blocks away | 1 or 2 iron nuggets | 1 of 4 scoops |
   | Cherry groves as well, on its own | 1 ferrite dust | 1 of 8 scoops |
+  | Pale gardens, up to 64 blocks away | 1 iron nugget | 1 of 8 scoops |
+  | Pale gardens as well, on its own | 1 ferrite dust | 1 of 16 scoops |
   | All of these rivers | a whole ingot instead of nuggets, gold or iron | 1 of 300 scoops |
 
   - The nearest land decides what a river has. Other rivers have nothing, and the game says so.
-  - In deserts and mesas a river has gold along its whole width. Wells, pools, water from a bucket, lakes and the sea are no rivers, so there you put the pan down as on any block.
+  - In deserts and mesas a river has gold along its whole width, also where its water belongs to the desert or mesa already, up to 48 blocks away from the river itself. Wells, pools, water from a bucket, lakes that no river flows into and the sea are no rivers, so there you put the pan down as on any block.
   - **A river runs out:** every part of it, 16 by 16 blocks, has 40 scoops. Then it is empty, for everyone, and you have to go along the river or come back later.
-  - **And it fills up again:** the river brings one scoop every 30 seconds, also while you sleep or are far away. An empty part works again after 5 minutes, and has everything again after a day of 20 minutes.
+  - **And it fills up again:** the river brings one scoop every 30 seconds as long as nobody pans there, also while you sleep or are far away. Every scoop that someone takes starts these 30 seconds again. An empty part works again after 5 minutes, and has everything again after a day of 20 minutes.
   - With a pan in your hand you see gold or iron sparkle on the water now and then, where there is still some.
   - What you find stays in the pan, and you see it lie there, also in your hand. Up to 64 of each kind fit in. What is too much falls on the ground.
   - To take it out, put the pan down and right-click it. You get all of it at once. Sneak and right-click to put the pan down in a river.
@@ -496,7 +498,7 @@ of halls and tunnels about 100 blocks across, with ledges, pillars, pools and gl
 
 Two swords out of purest iron, and the only ones that are worth holding in both hands. They cut in the same way, and differ in what they do together when you press T.
 
-- **Purest iron:** smelt **ferrite dust**, which you pan for in rivers near cherry groves, in a furnace or a blast furnace. Each makes a purest iron nugget, and 9 nuggets are an ingot. Or smelt iron ferrite from ferrite caves: 1 makes a whole ingot. Purest iron is not iron: recipes that need iron don't take it, and the other way round.
+- **Purest iron:** smelt **ferrite dust**, which you pan for in rivers near cherry groves and pale gardens, in a furnace or a blast furnace. Each makes a purest iron nugget, and 9 nuggets are an ingot. Or smelt iron ferrite from ferrite caves: 1 makes a whole ingot. Purest iron is not iron: recipes that need iron don't take it, and the other way round.
 - **Slash Katana:** 2 purest iron ingots above a **wave rod**, which waves drop. **Dash Katana:** 2 purest iron ingots above a **graze rod**, which grazes drop. One katana is like an iron sword: as much damage, as fast, the same enchantments, and it lasts as long. Purest iron ingots repair it in an anvil.
 - **A katana in each hand, no matter which:** your clicks follow a pattern: **a swing, two cuts, three cuts**, and then over again.
   - The **swing** is one big level swing of your main hand. It hits like a sword, and sweeps like one: everybody beside the target gets pushed back a little and 1 damage, more with Sweeping Edge. Unlike a sword it also does that while you run or jump.

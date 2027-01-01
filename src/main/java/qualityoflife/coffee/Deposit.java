@@ -15,18 +15,15 @@ import org.jspecify.annotations.Nullable;
 
 /** The gold and iron that rivers bring from the land around them. If a river is equally far away from two of them, the first one counts. */
 public enum Deposit {
-	MESA(Metal.GOLD_NUGGET, Metal.GOLD_INGOT, 4, 2),
-	DESERT(Metal.GOLD_NUGGET, Metal.GOLD_INGOT, 8, 1),
-	CHERRY_GROVE(Metal.IRON_NUGGET, Metal.IRON_INGOT, 4, 2);
+	MESA(Metal.GOLD_NUGGET, Metal.GOLD_INGOT, 4, 2, 0, 32),
+	DESERT(Metal.GOLD_NUGGET, Metal.GOLD_INGOT, 8, 1, 0, 32),
+	/** They are high up in the mountains, so few rivers come nearer. */
+	CHERRY_GROVE(Metal.IRON_NUGGET, Metal.IRON_INGOT, 4, 2, 8, 64),
+	PALE_GARDEN(Metal.IRON_NUGGET, Metal.IRON_INGOT, 8, 1, 16, 64);
 
 	/** One in this many scoops has an ingot in it, everywhere. */
 	public static final int INGOT_ODDS = 300;
-	/** And one in this many has ferrite dust in it where there is iron, no matter what else. */
-	public static final int DUST_ODDS = 8;
-	/** How far a river can be from the desert or mesa that its gold comes from. */
-	private static final int GOLD_REACH = 32;
-	/** Cherry groves are high up in the mountains, so few rivers come nearer. */
-	private static final int IRON_REACH = 64;
+	private static final int MOST_REACH = 64;
 	private static final int STEP = 8;
 	static final int DIRECTIONS = 16;
 	/** Caves can be biomes of their own, so this far above is looked at too. */
@@ -38,12 +35,22 @@ public enum Deposit {
 	public final int odds;
 	/** As many nuggets can be in one scoop. */
 	public final int most;
+	/** One in this many has ferrite dust in it, no matter what else. 0 if there is none. */
+	public final int dustOdds;
+	/** How far a river can be from the land that this comes from. */
+	private final int reach;
 
-	Deposit(Metal nugget, Metal ingot, int odds, int most) {
+	Deposit(Metal nugget, Metal ingot, int odds, int most, int dustOdds, int reach) {
 		this.nugget = nugget;
 		this.ingot = ingot;
 		this.odds = odds;
 		this.most = most;
+		this.dustOdds = dustOdds;
+		this.reach = reach;
+	}
+
+	public boolean isIron() {
+		return this.nugget == Metal.IRON_NUGGET;
 	}
 
 	/** What the river brings here, or null if this is no river or has nothing. This never loads any land. */
@@ -59,7 +66,7 @@ public enum Deposit {
 			return here;
 		}
 
-		for (int distance = STEP; distance <= IRON_REACH; distance += STEP) {
+		for (int distance = STEP; distance <= MOST_REACH; distance += STEP) {
 			Deposit nearest = null;
 
 			for (int i = 0; i < DIRECTIONS; i++) {
@@ -68,7 +75,7 @@ public enum Deposit {
 				for (int height : HEIGHTS) {
 					Deposit deposit = of(biomeAt(level, near.above(height)));
 
-					if (deposit != null && (deposit == CHERRY_GROVE || distance <= GOLD_REACH) && (nearest == null || deposit.compareTo(nearest) < 0)) {
+					if (deposit != null && distance <= deposit.reach && (nearest == null || deposit.compareTo(nearest) < 0)) {
 						nearest = deposit;
 					}
 				}
@@ -93,14 +100,14 @@ public enum Deposit {
 	}
 
 	static @Nullable Deposit of(Holder<Biome> biome) {
-		return biome.is(BiomeTags.IS_BADLANDS) ? MESA : biome.is(Biomes.DESERT) ? DESERT : biome.is(Biomes.CHERRY_GROVE) ? CHERRY_GROVE : null;
+		return biome.is(BiomeTags.IS_BADLANDS) ? MESA : biome.is(Biomes.DESERT) ? DESERT : biome.is(Biomes.CHERRY_GROVE) ? CHERRY_GROVE : biome.is(Biomes.PALE_GARDEN) ? PALE_GARDEN : null;
 	}
 
 	/** What one scoop has in it, which is nothing most of the time. */
 	public List<Find> sift(RandomSource random) {
 		List<Find> finds = new ArrayList<>();
 
-		if (this == CHERRY_GROVE && random.nextInt(DUST_ODDS) == 0) {
+		if (this.dustOdds > 0 && random.nextInt(this.dustOdds) == 0) {
 			finds.add(new Find(Metal.FERRITE_DUST, 1));
 		}
 

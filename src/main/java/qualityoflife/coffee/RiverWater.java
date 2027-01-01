@@ -1,8 +1,13 @@
 package qualityoflife.coffee;
 
-import java.util.stream.IntStream;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.PriorityQueue;
+import java.util.Queue;
+import java.util.Set;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.tags.BiomeTags;
 import net.minecraft.tags.FluidTags;
@@ -20,11 +25,13 @@ import org.jspecify.annotations.Nullable;
 record RiverWater(BlockPos pos, Vec3 surface) {
 	/** Waves don't matter to someone whose head is this far below the surface for a moment. */
 	private static final double WAVES = 0.5;
-	/** How far the edge of a river can be from where its own biome ends. */
-	private static final int EDGE = 16;
+	/** How far water can be from where the biome of its river ends. */
+	private static final int EDGE = 48;
 	private static final int EDGE_STEP = 4;
+	/** Most water is joined to its river right ahead. After this many blocks it gives up, or large lakes would take too long. */
+	private static final int SEARCHED = 1500;
 
-	/** Whether the water here is that of a river. At its edges it can already belong to the desert or mesa beside it, and then it is as high as the sea, like all rivers. */
+	/** Whether the water here is that of a river. Far from its middle it can already belong to the desert or mesa around it, and then it is as high as the sea, like all rivers. */
 	static boolean isRiver(Level level, BlockPos pos) {
 		Holder<Biome> biome = level.getBiome(pos);
 
@@ -33,8 +40,58 @@ record RiverWater(BlockPos pos, Vec3 surface) {
 		}
 
 		Deposit land = Deposit.of(biome);
-		return (land == Deposit.DESERT || land == Deposit.MESA) && pos.getY() == level.getSeaLevel() - 1 && IntStream.rangeClosed(1, EDGE / EDGE_STEP)
-				.anyMatch(i -> IntStream.range(0, Deposit.DIRECTIONS).anyMatch(direction -> Deposit.biomeAt(level, Deposit.around(pos, i * EDGE_STEP, direction)).is(BiomeTags.IS_RIVER)));
+		return (land == Deposit.DESERT || land == Deposit.MESA) && pos.getY() == level.getSeaLevel() - 1 && isJoinedToRiver(level, pos);
+	}
+
+	/** Whether someone could swim from here to a river. Wells and pools are joined to nothing. */
+	private static boolean isJoinedToRiver(Level level, BlockPos pos) {
+		BlockPos river = nearestRiver(level, pos);
+
+		if (river == null) {
+			return false;
+		}
+
+		Queue<BlockPos> next = new PriorityQueue<>(Comparator.comparingDouble(river::distSqr));
+		Set<BlockPos> seen = new HashSet<>();
+		next.add(pos);
+
+		while (!next.isEmpty() && seen.size() < SEARCHED) {
+			BlockPos here = next.remove();
+
+			if (Deposit.biomeAt(level, here).is(BiomeTags.IS_RIVER)) {
+				return true;
+			}
+
+			for (Direction side : Direction.Plane.HORIZONTAL) {
+				BlockPos near = here.relative(side);
+
+				if (near.closerThan(pos, EDGE + EDGE_STEP) && seen.add(near) && level.isLoaded(near) && level.getFluidState(near).is(FluidTags.WATER)) {
+					next.add(near);
+				}
+			}
+		}
+
+		return false;
+	}
+
+	/** Roughly where the nearest river is, or null if there is none or the sea is nearer. */
+	private static @Nullable BlockPos nearestRiver(Level level, BlockPos pos) {
+		boolean isAtSea = false;
+
+		for (int distance = EDGE_STEP; distance <= EDGE && !isAtSea; distance += EDGE_STEP) {
+			for (int i = 0; i < Deposit.DIRECTIONS; i++) {
+				BlockPos near = Deposit.around(pos, distance, i);
+				Holder<Biome> biome = Deposit.biomeAt(level, near);
+
+				if (biome.is(BiomeTags.IS_RIVER)) {
+					return near;
+				}
+
+				isAtSea |= biome.is(BiomeTags.IS_OCEAN);
+			}
+		}
+
+		return null;
 	}
 
 	static @Nullable RiverWater lookedAt(Player player) {

@@ -772,7 +772,7 @@ public class CoffeeTest {
 	public void tooltipsExplain(GameTestHelper helper) {
 		Map<Item, List<String>> tooltips = Map.of(
 				Coffee.PAN.asItem(), List.of("Pan", "Dries coffee berries in the sun", "Hold at a river to pan for gold or iron",
-						"Rivers near deserts, mesas and cherry groves"),
+						"Rivers near deserts, mesas, cherry groves and pale gardens"),
 				Coffee.DRINKS.get(Roast.LIGHT), List.of("Light Roast Coffee", "Coffee Rush (03:00)", "Sprinting costs no hunger"),
 				Coffee.DRINKS.get(Roast.MID), List.of("Mid Roast Coffee", "Coffee Rush (06:00)", "Sprinting costs no hunger"),
 				Coffee.DRINKS.get(Roast.DARK), List.of("Dark Roast Coffee", "Coffee Rush (09:00)", "Sprinting costs no hunger"),
