@@ -474,6 +474,7 @@ public class GuardTest {
 			prepare(player, player == samurai ? Defence.KATANAS : Defence.SHIELD);
 			Mob husk = helper.spawn(EntityTypes.HUSK, new Vec3(3.0, 1.0, player == samurai ? 1.5 : 6.0));
 			husk.setNoAi(true);
+			husk.setOnGround(true);
 			player.messages(Packet.class);
 			husk.doHurtTarget(helper.getLevel(), player);
 			pushes.add(husk.getDeltaMovement());
@@ -487,7 +488,7 @@ public class GuardTest {
 		}
 
 		// A shield doesn't even do that.
-		helper.assertTrue(pushes.get(0).x > 0.25 && pushes.get(0).x < 0.35 && pushes.get(1).x < pushes.get(0).x, "They are pushed by " + pushes);
+		helper.assertTrue(pushes.get(0).x > 0.25 && pushes.get(0).x < 0.35 && pushes.get(0).y < 0.1 && pushes.get(1).x < pushes.get(0).x, "They are pushed by " + pushes);
 		helper.assertTrue(heard(samurai).equals(List.of("item.katana.block")), "They heard something else");
 		helper.startSequence().thenIdle(3).thenExecute(() -> {
 			measured("a husk is pushed by " + pushes + ", and the arrows fly on with " + arrows.stream().map(Entity::getDeltaMovement).toList());
@@ -610,7 +611,12 @@ public class GuardTest {
 		player.getFoodData().setFoodLevel(0);
 		player.hurtServer(player.level(), arrow(helper, player, 1.5), 15.0F);
 		player.hurtServer(player.level(), new DamageSource(type(helper, DamageTypes.ARROW), arrowAt(player.level(), player, 1.5)), 15.0F);
-		helper.assertTrue(food(player) == 0 && wear(player, InteractionHand.MAIN_HAND) == 0 && lost(player) == 0.0F, "It cost something");
+		helper.assertTrue(player.getAttachedOrThrow(Guard.CROSSED).hits() == 0 && lost(player) == 0.0F, "Somebody in creative mode was hit");
+		player.getFoodData().setFoodLevel(FULL);
+		// Nothing hits them there, but something else may ask for it.
+		Guard.onBlocked(player, arrow(helper, player, 1.5), 15.0F);
+		helper.assertTrue(player.getAttachedOrThrow(Guard.CROSSED).hits() == 1, "It was not stopped");
+		helper.assertTrue(food(player) == FULL && wear(player, InteractionHand.MAIN_HAND) == 0 && wear(player, InteractionHand.OFF_HAND) == 0, "It costs " + (FULL - food(player)) + " food and " + wear(player, InteractionHand.MAIN_HAND) + " wear");
 		player.removeAttached(Guard.RESTS);
 		leave(player);
 		helper.succeed();

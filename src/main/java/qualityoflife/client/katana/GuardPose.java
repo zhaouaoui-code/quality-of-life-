@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
+import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
@@ -74,8 +75,11 @@ public final class GuardPose {
 	private static final Quaternionf FAR_END_TURN = turn(0.0F, -40.0F, 0.0F);
 	/** How much further somebody who lies reaches, in pixels. The head would be in the way of the blades. */
 	private static final float STRETCH = 3.0F;
-	/** How far the blades are crossed in front of the eyes and below them, for the player and for everybody else, in blocks. */
-	private static final Vec3 NEAR_CROSSING = new Vec3(0.0, -0.172, 0.6);
+	/**
+	 * How far the blades are crossed in front of the eyes and below them, in blocks. The game draws the player's own hands over everything
+	 * else, so for them it is just above the crossing, and nearer than anybody who stands there.
+	 */
+	private static final Vec3 NEAR_CROSSING = new Vec3(0.0, -0.035, 0.3);
 	private static final Vec3 FAR_CROSSING = new Vec3(0.0, -0.34, 0.5);
 
 	/** What one sees of a player, tick by tick. */
@@ -108,16 +112,18 @@ public final class GuardPose {
 	}
 
 	public static void initialize() {
+		// Before the time of the particles passes, so that one sees the sparks together with the push.
+		ClientTickEvents.START_CLIENT_TICK.register(GuardPose::spark);
 		ClientTickEvents.END_CLIENT_TICK.register(GuardPose::tick);
 	}
 
 	private static void tick(Minecraft client) {
 		if (client.level != null && !client.isPaused()) {
-			client.level.players().forEach(player -> move(client, player));
+			client.level.players().forEach(GuardPose::move);
 		}
 	}
 
-	private static void move(Minecraft client, Player player) {
+	private static void move(Player player) {
 		boolean isOn = Guard.isOn(player);
 		Motion motion = player.getAttached(MOTION);
 		Guard.Crossed crossed = player.getAttached(Guard.CROSSED);
@@ -167,7 +173,6 @@ public final class GuardPose {
 			if (crossed.hits() > motion.hits) {
 				motion.hits = crossed.hits();
 				motion.push = 1.0F;
-				spark(client, player);
 			}
 		}
 
@@ -176,21 +181,49 @@ public final class GuardPose {
 		}
 	}
 
+	private static void spark(Minecraft client) {
+		if (client.level == null || client.isPaused()) {
+			return;
+		}
+
+		for (Player player : client.level.players()) {
+			Motion motion = player.getAttached(MOTION);
+			Guard.Crossed crossed = player.getAttached(Guard.CROSSED);
+
+			if (motion != null && crossed != null && crossed.hits() > motion.hits) {
+				spark(client, player);
+			}
+		}
+	}
+
 	/** A few sparks where the blades meet. */
 	private static void spark(Minecraft client, Player player) {
 		boolean isNear = player == client.player && client.options.getCameraType().isFirstPerson();
-		Vec3 offset = isNear ? NEAR_CROSSING : FAR_CROSSING.scale(player.getScale());
 		// Others see them in front of the chest, no matter whether the player looks up or down.
 		float pitch = isNear ? player.getXRot() : 0.0F;
 		Vec3 ahead = Vec3.directionFromRotation(pitch, player.getYHeadRot());
 		Vec3 up = Vec3.directionFromRotation(pitch - 90.0F, player.getYHeadRot());
 		Vec3 side = ahead.cross(up);
-		Vec3 place = player.getEyePosition().add(ahead.scale(offset.z)).add(up.scale(offset.y));
+		// The hands look the same with every field of view, and only from there the sparks do too.
+		double distance = NEAR_CROSSING.z * Math.tan(0.5 * Camera.BASE_HUD_FOV * Mth.DEG_TO_RAD) / Math.tan(0.5 * client.gameRenderer.mainCamera().getFov() * Mth.DEG_TO_RAD);
+		// Whoever walks takes them along.
+		Vec3 walk = player.position().subtract(player.oldPosition());
 		RandomSource random = player.getRandom();
-		double speed = isNear ? 0.045 : 0.11;
 
 		for (int i = 0; i < 9; i++) {
-			Vec3 way = side.scale(2.0 * random.nextDouble() - 1.0).add(up.scale(0.5 + random.nextDouble())).add(ahead.scale(random.nextDouble() - 0.3)).scale(speed);
+			Vec3 place;
+			Vec3 way;
+
+			if (isNear) {
+				double aside = 2.0 * random.nextDouble() - 1.0;
+				place = ahead.scale(distance).add(up.scale(NEAR_CROSSING.y + 0.02 * Math.abs(aside))).add(side.scale(0.03 * aside)).add(walk);
+				way = side.scale(0.02 * (aside + random.nextDouble() - 0.5)).add(up.scale(0.012 + 0.022 * random.nextDouble())).add(walk);
+			} else {
+				place = ahead.scale(FAR_CROSSING.z * player.getScale()).add(up.scale(FAR_CROSSING.y * player.getScale()));
+				way = side.scale(2.0 * random.nextDouble() - 1.0).add(up.scale(0.5 + random.nextDouble())).add(ahead.scale(random.nextDouble() - 0.3)).scale(0.11);
+			}
+
+			place = player.getEyePosition().add(place);
 			player.level().addParticle(Guard.SPARK, place.x, place.y, place.z, way.x, way.y, way.z);
 		}
 	}

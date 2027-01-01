@@ -63,6 +63,8 @@ public final class Guard {
 	private static final int SAME_HIT = 10;
 	/** How strongly whoever hits them from close by is pushed back. Shields should do that too, but in the game they don't. */
 	private static final double PUSH = 0.3;
+	/** They slide back. If that lifted them as a hit does, they would hang in front of the player's eyes. */
+	private static final double PUSH_UP = 0.08;
 	/** Clients show that the katanas rest for a little longer than they do, or they would ask too early now and then. */
 	private static final int MARGIN = 2;
 
@@ -354,7 +356,7 @@ public final class Guard {
 		}
 
 		if (source.getDirectEntity() instanceof LivingEntity attacker) {
-			GuardShove.push(player, attacker, PUSH);
+			GuardShove.push(player, attacker, PUSH, PUSH_UP);
 		}
 
 		for (EquipmentSlot slot : List.of(EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND)) {

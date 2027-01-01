@@ -1,9 +1,11 @@
 package qualityoflife.katana;
 
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
 import net.fabricmc.fabric.api.tag.convention.v2.ConventionalEntityTypeTags;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -16,6 +18,7 @@ import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.Shapes;
 
 import qualityoflife.Foes;
 
@@ -31,7 +34,9 @@ final class GuardShove {
 	private static final double BOSS_STRENGTH = 0.4;
 	/** A hit would lift them more than that, and they would fly over the heads of each other. */
 	private static final double UP = 0.3;
-	/** How high a push can lift somebody, in blocks. */
+	/** How high that lifts somebody who stands there, in blocks. */
+	private static final double TOP = 0.7;
+	/** How high a hit can lift somebody, in blocks. */
 	private static final double LOW = 1.25;
 	/** Whoever is so near to the middle of the player gets pushed to where the player looks. */
 	private static final double MIDDLE = 0.01;
@@ -40,26 +45,43 @@ final class GuardShove {
 	}
 
 	static void shove(ServerPlayer player) {
-		boolean moved = false;
+		Set<Entity> moved = new HashSet<>();
 
 		for (LivingEntity enemy : findEnemies(player)) {
 			Entity body = enemy.getRootVehicle();
 
-			// Whoever hit the blades a moment ago may still be in the air, and would come down soon. They fly as far as the others.
-			if (!(enemy instanceof Player) && !body.isInWater() && !player.level().noCollision(body, body.getBoundingBox().expandTowards(0.0, -LOW, 0.0))) {
-				body.setOnGround(true);
+			// Riders fly together with what carries them, and not once for each of them.
+			if (moved.contains(body)) {
+				continue;
 			}
 
-			if (push(player, enemy, enemy.is(ConventionalEntityTypeTags.BOSSES) ? BOSS_STRENGTH : STRENGTH)) {
-				Vec3 way = body.getDeltaMovement();
-				body.setDeltaMovement(way.x, Math.min(way.y, UP), way.z);
-				moved = true;
+			double height = enemy instanceof Player || body.isInWater() ? LOW : heightOf(body);
+			double up = UP;
+
+			// Whoever was hit a moment ago may still be in the air, and would come down soon. They fly as far as the others, and not higher.
+			if (height < LOW) {
+				body.setOnGround(true);
+				up *= Math.sqrt(Math.max(1.0 - height / TOP, 0.0));
+			}
+
+			if (push(player, enemy, enemy.is(ConventionalEntityTypeTags.BOSSES) ? BOSS_STRENGTH : STRENGTH, up)) {
+				moved.add(body);
 			}
 		}
 
-		if (moved) {
+		if (!moved.isEmpty()) {
 			player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.PLAYER_ATTACK_KNOCKBACK, SoundSource.PLAYERS, 1.0F, 1.0F);
 		}
+	}
+
+	/** How far they are above the ground, or {@link #LOW} if it is further than that. */
+	private static double heightOf(Entity body) {
+		if (body.onGround()) {
+			return 0.0;
+		}
+
+		AABB box = body.getBoundingBox();
+		return -Shapes.collide(Direction.Axis.Y, box, body.level().getBlockCollisions(body, box.expandTowards(0.0, -LOW, 0.0)), -LOW);
 	}
 
 	private static Set<LivingEntity> findEnemies(ServerPlayer player) {
@@ -95,8 +117,13 @@ final class GuardShove {
 		return (entity instanceof Enemy || entity instanceof Player) && !WithinReach.isSpared(player, entity);
 	}
 
-	/** Like the knockback of a sword, and nobody takes it for an attack. Returns whether it moved them. */
-	static boolean push(ServerPlayer player, LivingEntity enemy, double strength) {
+	/**
+	 * Like the knockback of a sword, and nobody takes it for an attack.
+	 *
+	 * @param up how fast they go up at most, in blocks per tick
+	 * @return whether it moved them
+	 */
+	static boolean push(ServerPlayer player, LivingEntity enemy, double strength, double up) {
 		LivingEntity body = enemy;
 
 		if (enemy.isPassenger()) {
@@ -116,8 +143,14 @@ final class GuardShove {
 		}
 
 		body.knockback(strength, back.x, back.z, player.damageSources().playerAttack(player), 0.0F);
-		boolean moved = !body.getDeltaMovement().equals(before);
-		body.syncVelocity |= moved;
-		return moved;
+		Vec3 way = body.getDeltaMovement();
+
+		if (way.equals(before)) {
+			return false;
+		}
+
+		body.setDeltaMovement(way.x, Math.min(way.y, up), way.z);
+		body.syncVelocity = true;
+		return true;
 	}
 }

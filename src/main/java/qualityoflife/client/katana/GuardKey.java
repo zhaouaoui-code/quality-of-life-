@@ -49,8 +49,7 @@ public final class GuardKey {
 			return false;
 		}
 
-		// Rowing keeps both hands busy, as with a shield.
-		if (taps > 0 && !Guard.isOn(player) && !player.isHandsBusy() && !ShockEffect.isShocked(player)) {
+		if (taps > 0 && !Guard.isOn(player) && !ShockEffect.isShocked(player)) {
 			asks = true;
 
 			if (!player.getCooldowns().isOnCooldown(player.getMainHandItem()) && !Guard.isTooHungry(player)) {

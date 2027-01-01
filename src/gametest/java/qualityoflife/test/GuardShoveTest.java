@@ -280,7 +280,76 @@ public class GuardShoveTest {
 		helper.succeed();
 	}
 
+	/** Whoever carries enemies is thrown back once, and not again for each of them. */
+	@GameTest
+	public void severalOnOne(GameTestHelper helper) {
+		ground(helper);
+		Fighter player = samurai(helper, 2.5, 3.5);
+		Map<String, Double> pushes = new LinkedHashMap<>();
+
+		for (List<EntityType<? extends Mob>> pile : List.<List<EntityType<? extends Mob>>>of(List.of(EntityTypes.SPIDER, EntityTypes.SKELETON), List.of(EntityTypes.CAMEL_HUSK, EntityTypes.HUSK, EntityTypes.PARCHED))) {
+			String name = BuiltInRegistries.ENTITY_TYPE.getKey(pile.getFirst()).getPath();
+
+			for (int size = 1; size <= pile.size(); size++) {
+				Mob mount = still(helper, pile.getFirst(), new Vec3(5.0, 1.0, 3.5));
+				List<Mob> riders = new ArrayList<>();
+
+				for (EntityType<? extends Mob> type : pile.subList(1, size)) {
+					Mob rider = still(helper, type, new Vec3(5.0, 1.0, 3.5));
+					helper.assertTrue(rider.startRiding(mount, true, true), "It can't get on a " + name);
+					riders.add(rider);
+				}
+
+				heard(player);
+				letDown(player);
+				pushes.put(name + " with " + riders.size(), push(mount));
+				// A camel without enemies on it is no enemy.
+				boolean flies = size > 1 || name.equals("spider");
+				helper.assertTrue(Math.abs(push(mount) - (flies ? 0.87 : 0.0)) < 0.01 && mount.getDeltaMovement().y < 0.31 && heard(player) == (flies ? 1 : 0), "With " + riders.size() + " on it a " + name + " is pushed by " + mount.getDeltaMovement());
+				helper.assertTrue(riders.stream().allMatch(rider -> rider.getVehicle() == mount), "Somebody fell off a " + name);
+				riders.forEach(Entity::discard);
+				mount.discard();
+			}
+		}
+
+		measured("those who carry enemies are pushed by " + pushes);
+		leave(player);
+		helper.succeed();
+	}
+
 	// How far, and where
+
+	/** Whoever hits the blades slides back a little each time, and hardly leaves the ground. */
+	@GameTest(maxTicks = 60)
+	public void whoeverHitsThem(GameTestHelper helper) {
+		ground(helper);
+		Fighter player = samurai(helper, 1.5, 3.5);
+		Mob husk = husk(helper, new Vec3(3.0, 1.0, 3.5));
+		// Or it would hit them by itself too.
+		husk.removeFreeWill();
+		double ground = helper.absoluteVec(new Vec3(0.0, 1.0, 0.0)).y;
+		double[] highest = {0.0};
+		List<Double> ways = new ArrayList<>();
+		helper.onEachTick(() -> highest[0] = Math.max(highest[0], husk.getY() - ground));
+		GameTestSequence sequence = helper.startSequence().thenIdle(5).thenExecute(() -> guard(player));
+
+		for (int i = 0; i < 3; i++) {
+			double[] before = {0.0};
+			sequence.thenExecute(() -> {
+				before[0] = husk.getX();
+				helper.assertTrue(husk.onGround(), "It doesn't stand on the ground");
+				husk.doHurtTarget(helper.getLevel(), player);
+			}).thenIdle(14).thenExecute(() -> ways.add(husk.getX() - before[0]));
+		}
+
+		sequence.thenExecute(() -> {
+			measured("a husk that hits them three times slides " + ways + " blocks back, and gets " + highest[0] + " high");
+			helper.assertTrue(ways.stream().allMatch(way -> way > 0.4 && way < 1.3) && highest[0] < 0.15, "It gets " + ways + " blocks back and " + highest[0] + " high");
+			helper.assertTrue(player.getAttachedOrThrow(Guard.CROSSED).hits() == 3 && lost(player) == 0.0F, "It hit them");
+			assertUnhurt(helper, husk, "The husk");
+			leave(player);
+		}).thenSucceed();
+	}
 
 	/** In front of them on flat ground, in water, in the air, and off an edge. */
 	@GameTest(maxTicks = 80, padding = 8)
@@ -312,7 +381,7 @@ public class GuardShoveTest {
 		}).thenSucceed();
 	}
 
-	/** Whoever was pushed up by a hit a moment ago flies as far as somebody who stands there. */
+	/** Whoever was pushed up by a hit a moment ago flies as far as somebody who stands there, and no higher. */
 	@GameTest(maxTicks = 60, padding = 8)
 	public void inTheAir(GameTestHelper helper) {
 		ground(helper);
@@ -320,10 +389,13 @@ public class GuardShoveTest {
 		Mob husk = husk(helper, new Vec3(3.2, 1.6, 3.5));
 		husk.setDeltaMovement(0.1, -0.1, 0.0);
 		double start = husk.getX();
+		double ground = helper.absoluteVec(new Vec3(0.0, 1.0, 0.0)).y;
+		double[] highest = {0.0};
+		helper.onEachTick(() -> highest[0] = Math.max(highest[0], husk.getY() - ground));
 		letDown(player);
 		helper.startSequence().thenIdle(20).thenExecute(() -> {
-			measured("a husk that is in the air flies " + (husk.getX() - start) + " blocks back");
-			helper.assertTrue(husk.getX() - start > 3.5 && husk.getX() - start < 5.0, "It flies " + (husk.getX() - start) + " blocks back");
+			measured("a husk that is in the air flies " + (husk.getX() - start) + " blocks back and up to " + highest[0] + " high");
+			helper.assertTrue(husk.getX() - start > 3.3 && husk.getX() - start < 5.0 && highest[0] < 0.85, "It flies " + (husk.getX() - start) + " blocks back and " + highest[0] + " high");
 			assertUnhurt(helper, husk, "The husk");
 			leave(player);
 		}).thenSucceed();

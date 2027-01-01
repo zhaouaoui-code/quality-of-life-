@@ -4,6 +4,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 import java.util.stream.LongStream;
 
 import com.mojang.authlib.GameProfile;
@@ -13,12 +14,15 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.AttackIndicatorStatus;
 import net.minecraft.client.CameraType;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.options.controls.KeyBindsScreen;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.Connection;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import net.minecraft.server.level.ServerLevel;
@@ -85,6 +89,7 @@ public class GuardPlaythroughTest extends Playthrough {
 			step("a slow connection", this::playFarAway);
 			step("what it says", this::read);
 			step("own eyes", this::look);
+			step("rowing", this::row);
 			step("others", this::watchOthers);
 			step("coming near", this::comeNear);
 			step("attacked", this::stopAttack);
@@ -338,6 +343,41 @@ public class GuardPlaythroughTest extends Playthrough {
 	private void read() {
 		clear();
 		ready();
+		photographTooltip("guard-tooltip", "T");
+		context.setScreen(() -> new KeyBindsScreen(null, context.computeOnClient(client -> client.options)));
+		context.waitTicks(3);
+		context.getInput().setCursorPos(640.0, 360.0);
+		context.getInput().scroll(-40.0);
+		context.waitTicks(3);
+		photographWithHud("guard-controls");
+		context.setScreen(() -> null);
+
+		try {
+			setKey(InputConstants.KEY_H);
+			photographTooltip("guard-tooltip-with-another-key", "H");
+			context.getInput().pressKey(InputConstants.KEY_H);
+			context.waitTicks(3);
+			check(isOn() && isOnServer() && !hasChat(), "The other key doesn't cross them");
+			ready();
+			tap();
+			context.waitTicks(3);
+			check(hasChat() && !isOnServer(), "T doesn't open the chat again");
+			context.setScreen(() -> null);
+		} finally {
+			setKey(InputConstants.KEY_T);
+		}
+	}
+
+	private void setKey(int key) {
+		context.runOnClient(client -> {
+			KeyMapping.get("key.quality_of_life.ground_slam").setKey(InputConstants.Type.KEYBOARD.getOrCreate(key));
+			KeyMapping.resetMapping();
+		});
+	}
+
+	private void photographTooltip(String name, String key) {
+		String text = context.computeOnClient(client -> Screen.getTooltipFromItem(client, client.player.getMainHandItem()).stream().map(Component::getString).collect(Collectors.joining("\n")));
+		check(text.contains("\n" + key + ": cross them to block for 2.5 seconds,\nthen throw enemies back"), "The tooltip says " + text);
 		context.getInput().pressKey(options -> options.keyInventory);
 		context.waitTicks(5);
 		double[] position = context.computeOnClient(client -> {
@@ -348,14 +388,7 @@ public class GuardPlaythroughTest extends Playthrough {
 		});
 		context.getInput().setCursorPos(position[0], position[1]);
 		context.waitTicks(4);
-		photographWithHud("guard-tooltip");
-		context.setScreen(() -> null);
-		context.setScreen(() -> new KeyBindsScreen(null, context.computeOnClient(client -> client.options)));
-		context.waitTicks(3);
-		context.getInput().setCursorPos(640.0, 360.0);
-		context.getInput().scroll(-40.0);
-		context.waitTicks(3);
-		photographWithHud("guard-controls");
+		photographWithHud(name);
 		context.setScreen(() -> null);
 	}
 
@@ -430,6 +463,38 @@ public class GuardPlaythroughTest extends Playthrough {
 		}
 
 		context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
+	}
+
+	/** Both hands are on the oars, and they still come up. */
+	private void row() {
+		clear();
+		command("fill -6 " + (FLOOR - 1) + " -6 6 " + (FLOOR - 1) + " 12 water");
+		server(level -> spawn(level, EntityTypes.OAK_BOAT, HERE, 0.0F));
+		ready();
+		server(level -> player().startRiding(level.getEntities(EntityTypes.OAK_BOAT, boat -> true).getFirst(), true, true));
+		context.waitTicks(5);
+		context.getInput().holdKey(options -> options.keyUp);
+		context.waitTicks(8);
+		photographWithHud("guard-rowing-before");
+		check(context.computeOnClient(client -> client.player.isHandsBusy()), "They don't row");
+		tap();
+		check(isOn() && !hasChat(), "Nothing happens while they row, or the chat opens");
+		context.waitTicks(6);
+		check(isOnServer(), "The server doesn't let them while they row");
+		photographWithHud("guard-rowing");
+		server(level -> {
+			player().setHealth(20.0F);
+			Mob drowned = spawn(level, EntityTypes.DROWNED, player().position().add(0.0, 0.0, 1.5), 180.0F);
+			drowned.doHurtTarget(level, player());
+			drowned.discard();
+			check(player().getHealth() == 20.0F && player().getAttachedOrThrow(Guard.CROSSED).hits() == 1, "It is not blocked");
+		});
+		context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+		context.waitTicks(3);
+		photographWithHud("guard-rowing-front");
+		context.getInput().releaseKey(options -> options.keyUp);
+		server(level -> player().stopRiding());
+		clear();
 	}
 
 	/** Another player, because nobody can see themselves from the side. */
