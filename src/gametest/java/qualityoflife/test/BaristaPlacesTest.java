@@ -44,11 +44,12 @@ import qualityoflife.coffee.Roast;
 /** What players may build for a barista. Each place is far away from the workstations of all other tests, which villagers would notice. */
 public class BaristaPlacesTest {
 	private static final int SIZE = 9;
+	private static final java.util.Map<Integer, Integer> TIMES = new java.util.HashMap<>();
 
 	/** A piece of flat land that goes on living as long as the test. This is its corner, one block above the ground. */
 	private static BlockPos land(GameTestHelper helper, int number) {
 		ServerLevel level = helper.getLevel();
-		ChunkPos chunk = new ChunkPos(3500 + 20 * number, 3500);
+		ChunkPos chunk = new ChunkPos(3500 + 20 * number, 3500 + 20 * TIMES.merge(number, 1, Integer::sum));
 		ChunkPos.rangeClosed(chunk, 1).forEach(each -> level.setChunkForced(each.x(), each.z(), true));
 		return Structures.surface(level, chunk.getMinBlockX(), chunk.getMinBlockZ()).above();
 	}
@@ -86,7 +87,7 @@ public class BaristaPlacesTest {
 	}
 
 	/** The press stands on the floor behind a wall, and the door is at the other end. */
-	@GameTest(maxTicks = 1200)
+	@GameTest(maxTicks = 1200, environment = QualityOfLifeTests.DAY)
 	public void comesInThroughTheDoor(GameTestHelper helper) {
 		List<Worker> workers = IntStream.range(0, 6).mapToObj(i -> {
 			BlockPos corner = land(helper, i);
@@ -97,7 +98,7 @@ public class BaristaPlacesTest {
 	}
 
 	/** Only the French press may be further away than other workstations, because of counters. */
-	@GameTest(maxTicks = 1200)
+	@GameTest(maxTicks = 1200, environment = QualityOfLifeTests.DAY)
 	public void noOtherJobThroughTheWall(GameTestHelper helper) {
 		List<Worker> workers = IntStream.range(0, 6).mapToObj(i -> {
 			BlockPos corner = land(helper, 10 + i);
@@ -109,7 +110,7 @@ public class BaristaPlacesTest {
 	}
 
 	/** The game remembers for which place it looked for a way last, and then it takes the way on which the villager is for that one. */
-	@GameTest
+	@GameTest(maxTicks = 1200)
 	public void noPressThroughTheWallWhileWalking(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		BlockPos corner = land(helper, 24);
@@ -121,6 +122,7 @@ public class BaristaPlacesTest {
 		villager.snapTo(Vec3.atBottomCenterOf(corner.offset(1, 0, 1)));
 		level.addFreshEntity(villager);
 		helper.startSequence().thenWaitUntil(() -> helper.assertTrue(villager.onGround(), "It is in the air")).thenExecute(() -> {
+			System.out.println("REPEAT it stands on tick " + helper.getTick());
 			Set<Pair<Holder<PoiType>, BlockPos>> places = Set.of(Pair.of(level.getPoiManager().getType(press).orElseThrow(), press));
 			helper.assertTrue(villager.getNavigation().moveTo(corner.getX() + 2.5, corner.getY(), corner.getZ() + 7.5, 0.5), "It doesn't walk");
 
@@ -153,7 +155,6 @@ public class BaristaPlacesTest {
 		ServerLevel level = helper.getLevel();
 		ServerClockManager clocks = level.getServer().clockManager();
 		Holder<WorldClock> clock = level.dimensionType().defaultClock().orElseThrow();
-		long day = level.getDefaultClockTime();
 		List<BlockPos> places = IntStream.range(0, 8).mapToObj(i -> land(helper, 30 + i).offset(8, 0, 8)).toList();
 		List<Villager> villagers = new ArrayList<>();
 
@@ -169,7 +170,7 @@ public class BaristaPlacesTest {
 			for (int i = 0; i < 8; i++) {
 				helper.assertTrue(worksAt(villagers.get(i), places.get(i).south()), describe(villagers.get(i), places.get(i)));
 			}
-		}).thenExecute(() -> clocks.setTotalTicks(clock, 14000L)).thenExecuteAfter(200, () -> helper.onEachTick(() -> {
+		}).thenExecute(() -> System.out.println("REPEAT all have a job on tick " + helper.getTick() + " at " + level.getDefaultClockTime())).thenExecute(() -> clocks.setTotalTicks(clock, 14000L)).thenExecuteAfter(200, () -> helper.onEachTick(() -> {
 			for (int i = 0; i < 8; i++) {
 				Vec3 pos = villagers.get(i).position();
 				walked[i / 4] += last[i] == null ? 0.0 : pos.distanceTo(last[i]) / 4.0;
@@ -178,7 +179,6 @@ public class BaristaPlacesTest {
 		})).thenExecuteAfter(3000, () -> {
 			System.out.println("Barista: in 3000 ticks of a night baristas walk " + walked[0] + " blocks, and librarians " + walked[1] + " at " + level.getDefaultClockTime() + ", they are "
 					+ villagers.stream().map(villager -> villager.getBrain().getActiveNonCoreActivity()).toList());
-			clocks.setTotalTicks(clock, day);
 			places.forEach(place -> leave(helper, place));
 			helper.assertTrue(walked[0] < walked[1] + 5.0, "Baristas walk " + walked[0] + " blocks at night, and librarians " + walked[1]);
 		}).thenSucceed();
@@ -236,7 +236,7 @@ public class BaristaPlacesTest {
 	}
 
 	/** Others throw what fits to their job, and those without one seeds. */
-	@GameTest(maxTicks = 8000)
+	@GameTest(maxTicks = 8000, environment = QualityOfLifeTests.DAY)
 	public void thanksHeroes(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		BlockPos corner = land(helper, 23);

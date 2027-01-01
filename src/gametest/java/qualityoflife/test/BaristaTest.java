@@ -168,7 +168,7 @@ public class BaristaTest {
 
 	// The job
 
-	@GameTest(maxTicks = 1200)
+	@GameTest(maxTicks = 1200, environment = QualityOfLifeTests.DAY)
 	public void villagersBecomeBaristasAtAPress(GameTestHelper helper) {
 		pen(helper);
 		Villager villager = helper.spawn(EntityTypes.VILLAGER, MIDDLE);
@@ -181,13 +181,13 @@ public class BaristaTest {
 	}
 
 	/** Also on a counter, where players like to put it. */
-	@GameTest(maxTicks = 1200)
+	@GameTest(maxTicks = 1200, environment = QualityOfLifeTests.DAY)
 	public void villagersFindAPressOnACounter(GameTestHelper helper) {
 		counter(helper);
 		whenItWorksAt(helper, helper.spawn(EntityTypes.VILLAGER, POST), PRESS_ON_COUNTER).thenSucceed();
 	}
 
-	@GameTest(maxTicks = 1200)
+	@GameTest(maxTicks = 1200, environment = QualityOfLifeTests.DAY)
 	public void thePressStaysAWorkstationWhileItBrews(GameTestHelper helper) {
 		for (BlockState state : Coffee.FRENCH_PRESS.getStateDefinition().getPossibleStates()) {
 			helper.assertTrue(PoiTypes.forState(state).filter(poi -> poi.is(Barista.WORKSTATION)).isPresent(), state + " is no workstation");
@@ -207,7 +207,7 @@ public class BaristaTest {
 	}
 
 	/** It looks for the press by itself, and waits if there is none. */
-	@GameTest(maxTicks = 1200)
+	@GameTest(maxTicks = 1200, environment = QualityOfLifeTests.DAY)
 	public void newBaristaFindsItsPress(GameTestHelper helper) {
 		pen(helper);
 		Villager barista = barista(helper, MIDDLE);
@@ -219,7 +219,7 @@ public class BaristaTest {
 		}).thenWaitUntil(() -> helper.assertTrue(worksAt(helper, barista, PRESS), "It doesn't find the press")).thenSucceed();
 	}
 
-	@GameTest(maxTicks = 2400)
+	@GameTest(maxTicks = 2400, environment = QualityOfLifeTests.DAY)
 	public void withoutAPressOnlyThoseWhoTradedStay(GameTestHelper helper) {
 		pen(helper);
 		helper.setBlock(PRESS, Coffee.FRENCH_PRESS);
@@ -245,14 +245,14 @@ public class BaristaTest {
 				.thenExecute(() -> helper.assertTrue(isWorking(barista), "It restocked without working")).thenSucceed();
 	}
 
-	@GameTest(maxTicks = 8000)
+	@GameTest(maxTicks = 8000, environment = QualityOfLifeTests.DAY)
 	public void restocksAtThePress(GameTestHelper helper) {
 		pen(helper);
 		helper.setBlock(PRESS, Coffee.FRENCH_PRESS);
 		restock(helper, barista(helper, MIDDLE), PRESS);
 	}
 
-	@GameTest(maxTicks = 8000)
+	@GameTest(maxTicks = 8000, environment = QualityOfLifeTests.DAY)
 	public void worksOverTheCounterAndStaysBehindIt(GameTestHelper helper) {
 		counter(helper);
 		Villager barista = barista(helper, POST);
@@ -399,7 +399,7 @@ public class BaristaTest {
 
 	// What can happen to it
 
-	@GameTest(maxTicks = 1200)
+	@GameTest(maxTicks = 1200, environment = QualityOfLifeTests.DAY)
 	public void savedAndLoadedItIsTheSame(GameTestHelper helper) {
 		pen(helper);
 		helper.setBlock(PRESS, Coffee.FRENCH_PRESS);

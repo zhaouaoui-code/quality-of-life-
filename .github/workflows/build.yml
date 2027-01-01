@@ -13,6 +13,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    # It takes about ten minutes. A test that never ends would keep it going for six hours.
+    timeout-minutes: 60
     steps:
       - name: checkout repository
         uses: actions/checkout@v6

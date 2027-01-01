@@ -34,6 +34,7 @@ import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoublePlantBlock;
@@ -240,19 +241,22 @@ public class CoffeeTreeTest {
 		helper.succeed();
 	}
 
-	@GameTest
+	/** By night they need the glowstone. Its light comes a little later than the block. */
+	@GameTest(maxTicks = 200)
 	public void saplingsGrowByThemselves(GameTestHelper helper) {
 		CoffeeTest.ground(helper, Blocks.GRASS_BLOCK);
 		helper.setBlock(PLACE, CoffeeWood.SAPLING);
 		helper.setBlock(PLACE.offset(2, 0, 2), Blocks.GLOWSTONE);
-		helper.runAfterDelay(5, () -> {
+		helper.startSequence().thenWaitUntil(() -> {
+			int light = helper.getLevel().getBrightness(LightLayer.BLOCK, helper.absolutePos(PLACE.above()));
+			helper.assertTrue(light >= 9, "The light is only " + light);
+		}).thenExecute(() -> {
 			for (int i = 0; i < 600 && helper.getBlockState(PLACE).is(CoffeeWood.SAPLING); i++) {
 				helper.randomTick(PLACE);
 			}
 
 			helper.assertBlockPresent(CoffeeWood.LOG, PLACE);
-			helper.succeed();
-		});
+		}).thenSucceed();
 	}
 
 	@GameTest

@@ -265,6 +265,12 @@ public class HammerBoltTest {
 					chargeAndShoot(helper, player);
 				}).thenExecuteFor(HammerBolt.CHARGE_TICKS + 4, () -> onlyHere(helper, player, dragon, dragon.head))
 				.thenExecute(() -> {
+					net.minecraft.server.level.ServerLevel world = helper.getLevel();
+					System.out.println("REPEAT dragon of " + helper.absolutePos(BlockPos.ZERO).toShortString() + " lost " + lost(dragon) + ", " + dragon.tickCount + " ticks, known " + (world.getEntity(dragon.getId()) != null) + ", its parts "
+							+ world.dragonParts().stream().filter(part -> part.parentMob == dragon).count() + ", goes on " + world.isPositionEntityTicking(dragon.blockPosition()) + ", player " + world.isPositionEntityTicking(player.blockPosition()) + ", chunk further on "
+							+ world.getChunkSource().getChunkNow(dragon.chunkPosition().x(), dragon.chunkPosition().z() + 0) + ", head " + dragon.head.position().subtract(helper.absoluteVec(Vec3.ZERO)) + ", " + charges(player) + " charges, looks "
+							+ player.getLookAngle() + ", hit " + player.pick(40.0, 1.0F, false).getLocation().subtract(helper.absoluteVec(Vec3.ZERO)) + ", chunk of the test " + (helper.absolutePos(BlockPos.ZERO).getX() & 15) + "/" + (helper.absolutePos(BlockPos.ZERO).getZ() & 15)
+							+ ", bolt loaded " + java.util.stream.IntStream.range(0, 17).filter(z -> world.getChunkSource().getChunkNow(player.chunkPosition().x(), net.minecraft.core.SectionPos.blockToSectionCoord(player.getZ() + z)) == null).count());
 					helper.assertTrue(lost(dragon) == HammerBolt.BOSS_DAMAGE, "The dragon lost " + lost(dragon));
 					dragon.setHealth(dragon.getMaxHealth());
 					player.getInventory().setItem(3, ThorsHammerTest.hammer(2));
