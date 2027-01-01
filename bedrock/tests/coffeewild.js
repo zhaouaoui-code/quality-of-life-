@@ -292,9 +292,13 @@ function shoreBy(overworld, blocks) {
     for (const block of blocks) for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) {
         const ground = overworld.getBlockBelow({ x: block.x + dx, y: SURFACE + 6, z: block.z + dz }, { includeLiquidBlocks: true, includePassableBlocks: false });
         if (!ground || ground.isLiquid || ground.y < SURFACE || ground.y > SURFACE + 1 || !ground.above(1).isAir || !ground.above(2).isAir) continue;
-        const eye = { x: ground.x + 0.5, y: ground.y + 2.62, z: ground.z + 0.5 }, way = { x: block.x + 0.5 - eye.x, y: block.y + 0.5 - eye.y, z: block.z + 0.5 - eye.z }, length = Math.hypot(way.x, way.y, way.z);
-        const hit = overworld.getBlockFromRay(eye, { x: way.x / length, y: way.y / length, z: way.z / length }, { maxDistance: 12, includeLiquidBlocks: false, includePassableBlocks: true });
-        if (length < 5.3 && hit && hit.block.x === block.x && hit.block.y === block.y && hit.block.z === block.z) return { feet: { x: ground.x, y: ground.y + 1, z: ground.z }, block, length };
+        // A simulated player doesn't stand exactly in the middle
+        const views = [[0.5, 0.5], [0.25, 0.25], [0.25, 0.75], [0.75, 0.25], [0.75, 0.75]].map(([x, z]) => {
+            const eye = { x: ground.x + x, y: ground.y + 2.62, z: ground.z + z }, way = { x: block.x + 0.5 - eye.x, y: block.y + 0.5 - eye.y, z: block.z + 0.5 - eye.z }, length = Math.hypot(way.x, way.y, way.z);
+            const hit = overworld.getBlockFromRay(eye, { x: way.x / length, y: way.y / length, z: way.z / length }, { maxDistance: 12, includeLiquidBlocks: false, includePassableBlocks: true });
+            return { length, isClear: hit && hit.block.x === block.x && hit.block.y === block.y && hit.block.z === block.z };
+        });
+        if (views.every(({ length, isClear }) => length < 5.5 && isClear)) return { feet: { x: ground.x, y: ground.y + 1, z: ground.z }, block, length: views[0].length };
     }
 }
 

@@ -480,9 +480,11 @@ test("holding the button with a pan with metal", async (t) => {
     player.lookAtBlock(t.at(0, 0, 2));
     await t.wait(4);
     await find(t, player, [0, 0, 1, 0, 0]);
-    for (let i = 0; i < 6; i++) {
-        player.useItemInSlotOnBlock(0, t.at(0, 0, 2), Direction.Up);
-        await t.wait(5);
+    for (let clicks = 0, last = system.currentTick; clicks < 6; await t.wait(1)) {
+        if (system.currentTick - last < 4 || !player.useItemInSlotOnBlock(0, t.at(0, 0, 2), Direction.Up)) continue;
+        t.ok(system.currentTick - last <= 6, `a break of ${system.currentTick - last} ticks between two clicks`);
+        last = system.currentTick;
+        clicks++;
     }
     t.equal(`${t.block(0, 1, 2).typeId} ${await carriedMetal(t, player)}`, "minecraft:air 0/0/8/0/0", "while the button is held");
     player.stopUsingItem();
@@ -564,6 +566,7 @@ test("however a pan goes, its metal stays", async (t) => {
     t.set(2, 0, 0, "minecraft:redstone_block");
     await t.wait(20);
     t.equal(await metalIn(t, 4, 0, 0), "1/2/64/30/11", "in front of a piston");
+    for (const x of [2, 3]) t.set(x, 0, 0, "minecraft:air");
     empty(player);
     player.breakBlock(t.at(4, 0, 0), Direction.Up);
     await t.until(() => t.block(4, 0, 0).typeId === "minecraft:air", 60, "it breaks");
