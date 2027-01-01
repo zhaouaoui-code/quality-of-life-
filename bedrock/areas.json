@@ -19,6 +19,7 @@
   "coffeerivers": ["coffee"],
   "coffeewild": ["coffee"],
   "coffeepress": ["coffee"],
+  "coffeepresswild": ["coffeepress", "coffee"],
   "coffeewood": ["coffee"],
   "coffeewoodwild": ["coffeewood", "coffee"],
   "cafe": ["coffeewood", "coffeepress", "coffee"],
