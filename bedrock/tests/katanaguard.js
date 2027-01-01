@@ -1046,8 +1046,14 @@ async function attacked(t, player, make, { rounds = 15, wait = 0 } = {}) {
     passed.delete(player.id);
     return { stopped: false, passed: list.front };
 }
-/** What is wrong with that. A shield stops only the damage of the Shroomlord's spores. */
-const wrongWith = (name, all) => name.endsWith("shroomlord") ? all.passed.filter((hit) => /^(entityAttack|projectile)/.test(hit)).map((hit) => `${name} ${hit}`) : all.passed.length || all.fire || all.effects?.length || all.moved > 0.8 ? [`${name} ${JSON.stringify(all)}`] : [];
+/** What is wrong with that. @param {string} name @param {any} all @returns {string[]} */
+function wrongWith(name, all) {
+    // A shield stops only the damage of the Shroomlord's spores
+    if (name.endsWith("shroomlord")) return all.passed.filter((hit) => /^(entityAttack|projectile)/.test(hit)).map((hit) => `${name} ${hit}`);
+    // What a ghast blows up burns afterwards, and so does whoever stands in it, also with a shield
+    const inFire = name === "ghast" && all.blocks > 0, hits = all.passed.filter((hit) => !inFire || !hit.startsWith("fire"));
+    return hits.length || all.fire && !inFire || all.effects?.length || all.moved > 0.8 ? [`${name} ${JSON.stringify(all)}`] : [];
+}
 /** @param {[string, ((mob: any, player: any) => void)?][]} names @param {number} [z] how far away they begin */
 const attackers = (names, z = 3) => async (t) => {
     const player = await brave(t), wrong = [];
