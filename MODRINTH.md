@@ -197,7 +197,7 @@ Some have an opening between the trees. For others a **small spike of thermite**
 ### Ferrite blocks
 
 Ferrite is a stone to build with: **polished ferrite, ferrite bricks, cracked bricks, round roof tiles, a pillar, chiseled ferrite with two crossed katanas, and ironbound ferrite** with corners of purest iron.
-Ferrite, polished ferrite, bricks and tiles have **stairs, slabs and walls** too, and there is a button and a pressure plate. Craft them like other stones, or use a stonecutter. On a roof of tile stairs the tiles always hang the right way, also around corners.
+Ferrite, polished ferrite, bricks and tiles have **stairs, slabs and walls** too, and there is a button and a pressure plate. Craft them like other stones, or use a stonecutter for all but the button, the pressure plate, the ironbound and the cracked ones. On a roof of tile stairs the tiles always hang the right way, also around corners.
 
 ### Slash Katana and Dash Katana
 
