@@ -46,6 +46,7 @@
 		],
 		"fabric-client-gametest": [
 			"qualityoflife.test.BaristaPlaythroughTest",
+			"qualityoflife.test.CafePlaythroughTest",
 			"qualityoflife.test.CoffeePlaythroughTest",
 			"qualityoflife.test.CoffeeTreePlaythroughTest",
 			"qualityoflife.test.ElementalPlaythroughTest",

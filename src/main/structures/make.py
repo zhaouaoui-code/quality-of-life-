@@ -76,7 +76,7 @@ def make(name):
 
                 block, state = planned.pop((x, y, z), ('minecraft:air', {}))
                 nbt = contents(block, state)
-                entry = {'Name': block, **({'Properties': state} if state else {})}
+                entry = {'id': block, **({'properties': state} if state else {})}
 
                 if entry not in palette:
                     palette.append(entry)

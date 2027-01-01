@@ -4,12 +4,14 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.IntStream;
 
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
+import net.minecraft.core.Vec3i;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
@@ -37,10 +39,14 @@ public class CafeStructure extends BuildingStructure {
 
 	/** How many chunks away from its start chunk a café may stand if the land there is flatter. */
 	private static final int REACH = 2;
-	/** Where the height of the land is looked at. These are just outside of the walls. */
-	private static final int FOOT = 7;
+	/** Where the height of the land is looked at, to both sides of the middle. The outer ones are just outside of the walls. */
+	private static final int[] STEPS = {-7, -4, 0, 4, 7};
+	/** All of these places, the corners first. Most land that is too steep shows it there. */
+	private static final List<Vec3i> SPOTS = IntStream.range(0, STEPS.length * STEPS.length).mapToObj(i -> new Vec3i(i % STEPS.length, 0, i / STEPS.length))
+			.sorted(Comparator.comparingInt(spot -> -Math.abs(STEPS[spot.getX()]) - Math.abs(STEPS[spot.getZ()]))).toList();
 	/** The way to the door is looked at as well, this far from the middle. */
 	private static final int WAY = 11;
+	private static final int MAX_STEP = 2;
 	/** How many blocks the land may go up and down below a café. Less than that is good enough to look no further. */
 	private static final int MAX_SLOPE = 3;
 	private static final int GOOD_SLOPE = 1;
@@ -125,21 +131,20 @@ public class CafeStructure extends BuildingStructure {
 	private static @Nullable Site look(GenerationContext context, ChunkPos chunk, int maxSlope) {
 		int x = chunk.getMiddleBlockX();
 		int z = chunk.getMiddleBlockZ();
-		int[] heights = new int[9];
-		int lowest = maxSlope == Integer.MAX_VALUE ? context.heightAccessor().getMinY() + 1 : context.chunkGenerator().getSeaLevel();
+		boolean isAnywhere = maxSlope == Integer.MAX_VALUE;
+		int[][] heights = new int[STEPS.length][STEPS.length];
+		int lowest = Integer.MAX_VALUE;
+		int highest = Integer.MIN_VALUE;
 
-		for (int i = 0; i < heights.length; i++) {
-			heights[i] = height(context, x + (i % 3 - 1) * FOOT, z + (i / 3 - 1) * FOOT);
+		for (Vec3i spot : SPOTS) {
+			int height = height(context, x + STEPS[spot.getX()], z + STEPS[spot.getZ()]);
+			heights[spot.getX()][spot.getZ()] = height;
+			lowest = Math.min(lowest, height);
+			highest = Math.max(highest, height);
 
-			if (heights[i] < lowest) {
+			if (lowest < (isAnywhere ? context.heightAccessor().getMinY() + 1 : context.chunkGenerator().getSeaLevel()) || highest - lowest > maxSlope) {
 				return null;
 			}
-		}
-
-		int slope = Arrays.stream(heights).max().getAsInt() - Arrays.stream(heights).min().getAsInt();
-
-		if (slope > maxSlope) {
-			return null;
 		}
 
 		Site best = null;
@@ -147,12 +152,12 @@ public class CafeStructure extends BuildingStructure {
 
 		for (Rotation rotation : Rotation.getShuffled(context.random())) {
 			Direction door = BuildingPiece.doorSide(rotation);
-			int floor = heights[4 + door.getStepX() + 3 * door.getStepZ()];
-			int bumps = Arrays.stream(heights).map(height -> Math.abs(height - floor)).sum()
-					+ 3 * Math.abs(height(context, x + door.getStepX() * WAY, z + door.getStepZ() * WAY) - floor);
+			int floor = heights[2 + 2 * door.getStepX()][2 + 2 * door.getStepZ()];
+			int step = Math.abs(height(context, x + door.getStepX() * WAY, z + door.getStepZ() * WAY) - floor);
+			int bumps = Arrays.stream(heights).flatMapToInt(Arrays::stream).map(height -> Math.abs(height - floor)).sum() + 5 * step;
 
-			if (bumps < least && floor + CafePiece.HEIGHT <= context.heightAccessor().getMaxY()) {
-				best = new Site(new BlockPos(x, floor, z), rotation, slope);
+			if (bumps < least && (isAnywhere || step <= MAX_STEP) && floor + CafePiece.HEIGHT <= context.heightAccessor().getMaxY()) {
+				best = new Site(new BlockPos(x, floor, z), rotation, highest - lowest);
 				least = bumps;
 			}
 		}

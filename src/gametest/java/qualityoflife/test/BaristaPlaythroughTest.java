@@ -11,7 +11,6 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.gui.screens.inventory.MerchantScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
@@ -162,11 +161,6 @@ public class BaristaPlaythroughTest extends Playthrough {
 		}
 	}
 
-	/** New recipes and advancements would cover the pictures. */
-	private void clearToasts() {
-		context.runOnClient(client -> client.gui.toastManager().clear());
-	}
-
 	/** Looks to the north, and does nothing by itself. */
 	private Villager barista(ServerLevel level, Vec3 pos, int villagerLevel) {
 		Villager barista = Barista.create(level, BlockPos.containing(pos), Direction.NORTH);
@@ -282,16 +276,6 @@ public class BaristaPlaythroughTest extends Playthrough {
 
 	// Trading
 
-	/** Moves the mouse to a place of the trading window. */
-	private void pointAt(double x, double y) {
-		double[] position = context.computeOnClient(client -> {
-			int scale = client.getWindow().getGuiScale();
-			return new double[] {((client.getWindow().getGuiScaledWidth() - 276) / 2 + x) * scale, ((client.getWindow().getGuiScaledHeight() - 166) / 2 + y) * scale};
-		});
-		context.getInput().setCursorPos(position[0], position[1]);
-		context.waitTicks(3);
-	}
-
 	private void click(String clip, double x, double y) {
 		pointAt(x, y);
 		roll(clip, 5);
@@ -301,22 +285,6 @@ public class BaristaPlaythroughTest extends Playthrough {
 
 	private static List<String> names(List<MerchantOffer> offers) {
 		return offers.stream().map(offer -> offer.getCostA() + " for " + offer.getResult()).toList();
-	}
-
-	private void openTrades() {
-		context.getInput().pressKey(options -> options.keyUse);
-		context.waitForScreen(MerchantScreen.class);
-		context.waitTicks(5);
-		context.getInput().setCursorPos(5.0, 5.0);
-		context.waitTicks(3);
-		clearToasts();
-		String title = context.computeOnClient(client -> client.gui.screen().getTitle().getString());
-		check(title.equals("Barista"), "The window says " + title);
-	}
-
-	private void closeTrades() {
-		server(level -> player().closeContainer());
-		context.waitTicks(5);
 	}
 
 	/** With the mouse: sells berries and buys a coffee. */

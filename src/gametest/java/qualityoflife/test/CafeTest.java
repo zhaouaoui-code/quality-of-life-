@@ -252,6 +252,7 @@ public class CafeTest {
 
 		Map.of(Blocks.CHEST, 2, Coffee.FRENCH_PRESS, 1, Coffee.PAN, 2, Blocks.CAMPFIRE, 1, Blocks.FURNACE, 1, CoffeeWood.WALL_SIGN, 1, CoffeeWood.SHELF, 1)
 				.forEach((block, count) -> helper.assertTrue(count.equals(counts.get(block)), counts.get(block) + " of " + block + where));
+		helper.assertTrue(counts.values().stream().mapToInt(Integer::intValue).sum() == 12 * 8 * 12 + 58, "Another number of blocks: " + counts + where);
 		helper.assertTrue(level.getBlockState(at(cafe, PRESS)).getValue(FrenchPressBlock.LIQUID) == FrenchPressBlock.Liquid.NONE, "The press is not empty" + where);
 
 		for (BlockPos pos : BlockPos.betweenClosed(at(cafe, -5, 0, -4), at(cafe, 6, 8, 7))) {
@@ -449,7 +450,8 @@ public class CafeTest {
 			for (BlockPos plan : BlockPos.betweenClosed(-4, 1, -3, 4, 9, 5)) {
 				BlockPos pos = at(cafe, plan);
 
-				if (Structures.isFree(level, pos) && level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), Direction.UP)) {
+				// Inside, on the terrace, and on the roof. Behind it there is only grass.
+				if ((Math.abs(plan.getX()) < 4 && plan.getZ() > -3 || plan.getY() > 3) && Structures.isFree(level, pos) && level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), Direction.UP)) {
 					places++;
 					helper.assertTrue(level.getBrightness(LightLayer.BLOCK, pos) > 0, "It is dark at " + plan);
 				}

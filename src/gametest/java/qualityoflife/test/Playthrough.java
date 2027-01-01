@@ -19,6 +19,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.inventory.MerchantScreen;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -189,6 +190,38 @@ abstract class Playthrough implements FabricClientGameTest {
 		entity.setYBodyRot(yaw);
 		level.addFreshEntity(entity);
 		return entity;
+	}
+
+	/** New recipes and advancements would cover the pictures. */
+	protected void clearToasts() {
+		context.runOnClient(client -> client.gui.toastManager().clear());
+	}
+
+	/** Moves the mouse to a place of the trading window. */
+	protected void pointAt(double x, double y) {
+		double[] position = context.computeOnClient(client -> {
+			int scale = client.getWindow().getGuiScale();
+			return new double[] {((client.getWindow().getGuiScaledWidth() - 276) / 2 + x) * scale, ((client.getWindow().getGuiScaledHeight() - 166) / 2 + y) * scale};
+		});
+		context.getInput().setCursorPos(position[0], position[1]);
+		context.waitTicks(3);
+	}
+
+	/** Of the barista in front of the player. */
+	protected void openTrades() {
+		context.getInput().pressKey(options -> options.keyUse);
+		context.waitForScreen(MerchantScreen.class);
+		context.waitTicks(5);
+		context.getInput().setCursorPos(5.0, 5.0);
+		context.waitTicks(3);
+		clearToasts();
+		String title = context.computeOnClient(client -> client.gui.screen().getTitle().getString());
+		check(title.equals("Barista"), "The window says " + title);
+	}
+
+	protected void closeTrades() {
+		server(level -> player().closeContainer());
+		context.waitTicks(5);
 	}
 
 	protected ServerPlayer player() {
