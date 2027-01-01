@@ -233,6 +233,7 @@ for (const kind of Object.keys(KINDS)) {
         await feed(t, feeder, saplinger, KINDS[kind].treat);
         await t.wait(160);
         const before = census(t).all;
+        if (before === 0) t.log("who is there", t.dimension.getEntities({ location: t.at(0, 0, 0), maxDistance: 20 }).map((one) => [one.typeId, t.relative(one.location), one.getVelocity()]));
         for (const one of [...players, cow]) {
             const at = t.relative(one.location);
             const start = [Math.floor(at.x), Math.floor(at.y + 0.5), Math.floor(at.z)];
@@ -245,6 +246,7 @@ for (const kind of Object.keys(KINDS)) {
         cow.remove();
         await t.wait(40);
         t.log("blocks while they were there", before, "and after they left", census(t).all);
+        t.ok(before > 50, "it doesn't wait for those who stand beside it");
         t.ok(census(t).all >= before, "the rest grows once they are gone");
     }, { ticks: 1200 });
 }
@@ -408,46 +410,41 @@ test("they follow a treat and run from an attack", async (t) => {
     t.near(scared, 0.198, 0.03, "speed when scared");
 });
 
-// The speed of time for leaves is the same everywhere, so these run alone.
-/** @param {string[]} kinds */
-const neverBald = (kinds) => async (t) => {
+// The speed of time for leaves is the same everywhere, so this runs alone.
+test("trees never lose a leaf, until somebody chops them", async (t) => {
     /** @type {[number, number][]} */
     const spots = [[-17, -17], [17, -17], [-17, 17], [17, 17]];
     const player = t.player(0, 0, 0);
-    // The usual land is sometimes not loaded to its edges, which these trees need.
-    t.dimension.runCommand(`tickingarea remove ${t.area}`);
-    await world.tickingAreaManager.createTickingArea("trees", { dimension: t.dimension, from: t.at(-40, 0, -40), to: t.at(40, 0, 40) });
-    t.cleanup.push(() => world.tickingAreaManager.removeTickingArea("trees"));
-    for (const [i, kind] of kinds.entries()) {
-        const saplinger = plant(t, kind, ...spots[i]);
-        await feed(t, player, saplinger);
-    }
-    for (const [x, z] of spots.slice(0, kinds.length)) await grown(t, x, z);
-    const leavesAt = ([x, z]) => Object.entries(census(t, x, z).found).filter(([type]) => type.includes("leaves")).reduce((sum, [, n]) => sum + n, 0);
-    const before = kinds.map((_, i) => leavesAt(spots[i]));
-    // Lets every leaf think about whether it is still close enough to a log.
-    for (const [x, z] of spots.slice(0, kinds.length)) {
-        for (const place of t.dimension.getBlocks(new BlockVolume(t.at(x - 14, 0, z - 14), t.at(x + 15, 46, z + 15)), { includeTags: ["minecraft:leaves"] }).getBlockLocationIterator()) {
-            const block = t.dimension.getBlock(place);
-            block.setPermutation(block.permutation.withState("update_bit", true));
+    const volume = ([x, z]) => new BlockVolume(t.at(x - 14, 0, z - 14), t.at(x + 15, 46, z + 15));
+    const leavesAt = (spot) => t.dimension.getBlocks(volume(spot), { includeTags: ["minecraft:leaves"] }).getBlockLocationIterator();
+    const countLeaves = (kinds) => kinds.map((kind, i) => `${kind} ${[...leavesAt(spots[i])].length}`);
+    for (const kinds of [TREES.slice(0, 4), TREES.slice(4)]) {
+        for (const [i, kind] of kinds.entries()) await feed(t, player, plant(t, kind, ...spots[i]));
+        for (const [x, z] of spots) await grown(t, x, z);
+        const before = countLeaves(kinds);
+        // Lets every leaf think about whether it is still close enough to a log.
+        for (const spot of spots) {
+            for (const place of leavesAt(spot)) {
+                const block = t.dimension.getBlock(place);
+                block.setPermutation(block.permutation.withState("update_bit", true));
+            }
+            await t.wait(1);
         }
-        await t.wait(1);
+        t.dimension.runCommand("gamerule randomtickspeed 4000");
+        await t.wait(60);
+        const after = countLeaves(kinds);
+        for (const spot of spots) for (const tag of ["log", "wood"]) for (const place of t.dimension.getBlocks(volume(spot), { includeTags: [tag] }).getBlockLocationIterator()) t.dimension.getBlock(place).setType("minecraft:air");
+        await t.wait(150);
+        t.dimension.runCommand("gamerule randomtickspeed 1");
+        const chopped = countLeaves(kinds);
+        t.log("leaves", after, "once chopped", chopped);
+        t.equal(after.join(), before.join(), "leaves");
+        t.ok(chopped.every((line) => line.endsWith(" 0")), "leaves without logs decay");
+        for (const spot of spots) for (const place of t.dimension.getBlocks(volume(spot), { excludeTypes: ["minecraft:air"] }).getBlockLocationIterator()) t.dimension.getBlock(place).setType("minecraft:air");
+        for (const item of t.entities("minecraft:item")) item.remove();
     }
-    t.dimension.runCommand("gamerule randomtickspeed 4000");
-    await t.wait(60);
-    const after = kinds.map((_, i) => leavesAt(spots[i]));
-    t.log("leaves", kinds, before, after);
-    for (const [x, z] of spots.slice(0, kinds.length)) {
-        for (const tag of ["log", "wood"]) for (const place of t.dimension.getBlocks(new BlockVolume(t.at(x - 14, 0, z - 14), t.at(x + 15, 46, z + 15)), { includeTags: [tag] }).getBlockLocationIterator()) t.dimension.getBlock(place).setType("minecraft:air");
-    }
-    await t.wait(150);
-    const chopped = kinds.map((_, i) => leavesAt(spots[i]));
-    t.log("once chopped", chopped);
-    t.dimension.runCommand("gamerule randomtickspeed 1");
-    t.equal(after.join(), before.join(), "leaves");
-    t.equal(chopped.join(), kinds.map(() => 0).join(), "leaves without logs");
-};
-test("the first trees never lose a leaf, until somebody chops them", neverBald(TREES.slice(0, 4)), { ticks: 4000, alone: true });
+}, { ticks: 4000, alone: true });
+
 test("how long planning takes", async (t) => {
     system.sendScriptEvent("quality_of_life:saplingers_plan", JSON.stringify({ dimension: t.dimension.id, at: t.at(0, 0, 0) }));
     let worst = 0;
@@ -458,4 +455,3 @@ test("how long planning takes", async (t) => {
     }
     t.log("longest tick", worst, "ms");
 }, { alone: true });
-test("the other trees never lose a leaf, until somebody chops them", neverBald(TREES.slice(4)), { ticks: 4000, alone: true });
