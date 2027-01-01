@@ -47,6 +47,8 @@ client.on("item_stack_response", (p) => {
 let position = { x: 0, y: 0, z: 0 };
 client.on("start_game", (p) => { position = p.player_position; });
 let teleported = false;
+/** What the next message about the movement says as well. */
+let interaction;
 client.on("move_player", (p) => { if (String(p.runtime_id) === String(client.entityId)) { position = p.position; teleported = true; } });
 /** The numbers of the blocks that changed since this player came. */
 const blocks = new Map();
@@ -57,10 +59,11 @@ let tick = 0n;
 client.on("spawn", () => setInterval(() => {
     if (client.status === 0) return;
     const none = { x: 0, z: 0 };
-    client.write("player_auth_input", { pitch: 60, yaw: 0, position, move_vector: none, head_yaw: 0, input_data: teleported ? ["handled_teleport", "block_breaking_delay_enabled"] : ["block_breaking_delay_enabled"], input_mode: "mouse", play_mode: "screen", interaction_model: "crosshair", interact_rotation: none,
-        tick: tick++, delta: { x: 0, y: 0, z: 0 }, transaction: undefined, item_stack_request: undefined, block_action: undefined, vehicle_rotation: undefined, predicted_vehicle: undefined,
+    client.write("player_auth_input", { pitch: 60, yaw: 0, position, move_vector: none, head_yaw: 0, input_data: [...(teleported ? ["handled_teleport"] : []), ...(interaction ? ["item_interact"] : []), "block_breaking_delay_enabled"], input_mode: "mouse", play_mode: "screen", interaction_model: "crosshair", interact_rotation: none,
+        tick: tick++, delta: { x: 0, y: 0, z: 0 }, transaction: interaction, item_stack_request: undefined, block_action: undefined, vehicle_rotation: undefined, predicted_vehicle: undefined,
         analogue_move_vector: none, camera_orientation: { x: 0, y: 0, z: 1 }, raw_move_vector: none });
     teleported = false;
+    interaction = undefined;
 }, 50));
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -82,7 +85,7 @@ function place(where) {
 async function request(actions, title) {
     const request_id = next;
     const answer = new Promise((done) => { answers.set(request_id, done); setTimeout(() => done({ status: "nothing" }), 3000); });
-    client.write("item_stack_request", { requests: [{ request_id, actions: actions.map((a) => ({ ...a, legacy_type_id: kinds.indexOf(a.type_id) })), custom_names: [], cause: "chat_public" }] });
+    client.write("item_stack_request", { requests: [{ request_id, actions: actions.map((a) => ({ ...a, legacy_type_id: kinds.indexOf(a.type_id) + (kinds.indexOf(a.type_id) > 6 ? 2 : 0) })), custom_names: [], cause: "chat_public" }] });
     next -= 2;
     const result = await answer;
     for (const { slot_type, slots } of result.containers ?? []) {
@@ -99,11 +102,16 @@ const does = {
     /** Uses a block, such as a crafting table. */
     async use({ x, y, z }) {
         say("uses", x, y, z, blocks.get(`${x} ${y} ${z}`), "from", position);
-        client.write("inventory_transaction", { transaction: {
-            legacy: { legacy_request_id: 0, legacy_transactions: undefined }, transaction_type: "item_use", actions: [],
-            transaction_data: { action_type: "click_block", trigger_type: "player_input", block_position: { x, y, z }, face: 1, hotbar_slot: 0, hand: "main_hand", held_item: have.inventory[0] ?? empty,
-                player_pos: position, click_pos: { x: 0.5, y: 1, z: 0.5 }, block_runtime_id: blocks.get(`${x} ${y} ${z}`) ?? 0, client_prediction: "success", client_cooldown_state: "off" },
-        } });
+        const legacy = { legacy_request_id: 0, legacy_transactions: undefined };
+        const data = { action_type: "click_block", trigger_type: "player_input", block_position: { x, y, z }, face: 1, hotbar_slot: 0, hand: "main_hand", held_item: have.inventory[0] ?? empty,
+                player_pos: position, click_pos: { x: 0.5, y: 1, z: 0.5 }, block_runtime_id: blocks.get(`${x} ${y} ${z}`) ?? 0, client_prediction: "success", client_cooldown_state: "off" };
+        window = undefined;
+        interaction = { legacy, actions: [], data };
+        await sleep(300);
+        if (window) return;
+        say("the other way");
+        client.write("inventory_transaction", { transaction: { legacy, transaction_type: "item_use", actions: [], transaction_data: data } });
+        await sleep(300);
     },
     async close() { client.write("container_close", { window_id: window?.window_id ?? "inventory", window_type: window?.window_type ?? "inventory", server: false }); window = undefined; },
     /** Moves items: [from, to, count] each. */
