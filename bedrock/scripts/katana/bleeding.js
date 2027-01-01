@@ -55,7 +55,8 @@ function hurt({ by, target }) {
         health.setCurrentValue(left);
     } else {
         health.setCurrentValue(LEAST);
-        harm(target, ENOUGH, source);
+        // Looting only helps with a blow, but a player could stop that with a shield
+        harm(target, ENOUGH, isPlayer(target) ? source : { ...source, cause: EntityDamageCause.entityAttack });
     }
 }
 

@@ -200,6 +200,7 @@ test("what stops a dash, and what doesn't", async (t) => {
         ["two blocks high", () => t.fill(-3, 0, 4, 3, 1, 4, M + "stone"), 3.1, 3.3], ["a low roof", () => t.fill(-3, 1, 4, 3, 1, 6, M + "stone"), 3.1, 3.3], ["a tunnel", () => t.fill(-3, 2, 3, 3, 2, 10, M + "stone"), 6.7, 7.3],
         ["grass and flowers", () => t.fill(-3, 0, 2, 3, 0, 9, M + "short_grass"), 6.7, 7.3], ["a carpet", () => t.fill(-3, 0, 3, 3, 0, 5, M + "white_carpet"), 6.7, 7.3], ["snow", () => t.fill(-3, 0, 3, 3, 0, 5, M + "snow_layer", { height: 3 }), 6.5, 7.3],
         ["a gap between two walls", () => { t.fill(-3, 0, 4, -1, 2, 6, M + "stone"); t.fill(1, 0, 4, 3, 2, 6, M + "stone"); }, 6.7, 7.3],
+        ["a cobweb", () => t.fill(-3, 0, 4, 3, 1, 4, M + "web"), 3.3, 4.7], ["roots", () => t.fill(-3, 0, 4, 3, 0, 4, `${Q}slowing_roots`), 3.3, 4.7], ["thorny roots", () => t.fill(-3, 0, 4, 3, 0, 4, `${Q}thorny_roots`), 3.3, 4.7],
     ];
     let bad = "";
     for (const [name, build, least, most] of walls) {
@@ -263,10 +264,19 @@ test("along walls, around corners and in water", async (t) => {
     const wading = await dash(t, player, { y: -1, ticks: 20 });
     t.log("in water", drawn(wading.path));
     t.near(wading.far, FAR / 2, 0.4, "how far it goes in water");
-    // From land into water it goes on as it began
+    // From land into water it gets slower
     t.fill(-3, -1, 0, 3, -1, 2, M + "stone");
     const into = await dash(t, player, { ticks: 30 });
     t.log("into water", drawn(into.path));
+    t.ok(into.far > 4.5 && into.far < 6.5, `into water it is ${into.far}`);
+    t.fill(-3, -1, 0, 3, -1, 12, M + "lava");
+    const hot = await dash(t, player, { y: -1, ticks: 11, wait: 2 });
+    t.log("in lava", drawn(hot.path));
+    t.near(hot.far, FAR / 2, 0.4, "how far it goes in lava");
+    t.fill(-3, -1, 0, 3, -1, 12, M + "stone");
+    player.teleport(t.at(0.5, 0, 0.5));
+    await t.wait(2);
+    player.extinguishFire();
     // Under water there is none
     t.fill(-3, 0, 0, 3, 3, 12, M + "water");
     await dash(t, player, { ticks: 5, goes: false });

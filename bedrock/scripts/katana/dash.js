@@ -31,7 +31,7 @@ import { forget, putOut, shelter, unshelter, wasHit } from "./unhurt.js";
  * @property {string} dimension
  * @property {number} start
  * @property {Vector3} way
- * @property {number} part how much of the usual way it goes
+ * @property {number} length how far it goes
  * @property {Vector3} from where it began
  * @property {Vector3} last where the player was a tick ago
  * @property {number} pushed how far the last push should have brought them since then
@@ -43,12 +43,14 @@ import { forget, putOut, shelter, unshelter, wasHit } from "./unhurt.js";
 
 /** How long the blades take to cross, and how long nothing hurts the player after the way, in ticks. */
 const CROSSING = 2, AFTER = 2;
-/** How far the player gets in each tick, in blocks. That makes 7. And how much of that is left in water. */
-const STEPS = [1.5, 1.4, 1.25, 1.1, 0.95, 0.8], IN_WATER = 0.5;
+/** How far the player gets in each tick, in blocks. That makes 7. And how much of that is left in water and in lava. */
+const STEPS = [1.5, 1.4, 1.25, 1.1, 0.95, 0.8], WADING = 0.5;
 /** Whoever runs or walks meanwhile gets faster or slower by that. So each push makes up for the last ones, but not by more than this part of it. */
 const LEAST = 0.4, MOST = 1.1;
 /** Whoever gets no further than this part of a push, and has no more room than this, has come to a wall. */
 const STUCK = 0.3, NO_ROOM = 0.1;
+/** So far apart they look for what holds them. */
+const NEAR = 0.4;
 /** As fast somebody flies on who is in the air then, in blocks per tick, like after a jump while running. */
 const FLIES_ON = 0.28;
 /** Whoever just climbed a step is still so little above it, and doesn't fly. */
@@ -68,6 +70,9 @@ const BIG = 7;
 const LITTER = ["minecraft:item", "minecraft:xp_orb"];
 const HANDS = [EquipmentSlot.Mainhand, EquipmentSlot.Offhand];
 
+/** How far the player gets from a tick on. @param {number} tick */
+const wayFrom = (tick) => STEPS.slice(tick).reduce((sum, step) => sum + step, 0);
+
 /** @type {Map<string, Dash>} */
 const dashes = new Map();
 /** Who hasn't touched the ground since their last dash. @type {Map<string, Player>} */
@@ -77,11 +82,16 @@ const resting = new Rest({ property: "quality_of_life:dash_rest", cooldown: "qua
 /** @param {Player} player */
 const touchesGround = (player) => player.isOnGround || player.isInWater || player.isClimbing || player.isFlying || player.hasComponent("minecraft:riding");
 
+/** Whether a cobweb or roots hold whoever stands there. @param {import("@minecraft/server").Dimension} dimension @param {Vector3} place */
+const isSticky = (dimension, place) => [0, 1].some((high) => {
+    const type = blockAt(dimension, { ...place, y: place.y + high })?.typeId;
+    return type !== undefined && (type === "minecraft:web" || isRoots(type));
+});
 /** @param {Player} player */
-function isHeld(player) {
-    const { dimension, location } = player, body = [location, { ...location, y: location.y + 1 }].map((place) => blockAt(dimension, place)?.typeId ?? "");
-    return isStunned(player) || body.some((type) => type === "minecraft:web" || isRoots(type));
-}
+const isHeld = (player) => isStunned(player) || isSticky(player.dimension, player.location);
+
+/** @param {Player} player */
+const isWading = (player) => player.isInWater || /lava$/.test(blockAt(player.dimension, player.location)?.typeId ?? "");
 
 /** @param {Player} player */
 function isUnderWater(player) {
@@ -97,7 +107,7 @@ const canDash = (player) => hasTwo(player) && isAlive(player) && player.getGameM
 export function dash(player) {
     if (isGuarding(player) || !canDash(player) || hasToRest(player, resting) || isTooHungry(player)) return;
     dashes.set(player.id, {
-        player, dimension: player.dimension.id, start: system.currentTick, way: { x: 0, y: 0, z: 1 }, part: 1, from: player.location, last: player.location, pushed: 0, floor: undefined, end: undefined, rushed: system.currentTick, met: new Set(),
+        player, dimension: player.dimension.id, start: system.currentTick, way: { x: 0, y: 0, z: 1 }, length: wayFrom(0), from: player.location, last: player.location, pushed: 0, floor: undefined, end: undefined, rushed: system.currentTick, met: new Set(),
     });
     setGuarding(player.id, true);
     shelter(player);
@@ -132,17 +142,13 @@ function begin(dash) {
     const { player } = dash, turn = player.getRotation().y * Math.PI / 180;
     dash.way = { x: -Math.sin(turn), y: 0, z: Math.cos(turn) };
     dash.from = dash.last = player.location;
-    dash.part = player.isInWater ? IN_WATER : 1;
     hurry(player, true);
     showRush(player);
 }
 
-/** How far the player gets from a tick on. @param {number} tick */
-const wayFrom = (tick) => STEPS.slice(tick).reduce((sum, step) => sum + step, 0);
-
 /** @param {Dash} dash @param {number} tick since the player began to shoot forward */
 function go(dash, tick) {
-    const { end, from, last, part, player, pushed, way } = dash, at = player.location, moved = dot(minus(at, last), way), now = system.currentTick;
+    const { end, from, last, player, pushed, way } = dash, at = player.location, moved = dot(minus(at, last), way), now = system.currentTick;
     dash.last = at;
     if (moved > FAST) dash.rushed = now;
     if (end !== undefined) {
@@ -153,8 +159,10 @@ function go(dash, tick) {
         return;
     }
     if (player.isOnGround) dash.floor ??= at.y;
-    const left = wayFrom(0) * part - dot(minus(at, from), way), push = (STEPS[tick] ?? 0) * part * Math.min(Math.max(left / part / (wayFrom(tick) || 1), LEAST), MOST);
-    const ahead = push ? lookAhead(player, way, push, dash.floor) : undefined, isOver = !ahead || tick > 0 && moved < STUCK * pushed && ahead.room < NO_ROOM;
+    const usual = STEPS[tick] ?? 0, step = isWading(player) ? usual * WADING : usual;
+    dash.length -= usual - step;
+    const left = dash.length - dot(minus(at, from), way), push = untilSticky(player, way, step * Math.min(Math.max(left / (step + wayFrom(tick + 1) || 1), LEAST), MOST));
+    const ahead = push ? lookAhead(player, way, push, dash.floor) : undefined, isOver = !ahead || isSticky(player.dimension, at) || tick > 0 && moved < STUCK * pushed && ahead.room < NO_ROOM;
     dash.pushed = push;
     if (!isOver) dash.floor = ahead.floor;
     cutAll(dash, last, moved + (isOver ? 0 : Math.min(push, Math.max(ahead.room, 0))));
@@ -165,6 +173,12 @@ function go(dash, tick) {
         if (past) player.tryTeleport(past, { checkForBlocks: true });
         move(player, { ...times(way, push), y: ahead.up });
     });
+}
+
+/** How far a push gets somebody until something holds them. @param {Player} player @param {Vector3} way @param {number} push */
+function untilSticky(player, way, push) {
+    for (let far = NEAR; far < push; far += NEAR) if (isSticky(player.dimension, add(player.location, times(way, far)))) return far;
+    return push;
 }
 
 /** How somebody moves on after it: in the air like after a jump, and on the ground they stand. @param {Player} player @param {Vector3} way */

@@ -24,7 +24,7 @@ Hold a katana in each hand and **use** the Dash Katana: right-click, the left tr
 - Walls, closed doors, fences and panes stop you. You never end inside of a block or behind a wall.
 - You go up steps of one block, stairs and slabs, and down stairs and slopes.
 - It breaks nothing and opens nothing.
-- In water up to your hips you get half as far.
+- Cobwebs and roots hold you. Through water up to your hips, and through lava, you get half as far.
 
 **In the air** you fly the 7 blocks level, and then you fall on like after a jump while running. So with a jump before it you get over a gap of about 11 blocks. You can do it once until your feet touch the ground, water or a ladder again. A dash doesn't make a deep fall less dangerous: you still lose what the whole way down costs you, unless you land in the middle of the dash.
 
