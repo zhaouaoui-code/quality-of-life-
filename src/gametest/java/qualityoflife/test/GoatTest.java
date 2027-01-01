@@ -442,12 +442,16 @@ public class GoatTest {
 
 	/** Waits until the goat hit this one, and looks what happened a little later. */
 	private static void whenRammed(GameTestHelper helper, LivingEntity victim, int ticksLater, Consumer<Float> check) {
-		boolean[] done = {false};
+		float[] damage = {0.0F};
+		long[] checkAt = {Long.MAX_VALUE};
+		// Without runAfterDelay: planning something from here can crash the test server, which is going through its plans at that moment.
 		helper.onEachTick(() -> {
-			if (!done[0] && lost(victim) > 0.0F) {
-				done[0] = true;
-				float damage = lost(victim);
-				helper.runAfterDelay(ticksLater, () -> check.accept(damage));
+			if (damage[0] == 0.0F && lost(victim) > 0.0F) {
+				damage[0] = lost(victim);
+				checkAt[0] = helper.getTick() + ticksLater;
+			} else if (helper.getTick() >= checkAt[0]) {
+				checkAt[0] = Long.MAX_VALUE;
+				check.accept(damage[0]);
 			}
 		});
 	}
