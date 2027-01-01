@@ -485,6 +485,8 @@ test("every weapon hits them", async (t) => {
     await t.wait(15);
     g = await fresh(4, 0);
     const other = t.spawn("minecraft:cow", 0, 0, 0);
+    // So that the ball doesn't fly past it
+    other.addEffect("slowness", 20000, { amplifier: 250, showParticles: false });
     await t.wait(3);
     await hold("wave_ball");
     await use(other);
