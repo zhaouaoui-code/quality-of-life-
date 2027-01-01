@@ -63,9 +63,11 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 import qualityoflife.QualityOfLife;
-import qualityoflife.shroom.HutCommand;
-import qualityoflife.shroom.HutSearch;
+import qualityoflife.building.BuildingPiece;
+import qualityoflife.building.BuildingSearch;
+import qualityoflife.building.TeleportCommand;
 import qualityoflife.shroom.MushroomHutPiece;
+import qualityoflife.shroom.Shrooms;
 
 /** The command "/teleport mushroom_hut". The world of these tests has no mushroom islands, so the parts of it are tested one by one. */
 public class HutCommandTest {
@@ -139,7 +141,7 @@ public class HutCommandTest {
 		player.snapTo(helper.absoluteVec(new Vec3(3.5, 1.0, 3.5)));
 		Vec3 before = player.position();
 		// These worlds are flat, and usually made without structures.
-		String problem = server.overworld().structureManager().shouldGenerateStructures() ? "no_islands" : "no_structures";
+		String problem = server.overworld().structureManager().shouldGenerateStructures() ? "no_biomes" : "no_structures";
 
 		for (String command : List.of("teleport mushroom_hut", "tp mushroom_hut")) {
 			helper.assertTrue(refuse(helper, command, server.createCommandSourceStack()).getType() == CommandSourceStack.ERROR_NOT_PLAYER, "The console should be told that it is not a player");
@@ -153,8 +155,8 @@ public class HutCommandTest {
 			helper.assertTrue(player.position().equals(before) && player.level() == helper.getLevel(), "The player was moved to " + player.position());
 		}
 
-		HutSearch search = HutSearch.in(server.overworld());
-		helper.assertTrue(!search.hasIslands() && search.find(BlockPos.ZERO, hut -> true).hut() == null, "A hut in a flat world");
+		BuildingSearch search = BuildingSearch.in(server.overworld(), Shrooms.HUT.key());
+		helper.assertTrue(!search.isPossible() && search.find(BlockPos.ZERO, hut -> true).start() == null, "A hut in a flat world");
 		player.discard();
 		helper.succeed();
 	}
@@ -203,14 +205,14 @@ public class HutCommandTest {
 		return RandomState.create(level.registryAccess().lookupOrThrow(Registries.NOISE), seed, level.registryAccess().lookupOrThrow(Registries.NOISE_SETTINGS).getOrThrow(settings).value());
 	}
 
-	private static HutSearch search(ServerLevel level, ChunkGenerator generator, ResourceKey<NoiseGeneratorSettings> settings, long seed, WorldBorder border) {
-		return new HutSearch(level.registryAccess(), generator,
+	private static BuildingSearch search(ServerLevel level, ChunkGenerator generator, ResourceKey<NoiseGeneratorSettings> settings, long seed, WorldBorder border) {
+		return new BuildingSearch(Shrooms.HUT.key(), level.registryAccess(), generator,
 				ChunkGeneratorStructureState.createForFlat(random(level, settings, seed), seed, ChunkPos.ZERO, generator.getBiomeSource(), Stream.of(huts(level))),
 				level.getStructureTemplateManager(), OVERWORLD_HEIGHT, border);
 	}
 
 	/** Even land, so that the hut of each island is near its middle. */
-	private static HutSearch search(ServerLevel level, WorldBorder border, Island... islands) {
+	private static BuildingSearch search(ServerLevel level, WorldBorder border, Island... islands) {
 		Islands source = new Islands(level, List.of(islands));
 		FlatLevelGeneratorSettings settings = new FlatLevelGeneratorSettings(Optional.empty(), source.fields, List.of())
 				.withBiomeAndLayers(List.of(new FlatLayerInfo(1, Blocks.BEDROCK), new FlatLayerInfo(3, Blocks.MYCELIUM)), Optional.empty(), source.fields);
@@ -222,9 +224,9 @@ public class HutCommandTest {
 		}, NoiseGeneratorSettings.OVERWORLD, SEED, border);
 	}
 
-	private static void assertFound(GameTestHelper helper, HutSearch.Result result, Island island, String when) {
-		helper.assertTrue(result.hut() != null, "No hut " + when + ", within " + result.radius());
-		BlockPos middle = HutSearch.middle(result.hut());
+	private static void assertFound(GameTestHelper helper, BuildingSearch.Result result, Island island, String when) {
+		helper.assertTrue(result.start() != null, "No hut " + when + ", within " + result.radius());
+		BlockPos middle = BuildingPiece.of(result.start()).middle();
 		helper.assertTrue(island.contains(middle), "A hut at " + middle + " instead of one on " + island + " " + when);
 	}
 
@@ -236,29 +238,29 @@ public class HutCommandTest {
 		// Only a single chunk, in which the game asks for a hut.
 		ChunkPos chunk = placement(level).getPotentialStructureChunk(SEED, 12, 4);
 		Island tiny = new Island(chunk.getMiddleBlockX() + 2, chunk.getMiddleBlockZ() + 2, 10);
-		HutSearch search = search(level, new WorldBorder(), large, small, tiny);
-		helper.assertTrue(search.hasIslands(), "Mushroom islands without huts");
+		BuildingSearch search = search(level, new WorldBorder(), large, small, tiny);
+		helper.assertTrue(search.isPossible(), "Mushroom islands without huts");
 
 		// The coast of the large one is nearer, but its hut is further away. The tiny one has none.
-		HutSearch.Result first = search.find(BlockPos.ZERO, hut -> true);
+		BuildingSearch.Result first = search.find(BlockPos.ZERO, hut -> true);
 		assertFound(helper, first, small, "from the origin");
 		assertFound(helper, search.find(new BlockPos(0, 200, -700), hut -> true), large, "from the coast of the large island");
 		assertFound(helper, search.find(new BlockPos(0, -50, -1500), hut -> true), large, "from the middle of the large island");
 		assertFound(helper, search.find(new BlockPos(5000, 64, 3000), hut -> true), small, "from far away");
-		assertFound(helper, search.find(BlockPos.ZERO, hut -> !small.contains(HutSearch.middle(hut))), large, "when the nearest one is refused");
-		helper.assertTrue(search.find(BlockPos.ZERO, hut -> false).hut() == null, "A hut although all were refused");
+		assertFound(helper, search.find(BlockPos.ZERO, hut -> !small.contains(BuildingPiece.of(hut).middle())), large, "when the nearest one is refused");
+		helper.assertTrue(search.find(BlockPos.ZERO, hut -> false).start() == null, "A hut although all were refused");
 
 		// The same one from everywhere.
-		StructureStart again = search(level, new WorldBorder(), small, large).find(new BlockPos(1500, 64, 900), hut -> true).hut();
-		helper.assertTrue(again.getChunkPos().equals(first.hut().getChunkPos()) && HutSearch.middle(again).equals(HutSearch.middle(first.hut()))
-				&& again.getPieces().getFirst().getRotation() == first.hut().getPieces().getFirst().getRotation(), "The hut depends on where one looks for it");
+		StructureStart again = search(level, new WorldBorder(), small, large).find(new BlockPos(1500, 64, 900), hut -> true).start();
+		helper.assertTrue(again.getChunkPos().equals(first.start().getChunkPos()) && BuildingPiece.of(again).middle().equals(BuildingPiece.of(first.start()).middle())
+				&& again.getPieces().getFirst().getRotation() == first.start().getPieces().getFirst().getRotation(), "The hut depends on where one looks for it");
 
 		// Nobody can go beyond the world border.
 		WorldBorder border = new WorldBorder();
 		border.setSize(2200.0);
 		assertFound(helper, search(level, border, large, small).find(new BlockPos(0, 64, -900), hut -> true), small, "within the border");
 		border.setSize(1000.0);
-		helper.assertTrue(search(level, border, large, small).find(BlockPos.ZERO, hut -> true).hut() == null, "A hut beyond the border");
+		helper.assertTrue(search(level, border, large, small).find(BlockPos.ZERO, hut -> true).start() == null, "A hut beyond the border");
 		helper.succeed();
 	}
 
@@ -267,14 +269,14 @@ public class HutCommandTest {
 		ServerLevel level = helper.getLevel();
 		Island far = new Island(-29000, 21000, 300);
 		long time = System.nanoTime();
-		HutSearch.Result result = search(level, new WorldBorder(), far).find(BlockPos.ZERO, hut -> true);
+		BuildingSearch.Result result = search(level, new WorldBorder(), far).find(BlockPos.ZERO, hut -> true);
 		System.out.println("Hut search: an island 29000 blocks away in " + (System.nanoTime() - time) / 1000000 + " ms");
 		assertFound(helper, result, far, "29000 blocks away");
 
 		time = System.nanoTime();
 		result = search(level, new WorldBorder()).find(new BlockPos(1000, 64, -1000), hut -> true);
 		System.out.println("Hut search: no island within " + result.radius() + " blocks in " + (System.nanoTime() - time) / 1000000 + " ms");
-		helper.assertTrue(result.hut() == null && result.radius() >= 30000, "It ends after " + result.radius() + " blocks with " + result.hut());
+		helper.assertTrue(result.start() == null && result.radius() >= 30000, "It ends after " + result.radius() + " blocks with " + result.start());
 		helper.succeed();
 	}
 
@@ -283,7 +285,7 @@ public class HutCommandTest {
 				.getOrThrow(MultiNoiseBiomeSourceParameterLists.OVERWORLD)), level.registryAccess().lookupOrThrow(Registries.NOISE_SETTINGS).getOrThrow(settings));
 	}
 
-	private static HutSearch overworld(ServerLevel level, ResourceKey<NoiseGeneratorSettings> settings, long seed) {
+	private static BuildingSearch overworld(ServerLevel level, ResourceKey<NoiseGeneratorSettings> settings, long seed) {
 		return search(level, generator(level, settings), settings, seed, new WorldBorder());
 	}
 
@@ -295,12 +297,12 @@ public class HutCommandTest {
 		int compared = 0;
 
 		for (long seed : new long[] {1L, 20250731L, -77L, 4L, 181L}) {
-			HutSearch search = overworld(level, NoiseGeneratorSettings.OVERWORLD, seed);
+			BuildingSearch search = overworld(level, NoiseGeneratorSettings.OVERWORLD, seed);
 			long time = System.nanoTime();
-			HutSearch.Result result = search.find(BlockPos.ZERO, start -> true);
+			BuildingSearch.Result result = search.find(BlockPos.ZERO, start -> true);
 			long duration = (System.nanoTime() - time) / 1000000;
-			helper.assertTrue(result.hut() != null, "No hut with the seed " + seed + " within " + result.radius());
-			BlockPos middle = HutSearch.middle(result.hut());
+			helper.assertTrue(result.start() != null, "No hut with the seed " + seed + " within " + result.radius());
+			BlockPos middle = BuildingPiece.of(result.start()).middle();
 			double distance = Math.hypot(middle.getX(), middle.getZ());
 			System.out.println("Hut search: with the seed " + seed + " the nearest hut is at " + middle.toShortString() + ", " + (int) distance + " blocks away, found in " + duration + " ms");
 			helper.assertTrue(duration < 8000, "The search took " + duration + " ms");
@@ -327,16 +329,16 @@ public class HutCommandTest {
 					StructureStart start = hut.value().generate(hut, Level.OVERWORLD, level.registryAccess(), generator, generator.getBiomeSource(), climate, random,
 							level.getStructureTemplateManager(), seed, chunk, 0, OVERWORLD_HEIGHT, hut.value().biomes()::contains);
 
-					if (start.isValid() && Math.hypot(HutSearch.middle(start).getX(), HutSearch.middle(start).getZ()) < least) {
-						least = Math.hypot(HutSearch.middle(start).getX(), HutSearch.middle(start).getZ());
+					if (start.isValid() && Math.hypot(BuildingPiece.of(start).middle().getX(), BuildingPiece.of(start).middle().getZ()) < least) {
+						least = Math.hypot(BuildingPiece.of(start).middle().getX(), BuildingPiece.of(start).middle().getZ());
 						nearest = start;
 					}
 				}
 			}
 
-			helper.assertTrue(nearest != null && HutSearch.middle(nearest).equals(middle) && nearest.getChunkPos().equals(result.hut().getChunkPos())
-					&& nearest.getPieces().getFirst().getRotation() == result.hut().getPieces().getFirst().getRotation(), "With the seed " + seed + " the nearest hut is "
-					+ (nearest == null ? "nowhere" : "at " + HutSearch.middle(nearest)) + " instead of " + middle);
+			helper.assertTrue(nearest != null && BuildingPiece.of(nearest).middle().equals(middle) && nearest.getChunkPos().equals(result.start().getChunkPos())
+					&& nearest.getPieces().getFirst().getRotation() == result.start().getPieces().getFirst().getRotation(), "With the seed " + seed + " the nearest hut is "
+					+ (nearest == null ? "nowhere" : "at " + BuildingPiece.of(nearest).middle()) + " instead of " + middle);
 			compared++;
 		}
 
@@ -351,13 +353,13 @@ public class HutCommandTest {
 
 		for (ResourceKey<NoiseGeneratorSettings> settings : List.of(NoiseGeneratorSettings.OVERWORLD, NoiseGeneratorSettings.LARGE_BIOMES)) {
 			for (boolean isOld : new boolean[] {false, true}) {
-				HutSearch search = overworld(level, settings, 9L);
+				BuildingSearch search = overworld(level, settings, 9L);
 				long time = System.nanoTime();
 				// Where all land is old none of the huts is really there.
-				HutSearch.Result result = search.find(BlockPos.ZERO, hut -> !isOld);
+				BuildingSearch.Result result = search.find(BlockPos.ZERO, hut -> !isOld);
 				long duration = (System.nanoTime() - time) / 1000000;
 				System.out.println("Hut search: in " + settings.identifier() + (isOld ? " where all land is old " : " ") + "after " + result.radius() + " blocks and " + duration + " ms "
-						+ (result.hut() == null ? "nothing" : "a hut at " + HutSearch.middle(result.hut()).toShortString()));
+						+ (result.start() == null ? "nothing" : "a hut at " + BuildingPiece.of(result.start()).middle().toShortString()));
 				helper.assertTrue(duration < 8000, "The search took " + duration + " ms");
 			}
 		}
@@ -376,13 +378,13 @@ public class HutCommandTest {
 				new MushroomHutPiece(level.getStructureTemplateManager(), place.getMiddleBlockPosition(70), Rotation.CLOCKWISE_90))));
 		ChunkAccess first = level.getChunk(home.x(), home.z());
 		ChunkAccess second = level.getChunk(place.x(), place.z());
-		helper.assertTrue(!HutCommand.isBuilt(level, start), "A hut where none was built");
+		helper.assertTrue(!TeleportCommand.isBuilt(level, start), "A hut where none was built");
 
 		try {
 			first.setStartForStructure(structure, start);
-			helper.assertTrue(!HutCommand.isBuilt(level, start), "A hut whose place is on old land");
+			helper.assertTrue(!TeleportCommand.isBuilt(level, start), "A hut whose place is on old land");
 			second.addReferenceForStructure(structure, home.pack());
-			helper.assertTrue(HutCommand.isBuilt(level, start), "The hut is not noticed");
+			helper.assertTrue(TeleportCommand.isBuilt(level, start), "The hut is not noticed");
 		} finally {
 			first.setStartForStructure(structure, StructureStart.INVALID_START);
 			second.setAllReferences(Map.of());
@@ -439,7 +441,7 @@ public class HutCommandTest {
 				build(level, middle, door, Obstacle.NOTHING);
 				build(level, middle, door, obstacle);
 				player.snapTo(home, 12.0F, 34.0F);
-				boolean isThere = HutCommand.bring(player, level, start);
+				boolean isThere = TeleportCommand.bring(player, level, start);
 
 				if (obstacle == Obstacle.LAVA_AND_NO_WAY) {
 					helper.assertTrue(!isThere && player.position().equals(home), "The player was brought to " + player.position() + when);

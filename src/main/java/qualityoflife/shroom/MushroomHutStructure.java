@@ -9,17 +9,19 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.QuartPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.biome.BiomeResolver;
 import net.minecraft.world.level.block.Rotation;
-import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.RandomState;
-import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureType;
 import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
 import org.jspecify.annotations.Nullable;
 
+import qualityoflife.building.BuildingStructure;
+
 /** One hut for each mushroom island. The game asks for it in many chunks, and {@link HutSites} chooses the only one that gets it. */
-public class MushroomHutStructure extends Structure {
+public class MushroomHutStructure extends BuildingStructure {
 	public static final MapCodec<MushroomHutStructure> CODEC = simpleCodec(MushroomHutStructure::new);
 
 	/** The door is the way out, so there should be ground in front of it. This many blocks away from the middle. */
@@ -33,17 +35,17 @@ public class MushroomHutStructure extends Structure {
 	}
 
 	@Override
-	protected Optional<GenerationStub> findGenerationPoint(GenerationContext context) {
+	protected int biomeHeight(ChunkGenerator generator, LevelHeightAccessor height) {
+		return generator.getSeaLevel();
+	}
+
+	/** By hand it is built right here, no matter whether the island has one. */
+	@Override
+	protected Optional<MushroomHutPiece> findPlace(GenerationContext context) {
 		ChunkPos chunk = context.chunkPos();
 		int x = chunk.getMiddleBlockX();
 		int z = chunk.getMiddleBlockZ();
 		int seaLevel = context.chunkGenerator().getSeaLevel();
-
-		// Almost everywhere the search ends here.
-		if (!context.validBiome().test(context.biomeResolver().getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(seaLevel), QuartPos.fromBlock(z)))) {
-			return Optional.empty();
-		}
-
 		RandomSpreadStructurePlacement placement = isAskedByHand(context) ? null : findPlacement(context);
 		HutSites.Site site;
 
@@ -59,13 +61,7 @@ public class MushroomHutStructure extends Structure {
 		}
 
 		BlockPos middle = new BlockPos(site.x(), site.floor(), site.z());
-		return Optional.of(new GenerationStub(middle, pieces -> pieces.addPiece(
-				new MushroomHutPiece(context.structureTemplateManager(), middle, chooseSide(context, middle)))));
-	}
-
-	/** The place command allows every biome. Then the hut is built right here, no matter whether the island has one. */
-	private boolean isAskedByHand(GenerationContext context) {
-		return context.registryAccess().lookupOrThrow(Registries.BIOME).listElements().anyMatch(biome -> !biomes().contains(biome) && context.validBiome().test(biome));
+		return Optional.of(new MushroomHutPiece(context.structureTemplateManager(), middle, chooseSide(context, middle)));
 	}
 
 	/** Tells in which chunks the game asks for this structure. Data packs can change it. */
@@ -98,10 +94,6 @@ public class MushroomHutStructure extends Structure {
 		}
 
 		return best;
-	}
-
-	private static int height(GenerationContext context, int x, int z) {
-		return context.chunkGenerator().getFirstOccupiedHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, context.heightAccessor(), context.randomState());
 	}
 
 	private static boolean fits(GenerationContext context, int floor) {
@@ -145,7 +137,7 @@ public class MushroomHutStructure extends Structure {
 
 		@Override
 		public int height(int x, int z) {
-			return MushroomHutStructure.height(context, x, z);
+			return BuildingStructure.height(context, x, z);
 		}
 
 		@Override

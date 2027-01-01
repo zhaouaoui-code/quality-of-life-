@@ -37,31 +37,21 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeResolver;
-import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.biome.FixedBiomeSource;
-import net.minecraft.world.level.biome.MultiNoiseBiomeSource;
-import net.minecraft.world.level.biome.MultiNoiseBiomeSourceParameterLists;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.ShelfBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.chunk.ChunkGenerator;
-import net.minecraft.world.level.levelgen.FlatLevelSource;
-import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
 import net.minecraft.world.level.levelgen.flat.FlatLayerInfo;
-import net.minecraft.world.level.levelgen.flat.FlatLevelGeneratorSettings;
-import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.pieces.PiecesContainer;
@@ -86,7 +76,6 @@ import qualityoflife.shroom.Shrooms;
 public class MushroomHutTest {
 	private static final ResourceKey<Structure> HUT = ResourceKey.create(Registries.STRUCTURE, QualityOfLife.id("mushroom_hut"));
 	private static final ResourceKey<LootTable> LOOT = ResourceKey.create(Registries.LOOT_TABLE, QualityOfLife.id("chests/mushroom_hut"));
-	private static final LevelHeightAccessor OVERWORLD_HEIGHT = LevelHeightAccessor.create(-64, 384);
 
 	/** Parts of the names of what is only found in the nether, or made of it. None of that may be in the hut. */
 	private static final List<String> ONLY_IN_THE_NETHER = List.of("crimson", "warped", "nether", "soul", "quartz", "blaze", "shroomlight", "glowstone", "froglight", "magma",
@@ -162,7 +151,7 @@ public class MushroomHutTest {
 
 		for (Rotation rotation : Rotation.values()) {
 			// Not in the middle of a chunk, so that all of its chunks cut it differently.
-			BlockPos ground = surface(level, 40000 + 100 * rotation.ordinal() + rotation.ordinal() * 3, 40005);
+			BlockPos ground = Structures.surface(level, 40000 + 100 * rotation.ordinal() + rotation.ordinal() * 3, 40005);
 			// Some hang in the air a bit.
 			BlockPos middle = ground.above(rotation.ordinal() * 2);
 			level.setBlockAndUpdate(ground.above(1).east(3), Blocks.WATER.defaultBlockState());
@@ -203,55 +192,27 @@ public class MushroomHutTest {
 				level.getChunkSource().randomState(), level.getStructureTemplateManager(), level.getSeed(), chunk, 0, level, biome -> true);
 		helper.assertTrue(start.isValid(), "Nothing to place");
 		MushroomHutPiece piece = piece(start);
-		BlockPos ground = surface(level, chunk.getMiddleBlockX(), chunk.getMiddleBlockZ());
+		BlockPos ground = Structures.surface(level, chunk.getMiddleBlockX(), chunk.getMiddleBlockZ());
 		helper.assertTrue(piece.middle().equals(ground), "It should be at " + ground + ", but is at " + piece.middle());
-		place(level, start, 7);
+		Structures.place(level, start, 7);
 		assertHut(helper, level, ground, piece.getRotation(), ground.getY());
 		helper.succeed();
 	}
 
 	private static Holder<Structure> hut(ServerLevel level) {
-		return level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getOrThrow(HUT);
+		return Structures.get(level, "mushroom_hut");
 	}
 
 	private static RandomSpreadStructurePlacement placement(ServerLevel level) {
-		var set = level.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET).getOrThrow(ResourceKey.create(Registries.STRUCTURE_SET, QualityOfLife.id("mushroom_huts")));
-		return (RandomSpreadStructurePlacement) set.value().placement();
+		return Structures.placement(level, "mushroom_huts");
 	}
 
 	private static MushroomHutPiece piece(StructureStart start) {
 		return (MushroomHutPiece) start.getPieces().getFirst();
 	}
 
-	/** The topmost block of the ground. */
-	private static BlockPos surface(ServerLevel level, int x, int z) {
-		level.getChunk(x >> 4, z >> 4);
-		return new BlockPos(x, level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1, z);
-	}
-
 	private static void place(ServerLevel level, MushroomHutPiece piece, int seed) {
-		place(level, new StructureStart(hut(level).value(), ChunkPos.containing(piece.middle()), 0, new PiecesContainer(List.of(piece))), seed);
-	}
-
-	/** Chunk by chunk, in any order, as the game does it. */
-	private static void place(ServerLevel level, StructureStart start, int seed) {
-		BoundingBox box = start.getBoundingBox();
-		List<ChunkPos> chunks = new ArrayList<>();
-
-		for (int x = box.minX() - 16 >> 4; x <= box.maxX() + 16 >> 4; x++) {
-			for (int z = box.minZ() - 16 >> 4; z <= box.maxZ() + 16 >> 4; z++) {
-				chunks.add(new ChunkPos(x, z));
-				level.getChunk(x, z);
-			}
-		}
-
-		Collections.shuffle(chunks, new Random(seed));
-		chunks.forEach(chunk -> start.placeInChunk(level, level.structureManager(), level.getChunkSource().getGenerator(), level.getRandom(),
-				new BoundingBox(chunk.getMinBlockX(), level.getMinY(), chunk.getMinBlockZ(), chunk.getMaxBlockX(), level.getMaxY(), chunk.getMaxBlockZ()), chunk));
-	}
-
-	private static boolean isFree(ServerLevel level, BlockPos pos) {
-		return level.getBlockState(pos).getCollisionShape(level, pos).isEmpty() && level.getFluidState(pos).isEmpty();
+		Structures.place(level, new StructureStart(hut(level).value(), ChunkPos.containing(piece.middle()), 0, new PiecesContainer(List.of(piece))), seed);
 	}
 
 	private static void assertHut(GameTestHelper helper, ServerLevel level, BlockPos middle, Rotation rotation, int groundHeight) {
@@ -287,7 +248,7 @@ public class MushroomHutTest {
 				helper.assertTrue(level.getBlockState(floor).isSolidRender(), "No floor at " + across + ", " + along + where);
 
 				for (int up = 1; up <= 5; up++) {
-					helper.assertTrue(body.contains(floor.above(up)) || isFree(level, floor.above(up)), level.getBlockState(floor.above(up)) + " in the way" + where);
+					helper.assertTrue(body.contains(floor.above(up)) || Structures.isFree(level, floor.above(up)), level.getBlockState(floor.above(up)) + " in the way" + where);
 				}
 			}
 		}
@@ -301,7 +262,7 @@ public class MushroomHutTest {
 			for (int across = -1; across <= 1; across++) {
 				for (int up = 1; up <= 4; up++) {
 					BlockPos pos = middle.relative(door, along).relative(side, across).above(up);
-					helper.assertTrue(isFree(level, pos), level.getBlockState(pos) + " in the doorway" + where);
+					helper.assertTrue(Structures.isFree(level, pos), level.getBlockState(pos) + " in the doorway" + where);
 				}
 			}
 		}
@@ -338,38 +299,10 @@ public class MushroomHutTest {
 
 	// Where in the world
 
-	/** A world that is never built. Its random state is new, so that nothing is remembered from the last time. */
-	private record World(ServerLevel level, ChunkGenerator generator, RandomState random, long seed, LevelHeightAccessor height) {
-		private static World of(ServerLevel level, ResourceKey<NoiseGeneratorSettings> settings, BiomeSource biomes, long seed) {
-			Holder<NoiseGeneratorSettings> noise = level.registryAccess().lookupOrThrow(Registries.NOISE_SETTINGS).getOrThrow(settings);
-			return new World(level, new NoiseBasedChunkGenerator(biomes, noise), RandomState.create(level.registryAccess().lookupOrThrow(Registries.NOISE), seed, noise.value()), seed, OVERWORLD_HEIGHT);
-		}
-
-		private static World overworld(ServerLevel level, long seed) {
-			return of(level, NoiseGeneratorSettings.OVERWORLD, MultiNoiseBiomeSource.createFromPreset(level.registryAccess()
-					.lookupOrThrow(Registries.MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST).getOrThrow(MultiNoiseBiomeSourceParameterLists.OVERWORLD)), seed);
-		}
-
-		private World forgetful() {
-			return generator instanceof NoiseBasedChunkGenerator noise
-					? new World(level, generator, RandomState.create(level.registryAccess().lookupOrThrow(Registries.NOISE), seed, noise.generatorSettings().value()), seed, height)
-					: this;
-		}
-
-		private StructureStart ask(ChunkPos chunk, Predicate<Holder<Biome>> allowed) {
-			return hut(level).value().generate(hut(level), Level.OVERWORLD, level.registryAccess(), generator, generator.getBiomeSource(), random.createClimateSampler(SamplerContext.EMPTY_UNCACHED),
-					random, level.getStructureTemplateManager(), seed, chunk, 0, height, allowed);
-		}
-
-		/** The chunk that asks, the middle of the hut and its direction, or nothing. */
-		private Optional<String> find(ChunkPos chunk) {
-			StructureStart start = ask(chunk, hut(level).value().biomes()::contains);
-			return start.isValid() ? Optional.of(chunk + " " + piece(start).middle().toShortString() + " " + piece(start).getRotation()) : Optional.empty();
-		}
-
-		private int ground(int x, int z) {
-			return generator.getFirstOccupiedHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, height, random);
-		}
+	/** The chunk that asks, the middle of the hut and its direction, or nothing. */
+	private static Optional<String> find(Structures.World world, ChunkPos chunk) {
+		StructureStart start = world.ask(hut(world.level()), chunk, hut(world.level()).value().biomes()::contains);
+		return start.isValid() ? Optional.of(chunk + " " + piece(start).middle().toShortString() + " " + piece(start).getRotation()) : Optional.empty();
 	}
 
 	private static boolean asksIn(ServerLevel level, long seed, ChunkPos chunk) {
@@ -377,9 +310,9 @@ public class MushroomHutTest {
 	}
 
 	/** All islands of which a part is near the origin, each as a list of its chunks. */
-	private static List<List<ChunkPos>> findIslands(World world, int radius) {
-		BiomeResolver biomes = world.generator.getBiomeSource().createUncachedResolver(world.random);
-		Predicate<ChunkPos> isIsland = chunk -> biomes.getNoiseBiome(QuartPos.fromBlock(chunk.getMiddleBlockX()), QuartPos.fromBlock(world.generator.getSeaLevel()),
+	private static List<List<ChunkPos>> findIslands(Structures.World world, int radius) {
+		BiomeResolver biomes = world.generator().getBiomeSource().createUncachedResolver(world.random());
+		Predicate<ChunkPos> isIsland = chunk -> biomes.getNoiseBiome(QuartPos.fromBlock(chunk.getMiddleBlockX()), QuartPos.fromBlock(world.generator().getSeaLevel()),
 				QuartPos.fromBlock(chunk.getMiddleBlockZ())).is(Biomes.MUSHROOM_FIELDS);
 		Set<ChunkPos> seen = new HashSet<>();
 		List<List<ChunkPos>> islands = new ArrayList<>();
@@ -413,10 +346,10 @@ public class MushroomHutTest {
 	}
 
 	/** Whether a hut could stand here without getting wet. */
-	private static boolean isDry(World world, ChunkPos chunk) {
+	private static boolean isDry(Structures.World world, ChunkPos chunk) {
 		for (int x = -10; x <= 10; x += 10) {
 			for (int z = -10; z <= 10; z += 10) {
-				if (world.ground(chunk.getMiddleBlockX() + x, chunk.getMiddleBlockZ() + z) < world.generator.getSeaLevel()) {
+				if (world.ground(chunk.getMiddleBlockX() + x, chunk.getMiddleBlockZ() + z) < world.generator().getSeaLevel()) {
 					return false;
 				}
 			}
@@ -432,7 +365,7 @@ public class MushroomHutTest {
 		int islands = 0;
 
 		for (long seed : new long[] {1L, 20250731L, -77L}) {
-			World world = World.overworld(level, seed);
+			Structures.World world = Structures.World.overworld(level, seed);
 			int looked = 0;
 
 			for (List<ChunkPos> island : findIslands(world, 400)) {
@@ -443,25 +376,25 @@ public class MushroomHutTest {
 				}
 
 				long time = System.nanoTime();
-				List<String> found = starts.stream().map(world::find).flatMap(Optional::stream).toList();
+				List<String> found = starts.stream().map(chunk -> find(world, chunk)).flatMap(Optional::stream).toList();
 				String all = " on an island of " + island.size() + " chunks around " + island.getFirst() + " with the seed " + seed;
 				System.out.println("Mushroom hut: " + found + all + ", " + starts.size() + " asked, in " + (System.nanoTime() - time) / 1000000 + " ms");
 				helper.assertTrue(found.size() <= 1, found.size() + " huts" + all + ": " + found);
 				helper.assertTrue(found.size() == 1 || starts.stream().noneMatch(chunk -> isDry(world, chunk)), "No hut" + all);
 
 				Collections.shuffle(starts, new Random(seed));
-				World second = world.forgetful();
-				helper.assertTrue(starts.stream().map(second::find).flatMap(Optional::stream).toList().equals(found), "Another hut in another order" + all);
-				World third = world.forgetful();
-				helper.assertTrue(starts.parallelStream().map(third::find).flatMap(Optional::stream).toList().equals(found), "Another hut from several threads" + all);
-				helper.assertTrue(world.forgetful().find(starts.getFirst()).equals(world.find(starts.getFirst())), "Another answer when asked alone" + all);
+				Structures.World second = world.forgetful();
+				helper.assertTrue(starts.stream().map(chunk -> find(second, chunk)).flatMap(Optional::stream).toList().equals(found), "Another hut in another order" + all);
+				Structures.World third = world.forgetful();
+				helper.assertTrue(starts.parallelStream().map(chunk -> find(third, chunk)).flatMap(Optional::stream).toList().equals(found), "Another hut from several threads" + all);
+				helper.assertTrue(find(world.forgetful(), starts.getFirst()).equals(find(world, starts.getFirst())), "Another answer when asked alone" + all);
 
 				if (!found.isEmpty()) {
-					ChunkPos home = starts.stream().filter(chunk -> world.find(chunk).isPresent()).findFirst().orElseThrow();
-					helper.assertTrue(world.forgetful().find(home).equals(Optional.of(found.getFirst())), "Another hut when asked alone" + all);
-					BlockPos middle = piece(world.ask(home, hut(level).value().biomes()::contains)).middle();
-					helper.assertTrue(middle.getY() >= world.generator.getSeaLevel() && middle.getY() < 200, "At a height of " + middle.getY() + all);
-					helper.assertTrue(world.ground(middle.getX(), middle.getZ()) >= world.generator.getSeaLevel() - 1, "In the water" + all);
+					ChunkPos home = starts.stream().filter(chunk -> find(world, chunk).isPresent()).findFirst().orElseThrow();
+					helper.assertTrue(find(world.forgetful(), home).equals(Optional.of(found.getFirst())), "Another hut when asked alone" + all);
+					BlockPos middle = piece(world.ask(hut(level), home, hut(level).value().biomes()::contains)).middle();
+					helper.assertTrue(middle.getY() >= world.generator().getSeaLevel() && middle.getY() < 200, "At a height of " + middle.getY() + all);
+					helper.assertTrue(world.ground(middle.getX(), middle.getZ()) >= world.generator().getSeaLevel() - 1, "In the water" + all);
 					helper.assertTrue(island.stream().anyMatch(chunk -> chunk.equals(ChunkPos.containing(middle))), "Not on its island" + all);
 					// The game does not look further for the start of a structure.
 					helper.assertTrue(ChunkPos.containing(middle).getChessboardDistance(home) <= 3, "Too far from its start" + all);
@@ -480,36 +413,32 @@ public class MushroomHutTest {
 	public void oddWorldsAreFine(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		Holder<Biome> fields = level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(Biomes.MUSHROOM_FIELDS);
-		RandomState random = World.overworld(level, 5L).random;
-		World grass = new World(level, flat(fields, new FlatLayerInfo(1, Blocks.BEDROCK), new FlatLayerInfo(3, Blocks.MYCELIUM)), random, 5L, OVERWORLD_HEIGHT);
+		RandomState random = Structures.World.overworld(level, 5L).random();
+		Structures.World grass = new Structures.World(level, Structures.flat(fields, new FlatLayerInfo(1, Blocks.BEDROCK), new FlatLayerInfo(3, Blocks.MYCELIUM)), random, 5L, Structures.OVERWORLD_HEIGHT);
 		List<ChunkPos> square = ChunkPos.rangeClosed(new ChunkPos(-64, -64), new ChunkPos(63, 63)).filter(chunk -> asksIn(level, 5L, chunk)).toList();
-		long huts = square.stream().map(grass::find).filter(Optional::isPresent).count();
+		long huts = square.stream().map(chunk -> find(grass, chunk)).filter(Optional::isPresent).count();
 		helper.assertTrue(huts == 4, huts + " huts in four squares");
 
-		World nothing = new World(level, flat(fields), World.overworld(level, 5L).random, 5L, OVERWORLD_HEIGHT);
-		helper.assertTrue(square.stream().limit(50).map(nothing::find).noneMatch(Optional::isPresent), "A hut in the void");
-		helper.assertTrue(!nothing.ask(new ChunkPos(3, 3), biome -> true).isValid(), "A hut in the void, by hand");
+		Structures.World nothing = new Structures.World(level, Structures.flat(fields), Structures.World.overworld(level, 5L).random(), 5L, Structures.OVERWORLD_HEIGHT);
+		helper.assertTrue(square.stream().limit(50).map(chunk -> find(nothing, chunk)).noneMatch(Optional::isPresent), "A hut in the void");
+		helper.assertTrue(!nothing.ask(hut(level), new ChunkPos(3, 3), biome -> true).isValid(), "A hut in the void, by hand");
 
 		for (var settings : List.of(NoiseGeneratorSettings.NETHER, NoiseGeneratorSettings.END, NoiseGeneratorSettings.CAVES, NoiseGeneratorSettings.FLOATING_ISLANDS,
 				NoiseGeneratorSettings.AMPLIFIED, NoiseGeneratorSettings.LARGE_BIOMES)) {
-			World world = World.of(level, settings, new FixedBiomeSource(fields), 5L);
-			World low = new World(level, world.generator, world.random, 5L, LevelHeightAccessor.create(0, 256));
+			Structures.World world = Structures.World.of(level, settings, new FixedBiomeSource(fields), 5L);
+			Structures.World low = new Structures.World(level, world.generator(), world.random(), 5L, LevelHeightAccessor.create(0, 256));
 
-			for (World each : List.of(world.forgetful(), low)) {
+			for (Structures.World each : List.of(world.forgetful(), low)) {
 				List<StructureStart> starts = new ArrayList<>(ChunkPos.rangeClosed(new ChunkPos(0, 0), new ChunkPos(63, 63)).filter(chunk -> asksIn(level, 5L, chunk))
-						.map(chunk -> each.ask(chunk, hut(level).value().biomes()::contains)).filter(StructureStart::isValid).toList());
+						.map(chunk -> each.ask(hut(level), chunk, hut(level).value().biomes()::contains)).filter(StructureStart::isValid).toList());
 				helper.assertTrue(starts.size() <= 1, starts.size() + " huts in one square of " + settings);
-				starts.add(each.ask(new ChunkPos(100, -50), biome -> true));
+				starts.add(each.ask(hut(level), new ChunkPos(100, -50), biome -> true));
 				starts.stream().filter(StructureStart::isValid).map(start -> piece(start).getBoundingBox()).forEach(box ->
-						helper.assertTrue(box.minY() > each.height.getMinY() && box.maxY() <= each.height.getMaxY(), "A hut at " + box + " in " + settings));
+						helper.assertTrue(box.minY() > each.height().getMinY() && box.maxY() <= each.height().getMaxY(), "A hut at " + box + " in " + settings));
 			}
 		}
 
 		helper.succeed();
-	}
-
-	private static FlatLevelSource flat(Holder<Biome> biome, FlatLayerInfo... layers) {
-		return new FlatLevelSource(new FlatLevelGeneratorSettings(Optional.empty(), biome, List.of()).withBiomeAndLayers(List.of(layers), Optional.empty(), biome));
 	}
 
 	// The heart

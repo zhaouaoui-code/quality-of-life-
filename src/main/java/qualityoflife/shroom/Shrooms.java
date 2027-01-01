@@ -37,6 +37,8 @@ import net.minecraft.world.level.levelgen.structure.StructureType;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType;
 
 import qualityoflife.QualityOfLife;
+import qualityoflife.building.Building;
+import qualityoflife.building.TeleportCommand;
 import qualityoflife.mushroom.MushroomType;
 import qualityoflife.mushroom.Mushrooms;
 
@@ -83,6 +85,8 @@ public final class Shrooms {
 			chestplateWithoutEnchantments(SPORE_ARMOR).fireResistant().rarity(Rarity.EPIC));
 	public static final Item SHROOMLORD_SPAWN_EGG = registerItem("shroomlord_spawn_egg", SpawnEggItem::new, new Item.Properties().spawnEgg(SHROOMLORD));
 
+	/** It reaches 13 blocks from its middle to each side, its door is 8 blocks away and 4 blocks high, and a path leads to it. */
+	public static final Building HUT = new Building("mushroom_hut", 9, 2.5, 18, 15, 26, 12, 11, 10);
 	public static final StructureType<MushroomHutStructure> MUSHROOM_HUT = Registry.register(BuiltInRegistries.STRUCTURE_TYPE, QualityOfLife.id("mushroom_hut"), () -> MushroomHutStructure.CODEC);
 	public static final StructurePieceType MUSHROOM_HUT_PIECE = Registry.register(BuiltInRegistries.STRUCTURE_PIECE, QualityOfLife.id("mushroom_hut"),
 			(StructurePieceType.StructureTemplateType) MushroomHutPiece::new);
@@ -93,7 +97,7 @@ public final class Shrooms {
 	public static void initialize() {
 		FabricDefaultAttributeRegistry.register(SHROOMLORD, Shroomlord.createAttributes());
 		ANGRY_MUSHLINGS.values().forEach(type -> FabricDefaultAttributeRegistry.register(type, AngryMushling.createAttributes()));
-		HutCommand.initialize();
+		TeleportCommand.register(HUT);
 		SporeChestplate.initialize();
 		SporeHeartBlock.initialize();
 

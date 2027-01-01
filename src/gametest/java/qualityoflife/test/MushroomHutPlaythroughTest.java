@@ -45,9 +45,10 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 import qualityoflife.QualityOfLife;
+import qualityoflife.building.BuildingPiece;
+import qualityoflife.building.BuildingSearch;
 import qualityoflife.mushroom.MushroomType;
 import qualityoflife.mushroom.Mushrooms;
-import qualityoflife.shroom.HutSearch;
 import qualityoflife.shroom.MushroomHutPiece;
 import qualityoflife.shroom.Shroomlord;
 import qualityoflife.shroom.Shrooms;
@@ -157,9 +158,9 @@ public class MushroomHutPlaythroughTest extends Playthrough {
 		});
 		BlockPos goal = onServer(level -> {
 			long time = System.nanoTime();
-			HutSearch.Result result = HutSearch.in(level.getServer().overworld()).find(from, hut -> true);
+			BuildingSearch.Result result = BuildingSearch.in(level.getServer().overworld(), Shrooms.HUT.key()).find(from, hut -> true);
 			System.out.println("PLAYTHROUGH measured: the search from " + from.toShortString() + " took " + (System.nanoTime() - time) / 1000000 + " ms");
-			return result.hut() == null ? null : HutSearch.middle(result.hut());
+			return result.start() == null ? null : BuildingPiece.of(result.start()).middle();
 		});
 		check(goal != null, "No hut anywhere around " + from);
 		context.runOnClient(client -> client.options.chatVisibility().set(ChatVisiblity.FULL));
@@ -187,7 +188,7 @@ public class MushroomHutPlaythroughTest extends Playthrough {
 			ServerLevel level = here();
 			Vec3 feet = player().position();
 			StructureStart hut = level.structureManager().getStructureAt(goal.above(3), hut(level));
-			check(hut.isValid() && HutSearch.middle(hut).equals(goal) && level.getBlockState(goal.above(2)).is(Shrooms.SPORE_HEART), "There is no hut at " + goal);
+			check(hut.isValid() && BuildingPiece.of(hut).middle().equals(goal) && level.getBlockState(goal.above(2)).is(Shrooms.SPORE_HEART), "There is no hut at " + goal);
 			Direction exit = hut.getPieces().getFirst().getRotation().rotate(Direction.SOUTH);
 			Vec3 way = feet.subtract(Vec3.atBottomCenterOf(goal.above()));
 			double along = way.x * exit.getStepX() + way.z * exit.getStepZ();

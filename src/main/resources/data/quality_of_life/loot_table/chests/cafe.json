@@ -1,0 +1,174 @@
+{
+ "type": "minecraft:chest",
+ "pools": [
+  {
+   "entries": [
+    {
+     "type": "minecraft:item",
+     "modifier": {
+      "type": "minecraft:set_count",
+      "count": {
+       "type": "minecraft:uniform",
+       "min": 4,
+       "max": 10
+      }
+     },
+     "name": "quality_of_life:coffee_berries"
+    }
+   ],
+   "rolls": 1
+  },
+  {
+   "entries": [
+    {
+     "type": "minecraft:item",
+     "modifier": {
+      "type": "minecraft:set_count",
+      "count": {
+       "type": "minecraft:uniform",
+       "min": 2,
+       "max": 5
+      }
+     },
+     "name": "quality_of_life:light_roast_beans"
+    }
+   ],
+   "rolls": 1
+  },
+  {
+   "entries": [
+    {
+     "type": "minecraft:item",
+     "modifier": {
+      "type": "minecraft:set_count",
+      "count": {
+       "type": "minecraft:uniform",
+       "min": 1,
+       "max": 4
+      }
+     },
+     "name": "quality_of_life:mid_roast_beans"
+    }
+   ],
+   "rolls": 1
+  },
+  {
+   "entries": [
+    {
+     "type": "minecraft:item",
+     "modifier": {
+      "type": "minecraft:set_count",
+      "count": {
+       "type": "minecraft:uniform",
+       "min": 1,
+       "max": 3
+      }
+     },
+     "name": "quality_of_life:dark_roast_beans"
+    }
+   ],
+   "rolls": 1
+  },
+  {
+   "condition": {
+    "type": "minecraft:random_chance",
+    "chance": 0.25
+   },
+   "entries": [
+    {
+     "type": "minecraft:item",
+     "name": "quality_of_life:coffee_sapling"
+    }
+   ],
+   "rolls": 1
+  },
+  {
+   "entries": [
+    {
+     "type": "minecraft:item",
+     "modifier": {
+      "type": "minecraft:set_count",
+      "count": {
+       "type": "minecraft:uniform",
+       "min": 1,
+       "max": 4
+      }
+     },
+     "name": "minecraft:bread",
+     "weight": 3
+    },
+    {
+     "type": "minecraft:item",
+     "modifier": {
+      "type": "minecraft:set_count",
+      "count": {
+       "type": "minecraft:uniform",
+       "min": 1,
+       "max": 3
+      }
+     },
+     "name": "minecraft:emerald",
+     "weight": 2
+    },
+    {
+     "type": "minecraft:item",
+     "modifier": {
+      "type": "minecraft:set_count",
+      "count": {
+       "type": "minecraft:uniform",
+       "min": 1,
+       "max": 4
+      }
+     },
+     "name": "minecraft:glass_bottle",
+     "weight": 2
+    },
+    {
+     "type": "minecraft:item",
+     "modifier": {
+      "type": "minecraft:set_count",
+      "count": {
+       "type": "minecraft:uniform",
+       "min": 2,
+       "max": 6
+      }
+     },
+     "name": "minecraft:wheat",
+     "weight": 2
+    },
+    {
+     "type": "minecraft:item",
+     "modifier": {
+      "type": "minecraft:set_count",
+      "count": {
+       "type": "minecraft:uniform",
+       "min": 1,
+       "max": 4
+      }
+     },
+     "name": "minecraft:apple",
+     "weight": 2
+    },
+    {
+     "type": "minecraft:item",
+     "modifier": {
+      "type": "minecraft:set_count",
+      "count": {
+       "type": "minecraft:uniform",
+       "min": 1,
+       "max": 4
+      }
+     },
+     "name": "minecraft:paper",
+     "weight": 2
+    }
+   ],
+   "rolls": {
+    "type": "minecraft:uniform",
+    "min": 3,
+    "max": 5
+   }
+  }
+ ],
+ "random_sequence": "quality_of_life:chests/cafe"
+}

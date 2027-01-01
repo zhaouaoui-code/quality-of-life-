@@ -1,4 +1,4 @@
-package qualityoflife.shroom;
+package qualityoflife.building;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Set;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.CommandSourceStack;
@@ -27,104 +26,92 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import org.jspecify.annotations.Nullable;
 
-/** The command "/teleport mushroom_hut" brings a player to the door of the nearest mushroom hut. */
-public final class HutCommand {
-	private static final String TEXTS = "commands.quality_of_life.mushroom_hut.";
-	private static final SimpleCommandExceptionType NO_STRUCTURES = new SimpleCommandExceptionType(Component.translatable(TEXTS + "no_structures"));
-	private static final SimpleCommandExceptionType NO_ISLANDS = new SimpleCommandExceptionType(Component.translatable(TEXTS + "no_islands"));
-	private static final DynamicCommandExceptionType NOT_FOUND = new DynamicCommandExceptionType(radius -> Component.translatable(TEXTS + "not_found", radius));
-	private static final DynamicCommandExceptionType BLOCKED = new DynamicCommandExceptionType(place -> Component.translatable(TEXTS + "blocked", place));
-
-	// All in blocks. A hut reaches 13 blocks from the middle of its floor to each side, and its door is 8 blocks away.
-	private static final int DOOR = 9;
-	/** How far above the floor players look when they arrive. The door is 4 blocks high. */
-	private static final double DOOR_MIDDLE = 2.5;
-	/** The best place to stand in front of it, and the nearest and furthest one. */
-	private static final int BEST_DISTANCE = 18;
-	private static final int MIN_DISTANCE = 15;
-	private static final int MAX_DISTANCE = 26;
+/** Commands such as "/teleport mushroom_hut", which bring a player to the door of the nearest building of a kind. */
+public final class TeleportCommand {
 	private static final int MAX_ASIDE = 8;
-	/** How much higher or lower than the floor of the hut. */
+	/** How much higher or lower than the floor of the building, in blocks. */
 	private static final int MAX_STEP = 8;
-	/** On this part of its path one always stands well. */
-	private static final int[] DOORSTEP = {12, 11, 10};
 
-	private HutCommand() {
+	private TeleportCommand() {
 	}
 
 	/** The game's own command is there already, so this becomes a part of it. It also works with /tp, which only points to the other one. */
-	static void initialize() {
+	public static void register(Building building) {
 		CommandRegistrationCallback.EVENT.register((dispatcher, context, environment) -> dispatcher.register(Commands.literal("teleport")
 				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
-				.then(Commands.literal("mushroom_hut").executes(command -> teleport(command.getSource())))));
+				.then(Commands.literal(building.name()).executes(command -> teleport(command.getSource(), building)))));
 	}
 
-	private static int teleport(CommandSourceStack source) throws CommandSyntaxException {
+	private static CommandSyntaxException problem(Building building, String key, Object... details) {
+		return new SimpleCommandExceptionType(Component.translatable(building.text(key), details)).create();
+	}
+
+	private static int teleport(CommandSourceStack source, Building building) throws CommandSyntaxException {
 		ServerPlayer player = source.getPlayerOrException();
 		ServerLevel level = source.getServer().overworld();
 
 		if (!level.structureManager().shouldGenerateStructures()) {
-			throw NO_STRUCTURES.create();
+			throw problem(building, "no_structures");
 		}
 
-		HutSearch search = HutSearch.in(level);
+		BuildingSearch search = BuildingSearch.in(level, building.key());
 
-		if (!search.hasIslands()) {
-			throw NO_ISLANDS.create();
+		if (!search.isPossible()) {
+			throw problem(building, "no_biomes");
 		}
 
 		// From the nether it counts from where a portal would lead to.
 		double scale = DimensionType.getTeleportationScale(source.getLevel().dimensionType(), level.dimensionType());
-		HutSearch.Result result = search.find(BlockPos.containing(source.getPosition().multiply(scale, 1.0, scale)), hut -> isBuilt(level, hut));
+		BuildingSearch.Result result = search.find(BlockPos.containing(source.getPosition().multiply(scale, 1.0, scale)), start -> isBuilt(level, start));
 
-		if (result.hut() == null) {
-			throw NOT_FOUND.create(result.radius());
+		if (result.start() == null) {
+			throw problem(building, "not_found", result.radius());
 		}
 
 		// The one that is saved in the world. This is what stands there.
-		StructureStart hut = findStart(level, result.hut());
-		BlockPos middle = HutSearch.middle(hut);
+		StructureStart start = findStart(level, result.start());
+		BlockPos middle = BuildingPiece.of(start).middle();
 		String place = middle.getX() + ", " + (middle.getY() + 1) + ", " + middle.getZ();
 
-		if (!bring(player, level, hut)) {
-			throw BLOCKED.create(place);
+		if (!bring(player, level, start)) {
+			throw problem(building, "blocked", place);
 		}
 
-		source.sendSuccess(() -> Component.translatable(TEXTS + "success", place), true);
+		source.sendSuccess(() -> Component.translatable(building.text("success"), place), true);
 		return 1;
 	}
 
-	/** Land that was there before there were huts has none, and only its chunks know that. */
-	public static boolean isBuilt(ServerLevel level, StructureStart hut) {
-		if (findStart(level, hut) == null) {
+	/** Land that was there before there were such buildings has none, and only its chunks know that. */
+	public static boolean isBuilt(ServerLevel level, StructureStart start) {
+		if (findStart(level, start) == null) {
 			return false;
 		}
 
-		// New land right next to old land. Then the hut may start in the new one, but its place is in the old one.
-		ChunkPos middle = ChunkPos.containing(HutSearch.middle(hut));
+		// New land right next to old land. Then the building may start in the new one, but its place is in the old one.
+		ChunkPos middle = ChunkPos.containing(BuildingPiece.of(start).middle());
 		ChunkAccess chunk = level.getChunk(middle.x(), middle.z(), ChunkStatus.STRUCTURE_REFERENCES);
-		return chunk.getReferencesForStructure(hut.getStructure()).contains(hut.getChunkPos().pack());
+		return chunk.getReferencesForStructure(start.getStructure()).contains(start.getChunkPos().pack());
 	}
 
-	private static @Nullable StructureStart findStart(ServerLevel level, StructureStart hut) {
-		Structure structure = hut.getStructure();
-		StructureStart start = level.getChunk(hut.getChunkPos().x(), hut.getChunkPos().z(), ChunkStatus.STRUCTURE_STARTS).getStartForStructure(structure);
+	private static @Nullable StructureStart findStart(ServerLevel level, StructureStart found) {
+		StructureStart start = level.getChunk(found.getChunkPos().x(), found.getChunkPos().z(), ChunkStatus.STRUCTURE_STARTS).getStartForStructure(found.getStructure());
 		return start != null && start.isValid() ? start : null;
 	}
 
-	/** Puts a player in front of the door of this hut, looking at it. False if there is no place for that. */
-	public static boolean bring(ServerPlayer player, ServerLevel level, StructureStart hut) {
-		BlockPos middle = HutSearch.middle(hut);
-		Direction door = MushroomHutPiece.doorSide(hut.getPieces().getFirst().getRotation());
-		Vec3 entrance = Vec3.atBottomCenterOf(middle.above()).relative(door, DOOR).add(0.0, DOOR_MIDDLE, 0.0);
-		Vec3 feet = findSpot(level, middle, door, entrance);
+	/** Puts a player in front of the door of this building, looking at it. False if there is no place for that. */
+	public static boolean bring(ServerPlayer player, ServerLevel level, StructureStart start) {
+		BuildingPiece piece = BuildingPiece.of(start);
+		Building building = piece.building();
+		BlockPos middle = piece.middle();
+		Direction door = piece.doorSide();
+		Vec3 entrance = Vec3.atBottomCenterOf(middle.above()).relative(door, building.door()).add(0.0, building.doorMiddle(), 0.0);
+		Vec3 feet = findSpot(level, building, middle, door, entrance);
 
 		if (feet == null) {
 			return false;
@@ -143,20 +130,20 @@ public final class HutCommand {
 		return true;
 	}
 
-	/** Preferably on the ground a few blocks in front of the hut, where one sees its door. Or else on its doorstep, or wherever one can stand. */
-	private static @Nullable Vec3 findSpot(ServerLevel level, BlockPos middle, Direction door, Vec3 entrance) {
+	/** Preferably on the ground a few blocks in front of the building, where one sees its door. Or else on its doorstep, or wherever one can stand. */
+	private static @Nullable Vec3 findSpot(ServerLevel level, Building building, BlockPos middle, Direction door, Vec3 entrance) {
 		record Place(int distance, int aside) {
 		}
 
 		List<Place> places = new ArrayList<>();
 
-		for (int distance = MIN_DISTANCE; distance <= MAX_DISTANCE; distance++) {
+		for (int distance = building.minDistance(); distance <= building.maxDistance(); distance++) {
 			for (int aside = -MAX_ASIDE; aside <= MAX_ASIDE; aside++) {
 				places.add(new Place(distance, aside));
 			}
 		}
 
-		places.sort(Comparator.comparingInt(place -> Math.abs(place.distance - BEST_DISTANCE) + 2 * Math.abs(place.aside)));
+		places.sort(Comparator.comparingInt(place -> Math.abs(place.distance - building.bestDistance()) + 2 * Math.abs(place.aside)));
 		Vec3 other = null;
 
 		for (Place place : places) {
@@ -173,7 +160,7 @@ public final class HutCommand {
 			other = other == null ? feet : other;
 		}
 
-		for (int distance : DOORSTEP) {
+		for (int distance : building.doorstep()) {
 			Vec3 feet = findFooting(level, middle.above().relative(door, distance));
 
 			if (feet != null) {

@@ -98,6 +98,7 @@ public final class Coffee {
 		CoffeeTree.initialize();
 		FrenchPressBlock.initialize();
 		Barista.initialize();
+		Cafe.initialize();
 	}
 
 	private static Item registerDrink(String name, int ticks) {

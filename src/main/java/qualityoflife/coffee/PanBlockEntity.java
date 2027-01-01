@@ -34,6 +34,8 @@ public class PanBlockEntity extends BlockEntity {
 	private static final int TICKS_PER_DAY = 24000;
 	private static final int LOOK_INTERVAL = 20;
 	private static final int EMPTY = -1;
+	/** The pans of a new café have no time yet. Their berries only start to dry when someone comes there for the first time. */
+	private static final int NEVER = -1;
 	/** While the button is held, a click comes every 4 ticks. */
 	private static final int HELD_TICKS = 5;
 
@@ -46,7 +48,7 @@ public class PanBlockEntity extends BlockEntity {
 	/** What the clock showed when it looked at the sun for the last time. */
 	private long clock;
 	/** When that was. Unlike the clock nobody can change this. */
-	private long time;
+	private long time = NEVER;
 	private boolean rained;
 	private long lastClick = -HELD_TICKS - 1;
 	private boolean lastClickPutIn;
@@ -166,7 +168,7 @@ public class PanBlockEntity extends BlockEntity {
 		boolean rains = level.precipitationAt(getBlockPos().above()) != Biome.Precipitation.NONE;
 		long sun;
 
-		if (!hasSun(level) || !level.canSeeSky(getBlockPos()) || !wasAway && (rains || this.rained)) {
+		if (this.time == NEVER || !hasSun(level) || !level.canSeeSky(getBlockPos()) || !wasAway && (rains || this.rained)) {
 			// Nobody knows if it rained while the pan was not loaded.
 			sun = 0;
 		} else if (now == this.clock) {
@@ -218,7 +220,7 @@ public class PanBlockEntity extends BlockEntity {
 		}
 
 		this.clock = input.getLongOr(CLOCK_KEY, 0);
-		this.time = input.getLongOr(TIME_KEY, 0);
+		this.time = input.getLongOr(TIME_KEY, NEVER);
 	}
 
 	@Override
