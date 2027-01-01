@@ -756,7 +756,8 @@ test("throw at something else", async (t) => {
     await shoot(breeze);
     t.equal(t.health(breeze), 30, "breezes throw it back");
     breeze.remove();
-    const crystal = t.spawn("minecraft:ender_crystal", 0, 0, 14);
+    player.addEffect("resistance", 2000, { amplifier: 5 });
+    const crystal = t.spawn("minecraft:ender_crystal", 0, 0, 8);
     await t.wait(3);
     await shoot(crystal);
     t.ok(!crystal.isValid, "end crystals break");
@@ -818,4 +819,32 @@ test("something takes it away", async (t) => {
     player.teleport({ x: t.origin.x, y: 130, z: t.origin.z }, { dimension: world.getDimension("the_end") });
     await t.until(() => inSlot(player), 10, "it is there in another dimension too");
     t.equal(flying(t).length, 0, "nothing is left behind");
+});
+
+test("probe: placing", async (t) => {
+    const player = t.player(0, 0, 0);
+    await t.wait(10);
+    for (const [name, type, sneaks] of [["stone", "minecraft:stone", false], ["stone", "minecraft:stone", true], ["chest", "minecraft:chest", true], ["anvil", "minecraft:anvil", true], ["battery", `${Q}battery`, true], ["hammer", WHOLE, true], ["hammer", WHOLE, false]]) {
+        for (const [how, place] of [["plain", undefined], ["with a place", { x: 0.5, y: 1, z: 0.5 }]]) {
+            t.set(2, 1, 0, "minecraft:air");
+            t.set(2, 0, 0, type);
+            player.setItem(new ItemStack("minecraft:stone", 4), 0, true);
+            player.isSneaking = sneaks;
+            player.lookAtBlock(t.at(2, 0, 0));
+            await t.wait(12);
+            const used = player.useItemInSlotOnBlock(0, t.at(2, 0, 0), Direction.Up, place);
+            await t.wait(3);
+            player.stopUsingItem();
+            player.stopInteracting();
+            t.log(name, "sneaks", sneaks, how, used, t.block(2, 0, 0).typeId, t.block(2, 1, 0).typeId, inSlot(player)?.amount);
+        }
+    }
+    t.set(2, 1, 0, "minecraft:air");
+    t.set(2, 0, 0, "minecraft:anvil");
+    const listener = world.afterEvents.playerInteractWithBlock.subscribe(({ block, player: by }) => by.id === player.id && t.log("touched", block.typeId));
+    t.cleanup.push(() => world.afterEvents.playerInteractWithBlock.unsubscribe(listener));
+    player.isSneaking = false;
+    container(player).setItem(0, undefined);
+    await t.wait(12);
+    await touch(t, player, 2, 0, 0, Direction.Up);
 });
