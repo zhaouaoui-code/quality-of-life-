@@ -4,16 +4,20 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 /**
  * How somebody moves while they dash: straight and level to where they looked when it began, up and down stairs, and off an edge
- * without falling. Solid blocks stop them. Their own client does this, as it does for every step that they make.
+ * without falling. Solid blocks stop them. Their own client does this, as it does for every step that they make. The server does the
+ * same in the same way, because it only hears where they are at the end of a tick, and can't tell how they got there otherwise.
  */
 public final class DashWay {
 	/** For so long the blades cross, and the player walks or falls as before. */
@@ -26,7 +30,7 @@ public final class DashWay {
 	/** As much of it as there is in water or lava. */
 	private static final double WADING = 0.5;
 
-	/** The way goes in pieces, and the server hears about each. It tries every one of them again, and from corner to corner it would get stuck. */
+	/** The way goes in pieces, or they would bump into the stairs that they climb. */
 	private static final double PIECE = 0.35;
 	/** How much of a piece has to be left at a wall that they only brush. */
 	private static final double LEAST = 0.5;
@@ -41,8 +45,10 @@ public final class DashWay {
 
 	/** Whom their client showed a cut at already. */
 	public final Set<Entity> cut = new HashSet<>();
+	private int crossed;
 	private int ticks;
-	private Vec3 direction = Vec3.ZERO;
+	/** Where they rush, or null as long as the blades cross. */
+	private @Nullable Vec3 direction;
 	/** Whether there is ground that they follow. Who jumped first has none until they land somewhere. */
 	private boolean follows;
 	private boolean isOver;
@@ -55,28 +61,35 @@ public final class DashWay {
 		this.isOver = true;
 	}
 
-	public Vec3 direction() {
-		return this.direction;
-	}
-
 	public boolean isRushing() {
-		return this.ticks > CROSS_TICKS;
+		return this.direction != null;
 	}
 
-	/** Whether the next tick is the first one in which they rush. */
-	public boolean isCrossed() {
-		return this.ticks == CROSS_TICKS;
+	/** Called in each tick as long as they don't rush. Returns whether the blades have crossed, and they can. */
+	public boolean cross() {
+		return ++this.crossed > CROSS_TICKS;
 	}
 
-	/** How many blocks are left. */
-	public double left() {
+	/** Called when they rush off. */
+	public void start(Player player, float yaw) {
+		this.direction = Vec3.directionFromRotation(0.0F, yaw);
+		this.follows = player.onGround();
+	}
+
+	/** The rest of the way, but not more blocks of it than this. */
+	public Vec3 ahead(double most) {
 		double left = 0.0;
 
-		for (int i = Math.max(this.ticks - CROSS_TICKS, 0); i < SPEEDS.length; i++) {
+		for (int i = this.ticks; i < SPEEDS.length && !this.isOver; i++) {
 			left += SPEEDS[i];
 		}
 
-		return left;
+		return this.direction.scale(Math.min(left, most));
+	}
+
+	/** How fast they are after the last tick, in blocks per tick. */
+	public Vec3 speed(Player player) {
+		return this.direction.scale(!this.isOver ? SPEEDS[this.ticks - 1] : this.ticks < SPEEDS.length ? 0.0 : player.onGround() ? SPEED_ON_THE_GROUND : SPEED_IN_THE_AIR);
 	}
 
 	/** How high a step can be that they climb. */
@@ -84,37 +97,21 @@ public final class DashWay {
 		return !isRushing() ? normally : this.follows ? STEP : STEP_IN_THE_AIR;
 	}
 
-	/**
-	 * Called in each tick instead of whatever else would move them.
-	 *
-	 * @param afterPiece called after each piece of the way but the last one
-	 * @return false as long as the blades only cross, and the player moves as always
-	 */
-	public boolean move(Player player, Runnable afterPiece) {
-		if (++this.ticks <= CROSS_TICKS) {
-			return false;
-		}
-
-		if (this.ticks == CROSS_TICKS + 1) {
-			this.direction = Vec3.directionFromRotation(0.0F, player.getYRot());
-			this.follows = player.onGround();
-		}
-
-		double length = SPEEDS[this.ticks - CROSS_TICKS - 1] * (player.isInWater() || player.isInLava() ? WADING : 1.0);
+	/** Called in each tick in which they rush, instead of whatever else would move them. */
+	public void move(Player player) {
+		double length = SPEEDS[this.ticks++] * (isWading(player) ? WADING : 1.0);
 		int pieces = Mth.ceil(length / PIECE);
-		boolean goesOn = true;
 
-		for (int i = 0; i < pieces && goesOn; i++) {
-			if (i > 0) {
-				afterPiece.run();
-			}
-
-			goesOn = move(player, this.direction.scale(length / pieces));
+		for (int i = 0; i < pieces && !this.isOver; i++) {
+			this.isOver = !move(player, this.direction.scale(length / pieces)) || i == pieces - 1 && this.ticks == SPEEDS.length;
 		}
+	}
 
-		this.isOver = !goesOn || this.ticks >= TICKS;
-		player.setDeltaMovement(!this.isOver ? this.direction.scale(length) : !goesOn ? Vec3.ZERO : this.direction.scale(player.onGround() ? SPEED_ON_THE_GROUND : SPEED_IN_THE_AIR));
-		return true;
+	/** The game finds out about this only once in a tick, and the server not always in the same one. */
+	private static boolean isWading(Player player) {
+		AABB box = player.getBoundingBox().deflate(1.0E-3);
+		return BlockPos.betweenClosedStream(box).anyMatch(pos -> pos.getY() + player.level().getFluidState(pos).getHeight(player.level(), pos) > box.minY
+				&& !player.level().getFluidState(pos).isEmpty());
 	}
 
 	/** Returns whether they can go on. */

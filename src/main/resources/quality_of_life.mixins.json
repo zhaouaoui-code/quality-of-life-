@@ -19,6 +19,7 @@
 		"CreeperMixin",
 		"DashingEntityMixin",
 		"DashingMixin",
+		"DashingPacketListenerMixin",
 		"DashingPlayerMixin",
 		"DashingServerPlayerMixin",
 		"EntityMixin",

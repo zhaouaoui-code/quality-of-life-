@@ -114,14 +114,13 @@ public class DashTest {
 		}
 
 		boolean press() {
-			this.start = this.player.position();
-			Dash.hear(this.player, DashMessage.Kind.CROSSES);
-
-			if (this.player.hasAttached(Dash.DASHES)) {
-				this.way = new DashWay();
-				this.player.setAttached(Dash.WAY, this.way);
+			if (this.way != null) {
+				return false;
 			}
 
+			this.start = this.player.position();
+			say(DashMessage.Kind.CROSSES);
+			this.way = this.player.getAttached(Dash.WAY);
 			return this.way != null;
 		}
 
@@ -130,20 +129,24 @@ public class DashTest {
 				return;
 			}
 
-			if (this.way.isCrossed()) {
-				Dash.hear(this.player, DashMessage.Kind.RUSHES);
+			if (!this.way.isRushing()) {
+				if (!this.way.cross()) {
+					return;
+				}
+
+				say(DashMessage.Kind.RUSHES);
 			}
 
-			this.way.move(this.player, () -> {
-			});
-			// The server never hears about it.
-			this.player.setDeltaMovement(Vec3.ZERO);
+			this.way.move(this.player);
 
 			if (this.way.isOver()) {
 				this.way = null;
-				this.player.removeAttached(Dash.WAY);
-				Dash.hear(this.player, DashMessage.Kind.ARRIVES);
+				say(DashMessage.Kind.ARRIVES);
 			}
+		}
+
+		private void say(DashMessage.Kind kind) {
+			Dash.hear(this.player, new DashMessage(kind, this.player.getYRot()));
 		}
 
 		/** All of it before anything else happens. Returns how far they got. */
@@ -431,10 +434,11 @@ public class DashTest {
 	@GameTest
 	public void unloadedLand(GameTestHelper helper) {
 		Fighter player = dasher(helper);
-		player.snapTo(player.getX() + 50000.0, 100.0, player.getZ(), -90.0F, 0.0F);
+		// The game loads the chunk in which they are, but not the next one.
+		player.snapTo(16.0 * Math.floor(player.getX() / 16.0) + 50000.0 + 13.5, 100.0, player.getZ(), -90.0F, 0.0F);
 		double way = new Client(player).dashNow(helper).horizontalDistance();
 		leave(player);
-		helper.assertTrue(way == 0.0, "They get " + way + " blocks far into it");
+		helper.assertTrue(way > 2.0 && way <= 2.5, "They get " + way + " blocks far");
 		helper.succeed();
 	}
 
@@ -886,6 +890,7 @@ public class DashTest {
 			}
 
 			sequence.thenExecute(() -> {
+				BlockPos.betweenClosed(1, 1, 1, 6, 4, 6).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
 				player.removeAttached(Dash.RESTS);
 				player.removeAttached(Dash.IN_THE_AIR);
 				player.removeAttached(Dash.DASHES);
@@ -893,14 +898,13 @@ public class DashTest {
 				player.setDeltaMovement(Vec3.ZERO);
 				heal(player);
 				// Nobody moves them, and the server waits for that.
-				helper.assertTrue(Dash.start(player), "They don't dash");
+				helper.assertTrue(Dash.start(player), type + " keeps them from it");
 				throwAt(helper, type, player);
 				thrown[0]++;
 			}).thenIdle(12).thenExecute(() -> {
 				helper.assertTrue(lost(player) == 0.0F && player.getActiveEffects().isEmpty() && !player.isOnFire() && player.getDeltaMovement().horizontalDistance() < 0.01 && player.getDeltaMovement().y <= 0.0 && player.getArrowCount() == 0,
 						type + " takes " + lost(player) + " health and does " + player.getActiveEffects() + " and " + player.getDeltaMovement());
 				helper.getLevel().getEntitiesOfClass(Entity.class, helper.getBounds().inflate(1.0), entity -> !(entity instanceof ServerPlayer)).forEach(Entity::discard);
-				BlockPos.betweenClosed(1, 1, 1, 6, 4, 6).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
 			}).thenIdle(12);
 		}
 
@@ -1056,13 +1060,13 @@ public class DashTest {
 		int[] ticks = {0};
 		helper.onEachTick(() -> ticks[0] += Dash.isUntouchable(silent) ? 1 : 0);
 		helper.startSequence().thenIdle(2).thenExecute(() -> {
-			Dash.hear(silent, DashMessage.Kind.RUSHES);
-			Dash.hear(silent, DashMessage.Kind.ARRIVES);
+			Dash.hear(silent, new DashMessage(DashMessage.Kind.RUSHES));
+			Dash.hear(silent, new DashMessage(DashMessage.Kind.ARRIVES));
 			helper.assertFalse(Dash.isOn(silent), "They dash without asking");
 			Dash.start(silent);
 			Dash.start(far);
 		}).thenIdle(3).thenExecute(() -> {
-			Dash.hear(far, DashMessage.Kind.RUSHES);
+			Dash.hear(far, new DashMessage(DashMessage.Kind.RUSHES));
 			far.snapTo(helper.absoluteVec(new Vec3(16.0, 1.0, Z)), -90.0F, 0.0F);
 		}).thenIdle(2).thenExecute(() -> helper.assertTrue(!Dash.isOn(far) && lost(husk) == 0.0F, "They cut somebody 9 blocks away")).thenIdle(30).thenExecute(() -> {
 			measured("whoever never arrives is safe for " + ticks[0] + " ticks");
@@ -1170,8 +1174,8 @@ public class DashTest {
 		}).thenIdle(KatanaTest.LANDED + 2).thenExecute(() -> {
 			click(player, cow);
 			helper.assertTrue(Dash.isOn(player) && lost(cow) == KatanaTest.DAMAGE, "On the way they do " + (lost(cow) - KatanaTest.DAMAGE));
-			Dash.hear(player, DashMessage.Kind.RUSHES);
-			Dash.hear(player, DashMessage.Kind.ARRIVES);
+			Dash.hear(player, new DashMessage(DashMessage.Kind.RUSHES));
+			Dash.hear(player, new DashMessage(DashMessage.Kind.ARRIVES));
 			heal(cow);
 			click(player, cow);
 			helper.assertTrue(lost(cow) > 0.0F, "Afterwards a click does nothing");

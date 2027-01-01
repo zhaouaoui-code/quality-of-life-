@@ -2,14 +2,10 @@ package qualityoflife.mixin.client;
 
 import com.mojang.authlib.GameProfile;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.world.phys.Vec3;
-import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -20,10 +16,6 @@ import qualityoflife.katana.DashWay;
 
 @Mixin(LocalPlayer.class)
 abstract class DashingLocalPlayerMixin extends AbstractClientPlayer {
-	@Shadow
-	@Final
-	public ClientPacketListener connection;
-
 	private DashingLocalPlayerMixin(ClientLevel level, GameProfile profile) {
 		super(level, profile);
 	}
@@ -33,8 +25,7 @@ abstract class DashingLocalPlayerMixin extends AbstractClientPlayer {
 	public void travel(Vec3 input) {
 		DashWay way = getAttached(Dash.WAY);
 
-		if (way == null || !DashKey.rush((LocalPlayer) (Object) this, way,
-				() -> this.connection.send(new ServerboundMovePlayerPacket.Pos(position(), onGround(), this.horizontalCollision)))) {
+		if (way == null || !DashKey.rush((LocalPlayer) (Object) this, way)) {
 			super.travel(input);
 		}
 	}

@@ -92,7 +92,7 @@ public final class Dash {
 	/** One for each of the blades. */
 	public static final float[] CUT_PITCHES = {1.5F, 1.9F};
 
-	/** Only for the client of a player: where they go. It doesn't wait for the server. */
+	/** Where a player goes. Only their own client and the server know it, and the client doesn't wait for the server. */
 	public static final AttachmentType<DashWay> WAY = AttachmentRegistry.create(QualityOfLife.id("dash_way"));
 	/** What everybody else sees of it, from the moment when the blades begin to cross. */
 	public static final AttachmentType<Boolean> DASHES = AttachmentRegistry.create(QualityOfLife.id("dashes"),
@@ -139,15 +139,15 @@ public final class Dash {
 	static void initialize() {
 		PayloadTypeRegistry.serverboundPlay().register(DashMessage.TYPE, DashMessage.STREAM_CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(DashOver.TYPE, DashOver.STREAM_CODEC);
-		ServerPlayNetworking.registerGlobalReceiver(DashMessage.TYPE, (message, context) -> hear(context.player(), message.kind()));
+		ServerPlayNetworking.registerGlobalReceiver(DashMessage.TYPE, (message, context) -> hear(context.player(), message));
 	}
 
 	/** Called when the client of a player says something about their dash. */
-	public static void hear(ServerPlayer player, DashMessage.Kind kind) {
-		switch (kind) {
+	public static void hear(ServerPlayer player, DashMessage message) {
+		switch (message.kind()) {
 			case ASKS -> refuse(player, findProblem(player));
 			case CROSSES -> start(player);
-			case RUSHES -> rush(player);
+			case RUSHES -> rush(player, message.yaw());
 			case ARRIVES -> arrive(player);
 		}
 	}
@@ -219,6 +219,7 @@ public final class Dash {
 		TwoKatanas.startOver(player);
 		Run run = new Run(player);
 		player.setAttached(RUNS, run);
+		player.setAttached(WAY, new DashWay());
 		player.setAttached(DASHES, true);
 		player.setAttached(IN_THE_AIR, true);
 		rest(player, DashWay.TICKS + REST);
@@ -268,10 +269,11 @@ public final class Dash {
 	}
 
 	/** Called when the blades have crossed, and the player leaves the place where they are. */
-	public static void rush(ServerPlayer player) {
+	private static void rush(ServerPlayer player, float yaw) {
 		Run run = player.getAttached(RUNS);
 
-		if (run != null && !run.isOver && run.start == null) {
+		if (run != null && !run.isOver && run.start == null && Float.isFinite(yaw)) {
+			player.getAttachedOrThrow(WAY).start(player, yaw);
 			run.start = player.position();
 			run.place = run.start;
 			player.level().playSound(player, player.getX(), player.getEyeY(), player.getZ(), RUSH_SOUND, SoundSource.PLAYERS, 1.0F, 1.0F);
@@ -279,7 +281,7 @@ public final class Dash {
 	}
 
 	/** Called when they are where they wanted to go. */
-	public static void arrive(ServerPlayer player) {
+	private static void arrive(ServerPlayer player) {
 		Run run = player.getAttached(RUNS);
 
 		if (run != null && !run.isOver) {
@@ -288,8 +290,25 @@ public final class Dash {
 		}
 	}
 
+	/**
+	 * Called when the client says that somebody has moved, before the server tries whether they can.
+	 *
+	 * @return whether they dash, and the server moved them
+	 */
+	public static boolean follow(ServerPlayer player, Vec3 moved) {
+		DashWay way = player.getAttached(WAY);
+
+		if (way == null || !way.isRushing() || way.isOver() || moved.horizontalDistanceSqr() == 0.0) {
+			return false;
+		}
+
+		way.move(player);
+		return true;
+	}
+
 	private static void end(ServerPlayer player, Run run) {
 		run.isOver = true;
+		player.removeAttached(WAY);
 		player.removeAttached(DASHES);
 		rest(player, REST);
 	}

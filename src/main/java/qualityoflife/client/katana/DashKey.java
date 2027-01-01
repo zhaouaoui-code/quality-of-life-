@@ -69,29 +69,28 @@ public final class DashKey {
 	/**
 	 * Called instead of everything else that moves the player.
 	 *
-	 * @param sendPlace tells the server where the player is
 	 * @return false as long as the blades only cross
 	 */
-	public static boolean rush(LocalPlayer player, DashWay way, Runnable sendPlace) {
-		if (way.isCrossed()) {
-			ClientPlayNetworking.send(new DashMessage(DashMessage.Kind.RUSHES));
+	public static boolean rush(LocalPlayer player, DashWay way) {
+		if (!way.isRushing()) {
+			if (!way.cross()) {
+				return false;
+			}
+
+			way.start(player, player.getYRot());
+			ClientPlayNetworking.send(new DashMessage(DashMessage.Kind.RUSHES, player.getYRot()));
 			player.level().playLocalSound(player, Dash.RUSH_SOUND, SoundSource.PLAYERS, 1.0F, 1.0F);
 		}
 
 		Vec3 before = player.position();
-
-		if (!way.move(player, sendPlace)) {
-			return false;
-		}
-
+		way.move(player);
+		player.setDeltaMovement(way.speed(player));
 		showCuts(player, way, before);
 		return true;
 	}
 
 	private static void showCuts(LocalPlayer player, DashWay way, Vec3 before) {
-		Vec3 ahead = way.direction().scale(way.isOver() ? 0.1 : Math.min(way.left(), AHEAD));
-
-		for (Entity enemy : Dash.findPassed(player, before, player.position().add(ahead))) {
+		for (Entity enemy : Dash.findPassed(player, before, player.position().add(way.ahead(AHEAD)))) {
 			if (way.cut.size() < Dash.MOST_VICTIMS && way.cut.add(enemy)) {
 				Vec3 chest = Dash.chestOf(enemy);
 				player.level().addParticle(Dash.CROSS, chest.x, chest.y, chest.z, enemy.getBbWidth(), 0.0, 0.0);
