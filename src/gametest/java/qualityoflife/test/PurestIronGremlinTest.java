@@ -61,6 +61,7 @@ public class PurestIronGremlinTest {
 	private static final int QUIETLY = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
 	/** So much rock is around the cave in which it is tested. */
 	private static final int ROCK = 26;
+	private static final String HUT = "a hut in the cave";
 
 	private static Gremlin spawn(GameTestHelper helper) {
 		Gremlin gremlin = Gremlins.TYPES.get(GremlinType.PUREST_IRON).spawn(helper.getLevel(), helper.absolutePos(SPOT), EntitySpawnReason.SPAWN_ITEM_USE);
@@ -286,6 +287,25 @@ public class PurestIronGremlinTest {
 			}
 		}
 
+		/** A hut that stands on the ground of the cave, where most of it fits in. */
+		private void buildHut() {
+			BlockPos corner = targets.stream().map(pos -> pos.offset(-4, -2, -4)).max(Comparator.comparingInt(one -> ownFloors(one).size())).orElseThrow();
+			ownFloors(corner).forEach(pos -> places.put(pos, HUT));
+
+			for (BlockPos pos : BlockPos.betweenClosed(corner, corner.offset(8, 5, 8))) {
+				BlockPos in = pos.subtract(corner);
+
+				if ((in.getX() % 8 == 0 || in.getZ() % 8 == 0 || in.getY() == 5) && !isSolid(pos)) {
+					level.setBlock(pos, Blocks.OAK_PLANKS.defaultBlockState(), QUIETLY);
+				}
+			}
+		}
+
+		/** The places inside of such a hut where one stands on what the cave was born with. */
+		private List<BlockPos> ownFloors(BlockPos corner) {
+			return BlockPos.betweenClosedStream(corner.offset(1, 1, 1), corner.offset(7, 3, 7)).filter(pos -> places.getOrDefault(pos, "").endsWith("cave")).map(BlockPos::immutable).toList();
+		}
+
 		private Gremlin tryOne() {
 			BlockPos target = targets.get(random.nextInt(targets.size()));
 			float angle = random.nextFloat() * Mth.TWO_PI;
@@ -316,8 +336,8 @@ public class PurestIronGremlinTest {
 	}
 
 	/**
-	 * Only where the cave itself is, on the ground that it was born with: not in the rock around it, in other holes there or on
-	 * what someone built, be it out of ferrite. The others live there as in every cave, also on cobblestone, but only there.
+	 * Only where the cave itself is, on the ground that it was born with, also if that has a hut around it: not in the rock around
+	 * the cave, in other holes there or on what someone built, be it out of ferrite. The others live there as in every cave, also on cobblestone, but only there.
 	 */
 	@GameTest(maxTicks = 6000)
 	public void livesOnlyInTheCave(GameTestHelper helper) {
@@ -331,6 +351,7 @@ public class PurestIronGremlinTest {
 		sequence.thenExecute(() -> {
 			ground.dig();
 			ground.furnish();
+			ground.buildHut();
 			ground.build("a hole in stone", Blocks.STONE);
 			ground.build("a room of ferrite", Ferrite.FERRITE);
 			ground.build("another room of ferrite", Ferrite.FERRITE);
@@ -351,13 +372,14 @@ public class PurestIronGremlinTest {
 		int all = 0;
 		int purest = 0;
 
-		for (String place : List.of("cave", "cobblestone of the cave", "iron ferrite of the cave")) {
+		for (String place : List.of("cave", "cobblestone of the cave", "iron ferrite of the cave", HUT)) {
 			helper.assertTrue(found.count(place) > 40, "Too few on the ground of the cave: " + found.places);
 			all += found.count(place);
 			purest += found.purest(place);
 		}
 
 		helper.assertTrue(found.purest("cobblestone of the cave") + found.purest("iron ferrite of the cave") > 0, "There are none of purest iron on all grounds of the cave: " + found.places);
+		helper.assertTrue(found.purest(HUT) > 0, "There are none of purest iron in a hut on the ground of the cave: " + found.places);
 		helper.assertTrue(all > 800 && Math.abs((double) purest / all - 0.1) < 4.0 * Math.sqrt(0.09 / all), purest + " of " + all + " are of purest iron");
 
 		for (String place : List.of("a hole in stone", "a room of ferrite", "another room of ferrite", "laid ferrite")) {

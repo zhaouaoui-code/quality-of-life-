@@ -176,7 +176,7 @@ and run away when they are hurt. Their eyes shine in the dark, and each gives of
 | Ancient debris | The Nether, very rare, most of all bastions | 1 to 2 ancient debris |
 
 - They are easy to find in caves, in the Nether, on top of mountains and most of all in the places that they love. The more of an
-  ore there is at a height, the more often its gremlin appears there. Only diamond, emerald and
+  ore there is at a height, the more often its gremlin appears there. Only diamond, emerald, purest iron and
   ancient debris gremlins are hard to find. Diamond and ancient debris ones are even rarer than their ore.
 - Some have a place that they love. There, this many of all gremlins are of that kind, plus the usual ones:
 
@@ -191,8 +191,8 @@ and run away when they are hurt. Their eyes shine in the dark, and each gives of
   | Nether fortresses | Nether gold | 1 of 4 |
   | Bastions | Ancient debris | 15 of 1000 |
 
-- **Purest iron gremlins appear nowhere but in ferrite caves**, between all the others. Only the halls and tunnels of the cave itself count, not a normal cave beside or through it, and not a room that somebody
-  built, whatever it is made of. In there they walk on ferrite, iron ferrite and cobblestone too, as far as these belong to the cave. With 12 health they are as tough as diamond ones, and two hits with an iron sword are enough.
+- **Purest iron gremlins appear nowhere but in ferrite caves**, between all the others. Only the halls and tunnels of the cave itself count, not a normal cave beside or through it. A room that somebody
+  digs into the rock doesn't count either, nor a floor that somebody lays on top of the ground, whatever they are made of. But a dark hut on the ground of the cave is still a part of it. In ferrite caves gremlins walk on ferrite, iron ferrite and cobblestone too, as far as these belong to the cave. With 12 health they are as tough as diamond ones, and two hits with an iron sword are enough.
 - On top of mountains, from a height of 100 up, coal gremlins and very few emerald ones (1 of 100) walk around, and on mesas only
   gold ones, by day and by night.
 - Sculk sensors don't hear them unless one steps right onto a sensor, and the warden leaves them alone.
@@ -208,13 +208,13 @@ and run away when they are hurt. Their eyes shine in the dark, and each gives of
   `surface_gremlins_spawn_on`, `amethyst_gremlins_spawn_on` and `nether_gremlins_spawn_on`, the lights with `gremlins_avoid`, `gremlins_ignore`,
   `gremlins_ignore_in_structures` and `gremlins_ignore_in_the_nether`, and the places that they love with the
   structure tags `gremlins_love/ancient_cities`, `trial_chambers`, `mineshafts`, `ferrite_caves`, `fortresses` and `bastions` and the biome tags `gremlins_love/mesas` and `mountains`.
-- Those that come out of deepslate are made of it. Those from the Nether don't burn.
+- Those that come out of deepslate are made of it, but purest iron ones are always made of ferrite. Those from the Nether don't burn.
 - They are gone when you go far away, like most mobs in caves. Give one a name tag or put it on a lead to keep it.
 - The light is an invisible block, like the light block of the game. Anything can be placed into it. It follows the gremlin and disappears with it.
 
 #### Ore jocks
 
-The big brother of all gremlins of its world, 2.3 blocks tall and with all of their ores on it. There is one in the Overworld, made
+The big brother of all gremlins of its world, 2.3 blocks tall and with all of their ores except purest iron on it. There is one in the Overworld, made
 of stone or deepslate, and one in the Nether, which fire doesn't hurt.
 
 - **It fights.** It attacks players that it sees, smashes both fists down for 6 damage (3 hearts) on Normal difficulty and pushes them back. It has 120 health (60 hearts), a little more than the

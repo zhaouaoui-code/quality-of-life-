@@ -113,9 +113,9 @@ they **give off a tiny bit of light**, so a faint glow around a corner is often 
 - **In the Nether** live many nether gold and quartz gremlins, and very rarely one made of ancient debris. Fortresses have a few more
   gold ones, and bastions are the best place to look for ancient debris.
 
-They drop up to 2 of their material: copper, iron and gold ones drop raw ore, and nether gold ones up to 9 gold nuggets.
+They drop up to 2 of their material: copper, iron and gold ones drop raw ore, nether gold ones up to 9 gold nuggets, and purest iron ones 3 to 6 purest iron nuggets.
 
-**Beware of the Ore Jock!** Very rarely you meet the gremlins' big brother: a muscular giant with every ore of its world on it. It attacks you with both fists and has 60 hearts,
+**Beware of the Ore Jock!** Very rarely you meet the gremlins' big brother: a muscular giant with almost every ore of its world on it. It attacks you with both fists and has 60 hearts,
 more than the toughest leader zombie. If you beat it, it drops 5 random ores of its world, such as diamonds, emeralds and iron, but never coal. The one in the Nether can drop ancient debris.
 
 ### Colories
@@ -327,7 +327,7 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 - New: ferrite caves below about every second cherry grove and every fifth pale garden, in newly generated land, in all sizes and shapes. Some have an opening, and some a small spike of thermite in the grass above them. `/teleport ferrite_cave` and `/tp ferrite_cave` bring you to the nearest one. You need cheats for that.
 - New: iron ferrite, an ore in these caves. 1 makes a purest iron ingot in a furnace. The normal ores lie in patches of cobblestone there.
 - New: thermite. Burning gunpowder beside it turns it into lava, and burning thermite and lava light all other thermite that they touch.
-- New: the purest iron gremlin. 1 of 10 gremlins in ferrite caves is one, and it drops 3 to 6 purest iron nuggets. All other ore gremlins live in these caves too.
+- New: the purest iron gremlin. 1 of 10 gremlins in ferrite caves is one, and it drops 3 to 6 purest iron nuggets. The ore gremlins of other caves live there too, each at the height of its ore.
 - New: 21 blocks for building out of ferrite: polished ferrite, bricks, cracked bricks, roof tiles, a pillar, chiseled ferrite with crossed katanas, ironbound ferrite, stairs, slabs and walls, a button and a pressure plate.
 - New: Colories, small domes of smooth basalt and ore in the walls of large caves in the Overworld, in newly generated land. About 40 blocks of the wall are ores, and 1 or 2 of them are diamond. Inside live an ore jock, who sleeps until you open the wall, and three ore gremlins. They are pretty rare. `/teleport colory` and `/tp colory` bring you to the nearest one. You need cheats for that.
 - New: corn mazes beside villages in plains and taigas, in newly generated land, each with a scarecrow and a barrel in the middle. `/teleport corn_maze` and `/tp corn_maze` bring you to the nearest one. You need cheats for that.
