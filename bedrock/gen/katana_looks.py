@@ -19,14 +19,14 @@ LEFT_DISPLAY = {way: {**display, "rotation": [-a for a in display["rotation"]]} 
 # Where the game holds something in the other hand in front of the own eyes, and the bone there
 LEFT_IN_VIEW = (LOOK, LOOK @ (16 * np.array([-0.56, -0.52, -0.72])) + HOOK)
 LEFT_ITEM_IN_VIEW = bone(LEFT_ITEM_BONE, (0, 0, -1))
-# The crescent of a swing: how many pixels a block has, how far the picture goes to each side and behind the fighter, where the edge of the crescent is and how thick it is, all in blocks.
-# How far it opens to each side, how much of it can be seen behind the blade, in degrees, and for each tick where the blade is and where the crescent has already gone again. Ahead is 0, and the right is 90
-PIXELS, REACHES, BEHIND, CRESCENT, THICK = 16, 2.125, 0.5, 2.05, 0.95
-OPEN, TRAIL, SWEEPS = 105, 150, ((75, 180), (38, 180), (-38, 180), (-100, 80), (-100, 10), (-100, -50))
-# The line of a cut: its picture in pixels, the degrees from one way to the next one, and how many there are to each side of straight down, as in scripts/katana/slash.js
-LINE, EACH, MOST = 40, 7, 9
-# From which part of its way to which one it can be seen in each tick, how thick it is, in pixels to each side, and how thin at most
-DRAWN, THINNEST = ((0, 0.6, 1.6), (0, 1, 2), (0.05, 1, 1.7), (0.35, 1, 1.3), (0.65, 1, 0.9)), 0.55
+# What one sees of a swing and of the cuts are the pictures of the Java mod: how many there are of each, and for how many ticks they can be seen
+SWING, SWING_TICKS, CUTS, CUT_TICKS = 6, 7, {"katana_cut": 5, "katana_last_cut": 6}, 6
+# How far the crescent of a swing goes, in blocks
+WIDE = 2.7
+# The cuts are turned: how large their pictures are, how much room they need then, in how many pixels each of theirs is split, and from how many places each of these gets its colour. Otherwise the edges would be rough
+JAVA_SIZE, ROOM, FINE, PLACES = 32, 34, 3, 3
+# The degrees from one way to the next one, and how many ways there are to each side of straight down, as in scripts/katana/slash.js
+EACH, MOST = 7, 9
 
 
 def build(pack):
@@ -39,7 +39,7 @@ def build(pack):
         **katana_moves.build(),
     }})
     swing(pack)
-    cut(pack)
+    cuts(pack)
 
 
 def held(pack, item):
@@ -78,69 +78,64 @@ def cubes_of_icon(name):
     return made
 
 
+def drawn(name, number):
+    return Image.open(JAVA / f"textures/particle/{name}_{number}.png").convert("RGBA")
+
+
 def swing(pack):
-    """The crescent of a swing. It lies in the world, nearly level. In the pictures ahead is up, and the fighter is a little above the lower edge."""
-    wide, tall = int(2 * REACHES * PIXELS), 3 * PIXELS
-    sheet = Image.new("RGBA", (wide * 2, tall * len(SWEEPS)))
-    for i, (blade, gone) in enumerate(SWEEPS):
-        frame = Image.new("RGBA", (wide, tall))
-        for x in range(wide):
-            for y in range(tall):
-                right, ahead = (x + 0.5 - wide / 2) / PIXELS, (tall - y - 0.5) / PIXELS - BEHIND
-                far, angle = math.hypot(right, ahead), math.degrees(math.atan2(right, ahead))
-                part = (angle - blade) / (min(gone, blade + TRAIL) - blade)
-                if not 0 <= part < 1 or angle > OPEN or far > CRESCENT:
-                    continue
-                # Pointed in front, and what the blade leaves behind gets thinner and thinner
-                thick = THICK * min((angle - blade) / 14, 1) * (1 - part) ** 0.6
-                inside = (CRESCENT - far) / max(thick, 0.01)
-                if inside < 1:
-                    frame.putpixel((x, y), shade(inside * 0.75 + part * 0.35))
+    """The crescent of a swing. It lies in the world, nearly level. In the pictures ahead is up, and the fighter is in the middle."""
+    pictures = [drawn("katana_swing", i) for i in range(SWING)]
+    size = pictures[0].width
+    sheet = Image.new("RGBA", (size * 2, size * SWING))
+    for i, picture in enumerate(pictures):
         # The game turns the picture so that up is where it rises. If that is behind the fighter, it has to be the other way round
-        sheet.paste(frame, (0, i * tall))
-        sheet.paste(frame.rotate(180), (wide, i * tall))
-    shown(pack, "katana_swing", pack.image("particle/katana_swing", sheet), sheet, len(SWEEPS), {
-        "size": [REACHES, 1.5], "facing_camera_mode": "direction_z", "direction": {"mode": "custom", "custom_direction": [f"variable.face.{way}" for way in "xyz"]}}, "variable.downwards", wide, tall)
+        sheet.paste(picture, (0, i * size))
+        sheet.paste(picture.rotate(180), (size, i * size))
+    shown(pack, "katana_swing", pack.image("particle/katana_swing", sheet), sheet, size, SWING, SWING_TICKS, "variable.downwards", {
+        "size": [WIDE, WIDE], "facing_camera_mode": "direction_z", "direction": {"mode": "custom", "custom_direction": [f"variable.face.{way}" for way in "xyz"]}})
 
 
-def cut(pack):
-    """The thin line of a cut, for every way that it can go. scripts/katana/slash.js works out how it looks from where somebody stands."""
-    ways = 2 * MOST + 1
-    sheet = Image.new("RGBA", (LINE * ways, LINE * len(DRAWN)))
-    for way in range(ways):
-        # Straight down would look like a pole
-        angle = math.radians((way - MOST) * EACH or 3)
-        for i, (start, end, thick) in enumerate(DRAWN):
-            for x in range(LINE):
-                for y in range(LINE):
-                    # The middle of the line is in the middle of a pixel, so that it is an odd number of them wide and has real points
-                    right, down = x - LINE / 2, y + 0.5 - LINE / 2
-                    along, aside = (right * math.sin(angle) + down * math.cos(angle)) / (LINE / 2 - 0.5), abs(right * math.cos(angle) - down * math.sin(angle))
-                    part = (along + 1) / 2
-                    # Pointed at both ends, and thickest a little after the middle
-                    if start <= part <= end and aside < (wide := max(thick * min((part - start) / 0.6, (end - part) / 0.35, 1), THINNEST)):
-                        sheet.putpixel((way * LINE + x, i * LINE + y), shade(aside / max(wide, 1) * 0.6 + (1 - part) * 0.25))
-    picture = pack.image("particle/katana_cut", sheet)
-    # Whoever dashes with two katanas rushes past them. So they come along a little, or that player wouldn't see them
-    along = {"emitter_shape_point": {"direction": [f"variable.way.{way}" for way in "xyz"]}, "particle_initial_speed": "variable.speed"}
-    for name, frames, moves in (("katana_cut", len(DRAWN), {}), ("katana_dash_cut", len(DRAWN) - 1, along)):
-        shown(pack, name, picture, sheet, frames, {"size": ["variable.size", "variable.size"], "facing_camera_mode": "rotate_xyz"}, "variable.lean", LINE, LINE, "variable.light", moves)
+def cuts(pack):
+    """The pictures of the cuts, for every way that one can go. scripts/katana/slash.js works out how it looks from where somebody stands."""
+    size, billboard = ROOM * FINE, {"size": [f"variable.size * {ROOM / JAVA_SIZE}"] * 2, "facing_camera_mode": "rotate_xyz"}
+    for name, number in CUTS.items():
+        sheet = Image.new("RGBA", (size * (2 * MOST + 1), size * number))
+        for i in range(number):
+            for way in range(2 * MOST + 1):
+                sheet.paste(turned(drawn(name, i), (way - MOST) * EACH), (way * size, i * size))
+        picture = pack.image(f"particle/{name}", sheet)
+        shown(pack, name, picture, sheet, size, number, CUT_TICKS, "variable.lean", billboard)
+        if name == "katana_cut":
+            # Whoever dashes with two katanas rushes past them. So they come along a little, or that player wouldn't see them
+            shown(pack, "katana_dash_cut", picture, sheet, size, 4, 4, "variable.lean", billboard, {
+                "emitter_shape_point": {"direction": [f"variable.way.{way}" for way in "xyz"]}, "particle_initial_speed": "variable.speed"})
 
 
-def shade(part):
-    """White at the edge that cuts, and then more and more like cold steel."""
-    return ((255, 255, 255, 245), (236, 242, 250, 225), (206, 217, 234, 190), (176, 190, 212, 140))[min(int(part * 4), 3)]
+def turned(picture, angle):
+    """A picture whose line goes straight down, turned so that it goes that many degrees to the right of it."""
+    size, angle = ROOM * FINE, math.radians(angle)
+    right, down = np.meshgrid(*[(np.arange(size * PLACES) + 0.5) / (FINE * PLACES) - ROOM / 2] * 2)
+    x, y = (np.floor(part + JAVA_SIZE / 2).astype(int) for part in (right * math.cos(angle) - down * math.sin(angle), right * math.sin(angle) + down * math.cos(angle)))
+    inside = (x >= 0) & (x < JAVA_SIZE) & (y >= 0) & (y < JAVA_SIZE)
+    colors = np.where(inside[..., None], np.array(picture, float)[y.clip(0, JAVA_SIZE - 1), x.clip(0, JAVA_SIZE - 1)], 0)
+    # What can't be seen gives no colour
+    colors[..., :3] *= colors[..., 3:] / 255
+    colors = colors.reshape(size, PLACES, size, PLACES, 4).mean((1, 3))
+    colors[..., :3] *= 255 / np.maximum(colors[..., 3:], 1)
+    return Image.fromarray(colors.round().clip(0, 255).astype(np.uint8))
 
 
-def shown(pack, name, picture, sheet, frames, billboard, column, wide, tall, light="1", moves=None):
+def shown(pack, name, picture, sheet, size, number, ticks, column, billboard, moves=None):
+    """One of the columns of a sheet, from its first picture to the one with that number. If there are more ticks than pictures, the first one stays longer, as in Java."""
     particle(pack, name, picture, {
         "emitter_rate_instant": {"num_particles": 1}, "emitter_lifetime_once": {"active_time": 0.05},
         "emitter_shape_point": {},
-        "particle_lifetime_expression": {"max_lifetime": frames / 20},
+        "particle_lifetime_expression": {"max_lifetime": ticks / 20},
         "particle_initial_speed": 0,
         "particle_motion_dynamic": {},
         "particle_appearance_billboard": {**billboard, "uv": {
-            "texture_width": sheet.width, "texture_height": sheet.height, "uv": [f"{column} * {wide}", f"math.min(math.floor(variable.particle_age * 20), {frames - 1}) * {tall}"], "uv_size": [wide, tall]}},
-        "particle_appearance_tinting": {"color": [1, 1, 1, light]},
+            "texture_width": sheet.width, "texture_height": sheet.height,
+            "uv": [f"{column} * {size}", f"math.floor(math.min(math.floor(variable.particle_age * 20), {ticks - 1}) * {number - 1} / {ticks - 1}) * {size}"], "uv_size": [size, size]}},
+        "particle_appearance_tinting": {"color": [1, 1, 1, 1]},
         **(moves or {}),
     })

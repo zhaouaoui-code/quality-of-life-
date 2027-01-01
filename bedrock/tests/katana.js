@@ -1974,16 +1974,25 @@ test("thirty at once", async (t) => {
     t.log("a hundred clicks that come too early, in milliseconds", Date.now() - start);
 }, { ticks: 600 });
 
-test("what everybody is told to show", async (t) => {
-    const { player, cow } = await crowd(t), all = [[cow, 0, 2], [place(t, COW, 1.5, 1.5), 1.5, 1.5], [place(t, COW, -1.7, 1.7), -1.7, 1.7]];
-    const shown = [], start = () => { shown.length = 0; begin = system.currentTick; };
-    let begin = system.currentTick;
+/** Listens to what the add-on tells the tests about a player. */
+function listen(t, player, what, hear) {
     const hook = system.afterEvents.scriptEventReceive.subscribe(({ id, message }) => {
-        if (id !== "quality_of_life_test:katana") return;
-        const { player: name, move, next: then } = JSON.parse(message);
-        if (name === player.name) shown.push(`${system.currentTick - begin} ${move}${then ? ` then ${then.split(".").pop()}` : ""}`);
+        if (id !== `quality_of_life_test:${what}`) return;
+        const { player: name, ...told } = JSON.parse(message);
+        if (name === player.name) hear(told);
     });
     t.cleanup.push(() => system.afterEvents.scriptEventReceive.unsubscribe(hook));
+}
+/** Writes down which movements everybody is told to show, and how many ticks after start() that was. */
+function watchMoves(t, player) {
+    const shown = [], start = () => { shown.length = 0; begin = system.currentTick; };
+    let begin = system.currentTick;
+    listen(t, player, "katana", ({ move, next: then }) => shown.push(`${system.currentTick - begin} ${move}${then ? ` then ${then.split(".").pop()}` : ""}`));
+    return { shown, start };
+}
+
+test("what everybody is told to show", async (t) => {
+    const { player, cow } = await crowd(t), all = [[cow, 0, 2], [place(t, COW, 1.5, 1.5), 1.5, 1.5], [place(t, COW, -1.7, 1.7), -1.7, 1.7]], { shown, start } = watchMoves(t, player);
     const away = () => player.lookAtLocation(t.at(0.5, 1, -9)), sees = () => player.lookAtEntity(cow);
     away();
     await t.wait(8);
@@ -2023,6 +2032,71 @@ test("what everybody is told to show", async (t) => {
     player.attackEntity(cow);
     await t.wait(6);
     same(t, shown, [], "with one katana");
+});
+
+test("taps beside the middle of a touch screen", async (t) => {
+    const { player, cow } = await crowd(t), { shown, start } = watchMoves(t, player), side = [[cow, 1.5, 1.5]];
+    const ahead = () => player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 0, y: 0 } });
+    /** What everybody knows before the next click if the cow is there. */
+    const before = async (x, z) => {
+        restore(t, [[cow, 0, 8]]);
+        ahead();
+        await t.wait(8);
+        start();
+        restore(t, [[cow, x, z]]);
+        await t.wait(4);
+        return shown.map((one) => one.slice(2));
+    };
+    same(t, await before(1.5, 1.5), [], "somebody with a crosshair who doesn't aim at it");
+    system.sendScriptEvent("quality_of_life:coffee_touch", JSON.stringify({ player: player.name }));
+    same(t, await before(1.5, 1.5), ["ready_swing then swing"], "a finger can tap on it");
+    same(t, await before(0, 2), ["ready_swing then swing"], "in the middle");
+    same(t, await before(0, -2), [], "behind");
+    same(t, await before(0, 5), [], "too far away");
+    // Each click starts with the right movement, and the next one is told in time
+    for (const [step, now, then] of [[0, "swing", "cut_right"], [1, "cut_right", "cut_right"], [2, "cut_right", "swing"]]) {
+        restore(t, side);
+        ahead();
+        await t.wait(13);
+        next(player, step);
+        await t.wait(3);
+        const told = shown.at(-1)?.split(" ").slice(1).join(" ");
+        start();
+        player.attackEntity(cow);
+        await t.wait(5);
+        restore(t, side);
+        ahead();
+        await t.wait(6);
+        t.log("tap", step + 1, told, shown);
+        t.equal(told, `ready_${now} then ${now}`, `what was told before tap ${step + 1}`);
+        t.ok(shown.some((one) => one.endsWith(` ready_${then} then ${then}`)), `what was told after tap ${step + 1}`);
+    }
+}, { ticks: 400 });
+
+test("how each cut looks", async (t) => {
+    const { player, cow } = await crowd(t), all = [[cow, 0, 2], [place(t, COW, 1.5, 1.5), 1.5, 1.5], [place(t, COW, -1.7, 1.7), -1.7, 1.7]], cuts = [];
+    listen(t, player, "katana_cut", (cut) => cuts.push(cut));
+    for (const [step, traces] of [[0, []], [1, ["katana_cut", "katana_cut"]], [2, ["katana_cut", "katana_cut", "katana_last_cut"]]]) {
+        restore(t, all);
+        await t.wait(13);
+        restore(t, all);
+        next(player, step);
+        await t.wait(1);
+        const eyes = player.getHeadLocation(), boxes = all.map(([mob]) => mob.getAABB());
+        cuts.length = 0;
+        player.attackEntity(cow);
+        await t.wait(8);
+        t.log("click", step + 1, cuts);
+        same(t, cuts.map(({ trace }) => trace), traces, `the pictures of click ${step + 1}`);
+        cuts.forEach(({ size, at }, i) => {
+            // As in Slashes.java
+            const { center, extent } = boxes[i], far = Math.hypot(center.x - eyes.x, Math.max(eyes.y - 0.3, center.y) - eyes.y, center.z - eyes.z), to = Math.hypot(at.x - eyes.x, at.z - eyes.z);
+            const long = Math.min(Math.max(Math.max(far - extent.x - 0.25, 1) / 2, 0.6), 1.2);
+            t.ok(Math.abs(size - long) < 0.12, `cut ${i + 1} of click ${step + 1} is ${size} long, and in Java ${long}`);
+            const way = ((at.x - eyes.x) * (center.x - eyes.x) + (at.z - eyes.z) * (center.z - eyes.z)) / to / Math.hypot(center.x - eyes.x, center.z - eyes.z);
+            t.ok(way > 0.95 && to < Math.hypot(center.x - eyes.x, center.z - eyes.z) - extent.x, `cut ${i + 1} of click ${step + 1} isn't in front of whom it hits`);
+        });
+    }
 });
 
 /** Puts things into a crafter and lets it work. */

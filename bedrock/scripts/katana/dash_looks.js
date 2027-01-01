@@ -61,7 +61,6 @@ export function showHit(player, target, way) {
         variables.setFloat("variable.speed", isOwn ? ALONG : 0);
         variables.setFloat("variable.lean", lean);
         variables.setFloat("variable.size", isOwn ? NEAR : SIZE);
-        variables.setFloat("variable.light", 1);
         viewer.spawnParticle("quality_of_life:katana_dash_cut", place, variables);
     }
     CROSS.forEach(({ pitch }, i) => void system.runTimeout(() => playSound(dimension, "item.spear.attack_miss", at, { pitch }), i * APART));

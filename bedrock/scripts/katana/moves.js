@@ -3,10 +3,11 @@
 // A click gets here a moment after the arm has moved on the screen. So everybody's game is told beforehand what the next click is, and starts the right movement by itself as soon as the arm moves.
 // It is told so only while the player aims at somebody and the click would count. Otherwise the arm swings as always.
 import { GameMode, system, world } from "@minecraft/server";
+import { screens } from "../coffee/panning.js";
 import { TESTING } from "../lib/testing.js";
 import { everyPlayer } from "../lib/ticks.js";
 import { holdsTwo, stepAt } from "./pattern.js";
-import { canBeHurt } from "./reach.js";
+import { canBeHurt, nearestInReach } from "./reach.js";
 
 /** @typedef {import("@minecraft/server").Player} Player */
 /** @typedef {"swing" | "cut_right" | "cut_left" | "cut_last"} Move */
@@ -27,6 +28,8 @@ const EARLY = 1;
 const LATE = 4;
 /** From how far one aims at somebody, in blocks: a little more than one can hit. */
 const AIM = 3.2, AIM_IN_CREATIVE = 5.2;
+/** @type {Map<string, unknown>} */
+const NOBODY = new Map();
 
 /** Everybody with two katanas. @type {Map<string, Fighter>} */
 const fighters = new Map();
@@ -49,8 +52,13 @@ function tell(player, fighter, move) {
     else show(player, "ready", { controller: CONTROLLER });
 }
 
+/** Whether somebody has no crosshair, but taps right on whom they hit. That can be anywhere on the screen. @param {Player} player */
+const taps = (player) => screens.isTouch(player) && !player.inputInfo.touchOnlyAffectsHotbar;
 /** @param {Player} player */
-const aims = (player) => player.getEntitiesFromViewDirection({ maxDistance: player.getGameMode() === GameMode.Creative ? AIM_IN_CREATIVE : AIM }).some(({ entity }) => canBeHurt(entity));
+function aims(player) {
+    const maxDistance = player.getGameMode() === GameMode.Creative ? AIM_IN_CREATIVE : AIM;
+    return player.getEntitiesFromViewDirection({ maxDistance }).some(({ entity }) => canBeHurt(entity)) || taps(player) && nearestInReach(player, NOBODY, maxDistance) !== undefined;
+}
 
 everyPlayer(1, (player) => {
     const now = system.currentTick, known = fighters.get(player.id);

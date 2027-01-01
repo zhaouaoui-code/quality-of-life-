@@ -31,7 +31,7 @@ Now your clicks follow a pattern: **a swing, two cuts, three cuts**, and then ov
 | 2 | **Two steep cuts**: main hand, other hand | Two enemies at most, one cut each |
 | 3 | **Three steep cuts**: main hand, other hand, and the main hand once more straight down | Three enemies at most, one cut each |
 
-The cuts come 3 ticks apart, a seventh of a second. **Each cut hits one enemy**, with the full damage of the katana that makes it. You see a thin bright line in front of whoever it hits, and each cut sounds a little higher than the one before.
+The cuts come 3 ticks apart, a seventh of a second. **Each cut hits one enemy**, with the full damage of the katana that makes it. You see a bright white line in front of whoever it hits, and by far the broadest one is the last of three. Each cut sounds a little higher than the one before.
 
 - The **first cut** is for the one that you click on.
 - **Each further cut** is for the nearest enemy who got none from this click yet.
@@ -83,3 +83,5 @@ The pattern goes on if your next click hits somebody within a second and a half,
 - It breaks leaves, pumpkins, melons, vines and cocoa a little faster than an iron sword does. Add-ons can only say that in whole numbers.
 - Whoever gets a further cut while they are still red from the one before doesn't turn red anew, unless it goes into yellow hearts.
 - While you aim at somebody, the game already knows which movement comes next, so that it starts together with your click. If you click in the very moment in which you begin to aim, it can begin a little later.
+- On a **touch screen without a crosshair** it is enough for that if an enemy in front of you is near enough to be hit, because you can tap on them anywhere on the screen. If you miss them then and tap on the ground, your arm makes that movement too, but it does nothing.
+- The crescent of a swing tilts with your eyes, so you also see it when you look up or down. In Java it is always level.
