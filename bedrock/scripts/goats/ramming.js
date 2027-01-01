@@ -8,7 +8,7 @@ import { isBoss } from "../lib/who.js";
 
 const GOATS = { entityTypes: ["minecraft:goat"] };
 /** How hard it throws somebody back, and how much of that a young one can do. */
-const FORCE = 4.5, LIFT = 0.4, YOUNG = 0.4;
+const FORCE = 3.5, LIFT = 0.4, YOUNG = 0.4;
 const SCREAMER = 1;
 
 /** @param {Entity} goat @param {"prepare_ram" | "ram_impact"} sound */

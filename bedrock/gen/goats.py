@@ -42,7 +42,9 @@ IS_WILD = {"test": "is_tamed", "subject": "other", "value": False}
 # Those that leave people alone until somebody hurts them. Spiders do so in the light.
 PEACEFUL = [is_not("zombie_pigman"), is_not("enderman"), {"any_of": [is_not("piglin"), is_family("piglin_brute")]},
             {"any_of": [{"all_of": [is_not("spider"), is_not("cavespider")]}, {"test": "is_brightness", "subject": "other", "operator": "<", "value": 0.49}]}]
-DANGEROUS = [{"any_of": [is_family("monster"), is_family("hoglin")]}, *PEACEFUL, *SPARED]
+# Who has a name or is on a lead belongs to somebody
+NOBODYS = [{**IS_WILD, "test": test} for test in ("is_tamed", "has_nametag", "is_leashed")]
+DANGEROUS = [{"any_of": [is_family("monster"), is_family("hoglin")]}, *PEACEFUL, *NOBODYS, *SPARED]
 
 
 
