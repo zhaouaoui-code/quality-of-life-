@@ -50,7 +50,7 @@ def client(pack, name, textures, geometry, animations, animate, controllers, **e
     """How an entity looks."""
     pack.resource(f"entity/{name}.entity.json", {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
         "identifier": full(name), "materials": {"default": "entity_alphatest"}, "textures": textures, "geometry": {"default": geometry},
-        "animations": animations, "scripts": {**extra.pop("scripts", {}), "animate": animate}, "render_controllers": controllers, **extra}}})
+        **({"animations": animations} if animations else {}), "scripts": {**extra.pop("scripts", {}), **({"animate": animate} if animate else {})}, "render_controllers": controllers, **extra}}})
 
 
 def animation(pack, file, moves_by_name):

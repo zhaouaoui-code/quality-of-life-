@@ -121,7 +121,7 @@ def lord(pack):
             "initialize": shapes.SETUP,
             "pre_animation": shapes.EVERY_FRAME + glowing,
             "animate": [{"breathe": f"v.act != {ACT['dying']}"}, {"walk": f"v.act != {ACT['dying']}"}, {"look": f"v.act != {ACT['dying']}"}, "act", "dust"],
-            "should_update_bones_and_effects_offscreen": True,
+            "should_update_bones_and_effects_offscreen": "1.0",
         },
     }, pack.icon("shroomlord_spawn_egg"))
 
