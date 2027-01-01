@@ -1,6 +1,6 @@
 // world: normal
 // Whether coffee trees grow in savannas and jungles, and whether all of them are whole. Needs a world with land.
-import { BlockVolume, system, world } from "@minecraft/server";
+import { BlockPermutation, BlockVolume, system, world } from "@minecraft/server";
 import { test } from "./harness.js";
 
 const Q = "quality_of_life:";
@@ -133,3 +133,41 @@ test("trees grow in savannas and jungles, and all of them are whole", async (t) 
     for (const [kind, { chunks, trees }] of Object.entries(all)) t.ok(chunks >= 30 && trees / chunks > 0.3 && trees / chunks < 1, `${trees} trees in ${chunks} chunks of ${kind}`);
     t.ok(shapes.size > 20, `only ${shapes.size} different trees`);
 }, { ticks: 30000, alone: true });
+
+test("snow lies on coffee wood as on other wood", async (t) => {
+    const Q_ = `${Q}coffee_`, P = "minecraft:poplar_", top = { "minecraft:vertical_half": "top" };
+    const kinds = {
+        planks: [{}, {}], log: [{}, {}], "bottom slab": [{}, {}], "top slab": [top, top], "double slab": [{}, { [`${Q}double`]: true }], "bottom stairs": [{}, {}], "top stairs": [{ upside_down_bit: true }, top],
+        fence: [{}, {}], fence_gate: [{}, {}], "open fence_gate": [{ open_bit: true }, { [`${Q}open`]: true }], trapdoor: [{}, {}], "top trapdoor": [{ upside_down_bit: true }, top], "open trapdoor": [{ open_bit: true }, { [`${Q}open`]: true }],
+        pressure_plate: [{}, {}], button: [{ facing_direction: 1 }, { "minecraft:block_face": "up" }], leaves: [{}, {}],
+    };
+    const place = await findBiome("snowy_plains"), names = Object.keys(kinds), y = 120;
+    t.ok(place, "there are no snowy plains");
+    const middle = { x: Math.floor(place.x / 16) * 16, z: Math.floor(place.z / 16) * 16 };
+    await visit(middle, async (overworld) => {
+        t.cleanup.push(() => overworld.runCommand("weather clear"));
+        for (let cx = -3; cx <= 3; cx++) for (let cz = -3; cz <= 3; cz++) {
+            const x = middle.x + cx * 16, z = middle.z + cz * 16;
+            overworld.fillBlocks(new BlockVolume({ x, y: y - 1, z }, { x: x + 15, y: y - 1, z: z + 15 }), "minecraft:stone");
+            names.forEach((kind, i) => {
+                const name = kind.split(" ").pop(), theirs = name === "leaves" ? "minecraft:red_poplar_leaves" : kind === "double slab" ? `${P}double_slab` : P + name;
+                for (const [k, type] of [theirs, Q_ + name].entries()) for (let n = k; n < 16; n += 2) overworld.setBlockPermutation({ x: x + n, y, z: z + i }, BlockPermutation.resolve(type, kinds[kind][k]));
+            });
+            await t.wait(1);
+        }
+        overworld.runCommand("weather rain 1000000");
+        const count = (i, k, dy) => {
+            let n = 0;
+            for (let cx = -3; cx <= 3; cx++) for (let cz = -3; cz <= 3; cz++) {
+                const at = { x: middle.x + cx * 16, y: y + dy, z: middle.z + cz * 16 + i };
+                for (const { x } of overworld.getBlocks(new BlockVolume(at, { ...at, x: at.x + 15 }), { includeTypes: ["minecraft:snow_layer"] }, true).getBlockLocationIterator()) if ((x - at.x) % 2 === k) n++;
+            }
+            return n;
+        };
+        for (let i = 0; i < 20 && count(0, 0, 1) < 150; i++) await t.wait(200);
+        const snow = Object.fromEntries(names.map((kind, i) => [kind, [0, 1].map((k) => count(i, k, 1))]));
+        t.log("snow on", 7 * 7 * 8, "blocks of each kind:", snow, "biome", overworld.getBiome({ ...middle, y }).id);
+        t.ok(snow.planks[0] > 100, "it doesn't snow");
+        t.equal(names.filter((kind) => snow[kind][0] > 0 !== snow[kind][1] > 0).join(), "", "where snow lies on one of them only");
+    });
+}, { ticks: 8000, alone: true });

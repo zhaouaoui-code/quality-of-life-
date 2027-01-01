@@ -92,6 +92,24 @@ test("wires connect", async (t) => {
     }
 });
 
+test("a wire can be tapped where it can be seen", async (t) => {
+    const ways = { north: [0, -1], east: [1, 0], south: [0, 1], west: [-1, 0] }, wrong = [], seen = {};
+    for (let arms = 0; arms < 16; arms++) {
+        t.fill(-1, 0, -1, 1, 0, 1, "minecraft:air");
+        t.set(0, 0, 0, WIRE);
+        Object.values(ways).forEach(([dx, dz], i) => arms >> i & 1 && t.set(dx, 0, dz, WIRE));
+        await t.wait(3);
+        for (const [way, [dx, dz]] of Object.entries(ways)) {
+            const hit = t.dimension.getBlockFromRay(t.at(0.5 + dx * 0.42, 0.9, 0.5 + dz * 0.42), { x: 0, y: -1, z: 0 }, { maxDistance: 1, includePassableBlocks: true });
+            const tapped = hit?.block.typeId === WIRE, arm = state(t.block(0, 0, 0), way) !== "none";
+            seen[`${way} ${arm}`] = (seen[`${way} ${arm}`] ?? 0) + 1;
+            if (tapped !== arm) wrong.push(`${shape(t.block(0, 0, 0))}: ${tapped ? "can" : "can't"} be tapped in the ${way}`);
+        }
+    }
+    t.log(seen);
+    t.equal(wrong.join("; "), "", "arms");
+});
+
 test("wires climb", async (t) => {
     // A step: the lower wire runs up the side of the block
     t.set(1, 0, 0, "minecraft:stone");
@@ -381,6 +399,44 @@ test("levers and resistors", async (t) => {
     await t.wait(8);
     t.equal(state(t.block(16, 0, 0), "open"), true, "a signal through dust");
 });
+
+test("resistors count every quick signal, like copper bulbs", async (t) => {
+    const BULB = "minecraft:copper_bulb", faces = { "minecraft:cardinal_direction": "south" }, missed = {}, kinds = ["a block of redstone", "a lever behind a stone", "a repeater behind a stone", "an observer"];
+    /** @param {number} kind @param {number} x @param {boolean} on */
+    const give = (kind, x, on) => {
+        if (kind === 0) t.set(x, 0, 1, on ? "minecraft:redstone_block" : "minecraft:air");
+        else if (kind === 1) t.set(x, 0, 2, "minecraft:lever", { lever_direction: "south", open_bit: on });
+        else if (kind === 2) t.set(x, 0, 3, on ? "minecraft:redstone_block" : "minecraft:air");
+        else t.set(x, 0, 2, on ? "minecraft:stone" : "minecraft:glass");
+    };
+    const places = kinds.flatMap((_, kind) => [[kind, kind * 10 - 18, false], [kind, kind * 10 - 13, true]]);
+    for (const [kind, x, ours] of places) {
+        if (ours) for (const dx of [-1, 1]) t.set(x + dx, 0, 0, WIRE);
+        t.set(x, 0, 0, ours ? RESISTOR : BULB, ours ? { [`${Q}axis`]: "x" } : {});
+        if (kind === 1 || kind === 2) t.set(x, 0, 1, "minecraft:stone");
+        if (kind === 2) t.set(x, 0, 2, "minecraft:unpowered_repeater", faces);
+        if (kind === 3) t.set(x, 0, 1, "minecraft:observer", { "minecraft:facing_direction": "south" });
+        give(kind, x, false);
+    }
+    await t.wait(20);
+    const open = (x, ours) => (ours ? state(t.block(x, 0, 0), "open") : t.block(x, 0, 0).permutation.getState("lit")), sums = kinds.map(() => 0);
+    for (let round = 0; round < 60; round++) {
+        const pulses = 1 + round % 3, length = 2 + round % 5, before = places.map(([, x, ours]) => open(x, ours));
+        for (let i = 0; i < pulses * 2; i++) {
+            for (const [kind, x] of places) give(kind, x, i % 2 === 0);
+            await t.wait(length);
+        }
+        await t.wait(14);
+        const turned = places.map(([, x, ours], i) => open(x, ours) !== before[i]);
+        kinds.forEach((kind, i) => {
+            if (turned[i * 2]) sums[i]++;
+            if (turned[i * 2] !== turned[i * 2 + 1]) (missed[kind] ??= []).push(`${pulses} of ${length}`);
+        });
+    }
+    t.log("times that bulbs changed in 60 rounds:", sums, "unlike them:", missed);
+    t.ok(sums.slice(0, 3).every((sum) => sum > 20), "the bulbs don't hear the signals");
+    t.equal(JSON.stringify(missed), "{}", "signals missed");
+}, { ticks: 3000 });
 
 test("players place resistors and batteries", async (t) => {
     const player = t.player(0, 0, 0);
