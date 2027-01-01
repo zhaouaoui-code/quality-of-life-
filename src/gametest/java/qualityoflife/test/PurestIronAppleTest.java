@@ -1,6 +1,10 @@
 package qualityoflife.test;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -12,7 +16,9 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
+import java.util.zip.GZIPInputStream;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
@@ -21,6 +27,8 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.fabricmc.fabric.api.loot.v3.FabricLootTableBuilder;
 import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
 import net.fabricmc.fabric.api.loot.v3.LootTableSource;
+import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.loader.api.ModContainer;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
@@ -80,6 +88,7 @@ import qualityoflife.QualityOfLife;
 import qualityoflife.apple.PurestIronApples;
 import qualityoflife.apple.SilverHunger;
 import qualityoflife.katana.Dash;
+import qualityoflife.katana.ExpectedStep;
 import qualityoflife.katana.Katanas;
 import qualityoflife.shroom.Shrooms;
 import qualityoflife.test.KatanaTest.Fighter;
@@ -94,9 +103,10 @@ public class PurestIronAppleTest {
 	/** The golden one and ours. */
 	private static final Map<Item, Item> PAIRS = Map.of(Items.GOLDEN_APPLE, APPLE, Items.ENCHANTED_GOLDEN_APPLE, ENCHANTED);
 	private static final int OPENED = 10_000;
-	/** Where the data of the game and of mods may name an item. */
-	private static final List<String> FOLDERS = List.of("advancement", "chat_type", "compostable", "damage_type", "data_map", "data_maps", "dialog", "enchantment", "enchantment_provider", "equipment_asset",
-			"gameplay", "instrument", "item_modifier", "loot_table", "predicate", "recipe", "slot_source", "tags", "test_environment", "test_instance", "timeline", "trade_set", "trial_spawner", "villager_trade", "worldgen");
+	/** What asks for golden apples besides loot tables and tags. Ours have a recipe, an unlock and a banner pattern of their own, and the rest stays with the golden ones. */
+	private static final Set<String> KNOWN = Set.of("minecraft/recipe/golden_apple.json", "minecraft/recipe/mojang_banner_pattern.json", "quality_of_life/recipe/leaping_emerald.json",
+			"minecraft/advancement/recipes/food/golden_apple.json", "minecraft/advancement/recipes/misc/mojang_banner_pattern.json", "quality_of_life/advancement/recipes/leaping_emerald.json",
+			"minecraft/advancement/husbandry/balanced_diet.json", "minecraft/advancement/story/cure_zombie_villager.json");
 
 	private static ItemStack apple() {
 		return new ItemStack(APPLE);
@@ -161,27 +171,56 @@ public class PurestIronAppleTest {
 		helper.succeed();
 	}
 
-	/** Every file of the game, of Fabric and of this mod that names a golden apple, so that nothing is forgotten, also when the game changes. */
-	@GameTest
-	public void whoAsksForGoldenApples(GameTestHelper helper) {
-		Map<String, Set<String>> found = new TreeMap<>();
+	private static String read(Path file) throws IOException {
+		byte[] bytes = Files.readAllBytes(file);
 
-		for (String folder : FOLDERS) {
-			helper.getLevel().getServer().getResourceManager().listResourceStacks(folder, file -> file.getPath().endsWith(".json")).forEach((file, resources) -> resources.forEach(resource -> {
-				try {
-					String text = resource.readAllAsString();
-
-					if (text.contains("golden_apple")) {
-						found.computeIfAbsent(folder, key -> new TreeSet<>()).add(file + (text.contains("purest_iron_apple") ? " (and ours)" : ""));
-					}
-				} catch (IOException exception) {
-					throw new RuntimeException(exception);
-				}
-			}));
+		// Structures are packed.
+		if (file.toString().endsWith(".nbt")) {
+			bytes = new GZIPInputStream(new ByteArrayInputStream(bytes)).readAllBytes();
 		}
 
+		return new String(bytes, StandardCharsets.ISO_8859_1);
+	}
+
+	/**
+	 * Every file in the data of the game, of Fabric and of this mod that names a golden apple. The other tests compare loot tables and tags,
+	 * whichever there are. Anything else that is new fails here until somebody has decided whether it needs to know ours too.
+	 */
+	@GameTest
+	public void whoAsksForGoldenApples(GameTestHelper helper) throws IOException {
+		Map<String, Set<String>> found = new TreeMap<>();
+		Map<String, Integer> looked = new TreeMap<>();
+
+		for (ModContainer mod : FabricLoader.getInstance().getAllMods()) {
+			for (Path root : mod.getRootPaths()) {
+				if (!Files.isDirectory(root.resolve("data"))) {
+					continue;
+				}
+
+				try (Stream<Path> files = Files.walk(root.resolve("data"))) {
+					for (Path file : (Iterable<Path>) files.filter(Files::isRegularFile)::iterator) {
+						String path = file.toString().replace('\\', '/');
+						// The packs that the game brings along have data of their own.
+						String name = path.substring(path.lastIndexOf("/data/") + "/data/".length());
+						String folder = name.replaceFirst("^[^/]*/", "").replaceFirst("/.*", "");
+						looked.merge(folder, 1, Integer::sum);
+
+						if (read(file).contains("golden_apple")) {
+							found.computeIfAbsent(folder, key -> new TreeSet<>()).add(name);
+						}
+					}
+				}
+			}
+		}
+
+		System.out.println("APPLE looked at so many files in each folder: " + looked);
 		found.forEach((folder, files) -> System.out.println("APPLE golden ones in " + folder + ": " + files));
-		helper.assertTrue(Set.of("advancement", "loot_table", "recipe", "tags").containsAll(found.keySet()), "There is something new in " + found.keySet());
+		Set<String> others = found.entrySet().stream().filter(entry -> !Set.of("loot_table", "tags").contains(entry.getKey())).flatMap(entry -> entry.getValue().stream()).collect(Collectors.toCollection(TreeSet::new));
+		Set<String> gone = new TreeSet<>(KNOWN);
+		gone.removeAll(others);
+		others.removeAll(KNOWN);
+		helper.assertTrue(others.isEmpty(), "These ask for golden apples too, do they need ours? " + others);
+		helper.assertTrue(gone.isEmpty(), "These don't ask for golden apples any more: " + gone);
 		helper.succeed();
 	}
 
@@ -379,7 +418,7 @@ public class PurestIronAppleTest {
 		ItemStack pattern = CoffeeTest.craft(helper, 2, 1, new ItemStack(ENCHANTED), new ItemStack(Items.PAPER));
 		helper.assertTrue(pattern.is(Items.MOJANG_BANNER_PATTERN) && ItemStack.isSameItemSameComponents(pattern, CoffeeTest.craft(helper, 2, 1, new ItemStack(Items.ENCHANTED_GOLDEN_APPLE), new ItemStack(Items.PAPER))), "With paper it makes " + pattern);
 		helper.assertTrue(CoffeeTest.craft(helper, 2, 1, apple(), new ItemStack(Items.PAPER)).isEmpty(), "The regular one makes it too");
-		helper.assertTrue(uses.get(Items.ENCHANTED_GOLDEN_APPLE.toString()).equals(Set.of("minecraft:mojang_banner_pattern")) && uses.get(ENCHANTED.toString()).equals(Set.of("quality_of_life:mojang_banner_pattern")) && !uses.containsKey(APPLE.toString()), "They are used for " + uses);
+		helper.assertTrue(uses.get(Items.GOLDEN_APPLE.toString()).equals(Set.of("quality_of_life:leaping_emerald")) && uses.get(Items.ENCHANTED_GOLDEN_APPLE.toString()).equals(Set.of("minecraft:mojang_banner_pattern")) && uses.get(ENCHANTED.toString()).equals(Set.of("quality_of_life:mojang_banner_pattern")) && !uses.containsKey(APPLE.toString()), "They are used for " + uses);
 		CoffeeTest.Reader player = CoffeeTest.player(helper, ItemStack.EMPTY);
 
 		for (Item item : List.of(Items.ENCHANTED_GOLDEN_APPLE, ENCHANTED, Items.GOLDEN_APPLE, APPLE)) {
@@ -722,16 +761,21 @@ public class PurestIronAppleTest {
 
 	// Fighting
 
-	/** What ten clicks of two katanas do, without and with the Strength of both apples. Armor stays as it is. */
-	private static void tenClicks(GameTestHelper helper, EntityType<? extends Mob> type, double[] expected) {
+	/**
+	 * Goes four times through the pattern of two katanas, without an apple and with what both of them give. Every click comes as soon as it is
+	 * at full strength again, and with Haste that is sooner. Armor stays as it is.
+	 */
+	private static void fullSpeed(GameTestHelper helper, EntityType<? extends Mob> type, double[] expected) {
 		KatanaTest.ground(helper);
 		GameTestSequence sequence = helper.startSequence();
 		List<Float> all = new ArrayList<>();
+		List<Long> ticks = new ArrayList<>();
 
 		for (int strength = 0; strength < 3; strength++) {
 			int level = strength;
 			Fighter[] player = {null};
 			Mob[] target = {null};
+			long[] start = {0L};
 			sequence.thenExecute(() -> {
 				player[0] = KatanaTest.fighter(helper, 1.5, 3.5, KatanaTest.katana(), KatanaTest.katana());
 				target[0] = helper.spawnWithNoFreeWill(type, new Vec3(3.5, 1.0, 3.5));
@@ -742,21 +786,25 @@ public class PurestIronAppleTest {
 				if (level > 0) {
 					finish(player[0], level == 1 ? APPLE : ENCHANTED);
 				}
-			}).thenIdle(KatanaTest.READY);
+			}).thenIdle(KatanaTest.READY).thenExecute(() -> start[0] = helper.getTick());
 
-			for (int i = 0; i < 10; i++) {
-				sequence.thenExecute(() -> KatanaTest.click(player[0], target[0])).thenIdle(KatanaTest.PAUSE);
+			for (int i = 0; i < 12; i++) {
+				sequence.thenExecute(() -> KatanaTest.click(player[0], target[0])).thenWaitUntil(() -> helper.assertTrue(player[0].getAttackStrengthScale(0.5F) >= 1.0F, "The katanas don't get ready"));
 			}
 
 			sequence.thenExecute(() -> {
 				all.add(KatanaTest.lost(target[0]));
+				ticks.add(helper.getTick() - start[0]);
 				leave(player[0]);
 				target[0].discard();
 			}).thenIdle(2);
 		}
 
 		sequence.thenExecute(() -> {
-			measured("ten clicks of two katanas at a %s without an apple, with a regular and with an enchanted one: %s, so %.0f, %.0f and %.0f in a minute".formatted(type.toShortString(), all, all.get(0) * 12.0F, all.get(1) * 12.0F, all.get(2) * 12.0F));
+			List<Long> minute = IntStream.range(0, 3).mapToObj(i -> Math.round(all.get(i) * 1200.0 / ticks.get(i))).toList();
+			measured("12 clicks of two katanas at a " + type.toShortString() + " without an apple, with a regular and with an enchanted one: " + all + " in " + ticks + " ticks, so " + minute + " in a minute");
+			// 20 / 2.0 ticks for each click, and with Haste 20 / 2.2, which is 9 for somebody who clicks in whole ticks.
+			helper.assertTrue(ticks.equals(List.of(120L, 120L, 108L)), "It took " + ticks);
 
 			for (int i = 0; i < 3 && expected != null; i++) {
 				helper.assertTrue(Math.abs(all.get(i) - expected[i]) < 0.01, "It lost " + all);
@@ -764,20 +812,40 @@ public class PurestIronAppleTest {
 		}).thenSucceed();
 	}
 
-	/** 19 cuts of 6, 9 and 12. */
+	/** 24 cuts of 6, 9 and 12. */
 	@GameTest(maxTicks = 500)
 	public void strongerCuts(GameTestHelper helper) {
-		tenClicks(helper, EntityTypes.COW, new double[] {114.0, 171.0, 228.0});
+		fullSpeed(helper, EntityTypes.COW, new double[] {144.0, 216.0, 288.0});
 	}
 
 	@GameTest(maxTicks = 500)
 	public void strongerCutsForShroomlord(GameTestHelper helper) {
-		tenClicks(helper, Shrooms.SHROOMLORD, null);
+		fullSpeed(helper, Shrooms.SHROOMLORD, null);
 	}
 
 	@GameTest(maxTicks = 500)
 	public void strongerCutsForWither(GameTestHelper helper) {
-		tenClicks(helper, EntityTypes.WITHER, null);
+		fullSpeed(helper, EntityTypes.WITHER, null);
+	}
+
+	/** With Haste their clicks are 9 ticks apart. Some lose a tick or two on their way to the server, and no cut is lost because of that. */
+	@GameTest(maxTicks = 200)
+	public void fasterClicksThatComeUnevenly(GameTestHelper helper) {
+		KatanaTest.ground(helper);
+		Fighter player = KatanaTest.twoKatanas(helper);
+		Mob cow = KatanaTest.cow(helper);
+		ExpectedStep client = new ExpectedStep();
+		finish(player, ENCHANTED);
+		GameTestSequence sequence = helper.startSequence().thenIdle(KatanaTest.READY);
+
+		for (int pause : new int[] {8, 10, 9, 8, 10, 7, 11, 8, 9, 10}) {
+			sequence.thenExecute(() -> KatanaTest.tellAndClick(player, cow, client, 9)).thenIdle(pause);
+		}
+
+		sequence.thenExecute(() -> {
+			KatanaTest.assertLost(helper, cow, 228.0, "After 10 clicks");
+			leave(player);
+		}).thenSucceed();
 	}
 
 	/** A dash does as much as always, whatever they ate. */

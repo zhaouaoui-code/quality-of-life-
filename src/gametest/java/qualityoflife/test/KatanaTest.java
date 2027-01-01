@@ -592,7 +592,7 @@ public class KatanaTest {
 	}
 
 	/** A click of a real client, which tells for how many ticks its player waited. */
-	private static void tellAndClick(ServerPlayer player, Entity target, ExpectedStep client, int waited) {
+	static void tellAndClick(ServerPlayer player, Entity target, ExpectedStep client, int waited) {
 		TwoKatanas.hear(player, client.click(player.tickCount, waited));
 		click(player, target);
 	}
