@@ -215,9 +215,10 @@ for (const wanted of ["desert", "mesa"]) {
     test(`panning at the edge of a river that belongs to the ${wanted}`, async (t) => {
         await river(t, wanted, async ({ overworld, waters, middle, dry }) => {
             // What the add-on says about every 16th block of water
-            const size = 2 * EDGES / 4, letters = {};
+            const size = 2 * EDGES / 4, letters = {}, times = [];
             for (const [x, z] of [[0, 0], [1, 2], [2, 1], [3, 3]]) {
-                const start = { x: middle.x - EDGES + x, y: SURFACE, z: middle.z - EDGES + z }, { map } = await ask(t, { dimension: overworld.id, ...start, size, step: 4 });
+                const start = { x: middle.x - EDGES + x, y: SURFACE, z: middle.z - EDGES + z }, { map, ms } = await ask(t, { dimension: overworld.id, ...start, size, step: 4 });
+                times.push(ms);
                 [...map].forEach((letter, i) => { letters[`${start.x + (i % size) * 4} ${start.z + Math.floor(i / size) * 4}`] = letter; });
             }
             const counts = {}, seen = waters.filter(({ x, z }) => letters[`${x} ${z}`]), wrong = seen.filter(({ x, z }) => letters[`${x} ${z}`] !== wanted[0]);
@@ -225,7 +226,7 @@ for (const wanted of ["desert", "mesa"]) {
                 const count = (counts[[16, 24, 32, 48, 999].find((most) => away <= most)] ??= [0, 0]);
                 count[letters[`${x} ${z}`] === wanted[0] ? 0 : 1]++;
             }
-            t.log(waters.length, "blocks of the river's water in this land, up to so far from its own biome with and without gold", counts, "without", wrong.slice(0, 12));
+            t.log(waters.length, "blocks of the river's water in this land, up to so far from its own biome with and without gold", counts, "without", wrong.slice(0, 12), "ms for 400 places", times);
             t.ok(waters.length > 50 && wrong.length <= 0.05 * seen.length, `no gold in ${wrong.length} of ${seen.length} places`);
             const player = await atRiver(t, overworld, dry, `edge_${wanted}`), before = await leftAt(t, overworld, dry.water), letGo = press(t, player);
             await t.wait(110);

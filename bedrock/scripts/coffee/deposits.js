@@ -24,9 +24,12 @@ const RINGS = Array.from({ length: 8 }, (_, i) => (i + 1) * 8).map((away) => ({
 }));
 /** Within so many blocks a biome hardly ever changes. */
 const CUBE = 4;
-/** Deserts and mesas can begin in the water already, a long way from where the biome of the river ends. It is as high as the sea there, where rivers are. */
+/** Deserts and mesas can begin in the water already, so far from where the biome of the river ends. It is as high as the sea there, where rivers are. */
 const EDGE = 48, SEA = 62;
-const WAYS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]].map(([x, z]) => ({ x: x * CUBE, y: 0, z: z * CUBE }));
+/** Around such water, these places are looked at, the nearest one first. */
+const STEPS = Array.from({ length: (2 * EDGE) / CUBE + 1 }, (_, i) => i * CUBE - EDGE);
+const AROUND = STEPS.flatMap((x) => STEPS.map((z) => ({ x, y: 0, z, away: Math.hypot(x, z) }))).filter(({ x, z, away }) => away <= 16 || (away <= EDGE && x % 8 === 0 && z % 8 === 0)).sort((a, b) => a.away - b.away);
+const SIDES = [{ x: 1, z: 0 }, { x: -1, z: 0 }, { x: 0, z: 1 }, { x: 0, z: -1 }];
 /** Caves can be biomes of their own, so the land above them counts too. */
 const ABOVE = [0, 64];
 
@@ -59,30 +62,58 @@ function remembering(find) {
 const isOfRiver = (biome) => biome?.hasTags(["river"]) ?? false;
 /** Plants and other things can stand in the water. @param {Block | undefined} block */
 export const hasWater = (block) => block !== undefined && (["minecraft:water", "minecraft:flowing_water"].includes(block.typeId) || block.isWaterlogged);
-/** Whether one comes to a river from here, over nothing but water. The water of a desert can also belong to the sea, if that is nearer, and wells and pools belong to nothing. @returns {boolean | undefined} nothing if some of the land isn't loaded */
-const isBesideRiver = remembering(({ dimension, location }) => {
-    const todo = [location], seen = new Set(["0 0"]);
+/** @param {BiomeType | undefined} biome */
+const isOfSea = (biome) => biome?.hasTags(["ocean"]) ?? false;
+/** Whether a river is near, and the sea isn't nearer. @returns {boolean | undefined} nothing if some of the land isn't loaded */
+const isNearRiver = remembering(({ dimension, location }) => {
     let isSure = true;
-    for (const at of todo) {
-        const block = blockAt(dimension, at);
-        isSure &&= block !== undefined;
-        if (!hasWater(block)) continue;
-        const biome = land.biomeAt(dimension, at);
+    for (const way of AROUND) {
+        const biome = land.biomeAt(dimension, add(location, way));
         if (isOfRiver(biome)) return true;
-        if (biome?.hasTags(["ocean"])) return false;
-        for (const way of WAYS) {
-            const next = add(at, way), x = next.x - location.x, z = next.z - location.z;
-            if (Math.hypot(x, z) > EDGE || seen.has(`${x} ${z}`)) continue;
-            seen.add(`${x} ${z}`);
-            todo.push(next);
-        }
+        if (isOfSea(biome)) return false;
+        isSure &&= biome !== undefined;
     }
     return isSure ? false : undefined;
 });
+
+/** Blocks of water, and whether they are joined to a river. @type {Map<string, {isJoined: boolean, until: number}>} */
+const joined = new Map();
+/** Whether one comes to a river from here over nothing but water, and not through the sea. Wells and pools are joined to nothing. @param {Block} block */
+function isJoined({ dimension, location: { x, y, z } }) {
+    const now = system.currentTick, todo = [{ x, z }], seen = new Set([`${x} ${z}`]), /** @type {string[]} */ waters = [];
+    let isRiver = false, isSure = true;
+    for (const at of todo) {
+        const place = `${at.x} ${at.z}`, last = joined.get(place);
+        if (last && now < last.until) {
+            // It is the same water
+            isRiver = last.isJoined;
+            break;
+        }
+        const block = blockAt(dimension, { ...at, y });
+        isSure &&= block !== undefined;
+        if (!hasWater(block)) continue;
+        const biome = land.biomeAt(dimension, { ...at, y });
+        isRiver = isOfRiver(biome);
+        if (isRiver) break;
+        if (isOfSea(biome)) continue;
+        waters.push(place);
+        for (const side of SIDES) {
+            const next = { x: at.x + side.x, z: at.z + side.z }, key = `${next.x} ${next.z}`;
+            if (seen.has(key) || Math.hypot(next.x - x, next.z - z) > EDGE) continue;
+            seen.add(key);
+            todo.push(next);
+        }
+    }
+    if (joined.size >= MOST_KNOWN) joined.clear();
+    const found = { isJoined: isRiver, until: now + (isRiver || isSure ? SURE : UNSURE) };
+    for (const place of waters) joined.set(place, found);
+    return isRiver;
+}
+
 /** Whether the water here is that of a river. @param {Block} block */
 export function isRiver(block) {
     const biome = land.biomeAt(block.dimension, block.location);
-    return isOfRiver(biome) || (block.y === SEA && depositOf(biome)?.nugget === GOLD && isBesideRiver(block) === true);
+    return isOfRiver(biome) || (block.y === SEA && depositOf(biome)?.nugget === GOLD && isNearRiver(block) === true && isJoined(block));
 }
 
 /** What is in a river at this place, if anything. Land that isn't loaded counts as nothing. @param {Block} block @returns {Deposit | undefined} */

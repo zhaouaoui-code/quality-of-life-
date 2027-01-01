@@ -321,16 +321,16 @@ test("a big lake in a desert", async (t) => {
     const sea = 62 - t.at(0, 0, 0).y, size = 8;
     pretend(t, -40, -40, 80, "desert");
     t.fill(-38, sea - 1, -38, 38, sea, 38, "minecraft:stone");
-    t.fill(-37, sea, -37, 37, sea, 37, "minecraft:water");
+    t.fill(-37, sea, -37, 37, sea, 30, "minecraft:water");
     await t.wait(5);
-    const times = [];
-    for (let i = 0; i < 2; i++) {
-        const { map, ms } = await ask(t, { dimension: t.dimension.id, ...t.at(-16, sea, -16), size, step: 4 });
-        t.equal(map, ".".repeat(size * size), "what is in it");
-        times.push(ms / size / size);
-    }
-    t.log("ms for each part of the lake, at first and later", times);
-    t.ok(times[0] < 4 && times[1] < 0.1, `it takes ${times} ms`);
+    const look = async (x, z) => ask(t, { dimension: t.dimension.id, ...t.at(x, sea, z), size, step: 4 });
+    const first = await look(-16, -16);
+    // With a river beside it that it isn't joined to, all of the lake has to be looked through, but only once
+    pretend(t, 0, 32, 8, "river");
+    const second = await look(-30, 0), third = await look(-30, 0);
+    t.log("ms for 64 parts of the lake", first.ms, "with a river beside it", second.ms, "and again", third.ms);
+    t.equal(`${first.map}${second.map}`, ".".repeat(2 * size * size), "what is in it");
+    t.ok(first.ms < 200 && second.ms < 300 && third.ms < 10, "it takes too long");
 }, { ticks: 300 });
 
 test("clicks at a river from far away", async (t) => {
