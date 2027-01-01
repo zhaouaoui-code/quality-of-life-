@@ -36,6 +36,7 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.NeutralMob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.equine.Horse;
 import net.minecraft.world.entity.animal.goat.Goat;
@@ -142,10 +143,10 @@ public class KatanaPatternTest {
 		helper.assertTrue(wear(player.getMainHandItem()) == main && wear(player.getOffhandItem()) == off, "They wore out by " + wear(player.getMainHandItem()) + " and " + wear(player.getOffhandItem()));
 	}
 
-	/** Nobody hit them: no damage, no push, no fire, no anger. */
-	private static void assertUntouched(GameTestHelper helper, Fighter player, Mob mob, String who) {
+	/** Nobody hit them: no damage, no push, no fire, no anger. Husks are always after a player. */
+	private static void assertUntouched(GameTestHelper helper, Mob mob, String who) {
 		assertLost(helper, mob, 0.0, who);
-		helper.assertTrue(mob.hurtTime == 0 && mob.getLastHurtByMob() == null && !mob.isOnFire() && mob.getDeltaMovement().horizontalDistance() < 0.001 && mob.getTarget() != player,
+		helper.assertTrue(mob.hurtTime == 0 && mob.getLastHurtByMob() == null && !mob.isOnFire() && mob.getDeltaMovement().horizontalDistance() < 0.001 && !(mob instanceof NeutralMob && mob.getTarget() != null),
 				who + " noticed something: " + mob.hurtTime + ", " + mob.getLastHurtByMob() + ", " + mob.getDeltaMovement() + ", " + mob.getTarget());
 	}
 
@@ -398,7 +399,7 @@ public class KatanaPatternTest {
 					if (i == 1) {
 						assertLost(helper, husks.get(i), DAMAGE, "The nearest other one");
 					} else {
-						assertUntouched(helper, player[0], husks.get(i), "Number " + i + " of " + count);
+						assertUntouched(helper, husks.get(i), "Number " + i + " of " + count);
 					}
 				}
 			}).thenIdle(PAUSE - ALL_LANDED).thenExecute(() -> {
@@ -413,7 +414,7 @@ public class KatanaPatternTest {
 					if (i <= 2) {
 						assertLost(helper, husks.get(i), DAMAGE, "Number " + i);
 					} else {
-						assertUntouched(helper, player[0], husks.get(i), "Number " + i + " of " + count);
+						assertUntouched(helper, husks.get(i), "Number " + i + " of " + count);
 					}
 				}
 
@@ -452,15 +453,15 @@ public class KatanaPatternTest {
 			second.setDeltaMovement(Vec3.ZERO);
 
 			for (int i = 0; i < 4; i++) {
-				Mob other = around(helper, EntityTypes.HUSK, 2.0 + 0.1 * i, -40.0 + 20.0 * i);
+				Mob other = around(helper, EntityTypes.ZOMBIFIED_PIGLIN, 2.0 + 0.1 * i, -40.0 + 20.0 * i);
 				other.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(0.0);
 				others.add(other);
 			}
-		}).thenExecute(() -> others.forEach(mob -> assertUntouched(helper, player, mob, "Beside the first cut"))).thenIdle(PAUSE - 1).thenExecute(() -> {
+		}).thenExecute(() -> others.forEach(mob -> assertUntouched(helper, mob, "Beside the first cut"))).thenIdle(PAUSE - 1).thenExecute(() -> {
 			assertLost(helper, cow, DAMAGE, "The target");
 			assertLost(helper, second, DAMAGE, "The nearest one");
 			helper.assertTrue(cow.isOnFire() && second.isOnFire(), "They don't burn");
-			others.forEach(mob -> assertUntouched(helper, player, mob, "Beside both"));
+			others.forEach(mob -> assertUntouched(helper, mob, "Beside both"));
 			leave(player);
 		}).thenSucceed();
 	}
@@ -678,7 +679,7 @@ public class KatanaPatternTest {
 		}).thenExecuteFor(ALL_LANDED, () -> {
 			// Or they would fall, or push each other away.
 			others[0].snapTo(helper.absoluteVec(new Vec3(MIDDLE - 0.3, 2.9, MIDDLE)));
-			others[1].snapTo(helper.absoluteVec(new Vec3(MIDDLE - 0.1, 1.0, MIDDLE)));
+			others[1].snapTo(helper.absoluteVec(new Vec3(MIDDLE, 1.0, MIDDLE)));
 		}).thenExecute(() -> {
 			assertLost(helper, others[0], DAMAGE, "On their head");
 			assertLost(helper, others[1], DAMAGE, "At their feet");
@@ -824,20 +825,17 @@ public class KatanaPatternTest {
 
 	// Who is spared
 
-	/**
-	 * Friends of the player and of everybody else. Neither the swing nor the cuts get to them, although they are nearer than the cow. All
-	 * players have the same name here, and so they would all be in the team.
-	 */
-	@GameTest(environment = QualityOfLifeTests.ALONE, maxTicks = 300)
+	/** Friends of the player and of everybody else. Neither the swing nor the cuts get to them, although they are nearer than the cow. */
+	@GameTest(maxTicks = 300)
 	public void friendsAreSafe(GameTestHelper helper) {
 		ground(helper);
-		Fighter player = inTheMiddle(helper);
+		Fighter player = fighter(helper, "shogun", MIDDLE, MIDDLE, katana(), katana());
 		Fighter other = fighter(helper, 0.5, 0.5, ItemStack.EMPTY, ItemStack.EMPTY);
 		Mob cow = around(helper, EntityTypes.COW, 2.2, 0.0);
 		Map<String, LivingEntity> safe = new LinkedHashMap<>();
 		Mob[] chicken = {null};
 		Scoreboard scoreboard = helper.getLevel().getScoreboard();
-		PlayerTeam team = scoreboard.addPlayerTeam("samurai friends");
+		PlayerTeam team = scoreboard.addPlayerTeam("shogun");
 		team.setAllowFriendlyFire(false);
 		GameTestSequence sequence = helper.startSequence().thenIdle(READY).thenExecute(() -> {
 			safe.put("villager", around(helper, EntityTypes.VILLAGER, 2.0, -40.0));
@@ -988,8 +986,8 @@ public class KatanaPatternTest {
 			others.get(1).setPermanentlyInvulnerable(true);
 		}).thenIdle(LANDED).thenExecute(() -> {
 			assertLost(helper, cow, DAMAGE, "The cow");
-			assertUntouched(helper, player, others.get(0), "The protected one");
-			assertUntouched(helper, player, others.get(1), "The invulnerable one");
+			assertUntouched(helper, others.get(0), "The protected one");
+			assertUntouched(helper, others.get(1), "The invulnerable one");
 			assertLost(helper, others.get(2), DAMAGE, "The last one");
 			helper.assertTrue(Math.abs(player.getAttackStrengthScale(0.0F) - LANDED / 10.0F) < 0.11F, "The next click is at " + player.getAttackStrengthScale(0.0F));
 			leave(player);
@@ -1115,6 +1113,7 @@ public class KatanaPatternTest {
 				// Both right in front of their fighter's left side.
 				others[i] = target(helper, EntityTypes.HUSK, 3.2, 2.6 + 3.4 * i);
 				others[i].getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(0.0);
+				others[i].addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 400));
 			}
 		}).thenIdle(LANDED).thenExecute(() -> {
 			speeds[0] = others[0].getDeltaMovement().horizontalDistance();

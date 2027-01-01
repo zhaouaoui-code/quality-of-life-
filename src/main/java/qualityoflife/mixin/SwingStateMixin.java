@@ -34,7 +34,7 @@ abstract class SwingStateMixin {
 	/** The game shows every swing a tick later than it is. The cuts of somebody else would come after everything that they do. */
 	@ModifyReturnValue(method = "getAnimation", at = @At("RETURN"))
 	private float qualityOfLife$cutInTime(float progress, float partialTick) {
-		return this.currentSwing == null || Step.of(this.currentSwing.animation()) == null ? progress : Mth.clamp((this.ticks + partialTick) / this.currentSwing.durationTicks(), 0.0F, 1.0F);
+		return this.currentSwing == null || !isSwinging() || Step.of(this.currentSwing.animation()) == null ? progress : Mth.clamp((this.ticks + partialTick) / this.currentSwing.durationTicks(), 0.0F, 1.0F);
 	}
 
 	/** Two katanas may still have to cut once more. Another swing, as the game starts one at every click, would stop them in the middle. */

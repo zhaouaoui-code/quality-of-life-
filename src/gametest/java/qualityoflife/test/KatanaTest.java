@@ -149,8 +149,13 @@ public class KatanaTest {
 	}
 
 	static Fighter fighter(GameTestHelper helper, double x, double z, ItemStack main, ItemStack off) {
+		return fighter(helper, "samurai", x, z, main, off);
+	}
+
+	/** With a name of their own, if they join a team. Otherwise all fighters of all tests would be in it. */
+	static Fighter fighter(GameTestHelper helper, String name, double x, double z, ItemStack main, ItemStack off) {
 		ServerLevel level = helper.getLevel();
-		CommonListenerCookie cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), "samurai"), false);
+		CommonListenerCookie cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), name), false);
 		Connection connection = new Connection(PacketFlow.SERVERBOUND);
 		Fighter player = new Fighter(level, cookie.gameProfile(), cookie.clientInformation(), new EmbeddedChannel(connection));
 		level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
@@ -1141,11 +1146,11 @@ public class KatanaTest {
 			player.fights = false;
 			victim.fights = false;
 			heal(victim);
-		}).thenIdle(PAUSE).thenExecute(() -> click(player, victim)).thenIdle(LANDED).thenExecute(() -> {
+		}).thenIdle(PAUSE).thenExecute(() -> click(player, victim)).thenIdle(ALL_LANDED).thenExecute(() -> {
 			assertLost(helper, victim, 0.0, "Without PvP");
 			player.fights = true;
 			victim.fights = true;
-		}).thenIdle(PAUSE).thenExecute(() -> {
+		}).thenIdle(PAUSE - ALL_LANDED).thenExecute(() -> {
 			victim.snapTo(helper.absoluteVec(new Vec3(3.5, 1.0, 1.5)));
 			click(player, victim);
 			assertLost(helper, victim, DAMAGE, "With PvP again");
@@ -1161,14 +1166,13 @@ public class KatanaTest {
 		}).thenSucceed();
 	}
 
-	/** Others would be in the same team, as all fighters have the same name. */
-	@GameTest(environment = QualityOfLifeTests.ALONE, maxTicks = 120)
+	@GameTest(maxTicks = 120)
 	public void friendsAndCreativePlayers(GameTestHelper helper) {
 		ground(helper);
-		Fighter player = twoKatanas(helper);
-		Fighter victim = victim(helper);
+		Fighter player = fighter(helper, "ronin", 1.5, 1.5, katana(), katana());
+		Fighter victim = fighter(helper, "ronin", 3.5, 1.5, ItemStack.EMPTY, ItemStack.EMPTY);
 		Scoreboard scoreboard = helper.getLevel().getScoreboard();
-		PlayerTeam team = scoreboard.addPlayerTeam("samurai");
+		PlayerTeam team = scoreboard.addPlayerTeam("ronin");
 		team.setAllowFriendlyFire(false);
 		helper.startSequence().thenIdle(READY).thenExecute(() -> strike(helper, player, victim)).thenIdle(PAUSE).thenExecute(() -> {
 			scoreboard.addPlayerToTeam(player.getScoreboardName(), team);
