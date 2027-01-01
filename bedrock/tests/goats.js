@@ -3,8 +3,8 @@ import { test } from "./harness.js";
 
 const GOAT = "minecraft:goat", BERRIES = "quality_of_life:coffee_berries";
 
-/** Some are young when they appear. */
-const growUp = (one) => one.hasComponent("minecraft:is_baby") && one.triggerEvent("minecraft:ageable_grow_up");
+/** Some animals are young when they appear. */
+const growUp = (one) => one.hasComponent("minecraft:is_baby") && !one.typeId.includes("zombie") && one.triggerEvent("minecraft:ageable_grow_up");
 /** A grown goat that doesn't scream, or what the events say. */
 async function goat(t, x, z, ...events) {
     const one = t.spawn(GOAT, x, 0, z);
@@ -368,7 +368,7 @@ test("staying goats don't fight", async (t) => {
     await t.until(() => rams(list).length, 200, "it rams at first");
     await t.until(() => state(one) === "runs", 200, "it lowers its head");
     let up = false;
-    const listener = world.afterEvents.dataDrivenEntityTrigger.subscribe(({ entity }) => { up ||= entity.id === one.id; }, { eventTypes: ["quality_of_life:goat_raises_head"] });
+    const listener = world.afterEvents.dataDrivenEntityTrigger.subscribe(({ entity }) => { up ||= entity.id === one.id; }, { eventTypes: ["quality_of_life:goat_stops_running"] });
     t.cleanup.push(() => world.afterEvents.dataDrivenEntityTrigger.unsubscribe(listener));
     one.triggerEvent("quality_of_life:goat_told_to_stay");
     await t.wait(20);

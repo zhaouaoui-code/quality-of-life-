@@ -175,13 +175,14 @@ def add_events(events):
         {"trigger": full("goat_follows")},
     ]}
     events[full("goat_follows")] = {"sequence": change(["goat_follows", "goat_rams"], all_states, "follows")}
-    events[full("goat_stays")] = {"sequence": [{"filters": does("runs"), "trigger": full("goat_raises_head")}, *change(["goat_stays"], all_states, "stays")]}
+    events[full("goat_stays")] = {"sequence": [{"filters": does("runs"), "trigger": full("goat_stops_running")}, *change(["goat_stays"], all_states, "stays")]}
     # Only after these there is something to read
     events[full("goat_told_to_follow")] = {"trigger": full("goat_follows")}
     events[full("goat_told_to_stay")] = {"trigger": full("goat_stays")}
     events[full("goat_lowers_head")] = {"set_property": {STATE: "runs"}}
-    # Events that others trigger come last, so it may have been told to stay by then
-    events[full("goat_raises_head")] = {"sequence": [{"filters": does("runs"), "set_property": {STATE: "follows"}}]}
+    events[full("goat_raises_head")] = {"set_property": {STATE: "follows"}}
+    # Only the script listens to this one. The one above would let it follow again
+    events[full("goat_stops_running")] = {}
     events[full("goat_rammed")] = {"sequence": [{**step, "filters": does("follows", "runs")} for step in change(["goat_rests"], ["goat_rams"], "rests")]}
     events[full("goat_rested")] = {"sequence": [{**step, "filters": does("rests")} for step in change(["goat_rams"], ["goat_rests"], "follows")]}
 

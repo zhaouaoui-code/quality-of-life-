@@ -24,7 +24,7 @@ world.afterEvents.dataDrivenEntityTrigger.subscribe(({ entity: goat, eventId }) 
     const lowers = eventId === "quality_of_life:goat_lowers_head";
     move(goat, lowers ? "lower_head" : "raise_head");
     if (lowers) cry(goat, "prepare_ram");
-}, { ...GOATS, eventTypes: ["quality_of_life:goat_lowers_head", "quality_of_life:goat_raises_head"] });
+}, { ...GOATS, eventTypes: ["quality_of_life:goat_lowers_head", "quality_of_life:goat_raises_head", "quality_of_life:goat_stops_running"] });
 
 /** Where somebody flies who is hit: away from the goat, but past its owner. @param {Entity} goat @param {Entity} enemy */
 function away(goat, enemy) {
