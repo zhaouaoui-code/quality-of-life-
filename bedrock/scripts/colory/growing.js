@@ -59,17 +59,14 @@ export async function visited(place) {
     if (before !== undefined) return before;
     for (const cave of await slowly(ferriteAround(place, FERRITE))) {
         const known = recallFerrite(cave);
-        if (known !== null && !isCave(known) && await visitedFerrite(cave) === undefined) { console.info(`[PROBE] ${place.x} ${place.z} ferrite ${JSON.stringify(cave)}`); return undefined; }
+        if (known !== null && !isCave(known) && await visitedFerrite(cave) === undefined) return undefined;
     }
     /** @type {Dome | null | undefined} */
     let result;
-    let isLoaded = false;
     await stayAt({ ...place, y: 0 }, async () => {
-        isLoaded = true;
         result = recall(place);
         if (result === undefined) result = await build(place);
     }, WIDE / 2);
-    if (!isLoaded) console.info(`[PROBE] ${place.x} ${place.z} not loaded, areas ${world.tickingAreaManager.chunkCount} of ${world.tickingAreaManager.maxChunkCount}`);
     return result;
 }
 
@@ -138,13 +135,8 @@ async function build(place) {
             const [x, y, z] = toWorld(block);
             return { x, y, z };
         };
-        if (isWatched(at, spot.seen.map(placeOf))) {
-            for (const player of dimension.getPlayers()) console.info(`[PROBE] ${place.x} ${place.z} watched: ${player.name} ${JSON.stringify(player.location)} away ${distance(player.location, at)} sees ${JSON.stringify(spot.seen.map(placeOf).filter((block) => sees(dimension, player.getHeadLocation(), middle(block))).slice(0, 3))}`);
-            return undefined;
-        }
+        if (isWatched(at, spot.seen.map(placeOf))) return undefined;
         const blocks = plan(spot, number, shape, placeOf), strangers = thoseAt(at);
-        for (const one of strangers) console.info(`[PROBE] ${place.x} ${place.z} stranger ${one.typeId} name ${one.nameTag} mob ${one.matches({ families: ["mob"] })}`);
-        console.info(`[PROBE] ${place.x} ${place.z} other blocks ${JSON.stringify([...dimension.getBlocks(new ListBlockVolume([...blocks.values()].flat()), { excludeTypes: replaceable() }, true).getBlockLocationIterator()].map((one) => dimension.getBlock(one)?.typeId).slice(0, 5))}`);
         // Somebody was faster
         if (dimension.containsBlock(new ListBlockVolume([...blocks.values()].flat()), { excludeTypes: replaceable() }) || strangers.some((one) => one.nameTag || !one.matches({ families: ["mob"] }) && one.typeId !== "minecraft:item")) return undefined;
         for (const one of strangers) one.remove();
@@ -156,7 +148,6 @@ async function build(place) {
         dome = { at, turn: spot.turn, number, feet: placeOf(spot.feet), state: "closed" };
         settle(dimension, dome, shape);
     }
-    if (!dome) console.info(`[PROBE] ${place.x} ${place.z} none, seeds ${seeds.length}`);
     if (seeds.length) dimension.fillBlocks(new ListBlockVolume(seeds), "minecraft:bedrock");
     remember(place, dome);
     return dome;
