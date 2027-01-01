@@ -20,51 +20,40 @@ test("look: kinds of pouches", async (t) => {
     const p = t.player(0, 0, 0);
     await t.wait(5);
     const slots = p.getComponent("minecraft:inventory").container;
-    const contents = (stack) => count(stack.getComponent("minecraft:inventory").container);
-    for (const letter of ["a", "b", "c", "d", "e", "f"]) {
-        const kind = `${Q}try_pouch_${letter}`;
-        attempt(t, letter, () => {
-            const stack = new ItemStack(kind);
-            const inside = stack.getComponent("minecraft:inventory").container;
+    // the item itself has to stay while its container is used
+    const contents = (stack) => { const n = count(stack.getComponent("minecraft:inventory").container); return stack.typeId ? n : -1; };
+    for (const kind of ["minecraft:bundle", "minecraft:red_bundle", ...["g", "h", "d", "a", "b", "c", "f"].map((letter) => `${Q}try_pouch_${letter}`)]) {
+        const first = new ItemStack(kind);
+        attempt(t, kind, () => {
+            const inside = first.getComponent("minecraft:inventory").container;
             inside.addItem(new ItemStack(S, 3));
-            slots.setItem(5, stack);
-            return [count(inside), "clone", contents(stack.clone()), "in a slot", contents(slots.getItem(5))];
+            slots.setItem(5, first);
+            const clone = first.clone();
+            const back = slots.getItem(5);
+            return [count(inside), "clone", contents(clone), "in a slot", contents(back)];
         });
         await t.wait(2);
-        attempt(t, `${letter} later`, () => contents(slots.getItem(5)));
-        attempt(t, `${letter} one taken out`, () => {
-            const stack = slots.getItem(5);
-            const inside = stack.getComponent("minecraft:inventory").container;
-            const three = inside.getItem(0);
-            three.amount--;
-            inside.setItem(0, three);
-            slots.setItem(5, stack);
-            return contents(slots.getItem(5));
-        });
-        attempt(t, `${letter} the last taken out`, () => {
-            const stack = slots.getItem(5);
-            stack.getComponent("minecraft:inventory").container.clearAll();
-            slots.setItem(5, stack);
-            const empty = contents(slots.getItem(5));
-            stack.getComponent("minecraft:inventory").container.addItem(new ItemStack(S, 5));
-            slots.setItem(5, stack);
-            return [empty, "and five again", contents(slots.getItem(5))];
-        });
-        attempt(t, `${letter} something else`, () => {
-            const stack = slots.getItem(5);
-            return stack.getComponent("minecraft:inventory").container.addItem(new ItemStack("minecraft:cobblestone", 3))?.amount ?? "all in";
-        });
-        attempt(t, `${letter} weight`, () => { const inside = slots.getItem(5).getComponent("minecraft:inventory").container; return [inside.weight, inside.size]; });
+        const later = slots.getItem(5);
+        attempt(t, `${kind} later`, () => [contents(later), later.getDynamicPropertyIds(), later.weight]);
+        const lying = t.dimension.spawnItem(first, t.at(0, 0, 8));
+        await t.wait(2);
+        const onGround = lying.getComponent("minecraft:item").itemStack;
+        attempt(t, `${kind} lying on the ground`, () => contents(onGround));
+        lying.remove();
+        const box = first.getComponent("minecraft:inventory").container;
+        attempt(t, `${kind} something else`, () => { const left = box.addItem(new ItemStack("minecraft:cobblestone", 3)); return left?.amount ?? "all in"; });
+        slots.setItem(5, first);
         p.selectedSlotIndex = 5;
         await t.wait(2);
-        attempt(t, `${letter} use`, () => p.useItemInSlot(5));
+        attempt(t, `${kind} use`, () => p.useItemInSlot(5));
         await t.wait(4);
-        attempt(t, `${letter} after use`, () => [contents(slots.getItem(5)), "lying around", t.dropped(S), "flying", t.entities(S).length]);
+        const after = slots.getItem(5);
+        attempt(t, `${kind} after use`, () => [contents(after), "lying around", t.dropped(S), t.dropped("minecraft:cobblestone"), "flying", t.entities(S).length]);
         for (const one of [...t.entities(S), ...t.entities("minecraft:item")]) one.remove();
         p.selectedSlotIndex = 0;
         await t.wait(32);
     }
-}, { ticks: 500 });
+}, { ticks: 600, alone: true });
 
 test("an obsidian chipper takes nine to twelve chips off a block", async (t) => {
     const p = t.player(0, 0, 0);

@@ -109,7 +109,8 @@ test("look: trims", async (t) => {
     for (const name of ["try_trims", "mystructure:try_trims"]) try { world.structureManager.place(name, t.dimension, t.at(0, 0, 3)); } catch (error) { t.log(name, String(error)); }
     await t.wait(3);
     const chest = t.block(0, 0, 3).getComponent("minecraft:inventory")?.container;
-    const box = new ItemStack("minecraft:bundle").getComponent("minecraft:inventory").container;
+    const bundle = new ItemStack("minecraft:bundle");
+    const box = bundle.getComponent("minecraft:inventory").container;
     const found = (bare, list) => { box.setItem(0, bare); return list.map((one, i) => (box.contains(one) ? i : -1)).filter((i) => i >= 0); };
     for (let i = 0; i < 7; i++) {
         const stack = chest?.getItem(i);
@@ -137,8 +138,8 @@ test("look: trims", async (t) => {
     now.getComponent("minecraft:enchantable").removeAllEnchantments();
     now.nameTag = undefined;
     now.getComponent("minecraft:durability").damage = 0;
-    t.log("its trim", found(now, ours));
-}, { ticks: 300 });
+    t.log("its trim", found(now, ours), bundle.typeId);
+}, { ticks: 300, alone: true });
 
 test("the sea", async (t) => {
     t.fill(-7, 0, -15, 7, 12, 15, "minecraft:stone");

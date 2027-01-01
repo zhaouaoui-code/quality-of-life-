@@ -10,13 +10,6 @@ function everyTrimOf(type) {
     return (table && loot.generateLootFromTable(table)) ?? [];
 }
 
-/** @param {ItemStack} stack */
-function inside(stack) {
-    const box = new ItemStack("minecraft:bundle").getComponent("minecraft:inventory")?.container;
-    box?.setItem(0, stack);
-    return box;
-}
-
 /**
  * Which trim a piece of armor has: a number for other(), "none", or "unknown" if something else about the item can't be read either.
  * @param {ItemStack} armor @returns {number | "none" | "unknown"}
@@ -29,8 +22,12 @@ export function trimOf(armor) {
     bare.clearDynamicProperties();
     const durability = bare.getComponent("minecraft:durability");
     if (durability) durability.damage = 0;
-    const box = inside(bare);
-    if (!box || box.contains(new ItemStack(armor.typeId))) return "none";
+    // Only containers can compare items. The bundle has to stay until the end: the game breaks down if somebody uses the container of an item that is gone.
+    const bundle = new ItemStack("minecraft:bundle");
+    const box = bundle.getComponent("minecraft:inventory")?.container;
+    if (!box) return "unknown";
+    box.setItem(0, bare);
+    if (box.contains(new ItemStack(armor.typeId))) return "none";
     const found = everyTrimOf(armor.typeId).findIndex((one) => box.contains(one));
     return found === -1 ? "unknown" : found;
 }
