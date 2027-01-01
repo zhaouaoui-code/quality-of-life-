@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import com.mojang.brigadier.CommandDispatcher;
@@ -27,6 +28,8 @@ import net.minecraft.tags.StructureTags;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.schedule.Activity;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.item.Item;
@@ -46,6 +49,7 @@ import net.minecraft.world.level.chunk.UpgradeData;
 import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.BuiltinStructureSets;
+import net.minecraft.world.level.levelgen.structure.BuiltinStructures;
 import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
@@ -55,6 +59,7 @@ import net.minecraft.world.level.levelgen.structure.pieces.PiecesContainer;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
 import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
 import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import qualityoflife.building.BuildingSearch;
@@ -325,6 +330,58 @@ public class CornMazeTest {
 		}).thenSucceed();
 	}
 
+	/** A whole village on flat land with the maze that belongs to it: half a day outside, and then all go to bed. */
+	@GameTest(maxTicks = 6500)
+	public void theVillageLivesBesideIt(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		Structures.World world = new Structures.World(level, level.getChunkSource().getGenerator(), level.getChunkSource().randomState(), 7L, level);
+		RandomSpreadStructurePlacement placement = Structures.placement(level, "corn_mazes");
+		Holder<Structure> kind = level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getOrThrow(BuiltinStructures.VILLAGE_PLAINS);
+		StructureStart start = null;
+		StructureStart village = null;
+
+		for (int cell = 120; start == null || !start.isValid() || !village.isValid(); cell++) {
+			helper.assertTrue(cell < 160, "There is no village with a maze");
+			ChunkPos chunk = placement.getPotentialStructureChunk(world.seed(), cell * placement.spacing(), 120 * placement.spacing());
+			start = world.ask(Mazes.structure(level), chunk, Mazes.structure(level).value().biomes()::contains);
+			village = world.ask(kind, chunk, kind.value().biomes()::contains);
+		}
+
+		Structures.place(level, village, 1);
+		Structures.place(level, start, 2);
+		CornMazePiece maze = CornMazePiece.of(start);
+		BoundingBox corn = Mazes.corn(maze);
+		AABB area = AABB.of(village.getBoundingBox()).minmax(AABB.of(maze.getBoundingBox())).inflate(8.0);
+		List<ChunkPos> chunks = ChunkPos.rangeClosed(ChunkPos.containing(BlockPos.containing(area.getMinPosition())), ChunkPos.containing(BlockPos.containing(area.getMaxPosition()))).toList();
+		chunks.forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), true));
+		Map<Mob, Integer> inside = new HashMap<>();
+		Map<Mob, Integer> longest = new HashMap<>();
+		helper.onEachTick(() -> {
+			for (Mob mob : level.getEntitiesOfClass(Mob.class, area)) {
+				if (mob instanceof Villager villager) {
+					villager.getBrain().setActiveActivityIfPossible(helper.getTick() < 3500 ? Activity.IDLE : Activity.REST);
+				}
+
+				if (corn.isInside(mob.blockPosition())) {
+					longest.merge(mob, inside.merge(mob, 1, Integer::sum), Math::max);
+				} else {
+					inside.remove(mob);
+				}
+			}
+		});
+		helper.startSequence().thenExecuteAfter(6000, () -> {
+			List<Mob> all = level.getEntitiesOfClass(Mob.class, area);
+			List<String> stays = longest.entrySet().stream().map(entry -> entry.getKey().getType().toShortString() + " " + entry.getValue()).sorted().toList();
+			List<String> lost = all.stream().filter(mob -> corn.isInside(mob.blockPosition())).map(mob -> mob.getType().toShortString() + " at " + mob.blockPosition().subtract(maze.middle()).toShortString()).toList();
+			long asleep = all.stream().filter(mob -> mob instanceof Villager && mob.isSleeping()).count();
+			System.out.println("CORN a village of " + all.stream().collect(Collectors.groupingBy(mob -> mob.getType().toShortString(), TreeMap::new, Collectors.counting())) + " beside a maze: so many ticks they were in it at most " + stays + ", at night " + lost
+					+ " are in it and " + asleep + " villagers sleep");
+			all.forEach(Mob::discard);
+			chunks.forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), false));
+			helper.assertTrue(lost.isEmpty(), "At night there are " + lost + " in the maze");
+		}).thenSucceed();
+	}
+
 	// Where it is
 
 	/** What the game itself lets start in a chunk. */
@@ -368,6 +425,8 @@ public class CornMazeTest {
 		int neighbors = 0;
 		int looked = 0;
 		helper.assertTrue(mazes.spacing() == villages.spacing() && mazes.separation() == villages.separation(), "It asks every " + mazes.spacing() + " chunks");
+
+		System.setProperty("corn.diagnose", "true");
 
 		for (long seed : new long[] {1L, 42L, 20261231L, -5L, 777L, 123456789L}) {
 			Structures.World world = Structures.World.overworld(level, seed);
@@ -433,6 +492,7 @@ public class CornMazeTest {
 			}
 		}
 
+		System.clearProperty("corn.diagnose");
 		System.out.println("CORN villages " + counts + ", with a maze " + withMaze + ". To the next house " + spread(toHouse) + " blocks, to anything of the village " + spread(toVillage) + ", to where it starts " + spread(fromStart)
 				+ ". It goes up and down by " + spread(slopes) + ". To ask for one takes " + spread(times) + " ms. Other buildings near " + looked + " of them: " + neighbors);
 		int plains = counts.get("village_plains");

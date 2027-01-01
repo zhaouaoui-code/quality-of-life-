@@ -115,7 +115,7 @@ public class CornMazeStructure extends Structure implements Findable {
 	/** Throws the dice first, because that takes the least time. */
 	private Optional<CornMazePiece> findMaze(GenerationContext context) {
 		RandomSource random = random(context);
-		return random.nextFloat() < CHANCE ? findVillage(context).flatMap(village -> new Search(context, village, random).find()) : Optional.empty();
+		return random.nextFloat() < CHANCE || Boolean.getBoolean("corn.diagnose") ? findVillage(context).flatMap(village -> new Search(context, village, random).find()) : Optional.empty();
 	}
 
 	private static RandomSource random(GenerationContext context) {
@@ -195,6 +195,10 @@ public class CornMazeStructure extends Structure implements Findable {
 
 		/** The one that is closest to a house, if the land there is not much steeper than elsewhere. */
 		private Optional<CornMazePiece> find() {
+			if (Boolean.getBoolean("corn.diagnose")) {
+				diagnose();
+			}
+
 			Land best = null;
 
 			for (Place place : findPlaces()) {
@@ -207,6 +211,86 @@ public class CornMazeStructure extends Structure implements Findable {
 			}
 
 			return Optional.ofNullable(best).map(this::build);
+		}
+
+		// TEMPORARY
+		private void diagnose() {
+			int middleX = context.chunkPos().getMiddleBlockX();
+			int middleZ = context.chunkPos().getMiddleBlockZ();
+			int reach = START_REACH * 16 - CornMazePiece.HALF - CornMazePiece.PLANTS;
+			String[] names = {"now", "slope6", "slope7", "bump2", "bump2.5", "slope6 bump2", "slope7 bump2.5", "far40", "far40 slope6 bump2", "middle biome", "no neighbors", "gap5", "grid8", "grid8 far40", "grid8 far40 slope6 bump2", "anything dry", "anything"};
+			int[] best = new int[names.length];
+			java.util.Arrays.fill(best, 999);
+			long start = System.nanoTime();
+
+			for (int x = middleX - reach; x <= middleX + reach; x += GRID) {
+				for (int z = middleZ - reach; z <= middleZ + reach; z += GRID) {
+					Place place = new Place(x, z, 0);
+					BoundingBox box = place.box();
+					int house = houses.stream().mapToInt(one -> distance(box, one)).min().orElse(999);
+					int any = village.stream().mapToInt(one -> distance(box, one)).min().orElse(999);
+
+					if (house > 40 || any <= GAP - 1) {
+						continue;
+					}
+
+					int lowest = 999;
+					int highest = -999;
+					double bump = 0.0;
+					double low = 999;
+					double high = -999;
+					double[][] smooth = smooth(place);
+
+					for (int i = -REACH; i <= REACH; i++) {
+						for (int j = -REACH; j <= REACH; j++) {
+							int height = height(x + i * GRID, z + j * GRID);
+							lowest = Math.min(lowest, height);
+							highest = Math.max(highest, height);
+							double edge = smooth[Math.clamp(i, -BELOW, BELOW) + REACH][Math.clamp(j, -BELOW, BELOW) + REACH];
+							low = Math.min(low, edge);
+							high = Math.max(high, edge);
+							bump = Math.max(bump, Math.abs(height - edge) - (Math.max(Math.abs(i), Math.abs(j)) > BELOW ? 1 : 0));
+						}
+					}
+
+					boolean isDry = lowest >= context.chunkGenerator().getSeaLevel();
+					boolean isBiome = isRightBiome(place);
+					boolean isMiddle = biomes().contains(biomes.getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(300), QuartPos.fromBlock(z)));
+					boolean isAlone = !hasNeighbor(new ChunkPos(x >> 4, z >> 4));
+					double slope = high - low;
+					boolean isGrid = (x - middleX + reach) % 8 == 0 && (z - middleZ + reach) % 8 == 0;
+					boolean[] fits = {
+							house <= 32 && any > GAP && slope <= 5 && bump <= 1.5 && isDry && isBiome && isAlone,
+							house <= 32 && any > GAP && slope <= 6 && bump <= 1.5 && isDry && isBiome && isAlone,
+							house <= 32 && any > GAP && slope <= 7 && bump <= 1.5 && isDry && isBiome && isAlone,
+							house <= 32 && any > GAP && slope <= 5 && bump <= 2.0 && isDry && isBiome && isAlone,
+							house <= 32 && any > GAP && slope <= 5 && bump <= 2.5 && isDry && isBiome && isAlone,
+							house <= 32 && any > GAP && slope <= 6 && bump <= 2.0 && isDry && isBiome && isAlone,
+							house <= 32 && any > GAP && slope <= 7 && bump <= 2.5 && isDry && isBiome && isAlone,
+							any > GAP && slope <= 5 && bump <= 1.5 && isDry && isBiome && isAlone,
+							any > GAP && slope <= 6 && bump <= 2.0 && isDry && isBiome && isAlone,
+							house <= 32 && any > GAP && slope <= 5 && bump <= 1.5 && isDry && isMiddle && isAlone,
+							house <= 32 && any > GAP && slope <= 5 && bump <= 1.5 && isDry && isBiome,
+							house <= 32 && slope <= 5 && bump <= 1.5 && isDry && isBiome && isAlone,
+							isGrid && house <= 32 && any > GAP && slope <= 5 && bump <= 1.5 && isDry && isBiome && isAlone,
+							isGrid && any > GAP && slope <= 5 && bump <= 1.5 && isDry && isBiome && isAlone,
+							isGrid && any > GAP && slope <= 6 && bump <= 2.0 && isDry && isBiome && isAlone,
+							any > GAP && isDry && isBiome && isAlone,
+							any > GAP && isAlone};
+
+					for (int i = 0; i < fits.length; i++) {
+						best[i] = fits[i] ? Math.min(best[i], house) : best[i];
+					}
+				}
+			}
+
+			StringBuilder line = new StringBuilder("CORN diagnosis " + context.seed() + " " + village.size() + " " + houses.size() + " " + heights.size() + " heights " + (System.nanoTime() - start) / 1000000 + " ms");
+
+			for (int i = 0; i < names.length; i++) {
+				line.append(";").append(names[i]).append("=").append(best[i]);
+			}
+
+			System.out.println(line);
 		}
 
 		private CornMazePiece buildHere() {

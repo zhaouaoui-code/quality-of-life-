@@ -1,7 +1,6 @@
 package qualityoflife.test;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.stream.IntStream;
 
 import com.mojang.blaze3d.platform.InputConstants;
@@ -67,8 +66,7 @@ public class CornPlaythroughTest extends Playthrough {
 			step("a growing field", this::growField);
 			step("harvesting", this::harvest);
 			step("stalks", this::photographStalks);
-			step("crafting", this::craft);
-			step("popping", this::pop);
+			step("from corn to popcorn", this::makePopcorn);
 			step("eating", this::eat);
 		}
 
@@ -119,7 +117,7 @@ public class CornPlaythroughTest extends Playthrough {
 	/** The next pictures of a clip that began with a 0. */
 	private void roll(String name, int ticks) {
 		for (int i = 0; i < ticks; i++) {
-			filmOne(name, this.frames++);
+			filmLong(name, this.frames++);
 			context.waitTick();
 		}
 	}
@@ -331,8 +329,12 @@ public class CornPlaythroughTest extends Playthrough {
 		context.waitTicks(3);
 	}
 
-	private void slot(int slot, ItemStack stack) {
-		server(level -> player().containerMenu.getSlot(slot).set(stack));
+	/** From the inventory to a place of the window. */
+	private void move(Item item, int slot) {
+		server(level -> {
+			check(player().getInventory().clearOrCountMatchingItems(stack -> stack.is(item), false, 1, player().inventoryMenu.getCraftSlots()) == 1, "They have no " + item);
+			player().containerMenu.getSlot(slot).set(new ItemStack(item));
+		});
 	}
 
 	/** Takes what the table offers, which has to be this. */
@@ -349,63 +351,74 @@ public class CornPlaythroughTest extends Playthrough {
 		command("setblock -1 " + FLOOR + " 2 chest[facing=north]");
 	}
 
-	private void craft() {
+	/** All of it in one film: corn, kernels, a bag, butter, the furnace with coal, and the meal. */
+	private void makePopcorn() {
 		kitchen();
-		stand(0.5, 0.3, new Vec3(0.5, FLOOR + 0.5, 2.5));
-		open(new BlockPos(0, FLOOR, 2), CraftingMenu.class);
+		stand(0.9, 0.0, new Vec3(0.5, FLOOR + 0.6, 2.5), new ItemStack(Corn.CORN), new ItemStack(Items.BUNDLE), new ItemStack(Items.MILK_BUCKET), new ItemStack(Items.COAL));
+		server(level -> player().getFoodData().setFoodLevel(8));
 		this.frames = 0;
-		String clip = "popcorn-1-crafting";
+		String clip = "popcorn-1-the-whole-way";
+		roll(clip, 16);
+		open(new BlockPos(0, FLOOR, 2), CraftingMenu.class);
+		craft(clip);
+		server(level -> player().closeContainer());
+		roll(clip, 8);
+		open(new BlockPos(1, FLOOR, 2), AbstractFurnaceMenu.class);
+		pop(clip);
+		server(level -> player().closeContainer());
 		roll(clip, 6);
-		slot(5, new ItemStack(Corn.CORN));
+		int place = onServer(level -> IntStream.range(0, 9).filter(i -> player().getInventory().getItem(i).is(Corn.BUTTERED_BAG)).findFirst().orElseThrow());
+		context.getInput().pressKey(options -> options.keyHotbarSlots[place]);
+		lookAt(new Vec3(0.9, FLOOR + 1.4, 8.0));
+		roll(clip, 14);
+		eat(clip);
+	}
+
+	private void craft(String clip) {
+		roll(clip, 6);
+		move(Corn.CORN, 5);
 		roll(clip, 12);
 		photographWithHud("corn-kernels-in-the-crafting-table");
 		take(Corn.KERNELS, 12);
-		roll(clip, 12);
-		slot(5, new ItemStack(Items.BUNDLE));
+		roll(clip, 10);
+		move(Items.BUNDLE, 5);
 		roll(clip, 6);
 
 		for (int slot : new int[] {1, 2, 3, 6, 9, 8, 7, 4}) {
-			slot(slot, new ItemStack(Corn.KERNELS));
-			server(level -> player().getInventory().clearOrCountMatchingItems(stack -> stack.is(Corn.KERNELS), false, 1, player().inventoryMenu.getCraftSlots()));
+			move(Corn.KERNELS, slot);
 			roll(clip, 3);
 		}
 
-		roll(clip, 6);
+		roll(clip, 8);
 		photographWithHud("popcorn-bag-in-the-crafting-table");
 		take(Corn.UNPOPPED_BAG, 1);
-		roll(clip, 12);
-		slot(5, new ItemStack(Items.MILK_BUCKET));
+		roll(clip, 10);
+		move(Items.MILK_BUCKET, 5);
 		roll(clip, 12);
 		photographWithHud("butter-in-the-crafting-table");
 		take(Corn.BUTTER, 4);
-		roll(clip, 12);
+		roll(clip, 10);
 		check(onServer(level -> player().containerMenu.getSlot(5).getItem().is(Items.BUCKET)), "The bucket is gone");
-		slot(5, ItemStack.EMPTY);
-		slot(4, new ItemStack(Corn.UNPOPPED_BAG));
-		slot(5, new ItemStack(Corn.BUTTER));
+		server(level -> player().containerMenu.clicked(5, 0, ContainerInput.QUICK_MOVE, player()));
+		move(Corn.UNPOPPED_BAG, 4);
+		roll(clip, 4);
+		move(Corn.BUTTER, 5);
 		roll(clip, 12);
 		photographWithHud("unpopped-buttered-popcorn-in-the-crafting-table");
 		take(Corn.UNPOPPED_BUTTERED_BAG, 1);
-		roll(clip, 14);
-		server(level -> player().closeContainer());
-		context.waitTicks(5);
+		roll(clip, 12);
 	}
 
-	/** In the furnace with coal. Every fourth picture is enough for so long a clip. */
-	private void pop() {
-		kitchen();
-		stand(1.5, 0.3, new Vec3(1.5, FLOOR + 0.5, 2.5));
-		open(new BlockPos(1, FLOOR, 2), AbstractFurnaceMenu.class);
-		this.frames = 0;
-		String clip = "popcorn-2-popping";
+	/** Every fourth picture is enough while it pops. */
+	private void pop(String clip) {
 		roll(clip, 4);
-		slot(0, new ItemStack(Corn.UNPOPPED_BUTTERED_BAG, 2));
+		move(Corn.UNPOPPED_BUTTERED_BAG, 0);
 		roll(clip, 6);
-		slot(1, new ItemStack(Items.COAL));
+		move(Items.COAL, 1);
 		roll(clip, 4);
 
 		for (int tick = 0; tick < 240 && onServer(level -> player().containerMenu.getSlot(2).getItem().isEmpty()); tick += 4) {
-			filmOne(clip, this.frames++);
+			filmLong(clip, this.frames++);
 			context.waitTicks(4);
 		}
 
@@ -415,32 +428,31 @@ public class CornPlaythroughTest extends Playthrough {
 		server(level -> player().containerMenu.clicked(2, 0, ContainerInput.QUICK_MOVE, player()));
 		roll(clip, 10);
 		check(onServer(level -> player().getInventory().countItem(Corn.BUTTERED_BAG)) == 1, "It did not arrive");
-		server(level -> player().closeContainer());
-		context.waitTicks(5);
 	}
 
 	/** Until the bundle is back. */
-	private void eat() {
-		for (CameraType camera : List.of(CameraType.FIRST_PERSON, CameraType.THIRD_PERSON_FRONT)) {
-			kitchen();
-			// The camera in front of them must not be in the crafting table.
-			stand(0.5, camera == CameraType.FIRST_PERSON ? -1.5 : -5.0, new Vec3(0.5, FLOOR + 1.0, 4.0), new ItemStack(Corn.BUTTERED_BAG));
-			server(level -> player().getFoodData().setFoodLevel(8));
-			context.runOnClient(client -> client.options.setCameraType(camera));
-			context.waitTicks(10);
-			this.frames = 0;
-			String clip = camera == CameraType.FIRST_PERSON ? "popcorn-3-eating" : "popcorn-4-eating-from-the-front";
-			roll(clip, 8);
-			context.getInput().holdKey(options -> options.keyUse);
+	private void eat(String clip) {
+		context.getInput().holdKey(options -> options.keyUse);
 
-			for (int tick = 0; tick < 50 && onServer(level -> player().getMainHandItem().is(Corn.BUTTERED_BAG)); tick++) {
-				roll(clip, 1);
-			}
-
-			context.getInput().releaseKey(options -> options.keyUse);
-			roll(clip, 15);
-			int food = onServer(level -> player().getFoodData().getFoodLevel());
-			check(food == 14 && onServer(level -> player().getMainHandItem().is(Items.BUNDLE)), "They are at " + food + " with " + onServer(level -> player().getMainHandItem().toString().toLowerCase(Locale.ROOT)));
+		for (int tick = 0; tick < 50 && onServer(level -> player().getMainHandItem().is(Corn.BUTTERED_BAG)); tick++) {
+			roll(clip, 1);
 		}
+
+		context.getInput().releaseKey(options -> options.keyUse);
+		roll(clip, 20);
+		int food = onServer(level -> player().getFoodData().getFoodLevel());
+		check(food == 14 && onServer(level -> player().getMainHandItem().is(Items.BUNDLE)), "They are at " + food + " with " + onServer(level -> player().getMainHandItem().toString()));
+	}
+
+	/** From the front, with nothing between them and the camera. */
+	private void eat() {
+		clear();
+		stand(0.5, -1.5, new Vec3(0.5, FLOOR + 1.3, 6.0), new ItemStack(Corn.BUTTERED_BAG));
+		server(level -> player().getFoodData().setFoodLevel(8));
+		context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+		context.waitTicks(10);
+		this.frames = 0;
+		roll("popcorn-2-eating-from-the-front", 8);
+		eat("popcorn-2-eating-from-the-front");
 	}
 }

@@ -309,7 +309,8 @@ public class CornTest {
 	@GameTest
 	public void cooksLikeABakedPotato(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
-		Map<String, Integer> times = Map.of("smelting", 200, "smoking", 100, "campfire_cooking", 600);
+		// A smoker halves them by itself.
+		Map<String, Integer> times = Map.of("smelting", 200, "smoking", 200, "campfire_cooking", 600);
 
 		for (String bag : List.of("popcorn_bag", "buttered_popcorn_bag")) {
 			times.forEach((way, ticks) -> {

@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.stream.IntStream;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -59,6 +60,8 @@ final class Mazes {
 		BlockPos start = maze.at(maze.plan().entrance(), SIZE - 1).above();
 		BlockPos goal = maze.at(HALF, HALF + 1).above();
 		BoundingBox corn = corn(maze);
+		Map<BlockPos, BlockPos> floor = new HashMap<>();
+		IntStream.range(0, SIZE * SIZE).mapToObj(i -> maze.at(i % SIZE, i / SIZE).above()).forEach(pos -> floor.put(pos.atY(0), pos));
 		Map<BlockPos, Integer> steps = new HashMap<>(Map.of(start, 0));
 		ArrayDeque<BlockPos> waiting = new ArrayDeque<>(List.of(start));
 
@@ -66,14 +69,18 @@ final class Mazes {
 			BlockPos pos = waiting.poll();
 
 			for (Direction side : Direction.Plane.HORIZONTAL) {
-				for (int up = -1; up <= 1; up++) {
-					BlockPos next = pos.relative(side).above(up);
-					boolean hasRoom = Structures.isFree(level, next) && Structures.isFree(level, next.above()) && Structures.isFree(level, (up > 0 ? pos : next).above(2));
+				if (!corn.isInside(pos.relative(side))) {
+					continue;
+				}
 
-					if (corn.isInside(next) && !steps.containsKey(next) && hasRoom && !Structures.isFree(level, next.below())) {
-						steps.put(next, steps.get(pos) + 1);
-						waiting.add(next);
-					}
+				// On the floor, and not over hay and lanterns.
+				BlockPos next = floor.get(pos.relative(side).atY(0));
+				BlockPos higher = next.getY() > pos.getY() ? next : pos;
+				boolean hasRoom = Structures.isFree(level, next) && Structures.isFree(level, next.above()) && Structures.isFree(level, pos.atY(higher.getY() + 1)) && Structures.isFree(level, next.atY(higher.getY() + 1));
+
+				if (!steps.containsKey(next) && hasRoom && Math.abs(next.getY() - pos.getY()) <= 1 && !Structures.isFree(level, next.below())) {
+					steps.put(next, steps.get(pos) + 1);
+					waiting.add(next);
 				}
 			}
 		}
@@ -82,7 +89,7 @@ final class Mazes {
 
 		for (int x = 0; x < SIZE; x++) {
 			for (int z = 0; z < SIZE; z++) {
-				open += !maze.plan().isWall(x, z) && Structures.isFree(level, maze.at(x, z).above()) ? 1 : 0;
+				open += !maze.plan().isWall(x, z) && Structures.isFree(level, maze.at(x, z).above()) && Structures.isFree(level, maze.at(x, z).above(2)) ? 1 : 0;
 			}
 		}
 

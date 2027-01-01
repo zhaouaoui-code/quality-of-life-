@@ -165,7 +165,7 @@ public class CornMazePlaythroughTest extends Playthrough {
 			photographFromBehind(name);
 		}
 
-		this.found = onServer(level -> all.stream().filter(each -> each.village.equals("village_plains")).min(Comparator.comparingInt(each -> bumps(level, each.maze))).orElse(all.getFirst()));
+		this.found = onServer(level -> all.stream().filter(each -> each.village.equals("village_plains")).min(Comparator.comparingInt(each -> bumps(level, each))).orElse(all.getFirst()));
 		server(level -> all.forEach(each -> chunks(each.maze.getBoundingBox()).forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), false))));
 		check(problems.isEmpty(), String.join("; ", problems));
 	}
@@ -175,8 +175,19 @@ public class CornMazePlaythroughTest extends Playthrough {
 		photograph(name + "-from-behind");
 	}
 
-	private static int bumps(ServerLevel level, CornMazePiece maze) {
-		return Mazes.steps(level, maze, 1, 8).entrySet().stream().mapToInt(entry -> entry.getKey() * entry.getValue()).sum();
+	/** How much the land goes up and down from the maze to the village and around both. */
+	private static int bumps(ServerLevel level, Found found) {
+		BoundingBox corn = Mazes.corn(found.maze);
+		int bumps = 0;
+
+		for (int x = Math.min(corn.minX(), found.houses.minX()); x <= Math.max(corn.maxX(), found.houses.maxX()); x += 4) {
+			for (int z = Math.min(corn.minZ(), found.houses.minZ()); z <= Math.max(corn.maxZ(), found.houses.maxZ()); z += 4) {
+				level.getChunk(x >> 4, z >> 4);
+				bumps += Math.abs(Structures.ground(level, new BlockPos(x, 0, z)) - found.maze.middle().getY());
+			}
+		}
+
+		return bumps;
 	}
 
 	private static List<String> inspect(ServerLevel level, Found found) {
@@ -247,7 +258,7 @@ public class CornMazePlaythroughTest extends Playthrough {
 	private void roll(String name, int ticks) {
 		for (int i = 0; i < ticks; i++) {
 			clearToasts();
-			filmOne(name, this.frames++);
+			filmLong(name, this.frames++);
 			context.waitTick();
 		}
 	}
@@ -334,21 +345,22 @@ public class CornMazePlaythroughTest extends Playthrough {
 
 	private void flyAround() {
 		goTo(Level.OVERWORLD, this.found.maze.middle().getX(), 150.0, this.found.maze.middle().getZ());
-		command("time set 3000");
+		command("time set noon");
+		context.runOnClient(client -> client.options.renderDistance().set(12));
 		watch(at(HALF, 24.0, SIZE + 26.0), at(HALF, 0.0, HALF));
-		context.waitTicks(200);
+		context.waitTicks(600);
 		world.getConnection().waitForChunksRender();
 		Vec3 village = Vec3.atBottomCenterOf(this.found.houses.getCenter());
 		Vec3 maze = at(HALF, 0.0, HALF);
 		// From the side, so that the village is next to the maze and not behind it.
 		double side = Math.atan2(village.z - maze.z, village.x - maze.x);
-		Vec3 target = maze.lerp(new Vec3(village.x, maze.y, village.z), 0.25);
+		Vec3 target = maze.lerp(new Vec3(village.x, maze.y, village.z), 0.3);
 		this.frames = 0;
 		hideHud();
 
 		for (int i = 0; i < 120; i++) {
-			double angle = side + Math.toRadians(150.0 - 110.0 * i / 119);
-			Vec3 eyes = target.add(Math.cos(angle) * 38.0, 25.0, Math.sin(angle) * 38.0);
+			double angle = side + Math.toRadians(215.0 - 100.0 * i / 119);
+			Vec3 eyes = target.add(Math.cos(angle) * 36.0, 23.0, Math.sin(angle) * 36.0);
 			server(level -> player().teleportTo(eyes.x, eyes.y - 1.62, eyes.z));
 			context.waitTicks(2);
 			lookAt(target);
@@ -440,7 +452,7 @@ public class CornMazePlaythroughTest extends Playthrough {
 					look(goal, 0.3F);
 
 					if (ticks % 2 == 0) {
-						filmOne(clip, this.frames++);
+						filmLong(clip, this.frames++);
 					}
 
 					context.waitTick();
@@ -454,7 +466,7 @@ public class CornMazePlaythroughTest extends Playthrough {
 
 		for (int i = 0; i < 24; i++) {
 			look(at(HALF, 1.0, HALF), 0.2F);
-			filmOne(clip, this.frames++);
+			filmLong(clip, this.frames++);
 			context.waitTick();
 		}
 

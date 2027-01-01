@@ -216,13 +216,14 @@ public class CornMazePiece extends StructurePiece {
 		set(level, ground, (isInner && random.nextFloat() < DIRT ? Blocks.DIRT : Blocks.COARSE_DIRT).defaultBlockState());
 		BuildingPiece.fillBelow(level, ground, Blocks.DIRT);
 		boolean hasEars = random.nextFloat() < EARS;
+		boolean wasThere = level.getBlockState(ground.above(2)).is(Blocks.BARREL);
 		int top = Math.max(level.getHeight(Heightmap.Types.WORLD_SURFACE, ground.getX(), ground.getZ()) - 1 - ground.getY(), CornStalksBlock.MAX_HEIGHT);
 
 		for (int above = 1; above <= top; above++) {
 			set(level, ground.above(above), plan.isWall(x, z) ? stalks(above, hasEars) : thing(x, above, z));
 		}
 
-		if (thing(x, 2, z).is(Blocks.BARREL) && level.getBlockEntity(ground.above(2)) instanceof RandomizableContainer barrel && barrel.getLootTable() == null) {
+		if (!wasThere && level.getBlockEntity(ground.above(2)) instanceof RandomizableContainer barrel) {
 			barrel.setLootTable(CornMaze.LOOT, seed);
 		}
 	}

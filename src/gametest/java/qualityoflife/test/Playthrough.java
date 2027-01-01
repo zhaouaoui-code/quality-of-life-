@@ -121,6 +121,11 @@ abstract class Playthrough implements FabricClientGameTest {
 		filmOne(name, number, 0.0F);
 	}
 
+	/** For long clips. The build cannot put more than about 230 pictures on one sheet. */
+	protected void filmLong(String name, int number) {
+		filmOne(number < 200 ? name : name + "-continued", number % 200);
+	}
+
 	/** Also one between two ticks. */
 	protected void filmOne(String name, int number, float partialTick) {
 		AtomicInteger unsaved = new AtomicInteger(1);

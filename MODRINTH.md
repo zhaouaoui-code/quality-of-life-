@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Name | Armors, Mushrooms, and Conveniences |
-| Summary | Mushroom huts with a boss, grazes and waves, homing shulker bullets, Thor's Hammer, lightning power, ore gremlins, mushroom creatures, walking saplings that turn into giant trees, shuriken, dynamite, smoke bombs, gunpowder fuses, coffee, and armor alloys. |
+| Summary | Mushroom huts with a boss, grazes and waves, shulker bullets, Thor's Hammer, lightning power, ore gremlins, mushroom creatures, walking saplings that turn into trees, shuriken, dynamite, smoke bombs, gunpowder fuses, coffee, corn mazes, and armor alloys. |
 | Project type | Mod |
 | Loader | Fabric |
 | Game version | 26.3 |
@@ -89,6 +89,13 @@ The trees are made of **coffee wood**, a new light red-brown wood with everythin
 Plant **coffee saplings** to grow your own. A tree gives back about two of them.
 
 Feed coffee berries to a **goat** to tame it. It follows you like a wolf and **rams your enemies** far away, creepers too. Right-click it with an empty hand to let it stay.
+
+### Corn and popcorn
+
+**Corn mazes** stand beside villages in plains and taigas that you newly explore, about one at two of three villages. Find the way to the scarecrow in the middle, where a barrel with corn, popcorn and butter waits for you. Every maze is a different one.
+With cheats on, `/teleport corn_maze` brings you to the nearest one.
+
+Corn gives you **kernels** that you can plant, and a milk bucket in the crafting grid gives you **butter**. Put 8 kernels around an empty **bundle** and the bag into a furnace, and you have **popcorn**. With butter it fills you up a little more than a baked potato. You get the bundle back when you have eaten it.
 
 ### Ore gremlins
 
@@ -302,6 +309,10 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 - New: thermite. Burning gunpowder beside it turns it into lava, and burning thermite and lava light all other thermite that they touch.
 - New: the purest iron gremlin. 1 of 10 gremlins in ferrite caves is one, and it drops 3 to 6 purest iron nuggets. All other ore gremlins live in these caves too.
 - New: 21 blocks for building out of ferrite: polished ferrite, bricks, cracked bricks, roof tiles, a pillar, chiseled ferrite with crossed katanas, ironbound ferrite, stairs, slabs and walls, a button and a pressure plate.
+- New: corn mazes beside villages in plains and taigas, in newly generated land, each with a scarecrow and a barrel in the middle. `/teleport corn_maze` and `/tp corn_maze` bring you to the nearest one. You need cheats for that.
+- New: corn. It makes 12 kernels, which you can plant. Corn stalks with shears or Silk Touch let you build a maze of your own.
+- New: butter, 4 out of a milk bucket in the crafting grid.
+- New: popcorn, made of 8 kernels around an empty bundle and then popped in a furnace, a smoker or on a campfire, plain or with butter. You get the bundle back when you eat it.
 
 ## Changelog for 1.11.1
 

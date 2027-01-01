@@ -472,6 +472,35 @@ have a full bucket from an older version, right-click the ground to put the vill
   - It doesn't ram zombie villagers that are weak or being cured. Before that they are enemies like all others, so tell your goat to stay when you want to cure one.
   - It has 30 health instead of 10, and each berry heals 4. Wheat, buckets, leads, name tags and boats work as before. It no longer leaps about or rams others at random. If it dies, you read about it in the chat. Wild goats are the same as always.
 
+### Corn and popcorn
+
+- **Corn mazes** stand beside villages in plains and taigas that you newly explore. About two of three of these villages have one, close to the houses and with its entrance towards them.
+  - Each maze is 25 by 25 blocks with walls 3 blocks high, and no two are the same. Hay bales with jack o'lanterns on them mark the entrance. In the middle a scarecrow stands beside a barrel with corn, popcorn, butter, seeds and now and then emeralds.
+  - Some corn stalks have ears, about 50 in a maze. Break them to get 1 corn each. The ears don't grow back, but you can plant kernels.
+  - With cheats on, `/teleport corn_maze` or `/tp corn_maze` brings you to the entrance of the nearest one. `/locate structure quality_of_life:corn_maze` works too.
+- **Corn:** food, or put it into the crafting grid to get 12 **Corn Kernels**. Plant those on farmland. They grow like wheat, in 6 steps, and need a free block above them, because corn gets two blocks high. A ripe plant gives 1 corn and now and then a second one,
+  or more with Fortune. If you break it too early, you only get the kernel back.
+- **Corn Stalks** are the hedges of the maze. Nobody can walk through them, and they break at once. With shears or Silk Touch you get them for your own maze. They stand on soil and on each other, up to 3 high, and burn as well as leaves.
+- **Butter:** put a milk bucket into the crafting grid. You get 4 butter and the empty bucket.
+- **Popcorn:** every bag is made in a bundle, and you get the bundle back when you have eaten it.
+
+  | To get | You need |
+  |---|---|
+  | Unpopped Popcorn Bag | 8 corn kernels around an empty bundle of any color |
+  | Popcorn Bag | the unpopped one out of a furnace, smoker or campfire |
+  | Unpopped Buttered Popcorn Bag | an unpopped popcorn bag and 1 butter |
+  | Buttered Popcorn Bag | the unpopped buttered one out of a furnace, smoker or campfire, or a popcorn bag and 1 butter |
+
+  - A bundle with something in it doesn't work, so you can't lose what is in there. A dyed bundle comes back without its color.
+
+  | Food | Hunger |
+  |---|---|
+  | Corn | 2 |
+  | Butter | 1 |
+  | Popcorn Bag | 4 |
+  | Baked potato, to compare | 5 |
+  | Buttered Popcorn Bag | 6 |
+
 ### Ferrite caves
 
 Below about every second **cherry grove** and every fifth **pale garden** that you haven't explored yet lies a cave of **ferrite**, a dark grey rock. No two are alike: some are a room or two with a tunnel, others are a network
