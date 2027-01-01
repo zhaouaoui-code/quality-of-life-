@@ -1166,6 +1166,7 @@ test("how far they are pushed", async (t) => {
         const husks = [[0, 2], [1.3, 2], [-1.3, 2]].slice(0, count).map(([x, z]) => {
             const mob = t.dimension.spawnEntity(HUSK, t.at(0.5 + x, 0, 0.5 + z));
             bare(mob);
+            mob.addEffect("health_boost", 20000, { amplifier: 12, showParticles: false });
             return mob;
         });
         await t.wait(20);
@@ -1177,17 +1178,22 @@ test("how far they are pushed", async (t) => {
             return round(Math.hypot(Math.max(Math.abs(center.x - eyes.x) - extent.x, 0), Math.max(Math.abs(center.z - eyes.z) - extent.z, 0)));
         };
         const seen = [], lost = husks.map(() => 0);
+        // Their own hits push the player, who shall stand still here
+        const stay = () => player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 10, y: 0 } });
         for (let i = 0; i < 10; i++) {
             husks.forEach(full);
+            stay();
             seen.push(away(husks[0]));
-            player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 10, y: 0 } });
             player.attackEntity(husks[0]);
             await t.wait(10);
             husks.forEach((mob, k) => { lost[k] += lossOf(mob); });
         }
+        stay();
         const end = husks.map(away);
         t.log("ten clicks on a husk that walks", { count, seen, end, lost: lost.map(round) });
         t.ok(seen.every((n) => n < 3) && end.every((n) => n < 3), `all of them stay in reach: ${[...seen, "and", ...end]}`);
+        // A husk has a little armor of its own
+        if (count === 1) t.near(lost[0], 19 * 6.78, 0.5, "all 19 hits");
         husks.forEach((mob) => mob.remove());
         await t.wait(5);
     }
