@@ -63,6 +63,7 @@
 			"qualityoflife.test.CafePlaythroughTest",
 			"qualityoflife.test.CoffeePlaythroughTest",
 			"qualityoflife.test.CoffeeTreePlaythroughTest",
+			"qualityoflife.test.ColoryLandTest",
 			"qualityoflife.test.DashPlaythroughTest",
 			"qualityoflife.test.ElementalPlaythroughTest",
 			"qualityoflife.test.FerriteCavePlaythroughTest",
