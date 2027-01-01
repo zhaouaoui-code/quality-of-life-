@@ -1,4 +1,5 @@
 import { Direction } from "@minecraft/server";
+import { playSound } from "../lib/places.js";
 import { isAlive, isMonster, isOf, isPlayer, mayHurt } from "../lib/who.js";
 
 /** @typedef {import("@minecraft/server").Entity} Entity */
@@ -38,3 +39,19 @@ const WAYS = {
 };
 /** A place a little away from the side of a block that something has hit, so that it isn't inside of the wall. @param {Vector3} place @param {Direction} side */
 export const outOfWall = (place, side) => ({ x: place.x + WAYS[side].x * 0.1, y: place.y + WAYS[side].y * 0.1, z: place.z + WAYS[side].z * 0.1 });
+
+/**
+ * Breezes throw everything back that flies at them, also in Bedrock. The game only knows its own projectiles, so this does it with ours.
+ * @param {Entity} projectile @param {Entity} victim
+ * @returns {Vector3 | undefined} how it flies now, or nothing if it isn't thrown back
+ */
+export function throwBack(projectile, victim) {
+    if (victim.typeId !== "minecraft:breeze") return undefined;
+    const { x, y, z } = projectile.getVelocity();
+    const turn = (Math.random() - 0.5) * Math.PI / 9;
+    const back = { x: -0.5 * (x * Math.cos(turn) - z * Math.sin(turn)), y: -0.5 * y, z: -0.5 * (x * Math.sin(turn) + z * Math.cos(turn)) };
+    projectile.clearVelocity();
+    projectile.applyImpulse(back);
+    playSound(projectile.dimension, "mob.breeze.deflect", victim.location);
+    return back;
+}

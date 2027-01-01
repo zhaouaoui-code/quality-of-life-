@@ -60,7 +60,7 @@ def build(pack):
             "minecraft:physics": {"has_gravity": False, "has_collision": False},
             "minecraft:damage_sensor": {"triggers": [{"cause": "all", "deals_damage": "no"}]},
             "minecraft:health": {"value": 1, "max": 1},
-            "minecraft:timer": {"time": 2, "looping": False, "time_down_event": {"event": f"{NS}:gone"}},
+            "minecraft:timer": {"time": {"min": 2, "max": 2}, "looping": False, "time_down_event": {"event": f"{NS}:gone"}},
         },
         "events": {f"{NS}:gone": {"add": {"component_groups": [f"{NS}:gone"]}}},
     }})

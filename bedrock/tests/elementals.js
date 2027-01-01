@@ -102,10 +102,10 @@ test("a graze leaves creative players alone, and fights back", async (t) => {
 test("the ground shakes in a ring", async (t) => {
     watcher(t);
     const graze = t.spawn(GRAZE, 0, 0, 0);
-    // Something that it goes for, in a hole with a wall around
-    t.fill(-5, 0, 2, 5, 1, 2, "minecraft:stone");
-    t.fill(3, 0, -5, 3, 0, 1, "minecraft:stone");
-    const near = still(t, "minecraft:cow", -1, 0, 0), far = still(t, "minecraft:cow", -4, 0, 0), outside = still(t, "minecraft:cow", -8, 0, 0), behind = still(t, "minecraft:cow", 0, 0, 4), step = still(t, "minecraft:cow", 3, 1, 0), friend = still(t, "minecraft:husk", -2, 0, -2);
+    // A wall, and a step
+    t.fill(-12, 0, 2, 8, 1, 2, "minecraft:stone");
+    t.fill(-5, 0, -5, 0, 0, -3, "minecraft:stone");
+    const near = still(t, "minecraft:cow", -1, 0, 0), far = still(t, "minecraft:cow", -4, 0, 0), outside = still(t, "minecraft:cow", -10, 0, 0), behind = still(t, "minecraft:cow", -2, 0, 4), step = still(t, "minecraft:cow", -3, 1, -4), friend = still(t, "minecraft:husk", -2, 0, -2);
     await t.wait(20);
     const list = hurts(t);
     // The second cow has annoyed it.
@@ -116,7 +116,8 @@ test("the ground shakes in a ring", async (t) => {
     t.log("hurt", list.map((hurt) => [hurt.type, hurt.damage, hurt.cause, hurt.tick]), "graze at", short(t.relative(graze.location)));
     t.ok(ticks(near) !== undefined && ticks(step) !== undefined, "everybody around is hurt, also one step higher");
     t.ok(ticks(behind) === undefined, "a wall stops it");
-    t.ok(ticks(outside) === undefined || flat(graze.location, outside.location) < 6, "it ends somewhere");
+    t.ok(ticks(near) < ticks(step), "those who are further away are hurt later");
+    t.ok(ticks(outside) === undefined, "it ends somewhere");
     t.ok(ticks(friend) === undefined, "no other monster is hurt");
     t.near(list.find((hurt) => hurt.who === far.id).damage, 6, 0.01, "damage");
 });

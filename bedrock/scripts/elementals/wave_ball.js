@@ -2,7 +2,7 @@ import { EntityInitializationCause, world } from "@minecraft/server";
 import { blockAt, playSound } from "../lib/places.js";
 import { every } from "../lib/ticks.js";
 import { isPlayer } from "../lib/who.js";
-import { isFoe, outOfWall } from "./foes.js";
+import { isFoe, outOfWall, throwBack } from "./foes.js";
 import { LARGE, SMALL, splash } from "./splash.js";
 
 /**
@@ -11,7 +11,7 @@ import { LARGE, SMALL, splash } from "./splash.js";
  */
 /** @typedef {import("@minecraft/server").Entity} Entity */
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
-/** @typedef {{entity: Entity, age: number, size: import("./splash.js").Size, owner?: Entity, wet: boolean}} Ball */
+/** @typedef {{entity: Entity, age: number, size: import("./splash.js").Size, owner?: Entity, wet: boolean, thrownBackBy?: string}} Ball thrownBackBy: the last breeze that did so */
 
 const TYPE = "quality_of_life:wave_ball";
 /** For whoever it hits. */
@@ -25,6 +25,7 @@ const balls = new Map();
 
 /** @param {Entity} entity @param {Entity | undefined} owner */
 function add(entity, owner) {
+    /** @type {Ball} */
     const ball = { entity, age: 0, size: owner?.typeId === "quality_of_life:wave" ? SMALL : LARGE, owner, wet: false };
     balls.set(entity.id, ball);
     if (blockAt(entity.dimension, entity.location)?.typeId.endsWith("water")) setWet(ball, true);
@@ -82,7 +83,11 @@ function burst({ entity, size, owner }, place, hit) {
 world.afterEvents.projectileHitEntity.subscribe((event) => {
     const ball = balls.get(event.projectile?.id);
     const victim = event.getEntityHit().entity;
-    if (!ball?.entity.isValid || !victim?.isValid || !isFoe(ball.owner, victim)) return;
+    if (!ball?.entity.isValid || !victim?.isValid || victim.id === ball.thrownBackBy || !isFoe(ball.owner, victim)) return;
+    if (throwBack(ball.entity, victim)) {
+        ball.thrownBackBy = victim.id;
+        return;
+    }
     victim.applyDamage(DAMAGE, { damagingProjectile: ball.entity, damagingEntity: ball.owner?.isValid ? ball.owner : undefined });
     burst(ball, event.location, victim);
 });

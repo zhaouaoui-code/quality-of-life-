@@ -55,9 +55,9 @@ def one_sided(bones):
     return bones
 
 
-def client(pack, name, materials, textures, animations, controller, scripts, **more):
+def client(pack, name, materials, textures, animations, controller, scripts, geometry=None, **more):
     pack.resource(f"entity/{name}.entity.json", {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
-        "identifier": full(name), "materials": materials, "textures": textures, "geometry": {"default": f"geometry.{NS}.{name}"}, "animations": animations,
+        "identifier": full(name), "materials": materials, "textures": textures, "geometry": geometry or {"default": f"geometry.{NS}.{name}"}, "animations": animations,
         "scripts": scripts, "render_controllers": [controller], **more}}})
 
 

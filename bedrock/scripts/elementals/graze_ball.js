@@ -2,6 +2,7 @@ import { world } from "@minecraft/server";
 import { mayBuild } from "../lib/items.js";
 import { blockAt, playSound } from "../lib/places.js";
 import { isPlayer } from "../lib/who.js";
+import { times } from "../lib/vectors.js";
 import { outOfWall } from "./foes.js";
 import { crumbs, dustOf, quake, SMALL } from "./quake.js";
 import { groundAround, groundBelow } from "./quake_ground.js";
@@ -33,7 +34,18 @@ world.afterEvents.projectileHitBlock.subscribe((event) => {
     if (event.projectile?.typeId === TYPE) burst(event.dimension, outOfWall(event.location, event.getBlockHit().face), event.source);
 });
 world.afterEvents.projectileHitEntity.subscribe((event) => {
-    if (event.projectile?.typeId === TYPE) burst(event.dimension, event.location, event.source);
+    const { projectile, dimension, location, hitVector, source } = event;
+    if (projectile?.typeId !== TYPE) return;
+    if (event.getEntityHit().entity?.typeId !== "minecraft:breeze") {
+        burst(dimension, location, source);
+        return;
+    }
+    // A breeze throws everything back. This one is gone already, so another one flies back.
+    const ball = dimension.spawnEntity(TYPE, location).getComponent("minecraft:projectile");
+    if (!ball) return;
+    ball.owner = source;
+    ball.shoot(times(hitVector, -0.5));
+    playSound(dimension, "mob.breeze.deflect", location);
 });
 
 /** @param {Dimension} dimension @param {Vector3} spot @param {Entity} [thrower] */
