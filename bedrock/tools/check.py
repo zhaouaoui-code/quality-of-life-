@@ -115,7 +115,7 @@ def main():
         count = 1
         for value in states.values():
             count *= len(value) if isinstance(value, list) else value["values"]["max"] - value["values"]["min"] + 1
-        if count > 1000:
+        if count > 1024:
             say(file, f"it has {count} states, which is a lot")
         for parts in [block["components"]] + [p["components"] for p in block.get("permutations", [])]:
             for material in parts.get("minecraft:material_instances", {}).values():
