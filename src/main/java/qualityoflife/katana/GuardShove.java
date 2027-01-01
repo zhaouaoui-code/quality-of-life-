@@ -26,9 +26,11 @@ final class GuardShove {
 	/** As far as the eyes can be away from somebody in reach. */
 	private static final double SIGHT = 6.0;
 	/** About 4 blocks on flat ground. */
-	private static final double STRENGTH = 0.8;
+	private static final double STRENGTH = 0.87;
 	/** As much as from any hit. Bosses fly, and nothing would slow them down. */
 	private static final double BOSS_STRENGTH = 0.4;
+	/** A hit would lift them more than that, and they would fly over the heads of each other. */
+	private static final double UP = 0.3;
 	/** How high a push can lift somebody, in blocks. */
 	private static final double LOW = 1.25;
 	/** Whoever is so near to the middle of the player gets pushed to where the player looks. */
@@ -48,7 +50,11 @@ final class GuardShove {
 				body.setOnGround(true);
 			}
 
-			moved |= push(player, enemy, enemy.is(ConventionalEntityTypeTags.BOSSES) ? BOSS_STRENGTH : STRENGTH);
+			if (push(player, enemy, enemy.is(ConventionalEntityTypeTags.BOSSES) ? BOSS_STRENGTH : STRENGTH)) {
+				Vec3 way = body.getDeltaMovement();
+				body.setDeltaMovement(way.x, Math.min(way.y, UP), way.z);
+				moved = true;
+			}
 		}
 
 		if (moved) {

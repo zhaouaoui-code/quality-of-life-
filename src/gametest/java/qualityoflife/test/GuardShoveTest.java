@@ -136,7 +136,7 @@ public class GuardShoveTest {
 
 			if (push(mob) > 0.0) {
 				pushed.put(name, Math.round(100.0 * push(mob)) / 100.0);
-				helper.assertTrue(mob.getDeltaMovement().x > 0.0 && Math.abs(mob.getDeltaMovement().z) < 0.01 && mob.getDeltaMovement().y < 0.41, name + " flies with " + mob.getDeltaMovement());
+				helper.assertTrue(mob.getDeltaMovement().x > 0.0 && Math.abs(mob.getDeltaMovement().z) < 0.01 && mob.getDeltaMovement().y < 0.31, name + " flies with " + mob.getDeltaMovement());
 				helper.assertTrue(mob instanceof Enemy, name + " is no enemy");
 			} else if (mob instanceof Enemy) {
 				heavy.add(name);
@@ -305,7 +305,7 @@ public class GuardShoveTest {
 			double way = husk.getX() - helper.absoluteVec(new Vec3(3.2, 1.0, 1.5)).x;
 			double swum = drowned.getX() - start[0].x;
 			measured("a husk on flat ground flies " + way + " blocks back and up to " + highest[0] + " high, and something in water " + swum);
-			helper.assertTrue(way > 3.5 && way < 4.6 && highest[0] > 0.5 && highest[0] < 1.3, "It flies " + way + " blocks back and " + highest[0] + " high");
+			helper.assertTrue(way > 3.5 && way < 4.6 && highest[0] > 0.3 && highest[0] < 0.9, "It flies " + way + " blocks back and " + highest[0] + " high");
 			helper.assertTrue(swum > 1.5, "In water it only gets " + swum + " blocks back");
 			assertUnhurt(helper, husk, "The husk");
 			leave(player, swimmer);

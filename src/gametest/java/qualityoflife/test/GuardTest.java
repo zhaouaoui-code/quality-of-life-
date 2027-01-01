@@ -487,7 +487,7 @@ public class GuardTest {
 		}
 
 		// A shield doesn't even do that.
-		helper.assertTrue(pushes.get(0).x > 0.2 && pushes.get(0).x < 0.3 && pushes.get(1).x < pushes.get(0).x, "They are pushed by " + pushes);
+		helper.assertTrue(pushes.get(0).x > 0.25 && pushes.get(0).x < 0.35 && pushes.get(1).x < pushes.get(0).x, "They are pushed by " + pushes);
 		helper.assertTrue(heard(samurai).equals(List.of("item.katana.block")), "They heard something else");
 		helper.startSequence().thenIdle(3).thenExecute(() -> {
 			measured("a husk is pushed by " + pushes + ", and the arrows fly on with " + arrows.stream().map(Entity::getDeltaMovement).toList());
