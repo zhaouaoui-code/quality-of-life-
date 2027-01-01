@@ -16,10 +16,13 @@ import { notFull, scoopsLeft, takeScoop, tidy } from "./stretches.js";
 const lookAt = (block) => ({ deposit: depositAt(block)?.biome, scoops: scoopsLeft(block), ...(block.typeId === METAL_PAN ? { metal: read(block) } : examine(block)) });
 
 /** What there is at many places of one height, a letter for each: the first one of the biome that it comes from, or a dot. @param {import("@minecraft/server").Dimension} dimension @param {{x: number, y: number, z: number, size: number, step: number}} where */
-const drawMap = (dimension, { x, y, z, size, step }) => Array.from({ length: size * size }, (_, i) => {
-    const block = blockAt(dimension, { x: x + (i % size) * step, y, z: z + Math.floor(i / size) * step });
-    return (block && depositAt(block)?.biome[0]) ?? ".";
-}).join("");
+function drawMap(dimension, { x, y, z, size, step }) {
+    const start = Date.now(), map = Array.from({ length: size * size }, (_, i) => {
+        const block = blockAt(dimension, { x: x + (i % size) * step, y, z: z + Math.floor(i / size) * step });
+        return (block && depositAt(block)?.biome[0]) ?? ".";
+    }).join("");
+    return { map, ms: Date.now() - start };
+}
 
 /** Scoops many times at once, and counts how often the same was found. @param {string} biome @param {number} times */
 function tryOften(biome, times) {
@@ -69,7 +72,7 @@ if (TESTING) {
         if (id.endsWith("_rivers")) for (let i = 0; i < rivers; i++) takeScoop(/** @type {any} */ ({ x: 100000 + (i % 100) * 16, z: 100000 + Math.floor(i / 100) * 16 }));
         if (!id.endsWith("_ask")) return;
         system.sendScriptEvent("quality_of_life_test:coffee", JSON.stringify({
-            number, ...(block ? lookAt(block) : {}), ...(player ? { left: secondsLeft(player), lent: lentTo(player), carried: metalIn(worn(player)), said: said.get(player.name) } : {}), ...(biome ? { counts: tryOften(biome, times) } : {}), ...(size ? { map: drawMap(world.getDimension(dimension), { x, y, z, size, step }) } : {}),
+            number, ...(block ? lookAt(block) : {}), ...(player ? { left: secondsLeft(player), lent: lentTo(player), carried: metalIn(worn(player)), said: said.get(player.name) } : {}), ...(biome ? { counts: tryOften(biome, times) } : {}), ...(size ? drawMap(world.getDimension(dimension), { x, y, z, size, step }) : {}),
             ...(player && glints ? { glints: Array.from({ length: glints }, () => findGlint(player)).filter((glint) => glint) } : {}), ...(rivers ? weighRivers() : {}),
         }));
     });

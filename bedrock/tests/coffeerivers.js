@@ -317,6 +317,22 @@ test("the edges of rivers in deserts and mesas", async (t) => {
     t.equal((await at(12, sea - 1, 3)).deposit, undefined, "below the surface of the edge");
 }, { ticks: 1200 });
 
+test("a big lake in a desert", async (t) => {
+    const sea = 62 - t.at(0, 0, 0).y, size = 8;
+    pretend(t, -40, -40, 80, "desert");
+    t.fill(-38, sea - 1, -38, 38, sea, 38, "minecraft:stone");
+    t.fill(-37, sea, -37, 37, sea, 37, "minecraft:water");
+    await t.wait(5);
+    const times = [];
+    for (let i = 0; i < 2; i++) {
+        const { map, ms } = await ask(t, { dimension: t.dimension.id, ...t.at(-16, sea, -16), size, step: 4 });
+        t.equal(map, ".".repeat(size * size), "what is in it");
+        times.push(ms / size / size);
+    }
+    t.log("ms for each part of the lake, at first and later", times);
+    t.ok(times[0] < 4 && times[1] < 0.1, `it takes ${times} ms`);
+}, { ticks: 300 });
+
 test("clicks at a river from far away", async (t) => {
     makeRiver(t);
     await t.wait(5);

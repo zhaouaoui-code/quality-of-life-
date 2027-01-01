@@ -31,7 +31,7 @@ A weaker coffee never shortens a stronger one. Milk ends it, and so does dying. 
 ## Panning for gold and iron
 
 Hold use with the Pan at the **water of a river**. You scoop up wet sand, swirl it until the sand is washed out, and after 2½ seconds you see what is left. Keep holding for the next scoop. If you let go or look away, that scoop doesn't count.
-It works from the shore, while you stand in the river, and while you swim with your head above the water, but not below the surface. The river stays as it is: no water and no sand goes away.
+It works from the shore, while you stand in the river, and while you swim with your head above the water, but not below the surface. The water has to be within 5 blocks. The river stays as it is: no water and no sand goes away.
 
 On a **touch screen** one tap on the water is a whole scoop. You can also hold your finger on the water to go on.
 
@@ -42,7 +42,7 @@ On a **touch screen** one tap on the water is a whole scoop. You can also hold y
 | within 64 blocks of a **cherry grove** | 1 or 2 **iron nuggets** in 1 of 4, and **ferrite dust** in 1 of 8 |
 
 With a lot of luck, 1 in 300 scoops, there is a whole **ingot** in it instead of nuggets. If a river is near several of them, the nearest one counts. In all other rivers there is no gold and no iron, and the game tells you so.
-In deserts and mesas the edges of a river often belong to the desert or mesa already. You can pan there too, up to 16 blocks away from the river itself. Wells, pools, poured water, lakes and the sea have nothing in them.
+In deserts and mesas a river has gold along its whole width, also where its water belongs to the desert or mesa already. Wells, pools, poured water, lakes and the sea have nothing in them.
 While you hold a Pan, you see small **glints** on the water where there is something: golden ones for gold, silver ones for iron. Nobody else sees them.
 
 **A river runs out.** Every stretch of 16 by 16 blocks has 40 scoops in it, for everybody together. Then it is empty, and you have to go further along or come back later: the river brings new sand, one scoop every 30 seconds as long as nobody pans there.

@@ -8,7 +8,7 @@ import { isAlive } from "../lib/who.js";
 import { depositNear, findIn } from "./deposits.js";
 import { DUST, GOLD, MOST, PIECES, isNothing, isPan, metalIn, panWith, stackOf } from "./metal.js";
 import { putDownFilled } from "./metalpan.js";
-import { NEXT, isSurface, waterBefore, waterInView, waterNear } from "./rivers.js";
+import { NEXT, REACH, isSurface, waterBefore, waterInView, waterNear } from "./rivers.js";
 import { PAN } from "./roasts.js";
 import { FIND, SCOOP, endScoop, panPlace, shine, showScoop, startScoop } from "./scoop.js";
 import { scoopsLeft, takeScoop } from "./stretches.js";
@@ -75,11 +75,11 @@ export function stillHolds(player, isFirstEvent) {
     holding.set(player.id, system.currentTick + HELD);
     return true;
 }
-/** Whether somebody means the water of a river when they click on this block. Whoever sneaks wants to put the pan down. @param {Player} player @param {Block} block @param {Direction} face @param {Vector3} [faceLocation] */
+/** Whether somebody means the water of a river when they click on this block. It can be too far away to pan there. Whoever sneaks wants to put the pan down. @param {Player} player @param {Block} block @param {Direction} face @param {Vector3} [faceLocation] */
 export function riverBefore(player, block, face, faceLocation) {
     if (player.isSneaking || !mayBuild(player)) return undefined;
     // At the side of a block it can look as if the bank was in between. Only fingers on a touch screen click on something else than what is in the middle of the view
-    return waterBefore(player, block, face, faceLocation) ?? (screens.isTouch(player) ? undefined : waterInView(player));
+    return waterBefore(player, block, face, faceLocation) ?? (screens.isTouch(player) ? undefined : waterInView(player, undefined, Math.max(distance(player.getHeadLocation(), block.center()), REACH)));
 }
 
 /** @param {Player} player */
@@ -100,7 +100,7 @@ export function clickAt(player, water) {
     if (!player.isValid || !isPan(worn(player)?.typeId)) return;
     const one = pannerOf(player);
     one.until = system.currentTick + CLICKS;
-    if (!water || !screens.isTouch(player)) return;
+    if (!water || !screens.isTouch(player) || distance(player.getHeadLocation(), water.point) > REACH) return;
     one.water = water;
     one.view = player.getViewDirection();
 }
