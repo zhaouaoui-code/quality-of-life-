@@ -159,7 +159,7 @@ def translate(name, p, nbt):
         "campfire": ("campfire", {"minecraft:cardinal_direction": facing, "extinguished": Byte(0)}, {"id": "Campfire"}),
         "decorated_pot": ("decorated_pot", {"direction": COMPASS.get(facing, 0)}, {"id": "DecoratedPot"}),
         "chest": ("chest", {"minecraft:cardinal_direction": facing}, {
-            "id": "Chest", "Findable": Byte(0), "isMovable": Byte(1), "Items": [], "LootTable": f"loot_tables/{NS}/{LOOT}.json", "LootTableSeed": 0}),
+            "id": "Chest", "Findable": Byte(0), "isMovable": Byte(1), "Items": [], "LootTable": f"loot_tables/{NS}/{LOOT}.json"}),
         "red_bed": ("bed", {"direction": COMPASS.get(facing, 0), "head_piece_bit": Byte(p.get("part") == "head"), "occupied_bit": Byte(0)}, {"id": "Bed", "color": Byte(14)}),
         "cave_vines": ("cave_vines_head_with_berries" if p.get("berries") == "true" else "cave_vines", {"growing_plant_age": int(p.get("age", 25))}, None),
         "cave_vines_plant": ("cave_vines_body_with_berries" if p.get("berries") == "true" else "cave_vines", {"growing_plant_age": 25}, None),
@@ -250,11 +250,24 @@ def loot(pack):
 
 def generation(pack):
     name = full("mushroom_hut")
+    # Without this, all chests of all huts would hold the same things
+    chests = [{"name": "minecraft:chest", "states": {"minecraft:cardinal_direction": side}} for side in COMPASS]
+    pack.behavior("worldgen/processors/mushroom_hut.json", {
+        "format_version": "1.21.20",
+        "minecraft:processor_list": {
+            "description": {"identifier": name},
+            "processors": [{"processor_type": "minecraft:rule", "rules": [{
+                "input_predicate": {"predicate_type": "minecraft:blockstate_match", "block_state": chest},
+                "output_state": chest,
+                "block_entity_modifier": {"type": "minecraft:append_loot", "loot_table": f"loot_tables/{NS}/{LOOT}.json"},
+            } for chest in chests]}],
+        },
+    })
     pack.behavior("worldgen/template_pools/mushroom_hut.json", {
         "format_version": "1.21.20",
         "minecraft:template_pool": {
             "description": {"identifier": name},
-            "elements": [{"weight": 1, "element": {"element_type": "minecraft:single_pool_element", "location": f"{NS}/mushroom_hut", "projection": "rigid", "processors": "minecraft:empty"}}],
+            "elements": [{"weight": 1, "element": {"element_type": "minecraft:single_pool_element", "location": f"{NS}/mushroom_hut", "projection": "rigid", "processors": name}}],
         },
     })
     pack.behavior("worldgen/structures/mushroom_hut.json", {

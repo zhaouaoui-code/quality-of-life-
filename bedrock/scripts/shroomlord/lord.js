@@ -202,6 +202,8 @@ class Lord {
     tick() {
         const { entity } = this;
         this.age++;
+        // What he let grow stays behind when he is taken to another dimension.
+        if (entity.dimension.id !== this.dimension.id) this.stems.takeAll(this.dimension);
         this.dimension = entity.dimension;
         this.location = entity.location;
         if (world.getDifficulty() === Difficulty.Peaceful) {

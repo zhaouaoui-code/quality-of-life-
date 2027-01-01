@@ -61,6 +61,17 @@ const keepAlive = (t, player) => {
     return () => system.clearRun(id);
 };
 
+/** What falls out of a chest. */
+async function breakChest(t, place) {
+    const dimension = world.getDimension("overworld");
+    dimension.runCommand(`setblock ${place.x} ${place.y} ${place.z} air destroy`);
+    await t.wait(2);
+    const items = dimension.getEntities({ type: "minecraft:item", location: place, maxDistance: 3 });
+    const text = items.map((e) => e.getComponent("minecraft:item").itemStack).filter((s) => s.typeId !== "minecraft:chest").map((s) => `${s.amount} ${s.typeId.split(":")[1]}`).sort().join(", ");
+    items.forEach((e) => e.remove());
+    return text;
+}
+
 test("the hut", async (t) => {
     world.structureManager.placeJigsawStructure("quality_of_life:mushroom_hut", t.dimension, t.at(0, 130, 0), { ignoreStartHeight: true });
     await t.wait(5);
@@ -74,14 +85,24 @@ test("the hut", async (t) => {
     t.equal(arms.length, 1, "pairs of arms");
     const chests = count("minecraft:chest");
     t.equal(chests.length, 3, "chests");
-    for (const place of chests) {
-        t.dimension.runCommand(`setblock ${place.x} ${place.y} ${place.z} air destroy`);
-        await t.wait(2);
-        const items = t.dimension.getEntities({ type: "minecraft:item", location: place, maxDistance: 3 });
-        t.log("chest", items.map((e) => e.getComponent("minecraft:item").itemStack).map((s) => `${s.amount} ${s.typeId.split(":")[1]}`).join(", "));
-        t.ok(items.length >= 4, "a chest without loot");
-        items.forEach((e) => e.remove());
-    }
+    const sides = chests.map((place) => block(place).permutation.getState("minecraft:cardinal_direction"));
+    const loot = [];
+    for (const place of chests) loot.push(await breakChest(t, place));
+    t.log("chests", sides, loot);
+    t.ok(loot.every((items) => items.split(", ").length >= 4), "a chest without loot");
+    t.equal(new Set(loot).size, 3, "different chests");
+    // One that is opened instead
+    world.structureManager.placeJigsawStructure("quality_of_life:mushroom_hut", t.dimension, t.at(0, 200, 0), { ignoreStartHeight: true });
+    await t.wait(5);
+    const [other] = [...t.dimension.getBlocks(new BlockVolume(t.at(-35, 182, -35), t.at(35, 250, 35)), { includeTypes: ["minecraft:chest"] }, true).getBlockLocationIterator()];
+    const thief = t.player(3, 0, 3);
+    thief.teleport({ x: other.x + 0.5, y: other.y + 1, z: other.z + 0.5 });
+    await t.wait(5);
+    thief.interactWithBlock(other, Direction.Up);
+    await t.wait(5);
+    const container = block(other).getComponent("minecraft:inventory").container;
+    t.log("opened", Array.from({ length: container.size }, (_, i) => container.getItem(i)).filter(Boolean).map((s) => `${s.amount} ${s.typeId.split(":")[1]}`).sort().join(", "));
+    t.cleanup.push(() => t.dimension.runCommand(`fill ${t.at(-15, 198, -15).x} ${t.at(0, 198, 0).y} ${t.at(0, 0, -15).z} ${t.at(15, 0, 0).x} ${t.at(0, 210, 0).y} ${t.at(0, 0, 15).z} air`));
     for (const [type, amount] of [["minecraft:bookshelf", 6], ["minecraft:lantern", 10], ["minecraft:campfire", 1], ["minecraft:bed", 2], ["minecraft:spruce_trapdoor", 4], ["minecraft:crafting_table", 1], ["minecraft:flower_pot", 6]]) t.equal(count(type).length, amount, type);
     // The trapdoors stand around the fire of the chimney like a collar.
     const [fire] = count("minecraft:campfire");
@@ -117,7 +138,7 @@ test("the heart brings him to life", async (t) => {
     await t.wait(10);
     const use = async () => {
         // It only works after the hand has rested for a moment.
-        for (let i = 0; i < 3 && !player.useItemInSlotOnBlock(0, t.at(0, 1, 0), Direction.Up); i++) await t.wait(6);
+        for (let i = 0; i < 3 && t.block(0, 1, 0).typeId === HEART && !player.useItemInSlotOnBlock(0, t.at(0, 1, 0), Direction.Up); i++) await t.wait(6);
         await t.wait(12);
     };
     const nothing = (why) => {

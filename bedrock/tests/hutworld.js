@@ -22,6 +22,7 @@ const heartsAround = (place, reach = 40) => [...world.getDimension("overworld").
 test("huts stand on dry land", async (t) => {
     const overworld = world.getDimension("overworld");
     t.equal(world.seed, "4242", "the seed");
+    const loot = [];
     // Known from earlier runs. The last place is in shallow water.
     for (const [x, z, dry] of /** @type {[number, number, boolean][]} */ ([[4381, 10429, true], [4323, 10563, true], [-7213, -9859, true], [-7165, -9789, false]])) {
         const done = await land(t, { x, z });
@@ -42,10 +43,23 @@ test("huts stand on dry land", async (t) => {
             for (const [dx, dz] of [[18, 0], [-18, 0], [0, 18], [0, -18]]) around.push((overworld.getTopmostBlock({ x: x + dx, z: z + dz })?.y ?? -99) - floor);
             t.log("floor", floor, "below", below, "land around it", around);
             t.equal(below.air ?? 0, 0, "holes below the floor");
+            const box = new BlockVolume({ x: x - 13, y: floor, z: z - 13 }, { x: x + 13, y: floor + 20, z: z + 13 });
+            for (const chest of overworld.getBlocks(box, { includeTypes: ["minecraft:chest"] }, true).getBlockLocationIterator()) {
+                const way = overworld.getBlock(chest).permutation.getState("minecraft:cardinal_direction");
+                overworld.runCommand(`setblock ${chest.x} ${chest.y} ${chest.z} air destroy`);
+                await t.wait(2);
+                const items = overworld.getEntities({ type: "minecraft:item", location: chest, maxDistance: 3 });
+                loot.push(items.map((e) => e.getComponent("minecraft:item").itemStack).filter((s) => s.typeId !== "minecraft:chest").map((s) => `${s.amount} ${s.typeId.split(":")[1]}`).sort().join(", "));
+                t.log("chest", way, loot.at(-1));
+                items.forEach((e) => e.remove());
+            }
         }
         done();
         await t.wait(5);
     }
+    t.equal(loot.length, 9, "chests");
+    t.equal(new Set(loot).size, 9, "different chests");
+    t.ok(loot.every((items) => items.includes("spores")), "chests without spores");
 }, { ticks: 6000, alone: true });
 
 for (const [from, x, z] of /** @type {[string, number, number][]} */ ([["overworld", 4000, 10000], ["nether", 0, 0]])) {
