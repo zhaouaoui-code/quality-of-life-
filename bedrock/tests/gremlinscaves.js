@@ -110,7 +110,7 @@ async function compare(t, name, bands, homes) {
     t.log(name, "came", came, "usual", Object.fromEntries(Object.entries(usual).map(([kind, n]) => [kind, Math.round(n)])));
     for (const kind of new Set([...Object.keys(usual), ...Object.keys(came)])) {
         const expected = usual[kind] ?? 0, n = came[kind] ?? 0;
-        // Some of the land above a pale garden's caves can be a mountain
+        // Some of the land beside a pale garden can be a mountain
         if (kind === "emerald" && !homes.length) continue;
         t.near(n, expected, 4.5 * Math.sqrt(expected) + 1, `${kind} ${name}`);
         t.ok(n > 0 || expected < 10, `no ${kind} ${name}`);
@@ -119,8 +119,8 @@ async function compare(t, name, bands, homes) {
 
 test("one of ten in ferrite caves is of purest iron, and nobody else's share changes", async (t) => {
     for (const [biome, count] of Object.entries(CAVES)) await grow(t, count, biome);
-    /** Who came where a ferrite cave was dug, and in the other caves around. @type {Record<string, Record<string, number>>[]} */
-    const [inside, outside, pale, paleOutside] = [{}, {}, {}, {}];
+    /** Who came where a ferrite cave was dug, in the other caves below the same cherry grove, and below the land around it, where the emerald ones of mountains don't live. @type {Record<string, Record<string, number>>[]} */
+    const [inside, outside, pale, others] = [{}, {}, {}, {}];
     const wrong = [], grounds = {}, each = [], beside = {}, jocks = { inside: 0, outside: 0 }, tops = {};
     let time = 0, calls = 0, nearBerries = 0, missed = 0;
     for (const cave of caves) await at(t, cave, async (dimension) => {
@@ -133,7 +133,8 @@ test("one of ten in ferrite caves is of purest iron, and nobody else's share cha
             const spots = made.map((one) => floored(one.at)), are = await isIn(t, spots);
             made.forEach(({ type }, i) => {
                 const spot = spots[i], kind = kindOf(type), ground = dimension.getBlock({ ...spot, y: spot.y - 1 }).typeId, isDug = wasDug(spot), isOwn = dimension.containsBlock(box(spot, 3), { includeTypes: OWN }, true);
-                add((isPale ? isDug ? pale : paleOutside : isDug ? inside : outside)[Math.floor(spot.y / 16)] ??= {}, kind);
+                const top = dimension.getTopmostBlock(spot)?.y ?? 0, isGrove = dimension.getBiome({ ...spot, y: top + 1 }).id === "minecraft:cherry_grove";
+                add((isGrove ? isDug ? inside : outside : isPale && isDug ? pale : others)[Math.floor(spot.y / 16)] ??= {}, kind);
                 add(counts, isDug ? "in" : "out");
                 if (isDug) add(grounds, ground);
                 else if (ground === `${Q}ferrite`) add(beside, kind);
@@ -144,7 +145,7 @@ test("one of ten in ferrite caves is of purest iron, and nobody else's share cha
                 if (!isDug && are[i]) wrong.push(`a normal cave counts as a ferrite cave at ${JSON.stringify(spot)} on ${ground}`);
                 if (!isDug && COBBLED.includes(ground)) wrong.push(`${kind} on ${ground} in a normal cave at ${JSON.stringify(spot)}`);
                 if (isDug && !isOwn) wrong.push(`${kind} without any ferrite around it at ${JSON.stringify(spot)} on ${ground}`);
-                if ((dimension.getTopmostBlock(spot)?.y ?? 0) < spot.y) wrong.push(`${kind} on top of the land at ${JSON.stringify(spot)}`);
+                if (top < spot.y) wrong.push(`${kind} on top of the land at ${JSON.stringify(spot)}`);
             });
             removeAll(cave.room);
         }
@@ -158,7 +159,7 @@ test("one of ten in ferrite caves is of purest iron, and nobody else's share cha
         removeAll(cave.at);
         each.push(counts);
     });
-    for (const [name, all] of /** @type {[string, any][]} */ ([["in ferrite caves", inside], ["in other caves", outside], ["in ferrite caves below pale gardens", pale]])) for (const band of Object.keys(all).sort((a, b) => Number(a) - Number(b))) t.log(name, "from", Number(band) * 16, all[band]);
+    for (const [name, all] of /** @type {[string, any][]} */ ([["in ferrite caves", inside], ["in other caves", outside], ["in ferrite caves below pale gardens", pale], ["below other land", others]])) for (const band of Object.keys(all).sort((a, b) => Number(a) - Number(b))) t.log(name, "from", Number(band) * 16, all[band]);
     t.log("caves", JSON.stringify(each), "on the ferrite of normal caves", beside, "jocks", jocks, "on top", tops, "beside glow berries", nearBerries, "milliseconds for each", time / calls);
     const all = each.reduce((n, one) => n + one.in, 0), purest = each.reduce((n, one) => n + one.purest, 0), below = each.filter((one) => one.below === "pale_garden");
     t.log("of", all, "in ferrite caves", purest, "are of purest iron:", purest / all, "other caves", each.reduce((n, one) => n + one.out, 0), "floors that the add-on doesn't know", missed, "ground", grounds);
