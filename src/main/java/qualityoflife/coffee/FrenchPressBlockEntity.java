@@ -65,7 +65,8 @@ public class FrenchPressBlockEntity extends BlockEntity {
 			return stack.is(Items.GLASS_BOTTLE) && !getBlockState().getValue(FrenchPressBlock.BREWING);
 		}
 
-		return Roast.of(stack) != null ? this.beans.size() < BEANS : FrenchPressBlock.isWater(stack) && liquid() == Liquid.NONE;
+		// With two beans and water it would brew. If a command keeps it from that, new water helps.
+		return Roast.of(stack) != null ? this.beans.size() < BEANS : FrenchPressBlock.isWater(stack) && (liquid() == Liquid.NONE || this.beans.size() == BEANS);
 	}
 
 	/** What a click with nothing of use tells. */
@@ -87,6 +88,8 @@ public class FrenchPressBlockEntity extends BlockEntity {
 	}
 
 	void pourWater() {
+		// A command can empty a press that has brewed before, and its beans stay.
+		this.brewed = 0;
 		update(Liquid.WATER);
 	}
 
@@ -146,8 +149,12 @@ public class FrenchPressBlockEntity extends BlockEntity {
 		return Liquid.of(Roast.values()[Math.min(this.brewed * (weaker.ordinal() + 1) / DRAW_TICKS, weaker.ordinal())]);
 	}
 
-	/** How many steps the plunger went down. Each takes half a second, and then it rests for as long. */
+	/** How many steps the plunger went down. Each takes half a second, and then it rests for as long. Until it brews it is up. */
 	public float pressed(float partialTick) {
+		if (isOpen()) {
+			return 0.0F;
+		}
+
 		float steps = Mth.clamp((this.brewed + partialTick - DRAW_TICKS) / STEP_TICKS, 0.0F, STEPS);
 		int done = Mth.floor(steps);
 		return done + Mth.smoothstep(Math.min((steps - done) * 2.0F, 1.0F));

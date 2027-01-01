@@ -454,6 +454,38 @@ public class FrenchPressTest {
 		helper.succeed();
 	}
 
+	/** The block stays the same one then, so its beans stay as well. The next water has to brew like the first. */
+	@GameTest
+	public void commandsOverAFullOneDoNotBreakIt(GameTestHelper helper) {
+		CoffeeTest.Reader player = start(helper);
+		BlockPos pos = helper.absolutePos(PLACE);
+		String place = " %d %d %d".formatted(pos.getX(), pos.getY(), pos.getZ());
+
+		for (String command : List.of("setblock" + place, "fill" + place + place)) {
+			for (int ticks : new int[] {60, 150, FrenchPressBlockEntity.BREW_TICKS}) {
+				for (Liquid liquid : List.of(Liquid.NONE, Liquid.WATER)) {
+					String when = "After " + command + " at " + ticks + " with " + liquid;
+					helper.setBlock(PLACE, Blocks.AIR);
+					helper.setBlock(PLACE, Coffee.FRENCH_PRESS);
+					use(helper, player, PLACE, CoffeeTest.water(), new ItemStack(MID), new ItemStack(DARK));
+					brew(helper, ticks);
+					CoffeeTest.command(helper, command + " quality_of_life:french_press[liquid=" + liquid.getSerializedName() + "]");
+					assertHolds(helper, when, liquid, false, Roast.MID, Roast.DARK);
+					helper.assertTrue(press(helper).pressed(0.0F) == 0.0F, when + " the plunger is at " + press(helper).pressed(0.0F));
+					assertSays(helper, player, "Add a water bottle");
+					helper.assertTrue(use(helper, player, PLACE, CoffeeTest.water()).is(Items.GLASS_BOTTLE), when + " it kept the bottle");
+					assertHolds(helper, when + " and new water", Liquid.WATER, true, Roast.MID, Roast.DARK);
+					brew(helper, FrenchPressBlockEntity.BREW_TICKS);
+					assertHolds(helper, when + " and brewing again", Liquid.MID, false, Roast.MID, Roast.DARK);
+					helper.assertTrue(use(helper, player, PLACE, new ItemStack(Items.GLASS_BOTTLE)).is(Coffee.DRINKS.get(Roast.MID)), when + " they got " + player.getMainHandItem());
+				}
+			}
+		}
+
+		CoffeeTest.leave(player);
+		helper.succeed();
+	}
+
 	@GameTest
 	public void copiesAreEmptyAndPistonsLeaveItAlone(GameTestHelper helper) {
 		CoffeeTest.Reader player = start(helper);

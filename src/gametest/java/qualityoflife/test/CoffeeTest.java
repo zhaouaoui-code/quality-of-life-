@@ -377,7 +377,8 @@ public class CoffeeTest {
 		}).thenSucceed();
 	}
 
-	@GameTest(skyAccess = true, maxTicks = 200)
+	/** The game works out the light beside the ticks, so many of them can pass before it is dark under a new roof. */
+	@GameTest(skyAccess = true, maxTicks = 1000)
 	public void needsOpenSky(GameTestHelper helper) {
 		place(helper);
 		Reader player = player(helper, ItemStack.EMPTY);
@@ -390,7 +391,7 @@ public class CoffeeTest {
 			assertSun(helper, "Under glass", 1000);
 		})).thenExecute(() -> {
 			BlockPos.betweenClosed(0, 4, 0, 7, 4, 7).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.OAK_PLANKS));
-		}).thenExecuteAfter(20, () -> withClock(helper, () -> {
+		}).thenWaitUntil(() -> helper.assertTrue(!helper.getLevel().canSeeSky(helper.absolutePos(PLACE)), "The roof lets the light through")).thenExecute(() -> withClock(helper, () -> {
 			lookAt(helper, 0);
 			int before = sun(helper).getFirst();
 			lookAt(helper, 9 * DAY);
