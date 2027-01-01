@@ -31,6 +31,7 @@
   "goats": ["coffee"],
   "katana": ["coffee", "elementals"],
   "katanadash": ["katanaguard", "katana", "coffee", "elementals"],
+  "katanadashvisitor": ["katanadash", "katanaguard", "katana", "coffee", "elementals"],
   "boots": ["katana", "coffee", "hammer", "lightning"],
   "ferrite": ["katana", "coffee", "dynamite"],
   "ferriteset": ["ferrite", "coffeewood", "katana", "coffee", "dynamite"],

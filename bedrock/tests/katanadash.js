@@ -264,11 +264,12 @@ test("along walls, around corners and in water", async (t) => {
     const wading = await dash(t, player, { y: -1, ticks: 20 });
     t.log("in water", drawn(wading.path));
     t.near(wading.far, FAR / 2, 0.4, "how far it goes in water");
-    // From land into water it gets slower
+    // From land it goes level over it, and then they fall in
     t.fill(-3, -1, 0, 3, -1, 2, M + "stone");
     const into = await dash(t, player, { ticks: 30 });
     t.log("into water", drawn(into.path));
-    t.ok(into.far > 4.5 && into.far < 6.5, `into water it is ${into.far}`);
+    t.near(into.path.find(({ up }) => up < -0.05)?.far ?? 0, FAR, 0.6, "how far it goes level above water");
+    t.equal(into.up, -1, "how deep they end in it");
     // Lava that meets water turns into stone
     t.fill(-3, -1, 0, 3, -1, 12, M + "stone");
     await t.wait(20);
@@ -289,6 +290,40 @@ test("along walls, around corners and in water", async (t) => {
     t.fill(-3, -1, 0, 3, -1, 12, M + "grass_block");
     t.equal(bad, "", "walls");
 }, { ticks: 1500 });
+
+test("over water and lava", async (t) => {
+    const player = await fighter(t);
+    let bad = "";
+    /** Ground with pools in it that are one deep, from one z to another. @param {[number, number, string][]} pools */
+    const dig = async (...pools) => {
+        player.teleport(t.at(0.5, 0, -4.5));
+        // Lava that meets water turns into stone
+        t.fill(-3, -1, -1, 3, -1, 14, M + "stone");
+        await t.wait(10);
+        for (const [from, to, type] of pools) t.fill(-2, -1, from, 2, -1, to, M + type);
+    };
+    for (const [name, type] of [["water", "water"], ["lava", "lava"], ["slabs in water", "stone_block_slab"], ["nothing", "air"]]) {
+        await dig([2, 6, type]);
+        if (name === "slabs in water") for (let x = -2; x < 3; x++) for (let z = 2; z < 7; z++) t.block(x, -1, z).setWaterlogged(true);
+        const { path, far, up } = await dash(t, player, { ticks: 30, wait: 3 });
+        t.log(name, drawn(path), "lost", lossOf(player));
+        if (path.some((at) => Math.abs(at.up) > 0.05)) bad += `${name}: they go down. `;
+        if (Math.abs(far - FAR) > 0.3 || up || lossOf(player) || player.hasComponent("minecraft:onfire")) bad += `${name}: ${far} far, ${up} up, lost ${lossOf(player)}. `;
+    }
+    // Who begins in water climbs out of it, and then goes over the next pool
+    await dig([-1, 0, "water"], [3, 5, "lava"]);
+    const { path, far, up } = await dash(t, player, { y: -1, ticks: 30, wait: 3 });
+    t.log("out of water and over lava", drawn(path), "lost", lossOf(player));
+    if (path.some((at, i) => i && at.up < path[i - 1].up - 0.05) || far < 5.7 || up !== 1 || lossOf(player)) bad += `out of water: ${far} far, ${up} up, lost ${lossOf(player)}. `;
+    // And who begins in lava wades through it
+    await dig([-1, 9, "lava"]);
+    const slow = await dash(t, player, { y: -1, ticks: 9, wait: 2 });
+    t.log("from lava", drawn(slow.path));
+    if (Math.abs(slow.far - FAR / 2) > 0.4 || slow.up) bad += `in lava: ${slow.far} far, ${slow.up} up. `;
+    await dig();
+    player.extinguishFire();
+    t.equal(bad, "", "pools");
+}, { ticks: 900 });
 
 test("through the air", async (t) => {
     const player = await fighter(t, { z: -20 });
@@ -470,6 +505,7 @@ test("effects, fire and lava", async (t) => {
     const way = await dash(t, player, { ticks: 30 });
     t.log("over lava", drawn(way.path), "lost", lossOf(player), player.hasComponent("minecraft:onfire"));
     t.equal(lossOf(player), 0, "lava that they passed");
+    t.ok(way.path.every(({ up }) => Math.abs(up) < 0.05), "they go through the lava, and not over it");
     t.fill(-1, -1, 3, 1, -1, 5, M + "netherrack");
     t.fill(-1, 0, 3, 1, 0, 5, M + "fire");
     await dash(t, player, { ticks: 30 });
@@ -721,10 +757,21 @@ test("what it costs", async (t) => {
     }
     t.log("with Unbreaking III", worn, "instead of", 15 * 4);
     t.ok(worn < 30, "Unbreaking does nothing");
-    // Another slot on the way
-    const turned = await dash(t, player, { ticks: 20, each: (i) => { if (i === 3) player.selectedSlotIndex = 4; } });
-    player.selectedSlotIndex = 0;
-    t.near(turned.far, FAR, 0.3, "the way with another slot");
+    // Another slot on the way: the katanas with which it began wear out, and no other ones
+    const bag = player.getComponent("minecraft:inventory").container;
+    for (const [name, other] of [["an apple", new ItemStack("minecraft:apple")], ["another katana", made()], ["nothing", undefined]]) {
+        const husk = still(t, "husk", 0, 4);
+        bag.setItem(4, other);
+        const turned = await dash(t, player, { ticks: 20, each: (i) => { if (i === 0) player.selectedSlotIndex = 4; } });
+        const held = bag.getItem(4)?.getComponent("minecraft:durability")?.damage;
+        player.selectedSlotIndex = 0;
+        t.log(`with ${name} in the hand`, turned.far, wearOf(player), held, lossOf(husk));
+        t.near(turned.far, FAR, 0.3, `the way with ${name} in the hand`);
+        t.ok(lossOf(husk) > 0, `it cuts nobody with ${name} in the hand`);
+        same(t, wearOf(player), [3, 3], `how much the katanas are worn with ${name} in the hand`);
+        t.ok(!held, "another katana is worn");
+        husk.remove();
+    }
 }, { ticks: 900 });
 
 test("creative and peaceful", async (t) => {
@@ -898,7 +945,7 @@ test("what is as solid as a block", async (t) => {
 test("a slow connection", async (t) => {
     const player = await fighter(t), husk = still(t, "husk", -4, 0);
     t.cleanup.push(() => world.getDimension("overworld").runCommand("scriptevent quality_of_life:dash_lag 0"));
-    for (const lag of [2, 4, 6]) {
+    for (const lag of [2, 4, 6, 8, 10]) {
         const five = Array.from({ length: 3 }, (_, i) => still(t, "husk", 0, 2 + i * 1.5));
         player.runCommand(`scriptevent quality_of_life:dash_lag ${lag}`);
         let most = 0;
@@ -911,7 +958,17 @@ test("a slow connection", async (t) => {
         t.ok(way.far > 5.8 && way.far < 8.6, `the way ${lag} ticks late is ${way.far}`);
         t.ok(five.every((one) => lossOf(one) > 0), "who is hit");
         for (const one of five) one.remove();
+        await t.wait(3);
+        hit(player, 1, Cause.magic);
+        await t.wait(1);
+        t.ok(lossOf(player) > 0, `nothing hurts them any more after a dash ${lag} ticks late`);
     }
+    // Nobody waits for a way that isn't there
+    t.fill(-3, 0, 1, 3, 2, 1, M + "stone");
+    await dash(t, player, { ticks: CROSSING + 1 + AFTER + 2 });
+    hit(player, 1, Cause.magic);
+    await t.wait(1);
+    t.ok(lossOf(player) > 0, "nothing hurts who stands at a wall");
 }, { ticks: 900, alone: true });
 
 test("the edge of the loaded land", async (t) => {
@@ -919,11 +976,18 @@ test("the edge of the loaded land", async (t) => {
     // Nothing is loaded far up north, where nobody is
     let edge = 0;
     for (let z = 40; z < 150; z++) if (!t.dimension.isChunkLoaded(t.at(0, 0, z))) { edge = z; break; }
-    t.log("the land ends", edge);
-    for (let i = 0; i < 1; i++) {
-        const way = await dash(t, player, { z: edge - 3, ticks: 20, wait: 1, goes: false });
-        t.log("there", drawn(way.path), "now loaded", t.dimension.isChunkLoaded(t.at(0, 0, edge)));
-    }
+    t.ok(edge > 0, "the land has no end");
+    const way = await dash(t, player, { z: edge - 3, ticks: 20, wait: 1, goes: false }), { dashes, guards, waits } = await look(t, player);
+    t.log("the land ends", edge, "there", drawn(way.path), "now loaded", t.dimension.isChunkLoaded(t.at(0, 0, edge)), { dashes, guards, waits });
+    t.ok(way.far > 0.5 && way.far < FAR + 0.3, `they get ${way.far} far`);
+    t.near(way.up, 0, 0.05, "how high they end");
+    t.ok(!dashes && !guards && waits > 0, "it goes on, or never was");
+    hit(player, 2, Cause.magic);
+    await t.wait(1);
+    t.equal(lossOf(player), 2, "what hurts them after that");
+    // They aren't stuck there
+    const back = await dash(t, player, { z: edge - 3, yaw: 180, ticks: 14, wait: 1 });
+    t.near(back.far, FAR, 0.3, "the way back");
 });
 
 test("many at once", async (t) => {
@@ -940,9 +1004,12 @@ test("many at once", async (t) => {
         }
         return times;
     };
-    t.log("ticks without", (await measure(10)).join(" "));
+    const before = await measure(14);
     for (const player of players) player.useItemInSlot(0);
-    t.log("ticks with 12 who dash through 60 husks", (await measure(14)).join(" "));
+    const during = await measure(14), sum = (times) => times.reduce((all, one) => all + one, 0);
+    t.log("ticks without", before.join(" "), "and with 12 who dash through 60 husks", during.join(" "));
+    // The server makes up for a slow tick with the next ones. So only what it can't make up for counts
+    t.ok(sum(during) < sum(before) + 200 && Math.max(...during) < 200, "it is slow");
     t.ok(players.every((player) => t.relative(player.location).z > 6.5), "they all get there");
 }, { alone: true, ticks: 900 });
 

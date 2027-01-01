@@ -24,11 +24,11 @@ IGNORED = re.compile(r"Running AutoCompaction|NO LOG FILE|telemetry|Ipv6|IPv6|po
 BAD = re.compile(r"\b(ERROR|WARN)\b|\[error\]|\[warning\]|Unhandled|Plugin \[", re.I)
 
 
-def settings(server, seed):
+def settings(server, seed, players):
     file = server / "server.properties"
     wanted = {"level-name": "test", "level-seed": seed, "gamemode": "survival", "difficulty": "normal", "allow-cheats": "true", "online-mode": "false", "allow-list": "false",
               "content-log-file-enabled": "true", "content-log-console-output-enabled": "true", "content-log-level": "info", "enable-lan-visibility": "false",
-              "view-distance": "10", "tick-distance": "6", "max-threads": "0", "default-player-permission-level": "operator",
+              "view-distance": "10", "tick-distance": "6", "max-threads": "0", "default-player-permission-level": players,
               "script-watchdog-enable-shutdown": "false", "script-watchdog-hang-threshold": "60000", "script-watchdog-spike-threshold": "5000"}
     text = file.read_text()
     for key, value in wanted.items():
@@ -55,7 +55,7 @@ def install(server, tests):
 
 
 def asked_for(what):
-    """What the files of the tests say about the world in a line of their own, such as "// world: normal" or "// seed: 7"."""
+    """What the files of the tests say about the world in a line of their own, such as "// world: normal", "// seed: 7" or "// players: visitor"."""
     scripts = BUILD / "tests/scripts"
     names = re.findall(r'import "\./(\w+\.js)"', (scripts / "main.js").read_text())
     found = [re.search(rf"(?m)^// {what}: (\S+)$", (scripts / name).read_text()) for name in names]
@@ -176,7 +176,7 @@ def count_trees(server, biome):
 def main():
     folder = Path(sys.argv[1]).resolve()
     tests = sys.argv[2] == "tests"
-    settings(folder, tests and asked_for("seed") or "4242")
+    settings(folder, tests and asked_for("seed") or "4242", tests and asked_for("players") or "operator")
     shutil.rmtree(folder / "worlds", ignore_errors=True)
     print("::group::first start, to make the world")
     first = Server(folder)
