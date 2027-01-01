@@ -230,7 +230,7 @@ Small domes built into the walls of large caves in the Overworld: a colony, but 
 
 - **The ores are part of the wall.** It is one block thick, mostly smooth basalt with some andesite, diorite and cobblestone, or cobbled deepslate below 0, and 36 to 44 of its blocks are ores. **1 or 2 of them are always diamond**,
   and you can see one from the cave. The others are random: coal, copper, iron, redstone, lapis, gold, and at most 2 emeralds. There is no chest and no door. Mine your way in anywhere.
-- **The jock sleeps until you open the wall.** It doesn't notice you through it, and nothing hurts or pushes it through it. As soon as there is a hole and it can see you, it roars, and a second later it comes. It fits through a hole
+- **The jock sleeps until you open the wall.** Through the wall it doesn't notice you, and nothing hurts or pushes it. As soon as there is a hole and it can see you, it roars, and a second later it comes. It fits through a hole
   that is 2 blocks wide and 3 high. In peaceful worlds only the gremlins are there.
 - They wait for you, also when you go far away, and don't count as the gremlins and the jock that may be around you. Nothing ever comes back: no others appear inside, and an empty Colory stays empty.
 - **They are pretty rare:** about one in every 600 × 600 blocks, and never two within 300 blocks. They are only in caves that are at least about 14 blocks wide and deep and 8 high, between heights of -50 and 50, in every biome but the deep dark, and ferrite caves
