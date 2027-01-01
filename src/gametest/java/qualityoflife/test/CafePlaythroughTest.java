@@ -466,7 +466,7 @@ public class CafePlaythroughTest extends Playthrough {
 		photograph("cafe-8-inside");
 		watch(1.3, 2.7, 2.6, 0.2, 2.0, -1.0);
 		photograph("cafe-9-counter");
-		watch(-0.2, 2.9, -0.7, -1.2, 1.7, 1.6);
+		watch(0.2, 2.6, -0.9, -0.8, 1.5, 1.5);
 		photograph("cafe-10-chests");
 		watch(1.0, 2.9, -0.6, 2.2, 1.6, 3.0);
 		photograph("cafe-11-the-door-from-inside");
