@@ -411,6 +411,13 @@ have a full bucket from an older version, right-click the ground to put the vill
   Everything else costs as much as always. It lasts 3 minutes for a light roast, 6 for a mid roast and 9 for a dark roast.
 - **Panning for gold:** in deserts and mesas, hold right-click with the pan on sand, red sand or gravel. After 2 seconds the block is gone, and sometimes a gold nugget lies there:
   in 1 of 8 blocks in deserts, and in 1 of 4 in mesas, where it can be 2 nuggets. The pan does not wear out. Sneak and right-click to place it on such a block.
+- **Tame goats:** feed a goat coffee berries. Each one tames it with a chance of 1 in 3, and you see hearts when it worked. Kids can be tamed too, and the kids of two of your goats are yours from the start.
+  - It follows you like a wolf and turns up next to you when it falls too far behind. Right-click it with an empty hand to let it stay where it is, and again to take it along.
+  - It rams your enemies: whoever attacks you or your goat, whomever you attack, and monsters within 10 blocks that it can see and reach, creepers too. It lowers its head, runs up and
+    throws them far away for 6 damage, or 3 if it is a kid. Then it rests for 4 seconds. What it kills drops experience, as with wolves. A goat that stays doesn't fight.
+  - You, villagers, iron golems and your other pets are always safe from it, and so are other players, unless you hit them first where players can fight each other. It leaves mobs that are only
+    dangerous when somebody provokes them alone, and monsters with a name or a lead, unless they attack you.
+  - It has 30 health instead of 10, and each berry heals 4. Wheat, buckets, leads, name tags and boats work as before. It no longer leaps about or rams others at random. Wild goats are the same as always.
 
 ## Installing
 

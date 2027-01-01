@@ -79,6 +79,8 @@ For 3, 6 or 9 minutes, sprinting costs you no hunger at all, and you can even sp
 
 The pan also **finds gold**: hold right-click with it on sand or gravel in a desert or a mesa to sift the block away. Sometimes a gold nugget is left, and mesas have the most.
 
+Feed coffee berries to a **goat** to tame it. It follows you like a wolf and **rams your enemies** far away, creepers too. Right-click it with an empty hand to let it stay.
+
 ### Ore gremlins
 
 Little gremlins made of rock walk around in dark caves, each with its own kind of ore growing on its head. Their eyes shine, and
@@ -244,6 +246,7 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 - New: the French press, made of a glass bottle, a pan and another glass bottle. It brews coffee out of 2 roasted beans and a water bottle.
 - New: coffee. Sprinting costs no hunger for 3, 6 or 9 minutes.
 - New: panning for gold. Hold right-click with the pan on sand, red sand or gravel in deserts and mesas.
+- New: goats can be tamed with coffee berries. They follow you and ram your enemies. Wild goats are the same as before.
 
 ## Changelog for 1.11.1
 
