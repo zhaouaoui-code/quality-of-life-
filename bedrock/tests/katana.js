@@ -636,6 +636,231 @@ test("players, with armor, yellow hearts and a totem", async (t) => {
     same(t, died, [entityAttack, player.name], "who killed the other player");
 }, { ticks: 900 });
 
+const IRON = { Head: "iron_helmet", Chest: "iron_chestplate", Legs: "iron_leggings", Feet: "iron_boots" };
+/** Puts all armor on somebody, or takes it off. */
+const clothe = (t, who, armor, enchantments) => Object.keys(IRON).forEach((slot) => t.wear(who, slot, armor?.[slot] && made(M + armor[slot], enchantments)));
+const armorOf = (who) => Object.keys(IRON).map((slot) => who.getComponent("minecraft:equippable").getEquipment(EquipmentSlot[slot]));
+/** Three players: one with two katanas, somebody in front of that one, and a friend beside them with a strong sword. */
+async function three(t) {
+    const player = t.player(0, 0, 0), victim = t.player(0, 0, 2), friend = t.player(2, 0, 2);
+    await t.wait(20);
+    arm(t, player, KATANA, KATANA);
+    arm(t, friend, made(`${M}netherite_sword`, { sharpness: 5 }));
+    return { player, victim, friend, x: 0, z: 0 };
+}
+/** One click, while other things happen some ticks later. */
+function clickWith(t, two, things, ticks) {
+    for (const [tick, thing] of things) system.runTimeout(thing, tick);
+    return click(t, two, ticks);
+}
+/** Gives somebody yellow hearts, steps of four health each, and waits until they can be hurt. */
+async function yellow(t, two, steps) {
+    two.victim.removeEffect("absorption");
+    full(two.victim);
+    await t.wait(13);
+    if (steps) two.victim.addEffect("absorption", 400, { amplifier: steps - 1 });
+    face(t, two);
+    await t.wait(2);
+}
+/** How much is left in the yellow hearts of somebody. This uses them up. */
+async function yellowLeft(t, victim) {
+    await t.wait(13);
+    let left = 0, lost = 0;
+    while (lost === 0) {
+        full(victim);
+        const before = healthOf(victim).currentValue;
+        victim.applyDamage(18, { cause: EntityDamageCause.override });
+        lost = before - healthOf(victim).currentValue;
+        left += 18 - lost;
+        await t.wait(1);
+    }
+    full(victim);
+    victim.removeEffect("absorption");
+    return round(left);
+}
+
+test("yellow hearts lose what red ones would", async (t) => {
+    const two = await three(t);
+    const { player, victim, friend } = two;
+    const strong = () => { friend.lookAtEntity(victim); friend.attackEntity(victim); };
+    for (const [name, main, off, steps, expected] of [
+        ["two plain ones", {}, {}, 10, 40 - 14], ["a sharp one first", { sharpness: 5 }, {}, 10, 40 - 20], ["a sharp one second", {}, { sharpness: 5 }, 10, 40 - 20],
+        ["more than all hearts of a player", { sharpness: 5 }, { sharpness: 5 }, 15, 60 - 48.54],
+    ]) {
+        arm(t, player, made(KATANA, main), made(KATANA, off));
+        if (steps === 15) player.addEffect("strength", 100, { amplifier: 1 });
+        await yellow(t, two, steps);
+        same(t, await click(t, two), {}, `${name}: no red hearts`);
+        player.removeEffect("strength");
+        t.near(await yellowLeft(t, victim), expected, 0.02, `${name}: what is left of the yellow ones`);
+    }
+    arm(t, player, KATANA, KATANA);
+    await yellow(t, two, 10);
+    player.teleport(t.at(0.5, 2, 0.5));
+    await t.wait(4);
+    player.lookAtEntity(victim);
+    same(t, await click(t, two), {}, "a critical hit: no red hearts");
+    t.near(await yellowLeft(t, victim), 40 - 17.5, 0.02, "a critical hit: what is left of the yellow ones");
+    // The second one goes through the yellow hearts
+    arm(t, player, made(KATANA, { sharpness: 5 }), KATANA);
+    await yellow(t, two, 4);
+    t.near((await click(t, two))[3], 4, 0.02, "what 13 and 7 do to 16 yellow hearts and 20 red ones");
+    // A few red hearts below them
+    for (const [red, lives] of [[5, true], [3, false]]) {
+        await yellow(t, two, 4);
+        healthOf(victim).setCurrentValue(red);
+        const died = [], hook = world.afterEvents.entityDie.subscribe(({ deadEntity, damageSource }) => { if (deadEntity.id === victim.id) died.push(damageSource.cause, damageSource.damagingEntity?.name); });
+        await click(t, two);
+        world.afterEvents.entityDie.unsubscribe(hook);
+        same(t, died, lives ? [] : [entityAttack, player.name], `13 and 7 on 16 yellow hearts and ${red} red ones`);
+        if (lives) t.near(t.health(victim), red - 4, 0.02, "what is left of them");
+    }
+    victim.respawn();
+    await t.wait(20);
+    // Somebody else hits harder in between, 8 more than the first one
+    arm(t, player, KATANA, KATANA);
+    await yellow(t, two, 4);
+    const losses = await clickWith(t, two, [[1, strong]]);
+    t.log("16 yellow hearts and a stronger hit in between", losses);
+    t.near(sum(losses), 7 + 8 + 7 - 16, 0.02, "what the three of them do to the red ones");
+    await yellow(t, two, 10);
+    same(t, await clickWith(t, two, [[1, strong]]), {}, "40 yellow hearts and a stronger hit in between");
+    t.near(await yellowLeft(t, victim), 40 - 22, 0.02, "what is left of them after that");
+}, { ticks: 900 });
+
+test("somebody else hits harder in between", async (t) => {
+    const two = await three(t);
+    const { player, victim, friend } = two;
+    const netherite = { Head: "netherite_helmet", Chest: "netherite_chestplate", Legs: "netherite_leggings", Feet: "netherite_boots" };
+    victim.addEffect("health_boost", 20000, { amplifier: 9, showParticles: false });
+    for (const [name, armor, enchantments] of [["no armor"], ["iron", IRON], ["netherite with Protection IV", netherite, { protection: 4 }]]) {
+        clothe(t, victim, armor, enchantments);
+        const alone = (await fresh(t, two))[0], worn = wearOf(other(player));
+        for (const tick of [1, 2]) {
+            full(victim);
+            await t.wait(13);
+            face(t, two);
+            friend.lookAtEntity(victim);
+            await t.wait(2);
+            const losses = await clickWith(t, two, [[tick, () => friend.attackEntity(victim)]]);
+            t.log(name, tick, losses);
+            t.ok(losses[tick] > 0, `${name}: the other one hits too`);
+            t.near(losses[3], alone, 0.05, `${name}: the second hit`);
+        }
+        t.equal(wearOf(other(player)) - worn, 2, `${name}: how much the other katana is worn`);
+    }
+    clothe(t, victim);
+    const cow = still(t, `${M}cow`, 0, 2);
+    cow.addEffect("health_boost", 20000, { amplifier: 9, showParticles: false });
+    victim.teleport(t.at(8.5, 0, 8.5));
+    await t.wait(5);
+    friend.lookAtEntity(cow);
+    face(t, { ...two, victim: cow });
+    full(cow);
+    await t.wait(2);
+    same(t, await clickWith(t, { ...two, victim: cow }, [[1, () => friend.attackEntity(cow)]]), { 0: 7, 1: 8, 3: 7 }, "a cow");
+});
+
+test("a shield that is there in between", async (t) => {
+    const two = await three(t);
+    const { player, victim } = two;
+    const shield = async (sneaks, things) => {
+        t.wear(victim, "Offhand", `${M}shield`);
+        full(victim);
+        victim.isSneaking = sneaks;
+        face(t, two);
+        await t.wait(20);
+        face(t, two);
+        victim.lookAtLocation(t.at(0.5, 1, 9));
+        await t.wait(4);
+        const worn = wearOf(other(player)), hurts = [];
+        const hook = world.beforeEvents.entityHurt.subscribe(({ hurtEntity }) => { if (hurtEntity.id === victim.id) hurts.push(system.currentTick); });
+        const losses = await clickWith(t, two, things);
+        world.beforeEvents.entityHurt.unsubscribe(hook);
+        victim.isSneaking = false;
+        return { losses, worn: wearOf(other(victim)), katana: wearOf(other(player)) - worn };
+    };
+    // A hit wears a shield out by 1 more than it does
+    same(t, await shield(true, [[1, () => victim.lookAtEntity(player)]]), { losses: { 0: 7 }, worn: 8, katana: 0 }, "turned to the second hit");
+    same(t, await shield(true, []), { losses: { 0: 7, 3: 7 }, worn: 0, katana: 1 }, "turned away");
+    arm(t, player, KATANA, made(KATANA, { sharpness: 5 }));
+    same(t, await shield(true, [[1, () => victim.lookAtEntity(player)]]), { losses: { 0: 7 }, worn: 14, katana: 0 }, "turned to a sharp second hit");
+    arm(t, player, KATANA, KATANA);
+    for (const tick of [0, 1, 2]) {
+        const raised = await shield(false, [[1, () => victim.lookAtEntity(player)], [tick, () => { victim.isSneaking = true; }]]);
+        t.log("raised after", tick, raised);
+        t.ok(raised.losses[3] ? raised.worn === 0 && raised.losses[3] === 7 : raised.worn === 8, `raised ${tick} ticks after the first hit: ${JSON.stringify(raised)}`);
+    }
+});
+
+test("what the second hit does to other things that somebody wears", async (t) => {
+    const two = await three(t);
+    const { victim } = two, elytra = `${M}elytra`;
+    const most = new ItemStack(elytra).getComponent("minecraft:durability").maxDurability;
+    clothe(t, victim, IRON);
+    for (const damage of [0, 100, most - 1]) {
+        t.wear(victim, "Chest", made(elytra, {}, damage));
+        t.ok((await fresh(t, two))[3] > 0, "the second hit");
+        const [head, chest] = armorOf(victim);
+        t.equal(`${chest?.typeId} ${wearOf(chest)}`, `${elytra} ${damage}`, "the elytra");
+        t.ok(wearOf(head) > 0, "the helmet is worn");
+    }
+    // The second hit uses it up
+    const spores = new ItemStack(`${Q}spore_chestplate`);
+    spores.getComponent("minecraft:durability").damage = spores.getComponent("minecraft:durability").maxDurability - 2;
+    t.wear(victim, "Chest", spores);
+    t.ok((await fresh(t, two))[3] > 0, "the second hit");
+    await t.wait(3);
+    t.equal(`${armorOf(victim)[1]?.typeId} ${t.carried(victim, `${Q}spore_chestplate_broken`)}`, "undefined 1", "a spore chestplate breaks into its pieces");
+}, { ticks: 400 });
+
+test("somebody who was hurt a moment before the click", async (t) => {
+    const two = await three(t);
+    const { player, victim, friend } = two;
+    const cow = { ...two, victim: still(t, `${M}cow`, 20) }, { fireTick, magic } = EntityDamageCause;
+    for (const one of [victim, cow.victim]) one.addEffect("health_boost", 20000, { amplifier: 9, showParticles: false });
+    const after = async (who, damage, cause, ago, message) => {
+        face(t, who);
+        full(who.victim);
+        await t.wait(13);
+        face(t, who);
+        const before = t.health(who.victim);
+        who.victim.applyDamage(damage, { cause, damagingEntity: cause === entityAttack ? friend : undefined });
+        const did = before - t.health(who.victim);
+        if (ago) await t.wait(ago);
+        const losses = await click(t, who);
+        t.log(message, did, losses);
+        return { together: round(did + losses[0]), second: losses[3] };
+    };
+    for (const who of [cow, two]) {
+        if (who === cow) victim.teleport(t.at(12.5, 0, 12.5));
+        else cow.victim.teleport(t.at(12.5, 0, 12.5));
+        const name = who === cow ? "a cow" : "a player";
+        // A wolf bites and a goat rams, and the click only adds what it is stronger
+        for (const [damage, cause, ago] of [[4, entityAttack, 4], [6, entityAttack, 4], [6, entityAttack, 9], [4, entityAttack, 11], [1, fireTick, 0], [3, magic, 2]]) {
+            const { together, second } = await after(who, damage, cause, ago, `${name}, ${damage} by ${cause} ${ago} ticks ago`);
+            t.near(together, ago > 10 ? damage + 7 : 7, 0.02, `${name}: ${damage} by ${cause} and the first hit`);
+            t.near(second, 7, 0.02, `${name}: the second hit after ${damage} by ${cause}`);
+        }
+    }
+    clothe(t, victim, IRON);
+    const alone = (await fresh(t, two))[0];
+    for (const [damage, ago] of [[4, 4], [6, 4], [6, 0]]) {
+        const { together, second } = await after(two, damage, entityAttack, ago, `iron armor, ${damage}, ${ago} ticks ago`);
+        t.near(together, alone, 0.05, `iron armor: ${damage} and the first hit`);
+        t.near(second, alone, 0.05, `iron armor: the second hit after ${damage}`);
+    }
+    // What can't do more than that doesn't count as a hit
+    full(victim);
+    await t.wait(13);
+    face(t, two);
+    victim.applyDamage(8, { cause: entityAttack, damagingEntity: friend });
+    await t.wait(4);
+    const worn = wearOf(other(player));
+    same(t, await click(t, two), {}, "a click after a stronger hit");
+    t.equal(wearOf(other(player)), worn, "no second hit after it");
+}, { ticks: 900 });
+
 test("no second hit where players can't hurt each other", async (t) => {
     const player = t.player(0, 0, 0), victim = t.player(0, 0, 2);
     await t.wait(20);
