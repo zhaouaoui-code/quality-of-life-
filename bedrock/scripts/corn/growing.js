@@ -25,8 +25,6 @@ const LATER = 1200;
 const TOO_NEAR = 40;
 /** How far the leaves of trees reach that stand in the maze. */
 const CROWN = 8, TALLEST = 34;
-/** How many of the villages that have room for a maze have none all the same. */
-const WITHOUT = 0.1;
 
 const overworld = () => world.getDimension("overworld");
 
@@ -66,7 +64,7 @@ async function grow(village) {
         const ground = new Ground(dimension, { x: village.x - HALF, z: village.z - HALF }, 2 * HALF);
         await slowly(ground.read());
         const dice = new Dice(mix(village.x, village.z, Number(BigInt.asIntN(32, BigInt(world.seed)))));
-        if (!isVillage(ground) || dice.chance(WITHOUT)) return null;
+        if (!isVillage(ground)) return null;
         const found = await slowly(makePlan(ground, dice));
         if (!found) return null;
         plan = found.plan;

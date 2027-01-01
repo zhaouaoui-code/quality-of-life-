@@ -21,8 +21,8 @@ export const isPlant = (type) => PLANTS.has(type);
 export const isLog = (type) => type.startsWith("minecraft:") && type.endsWith("_log") && !type.includes("stripped");
 /** @param {string} type */
 export const isLeaves = (type) => type.endsWith("_leaves") || type.endsWith("_leaves_flowered");
-/** Houses, and not the paths, fields and lamps between them. */
-const HOUSE = /_planks$|_stairs$|cobblestone$|stripped_|terracotta$|glass|_door$|:bed$|bell$/;
+/** What houses are made of, and how many columns of it are around one at least. There are fewer at lamps and wells. */
+const HOUSE = /:(oak|spruce|birch|cobblestone)_(planks|stairs)$|cobblestone$|stripped_|terracotta$|glass|_door$|:bed$/, MANY = 4;
 
 /** What is in a column. Snow, sand and rock count as water, because there is no maze either. */
 export const FREE = 0, WET = 1, BUILT = 2, TREE = 3;
@@ -60,6 +60,13 @@ export class Ground {
         return { x: this.from.x + Math.floor(column / this.size), z: this.from.z + column % this.size };
     }
 
+    /** The eight columns around one. @param {number} column */
+    around(column) {
+        const { size } = this, x = Math.floor(column / size), z = column % size, found = [];
+        for (let a = Math.max(0, x - 1); a <= Math.min(size - 1, x + 1); a++) for (let c = Math.max(0, z - 1); c <= Math.min(size - 1, z + 1); c++) if (a !== x || c !== z) found.push(a * size + c);
+        return found;
+    }
+
     /** Reads all of it. Its land has to be loaded. */
     * read() {
         const { dimension, from, size } = this, houses = [];
@@ -76,8 +83,9 @@ export class Ground {
                 }
             }
         }
-        this.houses = houses.length;
-        yield* this.spread(houses);
+        const all = new Set(houses), real = houses.filter((column) => this.around(column).filter((other) => all.has(other)).length >= MANY);
+        this.houses = real.length;
+        yield* this.spread(real);
     }
 
     /** Returns whether there is a house. @param {number} x @param {number} z @param {number} column */
@@ -105,12 +113,10 @@ export class Ground {
 
     /** Works out for every column how far the nearest house is, in steps to all eight sides. @param {number[]} houses */
     * spread(houses) {
-        const { far, house, size } = this;
+        const { far, house } = this;
         for (const column of houses) [far[column], house[column]] = [0, column];
         for (const [i, column] of houses.entries()) {
-            const x = Math.floor(column / size), z = column % size;
-            for (let a = Math.max(0, x - 1); a <= Math.min(size - 1, x + 1); a++) for (let c = Math.max(0, z - 1); c <= Math.min(size - 1, z + 1); c++) {
-                const next = a * size + c;
+            for (const next of this.around(column)) {
                 if (far[next] !== FAR) continue;
                 [far[next], house[next]] = [far[column] + 1, house[column]];
                 houses.push(next);

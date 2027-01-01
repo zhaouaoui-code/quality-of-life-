@@ -13,7 +13,7 @@ export const WIDE = AREA.east - AREA.west + 1, DEEP = AREA.south - AREA.north + 
 /** So many blocks around that there are no houses, paths, fields or water. */
 const GAP = 5;
 /** How far the nearest house may be from the entrance, and how many blocks closer to houses the rest of the maze may be. */
-const FARTHEST = 30, NEAREST = 3;
+const FARTHEST = 36, NEAREST = 3;
 /** How uneven the ground may be: how much the land may be changed in one column and on average, how high the highest column may be above the lowest one, and how high a step at the edge. */
 const MOST_CHANGE = 3, MEAN_CHANGE = 0.8, MOST_RISE = 7, MOST_EDGE = 1;
 /** How far apart the places are that it looks at, and how many of the best ones it looks at closely. */

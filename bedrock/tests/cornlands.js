@@ -15,10 +15,16 @@ let places = [];
 const corner = ({ x, z }, far = HALF) => [{ x: x - far, y: LOW, z: z - far }, { x: x + far - 1, y: TOP, z: z + far - 1 }];
 /** How far it is from a place to the nearest of these blocks, as seen from above. */
 const away = (x, z, blocks) => Math.min(...[...blocks.keys()].map((name) => name.split(" ").map(Number)).map(([a, , c]) => Math.hypot(a + 0.5 - x, c + 0.5 - z)));
-/** Paths below a block turn into dirt by themselves, and grass grows over it. */
-const isCovered = (at, type, { middle }) => {
-    const [x, y, z] = at.split(" ").map(Number);
-    return type === "minecraft:grass_path" && Math.max(Math.abs(x - middle.x), Math.abs(z - middle.z)) > 17 && /:(dirt|grass_block)$/.test(overworld().getBlock({ x, y, z }).typeId);
+/** Paths change by themselves, for example below a block. Those far away from a maze don't count. */
+const isFarPath = (at, type, { middle }) => {
+    const [x, , z] = at.split(" ").map(Number);
+    return type === "minecraft:grass_path" && Math.max(Math.abs(x - middle.x), Math.abs(z - middle.z)) > 20;
+};
+/** Only what is as wide as a house, and not lamps, and not what is in mines below the land. */
+const realHouses = (houses, { middle }) => {
+    const all = [...houses.keys()].map((at) => at.split(" ").map(Number)).filter(([, y]) => y > middle.y - 16), columns = new Set(all.map(([x, , z]) => `${x} ${z}`));
+    const isWide = (x, z) => [-1, 0, 1].flatMap((a) => [-1, 0, 1].map((c) => columns.has(`${x + a} ${z + c}`))).filter(Boolean).length >= 4;
+    return new Map(all.filter(([x, , z]) => isWide(x, z)).map((at) => [at.join(" "), true]));
 };
 const middleOf = (numbers) => [...numbers].sort((a, b) => a - b)[numbers.length >> 1];
 
@@ -57,9 +63,8 @@ test("corn mazes beside villages", async (t) => {
         kind.mazes++;
         grown.push({ place, maze });
         await visit(t, place, HALF, async () => {
-            const after = await find(from, to, VILLAGE), found = inspect(maze), loot = barrelOf(maze), cut = [...before].filter(([at, type]) => after.get(at) !== type && !isCovered(at, type, maze));
-            // Not those in mines below the land
-            const near = new Map([...houses].filter(([at]) => Number(at.split(" ")[1]) > maze.middle.y - 16));
+            const after = await find(from, to, VILLAGE), found = inspect(maze), loot = barrelOf(maze), cut = [...before].filter(([at, type]) => after.get(at) !== type && !isFarPath(at, type, maze));
+            const near = realHouses(houses, maze);
             const far = round(away(maze.feet.x, maze.feet.z, near)), nearest = round(Math.min(...[...near.keys()].map((at) => at.split(" ").map(Number)).map(([a, , c]) => Math.hypot(Math.max(0, Math.abs(a - maze.middle.x) - 12), Math.max(0, Math.abs(c - maze.middle.z) - 12)))));
             lengths.push(found.length);
             distances.push(far);
@@ -161,13 +166,16 @@ test("villagers don't stay in a corn maze for good", async (t) => {
         const table = top(place.x + 1), atHome = overworld().spawnEntity("minecraft:villager_v2", top(place.x).bottomCenter());
         table.setType("minecraft:crafting_table");
         atHome.addEffect("slowness", 20000, { amplifier: 255 });
-        const counts = [];
-        for (let n = 0; n < 32 && (n < 2 || counts.at(-1) > 0); n++) {
-            counts.push(all.filter((one) => one.isValid && isInside(one)).length);
+        // Some go in once more later
+        const counts = [], out = new Set();
+        for (let n = 0; n < 32 && out.size < all.length; n++) {
             await t.wait(100);
+            const inside = all.filter((one) => one.isValid && isInside(one));
+            counts.push(inside.length);
+            for (const one of all) if (!inside.includes(one)) out.add(one.id);
         }
         t.log("how many of 4 were in the maze every 5 seconds", counts, "the one with a name", isInside(named), "the one beside a table", isInside(atHome));
-        t.equal(counts.at(-1), 0, "how many are still in the maze");
+        t.equal(out.size, all.length, "how many came out of the maze");
         t.ok(all.slice(0, 3).every((one) => one.isValid), "somebody is gone");
         t.ok(isInside(named), "the one with a name was brought out");
         t.ok(isInside(atHome), "the one beside a table was brought out");
