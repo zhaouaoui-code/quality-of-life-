@@ -745,12 +745,13 @@ test("what harms it", async (t) => {
 test("throw at something else", async (t) => {
     const player = t.player(0, 0, 0), other = t.player(0, 0, 6);
     await t.wait(10);
-    const shoot = async (target) => {
+    const shoot = async (target, prepare) => {
         await t.wait(22);
         // Some of them push the player away
         player.teleport(t.at(0.5, 0, 0.5));
         await give(t, player);
         await look(t, player, middle(target));
+        prepare?.();
         await press(t, player);
         t.equal(flying(t).length, 1, "it flies");
         await t.until(() => inSlot(player), 120, "it comes back");
@@ -768,12 +769,8 @@ test("throw at something else", async (t) => {
     t.equal(t.health(breeze), 30, "breezes throw it back");
     breeze.remove();
     const cow = await dummy(t, "minecraft:cow", 0, 0, 7, 20);
-    await t.wait(22);
-    await give(t, player);
-    await look(t, player, middle(cow));
-    const item = t.dimension.spawnItem(new ItemStack("minecraft:cobblestone"), t.at(0.5, 1.2, 4));
-    await press(t, player);
-    await t.until(() => inSlot(player), 120, "it comes back");
+    let item;
+    await shoot(cow, () => { item = t.dimension.spawnItem(new ItemStack("minecraft:cobblestone"), t.at(0.5, 1.2, 4)); });
     t.equal([t.health(cow), item.isValid].join(), "12,true", "items are not in the way");
     cow.remove();
     const boat = t.spawn("minecraft:boat", 0, 0, 6);
