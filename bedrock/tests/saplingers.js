@@ -121,12 +121,32 @@ for (const [kind, { treat, trunk, log, leaves, blocks, tall, also = [] }] of Obj
     }, { ticks: 1500 });
 }
 
+test("rays", async (t) => {
+    const types = ["dirt", "smooth_stone_slab", "oak_fence", "white_carpet", "snow_layer", "oak_log", "oak_leaves", "farmland", "chest", "glass", "spruce_stairs", "air", "water", "vine"];
+    types.forEach((type, i) => {
+        t.set(i * 2, 4, 0, `minecraft:${type}`);
+        t.set(i * 2, 4, 3, `minecraft:${type}`);
+        t.set(i * 2, 5, 3, "minecraft:stone");
+        t.set(i * 2, 4, 6, `minecraft:${type}`);
+        t.set(i * 2, 5, 6, "minecraft:smooth_stone_slab");
+    });
+    await t.wait(3);
+    for (const [name, z, up, far] of [["inside", 0, 0.999, 0.99], ["above", 0, 1.01, 1], ["below stone", 3, 1.01, 1], ["below a slab", 6, 1.01, 1], ["inside, below stone", 3, 0.999, 0.99]]) {
+        t.log(name, types.map((type, i) => {
+            const hit = t.dimension.getBlockFromRay(t.at(i * 2 + 0.5, 4 + up, z + 0.5), { x: 0, y: -1, z: 0 }, { maxDistance: far, includePassableBlocks: false });
+            return `${type} ${hit ? `${hit.block.y - t.at(0, 4, 0).y} ${hit.face} ${Math.round(hit.faceLocation.y * 1000) / 1000}` : "-"}`;
+        }));
+    }
+});
+
 // The speed of time for leaves is the same everywhere, so these run alone.
 for (const [name, kinds] of /** @type {[string, string[]][]} */ ([["first", TREES.slice(0, 4)], ["other", TREES.slice(4)]])) {
     test(`the ${name} trees never lose a leaf, until somebody chops them`, async (t) => {
         /** @type {[number, number][]} */
         const spots = [[-17, -17], [17, -17], [-17, 17], [17, 17]];
         const player = t.player(0, 0, 0);
+        console.info("[CONSOLE] tickingarea list all-dimensions");
+        t.log("not loaded", [-40, -24, -8, 8, 24, 40].flatMap((x) => [-40, -24, -8, 8, 24, 40].filter((z) => !t.dimension.isChunkLoaded(t.at(x, 0, z))).map((z) => `${x} ${z}`)));
         await t.until(() => [-36, 0, 36].every((x) => [-36, 0, 36].every((z) => t.dimension.isChunkLoaded(t.at(x, 0, z)))), 400, "the land is loaded");
         for (const [i, kind] of kinds.entries()) {
             const saplinger = plant(t, kind, ...spots[i]);
