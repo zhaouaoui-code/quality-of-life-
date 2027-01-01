@@ -248,7 +248,7 @@ def roots(pack, name):
         "material_instances": {"*": next(iter(materials.values())), **materials},
         "collision_box": False,
         "selection_box": {"origin": [-8, 0, -8], "size": [16, 4, 16]},
-        "destructible_by_mining": {"base_time_to_destroy": 3 if name == "slowing_roots" else 4.5},
+        "destructible_by_mining": {"base_time_to_destroy": 3},
         "destructible_by_explosion": {"explosion_resistance": 0},
         "light_dampening": 0,
         "map_color": "#6b5138" if name == "slowing_roots" else "#2f6f68",

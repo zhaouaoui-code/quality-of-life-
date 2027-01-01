@@ -1,4 +1,4 @@
-import { EnchantmentType, EquipmentSlot, GameMode, ItemStack, world } from "@minecraft/server";
+import { Direction, EnchantmentType, EquipmentSlot, GameMode, ItemStack, world } from "@minecraft/server";
 import { test } from "./harness.js";
 
 const KINDS = { brown: "brown_mushroom", red: "red_mushroom", warped: "warped_fungus", crimson: "crimson_fungus" };
@@ -185,26 +185,40 @@ test("a second ball renews roots, and another kind replaces them", async (t) => 
     t.equal(t.count(-4, 0, -4, 4, 0, 4, SLOWING), 13, "slowing roots after a brown ball");
 }, { ticks: 900 });
 
-test("measure: where roots go", async (t) => {
-    const rows = [["minecraft:stone", {}], ["minecraft:smooth_stone_slab", {}], ["minecraft:smooth_stone_slab", { "minecraft:vertical_half": "top" }], ["minecraft:oak_stairs", {}], ["minecraft:oak_stairs", { upside_down_bit: true }], ["minecraft:chest", {}],
-        ["minecraft:oak_fence", {}], ["minecraft:glass_pane", {}], ["minecraft:glass", {}], ["minecraft:oak_leaves", {}], ["minecraft:farmland", {}], ["minecraft:soul_sand", {}], ["minecraft:hopper", {}], ["minecraft:crafting_table", {}], ["minecraft:water", {}]];
-    for (const [i, [type, states]] of rows.entries()) {
-        const x = i % 5 * 8 - 16;
-        const z = Math.floor(i / 5) * 8 - 8;
+test("measure: rays down", async (t) => {
+    const types = ["planks:oak", "oak_planks", "crafting_table", "glass", "chest", "hopper", "oak_fence", "glass_pane", "iron_bars", "stone_brick_wall", "oak_leaves", "enchanting_table", "composter", "cauldron", "scaffolding", "barrel", "honey_block", "slime", "snow", "cactus", "anvil", "bed", "ice", "farmland", "grass_path", "soul_sand", "mud", "lectern", "daylight_detector", "carpet", "red_carpet", "piston", "tinted_glass", "azalea", "moss_carpet"].filter((n) => !n.includes(":"));
+    for (const [i, name] of types.entries()) {
+        const at = t.at(i - 18, 1, 0);
+        try { t.set(i - 18, 1, 0, `minecraft:${name}`); } catch { t.log("no block", name); continue; }
+        const ray = (x, z, maxDistance, includeTypes) => {
+            const hit = t.dimension.getBlockFromRay({ x: at.x + x, y: at.y + 1.01, z: at.z + z }, { x: 0, y: -1, z: 0 }, { maxDistance, includePassableBlocks: false, includeLiquidBlocks: false, ...(includeTypes ? { includeTypes } : {}) });
+            return hit ? `${hit.face}${hit.block.location.y - at.y}:${r(hit.faceLocation.y)}` : "-";
+        };
+        t.log(name, "middle", ray(0.5, 0.5, 1), "corner", ray(0.02, 0.02, 1), "with types", ray(0.5, 0.5, 1, [`minecraft:${name}`]), "half", ray(0.5, 0.5, 0.5));
+    }
+});
+
+test("roots cover whole blocks, built ones too, but nothing else", async (t) => {
+    const rows = [["stone", 9], ["oak_planks", 9], ["glass", 9], ["crafting_table", 9], ["barrel", 9], ["farmland", 9], ["soul_sand", 9], ["grass_path", 9], ["smooth_stone_slab", 9, { "minecraft:vertical_half": "top" }], ["oak_stairs", 9, { upside_down_bit: true }],
+        ["smooth_stone_slab", 0], ["oak_stairs", 0], ["chest", 0], ["oak_fence", 0], ["glass_pane", 0], ["oak_leaves", 0, { persistent_bit: true }], ["hopper", 0], ["water", 0]];
+    for (const [i, [type, , states]] of rows.entries()) {
+        const x = i % 6 * 8 - 20;
+        const z = Math.floor(i / 6) * 8 - 8;
         t.fill(x - 2, 0, z - 2, x + 2, 0, z + 2, "minecraft:stone");
-        t.fill(x - 1, 1, z - 1, x + 1, 1, z + 1, type, states);
-        if (type === "minecraft:water") t.fill(x - 3, 0, z - 3, x + 3, 1, z + 3, type);
+        t.fill(x - 1, 1, z - 1, x + 1, 1, z + 1, `minecraft:${type}`, states);
+        if (type === "water") t.fill(x - 3, 0, z - 3, x + 3, 1, z + 3, "minecraft:water");
         dropBall(t, "warped", x, z, 4);
     }
-    const hits = [];
-    world.afterEvents.projectileHitBlock.subscribe((e) => { if (Math.abs(e.location.x - t.origin.x) < 60) hits.push([e.projectile.typeId, e.projectile.isValid, e.getBlockHit().block.typeId, e.getBlockHit().face]); });
     await t.wait(30);
-    for (const [i, [type, states]] of rows.entries()) {
-        const x = i % 5 * 8 - 16;
-        const z = Math.floor(i / 5) * 8 - 8;
-        t.log(type, states, "on it", t.count(x - 1, 2, z - 1, x + 1, 2, z + 1, THORNY), "beside", t.count(x - 2, 1, z - 2, x + 2, 1, z + 2, THORNY), "on the ground", t.count(x - 3, 0, z - 3, x + 3, 0, z + 3, THORNY));
+    const wrong = [];
+    for (const [i, [type, wanted]] of rows.entries()) {
+        const x = i % 6 * 8 - 20;
+        const z = Math.floor(i / 6) * 8 - 8;
+        const top = t.count(x - 1, 2, z - 1, x + 1, 2, z + 1, THORNY);
+        if (top !== wanted) wrong.push(`${top} roots on ${type}`);
+        t.equal(t.count(x - 3, 0, z - 3, x + 3, 3, z + 3, THORNY), type === "water" ? 0 : top + 4, `all roots around ${type}`);
     }
-    t.log("hits", hits.length, hits.slice(0, 3));
+    t.equal(wrong.join(), "", "roots on other blocks");
 });
 
 test("roots slow everybody down, and nobody jumps over them", async (t) => {
@@ -280,7 +294,7 @@ test("roots go with their ground, with water and with lava", async (t) => {
     for (const { x, name } of [{ x: -12, name: "ground" }, { x: 0, name: "water" }, { x: 12, name: "lava" }]) {
         t.fill(x - 2, 0, -2, x + 2, 0, 2, THORNY);
         if (name === "ground") t.set(x, -1, 0, "minecraft:air");
-        else t.set(x, 1, 0, `minecraft:${name}`);
+        else t.set(x, 1, 0, `minecraft:flowing_${name}`);
     }
     await t.wait(10);
     t.ok(t.block(-12, 0, 0).isAir, "roots stay without ground");
@@ -288,8 +302,7 @@ test("roots go with their ground, with water and with lava", async (t) => {
     await t.wait(60);
     t.log("left in water", t.count(-2, 0, -2, 2, 0, 2, THORNY), "left in lava", t.count(10, 0, -2, 14, 0, 2, THORNY), census(t, 10, 0, -2, 14, 1, 2));
     t.equal(t.count(-2, 0, -2, 2, 0, 2, THORNY), 0, "roots in water");
-    await t.wait(150);
-    t.log("left in lava later", t.count(10, 0, -2, 14, 0, 2, THORNY));
+    await t.until(() => t.count(10, 0, -2, 14, 0, 2, THORNY) < 15, 200, "roots in lava");
     t.equal(t.entities("minecraft:item").length, 0, "items");
 });
 
@@ -326,3 +339,138 @@ for (const ground of ["grass_block", "netherrack"]) {
         t.ok((all.fire ?? 0) + (all.soul_fire ?? 0) >= 20, "flames");
     });
 }
+
+/** The blocks that somebody is stuck in. */
+function stuckIn(t, entity) {
+    const { center, extent } = entity.getAABB();
+    const found = [];
+    for (let x = Math.floor(center.x - extent.x + 0.01); x <= Math.floor(center.x + extent.x - 0.01); x++)
+        for (let y = Math.floor(center.y - extent.y + 0.15); y <= Math.floor(center.y + extent.y - 0.01); y++)
+            for (let z = Math.floor(center.z - extent.z + 0.01); z <= Math.floor(center.z + extent.z - 0.01); z++) {
+                const type = t.dimension.getBlock({ x, y, z }).typeId;
+                if (/_log$|_leaves$|_stem$|wart_block|shroomlight|dirt|grass_block|nylium|stone|farmland/.test(type) && !/melon|pumpkin/.test(type)) found.push(type);
+            }
+    return found;
+}
+
+test("nobody gets stuck in what grows", async (t) => {
+    t.fill(-20, -1, -8, 20, -1, 8, "minecraft:grass_path");
+    const cows = [];
+    for (const x of [-12, 12]) for (const [dx, dz] of [[-3, -3], [0, -3], [3, -3], [-3, 0], [3, 0], [-3, 3], [0, 3], [3, 3]]) cows.push(t.spawn("minecraft:cow", x + dx, 0, dz));
+    const player = t.player(-12, 0, 2);
+    await t.wait(20);
+    for (let round = 0; round < 3; round++) {
+        dropBall(t, "red", -12, 0, 5);
+        dropBall(t, "crimson", 12, 0, 5);
+        const seen = new Set();
+        for (let i = 0; i < 40; i++) {
+            await t.wait(1);
+            for (const one of [...cows, player]) if (one.isValid) for (const type of stuckIn(t, one)) seen.add(`${one.typeId} in ${type}`);
+        }
+        t.log("round", round, [...seen]);
+        t.equal([...seen].join(), "", "stuck");
+        t.fill(-20, 0, -8, 20, 20, 8, "minecraft:air");
+        t.fill(-20, -1, -8, 20, -1, 8, "minecraft:grass_path");
+        for (const item of t.entities("minecraft:item")) item.remove();
+        await t.wait(5);
+    }
+});
+
+test("nothing grows through a ceiling", async (t) => {
+    t.fill(-20, 5, -8, 20, 5, 8, "minecraft:stone_bricks");
+    for (let round = 0; round < 4; round++) { dropBall(t, "red", -12, 0); dropBall(t, "crimson", 12, 0); await t.wait(30); }
+    t.equal(t.count(-20, 5, -8, 20, 5, 8, "minecraft:stone_bricks"), 41 * 17, "bricks of the ceiling");
+    t.log("below the ceiling", census(t, -20, 0, -8, 20, 4, 8));
+    t.equal(Object.keys(census(t, -24, 6, -12, 24, 24, 12)).join(), "", "above the ceiling");
+});
+
+test("built floors and suspicious sand are left alone", async (t) => {
+    const floors = ["oak_planks", "stone_bricks", "barrel", "suspicious_sand"];
+    for (const [i, name] of floors.entries()) for (const z of [-12, 12]) {
+        const x = i * 18 - 27;
+        t.fill(x - 7, -1, z - 7, x + 7, -1, z + 7, `minecraft:${name}`);
+        dropBall(t, z < 0 ? "red" : "crimson", x, z);
+    }
+    await t.wait(40);
+    for (const [i, name] of floors.entries()) for (const z of [-12, 12]) {
+        const x = i * 18 - 27;
+        const found = census(t, x - 7, 0, z - 7, x + 7, 12, z + 7);
+        t.log(name, z < 0 ? "red" : "crimson", found);
+        t.equal(t.count(x - 7, -1, z - 7, x + 7, -1, z + 7, `minecraft:${name}`), 225, `blocks of the floor of ${name}`);
+        if (z > 0) t.ok(found.fire >= 3 && found.fire <= 5, `${found.fire} flames on ${name}`);
+        delete found.fire;
+        t.equal(Object.keys(found).join(), "", `what grew on ${name}`);
+    }
+});
+
+test("crops need light, but something grows in the dark too", async (t) => {
+    t.fill(-8, 5, -8, 8, 5, 8, "minecraft:stone_bricks");
+    for (const z of [-8, 8]) t.fill(-8, 0, z, 8, 4, z, "minecraft:stone_bricks");
+    for (const x of [-8, 8]) t.fill(x, 0, -8, x, 4, 8, "minecraft:stone_bricks");
+    await t.wait(20);
+    dropBall(t, "red", 0, 0);
+    await t.wait(40);
+    const found = census(t, -7, 0, -7, 7, 4, 7);
+    t.log(found, census(t, -7, -1, -7, 7, -1, 7));
+    t.ok(!["wheat", "carrots", "potatoes", "beetroot"].some((name) => found[name]), "crops in the dark");
+    t.ok(Object.keys(found).some((name) => /stem|grass|fern|poppy|dandelion|bush|daisy|bluet|allium|flower/.test(name)), "nothing grew in the dark");
+});
+
+test("plants grow in place of roots", async (t) => {
+    dropBall(t, "warped", 0, 0);
+    await t.wait(20);
+    for (let i = 0; i < 4; i++) { dropBall(t, i % 2 ? "red" : "crimson", 0, 0); await t.wait(30); }
+    const left = t.count(-2, 0, -2, 2, 0, 2, THORNY);
+    t.log("roots left of 13", left);
+    t.ok(left < 13, "roots block everything");
+});
+
+test("in adventure mode balls change nothing, in creative mode they last", async (t) => {
+    for (const mode of [GameMode.Adventure, GameMode.Creative]) {
+        const player = t.player(0, 0, 0, { mode });
+        await t.wait(5);
+        player.setItem(new ItemStack("quality_of_life:brown_spore_ball", 3), 0, true);
+        player.setRotation({ x: 30, y: 0 });
+        await t.wait(3);
+        player.useItemInSlot(0);
+        await t.until(() => t.entities("quality_of_life:brown_spore_ball").length, 10, `no ball in ${mode} mode`);
+        await t.until(() => !t.entities("quality_of_life:brown_spore_ball").length, 60, "it flies on");
+        await t.wait(5);
+        t.equal(t.carried(player, "quality_of_life:brown_spore_ball"), mode === GameMode.Creative ? 3 : 2, `balls left in ${mode} mode`);
+        t.equal(t.count(-10, -1, -10, 10, 2, 20, SLOWING), mode === GameMode.Creative ? 13 : 0, `roots in ${mode} mode`);
+        player.disconnect();
+        t.players.pop();
+    }
+});
+
+test("balls burst on mobs and don't hurt them", async (t) => {
+    const cow = t.spawn("minecraft:iron_golem", 0, 0, 0);
+    stay(cow);
+    await t.wait(5);
+    const before = t.health(cow);
+    dropBall(t, "brown", 0, 0, 5);
+    await t.wait(20);
+    t.equal(t.count(-4, 0, -4, 4, 0, 4, SLOWING), 13, "roots below it");
+    t.equal(t.health(cow), before, "its health");
+});
+
+test("a dispenser with a ball", async (t) => {
+    t.set(0, 0, 0, "minecraft:dispenser", { facing_direction: 3 });
+    t.block(0, 0, 0).getComponent("minecraft:inventory").container.setItem(0, new ItemStack("quality_of_life:brown_spore_ball", 2));
+    t.set(1, 0, 0, "minecraft:redstone_block");
+    await t.wait(40);
+    t.log("roots", t.count(-10, 0, -10, 10, 0, 20, SLOWING), "items", t.dropped("quality_of_life:brown_spore_ball"));
+});
+
+test("a bucket of water washes roots away", async (t) => {
+    t.fill(-2, 0, -2, 2, 0, 2, SLOWING);
+    const player = t.player(0, 0, -4);
+    await t.wait(10);
+    player.setItem(new ItemStack("minecraft:water_bucket"), 0, true);
+    t.set(3, 0, 0, "minecraft:stone");
+    player.useItemInSlotOnBlock(0, t.at(3, 0, 0), Direction.Up);
+    await t.wait(60);
+    t.log("roots left", t.count(-2, 0, -2, 2, 0, 2, SLOWING), "water on top", t.block(3, 1, 0).typeId);
+    t.ok(t.count(-2, 0, -2, 2, 0, 2, SLOWING) < 8, "water leaves the roots");
+    t.equal(t.entities("minecraft:item").length, 0, "items");
+});

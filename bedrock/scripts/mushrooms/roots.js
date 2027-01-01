@@ -1,9 +1,9 @@
 // Roots of brown and warped spore balls: they slow down whoever walks through them, those with thorns hurt, and all of them wither after a while.
 import { BlockPermutation, EntityDamageCause, Player, system } from "@minecraft/server";
-import { playSound } from "../lib/places.js";
+import { blockAt, playSound } from "../lib/places.js";
 import { every } from "../lib/ticks.js";
-import { key, middle } from "../lib/vectors.js";
-import { isBoss } from "../lib/who.js";
+import { SIDES, add, key, middle } from "../lib/vectors.js";
+import { isAlive, isBoss } from "../lib/who.js";
 import { Ground, THORNY_ROOTS, isRoots, replace } from "./ground.js";
 import { living } from "./plants.js";
 
@@ -60,15 +60,20 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
             if (!block.hasScheduledNamedTick(WITHER)) block.scheduleNamedTick(WITHER, lifetime());
             hear(block);
         },
-        onTick: ({ block }) => hear(block),
+        onTick: ({ block }) => {
+            hear(block);
+            // commands that copy blocks don't copy their time
+            if (!block.hasScheduledNamedTick(WITHER)) block.scheduleNamedTick(WITHER, lifetime());
+        },
         onNamedTick: ({ block, name }) => {
             if (name === WITHER) vanish(block);
         },
         onNeighborChanged: ({ block }) => {
             if (!isRoots(block.typeId)) return;
             // Water washes them away by itself, for lava that is up to us.
-            const isLava = [block.above(), block.north(), block.south(), block.east(), block.west()].some((near) => near?.typeId.endsWith("lava"));
-            if (isLava || !new Ground(block.dimension).isGround({ ...block.location, y: block.location.y - 1 })) vanish(block);
+            const { dimension, location } = block;
+            const isLava = [SIDES.up, SIDES.north, SIDES.south, SIDES.east, SIDES.west].some((side) => blockAt(dimension, add(location, side))?.typeId.endsWith("lava"));
+            if (isLava || !new Ground(dimension).isGround(add(location, SIDES.down))) vanish(block);
         },
     });
 });
@@ -121,7 +126,7 @@ function rootsAround(entity) {
 function hold(entity) {
     const kind = rootsAround(entity);
     // Whatever comes out of a warped spore ball does nothing to bosses.
-    if (!kind || (kind === "thorny" && isBoss(entity)) || (entity instanceof Player && entity.isFlying)) return;
+    if (!kind || !isAlive(entity) || (kind === "thorny" && isBoss(entity)) || (entity instanceof Player && entity.isFlying)) return;
     const slowness = entity.getEffect("slowness");
     if (!slowness || slowness.amplifier < SLOWNESS.amplifier || (slowness.amplifier === SLOWNESS.amplifier && slowness.duration <= MOMENT / 2)) {
         entity.addEffect("slowness", MOMENT, SLOWNESS);

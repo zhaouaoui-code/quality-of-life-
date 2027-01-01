@@ -40,7 +40,12 @@ const IS_NETHER_PLANT = new Set(NETHER_PLANTS.map(({ name }) => `minecraft:${nam
 /** The ground that plants of the Nether can live on, except for nether wart. */
 const NETHER_SOIL = new Set([...SOIL, ...blocks("crimson_nylium warped_nylium soul_soil")]);
 
-/** A random free place on the ground around a ball, or only on natural ground. */
+/** What a plant at this place would stand on. @param {Block} block */
+const groundOf = ({ dimension, location }) => blockAt(dimension, moved(location, 0, -1))?.typeId ?? "";
+/** Suspicious sand holds an item, so it is left alone. @param {string} type */
+const holdsItem = (type) => type === "minecraft:suspicious_sand";
+
+/** Random free places on the ground around a ball. */
 class Garden {
     /** @param {Dimension} dimension @param {Vector3} center */
     constructor(dimension, center) {
@@ -54,9 +59,10 @@ class Garden {
         return new Ground(this.dimension).find(moved(this.center, between(-RADIUS, RADIUS), 0, between(-RADIUS, RADIUS)));
     }
 
+    /** The same, but not on built floors. */
     natural() {
         const block = this.anywhere();
-        return block && isNatural(block.below()?.typeId ?? "") ? block : undefined;
+        return block && isNatural(groundOf(block)) ? block : undefined;
     }
 }
 
@@ -97,25 +103,22 @@ function growTree(block) {
 
 /** Leaves room around anything alive, so nobody ends up inside a trunk. The ground can turn to dirt, so nothing may be hidden in it, and trunks can't replace roots. @param {Block} block */
 function isFreeForTrunk(block) {
-    if (!isReplaceable(block) || block.below()?.typeId === "minecraft:suspicious_sand") return false;
+    const { dimension, location } = block;
+    if (!isReplaceable(block) || holdsItem(groundOf(block))) return false;
     for (let up = 1; up <= LOWEST_TREE; up++) {
-        const above = block.above(up);
+        const above = blockAt(dimension, moved(location, 0, up));
         if (!above || !(givesWay(above) || above.typeId.endsWith("_log"))) return false;
     }
-    return !livingNear(block.dimension, block.location, 6).some((entity) => isIn(roomOf(entity), block.location, 1));
+    return !livingNear(dimension, location, 6).some((entity) => isIn(roomOf(entity), location, 1));
 }
 
 /** The corner of four equal places for a giant spruce, if there is natural ground on all sides too. @param {Block} block */
-function wideFoot(block) {
-    for (let x = -1; x <= 1; x++) {
-        for (let z = -1; z <= 1; z++) {
-            const ground = block.offset({ x, y: -1, z })?.typeId ?? "";
-            if (!isNatural(ground) || ground === "minecraft:suspicious_sand") return undefined;
-        }
-    }
+function wideFoot({ dimension, location, typeId }) {
+    const typeAt = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z) => blockAt(dimension, moved(location, x, y, z))?.typeId ?? "";
+    for (let x = -1; x <= 1; x++) for (let z = -1; z <= 1; z++) if (!isNatural(typeAt(x, -1, z)) || holdsItem(typeAt(x, -1, z))) return undefined;
     for (const x of [0, -1]) {
         for (const z of [0, -1]) {
-            if ([[0, 0], [1, 0], [0, 1], [1, 1]].every(([a, b]) => block.offset({ x: x + a, y: 0, z: z + b })?.typeId === block.typeId)) return moved(block.location, x, 0, z);
+            if ([[0, 0], [1, 0], [0, 1], [1, 1]].every(([a, b]) => typeAt(x + a, 0, z + b) === typeId)) return moved(location, x, 0, z);
         }
     }
     return undefined;
@@ -123,7 +126,7 @@ function wideFoot(block) {
 
 /** @param {Block} block @returns {boolean} */
 function growWildPlant(block) {
-    if (!SOIL.has(block.below()?.typeId ?? "")) return false;
+    if (!SOIL.has(groundOf(block))) return false;
     const name = oneOf(WILD_PLANTS);
     // the bushes have ripe berries
     replace(block, plant(name, name === "sweet_berry_bush" ? { growth: 3 } : undefined));
@@ -132,25 +135,22 @@ function growWildPlant(block) {
 
 /** @param {Block} block */
 function growCrop(block) {
-    const ground = block.below();
-    // Suspicious sand holds an item, so leave it alone.
-    if (!ground || ground.typeId === "minecraft:suspicious_sand") return;
+    if (holdsItem(groundOf(block))) return;
     const crop = oneOf(CROPS);
     replace(block, plant("air"));
-    changeGround(ground, "minecraft:farmland");
+    changeGround(block, "minecraft:farmland");
     const light = Math.max(block.dimension.getLightLevel(block.location), block.dimension.getSkyLightLevel(block.location));
     if (light >= LIGHT_FOR_CROPS || crop.endsWith("_stem")) block.setPermutation(plant(crop, { growth: under(8) }));
     else growWildPlant(block);
 }
 
-/** Changes the ground. Paths, farmland and soul sand are lower than other blocks, and nobody should sink into what takes their place. @param {Block} ground @param {string} type */
-function changeGround(ground, type) {
-    ground.setType(type);
+/** Changes what is below a block. Paths, farmland and soul sand are lower than other ground, and nobody should sink into what takes their place. @param {Block} block @param {string} type */
+function changeGround({ dimension, location }, type) {
+    blockAt(dimension, moved(location, 0, -1))?.setType(type);
     if (type === "minecraft:farmland") return;
-    const top = ground.location.y + 1;
-    for (const entity of livingNear(ground.dimension, ground.location, 6)) {
-        const { low } = roomOf(entity);
-        if (entity.location.y < top && entity.location.y > top - 0.2 && isIn(roomOf(entity), ground.location)) entity.teleport({ ...entity.location, y: top });
+    for (const entity of livingNear(dimension, location, 6)) {
+        const { x, y, z } = entity.location;
+        if (y < location.y && y > location.y - 0.2 && isIn(roomOf(entity), moved(location, 0, -1))) entity.teleport({ x, y: location.y, z });
     }
 }
 
@@ -180,8 +180,10 @@ function* netherGarden(garden, thrower) {
     }
     for (let i = 0, flames = 0; i < 40 && flames < 5; i++) {
         const block = garden.anywhere();
-        if (block && !IS_NETHER_PLANT.has(block.typeId) && !block.typeId.endsWith("fire") && !(thrower?.isValid && isIn(roomOf(thrower), block.location))) {
-            const ground = block.below()?.typeId ?? "";
+        const ground = block ? groundOf(block) : "";
+        // there is no fire on farmland and paths
+        if (block && !IS_NETHER_PLANT.has(block.typeId) && !block.typeId.endsWith("fire") && ground !== "minecraft:farmland" && ground !== "minecraft:grass_path"
+            && !(thrower?.isValid && isIn(roomOf(thrower), block.location))) {
             replace(block, plant(ground === "minecraft:soul_sand" || ground === "minecraft:soul_soil" ? "soul_fire" : "fire"));
             flames++;
         }
@@ -192,14 +194,12 @@ function* netherGarden(garden, thrower) {
 /** Most of them need ground from the Nether, so it changes where they could not grow otherwise. @param {Block} block @returns {boolean} */
 function growNetherPlant(block) {
     const { name, ground: needed } = oneOf(NETHER_PLANTS);
-    const ground = block.below();
-    if (!ground) return false;
+    const ground = groundOf(block);
     const isWart = name === "nether_wart";
-    if (isWart ? ground.typeId !== "minecraft:soul_sand" : !NETHER_SOIL.has(ground.typeId)) {
-        // Suspicious sand holds an item, so leave it alone.
-        if (ground.typeId === "minecraft:suspicious_sand") return false;
+    if (isWart ? ground !== "minecraft:soul_sand" : !NETHER_SOIL.has(ground)) {
+        if (holdsItem(ground)) return false;
         replace(block, plant("air"));
-        changeGround(ground, `minecraft:${needed}`);
+        changeGround(block, `minecraft:${needed}`);
     }
     replace(block, plant(name, isWart ? { age: under(4) } : undefined));
     return true;

@@ -73,7 +73,7 @@ export class Ground {
         if (isNatural(block.typeId)) return true;
         return [[0.5, 0.5], [0.02, 0.02], [0.98, 0.02], [0.02, 0.98], [0.98, 0.98]].every(([x, z]) => {
             const hit = this.dimension.getBlockFromRay({ x: place.x + x, y: place.y + 1.01, z: place.z + z }, { x: 0, y: -1, z: 0 },
-                { maxDistance: 0.5, includePassableBlocks: false, includeLiquidBlocks: false, includeTypes: [block.typeId] });
+                { maxDistance: 1, includePassableBlocks: false, includeLiquidBlocks: false });
             // the top of a whole block is at 1, which is the 0 of the block above
             return hit?.face === Direction.Up && hit.block.location.y === place.y && hit.faceLocation.y % 1 < 0.001;
         });
