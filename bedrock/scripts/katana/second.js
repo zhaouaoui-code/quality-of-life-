@@ -87,11 +87,9 @@ world.afterEvents.entityHurt.subscribe(({ damage, damageSource: { damagingEntity
     const before = last.get(damagingEntity.id);
     if (before?.id === hurtEntity.id && hit.tick - before.tick < SAFE) return;
     last.set(damagingEntity.id, { id: hurtEntity.id, tick: hit.tick });
-    // Yellow hearts or the armor of a wolf took it
-    const saved = (hurtEntity.getComponent("minecraft:health")?.currentValue ?? 0) >= hit.health;
     system.runTimeout(() => {
         const player = /** @type {Player} */ (damagingEntity);
-        if (canLand(player, hurtEntity, hit)) land(player, hurtEntity, hit, damage, saved);
+        if (canLand(player, hurtEntity, hit)) land(player, hurtEntity, hit, damage);
     }, WAIT - (system.currentTick - hit.tick));
 });
 
@@ -102,14 +100,16 @@ function canLand(player, target, hit) {
         && player.dimension.id === target.dimension.id && distanceToBox(target, player.getHeadLocation()) <= Math.max(hit.far, REACH) + MORE_REACH;
 }
 
-/** @param {Player} player @param {Entity} target @param {Hit} hit @param {number} did what the first hit did @param {boolean} saved whether that took no health away */
-function land(player, target, hit, did, saved) {
+/** @param {Player} player @param {Entity} target @param {Hit} hit @param {number} did what the first hit did */
+function land(player, target, hit, did) {
     const katana = worn(player, EquipmentSlot.Offhand), strength = strengthOf(player, katana, target);
     const damage = throughSameArmor(hit.strength, did, strength);
     const health = target.getComponent("minecraft:health");
     if (!health) return;
     player.playAnimation("animation.quality_of_life.second_swing", { controller: "quality_of_life.second_swing", blendOutTime: 0.05 });
     const left = health.currentValue - damage;
+    // Yellow hearts or the armor of a wolf took the first hit
+    const saved = health.currentValue > hit.health - did / 2;
     // Another hit of the game would protect the target from the next click. So the health goes down by itself, unless that hit is needed: only the game knows how somebody dies, and who has yellow hearts
     const needsGame = saved || left <= 0;
     const landed = ask(player, target, hit.strength, strength, needsGame ? damage : 0);

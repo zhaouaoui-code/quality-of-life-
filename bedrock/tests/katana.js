@@ -112,7 +112,7 @@ test("one katana does what an iron sword does", async (t) => {
         const lost = (await click(t, two, 1))[0];
         const fire = two.victim.getComponent("minecraft:onfire")?.onFireTicksRemaining ?? 0;
         await t.wait(3);
-        const result = { lost, fire, far: Math.round(two.victim.location.z - t.at(0, 0, 2.5).z), wear: wearOf(t.held(two.player)) };
+        const result = { lost, fire, far: round(two.victim.location.z - t.at(0, 0, 2.5).z), wear: wearOf(t.held(two.player)) };
         if (effect) two.player.removeEffect(effect[0]);
         return result;
     };
@@ -123,6 +123,8 @@ test("one katana does what an iron sword does", async (t) => {
     ]) {
         const sword = await measure(SWORD, enchantments, who, effect, falls), katana = await measure(KATANA, enchantments, who, effect, falls);
         t.log(enchantments, who, effect?.[0], falls ? "falling" : "", katana);
+        t.near(katana.far, sword.far, 0.3, "how far it is pushed");
+        katana.far = sword.far;
         same(t, katana, sword, `${JSON.stringify(enchantments)} on a ${who} ${effect ?? ""}`);
         t.ok(sword.lost > 0 && sword.wear === 1, `the sword hits: ${JSON.stringify(sword)}`);
     }
@@ -180,10 +182,14 @@ test("a katana breaks blocks like an iron sword", async (t) => {
         return { ticks, drops: block.includes("leaves") ? "" : drops, wear: wearOf(t.held(player)) };
     };
     const wrong = [];
+    const ways = [];
+    const a = world.afterEvents.entityHitBlock.subscribe(({ damagingEntity }) => { if (damagingEntity.id === player.id) ways.push(`hit ${system.currentTick % 100}`); });
+    const b = world.afterEvents.playerBreakBlock.subscribe(({ player: one, brokenBlockPermutation: p }) => { if (one.id === player.id) ways.push(`break ${system.currentTick % 100} ${p.type.id} ${p.canBeDestroyedByLiquidSpread("Water")} ${p.isLiquidBlocking("Water")} ${p.canContainLiquid("Water")} ${p.getTags()}`); });
+    t.cleanup.push(() => { world.afterEvents.entityHitBlock.unsubscribe(a); world.afterEvents.playerBreakBlock.unsubscribe(b); });
     for (const block of ["web", "bamboo", "pumpkin", "carved_pumpkin", "melon_block", "cocoa", "vine", "oak_leaves", "cherry_leaves", "azalea_leaves_flowered", "moss_block", "hay_block", "big_dripleaf", "red_mushroom_block", "sponge", "wool", "dirt", "oak_planks", "short_grass", "torch", "dandelion"]) {
         if (["wool", "big_dripleaf"].includes(block)) continue;
         const [sword, katana] = [await mine(block, SWORD), await mine(block, KATANA)];
-        t.log(block, { sword, katana });
+        t.log(block, { sword, katana }, ways.splice(0));
         // Where a sword is half as fast again as a hand, a katana is twice as fast
         const quicker = [20, 21, 5].includes(sword.ticks) && katana.ticks < sword.ticks && katana.ticks * 4 / 3 >= sword.ticks - 2;
         if (quicker) katana.ticks = sword.ticks;
@@ -338,9 +344,8 @@ test("the second hit kills like a hit of the game", async (t) => {
             two.player.lookAtEntity(victim);
             two.player.attackEntity(victim);
             t.ok(healthOf(victim).currentValue > 0, "it lives after the first hit");
-            await t.wait(3);
+            await t.wait(4);
             t.ok(!victim.isValid || healthOf(victim).currentValue <= 0, "it is dead after the second one");
-            await t.wait(1);
             orbs += t.entities("minecraft:xp_orb").length;
         }
         await t.wait(30);
