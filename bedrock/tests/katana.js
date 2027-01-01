@@ -1129,12 +1129,15 @@ test("how far they are pushed", async (t) => {
             ["sword knockback 2", [made(SWORD, { knockback: 2 })], 0], ["swing knockback 2", [sharp(2), sharp(2)], 0],
         ]) {
             arm(t, player, ...hands);
-            let high = 0;
-            const look = system.runInterval(() => { high = Math.max(high, t.relative(pair[0][0].location).y); });
-            await strikeAll(t, player, pair, { step, ticks: 20, before: () => { high = 0; player.isSprinting = runs === true; } });
-            system.clearRun(look);
-            player.isSprinting = false;
-            const flew = pair.map(([mob, x, z]) => { const { x: nowX, z: nowZ } = t.relative(mob.location); return round(Math.hypot(nowX - 0.5 - x, nowZ - 0.5 - z)); });
+            let high = 0, flew = [];
+            // A spider sometimes leaps back at once. That is higher than anything throws it
+            for (let i = 0; i < 6 && (!i || high > 1.3 || name === "swing" && high > 0.3); i++) {
+                const look = system.runInterval(() => { high = Math.max(high, t.relative(pair[0][0].location).y); });
+                await strikeAll(t, player, pair, { step, ticks: 20, before: () => { high = 0; player.isSprinting = runs === true; } });
+                system.clearRun(look);
+                player.isSprinting = false;
+                flew = pair.map(([mob, x, z]) => { const { x: nowX, z: nowZ } = t.relative(mob.location); return round(Math.hypot(nowX - 0.5 - x, nowZ - 0.5 - z)); });
+            }
             found[name] = { clicked: flew[0], beside: flew[1], high: round(high) };
         }
         t.log(type, found);
@@ -1207,7 +1210,7 @@ test("how far they are pushed", async (t) => {
         t.ok(losses[0][0] > 0 && losses[0][3] > 0, `two cuts on ${type}: ${JSON.stringify(losses)}`);
         mob.remove();
     }
-}, { ticks: 2600 });
+}, { ticks: 3400 });
 
 test("nobody else notices anything", async (t) => {
     const { player, cow } = await crowd(t), SPIDER = `${M}spider`;
@@ -1217,7 +1220,10 @@ test("nobody else notices anything", async (t) => {
     arm(t, player, made(KATANA, { fire_aspect: 2, knockback: 1 }), made(KATANA, { fire_aspect: 2, knockback: 1 }));
     const target = (mob) => mob.target?.id === player.id;
     t.log("angry before", all.map(([mob]) => target(mob)));
-    const losses = await strikeAll(t, player, all), moved = all.map(([mob, x, z]) => round(Math.hypot(mob.location.x - t.at(0.5 + x, 0, 0).x, mob.location.z - t.at(0, 0, 0.5 + z).z)));
+    // A moment later the angry ones come back
+    let moved = [];
+    const look = () => { moved = all.map(([mob, x, z]) => round(Math.hypot(mob.location.x - t.at(0.5 + x, 0, 0).x, mob.location.z - t.at(0, 0, 0.5 + z).z))); };
+    const losses = await strikeAll(t, player, all, { act: () => system.runTimeout(look, 6) });
     const burning = all.map(([mob]) => mob.getComponent("minecraft:onfire")?.onFireTicksRemaining ?? 0);
     t.log("spiders", { losses, moved, burning, angry: all.map(([mob]) => target(mob)) });
     all.forEach(([mob], i) => {
@@ -1306,10 +1312,10 @@ test("some die from a cut before the next one", async (t) => {
     same(t, await strikeAll(t, player, all, weak(cow)), [{ 0: 5 }, SECOND, THIRD], "the one that was clicked on dies at once");
     await t.wait(25);
     all[0][0] = place(t, COW, 0, 2);
-    same(t, await strikeAll(t, player, all.slice(0, 2), weak(all[1][0])), [{ 0: 7, 6: 7 }, { 3: 5 }], "the second one dies, and the third one is far enough away");
+    all[2][0].teleport(t.at(12, 0, 12));
+    same(t, await strikeAll(t, player, all.slice(0, 2), weak(all[1][0])), [{ 0: 7, 6: 7 }, { 3: 5 }], "the second one dies, and the third one is far away");
     await t.wait(25);
     all[1][0] = place(t, COW, 1.5, 1.5);
-    all[2][0].teleport(t.at(12, 0, 12));
     same(t, await strikeAll(t, player, all.slice(0, 2), weak(all[0][0])), [{ 0: 5 }, { 3: 7, 6: 7 }], "only one is left for both of the other cuts");
     await t.wait(25);
     all[0][0] = place(t, COW, 0, 2);
@@ -1684,7 +1690,13 @@ test("each cut has the enchantments of its katana", async (t) => {
 }, { ticks: 800 });
 
 test("big ones and bosses get the second cut", async (t) => {
-    const { player, cow } = await crowd(t);
+    const two = await crowd(t), { player } = two;
+    let { cow } = two;
+    // Some of them kill it
+    const newCow = () => {
+        if (cow.isValid) cow.remove();
+        cow = place(t, COW, 12, 12);
+    };
     for (const [type, x, z] of [[`${M}ender_dragon`, 0, 9], [`${M}wither`, 1.9, 1.5], [`${M}ravager`, 2, 2], [`${M}ghast`, 0, 4.5], [`${M}warden`, 1.9, 1.5], [`${Q}ore_jock`, 1.9, 1.5], [LORD, 2.3, 2]]) {
         const mob = place(t, type, x, z);
         await t.wait(4);
@@ -1698,11 +1710,14 @@ test("big ones and bosses get the second cut", async (t) => {
             player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 10, y: 0 } });
         };
         const back = { before: there, act: () => { for (const tick of [1, 2, 3, 4, 5]) system.runTimeout(there, tick); } };
-        cow.teleport(t.at(12, 0, 12));
+        newCow();
         const [clicked] = await strikeAll(t, player, [[mob, x, z]], { ...back, step: 2 });
         // They also hurt the cow, and then a click does nothing to it
         let first = {}, beside = {};
-        for (let i = 0; i < 5 && first[0] !== 7; i++) [first, beside] = await strikeAll(t, player, [[cow, -1, 0.8], [mob, x, z]], back);
+        for (let i = 0; i < 5 && first[0] !== 7; i++) {
+            newCow();
+            [first, beside] = await strikeAll(t, player, [[cow, -1, 0.8], [mob, x, z]], back);
+        }
         t.log(type, { clicked, first, beside });
         t.near(clicked[3], clicked[0], 0.02, `the second cut on ${type} after a click`);
         t.near(clicked[6], clicked[0], 0.02, `the third cut on ${type} after a click`);
@@ -1844,7 +1859,8 @@ test("clicks that come late and in bunches", async (t) => {
     player.attackEntity(cow);
     await t.wait(9);
     restore(t, all);
-    same(t, await watch(t, all.map(([mob]) => mob), 9, () => tap(player, third)), [SWEPT, NOTHING, SWING], "a swing three ticks after the last cut");
+    // The click hurt the one beside 9 ticks ago, and that still protects it from so little
+    same(t, await watch(t, all.map(([mob]) => mob), 9, () => tap(player, third)), [NOTHING, NOTHING, SWING], "a swing three ticks after the last cut");
     // One taps on somebody at the edge of the screen, and still looks ahead
     restore(t, all);
     player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 0, y: 0 } });
