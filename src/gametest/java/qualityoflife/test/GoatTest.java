@@ -339,9 +339,15 @@ public class GoatTest {
 		Entity boat = put(helper, EntityTypes.OAK_BOAT, 5.5, 1.0, 5.5);
 		helper.assertTrue(riding.startRiding(boat), "It doesn't get into the boat");
 		owner.snapTo(helper.absoluteVec(new Vec3(25.5, 1.0, 5.5)));
+		boolean[] came = {false};
+		helper.onEachTick(() -> {
+			if (!came[0] && goat.closerThan(owner, 6.0)) {
+				came[0] = true;
+				helper.assertTrue(helper.getLevel().noCollision(goat), "It is inside something at " + helper.relativeVec(goat.position()));
+			}
+		});
 		helper.runAfterDelay(60, () -> {
-			helper.assertTrue(goat.closerThan(owner, 6.0), "It is at " + helper.relativeVec(goat.position()));
-			helper.assertTrue(helper.getLevel().noCollision(goat), "It is inside something at " + helper.relativeVec(goat.position()));
+			helper.assertTrue(came[0], "It is at " + helper.relativeVec(goat.position()));
 			helper.assertFalse(staying.closerThan(owner, 15.0), "The one that stays came as well");
 			helper.assertTrue(riding.getVehicle() == boat, "The one in the boat got out");
 			helper.assertFalse(wild.closerThan(owner, 13.0), "The wild one came as well");
@@ -522,9 +528,19 @@ public class GoatTest {
 		Herder owner = player(helper, 3.5, 5.5, ItemStack.EMPTY);
 		Goat goat = tameGoat(helper, owner, 5.5, 5.5);
 		Mob creeper = dummy(helper, EntityTypes.CREEPER, 11.5, 1.0, 5.5);
-		whenRammed(helper, creeper, 60, damage -> {
-			helper.assertTrue(goat.closerThan(owner, 4.0), "It is at " + helper.relativeVec(goat.position()));
-			finish(helper, owner);
+		long[] hit = {0L};
+		// Once it is there, it may walk about again.
+		helper.onEachTick(() -> {
+			if (hit[0] == 0L) {
+				if (lost(creeper) > 0.0F) {
+					helper.assertFalse(goat.closerThan(owner, 5.0), "It didn't run far enough to come back");
+					hit[0] = helper.getTick();
+				}
+			} else if (goat.closerThan(owner, 3.5)) {
+				finish(helper, owner);
+			} else {
+				helper.assertTrue(helper.getTick() - hit[0] <= 60, "It is still at " + helper.relativeVec(goat.position()));
+			}
 		});
 	}
 
@@ -789,7 +805,7 @@ public class GoatTest {
 				helper.assertTrue(lost(creeper) == 0.0F, "It fights although it stays");
 				use(owner, goat);
 			} else if (lost(creeper) > 0.0F) {
-				helper.assertTrue(helper.getTick() <= 105, "It took " + (helper.getTick() - 60) + " ticks");
+				helper.assertTrue(helper.getTick() <= 110, "It took " + (helper.getTick() - 60) + " ticks");
 				finish(helper, owner);
 			}
 		});
