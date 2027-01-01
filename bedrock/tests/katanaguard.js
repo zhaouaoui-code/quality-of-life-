@@ -770,7 +770,8 @@ world.beforeEvents.entityHurt.subscribe(({ hurtEntity, damageSource: { damagingE
     isAhead = Math.hypot(speed.x, speed.z) > 0.05 ? speed.z < 0 : !by?.isValid || by.location.z > hurtEntity.location.z;
 });
 world.afterEvents.entityHurt.subscribe(({ hurtEntity, damage, damageSource: { cause } }) => {
-    if (damage > 0) passed.get(hurtEntity.id)?.[isAhead ? "front" : "behind"].push(`${cause} ${round(damage)}`);
+    // No shield stops a sonic boom
+    if (damage > 0 && cause !== Cause.sonicBoom) passed.get(hurtEntity.id)?.[isAhead ? "front" : "behind"].push(`${cause} ${round(damage)}`);
 });
 /** As if nothing had hit them yet. @param {any} player */
 function clean(player) {
@@ -812,7 +813,7 @@ async function attacked(t, player, make, { rounds = 15, wait = 0 } = {}) {
     return { stopped: false, passed: list.front };
 }
 /** What is wrong with that. */
-const wrongWith = (name, all) => all.passed.length || all.fire || all.effects.length || all.moved > 0.8 ? [`${name} ${JSON.stringify(all)}`] : [];
+const wrongWith = (name, all) => all.passed.length || all.fire || all.effects?.length || all.moved > 0.8 ? [`${name} ${JSON.stringify(all)}`] : [];
 /** @param {[string, ((mob: any, player: any) => void)?][]} names @param {number} [z] how far away they begin */
 const attackers = (names, z = 3) => async (t) => {
     const player = await brave(t), wrong = [];
@@ -841,6 +842,8 @@ test("blows of mobs", attackers([["husk"], ["zombie", (mob) => mob.setOnFire(60)
 test("blows of big mobs", attackers([["ravager"], ["iron_golem", provoke], ["hoglin"], ["slime"], ["phantom"], ["enderman", provoke]]), { ticks: 3600 });
 test("blows of the mobs of this add-on", attackers([[`${Q}shroomlord`], [`${Q}graze`], [`${Q}ore_jock`]]), { ticks: 3000 });
 test("shots of mobs", attackers([["skeleton"], ["stray"], ["bogged"], ["pillager"], ["blaze"], ["shulker"], ["wither"]], 6), { ticks: 9000 });
+
+test("more mobs", attackers([["warden", provoke], ["drowned", holding("minecraft:trident")], ["breeze"], ["ghast"], ["vex", holding("minecraft:iron_sword")], ["silverfish"], ["cave_spider"]], 4), { ticks: 9000 });
 
 test("explosions", async (t) => {
     const player = await brave(t), wrong = [];
@@ -957,6 +960,36 @@ test("yellow hearts, riding, swimming", async (t) => {
     await t.wait(2);
     await strike("in water");
 }, { ticks: 900 });
+
+test("gliding", async (t) => {
+    const player = await fighter(t), husk = still(t, "husk", 0, 2);
+    t.wear(player, "Chest", "minecraft:elytra");
+    await cross(t, player);
+    player.selectedSlotIndex = 8;
+    await t.wait(2);
+    player.selectedSlotIndex = 0;
+    rest(player, 0);
+    await t.wait(10);
+    player.teleport(t.at(0.5, 30, -20.5), { rotation: { x: 0, y: 0 } });
+    await t.wait(4);
+    t.log("glides", player.glide(), player.isGliding);
+    await t.wait(2);
+    player.useItemInSlot(0);
+    await t.wait(2);
+    t.ok(await isOn(t, player), "the katanas aren't crossed");
+    t.ok(player.isGliding, "they don't glide on");
+    const { x, y, z } = player.location;
+    husk.teleport({ x, y, z: z + 2.5 });
+    hit(player, 5, Cause.entityAttack, husk);
+    await t.wait(2);
+    same(t, costs(player), [0, 1, 2, 2], "a hit from the front");
+    t.ok(player.isGliding, "a hit that was stopped ends the flight");
+    const from = player.location;
+    await t.wait(10);
+    t.log("flies on", flat(player.location, from), "blocks in 10 ticks");
+    t.ok(flat(player.location, from) > 2, "the flight is stopped");
+    player.stopGliding();
+});
 
 test("the lines below the name", async (t) => {
     const player = await fighter(t);
