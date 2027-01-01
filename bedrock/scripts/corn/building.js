@@ -13,7 +13,7 @@ import { STALKS } from "./stalks.js";
 /** @typedef {import("./villages.js").Plan} Plan */
 /** @typedef {{x: number, z: number}} Place */
 
-/** One of so many stalks in the middle has ears, so that a maze gives about 50 corn. */
+/** One of so many stalks in the middle has ears, so that a maze gives about 40 corn. */
 const EARS = 6;
 /** One of so many blocks of the ground is dirt. On coarse dirt no grass grows, so that it has to be below the outer corn. */
 const DIRT = 3;

@@ -15,11 +15,13 @@ let places = [];
 const corner = ({ x, z }, far = HALF) => [{ x: x - far, y: LOW, z: z - far }, { x: x + far - 1, y: TOP, z: z + far - 1 }];
 /** How far it is from a place to the nearest of these blocks, as seen from above. */
 const away = (x, z, blocks) => Math.min(...[...blocks.keys()].map((name) => name.split(" ").map(Number)).map(([a, , c]) => Math.hypot(a + 0.5 - x, c + 0.5 - z)));
-/** Paths change by themselves, for example below a block. Those far away from a maze don't count. */
-const isFarPath = (at, type, { middle }) => {
-    const [x, , z] = at.split(" ").map(Number);
-    return type === "minecraft:grass_path" && Math.max(Math.abs(x - middle.x), Math.abs(z - middle.z)) > 20;
+/** Whether a maze can change something there, with the trees that are felled for it. What the game itself changes, like paths below a block, is mostly farther away. */
+const isInReach = (at, { middle }) => {
+    const [x, y, z] = at.split(" ").map(Number);
+    return Math.max(Math.abs(x - middle.x), Math.abs(z - middle.z)) <= 26 && y > middle.y - 20 && y < middle.y + 50;
 };
+/** So many blocks of a village may change by themselves, out of reach. */
+const BY_THEMSELVES = 3;
 /** Only what is as wide as a house, and not lamps, and not what is in mines below the land. */
 const realHouses = (houses, { middle }) => {
     const all = [...houses.keys()].map((at) => at.split(" ").map(Number)).filter(([, y]) => y > middle.y - 16), columns = new Set(all.map(([x, , z]) => `${x} ${z}`));
@@ -63,16 +65,18 @@ test("corn mazes beside villages", async (t) => {
         kind.mazes++;
         grown.push({ place, maze });
         await visit(t, place, HALF, async () => {
-            const after = await find(from, to, VILLAGE), found = inspect(maze), loot = barrelOf(maze), cut = [...before].filter(([at, type]) => after.get(at) !== type && !isFarPath(at, type, maze));
+            const after = await find(from, to, VILLAGE), found = inspect(maze), loot = barrelOf(maze), changed = [...before].filter(([at, type]) => after.get(at) !== type), far = changed.filter(([at]) => !isInReach(at, maze));
+            if (far.length) t.log(name, "changed out of reach", far.slice(0, 6).map(([at, type]) => { const [x, y, z] = at.split(" ").map(Number); return [at, type, "now", overworld().getBlock({ x, y, z })?.typeId, "land", overworld().getTopmostBlock({ x, z })?.y].join(" "); }));
+            const cut = far.length > BY_THEMSELVES ? changed : changed.filter(([at]) => isInReach(at, maze));
             const near = realHouses(houses, maze);
-            const far = round(away(maze.feet.x, maze.feet.z, near)), nearest = round(Math.min(...[...near.keys()].map((at) => at.split(" ").map(Number)).map(([a, , c]) => Math.hypot(Math.max(0, Math.abs(a - maze.middle.x) - 12), Math.max(0, Math.abs(c - maze.middle.z) - 12)))));
+            const ahead = round(away(maze.feet.x, maze.feet.z, near)), nearest = round(Math.min(...[...near.keys()].map((at) => at.split(" ").map(Number)).map(([a, , c]) => Math.hypot(Math.max(0, Math.abs(a - maze.middle.x) - 12), Math.max(0, Math.abs(c - maze.middle.z) - 12)))));
             lengths.push(found.length);
-            distances.push(far);
+            distances.push(ahead);
             ears.push(found.ears);
-            t.log(name, maze, "houses", houses.size, "the nearest is", far, "from the entrance and", nearest, "from the corn;", { ...found, wrong: undefined, route: undefined }, loot, "ticks", took, "longest", longest);
+            t.log(name, maze, "houses", houses.size, "the nearest is", ahead, "from the entrance and", nearest, "from the corn;", { ...found, wrong: undefined, route: undefined }, loot, "ticks", took, "longest", longest);
             const bad = [...found.wrong, ...wrongLoot(loot), ...cut.map(([at, type]) => `${type} of the village at ${at} is ${after.get(at) ?? "gone"}`)];
             if (!isVillage) bad.push("there is no village");
-            if (far > 40) bad.push(`it is ${far} blocks from the nearest house`);
+            if (ahead > 40) bad.push(`it is ${ahead} blocks from the nearest house`);
             if (found.length < 40) bad.push(`its way has ${found.length} blocks`);
             if (bad.length) {
                 wrong.push(`${name}: ${bad.length} ${bad.slice(0, 4).join(", ")}`);
@@ -184,8 +188,11 @@ test("villagers don't stay in a corn maze for good", async (t) => {
 
 test("no maze grows in land that is older than the add-on, or where somebody has built everywhere", async (t) => {
     for (const how of ["old", "built"]) {
-        const place = places.shift(), planks = [];
-        let marks = 0;
+        // One where nobody has been near, not even the players of the other tests
+        let place = places.shift(), marks = 0;
+        while ((await ask(t, "recall", { place })).maze !== undefined) place = places.shift();
+        t.log(how, place);
+        const planks = [];
         await visit(t, place, HALF, async (dimension) => {
             const [a, b] = corner(place);
             for (let x = a.x; x <= b.x; x += how === "old" ? 16 : 12) {

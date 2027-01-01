@@ -135,4 +135,4 @@ export function leveled(ground, plan) {
 }
 
 /** Whether there are enough houses for a village. @param {Ground} ground */
-export const isVillage = (ground) => ground.houses >= 60 && ground.far.some((far) => far !== FAR);
+export const isVillage = (ground) => ground.houses >= 40 && ground.far.some((far) => far !== FAR);

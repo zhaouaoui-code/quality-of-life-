@@ -2,7 +2,7 @@
 
 ## Corn mazes
 
-Beside about 2 of 3 villages of **plains** and **forests** (taiga, where the houses are made of spruce) there is a **corn maze**, if nobody has explored the land yet. That is where you get your first corn.
+Beside about 3 of 4 villages of **plains** and **forests** (taiga, where the houses are made of spruce) there is a **corn maze**, if nobody has explored the land yet. That is where you get your first corn.
 
 - It is 25 x 25 blocks large and 3 blocks high, and every one has other ways. The entrance looks towards the village, between two hay bales with jack o'lanterns on them.
 - In the middle is a little room with a scarecrow and a **barrel**: 3 to 6 corn, 1 to 3 popcorn bags, 1 to 3 butter, some wheat seeds, maybe a few emeralds, and 1 time in 4 a buttered popcorn bag.
