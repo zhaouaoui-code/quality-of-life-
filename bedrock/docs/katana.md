@@ -61,7 +61,7 @@ The pattern goes on if your next click hits somebody within a second and a half,
 - players, where PvP is off or if they are in creative mode
 - armor stands, boats and the like
 
-**A click on a friend by mistake is one cut**, no matter how many it would have been. The others go to an enemy who is near enough, or through the air. Only who fights with you gets all of them: an iron golem or the wolf of somebody else after your first hit, for example.
+**A click on a friend by mistake is one cut**, no matter how many it would have been. The others go to an enemy who is near enough, or through the air. Only who fights with you gets all of them, also on a lead: an iron golem or the wolf of somebody else after your first hit, for example.
 
 **What the hits do:**
 
@@ -69,10 +69,10 @@ The pattern goes on if your next click hits somebody within a second and a half,
 - **Two katanas push softly**, so that nobody flies out of reach of your next cut: about half a block, where a sword makes two, and never out of your reach, however fast you click. If you run, it is a little more. A further cut on the same enemy doesn't push at all. Knockback works as strongly as ever, so leave it out if you want to keep them near.
 - Only the first hit of a click can be critical.
 - If your wolf, your goat or somebody else has hurt your target in the half second before, your click only adds what it is stronger, like with any sword. If it isn't stronger, it does nothing and doesn't count. The further cuts always do all of their damage, and none of them gets in the way of your next click.
-- A swing or a cut wears its katana out by 1. If one breaks, you go on with the other.
+- A swing or a cut wears its katana out by 1, so ten clicks on the same enemy cost the first one 13 and the other one 6. Clicks that come too early and do nothing also wear the first one out by 1 each, as with every sword, so clicking wildly only breaks it sooner. If one breaks, you go on with the other.
 - A further cut on somebody who already got one still reaches them up to a block and a half further away.
 - Put one of them away, and the cuts that are still to come don't come, and the pattern starts over.
-- Whoever raises a shield or crosses two Slash Katanas in time stops a cut with it, and the shield or the katanas have to bear that one.
+- Whoever raises a shield or crosses two Slash Katanas in time stops a cut with it, and the shield or the katanas have to bear that one. Crossed katanas also push you back a little then, as if they had stopped your click.
 - Things that one click breaks, such as boats and armor stands, get just one hit, and they don't count for the pattern.
 
 **To block**, hold two Slash Katanas and use one: see [Crossed katanas](katanaguard.md). **To dash**, hold two Dash Katanas and use one: see [The Dash Katana](katanadash.md). With one of each you can't do either, only swing and cut.
@@ -80,6 +80,7 @@ The pattern goes on if your next click hits somebody within a second and a half,
 ## Different from Java
 
 - You aren't faster with two katanas, because swords in Bedrock have no cooldown. Everybody can be hurt by a click twice in a second, with any sword. So a click that comes too early isn't weaker: on the same enemy it does nothing, and on another one it is one full hit.
+- A click that does nothing because it comes too early still wears the katana in your main hand. Bedrock does that with every sword.
 - A click that is a tick or two too early waits for that long until it hits. In Java it hits at once.
 - The game doesn't tell add-ons whom a mob is after. So an iron golem that comes for you because you hurt a villager gets only one cut from your first click, unless it has hit you already. From then on it gets all of them.
 - Swords in Bedrock don't sweep, so this swing is the only one that touches those beside your target. Sweeping Edge doesn't exist there.

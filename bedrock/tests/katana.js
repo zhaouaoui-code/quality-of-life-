@@ -680,14 +680,19 @@ test("players, with armor, yellow hearts and a totem", async (t) => {
     arm(t, player, KATANA, KATANA);
 
     const died = [];
-    const hook = world.afterEvents.entityDie.subscribe(({ deadEntity, damageSource }) => { if (deadEntity.id === victim.id) died.push(damageSource.cause, damageSource.damagingEntity?.name); });
+    const hook = world.afterEvents.entityDie.subscribe(({ deadEntity, damageSource }) => { if (deadEntity.id === two.victim.id) died.push(damageSource.cause, damageSource.damagingEntity?.name); });
     t.cleanup.push(() => world.afterEvents.entityDie.unsubscribe(hook));
-    face(t, two);
-    await t.wait(13);
-    face(t, two);
-    healthOf(victim).setCurrentValue(10);
-    await click(t, two, 6);
-    same(t, died, [entityAttack, player.name], "who killed the other player");
+    for (const red of [10, 5]) {
+        face(t, two);
+        await t.wait(13);
+        face(t, two);
+        healthOf(two.victim).setCurrentValue(red);
+        await click(t, two, 6);
+        same(t, died.splice(0), [entityAttack, player.name], `who killed the other player who had ${red} health`);
+        // And somebody new
+        two.victim = t.player(0, 0, 2);
+        await t.wait(10);
+    }
 }, { ticks: 1000 });
 
 const IRON = { Head: "iron_helmet", Chest: "iron_chestplate", Legs: "iron_leggings", Feet: "iron_boots" };
@@ -1832,6 +1837,17 @@ test("other players get the second cut", async (t) => {
     const again = await losses("iron armor and another click", { ticks: 12, before: () => arm(t, stranger, SWORD), act: () => system.runTimeout(() => stranger.attackEntity(victim), 5) });
     same(t, again, { 3: 3.78, 5: 3.78 }, "somebody else hits two ticks after the cut");
     clothe(t, victim);
+    // A cut and a click at once. A script does the click then, and none of the two gets in the way of the other
+    restore(t, [front, beside]);
+    await t.wait(35);
+    restore(t, [front, beside]);
+    next(player, 1);
+    await t.wait(1);
+    const [, atOnce] = await watch(t, [cow, victim], 9, () => {
+        send(t, [player, cow]);
+        system.runTimeout(() => send(t, [player, victim]), 3);
+    });
+    same(t, atOnce, { 4: 14 }, "a cut and a click at once");
     same(t, await losses("yellow hearts", { before: () => victim.addEffect("absorption", 400, { amplifier: 3 }) }), NOTHING, "no red hearts");
     t.near(await yellowLeft(t, victim), 9, 0.02, "what is left of the yellow ones");
     same(t, await losses("yellow hearts and a swing", { step: 0, before: () => victim.addEffect("absorption", 400, { amplifier: 3 }) }), NOTHING, "no red hearts from the sweep");
