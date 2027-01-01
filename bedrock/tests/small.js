@@ -17,8 +17,8 @@ async function bite(t) {
         await t.wait(1);
         lost = 20 - t.health(p);
     }
-    t.log("first bite after", ticks, hits);
     await t.wait(3);
+    t.log("first bite after", ticks, hits);
     spider.remove();
     t.equal(p.getEffect("poison"), undefined, "poison");
     return lost;
