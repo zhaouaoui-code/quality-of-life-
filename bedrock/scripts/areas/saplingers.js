@@ -14,6 +14,7 @@ world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
 if (TESTING) {
     /** What the tests can ask for: a saplinger around a place, the same as after a restart or when a player joins, whether a block is in the way, and how long plans take. */
     system.afterEvents.scriptEventReceive.subscribe(({ id, message }) => {
+        if (!id.startsWith("quality_of_life:saplingers_")) return;
         const { dimension, at, name, expected } = JSON.parse(message || "{}");
         if (id === "quality_of_life:saplingers_spawn") spawnNear(world.getDimension(dimension), at);
         else if (id === "quality_of_life:saplingers_restart") resume();

@@ -620,6 +620,7 @@ test("lightning bolt", async (t) => {
     t.cleanup.push(() => world.afterEvents.entityDie.unsubscribe(deaths));
     await press(t, player, 42);
     await t.wait(3);
+    t.log("after the bolt", describe(inSlot(player)), "player", t.relative(player.location), player.getViewDirection(), "target", target.isValid && t.relative(target.location), "others", t.health(next), t.entities().map((e) => `${e.typeId} ${e.isValid && JSON.stringify(t.relative(e.location))}`));
     t.ok(!target.isValid || t.health(target) <= 0, `it kills through armor: ${target.isValid && t.health(target)}`);
     t.equal(credit, player.id, "the player killed it");
     t.near(before - t.health(next), 4, 0.1, "it jumps to the next one");

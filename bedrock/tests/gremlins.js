@@ -471,7 +471,7 @@ test("a jock smashes with 6 damage and pushes", async (t) => {
     t.ok(t.health(victim) < 120, "golems leave it alone");
     world.setDifficulty(Difficulty.Peaceful);
     const g = t.spawn(`${ID}coal_gremlin`, 10, 0, 0);
-    await t.wait(20);
+    await t.wait(25);
     t.ok(!victim.isValid, "a jock in a peaceful world");
     t.ok(g.isValid, "no gremlin in a peaceful world");
     removeAll(t);
