@@ -560,6 +560,19 @@ test("pouring gunpowder", async (t) => {
     t.set(-2, 0, 0, "minecraft:crafting_table");
     await pour(-2, 0, 0);
     t.ok(!isPowder(t, -2, 1, 0), "on a crafting table");
+    t.set(-1, 0, 3, `${Q}french_press`);
+    await pour(-1, 0, 3);
+    t.ok(!isPowder(t, -1, 1, 3), "on a French press");
+    // and nothing lies on what is no full block
+    player.isSneaking = true;
+    for (const low of ["french_press", "pan", "pan_with_metal"]) {
+        t.set(-1, 0, 3, Q + low);
+        await pour(-1, 0, 3);
+        t.ok(!isPowder(t, -1, 1, 3), `in the air above a ${low}`);
+    }
+    player.isSneaking = false;
+    t.set(-1, 0, 3, "minecraft:air");
+    t.equal(t.held(player).amount, 8, "left after trying at a press and pans");
     t.set(-3, 0, 2, "minecraft:hopper");
     player.isSneaking = true;
     await t.wait(2);

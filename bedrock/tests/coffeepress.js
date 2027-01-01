@@ -1,8 +1,8 @@
-import { BlockPermutation, Direction, GameMode, ItemStack, Potions, system } from "@minecraft/server";
+import { BlockPermutation, Direction, GameMode, ItemStack, Potions, system, world } from "@minecraft/server";
 import { CLOSING, restartTest, test } from "./harness.js";
 
 const Q = "quality_of_life:";
-const PRESS = `${Q}french_press`, PAN = `${Q}pan`, BERRIES = `${Q}coffee_berries`, BOTTLE = "minecraft:glass_bottle", POTION = "minecraft:potion";
+const PRESS = `${Q}french_press`, PAN = `${Q}pan`, METAL_PAN = `${Q}pan_with_metal`, BERRIES = `${Q}coffee_berries`, BOTTLE = "minecraft:glass_bottle", POTION = "minecraft:potion";
 const ROASTS = ["light", "mid", "dark"];
 const bean = (roast) => `${Q}${roast}_roast_beans`, coffee = (roast) => `${Q}${roast}_roast_coffee`;
 const WATER = 1, PRESSING = 5, READY = 9, STEP = 25, BREWING = 200;
@@ -168,7 +168,18 @@ test("brewing coffee", async (t) => {
         await touch(t, player, 0, 0, 2);
         t.equal(heard(), what, message);
     };
+    /** Whoever has just taken a coffee can hold the button a moment longer, or wants to drink it. */
+    const leavesCoffeeAlone = async (when) => {
+        for (const roast of ROASTS) {
+            t.hold(player, coffee(roast), 2);
+            heard();
+            const before = inside(t, 0, 0, 2);
+            await use(t, player, 0, 0, 2);
+            t.equal(`${heard()} ${inside(t, 0, 0, 2)} ${t.held(player)?.typeId} ${t.held(player)?.amount}`, ` ${before} ${coffee(roast)} 2`, `a coffee at a press that ${when}`);
+        }
+    };
     await says("empty", "what an empty one says");
+    await leavesCoffeeAlone("is empty");
     t.hold(player, BERRIES, 3);
     await use(t, player, 0, 0, 2);
     t.equal(`${heard()} ${inside(t, 0, 0, 2)} ${t.held(player).amount}`, "berries none 0 3", "berries");
@@ -202,6 +213,7 @@ test("brewing coffee", async (t) => {
     await t.wait(10);
     t.equal(t.carried(player, bean("light")), 2, "beans that went in while it brewed");
     await says("ready", "what it says when it is ready");
+    await leavesCoffeeAlone("is ready");
     for (const stack of [new ItemStack(bean("light"), 2), potion("water")]) {
         t.hold(player, stack);
         await use(t, player, 0, 0, 2);
@@ -232,6 +244,9 @@ test("brewing coffee", async (t) => {
     t.hold(player, BOTTLE);
     await use(t, player, 0, 0, 2);
     t.equal(`${inside(t, 0, 0, 2)} ${t.held(player)?.typeId}`, `none 0 ${coffee("light")}`, "the last bottle turns into the coffee");
+    heard();
+    await use(t, player, 0, 0, 2);
+    t.equal(`${heard()} ${t.held(player)?.typeId}`, ` ${coffee("light")}`, "whoever still holds the button");
 }, { ticks: 1500 });
 
 test("holding the button puts both beans in", async (t) => {
@@ -381,6 +396,10 @@ test("however a press goes, its beans stay", async (t) => {
         "fill destroy": (x) => command(t, "fill", x, 0, 0, `${Object.values(t.at(x, 1, 0)).join(" ")} air destroy`),
         "fill stone": (x) => command(t, "fill", x, 0, 0, `${Object.values(t.at(x, 1, 0)).join(" ")} stone`),
         "script air": (x) => t.set(x, 0, 0, "minecraft:air"),
+        dynamite: async (x) => {
+            t.dimension.spawnEntity(/** @type {any} */ (`${Q}dynamite`), t.at(x + 0.5, 3, 0.5)).getComponent("minecraft:projectile").shoot({ x: 0, y: -1, z: 0 });
+            await t.until(() => t.entities(`${Q}dynamite`).length === 0, 40, "it goes off");
+        },
         hand: async (x) => {
             player.teleport(t.at(x + 0.5, 0, -1.5));
             player.lookAtBlock(t.at(x, 0, 0));
@@ -431,6 +450,78 @@ test("a piston can't push a press", async (t) => {
     await t.wait(20);
     t.equal(`${inside(t, 0, 0, 0)} ${inside(t, 0, 0, 6)} ${lying(t)}`, "dark_dark 0 dark_dark 0 0/0/0", "beside the pistons");
 });
+
+// What is no full block has to behave like that
+const LOW = [PRESS, PAN, METAL_PAN], WAYS = { north: [0, -1], east: [1, 0], south: [0, 1], west: [-1, 0] }, BACK = { north: "south", south: "north", east: "west", west: "east" };
+
+test("a chest opens below a press and below a pan", async (t) => {
+    const opens = await Promise.all(["minecraft:stone", ...LOW].map(async (type, i) => {
+        const x = i * 6 - 9;
+        // This kind gives power while somebody looks into it
+        t.set(x, 0, 1, "minecraft:trapped_chest", { "minecraft:cardinal_direction": "north" });
+        t.set(x, 1, 1, type);
+        const player = t.player(x, 0, -1);
+        await t.wait(10);
+        player.lookAtBlock(t.at(x, 0, 1));
+        await t.wait(6);
+        player.interactWithBlock(t.at(x, 0, 1), Direction.North);
+        let most = 0;
+        for (let k = 0; k < 8; k++) {
+            await t.wait(1);
+            most = Math.max(most, t.block(x, 0, 1).getRedstonePower() ?? 0);
+        }
+        player.stopInteracting();
+        return most > 0;
+    }));
+    t.equal(opens.join(), "false,true,true,true", "below stone, a press, a pan, and a pan with metal");
+});
+
+test("fences, panes, bars and walls don't reach out to a press or a pan", async (t) => {
+    const types = ["oak_fence", "nether_brick_fence", "glass_pane", "iron_bars", "cobblestone_wall"], found = {};
+    for (const [row, type] of ["minecraft:stone", ...LOW].entries()) {
+        for (const [i, neighbor] of types.entries()) {
+            const x = i * 5 - 10, z = row * 5 - 8;
+            t.set(x, 0, z, type);
+            for (const [dx, dz] of Object.values(WAYS)) t.set(x + dx, 0, z + dz, `minecraft:${neighbor}`);
+        }
+        await t.wait(4);
+        for (const [i, neighbor] of types.entries()) {
+            const x = i * 5 - 10, z = row * 5 - 8;
+            (found[type] ??= []).push(`${neighbor} ${Object.entries(WAYS).filter(([way, [dx, dz]]) => {
+                const states = t.block(x + dx, 0, z + dz).permutation.getAllStates();
+                return !/** @type {any[]} */ ([undefined, false, "none"]).includes(states[`minecraft:connection_${BACK[way]}`] ?? states[`wall_connection_type_${BACK[way]}`]);
+            }).length}`);
+        }
+    }
+    t.log("how many of four hold on to:", found);
+    t.equal(found["minecraft:stone"].join(), types.map((type) => `${type} 4`).join(), "at stone");
+    for (const type of LOW) t.equal(found[type].join(), types.map((neighbor) => `${neighbor} 0`).join(), `at ${type}`);
+});
+
+test("nothing hangs on a press or a pan", async (t) => {
+    const player = t.player(0, 0, 0, { mode: GameMode.Creative }), tried = [];
+    const listener = world.afterEvents.playerInteractWithBlock.subscribe((event) => void (event.player.name === player.name && tried.push(event.block.typeId)));
+    t.cleanup.push(() => world.afterEvents.playerInteractWithBlock.unsubscribe(listener));
+    player.isSneaking = true;
+    await t.wait(10);
+    const found = {};
+    for (const type of ["minecraft:stone", ...LOW]) {
+        for (const [face, [dx, dy, dz]] of Object.entries({ North: [0, 0, -1], Up: [0, 1, 0] })) {
+            for (const thing of ["torch", "lever", "lantern", "stone_button", "rail", "ladder"]) {
+                t.fill(-1, 0, 1, 1, 3, 3, "minecraft:air");
+                t.set(0, 1, 2, type);
+                t.hold(player, `minecraft:${thing}`);
+                tried.length = 0;
+                await use(t, player, 0, 1, 2, Direction[face]);
+                const { isAir } = t.block(dx, 1 + dy, 2 + dz);
+                (found[`${type} ${face}`] ??= []).push(`${thing} ${tried.length ? "tried" : "refused"} ${isAir ? "no" : "hangs"}`);
+            }
+        }
+    }
+    for (const [where, things] of Object.entries(found)) t.log(where, things);
+    t.ok(found["minecraft:stone North"][0] === "torch tried hangs", "a torch on stone");
+    for (const type of LOW) for (const face of ["North", "Up"]) t.ok(found[`${type} ${face}`].every((one) => one.endsWith("refused no")), `${type} ${face}: ${found[`${type} ${face}`]}`);
+}, { ticks: 2400 });
 
 test("a press that a command made goes on", async (t) => {
     t.set(0, 0, 0, PRESS, press("light_mid", 3));
