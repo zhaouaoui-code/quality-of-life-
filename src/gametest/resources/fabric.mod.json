@@ -31,6 +31,7 @@
 			"qualityoflife.test.HammerLeapTest",
 			"qualityoflife.test.HoglinRepellentTest",
 			"qualityoflife.test.HutCommandTest",
+			"qualityoflife.test.GuardShoveTest",
 			"qualityoflife.test.GuardTest",
 			"qualityoflife.test.KatanaPatternTest",
 			"qualityoflife.test.KatanaTest",

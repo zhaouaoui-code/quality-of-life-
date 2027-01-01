@@ -32,6 +32,7 @@ import net.minecraft.world.Difficulty;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -44,7 +45,7 @@ import qualityoflife.lightning.ShockEffect;
 /**
  * Whoever holds two katanas can cross them in front of them. For a moment they stop everything that a shield would stop, and then
  * the player has to rest. The server decides about all of it. For the game it is a shield, so that whatever knows what to do about
- * shields does that here too. Only what it costs is different.
+ * shields does that here too. Only what it costs is different, and that it throws enemies back at the end.
  */
 public final class Guard {
 	public static final int TICKS = 50;
@@ -60,6 +61,8 @@ public final class Guard {
 	private static final int HARD_COUNTS = 3;
 	/** Slimes hurt whoever they touch in every tick. That only counts as often as it would hurt somebody. */
 	private static final int SAME_HIT = 10;
+	/** How strongly whoever hits them from close by is pushed back. Shields should do that too, but in the game they don't. */
+	private static final double PUSH = 0.35;
 	/** Clients show that the katanas rest for a little longer than they do, or they would ask too early now and then. */
 	private static final int MARGIN = 2;
 
@@ -225,8 +228,15 @@ public final class Guard {
 		Block block = player.getAttached(BLOCKS);
 
 		if (block != null) {
-			if (--block.ticks <= 0 || block.isBroken || !isOn(player) || !canCross(player) || player.level() != block.level) {
+			boolean goesOn = !block.isBroken && isOn(player) && canCross(player) && player.level() == block.level;
+
+			if (--block.ticks <= 0 || !goesOn) {
 				stop(player);
+			}
+
+			// Whoever has to stop early has no strength left for it.
+			if (block.ticks <= 0 && goesOn) {
+				GuardShove.shove(player);
 			}
 
 			return;
@@ -329,6 +339,10 @@ public final class Guard {
 		if (block.heard != player.tickCount) {
 			block.heard = player.tickCount;
 			player.level().playSound(null, player.getX(), player.getEyeY(), player.getZ(), BLOCK, SoundSource.PLAYERS, 1.0F, 0.97F + 0.1F * player.getRandom().nextFloat());
+		}
+
+		if (source.getDirectEntity() instanceof LivingEntity attacker) {
+			GuardShove.push(player, attacker, PUSH);
 		}
 
 		for (EquipmentSlot slot : List.of(EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND)) {

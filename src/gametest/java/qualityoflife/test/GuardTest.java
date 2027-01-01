@@ -29,7 +29,6 @@ import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
-import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -100,12 +99,12 @@ public class GuardTest {
 	private static final int FULL = 20;
 
 	/** How somebody tries to stop something. */
-	private enum Defence {
+	enum Defence {
 		KATANAS, SHIELD, NOTHING
 	}
 
 	/** Somebody who looks to the east, and the shield is up at once. */
-	private static Fighter defender(GameTestHelper helper, double x, double z, Defence defence) {
+	static Fighter defender(GameTestHelper helper, double x, double z, Defence defence) {
 		ItemStack shield = new ItemStack(Items.SHIELD);
 		BlocksAttacks blocks = shield.get(DataComponents.BLOCKS_ATTACKS);
 		shield.set(DataComponents.BLOCKS_ATTACKS, new BlocksAttacks(0.0F, blocks.disableCooldownScale(), blocks.damageReductions(), blocks.itemDamage(), blocks.bypassedBy(), blocks.blockSound(), blocks.disableSound()));
@@ -115,6 +114,9 @@ public class GuardTest {
 			case NOTHING -> ItemStack.EMPTY;
 		});
 		player.setYHeadRot(-90.0F);
+		// Whoever can't defend themselves has to live through everything.
+		player.getAttribute(Attributes.MAX_HEALTH).setBaseValue(200.0);
+		heal(player);
 		return player;
 	}
 
@@ -138,7 +140,8 @@ public class GuardTest {
 	}
 
 	/** They begin without having to rest. */
-	private static void guard(ServerPlayer player) {
+	static void guard(ServerPlayer player) {
+		player.removeAttached(Guard.CROSSED);
 		player.removeAttached(Guard.RESTS);
 
 		if (!Guard.start(player)) {
@@ -389,6 +392,12 @@ public class GuardTest {
 					}
 
 					helper.getLevel().getEntitiesOfClass(Entity.class, helper.getBounds().inflate(1.0), entity -> !(entity instanceof ServerPlayer)).forEach(Entity::discard);
+					// Some of them leave fire, or powder snow.
+					BlockPos.betweenClosed(0, 1, 0, 7, 4, 7).forEach(pos -> {
+						if (!helper.getBlockState(pos).is(Blocks.BEDROCK)) {
+							helper.setBlock(pos.immutable(), Blocks.AIR);
+						}
+					});
 				});
 			}
 		}
@@ -428,15 +437,17 @@ public class GuardTest {
 		BlockPos.betweenClosed(0, 1, 3, 7, 4, 4).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.BEDROCK));
 		Fighter samurai = defender(helper, 1.5, 1.5, Defence.KATANAS);
 		Fighter knight = defender(helper, 1.5, 6.5, Defence.SHIELD);
-		List<Creeper> creepers = List.of(helper.spawnWithNoFreeWill(EntityTypes.CREEPER, new Vec3(3.5, 1.0, 1.5)), helper.spawnWithNoFreeWill(EntityTypes.CREEPER, new Vec3(3.5, 1.0, 6.5)));
-		prepare(samurai, Defence.KATANAS);
-		prepare(knight, Defence.SHIELD);
-		creepers.forEach(Creeper::ignite);
-		helper.startSequence().thenWaitUntil(() -> helper.assertTrue(creepers.stream().allMatch(Entity::isRemoved), "They are still there")).thenIdle(2).thenExecute(() -> {
-			measured("a creeper 2 blocks away does " + lost(samurai) + " and to a shield " + lost(knight) + ", they lose " + (FULL - food(samurai)) + " food, and the katanas " + wear(samurai, InteractionHand.MAIN_HAND));
-			helper.assertTrue(lost(samurai) == 0.0F && lost(knight) == 0.0F, "It did " + lost(samurai) + " and " + lost(knight));
+		Creeper first = helper.spawnWithNoFreeWill(EntityTypes.CREEPER, new Vec3(3.5, 1.0, 1.5));
+		Creeper second = helper.spawnWithNoFreeWill(EntityTypes.CREEPER, new Vec3(3.5, 1.0, 6.5));
+		first.ignite();
+		helper.startSequence().thenIdle(10).thenExecute(() -> prepare(samurai, Defence.KATANAS)).thenWaitUntil(() -> helper.assertTrue(first.isRemoved(), "It is still there")).thenExecute(() -> {
+			measured("a creeper 2 blocks away does " + lost(samurai) + ", and it costs " + (FULL - food(samurai)) + " food and wears each katana out by " + wear(samurai, InteractionHand.MAIN_HAND));
 			// It would have been a lot.
-			helper.assertTrue(food(samurai) == FULL - 3 && wear(samurai, InteractionHand.MAIN_HAND) == 6, "It cost " + (FULL - food(samurai)) + " food");
+			helper.assertTrue(lost(samurai) == 0.0F && food(samurai) == FULL - 3 && wear(samurai, InteractionHand.MAIN_HAND) == 6, "It did " + lost(samurai) + " and cost " + (FULL - food(samurai)) + " food");
+			prepare(knight, Defence.SHIELD);
+			second.ignite();
+		}).thenWaitUntil(() -> helper.assertTrue(second.isRemoved(), "The other one is still there")).thenExecute(() -> {
+			helper.assertTrue(lost(knight) == 0.0F, "To a shield it does " + lost(knight));
 			leave(samurai, knight);
 		}).thenSucceed();
 	}
@@ -466,7 +477,8 @@ public class GuardTest {
 			arrows.add(arrow);
 		}
 
-		helper.assertTrue(pushes.get(0).x > 0.1 && pushes.get(0).distanceTo(pushes.get(1)) < 0.01, "They are pushed by " + pushes);
+		// A shield doesn't even do that.
+		helper.assertTrue(pushes.get(0).x > 0.3 && pushes.get(0).x < 0.5 && pushes.get(1).x < pushes.get(0).x, "They are pushed by " + pushes);
 		helper.assertTrue(heard(samurai).equals(List.of("item.katana.block")), "They heard something else");
 		helper.startSequence().thenIdle(3).thenExecute(() -> {
 			measured("a husk is pushed by " + pushes + ", and the arrows fly on with " + arrows.stream().map(Entity::getDeltaMovement).toList());
@@ -511,7 +523,7 @@ public class GuardTest {
 			click(enemy, samurai);
 		}).thenIdle(LANDED).thenExecute(() -> {
 			int hits = samurai.getAttachedOrThrow(Guard.CROSSED).hits();
-			measured("a one-two against two crossed katanas is " + hits + " hits, and costs " + (FULL - food(samurai)) + " food");
+			measured("a click for two cuts at two crossed katanas is " + hits + " hits, and costs " + (FULL - food(samurai)) + " food");
 			helper.assertTrue(lost(samurai) == 0.0F && hits >= 2 && food(samurai) == FULL - hits && wear(samurai, InteractionHand.MAIN_HAND) == 2 * hits, "It did " + lost(samurai) + " with " + hits + " hits for " + (FULL - food(samurai)));
 			enemy.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_AXE));
 			enemy.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
@@ -795,9 +807,10 @@ public class GuardTest {
 				Fighter player = players.get(i);
 				helper.assertTrue(Guard.isOn(player), "Before " + event.name + " they don't have them crossed");
 				event.event.accept(player);
-				helper.assertTrue(Guard.isOn(player) != event.ends, "With " + event.name + " it " + (event.ends ? "doesn't end" : "ends"));
 
+				// Nothing can hit a spectator, and so it is soon enough in the next tick.
 				if (player.gameMode() == GameType.SURVIVAL) {
+					helper.assertTrue(Guard.isOn(player) != event.ends, "With " + event.name + " it " + (event.ends ? "doesn't end" : "ends"));
 					helper.assertTrue(stops(helper, player, 4.0F) != event.ends, "With " + event.name + " they stop the wrong things");
 				}
 			}
@@ -836,7 +849,9 @@ public class GuardTest {
 		player.setGameMode(GameType.SPECTATOR);
 		helper.assertFalse(Guard.start(player), "Spectators cross them");
 		player.setGameMode(GameType.SURVIVAL);
+		helper.setBlock(new BlockPos(2, 1, 2), Blocks.STRAW_BED);
 		player.startSleeping(helper.absolutePos(new BlockPos(2, 1, 2)));
+		helper.assertTrue(player.isSleeping(), "They don't sleep");
 		helper.assertFalse(Guard.start(player), "They do it in bed");
 		player.stopSleeping();
 		player.kill(player.level());
@@ -948,9 +963,8 @@ public class GuardTest {
 		Runnable everything = () -> {
 			click(player, cow);
 			BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(helper.absolutePos(lever)), Direction.UP, helper.absolutePos(lever), false);
-			player.connection.handleUseItemOn(new ServerboundUseItemOnPacket(InteractionHand.MAIN_HAND, hit, 1));
-			player.connection.handlePlayerAction(new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, helper.absolutePos(torch), Direction.UP));
-			player.connection.handlePlayerAction(new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK, helper.absolutePos(torch), Direction.UP));
+			player.gameMode.useItemOn(player, player.level(), player.getMainHandItem(), InteractionHand.MAIN_HAND, hit);
+			player.gameMode.handleBlockBreakAction(helper.absolutePos(torch), ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, Direction.UP, player.level().getMaxY(), 1);
 			player.connection.handlePlayerCommand(new ServerboundPlayerCommandPacket(player, ServerboundPlayerCommandPacket.Action.START_SPRINTING));
 		};
 		helper.startSequence().thenIdle(READY).thenExecute(() -> strike(helper, player, cow)).thenIdle(PAUSE).thenExecute(() -> {
@@ -970,7 +984,10 @@ public class GuardTest {
 		}).thenIdle(Guard.TICKS).thenExecute(() -> {
 			helper.assertFalse(Guard.isOn(player), "It doesn't end");
 			everything.run();
-			helper.assertTrue(lost(cow) > 0.0F && helper.getBlockState(lever).getValue(LeverBlock.POWERED) && helper.getBlockState(torch).isAir() && player.isSprinting(), "They can't do anything afterwards: the cow lost " + lost(cow));
+			helper.assertTrue(lost(cow) > 0.0F, "They can't attack afterwards");
+			helper.assertTrue(helper.getBlockState(lever).getValue(LeverBlock.POWERED), "They can't use anything afterwards");
+			helper.assertTrue(helper.getBlockState(torch).isAir(), "They can't break anything afterwards");
+			helper.assertTrue(player.isSprinting(), "They can't sprint afterwards");
 			heal(cow);
 		}).thenIdle(LANDED).thenExecute(() -> {
 			// The second click of the pattern would have cut again by now.

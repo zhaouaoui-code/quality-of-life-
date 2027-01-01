@@ -1,5 +1,6 @@
 package qualityoflife.test;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -16,6 +17,7 @@ import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.options.controls.KeyBindsScreen;
 import net.minecraft.client.resources.DefaultPlayerSkin;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
@@ -30,6 +32,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.ChatVisiblity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.PlayerModelType;
@@ -37,6 +40,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -99,7 +103,16 @@ public class GuardPlaythroughTest extends Playthrough {
 	/** Grass at noon, with nothing on it. */
 	private void clear() {
 		context.setScreen(() -> null);
-		context.runOnClient(SideCamera::remove);
+		context.runOnClient(client -> {
+			SideCamera.remove(client);
+			client.options.setCameraType(CameraType.FIRST_PERSON);
+
+			// Something may have gone wrong in the middle of the step before.
+			if (client.gui.hud.isHidden()) {
+				client.gui.hud.toggle();
+			}
+		});
+		zoom(70);
 		command("time set noon");
 		command("weather clear");
 		command("fill -12 " + FLOOR + " -12 12 " + (FLOOR + 6) + " 12 air");
@@ -116,6 +129,7 @@ public class GuardPlaythroughTest extends Playthrough {
 	private void stand(Vec3 pos, Vec3 target, ItemStack main, ItemStack off) {
 		server(level -> {
 			ServerPlayer player = player();
+			player.removeAttached(Guard.CROSSED);
 			player.setGameMode(GameType.SURVIVAL);
 			player.teleportTo(pos.x, pos.y, pos.z);
 			player.getInventory().clearContent();
@@ -226,7 +240,7 @@ public class GuardPlaythroughTest extends Playthrough {
 		int left = onServer(level -> player().getAttachedOrElse(Guard.RESTS, 0));
 		check(!hasChat() && !isOn() && ActionBar.text.equals("Ready again in " + (left + 19) / 20 + " seconds"), "During the rest it says " + ActionBar.text + " with " + left + " ticks left");
 		photographWithHud("guard-rests");
-		context.waitTicks(RESTED - 60);
+		context.waitTicks(RESTED - 30);
 		tap();
 		context.waitTicks(3);
 		check(isOnServer(), "After the rest they can't do it again");
@@ -261,6 +275,13 @@ public class GuardPlaythroughTest extends Playthrough {
 		}
 	}
 
+	private void passSlowly(int ticks) {
+		for (int i = 0; i < ticks; i++) {
+			context.runOnClient(client -> SlowConnection.tick());
+			context.waitTick();
+		}
+	}
+
 	/** The arms go up at once and stay up, and they come down again if the server knows that they can't. */
 	private void playFarAway() {
 		int delay = 4;
@@ -268,8 +289,9 @@ public class GuardPlaythroughTest extends Playthrough {
 
 		try {
 			ready();
+			Mob husk = onServer(level -> standingHusk(level, at(0.5, 0.0, 3.0)));
 			SlowConnection.setDelay(delay);
-			context.waitTicks(2 * delay + 5);
+			passSlowly(2 * delay + 5);
 			tap();
 			int client = 0;
 			int server = 0;
@@ -281,22 +303,26 @@ public class GuardPlaythroughTest extends Playthrough {
 				server += isOnServer() ? 1 : 0;
 				late += !isOnServer() && server == 0 ? 1 : 0;
 				check(isOn || client == 0 || client >= Guard.TICKS, "The arms come down after " + client + " ticks");
-				context.waitTick();
+				passSlowly(1);
 			}
 
-			measured("with %d ms to the server they block after %d ticks and for %d, and one sees it for %d", delay * 50, late, server, client);
+			double way = onServer(level -> husk.getZ()) - at(0.5, 0.0, 3.0).z;
+			server(level -> husk.discard());
+
+			measured("with %d ms to the server they block after %d ticks and for %d, and one sees it for %d. Then a husk flies %.1f blocks back", delay * 50, late, server, client, way);
 			check(Math.abs(server - Guard.TICKS) <= 1 && client >= server && client <= server + 2 * delay + 2, "The client and the server don't agree");
+			check(way > 3.0 && way < 5.0, "A husk flies " + way + " blocks back");
 
 			SlowConnection.setDelay(0);
 			ready();
 			SlowConnection.setDelay(delay);
-			context.waitTicks(2 * delay + 5);
+			passSlowly(2 * delay + 5);
 			server(level -> player().getFoodData().setFoodLevel(0));
 			tap();
 			int up = 0;
 
 			while (isOn() && up < 60) {
-				context.waitTick();
+				passSlowly(1);
 				up++;
 			}
 
@@ -470,7 +496,7 @@ public class GuardPlaythroughTest extends Playthrough {
 					samurai.startRiding(ride(samurai, EntityTypes.OAK_BOAT), true, true);
 					samurai.setYHeadRot(40.0F);
 				}),
-				new Posture("crawling", false, 0.4, samurai -> command("fill -2 " + (FLOOR + 1) + " -2 2 " + (FLOOR + 1) + " 2 glass")),
+				new Posture("crawling", false, 0.4, samurai -> BlockPos.betweenClosed(-2, FLOOR + 1, -2, 2, FLOOR + 1, 2).forEach(pos -> samurai.level().setBlockAndUpdate(pos, Blocks.GLASS.defaultBlockState()))),
 				new Posture("gliding", false, 2.4, samurai -> {
 					samurai.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.ELYTRA));
 					samurai.snapTo(0.5, FLOOR + 2.0, 0.5, 0.0F, 0.0F);
@@ -561,51 +587,94 @@ public class GuardPlaythroughTest extends Playthrough {
 	}
 
 	private static boolean areNear(ServerLevel level, LivingEntity victim) {
-		return level.getEntitiesOfClass(Mob.class, victim.getBoundingBox().inflate(1.1, 0.0, 1.1)).size() >= 2;
+		return level.getEntitiesOfClass(Mob.class, victim.getBoundingBox().inflate(1.5, 0.0, 1.5)).size() >= 2;
 	}
 
-	/** With two pictures of each tick: they cross them, three husks and a skeleton can't do anything, and then they hit back. */
+	/** It doesn't walk, but whatever pushes it moves it. */
+	private static Mob standingHusk(ServerLevel level, Vec3 pos) {
+		Mob husk = spawn(level, EntityTypes.HUSK, pos, 180.0F);
+		husk.setBaby(false);
+		husk.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.0);
+		husk.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(0.0);
+		return husk;
+	}
+
+	private static List<Mob> husks(ServerLevel level) {
+		return level.getEntitiesOfClass(Mob.class, new AABB(0.0, FLOOR, 0.0, 1.0, FLOOR + 1.0, 1.0).inflate(20.0), mob -> mob.getType() == EntityTypes.HUSK);
+	}
+
+	/** They cross them, three husks and a skeleton can't do anything, they fly back, and the player hits the first one who comes again. */
 	private void stopAttack() {
 		clear();
 		ready();
 		lookAt(at(0.5, 1.3, 4.0));
 		server(level -> attack(level, player()));
 		waitUntil(level -> areNear(level, player()), 100, "The husks don't come");
-		server(level -> {
-			player().setHealth(20.0F);
-			player().damageCooldownTime = 0;
-		});
 		this.frames = 0;
-		boolean[] up = {false};
-		float[] least = {20.0F};
+		float[] health = {0.0F, 20.0F};
+		double[] distances = {0.0, 0.0};
+		int end = 0;
+		int clicks = 0;
+		int nextClick = 0;
+		context.getInput().holdKey(InputConstants.KEY_T);
 
-		for (int tick = 0; tick < 84; tick++) {
-			if (tick == 2) {
-				context.getInput().holdKey(InputConstants.KEY_T);
-			} else if (tick == 60 || tick == 72) {
-				context.getInput().holdKey(options -> options.keyAttack);
-			} else {
-				context.getInput().releaseKey(InputConstants.KEY_T);
-				context.getInput().releaseKey(options -> options.keyAttack);
+		for (int tick = 0; tick < 200 && (clicks < 2 || tick < nextClick); tick++) {
+			int since = end == 0 ? 0 : tick - end;
+			boolean isOn = onServer(level -> {
+				ServerPlayer player = player();
+
+				if (player.hasAttached(Guard.CROSSED)) {
+					health[0] = health[0] == 0.0F ? player.getHealth() : health[0];
+					health[1] = Math.min(health[1], player.getHealth());
+				} else if (health[0] == 0.0F) {
+					player.setHealth(20.0F);
+				}
+
+				return player.hasAttached(Guard.CROSSED);
+			});
+			double nearest = onServer(level -> husks(level).stream().mapToDouble(husk -> Math.sqrt(husk.getBoundingBox().distanceToSqr(player().getEyePosition()))).min().orElse(100.0));
+			context.getInput().releaseKey(InputConstants.KEY_T);
+			context.getInput().releaseKey(options -> options.keyAttack);
+
+			if (!isOn && health[0] > 0.0F && end == 0) {
+				end = tick;
+				// An arrow may have hit one of them.
+				server(level -> husks(level).forEach(husk -> husk.setHealth(husk.getMaxHealth())));
 			}
 
-			server(level -> {
-				up[0] |= player().hasAttached(Guard.CROSSED);
+			if (since == 0) {
+				distances[0] = nearest;
+			} else {
+				distances[1] = Math.max(distances[1], nearest);
+			}
 
-				if (player().hasAttached(Guard.CROSSED)) {
-					least[0] = Math.min(least[0], player().getHealth());
-				} else if (!up[0]) {
-					player().setHealth(20.0F);
+			if (since > 20 && nearest < 4.0) {
+				Vec3 first = onServer(level -> husks(level).stream().min(Comparator.comparingDouble(husk -> husk.distanceToSqr(player()))).orElseThrow().position());
+				lookAt(first.add(0.0, 1.2, 0.0));
+
+				if (nearest < 2.7 && tick >= nextClick) {
+					context.getInput().holdKey(options -> options.keyAttack);
+					nextClick = tick + 12;
+					clicks++;
 				}
-			});
+			}
+
 			filmOne("guard-own-eyes-attacked", this.frames++);
-			filmOne("guard-own-eyes-attacked", this.frames++, 0.5F);
+
+			if (tick < 8 || since > 0 && since < 12) {
+				filmOne("guard-own-eyes-attacked", this.frames++, 0.5F);
+			}
+
 			context.waitTick();
 		}
 
+		context.getInput().releaseKey(options -> options.keyAttack);
 		int food = onServer(level -> player().getFoodData().getFoodLevel());
-		measured("while three husks and a skeleton attack, they lose %.1f health, %d food, and the katanas %d", 20.0F - least[0], 20 - food, onServer(level -> player().getOffhandItem().getDamageValue()));
-		check(least[0] == 20.0F && food <= 18, "They lost " + (20.0F - least[0]) + " health and " + (20 - food) + " food");
+		float hurt = onServer(level -> husks(level).stream().map(husk -> husk.getMaxHealth() - husk.getHealth()).max(Float::compare).orElse(20.0F));
+		measured("while three husks and a skeleton attack, they lose %.1f health, %d food, and the katanas %d. Then the nearest husk flies from %.1f to %.1f blocks away, and loses %.1f health when it comes back",
+				health[0] - health[1], 20 - food, onServer(level -> player().getOffhandItem().getDamageValue()), distances[0], distances[1], hurt);
+		check(health[0] > 0.0F && health[1] == health[0] && food <= 18, "They lost " + (health[0] - health[1]) + " health and " + (20 - food) + " food");
+		check(distances[1] > 3.5 && hurt > 0.0F, "The husks only fly to " + distances[1] + " blocks away, and lose " + hurt + " health");
 	}
 
 	/** To compare: the same without the key. */
@@ -629,7 +698,7 @@ public class GuardPlaythroughTest extends Playthrough {
 		server(level -> player().setHealth(20.0F));
 	}
 
-	/** Somebody else does it, seen from the side and from the front, also with two pictures of each tick. */
+	/** Somebody else does it, seen from the side and from the front. */
 	private void watchAttack() {
 		context.getInput().pressKey(InputConstants.KEY_F1);
 		zoom(50);
@@ -647,7 +716,7 @@ public class GuardPlaythroughTest extends Playthrough {
 			server(level -> samurai.setHealth(20.0F));
 			this.frames = 0;
 
-			for (int tick = 0; tick < 64; tick++) {
+			for (int tick = 0; tick < 84; tick++) {
 				int now = tick;
 				server(level -> {
 					if (now == 3) {
@@ -657,10 +726,16 @@ public class GuardPlaythroughTest extends Playthrough {
 					samurai.doTick();
 				});
 				filmOne(clip, this.frames++);
-				filmOne(clip, this.frames++, 0.5F);
+
+				if (tick > 50 && tick < 66) {
+					filmOne(clip, this.frames++, 0.5F);
+				}
+
 				context.waitTick();
 			}
 
+			double nearest = onServer(level -> husks(level).stream().mapToDouble(husk -> husk.distanceTo(samurai)).min().orElse(100.0));
+			check(nearest > 3.0, "After " + clip + " a husk is still " + nearest + " blocks away");
 			leave(samurai);
 		}
 
@@ -668,7 +743,7 @@ public class GuardPlaythroughTest extends Playthrough {
 		zoom(70);
 	}
 
-	/** Slowly, with four pictures of each tick: the arms go up, then the last half second and the way back, by own eyes and from outside. */
+	/** Slowly, with four pictures of each tick: the arms go up, then they shove whoever would be there, and go back, by own eyes and from outside. */
 	private void end() {
 		for (boolean own : new boolean[] {true, false}) {
 			clear();
@@ -682,9 +757,9 @@ public class GuardPlaythroughTest extends Playthrough {
 			this.frames = 0;
 			tap();
 
-			for (int tick = 0; tick < Guard.TICKS + 8; tick++) {
+			for (int tick = 0; tick < Guard.TICKS + 12; tick++) {
 				for (int i = 0; i < 4; i++) {
-					if (tick < 8 || tick > Guard.TICKS - 12) {
+					if (tick < 6 || tick > Guard.TICKS - 6) {
 						filmOne(own ? "guard-begins-and-ends" : "guard-begins-and-ends-from-outside", this.frames++, i / 4.0F);
 					}
 				}

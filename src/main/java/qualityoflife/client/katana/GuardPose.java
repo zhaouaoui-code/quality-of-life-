@@ -26,6 +26,7 @@ import org.jspecify.annotations.Nullable;
 
 import qualityoflife.QualityOfLife;
 import qualityoflife.katana.Guard;
+import qualityoflife.katana.TwoKatanas;
 
 /**
  * How somebody holds two katanas that are crossed like an X, for themselves and for everybody else. Everything is given for the right
@@ -38,6 +39,10 @@ public final class GuardPose {
 	/** How much higher the arms get in a tick, and how much lower. */
 	private static final float UP = 0.4F;
 	private static final float DOWN = 1.0F / 3.0F;
+	/** When the time is over, they first shove whoever is there away, and then go back. */
+	private static final float SHOVE = 1.0F / 5.0F;
+	/** If the time is over on the server, there can still be so many ticks left here. */
+	private static final int LATE = 4;
 	/** How much of a push is left a tick later. */
 	private static final float REST_OF_PUSH = 0.6F;
 	/** In the last ticks they tremble, and one knows that it ends. */
@@ -50,8 +55,13 @@ public final class GuardPose {
 	private static final float HAND_Y = -0.52F;
 	private static final float HAND_Z = -0.72F;
 	/** Where it is for this, and how it is turned. */
-	private static final Vector3f NEAR = new Vector3f(0.2F, -0.423F, -0.586F);
+	private static final Vector3f NEAR = new Vector3f(0.2F, -0.395F, -0.586F);
 	private static final Quaternionf NEAR_TURN = turn(-32.7F, 9.5F, 47.2F);
+	/** Around here it shoves, and there it is afterwards. */
+	private static final Vector3f NEAR_SHOVE = new Vector3f(0.343F, -0.35F, -0.969F);
+	private static final Quaternionf NEAR_SHOVE_TURN = turn(95.2F, -61.8F, -84.8F);
+	private static final Vector3f NEAR_END = new Vector3f(0.684F, -0.411F, -0.818F);
+	private static final Quaternionf NEAR_END_TURN = turn(32.4F, 24.1F, -71.5F);
 	/** The blade of the main hand lies in front of the other one. */
 	private static final float IN_FRONT = 0.045F;
 	/** How far the arms of others are lifted. */
@@ -59,8 +69,11 @@ public final class GuardPose {
 	/** How the katana lies in the hand of somebody else, compared to how the game puts it there. */
 	private static final Vector3f FAR = new Vector3f(-0.072F, 0.011F, 0.085F);
 	private static final Quaternionf FAR_TURN = turn(-26.7F, 53.6F, 33.0F);
+	/** After the shove the arms are spread, and the blades point away to both sides. */
+	private static final float SPREAD = 62.0F;
+	private static final Quaternionf FAR_END_TURN = turn(0.0F, -40.0F, 0.0F);
 	/** How far the blades are crossed in front of the eyes and below them, for the player and for everybody else, in blocks. */
-	private static final Vec3 NEAR_CROSSING = new Vec3(0.0, -0.2, 0.6);
+	private static final Vec3 NEAR_CROSSING = new Vec3(0.0, -0.172, 0.6);
 	private static final Vec3 FAR_CROSSING = new Vec3(0.0, -0.34, 0.5);
 
 	/** What one sees of a player, tick by tick. */
@@ -71,14 +84,18 @@ public final class GuardPose {
 		private float lastPush;
 		private int hits;
 		private int ticks = Guard.TICKS;
+		private boolean shoves;
+		private float shove;
+		private float lastShove;
 	}
 
 	/**
 	 * @param lift from 0 where the hands were to 1 in front of them
 	 * @param push how much of the last hit there is
 	 * @param shake how far the blades have trembled to one side, in degrees
+	 * @param shove from 0 as long as they are crossed to 1 when they have shoved everybody away
 	 */
-	private record Held(float lift, float push, float shake) {
+	private record Held(float lift, float push, float shake, float shove) {
 	}
 
 	private GuardPose() {
@@ -121,8 +138,23 @@ public final class GuardPose {
 			}
 		}
 
+		motion.lastShove = motion.shove;
+
+		if (isOn) {
+			motion.shoves = true;
+			motion.shove = 0.0F;
+			motion.lastShove = 0.0F;
+		} else if (motion.ticks > LATE || motion.shove >= 1.0F || player.isSwinging() || !TwoKatanas.holdsTwo(player)) {
+			// It ended early, or there is something else to do already.
+			motion.shoves = false;
+		}
+
+		if (!isOn && motion.shoves) {
+			motion.shove = Math.min(motion.shove + SHOVE, 1.0F);
+		}
+
 		motion.lastLift = motion.lift;
-		motion.lift = Mth.clamp(motion.lift + (isOn ? UP : -DOWN), 0.0F, 1.0F);
+		motion.lift = Mth.clamp(motion.lift + (isOn ? UP : motion.shoves ? 0.0F : -DOWN), 0.0F, 1.0F);
 		motion.lastPush = motion.push;
 		motion.push *= REST_OF_PUSH;
 		motion.ticks--;
@@ -179,8 +211,9 @@ public final class GuardPose {
 
 		float lift = smooth(Mth.lerp(partialTick, motion.lastLift, motion.lift));
 		float ending = Mth.clamp((TREMBLES - motion.ticks + partialTick) / TREMBLES, 0.0F, 1.0F);
-		float shake = ending == 0.0F ? 0.0F : 1.6F * (0.4F + 0.6F * ending) * Mth.sin((motion.ticks - partialTick) * 2.4F);
-		state.setData(HELD, new Held(lift, Mth.lerp(partialTick, motion.lastPush, motion.push), shake));
+		float shove = 1.0F - (float) Math.pow(1.0F - Mth.lerp(partialTick, motion.lastShove, motion.shove), 1.6);
+		float shake = ending == 0.0F ? 0.0F : 1.6F * (0.4F + 0.6F * ending) * (1.0F - shove) * Mth.sin((motion.ticks - partialTick) * 2.4F);
+		state.setData(HELD, new Held(lift, Mth.lerp(partialTick, motion.lastPush, motion.push), shake, shove));
 
 		if (!state.isPassenger) {
 			// Their whole body faces whoever they look at.
@@ -225,7 +258,7 @@ public final class GuardPose {
 			arm.x = Mth.lerp(held.lift, arm.x, shoulder * Mth.cos(turn) + back * Mth.sin(turn));
 			arm.z = Mth.lerp(held.lift, arm.z, -shoulder * Mth.sin(turn) + back * Mth.cos(turn));
 			arm.xRot = Mth.lerp(held.lift, arm.xRot, pitch * Mth.DEG_TO_RAD);
-			arm.yRot = Mth.lerp(held.lift, arm.yRot, turn);
+			arm.yRot = Mth.lerp(held.lift, arm.yRot, turn + side(side) * held.shove * SPREAD * Mth.DEG_TO_RAD);
 			arm.zRot = Mth.lerp(held.lift, arm.zRot, 0.0F);
 		}
 	}
@@ -236,8 +269,8 @@ public final class GuardPose {
 
 		if (held != null) {
 			float side = side(arm);
-			Quaternionf turn = mirrored(FAR_TURN, side).rotateX(held.shake * Mth.DEG_TO_RAD);
-			stack.mulPose(new Matrix4f().translationRotate(mirrored(FAR, side).mul(held.lift), new Quaternionf().slerp(turn, held.lift)));
+			Quaternionf turn = mirrored(FAR_TURN, side).slerp(mirrored(FAR_END_TURN, side), held.shove).rotateX(held.shake * Mth.DEG_TO_RAD);
+			stack.mulPose(new Matrix4f().translationRotate(mirrored(FAR, side).mul(held.lift * (1.0F - held.shove)), new Quaternionf().slerp(turn, held.lift)));
 		}
 	}
 
@@ -255,8 +288,10 @@ public final class GuardPose {
 		}
 
 		float side = side(hand.asArm(state.mainArm));
-		Vector3f place = mirrored(NEAR, side).add(0.0F, -0.015F * held.push, 0.06F * held.push - (hand == InteractionHand.MAIN_HAND ? IN_FRONT : 0.0F));
-		Quaternionf turn = new Quaternionf().rotationX(5.0F * held.push * Mth.DEG_TO_RAD).rotateZ(side * held.shake * Mth.DEG_TO_RAD).mul(mirrored(NEAR_TURN, side));
+		Vector3f place = mirrored(new Vector3f(NEAR).lerp(NEAR_SHOVE, held.shove).lerp(new Vector3f(NEAR_SHOVE).lerp(NEAR_END, held.shove), held.shove), side)
+				.add(0.0F, -0.015F * held.push, 0.06F * held.push - (hand == InteractionHand.MAIN_HAND ? IN_FRONT * (1.0F - held.shove) : 0.0F));
+		Quaternionf near = new Quaternionf(NEAR_TURN).slerp(NEAR_SHOVE_TURN, held.shove).slerp(new Quaternionf(NEAR_SHOVE_TURN).slerp(NEAR_END_TURN, held.shove), held.shove);
+		Quaternionf turn = new Quaternionf().rotationX(5.0F * held.push * Mth.DEG_TO_RAD).rotateZ(side * held.shake * Mth.DEG_TO_RAD).mul(mirrored(near, side));
 		Vector3f rest = new Vector3f(side * HAND_X, HAND_Y, HAND_Z);
 		stack.mulPose(new Matrix4f().translationRotate(rest.lerp(place, held.lift, new Vector3f()), new Quaternionf().slerp(turn, held.lift)).translate(rest.negate()));
 	}

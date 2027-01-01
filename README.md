@@ -241,7 +241,7 @@ who are in the water, or who hit it first. It does not hum: you only hear it whe
 dries out.
 
 - It charges, and then shoots three wave balls one after the other.
-- It drops a **wave rod**, more with Looting. One makes 4 **wave balls**, or it goes into a Sea Stone.
+- It drops a **wave rod**, more with Looting. One makes 4 **wave balls**, or it goes into a Sea Stone, or it is the handle of a katana.
 - A wave ball bursts at the first enemy it hits, or on the ground. Whoever it hits takes 4 damage (2 hearts), and then the ball bursts
   into jets and drops of water that fly up to 8 blocks in every direction, in the air and under water: 4 damage for everyone else it reaches, **you too** if you are
   that close. Walls keep it out, it pushes nobody, and no water stays behind. The ball is just as fast under water as in the air, and does not sink there. It flies
@@ -384,7 +384,7 @@ that is enchanted with **Loyalty**, at any level.
   everywhere else it loses about 7, because it withstands every weapon there. The bolt also breaks end crystals.
   From there it jumps to up to 5 others within 4 blocks and takes 2 hearts from each. Those are chosen like when the hammer is thrown: monsters, whoever attacks you, and more of the kind that you shot at. Everyone else is safe. A bolt that hits nobody
   costs a charge too. It passes your pets and your team, but not walls or glass. Players can be hit where they can fight each other, and neither armor nor a shield saves them.
-- T still opens the chat when you don't hold a charged hammer, unless you look at a tesla coil with an empty one. You can give the hammer another key in the controls.
+- T still opens the chat when you don't hold a charged hammer, unless you look at a tesla coil with an empty one or hold a katana in each hand. You can give the hammer another key in the controls.
 
 ### Villager buckets
 
@@ -497,7 +497,7 @@ of halls and tunnels about 100 blocks across, with ledges, pillars, pools and gl
 A sword out of purest iron, and the only one that is worth holding in both hands.
 
 - **Purest iron:** smelt **ferrite dust**, which you pan for in rivers near cherry groves, in a furnace or a blast furnace. Each makes a purest iron nugget, and 9 nuggets are an ingot. Or smelt iron ferrite from ferrite caves: 1 makes a whole ingot. Purest iron is not iron: recipes that need iron don't take it, and the other way round.
-- **Katana:** 2 purest iron ingots above a stick. One katana is like an iron sword: as much damage, as fast, the same enchantments, and it lasts as long. Purest iron ingots repair it in an anvil.
+- **Katana:** 2 purest iron ingots above a **wave rod**, which waves drop. One katana is like an iron sword: as much damage, as fast, the same enchantments, and it lasts as long. Purest iron ingots repair it in an anvil.
 - **A katana in each hand:** your clicks follow a pattern: **a swing, two cuts, three cuts**, and then over again.
   - The **swing** is one big level swing of your main hand. It hits like a sword, and sweeps like one: everybody beside the target gets pushed back a little and 1 damage, more with Sweeping Edge. Unlike a sword it also does that while you run or jump.
   - **Two cuts:** your main hand cuts steeply down, and 3 ticks later your other hand does, for 2 enemies at most.
@@ -508,6 +508,13 @@ A sword out of purest iron, and the only one that is worth holding in both hands
   - You are also faster: 2 clicks in a second at full strength instead of 1.6. 10 clicks are 19 hits, and do 114 damage to a single target without armor instead of 60.
   - Each katana uses its own enchantments, on the one it cuts. So one can have Sharpness and the other one Smite or Looting. Only the first cut of a click can be a critical hit, and only the first one that hits somebody pushes them back. Who was hit already can be up to 1.5 blocks out of your reach for the next cut.
   - Each katana wears out by one with the swing and with each of its cuts. Change what you hold before the last cut, and the others don't come.
+- **Cross them with T:** with a katana in each hand, one tap on T crosses them in front of you for 2.5 seconds. They block what a shield blocks, from the front: hits of mobs and players, arrows, tridents, fireballs, shulker bullets and explosions, and what this mod throws as far as a shield helps against it. Arrows bounce off, and who hits you from close by is pushed back a little.
+  - **When the 2.5 seconds are over, letting the blades down throws enemies back.** Monsters and whoever else is after you, no further than 4 blocks away in front of you and not behind a wall, fly about 4 blocks back, and so do other players whom you can hurt. It only pushes them: no damage, and nobody gets angry. Who is hard to push moves less, and bosses hardly move. Animals, villagers, pets, golems that aren't angry, and whoever is on a lead or on your team stay where they are. It also comes if nothing hit you, but not if the block ends early.
+  - It starts at once, and you can walk and jump meanwhile, but not sprint, attack or use anything. Your next click is the first one of the pattern.
+  - Each blocked hit wears each katana out by 2 and costs you 1 food point, which is half a drumstick, but never more than 6 in one block. A hit of 10 damage or more counts as three. Without any food you can't do it. If nothing hits you, it costs nothing. In creative mode it is free, and in peaceful it costs no food.
+  - Afterwards you rest for 15 seconds, and both katanas show it. Other katanas, dying or leaving the game don't make it shorter. You can attack meanwhile. A soft sound tells you when you can do it again.
+  - It ends early if you put a katana away, if one of them breaks, or if somebody hits it with an axe. It doesn't stop what goes through shields, like magic, the boom of a warden and arrows with Piercing, and nothing from behind.
+  - While you hold two katanas, T doesn't open the chat. The / key still does, or put one of them away. It is the same key as for Thor's Hammer, and you can change it in the controls.
 - A katana in your other hand alone does nothing.
 
 ### Purest Iron Boots

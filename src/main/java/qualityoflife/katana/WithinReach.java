@@ -73,23 +73,22 @@ final class WithinReach {
 	}
 
 	/** No more than a quarter turn to either side. Who stands on the player's head or below their feet is always there. */
-	private static boolean isAhead(Vec3 eyes, Vec3 ahead, AABB box) {
+	static boolean isAhead(Vec3 eyes, Vec3 ahead, AABB box) {
 		return box.contains(eyes.x, box.getCenter().y, eyes.z) || box.getCenter().subtract(eyes).dot(ahead) >= 0.0;
 	}
 
 	/** Whether there is any place on them that is near enough and not behind a wall. */
 	private static boolean canHit(Player player, Vec3 eyes, AABB box) {
-		if (!player.isWithinEntityInteractionRange(box, 0.0)) {
-			return false;
-		}
+		return player.isWithinEntityInteractionRange(box, 0.0) && canReach(player, eyes, box, player.entityInteractionRange());
+	}
 
+	/** Whether there is any place on them that is no further from the eyes than this and not behind a wall. */
+	static boolean canReach(Player player, Vec3 eyes, AABB box, double reach) {
 		AABB inside = box.deflate(INSET * box.getXsize(), INSET * box.getYsize(), INSET * box.getZsize());
 
 		if (isOpen(player, eyes, new Vec3(Mth.clamp(eyes.x, inside.minX, inside.maxX), Mth.clamp(eyes.y, inside.minY, inside.maxY), Mth.clamp(eyes.z, inside.minZ, inside.maxZ)))) {
 			return true;
 		}
-
-		double reach = player.entityInteractionRange();
 
 		for (int i = 0; i < 27; i++) {
 			Vec3 place = new Vec3(Mth.lerp(i % 3 / 2.0, inside.minX, inside.maxX), Mth.lerp(i / 3 % 3 / 2.0, inside.minY, inside.maxY), Mth.lerp(i / 9 / 2.0, inside.minZ, inside.maxZ));
