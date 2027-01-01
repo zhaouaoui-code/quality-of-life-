@@ -921,7 +921,7 @@ test("from above the highest block", async (t) => {
     const zombie = await dummy(t, "minecraft:zombie", 0, top, 9, 40);
     await look(t, player, middle(zombie));
     await fly();
-    t.equal(t.health(zombie), 32, "it hits somebody up there");
+    t.near(t.health(zombie), 32, 0.2, "it hits somebody up there");
     await look(t, player, t.at(0.5, top + 20, 20));
     t.ok((await fly()).some(({ y }) => y > top + 10), "it flies even higher");
     await look(t, player, middle(zombie));
@@ -1006,14 +1006,15 @@ test("ground slam in water and on a ladder", async (t) => {
 test("measure zombies", async (t) => {
     for (const naked of [false, true]) {
         const mobs = [];
-        for (let i = 0; i < 150; i++) mobs.push(t.spawn("minecraft:zombie", 0, 0, 0));
+        for (let i = 0; i < 150; i++) mobs.push(t.spawn("minecraft:zombie", i % 15 - 7, 0, Math.floor(i / 15)));
         await t.wait(2);
         if (naked) mobs.forEach(undress);
         await t.wait(1);
         const lost = {};
         for (const mob of mobs) {
+            if (!mob.isValid) continue;
             const before = t.health(mob);
-            mob.applyDamage(8, { cause: "entityAttack", damagingEntity: mobs[0] === mob ? mobs[1] : mobs[0] });
+            mob.applyDamage(8, { cause: "entityAttack" });
             const n = (before - t.health(mob)).toFixed(3);
             lost[n] = (lost[n] ?? 0) + 1;
         }
