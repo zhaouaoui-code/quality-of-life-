@@ -62,15 +62,12 @@ function remembering(find) {
 const isOfRiver = (biome) => biome?.hasTags(["river"]) ?? false;
 /** Plants and other things can stand in the water. @param {Block | undefined} block */
 export const hasWater = (block) => block !== undefined && (["minecraft:water", "minecraft:flowing_water"].includes(block.typeId) || block.isWaterlogged);
-/** @param {BiomeType | undefined} biome */
-const isOfSea = (biome) => biome?.hasTags(["ocean"]) ?? false;
-/** Whether a river is near, and the sea isn't nearer. @returns {boolean | undefined} nothing if some of the land isn't loaded */
+/** Whether the biome of a river is near. @returns {boolean | undefined} nothing if some of the land isn't loaded */
 const isNearRiver = remembering(({ dimension, location }) => {
     let isSure = true;
     for (const way of AROUND) {
         const biome = land.biomeAt(dimension, add(location, way));
         if (isOfRiver(biome)) return true;
-        if (isOfSea(biome)) return false;
         isSure &&= biome !== undefined;
     }
     return isSure ? false : undefined;
@@ -95,7 +92,7 @@ function isJoined({ dimension, location: { x, y, z } }) {
         const biome = land.biomeAt(dimension, { ...at, y });
         isRiver = isOfRiver(biome);
         if (isRiver) break;
-        if (isOfSea(biome)) continue;
+        if (biome?.hasTags(["ocean"])) continue;
         waters.push(place);
         for (const side of SIDES) {
             const next = { x: at.x + side.x, z: at.z + side.z }, key = `${next.x} ${next.z}`;

@@ -221,15 +221,6 @@ for (const wanted of ["desert", "mesa"]) {
                 times.push(ms);
                 [...map].forEach((letter, i) => { letters[`${start.x + (i % size) * 4} ${start.z + Math.floor(i / size) * 4}`] = letter; });
             }
-            // TRIAL
-            for (let z = middle.z - 88; z <= middle.z + 88; z += 4) {
-                let row = "";
-                for (let x = middle.x - 88; x <= middle.x + 88; x += 4) {
-                    const biome = overworld.getBiome({ x, y: SURFACE, z }), letter = biome.id.replace("minecraft:", "")[0];
-                    row += overworld.getBlock({ x, y: SURFACE, z })?.typeId === "minecraft:water" ? letter.toUpperCase() : letter;
-                }
-                t.log("TRIALMAP", String(z).padStart(6), row);
-            }
             const counts = {}, seen = waters.filter(({ x, z }) => letters[`${x} ${z}`]), wrong = seen.filter(({ x, z }) => letters[`${x} ${z}`] !== wanted[0]);
             for (const { x, z, away } of seen) {
                 const count = (counts[[16, 24, 32, 48, 999].find((most) => away <= most)] ??= [0, 0]);

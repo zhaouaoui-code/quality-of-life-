@@ -285,8 +285,8 @@ test("the edges of rivers in deserts and mesas", async (t) => {
     const sea = 62 - t.at(0, 0, 0).y, high = sea + 1;
     for (const [x, z, size, biome] of [[-40, -40, 80, "desert"], [18, 0, 8, "river"], [26, -8, 24, "mesa"], [18, 8, 8, "plains"], [18, -16, 8, "ocean"]]) pretend(t, x, z, size, biome);
     t.fill(-37, sea - 1, -17, 35, sea, 17, "minecraft:stone");
-    // A river far into the desert, a bay of the sea, and a pool beside the river
-    for (const [x1, z1, x2, z2] of [[-36, 1, 34, 6], [6, -16, 25, 0], [18, 7, 25, 15], [2, 11, 12, 15]]) t.fill(x1, sea, z1, x2, sea, z2, "minecraft:water");
+    // A river far into the desert that flows into the sea, a bay on the other side of the sea, and a pool beside the river
+    for (const [x1, z1, x2, z2] of [[-36, 1, 34, 6], [18, -16, 25, 0], [6, -16, 17, -9], [18, 7, 25, 15], [2, 11, 12, 15]]) t.fill(x1, sea, z1, x2, sea, z2, "minecraft:water");
     // and some that somebody has poured one block higher
     t.fill(-16, sea, -9, -10, high, -4, "minecraft:stone");
     t.fill(-15, high, -8, -11, high, -5, "minecraft:water");
@@ -297,7 +297,7 @@ test("the edges of rivers in deserts and mesas", async (t) => {
     for (const [where, x, y, z, deposit] of [
         ["in the river", 20, sea, 3, "mesa"], ["at the edge in the desert", 12, sea, 3, "desert"], ["at the edge in the mesa", 31, sea, 3, "mesa"], ["a long way into the desert", -25, sea, 3, "desert"],
         ["too far into the desert", -34, sea, 3, undefined], ["in a pool beside the river", 7, sea, 13, undefined], ["poured above the river", -13, high, -6, undefined],
-        ["in plains at the river", 21, sea, 12, undefined], ["in the sea at the river", 21, sea, -12, undefined], ["in the desert at the sea", 12, sea, -12, undefined],
+        ["in plains at the river", 21, sea, 12, undefined], ["in the sea at the river", 21, sea, -12, undefined], ["where it flows into the sea", 21, sea, -5, "desert"], ["in a bay on the other side of the sea", 12, sea, -12, undefined],
     ]) {
         await stand(t, player, [x + 0.5, y, z - 0.9], [x + 0.5, y + 0.89, z + 0.5]);
         const before = await at(x, y, z);
@@ -313,9 +313,9 @@ test("the edges of rivers in deserts and mesas", async (t) => {
         if (deposit) t.ok(glints.length > 20, `${where}: ${glints.length} glints`);
         player.getComponent("minecraft:inventory").container.clearAll();
     }
-    t.equal(`${(await at(15, sea, 3)).scoops} ${(await at(19, sea, 3)).scoops}`, `${WHOLE - 2} ${WHOLE - 2}`, "the edge and the river beside it share their scoops");
+    t.equal(`${(await at(15, sea, 3)).scoops} ${(await at(19, sea, 3)).scoops}`, `${WHOLE - 3} ${WHOLE - 3}`, "the edges and the river beside them share their scoops");
     t.equal((await at(12, sea - 1, 3)).deposit, undefined, "below the surface of the edge");
-}, { ticks: 1200 });
+}, { ticks: 1400 });
 
 test("a big lake in a desert", async (t) => {
     const sea = 62 - t.at(0, 0, 0).y, size = 8;
@@ -330,7 +330,7 @@ test("a big lake in a desert", async (t) => {
     const second = await look(-30, 0), third = await look(-30, 0);
     t.log("ms for 64 parts of the lake", first.ms, "with a river beside it", second.ms, "and again", third.ms);
     t.equal(`${first.map}${second.map}`, ".".repeat(2 * size * size), "what is in it");
-    t.ok(first.ms < 200 && second.ms < 300 && third.ms < 10, "it takes too long");
+    t.ok(first.ms < 200 && second.ms < 200 && third.ms < 20, "it takes too long");
 }, { ticks: 300 });
 
 test("clicks at a river from far away", async (t) => {
