@@ -487,6 +487,32 @@ public class ShroomlordTest {
 		}).thenSucceed();
 	}
 
+	/** Over the boat and away from him, and it does not get in again on the way. */
+	@GameTest(maxTicks = 60)
+	public void warpedSporesThrowYouOutOfABoat(GameTestHelper helper) {
+		floor(helper, Blocks.STONE);
+		Shroomlord lord = statue(helper, new Vec3(-1.5, 2.0, -1.5));
+		lord.setNoGravity(true);
+		Entity boat = helper.spawn(EntityTypes.OAK_BOAT, new Vec3(1.6, 2.0, 1.6));
+		// It looks at him, and who gets out steps forward.
+		boat.setYRot(135.0F);
+		Mob victim = corner(helper, lord);
+		victim.setYRot(135.0F);
+		helper.assertTrue(victim.startRiding(boat, true, true), "It can't sit in a boat");
+		helper.startSequence().thenIdle(5).thenExecute(() -> {
+			helper.assertTrue(victim.getVehicle() == boat, "It does not sit in the boat");
+			shoot(helper, lord, MushroomType.WARPED, new Vec3(1.6, 4.8, 1.6), new Vec3(0.0, -1.0, 0.0));
+			helper.assertTrue(!victim.isPassenger(), "It sits in " + victim.getVehicle());
+		}).thenIdle(30).thenExecute(() -> {
+			Vec3 way = victim.position().subtract(boat.position());
+			System.out.println("SHROOMLORD a warped spore pushed the husk " + way + " away from its boat");
+			helper.assertTrue(!victim.isPassenger(), "It got in again");
+			helper.assertTrue(way.horizontalDistance() > 5.0 && way.x > 0.0 && Math.abs(way.x - way.z) < 1.0, "It was pushed " + way);
+			lord.discard();
+			victim.discard();
+		}).thenSucceed();
+	}
+
 	/** The longest way through a room goes from one corner to the other. */
 	private static Mob corner(GameTestHelper helper, Shroomlord lord) {
 		Mob victim = put(helper, EntityTypes.HUSK, new Vec3(1.2, 2.0, 1.2));

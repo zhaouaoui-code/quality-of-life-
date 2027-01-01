@@ -283,10 +283,13 @@ public class ShroomlordSpore extends Projectile {
 		}
 
 		way = way.normalize();
-		double speed = (victim.onGround() ? PUSH : PUSH_IN_AIR) * strength;
-		// Nothing that he rides holds him.
 		boolean rode = victim.isPassenger();
-		victim.stopRiding();
+
+		if (rode) {
+			liftOut(level, victim, victim.getVehicle());
+		}
+
+		double speed = (victim.onGround() && !rode ? PUSH : PUSH_IN_AIR) * strength;
 		victim.setDeltaMovement(way.x * speed, Math.max(victim.getDeltaMovement().y, LIFT * strength), way.z * speed);
 		victim.needsSync = true;
 		victim.syncVelocity = true;
@@ -303,6 +306,16 @@ public class ShroomlordSpore extends Projectile {
 			Vec3 spot = middle.offsetRandom(this.random, 1.2F);
 			// Without a number of them, this is where they fly.
 			level.sendParticles(ParticleTypes.POOF, spot.x, spot.y, spot.z, 0, way.x, 0.1, way.z, 0.3 + 0.5 * this.random.nextDouble());
+		}
+	}
+
+	/** Nothing that somebody rides holds him. The game would set him down beside it, maybe on the side of the shroomlord, where it would be in his way. */
+	private static void liftOut(ServerLevel level, LivingEntity victim, Entity vehicle) {
+		Vec3 top = new Vec3(victim.getX(), Math.max(victim.getY(), vehicle.getBoundingBox().maxY), victim.getZ());
+		victim.stopRiding();
+
+		if (level.noCollision(victim, victim.getBoundingBox().move(top.subtract(victim.position())))) {
+			victim.teleportTo(top.x, top.y, top.z);
 		}
 	}
 
