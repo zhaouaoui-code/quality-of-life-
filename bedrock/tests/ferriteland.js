@@ -3,18 +3,24 @@ import { BlockVolume, system, world } from "@minecraft/server";
 
 export const overworld = () => world.getDimension("overworld");
 
+let visits = 0;
 /** Looks at a place while its land is there. */
 export async function visit(t, { x, z }, far, look) {
-    const areas = world.tickingAreaManager, dimension = overworld(), name = "ferrite_test";
-    if (areas.hasTickingArea(name)) areas.removeTickingArea(name);
-    await areas.createTickingArea(name, { dimension, from: { x: x - far, y: 80, z: z - far }, to: { x: x + far - 1, y: 80, z: z + far - 1 } });
-    try {
-        for (const a of [-far, 0, far - 1]) for (const c of [-far, 0, far - 1]) await t.until(() => dimension.isChunkLoaded({ x: x + a, y: 80, z: z + c }), 400, "the land is loaded");
-        return await look(dimension);
-    } finally {
-        areas.removeTickingArea(name);
-        await t.wait(5);
+    const areas = world.tickingAreaManager, dimension = overworld(), chunks = [];
+    for (let a = x - far; a < x + far; a += 16) for (let c = z - far; c < z + far; c += 16) chunks.push({ x: a, y: 80, z: c });
+    const isThere = () => chunks.every((chunk) => dimension.isChunkLoaded(chunk));
+    for (let n = 0; n < 6; n++) {
+        const name = `ferrite_test_${visits++}`;
+        areas.createTickingArea(name, { dimension, from: { x: x - far, y: 80, z: z - far }, to: { x: x + far - 1, y: 80, z: z + far - 1 } }).catch(() => undefined);
+        try {
+            for (let i = 0; i < 300 && !isThere(); i += 5) await t.wait(5);
+            if (isThere()) return await look(dimension);
+        } finally {
+            areas.removeTickingArea(name);
+            await t.wait(10);
+        }
     }
+    throw new Error(`the land at ${x} ${z} never comes`);
 }
 export const listed = (volume) => [...volume.getBlockLocationIterator()];
 export const inBox = (a, b, types) => listed(overworld().getBlocks(new BlockVolume(a, b), { includeTypes: types }, true));

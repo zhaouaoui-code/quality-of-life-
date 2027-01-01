@@ -17,8 +17,10 @@ import { readLand, writeLand } from "./reading.js";
 const NEAR = 300;
 /** How long it may work in one tick, in milliseconds. */
 const BUSY = 10;
-/** Ticks that it waits for the land. */
-const PATIENCE = 1200;
+/** Ticks that it waits for the land, and after how many without any new chunk it asks for it again. */
+const PATIENCE = 2400, STUCK = 200;
+/** When a place can be tried again after the land didn't come. */
+const LATER = 1200;
 /** How far below the hidden block, and how far above the highest ground, the land is looked at. */
 const DOWN = 52, UP = 12;
 const BOTTOM = -60, TOP = 319;
@@ -47,26 +49,39 @@ export async function slowly(job) {
 /** How often land was asked for. */
 let asked = 0;
 
-function letGo() {
+/** @param {string} [but] the one that stays */
+function letGo(but) {
     const areas = world.tickingAreaManager;
-    for (const { identifier } of areas.getAllTickingAreas()) if (identifier.startsWith(AREA)) areas.removeTickingArea(identifier);
+    for (const { identifier } of areas.getAllTickingAreas()) if (identifier.startsWith(AREA) && identifier !== but) areas.removeTickingArea(identifier);
 }
 
 /** Keeps land loaded until another piece is asked for. @param {Place} place @param {number} half */
 async function load({ x, z }, half) {
-    const areas = world.tickingAreaManager, dimension = overworld();
-    letGo();
-    const area = { dimension, from: { x: x - half, y: 0, z: z - half }, to: { x: x + half - 1, y: 0, z: z + half - 1 } };
-    say("load", x, z, half, areas.hasCapacity(area));
+    const areas = world.tickingAreaManager, dimension = overworld(), area = { dimension, from: { x: x - half, y: 0, z: z - half }, to: { x: x + half - 1, y: 0, z: z + half - 1 } };
+    if (!areas.hasCapacity(area)) letGo();
     if (!areas.hasCapacity(area)) return false;
-    // Never the name of one that was only just let go, because the game would wait for that one for ever
-    areas.createTickingArea(`${AREA}_${asked++ % 8}`, area).catch(() => undefined);
-    say("area is there");
+    const chunks = [];
+    for (let a = x - half; a < x + half; a += 16) for (let c = z - half; c < z + half; c += 16) chunks.push({ x: a, y: 64, z: c });
+    let name = "", most = -1, since = 0;
     for (let n = 0; n < PATIENCE; n += 5) {
-        let isThere = true;
-        for (let a = x - half; a < x + half && isThere; a += 16) for (let c = z - half; c < z + half && isThere; c += 16) isThere = dimension.isChunkLoaded({ x: a, y: 64, z: c });
-        if (n % 100 === 0) say("isThere", isThere, n);
-        if (isThere) return true;
+        const count = chunks.filter((chunk) => dimension.isChunkLoaded(chunk)).length;
+        if (name && count === chunks.length) {
+            // What was asked for before is only let go now. Land that is let go and asked for again at the same moment may never come.
+            letGo(name);
+            return true;
+        }
+        if (count > most) [most, since] = [count, n];
+        // And when it gets stuck all the same, it has to be asked for again
+        if (name && n - since >= STUCK) {
+            areas.removeTickingArea(name);
+            [name, most, since] = ["", -1, n + 5];
+            await system.waitTicks(5);
+            continue;
+        }
+        if (!name) {
+            name = `${AREA}_${asked++}`;
+            areas.createTickingArea(name, area).catch(() => undefined);
+        }
         await system.waitTicks(5);
     }
     return false;
@@ -203,7 +218,7 @@ async function look() {
         if (!player.isValid || player.dimension.id !== "minecraft:overworld") continue;
         for (const place of await slowly(placesAround(player.location, NEAR))) {
             const key = `${place.x} ${place.z}`, known = recall(place);
-            if (known === null || isCave(known) || system.currentTick - (failed.get(key) ?? -Infinity) < PATIENCE) continue;
+            if (known === null || isCave(known) || system.currentTick - (failed.get(key) ?? -Infinity) < LATER) continue;
             if (await visited(place) === undefined) failed.set(key, system.currentTick);
         }
     }
@@ -211,7 +226,7 @@ async function look() {
 
 /** Starts to look after the caves. */
 export function begin() {
-    world.afterEvents.worldLoad.subscribe(letGo);
+    world.afterEvents.worldLoad.subscribe(() => letGo());
     every(40, () => {
         if (isBusy) return;
         isBusy = true;
