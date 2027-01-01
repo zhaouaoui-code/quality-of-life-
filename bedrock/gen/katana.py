@@ -43,6 +43,8 @@ def katana(pack):
         "can_destroy_in_creative": False,
         "digger": {"use_efficiency": False, "destroy_speeds": [{"block": f"minecraft:{name}", "speed": speed} for name, speed in CUTS.items()]},
         "quality_of_life:katana": {},
+        # For crossing two of them: how long they rest, and a button on touch screens
+        "cooldown": {"category": "quality_of_life_katana", "duration": 0.05}, "interact_button": "action.quality_of_life.katana",
         "tags": {"tags": ["minecraft:is_sword", "minecraft:is_tool", "minecraft:iron_tier"]},
     }, category="equipment", group="minecraft:itemGroup.name.sword")
     # a script puts this below the name

@@ -4,6 +4,7 @@ import { worn } from "../lib/items.js";
 import { TESTING } from "../lib/testing.js";
 import { every } from "../lib/ticks.js";
 import { isAlive } from "../lib/who.js";
+import { isGuarding } from "./guarding.js";
 
 /** @typedef {import("@minecraft/server").Player} Player */
 /** @typedef {{player: Player, slot: number, dimension: string, next: number, tick: number}} Pattern next: what the next click is, 0 for a strike, 1 or 2 for a one-two. tick: when the last click came that counted. */
@@ -19,8 +20,10 @@ const CHARGE = 9;
 /** @type {Map<string, Pattern>} */
 const patterns = new Map();
 
+/** Whether a player has a katana in each hand and isn't just blocking with them. @param {Player} player */
+export const holdsTwo = (player) => !isGuarding(player) && hasTwo(player);
 /** @param {Player} player */
-export const holdsTwo = (player) => worn(player)?.typeId === KATANA && worn(player, EquipmentSlot.Offhand)?.typeId === KATANA;
+export const hasTwo = (player) => worn(player)?.typeId === KATANA && worn(player, EquipmentSlot.Offhand)?.typeId === KATANA;
 
 /** @param {Pattern} pattern @param {number} now */
 const goesOn = ({ player, slot, dimension, tick }, now) => now - tick <= PATIENCE && player.isValid && isAlive(player) && player.dimension.id === dimension && player.selectedSlotIndex === slot && holdsTwo(player);

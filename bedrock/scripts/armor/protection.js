@@ -69,24 +69,39 @@ function throughEnchantments(armor, cause) {
     return 1 - Math.min(20, points) / 25;
 }
 
+/** What gets through the enchantments of somebody and through Resistance. @param {import("@minecraft/server").Entity} wearer @param {EntityDamageCause} cause */
+function throughOthers(wearer, cause) {
+    const resistance = wearer.getEffect("resistance");
+    return throughEnchantments(SLOTS.map((slot) => worn(wearer, slot)), cause) * (resistance ? Math.max(0, 0.8 - resistance.amplifier * 0.2) : 1);
+}
+
+/** How much damage was before the armor. @param {number} damage what is left of it @param {number} points @param {number} toughness @param {number} through what got past everything else */
+function beforeArmor(damage, points, toughness, through) {
+    let low = damage;
+    let high = (damage / through) * 5 + 1;
+    for (let i = 0; i < 20; i++) {
+        const middle = (low + high) / 2;
+        if (behind(middle, points, toughness) * through < damage) low = middle;
+        else high = middle;
+    }
+    return low;
+}
+
 /**
  * What damage would be if the game knew the toughness of all the armor.
  * @param {Protection} protection @param {number} damage behind the armor, its enchantments and Resistance @param {EntityDamageCause} cause @param {import("@minecraft/server").Entity} wearer
  */
 export function toughened({ points, toughness, missing }, damage, cause, wearer) {
     if (missing === 0 || damage <= 0 || !CAUSES.has(cause)) return damage;
-    const resistance = wearer.getEffect("resistance");
-    const through = throughEnchantments(SLOTS.map((slot) => worn(wearer, slot)), cause) * (resistance ? Math.max(0, 0.8 - resistance.amplifier * 0.2) : 1);
-    if (through <= 0) return damage;
-    // how much it was before the armor
-    let low = damage;
-    let high = (damage / through) * 5 + 1;
-    for (let i = 0; i < 20; i++) {
-        const middle = (low + high) / 2;
-        if (behind(middle, points, toughness - missing) * through < damage) low = middle;
-        else high = middle;
-    }
-    return behind(low, points, toughness) * through;
+    const through = throughOthers(wearer, cause);
+    return through <= 0 ? damage : behind(beforeArmor(damage, points, toughness - missing, through), points, toughness) * through;
+}
+
+/** How hard a hit was before the armor and everything else took its part. @param {number} damage what the game tells @param {EntityDamageCause} cause @param {import("@minecraft/server").Entity} wearer */
+export function wholeDamage(damage, cause, wearer) {
+    if (damage <= 0 || !CAUSES.has(cause)) return damage;
+    const { points, toughness, missing } = protectionOf(SLOTS.map((slot) => worn(wearer, slot)?.typeId)), through = throughOthers(wearer, cause);
+    return through <= 0 ? damage : beforeArmor(damage, points, toughness - missing, through);
 }
 
 /** The push of a hit, in blocks per tick. Iron golems push harder than all others. */

@@ -2,17 +2,24 @@
 
 /** The game saves the speed of players, so what it was without the armor is kept on them, for whoever leaves with the armor on. */
 const NATURAL = "quality_of_life:natural_speed";
-/** What the speed on land was before, and what it was set to. @type {Map<string, {natural: number, made: number}>} */
+/** How much faster somebody is who runs. */
+const RUNNING = 1.3;
+/** What the speed on land was before, and what it was set to. armor: how much faster that makes them. runs: whether they ran then. @type {Map<string, {natural: number, made: number, armor: number, runs: boolean}>} */
 const faster = new Map();
+/** Who can't be faster than somebody who walks right now. @type {Set<string>} */
+const walking = new Set();
 
-/** Makes a player faster on land, together with whatever else does. @param {Player} player @param {number} factor 1 for the normal speed */
-export function setLandSpeed(player, factor) {
+/** Makes a player faster on land, together with whatever else does. @param {Player} player @param {number} armor 1 for the normal speed */
+export function setLandSpeed(player, armor) {
     const movement = player.getComponent("minecraft:movement");
     if (!movement) return;
-    const now = movement.currentValue;
+    const now = movement.currentValue, runs = player.isSprinting;
     const last = faster.get(player.id);
     // running or a potion has changed it since
-    const natural = last && Math.abs(now - last.made) < 1e-5 ? last.natural : now;
+    let natural = last && Math.abs(now - last.made) < 1e-5 ? last.natural : now;
+    // Whoever can't run is as fast after it as before, so that doesn't show whether the game has changed it
+    if (natural === last?.natural && last.runs && !runs) natural /= RUNNING;
+    const factor = runs && walking.has(player.id) ? armor / RUNNING : armor;
     if (factor === 1) {
         if (!last) return;
         faster.delete(player.id);
@@ -21,9 +28,17 @@ export function setLandSpeed(player, factor) {
         return;
     }
     const made = natural * factor;
-    faster.set(player.id, { natural, made });
-    if (natural !== last?.natural) player.setDynamicProperty(NATURAL, natural);
+    faster.set(player.id, { natural, made, armor, runs });
+    // Nobody runs at once when they come back
+    if (natural !== last?.natural || runs !== last.runs) player.setDynamicProperty(NATURAL, runs ? natural / RUNNING : natural);
     if (Math.abs(now - made) >= 1e-5) movement.setCurrentValue(made);
+}
+
+/** Takes what running adds to the speed of a player, or gives it back. Has to be called in every tick meanwhile. @param {Player} player @param {boolean} only */
+export function onlyWalk(player, only) {
+    if (only) walking.add(player.id);
+    else walking.delete(player.id);
+    setLandSpeed(player, faster.get(player.id)?.armor ?? 1);
 }
 
 /** For somebody who has just joined. The speed of everybody else stays as it is, because it may come from a potion. @param {Player} player */
@@ -35,4 +50,7 @@ export function restore(player) {
 }
 
 /** @param {string} playerId */
-export const forget = (playerId) => void faster.delete(playerId);
+export function forget(playerId) {
+    faster.delete(playerId);
+    walking.delete(playerId);
+}

@@ -33,6 +33,8 @@ class Molang:
     def __init__(self, values, arrays=None):
         self.values = {k.lower(): v for k, v in values.items()}
         self.arrays = {k.lower(): [entry.lower() for entry in v] for k, v in (arrays or {}).items()}
+        # What the animations before this one have made of a bone, for each axis. A formula calls it "this"
+        self.this = (0.0, 0.0, 0.0)
 
     def __call__(self, text):
         if isinstance(text, (int, float)):
@@ -173,7 +175,11 @@ def three(value, molang, usual=0.0):
             value = value.get("vector")
     if not isinstance(value, list):
         value = [value] * 3
-    return np.array([molang(v) for v in value], float)
+    made = []
+    for v, this in zip(value, molang.this):
+        molang.values["this."] = float(this)
+        made.append(molang(v))
+    return np.array(made, float)
 
 
 def channel(value, time, molang, usual=0.0):
@@ -223,11 +229,16 @@ def pose(bones, animations, time, values):
             molang.values["query.anim_time"] = at
         for name, parts in animation.get("bones", {}).items():
             move = moves.setdefault(name.lower(), {"rotation": np.zeros(3), "position": np.zeros(3), "scale": np.ones(3)})
+            if animation.get("override_previous_animation"):
+                move.update({channel: np.ones(3) if channel == "scale" else np.zeros(3) for channel in parts if channel in move})
             if "rotation" in parts:
+                molang.this = move["rotation"]
                 move["rotation"] = move["rotation"] + channel(parts["rotation"], at, molang)
             if "position" in parts:
+                molang.this = move["position"]
                 move["position"] = move["position"] + channel(parts["position"], at, molang)
             if "scale" in parts:
+                molang.this = move["scale"]
                 move["scale"] = move["scale"] * channel(parts["scale"], at, molang, 1.0)
 
     def place(name):

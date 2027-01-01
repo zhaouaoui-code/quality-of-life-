@@ -1,5 +1,6 @@
 // Explosions. The game decides who gets hurt, and this decides what breaks, because blocks resist sticks only half as much, and mining explosives dig deep into stone.
 import { ItemStack, system, world } from "@minecraft/server";
+import { explodeAt } from "../lib/blasts.js";
 import { blockAt } from "../lib/places.js";
 import { isWall, resistanceOf } from "./matter.js";
 
@@ -103,7 +104,7 @@ export function explode(dimension, center, { power, source, resists = resistance
     for (const { item, location } of places) item.teleport({ ...location, y: location.y + 200 });
     chosen = ours.length > 0 ? blocks.filter((block) => block.typeId === "minecraft:tnt") : blocks;
     try {
-        dimension.createExplosion(center, power, { breaksBlocks: true, source });
+        explodeAt(dimension, center, power, { breaksBlocks: true, source });
     } finally {
         chosen = undefined;
         for (const { item, location, speed } of places) {
