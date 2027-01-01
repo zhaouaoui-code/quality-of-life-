@@ -683,15 +683,16 @@ public class PurestIronGremlinPlaythroughTest extends CavePlaythrough {
 
 	private boolean isCaught(Stage stage) {
 		String name = "purest-iron-gremlin-is-caught";
-		Gremlin gremlin = onServer(level -> {
+		server(level -> {
 			player().setGameMode(GameType.SURVIVAL);
 			player().setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
-			return put(level, GremlinType.PUREST_IRON, Vec3.atBottomCenterOf(stage.nearest(0.0, 5.0)), stage.yaw + 180.0F);
 		});
 		context.runOnClient(client -> client.options.autoJump().set(true));
 		// Until the name of the sword is gone.
 		context.waitTicks(50);
 		clearToasts();
+		Gremlin gremlin = onServer(level -> put(level, GremlinType.PUREST_IRON, Vec3.atBottomCenterOf(stage.nearest(0.0, 5.0)), stage.yaw + 180.0F));
+		context.waitTicks(5);
 		int hits = 0;
 		int after = 0;
 		int picked = 0;
