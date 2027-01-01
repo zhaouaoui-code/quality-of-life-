@@ -68,8 +68,8 @@ function startIn({ placement: { spacing, separation, salt } }, x, z, seed) {
     return { x: x * spacing + chance.below(range), z: z * spacing + chance.below(range) };
 }
 
-/** From the corner of its start chunk a building reaches into one of four directions, and its door turns with it. @type {((place: Place) => Place)[]} */
-const TURNS = [({ x, z }) => ({ x, z }), ({ x, z }) => ({ x: -z, z: x }), ({ x, z }) => ({ x: -x, z: -z }), ({ x, z }) => ({ x: z, z: -x })];
+/** From the corner of its start chunk a building reaches into one of four directions, and its door turns with it: to the south, west, north or east. @type {((place: Place) => Place)[]} */
+export const TURNS = [({ x, z }) => ({ x, z }), ({ x, z }) => ({ x: -z, z: x }), ({ x, z }) => ({ x: -x, z: -z }), ({ x, z }) => ({ x: z, z: -x })];
 
 /** Where the middle of the building is that starts in a chunk. @param {Kind} kind @param {Place} chunk @param {bigint} seed */
 function planned({ name, middle }, chunk, seed) {

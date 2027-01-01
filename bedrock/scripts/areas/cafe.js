@@ -1,19 +1,14 @@
 // The cafe and its barista.
 import { system, world } from "@minecraft/server";
-import { LOOK_EVERY, lookAfterAll } from "../cafe/barista.js";
-import { forgetBucket, pickUp, picksUp, putDown } from "../cafe/bucket.js";
+import { BARISTA, LOOK_EVERY, lookAfterAll } from "../cafe/barista.js";
+import { EMPTY, forgetBucket, pickUp, putDown } from "../cafe/bucket.js";
+import { open } from "../cafe/opening.js";
 import { every } from "../lib/ticks.js";
+import { userOn } from "../lib/who.js";
 import "../cafe/way.js";
 
 system.beforeEvents.startup.subscribe(({ blockComponentRegistry, itemComponentRegistry }) => {
-    blockComponentRegistry.registerCustomComponent("quality_of_life:barista_post", {
-        onTick: ({ block }) => {
-            const { dimension, location } = block;
-            block.setType("minecraft:air");
-            const barista = dimension.spawnEntity("quality_of_life:barista", block.bottomCenter());
-            console.info(`[TEST] note POST ${JSON.stringify(location)} ${JSON.stringify(barista.location)}`);
-        },
-    });
+    blockComponentRegistry.registerCustomComponent("quality_of_life:barista_post", { onTick: ({ block }) => open(block) });
     itemComponentRegistry.registerCustomComponent("quality_of_life:barista_bucket", {
         onUseOn: ({ block, blockFace, source }) => {
             const player = world.getAllPlayers().find((one) => one.id === source.id);
@@ -22,15 +17,9 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry, itemComponentRe
     });
 });
 
-// Before the game opens the trades
-world.beforeEvents.playerInteractWithEntity.subscribe((event) => {
-    const { itemStack, player, target } = event;
-    if (event.cancel || !picksUp(player, target, itemStack)) return;
-    event.cancel = true;
-    system.run(() => player.isValid && target.isValid && pickUp(player, target));
-});
+world.afterEvents.dataDrivenEntityTrigger.subscribe(({ entity }) => {
+    const player = userOn(entity, [EMPTY]);
+    if (player) pickUp(player, entity);
+}, { entityTypes: [BARISTA], eventTypes: ["quality_of_life:into_bucket"] });
 world.afterEvents.playerLeave.subscribe(({ playerId }) => forgetBucket(playerId));
 every(LOOK_EVERY, lookAfterAll);
-world.afterEvents.dataDrivenEntityTrigger.subscribe(({ entity, eventId }) => {
-    if (eventId === "quality_of_life:into_bucket") console.info(`[TEST] note EVENT into bucket ${entity.typeId}`);
-});

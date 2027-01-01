@@ -1,6 +1,7 @@
 import { ItemStack, MolangVariableMap, system, world } from "@minecraft/server";
-import { give, isCreative, mayBuild, useUp, worn } from "../lib/items.js";
+import { give, isCreative, useUp, worn } from "../lib/items.js";
 import { playSound, showParticle } from "../lib/places.js";
+import { userOn } from "../lib/who.js";
 import { livingIn } from "./bodies.js";
 import { grow } from "./growing.js";
 import { SAPLINGERS, canGrowAt, kindOfEntity, standsIn, trunkSpots } from "./kinds.js";
@@ -12,8 +13,6 @@ import { planPlant } from "./plan.js";
 
 /** What the entity calls when somebody offers it a treat. */
 const FED = "quality_of_life:fed";
-/** How far away somebody can be who feeds it. */
-const ARM = 8;
 /** Holding the button down is one wish only. */
 const PAUSE = 10;
 
@@ -42,12 +41,6 @@ function planFor(kind, dimension, base) {
 
 /** @param {Player} player @param {Kind} kind */
 const hasTreat = (player, kind) => kind.treats.includes(worn(player)?.typeId ?? "");
-
-/** Who feeds it. The game doesn't tell, so this looks for somebody near with a treat who looks at it. @param {Entity} saplinger @param {Kind} kind */
-function feederOf(saplinger, kind) {
-    const near = saplinger.dimension.getPlayers({ location: saplinger.location, maxDistance: ARM, closest: 20 }).filter((player) => mayBuild(player) && hasTreat(player, kind));
-    return near.find((player) => player.getEntitiesFromViewDirection({ maxDistance: ARM }).some(({ entity }) => entity.id === saplinger.id)) ?? near[0];
-}
 
 /** It turns into a plant that takes its place, or says why it can't. @param {Player} player @param {Entity} saplinger @param {Kind} kind */
 async function feed(player, saplinger, kind) {
@@ -113,7 +106,7 @@ function disappear(player, saplinger) {
 world.afterEvents.dataDrivenEntityTrigger.subscribe(({ entity }) => {
     const kind = kindOfEntity(entity);
     if (!kind || busy.has(entity.id)) return;
-    const player = feederOf(entity, kind);
+    const player = userOn(entity, kind.treats);
     if (!player) return;
     const { id } = entity;
     busy.add(id);

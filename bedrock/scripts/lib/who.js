@@ -1,4 +1,5 @@
 import { Difficulty, world } from "@minecraft/server";
+import { mayBuild, worn } from "./items.js";
 
 /** @typedef {import("@minecraft/server").Entity} Entity */
 /** @typedef {import("@minecraft/server").Player} Player */
@@ -44,4 +45,12 @@ export const isOut = (player) => player.getGameMode() === "Creative" || player.g
 export function shotDamage(damage, victim) {
     const difficulty = isPlayer(victim) ? world.getDifficulty() : Difficulty.Normal;
     return difficulty === Difficulty.Easy ? Math.min(damage / 2 + 1, damage) : difficulty === Difficulty.Hard ? damage * 1.5 : damage;
+}
+
+/** How far away somebody can be who uses something on a mob. */
+const ARM = 8;
+/** Who just used one of these items on a mob. The game doesn't tell, so this looks for somebody near with such an item who looks at it. @param {Entity} entity @param {string[]} items */
+export function userOn(entity, items) {
+    const near = entity.dimension.getPlayers({ location: entity.location, maxDistance: ARM, closest: 20 }).filter((player) => mayBuild(player) && items.includes(worn(player)?.typeId ?? ""));
+    return near.find((player) => player.getEntitiesFromViewDirection({ maxDistance: ARM }).some((seen) => seen.entity.id === entity.id)) ?? near[0];
 }

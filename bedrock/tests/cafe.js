@@ -1,94 +1,484 @@
 // The cafe and its barista.
-import { BlockVolume, GameMode, ItemStack, StructureRotation, system, world } from "@minecraft/server";
-import { test } from "./harness.js";
+import { BlockVolume, Direction, GameMode, ItemStack, StructureRotation, system, world } from "@minecraft/server";
+import { CLOSING, restartTest, test } from "./harness.js";
 
-const Q = "quality_of_life:", BARISTA = `${Q}barista`;
+const Q = "quality_of_life:", BARISTA = `${Q}barista`, PRESS = `${Q}french_press`, PAN = `${Q}pan`, POST = `${Q}barista_post`, FULL = `${Q}barista_bucket`, EMPTY = "minecraft:bucket";
+const COFFEE = ["light", "mid", "dark"].map((roast) => `${Q}${roast}_roast_coffee`);
+const MONSTERS = ["zombie", "husk", "drowned", "skeleton", "stray", "creeper", "spider", "enderman", "witch", "slime", "zombie_villager_v2", "pillager", "vindicator", "bogged", "parched"].map((name) => `minecraft:${name}`);
 const r = (n) => Math.round(n * 100) / 100;
 const short = (v) => v && [r(v.x), r(v.y), r(v.z)];
-const about = (e) => ({ id: e.id, at: short(e.location), name: e.nameTag, health: e.getComponent("minecraft:health")?.currentValue, family: ["villager", "barista"].filter((f) => e.getComponent("minecraft:type_family")?.hasTypeFamily(f)),
-    home: short(e.getDynamicProperty(`${Q}home`)), work: e.getDynamicProperty(`${Q}at_work`) });
-const look = async (t, e) => { e.triggerEvent(`${Q}examine`); await t.wait(2); return e.getProperty(`${Q}sold_out`); };
-const TYPES = ["coffee_fence_gate", "coffee_door", "coffee_stairs", "french_press", "pan", "stripped_coffee_log", "coffee_fence", "coffee_log"].map((n) => Q + n).concat("minecraft:glass_pane", "minecraft:jungle_wall_sign", "minecraft:jungle_shelf", "minecraft:chest", "minecraft:campfire", "minecraft:furnace");
+const isOf = (entity, family) => entity.getComponent("minecraft:type_family").hasTypeFamily(family);
+const container = (player) => player.getComponent("minecraft:inventory").container;
 
-test("X four ways", async (t) => {
-    let i = 0;
-    for (const rotation of [StructureRotation.None, StructureRotation.Rotate90, StructureRotation.Rotate180, StructureRotation.Rotate270]) {
-        const at = t.at(-30 + 16 * i++, -1, 0);
-        world.structureManager.place(`${Q}cafe`, t.dimension, at, { rotation, includeEntities: true });
-        await t.wait(2);
-        for (const type of TYPES) for (const p of t.dimension.getBlocks(new BlockVolume(at, { x: at.x + 9, y: at.y + 6, z: at.z + 9 }), { includeTypes: [type] }).getBlockLocationIterator()) {
-            const b = t.dimension.getBlock(p);
-            t.log(rotation, type.split(":")[1], [p.x - at.x, p.y - at.y, p.z - at.z], Object.entries(b.permutation.getAllStates()).map(([k, v]) => `${k.split(":").at(-1)}=${v}`).join(" "), b.hasScheduledNamedTick?.(`${Q}dry`) ?? "");
-        }
+/** The building in its own numbers: the same as those of gen/cafe.json, if the cafe is built with build(). */
+const WIDE = 10, DEEP = 9;
+const build = (t, options) => world.structureManager.place(`${Q}cafe`, t.dimension, t.at(-4, -1, -3), options);
+/** Behind the counter. */
+const isInside = ({ x, y, z }) => x >= -2 && x < 0 && z >= 0 && z < 3 && y > -0.1 && y < 0.1;
+const cell = ({ x, z }) => `${Math.floor(x)},${Math.floor(z)}`;
+/** Whether the barista has anything left to trade. */
+async function isSoldOut(t, barista) {
+    barista.triggerEvent(`${Q}examine`);
+    await t.wait(2);
+    return barista.getProperty(`${Q}sold_out`);
+}
+/** What the barista holds up. Scripts can't read the hands of a mob, but commands can. */
+function shown(barista) {
+    barista.addTag("asked");
+    const wares = ["minecraft:emerald", ...COFFEE, `${Q}coffee_sapling`, PAN, PRESS, `${Q}dark_roast_beans`];
+    const found = wares.filter((item) => barista.dimension.runCommand(`testfor @e[tag=asked,hasitem={item=${item},location=slot.weapon.mainhand}]`).successCount);
+    barista.removeTag("asked");
+    return found.map((item) => item.split(":")[1]).join();
+}
+/** What the barista holds up for somebody who shows something: that is what it would give for it. */
+async function gives(t, player, barista, item, amount) {
+    t.hold(player, "minecraft:dirt");
+    await t.wait(80);
+    t.hold(player, item, amount);
+    const all = new Set();
+    for (let i = 0; i < 16; i++) {
+        await t.wait(10);
+        all.add(shown(barista));
     }
-    await t.wait(120);
-    t.log("baristas", t.entities(BARISTA).map((e) => [about(e), short(t.relative(e.location))]));
-}, { ticks: 800 });
+    all.delete("");
+    return [...all].sort().join("|");
+}
+/** Uses what a player holds on a block. */
+async function use(t, player, x, y, z, face = Direction.Up) {
+    player.lookAtBlock(t.at(x, y, z));
+    await t.wait(3);
+    let used = false;
+    for (let i = 0; i < 20 && !used; i++) {
+        used = player.useItemInSlotOnBlock(player.selectedSlotIndex, t.at(x, y, z), face);
+        await t.wait(1);
+    }
+    player.stopUsingItem();
+    player.stopInteracting();
+    await t.wait(10);
+    return used;
+}
+/** Uses a block with an empty hand. */
+async function touch(t, player, x, y, z, face = Direction.Up) {
+    container(player).setItem(player.selectedSlotIndex, undefined);
+    player.lookAtBlock(t.at(x, y, z));
+    await t.wait(6);
+    const used = player.interactWithBlock(t.at(x, y, z), face);
+    await t.wait(1);
+    player.stopInteracting();
+    await t.wait(10);
+    return used;
+}
+const click = async (t, player, entity) => {
+    player.lookAtEntity(entity);
+    await t.wait(3);
+    const used = player.interactWithEntity(entity);
+    await t.wait(10);
+    return used;
+};
+/** Somebody that the tests have as a structure: Rosa, who has sold everything, and Clara, who only has dark roast coffee left. Both are of level 3. */
+function known(t, name, x, y, z) {
+    world.structureManager.place(`mystructure:barista_${name}`, t.dimension, t.at(x, y, z), { includeEntities: true });
+    return t.entities(BARISTA).find((one) => one.nameTag.toLowerCase() === name);
+}
 
-const WARES = ["minecraft:emerald", `${Q}light_roast_coffee`, `${Q}mid_roast_coffee`, `${Q}dark_roast_coffee`, `${Q}coffee_sapling`, `${Q}light_roast_beans`, `${Q}mid_roast_beans`, `${Q}dark_roast_beans`, `${Q}pan`, `${Q}french_press`, `${Q}coffee_berries`, "minecraft:bread", "minecraft:wheat", "minecraft:carrot", "minecraft:potato", "minecraft:beetroot"];
-const shown = (e) => WARES.filter((item) => { e.addTag("asked"); const n = e.dimension.runCommand(`testfor @e[tag=asked,hasitem={item=${item},location=slot.weapon.mainhand}]`).successCount; e.removeTag("asked"); return n; }).join();
-world.beforeEvents.playerInteractWithEntity.subscribe(({ player, target, itemStack, cancel }) => console.info(`[TEST] note EVENT before ${player.name} ${target.typeId} ${itemStack?.typeId} ${cancel}`));
-world.afterEvents.playerInteractWithEntity.subscribe(({ player, target, itemStack }) => console.info(`[TEST] note EVENT after ${player.name} ${target.typeId} ${itemStack?.typeId}`));
+// ---- the building
 
-for (const [who, place] of [["fresh", 0], ["villager", 1], ["rosa", 2]]) test(`X trades ${who}`, async (t) => {
-    const player = t.player(0, 0, 3);
-    if (place === 2) world.structureManager.place("mystructure:sold_out_barista", t.dimension, t.at(0, 0, 0), { includeEntities: true });
-    const one = place === 2 ? t.entities(BARISTA)[0] : t.spawn(place ? "minecraft:villager_v2" : BARISTA, 0, 0, 0);
-    if (place === 1) { t.set(0, 0, -2, "minecraft:composter"); }
-    await t.wait(110);
-    player.lookAtEntity(one);
-    const see = async (when) => {
-        for (const [item, amount] of [["minecraft:emerald", 30], ["minecraft:wheat", 40], [`${Q}coffee_berries`, 30], [`${Q}mid_roast_beans`, 30], ["minecraft:dirt", 1]]) {
-            t.hold(player, item, amount);
-            const all = [];
-            for (let i = 0; i < 8; i++) { await t.wait(10); all.push(shown(one)); }
-            t.log(when, item, amount, "shows", all.join("|"), "looks", r(one.getRotation().y));
+const SIDES = ["north", "east", "south", "west"], SIGN = [2, 5, 3, 4];
+/** The states of a block as if it was turned back by so many quarters. */
+function turnedBack(states, quarters) {
+    const back = (side) => SIDES[(SIDES.indexOf(side) + 4 - quarters) % 4];
+    return Object.entries(states).map(([name, value]) => {
+        if (name === "minecraft:cardinal_direction") return [name, back(value)];
+        if (name === "facing_direction") return [name, back(SIDES[SIGN.indexOf(value)])];
+        if (name === "minecraft:block_face" && SIDES.includes(value)) return [name, SIDES.indexOf(back(value)) % 2 ? "x" : "z"];
+        const side = name.startsWith("minecraft:connection_") && name.slice(21);
+        return SIDES.includes(side) ? [`connection ${back(side)}`, value] : [name, value];
+    }).map((state) => state.join(" ")).sort().join(", ");
+}
+
+test("the cafe is the same whichever way it looks", async (t) => {
+    const ways = [StructureRotation.None, StructureRotation.Rotate90, StructureRotation.Rotate180, StructureRotation.Rotate270];
+    const all = [];
+    for (const [turns, rotation] of ways.entries()) {
+        const at = t.at(-30 + 16 * turns, -1, 0);
+        world.structureManager.place(`${Q}cafe`, t.dimension, at, { rotation });
+        await t.wait(2);
+        const blocks = {};
+        for (let x = 0; x < WIDE; x++) for (let y = 0; y < 7; y++) for (let z = 0; z < DEEP; z++) {
+            const [dx, dz] = [[x, z], [DEEP - 1 - z, x], [WIDE - 1 - x, DEEP - 1 - z], [z, WIDE - 1 - x]][turns];
+            const block = t.dimension.getBlock({ x: at.x + dx, y: at.y + y, z: at.z + dz });
+            blocks[`${x - 4},${y},${z - 3}`] = `${block.typeId} ${turnedBack(block.permutation.getAllStates(), turns)}`;
+            if (!block.isAir && y > 0) console.info(`[CAFE] ${turns} ${x} ${y} ${z} ${dx} ${dz} ${block.typeId} ${JSON.stringify(block.permutation.getAllStates())}`);
+        }
+        all.push(blocks);
+    }
+    const wrong = Object.keys(all[0]).flatMap((place) => [1, 2, 3].filter((turns) => all[turns][place] !== all[0][place]).map((turns) => `${place} turned ${turns} times: ${all[turns][place]} instead of ${all[0][place]}`));
+    t.log(Object.keys(all[0]).length, "places", wrong.length, "differ", wrong.slice(0, 8));
+    t.equal(wrong.length, 0, "blocks that differ");
+    await t.wait(60);
+    const baristas = t.entities(BARISTA).map((one) => t.relative(one.location));
+    t.log("baristas", baristas.map(short));
+    for (const [x, z] of [[-26.5, 5.5], [-10.5, 3.5], [8.5, 3.5], [23.5, 6.5]]) t.ok(baristas.some((at) => Math.hypot(at.x - x, at.z - z) < 1.7), `the barista at ${x}, ${z}`);
+    t.equal(baristas.length, 4, "baristas");
+});
+
+test("a cafe gets ready when somebody comes", async (t) => {
+    build(t);
+    t.equal(t.block(-1, 0, 1).typeId, POST, "what waits for the barista");
+    t.equal(t.entities(BARISTA).length, 0, "baristas at first");
+    // A tree that grew into it, and one beside it
+    for (const [x, y, z] of [[0, 1, 1], [1, 4, 0], [3, 3, 4], [-4, 2, 0], [5, 3, 5]]) t.set(x, y, z, x % 2 ? "minecraft:acacia_leaves" : "minecraft:oak_leaves", { persistent_bit: true });
+    for (const [x, y, z] of [[6, 2, 0], [0, 6, 0]]) t.set(x, y, z, "minecraft:acacia_leaves", { persistent_bit: true });
+    await t.until(() => t.block(-1, 0, 1).isAir, 100, "it gets ready");
+    const [barista, ...others] = t.entities(BARISTA);
+    t.log("barista", short(t.relative(barista.location)), barista.getRotation());
+    t.equal(others.length, 0, "more baristas");
+    t.near(t.relative(barista.location).x, -0.5, 0.01, "x");
+    t.near(t.relative(barista.location).z, 2.5, 0.01, "z");
+    t.near(barista.getRotation().y, 0, 1, "it looks out of the window");
+    t.ok(!isOf(barista, "villager") && isOf(barista, "barista"), "its families");
+    t.equal(t.count(-4, 0, -3, 5, 5, 5, "minecraft:acacia_leaves") + t.count(-4, 0, -3, 5, 5, 5, "minecraft:oak_leaves"), 0, "leaves in the cafe");
+    t.ok(!t.block(6, 2, 0).isAir && !t.block(0, 6, 0).isAir, "the leaves around it are gone");
+    for (const z of [0, 1]) t.ok(t.block(5, 1, z).typeId === PAN && t.block(5, 1, z).hasScheduledNamedTick(`${Q}dry`), `the pan at ${z} dries`);
+    await t.wait(300);
+    t.equal(t.entities(BARISTA).length, 1, "baristas later");
+});
+
+test("cafes that the game places itself, and their chests", async (t) => {
+    const loot = [];
+    for (let i = 0; i < 4; i++) world.structureManager.placeJigsawStructure(`${Q}cafe`, t.dimension, t.at(-32 + 18 * i, 160, 0), { ignoreStartHeight: true });
+    await t.wait(40);
+    const all = new BlockVolume(t.at(-45, 156, -14), t.at(45, 172, 14));
+    const places = (type) => [...t.dimension.getBlocks(all, { includeTypes: [type] }, true).getBlockLocationIterator()];
+    t.equal(places(PRESS).length, 4, "cafes");
+    t.equal(t.dimension.getEntities({ type: BARISTA, location: t.at(0, 160, 0), maxDistance: 80 }).length, 4, "baristas");
+    t.equal(places("minecraft:chest").length, 8, "chests");
+    for (const chest of places("minecraft:chest")) {
+        t.dimension.runCommand(`setblock ${chest.x} ${chest.y} ${chest.z} air destroy`);
+        await t.wait(2);
+        const items = t.dimension.getEntities({ type: "minecraft:item", location: chest, maxDistance: 3 });
+        const inside = {};
+        for (const { typeId, amount } of items.map((item) => item.getComponent("minecraft:item").itemStack)) if (typeId !== "minecraft:chest") inside[typeId.split(":")[1]] = (inside[typeId.split(":")[1]] ?? 0) + amount;
+        items.forEach((item) => item.remove());
+        loot.push(inside);
+        t.log("chest", inside);
+    }
+    for (const [item, low, high] of /** @type {[string, number, number][]} */ ([["coffee_berries", 4, 10], ["light_roast_beans", 2, 5], ["mid_roast_beans", 1, 4], ["dark_roast_beans", 1, 3]])) {
+        t.ok(loot.every((inside) => inside[item] >= low && inside[item] <= high), `${item} in every chest`);
+    }
+    const other = new Set(loot.flatMap(Object.keys));
+    t.ok([...other].every((item) => /^coffee_|_beans$|^(bread|emerald|glass_bottle|wheat|apple|paper)$/.test(item)), `what else is in there: ${[...other]}`);
+    t.equal(new Set(loot.map((inside) => JSON.stringify(inside))).size, 8, "chests that differ");
+});
+
+test("the press and the pans of a cafe work", async (t) => {
+    build(t);
+    const player = t.player(-2, 0, 5);
+    await t.wait(60);
+    t.hold(player, `${Q}mid_roast_beans`, 4);
+    for (let i = 0; i < 2; i++) await use(t, player, -2, 1, 3);
+    t.hold(player, new ItemStack("minecraft:potion"));
+    await use(t, player, -2, 1, 3);
+    await t.wait(260);
+    t.log("press", t.block(-2, 1, 3).permutation.getAllStates());
+    t.hold(player, "minecraft:glass_bottle");
+    await use(t, player, -2, 1, 3);
+    t.log("holds", t.held(player)?.typeId);
+    t.equal(t.carried(player, COFFEE[1]), 1, "coffee");
+    player.teleport(t.at(7.5, 0, 0.5));
+    await t.wait(5);
+    const berries = () => t.carried(player, `${Q}coffee_berries`) + t.dropped(`${Q}coffee_berries`);
+    for (const z of [0, 1]) {
+        const before = berries();
+        t.log("touch", z, await touch(t, player, 5, 1, z, Direction.East), t.block(5, 1, z).permutation.getAllStates(), berries() - before);
+    }
+}, { ticks: 1200 });
+
+// ---- where it stays
+
+test("the barista stays behind the counter", async (t) => {
+    build(t);
+    const player = t.player(0, 0, 8);
+    await t.wait(60);
+    const [barista] = t.entities(BARISTA);
+    const where = {};
+    const watch = async (ticks) => {
+        for (let i = 0; i < ticks; i += 10) {
+            await t.wait(10);
+            const at = t.relative(barista.location);
+            where[cell(at)] = (where[cell(at)] ?? 0) + 1;
+            t.ok(isInside(at), `it is at ${short(at)}`);
         }
     };
-    await see("first");
-    if (place === 2) {
-        t.log("sold", await look(t, one));
-        one.triggerEvent(`${Q}get_supplies`);
-        await t.wait(40);
-        one.triggerEvent(`${Q}got_supplies`);
-        await t.wait(5);
-        t.log("sold after supplies", await look(t, one));
-        await see("supplied");
-    }
-    t.hold(player, "minecraft:emerald", 30);
-    t.log("click", player.interactWithEntity(one));
-    await t.wait(10);
-    await see("after the click");
-}, { ticks: 2400 });
+    await watch(2500);
+    t.log("with the gate closed", where);
+    const closed = Object.keys(where).length;
+    player.teleport(t.at(1.5, 0, 0.5));
+    await t.wait(5);
+    await touch(t, player, 0, 0, 0, Direction.East);
+    t.equal(t.block(0, 0, 0).permutation.getAllStates()[`${Q}open`], true, "the gate is open");
+    await watch(1500);
+    t.log("with the gate open", where);
+    t.ok(closed > 1, "it never moves");
+    t.ok(Object.entries(where).filter(([place]) => /,[12]$/.test(place)).reduce((n, [, times]) => n + times, 0) > 300, "how often it is near the window");
+    // Pushed out
+    barista.teleport(t.at(3.5, 0, 8.5));
+    await t.until(() => isInside(t.relative(barista.location)), 400, "it comes back");
+    t.equal(t.entities(BARISTA).length, 1, "baristas");
+}, { ticks: 5000 });
 
-test("X bucket", async (t) => {
-    const player = t.player(0, 0, 3);
-    const one = t.spawn(BARISTA, 0, 0, 0);
+test("without a press it strolls around its home, and a press gives it work", async (t) => {
+    const barista = t.spawn(BARISTA, 0, 0, 0);
     await t.wait(110);
-    for (const item of [undefined, "minecraft:bucket", "minecraft:emerald"]) {
-        if (item) t.hold(player, item); else player.getComponent("minecraft:inventory").container.setItem(0, undefined);
-        await t.wait(3);
-        t.log(item, "interactWithEntity", player.interactWithEntity(one));
-        await t.wait(5);
-        player.teleport(t.at(0.5, 0, 2), { facingLocation: one.getHeadLocation() });
-        await t.wait(3);
-        t.log(item, "interact", player.interact(), player.getEntitiesFromViewDirection().map((e) => e.entity.typeId));
-        await t.wait(5);
-    }
-}, { ticks: 1400 });
+    t.ok(isOf(barista, "villager"), "it counts as a villager");
+    const far = (x, z) => { const at = t.relative(barista.location); return Math.hypot(at.x - x, at.z - z); };
+    let most = 0;
+    const cells = new Set();
+    const watch = async (ticks, x, z) => {
+        most = 0;
+        cells.clear();
+        for (let i = 0; i < ticks; i += 10) {
+            await t.wait(10);
+            most = Math.max(most, far(x, z));
+            cells.add(cell(t.relative(barista.location)));
+        }
+    };
+    await watch(2000, 0.5, 0.5);
+    t.log("at most", r(most), "away,", cells.size, "places");
+    t.ok(most < 13 && cells.size > 10, "how it strolls");
+    barista.teleport(t.at(7.5, 0, 0.5));
+    await t.wait(2);
+    t.set(2, 0, 0, PRESS);
+    await t.until(() => !isOf(barista, "villager"), 110, "it starts to work");
+    await t.until(() => far(0.5, 0.5) < 2, 600, "it goes back to its press");
+    await watch(600, 0.5, 0.5);
+    t.log("at work at most", r(most), "away,", cells.size, "places");
+    t.ok(most < 2.6, "it goes away from its press");
+    t.set(2, 0, 0, "minecraft:air");
+    await t.until(() => isOf(barista, "villager"), 110, "it stops to work");
+    // Somebody brings it to another place
+    barista.teleport(t.at(30.5, 0, 0.5));
+    await t.wait(110);
+    const { x, z } = t.relative(barista.location);
+    await watch(1000, x, z);
+    t.log("at its new home at most", r(most), "away,", cells.size, "places");
+    t.ok(most < 13 && cells.size > 5, "how it strolls around its new home");
+    // And puts a press there
+    const at = t.relative(barista.location);
+    t.set(Math.floor(at.x) + 2, 0, Math.floor(at.z), PRESS);
+    await t.until(() => !isOf(barista, "villager"), 210, "it works at the press that is near");
+}, { ticks: 5500 });
 
-for (const [which, place] of [["e", "stroll"], ["f", "stroll"], ["g", "stroll"], ["h", "stroll"], ["e", "work"], ["h", "work"]]) test(`X walks ${which} ${place}`, async (t) => {
-    if (place === "work") world.structureManager.place(`${Q}cafe`, t.dimension, t.at(-4, -1, -3), { includeEntities: false });
-    if (place === "work") t.fill(-1, 0, 1, -1, 0, 1, "minecraft:air");
-    t.player(1, 0, 9);
-    const one = t.spawn(BARISTA + "_" + which, -1, 0, 1);
+test("monsters hunt a barista only where it has no press", async (t) => {
+    const fence = (x, z) => {
+        t.fill(x - 3, 0, z - 3, x + 3, 2, z + 3, "minecraft:glass");
+        t.fill(x - 2, 0, z - 2, x + 2, 2, z + 2, "minecraft:air");
+    };
+    const all = [[-10, "minecraft:husk", false], [0, "minecraft:husk", true], [10, "minecraft:vindicator", true]].map(([x, monster, works]) => {
+        fence(x, 0);
+        if (works) t.set(x - 2, 0, -2, PRESS);
+        return { x, monster, works, barista: t.spawn(BARISTA, x, 0, 0) };
+    });
+    await t.wait(110);
+    for (const { x, monster } of all) t.spawn(monster, x + 2, 0, 2);
+    await t.wait(600);
+    const health = all.map(({ barista }) => (barista.isValid ? t.health(barista) : 0));
+    t.log("health", health);
+    t.ok(health[0] < 20, "nobody hunts it without a press");
+    t.equal(health[1], 20, "its health at a press, with a husk");
+    t.equal(health[2], 20, "its health at a press, with a vindicator");
+}, { ticks: 1000 });
+
+// ---- trading
+
+test("what a barista trades", async (t) => {
+    const player = t.player(0, 0, 3), barista = t.spawn(BARISTA, 0, 0, 0);
     await t.wait(20);
-    one.triggerEvent(Q + place);
-    for (let part = 0; part < 8; part++) {
-        if (part === 3) one.teleport(place === "work" ? t.at(0, 0, 0) : t.at(14, 0, 1));
-        if (part === 6) one.triggerEvent(Q + place);
-        const where = {};
-        for (let i = 0; i < 40; i++) { await t.wait(10); const { x, z } = t.relative(one.location); const key = `${Math.floor(x)},${Math.floor(z)}`; where[key] = (where[key] ?? 0) + 1; }
-        t.log("part", part, JSON.stringify(where), short(t.relative(one.location)));
+    t.equal(await isSoldOut(t, barista), false, "sold out");
+    t.equal(await gives(t, player, barista, "minecraft:emerald", 20), "light_roast_coffee", "for emeralds");
+    t.equal(await gives(t, player, barista, `${Q}coffee_berries`, 20), "emerald", "for berries");
+    t.equal(await gives(t, player, barista, `${Q}dark_roast_beans`, 20), "", "for dark roast beans, before it has learned more");
+    t.equal(await click(t, player, barista), true, "a click opens the trades");
+}, { ticks: 1500 });
+
+test("new supplies twice a day", async (t) => {
+    const player = t.player(0, 0, 3);
+    t.set(-2, 0, 0, PRESS);
+    const rosa = known(t, "rosa", 0, 0, 0);
+    await t.wait(110);
+    t.equal(await isSoldOut(t, rosa), true, "sold out");
+    t.equal(await gives(t, player, rosa, "minecraft:emerald", 20), "", "for emeralds, when it is sold out");
+    const now = world.getAbsoluteTime();
+    world.setAbsoluteTime(now + 11000);
+    await t.wait(120);
+    t.equal(await isSoldOut(t, rosa), true, "sold out a while later");
+    world.setAbsoluteTime(now + 24000);
+    await t.wait(150);
+    t.equal(await isSoldOut(t, rosa), false, "sold out half a day later");
+    const offered = new Set();
+    for (const [item, what] of [["minecraft:emerald", "emeralds"], [`${Q}coffee_berries`, "berries"], [`${Q}light_roast_beans`, "light"], [`${Q}mid_roast_beans`, "mid"]]) offered.add(`${what}: ${await gives(t, player, rosa, item, 20)}`);
+    t.log("gives", [...offered]);
+    t.equal(rosa.nameTag, "Rosa", "name");
+}, { ticks: 3000, alone: true });
+
+// ---- the bucket
+
+test("a barista in a bucket is still the same", async (t) => {
+    const player = t.player(0, 0, 3), clara = known(t, "clara", 0, 0, 0);
+    await t.wait(110);
+    clara.getComponent("minecraft:health").setCurrentValue(13);
+    t.equal(await gives(t, player, clara, "minecraft:emerald", 20), "dark_roast_coffee", "what is left");
+    t.hold(player, EMPTY, 3);
+    await click(t, player, clara);
+    t.log("holds", t.held(player)?.typeId, t.held(player)?.amount, "has", t.carried(player, FULL));
+    t.equal(t.entities(BARISTA, 500).length, 0, "baristas while it is in the bucket");
+    t.equal(t.carried(player, EMPTY), 2, "empty buckets");
+    t.equal(t.carried(player, FULL), 1, "full buckets");
+    const slot = Array.from({ length: 36 }, (_, i) => i).find((i) => container(player).getItem(i)?.typeId === FULL);
+    const bucket = container(player).getItem(slot);
+    t.log("lore", bucket.getLore());
+    t.ok(bucket.getLore().join().includes("Clara"), "its name on the bucket");
+    container(player).setItem(slot, undefined);
+    t.hold(player, bucket);
+    player.teleport(t.at(8.5, 0, 3.5));
+    await t.wait(20);
+    await use(t, player, 8, -1, 0);
+    t.equal(t.held(player)?.typeId, EMPTY, "what is left in the hand");
+    const [again, ...others] = t.entities(BARISTA);
+    t.log("again", again?.nameTag, again && t.health(again), again && short(t.relative(again.location)), again?.getRotation());
+    t.equal(others.length, 0, "more baristas");
+    t.equal(again.nameTag, "Clara", "name");
+    t.equal(t.health(again), 13, "health");
+    t.ok(isOf(again, "villager"), "it strolls here");
+    t.equal(world.structureManager.getWorldStructureIds().filter((id) => id.startsWith(BARISTA)).length, 0, "what is still kept of it");
+    t.equal(await gives(t, player, again, "minecraft:emerald", 20), "dark_roast_coffee", "what is left afterwards");
+}, { ticks: 2000, alone: true });
+
+test("a bucket takes the barista out of a cafe", async (t) => {
+    build(t);
+    const player = t.player(-1, 0, 4);
+    await t.wait(60);
+    t.hold(player, EMPTY);
+    await click(t, player, t.entities(BARISTA)[0]);
+    t.equal(t.held(player)?.typeId, FULL, "what the player holds");
+    t.equal(t.entities(BARISTA).length, 0, "baristas");
+    t.set(12, 0, 4, PRESS);
+    player.teleport(t.at(12.5, 0, 7.5));
+    await t.wait(20);
+    await use(t, player, 12, -1, 5);
+    t.equal(t.entities(BARISTA).length, 1, "baristas at the new press");
+    t.ok(!isOf(t.entities(BARISTA)[0], "villager"), "it works there at once");
+    await t.wait(300);
+    t.equal(t.entities(BARISTA).length, 1, "no new one comes into the cafe");
+}, { ticks: 900 });
+
+test("buckets in other hands", async (t) => {
+    const count = () => t.entities(BARISTA).length;
+    t.spawn(BARISTA, 0, 0, 0);
+    await t.wait(20);
+    const visitor = t.player(0, 0, 3, { mode: GameMode.Adventure });
+    await t.wait(10);
+    t.hold(visitor, EMPTY);
+    await click(t, visitor, t.entities(BARISTA)[0]);
+    t.equal(`${t.held(visitor)?.typeId} ${count()}`, `${EMPTY} 1`, "in adventure mode");
+    const creator = t.player(0, 0, 4, { mode: GameMode.Creative });
+    await t.wait(10);
+    t.hold(creator, EMPTY);
+    await click(t, creator, t.entities(BARISTA)[0]);
+    t.equal(`${t.carried(creator, FULL)} ${count()}`, "1 0", "in creative mode");
+    const slot = Array.from({ length: 36 }, (_, i) => i).find((i) => container(creator).getItem(i)?.typeId === FULL);
+    const bucket = container(creator).getItem(slot);
+    for (let i = 0; i < 36; i++) container(creator).setItem(i, undefined);
+    // Not into a hole that is too small, and not into water
+    t.fill(8, 0, -1, 10, 2, 1, "minecraft:stone");
+    t.set(9, 0, 1, "minecraft:air");
+    t.fill(-10, 0, -1, -8, 0, 1, "minecraft:water");
+    t.hold(creator, bucket);
+    creator.teleport(t.at(9.5, 0, 4.5));
+    await t.wait(20);
+    await use(t, creator, 9, -1, 1);
+    t.equal(`${t.held(creator)?.typeId} ${count()}`, `${FULL} 0`, "in a hole");
+    creator.teleport(t.at(-8.5, 0, 4.5));
+    await t.wait(20);
+    await use(t, creator, -9, -1, 1);
+    t.equal(`${t.held(creator)?.typeId} ${count()}`, `${FULL} 0`, "in water");
+    creator.teleport(t.at(0.5, 0, 4.5));
+    await t.wait(20);
+    await use(t, creator, 0, -1, 2);
+    t.equal(`${t.held(creator)?.typeId} ${count()}`, `${EMPTY} 1`, "in creative mode, put down");
+    // One from the creative menu
+    t.hold(creator, FULL);
+    await use(t, creator, 2, -1, 2);
+    t.equal(`${t.held(creator)?.typeId} ${count()}`, `${EMPTY} 2`, "a bucket that nobody was in");
+}, { ticks: 900 });
+
+// ---- at night, and after a break
+
+test("a night in the cafe", async (t) => {
+    build(t);
+    await t.wait(60);
+    const [barista] = t.entities(BARISTA), { dimension } = t;
+    const player = t.player(28, 0, 0, { mode: GameMode.Creative });
+    dimension.runCommand("gamerule domobspawning true");
+    world.setTimeOfDay(18000);
+    t.cleanup.push(() => {
+        dimension.runCommand("gamerule domobspawning false");
+        world.setTimeOfDay(6000);
+    });
+    await t.wait(20);
+    const light = {};
+    for (const [name, places] of Object.entries({
+        inside: [-2, -1, 1, 2].flatMap((x) => [0, 1, 2].map((z) => [x, 0, z])), terrace: [-2, 0, 2].map((x) => [x, 0, 5]), roof: [-4, -2, 0, 2, 4].flatMap((x) => [-3, 0, 2].map((z) => [x, 4, z])), front: [-2, 0, 2].map((x) => [x, 5, 3]),
+    })) light[name] = places.map(([x, y, z]) => dimension.getLightLevel(t.at(x, y, z))).join(" ");
+    t.log("light at night", light, "difficulty", world.getDifficulty());
+    for (const [i, name] of ["zombie", "husk", "pillager", "vindicator", "skeleton", "spider"].entries()) t.spawn(`minecraft:${name}`, i * 2 - 4, 0, 8);
+    const baby = t.spawn("minecraft:zombie", 0, 0, 6);
+    baby.triggerEvent("minecraft:as_baby");
+    const seen = { inside: 0, roof: 0, terrace: 0 }, spawned = new Set();
+    for (let i = 0; i < 600; i++) {
+        await t.wait(10);
+        for (const monster of dimension.getEntities({ location: t.at(0, 0, 0), maxDistance: 60 }).filter((one) => MONSTERS.includes(one.typeId))) {
+            const { x, y, z } = t.relative(monster.location);
+            spawned.add(monster.id);
+            if (x < -3 || x > 4 || z < -2 || z > 6) continue;
+            if (y > 2.5) seen.roof++;
+            else if (z > 4) seen.terrace++;
+            else if (y > -0.5 && z < 3) { seen.inside++; if (seen.inside < 5) t.log("inside", monster.typeId, short({ x, y, z })); }
+        }
+        if (i % 100 === 0) t.log(i * 10, "ticks", spawned.size, "monsters", seen, "barista", t.health(barista), short(t.relative(barista.location)));
     }
-}, { ticks: 3600 });
+    t.log(spawned.size, "monsters came", seen, "barista", t.health(barista), short(t.relative(barista.location)), "player", player.isValid);
+    t.ok(spawned.size > 12, "monsters that came");
+    t.equal(seen.inside, 0, "monsters inside");
+    t.equal(t.health(barista), 20, "its health");
+    t.ok(isInside(t.relative(barista.location)), "where it is");
+}, { ticks: 7000, alone: true });
+
+restartTest("a cafe and a bucket after the world was closed", async (t) => {
+    build(t);
+    const player = t.player(12, 0, 3), clara = known(t, "clara", 12, 0, 0);
+    await t.wait(110);
+    clara.getComponent("minecraft:health").setCurrentValue(7);
+    t.hold(player, EMPTY);
+    await click(t, player, clara);
+    t.equal(t.held(player)?.typeId, FULL, "what the player holds");
+    t.set(16, 0, 0, "minecraft:chest");
+    t.block(16, 0, 0).getComponent("minecraft:inventory").container.setItem(0, t.held(player));
+    const [barista] = t.entities(BARISTA);
+    t.equal(t.entities(BARISTA).length, 1, "baristas before");
+    await t.together();
+    await t.wait(CLOSING - 20);
+    return { id: barista.id };
+}, async (t, { id }) => {
+    await t.wait(150);
+    const all = t.entities(BARISTA);
+    t.log("baristas", all.map((one) => [one.id, short(t.relative(one.location))]));
+    t.equal(all.map((one) => one.id).join(), id, "the barista of the cafe");
+    t.ok(isInside(t.relative(all[0].location)) && !isOf(all[0], "villager"), "it is at its place");
+    const player = t.player(12, 0, 3);
+    await t.wait(20);
+    t.hold(player, t.block(16, 0, 0).getComponent("minecraft:inventory").container.getItem(0));
+    await use(t, player, 12, -1, 0);
+    const clara = t.entities(BARISTA).find((one) => one.id !== id);
+    t.equal(`${clara?.nameTag} ${clara && t.health(clara)}`, "Clara 7", "who was in the bucket");
+}, { ticks: 1200 });

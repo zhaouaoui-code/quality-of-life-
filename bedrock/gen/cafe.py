@@ -15,6 +15,8 @@ DEPTH = 12
 LOWEST_FLOOR = 63
 # Bedrock has no signs and shelves of coffee wood. Those of jungle wood have the color that is closest to it.
 STAND_IN = "jungle"
+# Looks the way that the barista looks out of the window
+POST = "barista_post"
 # The handle of a French press is on its left in Java
 LEFT = {"north": "west", "west": "south", "south": "east", "east": "north"}
 LOG_ENDS = {"y": "up", "x": "west", "z": "north"}
@@ -78,7 +80,7 @@ def in_bedrock(block):
 
 
 def structure():
-    """The cafe with its barista. Its floor is the lowest layer. All of the room around it is empty, and next to the floor the land stays as it is."""
+    """The cafe. Its floor is the lowest layer. All of the room around it is empty, and next to the floor the land stays as it is."""
     low, high = corners()
     made = Structure([high[axis] - low[axis] + 1 for axis in range(3)])
     for x in range(made.size[0]):
@@ -90,7 +92,7 @@ def structure():
     # What stands beside the floor needs ground as well
     for x, z in standing() - floor():
         made.put(x - low[0], 0, z - low[2], "grass_block")
-    made.put(*(PLAN["barista"][axis] - low[axis] for axis in range(3)), full("barista_post"))
+    made.put(*(PLAN["barista"][axis] - low[axis] for axis in range(3)), full(POST), {"minecraft:cardinal_direction": "south"})
     return made.file()
 
 
@@ -113,6 +115,15 @@ def ground():
     return made.file()
 
 
+def post(pack):
+    """The game puts no mobs into the buildings of new land. This block stands where the barista belongs, and scripts/cafe/opening.js lets it come when somebody is near."""
+    pack.geometry("blocks/nothing", f"{NS}.nothing", [{"name": "nothing", "pivot": [0, 0, 0]}], (16, 16))
+    pack.block(POST, {
+        "geometry": f"geometry.{NS}.nothing", "material_instances": {"*": {"texture": pack.block_texture("coffee_planks"), "render_method": "alpha_test"}},
+        "collision_box": False, "selection_box": False, "light_dampening": 0, "tick": {"interval_range": [20, 20], "looping": True}, full(POST): {},
+    }, traits={"minecraft:placement_direction": {"enabled_states": ["minecraft:cardinal_direction"]}}, name="Barista", hidden=True)
+
+
 def texts(pack):
     texts = f"commands.{NS}.cafe"
     for key in ("success", "not_found", "blocked"):
@@ -129,4 +140,4 @@ def build(pack):
     # The same numbers as in scripts/cafe/way.js
     building(pack, "cafe", LOOT, [{"test": "has_biome_tag", "value": "savanna"}], DEPTH, LOWEST_FLOOR, {"salt": 51873320, "spacing": 20, "separation": 8})
     cafe_barista.build(pack)
-    pack.block("barista_post", {"geometry": "minecraft:geometry.full_block", "collision_box": False, "selection_box": False, "material_instances": {"*": {"texture": "coffee_planks"}}, "tick": {"interval_range": [20, 20], "looping": True}, full("barista_post"): {}}, name="Post", hidden=True)
+    post(pack)

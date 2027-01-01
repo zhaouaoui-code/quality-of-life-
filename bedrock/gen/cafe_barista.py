@@ -5,7 +5,6 @@ from PIL import Image
 
 from .armor import explained
 from .lib import DATA, NS, full
-from .structures import Byte, Long
 
 NAME = "barista"
 LEVELS = ["stone", "iron", "gold", "emerald", "diamond"]
@@ -39,11 +38,6 @@ COLORS = {
 }
 
 
-def entity(place):
-    """The barista as it stands in the structure of the cafe."""
-    return {"identifier": full(NAME), "UniqueID": Long(-1), "Pos": [float(at) for at in place], "Rotation": [0.0, 0.0], "definitions": [f"+{full(NAME)}"], "Persistent": Byte(1)}
-
-
 def trades(pack):
     """The trades of Java, in the same order."""
     def side(thing, multiplier=None):
@@ -73,18 +67,15 @@ def behavior(pack):
             "properties": {SOLD_OUT: {"type": "bool", "default": False}},
         },
         "component_groups": {
-            # At a French press it stays where it is. It can't get over a counter there, and nobody hunts it
+            # At a French press it only takes a step or two, and nobody hunts it
             f"{NS}:at_work": {
                 "minecraft:type_family": {"family": ["barista", "mob"]},
-                "minecraft:home": {"restriction_radius": 2, "restriction_type": "random_movement"},
-                # Back to the window every now and then
-                "minecraft:behavior.go_home": {"priority": 6, "interval": 300, "goal_radius": 0.8, "speed_multiplier": 0.6},
+                "minecraft:home": {"restriction_radius": 1, "restriction_type": "random_movement"},
                 "minecraft:behavior.random_stroll": {"priority": 11, "speed_multiplier": 0.6, "xz_dist": 2, "y_dist": 1},
             },
             f"{NS}:free": {
                 "minecraft:type_family": {"family": ["villager", "barista", "mob"]},
                 "minecraft:home": {"restriction_radius": 8, "restriction_type": "random_movement"},
-                "minecraft:behavior.go_home": {"priority": 6, "interval": 1200, "goal_radius": 4, "speed_multiplier": 0.6},
                 "minecraft:behavior.random_stroll": {"priority": 11, "speed_multiplier": 0.6},
                 "minecraft:behavior.avoid_mob_type": {"priority": 4, "entity_types": [{"filters": danger, "max_dist": 8, "walk_speed_multiplier": 0.6, "sprint_speed_multiplier": 0.6}]},
                 "minecraft:jump.static": {},
@@ -105,16 +96,21 @@ def behavior(pack):
             "minecraft:breathable": {"total_supply": 15, "suffocate_time": 0},
             "minecraft:hurt_on_condition": {"damage_conditions": [{"cause": "lava", "damage_per_tick": 4, "filters": {"test": "in_lava", "value": True}}]},
             "minecraft:persistent": {},
+            # Only an event can choose a new home, and only if this is here
+            "minecraft:home": {},
+            "minecraft:behavior.move_towards_home_restriction": {"priority": 8, "speed_multiplier": 0.6},
             "minecraft:nameable": {},
             "minecraft:is_hidden_when_invisible": {},
             "minecraft:conditional_bandwidth_optimization": {},
             # What it holds up is only there to show what it would give
             "minecraft:equipment": {"slot_drop_chance": [{"slot": "slot.weapon.mainhand", "drop_chance": 0}]},
             "minecraft:economy_trade_table": {"display_name": f"entity.{full(NAME)}.name", "table": TABLE, "new_screen": True, "persist_trades": True},
+            # Comes before the trades
             "minecraft:interact": {"interactions": [{
                 "on_interact": {"filters": {"all_of": [
-                    {"test": "is_family", "subject": "other", "value": "player"}, {"test": "has_equipment", "subject": "other", "domain": "hand", "value": "bucket"}]}, "event": f"{NS}:into_bucket", "target": "self"},
-                "swing": True, "interact_text": f"action.{NS}.into_bucket",
+                    {"test": "is_family", "subject": "other", "value": "player"}, {"test": "has_equipment", "subject": "other", "domain": "hand", "value": "bucket"},
+                ]}, "event": f"{NS}:into_bucket", "target": "self"},
+                "swing": True, "interact_text": f"action.interact.{NS}.barista",
             }]},
             "minecraft:behavior.float": {"priority": 0},
             "minecraft:behavior.panic": {"priority": 1, "speed_multiplier": 0.6},
@@ -131,7 +127,7 @@ def behavior(pack):
             ]},
             f"{NS}:work": {"remove": {"component_groups": [f"{NS}:free"]}, "add": {"component_groups": [f"{NS}:at_work"]}},
             f"{NS}:stroll": {"remove": {"component_groups": [f"{NS}:at_work"]}, "add": {"component_groups": [f"{NS}:free"]}},
-            f"{NS}:move_out": {"remove": {"component_groups": [f"{NS}:at_work", f"{NS}:free"]}},
+            f"{NS}:settle": {"set_home_position": {}},
             f"{NS}:into_bucket": {},
             f"{NS}:get_supplies": {"add": {"component_groups": [f"{NS}:new_supplies"]}},
             f"{NS}:got_supplies": {"remove": {"component_groups": [f"{NS}:new_supplies"]}},
@@ -179,43 +175,16 @@ def bucket(pack):
                 picture.putpixel((x, y), (*COLORS[letter], 255))
     pack.item("barista_bucket", {
         "max_stack_size": 1,
-        "interact_button": f"action.{NS}.barista",
+        "interact_button": f"action.{NS}.barista_bucket",
         full("barista_bucket"): {},
     }, category="nature", name=explained("Barista in a Bucket", "Use it on the ground to put the barista down"), icon=pack.icon("barista_bucket", pack.image("item/barista_bucket", picture)))
-    pack.name(f"action.{NS}.barista", "Put down")
-    pack.name(f"action.{NS}.into_bucket", "Pick up")
+    pack.name(f"action.{NS}.barista_bucket", "Put down")
+    pack.name(f"action.interact.{NS}.barista", "Pick up")
     pack.name(f"item.{NS}.barista_bucket.no_room", "There is no room for the barista here")
-
-
-def variants(pack):
-    """EXPERIMENT"""
-    import copy
-    base = json.loads((pack.bp / f"entities/{NAME}.json").read_text())
-    at, free = f"{NS}:at_work", f"{NS}:free"
-    for which in "efgh":
-        made = copy.deepcopy(base)
-        e = made["minecraft:entity"]
-        e["description"]["identifier"] = full(f"{NAME}_{which}")
-        groups = e["component_groups"]
-        e["components"]["minecraft:home"] = {"restriction_radius": 8, "restriction_type": "random_movement"} if which == "g" else {}
-        e["components"]["minecraft:behavior.move_towards_home_restriction"] = {"priority": 8, "speed_multiplier": 0.6}
-        for group in (at, free):
-            if which == "g":
-                del groups[group]["minecraft:home"]
-            elif which == "f":
-                groups[group]["minecraft:home"]["restriction_type"] = "all_movement"
-            if which == "h":
-                groups[group]["minecraft:behavior.go_home"]["interval"] = 120
-            else:
-                del groups[group]["minecraft:behavior.go_home"]
-        for event in ("work", "stroll"):
-            e["events"][f"{NS}:{event}"]["set_home_position"] = {}
-        pack.behavior(f"entities/{NAME}_{which}.json", made)
 
 
 def build(pack):
     trades(pack)
     behavior(pack)
-    variants(pack)
     looks(pack)
     bucket(pack)

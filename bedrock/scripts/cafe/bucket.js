@@ -12,7 +12,8 @@ import { BARISTA, settle } from "./barista.js";
 /** @typedef {import("@minecraft/server").Player} Player */
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
 
-const EMPTY = "minecraft:bucket", FULL = "quality_of_life:barista_bucket";
+export const EMPTY = "minecraft:bucket";
+const FULL = "quality_of_life:barista_bucket";
 /** Which structure is the barista in a bucket. */
 const WHO = "quality_of_life:barista";
 /** Holding the button must not pick it up again right after it was put down, or the other way round. */
@@ -32,12 +33,9 @@ function isNewClick(player) {
     return isNew;
 }
 
-/** Whether a click on somebody with this picks up a barista. @param {Player} player @param {Entity} target @param {ItemStack | undefined} stack */
-export const picksUp = (player, target, stack) => target.typeId === BARISTA && stack?.typeId === EMPTY && mayBuild(player);
-
 /** @param {Player} player @param {Entity} barista */
 export function pickUp(player, barista) {
-    if (!isNewClick(player) || !isAlive(barista) || worn(player)?.typeId !== EMPTY) return;
+    if (!isNewClick(player) || !isAlive(barista)) return;
     const { dimension, location, nameTag } = barista;
     const id = keep(barista);
     const bucket = new ItemStack(FULL);
