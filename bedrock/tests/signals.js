@@ -7,30 +7,28 @@ const WIRE = `${Q}copper_wire`, RESISTOR = `${Q}resistor`;
 const state = (block, name) => block.permutation.getState(Q + name);
 let over = false, unloads = 0;
 
+const KINDS = [...["a", "b", "c", "d", "e", "f", "g"].map((letter) => `${Q}test_${letter}`), RESISTOR, `${Q}smoke_tnt`, "minecraft:redstone_lamp", "minecraft:copper_bulb"];
 test("standing", async (t) => {
+    // In the first row with a stone beside them, in the second alone, in the third with a lamp beside them
+    const beside = ["minecraft:stone", undefined, "minecraft:redstone_lamp"];
     const all = [];
-    for (let x = -30; x <= 30; x += 6) for (let z = -30; z <= 30; z += 6) all.push([x, z]);
-    const quarter = (k) => k % 4;
-    for (const [x, z] of all) {
-        t.set(x - 1, 0, z, WIRE);
-        t.set(x, 0, z, RESISTOR, { [`${Q}axis`]: "x" });
-        t.set(x + 1, 0, z, WIRE);
-        // A stone between the resistor and the repeater that will power it
-        t.set(x, 0, z + 1, "minecraft:stone");
-        t.set(x + 3, 0, z, `${Q}smoke_tnt`);
+    KINDS.forEach((type, k) => beside.forEach((other, row) => {
+        for (let n = 0; n < 8; n++) all.push({ type, row, x: -33 + k * 6, z: -34 + row * 24 + n * 3, other });
+    }));
+    for (const { type, x, z, other } of all) {
+        t.set(x, 0, z, type);
+        if (other) t.set(x, 0, z + 1, other);
     }
-    for (let round = 0; round < 4; round++) {
-        await t.wait(350);
-        const before = unloads;
-        all.forEach(([x, z], k) => {
-            if (quarter(k) !== round) return;
-            t.set(x, 0, z + 2, "minecraft:lever", { lever_direction: "south", open_bit: true });
-            t.set(x + 3, 0, z + 1, "minecraft:redstone_block");
-        });
-        await t.wait(12);
-        const mine = all.filter((_, k) => quarter(k) === round);
-        t.log("after", String(before), "unloads", "resistors that heard it", String(mine.filter(([x, z]) => state(t.block(x, 0, z), "open")).length), "tnt", String(mine.filter(([x, z]) => t.block(x + 3, 0, z).typeId === "minecraft:air").length), "of", String(mine.length), t.block(mine[0][0], 0, mine[0][1]).getRedstonePower(), t.block(mine[0][0], 0, mine[0][1] + 2).typeId);
+    for (let round = 0; round < 7; round++) {
+        await t.wait(round ? 200 : 10);
+        const alive = KINDS.map((type) => `${type.replace(/^.*:(test_)?/, "")} ${beside.map((_, row) => all.filter((one) => one.type === type && one.row === row && t.block(one.x, 0, one.z).getRedstonePower() !== undefined).length).join("/")}`);
+        t.log("after", String(unloads), "unloads", alive.join(" | "));
     }
+    // Does it come back if the block changes?
+    const dead = all.filter((one) => /test_[a-e]/.test(one.type) && t.block(one.x, 0, one.z).getRedstonePower() === undefined);
+    for (const { x, z } of dead) { const block = t.block(x, 0, z); block.setPermutation(block.permutation.withState(`${Q}open`, true)); }
+    await t.wait(5);
+    t.log("dead", String(dead.length), "back after a change", String(dead.filter(({ x, z }) => t.block(x, 0, z).getRedstonePower() !== undefined).length));
     over = true;
 }, { ticks: 4000 });
 
