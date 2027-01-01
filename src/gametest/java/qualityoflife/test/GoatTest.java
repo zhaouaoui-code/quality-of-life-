@@ -24,25 +24,32 @@ import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityReference;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.animal.equine.AbstractHorse;
 import net.minecraft.world.entity.animal.goat.Goat;
 import net.minecraft.world.entity.animal.wolf.Wolf;
+import net.minecraft.world.entity.monster.zombie.ZombieVillager;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.schedule.Activity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.level.storage.TagValueInput;
@@ -404,6 +411,25 @@ public class GoatTest {
 		finish(helper, owner);
 	}
 
+	/** The owner is where the other end of the room would be in the Nether. */
+	@GameTest(structure = LONG_ROOM, environment = QualityOfLifeTests.ALONE, maxTicks = 300)
+	public void waitsWhileItsOwnerIsInTheNether(GameTestHelper helper) {
+		longRoom(helper);
+		Herder owner = player(helper, 4.5, 5.5, ItemStack.EMPTY);
+		Goat goat = tameGoat(helper, owner, 3.5, 5.5);
+		ServerLevel nether = helper.getLevel().getServer().getLevel(Level.NETHER);
+		owner.teleport(new TeleportTransition(nether, helper.absoluteVec(new Vec3(25.5, 1.0, 5.5)), Vec3.ZERO, 0.0F, 0.0F, TeleportTransition.DO_NOTHING));
+		helper.assertTrue(owner.level() == nether, "The owner is still here");
+		helper.onEachTick(() -> helper.assertTrue(helper.relativeVec(goat.position()).x < 18.0, "It went to where its owner would be at tick " + helper.getTick()));
+		Mob[] husk = {null};
+		helper.runAfterDelay(60, () -> husk[0] = dummy(helper, EntityTypes.HUSK, 7.5, 1.0, 5.5));
+		helper.onEachTick(() -> {
+			if (husk[0] != null && lost(husk[0]) > 0.0F) {
+				finish(helper, owner);
+			}
+		});
+	}
+
 	// Kids
 
 	@GameTest
@@ -443,6 +469,50 @@ public class GoatTest {
 			helper.assertTrue(kids.size() == 1, "There are " + kids.size() + " kids");
 			helper.assertTrue(belongsTo(kids.getFirst(), owner) && kids.getFirst().getHealth() == 30.0F, "The kid is not tame");
 			finish(helper, owner);
+		});
+	}
+
+	/** One in a pen and one outside. The one that is asked second has to forget the other one again. */
+	@GameTest(structure = LONG_ROOM, maxTicks = 400)
+	public void followsAgainWhenAFenceWasBetweenThem(GameTestHelper helper) {
+		longRoom(helper);
+		BlockPos.betweenClosed(6, 1, 0, 6, 1, WIDTH - 1).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.OAK_FENCE));
+		Herder owner = player(helper, 9.5, 5.5, new ItemStack(Items.WHEAT, 2));
+		Goat penned = tameGoat(helper, owner, 2.5, 5.5);
+		Goat goat = tameGoat(helper, owner, 8.5, 5.5);
+		use(owner, penned);
+		use(owner, goat);
+		owner.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+		penned.setInLoveTime(100);
+		goat.setInLoveTime(100);
+		followsAfterLove(helper, owner, goat);
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 400)
+	public void followsAgainWhenTheOtherOneIsGone(GameTestHelper helper) {
+		longRoom(helper);
+		Herder owner = player(helper, 9.5, 5.5, new ItemStack(Items.WHEAT, 2));
+		Goat other = tameGoat(helper, owner, 2.5, 5.5);
+		Goat goat = tameGoat(helper, owner, 8.5, 5.5);
+		use(owner, other);
+		use(owner, goat);
+		owner.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+		helper.runAfterDelay(40, other::discard);
+		followsAfterLove(helper, owner, goat);
+	}
+
+	/** They look for each other at once. The owner walks away when that is over. */
+	private static void followsAfterLove(GameTestHelper helper, Herder owner, Goat goat) {
+		boolean[] loved = {false};
+		helper.onEachTick(() -> {
+			loved[0] |= goat.getBrain().hasMemoryValue(MemoryModuleType.BREED_TARGET);
+
+			if (helper.getTick() == 120) {
+				helper.assertTrue(loved[0], "They don't look for each other");
+				owner.snapTo(helper.absoluteVec(new Vec3(22.5, 1.0, 5.5)));
+			} else if (helper.getTick() > 120 && goat.closerThan(owner, 3.5)) {
+				finish(helper, owner);
+			}
 		});
 	}
 
@@ -617,20 +687,19 @@ public class GoatTest {
 		if (rams) {
 			helper.succeedWhen(() -> {
 				helper.assertTrue(victim.getHealth() < health, "It doesn't ram " + victim.getName().getString());
-				leave(helper, owner, victim);
+				leave(helper);
 			});
 		} else {
-			helper.onEachTick(() -> helper.assertTrue(victim.getHealth() >= health, "It rams " + victim.getName().getString()));
-			helper.runAfterDelay(130, () -> leave(helper, owner, victim));
+			helper.onEachTick(() -> {
+				helper.assertTrue(victim.getHealth() >= health, "It rams " + victim.getName().getString());
+				helper.assertFalse(goat.getBrain().isActive(Activity.RAM), "It tries to ram " + victim.getName().getString());
+			});
+			helper.runAfterDelay(130, () -> leave(helper));
 		}
 	}
 
-	private static void leave(GameTestHelper helper, Herder owner, LivingEntity victim) {
-		if (victim instanceof ServerPlayer other) {
-			finish(helper, owner, other);
-		} else {
-			finish(helper, owner);
-		}
+	private static void leave(GameTestHelper helper) {
+		finish(helper, helper.getLevel().getEntitiesOfClass(Herder.class, helper.getBounds().inflate(1.0)).toArray(ServerPlayer[]::new));
 	}
 
 	private interface Situation {
@@ -745,6 +814,111 @@ public class GoatTest {
 		}, false);
 	}
 
+	/** The owner hit it by mistake. A pet of somebody who left is nobody's for the game. */
+	@GameTest(maxTicks = 200)
+	public void sparesWolvesOfPlayersWhoLeft(GameTestHelper helper) {
+		check(helper, test -> {
+			Herder other = player(test, 5.5, 3.5, ItemStack.EMPTY);
+			Wolf wolf = dummy(test, EntityTypes.WOLF, 5.5, 1.0, 5.5);
+			wolf.tame(other);
+			other.level().getServer().getPlayerList().remove(other);
+			test.assertTrue(wolf.getOwner() == null && wolf.getOwnerReference() != null, "Its owner is still there");
+			return wolf;
+		}, GoatTest::ownerHits, false);
+	}
+
+	@GameTest(maxTicks = 200)
+	public void sparesHorsesOfPlayersWhoLeft(GameTestHelper helper) {
+		check(helper, test -> {
+			Herder other = player(test, 5.5, 3.5, ItemStack.EMPTY);
+			AbstractHorse horse = dummy(test, EntityTypes.HORSE, 5.5, 1.0, 5.5);
+			horse.tameWithName(other);
+			other.level().getServer().getPlayerList().remove(other);
+			return horse;
+		}, GoatTest::ownerHits, false);
+	}
+
+	private static LivingEntity wolfOfSomebody(GameTestHelper helper) {
+		Wolf wolf = dummy(helper, EntityTypes.WOLF, 5.5, 1.0, 5.5);
+		wolf.tame(player(helper, 6.5, 2.5, ItemStack.EMPTY));
+		return wolf;
+	}
+
+	@GameTest(maxTicks = 200)
+	public void sparesWolvesOfOthers(GameTestHelper helper) {
+		check(helper, GoatTest::wolfOfSomebody, GoatTest::ownerHits, false);
+	}
+
+	@GameTest(maxTicks = 200)
+	public void ramsWolvesOfOthersThatHitTheOwner(GameTestHelper helper) {
+		check(helper, GoatTest::wolfOfSomebody, GoatTest::hitsOwner, true);
+	}
+
+	@GameTest(maxTicks = 200)
+	public void ramsWolvesOfOthersThatHitTheGoat(GameTestHelper helper) {
+		check(helper, GoatTest::wolfOfSomebody, GoatTest::hitsGoat, true);
+	}
+
+	@GameTest(maxTicks = 200)
+	public void sparesWolvesOfOthersWithoutPvp(GameTestHelper helper) {
+		check(helper, GoatTest::wolfOfSomebody, (owner, goat, wolf) -> {
+			hitsOwner(owner, goat, wolf);
+			owner.fights = false;
+		}, false);
+	}
+
+	private static LivingEntity zombieVillager(GameTestHelper helper) {
+		Mob zombie = dummy(helper, EntityTypes.ZOMBIE_VILLAGER, 5.5, 1.0, 5.5);
+		// Or the sun would hurt it.
+		zombie.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.CARVED_PUMPKIN));
+		return zombie;
+	}
+
+	@GameTest(maxTicks = 200)
+	public void ramsZombieVillagers(GameTestHelper helper) {
+		check(helper, GoatTest::zombieVillager, GoatTest::nothing, true);
+	}
+
+	@GameTest(maxTicks = 200)
+	public void sparesWeakZombieVillagers(GameTestHelper helper) {
+		check(helper, GoatTest::zombieVillager, (owner, goat, zombie) -> zombie.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 1800)), false);
+	}
+
+	/** Even if it attacks somebody meanwhile. */
+	@GameTest(maxTicks = 200)
+	public void sparesZombieVillagersThatAreBeingCured(GameTestHelper helper) {
+		check(helper, GoatTest::zombieVillager, (owner, goat, zombie) -> {
+			zombie.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 1800));
+			owner.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.GOLDEN_APPLE));
+			use(owner, zombie);
+			helper.assertTrue(((ZombieVillager) zombie).isConverting() && !zombie.hasEffect(MobEffects.WEAKNESS), "It is not being cured");
+			hitsOwner(owner, goat, zombie);
+		}, false);
+	}
+
+	private static Function<GameTestHelper, LivingEntity> huskIn(EntityType<?> vehicle) {
+		return helper -> {
+			Mob husk = dummy(helper, EntityTypes.HUSK, 5.5, 1.0, 5.5);
+			helper.assertTrue(husk.startRiding(put(helper, vehicle, 5.5, 1.0, 5.5)), "It doesn't get in");
+			return husk;
+		};
+	}
+
+	@GameTest(maxTicks = 200)
+	public void sparesMonstersInBoats(GameTestHelper helper) {
+		check(helper, huskIn(EntityTypes.OAK_BOAT), GoatTest::isAfterOwner, false);
+	}
+
+	@GameTest(maxTicks = 200)
+	public void sparesMonstersInMinecarts(GameTestHelper helper) {
+		check(helper, huskIn(EntityTypes.MINECART), GoatTest::isAfterOwner, false);
+	}
+
+	@GameTest(maxTicks = 200)
+	public void ramsMonstersInBoatsThatHitTheOwner(GameTestHelper helper) {
+		check(helper, huskIn(EntityTypes.OAK_BOAT), GoatTest::hitsOwner, true);
+	}
+
 	@GameTest(maxTicks = 200)
 	public void sparesItsOwner(GameTestHelper helper) {
 		ground(helper, 8, 8);
@@ -796,6 +970,121 @@ public class GoatTest {
 			BlockPos.betweenClosed(3, 1, 0, 3, 7, 7).forEach(pos -> test.setBlock(pos.immutable(), Blocks.STONE));
 			return dummy(test, EntityTypes.HUSK, 5.5, 1.0, 5.5);
 		}, GoatTest::nothing, false);
+	}
+
+	@GameTest(maxTicks = 200)
+	public void sparesMonstersThatFlyTooHigh(GameTestHelper helper) {
+		check(helper, test -> {
+			Mob blaze = dummy(test, EntityTypes.BLAZE, 5.5, 4.0, 5.5);
+			blaze.setNoGravity(true);
+			return blaze;
+		}, GoatTest::nothing, false);
+	}
+
+	/** It sees the husk over the fence, and has somewhere else to go meanwhile. */
+	@GameTest(structure = LONG_ROOM, maxTicks = 300)
+	public void doesNotRunAgainstFences(GameTestHelper helper) {
+		longRoom(helper);
+		BlockPos.betweenClosed(8, 1, 7, 10, 1, 9).forEach(pos -> helper.setBlock(pos.immutable(), pos.getX() == 9 && pos.getZ() == 8 ? Blocks.AIR : Blocks.OAK_FENCE));
+		Herder owner = player(helper, 17.5, 3.5, ItemStack.EMPTY);
+		Goat goat = tameGoat(helper, owner, 3.5, 3.5);
+		dummy(helper, EntityTypes.HUSK, 9.5, 1.0, 8.5);
+		boolean[] came = {false};
+		helper.onEachTick(() -> {
+			helper.assertFalse(goat.getBrain().isActive(Activity.RAM), "It tries to ram the husk from " + helper.relativeVec(goat.position()));
+			came[0] |= goat.closerThan(owner, 3.5);
+		});
+		helper.runAfterDelay(200, () -> {
+			helper.assertTrue(came[0], "It didn't come to its owner");
+			finish(helper, owner);
+		});
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 400)
+	public void looksPastMonstersItCannotReach(GameTestHelper helper) {
+		longRoom(helper);
+
+		for (int z = 3; z <= 7; z += 2) {
+			BlockPos.betweenClosed(6, 1, z, 6, 4, z).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.STONE));
+			dummy(helper, EntityTypes.HUSK, 6.5, 5.0, z + 0.5);
+		}
+
+		Herder owner = player(helper, 1.5, 5.5, ItemStack.EMPTY);
+		tameGoat(helper, owner, 3.5, 5.5);
+		Mob creeper = dummy(helper, EntityTypes.CREEPER, 9.5, 1.0, 2.5);
+		whenRammed(helper, creeper, 1, damage -> finish(helper, owner));
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 300)
+	public void runsAroundLava(GameTestHelper helper) {
+		runsAround(helper, Blocks.LAVA, 1);
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 300)
+	public void runsAroundWideLava(GameTestHelper helper) {
+		runsAround(helper, Blocks.LAVA, 2);
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 300)
+	public void runsAroundPowderSnow(GameTestHelper helper) {
+		runsAround(helper, Blocks.POWDER_SNOW, 1);
+	}
+
+	/** Something in the ground between it and a creeper, with a way around at one side. */
+	private static void runsAround(GameTestHelper helper, Block danger, int width) {
+		BlockPos.betweenClosed(0, 0, 0, LENGTH - 1, 1, WIDTH - 1).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.STONE));
+		BlockPos.betweenClosed(7, 1, 0, 6 + width, 1, 7).forEach(pos -> helper.setBlock(pos.immutable(), danger));
+		Herder owner = player(helper, 2.5, 5.5, ItemStack.EMPTY);
+		Goat goat = tameGoat(helper, owner, 4.5, 4.5);
+		Stream.of(owner, goat).forEach(entity -> entity.snapTo(entity.position().add(0.0, 1.0, 0.0)));
+		Mob creeper = dummy(helper, EntityTypes.CREEPER, 8.5 + width, 2.0, 4.5);
+		helper.onEachTick(() -> {
+			Vec3 pos = helper.relativeVec(goat.position());
+			helper.assertTrue(pos.y > 1.95 && !goat.isOnFire() && goat.getHealth() == goat.getMaxHealth(), "It fell in at " + pos);
+		});
+		whenRammed(helper, creeper, 20, damage -> finish(helper, owner));
+	}
+
+	/** 3 blocks deep, with a rim around it. */
+	private static void lake(GameTestHelper helper) {
+		longRoom(helper);
+		BlockPos.betweenClosed(0, 1, 0, 13, 3, WIDTH - 1).forEach(pos -> {
+			boolean rim = pos.getX() == 0 || pos.getX() == 13 || pos.getZ() == 0 || pos.getZ() == WIDTH - 1;
+			helper.setBlock(pos.immutable(), rim ? Blocks.STONE : Blocks.WATER);
+		});
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 300)
+	public void ramsInDeepWater(GameTestHelper helper) {
+		lake(helper);
+		Herder owner = player(helper, 0.5, 5.5, ItemStack.EMPTY);
+		owner.snapTo(helper.absoluteVec(new Vec3(0.5, 4.0, 5.5)));
+		Goat goat = tameGoat(helper, owner, 2.5, 5.5);
+		goat.snapTo(helper.absoluteVec(new Vec3(2.5, 3.0, 5.5)));
+		// It would sink without a will of its own.
+		Mob drowned = dummy(helper, EntityTypes.DROWNED, 7.5, 2.2, 5.5);
+		drowned.setNoGravity(true);
+		whenRammed(helper, drowned, 20, damage -> {
+			System.out.println("GOATS measured: a drowned in a lake lost " + damage + " at tick " + helper.getTick() + " and is at " + helper.relativeVec(drowned.position()));
+			finish(helper, owner);
+		});
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 400)
+	public void protectsSwimmers(GameTestHelper helper) {
+		lake(helper);
+		Herder owner = player(helper, 4.5, 5.5, ItemStack.EMPTY);
+		owner.snapTo(helper.absoluteVec(new Vec3(4.5, 2.4, 5.5)));
+		// Nobody else would notice that they are in the water.
+		helper.onEachTick(owner::doTick);
+		Goat goat = tameGoat(helper, owner, 3.5, 4.5);
+		goat.snapTo(helper.absoluteVec(new Vec3(3.5, 3.0, 4.5)));
+		Mob drowned = put(helper, EntityTypes.DROWNED, 10.5, 1.5, 5.5);
+		drowned.setTarget(owner);
+		whenRammed(helper, drowned, 20, damage -> {
+			System.out.println("GOATS measured: a drowned that swam at somebody lost " + damage + " at tick " + helper.getTick() + " and the swimmer " + lost(owner));
+			finish(helper, owner);
+		});
 	}
 
 	@GameTest(maxTicks = 200)
