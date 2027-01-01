@@ -204,12 +204,14 @@ for (const [wanted, kinds, enough] of [["desert", [2, 0], 1], ["mesa", [2, 0], 3
 
 for (const wanted of ["desert", "mesa"]) {
     test(`panning at the edge of a river that belongs to the ${wanted}`, async (t) => {
-        await river(t, wanted, async ({ overworld, waters, biomes: { rivers }, dry }) => {
+        await river(t, wanted, async ({ overworld, waters, biomes: { rivers, places }, dry }) => {
             const wrong = [], far = ({ x, z }) => rivers.reduce((best, one) => Math.min(best, Math.hypot(one.x + 1.5 - x, one.z + 1.5 - z)), Infinity);
             for (const at of waters.filter((_, i) => i % Math.ceil(waters.length / 60) === 0)) {
                 const { deposit } = await ask(t, { dimension: overworld.id, ...at });
                 if (deposit !== wanted) wrong.push(`${JSON.stringify(at)} ${deposit} ${far(at).toFixed(0)}`);
             }
+            const others = places[wanted].filter((one) => far(one) > 18 && overworld.getBlock({ ...one, y: SURFACE })?.typeId === "minecraft:water").map((one) => far(one).toFixed(0));
+            t.log(waters.length, "blocks of water at the edges, not as expected", wrong.length, "so far away is other water in the land", others.slice(0, 40));
             t.equal(wrong.join(), "", `${waters.length} blocks of water at the edges`);
             const player = await atRiver(t, overworld, dry, `edge_${wanted}`), before = await leftAt(t, overworld, dry.water), letGo = press(t, player);
             await t.wait(110);

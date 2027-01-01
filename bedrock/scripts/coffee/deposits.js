@@ -18,12 +18,15 @@ export const DEPOSITS = [
 ];
 /** One in so many scoops has an ingot in it, or dust besides everything else. */
 const INGOT_ODDS = 300, DUST_ODDS = 8;
-/** Places in all directions. @param {number} away */
-const ring = (away) => ({ away, places: Array.from({ length: 16 }, (_, i) => ({ x: Math.round(Math.cos((i * Math.PI) / 8) * away), z: Math.round(Math.sin((i * Math.PI) / 8) * away) })) });
 /** Around a block of a river, these places are looked at. */
-const RINGS = Array.from({ length: 8 }, (_, i) => ring((i + 1) * 8));
+const RINGS = Array.from({ length: 8 }, (_, i) => (i + 1) * 8).map((away) => ({
+    away, places: Array.from({ length: 16 }, (_, i) => ({ x: Math.round(Math.cos((i * Math.PI) / 8) * away), z: Math.round(Math.sin((i * Math.PI) / 8) * away) })),
+}));
+/** Biomes are made of cubes of this size. */
+const CUBE = 4;
 /** Deserts and mesas can begin in the water already. There it belongs to a river that is so near, if it is as high as the sea, where rivers are. */
-const EDGES = [4, 8, 12, 16].flatMap((away) => ring(away).places), SEA = 62;
+const EDGE = 16, SEA = 62, STEPS = [-4, -3, -2, -1, 0, 1, 2, 3, 4].map((step) => step * CUBE);
+const AROUND = STEPS.flatMap((x) => STEPS.map((z) => ({ x, y: 0, z }))).filter(({ x, z }) => Math.hypot(x, z) <= EDGE).sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z));
 /** Caves can be biomes of their own, so the land above them counts too. */
 const ABOVE = [0, 64];
 
@@ -33,8 +36,6 @@ const depositOf = (biome) => DEPOSITS.find((one) => biome?.hasTags([one.biome]))
 /** The tests make rivers of their own. */
 export const land = { biomeAt };
 
-/** Biomes are made of cubes of this size. */
-const CUBE = 4;
 /** How long something is believed about a place, in ticks. What looks like nothing can just be land that isn't loaded yet. */
 const SURE = 1200, UNSURE = 60;
 /** So many places are remembered at most. */
@@ -56,7 +57,7 @@ function remembering(find) {
 
 /** @param {BiomeType | undefined} biome */
 const isOfRiver = (biome) => biome?.hasTags(["river"]) ?? false;
-const isBesideRiver = remembering(({ dimension, location }) => EDGES.some(({ x, z }) => isOfRiver(land.biomeAt(dimension, add(location, { x, y: 0, z })))));
+const isBesideRiver = remembering(({ dimension, location }) => AROUND.some((way) => isOfRiver(land.biomeAt(dimension, add(location, way)))));
 /** Whether the water here is that of a river. @param {Block} block */
 export function isRiver(block) {
     const biome = land.biomeAt(block.dimension, block.location);
