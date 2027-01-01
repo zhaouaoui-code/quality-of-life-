@@ -323,11 +323,11 @@ public class BaristaTest {
 		for (int level = 1; level < 5; level++) {
 			int now = level;
 			sequence = sequence.thenExecute(() -> {
-				// It always buys with the newest trade for an emerald, because the older ones are sold out.
 				helper.assertTrue(trades(barista.getOffers()).equals(expected), "On level " + now + " it trades " + trades(barista.getOffers()));
+				// So that it learns from the new trades.
+				barista.getOffers().stream().filter(offer -> !TRADES.get(now).containsAll(trades(List.of(offer)))).forEach(MerchantOffer::setToOutOfStock);
 				trade(helper, player, barista, sold.get(now - 1), 1);
 				trade(helper, player, barista, Items.EMERALD, sales.get(now - 1));
-				barista.getOffers().stream().filter(offer -> offer.getResult().is(Items.EMERALD)).forEach(MerchantOffer::setToOutOfStock);
 			}).thenExecuteAfter(60, () -> {
 				helper.assertTrue(barista.getVillagerData().level() == now + 1, "It is still on level " + barista.getVillagerData().level() + " with " + barista.getVillagerXp() + " experience");
 				expected.addAll(TRADES.get(now + 1));
