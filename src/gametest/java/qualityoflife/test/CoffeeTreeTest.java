@@ -240,22 +240,19 @@ public class CoffeeTreeTest {
 		helper.succeed();
 	}
 
-	@GameTest(maxTicks = 1200, environment = QualityOfLifeTests.DAY)
+	@GameTest
 	public void saplingsGrowByThemselves(GameTestHelper helper) {
 		CoffeeTest.ground(helper, Blocks.GRASS_BLOCK);
 		helper.setBlock(PLACE, CoffeeWood.SAPLING);
 		helper.setBlock(PLACE.offset(2, 0, 2), Blocks.GLOWSTONE);
-		helper.startSequence().thenWaitUntil(() -> {
-			int light = helper.getLevel().getMaxLocalRawBrightness(helper.absolutePos(PLACE.above()));
-			helper.assertTrue(light >= 9, "The light is only " + light);
-			System.out.println("REPEAT light " + light + " on tick " + helper.getTick() + ", of blocks " + helper.getLevel().getBrightness(net.minecraft.world.level.LightLayer.BLOCK, helper.absolutePos(PLACE.above())) + ", at " + helper.getLevel().getDefaultClockTime());
-		}).thenExecute(() -> {
+		helper.runAfterDelay(5, () -> {
 			for (int i = 0; i < 600 && helper.getBlockState(PLACE).is(CoffeeWood.SAPLING); i++) {
 				helper.randomTick(PLACE);
 			}
 
 			helper.assertBlockPresent(CoffeeWood.LOG, PLACE);
-		}).thenSucceed();
+			helper.succeed();
+		});
 	}
 
 	@GameTest

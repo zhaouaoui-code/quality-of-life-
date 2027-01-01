@@ -505,20 +505,14 @@ public class GasTest {
 		level.getEntitiesOfClass(GasCloud.class, new AABB(high).expandTowards(0.0, 80.0, 0.0)).forEach(clouds::add);
 		helper.assertTrue(clouds.size() == 12, "There are " + clouds.size());
 		helper.runAfterDelay(16, () -> {
-			double time = Double.MAX_VALUE;
-			int blocks = 0;
-
-			// The machine may stop for a moment, but not each time.
-			for (int i = 0; i < 3; i++) {
-				// Those that were just loaded look for their space at once, and all others every ten ticks.
-				List<GasCloud> loaded = clouds.stream().map(cloud -> reload(helper, cloud)).toList();
-				long start = System.nanoTime();
-				loaded.forEach(GasCloud::tick);
-				time = Math.min(time, (System.nanoTime() - start) / 1.0E6);
-				blocks = loaded.stream().mapToInt(cloud -> cloud.filled().size()).sum();
-				loaded.forEach(Entity::discard);
-			}
-
+			// Those that were just loaded look for their space at once, and all others every ten ticks.
+			List<GasCloud> loaded = clouds.stream().map(cloud -> reload(helper, cloud)).toList();
+			long start = System.nanoTime();
+			loaded.forEach(GasCloud::tick);
+			double time = (System.nanoTime() - start) / 1.0E6;
+			int blocks = loaded.stream().mapToInt(cloud -> cloud.filled().size()).sum();
+			clouds.forEach(Entity::discard);
+			loaded.forEach(Entity::discard);
 			System.out.println("GAS twelve clouds of " + blocks + " blocks take " + time + " ms in one of ten ticks");
 			helper.assertTrue(blocks > 6000 && time < 40.0, blocks + " blocks took " + time + " ms");
 			helper.succeed();
