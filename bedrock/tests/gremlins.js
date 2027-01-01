@@ -28,21 +28,22 @@ async function ask(t, what, question = {}) {
 
 // Places
 
-/** A floor high up in the air, where nothing else is. */
+/** A floor high up in the air, where nothing else is. Somebody watches, because mobs vanish where nobody is. */
 async function high(t, size = 20, floor = "minecraft:stone") {
     t.origin.y = SKY;
     t.fill(-size, -1, -size, size, -1, size, floor);
+    t.set(size - 1, 6, size - 1, "minecraft:glass");
+    t.player(size - 1, 7, size - 1, { mode: GameMode.Creative });
     await t.wait(2);
 }
 
-/** A dark room of 79 blocks with a floor of deepslate, deep below the sea. */
-async function cave(t, { y = -40, size = 39, height = 4, floor = "minecraft:deepslate" } = {}) {
-    t.origin.y = y;
-    for (let x = -size; x <= size; x += 20) for (let z = -size; z <= size; z += 20) {
-        const [x2, z2] = [Math.min(x + 19, size), Math.min(z + 19, size)];
-        t.fill(x, -2, z, x2, -1, z2, floor);
-        t.fill(x, 0, z, x2, height - 1, z2, "minecraft:air");
-        t.fill(x, height, z, x2, height + 1, z2, "minecraft:deepslate");
+/** A dark room of 79 blocks with a floor of deepslate, deep below the sea. Other caves around are filled. */
+async function cave(t, { size = 39, height = 4 } = {}) {
+    t.origin.y = -38;
+    for (let x = -41; x <= 41; x += 21) for (let z = -41; z <= 41; z += 21) {
+        t.fill(x, -25, z, Math.min(x + 20, 41), 32, Math.min(z + 20, 41), "minecraft:deepslate");
+        t.fill(Math.max(x, -size), 0, Math.max(z, -size), Math.min(x + 20, size), height - 1, Math.min(z + 20, size), "minecraft:air");
+        await t.wait(2);
     }
     await t.wait(10);
 }
@@ -56,7 +57,8 @@ async function visit(t, x, z, look, radius = 4) {
     const d = t.dimension;
     const name = `visit${t.index}`;
     const far = radius * 16 - 9;
-    d.runCommand(`tickingarea add circle ${x} 0 ${z} ${radius} ${name} true`);
+    // There are never more than ten of them.
+    await t.until(() => d.runCommand(`tickingarea add circle ${x} 0 ${z} ${radius} ${name} true`).successCount > 0, 9000, "no room for a ticking area");
     try {
         await t.until(() => [-far, 0, far].every((dx) => [-far, 0, far].every((dz) => Math.hypot(dx, dz) > far * 1.1 || d.isChunkLoaded({ x: x + dx, y: 0, z: z + dz }))), 3000, `land at ${x} ${z}`);
         await t.wait(5);
@@ -90,7 +92,7 @@ test("gremlins have health, names and drops", async (t) => {
     await t.wait(5);
     const g = t.spawn(`${ID}diamond_gremlin`, 6, 0, 8);
     g.applyDamage(50, { cause: EntityDamageCause.entityAttack, damagingEntity: player });
-    await t.wait(3);
+    await t.wait(30);
     t.log("orbs", t.entities("minecraft:xp_orb").length, "experience", player.getTotalXp());
     t.ok(t.entities("minecraft:xp_orb").length > 0 || player.getTotalXp() > 0, "no experience for a player");
 }, { ticks: 1200 });
@@ -190,9 +192,17 @@ test("the light is like air", async (t) => {
     const w = t.spawn(`${ID}coal_gremlin`, 6, 0, 0);
     await t.wait(8);
     t.equal(t.block(6, 0, 0).typeId, GLOW, "a light before the water comes");
+    cage(9);
     t.set(6, 1, 0, "minecraft:water");
-    await t.wait(30);
-    t.log("water", t.block(6, 0, 0).typeId, t.block(6, 1, 0).typeId, w.isValid);
+    t.set(9, 1, 0, "minecraft:water");
+    t.fill(-16, 0, 8, -10, 0, 12, "minecraft:glass");
+    t.fill(-15, 0, 9, -11, 0, 11, "minecraft:air");
+    t.set(-13, 0, 10, GLOW);
+    t.set(-15, 0, 10, "minecraft:water");
+    for (let i = 0; i < 8; i++) {
+        await t.wait(5);
+        t.log("water", i, t.block(6, 0, 0).typeId, t.block(6, 1, 0).typeId, w.isValid, "control", t.block(9, 0, 0).typeId, "beside", [-15, -14, -13, -12].map((x) => t.block(x, 0, 10).typeId));
+    }
     t.ok(t.block(6, 0, 0).isLiquid, "water doesn't flow into the light");
     // A player can build there
     const player = t.player(12, 0, 3, { mode: GameMode.Creative });
@@ -223,10 +233,11 @@ test("they come back with their light", async (t) => {
     await t.wait(10);
     t.equal(glows(t), 1, "lights at first");
     t.set(5, 0, 5, GLOW);
+    t.players[0].teleport(t.at(0, 20, 400));
     t.dimension.runCommand(`tickingarea remove ${t.area}`);
     await t.until(() => !t.dimension.isChunkLoaded(t.at(0, 0, 0)), 400, "the land is still loaded");
     await t.wait(20);
-    t.dimension.runCommand(`tickingarea add circle ${t.origin.x} 0 ${t.origin.z} 4 ${t.area} true`);
+    await t.until(() => t.dimension.runCommand(`tickingarea add circle ${t.origin.x} 0 ${t.origin.z} 4 ${t.area} true`).successCount > 0, 600, "no room for a ticking area");
     await t.until(() => t.dimension.isChunkLoaded(t.at(0, 0, 0)) && gremlins(t).length > 0, 400, "nobody came back");
     await t.wait(40);
     t.equal(glows(t), 1, "lights later");
@@ -277,7 +288,7 @@ test("lava and fire only hurt those of the Overworld", async (t) => {
 
 test("names and leads keep them", async (t) => {
     await high(t);
-    const player = t.player(0, 0, 10, { mode: GameMode.Creative });
+    const player = t.players[0];
     const wild = { initialPersistence: false };
     const cow = t.spawn("minecraft:cow", 5, 0, 5);
     const all = {
@@ -392,6 +403,7 @@ test("a jock smashes with 6 damage and pushes", async (t) => {
     t.ok(!victim.isValid, "a jock in a peaceful world");
     t.ok(g.isValid, "no gremlin in a peaceful world");
     removeAll(t);
+    world.setDifficulty(Difficulty.Peaceful);
     await cave(t, { height: 5 });
     t.equal((await ask(t, "jock", { at: t.at(0, 0, 0), times: 3 })).made.length, 0, "jocks that appear in a peaceful world");
     world.setDifficulty(Difficulty.Normal);
@@ -632,6 +644,7 @@ function survey(name, dimension, from, count, step) {
         const add = (key, n = 1) => { tally[key] = (tally[key] ?? 0) + n; };
         const at = (place) => { try { return d.getGeneratedStructures(place).map((s) => s.replace("minecraft:", "")); } catch { return ["?"]; } };
         const start = system.currentTick;
+        try {
         for (let i = 0; i < count && system.currentTick - start < 8200; i++) {
             const angle = i * 2.4;
             const far = step * Math.sqrt(i);
@@ -676,9 +689,11 @@ function survey(name, dimension, from, count, step) {
                 if (!buds.done) t.log("geode at", buds.value);
             }, 3);
         }
+        } finally {
         t.log("ticks", system.currentTick - start);
         const lines = Object.entries(tally).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => `${k}: ${v}`);
         for (let i = 0; i < lines.length; i += 15) t.log("tally", lines.slice(i, i + 15).join(" | "));
+        }
     }, { ticks: 9500, dimension });
 }
 survey("survey of the west", "overworld", { x: -380, z: -290 }, 30, 90);

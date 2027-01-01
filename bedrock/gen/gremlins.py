@@ -282,7 +282,6 @@ def build_jock(pack, name, sounds, parts):
         **common(loot(pack, name, 5, JOCK_DROPS[name]), 20),
         "ambient_sound_interval": {"value": 8, "range": 16, "event_name": "ambient"},
         "despawn": {"despawn_from_distance": {}},
-        "remove_in_peaceful": {},
         "behavior.melee_box_attack": {"priority": 1, "speed_multiplier": 1, "track_target": True, "horizontal_reach": .83},
         "behavior.random_stroll": {"priority": 2, "speed_multiplier": .7},
         "behavior.hurt_by_target": {"priority": 1},

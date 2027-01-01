@@ -40,7 +40,7 @@ const SUPPORTS = set(["oak_planks", "dark_oak_planks"]);
 /** Of those that people make, the ones that grow in the Nether. */
 const IN_NETHER = set(["glowstone", "shroomlight"]);
 /** Lights of nature. They only count if somebody placed them. */
-const NATURAL = set(["lava", "flowing_lava", "glow_lichen", ...VINES, "sea_pickle", "large_amethyst_bud", "amethyst_cluster", "crying_obsidian", "sculk_catalyst", "trial_spawner", "vault", "quality_of_life:spore_heart"]);
+const NATURAL = set(["lava", "flowing_lava", "glow_lichen", ...VINES, "sea_pickle", "large_amethyst_bud", "amethyst_cluster", "crying_obsidian", "sculk_catalyst", "trial_spawner", "vault", "ice_crystal", "quality_of_life:spore_heart"]);
 
 /** Everything that can be out has a state that says so. @param {Block} block */
 function shines(block) {

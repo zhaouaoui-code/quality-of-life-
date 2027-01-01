@@ -74,7 +74,7 @@ function shine(entity) {
 
 /** @param {Entity} entity */
 function notice(entity) {
-    if (entity.isValid && entity.matches(SHINING)) shining.set(entity.id, { entity });
+    if (!shining.has(entity.id)) shining.set(entity.id, { entity });
 }
 
 system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
@@ -85,11 +85,13 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
     blockComponentRegistry.registerCustomComponent(GLOW, { onTick: check, onRandomTick: check });
 });
 
-world.afterEvents.worldLoad.subscribe(() => {
+world.afterEvents.entitySpawn.subscribe(({ entity }) => {
+    if (entity.isValid && entity.matches(SHINING)) notice(entity);
+});
+// Those who were there before, or came back with their part of the world.
+every(20, () => {
     for (const id of ["overworld", "nether", "the_end"]) world.getDimension(id).getEntities(SHINING).forEach(notice);
 });
-world.afterEvents.entitySpawn.subscribe(({ entity }) => notice(entity));
-world.afterEvents.entityLoad.subscribe(({ entity }) => notice(entity));
 world.afterEvents.entityRemove.subscribe(({ removedEntityId }) => forget(removedEntityId));
 world.afterEvents.entityDie.subscribe(({ deadEntity }) => forget(deadEntity.id));
 

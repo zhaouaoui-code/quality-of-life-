@@ -1,6 +1,7 @@
 /** Ore jocks smash both fists down, which sounds and pushes like an iron golem, and their stone is as good as some armor. */
-import { EntityDamageCause, system, world } from "@minecraft/server";
+import { Difficulty, EntityDamageCause, system, world } from "@minecraft/server";
 import { playSound } from "../lib/places.js";
+import { every } from "../lib/ticks.js";
 import { minus } from "../lib/vectors.js";
 
 const JOCKS = ["quality_of_life:ore_jock", "quality_of_life:nether_ore_jock"];
@@ -24,4 +25,8 @@ world.afterEvents.entityHurt.subscribe(({ hurtEntity, damageSource: { cause, dam
     system.run(() => {
         if (hurtEntity.isValid) hurtEntity.applyKnockback({ x: way.x / far * 0.5, z: way.z / far * 0.5 }, 0);
     });
+});
+
+every(20, () => {
+    if (world.getDifficulty() === Difficulty.Peaceful) for (const id of ["overworld", "nether", "the_end"]) world.getDimension(id).getEntities({ families: ["ore_jock"] }).forEach((jock) => jock.remove());
 });
