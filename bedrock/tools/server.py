@@ -24,7 +24,7 @@ BAD = re.compile(r"\b(ERROR|WARN)\b|\[error\]|\[warning\]|Unhandled|Plugin \[", 
 
 def settings(server):
     file = server / "server.properties"
-    wanted = {"level-name": "test", "level-seed": "4242", "gamemode": "survival", "difficulty": "normal", "allow-cheats": "true", "online-mode": "false", "allow-list": "false",
+    wanted = {"level-name": "test", "level-seed": "4242", "gamemode": "survival", "difficulty": "normal", "allow-cheats": "true", "online-mode": "false", "transport": "raknet", "allow-list": "false",
               "content-log-file-enabled": "true", "content-log-console-output-enabled": "true", "content-log-level": "info", "enable-lan-visibility": "false",
               "view-distance": "10", "tick-distance": "6", "max-threads": "0", "default-player-permission-level": "operator",
               "script-watchdog-enable-shutdown": "false", "script-watchdog-hang-threshold": "60000", "script-watchdog-spike-threshold": "5000"}

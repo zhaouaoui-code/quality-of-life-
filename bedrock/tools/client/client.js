@@ -21,8 +21,15 @@ client.on("crafting_data", (p) => {
     for (const one of [...p.shaped_recipes, ...p.shapeless_recipes]) if (one.recipe_id.includes("quality_of_life")) recipes.set(one.recipe_id, one);
     say("recipes", recipes.size, [...recipes.keys()].filter((k) => k.includes("pouch")).length);
 });
-client.on("inventory_content", (p) => { if (have[p.window_id]) have[p.window_id] = p.input; });
-client.on("inventory_slot", (p) => { if (have[p.window_id]) have[p.window_id][p.slot] = p.item; });
+/** The containers inside bundles: what the server says about them. */
+client.on("inventory_content", (p) => {
+    if (p.container.container_id === "dynamic") { say("bundle", p.container.dynamic_container_id, p.input.filter((one) => one.network_id).map((one) => `${names.get(one.network_id)} x${one.count} #${one.stack_id}`)); return; }
+    if (have[p.window_id]) have[p.window_id] = p.input;
+});
+client.on("inventory_slot", (p) => {
+    if (p.container?.container_id === "dynamic") { say("bundle slot", p.container.dynamic_container_id, p.slot, `${names.get(p.item.network_id)} x${p.item.count}`); return; }
+    if (have[p.window_id]) have[p.window_id][p.slot] = p.item;
+});
 let window;
 client.on("container_open", (p) => { window = p; say("opened", p.window_type, p.window_id); });
 client.on("container_close", (p) => say("server closes", p.window_type));
@@ -37,10 +44,14 @@ client.on("move_player", (p) => { if (String(p.runtime_id) === String(client.ent
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const kinds = ["take", "place", "swap", "drop", "destroy", "consume", "create", "lab_table_combine", "beacon_payment", "mine_block", "craft_recipe", "craft_recipe_auto", "craft_creative", "optional", "craft_grindstone_request", "craft_loom_request", "craft_disc_press", "non_implemented", "results_deprecated"];
 let next = -1;
+/** The number of the last bundle that was in the grid. */
+let last = 0;
+const bundleId = (item) => item?.extra?.nbt?.nbt?.value?.bundle_id?.value;
 /** A place: 0 to 35 in the inventory, "cursor", "grid 4", "result". */
 function place(where) {
     if (typeof where === "number") return { slot_type: { container_id: where < 9 ? "hotbar" : "inventory" }, slot: where, stack_id: have.inventory[where]?.stack_id ?? 0 };
-    const [kind, n] = where.split(" ");
+    const [kind, n, id] = where.split(" ");
+    if (kind === "in") return { slot_type: { container_id: "dynamic", dynamic_container_id: Number(id ?? last) }, slot: Number(n), stack_id: 0 };
     if (kind === "cursor") return { slot_type: { container_id: "cursor" }, slot: 0, stack_id: have.ui[0]?.stack_id ?? 0 };
     if (kind === "grid") return { slot_type: { container_id: "crafting_input" }, slot: 32 + Number(n), stack_id: have.ui[32 + Number(n)]?.stack_id ?? 0 };
     return { slot_type: { container_id: "creative_output" }, slot: 50, stack_id: next };
@@ -87,6 +98,7 @@ const does = {
             ...from.map(([where, count]) => ({ type_id: "consume", count, source: place(where) })),
             { type_id: to === "cursor" ? "take" : "place", count: 1, source: place("result"), destination: place(to) }], `craft ${auto ? "from the book" : "from the grid"}`);
     },
+    async bundle({ slot }) { last = bundleId(have.inventory[slot]) ?? 0; say("the bundle is", last, have.inventory[slot]?.extra?.nbt); },
     async show() { say("has", have.inventory.map((one, i) => one?.network_id ? `${i}: ${names.get(one.network_id) ?? one.network_id} x${one.count} #${one.stack_id}` : "").filter(Boolean), "ui", have.ui.map((one, i) => one?.network_id ? `${i}: ${names.get(one.network_id) ?? one.network_id} x${one.count} #${one.stack_id}` : "").filter(Boolean)); },
     async leave() { client.disconnect(); await sleep(300); process.exit(0); },
 };

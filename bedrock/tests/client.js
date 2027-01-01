@@ -125,12 +125,15 @@ test("a real player", async (t) => {
     const everything = () => { const all = []; for (let i = 0; i < 36; i++) { const s = slots().getItem(i); if (s) all.push(`${i}: ${content(s)}`); } return `${all.join(" | ")} cursor: ${content(p.getComponent("minecraft:cursor_inventory")?.item)}`; };
     const mine = (e) => e.player.name === "Crafter";
     world.afterEvents.playerInventoryItemChange.subscribe((e) => { if (mine(e)) log("inventory", `${e.inventoryType} ${e.slot}: ${content(e.beforeItemStack)} -> ${content(e.itemStack)}`); });
-    world.afterEvents.playerCraftRecipe.subscribe((e) => { if (mine(e)) log("CRAFT", content(e.itemStack), e.block?.typeId, "then has", everything()); });
+    const gone = [];
+    world.afterEvents.playerInventoryItemChange.subscribe((e) => { if (mine(e) && isBundle(e.beforeItemStack)) gone.push(e.beforeItemStack); });
+    world.afterEvents.playerCraftRecipe.subscribe((e) => { if (mine(e)) log("CRAFT", content(e.itemStack), e.block?.typeId, "then has", everything(), "and the bundles that are gone hold", gone.map(content)); });
     world.afterEvents.playerCursorItemGrab?.subscribe((e) => { if (mine(e)) log("grab", content(e.itemStack), Object.keys(e)); });
     world.afterEvents.playerCursorItemRelease?.subscribe((e) => { if (mine(e)) log("release", content(e.itemStack)); });
     world.afterEvents.entityItemDrop?.subscribe((e) => log("drops", e.entity.typeId, e.items?.map((i) => content(i.getComponent("minecraft:item")?.itemStack))));
     world.beforeEvents.playerInteractWithBlock.subscribe((e) => { if (mine(e)) log("uses", e.block.typeId); });
     const ready = async (bundle) => {
+        t.log("held before", gone.splice(0).map(content));
         slots().clearAll();
         slots().setItem(4, bundle);
         slots().setItem(20, new ItemStack("minecraft:iron_ingot", 4));
@@ -189,6 +192,26 @@ test("a real player", async (t) => {
     await t.wait(20);
     t.log("in the end", everything());
 
+    for (const type of ["minecraft:red_bundle"]) {
+        await ready(filled(type, ...loot()));
+        slots().setItem(22, new ItemStack("minecraft:emerald", 9));
+        await t.wait(5);
+        t.log("more is put into the bundle while it is in the grid");
+        say("bundle", { slot: 4 });
+        say("move", grid);
+        await t.wait(40);
+        t.log("held", gone.map(content));
+        say("move", { moves: [[22, "in 3", 9]] });
+        await t.wait(20);
+        t.log("held", gone.map(content), "has", everything());
+        say("craft", { recipe, from: taken, to: 15 });
+        await t.wait(20);
+        say("close");
+        await t.wait(20);
+        t.log("in the end", everything(), "held", gone.map(content));
+    }
+
+    await ready(filled("minecraft:red_bundle", ...loot()));
     t.log("dropping");
     say("drop", { from: 4, count: 1 });
     await t.wait(20);
