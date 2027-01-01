@@ -46,6 +46,7 @@ The thermite in caves never lies where lava could reach it by itself.
 
 - The command is `/quality_of_life:ferritecave` or `/ferritecave`, because on Bedrock nothing can be added to `/teleport`.
 - On Bedrock the caves grow while you come near, when you are still about 300 blocks away. If you fly toward a new grove or garden very fast, you can see an opening or a spike appear. If you leave or close the world meanwhile, the cave grows on when you are back.
+- A cave never grows around you: it waits while somebody is right where it will be. What you dig or build there while it grows stays as you left it.
 - By hand or with a tool that is too weak, all three blocks break faster than in Java. They still drop nothing then.
 - Every cave is made for the land that it lies in. So the same world has other caves on Bedrock than in Java.
 - Where the land that is loaded ends, the fire waits and goes on as soon as somebody comes there.

@@ -14,14 +14,16 @@ function makeLists() {
     // What a cave may take away or turn into ferrite
     const rocks = known(...words(`
         stone deepslate granite diorite andesite tuff gravel sand red_sand sandstone infested_stone infested_deepslate raw_iron_block raw_copper_block raw_gold_block
-        quality_of_life:ferrite quality_of_life:iron_ferrite quality_of_life:thermite quality_of_life:ferrite_cave_seed`), ...ores);
+        quality_of_life:ferrite quality_of_life:ferrite_cave_seed`), ...ores);
     const soils = known(...words("grass_block dirt coarse_dirt podzol mycelium mud snow")), softs = known(...words("moss_block pale_moss_block dirt_with_roots clay"));
-    const glow = known("quality_of_life:gremlin_glow"), plants = known(...words(`
+    const iron = known("quality_of_life:iron_ferrite"), thermite = known("quality_of_life:thermite"), glow = known("quality_of_life:gremlin_glow"), plants = known(...words(`
         short_grass tall_grass fern large_fern bush firefly_bush short_dry_grass tall_dry_grass deadbush leaf_litter pink_petals wildflowers moss_carpet pale_moss_carpet open_eyeblossom closed_eyeblossom snow_layer red_mushroom brown_mushroom sweet_berry_bush
         dandelion golden_dandelion poppy blue_orchid allium azure_bluet red_tulip orange_tulip white_tulip pink_tulip oxeye_daisy cornflower lily_of_the_valley sunflower lilac rose_bush peony`));
     const woods = ["oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "cherry", "mangrove", "pale_oak", "poplar"];
     /** @type {[kind: number, types: string[]][]} */
     const kinds = [
+        // What a cave already had when the world was closed
+        [IRON, iron], [THERMITE, thermite],
         // The light of gremlins that are there already
         [AIR, glow], [SOIL, soils], [SOFT, softs], [PLANT, plants],
         [WATER, known(...words("water flowing_water ice seagrass kelp waterlily bubble_column"))], [LAVA, known("lava", "flowing_lava")],
@@ -37,9 +39,10 @@ function makeLists() {
         [LAID, known(...words("rail golden_rail detector_rail activator_rail torch"))],
     ];
     const natural = [...rocks, ...kinds.flatMap(([, types]) => types), "minecraft:air"];
-    // What may be changed. What is no longer like that was changed by somebody else in the meantime, and stays
-    const changeable = [...rocks, ...soils, ...softs, ...plants, ...glow, "minecraft:air"];
-    return { rocks, kinds, natural, changeable };
+    // What can be changed, and what it still has to be then. What is no longer like that was changed by somebody else in the meantime, and stays: a shaft isn't filled, and earth that was put somewhere isn't taken away
+    const open = [...plants, ...glow, "minecraft:air"];
+    const same = new Map([[ROCK, rocks], [SOIL, soils], [SOFT, softs], [AIR, open], [PLANT, open], [IRON, iron], [THERMITE, thermite]]);
+    return { rocks, kinds, natural, same };
 }
 /** @type {ReturnType<typeof makeLists> | undefined} */
 let lists;
@@ -88,6 +91,7 @@ export function* readLand(dimension, from, size) {
             }
         }
     }
+    land.found = cells.slice();
     return land;
 }
 
@@ -103,7 +107,7 @@ const MOST = 2048;
 
 /** Writes what a cave changes into the world, first whatever one sees from above. @param {Dimension} dimension @param {Land} land @param {(x: number, z: number) => boolean} isAbove @param {Record<number, string>} greens what grows in this biome instead of moss and petals */
 export function* writeLand(dimension, land, isAbove, greens) {
-    const { changes, from, high, deep } = land, { changeable } = blockLists();
+    const { changes, found, from, high, deep } = land, { same } = blockLists();
     /** The blocks of each kind, above and below. @type {Map<number, number[]>[]} */
     const all = [new Map(), new Map()];
     for (let column = 0; column < land.ground.length; column++) {
@@ -124,13 +128,16 @@ export function* writeLand(dimension, land, isAbove, greens) {
     };
     for (const part of all) {
         for (const [kind, type, deep = type] of BLOCKS) {
-            const list = (part.get(kind) ?? []).map(place);
-            for (let n = 0; n < list.length; n += MOST) {
-                const some = list.slice(n, n + MOST);
-                for (const [name, places] of /** @type {[string, Vector3[]][]} */ (deep === type ? [[greens[kind] ?? type, some]] : [[type, some.filter(({ y }) => y >= 0)], [deep, some.filter(({ y }) => y < 0)]])) {
-                    if (places.length) dimension.fillBlocks(new ListBlockVolume(places), name, { blockFilter: { includeTypes: changeable }, ignoreChunkBoundErrors: true });
+            const list = part.get(kind) ?? [];
+            for (const [was, includeTypes] of same) {
+                const these = list.filter((i) => found[i] === was).map(place);
+                for (let n = 0; n < these.length; n += MOST) {
+                    const some = these.slice(n, n + MOST);
+                    for (const [name, places] of /** @type {[string, Vector3[]][]} */ (deep === type ? [[greens[kind] ?? type, some]] : [[type, some.filter(({ y }) => y >= 0)], [deep, some.filter(({ y }) => y < 0)]])) {
+                        if (places.length) dimension.fillBlocks(new ListBlockVolume(places), name, { blockFilter: { includeTypes }, ignoreChunkBoundErrors: true });
+                    }
+                    yield;
                 }
-                yield;
             }
         }
         for (const i of part.get(VINE) ?? []) {

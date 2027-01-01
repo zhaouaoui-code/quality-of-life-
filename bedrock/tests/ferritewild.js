@@ -1,7 +1,7 @@
 // Ferrite caves below real cherry groves. The world of these tests is a normal one, and everything here was made by the game and grown by the scripts.
 // world: normal
 import { BlockVolume, GameMode, system, world } from "@minecraft/server";
-import { findPlaces, findSeed, goThere, growCaves, HALF, isCave, look, recall, SEED, visited } from "./ferritecaves.js";
+import { findPlaces, findSeed, goThere, growCaves, HALF, isCave, look, recall, SEED, spikeAt, visited } from "./ferritecaves.js";
 import { ask, inBox, overworld, visit } from "./ferriteland.js";
 import { restartTest, test } from "./harness.js";
 
@@ -68,6 +68,60 @@ test("what somebody built stays", async (t) => {
     });
 }, { ticks: 6000, alone: true });
 
+const ROCK = ["stone", "granite", "diorite", "andesite", "tuff", "deepslate"].map((name) => `minecraft:${name}`);
+/** Ticks that somebody stands in the way of a cave. */
+const STANDS = 300;
+
+test("what somebody does while a cave grows stays", async (t) => {
+    const player = t.player();
+    await t.wait(5);
+    for (let n = 0; n < 6; n++) {
+        const place = await findNew(t), mine = [];
+        let cave, half;
+        await visit(t, place, 96, async (dimension) => {
+            await t.wait(100);
+            const growing = visited(t, place);
+            // From then on it is known what the land is like, but nothing is written yet
+            for (let now = {}; !now.cave && now.cave !== null; await t.wait(1)) {
+                now = await ask(t, "recall", { place });
+                if (now.cave === "half") half = now.room;
+            }
+            if (half) {
+                // Somebody digs a tunnel right through the biggest room and its walls, closes it with earth here and there, and stands in it
+                for (let x = half.x - 16; x <= half.x + 16; x++) for (const y of [half.y + 2, half.y + 3]) {
+                    const block = dimension.getBlock({ x, y, z: half.z });
+                    if (!ROCK.includes(block.typeId)) continue;
+                    const type = [-11, -7, -3, 4, 8, 12].includes(x - half.x) ? "minecraft:dirt" : "minecraft:air";
+                    block.setType(type);
+                    mine.push({ at: block.location, type });
+                }
+                dimension.setBlockType({ ...half, y: half.y + 1 }, "minecraft:stone");
+                player.teleport({ x: half.x + 0.5, y: half.y + 2, z: half.z + 0.5 }, { dimension });
+                await t.wait(STANDS);
+                const { x, y, z } = player.location;
+                t.log("room", half, "after", STANDS, "ticks the player is at", { x, y, z }, "health", t.health(player));
+                t.equal((await ask(t, "recall", { place })).cave, "half", "the cave while somebody stands in its way");
+                t.near(y, half.y + 2, 0.1, "the height of the player");
+                t.equal(t.health(player), 20, "health");
+                player.teleport({ x: half.x, y: 300, z: half.z + 200 }, { dimension });
+            }
+            cave = await growing;
+            const now = {};
+            let changed = 0;
+            for (const { at, type } of mine) {
+                const is = dimension.getBlock(at).typeId;
+                now[`${type} ${is}`] = (now[`${type} ${is}`] ?? 0) + 1;
+                // Gravel and water can come in by themselves
+                if (type === "minecraft:dirt" ? is !== type : /ferrite|thermite|cobble|ore$/.test(is)) changed++;
+            }
+            t.log("place", place, "cave", cave, "dug and filled", now);
+            t.equal(changed, 0, "blocks that somebody dug or put there and that the cave changed");
+        });
+        if (cave && mine.length > 30) return;
+    }
+    throw new Error("nowhere somebody could dig");
+}, { ticks: 12000, alone: true });
+
 test("land that is older than the add-on stays as it is", async (t) => {
     const place = await findNew(t);
     await visit(t, place, 16, async (dimension) => {
@@ -99,4 +153,23 @@ restartTest("a cave goes on growing after the world was closed", async (t) => {
     t.equal(found.burning + found.loose, 0, "what is wrong");
     t.equal(await visit(t, place, 16, () => findSeed(place)), undefined, "the hidden block");
     t.ok(found.iron >= 3 && found.iron <= 40, `${found.iron} iron ferrite`);
+}, { ticks: 6000 });
+
+/** What is there above the ground and right below it. */
+const surface = (t, { at }) => visit(t, { x: Math.floor(at.x / 16) * 16, z: Math.floor(at.z / 16) * 16 }, 32, () => ({ spike: spikeAt(at), ferrite: inBox({ x: at.x - 4, y: at.y - 2, z: at.z - 4 }, { x: at.x + 4, y: at.y + 9, z: at.z + 4 }, ["quality_of_life:ferrite"]).length }));
+
+restartTest("a spike that was there already when the world was closed gets no second one on top", async (t) => {
+    const all = [];
+    for (const { place, cave } of grown.filter(({ cave }) => cave.sign === "spike").slice(0, 3)) all.push({ place, cave, before: await surface(t, cave) });
+    await t.together();
+    for (const { place } of all) t.equal((await ask(t, "undo", { place })).cave, "half", "a cave that isn't done");
+    return all;
+}, async (t, all) => {
+    t.ok(all.length > 0, "there is no spike");
+    for (const { place, cave, before } of all) {
+        const again = await finished(t, place), after = await surface(t, cave);
+        t.log("spike", cave.at, before, "after opening", after);
+        t.equal(JSON.stringify(again), JSON.stringify(cave), "the cave");
+        t.equal(JSON.stringify(after), JSON.stringify(before), "the spike");
+    }
 }, { ticks: 6000 });

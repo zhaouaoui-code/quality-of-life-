@@ -8,7 +8,7 @@ import { AIR, LAID, LEAVES, LOG, PLANT, ROCK, ROOTS, SOIL, WATER } from "./land.
 /** A round piece of a cave: its middle, and how far it goes to the sides, up and down. At the way in it may also go through the ground. @typedef {Spot & {wide: number, deep: number, high: number, low: number, isWayIn?: boolean}} Ball */
 /** In how many places one can stand, and those to which a way can lead. @typedef {{size: number, places: number[]}} NormalCave */
 /** @typedef {Spot & {size: number, pillars: {x: number, z: number, thick: number}[], pool?: {x: number, z: number, far: number}}} Room its spot is on the floor */
-/** @typedef {{x: number, z: number, height: number, lean: number[], isThick: boolean}} Spike */
+/** It stands on the block of earth at its spot. Where it is two blocks thick, `side` is how high the ground is there. @typedef {Spot & {height: number, lean: number[], side?: number}} Spike */
 /**
  * @typedef {object} Plan
  * @property {number} size which of the sizes
@@ -19,6 +19,7 @@ import { AIR, LAID, LEAVES, LOG, PLANT, ROCK, ROOTS, SOIL, WATER } from "./land.
  * @property {Spot & {ahead: {x: number, z: number}}} [mouth] where the way in starts, in the grass, and the way out of it
  * @property {Spike} [spike]
  * @property {number} [low] how high the lowest block of the land is that it was made for
+ * @property {number} [half] and how far that land goes to each side
  */
 
 /** All lengths in blocks. `far` is how far its rooms are from the middle at most, and `half` how much land it looks at to each side. The others are a least and a most. @type {{share: number, far: number, half: number, rooms: Range, widths: Range, forks: Range, ways: Range, iron: Range, thermite: Range, patches: Range, vines: Range}[]} */
@@ -423,7 +424,8 @@ class Planner {
                 let y = here;
                 while (y > room.y + 1 && !land.taboo[land.at(x, y, z)] && land.cells[land.at(x, y, z)] !== AIR && land.cells[land.at(x, y, z)] !== WATER) y--;
                 if (y > room.y + 1) continue;
-                plan.spike = { x, z, height: dice.chance(0.12) ? 4 : dice.whole(2, 3), lean: dice.pick([[1, 0], [-1, 0], [0, 1], [0, -1]]), isThick: dice.chance(0.45) };
+                const height = dice.chance(0.12) ? 4 : dice.whole(2, 3), lean = dice.pick([[1, 0], [-1, 0], [0, 1], [0, -1]]);
+                plan.spike = { x, y: here, z, height, lean, ...(dice.chance(0.45) && { side: land.ground[this.column(x - lean[0], z - lean[1])] }) };
                 return true;
             }
         }

@@ -1,5 +1,5 @@
 // What the tests of the ferrite caves below cherry groves and below pale gardens have in common.
-import { GameMode, system } from "@minecraft/server";
+import { BlockVolume, GameMode, system } from "@minecraft/server";
 import { ask, Blocks, countGames, dump, examine, inBox, overworld, slowly, visit } from "./ferriteland.js";
 
 /** No two caves are nearer to each other, and how much land there is around a cave of each size. As in scripts/ferrite/places.js and plan.js, and a little more. */
@@ -20,6 +20,8 @@ export const visited = async (t, place) => (await ask(t, "visit", { place })).ca
 export const around = ({ middle }) => ({ x: Math.round(middle.x / 16) * 16, z: Math.round(middle.z / 16) * 16 });
 /** What is there now. @param {any} t @param {any} cave @param {Blocks} [before] the land as it was without the cave */
 export const look = (t, cave, before) => visit(t, around(cave), HALF[cave.size], (dimension) => slowly(examine(dimension, around(cave), cave, HALF[cave.size], before)));
+/** How deep below somebody the command says that a cave is. */
+export const depthOf = async (t, place, cave, feet) => (await ask(t, "depth", { place, cave, feet })).depth;
 export const findSeed = (place) => inBox({ ...place, y: -60 }, { ...place, y: 300 }, [SEED])[0];
 
 /** All places for caves below one kind of land. @param {any} t @param {string} biome @param {number} far */
@@ -73,7 +75,7 @@ export async function growCaves(t, { biome, places, shown, connected: enough, gr
             t.log(name, before ? "no cave" : "no hidden block", time);
             continue;
         }
-        const { from, to, ...found } = all, [top, sunk, seed] = await visit(t, around(cave), HALF[cave.size], (dimension) => [dimension.getBiome({ ...cave.at, y: cave.at.y + 1 }).id, dimension.getBiome(cave.room).id, findSeed(place)]);
+        const { from, to, ...found } = all, [top, sunk, seed, depth] = await visit(t, around(cave), HALF[cave.size], async (dimension) => [dimension.getBiome({ ...cave.at, y: cave.at.y + 1 }).id, dimension.getBiome(cave.room).id, findSeed(place), await depthOf(t, place, cave, cave.at)]);
         grown.push({ place, cave });
         founds.push({ cave, ...found });
         const { veins, ...others } = found;
@@ -83,6 +85,7 @@ export async function growCaves(t, { biome, places, shown, connected: enough, gr
             ["has rock that floats", found.loose > 0], ["has gravel on its floor", found.fallen > 0], ["ends at a chunk", found.border > 3.5], ["has too little iron ferrite", found.iron < 3], ["has too much iron ferrite", found.iron > 26], ["has ores in the ferrite", found.ores > 0 || veins.some((vein) => vein.isBare)],
             ["has no thermite", found.thermite < 4], ["has no iron ferrite in its walls", found.seen < 1], ["can't be walked through", found.walk.inside < 20], ["took away what the game built", found.gone > 0],
             ["has no glow berries", found.berries < 2], ["has other numbers of patches", found.patches.length < 2 || found.patches.length > PATCHES[cave.size]], ["has a patch without ore", found.empty > 0], ["hides an ore", veins.some((vein) => vein.seen < Math.min(2, vein.count))],
+            [`is ${found.depth} blocks below the grass and not ${depth}`, !cave.sign && Math.abs(depth - found.depth) > 1],
         ])) if (is) wrong.push(`${name} ${what}`);
         if (grown.length > shown) continue;
         const title = ["cave", place.x, place.z, cave.size, cave.sign ?? "hidden", cave.at.x, cave.at.y, cave.at.z, cave.room.x, cave.room.y, cave.room.z].join("_"), chunk = (n) => Math.floor(n / 16) * 16;
@@ -114,6 +117,9 @@ export async function growCaves(t, { biome, places, shown, connected: enough, gr
     t.ok(connected >= enough * grown.length, `only ${connected} have a way to other caves`);
 }
 
+/** All thermite above the ground at a spike. */
+export const spikeAt = (at) => inBox({ x: at.x - 2, y: at.y, z: at.z - 2 }, { x: at.x + 2, y: at.y + 9, z: at.z + 2 }, ["quality_of_life:thermite"]).map(({ x, y, z }) => `${x - at.x} ${y - at.y} ${z - at.z}`).sort().join(", ");
+
 /** The command, for two caves of every kind. @param {any} t @param {{place: {x: number, z: number}, cave: any}[]} grown */
 export async function goThere(t, grown) {
     const player = t.player(0, 0, 0, { mode: GameMode.Creative });
@@ -135,7 +141,20 @@ export async function goThere(t, grown) {
             if (sign) {
                 t.ok(away >= 4 && away <= 13, `${away} blocks away from the ${sign}`);
                 t.near(aside, 0, 15, "the way the player looks");
-            } else t.ok(away < 8, `${away} blocks away from where the cave is`);
+                if (sign === "opening") continue;
+                const seen = player.getBlockFromViewDirection({ maxDistance: 40, includePassableBlocks: false })?.block;
+                t.log("sees", seen?.typeId, seen?.location, "the spike", spikeAt(cave.at));
+                t.equal(seen?.typeId, "quality_of_life:thermite", "what the player looks at");
+                continue;
+            }
+            t.ok(away < 8, `${away} blocks away from where the cave is`);
+            // Another cave right below the grass is not the one that the chat speaks of
+            const before = await depthOf(t, place, cave, feet);
+            overworld().fillBlocks(new BlockVolume({ x: cave.at.x - 3, y: cave.at.y - 5, z: cave.at.z - 3 }, { x: cave.at.x + 3, y: cave.at.y - 3, z: cave.at.z + 3 }), "minecraft:air");
+            const after = await depthOf(t, place, cave, feet);
+            t.log("so deep below", before, "and with a hole below the grass", after);
+            t.ok(before > 5, `only ${before} blocks deep`);
+            t.equal(after, before, "how deep it is with a hole below the grass");
         }
     }
 }

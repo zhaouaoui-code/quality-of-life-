@@ -20,13 +20,15 @@ const NEAR = 300;
 const BUSY = 10;
 /** Ticks that it waits for the land, and after how many without any new chunk it asks for it again. */
 const PATIENCE = 2400, STUCK = 200;
-/** When a place can be tried again after the land didn't come. */
+/** When a place can be tried again after the land didn't come, or after somebody was in the way all the time. */
 const LATER = 1200;
 /** How far below the hidden block, and how far above the highest ground, the land is looked at. */
 const DOWN = 52, UP = 12;
 const BOTTOM = -60, TOP = 319;
 /** What grows right now should not appear in front of somebody, so it waits for so many ticks. */
 const TOO_NEAR = 12, WAIT = 600;
+/** And never so near to somebody that he could fall into it or get stuck. */
+const IN_THE_WAY = 5;
 const AREA = "quality_of_life_ferrite";
 
 const overworld = () => world.getDimension("overworld");
@@ -129,7 +131,7 @@ function* findGrove(land, high, biome) {
 /** @param {Place} place @param {import("@minecraft/server").Vector3} seed @param {import("./places.js").Half} [half] @returns {Promise<Cave | null | undefined>} */
 async function grow(place, seed, half) {
     const dimension = overworld(), kind = kindOf(place), number = half?.number ?? mix(place.x, place.z, Number(BigInt.asIntN(32, BigInt(world.seed))));
-    const wide = SIZES[half?.plan.size ?? sizeOf(new Dice(number))].half;
+    const wide = half?.plan.half ?? SIZES[sizeOf(new Dice(number))].half;
     if (!await load(place, wide)) return undefined;
     let highest = seed.y;
     for (let x = place.x - wide; x < place.x + wide; x += 4) for (let z = place.z - wide; z < place.z + wide; z += 4) highest = Math.max(highest, dimension.getTopmostBlock({ x, z })?.y ?? 0);
@@ -143,6 +145,7 @@ async function grow(place, seed, half) {
         plan = await slowly(makePlan(land, dice, sizeOf(dice), (x, z) => others.every(({ middle }) => Math.hypot(middle.x - from.x - x, middle.z - from.z - z) >= APART)));
         if (!plan) return null;
         plan.low = low;
+        plan.half = wide;
         remember(place, { number, plan });
     }
     if (!await slowly(digCave(land, plan, new Dice(mix(number, 1)), number, kind.hasEmeralds))) return null;
@@ -151,13 +154,15 @@ async function grow(place, seed, half) {
     const { mouth, spike, rooms: [room] } = plan;
     /** @param {number} x @param {number} y @param {number} z */
     const spot = (x, y, z) => ({ x: Math.round(x) + from.x, y: Math.round(y) + from.y, z: Math.round(z) + from.z });
-    /** @param {{x: number, z: number}} column */
-    const ground = ({ x, z }) => spot(x, land.ground[Math.round(x) * land.deep + Math.round(z)] + 1, z);
     const sign = mouth ?? spike;
+    const at = mouth ? spot(mouth.x, mouth.y, mouth.z) : spike ? spot(spike.x, spike.y + 1, spike.z) : spot(room.x, land.ground[Math.round(room.x) * land.deep + Math.round(room.z)] + 1, room.z);
     /** @type {Cave} */
-    const cave = { ...(sign && { sign: mouth ? "opening" : "spike" }), at: mouth ? spot(mouth.x, mouth.y, mouth.z) : ground(spike ?? room), ...(mouth && { ahead: mouth.ahead }), room: spot(room.x, room.y, room.z), middle: { x: plan.middle.x + from.x, z: plan.middle.z + from.z }, size: plan.size };
+    const cave = { ...(sign && { sign: mouth ? "opening" : "spike" }), at, ...(mouth && { ahead: mouth.ahead }), room: spot(room.x, room.y, room.z), middle: { x: plan.middle.x + from.x, z: plan.middle.z + from.z }, size: plan.size };
     // Nothing comes out of the ground in front of somebody
-    for (let n = 0; n < WAIT && sign && dimension.getPlayers({ location: cave.at, maxDistance: TOO_NEAR }).length; n += 20) await system.waitTicks(20);
+    const isWatched = () => sign !== undefined && dimension.getPlayers({ location: at, maxDistance: TOO_NEAR }).length > 0;
+    const isInTheWay = () => dimension.getPlayers().some(({ location: { x, y, z } }) => land.turnsNear({ x: Math.floor(x) - from.x, y: Math.floor(y) - from.y, z: Math.floor(z) - from.z }, IN_THE_WAY));
+    for (let n = 0; n < WAIT && (isWatched() || isInTheWay()); n += 20) await system.waitTicks(20);
+    if (isInTheWay()) return undefined;
     await slowly(writeLand(dimension, land, (x, z) => sign !== undefined && Math.hypot(x - sign.x, z - sign.z) < 10, kind.greens));
     return cave;
 }
@@ -183,23 +188,26 @@ export const stayAt = (at, job, half = 32) => inTurn(async () => {
     }
 });
 
-/** Places that could not be loaded, and when that was. @type {Map<string, number>} */
+/** Places that could not be loaded or where somebody was in the way, and when that was. @type {Map<string, number>} */
 const failed = new Map();
 /** Caves that were half done when the world was closed. @type {Place[] | undefined} */
 let waiting;
 let isBusy = false;
 
+/** Lets a cave grow if there is none yet, and not again right after that went wrong. @param {Place} place */
+async function tend(place) {
+    const key = `${place.x} ${place.z}`, known = recall(place);
+    if (known === null || isCave(known) || system.currentTick - (failed.get(key) ?? -Infinity) < LATER) return;
+    if (await visited(place) === undefined) failed.set(key, system.currentTick);
+}
+
 /** Looks for places near players where a cave should grow. */
 async function look() {
     waiting ??= unfinished();
-    for (const place of waiting) if (await visited(place) !== undefined) waiting = waiting.filter((other) => other !== place);
+    for (const place of waiting) await tend(place);
     for (const player of world.getAllPlayers()) {
         if (!player.isValid || player.dimension.id !== "minecraft:overworld") continue;
-        for (const place of await slowly(placesAround(player.location, NEAR))) {
-            const key = `${place.x} ${place.z}`, known = recall(place);
-            if (known === null || isCave(known) || system.currentTick - (failed.get(key) ?? -Infinity) < LATER) continue;
-            if (await visited(place) === undefined) failed.set(key, system.currentTick);
-        }
+        for (const place of await slowly(placesAround(player.location, NEAR))) await tend(place);
     }
 }
 

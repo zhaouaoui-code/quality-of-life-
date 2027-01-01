@@ -1,10 +1,10 @@
 // Makes a cave of ferrite out of its plan: which block comes where. Nothing in the world is touched here.
-import { makeNoise, mix, noiseAt } from "./dice.js";
+import { Dice, makeNoise, mix, noiseAt } from "./dice.js";
 import { AIR, BUILT, CAVE, COBBLE, DECOR, FERRITE, GRASS, IRON, LAVA, LEAVES, LOG, MOSS, MOSSY, ORE, PETALS, PLANT, POOL, ROCK, SOIL, STRANGE, THERMITE, VINE, WATER } from "./land.js";
 import { pickOre } from "./ores.js";
+import { APART } from "./places.js";
 import { COVER, SIZES } from "./plan.js";
 
-/** @typedef {import("./dice.js").Dice} Dice */
 /** @typedef {import("./land.js").Land} Land */
 /** @typedef {import("./plan.js").Plan} Plan */
 /** @typedef {import("./plan.js").Ball} Ball */
@@ -427,6 +427,17 @@ class Digger {
         return heights;
     }
 
+    /** How much iron ferrite there is already, because the world was closed while the cave was half done. That of other caves doesn't count. */
+    countIron() {
+        const { land: { cells, high, deep }, plan: { middle } } = this;
+        let count = 0;
+        for (let i = cells.indexOf(IRON); i >= 0; i = cells.indexOf(IRON, i + 1)) {
+            const column = Math.floor(i / high), z = column % deep;
+            if (Math.hypot((column - z) / deep - middle.x, z - middle.z) < APART / 2) count++;
+        }
+        return count;
+    }
+
     * addOres() {
         const { land, plan, dice } = this, size = SIZES[plan.size], { seen, ceilings, hidden } = yield* this.findWalls();
         // Lava has to stay away from thermite
@@ -434,7 +445,7 @@ class Digger {
         const thermite = yield* this.spread(seen, dice.whole(...size.thermite), 14, isCold);
         for (const i of thermite) this.addVein(i, dice.whole(4, 9), THERMITE);
         yield;
-        const wanted = dice.whole(...size.iron), inside = Math.round(wanted * dice.between(0.1, 0.25));
+        const wanted = Math.max(0, dice.whole(...size.iron) - this.countIron()), inside = Math.round(wanted * dice.between(0.1, 0.25));
         let rest = wanted - inside;
         for (const i of yield* this.spread(seen, wanted, 9)) {
             if (rest <= 0) break;
@@ -545,20 +556,16 @@ class Digger {
         }
     }
 
-    /** A little spike in the grass, and a thin vein from there down to the roof of the room. */
+    /** A little spike in the grass, and a thin vein from there down to the roof of the room. If it is there already, because the world was closed while the cave was half done, it becomes the same one again and not a second one on top. */
     addSpike() {
-        const { land, plan, dice } = this, { spike } = plan;
+        const { land, plan, number } = this, { spike } = plan;
         if (!spike) return;
-        const { changes, cells, ground, high, deep } = land, { x, z, height, lean, isThick } = spike;
-        const foot = ground[x * deep + z];
+        const { changes, cells, ground, high, deep } = land, { x, y: foot, z, height, lean, side } = spike, dice = new Dice(mix(number, 2));
         // Only its tip leans to the side
         const bend = height > 2 || dice.chance(0.5) ? height : height + 1;
         for (let up = 1; up <= height; up++) changes[land.at(x + (up >= bend ? lean[0] : 0), foot + up, z + (up >= bend ? lean[1] : 0))] = THERMITE;
         if (bend <= height) changes[land.at(x + lean[0], foot + bend - 1, z + lean[1])] = THERMITE;
-        if (isThick) {
-            const side = ground[(x - lean[0]) * deep + z - lean[1]] + 1;
-            changes[land.at(x - lean[0], side, z - lean[1])] = dice.chance(0.5) ? THERMITE : FERRITE;
-        }
+        if (side !== undefined) changes[land.at(x - lean[0], side + 1, z - lean[1])] = dice.chance(0.5) ? THERMITE : FERRITE;
         /** @param {number} a @param {number} c @param {number} kind */
         const inGrass = (a, c, kind) => {
             const top = land.at(a, ground[a * deep + c], c);
@@ -590,7 +597,7 @@ class Digger {
         for (let y = foot; y > 4; y--) {
             const i = land.at(x, y, z);
             if (land.changes[i] === CAVE) return y + 1;
-            if (land.cells[i] !== ROCK && land.cells[i] !== SOIL || land.taboo[i] === 2) return Infinity;
+            if (![ROCK, SOIL, THERMITE].includes(land.cells[i]) || land.taboo[i] === 2) return Infinity;
         }
         return Infinity;
     }

@@ -184,6 +184,8 @@ export function* examine(dimension, place, cave, half, before) {
 
     // What was there before the cave, what of it is gone now, and how much of it the cave comes near
     const gone = [], near = {}, patches = [], veins = [];
+    /** How much earth and rock there is above the cave. */
+    let depth;
     let berries = 0, elsewhere = 0, empty = 0, fallen = 0;
     if (before) {
         /** Where the same block is in the land before. */
@@ -191,6 +193,12 @@ export function* examine(dimension, place, cave, half, before) {
             const [x, y, z] = land.place(i), a = x + from.x - before.from.x, b = y + from.y - before.from.y, c = z + from.z - before.from.z;
             return before.has(a, b, c) ? before.at(a, b, c) : -1;
         };
+        const isAir = (i) => letters[i] === code("a") || letters[i] === code("v"), feet = land.at(cave.at.x - from.x, cave.at.y - from.y, cave.at.z - from.z);
+        let top = feet - 1;
+        while (top % high && !(isAir(top) && before.letters[old(top)] !== code("a"))) top--;
+        // Where it meets another cave it goes on up there
+        while (isAir(top + 1)) top++;
+        depth = feet - 1 - top;
         for (let i = 0; i < letters.length; i++) {
             if (i % 16384 === 16383) yield;
             const k = old(i), was = k < 0 ? 0 : before.letters[k];
@@ -284,7 +292,7 @@ export function* examine(dimension, place, cave, half, before) {
     const back = (/** @type {number[]} */ [x, y, z]) => ({ x: x + from.x, y: y + from.y, z: z + from.z });
     return {
         ferrite: counts.F, iron: counts.I, seen, thermite: counts.T, burning: counts.B, besideLava, fallen, ores, patches, empty, veins, gone: gone.length, elsewhere, lost: gone.slice(0, 5), near, berries, loose: loose.length, where: loose.slice(0, 2),
-        size: most.map((n, axis) => n - least[axis] + 1), walk, border: Math.round(100 * edges[0] / Math.max(1, others)) / 100, from: back(least), to: back(most),
+        size: most.map((n, axis) => n - least[axis] + 1), depth, walk, border: Math.round(100 * edges[0] / Math.max(1, others)) / 100, from: back(least), to: back(most),
     };
 }
 

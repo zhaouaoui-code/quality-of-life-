@@ -22,6 +22,9 @@ export const AIR = 0, ROCK = 1, SOIL = 2, WATER = 3, LAVA = 4, PLANT = 5, LEAVES
 const KINDS = ORE + ORES.length;
 const IS_SOLID = new Uint8Array(KINDS).fill(1, ORE);
 for (const kind of [ROCK, SOIL, LOG, SOFT, BUILT, FERRITE, IRON, THERMITE, GRASS, MOSS, COBBLE, MOSSY]) IS_SOLID[kind] = 1;
+/** What counts as the ground. On it there are only trees, plants and buildings. */
+const IS_GROUND = new Uint8Array(KINDS);
+for (const kind of [ROCK, SOIL, SOFT, IRON, THERMITE]) IS_GROUND[kind] = 1;
 const IS_OPEN = new Uint8Array(KINDS);
 for (const kind of [AIR, PLANT, LAID, CAVE, PETALS, VINE]) IS_OPEN[kind] = 1;
 /** How far one has to stay away when digging. @type {Record<number, number>} */
@@ -40,6 +43,8 @@ export class Land {
         this.deep = size.z;
         /** What is there. Blocks that are above each other are beside each other here. */
         this.cells = new Uint8Array(size.x * size.y * size.z).fill(ROCK);
+        /** The same as it was read. The survey gives some of it another name. */
+        this.found = this.cells;
         /** What a cave makes of it, or 0 where it changes nothing. */
         this.changes = new Uint8Array(this.cells.length);
         /** 1 where nothing may be dug out, because of water, lava and the like. 2 where nothing may be changed at all, because somebody may have built there. */
@@ -88,6 +93,15 @@ export class Land {
         return IS_SOLID[this.kind(i - 1)] === 1 && IS_OPEN[this.kind(i)] === 1 && IS_OPEN[this.kind(i + 1)] === 1;
     }
 
+    /** Whether a cave takes away ground or puts something in the way so near to a place. @param {{x: number, y: number, z: number}} place @param {number} far */
+    turnsNear({ x, y, z }, far) {
+        for (let a = x - far; a <= x + far; a++) for (let c = z - far; c <= z + far; c++) for (let b = y - far; b <= y + far; b++) {
+            const i = this.at(a, b, c);
+            if (this.has(a, b, c) && this.changes[i] && IS_SOLID[this.changes[i]] !== IS_SOLID[this.cells[i]]) return true;
+        }
+        return false;
+    }
+
     /** The steps to the blocks beside one: west, east, north, south, down, up. */
     get steps() {
         return [-this.deep * this.high, this.deep * this.high, -this.high, this.high, -1, 1];
@@ -111,7 +125,7 @@ export class Land {
         for (let column = 0; column < this.ground.length; column++) {
             let y = high - 1;
             const start = column * high;
-            while (y > 0 && cells[start + y] !== ROCK && cells[start + y] !== SOIL && cells[start + y] !== SOFT) y--;
+            while (y > 0 && !IS_GROUND[cells[start + y]]) y--;
             this.ground[column] = y;
             for (let low = y; low >= 0; low--) {
                 const isDeep = low <= y - SOIL_DEPTH, kind = cells[start + low];
