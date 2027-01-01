@@ -186,11 +186,11 @@ test("doors, trapdoors and gates hear redstone while land with redstone on it is
                 });
                 for (const [x, z] of lamps) t.set(x, 0, z, `${COFFEE}button`, { "minecraft:block_face": "up", [`${Q}pressed`]: on });
                 await t.wait(40 + round % 3);
-                if (on && !traced && state(t.block(...at0), "open") !== on) {
+                if (!traced && state(t.block(...at0), "open") !== on) {
                     traced = true;
                     const line = [], look = () => { const b = t.block(...at0), c = t.block(at0[0], 0, at0[2] + 1); line.push(`${b.getRedstonePower()}/${c.getRedstonePower()}${state(b, "powered") ? "P" : ""}${state(b, "open") ? "O" : ""}`); };
                     for (let i = 0; i < 50; i++) { look(); await t.wait(1); }
-                    t.log("round", round, "deaf:", line.join(" "));
+                    t.log("round", round, on, "deaf:", line.join(" "));
                     line.length = 0;
                     setTwin(t, 40, 0, 0, "bottom trapdoor", true);
                     t.set(40, 0, 1, "minecraft:redstone_block");

@@ -27,10 +27,18 @@ function open(block, states) {
     watch.start(partsOf(block)[0], true);
 }
 
-/** Like the ones of the game it follows each change of the redstone signal, whatever a hand did before. */
+/** @param {Block | undefined} block */
+const hasPower = (block) => (block?.getRedstonePower() ?? 0) > 0;
+/** Whether something beside it has power. That can also run past it. @param {Block} block */
+const isBesidePower = (block) => partsOf(block).some((part) => Object.values(Direction).map((side) => beside(part, side)).some((other) => other?.typeId !== block.typeId && hasPower(other)));
+
+/**
+ * Like the ones of the game it follows each change of the redstone signal, whatever a hand did before.
+ * If land with redstone on it is unloaded just when a block changes, the game tells that block nothing more about redstone until it changes again, and its power stays as it was.
+ */
 const watch = new Watch((block) => {
     if (!SOUNDS[block.typeId] || !watch.knows(block)) return;
-    const powered = partsOf(block).some((part) => (part.getRedstonePower() ?? 0) > 0);
+    const powered = partsOf(block).some(hasPower) && isBesidePower(block);
     if (powered !== stateOf(block, "powered")) open(block, { powered, open: powered });
 });
 
@@ -39,25 +47,16 @@ const TRIES = 3;
 const tried = new Map();
 
 /** @param {Block} block */
-const hasPower = (block) => (block.getRedstonePower() ?? 0) > 0;
-
-/**
- * If land with redstone on it is unloaded just when a block changes, the game tells that block nothing more about redstone until it changes again.
- * So that is done here if there is power beside it that it doesn't hear, but only some times, because the power can also run past it.
- * @param {Block} block
- */
 function listenAgain(block) {
+    watch.look(block);
     if (!SOUNDS[block.typeId] || !watch.knows(block)) return;
-    const parts = partsOf(block), name = `${block.dimension.id} ${key(block.location)}`, tries = tried.get(name) ?? 0;
-    const isBeside = (/** @type {Block | undefined} */ other) => other && other.typeId !== block.typeId && hasPower(other);
-    if (stateOf(block, "powered") || parts.some(hasPower) || !parts.some((part) => Object.values(Direction).some((side) => isBeside(beside(part, side))))) {
-        tried.delete(name);
-        return;
+    const name = `${block.dimension.id} ${key(block.location)}`, tries = tried.get(name) ?? 0;
+    if (stateOf(block, "powered") || !isBesidePower(block)) tried.delete(name);
+    else if (tries < TRIES) {
+        tried.set(name, tries + 1);
+        for (const powered of [true, false]) for (const part of partsOf(block)) change(part, { powered });
+        watch.start(block, true);
     }
-    if (tries === TRIES) return;
-    tried.set(name, tries + 1);
-    for (const powered of [true, false]) for (const part of parts) change(part, { powered });
-    watch.start(block, true);
 }
 
 /** @type {BlockCustomComponent} The game also tells it while the land is being unloaded. */
