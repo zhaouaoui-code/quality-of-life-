@@ -6,7 +6,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.ai.behavior.Behavior;
 import net.minecraft.world.entity.ai.behavior.EntityTracker;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
@@ -73,7 +72,7 @@ final class FollowOwner extends Behavior<Goat> {
 
 	/** The owner, if it can go to them. */
 	private static @Nullable LivingEntity owner(Goat goat) {
-		LivingEntity owner = ((OwnableEntity) goat).getOwner();
+		LivingEntity owner = TameGoats.owner(goat);
 		return owner == null || owner.isSpectator() || goat.isPassenger() || goat.mayBeLeashed() ? null : owner;
 	}
 

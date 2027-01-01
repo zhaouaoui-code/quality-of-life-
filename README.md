@@ -453,12 +453,13 @@ have a full bucket from an older version, right-click the ground to put the vill
   - The French press in the window works, and there are berries in the 2 pans at the side. They start to dry when you come there for the first time.
   - With cheats on, `/teleport cafe` or `/tp cafe` brings you to the door of the nearest café. `/locate structure quality_of_life:cafe` shows a place up to 45 blocks beside it; look for the smoke.
 - **Tame goats:** feed a goat coffee berries. Each one tames it with a chance of 1 in 3, and you see hearts when it worked. Kids can be tamed too, and the kids of two of your goats are yours from the start.
-  - It follows you like a wolf and turns up next to you when it falls too far behind. Right-click it with an empty hand to let it stay where it is, and again to take it along.
+  - It follows you like a wolf and turns up next to you when it falls too far behind. While you are in another dimension, it stays behind and waits for you. Right-click it with an empty hand to let it stay where it is, and again to take it along.
   - It rams your enemies: whoever attacks you or your goat, whomever you attack, and monsters within 10 blocks that it can see and reach, creepers too. It lowers its head, runs up and
     throws them far away for 6 damage, or 3 if it is a kid. Then it comes back to you and rests for 4 seconds. What it kills drops experience, as with wolves. A goat that stays doesn't fight, and one on a lead
     only rams what comes within 6 blocks of whoever holds it.
   - You, villagers, iron golems and your other pets are always safe from it, and so are other players, unless you hit them first where players can fight each other. It leaves mobs that are only
-    dangerous when somebody provokes them alone, and monsters with a name or a lead, unless they attack you.
+    dangerous when somebody provokes them alone, monsters with a name or a lead or in a boat or minecart, and the pets and horses of other players, unless they attack you or the goat.
+  - It doesn't ram zombie villagers that are weak or being cured. Before that they are enemies like all others, so tell your goat to stay when you want to cure one.
   - It has 30 health instead of 10, and each berry heals 4. Wheat, buckets, leads, name tags and boats work as before. It no longer leaps about or rams others at random. If it dies, you read about it in the chat. Wild goats are the same as always.
 
 ### Katana

@@ -26,6 +26,7 @@ import net.minecraft.world.entity.ai.behavior.RunOne;
 import net.minecraft.world.entity.ai.behavior.SetEntityLookTargetSometimes;
 import net.minecraft.world.entity.ai.behavior.SetWalkTargetFromLookTarget;
 import net.minecraft.world.entity.ai.behavior.Swim;
+import net.minecraft.world.entity.ai.behavior.declarative.BehaviorBuilder;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.MemoryStatus;
 import net.minecraft.world.entity.ai.sensing.SensorType;
@@ -71,7 +72,7 @@ public final class TameGoatAi {
 		}
 
 		return List.of(
-				ActivityData.create(Activity.CORE, 0, ImmutableList.<BehaviorControl<? super Goat>>builder().addAll(core()).add(new ChooseEnemy()).build()),
+				ActivityData.create(Activity.CORE, 0, ImmutableList.<BehaviorControl<? super Goat>>builder().addAll(core()).add(new ChooseEnemy(goat)).build()),
 				// The game puts ramming first, as for wild goats.
 				ActivityData.create(Activity.RAM, 0, ImmutableList.of(new RamEnemy()), Set.of(
 						Pair.of(MemoryModuleType.ATTACK_TARGET, MemoryStatus.VALUE_PRESENT),
@@ -91,8 +92,24 @@ public final class TameGoatAi {
 				new AnimalPanic<>(PANICKING, goat -> DamageTypeTags.PANIC_ENVIRONMENTAL_CAUSES),
 				new LookAtTargetSink(45, 90),
 				new MoveToTargetSink(),
+				forgetLove(),
 				new CountDownCooldownTicks(MemoryModuleType.TEMPTATION_COOLDOWN_TICKS),
 				new CountDownCooldownTicks(MemoryModuleType.RAM_COOLDOWN_TICKS));
+	}
+
+	/**
+	 * When love comes to nothing, because they can't get together or one of them dies, the game never lets the one who was asked forget
+	 * the other. Wild goats don't mind, but this one would not follow its owner any more.
+	 */
+	private static BehaviorControl<Goat> forgetLove() {
+		return BehaviorBuilder.create(instance -> instance.group(instance.present(MemoryModuleType.BREED_TARGET)).apply(instance, partner -> (level, goat, time) -> {
+			if (instance.get(partner) instanceof Animal other && other.isAlive() && goat.canMate(other)) {
+				return false;
+			}
+
+			partner.erase();
+			return true;
+		}));
 	}
 
 	private static BehaviorControl<? super Goat> lookAround() {

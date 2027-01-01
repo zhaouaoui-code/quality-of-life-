@@ -31,13 +31,15 @@ final class RamEnemy extends Behavior<Goat> {
 	private static final int COOLDOWN_AFTER_MISS = 20;
 	/** From this close it starts its run. */
 	private static final double RUN_UP = 8.0;
+	/** Swimming is much slower. */
+	private static final double RUN_UP_IN_WATER = 3.0;
 	/** It starts over if the enemy gets further away than this before it runs. */
 	private static final double TOO_FAR = 10.0;
 	/** Closer than this it runs straight at the enemy instead of looking for a way. */
 	private static final double STRAIGHT = 3.0;
 	/** It runs about this far in a tick. An enemy this close is hit next. */
 	private static final double REACH = 1.0;
-	private static final double REACH_UP = 0.3;
+	static final double REACH_UP = 0.3;
 	/** Players see others this much later than they are there. It hits when they see its horns touch the enemy. */
 	private static final int HIT_DELAY = 4;
 	/** The enemy gets away if it is further away than this by then. */
@@ -68,7 +70,7 @@ final class RamEnemy extends Behavior<Goat> {
 	protected boolean canStillUse(ServerLevel level, Goat goat, long time) {
 		LivingEntity enemy = goat.getBrain().getMemory(MemoryModuleType.ATTACK_TARGET).orElse(null);
 		return this.step != Step.DONE && enemy != null && goat.getBrain().isActive(Activity.RAM) && !goat.isPassenger()
-				&& ChooseEnemy.mayRam(goat, ((OwnableEntity) goat).getOwner(), enemy);
+				&& ChooseEnemy.mayRam(goat, TameGoats.owner(goat), enemy);
 	}
 
 	/** It has limits of its own for each step. */
@@ -107,21 +109,23 @@ final class RamEnemy extends Behavior<Goat> {
 	}
 
 	private void approach(ServerLevel level, Goat goat, LivingEntity enemy) {
-		if (goat.onGround() && goat.closerThan(enemy, RUN_UP) && goat.getSensing().hasLineOfSight(enemy)) {
+		boolean swims = goat.isInWater();
+
+		if ((goat.onGround() || swims) && goat.closerThan(enemy, swims || enemy.isInWater() ? RUN_UP_IN_WATER : RUN_UP)
+				&& goat.getSensing().hasLineOfSight(enemy) && StraightWay.isSafe(goat, enemy)) {
 			goat.getNavigation().stop();
 			level.broadcastEntityEvent(goat, TameGoats.LOWER_HEAD);
 			begin(Step.AIM);
 		} else if (this.ticks > MOST_APPROACH_TICKS) {
 			this.step = Step.DONE;
 		} else if (this.ticks % 5 == 0) {
-			goat.getNavigation().moveTo(enemy, APPROACH_SPEED);
+			goat.getNavigation().moveTo(enemy, swims ? RAM_SPEED : APPROACH_SPEED);
 		}
 	}
 
 	private void aim(ServerLevel level, Goat goat, LivingEntity enemy) {
 		if (!goat.closerThan(enemy, TOO_FAR)) {
-			level.broadcastEntityEvent(goat, TameGoats.RAISE_HEAD);
-			begin(Step.APPROACH);
+			startOver(level, goat);
 		} else if (this.ticks >= GoatAi.RAM_PREPARE_TIME) {
 			level.playSound(null, goat, sound(goat, SoundEvents.GOAT_PREPARE_RAM, SoundEvents.GOAT_SCREAMING_PREPARE_RAM), goat.getSoundSource(), 1.0F, goat.getVoicePitch());
 			this.start = goat.position();
@@ -130,8 +134,15 @@ final class RamEnemy extends Behavior<Goat> {
 		}
 	}
 
+	private void startOver(ServerLevel level, Goat goat) {
+		level.broadcastEntityEvent(goat, TameGoats.RAISE_HEAD);
+		goat.getNavigation().stop();
+		goat.setDeltaMovement(0.0, goat.getDeltaMovement().y, 0.0);
+		begin(Step.APPROACH);
+	}
+
 	private void run(ServerLevel level, Goat goat, LivingEntity enemy) {
-		LivingEntity owner = ((OwnableEntity) goat).getOwner();
+		LivingEntity owner = TameGoats.owner(goat);
 		// Players should see such a fast run as it is.
 		goat.needsSync = true;
 		this.victim = level.getEntitiesOfClass(LivingEntity.class, goat.getBoundingBox().inflate(REACH, REACH_UP, REACH),
@@ -144,6 +155,8 @@ final class RamEnemy extends Behavior<Goat> {
 			touch(level, goat);
 		} else if (this.ticks > MOST_RUN_TICKS) {
 			this.step = Step.DONE;
+		} else if (!StraightWay.isSafe(goat, enemy)) {
+			startOver(level, goat);
 		} else if (goat.closerThan(enemy, STRAIGHT) && goat.getSensing().hasLineOfSight(enemy)) {
 			goat.getNavigation().stop();
 			goat.getMoveControl().setWantedPosition(enemy.getX(), enemy.getY(), enemy.getZ(), RAM_SPEED);
@@ -154,11 +167,11 @@ final class RamEnemy extends Behavior<Goat> {
 
 	/** Goes on until its horns touch the enemy, and hits a moment later. */
 	private void touch(ServerLevel level, Goat goat) {
-		LivingEntity owner = ((OwnableEntity) goat).getOwner();
+		LivingEntity owner = TameGoats.owner(goat);
 		Vec3 way = this.victim.position().subtract(goat.position()).horizontal();
 		// Its horns are half its width in front of it.
 		double gap = way.length() - goat.getBbWidth() - this.victim.getBbWidth() / 2.0;
-		Vec3 step = this.ticks == 0 && gap > 0.0 ? way.normalize().scale(gap) : Vec3.ZERO;
+		Vec3 step = this.ticks == 0 && gap > 0.0 && StraightWay.isSafe(goat, this.victim) ? way.normalize().scale(gap) : Vec3.ZERO;
 		goat.setDeltaMovement(step.x, goat.getDeltaMovement().y, step.z);
 		goat.needsSync = true;
 

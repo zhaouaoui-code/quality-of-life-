@@ -475,7 +475,7 @@ public class GoatTest {
 
 	/** They look for each other at once. Which one of them starts it is chance. */
 	private static List<Goat> inLove(GameTestHelper helper, Herder owner) {
-		List<Goat> goats = List.of(tameGoat(helper, owner, 2.5, 5.5), tameGoat(helper, owner, 8.5, 5.5));
+		List<Goat> goats = List.of(tameGoat(helper, owner, 2.5, 5.5), tameGoat(helper, owner, 9.5, 5.5));
 		owner.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WHEAT, 2));
 		goats.forEach(goat -> use(owner, goat));
 		owner.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
@@ -483,14 +483,17 @@ public class GoatTest {
 	}
 
 	@GameTest(structure = LONG_ROOM, maxTicks = 400)
-	public void followAgainWhenAFenceWasBetweenThem(GameTestHelper helper) {
+	public void followAgainWhenFencesWereBetweenThem(GameTestHelper helper) {
 		longRoom(helper);
-		BlockPos.betweenClosed(6, 1, 0, 6, 1, WIDTH - 1).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.OAK_FENCE));
+		// Over a single one they would be near enough.
+		Stream.of(5, 7).flatMap(x -> BlockPos.betweenClosedStream(x, 1, 0, x, 1, WIDTH - 1).map(BlockPos::immutable)).toList()
+				.forEach(pos -> helper.setBlock(pos, Blocks.OAK_FENCE));
 		Herder owner = player(helper, 9.5, 5.5, ItemStack.EMPTY);
 		List<Goat> goats = inLove(helper, owner);
 		goats.forEach(goat -> goat.setInLoveTime(100));
 		helper.runAfterDelay(50, () -> helper.assertTrue(goats.stream().allMatch(goat -> goat.getBrain().hasMemoryValue(MemoryModuleType.BREED_TARGET)), "They don't look for each other"));
 		helper.runAfterDelay(120, () -> {
+			helper.assertTrue(helper.getLevel().getEntitiesOfClass(Goat.class, helper.getBounds()).size() == 2, "They have a kid");
 			owner.snapTo(helper.absoluteVec(new Vec3(25.5, 1.0, 5.5)));
 			helper.succeedWhen(() -> {
 				helper.assertTrue(goats.stream().allMatch(goat -> goat.closerThan(owner, 6.0)), "One of them doesn't come");
@@ -1001,20 +1004,24 @@ public class GoatTest {
 		});
 	}
 
-	/** Four that are out of reach all around it, and a creeper behind them. */
-	@GameTest(structure = LONG_ROOM, maxTicks = 150)
+	/** It can't walk about, or the creeper would be one of the three nearest sooner or later. */
+	@GameTest(structure = LONG_ROOM, maxTicks = 100)
 	public void looksPastMonstersItCannotReach(GameTestHelper helper) {
 		longRoom(helper);
 
-		for (BlockPos pillar : List.of(new BlockPos(2, 1, 3), new BlockPos(6, 1, 3), new BlockPos(2, 1, 7), new BlockPos(6, 1, 7))) {
-			BlockPos.betweenClosed(pillar, pillar.above(3)).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.STONE));
-			dummy(helper, EntityTypes.HUSK, pillar.getX() + 0.5, 5.0, pillar.getZ() + 0.5);
+		for (int z = 3; z <= 7; z += 2) {
+			BlockPos.betweenClosed(17, 1, z, 17, 4, z).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.STONE));
+			dummy(helper, EntityTypes.HUSK, 17.5, 5.0, z + 0.5);
 		}
 
-		Herder owner = player(helper, 2.5, 5.5, ItemStack.EMPTY);
-		tameGoat(helper, owner, 4.5, 5.5);
-		Mob creeper = dummy(helper, EntityTypes.CREEPER, 11.5, 1.0, 5.5);
-		whenRammed(helper, creeper, 1, damage -> finish(helper, owner));
+		Herder owner = player(helper, 12.5, 4.5, ItemStack.EMPTY);
+		Goat goat = tameGoat(helper, owner, 14.5, 5.5);
+		goat.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.0);
+		Mob creeper = dummy(helper, EntityTypes.CREEPER, 6.5, 1.0, 5.5);
+		helper.succeedWhen(() -> {
+			helper.assertTrue(goat.getBrain().isMemoryValue(MemoryModuleType.ATTACK_TARGET, creeper), "It doesn't think of the creeper");
+			finish(helper, owner);
+		});
 	}
 
 	@GameTest(structure = LONG_ROOM, maxTicks = 300)
@@ -1039,7 +1046,7 @@ public class GoatTest {
 		Herder owner = player(helper, 2.5, 5.5, ItemStack.EMPTY);
 		Goat goat = tameGoat(helper, owner, 6.4, 4.5);
 		Stream.of(owner, goat).forEach(entity -> entity.snapTo(entity.position().add(0.0, 1.0, 0.0)));
-		Mob creeper = dummy(helper, EntityTypes.CREEPER, 7.35 + width, 2.0, 4.5);
+		Mob creeper = dummy(helper, EntityTypes.CREEPER, 9.35, 2.0, 4.5);
 		helper.onEachTick(() -> {
 			Vec3 pos = helper.relativeVec(goat.position());
 			helper.assertTrue(pos.y > 1.95 && !goat.isOnFire() && goat.getHealth() == goat.getMaxHealth(), "It fell in at " + pos);

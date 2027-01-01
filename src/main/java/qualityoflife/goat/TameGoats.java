@@ -14,6 +14,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityReference;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.goat.Goat;
 import net.minecraft.world.entity.player.Player;
@@ -45,6 +46,12 @@ public final class TameGoats {
 
 	/** Attachments have to be known before the first world is loaded. */
 	public static void initialize() {
+	}
+
+	/** Its owner, unless they are in another world. Then it does the same as while they don't play. */
+	static @Nullable LivingEntity owner(Goat goat) {
+		LivingEntity owner = ((OwnableEntity) goat).getOwner();
+		return owner == null || owner.level() != goat.level() ? null : owner;
 	}
 
 	/** What a player does to a goat, or null if it is up to the game. */

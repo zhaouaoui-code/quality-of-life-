@@ -51,7 +51,7 @@ import qualityoflife.coffee.Roast;
 import qualityoflife.goat.TameGoat;
 import qualityoflife.goat.TameGoats;
 
-/** Tames a goat on a mountain meadow, takes it for a walk, and lets it deal with husks and a creeper. */
+/** Tames a goat on a mountain meadow, takes it for a walk, and lets it deal with husks, creepers and a drowned. */
 public class GoatPlaythroughTest extends Playthrough {
 	private static final Item BERRIES = Coffee.BEANS.get(Roast.BERRY);
 	/** Half of how long and wide the level place on the meadow is. */
@@ -98,6 +98,8 @@ public class GoatPlaythroughTest extends Playthrough {
 			step("a ram from near", this::watchClosely);
 			step("husks in front", this::beInFight);
 			step("a creeper", this::watchCreeper);
+			step("around lava", this::watchDetour);
+			step("in a lake", this::watchSwimmers);
 		}
 
 		finish();
@@ -488,6 +490,76 @@ public class GoatPlaythroughTest extends Playthrough {
 		zoom(70);
 		server(level -> level.getServer().getPlayerList().remove(herder));
 		check(creeper.getHealth() < creeper.getMaxHealth(), "The goat didn't ram the creeper");
+		checkHits();
+	}
+
+	/** From here to there, counted from the middle of the place. The ground is at -1. */
+	private void fill(Block block, BlockPos from, BlockPos to) {
+		server(level -> BlockPos.betweenClosed(this.place.offset(from), this.place.offset(to))
+				.forEach(pos -> level.setBlock(pos, block.defaultBlockState(), Block.UPDATE_ALL)));
+	}
+
+	/** The creeper waits on the other side. The way around the lava leads past the camera. */
+	private void watchDetour() {
+		clear();
+		BlockPos from = new BlockPos(1, -1, -1);
+		BlockPos to = new BlockPos(2, -1, 7);
+		fill(Blocks.LAVA, from, to);
+		zoom(55);
+		watch(at(1.0, 5.0, -8.0), at(1.0, 0.0, 0.5));
+		ServerPlayer herder = onServer(level -> herder(level, -4.5, 1.0, -90.0F));
+		context.waitTicks(20);
+		Mob creeper = onServer(level -> {
+			belongTo(goat(level, -1.0, 1.0, -90.0F), herder);
+			Mob waiting = put(level, EntityTypes.CREEPER, 4.5, 1.0, 90.0F);
+			waiting.removeFreeWill();
+			return waiting;
+		});
+		context.waitTicks(2);
+		filmWithoutHud("goat-runs-around-lava", 150, 1);
+		zoom(70);
+		server(level -> level.getServer().getPlayerList().remove(herder));
+		check(creeper.getHealth() < creeper.getMaxHealth(), "The goat didn't ram the creeper");
+		check(onServer(level -> level.getEntitiesOfClass(Goat.class, new AABB(this.place).inflate(40.0), goat -> goat.getHealth() == goat.getMaxHealth()).size()) == 1, "The goat got hurt");
+		checkHits();
+		clear();
+		fill(Blocks.GRASS_BLOCK, from, to);
+	}
+
+	private void watchSwimmers() {
+		clear();
+		fill(Blocks.WATER, new BlockPos(-7, -3, -3), new BlockPos(8, -1, 6));
+		zoom(55);
+		watch(at(0.5, 2.6, -6.5), at(0.5, -0.4, 0.5));
+		ServerPlayer herder = onServer(level -> herder(level, -4.0, 0.5, -90.0F));
+		Vec3 pos = at(-4.0, -1.5, 0.5);
+		context.waitTicks(20);
+		Mob drowned = onServer(level -> {
+			herder.snapTo(pos.x, pos.y, pos.z, -90.0F, 0.0F);
+			Goat goat = goat(level, -2.0, 1.0, -90.0F);
+			goat.snapTo(goat.position().add(0.0, -0.6, 0.0));
+			belongTo(goat, herder);
+			Mob swimmer = attack(level, EntityTypes.DROWNED, 6.0, 0.5, herder);
+			swimmer.snapTo(swimmer.position().add(0.0, -1.6, 0.0));
+			return swimmer;
+		});
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		this.frames = 0;
+
+		for (int i = 0; i < 170; i++) {
+			// Nobody else would notice that they are in the water.
+			server(level -> {
+				herder.doTick();
+				herder.snapTo(pos.x, pos.y, pos.z, -90.0F, 0.0F);
+			});
+			roll("goat-in-lake", 1);
+		}
+
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		zoom(70);
+		System.out.println("PLAYTHROUGH measured: in the lake the drowned lost " + (drowned.getMaxHealth() - drowned.getHealth()) + " and the swimmer " + (herder.getMaxHealth() - herder.getHealth()));
+		server(level -> level.getServer().getPlayerList().remove(herder));
+		check(drowned.getHealth() < drowned.getMaxHealth(), "The goat didn't ram the drowned");
 		checkHits();
 	}
 }

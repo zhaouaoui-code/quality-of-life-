@@ -1,10 +1,13 @@
 package qualityoflife.goat;
 
+import java.util.Comparator;
 import java.util.Map;
 import java.util.Optional;
+import java.util.WeakHashMap;
 import java.util.stream.Stream;
 
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -13,12 +16,16 @@ import net.minecraft.world.entity.ai.Brain;
 import net.minecraft.world.entity.ai.behavior.Behavior;
 import net.minecraft.world.entity.ai.behavior.EntityTracker;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
+import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.animal.goat.Goat;
 import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.monster.spider.Spider;
+import net.minecraft.world.entity.monster.zombie.ZombieVillager;
 import net.minecraft.world.entity.npc.villager.AbstractVillager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.schedule.Activity;
+import net.minecraft.world.entity.vehicle.VehicleEntity;
 import net.minecraft.world.level.pathfinder.Path;
 import org.jspecify.annotations.Nullable;
 
@@ -40,8 +47,15 @@ final class ChooseEnemy extends Behavior<Goat> {
 	/** Spiders are peaceful when it is brighter than this. */
 	private static final float SPIDER_LIGHT = 0.5F;
 
-	ChooseEnemy() {
+	/** Asks for ways without changing where the goat is going. Its own one often answers with the way that it is on. */
+	private final PathNavigation scout;
+	/** Who had no way to them, and how old the goat was then. The others have their turn before them. */
+	private final Map<LivingEntity, Integer> unreachable = new WeakHashMap<>();
+
+	ChooseEnemy(Goat goat) {
 		super(Map.of());
+		this.scout = new GroundPathNavigation(goat, goat.level());
+		this.scout.setCanFloat(goat.getNavigation().canFloat());
 	}
 
 	@Override
@@ -52,12 +66,12 @@ final class ChooseEnemy extends Behavior<Goat> {
 	@Override
 	protected void start(ServerLevel level, Goat goat, long time) {
 		Brain<?> brain = goat.getBrain();
-		Optional<LivingEntity> enemy = choose(goat, ((OwnableEntity) goat).getOwner(), brain);
+		Optional<LivingEntity> enemy = choose(goat, TameGoats.owner(goat), brain);
 		brain.setMemory(MemoryModuleType.ATTACK_TARGET, enemy);
 		enemy.ifPresent(found -> brain.setMemory(MemoryModuleType.LOOK_TARGET, new EntityTracker(found, true)));
 	}
 
-	private static Optional<LivingEntity> choose(Goat goat, @Nullable LivingEntity owner, Brain<?> brain) {
+	private Optional<LivingEntity> choose(Goat goat, @Nullable LivingEntity owner, Brain<?> brain) {
 		if (goat.isPassenger()) {
 			return Optional.empty();
 		}
@@ -65,7 +79,8 @@ final class ChooseEnemy extends Behavior<Goat> {
 		Stream<LivingEntity> provoked = owner == null ? Stream.of(goat.getLastHurtByMob(), brain.getMemory(MemoryModuleType.ATTACK_TARGET).orElse(null))
 				: Stream.of(owner.getLastHurtByMob(), lastVictim(owner), goat.getLastHurtByMob(), brain.getMemory(MemoryModuleType.ATTACK_TARGET).orElse(null));
 		Stream<LivingEntity> monsters = brain.getMemory(MemoryModuleType.NEAREST_VISIBLE_LIVING_ENTITIES).stream()
-				.flatMap(seen -> seen.find(entity -> isThreat(goat, owner, entity) && mayRam(goat, owner, entity))).limit(MOST_WAYS);
+				.flatMap(seen -> seen.find(entity -> isThreat(goat, owner, entity) && mayRam(goat, owner, entity)))
+				.sorted(Comparator.comparingInt(entity -> this.unreachable.getOrDefault(entity, 0))).limit(MOST_WAYS);
 		return Stream.concat(provoked.filter(entity -> entity != null && mayRam(goat, owner, entity)), monsters).filter(entity -> canReach(goat, entity)).findFirst();
 	}
 
@@ -73,16 +88,18 @@ final class ChooseEnemy extends Behavior<Goat> {
 		return owner.tickCount - owner.getLastHurtMobTimestamp() < MEMORY ? owner.getLastHurtMob() : null;
 	}
 
-	/** Whether it is worth ramming even if it did nothing yet. */
+	/** Whether it is worth ramming even if it did nothing yet. Somebody may keep those that sit in a boat or a minecart. */
 	static boolean isThreat(Goat goat, @Nullable LivingEntity owner, LivingEntity entity) {
 		return (goat.closerThan(entity, NEAR) || owner != null && owner.closerThan(entity, NEAR)) && Foes.isWorthSeeking(owner, entity, null)
+				&& !(entity.getVehicle() instanceof VehicleEntity)
 				&& !(entity instanceof Spider spider && spider.getTarget() == null && spider.getLightLevelDependentMagicValue() >= SPIDER_LIGHT);
 	}
 
 	/** Never friends and helpers, whatever they did. */
 	static boolean mayRam(Goat goat, @Nullable LivingEntity owner, LivingEntity entity) {
 		if (entity == goat || !entity.isAlive() || entity.level() != goat.level() || !goat.canAttack(entity) || !Foes.isFoe(owner, entity)
-				|| entity instanceof AbstractVillager || entity instanceof IronGolem || owner != null && !owner.closerThan(entity, FAR)) {
+				|| entity instanceof AbstractVillager || entity instanceof ZombieVillager zombie && isBeingCured(zombie) || entity instanceof IronGolem
+				|| owner != null && !owner.closerThan(entity, FAR)) {
 			return false;
 		}
 
@@ -96,11 +113,30 @@ final class ChooseEnemy extends Behavior<Goat> {
 			return owner != null && owner.getLastHurtMob() == entity;
 		}
 
-		return !(entity instanceof OwnableEntity pet && pet.getOwner() instanceof Player other && owner instanceof Player player && !player.canHarmPlayer(other));
+		// Its owner may have hit a pet by mistake. The owner of the pet may not be there.
+		if (entity instanceof OwnableEntity pet && pet.getOwnerReference() != null) {
+			return (goat.getLastHurtByMob() == entity || owner != null && owner.getLastHurtByMob() == entity)
+					&& !(pet.getOwner() instanceof Player other && owner instanceof Player player && !player.canHarmPlayer(other));
+		}
+
+		return true;
 	}
 
-	private static boolean canReach(Goat goat, LivingEntity entity) {
-		Path path = goat.getNavigation().createPath(entity, 1);
-		return path != null && path.canReach();
+	/** Weakness is the first step. */
+	private static boolean isBeingCured(ZombieVillager zombie) {
+		return zombie.isConverting() || zombie.hasEffect(MobEffects.WEAKNESS);
+	}
+
+	private boolean canReach(Goat goat, LivingEntity entity) {
+		Path path = this.scout.createPath(entity, 1);
+
+		// The way to somebody who flies leads to the ground below them.
+		if (path != null && path.canReach() && entity.getY() < path.getEndNode().y + goat.getBbHeight() + RamEnemy.REACH_UP) {
+			this.unreachable.remove(entity);
+			return true;
+		}
+
+		this.unreachable.put(entity, goat.tickCount);
+		return false;
 	}
 }
