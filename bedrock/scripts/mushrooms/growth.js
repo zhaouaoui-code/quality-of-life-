@@ -17,15 +17,13 @@ const PLANT_ATTEMPTS = 100;
 const TREE_ATTEMPTS = 12;
 /** How many blocks above its foot even the lowest tree needs. */
 const LOWEST_TREE = 4;
-const AIR = BlockPermutation.resolve("minecraft:air");
 
 /** @param {string} name @param {Record<string, string | number>} [states] */
 const plant = (name, states) => BlockPermutation.resolve(`minecraft:${name}`, states);
 /** @template T @param {T[]} list */
 const oneOf = (list) => list[under(list.length)];
 
-const WILD_PLANTS = [
-    ...["short_grass", "fern", "dandelion", "poppy", "azure_bluet", "oxeye_daisy", "cornflower", "allium"].map((name) => plant(name)), plant("sweet_berry_bush", { growth: 3 })];
+const WILD_PLANTS = ["short_grass", "fern", "dandelion", "poppy", "azure_bluet", "oxeye_daisy", "cornflower", "allium", "sweet_berry_bush"];
 /** The ground that wild plants can live on. */
 const SOIL = blocks("grass_block dirt coarse_dirt podzol mycelium dirt_with_roots moss_block pale_moss_block mud muddy_mangrove_roots farmland");
 const CROPS = ["wheat", "carrots", "potatoes", "beetroot", "melon_stem", "pumpkin_stem"];
@@ -126,7 +124,9 @@ function wideFoot(block) {
 /** @param {Block} block @returns {boolean} */
 function growWildPlant(block) {
     if (!SOIL.has(block.below()?.typeId ?? "")) return false;
-    replace(block, oneOf(WILD_PLANTS));
+    const name = oneOf(WILD_PLANTS);
+    // the bushes have ripe berries
+    replace(block, plant(name, name === "sweet_berry_bush" ? { growth: 3 } : undefined));
     return true;
 }
 
@@ -136,7 +136,7 @@ function growCrop(block) {
     // Suspicious sand holds an item, so leave it alone.
     if (!ground || ground.typeId === "minecraft:suspicious_sand") return;
     const crop = oneOf(CROPS);
-    replace(block, AIR);
+    replace(block, plant("air"));
     changeGround(ground, "minecraft:farmland");
     const light = Math.max(block.dimension.getLightLevel(block.location), block.dimension.getSkyLightLevel(block.location));
     if (light >= LIGHT_FOR_CROPS || crop.endsWith("_stem")) block.setPermutation(plant(crop, { growth: under(8) }));
@@ -198,7 +198,7 @@ function growNetherPlant(block) {
     if (isWart ? ground.typeId !== "minecraft:soul_sand" : !NETHER_SOIL.has(ground.typeId)) {
         // Suspicious sand holds an item, so leave it alone.
         if (ground.typeId === "minecraft:suspicious_sand") return false;
-        replace(block, AIR);
+        replace(block, plant("air"));
         changeGround(ground, `minecraft:${needed}`);
     }
     replace(block, plant(name, isWart ? { age: under(4) } : undefined));

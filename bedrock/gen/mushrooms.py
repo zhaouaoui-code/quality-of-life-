@@ -147,7 +147,7 @@ def scare(pack):
         "format_version": "1.26.50",
         "minecraft:entity": {
             "description": {"identifier": full(name), "is_spawnable": False, "is_summonable": True},
-            "component_groups": {f"{NS}:gone": {"minecraft:instant_despawn": {}}, f"{NS}:alive": {"minecraft:health": {"value": 1, "max": 1}}},
+            "component_groups": {f"{NS}:gone": {"minecraft:instant_despawn": {}}},
             "components": {
                 "minecraft:type_family": {"family": [name, "inanimate"]},
                 "minecraft:collision_box": {"width": 0, "height": 0},
@@ -157,7 +157,7 @@ def scare(pack):
                 # goes away by itself when the script does not move it any more
                 "minecraft:timer": {"looping": False, "time": 30, "time_down_event": {"event": f"{NS}:leave"}},
             },
-            "events": {f"{NS}:leave": {"add": {"component_groups": [f"{NS}:gone"]}}, f"{NS}:alive": {"add": {"component_groups": [f"{NS}:alive"]}}},
+            "events": {f"{NS}:leave": {"add": {"component_groups": [f"{NS}:gone"]}}},
         },
     })
     pack.geometry("entity/mushling_scare", f"{NS}.{name}", [{"name": "nothing", "pivot": [0, 0, 0]}], (16, 16))
@@ -248,7 +248,7 @@ def roots(pack, name):
         "material_instances": {"*": next(iter(materials.values())), **materials},
         "collision_box": False,
         "selection_box": {"origin": [-8, 0, -8], "size": [16, 4, 16]},
-        "destructible_by_mining": {"seconds_to_destroy": 4.5},
+        "destructible_by_mining": {"base_time_to_destroy": 3 if name == "slowing_roots" else 4.5},
         "destructible_by_explosion": {"explosion_resistance": 0},
         "light_dampening": 0,
         "map_color": "#6b5138" if name == "slowing_roots" else "#2f6f68",

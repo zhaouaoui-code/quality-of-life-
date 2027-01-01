@@ -1,4 +1,4 @@
-import { BlockPermutation, Direction, EntityDamageCause, GameMode, ItemStack, world } from "@minecraft/server";
+import { EnchantmentType, EquipmentSlot, GameMode, ItemStack, world } from "@minecraft/server";
 import { test } from "./harness.js";
 
 const KINDS = { brown: "brown_mushroom", red: "red_mushroom", warped: "warped_fungus", crimson: "crimson_fungus" };
@@ -25,52 +25,22 @@ function census(t, x1, y1, z1, x2, y2, z2) {
 }
 const stay = (entity) => entity.addEffect("slowness", 20000, { amplifier: 250, showParticles: false });
 
-test("measure: mushlings run away", async (t) => {
-    for (const how of ["survival", "scare", "scare with health", "creative"]) {
-        const player = how === "scare" || how === "scare with health" ? undefined : t.player(0, 0, 0, { mode: how === "survival" ? GameMode.Survival : GameMode.Creative });
+test("mushlings run away from everybody, also in creative mode", async (t) => {
+    for (const mode of [GameMode.Survival, GameMode.Creative, GameMode.Spectator]) {
+        const player = t.player(0, 0, 0, { mode });
         const mob = t.spawn("quality_of_life:red_mushling", 3, 0, 0);
-        const scare = player ? undefined : t.spawn("quality_of_life:mushling_scare", 0, 0, 0);
-        if (how === "scare with health") scare.triggerEvent("quality_of_life:alive");
-        const way = [];
-        for (let i = 0; i < 8; i++) { way.push(short(t.relative(mob.location))); await t.wait(10); }
-        t.log(how, way, t.entities("quality_of_life:mushling_scare").map((e) => short(t.relative(e.location))));
+        await t.wait(80);
+        const far = flat(t.relative(mob.location), { x: 0.5, z: 0.5 });
+        t.log(mode, "distance", r(far));
+        if (mode !== GameMode.Spectator) t.ok(far > 6, `it only got ${r(far)} blocks away from a player in ${mode} mode`);
+        t.equal(t.entities("quality_of_life:mushling_scare").length, mode === GameMode.Creative && far < 10 ? 1 : 0, `helpers in ${mode} mode`);
         mob.remove();
         await t.wait(12);
-        t.log(how, "left", t.entities("quality_of_life:mushling_scare").length);
-        if (scare?.isValid) scare.remove();
-        if (player) { player.disconnect(); t.players.pop(); }
+        t.equal(t.entities("quality_of_life:mushling_scare").length, 0, "helpers that stay");
+        player.disconnect();
+        t.players.pop();
         await t.wait(5);
     }
-});
-
-test("measure: what lives where", async (t) => {
-    const plants = ["short_grass", "fern", "dandelion", "poppy", "azure_bluet", "oxeye_daisy", "cornflower", "allium", "sweet_berry_bush", "crimson_roots", "crimson_fungus", "nether_sprouts", "warped_roots", "warped_fungus", "nether_wart", "wheat", "melon_stem"];
-    const grounds = ["grass_block", "dirt", "coarse_dirt", "podzol", "mycelium", "dirt_with_roots", "moss_block", "pale_moss_block", "mud", "muddy_mangrove_roots", "farmland", "crimson_nylium", "warped_nylium", "soul_soil", "soul_sand", "stone", "sand"];
-    t.fill(-20, -1, -20, 20, -1, 20, "minecraft:stone");
-    for (const [x, p] of plants.entries()) for (const [z, g] of grounds.entries()) {
-        t.set(x * 2 - 17, 0, z * 2 - 17, `minecraft:${g}`);
-        t.set(x * 2 - 17, 1, z * 2 - 17, `minecraft:${p}`);
-    }
-    await t.wait(5);
-    for (const [x] of plants.entries()) for (const [z] of grounds.entries()) t.set(x * 2 - 16, 1, z * 2 - 17, "minecraft:stone");
-    await t.wait(40);
-    for (const [x, p] of plants.entries()) t.log(p, "dies on", grounds.filter((g, z) => t.block(x * 2 - 17, 1, z * 2 - 17).typeId !== `minecraft:${p}`));
-    t.log("grounds that changed", grounds.filter((g, z) => plants.some((p, x) => t.block(x * 2 - 17, 0, z * 2 - 17).typeId !== `minecraft:${g}`)));
-});
-
-test("measure: light", async (t) => {
-    t.fill(-5, 4, -5, 5, 4, 5, "minecraft:stone");
-    t.fill(-5, 0, -5, 5, 3, -5, "minecraft:stone");
-    t.fill(-5, 0, 5, 5, 3, 5, "minecraft:stone");
-    t.fill(-5, 0, -5, -5, 3, 5, "minecraft:stone");
-    t.fill(5, 0, -5, 5, 3, 5, "minecraft:stone");
-    t.set(0, -1, 0, "minecraft:farmland");
-    t.set(0, 0, 0, "minecraft:wheat");
-    await t.wait(40);
-    t.log("outside", t.dimension.getLightLevel(t.at(10, 0, 0)), t.dimension.getSkyLightLevel(t.at(10, 0, 0)), "in the dark", t.dimension.getLightLevel(t.at(0, 0, 0)), t.dimension.getSkyLightLevel(t.at(0, 0, 0)), "wheat there", t.block(0, 0, 0).typeId);
-    t.set(1, 0, 0, "minecraft:stone");
-    await t.wait(20);
-    t.log("wheat after a change beside it", t.block(0, 0, 0).typeId);
 });
 
 test("mushlings have the health, the size and the babies of a chicken", async (t) => {
@@ -137,7 +107,7 @@ test("mushlings drop spores, and sometimes caps and tissue", async (t) => {
     t.ok(tissue >= 4 && tissue <= 35, `${tissue} pieces of tissue`);
     for (const item of t.entities("minecraft:item")) item.remove();
     const sword = new ItemStack("minecraft:netherite_sword");
-    sword.getComponent("minecraft:enchantable").addEnchantment({ type: "looting", level: 3 });
+    sword.getComponent("minecraft:enchantable").addEnchantment({ type: new EnchantmentType("looting"), level: 3 });
     player.setItem(sword, 0, true);
     for (let i = 0; i < 20; i++) {
         const mob = t.spawn("quality_of_life:warped_mushling", 0, 0, 0);
@@ -159,8 +129,10 @@ test("a mushroom cap goes onto the head", async (t) => {
         await t.wait(3);
         player.useItemInSlot(0);
         await t.wait(3);
-        t.equal(player.getComponent("minecraft:equippable").getEquipment("Head")?.typeId, `quality_of_life:${kind}_mushroom_cap`, "on the head");
-        t.wear(player, "Head", undefined);
+        t.equal(player.getComponent("minecraft:equippable").getEquipment(EquipmentSlot.Head)?.typeId, `quality_of_life:${kind}_mushroom_cap`, "on the head");
+        t.wear(player, EquipmentSlot.Head, undefined);
+        // the game lets nobody change clothes faster than this
+        await t.wait(20);
     }
 });
 
@@ -305,7 +277,7 @@ test("roots break in 4.5 seconds with any tool, and drop nothing", async (t) => 
 }, { ticks: 700 });
 
 test("roots go with their ground, with water and with lava", async (t) => {
-    for (const [x, name] of [[-12, "ground"], [0, "water"], [12, "lava"]]) {
+    for (const { x, name } of [{ x: -12, name: "ground" }, { x: 0, name: "water" }, { x: 12, name: "lava" }]) {
         t.fill(x - 2, 0, -2, x + 2, 0, 2, THORNY);
         if (name === "ground") t.set(x, -1, 0, "minecraft:air");
         else t.set(x, 1, 0, `minecraft:${name}`);
