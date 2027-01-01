@@ -117,7 +117,7 @@ Boots of **purest iron** let you **jump on water, twice**: run from the bank, ju
 ### Purest iron apples
 
 Put **8 purest iron ingots around an apple**, and you have the golden apple for fighters: **Strength and Speed for 2 minutes, and 2 silver drumsticks**. These are to your hunger what yellow hearts are to your health: running, fighting and dashing take them first.
-The **enchanted** one gives you Strength II, Speed II, Haste, Jump Boost and **8 silver drumsticks**. Nobody can craft it. Both are in every chest that has golden apples in it, zombie villagers are healed by them, and horses love them.
+The **enchanted** one gives you Strength II, Speed II, Haste, Jump Boost and **8 silver drumsticks**. Nobody can craft it. Both are in every chest that has golden apples in it. The normal one heals zombie villagers, and horses love both.
 
 ### Cafés and baristas
 

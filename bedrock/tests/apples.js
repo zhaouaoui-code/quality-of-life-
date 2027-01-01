@@ -149,6 +149,22 @@ for (let part = 1; part <= 3; part++) test(`many chests ${part}`, async (t) => {
     t.ok(counts[IGLOO][0] >= all.length / TABLES.length, "every igloo has one");
 }, { ticks: 3600 });
 
+for (const dimension of ["nether", "the_end"]) test(`chests in ${dimension}`, async (t) => {
+    const player = t.player(-4, 0, -2), [opened, broken] = [chestAt(t, IGLOO, 0), chestAt(t, IGLOO, 4)];
+    await t.wait(10);
+    for (const z of [0, 4]) place(t, z);
+    await t.wait(2);
+    await openAll(t, [player], [opened]);
+    t.equal(count(stacksIn(boxOf(t.dimension.getBlock(opened)))).join(), "1,0,1,0", "an opened one");
+    player.setGameMode(GameMode.Creative);
+    player.teleport({ x: broken.x + 0.5, y: broken.y, z: broken.z + 2.5 });
+    await t.wait(3);
+    player.breakBlock(broken);
+    await t.until(() => t.dimension.getBlock(broken).isAir, 40, "breaking it");
+    await t.wait(1);
+    t.equal(sum([count(t.entities("minecraft:item").map((item) => item.getComponent("minecraft:item").itemStack)), count(stacksIn(boxOf(player)))]).join(), "1,0,1,0", "a broken one");
+}, { dimension });
+
 test("chests that were opened before", async (t) => {
     const [player, other] = [t.player(-4, 0, -2), t.player(-3, 0, -2)], at = chestAt(t, IGLOO, 0), box = () => boxOf(t.dimension.getBlock(at));
     await t.wait(10);
