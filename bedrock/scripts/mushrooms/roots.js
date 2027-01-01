@@ -61,6 +61,8 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
             hear(block);
         },
         onTick: ({ block }) => {
+            // Something else can have taken their place in the same tick.
+            if (!isRoots(block.typeId)) return;
             hear(block);
             // commands that copy blocks don't copy their time
             if (!block.hasScheduledNamedTick(WITHER)) block.scheduleNamedTick(WITHER, lifetime());

@@ -250,7 +250,7 @@ def loot(pack):
 
 def generation(pack):
     name = full("mushroom_hut")
-    # Without this, all chests of all huts would hold the same things
+    # Gives each chest of each hut loot of its own
     chests = [{"name": "minecraft:chest", "states": {"minecraft:cardinal_direction": side}} for side in COMPASS]
     pack.behavior("worldgen/processors/mushroom_hut.json", {
         "format_version": "1.21.20",

@@ -64,14 +64,14 @@ test("huts stand on dry land", async (t) => {
     t.ok(loot.every((items) => items.includes("spores")), "chests without spores");
 }, { ticks: 6000, alone: true });
 
-for (const [from, x, z] of /** @type {[string, number, number][]} */ ([["overworld", 4000, 10000], ["nether", 0, 0]])) {
+for (const [from, x, z, command] of /** @type {[string, number, number, string][]} */ ([["overworld", 4000, 10000, "quality_of_life:mushroom_hut"], ["nether", 0, 0, "mushroom_hut"]])) {
     test(`the command from the ${from}`, async (t) => {
         const player = t.player(0, 0, 0, { mode: GameMode.Creative });
         await t.wait(10);
         player.teleport({ x: x + 0.5, y: 120, z: z + 0.5 }, { dimension: world.getDimension(from) });
         await t.wait(20);
         const start = system.currentTick;
-        const result = player.runCommand("quality_of_life:mushroom_hut");
+        const result = player.runCommand(command);
         t.log("the command", result.successCount);
         await t.until(() => player.dimension.id === "minecraft:overworld" && Math.hypot(player.location.x - x - 0.5, player.location.z - z - 0.5) > 50, 3000, "nobody is brought anywhere");
         const ticks = system.currentTick - start;
