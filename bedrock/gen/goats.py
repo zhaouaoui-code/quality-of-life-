@@ -21,6 +21,8 @@ DAMAGE, BABY_DAMAGE = 6, 3
 PAUSE = 4
 # How far away a monster can be from the goat or from its owner, and from the goat in the second case
 WATCH, WATCH_WITH_OWNER = 10, 18
+# How far it looks for a way. Without this it is 16, and who is further away when the goat notices them counts as out of reach for some seconds, even if they come near
+WAY = 32
 # How far away an enemy can be for a goat on a lead. It keeps within 4 blocks of where it is tied, is pulled back from 7 on, and the lead tears at 12
 REACH_ON_LEAD = 5
 # How near the enemy is when a goat lowers its head, and how far away when it gives up
@@ -117,6 +119,7 @@ def add_groups(groups, components):
         "minecraft:is_tamed": {},
         "minecraft:persistent": {},
         "minecraft:health": {"value": TAME_HEALTH, "max": TAME_HEALTH},
+        "minecraft:follow_range": {"value": WAY, "max": WAY},
         "minecraft:healable": {"items": [{"item": BERRIES, "heal_amount": HEALING}]},
         # It doesn't run away from a fight, as wolves don't
         "minecraft:behavior.panic": {
@@ -147,11 +150,6 @@ def add_groups(groups, components):
         },
         "minecraft:interact": {"interactions": [*milk, telling("goat_told_to_stay", "action.interact.quality_of_life.goat_stay")]},
     }
-    near = copy.deepcopy(groups[full("goat_follows")]["minecraft:behavior.nearest_attackable_target"])
-    for entry in near["entity_types"]:
-        entry["max_dist"] = min(entry["max_dist"], 15)
-    groups[full("trial_b")] = {"minecraft:follow_range": {"value": 32, "max": 32}}
-    groups[full("trial_c")] = {"minecraft:behavior.nearest_attackable_target": {**near, "within_radius": 15}}
     groups[full("goat_rams")] = {
         "minecraft:behavior.melee_box_attack": {"priority": 2, "speed_multiplier": 1.6, "track_target": True, "require_complete_path": True, "cooldown_time": 0.1, "on_attack": {"event": full("goat_rammed"), "target": "self"}},
         "minecraft:environment_sensor": {"triggers": [
@@ -161,6 +159,8 @@ def add_groups(groups, components):
             {"filters": {"all_of": [does("follows", "runs"), ON_LEAD, HAS_TARGET, enemy_is(">", REACH_ON_LEAD)]}, "event": full("goat_gives_up")},
         ]},
     }
+    groups[full("trial_old")] = {"minecraft:follow_range": {"value": 16, "max": 16}}
+    groups[full("trial_free")] = {"minecraft:behavior.melee_box_attack": {**groups[full("goat_rams")]["minecraft:behavior.melee_box_attack"], "require_complete_path": False}}
     groups[full("goat_runs")] = {"minecraft:timer": {"time": PATIENCE, "looping": False, "time_down_event": {"event": full("goat_gives_up"), "target": "self"}}}
     groups[full("goat_rests")] = {
         "minecraft:attack_cooldown": {"attack_cooldown_time": [PAUSE, PAUSE], "attack_cooldown_complete_event": {"event": full("goat_rested"), "target": "self"}},
@@ -203,8 +203,8 @@ def add_events(events):
     events[full("goat_follows")] = {"sequence": change(["goat_follows", "goat_rams"], all_states, "follows")}
     events[full("goat_stays")] = {"sequence": [{"filters": does("runs"), "trigger": full("goat_stops_running")}, *change(["goat_stays"], all_states, "stays")]}
     # Only after these there is something to read
-    for name in "bc":
-        events[full(f"trial_{name}")] = {"add": {"component_groups": [full(f"trial_{name}")]}}
+    for name in ("old", "free"):
+        events[full(f"trial_{name}")] = {"sequence": [{"remove": {"component_groups": [full(f"trial_{name}")]}}, {"add": {"component_groups": [full(f"trial_{name}")]}}]}
     events[full("goat_told_to_follow")] = {"trigger": full("goat_follows")}
     events[full("goat_told_to_stay")] = {"trigger": full("goat_stays")}
     events[full("goat_lowers_head")] = {"sequence": change(["goat_runs"], [], "runs")}

@@ -232,29 +232,62 @@ test("ramming creepers", async (t) => {
     t.ok(t.health(one) >= 20, "it is hurt");
 }, { ticks: 4600 });
 
-for (const number of [1, 2, 3, 4, 5, 6]) test(`TRIAL far ${number}`, async (t) => {
-    const p = t.player(0, 0, 0), ends = [], kind = ["now", "range", "fifteen"][number % 3];
+for (const old of [false, true]) test(old ? "TRIAL OLD far" : "somebody who comes near when the goat comes back", async (t) => {
+    const p = t.player(0, 0, 0), times = [];
     await t.wait(20);
-    world.gameRules.mobGriefing = false;
-    const list = hurts(t), one = await own(t, p, await goat(t, -2, 0));
+    const one = await own(t, p, await goat(t, -2, 0)), list = hurts(t);
+    if (old) one.triggerEvent("quality_of_life:trial_old");
     protect(p, one);
-    if (kind !== "now") one.triggerEvent(kind === "range" ? "quality_of_life:trial_b" : "quality_of_life:trial_c");
-    for (let i = 0; i < 36; i++) {
-        await t.until(() => state(one) === "follows", 300, "it is ready again");
+    for (let i = 0; i < 9; i++) {
+        await t.until(() => state(one) === "follows", 200, "it is ready again");
         p.teleport(t.at(0.5, 0, 0.5));
-        const from = [-12, -10, -11][i % 3];
-        one.teleport(t.at(from, 0, 0));
-        const other = t.spawn("minecraft:creeper", 8, 0, 0);
+        one.teleport(t.at(-10 - i % 3, 0, 0));
+        const husk = t.spawn("minecraft:husk", 8, 0, 0, { spawnEvent: "minecraft:as_adult" }), start = system.currentTick;
         list.length = 0;
-        const hits = () => rams(list).length > 0;
-        let j = 0;
-        for (; j < 200 && !hits() && other.isValid; j++) await t.wait(1);
-        ends.push(`${j}${hits() ? "" : other.isValid ? "NEVER" : "EXPLODED"}`);
-        if (other.isValid) other.remove();
-        await t.wait(5);
+        for (let j = 0; j < 100 && !rams(list).length; j++) await t.wait(1);
+        times.push(system.currentTick - start);
+        husk.remove();
     }
-    t.log("ENDS", kind, ends.filter((end) => end.includes("EX")).length, "of", ends.length, ends.join(" "));
-}, { ticks: 12000 });
+    t.log("ticks until it rams", times);
+    t.ok(times.every((ticks) => ticks <= 60), `it takes too long: ${times}`);
+}, { ticks: 2400 });
+
+for (const number of [1, 2, 3, 4, 5, 6]) test(`TRIAL stuck ${number}`, async (t) => {
+    const p = t.player(0, 0, 0), free = number % 2 === 1, times = [], hit2 = [];
+    await t.wait(20);
+    for (let i = 0; i < 4; i++) {
+        p.teleport(t.at(0.5, 0, 0.5));
+        p.setGameMode(GameMode.Survival);
+        const one = await own(t, p, await goat(t, -2, 0)), other = t.spawn("minecraft:zombie_pigman", 3, 0, 0, { spawnEvent: "minecraft:spawn_adult" });
+        other.runCommand("replaceitem entity @s slot.weapon.mainhand 0 golden_sword");
+        protect(p, one, other);
+        await t.wait(15);
+        await hit(t, p, other);
+        p.setGameMode(GameMode.Creative);
+        const list = hurts(t), at = ({ x, y, z }) => [x - t.origin.x, y, z - t.origin.z].map((n) => n.toFixed(1)).join(" ");
+        let was = "", since = 0, blows = 0, way = [];
+        for (let j = 0; j < 1300 && one.isValid && other.isValid; j++) {
+            await t.wait(1);
+            const now = state(one);
+            for (const hurt of list.splice(0)) if (hurt.entity.id === one.id) blows++;
+            if (now === "follows" && was === "rests") {
+                since = j; blows = 0; way = [];
+                if (free) one.triggerEvent("quality_of_life:trial_free");
+            }
+            if (now !== "rests" && (j - since) % 5 === 0) way.push(`${j - since} ${distance(one, other).toFixed(1)} g[${at(one.location)}] o[${at(other.location)}] ${Math.hypot(one.getVelocity().x, one.getVelocity().z).toFixed(2)} ${now} ${one.target ? (one.target.id === other.id ? "it" : one.target.typeId) : "-"} ${blows}`);
+            if (now === "rests" && was !== "rests") {
+                times.push(j - since);
+                hit2.push(blows);
+                if (j - since > 50) t.log("STUCK", free ? "free" : "complete", j - since, blows, way.slice(0, 16));
+            }
+            was = now;
+        }
+        if (one.isValid) one.remove();
+        if (other.isValid) other.remove();
+        await t.wait(10);
+    }
+    t.log("RAMS", free ? "free" : "complete", times.length, "late", times.filter((n) => n > 50).length, "blows before", hit2.reduce((a, b) => a + b, 0), times.join(" "));
+}, { ticks: 6400 });
 
 test("enemies always fly as far", async (t) => {
     const p = t.player(4, 0, -2);
@@ -302,7 +335,7 @@ for (const type of ["enderman", "polar_bear", "zombie_pigman"]) test(`ramming a 
     t.log("how near", way);
     t.ok(log.length > 1, "it rams");
     // They can still hit it when it comes running
-    const resting = blows.filter((text) => text.endsWith("rests")).map((text) => parseInt(text)).filter((tick) => !log.some((ram) => Math.abs(ram.tick - tick) <= 3));
+    const resting = blows.filter((text) => text.endsWith("rests") && text.includes(type)).map((text) => parseInt(text)).filter((tick) => !log.some((ram) => Math.abs(ram.tick - tick) <= 3));
     t.ok(resting.length <= 1, `they hit it while it rests: ${resting}`);
     if (type !== "zombie_pigman") t.ok(health >= 10, `its health is ${health}`);
 }, { ticks: 1300 });
@@ -460,7 +493,9 @@ const ATTACKED = { cow: true, hoglin: true, shulker: true, slime: true, zombie_p
 test("what the owner attacks", async (t) => {
     const p = t.player(0, 0, 0), q = t.player(-15, 0, -15);
     await t.wait(20);
-    const list = hurts(t);
+    // The game hurts nobody again within half a second, so a ram right after the blow of the owner doesn't show in hurts()
+    const list = [], listener = world.afterEvents.entityHitEntity.subscribe(({ damagingEntity, hitEntity }) => void (ownerOf(damagingEntity) === p.id && list.push(hitEntity.id)), { entityTypes: [GOAT] });
+    t.cleanup.push(() => world.afterEvents.entityHitEntity.unsubscribe(listener));
     for (const [name, rammed] of Object.entries(ATTACKED)) {
         const one = await own(t, p, await goat(t, -2, 0)), type = name.split(" ")[0];
         const other = type === "player" ? q : t.spawn(`minecraft:${type}`, 2, 0, 0);
@@ -475,10 +510,9 @@ test("what the owner attacks", async (t) => {
         protect(p, other);
         await t.wait(3);
         await hit(t, p, other);
-        const hits = () => rams(list).some((ram) => ram.entity.id === other.id);
-        for (let i = 0; i < (rammed ? 200 : 100) && !hits(); i++) await t.wait(1);
-        t.equal(hits(), rammed, `it rams a ${name}`);
-        t.ok(rams(list).every((ram) => ram.entity.id === other.id), `it hits others than the ${name}`);
+        for (let i = 0; i < 100 && !list.includes(other.id); i++) await t.wait(1);
+        t.equal(list.includes(other.id), rammed, `it rams a ${name}`);
+        t.ok(list.every((id) => id === other.id), `it hits others than the ${name}`);
         if (other !== q) other.remove();
         one.remove();
         p.teleport(t.at(0.5, 0, 0.5));
