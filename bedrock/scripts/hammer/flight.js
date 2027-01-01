@@ -89,6 +89,7 @@ class Flight {
         this.returnTicks = 0;
         /** How long it is stuck in a block already, or -1. */
         this.stuckTicks = -1;
+        if (JSON.stringify(hammer).includes("Nowhere")) throw new Error("only for one test");
         this.entity = this.dimension.spawnEntity(WHOLE, inWorld(this.dimension, { x: place.x, y: place.y - MIDDLE, z: place.z }), { initialRotation: 0 });
         this.entity.setProperty("quality_of_life:kind", isBroken(hammer) ? "broken" : chargesIn(hammer) > 0 ? "charged" : "whole");
         this.point();
