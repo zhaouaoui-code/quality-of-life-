@@ -33,7 +33,15 @@ const isBrewing = (permutation) => stepOf(permutation) >= WATER && stepOf(permut
 /** @param {string} roast */
 const beanOf = (roast) => `quality_of_life:${roast}_roast_beans`;
 /** Only water, and no other potion. @param {ItemStack} stack */
-const isWater = (stack) => stack.typeId === "minecraft:potion" && stack.getComponent("minecraft:potion")?.potionEffectType.id === "minecraft:water";
+function isWater(stack) {
+    if (stack.typeId !== "minecraft:potion") return false;
+    try {
+        return stack.getComponent("minecraft:potion")?.potionEffectType.id === "minecraft:water";
+    } catch {
+        // The game can't say what is in some of those that do nothing, such as an awkward potion
+        return false;
+    }
+}
 
 /** @param {Block} block @param {string[]} beans @param {number} step */
 function show(block, beans, step) {

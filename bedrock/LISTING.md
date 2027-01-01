@@ -84,7 +84,7 @@ Wear your armor, hold the alloy and use it. A chestplate is enough, or any two o
 ### Coffee
 
 **Coffee bushes** grow in savannas and jungles. Put their berries into a **Pan** (8 sticks around a string) and let them dry in the sun: 3 days make a light roast, 6 a mid roast and 9 a dark roast.
-A water bottle and 2 beans make a coffee that lets you **sprint without getting hungry** for 3, 6 or 9 minutes. And in deserts and mesas, the same Pan finds **gold nuggets** in sand and gravel.
+Brew 2 beans and a water bottle in a **French Press** (a Pan between two glass bottles), and you get a coffee that lets you **sprint without getting hungry** for 3, 6 or 9 minutes. And in deserts and mesas, the same Pan finds **gold nuggets** in sand and gravel.
 
 ### Good to know
 
@@ -98,6 +98,7 @@ A water bottle and 2 beans make a coffee that lets you **sprint without getting 
 - New: coffee bushes in savannas and jungles, on land that nobody has explored yet.
 - New: the Pan. Coffee berries dry in it to light, mid and dark roast beans, and in deserts and mesas it finds gold nuggets in sand and gravel.
 - New: coffee. You sprint without getting hungry for 3, 6 or 9 minutes.
+- New: the French Press. Put it down, add 2 roasted beans and a water bottle, watch the plunger go down, and take the coffee out with a glass bottle.
 
 ## Changelog for 1.11.1
 

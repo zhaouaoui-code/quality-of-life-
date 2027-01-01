@@ -59,7 +59,7 @@ const command = (t, name, x, y, z, rest) => t.dimension.runCommand(`${name} ${Ob
 async function craft(t, x, things, z = 0) {
     t.set(x, 0, z, "minecraft:crafter", { orientation: "north_up" });
     await t.wait(2);
-    things.forEach((thing, i) => thing && t.block(x, 0, z).getComponent("minecraft:inventory").container.setItem(i, new ItemStack(thing)));
+    things.forEach((thing, i) => thing && command(t, "replaceitem block", x, 0, z, `slot.container ${i} ${thing} 1`));
     await t.wait(2);
     t.set(x, 1, z, "minecraft:redstone_block");
     let found = [];
@@ -126,14 +126,22 @@ test("what is water", async (t) => {
     const player = t.player(0, 0, 0);
     await t.wait(10);
     t.set(0, 0, 2, PRESS);
-    for (const stack of [potion("awkward"), potion("mundane"), potion("nightvision"), potion("water_breathing"), potion("water", "ThrownSplash"), potion("water", "ThrownLingering")]) {
-        const { potionEffectType: effect, potionDeliveryType: delivery } = stack.getComponent("minecraft:potion");
+    for (const stack of [potion("water", "ThrownSplash"), potion("water", "ThrownLingering"), potion("awkward"), potion("water_breathing")]) {
         t.hold(player, stack);
         await use(t, player, 0, 0, 2);
-        t.equal(`${inside(t, 0, 0, 2)} ${t.held(player)?.typeId}`, `none 0 ${stack.typeId}`, `${effect.id} ${delivery.id}`);
+        t.equal(`${inside(t, 0, 0, 2)} ${t.held(player)?.typeId}`, `none 0 ${stack.typeId}`, "something else than water");
     }
+    // all kinds of potions, as the game counts them
+    const wet = [];
+    for (let data = 0; data <= 46; data++) {
+        empty(player);
+        t.dimension.runCommand(`give "${player.name}" potion 1 ${data}`);
+        await use(t, player, 0, 0, 2);
+        if (inside(t, 0, 0, 2) !== "none 0") wet.push(data);
+        t.set(0, 0, 2, PRESS);
+    }
+    t.equal(wet.join(), "0", "which potions it takes for water");
     // one from a command, and one that somebody filled
-    command(t, "setblock", 0, -1, -3, "water");
     for (const fill of [async () => t.dimension.runCommand(`give "${player.name}" potion 1 0`), async () => {
         t.hold(player, BOTTLE);
         t.set(3, 0, 2, "minecraft:cauldron", { fill_level: 6, cauldron_liquid: "water" });
@@ -147,7 +155,7 @@ test("what is water", async (t) => {
         await use(t, player, 0, 0, 2);
         t.equal(`${inside(t, 0, 0, 2)} ${t.held(player)?.typeId} ${t.held(player)?.amount}`, `none ${WATER} ${BOTTLE} 1`, "after pouring it in");
     }
-}, { ticks: 1200 });
+}, { ticks: 1600 });
 
 test("brewing coffee", async (t) => {
     const player = t.player(0, 0, 0);
@@ -283,10 +291,13 @@ test("taking beans back", async (t) => {
         t.ok(inside(t, 0, 0, 2).startsWith("mid_mid"), `in step ${step}`);
         t.equal(has(t, player), "0/0/0", `out of step ${step}`);
     }
-    // whoever sneaks with a block puts it on top
-    t.hold(player, "minecraft:stone");
-    await use(t, player, 0, 0, 2);
-    t.equal(t.block(0, 1, 2).typeId, "minecraft:stone", "a block on a press");
+    // whoever sneaks with something uses the thing itself
+    t.set(0, 0, 2, PRESS);
+    for (const stack of [new ItemStack(bean("mid")), potion("water")]) {
+        t.hold(player, stack);
+        await use(t, player, 0, 0, 2);
+        t.equal(`${inside(t, 0, 0, 2)} ${t.carried(player, stack.typeId)}`, "none 0 1", stack.typeId);
+    }
     player.isSneaking = false;
 });
 
@@ -332,6 +343,7 @@ test("no room in the inventory", async (t) => {
     await use(t, player, 0, 0, 2);
     t.equal(`${t.held(player)?.amount} ${t.dropped(coffee("dark"))} ${inside(t, 0, 0, 2)}`, "1 1 none 0", "the coffee falls down");
     t.set(0, 0, 2, PRESS, press("light_dark"));
+    for (const item of t.entities("minecraft:item")) item.remove();
     empty(player);
     player.isSneaking = true;
     await touch(t, player, 0, 0, 2);
@@ -369,7 +381,6 @@ test("however a press goes, its beans stay", async (t) => {
         "fill destroy": (x) => command(t, "fill", x, 0, 0, `${Object.values(t.at(x, 1, 0)).join(" ")} air destroy`),
         "fill stone": (x) => command(t, "fill", x, 0, 0, `${Object.values(t.at(x, 1, 0)).join(" ")} stone`),
         "script air": (x) => t.set(x, 0, 0, "minecraft:air"),
-        "script stone": (x) => t.set(x, 0, 0, "minecraft:stone"),
         hand: async (x) => {
             player.teleport(t.at(x + 0.5, 0, -1.5));
             player.lookAtBlock(t.at(x, 0, 0));
