@@ -127,6 +127,7 @@ Feed coffee berries to a **goat** to tame it. It follows you like a wolf and **r
 - New: goats can be tamed with coffee berries. They follow you and ram your enemies. Wild goats are the same as before.
 - New: purest iron boots. They let you jump on water twice, so you run across a river without swimming.
 - New: ferrite dust, purest iron and the katana. With a katana in each hand every click hits twice.
+- Fixed: a strong hit right after a weaker one did nothing to players. Now it adds what it is stronger, as in the normal game.
 - Fixed: resistors missed redstone signals that came through a block.
 - Fixed: copper wire could only be tapped on the wrong side when it led west or east.
 

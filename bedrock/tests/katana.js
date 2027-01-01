@@ -421,7 +421,7 @@ test("the second hit needs both katanas and a target", async (t) => {
     await between(() => arm(t, player, SWORD, KATANA), "a sword instead");
     await between(() => { player.selectedSlotIndex = 3; }, "another slot");
     player.selectedSlotIndex = 0;
-    await between(() => victim.teleport(t.at(0.5, 0, 5.2)), "a little further away", { 0: 7, 3: 7 });
+    await between(() => { victim.teleport(t.at(0.5, 0, 4.9)); victim.clearVelocity(); }, "a little further away", { 0: 7, 3: 7 });
     await between(() => victim.teleport(t.at(0.5, 0, 9.5)), "too far away");
     await between(() => victim.addTag("still"), "a tag", { 0: 7, 3: 7 });
     arm(t, player, KATANA, KATANA);
@@ -758,6 +758,35 @@ test("somebody else hits harder in between", async (t) => {
     full(cow);
     await t.wait(2);
     same(t, await clickWith(t, { ...two, victim: cow }, [[1, () => friend.attackEntity(cow)]]), { 0: 7, 1: 8, 3: 7 }, "a cow");
+});
+
+test("somebody whose armor is worked out by a script", async (t) => {
+    const two = await three(t);
+    const { player, victim } = two;
+    Object.keys(IRON).forEach((slot) => t.wear(victim, slot, `${Q}aether_${IRON[slot].replace("iron", "diamond")}`));
+    // Until the script has seen it
+    await t.wait(40);
+    const both = await fresh(t, two), alone = both[0];
+    t.log("aether diamond armor", both);
+    t.ok(alone > 0.5 && alone < 7, `the armor helps: ${alone}`);
+    t.near(both[3], alone, 0.05, "the second hit");
+    await yellow(t, two);
+    same(t, await click(t, two), {}, "yellow hearts: no red ones");
+    t.near(await yellowLeft(t, victim), 16 - 2 * alone, 0.1, "what is left of the yellow ones");
+    for (const totem of [true, false]) {
+        t.wear(victim, "Offhand", totem ? `${M}totem_of_undying` : undefined);
+        full(victim);
+        await t.wait(13);
+        face(t, two);
+        await t.wait(2);
+        healthOf(victim).setCurrentValue(alone * 1.5);
+        const died = [], hook = world.afterEvents.entityDie.subscribe(({ deadEntity, damageSource }) => { if (deadEntity.id === victim.id) died.push(damageSource.cause, damageSource.damagingEntity?.name); });
+        await click(t, two);
+        world.afterEvents.entityDie.unsubscribe(hook);
+        same(t, died, totem ? [] : [entityAttack, player.name], `who kills somebody ${totem ? "with" : "without"} a totem`);
+        t.equal(other(victim), undefined, "the totem is used up");
+        if (totem) for (const { typeId } of victim.getEffects()) victim.removeEffect(typeId);
+    }
 });
 
 test("a shield that is there in between", async (t) => {
