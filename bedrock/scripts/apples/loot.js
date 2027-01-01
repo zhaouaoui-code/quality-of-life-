@@ -1,6 +1,6 @@
 // Wherever the loot of the game has golden apples, it has as many of purest iron. The tables of the game stay as they are, so this also works with those of other add-ons and of later versions.
 // A chest with loot is empty until somebody opens or breaks it, and only then the game decides what is in it. So whatever was empty a moment ago and has golden apples now is loot.
-import { ItemStack, system, world } from "@minecraft/server";
+import { Entity, ItemStack, system, world } from "@minecraft/server";
 import { blockAt } from "../lib/places.js";
 import { distance, key, middle } from "../lib/vectors.js";
 import { APPLES, COUNTERPARTS } from "./kinds.js";
@@ -8,12 +8,13 @@ import { APPLES, COUNTERPARTS } from "./kinds.js";
 /** @typedef {import("@minecraft/server").Block} Block */
 /** @typedef {import("@minecraft/server").Container} Container */
 /** @typedef {import("@minecraft/server").Dimension} Dimension */
-/** @typedef {import("@minecraft/server").Entity} Entity */
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
 
 const ITEM = "minecraft:item", CART = "minecraft:chest_minecart", VAULT = "minecraft:vault";
 /** What can have loot in it, and is broken by explosions. */
 const CHESTS = new Set(["minecraft:chest", "minecraft:trapped_chest", "minecraft:barrel"]);
+/** What puts things into the chest beside it. */
+const FEEDERS = new Set(["minecraft:hopper", "minecraft:dropper", "minecraft:crafter"]);
 /** So far above the middle of a vault its loot appears. */
 const ABOVE_VAULT = 0.575;
 /** What is being opened or broken right now, so that it only counts once. @type {Set<string>} */
@@ -36,16 +37,22 @@ function afterwards(place, action) {
     });
 }
 
-/** Puts the apples into a chest that was opened for the first time. @param {Container} box */
-function fill(box) {
+/** Puts the apples into a chest that was opened for the first time. @param {Block | Entity} chest */
+export function fill(chest) {
+    const box = chest.isValid ? boxOf(chest) : undefined;
+    if (!box) return;
     const stacks = Array.from({ length: box.size }, (_, slot) => box.getItem(slot)), found = stacks.filter((stack) => stack);
     // A hopper may have put a golden apple into an empty chest in this moment. It uses the first slots, and loot lies anywhere
-    if (found.length < box.size && stacks.slice(0, found.length).every((stack) => stack) || found.some((stack) => APPLES.includes(stack?.typeId ?? ""))) return;
+    const isFilledInOrder = found.length < box.size && stacks.slice(0, found.length).every((stack) => stack);
+    if (isFilledInOrder && mayBeFed(chest, box) || found.some((stack) => APPLES.includes(stack?.typeId ?? ""))) return;
     for (const stack of found) {
         const type = COUNTERPARTS.get(stack?.typeId), slot = type ? freeSlot(box) : undefined;
         if (type && slot !== undefined) box.setItem(slot, new ItemStack(type, stack?.amount));
     }
 }
+
+/** @param {Block | Entity} chest @param {Container} box */
+const mayBeFed = (chest, box) => chest instanceof Entity || box.size > 27 || [chest.above(), chest.below(), chest.north(), chest.south(), chest.east(), chest.west()].some((block) => FEEDERS.has(block?.typeId ?? ""));
 
 /** Any empty slot. The game likes to fill all of them with many small stacks of the same thing, and then two of these become one. @param {Container} box */
 function freeSlot(box) {
@@ -78,12 +85,8 @@ function accompany(item) {
 }
 
 /** Called before the game opens something for somebody. @param {Block | Entity} place @param {string} id */
-export function open(place, id) {
-    if (!isEmpty(boxOf(place))) return;
-    afterwards(id, () => {
-        const box = place.isValid ? boxOf(place) : undefined;
-        if (box) fill(box);
-    });
+function open(place, id) {
+    if (isEmpty(boxOf(place))) afterwards(id, () => fill(place));
 }
 world.beforeEvents.playerInteractWithBlock.subscribe(({ block }) => open(block, `${block.dimension.id} ${key(block.location)}`));
 world.beforeEvents.playerInteractWithEntity.subscribe(({ target }) => {

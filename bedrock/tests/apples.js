@@ -125,12 +125,9 @@ const IGLOO = TABLES.indexOf("igloo_chest"), LEFT = -16, chestAt = (t, i, z) => 
 /** A row of chests that nobody has opened yet, one for each table. */
 const place = (t, z) => world.structureManager.place("mystructure:apple_chests", t.dimension, t.at(LEFT, 0, z));
 
-/** Whether a hopper could have put these things there: then they don't count as loot. */
-const isLikeHopper = (box) => { const amount = stacksIn(box).length; return amount < box.size && Array.from({ length: amount }, (_, slot) => box.getItem(slot)).every((stack) => stack); };
 for (let part = 1; part <= 3; part++) test(`many chests ${part}`, async (t) => {
     const counts = TABLES.map(() => [0, 0, 0, 0]), wrong = [], all = [];
     let full = 0;
-    const unlucky = [];
     const openers = Array.from({ length: 8 }, (_, i) => t.player(4 * i - 14, 0, -38));
     await t.wait(10);
     for (let y = 0; y <= 6; y += 2) for (let z = -36; z <= 36; z += 3) {
@@ -145,10 +142,9 @@ for (let part = 1; part <= 3; part++) test(`many chests ${part}`, async (t) => {
         counts[i] = sum([counts[i], found]);
         if (box.emptySlotsCount < 2 && found.some(Boolean)) full++;
         if (box.emptySlotsCount === box.size) wrong.push(`${TABLES[i]} is empty`);
-        else if (!areEqual(found) && isLikeHopper(box)) unlucky.push(`${TABLES[i]} ${stacksIn(box).length}`);
         else if (!areEqual(found)) wrong.push(`${TABLES[i]}: ${found} of ${stacksIn(box).length} stacks`);
     }
-    t.log(`${all.length / TABLES.length} of each, ${full} with apples are full, and like from a hopper are ${unlucky}`, Object.fromEntries(TABLES.map((table, i) => [table, counts[i].join(" ")])));
+    t.log(`${all.length / TABLES.length} of each, and ${full} with apples are full`, Object.fromEntries(TABLES.map((table, i) => [table, counts[i].join(" ")])));
     t.equal(wrong.length, 0, `${wrong.slice(0, 5)}`);
     t.ok(counts[IGLOO][0] >= all.length / TABLES.length, "every igloo has one");
 }, { ticks: 3600 });
@@ -174,6 +170,7 @@ test("chests that were opened before", async (t) => {
     await openAll(t, [player], [at]);
     t.equal(count(stacksIn(box())).join(), "5,0,0,0", "golden apples that somebody has put in");
     // a hopper that gives its apples to an empty chest whenever somebody opens it
+    t.dimension.getBlock({ ...at, z: at.z - 1 }).setType("minecraft:hopper");
     const gifts = [];
     let clicks = 0;
     const listener = world.beforeEvents.playerInteractWithBlock.subscribe(({ block }) => { if (block.x === at.x && block.z === at.z) clicks++; });
@@ -236,8 +233,10 @@ test("chests in minecarts", async (t) => {
     for (const cart of carts()) {
         player.teleport({ x: cart.location.x, y: cart.location.y, z: cart.location.z - 1.5 });
         await t.wait(2);
-        await ask(t, player, "open", { mob: cart.id }, () => player.interactWithEntity(cart));
-        await t.wait(2);
+        t.equal(stacksIn(boxOf(cart)).length, 0, "what is in it before that");
+        player.interactWithEntity(cart);
+        await t.wait(1);
+        await ask(t, player, "fill", { mob: cart.id });
         const stacks = stacksIn(boxOf(cart));
         opened.push(count(stacks));
         t.ok(stacks.length, "nothing was in it");

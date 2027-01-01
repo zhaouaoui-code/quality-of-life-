@@ -33,6 +33,19 @@ test("a real player", async (t) => {
         say("close");
         await t.wait(10);
     }
+    // minecarts
+    for (let i = 0; i < 20; i++) world.structureManager.place("mystructure:apple_minecart", t.dimension, t.at(3 * i - 30, 0, -14), { includeEntities: true });
+    await t.wait(10);
+    for (const cart of t.entities("minecraft:chest_minecart")) {
+        const { x, y, z } = cart.location, empty = boxOf(cart).emptySlotsCount;
+        p.teleport({ x, y, z: z - 2 }, { facingLocation: cart.location });
+        await t.wait(8);
+        say(`touch ${cart.id}`);
+        await t.wait(8);
+        t.log("cart", empty, count(stacksIn(boxOf(cart))), stacksIn(boxOf(cart)).length, events.splice(0));
+        say("close");
+        await t.wait(4);
+    }
     const mobs = { zombie: ["minecraft:zombie_villager_v2"], horse: ["minecraft:horse", { spawnEvent: "minecraft:spawn_tame_adult" }] };
     for (const [name, [type, options]] of Object.entries(mobs)) for (const item of [GOLDEN, APPLE, ENCHANTED]) {
         const mob = t.spawn(type, 0, 0, 12, options);

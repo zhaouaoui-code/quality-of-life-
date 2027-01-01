@@ -2,6 +2,7 @@
 // Whoever comes back has the same key
 const crypto = require("crypto"), fs = require("fs"), KEY = "/tmp/eater.pem", make = crypto.generateKeyPairSync;
 crypto.generateKeyPairSync = (...how) => {
+    if (how[1]?.namedCurve !== "secp384r1" || how[1].privateKeyEncoding) return make(...how);
     if (!fs.existsSync(KEY)) fs.writeFileSync(KEY, make(...how).privateKey.export({ type: "pkcs8", format: "pem" }));
     const privateKey = crypto.createPrivateKey(fs.readFileSync(KEY));
     return { privateKey, publicKey: crypto.createPublicKey(privateKey) };

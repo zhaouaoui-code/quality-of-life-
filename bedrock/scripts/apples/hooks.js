@@ -4,7 +4,7 @@ import { lentTo } from "../lib/food.js";
 import { worn } from "../lib/items.js";
 import { TESTING } from "../lib/testing.js";
 import { click, screens } from "./feeding.js";
-import { open } from "./loot.js";
+import { fill } from "./loot.js";
 import { giveSilver, leave, lookAt, shorten } from "./silver.js";
 
 if (TESTING) {
@@ -14,14 +14,15 @@ if (TESTING) {
     system.afterEvents.scriptEventReceive.subscribe(({ id, message }) => {
         if (!id.startsWith("quality_of_life:apples_")) return;
         const { amount, number, player: name, points, left, mob } = JSON.parse(message), player = world.getAllPlayers().find((one) => one.name === name), target = /** @type {any} */ (mob && world.getEntity(mob));
-        if (id.endsWith("_open")) open(target, target.id);
         if (!player) return;
         if (id.endsWith("_give")) giveSilver(player, points);
         if (id.endsWith("_shorten")) shorten(player, left);
         // As if they had left and come back
         if (id.endsWith("_forget")) leave(player.id);
         if (id.endsWith("_touch")) touching.add(name);
-        // The game doesn't tell about the clicks of simulated players on somebody, nor that they open a minecart. amount: how many they held before that
+        // The game doesn't tell about the clicks of simulated players on minecarts and mobs
+        if (id.endsWith("_fill")) fill(target);
+        // amount: how many they held before that
         const stack = worn(player);
         if (stack && amount) stack.amount = amount;
         const isTaken = id.endsWith("_click") && target ? click(player, target, stack) : undefined;
