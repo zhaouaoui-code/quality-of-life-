@@ -9,6 +9,8 @@ final class QualityOfLifeTests {
 	static final String ALONE = "quality_of_life_test:alone";
 	/** For tests that switch to peaceful for a while. All monsters around them vanish. */
 	static final String PEACEFUL = "quality_of_life_test:peaceful";
+	/** For tests that change the time of day for a while. */
+	static final String NIGHT = "quality_of_life_test:night";
 
 	private QualityOfLifeTests() {
 	}

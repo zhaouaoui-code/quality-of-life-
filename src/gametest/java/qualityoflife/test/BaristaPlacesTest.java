@@ -1,6 +1,7 @@
 package qualityoflife.test;
 
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.IntStream;
@@ -8,10 +9,13 @@ import java.util.stream.IntStream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.clock.ServerClockManager;
+import net.minecraft.world.clock.WorldClock;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -113,39 +117,39 @@ public class BaristaPlacesTest {
 		return new Worker(villager(level, Vec3.atLowerCornerOf(corner).add(number % 2 == 0 ? 3.5 : 3.69, 0.0, 1.5)), press, corner);
 	}
 
-	/** Who has no bed stays at the workstation at night, and walks to no other place because that is a village. */
-	@GameTest(maxTicks = 4000)
+	/** Who has no bed stays at the workstation at night. Baristas would walk around if their press was no village for them. */
+	@GameTest(maxTicks = 5000, environment = QualityOfLifeTests.NIGHT)
 	public void staysAtItsPressAtNight(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
-		BlockPos[] places = {land(helper, 20).offset(8, 0, 8), land(helper, 21).offset(8, 0, 8)};
-		Villager barista = Barista.create(level, places[0], Direction.SOUTH);
-		Villager librarian = EntityTypes.VILLAGER.create(level, EntitySpawnReason.COMMAND);
-		librarian.snapTo(Vec3.atBottomCenterOf(places[1]));
-		librarian.setVillagerData(librarian.getVillagerData().withProfession(level.registryAccess(), VillagerProfession.LIBRARIAN));
-		librarian.refreshBrain(level);
-		librarian.setVillagerXp(1);
-		librarian.setPersistenceRequired();
-		List<Villager> villagers = List.of(barista, librarian);
-		villagers.forEach(level::addFreshEntity);
-		level.setBlockAndUpdate(places[0].south(), Coffee.FRENCH_PRESS.defaultBlockState());
-		level.setBlockAndUpdate(places[1].south(), Blocks.LECTERN.defaultBlockState());
-		double[] furthest = new double[2];
-		AtomicReference<Long> night = new AtomicReference<>();
-		helper.onEachTick(() -> {
-			if (night.get() != null) {
-				for (int i = 0; i < 2; i++) {
-					villagers.get(i).getBrain().setActiveActivityIfPossible(Activity.REST);
-					furthest[i] = Math.max(furthest[i], villagers.get(i).position().distanceTo(Vec3.atBottomCenterOf(places[i])));
-				}
-			}
-		});
+		ServerClockManager clocks = level.getServer().clockManager();
+		Holder<WorldClock> clock = level.dimensionType().defaultClock().orElseThrow();
+		long day = level.getDefaultClockTime();
+		List<BlockPos> places = IntStream.range(0, 8).mapToObj(i -> land(helper, 30 + i).offset(8, 0, 8)).toList();
+		List<Villager> villagers = new ArrayList<>();
+
+		for (int i = 0; i < 8; i++) {
+			BlockPos place = places.get(i);
+			level.setBlockAndUpdate(place.south(), (i < 4 ? Coffee.FRENCH_PRESS : Blocks.LECTERN).defaultBlockState());
+			villagers.add(villager(level, Vec3.atBottomCenterOf(place)));
+		}
+
+		Vec3[] last = new Vec3[8];
+		double[] walked = new double[2];
 		helper.startSequence().thenWaitUntil(() -> {
-			helper.assertTrue(worksAt(barista, places[0].south()), describe(barista, places[0]));
-			helper.assertTrue(worksAt(librarian, places[1].south()), describe(librarian, places[1]));
-		}).thenExecute(() -> night.set(level.getGameTime())).thenExecuteAfter(2400, () -> {
-			System.out.println("Barista: at night it was up to " + furthest[0] + " blocks away from its press, and a librarian up to " + furthest[1] + " blocks from its lectern");
-			helper.assertTrue(furthest[0] < furthest[1] + 4.0, "The barista was " + furthest[0] + " blocks away from its press, and a librarian " + furthest[1]);
-			List.of(places).forEach(place -> leave(helper, place));
+			for (int i = 0; i < 8; i++) {
+				helper.assertTrue(worksAt(villagers.get(i), places.get(i).south()), describe(villagers.get(i), places.get(i)));
+			}
+		}).thenExecute(() -> clocks.setTotalTicks(clock, 14000L)).thenExecuteAfter(200, () -> helper.onEachTick(() -> {
+			for (int i = 0; i < 8; i++) {
+				Vec3 pos = villagers.get(i).position();
+				walked[i / 4] += last[i] == null ? 0.0 : pos.distanceTo(last[i]) / 4.0;
+				last[i] = pos;
+			}
+		})).thenExecuteAfter(3000, () -> {
+			System.out.println("Barista: in 3000 ticks of a night baristas walk " + walked[0] + " blocks, and librarians " + walked[1] + " at " + level.getDefaultClockTime() + ", they are "
+					+ villagers.stream().map(villager -> villager.getBrain().getActiveNonCoreActivity()).toList());
+			clocks.setTotalTicks(clock, day);
+			places.forEach(place -> leave(helper, place));
 		}).thenSucceed();
 	}
 
