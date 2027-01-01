@@ -181,7 +181,7 @@ def build_resistor(pack):
         "tags": ["minecraft:is_pickaxe_item_destructible"],
         "light_dampening": 0, "map_color": "#D87F33",
         "neighbor_change": {"neighbor_directions": ["north", "south", "east", "west"]}, "redstone_consumer": {"min_power": 0},
-        full("resistor"): {},
+        "tick": {"interval_range": [10, 10], "looping": True}, full("resistor"): {},
     }, states={"axis": ["x", "z"], "open": [False, True], "powered": [False, True]}, permutations=[
         (state("open"), {"geometry": "geometry.quality_of_life.resistor_open", "light_emission": 4}),
         (state("powered"), {"material_instances": looks(powered["redstone"])}),

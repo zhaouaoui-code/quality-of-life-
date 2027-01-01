@@ -66,11 +66,11 @@ export function pressByArrow(event) {
 const holdsPlate = (block) => isStable(block.below()) || IS_POST.test(block.below()?.typeId ?? "");
 
 /** How far from the edge of its block a plate begins, and how high it feels something. */
-const EDGE = 1 / 8, HEIGHT = 1 / 4;
+const EDGE = 1 / 16, HEIGHT = 1 / 4;
 
 /** Whether something is on a plate, and not only somewhere in the same block. @param {Block} block */
 const isSteppedOn = (block) => block.dimension.getEntitiesAtBlockLocation(block.location).some((entity) => {
-    if (entity instanceof Player && entity.getGameMode() === GameMode.Spectator) return false;
+    if (entity.typeId === "minecraft:xp_orb" || (entity instanceof Player && entity.getGameMode() === GameMode.Spectator)) return false;
     const { center, extent } = entity.getAABB(), middle = block.center();
     return center.y - extent.y < block.y + HEIGHT && Math.abs(center.x - middle.x) < extent.x + 0.5 - EDGE && Math.abs(center.z - middle.z) < extent.z + 0.5 - EDGE;
 });

@@ -40,20 +40,20 @@ function findAxis(block, now) {
 
 /** The ways to the two sides for redstone, if there is something with power. @param {Block} block @param {Axis} axis */
 const findPower = (block, axis) => AROUND.filter((way) => way.axis !== axis && (beside(block, way)?.getRedstonePower() ?? 0) > 0);
-/** These give power to everything beside them. In this edition dust that runs past doesn't bend to a resistor and gives it no power, but it counts too. */
-const GIVES = /redstone_(wire|block|torch)$|lever$|button$|pressure_plate$|daylight_detector|detector_rail$/;
-/** These give it only to what is in front of them. */
-const GIVES_AHEAD = /(repeater|comparator)$/;
-/** @param {Block} block @param {import("./parts.js").Way} way */
-function isGivenPower(block, way) {
-    const other = beside(block, way), type = other?.typeId ?? "";
-    return GIVES.test(type) || (GIVES_AHEAD.test(type) && other?.permutation.getState("minecraft:cardinal_direction") === way.name);
-}
+/** These only give power to what is in front of them. */
+const GIVES_AHEAD = /(repeater|comparator|observer)$/;
+/** These use power, and only the block beside them knows whether they pass it on. */
+const USES = /(door|gate|lamp|piston|dispenser|dropper|hopper|golden_rail|activator_rail|tnt|noteblock|bell|bulb|crafter|command_block|structure_block|_shelf|head|skull|lightning_rod|dripleaf)$|^(?!minecraft:)/;
 /**
- * Whether power comes in at one of these sides, or undefined as long as nobody can tell. What the block itself knows about that is only needed for all the rest, such as a stone with a lever on its back:
- * if land with redstone on it is unloaded just when a block changes, the game tells that block nothing about redstone until it changes again.
- * @param {Block} block @param {Axis} axis
+ * Everything else with power gives it to all sides, and so does a stone with a lever on its back. In this edition dust that runs past doesn't bend to a resistor and gives it no power, but it counts too.
+ * @param {Block} block @param {import("./parts.js").Way} way
  */
+function isGivenPower(block, way) {
+    const { typeId, permutation } = /** @type {Block} */ (beside(block, way));
+    if (GIVES_AHEAD.test(typeId)) return (permutation.getState("minecraft:cardinal_direction") ?? permutation.getState("minecraft:facing_direction")) === way.name;
+    return !USES.test(typeId);
+}
+/** Whether power comes in at one of these sides, or undefined as long as nobody can tell. @param {Block} block @param {Axis} axis */
 function hasSignal(block, axis) {
     const ways = findPower(block, axis);
     if (!ways.length) return false;
@@ -89,7 +89,9 @@ function checkSignal(block) {
     sparks(block.dimension, middle, 4, 0.15);
 }
 
-const watch = new Watch((block) => block.typeId === RESISTOR && checkSignal(block));
+/** @param {Block} block */
+const look = (block) => block.typeId === RESISTOR && checkSignal(block);
+const watch = new Watch(look);
 
 /** Turns it, if its new neighbors want that. @param {Block} block @param {import("@minecraft/server").NeighborChange[]} changes */
 function turn(block, changes) {
@@ -126,4 +128,6 @@ export const resistor = {
     },
     /** The game also tells it while the land is being unloaded. */
     onRedstoneUpdate: ({ block }) => block.isValid && watch.start(block),
+    /** If land with redstone on it is unloaded just when a block changes, the game tells that block nothing more about redstone until it changes again. */
+    onTick: ({ block }) => look(block),
 };

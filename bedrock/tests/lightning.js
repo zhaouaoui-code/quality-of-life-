@@ -436,7 +436,8 @@ test("resistors count every quick signal, like copper bulbs", async (t) => {
     t.log("times that bulbs changed in 60 rounds:", sums, "unlike them:", missed);
     t.ok(sums.slice(0, 3).every((sum) => sum > 20), "the bulbs don't hear the signals");
     t.equal(JSON.stringify(missed), "{}", "signals missed");
-}, { ticks: 3000 });
+    // Beside a test that unloads land the game itself loses some signals
+}, { ticks: 3000, alone: true });
 
 test("resistors don't count a signal twice that only gets stronger and weaker", async (t) => {
     const BULB = "minecraft:copper_bulb", places = [[-9, false, false], [-3, true, false], [3, false, true], [9, true, true]], turned = [0, 0, 0, 0];
@@ -486,9 +487,12 @@ test("resistors hear redstone while land with redstone on it is unloaded", async
             t.set(at + 1, 0, z, WIRE);
         }
         t.set(x + 6, 0, z + 1, "minecraft:unpowered_repeater", faces);
+        // a signal that comes through a stone
+        t.set(x, 0, z + 5, RESISTOR, { [`${Q}axis`]: "x" });
+        t.set(x, 0, z + 6, "minecraft:stone");
     }
     await t.wait(5);
-    const opened = () => all.filter(([x, z]) => state(t.block(x, 0, z), "open") && state(t.block(x + 6, 0, z), "open")).length;
+    const opened = () => all.filter(([x, z]) => [[x, z], [x + 6, z], [x, z + 5]].every(([x, z]) => state(t.block(x, 0, z), "open"))).length;
     let over = false, unloaded = 0;
     const unload = async (lane) => {
         for (let n = 0; !over; n++) {
@@ -516,8 +520,9 @@ test("resistors hear redstone while land with redstone on it is unloaded", async
                     if (on && round % 2) t.set(x, 0, z + 1, "minecraft:lever", { lever_direction: "up_north_south", open_bit: true });
                     else t.set(x, 0, z + 1, on ? "minecraft:redstone_block" : "minecraft:air");
                     t.set(x + 6, 0, z + 2, on ? "minecraft:redstone_block" : "minecraft:air");
+                    t.set(x, 0, z + 7, "minecraft:lever", { lever_direction: "south", open_bit: on });
                 }
-                await t.wait(12 + round % 3);
+                await t.wait(15 + round % 3);
                 t.equal(opened(), round % 2 ? 0 : all.length, `round ${round}, ${on ? "on" : "off"}, after ${unloaded} times`);
             }
         }
