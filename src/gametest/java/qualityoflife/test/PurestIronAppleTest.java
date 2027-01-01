@@ -207,6 +207,13 @@ public class PurestIronAppleTest {
 
 						if (read(file).contains("golden_apple")) {
 							found.computeIfAbsent(folder, key -> new TreeSet<>()).add(name);
+
+							if (folder.equals("structure")) {
+								net.minecraft.nbt.CompoundTag tag = net.minecraft.nbt.NbtIo.readCompressed(file, net.minecraft.nbt.NbtAccounter.unlimitedHeap());
+								System.out.println("APPLE size " + tag.get("size") + ", entities " + tag.getListOrEmpty("entities").size());
+								Stream.of("blocks", "entities").flatMap(list -> tag.getListOrEmpty(list).compoundStream()).filter(part -> part.toString().contains("golden_apple"))
+										.forEach(part -> System.out.println("APPLE in it " + part + " which is " + tag.getListOrEmpty("palette").getCompoundOrEmpty(part.getIntOr("state", 0))));
+							}
 						}
 					}
 				}
@@ -778,6 +785,8 @@ public class PurestIronAppleTest {
 			long[] start = {0L};
 			sequence.thenExecute(() -> {
 				player[0] = KatanaTest.fighter(helper, 1.5, 3.5, KatanaTest.katana(), KatanaTest.katana());
+				// A wither shoots all the same.
+				player[0].setInvulnerable(true);
 				target[0] = helper.spawnWithNoFreeWill(type, new Vec3(3.5, 1.0, 3.5));
 				target[0].getAttribute(Attributes.MAX_HEALTH).setBaseValue(KatanaTest.HUGE);
 				target[0].getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1.0);
