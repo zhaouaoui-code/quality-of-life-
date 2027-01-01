@@ -311,7 +311,8 @@ public class ShroomlordSpore extends Projectile {
 
 	/** Nothing that somebody rides holds him. The game would set him down beside it, maybe on the side of the shroomlord, where it would be in his way. */
 	private static void liftOut(ServerLevel level, LivingEntity victim, Entity vehicle) {
-		Vec3 top = new Vec3(victim.getX(), Math.max(victim.getY(), vehicle.getBoundingBox().maxY), victim.getZ());
+		// A little above it, because the game already calls it a collision if he touches a boat.
+		Vec3 top = new Vec3(victim.getX(), Math.max(victim.getY(), vehicle.getBoundingBox().maxY + 0.01), victim.getZ());
 		victim.stopRiding();
 
 		if (level.noCollision(victim, victim.getBoundingBox().move(top.subtract(victim.position())))) {

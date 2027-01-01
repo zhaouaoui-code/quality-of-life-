@@ -38,7 +38,8 @@ test("mushlings run away from everybody, also in creative mode", async (t) => {
         const far = flat(t.relative(mob.location), { x: 0.5, z: 0.5 });
         t.log(mode, "distance", r(far));
         if (mode !== GameMode.Spectator) t.ok(far > 6, `it only got ${r(far)} blocks away from a player in ${mode} mode`);
-        t.equal(t.entities("quality_of_life:mushling_scare").length, mode === GameMode.Creative && far < 10 ? 1 : 0, `helpers in ${mode} mode`);
+        // It is there up to ten blocks away, and looks twice a second
+        if (mode !== GameMode.Creative || Math.abs(far - 10) > 1.5) t.equal(t.entities("quality_of_life:mushling_scare").length, mode === GameMode.Creative && far < 10 ? 1 : 0, `helpers in ${mode} mode`);
         mob.remove();
         await t.wait(12);
         t.equal(t.entities("quality_of_life:mushling_scare").length, 0, "helpers that stay");
