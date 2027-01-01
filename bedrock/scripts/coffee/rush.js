@@ -7,8 +7,8 @@ import { playSound } from "../lib/places.js";
 
 /** How many seconds are left, and how much hunger somebody has only been lent. */
 const LEFT = "quality_of_life:coffee_rush", LENT = "quality_of_life:coffee_rush_lent";
-/** What moving a block further costs while somebody sprints, with a little more because the game rounds. What a jump costs then. */
-const PER_BLOCK = 0.105, JUMP = 0.2;
+/** What moving a block further costs at most while somebody sprints, with room to spare because the game rounds: it takes 0.1. What a jump costs then. */
+const PER_BLOCK = 0.14, JUMP = 0.2;
 /** Nobody moves further in one tick without teleporting. */
 const FASTEST = 2;
 /** The game takes a point of food when somebody is this exhausted. */
@@ -113,8 +113,7 @@ function giveBack(player, before) {
     // Too much of it turns into a point of food
     const turned = now.exhaustion < before.exhaustion, cost = now.exhaustion - before.exhaustion + (turned ? POINT : 0);
     const way = Math.hypot(now.at.x - before.at.x, now.at.y - before.at.y, now.at.z - before.at.z);
-    const hasJumped = before.isOnGround && !now.isOnGround && now.at.y > before.at.y;
-    const mine = Math.min(cost, Math.min(way, FASTEST) * PER_BLOCK + (hasJumped ? JUMP : 0));
+    const mine = Math.min(cost, Math.min(way, FASTEST) * PER_BLOCK + (before.isOnGround && now.isOnGround ? 0 : JUMP));
     if (mine <= 0) return;
     const left = now.exhaustion - mine;
     setNeed(player, "exhaustion", left < 0 && turned ? left + POINT : left);

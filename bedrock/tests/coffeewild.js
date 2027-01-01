@@ -23,7 +23,20 @@ async function visit(middle, look) {
         await system.waitTicks(5);
     }
 }
-const findBiome = (biome) => world.getDimension("overworld").calculateClosestBiomeFromSeed({ x: 0, y: 80, z: 0 }, `minecraft:${biome}`);
+/** A place well inside of a biome, if there is one not too far away: the nearest one is always at its edge. */
+function findBiome(biome) {
+    const closest = (x, z) => world.getDimension("overworld").calculateClosestBiomeFromSeed({ x, y: 80, z }, `minecraft:${biome}`);
+    const isIn = (x, z) => { const found = closest(x, z); return found && Math.hypot(found.x - x, found.z - z) < 12; };
+    const first = closest(0, 0);
+    let best = first, most = -1;
+    for (let i = 0; first && i < 25; i++) {
+        const x = Math.floor(first.x) + ((i % 5) - 2) * 90, z = Math.floor(first.z) + (Math.floor(i / 5) - 2) * 90;
+        if (!isIn(x, z)) continue;
+        const around = [[48, 0], [-48, 0], [0, 48], [0, -48]].filter(([dx, dz]) => isIn(x + dx, z + dz)).length;
+        if (around > most) [best, most] = [{ x, y: 80, z }, around];
+    }
+    return best;
+}
 
 test("bushes grow in savannas and jungles", async (t) => {
     const missing = [], all = [];
@@ -94,11 +107,14 @@ for (const biome of ["desert", "mesa"]) {
             const player = somebody(t, overworld, at(0, 0, 0), `digger_${biome}`);
             await t.wait(20);
             player.setItem(new ItemStack(PAN, 5), 0, true);
+            // A simulated player needs a break between two things that it does
+            const again = async (action, what) => { await t.until(action, 20, what); };
+            /** Clicks on a block and goes on holding the button, like everybody: first the block is asked, then the item is used. */
             const hold = async (x, y, z) => {
                 player.lookAtBlock(at(x, y, z));
                 await t.wait(3);
-                player.useItemInSlotOnBlock(0, at(x, y, z), Direction.Up);
-                player.useItemInSlot(0);
+                await again(() => player.useItemInSlotOnBlock(0, at(x, y, z), Direction.Up), "a click on a block");
+                await again(() => player.useItemInSlot(0), "holding the button");
             };
             const letGo = async () => { player.stopUsingItem(); player.stopInteracting(); await t.wait(8); };
             const pans = () => player.getComponent("minecraft:inventory").container.getItem(0)?.amount ?? 0;
@@ -149,7 +165,7 @@ for (const biome of ["desert", "mesa"]) {
             t.equal(`${block(0, 0, 2).typeId} ${block(0, 1, 2).typeId} ${pans()}`, `minecraft:sand ${PAN} 4`, "sneaking");
             player.lookAtBlock(at(2, 0, 2));
             await t.wait(3);
-            player.useItemInSlotOnBlock(0, at(2, 0, 2), Direction.Up);
+            await again(() => player.useItemInSlotOnBlock(0, at(2, 0, 2), Direction.Up), "a click on stone");
             await t.wait(3);
             await letGo();
             t.equal(`${block(2, 1, 2).typeId} ${pans()}`, `${PAN} 3`, "on stone");
@@ -181,14 +197,16 @@ test("how much gold there is", async (t) => {
                 player.lookAtBlock(at(x, 0, z + 2));
             }
             await t.wait(4);
-            for (const { player } of players) player.useItemInSlot(0);
+            for (const { player } of players) await t.until(() => player.useItemInSlot(0), 20, "holding the button");
             const found = {};
             let blocks = 0;
             for (let tick = 0; tick < 1700; tick++) {
                 await t.wait(1);
-                for (const { x, z } of players) {
+                for (const one of players) {
+                    const { x, z } = one;
                     if (block(x, 0, z + 2).typeId !== "minecraft:air") continue;
                     blocks++;
+                    one.blocks = (one.blocks ?? 0) + 1;
                     set(x, 0, z + 2, "minecraft:sand");
                 }
                 for (const { item, stack } of nuggets()) {
@@ -197,7 +215,7 @@ test("how much gold there is", async (t) => {
                 }
             }
             const finds = Object.values(found).reduce((sum, n) => sum + n, 0);
-            t.log(biome, blocks, "blocks", finds, "with gold, nuggets at once", found, "one in", (blocks / finds).toFixed(2));
+            t.log(biome, blocks, "blocks", finds, "with gold, nuggets at once", found, "one in", (blocks / finds).toFixed(2), "by each", players.map((one) => one.blocks ?? 0).join(" "));
             t.ok(blocks > 600, `only ${blocks} blocks`);
             t.near(finds / blocks, 1 / odds, 4 * Math.sqrt((1 / odds) * (1 - 1 / odds) / blocks), `${biome}: share of blocks with gold`);
             t.equal(Object.keys(found).join(), most === 1 ? "1" : "1,2", "nuggets at once");

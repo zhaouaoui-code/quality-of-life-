@@ -9,7 +9,7 @@ NAMES = {"dark": "Dark Roast", "mid": "Mid Roast", "light": "Light Roast"}
 PLACES = 9
 # How far the places in a pan are apart, in pixels
 APART = 3.7
-GROUND = ["grass_block", "dirt", "coarse_dirt", "podzol", "rooted_dirt", "mycelium", "mud", "muddy_mangrove_roots", "moss_block", "pale_moss_block", "farmland"]
+GROUND = ["grass_block", "dirt", "coarse_dirt", "podzol", "dirt_with_roots", "mycelium", "mud", "muddy_mangrove_roots", "moss_block", "pale_moss_block", "farmland"]
 GOLDEN = ["sand", "red_sand", "gravel"]
 
 
@@ -35,8 +35,12 @@ def bush(pack):
     pack.geometry("blocks/coffee_bush", "quality_of_life.coffee_bush", bones, (16, 16))
     materials = {material: {"texture": pack.block_texture(source.split("/")[-1]), "render_method": "alpha_test_single_sided", "ambient_occlusion": 0.0, "face_dimming": False}
                  for material, source in textures.items() if material != "particle"}
+    shears = [{"condition": "match_tool", "minecraft:match_tool_filter_any": ["minecraft:is_shears"]}]
     pack.behavior("loot_tables/quality_of_life/blocks/coffee_bush.json", {"pools": [
-        {"rolls": 1, "entries": [{"type": "item", "name": full("coffee_berries"), "functions": [{"function": "set_count", "count": {"min": 2, "max": 3}}]}]},
+        {"rolls": 1, "conditions": shears, "entries": [{"type": "item", "name": full("coffee_bush")}]},
+        # The game can't ask for everything but shears
+        {"rolls": 1, "entries": [{"type": "item", "name": full("coffee_berries"), "functions": [
+            {"function": "set_count", "count": {"min": 2, "max": 3}}, {"function": "set_count", "count": 0, "conditions": shears}]}]},
     ]})
     pack.block("coffee_bush", {
         "geometry": "geometry.quality_of_life.coffee_bush",
@@ -61,8 +65,8 @@ def bush(pack):
 
 def bushes(pack):
     """Small groups of them in savannas and jungles. They come before trees and grass, because the ground can't be found below a tree."""
-    def around(far):
-        return {"distribution": "gaussian", "extent": [-far, far]}
+    def within(low, high):
+        return {"distribution": "uniform", "extent": [low, high]}
 
     pack.behavior("features/coffee_bush.json", {"format_version": "1.13.0", "minecraft:single_block_feature": {
         "description": {"identifier": full("coffee_bush")},
@@ -75,7 +79,7 @@ def bushes(pack):
         "description": {"identifier": full("coffee_bush_group")},
         "places_feature": full("coffee_bush"),
         "project_input_to_floor": True,
-        "distribution": {"iterations": "math.random_integer(3, 6)", "x": around(4), "y": 0, "z": around(4)},
+        "distribution": {"iterations": "math.random_integer(2, 5)", "x": within(-3, 3), "y": 0, "z": within(-3, 3)},
     }})
     pack.behavior("feature_rules/coffee_bushes.json", {"format_version": "1.13.0", "minecraft:feature_rules": {
         "description": {"identifier": full("coffee_bushes"), "places_feature": full("coffee_bush_group")},
@@ -83,7 +87,7 @@ def bushes(pack):
             {"test": "has_biome_tag", "operator": "==", "value": tag} for tag in ("savanna", "jungle")]}]},
         "distribution": {
             "iterations": 1, "scatter_chance": {"numerator": 1, "denominator": 2},
-            "x": {"distribution": "uniform", "extent": [0, 15]}, "y": "q.heightmap(v.worldx, v.worldz)", "z": {"distribution": "uniform", "extent": [0, 15]},
+            "x": within(0, 15), "y": "q.heightmap(v.worldx, v.worldz)", "z": within(0, 15),
         },
     }})
 
@@ -135,9 +139,9 @@ def pan(pack):
     pack.block("pan", {
         "geometry": shown(),
         "material_instances": {"*": materials["sticks"], **materials},
-        "collision_box": {"origin": [-7.5, 0, -7.5], "size": [15, 4, 15]},
+        "collision_box": [{"min": [0.5, 0, 0.5], "max": [15.5, 4, 15.5]}],
         "selection_box": {"origin": [-7.5, 0, -7.5], "size": [15, 4, 15]},
-        "destructible_by_mining": {"base_time_to_destroy": 0.75},
+        "destructible_by_mining": {"base_time_to_destroy": 0.5},
         "destructible_by_explosion": {"explosion_resistance": 0.5},
         "light_dampening": 0,
         "map_color": "#8f7748",

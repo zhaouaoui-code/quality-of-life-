@@ -98,7 +98,7 @@ async function craft(t, x, things, z = 0) {
 test("measure the clock", async (t) => {
     const clock = () => `${world.getAbsoluteTime()} day ${world.getDay()} time ${world.getTimeOfDay()} tick ${system.currentTick}`;
     t.log("start", clock());
-    for (const command of ["time add 1000", "time add 1d", "time add 24000", "time set day", "time set 13000", "time set noon", "time set 6000", "time set 0"]) {
+    for (const command of ["time add 1000", "time add 24000", "time set day", "time set 13000", "time set noon", "time set 6000", "time set 0"]) {
         const done = world.getDimension("overworld").runCommand(command).successCount;
         await t.wait(1);
         t.log(command, done, clock());
@@ -240,17 +240,18 @@ test("a bush where it can stand, and what ends it", async (t) => {
     t.near(t.relative(player.location).y, 0, 0.1, "somebody stands in it");
     t.equal(t.health(player), 20, "it does not hurt");
     for (const item of t.entities("minecraft:item")) item.remove();
-    // water, a missing ground, an explosion, a piston
-    t.set(-8, 0, 1, "minecraft:water");
-    t.set(-6, -1, 0, "minecraft:air");
-    await t.wait(20);
-    for (const [x, what] of [[-8, "water"], [-6, "no ground"]]) {
+    // water, a missing ground, an explosion
+    t.set(-8, 1, 0, "minecraft:flowing_water");
+    t.set(-4, -1, 0, "minecraft:air");
+    await t.wait(40);
+    for (const [x, what] of [[-8, "water"], [-4, "no ground"]]) {
         t.ok(t.block(x, 0, 0).typeId !== BUSH, `it survives ${what}`);
         const berries = t.entities("minecraft:item").filter((item) => Math.abs(item.location.x - t.at(x + 0.5, 0, 0).x) < 3);
         t.log(what, berries.map((item) => `${item.getComponent("minecraft:item").itemStack.typeId} ${item.getComponent("minecraft:item").itemStack.amount}`));
     }
     t.ok(t.dropped(BERRIES) >= 4, `only ${t.dropped(BERRIES)} berries from water and missing ground`);
     for (const item of t.entities("minecraft:item")) item.remove();
+    t.fill(-20, 0, -4, 0, 3, 4, "minecraft:air");
     t.fill(10, -1, 10, 14, -1, 14, "minecraft:dirt");
     t.fill(10, 0, 10, 14, 0, 14, BUSH);
     await t.wait(2);
@@ -559,22 +560,34 @@ test("drinking coffee", async (t) => {
     t.equal((await rushOf(t, player)).left, 0, "after its time");
 }, { ticks: 900 });
 
-/** Runs for some ticks, and tells how much food that cost in all. */
+/** Runs for some ticks, and tells how much food that cost in all. Simulated players never get hungry by themselves, so this takes what the game takes from everybody else. */
 async function run(t, player, { ticks = 60, sprint = true, jumps = false } = {}) {
     player.teleport(t.at(0.5, 0, -29.5));
     await t.wait(10);
     const total = () => need(player, "hunger") + need(player, "saturation") - need(player, "exhaustion") / 4;
     const before = total(), from = player.location;
+    const set = (name, value) => player.getComponent(`minecraft:player.${name}`).setCurrentValue(value);
+    const tire = (amount) => {
+        const all = need(player, "exhaustion") + amount;
+        set("exhaustion", all >= 4 ? all - 4 : all);
+        if (all >= 4) need(player, "saturation") > 0 ? set("saturation", Math.max(need(player, "saturation") - 1, 0)) : set("hunger", need(player, "hunger") - 1);
+    };
     player.isSprinting = sprint;
     player.moveToLocation(t.at(0.5, 0, 35), { speed: 1 });
+    let took = 0, last = { at: player.location, isOnGround: true };
     for (let i = 0; i < ticks; i++) {
         if (jumps && player.isOnGround && i % 12 === 5) player.jump();
         await t.wait(1);
+        const now = { at: player.location, isOnGround: player.isOnGround };
+        const cost = (sprint ? Math.hypot(now.at.x - last.at.x, now.at.z - last.at.z) * 0.1 : 0) + (last.isOnGround && !now.isOnGround && now.at.y > last.at.y ? (sprint ? 0.2 : 0.05) : 0);
+        took += cost / 4;
+        if (cost) tire(cost);
+        last = now;
     }
     player.stopMoving();
     player.isSprinting = false;
     await t.wait(5);
-    return { cost: +(before - total()).toFixed(4), way: +(player.location.z - from.z).toFixed(1) };
+    return { cost: +(before - total()).toFixed(4), took: +took.toFixed(4), way: +(player.location.z - from.z).toFixed(1) };
 }
 
 test("sprinting costs nothing with coffee", async (t) => {
@@ -594,9 +607,8 @@ test("sprinting costs nothing with coffee", async (t) => {
     player.getComponent("minecraft:player.exhaustion").setCurrentValue(3.95);
     results.edge = await run(t, player, { jumps: true });
     t.log(results, needs(player));
-    t.ok(results.plain.cost > 0.1, "sprinting costs something without coffee");
-    for (const name of ["coffee", "coffeeJumps", "edge"]) t.near(results[name].cost, 0, 0.02, name);
-    t.near(results.coffeeWalk.cost, results.walk.cost, 0.03, "jumping without sprinting");
+    for (const name of ["plain", "jumps", "walk", "coffeeWalk"]) t.ok(results[name].cost > 0.04 && Math.abs(results[name].cost - results[name].took) < 0.01, `${name}: ${results[name].cost} of ${results[name].took}`);
+    for (const name of ["coffee", "coffeeJumps", "edge"]) t.near(results[name].cost, 0, 0.005, name);
 }, { ticks: 1200 });
 
 test("hungry people can sprint with coffee", async (t) => {
