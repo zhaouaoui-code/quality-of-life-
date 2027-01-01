@@ -566,7 +566,7 @@ test("how he dies", async (t) => {
     t.log("experience later", player.getTotalXp(), t.entities("minecraft:xp_orb").length);
 }, { ticks: 500 });
 
-test("how long it takes to beat him with iron", async (t) => {
+for (const fight of [1, 2, 3, 4]) test(`how long it takes to beat him with iron, fight ${fight}`, async (t) => {
     const player = t.player(0, 0, -6);
     for (const [slot, part] of [["Head", "helmet"], ["Chest", "chestplate"], ["Legs", "leggings"], ["Feet", "boots"]]) t.wear(player, slot, `minecraft:iron_${part}`);
     t.hold(player, "minecraft:iron_sword");
@@ -576,6 +576,7 @@ test("how long it takes to beat him with iron", async (t) => {
     await t.wait(70);
     const start = system.currentTick;
     let lowest = 20, deaths = 0;
+    const trace = [], hits = watchSpores(t);
     for (let i = 0; i < 1600 && lord.isValid && act(lord) !== 9; i++) {
         await t.wait(1);
         if (!lord.isValid) break;
@@ -587,12 +588,14 @@ test("how long it takes to beat him with iron", async (t) => {
                 player.attackEntity(near);
             }
         }
+        if (i % 40 === 0 && i > 400) trace.push([i, act(lord), r(t.health(lord)), short(t.relative(lord.location)), short(t.relative(player.location)), player.getEffects().map((e) => e.typeId.slice(0, 4)).join(), r(t.health(player)), lord.getComponent("minecraft:movement").currentValue, player.hasTag("quality_of_life:shroomlord_prey") ? "prey" : "", r(lord.getVelocity().z), hits.length, JSON.stringify(hits.filter((hit) => !`${hit[2]}`.includes("shroomlord")).slice(-1))]);
         lowest = Math.min(lowest, t.health(player));
         if (t.health(player) <= 2) {
             deaths++;
             player.getComponent("minecraft:health").resetToMaxValue();
         }
     }
+    for (let i = 0; i < trace.length; i += 4) t.log("trace", trace.slice(i, i + 4));
     t.log("beaten after", system.currentTick - start, "ticks", lord.isValid ? t.health(lord) : "dead", "lost lives", deaths, "damage taken", r(hurt.reduce((n, h) => n + h.damage, 0)), hurt.map((h) => `${h.damage}${h.cause[0]}`).join(" "));
 }, { ticks: 2000 });
 
