@@ -15,6 +15,7 @@ def build(pack):
         "wave_ball": {"gravity": 0.03, "power": 1.5, "inertia": 1, "liquid_inertia": 1, "anchor": "eye_height", "offset": [0, -0.1, 0], "on_hit": {"remove_on_hit": {}}},
         "test_empty": {"gravity": 0.0, "power": 1.5, "inertia": 1, "liquid_inertia": 1, "on_hit": {}},
         "test_ignore": {"gravity": 0.0, "power": 1.5, "inertia": 1, "liquid_inertia": 1, "ignored_entities": ["minecraft:cow", "minecraft:player"], "on_hit": {"remove_on_hit": {}}},
+        "test_hurt": {"gravity": 0.0, "power": 1.5, "inertia": 1, "liquid_inertia": 1, "multiple_targets": True, "crit_particle_on_hurt": True, "destroy_on_hurt": True, "on_hit": {}},
         "test_many": {"gravity": 0.0, "power": 1.5, "inertia": 1, "liquid_inertia": 1, "multiple_targets": True, "on_hit": {}},
     }.items():
         pack.behavior(f"entities/{name}.json", {"format_version": "1.26.70", "minecraft:entity": {

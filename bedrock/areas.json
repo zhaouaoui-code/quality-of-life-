@@ -9,6 +9,7 @@
   "gremlins": [],
   "elementals": [],
   "shulkers": [],
+  "mansions": ["elementals"],
   "dynamite": [],
   "lightning": [],
   "hammer": ["lightning"]

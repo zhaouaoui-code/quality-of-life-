@@ -97,6 +97,9 @@ class Server:
     def _read(self):
         for line in self.process.stdout:
             print(line.rstrip(), flush=True)
+            # A test that wants to read the answer of a command in the log writes this line
+            if "[CONSOLE] " in line:
+                self.say(line.split("[CONSOLE] ", 1)[1].strip())
             with self.seen:
                 self.lines.append(line.rstrip())
                 self.seen.notify_all()
