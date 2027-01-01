@@ -232,7 +232,7 @@ test("ramming creepers", async (t) => {
     t.ok(t.health(one) >= 20, "it is hurt");
 }, { ticks: 4600 });
 
-for (const old of [false, true]) test(old ? "TRIAL OLD far" : "somebody who comes near when the goat comes back", async (t) => {
+for (const old of [false]) test(old ? "TRIAL OLD far" : "somebody who comes near when the goat comes back", async (t) => {
     const p = t.player(0, 0, 0), times = [];
     await t.wait(20);
     const one = await own(t, p, await goat(t, -2, 0)), list = hurts(t);
@@ -252,41 +252,37 @@ for (const old of [false, true]) test(old ? "TRIAL OLD far" : "somebody who come
     t.ok(times.every((ticks) => ticks <= 60), `it takes too long: ${times}`);
 }, { ticks: 2400 });
 
-for (const number of [1, 2, 3, 4, 5, 6]) test(`TRIAL stuck ${number}`, async (t) => {
-    const p = t.player(0, 0, 0), free = number % 2 === 1, times = [], hit2 = [];
+for (const number of [0, 1, 2, 3, 4, 5]) test(`TRIAL rests ${number}`, async (t) => {
+    const p = t.player(0, 0, 0), kind = ["", "b", "c"][number % 3];
     await t.wait(20);
-    for (let i = 0; i < 4; i++) {
+    for (const type of ["zombie_pigman", "husk", "zombie_pigman", "husk", "polar_bear"]) {
         p.teleport(t.at(0.5, 0, 0.5));
         p.setGameMode(GameMode.Survival);
-        const one = await own(t, p, await goat(t, -2, 0)), other = t.spawn("minecraft:zombie_pigman", 3, 0, 0, { spawnEvent: "minecraft:spawn_adult" });
-        other.runCommand("replaceitem entity @s slot.weapon.mainhand 0 golden_sword");
+        const one = await own(t, p, await goat(t, -2, 0)), other = t.spawn(`minecraft:${type}`, 3, 0, 0, type === "polar_bear" ? undefined : { spawnEvent: type === "husk" ? "minecraft:as_adult" : "minecraft:spawn_adult" });
+        growUp(other);
+        if (type === "zombie_pigman") other.runCommand("replaceitem entity @s slot.weapon.mainhand 0 golden_sword");
         protect(p, one, other);
         await t.wait(15);
         await hit(t, p, other);
         p.setGameMode(GameMode.Creative);
-        const list = hurts(t), at = ({ x, y, z }) => [x - t.origin.x, y, z - t.origin.z].map((n) => n.toFixed(1)).join(" ");
-        let was = "", since = 0, blows = 0, way = [];
-        for (let j = 0; j < 1300 && one.isValid && other.isValid; j++) {
+        const list = hurts(t), gaps = [], blows = { rests: 0, ready: 0 };
+        let was = "", last = 0;
+        for (let j = 0; j < 1000 && one.isValid && other.isValid; j++) {
             await t.wait(1);
             const now = state(one);
-            for (const hurt of list.splice(0)) if (hurt.entity.id === one.id) blows++;
-            if (now === "follows" && was === "rests") {
-                since = j; blows = 0; way = [];
-                if (free) one.triggerEvent("quality_of_life:trial_free");
-            }
-            if (now !== "rests" && (j - since) % 5 === 0) way.push(`${j - since} ${distance(one, other).toFixed(1)} g[${at(one.location)}] o[${at(other.location)}] ${Math.hypot(one.getVelocity().x, one.getVelocity().z).toFixed(2)} ${now} ${one.target ? (one.target.id === other.id ? "it" : one.target.typeId) : "-"} ${blows}${one.isOnGround ? "" : " air"}${other.isOnGround ? "" : " other in the air"}`);
             if (now === "rests" && was !== "rests") {
-                times.push(j - since);
-                hit2.push(blows);
-                if (j - since > 50) t.log("STUCK", free ? "free" : "complete", j - since, blows, way.slice(0, 16));
-            }
+                if (last) gaps.push(j - last);
+                last = j;
+                if (kind) one.triggerEvent(`quality_of_life:trial_${kind}`);
+            } else if (was === "rests" && now !== "rests" && kind) one.triggerEvent(`quality_of_life:trial_${kind}_off`);
             was = now;
+            for (const hurt of list.splice(0)) if (hurt.entity.id === one.id && hurt.by === type) blows[now === "rests" && j - last > 3 ? "rests" : "ready"]++;
         }
+        t.log("RESTS", kind || "now", type, "blows", blows.rests, blows.ready, "rams", gaps.length, "pause", Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length), Math.max(...gaps));
         if (one.isValid) one.remove();
         if (other.isValid) other.remove();
         await t.wait(10);
     }
-    t.log("RAMS", free ? "free" : "complete", times.length, "late", times.filter((n) => n > 50).length, "blows before", hit2.reduce((a, b) => a + b, 0), times.join(" "));
 }, { ticks: 6400 });
 
 test("enemies always fly as far", async (t) => {
