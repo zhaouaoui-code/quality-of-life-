@@ -562,18 +562,22 @@ public class DashPlaythroughTest extends Playthrough {
 		check(wrong.isEmpty(), "Wrong: " + wrong);
 	}
 
-	/** A jump doesn't carry them over fences and walls, no matter when they press the key. */
+	/** A jump doesn't carry them over fences and walls, no matter when they press the key. But they get up on a block, also behind a gap. */
 	private void jumpAtFences() {
 		Map<String, BlockState> obstacles = new TreeMap<>(Map.of(
 				"a fence", Blocks.OAK_FENCE.defaultBlockState().setValue(FenceBlock.EAST, true).setValue(FenceBlock.WEST, true),
 				"a cobblestone wall", Blocks.COBBLESTONE_WALL.defaultBlockState().setValue(WallBlock.EAST, WallSide.LOW).setValue(WallBlock.WEST, WallSide.LOW),
-				"one block", Blocks.STONE_BRICKS.defaultBlockState()));
+				"one block", Blocks.STONE_BRICKS.defaultBlockState(),
+				"one block behind a gap", Blocks.STONE_BRICKS.defaultBlockState()));
 		Map<String, String> ends = new TreeMap<>();
 		List<String> wrong = new ArrayList<>();
 		obstacles.forEach((name, state) -> {
 			for (int ticks : new int[] {1, 3, 5, 7}) {
 				clear();
-				server(level -> box(level, -12, 0, 3, 12, 0, 3, state));
+				server(level -> {
+					box(level, -12, 0, 3, 12, 0, 3, state);
+					box(level, -12, -1, 0, 12, -1, 2, (name.endsWith("gap") ? Blocks.AIR : Blocks.GRASS_BLOCK).defaultBlockState());
+				});
 				ready();
 				int corrections = SlowConnection.CORRECTIONS.get();
 				context.getInput().holdKeyFor(options -> options.keyJump, 1);
@@ -584,7 +588,7 @@ public class DashPlaythroughTest extends Playthrough {
 				Vec3 end = place();
 				ends.merge(name, String.format(Locale.ROOT, "%.2f from %.2f", end.z, height), (first, second) -> first + ", " + second);
 
-				if (name.equals("one block") ? end.z < 5.9 : end.z < 2.9 || end.z > 3.1) {
+				if (name.startsWith("one block") ? end.z < 5.9 : end.z < 2.9 || end.z > 3.1) {
 					wrong.add(name + " from " + height + ": " + end);
 				}
 
@@ -593,6 +597,7 @@ public class DashPlaythroughTest extends Playthrough {
 				}
 			}
 		});
+		server(level -> box(level, -12, -1, 0, 12, -1, 2, Blocks.GRASS_BLOCK.defaultBlockState()));
 		measured("with something at 3.0, a dash out of a jump ends at (from how high): %s", ends);
 		clear();
 		check(wrong.isEmpty(), "Wrong: " + wrong);
