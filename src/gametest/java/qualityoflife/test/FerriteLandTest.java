@@ -74,9 +74,9 @@ public class FerriteLandTest extends CaveFilms {
 	private List<FerriteCavePiece> withMineshafts() {
 		List<FerriteCavePiece> some = new ArrayList<>();
 
-		for (int ring = 0; ring <= 8 && some.size() < 2; ring++) {
-			int x = ring == 0 ? 0 : (int) Math.round(Math.sin(ring * Math.PI / 4)) * 2 * RADIUS;
-			int z = ring == 0 ? 0 : (int) Math.round(Math.cos(ring * Math.PI / 4)) * 2 * RADIUS;
+		for (int square = 0; square < 25 && some.size() < (square < 9 ? 2 : 1); square++) {
+			int x = (square * 7 % 25 / 5 - 2) * 2 * RADIUS;
+			int z = (square * 7 % 25 % 5 - 2) * 2 * RADIUS;
 			some.addAll(onServer(level -> {
 				Structures.World world = Caves.world(level);
 				return Caves.in(world, x, z, RADIUS).stream().map(FerriteCavePiece::of).filter(cave -> Caves.meetsMineshaft(world, cave)).limit(2).toList();

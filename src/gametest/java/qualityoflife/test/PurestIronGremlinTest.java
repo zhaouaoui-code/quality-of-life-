@@ -337,7 +337,7 @@ public class PurestIronGremlinTest {
 			ground.build("a room of cobblestone", Blocks.COBBLESTONE);
 		}).thenIdle(60);
 
-		for (int i = 0; i < 100; i++) {
+		for (int i = 0; i < 200; i++) {
 			sequence.thenExecute(() -> ground.spawnMany(found, 60)).thenIdle(1);
 		}
 

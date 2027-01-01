@@ -91,7 +91,7 @@ final class Caves {
 		return ChunkPos.rangeClosed(new ChunkPos(box.minX() >> 4, box.minZ() >> 4), new ChunkPos(box.maxX() >> 4, box.maxZ() >> 4))
 				.filter(pos -> placement.isStructureChunk(level.getChunkSource().getGeneratorState(), pos.x(), pos.z()))
 				.map(pos -> world.ask(mineshaft, pos, mineshaft.value().biomes()::contains)).filter(StructureStart::isValid).flatMap(start -> start.getPieces().stream())
-				.anyMatch(piece -> BlockPos.betweenClosedStream(piece.getBoundingBox()).filter(cave::isHollow).limit(20).count() == 20);
+				.anyMatch(piece -> BlockPos.betweenClosedStream(piece.getBoundingBox()).filter(cave::isHollow).limit(8).count() == 8);
 	}
 
 	static String size(FerriteCavePiece cave) {

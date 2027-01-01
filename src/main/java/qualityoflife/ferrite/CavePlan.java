@@ -311,7 +311,7 @@ final class CavePlan {
 				Pocket pocket = random.nextInt(5) < 2 ? nearestPocket(x, z, floor, size + 14) : null;
 				floor = Math.min(highestFloor, pocket != null && i > 0 ? pocket.floor + between(-2, 2) : floor);
 
-				if (floor >= LOWEST_FLOOR && hasRoom(x, z, floor, size, high)) {
+				if (floor >= LOWEST_FLOOR && hasRoom(x, z, floor, size, high) && !isCavern(x, z, floor, size, high)) {
 					rooms.add(room(x, z, floor, size, high));
 					break;
 				}
@@ -336,6 +336,19 @@ final class CavePlan {
 		}
 
 		return true;
+	}
+
+	/** Whether the land already has a large hole there, in which nothing would be left of a room. */
+	private boolean isCavern(double x, double z, double floor, double size, double high) {
+		int holes = 0;
+
+		for (int i = 0; i < 75; i++) {
+			double atX = x + (i / 15 - 2) * 0.4 * size;
+			double atZ = z + (i / 3 % 5 - 2) * 0.4 * size;
+			holes += isRock((int) Math.round(atX), (int) Math.round(floor + (i % 3 + 0.5) / 3 * high), (int) Math.round(atZ)) ? 0 : 1;
+		}
+
+		return holes > 30;
 	}
 
 	private Room room(double x, double z, double floor, double size, double high) {
