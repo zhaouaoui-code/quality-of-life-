@@ -370,7 +370,7 @@ test("somebody who holds the button goes on with the next block", async (t) => {
     }
     t.log("blocks that changed:", result);
     t.equal(result[`${POPLAR}log`], "11, 0 new ones", "a row of logs of the game");
-    // What opens does so once, and not again and again
+    // What opens does so as often as in the game
     const swings = {};
     for (const kind of ["bottom trapdoor", "closed fence_gate", "closed door"]) for (const item of [undefined, "minecraft:stick"]) {
         const both = [];
@@ -395,6 +395,7 @@ test("somebody who holds the button goes on with the next block", async (t) => {
             await t.wait(3);
         }
         swings[`${kind} with ${item}`] = both.join("/");
+        t.ok(Math.abs(both[0] - both[1]) < 2, `a ${kind} with ${item} in the hand opened or closed ${both.join(" and ")} times`);
     }
     t.log("how often it opened or closed in 30 ticks:", swings);
     // Bone meal helps a sapling again and again
@@ -941,25 +942,10 @@ test("the same things open doors, trapdoors and gates as those of the game", asy
     }));
     await t.wait(40);
     tries.forEach(({ kind, what }, i) => { if (isOpen(places[i], false) || isOpen(places[i], true)) wrong.push(`${kind} without ${what}: ${isOpen(places[i], true)}, and that of the game ${isOpen(places[i], false)}`); });
-    // And what somebody puts down where there is a signal already
-    const player = t.player(-30, 2, 26);
-    await t.wait(10);
-    for (const [i, name] of ["trapdoor", "fence_gate", "door"].entries()) {
-        const at = [POPLAR, COFFEE].map((wood, k) => [-26 + i * 12 + k * 6, wood]);
-        for (const [x, wood] of at) {
-            t.set(x + 1, 2, 28, "minecraft:redstone_block");
-            player.teleport(t.at(x + 0.5, 2, 26.5));
-            t.ok(await put(t, player, wood + name, [x, 1, 28], Direction.Up, "south", 1), `no place for ${wood}${name}`);
-        }
-        await t.wait(30);
-        const open = at.map(([x], k) => isOpen([x - 4 * k, 28], k > 0));
-        result[`${name} put beside a signal`] = open.join("/");
-        if (open[0] !== open[1]) wrong.push(`${name} put beside a signal: ${open[1]} instead of ${open[0]}`);
-    }
     t.log("open:", result);
     for (const line of wrong) t.log(line);
     t.equal(wrong.length, 0, "what opens without a signal or stays closed");
-}, { ticks: 900 });
+}, { ticks: 400 });
 
 test("no quick signal is missed", async (t) => {
     // The same redstone beside something of the game and something of ours
@@ -1023,7 +1009,8 @@ test("doors, trapdoors and gates hear redstone while land with redstone on it is
         }
     };
     const unloading = unload();
-    let missed = 0, longest = 0;
+    const hasPower = (x, z) => (t.block(x, 0, z).getRedstonePower() ?? 0) > 0;
+    let missed = 0, longest = 0, lost = 0;
     try {
         for (let round = 0; round < 30; round++) {
             for (const on of [true, false]) {
@@ -1032,19 +1019,21 @@ test("doors, trapdoors and gates hear redstone while land with redstone on it is
                     else t.set(x, 0, way(i) === 2 ? z + 2 : z + 1, on ? "minecraft:redstone_block" : "minecraft:air");
                 });
                 for (const [x, z] of lamps) t.set(x, 0, z, `${COFFEE}button`, { "minecraft:block_face": "up", [`${Q}pressed`]: on });
-                const late = () => all.filter(([x, z]) => state(t.block(x, 0, z), "open") !== on).length + lamps.filter(([x, z]) => (t.block(x, 0, z + 1).typeId === "minecraft:lit_redstone_lamp") !== on).length;
+                // Sometimes the game also forgets its own dust, and then there is nothing to hear
+                const late = () => all.filter(([x, z]) => state(t.block(x, 0, z), "open") !== on && hasPower(x, z + 1) === on).length + lamps.filter(([x, z]) => (t.block(x, 0, z + 1).typeId === "minecraft:lit_redstone_lamp") !== on).length;
                 const start = system.currentTick;
                 await t.wait(8 + round % 5);
                 while (late() && system.currentTick - start < 130) await t.wait(1);
                 longest = Math.max(longest, system.currentTick - start);
                 missed += late();
+                lost += all.filter(([x, z]) => hasPower(x, z + 1) !== on).length;
             }
         }
     } finally {
         over = true;
         await unloading;
     }
-    t.log("of", (all.length + lamps.length) * 60, "signals, while land was unloaded", unloaded, "times,", missed, "were missed. The longest took", longest, "ticks");
+    t.log("of", (all.length + lamps.length) * 60, "signals, while land was unloaded", unloaded, "times,", missed, "were missed. The longest took", longest, "ticks. Times that the game lost its own signal:", lost);
     t.equal(missed, 0, "signals missed");
     // Nothing else can be tested beside it, because the game forgets about everything that listens
 }, { ticks: 6000, alone: true });

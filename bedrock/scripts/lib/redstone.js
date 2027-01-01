@@ -15,11 +15,38 @@ const IS_UNSURE = /(redstone_wire|door|gate|lamp|piston|dispenser|dropper|hopper
 /** @param {Block} block */
 export const hasPower = (block) => (block.getRedstonePower() ?? 0) > 0;
 
-/** Whether the power of a neighbor reaches us for sure. Most things give it to all sides, and so does a stone with a lever on its back. @param {Neighbor} neighbor */
-function gives({ other: { typeId, permutation }, way }) {
-    if (GIVES_AHEAD.test(typeId)) return (permutation.getState("minecraft:cardinal_direction") ?? permutation.getState("minecraft:facing_direction")) === way;
+/** These give it to everything around them. A stone with power doesn't always: beside a block of redstone it has some too. */
+const IS_SOURCE = /(redstone_block|lever|button|pressure_plate|redstone_torch|daylight_detector|daylight_detector_inverted|trapped_chest|target|lectern|sculk_sensor|detector_rail|tripwire_hook)$/;
+/** @type {Record<string, import("@minecraft/server").Vector3>} */
+const STEPS = { down: { x: 0, y: -1, z: 0 }, up: { x: 0, y: 1, z: 0 }, north: { x: 0, y: 0, z: -1 }, south: { x: 0, y: 0, z: 1 }, west: { x: -1, y: 0, z: 0 }, east: { x: 1, y: 0, z: 0 } };
+/** What the numbers of `facing_direction` mean. */
+const FACINGS = Object.keys(STEPS);
+
+/** @param {Neighbor} neighbor */
+const looksAtUs = ({ other: { permutation }, way }) => (permutation.getState("minecraft:cardinal_direction") ?? permutation.getState("minecraft:facing_direction")) === way;
+
+/** Whether a stone with this at one of its sides gives power to everything around it. @param {Neighbor} neighbor */
+function charges(neighbor) {
+    const { other: { permutation, typeId }, way } = neighbor;
+    if (GIVES_AHEAD.test(typeId)) return looksAtUs(neighbor);
+    if (typeId.endsWith("redstone_torch")) return way === "down";
+    if (/(redstone_wire|pressure_plate)$/.test(typeId)) return way === "up";
+    if (typeId === "minecraft:lever") return String(permutation.getState("lever_direction")).startsWith(way);
+    return typeId.endsWith("_button") && (permutation.getState("minecraft:block_face") ?? FACINGS[Number(permutation.getState("facing_direction"))]) === way;
+}
+
+/** Whether the power of a neighbor reaches us for sure. @param {Neighbor} neighbor */
+function gives(neighbor) {
+    const { other, way } = neighbor, { typeId } = other;
+    if (IS_UNSURE.test(typeId)) return false;
+    if (GIVES_AHEAD.test(typeId)) return looksAtUs(neighbor);
     // A torch gives nothing to what it stands on
-    return !IS_UNSURE.test(typeId) && !(way === "up" && typeId.endsWith("redstone_torch"));
+    if (IS_SOURCE.test(typeId)) return !(way === "up" && typeId.endsWith("redstone_torch"));
+    const { x, y, z } = other.location;
+    return Object.entries(STEPS).some(([side, step]) => {
+        const charger = blockAt(other.dimension, { x: x + step.x, y: y + step.y, z: z + step.z });
+        return charger !== undefined && hasPower(charger) && charges({ other: charger, way: side });
+    });
 }
 
 const JOINS_IN = 3, WATCH_FOR = 12;
