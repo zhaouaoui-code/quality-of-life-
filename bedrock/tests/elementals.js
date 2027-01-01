@@ -13,6 +13,9 @@ function still(t, type, x, y, z) {
     return mob;
 }
 
+/** Mobs like these vanish when no player is near. This one only watches. */
+const watcher = (t) => t.player(20, 0, 20, { mode: "Creative" });
+
 /** Writes down everybody who is hurt on the land of this test. */
 function hurts(t) {
     const list = [];
@@ -97,6 +100,7 @@ test("a graze leaves creative players alone, and fights back", async (t) => {
 });
 
 test("the ground shakes in a ring", async (t) => {
+    watcher(t);
     const graze = t.spawn(GRAZE, 0, 0, 0);
     // Something that it goes for, in a hole with a wall around
     t.fill(-5, 0, 2, 5, 1, 2, "minecraft:stone");
@@ -331,6 +335,7 @@ test("a wave leaves players alone who are not in the water", async (t) => {
 });
 
 test("a wave dries out", async (t) => {
+    watcher(t);
     const wave = t.spawn(WAVE, 0, 0, 0);
     await t.wait(30);
     t.equal(t.health(wave), 20, "not at once");

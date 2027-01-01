@@ -1,5 +1,5 @@
 import { EntityInitializationCause, world } from "@minecraft/server";
-import { playSound } from "../lib/places.js";
+import { blockAt, playSound } from "../lib/places.js";
 import { every } from "../lib/ticks.js";
 import { isPlayer } from "../lib/who.js";
 import { isFoe, outOfWall } from "./foes.js";
@@ -25,7 +25,16 @@ const balls = new Map();
 
 /** @param {Entity} entity @param {Entity | undefined} owner */
 function add(entity, owner) {
-    balls.set(entity.id, { entity, age: 0, size: owner?.typeId === "quality_of_life:wave" ? SMALL : LARGE, owner, wet: false });
+    const ball = { entity, age: 0, size: owner?.typeId === "quality_of_life:wave" ? SMALL : LARGE, owner, wet: false };
+    balls.set(entity.id, ball);
+    if (blockAt(entity.dimension, entity.location)?.typeId.endsWith("water")) setWet(ball, true);
+}
+
+/** Water carries it. @param {Ball} ball @param {boolean} wet */
+function setWet(ball, wet) {
+    ball.wet = wet;
+    const projectile = ball.entity.getComponent("minecraft:projectile");
+    if (projectile) projectile.gravity = wet ? 0 : WEIGHT;
 }
 
 /** Shoots one. @param {Entity} owner @param {Vector3} from @param {Vector3} velocity in blocks per tick */
@@ -57,11 +66,7 @@ every(1, () => {
         const { entity } = ball;
         if (!entity.isValid) balls.delete(id);
         else if (++ball.age >= LIFETIME) burst(ball, entity.location);
-        else if (entity.isInWater !== ball.wet) {
-            ball.wet = entity.isInWater;
-            const projectile = entity.getComponent("minecraft:projectile");
-            if (projectile) projectile.gravity = ball.wet ? 0 : WEIGHT;
-        }
+        else if (entity.isInWater !== ball.wet) setWet(ball, entity.isInWater);
     }
 });
 

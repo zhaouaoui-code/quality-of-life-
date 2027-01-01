@@ -150,7 +150,7 @@ def build_wave(pack):
         "type_family": {"family": ["wave", "guardian", "aquatic", "monster", "mob"]},
         "loot": loot(pack, "wave", "wave_rod"),
         "movement": {"value": .17},
-        "underwater_movement": {"value": .17},
+        "underwater_movement": {"value": .205},
         "movement.generic": {},
         "navigation.generic": {"is_amphibious": True, "can_swim": True, "can_walk": False, "can_sink": False, "can_breach": False, "can_path_over_water": False},
         "breathable": {"total_supply": 15, "suffocate_time": 0, "breathes_water": True, "breathes_air": True, "generates_bubbles": False},

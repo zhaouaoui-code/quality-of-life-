@@ -58,7 +58,6 @@ def build(pack):
             "minecraft:type_family": {"family": ["earthquake", "inanimate"]},
             "minecraft:collision_box": {"width": .1, "height": .1},
             "minecraft:physics": {"has_gravity": False, "has_collision": False},
-            "minecraft:pushable": {"is_pushable": False, "is_pushable_by_piston": False},
             "minecraft:damage_sensor": {"triggers": [{"cause": "all", "deals_damage": "no"}]},
             "minecraft:health": {"value": 1, "max": 1},
             "minecraft:timer": {"time": 2, "looping": False, "time_down_event": {"event": f"{NS}:gone"}},
