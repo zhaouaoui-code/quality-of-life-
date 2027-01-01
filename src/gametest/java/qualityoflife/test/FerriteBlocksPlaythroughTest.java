@@ -30,9 +30,11 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.ChatVisiblity;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.BiomeResolver;
@@ -46,6 +48,7 @@ import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.block.state.properties.StairsShape;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import qualityoflife.QualityOfLife;
@@ -105,6 +108,7 @@ public class FerriteBlocksPlaythroughTest extends Playthrough {
 			step("the stonecutter", this::cut);
 			step("placing", this::placeCorner);
 			step("button and pressure plate", this::openDoor);
+			step("no animals in the films", this::checkAnimals);
 		}
 
 		finish();
@@ -276,7 +280,22 @@ public class FerriteBlocksPlaythroughTest extends Playthrough {
 			}
 		});
 		petals();
+		clearAnimals();
 		context.waitTicks(40);
+	}
+
+	/** Or bees would come out of their nests all the time and fly in front of the camera. */
+	private void clearAnimals() {
+		server(level -> {
+			List<BlockPos> nests = ChunkPos.rangeClosed(ChunkPos.containing(this.place), 6).flatMap(chunk -> level.getChunk(chunk.x(), chunk.z()).getBlockEntitiesPos().stream()).filter(pos -> level.getBlockState(pos).is(BlockTags.BEEHIVES)).toList();
+			nests.forEach(pos -> level.setBlock(pos, Blocks.AIR.defaultBlockState(), QUIET));
+			level.getEntitiesOfClass(Mob.class, new AABB(this.place).inflate(112.0)).forEach(Mob::discard);
+		});
+	}
+
+	private void checkAnimals() {
+		List<Mob> animals = onServer(level -> level.getEntitiesOfClass(Mob.class, new AABB(this.place).inflate(40.0)));
+		check(animals.isEmpty(), "These were in the way of the films: " + animals);
 	}
 
 	private static boolean isTree(ServerLevel level, BlockPos pos) {
