@@ -120,7 +120,8 @@ public class CafeTreesTest {
 				String name = tree.kind.identifier().getPath();
 				// Where one is gone, another one may grow later.
 				List<BlockPos> logs = tree.logs().filter(pos -> trees.stream().noneMatch(other -> other != tree && other.blocks.containsKey(pos))).toList();
-				List<BlockPos> gone = logs.stream().filter(pos -> !level.getBlockState(pos).is(BlockTags.LOGS)).toList();
+				// The café has logs of its own.
+				List<BlockPos> gone = logs.stream().filter(pos -> box.isInside(pos) || !level.getBlockState(pos).is(BlockTags.LOGS)).toList();
 				helper.assertTrue(gone.isEmpty() || gone.size() == logs.size(), "Of the " + name + where + " with the logs " + logs + " only these are gone: " + gone);
 				boolean isGone = !gone.isEmpty();
 				// Trunks that touch are one tree.

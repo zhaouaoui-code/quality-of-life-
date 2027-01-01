@@ -30,7 +30,6 @@
 		"PlayerMixin",
 		"PrimedTntMixin",
 		"SensingMixin",
-		"ServerLevelMixin",
 		"ServerPlayerMixin",
 		"ShockedEntityMixin",
 		"SmithingTransformRecipeMixin",

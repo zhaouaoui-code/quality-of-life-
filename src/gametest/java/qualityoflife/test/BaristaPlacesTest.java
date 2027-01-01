@@ -150,6 +150,7 @@ public class BaristaPlacesTest {
 					+ villagers.stream().map(villager -> villager.getBrain().getActiveNonCoreActivity()).toList());
 			clocks.setTotalTicks(clock, day);
 			places.forEach(place -> leave(helper, place));
+			helper.assertTrue(walked[0] < walked[1] + 5.0, "Baristas walk " + walked[0] + " blocks at night, and librarians " + walked[1]);
 		}).thenSucceed();
 	}
 
