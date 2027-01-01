@@ -156,8 +156,9 @@ public class FerriteTest {
 	@GameTest
 	public void likeStoneForTheGame(GameTestHelper helper) {
 		BlockState ferrite = Ferrite.FERRITE.defaultBlockState();
-		Stream.of(BlockTags.DRIPSTONE_REPLACEABLE, BlockTags.SULFUR_SPIKE_REPLACEABLE, BlockTags.MOSS_REPLACEABLE, BlockTags.LUSH_GROUND_REPLACEABLE, BlockTags.AZALEA_ROOT_REPLACEABLE, BlockTags.SCULK_REPLACEABLE, BlockTags.SCULK_REPLACEABLE_WORLD_GEN)
+		Stream.of(BlockTags.DRIPSTONE_REPLACEABLE, BlockTags.MOSS_REPLACEABLE, BlockTags.LUSH_GROUND_REPLACEABLE, BlockTags.AZALEA_ROOT_REPLACEABLE, BlockTags.SCULK_REPLACEABLE, BlockTags.SCULK_REPLACEABLE_WORLD_GEN)
 				.forEach(tag -> helper.assertTrue(ferrite.is(tag) && Blocks.STONE.defaultBlockState().is(tag), "Ferrite is not in " + tag.location()));
+		helper.assertTrue(ferrite.is(BlockTags.SULFUR_SPIKE_REPLACEABLE) == Blocks.STONE.defaultBlockState().is(BlockTags.SULFUR_SPIKE_REPLACEABLE), "Spikes of sulfur grow on one of ferrite and stone");
 		Stream.of(BlockTags.STONE_ORE_REPLACEABLES, BlockTags.DEEPSLATE_ORE_REPLACEABLES, BlockTags.BASE_STONE_OVERWORLD).forEach(tag -> helper.assertTrue(!ferrite.is(tag), "Ferrite is in " + tag.location()));
 		helper.succeed();
 	}

@@ -24,6 +24,7 @@ import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -435,6 +436,9 @@ public class ThermiteTest {
 		ServerLevel level = helper.getLevel();
 		BlockPos corner = helper.absolutePos(BlockPos.ZERO).above(60);
 		BlockPos end = corner.offset(40, 12, 12);
+		// It reaches further than the land around a test that the game keeps going.
+		List<ChunkPos> chunks = ChunkPos.rangeClosed(ChunkPos.containing(corner), ChunkPos.containing(end)).toList();
+		chunks.forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), true));
 		List<BlockPos> thermite = new ArrayList<>();
 		BlockPos.betweenClosed(corner, end).forEach(pos -> {
 			boolean isHeap = pos.getX() - corner.getX() >= 30 && pos.getX() < end.getX() && pos.getY() > corner.getY() && pos.getY() < end.getY() && pos.getZ() > corner.getZ() && pos.getZ() < end.getZ();
@@ -463,6 +467,7 @@ public class ThermiteTest {
 			System.out.println("PLAYTHROUGH measured: " + thermite.size() + " blocks of thermite were lava after " + (level.getGameTime() - start) + " ticks, up to " + worst[2] + " burned at once, and the longest tick of all tests took "
 					+ worst[0] / 1000000 + " ms");
 			BlockPos.betweenClosed(corner, end).forEach(pos -> level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE));
+			chunks.forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), false));
 		}).thenSucceed();
 	}
 }

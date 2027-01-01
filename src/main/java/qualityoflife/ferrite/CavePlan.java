@@ -830,12 +830,16 @@ final class CavePlan {
 		return ((x - minX) * sizeZ + z - minZ) * sizeY + y - minY;
 	}
 
+	private boolean isInside(int x, int y, int z) {
+		return x >= minX && y >= minY && z >= minZ && x < minX + sizeX && y < minY + sizeY && z < minZ + sizeZ;
+	}
+
 	private byte get(int x, int y, int z) {
-		return x < minX || y < minY || z < minZ || x >= minX + sizeX || y >= minY + sizeY || z >= minZ + sizeZ ? CaveModel.LAND : cells[cell(x, y, z)];
+		return isInside(x, y, z) ? cells[cell(x, y, z)] : CaveModel.LAND;
 	}
 
 	private void set(int x, int y, int z, byte kind) {
-		if (x >= minX && y >= minY && z >= minZ && x < minX + sizeX && y < minY + sizeY && z < minZ + sizeZ) {
+		if (isInside(x, y, z)) {
 			cells[cell(x, y, z)] = kind;
 		}
 	}
@@ -1473,7 +1477,7 @@ final class CavePlan {
 			z += side[2];
 		}
 
-		if (get(x, y, z) != CaveModel.LAND || y > ground(x, z) - COVER - 1 || !isRock(x, y, z) || isNear(others, x, y, z, apart)) {
+		if (!isInside(x, y, z) || get(x, y, z) != CaveModel.LAND || y > ground(x, z) - COVER - 1 || !isRock(x, y, z) || isNear(others, x, y, z, apart)) {
 			return 0;
 		}
 
@@ -1487,7 +1491,7 @@ final class CavePlan {
 			y = last[1] + side[1];
 			z = last[2] + side[2];
 
-			if (get(x, y, z) == CaveModel.LAND && y < ground(x, z) - COVER && (attempt > 30 || touchesAir(x, y, z))) {
+			if (isInside(x, y, z) && get(x, y, z) == CaveModel.LAND && y < ground(x, z) - COVER && (attempt > 30 || touchesAir(x, y, z))) {
 				set(x, y, z, kind);
 				vein.add(new int[] {x, y, z});
 			}
@@ -1570,7 +1574,7 @@ final class CavePlan {
 	}
 
 	private boolean fitsCobble(int x, int y, int z) {
-		return get(x, y, z) == CaveModel.LAND && y < ground(x, z) - COVER && isRock(x, y, z);
+		return isInside(x, y, z) && get(x, y, z) == CaveModel.LAND && y < ground(x, z) - COVER && isRock(x, y, z);
 	}
 
 	/** From the vein the patch grows along the wall and into it, here further and there less far. */
@@ -1603,7 +1607,7 @@ final class CavePlan {
 			if (fitsCobble(x, y, z)) {
 				double distance = vein.stream().mapToDouble(pos -> Math.hypot(Math.hypot(pos[0] - x, pos[1] - y), pos[2] - z)).min().orElseThrow();
 				double far = distance + 1.3 * noise.at(x, y, z, 3) + 2.2 * noise.grain(x, y, z) - (touchesAir(x, y, z) ? 1.2 : 0);
-				edge.add(new Cobble(x, y, z, distance == 1 ? -1 : far));
+				edge.add(new Cobble(x, y, z, distance == 1 ? -1 : Math.max(0, far)));
 			}
 		}
 	}
