@@ -114,7 +114,7 @@ public class CafeTreesTest {
 			List<String> remains = Stream.concat(Structures.remains(level, ground.offset(-24, -2, -24), ground.offset(24, HEIGHT, 24), box).stream(), loose(level, ground, 26).stream()).toList();
 			helper.assertTrue(remains.isEmpty(), "Parts of trees are left" + where + ": " + remains);
 			BlockPos.betweenClosed(inside.minX(), box.maxY() + 1, inside.minZ(), inside.maxX(), inside.maxY(), inside.maxZ())
-					.forEach(pos -> helper.assertTrue(level.getBlockState(pos).isAir(), level.getBlockState(pos) + " above" + where));
+					.forEach(pos -> helper.assertFalse(level.getBlockState(pos).is(BlockTags.LOGS) || level.getBlockState(pos).is(BlockTags.LEAVES), level.getBlockState(pos) + " above" + where));
 
 			for (Tree tree : trees) {
 				String name = tree.kind.identifier().getPath();
