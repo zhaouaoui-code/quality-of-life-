@@ -79,7 +79,7 @@ def mushling(pack, kind):
     pack.name(f"item.spawn_egg.entity.{full(name)}.name", pack.java_name("item", f"{name}_spawn_egg"))
     # footsteps come from the block below, like for every mob
     pack.entity_sounds(name, {"hurt": "dig.fungus", "death": "dig.fungus"})
-    pack.behavior(f"loot_tables/entities/{name}.json", loot(kind))
+    pack.behavior(f"loot_tables/quality_of_life/entities/{name}.json", loot(kind))
     pack.behavior(f"entities/{name}.json", {
         "format_version": "1.26.50",
         "minecraft:entity": {
@@ -92,7 +92,7 @@ def mushling(pack, kind):
                     "minecraft:behavior.follow_parent": {"priority": 3, "speed_multiplier": 1.1},
                 },
                 f"{NS}:adult": {
-                    "minecraft:loot": {"table": f"loot_tables/entities/{name}.json"},
+                    "minecraft:loot": {"table": f"loot_tables/quality_of_life/entities/{name}.json"},
                     "minecraft:experience_reward": {"on_death": "query.last_hit_by_player ? Math.Random(1, 3) : 0"},
                 },
             },
@@ -242,7 +242,7 @@ def roots(pack, name):
     pack.geometry(f"blocks/{name}", f"{NS}.{name}", bones, (16, 16))
     materials = {material: {"texture": pack.block_texture(source.split("/")[-1], source.split(":")[-1]), "render_method": "opaque",
                             "ambient_occlusion": 0.0} for material, source in textures.items()}
-    pack.behavior(f"loot_tables/blocks/{name}.json", {"pools": []})
+    pack.behavior(f"loot_tables/quality_of_life/blocks/{name}.json", {"pools": []})
     pack.block(name, {
         "geometry": f"geometry.{NS}.{name}",
         "material_instances": {"*": next(iter(materials.values())), **materials},
@@ -254,7 +254,7 @@ def roots(pack, name):
         "map_color": "#6b5138" if name == "slowing_roots" else "#2f6f68",
         "movable": {"movement_type": "popped"},
         "liquid_detection": {"detection_rules": [{"liquid_type": "water", "can_contain_liquid": False, "on_liquid_touches": "broken"}]},
-        "loot": f"loot_tables/blocks/{name}.json",
+        "loot": f"loot_tables/quality_of_life/blocks/{name}.json",
         # calls the script now and then, so that it knows where roots are
         "tick": {"interval_range": [20, 20], "looping": True},
         f"{NS}:spore_roots": {},

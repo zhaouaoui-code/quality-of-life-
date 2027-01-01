@@ -77,8 +77,8 @@ def loot(pack, name, item, more=None):
     pools = [{"rolls": 1, "entries": [{"type": "item", "name": full(item), "weight": 1, "functions": [{"function": "looting_enchant", "count": {"min": 0, "max": 1}}]}]}]
     if more:
         pools.append({"rolls": 1, "conditions": [{"condition": "random_chance", "chance": more}], "entries": [{"type": "item", "name": full(item), "weight": 1}]})
-    pack.behavior(f"loot_tables/entities/{name}.json", {"pools": pools})
-    return {"table": f"loot_tables/entities/{name}.json"}
+    pack.behavior(f"loot_tables/quality_of_life/entities/{name}.json", {"pools": pools})
+    return {"table": f"loot_tables/quality_of_life/entities/{name}.json"}
 
 
 LAVA_HURTS = {"filters": {"test": "in_lava", "subject": "self", "operator": "==", "value": True}, "cause": "lava", "damage_per_tick": 4}

@@ -1,5 +1,6 @@
 # Builds the add-on for Minecraft Bedrock and tests it on a real Bedrock server.
 # The commit message says what to test: "[bedrock obsidian]" or "[bedrock obsidian,dynamite]" for these areas, "[bedrock all]" for everything.
+# With "all", the tests of each area run while all the other areas are in the add-on as well, like in the finished file.
 name: bedrock
 on:
   push:
@@ -40,7 +41,7 @@ jobs:
       - name: get the server
         run: bash bedrock/tools/get_server.sh "$RUNNER_TEMP/server"
       - name: build
-        run: pip install --quiet pillow numpy && python3 bedrock/tools/build.py --tests "${{ matrix.area }}"
+        run: pip install --quiet pillow numpy && python3 bedrock/tools/build.py --tests "${{ matrix.area }}" ${{ contains(github.event.head_commit.message, '[bedrock all]') && '--whole' || '' }}
       - name: test
         run: python3 bedrock/tools/server.py "$RUNNER_TEMP/server" tests
 

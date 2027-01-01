@@ -3,6 +3,7 @@
 
     python3 bedrock/tools/build.py                      everything, and the .mcaddon file
     python3 bedrock/tools/build.py --tests obsidian     only the core and this area, with its tests
+    python3 bedrock/tools/build.py --tests obsidian --whole    the tests of this area, but with everything in the add-on
 """
 import argparse
 import importlib
@@ -36,7 +37,7 @@ def manifests():
           "dependencies": [{"uuid": IDS["rp"], "version": VERSION}, {"module_name": "@minecraft/server", "version": "2.12.0"}],
           "metadata": extra}
     rp = {"format_version": 2,
-          "header": {"name": f"{NAME} (looks)", "description": about, "uuid": IDS["rp"], "version": VERSION, "min_engine_version": ENGINE},
+          "header": {"name": f"{NAME} (looks)", "description": about, "uuid": IDS["rp"], "version": VERSION, "min_engine_version": ENGINE, "pack_scope": "world"},
           "modules": [{"type": "resources", "uuid": IDS["rp_data"], "version": VERSION}],
           "dependencies": [{"uuid": IDS["bp"], "version": VERSION}],
           "metadata": extra}
@@ -62,20 +63,22 @@ def write_tests(out, areas):
 def main():
     options = argparse.ArgumentParser()
     options.add_argument("--tests", help="build only these areas (with commas between them, or all) and their tests")
+    options.add_argument("--whole", action="store_true", help="with --tests: build all areas, not only those that are tested")
     options.add_argument("--out", default=str(HERE / "build"))
     options = options.parse_args()
     out = Path(options.out)
     if out.exists():
         shutil.rmtree(out)
     areas = list(AREAS)
-    if options.tests not in (None, "all"):
+    partly = options.tests not in (None, "all") and not options.whole
+    if partly:
         wanted = {"core", *options.tests.split(",")}
         areas = [a for a in AREAS if a in wanted or any(a in AREAS[other] for other in wanted)]
     pack = Pack(out)
     for area in areas:
         if (HERE / "gen" / f"{area}.py").exists():
             importlib.import_module(f"gen.{area}").build(pack)
-    if options.tests not in (None, "all"):
+    if partly:
         pack.leave_out_unfinished()
     pack.finish()
     bp, rp = manifests()

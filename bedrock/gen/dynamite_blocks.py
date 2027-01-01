@@ -70,8 +70,8 @@ def build_fuse(pack):
             materials["fire"] = material("fire_0")
         stages.append({"geometry": {"identifier": f"geometry.{NS}.gunpowder_fuse_{stage}", "bone_visibility": visible}, "material_instances": materials, "light_emission": light})
     burning = f"query.block_state('{full('burning')}')"
-    pack.behavior("loot_tables/blocks/gunpowder_fuse.json", {"pools": [{"rolls": 1, "entries": [{"type": "item", "name": "minecraft:gunpowder"}]}]})
-    pack.behavior("loot_tables/blocks/nothing_left.json", {"pools": []})
+    pack.behavior("loot_tables/quality_of_life/blocks/gunpowder_fuse.json", {"pools": [{"rolls": 1, "entries": [{"type": "item", "name": "minecraft:gunpowder"}]}]})
+    pack.behavior("loot_tables/quality_of_life/blocks/nothing_left.json", {"pools": []})
     pack.block("gunpowder_fuse", {
         **stages[0],
         "collision_box": False,
@@ -79,14 +79,14 @@ def build_fuse(pack):
         "destructible_by_mining": {"base_time_to_destroy": 0},
         "destructible_by_explosion": {"explosion_resistance": 0},
         "light_dampening": 0,
-        "loot": "loot_tables/blocks/gunpowder_fuse.json",
+        "loot": "loot_tables/quality_of_life/blocks/gunpowder_fuse.json",
         "liquid_detection": {"detection_rules": [{"liquid_type": "water", "can_contain_liquid": False, "on_liquid_touches": "popped"}]},
         "movable": {"movement_type": "popped"},
         "neighbor_change": {},
         "map_color": "#4d4d4d",
         full("gunpowder_fuse"): {},
     }, states={**{side: ["none", "side", "up"] for side in SIDES}, "burning": {"values": {"min": 0, "max": 4}}},
-        permutations=[(f"{burning} == {stage}", {**parts, "loot": "loot_tables/blocks/nothing_left.json"}) for stage, parts in enumerate(stages) if stage], hidden=True, sound="sand")
+        permutations=[(f"{burning} == {stage}", {**parts, "loot": "loot_tables/quality_of_life/blocks/nothing_left.json"}) for stage, parts in enumerate(stages) if stage], hidden=True, sound="sand")
 
 
 def flat(cube, part):
@@ -126,7 +126,7 @@ def build_soul_fire(pack):
         "destructible_by_explosion": {"explosion_resistance": 0},
         "light_dampening": 0,
         "light_emission": 10,
-        "loot": "loot_tables/blocks/nothing_left.json",
+        "loot": "loot_tables/quality_of_life/blocks/nothing_left.json",
         "replaceable": {},
         "liquid_detection": {"detection_rules": [{"liquid_type": "water", "can_contain_liquid": False, "on_liquid_touches": "broken"}]},
         "movable": {"movement_type": "popped"},

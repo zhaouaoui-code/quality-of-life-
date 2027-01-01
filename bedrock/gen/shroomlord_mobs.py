@@ -30,7 +30,7 @@ def sounds(pack):
 
 
 def lord(pack):
-    pack.behavior("loot_tables/entities/shroomlord.json", {"pools": [
+    pack.behavior("loot_tables/quality_of_life/entities/shroomlord.json", {"pools": [
         {"rolls": 1, "entries": [{"type": "item", "name": full("spore_chestplate")}]},
         *({"rolls": 1, "entries": [{"type": "item", "name": full(f"{kind}_spores"), "functions": count(2, 5)}]} for kind in KINDS),
         *({"rolls": 1, "entries": [{"type": "item", "name": f"minecraft:{kind}_mushroom", "functions": count(3, 6)}]} for kind in ("red", "brown")),
@@ -77,7 +77,7 @@ def lord(pack):
             "minecraft:nameable": {},
             "minecraft:persistent": {},
             "minecraft:is_hidden_when_invisible": {},
-            "minecraft:loot": {"table": "loot_tables/entities/shroomlord.json"},
+            "minecraft:loot": {"table": "loot_tables/quality_of_life/entities/shroomlord.json"},
             "minecraft:experience_reward": {"on_death": "50"},
             "minecraft:ambient_sound_interval": {"value": 8, "range": 8, "event_name": "ambient"},
             "minecraft:conditional_bandwidth_optimization": {},

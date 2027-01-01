@@ -24,7 +24,7 @@ def build(pack):
 
 def behavior(pack, kind, name):
     treats = TREATS.get(kind, ["carrot"])
-    pack.behavior(f"loot_tables/entities/{name}.json", {"pools": [{"rolls": 1, "entries": [{
+    pack.behavior(f"loot_tables/quality_of_life/entities/{name}.json", {"pools": [{"rolls": 1, "entries": [{
         "type": "item", "name": f"minecraft:{DROPS.get(kind, f'{kind}_sapling')}", "weight": 1,
         "functions": [{"function": "set_count", "count": 1}, {"function": "looting_enchant", "count": {"min": 0, "max": 1}}]}]}]})
     pack.behavior(f"entities/{name}.json", {
@@ -52,7 +52,7 @@ def behavior(pack, kind, name):
                 "minecraft:persistent": {},
                 "minecraft:is_hidden_when_invisible": {},
                 "minecraft:conditional_bandwidth_optimization": {},
-                "minecraft:loot": {"table": f"loot_tables/entities/{name}.json"},
+                "minecraft:loot": {"table": f"loot_tables/quality_of_life/entities/{name}.json"},
                 # The script does the rest. Somebody who sneaks lets go of its lead instead.
                 "minecraft:interact": {"interactions": [{
                     "on_interact": {"event": "quality_of_life:fed", "target": "self", "filters": {"all_of": [

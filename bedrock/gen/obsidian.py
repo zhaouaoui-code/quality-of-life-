@@ -59,7 +59,7 @@ def chipped_obsidian(pack):
         pack.geometry(f"blocks/{name}", f"quality_of_life.{name}", bones, (16, 16))
         parts = {"geometry": f"geometry.quality_of_life.{name}", "collision_box": remaining_boxes(chips)}
         if chips < MIN_CHIPS:
-            parts["loot"] = f"loot_tables/blocks/{name}.json"
+            parts["loot"] = f"loot_tables/quality_of_life/blocks/{name}.json"
             pack.behavior(parts["loot"], {"pools": [{
                 "rolls": 1,
                 "conditions": [{"condition": "match_tool", "minecraft:match_tool_filter_all": ["minecraft:is_pickaxe"],
@@ -67,7 +67,7 @@ def chipped_obsidian(pack):
                 "entries": [{"type": "item", "name": full("obsidian_chip"), "functions": [{"function": "set_count", "count": MIN_CHIPS - chips}]}],
             }]})
         permutations.append((f"q.block_state('{full('chips')}') == {chips}", parts))
-    pack.behavior("loot_tables/blocks/chipped_obsidian_nothing.json", {"pools": []})
+    pack.behavior("loot_tables/quality_of_life/blocks/chipped_obsidian_nothing.json", {"pools": []})
     pack.block("chipped_obsidian", {
         "geometry": "geometry.quality_of_life.chipped_obsidian_1",
         "material_instances": {"*": {"texture": "obsidian"}, "all": {"texture": "obsidian"}, "cut": {"texture": cut}},
@@ -78,7 +78,7 @@ def chipped_obsidian(pack):
         "destructible_by_explosion": {"explosion_resistance": 1200},
         "movable": {"movement_type": "immovable"},
         "map_color": "#000000",
-        "loot": "loot_tables/blocks/chipped_obsidian_nothing.json",
+        "loot": "loot_tables/quality_of_life/blocks/chipped_obsidian_nothing.json",
         "tags": ["minecraft:is_pickaxe_item_destructible", "minecraft:diamond_tier_destructible"],
     }, states={"chips": {"values": {"min": 1, "max": STAGES}}}, permutations=permutations, sound="stone", hidden=True)
 

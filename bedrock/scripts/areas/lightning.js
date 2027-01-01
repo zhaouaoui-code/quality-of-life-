@@ -1,7 +1,8 @@
 import { system, world } from "@minecraft/server";
+import { describeBroken, isBroken, isHammer, read } from "../hammer/stack.js";
 import { battery, toggle } from "../lightning/battery.js";
 import { coil } from "../lightning/coil.js";
-import { BATTERY, COIL, HAMMER } from "../lightning/parts.js";
+import { BATTERY, COIL } from "../lightning/parts.js";
 import { resistor } from "../lightning/resistor.js";
 import { chargeAt, isWeapon } from "../lightning/weapons.js";
 import { glow, wire } from "../lightning/wire.js";
@@ -23,9 +24,9 @@ world.beforeEvents.playerInteractWithBlock.subscribe((event) => {
         // With everything else in hand it is a block like any other
         if (!stack || !isWeapon(stack)) return;
         action = () => chargeAt(player, block);
-    } else if (stack?.typeId === HAMMER) {
+    } else if (isHammer(stack)) {
         // It would fly off, and whoever holds it here wants to charge it
-        action = () => player.onScreenDisplay.setActionBar({ translate: "block.quality_of_life.battery.hammer" });
+        action = () => player.onScreenDisplay.setActionBar(isBroken(read(stack)) ? describeBroken() : { translate: "block.quality_of_life.battery.hammer" });
     } else {
         action = () => toggle(block, player);
     }

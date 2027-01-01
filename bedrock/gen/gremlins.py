@@ -193,8 +193,8 @@ def loot(pack, name, rolls, entries):
     def entry(item, least, most, weight=1):
         made = {"type": "item", "name": f"minecraft:{item}", "weight": weight}
         return made if most == 1 else {**made, "functions": [{"function": "set_count", "count": {"min": least, "max": most}}]}
-    pack.behavior(f"loot_tables/entities/{name}.json", {"pools": [{"rolls": rolls, "entries": [entry(*e) for e in entries]}]})
-    return f"loot_tables/entities/{name}.json"
+    pack.behavior(f"loot_tables/quality_of_life/entities/{name}.json", {"pools": [{"rolls": rolls, "entries": [entry(*e) for e in entries]}]})
+    return f"loot_tables/quality_of_life/entities/{name}.json"
 
 
 def common(table, experience):

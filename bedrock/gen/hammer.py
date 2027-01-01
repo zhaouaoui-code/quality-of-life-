@@ -66,7 +66,7 @@ def block(pack):
     lit, broken = (f"q.block_state('{full(name)}')" for name in ("lit", "broken"))
     side = "q.block_state('minecraft:cardinal_direction')"
     textures = hammer_looks.block_textures(pack)
-    pack.behavior("loot_tables/blocks/thors_hammer.json", {"pools": []})
+    pack.behavior("loot_tables/quality_of_life/blocks/thors_hammer.json", {"pools": []})
     pack.block(NAME, {
         "geometry": {"identifier": "geometry.quality_of_life.thors_hammer_block", "bone_visibility": {"lightning": lit}},
         "material_instances": textures["whole"],
@@ -77,7 +77,7 @@ def block(pack):
         "destructible_by_explosion": False,
         "movable": {"movement_type": "immovable"},
         "light_dampening": 0, "map_color": "#A7A7A7",
-        "loot": "loot_tables/blocks/thors_hammer.json",
+        "loot": "loot_tables/quality_of_life/blocks/thors_hammer.json",
         "block_entity": {"dynamic_properties": True},
         "tick": {"interval_range": [10, 10], "looping": True},
         full("hammer"): {},
