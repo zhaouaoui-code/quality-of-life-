@@ -1193,7 +1193,7 @@ test("how far they are pushed", async (t) => {
         t.log("ten clicks on a husk that walks", { count, seen, end, lost: lost.map(round) });
         t.ok(seen.every((n) => n < 3) && end.every((n) => n < 3), `all of them stay in reach: ${[...seen, "and", ...end]}`);
         // A husk has a little armor of its own
-        if (count === 1) t.near(lost[0], 19 * 6.78, 0.5, "all 19 hits");
+        if (count === 1) t.near(lost[0], 19 * 6.888, 0.1, "all 19 hits");
         husks.forEach((mob) => mob.remove());
         await t.wait(5);
     }
@@ -1352,7 +1352,7 @@ test("some die from a cut before the next one", async (t) => {
         await t.wait(3);
         slime.triggerEvent("minecraft:entity_spawned");
         await t.wait(3);
-    } while (healthOf(slime).effectiveMax < 4);
+    } while (slime.getAABB().extent.x < 0.4);
     await t.wait(10);
     healthOf(slime).setCurrentValue(3);
     next(player, 2);
