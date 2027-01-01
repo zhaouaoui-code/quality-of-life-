@@ -401,7 +401,7 @@ test("levers and resistors", async (t) => {
 });
 
 test("resistors count every quick signal, like copper bulbs", async (t) => {
-    const BULB = "minecraft:copper_bulb", faces = { "minecraft:cardinal_direction": "south" }, missed = {}, kinds = ["a block of redstone", "a lever behind a stone", "a repeater behind a stone", "an observer"];
+    const BULB = "minecraft:copper_bulb", faces = { "minecraft:cardinal_direction": "south" }, missed = {}, lost = {}, kinds = ["a block of redstone", "a lever behind a stone", "a repeater behind a stone", "an observer"];
     /** @param {number} kind @param {number} x @param {number} z @param {boolean} on */
     const give = (kind, x, z, on) => {
         if (kind === 0) t.set(x, 0, z + 1, on ? "minecraft:redstone_block" : "minecraft:air");
@@ -421,24 +421,40 @@ test("resistors count every quick signal, like copper bulbs", async (t) => {
     }
     await t.wait(20);
     const isOpen = ([, x, z, ours]) => (ours ? state(t.block(x, 0, z), "open") : t.block(x, 0, z).permutation.getState("lit")), sums = kinds.map(() => 0);
+    /** Whether the thing that gives a signal there does so now. The game itself loses one now and then, and then each of them has to do what its own one did. */
+    const gives = ([kind, x, z]) => {
+        const { typeId, permutation } = t.block(x, 0, z + (kind === 1 || kind === 2 ? 2 : 1));
+        return [typeId === "minecraft:redstone_block", permutation.getState("open_bit"), typeId === "minecraft:powered_repeater", permutation.getState("powered_bit")][kind] === true;
+    };
+    const gave = places.map(() => false), signals = places.map(() => 0);
+    const waitAndCount = async (ticks) => {
+        for (let i = 0; i < ticks; i++) {
+            places.forEach((place, j) => {
+                const now = gives(place);
+                if (now && !gave[j]) signals[j]++;
+                gave[j] = now;
+            });
+            await t.wait(1);
+        }
+    };
     for (let round = 0; round < 60; round++) {
         const pulses = 1 + round % 3, length = 2 + round % 5, before = places.map(isOpen);
+        signals.fill(0);
         for (let i = 0; i < pulses * 2; i++) {
             for (const [kind, x, z] of places) give(kind, x, z, i % 2 === 0);
-            await t.wait(length);
+            await waitAndCount(length);
         }
-        await t.wait(14);
-        const turned = places.map((place, i) => isOpen(place) !== before[i]);
-        for (let i = 0; i < places.length; i += 2) {
-            const [kind] = places[i];
-            if (turned[i]) sums[kind]++;
-            if (turned[i] !== turned[i + 1]) (missed[kinds[kind]] ??= []).push(`${pulses} of ${length}`);
-        }
+        await waitAndCount(14);
+        places.forEach((place, i) => {
+            const [kind, , , ours] = place, hasTurned = isOpen(place) !== before[i];
+            if (hasTurned && !ours) sums[kind]++;
+            if (hasTurned !== (signals[i] % 2 === 1)) ((ours ? missed : lost)[kinds[kind]] ??= []).push(`${signals[i]} of ${pulses} of ${length}`);
+            if (kind < 3 && signals[i] !== pulses) (lost[`${kinds[kind]} itself`] ??= []).push(`${signals[i]} of ${pulses} of ${length}`);
+        });
     }
-    t.log("times that bulbs changed in 60 rounds:", sums, "unlike them:", missed);
+    t.log("times that bulbs changed in 60 rounds:", sums, "missed by them:", lost, "by resistors:", missed);
     t.ok(sums.slice(0, 3).every((sum) => sum > 100), "the bulbs don't hear the signals");
     t.equal(JSON.stringify(missed), "{}", "signals missed");
-    // Beside a test that unloads land the game itself loses some signals
 }, { ticks: 3000, alone: true });
 
 test("resistors only hear redstone at their two sides", async (t) => {

@@ -116,7 +116,9 @@ for (const [how, end] of Object.entries(ENDS)) test(`what is left of every block
 test("every block at the top and at the bottom of the world", async (t) => {
     const { min, max } = t.dimension.heightRange, names = ours().filter((name) => !name.endsWith("barista_post")), player = t.player(0, 0, 0);
     const at = (x, y, z) => ({ x: t.origin.x + x, y, z: t.origin.z + z });
-    const places = names.flatMap((name, i) => [min, max - 1].map((y) => ({ name, x: (i % 16) * 4 - 32, y, z: Math.floor(i / 16) * 4 - 20 })));
+    const places = names.flatMap((name, i) => [min, max - 1].map((y) => ({ name, x: (i % 16) * 4 - 32, y, z: Math.floor(i / 16) * 4 - 20 })))
+        // There is no farmland below the world
+        .filter(({ name, y }) => y > min || !name.endsWith("corn_crop"));
     const set = ({ x, y, z }, type, dx = 0, dz = 0) => t.dimension.getBlock(at(x + dx, y, z + dz))?.setType(type);
     t.cleanup.push(() => { for (const { x, z } of places) if (t.dimension.getBlock(at(x, min, z))) set({ x, y: min, z }, "minecraft:bedrock"); });
     for (const place of places) set(place, place.name);

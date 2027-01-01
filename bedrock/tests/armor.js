@@ -547,7 +547,14 @@ test("piglins leave those alone who wear gold with an alloy", async (t) => {
     dress(t, iron, "swift_iron_boots");
     await t.wait(5);
     for (const x of [-14, 14]) { t.fill(x - 4, 0, -4, x + 4, 1, 4, "minecraft:glass"); t.fill(x - 3, 0, -3, x + 3, 1, 3, "minecraft:air"); }
-    const [calm, angry] = [-12, 16].map((x) => t.spawn("minecraft:piglin", x, 0, 2));
+    // Little ones, 1 in 20, attack nobody
+    const [calm, angry] = [-12, 16].map((x) => {
+        for (;;) {
+            const piglin = t.spawn("minecraft:piglin", x, 0, 2);
+            if (!piglin.hasComponent("minecraft:is_baby")) return piglin;
+            piglin.remove();
+        }
+    });
     let attacked = 0;
     for (let i = 0; i < 30; i++) {
         await t.wait(10);
@@ -557,23 +564,3 @@ test("piglins leave those alone who wear gold with an alloy", async (t) => {
     t.equal(t.health(golden), 20, "health of who wears gold");
     t.ok(attacked > 0, "the other one is attacked");
 }, { dimension: "nether", ticks: 500 });
-
-test("TRY baby piglins", async (t) => {
-    const pens = [[-34, "minecraft:golden_boots"], [-12, "swift_golden_boots"], [12, "swift_iron_boots"], [34, undefined]].map(([x, boots]) => ({ x, boots, player: t.player(x, 0, 0, { name: `baby${x}` }) }));
-    for (const { player } of pens) player.addEffect("resistance", 20000, { amplifier: 4 });
-    await t.wait(5);
-    for (const { x, boots, player } of pens) { if (boots) dress(t, player, boots); t.fill(x - 4, 0, -4, x + 4, 1, 4, "minecraft:glass"); t.fill(x - 3, 0, -3, x + 3, 1, 3, "minecraft:air"); }
-    for (const baby of [true, true, true, false]) {
-        for (const pen of pens) {
-            do { pen.mob?.remove(); pen.mob = t.spawn("minecraft:piglin", pen.x + 2, 0, 2); } while (pen.mob.hasComponent("minecraft:is_baby") !== baby);
-            pen.targets = {};
-        }
-        for (let i = 0; i < 300; i++) {
-            await t.wait(1);
-            for (const { mob, targets } of pens) { const name = mob.isValid ? mob.target?.name ?? mob.target?.typeId ?? "nobody" : "gone"; targets[name] = (targets[name] ?? 0) + 1; }
-        }
-        t.log("baby", baby, pens.map(({ boots, player, targets }) => [boots, player.name, targets]));
-        for (const pen of pens) { if (pen.mob.isValid) pen.mob.remove(); pen.mob = undefined; }
-        await t.wait(5);
-    }
-}, { dimension: "nether", ticks: 1500 });
