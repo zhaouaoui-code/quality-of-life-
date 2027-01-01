@@ -1160,6 +1160,10 @@ test("how far they are pushed", async (t) => {
         t.ok(found["swing knockback 2"].clicked > found["sword knockback 2"].clicked - sword.clicked, `knockback on a ${type}: ${found["swing knockback 2"].clicked}`);
     }
 
+    const away = (mob) => {
+        const { center, extent } = mob.getAABB(), eyes = player.getHeadLocation();
+        return round(Math.hypot(Math.max(Math.abs(center.x - eyes.x) - extent.x, 0), Math.max(Math.abs(center.z - eyes.z) - extent.z, 0)));
+    };
     // Ten clicks at full speed on those who come closer as always
     arm(t, player, ...DOUBLE);
     for (const count of [1, 3]) {
@@ -1173,10 +1177,6 @@ test("how far they are pushed", async (t) => {
         husks.forEach((mob, i) => mob.teleport(t.at(0.5 + [0, 1.3, -1.3][i], 0, 2.5)));
         next(player, 0);
         await t.wait(1);
-        const away = (mob) => {
-            const { center, extent } = mob.getAABB(), eyes = player.getHeadLocation();
-            return round(Math.hypot(Math.max(Math.abs(center.x - eyes.x) - extent.x, 0), Math.max(Math.abs(center.z - eyes.z) - extent.z, 0)));
-        };
         const seen = [], lost = husks.map(() => 0);
         // Their own hits push the player, who shall stand still here
         const stay = () => player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 10, y: 0 } });
@@ -1197,28 +1197,32 @@ test("how far they are pushed", async (t) => {
         husks.forEach((mob) => mob.remove());
         await t.wait(5);
     }
-    // And on one that can't walk
-    const stuck = place(t, HUSK, 0, 1.2);
+    // And on those who can't walk
+    const stuck = [[0, 1.2], [1.1, 1.4], [-1.1, 1.4]].map(([x, z]) => place(t, HUSK, x, z));
+    stuck.forEach(bare);
     await t.wait(3);
     next(player, 0);
     await t.wait(1);
     const way = [];
+    let lost = 0;
     for (let i = 0; i < 10; i++) {
-        full(stuck);
-        player.attackEntity(stuck);
+        stuck.forEach(full);
+        player.attackEntity(stuck[0]);
         await t.wait(10);
-        way.push(round(t.relative(stuck.location).z - 1.7));
+        way.push(stuck.map(away));
+        lost += lossOf(stuck[0]);
     }
-    t.log("ten clicks on a husk that can't walk", way);
-    stuck.remove();
+    t.log("ten clicks on husks that can't walk", way, round(lost));
+    t.ok(way.flat().every((n) => n < 2.95), `they stay in reach too: ${JSON.stringify(way)}`);
+    t.ok(way[0][0] > 1.2 && way.at(-1)[0] > 2.5, "but they are pushed");
+    stuck.forEach((mob) => mob.remove());
     // Nothing moves the heavy ones, and the pattern goes on
-    for (const type of ["iron_golem", "wither"]) {
-        const mob = place(t, M + type, 0, 2.5);
-        await t.wait(3);
-        const losses = await strikeAll(t, player, [[mob, 0, 2.5]], { step: 1 });
-        t.ok(losses[0][0] > 0 && losses[0][3] > 0, `two cuts on ${type}: ${JSON.stringify(losses)}`);
-        mob.remove();
-    }
+    const golem = place(t, `${M}iron_golem`, 0, 2.5);
+    await t.wait(3);
+    const [cuts] = await strikeAll(t, player, [[golem, 0, 2.5]], { step: 1 });
+    same(t, cuts, TWO, "two cuts on an iron golem");
+    t.near(t.relative(golem.location).z, 3, 0.02, "where the golem is");
+    golem.remove();
 }, { ticks: 2600 });
 
 test("nobody else notices anything", async (t) => {

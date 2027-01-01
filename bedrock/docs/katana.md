@@ -62,7 +62,7 @@ The pattern goes on if your next click hits somebody within a second and a half,
 **What the hits do:**
 
 - **Each katana has its own enchantments**, for its own cuts. So one can have Sharpness, and the other one Smite or Fire Aspect. Nothing of that comes with the half heart of a swing.
-- **Two katanas push softly**, so that nobody flies out of reach of your next cut: about half a block, where a sword makes two. If you run, it is a little more. A further cut on the same enemy doesn't push at all. Knockback works as strongly as ever, so leave it out if you want to keep them near.
+- **Two katanas push softly**, so that nobody flies out of reach of your next cut: about half a block, where a sword makes two, and never out of your reach. If you run, it is a little more. A further cut on the same enemy doesn't push at all. Knockback works as strongly as ever, so leave it out if you want to keep them near.
 - Only the first hit of a click can be critical.
 - If your wolf, your goat or somebody else has hurt your target in the half second before, your click only adds what it is stronger, like with any sword. If it isn't stronger, it does nothing and doesn't count. The further cuts always do all of their damage, and none of them gets in the way of your next click.
 - A swing or a cut wears its katana out by 1. If one breaks, you go on with the other.

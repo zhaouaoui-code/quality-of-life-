@@ -9,7 +9,7 @@ import { isStunned } from "../lightning/stun.js";
 import { follow, play } from "./moves.js";
 import { count, holdsTwo, isUnbroken } from "./pattern.js";
 import { pushSoftly } from "./push.js";
-import { beside, canBeHurt, nearestInReach } from "./reach.js";
+import { REACH, beside, canBeHurt, nearestInReach } from "./reach.js";
 import { showCut, showSwing } from "./slash.js";
 import { enchant, levelOf, protectionOf, strengthOf, strike } from "./strike.js";
 
@@ -22,8 +22,8 @@ import { enchant, levelOf, protectionOf, strengthOf, strike } from "./strike.js"
 
 /** How many ticks each cut comes after the one before. */
 const WAIT = 3;
-/** From how far a player can hit something, and how much further away somebody can be who already got a cut, in blocks. */
-const REACH = 3, MORE_REACH = 1.5;
+/** How much further away somebody can be who already got a cut, in blocks. */
+const MORE_REACH = 1.5;
 const CRITICAL = 1.5;
 /** What the small sweep does, as in Java. */
 const SWEEP = 1;

@@ -9,6 +9,8 @@ import { isFriend, isOut, isPlayer, pvp } from "../lib/who.js";
 /** @typedef {import("@minecraft/server").Player} Player */
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
 
+/** From how far a player can hit something, in blocks. */
+export const REACH = 3;
 /** How much further away than any place on them the feet of somebody big can be, in blocks. */
 const BIG = 10;
 /** How far the small sweep goes, as in Java: so far around the one that was hit, sideways and up or down, and from the feet of the player. */
