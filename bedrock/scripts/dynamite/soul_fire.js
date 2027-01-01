@@ -1,0 +1,35 @@
+// Soul fire from an explosion. The game's own only burns on soul sand and soil, and forever. This burns anywhere, but not for long.
+import { EntityDamageCause, system } from "@minecraft/server";
+import { playSound } from "../lib/places.js";
+import { isSturdy } from "./matter.js";
+
+/** Twice as much as normal fire, like the game's own soul fire. */
+const DAMAGE = 2;
+/** In ticks. Normal fire goes out after about as long on stone. */
+const SHORTEST = 300;
+const LONGEST = 500;
+const BURNS_ON = 8;
+
+system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
+    blockComponentRegistry.registerCustomComponent("quality_of_life:fading_soul_fire", {
+        onPlace({ block }) {
+            block.scheduleNamedTick("fade", SHORTEST + Math.floor(Math.random() * (LONGEST - SHORTEST + 1)));
+        },
+        onNamedTick({ block }) {
+            block.setType("minecraft:air");
+        },
+        onNeighborChanged({ block }) {
+            const ground = block.below();
+            if (ground && !isSturdy(ground)) block.setType("minecraft:air");
+        },
+        onPlayerBreak({ block, dimension }) {
+            playSound(dimension, "random.fizz", block.center(), { volume: 0.5, pitch: 2.6 });
+        },
+        onTick({ block, dimension }) {
+            for (const entity of dimension.getEntities({ location: block.location, volume: { x: 0.999, y: 0.999, z: 0.999 }, excludeFamilies: ["inanimate"] })) {
+                if (entity.typeId === "minecraft:item") entity.remove();
+                else if (entity.applyDamage(DAMAGE, { cause: EntityDamageCause.fire })) entity.setOnFire(BURNS_ON, true);
+            }
+        },
+    });
+});
