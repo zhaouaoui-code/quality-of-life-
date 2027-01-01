@@ -22,7 +22,8 @@ abstract class HumanoidModelMixin {
 		}
 	}
 
-	@Inject(method = "setupAttackAnimation", at = @At("TAIL"))
+	// The game has nothing more to do here as long as the swing of the other arm stands at 0.
+	@Inject(method = "setupAttackAnimation", at = @At("RETURN"))
 	private void qualityOfLife$finishSwing(HumanoidRenderState state, CallbackInfo info) {
 		TwoKatanasPose.apply((HumanoidModel<?>) (Object) this, state);
 	}

@@ -313,21 +313,24 @@ public class KatanaTest {
 		return item.builtInRegistryHolder().tags().collect(Collectors.toSet());
 	}
 
+	/** As long as everything else takes in the same furnace. */
 	@GameTest(maxTicks = 260)
 	public void smelting(GameTestHelper helper) {
 		List<AbstractFurnaceBlockEntity> furnaces = new ArrayList<>();
 
 		for (Block block : List.of(Blocks.FURNACE, Blocks.BLAST_FURNACE, Blocks.SMOKER)) {
-			BlockPos pos = new BlockPos(1 + 2 * furnaces.size(), 1, 1);
-			helper.setBlock(pos, block);
-			AbstractFurnaceBlockEntity furnace = (AbstractFurnaceBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(pos));
-			furnace.setItem(0, new ItemStack(Katanas.FERRITE_DUST, 3));
-			furnace.setItem(1, new ItemStack(Items.COAL));
-			furnaces.add(furnace);
+			for (Item item : List.of(Katanas.FERRITE_DUST, Items.RAW_IRON)) {
+				BlockPos pos = new BlockPos(1 + furnaces.size(), 1, 1);
+				helper.setBlock(pos, block);
+				AbstractFurnaceBlockEntity furnace = (AbstractFurnaceBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(pos));
+				furnace.setItem(0, new ItemStack(item, 3));
+				furnace.setItem(1, new ItemStack(Items.COAL));
+				furnaces.add(furnace);
+			}
 		}
 
 		long start = helper.getLevel().getGameTime();
-		long[] took = new long[3];
+		long[] took = new long[furnaces.size()];
 		helper.onEachTick(() -> {
 			for (int i = 0; i < took.length; i++) {
 				if (took[i] == 0 && !furnaces.get(i).getItem(2).isEmpty()) {
@@ -336,12 +339,12 @@ public class KatanaTest {
 			}
 		});
 		helper.startSequence().thenIdle(240).thenExecute(() -> {
-			measured("a furnace makes a nugget in " + took[0] + " ticks and a blast furnace in " + took[1]);
-			helper.assertTrue(Math.abs(took[0] - 200) < 10 && Math.abs(took[1] - 100) < 10 && took[2] == 0, "It takes " + Arrays.toString(took) + " ticks");
+			measured("a furnace makes a nugget in " + took[0] + " ticks and a blast furnace in " + took[2] + ", and iron ingots in " + took[1] + " and " + took[3]);
+			helper.assertTrue(took[0] > 190 && took[0] == took[1] && took[2] > 90 && took[2] == took[3] && took[4] == 0, "It takes " + Arrays.toString(took) + " ticks");
 
 			for (int i = 0; i < 2; i++) {
-				ItemStack made = furnaces.get(i).getItem(2);
-				helper.assertTrue(made.is(Katanas.PUREST_IRON_NUGGET) && made.getCount() == 1 + i && furnaces.get(i).getItem(0).getCount() == 2 - i, "Number " + i + " made " + made);
+				ItemStack made = furnaces.get(2 * i).getItem(2);
+				helper.assertTrue(made.is(Katanas.PUREST_IRON_NUGGET) && made.getCount() == 1 + i && furnaces.get(2 * i).getItem(0).getCount() == 2 - i, "Number " + i + " made " + made);
 			}
 		}).thenSucceed();
 	}
@@ -421,7 +424,7 @@ public class KatanaTest {
 		// The tesla coil only knows the metals of the game, and tells so.
 		missing.remove(Lightning.CHARGEABLE);
 		measured("a katana is like an iron sword in " + types.size() + " components, for " + blocks + " blocks and for " + enchantments + " enchantments. Tags that only the sword has: " + missing + ", only the katana: " + more);
-		helper.assertTrue(missing.stream().noneMatch(tag -> tag.location().getNamespace().equals("minecraft")) && more.isEmpty(), "Tags that only the sword has: " + missing + ", only the katana: " + more);
+		helper.assertTrue(missing.isEmpty() && more.isEmpty(), "Tags that only the sword has: " + missing + ", only the katana: " + more);
 		helper.succeed();
 	}
 

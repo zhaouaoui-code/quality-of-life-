@@ -14,6 +14,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.AttackIndicatorStatus;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.Connection;
@@ -85,6 +86,10 @@ public class KatanaPlaythroughTest extends Playthrough {
 			});
 			command("gamerule advance_time false");
 			command("gamerule spawn_mobs false");
+			// Or the news about them would be in the films.
+			command("advancement grant @a from minecraft:story/root");
+			command("advancement grant @a from minecraft:adventure/root");
+			context.waitTicks(20);
 			step("smelting", this::smelt);
 			step("the recipe book", this::openRecipeBook);
 			step("crafting", this::craft);
@@ -96,7 +101,7 @@ public class KatanaPlaythroughTest extends Playthrough {
 			step("ten clicks", this::clickTenTimes);
 			step("hitting twice from the side", this::watchHittingTwice);
 			step("a fight", this::fight);
-			step("a fight from behind", this::fightFromBehind);
+			step("a fight from the side", this::watchFight);
 		}
 
 		finish();
@@ -113,6 +118,7 @@ public class KatanaPlaythroughTest extends Playthrough {
 		command("time set noon");
 		command("weather clear");
 		command("fill -12 " + FLOOR + " -12 12 " + (FLOOR + 6) + " 12 air");
+		command("fill -12 " + (FLOOR - 1) + " -12 12 " + (FLOOR - 1) + " 12 grass_block");
 		server(level -> level.getEntitiesOfClass(Entity.class, new AABB(0.0, FLOOR, 0.0, 1.0, FLOOR + 1.0, 1.0).inflate(40.0), entity -> !(entity instanceof ServerPlayer)).forEach(Entity::discard));
 	}
 
@@ -430,6 +436,7 @@ public class KatanaPlaythroughTest extends Playthrough {
 		context.waitTicks(10);
 		this.frames = 0;
 		context.getInput().pressKey(InputConstants.KEY_F1);
+		zoom(45);
 
 		for (int angle = 0; angle < 360; angle += 15) {
 			Vec3 camera = at(0.5, 1.5, 0.5).add(new Vec3(0.0, 0.0, -2.8).yRot((float) Math.toRadians(angle)));
@@ -445,6 +452,7 @@ public class KatanaPlaythroughTest extends Playthrough {
 		}
 
 		context.getInput().pressKey(InputConstants.KEY_F1);
+		zoom(70);
 		leave(samurai);
 	}
 
@@ -484,9 +492,9 @@ public class KatanaPlaythroughTest extends Playthrough {
 
 		for (int i = 0; i < 3; i++) {
 			server(level -> level.getEntitiesOfClass(Mob.class, player().getBoundingBox().inflate(8.0)).forEach(mob -> mob.teleportTo(0.5, FLOOR, 3.2)));
-			roll(clip, 2);
+			roll(clip, 6);
 			context.getInput().pressKey(options -> options.keyAttack);
-			roll(clip, 12);
+			roll(clip, 14);
 		}
 
 		roll(clip, 10);
@@ -554,11 +562,6 @@ public class KatanaPlaythroughTest extends Playthrough {
 				}
 
 				server(level -> samurai.doTick());
-				int now = tick;
-				context.runOnClient(client -> {
-					var seen = (net.minecraft.world.entity.LivingEntity) client.level.getEntity(samurai.getId());
-					System.out.println("PLAYTHROUGH note " + clip + " " + now + ": " + seen.getCurrentSwing() + " " + seen.getSwingAnimation(0.0F) + " to " + seen.getSwingAnimation(0.99F) + " with " + seen.getMainHandItem().getDamageValue() + ", on the server " + samurai.getCurrentSwing());
-				});
 
 				for (int i = 0; i < 3; i++) {
 					film(clip, i / 3.0F);
@@ -583,22 +586,25 @@ public class KatanaPlaythroughTest extends Playthrough {
 		return level.getEntitiesOfClass(Mob.class, player().getBoundingBox().inflate(30.0), mob -> mob.isAlive() && mob.getType() == EntityTypes.HUSK);
 	}
 
-	/** Against three of them, always the nearest one first. */
-	private void fight(String clip, CameraType camera) {
+	/** Three of them, who come for somebody. */
+	private static void attack(ServerLevel level, ServerPlayer victim) {
+		for (int i = 0; i < 3; i++) {
+			Mob husk = spawn(level, EntityTypes.HUSK, at(-1.5 + 2.0 * i, 0.0, 0.5 + i % 2), 180.0F);
+			husk.setBaby(false);
+			husk.setTarget(victim);
+		}
+	}
+
+	/** Always the nearest one first. */
+	private void fight() {
 		clear();
-		context.runOnClient(client -> client.options.setCameraType(camera));
 		stand(at(0.5, 0.0, -4.0), at(0.5, 1.2, 5.0), katana(), katana());
 		server(level -> {
 			player().setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
 			player().setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
 			player().setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
 			player().setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
-
-			for (int i = 0; i < 3; i++) {
-				Mob husk = spawn(level, EntityTypes.HUSK, at(-1.5 + 2.0 * i, 0.0, 0.5 + i % 2), 180.0F);
-				husk.setBaby(false);
-				husk.setTarget(player());
-			}
+			attack(level, player());
 		});
 		this.frames = 0;
 		int clicks = 0;
@@ -619,21 +625,53 @@ public class KatanaPlaythroughTest extends Playthrough {
 				wait = 9;
 			}
 
-			roll(clip, 1);
+			roll("katana-fight", 1);
 		}
 
-		roll(clip, 10);
+		roll("katana-fight", 10);
 		int left = onServer(level -> husks(level).size());
 		System.out.println("PLAYTHROUGH measured: " + clicks + " clicks and " + ticks + " ticks against three husks, " + left + " left, the player has " + onServer(level -> player().getHealth()) + " health");
 		check(left == 0 && onServer(level -> player().isAlive()), left + " husks are left");
 		server(level -> player().getInventory().clearContent());
 	}
 
-	private void fight() {
-		fight("katana-fight", CameraType.FIRST_PERSON);
-	}
+	/** Somebody else, who turns to whoever is nearest. */
+	private void watchFight() {
+		clear();
+		zoom(50);
+		watch(at(-4.6, 1.9, -2.4), at(0.5, 0.9, -2.2));
+		ServerPlayer samurai = onServer(level -> samurai(level, at(0.5, 0.0, -4.0), 0.0F));
+		context.waitTicks(10);
+		server(level -> attack(level, samurai));
+		this.frames = 0;
+		context.getInput().pressKey(InputConstants.KEY_F1);
 
-	private void fightFromBehind() {
-		fight("katana-fight-from-behind", CameraType.THIRD_PERSON_BACK);
+		for (int tick = 0; tick < MOST_PICTURES - 15 && onServer(level -> !husks(level).isEmpty()); tick++) {
+			server(level -> {
+				husks(level).stream().min(Comparator.comparingDouble(samurai::distanceToSqr)).ifPresent(husk -> {
+					samurai.lookAt(EntityAnchorArgument.Anchor.EYES, husk.getEyePosition().subtract(0.0, 0.4, 0.0));
+					samurai.setYBodyRot(samurai.getYRot());
+
+					if (samurai.getAttackStrengthScale(0.5F) >= 1.0F && samurai.isWithinEntityInteractionRange(husk, 0.0)) {
+						samurai.connection.handleAttack(new ServerboundAttackPacket(husk.getId()));
+						samurai.connection.handlePunch(new ServerboundPunchPacket());
+					}
+				});
+				samurai.doTick();
+			});
+			roll("katana-fight-from-the-side", 1);
+		}
+
+		for (int i = 0; i < 15; i++) {
+			server(level -> samurai.doTick());
+			roll("katana-fight-from-the-side", 1);
+		}
+
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		zoom(70);
+		int left = onServer(level -> husks(level).size());
+		float health = onServer(level -> samurai.getHealth());
+		leave(samurai);
+		check(left == 0 && health > 0.0F, left + " husks are left, and the samurai has " + health + " health");
 	}
 }
