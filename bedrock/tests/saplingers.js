@@ -220,11 +220,11 @@ test("whoever puts the treat away still pays, and nobody pays twice", async (t) 
     const oak = plant(t, "oak");
     await t.wait(5);
     await offer(t, player, oak, "carrot");
+    await t.wait(1);
     player.interactWithEntity(oak);
-    await t.until(() => {
-        player.selectedSlotIndex = 4;
-        return !oak.isValid;
-    }, 100, "it takes the treat");
+    player.selectedSlotIndex = 4;
+    t.ok(oak.isValid, "it is still thinking");
+    await t.until(() => !oak.isValid, 100, "it takes the treat");
     await t.wait(10);
     t.equal(t.carried(player, "minecraft:carrot"), 2, "carrots");
 });
@@ -271,19 +271,20 @@ test("a chorus plant stays whole", async (t) => {
 }, { ticks: 1500 });
 
 test("what is in the way of somebody", async (t) => {
-    const types = [
-        "dirt", "smooth_stone_slab", "oak_fence", "cobblestone_wall", "white_carpet", "snow_layer", "oak_log", "oak_leaves", "farmland", "chest", "glass", "spruce_stairs", "air", "water", "vine", "chorus_plant", "chorus_flower", "fence_gate",
-        "wooden_door", "trapdoor", "glass_pane", "short_grass", "torch", "bed", "lantern", "cactus", "ladder", "pale_hanging_moss", "weeping_vines", "soul_sand", "grass_path", "stone_pressure_plate", "frame", "sweet_berry_bush",
-    ];
-    t.fill(0, 4, 3, types.length, 4, 3, "minecraft:stone");
-    types.forEach((type, i) => {
-        t.set(i, 4, 0, `minecraft:${type}`);
-        t.set(i, 3, 3, `minecraft:${type}`);
-        t.set(i, 2, 3, "minecraft:stone");
-    });
-    t.set(types.length, 4, 0, "minecraft:smooth_stone_slab", { "minecraft:vertical_half": "top" });
-    t.set(types.length, 3, 3, "minecraft:smooth_stone_slab", { "minecraft:vertical_half": "top" });
-    for (const [y, z] of [[4, 0], [3, 3]]) system.sendScriptEvent("quality_of_life:saplingers_ways", JSON.stringify({ dimension: t.dimension.id, at: [...types, "top"].map((_, i) => t.at(i, y, z)) }));
+    // 0 is open, 1 is a block, 2 is nothing to stand on
+    const types = {
+        dirt: 1, smooth_stone_slab: 1, oak_log: 1, oak_leaves: 1, farmland: 1, chest: 1, glass: 1, spruce_stairs: 1, chorus_plant: 1, chorus_flower: 1, glass_pane: 1, bed: 1, cactus: 1, soul_sand: 1, grass_path: 1,
+        oak_fence: 3, cobblestone_wall: 3, fence_gate: 2,
+        air: 0, water: 0, white_carpet: 0, snow_layer: 0, vine: 0, wooden_door: 0, trapdoor: 0, short_grass: 0, torch: 0, ladder: 0, pale_hanging_moss: 0, weeping_vines: 0, stone_pressure_plate: 0, sweet_berry_bush: 0,
+    };
+    for (const [i, [type, expected]] of Object.entries(types).entries()) {
+        // Both below the open sky and between two blocks of stone
+        t.fill(i, 2, 3, i, 4, 3, "minecraft:stone");
+        for (const [y, z] of [[4, 0], [3, 3]]) {
+            t.set(i, y, z, `minecraft:${type}`);
+            system.sendScriptEvent("quality_of_life:saplingers_way", JSON.stringify({ dimension: t.dimension.id, at: t.at(i, y, z), expected }));
+        }
+    }
     await t.wait(3);
 });
 

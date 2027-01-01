@@ -1,6 +1,6 @@
 // world: normal
 // Whether saplingers appear in the forests they live in, and whether their plants grow there. Needs a world with land, all other tests use a flat one.
-import { BlockVolume, system, world } from "@minecraft/server";
+import { BlockVolume, GameMode, system, world } from "@minecraft/server";
 import { spawnSimulatedPlayer } from "@minecraft/server-gametest";
 import { test } from "./harness.js";
 
