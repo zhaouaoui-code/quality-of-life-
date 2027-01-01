@@ -392,7 +392,8 @@ test("all TNT goes off", async (t) => {
         ends.push([type, ticks, holes(t), fire, soul, clouds(t), t.dropped("minecraft:cobblestone")]);
         t.near(ticks, 80, 3, `ticks until ${type} goes off`);
         t.ok(holes(t) >= 6, `${type} made no hole`);
-        t.ok(t.dropped("minecraft:cobblestone") >= holes(t) * 0.9, `${type} dropped ${t.dropped("minecraft:cobblestone")} of ${holes(t)}`);
+        // Fire burns some of it
+        if (!type.includes("fire")) t.ok(t.dropped("minecraft:cobblestone") >= holes(t) * 0.9, `${type} dropped ${t.dropped("minecraft:cobblestone")} of ${holes(t)}`);
         if (type === "fire_tnt") t.ok(fire >= 6 && fire < 60, `${fire} flames`);
         if (type === "soul_fire_tnt") t.ok(soul >= 6 && soul < 60, `${soul} blue flames`);
         t.fill(-10, -3, -10, 10, 4, 10, "minecraft:air");
@@ -400,6 +401,25 @@ test("all TNT goes off", async (t) => {
     }
     for (const end of ends) t.log(end);
 }, { ticks: 1200 });
+
+test("many at once", async (t) => {
+    t.player(0, 0, 20);
+    stone(t);
+    for (let x = -4; x <= 4; x += 2) for (let z = -4; z <= 4; z += 2) t.set(x, 0, z, `${Q}mining_tnt`);
+    await t.wait(5);
+    const times = [];
+    let last = Date.now();
+    const clock = system.runInterval(() => {
+        times.push(Date.now() - last);
+        last = Date.now();
+    }, 1);
+    t.cleanup.push(() => system.clearRun(clock));
+    t.set(1, 0, 0, "minecraft:redstone_block");
+    await t.until(() => t.count(-4, 0, -4, 4, 0, 4, `${Q}mining_tnt`) === 0, 200, "all are lit");
+    await t.until(() => primed(t, "mining_tnt").length === 0, 200, "all go off");
+    await t.wait(5);
+    t.log("slowest ticks", times.sort((a, b) => b - a).slice(0, 12), "items", t.entities("minecraft:item").length, "holes", holes(t));
+});
 
 test("what explosions drop", async (t) => {
     t.player(0, 0, 14);
@@ -456,7 +476,16 @@ test("pouring gunpowder", async (t) => {
     await t.wait(10);
     player.setItem(new ItemStack("minecraft:gunpowder", 10), 0, true);
     await t.wait(2);
-    const pour = (x, y, z) => use(t, player, x, y, z);
+    const events = [];
+    const listener = world.beforeEvents.playerInteractWithBlock.subscribe((event) => { if (event.player.id === player.id) events.push([event.block.typeId, event.blockFace, event.itemStack?.typeId, event.itemStack?.amount, event.isFirstEvent, t.relative(event.block.location)]); });
+    t.cleanup.push(() => world.beforeEvents.playerInteractWithBlock.unsubscribe(listener));
+    const pour = async (x, y, z) => {
+        const result = player.useItemInSlotOnBlock(0, t.at(x, y, z), Direction.Up);
+        await t.wait(2);
+        player.stopInteracting();
+        await t.wait(6);
+        t.log("pour", [x, y, z], result, events.splice(0));
+    };
     await pour(0, -1, 0);
     t.ok(isPowder(t, 0, 0, 0), "no powder on the ground");
     t.equal(t.held(player).amount, 9, "left");
@@ -769,7 +798,7 @@ test("mobs lose players in smoke", async (t) => {
                 await t.wait(1);
                 if (mob.target?.id === player.id) seen++;
             }
-            t.log(type, "armor", armor, "lost after", lost, "then seen for", seen, "target", mob.target?.typeId, "decoys", t.entities(`${Q}gas_decoy`).length, "health", t.health(mob), "invisible", player.getEffect("invisibility")?.duration);
+            t.log(type, "armor", armor, "lost after", lost, "then seen for", seen, "target", mob.target?.typeId, "decoys", t.entities(`${Q}gas_decoy`).length, "health", t.health(mob), "invisible", player.getEffect("invisibility")?.duration, "mob", t.relative(mob.location), "player", t.relative(player.location), clouds(t));
             t.ok(seen < 10, `${type} saw the player in the smoke for ${seen} ticks, armor ${armor}`);
             for (const cloud of t.entities(`${Q}gas_cloud`)) cloud.remove();
             const again = await t.until(() => mob.target?.id === player.id, 100, `${type} sees the player again, armor ${armor}`);

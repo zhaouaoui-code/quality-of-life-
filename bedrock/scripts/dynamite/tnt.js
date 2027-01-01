@@ -1,7 +1,8 @@
 // TNT with something inside: what lights it, and what happens then.
 import { system, world } from "@minecraft/server";
-import { playSound, tntExplodes } from "../lib/places.js";
+import { blockAt, playSound, tntExplodes } from "../lib/places.js";
 import { every } from "../lib/ticks.js";
+import { add, SIDES } from "../lib/vectors.js";
 import { explode, onBlast } from "./blast.js";
 import { blockOf, primedOf, TNT } from "./kinds.js";
 import { burns, isStruck, onLighter } from "./lighters.js";
@@ -106,7 +107,8 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
         onNeighborChanged(event) {
             if (tntExplodes() && isStruck(event.block, event.getChanges())) prime(event.block);
         },
-        onBreak({ block, blockDestructionSource, brokenBlockPermutation }) {
+        onBreak({ block, blockDestructionSource, entitySource, brokenBlockPermutation }) {
+            console.warn(`[dyn] broke ${brokenBlockPermutation.type.id} by ${blockDestructionSource?.typeId} ${entitySource?.typeId} now ${block.typeId} around ${Object.values(SIDES).map((side) => blockAt(block.dimension, add(block.location, side))?.typeId)}`);
             // Fire has burned it
             if (blockDestructionSource?.typeId.endsWith("fire") && tntExplodes()) light(block.dimension, block.bottomCenter(), brokenBlockPermutation.type.id);
         },
