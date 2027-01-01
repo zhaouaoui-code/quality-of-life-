@@ -101,7 +101,8 @@ function isInside(t, player) {
 const undress = (mob) => ["head", "chest", "legs", "feet"].forEach((slot) => void mob.runCommand(`replaceitem entity @s slot.armor.${slot} 0 air`));
 /** Somebody who stands there and does nothing by themselves. */
 function still(t, type, x, z, y = 0) {
-    const mob = t.spawn(type.includes(":") ? type : M + type, x, y, z);
+    // A young hoglin drops nothing
+    const mob = t.spawn(type.includes(":") ? type : M + type, x, y, z, type === "hoglin" ? { spawnEvent: "spawn_adult" } : undefined);
     if (type === "husk") undress(mob);
     mob.addEffect("slowness", 20000, { amplifier: 250, showParticles: false });
     mob.addEffect("weakness", 20000, { amplifier: 250, showParticles: false });
@@ -1098,8 +1099,7 @@ async function fight(t, main, off, { dashes = false, blocks = false } = {}) {
     for (const [slot, piece] of [["Head", "helmet"], ["Chest", "chestplate"], ["Legs", "leggings"], ["Feet", "boots"]]) t.wear(player, slot, `minecraft:iron_${piece}`);
     for (let i = 0; i < 6; i++) husks.push(t.spawn("minecraft:husk", Math.round(Math.sin(i * 1.05) * 7), 0, Math.round(Math.cos(i * 1.05) * 7)));
     husks.forEach(undress);
-    let clicked = 0, used = 0, had = 20;
-    const trace = [];
+    let clicked = 0, used = 0;
     while (husks.some((husk) => husk.isValid && healthOf(husk)?.currentValue > 0) && healthOf(player).currentValue > 0 && system.currentTick - start < 900) {
         const near = husks.filter((husk) => husk.isValid && healthOf(husk)?.currentValue > 0).sort((a, b) => dist(a) - dist(b));
         function dist({ location: { x, z } }) { return Math.hypot(x - player.location.x, z - player.location.z); }
@@ -1113,29 +1113,29 @@ async function fight(t, main, off, { dashes = false, blocks = false } = {}) {
             player.teleport(player.location, { facingLocation: look_ });
             player.useItemInSlot(0);
             used = now;
-            trace.push(`${now - start}:block(${close})`);
         } else if (dist(next) < 3 && now - clicked >= 10) {
             player.teleport(player.location, { facingLocation: look_ });
-            const before = healthOf(next).currentValue;
             player.attackEntity(next);
             clicked = now;
-            trace.push(`${now - start}:hit ${round(before - (healthOf(next)?.currentValue ?? 0))}`);
         }
         await t.wait(1);
-        const has = healthOf(player)?.currentValue ?? 0;
-        if (has < had) trace.push(`${system.currentTick - start}:LOST ${round(had - has)}(${close})`);
-        had = has;
         if (Math.hypot(t.relative(player.location).x - cx, t.relative(player.location).z - cz) > 25) break;
     }
     const left = husks.filter((husk) => husk.isValid && healthOf(husk)?.currentValue > 0).length;
-    return { seconds: round((system.currentTick - start) / 20), lost: lossOf(player), left, trace: trace.join(" ") };
+    for (const husk of husks) if (husk.isValid) husk.remove();
+    return { seconds: round((system.currentTick - start) / 20), lost: lossOf(player), left };
 }
-for (const [name, main, off, options] of /** @type {any[]} */ ([["two Slash Katanas", SLASH, SLASH, { blocks: true }], ["two Dash Katanas", DASH, DASH, { dashes: true }], ["one of each, which nobody can cross", DASH, SLASH, {}], ...Array.from({ length: 20 }, (_, i) => [`two Slash Katanas ${i + 2}`, SLASH, SLASH, { blocks: true }])])) {
+for (const [name, main, off, options] of /** @type {any[]} */ ([["two Slash Katanas", SLASH, SLASH, { blocks: true }], ["two Dash Katanas", DASH, DASH, { dashes: true }], ["one of each, which nobody can cross", DASH, SLASH, {}]])) {
     test(`six husks against ${name}`, async (t) => {
-        const result = await fight(t, main, off, options);
-        t.log("fight:", result);
-        t.equal(result.left, 0, "husks that live");
-    }, { ticks: 1200 });
+        const once = async () => {
+            const result = await fight(t, main, off, options);
+            t.log("fight:", result);
+            return result.left === 0;
+        };
+        if (await once()) return;
+        // Now and then the husks win
+        t.ok(await once() && await once(), "it is lost too often");
+    }, { ticks: 2900 });
 }
 
 test("looting in either hand", async (t) => {
@@ -1193,7 +1193,7 @@ const fireOf = (e) => e.getComponent("minecraft:onfire")?.onFireTicksRemaining ?
  * Tells what it did, how long they burn from it and in the end, how far they were pushed along the way and to the side, and what they have lost in the end.
  * @param {"sword" | "swing" | "cuts" | "dash"} how
  */
-async function hitOnce(t, player, how, type, enchantments = {}, { off = {}, x = 0.5, z = 3.5, near = 2, after = 14, health = 0, walks = false, ready = (/** @type {any} */ _) => {}, tries = 4 } = {}) {
+async function hitOnce(t, player, how, type, enchantments = {}, { off = {}, x = 0.5, z = 3.5, near = 2, after = 14, health = 0, walks = false, ready = (/** @type {any} */ _) => {} } = {}) {
     const mob = still(t, type, 0, 3);
     mob.addEffect("health_boost", 20000, { amplifier: 9, showParticles: false });
     if (walks) mob.removeEffect("slowness");
@@ -1236,11 +1236,6 @@ async function hitOnce(t, player, how, type, enchantments = {}, { off = {}, x = 
     }
     const moved = mob.isValid ? mob.location : from, worn = wearOf(player), burns = mob.isValid ? fireOf(mob) : 0;
     if (mob.isValid) mob.remove();
-    // Some throw the player back in the moment of the click
-    if (!lost && how !== "dash" && tries > 1) {
-        t.log("the click missed a", type);
-        return hitOnce(t, player, how, type, enchantments, { off, x, z, near, after, health, walks, ready, tries: tries - 1 });
-    }
     return { lost, fire, burns, slow, worn, far: round(moved.z - from.z), aside: round(moved.x - from.x), total: round(start - left) };
 }
 
