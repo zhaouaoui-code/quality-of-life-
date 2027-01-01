@@ -1,5 +1,6 @@
 // The door, the trapdoor and the fence gate: they open by hand and with redstone.
-import { Direction } from "@minecraft/server";
+import { Direction, system } from "@minecraft/server";
+import { blockAt } from "../lib/places.js";
 import { AROUND, beside, change, changed, facing, isStable, isWhole, popOff, sound, stateOf, toLeft, toRight } from "./blocks.js";
 
 /** @typedef {import("@minecraft/server").Block} Block */
@@ -12,11 +13,33 @@ const wayOf = (player) => /** @type {Direction} */ (AROUND[(Math.round(player.ge
 /** All parts of it: two if it is a door. @param {Block} block */
 const partsOf = (block) => block.getParts() ?? [block];
 
-const LOOK_AGAIN = "quality_of_life:look_again", SOON = 3;
-/** A block that changes misses what the redstone beside it does at that moment, so it has to look once more. @param {Block} block */
-function lookAgain(block) {
-    block.removeScheduledNamedTicks(LOOK_AGAIN);
-    block.scheduleNamedTick(LOOK_AGAIN, SOON);
+// Whenever a block changes, the game joins it to the redstone beside it anew. Until then its power is given as 0, and nobody tells when it becomes something else.
+const JOINS_IN = 3, WATCH_FOR = 12;
+/** @type {Map<string, {dimension: import("@minecraft/server").Dimension, location: import("@minecraft/server").Vector3, kind: string, joined: number, until: number}>} What has changed or got another signal just now. */
+const watched = new Map();
+let isLooking = false;
+
+/** @param {Block} block @param {string} kind @param {boolean} [hasChanged] */
+function watch(block, kind, hasChanged = false) {
+    // One for both halves of a door
+    const { dimension, location } = partsOf(block)[0], key = `${dimension.id} ${location.x} ${location.y} ${location.z}`, now = system.currentTick;
+    const joined = hasChanged ? now + JOINS_IN : watched.get(key)?.joined ?? now;
+    if (!isLooking) system.run(lookAtAll);
+    isLooking = true;
+    watched.set(key, { dimension, location, kind, joined, until: now + WATCH_FOR });
+    return joined <= now;
+}
+
+function lookAtAll() {
+    isLooking = watched.size > 0;
+    if (!isLooking) return;
+    system.run(lookAtAll);
+    const now = system.currentTick;
+    for (const [key, { dimension, location, kind, joined, until }] of [...watched]) {
+        const block = blockAt(dimension, location);
+        if (!block || until <= now) watched.delete(key);
+        if (block && joined <= now) followSignal(block, kind);
+    }
 }
 
 /** @param {Block} block @param {Record<string, string | boolean>} states @param {string} kind what the sound is called */
@@ -24,25 +47,18 @@ function open(block, states, kind) {
     const before = stateOf(block, "open");
     for (const part of partsOf(block)) change(part, states);
     if (states.open !== before) sound(block, `${states.open ? "open" : "close"}.${kind}`);
-    lookAgain(block);
+    watch(block, kind, true);
 }
 
-/** Like the ones of the game it follows each change of the redstone signal, whatever a hand did before. @param {string} kind @returns {BlockCustomComponent} */
-function follower(kind) {
-    /** @param {Block} block */
-    const follow = (block) => {
-        const before = stateOf(block, "powered"), powered = partsOf(block).some((part) => (part.getRedstonePower() ?? 0) > 0);
-        // A piston may have taken its place meanwhile
-        if (before !== undefined && powered !== before) open(block, { powered, open: powered }, kind);
-    };
-    return {
-        onRedstoneUpdate: ({ block }) => {
-            follow(block);
-            if (stateOf(block, "powered") !== undefined) lookAgain(block);
-        },
-        onNamedTick: ({ block }) => follow(block),
-    };
+/** Like the ones of the game it follows each change of the redstone signal, whatever a hand did before. @param {Block} block @param {string} kind */
+function followSignal(block, kind) {
+    const before = stateOf(block, "powered"), powered = partsOf(block).some((part) => (part.getRedstonePower() ?? 0) > 0);
+    // Something else may have taken its place meanwhile
+    if (before !== undefined && powered !== before) open(block, { powered, open: powered }, kind);
 }
+
+/** @param {string} kind @returns {BlockCustomComponent} */
+const follower = (kind) => ({ onRedstoneUpdate: ({ block }) => { if (watch(block, kind)) followSignal(block, kind); } });
 
 /** @type {BlockCustomComponent} */
 export const trapdoor = {
