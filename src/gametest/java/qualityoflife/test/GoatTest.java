@@ -33,6 +33,7 @@ import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.OwnableEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.animal.goat.Goat;
 import net.minecraft.world.entity.animal.wolf.Wolf;
@@ -107,7 +108,7 @@ public class GoatTest {
 
 	/** Everything in the room goes when the test is over, and the players leave. */
 	private static void finish(GameTestHelper helper, ServerPlayer... players) {
-		helper.killAllEntities();
+		helper.getLevel().getEntitiesOfClass(Entity.class, helper.getBounds().inflate(1.0), entity -> !(entity instanceof Player)).forEach(Entity::discard);
 		Stream.of(players).forEach(player -> player.level().getServer().getPlayerList().remove(player));
 		helper.succeed();
 	}
@@ -486,8 +487,8 @@ public class GoatTest {
 		longRoom(helper);
 		Herder owner = player(helper, 4.5, 5.5, ItemStack.EMPTY);
 		tameGoat(helper, owner, 4.5, 3.5);
-		// Zombies hit their friends and burn, a ravager neither flies far nor dies soon.
 		Mob enemy = dummy(helper, EntityTypes.RAVAGER, 11.5, 1.0, 5.5);
+		enemy.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1.0);
 		List<Long> times = new ArrayList<>();
 		float[] last = {enemy.getHealth()};
 		helper.onEachTick(() -> {
@@ -596,7 +597,6 @@ public class GoatTest {
 
 	private static void ownerHits(Herder owner, Goat goat, LivingEntity other) {
 		hit(owner, other);
-		System.out.println("GOATS measured: after a hit " + other.isInvulnerable() + " " + other.getInvulnerableTime() + " " + other.wasHurtRecently());
 	}
 
 	private static void hitsOwner(Herder owner, Goat goat, LivingEntity other) {
@@ -722,7 +722,11 @@ public class GoatTest {
 
 	@GameTest(maxTicks = 200)
 	public void sparesMonstersWithNames(GameTestHelper helper) {
-		check(helper, a(EntityTypes.HUSK), (owner, goat, husk) -> husk.setCustomName(Component.literal("Dusty")), false);
+		check(helper, a(EntityTypes.HUSK), (owner, goat, husk) -> {
+			husk.setCustomName(Component.literal("Dusty"));
+			// Or it would want to attack the owner.
+			((Mob) husk).setNoAi(true);
+		}, false);
 	}
 
 	@GameTest(maxTicks = 200)
@@ -803,16 +807,16 @@ public class GoatTest {
 		Goat goat = wildGoat(helper, 4.5, 5.5);
 		goat.getBrain().eraseMemory(MemoryModuleType.RAM_COOLDOWN_TICKS);
 		Mob pig = dummy(helper, EntityTypes.PIG, 11.5, 1.0, 5.5);
-		float health = pig.getHealth();
-		helper.succeedWhen(() -> {
-			helper.assertTrue(pig.getHealth() == health - 2.0F, "The pig has " + pig.getHealth());
+		whenRammed(helper, pig, 30, damage -> {
+			System.out.println("GOATS measured: a wild goat threw a pig " + (helper.relativeVec(pig.position()).x - 11.5) + " blocks");
+			helper.assertTrue(damage == 2.0F, "The pig lost " + damage);
 			int cooldown = goat.getBrain().getMemory(MemoryModuleType.RAM_COOLDOWN_TICKS).orElse(0);
 			helper.assertTrue(cooldown > 500, "Its next ram is in " + cooldown + " ticks");
 			finish(helper);
 		});
 	}
 
-	@GameTest
+	@GameTest(maxTicks = 100)
 	public void aGoatThatIsAboutToRamCalmsDown(GameTestHelper helper) {
 		ground(helper, 8, 8);
 		Herder owner = player(helper, 5.5, 5.5, ItemStack.EMPTY);

@@ -26,8 +26,8 @@ final class FollowOwner extends Behavior<Goat> {
 	private static final int STOP_DISTANCE = 2;
 	/** Further than for wolves, which don't run as far to fight. */
 	private static final double TELEPORT_DISTANCE = 16.0;
-	/** Makes it as fast as a wolf. */
-	private static final float SPEED = 1.5F;
+	/** A little faster than someone who walks, or it would never catch up. */
+	private static final float SPEED = 1.7F;
 
 	FollowOwner() {
 		super(Map.of(MemoryModuleType.BREED_TARGET, MemoryStatus.VALUE_ABSENT));
