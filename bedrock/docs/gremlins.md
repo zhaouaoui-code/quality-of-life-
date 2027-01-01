@@ -14,6 +14,7 @@ Little gremlins of rock with their own ore growing on them. They walk around in 
 | Diamond | Rare in caves, most of all ancient cities | 1 to 2 diamonds |
 | Emerald | Rare in caves under mountains and on top of them | 1 to 2 emeralds |
 | Amethyst | In and around geodes | 1 to 2 amethyst shards |
+| Purest iron | Only in [ferrite caves](ferrite.md) | 3 to 6 purest iron nuggets |
 | Nether gold | The Nether, a little more in fortresses | 1 to 9 gold nuggets |
 | Nether quartz | The Nether | 1 to 2 quartz |
 | Ancient debris | The Nether, very rare, most of all bastions | 1 to 2 ancient debris |
@@ -28,14 +29,16 @@ Little gremlins of rock with their own ore growing on them. They walk around in 
   | Mineshafts | Iron | 7 of 10 |
   | Caves under mesas | Gold | 6 of 10 |
   | Caves under mountains | Emerald | 5 of 100 |
+  | Ferrite caves | Purest iron | 1 of 10 |
   | Nether fortresses | Nether gold | 1 of 4 |
   | Bastions | Ancient debris | 15 of 1000 |
 
+- **In ferrite caves** live all those that live in other caves, and 1 of 10 is a **Purest Iron Gremlin**: dark like ferrite, with white ore on it. Two or three of them drop enough nuggets for a purest iron ingot. They are part of the 8 around you, so there aren't more gremlins than elsewhere. You find them nowhere else, not in the normal caves beside a ferrite cave and not in rooms that you build of ferrite.
 - On top of mountains, from a height of 100 up, coal gremlins and very few emerald ones (1 of 100) walk around, and on mesas only gold ones, by day and by night.
 - Sculk sensors don't hear them unless one steps right onto a sensor, and the warden leaves them alone.
 - **They stay away from places that you have lit up.** None appears within 16 blocks of a torch, lantern, campfire, candle, lamp or any other light that someone placed, not even behind a wall. Natural light doesn't bother them: lava, glow lichen, glow berries, amethyst, fire, glowstone and shroomlights in the Nether, and sunlight that falls into a cave. But lava that you pour out, and glow lichen, glow berries, glowstone and shroomlights that you place, count as yours. The lights that belong to mineshafts, trial chambers, ancient cities and bastions don't keep them away either. Those that are already there can still walk into the light.
-- Up to 8 live in caves around you, plus 4 at a geode, 10 on top of mountains and 3 on mesas. Those you keep don't count. A new one may appear every 10 seconds, on natural ground or the floors of those structures.
-- Those that come out of deepslate are made of it. Those from the Nether don't burn.
+- Up to 8 live in caves around you, plus 4 at a geode, 10 on top of mountains and 3 on mesas. Those you keep don't count. A new one may appear every 10 seconds, on natural ground or the floors of those structures. Cobblestone only counts as natural ground inside ferrite caves.
+- Those that come out of deepslate, tuff or ferrite are made of deepslate. Those from the Nether don't burn.
 - They are gone when you go far away, like most mobs in caves. Give one a name tag or put it on a lead to keep it.
 - The light is an invisible block. Anything can be placed into it. It follows the gremlin and disappears with it.
 

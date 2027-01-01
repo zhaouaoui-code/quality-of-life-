@@ -1,9 +1,10 @@
 /** Lets the tests start what otherwise only happens by chance, and tells them what came of it. */
 import { BlockVolume, system, world } from "@minecraft/server";
+import { isInCave } from "../ferrite/inside.js";
 import { TESTING } from "../lib/testing.js";
 import { HOMES, pickAt, pickOnTop } from "./kinds.js";
 import { canShine, placedLights } from "./placed_lights.js";
-import { spawnAround, spawnAroundGeode, spawnInStructure, spawnJock, spawnNear, spawnOnTop } from "./spawner.js";
+import { kindAt, spawnAround, spawnAroundGeode, spawnInStructure, spawnJock, spawnNear, spawnOnTop } from "./spawner.js";
 import { findRooms } from "./structures.js";
 
 /** @typedef {import("@minecraft/server").Dimension} Dimension */
@@ -30,7 +31,19 @@ function* work(question, answer) {
         }
         answer({ counts });
     } else if (what === "light") answer({ isLight: yield* placedLights(dimension)(at) });
-    else if (what === "unknown") answer({ types: question.types.filter((/** @type {string} */ type) => !canShine(type)) });
+    else if (what === "inside") {
+        const inside = [];
+        for (const [x, y, z] of question.places) inside.push(yield* isInCave(dimension, { x, y, z }));
+        answer({ inside });
+    } else if (what === "kinds") {
+        /** @type {Record<string, number>} */
+        const counts = {};
+        for (let i = 0; i < times; i++) {
+            const kind = yield* kindAt(dimension, at);
+            counts[kind] = (counts[kind] ?? 0) + 1;
+        }
+        answer({ counts });
+    } else if (what === "unknown") answer({ types: question.types.filter((/** @type {string} */ type) => !canShine(type)) });
     else if (what === "rooms") {
         const rooms = yield* findRooms(dimension, new BlockVolume(question.from, question.to));
         const names = Object.entries(HOMES);

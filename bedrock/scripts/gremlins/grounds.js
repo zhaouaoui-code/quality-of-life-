@@ -15,6 +15,8 @@ export const NETHER_GROUND = set("netherrack", "basalt", "blackstone", "crimson_
 export const GEODE_GROUND = new Set([...CAVE_GROUND, ...set("amethyst_block", "budding_amethyst")]);
 /** The ground under the open sky on mountains and mesas. */
 export const TOP_GROUND = set(...STONE, ...MESA, "gravel", "calcite", "snow", "packed_ice", "grass_block", "dirt", "coarse_dirt", "podzol", "red_sand", "red_sandstone");
+/** The rock of ferrite caves, besides the one of all caves. Anywhere else somebody may have built with it. */
+export const FERRITE_CAVE_GROUND = set("quality_of_life:iron_ferrite", "quality_of_life:thermite", "cobblestone", "mossy_cobblestone", "cobbled_deepslate", "pale_moss_block");
 /** What the floors of the structures that they love are made of, or the caves around. */
 export const STRUCTURE_GROUND = new Set([
     ...CAVE_GROUND, ...NETHER_GROUND,

@@ -52,7 +52,7 @@ Catch lightning with a lightning rod and lead it through your base with **copper
 ### Ore gremlins
 
 Little gremlins of rock walk around in dark caves, each with its own ore growing on it and a faint light around it. They stay away from places that you have lit up. Diamond gremlins love ancient cities, copper ones trial
-chambers, and very rarely one in the Nether is made of ancient debris. Beware of their big brother, the **Ore Jock**!
+chambers, those of purest iron only live in ferrite caves, and very rarely one in the Nether is made of ancient debris. Beware of their big brother, the **Ore Jock**!
 
 ### Saplingers
 
@@ -138,6 +138,7 @@ Feed coffee berries to a **goat** to tame it. It follows you like a wolf and **r
 - New: two katanas can be crossed to block. Use the Slash Katana, and for 2.5 seconds they stop what a shield stops. When they go down, they shove enemies back. Then they rest for 15 seconds.
 - New: with the Dash Katana in your main hand you cross them and dash 7 blocks through your enemies instead. Nothing hurts you meanwhile, and they bleed for 2 seconds. Then it rests for 10 seconds.
 - New: ferrite caves below cherry groves that nobody has explored yet, with iron ferrite that smelts into purest iron ingots. Some have an opening, and some a small spike of thermite in the grass. `/ferritecave` brings you to the nearest one, if cheats are on.
+- New: the Purest Iron Gremlin. 1 of 10 gremlins in ferrite caves is one, and it drops 3 to 6 purest iron nuggets. All the other gremlins of the Overworld live there too.
 - New: thermite. Burning gunpowder, lava or other burning thermite lights it, and it turns into lava.
 - Fixed: a strong hit right after a weaker one did nothing to players. Now it adds what it is stronger, as in the normal game.
 - Fixed: resistors missed redstone signals that came through a block.

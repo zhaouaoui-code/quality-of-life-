@@ -4,10 +4,11 @@
  * All of this is done in small steps, each up to a "yield", so that the game never has to wait.
  */
 import { Difficulty, GameMode, LocationInUnloadedChunkError, system, world } from "@minecraft/server";
+import { isInCave } from "../ferrite/inside.js";
 import { blockAt } from "../lib/places.js";
 import { everyPlayer } from "../lib/ticks.js";
 import { distance, floor } from "../lib/vectors.js";
-import { CAVE_GROUND, GEODE_GROUND, NETHER_GROUND, STRUCTURE_GROUND, TOP_GROUND, isRock, known } from "./grounds.js";
+import { CAVE_GROUND, FERRITE_CAVE_GROUND, GEODE_GROUND, NETHER_GROUND, STRUCTURE_GROUND, TOP_GROUND, isRock, known } from "./grounds.js";
 import { HOMES, between, pickAt, pickOnTop, random } from "./kinds.js";
 import { placedLights } from "./placed_lights.js";
 import { boxAround, findRooms } from "./structures.js";
@@ -97,7 +98,7 @@ function somewhereAround(center) {
 const somewhereAbout = (center) => ({ ...somewhereAround(center), y: center.y + between(-MAX_HEIGHT_DIFFERENCE, MAX_HEIGHT_DIFFERENCE) });
 
 /**
- * The first place to stand from here down that is underground, on such ground, and where nobody has placed a light, if there is one.
+ * The first place to stand from here down that is underground, on such ground or the rock of a ferrite cave, and where nobody has placed a light, if there is one.
  * @param {Dimension} dimension @param {Vector3} from @param {Set<string>} ground @param {ReturnType<typeof placedLights>} isLightAround @returns {Generator<void, Vector3 | undefined>}
  */
 function* findFloor(dimension, from, ground, isLightAround) {
@@ -106,7 +107,8 @@ function* findFloor(dimension, from, ground, isLightAround) {
         const below = blockAt(dimension, { ...from, y: block.y - 1 });
         if (below && !below.isAir) {
             const place = block.location;
-            const isGood = ground.has(below.typeId) && blockAt(dimension, { ...place, y: place.y + 1 })?.isAir && isUnderground(dimension, place) && isAwayFromPlayers(dimension, place) && !(yield* isLightAround(place));
+            const isGround = ground.has(below.typeId) || FERRITE_CAVE_GROUND.has(below.typeId) && (yield* isInCave(dimension, place));
+            const isGood = isGround && blockAt(dimension, { ...place, y: place.y + 1 })?.isAir && isUnderground(dimension, place) && isAwayFromPlayers(dimension, place) && !(yield* isLightAround(place));
             return isGood ? place : undefined;
         }
         block = below;
@@ -143,13 +145,19 @@ function count(dimension, center) {
 /** @param {Dimension} dimension @param {string} name @param {Vector3} place */
 const spawn = (dimension, name, { x, y, z }) => dimension.spawnEntity(`quality_of_life:${name}`, { x: x + 0.5, y, z: z + 0.5 }, { initialPersistence: false, initialRotation: random(360) - 180 });
 
+/** One of the kinds that live in the dark here. @param {Dimension} dimension @param {Vector3} place @param {Home} [home] the structure that this is in @returns {Generator<void, import("./kinds.js").Kind>} */
+export function* kindAt(dimension, place, home) {
+    const cave = (yield* isInCave(dimension, place)) ? HOMES.ferrite_cave : undefined;
+    return pickAt(place.y, isNether(dimension) ? "nether" : "caves", cave, home, landscape(dimension, place));
+}
+
 /** One gremlin in a cave around here, or anywhere in the Nether. @param {Dimension} dimension @param {Vector3} center @returns {Spawning} */
 export function* spawnNear(dimension, center) {
     if (count(dimension, center).isFull) return undefined;
     const isLightAround = placedLights(dimension);
     for (let i = 0; i < TRIES_IN_CAVES; i++) {
         const place = yield* findFloor(dimension, somewhereAbout(center), naturalGround(dimension), isLightAround);
-        if (place) return spawn(dimension, `${pickAt(place.y, isNether(dimension) ? "nether" : "caves", landscape(dimension, place))}_gremlin`, place);
+        if (place) return spawn(dimension, `${yield* kindAt(dimension, place)}_gremlin`, place);
         yield;
     }
     return undefined;
@@ -177,7 +185,7 @@ export function* spawnInStructure(dimension, center) {
     for (let i = 0; i < TRIES; i++) {
         const { from, to, home, holds } = rooms[random(rooms.length)];
         const place = yield* findFloor(dimension, { x: between(from.x, to.x), y: between(from.y, to.y), z: between(from.z, to.z) }, STRUCTURE_GROUND, isLightAround);
-        if (place && around.isInside(place) && holds(place)) return spawn(dimension, `${pickAt(place.y, isNether(dimension) ? "nether" : "caves", home, landscape(dimension, place))}_gremlin`, place);
+        if (place && around.isInside(place) && holds(place)) return spawn(dimension, `${yield* kindAt(dimension, place, home)}_gremlin`, place);
         yield;
     }
     return undefined;

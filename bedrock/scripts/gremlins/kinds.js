@@ -1,6 +1,6 @@
 /** The ores that come alive, and where they live. All numbers are those of the Java mod. */
 
-/** @typedef {"coal" | "copper" | "iron" | "gold" | "redstone" | "lapis" | "emerald" | "diamond" | "amethyst" | "nether_gold" | "nether_quartz" | "ancient_debris"} Kind */
+/** @typedef {"coal" | "copper" | "iron" | "gold" | "redstone" | "lapis" | "emerald" | "diamond" | "amethyst" | "nether_gold" | "nether_quartz" | "ancient_debris" | "purest_iron"} Kind */
 /** @typedef {"caves" | "nether"} World */
 
 /**
@@ -53,6 +53,8 @@ export const HOMES = {
     mineshaft: { favorite: "iron", share: 0.7 },
     fortress: { favorite: "nether_gold", share: 0.25 },
     bastion: { favorite: "ancient_debris", share: 0.015 },
+    /** The only place where it lives. */
+    ferrite_cave: { favorite: "purest_iron", share: 0.1 },
     mesa: { favorite: "gold", share: 0.6, onTop: "gold" },
     /** On top it is full of coal ones. Emerald ones live below, and very few of them on top. Mountain biomes also have valleys and slopes further down. */
     mountain: { favorite: "emerald", share: 0.05, onTop: "coal", lowest: 100, isCrowded: true },
@@ -60,7 +62,7 @@ export const HOMES = {
 /** How many of those on top are the favorite of the place. */
 const FAVORITE_ON_TOP = 0.01;
 
-/** One of the kinds that live in the dark here: in a place that they love, or a landscape, or a place that they love below such a landscape. @param {number} y @param {World} where @param {(Home | undefined)[]} homes */
+/** One of the kinds that live in the dark here: in places that they love, or a landscape, or such places below such a landscape. The first one goes first. @param {number} y @param {World} where @param {(Home | undefined)[]} homes */
 export function pickAt(y, where, ...homes) {
     return homes.find((home) => home && Math.random() < home.share)?.favorite ?? pick(y, where);
 }

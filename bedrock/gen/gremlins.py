@@ -18,7 +18,7 @@ SOUNDS = {"STONE": "stone", "AMETHYST": "amethyst_block", "NETHER_GOLD_ORE": "ne
 DROPS = {
     "coal": ("coal", 2, 2), "copper": ("raw_copper", 2, 2), "iron": ("raw_iron", 1, 2), "gold": ("raw_gold", 1, 2), "redstone": ("redstone", 1, 2), "lapis": ("lapis_lazuli", 1, 2),
     "emerald": ("emerald", 1, 2), "diamond": ("diamond", 1, 2), "amethyst": ("amethyst_shard", 1, 2), "nether_gold": ("gold_nugget", 1, 9), "nether_quartz": ("quartz", 1, 2),
-    "ancient_debris": ("ancient_debris", 1, 2),
+    "ancient_debris": ("ancient_debris", 1, 2), "purest_iron": (full("purest_iron_nugget"), 3, 6),
 }
 JOCK_DROPS = {
     "ore_jock": [(name, 1, 1, 1) for name in ("raw_copper", "raw_iron", "raw_gold", "redstone", "lapis_lazuli", "emerald", "diamond", "amethyst_shard")],
@@ -31,7 +31,7 @@ def build(pack):
     build_glow(pack)
     build_shared_looks(pack)
     kinds = KIND.findall((CODE / "gremlin/GremlinType.java").read_text())
-    if len(kinds) != 12:
+    if len(kinds) != len(DROPS):
         raise ValueError("can't read the kinds of gremlins")
     shapes = read_shapes(CODE / "client/GremlinShapes.java")
     for kind, home, health, experience, sounds in kinds:
@@ -44,12 +44,13 @@ def build(pack):
 def read_shapes(file):
     """Kind -> name of a part -> (numbers of the part, boxes)."""
     kinds = {}
-    for name, body in re.findall(r"case (\w+) -> \{(.*?)\n\t\t\t\}", file.read_text(), re.S):
+    for names, body in re.findall(r"case ([\w, ]+) -> \{(.*?)\n\t\t\t\}", file.read_text(), re.S):
         parts = {}
         for part, text in re.findall(r'parts\.put\("([^"]+)", part\((.*?)\)\);', body, re.S):
             place, *boxes = re.split(r",\s*box\(", text)
             parts[part] = ([float(n) for n in re.findall(NUMBER, place)], [[float(n) for n in re.findall(NUMBER, box)] for box in boxes])
-        kinds[name] = parts
+        for name in names.split(", "):
+            kinds[name] = parts
     return kinds
 
 
@@ -191,7 +192,7 @@ def entity(pack, name, has_deepslate, components, category, groups=None, events=
 
 def loot(pack, name, rolls, entries):
     def entry(item, least, most, weight=1):
-        made = {"type": "item", "name": f"minecraft:{item}", "weight": weight}
+        made = {"type": "item", "name": item if ":" in item else f"minecraft:{item}", "weight": weight}
         return made if most == 1 else {**made, "functions": [{"function": "set_count", "count": {"min": least, "max": most}}]}
     pack.behavior(f"loot_tables/quality_of_life/entities/{name}.json", {"pools": [{"rolls": rolls, "entries": [entry(*e) for e in entries]}]})
     return f"loot_tables/quality_of_life/entities/{name}.json"

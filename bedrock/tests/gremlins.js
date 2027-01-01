@@ -1,30 +1,12 @@
 // world: normal
-import { BlockTypes, BlockVolume, Difficulty, Direction, EntityDamageCause, GameMode, ItemStack, system, world } from "@minecraft/server";
+import { BlockTypes, BlockVolume, Difficulty, Direction, EnchantmentType, EntityDamageCause, GameMode, ItemStack, system, world } from "@minecraft/server";
+import { ask } from "./gremlintools.js";
 import { test } from "./harness.js";
 
 const ID = "quality_of_life:";
 const GLOW = `${ID}gremlin_glow`;
-const KINDS = { coal: 8, copper: 8, iron: 10, gold: 8, redstone: 8, lapis: 8, emerald: 10, diamond: 12, amethyst: 8, nether_gold: 8, nether_quartz: 8, ancient_debris: 20 };
+const KINDS = { coal: 8, copper: 8, iron: 10, gold: 8, redstone: 8, lapis: 8, emerald: 10, diamond: 12, amethyst: 8, nether_gold: 8, nether_quartz: 8, ancient_debris: 20, purest_iron: 12 };
 const SKY = 200;
-
-// Questions to the add-on
-
-let asked = 0;
-const answers = new Map();
-system.afterEvents.scriptEventReceive.subscribe(({ id, message }) => {
-    if (id !== `${ID}gremlins_answer`) return;
-    const answer = JSON.parse(message);
-    answers.set(answer.number, answer);
-}, { namespaces: ["quality_of_life"] });
-
-async function ask(t, what, question = {}) {
-    const number = ++asked;
-    system.sendScriptEvent(`${ID}gremlins_ask`, JSON.stringify({ number, what, dimension: t.dimension.id.replace("minecraft:", ""), ...question }));
-    await t.until(() => answers.has(number), question.patience ?? 1200, `an answer to ${what}`);
-    const answer = answers.get(number);
-    if (answer.error) throw new Error(`${what}: ${answer.error}`);
-    return answer;
-}
 
 // Places
 
@@ -87,7 +69,7 @@ async function visit(t, x, z, look, radius = 4) {
 
 test("gremlins have health, names and drops", async (t) => {
     await high(t);
-    const drops = { coal: ["coal", 2, 2], copper: ["raw_copper", 2, 2], iron: ["raw_iron", 1, 2], gold: ["raw_gold", 1, 2], redstone: ["redstone", 1, 2], lapis: ["lapis_lazuli", 1, 2], emerald: ["emerald", 1, 2], diamond: ["diamond", 1, 2], amethyst: ["amethyst_shard", 1, 2], nether_gold: ["gold_nugget", 1, 9], nether_quartz: ["quartz", 1, 2], ancient_debris: ["ancient_debris", 1, 2] };
+    const drops = { coal: ["coal", 2, 2], copper: ["raw_copper", 2, 2], iron: ["raw_iron", 1, 2], gold: ["raw_gold", 1, 2], redstone: ["redstone", 1, 2], lapis: ["lapis_lazuli", 1, 2], emerald: ["emerald", 1, 2], diamond: ["diamond", 1, 2], amethyst: ["amethyst_shard", 1, 2], nether_gold: ["gold_nugget", 1, 9], nether_quartz: ["quartz", 1, 2], ancient_debris: ["ancient_debris", 1, 2], purest_iron: [`${ID}purest_iron_nugget`, 3, 6] };
     const N = 12;
     for (const [kind, health] of Object.entries(KINDS)) {
         const all = Array.from({ length: N }, (_, i) => t.spawn(`${ID}${kind}_gremlin`, i % 4, 0, Math.floor(i / 4)));
@@ -96,7 +78,7 @@ test("gremlins have health, names and drops", async (t) => {
         all.forEach((g) => g.kill());
         await t.wait(3);
         const [item, least, most] = drops[kind];
-        const n = t.dropped(`minecraft:${item}`);
+        const n = t.dropped(item.includes(":") ? item : `minecraft:${item}`);
         t.ok(n >= N * least && n <= N * most, `${kind} dropped ${n} ${item}`);
         if (most > least) t.ok(n > N * least && n < N * most, `${kind} always drops the same: ${n}`);
         t.equal(t.entities("minecraft:item").reduce((sum, e) => sum + e.getComponent("minecraft:item").itemStack.amount, 0), n, `other things of ${kind}`);
@@ -134,11 +116,34 @@ test("jocks have health and drops", async (t) => {
     }
 });
 
+test("Looting brings no more nuggets", async (t) => {
+    await high(t);
+    const player = t.player(0, 0, -2), nugget = `${ID}purest_iron_nugget`, all = () => t.dropped(nugget) + t.carried(player, nugget);
+    await t.wait(5);
+    for (const level of [0, 3]) {
+        const sword = new ItemStack("minecraft:netherite_sword");
+        sword.getComponent("minecraft:enchantable").addEnchantments([{ type: new EnchantmentType("sharpness"), level: 5 }, ...(level ? [{ type: new EnchantmentType("looting"), level }] : [])]);
+        player.setItem(sword, 0, true);
+        const each = [];
+        for (let i = 0; i < 30; i++) {
+            const g = t.spawn(`${ID}purest_iron_gremlin`, 0, 0, 0), before = all();
+            await t.wait(1);
+            player.attackEntity(g);
+            await t.until(() => all() > before, 40, "what it drops");
+            await t.wait(2);
+            each.push(all() - before);
+        }
+        t.log("Looting", level, each.join(" "), "on average", each.reduce((a, b) => a + b) / each.length);
+        t.ok(each.every((n) => n >= 3 && n <= 6), `${each.filter((n) => n < 3 || n > 6)} nuggets`);
+        t.ok([3, 4, 5, 6].filter((n) => each.includes(n)).length >= 3, "always the same");
+    }
+}, { ticks: 4000 });
+
 test("they are made of what they came out of", async (t) => {
     await high(t);
     for (const [floor, isDeep] of [["deepslate", true], ["tuff", true], ["stone", false], ["grass_block", false]]) {
         t.fill(-20, -1, -20, 20, -1, 20, `minecraft:${floor}`);
-        for (const name of ["iron_gremlin", "amethyst_gremlin", "nether_gold_gremlin", "ore_jock", "nether_ore_jock"]) {
+        for (const name of ["iron_gremlin", "amethyst_gremlin", "purest_iron_gremlin", "nether_gold_gremlin", "ore_jock", "nether_ore_jock"]) {
             const e = t.spawn(ID + name, 0, 0, 0);
             await t.wait(2);
             const expected = name === "iron_gremlin" || name === "ore_jock" ? isDeep : undefined;
@@ -156,14 +161,14 @@ test("they are made of what they came out of", async (t) => {
     const [player] = t.players;
     player.teleport(t.at(0, 0, 3));
     await t.wait(5);
-    for (const name of ["iron_gremlin", "nether_quartz_gremlin", "ore_jock"]) {
+    for (const name of ["iron_gremlin", "nether_quartz_gremlin", "purest_iron_gremlin", "ore_jock"]) {
         t.hold(player, `${ID}${name}_spawn_egg`);
         await t.wait(10);
         player.useItemOnBlock(t.held(player), t.at(0, -1, 0), Direction.Up, { x: 0.5, y: 1, z: 0.5 });
         await t.wait(3);
         const [one] = t.entities(ID + name);
         t.ok(one, `nothing came out of the egg of ${name}`);
-        t.equal(one.getProperty(`${ID}deepslate`), name.startsWith("nether") ? undefined : true, `${name} out of an egg`);
+        t.equal(one.getProperty(`${ID}deepslate`), /^(nether|purest)/.test(name) ? undefined : true, `${name} out of an egg`);
         one.remove();
     }
 });
@@ -349,10 +354,11 @@ test("names and leads keep them", async (t) => {
     const cow = t.spawn("minecraft:cow", 5, 0, 5, { initialPersistence: true });
     const all = {
         wild: t.spawn(`${ID}coal_gremlin`, 0, 0, 0, wild), wild2: t.spawn(`${ID}emerald_gremlin`, 2, 0, 0, wild), named: t.spawn(`${ID}coal_gremlin`, 4, 0, 0, wild), leashed: t.spawn(`${ID}coal_gremlin`, 5, 0, 4, wild),
-        released: t.spawn(`${ID}coal_gremlin`, 8, 0, 0, wild), jock: t.spawn(`${ID}ore_jock`, -6, 0, 0, wild), namedJock: t.spawn(`${ID}ore_jock`, -9, 0, 0, wild),
+        released: t.spawn(`${ID}coal_gremlin`, 8, 0, 0, wild), purest: t.spawn(`${ID}purest_iron_gremlin`, 2, 0, 3, wild), purestNamed: t.spawn(`${ID}purest_iron_gremlin`, -3, 0, 3, wild),
+        purestLeashed: t.spawn(`${ID}purest_iron_gremlin`, 6, 0, 6, wild), jock: t.spawn(`${ID}ore_jock`, -6, 0, 0, wild), namedJock: t.spawn(`${ID}ore_jock`, -9, 0, 0, wild),
     };
     const tag = new ItemStack("minecraft:name_tag", 1);
-    for (const [one, name] of /** @type {[any, string][]} */ ([[all.named, "Kohle"], [all.namedJock, "Rocky"]])) {
+    for (const [one, name] of /** @type {[any, string][]} */ ([[all.named, "Kohle"], [all.purestNamed, "Silver"], [all.namedJock, "Rocky"]])) {
         player.teleport({ ...one.location, z: one.location.z + 2 });
         tag.nameTag = name;
         t.hold(player, tag);
@@ -364,6 +370,7 @@ test("names and leads keep them", async (t) => {
     }
     all.leashed.getComponent("minecraft:leashable").leashTo(cow);
     all.released.getComponent("minecraft:leashable").leashTo(cow);
+    all.purestLeashed.getComponent("minecraft:leashable").leashTo(cow);
     await t.wait(10);
     t.ok(all.leashed.getComponent("minecraft:leashable").isLeashed, "it can't be leashed");
     t.ok(!all.jock.getComponent("minecraft:leashable"), "a jock can be leashed");
@@ -375,7 +382,7 @@ test("names and leads keep them", async (t) => {
     t.log("is loaded", t.dimension.isChunkLoaded(t.at(0, 0, 0)), "cow", cow.isValid, "leashed", all.leashed.isValid && all.leashed.getComponent("minecraft:leashable").isLeashed);
     const left = Object.entries(all).filter(([, e]) => e.isValid).map(([n]) => n).sort().join(" ");
     t.log("left", left);
-    t.equal(left, "leashed named namedJock", "who stays");
+    t.equal(left, "leashed named namedJock purestLeashed purestNamed", "who stays");
 }, { ticks: 900 });
 
 test("sculk does not hear them and wardens leave them alone", async (t) => {
@@ -650,13 +657,17 @@ test("they are as rare as their ore", async (t) => {
     await check("coal", 960 / 1650, { y: 200 });
     await check("ancient_debris", 10 / 3750, { y: 15, where: "nether" });
     await check("nether_gold", 1000 / 3901, { y: 100, where: "nether" });
-    t.equal(await share("amethyst", { y: 20 }) + await share("emerald", { y: 20 }) + await share("nether_gold", { y: 20 }), 0, "others in caves");
+    t.equal(await share("amethyst", { y: 20 }) + await share("emerald", { y: 20 }) + await share("nether_gold", { y: 20 }) + await share("purest_iron", { y: 20 }) + await share("purest_iron", { y: 20, homes: ["mineshaft", "mountain"] }), 0, "others in caves");
     await check("copper", 0.7, { y: -60, homes: ["trial_chambers"] });
     await check("diamond", 0.12 + 0.88 * 40 / 3530, { y: -60, homes: ["ancient_city"] });
     await check("iron", 0.7 + 0.3 * 2730 / 6560, { y: 15, homes: ["mineshaft"] });
     await check("gold", 0.6 + 0.4 * 400 / 6564, { y: 15, homes: ["mesa"] });
     await check("iron", 0.7 + 0.3 * 0.4 * 2730 / 6564, { y: 15, homes: ["mineshaft", "mesa"] });
     await check("emerald", 0.05, { y: 15, homes: ["mountain"] });
+    for (const y of [-60, 15, 80]) await check("purest_iron", 0.1, { y, homes: ["ferrite_cave", "mountain"] });
+    await check("emerald", 0.9 * 0.05, { y: 15, homes: ["ferrite_cave", "mountain"] });
+    await check("iron", 0.9 * 0.95 * 2730 / 6564, { y: 15, homes: ["ferrite_cave", "mountain"] });
+    await check("iron", 0.9 * (0.7 + 0.3 * 2730 / 6564), { y: 15, homes: ["ferrite_cave", "mineshaft"] });
     await check("nether_gold", 0.25 + 0.75 * 930 / 3750, { y: 15, homes: ["fortress"], where: "nether" });
     await check("ancient_debris", 0.015 + 0.985 * 10 / 3750, { y: 15, homes: ["bastion"], where: "nether" });
     await check("coal", 0.99, { onTop: "mountain" });
@@ -715,6 +726,27 @@ test("they appear in the dark and not near lights", async (t) => {
     await t.wait(10);
     t.equal((await ask(t, "near", { at: center, times: 3 })).made.length, 0, "beside torches");
 }, { ticks: 2500 });
+
+test("purest iron ones are some of the eight, and nobody finds them in rooms of ferrite or cobblestone", async (t) => {
+    await cave(t);
+    const center = t.at(0, 0, 0), floor = (type) => { for (const x of [-38, 1]) for (const z of [-38, 1]) t.fill(x, -1, z, x + 37, -1, z + 37, type); };
+    for (let i = 0; i < 8; i++) t.spawn(`${ID}purest_iron_gremlin`, i * 2 - 8, 0, 3, { initialPersistence: false });
+    await t.wait(2);
+    t.equal((await ask(t, "near", { at: center, times: 4 })).made.length, 0, "a ninth one");
+    removeAll(t);
+    for (const [type, isGround] of [[`${ID}ferrite`, true], [`${ID}iron_ferrite`, false], [`${ID}thermite`, false], ["minecraft:cobblestone", false], ["minecraft:mossy_cobblestone", false], ["minecraft:cobbled_deepslate", false], ["minecraft:pale_moss_block", false]]) {
+        floor(type);
+        await t.wait(4);
+        const counts = {};
+        for (let i = 0; i < (isGround ? 30 : 2); i++) {
+            for (const { type: kind } of (await ask(t, "near", { at: center, times: 8 })).made) counts[kind.slice(16)] = (counts[kind.slice(16)] ?? 0) + 1;
+            removeAll(t);
+        }
+        t.log("on", type, counts);
+        t.equal(Object.keys(counts).length > 0, isGround, `whether anybody comes onto ${type}`);
+        t.equal(counts.purest_iron_gremlin, undefined, "purest iron ones in a room that somebody built");
+    }
+}, { ticks: 3000 });
 
 test("every light that people make counts", async (t) => {
     await cave(t, { size: 20 });

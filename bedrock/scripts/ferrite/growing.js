@@ -4,6 +4,7 @@ import { biomeAt } from "../lib/places.js";
 import { every } from "../lib/ticks.js";
 import { digCave } from "./cave.js";
 import { Dice, mix } from "./dice.js";
+import { rememberSpace } from "./inside.js";
 import { CAVE } from "./land.js";
 import { APART, cavesAround, isCave, isHalf, KIND, placesAround, recall, remember, SEED, unfinished } from "./places.js";
 import { makePlan, SIZES, sizeOf } from "./plan.js";
@@ -156,6 +157,7 @@ async function grow(place, seed, half) {
     // Nothing comes out of the ground in front of somebody
     for (let n = 0; n < WAIT && sign && dimension.getPlayers({ location: cave.at, maxDistance: TOO_NEAR }).length; n += 20) await system.waitTicks(20);
     await slowly(writeLand(dimension, land, (x, z) => sign !== undefined && Math.hypot(x - sign.x, z - sign.z) < 10));
+    await slowly(rememberSpace(place, land));
     return cave;
 }
 
