@@ -760,8 +760,8 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 	@SafeVarargs
 	private void pan(Land land, Spot spot, String clip, List<Deposit.Find>... finds) {
 		check(spot != null, "There is no good place for this in a " + land.name);
-		// Groves are far away and high up.
-		Vec3 view = spot.feet().add(0.0, land == this.grove ? 6.0 : 2.2, 0.0).relative(spot.ahead, 20.0);
+		// Trees that are far away are high up too.
+		Vec3 view = spot.feet().add(0.0, land.isFar() ? 6.0 : 2.2, 0.0).relative(spot.ahead, 20.0);
 		visit(spot, view, new ItemStack(Coffee.PAN));
 
 		if (land.isFar()) {
