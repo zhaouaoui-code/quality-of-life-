@@ -36,11 +36,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.animal.chicken.Chicken;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.ContainerLevelAccess;
-import net.minecraft.world.inventory.CraftingMenu;
-import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -750,74 +746,17 @@ public class CoffeeTest {
 		helper.succeed();
 	}
 
-	/** The weaker beans decide. */
 	@GameTest
-	public void craftsCoffee(GameTestHelper helper) {
-		for (Roast one : Roast.values()) {
-			for (Roast other : Roast.values()) {
-				Roast weaker = one.compareTo(other) < 0 ? one : other;
-				ItemStack first = new ItemStack(Coffee.BEANS.get(one));
-				ItemStack second = new ItemStack(Coffee.BEANS.get(other));
-
-				for (ItemStack made : List.of(craft(helper, 3, 1, water(), first, second), craft(helper, 2, 2, first, ItemStack.EMPTY, second, water()))) {
-					helper.assertTrue(weaker == Roast.BERRY ? made.isEmpty() : made.is(Coffee.DRINKS.get(weaker)) && made.getCount() == 1, one + " and " + other + " made " + made);
-				}
-			}
-		}
-
-		ItemStack light = new ItemStack(LIGHT);
-
-		for (ItemStack wrong : List.of(PotionContents.createItemStack(Items.POTION, Potions.AWKWARD), PotionContents.createItemStack(Items.POTION, Potions.NIGHT_VISION),
-				PotionContents.createItemStack(Items.SPLASH_POTION, Potions.WATER), new ItemStack(Items.POTION), new ItemStack(Items.GLASS_BOTTLE), new ItemStack(Items.WATER_BUCKET))) {
-			helper.assertTrue(craft(helper, 3, 1, wrong, light, light).isEmpty(), "It works with " + wrong);
-		}
-
-		helper.assertTrue(craft(helper, 2, 1, water(), light).isEmpty(), "One bean is enough");
-		helper.assertTrue(craft(helper, 2, 2, water(), light, light, light).isEmpty(), "It takes three beans");
-		// The bottle is used up, not given back.
-		CraftingInput input = CraftingInput.of(3, 1, List.of(water(), light, light));
-		var left = helper.getLevel().recipeAccess().getRecipeFor(RecipeType.CRAFTING, input, helper.getLevel()).orElseThrow().value().getRemainingItems(input);
-		helper.assertTrue(left.stream().allMatch(ItemStack::isEmpty), "In the grid stays " + left);
-		helper.succeed();
-	}
-
-	/** A click on the recipe in the recipe book takes the water and not another potion, and never wastes stronger beans. */
-	@GameTest
-	public void recipeBookFindsTheWater(GameTestHelper helper) {
-		Reader player = player(helper, ItemStack.EMPTY);
-		Inventory inventory = player.getInventory();
-		inventory.setItem(0, PotionContents.createItemStack(Items.POTION, Potions.AWKWARD));
-		inventory.setItem(1, PotionContents.createItemStack(Items.POTION, Potions.NIGHT_VISION));
-		inventory.setItem(2, water());
-		inventory.setItem(3, new ItemStack(DARK, 5));
-		inventory.setItem(4, new ItemStack(MID, 2));
-		var recipe = helper.getLevel().recipeAccess().byKey(ResourceKey.create(Registries.RECIPE, QualityOfLife.id("mid_roast_coffee"))).orElseThrow();
-		CraftingMenu menu = new CraftingMenu(1, inventory, ContainerLevelAccess.create(helper.getLevel(), helper.absolutePos(PLACE)));
-		menu.handlePlacement(false, false, recipe, helper.getLevel(), inventory);
-		ItemStack made = menu.getResultSlot().getItem();
-		leave(player);
-		helper.assertTrue(made.is(Coffee.DRINKS.get(Roast.MID)), "The table offers " + made + " from " + menu.getInputGridSlots().stream().map(Slot::getItem).toList());
-		helper.assertTrue(inventory.getItem(0).is(Items.POTION) && inventory.getItem(1).is(Items.POTION), "It took another potion");
-		helper.assertTrue(inventory.getItem(3).getCount() == 5 && inventory.getItem(4).isEmpty(), "It left " + inventory.getItem(3) + " and " + inventory.getItem(4));
-		helper.succeed();
-	}
-
-	@GameTest
-	public void recipesUnlock(GameTestHelper helper) {
-		Map<Item, Set<String>> recipes = Map.of(BERRIES, Set.of("pan"), Items.STRING, Set.of("pan"), Items.STICK, Set.of(), LIGHT, Set.of("light_roast_coffee", "mid_roast_coffee", "dark_roast_coffee"));
-
-		recipes.forEach((item, unlocked) -> {
+	public void recipeOfThePanUnlocks(GameTestHelper helper) {
+		for (Item item : List.of(BERRIES, Items.STRING, Items.STICK, LIGHT)) {
 			Reader player = player(helper, ItemStack.EMPTY);
 			player.getInventory().setItem(3, new ItemStack(item));
 			player.inventoryMenu.broadcastChanges();
-
-			for (String name : List.of("pan", "light_roast_coffee", "mid_roast_coffee", "dark_roast_coffee")) {
-				boolean known = player.getRecipeBook().contains(ResourceKey.create(Registries.RECIPE, QualityOfLife.id(name)));
-				helper.assertTrue(known == unlocked.contains(name), "With " + item + " they " + (known ? "" : "don't ") + "know " + name);
-			}
-
+			boolean known = player.getRecipeBook().contains(ResourceKey.create(Registries.RECIPE, QualityOfLife.id("pan")));
 			leave(player);
-		});
+			helper.assertTrue(known == (item == BERRIES || item == Items.STRING), "With " + item + " they " + (known ? "" : "don't ") + "know the pan");
+		}
+
 		helper.succeed();
 	}
 

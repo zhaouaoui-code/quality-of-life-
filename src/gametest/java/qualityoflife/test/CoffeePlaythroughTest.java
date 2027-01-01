@@ -35,8 +35,6 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.alchemy.PotionContents;
-import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
@@ -101,6 +99,7 @@ public class CoffeePlaythroughTest extends Playthrough {
 			step("every roast", this::compareRoasts);
 			step("taking the beans out", this::takeOut);
 			step("crafting", this::craft);
+			step("brewing", this::brew);
 			step("drinking", this::drink);
 			step("running", this::run);
 			step("gold in a mesa", this::panInMesa);
@@ -519,10 +518,6 @@ public class CoffeePlaythroughTest extends Playthrough {
 		check(onServer(level -> player().containerMenu.getItems().subList(1, 10).stream().allMatch(ItemStack::isEmpty)), "Something is left in the table");
 	}
 
-	private static ItemStack water() {
-		return PotionContents.createItemStack(Items.POTION, Potions.WATER);
-	}
-
 	private void craft() {
 		openTable();
 		ItemStack[] pan = new ItemStack[9];
@@ -532,15 +527,17 @@ public class CoffeePlaythroughTest extends Playthrough {
 		}
 
 		craftOne("coffee-crafting-the-pan", Coffee.PAN.asItem(), pan);
-		craftOne("coffee-crafting-dark-roast", Coffee.DRINKS.get(Roast.DARK), water(), new ItemStack(DARK), new ItemStack(DARK));
-		craftOne("coffee-crafting-mixed-beans", Coffee.DRINKS.get(Roast.LIGHT), water(), new ItemStack(DARK), new ItemStack(Coffee.BEANS.get(Roast.LIGHT)));
+		ItemStack bottle = new ItemStack(Items.GLASS_BOTTLE);
+		craftOne("coffee-crafting-the-press", Coffee.FRENCH_PRESS.asItem(), ItemStack.EMPTY, bottle, ItemStack.EMPTY,
+				ItemStack.EMPTY, new ItemStack(Coffee.PAN), ItemStack.EMPTY, ItemStack.EMPTY, bottle.copy());
 
 		// The recipe book, with what is needed in the pockets.
 		server(level -> {
 			player().getInventory().clearContent();
-			player().getInventory().add(water());
-			player().getInventory().add(new ItemStack(DARK, 4));
-			player().getInventory().add(new ItemStack(Coffee.BEANS.get(Roast.LIGHT), 4));
+			player().getInventory().add(new ItemStack(Items.GLASS_BOTTLE, 2));
+			player().getInventory().add(new ItemStack(Coffee.PAN));
+			player().getInventory().add(new ItemStack(Items.STICK, 8));
+			player().getInventory().add(new ItemStack(Items.STRING));
 		});
 		// Opens the book, and shows only what can be made with that.
 		click(-73, -40);
@@ -551,6 +548,38 @@ public class CoffeePlaythroughTest extends Playthrough {
 		click(-36, -63);
 		server(level -> player().closeContainer());
 		context.waitTicks(5);
+	}
+
+	/** With the keys: places the press, puts beans and water in, and takes the coffee. Waits in time lapse. */
+	private void brew() {
+		clear();
+		stand(at(0.0, 0.0, -1.3), at(0.0, 0.0, 0.0), new ItemStack(Coffee.FRENCH_PRESS), new ItemStack(DARK, 2), CoffeeTest.water());
+		this.frames = 0;
+		String clip = "coffee-brewing";
+		roll(clip, 8);
+		context.getInput().pressKey(options -> options.keyUse);
+		roll(clip, 6);
+		lookAt(at(0.0, 0.45, 0.0));
+		context.getInput().pressKey(options -> options.keyHotbarSlots[1]);
+		roll(clip, 10);
+
+		for (int i = 0; i < 2; i++) {
+			context.getInput().pressKey(options -> options.keyUse);
+			roll(clip, 10);
+		}
+
+		context.getInput().pressKey(options -> options.keyHotbarSlots[2]);
+		roll(clip, 10);
+		context.getInput().pressKey(options -> options.keyUse);
+
+		for (int i = 0; i < 54; i++) {
+			filmOne(clip, this.frames++);
+			context.waitTicks(4);
+		}
+
+		context.getInput().pressKey(options -> options.keyUse);
+		roll(clip, 20);
+		check(onServer(level -> player().getMainHandItem().is(Coffee.DRINKS.get(Roast.DARK)) && player().getInventory().countItem(DARK) == 0), "They got no coffee");
 	}
 
 	/** A click this far from the middle of the screen. */

@@ -376,13 +376,15 @@ public class FrenchPressPlaythroughTest extends Playthrough {
 		photograph(name + "-between-glass-and-water");
 	}
 
+	/** Before and after the brewing. */
 	private void photographMixtures() {
 		for (Roast one : ROASTS) {
 			clear();
 
 			for (Roast other : ROASTS) {
 				put(PLACE.east(2 - other.ordinal()), Direction.NORTH, Liquid.NONE, 0, one, other);
-				put(PLACE.offset(2 - other.ordinal(), 1, 1), Direction.NORTH, Liquid.WATER, 0, one, other);
+				Roast weaker = one.compareTo(other) < 0 ? one : other;
+				put(PLACE.offset(2 - other.ordinal(), 1, 1), Direction.NORTH, Liquid.valueOf(weaker.name()), FrenchPressBlockEntity.BREW_TICKS, one, other);
 			}
 
 			command("fill -1 " + (FLOOR + 1) + " 1 1 " + (FLOOR + 1) + " 1 birch_planks");
