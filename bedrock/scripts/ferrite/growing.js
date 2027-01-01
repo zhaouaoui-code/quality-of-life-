@@ -90,6 +90,34 @@ function findSeed({ x, z }) {
     return undefined;
 }
 
+async function tell(place, seed) {
+    const dimension = overworld(), wide = 80;
+    if (!await load(place, wide)) return;
+    let highest = seed.y;
+    for (let x = place.x - wide; x < place.x + wide; x += 4) for (let z = place.z - wide; z < place.z + wide; z += 4) highest = Math.max(highest, dimension.getTopmostBlock({ x, z })?.y ?? 0);
+    const low = Math.max(BOTTOM, seed.y - DOWN), from = { x: place.x - wide, y: low, z: place.z - wide };
+    const land = await slowly(readLand(dimension, from, { x: 2 * wide, y: Math.min(TOP, highest + UP) - low, z: 2 * wide }));
+    let words = "", grove = "";
+    const flat = new Int16Array(land.ground.length);
+    for (let column = 0; column < land.ground.length; column++) {
+        let y = land.high - 1;
+        while (y > 0 && land.cells[column * land.high + y] !== 1 && land.cells[column * land.high + y] !== 2) y--;
+        flat[column] = y;
+    }
+    for (let x = 0; x < 160; x += 4) for (let z = 0; z < 160; z += 4) grove += biomeAt(dimension, { x: from.x + x + 2, y: Math.max(seed.y, from.y + flat[(x + 2) * 160 + z + 2]), z: from.z + z + 2 })?.id === KIND.biomes[0] ? "1" : "0";
+    console.info(`[LAND] begin ${place.x}_${place.z} ${from.x} ${from.y} ${from.z} ${land.wide} ${land.high} ${land.deep} ${seed.y} ${world.seed} ${grove}`);
+    for (let column = 0; column < land.ground.length; column++) {
+        words += `${String.fromCharCode(...land.cells.subarray(column * land.high, column * land.high + land.high).map((kind) => 65 + kind)).replace(/(.)\1+/g, (same) => same[0] + same.length)},`;
+        if (words.length > 3000) {
+            console.info(`[LAND] ${words}`);
+            words = "";
+        }
+        if (column % 256 === 255) await system.waitTicks(1);
+    }
+    console.info(`[LAND] ${words}`);
+    console.info(`[LAND] end`);
+}
+
 /** What became of the place for a cave. It grows now if it hasn't yet. Undefined if the land can't be loaded. @param {Place} place @returns {Promise<Cave | null | undefined>} */
 async function visit(place) {
     const before = recall(place);
@@ -102,6 +130,8 @@ async function visit(place) {
             remember(place, null);
             return null;
         }
+        if (seed) await tell(place, seed);
+        return null;
         const cave = await grow(place, seed ?? { ...place, y: overworld().getTopmostBlock(place)?.y ?? 64 }, before ?? undefined);
         if (cave === undefined) return undefined;
         const rest = findSeed(place);

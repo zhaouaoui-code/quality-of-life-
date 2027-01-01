@@ -34,7 +34,7 @@ function makeLists() {
     const natural = [...rocks, ...kinds.flatMap(([, types]) => types), "minecraft:air"];
     // What may be changed. What is no longer like that was changed by somebody else in the meantime, and stays
     const changeable = [...rocks, ...soils, ...plants, "minecraft:air"];
-    return { kinds, natural, changeable };
+    return { rocks, kinds, natural, changeable };
 }
 /** @type {ReturnType<typeof makeLists> | undefined} */
 let lists;
@@ -46,10 +46,15 @@ const CHUNK = 16;
 
 /** Reads a box of whole chunks. All of it has to be loaded. @param {Dimension} dimension @param {Vector3} from @param {Vector3} size */
 export function* readLand(dimension, from, size) {
-    const land = new Land(from, size), { cells, high } = land, { kinds, natural } = blockLists();
-    /** @param {BlockVolume} box @param {import("@minecraft/server").BlockFilter} filter @param {number} kind */
+    const land = new Land(from, size), { cells, high } = land, { kinds, natural, rocks } = blockLists();
+    /** Returns how many there are. @param {BlockVolume} box @param {import("@minecraft/server").BlockFilter} filter @param {number} kind */
     const mark = (box, filter, kind) => {
-        for (const { x, y, z } of dimension.getBlocks(box, filter, true).getBlockLocationIterator()) cells[land.at(x - from.x, y - from.y, z - from.z)] = kind;
+        let count = 0;
+        for (const { x, y, z } of dimension.getBlocks(box, filter, true).getBlockLocationIterator()) {
+            cells[land.at(x - from.x, y - from.y, z - from.z)] = kind;
+            count++;
+        }
+        return count;
     };
     for (let x = from.x; x < from.x + size.x; x += CHUNK) {
         for (let z = from.z; z < from.z + size.z; z += CHUNK) {
@@ -70,7 +75,8 @@ export function* readLand(dimension, from, size) {
                     for (let a = 0; a < CHUNK; a++) for (let c = 0; c < CHUNK; c++) cells.fill(AIR, land.at(x + a - from.x, low - from.y, z + c - from.z), land.at(x + a - from.x, box.to.y - from.y, z + c - from.z) + 1);
                     continue;
                 }
-                mark(box, { includeTypes: ["minecraft:air"] }, AIR);
+                // Where there is water in some block of a section, the game calls all of its blocks air too
+                if (mark(box, { includeTypes: ["minecraft:air"] }, AIR) > box.getCapacity() / 2) mark(box, { includeTypes: rocks }, ROCK);
                 for (const [kind, types] of kinds) if (dimension.containsBlock(box, { includeTypes: types }, true)) mark(box, { includeTypes: types }, kind);
                 if (dimension.containsBlock(box, { excludeTypes: natural }, true)) mark(box, { excludeTypes: natural }, STRANGE);
                 yield;
