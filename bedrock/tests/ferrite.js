@@ -90,7 +90,7 @@ test("mining TNT and mining dynamite leave iron ferrite whole", async (t) => {
         for (const [x, y, z] of [[-2, 4, 0], [0, 4, -2], [0, 2, 0]]) t.set(x, y, z, THERMITE);
         t.set(0, 4, 0, "minecraft:air");
         t.dimension.spawnEntity(/** @type {any} */ (Q + kind), t.at(0.5, 4.1, 0.5));
-        await t.until(() => t.count(-4, 0, -4, 4, 8, 4, FERRITE) < 600, 200, `${kind} goes off`);
+        await t.until(() => !t.entities(Q + kind).length, 200, `${kind} goes off`);
         await t.wait(10);
         t.log(kind, "left", t.count(-4, 0, -4, 4, 8, 4, FERRITE), "ferrite", t.count(-4, 0, -4, 4, 8, 4, THERMITE), "thermite");
         t.equal(t.count(-4, 0, -4, 4, 8, 4, IRON), 3, `iron ferrite after ${kind}`);
@@ -115,12 +115,12 @@ test("the rest of the add-on takes ferrite for natural rock", async (t) => {
     t.fill(-14, 0, -14, 14, 24, 14, "minecraft:air");
     // A gremlin that stands on it is as dark as one of deepslate
     t.fill(-14, -1, -14, 14, -1, 14, FERRITE);
-    const gremlin = t.spawn(/** @type {any} */ (`${Q}iron_gremlin`), 0, 0, 0);
+    const player = t.player(0, 0, 4), gremlin = t.spawn(/** @type {any} */ (`${Q}iron_gremlin`), 0, 0, 0);
     await t.wait(2);
     t.equal(gremlin.getProperty(`${Q}deepslate`), true, "the look of a gremlin");
     gremlin.remove();
     // A giant plant
-    const saplinger = t.spawn(/** @type {any} */ (`${Q}oak_saplinger`), 0, 0, 0), player = t.player(0, 0, 4);
+    const saplinger = t.spawn(/** @type {any} */ (`${Q}oak_saplinger`), 0, 0, 0);
     t.hold(player, "minecraft:carrot", 3);
     await t.wait(5);
     player.interactWithEntity(saplinger);
@@ -166,6 +166,7 @@ test("burning powder lights thermite from every side, and it becomes lava after 
     t.set(4, 1, 4, POWDER);
     t.set(-4, 0, 4, THERMITE);
     t.set(-4, 0, 3, POWDER);
+    await t.wait(2);
     t.equal(t.block(-1, 0, 0).permutation.getState(/** @type {any} */ (`${Q}east`)), "side", "how powder joins it");
     t.set(-2, 0, 0, POWDER, { [`${Q}burning`]: 1 });
     for (const [x, y, z] of [[4, 1, 4], [-4, 0, 3]]) t.set(x, y, z, POWDER, { [`${Q}burning`]: 1 });
@@ -285,6 +286,7 @@ test("whoever touches or stands on burning thermite is hurt", async (t) => {
     let hits = 0, fire = 0;
     const heard = world.afterEvents.entityHurt.subscribe(({ hurtEntity, damage, damageSource }) => {
         if (hurtEntity.id !== on.id) return;
+        t.log("hurt", damage, damageSource.cause, "tick", system.currentTick);
         if (damageSource.cause === EntityDamageCause.magma) { hits++; t.near(damage, 2, 0.01, "damage"); }
         else fire++;
     });
@@ -354,7 +356,6 @@ test("a chain of a thousand", async (t) => {
     t.log("most at once", most, "slowest tick", slowest, "ms, left", count(THERMITE));
     t.equal(count(THERMITE), 0, "thermite left");
     t.equal(count(BURNING), 0, "thermite that burns for ever");
-    t.fill(-38, 0, -38, 38, 12, 38, "minecraft:air");
 }, { ticks: 4000, alone: true });
 
 test("powder, TNT and thermite side by side", async (t) => {
@@ -391,6 +392,9 @@ test("commands that put it somewhere", async (t) => {
     t.dimension.runCommand(`setblock ${x} ${y} ${z} ${BURNING} ["quality_of_life:age"=3]`);
     t.dimension.runCommand(`setblock ${x + 4} ${y} ${z} ${BURNING}`);
     await t.until(() => LAVA.has(typeAt(t, 0, 0, 0)) && LAVA.has(typeAt(t, 4, 0, 0)), 80, "they burn away");
+    t.fill(-8, 0, -8, 12, 0, 8, "minecraft:air");
+    await t.wait(20);
+    t.fill(-8, 0, -8, 12, 0, 8, "minecraft:air");
     t.dimension.runCommand(`fill ${x} ${y} ${z} ${x + 4} ${y} ${z} ${THERMITE}`);
     await t.wait(60);
     t.equal(t.count(0, 0, 0, 4, 0, 0, THERMITE), 5, "what doesn't burn");

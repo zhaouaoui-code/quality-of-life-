@@ -6,39 +6,47 @@ import { AIR, CAVE, DECOR, FERRITE, GRASS, IRON, LAVA, LEAVES, LOG, Land, MOSS, 
 /** @typedef {import("@minecraft/server").Dimension} Dimension */
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
 
-const ORES = ["coal", "iron", "copper", "gold", "lapis", "redstone", "diamond", "emerald"].flatMap((ore) => [`${ore}_ore`, `deepslate_${ore}_ore`]);
 /** @param {string} names */
 const words = (names) => names.trim().split(/\s+/);
-/** What a cave may take away or turn into ferrite. */
-const ROCKS = known(...words(`
-    stone deepslate granite diorite andesite tuff gravel clay sand red_sand sandstone dripstone_block infested_stone infested_deepslate raw_iron_block raw_copper_block raw_gold_block sulfur cinnabar
-    quality_of_life:ferrite quality_of_life:iron_ferrite quality_of_life:thermite quality_of_life:ferrite_cave_seed`), ...ORES);
-const SOILS = known(...words("grass_block dirt coarse_dirt dirt_with_roots podzol mycelium moss_block mud snow"));
-const PLANTS = known(...words(`
-    short_grass tall_grass fern large_fern bush firefly_bush short_dry_grass tall_dry_grass deadbush leaf_litter pink_petals wildflowers moss_carpet snow_layer red_mushroom brown_mushroom sweet_berry_bush
-    dandelion golden_dandelion poppy blue_orchid allium azure_bluet red_tulip orange_tulip white_tulip pink_tulip oxeye_daisy cornflower lily_of_the_valley sunflower lilac rose_bush peony`));
-const WOODS = ["oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "cherry", "mangrove", "pale_oak", "poplar"];
-/** @type {[kind: number, types: string[]][]} */
-const KINDS = [
-    [SOIL, SOILS], [PLANT, PLANTS],
-    [WATER, known(...words("water flowing_water ice seagrass kelp waterlily bubble_column"))], [LAVA, known("lava", "flowing_lava")],
-    [LEAVES, known(...WOODS.map((wood) => `${wood}_leaves`), ...words("orange_poplar_leaves red_poplar_leaves yellow_poplar_leaves azalea_leaves azalea_leaves_flowered bee_nest vine shelf_mushroom red_mushroom_block brown_mushroom_block"))],
-    [LOG, known(...WOODS.map((wood) => `${wood}_log`), "mushroom_stem")],
-    [DECOR, known(...words(`
-        pointed_dripstone glow_lichen cave_vines cave_vines_body_with_berries cave_vines_head_with_berries hanging_roots spore_blossom azalea flowering_azalea big_dripleaf small_dripleaf_block
-        amethyst_block budding_amethyst small_amethyst_bud medium_amethyst_bud large_amethyst_bud amethyst_cluster smooth_basalt calcite sculk sculk_vein sculk_sensor sculk_shrieker sculk_catalyst magma obsidian
-        potent_sulfur sulfur_spike packed_ice blue_ice powder_snow`))],
-];
-const NATURAL = [...ROCKS, ...KINDS.flatMap(([, types]) => types), "minecraft:air"];
-/** What may be changed. What is no longer like that was changed by somebody else in the meantime, and stays. */
-const CHANGEABLE = [...ROCKS, ...SOILS, ...PLANTS, "minecraft:air"];
+
+function makeLists() {
+    const ores = ["coal", "iron", "copper", "gold", "lapis", "redstone", "diamond", "emerald"].flatMap((ore) => [`${ore}_ore`, `deepslate_${ore}_ore`]);
+    // What a cave may take away or turn into ferrite
+    const rocks = known(...words(`
+        stone deepslate granite diorite andesite tuff gravel clay sand red_sand sandstone dripstone_block infested_stone infested_deepslate raw_iron_block raw_copper_block raw_gold_block sulfur cinnabar
+        quality_of_life:ferrite quality_of_life:iron_ferrite quality_of_life:thermite quality_of_life:ferrite_cave_seed`), ...ores);
+    const soils = known(...words("grass_block dirt coarse_dirt dirt_with_roots podzol mycelium moss_block mud snow"));
+    const plants = known(...words(`
+        short_grass tall_grass fern large_fern bush firefly_bush short_dry_grass tall_dry_grass deadbush leaf_litter pink_petals wildflowers moss_carpet snow_layer red_mushroom brown_mushroom sweet_berry_bush
+        dandelion golden_dandelion poppy blue_orchid allium azure_bluet red_tulip orange_tulip white_tulip pink_tulip oxeye_daisy cornflower lily_of_the_valley sunflower lilac rose_bush peony`));
+    const woods = ["oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "cherry", "mangrove", "pale_oak", "poplar"];
+    /** @type {[kind: number, types: string[]][]} */
+    const kinds = [
+        [SOIL, soils], [PLANT, plants],
+        [WATER, known(...words("water flowing_water ice seagrass kelp waterlily bubble_column"))], [LAVA, known("lava", "flowing_lava")],
+        [LEAVES, known(...woods.map((wood) => `${wood}_leaves`), ...words("orange_poplar_leaves red_poplar_leaves yellow_poplar_leaves azalea_leaves azalea_leaves_flowered bee_nest vine shelf_mushroom red_mushroom_block brown_mushroom_block"))],
+        [LOG, known(...woods.map((wood) => `${wood}_log`), "mushroom_stem")],
+        [DECOR, known(...words(`
+            pointed_dripstone glow_lichen cave_vines cave_vines_body_with_berries cave_vines_head_with_berries hanging_roots spore_blossom azalea flowering_azalea big_dripleaf small_dripleaf_block
+            amethyst_block budding_amethyst small_amethyst_bud medium_amethyst_bud large_amethyst_bud amethyst_cluster smooth_basalt calcite sculk sculk_vein sculk_sensor sculk_shrieker sculk_catalyst magma obsidian
+            potent_sulfur sulfur_spike packed_ice blue_ice powder_snow`))],
+    ];
+    const natural = [...rocks, ...kinds.flatMap(([, types]) => types), "minecraft:air"];
+    // What may be changed. What is no longer like that was changed by somebody else in the meantime, and stays
+    const changeable = [...rocks, ...soils, ...plants, "minecraft:air"];
+    return { kinds, natural, changeable };
+}
+/** @type {ReturnType<typeof makeLists> | undefined} */
+let lists;
+/** The game doesn't say which blocks it has before the world is there. */
+const blockLists = () => (lists ??= makeLists());
 
 /** In blocks, and in the sections of the game. */
 const CHUNK = 16;
 
 /** Reads a box of whole chunks. All of it has to be loaded. @param {Dimension} dimension @param {Vector3} from @param {Vector3} size */
 export function* readLand(dimension, from, size) {
-    const land = new Land(from, size), { cells, high } = land;
+    const land = new Land(from, size), { cells, high } = land, { kinds, natural } = blockLists();
     /** @param {BlockVolume} box @param {import("@minecraft/server").BlockFilter} filter @param {number} kind */
     const mark = (box, filter, kind) => {
         for (const { x, y, z } of dimension.getBlocks(box, filter, true).getBlockLocationIterator()) cells[land.at(x - from.x, y - from.y, z - from.z)] = kind;
@@ -63,8 +71,8 @@ export function* readLand(dimension, from, size) {
                     continue;
                 }
                 mark(box, { includeTypes: ["minecraft:air"] }, AIR);
-                for (const [kind, types] of KINDS) if (dimension.containsBlock(box, { includeTypes: types }, true)) mark(box, { includeTypes: types }, kind);
-                if (dimension.containsBlock(box, { excludeTypes: NATURAL }, true)) mark(box, { excludeTypes: NATURAL }, STRANGE);
+                for (const [kind, types] of kinds) if (dimension.containsBlock(box, { includeTypes: types }, true)) mark(box, { includeTypes: types }, kind);
+                if (dimension.containsBlock(box, { excludeTypes: natural }, true)) mark(box, { excludeTypes: natural }, STRANGE);
                 yield;
             }
         }
@@ -82,7 +90,7 @@ const MOST = 2048;
 
 /** Writes what a cave changes into the world, first whatever one sees from above. @param {Dimension} dimension @param {Land} land @param {(x: number, z: number) => boolean} isAbove */
 export function* writeLand(dimension, land, isAbove) {
-    const { changes, from, high, deep } = land;
+    const { changes, from, high, deep } = land, { changeable } = blockLists();
     /** The blocks of each kind, above and below. @type {Map<number, number[]>[]} */
     const all = [new Map(), new Map()];
     for (let column = 0; column < land.ground.length; column++) {
@@ -104,7 +112,7 @@ export function* writeLand(dimension, land, isAbove) {
         for (const [kind, type] of BLOCKS) {
             const list = part.get(kind) ?? [];
             for (let n = 0; n < list.length; n += MOST) {
-                dimension.fillBlocks(new ListBlockVolume(list.slice(n, n + MOST).map(place)), type, { blockFilter: { includeTypes: CHANGEABLE }, ignoreChunkBoundErrors: true });
+                dimension.fillBlocks(new ListBlockVolume(list.slice(n, n + MOST).map(place)), type, { blockFilter: { includeTypes: changeable }, ignoreChunkBoundErrors: true });
                 yield;
             }
         }

@@ -19,50 +19,206 @@ export async function visit(t, { x, z }, far, look) {
 export const listed = (volume) => [...volume.getBlockLocationIterator()];
 export const inBox = (a, b, types) => listed(overworld().getBlocks(new BlockVolume(a, b), { includeTypes: types }, true));
 
+let asked = 0;
+/** @type {Map<number, any>} */
+const answers = new Map();
+system.afterEvents.scriptEventReceive.subscribe(({ id, message }) => {
+    if (id !== "quality_of_life:ferrite_answer") return;
+    const answer = JSON.parse(message);
+    answers.set(answer.number, answer);
+}, { namespaces: ["quality_of_life"] });
+/** Asks the add-on something, see scripts/ferrite/hooks.js. @param {any} t @param {string} what @param {object} question */
+export async function ask(t, what, question) {
+    const number = ++asked;
+    system.sendScriptEvent("quality_of_life:ferrite_ask", JSON.stringify({ number, what, ...question }));
+    await t.until(() => answers.has(number), 6000, `an answer to ${what}`);
+    const answer = answers.get(number);
+    if (answer.error) throw new Error(`${what}: ${answer.error}`);
+    return answer;
+}
+
+/** Does a long job a little in every tick. */
+export async function slowly(job) {
+    for (;;) {
+        const end = Date.now() + 25;
+        do {
+            const { done, value } = job.next();
+            if (done) return value;
+        } while (Date.now() < end);
+        await system.waitTicks(1);
+    }
+}
+
 /** What is drawn in the same way, each with a letter. */
 const KINDS = {
     a: ["air"], w: ["water", "flowing_water"], l: ["lava", "flowing_lava"], g: ["grass_block"], d: ["dirt", "coarse_dirt", "dirt_with_roots", "podzol"],
     k: ["cherry_log", "oak_log", "birch_log", "spruce_log"], p: ["cherry_leaves"], o: ["oak_leaves", "birch_leaves", "spruce_leaves"],
     F: ["quality_of_life:ferrite"], I: ["quality_of_life:iron_ferrite"], T: ["quality_of_life:thermite"], B: ["quality_of_life:burning_thermite"], m: ["moss_block"], v: ["cave_vines", "cave_vines_body_with_berries", "cave_vines_head_with_berries"],
+    S: ["quality_of_life:ferrite_cave_seed"],
     f: ["short_grass", "tall_grass", "dandelion", "poppy", "fern", "leaf_litter"], e: ["pink_petals"],
     i: ["pointed_dripstone", "glow_lichen", "calcite", "smooth_basalt", "amethyst_block", "budding_amethyst", "amethyst_cluster", "small_amethyst_bud", "medium_amethyst_bud", "large_amethyst_bud", "hanging_roots", "moss_carpet", "dripstone_block"],
-    s: ["stone", "deepslate", "granite", "diorite", "andesite", "tuff", "gravel", "bedrock", "infested_stone", "infested_deepslate", "sand", "sandstone", "snow", "snow_layer", "clay", "raw_iron_block", "raw_copper_block",
-        ...["coal", "iron", "copper", "gold", "lapis", "redstone", "diamond", "emerald"].flatMap((ore) => [`${ore}_ore`, `deepslate_${ore}_ore`])],
+    s: ["stone", "deepslate", "granite", "diorite", "andesite", "tuff", "gravel", "bedrock", "infested_stone", "infested_deepslate", "sand", "sandstone", "snow", "snow_layer", "clay", "raw_iron_block", "raw_copper_block"],
+    O: ["coal", "iron", "copper", "gold", "lapis", "redstone", "diamond", "emerald"].flatMap((ore) => [`${ore}_ore`, `deepslate_${ore}_ore`]),
 };
 /** @type {[string, string[]][]} */
 const types = Object.entries(KINDS).map(([letter, names]) => [letter, names.map((name) => (name.includes(":") ? name : `minecraft:${name}`))]);
 const WORDS = 900;
 
+/** All blocks in a box of whole chunks, as letters. Those above each other are beside each other. */
+export class Blocks {
+    constructor(from, size) {
+        this.from = from;
+        this.wide = size.x;
+        this.high = size.y;
+        this.deep = size.z;
+        this.letters = new Uint8Array(size.x * size.y * size.z).fill(code("x"));
+        this.steps = [-this.deep * this.high, this.deep * this.high, -this.high, this.high, -1, 1];
+    }
+
+    at(x, y, z) {
+        return (x * this.deep + z) * this.high + y;
+    }
+
+    place(i) {
+        const y = i % this.high, column = (i - y) / this.high, z = column % this.deep;
+        return [(column - z) / this.deep, y, z];
+    }
+
+    isEdge(i) {
+        const [x, y, z] = this.place(i);
+        return x === 0 || y === 0 || z === 0 || x === this.wide - 1 || y === this.high - 1 || z === this.deep - 1;
+    }
+
+    * read(dimension) {
+        const { from, letters } = this;
+        for (let x = 0; x < this.wide; x += 16) for (let z = 0; z < this.deep; z += 16) {
+            for (let low = from.y; low < from.y + this.high; low = Math.floor(low / 16) * 16 + 16) {
+                const box = new BlockVolume({ x: from.x + x, y: low, z: from.z + z }, { x: from.x + x + 15, y: Math.min(from.y + this.high, Math.floor(low / 16) * 16 + 16) - 1, z: from.z + z + 15 });
+                // The game lists no air where there is nothing else
+                if (!dimension.containsBlock(box, { excludeTypes: ["minecraft:air"] }, true)) {
+                    for (let a = x; a < x + 16; a++) for (let c = z; c < z + 16; c++) letters.fill(code("a"), this.at(a, low - from.y, c), this.at(a, box.to.y - from.y, c) + 1);
+                    continue;
+                }
+                for (const [letter, names] of types) {
+                    if (!dimension.containsBlock(box, { includeTypes: names }, true)) continue;
+                    for (const at of dimension.getBlocks(box, { includeTypes: names }, true).getBlockLocationIterator()) letters[this.at(at.x - from.x, at.y - from.y, at.z - from.z)] = code(letter);
+                }
+                yield;
+            }
+        }
+        return this;
+    }
+}
+const code = (letter) => letter.charCodeAt(0);
+const marked = (letters) => {
+    const is = new Uint8Array(128);
+    for (const letter of letters) is[code(letter)] = 1;
+    return is;
+};
+const OWN = marked("FITB"), ROCK = marked("sgdmFITB"), FREE = marked("avfe"), SOLID = marked("sgdmFITBkx");
+
+/** Looks at the land around a cave block by block: what there is, how far somebody can walk from its biggest room and back, and what looks wrong. */
+export function* examine(dimension, place, cave, half) {
+    const low = Math.max(-60, cave.room.y - 50), from = { x: place.x - half, y: low, z: place.z - half };
+    const land = new Blocks(from, { x: 2 * half, y: Math.min(319, cave.at.y + 50) - low, z: 2 * half }), { letters, high, deep, wide, steps } = land;
+    yield* land.read(dimension);
+    const ground = new Int16Array(wide * deep), isOwn = (i) => OWN[letters[i]] === 1, counts = { F: 0, I: 0, T: 0, B: 0, S: 0 };
+    for (let column = 0; column < ground.length; column++) {
+        let y = high - 1;
+        while (y > 0 && !ROCK[letters[column * high + y]]) y--;
+        ground[column] = y;
+    }
+    // Where there is ferrite, in cubes of 4
+    const mass = new Uint8Array((wide >> 2) * (deep >> 2) * ((high >> 2) + 1)), cube = (x, y, z) => ((x >> 2) * (deep >> 2) + (z >> 2)) * ((high >> 2) + 1) + (y >> 2);
+    const least = [wide, high, deep], most = [0, 0, 0];
+    let besideLava = 0, seen = 0, ores = 0;
+    const edges = new Array(16).fill(0);
+    for (let i = 0; i < letters.length; i++) {
+        if (i % 16384 === 16383) yield;
+        const letter = String.fromCharCode(letters[i]);
+        if (letter in counts) counts[letter]++;
+        if (letter === "O" && steps.every((step) => isOwn(i + step))) ores++;
+        if (!OWN[letters[i]]) continue;
+        const at = land.place(i);
+        for (let axis = 0; axis < 3; axis++) [least[axis], most[axis]] = [Math.min(least[axis], at[axis]), Math.max(most[axis], at[axis])];
+        mass[cube(...at)] = 1;
+        if (letter === "T" && steps.some((step) => letters[i + step] === code("l"))) besideLava++;
+        if (letter === "I" && steps.some((step) => letters[i + step] === code("a"))) seen++;
+        // How often the ferrite ends between two blocks, for each place in a chunk
+        for (const [step, n] of [[steps[0], from.x + at[0]], [steps[2], from.z + at[2]]]) if (letters[i + step] === code("s")) edges[((n % 16) + 16) % 16]++;
+    }
+    const others = edges.slice(1).reduce((sum, n) => sum + n, 0) / 15;
+    const isNear = (i) => {
+        const [x, y, z] = land.place(i);
+        for (let a = x - 4; a <= x + 4; a += 4) for (let c = z - 4; c <= z + 4; c += 4) for (let b = y - 4; b <= y + 4; b += 4) {
+            if (a >= 0 && b >= 0 && c >= 0 && a < wide && b < high && c < deep && mass[cube(a, b, c)]) return true;
+        }
+        return false;
+    };
+
+    // Who starts in the biggest room goes up and down one block at a time, so that he can also go back
+    const isPlace = (i) => SOLID[letters[i - 1]] === 1 && FREE[letters[i]] === 1 && FREE[letters[i + 1]] === 1, walked = new Uint8Array(letters.length), way = [];
+    for (let far = 0; far < 7 && !way.length; far++) for (let a = -far; a <= far; a++) for (let c = -far; c <= far; c++) for (let b = -4; b <= 4; b++) {
+        const i = land.at(cave.room.x - from.x + a, cave.room.y - from.y + b, cave.room.z - from.z + c);
+        if (!way.length && isPlace(i)) way.push(i);
+    }
+    const walk = { inside: 0, normal: 0, outside: 0 };
+    for (const i of way) walked[i] = 1;
+    for (let k = 0; k < way.length; k++) {
+        if (k % 1024 === 1023) yield;
+        const i = way[k], [x, y, z] = land.place(i), depth = ground[x * deep + z] - y;
+        if (depth < 0) walk.outside++;
+        else if (isNear(i)) walk.inside++;
+        else if (depth > 5) walk.normal++;
+        if (land.isEdge(i) || depth < 0 && walk.outside > 400) continue;
+        for (const side of steps.slice(0, 4)) for (const up of [0, 1, -1]) {
+            const next = i + side + up;
+            if (walked[next] || !isPlace(next) || up === 1 && !FREE[letters[i + 2]] || up === -1 && !FREE[letters[next + 2]]) continue;
+            walked[next] = 1;
+            way.push(next);
+        }
+    }
+
+    // Everything that holds on to the edge of this land, and what is left then hangs in the air
+    const held = new Uint8Array(letters.length), list = [], isThere = (i) => !FREE[letters[i]] && letters[i] !== code("w") && letters[i] !== code("i");
+    for (let i = 0; i < letters.length; i++) if ((i % high === 0 || i % high < 60 && land.isEdge(i)) && isThere(i)) {
+        held[i] = 1;
+        list.push(i);
+    }
+    for (let k = 0; k < list.length; k++) {
+        if (k % 8192 === 8191) yield;
+        if (land.isEdge(list[k]) && list[k] % high !== 0) continue;
+        for (const step of steps) if (!held[list[k] + step] && isThere(list[k] + step)) {
+            held[list[k] + step] = 1;
+            list.push(list[k] + step);
+        }
+    }
+    const loose = [];
+    for (let i = 0; i < letters.length; i++) if (OWN[letters[i]] && !held[i]) loose.push(land.place(i).map((n, axis) => n + [from.x, from.y, from.z][axis]));
+    const back = (/** @type {number[]} */ [x, y, z]) => ({ x: x + from.x, y: y + from.y, z: z + from.z });
+    return {
+        ferrite: counts.F, iron: counts.I, seen, thermite: counts.T, burning: counts.B, seeds: counts.S, besideLava, ores, loose: loose.length, where: loose.slice(0, 2),
+        size: most.map((n, axis) => n - least[axis] + 1), walk, border: Math.round(100 * edges[0] / Math.max(1, others)) / 100, from: back(least), to: back(most),
+    };
+}
+
 /** Writes all blocks from one corner to the other into the log: column by column from below, each as letters with how many of them follow. Anything unknown is an x. */
 export async function dump(t, name, from, to) {
-    const high = to.y - from.y + 1;
-    console.info(`[LAND] begin ${name} ${from.x} ${from.y} ${from.z} ${to.x} ${to.y} ${to.z}`);
+    const land = new Blocks(from, { x: Math.ceil((to.x - from.x + 1) / 16) * 16, y: to.y - from.y + 1, z: Math.ceil((to.z - from.z + 1) / 16) * 16 });
+    await slowly(land.read(overworld()));
+    console.info(`[LAND] begin ${name} ${from.x} ${from.y} ${from.z} ${from.x + land.wide - 1} ${to.y} ${from.z + land.deep - 1}`);
     let words = "";
-    for (let x = from.x; x <= to.x; x += 16) {
-        for (let z = from.z; z <= to.z; z += 16) {
-            const cells = Array.from({ length: 256 }, () => new Array(high).fill("x"));
-            for (const [letter, names] of types) {
-                for (const at of overworld().getBlocks(new BlockVolume({ x, y: from.y, z }, { x: x + 15, y: to.y, z: z + 15 }), { includeTypes: names }, true).getBlockLocationIterator()) cells[(at.x - x) * 16 + at.z - z][at.y - from.y] = letter;
-            }
-            words += "|";
-            for (const column of cells) {
-                let before = column[0], count = 0;
-                for (const letter of [...column, ""]) {
-                    if (letter === before) {
-                        count++;
-                        continue;
-                    }
-                    words += before + (count > 1 ? count : "");
-                    [before, count] = [letter, 1];
-                }
-                words += ",";
-            }
-            while (words.length > WORDS) {
-                console.info(`[LAND] ${words.slice(0, WORDS)}`);
-                words = words.slice(WORDS);
-            }
-            await system.waitTicks(1);
+    for (let x = 0; x < land.wide; x += 16) for (let z = 0; z < land.deep; z += 16) {
+        words += "|";
+        for (let a = x; a < x + 16; a++) for (let c = z; c < z + 16; c++) {
+            const column = String.fromCharCode(...land.letters.subarray(land.at(a, 0, c), land.at(a, 0, c) + land.high));
+            words += `${column.replace(/(.)\1+/g, (same) => same[0] + same.length)},`;
         }
+        while (words.length > WORDS) {
+            console.info(`[LAND] ${words.slice(0, WORDS)}`);
+            words = words.slice(WORDS);
+        }
+        await system.waitTicks(1);
     }
     console.info(`[LAND] ${words}`);
     console.info(`[LAND] end ${name}`);
