@@ -7,13 +7,13 @@ import { isAlive } from "../lib/who.js";
 
 /** @typedef {import("@minecraft/server").Entity} Entity */
 /** @typedef {import("@minecraft/server").Player} Player */
-/** @typedef {{horse: Entity, until: number, byGame: boolean, near: number}} Love until: the tick when it is over. byGame: after food that the game knows, so the game also brings such horses together by itself. near: for how many ticks another one has been beside it. */
+/** @typedef {{horse: Entity, until: number, byGame: boolean, together: number}} Love until: the tick when it is over. byGame: after food that the game knows, so the game also brings such horses together by itself. together: for how many ticks it has been going to another one. */
 
 const HORSE = "minecraft:horse", DONKEY = "minecraft:donkey", MULE = "minecraft:mule";
 const KINDS = [HORSE, DONKEY, MULE];
 /** What a golden apple does: how much it heals, how much of growing up it saves, and how many percent more likely it is that a wild one lets somebody stay on its back. */
 const HEALS = 10, GROWS = 0.2, CALMS = 10;
-/** As in the game: how long they are in love and how long they rest after that, in ticks, from how far away they find each other, and how near they have to be for how long. */
+/** As in the game: how long they are in love and how long they rest after that, in ticks, from how far away they find each other, how near they have to come, and how long they go to each other at least. */
 const LOVE = 600, REST = 1200, FAR = 8, NEAR = 3, TOGETHER = 60;
 /** How fast they walk to each other, in blocks per tick that are added in each tick. */
 const PACE = 0.05;
@@ -65,7 +65,7 @@ export function feed(horse) {
 }
 
 /** @param {Entity} horse @param {boolean} byGame */
-export const fallInLove = (horse, byGame) => void loves.set(horse.id, { horse, until: system.currentTick + LOVE, byGame, near: 0 });
+export const fallInLove = (horse, byGame) => void loves.set(horse.id, { horse, until: system.currentTick + LOVE, byGame, together: 0 });
 
 /** @param {Entity} foal @param {number} part how much of growing up is over now */
 function grow(foal, part) {
@@ -130,12 +130,14 @@ function court(love, now) {
     if (now % OFTEN === 0) showParticle(dimension, "minecraft:heart_particle", { x: at.x + Math.random() * 1.4 - 0.7, y: at.y + 1 + Math.random() * 0.8, z: at.z + Math.random() * 1.4 - 0.7 });
     const others = [...loves.values()].filter(({ horse: other }) => other !== horse && other.isValid && other.dimension.id === dimension.id && distance(other.location, at) <= FAR && !isRidden(other));
     const [other] = others.sort((a, b) => distance(a.horse.location, at) - distance(b.horse.location, at));
-    if (!other || isRidden(horse)) return;
-    const way = minus(other.horse.location, at);
+    if (!other || isRidden(horse)) {
+        love.together = 0;
+        return;
+    }
+    love.together++;
     if (distance(other.horse.location, at) > NEAR) {
-        love.near = 0;
-        if (horse.isOnGround) horse.applyImpulse(times(normalize({ ...way, y: 0 }), PACE));
-    } else if (++love.near >= TOGETHER) bear(horse, other.horse);
+        if (horse.isOnGround) horse.applyImpulse(times(normalize({ ...minus(other.horse.location, at), y: 0 }), PACE));
+    } else if (love.together >= TOGETHER) bear(horse, other.horse);
 }
 /** @param {Entity} horse */
 const isRidden = (horse) => (horse.getComponent("minecraft:rideable")?.getRiders().length ?? 0) > 0;

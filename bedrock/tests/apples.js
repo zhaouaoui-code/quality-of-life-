@@ -597,13 +597,7 @@ for (const [one, other, kind, second] of [["horse", "horse", "horse", APPLE], ["
     t.ok(await feed(t, player, b, second), "the second takes it");
     const start = system.currentTick, foals = () => ["horse", "donkey", "mule"].flatMap((type) => t.entities(`minecraft:${type}`, 30)).filter(isBaby);
     player.teleport(t.at(0.5, 0, -6.5));
-    const way = [];
-    for (let i = 0; i < 590 && !foals().length; i++) {
-        if (i % 30 === 0) way.push([a, b].map((horse) => `${Object.values(t.relative(horse.location)).map((n) => n.toFixed(1))} ${horse.getComponent("minecraft:rideable").getRiders().length} ${horse.isOnGround} ${healthOf(horse).currentValue}/${healthOf(horse).effectiveMax}`).join(" and "));
-        await t.wait(1);
-    }
-    if (!foals().length) t.log("no foal", way);
-    t.ok(foals().length, "no foal");
+    await t.until(() => foals().length, 590, "a foal");
     const [foal] = foals();
     t.equal(foal.typeId, `minecraft:${kind}`, "what it is");
     await t.wait(2);
