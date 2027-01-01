@@ -229,7 +229,7 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 
 ## Changelog for 1.11.1
 
-- Changed: the Shroomlord no longer teleports you away. His teal spores burst into a gust of wind now, which pushes you about 7 blocks back. Knockback resistance, like that of netherite armor, helps against it.
+- Changed: the Shroomlord no longer teleports you away. His teal spores burst into a gust of wind now, which pushes you about 7 blocks back, even out of a boat. Knockback resistance, like that of netherite armor, helps against it.
 
 ## Changelog for 1.11.0
 
