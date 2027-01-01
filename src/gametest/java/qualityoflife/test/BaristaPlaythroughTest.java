@@ -256,8 +256,10 @@ public class BaristaPlaythroughTest extends Playthrough {
 
 	private void photographZombies() {
 		clear();
-		// Little roofs, because they burn in the sun.
-		command("fill -4 " + (FLOOR + 6) + " 1 5 " + (FLOOR + 6) + " 4 oak_slab");
+		// A roof, because they burn in the sun.
+		command("fill -4 " + (FLOOR + 6) + " 1 5 " + (FLOOR + 6) + " 4 oak_planks");
+		// Until there is shade.
+		context.waitTicks(10);
 		server(level -> {
 			VillagerData data = Barista.create(level, BlockPos.containing(POST), Direction.NORTH).getVillagerData();
 
@@ -429,6 +431,8 @@ public class BaristaPlaythroughTest extends Playthrough {
 		String before = traded();
 		stand(0.5, -0.1, POST.add(0.0, 1.3, 0.0), new ItemStack(Items.BUCKET));
 		this.frames = 0;
+		// The librarian of the step before left green stars.
+		context.waitTicks(40);
 		clearToasts();
 		String clip = "barista-in-a-bucket";
 		roll(clip, 14);
