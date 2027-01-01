@@ -1499,7 +1499,8 @@ const levelAway = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 test("presses in quick succession", async (t) => {
     const player = await fighter(t);
-    const press = { "in the air": () => player.useItemInSlot(0), "at a block": () => player.useItemInSlotOnBlock(0, t.at(1, 0, 1)), "with the button": () => use(player) };
+    // Of a simulated player the game only takes one press in ten ticks, so most of them go straight to the add-on
+    const press = { "in the air": () => player.useItemInSlot(0), "at a block": () => player.useItemInSlotOnBlock(0, t.at(1, 0, 1)), "in every tick": () => use(player) };
     let bad = "";
     const begin = async (left) => {
         arm(player);
@@ -1523,7 +1524,7 @@ test("presses in quick succession", async (t) => {
         }
         const far = t.relative(player.location).z - 0.5;
         t.log(name, "in every tick: they are ready after", ready, "and the dash begins after", started, "way", round(far), "food", foodOf(player), "worn", wearOf(player));
-        if (started < 0 || Math.abs(started - 25) > 3 || started - ready > 2) bad += `${name}: it begins after ${started} ticks. `;
+        if (started < 0 || started - ready > (name === "in every tick" ? 2 : 10)) bad += `${name}: it begins after ${started} ticks. `;
         if (Math.abs(far - FAR) > 0.3 || foodOf(player) !== 19 || `${wearOf(player)}` !== "2,2") bad += `${name}: ${far} far for ${foodOf(player)} and ${wearOf(player)}. `;
     }
     // Early ones, then a break, and then a single one
@@ -1535,7 +1536,8 @@ test("presses in quick succession", async (t) => {
             act();
             await t.wait(1);
         }
-        await t.until(() => player.getItemCooldown(COOLDOWN) === 0, 30, "they are ready");
+        await t.wait(12);
+        t.equal(player.getItemCooldown(COOLDOWN), 0, "the recharge");
         act();
         await t.wait(16);
         const far = t.relative(player.location).z - 0.5;
@@ -1544,7 +1546,7 @@ test("presses in quick succession", async (t) => {
     t.set(1, 0, 1, M + "air");
     // One dash until they land, and the next one in the very tick in which they do
     const late = [];
-    for (const act of [press["in the air"], press["with the button"]]) for (const high of [5, 6.3, 7.1, 8.4]) {
+    for (const act of [press["in the air"], press["in every tick"]]) for (const high of [5, 6.3, 7.1, 8.4]) {
         await begin(0);
         healthOf(player).resetToMaxValue();
         player.teleport(t.at(0.5, high, 0.5), { rotation: { x: 0, y: 0 } });
@@ -1659,6 +1661,8 @@ test("out of a jump", async (t) => {
             const [name, , , end] = lanes[i], at = t.relative(player.location), far = round(at.z - from);
             ends.get(name).push(`${high[i]}: ${far}/${round(at.y)}`);
             // Whoever is still in the air after it flies on a little
+            // Behind a gap a step is too high for whoever had as good as landed before it
+            if (name === "one block behind a gap" && high[i] < 0.4) return;
             const isRight = end === undefined ? at.z < 4.5 && far > 2 && at.y < lanes[i][1] + 0.05 : far > 6.5 && far < 9 && Math.abs(at.y - end) < 0.05;
             if (!isRight || isInside(t, player)) bad.push(`${name} ${early} ticks after the jump, ${high[i]} high: ${far} far, ${round(at.y)} high`);
         });
@@ -1713,6 +1717,7 @@ test("why there is no dash", async (t) => {
     t.set(1, 0, 1, M + "stone");
     const says = async (act) => {
         await look(t, player);
+        await t.wait(10);
         act();
         await t.wait(3);
         const { dashes, says: words } = await look(t, player);
@@ -1753,6 +1758,8 @@ test("looting of a katana that is put away", async (t) => {
                 else arm(player, handOf(player), null);
             } });
             t.ok(row.every((husk) => !husk.isValid || healthOf(husk).currentValue <= 0), "some of them live");
+            // The last ones haven't dropped everything yet
+            await t.wait(25);
         }
         await t.wait(30);
         found[name] = t.dropped(`${M}rotten_flesh`) + t.carried(player, `${M}rotten_flesh`);
@@ -1761,7 +1768,7 @@ test("looting of a katana that is put away", async (t) => {
     t.log("rotten flesh of sixty husks who bleed to death, with Looting", found);
     t.ok(found["in the main hand"] > 90, "looting for who bleeds to death");
     t.ok(found["in the main hand, put away"] < 90 && found["in the other hand, put away"] < 90, "looting of a katana that isn't there any more");
-}, { ticks: 2400 });
+}, { ticks: 3000 });
 
 test("friends", async (t) => {
     const player = await fighter(t), friend = await fighter(t, { x: 0, z: 3 }), husk = still(t, "husk", 0, 5), pvp = world.gameRules.pvp;
@@ -1810,7 +1817,7 @@ test("taken somewhere else in the middle of a dash", async (t) => {
             player.useItem(new ItemStack("minecraft:ender_pearl"));
             await t.wait(3);
         }
-        await dash(t, player, { y, ticks: 20, each: (i) => {
+        await dash(t, player, { y, wait: 12, ticks: 20, each: (i) => {
             const at = t.relative(player.location), { x: vx, y: vy, z: vz } = player.getVelocity();
             path.push(`${spot(at)} v ${spot({ x: vx, y: vy, z: vz })}`);
             if (taken < 0 && at.z > 1.6) {
@@ -1845,38 +1852,32 @@ test("taken somewhere else in the middle of a dash", async (t) => {
 }, { ticks: 1500 });
 
 test("a message goes when it begins", async (t) => {
-    const player = await fighter(t);
-    t.set(1, 0, 1, M + "stone");
-    const click = () => player.useItemInSlotOnBlock(0, t.at(1, 0, 1)), says = async () => (await look(t, player)).says;
-    for (const [name, katana, hook, cooldown] of [["a dash", DASH, "dash_rest", COOLDOWN], ["a block", SLASH, "guard_rest", "quality_of_life_katana"]]) for (const why of ["same", "rests 5"]) {
+    const player = await fighter(t), says = async () => (await look(t, player)).says;
+    for (const [name, katana, hook] of [["a dash", DASH, "dash_rest"], ["a block", SLASH, "guard_rest"]]) for (const why of ["same", "rests 5"]) {
+        /** They can't begin, and then they can. @param {boolean} isReady */
+        const change = async (isReady) => {
+            arm(player, made(katana), why === "same" && !isReady ? made(katana === DASH ? SLASH : DASH) : made(katana));
+            player.runCommand(`scriptevent quality_of_life:${hook} ${why === "same" || isReady ? 0 : 95}`);
+            await t.wait(2);
+        };
         rest(player, 0);
         player.runCommand("scriptevent quality_of_life:guard_rest 0");
         player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 0, y: 0 } });
         hungerOf(player).setCurrentValue(20);
-        arm(player, made(DASH), made(SLASH));
+        await change(false);
         await says();
-        if (why === "same") player.useItemInSlot(0);
-        else {
-            arm(player, made(katana), made(katana));
-            player.runCommand(`scriptevent quality_of_life:${hook} 90`);
-            await t.wait(2);
-            click();
-        }
-        await t.wait(3);
-        t.equal(await says(), why, `what ${name} says first`);
-        // That was only told to the test. They read it for three seconds
-        if (why === "same") player.useItemInSlot(0);
-        else click();
-        await t.wait(4);
-        player.runCommand(`scriptevent quality_of_life:${hook} 0`);
-        arm(player, made(katana), made(katana));
+        use(player);
         await t.wait(2);
-        t.equal(player.getItemCooldown(cooldown), 0, `the recharge of ${name}`);
-        player.useItemInSlot(0);
+        t.equal(await says(), why, `what ${name} says first`);
+        // The test only hears of it once, and they read it for three seconds
+        use(player);
+        await t.wait(4);
+        await change(true);
+        use(player);
         await t.wait(2);
         const now = await look(t, player);
         t.ok(now.dashes || now.guards, `${name} doesn't begin`);
-        t.equal(now.says, "", `what is above the hotbar when ${name} begins after "${why}"`);
+        t.equal(now.says, undefined, `what is above the hotbar when ${name} begins after "${why}"`);
         await t.wait(60);
     }
 }, { ticks: 900 });

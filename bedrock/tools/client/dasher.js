@@ -8,13 +8,16 @@ process.on("uncaughtException", (e) => say("broken", String(e.stack).slice(0, 60
 const idOf = (what) => require("crypto").createHash("md5").update(`${name} ${what}`).digest("hex").replace(/^(.{8})(.{4}).(.{3}).(.{3})(.{12})$/, "$1-$2-4$3-9$4-$5");
 const client = createClient({ host: "127.0.0.1", port: 19132, username: name, offline: true, version: "1.26.70", skipPing: true, skinData: { SelfSignedId: idOf("self"), DeviceId: idOf("device"), ClientRandomId: name.length * 4242 + name.charCodeAt(0) }, conLog: (...a) => say(...a) });
 client.on("error", (e) => say("error", String(e.message ?? e).slice(0, 300)));
+const last = [];
+client.on("packet", (des) => { last.push(des?.data?.name); if (last.length > 25) last.shift(); });
+client.on("disconnect", (p) => say("sent away", p, "after", last.join(" "), "at", position));
 client.on("close", () => { say("closed"); process.exit(0); });
 client.enableEncryption = () => {};
 client.on("play_status", (p) => { if (p.status === "login_success" && client.status < 3) client.status = 3; });
 const loaded = (id) => { for (const type of [1, 2]) client.write("serverbound_loading_screen", { type, loading_screen_id: id }); };
 client.on("spawn", () => { say("spawned"); loaded(undefined); });
 const now = () => performance.now(), round = (n) => Math.round(n * 100) / 100, none = { x: 0, y: 0, z: 0 };
-let position = { ...none }, speed = { ...none }, floor = -1e9, yaw = 0, pitch = 0, tick = 0n, teleported = false, late = 0, began = now(), heard = [], inventory = [], walks = false;
+let position = { ...none }, speed = { ...none }, floor = -1e9, yaw = 0, pitch = 0, tick = 0n, teleported = false, late = 0, began = now(), heard = [], inventory = [], walks = false, travels = false;
 const hear = (what) => heard.push(`${round((now() - began) / 50)} ${what}`);
 const mine = (id) => String(id) === String(client.entityId);
 client.on("start_game", (p) => { position = { ...p.player_position }; });
@@ -25,15 +28,21 @@ const later = (action) => late ? setTimeout(action, late) : action();
 client.on("move_player", (p) => { if (mine(p.runtime_id)) later(() => { hear(`is moved ${p.mode}`); position = { ...p.position }; yaw = p.yaw; pitch = p.pitch; teleported = true; speed = { ...none }; }); });
 client.on("set_entity_motion", (p) => { if (mine(p.runtime_entity_id)) later(() => { speed = { ...p.velocity }; hear(`push ${[speed.x, speed.y, speed.z].map(round).join("/")}`); }); });
 client.on("correct_player_move_prediction", (p) => { hear(`is corrected`); position = { ...p.position }; if (p.delta) speed = { ...p.delta }; });
-client.on("set_title", (p) => hear(`title ${p.type} "${p.text}"`));
+client.on("set_title", (p) => hear(`title ${(/katana\.\w+/.exec(p.text) ?? [`"${p.text}"`])[0]}`));
 client.on("client_start_item_cooldown", (p) => hear(`cooldown ${p.category.replace("quality_of_life_", "")} ${p.duration}`));
 client.on("spawn_particle_effect", (p) => { if (/dash_cut/.test(p.particle_name)) hear("sees a cut"); });
 client.on("play_sound", (p) => { if (/spear|katana/.test(p.name)) hear(`hears ${p.name.split(".").pop()}`); });
 client.on("change_dimension", (p) => {
     hear(`goes to dimension ${p.dimension}`);
     position = { ...p.position };
-    client.write("player_action", { runtime_entity_id: client.entityId, action: "dimension_change_ack", position: none, result_position: none, face: 0 });
-    loaded(p.loading_screen_id);
+    speed = { ...none };
+    floor = position.y;
+    travels = true;
+    setTimeout(() => {
+        client.write("player_action", { runtime_entity_id: client.entityId, action: "dimension_change_ack", position: none, result_position: none, face: 0 });
+        loaded(p.loading_screen_id);
+        travels = false;
+    }, 1000);
 });
 client.on("respawn", (p) => {
     hear(`respawn ${p.state}`);
@@ -51,7 +60,7 @@ function move() {
     return delta;
 }
 client.on("spawn", () => setInterval(() => {
-    if (client.status === 0) return;
+    if (client.status === 0 || travels) return;
     const way = { x: 0, z: walks ? 1 : 0 }, delta = teleported ? none : move();
     const data = { pitch, yaw, position: { ...position }, move_vector: way, head_yaw: yaw, input_data: [...(teleported ? ["handled_teleport"] : []), ...(walks ? ["up", "sprint_down", "sprinting"] : []), "block_breaking_delay_enabled"],
         input_mode: "mouse", play_mode: "screen", interaction_model: "crosshair", interact_rotation: { x: 0, z: 0 }, tick: tick++, delta, transaction: undefined, item_stack_request: undefined, block_action: undefined, vehicle_rotation: undefined, predicted_vehicle: undefined,

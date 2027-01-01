@@ -21,6 +21,34 @@ world.afterEvents.itemStartUse.subscribe(note("start"));
 world.afterEvents.itemStopUse.subscribe(note("stop"));
 world.afterEvents.itemReleaseUse.subscribe(note("release"));
 
+test("who is angry", async (t) => {
+    const player = t.player(0, 0, 0), told = [];
+    const listen = world.afterEvents.dataDrivenEntityTrigger.subscribe(({ entity, eventId }) => { if (/angry|calm|important/.test(eventId)) told.push(`${system.currentTick - start} ${entity.typeId} ${eventId}`); });
+    t.cleanup.push(() => world.afterEvents.dataDrivenEntityTrigger.unsubscribe(listen));
+    let start = 0;
+    await t.wait(20);
+    for (const type of ["enderman", "zombie_pigman", "piglin", "piglin_brute"]) for (const held of [false, true]) {
+        const mob = t.spawn(`minecraft:${type}`, 0, 0, 5), other = type === "zombie_pigman" ? t.spawn(`minecraft:${type}`, 4, 0, 5) : undefined, list = [];
+        if (held) mob.addEffect("slowness", 2000, { amplifier: 255 });
+        start = system.currentTick;
+        told.length = 0;
+        player.addEffect("resistance", 2000, { amplifier: 255 });
+        let last = "";
+        for (let i = 0; i < 90 && mob.isValid; i++) {
+            if (type === "enderman") player.teleport(t.at(0.5, 0, 0.5), { facingLocation: mob.getHeadLocation() });
+            if (i % 20 === 5) other?.applyDamage(1, { cause: "entityAttack", damagingEntity: player });
+            const movement = mob.getComponent("minecraft:movement"), now = `${mob.target?.typeId} ${round(movement.currentValue)} ${round(movement.defaultValue)}`;
+            if (now !== last) list.push(`${i}: ${now}`);
+            last = now;
+            await t.wait(1);
+        }
+        t.log("ANGRY", type, held, list.join(", "), "|", told.join(", "));
+        if (mob.isValid) mob.remove();
+        other?.remove();
+        await t.wait(5);
+    }
+}, { ticks: 1200 });
+
 test("presses of a simulated player", async (t) => {
     const player = t.player(0, 0, 0);
     player.getComponent("minecraft:inventory").container.setItem(0, new ItemStack(DASH));
@@ -83,6 +111,7 @@ test("a real player dashes", async (t) => {
         const path = [];
         let taken = -1;
         tell("listen");
+        events.length = 0;
         await t.wait(2);
         const from = t.relative(real.location).z;
         tell("use");
@@ -95,7 +124,7 @@ test("a real player dashes", async (t) => {
         tell("walk false");
         tell(`tell ${name}`);
         t.log("PATH", name, "taken", taken, path.join(", "));
-        t.log("AFTER", name, await look());
+        t.log("AFTER", name, await look(), events.join(", "));
         await t.wait(10);
     };
     for (const ms of [0, 100, 250]) {
@@ -170,13 +199,12 @@ test("a real player dashes", async (t) => {
     for (const [name, go] of [["the End", () => real.teleport({ x: 30.5, y: 100, z: 0.5 }, { dimension: end })], ["back", () => real.teleport(t.at(0.5, 0, 0.5), { dimension: t.dimension })], ["death", () => real.kill()]]) {
         real.runCommand("scriptevent quality_of_life:dash_rest 190");
         real.runCommand("scriptevent quality_of_life:guard_rest 190");
-        tell("floor -1000000000");
         tell("listen");
         await t.wait(5);
         go();
         const list = [];
-        for (let i = 0; i < 16; i++) { await t.wait(8); const { waits, rests, cooldown, block } = await look(); list.push(`${waits}=${cooldown} ${rests}=${block}`); }
-        t.log("RECHARGE", name, real.dimension.id, spot(real.location), list.join(", "));
+        for (let i = 0; i < 16; i++) { await t.wait(8); if (!real.isValid) break; const { waits, rests, cooldown, block } = await look(); list.push(`${waits}=${cooldown} ${rests}=${block}`); }
+        t.log("RECHARGE", name, real.isValid, real.dimension.id, spot(real.location), list.join(", "));
         tell(`tell ${name}`);
         await t.wait(5);
     }
