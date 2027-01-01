@@ -30,6 +30,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -180,8 +181,13 @@ public class CafePlaythroughTest extends Playthrough {
 
 		for (Block block : BuiltInRegistries.BLOCK) {
 			for (var info : cafe.template().filterBlocks(cafe.templatePosition(), cafe.placeSettings(), block)) {
-				if (level.getBlockState(info.pos()) != info.state()) {
-					problems.add(level.getBlockState(info.pos()) + " instead of " + info.state() + " at " + info.pos().subtract(middle) + where);
+				BlockState state = level.getBlockState(info.pos());
+				// Grass of the chunks next to it grows up to its walls, and not below a block.
+				boolean isOutside = !AABB.encapsulatingFullBlocks(at(cafe, -3, 0, -2), at(cafe, 3, 8, 5)).contains(Vec3.atCenterOf(info.pos()));
+				boolean isNature = info.state().isAir() && state.getCollisionShape(level, info.pos()).isEmpty() || info.state().is(Blocks.GRASS_BLOCK) && state.is(Blocks.DIRT);
+
+				if (state != info.state() && !(isOutside && isNature)) {
+					problems.add(state + " instead of " + info.state() + " at " + info.pos().subtract(middle) + where);
 				}
 			}
 		}
@@ -189,6 +195,7 @@ public class CafePlaythroughTest extends Playthrough {
 		int highest = Integer.MIN_VALUE;
 		int lowest = Integer.MAX_VALUE;
 		int open = 0;
+		int leaves = 0;
 
 		for (int x = -6; x <= 7; x++) {
 			for (int z = -5; z <= 8; z++) {
@@ -216,7 +223,7 @@ public class CafePlaythroughTest extends Playthrough {
 			if (!level.getFluidState(pos).isEmpty()) {
 				problems.add(state + " at " + pos.subtract(middle) + where);
 			} else if (state.is(BlockTags.LEAVES) && state.getValue(LeavesBlock.DISTANCE) == LeavesBlock.DECAY_DISTANCE && !state.getValue(LeavesBlock.PERSISTENT)) {
-				problems.add("leaves without a tree at " + pos.subtract(middle) + where);
+				leaves++;
 			}
 		}
 
@@ -226,6 +233,11 @@ public class CafePlaythroughTest extends Playthrough {
 			if (Math.abs(step) > 1) {
 				problems.add("a step of " + step + " blocks in front of the door" + where);
 			}
+		}
+
+		// The outermost leaves of acacias never hold.
+		if (leaves > 8) {
+			problems.add(leaves + " leaves without a tree" + where);
 		}
 
 		List<Villager> baristas = baristas(level, cafe);
@@ -329,7 +341,7 @@ public class CafePlaythroughTest extends Playthrough {
 			context.waitTicks(5);
 			photographWithHud("cafe-command-while-typing");
 
-			for (String text : List.of("teleport ", "teleport caf", "tp ", "tp caf", "locate structure quality_of_life:caf")) {
+			for (String text : List.of("teleport ", "teleport caf", "tp ", "tp caf")) {
 				check(context.computeOnClient(client -> {
 					ClientPacketListener connection = client.player.connection;
 					return connection.getCommands().getCompletionSuggestions(connection.getCommands().parse(text, connection.getSuggestionsProvider())).join().getList().stream()

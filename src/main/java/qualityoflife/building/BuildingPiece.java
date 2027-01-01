@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.WorldGenLevel;
@@ -72,14 +73,14 @@ public abstract class BuildingPiece extends TemplateStructurePiece {
 		return new BoundingBox(box.minX(), box.minY() + 1, box.minZ(), box.maxX(), box.maxY(), box.maxZ());
 	}
 
-	/** So that nothing of the building hangs in the air or stands in the water. */
+	/** So that nothing of the building hangs in the air or stands in the water, on plants or in a tree. */
 	protected static void fillBelow(WorldGenLevel level, BlockPos floor, Block block) {
 		BlockPos.MutableBlockPos pos = floor.mutable();
 
 		for (int depth = 1; depth <= DEEPEST && floor.getY() - depth > level.getMinY(); depth++) {
 			BlockState state = level.getBlockState(pos.setY(floor.getY() - depth));
 
-			if (!state.isAir() && !state.canBeReplaced() && state.getFluidState().isEmpty()) {
+			if (state.isCollisionShapeFullBlock(level, pos) && !state.is(BlockTags.LOGS) && !state.is(BlockTags.LEAVES)) {
 				return;
 			}
 

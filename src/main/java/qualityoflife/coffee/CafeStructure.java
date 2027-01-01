@@ -44,8 +44,11 @@ public class CafeStructure extends BuildingStructure {
 	/** All of these places, the corners first. Most land that is too steep shows it there. */
 	private static final List<Vec3i> SPOTS = IntStream.range(0, STEPS.length * STEPS.length).mapToObj(i -> new Vec3i(i % STEPS.length, 0, i / STEPS.length))
 			.sorted(Comparator.comparingInt(spot -> -Math.abs(STEPS[spot.getX()]) - Math.abs(STEPS[spot.getZ()]))).toList();
-	/** The way to the door is looked at as well, this far from the middle. */
-	private static final int WAY = 11;
+	/** The way to the door is looked at as well, from here to there, counted from the middle. There may be a hole in it. */
+	private static final int WAY_START = 5;
+	private static final int WAY_END = 11;
+	/** How far to the side of the middle the door is. */
+	private static final int DOOR_SIDE = 1;
 	private static final int MAX_STEP = 2;
 	/** How many blocks the land may go up and down below a café. Less than that is good enough to look no further. */
 	private static final int MAX_SLOPE = 3;
@@ -153,7 +156,8 @@ public class CafeStructure extends BuildingStructure {
 		for (Rotation rotation : Rotation.getShuffled(context.random())) {
 			Direction door = BuildingPiece.doorSide(rotation);
 			int floor = heights[2 + 2 * door.getStepX()][2 + 2 * door.getStepZ()];
-			int step = Math.abs(height(context, x + door.getStepX() * WAY, z + door.getStepZ() * WAY) - floor);
+			BlockPos way = new BlockPos(x, floor, z).relative(door.getCounterClockWise(), DOOR_SIDE);
+			int step = IntStream.rangeClosed(WAY_START, WAY_END).mapToObj(distance -> way.relative(door, distance)).mapToInt(pos -> Math.abs(height(context, pos.getX(), pos.getZ()) - floor)).max().getAsInt();
 			int bumps = Arrays.stream(heights).flatMapToInt(Arrays::stream).map(height -> Math.abs(height - floor)).sum() + 5 * step;
 
 			if (bumps < least && (isAnywhere || step <= MAX_STEP) && floor + CafePiece.HEIGHT <= context.heightAccessor().getMaxY()) {
