@@ -684,6 +684,56 @@ test("charged weapons stun", async (t) => {
     t.ok(pig.getEffect("slowness"), "and stuns");
 }, { ticks: 900 });
 
+/** Somebody who stays where they are, without the effect of a stun. */
+function still(t, type, x, y, z) {
+    const mob = t.spawn(type, x, y, z);
+    mob.addEffect("slowness", 20000, { amplifier: 100, showParticles: false });
+    return mob;
+}
+const isStunned = (mob) => mob.getEffect("slowness").amplifier > 200;
+
+/** Throws an item, and takes something else into the hand right after that. */
+async function toss(t, player, item, pitch, then) {
+    player.setItem(new ItemStack(item), 0, true);
+    await t.wait(3);
+    player.setRotation({ x: pitch, y: 0 });
+    player.useItemInSlot(0);
+    await t.wait(1);
+    player.setItem(then, 0, true);
+}
+
+test("what was thrown is no blow", async (t) => {
+    const player = t.player(0, 0, 0);
+    await t.wait(10);
+    player.setItem(new ItemStack("minecraft:iron_sword"), 0, true);
+    await chargeWeapon(t, player, -2, 0, 0);
+    const sword = t.held(player);
+    t.equal(left(sword), "125/125", "charged");
+    const before = new Map(), hurts = [];
+    const first = world.beforeEvents.entityHurt.subscribe(({ hurtEntity }) => void before.set(hurtEntity.id, system.currentTick));
+    const second = world.afterEvents.entityHurt.subscribe(({ hurtEntity, damageSource: { damagingEntity } }) => {
+        if (damagingEntity?.id === player.id) hurts.push({ id: hurtEntity.id, later: system.currentTick - before.get(hurtEntity.id) });
+    });
+    t.cleanup.push(() => world.beforeEvents.entityHurt.unsubscribe(first), () => world.afterEvents.entityHurt.unsubscribe(second));
+    for (const ball of ["graze_ball", "wave_ball"]) {
+        const husks = [-1, 0, 1].map((x) => still(t, "minecraft:husk", 2 * x, 0, 5));
+        await t.wait(5);
+        await toss(t, player, Q + ball, 20, sword);
+        await t.until(() => husks.every((husk) => hurts.some(({ id }) => id === husk.id)), 40, `a ${ball} hurts all of them`);
+        await t.wait(2);
+        t.equal(left(t.held(player)), "125/125", `a ${ball} uses no strike`);
+        t.ok(!husks.some(isStunned), `a ${ball} stuns nobody`);
+        for (const husk of husks) husk.remove();
+        await t.wait(20);
+    }
+    const husk = still(t, "minecraft:husk", 0, 0, 2);
+    await t.wait(5);
+    await hit(t, player, husk);
+    t.equal(left(t.held(player)), "124/125", "but a blow does");
+    t.ok(isStunned(husk), "and stuns");
+    t.log("ticks from the event before the damage to the one after it", hurts.map(({ later }) => later));
+});
+
 /** Two players, and the first one stuns the other one. */
 async function duel(t) {
     const player = t.player(0, 0, 0), victim = t.player(2, 0, 0);
@@ -736,6 +786,17 @@ test("stunned players", async (t) => {
     const start = victim.location;
     await t.wait(10);
     t.ok(Math.hypot(victim.location.x - start.x, victim.location.z - start.z) > 1, "can walk again");
+});
+
+test("what stunned players threw before", async (t) => {
+    const { victim, strike, held } = await duel(t);
+    const husks = [10, 12, 14, 16, 18, 20].map((z) => still(t, "minecraft:husk", 2, 0, z));
+    await t.wait(5);
+    await toss(t, victim, `${Q}graze_ball`, 0, undefined);
+    await strike();
+    t.ok(held(), "can't move");
+    await t.until(() => husks.some((husk) => t.health(husk) < 20), 28, "the ground still shakes");
+    t.ok(held(), "while the one who threw the ball is stunned");
 });
 
 test("stunned players who die", async (t) => {

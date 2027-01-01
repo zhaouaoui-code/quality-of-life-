@@ -1,4 +1,5 @@
 import { EntityDamageCause, MolangVariableMap } from "@minecraft/server";
+import { harm } from "../lib/harm.js";
 import { blockAt, playSound, showParticle } from "../lib/places.js";
 import { every } from "../lib/ticks.js";
 import { isFoe } from "./foes.js";
@@ -57,7 +58,7 @@ function shake({ dimension, center, size, owner, fights, ground, struck }, front
     for (const victim of dimension.getEntities({ location: center, maxDistance: size.radius + 3 })) {
         if (struck.has(victim.id) || !isFoe(owner, victim, fights) || !isOnRing(victim, ground, front)) continue;
         struck.add(victim.id);
-        const hurt = owner?.isValid ? victim.applyDamage(size.damage, { cause: EntityDamageCause.entityAttack, damagingEntity: owner }) : victim.applyDamage(size.damage, { cause: EntityDamageCause.contact });
+        const hurt = owner?.isValid ? harm(victim, size.damage, { cause: EntityDamageCause.entityAttack, damagingEntity: owner }) : victim.applyDamage(size.damage, { cause: EntityDamageCause.contact });
         if (hurt && victim.isValid) push(victim, center, size.push);
     }
 }

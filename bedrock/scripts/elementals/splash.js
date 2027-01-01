@@ -1,4 +1,5 @@
 import { EntityDamageCause, MolangVariableMap } from "@minecraft/server";
+import { harm } from "../lib/harm.js";
 import { blockAt, playSound, sees, showParticle } from "../lib/places.js";
 import { every } from "../lib/ticks.js";
 import { isPlayer } from "../lib/who.js";
@@ -64,7 +65,7 @@ function hurtInPlace(victim, damage, attacker) {
         return;
     }
     const before = victim.getVelocity();
-    if (!victim.applyDamage(damage, { cause: EntityDamageCause.entityAttack, damagingEntity: attacker }) || !victim.isValid) return;
+    if (!harm(victim, damage, { cause: EntityDamageCause.entityAttack, damagingEntity: attacker }) || !victim.isValid) return;
     try {
         victim.clearVelocity();
         if (isPlayer(victim)) victim.applyKnockback({ x: before.x / 0.4, z: before.z / 0.4 }, before.y);

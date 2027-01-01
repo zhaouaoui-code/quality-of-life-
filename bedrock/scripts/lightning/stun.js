@@ -1,5 +1,6 @@
 // Whoever was struck by a charged weapon or stopped by an electrified floor can't walk, fly, swim or attack for a moment, only fall.
 import { EntityDamageCause, InputPermissionCategory, system, world } from "@minecraft/server";
+import { isHarming } from "../lib/harm.js";
 import { playSound } from "../lib/places.js";
 import { every, everyPlayer } from "../lib/ticks.js";
 import { isAlive, isBoss, isPlayer, isThing } from "../lib/who.js";
@@ -72,7 +73,7 @@ export function showArcs(entity, ticks) {
     if (!body) return;
     const { center, width, height } = body, now = system.currentTick;
     sparks(entity.dimension, center, 10, width / 2 + 0.15, height / 2);
-    playSound(entity.dimension, "ambient.weather.lightning.impact", center, { volume: 0.4, pitch: 1.6 + Math.random() * 0.3 });
+    playSound(entity.dimension, "quality_of_life.shock", center, { volume: 0.4, pitch: 1.6 + Math.random() * 0.3 });
     const until = Math.max(arcs.get(entity.id)?.until ?? 0, now + ticks);
     arcs.set(entity.id, { entity, until, next: now });
 }
@@ -174,8 +175,8 @@ world.beforeEvents.playerInteractWithEntity.subscribe((event) => refuse(event, e
 const BLOWS = new Set([EntityDamageCause.entityAttack, EntityDamageCause.ramAttack, EntityDamageCause.maceSmash, EntityDamageCause.contact, EntityDamageCause.sonicBoom]);
 world.beforeEvents.entityHurt.subscribe((event) => {
     const { cause, damagingEntity, damagingProjectile } = event.damageSource;
-    // Their thorns still work, and so does what they threw before
-    if (damagingEntity && !damagingProjectile && BLOWS.has(cause)) refuse(event, damagingEntity);
+    // Their thorns still work, and so does what they threw before, also if it is a script that hurts somebody then
+    if (damagingEntity && !damagingProjectile && !isHarming() && BLOWS.has(cause)) refuse(event, damagingEntity);
 });
 world.afterEvents.entitySpawn.subscribe(({ entity }) => {
     if (!stunned.size || !entity.isValid) return;

@@ -16,6 +16,9 @@ def build(pack):
     build_ball(pack)
     build_particles(pack)
     build_recipes(pack)
+    # Those of the game are as loud up to 100 blocks away as right beside them
+    pack.sound("shock", [f"sounds/random/explode{i}" for i in range(1, 5)], "player")
+    pack.sound("thunderclap", [f"sounds/ambient/weather/thunder{i}" for i in range(1, 4)], "player")
     for key, text in pack.java_names.items():
         if key.startswith(("block.quality_of_life.tesla_coil.", "block.quality_of_life.battery.")) or key in ("tooltip.quality_of_life.lightning_strikes", "effect.quality_of_life.shocked"):
             pack.name(key, text)

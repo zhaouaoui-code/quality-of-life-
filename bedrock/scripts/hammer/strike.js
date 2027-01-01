@@ -1,6 +1,8 @@
 // Whom the slam and the landing hit, and how.
 import { EntityDamageCause } from "@minecraft/server";
 import { isFoe } from "../elementals/foes.js";
+import { harm } from "../lib/harm.js";
+import { isStunned } from "../lightning/stun.js";
 import { seesSome } from "./rays.js";
 
 /** @typedef {import("@minecraft/server").Entity} Entity */
@@ -24,10 +26,10 @@ export function findFoes(player, center, radius, height) {
     });
 }
 
-/** Hurts somebody without pushing them away. @param {Player} player @param {Entity} victim @param {number} damage @param {EntityDamageCause} [cause] @returns {boolean} */
+/** Hurts somebody without pushing them away. Nobody can do that while they are stunned. @param {Player} player @param {Entity} victim @param {number} damage @param {EntityDamageCause} [cause] @returns {boolean} */
 export function hurt(player, victim, damage, cause = EntityDamageCause.entityAttack) {
     const before = victim.getVelocity();
-    if (!victim.applyDamage(damage, { cause, damagingEntity: player })) return false;
+    if (isStunned(player) || !harm(victim, damage, { cause, damagingEntity: player })) return false;
     if (!victim.isValid) return true;
     try {
         victim.clearVelocity();

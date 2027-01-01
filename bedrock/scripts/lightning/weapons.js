@@ -1,7 +1,8 @@
 // Weapons that were charged at a tesla coil. Whoever they hit is stunned for a moment, until the charge is used up.
 import { EntityDamageCause, EquipmentSlot, system, world } from "@minecraft/server";
+import { isHarming } from "../lib/harm.js";
 import { worn } from "../lib/items.js";
-import { everyPlayer } from "../lib/ticks.js";
+import { every, everyPlayer } from "../lib/ticks.js";
 import { isAlive, isPlayer } from "../lib/who.js";
 import { discharge, isCharged } from "./coil.js";
 import { show } from "./looks.js";
@@ -72,9 +73,21 @@ export function chargeAt(player, coil) {
     }
 }
 
+/** Who was hit by a player with whatever that one holds, and when. @type {Map<string, number>} */
+const hit = new Map();
+world.beforeEvents.entityHurt.subscribe(({ damageSource: { cause, damagingEntity, damagingProjectile }, hurtEntity }) => {
+    if (cause === EntityDamageCause.entityAttack && !damagingProjectile && !isHarming() && damagingEntity?.isValid && isPlayer(damagingEntity)) hit.set(hurtEntity.id, system.currentTick);
+});
+every(200, () => {
+    for (const [id, tick] of hit) if (tick < system.currentTick - 1) hit.delete(id);
+});
+
 // Each blow of a player that really hurt somebody uses up a strike, also those of a spear
-world.afterEvents.entityHurt.subscribe(({ damageSource: { cause, damagingEntity, damagingProjectile }, hurtEntity }) => {
-    if (cause !== EntityDamageCause.entityAttack || damagingProjectile || !damagingEntity?.isValid || !isPlayer(damagingEntity) || !hurtEntity.isValid || !canStun(hurtEntity)) return;
+world.afterEvents.entityHurt.subscribe(({ damageSource: { damagingEntity }, hurtEntity }) => {
+    // The blow itself can be a tick ago
+    const isBlow = (hit.get(hurtEntity.id) ?? -Infinity) >= system.currentTick - 1;
+    hit.delete(hurtEntity.id);
+    if (!isBlow || !damagingEntity?.isValid || !isPlayer(damagingEntity) || !hurtEntity.isValid || !canStun(hurtEntity)) return;
     const player = /** @type {Player} */ (damagingEntity);
     const slot = player.getComponent("minecraft:equippable")?.getEquipmentSlot(EquipmentSlot.Mainhand);
     const charge = slot?.hasItem() && chargeOf(slot);
