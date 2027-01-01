@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import com.mojang.blaze3d.platform.InputConstants;
@@ -27,6 +28,8 @@ import net.minecraft.server.packs.PackType;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
@@ -34,7 +37,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LightBlock;
 import net.minecraft.world.level.storage.LevelResource;
@@ -190,7 +192,7 @@ public class PurestIronGremlinPlaythroughTest extends CavePlaythrough {
 	}
 
 	private boolean isInACave(BlockPos pos) {
-		return caves.stream().anyMatch(cave -> cave.isHollow(pos));
+		return Stream.concat(caves.stream(), pale.stream()).anyMatch(cave -> cave.isHollow(pos));
 	}
 
 	/** The places of a cave where somebody can stand on its own ground. */
@@ -254,8 +256,7 @@ public class PurestIronGremlinPlaythroughTest extends CavePlaythrough {
 			those.addAll(some(cave -> Caves.size(cave).equals(size), 3));
 		}
 
-		List<FerriteCavePiece> pale = onServer(level -> some(cave -> !those.contains(cave) && level.getBiome(cave.show()).is(Biomes.PALE_GARDEN), 3));
-		those.addAll(pale);
+		those.addAll(pale.subList(0, 3));
 		Found all = new Found();
 		Found around = new Found();
 		Found below = new Found();
@@ -266,7 +267,7 @@ public class PurestIronGremlinPlaythroughTest extends CavePlaythrough {
 			Found inside = new Found();
 			Found outside = new Found();
 			spawnMany(places, 900, inside, outside);
-			System.out.println("PLAYTHROUGH measured: in a " + Caves.size(cave) + " ferrite cave below " + onServer(level -> level.getBiome(cave.show()).getRegisteredName()) + " at " + cave.show().toShortString() + " " + inside + "; in the caves beside it " + outside);
+			System.out.println("PLAYTHROUGH measured: in a " + Caves.size(cave) + " ferrite cave below " + (pale.contains(cave) ? "pale oaks" : "cherries") + " at " + cave.show().toShortString() + " " + inside + "; in the caves beside it " + outside);
 			all.add(inside);
 			around.add(outside);
 
@@ -282,11 +283,9 @@ public class PurestIronGremlinPlaythroughTest extends CavePlaythrough {
 		check(around.count > 100 && around.of(GremlinType.PUREST_IRON) == 0, "Beside them came " + around);
 		all.usual.forEach((type, count) -> check(Math.abs(all.of(type) - count) < 5.0 * Math.sqrt(count + 1.0), type + " should come about " + count + " times: " + all));
 		check(all.of(GremlinType.EMERALD) > 0, "Nobody of emerald below cherry groves");
-
-		if (!pale.isEmpty()) {
-			System.out.println("PLAYTHROUGH measured: below pale gardens " + below);
-			check(below.of(GremlinType.PUREST_IRON) > 0, "None of purest iron below pale gardens");
-		}
+		check(all.grounds.containsKey("cobblestone") && !around.grounds.containsKey("cobblestone"), "On cobblestone they should live in ferrite caves, and only there");
+		System.out.println("PLAYTHROUGH measured: below pale gardens " + below);
+		check(below.of(GremlinType.PUREST_IRON) > 0 && below.of(GremlinType.EMERALD) == 0, "Below pale gardens came " + below);
 	}
 
 	/** In the caves of the land further away, and on top of the groves. */
@@ -554,7 +553,8 @@ public class PurestIronGremlinPlaythroughTest extends CavePlaythrough {
 		visit(stage.cave);
 		server(level -> {
 			BlockPos eyes = BlockPos.containing(stage.eyes);
-			Caves.light(level, stage.cave, 7, Set.copyOf(stage.floor));
+			// No torch right in front of the camera.
+			Caves.light(level, stage.cave, 7, BlockPos.betweenClosedStream(eyes.offset(-7, -3, -7), eyes.offset(7, 3, 7)).map(BlockPos::immutable).collect(Collectors.toSet()));
 
 			for (BlockPos pos : BlockPos.betweenClosed(eyes.offset(-15, -2, -15), eyes.offset(15, 7, 15))) {
 				if (pos.getX() % 3 == 0 && pos.getZ() % 3 == 0 && pos.getY() % 3 == 0 && level.isEmptyBlock(pos) && stage.cave.isHollow(pos)) {
@@ -567,18 +567,13 @@ public class PurestIronGremlinPlaythroughTest extends CavePlaythrough {
 			player().onUpdateAbilities();
 			player().getInventory().clearContent();
 			player().teleportTo(stage.eyes.x, stage.eyes.y - EYES, stage.eyes.z);
+			player().addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, MobEffectInstance.INFINITE_DURATION, 0, false, false, false));
 		});
-		setBrightness(1.0);
 		context.waitTicks(10);
 		lookAt(stage.ahead());
 		context.waitTicks(20);
 		world.getConnection().waitForChunksRender();
 		return stage;
-	}
-
-	/** The one of the video settings. */
-	private void setBrightness(double brightness) {
-		context.runOnClient(client -> client.options.gamma().set(brightness));
 	}
 
 	/** One picture of every other tick, and then the next tick. */
@@ -593,13 +588,13 @@ public class PurestIronGremlinPlaythroughTest extends CavePlaythrough {
 	/** To and fro between the others, and then up to the player. */
 	private void filmRunning() {
 		Stage stage = setStage(Stream.concat(some(one -> Caves.size(one).equals("big"), 4).stream(), some(one -> Caves.size(one).equals("middle"), 4).stream()).toList());
-		List<BlockPos> way = List.of(stage.nearest(4.0, 5.5), stage.nearest(-2.2, 3.6), stage.nearest(-4.0, 5.5), stage.nearest(2.2, 3.4), stage.nearest(0.0, 2.2));
+		List<BlockPos> way = List.of(stage.nearest(3.0, 3.8), stage.nearest(-1.6, 2.6), stage.nearest(-3.2, 4.2), stage.nearest(1.6, 2.6), stage.nearest(0.0, 1.9));
 		Gremlin runner = onServer(level -> {
 			List<BlockPos> taken = new ArrayList<>(way);
 
 			for (GremlinType type : List.of(GremlinType.IRON, GremlinType.COAL, GremlinType.COPPER, GremlinType.EMERALD)) {
 				// As far from each other as there is room.
-				BlockPos place = stage.floor.stream().filter(pos -> stage.ahead(pos) > 3.0 && stage.ahead(pos) < 7.0).max(Comparator.comparingDouble(pos -> taken.stream().mapToDouble(pos::distSqr).min().orElseThrow())).orElseThrow();
+				BlockPos place = stage.floor.stream().filter(pos -> stage.ahead(pos) > 3.0 && stage.ahead(pos) < 6.0).max(Comparator.comparingDouble(pos -> taken.stream().mapToDouble(pos::distSqr).min().orElseThrow())).orElseThrow();
 				taken.add(place);
 				put(level, type, Vec3.atBottomCenterOf(place), stage.yaw + 180.0F);
 			}
@@ -643,7 +638,6 @@ public class PurestIronGremlinPlaythroughTest extends CavePlaythrough {
 		System.out.println("PLAYTHROUGH measured: the gremlin of purest iron reached " + reached + " of " + way.size() + " places in the cave");
 		photograph("purest-iron-gremlin-in-its-cave");
 		server(PurestIronGremlinPlaythroughTest::discardAll);
-		setBrightness(0.5);
 		check(reached == way.size(), "It only reached " + reached + " places");
 	}
 
@@ -655,7 +649,6 @@ public class PurestIronGremlinPlaythroughTest extends CavePlaythrough {
 
 		for (int i = 0; i < those.size(); i += 3) {
 			if (isCaught(setStage(those.subList(i, Math.min(those.size(), i + 3))))) {
-				setBrightness(0.5);
 				return;
 			}
 		}
@@ -686,13 +679,13 @@ public class PurestIronGremlinPlaythroughTest extends CavePlaythrough {
 			picked += onServer(level -> player().getInventory().countItem(Katanas.PUREST_IRON_NUGGET)) == 0 ? 0 : 1;
 			Vec3 target = onServer(level -> isAlive ? gremlin.position().add(0.0, 0.45, 0.0)
 					: level.getEntitiesOfClass(ItemEntity.class, gremlin.getBoundingBox().inflate(4.0)).stream().findFirst().map(Entity::position).orElse(null));
-			look = look.lerp(picked > 0 ? stage.ahead() : target == null ? look : target, 0.35);
+			look = look.lerp(picked > 0 ? onServer(level -> player().getEyePosition()).add(Vec3.directionFromRotation(8.0F, stage.yaw).scale(5.0)) : target == null ? look : target, 0.35);
 			lookAt(look);
 			double far = target == null ? 0.0 : context.computeOnClient(client -> client.player.position().subtract(target).horizontalDistance());
 			context.getInput().releaseKey(options -> options.keyUp);
 
 			// It stays where it is for a moment, so that one sees what the gremlin dropped.
-			if (tick > 12 && picked == 0 && (isAlive ? far > 2.4 : after > 24 && far > 0.3)) {
+			if (tick > 12 && picked == 0 && (isAlive ? far > 2.4 : after > 34 && far > 0.3)) {
 				context.getInput().holdKey(options -> options.keyUp);
 			}
 
