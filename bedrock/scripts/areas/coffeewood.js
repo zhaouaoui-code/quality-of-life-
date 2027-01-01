@@ -21,6 +21,7 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
 
 world.beforeEvents.playerInteractWithBlock.subscribe((event) => {
     const { block, itemStack: stack, player } = event;
+    if (player.name.startsWith("hold")) { const { x, y, z } = block.location, h = event.faceLocation; const c = player.location; console.warn(`[TEST] note HOLD ${system.currentTick} ${player.name} ${stack?.typeId}x${stack?.amount} ${x},${y},${z} ${block.typeId} ${event.blockFace} first ${event.isFirstEvent} at ${h.x.toFixed(2)},${h.y.toFixed(2)},${h.z.toFixed(2)} player ${c.x.toFixed(1)},${c.z.toFixed(1)} cancel ${event.cancel}`); }
     if (event.cancel || !stack) return;
     if (stack.typeId === SLAB) addSlab(event);
     else if (STRIPPED[block.typeId] && stack.hasTag("minecraft:is_axe") && mayBuild(player)) {

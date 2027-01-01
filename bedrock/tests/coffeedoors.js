@@ -1,3 +1,4 @@
+import { spawnSimulatedPlayer } from "@minecraft/server-gametest";
 import { BlockTypes, Direction, EnchantmentType, GameMode, ItemStack, LiquidType, system } from "@minecraft/server";
 import { test } from "./harness.js";
 
@@ -124,32 +125,31 @@ async function bothSolid(t, a, b, below = false) {
 // ---- recipes
 
 test("X hold", async (t) => {
-    for (const mode of [GameMode.Creative, GameMode.Survival]) for (const pace of [5, 8]) for (const [what, item] of [["slab", undefined], ["log", "minecraft:iron_axe"]]) {
-        const result = {};
+    let n = 0;
+    for (const mode of [GameMode.Creative, GameMode.Survival]) for (const [what, item] of [["slab", undefined], ["log", "minecraft:iron_axe"]]) {
         for (const wood of [POPLAR, COFFEE]) {
-            t.fill(-4, 0, 2, 6, 1, 2, "minecraft:air");
+            t.fill(-4, 0, 1, 6, 1, 2, "minecraft:air");
             t.fill(-4, 0, 2, 6, 0, 2, wood + what);
-            const player = t.player(-4, 0, 0, { mode });
+            const player = spawnSimulatedPlayer({ dimension: t.dimension, ...t.at(-3.5, 0, 0.5) }, `hold${n++}`, mode);
             await t.wait(10);
             player.setItem(new ItemStack(item ?? wood + what, item ? 1 : 32), 0, true);
             const look = (x) => player.lookAtLocation(t.at(x + 0.5, item ? 0.99 : 0.5, 2.4));
             look(-4);
-            await t.wait(4);
-            player.startBuild(0);
+            await t.wait(6);
+            t.log("row", mode, wood + what, "at", t.at(0, 0, 2), "holds", player.getComponent("minecraft:inventory").container.getItem(0)?.typeId, "sees", player.getBlockFromViewDirection()?.block.location, "built", player.startBuild(0));
             const seen = [];
             for (let x = -4; x <= 6; x++) {
                 player.teleport(t.at(x + 0.5, 0, 0.5));
                 look(x);
-                await t.wait(pace);
+                await t.wait(5);
                 let changed = 0;
                 for (let k = -4; k <= 6; k++) if (t.block(k, 0, 2).typeId !== wood + what || state(t.block(k, 0, 2), "double")) changed++;
                 seen.push(changed);
             }
             player.stopBuild();
-            result[wood + what] = seen.join();
+            t.log(mode, wood + what, seen.join(), "in front", t.count(-4, 0, 1, 6, 0, 1, wood + what));
             player.disconnect();
-            await t.wait(3);
+            await t.wait(10);
         }
-        t.log(mode, pace, what, result);
     }
 }, { ticks: 3000 });
