@@ -66,6 +66,7 @@
 			"qualityoflife.test.OldVillagerBucketTest"
 		],
 		"fabric-client-gametest": [
+			"qualityoflife.test.ApplesPlaythroughTest",
 			"qualityoflife.test.BaristaPlaythroughTest",
 			"qualityoflife.test.CafePlaythroughTest",
 			"qualityoflife.test.CoffeePlaythroughTest",

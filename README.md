@@ -615,6 +615,28 @@ Boots out of 4 purest iron ingots, in the shape of all boots, that let you jump 
 - With an elytra, the key jumps off the water first and opens the elytra after that. Above land, and high above the water, it opens at once as always. In creative mode, two quick presses still make you fly.
 - Otherwise they are like iron boots: as much protection, as durable, and they take the same enchantments and armor trims. Purest iron ingots repair them in an anvil. Mobs can wear them, but only players jump with them.
 
+### Purest Iron Apples
+
+What golden apples are for staying alive, these are for fighting. In everything but their effects they are the same: you can eat them with a full stomach, as fast, and they fill you up as much.
+
+| For 2 minutes, unless it says something else | Purest Iron Apple | Enchanted Purest Iron Apple |
+| --- | --- | --- |
+| Strength | I | II |
+| Speed | I | II |
+| Haste | | I, for 5 minutes |
+| Jump Boost | | I, for 5 minutes |
+| Silver Hunger | 2 silver drumsticks | 8 silver drumsticks |
+
+- **Purest Iron Apple:** 8 purest iron ingots around an apple, like a golden apple. **Nobody can craft the enchanted one.** You only find it.
+- **Both are wherever golden ones are:** in the same chests, vaults and other loot, as many of them and as often. They come on top of everything else there, so nothing else gets rarer. Mushroom huts have them too. Chests that somebody has opened already stay as they are.
+- **Silver Hunger** is to your hunger what the yellow hearts of golden apples are to your health. The silver drumsticks are in a row above the normal ones, and whatever makes you hungry takes them first: running, jumping, fighting, healing, throwing Thor's Hammer, and blocking and dashing with katanas.
+  - Meanwhile your normal hunger stays as it is, and so does your saturation. You can also run, block and dash with an empty stomach, and you don't starve.
+  - To heal you still need normal food. And silver doesn't stop you from eating.
+  - Two apples don't add up. Another one fills the silver up again and starts its 2 minutes, but a regular one never takes anything away from an enchanted one. Milk and dying end it.
+- They give no regeneration and no yellow hearts. But you can eat a golden one too, and then you have the effects of both.
+- **Everybody who takes golden apples takes these too:** the regular one cures zombie villagers with Weakness, and horses, donkeys and mules eat both, to calm down, heal, grow up and have foals. Piglins don't care for them, because they aren't gold.
+- An enchanted one and paper make the same banner pattern as with an enchanted golden apple. Leaping gear still needs a golden one.
+
 ## Installing
 
 Put the jar in your `mods` folder with [Fabric Loader](https://fabricmc.net/use/).

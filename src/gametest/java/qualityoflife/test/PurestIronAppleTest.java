@@ -27,6 +27,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.RegistryOps;
@@ -49,6 +50,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.gossip.GossipType;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.animal.equine.AbstractHorse;
 import net.minecraft.world.entity.monster.zombie.ZombieVillager;
@@ -78,6 +80,8 @@ import qualityoflife.QualityOfLife;
 import qualityoflife.apple.PurestIronApples;
 import qualityoflife.apple.SilverHunger;
 import qualityoflife.katana.Katanas;
+import qualityoflife.shroom.Shrooms;
+import qualityoflife.test.KatanaTest.Fighter;
 
 import static qualityoflife.test.KatanaTest.leave;
 import static qualityoflife.test.KatanaTest.measured;
@@ -713,5 +717,65 @@ public class PurestIronAppleTest {
 		leave(again);
 		helper.assertTrue(clean && next == SilverHunger.POINTS, "After death they have " + next);
 		helper.succeed();
+	}
+
+	// Fighting
+
+	/** What ten clicks of two katanas do, without and with the Strength of both apples. Armor stays as it is. */
+	private static void tenClicks(GameTestHelper helper, EntityType<? extends Mob> type, double[] expected) {
+		KatanaTest.ground(helper);
+		GameTestSequence sequence = helper.startSequence();
+		List<Float> all = new ArrayList<>();
+
+		for (int strength = 0; strength < 3; strength++) {
+			int level = strength;
+			Fighter[] player = {null};
+			Mob[] target = {null};
+			sequence.thenExecute(() -> {
+				player[0] = KatanaTest.fighter(helper, 1.5, 3.5, KatanaTest.katana(), KatanaTest.katana());
+				target[0] = helper.spawnWithNoFreeWill(type, new Vec3(3.5, 1.0, 3.5));
+				target[0].getAttribute(Attributes.MAX_HEALTH).setBaseValue(KatanaTest.HUGE);
+				target[0].getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1.0);
+				target[0].setHealth((float) KatanaTest.HUGE);
+
+				if (level > 0) {
+					finish(player[0], level == 1 ? APPLE : ENCHANTED);
+				}
+			}).thenIdle(KatanaTest.READY);
+
+			for (int i = 0; i < 10; i++) {
+				sequence.thenExecute(() -> KatanaTest.click(player[0], target[0])).thenIdle(KatanaTest.PAUSE);
+			}
+
+			sequence.thenExecute(() -> {
+				all.add(KatanaTest.lost(target[0]));
+				leave(player[0]);
+				target[0].discard();
+			}).thenIdle(2);
+		}
+
+		sequence.thenExecute(() -> {
+			measured("ten clicks of two katanas at a %s without an apple, with a regular and with an enchanted one: %s, so %.0f, %.0f and %.0f in a minute".formatted(type.toShortString(), all, all.get(0) * 12.0F, all.get(1) * 12.0F, all.get(2) * 12.0F));
+
+			for (int i = 0; i < 3 && expected != null; i++) {
+				helper.assertTrue(Math.abs(all.get(i) - expected[i]) < 0.01, "It lost " + all);
+			}
+		}).thenSucceed();
+	}
+
+	/** 19 cuts of 6, 9 and 12. */
+	@GameTest(maxTicks = 500)
+	public void strongerCuts(GameTestHelper helper) {
+		tenClicks(helper, EntityTypes.COW, new double[] {114.0, 171.0, 228.0});
+	}
+
+	@GameTest(maxTicks = 500)
+	public void strongerCutsForShroomlord(GameTestHelper helper) {
+		tenClicks(helper, Shrooms.SHROOMLORD, null);
+	}
+
+	@GameTest(maxTicks = 500)
+	public void strongerCutsForWither(GameTestHelper helper) {
+		tenClicks(helper, EntityTypes.WITHER, null);
 	}
 }

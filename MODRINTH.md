@@ -234,6 +234,16 @@ Make them out of **4 purest iron ingots**, like all boots. They protect you like
 - The jumps come back on solid ground, or after 3 seconds in the water.
 - Jump just before you hit the water, and even a long fall is forgotten.
 
+### Purest Iron Apples
+
+Put **8 purest iron ingots around an apple**, and you have the golden apple for fighters: **Strength and Speed for 2 minutes, and 2 silver drumsticks**.
+The **enchanted one** gives you Strength II, Speed II, Haste, Jump Boost and 8 silver drumsticks. Nobody can craft it.
+
+- You find both wherever golden apples are, as many and as often, on top of everything else.
+- **Silver drumsticks** are above your hunger, like the yellow hearts above your health. Running, fighting, healing, blocking and dashing use them up first, and with them you can run with an empty stomach. They are gone after 2 minutes.
+- They cure zombie villagers and breed horses like golden ones. Piglins don't care for them.
+- Eat a golden one as well, and you have the effects of both.
+
 ### Thor's Hammer
 
 Craft it from **2 iron blocks, a netherite ingot, 2 wind charges, a breeze rod and a trident with Loyalty**. It hits as hard as a trident.
@@ -312,6 +322,8 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 - New: the Slash Katana, made of 2 purest iron ingots above a wave rod. Purest iron comes from ferrite dust in a furnace. One katana is like an iron sword. With one in each hand, your clicks become a big swing that sweeps, two cuts for up to 2 enemies, and three cuts for up to 3 enemies. Press T to cross them: for 2.5 seconds they block what a shield blocks, for a little food and durability, and then letting them down throws enemies back. After that you rest for 15 seconds.
 - New: the Dash Katana, made of 2 purest iron ingots above a graze rod. It cuts like a Slash Katana. With it in your main hand and any katana in the other one, press T to dash 7 blocks through your enemies. Nothing hurts you on the way, up to 5 of them lose 3 hearts and bleed for 2 seconds, the enchantments of the katana count, and in the air it makes your jump longer. After that you rest for 10 seconds.
 - New: purest iron boots, made of 4 purest iron ingots. They are like iron boots, and let you jump again on water, twice. That gets you over a river without getting wet.
+- New: purest iron apples, made of 8 purest iron ingots around an apple. They are like golden apples, but for fights: Strength and Speed for 2 minutes, and 2 silver drumsticks. The enchanted one gives you Strength II, Speed II, Haste, Jump Boost and 8 silver drumsticks, and nobody can craft it. Both are in the same chests as golden apples, in all that haven't been opened yet.
+- New: silver drumsticks above your hunger. Whatever makes you hungry takes them first, and with them you can run, block and dash with an empty stomach. They are gone after 2 minutes.
 - New: ferrite caves below about every second cherry grove and every fifth pale garden, in newly generated land, in all sizes and shapes. Some have an opening, and some a small spike of thermite in the grass above them. `/teleport ferrite_cave` and `/tp ferrite_cave` bring you to the nearest one. You need cheats for that.
 - New: iron ferrite, an ore in these caves. 1 makes a purest iron ingot in a furnace. The normal ores lie in patches of cobblestone there.
 - New: thermite. Burning gunpowder beside it turns it into lava, and burning thermite and lava light all other thermite that they touch.

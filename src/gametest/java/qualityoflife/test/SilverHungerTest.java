@@ -66,14 +66,15 @@ public class SilverHungerTest {
 		TagValueOutput fresh = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, player.registryAccess());
 		new FoodData().addAdditionalSaveData(fresh);
 		player.getFoodData().readAdditionalSaveData(TagValueInput.create(ProblemReporter.DISCARDING, player.registryAccess(), fresh.buildResult()));
-		player.getFoodData().setFoodLevel(food);
-		player.getFoodData().setSaturation(saturation);
 		player.setHealth(player.getMaxHealth());
 
 		if (silver > 0) {
 			eat(player, PurestIronApples.ENCHANTED_APPLE);
 			SilverHunger.eatUp(player, ENCHANTED - silver);
 		}
+
+		player.getFoodData().setFoodLevel(food);
+		player.getFoodData().setSaturation(saturation);
 	}
 
 	private static String hunger(ServerPlayer player) {
@@ -162,7 +163,7 @@ public class SilverHungerTest {
 		helper.succeed();
 	}
 
-	/** One point for each health, and it still needs normal food for it. */
+	/** It still needs normal food, and goes on at full speed while the silver pays for it. */
 	@GameTest
 	public void healing(GameTestHelper helper) {
 		ground(helper);
@@ -173,16 +174,16 @@ public class SilverHungerTest {
 			prepare(player, 20, 5.0F, silver);
 			player.setHealth(6.0F);
 
-			for (int i = 0; i < 200; i++) {
+			for (int i = 0; i < 100; i++) {
 				tickFood(player);
 			}
 
 			results.add(player.getHealth() + " health, " + hunger(player));
-			helper.assertTrue(player.getHealth() > 12.0F, "They only have " + player.getHealth());
-			helper.assertTrue(silver == 0 ? gone(player) > 5.0F : gone(player) == 0.0F && SilverHunger.left(player) < ENCHANTED, "Healing leaves " + hunger(player));
+			helper.assertTrue(player.getHealth() > 8.0F, "They only have " + player.getHealth());
+			helper.assertTrue(silver == 0 ? gone(player) > 4.0F : gone(player) == 0.0F && SilverHunger.left(player) < ENCHANTED - 4, "Healing leaves " + hunger(player));
 		}
 
-		measured("ten seconds of healing: " + results.get(0) + ", with silver " + results.get(1));
+		measured("five seconds of healing from 6 health: " + results.get(0) + ", with silver " + results.get(1));
 
 		for (int food : new int[] {0, 10, 17, 18}) {
 			prepare(player, food, 0.0F, ENCHANTED);
@@ -249,6 +250,7 @@ public class SilverHungerTest {
 	public void blocking(GameTestHelper helper) {
 		ground(helper);
 		Fighter player = fighter(helper, 2.5, 2.5, katana(), katana());
+		player.setYHeadRot(-90.0F);
 
 		for (int silver : new int[] {0, 1, REGULAR}) {
 			for (int food : new int[] {20, 2, 0}) {
@@ -512,6 +514,7 @@ public class SilverHungerTest {
 		ServerLevel level = helper.getLevel();
 		Difficulty before = level.getDifficulty();
 		Fighter player = fighter(helper, 1.5, 1.5, katana(), katana());
+		player.setYHeadRot(-90.0F);
 		level.getServer().setDifficulty(Difficulty.PEACEFUL, true);
 
 		try {

@@ -823,7 +823,7 @@ public class KatanaPlaythroughTest extends Playthrough {
 		}
 	}
 
-	private static void click(ServerPlayer samurai, LivingEntity target) {
+	static void click(ServerPlayer samurai, LivingEntity target) {
 		samurai.connection.handleAttack(new ServerboundAttackPacket(target.getId()));
 		samurai.connection.handlePunch(new ServerboundPunchPacket());
 	}
@@ -860,11 +860,11 @@ public class KatanaPlaythroughTest extends Playthrough {
 	}
 
 	/** The next angle on the way from one to another, a third of the way but never too fast. */
-	private static float turn(float from, float to) {
+	static float turn(float from, float to) {
 		return from + Mth.clamp(0.3F * Mth.wrapDegrees(to - from), -9.0F, 9.0F);
 	}
 
-	private static float[] angles(Vec3 from, Vec3 to) {
+	static float[] angles(Vec3 from, Vec3 to) {
 		Vec3 way = to.subtract(from);
 		return new float[] {(float) Math.toDegrees(Math.atan2(-way.x, way.z)), (float) -Math.toDegrees(Math.atan2(way.y, way.horizontalDistance()))};
 	}
@@ -874,7 +874,7 @@ public class KatanaPlaythroughTest extends Playthrough {
 		return last != null && last.isAlive() && player.isWithinEntityInteractionRange(last, 0.0) ? last : husks(level).stream().min(Comparator.comparingDouble(player::distanceToSqr)).orElse(null);
 	}
 
-	private static void armor(ServerPlayer player) {
+	static void armor(ServerPlayer player) {
 		player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
 		player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
 		player.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
