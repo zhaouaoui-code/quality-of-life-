@@ -429,6 +429,7 @@ public class PanningTest {
 			// A fish swims past.
 			fill(helper, 2);
 			CoffeeTest.Reader player = wade(helper, new Vec3(3.5, 1.5, 3.5), new Vec3(1.5, 2.88, 1.5));
+			player.setNoGravity(true);
 			var fish = EntityTypes.COD.create(helper.getLevel(), EntitySpawnReason.COMMAND);
 			fish.snapTo(player.getEyePosition().add(player.getLookAngle().scale(0.7)).subtract(0.0, 0.2, 0.0));
 			fish.setNoAi(true);
@@ -527,7 +528,7 @@ public class PanningTest {
 		helper.assertBlockPresent(Coffee.PAN, RIVER);
 		fill(helper, 5);
 		player.snapTo(helper.absoluteVec(new Vec3(3.5, 5.0, 3.5)));
-		look(helper, player, new Vec3(1.5, 5.88, 1.5));
+		look(helper, player, new Vec3(3.0, 5.88, 3.0));
 		click(helper, player);
 		helper.assertTrue(!player.isUsingItem() && player.getMainHandItem().getCount() == 1, "Sneaking pans in deep water");
 		player.setShiftKeyDown(false);
@@ -888,7 +889,7 @@ public class PanningTest {
 	// What they see
 
 	/** Only who holds a pan sees something sparkle, and only where there is still something. */
-	@GameTest(environment = QualityOfLifeTests.ALONE)
+	@GameTest(environment = QualityOfLifeTests.ALONE, skyAccess = true)
 	public void sparkles(GameTestHelper helper) {
 		Map<ResourceKey<Biome>, Object> lands = Map.of(Biomes.BADLANDS, Coffee.GOLD_GLINT, Biomes.DESERT, Coffee.GOLD_GLINT, Biomes.CHERRY_GROVE, Coffee.IRON_GLINT);
 		lands.forEach((land, particle) -> {
