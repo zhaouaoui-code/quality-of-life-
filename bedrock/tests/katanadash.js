@@ -1098,7 +1098,8 @@ async function fight(t, main, off, { dashes = false, blocks = false } = {}) {
     for (const [slot, piece] of [["Head", "helmet"], ["Chest", "chestplate"], ["Legs", "leggings"], ["Feet", "boots"]]) t.wear(player, slot, `minecraft:iron_${piece}`);
     for (let i = 0; i < 6; i++) husks.push(t.spawn("minecraft:husk", Math.round(Math.sin(i * 1.05) * 7), 0, Math.round(Math.cos(i * 1.05) * 7)));
     husks.forEach(undress);
-    let clicked = 0, used = 0;
+    let clicked = 0, used = 0, had = 20;
+    const trace = [];
     while (husks.some((husk) => husk.isValid && healthOf(husk)?.currentValue > 0) && healthOf(player).currentValue > 0 && system.currentTick - start < 900) {
         const near = husks.filter((husk) => husk.isValid && healthOf(husk)?.currentValue > 0).sort((a, b) => dist(a) - dist(b));
         function dist({ location: { x, z } }) { return Math.hypot(x - player.location.x, z - player.location.z); }
@@ -1112,18 +1113,24 @@ async function fight(t, main, off, { dashes = false, blocks = false } = {}) {
             player.teleport(player.location, { facingLocation: look_ });
             player.useItemInSlot(0);
             used = now;
+            trace.push(`${now - start}:block(${close})`);
         } else if (dist(next) < 3 && now - clicked >= 10) {
             player.teleport(player.location, { facingLocation: look_ });
+            const before = healthOf(next).currentValue;
             player.attackEntity(next);
             clicked = now;
+            trace.push(`${now - start}:hit ${round(before - (healthOf(next)?.currentValue ?? 0))}`);
         }
         await t.wait(1);
+        const has = healthOf(player)?.currentValue ?? 0;
+        if (has < had) trace.push(`${system.currentTick - start}:LOST ${round(had - has)}(${close})`);
+        had = has;
         if (Math.hypot(t.relative(player.location).x - cx, t.relative(player.location).z - cz) > 25) break;
     }
     const left = husks.filter((husk) => husk.isValid && healthOf(husk)?.currentValue > 0).length;
-    return { seconds: round((system.currentTick - start) / 20), lost: lossOf(player), left };
+    return { seconds: round((system.currentTick - start) / 20), lost: lossOf(player), left, trace: trace.join(" ") };
 }
-for (const [name, main, off, options] of /** @type {any[]} */ ([["two Slash Katanas", SLASH, SLASH, { blocks: true }], ["two Dash Katanas", DASH, DASH, { dashes: true }], ["one of each, which nobody can cross", DASH, SLASH, {}]])) {
+for (const [name, main, off, options] of /** @type {any[]} */ ([["two Slash Katanas", SLASH, SLASH, { blocks: true }], ["two Dash Katanas", DASH, DASH, { dashes: true }], ["one of each, which nobody can cross", DASH, SLASH, {}], ...Array.from({ length: 20 }, (_, i) => [`two Slash Katanas ${i + 2}`, SLASH, SLASH, { blocks: true }])])) {
     test(`six husks against ${name}`, async (t) => {
         const result = await fight(t, main, off, options);
         t.log("fight:", result);
