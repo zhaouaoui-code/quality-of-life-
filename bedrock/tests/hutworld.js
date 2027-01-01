@@ -4,6 +4,7 @@ import { BlockVolume, GameMode, system, world } from "@minecraft/server";
 import { test } from "./harness.js";
 
 const HEART = "quality_of_life:spore_heart";
+const SIDES = { north: [0, -1], south: [0, 1], west: [-1, 0], east: [1, 0] };
 const r = (n) => Math.round(n * 100) / 100;
 const short = (v) => [r(v.x), r(v.y), r(v.z)];
 
@@ -45,7 +46,8 @@ test("huts stand on dry land", async (t) => {
             t.equal(below.air ?? 0, 0, "holes below the floor");
             const box = new BlockVolume({ x: x - 13, y: floor, z: z - 13 }, { x: x + 13, y: floor + 20, z: z + 13 });
             for (const chest of overworld.getBlocks(box, { includeTypes: ["minecraft:chest"] }, true).getBlockLocationIterator()) {
-                const way = overworld.getBlock(chest).permutation.getState("minecraft:cardinal_direction");
+                const way = overworld.getBlock(chest).permutation.getState("minecraft:cardinal_direction"), [dx, dz] = SIDES[way];
+                t.ok(dx * (x - chest.x) + dz * (z - chest.z) > 0, "a chest looks at the wall");
                 overworld.runCommand(`setblock ${chest.x} ${chest.y} ${chest.z} air destroy`);
                 await t.wait(2);
                 const items = overworld.getEntities({ type: "minecraft:item", location: chest, maxDistance: 3 });

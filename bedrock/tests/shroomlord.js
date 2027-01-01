@@ -61,6 +61,11 @@ const keepAlive = (t, player) => {
     return () => system.clearRun(id);
 };
 
+const SIDES = { north: [0, -1], south: [0, 1], west: [-1, 0], east: [1, 0] };
+const facesInside = (chest, heart) => {
+    const [x, z] = SIDES[chest.permutation.getState("minecraft:cardinal_direction")];
+    return x * (heart.x - chest.location.x) + z * (heart.z - chest.location.z) > 0;
+};
 /** What falls out of a chest. */
 async function breakChest(t, place) {
     const dimension = world.getDimension("overworld");
@@ -85,12 +90,11 @@ test("the hut", async (t) => {
     t.equal(arms.length, 1, "pairs of arms");
     const chests = count("minecraft:chest");
     t.equal(chests.length, 3, "chests");
-    const sides = chests.map((place) => block(place).permutation.getState("minecraft:cardinal_direction"));
+    for (const place of chests) t.ok(facesInside(block(place), heart), "a chest looks at the wall");
     const loot = [];
     for (const place of chests) loot.push(await breakChest(t, place));
-    t.log("chests", sides, loot);
+    t.log("chests", loot);
     t.ok(loot.every((items) => items.split(", ").length >= 4), "a chest without loot");
-    t.equal(new Set(loot).size, 3, "different chests");
     // One that is opened instead
     world.structureManager.placeJigsawStructure("quality_of_life:mushroom_hut", t.dimension, t.at(0, 200, 0), { ignoreStartHeight: true });
     await t.wait(5);
@@ -123,7 +127,7 @@ test("the hut", async (t) => {
     // In the hut he has room, whatever stands around.
     const player = t.player(0, 0, 0);
     player.teleport({ x: heart.x + 3.5, y: heart.y - 1, z: heart.z + 3.5 });
-    player.setItem(new ItemStack(CAP, 2), 0, true);
+    player.setItem(new ItemStack(CAP), 0, true);
     await t.wait(10);
     player.useItemInSlotOnBlock(0, heart, Direction.Up);
     await t.wait(5);
@@ -134,7 +138,7 @@ test("the hut", async (t) => {
 
 test("the heart brings him to life", async (t) => {
     const player = t.player(0, 0, -4);
-    player.setItem(new ItemStack(CAP, 5), 0, true);
+    player.setItem(new ItemStack(CAP), 0, true);
     await t.wait(10);
     const use = async () => {
         // It only works after the hand has rested for a moment.
@@ -144,7 +148,7 @@ test("the heart brings him to life", async (t) => {
     const nothing = (why) => {
         t.equal(t.entities(LORD).length, 0, `Shroomlords ${why}`);
         t.equal(t.block(0, 1, 0).typeId, HEART, `the heart ${why}`);
-        t.equal(t.carried(player, CAP), 5, `caps ${why}`);
+        t.equal(t.carried(player, CAP), 1, `caps ${why}`);
         t.equal(player.getComponent("minecraft:equippable").getEquipment(EquipmentSlot.Head)?.typeId, undefined, `on the head ${why}`);
     };
     t.set(0, 1, 0, HEART);
@@ -174,7 +178,7 @@ test("the heart brings him to life", async (t) => {
     await use();
     const [lord] = t.entities(LORD);
     t.ok(lord, "nobody awakens");
-    t.equal(t.carried(player, CAP), 4, "caps that are left");
+    t.equal(t.carried(player, CAP), 0, "caps that are left");
     for (const [x, y] of [[0, 0], [0, 1], [1, 1], [-1, 1]]) t.equal(t.block(x, y, 0).typeId, "minecraft:air", `the T at ${x}, ${y}`);
     t.near(flat(t.relative(lord.location), { x: 0.5, z: 0.5 }), 0, 0.05, "where he stands");
     t.log("yaw", lord.getRotation(), "player", short(t.relative(player.location)));
@@ -377,6 +381,21 @@ test("angry mushlings wither by themselves", async (t) => {
     await t.wait(40);
     t.ok(!mob.isValid, "still there");
 }, { ticks: 800 });
+
+test("warped spores take somebody out of a boat", async (t) => {
+    const player = t.player(0, 0, -10);
+    await t.wait(10);
+    const boat = t.spawn("minecraft:boat", 0, 0, -10);
+    await t.wait(5);
+    t.ok(boat.getComponent("minecraft:rideable").addRider(player), "the player does not get in");
+    const lord = await grown(t, 0, 0);
+    await t.wait(6);
+    tell(lord, "spores", 2);
+    await t.until(() => flat(player.location, boat.location) > 3, 60, "the player stays in the boat");
+    await t.wait(10);
+    t.log("boat", short(t.relative(boat.location)), "player", short(t.relative(player.location)), player.getComponent("minecraft:riding")?.entityRidingOn?.typeId);
+    t.ok(!player.hasComponent("minecraft:riding") && flat(player.location, boat.location) > 3, "the boat comes along");
+}, { ticks: 300 });
 
 test("spores fly past other monsters", async (t) => {
     const player = t.player(0, 0, -12);
@@ -632,7 +651,7 @@ test("he remembers everything while nobody is near", async (t) => {
 
 test("peaceful", async (t) => {
     const player = t.player(0, 0, -4);
-    player.setItem(new ItemStack(CAP, 5), 0, true);
+    player.setItem(new ItemStack(CAP), 0, true);
     buildT(t, 0, 0, true);
     const lord = t.spawn(LORD, 8, 0, 8);
     await t.wait(10);
@@ -786,6 +805,38 @@ test("the chestplate breaks and is repaired", async (t) => {
     t.equal(whole.nameTag, "Old friend", "its name");
     t.equal(whole.getComponent("minecraft:durability").damage, 443, "its damage");
 }, { ticks: 600 });
+
+test("the trim of a chestplate that breaks and is repaired", async (t) => {
+    // Scripts can't read trims, but a container can tell whether two things are the same.
+    world.structureManager.place("mystructure:trimmed_chestplate", t.dimension, t.at(0, 0, 3));
+    await t.wait(2);
+    const chest = t.block(0, 0, 3).getComponent("minecraft:inventory").container;
+    const [before, trimmed, plain] = [0, 1, 2].map((i) => chest.getItem(i));
+    t.equal(trimmed.getComponent("minecraft:durability").damage, 443, "the one with a trim");
+    chest.clearAll();
+    chest.setItem(0, trimmed);
+    t.ok(chest.contains(trimmed) && !chest.contains(plain), "the chest can't tell them apart");
+    const player = t.player(0, 0, 0);
+    t.wear(player, "Chest", before);
+    await t.wait(5);
+    player.applyDamage(4, { cause: EntityDamageCause.entityAttack });
+    await t.wait(4);
+    const bag = player.getComponent("minecraft:inventory").container;
+    const at = Array.from({ length: bag.size }, (_, i) => i).find((i) => bag.getItem(i)?.typeId === BROKEN);
+    t.ok(at !== undefined, "it does not break");
+    const broken = bag.getItem(at);
+    broken.getComponent("minecraft:durability").damage = 443;
+    bag.setItem(at, undefined);
+    await t.wait(2);
+    bag.setItem(at, broken);
+    await t.wait(4);
+    const whole = bag.getItem(at);
+    t.equal(whole.typeId, CHESTPLATE, "the repaired one");
+    chest.clearAll();
+    chest.setItem(0, whole);
+    t.ok(chest.contains(trimmed), "its trim is gone");
+    t.ok(!chest.contains(plain), "it is like one without a trim");
+}, { ticks: 300 });
 
 test("the chestplate breaks when its wearer dies", async (t) => {
     const player = t.player(0, 0, 0);

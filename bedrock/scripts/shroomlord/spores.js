@@ -162,6 +162,7 @@ function warp(lord, victim) {
     const refuge = findRefuge(victim, lord.entity.location);
     if (!refuge) return;
     showWarp(victim);
+    victim.getComponent("minecraft:riding")?.entityRidingOn?.getComponent("minecraft:rideable")?.ejectRider(victim);
     victim.teleport(refuge);
     victim.clearVelocity();
     showWarp(victim);
