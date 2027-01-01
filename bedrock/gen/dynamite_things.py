@@ -65,8 +65,8 @@ def projectile(pack, name, title, family):
             "minecraft:type_family": {"family": ["projectile", family]},
             "minecraft:collision_box": {"width": 0.25, "height": 0.25},
             "minecraft:physics": {},
-            "minecraft:projectile": {"anchor": 1, "offset": [0, -0.1, 0], "power": 1.2, "gravity": 0.05, "uncertainty_base": 1, "uncertainty_multiplier": 0, "isolated_physics": True, "on_hit": {"remove_on_hit": {}}},
-            "minecraft:pushable": {"is_pushable": False, "is_pushable_by_piston": True},
+            "minecraft:projectile": {"anchor": "eye_height", "offset": [0, -0.1, 0], "power": 1.2, "gravity": 0.05, "uncertainty_base": 1, "uncertainty_multiplier": 0, "isolated_physics": True, "on_hit": {"remove_on_hit": {}}},
+            "minecraft:pushable_by_block": {},
             "minecraft:conditional_bandwidth_optimization": {"default_values": {"max_dropped_ticks": 7, "max_optimized_distance": 100, "use_motion_prediction_hints": True}},
         }}})
 
@@ -172,7 +172,7 @@ def build_lit_tnt(pack, kinds):
                 "minecraft:collision_box": {"width": 0.98, "height": 0.98},
                 "minecraft:physics": {},
                 "minecraft:persistent": {},
-                "minecraft:pushable": {"is_pushable": False, "is_pushable_by_piston": True},
+                "minecraft:pushable_by_block": {},
                 "minecraft:conditional_bandwidth_optimization": {"default_values": {"max_dropped_ticks": 5, "max_optimized_distance": 80, "use_motion_prediction_hints": True}},
             }}})
         frames = {}
@@ -216,7 +216,6 @@ def build_cloud(pack, plain):
             "minecraft:physics": {"has_gravity": False, "has_collision": False},
             "minecraft:persistent": {},
             "minecraft:fire_immune": {},
-            "minecraft:pushable": {"is_pushable": False, "is_pushable_by_piston": False},
         }}})
     pack.geometry("entity/gas_cloud", f"{NS}.gas_cloud", [{"name": "nothing", "pivot": [0, 0, 0]}], (16, 16))
     client(pack, "gas_cloud", {"default": pack.texture("particle/smoke_puff_0")}, f"geometry.{NS}.gas_cloud", {}, [], [plain])
