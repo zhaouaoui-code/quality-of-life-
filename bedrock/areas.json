@@ -26,6 +26,8 @@
   "goats": ["coffee"],
   "katana": ["coffee"],
   "boots": ["katana", "coffee", "hammer", "lightning"],
+  "ferrite": ["katana", "coffee", "dynamite"],
+  "ferritewild": ["ferrite", "katana", "coffee", "dynamite"],
   "restart": [],
   "play": []
 }
