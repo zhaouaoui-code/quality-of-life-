@@ -18,8 +18,8 @@ public enum Deposit {
 	MESA(Metal.GOLD_NUGGET, Metal.GOLD_INGOT, 4, 2, 0, 32),
 	DESERT(Metal.GOLD_NUGGET, Metal.GOLD_INGOT, 8, 1, 0, 32),
 	/** They are high up in the mountains, so few rivers come nearer. */
-	CHERRY_GROVE(Metal.IRON_NUGGET, Metal.IRON_INGOT, 4, 2, 8, 64),
-	PALE_GARDEN(Metal.IRON_NUGGET, Metal.IRON_INGOT, 8, 1, 16, 64);
+	CHERRY_GROVE(Metal.IRON_NUGGET, Metal.IRON_INGOT, 4, 2, 3, 64),
+	PALE_GARDEN(Metal.IRON_NUGGET, Metal.IRON_INGOT, 8, 1, 6, 64);
 
 	/** One in this many scoops has an ingot in it, everywhere. */
 	public static final int INGOT_ODDS = 300;

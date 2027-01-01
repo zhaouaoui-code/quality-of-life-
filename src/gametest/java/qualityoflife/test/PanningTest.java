@@ -827,7 +827,7 @@ public class PanningTest {
 			double two = counts.getOrDefault(new Deposit.Find(nugget, 2), 0) / (double) scoops;
 			double ingots = counts.getOrDefault(new Deposit.Find(ingot, 1), 0) / (double) scoops;
 			double dust = counts.getOrDefault(new Deposit.Find(Metal.FERRITE_DUST, 1), 0) / (double) scoops;
-			double dustOdds = deposit == Deposit.CHERRY_GROVE ? 1.0 / 8.0 : deposit == Deposit.PALE_GARDEN ? 1.0 / 16.0 : 0.0;
+			double dustOdds = deposit == Deposit.CHERRY_GROVE ? 1.0 / 3.0 : deposit == Deposit.PALE_GARDEN ? 1.0 / 6.0 : 0.0;
 			System.out.println("COFFEE of " + scoops + " scoops near a " + deposit + " " + counts + ", " + dustWithMetal + " times dust and metal together");
 			helper.assertTrue(Math.abs(ingots - 1.0 / 300.0) < 0.0006, "An ingot is in " + ingots);
 			helper.assertTrue(Math.abs(one + two - (half ? 1.0 / 8.0 : 1.0 / 4.0)) < 0.005, "Nuggets are in " + (one + two));

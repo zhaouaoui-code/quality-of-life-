@@ -442,9 +442,9 @@ have a full bucket from an older version, right-click the ground to put the vill
   | Deserts, up to 32 blocks away | 1 gold nugget | 1 of 8 scoops |
   | Mesas, up to 32 blocks away | 1 or 2 gold nuggets | 1 of 4 scoops |
   | Cherry groves, up to 64 blocks away | 1 or 2 iron nuggets | 1 of 4 scoops |
-  | Cherry groves as well, on its own | 1 ferrite dust | 1 of 8 scoops |
+  | Cherry groves as well, on its own | 1 ferrite dust | 1 of 3 scoops |
   | Pale gardens, up to 64 blocks away | 1 iron nugget | 1 of 8 scoops |
-  | Pale gardens as well, on its own | 1 ferrite dust | 1 of 16 scoops |
+  | Pale gardens as well, on its own | 1 ferrite dust | 1 of 6 scoops |
   | All of these rivers | a whole ingot instead of nuggets, gold or iron | 1 of 300 scoops |
 
   - The nearest land decides what a river has. Other rivers have nothing, and the game says so.
