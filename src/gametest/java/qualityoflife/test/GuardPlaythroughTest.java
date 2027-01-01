@@ -672,7 +672,7 @@ public class GuardPlaythroughTest extends Playthrough {
 			Mob husk = spawn(level, EntityTypes.HUSK, at(-0.9 + 1.4 * i, 0.0, 4.5 + 0.4 * (i % 2)), 180.0F);
 			husk.setBaby(false);
 			// Or an arrow in the back could push one of them past the victim.
-			husk.setInvulnerable(true);
+			husk.setPermanentlyInvulnerable(true);
 			husk.setTarget(victim);
 		}
 
@@ -737,7 +737,7 @@ public class GuardPlaythroughTest extends Playthrough {
 
 			if (!isOn && health[0] > 0.0F && end == 0) {
 				end = tick;
-				server(level -> husks(level).forEach(husk -> husk.setInvulnerable(false)));
+				server(level -> husks(level).forEach(husk -> husk.setPermanentlyInvulnerable(false)));
 			}
 
 			if (since == 0) {
