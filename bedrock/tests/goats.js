@@ -219,7 +219,11 @@ test("ramming creepers", async (t) => {
     protect(p);
     for (let i = 0; i < 5; i++) {
         p.teleport(t.at(0.5, 0, 0.5));
-        const { log, health, blows } = await fight(t, one, t.spawn("minecraft:creeper", 8, 0, 0), 700);
+        const creeper = t.spawn("minecraft:creeper", 8, 0, 0), way = [], from = system.currentTick;
+        const ticks = system.runInterval(() => creeper.isValid && way.push(`${system.currentTick - from}: ${distance(creeper, p).toFixed(1)} ${distance(creeper, one).toFixed(1)} ${distance(one, p).toFixed(1)} ${state(one)} ${creeper.hasComponent("minecraft:explode") ? "!" : ""}`), 8);
+        const { log, health, blows } = await fight(t, one, creeper, 700);
+        system.clearRun(ticks);
+        t.log("creeper to player, creeper to goat, goat to player", way);
         t.log("hits", log, "health", health, blows, "killed by", killers, "explosions", bangs);
         await t.wait(100);
     }
@@ -446,7 +450,12 @@ test("what the owner attacks", async (t) => {
         await t.wait(3);
         list.length = 0;
         await hit(t, p, other);
-        await t.wait(rammed ? 60 : 100);
+        const way = [];
+        for (let i = 0; i < (rammed ? 60 : 100); i += 5) {
+            await t.wait(5);
+            way.push(`${distance(other, p).toFixed(1)} ${distance(other, one).toFixed(1)} ${state(one)}`);
+        }
+        t.log(name, "to the player, to the goat", way);
         t.equal(rams(list).some((ram) => ram.entity.id === other.id), rammed, `it rams a ${name}`);
         t.ok(rams(list).every((ram) => ram.entity.id === other.id), `it hits others than the ${name}`);
         if (other !== q) other.remove();
