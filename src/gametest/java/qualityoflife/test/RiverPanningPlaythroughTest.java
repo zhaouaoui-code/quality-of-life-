@@ -185,7 +185,7 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 			step("a left hand from the side", () -> filmSomeoneElse(this.mesa, HumanoidArm.LEFT, "river-panning-with-the-left-hand-seen-by-others", 1));
 			step("iron in a river near a cherry grove", () -> pan(this.grove, this.grove.shallow, "river-panning-near-a-cherry-grove",
 					iron(2), List.of(new Deposit.Find(Metal.FERRITE_DUST, 1), new Deposit.Find(Metal.IRON_NUGGET, 1))));
-			step("iron in a river near a pale garden", () -> pan(this.paleGarden, Spot.better(this.paleGarden.dry, this.paleGarden.shallow), "river-panning-near-a-pale-garden", iron(1), List.of(new Deposit.Find(Metal.FERRITE_DUST, 1))));
+			step("iron in a river near a pale garden", () -> pan(this.paleGarden, bestView(this.paleGarden), "river-panning-near-a-pale-garden", iron(1), List.of(new Deposit.Find(Metal.FERRITE_DUST, 1))));
 			step("gold at the edge of a river in a desert", () -> pan(this.desert, this.desert.edge, "river-panning-in-a-desert", gold(1), List.of()));
 			step("gold at the edge of a river in a mesa", () -> pan(this.mesa, this.mesa.edge, "river-panning-at-the-edge-in-a-mesa", gold(2)));
 			step("an empty river", () -> runOut(this.mesa.dry));
@@ -320,7 +320,8 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 	}
 
 	private void explore(ServerLevel level, Land land, BlockPos river) {
-		int chunks = SectionPos.blockToSectionCoord(RADIUS + land.sightDistance);
+		int radius = land == this.paleGarden ? 48 : RADIUS;
+		int chunks = SectionPos.blockToSectionCoord(radius + land.sightDistance);
 
 		for (int x = -chunks; x <= chunks; x++) {
 			for (int z = -chunks; z <= chunks; z++) {
@@ -335,8 +336,8 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 					+ groves.stream().filter(pos -> !level.getUncachedNoiseBiome(QuartPos.fromBlock(pos.getX()), QuartPos.fromBlock(pos.getY()), QuartPos.fromBlock(pos.getZ())).is(Biomes.CHERRY_GROVE)).count() + " of them are something else");
 		}
 
-		for (int x = -RADIUS; x <= RADIUS; x++) {
-			for (int z = -RADIUS; z <= RADIUS; z++) {
+		for (int x = -radius; x <= radius; x++) {
+			for (int z = -radius; z <= radius; z++) {
 				BlockPos ground = bed(level, river.offset(x, 0, z));
 				int depth = depth(level, ground);
 
@@ -705,6 +706,20 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 	}
 
 	// Gold and iron
+
+	/** The land is seldom seen from a river, so it can also be from the middle of one. There they stand on some sand. */
+	private Spot bestView(Land land) {
+		Spot deep = land.deep;
+		Spot spot = Spot.better(Spot.better(land.dry, land.shallow), deep);
+
+		if (spot == null || spot != deep) {
+			return spot;
+		}
+
+		BlockPos top = deep.ground.above(DEEP);
+		server(level -> BlockPos.betweenClosed(deep.ground, top).forEach(pos -> level.setBlockAndUpdate(pos, Blocks.SAND.defaultBlockState())));
+		return new Spot(top, deep.ahead, deep.water, deep.view);
+	}
 
 	/** How far down the hand is. It goes down and up again when there is something new in it. */
 	private float handHeight() {

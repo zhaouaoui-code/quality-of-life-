@@ -664,7 +664,7 @@ public class PanningTest {
 		BlockPos near = new BlockPos(8, 0, 0);
 		BlockPos far = new BlockPos(0, 0, 24);
 
-		for (BlockPos way : List.of(near, new BlockPos(0, 0, -12), new BlockPos(-16, 0, 0), new BlockPos(11, 0, 11), far, new BlockPos(-32, 0, 0), new BlockPos(30, 0, -30), new BlockPos(48, 0, 0))) {
+		for (BlockPos way : List.of(near, new BlockPos(0, 0, -12), new BlockPos(-16, 0, 0), new BlockPos(11, 0, 11), far, new BlockPos(-32, 0, 0), new BlockPos(28, 0, -28), new BlockPos(48, 0, 0))) {
 			Map.of(Biomes.DESERT, Deposit.DESERT, Biomes.BADLANDS, Deposit.MESA, Biomes.WOODED_BADLANDS, Deposit.MESA).forEach((land, expected) -> atEdge(helper, land, Map.of(way, Biomes.RIVER), way, () ->
 					helper.assertTrue(deposit(helper) == expected, "With a river " + way.toShortString() + " away, water in " + land.identifier() + " has " + deposit(helper))));
 		}
