@@ -187,10 +187,11 @@ Catch lightning with a lightning rod and lead it through your base.
 
 ### Ferrite caves
 
-Below about every second **cherry grove** that you haven't explored yet lies a cave of dark **ferrite**. Each has a shape of its own, from a room or two to a network of halls about 100 blocks across, and almost all lead into other caves.
+Below about every second **cherry grove** and every fifth **pale garden** that you haven't explored yet lies a cave of dark **ferrite**. Each has a shape of its own, from a room or two to a network of halls about 100 blocks across, and almost all lead into other caves.
 Some have an opening between the trees. For others a **small spike of thermite** in the grass shows where to dig. The rest you have to find from below. With cheats on, `/teleport ferrite_cave` brings you to the nearest one.
 
 - **Iron ferrite** in the walls makes a whole **purest iron ingot** each when you smelt it.
+- **All other ores** lie in patches of cobblestone in the walls, as many as in normal caves.
 - **Thermite turns into lava.** Pour gunpowder beside it and light that: it burns white-hot for 2 seconds and is a source of lava then. Burning thermite and lava light all other thermite that they touch, so a whole vein goes off in a chain.
 
 ### Ferrite blocks
@@ -296,8 +297,8 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 - New: the Slash Katana, made of 2 purest iron ingots above a wave rod. Purest iron comes from ferrite dust in a furnace. One katana is like an iron sword. With one in each hand, your clicks become a big swing that sweeps, two cuts for up to 2 enemies, and three cuts for up to 3 enemies. Press T to cross them: for 2.5 seconds they block what a shield blocks, for a little food and durability, and then letting them down throws enemies back. After that you rest for 15 seconds.
 - New: the Dash Katana, made of 2 purest iron ingots above a graze rod. It cuts like a Slash Katana. With it in your main hand and any katana in the other one, press T to dash 7 blocks through your enemies. Nothing hurts you on the way, up to 5 of them lose 3 hearts and bleed for 2 seconds, and in the air it makes your jump longer. After that you rest for 10 seconds.
 - New: purest iron boots, made of 4 purest iron ingots. They are like iron boots, and let you jump again on water, twice. That gets you over a river without getting wet.
-- New: ferrite caves below about every second cherry grove, in newly generated land, in all sizes and shapes. Some have an opening, and some a small spike of thermite in the grass above them. `/teleport ferrite_cave` and `/tp ferrite_cave` bring you to the nearest one. You need cheats for that.
-- New: iron ferrite, an ore in these caves. 1 makes a purest iron ingot in a furnace.
+- New: ferrite caves below about every second cherry grove and every fifth pale garden, in newly generated land, in all sizes and shapes. Some have an opening, and some a small spike of thermite in the grass above them. `/teleport ferrite_cave` and `/tp ferrite_cave` bring you to the nearest one. You need cheats for that.
+- New: iron ferrite, an ore in these caves. 1 makes a purest iron ingot in a furnace. The normal ores lie in patches of cobblestone there.
 - New: thermite. Burning gunpowder beside it turns it into lava, and burning thermite and lava light all other thermite that they touch.
 - New: the purest iron gremlin. 1 of 10 gremlins in ferrite caves is one, and it drops 3 to 6 purest iron nuggets. All other ore gremlins live in these caves too.
 - New: 21 blocks for building out of ferrite: polished ferrite, bricks, cracked bricks, roof tiles, a pillar, chiseled ferrite with crossed katanas, ironbound ferrite, stairs, slabs and walls, a button and a pressure plate.

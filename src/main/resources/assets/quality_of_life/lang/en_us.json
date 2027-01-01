@@ -266,7 +266,7 @@
   "commands.quality_of_life.ferrite_cave.success": "Welcome to the ferrite cave at %s",
   "commands.quality_of_life.ferrite_cave.below": "The ferrite cave at %s is right below you, %s blocks down",
   "commands.quality_of_life.ferrite_cave.not_found": "There is no ferrite cave within %s blocks",
-  "commands.quality_of_life.ferrite_cave.no_biomes": "This world has no cherry groves, so there are no ferrite caves",
+  "commands.quality_of_life.ferrite_cave.no_biomes": "This world has no cherry groves or pale gardens, so there are no ferrite caves",
   "commands.quality_of_life.ferrite_cave.no_structures": "This world was made without structures, so there are no ferrite caves",
   "commands.quality_of_life.ferrite_cave.blocked": "There is no safe place to stand near the ferrite cave at %s",
   "block.quality_of_life.polished_ferrite": "Polished Ferrite",

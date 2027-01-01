@@ -474,11 +474,12 @@ have a full bucket from an older version, right-click the ground to put the vill
 
 ### Ferrite caves
 
-Below about every second **cherry grove** that you haven't explored yet lies a cave of **ferrite**, a dark grey rock. No two are alike: some are a room or two with a tunnel, others are a network
-of halls and tunnels about 100 blocks across, with ledges, pillars, pools and glow berries. Almost all of them lead into the normal caves around them, and mobs and ore gremlins live there as in every dark cave.
+Below about every second **cherry grove** and every fifth **pale garden** that you haven't explored yet lies a cave of **ferrite**, a dark grey rock. No two are alike: some are a room or two with a tunnel, others are a network
+of halls and tunnels about 100 blocks across, with ledges, pillars, pools and glow berries. Almost all of them lead into the normal caves around them, mostly in several places, and mobs and ore gremlins live there as in every dark cave.
+What the game puts into other caves can be in these too, such as a mineshaft, a room with a spawner, a geode or dripstone. Most of them have nothing like that.
 
 - From above most of them are hidden:
-  - About 1 of 4 has an opening: a hole in the grass or in a slope, with moss and petals where the light falls in.
+  - About 1 of 4 has an opening: a hole in the grass or in a slope, with moss and petals where the light falls in, or pale moss below a pale garden.
   - About half of the others have a **small spike of thermite** in the grass, 2 or 3 blocks high. One of the rooms is right below it, and a thin vein of thermite and ferrite leads down there.
   - The others show nothing. You find them from other caves.
 - With cheats on, `/teleport ferrite_cave` or `/tp ferrite_cave` brings you to the nearest one, beside its opening or spike. If there is none, you stand right above its biggest room, and the chat says how many blocks below you it is.
@@ -490,7 +491,9 @@ of halls and tunnels about 100 blocks across, with ledges, pillars, pools and gl
 | Iron Ferrite | A stone pickaxe or better | Smelt 1 in a furnace or blast furnace to get 1 **purest iron ingot** |
 | Thermite | Any pickaxe | Gunpowder turns it into lava |
 
-- There is more iron ferrite the bigger the cave is: about 5 in a small one, and up to 25 in a big one, most of it where you can see it. Fortune doesn't give more. Mining TNT and mining dynamite leave it in the wall for you. Other ores don't lie in ferrite.
+- There is more iron ferrite the bigger the cave is: about 5 in a small one, and up to 25 in a big one, most of it where you can see it. Fortune doesn't give more. Mining TNT and mining dynamite leave it in the wall for you.
+- **Other ores lie in patches of cobblestone** in the walls, floors and ceilings, about 4 in a small cave and up to 20 in a big one: coal, copper, iron, gold, redstone, lapis, diamond, and emerald below cherry groves.
+  They are about as frequent as in normal caves at the same height, so mostly you find coal and copper. Below height 0 it is cobbled deepslate. Mining TNT and mining dynamite break the cobblestone and leave these ores too.
 - **Thermite burns when gunpowder burns beside it, on it or below it.** Pour some there and light it, and see "Gunpowder fuse" for how. The thermite turns white-hot, sprays sparks, and 2 seconds later it is a **full source of lava**.
   - **Burning thermite and lava light all thermite that they touch.** So the fire runs through a whole vein, block after block, no matter how long it is. Lava does it at once, also from a bucket or a dispenser, and also while it flows.
   - Nothing else lights it: not fire, flint and steel, fire charges, lightning or explosions.
