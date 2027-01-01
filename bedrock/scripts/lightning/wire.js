@@ -96,10 +96,10 @@ function updateSteps(block) {
 export function light(block, ticks) {
     if (!block.isValid || block.typeId !== WIRE) return;
     const key = placeKey(block.dimension, block.location), now = system.currentTick;
-    const until = glowing.get(key);
-    if (until === undefined || !block.hasScheduledNamedTick(DARK)) block.scheduleNamedTick(DARK, ticks);
-    glowing.set(key, Math.max(until ?? 0, now + ticks));
+    glowing.set(key, Math.max(glowing.get(key) ?? 0, now + ticks));
+    // A change of the block stops its timer, so this comes first
     setState(block, LIT, true);
+    if (!block.hasScheduledNamedTick(DARK)) block.scheduleNamedTick(DARK, ticks);
 }
 
 /** Lets a wire go out, unless it has to glow for longer. @param {Block} block @param {boolean} hasTimer whether it will be looked at again anyway */
@@ -125,8 +125,8 @@ export const wire = {
         noteChange();
         glowing.delete(placeKey(block.dimension, block.location));
         if (block.typeId !== WIRE) return;
-        if (stateOf(block, LIT)) block.scheduleNamedTick(DARK, SHORT_GLOW);
         update(block);
+        if (block.typeId === WIRE && stateOf(block, LIT)) block.scheduleNamedTick(DARK, SHORT_GLOW);
         updateSteps(block);
     },
     onBreak({ block }) {

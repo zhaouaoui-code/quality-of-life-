@@ -101,7 +101,7 @@ export const resistor = {
         if (block.typeId !== RESISTOR) return;
         // Only the kinds of the blocks turn it
         if (changes.some(({ previousPermutation: before, blockPermutation: after }) => before.type.id !== after.type.id)) turn(block, changes);
-        if (changes.some(({ previousPermutation: before, blockPermutation: after }) => before.type.id === DUST || after.type.id === DUST)) checkSignal(block);
+        checkSignal(block);
     },
     onRedstoneUpdate({ block }) {
         if (block.typeId === RESISTOR) checkSignal(block);

@@ -134,7 +134,7 @@ test("wires climb", async (t) => {
 test("wires break", async (t) => {
     row(t, 0, 3);
     await t.wait(3);
-    t.dimension.runCommand(`setblock ${t.at(-3, 0, 0).x} ${t.at(0, 0, 0).y} ${t.at(0, 0, 0).z} water`);
+    t.dimension.runCommand(`setblock ${t.at(-3, 0, 0).x} ${t.at(0, 0, 0).y} ${t.at(0, 0, 0).z} flowing_water`);
     await t.wait(20);
     t.log("water", [-3, -2, -1, 0, 1].map((x) => [t.block(x, 0, 0).typeId, t.block(x, 0, 0).permutation.getState("liquid_depth")]));
     await t.until(() => t.block(0, 0, 0).typeId !== WIRE, 60, "water washes it away");
@@ -184,7 +184,7 @@ test("lightning runs through wires", async (t) => {
     const ticks = await t.until(() => state(t.block(13, 0, 0), "lit"), 20, "the coil is charged");
     t.near(4 + ticks, 14, 4, "one block per tick");
     await t.wait(14);
-    t.ok(![1, 5, 12].some((x) => isLit(t, x, 0, 0)), "the wires go out again");
+    t.equal([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].filter((x) => isLit(t, x, 0, 0)).join(), "", "the wires go out again");
     t.equal(state(t.block(4, 0, 5), "lit"), false, "another coil gets nothing");
     // Right on the ground below a wire
     bolt(t, 2, 0, 5);
@@ -346,6 +346,8 @@ test("batteries power floors", async (t) => {
     first = await ask(t, -3, 0, 2);
     second = await ask(t, -3, 0, -2);
     t.near(before - first.charge - second.charge, 42, 11, "one charge per tick");
+    t.player(-10, 0, 2);
+    await t.wait(5);
     const cow = t.spawn("minecraft:cow", 3, 0, 3);
     await t.wait(40);
     t.ok(t.health(cow) < 10, `the floor hurts: ${t.health(cow)}`);
@@ -396,6 +398,7 @@ test("batteries charge coils", async (t) => {
 });
 
 test("a bare strike electrifies a floor", async (t) => {
+    t.player(-10, 0, 0);
     t.fill(0, -1, 0, 3, -1, 3, "minecraft:gold_block");
     rod(t, -2, 0, 0);
     row(t, -1, 0);
@@ -496,6 +499,9 @@ test("how floors hurt", async (t) => {
 test("how often metals stop somebody", async (t) => {
     const kinds = [["minecraft:iron_block", 30], ["minecraft:gold_block", 20], ["minecraft:netherite_block", 15]];
     const cows = [];
+    // Without a player near, they would vanish
+    t.player(0, 0, 15);
+    await t.wait(5);
     for (const [i, [type]] of kinds.entries()) {
         const x = -20 + i * 15;
         t.fill(x, -1, 0, x + 5, -1, 5, type);
@@ -589,23 +595,24 @@ test("charged weapons stun", async (t) => {
     player.setItem(new ItemStack("minecraft:iron_axe"), 0, true);
     await chargeWeapon(t, player, -2, 0, 0);
     t.equal(left(t.held(player)), "125/125", "charged");
-    const golem = t.spawn("minecraft:iron_golem", 2, 0, 0);
+    const camel = t.spawn("minecraft:camel", 2, 0, 0);
+    camel.addEffect("resistance", 1000, { amplifier: 2 });
     await t.wait(5);
-    t.ok(await hit(t, player, golem), "hit a golem");
+    t.ok(await hit(t, player, camel), "hit a camel");
     t.equal(left(t.held(player)), "124/125", "one strike is used");
-    const effect = golem.getEffect("slowness");
+    const effect = camel.getEffect("slowness");
     t.ok(effect && effect.amplifier >= 200, "it is stunned");
     await t.wait(12);
-    await hit(t, player, golem);
+    await hit(t, player, camel);
     t.equal(left(t.held(player)), "124/125", "no strike for somebody who has just been stunned");
     await t.wait(20);
-    t.ok(!golem.getEffect("slowness"), "after one and a half seconds it can move again");
-    await hit(t, player, golem);
+    t.ok(!camel.getEffect("slowness"), "after one and a half seconds it can move again");
+    await hit(t, player, camel);
     t.equal(left(t.held(player)), "124/125", "nor for three seconds after that");
     await t.wait(55);
-    await hit(t, player, golem);
+    await hit(t, player, camel);
     t.equal(left(t.held(player)), "123/125", "but then again");
-    golem.remove();
+    camel.remove();
     // Bosses
     const ravager = t.spawn("minecraft:ravager", 2, 0, 0);
     await t.wait(5);
@@ -729,7 +736,7 @@ test("stunned mobs stay", async (t) => {
     await chargeWeapon(t, player, -2, 0, 0);
     for (const type of ["zombie", "slime", "bee", "enderman", "horse", "ghast", "phantom", "rabbit", "skeleton", "blaze"]) {
         const high = ["ghast", "phantom", "bee", "blaze"].includes(type) ? 1 : 0;
-        const mob = t.spawn(`minecraft:${type}`, 2, high, 0);
+        const mob = t.spawn(`minecraft:${type}`, 2, high, 0, type === "slime" ? { spawnEvent: "spawn_large" } : undefined);
         await t.wait(4);
         mob.teleport(t.at(2.5, high, 0.5));
         player.getComponent("minecraft:health").resetToMaxValue();
