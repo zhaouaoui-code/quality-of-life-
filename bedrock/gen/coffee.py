@@ -1,5 +1,5 @@
-"""The pan that dries coffee berries and finds gold and iron, and the coffee itself. What it looks like with metal in it is in coffee_metal.py."""
-from . import coffee_metal
+"""The pan that dries coffee berries and finds gold and iron, and the coffee itself. What it looks like with metal in it is in coffee_metal.py, and how somebody pans with it in coffee_pan.py."""
+from . import coffee_metal, coffee_pan
 from .armor import explained
 from .lib import block_model, full
 
@@ -11,7 +11,6 @@ PLACES = 9
 APART = 3.7
 # Coffee berries are red or yellow. In these places of a pan they are yellow, as in Java.
 YELLOW = {1, 3, 8}
-SIFTED = ["sand", "red_sand", "gravel"]
 # For what is no full block: a chest below it opens, fences and panes don't reach out to it, and no snow lies on it
 NOT_FULL = {
     "chest_obstruction": {"obstruction_rule": "never"},
@@ -35,8 +34,7 @@ def build(pack):
     pan(pack)
     pan_item(pack)
     coffee_metal.build(pack)
-    for block in SIFTED:
-        dust(pack, block)
+    coffee_pan.build(pack, {"pan": [], **coffee_metal.things()})
     coffee(pack)
 
 
@@ -109,10 +107,10 @@ def pan(pack):
 def panning(block):
     """How every pan is used."""
     return {
-        # On sand and gravel the script puts it down, because only that knows whether there is metal (isLoose)
-        "block_placer": {"block": full(block), "replace_block_item": True, "use_on": [{"tags": "!q.any_tag('sand', 'gravel')"}]},
+        # On what lies in rivers the script puts it down, because only that knows whether somebody wants to pan (isLoose)
+        "block_placer": {"block": full(block), "replace_block_item": True, "use_on": [{"tags": "!q.any_tag('sand', 'gravel', 'dirt', 'stone', 'minecraft:is_shovel_item_destructible')"}]},
         "use_modifiers": {"use_duration": 3600, "movement_modifier": 0.35},
-        "use_animation": "brush",
+        "use_animation": "none",
         "interact_button": "action.quality_of_life.pan",
     }
 
@@ -122,26 +120,6 @@ def pan_item(pack):
     pack.item("pan", panning("pan"), category="equipment", icon=False, name=explained(pack.java_name("block", "pan"), *does))
     pack.name("action.quality_of_life.pan", "Pan")
     pack.shaped("pan", ["SSS", "STS", "SSS"], {"S": "stick", "T": "string"}, "pan", unlock=[{"item": full("coffee_berries")}, {"item": "minecraft:string"}])
-
-
-def dust(pack, block):
-    """Grains that fly up where a pan scrapes over the ground."""
-    pack.resource(f"particles/{block}_dust.json", {"format_version": "1.10.0", "particle_effect": {
-        "description": {"identifier": full(f"{block}_dust"), "basic_render_parameters": {"material": "particles_alpha", "texture": f"textures/blocks/{block}"}},
-        "components": {
-            "minecraft:emitter_rate_instant": {"num_particles": "v.amount"},
-            "minecraft:emitter_lifetime_once": {"active_time": 0.1},
-            "minecraft:emitter_shape_sphere": {"radius": "v.spread", "direction": "outwards"},
-            "minecraft:particle_initial_speed": "math.random(0.4, 2)",
-            "minecraft:particle_motion_dynamic": {"linear_acceleration": [0, -14, 0], "linear_drag_coefficient": 0.6},
-            "minecraft:particle_motion_collision": {"collision_radius": 0.04, "collision_drag": 10},
-            "minecraft:particle_lifetime_expression": {"max_lifetime": "0.2 / math.random(0.2, 1)"},
-            "minecraft:particle_appearance_billboard": {
-                "size": ["0.03 + 0.04 * v.particle_random_1", "0.03 + 0.04 * v.particle_random_1"], "facing_camera_mode": "rotate_xyz",
-                "uv": {"texture_width": 16, "texture_height": 16, "uv": ["math.floor(v.particle_random_2 * 14)", "math.floor(v.particle_random_3 * 14)"], "uv_size": [2, 2]}},
-            "minecraft:particle_appearance_lighting": {},
-        },
-    }})
 
 
 # the coffee

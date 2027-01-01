@@ -1,12 +1,14 @@
 // The pan, and coffee.
-import { ItemStack, system, world } from "@minecraft/server";
+import { Direction, EntitySwingSource, ItemStack, system, world } from "@minecraft/server";
 import { forgetClicks } from "../coffee/clicks.js";
+import { GLINT_EVERY, glint } from "../coffee/glints.js";
 import { METAL_PAN, isPan } from "../coffee/metal.js";
 import { carriedPan, metalPan, takeMetal } from "../coffee/metalpan.js";
 import { pan, takes, use } from "../coffee/pan.js";
-import { canSift, forgetSifting, isLoose, putDown, sift, startSifting, stillHolds, stopSifting } from "../coffee/panning.js";
+import { clickAt, digsAt, forgetPanning, goesOnDigging, isLoose, pan as goOnPanning, putDown, riverBefore, startPanning, stillHolds, stopPanning } from "../coffee/panning.js";
 import { PAN } from "../coffee/roasts.js";
 import { countRush, endRush, forgetRush, leave, rush, startRush, welcome } from "../coffee/rush.js";
+import { worn } from "../lib/items.js";
 import { every, everyPlayer } from "../lib/ticks.js";
 import "../coffee/hooks.js";
 
@@ -25,25 +27,40 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry, itemComponentRe
 });
 
 world.beforeEvents.playerInteractWithBlock.subscribe((event) => {
-    const { block, blockFace, isFirstEvent, itemStack: stack, player } = event;
+    const { block, blockFace, faceLocation, isFirstEvent, itemStack: stack, player } = event;
     if (event.cancel || !stack) return;
-    if (isPan(stack.typeId) && stillHolds(player, isFirstEvent)) {
-        if (!canSift(player, block) || player.isSneaking) event.cancel = true;
-    } else if (block.typeId === METAL_PAN ? !player.isSneaking : block.typeId === PAN && takes(player, block, stack)) {
+    const goesOn = isPan(stack.typeId) && stillHolds(player, isFirstEvent);
+    if (!goesOn && (block.typeId === METAL_PAN ? !player.isSneaking : block.typeId === PAN && takes(player, block, stack))) {
         event.cancel = true;
         // comes again and again while the button is held
         system.run(() => player.isValid && block.isValid && (block.typeId === METAL_PAN ? takeMetal(player, block) : use(player, block)));
-    } else if (isPan(stack.typeId) && isLoose(block) && (player.isSneaking || !canSift(player, block))) {
-        event.cancel = true;
-        if (isFirstEvent) system.run(() => player.isValid && block.isValid && putDown(player, block, blockFace));
+        return;
     }
+    if (!isPan(stack.typeId)) return;
+    const river = riverBefore(player, block, blockFace, faceLocation), isPutDown = !goesOn && !river;
+    if (river) system.run(() => clickAt(player, river));
+    // The game leaves these blocks alone, and cancelling could stop the use of the pan that begins with the same click
+    if (!isLoose(block)) event.cancel = !isPutDown;
+    else if (isPutDown && isFirstEvent) system.run(() => player.isValid && block.isValid && putDown(player, block, blockFace));
 });
 
 world.afterEvents.itemStartUse.subscribe(({ itemStack, source }) => {
-    if (isPan(itemStack.typeId)) startSifting(source);
+    if (isPan(itemStack.typeId)) startPanning(source);
 });
-world.afterEvents.itemStopUse.subscribe(({ source }) => stopSifting(source.id));
-every(1, sift);
+world.afterEvents.itemStopUse.subscribe(({ source }) => stopPanning(source));
+every(1, goOnPanning);
+everyPlayer(GLINT_EVERY, glint);
+// On a touch screen
+world.beforeEvents.playerBreakBlock.subscribe((event) => {
+    if (isPan(event.itemStack?.typeId) && digsAt(event.player, event.block, Direction.Up)) event.cancel = true;
+});
+world.afterEvents.playerSwingStart.subscribe(({ heldItemStack, player, swingSource }) => {
+    if (swingSource === EntitySwingSource.Mine && isPan(heldItemStack?.typeId)) goesOnDigging(player);
+});
+world.afterEvents.entityHitBlock.subscribe(({ blockFace, damagingEntity, hitBlock }) => {
+    const player = /** @type {Player} */ (damagingEntity);
+    if (isPan(worn(player)?.typeId)) digsAt(player, hitBlock, blockFace);
+}, { entityTypes: ["minecraft:player"] });
 // The block with metal is no item that anybody should have. Whoever picks it in creative mode gets a normal pan
 world.afterEvents.playerInventoryItemChange.subscribe(({ player, slot }) => {
     const inSlot = player.getComponent("minecraft:inventory")?.container?.getSlot(slot), stack = inSlot?.getItem();
@@ -72,6 +89,6 @@ world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
 });
 world.afterEvents.playerLeave.subscribe(({ playerId }) => {
     leave(playerId);
-    forgetSifting(playerId);
+    forgetPanning(playerId);
     forgetClicks(playerId);
 });

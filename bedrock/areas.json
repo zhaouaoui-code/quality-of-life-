@@ -16,6 +16,7 @@
   "lightning": [],
   "hammer": ["lightning"],
   "coffee": [],
+  "coffeerivers": ["coffee"],
   "coffeewild": ["coffee"],
   "coffeepress": ["coffee"],
   "coffeewood": ["coffee"],

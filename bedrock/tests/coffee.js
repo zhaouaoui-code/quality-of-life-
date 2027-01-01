@@ -94,7 +94,7 @@ test("putting a pan down and breaking it", async (t) => {
     t.equal(t.block(0, 0, 2).typeId, PAN, "on grass");
     t.set(2, -1, 2, "minecraft:sand");
     await use(t, player, 2, -1, 2);
-    t.equal(t.block(2, 0, 2).typeId, PAN, "on sand where there is no gold");
+    t.equal(t.block(2, 0, 2).typeId, PAN, "on sand");
     t.set(-2, 0, 2, "minecraft:gravel");
     await use(t, player, -2, 0, 2, Direction.North);
     t.equal(t.block(-2, 0, 1).typeId, PAN, "at the side of gravel");
@@ -740,11 +740,11 @@ test("how often something is found", async (t) => {
         const finds = Object.entries(counts).map(([found, count]) => ({ found: found.split(",").map(Number), count }));
         const total = (isOne) => finds.filter(({ found }) => isOne(found)).reduce((sum, { count }) => sum + count, 0);
         near(total((found) => found[ingot] === 1), 300, `${biome}: ingots`);
-        near(total((found) => found[nugget] > 0), odds / (1 - 1 / 300), `${biome}: blocks with nuggets`);
+        near(total((found) => found[nugget] > 0), odds / (1 - 1 / 300), `${biome}: scoops with nuggets`);
         for (let amount = 1; amount <= most; amount++) near(total((found) => found[nugget] === amount), (odds * most) / (1 - 1 / 300), `${biome}: ${amount} nuggets at once`);
         if (dust) {
-            near(total((found) => found[4] === 1), 10, "dust");
-            near(total((found) => found[4] === 1 && found[nugget] > 0), (10 * odds) / (1 - 1 / 300), "dust and nuggets");
+            near(total((found) => found[4] === 1), 8, "dust");
+            near(total((found) => found[4] === 1 && found[nugget] > 0), (8 * odds) / (1 - 1 / 300), "dust and nuggets");
         }
         t.equal(total((found) => (found[ingot] && found[nugget]) || found[nugget] > most || found[ingot] > 1 || found[4] > Number(dust) || found[1 - ingot] || found[5 - nugget]), 0, `${biome}: what can't be`);
     }

@@ -43,10 +43,20 @@ def looks():
     return made
 
 
-def shown(filling):
-    """The model of a pan with these pieces in it: ingots first, and then everything else in turns."""
+def lying_in(filling):
+    """What lies in which place of a pan: ingots first, and then everything else in turns."""
     pieces = sorted((-1 if PIECES[kind].endswith("ingot") else i, kind) for kind, amount in enumerate(filling) for i in range(amount))
-    lying = {place: PIECES[kind] for place, (_, kind) in zip(ORDER, pieces)}
+    return {place: PIECES[kind] for place, (_, kind) in zip(ORDER, pieces)}
+
+
+def things():
+    """What lies in the pans that somebody can hold, as models and places."""
+    return {f"pan_with_{look}": [(f"pan_{piece}", place) for place, piece in lying_in(filling).items()] for look, filling in looks().items()}
+
+
+def shown(filling):
+    """The model of a pan with these pieces in it."""
+    lying = lying_in(filling)
     return {"identifier": "geometry.quality_of_life.pan_with_metal",
             "bone_visibility": {f"{piece}_{place}": False for piece in PIECES for place in range(coffee.PLACES) if lying.get(place) != piece}}
 
@@ -77,4 +87,6 @@ def messages(pack):
         # The dust only comes from where there is iron
         if "iron" in piece:
             pack.name(f"quality_of_life.pan.found.{piece}.dust", f"Found {text.rstrip('!')} and ferrite dust{'!' if text.endswith('!') else ''}")
+    pack.name("quality_of_life.pan.none", "There is no gold or iron in this river")
+    pack.name("quality_of_life.pan.empty", "This part of the river is empty. Try further along or come back later")
     pack.name("quality_of_life.pan.take", "§r§7Put it down and use it to take this out")
