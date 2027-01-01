@@ -11,8 +11,8 @@ import { HIGH, REACH } from "./dome.js";
  * @typedef {{at: Vector3, turn: number, number: number, feet: Vector3, state: "closed" | "open" | "awake"}} Dome
  */
 
-/** As in gen/colory.py. Lengths in chunks. */
-export const KIND = { placement: { spacing: 17, separation: 10, salt: 58204417n } };
+/** As in gen/colory.py. Lengths in chunks. The game only takes it if the separation is less than half of the spacing. */
+export const KIND = { placement: { spacing: 17, separation: 8, salt: 58204417n } };
 export const SEED = "quality_of_life:colory_seed";
 /** In the lowest layer of the world. */
 export const SEED_HEIGHT = -64;

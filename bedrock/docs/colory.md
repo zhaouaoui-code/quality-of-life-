@@ -23,11 +23,11 @@ The [ore jock and the gremlins](gremlins.md) are the same as elsewhere, and drop
 
 They are pretty rare: about one in every 600 x 600 blocks, and never two within 300 blocks.
 
-- They are only in caves that are at least about 14 blocks wide and deep and 8 high, at heights from -50 to 50, below every biome. Ferrite caves count too. Look along the walls for dark smooth basalt with many kinds of ore in it.
+- They are only in large caves, at heights from -50 to 50, below every biome: in front of the dome there is still a room about 14 blocks wide, 14 deep and 8 high, or larger. Ferrite caves count too. Look along the walls for dark smooth basalt with many kinds of ore in it.
 - They stay away from water and lava, and from mineshafts, geodes, trial chambers, the deep dark and everything else that somebody built.
 - Only land that nobody has explored yet has them.
 
-With cheats on, `/quality_of_life:colory` (or `/colory`) brings you to the floor of the cave in front of the nearest one, and lets you see in the dark for 30 seconds. If nobody was around there before, this takes a few seconds or up to a minute.
+With cheats on, `/quality_of_life:colory` (or `/colory`) brings you to the floor of the cave in front of the nearest one, and lets you see in the dark for 30 seconds. If nobody was around there before, this takes a few seconds, and sometimes up to a minute. After 2 minutes without any it stops and says how far it has looked. Use it again and it goes on from there. In a flat world it only takes a few seconds to say that there are none.
 
 ## Different from Java
 

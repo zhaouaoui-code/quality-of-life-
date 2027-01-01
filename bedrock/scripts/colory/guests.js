@@ -4,9 +4,9 @@ import { pick, random } from "../gremlins/kinds.js";
 import { playSound } from "../lib/places.js";
 import { isOpen } from "../lib/room.js";
 import { every } from "../lib/ticks.js";
-import { distance } from "../lib/vectors.js";
+import { add, distance } from "../lib/vectors.js";
 import { REACH, shapeOf, standsOf } from "./dome.js";
-import { change, domesAround, isInside } from "./places.js";
+import { change, domesAround, isInside, recall, remember } from "./places.js";
 import { turned } from "./search.js";
 
 /** @typedef {import("@minecraft/server").Dimension} Dimension */
@@ -14,11 +14,17 @@ import { turned } from "./search.js";
 /** @typedef {import("./places.js").Dome} Dome */
 
 const TAG = "quality_of_life:colory";
+/** A jock that woke up has this one too. */
+const AWAKE = "quality_of_life:colory_awake";
+/** Everybody in a dome carries what is known about it, and about its place. */
+const HOME = "quality_of_life:colory";
 const JOCK = "quality_of_life:ore_jock";
 /** One of this many has a gremlin of diamond or emerald. */
 const RARITY = 20;
 /** How near a player has to be for anything to happen, and how far the jock can see. */
 const NEAR = 32, SIGHT = 24;
+/** Where its shoulders are: so far to each side, and so high above its feet. */
+const SHOULDER = 0.6, SHOULDER_HEIGHT = 1.7;
 /** How long it roars before it comes, in ticks. */
 const ROAR = 22;
 /** Nothing appears by itself so close to a player. Whatever does was put there by him. */
@@ -37,15 +43,27 @@ function kindsAt(y) {
     return [...kinds];
 }
 
-/** Puts them into a new dome. @param {Dimension} dimension @param {Dome} dome @param {import("./dome.js").Shape} shape */
-export function settle(dimension, { at, turn, number }, shape) {
-    const isPeaceful = world.getDifficulty() === Difficulty.Peaceful, names = ["ore_jock", ...kindsAt(at.y).map((kind) => `${kind}_gremlin`)], place = turned(turn, [at.x, at.y, at.z]);
+/** Puts them into a new dome. @param {Dimension} dimension @param {import("./places.js").Place} home @param {Dome} dome @param {import("./dome.js").Shape} shape */
+export function settle(dimension, home, dome, shape) {
+    const { at, turn, number } = dome, isPeaceful = world.getDifficulty() === Difficulty.Peaceful, names = ["ore_jock", ...kindsAt(at.y).map((kind) => `${kind}_gremlin`)], place = turned(turn, [at.x, at.y, at.z]);
     for (const [i, stand] of standsOf(number, shape).entries()) {
         if (!i && isPeaceful) continue;
         const [x, y, z] = place(stand);
         const spawnEvent = `quality_of_life:settle${y < 0 ? "_in_deepslate" : ""}`;
-        dimension.spawnEntity(`quality_of_life:${names[i]}`, { x: x + 0.5, y, z: z + 0.5 }, { initialPersistence: true, initialRotation: random(360) - 180, spawnEvent }).addTag(TAG);
+        const guest = dimension.spawnEntity(`quality_of_life:${names[i]}`, { x: x + 0.5, y, z: z + 0.5 }, { initialPersistence: true, initialRotation: random(360) - 180, spawnEvent });
+        guest.addTag(TAG);
+        guest.setDynamicProperty(HOME, JSON.stringify({ home, dome }));
     }
+}
+
+/** If the game ends without closing the world, the land can be newer than what the add-on remembers, or older. Then those who live there tell about their dome. @param {Entity} guest */
+function compare(guest) {
+    const saved = guest.getDynamicProperty(HOME);
+    if (typeof saved !== "string") return;
+    const { home, dome } = JSON.parse(saved), known = recall(home);
+    if (!known) remember(home, dome);
+    // Whether it is open is looked up again as soon as somebody is near
+    else if (known.state === "open" || known.state === "awake" && guest.typeId === JOCK && !guest.hasTag(AWAKE)) change(known, "closed");
 }
 
 /** They may have walked some way out of an open one. @param {Dimension} dimension @param {Dome} dome */
@@ -92,8 +110,17 @@ const roaring = new Set();
 function wake(jock, dome) {
     roaring.delete(jock.id);
     if (!jock.isValid) return;
-    jock.triggerEvent("quality_of_life:wake");
+    if (!jock.hasTag(AWAKE)) {
+        jock.addTag(AWAKE);
+        jock.triggerEvent("quality_of_life:wake");
+    }
     if (dome) change(dome, "awake");
+}
+
+/** Whether a jock sees any part of somebody. It is so wide that its shoulder can be in front of a hole while its head isn't. @param {Entity} jock @param {import("@minecraft/server").Player} player */
+function notices(jock, player) {
+    const { dimension, location } = jock, way = Math.atan2(player.location.z - location.z, player.location.x - location.x), x = -Math.sin(way) * SHOULDER, z = Math.cos(way) * SHOULDER;
+    return [jock.getHeadLocation(), jock.getAABB().center, add(location, { x, y: SHOULDER_HEIGHT, z }), add(location, { x: -x, y: SHOULDER_HEIGHT, z: -z })].some((from) => isOpen(dimension, from, player));
 }
 
 /** @param {Entity} jock @param {import("@minecraft/server").Player} player @param {Dome} dome */
@@ -116,7 +143,8 @@ function watch(dimension, dome, players) {
     }
     const jock = jockOf(dimension, dome);
     if (!jock || roaring.has(jock.id)) return;
-    const player = players.find((player) => [GameMode.Survival, GameMode.Adventure].includes(player.getGameMode()) && distance(player.location, jock.location) <= SIGHT && isOpen(dimension, jock.getHeadLocation(), player));
+    if (jock.hasTag(AWAKE)) return change(dome, "awake");
+    const player = players.find((player) => [GameMode.Survival, GameMode.Adventure].includes(player.getGameMode()) && distance(player.location, jock.location) <= SIGHT && notices(jock, player));
     if (player) roar(jock, player, dome);
 }
 
@@ -133,8 +161,11 @@ export function begin() {
     });
     // Who is hurt doesn't wait
     world.afterEvents.entityHurt.subscribe(({ hurtEntity }) => {
-        if (hurtEntity.isValid && isGuest(hurtEntity)) wake(hurtEntity, domesAround(hurtEntity.location, NEAR).find(({ state }) => state === "open"));
+        if (hurtEntity.isValid && isGuest(hurtEntity) && !hurtEntity.hasTag(AWAKE)) wake(hurtEntity, domesAround(hurtEntity.location, NEAR).find(({ state }) => state === "open"));
     }, { entityTypes: [JOCK] });
+    world.afterEvents.entityLoad.subscribe(({ entity }) => {
+        if (entity.isValid && isGuest(entity)) compare(entity);
+    });
     // Nobody else ever appears in there
     world.afterEvents.entitySpawn.subscribe(({ entity, cause }) => {
         if (cause !== EntityInitializationCause.Spawned || !entity.isValid || !isInside(entity.dimension, entity.location) || !entity.matches({ families: ["mob"] })) return;

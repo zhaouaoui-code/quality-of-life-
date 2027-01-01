@@ -8,7 +8,7 @@ import { canStandAt, findGround, standing } from "../lib/room.js";
 import { add } from "../lib/vectors.js";
 import { visited } from "./growing.js";
 import { isStanding } from "./guests.js";
-import { placesAround } from "./places.js";
+import { isFlat, placesAround } from "./places.js";
 import { turned } from "./search.js";
 
 /** @typedef {import("@minecraft/server").Player} Player */
@@ -18,6 +18,10 @@ import { turned } from "./search.js";
 const NAME = "colory";
 /** How far it looks, and in how wide rings. */
 const RADIUS = 8192, RING = 512;
+/** How long it looks, in ticks. The places where it was are remembered, so whoever asks again gets farther. */
+const PATIENCE = 2400;
+/** After so many places without any land it is clear that the whole world is flat. */
+const MOST_FLAT = 3;
 const EYES = 1.62;
 /** How long he can see in the dark, in ticks. */
 const NIGHT_VISION = 600;
@@ -38,8 +42,8 @@ function findPlace({ at, turn, feet }) {
 /** @param {Player} player @param {Promise<void>} others those who asked earlier */
 async function bring(player, others) {
     const texts = `commands.quality_of_life.${NAME}`;
-    /** @param {string} text @param {string | number} more */
-    const say = (text, more) => {
+    /** @param {string} text @param {string | number} [more] */
+    const say = (text, more = "") => {
         if (player.isValid) player.sendMessage({ translate: `${texts}.${text}`, with: [String(more)] });
     };
     // It takes a while to look into the land of several places
@@ -66,12 +70,17 @@ async function bring(player, others) {
         await others;
         if (!player.isValid) return;
         // From the Nether it counts from where a portal would lead to
-        const scale = player.dimension.id === "minecraft:nether" ? 8 : 1, from = { x: player.location.x * scale, z: player.location.z * scale };
+        const scale = player.dimension.id === "minecraft:nether" ? 8 : 1, from = { x: player.location.x * scale, z: player.location.z * scale }, start = system.currentTick;
+        let flat = 0;
         for (let far = RING; far <= RADIUS; far += RING) {
+            // To work out the places of a wide ring takes a moment
+            await system.waitTicks(1);
             for (const place of placesAround(from, far, far - RING)) {
+                if (system.currentTick - start > PATIENCE) return say("not_yet", Math.floor(place.away));
                 const dome = await visited(place);
                 if (dome) await bringTo(dome);
                 if (found || !player.isValid) return;
+                if (isFlat(place) && ++flat === MOST_FLAT) return say("flat");
             }
         }
         say("not_found", RADIUS);

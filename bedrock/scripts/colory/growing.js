@@ -45,11 +45,11 @@ function findSeeds({ x, z }) {
     return [...overworld().getBlocks(layer, { includeTypes: [SEED] }, true).getBlockLocationIterator()];
 }
 
-/** Whether somebody would see it appear. @param {Vector3} at @param {Vector3[]} seen */
-function isWatched(at, seen) {
+/** Whether somebody would see it appear. @param {Vector3} at @param {Vector3[]} beside what is right beside its wall */
+function isWatched(at, beside) {
     return overworld().getPlayers().some((player) => {
         const away = distance(player.location, at);
-        return away < TOO_NEAR || away < SIGHT && seen.some((block) => sees(overworld(), player.getHeadLocation(), middle(block)));
+        return away < TOO_NEAR || away < SIGHT && beside.some((place) => sees(overworld(), player.getHeadLocation(), middle(place)));
     });
 }
 
@@ -135,7 +135,7 @@ async function build(place) {
             const [x, y, z] = toWorld(block);
             return { x, y, z };
         };
-        if (isWatched(at, spot.seen.map(placeOf))) return undefined;
+        if (isWatched(at, spot.beside.map(placeOf))) return undefined;
         const blocks = plan(spot, number, shape, placeOf), strangers = thoseAt(at);
         // Somebody was faster
         if (dimension.containsBlock(new ListBlockVolume([...blocks.values()].flat()), { excludeTypes: replaceable() }) || strangers.some((one) => one.nameTag || !one.matches({ families: ["mob"] }) && one.typeId !== "minecraft:item")) return undefined;
@@ -146,10 +146,11 @@ async function build(place) {
             dimension.setBlockPermutation(placeOf(block), BlockPermutation.resolve("minecraft:glow_lichen", { multi_face_direction_bits: LICHEN[way] }));
         }
         dome = { at, turn: spot.turn, number, feet: placeOf(spot.feet), state: "closed" };
-        settle(dimension, dome, shape);
+        settle(dimension, place, dome, shape);
     }
     if (seeds.length) dimension.fillBlocks(new ListBlockVolume(seeds), "minecraft:bedrock");
-    remember(place, dome);
+    const to = { x: from.x + WIDE - 1, y: TOP - 1, z: from.z + WIDE - 1 };
+    remember(place, dome ?? (dimension.containsBlock(new BlockVolume(from, to), { excludeTypes: ["minecraft:air"] }, true) ? null : false));
     return dome;
 }
 

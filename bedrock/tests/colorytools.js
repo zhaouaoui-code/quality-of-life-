@@ -68,7 +68,7 @@ export function inspect({ at, turn, feet }) {
     const dimension = overworld(), wrong = [], types = new Map();
     /** @type {(...place: any[]) => string} */
     const name = (x, y, z) => `${x} ${y} ${z}`;
-    for (const place of new BlockVolume({ x: at.x - WIDE, y: at.y - LOW, z: at.z - WIDE }, { x: at.x + WIDE, y: at.y + HIGH, z: at.z + WIDE }).getBlockLocationIterator()) types.set(name(place.x, place.y, place.z), dimension.getBlock(place).typeId.replace("minecraft:", ""));
+    for (const place of new BlockVolume({ x: at.x - WIDE, y: at.y - LOW, z: at.z - WIDE }, { x: at.x + WIDE, y: at.y + HIGH, z: at.z + WIDE }).getBlockLocationIterator()) types.set(name(place.x, place.y, place.z), dimension.getBlock(place)?.typeId.replace("minecraft:", "") ?? "nothing");
     /** @type {(place: any[]) => string} */
     const typeAt = ([x, y, z]) => types.get(name(x, y, z)) ?? "nothing", isOpen = (place) => OPEN.has(typeAt(place));
     /** @type {(a: any[], b: any[]) => any[]} */

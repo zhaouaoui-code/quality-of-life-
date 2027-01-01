@@ -187,14 +187,38 @@ test("somebody opens a Colory", async (t) => {
     }
 }, { ticks: 4000 });
 
-test("a jock that stands beside the hole", async (t) => {
+/** A Colory with a hole, and somebody 5 blocks in front of it. */
+async function opened(t) {
     const { dome, found } = await colory(t), jock = jockIn(dome), player = playerAt(t, seenFrom(dome, 0, 0, frontOf(dome, found, 0, 0) + 5), GameMode.Survival);
     await t.wait(20);
+    const hollow = new Set(found.cells.hollow.map((cell) => cell.join())), corners = [-0.7, 0, 0.7];
+    const places = found.cells.hollow.filter(([, y]) => y === dome.at.y).flatMap(([x, y, z]) => [0.25, 0.5, 0.75].flatMap((a) => [0.25, 0.5, 0.75].map((c) => ({ x: x + a, y, z: z + c }))))
+        .filter(({ x, y, z }) => corners.every((a) => corners.every((c) => [0, 1, 2].every((up) => hollow.has([Math.floor(x + a), y + up, Math.floor(z + c)].join())))));
+    const isSeen = (place) => [player.getHeadLocation(), player.getAABB().center, { ...player.location, y: player.location.y + 0.1 }].some((part) => isFree(place, part));
+    /** How much of a jock that stands there he can see, by a few points all over it. */
+    const share = ({ x, y, z }, half = 0.68, heights = [0.1, 1.2, 1.7, 2.2]) => {
+        const points = [-half, 0, half].flatMap((a) => [-half, 0, half].flatMap((c) => heights.map((up) => ({ x: x + a, y: y + up, z: z + c }))));
+        return points.filter(isSeen).length / points.length;
+    };
     openFront(t, dome, found);
-    const hollow = new Set(found.cells.hollow.map((cell) => cell.join())), parts = () => [player.getHeadLocation(), player.getAABB().center, { ...player.location, y: player.location.y + 0.1 }];
-    /** Whether any part of a jock that stands there can be seen by him, by a few points all over it. */
-    const isInSight = ({ x, y, z }, half = 0.68) => [-half, 0, half].some((a) => [-half, 0, half].some((c) => [0.1, 1.2, 2.2].some((up) => parts().some((part) => isFree({ x: x + a, y: y + up, z: z + c }, part)))));
-    const places = found.cells.hollow.filter(([x, y, z]) => y === dome.at.y && [-1, 0, 1].every((a) => [-1, 0, 1].every((c) => [0, 1, 2].every((up) => hollow.has([x + a, y + up, z + c].join()))))).map(([x, y, z]) => middle({ x, y, z }));
+    return { dome, jock, places, isSeen, share };
+}
+
+test("a jock of which one only sees a shoulder through the hole", async (t) => {
+    const { dome, jock, places, isSeen, share } = await opened(t), head = jock.getHeadLocation().y - jock.location.y;
+    const place = places.find(({ x, y, z }) => !isSeen({ x, y: y + head, z }) && !isSeen({ x, y: y + 1.15, z }) && share({ x, y, z }, 0.6, [1.2, 1.7]) > 0.2);
+    t.ok(place, "there is no place beside the hole");
+    let n = 0;
+    for (; n < 30 && !jock.getEffect("slowness"); n++) {
+        jock.teleport(place);
+        await t.wait(1);
+    }
+    t.log("at", { x: place.x - dome.at.x, z: place.z - dome.at.z }, "he sees", Math.round(share(place) * 100), "% of it; it roars after", n, "ticks");
+    t.ok(n <= 10, "it doesn't roar");
+}, { ticks: 2400 });
+
+test("a jock that stands beside the hole", async (t) => {
+    const { dome, jock, places, isSeen, share } = await opened(t), isInSight = (place, half) => share(place, half) > 0;
     const aside = places.find((place) => !isInSight(place, 1));
     t.ok(aside, "there is no place beside the hole");
     jock.teleport(aside);
@@ -202,12 +226,12 @@ test("a jock that stands beside the hole", async (t) => {
     for (; n < 1500 && !jock.getEffect("slowness"); n++) {
         t.ok(!jock.target, "it is after him before it roars");
         // Its head or its middle
-        seen = parts().some((part) => isFree(jock.getHeadLocation(), part) || isFree(jock.getAABB().center, part)) ? seen + 1 : 0;
+        seen = isSeen(jock.getHeadLocation()) || isSeen(jock.getAABB().center) ? seen + 1 : 0;
         t.ok(seen <= 10, `it has seen him for ${seen} ticks`);
         await t.wait(1);
     }
     const { x, y, z } = jock.location, rest = { x: x - dome.at.x, y: y - dome.at.y, z: z - dome.at.z };
-    t.log("put at", { x: aside.x - dome.at.x, z: aside.z - dome.at.z }, n < 1500 ? "roars" : "doesn't roar", "after", n, "ticks at", rest, "in sight", isInSight(jock.location), "its head", parts().some((part) => isFree(jock.getHeadLocation(), part)), "for", seen, "ticks");
+    t.log("put at", { x: aside.x - dome.at.x, z: aside.z - dome.at.z }, n < 1500 ? "roars" : "doesn't roar", "after", n, "ticks at", rest, "in sight", isInSight(jock.location), "its head", isSeen(jock.getHeadLocation()));
     t.ok(n > 1, "it roared through the wall");
     if (n < 1500) return t.ok(isInSight(jock.location), "it roars, but nobody can see it");
     jock.teleport(middle(seenFrom(dome, 0, 0, 0)));
