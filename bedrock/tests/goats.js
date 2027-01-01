@@ -233,32 +233,27 @@ test("ramming creepers", async (t) => {
 }, { ticks: 4600 });
 
 for (const number of [1, 2, 3, 4, 5, 6]) test(`TRIAL far ${number}`, async (t) => {
-    const p = t.player(0, 0, 0), ends = [];
+    const p = t.player(0, 0, 0), ends = [], kind = ["now", "range", "fifteen"][number % 3];
     await t.wait(20);
+    world.gameRules.mobGriefing = false;
     const list = hurts(t), one = await own(t, p, await goat(t, -2, 0));
     protect(p, one);
-    for (let i = 0; i < 24; i++) {
+    if (kind !== "now") one.triggerEvent(kind === "range" ? "quality_of_life:trial_b" : "quality_of_life:trial_c");
+    for (let i = 0; i < 36; i++) {
         await t.until(() => state(one) === "follows", 300, "it is ready again");
         p.teleport(t.at(0.5, 0, 0.5));
-        const x = [13, 14, 15, 8][i % 4], from = [-2, -3, -1, -12][i % 4];
+        const from = [-12, -10, -11][i % 3];
         one.teleport(t.at(from, 0, 0));
-        const other = t.spawn("minecraft:creeper", x, 0, 0), way = [];
+        const other = t.spawn("minecraft:creeper", 8, 0, 0);
         list.length = 0;
-        const hits = () => rams(list).length > 0, at = ({ x, y, z }) => [x - t.origin.x, y, z - t.origin.z].map((n) => n.toFixed(1)).join(" ");
-        let j = 0, close = 0;
-        for (; j < 400 && !hits() && other.isValid; j++) {
-            await t.wait(1);
-            if (!other.isValid) break;
-            if (distance(other, p) < 3.2) close++;
-            if (j % 6 === 0) way.push(`${j} g[${at(one.location)}] o[${at(other.location)}] ${distance(one, other).toFixed(1)} ${Math.hypot(one.getVelocity().x, one.getVelocity().z).toFixed(2)} ${state(one)} ${one.target ? (one.target.id === other.id ? "it" : one.target.typeId) : "-"} ${other.target ? "P" : "-"}`);
-        }
-        const end = hits() ? "" : other.isValid ? "NEVER" : "EXPLODED";
-        ends.push(`${j}:${close}${end}`);
-        if (close > 8 || end === "EXPLODED") t.log("LATE", x, from, j, close, end, way.slice(-20));
+        const hits = () => rams(list).length > 0;
+        let j = 0;
+        for (; j < 200 && !hits() && other.isValid; j++) await t.wait(1);
+        ends.push(`${j}${hits() ? "" : other.isValid ? "NEVER" : "EXPLODED"}`);
         if (other.isValid) other.remove();
         await t.wait(5);
     }
-    t.log("ENDS", ends.join(" "));
+    t.log("ENDS", kind, ends.filter((end) => end.includes("EX")).length, "of", ends.length, ends.join(" "));
 }, { ticks: 12000 });
 
 test("enemies always fly as far", async (t) => {

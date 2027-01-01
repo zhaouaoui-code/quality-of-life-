@@ -147,6 +147,11 @@ def add_groups(groups, components):
         },
         "minecraft:interact": {"interactions": [*milk, telling("goat_told_to_stay", "action.interact.quality_of_life.goat_stay")]},
     }
+    near = copy.deepcopy(groups[full("goat_follows")]["minecraft:behavior.nearest_attackable_target"])
+    for entry in near["entity_types"]:
+        entry["max_dist"] = min(entry["max_dist"], 15)
+    groups[full("trial_b")] = {"minecraft:follow_range": {"value": 32, "max": 32}}
+    groups[full("trial_c")] = {"minecraft:behavior.nearest_attackable_target": {**near, "within_radius": 15}}
     groups[full("goat_rams")] = {
         "minecraft:behavior.melee_box_attack": {"priority": 2, "speed_multiplier": 1.6, "track_target": True, "require_complete_path": True, "cooldown_time": 0.1, "on_attack": {"event": full("goat_rammed"), "target": "self"}},
         "minecraft:environment_sensor": {"triggers": [
@@ -198,6 +203,8 @@ def add_events(events):
     events[full("goat_follows")] = {"sequence": change(["goat_follows", "goat_rams"], all_states, "follows")}
     events[full("goat_stays")] = {"sequence": [{"filters": does("runs"), "trigger": full("goat_stops_running")}, *change(["goat_stays"], all_states, "stays")]}
     # Only after these there is something to read
+    for name in "bc":
+        events[full(f"trial_{name}")] = {"add": {"component_groups": [full(f"trial_{name}")]}}
     events[full("goat_told_to_follow")] = {"trigger": full("goat_follows")}
     events[full("goat_told_to_stay")] = {"trigger": full("goat_stays")}
     events[full("goat_lowers_head")] = {"sequence": change(["goat_runs"], [], "runs")}
