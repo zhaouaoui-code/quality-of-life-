@@ -1,0 +1,39 @@
+import { world } from "@minecraft/server";
+
+/** @typedef {import("@minecraft/server").Entity} Entity */
+/** @typedef {import("@minecraft/server").Player} Player */
+
+/** Bosses and those that almost are: neither stunned nor slowed, and some weapons do less to them. The same list as the tag warp_immune of the Java mod. */
+const BOSSES = new Set(["minecraft:ender_dragon", "minecraft:wither", "minecraft:warden", "minecraft:elder_guardian", "minecraft:ravager", "minecraft:breeze", "quality_of_life:shroomlord"]);
+/** @param {Entity} entity */
+export const isBoss = (entity) => BOSSES.has(entity.typeId);
+
+/** Something that lives and can be hurt: no items, arrows, clouds and the like. @param {Entity} entity */
+export function isAlive(entity) {
+    return entity.isValid && entity.typeId !== "minecraft:armor_stand" && !entity.hasComponent("minecraft:projectile") && (entity.getComponent("minecraft:health")?.currentValue ?? 0) > 0;
+}
+
+/** @param {Entity} entity @param {string} family */
+export const isOf = (entity, family) => entity.getComponent("minecraft:type_family")?.hasTypeFamily(family) ?? false;
+/** @param {Entity} entity */
+export const isPlayer = (entity) => entity.typeId === "minecraft:player";
+/** @param {Entity} entity */
+export const isMonster = (entity) => isOf(entity, "monster");
+
+/** The id of the player that an animal belongs to. @param {Entity} entity */
+export const ownerOf = (entity) => entity.getComponent("minecraft:tameable")?.tamedToPlayerId ?? entity.getComponent("minecraft:is_tamed")?.tamedToPlayerId;
+
+/** Somebody that an attack of a player has to spare: the player, the pets, what they ride and who rides with them. @param {Entity} player @param {Entity} other */
+export function isFriend(player, other) {
+    if (player.id === other.id || ownerOf(other) === player.id) return true;
+    const mount = player.getComponent("minecraft:riding")?.entityRidingOn;
+    return mount !== undefined && (mount.id === other.id || mount.id === other.getComponent("minecraft:riding")?.entityRidingOn?.id);
+}
+
+/** Whether players can hurt each other here. */
+export const pvp = () => world.gameRules.pvp;
+/** Whether an attack of a player may hurt somebody. @param {Entity} player @param {Entity} other */
+export const mayHurt = (player, other) => isAlive(other) && !isFriend(player, other) && (!isPlayer(other) || pvp());
+
+/** A player that mobs and attacks leave alone. @param {Player} player */
+export const isOut = (player) => player.getGameMode() === "Creative" || player.getGameMode() === "Spectator";

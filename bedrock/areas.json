@@ -1,1 +1,15 @@
-["core"]
+{
+  "core": [],
+  "armor": [],
+  "small": [],
+  "obsidian": [],
+  "mushrooms": [],
+  "shroomlord": ["mushrooms", "armor"],
+  "saplingers": [],
+  "gremlins": [],
+  "elementals": [],
+  "shulkers": [],
+  "dynamite": [],
+  "lightning": [],
+  "hammer": ["lightning"]
+}

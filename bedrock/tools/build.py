@@ -66,7 +66,10 @@ def main():
     out = Path(options.out)
     if out.exists():
         shutil.rmtree(out)
-    areas = AREAS if options.tests in (None, "all") else ["core"] + [a for a in options.tests.split(",") if a != "core"]
+    areas = list(AREAS)
+    if options.tests not in (None, "all"):
+        wanted = {"core", *options.tests.split(",")}
+        areas = [a for a in AREAS if a in wanted or any(a in AREAS[other] for other in wanted)]
     pack = Pack(out)
     for area in areas:
         if (HERE / "gen" / f"{area}.py").exists():
@@ -84,7 +87,7 @@ def main():
     main_js = "".join(f'import "./areas/{a}.js";\n' for a in areas if (HERE / "scripts/areas" / f"{a}.js").exists())
     if options.tests:
         (pack.bp / "scripts/lib/testing.js").write_text("export const TESTING = true;\n")
-        write_tests(out, areas)
+        write_tests(out, areas if options.tests == "all" else options.tests.split(","))
     pack.behavior("scripts/main.js", main_js)
     for area in AREAS:
         file = pack.bp / "scripts/areas" / f"{area}.js"

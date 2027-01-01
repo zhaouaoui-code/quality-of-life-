@@ -21,7 +21,7 @@ jobs:
           found = re.search(r"\[bedrock ([a-z_, ]+)\]", os.environ["MESSAGE"])
           names = [n.strip() for n in found.group(1).split(",")] if found else []
           if "all" in names:
-              names = json.load(open("bedrock/areas.json"))
+              names = list(json.load(open("bedrock/areas.json")))
           names = [n for n in names if os.path.exists(f"bedrock/tests/{n}.js")]
           print("areas=" + json.dumps(names))
           PLAN
@@ -44,7 +44,9 @@ jobs:
       - name: test
         run: python3 bedrock/tools/server.py "$RUNNER_TEMP/server" tests
 
+  # The finished file, in a world like that of a player. Not while only one area is being worked on.
   addon:
+    if: ${{ !contains(github.event.head_commit.message, '[bedrock ') || contains(github.event.head_commit.message, '[bedrock all]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

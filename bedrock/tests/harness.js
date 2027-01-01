@@ -149,7 +149,7 @@ export class Test {
             await system.waitTicks(1);
         }
         if (this.entry.dimension !== "overworld") {
-            this.fill(-20, 0, -20, 20, 20, 20, "minecraft:air");
+            for (const y of [0, 10]) this.fill(-20, y, -20, 20, y + 9, 20, "minecraft:air");
             this.fill(-20, -1, -20, 20, -1, 20, "minecraft:stone");
         }
     }

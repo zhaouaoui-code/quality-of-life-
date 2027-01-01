@@ -195,8 +195,6 @@ class Pack:
               name=None, sound=None, hidden=False):
         made = {key if ":" in key else f"minecraft:{key}": value for key, value in components.items()}
         description = {"identifier": full(identifier), "menu_category": {"category": "none" if hidden else category}}
-        if hidden:
-            description["menu_category"]["is_hidden_in_commands"] = False
         if group and not hidden:
             description["menu_category"]["group"] = group
         if states:
