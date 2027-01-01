@@ -1004,6 +1004,9 @@ test("ground slam in water and on a ladder", async (t) => {
 });
 
 test("measure zombies", async (t) => {
+    t.player(0, 20, 0, { mode: "Creative" });
+    t.set(0, 19, 0, "minecraft:stone");
+    await t.wait(5);
     for (const naked of [false, true]) {
         const mobs = [];
         for (let i = 0; i < 150; i++) mobs.push(t.spawn("minecraft:zombie", i % 15 - 7, 0, Math.floor(i / 15)));
