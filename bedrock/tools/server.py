@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Runs the add-on on a real Bedrock server.
 
-    python3 bedrock/tools/server.py <folder of the server> plain     starts without any experiment, like the world of a player
+    python3 bedrock/tools/server.py <folder of the server> plain     starts without any experiment, like the world of a player, and looks whether coffee bushes grow there
     python3 bedrock/tools/server.py <folder of the server> tests     runs the tests, which need the Beta APIs
 Fails if the server reports any error, or a test fails.
 """
@@ -60,7 +60,7 @@ def wants_land():
 
 
 def change_world(server, tests):
-    """Makes the world flat, and turns the Beta APIs on for the tests. level.dat is little-endian NBT after a header of 8 bytes."""
+    """For the tests: makes the world flat, and turns the Beta APIs on. level.dat is little-endian NBT after a header of 8 bytes."""
     file = server / "worlds/test/level.dat"
     data = file.read_bytes()
     version, = struct.unpack("<I", data[:4])
@@ -76,7 +76,7 @@ def change_world(server, tests):
             return body[:3] + head + struct.pack("<i", value) + body[3:]
         return body[:at + len(head)] + struct.pack("<i", value) + body[at + len(head) + 4:]
 
-    if not (tests and wants_land()):
+    if tests and not wants_land():
         body = set_int(body, "Generator", 2)
     if tests:
         flags = b"".join(b"\x01" + name(key) + b"\x01" for key in ("gametest", "experiments_ever_used", "saved_with_toggled_experiments"))
@@ -119,6 +119,21 @@ class Server:
                     return False
                 self.seen.wait(1)
 
+    def ask(self, command, pattern, seconds=60):
+        """Says a command and waits for the answer to it."""
+        with self.seen:
+            at = len(self.lines)
+        self.say(command)
+        end = time.time() + seconds
+        with self.seen:
+            while time.time() < end and self.process.poll() is None:
+                for line in self.lines[at:]:
+                    if found := re.search(pattern, line):
+                        return found
+                at = len(self.lines)
+                self.seen.wait(1)
+        return None
+
     def say(self, command):
         self.process.stdin.write(command + "\n")
         self.process.stdin.flush()
@@ -131,6 +146,24 @@ class Server:
         except subprocess.TimeoutExpired:
             self.process.kill()
         time.sleep(1)
+
+
+def count_bushes(server, biome):
+    """How many coffee bushes grow around the nearest place with this biome, or None if that can't be found out."""
+    place = server.ask(f"locate biome {biome}", r"is at block (-?\d+), [^,]*, (-?\d+)", 120)
+    if not place:
+        return None
+    x, z = (int(part) // 16 * 16 for part in place.groups())
+    server.say(f"tickingarea add {x - 48} 0 {z - 48} {x + 63} 0 {z + 63} {biome} true")
+    time.sleep(30)
+    count = 0
+    for cx in range(x - 48, x + 64, 16):
+        for cz in range(z - 48, z + 64, 16):
+            # As many blocks as the game allows at once
+            answer = server.ask(f"fill {cx} 60 {cz} {cx + 15} 187 {cz + 15} air replace quality_of_life:coffee_bush", r"(\d+) blocks filled|No blocks|0 blocks|outside")
+            count += int(answer.group(1) or 0) if answer else 0
+    server.say(f"tickingarea remove {biome}")
+    return count
 
 
 def main():
@@ -161,7 +194,12 @@ def main():
             if not server.wait(r"TESTS DONE", 300):
                 wrong.append("The tests did not finish after the restart")
     else:
-        time.sleep(20)
+        # The world of the tests has experiments, so only this one tells what grows without them
+        for biome in ("savanna", "jungle"):
+            count = count_bushes(server, biome)
+            print(f"{count} coffee bushes in the nearest {biome}")
+            if not count:
+                wrong.append(f"{count} coffee bushes in the nearest {biome}")
     server.stop()
     for line in server.lines:
         if "[TEST]" in line:

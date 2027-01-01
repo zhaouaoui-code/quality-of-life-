@@ -1,5 +1,5 @@
 // The pan: up to nine coffee berries lie in it and dry in the sun, each on its own.
-import { BlockTypes, ItemStack, PlayerPermissionLevel, system } from "@minecraft/server";
+import { ItemStack, PlayerPermissionLevel, system } from "@minecraft/server";
 import { drop, give, useUp, worn } from "../lib/items.js";
 import { playSound } from "../lib/places.js";
 import { BERRY, DARK, DAY_OF_SUN, LIGHT, LONGEST, PAN, PLACES, STAGES, fillingOf, showFilling, stageOf } from "./roasts.js";
@@ -16,8 +16,6 @@ const CONTENT = "content";
 const DRY = "quality_of_life:dry";
 /** While somebody holds the button, a click comes at least this often. */
 const HELD = 6;
-/** What else does something to a block, or is thrown at it. */
-const USEFUL = /bucket$|_egg$|boat$|raft$|minecart$|sign$|door$|seeds$|_rocket$|potion$|_hoe$|_shovel$|_axe$|^minecraft:(egg|painting|frame|glow_frame|flint_and_steel|fire_charge|bone_meal|redstone|string|armor_stand|end_crystal|lead|ender_pearl|ender_eye|snowball|wind_charge|experience_bottle|sweet_berries|glow_berries|carrot|potato|cocoa_beans|nether_wart|pitcher_pod|bow|crossbow|trident)$/;
 
 /** When somebody clicked on a pan the last time, and whether that put something in. @type {Map<string, {tick: number, putsIn: boolean}>} */
 const clicks = new Map();
@@ -69,12 +67,8 @@ function fits(stack) {
     return stage === DARK ? -1 : stage;
 }
 
-/** Whether a click with this does something to the pan. Otherwise the item does what it always does. @param {Player} player @param {Block} block @param {Stack} stack */
-export function takes(player, block, stack) {
-    // Whoever sneaks wants to place something, like with every block that can be used
-    if (player.isSneaking || isEmpty(block) && fits(stack) < 0) return false;
-    return fits(stack) >= 0 || !(BlockTypes.get(stack.typeId) || USEFUL.test(stack.typeId));
-}
+/** Whether a click with this does something to the pan. Whoever sneaks wants to use the item itself, like on every block that can be used. @param {Player} player @param {Block} block @param {Stack} stack */
+export const takes = (player, block, stack) => !player.isSneaking && (!isEmpty(block) || fits(stack) >= 0);
 
 /** @param {Player} player @param {Block} block */
 export function use(player, block) {

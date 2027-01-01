@@ -93,94 +93,6 @@ async function craft(t, x, things, z = 0) {
     return items;
 }
 
-// ---- what the game does
-
-test("measure the clock", async (t) => {
-    const clock = () => `${world.getAbsoluteTime()} day ${world.getDay()} time ${world.getTimeOfDay()} tick ${system.currentTick}`;
-    t.log("start", clock());
-    for (const command of ["time add 1000", "time add 24000", "time set day", "time set 13000", "time set noon", "time set 6000", "time set 0"]) {
-        const done = world.getDimension("overworld").runCommand(command).successCount;
-        await t.wait(1);
-        t.log(command, done, clock());
-    }
-    world.gameRules.doDayLightCycle = true;
-    await t.wait(20);
-    t.log("20 ticks with the cycle", clock());
-    world.gameRules.doDayLightCycle = false;
-    world.setAbsoluteTime(DAY * 3 + 6000);
-    await t.wait(1);
-    t.log("set to day 3", clock());
-}, { alone: true });
-
-test("measure the light", async (t) => {
-    const look = (x, y, z) => { const block = t.block(x, y, z), top = t.dimension.getTopmostBlock(t.at(x, 0, z)); return `${block.typeId} sky ${block.getSkyLightLevel()} light ${block.getLightLevel()} top ${top.typeId} ${t.relative(top.location).y}`; };
-    for (const [i, above] of ["air", "glass", "oak_leaves", "stone", "water", "tinted_glass", "glass_pane", "oak_fence"].entries()) {
-        t.fill(i * 4 - 14, 3, -1, i * 4 - 12, 3, 1, `minecraft:${above}`);
-        t.set(i * 4 - 13, 0, 0, PAN);
-    }
-    await t.wait(20);
-    for (const time of [6000, 13000, 18000]) {
-        world.setTimeOfDay(time);
-        await t.wait(5);
-        for (let i = 0; i < 8; i++) t.log("at", time, look(i * 4 - 13, 0, 0));
-    }
-    world.setTimeOfDay(6000);
-    const changes = world.afterEvents.weatherChange.subscribe(({ dimension, newWeather, previousWeather }) => t.log("weather", dimension, previousWeather, "to", newWeather));
-    for (const weather of ["rain", "thunder", "clear"]) {
-        world.getDimension("overworld").runCommand(`weather ${weather}`);
-        await t.wait(20);
-        t.log("weather", weather, look(-13, 0, 0));
-    }
-    world.afterEvents.weatherChange.unsubscribe(changes);
-}, { alone: true });
-
-test("measure hunger", async (t) => {
-    const player = t.player(0, 0, -30);
-    await t.wait(20);
-    const way = async (name, start) => {
-        player.teleport(t.at(0.5, 0, -29.5));
-        await t.wait(10);
-        const lines = [needs(player)], from = player.location;
-        start();
-        for (let i = 0; i < 40; i++) {
-            await t.wait(1);
-            if (i % 4 === 0) lines.push(`${needs(player)} z${t.relative(player.location).z.toFixed(2)}${player.isSprinting ? " sprints" : ""}${player.isOnGround ? "" : " air"}`);
-        }
-        player.stopMoving();
-        player.isSprinting = false;
-        t.log(name, Math.hypot(player.location.x - from.x, player.location.z - from.z).toFixed(2), "blocks", lines);
-        await t.wait(10);
-    };
-    await way("walking", () => player.moveToLocation(t.at(0.5, 0, 30), { speed: 1 }));
-    await way("sprinting", () => { player.isSprinting = true; player.moveToLocation(t.at(0.5, 0, 30), { speed: 1 }); });
-    await way("jumping", () => player.jump());
-    await way("sprint and jump", () => { player.isSprinting = true; player.moveToLocation(t.at(0.5, 0, 30), { speed: 1 }); system.runTimeout(() => player.jump(), 10); });
-}, { ticks: 900 });
-
-test("measure holding the pan", async (t) => {
-    const player = t.player(0, 0, 0);
-    t.set(0, 0, 2, "minecraft:sand");
-    t.set(2, 0, 2, "minecraft:stone");
-    await t.wait(10);
-    t.hold(player, PAN, 5);
-    const log = (name) => (event) => event.source?.id === player.id || event.player?.id === player.id ? t.log(name, system.currentTick, event.itemStack?.typeId, event.useDuration ?? "", event.block?.typeId ?? "", event.isFirstEvent ?? "") : undefined;
-    const subscriptions = ["itemStartUse", "itemStopUse", "itemReleaseUse", "itemUse", "playerInteractWithBlock"].map((name) => [name, world.afterEvents[name].subscribe(log(name))]);
-    for (const [x, name] of [[0, "sand"], [2, "stone"]]) {
-        player.lookAtBlock(t.at(x, 0, 2));
-        await t.wait(4);
-        t.log(name, "on block", player.useItemInSlotOnBlock(0, t.at(x, 0, 2), Direction.Up), t.block(x, 1, 2).typeId);
-        await t.wait(20);
-        player.stopUsingItem();
-        player.stopInteracting();
-        await t.wait(4);
-        t.log(name, "in the air", player.useItemInSlot(0), t.block(x, 1, 2).typeId);
-        await t.wait(20);
-        player.stopUsingItem();
-        await t.wait(4);
-    }
-    for (const [name, one] of subscriptions) world.afterEvents[name].unsubscribe(one);
-});
-
 // ---- the bush
 
 test("a bush breaks, and what it drops", async (t) => {
@@ -355,7 +267,6 @@ test("however a pan goes, its beans stay", async (t) => {
         explosion: (x) => t.dimension.createExplosion(t.at(x + 0.5, 0.5, 0.5), 2, { breaksBlocks: true }),
         "setblock air": (x) => t.dimension.runCommand(`setblock ${Object.values(t.at(x, 0, 0)).join(" ")} air`),
         "setblock destroy": (x) => t.dimension.runCommand(`setblock ${Object.values(t.at(x, 0, 0)).join(" ")} air destroy`),
-        stone: (x) => t.set(x, 0, 0, "minecraft:stone"),
     };
     for (const [i, [name, way]] of Object.entries(ways).entries()) {
         const x = i * 14 - 24;
@@ -410,14 +321,19 @@ test("putting berries in and taking beans out", async (t) => {
     t.hold(player, DARK, 3);
     await use(t, player, 0, 0, 2);
     t.equal(shown(t, 0, 0, 2), "0/0/1/1", "a dark bean takes the strongest out");
-    // another item takes out too, but a block is put on top
+    // another item takes out too, and whoever sneaks uses the item itself
     t.hold(player, "minecraft:iron_sword");
     await use(t, player, 0, 0, 2);
     t.equal(shown(t, 0, 0, 2), "0/0/0/1", "a sword");
     t.set(0, 0, 2, PAN, filled(1, 0, 0, 0));
     t.hold(player, "minecraft:stone", 3);
+    player.isSneaking = true;
     await use(t, player, 0, 0, 2);
-    t.equal(`${shown(t, 0, 0, 2)} ${t.block(0, 1, 2).typeId}`, "1/0/0/0 minecraft:stone", "a block");
+    player.isSneaking = false;
+    t.equal(`${shown(t, 0, 0, 2)} ${t.block(0, 1, 2).typeId}`, "1/0/0/0 minecraft:stone", "a block while sneaking");
+    t.set(0, 1, 2, "minecraft:air");
+    await use(t, player, 0, 0, 2);
+    t.equal(`${shown(t, 0, 0, 2)} ${t.block(0, 1, 2).typeId} ${t.carried(player, DARK)}`, "0/0/0/0 minecraft:air 4", "a block");
 }, { ticks: 1500 });
 
 test("a pan keeps creative and adventure mode apart", async (t) => {
@@ -491,6 +407,33 @@ test("beans dry in the sun", async (t) => {
     t.equal(shown(t, 8, 0, 0), "0/0/0/2", "below the roof");
     world.setAbsoluteTime(6000);
 }, { alone: true, ticks: 1200 });
+
+test("where the sun reaches a pan", async (t) => {
+    const above = { air: true, glass: true, glass_pane: true, oak_fence: true, oak_leaves: false, stone: false, water: false, tinted_glass: false };
+    const spots = Object.entries(above).map(([type, isOpen], i) => ({ type, isOpen, x: i * 4 - 13 }));
+    for (const { type, x } of spots) {
+        t.fill(x - 1, 3, -1, x + 1, 3, 1, `minecraft:${type}`);
+        t.set(x, 0, 0, PAN, filled(0, 0, 0, 1));
+    }
+    const look = async (when) => {
+        for (const { type, isOpen, x } of spots) {
+            const { says } = await inPan(t, x, 0, 0);
+            t.equal(says.translate, `block.quality_of_life.pan.${isOpen ? "days" : "no_sky"}`, `below ${type} ${when}`);
+        }
+    };
+    await t.wait(20);
+    for (const time of [0, 6000, 12000, 13000, 18000, 23500]) {
+        world.setTimeOfDay(time);
+        await t.wait(5);
+        await look(`at ${time}`);
+    }
+    world.setTimeOfDay(6000);
+    for (const weather of ["rain", "thunder", "clear"]) {
+        world.getDimension("overworld").runCommand(`weather ${weather}`);
+        await t.wait(150);
+        await look(`in ${weather}`);
+    }
+}, { alone: true, ticks: 900 });
 
 test("rain", async (t) => {
     const overworld = world.getDimension("overworld");

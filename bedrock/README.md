@@ -1,6 +1,6 @@
 # Armors, Mushrooms, and Conveniences for Bedrock
 
-The add-on for Minecraft Bedrock Edition (iPad, iPhone, Android, Windows, consoles and Realms). It has everything that the Java mod 1.11.1 has.
+The add-on for Minecraft Bedrock Edition (iPad, iPhone, Android, Windows, consoles and Realms). It has everything that the Java mod 1.12.0 has.
 It needs Minecraft 26.70 or newer, and **no experiments**.
 
 ## Install it on an iPad or phone
@@ -10,7 +10,7 @@ It needs Minecraft 26.70 or newer, and **no experiments**.
 3. Under **Behavior Packs** → **My Packs**, activate **Armors, Mushrooms, and Conveniences**. The resource pack is activated with it. If it isn't, activate it under **Resource Packs** too.
 4. Play. Friends who join get the pack from the world by themselves.
 
-Mushroom huts only appear on mushroom islands that nobody has explored yet. With cheats on, `/mushroom_hut` brings you to the nearest one.
+Mushroom huts and coffee bushes only appear on land that nobody has explored yet. With cheats on, `/mushroom_hut` brings you to the nearest hut.
 
 ## What is different to use
 
@@ -37,6 +37,7 @@ Mushroom huts only appear on mushroom islands that nobody has explored yet. With
 - [Dynamite, TNT, smoke and fuses](docs/dynamite.md)
 - [Lightning](docs/lightning.md)
 - [Thor's Hammer](docs/hammer.md)
+- [Coffee and panning for gold](docs/coffee.md)
 
 Each page ends with a list of what is different from Java.
 

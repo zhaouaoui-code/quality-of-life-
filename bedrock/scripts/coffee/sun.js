@@ -17,8 +17,8 @@ world.afterEvents.weatherChange.subscribe(({ dimension, newWeather }) => {
 
 /** Whether there is a sun at all. @param {Block} block */
 export const hasSun = (block) => block.dimension.id === "minecraft:overworld";
-/** Glass lets all the light through, leaves don't. @param {Block} block */
-export const hasSky = (block) => block.getSkyLightLevel() === 15;
+/** Whether as much light comes from the sky as at the top of the world. At night and in the rain that is less than by day. Glass lets all of it through, leaves don't. @param {Block} block */
+export const hasSky = ({ dimension, location: { x, y, z } }) => dimension.getSkyLightLevel({ x, y, z }) === dimension.getSkyLightLevel({ x, y: dimension.heightRange.max - 1, z });
 
 /** Whether rain or snow falls on it. In dry land it does not. @param {Block} block */
 function isRainedOn(block) {

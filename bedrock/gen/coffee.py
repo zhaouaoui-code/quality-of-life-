@@ -64,7 +64,7 @@ def bush(pack):
 
 
 def bushes(pack):
-    """Small groups of them in savannas and jungles. They come before trees and grass, because the ground can't be found below a tree."""
+    """Small groups of them in savannas and jungles, with more tries than bushes because many don't find a place. They come before trees and grass, because the ground can't be found below a tree."""
     def within(low, high):
         return {"distribution": "uniform", "extent": [low, high]}
 
@@ -79,7 +79,7 @@ def bushes(pack):
         "description": {"identifier": full("coffee_bush_group")},
         "places_feature": full("coffee_bush"),
         "project_input_to_floor": True,
-        "distribution": {"iterations": "math.random_integer(2, 5)", "x": within(-3, 3), "y": 0, "z": within(-3, 3)},
+        "distribution": {"iterations": "math.random_integer(5, 9)", "x": within(-3, 3), "y": 0, "z": within(-3, 3)},
     }})
     pack.behavior("feature_rules/coffee_bushes.json", {"format_version": "1.13.0", "minecraft:feature_rules": {
         "description": {"identifier": full("coffee_bushes"), "places_feature": full("coffee_bush_group")},
@@ -131,7 +131,7 @@ def pan(pack):
         "firstperson_righthand": {"rotation": [10, 45, 0], "translation": [0, 3.5, 0], "scale": [0.5, 0.5, 0.5]},
         "firstperson_lefthand": {"rotation": [10, 225, 0], "translation": [0, 3.5, 0], "scale": [0.5, 0.5, 0.5]},
     })
-    materials = {material: {"texture": pack.block_texture(source.split("/")[-1]), "render_method": "alpha_test_single_sided" if material == "net" else "opaque"}
+    materials = {material: {"texture": pack.block_texture(source.split("/")[-1]), "render_method": "alpha_test_single_sided"}
                  for material, source in textures.items() if material != "particle"}
     # No state can have as many values as there are fillings, so three of them together say which one it is
     states = {f"filling_{digit}": {"values": {"min": 0, "max": 8}} for digit in "abc"}
