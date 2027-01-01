@@ -4,7 +4,7 @@ from .structures import Byte, Structure
 
 SEED, MARK = full("ferrite_cave_seed"), full("new_land")
 # The same numbers as in scripts/ferrite/places.js
-PLACEMENT = {"salt": 73190462, "spacing": 14, "separation": 10}
+PLACEMENT = {"salt": 73190462, "spacing": 21, "separation": 10}
 # How far below the grass the seed lies
 DEPTH = 24
 # The marks lie in a field of so many squares each way, each with a side of TILE blocks

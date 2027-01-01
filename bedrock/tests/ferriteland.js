@@ -2,7 +2,7 @@
 import { BlockVolume, system, world } from "@minecraft/server";
 
 // The same numbers as in gen/ferrite.py
-export const SPACING = 14, SEPARATION = 10, SALT = 73190462n;
+export const SPACING = 21, SEPARATION = 10, SALT = 73190462n;
 export const CHERRY = "minecraft:cherry_grove";
 export const overworld = () => world.getDimension("overworld");
 
@@ -24,7 +24,10 @@ export function startIn(x, z, spacing = SPACING, separation = SEPARATION, salt =
     return { x: (x * spacing + below(range)) * 16, z: (z * spacing + below(range)) * 16 };
 }
 /** Whether a place is in a cherry grove, as well as one can tell without its land. */
-export const isCherry = (x, z, size = 8) => overworld().calculateClosestBiomeFromSeed({ x, y: 100, z }, CHERRY, { boundingSize: { x: size, y: 64, z: size } }) !== undefined;
+export function isCherry(x, z) {
+    const found = overworld().calculateClosestBiomeFromSeed({ x, y: 100, z }, CHERRY, { boundingSize: { x: 64, y: 64, z: 64 } });
+    return found !== undefined && Math.hypot(found.x - x, found.z - z) < 24;
+}
 
 /** Looks at a place while its land is there. */
 export async function visit(t, { x, z }, far, look) {

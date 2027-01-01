@@ -12,11 +12,16 @@ const timed = (action) => {
 };
 
 test("cherry groves", async (t) => {
+    for (const size of [1, 16, 32, 33, 64]) {
+        let answer;
+        try { answer = overworld().calculateClosestBiomeFromSeed({ x: 0, y: 100, z: 0 }, overworld().getBiome({ x: 0, y: 100, z: 0 }).id, { boundingSize: { x: size, y: 64, z: size } }); } catch (error) { answer = `${error}`; }
+        t.log("box of", size, answer);
+    }
     // A map of cherry groves, and how many squares of a size have a start in them
     const far = 6000, step = 32, wide = Math.floor(2 * far / step), map = [];
     let start = Date.now();
     for (let i = 0; i < wide; i++) {
-        map.push(Array.from({ length: wide }, (_, j) => isCherry(-far + i * step, -far + j * step, 1)));
+        map.push(Array.from({ length: wide }, (_, j) => isCherry(-far + i * step, -far + j * step)));
         if (Date.now() - start > 300) {
             await system.waitTicks(1);
             start = Date.now();
@@ -40,7 +45,7 @@ test("cherry groves", async (t) => {
         }
     }
     t.log(groves.length, "groves, sizes in squares of 32:", groves.map((g) => g.length).sort((a, b) => b - a).join(" "));
-    for (const [spacing, separation] of [[11, 10], [12, 10], [13, 10], [14, 10], [16, 10], [18, 10], [21, 10]]) {
+    for (const [spacing, separation] of [[5, 2], [7, 3], [10, 4], [14, 6], [17, 8], [19, 9], [21, 10], [23, 10], [25, 10]]) {
         const has = new Set();
         let caves = 0;
         const around = Math.floor(far / 16 / spacing);
@@ -59,12 +64,12 @@ test("cherry groves", async (t) => {
 
 test("land and speed", async (t) => {
     const places = [];
-    for (let x = -24; x <= 24; x++) for (let z = -24; z <= 24; z++) {
+    for (let x = -16; x <= 16; x++) for (let z = -16; z <= 16; z++) {
         const place = startIn(x, z);
         if (isCherry(place.x, place.z)) places.push(place);
     }
     places.sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z));
-    t.log(places.length, "starts in cherry groves within", 24 * SPACING * 16, places.slice(0, 40));
+    t.log(places.length, "starts in cherry groves within", 16 * SPACING * 16, places.slice(0, 40));
     let dumped = 0;
     for (const place of places.slice(0, 14)) {
         const asked = system.currentTick;
