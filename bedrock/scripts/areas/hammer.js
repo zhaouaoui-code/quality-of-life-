@@ -1,5 +1,6 @@
 import { ButtonState, InputButton, system, world } from "@minecraft/server";
 import { takeFromCoil } from "../lib/charge.js";
+import { blockAt } from "../lib/places.js";
 import { TESTING } from "../lib/testing.js";
 import { add, eyes, minus, times } from "../lib/vectors.js";
 import { sparks } from "../lightning/looks.js";
@@ -28,22 +29,26 @@ world.afterEvents.playerLeave.subscribe(({ playerId }) => void busy.delete(playe
 
 world.beforeEvents.playerInteractWithBlock.subscribe((event) => {
     const { block, blockFace, isFirstEvent, itemStack: stack, player } = event;
-    const holds = isHammer(stack);
+    const holds = isHammer(stack), at = block.location;
     if (event.cancel) {
         // It did something else already, such as telling how a battery works
         if (holds) busy.set(player.id, system.currentTick + BUSY);
         return;
     }
-    /** @type {(() => void) | undefined} */
+    /** @type {((block: import("@minecraft/server").Block) => void) | undefined} */
     let action;
-    if (holds && player.isSneaking) action = () => putDown(player, block, blockFace);
-    else if (holds && block.typeId === COIL) action = () => chargeAt(player, block);
-    else if (block.typeId === WHOLE && stack && !player.isSneaking && !isBlock(stack)) action = () => pickUp(player, block);
+    if (holds && player.isSneaking) action = (block) => putDown(player, block, blockFace);
+    else if (holds && block.typeId === COIL) action = (block) => chargeAt(player, block);
+    else if (block.typeId === WHOLE && stack && !player.isSneaking && !isBlock(stack)) action = (block) => pickUp(player, block);
     if (!action) return;
     event.cancel = true;
     busy.set(player.id, system.currentTick + BUSY);
     // It comes again and again as long as somebody holds the button
-    if (isFirstEvent) system.run(() => player.isValid && block.isValid && action?.());
+    if (isFirstEvent) system.run(() => {
+        // The one from the event doesn't know what its block keeps
+        const now = player.isValid ? blockAt(player.dimension, at) : undefined;
+        if (now) action?.(now);
+    });
 });
 
 /** Moves the charge of a tesla coil into the hammer that a player holds, or tells them why that doesn't work. @param {Player} player @param {import("@minecraft/server").Block} coil */

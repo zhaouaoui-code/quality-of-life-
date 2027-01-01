@@ -5,6 +5,7 @@ import { blockAt, playSound, sees, showParticle } from "../lib/places.js";
 import { every } from "../lib/ticks.js";
 import { add, distance, eyes, length, minus, normalize, times } from "../lib/vectors.js";
 import { isAlive, isFriend, isPlayer, pvp } from "../lib/who.js";
+import { isVictim } from "../elementals/foes.js";
 import { sparks } from "../lightning/looks.js";
 import { rest, rests, wearDown } from "./hand.js";
 import { forget, giveBack, keep } from "./kept.js";
@@ -111,7 +112,6 @@ class Flight {
         // Gone with a command, for example, or where nothing is loaded any more
         const isLost = !entity.isValid || owner.dimension.id !== this.dimension.id || !isAlive(owner) || distance(owner.location, this.place) > TOO_FAR
             || this.returnTicks > MOST_HOME_TICKS || this.place.y < this.dimension.heightRange.min - 8;
-        console.info(`[TEST] note DEBUG ${system.currentTick} ${owner.name} lost ${isLost} valid ${entity.isValid} back ${this.returning} stuck ${this.stuckTicks} place ${JSON.stringify(this.place)} speed ${JSON.stringify(this.velocity)} loaded ${!!blockAt(this.dimension, add(this.place, this.velocity))} target ${this.target?.typeId} hits ${this.hits}`);
         if (isLost) {
             this.giveBack();
             return;
@@ -281,11 +281,12 @@ function returnTo(owner, hammer, slot) {
     else keep(owner, hammer, slot, true);
 }
 
-/** Everything that an arrow could hit, and end crystals. @param {Player} owner @param {Entity} entity */
+/** Everything that an arrow could hit: also boats, and end crystals. @param {Player} owner @param {Entity} entity */
 function canHit(owner, entity) {
     if (entity.typeId === CRYSTAL) return true;
-    if (!isAlive(entity) || entity.id === owner.id) return false;
-    if (isPlayer(entity)) return pvp() && /** @type {Player} */ (entity).getGameMode() !== "Spectator" && !isFriend(owner, entity);
+    // To the game everything has health, such as this hammer
+    if (!isVictim(entity) && !(isAlive(entity) && entity.typeId.startsWith("minecraft:"))) return false;
+    if (isPlayer(entity)) return pvp() && !isFriend(owner, entity);
     return entity.id !== owner.getComponent("minecraft:riding")?.entityRidingOn?.id;
 }
 

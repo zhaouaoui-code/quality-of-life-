@@ -748,6 +748,35 @@ test("probe: block entities", async (t) => {
     }
 });
 
+test("probe: leaps out of a fall", async (t) => {
+    const player = t.player(0, 0, 0);
+    await t.wait(10);
+    player.addEffect("resistance", 2000, { amplifier: 5 });
+    for (const [name, go] of [["knockback", () => player.applyKnockback({ x: 0, z: 0 }, 1.5)], ["cleared", () => { player.clearVelocity(); player.applyKnockback({ x: 0, z: 0 }, 1.5); }], ["impulse", () => player.applyImpulse({ x: 0, y: 1.58 - player.getVelocity().y, z: 0 })]]) {
+        player.teleport(t.at(0.5, 20, 0.5));
+        await t.wait(12);
+        const way = [`speed ${player.getVelocity().y.toFixed(2)}`];
+        go();
+        for (let i = 0; i < 20; i++) {
+            way.push(t.relative(player.location).y.toFixed(2));
+            await t.wait(1);
+        }
+        t.log(name, way.join(" "));
+        await t.wait(40);
+    }
+    // What a block from a before event knows
+    t.set(2, 0, 0, `${Q}battery`);
+    t.block(2, 0, 0).getComponent("minecraft:dynamic_properties").set("data", "test");
+    const listener = world.beforeEvents.playerInteractWithBlock.subscribe(({ block, player: by }) => {
+        if (by.id !== player.id) return;
+        const at = block.location;
+        system.run(() => t.log("its block", !!block.getComponent("minecraft:dynamic_properties"), block.getComponent("minecraft:dynamic_properties")?.get("data"), "a new one", t.dimension.getBlock(at).getComponent("minecraft:dynamic_properties")?.get("data")));
+    });
+    t.cleanup.push(() => world.beforeEvents.playerInteractWithBlock.unsubscribe(listener));
+    player.setItem(new ItemStack("minecraft:iron_sword"), 0, true);
+    await use(t, player, 2, 0, 0, Direction.Up);
+});
+
 test("probe: slots", async (t) => {
     const player = t.player(0, 0, 0);
     await t.wait(10);
