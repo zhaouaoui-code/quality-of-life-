@@ -6,7 +6,7 @@ A tame goat has 30 health instead of 10.
 ## Your goat
 
 - It follows you like a wolf, and turns up next to you when it falls too far behind, unless it is on a lead.
-- Use your **empty hand** on it to let it stay where it is, and again to take it along. Only you can do that.
+- Use your **empty hand** on it to let it stay where it is, and again to take it along. Only you can do that. If it is on a lead, that comes off first.
 - When it is hurt, each coffee berry heals 4 health.
 - Wheat, buckets, leads, name tags and boats work as before. If both parents are tame, the kid is yours from the start.
 - It doesn't leap about or ram others at random any more, so it keeps its horns.

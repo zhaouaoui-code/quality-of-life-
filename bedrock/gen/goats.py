@@ -38,6 +38,7 @@ def is_not(name):
 # Nobody that a goat rams, no matter who started it: those who help people, and what isn't alive. Ore gremlins only count as such so that wardens and withers leave them alone.
 SPARED = [is_not("villager"), is_not("barista"), is_not("wandering_trader"), is_not("irongolem"), {"any_of": [is_not("inanimate"), is_family("gremlin")]}]
 HAS_TARGET = {"test": "has_target", "subject": "self", "value": True}
+NO_LEAD = {"test": "is_leashed", "subject": "self", "value": False}
 IS_WILD = {"test": "is_tamed", "subject": "other", "value": False}
 # Those that leave people alone until somebody hurts them. Spiders do so in the light.
 PEACEFUL = [is_not("zombie_pigman"), is_not("enderman"), {"any_of": [is_not("piglin"), is_family("piglin_brute")]},
@@ -45,7 +46,6 @@ PEACEFUL = [is_not("zombie_pigman"), is_not("enderman"), {"any_of": [is_not("pig
 # Who has a name or is on a lead belongs to somebody
 NOBODYS = [{**IS_WILD, "test": test} for test in ("is_tamed", "has_nametag", "is_leashed")]
 DANGEROUS = [{"any_of": [is_family("monster"), is_family("hoglin")]}, *PEACEFUL, *NOBODYS, *SPARED]
-
 
 
 def does(*states):
@@ -67,7 +67,8 @@ def telling(event, text):
     """Tells it to stay or to follow, with an empty hand."""
     return {
         "on_interact": {
-            "filters": {"all_of": [is_family("player"), {"test": "is_owner", "subject": "other", "value": True}, {"test": "all_slots_empty", "subject": "other", "value": "main_hand"}]},
+            # An empty hand takes off a lead first, as the game does
+            "filters": {"all_of": [is_family("player"), {"test": "is_owner", "subject": "other", "value": True}, {"test": "all_slots_empty", "subject": "other", "value": "main_hand"}, NO_LEAD]},
             "event": full(event), "target": "self",
         },
         "swing": True, "cooldown": 0.3, "interact_text": text,
@@ -113,7 +114,7 @@ def add_groups(groups, components):
         "minecraft:behavior.jump_to_block": components["minecraft:behavior.jump_to_block"],
         "minecraft:behavior.follow_owner": {"priority": 5, "speed_multiplier": 0.9, "start_distance": 8, "stop_distance": 2, "post_teleport_distance": 2},
         # Like a wolf: not too far away for a fight either
-        "minecraft:behavior.teleport_to_owner": {"priority": 1, "filters": {"all_of": [{"test": "owner_distance", "operator": ">", "value": 24}, HAS_TARGET, {"test": "is_leashed", "subject": "self", "value": False}]}},
+        "minecraft:behavior.teleport_to_owner": {"priority": 1, "filters": {"all_of": [{"test": "owner_distance", "operator": ">", "value": 24}, HAS_TARGET, NO_LEAD]}},
         "minecraft:behavior.owner_hurt_by_target": {"priority": 1, "entity_types": foes(is_not("player"))},
         # The game would also ram the other pets of its owner
         "minecraft:behavior.owner_hurt_target": {"priority": 1, "entity_types": foes(IS_WILD)},
@@ -179,7 +180,8 @@ def add_events(events):
     events[full("goat_told_to_follow")] = {"trigger": full("goat_follows")}
     events[full("goat_told_to_stay")] = {"trigger": full("goat_stays")}
     events[full("goat_lowers_head")] = {"set_property": {STATE: "runs"}}
-    events[full("goat_raises_head")] = {"set_property": {STATE: "follows"}}
+    # Events that others trigger come last, so it may have been told to stay by then
+    events[full("goat_raises_head")] = {"sequence": [{"filters": does("runs"), "set_property": {STATE: "follows"}}]}
     events[full("goat_rammed")] = {"sequence": [{**step, "filters": does("follows", "runs")} for step in change(["goat_rests"], ["goat_rams"], "rests")]}
     events[full("goat_rested")] = {"sequence": [{**step, "filters": does("rests")} for step in change(["goat_rams"], ["goat_rests"], "follows")]}
 

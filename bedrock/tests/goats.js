@@ -154,15 +154,14 @@ test("staying and following", async (t) => {
     t.ok(lead.isLeashed, "it takes no lead");
     t.equal(state(one), "follows", "after a lead");
     await use(t, p, one);
-    t.log("after an empty hand, on a lead", lead.isLeashed, state(one));
-    if (state(one) === "stays") await use(t, p, one);
-    if (lead.isLeashed) lead.unleash();
+    t.ok(!lead.isLeashed, "an empty hand doesn't take off the lead");
+    t.equal(state(one), "follows", "after the lead came off");
     q.teleport({ ...one.location, x: one.location.x + 2 });
     await t.wait(5);
     lead.leashTo(q);
     p.teleport(t.at(-30, 0, -20));
     await t.wait(100);
-    t.log("on the lead of somebody else", lead.isLeashed, "away from", distance(one, q), "and its owner", distance(one, p));
+    t.ok(lead.isLeashed && distance(one, q) < 5, "it runs away from who holds its lead");
 }, { ticks: 1600 });
 
 test("following on foot", async (t) => {
