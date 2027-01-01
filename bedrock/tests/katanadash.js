@@ -1186,13 +1186,14 @@ const fireOf = (e) => e.getComponent("minecraft:onfire")?.onFireTicksRemaining ?
  * Tells what it did, how long they burn from it and in the end, how far they were pushed along the way and to the side, and what they have lost in the end.
  * @param {"sword" | "swing" | "cuts" | "dash"} how
  */
-async function hitOnce(t, player, how, type, enchantments = {}, { off = {}, x = 0.5, z = 3.5, near = 2, after = 14, walks = false, ready = (/** @type {any} */ _) => {} } = {}) {
+async function hitOnce(t, player, how, type, enchantments = {}, { off = {}, x = 0.5, z = 3.5, near = 2, after = 14, health = 0, walks = false, ready = (/** @type {any} */ _) => {}, tries = 4 } = {}) {
     const mob = still(t, type, 0, 3);
     mob.addEffect("health_boost", 20000, { amplifier: 9, showParticles: false });
     if (walks) mob.removeEffect("slowness");
     await ready(mob);
     await t.wait(2);
     healthOf(mob).resetToMaxValue();
+    if (health) healthOf(mob).setCurrentValue(health);
     const main = made(how === "sword" ? SWORD : DASH, 0, enchantments), start = healthOf(mob).currentValue;
     let lost = 0, fire = 0, slow, from = mob.location, left = start;
     const look = () => {
@@ -1228,6 +1229,11 @@ async function hitOnce(t, player, how, type, enchantments = {}, { off = {}, x = 
     }
     const moved = mob.isValid ? mob.location : from, worn = wearOf(player), burns = mob.isValid ? fireOf(mob) : 0;
     if (mob.isValid) mob.remove();
+    // Some throw the player back in the moment of the click
+    if (!lost && how !== "dash" && tries > 1) {
+        t.log("the click missed a", type);
+        return hitOnce(t, player, how, type, enchantments, { off, x, z, near, after, health, walks, ready, tries: tries - 1 });
+    }
     return { lost, fire, burns, slow, worn, far: round(moved.z - from.z), aside: round(moved.x - from.x), total: round(start - left) };
 }
 
@@ -1286,10 +1292,7 @@ test("Fire Aspect", async (t) => {
         player.runCommand("clear @s porkchop");
         player.runCommand("clear @s cooked_porkchop");
         t.entities("minecraft:item").forEach((item) => item.remove());
-        await hitOnce(t, player, how, "hoglin", enchantments, { after: 40, ready: async (mob) => {
-            // It is healed once more after this
-            system.runTimeout(() => { if (mob.isValid) healthOf(mob).setCurrentValue(3); }, 6);
-        } });
+        await hitOnce(t, player, how, "hoglin", enchantments, { after: 40, health: 3 });
         t.log("a hoglin that dies from", how, enchantments, "drops", found());
         t.ok(found()[meat] > 0 && Object.values(found()).filter((amount) => amount).length === 1, `what a hoglin drops after a ${how}`);
     }
