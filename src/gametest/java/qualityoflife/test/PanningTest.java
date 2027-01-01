@@ -410,9 +410,10 @@ public class PanningTest {
 				setBiomeOfWater(helper, Biomes.RIVER);
 			});
 
+			// They all look at the same block, because there can be a border of two chunks beside it.
 			Map<String, Vec3[]> places = Map.of(
 					"on the other side", new Vec3[] {new Vec3(3.5, 1.0, 4.5), new Vec3(1.5, 1.88, 1.5)},
-					"with wet feet", new Vec3[] {new Vec3(3.5, 1.0, 3.5), new Vec3(2.5, 1.88, 2.0)},
+					"with wet feet", new Vec3[] {new Vec3(3.5, 1.0, 3.5), new Vec3(1.9, 1.88, 1.9)},
 					"at their own feet", new Vec3[] {new Vec3(1.5, 1.0, 1.5), new Vec3(1.5, 1.88, 1.51)});
 			places.forEach((where, place) -> {
 				CoffeeTest.ground(helper, Blocks.STONE);
