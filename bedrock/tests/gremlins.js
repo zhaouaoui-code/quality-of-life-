@@ -519,7 +519,23 @@ test("they appear in the dark and not near lights", async (t) => {
         const p = t.relative(at);
         t.ok(p.y === 0 && Math.hypot(p.x - 0.5, p.z - 0.5) > 15 && Math.hypot(p.x - 0.5, p.z - 0.5) < 41, `a place at ${JSON.stringify(p)}`);
     }
-    t.ok(first.made.every((m) => world.getEntity(m.id).getProperty(`${ID}deepslate`) === true), "not of deepslate");
+    // What they are made of is set by an event, which may come after the answer
+    const ofStone = (made) => made.map((m) => world.getEntity(m.id)).filter((e) => e.getProperty(`${ID}deepslate`) !== true);
+    let early = ofStone(first.made).length;
+    await t.wait(2);
+    let wrong = ofStone(first.made);
+    for (let i = 0; i < 25 && wrong.length === 0; i++) {
+        removeAll(t);
+        const { made } = await ask(t, "near", { at: center, times: 8 });
+        early += ofStone(made).length;
+        await t.wait(2);
+        wrong = ofStone(made);
+    }
+    t.log("not of deepslate yet when the answer came", early, "later", wrong.length);
+    t.equal(wrong.map((e) => `${e.typeId} ${JSON.stringify(t.relative(e.location))} on ${t.dimension.getBlock({ ...e.location, y: e.location.y - 0.5 })?.typeId}`).join(), "", "not of deepslate");
+    removeAll(t);
+    first.made = (await ask(t, "near", { at: center, times: 12 })).made;
+    t.equal(first.made.length, 8, "how many come again");
     world.getEntity(first.made[0].id).nameTag = "Eins";
     world.getEntity(first.made[1].id).nameTag = "Zwei";
     await t.wait(2);
