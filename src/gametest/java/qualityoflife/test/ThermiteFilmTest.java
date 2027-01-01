@@ -5,12 +5,15 @@ import java.util.List;
 
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.ChatVisiblity;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
@@ -30,6 +33,9 @@ public class ThermiteFilmTest extends Playthrough {
 	/** So many pictures of a clip on one sheet, or the computer that puts them together has too little memory. */
 	private static final int PART = 120;
 	private BlockPos base = BlockPos.ZERO;
+	private List<BlockPos> longRow = List.of();
+	private String clip;
+	private int frame;
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
@@ -38,6 +44,7 @@ public class ThermiteFilmTest extends Playthrough {
 		}
 
 		this.context = context;
+		TestWorldSave save;
 
 		try (TestSingleplayerContext singleplayer = context.worldBuilder().setUseConsistentSettings(false).adjustSettings(settings -> {
 			settings.setSeed("mushrooms");
@@ -52,9 +59,20 @@ public class ThermiteFilmTest extends Playthrough {
 			command("recipe give @a *");
 			context.waitTicks(150);
 			step("a grove", this::findGrove);
+			step("only gunpowder lights it", this::clickOnIt);
+			step("a row", () -> filmRow("ferrite-row", false));
+			step("a row from the side", () -> filmRow("ferrite-side", true));
 			step("a vein", this::filmVein);
 			step("lava", this::filmLava);
 			step("a hill", this::filmHill);
+			step("while nobody is there", this::leaveItAlone);
+			step("before the world is closed", this::lightLongRow);
+			save = singleplayer.getWorldSave();
+		}
+
+		try (TestSingleplayerContext singleplayer = save.open()) {
+			this.world = singleplayer;
+			step("after it was opened again", this::finishLongRow);
 		}
 
 		finish();
@@ -163,6 +181,133 @@ public class ThermiteFilmTest extends Playthrough {
 
 	private static String part(String name, int tick) {
 		return name + "-" + (char) ('a' + tick / PART);
+	}
+
+	/** With flint and steel and a fire charge nothing happens but the words. */
+	private void clickOnIt() {
+		command("time set 6000");
+		clear();
+		server(level -> put(level, at(0, 0, 2), Ferrite.THERMITE));
+
+		for (Item item : List.of(Items.FLINT_AND_STEEL, Items.FIRE_CHARGE)) {
+			ActionBar.text = "";
+			stand(0.5, 0.0, 0.3, new ItemStack(item));
+			lookAt(spot(0.5, 0.6, 2.0));
+			context.waitTicks(5);
+			context.getInput().pressKey(options -> options.keyUse);
+			context.waitTicks(5);
+			check(ActionBar.text.equals("Only gunpowder, lava or burning thermite lights it"), "With " + item + " it says " + ActionBar.text);
+			photographWithHud("ferrite-words-" + BuiltInRegistries.ITEM.getKey(item).getPath().replace('_', '-'));
+			check(onServer(level -> level.getBlockState(at(0, 0, 2)).is(Ferrite.THERMITE) && level.getBlockState(at(0, 1, 2)).isAir()), "It burns");
+		}
+	}
+
+	private void use(ItemStack stack, Vec3 target) {
+		server(level -> player().setItemInHand(InteractionHand.MAIN_HAND, stack));
+		lookAt(target);
+		roll(8);
+		context.getInput().pressKey(options -> options.keyUse);
+		roll(5);
+	}
+
+	private void roll(int ticks) {
+		for (int i = 0; i < ticks; i++) {
+			filmOne(part(clip, frame), frame % PART);
+			frame++;
+			context.waitTick();
+		}
+	}
+
+	/** Somebody pours gunpowder to one end of a row and lights it. Once with their own eyes, and once from the side. */
+	private void filmRow(String name, boolean isFromTheSide) {
+		command("time set 9000");
+		clear();
+		List<BlockPos> row = new ArrayList<>();
+		server(level -> {
+			for (int x = 0; x <= 8; x++) {
+				row.add(at(x, 0, x < 5 ? 5 : 6));
+			}
+
+			row.add(at(4, 0, 6));
+			row.forEach(pos -> put(level, pos, Ferrite.THERMITE));
+		});
+		clip = name;
+		frame = 0;
+		stand(-2.2, 0.0, 2.6, new ItemStack(Items.GUNPOWDER, 16));
+
+		if (isFromTheSide) {
+			context.runOnClient(client -> SideCamera.put(client, spot(3.4, 2.6, -1.0), spot(3.0, 0.3, 5.0)));
+			context.waitTicks(3);
+		}
+
+		for (int x = -1; x >= -3; x--) {
+			use(new ItemStack(Items.GUNPOWDER, 16 + x), spot(x + 0.5, 0.0, 5.5));
+		}
+
+		use(new ItemStack(Items.FLINT_AND_STEEL), spot(-2.5, 0.03, 5.5));
+
+		for (int tick = 0; tick < 215; tick++) {
+			if (!isFromTheSide) {
+				double part = Math.clamp(tick / 90.0, 0.0, 1.0);
+				lookAt(spot(-2.5, 0.0, 5.5).lerp(spot(5.0, 0.4, 5.8), part * part * (3.0 - 2.0 * part)));
+			}
+
+			roll(1);
+		}
+
+		context.runOnClient(SideCamera::remove);
+		context.waitTicks(20);
+		long left = onServer(level -> row.stream().filter(pos -> !level.getFluidState(pos).isSource()).count());
+		check(left == 0, left + " blocks of the row are no lava");
+	}
+
+	/** In a trench, so that the lava stays there. */
+	private List<BlockPos> longRow() {
+		clear();
+		List<BlockPos> row = new ArrayList<>();
+		server(level -> {
+			for (int x = -13; x <= 13; x++) {
+				row.add(at(x, -2, 8));
+				row.add(at(x, -2, 10));
+			}
+
+			row.add(at(13, -2, 9));
+			row.forEach(pos -> put(level, pos, Ferrite.THERMITE));
+			level.setBlockAndUpdate(at(-13, -1, 8), Dynamite.GUNPOWDER_FUSE.defaultBlockState());
+			GunpowderFuseBlock.ignite(level, at(-13, -1, 8));
+		});
+		return row;
+	}
+
+	private long burned(List<BlockPos> row) {
+		return onServer(level -> row.stream().filter(pos -> level.getFluidState(pos).isSource()).count());
+	}
+
+	/** So far away that the land is no longer loaded. */
+	private void leaveItAlone() {
+		List<BlockPos> row = longRow();
+		context.waitTicks(100);
+		goTo(Level.OVERWORLD, base.getX() + 2000, 200, base.getZ());
+		waitUntil(level -> !level.isLoaded(base), 400, "The land is still loaded");
+		context.waitTicks(200);
+		goTo(Level.OVERWORLD, base.getX(), base.getY() + 6, base.getZ());
+		long before = burned(row);
+		context.waitTicks(12 * row.size());
+		System.out.println("PLAYTHROUGH measured: " + before + " of " + row.size() + " were lava when somebody came back, and then " + burned(row));
+		check(before < row.size() && burned(row) == row.size(), "Only " + burned(row) + " of " + row.size() + " are lava");
+	}
+
+	private void lightLongRow() {
+		longRow = longRow();
+		context.waitTicks(100);
+		System.out.println("PLAYTHROUGH measured: " + burned(longRow) + " of " + longRow.size() + " are lava when the world is closed");
+	}
+
+	private void finishLongRow() {
+		long before = burned(longRow);
+		context.waitTicks(12 * longRow.size());
+		System.out.println("PLAYTHROUGH measured: " + before + " were lava when it was opened again, and then " + burned(longRow));
+		check(before < longRow.size() && burned(longRow) == longRow.size(), "Only " + burned(longRow) + " of " + longRow.size() + " are lava");
 	}
 
 	private static int front(int x, int y) {

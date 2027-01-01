@@ -61,6 +61,7 @@
 			"qualityoflife.test.CoffeeTreePlaythroughTest",
 			"qualityoflife.test.ElementalPlaythroughTest",
 			"qualityoflife.test.FerriteCavePlaythroughTest",
+			"qualityoflife.test.FerriteFilmTest",
 			"qualityoflife.test.ThermiteFilmTest",
 			"qualityoflife.test.FrenchPressPlaythroughTest",
 			"qualityoflife.test.GoatPlaythroughTest",

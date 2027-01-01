@@ -1,6 +1,9 @@
 package qualityoflife.building;
 
+import java.util.function.Predicate;
+
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
@@ -14,4 +17,13 @@ public interface Findable {
 	int reach();
 
 	BlockPos middle(StructureStart start);
+
+	/**
+	 * Whether there can be one that starts in this chunk. Most of them need the right biome right there.
+	 *
+	 * @param square the sides of the squares in which the game asks once, in chunks
+	 */
+	default boolean isPossible(ChunkPos start, int square, Predicate<ChunkPos> isRightBiome) {
+		return isRightBiome.test(start);
+	}
 }

@@ -177,7 +177,7 @@ public final class BuildingSearch {
 				for (int z = -ring; z <= ring; z += Math.abs(x) == ring ? 1 : 2 * ring) {
 					ChunkPos chunk = placement.getPotentialStructureChunk(state.getLevelSeed(), (cellX + x) * placement.spacing(), (cellZ + z) * placement.spacing());
 
-					if (hasRightBiome(chunk) && placement.isStructureChunk(state, chunk.x(), chunk.z())) {
+					if (structure().isPossible(chunk, placement.spacing(), this::hasRightBiome) && placement.isStructureChunk(state, chunk.x(), chunk.z())) {
 						places.add(new Place(chunk, null, Math.hypot(Math.max(0, Math.abs(chunk.getMiddleBlockX() - from.getX()) - reach), Math.max(0, Math.abs(chunk.getMiddleBlockZ() - from.getZ()) - reach))));
 					}
 				}

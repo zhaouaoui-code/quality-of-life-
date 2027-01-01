@@ -40,6 +40,8 @@ public class FerriteCaveStructure extends Structure implements Findable {
 	/** How far the smallest and the largest caves go to each side, in blocks. */
 	private static final double SMALLEST = 11.0;
 	private static final double LARGEST = 58.0;
+	/** Chunks further away than 8 don't hear of the cave, so it ends before that. In blocks. */
+	private static final int FURTHEST = 112;
 	/** Lower than this there isn't enough rock for a cave. */
 	private static final int LOWEST_GROUND = 45;
 	/** How many chunks away from the middle the next village or outpost has to be, whose houses reach far, and how many everything else, such as a ruined portal with its lava. */
@@ -61,7 +63,14 @@ public class FerriteCaveStructure extends Structure implements Findable {
 
 	@Override
 	public int reach() {
-		return 5;
+		return 6;
+	}
+
+	@Override
+	public boolean isPossible(ChunkPos start, int square, Predicate<ChunkPos> isRightBiome) {
+		int cornerX = Math.floorDiv(start.x(), square) * square;
+		int cornerZ = Math.floorDiv(start.z(), square) * square;
+		return ChunkPos.rangeClosed(new ChunkPos(cornerX, cornerZ), new ChunkPos(cornerX + square - 1, cornerZ + square - 1)).anyMatch(isRightBiome);
 	}
 
 	@Override
@@ -72,22 +81,18 @@ public class FerriteCaveStructure extends Structure implements Findable {
 	@Override
 	protected Optional<GenerationStub> findGenerationPoint(GenerationContext context) {
 		ChunkPos chunk = context.chunkPos();
-		int x = chunk.getMiddleBlockX();
-		int y = biomeHeight(context.chunkGenerator(), context.heightAccessor());
-		int z = chunk.getMiddleBlockZ();
+		RandomSpreadStructurePlacement placement = isAskedByHand(context) ? null : findPlacement(context);
+		Land land = new Land(context, placement);
+		CaveSites.Site site = placement == null ? land.isHigh(chunk.x(), chunk.z()) ? new CaveSites.Site(chunk.x(), chunk.z(), chunk.pack(), 4) : null
+				: sites.computeIfAbsent(context.randomState(), world -> new CaveSites()).find(chunk.x(), chunk.z(), land);
 
-		// Almost everywhere the search ends here.
-		if (!context.validBiome().test(context.biomeResolver().getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(y), QuartPos.fromBlock(z)))) {
+		if (site == null) {
 			return Optional.empty();
 		}
 
-		RandomSpreadStructurePlacement placement = isAskedByHand(context) ? null : findPlacement(context);
-		Land land = new Land(context, placement);
-		CaveSites.Site site = placement == null ? land.isHigh(chunk.x(), chunk.z()) ? new CaveSites.Site(chunk.x(), chunk.z(), 4) : null
-				: sites.computeIfAbsent(context.randomState(), world -> new CaveSites()).find(chunk.x(), chunk.z(), () -> land);
-
-		return Optional.ofNullable(site).map(found -> new GenerationStub(new BlockPos(x, y, z), pieces -> {
-			FerriteCavePiece cave = dig(land, context.random().nextLong(), x, z, found.inland());
+		BlockPos middle = new BlockPos(site.chunkX() * 16 + 8, biomeHeight(context.chunkGenerator(), context.heightAccessor()), site.chunkZ() * 16 + 8);
+		return Optional.of(new GenerationStub(middle, pieces -> {
+			FerriteCavePiece cave = dig(land, context.random().nextLong(), middle, site);
 
 			if (cave != null) {
 				pieces.addPiece(cave);
@@ -96,13 +101,13 @@ public class FerriteCaveStructure extends Structure implements Findable {
 	}
 
 	/** Small ones more often than large ones, and large ones only below large groves. */
-	private static @Nullable FerriteCavePiece dig(Land land, long seed, int x, int z, int inland) {
+	private static @Nullable FerriteCavePiece dig(Land land, long seed, BlockPos middle, CaveSites.Site site) {
 		Random random = new Random(seed);
-		double largest = Math.min(LARGEST, 10 + 13 * inland);
+		double largest = Math.min(LARGEST, 10 + 13 * site.inland());
 		double reach = SMALLEST + (largest - SMALLEST) * Math.pow(random.nextDouble(), 1.4);
 		double dice = random.nextDouble();
-		CaveLook look = dice < 0.26 ? CaveLook.OPENING : dice < 0.68 ? CaveLook.SPIKE : CaveLook.HIDDEN;
-		CavePlan plan = CavePlan.make(land, seed, x, z, reach, look);
+		CaveLook look = dice < 0.26 ? CaveLook.OPENING : dice < 0.77 ? CaveLook.SPIKE : CaveLook.HIDDEN;
+		CavePlan plan = CavePlan.make(land, seed, middle.getX(), middle.getZ(), reach, FURTHEST - 16 * site.distanceToStart(), look);
 		return plan == null ? null : new FerriteCavePiece(plan, seed, CaveLand.BOTTOM + land.column(plan.showX(), plan.showZ()).length);
 	}
 
@@ -167,9 +172,13 @@ public class FerriteCaveStructure extends Structure implements Findable {
 		}
 
 		@Override
-		public boolean isStart(int chunkX, int chunkZ) {
-			ChunkPos start = placement.getPotentialStructureChunk(context.seed(), chunkX, chunkZ);
-			return start.x() == chunkX && start.z() == chunkZ && placement.applyAdditionalChunkRestrictions(chunkX, chunkZ, context.seed());
+		public int square() {
+			return placement.spacing();
+		}
+
+		@Override
+		public long start(int chunkX, int chunkZ) {
+			return placement.getPotentialStructureChunk(context.seed(), chunkX, chunkZ).pack();
 		}
 
 		@Override

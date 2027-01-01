@@ -8,16 +8,16 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
-import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 
 /**
- * Decides which cherry groves of a world have a ferrite cave, and in which chunk it starts.
+ * Decides which cherry groves of a world have a ferrite cave, and in which chunk its middle is.
  *
- * <p>The game asks for each start chunk by itself, in any order and from many threads. So whoever is asked first looks at the
- * whole grove, and always comes to the same result, because everything here follows from the land alone. The results are only
- * remembered to save time.
+ * <p>The game only asks in one chunk of each square of chunks. Small groves often have none of them, so the cave may also be
+ * somewhere else in that square. Each time somebody has to look at the whole grove, in any order and from many threads, and
+ * always comes to the same result, because everything here follows from the land alone. The results are only remembered to save
+ * time.
  */
 final class CaveSites {
 	/** At least this many chunks are between the middles of two caves. */
@@ -33,7 +33,7 @@ final class CaveSites {
 	private static final int MAX_LOOKS = 6;
 	/** In the middle of large groves one place is as good as another, this many chunks away from the edge. */
 	private static final int INLAND = 4;
-	private static final int MAX_ANSWERS = 1 << 15;
+	private static final int MAX_ANSWERS = 1 << 16;
 
 	/** What there is to know about a world. All of it has to follow from its seed and its settings. */
 	interface Land {
@@ -42,15 +42,25 @@ final class CaveSites {
 		/** Whether the middle of this chunk belongs to a cherry grove. */
 		boolean isGrove(int chunkX, int chunkZ);
 
-		/** Whether the game asks for a cave in this chunk. */
-		boolean isStart(int chunkX, int chunkZ);
+		/** The sides of the squares in which the game asks once for a cave, in chunks. */
+		int square();
+
+		/** The chunk in which the game asks for the whole square with this one. */
+		long start(int chunkX, int chunkZ);
 
 		/** Whether the ground there is dry and high enough, and nothing else is near. */
 		boolean fits(int chunkX, int chunkZ);
 	}
 
-	/** @param inland how many chunks it is away from the edge of the grove, at least 1 */
-	record Site(int chunkX, int chunkZ, int inland) {
+	/**
+	 * @param start the chunk in which the game asks for it, which is not far away
+	 * @param inland how many chunks it is away from the edge of the grove, at least 1
+	 */
+	record Site(int chunkX, int chunkZ, long start, int inland) {
+		/** In chunks. */
+		int distanceToStart() {
+			return Math.max(Math.abs(chunkX - unpackX(start)), Math.abs(chunkZ - unpackZ(start)));
+		}
 	}
 
 	/** @param rank of two that are too near to each other, the one with the lower number goes */
@@ -59,60 +69,67 @@ final class CaveSites {
 
 	private static final Grove VAST = new Grove(null, 0, true);
 
-	/** What is known already for start chunks. */
+	/** What is known already about chunks with cherries. */
 	private final Map<Long, Grove> groves = remember();
 	/** For the squares of vast land. */
 	private final Map<Long, Grove> cells = remember();
 
-	/** The cave that starts in this chunk, or null if none starts here. */
-	synchronized @Nullable Site find(int chunkX, int chunkZ, Supplier<Land> landOfWorld) {
-		Grove grove = groves.get(pack(chunkX, chunkZ));
+	/** The cave for which the game asks in this chunk, or null if there is none. */
+	synchronized @Nullable Site find(int startX, int startZ, Land land) {
+		int cornerX = Math.floorDiv(startX, land.square()) * land.square();
+		int cornerZ = Math.floorDiv(startZ, land.square()) * land.square();
 
-		// Almost always the search ends here.
-		if (grove != null && !grove.isVast && (grove.site == null || grove.site.chunkX != chunkX || grove.site.chunkZ != chunkZ)) {
-			return null;
+		for (int i = 0; i < land.square() * land.square(); i++) {
+			int chunkX = cornerX + i / land.square();
+			int chunkZ = cornerZ + i % land.square();
+
+			// Almost always the search ends here.
+			if (land.isGrove(chunkX, chunkZ)) {
+				Grove grove = grove(land, chunkX, chunkZ);
+
+				if (grove.site != null && grove.site.chunkX == chunkX && grove.site.chunkZ == chunkZ && !isTooNear(land, grove)) {
+					return grove.site;
+				}
+			}
 		}
 
-		Land land = landOfWorld.get();
-		grove = grove(land, chunkX, chunkZ);
-		Site site = grove.site;
+		return null;
+	}
 
-		if (site == null || site.chunkX != chunkX || site.chunkZ != chunkZ) {
-			return null;
-		}
-
-		for (int x = chunkX - DISTANCE; x <= chunkX + DISTANCE; x++) {
-			for (int z = chunkZ - DISTANCE; z <= chunkZ + DISTANCE; z++) {
-				if (Math.hypot(x - chunkX, z - chunkZ) < DISTANCE && land.isStart(x, z) && land.isGrove(x, z)) {
+	/** Whether another one is too near to it that goes first. */
+	private boolean isTooNear(Land land, Grove grove) {
+		for (int x = grove.site.chunkX - DISTANCE; x <= grove.site.chunkX + DISTANCE; x++) {
+			for (int z = grove.site.chunkZ - DISTANCE; z <= grove.site.chunkZ + DISTANCE; z++) {
+				if (Math.hypot(x - grove.site.chunkX, z - grove.site.chunkZ) < DISTANCE && land.isGrove(x, z)) {
 					Grove other = grove(land, x, z);
 
 					if (other.site != null && other.site.chunkX == x && other.site.chunkZ == z && other.rank > grove.rank) {
-						return null;
+						return true;
 					}
 				}
 			}
 		}
 
-		return site;
+		return false;
 	}
 
-	private Grove grove(Land land, int startX, int startZ) {
-		Grove grove = groves.get(pack(startX, startZ));
+	private Grove grove(Land land, int chunkX, int chunkZ) {
+		Grove grove = groves.get(pack(chunkX, chunkZ));
 
 		if (grove == null) {
-			grove = explore(land, startX, startZ);
+			grove = explore(land, chunkX, chunkZ);
 		}
 
-		return grove.isVast ? cells.computeIfAbsent(pack(Math.floorDiv(startX, VAST_CELL), Math.floorDiv(startZ, VAST_CELL)), cell -> chooseInCell(land, unpackX(cell), unpackZ(cell))) : grove;
+		return grove.isVast ? cells.computeIfAbsent(pack(Math.floorDiv(chunkX, VAST_CELL), Math.floorDiv(chunkZ, VAST_CELL)), cell -> chooseInCell(land, unpackX(cell), unpackZ(cell))) : grove;
 	}
 
-	/** Looks at the whole grove, and remembers the answer for all of its start chunks. */
-	private Grove explore(Land land, int startX, int startZ) {
+	/** Looks at the whole grove, and remembers the answer for all of its chunks. */
+	private Grove explore(Land land, int firstX, int firstZ) {
 		Map<Long, Integer> chunks = new HashMap<>();
 		ArrayDeque<Long> waiting = new ArrayDeque<>();
 		List<Long> edge = new ArrayList<>();
-		chunks.put(pack(startX, startZ), 0);
-		waiting.add(pack(startX, startZ));
+		chunks.put(pack(firstX, firstZ), 0);
+		waiting.add(pack(firstX, firstZ));
 
 		while (!waiting.isEmpty() && chunks.size() <= MAX_GROVE) {
 			long chunk = waiting.poll();
@@ -139,13 +156,12 @@ final class CaveSites {
 			}
 		}
 
-		List<Long> starts = chunks.keySet().stream().filter(chunk -> land.isStart(unpackX(chunk), unpackZ(chunk))).toList();
-		Grove grove = chunks.size() > MAX_GROVE ? VAST : choose(land, chunks, edge, starts);
-		starts.forEach(start -> groves.put(start, grove));
+		Grove grove = chunks.size() > MAX_GROVE ? VAST : choose(land, chunks, edge);
+		chunks.keySet().forEach(chunk -> groves.put(chunk, grove));
 		return grove;
 	}
 
-	private static Grove choose(Land land, Map<Long, Integer> chunks, List<Long> edge, List<Long> starts) {
+	private static Grove choose(Land land, Map<Long, Integer> chunks, List<Long> edge) {
 		// Whichever chunk was asked first, this one is always the same.
 		Random random = new Random(land.seed() ^ chunks.keySet().stream().min(Comparator.naturalOrder()).orElseThrow() * 0x9E3779B97F4A7C15L);
 		long rank = random.nextLong();
@@ -156,12 +172,13 @@ final class CaveSites {
 
 		measureInland(chunks, edge);
 		long salt = random.nextLong();
-		List<Long> order = starts.stream().sorted(Comparator.<Long>comparingInt(chunk -> -Math.min(INLAND, chunks.get(chunk)))
-				.thenComparingLong(chunk -> new Random(chunk ^ salt).nextLong()).thenComparingLong(chunk -> chunk)).limit(MAX_LOOKS).toList();
+		// Large ones reach so far that they have to be where the game asks for them.
+		List<Long> order = chunks.keySet().stream().sorted(Comparator.<Long>comparingInt(chunk -> -Math.min(INLAND, chunks.get(chunk)))
+				.thenComparingInt(chunk -> land.start(unpackX(chunk), unpackZ(chunk)) == chunk ? 0 : 1).thenComparingLong(chunk -> new Random(chunk ^ salt).nextLong()).thenComparingLong(chunk -> chunk)).limit(MAX_LOOKS).toList();
 
 		for (long chunk : order) {
 			if (land.fits(unpackX(chunk), unpackZ(chunk))) {
-				return new Grove(new Site(unpackX(chunk), unpackZ(chunk), chunks.get(chunk)), rank, false);
+				return new Grove(new Site(unpackX(chunk), unpackZ(chunk), land.start(unpackX(chunk), unpackZ(chunk)), chunks.get(chunk)), rank, false);
 			}
 		}
 
@@ -197,8 +214,8 @@ final class CaveSites {
 				int x = cellX * VAST_CELL + DISTANCE / 2 + random.nextInt(VAST_CELL - DISTANCE);
 				int z = cellZ * VAST_CELL + DISTANCE / 2 + random.nextInt(VAST_CELL - DISTANCE);
 
-				if (land.isStart(x, z) && land.isGrove(x, z) && land.fits(x, z)) {
-					return new Grove(new Site(x, z, INLAND), rank, false);
+				if (land.start(x, z) == pack(x, z) && land.isGrove(x, z) && land.fits(x, z)) {
+					return new Grove(new Site(x, z, pack(x, z), INLAND), rank, false);
 				}
 			}
 		}
@@ -215,7 +232,7 @@ final class CaveSites {
 		};
 	}
 
-	private static long pack(int x, int z) {
+	static long pack(int x, int z) {
 		return x & 0xFFFFFFFFL | (long) z << 32;
 	}
 

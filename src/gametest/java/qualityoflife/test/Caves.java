@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -18,6 +19,7 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -80,10 +82,10 @@ final class Caves {
 	/**
 	 * From one place to wherever one can get on foot and back again, with jumps of one block and swimming.
 	 *
-	 * @return for every place where one can stand the one before it
+	 * @return for every place where one can stand the one before it, the nearest first
 	 */
 	static Map<BlockPos, BlockPos> walk(BlockGetter level, BlockPos start, BoundingBox box, int drop) {
-		Map<BlockPos, BlockPos> before = new HashMap<>();
+		Map<BlockPos, BlockPos> before = new LinkedHashMap<>();
 		ArrayDeque<BlockPos> waiting = new ArrayDeque<>();
 		before.put(start, start);
 		waiting.add(start);
@@ -143,7 +145,7 @@ final class Caves {
 
 	/** What the real world has become where one cave is. */
 	record Report(FerriteCavePiece cave, Map<String, Integer> counts, int walkedCave, int walkedElsewhere, int walkedWithDrops, List<String> problems) {
-		private int count(String name) {
+		int count(String name) {
 			return counts.getOrDefault(name, 0);
 		}
 
@@ -194,6 +196,7 @@ final class Caves {
 
 			if (cave.isHollow(at)) {
 				counts.merge("hollow", 1, Integer::sum);
+				counts.merge("hollow below cherries", level.getBiome(at.atY(cave.show().getY())).is(Biomes.CHERRY_GROVE) ? 1 : 0, Integer::sum);
 
 				if (!state.getFluidState().isEmpty()) {
 					counts.merge(state.getFluidState().is(FluidTags.LAVA) ? "lava" : state.getFluidState().isSource() ? "water" : "running water", 1, Integer::sum);
@@ -243,6 +246,29 @@ final class Caves {
 				(int) drops.keySet().stream().filter(pos -> isElsewhere(level, cave, pos)).count(), problems);
 	}
 
+	/** How long each chunk takes, of a cave that is there already. Only for that, because what was made there is different afterwards. */
+	static String buildAgain(ServerLevel level, FerriteCavePiece cave) {
+		ChunkPos middle = chunk(cave);
+		StructureStart start = in(world(level), middle.x(), middle.z(), 9).stream().filter(one -> FerriteCavePiece.of(one).show().equals(cave.show())).findFirst().orElseThrow();
+		List<Long> times = new ArrayList<>();
+		BoundingBox box = start.getBoundingBox();
+		load(level, box.inflatedBy(16));
+
+		ChunkPos.rangeClosed(new ChunkPos(box.minX() >> 4, box.minZ() >> 4), new ChunkPos(box.maxX() >> 4, box.maxZ() >> 4)).forEach(chunk -> {
+			long time = System.nanoTime();
+			start.placeInChunk(level, level.structureManager(), level.getChunkSource().getGenerator(), level.getRandom(),
+					new BoundingBox(chunk.getMinBlockX(), level.getMinY(), chunk.getMinBlockZ(), chunk.getMaxBlockX(), level.getMaxY(), chunk.getMaxBlockZ()), chunk);
+			times.add(System.nanoTime() - time);
+		});
+		return "%d chunks, %.1f ms each, the longest took %.1f ms".formatted(times.size(), times.stream().mapToLong(Long::longValue).average().orElseThrow() / 1e6, Collections.max(times) / 1e6);
+	}
+
+	static int countThermite(ServerLevel level, FerriteCavePiece cave) {
+		BoundingBox box = cave.cave().inflatedBy(12);
+		load(level, box);
+		return (int) BlockPos.betweenClosedStream(box).filter(pos -> level.getBlockState(pos).is(Ferrite.THERMITE)).count();
+	}
+
 	private static boolean isStone(BlockState state) {
 		return state.is(BlockTags.BASE_STONE_OVERWORLD);
 	}
@@ -284,12 +310,12 @@ final class Caves {
 				&& BlockPos.betweenClosedStream(log.offset(-1, -1, -1), log.offset(1, -1, 1)).noneMatch(pos -> level.getBlockState(pos).is(BlockTags.LOGS));
 	}
 
-	/** Torches everywhere where one can walk, so that one sees something. */
-	static void light(ServerLevel level, FerriteCavePiece cave, int apart) {
+	/** Torches everywhere where one can walk, so that one sees something, but not in the way of somebody. */
+	static void light(ServerLevel level, FerriteCavePiece cave, int apart, Set<BlockPos> way) {
 		List<BlockPos> torches = new ArrayList<>();
 
 		for (BlockPos pos : walk(level, cave.room(), cave.cave().inflatedBy(20), 3).keySet().stream().sorted().toList()) {
-			if (level.getBlockState(pos).isAir() && level.getBlockState(pos.below()).isSolidRender() && torches.stream().noneMatch(other -> other.closerThan(pos, apart))) {
+			if (!way.contains(pos) && level.getBlockState(pos).isAir() && level.getBlockState(pos.below()).isSolidRender() && torches.stream().noneMatch(other -> other.closerThan(pos, apart))) {
 				level.setBlockAndUpdate(pos, Blocks.TORCH.defaultBlockState());
 				torches.add(pos);
 			}

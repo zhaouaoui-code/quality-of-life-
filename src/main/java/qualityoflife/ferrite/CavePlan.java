@@ -22,8 +22,6 @@ final class CavePlan {
 	/** The space between the grass and the highest air of the cave. */
 	static final int COVER = 5;
 	private static final int TRIES = 6;
-	/** Chunks further away than 8 don't hear of the cave, so it ends before that. */
-	private static final int FURTHEST = 112;
 	/** How many numbers each part of a spike has. */
 	static final int PART = 5;
 	private static final int[][] SIDES = {{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, 1, 0}, {0, -1, 0}};
@@ -34,6 +32,7 @@ final class CavePlan {
 	private final int middleX;
 	private final int middleZ;
 	private final double reach;
+	private final int furthest;
 	private CaveLook look;
 
 	private final int gridX;
@@ -129,11 +128,12 @@ final class CavePlan {
 	private record Pocket(int x, int z, int floor, int size) {
 	}
 
-	private CavePlan(CaveLand land, long seed, int middleX, int middleZ, double reach, CaveLook look, byte[][] columns, int gridX, int gridZ, int gridSize) {
+	private CavePlan(CaveLand land, long seed, int middleX, int middleZ, double reach, int furthest, CaveLook look, byte[][] columns, int gridX, int gridZ, int gridSize) {
 		this.land = land;
 		this.middleX = middleX;
 		this.middleZ = middleZ;
 		this.reach = reach;
+		this.furthest = furthest;
 		this.look = look;
 		this.columns = columns;
 		this.gridX = gridX;
@@ -145,9 +145,10 @@ final class CavePlan {
 
 	/**
 	 * @param reach about how far it goes to each side
+	 * @param furthest nothing of it is further away than this
 	 * @return a cave that one can walk through, or null if there is no room for one
 	 */
-	static @Nullable CavePlan make(CaveLand land, long seed, int middleX, int middleZ, double reach, CaveLook look) {
+	static @Nullable CavePlan make(CaveLand land, long seed, int middleX, int middleZ, double reach, int furthest, CaveLook look) {
 		int half = (int) Math.ceil((reach + 24) / GRID);
 		int size = 2 * half + 1;
 		byte[][] columns = new byte[size * size][];
@@ -158,7 +159,7 @@ final class CavePlan {
 
 		// Now and then the first one has a tunnel that nobody can walk through.
 		for (int i = 0; i < TRIES; i++) {
-			CavePlan plan = new CavePlan(land, seed + i * 7919L, middleX, middleZ, reach, look, columns, middleX - half * GRID, middleZ - half * GRID, size);
+			CavePlan plan = new CavePlan(land, seed + i * 7919L, middleX, middleZ, reach, furthest, look, columns, middleX - half * GRID, middleZ - half * GRID, size);
 
 			if (plan.build()) {
 				plan.furnish();
@@ -567,7 +568,7 @@ final class CavePlan {
 		int clashes = 0;
 
 		for (int i = 0; i < way.length(); i++) {
-			if (Math.max(Math.abs(way.x[i] - middleX), Math.abs(way.z[i] - middleZ)) > FURTHEST - 12 || way.floor[i] < 0 || way.floor[i] + way.high[i] > ground(way.x[i], way.z[i]) - COVER + 1 && way.openness == 0) {
+			if (Math.max(Math.abs(way.x[i] - middleX), Math.abs(way.z[i] - middleZ)) > furthest - 12 || way.floor[i] < 0 || way.floor[i] + way.high[i] > ground(way.x[i], way.z[i]) - COVER + 1 && way.openness == 0) {
 				clashes++;
 			}
 
@@ -810,12 +811,12 @@ final class CavePlan {
 			highY = Math.max(highY, highestGround(rooms.get(0)) + 2);
 		}
 
-		minX = Math.max(middleX - FURTHEST, (int) Math.floor(lowX));
+		minX = Math.max(middleX - furthest, (int) Math.floor(lowX));
 		minY = Math.max(CaveLand.BOTTOM + 4, (int) Math.floor(lowY));
-		minZ = Math.max(middleZ - FURTHEST, (int) Math.floor(lowZ));
-		sizeX = Math.min(middleX + FURTHEST, (int) Math.ceil(highX)) - minX + 1;
+		minZ = Math.max(middleZ - furthest, (int) Math.floor(lowZ));
+		sizeX = Math.min(middleX + furthest, (int) Math.ceil(highX)) - minX + 1;
 		sizeY = (int) Math.ceil(highY) - minY + 1;
-		sizeZ = Math.min(middleZ + FURTHEST, (int) Math.ceil(highZ)) - minZ + 1;
+		sizeZ = Math.min(middleZ + furthest, (int) Math.ceil(highZ)) - minZ + 1;
 		cells = new byte[sizeX * sizeY * sizeZ];
 	}
 

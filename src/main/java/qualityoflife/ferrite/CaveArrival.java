@@ -9,8 +9,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import org.jspecify.annotations.Nullable;
 
 import qualityoflife.building.TeleportCommand;
@@ -38,7 +41,9 @@ final class CaveArrival {
 		// Preferably from where one looks into the opening.
 		List<BlockPos> places = around(show, FURTHEST).filter(pos -> pos.distSqr(show) >= 9.0)
 				.sorted(Comparator.comparingDouble(pos -> Math.abs(Math.sqrt(pos.distSqr(show)) - best) + (isOpening ? 3.0 * Vec3.atLowerCornerOf(pos.subtract(show)).normalize().dot(inwards) : 0.0))).toList();
-		Vec3 other = null;
+		// Where high grass is in front of the eyes, and where a hill is.
+		Vec3 inTheGrass = null;
+		Vec3 behindTheHill = null;
 
 		for (BlockPos place : places) {
 			Vec3 feet = isSolid(cave.model(), place) ? TeleportCommand.findGround(level, place) : null;
@@ -48,16 +53,22 @@ final class CaveArrival {
 			}
 
 			Vec3 eyes = TeleportCommand.eyes(feet);
+			Vec3 front = thing.add(eyes.subtract(thing).normalize());
+			boolean isOpen = TeleportCommand.isOpen(level, eyes, front);
 
-			if (TeleportCommand.isOpen(level, eyes, thing.add(eyes.subtract(thing).normalize()))) {
-				other = feet;
-				break;
+			if (isOpen && isClear(level, eyes, front)) {
+				return arrive(player, level, feet, thing, start);
 			}
 
-			other = other == null ? feet : other;
+			inTheGrass = inTheGrass == null && isOpen ? feet : inTheGrass;
+			behindTheHill = behindTheHill == null ? feet : behindTheHill;
 		}
 
-		return other != null && TeleportCommand.stand(player, level, other, thing) ? Component.translatable(TeleportCommand.text(NAME, "success"), TeleportCommand.place(start)) : null;
+		return inTheGrass != null || behindTheHill != null ? arrive(player, level, inTheGrass != null ? inTheGrass : behindTheHill, thing, start) : null;
+	}
+
+	private static @Nullable Component arrive(ServerPlayer player, ServerLevel level, Vec3 feet, Vec3 thing, StructureStart start) {
+		return TeleportCommand.stand(player, level, feet, thing) ? Component.translatable(TeleportCommand.text(NAME, "success"), TeleportCommand.place(start)) : null;
 	}
 
 	private static @Nullable Component standAbove(ServerPlayer player, ServerLevel level, FerriteCavePiece cave, StructureStart start) {
@@ -76,6 +87,11 @@ final class CaveArrival {
 	private static Stream<BlockPos> around(BlockPos middle, int distance) {
 		int side = 2 * distance + 1;
 		return IntStream.range(0, side * side).mapToObj(i -> middle.offset(i % side - distance, 0, i / side - distance));
+	}
+
+	/** Whether no high grass hides what one looks at. */
+	private static boolean isClear(ServerLevel level, Vec3 eyes, Vec3 front) {
+		return level.clip(new ClipContext(eyes, eyes.lerp(front, 0.7), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, CollisionContext.empty())).getType() == HitResult.Type.MISS;
 	}
 
 	/** Not over the opening or right at its edge. */

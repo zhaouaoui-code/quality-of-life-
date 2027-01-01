@@ -1,36 +1,31 @@
 package qualityoflife.test;
 
-import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
-import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
-import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.player.ChatVisiblity;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.shapes.CollisionContext;
 
+import qualityoflife.QualityOfLife;
 import qualityoflife.ferrite.CaveLook;
 import qualityoflife.ferrite.FerriteCavePiece;
 
 /** Looks at ferrite caves in real worlds: counts what is in them, walks through them and takes pictures. */
-public class FerriteCavePlaythroughTest extends Playthrough {
-	private static final int RADIUS = 320;
+public class FerriteCavePlaythroughTest extends CavePlaythrough {
 	/** The server must not think for too long at once. */
 	private static final int CAVES = 24;
-	private List<FerriteCavePiece> caves = List.of();
-	private final List<FerriteCavePiece> seen = new ArrayList<>();
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
@@ -46,56 +41,6 @@ public class FerriteCavePlaythroughTest extends Playthrough {
 			step("blocks", this::measure);
 		});
 		finish();
-	}
-
-	private void play(String seed, Runnable steps) {
-		try (TestSingleplayerContext singleplayer = context.worldBuilder().setUseConsistentSettings(false).adjustSettings(settings -> {
-			settings.setSeed(seed);
-			settings.setGameMode(WorldCreationUiState.SelectedGameMode.CREATIVE);
-			settings.setAllowCommands(true);
-		}).create()) {
-			this.world = singleplayer;
-			context.getInput().resizeWindow(1280, 720);
-			context.runOnClient(client -> client.options.chatVisibility().set(ChatVisiblity.HIDDEN));
-			command("gamerule spawn_mobs false");
-			command("gamerule advance_time false");
-			command("weather clear");
-			command("time set 6000");
-			context.waitTicks(100);
-			steps.run();
-		}
-	}
-
-	private void findCaves() {
-		long time = System.nanoTime();
-		caves = onServer(level -> Caves.in(Caves.world(level), 0, 0, RADIUS).stream().map(FerriteCavePiece::of).toList());
-		Map<String, Integer> kinds = new HashMap<>();
-
-		for (FerriteCavePiece cave : caves) {
-			kinds.merge(Caves.size(cave), 1, Integer::sum);
-			kinds.merge(cave.look().name(), 1, Integer::sum);
-		}
-
-		System.out.println("PLAYTHROUGH measured: " + caves.size() + " caves " + kinds + ", found after " + (System.nanoTime() - time) / 1000000 + " ms");
-		check(caves.size() > 10, "Too few caves");
-	}
-
-	private FerriteCavePiece next(CaveLook look, String size) {
-		FerriteCavePiece cave = caves.stream().filter(one -> Caves.is(one, look, size) && !seen.contains(one)).findFirst().orElse(caves.getFirst());
-		seen.add(cave);
-		return cave;
-	}
-
-	/** With the command, as players do. */
-	private void teleport(FerriteCavePiece cave) {
-		goTo(Level.OVERWORLD, cave.show().getX(), cave.show().getY() + 30, cave.show().getZ());
-		server(level -> player().setGameMode(GameType.CREATIVE));
-		command("execute as @p at @s run teleport ferrite_cave");
-		context.waitTicks(20);
-		world.getConnection().waitForChunksRender();
-		Vec3 feet = onServer(level -> player().position());
-		System.out.println("PLAYTHROUGH measured: " + cave.look() + " at " + cave.show().toShortString() + ", the player came to " + feet + ", on " + onServer(level -> level.getBlockState(BlockPos.containing(feet).below())));
-		check(feet.distanceTo(Vec3.atBottomCenterOf(cave.show())) < 24.0, "The player is somewhere else");
 	}
 
 	private void photographAbove() {
@@ -129,7 +74,7 @@ public class FerriteCavePlaythroughTest extends Playthrough {
 			goTo(Level.OVERWORLD, cave.room().getX() + 0.5, cave.room().getY(), cave.room().getZ() + 0.5);
 			server(level -> {
 				Caves.load(level, cave.cave().inflatedBy(20));
-				Caves.light(level, cave, 7);
+				Caves.light(level, cave, 6, Set.of());
 			});
 			context.waitTicks(20);
 			number++;
@@ -152,7 +97,7 @@ public class FerriteCavePlaythroughTest extends Playthrough {
 		double most = 0.0;
 
 		for (BlockPos place : places) {
-			if (which == 2 && place.closerThan(cave.room(), 14.0)) {
+			if (which == 2 && place.closerThan(cave.room(), Math.min(24.0, cave.cave().getXSpan() / 3.0))) {
 				continue;
 			}
 
@@ -163,9 +108,11 @@ public class FerriteCavePlaythroughTest extends Playthrough {
 
 				for (int i = 0; i < 15; i++) {
 					Vec3 way = Vec3.directionFromRotation(-16.0F + 16.0F * (i / 5), turn * 30.0F + 14.0F * (i % 5 - 2));
-					HitResult hit = level.clip(new ClipContext(eyes, eyes.add(way.scale(26.0)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
+					BlockHitResult hit = level.clip(new ClipContext(eyes, eyes.add(way.scale(26.0)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
 					double distance = hit.getLocation().distanceTo(eyes);
-					sum += distance < 2.5 ? -6.0 : Math.sqrt(distance);
+					// Not into the caves of the land.
+					boolean isFerrite = BuiltInRegistries.BLOCK.getKey(level.getBlockState(hit.getBlockPos()).getBlock()).getNamespace().equals(QualityOfLife.MOD_ID);
+					sum += distance < 2.5 ? -6.0 : isFerrite ? Math.sqrt(distance) : 0.0;
 				}
 
 				if (sum > most) {
@@ -180,20 +127,33 @@ public class FerriteCavePlaythroughTest extends Playthrough {
 
 	private void measure() {
 		Set<String> problems = new HashSet<>();
+		Map<FerriteCavePiece, Integer> thermite = new LinkedHashMap<>();
 		int joined = 0;
-		int count = 0;
 
 		for (FerriteCavePiece cave : caves.stream().filter(one -> !seen.contains(one)).limit(CAVES).toList()) {
 			long time = System.nanoTime();
 			Caves.Report report = onServer(level -> Caves.report(level, cave));
 			System.out.println("PLAYTHROUGH measured: " + report + " after " + (System.nanoTime() - time) / 1000000 + " ms");
 			problems.addAll(report.problems());
+			thermite.put(cave, report.count("thermite"));
 			joined += report.isJoined() ? 1 : 0;
-			count++;
 			context.waitTicks(2);
 		}
 
-		System.out.println("PLAYTHROUGH measured: " + joined + " of " + count + " caves are joined to others");
+		System.out.println("PLAYTHROUGH measured: " + joined + " of " + thermite.size() + " caves are joined to others");
+		context.waitTicks(200);
+		thermite.forEach((cave, before) -> {
+			int now = onServer(level -> Caves.countThermite(level, cave));
+
+			if (now != before) {
+				problems.add("At " + cave.show().toShortString() + " " + now + " of " + before + " blocks of thermite are left");
+			}
+		});
+
+		for (String size : List.of("small", "middle", "big")) {
+			thermite.keySet().stream().filter(cave -> Caves.size(cave).equals(size)).findFirst().ifPresent(cave -> System.out.println("PLAYTHROUGH measured: " + size + " cave: " + onServer(level -> Caves.buildAgain(level, cave))));
+		}
+
 		check(problems.isEmpty(), problems.toString());
 	}
 }
