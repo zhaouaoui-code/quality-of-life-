@@ -1,13 +1,13 @@
 // TNT with something inside: what lights it, and what happens then.
 import { system, world } from "@minecraft/server";
-import { useUp, wearOut } from "../lib/items.js";
 import { blockAt, playSound, tntExplodes } from "../lib/places.js";
 import { every } from "../lib/ticks.js";
 import { explode, findBroken, onBlast } from "./blast.js";
 import { blockOf, primedOf, TNT } from "./kinds.js";
+import { burns, isStruck, onLighter } from "./lighters.js";
 import { isWet, resistanceOf } from "./matter.js";
 import { digs, spares } from "./mining.js";
-import { mayChange, sayDisabled } from "./rules.js";
+import { sayDisabled } from "./rules.js";
 import { spill } from "./spill.js";
 
 /** @typedef {import("@minecraft/server").Block} Block */
@@ -108,46 +108,21 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
             if (powerLevel > 0) prime(block);
         },
         onNeighborChanged(event) {
-            console.warn(`[dyn] tnt neighbor ${JSON.stringify(event.getChanges())}`);
-            for (const change of event.getChanges()) console.warn(Object.entries(change).map(([k, v]) => `${k}=${typeof v === "object" ? JSON.stringify(v.getAllStates?.() ?? v) + (v.type?.id ?? "") : v}`).join(" "));
+            if (tntExplodes() && isStruck(event.block, event.getChanges())) prime(event.block);
         },
         onBreak({ block, blockDestructionSource, brokenBlockPermutation }) {
-            console.warn(`[dyn] onBreak ${brokenBlockPermutation.type.id} now ${block.typeId} by ${blockDestructionSource?.typeId}`);
+            // Fire has burned it
+            if (blockDestructionSource?.typeId.endsWith("fire") && tntExplodes()) light(block.dimension, block.bottomCenter(), brokenBlockPermutation.type.id);
         },
     });
 });
 
-const LIGHTERS = new Set(["minecraft:flint_and_steel", "minecraft:fire_charge"]);
-
-/**
- * Lets flint and steel and fire charges do something with a block. The game would put fire beside it.
- * @param {(block: Block) => boolean} test @param {(block: Block, player: import("@minecraft/server").Player) => boolean} ignite says whether it could be lit
- */
-export function onLighter(test, ignite) {
-    world.beforeEvents.playerInteractWithBlock.subscribe((event) => {
-        const { block, itemStack, player } = event;
-        if (!itemStack || !LIGHTERS.has(itemStack.typeId) || !test(block) || !mayChange(player)) return;
-        event.cancel = true;
-        if (!event.isFirstEvent) return;
-        const charge = itemStack.typeId === "minecraft:fire_charge";
-        system.run(() => {
-            if (!player.isValid || !block.isValid || !ignite(block, player)) return;
-            playSound(player.dimension, charge ? "item.firecharge.use" : "fire.ignite", block.center(), { pitch: Math.random() * 0.4 + 0.8 });
-            if (charge) useUp(player);
-            else wearOut(player);
-        });
-    });
-}
 onLighter(isTnt, (block, player) => {
     if (tntExplodes()) return prime(block);
     sayDisabled(player);
     return false;
 });
-
-// Burning arrows and the fireballs of blazes light it
 world.afterEvents.projectileHitBlock.subscribe((event) => {
     const { block } = event.getBlockHit();
     if (isTnt(block) && burns(event.projectile)) prime(block);
 });
-/** @param {Entity} projectile */
-export const burns = (projectile) => projectile.isValid && (projectile.hasComponent("minecraft:onfire") || projectile.typeId === "minecraft:small_fireball" || projectile.typeId === "minecraft:fireball");

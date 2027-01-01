@@ -206,19 +206,20 @@ def picture_frames(texture):
 
 
 def build_cloud(pack, plain):
-    """Only its place counts. What one sees of it are particles."""
-    pack.name(f"entity.{full('gas_cloud')}.name", pack.java_names["entity.quality_of_life.gas_cloud"])
-    pack.behavior("entities/gas_cloud.json", {"format_version": "1.26.70", "minecraft:entity": {
-        "description": {"identifier": full("gas_cloud"), "is_summonable": True, "is_spawnable": False, "spawn_category": "misc"},
-        "components": {
-            "minecraft:type_family": {"family": ["inanimate", "quality_of_life_gas_cloud"]},
-            "minecraft:collision_box": {"width": 0.01, "height": 0.01},
-            "minecraft:physics": {"has_gravity": False, "has_collision": False},
-            "minecraft:persistent": {},
-            "minecraft:fire_immune": {},
-        }}})
+    """Only its place counts. What one sees of it are particles. The other one is what mobs look for when they have lost somebody in smoke."""
+    for name in ("gas_cloud", "gas_decoy"):
+        pack.name(f"entity.{full(name)}.name", pack.java_names["entity.quality_of_life.gas_cloud"])
+        pack.behavior(f"entities/{name}.json", {"format_version": "1.26.70", "minecraft:entity": {
+            "description": {"identifier": full(name), "is_summonable": True, "is_spawnable": False, "spawn_category": "misc"},
+            "components": {
+                "minecraft:type_family": {"family": ["inanimate", "quality_of_life_gas_cloud"]},
+                "minecraft:collision_box": {"width": 0.01, "height": 0.01},
+                "minecraft:physics": {"has_gravity": False, "has_collision": False},
+                "minecraft:persistent": {},
+                "minecraft:fire_immune": {},
+            }}})
+        client(pack, name, {"default": pack.texture("particle/smoke_puff_0")}, f"geometry.{NS}.gas_cloud", {}, [], [plain])
     pack.geometry("entity/gas_cloud", f"{NS}.gas_cloud", [{"name": "nothing", "pivot": [0, 0, 0]}], (16, 16))
-    client(pack, "gas_cloud", {"default": pack.texture("particle/smoke_puff_0")}, f"geometry.{NS}.gas_cloud", {}, [], [plain])
 
 
 def build(pack, sticks, bombs, tnt):

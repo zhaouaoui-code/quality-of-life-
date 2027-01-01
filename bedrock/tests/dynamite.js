@@ -18,6 +18,18 @@ function throwDown(t, type, x = 0.5, y = 2, z = 0.5) {
     entity.getComponent("minecraft:projectile").shoot({ x: 0, y: -1, z: 0 });
     return entity;
 }
+/** Uses what somebody holds on a block, as with one tap. */
+async function use(t, player, x, y, z, face = Direction.Up) {
+    player.useItemInSlotOnBlock(0, t.at(x, y, z), face);
+    await t.wait(2);
+    player.stopInteracting();
+    await t.wait(3);
+}
+/** How worn out the tool in somebody's hand is. */
+const wear = (t, player) => {
+    const stack = t.held(player);
+    return stack?.getComponent("minecraft:durability").damage;
+};
 const primed = (t, type) => t.entities(`${Q}primed_${type}`);
 const clouds = (t) => t.entities(`${Q}gas_cloud`).map((entity) => JSON.parse(entity.nameTag || "{}"));
 const average = (list) => list.reduce((sum, n) => sum + n, 0) / list.length;
@@ -103,6 +115,7 @@ test("what sticks do to others", async (t) => {
     const player = t.player(0, 0, 10);
     const lost = [];
     for (let i = 0; i < 6; i++) {
+        t.fill(-4, -3, -4, 4, -1, 4, "minecraft:stone");
         const husk = t.spawn("minecraft:husk", 0, 0, 0);
         husk.addEffect("slowness", 2000, { amplifier: 10 });
         await t.wait(5);
@@ -181,6 +194,8 @@ test("fire sticks", async (t) => {
 }, { ticks: 1000 });
 
 test("soul fire that fades", async (t) => {
+    t.player(0, 0, 8);
+    await t.wait(5);
     t.fill(-2, -1, -2, 2, -1, 2, "minecraft:stone");
     t.set(0, 0, 0, `${Q}fading_soul_fire`);
     const cow = t.spawn("minecraft:cow", 0, 0, 0);
@@ -241,11 +256,11 @@ test("mining TNT leaves ores", async (t) => {
     await t.wait(10);
     player.setItem(new ItemStack("minecraft:flint_and_steel"), 0, true);
     await t.wait(2);
-    player.useItemInSlotOnBlock(0, t.at(0, 0, 0), Direction.Up);
+    await use(t, player, 0, 0, 0);
     await t.wait(2);
     t.equal(t.block(0, 0, 0).typeId, "minecraft:air", "the block of TNT");
     t.equal(primed(t, "mining_tnt").length, 1, "lit TNT");
-    t.equal(t.held(player).getComponent("minecraft:durability").damage, 1, "wear of flint and steel");
+    t.equal(wear(t, player), 1, "wear of flint and steel");
     await t.until(() => primed(t, "mining_tnt").length === 0, 100, "explosion");
     await t.wait(3);
     for (const [i, ore] of ores.entries()) t.equal(t.block((i % 3) - 1, -2, Math.floor(i / 3) - 1).typeId, `minecraft:${ore}`, "ore");
@@ -268,13 +283,13 @@ test("what lights TNT", async (t) => {
         t.set(0, 0, 0, Q + type);
         player.setItem(new ItemStack("minecraft:flint_and_steel"), 0, true);
         await t.wait(3);
-        player.useItemInSlotOnBlock(0, t.at(0, 0, 0), Direction.Up);
+        await use(t, player, 0, 0, 0);
         await expectLit(type, "flint and steel");
     }
     t.set(0, 0, 0, `${Q}fire_tnt`);
     player.setItem(new ItemStack("minecraft:fire_charge", 2), 0, true);
     await t.wait(3);
-    player.useItemInSlotOnBlock(0, t.at(0, 0, 0), Direction.Up);
+    await use(t, player, 0, 0, 0);
     await expectLit("fire_tnt", "a fire charge");
     t.equal(t.held(player)?.amount, 1, "fire charges left");
 
@@ -304,6 +319,13 @@ test("what lights TNT", async (t) => {
     t.ok(fuse >= 10 && fuse < 30, `a fuse of ${fuse}`);
     t.equal(t.dropped(`${Q}fire_tnt`), 0, "dropped TNT");
     await expectLit("fire_tnt", "an explosion");
+    // And the other way round
+    t.fill(-4, 0, -4, 4, 0, 4, "minecraft:air");
+    t.set(2, 0, 0, "minecraft:tnt");
+    t.dimension.spawnEntity(`${Q}primed_mining_tnt`, t.at(0.5, 0, 0.5));
+    await t.until(() => t.entities("minecraft:tnt").length === 1, 100, "normal TNT lit by our explosion");
+    t.entities("minecraft:tnt")[0].remove();
+    t.fill(-6, -3, -6, 6, -1, 6, "minecraft:stone");
 
     t.set(0, 0, 0, `${Q}mining_tnt`);
     const shoot = (burning) => {
@@ -339,15 +361,15 @@ test("TNT in adventure mode", async (t) => {
     t.set(2, 0, 0, `${Q}gunpowder_fuse`);
     player.setItem(new ItemStack("minecraft:flint_and_steel"), 0, true);
     await t.wait(2);
-    player.useItemInSlotOnBlock(0, t.at(0, 0, 0), Direction.Up);
+    await use(t, player, 0, 0, 0);
     await t.wait(3);
-    player.useItemInSlotOnBlock(0, t.at(2, 0, 0), Direction.Up);
+    await use(t, player, 2, 0, 0);
     await t.wait(3);
     t.equal(t.block(0, 0, 0).typeId, `${Q}fire_tnt`, "TNT");
     t.equal(t.block(2, 0, 0).permutation.getState(`${Q}burning`), 0, "gunpowder");
     player.setItem(new ItemStack("minecraft:gunpowder", 2), 0, true);
     await t.wait(2);
-    player.useItemInSlotOnBlock(0, t.at(4, -1, 0), Direction.Up);
+    await use(t, player, 4, -1, 0);
     await t.wait(3);
     t.equal(t.block(4, 0, 0).typeId, "minecraft:air", "poured gunpowder");
 });
@@ -363,14 +385,14 @@ test("all TNT goes off", async (t) => {
         await t.until(() => !tnt.isValid, 100, `explosion of ${type}`);
         const ticks = system.currentTick - start;
         await t.wait(3);
-        const fire = t.count(-10, -5, -10, 10, 4, 10, "minecraft:fire");
-        const soul = t.count(-10, -5, -10, 10, 4, 10, `${Q}fading_soul_fire`);
+        const fire = t.count(-10, -3, -10, 10, 4, 10, "minecraft:fire");
+        const soul = t.count(-10, -3, -10, 10, 4, 10, `${Q}fading_soul_fire`);
         ends.push([type, ticks, holes(t), fire, soul, clouds(t)]);
         t.near(ticks, 80, 3, `ticks until ${type} goes off`);
         t.ok(holes(t) > 20, `${type} made no hole`);
         if (type === "fire_tnt") t.ok(fire >= 6 && fire < 60, `${fire} flames`);
         if (type === "soul_fire_tnt") t.ok(soul >= 6 && soul < 60, `${soul} blue flames`);
-        t.fill(-10, -5, -10, 10, 4, 10, "minecraft:air");
+        t.fill(-10, -3, -10, 10, 4, 10, "minecraft:air");
         for (const cloud of t.entities(`${Q}gas_cloud`)) cloud.remove();
     }
     for (const end of ends) t.log(end);
@@ -401,10 +423,7 @@ test("pouring gunpowder", async (t) => {
     await t.wait(10);
     player.setItem(new ItemStack("minecraft:gunpowder", 10), 0, true);
     await t.wait(2);
-    const pour = async (x, y, z, face = Direction.Up) => {
-        player.useItemInSlotOnBlock(0, t.at(x, y, z), face);
-        await t.wait(3);
-    };
+    const pour = (x, y, z) => use(t, player, x, y, z);
     await pour(0, -1, 0);
     t.ok(isPowder(t, 0, 0, 0), "no powder on the ground");
     t.equal(t.held(player).amount, 9, "left");
@@ -485,10 +504,10 @@ test("how gunpowder burns", async (t) => {
     t.equal(shape(t, 12, 0, 0), "-s-s", "next to the TNT");
     player.setItem(new ItemStack("minecraft:flint_and_steel"), 0, true);
     await t.wait(2);
-    player.useItemInSlotOnBlock(0, t.at(0, 0, 0), Direction.Up);
+    await use(t, player, 0, 0, 0);
     const start = system.currentTick;
     await t.until(() => shape(t, 0, 0, 0).endsWith("1"), 5, "lit by flint and steel");
-    t.equal(t.held(player).getComponent("minecraft:durability").damage, 1, "wear");
+    t.equal(wear(t, player), 1, "wear");
     await t.until(() => shape(t, 4, 0, 0).length === 5, 40, "the flame runs");
     const four = system.currentTick - start;
     await t.until(() => primed(t, "mining_tnt").length === 1, 80, "the TNT at the end");
@@ -556,7 +575,7 @@ test("what lights gunpowder", async (t) => {
     powder(t, [0, 0, 0]);
     player.setItem(new ItemStack("minecraft:fire_charge", 2), 0, true);
     await t.wait(2);
-    player.useItemInSlotOnBlock(0, t.at(0, 0, 0), Direction.Up);
+    await use(t, player, 0, 0, 0);
     await lit("a fire charge");
     t.equal(t.held(player)?.amount, 1, "fire charges left");
     powder(t, [0, 0, 0]);
@@ -653,69 +672,130 @@ test("what gas does", async (t) => {
     t.ok(!inside.getEffect("nausea"), "dizzy forever");
 }, { ticks: 900 });
 
-test("do mobs lose players", async (t) => {
+const ARMOR = { Head: "helmet", Chest: "chestplate", Legs: "leggings", Feet: "boots" };
+
+test("what makes mobs turn away", async (t) => {
     // What the game itself does: nothing is asked for here, it is only written down
-    const player = t.player(0, 0, 0, { mode: GameMode.Survival });
+    const player = t.player(0, 0, 0);
     player.addEffect("resistance", 4000, { amplifier: 4, showParticles: false });
     await t.wait(10);
-    for (const type of ["husk", "skeleton", "creeper", "spider", "pillager", "zombified_piglin"]) {
-        for (const armor of [false, true]) {
-            for (const slot of ["Head", "Chest", "Legs", "Feet"]) player.getComponent("minecraft:equippable").setEquipment(EquipmentSlot[slot], armor ? new ItemStack(`minecraft:iron_${{ Head: "helmet", Chest: "chestplate", Legs: "leggings", Feet: "boots" }[slot]}`) : undefined);
+    for (const slot of Object.keys(ARMOR)) t.wear(player, slot, `minecraft:iron_${ARMOR[slot]}`);
+    for (const type of ["husk", "skeleton", "creeper"]) {
+        for (const amount of [0, 0.01, 0.5]) {
             player.teleport(t.at(0.5, 0, 0.5));
             const mob = t.spawn(`minecraft:${type}`, 0, 0, 9);
-            mob.addEffect("slowness", 4000, { amplifier: 10 });
             mob.addEffect("fire_resistance", 4000);
             const found = await t.until(() => mob.target?.id === player.id, 100, "").catch(() => -1);
-            player.addEffect("invisibility", 400, { showParticles: false });
-            const lost = await t.until(() => !mob.target, 200, "").catch(() => -1);
-            const again = lost < 0 ? -2 : await t.until(() => mob.target, 60, "").catch(() => -1);
-            player.removeEffect("invisibility");
-            const seen = await t.until(() => mob.target, 100, "").catch(() => -1);
-            // Does something else distract it?
-            const other = t.spawn(`${Q}gas_cloud`, 0, 0, 12);
-            const hurt = mob.applyDamage(1, { cause: "entityAttack", damagingEntity: other });
-            await t.wait(2);
-            const distracted = mob.target?.typeId;
-            other.remove();
-            await t.wait(1);
-            const after = mob.target?.typeId;
+            const place = t.relative(mob.location);
+            const decoy = t.spawn(`${Q}gas_cloud`, Math.floor(place.x), Math.floor(place.y) - 3, Math.floor(place.z));
+            const before = t.health(mob);
+            const hurt = mob.applyDamage(amount, { cause: "entityAttack", damagingEntity: decoy });
+            const targets = [];
+            for (let i = 0; i < 10; i++) {
+                await t.wait(i < 2 ? 1 : 10);
+                targets.push(mob.target ? mob.target.typeId.split(":")[1] : "-");
+            }
+            const moved = t.relative(mob.location);
+            const after = t.health(mob);
+            decoy.remove();
             const back = await t.until(() => mob.target?.id === player.id, 60, "").catch(() => -1);
-            t.log(type, "armor", armor, "found", found, "lost", lost, "again", again, "seen", seen, "hurt", hurt, "distracted", distracted, "after", after, "back", back);
+            t.log(type, "amount", amount, "found", found, "hurt", hurt, before, after, "targets", targets.join(" "), "at", [place.x, place.z, moved.x, moved.z].map((n) => n.toFixed(1)), "back", back);
+            mob.remove();
+            await t.wait(2);
+        }
+        for (const effect of ["blindness", "darkness"]) {
+            const mob = t.spawn(`minecraft:${type}`, 0, 0, 9);
+            mob.addEffect("fire_resistance", 4000);
+            await t.until(() => mob.target?.id === player.id, 100, "").catch(() => -1);
+            const given = mob.addEffect(effect, 100)?.typeId;
+            const lost = await t.until(() => !mob.target, 60, "").catch(() => -1);
+            t.log(type, effect, given, "lost", lost);
             mob.remove();
             await t.wait(2);
         }
     }
-}, { ticks: 8000 });
+}, { ticks: 5000 });
+
+test("mobs lose players in smoke", async (t) => {
+    const player = t.player(0, 0, 0);
+    player.addEffect("resistance", 4000, { amplifier: 4, showParticles: false });
+    await t.wait(10);
+    for (const armor of [false, true]) {
+        for (const slot of Object.keys(ARMOR)) t.wear(player, slot, armor ? `minecraft:iron_${ARMOR[slot]}` : "minecraft:air");
+        for (const type of ["husk", "skeleton"]) {
+            player.teleport(t.at(0.5, 0, 0.5));
+            const mob = t.spawn(`minecraft:${type}`, 0, 0, 14);
+            mob.addEffect("slowness", 4000, { amplifier: 10 });
+            mob.addEffect("fire_resistance", 4000);
+            await t.until(() => mob.target?.id === player.id, 100, `${type} sees the player`);
+            throwDown(t, "smoke_bomb", 1.5, 2, 0.5);
+            const lost = await t.until(() => mob.target?.id !== player.id, 100, `${type} loses the player, armor ${armor}`);
+            let seen = 0;
+            for (let i = 0; i < 100; i++) {
+                await t.wait(1);
+                if (mob.target?.id === player.id) seen++;
+            }
+            t.log(type, "armor", armor, "lost after", lost, "then seen for", seen, "target", mob.target?.typeId, "decoys", t.entities(`${Q}gas_decoy`).length, "health", t.health(mob), "invisible", player.getEffect("invisibility")?.duration);
+            t.ok(seen < 10, `${type} saw the player in the smoke for ${seen} ticks, armor ${armor}`);
+            for (const cloud of t.entities(`${Q}gas_cloud`)) cloud.remove();
+            const again = await t.until(() => mob.target?.id === player.id, 100, `${type} sees the player again, armor ${armor}`);
+            t.log(type, "sees again after", again);
+            t.equal(t.entities(`${Q}gas_decoy`).length, 0, "decoys left");
+            mob.remove();
+            await t.wait(3);
+        }
+    }
+    // Fumes hide nobody
+    const mob = t.spawn("minecraft:husk", 0, 0, 14);
+    mob.addEffect("slowness", 4000, { amplifier: 10 });
+    throwDown(t, "nausea_bomb", 1.5, 2, 0.5);
+    await t.until(() => mob.target?.id === player.id, 100, "a husk sees the player through fumes");
+    await t.wait(80);
+    t.equal(mob.target?.id, player.id, "the target of the husk in fumes");
+}, { ticks: 3000 });
 
 test("dispensers", async (t) => {
-    const dispense = async (item, before) => {
-        t.fill(-3, 0, -3, 3, 3, 12, "minecraft:air");
+    const clear = async () => {
+        t.fill(-3, 0, -3, 3, 4, 3, "minecraft:air");
         for (const entity of t.dimension.getEntities({ location: t.at(0, 0, 0), maxDistance: 30, excludeTypes: ["minecraft:player"] })) entity.remove();
-        t.set(0, 1, 0, "minecraft:dispenser", { facing_direction: 3, triggered_bit: false });
-        t.set(0, 0, 1, "minecraft:stone");
-        before?.();
+        await t.wait(1);
+    };
+    /** Puts something into a dispenser and sets it off. */
+    const dispense = async (item, facing = 3, front) => {
+        await clear();
+        t.set(0, 1, 0, "minecraft:dispenser", { facing_direction: facing, triggered_bit: false });
+        front?.();
         t.block(0, 1, 0).getComponent("minecraft:inventory").container.setItem(0, item);
         await t.wait(3);
         t.set(-1, 1, 0, "minecraft:redstone_block");
-        const seen = [];
-        for (let i = 0; i < 14; i++) {
-            await t.wait(1);
-            for (const entity of t.dimension.getEntities({ location: t.at(0, 0, 0), maxDistance: 30, excludeTypes: ["minecraft:player"] })) {
-                const place = t.relative(entity.location);
-                if (seen.length < 6) seen.push([i, entity.typeId.split(":")[1], place.x.toFixed(2), place.y.toFixed(2), place.z.toFixed(2), entity.getComponent("minecraft:item")?.itemStack.typeId]);
-            }
-        }
-        const left = t.block(0, 1, 0).getComponent("minecraft:inventory").container.getItem(0);
-        t.log(item.typeId, "states", t.block(0, 1, 0).permutation.getAllStates(), "left", left?.amount, "damage", left?.getComponent("minecraft:durability")?.damage, "front", t.block(0, 1, 1).typeId, JSON.stringify(t.block(0, 1, 1).permutation.getAllStates()), "seen", seen);
     };
-    await dispense(new ItemStack(`${Q}dynamite`, 4));
-    await dispense(new ItemStack(`${Q}smoke_bomb`, 4));
-    await dispense(new ItemStack("minecraft:snowball", 4));
-    await dispense(new ItemStack(`${Q}fire_tnt`, 4));
-    await dispense(new ItemStack("minecraft:tnt", 4));
-    await dispense(new ItemStack("minecraft:flint_and_steel"), () => t.set(0, 1, 1, `${Q}gunpowder_fuse`));
-    await dispense(new ItemStack("minecraft:flint_and_steel"), () => t.set(0, 1, 1, `${Q}fire_tnt`));
-    await dispense(new ItemStack("minecraft:flint_and_steel"), () => t.set(0, 1, 1, "minecraft:tnt"));
+    const left = () => t.block(0, 1, 0).getComponent("minecraft:inventory").container.getItem(0);
+    for (const type of [...STICKS, "smoke_bomb", "nausea_bomb"]) {
+        await dispense(new ItemStack(Q + type, 4));
+        await t.until(() => t.entities(Q + type).length === 1, 12, `${type} is thrown`);
+        t.equal(left()?.amount, 3, `${type} left`);
+        t.entities(Q + type)[0].remove();
+    }
+    for (const facing of [3, 5, 1, 0]) {
+        await dispense(new ItemStack(`${Q}fire_tnt`, 4), facing);
+        await t.until(() => primed(t, "fire_tnt").length === 1, 12, `TNT comes out lit, facing ${facing}`);
+        t.equal(t.dropped(`${Q}fire_tnt`), 0, "TNT as an item");
+        t.equal(left()?.amount, 3, "TNT left");
+        t.log("facing", facing, "at", t.relative(primed(t, "fire_tnt")[0].location));
+    }
+    await dispense(new ItemStack("minecraft:flint_and_steel"), 3, () => { t.set(0, 0, 1, "minecraft:stone"); powder(t, [0, 1, 1]); });
+    await t.until(() => shape(t, 0, 1, 1).length === 5, 12, "powder is lit");
+    await t.wait(4);
+    const flint = left();
+    t.equal(flint.getComponent("minecraft:durability").damage, 1, "wear in the dispenser");
+    await dispense(new ItemStack("minecraft:flint_and_steel"), 3, () => t.set(0, 1, 1, `${Q}smoke_tnt`));
+    await t.until(() => primed(t, "smoke_tnt").length === 1, 12, "TNT is lit by a dispenser");
+    await clear();
+    // Something that only lies beside a dispenser stays an item
+    t.set(0, 1, 0, "minecraft:dispenser", { facing_direction: 3, triggered_bit: true });
+    t.dimension.spawnItem(new ItemStack(`${Q}fire_tnt`), t.at(1.5, 1.2, 0.5));
+    await t.wait(5);
+    t.equal(t.dropped(`${Q}fire_tnt`), 1, "TNT beside a dispenser");
 }, { ticks: 900 });
 
 test("after unloading the land", async (t) => {
@@ -765,15 +845,15 @@ test("explosives are switched off", async (t) => {
     t.set(0, 0, 0, `${Q}fire_tnt`);
     player.setItem(new ItemStack("minecraft:flint_and_steel"), 0, true);
     await t.wait(2);
-    player.useItemInSlotOnBlock(0, t.at(0, 0, 0), Direction.Up);
+    await use(t, player, 0, 0, 0);
     await t.wait(3);
     t.set(1, 0, 0, "minecraft:redstone_block");
     await t.wait(5);
     t.equal(t.block(0, 0, 0).typeId, `${Q}fire_tnt`, "TNT");
-    t.equal(t.held(player).getComponent("minecraft:durability").damage, 0, "wear");
+    t.equal(wear(t, player), 0, "wear");
     powder(t, [0, 0, 1], [0, 0, 2]);
     await t.wait(2);
-    player.useItemInSlotOnBlock(0, t.at(0, 0, 2), Direction.Up);
+    await use(t, player, 0, 0, 2);
     await t.until(() => !isPowder(t, 0, 0, 1), 60, "the powder burns away");
     t.equal(t.block(0, 0, 0).typeId, `${Q}fire_tnt`, "TNT after the powder");
     // One that is in the air already becomes an item

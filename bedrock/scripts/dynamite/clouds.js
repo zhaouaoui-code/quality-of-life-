@@ -16,9 +16,9 @@ const SPREADING = 15;
 const THINNING = 50;
 const LARGEST = 8;
 /** Most of it stays above the ground, so its middle is higher than the spot it comes from. */
-const LIFT = 0.3;
+export const LIFT = 0.3;
 /** Thinner gas does nothing to anybody. */
-const THICK = 0.4;
+export const THICK = 0.4;
 /** How long somebody stays dizzy after leaving it, in ticks. */
 const NAUSEA = 80;
 /** The space around its spot that it can reach. */

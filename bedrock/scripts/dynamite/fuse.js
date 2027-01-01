@@ -6,8 +6,9 @@ import { every } from "../lib/ticks.js";
 import { add, SIDES } from "../lib/vectors.js";
 import { isPlayer } from "../lib/who.js";
 import { isFire, isLava, isMassive, isReplaceable, isSturdy, isWall } from "./matter.js";
+import { burns, isStruck, onLighter } from "./lighters.js";
 import { mayChange } from "./rules.js";
-import { burns, isTnt, onLighter, prime } from "./tnt.js";
+import { isTnt, prime } from "./tnt.js";
 
 /** @typedef {import("@minecraft/server").Block} Block */
 /** @typedef {"north" | "east" | "south" | "west"} Way */
@@ -145,11 +146,12 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
             connectSteps(block);
             if (previousBlock.type.id === "minecraft:fire" || previousBlock.type.id === "minecraft:soul_fire" || isFireBeside(block)) ignite(block);
         },
-        onNeighborChanged({ block }) {
+        onNeighborChanged(event) {
+            const { block } = event;
             if (!isFuse(block)) return;
             if (!canLieOn(block.below())) return void fall(block);
             connect(block);
-            if (stageOf(block) === 0 && isFireBeside(block)) ignite(block);
+            if (stageOf(block) === 0 && (isFireBeside(block) || isStruck(block, event.getChanges()))) ignite(block);
         },
         onNamedTick({ block }) {
             const stage = isFuse(block) ? stageOf(block) : 0;
@@ -172,7 +174,7 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
 /** Nothing is under it any more. What burns already leaves nothing behind. @param {Block} block */
 const fall = ({ dimension, x, y, z }) => dimension.runCommand(`setblock ${x} ${y} ${z} air destroy`);
 
-onLighter((block) => isFuse(block) && stageOf(block) === 0, ignite);
+onLighter(isFuse, ignite);
 
 // Burning arrows, players and mobs light it
 world.afterEvents.projectileHitBlock.subscribe((event) => {
