@@ -467,7 +467,8 @@ test("resistors only hear redstone at their two sides", async (t) => {
         t.set(...place[0], "minecraft:air");
     }
     t.equal(JSON.stringify(turned), JSON.stringify({ below: Array(5).fill(false), above: Array(5).fill(false), beside: Array(5).fill(true) }), "whether signals of 2, 3, 4, 5 and 20 ticks count");
-});
+    // When the land of another test is unloaded, a short signal can get lost
+}, { alone: true });
 
 test("resistors don't count a signal twice that only gets stronger and weaker", async (t) => {
     const BULB = "minecraft:copper_bulb", places = [[-9, false, false], [-3, true, false], [3, false, true], [9, true, true]], turned = [0, 0, 0, 0];
