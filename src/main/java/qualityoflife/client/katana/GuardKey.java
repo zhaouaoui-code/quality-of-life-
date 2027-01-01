@@ -9,6 +9,7 @@ import net.minecraft.client.player.LocalPlayer;
 import qualityoflife.katana.Guard;
 import qualityoflife.katana.GuardOver;
 import qualityoflife.katana.GuardRequest;
+import qualityoflife.katana.Katanas;
 import qualityoflife.katana.TwoKatanas;
 import qualityoflife.lightning.ShockEffect;
 
@@ -22,6 +23,8 @@ public final class GuardKey {
 	private static final int PATIENCE = Guard.TICKS;
 	/** What is in the hands comes together with the answer of the server, but it can be a little later. In ticks. */
 	private static final int LATE = 5;
+	/** If the hands haven't been swapped after so many ticks, they never will. */
+	private static final int SWAP = 20;
 
 	/** Whether the server is asked at the end of this tick. */
 	private static boolean asks;
@@ -29,6 +32,9 @@ public final class GuardKey {
 	private static int waiting;
 	/** For how many more ticks they dash as soon as they hold two Dash Katanas. */
 	private static int dashes;
+	/** For how many more ticks a katana can be on its way into the other hand, and the slot that it comes from. Only the server swaps the hands. */
+	private static int swapping;
+	private static int slot;
 
 	private GuardKey() {
 	}
@@ -44,6 +50,17 @@ public final class GuardKey {
 		ClientPreAttackCallback.EVENT.register((client, player, clicks) -> Guard.isOn(player));
 	}
 
+	/** Called when the server is asked to swap the hands. */
+	public static void swapHands(LocalPlayer player) {
+		swapping = player.getMainHandItem().is(Katanas.KATANAS) ? SWAP : 0;
+		slot = player.getInventory().getSelectedSlot();
+	}
+
+	/** Whether a katana is on its way into the other hand, and they have taken another one in this hand. In its old slot one still sees it, but it isn't there any more. */
+	private static boolean getsTwo(LocalPlayer player) {
+		return swapping > 0 && player.getInventory().getSelectedSlot() != slot && player.getMainHandItem().is(Katanas.KATANAS);
+	}
+
 	/**
 	 * Called when the key clicks, before it does anything else.
 	 *
@@ -54,7 +71,7 @@ public final class GuardKey {
 		boolean holdsIt = Guard.holdsIt(player);
 
 		// A server with an older version doesn't know about this.
-		if (!holdsIt && !TwoKatanas.holdsOneOfEach(player) || !ClientPlayNetworking.canSend(GuardRequest.TYPE)) {
+		if (!holdsIt && !TwoKatanas.holdsOneOfEach(player) && !getsTwo(player) || !ClientPlayNetworking.canSend(GuardRequest.TYPE)) {
 			return false;
 		}
 
@@ -77,12 +94,17 @@ public final class GuardKey {
 		if (player == null) {
 			asks = false;
 			dashes = 0;
+			swapping = 0;
 			return;
 		}
 
 		if (asks) {
 			ClientPlayNetworking.send(new GuardRequest());
 			asks = false;
+		}
+
+		if (swapping > 0) {
+			swapping--;
 		}
 
 		if (dashes > 0) {

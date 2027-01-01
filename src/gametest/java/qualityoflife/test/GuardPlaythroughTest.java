@@ -52,7 +52,6 @@ import qualityoflife.katana.Dash;
 import qualityoflife.katana.DashWay;
 import qualityoflife.katana.Guard;
 import qualityoflife.katana.Katanas;
-import qualityoflife.katana.TwoKatanas;
 import qualityoflife.lightning.Lightning;
 import qualityoflife.lightning.LightningCharge;
 
@@ -492,9 +491,15 @@ public class GuardPlaythroughTest extends Playthrough {
 			}
 
 			check(ActionBar.text.equals("You need two of the same katana"), "From far away they read " + ActionBar.text);
-			changeHandsAndPress(delay, dashKatana(), katana());
-			changeHandsAndPress(delay, katana(), dashKatana());
+
+			for (ItemStack now : List.of(dashKatana(), katana())) {
+				ItemStack before = now.is(Katanas.KATANA) ? dashKatana() : katana();
+				changeHandsAndPress(delay, now, before, before, InputConstants.KEY_2, InputConstants.KEY_F, InputConstants.KEY_3);
+				changeHandsAndPress(delay, now, now, ItemStack.EMPTY, InputConstants.KEY_F, InputConstants.KEY_2);
+			}
+
 			pressAndChangeHands(delay);
+			swapHammer(delay);
 		} finally {
 			SlowConnection.setDelay(0);
 		}
@@ -506,11 +511,11 @@ public class GuardPlaythroughTest extends Playthrough {
 		context.getInput().releaseKey(key);
 	}
 
-	/** They take two others, and press the key before their own client knows what is in the other hand. It works as soon as the server has answered. */
-	private void changeHandsAndPress(int delay, ItemStack now, ItemStack before) {
+	/** They take two of these with a few keys, and press T before their own client knows what is in the other hand. It works as soon as the server has answered. */
+	private void changeHandsAndPress(int delay, ItemStack now, ItemStack main, ItemStack off, int... keys) {
 		boolean isDash = now.is(Katanas.DASH_KATANA);
 		SlowConnection.setDelay(0);
-		stand(HERE, AHEAD, before.copy(), before.copy());
+		stand(HERE, AHEAD, main.copy(), off.copy());
 		server(level -> {
 			player().getInventory().setItem(1, now.copy());
 			player().getInventory().setItem(2, now.copy());
@@ -521,11 +526,12 @@ public class GuardPlaythroughTest extends Playthrough {
 		ActionBar.text = "";
 		Vec3 place = place();
 
-		for (int key : new int[] {InputConstants.KEY_2, InputConstants.KEY_F, InputConstants.KEY_3, InputConstants.KEY_T}) {
+		for (int key : keys) {
 			pressSlowly(key);
 		}
 
-		check(context.computeOnClient(client -> TwoKatanas.holdsOneOfEach(client.player)), "Their own client already knows what is in the other hand");
+		pressSlowly(InputConstants.KEY_T);
+		check(context.computeOnClient(client -> !Dash.holdsIt(client.player) && !Guard.holdsIt(client.player)), "Their own client already knows what is in the other hand");
 		int ticks = 0;
 
 		for (; !(isDash ? isDashing() : isOn()) && ticks < 40; ticks++) {
@@ -536,7 +542,7 @@ public class GuardPlaythroughTest extends Playthrough {
 		passSlowly(DashWay.TICKS + 2 * delay + 6);
 		double way = place().distanceTo(place);
 		boolean agrees = onServer(level -> player().position()).distanceTo(place()) < 0.01 && isOnServer() == !isDash && onServer(level -> player().hasAttached(Dash.RESTS)) == isDash;
-		measured("with %d ms to the server, and the key right after a change to two %ss, it begins after %d ticks, and they get %.1f blocks far", delay * 50, now.getHoverName().getString(), ticks, way);
+		measured("with %d ms to the server, and the key right after a change from %s and %s to two %ss, it begins after %d ticks, and they get %.1f blocks far", delay * 50, main, off, now.getHoverName().getString(), ticks, way);
 		check(ticks <= 2 * delay + 3 && way > 6.9 == isDash && agrees && ActionBar.text.isEmpty(), "After " + ticks + " ticks they get " + way + " blocks far, the server agrees: " + agrees + ", and they read " + ActionBar.text);
 	}
 
@@ -561,6 +567,21 @@ public class GuardPlaythroughTest extends Playthrough {
 		tap();
 		check(isDashing(), "They don't dash with the key either");
 		passSlowly(DashWay.TICKS + 2 * delay);
+	}
+
+	/** A katana goes into the other hand, and a hammer comes from there. The key is for that one. */
+	private void swapHammer(int delay) {
+		ItemStack charged = new ItemStack(Lightning.THORS_HAMMER);
+		charged.set(Lightning.CHARGE, new LightningCharge(10, 10));
+		SlowConnection.setDelay(0);
+		stand(HERE, AHEAD, katana(), charged);
+		SlowConnection.setDelay(delay);
+		passSlowly(2 * delay + 5);
+		pressSlowly(InputConstants.KEY_F);
+		pressSlowly(InputConstants.KEY_T);
+		passSlowly(2 * delay + 25);
+		int left = onServer(level -> player().getMainHandItem().getOrDefault(Lightning.CHARGE, new LightningCharge(1, 10)).left());
+		check(left == 9 && !hasChat() && !isOn() && !isOnServer(), "After a swap the hammer has " + left + " slams left");
 	}
 
 	/** The tooltip, also with another key, and the name of the key in the controls. */

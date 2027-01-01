@@ -86,6 +86,7 @@
 		"client.MultiPlayerGameModeMixin",
 		"client.RecipeDisplayEntryMixin",
 		"client.SkyRendererMixin",
+		"client.SwappedHandsMixin",
 		"client.WaterJumpMixin"
 	],
 	"injectors": {
