@@ -829,15 +829,19 @@ public class KatanaPlaythroughTest extends Playthrough {
 		return last != null && last.isAlive() && player.isWithinEntityInteractionRange(last, 0.0) ? last : husks(level).stream().min(Comparator.comparingDouble(player::distanceToSqr)).orElse(null);
 	}
 
+	private static void armor(ServerPlayer player) {
+		player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+		player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+		player.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
+		player.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
+	}
+
 	/** With two pictures of each tick. The player turns to them as somebody with a mouse does. */
 	private void fight() {
 		clear();
 		stand(at(0.5, 0.0, -4.0), at(0.5, 1.2, 5.0), katana(), katana());
 		server(level -> {
-			player().setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
-			player().setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
-			player().setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
-			player().setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
+			armor(player());
 			attack(level, player());
 		});
 		waitUntil(level -> areNear(level, player()), 100, "The husks don't come");
@@ -895,9 +899,12 @@ public class KatanaPlaythroughTest extends Playthrough {
 		zoom(50);
 		watch(at(-4.2, 1.9, -2.9), at(0.5, 0.9, -2.2));
 		ServerPlayer samurai = onServer(level -> samurai(level, at(0.5, 0.0, -4.0), 0.0F));
-		// Or the husks push them out of the picture.
-		server(level -> samurai.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1.0));
-		server(level -> samurai.doTick());
+		server(level -> {
+			armor(samurai);
+			// Or the husks push them out of the picture.
+			samurai.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1.0);
+			samurai.doTick();
+		});
 		context.waitTicks(10);
 		server(level -> attack(level, samurai));
 		waitUntil(level -> {

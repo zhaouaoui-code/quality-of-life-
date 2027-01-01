@@ -385,7 +385,10 @@ public class KatanaPatternTest {
 					swept += isNear ? 1 : 0;
 				}
 
-				helper.assertTrue(soundsAndSlashes(player[0]).size() == 2, "The swing makes too many sounds");
+				List<String> seen = soundsAndSlashes(player[0]);
+				// Many husks push each other, and then one of them can be hurt right next to the player.
+				boolean isNextToPlayer = seen.removeIf(sound -> sound.startsWith("entity.husk."));
+				helper.assertTrue(seen.equals(List.of("entity.player.attack.sweep 1.0", "katana_swing_from_the_right")), "The swing at one of " + count + " is " + seen + (isNextToPlayer ? " and a husk" : ""));
 				measured("the swing at one of " + count + " swept " + swept + " others");
 			}).thenIdle(PAUSE).thenExecute(() -> {
 				healAll.run();
@@ -1105,6 +1108,7 @@ public class KatanaPatternTest {
 		for (EntityType<? extends Mob> type : List.of(EntityTypes.HUSK, EntityTypes.ZOMBIE, EntityTypes.SPIDER, EntityTypes.COW)) {
 			Map<String, Double> ways = new LinkedHashMap<>();
 			Map<String, Double> heights = new LinkedHashMap<>();
+			boolean[] burns = {false};
 
 			for (String how : List.of("an iron sword", "the swing", "the two cuts", "the three cuts", "the sweep of an iron sword", "the sweep of the swing")) {
 				boolean isSword = how.endsWith("iron sword");
@@ -1116,6 +1120,8 @@ public class KatanaPatternTest {
 					player[0] = isSword ? fighter(helper, 1.0, MIDDLE, new ItemStack(Items.IRON_SWORD), ItemStack.EMPTY) : fighter(helper, 1.0, MIDDLE, katana(), katana());
 					mobs[1] = target(helper, type, 3.0, isSwept ? MIDDLE + 1.4 : MIDDLE);
 					mobs[0] = isSwept ? target(helper, EntityTypes.COW, 3.0, MIDDLE) : mobs[1];
+					// Zombies burn by day, and who was hurt by that a moment ago isn't pushed by any sword.
+					mobs[1].addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 400));
 				}).thenIdle(READY);
 
 				for (int i = List.of("the swing", "the two cuts", "the three cuts").indexOf(how); i > 0; i--) {
@@ -1126,7 +1132,8 @@ public class KatanaPatternTest {
 					mobs[1].getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(0.0);
 					click(player[0], mobs[0]);
 				}).thenExecuteFor(25, () -> height[0] = Math.max(height[0], helper.relativeVec(mobs[1].position()).y - 1.0)).thenExecute(() -> {
-					helper.assertTrue(lost(mobs[1]) > 0.5F, how + " does nothing to a " + type);
+					assertLost(helper, mobs[1], isSwept ? 1.0 : DAMAGE * Math.max(List.of("the swing", "the two cuts", "the three cuts").indexOf(how) + 1, 1), how + ", " + (mobs[1].isOnFire() ? "on fire, " : ""));
+					burns[0] |= mobs[1].isOnFire();
 					ways.put(how, mobs[1].position().distanceTo(helper.absoluteVec(new Vec3(3.0, 1.0, isSwept ? MIDDLE + 1.4 : MIDDLE))));
 					heights.put(how, height[0]);
 					leave(player[0]);
@@ -1136,7 +1143,7 @@ public class KatanaPatternTest {
 			}
 
 			sequence.thenExecute(() -> {
-				measured("a " + type.toShortString() + " flies so many blocks: " + ways + ", and so high: " + heights);
+				measured("a " + type.toShortString() + " flies so many blocks: " + ways + ", and so high: " + heights + (burns[0] ? ", and it was on fire" : ""));
 				ways.forEach((how, way) -> {
 					if (!how.endsWith("iron sword")) {
 						double normal = ways.get(how.startsWith("the sweep") ? "the sweep of an iron sword" : "an iron sword");
