@@ -51,6 +51,8 @@ const LEAST = 0.4, MOST = 1.1;
 const STUCK = 0.3, NO_ROOM = 0.1;
 /** As fast somebody flies on who is in the air then, in blocks per tick, like after a jump while running. */
 const FLIES_ON = 0.28;
+/** Whoever just climbed a step is still so little above it, and doesn't fly. */
+const LOW = 0.1;
 /** Whoever is faster than this, in blocks per tick, is still on the way. With a slow connection that can be so many ticks later. */
 const LATE = 10, FAST = 0.5;
 /** So long after the end they can dash again. */
@@ -176,10 +178,9 @@ function move(player, speed) {
 
 /** The way is over, and the blades are torn apart. @param {Dash} dash */
 function arrive(dash) {
-    const { floor, player, way } = dash, below = floor === undefined ? undefined : lookAhead(player, way, 0, floor);
+    const { floor, player, way } = dash, high = player.location.y - (lookAhead(player, way, 0, floor)?.here ?? -Infinity);
     dash.end = system.currentTick;
-    // Whoever just climbed a step is still a little above it
-    send(() => move(player, below?.isAbove ? { x: 0, y: Math.min(below.up, 0), z: 0 } : flyOn(player, way)));
+    send(() => move(player, high < (floor === undefined ? LOW : Infinity) ? { x: 0, y: Math.min(-high, 0), z: 0 } : flyOn(player, way)));
     letGo(player);
     showOpening(player);
 }

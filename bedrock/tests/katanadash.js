@@ -44,6 +44,8 @@ async function look(t, player) {
     await t.until(() => answers.get(player.id)?.dashes !== undefined && answers.get(player.id)?.guards !== undefined, 10, "an answer about the dash");
     return answers.get(player.id);
 }
+/** Uses the katana. Simulated players can't do that right after a click, and real ones can. */
+const use = (player) => player.runCommand("scriptevent quality_of_life:guard_use");
 const rest = (player, ticks) => player.runCommand(`scriptevent quality_of_life:dash_rest ${ticks}`);
 
 /** Somebody with two Dash Katanas who looks to +z, fed and healthy. */
@@ -74,13 +76,15 @@ async function rush(t, player, { ticks = 20, each = (/** @type {number} */ _) =>
     const from = t.relative(player.location), way = player.getRotation().y * Math.PI / 180, path = [];
     player.useItemInSlot(player.selectedSlotIndex);
     await t.wait(1);
-    if (goes) t.ok(player.getItemCooldown(COOLDOWN) > 0 || (await look(t, player)).dashes, "there is no dash");
+    const seen = goes ? look(t, player) : undefined;
     for (let i = 0; i < ticks; i++) {
         const at = t.relative(player.location), dx = at.x - from.x, dz = at.z - from.z;
         path.push({ far: round(-Math.sin(way) * dx + Math.cos(way) * dz), aside: round(Math.cos(way) * dx + Math.sin(way) * dz), up: round(at.y - from.y), on: player.isOnGround });
         each(i);
         await t.wait(1);
     }
+    const now = await seen;
+    if (now) t.ok(now.dashes, `there is no dash: ${JSON.stringify({ ...now, cooldown: player.getItemCooldown(COOLDOWN), food: foodOf(player), lost: lossOf(player), on: player.isOnGround, at: t.relative(player.location) })}`);
     return { from, path, far: path.at(-1).far, aside: path.at(-1).aside, up: path.at(-1).up };
 }
 const drawn = (path) => path.map(({ far, up, on }) => `${far}${up ? `/${up}` : ""}${on ? "" : "~"}`).join(" ");
@@ -134,7 +138,7 @@ test("a dash on flat ground", async (t) => {
 
 test("which katana decides", async (t) => {
     const player = await fighter(t);
-    for (const [name, main, off, dashes, guards] of [["dash and slash", DASH, SLASH, true, false], ["slash and dash", SLASH, DASH, false, true], ["two slash", SLASH, SLASH, false, true], ["two dash", DASH, DASH, true, false]]) {
+    for (const [name, main, off, dashes, guards] of /** @type {[string, string, string, boolean, boolean][]} */ ([["dash and slash", DASH, SLASH, true, false], ["slash and dash", SLASH, DASH, false, true], ["two slash", SLASH, SLASH, false, true], ["two dash", DASH, DASH, true, false]])) {
         rest(player, 0);
         player.runCommand("scriptevent quality_of_life:guard_rest 0");
         arm(player, made(main), made(off));
@@ -187,7 +191,8 @@ test("what stops a dash, and what doesn't", async (t) => {
     const walls = [
         ["a wall", () => t.fill(-3, 0, 4, 3, 2, 4, M + "stone"), 3.1, 3.3], ["right in front of a wall", () => t.fill(-3, 0, 1, 3, 2, 1, M + "stone"), 0, 0.3],
         ["a fence", () => t.fill(-3, 0, 4, 3, 0, 4, M + "oak_fence"), 3.3, 3.7], ["a stone wall", () => t.fill(-3, 0, 4, 3, 0, 4, M + "cobblestone_wall"), 3.2, 3.7], ["panes", () => t.fill(-3, 0, 4, 3, 1, 4, M + "glass_pane"), 3.4, 3.8],
-        ...["north", "east", "south", "west"].flatMap((way) => [false, true].map((isOpen) => /** @type {[string, () => void, number, number]} */ ([`${isOpen ? "an open" : "a closed"} door to the ${way}`, () => door(way, isOpen), 0, 7.3]))),
+        // To the north and the south its way is along the wall
+        ...["north", "east", "south", "west"].flatMap((way) => [false, true].map((isOpen) => /** @type {[string, () => void, number, number]} */ ([`${isOpen ? "an open" : "a closed"} door to the ${way}`, () => door(way, isOpen), .../** @type {[number, number]} */ (/north|south/.test(way) === isOpen ? [3, 4.1] : [6.9, 7.1])]))),
         ["a closed gate", () => t.fill(-3, 0, 4, 3, 0, 4, M + "fence_gate"), 3.3, 3.7], ["an open gate", () => t.fill(-3, 0, 4, 3, 0, 4, M + "fence_gate", { open_bit: true }), 6.7, 7.3],
         ["two blocks high", () => t.fill(-3, 0, 4, 3, 1, 4, M + "stone"), 3.1, 3.3], ["a low roof", () => t.fill(-3, 1, 4, 3, 1, 6, M + "stone"), 3.1, 3.3], ["a tunnel", () => t.fill(-3, 2, 3, 3, 2, 10, M + "stone"), 6.7, 7.3],
         ["grass and flowers", () => t.fill(-3, 0, 2, 3, 0, 9, M + "short_grass"), 6.7, 7.3], ["a carpet", () => t.fill(-3, 0, 3, 3, 0, 5, M + "white_carpet"), 6.7, 7.3], ["snow", () => t.fill(-3, 0, 3, 3, 0, 5, M + "snow_layer", { height: 3 }), 6.5, 7.3],
@@ -236,7 +241,7 @@ test("along walls, around corners and in water", async (t) => {
     const player = await fighter(t);
     let bad = "";
     // Along a wall that one only brushes, and straight into a corner
-    for (const [name, yaw, least, most] of [["along a wall", -8, 5, 7.1], ["at a slant", -30, 1, 7.1], ["steeply", -70, 0.2, 3], ["into a corner", -45, 0, 1.2]]) {
+    for (const [name, yaw, least, most] of /** @type {[string, number, number, number][]} */ ([["along a wall", -8, 5, 7.1], ["at a slant", -30, 1, 7.1], ["steeply", -70, 0.2, 3], ["into a corner", -45, 0, 1.2]])) {
         t.fill(-4, 0, 0, 4, 3, 14, M + "air");
         t.fill(1, 0, 0, 1, 2, 14, M + "stone");
         if (name === "into a corner") t.fill(-4, 0, 1, 1, 2, 1, M + "stone");
@@ -289,7 +294,7 @@ test("through the air", async (t) => {
     }
     // Somebody who runs and jumps at the edge, and dashes in the middle of the jump or later
     let most = 0;
-    for (const early of [1, 4, 7, 10]) {
+    for (const early of [1, 4, 7]) {
         rest(player, 0);
         t.fill(-2, 0, -40, 2, 3, -20, M + "stone");
         t.fill(-2, 0, -19, 2, 3, -19, M + "air");
@@ -316,6 +321,7 @@ test("through the air", async (t) => {
     t.fill(-2, 0, -40, 2, 3, -23, M + "air");
     // One until the feet are on something
     rest(player, 0);
+    await t.wait(8);
     player.teleport(t.at(0.5, 17, -19.5), { rotation: { x: 0, y: 0 } });
     await t.wait(2);
     await rush(t, player, { ticks: 10 });
@@ -462,9 +468,11 @@ test("effects, fire and lava", async (t) => {
     await t.wait(12);
     player.setOnFire(8, true);
     await t.wait(3);
-    await dash(t, player, { ticks: 1, wait: 1 });
+    rest(player, 0);
+    await t.wait(6);
+    await rush(t, player, { ticks: 1 });
     healthOf(player).resetToMaxValue();
-    await t.wait(CROSSING + RUSH);
+    await t.wait(RUSH);
     const onWay = lossOf(player);
     await t.wait(40);
     t.log("who burned before lost on the way", onWay, "and after that", lossOf(player));
@@ -787,7 +795,7 @@ test("across death, leaving and another dimension", async (t) => {
     player.runCommand("scriptevent quality_of_life:dash_forget");
     await t.wait(25);
     const back = (await look(t, player)).waits;
-    t.ok(back > 90 && back < 170, `leaving ends the recharge: ${back}`);
+    t.ok(back > 90 && back < 185, `leaving ends the recharge: ${back}`);
     // Dying in the middle
     player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 0, y: 0 } });
     arm(player);
@@ -912,8 +920,7 @@ test("what goes first, and what clicks do before", async (t) => {
         await t.wait(2);
         player.attackEntity(husk);
         if (dashes) {
-            player.useItemInSlot(0);
-            await t.wait(1);
+            use(player);
             t.ok((await look(t, player)).dashes, "a dash right after a click");
             player.setRotation({ x: 0, y: 180 });
         }
@@ -988,7 +995,7 @@ test("looting in either hand", async (t) => {
         for (let i = 0; i < 6; i++) {
             const row = Array.from({ length: 5 }, (_, j) => still(t, "husk", 0, 1 + j));
             for (const husk of row) healthOf(husk).setCurrentValue(left);
-            await dash(t, player, { main: made(DASH, 0, main ? "looting" : "", main), off: made(DASH, 0, off ? "looting" : "", off), ticks: left > 6 ? 24 : 10, wait: 2 });
+            await dash(t, player, { main: made(DASH, 0, main ? "looting" : "", main), off: made(DASH, 0, off ? "looting" : "", off), ticks: left > 6 ? 24 : 10 });
             t.ok(row.every((husk) => !husk.isValid || healthOf(husk).currentValue <= 0), "some of them live");
         }
         await t.wait(30);

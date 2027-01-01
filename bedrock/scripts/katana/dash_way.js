@@ -62,7 +62,7 @@ function scan(dimension, from, way, length, tall, floor) {
 /**
  * @param {Player} player @param {Vector3} way @param {number} step how far they go in this tick
  * @param {number | undefined} floor how high the ground is that they go along. On stairs that can be far below their feet. Nothing if they go through the air.
- * @returns {{up: number, room: number, floor: number | undefined, isAbove: boolean} | undefined} up: how far they go up or down in this tick, before they go ahead. room: how far it is free. floor: how high the ground is after this tick. isAbove: whether there is any below them now. Nothing if the land there isn't loaded.
+ * @returns {{up: number, room: number, floor: number | undefined, here: number} | undefined} up: how far they go up or down in this tick, before they go ahead. room: how far it is free. floor: how high the ground is after this tick. here: how high it is below them now. Nothing if the land there isn't loaded.
  */
 export function lookAhead(player, way, step, floor) {
     const { dimension, location } = player, { extent } = player.getAABB(), front = reachOf(extent, way), length = step + front;
@@ -73,7 +73,7 @@ export function lookAhead(player, way, step, floor) {
     });
     const [here, highest, ground] = /** @type {("here" | "highest" | "ground")[]} */ (["here", "highest", "ground"]).map((what) => Math.max(...lanes.map((lane) => lane[what])));
     const follows = floor !== undefined, isGround = follows && ground > -Infinity, climbs = follows ? highest > here + INSIDE : highest > location.y, room = Math.min(...lanes.map((lane) => lane.room)) - front;
-    return { room, floor: isGround ? ground : undefined, isAbove: here > -Infinity, up: climbs ? highest + OVER - location.y : isGround ? ground - location.y - PRESS : -SINK };
+    return { room, floor: isGround ? ground : undefined, here, up: climbs ? highest + OVER - location.y : isGround ? ground - location.y - PRESS : -SINK };
 }
 
 /** Where somebody gets who goes right through the next shulker or boat. Nothing else that lives is in the way. @param {Player} player @param {Vector3} way @param {number} step @param {number} left how far they can still go @returns {Vector3 | undefined} */
