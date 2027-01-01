@@ -17,6 +17,7 @@
   "hammer": ["lightning"],
   "coffee": [],
   "coffeewild": ["coffee"],
+  "coffeepress": ["coffee"],
   "goats": ["coffee"],
   "restart": [],
   "play": []
