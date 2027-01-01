@@ -118,7 +118,11 @@ public class SilverHungerTest {
 			someone.checkMovementStatistics(20.0, 0.0, 0.0);
 			someone.setSwimming(false);
 		});
-		costs.put("hitting", someone -> someone.attack(cow));
+		costs.put("hitting", someone -> {
+			cow.damageCooldownTime = 0;
+			cow.setHealth(cow.getMaxHealth());
+			someone.attack(cow);
+		});
 		costs.put("being hit", someone -> {
 			someone.damageCooldownTime = 0;
 			someone.hurtServer(helper.getLevel(), helper.getLevel().damageSources().mobAttack(cow), 1.0F);
@@ -265,7 +269,7 @@ public class SilverHungerTest {
 				GuardTest.guard(player);
 
 				for (int hit = 1; hit <= 3; hit++) {
-					player.hurtServer(player.level(), GuardTest.arrow(helper, player, 1.5), 15.0F);
+					player.hurtServer(player.level(), GuardTest.arrow(helper, player, 1.5), 3.0F);
 				}
 
 				int lost = Math.min(3, food + silver);

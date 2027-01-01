@@ -629,7 +629,7 @@ What golden apples are for staying alive, these are for fighting. In everything 
 
 - **Purest Iron Apple:** 8 purest iron ingots around an apple, like a golden apple. **Nobody can craft the enchanted one.** You only find it.
 - **Both are wherever golden ones are:** in the same chests, vaults and other loot, as many of them and as often. They come on top of everything else there, so nothing else gets rarer. Mushroom huts have them too. Chests that somebody has opened already stay as they are.
-- **Silver Hunger** is to your hunger what the yellow hearts of golden apples are to your health. The silver drumsticks are in a row above the normal ones, and whatever makes you hungry takes them first: running, jumping, fighting, healing, throwing Thor's Hammer, and blocking and dashing with katanas.
+- **Silver Hunger** is to your hunger what the yellow hearts of golden apples are to your health. The silver drumsticks are in a row above the normal ones (on a horse below its hearts), and whatever makes you hungry takes them first: running, jumping, fighting, healing, throwing Thor's Hammer, and blocking and dashing with katanas.
   - Meanwhile your normal hunger stays as it is, and so does your saturation. You can also run, block and dash with an empty stomach, and you don't starve.
   - To heal you still need normal food. And silver doesn't stop you from eating.
   - Two apples don't add up. Another one fills the silver up again and starts its 2 minutes, but a regular one never takes anything away from an enchanted one. Milk and dying end it.
