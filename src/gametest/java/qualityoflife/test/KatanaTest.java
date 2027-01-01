@@ -31,6 +31,7 @@ import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.network.protocol.game.ClientboundSwingAnimationPacket;
 import net.minecraft.network.protocol.game.ServerboundAttackPacket;
+import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import net.minecraft.network.protocol.game.ServerboundPunchPacket;
@@ -152,13 +153,17 @@ public class KatanaTest {
 		player.setOnGround(true);
 		player.setItemInHand(InteractionHand.MAIN_HAND, main);
 		player.setItemInHand(InteractionHand.OFF_HAND, off);
-		// Nobody is at the other end of the connection to keep them going.
+		keepGoing(helper, player);
+		return player;
+	}
+
+	/** Nobody is at the other end of the connection to do that. */
+	private static void keepGoing(GameTestHelper helper, ServerPlayer player) {
 		helper.onEachTick(() -> {
 			if (player.isAlive() && !player.isRemoved() && !player.hasDisconnected()) {
 				player.doTick();
 			}
 		});
-		return player;
 	}
 
 	private static Fighter twoKatanas(GameTestHelper helper) {
@@ -193,7 +198,7 @@ public class KatanaTest {
 	}
 
 	/** What a client tells the server about a click. */
-	private static void click(Fighter player, Entity target) {
+	private static void click(ServerPlayer player, Entity target) {
 		player.connection.handleAttack(new ServerboundAttackPacket(target.getId()));
 		player.connection.handlePunch(new ServerboundPunchPacket());
 	}
@@ -214,8 +219,8 @@ public class KatanaTest {
 		BlockPos.betweenClosed(0, 0, 0, 7, 0, 7).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.STONE));
 	}
 
-	private static void leave(Fighter... players) {
-		for (Fighter player : players) {
+	private static void leave(ServerPlayer... players) {
+		for (ServerPlayer player : players) {
 			if (!player.hasDisconnected()) {
 				player.level().getServer().getPlayerList().remove(player);
 			}
@@ -886,6 +891,35 @@ public class KatanaTest {
 		ServerLevel nether = helper.getLevel().getServer().getLevel(Level.NETHER);
 		interrupt(helper, List.of(new Interruption("going to the Nether", DAMAGE,
 				(player, cow) -> player.teleport(new TeleportTransition(nether, cow.position().subtract(2.0, 0.0, 0.0), Vec3.ZERO, 0.0F, 0.0F, TeleportTransition.DO_NOTHING)))));
+	}
+
+	/** The first time someone leaves the End they see the credits. Then the game makes another player out of them, whose age starts over. */
+	@GameTest(maxTicks = 100)
+	public void nobodyHitsAfterTheCredits(GameTestHelper helper) {
+		ground(helper);
+		Fighter player = twoKatanas(helper);
+		Mob cow = cow(helper);
+		ServerPlayer[] back = {null};
+		helper.startSequence().thenIdle(READY).thenExecute(() -> {
+			// As after an hour of play.
+			player.tickCount = 72000;
+			click(player, cow);
+			player.showEndCredits();
+		}).thenIdle(LANDED).thenExecute(() -> {
+			assertLost(helper, cow, DAMAGE, "While the player sees the credits");
+			player.connection.handleClientCommand(new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
+			back[0] = player.connection.player;
+			helper.assertTrue(back[0] != player && back[0].tickCount == 0 && TwoKatanas.holdsTwo(back[0]), "They should be back with both katanas");
+			back[0].connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
+			back[0].snapTo(helper.absoluteVec(new Vec3(1.5, 1.0, 1.5)), -90.0F, 0.0F);
+			keepGoing(helper, back[0]);
+		}).thenIdle(READY).thenExecute(() -> {
+			assertLost(helper, cow, DAMAGE, "After the credits");
+			click(back[0], cow);
+		}).thenIdle(LANDED).thenExecute(() -> {
+			assertLost(helper, cow, 3.0 * DAMAGE, "With the first click after the credits");
+			leave(back[0]);
+		}).thenSucceed();
 	}
 
 	/** Who only just lives through the first one gets no second one. */
