@@ -534,7 +534,9 @@ test("every weapon hits them", async (t) => {
     t.ok((g.getEffect("slowness")?.amplifier ?? 0) >= 200, "it is stunned");
     t.set(-2, 0, -6, "minecraft:air");
 
-    g = await fresh(5, 5);
+    // Those of the Nether don't burn.
+    gremlins(t).forEach((one) => one.remove());
+    g = t.spawn(`${ID}iron_gremlin`, 5, 0, 5);
     t.set(5, 0, 5, `${ID}fading_soul_fire`);
     await t.until(() => wounds(g).length, 60, "soul fire burns a gremlin");
 }, { ticks: 1600 });

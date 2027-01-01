@@ -224,7 +224,8 @@ test("a graze ball cracks the ground and shakes it a little", async (t) => {
     t.fill(-4, 0, 1, 4, 0, 9, "minecraft:short_grass");
     const player = t.player(0, 0, 0);
     await t.wait(10);
-    const husk = still(t, "minecraft:husk", 0, 0, 5), far = still(t, "minecraft:husk", 0, 0, 10);
+    // No monsters, because some of those wear armor.
+    const cow = still(t, "minecraft:cow", 0, 0, 5), far = still(t, "minecraft:cow", 0, 0, 10);
     const list = hurts(t);
     const grass = () => t.count(-4, -1, 1, 4, -1, 9, "minecraft:dirt"), plants = () => t.count(-4, 0, 1, 4, 0, 9, "minecraft:short_grass");
     const before = plants();
@@ -233,12 +234,11 @@ test("a graze ball cracks the ground and shakes it a little", async (t) => {
     await t.until(() => t.entities(QUAKE).length, 40, "the ground moves");
     t.ok(t.entities(QUAKE).every((quake) => quake.getProperty("quality_of_life:small")), "a small one");
     t.log("quake at", short(t.relative(t.entities(QUAKE)[0].location)));
-    await t.until(() => list.length, 20, "the husk is hurt");
-    t.equal(list[0].who, husk.id, "who is hurt");
-    // Husks are a little protected.
-    t.near(list[0].damage, 4, 0.5, "damage");
+    await t.until(() => list.length, 20, "the cow is hurt");
+    t.equal(list[0].who, cow.id, "who is hurt");
+    t.near(list[0].damage, 4, 0.01, "damage");
     await t.wait(20);
-    t.equal(t.health(far), 20, "only close to it");
+    t.equal(t.health(far), 10, "only close to it");
     t.equal(t.health(player), 20, "not the one who threw it");
     for (let i = 0; i < 5; i++) await toss(t, player, GRAZE_BALL, 30), await t.wait(20);
     t.log("cracks", grass(), "plants gone", before - plants());
@@ -464,7 +464,10 @@ test("smoke hides from a graze", async (t) => {
     await t.wait(20);
     // This one can leap, but not walk through the smoke.
     const graze = still(t, GRAZE, 0, 0, 0);
-    for (let i = 0; i < 60; i++, await t.wait(2)) t.equal(graze.getProperty("quality_of_life:stance"), "stand", `it sees through smoke after ${i * 2} ticks`);
+    for (let i = 0; i < 60; i++, await t.wait(2)) {
+        if (graze.getProperty("quality_of_life:stance") !== "stand" || i % 10 === 0) t.log(i, short(t.relative(graze.location)), short(t.relative(player.location)), t.entities("quality_of_life:gas_cloud").map((cloud) => [cloud.nameTag, short(t.relative(cloud.location))]), t.entities().map((e) => e.typeId));
+        t.equal(graze.getProperty("quality_of_life:stance"), "stand", `it sees through smoke after ${i * 2} ticks`);
+    }
     t.equal(t.entities("quality_of_life:gas_cloud").length, 1, "the smoke is still there");
     t.equal(player.getEffect("invisibility"), undefined, "the player is not in it");
     for (const cloud of t.entities("quality_of_life:gas_cloud")) cloud.remove();
@@ -483,7 +486,8 @@ test("smoke hides from a wave", async (t) => {
     const smoke = t.dimension.spawnEntity("quality_of_life:smoke_bomb", t.at(0.5, 3, 6.5));
     smoke.getComponent("minecraft:projectile").shoot({ x: 0, y: -1, z: 0 });
     await t.until(() => t.entities("quality_of_life:gas_cloud").length, 20, "there is smoke");
-    await t.wait(20);
+    // What it has begun it only stops when the next ball would come.
+    await t.wait(40);
     for (let i = 0; i < 70; i++, await t.wait(2)) t.ok(!wave.getProperty("quality_of_life:charged"), `it sees through smoke after ${i * 2} ticks`);
     t.equal(t.entities("quality_of_life:gas_cloud").length, 1, "the smoke is still there");
     for (const cloud of t.entities("quality_of_life:gas_cloud")) cloud.remove();
@@ -529,12 +533,13 @@ test("the ground doesn't shake below a stunned graze", async (t) => {
 });
 
 test("balls that got lost are gone in the end", async (t) => {
-    // In the air, where they hit nothing. The script forgets those of all tests, so this one is alone.
-    const balls = ["wave_ball", "shulker_bullet"].map((name, i) => t.spawn(`quality_of_life:${name}`, i * 4, 1, 0));
-    await t.wait(2);
+    // One floats in water and one in the air, where they hit nothing. The script forgets those of all tests, so this one is alone.
+    tank(t, 2, 4, 2);
+    const balls = [t.spawn("quality_of_life:wave_ball", 0, 2, 0), t.spawn("quality_of_life:shulker_bullet", 8, 2, 0)];
+    await t.wait(5);
     system.sendScriptEvent("quality_of_life:forget_flying", "");
     await t.wait(110);
-    t.equal(balls.filter((ball) => ball.isValid).length, 2, "scripts know nothing of them");
+    t.ok(balls.every((ball) => ball.isValid), `scripts know nothing of them: ${balls.map((ball) => ball.isValid)}`);
     await t.until(() => !balls.some((ball) => ball.isValid), 320, "they are gone");
 }, { alone: true });
 
