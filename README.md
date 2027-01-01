@@ -519,7 +519,7 @@ have a full bucket from an older version, right-click the ground to put the vill
 ### Ferrite caves
 
 Below about every second **cherry grove** and every fifth **pale garden** that you haven't explored yet lies a cave of **ferrite**, a dark grey rock. No two are alike: some are a room or two with a tunnel, others are a network
-of halls and tunnels about 100 blocks across, with ledges, pillars, pools and glow berries. Almost all of them lead into the normal caves around them, mostly in several places, and mobs and ore gremlins live there as in every dark cave.
+of halls and tunnels about 100 blocks across, with ledges, pillars, pools and glow berries. Almost all of them lead into the normal caves around them, mostly in several places, and mobs and ore gremlins live there as in every dark cave. **Purest iron gremlins** live only there: see "Ore gremlins".
 What the game puts into other caves can be in these too, such as a mineshaft, a room with a spawner, a geode or dripstone. Most of them have nothing like that.
 
 - From above most of them are hidden:
