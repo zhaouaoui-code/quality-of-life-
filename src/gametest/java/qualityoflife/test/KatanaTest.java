@@ -1,6 +1,7 @@
 package qualityoflife.test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -325,15 +326,24 @@ public class KatanaTest {
 			furnaces.add(furnace);
 		}
 
-		helper.startSequence().thenIdle(95).thenExecute(() -> furnaces.forEach(furnace -> helper.assertTrue(furnace.getItem(2).isEmpty(), "That was fast")))
-				.thenIdle(10).thenExecute(() -> {
-					helper.assertTrue(furnaces.get(0).getItem(2).isEmpty(), "A furnace is as fast as a blast furnace");
-					helper.assertTrue(furnaces.get(1).getItem(2).is(Katanas.PUREST_IRON_NUGGET) && furnaces.get(1).getItem(2).getCount() == 1, "The blast furnace made " + furnaces.get(1).getItem(2));
-				}).thenIdle(105).thenExecute(() -> {
-					helper.assertTrue(furnaces.get(0).getItem(2).is(Katanas.PUREST_IRON_NUGGET) && furnaces.get(0).getItem(2).getCount() == 1, "The furnace made " + furnaces.get(0).getItem(2));
-					helper.assertTrue(furnaces.get(1).getItem(2).getCount() == 2, "The blast furnace made " + furnaces.get(1).getItem(2));
-					helper.assertTrue(furnaces.get(2).getItem(2).isEmpty(), "The smoker made " + furnaces.get(2).getItem(2));
-				}).thenSucceed();
+		long start = helper.getLevel().getGameTime();
+		long[] took = new long[3];
+		helper.onEachTick(() -> {
+			for (int i = 0; i < took.length; i++) {
+				if (took[i] == 0 && !furnaces.get(i).getItem(2).isEmpty()) {
+					took[i] = helper.getLevel().getGameTime() - start;
+				}
+			}
+		});
+		helper.startSequence().thenIdle(240).thenExecute(() -> {
+			measured("a furnace makes a nugget in " + took[0] + " ticks and a blast furnace in " + took[1]);
+			helper.assertTrue(Math.abs(took[0] - 200) < 10 && Math.abs(took[1] - 100) < 10 && took[2] == 0, "It takes " + Arrays.toString(took) + " ticks");
+
+			for (int i = 0; i < 2; i++) {
+				ItemStack made = furnaces.get(i).getItem(2);
+				helper.assertTrue(made.is(Katanas.PUREST_IRON_NUGGET) && made.getCount() == 1 + i && furnaces.get(i).getItem(0).getCount() == 2 - i, "Number " + i + " made " + made);
+			}
+		}).thenSucceed();
 	}
 
 	/** Each of them as soon as somebody has what is needed for it, and a click on it in the recipe book finds the right things. */
@@ -652,7 +662,7 @@ public class KatanaTest {
 					helper.assertTrue(swings == 1, "They see " + swings + " swings of their own");
 					List<SoundEvent> sounds = sounds(samurai);
 					measured("sounds of the second hit: " + names(sounds));
-					helper.assertTrue(sounds.stream().filter(sound -> names(List.of(sound)).contains("player.attack")).toList().equals(List.of(SoundEvents.PLAYER_ATTACK_STRONG)), "It sounds like " + names(sounds));
+					helper.assertTrue(sounds.equals(List.of(SoundEvents.PLAYER_ATTACK_STRONG)), "It sounds like " + names(sounds));
 				}).thenIdle(8).thenExecute(() -> {
 					double apart = first.getX() - first.xo - (second.getX() - second.xo);
 					double way = first.position().distanceTo(helper.absoluteVec(new Vec3(3.5, 1.0, 1.5)));
@@ -663,8 +673,9 @@ public class KatanaTest {
 				}).thenSucceed();
 	}
 
+	/** Of the attacks, and only right here, because there are other tests next to this one. */
 	private static List<SoundEvent> sounds(Fighter player) {
-		return player.messages(ClientboundSoundPacket.class).stream().map(message -> message.getSound().value()).toList();
+		return player.messages(ClientboundSoundPacket.class).stream().filter(message -> player.position().distanceTo(new Vec3(message.getX(), message.getY(), message.getZ())) < 1.0).map(message -> message.getSound().value()).toList();
 	}
 
 	private static String names(List<SoundEvent> sounds) {

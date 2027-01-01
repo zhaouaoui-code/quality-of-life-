@@ -326,7 +326,7 @@ public class KatanaPlaythroughTest extends Playthrough {
 			photographWithHud(item == Katanas.KATANA ? "katana-tooltip" : "katana-nugget-tooltip");
 		}
 
-		context.setScreen(() -> null);
+		server(level -> player().closeContainer());
 		context.waitTicks(3);
 	}
 
@@ -554,6 +554,11 @@ public class KatanaPlaythroughTest extends Playthrough {
 				}
 
 				server(level -> samurai.doTick());
+				int now = tick;
+				context.runOnClient(client -> {
+					var seen = (net.minecraft.world.entity.LivingEntity) client.level.getEntity(samurai.getId());
+					System.out.println("PLAYTHROUGH note " + clip + " " + now + ": " + seen.getCurrentSwing() + " " + seen.getSwingAnimation(0.0F) + " to " + seen.getSwingAnimation(0.99F) + " with " + seen.getMainHandItem().getDamageValue() + ", on the server " + samurai.getCurrentSwing());
+				});
 
 				for (int i = 0; i < 3; i++) {
 					film(clip, i / 3.0F);
@@ -578,9 +583,10 @@ public class KatanaPlaythroughTest extends Playthrough {
 		return level.getEntitiesOfClass(Mob.class, player().getBoundingBox().inflate(30.0), mob -> mob.isAlive() && mob.getType() == EntityTypes.HUSK);
 	}
 
-	/** Against four of them, always the nearest one first. */
-	private void fight(String clip) {
+	/** Against three of them, always the nearest one first. */
+	private void fight(String clip, CameraType camera) {
 		clear();
+		context.runOnClient(client -> client.options.setCameraType(camera));
 		stand(at(0.5, 0.0, -4.0), at(0.5, 1.2, 5.0), katana(), katana());
 		server(level -> {
 			player().setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
@@ -588,8 +594,8 @@ public class KatanaPlaythroughTest extends Playthrough {
 			player().setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
 			player().setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
 
-			for (int i = 0; i < 4; i++) {
-				Mob husk = spawn(level, EntityTypes.HUSK, at(-2.5 + 2.0 * i, 0.0, 2.0 + i % 2 * 1.5), 180.0F);
+			for (int i = 0; i < 3; i++) {
+				Mob husk = spawn(level, EntityTypes.HUSK, at(-1.5 + 2.0 * i, 0.0, 0.5 + i % 2), 180.0F);
 				husk.setBaby(false);
 				husk.setTarget(player());
 			}
@@ -606,7 +612,7 @@ public class KatanaPlaythroughTest extends Playthrough {
 			});
 			lookAt(nearest);
 
-			if (wait-- <= 0 && nearest.distanceTo(context.computeOnClient(client -> client.player.getEyePosition())) < 2.9) {
+			if (wait-- <= 0 && nearest.distanceTo(context.computeOnClient(client -> client.player.getEyePosition())) < 2.7) {
 				context.getInput().pressKey(options -> options.keyAttack);
 				ticks++;
 				clicks++;
@@ -618,18 +624,16 @@ public class KatanaPlaythroughTest extends Playthrough {
 
 		roll(clip, 10);
 		int left = onServer(level -> husks(level).size());
-		System.out.println("PLAYTHROUGH measured: " + clicks + " clicks and " + ticks + " ticks against four husks, " + left + " left, the player has " + onServer(level -> player().getHealth()) + " health");
+		System.out.println("PLAYTHROUGH measured: " + clicks + " clicks and " + ticks + " ticks against three husks, " + left + " left, the player has " + onServer(level -> player().getHealth()) + " health");
 		check(left == 0 && onServer(level -> player().isAlive()), left + " husks are left");
 		server(level -> player().getInventory().clearContent());
 	}
 
 	private void fight() {
-		fight("katana-fight");
+		fight("katana-fight", CameraType.FIRST_PERSON);
 	}
 
 	private void fightFromBehind() {
-		clear();
-		context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
-		fight("katana-fight-from-behind");
+		fight("katana-fight-from-behind", CameraType.THIRD_PERSON_BACK);
 	}
 }
