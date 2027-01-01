@@ -295,9 +295,9 @@ test("each katana has its own enchantments", async (t) => {
         spider.victim.removeEffect("slowness");
         spider.victim.addEffect("health_boost", 20000, { amplifier: 9, showParticles: false });
         const katanas = hand === "main" ? [{ bane_of_arthropods: level }, {}] : [{}, { bane_of_arthropods: level }];
-        await hit(spider, ...katanas, hand === "main" ? 1 : 5);
+        const losses = await hit(spider, ...katanas, hand === "main" ? 1 : 5);
         const slow = spider.victim.getEffect("slowness");
-        slowed[hand].push([level, slow?.amplifier, slow?.duration]);
+        slowed[hand].push([level, slow?.amplifier, slow?.duration, losses, wearOf(other(two.player)), spider.victim.getEffects().map((e) => `${e.typeId} ${e.duration}`)]);
     }
     t.log("bane", slowed);
     for (const [, amplifier, ticks] of slowed.off) t.ok(amplifier === slowed.main[0][1] && ticks > 15, "how slow the other katana makes a spider");
@@ -490,7 +490,7 @@ test("other ways to hurt somebody cause no second hit", async (t) => {
 
 test("two players with two katanas each", async (t) => {
     const two = await pair(t);
-    const friend = t.player(0, 0, 4);
+    const friend = t.player(1, 0, 4);
     await t.wait(10);
     for (const player of [two.player, friend]) arm(t, player, KATANA, KATANA);
     face(t, two);
@@ -501,19 +501,17 @@ test("two players with two katanas each", async (t) => {
     const hits = [];
     const hook = world.afterEvents.entityHurt.subscribe(({ hurtEntity, damageSource }) => { if (hurtEntity.id === two.victim.id) hits.push(damageSource.damagingEntity?.name); });
     t.cleanup.push(() => world.afterEvents.entityHurt.unsubscribe(hook));
-    for (let i = 0; i < 4; i++) {
+    // The game protects it from the third one, which comes too early
+    for (const [player, ticks] of [[two.player, 11], [friend, 11], [two.player, 5], [friend, 12], [friend, 11], [two.player, 11]]) {
         full(two.victim);
-        for (const [player, ticks] of [[two.player, 5], [friend, 6], [friend, 11]]) {
-            two.victim.teleport(t.at(0.5, 0, 2.5));
-            player.lookAtEntity(two.victim);
-            // The game protects it from the second one
-            const did = player.attackEntity(two.victim);
-            t.log(player.name, did, t.relative(player.location), t.relative(two.victim.location), player.getRotation(), healthOf(two.victim).currentValue);
-            await t.wait(ticks);
-        }
+        two.victim.teleport(t.at(0.5, 0, 2.5));
+        player.lookAtEntity(two.victim);
+        await t.wait(1);
+        player.attackEntity(two.victim);
+        await t.wait(ticks);
     }
     t.log("hits", hits, [wearOf(other(two.player)), wearOf(other(friend))]);
-    same(t, [wearOf(other(two.player)), wearOf(other(friend))], [4, 4], "how often the others hit");
+    same(t, [wearOf(other(two.player)), wearOf(other(friend))], [3, 2], "how often the others hit");
 });
 
 test("the mobs of this add-on and bigger ones", async (t) => {
