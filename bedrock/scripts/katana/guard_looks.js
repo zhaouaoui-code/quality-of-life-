@@ -1,6 +1,6 @@
 // What everybody sees and hears of two katanas that are crossed. gen/katanaguard.py makes the movements.
 import { MolangVariableMap } from "@minecraft/server";
-import { playSound, showParticle } from "../lib/places.js";
+import { playSound } from "../lib/places.js";
 import { add, eyes, times } from "../lib/vectors.js";
 
 /** @typedef {import("@minecraft/server").Player} Player */
@@ -72,13 +72,4 @@ function sparks(viewer, head, ahead, place, near) {
     variables.setVector3("variable.ahead", ahead);
     variables.setFloat("variable.near", near);
     viewer.spawnParticle("quality_of_life:katana_sparks", add(head, add(times(ahead, place.ahead), times(up, place.up))), variables);
-}
-
-/** The water that bursts out of the blades when they go down. @param {Player} player */
-export function showWave(player) {
-    const { dimension, location } = player, turn = player.getRotation().y * Math.PI / 180, variables = new MolangVariableMap();
-    variables.setVector3("variable.ahead", { x: -Math.sin(turn), y: 0, z: Math.cos(turn) });
-    for (const kind of ["front", "spray"]) showParticle(dimension, `quality_of_life:katana_wave_${kind}`, location, variables);
-    playSound(dimension, "quality_of_life.katanas.wave", location, { pitch: 0.95 + 0.1 * Math.random() });
-    playSound(dimension, "item.trident.throw", location, { pitch: 0.8, volume: 0.6 });
 }

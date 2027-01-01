@@ -58,7 +58,7 @@ world.afterEvents.playerInteractWithBlock.subscribe(({ player }) => keepBusy(pla
 world.afterEvents.playerInteractWithEntity.subscribe(({ player }) => keepBusy(player));
 
 // The lines below the name that say it, after the one about hitting with two of them
-const LORE = "quality_of_life.katana.lore", GUARD = "quality_of_life.katana.guard", WAVE = "quality_of_life.katana.wave";
+const LORE = "quality_of_life.katana.lore", GUARD = "quality_of_life.katana.guard", SHOVE = "quality_of_life.katana.shove";
 world.afterEvents.playerInventoryItemChange.subscribe(({ player, slot }) => {
     // They may have left, and it may be somewhere else by now
     const container = player.isValid ? player.getComponent("minecraft:inventory")?.container : undefined;
@@ -66,14 +66,15 @@ world.afterEvents.playerInventoryItemChange.subscribe(({ player, slot }) => {
     /** @param {string} key */
     const find = (key) => lore?.findIndex((line) => JSON.stringify(line).includes(`"${key}"`)) ?? -1;
     if (!katana || !lore || find(GUARD) >= 0) return;
-    katana.setLore(lore.toSpliced(find(LORE) + 1, 0, { translate: GUARD }, { translate: WAVE }));
+    katana.setLore(lore.toSpliced(find(LORE) + 1, 0, { translate: GUARD }, { translate: SHOVE }));
     container?.setItem(slot, katana);
 }, { includeItems: [KATANA] });
 
-// A test can't see what is above the hotbar, and asks how somebody is. It can also say how long somebody has to rest, or make the add-on forget it as if they had left
+// A test can't see what is above the hotbar, and asks how somebody is. It can also say how long somebody has to rest, make the add-on forget it as if they had left, or use a katana
 if (TESTING) system.afterEvents.scriptEventReceive.subscribe(({ id, message, sourceEntity }) => {
     const player = /** @type {Player | undefined} */ (sourceEntity);
     if (id === "quality_of_life:guard_look" && player) system.sendScriptEvent("quality_of_life_test:guard", JSON.stringify({ player: player.id, ...lookAt(player) }));
     if (id === "quality_of_life:guard_rest" && player) rest(player, Number(message));
     if (id === "quality_of_life:guard_forget" && player) forget(player);
+    if (id === "quality_of_life:guard_use" && player) use(player);
 });

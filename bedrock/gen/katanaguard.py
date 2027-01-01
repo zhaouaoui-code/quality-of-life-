@@ -1,4 +1,4 @@
-"""Two katanas that are crossed to block: how the arms and the blades move, the sparks of a hit, the wave at the end, and the sounds.
+"""Two katanas that are crossed to block: how the arms and the blades move, the sparks of a hit, and the sounds.
 
 The numbers are those of GuardPose of the Java mod, in degrees and blocks. They are given for the right hand, and the left one does the same the other way round.
 """
@@ -8,7 +8,6 @@ import numpy as np
 from PIL import Image
 
 from .dynamite_held import ITEM_BONE, LEFT_ITEM_BONE, bone, join, turn
-from .elementals_water import FOAM, SEE_THROUGH, SLOWING, WATER
 from .hammer_poses import ARM_IN_VIEW, IN_HAND, IN_VIEW, ITEM_IN_VIEW, as_bone, back, either, inside, smooth, sum_of, times
 from .katana_looks import LEFT_IN_VIEW, LEFT_ITEM_IN_VIEW
 from .lightning_looks import particle
@@ -54,13 +53,11 @@ def build(pack):
         )
     }})
     sparks(pack)
-    wave(pack)
-    pack.sound("katanas.wave", ["sounds/liquid/splash", "sounds/liquid/splash2"], "player", volume=0.35, pitch=1.5)
     pack.sound("katanas.block", [{"name": "sounds/random/anvil_land", "volume": 0.3, "pitch": 1.8}], category="player")
     pack.sound("katanas.ready", [{"name": "sounds/block/amethyst/shimmer", "volume": 0.6, "pitch": 1.4}], category="player")
     pack.name("action.quality_of_life.katana", "Cross katanas")
     pack.name("quality_of_life.katana.guard", "§r§7Use: cross them to block for 2.5 seconds,")
-    pack.name("quality_of_life.katana.wave", "§r§7then throw enemies back")
+    pack.name("quality_of_life.katana.shove", "§r§7then throw enemies back")
     pack.name("quality_of_life.katana.rests", "Ready again in %s seconds")
     pack.name("quality_of_life.katana.rests_one", "Ready again in 1 second")
     pack.name("quality_of_life.katana.hungry", "You are too hungry")
@@ -153,34 +150,3 @@ def sparks(pack):
                                           "uv": {"texture_width": 1, "texture_height": 1, "uv": [0, 0], "uv_size": [1, 1]}},
         "particle_appearance_tinting": {"color": [1, "0.95 - 0.5 * variable.particle_age / variable.particle_lifetime", "0.7 - 0.55 * variable.particle_age / variable.particle_lifetime", 1]},
     }, material="particles_alpha")
-
-
-def wave(pack):
-    """A flat, curved front of water that runs 4 blocks ahead over the ground and is gone within half a second, and some spray above it. variable.ahead is where the player looks, and everything begins at the feet."""
-    drops, time, begins, reach = pack.texture("entity/elemental/wave_splash"), 0.42, 0.55, 4
-    drag = SLOWING / time
-    ahead, side = "variable.ahead.{}", {"x": "variable.ahead.z", "z": "-variable.ahead.x"}
-    for kind, number, far, high, size, white in (
-            ("front", 115, "math.random(0.88, 1)", "math.random(0.1, 0.6)", ("0.11 + 0.08 * variable.particle_random_1", "0.045 + 0.04 * variable.particle_random_2"), "0.25 + 0.5 * variable.particle_random_3"),
-            ("spray", 50, "math.random(0.35, 0.98)", "math.random(0.3, 0.75)", ("0.03 + 0.025 * variable.particle_random_1",) * 2, "0.6 + 0.4 * variable.particle_random_3")):
-        # Most of it ahead, and less of it to the sides
-        remembered = f"variable.turn = 78 * math.random(-1, 1) * (0.55 + 0.45 * math.random(0, 1)); variable.far = {far}; variable.high = {high};"
-        out = {axis: f"({ahead.format(axis)} * math.cos(variable.turn) + {side[axis]} * math.sin(variable.turn))" for axis in "xz"}
-        particle(pack, f"katana_wave_{kind}", drops, {
-            "emitter_rate_instant": {"num_particles": number}, "emitter_lifetime_once": {"active_time": 0.05},
-            "emitter_shape_point": {"offset": [f"{remembered} return {begins} * {out['x']};", "variable.high", f"{begins} * {out['z']}"],
-                                    # It comes down on the way
-                                    "direction": [out["x"], f"{'0.1' if kind == 'spray' else '0'} - variable.high / {reach}", out["z"]]},
-            "particle_lifetime_expression": {"max_lifetime": f"{time} * math.random(0.85, 1.15)"},
-            "particle_initial_speed": f"variable.far * {(reach - begins) * drag / 0.95:.3f}",
-            "particle_motion_dynamic": {"linear_acceleration": [0, -6 if kind == "spray" else 0, 0], "linear_drag_coefficient": round(drag, 3)},
-            "particle_motion_collision": {"collision_radius": 0.05, "coefficient_of_restitution": 0.1},
-            "particle_initialization": {"per_render_expression": "variable.left = 1 - variable.particle_age / variable.particle_lifetime; variable.grown = math.min(variable.particle_age / 0.06, 1) * math.min(variable.left / 0.45, 1);"},
-            # The pieces of the front lie along it, so that they look like one wave
-            "particle_appearance_billboard": {"size": [f"({one}) * variable.grown" for one in size],
-                                              **({"facing_camera_mode": "lookat_direction", "direction": {"mode": "custom", "custom_direction": [f"({side[axis]} * math.cos(variable.turn) - {ahead.format(axis)} * math.sin(variable.turn))" if axis != "y" else 0 for axis in "xyz"]}}
-                                                 if kind == "front" else {"facing_camera_mode": "rotate_xyz"}),
-                                              "uv": {"texture_width": 16, "texture_height": 16, "uv": ["math.floor(variable.particle_random_4 * 4) * 4", 0], "uv_size": [4, 4]}},
-            "particle_appearance_tinting": {"color": [*(f"math.lerp({a:.3f}, {b:g}, {white})" for a, b in zip(WATER, FOAM)), SEE_THROUGH]},
-            "particle_appearance_lighting": {},
-        }, "particles_blend")

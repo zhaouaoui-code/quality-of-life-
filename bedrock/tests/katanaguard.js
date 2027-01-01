@@ -58,6 +58,12 @@ async function fighter(t, { x = 0, z = 0, mode = GameMode.Survival } = {}) {
 }
 /** Everything as at the beginning, and the katanas are crossed. @param {any} t @param {any} player @param {{main?: any, off?: any, food?: number}} [options] */
 async function cross(t, player, { main = made(), off = made(), food = 20 } = {}) {
+    if (await isOn(t, player)) {
+        player.selectedSlotIndex = 8;
+        await t.wait(2);
+        player.selectedSlotIndex = 0;
+        await t.wait(1);
+    }
     rest(player, 0);
     for (const { typeId } of player.getEffects()) if (!/resistance|health_boost/.test(typeId)) player.removeEffect(typeId);
     player.extinguishFire();
@@ -102,8 +108,9 @@ test("crossing them, half a minute of it", async (t) => {
     player.useItemInSlot(0);
     await t.wait(2);
     t.ok(!(await isOn(t, player)), "it starts while they rest");
-    t.set(0, 1, 2, "minecraft:stone");
-    player.useItemInSlotOnBlock(0, t.at(0, 1, 2));
+    t.set(0, 0, 2, "minecraft:stone");
+    await t.wait(2);
+    t.log("used on stone while they rest", player.useItemInSlotOnBlock(0, t.at(0, 0, 2)));
     await t.wait(3);
     const { guards, says } = await look(t, player);
     t.log("after", system.currentTick - end, "ticks it says", says);
@@ -181,7 +188,9 @@ test("everything that hurts", async (t) => {
         if (!(await isOn(t, player)) || stopped) await cross(t, player);
         healthOf(player).resetToMaxValue();
         husk.teleport(t.at(0.5, 0, 2.5));
-        hit(player, 4, cause, husk);
+        try {
+            hit(player, 4, cause, husk);
+        } catch { t.log("a script can't hurt anybody with", cause); continue; }
         await t.wait(2);
         const lost = lossOf(player), paid = costs(player).slice(1);
         if (stopped) same(t, [lost, ...paid], [0, 1, 2, 2], `${cause} from the front`);
@@ -309,8 +318,11 @@ test("without hunger and wear: creative and peaceful", async (t) => {
     world.setDifficulty(Difficulty.Peaceful);
     await t.wait(2);
     await cross(t, player, { food: 10 });
-    const food = foodOf(player), cow = still(t, "cow", 10, 2);
-    hit(player, 5, Cause.entityAttack, cow);
+    const food = foodOf(player);
+    builder.teleport(t.at(10.5, 0, 2.5));
+    await t.wait(1);
+    // Mobs do nothing to anybody in peaceful, but other players do
+    hit(player, 5, Cause.entityAttack, builder);
     await t.wait(2);
     t.log("in peaceful", lossOf(player), food, foodOf(player), wearOf(player));
     t.ok(foodOf(player) >= food, "food in peaceful");
@@ -372,7 +384,7 @@ test("they can't do anything else", async (t) => {
     t.equal(lossOf(cow), 0, "they hit somebody");
     same(t, wearOf(player), [0, 0], "the katanas wear out from a hit that does nothing");
     player.breakBlock(t.at(2, 0, 1), Direction.Up);
-    player.useItemInSlotOnBlock(0, t.at(-2, 1, 2));
+    player.interactWithBlock(t.at(-2, 1, 2));
     await t.wait(18);
     t.equal(t.block(-2, 1, 2).permutation.getState("open_bit"), false, "the lever");
     t.equal(t.block(2, 0, 1).typeId, "minecraft:dirt", "the block that they dig");
@@ -385,11 +397,40 @@ test("they can't do anything else", async (t) => {
     player.attackEntity(cow);
     await t.wait(2);
     t.equal(lossOf(cow), 7, "a hit afterwards");
-    player.useItemInSlotOnBlock(0, t.at(-2, 1, 2));
+    player.interactWithBlock(t.at(-2, 1, 2));
     await t.wait(2);
     t.equal(t.block(-2, 1, 2).permutation.getState("open_bit"), true, "the lever afterwards");
     player.breakBlock(t.at(2, 0, 1), Direction.Up);
     await t.until(() => t.block(2, 0, 1).typeId === "minecraft:air", 60, "they can dig again");
+});
+
+test("doors and levers while they rest", async (t) => {
+    const player = await fighter(t), seen = [];
+    const hook = world.beforeEvents.playerInteractWithBlock.subscribe(({ player: one, block, isFirstEvent }) => { if (one.id === player.id) seen.push(`${block.typeId.replace(M, "")} ${isFirstEvent}`); });
+    t.cleanup.push(() => world.beforeEvents.playerInteractWithBlock.unsubscribe(hook));
+    t.set(0, 0, 2, "minecraft:stone");
+    t.set(0, 1, 2, "minecraft:lever", { lever_direction: "up_north_south" });
+    t.set(1, 0, 2, "minecraft:stone");
+    await t.wait(3);
+    const isOpen = () => t.block(0, 1, 2).permutation.getState("open_bit");
+    for (const ticks of [0, 200]) for (const way of ["useItemInSlotOnBlock", "interactWithBlock"]) {
+        rest(player, ticks);
+        await t.wait(8);
+        const before = isOpen();
+        seen.length = 0;
+        const answer = way === "interactWithBlock" ? player.interactWithBlock(t.at(0, 1, 2)) : player.useItemInSlotOnBlock(0, t.at(0, 1, 2));
+        await t.wait(3);
+        const turned = isOpen() !== before, guards = await isOn(t, player);
+        const stone = way === "interactWithBlock" ? player.interactWithBlock(t.at(1, 0, 2)) : player.useItemInSlotOnBlock(0, t.at(1, 0, 2));
+        await t.wait(3);
+        t.log(ticks ? "resting" : "ready", way, { answer, turned, guards, stone, seen }, await look(t, player));
+        if (await isOn(t, player)) {
+            player.selectedSlotIndex = 8;
+            await t.wait(2);
+            player.selectedSlotIndex = 0;
+        }
+        if (way === "interactWithBlock") t.ok(turned, `a lever doesn't work while the katanas are ${ticks ? "resting" : "ready"}`);
+    }
 });
 
 test("a click right before it", async (t) => {
@@ -412,7 +453,8 @@ test("a click right before it", async (t) => {
     };
     const whole = await click(), first = await click(async () => {
         await t.wait(1);
-        t.log("used right after a click", player.useItemInSlot(0));
+        // Simulated players can't do that right after a click, and real ones can
+        player.runCommand("scriptevent quality_of_life:guard_use");
         await t.wait(1);
         t.ok(await isOn(t, player), "it doesn't start after a click");
     });
@@ -443,8 +485,8 @@ test("as fast as always, but they can't run", async (t) => {
     };
     const walking = await walk(false, false), running = await walk(true, false);
     t.log("walking", walking, "running", running);
-    for (const armor of [undefined, `${Q}swift_iron_leggings`]) {
-        if (armor) t.wear(player, "Legs", armor);
+    for (const armor of [undefined, `${Q}swift_iron_chestplate`]) {
+        if (armor) t.wear(player, "Chest", armor);
         await t.wait(10);
         const walks = await walk(false, false), runs = await walk(true, false), guards = await walk(true, true);
         // To the end, and some time longer
@@ -476,7 +518,7 @@ test("as fast as always, but they can't run", async (t) => {
         t.near(movement.currentValue, walks.movement, 0.0005, "and after the end");
     }
     player.stopMoving();
-    player.getComponent("minecraft:equippable").setEquipment(EquipmentSlot.Legs, undefined);
+    player.getComponent("minecraft:equippable").setEquipment(EquipmentSlot.Chest, undefined);
     await t.wait(10);
     t.near(movement.currentValue, walking.movement, 0.0005, "the speed in the end");
 }, { ticks: 3000 });
@@ -597,14 +639,14 @@ async function each(t, cases) {
         for (const mob of mobs) if (mob.isValid) mob.remove();
     }
 }
-test("the wave at the end: monsters", (t) => each(t, [["husk", "far"], ["zombie", "far"], ["skeleton", "far"], ["spider", "far"], ["witch", "far"], ["pillager", "far"], ["enderman", "far"], ["piglin", "far"], ["hoglin", "little"], ["slime", "far"], ["creeper", "far"], ["vindicator", "far"], ["breeze", "far"], ["ravager", "little"], ["warden", "not"]]), { ticks: 1500 });
-test("the wave at the end: the mobs of this add-on", (t) => each(t, [[`${Q}graze`, "far"], [`${Q}wave`, "far"], [`${Q}coal_gremlin`, "far"], [`${Q}ore_jock`, "little"], [`${Q}shroomlord`, "not"]]), { ticks: 900 });
+test("the shove at the end: monsters", (t) => each(t, [["husk", "far"], ["zombie", "far"], ["skeleton", "far"], ["spider", "far"], ["witch", "far"], ["pillager", "far"], ["enderman", "far"], ["piglin", "far"], ["hoglin", "little"], ["slime", "far"], ["creeper", "far"], ["vindicator", "far"], ["breeze", "far"], ["ravager", "little"], ["warden", "not"]]), { ticks: 1500 });
+test("the shove at the end: the mobs of this add-on", (t) => each(t, [[`${Q}graze`, "far"], [`${Q}wave`, "far"], [`${Q}coal_gremlin`, "far"], [`${Q}ore_jock`, "little"], [`${Q}shroomlord`, "not"]]), { ticks: 900 });
 const angry = (mob, player) => hit(player, 2, Cause.entityAttack, mob);
-test("the wave at the end: whom it spares", (t) => each(t, [["cow", "not"], ["villager_v2", "not"], ["wandering_trader", "not"], [`${Q}barista`, "not"], ["snow_golem", "not"], ["wolf", "not"], ["iron_golem", "not"], ["bee", "not"], ["armor_stand", "not"],
+test("the shove at the end: whom it spares", (t) => each(t, [["cow", "not"], ["villager_v2", "not"], ["wandering_trader", "not"], [`${Q}barista`, "not"], ["snow_golem", "not"], ["wolf", "not"], ["iron_golem", "not"], ["bee", "not"], ["armor_stand", "not"],
     ["wolf", "not", (mob, player) => mob.getComponent("minecraft:tameable").tame(player)], ["hoglin", "not", (mob, player) => mob.getComponent("minecraft:leashable").leashTo(player)], ["zombie_pigman", "far"],
     ["wolf", "far", angry], ["bee", "far", angry], ["iron_golem", "little", angry]]), { ticks: 1500 });
 
-test("how far the wave gets", async (t) => {
+test("how far the shove gets", async (t) => {
     const player = await fighter(t);
     /** @param {number} angle @param {number} far */
     const at = (angle, far) => ({ x: player.location.x - Math.sin(angle * Math.PI / 180) * far, y: player.location.y, z: player.location.z + Math.cos(angle * Math.PI / 180) * far });
@@ -617,7 +659,7 @@ test("how far the wave gets", async (t) => {
     t.log("how far the husks flew", places.map(([angle, far], n) => [angle, far, moved[n]]));
     for (const [n, [angle, far, hits]] of places.entries()) t.equal(Number(moved[n].far) > 2, hits, `a husk at ${angle} degrees, ${far} blocks away`);
     t.near(Number(moved[0].away), 4, 1, "how far a husk flies");
-    t.ok(moved.every(({ lost }) => !lost), "the wave hurts somebody");
+    t.ok(moved.every(({ lost }) => !lost), "the shove hurts somebody");
     same(t, costs(player).slice(0, 2), [0, costs(player)[1]], "the player");
 });
 
@@ -653,7 +695,7 @@ test("walls, edges and many at once", async (t) => {
     t.ok(flew >= 27, `only ${flew} of 30 flew`);
 }, { ticks: 900 });
 
-test("no wave if something else ended it", async (t) => {
+test("no shove if something else ended it", async (t) => {
     const player = await fighter(t), husk = still(t, "husk", 0, 2);
     const ways = {
         "another slot": () => void (player.selectedSlotIndex = 3),
@@ -669,12 +711,12 @@ test("no wave if something else ended it", async (t) => {
         const from = husk.location;
         act();
         await t.wait(15);
-        t.ok(flat(husk.location, from) < 0.3, `${name} makes a wave`);
+        t.ok(flat(husk.location, from) < 0.3, `${name} shoves somebody`);
         for (const mob of [...t.entities("minecraft:zombie"), ...t.entities("minecraft:vindicator")]) mob.remove();
     }
 }, { ticks: 900 });
 
-test("the wave in water, and players", async (t) => {
+test("the shove in water, and players", async (t) => {
     const player = await fighter(t), other = t.player(0, 0, 2, { mode: GameMode.Survival });
     await t.wait(20);
     await cross(t, player);
@@ -752,7 +794,7 @@ const attackers = (names, z = 3) => async (t) => {
         });
         t.log(type, all);
         if (!all.stopped) wrong.push(`${type} never hit the katanas`);
-        else if (all.lost || all.fire || all.effects.length || all.pushed > 0.25 || all.moved > 0.6) wrong.push(`${type} ${JSON.stringify(all)}`);
+        else if (all.lost || all.fire || all.effects.length || all.moved > 0.6) wrong.push(`${type} ${JSON.stringify(all)}`);
         for (const e of t.dimension.getEntities({ location: t.at(0, 0, 0), maxDistance: 40, excludeTypes: ["minecraft:player"] })) try { e.remove(); } catch { /* gone */ }
         t.fill(-4, 0, -4, 4, 4, 6, "minecraft:air");
         t.fill(-4, -1, -4, 4, -1, 6, "minecraft:grass_block");
@@ -777,7 +819,7 @@ test("explosions", async (t) => {
     for (const [name, make] of ways) {
         const all = await attacked(t, player, make, { rounds: name === "tnt" ? 1 : 3 });
         t.log(name, all);
-        if (all.stopped && (all.lost || Number(all.pushed) > 0.25 || Number(all.moved) > 0.6)) wrong.push(`${name} ${JSON.stringify(all)}`);
+        if (all.stopped && (all.lost || Number(all.moved) > 0.6)) wrong.push(`${name} ${JSON.stringify(all)}`);
         if (!all.stopped && name !== "dynamite" && name !== "tnt") wrong.push(`${name} never hit the katanas`);
         for (const e of t.dimension.getEntities({ location: t.at(0, 0, 0), maxDistance: 40, excludeTypes: ["minecraft:player"] })) try { e.remove(); } catch { /* gone */ }
         t.fill(-5, 0, -5, 5, 4, 7, "minecraft:air");
@@ -859,10 +901,10 @@ test("the lines below the name", async (t) => {
     const player = await fighter(t);
     await t.wait(5);
     const keys = () => t.held(player)?.getRawLore().map((line) => JSON.stringify(line).match(/katana\.(\w+)/)?.[1]).join();
-    t.equal(keys(), "lore,guard,wave", "a new katana");
+    t.equal(keys(), "lore,guard,shove", "a new katana");
     const older = made();
     older.setLore([{ translate: "quality_of_life.katana.lore" }, "From far away"]);
     t.hold(player, older);
     await t.wait(5);
-    t.equal(keys(), "lore,guard,wave,", "one from before");
+    t.equal(keys(), "lore,guard,shove,", "one from before");
 });

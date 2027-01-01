@@ -1,4 +1,4 @@
-// A katana in each hand, crossed in front of the player: for a moment they stop what a shield would stop. That costs hunger and wears them out. When the time is over, a wave throws enemies back, and the player has to rest.
+// A katana in each hand, crossed in front of the player: for a moment they stop what a shield would stop. That costs hunger and wears them out. When the time is over, they shove enemies back, and the player has to rest.
 import { Difficulty, EntityDamageCause as Cause, EquipmentSlot, GameMode, system, world } from "@minecraft/server";
 import { wholeDamage } from "../armor/protection.js";
 import { onlyWalk } from "../armor/speed.js";
@@ -16,7 +16,7 @@ import { isGuarding, setGuarding } from "./guarding.js";
 import { endShow, show, showHit, showToOthers } from "./guard_looks.js";
 import { hasTwo } from "./pattern.js";
 import { attackerOf, breaksShields, meetsShield, wayTo } from "./shield.js";
-import { wave } from "./wave.js";
+import { shove } from "./shove.js";
 
 /** @typedef {import("@minecraft/server").Entity} Entity */
 /** @typedef {import("@minecraft/server").Player} Player */
@@ -117,7 +117,7 @@ function end({ player }, isLetDown = false) {
     if (!player.isValid) return;
     onlyWalk(player, false);
     endShow(player, isLetDown);
-    if (isLetDown) wave(player);
+    if (isLetDown) shove(player);
     rest(player, REST);
 }
 
