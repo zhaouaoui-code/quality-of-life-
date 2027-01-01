@@ -100,7 +100,7 @@ final class Structures {
 		Set<BlockPos> leaves = new HashSet<>();
 		Set<BlockPos> held = new HashSet<>();
 
-		for (BlockPos pos : BlockPos.betweenClosed(from.offset(-LeavesBlock.DECAY_DISTANCE, 0, -LeavesBlock.DECAY_DISTANCE), to.offset(LeavesBlock.DECAY_DISTANCE, 0, LeavesBlock.DECAY_DISTANCE))) {
+		for (BlockPos pos : BlockPos.betweenClosed(from.offset(-LeavesBlock.DECAY_DISTANCE, -LeavesBlock.DECAY_DISTANCE, -LeavesBlock.DECAY_DISTANCE), to.offset(LeavesBlock.DECAY_DISTANCE, LeavesBlock.DECAY_DISTANCE, LeavesBlock.DECAY_DISTANCE))) {
 			BlockState state = level.getBlockState(pos);
 
 			if (state.is(BlockTags.LEAVES) && !state.getValueOrElse(LeavesBlock.PERSISTENT, false)) {
