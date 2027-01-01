@@ -415,8 +415,8 @@ public class CafePlaythroughTest extends Playthrough {
 	private void walkThere() {
 		goTo(Level.OVERWORLD, this.cafe.middle().getX() + 0.5, 130.0, this.cafe.middle().getZ() + 0.5);
 		command("time set noon");
-		BlockPos start = at(this.cafe, 3, 0, 21);
-		stand(3.5, onServer(level -> ground(level, start)) - this.cafe.middle().getY(), 21.5, at(0.0, 3.0, 3.0));
+		BlockPos start = at(this.cafe, 2, 0, 17);
+		stand(2.5, onServer(level -> ground(level, start)) - this.cafe.middle().getY(), 17.0, at(0.0, 3.0, 3.0));
 		this.frames = 0;
 		context.getInput().pressKey(InputConstants.KEY_F1);
 
