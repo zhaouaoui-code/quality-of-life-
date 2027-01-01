@@ -21,14 +21,15 @@ const INSIDE = 6;
 /** Puffs closer to the eyes would cover everything. The fog does that better. */
 const TOO_CLOSE = 1.8;
 
-// How many puffs come out of one spot, and in how many seconds. They can't be made before the world is there.
+// One puff right away, or two within a second. They can't be made before the world is there.
 /** @type {{quick: MolangVariableMap, slow: MolangVariableMap} | undefined} */
 let made;
-const amounts = () => (made ??= { quick: amount(20, 0.05), slow: amount(2, 1) });
-/** @param {number} perSecond @param {number} seconds */
-function amount(perSecond, seconds) {
+const amounts = () => (made ??= { quick: amount(1, 100, 0.1), slow: amount(2, 2, 1.2) });
+/** @param {number} most @param {number} perSecond @param {number} seconds */
+function amount(most, perSecond, seconds) {
     const variables = new MolangVariableMap();
-    variables.setFloat("variable.count", perSecond);
+    variables.setFloat("variable.most", most);
+    variables.setFloat("variable.rate", perSecond);
     variables.setFloat("variable.time", seconds);
     return variables;
 }

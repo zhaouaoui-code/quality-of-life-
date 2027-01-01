@@ -4,8 +4,10 @@ from PIL import Image
 from .lib import JAVA, NS, full
 
 GAME = "textures/particle/particles"
-# A picture of 8 pixels on that sheet of the normal game
+
+
 def on_sheet(x, y):
+    """A picture of 8 pixels on that sheet of the normal game."""
     return {"texture_width": 128, "texture_height": 128, "uv": [x, y], "uv_size": [8, 8]}
 
 
@@ -108,8 +110,8 @@ def build_puffs(pack):
         closeness = "(query.distance_from_camera < 0.01 ? 1.0 : math.clamp((query.distance_from_camera - 1.0) / 0.8, 0.0, 1.0))"
         grown = "math.clamp(math.min((variable.particle_age + 0.05) / 0.3, (variable.particle_lifetime - variable.particle_age) / 0.7), 0.0, 1.0)"
         particle(pack, name, {
-            # Two of them, spread over a second
-            "emitter_rate_steady": {"spawn_rate": "variable.count", "max_particles": 8}, "emitter_lifetime_once": {"active_time": "variable.time"},
+            # The script says how many of them come out of one spot, and how fast
+            "emitter_rate_steady": {"spawn_rate": "variable.rate", "max_particles": "variable.most"}, "emitter_lifetime_once": {"active_time": "variable.time"},
             "emitter_shape_box": {"half_dimensions": [0.15, 0.15, 0.15], "direction": ["math.random(-0.12, 0.12)", "math.random(0.04, 0.2)", "math.random(-0.12, 0.12)"]},
             "particle_initialization": {"per_render_expression": f"variable.size = {size} * (0.8 + variable.particle_random_1 * 0.4) * {grown} * {closeness};"},
             "particle_initial_speed": "math.random(0.04, 0.2)", "particle_initial_spin": {"rotation": "math.floor(variable.particle_random_4 * 4.0) * 90.0"},

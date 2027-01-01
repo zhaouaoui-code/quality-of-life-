@@ -6,7 +6,7 @@ import { add, SIDES } from "../lib/vectors.js";
 import { explode, onBlast } from "./blast.js";
 import { blockOf, primedOf, TNT } from "./kinds.js";
 import { burns, isStruck, onLighter } from "./lighters.js";
-import { isFire, resistanceOf } from "./matter.js";
+import { resistanceOf } from "./matter.js";
 import { digs, spares } from "./mining.js";
 import { sayDisabled } from "./rules.js";
 import { spill } from "./spill.js";
@@ -64,16 +64,19 @@ every(1, () => {
             burning.delete(id);
             continue;
         }
-        lit.left--;
-        if (lit.left > 0) {
-            if (lit.left % 10 === 0) lit.entity.setDynamicProperty(LEFT, lit.left);
-            continue;
+        const { entity } = lit;
+        const { dimension, location } = entity;
+        if (lit.left > 1) {
+            lit.left--;
+            if (lit.left % 10 === 0) entity.setDynamicProperty(LEFT, lit.left);
+        } else if (blockAt(dimension, location)) {
+            burning.delete(id);
+            goOff(entity);
+        } else if (location.y < dimension.heightRange.min) {
+            // It fell out of the world. At the edge of what is loaded, or above the world, it waits.
+            burning.delete(id);
+            entity.remove();
         }
-        burning.delete(id);
-        // It waits at the edge of what is loaded, and is gone if it fell out of the world
-        if (blockAt(lit.entity.dimension, lit.entity.location)) goOff(lit.entity);
-        else if (lit.entity.location.y < lit.entity.dimension.heightRange.min) lit.entity.remove();
-        else lit.entity.setDynamicProperty(LEFT, 1);
     }
 });
 
@@ -96,11 +99,8 @@ function resistsMining(block) {
     return resistance !== undefined && (digs(block) || spares(block)) ? Math.min(resistance, MINING) : resistance;
 }
 
-/** @param {Block} block */
-const firesAround = (block) => Object.values(SIDES).filter((side) => {
-    const next = blockAt(block.dimension, add(block.location, side));
-    return next !== undefined && isFire(next);
-});
+/** Only normal fire spreads. @param {Block} block */
+const firesAround = (block) => Object.values(SIDES).filter((side) => blockAt(block.dimension, add(block.location, side))?.typeId === "minecraft:fire");
 
 /** Fire beside it burns on every 30 to 40 ticks, like all fire. @param {Block} block */
 function watchFire(block) {
@@ -130,7 +130,7 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
         },
         onNamedTick({ block }) {
             if (!isTnt(block)) return;
-            if (!firesAround(block).some(() => Math.random() < BURNS)) watchFire(block);
+            if (!world.gameRules.doFireTick || !firesAround(block).some(() => Math.random() < BURNS)) watchFire(block);
             else if (!prime(block)) block.setType("minecraft:air");
         },
     });

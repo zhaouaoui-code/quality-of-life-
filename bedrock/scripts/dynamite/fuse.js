@@ -1,7 +1,7 @@
 // Gunpowder on the ground. It lies and connects like redstone wire. The flame runs along it, lights the TNT that it touches, and leaves nothing behind. It sets nothing else on fire.
 import { BlockPermutation, MolangVariableMap, system, world } from "@minecraft/server";
 import { useUp } from "../lib/items.js";
-import { blockAt, mobsMayChangeBlocks, playSound, showParticle } from "../lib/places.js";
+import { blockAt, mobsMayChangeBlocks, playSound, showParticle, tntExplodes } from "../lib/places.js";
 import { every } from "../lib/ticks.js";
 import { add, SIDES } from "../lib/vectors.js";
 import { isPlayer } from "../lib/who.js";
@@ -120,7 +120,7 @@ function spread(block, stage) {
 /** @param {Block} block */
 function primeAny(block) {
     if (isTnt(block)) return void prime(block);
-    if (!world.gameRules.tntExplodes) return;
+    if (!tntExplodes()) return;
     const { dimension } = block;
     const place = block.bottomCenter();
     block.setType("minecraft:air");
@@ -198,7 +198,7 @@ every(2, () => {
 
 const FACES = { Up: SIDES.up, Down: SIDES.down, North: SIDES.north, South: SIDES.south, East: SIDES.east, West: SIDES.west };
 /** These do something else when somebody taps them. */
-const BUSY = /chest|barrel|shulker_box|furnace|smoker|crafting_table|crafter|_table$|anvil|enchanting|brewing|beacon|hopper|dispenser|dropper|door|trapdoor|fence_gate|button|lever|repeater|comparator|daylight|noteblock|jukebox|bed$|bell|lectern|loom|stonecutter|grindstone|composter|cauldron|cake|sign|frame|respawn_anchor|command_block|structure_block|jigsaw|campfire|candle|flower_pot|decorated_pot|shelf|lodestone|dragon_egg|vault|tesla_coil|battery|resistor|thors_hammer/;
+const BUSY = /chest|barrel|shulker_box|furnace|smoker|crafter|(?<!fletching)_table$|anvil|enchanting|brewing|beacon|hopper|dispenser|dropper|(?<!iron_|iron_trap)door|fence_gate|button|lever|repeater|comparator|daylight|noteblock|jukebox|bed$|bell|lectern|loom|stonecutter|grindstone|composter|cauldron|cake|sign|frame|respawn_anchor|command_block|structure_block|jigsaw|campfire|candle|flower_pot|decorated_pot|_shelf$|chiseled_bookshelf|sweet_berry_bush|cave_vines|dragon_egg|vault|tesla_coil|battery|resistor|thors_hammer/;
 
 world.beforeEvents.playerInteractWithBlock.subscribe((event) => {
     const { block, player, itemStack } = event;

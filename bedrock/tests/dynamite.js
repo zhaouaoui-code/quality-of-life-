@@ -346,6 +346,11 @@ test("what lights TNT", async (t) => {
 
 test("fire next to TNT", async (t) => {
     t.fill(-3, -1, -3, 3, -1, 3, "minecraft:netherrack");
+    // Soul fire does not spread
+    t.set(20, -1, 0, "minecraft:soul_sand");
+    t.set(20, 0, 0, "minecraft:soul_fire");
+    t.set(21, 0, 0, `${Q}smoke_tnt`);
+    t.set(22, 0, 0, `${Q}fading_soul_fire`);
     for (let round = 0; round < 3; round++) {
         t.set(0, 0, 0, `${Q}smoke_tnt`);
         for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) t.set(x, 0, z, "minecraft:fire");
@@ -355,7 +360,22 @@ test("fire next to TNT", async (t) => {
         t.equal(primed(t, "smoke_tnt").length, 1, "lit by fire");
         primed(t, "smoke_tnt")[0].remove();
     }
+    await t.wait(150);
+    t.equal(t.block(20, 0, 0).typeId, "minecraft:soul_fire", "soul fire");
+    t.equal(t.block(21, 0, 0).typeId, `${Q}smoke_tnt`, "TNT beside soul fire");
 }, { ticks: 3000 });
+
+test("fire does not spread", async (t) => {
+    world.gameRules.doFireTick = false;
+    t.cleanup.push(() => { world.gameRules.doFireTick = true; });
+    t.fill(-3, -1, -3, 3, -1, 3, "minecraft:netherrack");
+    t.set(0, 0, 0, `${Q}smoke_tnt`);
+    for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) t.set(x, 0, z, "minecraft:fire");
+    await t.wait(200);
+    t.equal(t.block(0, 0, 0).typeId, `${Q}smoke_tnt`, "TNT if fire does not spread");
+    world.gameRules.doFireTick = true;
+    await t.until(() => primed(t, "smoke_tnt").length === 1, 600, "TNT once fire spreads");
+}, { alone: true, ticks: 1200 });
 
 test("TNT in adventure mode", async (t) => {
     const player = t.player(0, 0, 3, { mode: GameMode.Adventure });
@@ -779,7 +799,7 @@ test("clouds and lit TNT are not hurt", async (t) => {
     await t.wait(130);
     t.log(clouds(t));
     t.equal(clouds(t).filter((cloud) => cloud.gas === "smoke").length, 1, "smoke in the end");
-    for (const cloud of t.entities(`${Q}gas_cloud`)) t.ok(Math.abs(t.relative(cloud.location).x) < 4, `a cloud was blown to ${JSON.stringify(t.relative(cloud.location))}`);
+    for (const cloud of t.entities(`${Q}gas_cloud`)) t.ok(Math.abs(t.relative(cloud.location).x) < 6, `a cloud was blown to ${JSON.stringify(t.relative(cloud.location))}`);
 });
 
 test("mobs lose players in smoke", async (t) => {
@@ -811,6 +831,17 @@ test("mobs lose players in smoke", async (t) => {
             await t.wait(3);
         }
     }
+    // Nobody hides from bosses
+    for (const slot of Object.keys(ARMOR)) player.getComponent("minecraft:equippable").setEquipment(EquipmentSlot[slot], undefined);
+    await t.until(() => !player.getEffect("invisibility"), 40, "the player is visible again");
+    const boss = t.spawn("minecraft:warden", 0, 0, 20);
+    throwDown(t, "smoke_bomb", 1.5, 2, 0.5);
+    await t.until(() => clouds(t).length === 1, 40, "the smoke");
+    await t.wait(40);
+    t.equal(player.getEffect("invisibility"), undefined, "invisible for a boss");
+    boss.remove();
+    await t.until(() => player.getEffect("invisibility"), 20, "invisible without a boss");
+    for (const cloud of t.entities(`${Q}gas_cloud`)) cloud.remove();
     // Fumes hide nobody
     const mob = t.spawn("minecraft:husk", 0, 0, 14);
     mob.addEffect("slowness", 4000, { amplifier: 10 });

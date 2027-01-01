@@ -24,8 +24,12 @@ const ARMOR = [EquipmentSlot.Head, EquipmentSlot.Chest, EquipmentSlot.Legs, Equi
 
 /** @param {string} names */
 const list = (names) => names.split(" ").map((name) => `minecraft:${name}`);
+/** Nobody hides from these. */
+const BOSSES = [...list("ender_dragon wither warden elder_guardian"), "quality_of_life:shroomlord"];
+/** They see less far than this, or don't need to. */
+const BOSS_RANGE = 64;
 /** These hear or feel where somebody is, or are in peace with players who leave them alone. */
-const UNTOUCHED = [...list("player item ender_dragon wither warden elder_guardian breeze creaking enderman zombie_pigman piglin"), "quality_of_life:shroomlord"];
+const UNTOUCHED = [...BOSSES, ...list("player item breeze creaking enderman zombie_pigman piglin")];
 /** These don't care who has hurt them, so they can only be stopped. */
 const STUBBORN = new Set(list("creeper slime magma_cube endermite guardian phantom"));
 
@@ -72,9 +76,10 @@ every(5, () => {
     }
 });
 
-/** Somebody without armor who stands in smoke gets invisible, and monsters don't notice that one at all. @param {Player} player @param {Cloud[]} smoke */
+/** Somebody without armor who stands in smoke gets invisible, and monsters don't notice that one at all. Bosses must not be fooled like that. @param {Player} player @param {Cloud[]} smoke */
 function vanishes(player, smoke) {
     if (!smoke.some((cloud) => cloud.fills(eyes(player)))) return false;
+    if (BOSSES.some((type) => player.dimension.getEntities({ type, location: player.location, maxDistance: BOSS_RANGE, closest: 1 }).length > 0)) return false;
     if ((player.getEffect("invisibility")?.duration ?? 0) < INVISIBLE / 2) player.addEffect("invisibility", INVISIBLE, { showParticles: false });
     return !ARMOR.some((slot) => worn(player, slot));
 }
