@@ -16,10 +16,13 @@ COMPASS = {"south": 0, "west": 1, "north": 2, "east": 3}
 LOOT = "chests/mushroom_hut"
 MIDDLE = 13
 # How deep the ground under the hut goes, for the places where the island falls away below it
-DEPTH = 12
+DEPTH = 16
 SPACING = 9
 SEPARATION = 4
 SALT = 20611207
+# No hut where its floor would be below this height, so none stands in the sea around an island
+LOWEST_FLOOR = 63
+BOTTOM_OF_WORLD = -64
 
 
 # NBT. Numbers are written as int, other types as (type, value).
@@ -264,6 +267,8 @@ def generation(pack):
             "max_depth": 1,
             "heightmap_projection": "ocean_floor",
             "start_height": {"type": "constant", "value": {"absolute": -DEPTH}},
+            # The game gives up on a place where the hut would reach into this space above the bottom of the world
+            "dimension_padding": {"bottom": LOWEST_FLOOR - DEPTH - BOTTOM_OF_WORLD, "top": 0},
             "liquid_settings": "ignore_waterlogging",
             "terrain_adaptation": "none",
         },

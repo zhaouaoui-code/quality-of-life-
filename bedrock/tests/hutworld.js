@@ -1,78 +1,77 @@
 // world: normal
-// Whether the mushroom huts really generate on mushroom islands. Needs a world with land, all other tests use a flat one.
-import { BlockVolume, system, world } from "@minecraft/server";
+// Whether the mushroom huts really generate on mushroom islands, and the command that leads to them. Needs a world with land, all other tests use a flat one.
+import { BlockVolume, GameMode, system, world } from "@minecraft/server";
 import { test } from "./harness.js";
 
-test("islands", async (t) => {
-    const overworld = world.getDimension("overworld");
-    const areas = world.tickingAreaManager;
-    t.log("seed", world.seed, "chunks", areas.chunkCount, areas.maxChunkCount);
-    for (const y of [4, 16, 32, 64, 128, 256, 320, 384, 512]) for (const x of [16, 64, 128, 1024]) {
-        const start = Date.now();
-        let answer;
-        try { answer = overworld.calculateClosestBiomeFromSeed({ x: 0, y: 64, z: 0 }, "minecraft:mushroom_island", { boundingSize: { x, y, z: x } }) ?? "nothing"; } catch (error) { answer = `${error.message}`; }
-        t.log("size", x, y, answer, `${Date.now() - start} ms`);
-    }
-    const found = [];
-    for (const from of [[0, 0], [6000, 0], [-6000, 0], [0, 6000], [0, -6000], [8000, 8000], [-8000, -8000]]) {
-        const start = Date.now();
-        const place = overworld.calculateClosestBiomeFromSeed({ x: from[0], y: 64, z: from[1] }, "minecraft:mushroom_island");
-        t.log("island from", from, place, `${Date.now() - start} ms`);
-        if (place && !found.some((o) => Math.hypot(o.x - place.x, o.z - place.z) < 300)) found.push(place);
-        await system.waitTicks(2);
-    }
-    for (const island of found.slice(0, 3)) {
-        const middle = { x: Math.floor(island.x / 16) * 16, z: Math.floor(island.z / 16) * 16 };
-        for (let qx = -1; qx <= 1; qx++) for (let qz = -1; qz <= 1; qz++) {
-            const from = { x: middle.x + qx * 128 - 64, y: -64, z: middle.z + qz * 128 - 64 };
-            const to = { x: from.x + 127, y: 319, z: from.z + 127 };
-            const start = system.currentTick;
-            await areas.createTickingArea("look", { dimension: overworld, from, to });
-            await system.waitTicks(20);
-            for (let x = from.x; x < to.x; x += 32) for (let z = from.z; z < to.z; z += 32) {
-                const hearts = overworld.getBlocks(new BlockVolume({ x, y: 30, z }, { x: x + 31, y: 120, z: z + 31 }), { includeTypes: ["quality_of_life:spore_heart"] }, true);
-                for (const heart of hearts.getBlockLocationIterator()) await hut(t, overworld, heart);
-            }
-            const biomes = {};
-            for (let x = from.x; x < to.x; x += 16) for (let z = from.z; z < to.z; z += 16) {
-                const top = overworld.getTopmostBlock({ x: x + 8, z: z + 8 });
-                const name = `${overworld.getBiome({ x: x + 8, y: 64, z: z + 8 }).id.replace("minecraft:", "")} ${top?.typeId.replace("minecraft:", "")}`;
-                biomes[name] = (biomes[name] ?? 0) + 1;
-            }
-            t.log("looked at", from, system.currentTick - start, "ticks", biomes);
-            areas.removeTickingArea("look");
-            await system.waitTicks(5);
-        }
-    }
-}, { ticks: 20000, alone: true });
+const HEART = "quality_of_life:spore_heart";
+const r = (n) => Math.round(n * 100) / 100;
+const short = (v) => [r(v.x), r(v.y), r(v.z)];
 
-async function hut(t, dimension, heart) {
-    const floor = heart.y - 2;
-    t.log("HUT", heart, "chunk", heart.x >> 4, heart.z >> 4, dimension.getBiome(heart).id);
-    const names = {};
-    for (let z = -28; z <= 28; z++) {
-        let row = "";
-        for (let x = -28; x <= 28; x++) {
-            let text = "..";
-            try {
-                const top = dimension.getTopmostBlock({ x: heart.x + x, z: heart.z + z });
-                if (top) {
-                    const name = top.typeId.replace("minecraft:", "");
-                    names[name] = (names[name] ?? 0) + 1;
-                    const height = top.y - floor;
-                    text = `${String.fromCharCode(Math.max(33, Math.min(126, 78 + height)))}${{ mycelium: "m", water: "w", dirt: "d", stone: "s", red_mushroom_block: "R", mushroom_stem: "S", grass_block: "g", brown_mushroom_block: "B", sand: "a", gravel: "v" }[name] ?? "?"}`;
-                }
-            } catch { /* not loaded */ }
-            row += text;
+/** Waits until the land around a place is there. */
+async function land(t, place, reach = 48) {
+    const areas = world.tickingAreaManager, dimension = world.getDimension("overworld");
+    const name = `look${place.x}`;
+    await areas.createTickingArea(name, { dimension, from: { x: place.x - reach, y: 0, z: place.z - reach }, to: { x: place.x + reach, y: 0, z: place.z + reach } });
+    t.cleanup.push(() => areas.hasTickingArea(name) && areas.removeTickingArea(name));
+    await t.until(() => [-reach, 0, reach].every((x) => [-reach, 0, reach].every((z) => dimension.isChunkLoaded({ x: place.x + x, y: 64, z: place.z + z }))), 400, "no land");
+    await t.wait(20);
+    return () => areas.removeTickingArea(name);
+}
+const heartsAround = (place, reach = 40) => [...world.getDimension("overworld").getBlocks(new BlockVolume({ x: place.x - reach, y: -60, z: place.z - reach }, { x: place.x + reach, y: 200, z: place.z + reach }), { includeTypes: [HEART] }, true).getBlockLocationIterator()];
+
+test("huts stand on dry land", async (t) => {
+    const overworld = world.getDimension("overworld");
+    t.equal(world.seed, "4242", "the seed");
+    // Known from earlier runs. The last place is in shallow water.
+    for (const [x, z, dry] of /** @type {[number, number, boolean][]} */ ([[4381, 10429, true], [4323, 10563, true], [-7213, -9859, true], [-7165, -9789, false]])) {
+        const done = await land(t, { x, z });
+        const hearts = heartsAround({ x, z }, 30).filter((heart) => heart.x === x && heart.z === z);
+        t.log("hut at", x, z, hearts);
+        t.equal(hearts.length, dry ? 1 : 0, `hearts at ${x}, ${z}`);
+        if (dry) {
+            const floor = hearts[0].y - 2;
+            t.equal(overworld.getBiome(hearts[0]).id, "minecraft:mushroom_island", "biome");
+            t.ok(floor >= 63, `its floor is at ${floor}`);
+            // What is right below the edge of the hut, and how the land around it lies.
+            const below = {}, around = [];
+            for (let dx = -10; dx <= 10; dx++) for (let dz = -10; dz <= 10; dz++) {
+                if (Math.hypot(dx, dz) > 10) continue;
+                const name = overworld.getBlock({ x: x + dx, y: floor - 1, z: z + dz }).typeId.replace("minecraft:", "");
+                below[name] = (below[name] ?? 0) + 1;
+            }
+            for (const [dx, dz] of [[18, 0], [-18, 0], [0, 18], [0, -18]]) around.push((overworld.getTopmostBlock({ x: x + dx, z: z + dz })?.y ?? -99) - floor);
+            t.log("floor", floor, "below", below, "land around it", around);
+            t.equal(below.air ?? 0, 0, "holes below the floor");
         }
-        t.log("ROW", row);
+        done();
+        await t.wait(5);
     }
-    t.log("TOPS", names);
-    const down = [];
-    for (const [x, z] of [[0, 0], [10, 0], [-10, 0], [0, 10], [0, -10], [8, 8], [-8, -8], [8, -8], [-8, 8]]) {
-        const column = [];
-        for (let y = 4; y >= -16; y--) column.push(dimension.getBlock({ x: heart.x + x, y: floor + y, z: heart.z + z })?.typeId.replace("minecraft:", "").slice(0, 5));
-        down.push([x, z, column.join(" ")]);
-    }
-    for (const line of down) t.log("COLUMN", line);
+}, { ticks: 6000, alone: true });
+
+for (const [from, x, z] of /** @type {[string, number, number][]} */ ([["overworld", 4000, 10000], ["nether", 0, 0]])) {
+    test(`the command from the ${from}`, async (t) => {
+        const player = t.player(0, 0, 0, { mode: GameMode.Creative });
+        await t.wait(10);
+        player.teleport({ x: x + 0.5, y: 120, z: z + 0.5 }, { dimension: world.getDimension(from) });
+        await t.wait(20);
+        const start = system.currentTick;
+        const result = player.runCommand("quality_of_life:mushroom_hut");
+        t.log("the command", result.successCount);
+        await t.until(() => player.dimension.id === "minecraft:overworld" && Math.hypot(player.location.x - x - 0.5, player.location.z - z - 0.5) > 50, 3000, "nobody is brought anywhere");
+        const ticks = system.currentTick - start;
+        await t.wait(30);
+        const hearts = heartsAround(player.location, 32);
+        t.log("after", ticks, "ticks", "player", short(player.location), player.getRotation(), "hearts", hearts);
+        t.equal(hearts.length, 1, "huts near");
+        const [heart] = hearts;
+        const way = { x: heart.x + 0.5 - player.location.x, z: heart.z + 0.5 - player.location.z };
+        t.near(Math.hypot(way.x, way.z), 20, 9, "distance to the hut");
+        const yaw = Math.atan2(-way.x, way.z) * 180 / Math.PI;
+        t.near(((player.getRotation().y - yaw) % 360 + 540) % 360 - 180, 0, 25, "the way the player looks");
+        const feet = { x: Math.floor(player.location.x), y: Math.floor(player.location.y + 0.01), z: Math.floor(player.location.z) };
+        const column = [-1, 0, 1].map((y) => player.dimension.getBlock({ ...feet, y: feet.y + y }).typeId);
+        t.log("stands on", column);
+        t.ok(column[0] !== "minecraft:air" && column[2] === "minecraft:air", "where the player stands");
+        t.equal(world.tickingAreaManager.hasTickingArea("quality_of_life_mushroom_hut"), false, "land that stays loaded");
+    }, { ticks: 4000, alone: true });
 }

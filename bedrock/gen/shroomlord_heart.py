@@ -43,5 +43,10 @@ def build(pack):
         "light_emission": 9,
         "light_dampening": 15,
         "map_color": "#C8BEB4",
+        # Scripts let spores come out of it, and awaken the Shroomlord
+        "quality_of_life:spore_heart": {},
+        "tick": {"interval_range": [12, 22], "looping": True},
         "tags": ["minecraft:is_axe_item_destructible", "minecraft:is_hoe_item_destructible"],
     }, category="nature", sound="shroomlight")
+    for problem in ("incomplete", "no_room", "peaceful"):
+        pack.name(f"block.{NS}.spore_heart.{problem}", pack.java_names[f"block.{NS}.spore_heart.{problem}"])

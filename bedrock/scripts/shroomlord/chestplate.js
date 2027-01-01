@@ -1,0 +1,180 @@
+// The Spore Chestplate: it helps whoever has little health left, and breaks without disappearing.
+import { EquipmentSlot, ItemStack, system, world } from "@minecraft/server";
+import { give, isCreative, wear, worn } from "../lib/items.js";
+import { playSound } from "../lib/places.js";
+import { everyPlayer } from "../lib/ticks.js";
+import { isAlive, isPlayer } from "../lib/who.js";
+import { swirl } from "./clouds.js";
+
+/** @typedef {import("@minecraft/server").Player} Player */
+
+const CHESTPLATE = "quality_of_life:spore_chestplate";
+const BROKEN = "quality_of_life:spore_chestplate_broken";
+const STATE = "quality_of_life:spore_chestplate_help";
+/** How often it looks at each player, in ticks. */
+const EVERY = 2;
+/** How long it takes at least until a step can help again: a minute. */
+const RECOVERY_TICKS = 1200;
+/** Below how much health each step helps. A heart is 2. */
+const STEPS = [4, 2];
+/** How many percent of the time it is instant health. */
+const INSTANT_HEALTH_CHANCE = 2;
+/** How long the spores fly around the wearer. */
+const SWIRL_TICKS = 24;
+/** How often this state is saved, in ticks. */
+const SAVE_EVERY = 100;
+
+/**
+ * The effects, for how long, and how often one of them is chosen, out of a hundred. All of them are of the first level, and short, because armor
+ * of diamond and netherite has to stay worth having.
+ * @type {{effect: string, ticks: number, weight: number, color: number}[]}
+ */
+const HELPS = [
+    { effect: "speed", ticks: 120, weight: 28, color: 0x33ebff },
+    { effect: "regeneration", ticks: 100, weight: 27, color: 0xcd5cab },
+    { effect: "resistance", ticks: 80, weight: 20, color: 0x9146f0 },
+    { effect: "strength", ticks: 100, weight: 14, color: 0xffc700 },
+    { effect: "absorption", ticks: 160, weight: 9, color: 0x2552a5 },
+];
+/** Not one of the others, because it has to stay rare even when there is little else to choose from. */
+const INSTANT_HEALTH = { effect: "instant_health", ticks: 1, weight: 0, color: 0xf82423 };
+
+/**
+ * What a step gave, how many ticks ago, and whether the wearer has got above its health since then. Both the time and the health are needed for the
+ * step to help again. It stays with them, whatever they wear, until they die.
+ * @typedef {{effect: string, age: number, better: boolean}} Given
+ */
+/** @type {Map<string, (Given | null)[]>} */
+const given = new Map();
+
+/** @param {Player} player */
+function load(player) {
+    const known = given.get(player.id);
+    if (known) return known;
+    const text = player.getDynamicProperty(STATE);
+    /** @type {(Given | null)[]} */
+    const steps = typeof text === "string" ? JSON.parse(text) : [null, null];
+    given.set(player.id, steps);
+    return steps;
+}
+
+/** @param {Player} player @param {(Given | null)[]} steps */
+const save = (player, steps) => player.setDynamicProperty(STATE, steps.some(Boolean) ? JSON.stringify(steps) : undefined);
+
+everyPlayer(EVERY, (player) => {
+    const steps = load(player);
+    const health = player.getComponent("minecraft:health")?.currentValue ?? 0;
+    // That is all for almost everybody.
+    if (health <= 0 || health >= STEPS[0] && !steps[0] && !steps[1]) return;
+    let changed = false;
+    steps.forEach((last, i) => {
+        if (!last) return;
+        if (last.age < SWIRL_TICKS) swirl(player, i, colorOf(last.effect), last.age);
+        last.age += EVERY;
+        last.better ||= health >= STEPS[i];
+        if (last.better && last.age >= RECOVERY_TICKS) steps[i] = null;
+        changed ||= !steps[i] || last.age % SAVE_EVERY < EVERY;
+    });
+    // Without it the steps wait. What it gave before goes on.
+    if (health < STEPS[0] && !isCreative(player) && worn(player, EquipmentSlot.Chest)?.typeId === CHESTPLATE) {
+        // The health was looked at once, so that the help of the first step doesn't keep the second one from helping.
+        STEPS.forEach((limit, i) => {
+            if (health >= limit || steps[i]) return;
+            steps[i] = { effect: help(player, i, steps[1 - i]?.effect), age: 0, better: false };
+            changed = true;
+        });
+    }
+    if (changed) save(player, steps);
+});
+
+/** @param {string} effect */
+const colorOf = (effect) => [...HELPS, INSTANT_HEALTH].find((one) => one.effect === effect)?.color ?? 0xffffff;
+
+/** @param {Player} player @param {number} step @param {string} [other] what the other step gave */
+function help(player, step, other) {
+    const { effect, ticks } = choose(player, other);
+    player.addEffect(effect, ticks);
+    // Both at once make a chord.
+    playSound(player.dimension, "quality_of_life.spore_chestplate.help", player.location, { volume: 1, pitch: step ? 1.2 : 1 });
+    return effect;
+}
+
+/** Never what the other step gave, and nothing that the player already has, if there is anything else. @param {Player} player @param {string} [other] */
+function choose(player, other) {
+    if (other !== INSTANT_HEALTH.effect && Math.random() * 100 < INSTANT_HEALTH_CHANCE) return INSTANT_HEALTH;
+    let choices = HELPS.filter(({ effect }) => effect !== other);
+    const useful = choices.filter(({ effect, ticks }) => (player.getEffect(effect)?.duration ?? 0) < ticks);
+    if (useful.length) choices = useful;
+    let number = Math.random() * choices.reduce((sum, { weight }) => sum + weight, 0);
+    return choices.find(({ weight }) => (number -= weight) < 0) ?? choices[choices.length - 1];
+}
+
+world.afterEvents.entityDie.subscribe(({ deadEntity }) => {
+    given.delete(deadEntity.id);
+    if (deadEntity.isValid) deadEntity.setDynamicProperty(STATE, undefined);
+}, { entityTypes: ["minecraft:player"] });
+world.afterEvents.playerLeave.subscribe(({ playerId }) => given.delete(playerId));
+
+// It breaks when its durability runs out. One hit can wear it out by more than what is left, and then the game throws it away, so this remembers what it was.
+world.beforeEvents.entityHurt.subscribe(({ hurtEntity }) => {
+    if (!isPlayer(hurtEntity)) return;
+    const player = /** @type {Player} */ (hurtEntity);
+    const before = worn(player, EquipmentSlot.Chest);
+    if (before?.typeId !== CHESTPLATE) return;
+    const { dimension, location } = player;
+    system.run(() => {
+        const now = player.isValid ? worn(player, EquipmentSlot.Chest) : undefined;
+        if (now && !isWornOut(now)) return;
+        if (!now && left(before) > 30) return;
+        const broken = breakApart(now ?? before);
+        if (player.isValid && isAlive(player)) {
+            wear(player, undefined, EquipmentSlot.Chest);
+            give(player, broken);
+            player.onScreenDisplay.setActionBar({ translate: "quality_of_life.spore_chestplate.broken" });
+        } else if (!now && !world.gameRules.keepInventory) dimension.spawnItem(broken, location);
+    });
+});
+
+/** How much durability is left. @param {ItemStack} stack */
+function left(stack) {
+    const durability = stack.getComponent("minecraft:durability");
+    return durability ? durability.maxDurability - durability.damage : Infinity;
+}
+/** @param {ItemStack} stack */
+const isWornOut = (stack) => left(stack) <= 1;
+
+/** @param {ItemStack} stack */
+function breakApart(stack) {
+    const broken = new ItemStack(BROKEN);
+    if (stack.nameTag) broken.nameTag = stack.nameTag;
+    setDamage(broken, stack);
+    setDamage(stack, stack);
+    broken.getComponent("minecraft:inventory")?.container.setItem(0, stack);
+    return broken;
+}
+
+/** Leaves only the last bit of durability. @param {ItemStack} stack @param {ItemStack} like */
+function setDamage(stack, like) {
+    const durability = stack.getComponent("minecraft:durability");
+    const max = like.getComponent("minecraft:durability")?.maxDurability;
+    if (durability && max) durability.damage = max - 1;
+}
+
+// A repaired one is as good as before. The anvil doesn't know that it is another item, so this happens as soon as somebody has it.
+world.afterEvents.playerInventoryItemChange.subscribe(({ player, itemStack, slot }) => {
+    if (itemStack?.typeId !== BROKEN || isWornOut(itemStack)) return;
+    const container = player.getComponent("minecraft:inventory")?.container;
+    const stack = container?.getItem(slot);
+    const durability = stack?.getComponent("minecraft:durability");
+    if (!container || !stack || !durability || stack.typeId !== BROKEN) return;
+    const whole = stack.getComponent("minecraft:inventory")?.container.getItem(0) ?? new ItemStack(CHESTPLATE);
+    const mended = whole.getComponent("minecraft:durability");
+    if (mended) mended.damage = durability.damage;
+    whole.nameTag = stack.nameTag;
+    container.setItem(slot, whole);
+});
+
+// Tells whoever tries to use a broken one why nothing happens.
+world.afterEvents.itemUse.subscribe(({ itemStack, source }) => {
+    if (itemStack.typeId === BROKEN) source.onScreenDisplay.setActionBar({ translate: "quality_of_life.spore_chestplate.broken" });
+});
