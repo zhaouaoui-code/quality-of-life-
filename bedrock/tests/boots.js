@@ -149,6 +149,9 @@ test("as high as a normal jump", async (t) => {
     for (const [slot, piece] of [["Head", "helmet"], ["Legs", "leggings"], ["Chest", "chestplate"]]) t.wear(player, slot, `minecraft:netherite_${piece}`);
     await t.wait(10);
     await measure("netherite");
+    for (const [slot, piece] of [["Head", "helmet"], ["Legs", "leggings"], ["Chest", "chestplate"]]) t.wear(player, slot, `${Q}fireproof_netherite_${piece}`);
+    await t.wait(10);
+    await measure("netherite with an alloy");
     for (const slot of ["Head", "Legs", "Chest"]) t.wear(player, slot, undefined);
     t.log(results);
     for (const [name, [normal, water]] of Object.entries(results)) t.near(water, normal, 0.02, name);
