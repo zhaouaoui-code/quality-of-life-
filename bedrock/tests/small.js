@@ -1,4 +1,4 @@
-import { ItemStack } from "@minecraft/server";
+import { ItemStack, world } from "@minecraft/server";
 import { test } from "./harness.js";
 
 /** Puts somebody into a dark room with a cave spider, and waits for the first bite. Spiders only attack in the dark. @returns how much health it took */
@@ -7,13 +7,17 @@ async function bite(t) {
     t.fill(-4, 0, -4, 4, 3, 4, "minecraft:air");
     const p = t.player(0, 0, 0);
     await t.wait(20);
-    const spider = t.spawn("minecraft:cave_spider", 2, 0, 0);
+    // Hoglins of an earlier test that ran away can come back with the land
+    for (const other of t.dimension.getEntities({ location: p.location, maxDistance: 24, excludeTypes: ["minecraft:player"] })) { t.log("somebody else is here:", other.typeId); other.remove(); }
+    const spider = t.spawn("minecraft:cave_spider", 2, 0, 0), hits = [];
+    const listener = world.afterEvents.entityHurt.subscribe(({ hurtEntity, damage, damageSource }) => { if (hurtEntity.id === p.id) hits.push(`${damage} by ${damageSource.damagingEntity?.typeId ?? damageSource.cause}`); });
+    t.cleanup.push(() => world.afterEvents.entityHurt.unsubscribe(listener));
     let lost = 0, ticks = 0;
     for (; ticks < 1500 && lost === 0; ticks++) {
         await t.wait(1);
         lost = 20 - t.health(p);
     }
-    t.log("first bite after", ticks);
+    t.log("first bite after", ticks, hits);
     await t.wait(3);
     spider.remove();
     t.equal(p.getEffect("poison"), undefined, "poison");

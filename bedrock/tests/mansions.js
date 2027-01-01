@@ -101,9 +101,11 @@ test("they appear by themselves", async (t) => {
     seen.clear();
     places.length = 0;
     await load(t, MONUMENT, "monument");
-    for (let i = 0; i < 30 && !seen.has(WAVE); i++) {
+    // One in six guardians becomes a wave. The others make room for more guardians.
+    for (let i = 0; i < 80 && !seen.has(WAVE) && (seen.get("minecraft:guardian") ?? 0) < 45; i++) {
         player.teleport({ x: MONUMENT.x + 40 * Math.cos(i), y: 50, z: MONUMENT.z + 40 * Math.sin(i) });
         await t.wait(200);
+        for (const other of over.getEntities({ excludeTypes: ["minecraft:player", WAVE] })) other.remove();
     }
     t.log("monument", [...seen], places);
     t.ok(seen.has(WAVE), "a wave");
