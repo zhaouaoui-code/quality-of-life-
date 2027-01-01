@@ -84,11 +84,16 @@ test("explosions break them like tuff and iron ore", async (t) => {
     t.near(broken.iron / broken.ore, 1, 0.15, "iron ferrite and iron ore");
 }, { ticks: 1200 });
 
-test("mining TNT and mining dynamite leave iron ferrite whole", async (t) => {
+test("mining TNT and mining dynamite leave iron ferrite and the ores in cobblestone whole", async (t) => {
+    const COBBLES = ["minecraft:cobblestone", "minecraft:mossy_cobblestone", "minecraft:cobbled_deepslate"], ORES = ["minecraft:coal_ore", "minecraft:emerald_ore", "minecraft:deepslate_diamond_ore"];
     for (const kind of ["primed_mining_tnt", "mining_dynamite"]) {
         t.fill(-4, 0, -4, 4, 8, 4, FERRITE);
         for (const [x, y, z] of [[1, 4, 0], [0, 4, 1], [0, 5, 0]]) t.set(x, y, z, IRON);
         for (const [x, y, z] of [[-1, 4, 0], [0, 4, -1], [0, 3, 0]]) t.set(x, y, z, THERMITE);
+        // A patch of cobblestone beside them
+        t.fill(1, 3, -1, 2, 4, -1, COBBLES[0]);
+        COBBLES.forEach((type, i) => t.set(i - 1, 5, 1, type));
+        ORES.forEach((type, i) => t.set(i - 1, 5, -1, type));
         t.set(0, 4, 0, "minecraft:air");
         t.dimension.spawnEntity(/** @type {any} */ (Q + kind), t.at(0.5, 4.1, 0.5));
         await t.until(() => !t.entities(Q + kind).length, 200, `${kind} goes off`);
@@ -96,6 +101,8 @@ test("mining TNT and mining dynamite leave iron ferrite whole", async (t) => {
         t.log(kind, "left", t.count(-4, 0, -4, 4, 8, 4, FERRITE), "ferrite", t.count(-4, 0, -4, 4, 8, 4, THERMITE), "thermite");
         t.equal(t.count(-4, 0, -4, 4, 8, 4, IRON), 3, `iron ferrite after ${kind}`);
         t.equal(t.count(-4, 0, -4, 4, 8, 4, THERMITE), 0, `thermite after ${kind}`);
+        for (const type of COBBLES) t.equal(t.count(-4, 0, -4, 4, 8, 4, type), 0, `${type} after ${kind}`);
+        for (const type of ORES) t.equal(t.count(-4, 0, -4, 4, 8, 4, type), 1, `${type} after ${kind}`);
         t.equal(t.count(-4, 0, -4, 4, 8, 4, BURNING), 0, `thermite that burns after ${kind}`);
         t.fill(-4, 0, -4, 4, 8, 4, "minecraft:air");
         for (const item of t.entities("minecraft:item")) item.remove();
@@ -336,6 +343,8 @@ test("burning thermite can't be stopped, moved or taken", async (t) => {
     t.equal(typeAt(t, 0, 0, 0), BURNING, "the one that is mined");
     t.equal(typeAt(t, 4, 0, 0), BURNING, "the one that is pushed");
     t.equal(typeAt(t, 8, 0, 0), BURNING, "the one that is blown up");
+    // Or it would reach into the lava later
+    t.set(3, 0, 1, "minecraft:air");
     try {
         await t.until(() => [0, 4, 8].every((x) => LAVA.has(typeAt(t, x, 0, 0))), 60, "all are lava");
     } finally {

@@ -1,5 +1,5 @@
 // Where the rooms and tunnels of a ferrite cave are, and how one gets in. It is thought out for the land that is really there, so its tunnels lead into the normal caves around it.
-import { AIR, LAID, LEAVES, LOG, PLANT, ROCK, SOIL, WATER } from "./land.js";
+import { AIR, LAID, LEAVES, LOG, PLANT, ROCK, ROOTS, SOIL, WATER } from "./land.js";
 
 /** @typedef {import("./dice.js").Dice} Dice */
 /** @typedef {import("./land.js").Land} Land */
@@ -23,9 +23,9 @@ import { AIR, LAID, LEAVES, LOG, PLANT, ROCK, SOIL, WATER } from "./land.js";
 
 /** All lengths in blocks. `far` is how far its rooms are from the middle at most, and `half` how much land it looks at to each side. The others are a least and a most. @type {{share: number, far: number, half: number, rooms: Range, widths: Range, forks: Range, ways: Range, iron: Range, thermite: Range, patches: Range, vines: Range}[]} */
 export const SIZES = [
-    { share: 0.45, far: 13, half: 48, rooms: [1, 2], widths: [4, 6.5], forks: [0, 1], ways: [1, 2], iron: [4, 6], thermite: [1, 1], patches: [3, 5], vines: [1, 2] },
-    { share: 0.35, far: 27, half: 64, rooms: [3, 5], widths: [4, 8], forks: [1, 3], ways: [2, 3], iron: [10, 14], thermite: [2, 3], patches: [8, 12], vines: [2, 4] },
-    { share: 0.2, far: 50, half: 80, rooms: [7, 11], widths: [4, 9], forks: [3, 5], ways: [3, 4], iron: [19, 25], thermite: [3, 5], patches: [14, 20], vines: [4, 7] },
+    { share: 0.45, far: 13, half: 48, rooms: [1, 2], widths: [4, 6.5], forks: [0, 1], ways: [1, 2], iron: [4, 6], thermite: [1, 1], patches: [3, 5], vines: [2, 3] },
+    { share: 0.35, far: 27, half: 64, rooms: [3, 5], widths: [4, 8], forks: [1, 3], ways: [3, 4], iron: [10, 14], thermite: [2, 3], patches: [8, 12], vines: [4, 7] },
+    { share: 0.2, far: 50, half: 80, rooms: [7, 11], widths: [4, 9], forks: [3, 5], ways: [4, 6], iron: [19, 25], thermite: [3, 5], patches: [14, 20], vines: [8, 13] },
 ];
 /** How much rock stays above everything but the way in. */
 export const COVER = 6;
@@ -35,6 +35,8 @@ const STEEP = 0.58;
 const MARGIN = 9;
 /** In how many places one has to be able to stand so that a normal cave is worth a way to it, and so that it leads on somewhere, and how long the way can be. */
 const WORTH = 20, LEADS_ON = 120, REACH = 46;
+/** Rooms that are not farther apart than this can have a second way between them. */
+const CLOSE = 30;
 /** Of all caves so many have an opening, and so many a spike. */
 const OPENINGS = 0.25, SPIKES = 0.38;
 /** How many caves it thinks out until one is good. */
@@ -114,6 +116,8 @@ class Planner {
         this.plan = { size, middle, rooms: [], balls: [], ends: [] };
         /** Places that new tunnels can start from, on their floor. @type {Spot[]} */
         this.nodes = [];
+        /** Which rooms have a tunnel between them, by their numbers. @type {Set<string>} */
+        this.links = new Set();
     }
 
     /** @param {number} x @param {number} z */
@@ -133,16 +137,10 @@ class Planner {
         return true;
     }
 
-    /** Whether no trunk would hang in the air above it. @param {Ball} ball */
-    isUnderNoTree({ x, y, z, wide, high }) {
-        const { land } = this, far = Math.ceil(wide) + 2;
-        for (let a = -far; a <= far; a++) {
-            for (let c = -far; c <= far; c++) {
-                const column = this.column(x + a, z + c), ground = land.ground[column];
-                if (y + high > ground - 4 && [1, 2, 3].some((up) => land.cells[column * land.high + ground + up] === LOG)) return false;
-            }
-        }
-        return true;
+    /** Whether one can walk there without taking away the earth below a tree. @param {Ball} ball */
+    isUnderNoTree({ x, y, z }) {
+        const { land } = this, column = this.column(x, z);
+        return !land.rooted[column] || y + 1.5 <= land.ground[column] - ROOTS;
     }
 
     /** Whether there is rock to walk on, and not the air or water of a normal cave. @param {Spot} spot */
@@ -276,16 +274,25 @@ class Planner {
             if (plan.rooms.some((room) => Math.hypot(room.x - x, room.z - z, 1.6 * (room.y - to.y)) < (room.size + width) * 0.95)) continue;
             const balls = plan.balls.length, nodes = this.nodes.length;
             if (!this.addRoom(to, width)) continue;
-            if (this.addTunnel(from, to)) {
-                // Now and then there are two ways
-                if (plan.rooms.length > 3 && dice.chance(0.3)) this.addTunnel(to, plan.rooms[dice.whole(0, plan.rooms.length - 3)], { tries: 3 });
-            } else {
+            if (this.addTunnel(from, to)) this.links.add(`${plan.rooms.indexOf(from)} ${plan.rooms.length - 1}`);
+            else {
                 plan.rooms.pop();
                 plan.ends.pop();
                 plan.balls.length = balls;
                 this.nodes.length = nodes;
             }
             yield;
+        }
+    }
+
+    /** Now and then a second way between rooms that lie near each other, so that one can walk in circles. */
+    addCircles() {
+        const { dice, plan: { rooms } } = this;
+        for (const [to, room] of rooms.entries()) {
+            for (const [from, other] of rooms.slice(0, to).entries()) {
+                if (this.links.has(`${from} ${to}`) || Math.hypot(room.x - other.x, room.z - other.z) > CLOSE || !dice.chance(0.4)) continue;
+                this.addTunnel(other, room, { tries: 3 });
+            }
         }
     }
 
@@ -352,17 +359,18 @@ class Planner {
         return taken.filter(({ leadsOn }) => leadsOn).length;
     }
 
-    /** Whether nothing stands so near to this column, and there is grass. @param {number} x @param {number} z @param {number} far @param {number} high */
-    isClear(x, z, far, high) {
+    /** Whether there is grass around this column, and nothing stands on it. Trees have to be farther away than `near`. @param {number} x @param {number} z @param {number} far @param {number} near @param {number} high */
+    isClear(x, z, far, near, high) {
         const { land } = this;
         if (x < MARGIN + 3 || z < MARGIN + 3 || x > land.wide - MARGIN - 3 || z > land.deep - MARGIN - 3 || !land.grove[this.column(x, z)]) return false;
         for (let a = -far; a <= far; a++) {
             for (let c = -far; c <= far; c++) {
                 const column = this.column(x + a, z + c), ground = land.ground[column];
                 if (!land.grove[column] || land.cells[land.at(x + a, ground, z + c)] !== SOIL || ground + high >= land.high) return false;
+                const away = Math.max(Math.abs(a), Math.abs(c));
                 for (let up = 1; up <= high; up++) {
                     const kind = land.cells[land.at(x + a, ground + up, z + c)];
-                    if (kind !== AIR && kind !== PLANT && (kind !== LEAVES || Math.max(Math.abs(a), Math.abs(c)) < 2)) return false;
+                    if (kind !== AIR && kind !== PLANT && (kind !== LEAVES || away < 2) && (kind !== LOG || away <= near)) return false;
                 }
             }
         }
@@ -374,22 +382,23 @@ class Planner {
         const { dice, land, plan } = this;
         const found = [];
         for (const room of plan.rooms) {
-            for (let i = 0; i < 90; i++) {
+            for (let i = 0; i < 240; i++) {
+                if (i % 80 === 79) yield;
                 const turn = dice.between(0, 6.2832), x = Math.round(room.x), z = Math.round(room.z);
                 const depth = land.ground[this.column(room.x, room.z)] - room.y, away = depth * dice.between(0.7, 2.6) + 4;
                 const to = { x: Math.round(x + Math.cos(turn) * away), y: 0, z: Math.round(z + Math.sin(turn) * away) };
-                if (!this.isClear(to.x, to.z, 4, 5)) continue;
+                if (!this.isClear(to.x, to.z, 4, 2, 5)) continue;
                 to.y = land.ground[this.column(to.x, to.z)] + 1;
                 // How much the ground falls away from there
                 const fall = land.ground[this.column(to.x - Math.cos(turn) * 4, to.z - Math.sin(turn) * 4)] - land.ground[this.column(to.x + Math.cos(turn) * 4, to.z + Math.sin(turn) * 4)];
                 const steep = Math.max(0, (to.y - room.y) / away - STEEP);
-                found.push({ room, to, turn, worse: away * 0.5 + steep * 60 - Math.min(5, fall) * 4 + dice.between(0, 8) });
+                found.push({ room, to, turn, worse: away * 0.5 + steep * 60 - Math.min(5, fall) * 4 + (this.isClear(to.x, to.z, 4, 4, 5) ? 0 : 10) + dice.between(0, 8) });
             }
             yield;
         }
         found.sort((a, b) => a.worse - b.worse);
         for (const { room, to } of found.slice(0, 25)) {
-            if (!this.addTunnel(room, to, { width: dice.between(2.1, 3), isWayIn: true, tries: 3 })) continue;
+            if (!this.addTunnel(room, to, { width: dice.between(2.1, 3), isWayIn: true, tries: 8 })) continue;
             // It opens wider than it goes on
             const inner = plan.balls[plan.balls.length - 5], far = Math.hypot(to.x - inner.x, to.z - inner.z) || 1;
             for (const { x, y, z } of [inner, { ...to, y: to.y + 1 }]) plan.balls.push({ x, y, z, wide: dice.between(2.4, 3.8), deep: dice.between(2.4, 3.8), high: dice.between(3, 4.2), low: 1.6, isWayIn: true });
@@ -403,10 +412,11 @@ class Planner {
     addSpike() {
         const { dice, land, plan } = this;
         for (const room of [...plan.rooms].sort((a, b) => b.y - a.y)) {
-            for (let i = 0; i < 60; i++) {
+            for (let i = 0; i < 90; i++) {
                 const turn = dice.between(0, 7), away = Math.sqrt(dice.roll()) * room.size * 0.55;
                 const x = Math.round(room.x + Math.cos(turn) * away), z = Math.round(room.z + Math.sin(turn) * away);
-                if (!this.isClear(x, z, 3, 6)) continue;
+                // Better where no tree is near, if there is such a place
+                if (!this.isClear(x, z, 3, i < 40 ? 3 : 2, 6)) continue;
                 const here = land.ground[this.column(x, z)];
                 if ([[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1]].some(([a, c]) => Math.abs(land.ground[this.column(x + a, z + c)] - here) > 1)) continue;
                 // Nothing but earth and rock may lie on the way down
@@ -425,6 +435,7 @@ class Planner {
         const { dice, plan } = this, { rooms, ways } = SIZES[this.size];
         yield* this.addRooms();
         if (!plan.rooms.length) return 0;
+        this.addCircles();
         this.addForks();
         this.addCrack();
         const found = yield* this.addWays();

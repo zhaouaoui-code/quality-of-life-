@@ -95,7 +95,7 @@ const BLOCKS = [
     [FERRITE, "quality_of_life:ferrite"], [IRON, "quality_of_life:iron_ferrite"], [THERMITE, "quality_of_life:thermite"], [GRASS, "minecraft:grass_block"], [MOSS, "minecraft:moss_block"],
     [COBBLE, "minecraft:cobblestone", "minecraft:cobbled_deepslate"], [MOSSY, "minecraft:mossy_cobblestone", "minecraft:cobbled_deepslate"],
     ...ORES.map((ore, n) => /** @type {[number, string, string]} */ ([ORE + n, `minecraft:${ore}_ore`, `minecraft:deepslate_${ore}_ore`])),
-    [CAVE, "minecraft:air"], [POOL, "minecraft:water"], [PETALS, "minecraft:pink_petals"],
+    [CAVE, "minecraft:air"], [VINE, "minecraft:air"], [POOL, "minecraft:water"], [PETALS, "minecraft:pink_petals"],
 ];
 /** What can be put into the world in one go. */
 const MOST = 2048;

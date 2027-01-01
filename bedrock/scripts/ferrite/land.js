@@ -26,6 +26,8 @@ const IS_OPEN = new Uint8Array(KINDS);
 for (const kind of [AIR, PLANT, LAID, CAVE, PETALS, VINE]) IS_OPEN[kind] = 1;
 /** How far one has to stay away when digging. @type {Record<number, number>} */
 const DISTANCES = { [WATER]: 2, [LAVA]: 2, [DECOR]: 1, [STRANGE]: 3, [BUILT]: 1, [LAID]: 1 };
+/** How many blocks of earth there have to be below a tree. */
+export const ROOTS = 4;
 /** How far below the grass there is soil. */
 const SOIL_DEPTH = 7;
 
@@ -44,6 +46,8 @@ export class Land {
         this.taboo = new Uint8Array(this.cells.length);
         /** How high the topmost rock or soil of every column is. */
         this.ground = new Int16Array(size.x * size.z);
+        /** Whether a tree stands on a column or right beside it. What holds it up has to stay. */
+        this.rooted = new Uint8Array(size.x * size.z);
         /** Whether a column belongs to the grove. */
         this.grove = new Uint8Array(size.x * size.z).fill(1);
     }
@@ -71,6 +75,12 @@ export class Land {
     /** @param {number} i */
     isOpen(i) {
         return IS_OPEN[this.kind(i)] === 1;
+    }
+
+    /** Whether a tree needs it. @param {number} i */
+    isRoot(i) {
+        const y = i % this.high, column = (i - y) / this.high;
+        return this.rooted[column] === 1 && y > this.ground[column] - ROOTS;
     }
 
     /** Whether somebody can stand there, with the feet in this block. @param {number} i */
@@ -110,6 +120,14 @@ export class Land {
                 else if (kind === SOIL && isDeep) cells[start + low] = ROCK;
             }
             if (column % 512 === 511) yield;
+        }
+        for (let x = 1; x < this.wide - 1; x++) {
+            for (let z = 1; z < this.deep - 1; z++) {
+                const column = x * this.deep + z;
+                if (cells[column * high + this.ground[column] + 1] !== LOG) continue;
+                for (let a = -1; a <= 1; a++) this.rooted.fill(1, column + a * this.deep - 1, column + a * this.deep + 2);
+            }
+            if (x % 16 === 15) yield;
         }
         const steps = this.steps;
         for (let i = 0; i < cells.length; i++) {

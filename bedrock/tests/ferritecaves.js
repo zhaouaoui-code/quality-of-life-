@@ -1,0 +1,138 @@
+// What the tests of the ferrite caves below cherry groves and below pale gardens have in common.
+import { GameMode, system } from "@minecraft/server";
+import { ask, dump, examine, findGames, inBox, overworld, slowly, visit } from "./ferriteland.js";
+
+/** No two caves are nearer to each other, and how much land there is around a cave of each size. As in scripts/ferrite/places.js and plan.js, and a little more. */
+const APART = 160;
+export const HALF = [64, 80, 96];
+export const SEED = "quality_of_life:ferrite_cave_seed";
+/** How far below the hidden block and above it the land is compared. */
+const DOWN = 52, UP = 30;
+/** How many patches of ore there are at most in a cave of each size. Where there is little wall there can be fewer than wanted. */
+const PATCHES = [5, 12, 20];
+
+export const isCave = (what) => Boolean(what?.room);
+export const recall = async (t, place) => (await ask(t, "recall", { place })).cave;
+export const visited = async (t, place) => (await ask(t, "visit", { place })).cave;
+/** The land around a cave, in whole chunks. */
+export const around = ({ middle }) => ({ x: Math.round(middle.x / 16) * 16, z: Math.round(middle.z / 16) * 16 });
+/** What is there now. @param {any} t @param {any} cave @param {any[]} [games] */
+export const look = (t, cave, games) => visit(t, around(cave), HALF[cave.size], (dimension) => slowly(examine(dimension, around(cave), cave, HALF[cave.size], games)));
+export const findSeed = (place) => inBox({ ...place, y: -60 }, { ...place, y: 300 }, [SEED])[0];
+
+/** All places for caves below one kind of land. @param {any} t @param {string} biome @param {number} far */
+export async function findPlaces(t, biome, far) {
+    const places = [], others = {};
+    for (let first = 0, count = 1; first < count; first += 30) {
+        const answer = await ask(t, "places", { from: { x: 0, z: 0 }, far, first });
+        count = answer.count;
+        for (const [x, z, other] of answer.places) {
+            others[other] = (others[other] ?? 0) + 1;
+            if (other === biome) places.push({ x, z });
+        }
+    }
+    t.log("places within", far, others);
+    return places;
+}
+
+/** What the game built into the caves around a place, before a ferrite cave grows there. */
+export const gamesAt = (t, place) => visit(t, place, 80, async (dimension) => {
+    const seed = findSeed(place);
+    if (!seed) return { places: [], counts: {} };
+    const low = Math.max(-60, seed.y - DOWN);
+    return slowly(findGames(dimension, { x: place.x - 80, y: low, z: place.z - 80 }, { x: 160, y: seed.y + UP - low, z: 160 }));
+});
+
+const middleOf = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
+const sum = (list) => list.reduce((all, n) => all + n, 0);
+const add = (counts, more) => { for (const [key, n] of Object.entries(more)) counts[key] = (counts[key] ?? 0) + n; };
+
+/** Lets caves grow, and looks at every block of them. Returns the caves. @param {any} t @param {{biome: string, places: {x: number, z: number}[], shown: number, connected: number}} what */
+export async function growCaves(t, { biome, places, shown, connected: enough }) {
+    const grown = [], ticks = [], wrong = [], founds = [];
+    let last = Date.now(), longest = 0;
+    const clock = system.runInterval(() => {
+        longest = Math.max(longest, Date.now() - last);
+        last = Date.now();
+    });
+    t.cleanup.push(() => system.clearRun(clock));
+    for (const place of places) {
+        const games = await gamesAt(t, place);
+        longest = 0;
+        last = Date.now();
+        const start = system.currentTick, now = Date.now(), cave = await visited(t, place);
+        ticks.push(system.currentTick - start);
+        const name = `cave ${place.x} ${place.z}`, time = `${ticks.at(-1)} ticks, ${Date.now() - now} ms, longest tick ${longest} ms`;
+        if (!isCave(cave)) {
+            t.log(name, cave, time);
+            continue;
+        }
+        const [{ from, to, ...found }, top, sunk] = await visit(t, around(cave), HALF[cave.size], async (dimension) => [
+            await slowly(examine(dimension, around(cave), cave, HALF[cave.size], games.places)), dimension.getBiome({ ...cave.at, y: cave.at.y + 1 }).id, dimension.getBiome(cave.room).id,
+        ]);
+        grown.push({ place, cave });
+        founds.push({ cave, ...found });
+        const { veins, ...others } = found;
+        t.log(name, JSON.stringify(cave), time, JSON.stringify(others), "before it", games.counts, "ores", veins.map(({ ore, count, seen, y }) => `${ore} ${seen}/${count} at ${y}`).join(", "), top, sunk);
+        for (const [what, is] of /** @type {[string, boolean][]} */ ([
+            ["stands in another biome", top !== biome], ["has thermite beside lava", found.besideLava > 0], ["burns", found.burning > 0], ["has its seed left", found.seeds > 0],
+            ["has rock that floats", found.loose > 0], ["ends at a chunk", found.border > 3.5], ["has too little iron ferrite", found.iron < 3], ["has too much iron ferrite", found.iron > 26], ["has ores in the ferrite", found.ores > 0 || veins.some((vein) => vein.isBare)],
+            ["has no thermite", found.thermite < 4], ["has no iron ferrite in its walls", found.seen < 1], ["can't be walked through", found.walk.inside < 20], ["took away what the game built", found.gone > 0],
+            ["has no glow berries", found.berries < 2], ["has other numbers of patches", found.patches.length < 2 || found.patches.length > PATCHES[cave.size] + 2], ["has a patch without ore", veins.length < 0.8 * found.patches.length], ["hides an ore", veins.some((vein) => vein.seen < Math.min(2, vein.count))],
+        ])) if (is) wrong.push(`${name} ${what}`);
+        if (grown.length > shown) continue;
+        const title = ["cave", place.x, place.z, cave.size, cave.sign ?? "hidden", cave.at.x, cave.at.y, cave.at.z, cave.room.x, cave.room.y, cave.room.z].join("_"), chunk = (n) => Math.floor(n / 16) * 16;
+        await visit(t, around(cave), HALF[cave.size], () => dump(t, title, { x: chunk(from.x - 8), y: Math.max(-60, from.y - 6), z: chunk(from.z - 8) }, { x: chunk(to.x + 8) + 15, y: Math.min(319, Math.max(to.y, cave.at.y) + 14), z: chunk(to.z + 8) + 15 }));
+    }
+    const nearest = Math.min(...grown.flatMap(({ cave: { middle: a } }, i) => grown.slice(i + 1).map(({ cave: { middle: b } }) => Math.hypot(a.x - b.x, a.z - b.z))));
+    const connected = founds.filter(({ walk }) => walk.normal >= 5).length, blocks = sum(founds.map(({ ferrite }) => ferrite)), straight = sum(founds.map(({ ferrite, border }) => ferrite * border)) / blocks;
+    t.log("caves", grown.length, "of", ticks.length, "connected", connected, "nearest two", nearest, "edges of chunks", straight, "ticks", JSON.stringify(ticks));
+    const signs = {}, near = {};
+    for (const { cave, near: what } of founds) {
+        add(signs, { [cave.sign ?? "hidden"]: 1 });
+        add(near, Object.fromEntries(Object.keys(what).map((letter) => [letter, 1])));
+    }
+    t.log("signs", signs, "how many caves come near what the game built", near);
+    for (const size of [0, 1, 2]) {
+        const all = founds.filter(({ cave }) => cave.size === size), veins = all.flatMap((found) => found.veins), kinds = {};
+        if (!all.length) continue;
+        for (const { ore, count, seen } of veins) {
+            const kind = kinds[ore] ??= { veins: 0, blocks: 0, seen: 0 };
+            add(kind, { veins: 1, blocks: count, seen });
+        }
+        t.log("size", size, "caves", all.length, "across", JSON.stringify(all.map((found) => found.size.join("x"))), "iron ferrite", JSON.stringify(all.map(({ iron }) => iron)), "thermite", JSON.stringify(all.map(({ thermite }) => thermite)),
+            "berries", JSON.stringify(all.map(({ berries }) => berries)), "patches", JSON.stringify(all.map(({ patches }) => patches.length)), "blocks of a patch", middleOf(all.flatMap(({ patches }) => patches)), "ores", JSON.stringify(kinds));
+    }
+    t.equal(wrong.join("; "), "", "what is wrong");
+    t.ok(grown.length >= 0.7 * ticks.length, "too few caves");
+    t.ok(straight < 1.3, "the ferrite ends at the edges of chunks too often");
+    t.ok(nearest >= APART, `two caves are ${nearest} blocks apart`);
+    t.ok(connected >= enough * grown.length, `only ${connected} have a way to other caves`);
+    return grown;
+}
+
+/** The command, for two caves of every kind. @param {any} t @param {{place: {x: number, z: number}, cave: any}[]} grown */
+export async function goThere(t, grown) {
+    const player = t.player(0, 0, 0, { mode: GameMode.Creative });
+    for (const sign of ["opening", "spike", undefined]) {
+        for (const { cave, place } of grown.filter(({ cave }) => cave.sign === sign).slice(0, 2)) {
+            player.teleport({ x: cave.at.x + 30, y: 200, z: cave.at.z + 30 }, { dimension: overworld() });
+            await t.wait(10);
+            const start = system.currentTick;
+            player.runCommand(sign ? "ferritecave" : "quality_of_life:ferritecave");
+            await t.until(() => Math.hypot(player.location.x - cave.at.x, player.location.z - cave.at.z) < 20 && player.location.y < 199, 600, `brought to ${place.x} ${place.z}`);
+            const ticks = system.currentTick - start;
+            await t.wait(25);
+            const { x, y, z } = player.location, feet = { x: Math.floor(x), y: Math.floor(y + 0.01), z: Math.floor(z) };
+            const column = [-1, 0, 1].map((up) => overworld().getBlock({ ...feet, y: feet.y + up })?.typeId ?? "nothing"), away = Math.hypot(cave.at.x + 0.5 - x, cave.at.z + 0.5 - z);
+            const yaw = Math.atan2(x - cave.at.x - 0.5, cave.at.z + 0.5 - z) * 180 / Math.PI, aside = ((player.getRotation().y - yaw) % 360 + 540) % 360 - 180;
+            t.log(sign ?? "hidden", "after", ticks, "ticks", away, "blocks away, looks aside by", aside, "stands on", column.join());
+            t.ok(!/air|water|leaves|log/.test(column[0]) && !/water|leaves|log/.test(column[1]) && column[2] === "minecraft:air", `where the player stands: ${column.join()}`);
+            t.ok(overworld().getTopmostBlock(feet, feet.y + 40)?.y === feet.y - 1 || /leaves|log|hanging|resin/.test(overworld().getTopmostBlock(feet)?.typeId ?? ""), "the player stands below something");
+            if (sign) {
+                t.ok(away >= 4 && away <= 13, `${away} blocks away from the ${sign}`);
+                t.near(aside, 0, 15, "the way the player looks");
+            } else t.ok(away < 8, `${away} blocks away from where the cave is`);
+        }
+    }
+}

@@ -6,7 +6,7 @@ from .structures import Structure
 
 SEED = full("ferrite_cave_seed")
 # In which biomes there are caves. The same numbers as in scripts/ferrite/places.js
-PLACEMENTS = {"cherry_grove": {"salt": 73190462, "spacing": 10, "separation": 4}, "pale_garden": {"salt": 51873206, "spacing": 10, "separation": 4}}
+PLACEMENTS = {"cherry_grove": {"salt": 73190462, "spacing": 9, "separation": 4}, "pale_garden": {"salt": 51873206, "spacing": 10, "separation": 4}}
 # How far below the grass the seed lies
 DEPTH = 24
 

@@ -55,16 +55,22 @@ export async function slowly(job) {
     }
 }
 
+const ORES = { C: "coal", U: "copper", N: "iron", A: "gold", R: "redstone", Z: "lapis", X: "diamond", E: "emerald" };
 /** What is drawn in the same way, each with a letter. */
 const KINDS = {
     a: ["air"], w: ["water", "flowing_water"], l: ["lava", "flowing_lava"], g: ["grass_block"], d: ["dirt", "coarse_dirt", "dirt_with_roots", "podzol"],
-    k: ["cherry_log", "oak_log", "birch_log", "spruce_log"], p: ["cherry_leaves"], o: ["oak_leaves", "birch_leaves", "spruce_leaves"],
+    k: ["cherry_log", "oak_log", "birch_log", "spruce_log", "pale_oak_log", "dark_oak_log", "creaking_heart"], p: ["cherry_leaves"], y: ["pale_oak_leaves"], o: ["oak_leaves", "birch_leaves", "spruce_leaves", "dark_oak_leaves"],
     F: ["quality_of_life:ferrite"], I: ["quality_of_life:iron_ferrite"], T: ["quality_of_life:thermite"], B: ["quality_of_life:burning_thermite"], m: ["moss_block"], v: ["cave_vines", "cave_vines_body_with_berries", "cave_vines_head_with_berries"],
     S: ["quality_of_life:ferrite_cave_seed"],
-    f: ["short_grass", "tall_grass", "dandelion", "poppy", "fern", "leaf_litter"], e: ["pink_petals"],
-    i: ["pointed_dripstone", "glow_lichen", "calcite", "smooth_basalt", "amethyst_block", "budding_amethyst", "amethyst_cluster", "small_amethyst_bud", "medium_amethyst_bud", "large_amethyst_bud", "hanging_roots", "moss_carpet", "dripstone_block"],
-    s: ["stone", "deepslate", "granite", "diorite", "andesite", "tuff", "gravel", "bedrock", "infested_stone", "infested_deepslate", "sand", "sandstone", "snow", "snow_layer", "clay", "raw_iron_block", "raw_copper_block"],
-    O: ["coal", "iron", "copper", "gold", "lapis", "redstone", "diamond", "emerald"].flatMap((ore) => [`${ore}_ore`, `deepslate_${ore}_ore`]),
+    f: ["short_grass", "tall_grass", "dandelion", "poppy", "fern", "leaf_litter", "open_eyeblossom", "closed_eyeblossom", "wildflowers", "bush", "moss_carpet"], e: ["pink_petals"],
+    n: ["pale_moss_block"], u: ["pale_moss_carpet"], h: ["pale_hanging_moss", "resin_clump"],
+    i: ["pointed_dripstone", "glow_lichen", "hanging_roots", "azalea", "flowering_azalea", "big_dripleaf", "small_dripleaf_block", "spore_blossom", "sculk_vein", "sculk_sensor", "sculk_shrieker"],
+    // What caves of the game are made of: geodes, dripstone, clay, sculk, mineshafts and monster rooms
+    G: ["calcite", "smooth_basalt", "amethyst_block", "budding_amethyst", "amethyst_cluster", "small_amethyst_bud", "medium_amethyst_bud", "large_amethyst_bud"], D: ["dripstone_block"], J: ["clay"], K: ["sculk", "sculk_catalyst"],
+    P: ["oak_planks", "dark_oak_planks", "oak_fence", "dark_oak_fence", "web", "iron_chain"], r: ["rail", "golden_rail", "detector_rail", "activator_rail", "torch"], M: ["mob_spawner", "chest"],
+    c: ["cobblestone", "cobbled_deepslate"], q: ["mossy_cobblestone"],
+    s: ["stone", "deepslate", "granite", "diorite", "andesite", "tuff", "gravel", "bedrock", "infested_stone", "infested_deepslate", "sand", "sandstone", "snow", "snow_layer", "raw_iron_block", "raw_copper_block"],
+    ...Object.fromEntries(Object.entries(ORES).map(([letter, ore]) => [letter, [`${ore}_ore`, `deepslate_${ore}_ore`]])),
 };
 /** @type {[string, string[]][]} */
 const types = Object.entries(KINDS).map(([letter, names]) => [letter, names.map((name) => (name.includes(":") ? name : `minecraft:${name}`))]);
@@ -88,6 +94,10 @@ export class Blocks {
     place(i) {
         const y = i % this.high, column = (i - y) / this.high, z = column % this.deep;
         return [(column - z) / this.deep, y, z];
+    }
+
+    has(x, y, z) {
+        return x >= 0 && y >= 0 && z >= 0 && x < this.wide && y < this.high && z < this.deep;
     }
 
     isEdge(i) {
@@ -121,10 +131,27 @@ const marked = (letters) => {
     for (const letter of letters) is[code(letter)] = 1;
     return is;
 };
-const OWN = marked("FITB"), ROCK = marked("sgdmFITB"), FREE = marked("avfe"), SOLID = marked("sgdmFITBkx");
+const ALL_ORES = Object.keys(ORES).join("");
+const OWN = marked("FITB"), ORE = marked(ALL_ORES), COBBLE = marked("cq"), ROCK = marked(`sgdmnGDJKcqFITB${ALL_ORES}`), FREE = marked("avfeur"), SOLID = marked(`sgdmnGDJKcqPFITBkx${ALL_ORES}`);
+/** What the game puts into caves, and where the walls of them have it. All of it has to stay. */
+const GAMES = marked("iGDJKPrMcqhv");
+
+/** Everything that the game put into the caves of a piece of land. @param {any} dimension @param {any} from @param {any} size */
+export function* findGames(dimension, from, size) {
+    const land = new Blocks(from, size), places = [], counts = {};
+    yield* land.read(dimension);
+    for (let i = 0; i < land.letters.length; i++) {
+        if (i % 65536 === 65535) yield;
+        if (!GAMES[land.letters[i]]) continue;
+        const [x, y, z] = land.place(i), letter = String.fromCharCode(land.letters[i]);
+        places.push({ x: x + from.x, y: y + from.y, z: z + from.z, letter });
+        counts[letter] = (counts[letter] ?? 0) + 1;
+    }
+    return { places, counts };
+}
 
 /** Looks at the land around a cave block by block: what there is, how far somebody can walk from its biggest room and back, and what looks wrong. */
-export function* examine(dimension, place, cave, half) {
+export function* examine(dimension, place, cave, half, games = []) {
     const low = Math.max(-60, cave.room.y - 50), from = { x: place.x - half, y: low, z: place.z - half };
     const land = new Blocks(from, { x: 2 * half, y: Math.min(319, cave.at.y + 50) - low, z: 2 * half }), { letters, high, deep, wide, steps } = land;
     yield* land.read(dimension);
@@ -143,7 +170,7 @@ export function* examine(dimension, place, cave, half) {
         if (i % 16384 === 16383) yield;
         const letter = String.fromCharCode(letters[i]);
         if (letter in counts) counts[letter]++;
-        if (letter === "O" && steps.every((step) => isOwn(i + step))) ores++;
+        if (ORE[letters[i]] && steps.every((step) => isOwn(i + step))) ores++;
         if (!OWN[letters[i]]) continue;
         const at = land.place(i);
         for (let axis = 0; axis < 3; axis++) [least[axis], most[axis]] = [Math.min(least[axis], at[axis]), Math.max(most[axis], at[axis])];
@@ -161,6 +188,44 @@ export function* examine(dimension, place, cave, half) {
         }
         return false;
     };
+
+    // What was there before the cave, what of it is gone now, and how much of it the cave comes near
+    const gone = [], near = {};
+    for (const { x, y, z, letter } of games) {
+        if (!land.has(x - from.x, y - from.y, z - from.z)) continue;
+        const i = land.at(x - from.x, y - from.y, z - from.z);
+        if (letters[i] !== code(letter)) gone.push(`${letter} ${x} ${y} ${z} is ${String.fromCharCode(letters[i])}`);
+        if (!land.isEdge(i) && steps.some((step) => isOwn(i + step))) near[letter] = (near[letter] ?? 0) + 1;
+    }
+    yield;
+
+    // Patches of cobblestone with a vein of a normal ore in each
+    const old = new Set(games.filter(({ letter }) => letter === "c" || letter === "q").map(({ x, y, z }) => land.at(x - from.x, y - from.y, z - from.z))), known = new Uint8Array(letters.length);
+    const isPatch = (i) => ORE[letters[i]] === 1 || COBBLE[letters[i]] === 1 && !old.has(i);
+    /** All blocks that touch each other. */
+    const together = (start, done, is) => {
+        const all = [start];
+        done[start] = 1;
+        for (let k = 0; k < all.length; k++) if (!land.isEdge(all[k])) for (const step of steps) if (!done[all[k] + step] && is(all[k] + step)) {
+            done[all[k] + step] = 1;
+            all.push(all[k] + step);
+        }
+        return all;
+    };
+    const patches = [], veins = [], apart = new Uint8Array(letters.length);
+    for (let i = 0; i < letters.length; i++) {
+        if (i % 16384 === 16383) yield;
+        if (!COBBLE[letters[i]] || old.has(i) || known[i] || land.isEdge(i)) continue;
+        const all = together(i, known, isPatch);
+        patches.push(all.length);
+        for (const start of all) {
+            if (!ORE[letters[start]] || apart[start]) continue;
+            const vein = together(start, apart, (k) => letters[k] === letters[start]);
+            // One that the game put there reaches out of the cobblestone
+            if (vein.some((k) => steps.some((step) => letters[k + step] === code("s")))) continue;
+            veins.push({ ore: ORES[String.fromCharCode(letters[start])], count: vein.length, seen: vein.filter((k) => steps.some((step) => FREE[letters[k + step]])).length, y: land.place(start)[1] + from.y, isBare: vein.some((k) => steps.some((step) => isOwn(k + step))) });
+        }
+    }
 
     // Who starts in the biggest room goes up and down one block at a time, so that he can also go back
     const isPlace = (i) => SOLID[letters[i - 1]] === 1 && FREE[letters[i]] === 1 && FREE[letters[i + 1]] === 1, walked = new Uint8Array(letters.length), way = [];
@@ -204,7 +269,7 @@ export function* examine(dimension, place, cave, half) {
     for (let i = 0; i < letters.length; i++) if (OWN[letters[i]] && !held[i]) loose.push(land.place(i).map((n, axis) => n + [from.x, from.y, from.z][axis]));
     const back = (/** @type {number[]} */ [x, y, z]) => ({ x: x + from.x, y: y + from.y, z: z + from.z });
     return {
-        ferrite: counts.F, iron: counts.I, seen, thermite: counts.T, burning: counts.B, seeds: counts.S, besideLava, ores, loose: loose.length, where: loose.slice(0, 2),
+        ferrite: counts.F, iron: counts.I, seen, thermite: counts.T, burning: counts.B, seeds: counts.S, besideLava, ores, patches, veins, gone: gone.length, lost: gone.slice(0, 5), near, berries: letters.reduce((sum, letter) => sum + (letter === code("v") ? 1 : 0), 0) - games.filter(({ letter }) => letter === "v").length, loose: loose.length, where: loose.slice(0, 2),
         size: most.map((n, axis) => n - least[axis] + 1), walk, border: Math.round(100 * edges[0] / Math.max(1, others)) / 100, from: back(least), to: back(most),
     };
 }

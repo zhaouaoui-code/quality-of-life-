@@ -18,8 +18,10 @@ const THICKEST = 10;
 const PIECE = 300;
 /** How far lava could run, from where it is now. */
 const LAVA_REACH = 7;
-/** How many blocks a patch of cobblestone has, with the ore in it, and how far it stays away from the veins of the cave itself. */
-const PATCH = /** @type {const} */ ([12, 30]), APART = 3;
+/** How many blocks a patch of cobblestone has, with the ore in it. @type {[number, number]} */
+const PATCH = [12, 30];
+/** How far it goes through a normal cave when it looks for the way out of it. */
+const ASTRAY = 18;
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 class Digger {
@@ -70,7 +72,7 @@ class Digger {
                     const away = (Math.sqrt(flat + up * up) - 1) * least, at = noiseAt(a, b, c);
                     if (away + rough * (0.75 * broad[at] + 0.6 * coarse[at] + 0.3 * fine[at]) + 0.55 * ledges[b] > 0) continue;
                     const i = column * land.high + b, kind = cells[i];
-                    if (land.taboo[i] || (kind !== ROCK && (!isWayIn || kind !== SOIL))) continue;
+                    if (land.taboo[i] || (kind !== ROCK && (!isWayIn || kind !== SOIL)) || isWayIn && land.isRoot(i)) continue;
                     if (pillars.some((pillar) => Math.hypot(a - pillar.x - 0.9 * broad[noiseAt(b, 5, 1)], c - pillar.z - 0.9 * broad[noiseAt(b, 15, 7)]) < pillar.thick * (0.8 + 0.9 * (Math.abs(b - y) / high) ** 2))) continue;
                     this.dig(i);
                 }
@@ -124,6 +126,11 @@ class Digger {
         for (const [k, i] of this.dug.entries()) {
             for (const step of land.steps) if (!changes[i + step] && cells[i + step] === ROCK && !this.isStrangeNear(i + step) && (i + step) % land.high < ground[Math.floor((i + step) / land.high)] - 1) changes[i + step] = FERRITE;
             if (k % 2048 === 2047) yield;
+        }
+        // Single blocks inside of it can have been ores
+        for (let i = 0; i < cells.length; i++) {
+            if (cells[i] === ROCK && !changes[i] && changes[i + 1] === FERRITE && land.steps.every((step) => changes[i + step] === FERRITE)) changes[i] = FERRITE;
+            if (i % 32768 === 32767) yield;
         }
     }
 
@@ -218,7 +225,7 @@ class Digger {
     * connect(start, reached) {
         const { land } = this, { steps, high, cells } = land;
         /** @param {number} i */
-        const canDig = (i) => land.isOpen(i) || !land.taboo[i] && land.isSolid(i) && cells[i] !== LOG && (cells[i] !== SOIL || this.isWayInAt(i)) && (this.isWayInAt(i) || i % high <= this.cover[Math.floor(i / high)] - COVER + 2);
+        const canDig = (i) => land.isOpen(i) || !land.taboo[i] && !land.isRoot(i) && land.isSolid(i) && cells[i] !== LOG && (cells[i] !== SOIL || this.isWayInAt(i)) && (this.isWayInAt(i) || i % high <= this.cover[Math.floor(i / high)] - COVER + 2);
         /** How many blocks have to be changed so that one can stand there, or Infinity. @param {number} i */
         const work = (i) => {
             let cost = 0;
@@ -237,29 +244,36 @@ class Digger {
             for (let i = from, n = 0; i >= 0 && n < 12; i = before.get(i) ?? -1, n++) if (Math.abs(i - to) < 4) return true;
             return false;
         };
+        const from = land.place(start);
+        /** Whether it is somewhere in a normal cave that goes on and on. There is no need to look for the way there. @param {number} i */
+        const isAstray = (i) => {
+            if (land.changes[i] || cells[i] !== AIR) return false;
+            const { x, z } = land.place(i);
+            return Math.hypot(x - from.x, z - from.z) > ASTRAY;
+        };
         const before = new Map([[start, -1]]), lengths = new Map([[start, 0]]), done = new Set();
         /** Places by how far they are. @type {number[][]} */
         const queue = [[start]];
         let goal = -1;
         for (let far = 0, seen = 0; far < queue.length && goal < 0 && seen < 60000; far++) {
-            for (const from of queue[far] ?? []) {
-                if (done.has(from)) continue;
-                done.add(from);
-                if (reached[from]) {
-                    goal = from;
+            for (const here of queue[far] ?? []) {
+                if (done.has(here)) continue;
+                done.add(here);
+                if (reached[here]) {
+                    goal = here;
                     break;
                 }
                 if (++seen % 64 === 63) yield;
-                if (land.isEdge(from) || from % high > high - 6 || from % high < 6) continue;
+                if (land.isEdge(here) || here % high > high - 6 || here % high < 6) continue;
                 for (let side = 0; side < 4; side++) {
                     for (let up = -1; up <= 1; up++) {
-                        const to = from + steps[side] + up;
-                        if (done.has(to)) continue;
+                        const to = here + steps[side] + up;
+                        if (done.has(to) || isAstray(to)) continue;
                         // Where one can walk already it costs nothing
                         const blocks = work(to), length = far + (blocks && 1 + blocks);
-                        if (length >= (lengths.get(to) ?? Infinity) || blocks && isOverItself(from, to)) continue;
+                        if (length >= (lengths.get(to) ?? Infinity) || blocks && isOverItself(here, to)) continue;
                         lengths.set(to, length);
-                        before.set(to, from);
+                        before.set(to, here);
                         (queue[length] ??= []).push(to);
                     }
                 }
@@ -350,7 +364,7 @@ class Digger {
         for (const [k, i] of this.dug.entries()) {
             if (k % 384 === 383) yield;
             if (changes[i] !== CAVE) continue;
-            if (changes[i + 1] === FERRITE && [1, 2, 3, 4].every((down) => land.isOpen(i - down))) ceilings.push(i);
+            if (changes[i + 1] === FERRITE && [1, 2, 3].every((down) => land.isOpen(i - down))) ceilings.push(i + 1);
             let floor = i;
             while (i - floor < 5 && !land.isSolid(floor - 1)) floor--;
             if (!land.isSolid(floor - 1)) continue;
@@ -428,11 +442,10 @@ class Digger {
         }
         for (const i of yield* this.spread(hidden, inside, 5)) land.changes[i] = IRON;
         yield;
-        for (let n = dice.whole(...size.vines); n > 0 && ceilings.length; n--) {
-            const first = land.place(dice.pick(ceilings));
-            for (let k = dice.whole(1, 4); k > 0; k--) {
-                const x = first.x + dice.whole(-2, 2), z = first.z + dice.whole(-2, 2);
-                let i = land.at(x, first.y, z);
+        for (const top of yield* this.spread(ceilings, dice.whole(...size.vines), 11)) {
+            const first = land.place(top);
+            for (let k = dice.whole(1, 4), aside = 0; k > 0; k--, aside = 2) {
+                let i = land.at(first.x + dice.whole(-aside, aside), first.y - 1, first.z + dice.whole(-aside, aside));
                 for (let up = 0; up < 3 && land.changes[i + 1] === CAVE; up++) i++;
                 if (land.changes[i] !== CAVE || land.changes[i + 1] !== FERRITE) continue;
                 for (let long = dice.whole(1, 5); long > 0 && land.changes[i] === CAVE && land.isOpen(i - 1) && land.isOpen(i - 2); long--, i--) land.changes[i] = VINE;
@@ -444,18 +457,20 @@ class Digger {
     * addPatches() {
         const { land, plan, dice } = this, { changes, steps, high } = land, { spike } = plan;
         const { seen } = yield* this.findWalls(), isSeen = new Set(seen);
-        /** @param {number} i */
-        const isAlone = (i) => {
+        /** @param {number} i @param {number} apart */
+        const isAlone = (i, apart) => {
             const { x, y, z } = land.place(i);
-            if (spike && Math.hypot(x - spike.x, z - spike.z) < 6) return false;
-            for (let a = x - APART; a <= x + APART; a++) for (let c = z - APART; c <= z + APART; c++) for (let b = y - APART; b <= y + APART; b++) {
+            if (spike && Math.hypot(x - spike.x, z - spike.z) < apart + 3) return false;
+            for (let a = x - apart; a <= x + apart; a++) for (let c = z - apart; c <= z + apart; c++) for (let b = y - apart; b <= y + apart; b++) {
                 if (land.has(a, b, c) && (changes[land.at(a, b, c)] === IRON || changes[land.at(a, b, c)] === THERMITE)) return false;
             }
             return true;
         };
         const count = dice.whole(...SIZES[plan.size].patches);
         let done = 0;
-        for (const start of yield* this.spread(seen, 2 * count, 9, isAlone)) {
+        // In a tiny cave there isn't always so much room
+        const starts = [...yield* this.spread(seen, 2 * count, 9, (i) => isAlone(i, 3)), ...yield* this.spread(seen, count, 9, (i) => isAlone(i, 1))];
+        for (const start of starts) {
             if (done === count) break;
             if (changes[start] !== FERRITE) continue;
             const { ore, count: wanted } = pickOre(dice, start % high + land.from.y, this.hasEmeralds), vein = new Set([start]), all = [start];
@@ -554,11 +569,14 @@ class Digger {
         for (const [a, c] of [[1, 1], [-1, 1], [1, -1], [-1, -1], [2, 0], [0, -2]].sort(() => dice.roll() - 0.5).slice(0, dice.whole(1, 2))) inGrass(x + a, z + c, FERRITE);
         // And down, a little to and fro
         const roof = this.roofBelow(x, z, foot);
+        // Only where there is rock all the way down
+        const ways = SIDES.filter(([a, c]) => ground[(x + a) * deep + z + c] >= foot - 1 && this.roofBelow(x + a, z + c, foot - 1) <= roof);
         let [a, c] = [x, z];
         for (let y = foot; y >= roof; y--) {
             changes[land.at(a, y, c)] = y > foot - 2 || dice.chance(0.6) ? THERMITE : FERRITE;
-            const [e, g] = y - roof <= Math.abs(a - x) + Math.abs(c - z) + 1 ? [Math.sign(x - a), a === x ? Math.sign(z - c) : 0] : dice.chance(0.3) ? dice.pick(SIDES) : [0, 0];
-            if (!e && !g || y === roof || Math.max(Math.abs(a + e - x), Math.abs(c + g - z)) > 1) continue;
+            const isAside = a !== x || c !== z;
+            if (y === roof || !dice.chance(0.3) && !(isAside && y - roof <= 2) || !isAside && (!ways.length || y - roof <= 2)) continue;
+            const [e, g] = isAside ? [x - a, z - c] : dice.pick(ways);
             [a, c] = [a + e, c + g];
             // Its blocks hold together
             const beside = land.at(a, y, c);

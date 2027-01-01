@@ -11,7 +11,7 @@ import { MOSS, PETALS } from "./land.js";
 /** What a cave lies below, and what grows there where light falls in. @typedef {{biomes: string[], placement: {spacing: number, separation: number, salt: bigint}, hasEmeralds: boolean, greens: Record<number, string>}} Kind */
 /** As in gen/ferrite.py. Lengths in chunks. Pale gardens have fewer of them. @type {Kind[]} */
 export const KINDS = [
-    { biomes: ["minecraft:cherry_grove"], placement: { spacing: 10, separation: 4, salt: 73190462n }, hasEmeralds: true, greens: {} },
+    { biomes: ["minecraft:cherry_grove"], placement: { spacing: 9, separation: 4, salt: 73190462n }, hasEmeralds: true, greens: {} },
     { biomes: ["minecraft:pale_garden"], placement: { spacing: 10, separation: 4, salt: 51873206n }, hasEmeralds: false, greens: { [MOSS]: "minecraft:pale_moss_block", [PETALS]: "minecraft:pale_moss_carpet" } },
 ];
 export const SEED = "quality_of_life:ferrite_cave_seed";
