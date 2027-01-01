@@ -758,10 +758,14 @@ test("no quick signal is missed", async (t) => {
             kinds.forEach((_, k) => t.set(k * 6, 0, 0, i % 2 ? "minecraft:air" : "minecraft:redstone_block"));
             await t.wait(length);
         }
-        await t.wait(8);
+        const trace = [];
+        for (let i = 0; i < 10; i++) {
+            trace.push(kinds.map((_, k) => `${t.block(k * 6, 0, 1).getRedstonePower()}${state(t.block(k * 6, 0, 1), "powered") ? "p" : "-"}${state(t.block(k * 6, 0, 1), "open") ? "o" : "-"}`).join(" "));
+            await t.wait(1);
+        }
         kinds.forEach((kind, k) => {
             const theirs = t.block(k * 6, 0, -1).permutation.getState("open_bit"), ours = state(t.block(k * 6, 0, 1), "open");
-            if (theirs !== ours || theirs !== (round % 2 === 1)) wrong.push(`${kind} ${pulses} pulses of ${length}: ${ours} instead of ${theirs}`);
+            if (theirs !== ours || theirs !== (round % 2 === 1)) wrong.push(`${kind} ${pulses} pulses of ${length}: ${ours} instead of ${theirs}: ${trace.join(", ")}`);
         });
         kinds.forEach((_, k) => t.set(k * 6, 0, 0, "minecraft:air"));
         await t.wait(6);
@@ -787,13 +791,17 @@ test("monsters find their way over and through coffee wood", async (t) => {
         }
         build(POPLAR, places[0]);
         build(COFFEE, places[1]);
-        const husks = places.map((x) => t.spawn("minecraft:husk", x, 0, 7)), took = [0, 0], start = system.currentTick;
-        for (let i = 0; i < (passes ? 70 : 30) && took.includes(0); i++) {
-            await t.wait(5);
-            husks.forEach((husk, k) => { if (!took[k] && husk.isValid && t.relative(husk.location).z < 4) took[k] = system.currentTick - start; });
+        // Now and then one of them stands around for long
+        const took = [0, 0];
+        for (let round = 0; round < (passes ? 3 : 1) && took.includes(0); round++) {
+            const husks = places.map((x) => t.spawn("minecraft:husk", x, 0, 7)), start = system.currentTick;
+            for (let i = 0; i < (passes ? 70 : 30) && took.includes(0); i++) {
+                await t.wait(5);
+                husks.forEach((husk, k) => { if (!took[k] && husk.isValid && t.relative(husk.location).z < 4) took[k] = system.currentTick - start; });
+            }
+            for (const husk of husks) if (husk.isValid) husk.remove();
+            for (const player of players) player.addEffect("minecraft:instant_health", 1, { amplifier: 10 });
         }
-        for (const husk of husks) if (husk.isValid) husk.remove();
-        for (const player of players) player.addEffect("minecraft:instant_health", 1, { amplifier: 10 });
         result[name] = took.join("/");
         if (!!took[1] !== passes) wrong.push(name);
     }

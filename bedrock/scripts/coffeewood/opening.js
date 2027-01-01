@@ -12,17 +12,36 @@ const wayOf = (player) => /** @type {Direction} */ (AROUND[(Math.round(player.ge
 /** All parts of it: two if it is a door. @param {Block} block */
 const partsOf = (block) => block.getParts() ?? [block];
 
+const LOOK_AGAIN = "quality_of_life:look_again", SOON = 3;
+/** A block that changes misses what the redstone beside it does at that moment, so it has to look once more. @param {Block} block */
+function lookAgain(block) {
+    block.removeScheduledNamedTicks(LOOK_AGAIN);
+    block.scheduleNamedTick(LOOK_AGAIN, SOON);
+}
+
 /** @param {Block} block @param {Record<string, string | boolean>} states @param {string} kind what the sound is called */
 function open(block, states, kind) {
     const before = stateOf(block, "open");
     for (const part of partsOf(block)) change(part, states);
     if (states.open !== before) sound(block, `${states.open ? "open" : "close"}.${kind}`);
+    lookAgain(block);
 }
 
-/** Like the ones of the game it follows each change of the redstone signal, whatever a hand did before. @param {Block} block @param {string} kind */
-function followSignal(block, kind) {
-    const powered = partsOf(block).some((part) => (part.getRedstonePower() ?? 0) > 0);
-    if (powered !== stateOf(block, "powered")) open(block, { powered, open: powered }, kind);
+/** Like the ones of the game it follows each change of the redstone signal, whatever a hand did before. @param {string} kind @returns {BlockCustomComponent} */
+function follower(kind) {
+    /** @param {Block} block */
+    const follow = (block) => {
+        const before = stateOf(block, "powered"), powered = partsOf(block).some((part) => (part.getRedstonePower() ?? 0) > 0);
+        // A piston may have taken its place meanwhile
+        if (before !== undefined && powered !== before) open(block, { powered, open: powered }, kind);
+    };
+    return {
+        onRedstoneUpdate: ({ block }) => {
+            follow(block);
+            if (stateOf(block, "powered") !== undefined) lookAgain(block);
+        },
+        onNamedTick: ({ block }) => follow(block),
+    };
 }
 
 /** @type {BlockCustomComponent} */
@@ -32,7 +51,7 @@ export const trapdoor = {
         if (AROUND.includes(event.face)) event.permutationToPlace = changed(event.permutationToPlace, { "minecraft:cardinal_direction": event.face.toLowerCase() });
     },
     onPlayerInteract: ({ block }) => open(block, { open: !stateOf(block, "open") }, "wooden_trapdoor"),
-    onRedstoneUpdate: ({ block }) => followSignal(block, "wooden_trapdoor"),
+    ...follower("wooden_trapdoor"),
 };
 
 const IS_WALL = /_wall$/;
@@ -54,7 +73,7 @@ export const gate = {
         if (way && !isOpen && facing(block) === toRight(toRight(way))) change(block, { "minecraft:cardinal_direction": way.toLowerCase() });
         open(block, { open: !isOpen }, "fence_gate");
     },
-    onRedstoneUpdate: ({ block }) => followSignal(block, "fence_gate"),
+    ...follower("fence_gate"),
 };
 
 const IS_DOOR = /_door$/;
@@ -83,5 +102,5 @@ export const door = {
         if (stateOf(block, "minecraft:multi_block_part") === 0 && !holdsDoor(block)) popOff(block);
     },
     onPlayerInteract: ({ block }) => open(block, { open: !stateOf(block, "open") }, "wooden_door"),
-    onRedstoneUpdate: ({ block }) => followSignal(block, "wooden_door"),
+    ...follower("wooden_door"),
 };
