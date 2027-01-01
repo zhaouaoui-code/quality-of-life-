@@ -30,7 +30,8 @@ def build_tnt(pack, kinds):
                                    "over_side": material(pack.block_texture(f"{name}_side")), "over_top": material(pack.block_texture(f"{name}_top"))},
             "destructible_by_mining": {"base_time_to_destroy": 0},
             "destructible_by_explosion": {"explosion_resistance": 0},
-            "flammable": {"catch_chance_modifier": 15, "destroy_chance_modifier": 100},
+            # It attracts fire, but the script decides when it burns, because the game would only make it vanish
+            "flammable": {"catch_chance_modifier": 15, "destroy_chance_modifier": 0},
             "light_dampening": 15,
             "redstone_consumer": {"min_power": 1, "propagates_power": False},
             "redstone_conductivity": {"redstone_conductor": False, "allows_wire_to_step_down": False},

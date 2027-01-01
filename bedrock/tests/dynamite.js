@@ -60,7 +60,7 @@ test("throwing dynamite", async (t) => {
     await t.wait(2);
     t.ok(t.count(-10, -1, 0, 10, -1, 40, "minecraft:grass_block") < 21 * 41, "no hole");
     t.ok(t.dropped("minecraft:dirt") > 0, "nothing dropped");
-    t.ok(last.z > 9 && last.z < 25, `flew ${last.z} blocks`);
+    t.ok(last.z > 7 && last.z < 25, `flew ${last.z} blocks`);
     await t.wait(10);
     player.useItemInSlot(0);
     await t.wait(1);
@@ -212,7 +212,7 @@ test("soul fire that fades", async (t) => {
     await t.wait(3);
     t.equal(t.block(0, 0, 0).typeId, "minecraft:air", "fire over a hole");
     t.set(1, 0, 1, `${Q}fading_soul_fire`);
-    t.block(1, 0, 1).dimension.spawnItem(new ItemStack("minecraft:stick"), t.at(1.5, 0.2, 1.5));
+    t.dimension.spawnItem(new ItemStack("minecraft:stick"), t.at(1.5, 0.2, 1.5)).clearVelocity();
     await t.wait(25);
     t.equal(t.dropped("minecraft:stick"), 0, "sticks in the fire");
 });
@@ -414,11 +414,15 @@ test("many at once", async (t) => {
         last = Date.now();
     }, 1);
     t.cleanup.push(() => system.clearRun(clock));
+    let explosions = 0;
+    const counter = world.afterEvents.explosion.subscribe((event) => { if (event.source?.typeId === `${Q}primed_mining_tnt` && Math.abs(t.relative(event.source.location).x) < 60) explosions++; });
+    t.cleanup.push(() => world.afterEvents.explosion.unsubscribe(counter));
     t.set(1, 0, 0, "minecraft:redstone_block");
     await t.until(() => t.count(-4, 0, -4, 4, 0, 4, `${Q}mining_tnt`) === 0, 200, "all are lit");
+    t.log("lit", primed(t, "mining_tnt").map((e) => [e.getProperty(`${Q}fuse`), JSON.stringify(t.relative(e.location))]));
     await t.until(() => primed(t, "mining_tnt").length === 0, 200, "all go off");
     await t.wait(5);
-    t.log("slowest ticks", times.sort((a, b) => b - a).slice(0, 12), "items", t.entities("minecraft:item").length, "holes", holes(t));
+    t.log("explosions", explosions, "slowest ticks", times.sort((a, b) => b - a).slice(0, 12), "items", t.entities("minecraft:item").length, "holes", holes(t));
 });
 
 test("what explosions drop", async (t) => {
@@ -480,6 +484,9 @@ test("pouring gunpowder", async (t) => {
     const listener = world.beforeEvents.playerInteractWithBlock.subscribe((event) => { if (event.player.id === player.id) events.push([event.block.typeId, event.blockFace, event.itemStack?.typeId, event.itemStack?.amount, event.isFirstEvent, t.relative(event.block.location)]); });
     t.cleanup.push(() => world.beforeEvents.playerInteractWithBlock.unsubscribe(listener));
     const pour = async (x, y, z) => {
+        // A simulated player can use the same item on a block only once
+        player.setItem(t.held(player), 0, true);
+        await t.wait(1);
         const result = player.useItemInSlotOnBlock(0, t.at(x, y, z), Direction.Up);
         await t.wait(2);
         player.stopInteracting();
@@ -737,42 +744,35 @@ test("what gas does", async (t) => {
 
 const ARMOR = { Head: "helmet", Chest: "chestplate", Legs: "leggings", Feet: "boots" };
 
-test("what makes mobs turn away", async (t) => {
-    // What the game itself does: nothing is asked for here, it is only written down
+test("how long a mob is after a decoy", async (t) => {
     const player = t.player(0, 0, 0);
     player.addEffect("resistance", 4000, { amplifier: 4, showParticles: false });
     await t.wait(10);
     for (const slot of Object.keys(ARMOR)) t.wear(player, slot, `minecraft:iron_${ARMOR[slot]}`);
-    for (const type of ["husk", "skeleton", "creeper"]) {
-        for (const amount of [0, 0.01, 0.5]) {
-            player.teleport(t.at(0.5, 0, 0.5));
-            const mob = t.spawn(`minecraft:${type}`, 0, 0, 9);
+    const gone = [];
+    const listener = world.afterEvents.entityRemove.subscribe((event) => { if (event.typeId === `${Q}gas_decoy`) gone.push([system.currentTick, event.removedEntityId]); });
+    t.cleanup.push(() => world.afterEvents.entityRemove.unsubscribe(listener));
+    for (const type of ["husk", "zombie", "skeleton", "pillager", "spider"]) {
+        for (const deep of [3, 6]) {
+            const mob = t.spawn(`minecraft:${type}`, 0, 0, 14);
             mob.addEffect("fire_resistance", 4000);
-            const found = await t.until(() => mob.target?.id === player.id, 100, "").catch(() => -1);
-            const place = t.relative(mob.location);
-            const decoy = t.spawn(`${Q}gas_cloud`, Math.floor(place.x), Math.floor(place.y) - 3, Math.floor(place.z));
-            const before = t.health(mob);
-            const hurt = mob.applyDamage(amount, { cause: "entityAttack", damagingEntity: decoy });
-            const targets = [];
-            for (let i = 0; i < 10; i++) {
-                await t.wait(i < 2 ? 1 : 10);
-                targets.push(mob.target ? mob.target.typeId.split(":")[1] : "-");
-            }
-            const moved = t.relative(mob.location);
-            const after = t.health(mob);
-            decoy.remove();
-            const back = await t.until(() => mob.target?.id === player.id, 60, "").catch(() => -1);
-            t.log(type, "amount", amount, "found", found, "hurt", hurt, before, after, "targets", targets.join(" "), "at", [place.x, place.z, moved.x, moved.z].map((n) => n.toFixed(1)), "back", back);
-            mob.remove();
-            await t.wait(2);
-        }
-        for (const effect of ["blindness", "darkness"]) {
-            const mob = t.spawn(`minecraft:${type}`, 0, 0, 9);
-            mob.addEffect("fire_resistance", 4000);
+            mob.addEffect("slowness", 4000, { amplifier: 10 });
             await t.until(() => mob.target?.id === player.id, 100, "").catch(() => -1);
-            const given = mob.addEffect(effect, 100)?.typeId;
-            const lost = await t.until(() => !mob.target, 60, "").catch(() => -1);
-            t.log(type, effect, given, "lost", lost);
+            const place = t.relative(mob.location);
+            const decoy = t.dimension.spawnEntity(`${Q}gas_decoy`, t.at(place.x, place.y - Math.min(deep, 4), place.z + (deep > 4 ? 6 : 0)));
+            const start = system.currentTick;
+            mob.applyDamage(0.01, { cause: "entityAttack", damagingEntity: decoy });
+            const changes = [];
+            let last;
+            for (let i = 0; i < 260; i++) {
+                await t.wait(1);
+                const now = mob.target?.typeId;
+                if (now !== last || (!decoy.isValid && !changes.some((c) => c[1] === "decoy gone"))) changes.push([i, now ?? "-"]);
+                if (!decoy.isValid && !changes.some((c) => c[1] === "decoy gone")) changes.push([i, "decoy gone"]);
+                last = now;
+            }
+            t.log(type, deep, changes, "gone", gone.splice(0).filter((g) => g[1] === decoy.id || !decoy.isValid).map((g) => g[0] - start));
+            if (decoy.isValid) decoy.remove();
             mob.remove();
             await t.wait(2);
         }

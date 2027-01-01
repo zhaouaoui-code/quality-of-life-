@@ -6,7 +6,7 @@ import { add, SIDES } from "../lib/vectors.js";
 import { explode, onBlast } from "./blast.js";
 import { blockOf, primedOf, TNT } from "./kinds.js";
 import { burns, isStruck, onLighter } from "./lighters.js";
-import { resistanceOf } from "./matter.js";
+import { isFire, resistanceOf } from "./matter.js";
 import { digs, spares } from "./mining.js";
 import { sayDisabled } from "./rules.js";
 import { spill } from "./spill.js";
@@ -19,6 +19,8 @@ const POWER = 4;
 const MINING = 1.5;
 const FUSE = 80;
 const LEFT = "quality_of_life:fuse_left";
+/** The chance that it catches the fire beside it, each time that the fire burns on a bit. */
+const BURNS = 1 / 3;
 
 /** All TNT that burns, and how many ticks it has left. @type {Map<string, {entity: Entity, left: number}>} */
 const burning = new Map();
@@ -68,7 +70,10 @@ every(1, () => {
             continue;
         }
         burning.delete(id);
-        goOff(lit.entity);
+        // It waits at the edge of what is loaded, and is gone if it fell out of the world
+        if (blockAt(lit.entity.dimension, lit.entity.location)) goOff(lit.entity);
+        else if (lit.entity.location.y < lit.entity.dimension.heightRange.min) lit.entity.remove();
+        else lit.entity.setDynamicProperty(LEFT, 1);
     }
 });
 
@@ -91,6 +96,17 @@ function resistsMining(block) {
     return resistance !== undefined && (digs(block) || spares(block)) ? Math.min(resistance, MINING) : resistance;
 }
 
+/** @param {Block} block */
+const firesAround = (block) => Object.values(SIDES).filter((side) => {
+    const next = blockAt(block.dimension, add(block.location, side));
+    return next !== undefined && isFire(next);
+});
+
+/** Fire beside it burns on every 30 to 40 ticks, like all fire. @param {Block} block */
+function watchFire(block) {
+    if (firesAround(block).length > 0 && !block.hasScheduledNamedTick("burn")) block.scheduleNamedTick("burn", 30 + Math.floor(Math.random() * 10));
+}
+
 // Another explosion lights it, and then it goes off sooner
 onBlast((blocks) => {
     if (!blocks.some(isTnt) || !tntExplodes()) return blocks;
@@ -104,13 +120,18 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
         onRedstoneUpdate({ block, powerLevel }) {
             if (powerLevel > 0) prime(block);
         },
-        onNeighborChanged(event) {
-            if (tntExplodes() && isStruck(event.block, event.getChanges())) prime(event.block);
+        onPlace({ block }) {
+            if (isTnt(block)) watchFire(block);
         },
-        onBreak({ block, blockDestructionSource, entitySource, brokenBlockPermutation }) {
-            console.warn(`[dyn] broke ${brokenBlockPermutation.type.id} by ${blockDestructionSource?.typeId} ${entitySource?.typeId} now ${block.typeId} around ${Object.values(SIDES).map((side) => blockAt(block.dimension, add(block.location, side))?.typeId)}`);
-            // Fire has burned it
-            if (blockDestructionSource?.typeId.endsWith("fire") && tntExplodes()) light(block.dimension, block.bottomCenter(), brokenBlockPermutation.type.id);
+        onNeighborChanged(event) {
+            if (!isTnt(event.block)) return;
+            if (tntExplodes() && isStruck(event.block, event.getChanges())) prime(event.block);
+            else watchFire(event.block);
+        },
+        onNamedTick({ block }) {
+            if (!isTnt(block)) return;
+            if (!firesAround(block).some(() => Math.random() < BURNS)) watchFire(block);
+            else if (!prime(block)) block.setType("minecraft:air");
         },
     });
 });
