@@ -12,16 +12,18 @@ export const RESISTOR = "quality_of_life:resistor";
 export const HAMMER = "quality_of_life:thors_hammer";
 export const LEVER = "minecraft:lever";
 
-/** @param {Omit<Way, "back">} from @param {Omit<Way, "back">} to @returns {[Way, Way]} */
-function pair(from, to) {
-    const one = /** @type {Way} */ (from), other = /** @type {Way} */ (to);
+/** @param {Way["name"]} name @param {Way["axis"]} axis @param {number} x @param {number} y @param {number} z */
+const makeWay = (name, axis, x, y, z) => /** @type {Way} */ ({ name, axis, x, y, z, face: name[0].toUpperCase() + name.slice(1) });
+export const DOWN = makeWay("down", "y", 0, -1, 0);
+export const UP = makeWay("up", "y", 0, 1, 0);
+const NORTH = makeWay("north", "z", 0, 0, -1);
+const SOUTH = makeWay("south", "z", 0, 0, 1);
+const WEST = makeWay("west", "x", -1, 0, 0);
+const EAST = makeWay("east", "x", 1, 0, 0);
+for (const [one, other] of [[DOWN, UP], [NORTH, SOUTH], [WEST, EAST]]) {
     one.back = other;
     other.back = one;
-    return [one, other];
 }
-export const [DOWN, UP] = pair({ name: "down", face: "Down", axis: "y", x: 0, y: -1, z: 0 }, { name: "up", face: "Up", axis: "y", x: 0, y: 1, z: 0 });
-const [NORTH, SOUTH] = pair({ name: "north", face: "North", axis: "z", x: 0, y: 0, z: -1 }, { name: "south", face: "South", axis: "z", x: 0, y: 0, z: 1 });
-const [WEST, EAST] = pair({ name: "west", face: "West", axis: "x", x: -1, y: 0, z: 0 }, { name: "east", face: "East", axis: "x", x: 1, y: 0, z: 0 });
 /** The ways along the ground. */
 export const AROUND = [NORTH, SOUTH, WEST, EAST];
 export const ALL_WAYS = [DOWN, UP, ...AROUND];
