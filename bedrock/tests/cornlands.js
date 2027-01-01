@@ -160,6 +160,14 @@ test("villagers don't stay in a corn maze for good", async (t) => {
     player.teleport({ x: maze.middle.x + 40, y: maze.middle.y + 30, z: maze.middle.z }, { dimension: overworld() });
     await visit(t, maze.middle, 48, async () => {
         const all = ["villager_v2", "villager_v2", "iron_golem", "cat"].map((type, i) => overworld().spawnEntity(`minecraft:${type}`, { x: maze.middle.x - 0.5 + i % 2 * 2, y: maze.middle.y + 1, z: maze.middle.z - 0.5 + (i >> 1) * 2 }));
+        // And some who don't walk, everywhere in the maze
+        const ways = [], { x, z } = maze.middle;
+        for (let a = x - 12; a <= x + 12; a++) for (let c = z - 12; c <= z + 12; c++) {
+            const ground = overworld().getTopmostBlock({ x: a, z: c });
+            if (/dirt$|grass_block$/.test(ground.typeId) && Math.hypot(a - x + 11, c - z + 11) > 6) ways.push(ground.above().bottomCenter());
+        }
+        const still = ways.filter((_, i) => i % 15 === 0).concat(ways.at(-1)).map((at) => overworld().spawnEntity("minecraft:villager_v2", at));
+        for (const one of still) one.addEffect("slowness", 20000, { amplifier: 255 });
         const named = overworld().spawnEntity("minecraft:villager_v2", { x: maze.middle.x + 1.5, y: maze.middle.y + 1, z: maze.middle.z + 1.5 });
         named.nameTag = "Bob";
         named.addEffect("slowness", 20000, { amplifier: 9 });
@@ -170,15 +178,18 @@ test("villagers don't stay in a corn maze for good", async (t) => {
         atHome.addEffect("slowness", 20000, { amplifier: 255 });
         // Some go in once more later
         const counts = [], out = new Set();
-        for (let n = 0; n < 38 && out.size < all.length; n++) {
+        for (let n = 0; n < 38 && (n < 26 || out.size < all.length); n++) {
             await t.wait(100);
             const inside = all.filter((one) => one.isValid && isInside(one));
             counts.push(inside.length);
             for (const one of all) if (!inside.includes(one)) out.add(one.id);
         }
         t.log("how many of 4 were in the maze every 5 seconds", counts, "the one with a name", isInside(named), "the one beside a table", isInside(atHome));
+        const left = still.filter(isInside);
+        t.log(still.length, "stood still,", left.length, "of them are still there", left.map(({ location: { x, y, z } }) => `${round(x - maze.middle.x)} ${round(y - maze.middle.y)} ${round(z - maze.middle.z)}`));
         for (const one of all) if (!out.has(one.id)) t.log(one.typeId, "is still at", one.location, "the middle is", maze.middle);
         t.equal(out.size, all.length, "how many came out of the maze");
+        t.ok(still.length > 20 && !left.length, `${left.length} of ${still.length} who stood still are still there`);
         t.ok(all.slice(0, 3).every((one) => one.isValid), "somebody is gone");
         t.ok(isInside(named), "the one with a name was brought out");
         t.ok(isInside(atHome), "the one beside a table was brought out");

@@ -6,7 +6,7 @@
 /** @param {string} names */
 const words = (names) => new Set(names.trim().split(/\s+/).map((name) => `minecraft:${name}`));
 /** What the game covers the land with. A maze can take its place. */
-const GROUND = words("grass_block dirt coarse_dirt podzol mycelium dirt_with_roots moss_block mud clay stone granite diorite andesite tuff gravel sand sandstone infested_stone coal_ore iron_ore copper_ore");
+export const GROUND = words("grass_block dirt coarse_dirt podzol mycelium dirt_with_roots moss_block mud clay stone granite diorite andesite tuff gravel sand sandstone infested_stone coal_ore iron_ore copper_ore");
 /** But it only stands where grass and trees grow, and not on a beach or on rock. */
 const SOIL = words("grass_block dirt coarse_dirt podzol mycelium dirt_with_roots moss_block");
 const WATER = words("water flowing_water ice seagrass kelp waterlily lava flowing_lava packed_ice powder_snow snow_layer snow");

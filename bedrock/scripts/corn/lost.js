@@ -1,5 +1,6 @@
 // Villagers, golems and cats that got lost in a corn maze are brought back to its entrance after a while.
 import { BlockVolume, system, world } from "@minecraft/server";
+import { GROUND } from "./ground.js";
 import { MIDDLE, SIZE } from "./maze.js";
 import { STALKS } from "./stalks.js";
 import { isMaze, recall, villagesAround } from "./villages.js";
@@ -13,8 +14,8 @@ const LONG = 2400, UNSEEN = 12;
 /** How near to a player the village of a maze is that is looked after, and how far up and down its ground can go. */
 const NEAR = 200, DOWN = 8, HIGH = 16;
 
-/** What there is in a maze. */
-const MAZE = [STALKS, "minecraft:air", "minecraft:coarse_dirt", "minecraft:dirt", "minecraft:grass_block", "minecraft:hay_block", "minecraft:lit_pumpkin", "minecraft:carved_pumpkin", "minecraft:oak_fence", "minecraft:barrel"];
+/** What there is in a maze. On a slope the ground beside somebody can be higher than his feet. */
+const MAZE = [...GROUND, STALKS, "minecraft:air", "minecraft:hay_block", "minecraft:lit_pumpkin", "minecraft:carved_pumpkin", "minecraft:oak_fence", "minecraft:barrel"];
 
 /** Who is in a maze, and since when. @type {Map<string, number>} */
 const inside = new Map();
@@ -42,7 +43,10 @@ export function* findLost() {
             const since = inside.get(one.id) ?? system.currentTick;
             inside.set(one.id, since);
             seen.add(one.id);
-            if (system.currentTick - since >= LONG && !one.dimension.getPlayers({ location: one.location, maxDistance: UNSEEN }).length && isLost(maze, one)) one.teleport(maze.feet);
+            if (system.currentTick - since < LONG || one.dimension.getPlayers({ location: one.location, maxDistance: UNSEEN }).length || !isLost(maze, one)) continue;
+            one.teleport(maze.feet);
+            // If he goes in again at once, he has as much time as before
+            inside.delete(one.id);
         }
         yield;
     }
