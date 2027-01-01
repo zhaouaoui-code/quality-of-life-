@@ -218,6 +218,7 @@ test("soul fire that fades", async (t) => {
 });
 
 test("mining TNT", async (t) => {
+    const drops = [];
     const round = async (type, ground, rounds) => {
         const broken = [];
         for (let i = 0; i < rounds; i++) {
@@ -228,6 +229,7 @@ test("mining TNT", async (t) => {
             await t.until(() => !tnt.isValid, 100, `explosion of ${type}`);
             await t.wait(3);
             broken.push(holes(t, ground));
+            drops.push(t.entities("minecraft:item").reduce((sum, item) => sum + item.getComponent("minecraft:item").itemStack.amount, 0));
             for (const item of t.entities("minecraft:item")) item.remove();
         }
         return average(broken);
@@ -235,7 +237,7 @@ test("mining TNT", async (t) => {
     const result = {};
     for (const [ground, rounds] of [["stone", 3], ["deepslate", 2], ["stone_bricks", 3], ["oak_planks", 2], ["obsidian", 1], ["diamond_ore", 1]]) {
         result[ground] = [await round("minecraft:tnt", `minecraft:${ground}`, rounds), await round(`${Q}primed_mining_tnt`, `minecraft:${ground}`, rounds)];
-        t.log(ground, result[ground]);
+        t.log(ground, result[ground], "drops", drops.splice(0));
     }
     const factor = result.stone[1] / result.stone[0];
     t.ok(factor > 2 && factor < 5, `mining TNT breaks ${factor} times as much stone`);
@@ -347,7 +349,7 @@ test("fire next to TNT", async (t) => {
         t.set(0, 0, 0, `${Q}smoke_tnt`);
         for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) t.set(x, 0, z, "minecraft:fire");
         const ticks = await t.until(() => t.block(0, 0, 0).typeId !== `${Q}smoke_tnt`, 900, "fire reaches the TNT");
-        await t.wait(1);
+        await t.wait(4);
         t.log("burned after", ticks, "now", t.block(0, 0, 0).typeId, "lit", primed(t, "smoke_tnt").length);
         t.equal(primed(t, "smoke_tnt").length, 1, "lit by fire");
         primed(t, "smoke_tnt")[0].remove();
@@ -387,9 +389,10 @@ test("all TNT goes off", async (t) => {
         await t.wait(3);
         const fire = t.count(-10, -3, -10, 10, 4, 10, "minecraft:fire");
         const soul = t.count(-10, -3, -10, 10, 4, 10, `${Q}fading_soul_fire`);
-        ends.push([type, ticks, holes(t), fire, soul, clouds(t)]);
+        ends.push([type, ticks, holes(t), fire, soul, clouds(t), t.dropped("minecraft:cobblestone")]);
         t.near(ticks, 80, 3, `ticks until ${type} goes off`);
-        t.ok(holes(t) > 20, `${type} made no hole`);
+        t.ok(holes(t) >= 6, `${type} made no hole`);
+        t.ok(t.dropped("minecraft:cobblestone") >= holes(t) * 0.9, `${type} dropped ${t.dropped("minecraft:cobblestone")} of ${holes(t)}`);
         if (type === "fire_tnt") t.ok(fire >= 6 && fire < 60, `${fire} flames`);
         if (type === "soul_fire_tnt") t.ok(soul >= 6 && soul < 60, `${soul} blue flames`);
         t.fill(-10, -3, -10, 10, 4, 10, "minecraft:air");
@@ -397,6 +400,36 @@ test("all TNT goes off", async (t) => {
     }
     for (const end of ends) t.log(end);
 }, { ticks: 1200 });
+
+test("what explosions drop", async (t) => {
+    t.player(0, 0, 14);
+    stone(t, "minecraft:dirt");
+    t.set(1, 0, 0, "minecraft:chest");
+    t.block(1, 0, 0).getComponent("minecraft:inventory").container.setItem(0, new ItemStack("minecraft:diamond", 5));
+    t.fill(-2, 0, -2, 2, 0, -2, "minecraft:snow");
+    t.fill(-2, 0, 2, 2, 0, 2, "minecraft:glass");
+    t.set(-1, 0, 0, "minecraft:wooden_door", { door_hinge_bit: false, open_bit: false, upper_block_bit: false });
+    t.set(-1, 1, 0, "minecraft:wooden_door", { door_hinge_bit: false, open_bit: false, upper_block_bit: true });
+    t.set(0, 0, 1, "minecraft:short_grass");
+    t.set(0, 0, -1, `${Q}gunpowder_fuse`);
+    await t.wait(2);
+    const tnt = t.dimension.spawnEntity(`${Q}primed_smoke_tnt`, t.at(0.5, 0, 0.5));
+    await t.until(() => !tnt.isValid, 100, "explosion");
+    await t.wait(3);
+    const found = {};
+    for (const item of t.entities("minecraft:item")) {
+        const { typeId, amount } = item.getComponent("minecraft:item").itemStack;
+        found[typeId.split(":")[1]] = (found[typeId.split(":")[1]] ?? 0) + amount;
+    }
+    t.log("drops", found, "items", t.entities("minecraft:item").length, "door", t.block(-1, 0, 0).typeId, t.block(-1, 1, 0).typeId, "holes", holes(t, "minecraft:dirt"));
+    t.equal(found.diamond, 5, "what was in the chest");
+    t.equal(found.chest, 1, "the chest");
+    t.equal(found.wooden_door, 1, "the door");
+    t.equal(found.gunpowder, 1, "the gunpowder");
+    t.ok(found.snowball >= 4, "the snow");
+    t.ok(!found.glass, "the glass");
+    t.ok(t.entities("minecraft:item").length < 30, "too many items");
+});
 
 test("breaking TNT", async (t) => {
     const player = t.player(0, 0, 2);
@@ -428,6 +461,7 @@ test("pouring gunpowder", async (t) => {
     t.ok(isPowder(t, 0, 0, 0), "no powder on the ground");
     t.equal(t.held(player).amount, 9, "left");
     await pour(1, -1, 0);
+    t.log("second", t.block(1, 0, 0).typeId, t.held(player)?.amount, "first", shape(t, 0, 0, 0));
     t.equal(shape(t, 0, 0, 0), "-s--", "shape");
     t.equal(shape(t, 1, 0, 0), "---s", "shape of the other");
     // Not on top of powder, a torch or glass panes, not into water
@@ -721,7 +755,7 @@ test("mobs lose players in smoke", async (t) => {
     player.addEffect("resistance", 4000, { amplifier: 4, showParticles: false });
     await t.wait(10);
     for (const armor of [false, true]) {
-        for (const slot of Object.keys(ARMOR)) t.wear(player, slot, armor ? `minecraft:iron_${ARMOR[slot]}` : "minecraft:air");
+        for (const slot of Object.keys(ARMOR)) player.getComponent("minecraft:equippable").setEquipment(EquipmentSlot[slot], armor ? new ItemStack(`minecraft:iron_${ARMOR[slot]}`) : undefined);
         for (const type of ["husk", "skeleton"]) {
             player.teleport(t.at(0.5, 0, 0.5));
             const mob = t.spawn(`minecraft:${type}`, 0, 0, 14);

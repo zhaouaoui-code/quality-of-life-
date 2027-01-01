@@ -2,10 +2,10 @@
 import { ItemStack, world } from "@minecraft/server";
 import { blockAt, playSound, tntExplodes } from "../lib/places.js";
 import { add, middle, times } from "../lib/vectors.js";
-import { explode, findBroken } from "./blast.js";
+import { explode } from "./blast.js";
 import { release } from "./clouds.js";
 import { BOMBS, STICKS } from "./kinds.js";
-import { isWet, resistanceOf } from "./matter.js";
+import { resistanceOf } from "./matter.js";
 import { digs, spares } from "./mining.js";
 import { mayChange, sayDisabled } from "./rules.js";
 import { spill } from "./spill.js";
@@ -74,18 +74,19 @@ function land(dimension, spot, type, projectile) {
     if (bomb) release(dimension, spot, bomb, 4.5, 300);
     else if (filling && !tntExplodes()) dimension.spawnItem(new ItemStack(type), spot);
     else if (filling) {
-        explode(dimension, spot, { power: POWER, source: projectile.isValid ? projectile : undefined, blocks: brokenBy(dimension, spot, filling === "iron"), keepItems: true });
+        const mining = filling === "iron";
+        explode(dimension, spot, { power: POWER, source: projectile.isValid ? projectile : undefined, resists: mining ? resistsMining : resists, spares: mining ? spares : undefined, keepItems: true });
         spill(dimension, spot, filling, false);
     }
 }
 
-/** Blocks resist sticks only half as much, or they couldn't break stone at all. @param {Dimension} dimension @param {Vector3} spot @param {boolean} mining */
-function brokenBy(dimension, spot, mining) {
-    const here = blockAt(dimension, spot);
-    if (!here || isWet(here)) return [];
-    return findBroken(dimension, spot, POWER, (block) => {
-        const resistance = resistanceOf(block);
-        if (resistance === undefined) return undefined;
-        return mining && (digs(block) || spares(block)) ? Math.min(resistance / 2, MINING) : resistance / 2;
-    }, mining ? spares : undefined);
+/** Blocks resist sticks only half as much, or they couldn't break stone at all. @param {import("@minecraft/server").Block} block */
+function resists(block) {
+    const resistance = resistanceOf(block);
+    return resistance === undefined ? undefined : resistance / 2;
+}
+/** @param {import("@minecraft/server").Block} block */
+function resistsMining(block) {
+    const resistance = resists(block);
+    return resistance !== undefined && (digs(block) || spares(block)) ? Math.min(resistance, MINING) : resistance;
 }

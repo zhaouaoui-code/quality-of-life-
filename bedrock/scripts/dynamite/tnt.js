@@ -1,11 +1,11 @@
 // TNT with something inside: what lights it, and what happens then.
 import { system, world } from "@minecraft/server";
-import { blockAt, playSound, tntExplodes } from "../lib/places.js";
+import { playSound, tntExplodes } from "../lib/places.js";
 import { every } from "../lib/ticks.js";
-import { explode, findBroken, onBlast } from "./blast.js";
+import { explode, onBlast } from "./blast.js";
 import { blockOf, primedOf, TNT } from "./kinds.js";
 import { burns, isStruck, onLighter } from "./lighters.js";
-import { isWet, resistanceOf } from "./matter.js";
+import { resistanceOf } from "./matter.js";
 import { digs, spares } from "./mining.js";
 import { sayDisabled } from "./rules.js";
 import { spill } from "./spill.js";
@@ -78,20 +78,16 @@ function goOff(entity) {
     const center = { ...entity.location, y: entity.location.y + 0.06 };
     if (tntExplodes()) {
         const mining = filling === "iron";
-        explode(dimension, center, { power: POWER, source: entity, blocks: mining ? brokenBy(dimension, center) : undefined, keepItems: mining });
+        explode(dimension, center, { power: POWER, source: entity, resists: mining ? resistsMining : undefined, spares: mining ? spares : undefined, keepItems: mining });
         spill(dimension, center, filling, true);
     }
     entity.remove();
 }
 
-/** @param {import("@minecraft/server").Dimension} dimension @param {import("@minecraft/server").Vector3} center */
-function brokenBy(dimension, center) {
-    const here = blockAt(dimension, center);
-    if (!here || isWet(here)) return [];
-    return findBroken(dimension, center, POWER, (block) => {
-        const resistance = resistanceOf(block);
-        return resistance !== undefined && (digs(block) || spares(block)) ? Math.min(resistance, MINING) : resistance;
-    }, spares);
+/** @param {Block} block */
+function resistsMining(block) {
+    const resistance = resistanceOf(block);
+    return resistance !== undefined && (digs(block) || spares(block)) ? Math.min(resistance, MINING) : resistance;
 }
 
 // Another explosion lights it, and then it goes off sooner
