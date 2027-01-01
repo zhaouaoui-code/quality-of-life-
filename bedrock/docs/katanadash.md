@@ -48,7 +48,7 @@ Each enemy whom you touch, up to half a block beside you, gets a cut of both bla
 | --- | --- |
 | Sharpness | As much more damage as on a sword: 1 with level I, 6 with level V, so 12 in all |
 | Smite, Bane of Arthropods | 2 more with level I and 12 more with level V, against undead mobs, or against spiders and other bugs, which also get slower |
-| Fire Aspect | Sets them on fire for 4 seconds with level I, and for 8 with level II |
+| Fire Aspect | Sets them on fire for 4 seconds with level I, and for 8 with level II. Whoever burns to death was killed by you too |
 | Knockback | Pushes them out of your way, a little more than a block to the side with level I, and 2 blocks with level II. A sword throws them 3 and 6 blocks |
 | Looting | More drops, also if only the one in your other hand has it |
 | Unbreaking, Mending | Both katanas last longer, or get repaired by experience |
