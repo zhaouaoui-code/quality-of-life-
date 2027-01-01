@@ -464,10 +464,7 @@ test("smoke hides from a graze", async (t) => {
     await t.wait(20);
     // This one can leap, but not walk through the smoke.
     const graze = still(t, GRAZE, 0, 0, 0);
-    for (let i = 0; i < 60; i++, await t.wait(2)) {
-        if (graze.getProperty("quality_of_life:stance") !== "stand" || i % 10 === 0) t.log(i, short(t.relative(graze.location)), short(t.relative(player.location)), t.entities("quality_of_life:gas_cloud").map((cloud) => [cloud.nameTag, short(t.relative(cloud.location))]), t.entities().map((e) => e.typeId));
-        t.equal(graze.getProperty("quality_of_life:stance"), "stand", `it sees through smoke after ${i * 2} ticks`);
-    }
+    for (let i = 0; i < 60; i++, await t.wait(2)) t.equal(graze.getProperty("quality_of_life:stance"), "stand", `it sees through smoke after ${i * 2} ticks`);
     t.equal(t.entities("quality_of_life:gas_cloud").length, 1, "the smoke is still there");
     t.equal(player.getEffect("invisibility"), undefined, "the player is not in it");
     for (const cloud of t.entities("quality_of_life:gas_cloud")) cloud.remove();
@@ -519,9 +516,10 @@ test("the ground doesn't shake below a stunned graze", async (t) => {
             await t.wait(1);
         }
         t.equal(graze.getEffect("slowness")?.amplifier, 255, `it is stunned while it does this: ${stance}`);
-        const stunned = system.currentTick;
-        for (let i = 0; i < 45; i++, await t.wait(1)) {
+        const stunned = system.currentTick, place = graze.location;
+        for (let i = 0; i < 33; i++, await t.wait(1)) {
             t.equal(t.entities(QUAKE).length, 0, `the ground shakes ${i} ticks later`);
+            if (i < 28) t.ok(flat(graze.location, place) < 0.3, `it walks ${i} ticks later`);
             if (i > 1) t.equal(graze.getProperty("quality_of_life:stance"), "stand", `what it does ${i} ticks later`);
         }
         t.log(stance, "up", graze.location.y - t.at(0, 0, 0).y);
@@ -529,6 +527,30 @@ test("the ground doesn't shake below a stunned graze", async (t) => {
         t.ok(system.currentTick - stunned >= 34, "after a rest");
         graze.remove();
         await t.wait(10);
+    }
+});
+
+test("a graze that is slow stays slow after it has jumped", async (t) => {
+    const player = t.player(0, 0, 3);
+    player.addEffect("resistance", 20000, { amplifier: 4, showParticles: false });
+    await t.wait(10);
+    const graze = t.spawn(GRAZE, 0, 0, 0);
+    await t.wait(2);
+    const speed = () => graze.getComponent("minecraft:movement").currentValue, normal = speed();
+    graze.addEffect("slowness", 20000, { amplifier: 2, showParticles: false });
+    await t.wait(1);
+    const slow = speed();
+    t.log("normal", normal, "slow", slow);
+    t.near(slow, normal * 0.55, 0.001, "what the effect does");
+    for (const expected of [slow, normal]) {
+        await t.until(() => graze.getProperty("quality_of_life:stance") === "leap", 120, "it jumps");
+        t.equal(speed(), 0, "it doesn't walk then");
+        await t.until(() => graze.getProperty("quality_of_life:stance") === "stand", 60, "it lands");
+        await t.wait(2);
+        t.near(speed(), expected, 0.001, "its speed after that");
+        graze.removeEffect("slowness");
+        await t.wait(2);
+        t.near(speed(), normal, 0.001, "its speed without the effect");
     }
 });
 

@@ -971,7 +971,8 @@ test("every block that shines is known", async (t) => {
     const glowing = [];
     const spots = [];
     for (let x = -33; x <= 33; x += 4) for (let z = -33; z <= 33; z += 3) spots.push([x, z]);
-    const solid = (type) => { for (const x of [-35, 1]) for (const z of [-35, 1]) t.fill(x, -1, z, x + 35, 1, z + 35, type); };
+    // The roof is two blocks high, because the upper half of a flower that is so high takes the place of one.
+    const solid = (type) => { for (const x of [-35, 1]) for (const z of [-35, 1]) t.fill(x, -1, z, x + 35, 2, z + 35, type); };
     const light = ([x, z]) => Math.max(d.getLightLevel(t.at(x, 0, z)), d.getLightLevel(t.at(x + 1, 0, z)));
     while (types.length) {
         solid("minecraft:stone");

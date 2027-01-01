@@ -54,8 +54,14 @@ const canLeap = (entity) => (entity.isOnGround || entity.isInWater) && !isUnderW
 function setStance(entity, stance) {
     entity.setProperty("quality_of_life:stance", stance);
     const movement = entity.getComponent("minecraft:movement");
-    if (stance === "stand") movement?.resetToDefaultValue();
-    else movement?.setCurrentValue(0);
+    movement?.setCurrentValue(stance === "stand" ? movement.defaultValue * pace(entity) : 0);
+}
+
+/** What effects make of its speed, because the game forgets them when a script sets it. @param {Entity} entity */
+function pace(entity) {
+    /** @param {string} effect */
+    const level = (effect) => (entity.getEffect(effect)?.amplifier ?? -1) + 1;
+    return (1 + 0.2 * level("speed")) * Math.max(0, 1 - 0.15 * level("slowness"));
 }
 
 keep(TYPE, (entity) => {
