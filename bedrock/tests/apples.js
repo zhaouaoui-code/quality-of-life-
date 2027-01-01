@@ -154,6 +154,8 @@ for (const dimension of ["nether", "the_end"]) test(`chests in ${dimension}`, as
     await t.wait(10);
     for (const z of [0, 4]) place(t, z);
     await t.wait(2);
+    t.log([opened, broken].map((at) => t.dimension.getBlock(at)?.typeId), t.count(LEFT, -2, 0, -LEFT, 3, 4, "minecraft:chest"), t.count(-4, -4, -4, 4, 4, 4, "minecraft:stone"));
+    await t.until(() => boxOf(t.dimension.getBlock(broken)), 100, "the chests");
     await openAll(t, [player], [opened]);
     t.equal(count(stacksIn(boxOf(t.dimension.getBlock(opened)))).join(), "1,0,1,0", "an opened one");
     player.setGameMode(GameMode.Creative);
@@ -261,10 +263,25 @@ test("chests in minecarts", async (t) => {
     results.opened = sum(opened).join(" ");
     carts().forEach((cart) => cart.remove());
     t.entities("minecraft:item").forEach((item) => item.remove());
-    await fill();
-    carts().forEach((cart) => cart.kill());
-    await t.wait(3);
-    const lying = count(t.entities("minecraft:item").map((item) => item.getComponent("minecraft:item").itemStack));
+    const lying = [0, 0, 0, 0];
+    for (let round = 0; round < 6; round++) {
+        await fill();
+        const places = carts().map(({ location }) => location), seen = new Map(), near = (at) => { const all = places.map((place) => Math.hypot(place.x - at.x, place.y - at.y, place.z - at.z)).sort((a, b) => a - b); return `${all[0].toFixed(2)} ${all[1].toFixed(2)}`; };
+        const listener = world.afterEvents.entitySpawn.subscribe(({ entity, cause }) => {
+            if (!entity.isValid || entity.typeId !== "minecraft:item" || entity.dimension.id !== t.dimension.id) return;
+            const { typeId, amount } = entity.getComponent("minecraft:item").itemStack;
+            if (/apple/.test(typeId) && Math.hypot(entity.location.x - t.origin.x, entity.location.z - t.origin.z) < 50) seen.set(entity.id, `${system.currentTick} ${cause} ${typeId} ${amount} near ${near(entity.location)} at ${JSON.stringify(t.relative(entity.location))}`);
+        });
+        const start = system.currentTick;
+        carts().forEach((cart) => cart.kill());
+        await t.wait(3);
+        world.afterEvents.entitySpawn.unsubscribe(listener);
+        const found = count(t.entities("minecraft:item").map((item) => item.getComponent("minecraft:item").itemStack));
+        t.log(round, start, found);
+        if (!areEqual(found)) t.log([...seen.values()].join(" | "));
+        found.forEach((amount, i) => { lying[i] += amount; });
+        t.entities("minecraft:item").forEach((item) => item.remove());
+    }
     results.broken = lying.join(" ");
     t.log(`${AMOUNT} each: golden, enchanted golden, purest iron, enchanted`, results);
     for (const list of [sum(opened), lying]) t.ok(list[0] > 3 && areEqual(list), `${list}`);
