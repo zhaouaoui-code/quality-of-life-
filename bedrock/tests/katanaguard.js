@@ -635,7 +635,8 @@ async function each(t, cases) {
         for (const [n, [type, how]] of some.entries()) t.log(type, how, moved[n]);
         for (const [n, [type, how]] of some.entries()) {
             const { far, lost } = moved[n];
-            t.ok(how === "far" ? far >= 2.5 && far <= 6 : how === "little" ? far < 2.5 : far < 0.3, `${type} should be thrown ${how}, and was ${far}`);
+            // Endermen also go away by themselves
+            t.ok(how === "far" ? far >= 2.5 && (far <= 6 || type === "enderman") : how === "little" ? far < 2.5 : far < 0.3, `${type} should be thrown ${how}, and was ${far}`);
             // A wave can't breathe here
             t.ok(lost <= 0 || type === `${Q}wave`, `${type} lost ${lost}`);
         }
@@ -802,18 +803,23 @@ async function attacked(t, player, make, { rounds = 15, wait = 0 } = {}) {
             if (z < 1 || z > 12 || Math.abs(x) > 4) mob.teleport(t.at(0.5, mob.location.y - t.origin.y, 3.5));
             await t.wait(1);
             if (foodOf(player) === 20) continue;
-            await t.wait(6);
+            // The next shot can come meanwhile, and its fire is out a moment later
+            let burnt = 0;
+            for (let n = 0; n < 6; n++) {
+                await t.wait(1);
+                burnt = player.hasComponent("minecraft:onfire") ? burnt + 1 : 0;
+            }
             if (list.behind.length) break;
             passed.delete(player.id);
-            return { stopped: true, passed: list.front, food: 20 - foodOf(player), wear: wearOf(player), fire: player.hasComponent("minecraft:onfire"), blocks: t.count(-3, 0, -3, 3, 2, 4, "minecraft:fire"), effects: player.getEffects().filter(({ typeId }) => BAD.test(typeId)).map(({ typeId }) => typeId), moved: round(flat(player.location, t.at(0.5, 0, 0.5))) };
+            return { stopped: true, passed: list.front, food: 20 - foodOf(player), wear: wearOf(player), fire: burnt > 1, blocks: t.count(-3, 0, -3, 3, 2, 4, "minecraft:fire"), effects: player.getEffects().filter(({ typeId }) => BAD.test(typeId)).map(({ typeId }) => typeId), moved: round(flat(player.location, t.at(0.5, 0, 0.5))) };
         }
         if (list.front.length) break;
     }
     passed.delete(player.id);
     return { stopped: false, passed: list.front };
 }
-/** What is wrong with that. */
-const wrongWith = (name, all) => all.passed.length || all.fire || all.effects?.length || all.moved > 0.8 ? [`${name} ${JSON.stringify(all)}`] : [];
+/** What is wrong with that. A shield stops only the damage of the Shroomlord's spores. */
+const wrongWith = (name, all) => name.endsWith("shroomlord") ? all.passed.filter((hit) => /^(entityAttack|projectile)/.test(hit)).map((hit) => `${name} ${hit}`) : all.passed.length || all.fire || all.effects?.length || all.moved > 0.8 ? [`${name} ${JSON.stringify(all)}`] : [];
 /** @param {[string, ((mob: any, player: any) => void)?][]} names @param {number} [z] how far away they begin */
 const attackers = (names, z = 3) => async (t) => {
     const player = await brave(t), wrong = [];

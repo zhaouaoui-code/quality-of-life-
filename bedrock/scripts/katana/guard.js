@@ -57,6 +57,8 @@ const BACK = 1, UP = 0.3;
 /** What a hit can leave behind. */
 const POISONS = /poison|wither|slowness|weakness|hunger|fatigue|blindness|nausea|darkness|levitation|infested|oozing|weaving|wind|damage|harm/i;
 const SKULLS = ["minecraft:wither_skull", "minecraft:wither_skull_dangerous"];
+/** What the Shroomlord throws. */
+const SPORE = "quality_of_life:shroomlord_spore";
 /** The items have the same, so that everyone sees how long it still rests. */
 const COOLDOWN = "quality_of_life_katana";
 const SHOWN_LATE = 2;
@@ -147,7 +149,10 @@ every(1, () => {
         if (push && now <= push.tick + LATE) hold(guard, push);
         // A blaze sets somebody on fire before it hits, so it is too late to look then
         if (now <= guard.stopped + LATE) cool(guard);
-        else guard.burns = player.hasComponent("minecraft:onfire");
+        else {
+            guard.burns = player.hasComponent("minecraft:onfire");
+            guard.fires = [];
+        }
     }
     for (const [id, { player, until }] of resting) {
         if (!player.isValid) resting.delete(id);
@@ -208,23 +213,24 @@ function stops(guard, source) {
 
 /** Right before the game hurts somebody, when nothing may change yet. @param {Guard} guard @param {import("@minecraft/server").EntityDamageSource} source @param {number} damage */
 function meet(guard, source, damage) {
-    const { player } = guard, now = system.currentTick, attacker = attackerOf(source), last = guard.hits.get(attacker), way = wayTo(player, source);
+    const { player } = guard, now = system.currentTick, attacker = attackerOf(source), last = guard.hits.get(attacker), way = wayTo(player, source), shot = source.damagingProjectile;
     const isNew = last === undefined || now - last >= SAME_HIT;
     if (isNew) guard.hits.set(attacker, now);
-    if (guard.stopped !== now) {
-        guard.push = { tick: now, speed: player.getVelocity(), way };
+    // As with a shield, only the damage of the spores is stopped, and not the poison, the fire or the wind in them
+    if (shot?.typeId !== SPORE) {
+        if (guard.stopped !== now) guard.push = { tick: now, speed: player.getVelocity(), way };
+        guard.stopped = now;
+        if (shot?.isValid) guard.fires = [player.location, shot.location].filter((place) => !isFire(blockAt(player.dimension, place)));
     }
-    guard.stopped = now;
     if (breaksShields(source)) guard.isBroken = true;
     // Snowballs do nothing at all
     const counts = !isNew || damage <= 0 ? 0 : wholeDamage(damage, source.cause, player) >= HARD ? HARD_COUNTS : 1;
     // Arrows give their effect before they hit
-    const poisons = guard.poisons.filter(({ tick }) => tick === now), shot = source.damagingProjectile;
-    if (shot?.isValid) guard.fires = [player.location, shot.location].filter((place) => !isFire(blockAt(player.dimension, place)));
+    const poisons = guard.poisons.filter(({ tick }) => tick === now);
     const from = isNew && !shot ? source.damagingEntity : undefined;
     system.run(() => {
         if (!player.isValid) return;
-        cool(guard);
+        if (guard.stopped === now) cool(guard);
         for (const poison of poisons) heal(player, poison);
         if (from?.isValid) remember(player, from);
         // Not once more if they have been let down in this moment
