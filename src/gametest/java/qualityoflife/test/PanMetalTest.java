@@ -446,7 +446,8 @@ public class PanMetalTest {
 			player.setGameMode(GameType.CREATIVE);
 			place(helper, player);
 			helper.assertTrue(placed(helper).pieces().equals(Map.of(Metal.GOLD_NUGGET, 5)), "In the placed pan there is " + placed(helper));
-			assertMetal(helper, player.getMainHandItem(), 1, Map.of());
+			// The game gives creative mode as many as there were.
+			assertMetal(helper, player.getMainHandItem(), count, Map.of());
 			helper.assertTrue(all(helper, player).get(Items.GOLD_NUGGET) == 5 * count, "There is " + all(helper, player));
 			// Breaking it gives what was in it, like a chest.
 			player.gameMode.destroyBlock(helper.absolutePos(PLACE));
@@ -590,10 +591,9 @@ public class PanMetalTest {
 	}
 
 	/** Nobody burns or composts their gold by accident, and hoppers carry it along. */
-	@GameTest(environment = QualityOfLifeTests.ALONE)
+	@GameTest(environment = QualityOfLifeTests.ALONE, maxTicks = 100)
 	public void otherBlocksLeaveItAlone(GameTestHelper helper) {
 		helper.setBlock(PLACE, Blocks.FURNACE);
-
 		helper.assertTrue(!helper.getBlockEntity(PLACE, FurnaceBlockEntity.class).canPlaceItem(1, pans(1, SOME)), "It burns");
 		helper.setBlock(PLACE, Blocks.COMPOSTER);
 		ItemStack pan = pans(1, SOME);

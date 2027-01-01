@@ -1,12 +1,16 @@
 package qualityoflife.test;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -15,12 +19,14 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.border.WorldBorder;
+import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -67,15 +73,29 @@ public class PanningTest {
 		return metal == null ? Map.of() : metal.pieces();
 	}
 
-	/** Does something where the block is in a river, and these biomes are this far away from it. */
+	/** Does something where the block is in a river, and these biomes are this far away from it. The tests can be in a desert, so for that long everything else around is plains. */
 	static void inRiver(GameTestHelper helper, Map<BlockPos, ResourceKey<Biome>> biomes, Runnable test) {
+		ServerLevel level = helper.getLevel();
+		Holder<Biome> plains = level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(Biomes.PLAINS);
+		Map<ChunkAccess, List<Holder<Biome>>> before = new HashMap<>();
+		ChunkPos.rangeClosed(ChunkPos.containing(helper.absolutePos(BLOCK)), 5).map(pos -> level.getChunk(pos.x(), pos.z())).forEach(chunk -> {
+			List<Holder<Biome>> there = new ArrayList<>();
+			before.put(chunk, there);
+			chunk.fillBiomesFromNoise((x, y, z) -> {
+				there.add(chunk.getNoiseBiome(x, y, z));
+				return plains;
+			});
+		});
+
 		try {
 			CoffeeTest.setBiome(helper, Biomes.RIVER);
 			biomes.forEach((way, biome) -> setBiome(helper, way, biome));
 			test.run();
 		} finally {
-			biomes.keySet().forEach(way -> setBiome(helper, way, Biomes.PLAINS));
-			CoffeeTest.setBiome(helper, Biomes.PLAINS);
+			before.forEach((chunk, there) -> {
+				Iterator<Holder<Biome>> next = there.iterator();
+				chunk.fillBiomesFromNoise((x, y, z) -> next.next());
+			});
 		}
 	}
 
