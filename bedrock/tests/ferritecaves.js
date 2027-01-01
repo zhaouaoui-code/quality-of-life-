@@ -130,7 +130,7 @@ export async function goThere(t, grown) {
             const column = [-1, 0, 1].map((up) => overworld().getBlock({ ...feet, y: feet.y + up })?.typeId ?? "nothing"), away = Math.hypot(cave.at.x + 0.5 - x, cave.at.z + 0.5 - z);
             const yaw = Math.atan2(x - cave.at.x - 0.5, cave.at.z + 0.5 - z) * 180 / Math.PI, aside = ((player.getRotation().y - yaw) % 360 + 540) % 360 - 180;
             t.log(sign ?? "hidden", "after", ticks, "ticks", away, "blocks away, looks aside by", aside, "stands on", column.join());
-            t.ok(!/air|water|leaves|log/.test(column[0]) && !/water|leaves|log/.test(column[1]) && column[2] === "minecraft:air", `where the player stands: ${column.join()}`);
+            t.ok(!/air|water|leaves|log/.test(column[0]) && !/water|leaves|log/.test(column[1]) && /air|tall_grass/.test(column[2]), `where the player stands: ${column.join()}`);
             t.ok(overworld().getTopmostBlock(feet, feet.y + 40)?.y === feet.y - 1 || /leaves|log|hanging|resin/.test(overworld().getTopmostBlock(feet)?.typeId ?? ""), "the player stands below something");
             if (sign) {
                 t.ok(away >= 4 && away <= 13, `${away} blocks away from the ${sign}`);

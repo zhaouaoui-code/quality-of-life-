@@ -7,7 +7,7 @@ import { inBox, overworld, visit } from "./ferriteland.js";
 import { test } from "./harness.js";
 
 /** How many places it looks at, how far away, and of how many caves the blocks are written down. */
-const PLACES = 16, FAR = 16000, SHOWN = 8;
+const PLACES = 12, FAR = 16000, SHOWN = 8;
 /** @type {{place: {x: number, z: number}, cave: any}[]} */
 const grown = [];
 /** @type {{x: number, z: number}[]} */

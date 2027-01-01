@@ -157,15 +157,13 @@ export function* examine(dimension, place, cave, half, before) {
     // Where there is ferrite, in cubes of 4
     const mass = new Uint8Array((wide >> 2) * (deep >> 2) * ((high >> 2) + 1)), cube = (x, y, z) => ((x >> 2) * (deep >> 2) + (z >> 2)) * ((high >> 2) + 1) + (y >> 2);
     const least = [wide, high, deep], most = [0, 0, 0];
-    let besideLava = 0, seen = 0, ores = 0, fallen = 0;
+    let besideLava = 0, seen = 0, ores = 0;
     const edges = new Array(16).fill(0);
     for (let i = 0; i < letters.length; i++) {
         if (i % 16384 === 16383) yield;
         const letter = String.fromCharCode(letters[i]);
         if (letter in counts) counts[letter]++;
         if (ORE[letters[i]] && steps.every((step) => isOwn(i + step))) ores++;
-        // Gravel that fell into the cave stands there as a pillar
-        if (letter === "s" && letters[i + 1] === code("s") && isOwn(i - 1) && [i, i + 1].every((k) => steps.slice(0, 4).every((step) => FREE[letters[k + step]]))) fallen++;
         if (!OWN[letters[i]]) continue;
         const at = land.place(i);
         for (let axis = 0; axis < 3; axis++) [least[axis], most[axis]] = [Math.min(least[axis], at[axis]), Math.max(most[axis], at[axis])];
@@ -186,7 +184,7 @@ export function* examine(dimension, place, cave, half, before) {
 
     // What was there before the cave, what of it is gone now, and how much of it the cave comes near
     const gone = [], near = {}, patches = [], veins = [];
-    let berries = 0, elsewhere = 0, empty = 0;
+    let berries = 0, elsewhere = 0, empty = 0, fallen = 0;
     if (before) {
         /** Where the same block is in the land before. */
         const old = (i) => {
@@ -197,6 +195,8 @@ export function* examine(dimension, place, cave, half, before) {
             if (i % 16384 === 16383) yield;
             const k = old(i), was = k < 0 ? 0 : before.letters[k];
             if (k >= 0 && was !== letters[i] && letters[i] === code("v")) berries++;
+            // Gravel that fell down while the cave was dug stands there as a pillar
+            if (was === code("s") && [i, i + 1].every((k) => letters[k] === code("s") && steps.slice(0, 4).every((step) => FREE[letters[k + step]])) && isOwn(i - 1)) fallen++;
             if (!GAMES[was]) continue;
             const letter = String.fromCharCode(was);
             // Far from the cave it's the game itself: water runs, and dripstone falls
@@ -233,8 +233,9 @@ export function* examine(dimension, place, cave, half, before) {
             }
             for (const start of all) {
                 if (!ORE[letters[start]] || apart[start]) continue;
-                const vein = together(start, apart, (k) => letters[k] === letters[start] && isNew(k));
-                veins.push({ ore: ORES[String.fromCharCode(letters[start])], count: vein.length, seen: vein.filter((k) => steps.some((step) => FREE[letters[k + step]])).length, y: land.place(start)[1] + from.y, isBare: vein.some((k) => steps.some((step) => isOwn(k + step))) });
+                // A part of it may be where the same ore was before
+                const vein = together(start, apart, (k) => letters[k] === letters[start]);
+                veins.push({ ore: ORES[String.fromCharCode(letters[start])], count: vein.filter(isNew).length, seen: vein.filter((k) => steps.some((step) => FREE[letters[k + step]])).length, y: land.place(start)[1] + from.y, isBare: vein.some((k) => isNew(k) && steps.some((step) => isOwn(k + step))) });
             }
         }
     }

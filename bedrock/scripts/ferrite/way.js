@@ -43,14 +43,17 @@ function findSpot({ sign, at, ahead }) {
         }
     }
     spots.sort((a, b) => a.worse - b.worse);
-    let other;
+    let behind, other;
     for (const { x, z } of spots) {
         const feet = findGround(dimension, add(at, { x, y: 0, z }));
-        // Nobody looks at it from within tall grass
-        if (feet && blockAt(dimension, { ...feet, y: feet.y + 1 })?.isAir && (!sign || sees(dimension, add(feet, { x: 0, y: EYES, z: 0 }), target))) return { feet, target };
+        if (feet && (!sign || sees(dimension, add(feet, { x: 0, y: EYES, z: 0 }), target))) {
+            if (blockAt(dimension, { ...feet, y: feet.y + 1 })?.isAir) return { feet, target };
+            // Tall grass is in the way, but there may be nothing better
+            behind ??= { feet, target };
+        }
         other ??= feet && { feet, target };
     }
-    return other;
+    return behind ?? other;
 }
 
 /** How many blocks of earth and rock there are between the grass and the cave. @param {Cave} cave */
