@@ -63,6 +63,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
+import qualityoflife.QualityOfLife;
 import qualityoflife.coffee.Coffee;
 import qualityoflife.coffee.CoffeeTree;
 import qualityoflife.coffee.CoffeeWood;
@@ -197,6 +198,11 @@ public class CoffeeTreePlaythroughTest extends Playthrough {
 
 	// Trees that the world brings along
 
+	/** Its posts are logs, too. */
+	private static boolean belongsToCafe(ServerLevel level, BlockPos pos) {
+		return level.structureManager().getStructureWithPieceAt(pos, structure -> structure.is(QualityOfLife.id("cafe"))).isValid();
+	}
+
 	/** All trees in the loaded chunks around the player, how they are spread, and whether all of them are whole. */
 	private List<Tree> countTrees(String name, Predicate<Holder<Biome>> biome) {
 		return onServer(level -> {
@@ -221,7 +227,7 @@ public class CoffeeTreePlaythroughTest extends Playthrough {
 
 							if (state.is(CoffeeWood.LEAVES)) {
 								leaves.add(pos.immutable());
-							} else if (state.is(CoffeeWood.LOG) && !level.getBlockState(pos.below()).is(CoffeeWood.LOG)) {
+							} else if (state.is(CoffeeWood.LOG) && !level.getBlockState(pos.below()).is(CoffeeWood.LOG) && !belongsToCafe(level, pos)) {
 								Tree tree = look(level, pos.immutable(), broken);
 								grounds.merge(level.getBlockState(pos.below()).getBlock().getName().getString(), 1, Integer::sum);
 

@@ -235,11 +235,7 @@ public class CoffeePlaythroughTest extends Playthrough {
 		context.setScreen(() -> null);
 		goTo(Level.OVERWORLD, this.place.getX() + 0.5, this.place.getY() + 4.0, this.place.getZ() + 0.5);
 		noon();
-		server(level -> {
-			level.setBlockAndUpdate(this.place.above(), Blocks.AIR.defaultBlockState());
-			level.setBlockAndUpdate(this.place.above().east(2), CoffeeWood.SAPLING.defaultBlockState());
-			level.setBlockAndUpdate(this.place.above().offset(1, 0, 2), CoffeeWood.SAPLING.defaultBlockState());
-		});
+		server(level -> level.setBlockAndUpdate(this.place.above(), Blocks.AIR.defaultBlockState()));
 		noon();
 	}
 
@@ -380,8 +376,6 @@ public class CoffeePlaythroughTest extends Playthrough {
 		clear();
 		this.place = flatGround(this.place, 100, state -> state.is(Blocks.GRASS_BLOCK), CoffeePlaythroughTest::seesSun);
 		clear();
-		// This one would stand in front of the sun.
-		server(level -> level.setBlockAndUpdate(this.place.above().east(2), Blocks.AIR.defaultBlockState()));
 		long start = onServer(level -> Math.floorDiv(level.getDefaultClockTime(), (long) DAY) + 1) * DAY;
 		setClock(start - 900);
 		putPan(Roast.BERRY, Roast.BERRY, Roast.BERRY, Roast.BERRY, Roast.BERRY, Roast.BERRY, Roast.BERRY, Roast.BERRY, Roast.BERRY);
