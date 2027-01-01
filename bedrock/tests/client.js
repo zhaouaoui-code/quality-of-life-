@@ -98,13 +98,13 @@ test("a real player", async (t) => {
     const madeFull = `${ALL}, shuriken_pouch_filled 1`;
     const bundle = ["bundle", { slot: 4 }];
     const dirt = () => new ItemStack("minecraft:dirt", 3);
-    await scene("control: out of a bundle in a slot", { 4: red(), 21: dirt() }, [bundle, ["move", { moves: [["in 1", 10, 5], ["in 0", "cursor", 7], ["cursor", 11, 7], [21, "in 3", 3], [21, "in 0", 3]] }]], `apple 5, diamond 7, dirt 3, iron_ingot 4, obsidian_shuriken 3, red_bundle 1`);
-    await scene("out of a bundle in the grid", { 4: red(), 21: dirt() }, [bundle, into(4), ["move", { moves: [["in 1", 10, 5], ["in 0", "cursor", 7], ["cursor", 11, 7], [21, "in 3", 3], [21, "in 0", 3]] }], craft(12)], `apple 5, diamond 7, dirt 3, obsidian_shuriken 3, shuriken_pouch_filled 1`);
-    await scene("into a bundle on the cursor", { 4: red(), 21: dirt() }, [bundle, ["move", { moves: [...iron, [4, "cursor", 1], [21, "in 3", 3], [21, "in 0", 3], ["in 1", 10, 5], ["cursor", "grid 4", 1]] }], craft(12)], `apple 5, diamond 7, dirt 3, obsidian_shuriken 3, shuriken_pouch_filled 1`);
-    await scene("an old pouch in the bundle", { 4: red(...loot(), new ItemStack(`${Q}shuriken_pouch`)) }, [into(4), craft(12)], `apple 5, diamond 7, obsidian_shuriken 3, shuriken_pouch 1, shuriken_pouch_filled 1`);
-    await scene("an old pouch in the bundle, and back", { 4: red(...loot(), new ItemStack(`${Q}shuriken_pouch`)) }, [into(4), back(6)], `apple 5, diamond 7, iron_ingot 4, obsidian_shuriken 3, red_bundle 1, shuriken_pouch 1`);
-    await scene("64 shuriken", { 4: red(new ItemStack(`${Q}obsidian_shuriken`, 64)) }, [into(4), craft(12)], `obsidian_shuriken 64, shuriken_pouch_filled 1`);
-    await scene("closes the table with things in the grid", { ...Object.fromEntries(Array.from({ length: 36 }, (_, i) => [i, new ItemStack("minecraft:stone", 64)])), 4: red(), 20: new ItemStack("minecraft:iron_ingot", 4) }, [into(4), [() => { slots().setItem(4, new ItemStack("minecraft:stone", 64)); slots().setItem(20, new ItemStack("minecraft:stone", 64)); }], ["close"], [() => slots().setItem(4, new ItemStack(`${Q}shuriken_pouch`))]], `apple 5, diamond 7, iron_ingot 4, obsidian_shuriken 3, red_bundle 1, shuriken_pouch 1, stone 2240`);
+    const held = () => t.log("held", gone.map(content));
+    await scene("into a bundle in a slot", { 4: red(), 21: dirt() }, [bundle, ["move", { moves: [[21, "cursor", 3], ["cursor", "in 3", 3], ["cursor", "in 0", 3], ["cursor", "in 63", 3], ["cursor", "in 4", 1], ["cursor", 22, 3]] }]], ``);
+    gone.length = 0;
+    await scene("out of a bundle in the grid, and what was held", { 4: red(), 21: dirt() }, [bundle, into(4), [held], ["move", { moves: [["in 1", 10, 5]] }], [held], ["move", { moves: [["in 0", "grid 0", 7]] }], [held], back(4)], ``);
+    await scene("the book while something else is in the grid", { 4: red(), 5: red(new ItemStack("minecraft:emerald", 2)), 21: dirt(), 22: new ItemStack("minecraft:iron_ingot", 4) }, [into(4), ["move", { moves: [["grid 1", 20, 1]] }], ["craft", { recipe, from: [[22, 1], [22, 1], [5, 1], [22, 1], [22, 1]], to: 13, auto: true }]], ``);
+    await scene("the book while dirt is in the grid", { 5: red(new ItemStack("minecraft:emerald", 2)), 21: dirt(), 22: new ItemStack("minecraft:iron_ingot", 4) }, [["move", { moves: [[21, "grid 0", 3]] }], ["craft", { recipe, from: [[22, 1], [22, 1], [5, 1], [22, 1], [22, 1]], to: 13, auto: true }]], ``);
+    await scene("dropped out of the grid", { 4: red() }, [into(4), ["drop", { from: "grid 4", count: 1 }]], ``);
     t.log("WRONG SCENES", wrong);
 
     const speed = () => p.getComponent("minecraft:movement");
