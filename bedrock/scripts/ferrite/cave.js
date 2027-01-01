@@ -1,6 +1,6 @@
 // Makes a cave of ferrite out of its plan: which block comes where. Nothing in the world is touched here.
 import { makeNoise, mix, noiseAt } from "./dice.js";
-import { AIR, CAVE, FERRITE, GRASS, IRON, LAVA, LEAVES, LOG, MOSS, PETALS, PLANT, POOL, ROCK, SOIL, THERMITE, VINE, WATER } from "./land.js";
+import { AIR, CAVE, DECOR, FERRITE, GRASS, IRON, LAVA, LEAVES, LOG, MOSS, PETALS, PLANT, POOL, ROCK, SOIL, STRANGE, THERMITE, VINE, WATER } from "./land.js";
 import { COVER, SIZES } from "./plan.js";
 
 /** @typedef {import("./dice.js").Dice} Dice */
@@ -146,14 +146,16 @@ class Digger {
                 if (piece.length > PIECE || land.isEdge(piece[k])) holds = true;
                 for (const step of steps) {
                     const next = piece[k] + step, kind = land.kind(next);
-                    if (state[next] === 2 || !land.isSolid(next) && !land.isOpen(next) && kind !== WATER && kind !== POOL) holds = true;
-                    if (state[next] || !land.isSolid(next)) continue;
+                    if (state[next] === 2 || kind === LAVA || kind === LEAVES || kind === STRANGE) holds = true;
+                    if (state[next] || !land.isSolid(next) && kind !== DECOR) continue;
                     state[next] = 1;
                     piece.push(next);
                 }
             }
             for (const i of piece) {
                 if (holds) state[i] = 2;
+                // Dripstone falls with what it hangs on
+                else if (land.kind(i) === DECOR) continue;
                 else if (land.taboo[i] === 2 || land.kind(i) === LOG || steps.some((step) => land.cells[i + step] === WATER || land.cells[i + step] === LAVA)) changes[i] = 0;
                 else if (steps.slice(0, 4).some((step) => changes[i + step] === POOL)) changes[i] = POOL;
                 else this.dig(i);

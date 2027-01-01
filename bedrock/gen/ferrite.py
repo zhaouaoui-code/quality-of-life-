@@ -20,19 +20,19 @@ def blocks(pack):
 
     pickaxe = "minecraft:is_pickaxe_item_destructible"
     # Like tuff and iron ore. The game counts resistance in fifths
-    pack.block("ferrite", {**look("ferrite", isotropic=True), **strong(1.5, 30), "tags": [pickaxe, "stone"], "map_color": "#3b3f48"}, category="nature", group="minecraft:itemGroup.name.stone", sound="tuff", name="Ferrite")
+    pack.block("ferrite", {**look("ferrite", isotropic=True), **strong(1.5, 30), "tags": [pickaxe, "stone"], "map_color": "#3b3f48"}, category="nature", group="minecraft:itemGroup.name.stone", sound="tuff")
     pack.block("iron_ferrite", {**look("iron_ferrite"), **strong(3, 15), "tags": [pickaxe, "minecraft:stone_tier_destructible"], "map_color": "#3b3f48"},
-               category="nature", group="minecraft:itemGroup.name.ore", sound="tuff", name="Iron Ferrite")
+               category="nature", group="minecraft:itemGroup.name.ore", sound="tuff")
     pack.block("thermite", {**look("thermite"), **strong(1.5, 30), "tags": [pickaxe, "stone"], "map_color": "#6b3326", "neighbor_change": {}, full("thermite"): {}},
-               category="nature", group="minecraft:itemGroup.name.stone", sound="tuff", name="Thermite\\n§r§7Gunpowder turns it into lava")
+               category="nature", group="minecraft:itemGroup.name.stone", sound="tuff", name=f"{pack.java_name('block', 'thermite')}\\n§r§7{pack.java_names['tooltip.quality_of_life.thermite']}")
     # Nobody can hold it, mine it or push it away
     pack.behavior("loot_tables/quality_of_life/blocks/burning_thermite.json", {"pools": []})
     pack.block("burning_thermite", {
         **look("thermite_burning", ambient_occlusion=0.0, face_dimming=False), "destructible_by_mining": False, "destructible_by_explosion": False, "movable": {"movement_type": "immovable"},
         "light_emission": 15, "loot": "loot_tables/quality_of_life/blocks/burning_thermite.json", "map_color": "#ff0000", full("burning_thermite"): {},
-    }, states={"age": {"values": {"min": 0, "max": 3}}}, hidden=True, sound="tuff", name="Burning Thermite")
+    }, states={"age": {"values": {"min": 0, "max": 3}}}, hidden=True, sound="tuff")
     smelted(pack, "purest_iron_ingot_from_iron_ferrite", full("iron_ferrite"), full("purest_iron_ingot"))
-    pack.name("block.quality_of_life.thermite.lit_by", "Only gunpowder, lava or burning thermite lights it")
+    pack.name("block.quality_of_life.thermite.lit_by", pack.java_names["block.quality_of_life.thermite.lit_by"])
 
 
 def fire(pack):
