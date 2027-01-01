@@ -64,8 +64,8 @@ async function fighter(t, { x = 0, z = 0, mode = GameMode.Survival } = {}) {
     await t.wait(3);
     return player;
 }
-/** Everything as at the beginning, and the katanas are crossed. @param {any} t @param {any} player @param {{main?: any, off?: any, food?: number}} [options] */
-async function cross(t, player, { main = made(), off = made(), food = 20 } = {}) {
+/** Everything as at the beginning, and they use the katanas. @param {any} t @param {any} player @param {{main?: any, off?: any, food?: number}} [options] */
+async function useThem(t, player, { main = made(), off = made(), food = 20 } = {}) {
     if (await isOn(t, player)) {
         player.selectedSlotIndex = 8;
         await t.wait(2);
@@ -83,6 +83,10 @@ async function cross(t, player, { main = made(), off = made(), food = 20 } = {})
     await t.wait(12);
     player.useItemInSlot(player.selectedSlotIndex);
     await t.wait(1);
+}
+/** The same, and the katanas are crossed after that. @param {any} t @param {any} player @param {{main?: any, off?: any, food?: number}} [options] */
+async function cross(t, player, options) {
+    await useThem(t, player, options);
     t.ok((await look(t, player)).guards, "the katanas aren't crossed");
 }
 const isOn = async (t, player) => (await look(t, player)).guards;
@@ -765,20 +769,24 @@ test("as if they had left", async (t) => {
 });
 
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-/** Waits until the blades go down, and tells how far each of them has moved 20 ticks later, and how high they were on the way. @param {any} t @param {any} player @param {any[]} mobs */
+/** Waits until the blades go down, and tells how far each of them gets within 20 ticks, and how high. Who flies can be on the way back by then. @param {any} t @param {any} player @param {any[]} mobs */
 async function letDown(t, player, mobs, place = () => {}) {
     await t.wait(40);
     t.ok(await isOn(t, player), "it ended early");
     place();
     await t.wait(1);
     const from = mobs.map((mob) => mob.location), health = mobs.map((mob) => healthOf(mob)?.currentValue);
-    const up = mobs.map(() => 0);
+    const up = mobs.map(() => 0), far = mobs.map(() => 0);
     await t.until(() => player.getItemCooldown(COOLDOWN) > 100, 15, "it ends");
     for (let i = 0; i < 20; i++) {
         await t.wait(1);
-        mobs.forEach((mob, n) => { if (mob.isValid) up[n] = Math.max(up[n], mob.location.y - from[n].y); });
+        mobs.forEach((mob, n) => {
+            if (!mob.isValid) return;
+            up[n] = Math.max(up[n], mob.location.y - from[n].y);
+            far[n] = Math.max(far[n], flat(mob.location, from[n]));
+        });
     }
-    return mobs.map((mob, n) => mob.isValid ? { far: round(flat(mob.location, from[n])), up: round(up[n]), away: round(flat(mob.location, player.location) - flat(from[n], player.location)), lost: round((health[n] ?? 0) - (healthOf(mob)?.currentValue ?? 0)) } : { gone: true });
+    return mobs.map((mob, n) => mob.isValid ? { far: round(far[n]), up: round(up[n]), away: round(flat(mob.location, player.location) - flat(from[n], player.location)), lost: round((health[n] ?? 0) - (healthOf(mob)?.currentValue ?? 0)) } : { gone: true });
 }
 /** Several players far apart from each other, each with one of them in front. @param {any} t @param {[string, string, ((mob: any, player: any, t: any) => void)?][]} cases what, whether it is thrown "far", a "little" or "not", and what happens before */
 async function each(t, cases) {
@@ -796,8 +804,8 @@ async function each(t, cases) {
         for (const [n, [type, how]] of some.entries()) t.log(type, how, moved[n], "moves", shoved.get(players[n].id));
         for (const [n, [type, how]] of some.entries()) {
             const { far, lost } = moved[n];
-            // Endermen also go away by themselves
-            t.ok(how === "far" ? far >= 2.5 && (far <= 6 || type === "enderman") : how === "little" ? far < 2.5 : far < 0.3, `${type} should be thrown ${how}, and was ${far}`);
+            // Endermen and bees also go away by themselves
+            t.ok(how === "far" ? far >= 2.5 && (far <= 6 || type === "enderman" || type === "bee") : how === "little" ? far < 2.5 : far < 0.3, `${type} should be thrown ${how}, and was ${far}`);
             // A wave can't breathe here
             t.ok(lost <= 0 || type === `${Q}wave`, `${type} lost ${lost}`);
             t.equal(shoved.get(players[n].id), Number(far > 0.3), `how many the shove moves with ${type}, so whether one hears it`);
@@ -965,7 +973,7 @@ world.beforeEvents.entityHurt.subscribe(({ hurtEntity, damageSource: { damagingE
 });
 world.afterEvents.entityHurt.subscribe(({ hurtEntity, damage, damageSource: { cause } }) => {
     // No shield stops a sonic boom, or a fall into the hole that a wither made
-    if (damage > 0 && cause !== Cause.sonicBoom && cause !== Cause.fall) passed.get(hurtEntity.id)?.[isAhead ? "front" : "behind"].push(`${cause} ${round(damage)}`);
+    if (damage > 0 && cause !== Cause.sonicBoom && cause !== Cause.fall) passed.get(hurtEntity.id)?.[isAhead ? "front" : "behind"].push(`${cause} ${round(damage)} in tick ${system.currentTick}`);
 });
 /** As if nothing had hit them yet. @param {any} player */
 function clean(player) {
@@ -981,16 +989,22 @@ async function attacked(t, player, make, { rounds = 15, wait = 0 } = {}) {
     for (let i = 0; i < rounds; i++) {
         player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 0, y: 0 } });
         // It has to be angry already, because nobody can hit it later
-        if (!mob?.isValid) mob = make();
+        const isNew = !mob?.isValid;
+        if (isNew) mob = make();
         // Not always at the same moment, or whoever shoots every three seconds does that in between each time
-        await t.wait(4 + wait + i * 7 % 30);
-        await cross(t, player);
+        await t.wait(4 + wait + (isNew ? 0 : i * 23 % 70));
+        await useThem(t, player);
         // Whatever hit them before that doesn't count
         player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 0, y: 0 } });
         arm(player);
         clean(player);
-        list.front.length = list.behind.length = 0;
         passed.set(player.id, list);
+        // One hears of a hit a moment later
+        const isCrossed = await isOn(t, player), early = [...list.front, ...list.behind];
+        if (early.length) t.log("just before that", early);
+        list.front.length = list.behind.length = 0;
+        // An axe can have ended it right away
+        if (!isCrossed && foodOf(player) === 20) continue;
         for (let tick = 0; tick < 38 && !list.behind.length; tick++) {
             // It has to come from the front
             const { x, z } = mob?.isValid ? t.relative(mob.location) : { x: 0, z: 2 };
