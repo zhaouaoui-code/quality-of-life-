@@ -1,0 +1,198 @@
+// A small framework for tests on a real server. Every test gets a flat piece of land of its own, and may use simulated players.
+import { BlockPermutation, BlockVolume, EquipmentSlot, GameMode, ItemStack, system, world } from "@minecraft/server";
+import { spawnSimulatedPlayer } from "@minecraft/server-gametest";
+
+const tests = [];
+const AT_ONCE = 6;
+const FLOOR = -60;
+const APART = 160;
+
+/**
+ * Adds a test.
+ * @param {string} name
+ * @param {(t: Test) => Promise<void>} body
+ * @param {{ticks?: number, dimension?: string, alone?: boolean}} [options] ticks: how long it may take, 600 at most if nothing else is said.
+ * alone: runs without any other test beside it, for tests that change the weather, the time, the difficulty or a game rule.
+ */
+export function test(name, body, options = {}) {
+    tests.push({ name, body, ticks: 600, dimension: "overworld", ...options });
+}
+
+export class Test {
+    constructor(entry, index) {
+        this.entry = entry;
+        this.index = index;
+        this.dimension = world.getDimension(entry.dimension);
+        const floor = entry.dimension === "overworld" ? FLOOR : 200;
+        this.origin = { x: 1000 + index * APART, y: floor, z: 1000 };
+        this.players = [];
+        this.cleanup = [];
+    }
+
+    /** The place in the world. (0, 0, 0) is the block of air right above the ground in the middle of the land. Up to 40 blocks each way are loaded. */
+    at(x, y, z) {
+        return { x: this.origin.x + x, y: this.origin.y + y, z: this.origin.z + z };
+    }
+
+    /** The opposite of at(). */
+    relative(location) {
+        return { x: location.x - this.origin.x, y: location.y - this.origin.y, z: location.z - this.origin.z };
+    }
+
+    block(x, y, z) {
+        return this.dimension.getBlock(this.at(x, y, z));
+    }
+
+    set(x, y, z, type, states) {
+        this.block(x, y, z).setPermutation(BlockPermutation.resolve(type, states));
+    }
+
+    /** Fills from one corner to the other, both included. */
+    fill(x1, y1, z1, x2, y2, z2, type, states) {
+        this.dimension.fillBlocks(new BlockVolume(this.at(x1, y1, z1), this.at(x2, y2, z2)), BlockPermutation.resolve(type, states));
+    }
+
+    /** How many blocks of a type are in there. */
+    count(x1, y1, z1, x2, y2, z2, type) {
+        return [...this.dimension.getBlocks(new BlockVolume(this.at(x1, y1, z1), this.at(x2, y2, z2)), { includeTypes: [type] }).getBlockLocationIterator()].length;
+    }
+
+    /** Spawns something in the middle of a block. */
+    spawn(type, x, y, z, options) {
+        return this.dimension.spawnEntity(type, this.at(x + 0.5, y, z + 0.5), options);
+    }
+
+    /** A simulated player in the middle of a block. Its name has to be new. */
+    player(x = 0, y = 0, z = 0, { mode = GameMode.Survival, name = `p${this.index}_${this.players.length}` } = {}) {
+        const player = spawnSimulatedPlayer({ dimension: this.dimension, ...this.at(x + 0.5, y, z + 0.5) }, name, mode);
+        this.players.push(player);
+        return player;
+    }
+
+    /** Puts an item into the hand of a player. */
+    hold(player, item, amount = 1) {
+        const stack = typeof item === "string" ? new ItemStack(item, amount) : item;
+        player.getComponent("minecraft:inventory").container.setItem(player.selectedSlotIndex, stack);
+        return stack;
+    }
+
+    held(player) {
+        return player.getComponent("minecraft:inventory").container.getItem(player.selectedSlotIndex);
+    }
+
+    /** Puts an item onto a player or a mob, such as wear(player, "Chest", "minecraft:iron_chestplate"). */
+    wear(entity, slot, item) {
+        entity.getComponent("minecraft:equippable").setEquipment(EquipmentSlot[slot], typeof item === "string" ? new ItemStack(item) : item);
+    }
+
+    /** All entities of a type on this land. */
+    entities(type, distance = 60) {
+        return this.dimension.getEntities({ type, location: this.at(0, 0, 0), maxDistance: distance });
+    }
+
+    /** How many items of a type lie around here, all stacks added up. */
+    dropped(type, distance = 60) {
+        return this.entities("minecraft:item", distance).map((e) => e.getComponent("minecraft:item").itemStack).filter((s) => s.typeId === type).reduce((n, s) => n + s.amount, 0);
+    }
+
+    /** How many items of a type a player has in the inventory. */
+    carried(player, type) {
+        const container = player.getComponent("minecraft:inventory").container;
+        let n = 0;
+        for (let i = 0; i < container.size; i++) {
+            const stack = container.getItem(i);
+            if (stack?.typeId === type) n += stack.amount;
+        }
+        return n;
+    }
+
+    health(entity) {
+        return entity.getComponent("minecraft:health").currentValue;
+    }
+
+    wait(ticks) {
+        return system.waitTicks(Math.max(1, ticks));
+    }
+
+    /** Waits until something is true. */
+    async until(condition, ticks, message) {
+        for (let i = 0; i < ticks; i++) {
+            if (condition()) return i;
+            await system.waitTicks(1);
+        }
+        throw new Error(`not within ${ticks} ticks: ${message}`);
+    }
+
+    ok(condition, message) {
+        if (!condition) throw new Error(message);
+    }
+
+    equal(value, expected, message) {
+        if (value !== expected) throw new Error(`${message}: ${value} instead of ${expected}`);
+    }
+
+    near(value, expected, tolerance, message) {
+        if (!(Math.abs(value - expected) <= tolerance)) throw new Error(`${message}: ${value} instead of ${expected} (+-${tolerance})`);
+    }
+
+    /** Something to read in the log. */
+    log(...parts) {
+        console.info(`[TEST] note ${this.entry.name}: ${parts.map((p) => (typeof p === "string" ? p : JSON.stringify(p))).join(" ")}`);
+    }
+
+    async prepare() {
+        const { x, y, z } = this.origin;
+        this.area = `test${this.index}`;
+        this.dimension.runCommand(`tickingarea add circle ${x} ${y} ${z} 4 ${this.area} true`);
+        for (let i = 0; i < 400; i++) {
+            if ([-40, 0, 40].every((dx) => [-40, 0, 40].every((dz) => this.dimension.isChunkLoaded({ x: x + dx, y, z: z + dz })))) break;
+            await system.waitTicks(1);
+        }
+        if (this.entry.dimension !== "overworld") {
+            this.fill(-20, 0, -20, 20, 20, 20, "minecraft:air");
+            this.fill(-20, -1, -20, 20, -1, 20, "minecraft:stone");
+        }
+    }
+
+    async finish() {
+        for (const action of this.cleanup) try { action(); } catch { /* it is gone already */ }
+        for (const player of this.players) try { player.disconnect(); } catch { /* it is gone already */ }
+        for (const entity of this.dimension.getEntities({ location: this.at(0, 0, 0), maxDistance: 75, excludeTypes: ["minecraft:player"] })) try { entity.remove(); } catch { /* it is gone already */ }
+        this.dimension.runCommand(`tickingarea remove ${this.area}`);
+    }
+}
+
+async function runOne(entry, index) {
+    const t = new Test(entry, index);
+    const start = system.currentTick;
+    let over = false;
+    try {
+        await t.prepare();
+        await Promise.race([entry.body(t), (async () => {
+            for (let i = 0; i < entry.ticks && !over; i += 5) await system.waitTicks(5);
+            if (!over) throw new Error(`took longer than ${entry.ticks} ticks`);
+        })()]);
+        console.info(`[TEST] ok ${entry.name} (${system.currentTick - start} ticks)`);
+    } catch (error) {
+        console.info(`[TEST] FAIL ${entry.name}: ${error?.message ?? error} ${String(error?.stack ?? "").split("\n").slice(0, 3).join(" | ")}`);
+    }
+    over = true;
+    try { await t.finish(); } catch (error) { console.info(`[TEST] note ${entry.name}: cleaning up: ${error}`); }
+}
+
+export function run() {
+    world.afterEvents.worldLoad.subscribe(async () => {
+        const overworld = world.getDimension("overworld");
+        for (const rule of ["domobspawning false", "dodaylightcycle false", "doweathercycle false", "sendcommandfeedback false", "commandblockoutput false"]) overworld.runCommand(`gamerule ${rule}`);
+        overworld.runCommand("time set 6000");
+        await system.waitTicks(20);
+        console.info(`[TEST] note ${tests.length} tests`);
+        let index = 0;
+        const together = tests.filter((entry) => !entry.alone);
+        await Promise.all(Array.from({ length: AT_ONCE }, async () => {
+            while (together.length) await runOne(together.shift(), index++);
+        }));
+        for (const entry of tests.filter((entry) => entry.alone)) await runOne(entry, index++);
+        console.info("TESTS DONE");
+    });
+}
