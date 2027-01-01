@@ -587,6 +587,8 @@ public class GuardPlaythroughTest extends Playthrough {
 
 		Mob skeleton = spawn(level, EntityTypes.SKELETON, at(-5.5, 0.0, 6.5), 180.0F);
 		skeleton.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
+		// Or it would walk behind the husks and hit them instead.
+		skeleton.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.0);
 		// Or it would burn.
 		skeleton.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET));
 		skeleton.setTarget(victim);
@@ -716,7 +718,7 @@ public class GuardPlaythroughTest extends Playthrough {
 			boolean side = clip.endsWith("side");
 			// From far away, or one of them would fly into the camera.
 			zoom(30);
-			watch(side ? HERE.add(9.0, 3.2, 2.0) : HERE.add(-5.5, 5.5, 6.5), HERE.add(0.0, 1.0, side ? 2.2 : 1.4));
+			watch(side ? HERE.add(9.0, 3.2, 2.0) : HERE.add(-5.5, 5.5, 6.5), HERE.add(0.0, 1.0, 2.2));
 			server(level -> attack(level, samurai));
 			waitUntil(level -> {
 				samurai.doTick();
