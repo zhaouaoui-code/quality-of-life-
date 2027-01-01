@@ -656,9 +656,9 @@ public class KatanaPlaythroughTest extends Playthrough {
 		return new float[] {(float) Math.toDegrees(Math.atan2(-way.x, way.z)), (float) -Math.toDegrees(Math.atan2(way.y, way.horizontalDistance()))};
 	}
 
-	/** Who was the nearest one stays the target while they are near. */
+	/** Who was the nearest one stays the target while they are within reach. */
 	private Mob target(ServerLevel level, ServerPlayer player, Mob last) {
-		return last != null && last.isAlive() && player.isWithinEntityInteractionRange(last, 0.5) ? last : husks(level).stream().min(Comparator.comparingDouble(player::distanceToSqr)).orElse(null);
+		return last != null && last.isAlive() && player.isWithinEntityInteractionRange(last, 0.0) ? last : husks(level).stream().min(Comparator.comparingDouble(player::distanceToSqr)).orElse(null);
 	}
 
 	/** With two pictures of each tick. The player turns to them as somebody with a mouse does. */
@@ -688,13 +688,18 @@ public class KatanaPlaythroughTest extends Playthrough {
 
 			if (aim == null) {
 				after++;
-			} else if (context.computeOnClient(client -> client.player.getAttackStrengthScale(0.5F) >= 1.0F && client.hitResult instanceof EntityHitResult hit && hit.getEntity() instanceof Mob mob && mob.isAlive())) {
+			}
+
+			// They don't turn while they click, or they would miss.
+			boolean clicksNow = aim != null && context.computeOnClient(client -> client.player.getAttackStrengthScale(0.5F) >= 1.0F && client.hitResult instanceof EntityHitResult hit && hit.getEntity() instanceof Mob mob && mob.isAlive());
+
+			if (clicksNow) {
 				context.getInput().holdKey(options -> options.keyAttack);
 				clicks++;
 			}
 
 			for (int i = 0; i < 2; i++) {
-				if (aim != null) {
+				if (aim != null && !clicksNow) {
 					float[] wanted = angles(context.computeOnClient(client -> client.player.getEyePosition()), aim);
 					angles[0] = turn(angles[0], wanted[0]);
 					angles[1] = turn(angles[1], wanted[1]);
