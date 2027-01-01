@@ -1,5 +1,5 @@
 // Only for now: what the game does when a real player crafts.
-import { ItemStack, world } from "@minecraft/server";
+import { ItemStack, system, world } from "@minecraft/server";
 import { test } from "./harness.js";
 
 const Q = "quality_of_life:";
@@ -110,7 +110,7 @@ test("recipes that get unlocked", async (t) => {
 
 test("a real player", async (t) => {
     const folder = "tools/client";
-    console.info(`[RUN] cd ${folder} && npm install --ignore-scripts --no-audit --no-fund > /tmp/npm.log 2>&1; tail -3 /tmp/npm.log; node client.js Crafter 2>&1 | head -c 200000`);
+    console.info(`[RUN] cd ${folder} && npm install --ignore-scripts --no-audit --no-fund > /tmp/npm.log 2>&1; tail -3 /tmp/npm.log; node client.js Crafter`);
     const find = () => world.getAllPlayers().find((one) => one.name === "Crafter");
     await t.until(find, 3000, "joining");
     let p = find();
@@ -120,7 +120,7 @@ test("a real player", async (t) => {
     t.set(1, 0, 1, "minecraft:crafting_table");
     const say = (what, how) => p.sendMessage(`DO ${what} ${how ? JSON.stringify(how) : ""}`);
     let tick = 0;
-    const log = (...parts) => t.log(`+${world.getAbsoluteTime() - tick}`, ...parts);
+    const log = (...parts) => t.log(`+${system.currentTick - tick}`, ...parts);
     const slots = () => p.getComponent("minecraft:inventory").container;
     const everything = () => { const all = []; for (let i = 0; i < 36; i++) { const s = slots().getItem(i); if (s) all.push(`${i}: ${content(s)}`); } return `${all.join(" | ")} cursor: ${content(p.getComponent("minecraft:cursor_inventory")?.item)}`; };
     const mine = (e) => e.player.name === "Crafter";
@@ -138,7 +138,7 @@ test("a real player", async (t) => {
         slots().setItem(4, bundle);
         slots().setItem(20, new ItemStack("minecraft:iron_ingot", 4));
         await t.wait(10);
-        tick = world.getAbsoluteTime();
+        tick = system.currentTick;
         say("use", t.at(1, 0, 1));
         await t.wait(20);
     };
@@ -226,7 +226,7 @@ test("a real player", async (t) => {
     world.afterEvents.playerSpawn.subscribe((e) => { if (e.initialSpawn && mine(e)) t.log("spawns with", e.player.getComponent("minecraft:movement").currentValue, e.player.getComponent("minecraft:underwater_movement")?.currentValue, e.player.getEffects().map((one) => one.typeId)); });
     say("leave");
     await t.until(() => !find(), 200, "leaving");
-    console.info("[RUN] cd tools/client && node client.js Crafter 2>&1 | head -c 20000");
+    console.info("[RUN] cd tools/client && node client.js Crafter");
     await t.until(find, 1000, "coming back");
     await t.wait(40);
     p = find();

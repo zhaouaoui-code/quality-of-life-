@@ -13,7 +13,7 @@ client.on("close", () => { say("closed"); process.exit(0); });
 // the connection itself is encrypted already
 client.enableEncryption = () => {};
 let heard = 0;
-client.on("packet", (p) => { if (heard++ < 25) say("hears", p.data.name); });
+client.on("packet", (p) => { if (heard++ < 3) say("hears", p.data.name); });
 client.on("play_status", (p) => { say("status", p.status); if (p.status === "login_success" && client.status < 3) client.status = 3; });
 client.on("join", () => say("joined"));
 client.on("spawn", () => say("spawned"));
@@ -111,7 +111,9 @@ const does = {
 };
 let queue = Promise.resolve();
 client.on("text", (p) => {
-    const found = /DO (\w+) ?(.*)/.exec(String(p.message ?? ""));
+    let text = String(p.message ?? "");
+    try { text = JSON.parse(text).rawtext.map((one) => one.text).join(""); } catch { /* it is plain text */ }
+    const found = /DO (\w+) ?(.*)/.exec(text);
     if (!found) return;
     const [, what, how] = found;
     queue = queue.then(() => does[what](how ? JSON.parse(how) : {})).catch((e) => say("failed", what, String(e.stack).slice(0, 500)));
