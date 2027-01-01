@@ -885,6 +885,39 @@ test("lightning balls", async (t) => {
     t.ok(t.health(golem) < 100, "which hurts");
 }, { ticks: 900 });
 
+test("something like a hammer takes strikes", async (t) => {
+    // (The add-on counts strikes at a lodestone while it is tested, up to two)
+    const HAMMER = "minecraft:lodestone", strikes = async (x, z) => (await ask(t, x, 0, z)).strikes;
+    rod(t, 0, 0, 0);
+    row(t, 1, 3);
+    t.set(4, 0, 0, HAMMER);
+    await t.wait(4);
+    t.equal(state(t.block(3, 0, 0), "east"), "far", "a wire reaches into its block");
+    bolt(t, 0, 1, 0);
+    await t.wait(12);
+    t.equal(await strikes(4, 0), 1, "through wires");
+    bolt(t, 4, 1, 0);
+    await t.wait(4);
+    t.equal(await strikes(4, 0), 2, "right from the sky");
+    // Coils
+    t.set(0, 0, 6, COIL, { [`${Q}lit`]: true });
+    row(t, 1, 3, 6);
+    t.set(4, 0, 6, HAMMER);
+    await t.wait(5);
+    t.equal(state(t.block(0, 0, 6), "lit"), true, "not right away");
+    await t.until(() => !state(t.block(0, 0, 6), "lit"), 30, "a coil gives its charge to it");
+    t.ok(isLit(t, 2, 0, 6), "the wires glow");
+    t.equal(await strikes(4, 6), 1, "from a coil");
+    await t.wait(18);
+    t.ok(!isLit(t, 2, 0, 6), "and go out again");
+    t.set(5, 0, 6, COIL, { [`${Q}lit`]: true });
+    await t.until(() => !state(t.block(5, 0, 6), "lit"), 40, "a coil right beside it");
+    t.equal(await strikes(4, 6), 2, "full");
+    t.set(0, 0, 6, COIL, { [`${Q}lit`]: true });
+    await t.wait(45);
+    t.equal(state(t.block(0, 0, 6), "lit"), true, "a coil keeps what nobody wants");
+});
+
 test("how the blocks break and move", async (t) => {
     const types = [COIL, BATTERY, RESISTOR], stays = [true, true, false];
     for (const [i, type] of types.entries()) {
@@ -911,5 +944,32 @@ test("how the blocks break and move", async (t) => {
         player.stopBreakingBlock();
         await t.wait(8);
         t.equal(t.dropped(type) + (player.getComponent("minecraft:inventory").container.contains(new ItemStack(type)) ? 1 : 0), 1, `${type} drops`);
+    }
+});
+
+test("odd places", async (t) => {
+    // Metal at the very top of the world
+    const top = t.dimension.heightRange.max - 1 - t.origin.y;
+    t.fill(0, top, 0, 2, top, 2, "minecraft:iron_block");
+    t.set(3, top, 0, BATTERY);
+    await t.wait(3);
+    fill(t, 3, top, 0, STRIKE);
+    await t.wait(25);
+    const { floors } = await ask(t, 3, top, 0);
+    t.equal(floors.map(({ size }) => size).join(), "9", "a floor at the top of the world");
+    t.fill(0, top, 0, 3, top, 2, "minecraft:air");
+    // Strikes are only for the living
+    const player = t.player(0, 0, 0);
+    await t.wait(10);
+    player.setItem(new ItemStack("minecraft:iron_sword"), 0, true);
+    await chargeWeapon(t, player, -2, 0, 0);
+    for (const type of ["armor_stand", "boat", "minecart"]) {
+        if (type === "minecart") t.set(2, 0, 0, "minecraft:rail");
+        const thing = t.spawn(`minecraft:${type}`, 2, 0, 0);
+        await t.wait(4);
+        await hit(t, player, thing);
+        t.equal(left(t.held(player)), "125/125", `nothing for a ${type}`);
+        if (thing.isValid) thing.remove();
+        await t.wait(2);
     }
 });

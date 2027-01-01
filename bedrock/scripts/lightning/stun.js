@@ -2,13 +2,13 @@
 import { EntityDamageCause, InputPermissionCategory, system, world } from "@minecraft/server";
 import { playSound } from "../lib/places.js";
 import { every, everyPlayer } from "../lib/ticks.js";
-import { isAlive, isBoss, isPlayer } from "../lib/who.js";
+import { isAlive, isBoss, isOf, isPlayer } from "../lib/who.js";
 import { show, sparks } from "./looks.js";
 
 /** @typedef {import("@minecraft/server").Entity} Entity */
 /** @typedef {import("@minecraft/server").Player} Player */
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
-/** @typedef {{entity: Entity, since: number, until: number, at: Vector3, floats: boolean}} Stunned at: where it has to stay. floats: whether it doesn't fall either. */
+/** @typedef {{entity: Entity, since: number, until: number, at: Vector3}} Stunned at: where it has to stay. */
 
 /** How long a charged weapon stuns: one and a half seconds. */
 const SHOCK = 30;
@@ -40,7 +40,7 @@ const arcs = new Map();
 export const isStunned = (entity) => stunned.has(entity.id);
 
 /** Whether a charged weapon stuns this. Bosses only feel the blow, and so does everyone who has just been stunned. @param {Entity} entity */
-export const canStun = (entity) => entity.typeId !== "minecraft:armor_stand" && !isBoss(entity) && (recovered.get(entity.id) ?? 0) <= system.currentTick;
+export const canStun = (entity) => entity.hasComponent("minecraft:health") && !isOf(entity, "inanimate") && !isBoss(entity) && (recovered.get(entity.id) ?? 0) <= system.currentTick;
 
 /** Stuns somebody for one and a half seconds, and what they ride too, or it would carry them on. @param {Entity} target */
 export function stun(target) {
@@ -93,7 +93,7 @@ function stop(entity, until) {
     if (known) {
         known.until = Math.max(known.until, until);
     } else {
-        stunned.set(entity.id, { entity, since: now, until, at: entity.location, floats: FLOATS.has(entity.typeId) || entity.isInWater });
+        stunned.set(entity.id, { entity, since: now, until, at: entity.location });
         if (isPlayer(entity)) holdPlayer(/** @type {Player} */ (entity));
     }
     // It ends by itself, even if nobody is there any more to end it
@@ -197,9 +197,11 @@ function keep(held, now) {
         return;
     }
     const speed = entity.getVelocity();
-    const ground = held.floats ? held.at.y : Math.min(y, held.at.y);
+    // They don't sink in water either
+    const floats = FLOATS.has(entity.typeId) || entity.isInWater;
+    const ground = floats ? held.at.y : Math.min(y, held.at.y);
     const slip = Math.hypot(x - held.at.x, z - held.at.z);
-    const fall = held.floats ? 0 : Math.min(speed.y, 0);
+    const fall = floats ? 0 : Math.min(speed.y, 0);
     held.at = { x: held.at.x, y: ground, z: held.at.z };
     const isRidden = (entity.getComponent("minecraft:rideable")?.getRiders().length ?? 0) > 0;
     if (!isRidden && (slip > (isHuman ? 0.2 : 0.05) || y - ground > 0.05)) entity.teleport(held.at);

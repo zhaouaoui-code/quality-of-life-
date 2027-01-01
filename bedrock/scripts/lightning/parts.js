@@ -1,3 +1,4 @@
+import { receiverOf } from "../lib/charge.js";
 import { blockAt } from "../lib/places.js";
 
 /** @typedef {import("@minecraft/server").Block} Block */
@@ -42,6 +43,9 @@ export const isMetal = (type) => METAL.has(type);
 /** Also old and waxed ones. @param {string} type */
 export const isRod = (type) => type.endsWith("lightning_rod");
 
+/** Whether this is something like Thor's Hammer, which takes the charge of a strike. @param {Block} block */
+export const isReceiver = (block) => receiverOf(block) !== undefined;
+
 /** The block next to another one, or undefined where nothing is loaded. @param {Block} block @param {Way} way @param {number} [higher] */
 export function beside(block, way, higher = 0) {
     const { x, y, z } = block.location;
@@ -64,7 +68,7 @@ const isOnWall = (lever) => !/^(up|down)/.test(String(stateOf(lever, "lever_dire
 export function isPart(block, way) {
     const type = block.typeId;
     if (type === RESISTOR) return stateOf(block, "quality_of_life:axis") === way.axis;
-    return type === WIRE || type === LEVER || type === COIL || type === BATTERY || type === HAMMER || isMetal(type) || isRod(type);
+    return type === WIRE || type === LEVER || type === COIL || type === BATTERY || isMetal(type) || isRod(type) || isReceiver(block);
 }
 
 /**
@@ -83,7 +87,7 @@ export function letsThrough(block) {
 /** Whether there is only something in the middle of the block, away from its edges. @param {Block} block */
 export function isThin(block) {
     const type = block.typeId;
-    return type === HAMMER || (type === LEVER && !isOnWall(block)) || (isRod(type) && facingOf(block).axis === "y");
+    return isReceiver(block) || (type === LEVER && !isOnWall(block)) || (isRod(type) && facingOf(block).axis === "y");
 }
 
 /** A name for a place, different in every dimension. @param {Dimension} dimension @param {Vector3} at */

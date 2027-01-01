@@ -176,6 +176,8 @@ function readBlocks(dimension, corner, width) {
         const i = (z - corner.z) * width + x - corner.x;
         metal[i] = open[i] = 1;
     }
+    // Nothing can be above the highest blocks of the world
+    if (corner.y + 1 >= dimension.heightRange.max) return { metal, open };
     const above = new BlockVolume({ ...corner, y: corner.y + 1 }, { ...far, y: far.y + 1 });
     for (const at of dimension.getBlocks(above, { excludeTypes: ["minecraft:air"] }, true).getBlockLocationIterator()) {
         const i = (at.z - corner.z) * width + at.x - corner.x;

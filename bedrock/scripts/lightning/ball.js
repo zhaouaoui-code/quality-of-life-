@@ -2,7 +2,7 @@
 import { world } from "@minecraft/server";
 import { blockAt } from "../lib/places.js";
 import { distance, floor, middle } from "../lib/vectors.js";
-import { BATTERY, COIL, HAMMER, isRod, WIRE } from "./parts.js";
+import { BATTERY, COIL, isReceiver, isRod, WIRE } from "./parts.js";
 
 /** @typedef {import("./parts.js").Block} Block */
 /** @typedef {import("./parts.js").Dimension} Dimension */
@@ -13,7 +13,7 @@ const BALL = "quality_of_life:lightning_ball";
 const ROD_REACH = 2;
 
 /** @param {Block | undefined} block */
-const takesLightning = (block) => block !== undefined && [COIL, BATTERY, HAMMER, WIRE].includes(block.typeId);
+const takesLightning = (block) => block !== undefined && ([COIL, BATTERY, WIRE].includes(block.typeId) || isReceiver(block));
 
 /** The nearest lightning rod, if there is one. @param {Dimension} dimension @param {Vector3} landed */
 function findRod(dimension, landed) {

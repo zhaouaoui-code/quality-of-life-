@@ -7,7 +7,7 @@ import { addStrike } from "./battery.js";
 import { charge } from "./coil.js";
 import { findFloor, groupContacts, powerGroups } from "./floors.js";
 import { crackle, playCrackle } from "./looks.js";
-import { ALL_WAYS, BATTERY, beside, COIL, connects, facingOf, HAMMER, isMetal, isPart, isRod, LEVER, letsThrough, placeKey, RESISTOR, stateOf, UP, WIRE } from "./parts.js";
+import { ALL_WAYS, BATTERY, beside, COIL, connects, facingOf, isMetal, isPart, isReceiver, isRod, LEVER, letsThrough, placeKey, RESISTOR, stateOf, UP, WIRE } from "./parts.js";
 import { countChanges, findDown, findUp, light } from "./wire.js";
 
 /** @typedef {import("./parts.js").Block} Block */
@@ -27,7 +27,7 @@ const LONGEST_TRAVEL = 40;
 const STRUCK_FLOOR = 600;
 /** Lightning can be heard on its way, but not in every block. */
 const SOUND_EVERY = 4;
-/** How long a way through the wires counts without looking again, if nothing changed at a wire. */
+/** How long a way through the wires counts without looking again, if nothing changed at a wire. Long ones take more time to look at, so they count for longer: one more tick for every four blocks. */
 const TRUST = 40;
 /** Where lightning is on its way, for the case that the world is closed right then. */
 const ON_ITS_WAY = "quality_of_life:lightning";
@@ -42,7 +42,7 @@ function isConnected(from, to, way) {
     if (next === WIRE) return connects(from, way.back);
     if (type === LEVER || type === RESISTOR || next === LEVER || next === RESISTOR) return isPart(from, way) && isPart(to, way);
     // Without a wire a tesla coil or a rod charges a hammer that stands beside it
-    if (next === HAMMER) return type === COIL || isRod(type);
+    if (isReceiver(to)) return type === COIL || isRod(type);
     // A battery powers the floor and charges the coil that it touches, and a rod leads into what it is mounted on
     return (type === BATTERY && (isMetal(next) || next === COIL)) || (isRod(type) && facingOf(from) === way.back && (next === COIL || next === BATTERY));
 }
@@ -233,7 +233,7 @@ const routes = new Map();
 function findRoute(block) {
     const key = placeKey(block.dimension, block.location), now = system.currentTick;
     let route = routes.get(key);
-    if (!route || route.changes !== countChanges() || now - route.seen >= TRUST) {
+    if (!route || route.changes !== countChanges() || now - route.seen >= TRUST + route.spots.length / 4) {
         const search = new Search(block.dimension, block.location);
         while (search.next.length) search.advance();
         const spots = [...search.reached.values()].slice(1);
@@ -244,7 +244,7 @@ function findRoute(block) {
     return route;
 }
 every(400, () => {
-    for (const [key, { seen }] of routes) if (system.currentTick - seen > TRUST) routes.delete(key);
+    for (const [key, { seen }] of routes) if (system.currentTick - seen > TRUST + MOST_BLOCKS / 4) routes.delete(key);
 });
 
 /** Lets the wires on the way to a spot glow. @param {Dimension} dimension @param {Spot | undefined} spot @param {number} ticks @param {Set<Spot>} done */
