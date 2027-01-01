@@ -26,6 +26,7 @@
 		"PlayerMixin",
 		"PrimedTntMixin",
 		"SensingMixin",
+		"ServerLevelMixin",
 		"ServerPlayerMixin",
 		"ShockedEntityMixin",
 		"SmithingTransformRecipeMixin",
@@ -33,7 +34,8 @@
 		"SwingStateMixin",
 		"TntBlockMixin",
 		"WardenMixin",
-		"WolfMixin"
+		"WolfMixin",
+		"WorkAtPoiMixin"
 	],
 	"client": [
 		"client.AbstractClientPlayerMixin",

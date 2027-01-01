@@ -310,5 +310,7 @@
   "block.quality_of_life.french_press.no_water": "Add a water bottle",
   "block.quality_of_life.french_press.berries": "Dry the berries in a Pan first",
   "block.quality_of_life.french_press.brewing": "Brewing…",
-  "block.quality_of_life.french_press.ready": "Take the coffee with a glass bottle"
+  "block.quality_of_life.french_press.ready": "Take the coffee with a glass bottle",
+  "entity.quality_of_life.villager.barista": "Barista",
+  "subtitles.quality_of_life.entity.villager.work_barista": "Barista works"
 }

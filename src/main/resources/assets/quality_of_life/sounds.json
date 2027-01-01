@@ -324,5 +324,14 @@
         "pitch": 1.6
       }
     ]
+  },
+  "entity.villager.work_barista": {
+    "subtitle": "subtitles.quality_of_life.entity.villager.work_barista",
+    "sounds": [
+      {
+        "name": "minecraft:block.brewing_stand.brew",
+        "type": "event"
+      }
+    ]
   }
 }

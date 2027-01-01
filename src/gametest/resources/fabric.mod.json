@@ -7,6 +7,7 @@
 	"entrypoints": {
 		"fabric-gametest": [
 			"qualityoflife.test.AngryMushlingTest",
+			"qualityoflife.test.BaristaTest",
 			"qualityoflife.test.BrokenItemsTest",
 			"qualityoflife.test.CoffeeTest",
 			"qualityoflife.test.CoffeeWoodGapTest",
