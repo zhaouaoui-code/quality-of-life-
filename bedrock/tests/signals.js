@@ -8,27 +8,36 @@ const state = (block, name) => block.permutation.getState(Q + name);
 let over = false, unloads = 0;
 
 const KINDS = [...["a", "b", "c", "d", "e", "f", "g"].map((letter) => `${Q}test_${letter}`), RESISTOR, `${Q}smoke_tnt`, "minecraft:redstone_lamp", "minecraft:copper_bulb"];
+const ROWS = ["source beside it", "source 3 blocks away", "changes itself", "nothing"];
 test("standing", async (t) => {
-    // In the first row with a stone beside them, in the second alone, in the third with a lamp beside them
-    const beside = ["minecraft:stone", undefined, "minecraft:redstone_lamp"];
     const all = [];
-    KINDS.forEach((type, k) => beside.forEach((other, row) => {
-        for (let n = 0; n < 8; n++) all.push({ type, row, x: -33 + k * 6, z: -34 + row * 24 + n * 3, other });
+    KINDS.forEach((type, k) => ROWS.forEach((_, row) => {
+        for (let n = 0; n < 4; n++) all.push({ type, row, x: -33 + k * 6, z: -34 + row * 20 + n * 4 });
     }));
-    for (const { type, x, z, other } of all) {
-        t.set(x, 0, z, type);
-        if (other) t.set(x, 0, z + 1, other);
+    for (const { type, x, z } of all) t.set(x, 0, z, type);
+    const isDead = ({ type, x, z }) => { const block = t.block(x, 0, z); return block.typeId !== "minecraft:air" && !/lit_/.test(block.typeId) && block.getRedstonePower() === undefined; };
+    for (let round = 0; round < 40; round++) {
+        await t.wait(20 + round % 5);
+        const on = round % 2 === 0;
+        for (const one of all) {
+            const { type, row, x, z } = one;
+            if (row === 0 && type !== `${Q}smoke_tnt`) t.set(x, 0, z + 1, on ? "minecraft:redstone_block" : "minecraft:air");
+            if (row === 1) t.set(x + 3, 0, z, on ? "minecraft:redstone_block" : "minecraft:air");
+            if (row === 2 && /test_[a-e]|resistor/.test(type)) { const block = t.block(x, 0, z), name = `${Q}open`; block.setPermutation(block.permutation.withState(name, !block.permutation.getState(name))); }
+        }
+        if (round % 5 === 4) {
+            await t.wait(6);
+            t.log("after", String(unloads), "unloads, dead:", KINDS.map((type) => `${type.replace(/^.*:(test_)?/, "")} ${ROWS.map((_, row) => all.filter((one) => one.type === type && one.row === row && isDead(one)).length).join("/")}`).join(" | "));
+        }
     }
-    for (let round = 0; round < 7; round++) {
-        await t.wait(round ? 200 : 10);
-        const alive = KINDS.map((type) => `${type.replace(/^.*:(test_)?/, "")} ${beside.map((_, row) => all.filter((one) => one.type === type && one.row === row && t.block(one.x, 0, one.z).getRedstonePower() !== undefined).length).join("/")}`);
-        t.log("after", String(unloads), "unloads", alive.join(" | "));
-    }
-    // Does it come back if the block changes?
-    const dead = all.filter((one) => /test_[a-e]/.test(one.type) && t.block(one.x, 0, one.z).getRedstonePower() === undefined);
-    for (const { x, z } of dead) { const block = t.block(x, 0, z); block.setPermutation(block.permutation.withState(`${Q}open`, true)); }
-    await t.wait(5);
-    t.log("dead", String(dead.length), "back after a change", String(dead.filter(({ x, z }) => t.block(x, 0, z).getRedstonePower() !== undefined).length));
+    const dead = all.filter(isDead);
+    for (const { type, x, z } of dead) { const block = t.block(x, 0, z), name = `${Q}open`; if (/test_[a-e]|resistor/.test(type)) block.setPermutation(block.permutation.withState(name, !block.permutation.getState(name))); }
+    await t.wait(6);
+    t.log("dead", String(dead.length), "after a change", String(dead.filter(isDead).length));
+    const still = dead.filter(isDead);
+    for (const { x, z } of still) { const block = t.block(x, 0, z), { permutation } = block; block.setType("minecraft:air"); block.setPermutation(permutation); }
+    await t.wait(6);
+    t.log("after placing it again", String(still.filter(isDead).length));
     over = true;
 }, { ticks: 4000 });
 
