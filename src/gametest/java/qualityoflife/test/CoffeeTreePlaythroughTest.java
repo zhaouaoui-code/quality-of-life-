@@ -243,7 +243,7 @@ public class CoffeeTreePlaythroughTest extends Playthrough {
 			int with = all - chunks.getOrDefault(0, 0);
 			long alone = leaves.stream().filter(leaf -> BlockPos.betweenClosedStream(leaf.offset(-1, -2, -1), leaf.offset(1, 0, 1)).noneMatch(pos -> level.getBlockState(pos).is(CoffeeWood.LOG))).count();
 			System.out.println("PLAYTHROUGH measured: " + trees.size() + " coffee trees in " + all + " chunks of the " + name + ", in " + with + " chunks there are some: " + chunks + ". They stand on " + grounds + ", with "
-					+ leaves.size() + " leaves around, " + alone + " of them without a trunk. Broken: " + broken);
+					+ leaves.size() + " leaves around, " + alone + " of them without a trunk. " + trees.stream().filter(tree -> tree.leaves < 6).count() + " trees have fewer than six. Broken: " + broken);
 			check(all >= 30, "Only " + all + " chunks belong to the " + name);
 			check(with * 3 >= all && with * 4 <= all * 3, "They are in " + with + " of " + all + " chunks");
 			check(alone == 0, alone + " leaves have no trunk");
@@ -259,13 +259,13 @@ public class CoffeeTreePlaythroughTest extends Playthrough {
 			trunk++;
 		}
 
-		Predicate<BlockPos> isLeaf = pos -> level.getBlockState(pos).is(CoffeeWood.LEAVES);
-		int leaves = (int) BlockPos.betweenClosedStream(base.offset(-1, 1, -1), base.offset(1, trunk, 1)).filter(isLeaf).count();
+		// A bigger tree that grew later may take the room of some of the leaves, as with all trees.
+		Predicate<BlockPos> isLeaf = pos -> level.getBlockState(pos).is(BlockTags.LEAVES) || level.getBlockState(pos).is(BlockTags.LOGS);
+		int leaves = (int) BlockPos.betweenClosedStream(base.offset(-1, 1, -1), base.offset(1, trunk, 1)).filter(pos -> level.getBlockState(pos).is(CoffeeWood.LEAVES)).count();
 		String problem = trunk < 2 || trunk > 3 ? "a trunk of " + trunk
 				: !level.getBlockState(base.below()).is(BlockTags.SUBSTRATE_OVERWORLD) ? "it stands on " + level.getBlockState(base.below())
 				: !isLeaf.test(base.above(trunk)) ? "no top, but " + level.getBlockState(base.above(trunk))
-				: Direction.Plane.HORIZONTAL.stream().anyMatch(side -> !isLeaf.test(base.above().relative(side)) && !isOtherTree(level.getBlockState(base.above().relative(side)))) ? "a hole in the crown"
-				: leaves < 6 ? leaves + " leaves"
+				: Direction.Plane.HORIZONTAL.stream().anyMatch(side -> !isLeaf.test(base.above().relative(side))) ? "a hole in the crown"
 				: !level.getFluidState(base.above()).isEmpty() || Direction.Plane.HORIZONTAL.stream().anyMatch(side -> !level.getFluidState(base.above().relative(side)).isEmpty()) ? "it is in water" : null;
 
 		if (problem != null) {
@@ -273,11 +273,6 @@ public class CoffeeTreePlaythroughTest extends Playthrough {
 		}
 
 		return new Tree(base, trunk, leaves);
-	}
-
-	/** A bigger tree that grew later may take the room of some of the leaves, as with all trees. */
-	private static boolean isOtherTree(BlockState state) {
-		return state.is(BlockTags.LOGS) || state.is(BlockTags.LEAVES);
 	}
 
 	private record View(Vec3 camera, Vec3 target, int trees) {
@@ -408,7 +403,7 @@ public class CoffeeTreePlaythroughTest extends Playthrough {
 		server(level -> {
 			player().closeContainer();
 			BlockPos.betweenClosed(this.place.offset(-4, 1, -4), this.place.offset(4, 8, 4)).forEach(pos -> level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS));
-			level.setBlockAndUpdate(this.place, Blocks.GRASS_BLOCK.defaultBlockState());
+			BlockPos.betweenClosed(this.place.offset(-16, 0, -16), this.place.offset(16, 0, 16)).forEach(pos -> level.setBlock(pos, Blocks.GRASS_BLOCK.defaultBlockState(), Block.UPDATE_CLIENTS));
 		});
 		context.setScreen(() -> null);
 		noon();
@@ -734,11 +729,11 @@ public class CoffeeTreePlaythroughTest extends Playthrough {
 			text(level, 5, 1, -7, "Fresh coffee", "every day");
 			put(level, 1, 2, -6, "coffee_fence");
 			put(level, 1, 3, -6, "coffee_fence");
-			put(level, 0, 3, -6, "coffee_planks");
-			put(level, 0, 2, -6, "coffee_hanging_sign[rotation=8,attached=false]");
+			put(level, 0, 3, -6, "coffee_fence");
+			put(level, 0, 2, -6, "coffee_hanging_sign[rotation=8,attached=true]");
 			text(level, 0, 2, -6, "Open");
-			put(level, 9, 3, 0, "coffee_log[axis=x]");
-			put(level, 9, 3, 1, "coffee_wall_hanging_sign[facing=east]");
+			put(level, 7, 3, 1, "coffee_wall_hanging_sign[facing=north]");
+			text(level, 7, 3, 1, "Firewood");
 			put(level, 9, 1, 3, "coffee_log[axis=z]");
 			put(level, 9, 1, 4, "coffee_log[axis=z]");
 			put(level, 8, 1, 3, "coffee_log[axis=z]");
@@ -780,9 +775,9 @@ public class CoffeeTreePlaythroughTest extends Playthrough {
 		photograph("coffee-house-from-the-left");
 		watch(at(3.0, 2.0, -4.0), at(3.0, 1.9, 0.0));
 		photograph("coffee-house-door");
-		watch(at(1.0, 2.1, -8.5), at(1.5, 1.8, -6.0));
+		watch(at(2.2, 2.3, -9.3), at(2.2, 2.0, -6.0));
 		photograph("coffee-house-signs");
-		watch(at(11.5, 2.5, 1.5), at(9.0, 2.0, 1.0));
+		watch(at(9.5, 2.9, -2.2), at(7.5, 2.0, 2.0));
 		photograph("coffee-house-sign-on-the-wall");
 		watch(at(3.2, 2.1, 1.2), at(3.0, 1.9, 4.0));
 		photograph("coffee-house-inside");

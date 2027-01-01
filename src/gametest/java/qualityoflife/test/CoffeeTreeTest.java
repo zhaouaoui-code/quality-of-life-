@@ -19,6 +19,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
@@ -73,18 +74,6 @@ public class CoffeeTreeTest {
 
 	@GameTest
 	public void treesLookLikeTrees(GameTestHelper helper) {
-		for (java.nio.file.Path root : net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("minecraft").orElseThrow().getRootPaths()) {
-			for (String name : List.of("oak_leaves", "red_poplar_leaves", "cherry_leaves", "azalea_leaves", "oak_sapling", "oak_door_top", "oak_trapdoor", "short_grass", "red_poplar_leaves_inner")) {
-				java.nio.file.Path file = root.resolve("assets/minecraft/textures/block/" + name + ".png.mcmeta");
-
-				try {
-					System.out.println("PLAYTHROUGH note: " + name + " " + (java.nio.file.Files.exists(file) ? java.nio.file.Files.readString(file).replaceAll("\\s+", "") : "nothing"));
-				} catch (java.io.IOException problem) {
-					throw new AssertionError(problem);
-				}
-			}
-		}
-
 		Set<Set<BlockPos>> shapes = new HashSet<>();
 		Map<Integer, Integer> sizes = new TreeMap<>();
 		Map<Integer, Integer> heights = new TreeMap<>();
@@ -383,7 +372,9 @@ public class CoffeeTreeTest {
 			AbstractBoat boat = helper.spawn(entry.getKey(), PLACE);
 			EntityType<?> poplar = entry.getValue() == CoffeeWood.BOAT_ITEM ? EntityTypes.POPLAR_BOAT : EntityTypes.POPLAR_CHEST_BOAT;
 			helper.assertTrue(boat.getPickResult().is(entry.getValue()), "It is a " + boat.getPickResult());
-			helper.assertTrue(boat.getType().getDimensions().toString().equals(poplar.getDimensions().toString()), boat.getType().getDimensions() + " is not as big as others with " + poplar.getDimensions());
+			EntityDimensions size = boat.getType().getDimensions();
+			EntityDimensions expected = poplar.getDimensions();
+			helper.assertTrue(size.width() == expected.width() && size.height() == expected.height() && size.eyeHeight() == expected.eyeHeight(), size + " is not as big as others with " + expected);
 			helper.assertTrue(boat.getType().clientTrackingRange() == poplar.clientTrackingRange() && boat.getType().updateInterval() == poplar.updateInterval(), "It is seen from " + boat.getType().clientTrackingRange() + " chunks");
 
 			if (boat instanceof AbstractChestBoat chest) {
