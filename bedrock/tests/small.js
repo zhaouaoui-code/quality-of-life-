@@ -82,15 +82,37 @@ test("hoglins keep away from a warped fungus that grows", async (t) => {
     await scare(t);
 }, { dimension: "nether", ticks: 700 });
 
-test("hoglins attack those without a warped fungus", async (t) => {
+/** Waits until somebody gets hurt. @returns after how many ticks, or 0 if nothing happened */
+async function hurt(t, p) {
+    for (let n = 1; n <= 900; n++) {
+        await t.wait(1);
+        if (t.health(p) < 20) return n;
+    }
+    return 0;
+}
+
+test("hoglins attack those without a warped fungus, and calm down when they see one", async (t) => {
     const p = t.player(0, 0, 0);
     await t.wait(20);
     const hoglin = t.spawn("minecraft:hoglin", 4, 0, 0);
-    let hit = 0;
-    for (let n = 1; n <= 900 && hit === 0; n++) {
-        await t.wait(1);
-        if (t.health(p) < 20) hit = n;
-    }
-    t.log("hit after", hit, "at", t.relative(hoglin.location));
+    const hit = await hurt(t, p);
     t.ok(hit > 0, "it attacks");
+    t.equal(hoglin.target?.id, p.id, "whom it attacks");
+    p.setItem(new ItemStack("minecraft:warped_fungus"), 0, true);
+    await t.wait(20);
+    const health = t.health(p);
+    const apart = () => Math.hypot(hoglin.location.x - p.location.x, hoglin.location.z - p.location.z);
+    await t.until(() => apart() > 7, 300, "it backs off");
+    await t.wait(60);
+    t.log("hit after", hit, "health", health, t.health(p), "apart", apart());
+    t.ok(apart() > 6, `it stays away: ${apart()}`);
+    t.ok(t.health(p) >= health, "no more hits");
+}, { dimension: "nether", ticks: 1500 });
+
+test("zoglins don't care about a warped fungus", async (t) => {
+    const p = t.player(0, 0, 0);
+    p.setItem(new ItemStack("minecraft:warped_fungus"), 0, true);
+    await t.wait(20);
+    t.spawn("minecraft:zoglin", 4, 0, 0);
+    t.ok(await hurt(t, p) > 0, "it attacks");
 }, { dimension: "nether", ticks: 1200 });
