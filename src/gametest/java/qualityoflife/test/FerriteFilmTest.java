@@ -165,7 +165,7 @@ public class FerriteFilmTest extends CaveFilms {
 		BlockPos feet = onServer(level -> player().blockPosition());
 		System.out.println("PLAYTHROUGH measured: beside the spike at " + cave.show().toShortString() + " one comes into the cave after " + (top - feet.getY()) + " blocks");
 		check(cave.isHollow(feet), "The player came to " + feet);
-		server(level -> Caves.light(level, cave, 7, Set.of(feet)));
+		server(level -> Caves.light(level, cave, 6, Set.of(feet)));
 		context.waitTicks(20);
 		lookAt(onServer(level -> furthest(level, Vec3.atBottomCenterOf(feet).add(0.0, EYES, 0.0))));
 		photograph("ferrite-below-the-spike");
@@ -209,7 +209,7 @@ public class FerriteFilmTest extends CaveFilms {
 		FerriteCavePiece cave = best;
 		List<BlockPos> steps = way;
 		goTo(Level.OVERWORLD, cave.room().getX() + 0.5, cave.room().getY(), cave.room().getZ() + 0.5);
-		server(level -> Caves.light(level, cave, 8, Set.copyOf(steps)));
+		server(level -> Caves.light(level, cave, 6, Set.copyOf(steps)));
 		hold(new ItemStack(Items.TORCH, 32), GameType.CREATIVE);
 		System.out.println("PLAYTHROUGH measured: the way through the " + Caves.size(cave) + " cave at " + cave.show().toShortString() + " has " + steps.size() + " blocks, of which " + steps.stream().filter(cave::isHollow).count() + " are in it");
 		glide(Vec3.atBottomCenterOf(steps.getFirst()), Vec3.atBottomCenterOf(steps.get(5)).add(0.0, 1.2, 0.0));
@@ -236,7 +236,7 @@ public class FerriteFilmTest extends CaveFilms {
 
 			seen.add(cave);
 			photograph("ferrite-opening-outside");
-			server(level -> Caves.light(level, cave, 8, Set.copyOf(steps)));
+			server(level -> Caves.light(level, cave, 6, Set.copyOf(steps)));
 			hold(new ItemStack(Items.TORCH, 32), GameType.CREATIVE);
 			context.waitTicks(10);
 			this.frame = 0;

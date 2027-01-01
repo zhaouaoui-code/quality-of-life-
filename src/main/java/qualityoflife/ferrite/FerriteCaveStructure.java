@@ -1,5 +1,6 @@
 package qualityoflife.ferrite;
 
+import java.util.Arrays;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
@@ -147,6 +148,7 @@ public class FerriteCaveStructure extends Structure implements Findable {
 		private final GenerationContext context;
 		private final @Nullable RandomSpreadStructurePlacement placement;
 		private final BiomeResolver biomes;
+		private final Tunnels tunnels;
 		private final int biomeHeight;
 
 		private Land(GenerationContext context, @Nullable RandomSpreadStructurePlacement placement) {
@@ -155,6 +157,7 @@ public class FerriteCaveStructure extends Structure implements Findable {
 			// The one of the context is made for the surroundings of a single chunk.
 			biomes = context.biomeSource().createUncachedResolver(context.randomState());
 			biomeHeight = biomeHeight(context.chunkGenerator(), context.heightAccessor());
+			tunnels = new Tunnels(context, biomes);
 		}
 
 		@Override
@@ -191,7 +194,7 @@ public class FerriteCaveStructure extends Structure implements Findable {
 		/** Also a little further away from the middle, and no lake above it. */
 		private boolean isHigh(int chunkX, int chunkZ) {
 			for (int i = 0; i < 9; i += 2) {
-				byte[] column = column(chunkX * 16 + 8 + (i / 3 - 1) * 12, chunkZ * 16 + 8 + (i % 3 - 1) * 12);
+				byte[] column = columnWithoutTunnels(chunkX * 16 + 8 + (i / 3 - 1) * 12, chunkZ * 16 + 8 + (i % 3 - 1) * 12);
 
 				if (column.length + BOTTOM < LOWEST_GROUND || column[column.length - 1] == FLUID) {
 					return false;
@@ -234,6 +237,18 @@ public class FerriteCaveStructure extends Structure implements Findable {
 
 		@Override
 		public byte[] column(int x, int z) {
+			byte[] column = columnWithoutTunnels(x, z);
+			tunnels.cut(x, z, column);
+			int length = column.length;
+
+			while (length > 0 && column[length - 1] == AIR) {
+				length--;
+			}
+
+			return length == column.length ? column : Arrays.copyOf(column, length);
+		}
+
+		private byte[] columnWithoutTunnels(int x, int z) {
 			NoiseColumn blocks = context.chunkGenerator().getBaseColumn(x, z, context.heightAccessor(), context.randomState());
 			int top = context.heightAccessor().getMaxY();
 

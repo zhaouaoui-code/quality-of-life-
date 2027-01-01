@@ -31,7 +31,7 @@ import qualityoflife.ferrite.FerriteCavePiece;
 /** Ferrite caves below pale gardens, the ores in them, and what the game itself puts into them, compared with the same land without them. */
 public class FerriteLandTest extends CaveFilms {
 	private static final String SEED = "7";
-	private static final int CAVES = 9;
+	private static final int CAVES = 14;
 	private static final List<Item> TREASURES = List.of(Items.COAL, Items.RAW_COPPER, Items.RAW_IRON, Items.RAW_GOLD, Items.REDSTONE, Items.LAPIS_LAZULI, Items.DIAMOND, Items.EMERALD);
 	/** What the game has put where each cave is. */
 	private final Map<FerriteCavePiece, Map<String, Set<BlockPos>>> made = new LinkedHashMap<>();
@@ -43,13 +43,8 @@ public class FerriteLandTest extends CaveFilms {
 		}
 
 		this.context = context;
-		play("8", () -> {
-			step("caves of 8", this::findCaves);
-			step("land of 8", () -> writeLand("8"));
-		});
 		play(SEED, () -> {
 			step("caves of " + SEED, this::findCaves);
-			step("land of " + SEED, () -> writeLand(SEED));
 			step("below pale gardens from above", () -> photographAbove("ferrite-pale", somePale(CaveLook.OPENING, CaveLook.SPIKE, CaveLook.OPENING, CaveLook.SPIKE, CaveLook.HIDDEN)));
 			step("below pale gardens from inside", () -> photographInside("ferrite-pale", pale.stream().sorted(Comparator.comparingInt(cave -> -cave.cave().getXSpan() * cave.cave().getZSpan())).limit(3).toList()));
 			step("blocks below pale gardens", () -> measure("pale gardens", pale));
@@ -67,11 +62,6 @@ public class FerriteLandTest extends CaveFilms {
 		}
 
 		finish();
-	}
-
-	private void writeLand(String seed) {
-		pale.forEach(cave -> server(level -> LandDump.write(level, cave, "pale" + seed)));
-		caves.forEach(cave -> server(level -> LandDump.write(level, cave, "cherry" + seed)));
 	}
 
 	private List<FerriteCavePiece> somePale(CaveLook... looks) {

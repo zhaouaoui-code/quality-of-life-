@@ -133,11 +133,13 @@ public class FerriteCavePiece extends StructurePiece {
 		ChunkAccess chunk = level.getChunk(chunkPos.x(), chunkPos.z());
 		byte[] kinds = new byte[model.sizeY];
 		List<BlockPos> gone = new ArrayList<>();
+		List<BoundingBox> tunnels = structures.startsForStructure(chunkPos.x(), chunkPos.z(), other -> !(other instanceof FerriteCaveStructure)).stream()
+				.flatMap(start -> start.getPieces().stream()).map(StructurePiece::getBoundingBox).filter(other -> other.intersects(box)).toList();
 
 		for (int x = Math.max(box.minX(), model.minX - CaveModel.MARGIN); x <= Math.min(box.maxX(), model.minX + model.sizeX + CaveModel.MARGIN); x++) {
 			for (int z = Math.max(box.minZ(), model.minZ - CaveModel.MARGIN); z <= Math.min(box.maxZ(), model.minZ + model.sizeZ + CaveModel.MARGIN); z++) {
 				model.column(x, z, kinds);
-				new Column(level, chunk, x, z, kinds, gone).make();
+				new Column(level, chunk, x, z, kinds, gone, tunnels).make();
 			}
 		}
 
@@ -269,17 +271,20 @@ public class FerriteCavePiece extends StructurePiece {
 		private final byte[] kinds;
 		/** Where there is something else now, so that what stood or hung there has lost its hold. */
 		private final List<BlockPos> gone;
+		/** Of mineshafts and the like, which are made after this. */
+		private final List<BoundingBox> tunnels;
 		private final BlockPos.MutableBlockPos pos;
 		/** The highest block of the land, without trees and the like. */
 		private final int ground;
 		/** Under water and under a tree of another chunk the cave never comes up to the ground. */
 		private final boolean isFree;
 
-		private Column(WorldGenLevel level, ChunkAccess chunk, int x, int z, byte[] kinds, List<BlockPos> gone) {
+		private Column(WorldGenLevel level, ChunkAccess chunk, int x, int z, byte[] kinds, List<BlockPos> gone, List<BoundingBox> tunnels) {
 			this.level = level;
 			this.chunk = chunk;
 			this.kinds = kinds;
 			this.gone = gone;
+			this.tunnels = tunnels;
 			// The game only keeps the other one once a chunk is done, as for the place command.
 			pos = new BlockPos.MutableBlockPos(x, chunk.getHeight(chunk instanceof ProtoChunk ? Heightmap.Types.WORLD_SURFACE_WG : Heightmap.Types.WORLD_SURFACE, x, z), z);
 
@@ -385,7 +390,8 @@ public class FerriteCavePiece extends StructurePiece {
 						top++;
 					}
 
-					boolean hangs = isLand(chunk.getBlockState(pos.atY(top)));
+					BlockPos roof = pos.atY(top);
+					boolean hangs = isLand(chunk.getBlockState(roof)) && tunnels.stream().noneMatch(tunnel -> tunnel.isInside(roof));
 					BlockState vine = isLowest ? Blocks.CAVE_VINES.defaultBlockState().setValue(CaveVinesBlock.AGE, 20 + (int) (grain * 6)) : Blocks.CAVE_VINES_PLANT.defaultBlockState();
 					set(hangs ? vine.setValue(CaveVines.BERRIES, isLowest || grain < 0.5) : CAVE_AIR);
 				}
