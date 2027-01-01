@@ -547,6 +547,16 @@ test("the mobs of this add-on and bigger ones", async (t) => {
         found[type] = { one, both, most };
         t.log(type, { one, both, worn: wearOf(other(player)) });
         if (type === LORD) {
+            // His script looks at how strong a hit is said to be
+            face(t, two);
+            full(victim);
+            await t.wait(13);
+            face(t, two);
+            const losses = await clickWith(t, two, [[1, () => victim.applyDamage(15, { cause: entityAttack, damagingEntity: player })]]);
+            t.log("a Shroom Lord who is hit harder in between", losses);
+            t.ok(losses[1] > 7, "the stronger hit");
+            t.near(losses[3], one[0], 0.02, "the second hit on a Shroom Lord after a stronger one");
+            t.ok(victim.getProperty(`${Q}act`) !== 9, "he goes on fighting");
             healthOf(victim).setCurrentValue(10);
             await t.wait(13);
             player.attackEntity(victim);
