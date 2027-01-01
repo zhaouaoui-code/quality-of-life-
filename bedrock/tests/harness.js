@@ -144,20 +144,27 @@ export class Test {
         const { x, y, z } = this.origin;
         this.area = `test${this.index}`;
         const places = [-40, -24, -8, 8, 24, 40];
-        const loaded = () => places.every((dx) => places.every((dz) => this.dimension.isChunkLoaded({ x: x + dx, y, z: z + dz })));
+        const loaded = () => places.reduce((n, dx) => n + places.filter((dz) => this.dimension.isChunkLoaded({ x: x + dx, y, z: z + dz })).length, 0);
+        const all = places.length ** 2;
         const load = () => this.dimension.runCommand(`tickingarea add circle ${x} ${y} ${z} 4 ${this.area} true`);
         load();
-        for (let i = 1; i <= 400 && !loaded(); i++) {
+        for (let i = 1, before = 0, next = 80, patience = 80; i <= 1000 && loaded() < all; i++) {
             await system.waitTicks(1);
             // Land next to a player who left at this moment is unloaded with the land around that player, and has to be asked for again.
-            if (i % 80 === 0) {
+            // But a world with real land has to be made first, which takes longer.
+            if (i < next) continue;
+            const now = loaded();
+            if (now <= before) {
                 this.dimension.runCommand(`tickingarea remove ${this.area}`);
                 await system.waitTicks(5);
                 load();
+                patience *= 2;
                 this.log("asked for the land again after", i);
             }
+            before = now;
+            next = i + patience;
         }
-        if (!loaded()) this.log("not all of the land is loaded");
+        if (loaded() < all) this.log("not all of the land is loaded");
         if (this.entry.dimension !== "overworld") {
             for (const y of [0, 10]) this.fill(-20, y, -20, 20, y + 9, 20, "minecraft:air");
             this.fill(-20, -1, -20, 20, -1, 20, "minecraft:stone");
