@@ -131,7 +131,8 @@ public class BaristaTest {
 
 	private static GameTestSequence whenItWorksAt(GameTestHelper helper, Villager villager, BlockPos press) {
 		return helper.startSequence().thenWaitUntil(() -> helper.assertTrue(worksAt(helper, villager, press),
-				"It is " + villager.getVillagerData() + " at " + villager.getBrain().getMemory(MemoryModuleType.JOB_SITE)));
+				"It is a " + villager.getVillagerData().profession().getRegisteredName() + " at " + helper.relativeVec(villager.position()) + " with a job at "
+						+ villager.getBrain().getMemory(MemoryModuleType.JOB_SITE) + " and perhaps one at " + villager.getBrain().getMemory(MemoryModuleType.POTENTIAL_JOB_SITE)));
 	}
 
 	/** For the messages of tests that fail. */

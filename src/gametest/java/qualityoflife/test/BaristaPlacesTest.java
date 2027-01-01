@@ -2,10 +2,14 @@ package qualityoflife.test;
 
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.DoubleStream;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import com.mojang.datafixers.util.Pair;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -134,6 +138,57 @@ public class BaristaPlacesTest {
 			villager.getNavigation().stop();
 			helper.assertTrue(Barista.findPressOnCounter(villager, places).filter(path -> path.canReach() && path.getTarget().equals(press)).isPresent(), "It finds no way in the same room");
 			leave(helper, corner);
+		}).thenSucceed();
+	}
+
+	/** Nine blocks of floor, and in the middle of the wall behind them a press on a counter that only reaches from one side. This is the press. */
+	private static BlockPos kiosk(ServerLevel level, BlockPos corner) {
+		for (BlockPos pos : BlockPos.betweenClosed(0, 0, 0, 4, 2, 4)) {
+			level.setBlockAndUpdate(corner.offset(pos), (pos.getX() % 4 == 0 || pos.getZ() % 4 == 0 ? Blocks.STONE_BRICKS : Blocks.AIR).defaultBlockState());
+		}
+
+		BlockPos press = corner.offset(2, 1, 4);
+		level.setBlockAndUpdate(press.below(), Blocks.OAK_PLANKS.defaultBlockState());
+		level.setBlockAndUpdate(press, Coffee.FRENCH_PRESS.defaultBlockState());
+		return press;
+	}
+
+	/** They stop as soon as they are in the block in front of the counter, and in the rear part of it the game finds a press that stands so high too far away. */
+	@GameTest(maxTicks = 600, environment = QualityOfLifeTests.DAY)
+	public void fromAllOverInFrontOfACounter(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		BlockPos land = land(helper, 25);
+		// Eight are there already, and eight come diagonally, four from each side.
+		List<Vec3> starts = Stream.concat(DoubleStream.of(-0.42, -0.3, -0.15, 0.0, 0.05, 0.2, 0.35, 0.44).mapToObj(x -> new Vec3(2.5 + x, 0.0, 3.08)),
+				DoubleStream.of(0.2, 0.3, 0.4, 0.5).boxed().flatMap(way -> Stream.of(new Vec3(2.0 - way, 0.0, 3.0 - way), new Vec3(3.0 + way, 0.0, 3.0 - way)))).toList();
+		List<Worker> workers = new ArrayList<>();
+		Map<Worker, Double> distances = new HashMap<>();
+
+		for (int i = 0; i < starts.size(); i++) {
+			BlockPos corner = land.offset(i % 4 * 4, 0, i / 4 * 5);
+			BlockPos press = kiosk(level, corner);
+			workers.add(new Worker(villager(level, Vec3.atLowerCornerOf(corner).add(starts.get(i))), press, corner));
+		}
+
+		helper.onEachTick(() -> {
+			for (int i = 0; i < workers.size(); i++) {
+				Worker worker = workers.get(i);
+
+				if (worksAt(worker.villager, worker.press)) {
+					distances.putIfAbsent(worker, worker.villager.position().distanceTo(Vec3.atCenterOf(worker.press)));
+				} else if (!worker.villager.getBrain().hasMemoryValue(MemoryModuleType.POTENTIAL_JOB_SITE)) {
+					// So that it doesn't stroll before it has noticed the press.
+					worker.villager.getNavigation().stop();
+					worker.villager.setDeltaMovement(Vec3.ZERO);
+					worker.villager.snapTo(Vec3.atLowerCornerOf(worker.corner).add(starts.get(i)));
+				}
+			}
+		});
+		helper.startSequence().thenExecuteAfter(550, () -> {
+			workers.forEach(worker -> System.out.println("PLAYTHROUGH measured: at a counter " + worker.villager.position().distanceTo(Vec3.atCenterOf(worker.press)) + " from the press. "
+					+ describe(worker.villager, worker.corner)));
+			System.out.println("PLAYTHROUGH measured: " + distances.size() + " of " + workers.size() + " got the job, at " + distances.values().stream().sorted().toList());
+			leave(helper, land);
 		}).thenSucceed();
 	}
 

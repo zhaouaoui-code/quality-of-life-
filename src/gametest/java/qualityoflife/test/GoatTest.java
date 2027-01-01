@@ -341,10 +341,11 @@ public class GoatTest {
 		Herder owner = player(helper, 4.5, 5.5, ItemStack.EMPTY);
 		Goat goat = tameGoat(helper, owner, 3.5, 3.5);
 		Goat staying = tameGoat(helper, owner, 3.5, 7.5);
-		Goat riding = tameGoat(helper, owner, 5.5, 5.5);
+		// Away from where the first one walks, or it gets into the boat as well.
+		Goat riding = tameGoat(helper, owner, 1.5, 9.5);
 		Goat wild = wildGoat(helper, 2.5, 5.5);
 		use(owner, staying);
-		Entity boat = put(helper, EntityTypes.OAK_BOAT, 5.5, 1.0, 5.5);
+		Entity boat = put(helper, EntityTypes.OAK_BOAT, 1.5, 1.0, 9.5);
 		helper.assertTrue(riding.startRiding(boat), "It doesn't get into the boat");
 		owner.snapTo(helper.absoluteVec(new Vec3(25.5, 1.0, 5.5)));
 		boolean[] came = {false};
