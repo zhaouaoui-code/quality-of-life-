@@ -197,6 +197,19 @@ test("no Colory where somebody has built", async (t) => {
     t.equal(seedsLeft(t), 0, "hidden blocks that are left");
 }, { ticks: 2400 });
 
+test("the light of gremlins in a cave keeps no Colory away", async (t) => {
+    await cave(t);
+    // It goes out by itself where nobody shines
+    const clock = system.runInterval(() => {
+        for (let x = -18; x <= 18; x += 6) for (let z = 2; z <= 32; z += 6) if (t.block(x, 0, z)?.isAir) t.set(x, 0, z, "quality_of_life:gremlin_glow");
+    });
+    t.cleanup.push(() => system.clearRun(clock));
+    const dome = await visited(t);
+    system.clearRun(clock);
+    t.ok(dome, "there is no dome");
+    t.equal(inspect(dome).wrong.join("; "), "", "what is wrong with it");
+}, { ticks: 2400 });
+
 test("no Colory beside water and lava", async (t) => {
     await cave(t);
     t.fill(-20, 0, 1, 20, 0, 33, "minecraft:water");
