@@ -1,6 +1,6 @@
 // The door, the trapdoor and the fence gate: they open by hand and with redstone.
 import { Direction } from "@minecraft/server";
-import { hasPower, nameOf, Watch } from "../lib/redstone.js";
+import { around, hasPower, nameOf, Watch } from "../lib/redstone.js";
 import { AROUND, beside, change, changed, facing, isStable, isWhole, popOff, sound, stateOf, toLeft, toRight } from "./blocks.js";
 import { DOOR, GATE, TRAPDOOR } from "./kinds.js";
 
@@ -27,10 +27,7 @@ function open(block, states) {
 }
 
 /** Everything around it. @param {Block} block */
-const neighborsOf = (block) => partsOf(block).flatMap((part) => Object.values(Direction).flatMap((side) => {
-    const other = beside(part, side);
-    return other && other.typeId !== block.typeId ? [{ other, way: side.toLowerCase() }] : [];
-}));
+const neighborsOf = (block) => partsOf(block).flatMap(around).filter(({ other }) => other.typeId !== block.typeId);
 
 const TRIES = 5;
 /** @type {Map<string, number>} How often something was joined to the redstone again that doesn't hear the power beside it, which can also run past it. */
@@ -61,7 +58,7 @@ function listenAgain(block) {
 
 /** @type {BlockCustomComponent} The game also tells it while the land is being unloaded. */
 const follower = {
-    onRedstoneUpdate: ({ block }) => block.isValid && watch.start(partsOf(block)[0]),
+    onRedstoneUpdate: ({ block, powerLevel }) => block.isValid && watch.hear(partsOf(block)[0], powerLevel),
     // One half of a door speaks for both
     onTick: ({ block }) => stateOf(block, "minecraft:multi_block_part") || listenAgain(block),
 };

@@ -421,23 +421,18 @@ test("resistors count every quick signal, like copper bulbs", async (t) => {
     }
     await t.wait(20);
     const isOpen = ([, x, z, ours]) => (ours ? state(t.block(x, 0, z), "open") : t.block(x, 0, z).permutation.getState("lit")), sums = kinds.map(() => 0);
-    let seen = [];
-    const power = (x, z) => t.block(x, 0, z).getRedstonePower() ?? "-";
-    const trace = () => { const r = [1, 9].map((i) => places[i * 2 + 1]).map((place) => `${power(place[1], place[2] + 2)},${power(place[1], place[2] + 1)},${power(place[1], place[2])},${state(t.block(place[1], 0, place[2]), "powered") ? "P" : "p"}${isOpen(place) ? "O" : "o"}`).join(" ") + (isOpen(places[2]) ? "B" : "b"); seen.push(r); };
     for (let round = 0; round < 60; round++) {
-        seen = [];
         const pulses = 1 + round % 3, length = 2 + round % 5, before = places.map(isOpen);
         for (let i = 0; i < pulses * 2; i++) {
             for (const [kind, x, z] of places) give(kind, x, z, i % 2 === 0);
-            for (let k = 0; k < length; k++) { await t.wait(1); trace(); }
+            await t.wait(length);
         }
-        for (let k = 0; k < 14; k++) { await t.wait(1); trace(); }
+        await t.wait(14);
         const turned = places.map((place, i) => isOpen(place) !== before[i]);
-        if (round === 15 || places.some((_, i) => i % 2 === 0 && turned[i] !== turned[i + 1])) t.log("round", round, seen.join(" | "));
         for (let i = 0; i < places.length; i += 2) {
             const [kind] = places[i];
             if (turned[i]) sums[kind]++;
-            if (turned[i] !== turned[i + 1]) (missed[kinds[kind]] ??= []).push(`${pulses} of ${length} in round ${round} bulb ${turned[i]}`);
+            if (turned[i] !== turned[i + 1]) (missed[kinds[kind]] ??= []).push(`${pulses} of ${length}`);
         }
     }
     t.log("times that bulbs changed in 60 rounds:", sums, "unlike them:", missed);
@@ -445,6 +440,31 @@ test("resistors count every quick signal, like copper bulbs", async (t) => {
     t.equal(JSON.stringify(missed), "{}", "signals missed");
     // Beside a test that unloads land the game itself loses some signals
 }, { ticks: 3000, alone: true });
+
+test("resistors only hear redstone at their two sides", async (t) => {
+    // At the sides are a lever behind a stone and dust, both without power
+    t.set(0, 1, 0, RESISTOR, { [`${Q}axis`]: "x" });
+    for (const dx of [-1, 1]) t.set(dx, 1, 0, WIRE);
+    t.set(0, 1, 1, "minecraft:stone");
+    t.set(0, 1, 2, "minecraft:lever", { lever_direction: "south" });
+    t.set(0, 1, -1, "minecraft:redstone_wire");
+    await t.wait(20);
+    for (const [what, y] of [["below", 0], ["above", 2]]) {
+        const type = t.block(0, y, 0).typeId;
+        for (const length of [3, 4, 5, 20]) {
+            t.set(0, y, 0, "minecraft:redstone_block");
+            await t.wait(length);
+            t.set(0, y, 0, type);
+            await t.wait(16);
+            t.equal(state(t.block(0, 1, 0), "open"), false, `a signal of ${length} ticks ${what}`);
+        }
+    }
+    t.set(0, 1, 2, "minecraft:lever", { lever_direction: "south", open_bit: true });
+    await t.wait(2);
+    t.set(0, 1, 2, "minecraft:lever", { lever_direction: "south" });
+    await t.wait(8);
+    t.equal(state(t.block(0, 1, 0), "open"), true, "a signal at its side");
+});
 
 test("resistors don't count a signal twice that only gets stronger and weaker", async (t) => {
     const BULB = "minecraft:copper_bulb", places = [[-9, false, false], [-3, true, false], [3, false, true], [9, true, true]], turned = [0, 0, 0, 0];

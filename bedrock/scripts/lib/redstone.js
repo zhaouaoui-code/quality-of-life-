@@ -19,8 +19,16 @@ export const hasPower = (block) => (block.getRedstonePower() ?? 0) > 0;
 const IS_SOURCE = /(redstone_block|lever|button|pressure_plate|redstone_torch|daylight_detector|daylight_detector_inverted|trapped_chest|target|lectern|sculk_sensor|detector_rail|tripwire_hook)$/;
 /** @type {Record<string, import("@minecraft/server").Vector3>} */
 const STEPS = { down: { x: 0, y: -1, z: 0 }, up: { x: 0, y: 1, z: 0 }, north: { x: 0, y: 0, z: -1 }, south: { x: 0, y: 0, z: 1 }, west: { x: -1, y: 0, z: 0 }, east: { x: 1, y: 0, z: 0 } };
+/** @type {Record<string, string>} */
+const OPPOSITE = { down: "up", up: "down", north: "south", south: "north", west: "east", east: "west" };
 /** What the numbers of `facing_direction` mean. */
 const FACINGS = Object.keys(STEPS);
+
+/** What is at the six sides of a block. @param {Block} block @returns {Neighbor[]} */
+export const around = ({ dimension, location: { x, y, z } }) => Object.entries(STEPS).flatMap(([way, step]) => {
+    const other = blockAt(dimension, { x: x + step.x, y: y + step.y, z: z + step.z });
+    return other ? [{ other, way }] : [];
+});
 
 /** @param {Neighbor} neighbor */
 const looksAtUs = ({ other: { permutation }, way }) => (permutation.getState("minecraft:cardinal_direction") ?? permutation.getState("minecraft:facing_direction")) === way;
@@ -42,14 +50,9 @@ function gives(neighbor) {
     if (GIVES_AHEAD.test(typeId)) return looksAtUs(neighbor);
     // A torch gives nothing to what it stands on
     if (IS_SOURCE.test(typeId)) return !(way === "up" && typeId.endsWith("redstone_torch"));
-    const { x, y, z } = other.location;
-    const around = Object.entries(STEPS).flatMap(([side, step]) => {
-        const beside = blockAt(other.dimension, { x: x + step.x, y: y + step.y, z: z + step.z });
-        return beside ? [{ other: beside, way: side }] : [];
-    });
-    const chargers = around.filter(charges);
+    const others = around(other).filter((beside) => beside.way !== OPPOSITE[way]), chargers = others.filter(charges);
     // A stone keeps the power of a lever for a moment after that is off
-    return chargers.some((charger) => hasPower(charger.other)) || (chargers.length > 0 && !around.some((beside) => hasPower(beside.other)));
+    return chargers.some((charger) => hasPower(charger.other)) || (chargers.length > 0 && !others.some((beside) => hasPower(beside.other)));
 }
 
 const JOINS_IN = 3, WATCH_FOR = 12;
@@ -65,6 +68,14 @@ export class Watch {
         /** @type {Map<string, {dimension: import("@minecraft/server").Dimension, location: import("@minecraft/server").Vector3, joined: number, until: number}>} */
         this.blocks = new Map();
         this.isLooking = false;
+        this.isTold = false;
+    }
+
+    /** When the game tells about a signal. That of a very quick one comes when it is over already, which matters as long as nobody has looked. @param {Block} block @param {number} power */
+    hear(block, power) {
+        this.isTold = power > 0 && !this.blocks.has(nameOf(block));
+        this.start(block);
+        this.isTold = false;
     }
 
     /** @param {Block} block @param {boolean} [hasChanged] whether the block itself has changed just now */
@@ -79,7 +90,10 @@ export class Watch {
     /** Whether a block gets power from its neighbors, or undefined as long as nobody can tell. @param {Block[]} parts all blocks that belong to it, the one that is watched first @param {Neighbor[]} neighbors */
     isPowered(parts, neighbors) {
         const powered = neighbors.filter(({ other }) => hasPower(other));
-        if (!powered.length) return false;
+        if (!powered.length) {
+            const isFromElsewhere = () => around(parts[0]).some(({ other }) => hasPower(other));
+            return this.isTold && !isFromElsewhere() && neighbors.some((neighbor) => neighbor.other.typeId === "minecraft:redstone_wire" || gives(neighbor));
+        }
         if (powered.some(gives) || parts.some(hasPower)) return true;
         return (this.blocks.get(nameOf(parts[0]))?.joined ?? 0) <= system.currentTick ? false : undefined;
     }

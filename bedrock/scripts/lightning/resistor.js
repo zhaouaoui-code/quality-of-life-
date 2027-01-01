@@ -118,7 +118,7 @@ export const resistor = {
         watch.start(block);
     },
     /** The game also tells it while the land is being unloaded. */
-    onRedstoneUpdate: ({ block }) => block.isValid && watch.start(block),
+    onRedstoneUpdate: ({ block, powerLevel }) => block.isValid && watch.hear(block, powerLevel),
     /** The game doesn't always tell about a signal. */
     onTick: ({ block }) => look(block),
 };
