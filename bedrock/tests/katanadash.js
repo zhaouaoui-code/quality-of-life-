@@ -1,4 +1,4 @@
-import { Difficulty, EnchantmentType, EntityDamageCause as Cause, EquipmentSlot, GameMode, ItemStack, system, world } from "@minecraft/server";
+import { Difficulty, EnchantmentType, EntityDamageCause as Cause, EquipmentSlot, GameMode, InputPermissionCategory, ItemStack, system, world } from "@minecraft/server";
 import { test } from "./harness.js";
 
 const M = "minecraft:", Q = "quality_of_life:", SLASH = `${Q}katana`, DASH = `${Q}dash_katana`, COOLDOWN = "quality_of_life_dash_katana";
@@ -695,7 +695,7 @@ test("what it costs", async (t) => {
     // Unbreaking
     let worn = 0;
     for (let i = 0; i < 15; i++) {
-        await dash(t, player, { main: made(DASH, 0, "unbreaking", 3), off: made(DASH, 0, "unbreaking", 3), ticks: 9, wait: 2 });
+        await dash(t, player, { main: made(DASH, 0, "unbreaking", 3), off: made(DASH, 0, "unbreaking", 3), ticks: 12 });
         worn += wearOf(player)[0] + wearOf(player)[1];
     }
     t.log("with Unbreaking III", worn, "instead of", 15 * 4);
@@ -739,6 +739,7 @@ test("when it doesn't work", async (t) => {
     const cart = t.spawn("minecraft:minecart", 5, 0, 5);
     await not("in a minecart", () => cart.getComponent("minecraft:rideable").addRider(player), () => cart.getComponent("minecraft:rideable").ejectRiders());
     await not("in a cobweb", () => t.fill(0, 0, 0, 0, 1, 0, M + "web"), () => t.fill(0, 0, 0, 0, 1, 0, M + "air"));
+    await not("in roots", () => t.set(0, 0, 0, `${Q}slowing_roots`), () => t.set(0, 0, 0, M + "air"));
     t.wear(player, "Chest", "minecraft:elytra");
     await not("while gliding", async () => {
         player.teleport(t.at(0.5, 30, 0.5), { rotation: { x: 0, y: 0 } });
@@ -760,6 +761,38 @@ test("when it doesn't work", async (t) => {
     await t.wait(1);
     t.ok(lossOf(player) > 0, "nothing hurts who rides then");
 }, { ticks: 900 });
+
+test("whoever is stunned, and whoever can't be", async (t) => {
+    const player = await fighter(t), other = t.player(-3, 0, 0, { mode: GameMode.Survival });
+    await t.wait(12);
+    t.hold(other, "minecraft:iron_sword");
+    t.set(-5, 0, 0, `${Q}tesla_coil`, { [`${Q}lit`]: true });
+    await t.wait(3);
+    other.useItemInSlotOnBlock(0, t.at(-5, 0, 0));
+    await t.wait(3);
+    t.log("the sword", JSON.stringify(t.held(other).getRawLore()));
+    const isStunned = () => !player.inputPermissions.isPermissionCategoryEnabled(InputPermissionCategory.Movement);
+    /** The other one comes up and hits them. */
+    const blow = async () => {
+        const { x, y, z } = player.location;
+        other.teleport({ x: x - 1.5, y, z: z + 0.5 }, { facingLocation: player.getHeadLocation() });
+        await t.wait(1);
+        other.attackEntity(player);
+        await t.wait(1);
+    };
+    await dash(t, player, { ticks: 1 });
+    await t.wait(4);
+    await blow();
+    t.ok(lossOf(player) === 0 && !isStunned(), "who dashes is stunned");
+    await t.wait(20);
+    rest(player, 0);
+    await t.wait(8);
+    await blow();
+    t.ok(lossOf(player) > 0 && isStunned(), "the blow does nothing");
+    use(player);
+    t.ok(!(await look(t, player)).dashes, "who is stunned dashes");
+    t.equal(player.getItemCooldown(COOLDOWN), 0, "the recharge of who is stunned");
+}, { ticks: 300 });
 
 test("no clicks and no use meanwhile", async (t) => {
     const player = await fighter(t), husk = still(t, "husk", 0, 3);
