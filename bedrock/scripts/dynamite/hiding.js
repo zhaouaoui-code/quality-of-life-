@@ -126,7 +126,7 @@ function confuse(mob, players) {
     const entry = blinded.get(mob.id) ?? { mob, since: system.currentTick };
     blinded.set(mob.id, entry);
     if (system.currentTick - entry.since < MEMORY) return;
-    if (STUBBORN.has(mob.typeId)) return void mob.addEffect("slowness", 10, { amplifier: 9, showParticles: false });
+    if (STUBBORN.has(mob.typeId)) return void mob.addEffect("slowness", LONGEST + 5, { amplifier: 9, showParticles: false });
     // Somebody behind a wall is not the one it is after
     if (entry.decoy?.isValid || !players.some((player) => sees(mob.dimension, eyes(mob), eyes(player)))) return;
     const { location } = mob;

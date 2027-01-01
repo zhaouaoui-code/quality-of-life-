@@ -869,6 +869,33 @@ test("mobs lose players in smoke", async (t) => {
     t.equal(mob.target?.id, player.id, "the target of the husk in fumes");
 }, { ticks: 3000 });
 
+test("many monsters lose a player in smoke", async (t) => {
+    const player = t.player(0, 0, 0);
+    player.addEffect("resistance", 4000, { amplifier: 4, showParticles: false });
+    // With armor nobody is invisible, so each of them has to be looked at
+    player.getComponent("minecraft:equippable").setEquipment(EquipmentSlot.Chest, new ItemStack("minecraft:iron_chestplate"));
+    await t.wait(10);
+    const mobs = [];
+    for (let i = 0; i < 40; i++) {
+        const mob = t.spawn(i % 4 === 0 ? "minecraft:creeper" : "minecraft:husk", (i % 10) - 5, 0, 11 + Math.floor(i / 10));
+        mob.addEffect("slowness", 4000, { amplifier: 10 });
+        mobs.push(mob);
+    }
+    const husks = mobs.filter((mob) => mob.typeId === "minecraft:husk");
+    const after = (list) => list.filter((mob) => mob.target?.id === player.id).length;
+    await t.until(() => after(husks) === husks.length, 100, "all husks see the player");
+    throwDown(t, "smoke_bomb", 0.5, 2, 0.5);
+    await t.until(() => clouds(t).length === 1, 40, "the smoke");
+    const lost = await t.until(() => after(husks) === 0, 120, "all husks lose the player");
+    let seen = 0;
+    for (let i = 0; i < 60; i++, await t.wait(1)) seen += after(husks);
+    t.log("all lost after", lost, "then seen for", seen, "decoys", t.entities(`${Q}gas_decoy`).length);
+    t.equal(seen, 0, "ticks that husks saw the player in the smoke");
+    for (const cloud of t.entities(`${Q}gas_cloud`)) cloud.remove();
+    await t.until(() => t.entities(`${Q}gas_decoy`).length === 0, 40, "decoys vanish with the smoke");
+    await t.until(() => after(husks) === husks.length, 200, "all husks see the player again");
+}, { ticks: 1500 });
+
 test("dispensers", async (t) => {
     const clear = async () => {
         t.fill(-3, 0, -3, 3, 4, 3, "minecraft:air");
