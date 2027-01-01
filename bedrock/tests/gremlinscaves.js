@@ -89,6 +89,7 @@ test("one of ten in ferrite caves is of purest iron, and nobody else's share cha
     t.ok(all >= 1000 && each.every((one) => one.in > 0), "too few to say something");
     t.near(purest / all, 0.1, 4 * Math.sqrt(0.09 / all), "the share of purest iron");
     t.ok(Object.keys(tops).every((kind) => kind === "coal" || kind === "emerald"), "others on top of the land");
+    t.ok(nearBerries > 0, "glow berries keep them away");
     t.ok(below.length > 0 && below.reduce((n, one) => n + one.purest, 0) > 0, "no purest iron below pale gardens");
     // The others are as common as in any cave of this height
     for (const [name, all] of /** @type {[string, any][]} */ ([["in ferrite caves", inside], ["in other caves", outside]])) for (const [band, { [PUREST]: _, ...counts }] of Object.entries(all)) {
