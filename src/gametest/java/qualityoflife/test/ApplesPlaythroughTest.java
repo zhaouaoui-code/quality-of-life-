@@ -595,8 +595,8 @@ public class ApplesPlaythroughTest extends Playthrough {
 			player.getFoodData().setSaturation(0.0F);
 			player.setHealth(health);
 		});
-		// The armor unlocks recipes.
-		context.waitTicks(10);
+		// The armor unlocks recipes, and there is smoke of the last fight.
+		context.waitTicks(40);
 		clearToasts();
 		server(level -> attack(level, player(), count, 5.0));
 		context.waitTicks(3);
@@ -668,7 +668,7 @@ public class ApplesPlaythroughTest extends Playthrough {
 		clear();
 		String clip = "apple-3-from-the-side";
 		// The smoke of the last fight.
-		context.waitTicks(40);
+		context.waitTicks(60);
 		context.runOnClient(client -> client.options.fov().set(50));
 		watch(at(-3.9, 1.8, -3.6), at(0.5, 1.0, -2.6));
 		ServerPlayer samurai = onServer(level -> samurai(level, at(0.5, 0.0, -4.0), 0.0F));

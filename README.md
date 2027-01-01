@@ -633,6 +633,7 @@ What golden apples are for staying alive, these are for fighting. In everything 
   - Meanwhile your normal hunger stays as it is, and so does your saturation. You can also run, block and dash with an empty stomach, and you don't starve.
   - To heal you still need normal food. And silver doesn't stop you from eating.
   - Two apples don't add up. Another one fills the silver up again and starts its 2 minutes, but a regular one never takes anything away from an enchanted one. Milk and dying end it.
+- Strength makes each hit with a katana 3 points stronger for each level, like hits with any other weapon. It doesn't change a dash.
 - They give no regeneration and no yellow hearts. But you can eat a golden one too, and then you have the effects of both.
 - **Everybody who takes golden apples takes these too:** the regular one cures zombie villagers with Weakness, and horses, donkeys and mules eat both, to calm down, heal, grow up and have foals. Piglins don't care for them, because they aren't gold.
 - An enchanted one and paper make the same banner pattern as with an enchanted golden apple. Leaping gear still needs a golden one.

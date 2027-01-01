@@ -79,6 +79,7 @@ import net.minecraft.world.phys.Vec3;
 import qualityoflife.QualityOfLife;
 import qualityoflife.apple.PurestIronApples;
 import qualityoflife.apple.SilverHunger;
+import qualityoflife.katana.Dash;
 import qualityoflife.katana.Katanas;
 import qualityoflife.shroom.Shrooms;
 import qualityoflife.test.KatanaTest.Fighter;
@@ -777,5 +778,32 @@ public class PurestIronAppleTest {
 	@GameTest(maxTicks = 500)
 	public void strongerCutsForWither(GameTestHelper helper) {
 		tenClicks(helper, EntityTypes.WITHER, null);
+	}
+
+	/** A dash does as much as always, whatever they ate. */
+	@GameTest(structure = DashTest.LONG_ROOM)
+	public void dashing(GameTestHelper helper) {
+		DashTest.floor(helper);
+		List<Float> all = new ArrayList<>();
+
+		for (Item apple : List.of(Items.APPLE, APPLE, ENCHANTED)) {
+			Fighter player = KatanaTest.fighter(helper, 2.5, 5.5, DashTest.dashKatana(), DashTest.dashKatana());
+			Mob hoglin = KatanaTest.target(helper, EntityTypes.HOGLIN, 5.0, 5.5);
+			finish(player, apple);
+			DashTest.Client client = new DashTest.Client(player);
+			helper.assertTrue(client.press(), "They don't dash");
+
+			for (int i = 0; i < 60; i++) {
+				client.tick();
+			}
+
+			all.add(KatanaTest.lost(hoglin));
+			leave(player);
+			hoglin.discard();
+		}
+
+		measured("the cut of a dash without an apple, with a regular and with an enchanted one: " + all);
+		helper.assertTrue(all.stream().allMatch(lost -> lost == Dash.DAMAGE), "It does " + all);
+		helper.succeed();
 	}
 }
