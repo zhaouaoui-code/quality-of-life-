@@ -136,7 +136,7 @@ class Move:
 # Where the hand leaves the own view, as a part of the way back, and how deep it goes
 SINKS, DEEP = 0.45, 15
 # The hand holds the katana flat and carries it across the whole view, at the height of the chest
-SWING = Move(0, (0.9, 3.8, 6.5), ((8, -6, -9), (-1, -5.5, -11.5), (-12, -6, -9)), (100, -62), (80, -62), (104, -100), (-32, 34), low=0.25)
+SWING = Move(0, (0.9, 3.8, 6.5), ((7, -5.5, -9), (-3, -5, -11), (-15, -5.5, -9.5)), (112, -25), (80, -62), (104, -100), (-32, 34), low=0.25)
 # Short and steep, from high outside to low inside
 CUT = Move(55, (0.7, 2.5, 5), ((6.5, 3, -10), (1.5, -3, -12.5), (-3.5, -9.5, -10)), (72, -62), (78, -52), (112, -72), (-9, 9))
 # Almost straight down

@@ -21,12 +21,12 @@ LEFT_IN_VIEW = (LOOK, LOOK @ (16 * np.array([-0.56, -0.52, -0.72])) + HOOK)
 LEFT_ITEM_IN_VIEW = bone(LEFT_ITEM_BONE, (0, 0, -1))
 # The crescent of a swing: how many pixels a block has, how far the picture goes to each side and behind the fighter, where the edge of the crescent is and how thick it is, all in blocks.
 # How far it opens to each side, how much of it can be seen behind the blade, in degrees, and for each tick where the blade is and where the crescent has already gone again. Ahead is 0, and the right is 90
-PIXELS, REACHES, BEHIND, CRESCENT, THICK = 16, 2.125, 0.5, 2.05, 0.75
+PIXELS, REACHES, BEHIND, CRESCENT, THICK = 16, 2.125, 0.5, 2.05, 0.95
 OPEN, TRAIL, SWEEPS = 105, 150, ((75, 180), (38, 180), (-38, 180), (-100, 80), (-100, 10), (-100, -50))
 # The line of a cut: its picture in pixels, the degrees from one way to the next one, and how many there are to each side of straight down, as in scripts/katana/slash.js
 LINE, EACH, MOST = 40, 7, 9
-# From which part of its way to which one it can be seen in each tick, and how thick it is, in pixels to each side
-DRAWN = ((0, 0.6, 1.6), (0, 1, 2), (0.05, 1, 1.7), (0.35, 1, 1.3), (0.65, 1, 0.9))
+# From which part of its way to which one it can be seen in each tick, how thick it is, in pixels to each side, and how thin at most
+DRAWN, THINNEST = ((0, 0.6, 1.6), (0, 1, 2), (0.05, 1, 1.7), (0.35, 1, 1.3), (0.65, 1, 0.9)), 0.55
 
 
 def build(pack):
@@ -109,7 +109,8 @@ def cut(pack):
     ways = 2 * MOST + 1
     sheet = Image.new("RGBA", (LINE * ways, LINE * len(DRAWN)))
     for way in range(ways):
-        angle = math.radians((way - MOST) * EACH)
+        # Straight down would look like a pole
+        angle = math.radians((way - MOST) * EACH or 3)
         for i, (start, end, thick) in enumerate(DRAWN):
             for x in range(LINE):
                 for y in range(LINE):
@@ -118,7 +119,7 @@ def cut(pack):
                     along, aside = (right * math.sin(angle) + down * math.cos(angle)) / (LINE / 2 - 0.5), abs(right * math.cos(angle) - down * math.sin(angle))
                     part = (along + 1) / 2
                     # Pointed at both ends, and thickest a little after the middle
-                    if start <= part <= end and aside < (wide := thick * min((part - start) / 0.6, (end - part) / 0.35, 1)):
+                    if start <= part <= end and aside < (wide := max(thick * min((part - start) / 0.6, (end - part) / 0.35, 1), THINNEST)):
                         sheet.putpixel((way * LINE + x, i * LINE + y), shade(aside / max(wide, 1) * 0.6 + (1 - part) * 0.25))
     shown(pack, "katana_cut", sheet, len(DRAWN), {"size": ["variable.size", "variable.size"], "facing_camera_mode": "rotate_xyz"}, "variable.lean", LINE, LINE, "variable.light")
 

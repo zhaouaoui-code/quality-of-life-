@@ -8,7 +8,7 @@ import { add, dot, minus, times } from "../lib/vectors.js";
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
 
 /** How far below the eyes the crescent has its middle, in blocks, and how much it goes up to where the player looks, in degrees. So that player sees all of it and not just its edge. */
-const BELOW = 0.5, RISE = 8;
+const BELOW = 0.5, RISE = 12;
 /** How far it is from that middle to the middle of the picture, in blocks. */
 const AHEAD = 1;
 /** The picture knows where ahead is from where it goes up, so it is never quite level. */
