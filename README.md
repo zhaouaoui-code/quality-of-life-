@@ -393,8 +393,14 @@ have a full bucket from an older version, right-click the ground to put the vill
 
 ### Coffee
 
-- **Coffee bushes** grow in small groups in every savanna and jungle that you newly explore. Break one for 2 or 3 **Coffee Berries**, or more with Fortune. Shears or Silk Touch
-  give you the bush itself, to plant it again on grass or dirt.
+- **Coffee trees** grow in every savanna and jungle that you newly explore, one or two in about every second chunk. They are only 3 or 4 blocks tall, with red cherries all over their leaves, and hardly two
+  look the same.
+  - Every block of **Coffee Leaves** that you break, or that decays after you felled the tree, drops 1 or 2 **Coffee Berries**, or more with Fortune, and now and then a **Coffee Sapling** or a stick. Shears or
+    Silk Touch give you the leaves themselves.
+  - A sapling grows on grass and dirt, also with bone meal. It needs 3 blocks of height and 1 block of room on every side.
+- **Coffee wood** is a light red-brown wood with everything that the other woods have: logs, wood, both stripped, planks, stairs, slabs, fences, fence gates, doors, trapdoors, pressure plates, buttons, shelves, signs,
+  hanging signs, boats and boats with a chest. It works in every recipe that takes any wood. Planks and bark have four looks each, mixed at random, so a wall doesn't repeat itself.
+  Wandering traders sell saplings and logs now and then.
 - **Pan:** 8 sticks around 1 string. Place it anywhere and right-click it with berries. Hold the button to put in up to 9.
 - The berries dry in the sun and turn into coffee beans: **light roast** after 3 days, **mid roast** after 6 and **dark roast** after 9. Each bean dries on its own, so you can add
   more at any time, and you can put light and mid roast beans back in.

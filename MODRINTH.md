@@ -71,7 +71,7 @@ You can lead saplingers on a lead.
 
 ### Coffee
 
-**Coffee bushes** grow in savannas and jungles that you newly explore. Break them for **coffee berries** and put up to 9 of them into a **pan**, made of 8 sticks around 1 string.
+**Coffee trees**, 3 or 4 blocks tall and full of red cherries, grow in savannas and jungles that you newly explore. Break their leaves for **coffee berries** and put up to 9 of them into a **pan**, made of 8 sticks around 1 string.
 Under open sky they dry in the sun: 3 days for a **light roast**, 6 for a **mid roast** and 9 for a **dark roast**.
 
 Put 2 beans and a water bottle into a **French press**, made of a pan between 2 glass bottles. After 10 seconds the plunger is down, and you can take the **coffee** out with a glass bottle.
@@ -83,6 +83,9 @@ Small **cafés** out of coffee wood stand in savannas that you newly explore. A 
 `/teleport cafe` brings you to the nearest one.
 
 The pan also **finds gold**: hold right-click with it on sand or gravel in a desert or a mesa to sift the block away. Sometimes a gold nugget is left, and mesas have the most.
+
+The trees are made of **coffee wood**, a new light red-brown wood with everything that the other woods have: planks, stairs, slabs, fences, doors, trapdoors, shelves, signs, hanging signs, boats and more.
+Plant **coffee saplings** to grow your own.
 
 Feed coffee berries to a **goat** to tame it. It follows you like a wolf and **rams your enemies** far away, creepers too. Right-click it with an empty hand to let it stay.
 
@@ -246,7 +249,8 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 
 ## Changelog for 1.12.0
 
-- New: coffee bushes in savannas and jungles, in newly generated land. They drop coffee berries.
+- New: coffee trees in savannas and jungles, in newly generated land. Their leaves drop coffee berries, and now and then a coffee sapling.
+- New: coffee wood, a light red-brown wood with everything that the other woods have: logs, planks, stairs, slabs, fences, fence gates, doors, trapdoors, pressure plates, buttons, shelves, signs, hanging signs and boats.
 - New: the pan, made of 8 sticks around 1 string. Up to 9 berries dry in it in the sun: 3 days for a light roast, 6 for a mid roast, 9 for a dark roast.
 - New: the French press, made of a glass bottle, a pan and another glass bottle. It brews coffee out of 2 roasted beans and a water bottle.
 - New: coffee. Sprinting costs no hunger for 3, 6 or 9 minutes.
