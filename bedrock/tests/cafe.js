@@ -184,29 +184,21 @@ test("cafes that the game places itself, and their chests", async (t) => {
     t.equal(new Set(loot.map((inside) => JSON.stringify(inside))).size, 8, "chests that differ");
 });
 
-test("X chests", async (t) => {
-    const top = { "minecraft:vertical_half": "top" }, out = [];
-    const all = [["minecraft:air", {}], [`${Q}coffee_slab`, top], [`${Q}coffee_slab`, {}], ["minecraft:jungle_slab", top], ["minecraft:jungle_slab", {}], ["minecraft:stone", {}], [`${Q}coffee_planks`, {}], ["minecraft:glass", {}], ["minecraft:glass_pane", {}],
-        ["minecraft:jungle_stairs", { upside_down_bit: true }], [`${Q}coffee_stairs`, top], [`${Q}coffee_fence`, {}], ["minecraft:jungle_fence", {}], ["minecraft:jungle_trapdoor", { upside_down_bit: true }], ["minecraft:jungle_trapdoor", {}], [`${Q}coffee_trapdoor`, {}], ["minecraft:brown_carpet", {}], ["minecraft:jungle_shelf", {}], ["minecraft:iron_bars", {}], ["minecraft:lantern", {}], ["minecraft:air", {}]];
-    t.log("trapdoor", t.set(0, 3, 8, `${Q}coffee_trapdoor`) ?? "", t.block(0, 3, 8).permutation.getAllStates());
-    for (const [i, [above, states]] of all.entries()) {
-        const x = 2 * i - 20;
+test("the chests of a cafe open", async (t) => {
+    build(t);
+    for (const x of [-2, -1]) {
+        // This kind gives power while somebody looks into it. There is a board above, and not every block lets a chest open.
         t.set(x, 0, 1, "minecraft:trapped_chest", { "minecraft:cardinal_direction": "north" });
-        t.set(x, 1, 1, above, states);
-        const player = t.player(x, 0, -1);
-        await t.wait(10);
+        const player = t.player(-1, 0, 0);
+        await t.wait(20);
         player.lookAtBlock(t.at(x, 0, 1));
         await t.wait(6);
         player.interactWithBlock(t.at(x, 0, 1), Direction.North);
-        let most = 0;
-        for (let k = 0; k < 8; k++) { await t.wait(1); most = Math.max(most, t.block(x, 0, 1).getRedstonePower() ?? 0); }
-        player.stopInteracting();
+        await t.until(() => t.block(x, 0, 1).getRedstonePower() > 0, 10, `the chest at ${x} opens`);
         player.disconnect();
         await t.wait(5);
-        out.push(`${above} ${JSON.stringify(t.block(x, 1, 1).permutation.getAllStates())}: ${most}`);
     }
-    for (const line of out) t.log("opens", line);
-}, { ticks: 1500, alone: true });
+});
 
 test("the press and the pans of a cafe work", async (t) => {
     build(t);
@@ -310,7 +302,8 @@ test("without a press it strolls around its home, and a press gives it work", as
     const { x, z } = t.relative(barista.location);
     await watch(1000, x, z);
     t.log("at its new home at most", r(most), "away,", cells.size, "places");
-    t.ok(most < 13 && cells.size > 5, "how it strolls around its new home");
+    // It can already have been on its way when somebody looked, so this is once across its whole room
+    t.ok(most < 18 && cells.size > 5, "how it strolls around its new home");
     // And puts a press there
     const at = t.relative(barista.location);
     t.set(Math.floor(at.x) + 2, 0, Math.floor(at.z), PRESS);
@@ -322,7 +315,7 @@ test("monsters hunt a barista only where it has no press", async (t) => {
         t.fill(x - 3, 0, z - 3, x + 3, 2, z + 3, "minecraft:glass");
         t.fill(x - 2, 0, z - 2, x + 2, 2, z + 2, "minecraft:air");
     };
-    const all = [[-15, "minecraft:husk", false], [-5, "minecraft:husk", true], [5, "minecraft:vindicator", false], [15, "minecraft:vindicator", true]].map(([x, monster, works]) => {
+    const all = /** @type {[number, string, boolean][]} */ ([[-15, "minecraft:husk", false], [-5, "minecraft:husk", true], [5, "minecraft:vindicator", false], [15, "minecraft:vindicator", true]]).map(([x, monster, works]) => {
         fence(x, 0);
         if (works) t.set(x - 2, 0, -2, PRESS);
         return { x, monster, barista: t.spawn(BARISTA, x, 0, 0) };

@@ -71,22 +71,6 @@ const isLand = (block) => /grass_block|dirt|stone|sand|gravel|terracotta|_ore|gr
 /** How much higher than the floor the ground is there, or undefined if there is none near. */
 const groundAt = (cafe, a, b) => [0, -1, 1, -2, 2, -3, 3].find((up) => isLand(cafe.block(a, up, b)) && !isLand(cafe.block(a, up + 1, b)));
 
-/** All blocks around a place, packed. */
-function snapshot(t, name, { x, y, z }) {
-    const names = [], cells = [];
-    for (let dx = -13; dx <= 13; dx++) for (let dy = -4; dy <= 12; dy++) for (let dz = -13; dz <= 13; dz++) {
-        const block = overworld().getBlock({ x: x + dx, y: y + dy, z: z + dz });
-        if (!block || block.isAir) { cells.push(0); continue; }
-        const text = `${block.typeId.replace("minecraft:", "")}|${JSON.stringify(block.permutation.getAllStates()).replaceAll("minecraft:", "")}`;
-        if (!names.includes(text)) names.push(text);
-        cells.push(names.indexOf(text) + 1);
-    }
-    let packed = "", i = 0;
-    while (i < cells.length) { let n = i; while (cells[n] === cells[i]) n++; packed += `${cells[i]}x${n - i},`; i = n; }
-    for (const [k, text] of names.entries()) console.info(`[SNAP] ${name} N ${k + 1} ${text}`);
-    for (let k = 0; k * 1500 < packed.length; k++) console.info(`[SNAP] ${name} C ${packed.slice(k * 1500, k * 1500 + 1500)}`);
-}
-
 test("cafes in savannas", async (t) => {
     t.equal(world.seed, "4242", "the seed");
     const places = await planned(12), ways = new Set(), loot = [], stands = { level: 0, edge: 0 };
@@ -109,12 +93,8 @@ test("cafes in savannas", async (t) => {
             t.ok(SAVANNAS.includes(dimension.getBiome(at(0, 1, 0)).id), `${name} is in ${dimension.getBiome(at(0, 1, 0)).id}`);
             for (const [type, n] of Object.entries(WHOLE)) t.equal(count([type]), n, `${type} of ${name}`);
             t.ok(floor >= 63, `the floor of ${name} is at ${floor}`);
-            const wet = count(["minecraft:water", "minecraft:flowing_water"]), trunks = inBox(at(-4, 0, -3), at(5, 6, 5), ["minecraft:acacia_log", "minecraft:oak_log", ...LEAVES]);
-            if (wet || trunks.length) {
-                snapshot(t, `odd${cafes}`, at(0, 1, 1));
-                for (let a = -4; a <= 5; a++) for (let up = 0; up <= 6; up++) for (let b = -3; b <= 5; b++) if (/_log|_wood|leaves|water/.test(cafe.block(a, up, b).typeId) && !cafe.block(a, up, b).typeId.includes("coffee_log")) t.log("XX", name, a, up, b, cafe.block(a, up, b).typeId);
-            }
-            t.log("XX wet", wet, name);
+            t.equal(count([...LEAVES, "minecraft:water", "minecraft:flowing_water"]), 0, `leaves and water in ${name}`);
+            t.equal(inBox(at(-3, 0, -2), at(3, 5, 3), ["minecraft:acacia_log", "minecraft:oak_log"]).length, 0, `trunks in ${name}`);
             // Nothing hollow below it
             for (let a = -3; a <= 3; a++) for (let b = -2; b <= 5; b++) for (const down of [-1, -4]) t.ok(!cafe.block(a, down, b).isAir && !cafe.block(a, down, b).isLiquid, `a hole below ${name}`);
             // In front of the window and the door
