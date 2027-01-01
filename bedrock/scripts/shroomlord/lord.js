@@ -292,7 +292,6 @@ class Lord {
                 this.start(Act.RISING);
                 break;
             case Act.AWAKENING:
-                this.entity.triggerEvent("quality_of_life:awake");
                 this.health?.resetToMaxValue();
                 // Time to step back.
                 this.nextSpores = this.age + 20;
