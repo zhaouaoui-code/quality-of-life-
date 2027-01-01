@@ -35,6 +35,7 @@ class Pack:
         self.flipbooks = []
         self.block_sounds = {}
         self.sounds = {}
+        self.mob_sounds = {}
         self.names = {}
         self.java_names = json.loads((JAVA / "lang/en_us.json").read_text())
         self.written = {}
@@ -230,6 +231,13 @@ class Pack:
         self.sounds[f"{NS}.{name}"] = {"category": category, "sounds": [f if isinstance(f, dict) else {"name": f, **options} for f in files]}
         return f"{NS}.{name}"
 
+    def entity_sounds(self, identifier, events, volume=1.0, pitch=(0.8, 1.2)):
+        """The sounds that a mob makes by itself, such as entity_sounds("graze", {"hurt": "hit.wood", "step": {"sound": "step.wood", "volume": .3, "pitch": 1}}).
+
+        Other events are death, ambient, fall.small, fall.big, attack, shoot.
+        """
+        self.mob_sounds[full(identifier)] = {"volume": volume, "pitch": list(pitch) if isinstance(pitch, (tuple, list)) else pitch, "events": events}
+
     def finish(self):
         self.resource("textures/item_texture.json", {"resource_pack_name": NS, "texture_name": "atlas.items", "texture_data": self.icons})
         self.resource("textures/terrain_texture.json", {
@@ -240,6 +248,8 @@ class Pack:
             self.resource("blocks.json", {"format_version": "1.21.40", **self.block_sounds})
         if self.sounds:
             self.resource("sounds/sound_definitions.json", {"format_version": "1.20.20", "sound_definitions": self.sounds})
+        if self.mob_sounds:
+            self.resource("sounds.json", {"entity_sounds": {"entities": self.mob_sounds}})
         lines = "".join(f"{key}={text}\n" for key, text in sorted(self.names.items()))
         self.resource("texts/en_US.lang", lines)
         self.resource("texts/languages.json", ["en_US"])

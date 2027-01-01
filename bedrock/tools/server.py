@@ -52,6 +52,13 @@ def install(server, tests):
         (world / f"world_{kind}_packs.json").write_text(json.dumps(listed))
 
 
+def wants_land():
+    """Whether the tests need a normal world with caves and mountains: their file says so with a line "// world: normal"."""
+    scripts = BUILD / "tests/scripts"
+    names = re.findall(r'import "\./(\w+\.js)"', (scripts / "main.js").read_text())
+    return any(re.search(r"(?m)^// world: normal$", (scripts / name).read_text()) for name in names)
+
+
 def change_world(server, tests):
     """Makes the world flat, and turns the Beta APIs on for the tests. level.dat is little-endian NBT after a header of 8 bytes."""
     file = server / "worlds/test/level.dat"
@@ -69,7 +76,8 @@ def change_world(server, tests):
             return body[:3] + head + struct.pack("<i", value) + body[3:]
         return body[:at + len(head)] + struct.pack("<i", value) + body[at + len(head) + 4:]
 
-    body = set_int(body, "Generator", 2)
+    if not (tests and wants_land()):
+        body = set_int(body, "Generator", 2)
     if tests:
         flags = b"".join(b"\x01" + name(key) + b"\x01" for key in ("gametest", "experiments_ever_used", "saved_with_toggled_experiments"))
         entry = b"\x0a" + name("experiments")

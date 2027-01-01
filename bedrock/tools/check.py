@@ -190,6 +190,12 @@ def main():
         check_looks(file, looks, "attachable")
     for name, (file, effect) in own.particles.items():
         texture(file, effect["description"]["basic_render_parameters"]["texture"])
+    if (RP / "sounds.json").exists():
+        for name, mob in load(RP / "sounds.json")["entity_sounds"]["entities"].items():
+            if name not in entities:
+                say(RP / "sounds.json", f"there is no entity {name}")
+            for sound in mob["events"].values():
+                known(RP / "sounds.json", "sound", sound["sound"] if isinstance(sound, dict) else sound, own.sounds, vanilla.sounds)
     everything = set(items) | set(blocks)
     for file in files(BP, "recipes", "loot_tables"):
         for name in re.findall(r'"(quality_of_life:[a-z0-9_./]+)"', file.read_text()):
