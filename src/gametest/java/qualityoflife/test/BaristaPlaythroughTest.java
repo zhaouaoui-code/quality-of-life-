@@ -194,14 +194,14 @@ public class BaristaPlaythroughTest extends Playthrough {
 	private void getTheJob() {
 		stall();
 		command("setblock 1 " + (FLOOR + 1) + " 2 air");
-		pen(-3, 0, 2);
+		pen(-2, 0, 2);
 		Villager villager = onServer(level -> {
-			Villager jobless = spawn(level, EntityTypes.VILLAGER, new Vec3(-2.0, FLOOR, 2.5), 180.0F);
+			Villager jobless = spawn(level, EntityTypes.VILLAGER, new Vec3(-1.4, FLOOR, 2.5), 180.0F);
 			jobless.setVillagerData(jobless.getVillagerData().withType(level.registryAccess(), VillagerType.SAVANNA));
 			return jobless;
 		});
 		// From the side of the press, to see the face of who comes to it.
-		watch(new Vec3(1.2, FLOOR + 1.9, -0.7), new Vec3(-0.3, FLOOR + 1.0, 2.5));
+		watch(new Vec3(0.7, FLOOR + 1.9, -0.6), new Vec3(0.1, FLOOR + 1.0, 2.5));
 		context.getInput().pressKey(InputConstants.KEY_F1);
 		this.frames = 0;
 		String clip = "barista-gets-the-job";
@@ -215,7 +215,7 @@ public class BaristaPlaythroughTest extends Playthrough {
 			works = onServer(level -> worksAt(level, villager, PRESS.above()));
 		}
 
-		roll(clip, 50);
+		roll(clip, 30);
 		context.getInput().pressKey(InputConstants.KEY_F1);
 		check(works, "It is still " + onServer(level -> villager.getVillagerData().toString()));
 		// Until the green stars are gone.
@@ -362,7 +362,7 @@ public class BaristaPlaythroughTest extends Playthrough {
 			worker.getOffers().forEach(MerchantOffer::setToOutOfStock);
 			return worker;
 		});
-		watch(POST.add(1.9, 1.9, -1.9), POST.add(0.4, 1.0, 0.0));
+		watch(POST.add(1.0, 1.9, -2.5), POST.add(0.4, 1.0, 0.0));
 		waitFor(barista, level -> worksAt(level, barista, PRESS.above()), 400, "It doesn't find the press");
 		waitFor(barista, level -> BaristaTest.isWorking(barista), 3000, "It doesn't work");
 		context.getInput().pressKey(InputConstants.KEY_F1);

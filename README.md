@@ -430,7 +430,7 @@ have a full bucket from an older version, right-click the ground to put the vill
 
   - With **Villagers and Buckets**, the other mod by the same author, you can carry a barista in a bucket like every villager. Job, level and trades stay as they are.
   - A barista that you cured gives you better prices for everything except dark roast beans. Otherwise you could get rich by buying them and selling them back.
-  - Baristas alone are no village. They need a bed, a bell or other workstations around them before raids and zombie sieges can happen there.
+  - Baristas alone are no village. Other villagers with beds, a bell or workstations have to live around them before raids and zombie sieges can happen there.
 - **Cafés** stand in savannas that you newly explore, about one every 300 blocks, but never right next to a village or a pillager outpost. Each is a small shop out of coffee wood with a striped
   awning, a smoking chimney, and a barista behind the window.
   - Stand on the terrace to trade through the window. The barista stays behind the counter for good, and zombies can't get in there.
