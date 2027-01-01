@@ -47,6 +47,20 @@ async function cave(t, { size = 38, height = 4 } = {}) {
     }
     t.player(0, 0, 0, { mode: GameMode.Creative });
     await t.wait(10);
+    t.log("blocks of the floor that are not deepslate", foreign(t, size));
+}
+
+/** The game may still add things like gravel to new land after it was filled. */
+function foreign(t, size = 38) {
+    const types = {};
+    for (let x = -size; x <= size; x += 20) for (let z = -size; z <= size; z += 20) {
+        const part = new BlockVolume(t.at(x, -1, z), t.at(Math.min(x + 19, size), -1, Math.min(z + 19, size)));
+        for (const at of t.dimension.getBlocks(part, { excludeTypes: ["minecraft:deepslate"] }, true).getBlockLocationIterator()) {
+            const type = t.dimension.getBlock(at).typeId;
+            types[type] = (types[type] ?? 0) + 1;
+        }
+    }
+    return types;
 }
 
 const gremlins = (t, distance = 70) => t.dimension.getEntities({ families: ["gremlin"], location: t.at(0, 0, 0), maxDistance: distance });
@@ -519,20 +533,17 @@ test("they appear in the dark and not near lights", async (t) => {
         const p = t.relative(at);
         t.ok(p.y === 0 && Math.hypot(p.x - 0.5, p.z - 0.5) > 15 && Math.hypot(p.x - 0.5, p.z - 0.5) < 41, `a place at ${JSON.stringify(p)}`);
     }
-    // What they are made of is set by an event, which may come after the answer
-    const ofStone = (made) => made.map((m) => world.getEntity(m.id)).filter((e) => e.getProperty(`${ID}deepslate`) !== true);
-    let early = ofStone(first.made).length;
-    await t.wait(2);
-    let wrong = ofStone(first.made);
-    for (let i = 0; i < 25 && wrong.length === 0; i++) {
+    // Each is made of what it stands on
+    const ground = (e) => t.dimension.getBlock({ ...e.location, y: e.location.y - 0.5 })?.typeId;
+    const wrongOnes = (made) => made.map((m) => world.getEntity(m.id)).filter((e) => e.getProperty(`${ID}deepslate`) !== ["minecraft:deepslate", "minecraft:tuff"].includes(ground(e)))
+        .map((e) => `${e.typeId} ${JSON.stringify(t.relative(e.location))} on ${ground(e)}`);
+    const wrong = wrongOnes(first.made);
+    for (let i = 0; i < 25; i++) {
         removeAll(t);
-        const { made } = await ask(t, "near", { at: center, times: 8 });
-        early += ofStone(made).length;
-        await t.wait(2);
-        wrong = ofStone(made);
+        wrong.push(...wrongOnes((await ask(t, "near", { at: center, times: 8 })).made));
     }
-    t.log("not of deepslate yet when the answer came", early, "later", wrong.length);
-    t.equal(wrong.map((e) => `${e.typeId} ${JSON.stringify(t.relative(e.location))} on ${t.dimension.getBlock({ ...e.location, y: e.location.y - 0.5 })?.typeId}`).join(), "", "not of deepslate");
+    t.log("after 200 of them, blocks of the floor that are not deepslate", foreign(t));
+    t.equal(wrong.join(), "", "made of something else");
     removeAll(t);
     first.made = (await ask(t, "near", { at: center, times: 12 })).made;
     t.equal(first.made.length, 8, "how many come again");
