@@ -306,16 +306,17 @@ test("its lead comes back", async (t) => {
     player.isSneaking = false;
     t.ok(oak.isValid, "no treat for somebody who sneaks");
     t.ok(!leash.isLeashed, "it is free again");
-    t.log("the lead lies there", t.dropped("minecraft:lead"));
+    // It may have been picked up again already.
+    t.equal(t.carried(player, "minecraft:lead") + t.dropped("minecraft:lead"), 1, "leads once it is free");
     for (const item of t.entities("minecraft:item")) item.remove();
+    player.getComponent("minecraft:inventory").container.clearAll();
     leash.leashTo(player);
     await t.wait(5);
     await offer(t, player, oak, "carrot");
     await t.until(() => !oak.isValid, 100, "it eats on the lead too");
     await t.wait(10);
-    t.log("leads carried", t.carried(player, "minecraft:lead"), "dropped", t.dropped("minecraft:lead"));
-    t.equal(t.carried(player, "minecraft:lead") + t.dropped("minecraft:lead"), 1, "leads");
     t.equal(t.carried(player, "minecraft:lead"), 1, "leads in the inventory");
+    t.equal(t.dropped("minecraft:lead"), 0, "leads on the ground");
 });
 
 for (const kind of Object.keys(KINDS)) {
