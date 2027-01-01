@@ -86,7 +86,10 @@ test("panning at a river", async (t) => {
             t.equal(counted, i, `${where}: scoops`);
             t.near(system.currentTick - start, i * SCOOP - (SCOOP - FIND), 9 + i * 4, `${where}: when scoop ${i} counts`);
         }
+        // By this the model in the hand knows how far it is
+        t.near(player.getItemCooldown("quality_of_life.scoop"), SCOOP / 2, SCOOP / 2 - 1, `${where}: the clock of the movement`);
         await letGo();
+        t.equal(player.getItemCooldown("quality_of_life.scoop"), 0, `${where}: the clock after letting go`);
         t.log("afterwards", t.relative(player.location), "in water", player.isInWater);
         system.clearRun(swims);
         await t.wait(SCOOP + 20);
