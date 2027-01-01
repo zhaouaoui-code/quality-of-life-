@@ -192,7 +192,7 @@ and run away when they are hurt. Their eyes shine in the dark, and each gives of
   | Bastions | Ancient debris | 15 of 1000 |
 
 - **Purest iron gremlins appear nowhere but in ferrite caves**, between all the others. Only the halls and tunnels of the cave itself count, not a normal cave beside or through it. A room that somebody
-  digs into the rock doesn't count either, nor a floor that somebody lays on top of the ground, whatever they are made of. But a dark hut on the ground of the cave is still a part of it. In ferrite caves gremlins walk on ferrite, iron ferrite and cobblestone too, as far as these belong to the cave. With 12 health they are as tough as diamond ones, and two hits with an iron sword are enough.
+  digs into the rock doesn't count either, nor a floor that somebody lays on top of the ground, whatever they are made of. But a dark hut on the ground of the cave is still a part of it. In ferrite caves gremlins walk on ferrite, iron ferrite and cobblestone too, as far as these belong to the cave. With 12 health purest iron ones are as tough as diamond ones, and two hits with an iron sword are enough.
 - On top of mountains, from a height of 100 up, coal gremlins and very few emerald ones (1 of 100) walk around, and on mesas only
   gold ones, by day and by night.
 - Sculk sensors don't hear them unless one steps right onto a sensor, and the warden leaves them alone.
