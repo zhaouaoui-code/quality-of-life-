@@ -137,7 +137,7 @@ const does = {
         const first = auto ? { type_id: "craft_recipe_auto", recipe_network_id: found.network_id, times_crafted: 1, ingredients: list } : { type_id: "craft_recipe", recipe_network_id: found.network_id, times_crafted: 1 };
         const answer = await request([first, { type_id: "results_deprecated", result_items: [output], times_crafted: 1 },
             ...from.map(([where, count]) => ({ type_id: "consume", count, source: auto ? { ...place(where), slot_type: { container_id: "hotbar_and_inventory" } } : place(where) })),
-            { type_id: to === "cursor" ? "take" : "place", count: 1, source: place("result"), destination: place(to) }], `craft ${auto ? "from the book" : "from the grid"} ${kind}`);
+            { type_id: to === "cursor" ? "take" : "place", count: 1, source: place("result"), destination: from.some(([where]) => where === to) ? { ...place(to), stack_id: 0 } : place(to) }], `craft ${auto ? "from the book" : "from the grid"} ${kind}`);
         if (answer === "ok") break;
         }
     },
