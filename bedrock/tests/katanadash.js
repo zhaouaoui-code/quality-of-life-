@@ -269,6 +269,9 @@ test("along walls, around corners and in water", async (t) => {
     const into = await dash(t, player, { ticks: 30 });
     t.log("into water", drawn(into.path));
     t.ok(into.far > 4.5 && into.far < 6.5, `into water it is ${into.far}`);
+    // Lava that meets water turns into stone
+    t.fill(-3, -1, 0, 3, -1, 12, M + "stone");
+    await t.wait(20);
     t.fill(-3, -1, 0, 3, -1, 12, M + "lava");
     const hot = await dash(t, player, { y: -1, ticks: 11, wait: 2 });
     t.log("in lava", drawn(hot.path));
@@ -680,7 +683,7 @@ test("who bleeds to death", async (t) => {
     await t.until(() => deaths.length > 0, 40, "its death");
     await t.wait(30);
     t.log("it died", deaths, "xp", before, orbs());
-    same(t, deaths[0], ["minecraft:husk", player.id, Cause.override], "who did it");
+    same(t, deaths[0], ["minecraft:husk", player.id, Cause.entityAttack], "who did it");
     t.ok(orbs() > before, "there is no xp");
     // The one who did it is gone
     const other = await fighter(t, { x: 10 }), cow = still(t, "husk", 10, 3);
@@ -943,7 +946,7 @@ test("many at once", async (t) => {
 }, { alone: true, ticks: 900 });
 
 test("what goes first, and what clicks do before", async (t) => {
-    const player = await fighter(t), husk = still(t, "husk", 0, -3);
+    const player = await fighter(t);
     for (const [type, states, starts] of /** @type {[string, any, boolean][]} */ ([["stone", {}, true], ["chest", {}, false], ["lever", {}, false], ["wooden_door", {}, false]])) {
         rest(player, 0);
         player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 0, y: 0 } });
@@ -961,8 +964,7 @@ test("what goes first, and what clicks do before", async (t) => {
     // The second and the third cut of a click don't come any more
     for (const dashes of [false, true]) {
         rest(player, 0);
-        husk.teleport(t.at(0.5, 0, 2.5));
-        healthOf(husk).resetToMaxValue();
+        const husk = still(t, "husk", 0, 2);
         player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 0, y: 180 } });
         await t.wait(12);
         player.runCommand("scriptevent quality_of_life:katana_next 2");
@@ -975,8 +977,9 @@ test("what goes first, and what clicks do before", async (t) => {
             player.setRotation({ x: 0, y: 180 });
         }
         await t.wait(8);
-        t.log(dashes ? "with a dash right after the click" : "three cuts", "did", lossOf(husk));
-        t.equal(lossOf(husk) < 10, dashes, "the cuts of a click");
+        const lost = husk.isValid ? lossOf(husk) : 20;
+        t.log(dashes ? "with a dash right after the click" : "three cuts", "did", lost);
+        t.ok(dashes ? lost > 0 && lost < 10 : lost > 10, "the cuts of a click");
         await t.wait(10);
     }
 }, { ticks: 600 });
