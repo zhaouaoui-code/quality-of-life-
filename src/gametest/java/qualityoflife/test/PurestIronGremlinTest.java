@@ -99,8 +99,8 @@ public class PurestIronGremlinTest {
 				Gremlin gremlin = spawn(helper);
 				gremlin.hurtServer(level, way.get(), 11.9F);
 				helper.assertTrue(gremlin.isAlive(), "It has less than 12 health");
-				gremlin.setInvulnerableTime(0);
-				gremlin.hurtServer(level, way.get(), 0.2F);
+				// So soon after the first blow only what it does more counts.
+				gremlin.hurtServer(level, way.get(), 12.2F);
 				helper.assertTrue(!gremlin.isAlive(), "It survives " + name);
 				AABB around = gremlin.getBoundingBox().inflate(2.0);
 				List<ItemEntity> items = level.getEntitiesOfClass(ItemEntity.class, around);
