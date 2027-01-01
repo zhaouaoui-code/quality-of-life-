@@ -94,4 +94,5 @@ def make(name):
         zipped.write(out.getvalue())
 
 
-make(sys.argv[1])
+if __name__ == '__main__':
+    make(sys.argv[1])
