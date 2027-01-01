@@ -1129,16 +1129,15 @@ test("how far they are pushed", async (t) => {
             ["sword knockback 2", [made(SWORD, { knockback: 2 })], 0], ["swing knockback 2", [sharp(2), sharp(2)], 0],
         ]) {
             arm(t, player, ...hands);
-            let high = 0, flew = [];
-            // A spider sometimes leaps back at once. That is higher than anything throws it
-            for (let i = 0; i < 6 && (!i || high > 1.3 || name === "swing" && high > 0.3); i++) {
-                const look = system.runInterval(() => { high = Math.max(high, t.relative(pair[0][0].location).y); });
-                await strikeAll(t, player, pair, { step, ticks: 20, before: () => { high = 0; player.isSprinting = runs === true; } });
-                system.clearRun(look);
-                player.isSprinting = false;
-                flew = pair.map(([mob, x, z]) => { const { x: nowX, z: nowZ } = t.relative(mob.location); return round(Math.hypot(nowX - 0.5 - x, nowZ - 0.5 - z)); });
-            }
-            found[name] = { clicked: flew[0], beside: flew[1], high: round(high) };
+            let high = 0;
+            const flew = () => pair.map(([mob, x, z]) => { const now = t.relative(mob.location); return round(Math.hypot(now.x - 0.5 - x, now.z - 0.5 - z)); });
+            const look = system.runInterval(() => { high = Math.max(high, t.relative(pair[0][0].location).y); });
+            let soon = 0;
+            await strikeAll(t, player, pair, { step, ticks: 20, before: () => { high = 0; player.isSprinting = runs === true; }, act: () => system.runTimeout(() => { [soon] = flew(); }, 2) });
+            system.clearRun(look);
+            player.isSprinting = false;
+            const [clicked, beside] = flew();
+            found[name] = { soon, clicked, beside, high: round(high) };
         }
         t.log(type, found);
         pair.forEach(([mob]) => type === "player" ? mob.disconnect() : mob.remove());
@@ -1146,6 +1145,10 @@ test("how far they are pushed", async (t) => {
     }
     for (const [type, found] of Object.entries(far)) {
         const sword = found["iron sword"];
+        t.near(sword.soon, 0.61, 0.04, `an iron sword and a ${type}, two ticks later`);
+        for (const name of ["swing", "two cuts", "three cuts"]) t.near(found[name].soon, 0.2, 0.03, `${name} on a ${type}, two ticks later`);
+        // An angry spider leaps back by itself
+        if (type === "spider") continue;
         t.near(found["one katana"].clicked, sword.clicked, 0.1, `one katana pushes a ${type} like an iron sword`);
         t.ok(sword.clicked > 1.7 && sword.high > 1, `an iron sword and a ${type}: ${JSON.stringify(sword)}`);
         for (const name of ["swing", "two cuts", "three cuts"]) {
@@ -1210,7 +1213,7 @@ test("how far they are pushed", async (t) => {
         t.ok(losses[0][0] > 0 && losses[0][3] > 0, `two cuts on ${type}: ${JSON.stringify(losses)}`);
         mob.remove();
     }
-}, { ticks: 3400 });
+}, { ticks: 2600 });
 
 test("nobody else notices anything", async (t) => {
     const { player, cow } = await crowd(t), SPIDER = `${M}spider`;
@@ -1220,16 +1223,15 @@ test("nobody else notices anything", async (t) => {
     arm(t, player, made(KATANA, { fire_aspect: 2, knockback: 1 }), made(KATANA, { fire_aspect: 2, knockback: 1 }));
     const target = (mob) => mob.target?.id === player.id;
     t.log("angry before", all.map(([mob]) => target(mob)));
-    // A moment later the angry ones come back
-    let moved = [];
-    const look = () => { moved = all.map(([mob, x, z]) => round(Math.hypot(mob.location.x - t.at(0.5 + x, 0, 0).x, mob.location.z - t.at(0, 0, 0.5 + z).z))); };
-    const losses = await strikeAll(t, player, all, { act: () => system.runTimeout(look, 6) });
+    // Two ticks after the hit of each one. A moment later the angry ones leap back
+    const moved = [], look = ([mob, x, z], i) => { moved[i] = round(Math.hypot(mob.location.x - t.at(0.5 + x, 0, 0).x, mob.location.z - t.at(0, 0, 0.5 + z).z)); };
+    const losses = await strikeAll(t, player, all, { act: () => all.forEach((one, i) => system.runTimeout(() => look(one, i), [2, 5][i] ?? 7)) });
     const burning = all.map(([mob]) => mob.getComponent("minecraft:onfire")?.onFireTicksRemaining ?? 0);
     t.log("spiders", { losses, moved, burning, angry: all.map(([mob]) => target(mob)) });
     all.forEach(([mob], i) => {
         const isHit = i < 2;
         t.equal(sum(losses[i]) > 6, isHit, `whether number ${i} is hurt`);
-        t.equal(moved[i] > 0.5, isHit, `whether number ${i} is pushed: ${moved[i]}`);
+        t.equal(moved[i] > 0.3, isHit, `whether number ${i} is pushed: ${moved[i]}`);
         t.equal(burning[i] > 0, isHit, `whether number ${i} burns`);
         if (!isHit) {
             t.equal(sum(losses[i]), 0, `what number ${i} loses`);
