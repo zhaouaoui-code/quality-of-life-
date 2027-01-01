@@ -6,7 +6,7 @@ import { test } from "./harness.js";
 
 const Q = "quality_of_life:";
 const MINUTES = 4;
-const PLACES = ["forest", "dark_forest", "jungle", "extreme_hills", "ocean", "mushroom_island", "mesa", "deep_dark"];
+const PLACES = ["forest", "roofed_forest", "jungle", "extreme_hills", "ocean", "mushroom_island", "mesa", "deep_dark"];
 
 test("life in a normal world", async (t) => {
     const overworld = world.getDimension("overworld");
@@ -30,21 +30,28 @@ test("life in a normal world", async (t) => {
         last = now;
     });
     t.cleanup.push(() => system.clearRun(clock));
+    // Simulated players don't load the land around them
+    const load = (biome, at) => {
+        overworld.runCommand(`tickingarea remove play_${biome}`);
+        if (at) overworld.runCommand(`tickingarea add circle ${at.x} 64 ${at.z} 4 play_${biome} true`);
+    };
+    for (const { biome } of players) t.cleanup.push(() => load(biome));
     const seen = {};
     for (let round = 0; round < MINUTES * 3; round++) {
         for (const { player, biome, x, z, y } of players) {
             if (!player.isValid) { t.log(biome, "left"); continue; }
             // A little further each time, as somebody who explores
             const at = { x: x + round * 24, z: z + (round % 3) * 24 };
+            load(biome, at);
             player.teleport({ x: at.x + 0.5, y: y ?? 200, z: at.z + 0.5 }, { dimension: overworld });
         }
-        await t.wait(40);
+        await t.wait(100);
         for (const { player, y } of players) {
             if (!player.isValid || y !== undefined) continue;
             const ground = overworld.getTopmostBlock({ x: player.location.x, z: player.location.z });
             if (ground) player.teleport({ x: ground.x + 0.5, y: ground.y + 1, z: ground.z + 0.5 });
         }
-        await t.wait(360);
+        await t.wait(300);
         const slow = times.splice(0);
         const ours = {};
         for (const entity of overworld.getEntities()) if (entity.typeId.startsWith(Q)) ours[entity.typeId.slice(Q.length)] = (ours[entity.typeId.slice(Q.length)] ?? 0) + 1;
