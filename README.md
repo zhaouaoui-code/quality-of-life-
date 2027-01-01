@@ -503,7 +503,7 @@ What the game puts into other caves can be in these too, such as a mineshaft, a 
 
 ### Ferrite blocks
 
-Ferrite is a stone to build with. Out of this one rock you get 21 blocks for walls, roofs and floors, all as hard as ferrite, and all in the creative tab for building blocks behind it. Any pickaxe mines them.
+Ferrite is a stone to build with. Out of this one rock you get 21 blocks for walls, roofs and floors. They are as hard as ferrite, and any pickaxe mines them. In creative mode they are in the tab for building blocks, right behind ferrite.
 
 | Block | Looks like | Crafting |
 | --- | --- | --- |
@@ -517,7 +517,7 @@ Ferrite is a stone to build with. Out of this one rock you get 21 blocks for wal
 
 - **Stairs, slabs and walls** are there of ferrite, polished ferrite, ferrite bricks and ferrite tiles. You craft them like all others. They work under water, and the walls join all other walls.
 - **Roofs:** the tiles of ferrite tile stairs hang down to the lower side, whichever way the roof looks. On corners lies a tile of its own, and two roofs meet in a valley.
-- A **button** (1 polished ferrite) and a **pressure plate** (2 polished ferrite) work like those of polished blackstone. Players and mobs press the plate, items don't.
+- A **button** (1 polished ferrite) and a **pressure plate** (2 polished ferrite) work like those of polished blackstone. Players and mobs press the plate, items don't. Both break easily, even by hand.
 - The **stonecutter** makes them too, without the iron ones and the cracked ones: of 1 ferrite, for example, 1 ferrite tile stairs or 2 ferrite tile slabs.
 - What you build with these blocks is no cave for ore gremlins, and mining TNT breaks it like stone bricks.
 
