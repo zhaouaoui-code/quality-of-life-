@@ -6,7 +6,7 @@ import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -53,6 +53,7 @@ public class FrenchPressBlock extends BaseEntityBlock {
 	public static final EnumProperty<Liquid> LIQUID = EnumProperty.create("liquid", Liquid.class);
 	public static final BooleanProperty BREWING = BooleanProperty.create("brewing");
 	private static final VoxelShape SHAPE = Block.column(8.0, 0.0, 12.0);
+	private static final DustParticleOptions STEAM = new DustParticleOptions(0xFFFFFF, 0.8F);
 
 	/** What the glass is filled with. */
 	public enum Liquid implements StringRepresentable {
@@ -129,6 +130,11 @@ public class FrenchPressBlock extends BaseEntityBlock {
 	@Override
 	protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
 			InteractionHand hand, BlockHitResult hit) {
+		// Whoever has just taken a coffee can drink it without looking away first.
+		if (stack.getItem() instanceof CoffeeItem) {
+			return InteractionResult.PASS;
+		}
+
 		if (!(level.getBlockEntity(pos) instanceof FrenchPressBlockEntity press) || !press.takes(stack)) {
 			return super.useItemOn(stack, state, level, pos, player, hand, hit);
 		}
@@ -189,7 +195,7 @@ public class FrenchPressBlock extends BaseEntityBlock {
 	public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
 		if (state.getValue(BREWING) || state.getValue(LIQUID).compareTo(Liquid.WATER) > 0) {
 			Direction spout = state.getValue(FACING).getClockWise();
-			level.addParticle(ParticleTypes.WHITE_SMOKE, pos.getX() + 0.5 + spout.getStepX() * 0.3, pos.getY() + 0.65, pos.getZ() + 0.5 + spout.getStepZ() * 0.3, 0.0, 0.01, 0.0);
+			level.addParticle(STEAM, pos.getX() + 0.5 + spout.getStepX() * 0.35, pos.getY() + 0.68, pos.getZ() + 0.5 + spout.getStepZ() * 0.35, 0.0, 1.0, 0.0);
 		}
 	}
 

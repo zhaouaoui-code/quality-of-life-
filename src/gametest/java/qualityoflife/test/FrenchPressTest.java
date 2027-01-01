@@ -231,6 +231,9 @@ public class FrenchPressTest {
 		}
 
 		assertHolds(helper, "In the end", Liquid.MID, false, Roast.MID, Roast.MID);
+		// A coffee isn't for the press, so that it can be drunk in front of it.
+		player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Coffee.DRINKS.get(Roast.MID)));
+		helper.assertTrue(CoffeeTest.click(helper, player, PLACE) instanceof InteractionResult.Pass, "Nobody can drink coffee in front of it");
 		CoffeeTest.leave(player);
 		helper.succeed();
 	}

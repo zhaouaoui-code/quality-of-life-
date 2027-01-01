@@ -64,7 +64,9 @@ public class FrenchPressPlaythroughTest extends Playthrough {
 			context.getInput().resizeWindow(1280, 720);
 			// Or the answers to all the commands would cover the pictures.
 			context.runOnClient(client -> client.options.chatVisibility().set(ChatVisiblity.HIDDEN));
-			context.waitTicks(5);
+			// Or the news about them would be in the pictures.
+			command("recipe give @a *");
+			context.waitTicks(150);
 			step("the recipe", this::photographRecipe);
 			step("crafting", this::craft);
 			step("items", this::photographItems);
@@ -167,7 +169,7 @@ public class FrenchPressPlaythroughTest extends Playthrough {
 		frame(1, 1, Coffee.PAN.asItem());
 		frame(1, 0, Items.GLASS_BOTTLE);
 		put(new BlockPos(-1, FLOOR + 1, 1), Direction.NORTH, Liquid.NONE, 0);
-		watch(new Vec3(0.6, FLOOR + 1.6, -1.4), new Vec3(0.5, FLOOR + 1.45, 1.5));
+		watch(new Vec3(0.55, FLOOR + 1.6, -0.7), new Vec3(0.45, FLOOR + 1.5, 1.5));
 		photograph("press-and-what-it-is-made-of");
 	}
 
@@ -286,21 +288,18 @@ public class FrenchPressPlaythroughTest extends Playthrough {
 		use(clip, 4);
 		check(press().getValue(FrenchPressBlock.LIQUID) == Liquid.WATER && press().getValue(FrenchPressBlock.BREWING), "There is " + press());
 		check(onServer(level -> player().getMainHandItem().is(Items.GLASS_BOTTLE) && player().getInventory().countItem(DARK) == 0), "They still have the beans or the water");
-		// Above the glass, so that nothing is around it.
-		lookAt(MIDDLE.add(0.0, 0.5, 0.0));
+		context.getInput().pressKey(InputConstants.KEY_F1);
 		this.frames = 0;
 		roll("press-2-drawing", 96);
 		this.frames = 0;
 		roll("press-3-pressing", 110);
 		check(!press().getValue(FrenchPressBlock.BREWING) && press().getValue(FrenchPressBlock.LIQUID) == Liquid.DARK, "There is " + press());
-		lookAt(MIDDLE);
+		context.getInput().pressKey(InputConstants.KEY_F1);
 		this.frames = 0;
 		clip = "press-4-taking-and-drinking";
 		roll(clip, 8);
 		use(clip, 14);
 		check(press().getValue(FrenchPressBlock.LIQUID) == Liquid.NONE && onServer(level -> player().getMainHandItem().is(Coffee.DRINKS.get(Roast.DARK))), "They got no coffee");
-		lookAt(MIDDLE.add(0.0, 0.7, 0.0));
-		roll(clip, 4);
 		context.getInput().holdKey(options -> options.keyUse);
 		roll(clip, 34);
 		context.getInput().releaseKey(options -> options.keyUse);
@@ -314,11 +313,11 @@ public class FrenchPressPlaythroughTest extends Playthrough {
 		photographWithHud("press-says-what-is-missing");
 	}
 
-	/** The same once more with nothing in the way. */
+	/** From nearer, and with other beans. */
 	private void watchBrewing() {
 		clear();
-		put(PLACE, Direction.NORTH, Liquid.NONE, 0, Roast.DARK, Roast.DARK);
-		watch(MIDDLE.add(-0.35, 0.45, -1.15), MIDDLE.add(0.0, 0.08, 0.0));
+		put(PLACE, Direction.NORTH, Liquid.NONE, 0, Roast.MID, Roast.MID);
+		watch(MIDDLE.add(-0.3, 0.4, -0.95), MIDDLE.add(0.0, 0.1, 0.0));
 		server(level -> level.setBlockAndUpdate(PLACE, level.getBlockState(PLACE).setValue(FrenchPressBlock.LIQUID, Liquid.WATER).setValue(FrenchPressBlock.BREWING, true)));
 		context.getInput().pressKey(InputConstants.KEY_F1);
 		this.frames = 0;
@@ -330,7 +329,7 @@ public class FrenchPressPlaythroughTest extends Playthrough {
 		}
 
 		context.getInput().pressKey(InputConstants.KEY_F1);
-		check(press().getValue(FrenchPressBlock.LIQUID) == Liquid.DARK && !press().getValue(FrenchPressBlock.BREWING), "There is " + press());
+		check(press().getValue(FrenchPressBlock.LIQUID) == Liquid.MID && !press().getValue(FrenchPressBlock.BREWING), "There is " + press());
 	}
 
 	// How it looks
