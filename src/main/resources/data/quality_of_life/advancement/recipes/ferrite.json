@@ -1,0 +1,40 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_material": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "quality_of_life:ferrite"
+          }
+        ]
+      }
+    }
+  },
+  "rewards": {
+    "recipes": [
+      "quality_of_life:polished_ferrite",
+      "quality_of_life:ferrite_stairs",
+      "quality_of_life:ferrite_slab",
+      "quality_of_life:ferrite_wall",
+      "quality_of_life:ferrite_stairs_from_ferrite_stonecutting",
+      "quality_of_life:ferrite_slab_from_ferrite_stonecutting",
+      "quality_of_life:ferrite_wall_from_ferrite_stonecutting",
+      "quality_of_life:polished_ferrite_from_ferrite_stonecutting",
+      "quality_of_life:polished_ferrite_stairs_from_ferrite_stonecutting",
+      "quality_of_life:polished_ferrite_slab_from_ferrite_stonecutting",
+      "quality_of_life:polished_ferrite_wall_from_ferrite_stonecutting",
+      "quality_of_life:ferrite_bricks_from_ferrite_stonecutting",
+      "quality_of_life:ferrite_brick_stairs_from_ferrite_stonecutting",
+      "quality_of_life:ferrite_brick_slab_from_ferrite_stonecutting",
+      "quality_of_life:ferrite_brick_wall_from_ferrite_stonecutting",
+      "quality_of_life:ferrite_tiles_from_ferrite_stonecutting",
+      "quality_of_life:ferrite_tile_stairs_from_ferrite_stonecutting",
+      "quality_of_life:ferrite_tile_slab_from_ferrite_stonecutting",
+      "quality_of_life:ferrite_tile_wall_from_ferrite_stonecutting",
+      "quality_of_life:chiseled_ferrite_from_ferrite_stonecutting",
+      "quality_of_life:ferrite_pillar_from_ferrite_stonecutting"
+    ]
+  }
+}

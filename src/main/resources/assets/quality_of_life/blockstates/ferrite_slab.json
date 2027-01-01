@@ -1,0 +1,26 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "quality_of_life:block/ferrite_slab"
+    },
+    "type=double": [
+      {
+        "model": "quality_of_life:block/ferrite"
+      },
+      {
+        "model": "quality_of_life:block/ferrite_mirrored"
+      },
+      {
+        "model": "quality_of_life:block/ferrite",
+        "y": 180
+      },
+      {
+        "model": "quality_of_life:block/ferrite_mirrored",
+        "y": 180
+      }
+    ],
+    "type=top": {
+      "model": "quality_of_life:block/ferrite_slab_top"
+    }
+  }
+}

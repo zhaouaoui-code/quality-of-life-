@@ -193,6 +193,11 @@ Some have an opening between the trees. For others a **small spike of thermite**
 - **Iron ferrite** in the walls makes a whole **purest iron ingot** each when you smelt it.
 - **Thermite turns into lava.** Pour gunpowder beside it and light that: it burns white-hot for 2 seconds and is a source of lava then. Burning thermite and lava light all other thermite that they touch, so a whole vein goes off in a chain.
 
+### Ferrite blocks
+
+Ferrite is a stone to build with: **polished ferrite, ferrite bricks, cracked bricks, round roof tiles, a pillar, chiseled ferrite with two crossed katanas, and ironbound ferrite** with corners of purest iron.
+Ferrite, polished ferrite, bricks and tiles have **stairs, slabs and walls** too, and there is a button and a pressure plate. Craft them like other stones, or use a stonecutter. On a roof of tile stairs the tiles always hang the right way, also around corners.
+
 ### Slash Katana and Dash Katana
 
 Smelt **ferrite dust**, which you find while panning in rivers near cherry groves and pale gardens, into nuggets of **purest iron**. 9 of them make an ingot, and **2 ingots above a wave rod are a Slash Katana**, or **above a graze rod a Dash Katana**.
@@ -295,6 +300,7 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 - New: iron ferrite, an ore in these caves. 1 makes a purest iron ingot in a furnace.
 - New: thermite. Burning gunpowder beside it turns it into lava, and burning thermite and lava light all other thermite that they touch.
 - New: the purest iron gremlin. 1 of 10 gremlins in ferrite caves is one, and it drops 3 to 6 purest iron nuggets. All other ore gremlins live in these caves too.
+- New: 21 blocks for building out of ferrite: polished ferrite, bricks, cracked bricks, roof tiles, a pillar, chiseled ferrite with crossed katanas, ironbound ferrite, stairs, slabs and walls, a button and a pressure plate.
 
 ## Changelog for 1.11.1
 

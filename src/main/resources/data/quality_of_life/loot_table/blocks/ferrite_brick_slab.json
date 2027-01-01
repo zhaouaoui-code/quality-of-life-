@@ -1,0 +1,31 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "modifier": [
+            {
+              "type": "minecraft:set_count",
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "quality_of_life:ferrite_brick_slab",
+                "state": {
+                  "type": "double"
+                }
+              },
+              "count": 2
+            },
+            {
+              "type": "minecraft:explosion_decay"
+            }
+          ],
+          "name": "quality_of_life:ferrite_brick_slab"
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "quality_of_life:blocks/ferrite_brick_slab"
+}

@@ -44,6 +44,7 @@ public final class Ferrite {
 	}
 
 	public static void initialize() {
+		FerriteBlocks.initialize();
 		TeleportCommand.register(CaveArrival.NAME, CaveArrival::arrive);
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.NATURAL_BLOCKS).register(tab -> {
 			tab.insertAfter(Items.TUFF, FERRITE, THERMITE);
@@ -51,7 +52,7 @@ public final class Ferrite {
 		});
 	}
 
-	private static Block register(String name, Function<BlockBehaviour.Properties, Block> factory, BlockBehaviour.Properties properties, BiFunction<Block, Item.Properties, Item> item) {
+	static Block register(String name, Function<BlockBehaviour.Properties, Block> factory, BlockBehaviour.Properties properties, BiFunction<Block, Item.Properties, Item> item) {
 		Block block = registerBlock(name, factory, properties);
 		ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, QualityOfLife.id(name));
 		Registry.register(BuiltInRegistries.ITEM, key, item.apply(block, new Item.Properties().setId(key).useBlockDescriptionPrefix()));

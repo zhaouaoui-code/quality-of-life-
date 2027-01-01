@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "quality_of_life:ferrite",
+  "result": {
+    "id": "quality_of_life:chiseled_ferrite"
+  }
+}

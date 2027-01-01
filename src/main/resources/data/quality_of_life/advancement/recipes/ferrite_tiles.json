@@ -1,0 +1,25 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_material": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "quality_of_life:ferrite_tiles"
+          }
+        ]
+      }
+    }
+  },
+  "rewards": {
+    "recipes": [
+      "quality_of_life:ferrite_tile_stairs",
+      "quality_of_life:ferrite_tile_slab",
+      "quality_of_life:ferrite_tile_wall",
+      "quality_of_life:ferrite_tile_stairs_from_ferrite_tiles_stonecutting",
+      "quality_of_life:ferrite_tile_slab_from_ferrite_tiles_stonecutting",
+      "quality_of_life:ferrite_tile_wall_from_ferrite_tiles_stonecutting"
+    ]
+  }
+}

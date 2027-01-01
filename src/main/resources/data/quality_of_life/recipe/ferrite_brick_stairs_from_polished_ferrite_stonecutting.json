@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "quality_of_life:polished_ferrite",
+  "result": {
+    "id": "quality_of_life:ferrite_brick_stairs"
+  }
+}

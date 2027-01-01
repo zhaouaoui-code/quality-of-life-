@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "quality_of_life:block/cracked_ferrite_bricks"
+  }
+}

@@ -498,6 +498,26 @@ of halls and tunnels about 100 blocks across, with ledges, pillars, pools and gl
   - It burns under water too. The water turns the lava into obsidian, as always.
   - Thermite in caves never lies where lava could reach it, so nothing burns before you do something.
 
+### Ferrite blocks
+
+Ferrite is a stone to build with. Out of this one rock you get 21 blocks for walls, roofs and floors, all as hard as ferrite, and all in the creative tab for building blocks behind it. Any pickaxe mines them.
+
+| Block | Looks like | Crafting |
+| --- | --- | --- |
+| Polished Ferrite | Smooth, with a light edge | 4 ferrite in a square make 4 |
+| Ferrite Bricks | Bricks that lie and stand by turns | 4 polished ferrite in a square make 4 |
+| Cracked Ferrite Bricks | The same with cracks | Smelt ferrite bricks |
+| Ferrite Tiles | Round roof tiles | 4 ferrite bricks in a square make 4 |
+| Chiseled Ferrite | Two crossed katanas | 2 ferrite brick slabs on top of each other make 1 |
+| Ferrite Pillar | Stands or lies, like a quartz pillar | 2 polished ferrite on top of each other make 2 |
+| Ironbound Ferrite | Corners of purest iron | 5 polished ferrite in a cross and 4 purest iron nuggets in the corners make 5 |
+
+- **Stairs, slabs and walls** are there of ferrite, polished ferrite, ferrite bricks and ferrite tiles. You craft them like all others. They work under water, and the walls join all other walls.
+- **Roofs:** the tiles of ferrite tile stairs hang down to the lower side, whichever way the roof looks. Where two sides meet there is a ridge or a valley.
+- A **button** (1 polished ferrite) and a **pressure plate** (2 polished ferrite) work like those of polished blackstone. Players and mobs press the plate, items don't.
+- The **stonecutter** makes them too, without the iron ones and the cracked ones: of 1 ferrite, for example, 1 ferrite tile stairs or 2 ferrite tile slabs.
+- What you build with these blocks is no cave for ore gremlins, and mining TNT breaks it like stone bricks.
+
 ### Slash Katana and Dash Katana
 
 Two swords out of purest iron, and the only ones that are worth holding in both hands. They cut in the same way, and differ in what they do together when you press T.

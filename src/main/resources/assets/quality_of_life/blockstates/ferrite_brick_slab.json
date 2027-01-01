@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "quality_of_life:block/ferrite_brick_slab"
+    },
+    "type=double": {
+      "model": "quality_of_life:block/ferrite_bricks"
+    },
+    "type=top": {
+      "model": "quality_of_life:block/ferrite_brick_slab_top"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/button_inventory",
+  "textures": {
+    "texture": "quality_of_life:block/polished_ferrite"
+  }
+}

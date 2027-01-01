@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -121,12 +122,12 @@ public class FerriteTest {
 		}).thenSucceed();
 	}
 
-	/** Nothing that takes iron ore or any stone takes them by mistake, and who has the ore learns what to do with it. */
+	/** Nothing that takes iron ore or any stone takes them by mistake, and who has the ore learns what to do with it. What is made of ferrite is in {@link FerriteBlocksTest}. */
 	@GameTest
 	public void recipes(GameTestHelper helper) {
 		Map<Block, Set<String>> uses = new HashMap<>();
 
-		helper.getLevel().recipeAccess().getRecipes().forEach(recipe -> recipe.value().placementInfo().ingredients().forEach(ingredient -> ALL.stream().filter(block -> ingredient.test(new ItemStack(block)))
+		helper.getLevel().recipeAccess().getRecipes().forEach(recipe -> recipe.value().placementInfo().ingredients().forEach(ingredient -> Stream.of(Ferrite.IRON_FERRITE, Ferrite.THERMITE).filter(block -> ingredient.test(new ItemStack(block)))
 				.forEach(block -> uses.computeIfAbsent(block, key -> new TreeSet<>()).add(recipe.id().identifier().toString()))));
 		helper.assertTrue(uses.equals(Map.of(Ferrite.IRON_FERRITE, Set.of("quality_of_life:purest_iron_ingot_from_blasting", "quality_of_life:purest_iron_ingot_from_smelting"))), "They are used for " + uses);
 

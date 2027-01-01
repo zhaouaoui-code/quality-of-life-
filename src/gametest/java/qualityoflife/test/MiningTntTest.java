@@ -38,6 +38,7 @@ import net.minecraft.world.phys.Vec3;
 
 import qualityoflife.dynamite.Dynamite;
 import qualityoflife.dynamite.ThrownDynamite;
+import qualityoflife.ferrite.FerriteBlocks;
 
 /** Explosives for mining break more stone than others, and leave ores in the wall. */
 public class MiningTntTest {
@@ -145,7 +146,7 @@ public class MiningTntTest {
 	/** Houses are not in more danger than with other TNT. */
 	@GameTest
 	public void breaksOtherBlocksLikeTnt(GameTestHelper helper) {
-		for (Block block : List.of(Blocks.OAK_PLANKS, Blocks.STONE_BRICKS, Blocks.OBSIDIAN)) {
+		for (Block block : List.of(Blocks.OAK_PLANKS, Blocks.STONE_BRICKS, FerriteBlocks.BRICKS, Blocks.OBSIDIAN)) {
 			int usual = broken(helper, Blocks.TNT, block, 4);
 			int mining = broken(helper, Dynamite.MINING_TNT, block, 4);
 			System.out.println("MINING TNT broke " + mining / 4 + " blocks of " + block + ", and TNT " + usual / 4);

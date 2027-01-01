@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:smelting",
+  "category": "blocks",
+  "cookingtime": 200,
+  "experience": 0.1,
+  "ingredient": "quality_of_life:ferrite_bricks",
+  "result": {
+    "id": "quality_of_life:cracked_ferrite_bricks"
+  }
+}

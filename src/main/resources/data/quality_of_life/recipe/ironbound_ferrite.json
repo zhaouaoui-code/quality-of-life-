@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "#": "quality_of_life:polished_ferrite",
+    "N": "quality_of_life:purest_iron_nugget"
+  },
+  "pattern": [
+    "N#N",
+    "###",
+    "N#N"
+  ],
+  "result": {
+    "count": 5,
+    "id": "quality_of_life:ironbound_ferrite"
+  }
+}
