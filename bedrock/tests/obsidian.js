@@ -1,4 +1,4 @@
-import { Direction, EnchantmentType, GameMode, ItemStack, system } from "@minecraft/server";
+import { Direction, EnchantmentType, GameMode, InputPermissionCategory, ItemStack, system } from "@minecraft/server";
 import { test } from "./harness.js";
 
 const Q = "quality_of_life:";
@@ -497,11 +497,12 @@ test("a pouch while stunned", async (t) => {
     await t.wait(2);
     await t.until(() => other.attackEntity(p), 20, "a blow");
     await t.wait(2);
-    t.ok((p.getEffect("slowness")?.amplifier ?? 0) >= 200, "stunned");
+    const isStunned = () => !p.inputPermissions.isPermissionCategoryEnabled(InputPermissionCategory.Movement);
+    t.ok(isStunned(), "stunned");
     p.useItemInSlot(0);
     await t.wait(3);
     t.equal(`${filling(t.held(p))} ${t.entities(S).length} ${p.getItemCooldown("quality_of_life_shuriken")}`, "3 0 0", "shuriken left, thrown ones and the time until the next one");
-    await t.until(() => !p.getEffect("slowness"), 60, "the end of it");
+    await t.until(() => !isStunned(), 60, "the end of it");
     p.useItemInSlot(0);
     await t.wait(3);
     t.equal(`${filling(t.held(p))} ${t.entities(S).length}`, "2 1", "shuriken left and thrown ones afterwards");

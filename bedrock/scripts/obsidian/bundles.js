@@ -128,13 +128,12 @@ function giveBack(player, counts) {
     }
 }
 
-/** @param {{player: Player}} event */
-const stop = ({ player }) => void working.delete(player.id);
-world.beforeEvents.playerInteractWithBlock.subscribe(stop);
-world.beforeEvents.playerInteractWithEntity.subscribe(stop);
-world.afterEvents.playerInteractWithBlock.subscribe(({ block, player }) => {
+// Whoever uses something has left the table, and has got back what was in the grid
+world.beforeEvents.playerInteractWithBlock.subscribe(({ block, player }) => {
     if (block.typeId === "minecraft:crafting_table") working.set(player.id, { before: countAll(player), grid: new Map() });
+    else working.delete(player.id);
 });
+world.beforeEvents.playerInteractWithEntity.subscribe(({ player }) => void working.delete(player.id));
 world.afterEvents.playerLeave.subscribe(({ playerId }) => void working.delete(playerId));
 world.afterEvents.entityDie.subscribe(({ deadEntity }) => void working.delete(deadEntity.id), { entityTypes: ["minecraft:player"] });
 
