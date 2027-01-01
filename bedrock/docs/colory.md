@@ -6,7 +6,7 @@ A **Colory** is a colony, but for ore: a small dome built into the wall of a lar
 
 Its back half sits in the rock, its front half bulges out into the cave. Inside it is about 9 blocks wide and 5 high, and no two are alike. There is no door and no chest. The wall is only one block thick all around, so you can mine your way in anywhere.
 
-- **The ores are part of the wall.** 36 to 44 of its about 140 blocks are ores, and you see them from both sides. **1 or 2 of them are always diamond, never more**, and one of these you can see from the cave. The others are random: coal, copper, iron, redstone, lapis, gold, and at most 2 emeralds.
+- **The ores are part of the wall.** 36 to 44 of its about 140 blocks are ores, and you see them from both sides. **1 or 2 of them are always diamond, never more**, and one of these you can see from the cave. The others are random: coal, copper, iron, redstone, lapis, gold, and at most 2 emeralds. They need the same pickaxes and drop the same as always, and nothing grows back.
 - The rest is mostly smooth basalt, with a little andesite, diorite and cobblestone. Below a height of 0 it is cobbled deepslate instead of cobblestone, and the ores are those of deepslate.
 - The floor is cobblestone, andesite, gravel and smooth basalt. A little glow lichen lights the room.
 
