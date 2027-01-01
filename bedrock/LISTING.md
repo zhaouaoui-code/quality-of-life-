@@ -88,6 +88,10 @@ Brew 2 beans and a water bottle in a **French Press** (a Pan between two glass b
 
 Coffee trees have a **wood of their own**, light red-brown: logs, planks, stairs, slabs, fences, gates, doors, trapdoors, pressure plates and buttons. Plant their saplings wherever you like.
 
+### Purest iron boots
+
+Boots of **purest iron** let you **jump on water, twice**: run from the bank, jump, and press jump again above the water. That gets you across 12 blocks of it. They are as strong as iron boots.
+
 ### Cafés and baristas
 
 Savannas that nobody has explored yet have small **cafés** of coffee wood. Stand at the window, and the **barista** buys your berries and beans and sells coffee. Inside are two chests, and the French Press in the window works.
@@ -114,6 +118,7 @@ Feed coffee berries to a **goat** to tame it. It follows you like a wolf and **r
 - New: cafés in savannas that nobody has explored yet, with a barista who trades berries, beans and coffee, and two chests. `/cafe` brings you to the nearest one, if cheats are on.
 - New: an empty bucket takes a barista along.
 - New: goats can be tamed with coffee berries. They follow you and ram your enemies. Wild goats are the same as before.
+- New: purest iron boots. They let you jump on water twice, so you run across a river without swimming.
 
 ## Changelog for 1.11.1
 

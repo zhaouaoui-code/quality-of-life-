@@ -31,6 +31,13 @@ async function hang(t, player, x, y, z, ticks = 3) {
     await t.wait(ticks);
 }
 
+/** Puts somebody somewhere, and lets go of them as soon as they are there. A push in the same tick would get lost. */
+async function put(t, player, x, y, z) {
+    player.teleport(t.at(x, y, z));
+    await t.wait(1);
+    player.clearVelocity();
+}
+
 /** What is on the feet of somebody, and how worn out that is. */
 function feetOf(player) {
     const boots = player.getComponent("minecraft:equippable").getEquipment(EquipmentSlot.Feet), durability = boots?.getComponent("minecraft:durability");
@@ -188,8 +195,7 @@ test("in the water", async (t) => {
     for (const [name, x, y] of [["floating", 0.5, -1.45], ["floating higher", 0.5, -1], ["right at the surface", 0.5, -0.3], ["under water", 0.5, -2.2], ["standing in shallow water", 5.5, -1]]) {
         await land(t, player, 0.5, -9.5);
         await hang(t, player, x, y, 0.5, 5);
-        player.teleport(t.at(x, y, 0.5));
-        player.clearVelocity();
+        await put(t, player, x, y, 0.5);
         const from = high(t, player), { isOnGround } = player;
         press(player, NOWHERE);
         const up = await rise(t, player, 14);
@@ -204,11 +210,11 @@ test("what has to be below", async (t) => {
     const player = await wearer(t, 0, 0, -9), results = {};
     // How high the feet are above the water when it is pressed
     lake(t, -2, -2, 2, 2);
-    for (const far of [7.9, 8.2]) {
+    for (const far of [7.9, 8.3]) {
         await land(t, player, 0.5, -9.5);
         await hang(t, player, 0.5, SURFACE + far + 1, 0.5);
-        player.teleport(t.at(0.5, SURFACE + far, 0.5));
-        player.clearVelocity();
+        await put(t, player, 0.5, SURFACE + far, 0.5);
+        t.log(`${far} blocks`, round(high(t, player) - SURFACE));
         press(player, NOWHERE);
         results[`${far} blocks`] = await rise(t, player) > 1;
     }
@@ -231,13 +237,13 @@ test("what has to be below", async (t) => {
     // Water runs down here from four blocks away
     t.fill(-1, -2, -1, 1, -1, 5, "minecraft:stone");
     t.fill(0, -1, 0, 0, -1, 4, "minecraft:air");
-    t.set(0, -1, 4, "minecraft:water");
+    t.set(0, -1, 4, "minecraft:flowing_water", { liquid_depth: 0 });
     await t.wait(60);
     await land(t, player, 0.5, -9.5);
     results["flowing water"] = await jumpFrom(t, player, 0.5, 2, 0.5) > 1;
     t.log("it flows", t.block(0, -1, 0).typeId, t.block(0, -1, 0).permutation.getAllStates());
     t.set(0, -1, 4, "minecraft:stone");
-    const yes = Object.entries(results).filter(([name]) => name !== "8.2 blocks");
+    const yes = Object.entries(results).filter(([name]) => name !== "8.3 blocks");
     await pit("lava", "minecraft:lava");
     await pit("lava above water", "minecraft:water", undefined, () => t.set(0, 0, 0, "minecraft:lava"));
     await pit("an upper slab in water", "minecraft:oak_slab", { "minecraft:vertical_half": "top" });
@@ -399,7 +405,9 @@ test("creative mode", async (t) => {
     player.setGameMode(GameMode.Creative);
     await t.wait(3);
     const before = need(player, "exhaustion");
-    t.ok(await jumpFrom(t, player, 0.5, 2, 0.5) > 0.5, "works in creative mode");
+    const up = await jumpFrom(t, player, 0.5, 2, 0.5);
+    t.log({ up });
+    t.ok(up > 0.9, `works in creative mode: ${up}`);
     t.equal(need(player, "exhaustion"), before, "nobody gets hungry there");
     await land(t, player, 0.5, -9.5);
     // The second of two quick presses starts flying
@@ -499,6 +507,7 @@ test("dispensers, armor stands and the line below the name", async (t) => {
     for (const [i, item] of [IRON, BOOTS].entries()) {
         const x = i * 6 - 6, player = t.player(x, 0, 1), stand = t.spawn("minecraft:armor_stand", x + 3, 0, 1);
         await t.wait(10);
+        await put(t, player, x + 0.5, 0, 1.5);
         for (const at of [x, x + 3]) {
             t.set(at, 0, 0, "minecraft:dispenser", { facing_direction: 3 });
             t.block(at, 0, 0).getComponent("minecraft:inventory").container.setItem(0, new ItemStack(item));
@@ -517,7 +526,7 @@ test("dispensers, armor stands and the line below the name", async (t) => {
         results[item].command = t.dimension.runCommand(`testfor @e[type=armor_stand,x=${at.x},y=${at.y},z=${at.z},r=1,hasitem={item=${item},location=slot.armor.feet}]`).successCount;
     }
     t.log(results);
-    t.equal(JSON.stringify(results[BOOTS]), JSON.stringify(results[IRON]), "like iron boots");
+    for (const [item, result] of Object.entries(results)) t.equal(JSON.stringify(result), JSON.stringify({ player: true, lying: 0, left: "9,9", stand: 1, command: 1 }), item);
     const player = t.player(0, 0, 12), container = player.getComponent("minecraft:inventory").container;
     await t.wait(5);
     container.setItem(3, new ItemStack(BOOTS));

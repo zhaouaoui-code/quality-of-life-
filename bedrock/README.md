@@ -44,6 +44,7 @@ Mushroom huts, coffee trees and cafés only appear on land that nobody has explo
 - [Tame goats](docs/goats.md)
 - [The French press](docs/coffeepress.md)
 - [The café and the barista](docs/cafe.md)
+- [Purest iron boots](docs/boots.md)
 
 Each page ends with a list of what is different from Java.
 
