@@ -4,7 +4,6 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.tags.BiomeTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
@@ -62,7 +61,7 @@ public final class RiverGlints {
 		BlockPos pos = column.atY(level.getHeight(Heightmap.Types.WORLD_SURFACE, column.getX(), column.getZ()) - 1);
 		FluidState fluid = level.getFluidState(pos);
 
-		if (!fluid.is(FluidTags.WATER) || !level.getBlockState(pos).getCollisionShape(level, pos).isEmpty() || !level.getBiome(pos).is(BiomeTags.IS_RIVER)
+		if (!fluid.is(FluidTags.WATER) || !level.getBlockState(pos).getCollisionShape(level, pos).isEmpty()
 				|| !player.getEyePosition().closerThan(Vec3.atCenterOf(pos), REACH + 1)) {
 			return false;
 		}

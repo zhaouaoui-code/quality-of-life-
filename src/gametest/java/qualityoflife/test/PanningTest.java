@@ -1,6 +1,7 @@
 package qualityoflife.test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
@@ -620,6 +621,83 @@ public class PanningTest {
 		assertRiver(helper, Map.of(new BlockPos(40, 0, 0), Biomes.DESERT, new BlockPos(-56, 0, 0), Biomes.CHERRY_GROVE), Deposit.CHERRY_GROVE);
 		helper.assertTrue(List.of(Deposit.values()).equals(List.of(Deposit.MESA, Deposit.DESERT, Deposit.CHERRY_GROVE)), "The order is wrong");
 		helper.succeed();
+	}
+
+	/** Does something in water that belongs to this land, as high as the sea, with a river that far away. */
+	private static void atEdge(GameTestHelper helper, ResourceKey<Biome> land, @Nullable BlockPos river, Runnable test) {
+		inRiver(helper, Map.of(), () -> {
+			setBiomeOfWater(helper, land);
+
+			if (river != null) {
+				setBiome(helper, river, Biomes.RIVER);
+			}
+
+			SeaLevel.level = helper.absolutePos(RIVER).getY() + 1;
+
+			try {
+				test.run();
+			} finally {
+				SeaLevel.level = null;
+			}
+		});
+	}
+
+	/** Deserts and mesas can begin in the water of a river already, and there is gold in all of it. But not in other water there. */
+	@GameTest(environment = QualityOfLifeTests.ALONE, skyAccess = true)
+	public void edgesOfRivers(GameTestHelper helper) {
+		BlockPos near = new BlockPos(8, 0, 0);
+
+		for (BlockPos way : List.of(near, new BlockPos(0, 0, -12), new BlockPos(-16, 0, 0), new BlockPos(11, 0, 11))) {
+			Map.of(Biomes.DESERT, Deposit.DESERT, Biomes.BADLANDS, Deposit.MESA, Biomes.WOODED_BADLANDS, Deposit.MESA).forEach((land, expected) -> atEdge(helper, land, way, () ->
+					helper.assertTrue(deposit(helper) == expected, "With a river " + way.toShortString() + " away, water in " + land.identifier() + " has " + deposit(helper))));
+		}
+
+		// Wells, farms and pools, and a river that is too far away.
+		for (ResourceKey<Biome> land : List.of(Biomes.DESERT, Biomes.BADLANDS)) {
+			for (BlockPos way : Arrays.asList(null, new BlockPos(20, 0, 0), new BlockPos(0, 0, -24))) {
+				atEdge(helper, land, way, () -> assertPlaces(helper, "in " + land.identifier() + " with a river " + way));
+			}
+		}
+
+		// Poured water above a river, and a cave below it.
+		for (int height : List.of(-1, 1)) {
+			atEdge(helper, Biomes.DESERT, near, () -> {
+				SeaLevel.level += height;
+				assertPlaces(helper, "with the sea " + height + " higher");
+			});
+		}
+
+		for (ResourceKey<Biome> land : List.of(Biomes.OCEAN, Biomes.BEACH, Biomes.PLAINS, Biomes.SWAMP, Biomes.CHERRY_GROVE)) {
+			atEdge(helper, land, near, () -> assertPlaces(helper, "in " + land.identifier()));
+		}
+
+		PanningLuck.find(new Deposit.Find(Metal.GOLD_NUGGET, 1));
+
+		for (ResourceKey<Biome> land : List.of(Biomes.DESERT, Biomes.BADLANDS)) {
+			atEdge(helper, land, near, () -> {
+				dig(helper);
+				CoffeeTest.Reader player = wade(helper, STANDING, SURFACE);
+				assertPans(helper, player, "at the edge in " + land.identifier());
+				helper.assertTrue(!glints(helper, player).isEmpty(), "Nothing sparkles at the edge in " + land.identifier());
+				end(helper, player);
+			});
+		}
+
+		PanningLuck.end();
+		empty(helper);
+		helper.succeed();
+	}
+
+	/** There is nothing in the water, and no message, and the pan goes into it like any other block. */
+	private static void assertPlaces(GameTestHelper helper, String where) {
+		dig(helper);
+		CoffeeTest.Reader player = wade(helper, STANDING, SURFACE);
+		helper.assertTrue(deposit(helper) == null, "There is " + deposit(helper) + " " + where);
+		helper.assertTrue(glints(helper, player).isEmpty(), "Something sparkles " + where);
+		click(helper, player);
+		helper.assertTrue(!player.isUsingItem() && player.message == null, "They pan " + where);
+		helper.assertBlockPresent(Coffee.PAN, RIVER);
+		CoffeeTest.leave(player);
 	}
 
 	/** And it says so, also while the button is held. */

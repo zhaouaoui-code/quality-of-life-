@@ -3,7 +3,8 @@
 	"package": "qualityoflife.test.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"mixins": [
-		"DepositMixin"
+		"DepositMixin",
+		"ServerLevelMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

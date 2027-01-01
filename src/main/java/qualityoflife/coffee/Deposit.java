@@ -28,7 +28,7 @@ public enum Deposit {
 	/** Cherry groves are high up in the mountains, so few rivers come nearer. */
 	private static final int IRON_REACH = 64;
 	private static final int STEP = 8;
-	private static final int DIRECTIONS = 16;
+	static final int DIRECTIONS = 16;
 	/** Caves can be biomes of their own, so this far above is looked at too. */
 	private static final int[] HEIGHTS = {0, 64};
 
@@ -48,20 +48,25 @@ public enum Deposit {
 
 	/** What the river brings here, or null if this is no river or has nothing. This never loads any land. */
 	public static @Nullable Deposit at(Level level, BlockPos pos) {
-		if (!level.getBiome(pos).is(BiomeTags.IS_RIVER)) {
+		if (!RiverWater.isRiver(level, pos)) {
 			return null;
+		}
+
+		// The edges of a river can already belong to the land beside it.
+		Deposit here = of(level.getBiome(pos));
+
+		if (here != null) {
+			return here;
 		}
 
 		for (int distance = STEP; distance <= IRON_REACH; distance += STEP) {
 			Deposit nearest = null;
 
 			for (int i = 0; i < DIRECTIONS; i++) {
-				double angle = i * Math.TAU / DIRECTIONS;
-				int x = QuartPos.fromBlock(pos.getX() + (int) Math.round(distance * Math.cos(angle)));
-				int z = QuartPos.fromBlock(pos.getZ() + (int) Math.round(distance * Math.sin(angle)));
+				BlockPos near = around(pos, distance, i);
 
 				for (int height : HEIGHTS) {
-					Deposit deposit = of(level.getNoiseBiome(x, QuartPos.fromBlock(pos.getY() + height), z));
+					Deposit deposit = of(biomeAt(level, near.above(height)));
 
 					if (deposit != null && (deposit == CHERRY_GROVE || distance <= GOLD_REACH) && (nearest == null || deposit.compareTo(nearest) < 0)) {
 						nearest = deposit;
@@ -77,7 +82,17 @@ public enum Deposit {
 		return null;
 	}
 
-	private static @Nullable Deposit of(Holder<Biome> biome) {
+	static BlockPos around(BlockPos pos, int distance, int direction) {
+		double angle = direction * Math.TAU / DIRECTIONS;
+		return pos.offset((int) Math.round(distance * Math.cos(angle)), 0, (int) Math.round(distance * Math.sin(angle)));
+	}
+
+	/** Without the blur at the borders of biomes. */
+	static Holder<Biome> biomeAt(Level level, BlockPos pos) {
+		return level.getNoiseBiome(QuartPos.fromBlock(pos.getX()), QuartPos.fromBlock(pos.getY()), QuartPos.fromBlock(pos.getZ()));
+	}
+
+	static @Nullable Deposit of(Holder<Biome> biome) {
 		return biome.is(BiomeTags.IS_BADLANDS) ? MESA : biome.is(Biomes.DESERT) ? DESERT : biome.is(Biomes.CHERRY_GROVE) ? CHERRY_GROVE : null;
 	}
 

@@ -110,6 +110,8 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 		Spot shallow;
 		Spot deep;
 		Spot dry;
+		/** On dry ground too, but the water belongs to this land already. */
+		Spot edge;
 		/** Where this land is as far away as it can be. */
 		Spot far;
 
@@ -169,6 +171,8 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 			step("a left hand from the side", () -> filmSomeoneElse(this.mesa, HumanoidArm.LEFT, "river-panning-with-the-left-hand-seen-by-others", 1));
 			step("iron in a river near a cherry grove", () -> pan(this.grove, this.grove.shallow, "river-panning-near-a-cherry-grove",
 					iron(2), List.of(new Deposit.Find(Metal.FERRITE_DUST, 1), new Deposit.Find(Metal.IRON_NUGGET, 1))));
+			step("gold at the edge of a river in a desert", () -> pan(this.desert, this.desert.edge, "river-panning-in-a-desert", gold(1), List.of()));
+			step("gold at the edge of a river in a mesa", () -> pan(this.mesa, this.mesa.edge, "river-panning-at-the-edge-in-a-mesa", gold(2)));
 			step("an empty river", () -> runOut(this.mesa.dry));
 			step("taking everything out", () -> takeOut(this.mesa, "river-taking-everything-out",
 					Map.of(Metal.GOLD_INGOT, 1, Metal.IRON_INGOT, 1, Metal.GOLD_NUGGET, 12, Metal.IRON_NUGGET, 7, Metal.FERRITE_DUST, 3)));
@@ -177,6 +181,7 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 			step("panning while swimming", () -> swim(this.desert.deep));
 			step("a stack of pans", () -> panWithStack(this.mesa.dry));
 			step("rivers without gold", () -> findNothing(this.elsewhere.dry));
+			step("a well and pools in a desert", this::panInWells);
 			step("a client that sees little", () -> withRenderDistance(2, this::seeLittle));
 			step("before a restart", () -> {
 				visit(this.mesa.dry, this.mesa.dry.water, new ItemStack(Coffee.PAN));
@@ -290,7 +295,7 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 			context.waitTick();
 		}
 
-		System.out.println("PLAYTHROUGH measured: in a " + land.name + " shallow " + land.shallow + ", deep " + land.deep + ", dry " + land.dry + ", far " + land.far);
+		System.out.println("PLAYTHROUGH measured: in a " + land.name + " shallow " + land.shallow + ", deep " + land.deep + ", dry " + land.dry + ", edge " + land.edge + ", far " + land.far);
 	}
 
 	private void explore(ServerLevel level, Land land, BlockPos river) {
@@ -321,20 +326,37 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 
 				for (Direction ahead : Direction.Plane.HORIZONTAL) {
 					if (depth == 0 && ground.getY() == level.getSeaLevel() - 1) {
-						land.dry = Spot.better(land.dry, atTheWater(level, land, ground, 0, ahead));
+						Spot spot = atTheWater(level, land, ground, 0, ahead);
+
+						if (isInRiver(level, spot)) {
+							land.dry = Spot.better(land.dry, spot);
+						} else {
+							land.edge = Spot.better(land.edge, spot);
+						}
 					} else if (depth == 1) {
 						Spot spot = atTheWater(level, land, ground, depth, ahead);
-						land.shallow = Spot.better(land.shallow, spot);
+
+						if (isInRiver(level, spot)) {
+							land.shallow = Spot.better(land.shallow, spot);
+						}
 
 						if (spot != null && land == this.grove) {
 							land.far = Spot.better(land.far, new Spot(spot.ground, spot.ahead, spot.water, distance(level, land, spot.river())));
 						}
 					} else if (depth == DEEP) {
-						land.deep = Spot.better(land.deep, atTheWater(level, land, ground, depth, ahead));
+						Spot spot = atTheWater(level, land, ground, depth, ahead);
+
+						if (isInRiver(level, spot)) {
+							land.deep = Spot.better(land.deep, spot);
+						}
 					}
 				}
 			}
 		}
+	}
+
+	private static boolean isInRiver(ServerLevel level, @Nullable Spot spot) {
+		return spot != null && level.getBiome(spot.river()).is(BiomeTags.IS_RIVER);
 	}
 
 	/** The highest block of the ground, also below water. */
@@ -367,7 +389,7 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 		// Groves are far away and high up, so there they look further ahead.
 		Vec3 water = Vec3.atBottomCenterOf(ground).relative(ahead, land == this.grove ? 3.4 : 2.1);
 		Spot spot = new Spot(ground, ahead, new Vec3(water.x, level.getSeaLevel() - 0.111, water.z), view(level, land, ground.above(depth), ahead));
-		return level.getBiome(spot.river()).is(BiomeTags.IS_RIVER) && Deposit.at(level, spot.river()) == land.deposit ? spot : null;
+		return Deposit.at(level, spot.river()) == land.deposit ? spot : null;
 	}
 
 	/** How much water and how much of the land behind it someone sees who stands on this block, without anything in the way. */
@@ -891,6 +913,60 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 		photographWithHud("river-without-gold");
 		context.getInput().releaseKey(options -> options.keyUse);
 		check(onServer(level -> level.getBlockState(spot.river()).is(Blocks.WATER) && player().getMainHandItem().is(Coffee.PAN.asItem()) && taken(spot) == 0), "The pan is in the water");
+	}
+
+	/** Water in a desert that is no river: of a well, in the ground far away from any river, and poured above the edge of one. */
+	private void panInWells() {
+		Spot edge = this.desert.edge;
+		check(edge != null, "No river in a desert has an edge");
+		goTo(Level.OVERWORLD, edge.feet().x, edge.feet().y + 4.0, edge.feet().z);
+		noon();
+		int surface = edge.river().getY();
+		List<BlockPos> sand = onServer(level -> StreamSupport.stream(BlockPos.spiralAround(edge.ground, 64, Direction.EAST, Direction.SOUTH).spliterator(), false).map(pos -> bed(level, pos.immutable()))
+				.filter(pos -> pos.getY() >= surface && pos.getY() <= surface + 1 && level.getBlockState(pos).is(Blocks.SAND) && level.getBiome(pos).is(Biomes.DESERT) && Deposit.at(level, pos.atY(surface)) == null).toList());
+		check(!sand.isEmpty(), "There is no desert away from the river");
+		BlockPos pool = sand.getFirst().atY(surface);
+		placeInPool("a pool", pool, null);
+		// Where the biomes meet, the one above the water can be another one.
+		BlockPos poured = onServer(level -> BlockPos.betweenClosedStream(edge.river().offset(-3, 1, -3), edge.river().offset(3, 1, 3)).filter(pos -> level.getBiome(pos).is(Biomes.DESERT) && Deposit.at(level, pos.below()) != null)
+				.map(BlockPos::immutable).findFirst().orElseThrow());
+		placeInPool("poured water", poured, null);
+		BlockPos well = sand.stream().filter(pos -> !pos.closerThan(pool, 12.0)).filter(pos -> {
+			command("place feature minecraft:desert_well %d %d %d".formatted(pos.getX(), pos.getY() + 1, pos.getZ()));
+			return onServer(level -> level.getFluidState(pos).is(FluidTags.WATER));
+		}).findFirst().orElse(null);
+		check(well != null, "There is no room for a well");
+		placeIn("a well", well, "river-pan-in-a-desert-well");
+	}
+
+	/** Digs a hole of one block with water in it and room around it. */
+	private void placeInPool(String what, BlockPos pos, @Nullable String picture) {
+		server(level -> {
+			BlockPos.betweenClosed(pos.offset(-3, 0, -3), pos.offset(3, 4, 3)).forEach(near -> level.setBlock(near, (near.getY() == pos.getY() ? Blocks.SANDSTONE : Blocks.AIR).defaultBlockState(), Block.UPDATE_CLIENTS));
+			level.setBlockAndUpdate(pos.below(), Blocks.SANDSTONE.defaultBlockState());
+			level.setBlockAndUpdate(pos, Blocks.WATER.defaultBlockState());
+		});
+		placeIn(what, pos, picture);
+	}
+
+	/** The pan goes down there like any other block, and there is no message. */
+	private void placeIn(String what, BlockPos pos, @Nullable String picture) {
+		check(onServer(level -> level.getBiome(pos).is(Biomes.DESERT) && level.getFluidState(pos).isSource()), what + " is not in the desert, or has no water");
+		stand(Vec3.atBottomCenterOf(pos.above()).add(0.0, 0.5, 2.0), Vec3.atCenterOf(pos).add(0.0, 0.3, 0.4), new ItemStack(Coffee.PAN));
+		ActionBar.text = "";
+		context.getInput().pressKey(options -> options.keyUse);
+
+		for (int i = 0; i < 5; i++) {
+			context.waitTick();
+			check(!isPanning(), "They pan in " + what);
+		}
+
+		if (picture != null) {
+			photographWithHud(picture);
+		}
+
+		check(ActionBar.text.isEmpty(), "For " + what + " it says " + ActionBar.text);
+		check(onServer(level -> level.getBlockState(pos).is(Coffee.PAN) && player().getMainHandItem().isEmpty()), "The pan is not in " + what);
 	}
 
 	/** Sneaking places it. */

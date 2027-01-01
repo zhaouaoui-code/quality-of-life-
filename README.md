@@ -428,6 +428,7 @@ have a full bucket from an older version, right-click the ground to put the vill
   | All of these rivers | a whole ingot instead of nuggets, gold or iron | 1 of 300 scoops |
 
   - The nearest land decides what a river has. Other rivers have nothing, and the game says so.
+  - In deserts and mesas a river has gold along its whole width. Wells, pools, water from a bucket, lakes and the sea are no rivers, so there you put the pan down as on any block.
   - **A river runs out:** every part of it, 16 by 16 blocks, has 40 scoops. Then it is empty, for everyone, and you have to go along the river or come back later.
   - **And it fills up again:** the river brings one scoop every 30 seconds, also while you sleep or are far away. An empty part works again after 5 minutes, and has everything again after a day of 20 minutes.
   - With a pan in your hand you see gold or iron sparkle on the water now and then, where there is still some.
