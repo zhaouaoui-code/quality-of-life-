@@ -8,9 +8,9 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.DoubleStream;
 import java.util.stream.IntStream;
-import java.util.stream.Stream;
 
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -72,6 +72,7 @@ public class ColoryPlaythroughTest extends Playthrough {
 				step("as the game asks in " + seed, this::compare);
 				step("where they are in " + seed, this::find);
 				step("other structures in " + seed, this::checkStructures);
+				step("streaks in " + seed, this::streaks);
 				step("blocks in " + seed, this::visit);
 				step("ferrite caves in " + seed, () -> visitFerriteCaves(seed));
 				step("arriving in " + seed, () -> arrive(seed));
@@ -97,8 +98,7 @@ public class ColoryPlaythroughTest extends Playthrough {
 		List<String> made = new ArrayList<>();
 		places.forEach(chunk -> made.add(onServer(level -> Colories.describe(level, level.getChunk(chunk.x(), chunk.z(), ChunkStatus.STRUCTURE_STARTS).getStartForStructure(Structures.get(level, "colory").value())))));
 		List<String> asked = onServer(level -> {
-			Structures.World world = Caves.world(level).forgetful();
-			ColoryCheck.load(world.random(), level.getChunkSource().getGeneratorState());
+			Structures.World world = Colories.fresh(level);
 			return places.parallelStream().map(chunk -> Colories.describe(level, Colories.at(world, chunk))).toList();
 		});
 		List<ChunkPos> wrong = IntStream.range(0, places.size()).filter(i -> !made.get(i).equals(asked.get(i))).mapToObj(places::get).toList();
@@ -115,6 +115,45 @@ public class ColoryPlaythroughTest extends Playthrough {
 		System.out.println("PLAYTHROUGH measured: " + colories.size() + " of " + found.asked() + " in " + side + " x " + side + " blocks, one in " + (int) Math.sqrt((double) side * side / colories.size()) + " squared, the next one is "
 				+ (int) gaps[gaps.length / 2] + " blocks away, at least " + (int) nearest + ", heights " + colories.stream().map(colory -> colory.middle().getY()).sorted().toList() + ", " + found.time() / 1000000 / found.asked() + " ms each with all processors");
 		check(nearest >= 300.0, "Two are only " + nearest + " blocks apart");
+	}
+
+	/** For one run: how many places one has to ask in the worst case. */
+	private void streaks() {
+		Structures.World world = onServer(Colories::fresh);
+		Map<ChunkPos, StructureStart> answers = new ConcurrentHashMap<>();
+
+		for (int row = -16; row < 16; row++) {
+			int z = row;
+			server(level -> IntStream.range(-16, 16).parallel().forEach(x -> {
+				ChunkPos chunk = Colories.place(world, x, z);
+				answers.put(chunk, Colories.at(world, chunk));
+			}));
+		}
+
+		int known = answers.size();
+		long valid = answers.values().stream().filter(StructureStart::isValid).count();
+		Random random = new Random(3);
+		Map<Integer, Integer> counts = new TreeMap<>();
+
+		for (int batch = 0; batch < 40; batch++) {
+			server(level -> {
+				for (int i = 0; i < 100; i++) {
+					int[] asked = {0};
+					Colories.search(world, new BlockPos(random.nextInt(-5000, 5000), 70, random.nextInt(-5000, 5000)), chunk -> {
+						asked[0]++;
+						return answers.computeIfAbsent(chunk, any -> Colories.at(world, chunk));
+					});
+					counts.merge(asked[0], 1, Integer::sum);
+				}
+			});
+		}
+
+		System.out.println("PLAYTHROUGH measured: " + valid + " of " + known + " places have one. From 4000 places the command asked so many of them, and how often: " + counts + ", " + (answers.size() - known) + " of them further out");
+
+		for (int row = -16; row < 16; row++) {
+			int z = row;
+			System.out.println("PLAYTHROUGH measured: map " + IntStream.range(-16, 16).mapToObj(x -> answers.get(Colories.place(world, x, z)).isValid() ? "X" : ".").collect(java.util.stream.Collectors.joining()) + " " + row);
+		}
 	}
 
 	/** They notice everything else that the game builds around them, and none of it comes near them. */
@@ -251,20 +290,21 @@ public class ColoryPlaythroughTest extends Playthrough {
 		}
 	}
 
-	/** From anywhere, each time as if the world had just been opened. Several at once, so that each of them takes longer, as on a slow computer. */
+	/** From anywhere, each time as if the world had just been opened. */
 	private void search(String seed) {
 		Random random = new Random(seed.hashCode());
 		List<Colories.Search> searches = new ArrayList<>();
 
-		for (int i = 0; i < 5; i++) {
-			List<BlockPos> places = Stream.generate(() -> new BlockPos(random.nextInt(-20000, 20000), 70, random.nextInt(-20000, 20000))).limit(6).toList();
-			searches.addAll(onServer(level -> places.parallelStream().map(from -> Colories.search(Caves.world(level), from, chunk -> null)).toList()));
+		for (int i = 0; i < 30; i++) {
+			BlockPos from = new BlockPos(random.nextInt(-20000, 20000), 70, random.nextInt(-20000, 20000));
+			Colories.Search search = onServer(level -> Colories.search(Colories.fresh(level), from, chunk -> null));
+			searches.add(search);
+			check(search.start() != null, "The command finds none from " + from.toShortString());
+			check(onServer(level -> Colories.describe(level, search.start()).equals(Colories.describe(level, Colories.at(Caves.world(level), search.start().getChunkPos())))), "The one from " + from.toShortString() + " is another one");
 		}
 
-		System.out.println("PLAYTHROUGH measured: " + searches.stream().filter(search -> search.start() != null).count() + " of " + searches.size() + " searches found one. They worked out " + searches.stream().map(search -> search.times().size()).sorted().toList()
-				+ " places, " + searches.stream().mapToLong(Colories.Search::time).sum() / searches.stream().mapToInt(search -> search.times().size()).sum() + " ms each, and took up to " + searches.stream().mapToLong(Colories.Search::time).max().orElseThrow()
-				+ " ms. " + searches.stream().filter(search -> search.times().getLast() > 2000).count() + " were not over after 2 seconds");
-		check(searches.stream().allMatch(search -> search.start() != null), "The command finds none");
+		System.out.println("PLAYTHROUGH measured: the command found one from " + searches.size() + " places. It worked out " + searches.stream().map(search -> search.times().size()).sorted().toList()
+				+ " chunks for that, which took " + searches.stream().map(Colories.Search::time).sorted().toList() + " ms");
 	}
 
 	/** From the cave, from above, and from inside. */

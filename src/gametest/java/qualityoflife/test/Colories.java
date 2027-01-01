@@ -43,6 +43,7 @@ import org.jspecify.annotations.Nullable;
 import qualityoflife.QualityOfLife;
 import qualityoflife.building.BuildingSearch;
 import qualityoflife.colory.Colory;
+import qualityoflife.colory.ColoryCheck;
 import qualityoflife.colory.ColoryPiece;
 import qualityoflife.ferrite.FerriteCavePiece;
 import qualityoflife.gremlin.Gremlin;
@@ -95,14 +96,20 @@ final class Colories {
 	record Search(@Nullable StructureStart start, List<Long> times, long time) {
 	}
 
-	/** What the command finds from there if nobody has asked in this world before. */
+	/** This world as if it had just been opened. */
+	static Structures.World fresh(ServerLevel level) {
+		Structures.World world = Caves.world(level).forgetful();
+		ColoryCheck.load(world.random(), level.getChunkSource().getGeneratorState());
+		return world;
+	}
+
+	/** @param saved what the chunks say that are there already, or null */
 	static Search search(Structures.World world, BlockPos from, Function<ChunkPos, @Nullable StructureStart> saved) {
-		Structures.World fresh = world.forgetful();
 		Holder<StructureSet> set = world.level().registryAccess().lookupOrThrow(Registries.STRUCTURE_SET).getOrThrow(ResourceKey.create(Registries.STRUCTURE_SET, QualityOfLife.id("colories")));
 		List<Long> times = new ArrayList<>();
 		long begin = System.nanoTime();
-		BuildingSearch search = new BuildingSearch(Colory.KEY, world.level().registryAccess(), fresh.generator(),
-				ChunkGeneratorStructureState.createForFlat(fresh.random(), fresh.seed(), ChunkPos.ZERO, fresh.generator().getBiomeSource(), Stream.of(set)), world.level().getStructureTemplateManager(), fresh.height(), new WorldBorder(), chunk -> {
+		BuildingSearch search = new BuildingSearch(Colory.KEY, world.level().registryAccess(), world.generator(),
+				ChunkGeneratorStructureState.createForFlat(world.random(), world.seed(), ChunkPos.ZERO, world.generator().getBiomeSource(), Stream.of(set)), world.level().getStructureTemplateManager(), world.height(), new WorldBorder(), chunk -> {
 					StructureStart start = saved.apply(chunk);
 
 					if (start == null) {

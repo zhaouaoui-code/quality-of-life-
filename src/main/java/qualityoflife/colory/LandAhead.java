@@ -16,6 +16,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeResolver;
+import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Aquifer;
@@ -52,6 +53,7 @@ final class LandAhead {
 	private final Structure.GenerationContext context;
 	private final NoiseBasedChunkGenerator generator;
 	private final NoiseGeneratorSettings settings;
+	private final Climate.Sampler climate;
 	private final BiomeResolver biomes;
 	private final Map<ChunkPos, CarvedCaves> carved = new HashMap<>();
 	private final List<StructureStart> ferriteCaves;
@@ -61,8 +63,9 @@ final class LandAhead {
 		this.context = context;
 		this.generator = generator;
 		settings = generator.generatorSettings().value();
-		// The one of the context is made for the surroundings of a single chunk.
-		biomes = context.biomeSource().createUncachedResolver(context.randomState());
+		// Those of the context are made for the surroundings of a single chunk.
+		climate = context.randomState().createClimateSampler(SamplerContext.EMPTY_UNCACHED);
+		biomes = context.biomeSource().createResolver(climate);
 		ferriteCaves = findStructures(FerriteCaveStructure.class::isInstance);
 	}
 
@@ -160,7 +163,7 @@ final class LandAhead {
 		List<StructureStart> found = new ArrayList<>();
 		context.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET).listElements().forEach(set -> set.value().structures().stream().map(entry -> entry.structure()).filter(other -> which.test(other.value())).forEach(other -> {
 			findStarts(set.value().placement()).filter(start -> isPossible(other.value(), set.value().placement(), start)).forEach(start -> {
-				StructureStart structure = other.value().generate(other, Level.OVERWORLD, context.registryAccess(), generator, context.biomeSource(), context.climateSampler(), context.randomState(),
+				StructureStart structure = other.value().generate(other, Level.OVERWORLD, context.registryAccess(), generator, context.biomeSource(), climate, context.randomState(),
 						context.structureTemplateManager(), context.seed(), start, 0, context.heightAccessor(), other.value().biomes()::contains);
 
 				if (structure.isValid()) {

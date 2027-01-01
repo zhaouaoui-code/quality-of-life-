@@ -27,8 +27,8 @@ public interface Findable {
 		return isRightBiome.test(start);
 	}
 
-	/** How many chunks the search works out at least, also when that takes longer than it usually may. Only for structures that it always finds in a few of them, but that each take it long. */
-	default int patience() {
-		return 0;
+	/** Whether it takes long to work out a single place, about half a second. Then the search works out several at the same time, and doesn't give up after the first few. */
+	default boolean isSlow() {
+		return false;
 	}
 }

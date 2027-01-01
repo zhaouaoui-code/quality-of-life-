@@ -1,6 +1,8 @@
 package qualityoflife.building;
 
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.PriorityQueue;
@@ -51,8 +53,11 @@ import org.jspecify.annotations.Nullable;
 public final class BuildingSearch {
 	/** How far it looks in each direction, in blocks. */
 	private static final int RADIUS = 40000;
-	/** In nanoseconds. The server waits meanwhile. The search is over much earlier unless there is hardly any building. It takes longer only for {@link Findable#patience}. */
+	/** In nanoseconds. The server waits meanwhile. The search is over much earlier unless there is hardly any building. It takes longer only for {@link Findable#isSlow slow} ones. */
 	private static final long TIME_LIMIT = 2_000_000_000L;
+	/** So many places of slow ones are worked out in any case, and so many of them at the same time. */
+	private static final int MIN_SLOW_PLACES = 24;
+	private static final int AT_ONCE = 4;
 	/** How far beyond the edge of the right biomes the biome is looked up as well, in the numbers of {@link Climate}. */
 	private static final long MARGIN = 500L;
 
@@ -161,16 +166,33 @@ public final class BuildingSearch {
 					isLast = true;
 					known = Math.min(known, place.distance);
 				} else {
-					StructureStart start = saved.apply(place.chunk);
+					List<ChunkPos> chunks = new ArrayList<>(List.of(place.chunk));
 
-					if (start == null) {
-						start = workOut(place.chunk);
-						workedOut++;
+					while (structure().isSlow() && chunks.size() < AT_ONCE && !places.isEmpty() && places.peek().start == null) {
+						chunks.add(places.poll().chunk);
 					}
 
-					if (start.isValid() && border.isWithinBounds(structure().middle(start))) {
-						BlockPos middle = structure().middle(start);
-						places.add(new Place(place.chunk, start, Math.hypot(middle.getX() - from.getX(), middle.getZ() - from.getZ())));
+					List<StructureStart> starts = new ArrayList<>();
+					List<ChunkPos> unknown = new ArrayList<>();
+
+					for (ChunkPos chunk : chunks) {
+						StructureStart start = saved.apply(chunk);
+
+						if (start == null) {
+							unknown.add(chunk);
+						} else {
+							starts.add(start);
+						}
+					}
+
+					workedOut += unknown.size();
+					starts.addAll(unknown.parallelStream().map(this::workOut).toList());
+
+					for (StructureStart start : starts) {
+						if (start.isValid() && border.isWithinBounds(structure().middle(start))) {
+							BlockPos middle = structure().middle(start);
+							places.add(new Place(start.getChunkPos(), start, Math.hypot(middle.getX() - from.getX(), middle.getZ() - from.getZ())));
+						}
 					}
 				}
 			}
@@ -194,7 +216,7 @@ public final class BuildingSearch {
 
 	/** Chunks that are saved take next to no time, so they don't count as worked out. In old worlds there are many of them, and the first buildings are behind them. */
 	private boolean isOver(long end, int workedOut) {
-		return System.nanoTime() > end && workedOut >= structure().patience();
+		return System.nanoTime() > end && (!structure().isSlow() || workedOut >= MIN_SLOW_PLACES);
 	}
 
 	private double distanceToFarthestEdge(BlockPos from) {
