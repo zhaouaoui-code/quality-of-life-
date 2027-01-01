@@ -14,7 +14,6 @@ import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
@@ -27,7 +26,9 @@ import qualityoflife.QualityOfLife;
 public final class Corn {
 	private static final int BAGS_PER_STACK = 16;
 
-	public static final Block CROP = registerBlock("corn_crop", CornCropBlock::new, BlockBehaviour.Properties.ofFullCopy(Blocks.WHEAT));
+	public static final Block CROP = registerBlock("corn_crop", CornCropBlock::new, BlockBehaviour.Properties.of()
+			.mapColor(state -> state.getValue(CornCropBlock.AGE) == CornCropBlock.MAX_AGE ? MapColor.COLOR_YELLOW : MapColor.PLANT)
+			.noCollision().randomTicks().instabreak().sound(SoundType.CROP).pushReaction(PushReaction.POPPED));
 	public static final Block STALKS = registerBlock("corn_stalks", CornStalksBlock::new, BlockBehaviour.Properties.of()
 			.mapColor(MapColor.PLANT).instabreak().sound(SoundType.CROP).noOcclusion().ignitedByLava().pushReaction(PushReaction.POPPED)
 			.isValidSpawn((state, level, pos, type) -> false).isRedstoneConductor((state, level, pos) -> false)
