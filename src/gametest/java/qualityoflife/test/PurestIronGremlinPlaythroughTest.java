@@ -31,6 +31,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ai.goal.RandomStrollGoal;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -621,7 +622,8 @@ public class PurestIronGremlinPlaythroughTest extends CavePlaythrough {
 				// As far from each other as there is room.
 				BlockPos place = stage.floor.stream().filter(pos -> stage.ahead(pos) > 3.0 && stage.ahead(pos) < 6.0).max(Comparator.comparingDouble(pos -> taken.stream().mapToDouble(pos::distSqr).min().orElseThrow())).orElseThrow();
 				taken.add(place);
-				put(level, type, Vec3.atBottomCenterOf(place), stage.yaw + 180.0F);
+				// They stay there, so that none of them walks in front of the camera.
+				put(level, type, Vec3.atBottomCenterOf(place), stage.yaw + 180.0F).removeAllGoals(goal -> goal instanceof RandomStrollGoal);
 			}
 
 			Gremlin gremlin = put(level, GremlinType.PUREST_IRON, Vec3.atBottomCenterOf(way.getFirst()), stage.yaw + 180.0F);
@@ -714,8 +716,13 @@ public class PurestIronGremlinPlaythroughTest extends CavePlaythrough {
 			lookAt(look);
 			double far = target == null ? 0.0 : context.computeOnClient(client -> client.player.position().subtract(target).horizontalDistance());
 			context.getInput().releaseKey(options -> options.keyUp);
+			context.getInput().releaseKey(options -> options.keyDown);
 
-			// It stays where it is for a moment, so that one sees what the gremlin dropped.
+			// It stays away for a moment, so that one sees what the gremlin dropped.
+			if (!isAlive && after < 40 && picked == 0 && far < 2.2) {
+				context.getInput().holdKey(options -> options.keyDown);
+			}
+
 			if (tick > 12 && picked == 0 && (isAlive ? far > 2.4 : after > 50 && far > 0.3)) {
 				context.getInput().holdKey(options -> options.keyUp);
 			}
@@ -731,6 +738,7 @@ public class PurestIronGremlinPlaythroughTest extends CavePlaythrough {
 		}
 
 		context.getInput().releaseKey(options -> options.keyUp);
+		context.getInput().releaseKey(options -> options.keyDown);
 		context.runOnClient(client -> client.options.autoJump().set(false));
 		int nuggets = onServer(level -> player().getInventory().countItem(Katanas.PUREST_IRON_NUGGET));
 		System.out.println("PLAYTHROUGH measured: after " + hits + " hits the player has " + nuggets + " purest iron nuggets, and " + onServer(level -> player().totalExperience) + " experience");
