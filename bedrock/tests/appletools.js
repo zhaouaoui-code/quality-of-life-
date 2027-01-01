@@ -21,12 +21,12 @@ export async function openAll(t, players, places) {
         for (let at = left.shift(); at; at = left.shift()) {
             player.teleport({ x: at.x + 0.5, y: at.y, z: at.z + 2 });
             await t.wait(1);
+            const box = boxOf(t.dimension.getBlock(at)), isLoot = box.emptySlotsCount === box.size;
             // They can't click in every tick
-            for (let i = 0, isOpen = false; i < 20 && !isOpen; i++) {
-                isOpen = player.useItemInSlotOnBlock(0, at, Direction.South);
+            for (let i = 0; i < 30 && (isLoot ? box.emptySlotsCount === box.size : i < 12); i++) {
+                player.useItemInSlotOnBlock(0, at, Direction.South);
                 await t.wait(1);
             }
-            player.stopInteracting();
         }
     }));
     await t.wait(2);
@@ -51,7 +51,9 @@ export async function ask(t, player, what = "ask", more = {}, then = () => {}) {
 }
 /** Uses what somebody holds on a mob. The game doesn't tell the add-on about the clicks of simulated players, so the test does. Returns whether the add-on took the apple. */
 export async function click(t, player, mob) {
-    const { isTaken } = await ask(t, player, "click", { mob: mob.id }, (answer) => answer.isTaken || player.interactWithEntity(mob));
+    const { typeId, amount } = player.getComponent("minecraft:inventory").container.getItem(0), isGolden = ![APPLE, ENCHANTED].includes(typeId);
+    if (isGolden) player.interactWithEntity(mob);
+    const { isTaken } = await ask(t, player, "click", { mob: mob.id, amount }, (answer) => answer.isTaken || isGolden || player.interactWithEntity(mob));
     await t.wait(6);
     return isTaken;
 }

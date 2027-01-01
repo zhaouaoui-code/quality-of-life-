@@ -58,8 +58,39 @@ test("a real player", async (t) => {
     }
     system.sendScriptEvent("quality_of_life:coffee_start", JSON.stringify({ player: p.name, seconds: 30 }));
     await t.wait(100);
-    // running: what it costs
-    p.getComponent("minecraft:player.saturation").setCurrentValue(0);
+    // one that the game feeds, and one that the add-on feeds
+    const [a, b] = [-1.5, 1.5].map((x) => t.spawn("minecraft:horse", x, 0, 24, { spawnEvent: "minecraft:spawn_tame_adult" }));
+    for (const [horse, item] of [[a, GOLDEN], [b, APPLE]]) {
+        held(item);
+        await t.wait(10);
+        p.teleport({ ...horse.location, z: horse.location.z - 2.2 }, { facingLocation: horse.getHeadLocation() });
+        await t.wait(10);
+        say(`touch ${horse.id}`);
+        await t.wait(8);
+        t.log("fed", item, p.getComponent("minecraft:inventory").container.getItem(0)?.amount, events.splice(0));
+    }
+    p.teleport(t.at(0.5, 0, 10));
+    for (let i = 0; i < 30 && t.entities("minecraft:horse").length < 3; i++) await t.wait(20);
+    t.log("horses", t.entities("minecraft:horse").length, t.entities("minecraft:horse").map((horse) => horse.hasComponent("minecraft:is_baby")));
+    for (const [horse, item] of [[a, APPLE], [b, APPLE]]) {
+        held(item);
+        await t.wait(10);
+        p.teleport({ ...horse.location, z: horse.location.z - 2.2 }, { facingLocation: horse.getHeadLocation() });
+        await t.wait(10);
+        say(`touch ${horse.id}`);
+        await t.wait(8);
+        t.log("rests", item, p.getComponent("minecraft:inventory").container.getItem(0)?.amount, "rides", p.hasComponent("minecraft:riding"), events.splice(0));
+    }
+    // leaving and coming back
+    const before = await ask(t, p), food = p.getComponent("minecraft:player.hunger").currentValue;
     say("leave");
+    await t.until(() => !find(), 600, "leaving");
+    await t.wait(100);
+    console.info("[RUN] cd tools/client && node eater.js Eater");
+    await t.until(find, 1200, "coming back");
+    const again = find();
+    await t.wait(40);
+    t.log("before", before, food, "after", await ask(t, again), again.getComponent("minecraft:player.hunger").currentValue, again.getEffects().map(({ typeId, duration }) => `${typeId} ${duration}`));
+    again.sendMessage("DO leave");
     await t.wait(20);
-}, { ticks: 6000 });
+}, { ticks: 8000 });

@@ -15,6 +15,8 @@ test("chests of a real mansion", async (t) => {
     for (const [i, dx] of [-64, 0, 64].entries()) for (const [j, dz] of [-64, 0, 64].entries()) over.runCommand(`tickingarea add circle ${MANSION.x + dx} 64 ${MANSION.z + dz} 3 m${i}${j} true`);
     t.cleanup.push(() => over.runCommand("tickingarea remove_all"));
     await t.until(() => [-96, 0, 96].every((dx) => [-96, 0, 96].every((dz) => over.isChunkLoaded({ x: MANSION.x + dx, y: 64, z: MANSION.z + dz }))), 3000, "it is loaded");
+    const near = Array.from({ length: 10 }, (_, i) => i * 16 - 64);
+    await t.until(() => near.every((dx) => near.every((dz) => over.isChunkLoaded({ x: MANSION.x + dx, y: 64, z: MANSION.z + dz }))), 3000, "all of it is loaded");
     const chests = [];
     for (let x = -64; x < 64; x += 32) for (let z = -64; z < 64; z += 32) {
         const from = { x: MANSION.x + x, y: 40, z: MANSION.z + z };

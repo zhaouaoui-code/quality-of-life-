@@ -25,8 +25,8 @@ client.on("spawn", () => {
 /** What is in the slots of the inventory. */
 let inventory = [];
 const empty = { network_id: 0, count: 0, metadata: 0, has_stack_id: false, block_runtime_id: 0, extra: { has_nbt: "false", can_place_on: [], can_destroy: [] } };
-client.on("inventory_content", (p) => { if (p.window_id === "inventory") inventory = p.input; });
-client.on("inventory_slot", (p) => { if (p.window_id === "inventory") inventory[p.slot] = p.item; });
+client.on("inventory_content", (p) => { say("content", p.window_id, p.container, p.input.slice(0, 2).map((one) => `${one.network_id} ${one.count}`)); if (p.window_id === "inventory") inventory = p.input; });
+client.on("inventory_slot", (p) => { say("slot", p.window_id, p.slot, p.container, p.item.network_id, p.item.count); if (p.window_id === "inventory") inventory[p.slot] = p.item; });
 /** The number that the game uses for somebody, by the one that scripts use. */
 const numbers = new Map();
 for (const name of ["add_entity", "add_player"]) client.on(name, (p) => numbers.set(String(p.unique_id), p.runtime_id));
@@ -36,6 +36,7 @@ let interaction;
 /** The numbers of the blocks that changed since this player came. */
 const blocks = new Map();
 client.on("update_block", (p) => blocks.set(`${p.position.x} ${p.position.y} ${p.position.z}`, p.block_runtime_id));
+client.on("update_subchunk_blocks", (p) => { for (const one of p.blocks) blocks.set(`${one.position.x} ${one.position.y} ${one.position.z}`, one.runtime_id); });
 client.on("set_title", (p) => say("title", p.type, p.text));
 client.on("container_open", (p) => { window = p; say("opened", p.window_type, p.window_id); });
 let window;
@@ -77,6 +78,7 @@ const does = {
         const [x, y, z] = where.split(" ").map(Number), { transaction_data: data, ...rest } = use("click_block", { block_position: { x, y, z }, face: 3, click_pos: { x: 0.5, y: 0.5, z: 1 }, block_runtime_id: blocks.get(where) ?? 0 });
         interaction = { legacy, actions: [], data };
         window = undefined;
+        say("clicks a block", blocks.get(where), inventory[0]?.network_id, position);
         setTimeout(() => { if (!window) { say("the other way"); client.write("inventory_transaction", { transaction: { ...rest, transaction_data: data } }); } }, 300);
     },
     close() { if (window) client.write("container_close", { window_id: window.window_id, window_type: window.window_type, server: false }); },

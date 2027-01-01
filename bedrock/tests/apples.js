@@ -10,7 +10,7 @@ const needs = (player) => NEEDS.map((name) => +needOf(player, name).currentValue
 const setNeeds = (player, ...values) => values.forEach((value, i) => needOf(player, NEEDS[i]).setCurrentValue(value));
 /** What the game takes one point of food or saturation for. */
 const POINT = 4;
-const effectsOf = (player) => player.getEffects().map(({ typeId, amplifier }) => `${typeId} ${amplifier}`).sort().join(", ");
+const effectsOf = (player) => player.getEffects().map(({ typeId, amplifier }) => `${typeId.replace("minecraft:", "")} ${amplifier}`).sort().join(", ");
 const secondsOf = (player, effect) => (player.getEffect(effect)?.duration ?? 0) / 20;
 const healthOf = (entity) => entity.getComponent("minecraft:health");
 
@@ -55,6 +55,8 @@ test("like golden ones", async (t) => {
             // also with a full stomach, and out of a stack
             for (const hunger of [20, 10]) {
                 for (const { typeId } of player.getEffects()) player.removeEffect(typeId);
+                await ask(t, player, "shorten", { left: 0 });
+                await t.wait(2);
                 setNeeds(player, hunger, 0, 0);
                 const ticks = await eat(t, player, type, 3);
                 results[`${type} ${hunger}`] = `${ticks} ticks, ${t.held(player)?.amount} left, ${needs(player)}`;
@@ -171,13 +173,19 @@ test("chests that were opened before", async (t) => {
     t.equal(count(stacksIn(box())).join(), "5,0,0,0", "golden apples that somebody has put in");
     // a hopper that gives its apples to an empty chest whenever somebody opens it
     const gifts = [];
-    for (let i = 0; i < 24; i++) {
+    let clicks = 0;
+    const listener = world.beforeEvents.playerInteractWithBlock.subscribe(({ block }) => { if (block.x === at.x && block.z === at.z) clicks++; });
+    t.cleanup.push(() => world.beforeEvents.playerInteractWithBlock.unsubscribe(listener));
+    for (let i = 0; i < 12; i++) {
         box().clearAll();
+        await t.wait(12);
         system.run(() => box().addItem(new ItemStack(GOLDEN)));
-        await openAll(t, [player], [at]);
+        player.useItemInSlotOnBlock(0, at, Direction.South);
+        await t.wait(3);
         gifts.push(count(stacksIn(box())).join());
     }
-    t.ok(gifts.every((found) => found === "1,0,0,0"), `golden apples that come into an empty chest in this moment: ${gifts}`);
+    t.log(clicks, "clicks", gifts);
+    t.ok(clicks > 6 && gifts.every((found) => found === "1,0,0,0"), "golden apples that come into an empty chest in this moment");
 });
 
 test("chests that are broken before anybody opens them", async (t) => {
@@ -226,9 +234,7 @@ test("chests in minecarts", async (t) => {
     for (const cart of carts()) {
         player.teleport({ x: cart.location.x, y: cart.location.y, z: cart.location.z - 1.5 });
         await t.wait(2);
-        say("open", { mob: cart.id });
-        await t.wait(1);
-        player.interactWithEntity(cart);
+        await ask(t, player, "open", { mob: cart.id }, () => player.interactWithEntity(cart));
         await t.wait(2);
         const stacks = stacksIn(boxOf(cart));
         opened.push(count(stacks));
@@ -319,26 +325,27 @@ test("zombie villagers", async (t) => {
 }, { ticks: 900 });
 
 test("a zombie villager becomes a villager", async (t) => {
-    const player = t.player(0, 0, 0), start = system.currentTick;
+    const player = t.player(0, 0, 0), villagers = () => t.entities("minecraft:villager_v2"), times = [];
     await t.wait(10);
-    const mobs = [-3, 0, 3].map((x) => t.spawn("minecraft:zombie_villager_v2", x, 0, 3));
-    for (const mob of mobs) {
-        for (const effect of ["weakness", "slowness", "fire_resistance"]) mob.addEffect(effect, 6000, { amplifier: effect === "slowness" ? 250 : 0 });
+    for (const [i, item] of [APPLE, GOLDEN, APPLE, GOLDEN].entries()) {
+        const mob = t.spawn("minecraft:zombie_villager_v2", 4 * i - 6, 0, 3);
+        for (const effect of ["weakness", "slowness", "fire_resistance"]) mob.addEffect(effect, 9000, { amplifier: effect === "slowness" ? 250 : 0 });
         player.teleport({ ...mob.location, z: mob.location.z - 2 });
-        player.setItem(new ItemStack(APPLE), 0, true);
+        player.setItem(new ItemStack(item), 0, true);
         await t.wait(3);
-        t.ok(await click(t, player, mob), "it doesn't take the apple");
+        await click(t, player, mob);
+        t.equal(t.held(player)?.amount ?? 0, 0, "it doesn't take the apple");
     }
     player.teleport(t.at(0, 0, -12));
-    player.addEffect("resistance", 6000, { amplifier: 4 });
-    const look = () => mobs.map((mob) => mob.isValid ? `${mob.hasComponent("minecraft:is_shaking")} ${healthOf(mob).currentValue} ${JSON.stringify(t.relative(mob.location))}` : "gone").join(" | ");
-    for (let i = 0; i < 21 && t.entities("minecraft:villager_v2").length < 3; i++) {
-        if (i % 5 === 0) t.log(i * 200, look());
-        await t.wait(200);
+    player.addEffect("resistance", 9000, { amplifier: 4 });
+    // the game decides how long that takes, for each of them
+    for (let i = 0; i < 400 && times.length < 4; i++) {
+        await t.wait(20);
+        for (const { location } of villagers().slice(times.length)) times.push(`${Math.round(t.relative(location).x)}: ${i + 1} seconds`);
     }
-    t.equal(t.entities("minecraft:villager_v2").length, 3, `villagers: ${look()}`);
-    t.log("the last one after", (system.currentTick - start) / 20, "seconds");
-}, { ticks: 4500 });
+    t.log(times);
+    t.equal(villagers().length, 4, "villagers");
+}, { ticks: 8400 });
 
 test("on a touch screen", async (t) => {
     const player = t.player(0, 0, 0), mob = t.spawn("minecraft:zombie_villager_v2", 0, 0, 3), horse = t.spawn("minecraft:horse", 20, 0, 3, { spawnEvent: "minecraft:spawn_tame_adult" });
@@ -349,15 +356,18 @@ test("on a touch screen", async (t) => {
     // a finger beside the middle of the screen: only the game knows where it is
     player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 0, y: 20 } });
     await t.wait(3);
+    const uses = [], listener = world.beforeEvents.itemUse.subscribe(({ source, cancel }) => { if (source.id === player.id) uses.push(`${system.currentTick} ${cancel}`); });
+    t.cleanup.push(() => world.beforeEvents.itemUse.unsubscribe(listener));
     player.useItemInSlot(0);
     await t.wait(5);
     player.stopUsingItem();
     t.equal(`${t.held(player).amount} ${mob.hasComponent("minecraft:is_shaking")}`, "5 false", "with a mouse one has to look at it");
     say("touch", { player: player.name });
-    await t.wait(2);
+    await t.wait(15);
     player.useItemInSlot(0);
     await t.wait(40);
     player.stopUsingItem();
+    t.log("uses", uses);
     t.equal(`${t.held(player).amount} ${mob.hasComponent("minecraft:is_shaking")} ${effectsOf(player)}`, "4 true ", "with a finger");
     // and whoever has nobody in front of them eats
     await t.wait(10);
