@@ -544,6 +544,25 @@ public class GoatTest {
 		});
 	}
 
+	/** Without the lead it rams a creeper at the same place, see above. */
+	@GameTest(structure = LONG_ROOM, maxTicks = 300)
+	public void ramsOnlyWhatIsNearWhenOnALead(GameTestHelper helper) {
+		longRoom(helper);
+		Herder owner = player(helper, 3.5, 5.5, ItemStack.EMPTY);
+		Goat goat = tameGoat(helper, owner, 5.5, 5.5);
+		goat.setLeashedTo(owner, true);
+		Mob creeper = dummy(helper, EntityTypes.CREEPER, 11.5, 1.0, 5.5);
+		helper.runAfterDelay(100, () -> {
+			helper.assertTrue(lost(creeper) == 0.0F, "It rammed something far away");
+			creeper.snapTo(helper.absoluteVec(new Vec3(8.5, 1.0, 5.5)));
+		});
+		whenRammed(helper, creeper, 1, damage -> {
+			helper.assertTrue(helper.getTick() > 100, "It rammed something far away");
+			helper.assertTrue(goat.getLeashHolder() == owner, "The lead is gone");
+			finish(helper, owner);
+		});
+	}
+
 	@GameTest(structure = LONG_ROOM, maxTicks = 300)
 	public void hitsEnemiesThatMove(GameTestHelper helper) {
 		longRoom(helper);
