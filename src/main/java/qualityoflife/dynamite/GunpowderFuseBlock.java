@@ -60,12 +60,9 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jspecify.annotations.Nullable;
 
-import qualityoflife.ferrite.Ferrite;
-import qualityoflife.ferrite.ThermiteBlock;
-
 /**
  * Gunpowder that somebody has poured on the ground. It lies and connects like redstone wire. The flame runs along it, lights
- * the TNT and the thermite that it touches, and leaves nothing behind. It sets nothing else on fire.
+ * the TNT that it touches, and leaves nothing behind. It sets nothing else on fire.
  */
 public class GunpowderFuseBlock extends Block {
 	public static final EnumProperty<RedstoneSide> NORTH = BlockStateProperties.NORTH_REDSTONE;
@@ -244,7 +241,7 @@ public class GunpowderFuseBlock extends Block {
 			return state.isFaceSturdy(level, beside, direction.getOpposite()) ? RedstoneSide.UP : RedstoneSide.SIDE;
 		}
 
-		return isFuse(level, beside) || state.getBlock() instanceof TntBlock || state.is(Ferrite.THERMITE) || goesDown(level, pos, direction) ? RedstoneSide.SIDE : RedstoneSide.NONE;
+		return isFuse(level, beside) || state.getBlock() instanceof TntBlock || goesDown(level, pos, direction) ? RedstoneSide.SIDE : RedstoneSide.NONE;
 	}
 
 	private static BlockState withConnections(BlockState state, BlockGetter level, BlockPos pos) {
@@ -368,7 +365,6 @@ public class GunpowderFuseBlock extends Block {
 
 		for (Direction direction : Direction.values()) {
 			BlockPos beside = pos.relative(direction);
-			ThermiteBlock.light(level, beside);
 
 			// If the line goes on over the TNT, the powder on top must not lose its ground before the flame got there and went on.
 			// It lights the TNT itself then.

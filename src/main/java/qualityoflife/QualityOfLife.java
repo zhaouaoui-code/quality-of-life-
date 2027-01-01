@@ -16,7 +16,6 @@ import net.minecraft.world.level.Level;
 import qualityoflife.coffee.Coffee;
 import qualityoflife.dynamite.Dynamite;
 import qualityoflife.elemental.Elementals;
-import qualityoflife.ferrite.Ferrite;
 import qualityoflife.goat.TameGoats;
 import qualityoflife.gremlin.Gremlins;
 import qualityoflife.katana.Katanas;
@@ -40,7 +39,6 @@ public final class QualityOfLife implements ModInitializer {
 		Coffee.initialize();
 		Dynamite.initialize();
 		Elementals.initialize();
-		Ferrite.initialize();
 		Lightning.initialize();
 		Gremlins.initialize();
 		Katanas.initialize();
