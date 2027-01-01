@@ -8,10 +8,10 @@ import { every } from "../lib/ticks.js";
 import { findSurface, isNearGround } from "./water.js";
 
 /** @typedef {import("@minecraft/server").Player} Player */
-/** @typedef {import("@minecraft/server").Vector3} Vector3 */
+/** @typedef {import("@minecraft/server").Vector2} Vector2 */
 /** @typedef {{player: Player, used: number, wet: number}} Tired used: how many jumps they have done. wet: for how many ticks they have been in water since the last one. */
 
-const BOOTS = "quality_of_life:purest_iron_boots";
+export const BOOTS = "quality_of_life:purest_iron_boots";
 const JUMPS = 2;
 /** How far below the feet the water can be, in blocks. */
 const REACH = 8;
@@ -21,10 +21,10 @@ const REST = 60;
 const UP = 0.42, BOOST = 0.1;
 /** Who rises with more than this part of it has just left the ground. */
 const JUST_JUMPED = 0.7;
-/** What water takes from a jump that begins in it. */
-const OUT_OF_WATER = 0.18;
-/** How much faster one gets in the direction that one steers, while sprinting and otherwise. The game does the same with a jump while sprinting. */
-const SPRINT = 0.2, WALK = 0.05;
+/** Who swims needs a little more to get out of the water. */
+const OUT_OF_WATER = 0.1;
+/** How much faster one gets in the direction that one steers, while sprinting and otherwise. */
+const SPRINT = 0.1, WALK = 0.05;
 /** How hungry a jump makes, while sprinting and otherwise. */
 const SPRINT_COST = 0.2, COST = 0.05;
 /** In creative mode two quick presses start or end flying. The game needs a moment for that, and so many ticks can be between them. */
@@ -39,14 +39,14 @@ world.afterEvents.playerLeave.subscribe(({ playerId }) => {
     flew.delete(playerId);
 });
 
-/** Somebody has pressed the button for jumping. @param {Player} player */
-export function press(player) {
+/** Somebody has pressed the button for jumping. @param {Player} player @param {Vector2} [steer] to the left and ahead */
+export function press(player, steer = player.inputInfo.getMovementVector()) {
     if (worn(player, EquipmentSlot.Feet)?.typeId !== BOOTS) return;
     if (player.isFlying) flew.set(player.id, system.currentTick);
     if (isNearGround(player)) return void tired.delete(player.id);
-    if (!isFree(player) || (tired.get(player.id)?.used ?? 0) >= JUMPS) return;
-    if (!isCreative(player)) return tryJump(player);
-    if (system.currentTick - (flew.get(player.id) ?? -Infinity) > QUICK) system.runTimeout(() => player.isValid && !player.isFlying && tryJump(player), SWITCHES);
+    if (!isFree(player)) return;
+    if (!isCreative(player)) return tryJump(player, steer);
+    if (system.currentTick - (flew.get(player.id) ?? -Infinity) > QUICK) system.runTimeout(() => player.isValid && !player.isFlying && tryJump(player, steer), SWITCHES);
 }
 
 /** Whether the button does nothing else for them. @param {Player} player */
@@ -72,25 +72,25 @@ function jumpSpeed(player) {
     return UP + (boost ? (boost.amplifier + 1) * BOOST : 0);
 }
 
-/** @param {Player} player */
-function tryJump(player) {
+/** @param {Player} player @param {Vector2} steer */
+function tryJump(player, steer) {
     const surface = findSurface(player, REACH);
-    if (surface === undefined) return;
     const used = (tired.get(player.id)?.used ?? 0) + 1;
+    if (surface === undefined || used > JUMPS) return;
     tired.set(player.id, { player, used, wet: 0 });
-    const { x, z } = push(player);
+    const { x, z } = push(player, steer);
     splash(player, surface, used);
     stopFall(player);
     // Otherwise a fall would take a part of it
     player.clearVelocity();
     // The game gives 0.4 blocks per tick for each 1 of it
-    player.applyKnockback({ x: x / 0.4, z: z / 0.4 }, jumpSpeed(player) + (player.location.y < surface ? OUT_OF_WATER : 0));
+    player.applyKnockback({ x: x / 0.4, z: z / 0.4 }, jumpSpeed(player) + (player.isInWater ? OUT_OF_WATER : 0));
     if (!isCreative(player)) exhaust(player);
 }
 
-/** How fast they go on: as fast as they are, and a little faster to where they steer. @param {Player} player */
-function push(player) {
-    const { x, z } = player.getVelocity(), { x: left, y: ahead } = player.inputInfo.getMovementVector();
+/** How fast they go on: as fast as they are, and a little faster to where they steer. @param {Player} player @param {Vector2} steer */
+function push(player, { x: left, y: ahead }) {
+    const { x, z } = player.getVelocity();
     const far = Math.hypot(left, ahead), way = player.getRotation().y * Math.PI / 180;
     if (far < 0.1) return { x, z };
     const more = (player.isSprinting ? SPRINT : WALK) / far;
@@ -108,7 +108,7 @@ function splash({ dimension, location: feet }, surface, used) {
     const place = { ...feet, y: surface };
     showParticle(dimension, "quality_of_life:water_ring", place);
     if (feet.y - surface > 1) showParticle(dimension, "quality_of_life:water_step", feet);
-    playSound(dimension, "random.splash", place, { volume: 0.5, pitch: used === 1 ? 1.1 : 1.4 });
+    playSound(dimension, "entity.generic.splash", place, { volume: 0.5, pitch: used === 1 ? 1.1 : 1.4 });
 }
 
 every(1, () => {

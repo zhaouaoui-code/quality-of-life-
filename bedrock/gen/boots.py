@@ -1,5 +1,5 @@
 """Purest iron boots, for jumping on water."""
-from .armor import HIDDEN_LAYER, SLOTS, explained, worn
+from .armor import HIDDEN_LAYER, SLOTS, worn
 from .elementals_water import WATERS, particle
 from .lib import full
 
@@ -21,7 +21,9 @@ def boots(pack):
         "enchantable": {"slot": enchanting, "value": 9},
         "repairable": {"repair_items": [{"items": [INGOT], "repair_amount": "q.max_durability * 0.25"}]},
         "tags": {"tags": ["minecraft:is_armor", "minecraft:trimmable_armors"]},
-    }, category="equipment", group="minecraft:itemGroup.name.boots", name=explained(pack.java_name("item", NAME), "Jump again on water, twice"))
+    }, category="equipment", group="minecraft:itemGroup.name.boots")
+    # a script puts this below the name
+    pack.name("quality_of_life.purest_iron_boots.lore", "§r§7Jump again on water, twice")
     pack.shaped(NAME, ["I I", "I I"], {"I": INGOT}, NAME)
     worn(pack, "boots", {
         "identifier": full(NAME),

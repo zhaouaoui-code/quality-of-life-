@@ -6,10 +6,10 @@ import { SLOTS, armorOf } from "./alloys.js";
 // The armor of the game has toughness, and netherite holds against being pushed. Items of add-ons can't have either, so scripts do that part.
 
 /** Protection of a helmet, a chestplate, leggings and boots. @type {Record<string, number[]>} */
-const POINTS = { leather: [1, 3, 2, 1], chainmail: [2, 5, 4, 1], copper: [2, 4, 3, 1], iron: [2, 6, 5, 2], golden: [2, 5, 3, 1], diamond: [3, 8, 6, 3], netherite: [3, 8, 6, 3], turtle: [2] };
+const POINTS = { leather: [1, 3, 2, 1], chainmail: [2, 5, 4, 1], copper: [2, 4, 3, 1], iron: [2, 6, 5, 2], golden: [2, 5, 3, 1], diamond: [3, 8, 6, 3], netherite: [3, 8, 6, 3], turtle: [2], purest_iron: [2, 6, 5, 2] };
 const PIECES = ["helmet", "chestplate", "leggings", "boots"];
 /** The armor that no alloy fits. */
-const OTHERS = /^minecraft:(leather|chainmail)_(helmet|chestplate|leggings|boots)$/;
+const OTHERS = /^(?:minecraft|quality_of_life):(leather|chainmail|purest_iron)_(helmet|chestplate|leggings|boots)$/;
 /** For each piece. @type {Record<string, number>} */
 const TOUGHNESS = { diamond: 2, netherite: 3 };
 const SPORE_CHESTPLATE = { type: "quality_of_life:spore_chestplate", points: 7, toughness: 1 };
