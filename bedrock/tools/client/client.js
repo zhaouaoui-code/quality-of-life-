@@ -32,8 +32,9 @@ client.on("crafting_data", (p) => {
     say("recipes", recipes.size, [...recipes.keys()].filter((k) => k.includes("pouch")).length);
 });
 /** The containers inside bundles: what the server says about them. */
+const inside = new Map();
 client.on("inventory_content", (p) => {
-    if (p.container.container_id === "dynamic") { say("bundle", p.container.dynamic_container_id, p.input.filter((one) => one.network_id).map((one) => `${names.get(one.network_id)} x${one.count} #${one.stack_id}`)); return; }
+    if (p.container.container_id === "dynamic") { inside.set(p.container.dynamic_container_id, p.input); say("bundle", p.container.dynamic_container_id, p.input.filter((one) => one.network_id).map((one) => `${names.get(one.network_id)} x${one.count} #${one.stack_id}`)); return; }
     if (have[p.window_id]) have[p.window_id] = p.input;
 });
 client.on("inventory_slot", (p) => {
@@ -80,7 +81,7 @@ const bundleId = (item) => item?.extra?.nbt?.nbt?.value?.bundle_id?.value;
 function place(where) {
     if (typeof where === "number") return { slot_type: { container_id: where < 9 ? "hotbar" : "inventory" }, slot: where, stack_id: have.inventory[where]?.stack_id ?? 0 };
     const [kind, n, id] = where.split(" ");
-    if (kind === "in") return { slot_type: { container_id: "dynamic", dynamic_container_id: swapped(Number(id ?? last)) }, slot: Number(n), stack_id: 0 };
+    if (kind === "in") return { slot_type: { container_id: "dynamic", dynamic_container_id: swapped(Number(id ?? last)) }, slot: Number(n), stack_id: inside.get(swapped(Number(id ?? last)))?.[Number(n)]?.stack_id ?? 0 };
     if (kind === "cursor") return { slot_type: { container_id: "cursor" }, slot: 0, stack_id: have.ui[0]?.stack_id ?? 0 };
     if (kind === "grid") return { slot_type: { container_id: "crafting_input" }, slot: 32 + Number(n), stack_id: have.ui[32 + Number(n)]?.stack_id ?? 0 };
     return { slot_type: { container_id: "creative_output" }, slot: 50, stack_id: next };
@@ -95,7 +96,7 @@ async function request(actions, title) {
     for (const { slot_type, slots } of result.containers ?? []) {
         const ui = ["cursor", "crafting_input", "creative_output"].includes(slot_type.container_id);
         for (const s of slots) {
-            const list = ui ? have.ui : have.inventory;
+            const list = slot_type.container_id === "dynamic" ? inside.get(slot_type.dynamic_container_id) ?? [] : ui ? have.ui : have.inventory;
             list[s.slot] = s.count ? { ...(list[s.slot] ?? empty), count: s.count, stack_id: s.item_stack_id ?? 0 } : { ...empty, stack_id: 0 };
         }
     }

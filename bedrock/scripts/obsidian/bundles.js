@@ -5,9 +5,9 @@ import { SHURIKEN } from "./shuriken.js";
 
 /** @typedef {import("@minecraft/server").Player} Player */
 /** @typedef {import("@minecraft/server").ItemStack} ItemStack */
-/** @typedef {{type: string, key: string, stacks: ItemStack[]}} Bundle What is in a bundle. Two bundles with the same things in them have the same key. */
+/** @typedef {{type: string, key: string, stacks: ItemStack[], pouches: number}} Bundle What is in a bundle, and how many pouches that are. Two bundles with the same things in them have the same key. */
 /** @typedef {{bundles: Bundle[], pouches: number}} Held All bundles and pouches among some items, also those in other bundles. */
-/** @typedef {{before: Held, grid: Bundle[], pouches: number}} Work Somebody at a crafting table: what they had a moment ago, the bundles in the grid, the newest at the end, and how many pouches they have, the grid included. */
+/** @typedef {{before: Held, grid: Bundle[], pouches: number}} Work Somebody at a crafting table: what they had a moment ago, the bundles in the grid, the newest at the end, and how many pouches they have, those in the grid included, but not those in a bundle there. */
 
 // A recipe takes a full bundle as well, and the game throws away what is in it. So whoever makes a pouch gets it all back.
 // The game says neither what is in the grid nor what it was used for. But a bundle that leaves the slots and is not dropped must be in the grid, and a pouch that comes out of nowhere was made of it.
@@ -15,8 +15,6 @@ import { SHURIKEN } from "./shuriken.js";
 /** @type {Map<string, Work>} */
 const working = new Map();
 
-/** @param {ItemStack | undefined} stack */
-const matters = (stack) => stack !== undefined && (isBundle(stack) || isPouch(stack.typeId));
 /** @param {ItemStack} stack */
 const isBundle = (stack) => /^minecraft:(\w+_)?bundle$/.test(stack.typeId);
 
@@ -29,7 +27,7 @@ function find(stacks) {
         if (!stack) return "";
         const inside = stacksOf(stack);
         const key = `${stack.typeId} ${stack.amount} ${stack.getComponent("minecraft:durability")?.damage ?? 0} (${inside.map(look).join()})`;
-        if (isBundle(stack)) held.bundles.push({ type: stack.typeId, key, stacks: inside });
+        if (isBundle(stack)) held.bundles.push({ type: stack.typeId, key, stacks: inside, pouches: inside.filter((one) => isPouch(one.typeId)).length });
         if (isPouch(stack.typeId)) held.pouches++;
         return key;
     };
@@ -64,9 +62,11 @@ function check(player) {
     const gone = without(work.before.bundles, now.bundles);
     for (const one of without(now.bundles, work.before.bundles)) {
         // it comes back out of the grid, or something was put into it or taken out
-        if (!take(work.grid, "key", one)) take(gone, "type", one);
+        if (take(work.grid, "key", one)) work.pouches += one.pouches;
+        else take(gone, "type", one);
     }
     work.grid.push(...gone);
+    for (const one of gone) work.pouches -= one.pouches;
     work.before = now;
     const made = now.pouches - work.pouches;
     if (made <= 0) return;
@@ -94,7 +94,7 @@ world.afterEvents.entityItemDrop.subscribe(({ entity, items }) => {
     const work = working.get(entity.id);
     if (!work) return;
     const { bundles, pouches } = find(items.map((item) => item.isValid ? item.getComponent("minecraft:item")?.itemStack : undefined));
-    for (const one of bundles) if (!take(work.before.bundles, "key", one)) take(work.grid, "key", one);
+    for (const one of bundles) if (!take(work.before.bundles, "key", one) && take(work.grid, "key", one)) work.pouches += one.pouches;
     work.pouches -= pouches;
 });
 world.afterEvents.entityItemPickup.subscribe(({ entity, items }) => {
@@ -104,11 +104,6 @@ world.afterEvents.entityItemPickup.subscribe(({ entity, items }) => {
     work.before.bundles.push(...bundles);
     work.pouches += pouches;
 });
-world.afterEvents.playerInventoryItemChange.subscribe(({ beforeItemStack, itemStack, player }) => {
-    if (matters(beforeItemStack) || matters(itemStack)) check(player);
-});
-for (const event of [world.afterEvents.playerCursorItemGrab, world.afterEvents.playerCursorItemRelease]) {
-    event.subscribe(({ item, player }) => {
-        if (matters(item)) check(player);
-    });
+for (const event of [world.afterEvents.playerInventoryItemChange, world.afterEvents.playerCursorItemGrab, world.afterEvents.playerCursorItemRelease]) {
+    event.subscribe(({ player }) => check(player));
 }
