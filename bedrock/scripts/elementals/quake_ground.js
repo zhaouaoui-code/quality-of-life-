@@ -8,8 +8,14 @@ import { Direction } from "@minecraft/server";
 const MIN_HEIGHT = 0.5;
 const DOWN = { x: 0, y: -1, z: 0 };
 
-/** @param {Dimension} dimension @param {number} x @param {number} from @param {number} z @param {number} far */
-const lookDown = (dimension, x, from, z, far) => dimension.getBlockFromRay({ x: x + 0.5, y: from, z: z + 0.5 }, DOWN, { maxDistance: far, includePassableBlocks: false, includeLiquidBlocks: false });
+/** The first thing below, or nothing where the world isn't loaded. @param {Dimension} dimension @param {number} x @param {number} from @param {number} z @param {number} far */
+function lookDown(dimension, x, from, z, far) {
+    try {
+        return dimension.getBlockFromRay({ x: x + 0.5, y: from, z: z + 0.5 }, DOWN, { maxDistance: far, includePassableBlocks: false, includeLiquidBlocks: false });
+    } catch {
+        return undefined;
+    }
+}
 
 /** How high a block is that was hit. Seen from inside, the whole block is there. Seen from above, the end of a whole block is the beginning of the next one. @param {import("@minecraft/server").BlockRaycastHit} hit */
 const heightOf = (hit) => (hit.face === Direction.Down ? 1 : hit.faceLocation.y || 1);
@@ -67,15 +73,13 @@ export function groundAround(dimension, center, radius) {
         pieces.set(column, piece);
         open.push(piece);
     };
-    try {
-        look(Math.floor(center.x), Math.floor(center.y - 0.2), Math.floor(center.z));
-        for (let i = 0; i < open.length; i++) {
-            const { x, y, z } = open[i];
-            look(x + 1, y, z);
-            look(x - 1, y, z);
-            look(x, y, z + 1);
-            look(x, y, z - 1);
-        }
-    } catch { /* not all of it is loaded */ }
+    look(Math.floor(center.x), Math.floor(center.y - 0.2), Math.floor(center.z));
+    for (let i = 0; i < open.length; i++) {
+        const { x, y, z } = open[i];
+        look(x + 1, y, z);
+        look(x - 1, y, z);
+        look(x, y, z + 1);
+        look(x, y, z - 1);
+    }
     return pieces;
 }

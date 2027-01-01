@@ -52,7 +52,7 @@ def build(pack):
     # Everything else is known when this is true.
     properties[f"{NS}:ready"] = {"type": "bool", "default": False, "client_sync": True}
     pack.behavior("entities/earthquake.json", {"format_version": FORMAT, "minecraft:entity": {
-        "description": {"identifier": full("earthquake"), "is_spawnable": False, "is_summonable": False, "properties": properties},
+        "description": {"identifier": full("earthquake"), "is_spawnable": False, "is_summonable": True, "properties": properties},
         "component_groups": {f"{NS}:gone": {"minecraft:instant_despawn": {}}},
         "components": {
             "minecraft:type_family": {"family": ["earthquake", "inanimate"]},

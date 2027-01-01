@@ -52,14 +52,12 @@ world.afterEvents.projectileHitEntity.subscribe((event) => {
 function burst(dimension, spot, thrower) {
     for (const block of ["minecraft:moss_block", "minecraft:dirt_with_roots"]) crumbs(dimension, { ...spot, y: spot.y + 0.2 }, dustOf(block), 20, 0.3, 3);
     playSound(dimension, "quality_of_life.graze_ball.burst", spot);
-    try {
-        const ground = groundBelow(dimension, spot, MAX_DROP);
-        if (!ground) return;
-        const center = { x: spot.x, y: ground.y + 1, z: spot.z };
-        // Without the thrower, who may have left, nobody knows what it may change.
-        if (thrower?.isValid && !(isPlayer(thrower) && !mayBuild(/** @type {import("@minecraft/server").Player} */ (thrower)))) crack(dimension, center);
-        quake(dimension, center, SMALL, thrower);
-    } catch { /* nothing is loaded there */ }
+    const ground = groundBelow(dimension, spot, MAX_DROP);
+    if (!ground) return;
+    const center = { x: spot.x, y: ground.y + 1, z: spot.z };
+    // Without the thrower, who may have left, nobody knows what it may change.
+    if (thrower?.isValid && !(isPlayer(thrower) && !mayBuild(/** @type {import("@minecraft/server").Player} */ (thrower)))) crack(dimension, center);
+    quake(dimension, center, SMALL, thrower);
 }
 
 /** Leaves a few cracks in the ground, and shakes off small plants. @param {Dimension} dimension @param {Vector3} center */

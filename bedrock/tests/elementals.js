@@ -26,6 +26,19 @@ function hurts(t) {
     return list;
 }
 
+/** The cells of ground that an earthquake shows, as "x,z" with their height in half blocks. */
+function shown(quake) {
+    const cells = {};
+    let i = 0;
+    for (let x = -5; x <= 5; x++) for (let z = -5; z <= 5; z++) {
+        if (Math.hypot(Math.max(Math.abs(x) - 0.5, 0), Math.max(Math.abs(z) - 0.5, 0)) > 5.5) continue;
+        const height = Math.floor(quake.getProperty(`quality_of_life:ground${Math.floor(i / 5)}`) / 22 ** (i % 5)) % 22;
+        if (height) cells[`${x},${z}`] = height - 11;
+        i++;
+    }
+    return cells;
+}
+
 /** Throws the item in the hand. */
 async function toss(t, player, type, pitch, yaw = 0, amount = 8) {
     player.setItem(new ItemStack(type, amount), 0, true);
@@ -110,7 +123,13 @@ test("the ground shakes in a ring", async (t) => {
     const list = hurts(t);
     // The second cow has annoyed it.
     graze.applyDamage(1, { cause: "entityAttack", damagingEntity: far });
-    await t.until(() => list.some((hurt) => hurt.who === far.id), 200, "the cow is hurt");
+    await t.until(() => t.entities(QUAKE).length, 200, "the ground moves");
+    const looks = t.entities(QUAKE).map((quake) => [quake.getProperty("quality_of_life:look"), shown(quake), short(t.relative(quake.location))]);
+    t.log("ground", looks);
+    const grass = looks.find(([look]) => look === 0)?.[1] ?? {};
+    t.ok(Object.keys(grass).length > 30 && Object.keys(grass).every((cell) => Number(cell.split(",")[1]) < 2), "nothing behind the wall moves");
+    t.ok(looks.some(([, cells]) => Object.values(cells).includes(2)), "the step moves, one block higher");
+    await t.until(() => list.some((hurt) => hurt.who === far.id), 20, "the cow is hurt");
     await t.wait(15);
     const ticks = (mob) => list.find((hurt) => hurt.who === mob.id)?.tick;
     t.log("hurt", list.map((hurt) => [hurt.type, hurt.damage, hurt.cause, hurt.tick]), "graze at", short(t.relative(graze.location)));

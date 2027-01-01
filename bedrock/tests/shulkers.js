@@ -49,7 +49,7 @@ test("shulkers drop cartridges, and shells as before", async (t) => {
 test("a bullet follows a monster around", async (t) => {
     const player = t.player(0, 0, 0);
     await t.wait(10);
-    const husk = still(t, "minecraft:husk", 2, 0, 14);
+    const husk = still(t, "minecraft:husk", 1, 0, 14);
     const cow = still(t, "minecraft:cow", -2, 0, 12);
     await t.wait(5);
     const list = hurts(t);
@@ -172,7 +172,7 @@ test("a bullet needs a line of sight and no wall", async (t) => {
     await t.wait(5);
     const bullet = await toss(t, player, 0, 0);
     await t.wait(10);
-    t.near(t.relative(bullet.location).x, 0.5, 0.05, "it flies straight ahead");
+    t.near(bullet.location.x, player.location.x, 0.05, "it flies straight ahead");
     await t.wait(20);
     t.equal(t.health(husk), 20, "nobody is hurt");
 });

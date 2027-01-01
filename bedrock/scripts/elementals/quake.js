@@ -142,23 +142,21 @@ function show(dimension, center, size, ground, grass) {
         add(blockAt(dimension, { x: piece.x, y: piece.y + 1, z: piece.z })?.typeId, piece, true);
     }
     for (const [look, cells] of [...shown].sort((a, b) => b[1].length - a[1].length).slice(0, MOST_LOOKS)) {
-        try {
-            const entity = dimension.spawnEntity("quality_of_life:earthquake", { x: middle.x + 0.5, y: floor, z: middle.z + 0.5 }, { initialRotation: 0 });
-            /** @param {string} name @param {number | boolean} value */
-            const set = (name, value) => entity.setProperty(`quality_of_life:${name}`, value);
-            const packed = new Array(Math.ceil(CELLS.length / DIGITS)).fill(0);
-            for (const { x, z, height } of cells) {
-                const cell = CELLS.indexOf(`${x},${z}`);
-                if (cell >= 0) packed[Math.floor(cell / DIGITS)] += height * BASE ** (cell % DIGITS);
-            }
-            packed.forEach((value, i) => value && set(`ground${i}`, value));
-            set("x", center.x - middle.x - 0.5);
-            set("z", center.z - middle.z - 0.5);
-            if (LOOKS[look].tinted) ["red", "green", "blue"].forEach((name, i) => set(name, grass[i] / 255));
-            set("look", look);
-            set("small", size.small);
-            set("ready", true);
-        } catch { /* nothing is loaded there any more */ }
+        const entity = dimension.spawnEntity("quality_of_life:earthquake", { x: middle.x + 0.5, y: floor, z: middle.z + 0.5 }, { initialRotation: 0 });
+        /** @param {string} name @param {number | boolean} value */
+        const set = (name, value) => entity.setProperty(`quality_of_life:${name}`, value);
+        const packed = new Array(Math.ceil(CELLS.length / DIGITS)).fill(0);
+        for (const { x, z, height } of cells) {
+            const cell = CELLS.indexOf(`${x},${z}`);
+            if (cell >= 0) packed[Math.floor(cell / DIGITS)] += height * BASE ** (cell % DIGITS);
+        }
+        packed.forEach((value, i) => value && set(`ground${i}`, value));
+        set("x", center.x - middle.x - 0.5);
+        set("z", center.z - middle.z - 0.5);
+        if (LOOKS[look].tinted) ["red", "green", "blue"].forEach((name, i) => set(name, grass[i] / 255));
+        set("look", look);
+        set("small", size.small);
+        set("ready", true);
     }
 }
 
