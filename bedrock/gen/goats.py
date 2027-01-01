@@ -146,7 +146,7 @@ def add_groups(groups, components):
         "minecraft:interact": {"interactions": [*milk, telling("goat_told_to_stay", "action.interact.quality_of_life.goat_stay")]},
     }
     groups[full("goat_rams")] = {
-        "minecraft:behavior.melee_box_attack": {"priority": 2, "speed_multiplier": 1.6, "track_target": True, "cooldown_time": 0.1, "on_attack": {"event": full("goat_rammed"), "target": "self"}},
+        "minecraft:behavior.melee_box_attack": {"priority": 2, "speed_multiplier": 1.6, "track_target": True, "require_complete_path": True, "cooldown_time": 0.1, "on_attack": {"event": full("goat_rammed"), "target": "self"}},
         "minecraft:environment_sensor": {"triggers": [
             # It can have an enemy that it has no way to, and then just goes on following its owner
             {"filters": {"all_of": [does("follows"), HAS_TARGET, {"any_of": [
