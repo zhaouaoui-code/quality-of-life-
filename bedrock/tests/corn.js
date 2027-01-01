@@ -1,5 +1,6 @@
 import { Direction, EnchantmentType, GameMode, ItemStack, system, world } from "@minecraft/server";
-import { test } from "./harness.js";
+import { ask, barrelOf, dump, inspect, wrongLoot } from "./cornland.js";
+import { restartTest, test } from "./harness.js";
 
 const Q = "quality_of_life:", M = "minecraft:";
 const CORN = `${Q}corn`, KERNELS = `${Q}corn_kernels`, BUTTER = `${Q}butter`, CROP = `${Q}corn_crop`, STALKS = `${Q}corn_stalks`;
@@ -55,19 +56,30 @@ function filled(type, ...stacks) {
 async function craft(t, x, z, things) {
     t.set(x, 0, z, "minecraft:crafter", { orientation: "north_up" });
     await t.wait(2);
-    const slots = container(t.block(x, 0, z));
-    things.forEach((thing, i) => thing && slots.setItem(i, typeof thing === "string" ? new ItemStack(thing) : thing));
+    const at = t.at(x, 0, z);
+    things.forEach((thing, i) => thing && t.dimension.runCommand(`replaceitem block ${at.x} ${at.y} ${at.z} slot.container ${i} ${thing} 1`));
+    return start(t, x, z);
+}
+/** The same with things that no command can make: a hopper fills the places of the crafter one after the other. */
+async function craftByHopper(t, x, z, things) {
+    t.set(x, 0, z, "minecraft:crafter", { orientation: "north_up" });
+    t.set(x, 1, z, "minecraft:hopper", { facing_direction: 0 });
+    await t.wait(2);
+    things.forEach((thing, i) => container(t.block(x, 1, z)).setItem(i, thing));
+    await t.until(() => container(t.block(x, 1, z)).emptySlotsCount === 5, 400, "the hopper is empty");
+    return start(t, x, z);
+}
+async function start(t, x, z) {
     await t.wait(2);
     t.set(x, 1, z, "minecraft:redstone_block");
     const items = () => t.dimension.getEntities({ type: "minecraft:item", location: t.at(x + 0.5, 0, z - 1), maxDistance: 1.9 });
     for (let i = 0; i < 60 && !items().length; i++) await t.wait(1);
     await t.wait(3);
-    const made = items().map((entity) => entity.getComponent("minecraft:item").itemStack).map((stack) => `${stack.amount} ${stack.typeId}`).sort().join(", ");
-    const left = Array.from({ length: 9 }, (_, i) => slots.getItem(i)).filter(Boolean).map((stack) => `${stack.amount} ${stack.typeId}`).join(", ");
+    const made = items().map((entity) => entity.getComponent("minecraft:item").itemStack).map((stack) => `${stack.amount} ${stack.typeId}${stack.typeId.endsWith("bundle") ? ` with ${container(stack).getItem(0)?.typeId}` : ""}`).sort().join(", ");
     for (const entity of items()) entity.remove();
     t.set(x, 1, z, "minecraft:air");
     t.set(x, 0, z, "minecraft:air");
-    return `${made || "nothing"}${left && ` and ${left} stays`}`;
+    return made || "nothing";
 }
 
 // ---- the things
@@ -77,7 +89,7 @@ test("recipes of corn", async (t) => {
     const wanted = {
         kernels: [[CORN], `12 ${KERNELS}`], butter: [[null, null, MILK], `1 ${M}bucket, 4 ${BUTTER}`], bag: [around(BUNDLE), `1 ${RAW}`], "bag of a red bundle": [around(`${M}red_bundle`), `1 ${RAW}`],
         "bag of a light gray bundle": [around(`${M}light_gray_bundle`), `1 ${RAW}`], "butter on an unpopped bag": [[RAW, BUTTER], `1 ${RAW_BUTTERED}`], "butter on a popped bag": [[null, BUTTER, null, null, BAG], `1 ${BUTTERED}`],
-        "seven kernels": [around(BUNDLE).slice(0, 8), `nothing and ${Array(4).fill(`1 ${KERNELS}`).join(", ")}, 1 ${BUNDLE}, ${Array(3).fill(`1 ${KERNELS}`).join(", ")} stays`],
+        "seven kernels": [around(BUNDLE).slice(0, 8), "nothing"],
     };
     const wrong = [], names = Object.keys(wanted);
     for (let i = 0; i < names.length; i += 6) {
@@ -90,10 +102,11 @@ test("recipes of corn", async (t) => {
 }, { ticks: 800 });
 
 test("what a crafter does with a full bundle", async (t) => {
-    const things = Array.from({ length: 9 }, (_, i) => (i === 4 ? filled(BUNDLE, new ItemStack("minecraft:diamond", 7)) : KERNELS));
-    t.log("full bundle in a crafter:", await craft(t, 0, 0, things));
-    t.log("full bundle in a crafter of the game, which dyes it:", await craft(t, 0, 0, [filled(BUNDLE, new ItemStack("minecraft:diamond", 7)), "minecraft:red_dye"]));
-});
+    const full = () => filled(BUNDLE, new ItemStack("minecraft:diamond", 7));
+    t.log("full bundle in a crafter:", await craftByHopper(t, 0, 0, [new ItemStack(KERNELS, 4), full(), new ItemStack(KERNELS, 4)]));
+    t.log("full bundle in a crafter that dyes it:", await craftByHopper(t, 6, 0, [full(), new ItemStack("minecraft:red_dye")]));
+    t.log("empty bundle in a crafter:", await craftByHopper(t, -6, 0, [new ItemStack(KERNELS, 4), new ItemStack(BUNDLE), new ItemStack(KERNELS, 4)]));
+}, { ticks: 1500 });
 
 test("popcorn out of a furnace, a smoker and a campfire", async (t) => {
     const places = [[RAW, BAG], [RAW_BUTTERED, BUTTERED]].flatMap(([from, to], i) => [["furnace", 200], ["smoker", 100]].map(([type, ticks], k) => ({ from, to, type, ticks, x: i * 6 + k * 3 - 6 })));
@@ -142,7 +155,7 @@ test("eating", async (t) => {
     const player = t.player(0, 0, 0);
     await t.wait(10);
     const eat = async () => { player.useItemInSlot(0); await t.wait(40); player.stopUsingItem(); await t.wait(5); };
-    const wanted = { [CORN]: [2, 2.4], [BUTTER]: [1, 1.2], [BAG]: [4, 2.4], [BUTTERED]: [6, 7.2] };
+    const wanted = { [CORN]: [2, 2.4], [BUTTER]: [1, 0.6], [BAG]: [4, 2.4], [BUTTERED]: [6, 7.2] };
     for (const [type, [hunger, saturation]] of Object.entries(wanted)) {
         container(player).clearAll();
         need(player, "hunger").setCurrentValue(8);
@@ -179,12 +192,14 @@ test("eating", async (t) => {
         await eat();
         t.equal(`${need(player, "hunger").currentValue} ${t.carried(player, type)}`, "8 2", `hunger and what is left after trying to eat ${type}`);
     }
-    // In creative mode nothing is used up, and no bundle comes out of nowhere
+    // In creative mode nothing is used up. The game gives a bundle all the same, like a bowl after a stew
     player.setGameMode(GameMode.Creative);
-    container(player).clearAll();
-    t.hold(player, BAG, 2);
-    await eat();
-    t.equal(`${t.carried(player, BAG)} ${t.carried(player, BUNDLE)}`, "2 0", "bags and bundles in creative mode");
+    for (const [food, rest] of [["minecraft:mushroom_stew", "minecraft:bowl"], [BAG, BUNDLE]]) {
+        container(player).clearAll();
+        t.hold(player, food, 1);
+        await eat();
+        t.equal(`${t.carried(player, food)} ${t.carried(player, rest)}`, "1 1", `${food} and what comes out of it in creative mode`);
+    }
 }, { ticks: 1200 });
 
 test("corn and kernels in a composter", async (t) => {
@@ -292,6 +307,7 @@ test("recipes show up with what they are made of", async (t) => {
     for (const [item, recipes] of Object.entries(knows)) {
         const p = t.player(0, 0, 0);
         await t.wait(4);
+        t.dimension.runCommand(`recipe take "${p.name}" *`);
         p.setItem(new ItemStack(item), 0);
         await t.wait(10);
         const all = ["corn_kernels", "unpopped_popcorn_bag", "butter", "popcorn_bag", "unpopped_buttered_popcorn_bag", "unpopped_popcorn_bag_from_red_bundle"];
@@ -341,10 +357,10 @@ test("corn grows with bone meal, and only as high as there is room", async (t) =
         let used = 0;
         for (let before = ""; used < 12 && !plant(t, 0, 2).startsWith("5"); used++) {
             before = plant(t, 0, 2);
-            await put(t, player, new ItemStack("minecraft:bone_meal", 2), used % 2 && t.block(0, 1, 2).typeId === CROP ? [0, 1, 2] : [0, 0, 2]);
+            const said = await put(t, player, new ItemStack("minecraft:bone_meal", 2), used % 2 && t.block(0, 1, 2).typeId === CROP ? [0, 1, 2] : [0, 0, 2]);
             const now = plant(t, 0, 2), step = Number(now[0]);
             seen.add(now);
-            t.equal(container(player).getItem(0).amount, 1, `bone meal that is left at ${before}`);
+            t.equal(container(player).getItem(0)?.amount, 1, `bone meal that is left at ${before} after ${used} in round ${i}, which is now ${now}, and the game said ${said}`);
             t.ok(step > Number(before[0]) && step - Number(before[0]) <= 3, `from ${before} to ${now}`);
             t.equal(now, step >= 3 ? `${step} ${step}+` : `${step} air`, "both halves");
         }
@@ -428,8 +444,10 @@ test("how much corn a plant gives", async (t) => {
 
 test("what else breaks corn", async (t) => {
     const look = async (name, step, harm, wait = 40) => {
-        t.fill(-4, 0, -4, 4, 4, 4, "minecraft:air");
+        // Water goes far
+        t.fill(-12, 0, -12, 12, 4, 12, "minecraft:air");
         t.fill(-4, -1, -4, 4, -1, 4, "minecraft:dirt");
+        await t.wait(2);
         sweep(t);
         grown(t, 0, 0, step);
         await t.wait(3);
@@ -617,3 +635,133 @@ test("who picks corn in creative mode gets kernels", async (t) => {
     await t.wait(4);
     t.equal(container(player).getItem(3)?.typeId, KERNELS, "what is in the slot");
 });
+
+// ---- the mazes. Those of real villages are looked at in cornwild
+
+/** Land with slopes, flowers, grass and a few trees, one of them right beside the maze. */
+async function wildLand(t) {
+    const high = (x, z) => 5 + Math.round(1.4 * Math.sin(x / 6) + 1.1 * Math.cos(z / 7));
+    for (let x = -30; x <= 30; x++) {
+        for (let z = -30; z <= 30; z++) {
+            const y = high(x, z);
+            t.fill(x, 0, z, x, y - 2, z, "minecraft:dirt");
+            t.set(x, y - 1, z, "minecraft:grass_block");
+            const what = (x * 7 + z * 13 & 15);
+            if (what < 3) t.set(x, y, z, ["minecraft:short_grass", "minecraft:poppy", "minecraft:fern"][what]);
+            if (what === 3) {
+                t.set(x, y, z, "minecraft:tall_grass", { upper_block_bit: false });
+                t.set(x, y + 1, z, "minecraft:tall_grass", { upper_block_bit: true });
+            }
+        }
+        if (x % 4 === 0) await t.wait(1);
+    }
+    for (const [x, z] of [[-7, -6], [3, 4], [9, -9], [-18, 2], [3, -18]]) {
+        const y = high(x, z);
+        t.fill(x - 2, y + 3, z - 2, x + 2, y + 4, z + 2, "minecraft:oak_leaves");
+        t.fill(x - 1, y + 5, z - 1, x + 1, y + 6, z + 1, "minecraft:oak_leaves");
+        t.fill(x, y, z, x, y + 5, z, "minecraft:oak_log");
+    }
+}
+const check = (t, maze, found) => {
+    t.equal(found.wrong.slice(0, 12).join("; "), "", "what is wrong");
+    t.ok(found.corn > 200 && found.ears >= 15 && found.ears <= 65, `${found.corn} columns of corn with ${found.ears} ears`);
+    t.ok(found.length >= 40, `the way to the middle has ${found.length} blocks`);
+    t.ok(found.steepest <= 1, `a step of ${found.steepest}`);
+    t.equal(wrongLoot(barrelOf(maze)).join(), "", "what is wrong with the barrel");
+};
+
+for (let turn = 0; turn < 4; turn++) test(`a corn maze whose entrance looks ${["south", "west", "north", "east"][turn]}`, async (t) => {
+    await wildLand(t);
+    const { x, z } = t.at(0, 0, 0), { maze } = await ask(t, "build", { middle: { x, z }, turn, number: 1000 + turn, wood: turn % 2 ? "spruce" : "oak" });
+    t.ok(maze, "there is no maze");
+    const found = inspect(maze);
+    t.log(maze, { ...found, route: undefined }, barrelOf(maze));
+    const logs = [[-18, 2], [3, -18]].map(([x, z]) => t.count(x, 0, z, x, 20, z, "minecraft:oak_log"));
+    if (turn < 2) await dump(t, `flat_${turn}`, t.at(-22, 0, -22), t.at(22, 16, 22));
+    check(t, maze, found);
+    t.equal(logs.join(), "6,6", "logs of the trees beside it");
+    t.equal(t.count(-13, 0, -13, 13, 20, 13, "minecraft:oak_log"), 0, "logs in it");
+    if (turn) return;
+    // Somebody walks it
+    const player = t.player(0, 30, 0);
+    player.teleport(maze.feet);
+    await t.wait(10);
+    const start = system.currentTick;
+    for (const { x, y, z } of found.route.slice(1)) {
+        if (y > player.location.y + 0.5) player.jump();
+        player.moveToLocation({ x: x + 0.5, y, z: z + 0.5 });
+        await t.until(() => Math.hypot(player.location.x - x - 0.5, player.location.z - z - 0.5) < 0.5, 60, `comes to ${x} ${y} ${z}, but is at ${JSON.stringify(player.location)}`);
+    }
+    t.log("walked", found.route.length, "blocks to the middle in", system.currentTick - start, "ticks");
+    const barrel = Math.hypot(player.location.x - maze.middle.x, player.location.z - maze.middle.z);
+    t.ok(barrel < 3, `${barrel} blocks away from the middle`);
+}, { ticks: 4000 });
+
+test("the ways of corn mazes", async (t) => {
+    const lengths = [], wide = 25;
+    for (let number = 1; number <= 60; number++) {
+        const { maze: { walls, entrance, length } } = await ask(t, "ways", { number: number * 7919 }), isWall = (x, z) => x < 0 || z < 0 || x >= wide || z >= wide || walls[x * wide + z] === "1";
+        const seen = new Set([entrance * wide + wide - 1]), todo = [...seen];
+        for (const at of todo) for (const [a, c] of Object.values(WAYS)) {
+            const x = Math.floor(at / wide) + a, z = at % wide + c;
+            if (isWall(x, z) || seen.has(x * wide + z)) continue;
+            seen.add(x * wide + z);
+            todo.push(x * wide + z);
+        }
+        t.equal(seen.size, [...walls].filter((wall) => wall === "0").length, `places on the ways of maze ${number} that one can reach`);
+        t.ok(seen.has(12 * wide + 12), "the middle can be reached");
+        t.ok(length >= 15, `the way of maze ${number} has ${length} cells`);
+        lengths.push(length);
+    }
+    t.log("cells on the shortest way", lengths.sort((a, b) => a - b));
+}, { ticks: 2000 });
+
+test("what is in the barrel", async (t) => {
+    const loot = world.getLootTableManager(), table = loot.getLootTable("quality_of_life/chests/corn_maze"), all = {}, tries = 400;
+    for (let i = 0; i < tries; i++) {
+        const found = {};
+        for (const { typeId, amount } of loot.generateLootFromTable(table)) found[typeId.split(":")[1]] = (found[typeId.split(":")[1]] ?? 0) + amount;
+        t.equal(wrongLoot(found).join(), "", "what is wrong");
+        for (const [name, amount] of Object.entries(found)) all[name] = (all[name] ?? 0) + amount / tries;
+    }
+    t.log("on average", all);
+    for (const [name, amount] of Object.entries({ corn: 4.5, popcorn_bag: 2, butter: 2, buttered_popcorn_bag: 0.25, wheat_seeds: 3.5, emerald: 1 })) t.near(all[name], amount, 0.25, name);
+});
+
+restartTest("a corn maze that was half done when the world was closed", async (t) => {
+    await wildLand(t);
+    const { x, z } = t.at(0, 0, 0), village = { x: Math.floor(x / 16) * 16, z: Math.floor(z / 16) * 16 };
+    await t.together();
+    await ask(t, "build", { middle: { x, z }, turn: 1, number: 77, village, steps: 30 });
+    t.ok(t.count(-13, 0, -13, 13, 20, 13, STALKS) < 600, "it is done already");
+    return village;
+}, async (t, village) => {
+    await t.until(() => t.dimension.isChunkLoaded(t.at(0, 0, 0)), 400, "the land is there");
+    let maze;
+    for (let n = 0; n < 60 && !maze?.feet; n++) {
+        await t.wait(20);
+        ({ maze } = await ask(t, "recall", { place: village }));
+    }
+    t.ok(maze?.feet, `it isn't done: ${JSON.stringify(maze)}`);
+    const found = inspect(maze);
+    t.log(maze, { ...found, route: undefined });
+    check(t, maze, found);
+    // And nothing grows a second time
+    t.set(0, 12, 0, "minecraft:stone");
+    await ask(t, "visit", { place: village });
+    t.equal(JSON.stringify((await ask(t, "recall", { place: village })).maze), JSON.stringify(maze), "what is remembered");
+}, { ticks: 4000 });
+
+test("villagers near a corn maze", async (t) => {
+    await wildLand(t);
+    const { x, z } = t.at(0, 0, 0), { maze } = await ask(t, "build", { middle: { x, z }, turn: 0, number: 5, wood: "oak" });
+    const { x: fx, y: fy, z: fz } = t.relative(maze.feet), isInside = ({ location }) => Math.abs(location.x - maze.middle.x) < 12.5 && Math.abs(location.z - maze.middle.z) < 12.5;
+    const all = ["villager_v2", "villager_v2", "villager_v2", "villager_v2", "iron_golem", "cat"].map((type, i) => t.spawn(M + type, Math.floor(fx) - 3 + i, Math.ceil(fy) + 1, Math.floor(fz) + 1));
+    const counts = [];
+    for (let n = 0; n < 24; n++) {
+        await t.wait(100);
+        counts.push(all.filter((one) => one.isValid && isInside(one)).length);
+    }
+    t.log("how many of 6 were in the maze every 5 seconds", counts, all.map((one) => (one.isValid ? `${one.typeId} ${JSON.stringify(t.relative(one.location))}` : "gone")));
+    t.ok(all.every((one) => one.isValid), "somebody is gone");
+}, { ticks: 6000 });

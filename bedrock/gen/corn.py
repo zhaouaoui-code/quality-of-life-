@@ -1,23 +1,16 @@
-"""Corn, butter and popcorn: the plant on farmland, the stalks that mazes are made of, and everything to eat."""
-from pathlib import Path
-
-from .lib import full
+"""Corn, butter and popcorn: the plant on farmland, the stalks that mazes are made of, and everything to eat. And what scripts/corn needs for the mazes beside villages."""
+from .lib import NS, full
 from .obsidian import BUNDLES
 
-# Until the Java mod next door has the pictures and the names
-ART = Path(__file__).with_name("corn_art")
-NAMES = {"corn": "Corn", "corn_kernels": "Corn Kernels", "butter": "Butter", "unpopped_popcorn_bag": "Unpopped Popcorn Bag", "popcorn_bag": "Popcorn Bag",
-         "unpopped_buttered_popcorn_bag": "Unpopped Buttered Popcorn Bag", "buttered_popcorn_bag": "Buttered Popcorn Bag", "corn_crop": "Corn", "corn_stalks": "Corn Stalks"}
-
 # As in Java: how much food there is in it, and how long that lasts
-FOOD = {"corn": (2, 0.6), "butter": (1, 0.6), "popcorn_bag": (4, 0.3), "buttered_popcorn_bag": (6, 0.6)}
+FOOD = {"corn": (2, 0.6), "butter": (1, 0.3), "popcorn_bag": (4, 0.3), "buttered_popcorn_bag": (6, 0.6)}
 BAGS = ["unpopped_popcorn_bag", "popcorn_bag", "unpopped_buttered_popcorn_bag", "buttered_popcorn_bag"]
 # What stalks grow on, besides each other
 SOIL = ["grass_block", "dirt", "coarse_dirt", "podzol", "dirt_with_roots", "mycelium", "mud", "muddy_mangrove_roots", "moss_block", "pale_moss_block", "farmland"]
 # The steps in which the plant grows, and from which one on it is two blocks high. As in scripts/corn/plant.js
 STEPS, TALL = 6, 3
 # How high the plant is at each step, in pixels: its lower half, and its upper one
-HEIGHTS = [3, 6, 11, 16, 16, 16], {3: 5, 4: 15, 5: 15}
+HEIGHTS = [4, 8, 12, 16, 16, 16], {3: 6, 4: 15, 5: 15}
 # How high stalks can stand on each other
 HIGHEST = 3
 # One looks through the holes between the leaves of all of them
@@ -31,14 +24,7 @@ def build(pack):
     plant(pack)
     stalks(pack)
     recipes(pack)
-
-
-def image(pack, kind, name):
-    return pack.texture(ART / f"{name}.png", f"textures/quality_of_life/{kind}/{name}")
-
-
-def thing(pack, name, components, **more):
-    pack.item(name, components, name=NAMES[name], icon=pack.icon(name, image(pack, "item", name)), **more)
+    mazes(pack)
 
 
 def things(pack):
@@ -48,13 +34,13 @@ def things(pack):
         nutrition, saturation = FOOD[name]
         return {"food": {"nutrition": nutrition, "saturation_modifier": saturation, **more}, "use_modifiers": {"use_duration": 1.6, "movement_modifier": 0.35}, "use_animation": "eat"}
 
-    thing(pack, "corn", {**eaten("corn"), "compostable": {"composting_chance": 65}}, **crops)
-    thing(pack, "corn_kernels", {"block_placer": {"block": full("corn_crop"), "use_on": ["minecraft:farmland"]}, "compostable": {"composting_chance": 30}}, category="nature", group="minecraft:itemGroup.name.seed")
-    thing(pack, "butter", eaten("butter"), **food)
+    pack.item("corn", {**eaten("corn"), "compostable": {"composting_chance": 65}}, **crops)
+    pack.item("corn_kernels", {"block_placer": {"block": full("corn_crop"), "use_on": ["minecraft:farmland"]}, "compostable": {"composting_chance": 30}}, category="nature", group="minecraft:itemGroup.name.seed")
+    pack.item("butter", eaten("butter"), **food)
     for bag in BAGS:
         # Whoever takes one out of a bundle in the crafting grid seems to have made it of that bundle, see scripts/obsidian/bundles.js. So it doesn't fit into one
         never = {"storage_weight_modifier": {"weight_in_storage_item": 0}} if bag == "unpopped_popcorn_bag" else {}
-        thing(pack, bag, {"max_stack_size": 16, **never, **(eaten(bag, using_converts_to="minecraft:bundle") if bag in FOOD else {})}, **food)
+        pack.item(bag, {"max_stack_size": 16, **never, **(eaten(bag, using_converts_to="minecraft:bundle") if bag in FOOD else {})}, **food)
 
 
 # the plant
@@ -69,13 +55,8 @@ def planes(pack, name, a, b, down=0):
     return f"geometry.quality_of_life.{name}"
 
 
-def block_texture(pack, name):
-    pack.terrain[full(name)] = {"textures": image(pack, "block", name)}
-    return full(name)
-
-
 def picture(pack, name):
-    return {"material_instances": {"*": {"texture": block_texture(pack, name), **LEAVES}}}
+    return {"material_instances": {"*": {"texture": pack.block_texture(name), **LEAVES}}}
 
 
 def plant(pack):
@@ -106,7 +87,7 @@ def plant(pack):
         "loot": "loot_tables/quality_of_life/blocks/corn_crop_unripe.json",
         "neighbor_change": {},
         full("corn_crop"): {},
-    }, states={"growth": {"values": {"min": 0, "max": STEPS - 1}}, "upper": [False, True]}, permutations=permutations, name=NAMES["corn_crop"], sound="grass", hidden="everywhere")
+    }, states={"growth": {"values": {"min": 0, "max": STEPS - 1}}, "upper": [False, True]}, permutations=permutations, sound="grass", hidden="everywhere")
 
 
 def nothing(pack):
@@ -147,9 +128,9 @@ def stalks(pack):
         (f"{covered} && {height} > 1", picture(pack, "corn_stalks_middle")),
         (f"{covered} && {height} > 1 && {ears}", picture(pack, "corn_stalks_ears")),
         (ears, {"loot": "loot_tables/quality_of_life/blocks/corn_stalks_with_ears.json"}),
-    ], name=NAMES["corn_stalks"], sound="grass", hidden=True)
+    ], sound="grass", hidden=True)
     pack.item("corn_stalks", {"block_placer": {"block": full("corn_stalks"), "replace_block_item": True}, "compostable": {"composting_chance": 30}}, category="nature", group="minecraft:itemGroup.name.grass",
-              name=NAMES["corn_stalks"], icon=pack.icon("corn_stalks", image(pack, "block", "corn_stalks_ears")))
+              name=pack.java_name("block", "corn_stalks"), icon=pack.icon("corn_stalks", pack.texture("block/corn_stalks_top")))
 
 
 # the recipes
@@ -168,3 +149,33 @@ def recipes(pack):
         pack.behavior(f"recipes/{bag}.json", {"format_version": "1.20.10", "minecraft:recipe_furnace": {
             "description": {"identifier": full(bag)}, "tags": ["furnace", "smoker", "campfire", "soul_campfire"],
             "input": full(f"unpopped_{bag}"), "output": full(bag), "unlock": [{"item": full(f"unpopped_{bag}")}]}})
+
+
+# the mazes
+
+def mazes(pack):
+    """The scripts only let them grow in land that was made with this add-on. There one block of the lowest bedrock is marked in every chunk, as in scripts/corn/ground.js: nobody can see it or take it away."""
+    name = full("corn_land")
+    pack.behavior("features/corn_land.json", {"format_version": "1.13.0", "minecraft:single_block_feature": {
+        "description": {"identifier": name}, "places_block": {"name": "minecraft:bedrock", "states": {"infiniburn_bit": True}},
+        "enforce_survivability_rules": False, "enforce_placement_rules": False, "may_replace": ["minecraft:bedrock"],
+    }})
+    pack.behavior("feature_rules/corn_land.json", {"format_version": "1.13.0", "minecraft:feature_rules": {
+        "description": {"identifier": name, "places_feature": name},
+        "conditions": {"placement_pass": "final_pass", "minecraft:biome_filter": [{"test": "has_biome_tag", "operator": "==", "value": "overworld"}]},
+        "distribution": {"iterations": 1, "x": 8, "y": -64, "z": 8},
+    }})
+
+    def found(name, least, most, chance=None):
+        entry = {"type": "item", "name": name, "functions": [{"function": "set_count", "count": {"min": least, "max": most}}]}
+        return {"rolls": 1, "entries": [entry], **({"conditions": [{"condition": "random_chance", "chance": chance}]} if chance else {})}
+
+    pack.behavior(f"loot_tables/{NS}/chests/corn_maze.json", {"pools": [
+        found(full("corn"), 3, 6), found(full("popcorn_bag"), 1, 3), found(full("butter"), 1, 3), found(full("buttered_popcorn_bag"), 1, 1, 0.25), found("minecraft:wheat_seeds", 2, 5), found("minecraft:emerald", 0, 2)]})
+
+    texts = f"commands.{NS}.cornmaze"
+    pack.name(f"{texts}.description", "Brings you to the nearest corn maze")
+    pack.name(f"{texts}.looking", "Looking for a corn maze…")
+    pack.name(f"{texts}.found", "The corn maze is in front of you, at %s")
+    pack.name(f"{texts}.not_found", "There is no corn maze within %s blocks")
+    pack.name(f"{texts}.blocked", "There is no safe place to stand in front of the corn maze at %s")

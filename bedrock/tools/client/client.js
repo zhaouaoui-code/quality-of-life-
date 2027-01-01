@@ -126,19 +126,20 @@ const does = {
     async drop({ from, count }) { await request([{ type_id: "drop", count, source: place(from), randomly: false }], `drop ${from}`); },
     async swap({ a, b }) { await request([{ type_id: "swap", source: place(a), destination: place(b) }], `swap ${a} ${b}`); },
     /** Crafts out of the grid, or out of the inventory like the recipe book, which takes one of each given slot. */
-    async craft({ recipe, from, to, auto, makes = "quality_of_life:shuriken_pouch" }) {
+    async craft({ recipe, from, to, auto, makes = "quality_of_life:shuriken_pouch", count: made = 1, more }) {
         const found = recipes.get(recipe);
         if (!found) return say("no recipe", recipe);
         const ingredients = found.input.filter((one) => one.type === "valid").map((one) => ({ type: "name", legacy_type: 1, name: one.name, metadata: one.metadata, count: one.count }));
-        const output = { type: "name", legacy_type: 1, name: makes, metadata: 0, count: 1, block_runtime_id: 0, extra: empty.extra };
+        const output = { type: "name", legacy_type: 1, name: makes, metadata: 0, count: made, block_runtime_id: 0, extra: empty.extra };
         const together = Object.values(Object.groupBy(ingredients, (one) => one.name)).map((list) => ({ ...list[0], count: list.length }));
         const kinds = { "one by one": ingredients, together, "with any number": together.map((one) => ({ ...one, metadata: 0 })), "one by one 0": ingredients.map((one) => ({ ...one, metadata: 0 })), none: [] };
         if (auto) say("needs", kinds);
         for (const [kind, list] of Object.entries(auto ? kinds : { "": [] })) {
         const first = auto ? { type_id: "craft_recipe_auto", recipe_network_id: found.network_id, times_crafted: 1, ingredients: list } : { type_id: "craft_recipe", recipe_network_id: found.network_id, times_crafted: 1 };
-        const answer = await request([first, { type_id: "results_deprecated", result_items: [output], times_crafted: 1 },
+        const answer = await request([first, { type_id: "results_deprecated", result_items: [output, ...(more ? [{ ...output, name: more[0], count: 1 }] : [])], times_crafted: 1 },
             ...from.map(([where, count]) => ({ type_id: "consume", count, source: auto ? { ...place(where), slot_type: { container_id: "hotbar_and_inventory" } } : place(where) })),
-            { type_id: to === "cursor" ? "take" : "place", count: 1, source: place("result"), destination: from.some(([where]) => where === to) ? { ...place(to), stack_id: 0 } : place(to) }], `craft ${auto ? "from the book" : "from the grid"} ${kind}`);
+            ...(more ? [{ type_id: "create", result_slot_id: 1 }, { type_id: "place", count: 1, source: place("result"), destination: place(more[1]) }, { type_id: "create", result_slot_id: 0 }] : []),
+            { type_id: to === "cursor" ? "take" : "place", count: made, source: place("result"), destination: from.some(([where]) => where === to) ? { ...place(to), stack_id: 0 } : place(to) }], `craft ${auto ? "from the book" : "from the grid"} ${kind}`);
         if (answer === "ok") break;
         }
     },

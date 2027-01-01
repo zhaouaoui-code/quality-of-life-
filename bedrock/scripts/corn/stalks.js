@@ -1,5 +1,6 @@
 // Corn stalks: what a maze is made of. They stand on each other, and each piece shows the part of the corn that fits there.
 import { changed, stateOf } from "../coffeewood/blocks.js";
+import { drop, isCreative } from "../lib/items.js";
 
 /** @typedef {import("@minecraft/server").Block} Block */
 /** @typedef {import("@minecraft/server").BlockPermutation} BlockPermutation */
@@ -26,3 +27,12 @@ export const stalks = {
         if (stateOf(block, "covered") !== covered || stateOf(block, "height") !== height) block.setPermutation(changed(block.permutation, { covered, height }));
     },
 };
+
+/** With shears or Silk Touch one also gets the pieces that fall down with a lower one. @param {import("@minecraft/server").PlayerBreakBlockAfterEvent} event */
+export function takeAbove({ block, dimension, itemStackBeforeBreak: tool, player }) {
+    if (isCreative(player) || tool?.typeId !== "minecraft:shears" && !tool?.getComponent("minecraft:enchantable")?.hasEnchantment("silk_touch")) return;
+    const above = [];
+    for (let piece = block.above(); isStalks(piece); piece = piece.above()) above.unshift(piece);
+    for (const piece of above) piece.setType("minecraft:air");
+    drop(dimension, block.center(), STALKS, above.length);
+}

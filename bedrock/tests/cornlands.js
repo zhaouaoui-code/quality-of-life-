@@ -1,0 +1,173 @@
+// Corn mazes in real land. Each of the areas cornwild, cornwildb and cornwildc runs this in a world of its own, where everything was made by the game and grown by the scripts.
+import { BlockVolume, GameMode, system, world } from "@minecraft/server";
+import { ask, barrelOf, dump, find, HOUSES, inspect, overworld, STALKS, VILLAGE, wrongLoot } from "./cornland.js";
+import { visit } from "./ferriteland.js";
+import { test } from "./harness.js";
+
+/** How far from the middle of the world it looks, how long that may take in milliseconds, and how many mazes are written down. */
+const FAR = 9000, TIME = 14 * 60 * 1000, PICTURES = 4;
+const HALF = 96, LOW = 50, TOP = 160;
+const round = (n) => Math.round(n * 10) / 10;
+/** What grew in the first test, and the villages where nobody was, for the others. @type {{place: {x: number, z: number}, maze: any}[]} */
+const grown = [];
+/** @type {{x: number, z: number}[]} */
+let places = [];
+const corner = ({ x, z }, far = HALF) => [{ x: x - far, y: LOW, z: z - far }, { x: x + far - 1, y: TOP, z: z + far - 1 }];
+/** How far it is from a place to the nearest of these blocks, as seen from above. */
+const away = (x, z, blocks) => Math.min(...[...blocks.keys()].map((name) => name.split(" ").map(Number)).map(([a, , c]) => Math.hypot(a + 0.5 - x, c + 0.5 - z)));
+const middleOf = (numbers) => [...numbers].sort((a, b) => a - b)[numbers.length >> 1];
+
+test("corn mazes beside villages", async (t) => {
+    t.log("seed", world.seed);
+    for (let first = 0, count = 1; first < count; first += 30) {
+        const answer = await ask(t, "villages", { from: { x: 0, z: 0 }, far: FAR, first });
+        count = answer.count;
+        places.push(...answer.places.map(([x, z]) => ({ x, z })));
+    }
+    t.log(places.length, "places for villages within", FAR);
+    const wrong = [], kinds = {}, ticks = [], started = Date.now(), lengths = [], distances = [], ears = [], times = [];
+    let last = Date.now(), longest = 0;
+    const clock = system.runInterval(() => {
+        ticks.push(Date.now() - last);
+        longest = Math.max(longest, Date.now() - last);
+        last = Date.now();
+    });
+    t.cleanup.push(() => system.clearRun(clock));
+    let looked = 0;
+    for (const place of places) {
+        if (Date.now() - started > TIME) break;
+        looked++;
+        const [from, to] = corner(place);
+        const { before, biome, houses } = await visit(t, place, HALF, async (dimension) => ({ before: await find(from, to, VILLAGE), houses: await find(from, to, HOUSES), biome: dimension.getBiome({ x: place.x + 8, y: dimension.getTopmostBlock({ x: place.x + 8, z: place.z + 8 })?.y ?? 64, z: place.z + 8 }).id.replace("minecraft:", "") }));
+        longest = 0;
+        const start = system.currentTick, { maze } = await ask(t, "visit", { place }), took = system.currentTick - start, name = `village ${place.x} ${place.z} ${biome}`;
+        times.push(took);
+        const isVillage = houses.size > 150, kind = kinds[biome] ??= { villages: 0, mazes: 0 };
+        if (isVillage) kind.villages++;
+        if (!maze) {
+            t.log(name, "houses", houses.size, maze === null ? "has none" : "is unknown", "ticks", took, "longest", longest, isVillage ? (await ask(t, "why", { place })).why : "");
+            if (maze === undefined) wrong.push(`${name} is unknown`);
+            continue;
+        }
+        kind.mazes++;
+        grown.push({ place, maze });
+        await visit(t, place, HALF, async () => {
+            const after = await find(from, to, VILLAGE), found = inspect(maze), loot = barrelOf(maze), cut = [...before].filter(([at, type]) => after.get(at) !== type);
+            const far = round(away(maze.feet.x, maze.feet.z, houses)), nearest = round(Math.min(...[...houses.keys()].map((at) => at.split(" ").map(Number)).map(([a, , c]) => Math.hypot(Math.max(0, Math.abs(a - maze.middle.x) - 12), Math.max(0, Math.abs(c - maze.middle.z) - 12)))));
+            lengths.push(found.length);
+            distances.push(far);
+            ears.push(found.ears);
+            t.log(name, maze, "houses", houses.size, "the nearest is", far, "from the entrance and", nearest, "from the corn;", { ...found, wrong: undefined, route: undefined }, loot, "ticks", took, "longest", longest);
+            const bad = [...found.wrong, ...wrongLoot(loot), ...cut.map(([at, type]) => `${type} of the village at ${at} is ${after.get(at) ?? "gone"}`)];
+            if (!isVillage) bad.push("there is no village");
+            if (far > 40) bad.push(`it is ${far} blocks from the nearest house`);
+            if (found.length < 40) bad.push(`its way has ${found.length} blocks`);
+            if (bad.length) {
+                wrong.push(`${name}: ${bad.length} ${bad.slice(0, 4).join(", ")}`);
+                t.log("WRONG", name, bad.length, bad.slice(0, 12));
+            }
+            if (grown.length <= PICTURES || bad.length && grown.length < 12) {
+                const far = grown.length === 1 ? 52 : 26, { x, y, z } = maze.middle;
+                await dump(t, `maze_${biome}_${place.x}_${place.z}`, { x: x - far, y: y - 8, z: z - far }, { x: x + far, y: y + 24, z: z + far });
+            }
+        });
+    }
+    system.clearRun(clock);
+    ticks.sort((a, b) => a - b);
+    const villages = Object.values(kinds).reduce((sum, kind) => sum + kind.villages, 0);
+    t.log(looked, "places,", villages, "villages,", grown.length, "mazes:", round(100 * grown.length / villages), "percent", kinds);
+    t.log("blocks from the entrance to the middle", { least: Math.min(...lengths), middle: middleOf(lengths), most: Math.max(...lengths) }, "from the entrance to the nearest house", { least: Math.min(...distances), middle: middleOf(distances), most: Math.max(...distances) }, "ears", { least: Math.min(...ears), middle: middleOf(ears), most: Math.max(...ears) });
+    t.log("ticks for a village", { least: Math.min(...times), middle: middleOf(times), most: Math.max(...times) }, "milliseconds from tick to tick", { middle: middleOf(ticks), "99 of 100": ticks[Math.floor(ticks.length * 0.99)], "999 of 1000": ticks[Math.floor(ticks.length * 0.999)], most: ticks.at(-1) });
+    places = places.slice(looked);
+    t.equal(wrong.join("; "), "", "what is wrong");
+    t.ok(grown.length >= villages / 2, `only ${grown.length} of ${villages} villages have one`);
+}, { ticks: 20 * 60 * 25, alone: true });
+
+test("the command brings somebody to the entrance of a corn maze", async (t) => {
+    const player = t.player(0, 250, 0, { mode: GameMode.Creative });
+    for (const [x, z] of [[300, 300], [-1900, 1700]]) {
+        player.teleport({ x, y: 250, z }, { dimension: overworld() });
+        await t.wait(5);
+        const start = system.currentTick;
+        player.runCommand(z === 300 ? "cornmaze" : "quality_of_life:cornmaze");
+        await t.until(() => player.location.y < 200, 6000, `brought somewhere from ${x} ${z}`);
+        const ticks = system.currentTick - start;
+        await t.wait(25);
+        const { location } = player, near = grown.find(({ maze }) => Math.hypot(maze.feet.x - location.x, maze.feet.z - location.z) < 3);
+        t.ok(near, `no maze is known at ${JSON.stringify(location)}`);
+        const { maze } = near, feet = { x: Math.floor(location.x), y: Math.floor(location.y + 0.01), z: Math.floor(location.z) };
+        const nearest = Math.min(...grown.map(({ maze }) => Math.hypot(maze.feet.x - x, maze.feet.z - z))), column = [-1, 0, 1].map((up) => overworld().getBlock({ ...feet, y: feet.y + up }).typeId);
+        const yaw = Math.atan2(location.x - maze.sight.x, maze.sight.z - location.z) * 180 / Math.PI, aside = ((player.getRotation().y - yaw) % 360 + 540) % 360 - 180;
+        t.log("from", x, z, "after", ticks, "ticks to", feet, round(Math.hypot(maze.feet.x - x, maze.feet.z - z)), "blocks away, the nearest is", round(nearest), "looks aside by", round(aside), "up by", round(player.getRotation().x), "stands on", column.join());
+        t.ok(!/air|water|corn/.test(column[0]) && column.slice(1).join() === "minecraft:air,minecraft:air", column.join());
+        t.near(aside, 0, 5, "the way the player looks");
+        t.ok(Math.hypot(maze.feet.x - x, maze.feet.z - z) < nearest + 150, "another one is much nearer");
+    }
+}, { ticks: 20 * 60 * 6, alone: true });
+
+/** How many barrels and how much corn there are around a village. */
+const grownAt = (place) => {
+    const [a, b] = corner(place);
+    return [...overworld().getBlocks(new BlockVolume({ ...a, y: LOW }, { ...b, y: TOP }), { includeTypes: [STALKS] }, true).getBlockLocationIterator()].length;
+};
+
+test("a corn maze grows by itself, and only one, when two players come from two sides", async (t) => {
+    let maze, place;
+    for (let n = 0; n < 6 && !maze; n++) {
+        place = places.shift();
+        const players = [-1, 1].map((side) => {
+            const player = t.player(0, 0, 0, { mode: GameMode.Creative });
+            player.teleport({ x: place.x + side * 300, y: 200, z: place.z }, { dimension: overworld() });
+            return player;
+        });
+        const start = system.currentTick;
+        for (maze = undefined; maze === undefined || maze?.plan;) {
+            await t.wait(10);
+            ({ maze } = await ask(t, "recall", { place }));
+        }
+        t.log(place, maze, "is done", system.currentTick - start, "ticks after somebody came near");
+        for (const player of players) player.disconnect();
+        await t.wait(20);
+    }
+    t.ok(maze, "no village has one");
+    await visit(t, place, HALF, async () => {
+        const found = inspect(maze), count = grownAt(place);
+        t.equal(found.wrong.join("; "), "", "what is wrong");
+        t.equal(count, found.corn * 3, "blocks of corn beside the village");
+    });
+    // Asked again, everything stays as it is
+    await visit(t, place, 32, async (dimension) => dimension.setBlockType(maze.middle, "minecraft:stone"));
+    await ask(t, "visit", { place });
+    await visit(t, place, HALF, async () => t.equal(grownAt(place), inspect(maze).corn * 3, "blocks of corn after another visit"));
+}, { ticks: 20 * 60 * 5, alone: true });
+
+test("no maze grows in land that is older than the add-on, or where somebody has built everywhere", async (t) => {
+    for (const how of ["old", "built"]) {
+        const place = places.shift(), planks = [];
+        await visit(t, place, HALF, async (dimension) => {
+            const [a, b] = corner(place);
+            for (let x = a.x; x <= b.x; x += how === "old" ? 16 : 12) {
+                for (let z = a.z; z <= b.z; z += how === "old" ? 16 : 12) {
+                    if (how === "old") {
+                        const mark = dimension.getBlock({ x: x + 8, y: -64, z: z + 8 });
+                        t.equal(mark.permutation.getState("infiniburn_bit"), true, "the mark of new land");
+                        mark.setType("minecraft:stone");
+                        mark.setType("minecraft:bedrock");
+                        t.equal(mark.permutation.getState("infiniburn_bit"), false, "bedrock without the mark");
+                    } else {
+                        const top = dimension.getTopmostBlock({ x, z }).above();
+                        top.setType("minecraft:oak_planks");
+                        planks.push(top.location);
+                    }
+                }
+                await t.wait(1);
+            }
+        });
+        const { maze } = await ask(t, "visit", { place });
+        t.equal(maze, null, `what became of a village in ${how} land`);
+        await visit(t, place, HALF, async (dimension) => {
+            t.equal(grownAt(place), 0, "blocks of corn");
+            t.equal(planks.filter((at) => dimension.getBlock(at)?.typeId !== "minecraft:oak_planks").length, 0, "planks that are gone");
+        });
+    }
+}, { ticks: 20 * 60 * 5, alone: true });

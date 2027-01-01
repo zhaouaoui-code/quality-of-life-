@@ -1,10 +1,13 @@
 // Corn, butter and popcorn, and the corn mazes beside villages.
 import { system, world } from "@minecraft/server";
 import { isNextUse } from "../coffeewood/held.js";
+import { begin } from "../corn/growing.js";
 import { CROP, canUseBoneMeal, crop, giveBoneMeal, harvest, swapPicked, trample } from "../corn/plant.js";
-import { stalks } from "../corn/stalks.js";
+import { STALKS, stalks, takeAbove } from "../corn/stalks.js";
 import { mayBuild } from "../lib/items.js";
 import { every } from "../lib/ticks.js";
+import "../corn/hooks.js";
+import "../corn/way.js";
 
 system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
     blockComponentRegistry.registerCustomComponent("quality_of_life:corn_crop", crop);
@@ -19,4 +22,6 @@ world.beforeEvents.playerInteractWithBlock.subscribe((event) => {
 });
 world.afterEvents.playerBreakBlock.subscribe(harvest, { blockTypes: [CROP] });
 world.afterEvents.playerInventoryItemChange.subscribe(swapPicked, { includeItems: [CROP] });
+world.afterEvents.playerBreakBlock.subscribe(takeAbove, { blockTypes: [STALKS] });
 every(10, trample);
+begin();

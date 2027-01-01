@@ -1,0 +1,135 @@
+// Looks for a place for a corn maze beside the houses of a village.
+import { Dice } from "../ferrite/dice.js";
+import { TURNS } from "../lib/buildings.js";
+import { BUILT, FAR, FREE, TREE } from "./ground.js";
+import { MIDDLE, SIZE } from "./maze.js";
+
+/** @typedef {import("./ground.js").Ground} Ground */
+/** @typedef {{x: number, z: number}} Place */
+
+/** What a maze needs around it, counted from its corner: a block on each side, and a few in front of its entrance in the south. */
+export const AREA = { west: -1, east: SIZE, north: -1, south: SIZE + 4 };
+export const WIDE = AREA.east - AREA.west + 1, DEEP = AREA.south - AREA.north + 1;
+/** How many steps there may be from the entrance to the nearest house, and how many it may be closer to houses than its own entrance. */
+const FARTHEST = 30, NEAREST = 3;
+/** How uneven the ground may be: how much the land may be changed in one column and on average, how high the highest column may be above the lowest one, and how high a step at the edge. */
+const MOST_CHANGE = 3, MEAN_CHANGE = 0.8, MOST_RISE = 7, MOST_EDGE = 2;
+/** How far apart the places are that it looks at, and how many of the best ones it looks at closely. */
+const APART = 2, CLOSELY = 24;
+
+/** Where a place of a maze is in the world. @param {{middle: Place, turn: number}} plan @param {number} x @param {number} z both from its corner @returns {Place} */
+export function inWorld({ middle, turn }, x, z) {
+    const { x: a, z: b } = TURNS[turn]({ x: x - MIDDLE, z: z - MIDDLE });
+    return { x: middle.x + a, z: middle.z + b };
+}
+
+/** Sums of everything to the north and west, so that what is in a rectangle is known at once. */
+class Sums {
+    /** @param {number} size @param {(column: number) => number} value */
+    constructor(size, value) {
+        this.wide = size + 1;
+        this.sums = new Float64Array(this.wide * this.wide);
+        for (let x = 0; x < size; x++) {
+            let row = 0;
+            for (let z = 0; z < size; z++) {
+                row += value(x * size + z);
+                this.sums[(x + 1) * this.wide + z + 1] = this.sums[x * this.wide + z + 1] + row;
+            }
+        }
+    }
+
+    /** @param {number} x1 @param {number} z1 @param {number} x2 @param {number} z2 both ends included */
+    in(x1, z1, x2, z2) {
+        const { sums, wide } = this;
+        return sums[(x2 + 1) * wide + z2 + 1] - sums[x1 * wide + z2 + 1] - sums[(x2 + 1) * wide + z1] + sums[x1 * wide + z1];
+    }
+}
+
+/**
+ * The places that may fit, the best ones first. They are beside the village, look towards it, and lie in new and rather level land without water, houses, paths or fields.
+ * @param {Ground} ground @param {Dice} dice
+ */
+export function* candidates(ground, dice) {
+    const { far, from, high, house, isNew, kind, size } = ground;
+    const taken = new Sums(size, (column) => (kind[column] === FREE || kind[column] === TREE) && isNew[column] ? 0 : 1);
+    yield;
+    const heights = new Sums(size, (column) => high[column]);
+    yield;
+    const squares = new Sums(size, (column) => high[column] ** 2);
+    yield;
+    const trees = new Sums(size, (column) => (kind[column] === TREE ? 1 : 0));
+    yield;
+    const found = [];
+    for (let turn = 0; turn < TURNS.length; turn++) {
+        for (let x = 0; x < size; x += APART) {
+            for (let z = 0; z < size; z += APART) {
+                const plan = { middle: { x: from.x + x, z: from.z + z }, turn };
+                const a = inWorld(plan, AREA.west, AREA.north), b = inWorld(plan, AREA.east, AREA.south);
+                const [west, east, north, south] = [Math.min(a.x, b.x) - from.x, Math.max(a.x, b.x) - from.x, Math.min(a.z, b.z) - from.z, Math.max(a.z, b.z) - from.z];
+                if (west < 0 || north < 0 || east >= size || south >= size || taken.in(west, north, east, south) > 0) continue;
+                const front = inWorld(plan, MIDDLE, AREA.south), at = ground.at(front.x, front.z), away = far[at];
+                if (away > FARTHEST || away >= far[x * size + z] - MIDDLE + NEAREST) continue;
+                // The nearest house is ahead of somebody who comes out, and not beside or behind the maze
+                const nearest = ground.placeOf(house[at]), ahead = TURNS[turn]({ x: 0, z: 1 }), way = { x: nearest.x - front.x, z: nearest.z - front.z };
+                if (ahead.x * way.x + ahead.z * way.z < Math.hypot(way.x, way.z) * 0.6) continue;
+                const count = WIDE * DEEP, mean = heights.in(west, north, east, south) / count, uneven = Math.sqrt(Math.max(0, squares.in(west, north, east, south) / count - mean * mean));
+                if (uneven > MOST_RISE / 3) continue;
+                found.push({ ...plan, worse: away + uneven * 12 + trees.in(west, north, east, south) * 0.3 + dice.between(0, 6) });
+            }
+            yield;
+        }
+    }
+    found.sort((a, b) => a.worse - b.worse);
+    // Places beside each other are much alike
+    /** @type {typeof found} */
+    const best = [];
+    for (const one of found) {
+        if (best.length >= CLOSELY) break;
+        if (best.every(({ middle, turn }) => turn !== one.turn || Math.hypot(middle.x - one.middle.x, middle.z - one.middle.z) > 5)) best.push(one);
+    }
+    return best;
+}
+
+/**
+ * How high the ground will be in every column of a maze, so that there is no step of more than one block, or nothing if the land is too uneven for that.
+ * In each column it is between the lowest slope that no land is above and the highest one that no land is below.
+ * @param {Ground} ground @param {{middle: Place, turn: number}} plan
+ */
+export function leveled(ground, plan) {
+    const before = new Int16Array(WIDE * DEEP);
+    for (let x = 0; x < WIDE; x++) for (let z = 0; z < DEEP; z++) {
+        const place = inWorld(plan, x + AREA.west, z + AREA.north);
+        before[x * DEEP + z] = ground.high[ground.at(place.x, place.z)];
+    }
+    const above = Int16Array.from(before), below = Int16Array.from(before);
+    for (const way of [1, -1]) {
+        for (let i = way > 0 ? 0 : before.length - 1; i >= 0 && i < before.length; i += way) {
+            const x = Math.floor(i / DEEP), z = i % DEEP;
+            for (const next of [x - way >= 0 && x - way < WIDE ? i - way * DEEP : -1, z - way >= 0 && z - way < DEEP ? i - way : -1]) {
+                if (next < 0) continue;
+                above[i] = Math.max(above[i], above[next] - 1);
+                below[i] = Math.min(below[i], below[next] + 1);
+            }
+        }
+    }
+    const after = before.map((_, i) => Math.floor((above[i] + below[i] + 1) / 2));
+    let sum = 0;
+    for (const [i, y] of after.entries()) {
+        const change = Math.abs(y - before[i]);
+        if (change > MOST_CHANGE) return undefined;
+        sum += change;
+    }
+    if (sum > MEAN_CHANGE * after.length || Math.max(...after) - Math.min(...after) > MOST_RISE) return undefined;
+    // The land around it goes on as it is
+    for (let x = -1; x <= WIDE; x++) for (let z = -1; z <= DEEP; z++) {
+        if (x >= 0 && x < WIDE && z >= 0 && z < DEEP) continue;
+        const place = inWorld(plan, x + AREA.west, z + AREA.north), column = ground.at(place.x, place.z);
+        if (place.x < ground.from.x || place.z < ground.from.z || place.x >= ground.from.x + ground.size || place.z >= ground.from.z + ground.size || ground.kind[column] === BUILT) continue;
+        const inside = after[Math.min(WIDE - 1, Math.max(0, x)) * DEEP + Math.min(DEEP - 1, Math.max(0, z))];
+        if (Math.abs(ground.high[column] - inside) > MOST_EDGE) return undefined;
+    }
+    return { before, after };
+}
+
+/** Whether there are enough houses for a village. @param {Ground} ground */
+export const isVillage = (ground) => ground.houses >= 60 && ground.far.some((far) => far !== FAR);
