@@ -95,7 +95,7 @@ export function startPanning(player) {
     one.isUsing = true;
     if (screens.isTouch(player)) one.until = system.currentTick + CLICKS;
 }
-/** They clicked on a block, and there is the water of a river before it. @param {Player} player @param {Water} [water] */
+/** They clicked on a block and mean a river, either because its water is before the block or because their eyes are in the waves. @param {Player} player @param {Water} [water] */
 export function clickAt(player, water) {
     if (!player.isValid || !isPan(worn(player)?.typeId)) return;
     const one = pannerOf(player);

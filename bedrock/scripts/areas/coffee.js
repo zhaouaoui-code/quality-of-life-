@@ -39,7 +39,7 @@ world.beforeEvents.playerInteractWithBlock.subscribe((event) => {
     }
     if (!isPan(stack.typeId)) return;
     const river = riverBefore(player, block, blockFace, faceLocation), isPutDown = !goesOn && !river && (player.isSneaking || !isBetweenWaves(player));
-    if (river) system.run(() => clickAt(player, river));
+    if (river || !(goesOn || isPutDown)) system.run(() => clickAt(player, river));
     // The game leaves these blocks alone, and cancelling could stop the use of the pan that begins with the same click
     if (!isLoose(block)) event.cancel = !isPutDown;
     else if (isPutDown) system.run(() => player.isValid && block.isValid && putDown(player, block, blockFace, isFirstEvent));

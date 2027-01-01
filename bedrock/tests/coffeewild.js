@@ -95,12 +95,17 @@ async function watersOf(overworld, middle, wanted, { rivers, away }) {
     return waters;
 }
 
+/** From where to look for a river, one after the other. Few pale gardens have one. */
+const STARTS = [[0, 0], [2500, 0], [0, -2500], [0, 2500], [-2500, 0], [5000, 0], [0, -5000], [0, 5000], [-5000, 0], [5000, 5000], [-5000, -5000], [-5000, 5000], [5000, -5000]];
+for (let x = -10000; x <= 10000; x += 2500) for (let z = -10000; z <= 10000; z += 2500) if (!STARTS.some((one) => one[0] === x && one[1] === z)) STARTS.push([x, z]);
+
 /** Goes to a river by one of KINDS, or to one that is far from all, and looks for a place where somebody can stand on the bed with the head above the water, and for one on the shore. Or only for one at its edge in the desert or mesa. */
 async function river(t, wanted, look, isEdge = false) {
     const closest = (x, z, biome) => world.getDimension("overworld").calculateClosestBiomeFromSeed({ x, y: 64, z }, `minecraft:${biome}`);
     const far = (a, b) => (a && b ? Math.hypot(a.x - b.x, a.z - b.z) : Infinity);
     const seen = [];
-    for (const [x, z] of [[0, 0], [2500, 0], [0, -2500], [0, 2500], [-2500, 0], [5000, 0], [0, -5000], [0, 5000], [-5000, 0], [5000, 5000], [-5000, -5000], [-5000, 5000], [5000, -5000]]) {
+    let nearest = Infinity;
+    for (const [x, z] of STARTS) {
         const start = wanted === "none" ? { x, z } : closest(x, z, wanted);
         for (const [dx, dz] of start ? [[0, 0], [150, 0], [0, 150], [-150, 0], [0, -150], [300, 0], [0, 300], [-300, 0], [0, -300]] : []) {
             await system.waitTicks(1);
@@ -108,6 +113,7 @@ async function river(t, wanted, look, isEdge = false) {
             if (!there || seen.some((one) => far(one, there) < 64)) continue;
             seen.push(there);
             const ways = KINDS.map((kind) => far(closest(there.x, there.z, kind), there));
+            nearest = Math.min(nearest, ways[KINDS.indexOf(wanted)] ?? Infinity);
             if (wanted === "none" ? Math.min(...ways) < 150 : ways[KINDS.indexOf(wanted)] > REACH[wanted] + 20) continue;
             const middle = { x: Math.floor(there.x), z: Math.floor(there.z) }, around = 40 + REACH[wanted === "none" ? "cherry_grove" : wanted] + 16;
             const isDone = await visit(middle, async (overworld) => {
@@ -123,7 +129,7 @@ async function river(t, wanted, look, isEdge = false) {
             if (isDone) return;
         }
     }
-    throw new Error(`no river by a ${wanted} where somebody can stand in the water and on the shore`);
+    throw new Error(`no river by a ${wanted} where somebody can stand in the water and on the shore, the nearest one is ${nearest.toFixed(0)} blocks away`);
 }
 
 /** Where the middle of a block of water is at the surface. */
