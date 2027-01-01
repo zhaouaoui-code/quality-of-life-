@@ -32,16 +32,18 @@ const neighborsOf = (block) => partsOf(block).flatMap((part) => Object.values(Di
     return other && other.typeId !== block.typeId ? [{ other, way: side.toLowerCase() }] : [];
 }));
 
+const TRIES = 5;
+/** @type {Map<string, number>} How often something was joined to the redstone again that doesn't hear the power beside it, which can also run past it. */
+const tried = new Map();
+
 /** Like the ones of the game it follows each change of the redstone signal, whatever a hand did before. */
 const watch = new Watch((block) => {
     if (!SOUNDS[block.typeId]) return;
     const powered = watch.isPowered(partsOf(block), neighborsOf(block));
-    if (powered !== undefined && powered !== stateOf(block, "powered")) open(block, { powered, open: powered });
+    if (powered === undefined || powered === stateOf(block, "powered")) return;
+    tried.delete(nameOf(block));
+    open(block, { powered, open: powered });
 });
-
-const TRIES = 5;
-/** @type {Map<string, number>} How often something was joined to the redstone again that doesn't hear the power beside it, which can also run past it. */
-const tried = new Map();
 
 /** The game doesn't always tell about a signal. @param {Block} block */
 function listenAgain(block) {

@@ -1012,7 +1012,7 @@ test("doors, trapdoors and gates hear redstone while land with redstone on it is
     const hasPower = (x, z) => (t.block(x, 0, z).getRedstonePower() ?? 0) > 0;
     let missed = 0, longest = 0, lost = 0;
     try {
-        for (let round = 0; round < 30; round++) {
+        for (let round = 0; round < 60; round++) {
             for (const on of [true, false]) {
                 all.forEach(([x, z], i) => {
                     if (way(i) === 1) t.set(x, 0, z + 2, "minecraft:lever", { lever_direction: "south", open_bit: on });
@@ -1033,7 +1033,7 @@ test("doors, trapdoors and gates hear redstone while land with redstone on it is
         over = true;
         await unloading;
     }
-    t.log("of", (all.length + lamps.length) * 60, "signals, while land was unloaded", unloaded, "times,", missed, "were missed. The longest took", longest, "ticks. Times that the game lost its own signal:", lost);
+    t.log("of", (all.length + lamps.length) * 120, "signals, while land was unloaded", unloaded, "times,", missed, "were missed. The longest took", longest, "ticks. Times that the game lost its own signal:", lost);
     t.equal(missed, 0, "signals missed");
     // Nothing else can be tested beside it, because the game forgets about everything that listens
 }, { ticks: 6000, alone: true });
