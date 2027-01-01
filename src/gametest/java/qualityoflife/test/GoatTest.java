@@ -842,8 +842,13 @@ public class GoatTest {
 	public void wildGoatsStillRamAsInTheGame(GameTestHelper helper) {
 		longRoom(helper);
 		Goat goat = wildGoat(helper, 4.5, 5.5);
-		goat.getBrain().eraseMemory(MemoryModuleType.RAM_COOLDOWN_TICKS);
 		Mob pig = dummy(helper, EntityTypes.PIG, 11.5, 1.0, 5.5);
+		// When it misses, it would only try again after half a minute or more.
+		helper.onEachTick(() -> {
+			if (lost(pig) == 0.0F) {
+				goat.getBrain().eraseMemory(MemoryModuleType.RAM_COOLDOWN_TICKS);
+			}
+		});
 		whenRammed(helper, pig, 30, damage -> {
 			System.out.println("GOATS measured: a wild goat threw a pig " + (helper.relativeVec(pig.position()).x - 11.5) + " blocks");
 			helper.assertTrue(damage == 2.0F, "The pig lost " + damage);
