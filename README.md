@@ -417,7 +417,7 @@ have a full bucket from an older version, right-click the ground to put the vill
 - Coffee gives you **Coffee Rush**: sprinting, jumping while you sprint and swimming fast cost no hunger, and you can sprint even when you are too hungry for it.
   Everything else costs as much as always. It lasts 3 minutes for a light roast, 6 for a mid roast and 9 for a dark roast.
 - **Panning for gold and iron:** in some places, hold right-click with the pan on sand, red sand or gravel. After 2 seconds the block is gone, and sometimes there is something in the pan.
-  It doesn't wear out, and in rivers it works from the shore and under water.
+  It doesn't wear out, and in rivers it works from the shore and under water. Only seagrass is in the way, so break it first.
 
   | Where | What | How often |
   |---|---|---|
