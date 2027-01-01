@@ -92,7 +92,7 @@ Coffee trees have a **wood of their own**, light red-brown: logs, planks, stairs
 
 ### The katana
 
-Smelt ferrite dust into **purest iron** and make a **katana** out of 2 ingots and a stick. One is as good as an iron sword. Hold **one in each hand**, and **every click hits twice**, each time with full damage and the enchantments of that katana.
+Smelt ferrite dust into **purest iron** and make a **katana** out of 2 ingots and a stick. One is as good as an iron sword. Hold **one in each hand**, and your clicks become a **strike, a one-two and another one-two**. Both hits of a one-two land on everybody in reach in front of you, with full damage and the enchantments of each katana. Villagers, golems and pets are safe.
 
 ### Purest iron boots
 
@@ -126,7 +126,7 @@ Feed coffee berries to a **goat** to tame it. It follows you like a wolf and **r
 - New: an empty bucket takes a barista along.
 - New: goats can be tamed with coffee berries. They follow you and ram your enemies. Wild goats are the same as before.
 - New: purest iron boots. They let you jump on water twice, so you run across a river without swimming.
-- New: ferrite dust, purest iron and the katana. With a katana in each hand every click hits twice.
+- New: ferrite dust, purest iron and the katana. With a katana in each hand your clicks become a strike and two one-twos, which hit twice and everybody in reach in front of you.
 - Fixed: a strong hit right after a weaker one did nothing to players. Now it adds what it is stronger, as in the normal game.
 - Fixed: resistors missed redstone signals that came through a block.
 - Fixed: copper wire could only be tapped on the wrong side when it led west or east.

@@ -64,12 +64,15 @@ async function watch(t, victims, ticks, act) {
         now.forEach((health, i) => { if (Math.abs(health - before[i]) > 0.0005) losses[i][system.currentTick - start] = round(before[i] - health); });
         before = now;
     };
+    // Scripts hit the others right after the click, still in the same tick
+    const hook = world.afterEvents.entityHurt.subscribe(look);
     act();
     look();
     for (let i = 0; i < ticks; i++) {
         await t.wait(1);
         look();
     }
+    world.afterEvents.entityHurt.unsubscribe(hook);
     return losses;
 }
 /** What happens to the victim in the ticks after a click. */
@@ -213,6 +216,7 @@ test("a katana breaks blocks like an iron sword", async (t) => {
         player.breakBlock(t.at(0, 0, 2), Direction.North);
         await t.wait(10);
         player.stopBreakingBlock();
+        await t.wait(2);
         t.equal(t.block(0, 0, 2).typeId, "minecraft:dirt", `${type} in creative mode`);
     }
     t.equal(wrong.join(), "", "what a katana breaks in another way");
@@ -1093,6 +1097,7 @@ test("riders and mounts in reach", async (t) => {
     // Both of them can be hit
     const spider = place(t, `${M}spider`, 1.9, 1), skeleton = place(t, `${M}skeleton`, 1.9, 1);
     await t.wait(2);
+    full(skeleton);
     ride(spider, skeleton);
     const jockey = await strikeAll(t, player, [[cow, 0, 2], [spider, 1.9, 1]], { ticks: 0 });
     await t.wait(9);
@@ -1297,9 +1302,14 @@ test("big ones and bosses in reach", async (t) => {
         await t.wait(4);
         if (type === LORD) for (const [hook, number] of [["act", 0], ["next_spores", 100000], ["next_smash", 100000]]) mob.runCommand(`scriptevent quality_of_life:shroomlord_${hook} ${number}`);
         if (type === `${M}wither`) await t.wait(230);
-        // What a click on this one does
+        // What a click on this one does. Some of them fly away in the meantime
         arm(t, player, KATANA, KATANA);
-        const [clicked] = await strikeAll(t, player, [[mob, x, z]]), [, beside] = await strikeAll(t, player, [[cow, 0, 2], [mob, x, z]]);
+        const back = { before: () => {
+            mob.teleport(t.at(0.5 + x, 0, 0.5 + z));
+            const { center, extent } = mob.getAABB();
+            t.log("box", type, { z: round(center.z - t.at(0, 0, 0.5).z), x: round(center.x - t.at(0.5, 0, 0).x), extent });
+        } };
+        const [clicked] = await strikeAll(t, player, [[mob, x, z]], back), [, beside] = await strikeAll(t, player, [[cow, 0, 2], [mob, x, z]], back);
         t.log(type, { clicked, beside });
         t.ok(beside[0] > 0, `${type} is hit`);
         t.near(beside[0], clicked[0], 0.02, `the first hit on ${type}`);
@@ -1362,7 +1372,7 @@ test("when the pattern starts over", async (t) => {
     const beside = place(t, COW, 1.8, 1.5);
     spare.push([beside, 1.8, 1.5]);
     await between("a click that comes too early", "one-two", async () => {
-        player.attackEntity(beside);
+        t.log("too early", player.attackEntity(beside), beside.location, player.location, healthOf(beside).currentValue, healthOf(beside).effectiveMax);
         await t.wait(4);
         t.equal(healthOf(beside).effectiveMax - healthOf(beside).currentValue, 7, "what it does");
     });
@@ -1519,7 +1529,7 @@ test("two players with two katanas at the same mobs", async (t) => {
 
 test("thirty at once", async (t) => {
     const { player, cow } = await crowd(t), mobs = [[cow, 0, 2]];
-    for (let i = 0; i < 30; i++) mobs.push([place(t, `${M}husk`, -2 + i % 6 * 0.8, 1 + Math.floor(i / 6) * 0.3), -2 + i % 6 * 0.8, 1 + Math.floor(i / 6) * 0.3]);
+    for (let i = 0; i < 30; i++) mobs.push([place(t, COW, -2 + i % 6 * 0.8, 1 + Math.floor(i / 6) * 0.3), -2 + i % 6 * 0.8, 1 + Math.floor(i / 6) * 0.3]);
     const ticks = async (step) => {
         restore(t, mobs);
         await t.wait(13);
@@ -1539,7 +1549,7 @@ test("thirty at once", async (t) => {
     for (let i = 0; i < 3; i++) {
         const strike = await ticks(0), oneTwo = await ticks(1);
         t.log("milliseconds of each tick", { strike: strike.times, oneTwo: oneTwo.times });
-        t.equal(oneTwo.lost.filter((lost) => lost > 13).length, 31, `how many get both hits: ${oneTwo.lost}`);
+        t.equal(oneTwo.lost.filter((lost) => lost === 14).length, 31, `how many get both hits: ${oneTwo.lost}`);
     }
     t.equal(wearOf(other(player)), 3, "how much the other katana is worn");
 }, { ticks: 400 });
