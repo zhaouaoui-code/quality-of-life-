@@ -69,9 +69,9 @@ final class MazeGuide {
 		}
 	}
 
-	/** Somebody may have built a house or a shop into the maze. */
+	/** Somebody may have built a house or a shop into the maze. Whoever is still on the way to a workstation has none yet. */
 	private static boolean livesIn(Villager villager, CornMazePiece maze) {
-		return Stream.of(MemoryModuleType.HOME, MemoryModuleType.JOB_SITE).flatMap(memory -> villager.getBrain().getMemory(memory).stream())
+		return Stream.of(MemoryModuleType.HOME, MemoryModuleType.JOB_SITE, MemoryModuleType.POTENTIAL_JOB_SITE).flatMap(memory -> villager.getBrain().getMemory(memory).stream())
 				.anyMatch(place -> place.dimension() == villager.level().dimension() && maze.wayOut(place.pos()) != null);
 	}
 }

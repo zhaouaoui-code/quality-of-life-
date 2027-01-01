@@ -286,7 +286,7 @@ public class CornPlaythroughTest extends Playthrough {
 		}
 
 		// Back along the row, over what has fallen down.
-		for (Vec3 goal : List.of(new Vec3(2.6, FLOOR, 1.4), new Vec3(-3.2, FLOOR, 1.4))) {
+		for (Vec3 goal : List.of(new Vec3(2.6, FLOOR, 1.4), new Vec3(-2.6, FLOOR, 1.4))) {
 			context.getInput().holdKey(options -> options.keyUp);
 			rollUntil(clip, () -> {
 				turnTo(goal, 30.0F, 0.35F);
@@ -295,7 +295,7 @@ public class CornPlaythroughTest extends Playthrough {
 			context.getInput().releaseKey(options -> options.keyUp);
 		}
 
-		roll(clip, 15);
+		roll(clip, 8);
 		int corn = onServer(level -> player().getInventory().countItem(Corn.CORN));
 		int left = onServer(level -> level.getEntitiesOfClass(ItemEntity.class, player().getBoundingBox().inflate(16.0)).stream().mapToInt(item -> item.getItem().getCount()).sum());
 		System.out.println("PLAYTHROUGH measured: 6 plants gave them " + corn + " corn, and " + left + " things are still on the ground");

@@ -353,7 +353,7 @@ public class CornMazeTest {
 	}
 
 	/** Fishermen work at barrels. One who has to go into the maze for that is lost. */
-	@GameTest(maxTicks = 700)
+	@GameTest(maxTicks = 700, environment = QualityOfLifeTests.DAY)
 	public void villagersDoNotWorkInIt(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		BlockPos ground = Structures.surface(level, 52800, 52005);
@@ -454,26 +454,34 @@ public class CornMazeTest {
 	}
 
 	/** Who was brought there or works there stays in the maze. */
-	@GameTest(maxTicks = 1300)
+	@GameTest(maxTicks = 1300, environment = QualityOfLifeTests.DAY)
 	public void whoBelongsThereStays(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		BlockPos ground = Structures.surface(level, 53000, 52005);
 		CornMazePiece maze = build(level, ground, Direction.NORTH, 11L, new byte[SIZE * SIZE], List.of());
 		BoundingBox corn = Mazes.corn(maze);
 		ChunkPos.rangeClosed(ChunkPos.containing(ground), 3).forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), true));
-		BlockPos lectern = maze.at(Mazes.HALF + 1, Mazes.HALF + 2).above();
-		level.setBlockAndUpdate(lectern, Blocks.LECTERN.defaultBlockState());
-		Villager librarian = put(level, EntityTypes.VILLAGER, maze.at(Mazes.HALF + 1, Mazes.HALF + 1).above());
-		IronGolem golem = put(level, EntityTypes.IRON_GOLEM, maze.at(Mazes.HALF - 1, Mazes.HALF + 1).above());
+		List<Mob> mobs = new ArrayList<>();
+
+		for (int x : new int[] {Mazes.HALF - 1, Mazes.HALF + 1}) {
+			for (int side : new int[] {-1, 1}) {
+				level.setBlockAndUpdate(maze.at(x, Mazes.HALF + 2 * side).above(), Blocks.LECTERN.defaultBlockState());
+				mobs.add(put(level, EntityTypes.VILLAGER, maze.at(x, Mazes.HALF + side).above()));
+			}
+		}
+
+		IronGolem golem = put(level, EntityTypes.IRON_GOLEM, maze.at(Mazes.HALF, Mazes.HALF + 1).above());
 		golem.setPlayerCreated(true);
-		Cat cat = put(level, EntityTypes.CAT, maze.at(Mazes.HALF - 1, Mazes.HALF - 1).above());
+		Cat cat = put(level, EntityTypes.CAT, maze.at(Mazes.HALF, Mazes.HALF - 1).above());
 		cat.setTame(true, true);
+		mobs.addAll(List.of(golem, cat));
 		helper.startSequence().thenExecuteAfter(1200, () -> {
-			List<String> gone = Stream.of(librarian, golem, cat).filter(mob -> !corn.isInside(mob.blockPosition())).map(mob -> mob.getType().toShortString()).toList();
-			boolean isLibrarian = librarian.getVillagerData().profession().is(VillagerProfession.LIBRARIAN);
-			Stream.of(librarian, golem, cat).forEach(Mob::discard);
+			List<String> gone = mobs.stream().filter(mob -> !corn.isInside(mob.blockPosition())).map(mob -> mob.getType().toShortString()).toList();
+			List<String> jobless = mobs.stream().filter(mob -> mob instanceof Villager villager && !villager.getVillagerData().profession().is(VillagerProfession.LIBRARIAN))
+					.map(mob -> mob.blockPosition().subtract(ground) + " " + mob.getBrain().getActiveNonCoreActivity()).toList();
+			mobs.forEach(Mob::discard);
 			ChunkPos.rangeClosed(ChunkPos.containing(ground), 3).forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), false));
-			helper.assertTrue(isLibrarian, "The villager found no work in the maze");
+			helper.assertTrue(jobless.isEmpty(), "At " + level.getDefaultClockTime() + " these found no work in the maze: " + jobless);
 			helper.assertTrue(gone.isEmpty(), gone + " left the maze");
 		}).thenSucceed();
 	}
