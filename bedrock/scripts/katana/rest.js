@@ -41,13 +41,15 @@ export class Rest {
 
     /** Called before what they have to rest from, so that leaving in the middle of it is no way out. @param {Player} player @param {number} ticks */
     announce(player, ticks) {
+        // The last rest can end in this very tick, and would take this one with it
+        this.#resting.delete(player.id);
         player.setDynamicProperty(this.#kind.property, ticks);
     }
 
     /** @param {Player} player @param {number} ticks */
     begin(player, ticks) {
-        this.#resting.set(player.id, { player, until: system.currentTick + ticks });
         this.announce(player, ticks);
+        this.#resting.set(player.id, { player, until: system.currentTick + ticks });
         player.startItemCooldown(this.#kind.cooldown, ticks);
     }
 
@@ -63,6 +65,8 @@ export class Rest {
             else if (until <= now) {
                 this.#resting.delete(id);
                 player.setDynamicProperty(property, undefined);
+                // With what is still gray the game does nothing
+                if (player.getItemCooldown(cooldown) > 0) player.startItemCooldown(cooldown, 0);
                 if (isAlive(player)) player.playSound("quality_of_life.katanas.ready", { pitch });
             } else if ((until - now) % 20 === 0) {
                 player.setDynamicProperty(property, until - now);

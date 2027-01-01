@@ -11,6 +11,37 @@ system.afterEvents.scriptEventReceive.subscribe(({ id, message }) => {
     answers.set(answer.player, { ...answers.get(answer.player), ...answer });
 });
 
+/** What the game tells of the presses. */
+const events = [], note = (name) => (event) => void events.push(`${system.currentTick % 1000} ${name}${event.isFirstEvent === undefined ? "" : ` ${event.isFirstEvent}`}${event.cancel ? " no" : ""}`);
+world.beforeEvents.itemUse.subscribe(note("use"));
+world.afterEvents.itemUse.subscribe(note("used"));
+world.beforeEvents.playerInteractWithBlock.subscribe(note("block"));
+world.afterEvents.playerInteractWithBlock.subscribe(note("blocked"));
+world.afterEvents.itemStartUse.subscribe(note("start"));
+world.afterEvents.itemStopUse.subscribe(note("stop"));
+world.afterEvents.itemReleaseUse.subscribe(note("release"));
+
+test("presses of a simulated player", async (t) => {
+    const player = t.player(0, 0, 0);
+    player.getComponent("minecraft:inventory").container.setItem(0, new ItemStack(DASH));
+    player.getComponent("minecraft:equippable").setEquipment(EquipmentSlot.Offhand, new ItemStack(DASH));
+    t.set(1, 0, 1, "minecraft:stone");
+    await t.wait(20);
+    for (const [name, act] of Object.entries({ air: () => player.useItemInSlot(0), block: () => player.useItemInSlotOnBlock(0, t.at(1, 0, 1)) })) for (const every of [1, 2, 5]) {
+        player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 0, y: 0 } });
+        player.runCommand("scriptevent quality_of_life:dash_rest 25");
+        await t.wait(1);
+        events.length = 0;
+        const path = [];
+        for (let i = 0; i < 50; i++) {
+            if (i % every === 0) act();
+            path.push(`${round(t.relative(player.location).z)}|${player.getItemCooldown(COOLDOWN)}`);
+            await t.wait(1);
+        }
+        t.log(name, "every", every, "ticks, now", system.currentTick % 1000, events.join(", "), "way", path.join(" "));
+    }
+}, { ticks: 600 });
+
 test("a real player dashes", async (t) => {
     console.info("[RUN] cd tools/client && npm install --ignore-scripts --no-audit --no-fund > /tmp/npm.log 2>&1; tail -3 /tmp/npm.log; node dasher.js Dasher");
     const find = () => world.getAllPlayers().find((one) => one.name === "Dasher");
@@ -74,10 +105,15 @@ test("a real player dashes", async (t) => {
         await rush(`a command back, ${ms} ms late`, command(0.5, 0, -6.5), { ms });
         await rush(`a command ahead, ${ms} ms late`, command(0.5, 0, 7.2), { ms });
         await rush(`a script ahead, ${ms} ms late`, () => real.teleport(t.at(0.5, 0, 7.2)), { ms });
+        friend.teleport(t.at(0.5, 0, 3.5), { rotation: { x: -90, y: 0 } });
+        friend.useItem(new ItemStack("minecraft:ender_pearl"));
         await rush(`a pearl ahead, ${ms} ms late`, () => {
-            const ball = t.dimension.spawnEntity("minecraft:ender_pearl", t.at(0.5, 0.6, 7.2)), flight = ball.getComponent("minecraft:projectile");
-            flight.owner = real;
-            flight.shoot({ x: 0, y: -1.5, z: 0 });
+            const [ball] = t.entities("minecraft:ender_pearl");
+            if (!ball) return t.log("no pearl");
+            ball.getComponent("minecraft:projectile").owner = real;
+            ball.teleport(t.at(0.5, 0.6, 7.2));
+            ball.clearVelocity();
+            ball.applyImpulse({ x: 0, y: -1.5, z: 0 });
         }, { ms });
     }
     tell("late 0");
@@ -99,6 +135,26 @@ test("a real player dashes", async (t) => {
         tell(`tell one of each, then a dash, pvp ${pvp}`);
         await t.wait(4);
     }
+    // A press at a block while it recharges, and one in the air right after that
+    real.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 0, y: 0 } });
+    t.set(1, 0, 1, "minecraft:stone");
+    const { x, y, z } = t.at(1, 0, 1);
+    for (const wait of [1, 4, 8, 12]) {
+        real.runCommand("scriptevent quality_of_life:dash_rest 20");
+        await t.wait(3);
+        events.length = 0;
+        tell(`block ${x} ${y} ${z}`);
+        await t.wait(5);
+        real.runCommand("scriptevent quality_of_life:dash_rest 0");
+        const before = real.location.z;
+        await t.wait(wait);
+        tell("use");
+        await t.wait(20);
+        t.log("BLOCK", wait, "ticks later", events.join(", "), "way", round(real.location.z - before));
+        real.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 0, y: 0 } });
+        await t.wait(10);
+    }
+    t.set(1, 0, 1, "minecraft:air");
     // Early presses
     tell("listen");
     real.runCommand("scriptevent quality_of_life:dash_rest 30");

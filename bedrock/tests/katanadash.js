@@ -1500,6 +1500,7 @@ const levelAway = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 test("presses in quick succession", async (t) => {
     const player = await fighter(t);
     const press = { "in the air": () => player.useItemInSlot(0), "at a block": () => player.useItemInSlotOnBlock(0, t.at(1, 0, 1)), "with the button": () => use(player) };
+    let bad = "";
     const begin = async (left) => {
         arm(player);
         hungerOf(player).setCurrentValue(20);
@@ -1522,9 +1523,8 @@ test("presses in quick succession", async (t) => {
         }
         const far = t.relative(player.location).z - 0.5;
         t.log(name, "in every tick: they are ready after", ready, "and the dash begins after", started, "way", round(far), "food", foodOf(player), "worn", wearOf(player));
-        t.ok(started >= 0 && Math.abs(started - 25) <= 3 && started - ready <= 2, `${name}: it begins after ${started} ticks`);
-        t.near(far, FAR, 0.3, `${name}: the way`);
-        same(t, [foodOf(player), wearOf(player)], [19, [2, 2]], `${name}: what it costs`);
+        if (started < 0 || Math.abs(started - 25) > 3 || started - ready > 2) bad += `${name}: it begins after ${started} ticks. `;
+        if (Math.abs(far - FAR) > 0.3 || foodOf(player) !== 19 || `${wearOf(player)}` !== "2,2") bad += `${name}: ${far} far for ${foodOf(player)} and ${wearOf(player)}. `;
     }
     // Early ones, then a break, and then a single one
     for (const [name, act] of Object.entries(press)) {
@@ -1538,7 +1538,8 @@ test("presses in quick succession", async (t) => {
         await t.until(() => player.getItemCooldown(COOLDOWN) === 0, 30, "they are ready");
         act();
         await t.wait(16);
-        t.near(t.relative(player.location).z - 0.5, FAR, 0.3, `${name}: the way after early ones`);
+        const far = t.relative(player.location).z - 0.5;
+        if (Math.abs(far - FAR) > 0.3) bad += `${name}: ${far} far after early ones. `;
     }
     t.set(1, 0, 1, M + "air");
     // One dash until they land, and the next one in the very tick in which they do
@@ -1560,6 +1561,7 @@ test("presses in quick succession", async (t) => {
         await t.wait(14);
     }
     t.log("after landing it begins after", late);
+    t.equal(bad, "", "what goes wrong");
 }, { ticks: 1500 });
 
 test("calm endermen and piglins, and angry ones", async (t) => {
@@ -1656,7 +1658,8 @@ test("out of a jump", async (t) => {
         players.forEach((player, i) => {
             const [name, , , end] = lanes[i], at = t.relative(player.location), far = round(at.z - from);
             ends.get(name).push(`${high[i]}: ${far}/${round(at.y)}`);
-            const isRight = end === undefined ? at.z < 4.5 && far > 2 && at.y < lanes[i][1] + 0.05 : far > 6.5 && far < 7.8 && Math.abs(at.y - end) < 0.05;
+            // Whoever is still in the air after it flies on a little
+            const isRight = end === undefined ? at.z < 4.5 && far > 2 && at.y < lanes[i][1] + 0.05 : far > 6.5 && far < 9 && Math.abs(at.y - end) < 0.05;
             if (!isRight || isInside(t, player)) bad.push(`${name} ${early} ticks after the jump, ${high[i]} high: ${far} far, ${round(at.y)} high`);
         });
     }
@@ -1731,7 +1734,7 @@ test("why there is no dash", async (t) => {
     rest(player, 0);
     await t.wait(2);
     const before = [foodOf(player), wearOf(player)];
-    same(t, await says(() => player.useItemInSlot(0)), [false, "air"], "once more before they have landed");
+    same(t, await says(() => player.useItemInSlot(0)), [false, "in_the_air"], "once more before they have landed");
     same(t, [foodOf(player), wearOf(player)], before, "what that costs");
     t.equal(player.getItemCooldown(COOLDOWN), 0, "the recharge after that");
 }, { ticks: 400 });
@@ -1783,10 +1786,12 @@ test("taken somewhere else in the middle of a dash", async (t) => {
         const at = t.at(x, y, z);
         player.runCommand(`tp @s ${at.x} ${at.y} ${at.z}`);
     };
+    // Thrown high up before the dash, and it comes down in the middle of it
     const pearl = (x, y, z) => {
-        const ball = t.dimension.spawnEntity("minecraft:ender_pearl", t.at(x, y + 0.6, z)), flight = ball.getComponent("minecraft:projectile");
-        flight.owner = player;
-        flight.shoot({ x: 0, y: -1.5, z: 0 });
+        const [ball] = t.entities("minecraft:ender_pearl");
+        ball.teleport(t.at(x, y + 0.6, z));
+        ball.clearVelocity();
+        ball.applyImpulse({ x: 0, y: -1.5, z: 0 });
     };
     const script = (x, y, z) => player.teleport(t.at(x, y, z));
     let bad = "";
@@ -1800,7 +1805,11 @@ test("taken somewhere else in the middle of a dash", async (t) => {
         const husk = still(t, "husk", x, z), path = [];
         shown.length = 0;
         let taken = -1, place = { x: 0, y: 0, z: 0 };
-        if (y) husk.addEffect("levitation", 1);
+        if (take === pearl) {
+            player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: -90, y: 0 } });
+            player.useItem(new ItemStack("minecraft:ender_pearl"));
+            await t.wait(3);
+        }
         await dash(t, player, { y, ticks: 20, each: (i) => {
             const at = t.relative(player.location), { x: vx, y: vy, z: vz } = player.getVelocity();
             path.push(`${spot(at)} v ${spot({ x: vx, y: vy, z: vz })}`);

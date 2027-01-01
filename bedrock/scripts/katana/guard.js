@@ -70,10 +70,15 @@ export const resting = new Rest({ property: "quality_of_life:katana_rest", coold
 
 /** What was said last, for tests. @type {Map<string, string>} */
 const said = new Map();
-/** Above the hotbar. @param {Player} player @param {"rests" | "rests_one" | "hungry" | "same"} what @param {string[]} [values] */
+/** Above the hotbar. @param {Player} player @param {"rests" | "rests_one" | "in_the_air" | "hungry" | "same"} what @param {string[]} [values] */
 export function say(player, what, values) {
     showMessage(player, { translate: `quality_of_life.katana.${what}`, with: values });
     if (TESTING) said.set(player.id, [what, ...values ?? []].join(" "));
+}
+/** What was said before isn't true any more when they begin. @param {Player} player */
+export function hush(player) {
+    showMessage(player, "");
+    if (TESTING) said.set(player.id, "");
 }
 
 /** @param {Player} player */
@@ -105,6 +110,7 @@ export function cross(player) {
     setGuarding(player.id, true);
     resting.announce(player, REST);
     onlyWalk(player, true);
+    hush(player);
     show(player);
 }
 

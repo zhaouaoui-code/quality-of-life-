@@ -48,7 +48,9 @@ function groundBelow(dimension, from, depth) {
 
 /** @param {Dimension} dimension @param {Vector3} from @param {Vector3} way @param {number} length @param {number} tall @param {number | undefined} floor @param {boolean} wades @returns {Lane} */
 function scan(dimension, from, way, length, tall, floor, wades) {
-    const follows = floor !== undefined, climb = follows ? CLIMB : AIR_CLIMB;
+    const follows = floor !== undefined, below = follows ? floor : groundBelow(dimension, from, CLIMB) ?? -Infinity;
+    // Nobody who is about to land bumps into a step that they could climb a moment later
+    const climb = follows ? CLIMB : Math.max(AIR_CLIMB, CLIMB + below - from.y);
     let y = floor ?? from.y, here = -Infinity, highest = -Infinity, last = from;
     for (let far = 0; ; far = Math.min(far + APART, length)) {
         const at = add(from, times(way, far));

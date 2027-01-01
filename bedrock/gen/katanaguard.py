@@ -60,6 +60,7 @@ def build(pack):
     pack.name("quality_of_life.katana.shove", "§r§7for 2.5 seconds, then throw enemies back")
     pack.name("quality_of_life.katana.rests", "Ready again in %s seconds")
     pack.name("quality_of_life.katana.rests_one", "Ready again in 1 second")
+    pack.name("quality_of_life.katana.in_the_air", "You have to land first")
     pack.name("quality_of_life.katana.hungry", "You are too hungry")
     pack.name("quality_of_life.katana.same", "You need two of the same katana")
 

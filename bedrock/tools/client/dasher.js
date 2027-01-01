@@ -69,6 +69,11 @@ const does = {
         client.write("inventory_transaction", { transaction: { legacy: { legacy_request_id: 0, legacy_transactions: undefined }, transaction_type: "item_use", actions: [], transaction_data: {
             action_type: "click_air", trigger_type: "player_input", block_position: none, face: 255, hotbar_slot: 0, hand: "main_hand", held_item: inventory[0], player_pos: position, click_pos: none, block_runtime_id: 0, client_prediction: "success", client_cooldown_state: "off" } } });
     },
+    block(where) {
+        const [x, y, z] = where.split(" ").map(Number);
+        client.write("inventory_transaction", { transaction: { legacy: { legacy_request_id: 0, legacy_transactions: undefined }, transaction_type: "item_use", actions: [], transaction_data: {
+            action_type: "click_block", trigger_type: "player_input", block_position: { x, y, z }, face: 2, hotbar_slot: 0, hand: "main_hand", held_item: inventory[0], player_pos: position, click_pos: { x: 0.5, y: 0.5, z: 0 }, block_runtime_id: 0, client_prediction: "success", client_cooldown_state: "off" } } });
+    },
     leave() { client.disconnect(); setTimeout(() => process.exit(0), 300); },
 };
 client.on("text", (p) => {
