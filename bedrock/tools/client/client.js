@@ -10,7 +10,10 @@ const client = createClient({ host: "127.0.0.1", port: 19132, username: name, of
 client.on("error", (e) => say("error", String(e.message ?? e).slice(0, 300)));
 client.on("kick", (e) => say("kicked", e));
 client.on("close", () => { say("closed"); process.exit(0); });
-// there is no handshake of the game itself any more
+// the connection itself is encrypted already
+client.enableEncryption = () => {};
+let heard = 0;
+client.on("packet", (p) => { if (heard++ < 25) say("hears", p.data.name); });
 client.on("play_status", (p) => { say("status", p.status); if (p.status === "login_success" && client.status < 3) client.status = 3; });
 client.on("join", () => say("joined"));
 client.on("spawn", () => say("spawned"));

@@ -24,7 +24,7 @@ class NetherClient {
         });
         this.net.on("connected", () => { this.connected = true; this.onConnected(); });
         this.net.on("encapsulated", (message) => this.onEncapsulated({ buffer: Buffer.concat([Buffer.from([0xfe]), message]) }));
-        this.net.on("disconnect", (reason) => { this.connected = false; this.onCloseConnection(reason); });
+        this.net.on("disconnect", (reason) => { this.connected = false; console.log("[TEST] note client: hangs up", String(reason)); this.onCloseConnection(reason); });
         await this.net.connect();
     }
     close() { setTimeout(() => this.net?.close(), 40); }
