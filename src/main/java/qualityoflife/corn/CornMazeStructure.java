@@ -141,11 +141,11 @@ public class CornMazeStructure extends Structure implements Findable {
 			}
 
 			Holder<Structure> kind = kinds.remove(chosen).structure();
-			List<StructurePiece> pieces = kind.value().findValidGenerationPoint(new GenerationContext(context.registryAccess(), context.chunkGenerator(), context.biomeSource(), context.climateSampler(),
-					context.randomState(), context.structureTemplateManager(), context.seed(), context.chunkPos(), context.heightAccessor(), kind.value().biomes()::contains)).map(stub -> stub.getPiecesBuilder().build().pieces()).orElse(List.of());
+			Optional<GenerationStub> village = kind.value().findValidGenerationPoint(new GenerationContext(context.registryAccess(), context.chunkGenerator(), context.biomeSource(), context.climateSampler(),
+					context.randomState(), context.structureTemplateManager(), context.seed(), context.chunkPos(), context.heightAccessor(), kind.value().biomes()::contains));
 
-			if (!pieces.isEmpty()) {
-				return kind.is(CornMaze.VILLAGES) ? Optional.of(pieces) : Optional.empty();
+			if (village.isPresent()) {
+				return village.filter(stub -> kind.is(CornMaze.VILLAGES)).map(stub -> stub.getPiecesBuilder().build().pieces());
 			}
 		}
 
