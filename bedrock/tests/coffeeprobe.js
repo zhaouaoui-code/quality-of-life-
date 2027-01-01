@@ -1,7 +1,6 @@
 // world: normal
 // Looks for snow. Whether coffee trees grow in savannas and jungles, and whether all of them are whole. Needs a world with land.
-import { BlockVolume, GameMode, system, world } from "@minecraft/server";
-import { spawnSimulatedPlayer } from "@minecraft/server-gametest";
+import { BlockVolume, system, world } from "@minecraft/server";
 import { test } from "./harness.js";
 
 const Q = "quality_of_life:";
@@ -46,23 +45,29 @@ async function findBiome(biome) {
 
 
 test("X snow", async (t) => {
-    for (const biome of ["ice_plains", "cold_taiga", "grove", "snowy_slopes", "frozen_river"]) {
+    const overworld = world.getDimension("overworld");
+    for (const biome of ["ice_plains", "cold_taiga", "grove"]) {
         const place = await findBiome(biome);
         if (!place) { t.log("no", biome); continue; }
-        const middle = { x: Math.floor(place.x / 16) * 16, z: Math.floor(place.z / 16) * 16 };
-        await visit(middle, async (overworld) => {
-            t.cleanup.push(() => { overworld.runCommand("weather clear"); overworld.runCommand("gamerule randomtickspeed 1"); });
-            const top = overworld.getTopmostBlock(middle), y = Math.max(top.y + 6, 90);
-            for (let cx = -3; cx <= 3; cx++) for (let cz = -3; cz <= 3; cz++) overworld.fillBlocks(new BlockVolume({ x: middle.x + cx * 16, y: y - 1, z: middle.z + cz * 16 }, { x: middle.x + cx * 16 + 15, y: y - 1, z: middle.z + cz * 16 + 15 }), cx < 0 ? "minecraft:stone" : "minecraft:water");
-            const count = (type) => { let n = 0; for (let cx = -3; cx <= 3; cx++) for (let cz = -3; cz <= 3; cz++) for (const _ of overworld.getBlocks(new BlockVolume({ x: middle.x + cx * 16, y: y - 1, z: middle.z + cz * 16 }, { x: middle.x + cx * 16 + 15, y, z: middle.z + cz * 16 + 15 }), { includeTypes: [type] }, true).getBlockLocationIterator()) n++; return n; };
-            const player = spawnSimulatedPlayer({ dimension: overworld, x: middle.x - 2, y, z: middle.z }, "snowman", GameMode.Creative);
-            t.cleanup.push(() => player.isValid && player.disconnect());
-            overworld.runCommand("weather rain 1000000");
+        const x = Math.floor(place.x / 16) * 16, z = Math.floor(place.z / 16) * 16;
+        await world.tickingAreaManager.createTickingArea("snow", { dimension: overworld, from: { x: x - 16, y: 80, z: z - 16 }, to: { x: x + 31, y: 80, z: z + 31 } });
+        await t.wait(20);
+        overworld.runCommand("weather rain 1000000");
+        for (const ground of ["stone", "grass_block"]) for (const speed of [1, 200]) {
+            const y = ground === "stone" ? 110 : 112;
+            for (const dx of [-16, 0, 16]) for (const dz of [-16, 0, 16]) {
+                overworld.fillBlocks(new BlockVolume({ x: x + dx, y, z: z + dz }, { x: x + dx + 15, y, z: z + dz + 15 }), "minecraft:air");
+                overworld.fillBlocks(new BlockVolume({ x: x + dx, y: y - 1, z: z + dz }, { x: x + dx + 15, y: y - 1, z: z + dz + 7 }), `minecraft:${ground}`);
+                overworld.fillBlocks(new BlockVolume({ x: x + dx, y: y - 1, z: z + dz + 8 }, { x: x + dx + 15, y: y - 1, z: z + dz + 15 }), "minecraft:water");
+            }
+            const count = (type) => { let n = 0; for (const _ of overworld.getBlocks(new BlockVolume({ x: x - 16, y: y - 1, z: z - 16 }, { x: x + 31, y, z: z + 31 }), { includeTypes: [type] }, true).getBlockLocationIterator()) n++; return n; };
+            overworld.runCommand(`gamerule randomtickspeed ${speed}`);
             const seen = [];
-            for (let i = 0; i < 5; i++) { if (i === 2) overworld.runCommand("gamerule randomtickspeed 3000"); await t.wait(150); seen.push(`snow ${count("minecraft:snow_layer")} ice ${count("minecraft:ice")}`); }
-            t.log(biome, middle, "top", top?.typeId, top.y, "y", y, overworld.getBiome({ ...middle, y }).id, seen, "weather", String(overworld.getWeather?.()));
-            overworld.runCommand("gamerule randomtickspeed 1");
-            player.disconnect();
-        });
+            for (let i = 0; i < 4; i++) { await t.wait(100); seen.push(`snow ${count("minecraft:snow_layer")} ice ${count("minecraft:ice")}`); }
+            t.log(biome, ground, "speed", speed, seen, "weather", String(overworld.getWeather?.()), overworld.getBiome({ x, y, z }).id);
+        }
+        overworld.runCommand("gamerule randomtickspeed 1");
+        world.tickingAreaManager.removeTickingArea("snow");
     }
-}, { ticks: 8000, alone: true });
+    overworld.runCommand("weather clear");
+}, { ticks: 12000, alone: true });
