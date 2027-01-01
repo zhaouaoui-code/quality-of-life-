@@ -1,5 +1,5 @@
 // A hammer that flies. It seeks up to three mobs, one after the other, and then comes back to the hand through everything that is in the way.
-import { EntityDamageCause, system, world } from "@minecraft/server";
+import { system, world } from "@minecraft/server";
 import { mayBuild } from "../lib/items.js";
 import { blockAt, playSound, sees, showParticle } from "../lib/places.js";
 import { every } from "../lib/ticks.js";
@@ -202,8 +202,7 @@ class Flight {
         }
         this.prey ??= victim.typeId;
         this.hits++;
-        // Boats don't feel projectiles of other kinds
-        victim.applyDamage(DAMAGE, isVictim(victim) ? { damagingProjectile: this.entity, damagingEntity: this.owner } : { cause: EntityDamageCause.entityAttack, damagingEntity: this.owner });
+        victim.applyDamage(DAMAGE, { damagingProjectile: this.entity, damagingEntity: this.owner });
         playSound(this.dimension, "item.trident.hit", this.place, { pitch: 0.8 });
         playSound(this.dimension, "mace.smash_air", this.place, { volume: 0.6, pitch: 1.2 });
         if (this.hits >= MOST_HITS || !this.seekNext()) this.goBack();

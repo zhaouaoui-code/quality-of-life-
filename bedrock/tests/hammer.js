@@ -780,12 +780,6 @@ test("throw at something else", async (t) => {
     await t.wait(3);
     await shoot(boat);
     t.ok(!boat.isValid, "boats break");
-    const second = t.spawn("minecraft:boat", 0, 0, 6), arrow = t.spawn("minecraft:arrow", 4, 0, 6);
-    await t.wait(3);
-    const hurts = second.applyDamage(8, { damagingProjectile: arrow, damagingEntity: player });
-    await t.wait(2);
-    t.log("a boat and a projectile", hurts, second.isValid);
-    if (second.isValid) second.remove();
     player.addEffect("resistance", 2000, { amplifier: 5 });
     const crystal = t.spawn("minecraft:ender_crystal", 0, 0, 8);
     await t.wait(3);
