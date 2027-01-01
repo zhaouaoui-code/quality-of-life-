@@ -275,6 +275,18 @@ test("stairs are like those of the game", async (t) => {
             }
         }
     }
+    // stairs of the game beside ours
+    for (const way of Object.keys(WAYS)) {
+        const [dx, dz] = WAYS[way], made = [];
+        for (const [x, wood] of [[0, POPLAR], [8, COFFEE]]) {
+            t.set(Number(x), 0, 0, `${POPLAR}stairs`, { weirdo_direction: STAIRS[way] });
+            t.set(Number(x) + dx, 0, dz, `${wood}stairs`, wood === COFFEE ? { "minecraft:cardinal_direction": LEFT[way] } : { weirdo_direction: STAIRS[LEFT[way]] });
+            await t.wait(3);
+            made.push(state(t.block(Number(x), 0, 0), "minecraft:corner"));
+            t.fill(-1, 0, -1, 9, 0, 1, "minecraft:air");
+        }
+        if (made[0] !== made[1]) wrong.push(`stairs of the game that look ${way} are ${made[1]} beside ours, and ${made[0]} beside theirs`);
+    }
     for (const half of ["bottom", "top"]) {
         both(0, 0, "north", half);
         t.log(half, "stairs of the game and ours:", await bothSolid(t, 0, 8, half === "top"));
