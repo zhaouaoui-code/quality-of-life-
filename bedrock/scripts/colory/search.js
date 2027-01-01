@@ -56,8 +56,8 @@ const LOWEST = 8, HIGHEST = 14;
 const STEP = 2;
 /** How far the middle of a dome is from the place in front of it where its floor and that of the cave should be level. */
 const AHEAD = 8;
-/** How much of each of these boxes around a dome has to be open, or rock: the cave in front, the space into which the front half goes, what is behind it, and the wall of the cave on both sides. */
-const ROOM = { from: [-7, 1, 6], to: [7, 7, 14], share: 0.84 }, FRONT = { from: [-4, 1, 1], to: [4, 4, 5], share: 0.72 }, BACK = { from: [-5, 0, -6], to: [5, 5, -1], share: 0.8 }, WALL = { from: [-9, 1, -4], to: [9, 5, 0], share: 0.6 };
+/** How much of each of these boxes around a dome has to be open, or rock: the cave in front, the space into which the front half goes, what one looks through at it, so that no pillar hides it, what is behind it, and the wall of the cave on both sides. */
+const ROOM = { from: [-7, 1, 6], to: [7, 7, 14], share: 0.84 }, FRONT = { from: [-4, 1, 1], to: [4, 4, 5], share: 0.72 }, VIEW = { from: [-4, 1, 7], to: [4, 4, 12], share: 0.97 }, BACK = { from: [-5, 0, -6], to: [5, 5, -1], share: 0.8 }, WALL = { from: [-9, 1, -4], to: [9, 5, 0], share: 0.6 };
 /** How much of the floor in front is level, and on how many blocks of it one can walk up to the dome. */
 const LEVEL = 0.7, WALK = 70;
 /** Nothing strange and no water or lava is so near to it, and none that could flow there: so far to each side, and so high above its floor. */
@@ -136,7 +136,7 @@ class View {
     score() {
         if (this.left > -CLEAR || this.right < CLEAR || this.back > -CLEAR || this.front < ROOM.to[2] + 1) return 0;
         const room = this.share(ROOM, isOpen);
-        if (room < ROOM.share) return 0;
+        if (room < ROOM.share || this.share(VIEW, (kind) => kind === AIR) < VIEW.share) return 0;
         const front = this.share(FRONT, isOpen), back = front < FRONT.share ? 0 : this.share(BACK, isSolid), wall = back < BACK.share ? 0 : this.share(WALL, isSolid);
         if (wall < WALL.share) return 0;
         let level = 0;

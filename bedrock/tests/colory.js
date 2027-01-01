@@ -24,13 +24,12 @@ async function keep(t) {
 }
 const letGo = (t) => t.dimension.runCommand(`tickingarea remove ${t.area}`);
 
-/** A block of rock with a big cave in it. Its floor is at y 0 of the test. The test moves there, because Colories are never near to each other. @param {any} t @param {{floor?: number, isMarked?: (x?: number, z?: number) => boolean}} [options] */
-async function cave(t, { floor = 20, isMarked = () => true } = {}) {
+/** A block of rock with a big cave in it. Its floor is at y 0 of the test. The test moves there, because Colories are never near to each other. @param {any} t @param {{floor?: number, rock?: string, isMarked?: (x?: number, z?: number) => boolean}} [options] */
+async function cave(t, { floor = 20, rock = floor < 0 ? "minecraft:deepslate" : "minecraft:stone", isMarked = () => true } = {}) {
     letGo(t);
     t.origin = { x: t.origin.x, y: floor, z: 1400 + 400 * (t.index % 3) };
     await keep(t);
     await land(t, true);
-    const rock = floor < 0 ? "minecraft:deepslate" : "minecraft:stone";
     for (let x = -56; x < 40; x += 32) for (let z = -56; z < 40; z += 32) {
         t.fill(x, -9, z, x + 31, 22, z + 31, rock);
         await t.wait(1);
@@ -88,8 +87,8 @@ function frontOf(dome, found, x = 0, y = 1, side = 1) {
 const jockIn = (dome, far = 40) => overworld().getEntities({ type: "quality_of_life:ore_jock", location: dome.at, maxDistance: far })[0];
 const names = (guests) => guests.map(({ typeId }) => typeId.replace("quality_of_life:", "")).sort().join();
 
-for (const floor of [20, -20, -2]) test(`a Colory in a cave at ${floor}`, async (t) => {
-    const { dome, found } = await colory(t, { floor });
+for (const [floor, rock] of [[20], [-20], [-2], [10, "quality_of_life:ferrite"]]) test(`a Colory in a cave at ${floor}${rock ? ` of ${rock}` : ""}`, async (t) => {
+    const { dome, found } = await colory(t, { floor, rock });
     t.log(dome, { ...found, cells: undefined });
     t.equal(seedsLeft(t), 0, "hidden blocks that are left");
     t.equal(dome.state, "closed", "state");
@@ -208,6 +207,13 @@ test("the light of gremlins in a cave keeps no Colory away", async (t) => {
     system.clearRun(clock);
     t.ok(dome, "there is no dome");
     t.equal(inspect(dome).wrong.join("; "), "", "what is wrong with it");
+}, { ticks: 2400 });
+
+test("no Colory behind pillars", async (t) => {
+    await cave(t);
+    for (let x = -18; x <= 18; x += 4) for (let z = 3; z <= 31; z += 4) t.fill(x, 0, z, x, 9, z, "minecraft:stone");
+    t.equal(await visited(t), null, "what becomes of it");
+    t.equal(basalt(t), 0, "smooth basalt");
 }, { ticks: 2400 });
 
 test("no Colory beside water and lava", async (t) => {

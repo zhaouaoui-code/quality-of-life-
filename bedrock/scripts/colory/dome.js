@@ -10,8 +10,8 @@ export const REACH = 6;
 /** How many blocks high it is inside. */
 export const HIGH = 5;
 
-/** What the wall is made of, more than half of it of the first one, and how many clumps there are of each. */
-const STONES = ["smooth_basalt", "andesite", "diorite", "cobblestone"], CLUMPS = [28, 6, 6, 8];
+/** What the wall is made of, and how many clumps there are of each. So much of its stone is always the dark one. */
+const STONES = ["smooth_basalt", "andesite", "diorite", "cobblestone"], CLUMPS = [34, 5, 5, 6], LEAST_DARK = 0.64;
 const FLOOR = ["cobblestone", "andesite", "gravel", "smooth_basalt"];
 /** Ores in the wall. Of these one or two are diamond, never more, and the rest is random. */
 const LEAST_ORES = 36, MOST_ORES = 44;
@@ -94,9 +94,8 @@ export function blocksOf(number, { hollow, wall, ground }, isSeen) {
         half.splice(half.indexOf(place), 1);
         blocks.set(nameOf(place), `${ore}_ore`);
     }
-    // More than half of the stone is always the dark one
     const stones = halves.flat(), others = stones.filter((place) => blocks.get(nameOf(place)) !== STONES[0]);
-    while (others.length >= stones.length / 2) blocks.set(nameOf(others.splice(dice.whole(0, others.length - 1), 1)[0]), STONES[0]);
+    while (others.length > stones.length * (1 - LEAST_DARK)) blocks.set(nameOf(others.splice(dice.whole(0, others.length - 1), 1)[0]), STONES[0]);
     return blocks;
 }
 
