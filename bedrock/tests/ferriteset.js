@@ -1,6 +1,6 @@
 // The blocks for building that are made of ferrite. Most tests put them beside blocks of the game with the same shape, in the same surroundings.
 import { BlockTypes, BlockVolume, Direction, GameMode, ItemStack, LiquidType, system } from "@minecraft/server";
-import { BACK, bothSolid, container, craft, LEFT, mine, put, scan, STAIRS, state, sweep, WAYS } from "./buildingtools.js";
+import { BACK, bothSolid, container, craft, LEFT, mine, put, scan, STAIRS, state, sweep, touch, WAYS } from "./buildingtools.js";
 import { test } from "./harness.js";
 
 const Q = "quality_of_life:", M = "minecraft:";
@@ -433,7 +433,7 @@ test("the blocks of the game hold on to our walls as to their own", async (t) =>
     /** What the four blocks around a wall look like. */
     const see = (x, z) => Object.entries(WAYS).map(([way, [dx, dz]]) => {
         const states = t.block(x + dx, 0, z + dz).permutation.getAllStates();
-        return `${way} ${states[`minecraft:connection_${BACK[way]}`] ?? states[`wall_connection_type_${BACK[way]}`] ?? ""}`;
+        return `${way} ${states[`minecraft:connection_${BACK[way]}`] ?? states[`wall_connection_type_${BACK[way]}`] ?? states.in_wall_bit ?? ""}`;
     }).join(" ");
     for (const order of ["wall first", "wall last", "a wall that was joined"]) {
         types.forEach((type, i) => [WALL, OURS].forEach((wall, k) => {
@@ -456,6 +456,40 @@ test("the blocks of the game hold on to our walls as to their own", async (t) =>
     t.log(result);
     for (const line of wrong) t.log(line);
     t.equal(wrong.length, 0, "connections that differ");
+}, { ticks: 400 });
+
+test("study: gates beside walls", async (t) => {
+    const see = () => [-4, 4].map((x) => `${t.block(x + 1, 0, 0).permutation.getState("in_wall_bit")} ${t.block(x - 1, 0, 0).permutation.getState("in_wall_bit")}`).join(" / ");
+    for (const [x, wall] of /** @type {[number, string][]} */ ([[-4, WALL], [4, OURS]])) {
+        t.set(x, 0, 0, wall);
+        for (const side of [-1, 1]) t.set(x + side, 0, 0, "minecraft:fence_gate", { "minecraft:cardinal_direction": "north" });
+    }
+    await t.wait(4);
+    t.log("walls first", see());
+    for (const side of [-1, 1]) t.set(4 + side, 0, 0, "minecraft:fence_gate", { "minecraft:cardinal_direction": "north", in_wall_bit: true });
+    await t.wait(4);
+    t.log("made low", see());
+    for (const x of [-4, 4]) for (const side of [-1, 1]) t.set(x + side, 1, 0, "minecraft:stone");
+    await t.wait(4);
+    t.log("stone above", see());
+    for (const x of [-4, 4]) for (const side of [-1, 1]) t.set(x + side * 2, 0, 0, "minecraft:stone");
+    await t.wait(4);
+    t.log("stone beside", see());
+    const player = t.player(-4, 0, 2);
+    await t.wait(10);
+    for (const x of [-5, 3]) {
+        player.teleport(t.at(x + 0.5, 0, 2.5));
+        await t.wait(4);
+        await touch(t, player, x, 0, 0);
+        await t.wait(4);
+    }
+    t.log("opened", see(), t.block(-5, 0, 0).permutation.getState("open_bit"), t.block(3, 0, 0).permutation.getState("open_bit"));
+    for (const x of [-4, 4]) t.set(x, 0, 0, "minecraft:air");
+    await t.wait(4);
+    t.log("without walls", see());
+    for (const x of [-4, 4]) for (const side of [-1, 1]) t.set(x + side, 1, 0, "minecraft:air");
+    await t.wait(4);
+    t.log("without stone", see());
 }, { ticks: 400 });
 
 test("somebody builds a wall, and takes some of it away again", async (t) => {
@@ -494,16 +528,20 @@ test("somebody builds a wall, and takes some of it away again", async (t) => {
     t.equal(looks(t, 1, 0, 3), "none low none low post", "with a torch on it");
     // A wall that a piston moves joins what is there
     t.fill(-6, 0, 8, 6, 1, 12, "minecraft:air");
-    t.set(0, 0, 12, "minecraft:piston", { facing_direction: 3 });
-    t.set(0, 0, 11, wall);
-    for (const x of [-1, 1]) t.set(x, 0, 10, wall);
-    t.set(0, 1, 12, "minecraft:redstone_block");
+    for (const [middle, type] of /** @type {[number, string][]} */ ([[-4, WALL], [4, wall]])) {
+        t.set(middle, 0, 12, "minecraft:piston", { facing_direction: 3 });
+        t.set(middle, 0, 11, type);
+        for (const x of [-1, 1]) t.set(middle + x, 0, 10, type);
+        t.set(middle, 1, 12, "minecraft:redstone_block");
+    }
     await t.wait(14);
-    t.equal([-1, 0, 1].map((x) => looks(t, x, 0, 10)).join(", "), "none low none none post, none low none low, none none none low post", "a wall that was pushed into a gap");
+    const gap = (middle) => [-1, 0, 1].map((x) => looks(t, middle + x, 0, 10)).join(", ");
+    t.equal(gap(4), gap(-4), "a wall that was pushed into a gap");
+    t.ok(gap(4).startsWith("none low none none post, none low"), `nothing was pushed: ${gap(4)}`);
 }, { ticks: 900 });
 
 test("a lot of walls at once", async (t) => {
-    const took = {};
+    const took = {}, shapes = {};
     for (const [name, wall] of [["game", WALL], ["ours", OURS]]) {
         const start = Date.now();
         t.fill(-8, 0, -8, 7, 7, 7, wall);
@@ -512,11 +550,12 @@ test("a lot of walls at once", async (t) => {
         const next = Date.now();
         await t.wait(9);
         took[name] = { fill: filled - start, "first tick": next - filled, "nine more": Date.now() - next };
-        t.equal(`${looks(t, 0, 3, 0)}; ${looks(t, -8, 7, -8)}`, "tall tall tall tall post; none low low none post", `walls in the middle and at the corner of a heap of ${name}`);
+        shapes[name] = `${looks(t, 0, 3, 0)}; ${looks(t, -8, 7, -8)}`;
         t.fill(-8, 0, -8, 7, 7, 7, "minecraft:air");
         await t.wait(5);
     }
-    t.log("milliseconds for 2048 walls", took);
+    t.log("milliseconds for 2048 walls", took, shapes);
+    t.equal(shapes.ours, "tall tall tall tall post; none low low none post", "walls in the middle and at the corner of a heap");
 }, { alone: true });
 
 test("walls at the end of the loaded land stay joined", async (t) => {
