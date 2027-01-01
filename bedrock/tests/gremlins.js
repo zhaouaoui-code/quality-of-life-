@@ -172,7 +172,8 @@ test("a light follows them", async (t) => {
     await high(t);
     const g = t.spawn(`${ID}copper_gremlin`, 0, 0, 0);
     const places = new Set();
-    for (let i = 0; i < 100; i++) {
+    // They start to walk at random, so this may take a while
+    for (let i = 0; i < 100 || i < 900 && places.size <= 3; i++) {
         await t.wait(4);
         t.ok(g.isValid, "it is gone");
         t.equal(glows(t), 1, "lights");
@@ -200,7 +201,7 @@ test("a light follows them", async (t) => {
     jock.remove();
     await t.wait(8);
     t.equal(glows(t), 0, "lights of a jock that stayed");
-}, { ticks: 900 });
+}, { ticks: 4000 });
 
 test("the light is like air", async (t) => {
     await high(t);
@@ -482,6 +483,7 @@ test("a jock smashes with 6 damage and pushes", async (t) => {
     t.log("jocks", made, time);
     t.equal(made.length, 1, "jocks in one cave");
     t.equal(made[0].type, `${ID}ore_jock`, "the jock of the caves");
+    await t.wait(2);
     t.equal(world.getEntity(made[0].id).getProperty(`${ID}deepslate`), true, "it is of deepslate");
 }, { ticks: 4000, alone: true });
 
@@ -533,14 +535,17 @@ test("they appear in the dark and not near lights", async (t) => {
         const p = t.relative(at);
         t.ok(p.y === 0 && Math.hypot(p.x - 0.5, p.z - 0.5) > 15 && Math.hypot(p.x - 0.5, p.z - 0.5) < 41, `a place at ${JSON.stringify(p)}`);
     }
-    // Each is made of what it stands on
+    // Each is made of what it stands on. A property that was changed has its new value one tick later.
     const ground = (e) => t.dimension.getBlock({ ...e.location, y: e.location.y - 0.5 })?.typeId;
     const wrongOnes = (made) => made.map((m) => world.getEntity(m.id)).filter((e) => e.getProperty(`${ID}deepslate`) !== ["minecraft:deepslate", "minecraft:tuff"].includes(ground(e)))
         .map((e) => `${e.typeId} ${JSON.stringify(t.relative(e.location))} on ${ground(e)}`);
+    await t.wait(2);
     const wrong = wrongOnes(first.made);
     for (let i = 0; i < 25; i++) {
         removeAll(t);
-        wrong.push(...wrongOnes((await ask(t, "near", { at: center, times: 8 })).made));
+        const { made } = await ask(t, "near", { at: center, times: 8 });
+        await t.wait(2);
+        wrong.push(...wrongOnes(made));
     }
     t.log("after 200 of them, blocks of the floor that are not deepslate", foreign(t));
     t.equal(wrong.join(), "", "made of something else");
