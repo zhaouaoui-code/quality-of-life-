@@ -2,6 +2,8 @@ package qualityoflife.gremlin;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.Registry;
+import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
@@ -12,6 +14,7 @@ import net.minecraft.world.level.levelgen.structure.Structure;
 import org.jspecify.annotations.Nullable;
 
 import qualityoflife.QualityOfLife;
+import qualityoflife.ferrite.FerriteCavePiece;
 
 /** Places where one kind is more common than its ore would make it. */
 public enum GremlinHome {
@@ -22,6 +25,8 @@ public enum GremlinHome {
 	FORTRESS("fortresses", GremlinType.NETHER_GOLD, 0.25F, null),
 	/** Still very rare, but elsewhere in the Nether it is one of hundreds or even thousands. */
 	BASTION("bastions", GremlinType.ANCIENT_DEBRIS, 0.015F, null),
+	/** The only place for this kind. Of their boxes only the cave itself counts: see {@link #isInFerriteCave}. */
+	FERRITE_CAVE("ferrite_caves", GremlinType.PUREST_IRON, 0.1F, null),
 	MESA("mesas", GremlinType.GOLD, 0.6F, GremlinType.GOLD),
 	/** On top it is full of coal ones. Emerald ones live below, and very few of them on top. */
 	MOUNTAIN("mountains", GremlinType.EMERALD, 0.05F, GremlinType.COAL);
@@ -58,6 +63,14 @@ public enum GremlinHome {
 		}
 
 		return null;
+	}
+
+	/** Whether this is inside of a ferrite cave. Around it there are rock and other caves, and someone may have built something in it. */
+	public static boolean isInFerriteCave(ServerLevel level, BlockPos pos) {
+		Registry<Structure> structures = level.registryAccess().lookupOrThrow(Registries.STRUCTURE);
+		return level.structureManager().startsForStructure(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ()),
+				structure -> structures.wrapAsHolder(structure).is(FERRITE_CAVE.structures)).stream().flatMap(start -> start.getPieces().stream())
+				.anyMatch(piece -> piece instanceof FerriteCavePiece cave ? cave.isHollow(pos) && !cave.isHollow(pos.below()) : piece.getBoundingBox().isInside(pos));
 	}
 
 	/** The landscape above this place, or null if it is none of these. Caves have biomes of their own, so only the surface counts. */

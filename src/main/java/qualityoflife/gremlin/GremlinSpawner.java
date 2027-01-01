@@ -44,6 +44,8 @@ import qualityoflife.QualityOfLife;
  */
 public final class GremlinSpawner {
 	public static final TagKey<Block> CAVE_GROUND = ground("cave_gremlins_spawn_on");
+	/** Ferrite caves have patches of cobblestone. Elsewhere that is what people build with. */
+	public static final TagKey<Block> FERRITE_CAVE_GROUND = ground("ferrite_cave_gremlins_spawn_on");
 	/** What the floors of the structures they love are made of. */
 	public static final TagKey<Block> STRUCTURE_GROUND = ground("structure_gremlins_spawn_on");
 	public static final TagKey<Block> TOP_GROUND = ground("surface_gremlins_spawn_on");
@@ -132,9 +134,9 @@ public final class GremlinSpawner {
 			int up = random.nextIntBetweenInclusive(-MAX_HEIGHT_DIFFERENCE, MAX_HEIGHT_DIFFERENCE);
 			BlockPos floor = findFloor(level, somewhereAround(random, center).above(up), lights);
 
-			if (floor != null && level.getBlockState(floor.below()).is(isNether ? NETHER_GROUND : CAVE_GROUND)) {
+			if (floor != null && isCaveGround(level, floor)) {
 				GremlinHome home = isNether ? null : GremlinHome.landscape(level, floor);
-				GremlinType type = home == null ? pick(random, floor.getY(), isNether) : home.pick(random, floor.getY());
+				GremlinType type = isFromFerriteCave(level, floor) ? GremlinHome.FERRITE_CAVE.favorite : home == null ? pick(random, floor.getY(), isNether) : home.pick(random, floor.getY());
 				return type == null ? null : spawn(level, type, floor);
 			}
 		}
@@ -157,7 +159,7 @@ public final class GremlinSpawner {
 			int up = random.nextIntBetweenInclusive(-MAX_HEIGHT_DIFFERENCE, MAX_HEIGHT_DIFFERENCE);
 			BlockPos floor = findFloor(level, somewhereAround(random, center).above(up), lights);
 
-			if (floor != null && level.getBlockState(floor.below()).is(isNether ? NETHER_GROUND : CAVE_GROUND)) {
+			if (floor != null && isCaveGround(level, floor)) {
 				OreJock jock = spawn(level, Gremlins.JOCKS.get(isNether ? JockType.NETHER : JockType.OVERWORLD), floor);
 
 				if (jock != null) {
@@ -185,8 +187,8 @@ public final class GremlinSpawner {
 			BlockPos floor = findFloor(level, new BlockPos(random.nextIntBetweenInclusive(box.minX(), box.maxX()),
 					random.nextIntBetweenInclusive(box.minY(), box.maxY()), random.nextIntBetweenInclusive(box.minZ(), box.maxZ())), lights);
 
-			if (floor != null && box.isInside(floor) && around(center).isInside(floor) && isStructureGround(level.getBlockState(floor.below()))) {
-				GremlinType type = room.home.pick(random, floor.getY(), GremlinHome.landscape(level, floor));
+			if (floor != null && box.isInside(floor) && around(center).isInside(floor) && isStructureGround(level, floor)) {
+				GremlinType type = isFromFerriteCave(level, floor) ? GremlinHome.FERRITE_CAVE.favorite : room.home.pick(random, floor.getY(), GremlinHome.landscape(level, floor));
 				return type == null ? null : spawn(level, type, floor);
 			}
 		}
@@ -194,8 +196,29 @@ public final class GremlinSpawner {
 		return null;
 	}
 
-	private static boolean isStructureGround(BlockState state) {
-		return state.is(STRUCTURE_GROUND) || state.is(CAVE_GROUND) || state.is(NETHER_GROUND);
+	/** Whether the block below is a natural ground of this world. */
+	private static boolean isCaveGround(ServerLevel level, BlockPos floor) {
+		BlockState ground = level.getBlockState(floor.below());
+
+		if (level.dimension() == Level.NETHER) {
+			return ground.is(NETHER_GROUND);
+		}
+
+		return ground.is(CAVE_GROUND) || isFerriteCaveGround(level, floor, ground);
+	}
+
+	private static boolean isFerriteCaveGround(ServerLevel level, BlockPos floor, BlockState ground) {
+		return ground.is(FERRITE_CAVE_GROUND) && GremlinHome.isInFerriteCave(level, floor);
+	}
+
+	private static boolean isStructureGround(ServerLevel level, BlockPos floor) {
+		BlockState ground = level.getBlockState(floor.below());
+		return ground.is(STRUCTURE_GROUND) || ground.is(CAVE_GROUND) || ground.is(NETHER_GROUND) || isFerriteCaveGround(level, floor, ground);
+	}
+
+	/** Whether this is the turn of the kind that only lives in ferrite caves. */
+	private static boolean isFromFerriteCave(ServerLevel level, BlockPos floor) {
+		return level.getRandom().nextFloat() < GremlinHome.FERRITE_CAVE.share && isFerriteCaveGround(level, floor, level.getBlockState(floor.below()));
 	}
 
 	/** Tries to add a gremlin under the open sky, if there is such a mountain or mesa around here. */
@@ -290,7 +313,8 @@ public final class GremlinSpawner {
 					structures.getAllStructuresAt(pos).forEach((structure, starts) -> {
 						GremlinHome home = GremlinHome.ofStructure(level.registryAccess().lookupOrThrow(Registries.STRUCTURE).wrapAsHolder(structure));
 
-						if (home != null) {
+						// Ferrite caves are like every other cave, and most of their box is rock.
+						if (home != null && home != GremlinHome.FERRITE_CAVE) {
 							structures.fillStartsForStructure(structure, starts, start -> start.getPieces().stream()
 									.map(StructurePiece::getBoundingBox).filter(around::intersects).forEach(box -> rooms.add(new Room(home, box))));
 						}
@@ -334,7 +358,7 @@ public final class GremlinSpawner {
 			boolean livesHere = switch (type.home) {
 				case CAVES -> !isNether;
 				case NETHER -> isNether;
-				case GEODE -> false;
+				case GEODE, FERRITE_CAVE -> false;
 			};
 
 			if (livesHere) {
@@ -399,7 +423,7 @@ public final class GremlinSpawner {
 			BlockState state = level.getBlockState(above);
 
 			if (state.isFaceSturdy(level, above, Direction.DOWN)) {
-				return state.is(CAVE_GROUND) || state.is(TOP_GROUND);
+				return state.is(CAVE_GROUND) || state.is(TOP_GROUND) || state.is(FERRITE_CAVE_GROUND) && GremlinHome.isInFerriteCave(level, pos);
 			}
 		}
 

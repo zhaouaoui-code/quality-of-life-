@@ -170,6 +170,7 @@ and run away when they are hurt. Their eyes shine in the dark, and each gives of
 | Diamond | Rare in caves, most of all ancient cities | 1 to 2 diamonds |
 | Emerald | Rare in caves under mountains and on top of them | 1 to 2 emeralds |
 | Amethyst | In and around geodes | 1 to 2 amethyst shards |
+| Purest iron | Ferrite caves only | 3 to 6 purest iron nuggets |
 | Nether gold | The Nether, a little more in fortresses | 1 to 9 gold nuggets |
 | Nether quartz | The Nether | 1 to 2 quartz |
 | Ancient debris | The Nether, very rare, most of all bastions | 1 to 2 ancient debris |
@@ -186,9 +187,12 @@ and run away when they are hurt. Their eyes shine in the dark, and each gives of
   | Mineshafts | Iron | 7 of 10 |
   | Caves under mesas | Gold | 6 of 10 |
   | Caves under mountains | Emerald | 5 of 100 |
+  | Ferrite caves | Purest iron | 1 of 10 |
   | Nether fortresses | Nether gold | 1 of 4 |
   | Bastions | Ancient debris | 15 of 1000 |
 
+- **Purest iron gremlins appear nowhere but in ferrite caves**, between all the others. Only the halls and tunnels of the cave itself count, not a normal cave beside or through it, and not a room that somebody
+  built, whatever it is made of. In there they walk on ferrite, iron ferrite and cobblestone too, as far as these belong to the cave. With 12 health they are as tough as diamond ones, and two hits with an iron sword are enough.
 - On top of mountains, from a height of 100 up, coal gremlins and very few emerald ones (1 of 100) walk around, and on mesas only
   gold ones, by day and by night.
 - Sculk sensors don't hear them unless one steps right onto a sensor, and the warden leaves them alone.
@@ -200,10 +204,10 @@ and run away when they are hurt. Their eyes shine in the dark, and each gives of
 - Up to 8 live in caves around you, plus 4 at a geode, 10 on top of mountains and 3 on mesas. Those you keep don't count. A new one
   may appear every 10 seconds, on natural ground or the floors of those structures. On top of mountains up to 3 come at a time, and on
   mesas it takes about a minute.
-- Data packs can change the ground with the block tags `quality_of_life:cave_gremlins_spawn_on`, `structure_gremlins_spawn_on`,
+- Data packs can change the ground with the block tags `quality_of_life:cave_gremlins_spawn_on`, `structure_gremlins_spawn_on`, `ferrite_cave_gremlins_spawn_on`,
   `surface_gremlins_spawn_on`, `amethyst_gremlins_spawn_on` and `nether_gremlins_spawn_on`, the lights with `gremlins_avoid`, `gremlins_ignore`,
   `gremlins_ignore_in_structures` and `gremlins_ignore_in_the_nether`, and the places that they love with the
-  structure tags `gremlins_love/ancient_cities`, `trial_chambers`, `mineshafts`, `fortresses` and `bastions` and the biome tags `gremlins_love/mesas` and `mountains`.
+  structure tags `gremlins_love/ancient_cities`, `trial_chambers`, `mineshafts`, `ferrite_caves`, `fortresses` and `bastions` and the biome tags `gremlins_love/mesas` and `mountains`.
 - Those that come out of deepslate are made of it. Those from the Nether don't burn.
 - They are gone when you go far away, like most mobs in caves. Give one a name tag or put it on a lead to keep it.
 - The light is an invisible block, like the light block of the game. Anything can be placed into it. It follows the gremlin and disappears with it.
@@ -498,7 +502,7 @@ of halls and tunnels about 100 blocks across, with ledges, pillars, pools and gl
 
 Two swords out of purest iron, and the only ones that are worth holding in both hands. They cut in the same way, and differ in what they do together when you press T.
 
-- **Purest iron:** smelt **ferrite dust**, which you pan for in rivers near cherry groves and pale gardens, in a furnace or a blast furnace. Each makes a purest iron nugget, and 9 nuggets are an ingot. Or smelt iron ferrite from ferrite caves: 1 makes a whole ingot. Purest iron is not iron: recipes that need iron don't take it, and the other way round.
+- **Purest iron:** smelt **ferrite dust**, which you pan for in rivers near cherry groves and pale gardens, in a furnace or a blast furnace. Each makes a purest iron nugget, and 9 nuggets are an ingot. Or smelt iron ferrite from ferrite caves: 1 makes a whole ingot. Purest iron gremlins, which live in these caves, drop 3 to 6 nuggets. Purest iron is not iron: recipes that need iron don't take it, and the other way round.
 - **Slash Katana:** 2 purest iron ingots above a **wave rod**, which waves drop. **Dash Katana:** 2 purest iron ingots above a **graze rod**, which grazes drop. One katana is like an iron sword: as much damage, as fast, the same enchantments, and it lasts as long. Purest iron ingots repair it in an anvil.
 - **A katana in each hand, no matter which:** your clicks follow a pattern: **a swing, two cuts, three cuts**, and then over again.
   - The **swing** is one big level swing of your main hand. It hits like a sword, and sweeps like one: everybody beside the target gets pushed back a little and 1 damage, more with Sweeping Edge. Unlike a sword it also does that while you run or jump.

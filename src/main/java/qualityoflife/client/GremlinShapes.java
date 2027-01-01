@@ -74,7 +74,7 @@ final class GremlinShapes {
 				parts.put("right_arm", part(-4.5, 17, 0, 0, 0, 5,
 						box(46, 16, -1, -0.5, -1, 2, 5, 2)));
 			}
-			case IRON -> {
+			case IRON, PUREST_IRON -> {
 				parts.put("body", part(0, 21, 0, 0, 0, 0,
 						box(0, 0, -4, -6, -3, 8, 6, 6),
 						box(56, 16, -4, -8, -3, 2, 2, 2),

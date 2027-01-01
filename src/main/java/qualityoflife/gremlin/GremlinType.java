@@ -17,8 +17,10 @@ public enum GremlinType {
 	EMERALD(Home.CAVES, 10, 4, SoundType.STONE),
 	/** Only a 25th of the real amount. Caves are full of gremlins, but this one should still be hard to find. */
 	DIAMOND(Home.CAVES, 12, 4, SoundType.STONE, 40, 40, 32, 18, 4, 0, 0, 0, 0),
-	/** The only one that lives somewhere else than the others. */
+	/** Lives somewhere else than the others. */
 	AMETHYST(Home.GEODE, 8, 2, SoundType.AMETHYST),
+	/** Lives nowhere else, and not many of them there. {@link GremlinHome} says how many. */
+	PUREST_IRON(Home.FERRITE_CAVE, 12, 3, SoundType.STONE),
 	NETHER_GOLD(Home.NETHER, 8, 2, SoundType.NETHER_GOLD_ORE, 0, 0, 0, 0, 930, 930, 1000, 1000, 1000),
 	NETHER_QUARTZ(Home.NETHER, 8, 2, SoundType.NETHER_ORE, 0, 0, 0, 0, 2810, 2810, 2900, 2900, 2900),
 	/** An eighth of the real amount. It should be something very special. */
@@ -26,7 +28,7 @@ public enum GremlinType {
 
 	/** Where they live. */
 	public enum Home {
-		CAVES, GEODE, NETHER
+		CAVES, FERRITE_CAVE, GEODE, NETHER
 	}
 
 	private static final int LOWEST = -64;

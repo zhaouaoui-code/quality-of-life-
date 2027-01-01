@@ -102,6 +102,7 @@ they **give off a tiny bit of light**, so a faint glow around a corner is often 
   walk around on top of mountains, and rarely an emerald one. On top of mesas you meet a gold one now and then.
 - **Light keeps them away:** none appears near torches, lanterns or other lights that you place. Natural light, such as lava or glow lichen, doesn't bother them, unless you placed it yourself.
 - **Amethyst gremlins** live around geodes.
+- **Purest iron gremlins** live in ferrite caves and nowhere else. 1 of 10 gremlins there is one, and it drops 3 to 6 purest iron nuggets.
 - **In the Nether** live many nether gold and quartz gremlins, and very rarely one made of ancient debris. Fortresses have a few more
   gold ones, and bastions are the best place to look for ancient debris.
 
@@ -293,6 +294,7 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 - New: ferrite caves below about every second cherry grove, in newly generated land, in all sizes and shapes. Some have an opening, and some a small spike of thermite in the grass above them. `/teleport ferrite_cave` and `/tp ferrite_cave` bring you to the nearest one. You need cheats for that.
 - New: iron ferrite, an ore in these caves. 1 makes a purest iron ingot in a furnace.
 - New: thermite. Burning gunpowder beside it turns it into lava, and burning thermite and lava light all other thermite that they touch.
+- New: the purest iron gremlin. 1 of 10 gremlins in ferrite caves is one, and it drops 3 to 6 purest iron nuggets. All other ore gremlins live in these caves too.
 
 ## Changelog for 1.11.1
 

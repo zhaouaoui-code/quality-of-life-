@@ -174,7 +174,7 @@ public class GremlinPlaythroughTest extends Playthrough {
 		arena();
 		server(level -> {
 			for (GremlinType type : GremlinType.values()) {
-				put(level, type, 2.6 - type.ordinal() % 4 * 1.4, 5.4 - type.ordinal() / 4 * 1.7, 180.0F).setNoAi(true);
+				put(level, type, 3.1 - type.ordinal() % 5 * 1.3, 5.4 - type.ordinal() / 5 * 1.7, 180.0F).setNoAi(true);
 			}
 		});
 		fly(0.5, FLOOR + 0.2, -0.8, 18.0F);
@@ -186,7 +186,11 @@ public class GremlinPlaythroughTest extends Playthrough {
 					continue;
 				}
 
-				command("fill -12 " + (FLOOR - 1) + " -12 12 " + (FLOOR - 1) + " 12 " + (deepslate ? "deepslate" : type.home == GremlinType.Home.NETHER ? "netherrack" : "stone"));
+				command("fill -12 " + (FLOOR - 1) + " -12 12 " + (FLOOR - 1) + " 12 " + (deepslate ? "deepslate" : switch (type.home) {
+					case NETHER -> "netherrack";
+					case FERRITE_CAVE -> "quality_of_life:ferrite";
+					default -> "stone";
+				}));
 				Gremlin gremlin = onServer(level -> {
 					arenaGremlins(level).forEach(Entity::discard);
 					Gremlin made = put(level, type, 0.5, 1.9, 205.0F);
@@ -214,7 +218,7 @@ public class GremlinPlaythroughTest extends Playthrough {
 		photograph("dark-room-without-gremlins");
 		server(level -> {
 			for (GremlinType type : GremlinType.values()) {
-				put(level, type, 4.5 - type.ordinal() % 4 * 2.6, 6.0 - type.ordinal() / 4 * 3.0, 180.0F).setNoAi(true);
+				put(level, type, 5.3 - type.ordinal() % 5 * 2.4, 6.0 - type.ordinal() / 5 * 3.0, 180.0F).setNoAi(true);
 			}
 		});
 		context.waitTicks(20);
@@ -390,7 +394,7 @@ public class GremlinPlaythroughTest extends Playthrough {
 		darkRoom();
 		server(level -> {
 			for (GremlinType type : GremlinType.values()) {
-				put(level, type, 4.5 - type.ordinal() % 4 * 2.6, 6.0 - type.ordinal() / 4 * 3.0, 180.0F);
+				put(level, type, 5.3 - type.ordinal() % 5 * 2.4, 6.0 - type.ordinal() / 5 * 3.0, 180.0F);
 			}
 		});
 		long most = 0;
@@ -406,7 +410,7 @@ public class GremlinPlaythroughTest extends Playthrough {
 			}));
 		}
 
-		System.out.println("PLAYTHROUGH measured: 12 gremlins had up to " + most + " lights at a time");
+		System.out.println("PLAYTHROUGH measured: " + GremlinType.values().length + " gremlins had up to " + most + " lights at a time");
 		check(most <= 30, "There were " + most + " lights");
 		server(level -> arenaGremlins(level).forEach(Entity::discard));
 		context.waitTicks(20);

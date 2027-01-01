@@ -43,6 +43,7 @@ import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.Vec3;
 
+import qualityoflife.ferrite.Ferrite;
 import qualityoflife.gremlin.Gremlin;
 import qualityoflife.gremlin.GremlinGlowBlock;
 import qualityoflife.gremlin.GremlinHome;
@@ -51,6 +52,7 @@ import qualityoflife.gremlin.GremlinType;
 import qualityoflife.gremlin.Gremlins;
 import qualityoflife.gremlin.JockType;
 import qualityoflife.gremlin.OreJock;
+import qualityoflife.katana.Katanas;
 import qualityoflife.lightning.HammerBolt;
 import qualityoflife.lightning.Lightning;
 
@@ -71,6 +73,7 @@ public class GremlinTest {
 			case EMERALD -> new Drop(Items.EMERALD, 1, 2);
 			case DIAMOND -> new Drop(Items.DIAMOND, 1, 2);
 			case AMETHYST -> new Drop(Items.AMETHYST_SHARD, 1, 2);
+			case PUREST_IRON -> new Drop(Katanas.PUREST_IRON_NUGGET, 3, 6);
 			case NETHER_GOLD -> new Drop(Items.GOLD_NUGGET, 1, 9);
 			case NETHER_QUARTZ -> new Drop(Items.QUARTZ, 1, 2);
 			case ANCIENT_DEBRIS -> new Drop(Items.ANCIENT_DEBRIS, 1, 2);
@@ -398,7 +401,7 @@ public class GremlinTest {
 	/** Everyone has a place where they are much more common than elsewhere. */
 	@GameTest
 	public void gremlinsLoveTheirHomes(GameTestHelper helper) {
-		Map<GremlinHome, Integer> heights = Map.of(GremlinHome.ANCIENT_CITY, -51, GremlinHome.TRIAL_CHAMBERS, -30, GremlinHome.MINESHAFT, 20, GremlinHome.MESA, 40, GremlinHome.MOUNTAIN, 40,
+		Map<GremlinHome, Integer> heights = Map.of(GremlinHome.ANCIENT_CITY, -51, GremlinHome.TRIAL_CHAMBERS, -30, GremlinHome.MINESHAFT, 20, GremlinHome.FERRITE_CAVE, 20, GremlinHome.MESA, 40, GremlinHome.MOUNTAIN, 40,
 				GremlinHome.FORTRESS, 60, GremlinHome.BASTION, 50);
 
 		heights.forEach((home, y) -> {
@@ -407,7 +410,7 @@ public class GremlinTest {
 			double expected = usual * (1.0 - home.share) + 20000 * home.share;
 			System.out.println("GREMLINS at home in " + home + ": " + here + ", elsewhere " + usual + " " + home.favorite);
 			helper.assertTrue(here.get(home.favorite) > usual * 1.5 && Math.abs(here.get(home.favorite) - expected) < 6.0 * Math.sqrt(expected), home + " has " + here + " and not " + expected);
-			helper.assertTrue(here.keySet().stream().allMatch(type -> type.home == home.favorite.home), "In " + home + " live " + here);
+			helper.assertTrue(here.keySet().stream().allMatch(type -> type.home == home.favorite.home || home == GremlinHome.FERRITE_CAVE && type.home == GremlinType.Home.CAVES), "In " + home + " live " + here);
 		});
 		// A mineshaft under a mountain has both.
 		Map<GremlinType, Integer> both = pick(40, random -> GremlinHome.MINESHAFT.pick(random, 40, GremlinHome.MOUNTAIN));
@@ -423,13 +426,16 @@ public class GremlinTest {
 
 		Map.of(BuiltinStructures.ANCIENT_CITY, GremlinHome.ANCIENT_CITY, BuiltinStructures.TRIAL_CHAMBERS, GremlinHome.TRIAL_CHAMBERS,
 				BuiltinStructures.MINESHAFT, GremlinHome.MINESHAFT, BuiltinStructures.MINESHAFT_MESA, GremlinHome.MINESHAFT,
-				BuiltinStructures.FORTRESS, GremlinHome.FORTRESS, BuiltinStructures.BASTION_REMNANT, GremlinHome.BASTION)
+				Ferrite.CAVE, GremlinHome.FERRITE_CAVE, BuiltinStructures.FORTRESS, GremlinHome.FORTRESS, BuiltinStructures.BASTION_REMNANT, GremlinHome.BASTION)
 				.forEach((key, home) -> helper.assertTrue(GremlinHome.ofStructure(structures.getOrThrow(key)) == home, key + " is no home"));
 		helper.assertTrue(GremlinHome.ofStructure(structures.getOrThrow(BuiltinStructures.STRONGHOLD)) == null, "A stronghold is a home");
 
 		Map.of(Biomes.BADLANDS, GremlinHome.MESA, Biomes.ERODED_BADLANDS, GremlinHome.MESA, Biomes.WOODED_BADLANDS, GremlinHome.MESA, Biomes.JAGGED_PEAKS, GremlinHome.MOUNTAIN,
 				Biomes.STONY_PEAKS, GremlinHome.MOUNTAIN, Biomes.FROZEN_PEAKS, GremlinHome.MOUNTAIN, Biomes.SNOWY_SLOPES, GremlinHome.MOUNTAIN, Biomes.WINDSWEPT_HILLS, GremlinHome.MOUNTAIN, Biomes.GROVE, GremlinHome.MOUNTAIN)
 				.forEach((key, home) -> helper.assertTrue(GremlinHome.ofBiome(biomes.getOrThrow(key)) == home, key + " is no home"));
+
+		// The emerald ones live in ferrite caves too.
+		helper.assertTrue(GremlinHome.ofBiome(biomes.getOrThrow(Biomes.CHERRY_GROVE)) == GremlinHome.MOUNTAIN, "A cherry grove is no mountain");
 
 		for (ResourceKey<Biome> key : List.of(Biomes.PLAINS, Biomes.DESERT, Biomes.FOREST, Biomes.DEEP_DARK)) {
 			helper.assertTrue(GremlinHome.ofBiome(biomes.getOrThrow(key)) == null, key + " is a home");
@@ -493,6 +499,10 @@ public class GremlinTest {
 			helper.assertTrue(block.defaultBlockState().is(GremlinSpawner.CAVE_GROUND), block + " in caves");
 		}
 
+		for (Block block : List.of(Ferrite.FERRITE, Ferrite.IRON_FERRITE, Ferrite.THERMITE, Blocks.COBBLESTONE, Blocks.MOSSY_COBBLESTONE, Blocks.COBBLED_DEEPSLATE, Blocks.MOSS_BLOCK, Blocks.STONE, Blocks.GRAVEL)) {
+			helper.assertTrue(block.defaultBlockState().is(GremlinSpawner.FERRITE_CAVE_GROUND), block + " in ferrite caves");
+		}
+
 		for (Block block : List.of(Blocks.DEEPSLATE_TILES, Blocks.DEEPSLATE_BRICKS, Blocks.TUFF_BRICKS, Blocks.POLISHED_TUFF, Blocks.OAK_PLANKS, Blocks.DARK_OAK_PLANKS, Blocks.NETHER_BRICKS, Blocks.POLISHED_BLACKSTONE_BRICKS)) {
 			helper.assertTrue(block.defaultBlockState().is(GremlinSpawner.STRUCTURE_GROUND), block + " in structures");
 		}
@@ -509,7 +519,7 @@ public class GremlinTest {
 			helper.assertTrue(block.defaultBlockState().is(GremlinSpawner.NETHER_GROUND), block + " in the Nether");
 		}
 
-		for (Block block : List.of(Blocks.OAK_PLANKS, Blocks.STONE_BRICKS, Blocks.GRASS_BLOCK, Blocks.COBBLESTONE)) {
+		for (Block block : List.of(Blocks.OAK_PLANKS, Blocks.STONE_BRICKS, Blocks.GRASS_BLOCK, Blocks.COBBLESTONE, Blocks.COBBLED_DEEPSLATE)) {
 			helper.assertTrue(!block.defaultBlockState().is(GremlinSpawner.CAVE_GROUND), block + " is no cave");
 		}
 
