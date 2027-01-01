@@ -25,7 +25,7 @@ export function takeBundle({ itemStack, source }) {
     }
 }
 
-/** How many full bundles everybody had who uses a crafter. @type {Map<string, number>} */
+/** How many full bundles everybody had who uses a crafter, and where he stands. @type {Map<string, {count: number, at: import("@minecraft/server").Vector3}>} */
 const atCrafter = new Map();
 
 /** @param {Player} player */
@@ -38,7 +38,7 @@ function fullBundles(player) {
 /** @param {import("@minecraft/server").PlayerInteractWithBlockBeforeEvent} event */
 export function comeToCrafter({ block, player }) {
     const count = block.typeId === "minecraft:crafter" ? fullBundles(player) : 0;
-    if (count) atCrafter.set(player.id, count);
+    if (count) atCrafter.set(player.id, { count, at: player.location });
     else atCrafter.delete(player.id);
 }
 /** @param {string} id */
@@ -46,9 +46,12 @@ export const leaveCrafter = (id) => void atCrafter.delete(id);
 
 /** A crafter throws away what is in a bundle, and no script can look into it. So whoever puts a full one in there is told at least. @param {Player} player */
 export function warn(player) {
-    if (!atCrafter.has(player.id)) return;
+    const before = atCrafter.get(player.id);
+    if (!before) return;
+    // Nobody moves as long as he looks into it
+    if (Math.hypot(player.location.x - before.at.x, player.location.z - before.at.z) > 0.6) return leaveCrafter(player.id);
     system.run(() => {
-        if (!player.isValid || fullBundles(player) >= (atCrafter.get(player.id) ?? 0)) return;
+        if (!player.isValid || !atCrafter.has(player.id) || fullBundles(player) >= before.count) return;
         leaveCrafter(player.id);
         player.sendMessage({ translate: "quality_of_life.full_bundle_in_crafter" });
     });

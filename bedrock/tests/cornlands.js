@@ -15,10 +15,10 @@ let places = [];
 const corner = ({ x, z }, far = HALF) => [{ x: x - far, y: LOW, z: z - far }, { x: x + far - 1, y: TOP, z: z + far - 1 }];
 /** How far it is from a place to the nearest of these blocks, as seen from above. */
 const away = (x, z, blocks) => Math.min(...[...blocks.keys()].map((name) => name.split(" ").map(Number)).map(([a, , c]) => Math.hypot(a + 0.5 - x, c + 0.5 - z)));
-/** Paths below a block turn into dirt by themselves. */
+/** Paths below a block turn into dirt by themselves, and grass grows over it. */
 const isCovered = (at, type, { middle }) => {
     const [x, y, z] = at.split(" ").map(Number);
-    return type === "minecraft:grass_path" && Math.max(Math.abs(x - middle.x), Math.abs(z - middle.z)) > 17 && overworld().getBlock({ x, y, z }).typeId === "minecraft:dirt";
+    return type === "minecraft:grass_path" && Math.max(Math.abs(x - middle.x), Math.abs(z - middle.z)) > 17 && /:(dirt|grass_block)$/.test(overworld().getBlock({ x, y, z }).typeId);
 };
 const middleOf = (numbers) => [...numbers].sort((a, b) => a - b)[numbers.length >> 1];
 
@@ -59,7 +59,7 @@ test("corn mazes beside villages", async (t) => {
         await visit(t, place, HALF, async () => {
             const after = await find(from, to, VILLAGE), found = inspect(maze), loot = barrelOf(maze), cut = [...before].filter(([at, type]) => after.get(at) !== type && !isCovered(at, type, maze));
             // Not those in mines below the land
-            const near = new Map([...houses].filter(([at]) => Number(at.split(" ")[1]) > maze.middle.y - 8));
+            const near = new Map([...houses].filter(([at]) => Number(at.split(" ")[1]) > maze.middle.y - 16));
             const far = round(away(maze.feet.x, maze.feet.z, near)), nearest = round(Math.min(...[...near.keys()].map((at) => at.split(" ").map(Number)).map(([a, , c]) => Math.hypot(Math.max(0, Math.abs(a - maze.middle.x) - 12), Math.max(0, Math.abs(c - maze.middle.z) - 12)))));
             lengths.push(found.length);
             distances.push(far);
@@ -151,27 +151,27 @@ test("a corn maze grows by itself, and only one, when two players come from two 
 test("villagers don't stay in a corn maze for good", async (t) => {
     const [{ maze }] = grown, player = t.player(0, 0, 0, { mode: GameMode.Creative }), isInside = ({ location }) => Math.abs(location.x - maze.middle.x - 0.5) < 12.5 && Math.abs(location.z - maze.middle.z - 0.5) < 12.5;
     player.teleport({ x: maze.middle.x + 40, y: maze.middle.y + 30, z: maze.middle.z }, { dimension: overworld() });
-    await t.until(() => overworld().getBlock(maze.middle) && overworld().getBlock({ ...maze.middle, x: maze.middle.x - 14 }), 1200, "the land");
-    await t.wait(40);
-    const all = ["villager_v2", "villager_v2", "iron_golem", "cat"].map((type, i) => overworld().spawnEntity(`minecraft:${type}`, { x: maze.middle.x - 0.5 + i % 2 * 2, y: maze.middle.y + 1, z: maze.middle.z - 0.5 + (i >> 1) * 2 }));
-    const named = overworld().spawnEntity("minecraft:villager_v2", { x: maze.middle.x + 1.5, y: maze.middle.y + 1, z: maze.middle.z + 1.5 });
-    named.nameTag = "Bob";
-    named.addEffect("slowness", 20000, { amplifier: 9 });
-    // Where a player has built something, in a corner of the maze, somebody is at home
-    const place = { x: maze.middle.x - 11, z: maze.middle.z - 11 }, top = (x) => overworld().getTopmostBlock({ x, z: place.z }).above();
-    const table = top(place.x + 1), atHome = overworld().spawnEntity("minecraft:villager_v2", top(place.x).bottomCenter());
-    table.setType("minecraft:crafting_table");
-    atHome.addEffect("slowness", 20000, { amplifier: 255 });
-    const counts = [];
-    for (let n = 0; n < 32 && (n < 2 || counts.at(-1) > 0); n++) {
-        counts.push(all.filter((one) => one.isValid && isInside(one)).length);
-        await t.wait(100);
-    }
-    t.log("how many of 4 were in the maze every 5 seconds", counts, "the one with a name", isInside(named), "the one beside a table", isInside(atHome));
-    t.equal(counts.at(-1), 0, "how many are still in the maze");
-    t.ok(all.slice(0, 3).every((one) => one.isValid), "somebody is gone");
-    t.ok(isInside(named), "the one with a name was brought out");
-    t.ok(isInside(atHome), "the one beside a table was brought out");
+    await visit(t, maze.middle, 48, async () => {
+        const all = ["villager_v2", "villager_v2", "iron_golem", "cat"].map((type, i) => overworld().spawnEntity(`minecraft:${type}`, { x: maze.middle.x - 0.5 + i % 2 * 2, y: maze.middle.y + 1, z: maze.middle.z - 0.5 + (i >> 1) * 2 }));
+        const named = overworld().spawnEntity("minecraft:villager_v2", { x: maze.middle.x + 1.5, y: maze.middle.y + 1, z: maze.middle.z + 1.5 });
+        named.nameTag = "Bob";
+        named.addEffect("slowness", 20000, { amplifier: 9 });
+        // Where a player has built something, in a corner of the maze, somebody is at home
+        const place = { x: maze.middle.x - 11, z: maze.middle.z - 11 }, top = (x) => overworld().getTopmostBlock({ x, z: place.z }).above();
+        const table = top(place.x + 1), atHome = overworld().spawnEntity("minecraft:villager_v2", top(place.x).bottomCenter());
+        table.setType("minecraft:crafting_table");
+        atHome.addEffect("slowness", 20000, { amplifier: 255 });
+        const counts = [];
+        for (let n = 0; n < 32 && (n < 2 || counts.at(-1) > 0); n++) {
+            counts.push(all.filter((one) => one.isValid && isInside(one)).length);
+            await t.wait(100);
+        }
+        t.log("how many of 4 were in the maze every 5 seconds", counts, "the one with a name", isInside(named), "the one beside a table", isInside(atHome));
+        t.equal(counts.at(-1), 0, "how many are still in the maze");
+        t.ok(all.slice(0, 3).every((one) => one.isValid), "somebody is gone");
+        t.ok(isInside(named), "the one with a name was brought out");
+        t.ok(isInside(atHome), "the one beside a table was brought out");
+    });
 }, { ticks: 4500, alone: true });
 
 test("no maze grows in land that is older than the add-on, or where somebody has built everywhere", async (t) => {
