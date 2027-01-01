@@ -872,8 +872,8 @@ test("mobs lose players in smoke", async (t) => {
 test("many monsters lose a player in smoke", async (t) => {
     const player = t.player(0, 0, 0);
     player.addEffect("resistance", 4000, { amplifier: 4, showParticles: false });
-    // With armor nobody is invisible, so each of them has to be looked at
-    player.getComponent("minecraft:equippable").setEquipment(EquipmentSlot.Chest, new ItemStack("minecraft:iron_chestplate"));
+    // In full armor they would notice an invisible player too, so each of them has to be looked at
+    for (const slot of Object.keys(ARMOR)) player.getComponent("minecraft:equippable").setEquipment(EquipmentSlot[slot], new ItemStack(`minecraft:iron_${ARMOR[slot]}`));
     await t.wait(10);
     const mobs = [];
     for (let i = 0; i < 40; i++) {
@@ -887,6 +887,7 @@ test("many monsters lose a player in smoke", async (t) => {
     throwDown(t, "smoke_bomb", 0.5, 2, 0.5);
     await t.until(() => clouds(t).length === 1, 40, "the smoke");
     const lost = await t.until(() => after(husks) === 0, 120, "all husks lose the player");
+    t.ok(t.entities(`${Q}gas_decoy`).length > 6, "more of them are fooled than are looked at in one tick");
     let seen = 0;
     for (let i = 0; i < 60; i++, await t.wait(1)) seen += after(husks);
     t.log("all lost after", lost, "then seen for", seen, "decoys", t.entities(`${Q}gas_decoy`).length);
