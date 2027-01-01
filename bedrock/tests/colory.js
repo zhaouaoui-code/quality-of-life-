@@ -243,7 +243,7 @@ test("two come to the same Colory", async (t) => {
     t.equal(t.entities("quality_of_life:ore_jock").length, 1, "jocks");
 }, { ticks: 3000 });
 
-test("nobody sees a Colory appear", async (t) => {
+for (let n = 0; n < 24; n++) test(`nobody sees a Colory appear ${n}`, async (t) => {
     await cave(t);
     const player = t.player(0, 0, 17, { mode: GameMode.Creative });
     await t.wait(10);
@@ -253,6 +253,7 @@ test("nobody sees a Colory appear", async (t) => {
     player.teleport(t.at(0, 60, 17));
     await t.wait(5);
     const dome = await visited(t);
+    if (!dome) t.log(`PROBE ${JSON.stringify(placeOf(t))} ${dome === null ? "null" : "undefined"}`, player.location);
     t.ok(dome, "there is none after he left");
     t.equal(inspect(dome).wrong.join("; "), "", "what is wrong");
 }, { ticks: 3000 });
