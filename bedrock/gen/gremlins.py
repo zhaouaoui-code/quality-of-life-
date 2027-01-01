@@ -231,7 +231,8 @@ def build_gremlin(pack, kind, home, health, experience, sounds, parts):
         "health": {"value": health, "max": health},
         "movement": {"value": .22},
         **common(loot(pack, name, 1, [DROPS[kind]]), experience),
-        "leashable": {"on_leash": {"event": f"{NS}:keep", "target": "self"}, "on_unleash": {"event": f"{NS}:let_go", "target": "self"}},
+        "leashable": {"on_leash": {"event": f"{NS}:keep", "target": "self"}, "on_unleash": {"event": f"{NS}:let_go", "target": "self"},
+                      "presets": [{"soft_distance": 4, "hard_distance": 6, "max_distance": 10}]},
         # Sculk does not hear them.
         "vibration_damper": {},
         "behavior.panic": {"priority": 1, "speed_multiplier": 1.6},

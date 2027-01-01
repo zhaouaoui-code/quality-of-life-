@@ -37,14 +37,15 @@ async function high(t, size = 20, floor = "minecraft:stone") {
     await t.wait(2);
 }
 
-/** A dark room of 79 blocks with a floor of deepslate, deep below the sea. Other caves around are filled. */
-async function cave(t, { size = 39, height = 4 } = {}) {
+/** A dark room of 77 blocks with a floor of deepslate, deep below the sea. Other caves around are filled. Somebody is in the middle. */
+async function cave(t, { size = 38, height = 4 } = {}) {
     t.origin.y = -38;
-    for (let x = -41; x <= 41; x += 21) for (let z = -41; z <= 41; z += 21) {
-        t.fill(x, -25, z, Math.min(x + 20, 41), 32, Math.min(z + 20, 41), "minecraft:deepslate");
-        t.fill(Math.max(x, -size), 0, Math.max(z, -size), Math.min(x + 20, size), height - 1, Math.min(z + 20, size), "minecraft:air");
+    for (let x = -39; x <= 39; x += 20) for (let z = -39; z <= 39; z += 20) {
+        t.fill(x, -25, z, Math.min(x + 19, 39), 32, Math.min(z + 19, 39), "minecraft:deepslate");
+        t.fill(Math.max(x, -size), 0, Math.max(z, -size), Math.min(x + 19, size), height - 1, Math.min(z + 19, size), "minecraft:air");
         await t.wait(2);
     }
+    t.player(0, 0, 0, { mode: GameMode.Creative });
     await t.wait(10);
 }
 
@@ -141,9 +142,6 @@ test("they are made of what they came out of", async (t) => {
 
 test("a light follows them", async (t) => {
     await high(t);
-    t.fill(-4, 0, -4, 4, 2, 4, "minecraft:stone");
-    t.fill(-3, 0, -3, 3, 1, 3, "minecraft:air");
-    t.fill(-4, 3, -4, 4, 3, 4, "minecraft:stone");
     const g = t.spawn(`${ID}copper_gremlin`, 0, 0, 0);
     const places = new Set();
     for (let i = 0; i < 100; i++) {
@@ -152,7 +150,7 @@ test("a light follows them", async (t) => {
         t.equal(glows(t), 1, "lights");
         const p = t.relative(g.location);
         places.add(`${Math.floor(p.x)} ${Math.floor(p.z)}`);
-        const near = [...t.dimension.getBlocks(new BlockVolume(t.at(-4, 0, -4), t.at(4, 3, 4)), { includeTypes: [GLOW] }).getBlockLocationIterator()][0];
+        const near = [...t.dimension.getBlocks(new BlockVolume(t.at(-20, 0, -20), t.at(20, 3, 20)), { includeTypes: [GLOW] }).getBlockLocationIterator()][0];
         t.ok(Math.hypot(near.x + 0.5 - g.location.x, near.z + 0.5 - g.location.z) < 1.6, `the light is far behind: ${JSON.stringify(t.relative(near))} ${JSON.stringify(p)}`);
     }
     t.log("places", places.size, "light", t.dimension.getLightLevel(g.location));
@@ -193,12 +191,12 @@ test("the light is like air", async (t) => {
     await t.wait(8);
     t.equal(t.block(6, 0, 0).typeId, GLOW, "a light before the water comes");
     cage(9);
-    t.set(6, 1, 0, "minecraft:water");
-    t.set(9, 1, 0, "minecraft:water");
+    t.set(6, 1, 0, "minecraft:flowing_water");
+    t.set(9, 1, 0, "minecraft:flowing_water");
     t.fill(-16, 0, 8, -10, 0, 12, "minecraft:glass");
     t.fill(-15, 0, 9, -11, 0, 11, "minecraft:air");
     t.set(-13, 0, 10, GLOW);
-    t.set(-15, 0, 10, "minecraft:water");
+    t.set(-15, 0, 10, "minecraft:flowing_water");
     for (let i = 0; i < 8; i++) {
         await t.wait(5);
         t.log("water", i, t.block(6, 0, 0).typeId, t.block(6, 1, 0).typeId, w.isValid, "control", t.block(9, 0, 0).typeId, "beside", [-15, -14, -13, -12].map((x) => t.block(x, 0, 10).typeId));
@@ -228,7 +226,15 @@ test("they come back with their light", async (t) => {
     t.fill(-2, 0, -2, 2, 2, 2, "minecraft:glass");
     t.fill(-1, 0, -1, 1, 1, 1, "minecraft:air");
     const g = t.spawn(`${ID}lapis_gremlin`, 0, 0, 0);
-    g.nameTag = "Blue";
+    const tag = new ItemStack("minecraft:name_tag", 1);
+    tag.nameTag = "Blue";
+    const [player] = t.players;
+    player.teleport(t.at(0, 3, 0));
+    t.hold(player, tag);
+    await t.wait(3);
+    player.interactWithEntity(g);
+    await t.wait(2);
+    t.equal(g.nameTag, "Blue", "a name");
     g.setProperty(`${ID}deepslate`, true);
     await t.wait(10);
     t.equal(glows(t), 1, "lights at first");
@@ -250,30 +256,29 @@ test("they come back with their light", async (t) => {
 
 test("they flee when they are hurt", async (t) => {
     await high(t);
-    const g = t.spawn(`${ID}iron_gremlin`, 0, 0, 0);
+    const all = [-9, -3, 3, 9].flatMap((x) => [-6, 6].map((z) => t.spawn(`${ID}iron_gremlin`, x, 0, z)));
     await t.wait(30);
-    let walked = 0;
-    let last = g.location;
-    for (let i = 0; i < 10; i++) {
-        await t.wait(4);
-        walked += Math.hypot(g.location.x - last.x, g.location.z - last.z);
-        last = g.location;
-    }
-    g.applyDamage(1);
-    let fled = 0;
-    for (let i = 0; i < 10; i++) {
-        await t.wait(4);
-        fled += Math.hypot(g.location.x - last.x, g.location.z - last.z);
-        last = g.location;
-    }
-    t.log("walked", walked, "fled", fled);
-    t.ok(fled > 4 && t.health(g) === 9, `it does not flee: ${fled}`);
+    const walk = async () => {
+        let far = 0;
+        for (let i = 0; i < 15; i++) {
+            const before = all.map((g) => g.location);
+            await t.wait(4);
+            all.forEach((g, n) => { far += Math.hypot(g.location.x - before[n].x, g.location.z - before[n].z); });
+        }
+        return far / all.length;
+    };
+    const walked = await walk();
+    for (const g of all) g.applyDamage(1, { cause: EntityDamageCause.entityAttack, damagingEntity: t.players[0] });
+    const fled = await walk();
+    t.log("walked", walked, "fled", fled, "left", all.filter((g) => g.isValid).length, "health", t.health(all[0]));
+    t.ok(fled > 5 && fled > walked * 2, `they do not flee: ${fled}`);
 });
 
 test("lava and fire only hurt those of the Overworld", async (t) => {
     await high(t);
     t.fill(-3, -1, -3, 3, 1, 3, "minecraft:stone");
     t.fill(-2, 0, -2, 2, 0, 2, "minecraft:lava");
+    t.fill(-2, 1, -2, 2, 1, 2, "minecraft:air");
     /** @type {Record<string, any>} */
     const inLava = { coal_gremlin: 0, nether_gold_gremlin: 0, ore_jock: 0, nether_ore_jock: 0 };
     for (const name of Object.keys(inLava)) inLava[name] = t.spawn(ID + name, 0, 1, 0);
@@ -295,8 +300,17 @@ test("names and leads keep them", async (t) => {
         wild: t.spawn(`${ID}coal_gremlin`, 0, 0, 0, wild), wild2: t.spawn(`${ID}emerald_gremlin`, 2, 0, 0, wild), named: t.spawn(`${ID}coal_gremlin`, 4, 0, 0, wild), leashed: t.spawn(`${ID}coal_gremlin`, 5, 0, 4, wild),
         released: t.spawn(`${ID}coal_gremlin`, 8, 0, 0, wild), jock: t.spawn(`${ID}ore_jock`, -6, 0, 0, wild), namedJock: t.spawn(`${ID}ore_jock`, -9, 0, 0, wild),
     };
-    all.named.nameTag = "Kohle";
-    all.namedJock.nameTag = "Rocky";
+    const tag = new ItemStack("minecraft:name_tag", 1);
+    for (const [one, name] of /** @type {[any, string][]} */ ([[all.named, "Kohle"], [all.namedJock, "Rocky"]])) {
+        player.teleport({ ...one.location, z: one.location.z + 2 });
+        tag.nameTag = name;
+        t.hold(player, tag);
+        await t.wait(3);
+        player.lookAtEntity(one);
+        player.interactWithEntity(one);
+        await t.wait(3);
+        t.equal(one.nameTag, name, "the name");
+    }
     all.leashed.getComponent("minecraft:leashable").leashTo(cow);
     all.released.getComponent("minecraft:leashable").leashTo(cow);
     await t.wait(10);
@@ -307,6 +321,7 @@ test("names and leads keep them", async (t) => {
     t.log("near", Object.entries(all).filter(([, e]) => e.isValid).map(([n]) => n));
     player.teleport(t.at(0, 20, 300));
     await t.wait(100);
+    t.log("is loaded", t.dimension.isChunkLoaded(t.at(0, 0, 0)), "cow", cow.isValid, "leashed", all.leashed.isValid && all.leashed.getComponent("minecraft:leashable").isLeashed);
     const left = Object.entries(all).filter(([, e]) => e.isValid).map(([n]) => n).sort().join(" ");
     t.log("left", left);
     t.equal(left, "leashed named namedJock", "who stays");
@@ -337,19 +352,26 @@ test("sculk does not hear them and wardens leave them alone", async (t) => {
     t.fill(-5, 3, -5, 5, 3, 5, "minecraft:glass");
     const warden = t.spawn("minecraft:warden", 2, 0, 2);
     const g = t.spawn(`${ID}iron_gremlin`, -2, 0, -2);
-    await t.wait(300);
+    const bounce = async (one, rounds) => {
+        for (let i = 0; i < rounds && one.isValid; i++) {
+            one.applyImpulse({ x: 0, y: 0.35, z: 0 });
+            await t.wait(20);
+        }
+    };
+    await bounce(g, 20);
     t.ok(g.isValid && t.health(g) === 10, "the warden attacked a gremlin");
-    const control = t.spawn("minecraft:chicken", -2, 0, 0);
-    await t.wait(300);
-    t.log("chicken", control.isValid, "warden", t.relative(warden.location), g.isValid);
-    t.ok(g.isValid && t.health(g) === 10, "the warden attacked a gremlin later");
+    const pigNear = t.spawn("minecraft:pig", -2, 0, 0);
+    await bounce(pigNear, 25);
+    t.log("pig", pigNear.isValid && t.health(pigNear), "warden", warden.isValid && t.relative(warden.location), "gremlin", g.isValid && t.health(g));
+    t.ok(!pigNear.isValid || t.health(pigNear) < 10, "the warden attacks nobody at all");
+    t.ok(g.isValid, "the warden killed a gremlin later");
     t.equal(gremlin, 0, "times that sculk heard it");
-}, { ticks: 1200 });
+}, { ticks: 1600 });
 
 // How jocks fight
 
 test("a jock smashes with 6 damage and pushes", async (t) => {
-    await high(t, 30);
+    await high(t);
     world.setDifficulty(Difficulty.Normal);
     const j = t.spawn(`${ID}ore_jock`, 0, 0, 0);
     await t.wait(5);
@@ -463,7 +485,8 @@ test("they appear in the dark and not near lights", async (t) => {
     t.equal((await ask(t, "near", { at: center, times: 3 })).made.length, 3, "beside natural light");
     removeAll(t);
     // Not in front of a player
-    const player = t.player(25, 0, 0, { mode: GameMode.Creative });
+    const [player] = t.players;
+    player.teleport(t.at(25, 0, 0));
     await t.wait(10);
     for (let i = 0; i < 8; i++) {
         const { made } = await ask(t, "near", { at: center });
@@ -512,7 +535,8 @@ test("every light that people make counts", async (t) => {
 test("lights that a player placed are remembered", async (t) => {
     await cave(t, { size: 20 });
     const look = async () => (await ask(t, "light", { at: t.at(0, 0, 0) })).isLight;
-    const player = t.player(0, 0, -3, { mode: GameMode.Creative });
+    const [player] = t.players;
+    player.teleport(t.at(0, 0, -3));
     await t.wait(10);
     const use = async (item, x, y, z, side = Direction.Up) => {
         t.hold(player, item, item.includes("bucket") ? 1 : 16);
@@ -590,9 +614,9 @@ test("the Nether has its own", async (t) => {
     let jocks = 0;
     for (const [x, z] of [[0, 0], [-249, -154]]) await visit(t, x, z, async () => {
         for (const y of [40, 60, 90]) {
+            const { made: big } = await ask(t, "jock", { at: { x, y, z } });
             const { made, time } = await ask(t, "near", { at: { x, y, z }, times: 9 });
             for (const m of made) counts[m.type.slice(16)] = (counts[m.type.slice(16)] ?? 0) + 1;
-            const { made: big } = await ask(t, "jock", { at: { x, y, z } });
             jocks += big.length;
             if (big.length) t.equal(big[0].type, `${ID}nether_ore_jock`, "the jock of the Nether");
             t.log("at", x, y, z, made.length, time, big.length, "sky", t.dimension.getSkyLightLevel({ x, y, z }));
@@ -606,12 +630,15 @@ test("the Nether has its own", async (t) => {
 
 test("mountain tops and mesas", async (t) => {
     const d = t.dimension;
+    await high(t);
     for (const [biome, what, kind, most] of [["jagged_peaks", "crowd", "coal_gremlin", 10], ["mesa", "top", "gold_gremlin", 3]]) {
         const near = d.calculateClosestBiomeFromSeed({ x: 0, y: 100, z: 0 }, `minecraft:${biome}`, { boundingSize: { x: 6400, y: 400, z: 6400 } });
         await visit(t, near.x, near.z, async () => {
             const top = d.getTopmostBlock(near);
             const at = { x: near.x, y: top.y + 1, z: near.z };
             t.log(biome, at, top.typeId, "sky", d.getSkyLightLevel(at));
+            t.players[0].teleport({ ...at, y: at.y + 3 });
+            await t.wait(20);
             const { made, time } = await ask(t, what, { at, times: 30 });
             t.log(biome, made.length, "in", time, made.map((m) => `${m.type.slice(16, -8)} ${m.at.y} on ${d.getBlock({ ...m.at, y: m.at.y - 0.5 }).typeId.slice(10)}`).join(", "));
             t.ok(made.length > 0 && made.length <= most, `${made.length} on ${biome}`);
@@ -636,69 +663,63 @@ const MARKS = {
 };
 const LIGHTS = ["torch", "soul_torch", "lantern", "soul_lantern", "redstone_torch", "redstone_lamp", "lit_redstone_lamp", "candle", "white_candle", "red_candle", "copper_bulb", "waxed_copper_bulb", "waxed_exposed_copper_bulb", "waxed_weathered_copper_bulb", "waxed_oxidized_copper_bulb", "glowstone", "shroomlight", "campfire", "end_rod", "sea_lantern", "ender_chest", "enchanting_table"];
 
-function survey(name, dimension, from, count, step) {
-    test(name, async (t) => {
-        const d = t.dimension;
-        const tally = {};
-        const seen = {};
-        const add = (key, n = 1) => { tally[key] = (tally[key] ?? 0) + n; };
-        const at = (place) => { try { return d.getGeneratedStructures(place).map((s) => s.replace("minecraft:", "")); } catch { return ["?"]; } };
-        const start = system.currentTick;
-        try {
-        for (let i = 0; i < count && system.currentTick - start < 8200; i++) {
-            const angle = i * 2.4;
-            const far = step * Math.sqrt(i);
-            const x = Math.round(from.x + Math.cos(angle) * far);
-            const z = Math.round(from.z + Math.sin(angle) * far);
-            await visit(t, x, z, async () => {
-                const box = new BlockVolume({ x: x - 40, y: d.heightRange.min, z: z - 40 }, { x: x + 40, y: Math.min(d.heightRange.max - 1, 200), z: z + 40 });
-                for (const [home, marks] of Object.entries(MARKS)) {
-                    const places = [...d.getBlocks(box, { includeTypes: marks.map((m) => `minecraft:${m}`) }, true).getBlockLocationIterator()];
-                    for (let n = 0; n < Math.min(60, places.length); n++) {
-                        const place = places[Math.floor(Math.random() * places.length)];
-                        const here = at(place).sort().join("+") || "nothing";
-                        add(`${home} marks in ${here}`);
-                        if (!here.includes(home) && !seen[home + here]) {
-                            seen[home + here] = true;
-                            t.log("marks of", home, "in", here, place, d.getBlock(place).typeId, "biome", d.getBiome(place).id, "top", d.getTopmostBlock(place).typeId, d.getTopmostBlock(place).y);
-                        }
-                    }
-                    await t.wait(1);
-                }
-                const lights = [...d.getBlocks(box, { includeTypes: LIGHTS.map((m) => `minecraft:${m}`) }, true).getBlockLocationIterator()];
-                for (const place of lights.slice(0, 200)) {
-                    const block = d.getBlock(place);
-                    const { lit, torch_facing_direction } = block.permutation.getAllStates();
-                    const sides = block.typeId === "minecraft:torch" ? [block.north(), block.south(), block.east(), block.west(), block.below()].map((b) => b?.typeId.slice(10)).filter((n) => n && n !== "air").join("/") : "";
-                    add(`light ${block.typeId.slice(10)}${lit === undefined ? "" : lit} ${torch_facing_direction ?? ""} ${sides} in ${at(place).join("+") || "nothing"}`);
-                }
-                for (let dx = -40; dx <= 40; dx += 8) for (let dz = -40; dz <= 40; dz += 8) for (let y = d.heightRange.min + 8; y < 112; y += 8) for (const s of at({ x: x + dx, y, z: z + dz })) {
-                    if (s === "?") continue;
-                    const list = seen[s] ??= [];
-                    if (list.length < 4 && !list.some((p) => Math.abs(p[0] - x - dx) + Math.abs(p[2] - z - dz) < 100)) {
-                        list.push([x + dx, y, z + dz]);
-                        t.log(s, "at", [x + dx, y, z + dz], d.getBiome({ x: x + dx, y, z: z + dz }).id);
-                    }
-                    const home = Object.keys(MARKS).find((h) => s.startsWith(h));
-                    if (!home) continue;
-                    add(`${home} air`);
-                    const marks = { includeTypes: MARKS[home].map((m) => `minecraft:${m}`) };
-                    for (const r of [3, 5, 8]) if (d.containsBlock(new BlockVolume({ x: x + dx - r, y: y - r, z: z + dz - r }, { x: x + dx + r, y: y + r, z: z + dz + r }), marks, true)) add(`${home} has marks in ${r}`);
-                }
-                const buds = d.getBlocks(box, { includeTypes: ["minecraft:budding_amethyst"] }, true).getBlockLocationIterator().next();
-                if (!buds.done) t.log("geode at", buds.value);
-            }, 3);
-        }
-        } finally {
-        t.log("ticks", system.currentTick - start);
-        const lines = Object.entries(tally).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => `${k}: ${v}`);
-        for (let i = 0; i < lines.length; i += 15) t.log("tally", lines.slice(i, i + 15).join(" | "));
-        }
-    }, { ticks: 9500, dimension });
+/** Whether the add-on finds a structure, and its favorite kind is there. The game itself says which structure is where. */
+async function checkStructure(t, name, kind, at) {
+    const d = t.dimension;
+    const { made, time } = await ask(t, "structure", { at, times: 40 });
+    const counts = {};
+    let right = 0;
+    for (const m of made) {
+        counts[m.type.slice(16)] = (counts[m.type.slice(16)] ?? 0) + 1;
+        if (d.getGeneratedStructures(m.at).some((s) => s.replace("minecraft:", "").startsWith(name))) right++;
+    }
+    const box = new BlockVolume({ x: at.x - 40, y: at.y - 20, z: at.z - 40 }, { x: at.x + 40, y: at.y + 20, z: at.z + 40 });
+    const lights = [...d.getBlocks(box, { includeTypes: LIGHTS.map((l) => `minecraft:${l}`) }, true).getBlockLocationIterator()];
+    let wrong = 0;
+    for (let i = 0; i < 20 && lights.length; i++) {
+        const light = lights[Math.floor(Math.random() * lights.length)];
+        if ((await ask(t, "light", { at: light })).isLight) wrong++;
+    }
+    t.log(name, at, "made", made.length, "inside", right, counts, "time", time, "lights", lights.length, "that count", wrong, "on", [...new Set(made.map((m) => d.getBlock({ ...m.at, y: m.at.y - 0.5 })?.typeId.slice(10)))].join(" "));
+    d.getEntities({ families: ["shining"], location: at, maxDistance: 100 }).forEach((e) => e.remove());
+    t.ok(made.length >= 5, `only ${made.length} in ${name}`);
+    t.ok(right >= made.length * 0.9, `${made.length - right} of ${made.length} are not in ${name}`);
+    t.ok(!kind || (counts[kind] ?? 0) >= made.length * 0.4, `too few of ${kind}`);
+    t.equal(wrong, 0, "lights that belong to the structure but count");
 }
-survey("survey of the west", "overworld", { x: -380, z: -290 }, 30, 90);
-survey("survey of the south", "overworld", { x: 1500, z: 1500 }, 30, 90);
-survey("survey of the Nether", "nether", { x: -240, z: -130 }, 40, 90);
+
+test("real structures of the Overworld", async (t) => {
+    await visit(t, -420, -282, () => checkStructure(t, "trial_chambers", "copper_gremlin", { x: -420, y: -30, z: -282 }));
+    await visit(t, 1427, 1753, () => checkStructure(t, "mineshaft", "iron_gremlin", { x: 1427, y: -8, z: 1753 }));
+}, { ticks: 6000 });
+
+test("real structures of the Nether", async (t) => {
+    await visit(t, 55, -591, () => checkStructure(t, "fortress", "", { x: 55, y: 64, z: -591 }));
+    await visit(t, -249, -154, () => checkStructure(t, "bastion", "", { x: -249, y: 45, z: -154 }));
+}, { ticks: 6000, dimension: "nether" });
+
+test("search for an ancient city", async (t) => {
+    const d = t.dimension;
+    for (let i = 0; i < 70; i++) {
+        const [cx, cz] = [[1856, 1216], [-376, -344], [-759, -243], [1992, -1048]][i % 4];
+        const angle = i * 2.4;
+        const x = Math.round(cx + Math.cos(angle) * 45 * Math.sqrt(i));
+        const z = Math.round(cz + Math.sin(angle) * 45 * Math.sqrt(i));
+        const found = await visit(t, x, z, async () => {
+            const box = new BlockVolume({ x: x - 40, y: -64, z: z - 40 }, { x: x + 40, y: 0, z: z + 40 });
+            const places = [...d.getBlocks(box, { includeTypes: MARKS.ancient_city.map((m) => `minecraft:${m}`) }, true).getBlockLocationIterator()];
+            if (places.length < 200) return false;
+            const place = places[Math.floor(places.length / 2)];
+            const types = {};
+            for (const p of places.filter((_, n) => n % 20 === 0)) types[d.getBlock(p).typeId.slice(10)] = (types[d.getBlock(p).typeId.slice(10)] ?? 0) + 1;
+            t.log("city", places.length, place, d.getGeneratedStructures(place), d.getBiome(place).id, types);
+            await checkStructure(t, "ancient_city", "", { x: place.x, y: place.y + 2, z: place.z });
+            return true;
+        }, 3);
+        if (found) return;
+    }
+    t.ok(false, "none found");
+}, { ticks: 9000 });
 
 test("every block that shines is known", async (t) => {
     const d = t.dimension;

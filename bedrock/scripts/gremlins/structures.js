@@ -25,7 +25,8 @@ function structuresOf(dimension) {
     if (dimension.id === "minecraft:overworld") return overworld ??= [
         { home: HOMES.ancient_city, biome: "minecraft:deep_dark", marks: known("deepslate_tiles", "cracked_deepslate_tiles", "deepslate_bricks", "cracked_deepslate_bricks", "chiseled_deepslate", "polished_deepslate", "reinforced_deepslate", "gray_wool") },
         { home: HOMES.trial_chambers, marks: known("tuff_bricks", "chiseled_tuff_bricks", "chiseled_tuff", "polished_tuff", "trial_spawner", "vault") },
-        { home: HOMES.mineshaft, isInRock: true, marks: known("oak_fence", "dark_oak_fence", "rail", "web") },
+        // Trial chambers have cobwebs too.
+        { home: HOMES.mineshaft, isInRock: true, without: known("tuff_bricks"), marks: known("oak_fence", "dark_oak_fence", "rail", "web") },
     ];
     if (dimension.id === "minecraft:nether") return nether ??= [
         { home: HOMES.fortress, marks: known("nether_brick", "nether_brick_fence", "nether_brick_stairs") },
