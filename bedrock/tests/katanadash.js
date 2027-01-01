@@ -1301,17 +1301,15 @@ test("Fire Aspect", async (t) => {
 }, { ticks: 2600 });
 
 test("who burns to death", async (t) => {
-    const player = await fighter(t), deaths = [], found = {};
-    const listener = world.afterEvents.entityDie.subscribe(({ deadEntity, damageSource }) => deaths.push({ id: deadEntity.id, cause: damageSource.cause, tick: system.currentTick }));
+    const player = await fighter(t), deaths = new Map(), found = {};
+    const listener = world.afterEvents.entityDie.subscribe(({ deadEntity, damageSource }) => void deaths.set(deadEntity.id, damageSource.cause));
     t.cleanup.push(() => world.afterEvents.entityDie.unsubscribe(listener));
-    // Neither the hit nor the bleeding kills it, only the fire does that, like the sun that burns a zombie. All of the cut counts on top of it
-    for (const [name, how, health, before] of /** @type {[string, "sword" | "dash", number, number][]} */ ([["a sword", "sword", 9.5, 0], ["a sword, burnt before", "sword", 9.5, 1], ["a dash", "dash", 13.5, 0], ["a dash, burnt before", "dash", 14.5, 1]])) {
-        const husk = still(t, "husk", 0, 3), main = made(how === "sword" ? SWORD : DASH, 0, { fire_aspect: 2 }), burn = () => before && hit(husk, before, Cause.fireTick);
-        t.entities("minecraft:xp_orb").forEach((orb) => orb.remove());
-        const xp = player.getTotalXp();
+    // Neither the hit nor the bleeding kills them, only the fire. The game pays for that if it knows who lit them, also if something else burnt them right before
+    for (const [name, how, health, before] of /** @type {[string, "sword" | "dash" | "nobody", number, number][]} */ ([["a sword", "sword", 9.5, 0], ["a sword, burnt before", "sword", 9.5, 1], ["a dash", "dash", 13.5, 0], ["a dash, burnt before", "dash", 14.5, 1], ["nobody", "nobody", 2.5, 1]])) {
+        const husk = still(t, "husk", 0, 3), { id } = husk, main = made(how === "sword" ? SWORD : DASH, 0, { fire_aspect: 2 }), xp = player.getTotalXp(), losses = [];
+        const burn = () => before && hit(husk, before, Cause.fireTick), look = () => void losses.push(round(health - healthOf(husk).currentValue));
         await t.wait(3);
         healthOf(husk).setCurrentValue(health);
-        const start = system.currentTick, { id } = husk, losses = [], look = () => void losses.push(husk.isValid ? round(health - healthOf(husk).currentValue) : "-");
         if (how === "dash") await dash(t, player, { main, each: (i) => {
             if (i === 0) burn();
             look();
@@ -1322,19 +1320,19 @@ test("who burns to death", async (t) => {
             await t.wait(12);
             burn();
             await t.wait(3);
-            player.attackEntity(husk);
+            if (how === "sword") player.attackEntity(husk);
+            else husk.setOnFire(8);
         }
-        await t.until(() => {
-            look();
-            return deaths.some((death) => death.id === id);
-        }, 140, `the death of a husk after ${name}`);
-        await t.wait(40);
-        const death = deaths.find((death) => death.id === id);
-        t.log(name, losses.join(" "), "dead after", death.tick - start);
-        found[name] = [death.cause, t.entities("minecraft:xp_orb").length + player.getTotalXp() - xp];
+        await t.until(() => deaths.has(id), 140, `the death of a husk after ${name}`);
+        await t.wait(25);
+        player.teleport(t.at(0.5, 0, 3.5));
+        await t.until(() => !t.entities("minecraft:xp_orb").length, 100, "all of the xp");
+        found[name] = [deaths.get(id), player.getTotalXp() - xp];
+        // It comes so soon after the burn that the game would only count how much stronger it is
+        if (how === "dash" && before) t.ok(losses[0] === 1 && losses.slice(0, 10).some((lost) => lost > 6), `what a dash does then: ${losses}`);
     }
     t.log("who did it, and the xp for it", found);
-    for (const [name, [cause, xp]] of Object.entries(found)) t.ok(cause === Cause.fireTick && xp > 0, `a husk after ${name}: ${cause}, ${xp} xp`);
+    same(t, found, { "a sword": [Cause.fireTick, 5], "a sword, burnt before": [Cause.fireTick, 5], "a dash": [Cause.fireTick, 5], "a dash, burnt before": [Cause.fireTick, 5], nobody: [Cause.fireTick, 0] }, "who did it, and the xp for it");
 }, { ticks: 1200 });
 
 test("Knockback", async (t) => {

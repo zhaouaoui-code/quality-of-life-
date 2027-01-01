@@ -94,6 +94,7 @@ function ask(player, target, strength, below = 0) {
 system.run(() => world.beforeEvents.entityHurt.subscribe((event) => {
     if (event.hurtEntity.id !== question.id) return;
     question.did = event.damage;
+    // The game still remembers who it was, for their anger and for what the player gets if they die later
     if (!question.below) event.cancel = true;
     else if (event.damage < question.below) event.damage = SCRATCH;
 }));
