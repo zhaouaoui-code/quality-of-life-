@@ -198,3 +198,46 @@ restartTest("things that fly", async (t) => {
     }
     t.equal(t.carried(player, `${Q}obsidian_shuriken`), stuck.length, "shuriken that were picked up");
 });
+
+restartTest("tame goats", async (t) => {
+    const player = t.player(0, 0, 0, { name: "goatherd" });
+    for (const [name, x, health] of [["follows", 3, 17], ["stays", -3, 25]]) {
+        const goat = t.spawn("minecraft:goat", x, 0, 0);
+        await t.wait(3);
+        goat.getComponent("minecraft:tameable").tame(player);
+        await t.wait(3);
+        goat.nameTag = name;
+        goat.triggerEvent(`${Q}goat_${name}`);
+        goat.getComponent("minecraft:health").setCurrentValue(health);
+    }
+    await t.together();
+    return player.id;
+}, async (t, before) => {
+    const player = t.player(0, 0, 0, { name: "goatherd" });
+    await t.wait(20);
+    const goats = ["follows", "stays"].map((name) => t.entities("minecraft:goat").find((goat) => goat.nameTag === name));
+    t.ok(goats.every((goat) => goat), "they are gone");
+    for (const goat of goats) {
+        t.equal(goat.getProperty(`${Q}goat`), goat.nameTag, "what it does");
+        t.equal(goat.getComponent("minecraft:tameable").tamedToPlayerId, before, "its owner");
+        t.equal(goat.getComponent("minecraft:health").effectiveMax, 30, "its health at most");
+    }
+    t.equal(goats.map((goat) => t.health(goat)).join(), "17,25", "health");
+    t.log("the same player", player.id === before);
+    // What spares pets knows that goats can be some too
+    const own = t.spawn("minecraft:goat", 0, 0, 5), cow = t.spawn("minecraft:cow", 2, 0, 5), wild = t.spawn("minecraft:goat", -2, 0, 5);
+    await t.wait(3);
+    own.getComponent("minecraft:tameable").tame(player);
+    await t.wait(3);
+    own.triggerEvent(`${Q}goat_stays`);
+    const ball = t.dimension.spawnEntity(`${Q}wave_ball`, t.at(1.5, 3, 5.5)), shot = ball.getComponent("minecraft:projectile");
+    shot.owner = player;
+    shot.shoot({ x: 0, y: -0.5, z: 0 });
+    await t.wait(30);
+    t.ok(t.health(cow) < 10 && t.health(wild) < 10, `a wave ball hurts others: ${t.health(cow)} ${t.health(wild)}`);
+    t.equal(t.health(own), 30, "but not the goat of its owner");
+    for (const other of [cow, wild]) other.remove();
+    const husk = t.spawn("minecraft:husk", 8, 0, 0);
+    player.addEffect("resistance", 20000, { amplifier: 4, showParticles: false });
+    await t.until(() => !husk.isValid || t.health(husk) < 20, 200, "it still rams");
+});

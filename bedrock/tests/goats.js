@@ -1,4 +1,4 @@
-import { GameMode, system, world } from "@minecraft/server";
+import { GameMode, ItemStack, system, world } from "@minecraft/server";
 import { test } from "./harness.js";
 
 const GOAT = "minecraft:goat", BERRIES = "quality_of_life:coffee_berries";
@@ -26,66 +26,53 @@ async function use(t, player, one, item, amount = 16) {
     if (item) t.hold(player, item, amount);
     else player.getComponent("minecraft:inventory").container.setItem(player.selectedSlotIndex, undefined);
     await t.wait(2);
-    const did = player.interactWithEntity(one);
+    player.interactWithEntity(one);
     await t.wait(2);
-    return { did, used: item ? amount - (t.held(player)?.amount ?? 0) : 0 };
+    return item ? amount - (t.held(player)?.amount ?? 0) : 0;
+}
+
+/** Hits somebody with an empty hand, from near by. */
+async function hit(t, player, other) {
+    player.lookAtEntity(other);
+    await t.wait(2);
+    player.attackEntity(other);
 }
 
 const distance = (a, b) => Math.hypot(a.location.x - b.location.x, a.location.z - b.location.z);
-const about = (one) => ({ parts: one.getComponents().map((c) => c.typeId.replace("minecraft:", "")).join(" "), health: one.getComponent("minecraft:health").currentValue, max: one.getComponent("minecraft:health").effectiveMax,
-    speed: one.getComponent("minecraft:movement").currentValue, tamed: one.getComponent("minecraft:tameable")?.isTamed, owner: one.getComponent("minecraft:tameable")?.tamedToPlayerId, owner2: one.getComponent("minecraft:is_tamed")?.tamedToPlayerId });
-
 const state = (one) => one.getProperty("quality_of_life:goat");
 const ownerOf = (one) => one.getComponent("minecraft:tameable")?.tamedToPlayerId;
+const most = (one) => one.getComponent("minecraft:health").effectiveMax;
+/** Nothing hurts them, but it still counts as a hit. */
+const protect = (...entities) => entities.forEach((entity) => entity.addEffect("resistance", 20000, { amplifier: 4, showParticles: false }));
 
 /** Writes down all that gets hurt on this land. */
 function hurts(t) {
     const list = [];
     const listener = world.afterEvents.entityHurt.subscribe(({ hurtEntity, damage, damageSource }) => {
         if (!hurtEntity.isValid || Math.abs(hurtEntity.location.x - t.origin.x) > 70) return;
-        list.push({ tick: t.now, who: hurtEntity.typeId.replace("minecraft:", ""), damage: +damage.toFixed(2), by: damageSource.damagingEntity?.typeId.replace("minecraft:", ""), cause: damageSource.cause, at: t.relative(hurtEntity.location) });
+        list.push({ tick: system.currentTick, entity: hurtEntity, who: hurtEntity.typeId.replace("minecraft:", ""), damage, by: damageSource.damagingEntity?.typeId.replace("minecraft:", "") });
     });
     t.cleanup.push(() => world.afterEvents.entityHurt.unsubscribe(listener));
     return list;
 }
-const short = ({ x, z }) => `${x.toFixed(1)} ${z.toFixed(1)}`;
+const rams = (list) => list.filter((hurt) => hurt.by === "goat");
 
-/** Watches for a while who is where. */
-async function watch(t, ticks, step, ...entities) {
-    const lines = [];
-    for (let i = 0; i < ticks; i++) {
-        t.now = i;
-        if (i % step === 0) lines.push(`${i}: ${entities.map((e) => (e.isValid ? short(t.relative(e.location)) + (e.target ? `>${e.target.typeId.slice(10)}` : "") : "gone")).join(" | ")}`);
+/** Writes down what a goat hits, how far that flies, and when it lowers its head. */
+async function fight(t, one, other, ticks) {
+    const list = hurts(t), log = [], heads = [], start = system.currentTick;
+    const listener = world.afterEvents.dataDrivenEntityTrigger.subscribe(({ entity }) => void (entity.id === one.id && heads.push(system.currentTick - start)), { eventTypes: ["quality_of_life:goat_lowers_head"] });
+    t.cleanup.push(() => world.afterEvents.dataDrivenEntityTrigger.unsubscribe(listener));
+    for (let i = 0, seen = 0; i < ticks; i++) {
         await t.wait(1);
-    }
-    return lines;
-}
-
-/** What a goat does to those that it hits. */
-async function rams(t, one, other, ticks, extra) {
-    const list = hurts(t), log = [], way = [];
-    for (let i = 0; i < ticks; i++) {
-        t.now = i;
-        const before = list.length;
-        await t.wait(1);
-        extra?.(i);
-        for (const hit of list.slice(before)) if (hit.by === "goat") {
-            const from = other.isValid ? t.relative(other.location) : hit.at, v = other.isValid ? other.getVelocity() : undefined;
-            const entry = { tick: i, damage: hit.damage, cause: hit.cause, at: short(from), v: v && [v.x, v.y, v.z].map((n) => +n.toFixed(2)) };
-            log.push(entry);
-            void (async () => {
-                for (let j = 0; j < 30; j++) {
-                    await t.wait(1);
-                    if (!other.isValid) return;
-                    const now = t.relative(other.location);
-                    entry.flew = Math.max(entry.flew ?? 0, +Math.hypot(now.x - from.x, now.z - from.z).toFixed(1));
-                }
-                entry.angry = other.target?.typeId;
-            })();
+        for (; seen < list.length; seen++) {
+            if (list[seen].by !== "goat") continue;
+            log.push({ tick: list[seen].tick - start, who: list[seen].who, damage: +list[seen].damage.toFixed(2), from: other.isValid ? other.location : undefined, flew: 0 });
         }
-        if (i % 10 === 0 && one.isValid && other.isValid) way.push(`${i}: ${distance(one, other).toFixed(1)} ${state(one)} ${t.health(one)}`);
+        const last = log[log.length - 1];
+        if (last?.from && other.isValid) last.flew = Math.max(last.flew, +Math.hypot(other.location.x - last.from.x, other.location.z - last.from.z).toFixed(1));
     }
-    return { log, way, health: one.isValid ? t.health(one) : "dead", hurt: list.filter((hit) => hit.who === "goat").length, xp: t.entities("minecraft:xp_orb").length };
+    for (const entry of log) delete entry.from;
+    return { log, heads, health: one.isValid ? t.health(one) : 0 };
 }
 
 /** What the add-on tells about a goat, such as what its owner reads. */
@@ -103,24 +90,22 @@ function told(t, one) {
 test("taming, feeding and healing", async (t) => {
     const p = t.player(0, 0, 0);
     await t.wait(20);
-    let fed = 0;
     const goats = 20;
+    let fed = 0;
     for (let i = 0; i < goats; i++) {
         const one = await goat(t, 5 + (i % 4) * 3, Math.floor(i / 4) * 3 - 8);
-        let n = 0;
-        for (; n < 40 && state(one) === "wild"; n++) t.equal((await use(t, p, one, BERRIES)).used, 1, "berries for one try");
+        for (; fed < 200 && state(one) === "wild"; fed++) t.equal(await use(t, p, one, BERRIES), 1, "berries for one try");
         t.equal(ownerOf(one), p.id, "its owner");
         t.equal(t.health(one), 30, "health when it is tame");
-        fed += n;
         if (i === 0) {
             const says = told(t, one);
-            t.equal((await use(t, p, one, BERRIES)).used, 0, "berries for one that is well");
+            t.equal(await use(t, p, one, BERRIES), 0, "berries for one that is well");
             one.getComponent("minecraft:health").setCurrentValue(23);
-            t.equal((await use(t, p, one, BERRIES)).used, 1, "berries for a hurt one");
+            t.equal(await use(t, p, one, BERRIES), 1, "berries for a hurt one");
             t.equal(t.health(one), 27, "health after one berry");
-            t.equal((await use(t, p, one, BERRIES)).used, 1, "berries for a hurt one");
+            t.equal(await use(t, p, one, BERRIES), 1, "berries for a hurt one");
             t.equal(t.health(one), 30, "health after two berries");
-            t.log("told", says);
+            t.equal(says.length, 2, "how often there are hearts");
         }
         one.remove();
     }
@@ -146,14 +131,28 @@ test("staying and following", async (t) => {
     t.equal(state(one), "stays", "after the hand of somebody else");
     await use(t, p, one, "minecraft:bucket", 1);
     t.equal(t.held(p)?.typeId, "minecraft:milk_bucket", "milk");
+    const tag = new ItemStack("minecraft:name_tag");
+    tag.nameTag = "Espresso";
+    await use(t, p, one, tag, 1);
+    t.equal(one.nameTag, "Espresso", "its name");
     await use(t, p, one);
     t.equal(state(one), "follows", "after an empty hand");
     p.teleport(t.at(30, 0, 20));
     await t.until(() => distance(one, p) < 5, 100, "it follows");
-    t.log("says", says);
     t.equal(says.map((s) => s.says.split(".").pop()).join(" "), "stays follows", "what the owner reads");
     t.ok(says.every((s) => s.to === p.id), "who reads it");
-}, { ticks: 1200 });
+
+    await use(t, p, one, "minecraft:lead", 1);
+    const lead = one.getComponent("minecraft:leashable");
+    t.ok(lead.isLeashed, "it takes no lead");
+    t.equal(state(one), "follows", "after a lead");
+    lead.leashTo(q);
+    q.teleport({ ...one.location, x: one.location.x + 2 });
+    await t.wait(5);
+    p.teleport(t.at(-30, 0, -20));
+    await t.wait(100);
+    t.log("on the lead of somebody else", lead.isLeashed, "away from", distance(one, q), "and its owner", distance(one, p));
+}, { ticks: 1600 });
 
 test("following on foot", async (t) => {
     const p = t.player(0, 0, 0);
@@ -161,128 +160,234 @@ test("following on foot", async (t) => {
     const one = await own(t, p, await goat(t, 3, 0));
     p.isSprinting = true;
     p.moveToLocation(t.at(36, 0, 0), { speed: 1 });
-    t.log("walks", await watch(t, 200, 10, one, p));
+    let jump = 0;
+    for (let i = 0; i < 200; i++) {
+        const before = one.location.x;
+        await t.wait(1);
+        jump = Math.max(jump, Math.abs(one.location.x - before));
+    }
+    t.near(t.relative(p.location).x, 36, 1, "where the player is");
     t.ok(distance(one, p) < 11, `it is near: ${distance(one, p)}`);
+    t.ok(jump < 2, `it walks: ${jump} blocks at once`);
 }, { ticks: 600 });
 
-for (const [name, type, x, screams] of [["a husk", "minecraft:husk", 9], ["a husk near by", "minecraft:husk", 2], ["a creeper", "minecraft:creeper", 9], ["a zombie", "minecraft:zombie", 9, true]]) test(`ramming ${name}`, async (t) => {
+for (const [name, type, x, screams] of /** @type {[string, string, number, boolean?][]} */ ([["a husk", "husk", 9], ["a husk near by", "husk", 2], ["a creeper", "creeper", 9], ["a zombie", "zombie", 9, true]])) test(`ramming ${name}`, async (t) => {
     const p = t.player(0, 0, 0);
     await t.wait(20);
-    if (type === "minecraft:zombie") t.fill(-20, 6, -20, 20, 6, 20, "minecraft:glass");
+    if (type === "zombie") t.fill(-20, 6, -20, 20, 6, 20, "minecraft:stone");
     const one = await own(t, p, screams ? await goat(t, -2, 0, "minecraft:born_screamer") : await goat(t, -2, 0));
-    p.addEffect("resistance", 20000, { amplifier: 4, showParticles: false });
-    const other = t.spawn(type, x, 0, 0);
-    other.addEffect("fire_resistance", 20000, { showParticles: false });
-    t.log(await rams(t, one, other, 600));
+    protect(p);
+    const other = t.spawn(`minecraft:${type}`, x, 0, 0);
+    const { log, heads, health } = await fight(t, one, other, 600);
+    t.log("hits", log, "lowers its head", heads, "health", health, "experience", t.entities("minecraft:xp_orb").length);
+    t.ok(!other.isValid, "it doesn't win");
+    t.ok(log.length === 4 && log.every((ram) => ram.who === type), "four rams are enough");
+    t.ok(log.every((ram) => ram.damage > 5.5 && ram.damage <= 6), "damage");
+    t.ok(log.slice(1).every((ram, i) => ram.tick - log[i].tick >= 80), "it rests for four seconds");
+    t.ok(log.slice(0, 3).every((ram) => ram.flew >= 5), "they fly far away");
+    t.ok(log.every((ram) => heads.some((tick) => tick < ram.tick && tick > ram.tick - 60)), "it lowers its head");
+    t.ok(health >= 15, `its health: ${health}`);
 }, { ticks: 900 });
 
-test("what makes others angry", async (t) => {
-    const p = t.player(0, 0, 0, { mode: GameMode.Creative });
+test("enemies fly past the owner", async (t) => {
+    const p = t.player(0, 0, 0);
     await t.wait(20);
-    const one = await own(t, p, await goat(t, -2, 0));
-    one.triggerEvent("quality_of_life:goat_stays");
-    for (const cause of ["ramAttack", "entityAttack", "none", "contact", "ramAttack"]) {
-        const husk = t.spawn("minecraft:husk", 6, 0, 0);
-        await t.wait(10);
-        husk.applyDamage(5, { cause, damagingEntity: one });
-        await t.wait(10);
-        t.log(cause, t.health(husk), "angry with", husk.target?.typeId);
-        husk.applyDamage(50, { cause, damagingEntity: one });
-        await t.wait(30);
-        t.log("xp", t.entities("minecraft:xp_orb").length);
-        for (const orb of t.entities("minecraft:xp_orb")) orb.remove();
+    const one = await own(t, p, await goat(t, 9, 0.2)), cow = t.spawn("minecraft:cow", 2, 0, 0);
+    cow.addEffect("slowness", 2000, { amplifier: 10, showParticles: false });
+    await t.wait(5);
+    await hit(t, p, cow);
+    const list = hurts(t);
+    await t.until(() => rams(list).length, 100, "it rams the cow");
+    const from = distance(cow, p);
+    let near = from;
+    for (let i = 0; i < 20; i++) {
+        await t.wait(1);
+        near = Math.min(near, distance(cow, p));
     }
-}, { ticks: 1400 });
+    t.log("the goat is", distance(one, p), "the cow was", from, "never nearer than", near, "and is", distance(cow, p));
+    t.ok(near > from - 0.5 && distance(cow, p) > from + 2, "the cow flies at the owner");
+});
 
 test("a young one", async (t) => {
     const p = t.player(0, 0, 0);
     await t.wait(20);
     const one = t.spawn(GOAT, -2, 0, 0, { spawnEvent: "minecraft:entity_born" });
     await t.wait(5);
-    await own(t, p, one);
-    p.addEffect("resistance", 20000, { amplifier: 4, showParticles: false });
+    for (let i = 0; i < 40 && state(one) === "wild"; i++) t.equal(await use(t, p, one, BERRIES), 1, "berries for one try");
+    t.ok(one.hasComponent("minecraft:is_baby"), "berries make it grow");
+    t.equal(most(one), 30, "health");
+    protect(p, one);
     const husk = t.spawn("minecraft:husk", 9, 0, 0);
-    t.log("young", await rams(t, one, husk, 250));
+    const young = await fight(t, one, husk, 200);
     husk.remove();
     one.triggerEvent("minecraft:ageable_grow_up");
     await t.wait(3);
-    t.log("grown", about(one));
-    t.log("grown", await rams(t, one, t.spawn("minecraft:husk", 9, 0, 0), 250));
+    t.equal(ownerOf(one), p.id, "its owner when it is grown");
+    const grown = await fight(t, one, t.spawn("minecraft:husk", 9, 0, 0), 200);
+    t.log("young", young, "grown", grown);
+    t.ok(young.log.length && young.log.every((ram) => ram.damage > 2.7 && ram.damage <= 3 && ram.flew > 1), "a young one rams a little");
+    t.ok(grown.log.length && grown.log.every((ram) => ram.damage > 5.5 && ram.damage <= 6), "a grown one rams as hard as others");
+    await use(t, p, one);
+    t.equal(state(one), "stays", "after an empty hand");
 }, { ticks: 1200 });
 
+/** Whom it rams when its owner hit them. */
+const ATTACKED = { cow: true, zombie_pigman: true, goat: true, villager_v2: false, iron_golem: false, wolf: false, "goat of its owner": false, cat: false, horse: false, player: true };
 test("what the owner attacks", async (t) => {
-    const p = t.player(0, 0, 0), q = t.player(3, 0, 3);
+    const p = t.player(0, 0, 0), q = t.player(-15, 0, -15);
     await t.wait(20);
-    const one = await own(t, p, await goat(t, -2, 0)), list = hurts(t);
-    for (const type of ["cow", "villager_v2", "iron_golem", "wolf", "goat", "armor_stand", "cat", "horse", "zombie_pigman", "boat", "player"]) {
-        list.length = 0;
+    const list = hurts(t);
+    for (const [name, rammed] of Object.entries(ATTACKED)) {
+        const one = await own(t, p, await goat(t, -2, 0)), type = name.split(" ")[0];
         const other = type === "player" ? q : t.spawn(`minecraft:${type}`, 2, 0, 0);
-        if (type !== "player") q.teleport(t.at(-15, 0, -15)); else q.teleport(t.at(2, 0, 0));
+        if (other === q) q.teleport(t.at(2, 0, 0));
         await t.wait(3);
-        if (["wolf", "goat", "cat"].includes(type)) other.getComponent("minecraft:tameable").tame(p);
-        if (type === "horse") other.getComponent("minecraft:tamemount").tameToPlayer(false, p);
-        p.addEffect("resistance", 200, { amplifier: 4, showParticles: false });
+        if (!rammed) other.getComponent("minecraft:tameable")?.tame(p);
+        other.getComponent("minecraft:tamemount")?.tameToPlayer(false, p);
+        protect(p, other);
         await t.wait(3);
-        p.lookAtEntity(other);
-        await t.wait(2);
-        p.attackEntity(other);
-        const seen = new Set();
-        for (let i = 0; i < 120; i++) { await t.wait(1); if (one.target) seen.add(one.target.typeId); }
-        t.log(type, "hits", list.map(({ who, by, damage }) => `${by} > ${who} ${damage}`), "targets", [...seen]);
-        if (other.isValid && type !== "player") other.remove();
+        list.length = 0;
+        await hit(t, p, other);
+        await t.wait(rammed ? 60 : 100);
+        t.equal(rams(list).some((ram) => ram.entity.id === other.id), rammed, `it rams a ${name}`);
+        t.ok(rams(list).every((ram) => ram.entity.id === other.id), `it hits others than the ${name}`);
+        if (other !== q) other.remove();
+        one.remove();
         p.teleport(t.at(0.5, 0, 0.5));
-        await t.wait(90);
+        await t.wait(20);
     }
 }, { ticks: 3600 });
 
 test("who is left alone", async (t) => {
     const p = t.player(0, 0, 0);
     await t.wait(20);
+    t.wear(p, "Feet", "minecraft:golden_boots");
     const one = await own(t, p, await goat(t, -2, 0)), list = hurts(t);
-    for (const type of ["cow", "zombie_pigman", "enderman", "spider", "piglin", "bee", "iron_golem", "villager_v2", "wolf"]) {
-        list.length = 0;
-        const other = t.spawn(`minecraft:${type}`, 6, 0, 0), seen = new Set();
-        for (let i = 0; i < 120; i++) { await t.wait(1); if (one.target) seen.add(one.target.typeId); }
-        t.log(type, "hits", list, [...seen]);
-        if (other.isValid) other.remove();
+    for (const type of ["cow", "goat", "zombie_pigman", "enderman", "spider", "piglin", "bee", "iron_golem", "villager_v2", "wolf"]) {
+        const other = t.spawn(`minecraft:${type}`, 6, 0, 0);
+        await t.wait(100);
+        t.equal(list.map(({ who, by }) => `${by} > ${who}`).join(), "", `fights with a ${type}`);
+        other.remove();
     }
+    t.fill(-20, 6, -20, 20, 6, 20, "minecraft:stone");
+    protect(p, one);
+    t.spawn("minecraft:spider", 6, 0, 0);
+    await t.until(() => rams(list).length, 200, "it rams spiders in the dark");
 }, { ticks: 2400 });
+
+test("other players", async (t) => {
+    const p = t.player(0, 0, 0), q = t.player(3, 0, 0);
+    await t.wait(20);
+    const one = await own(t, p, await goat(t, -2, 0)), list = hurts(t);
+    protect(p, q);
+    for (const other of [p, one]) {
+        q.teleport({ ...other.location, x: other.location.x + 1.5 });
+        await t.wait(2);
+        await hit(t, q, other);
+        await t.wait(100);
+        t.ok(list.some((hurt) => hurt.entity.id === other.id && hurt.by === "player"), "nobody was hit");
+    }
+    await hit(t, p, one);
+    await t.wait(100);
+    t.equal(rams(list).length, 0, "it rams players");
+}, { ticks: 900 });
+
+test("no fights between players", async (t) => {
+    const p = t.player(0, 0, 0), q = t.player(2, 0, 0);
+    await t.wait(20);
+    await own(t, p, await goat(t, -2, 0));
+    const list = hurts(t);
+    world.gameRules.pvp = false;
+    t.cleanup.push(() => { world.gameRules.pvp = true; });
+    await hit(t, p, q);
+    await t.wait(100);
+    t.equal(list.length, 0, "who is hurt");
+}, { alone: true });
 
 test("kids", async (t) => {
     const p = t.player(0, 0, 0);
     await t.wait(20);
     const one = await own(t, p, await goat(t, 3, 0)), two = await own(t, p, await goat(t, 5, 0));
-    t.equal((await use(t, p, one, "minecraft:wheat")).used + (await use(t, p, two, "minecraft:wheat")).used, 2, "wheat");
+    t.equal(await use(t, p, one, "minecraft:wheat") + await use(t, p, two, "minecraft:wheat"), 2, "wheat");
     let kid;
-    for (let i = 0; i < 300 && !kid; i++) {
-        await t.wait(1);
-        kid = t.entities(GOAT).find((e) => e.id !== one.id && e.id !== two.id);
-    }
-    t.ok(kid, "there is no kid");
+    await t.until(() => (kid = t.entities(GOAT).find((other) => other.id !== one.id && other.id !== two.id)), 300, "there is no kid");
     await t.wait(5);
-    t.log(about(kid), state(kid), one.getComponent("minecraft:variant")?.value, kid.getComponent("minecraft:variant")?.value);
+    t.ok(kid.hasComponent("minecraft:is_baby"), "it isn't young");
     t.equal(ownerOf(kid), p.id, "its owner");
+    t.equal(most(kid), 30, "health");
     t.equal(state(kid), "follows", "what it does");
     await use(t, p, kid);
     t.equal(state(kid), "stays", "after an empty hand");
-}, { ticks: 1600 });
+}, { ticks: 900 });
 
 test("staying goats don't fight", async (t) => {
     const p = t.player(0, 0, 0);
     await t.wait(20);
     const one = await own(t, p, await goat(t, -2, 0)), list = hurts(t);
-    p.addEffect("resistance", 20000, { amplifier: 4, showParticles: false });
-    one.addEffect("resistance", 20000, { amplifier: 4, showParticles: false });
+    protect(p, one);
     const husk = t.spawn("minecraft:husk", 7, 0, 0);
-    await t.until(() => list.some((hit) => hit.by === "goat"), 200, "it rams at first");
+    await t.until(() => rams(list).length, 200, "it rams at first");
     one.triggerEvent("quality_of_life:goat_stays");
     await t.wait(20);
     list.length = 0;
     const { x, z } = one.location;
     await t.wait(200);
-    t.log("moved", Math.hypot(one.location.x - x, one.location.z - z), "target", one.target?.typeId, state(one), "husk", husk.isValid, list.length);
-    t.equal(list.filter((hit) => hit.by === "goat").length, 0, "rams while it stays");
+    t.ok(list.some((hurt) => hurt.entity.id === one.id), "nobody hits it");
+    t.equal(rams(list).length, 0, "rams while it stays");
+    t.near(Math.hypot(one.location.x - x, one.location.z - z), 0, 0.5, "where it stays");
     one.triggerEvent("quality_of_life:goat_follows");
     if (!husk.isValid) t.spawn("minecraft:husk", 7, 0, 0);
-    await t.until(() => list.some((hit) => hit.by === "goat"), 200, "it rams again");
+    await t.until(() => rams(list).length, 200, "it rams again");
+    const from = one.location;
+    one.applyKnockback({ x: 1, z: 0 }, 0.3);
+    await t.wait(10);
+    t.ok(Math.hypot(one.location.x - from.x, one.location.z - from.z) > 0.5, "one that follows can be pushed");
 }, { ticks: 900 });
+
+test("wild goats", async (t) => {
+    const p = t.player(0, 0, 0);
+    await t.wait(20);
+    const one = await goat(t, 3, 0), two = await goat(t, 5, 0), says = told(t, one);
+    t.equal(most(one), 10, "health");
+    await use(t, p, one);
+    t.equal(state(one), "wild", "after an empty hand");
+    t.equal(says.length, 0, "what players read");
+    await use(t, p, one, "minecraft:bucket", 1);
+    t.equal(t.held(p)?.typeId, "minecraft:milk_bucket", "milk");
+    t.equal(await use(t, p, one, "minecraft:wheat") + await use(t, p, two, "minecraft:wheat"), 2, "wheat");
+    let kid;
+    await t.until(() => (kid = t.entities(GOAT).find((other) => other.id !== one.id && other.id !== two.id)), 300, "there is no kid");
+    await t.wait(5);
+    t.equal(state(kid), "wild", "the kid");
+    t.equal(ownerOf(kid), undefined, "its owner");
+    p.teleport(t.at(30, 0, 20));
+    await t.wait(100);
+    t.ok(distance(one, p) > 15, "it follows a player");
+}, { ticks: 900 });
+
+test("to the Nether and back", async (t) => {
+    const p = t.player(0, 0, 0, { mode: GameMode.Creative }), nether = world.getDimension("nether"), there = { ...t.at(0.5, 0, 0.5), y: 70 };
+    await t.wait(20);
+    const ids = [(await own(t, p, await goat(t, 3, 0))).id, (await own(t, p, await goat(t, -3, 0))).id];
+    world.getEntity(ids[1]).triggerEvent("quality_of_life:goat_stays");
+    world.getEntity(ids[0]).getComponent("minecraft:health").setCurrentValue(21);
+    await t.wait(3);
+    const check = (where) => {
+        const [one, two] = ids.map((id) => world.getEntity(id));
+        t.ok(one && two, `they are gone ${where}`);
+        t.equal([one, two].map((each) => `${state(each)} ${ownerOf(each) === p.id} ${t.health(each)}/${most(each)}`).join(), "follows true 21/30,stays true 30/30", where);
+    };
+    check("at first");
+    p.teleport(there, { dimension: nether });
+    await t.until(() => nether.isChunkLoaded(there) && nether.getBlock(there), 300, "the Nether is there");
+    nether.runCommand(`fill ${there.x - 4.5} 69 ${there.z - 4.5} ${there.x + 4.5} 69 ${there.z + 4.5} stone`);
+    nether.runCommand(`fill ${there.x - 4.5} 70 ${there.z - 4.5} ${there.x + 4.5} 73 ${there.z + 4.5} air`);
+    for (const id of ids) world.getEntity(id).teleport(there, { dimension: nether });
+    await t.wait(40);
+    check("in the Nether");
+    p.teleport(t.at(0.5, 0, 0.5), { dimension: t.dimension });
+    await t.wait(20);
+    for (const id of ids) world.getEntity(id).teleport(t.at(3, 0, 0), { dimension: t.dimension });
+    await t.wait(20);
+    check("back home");
+}, { ticks: 1200 });

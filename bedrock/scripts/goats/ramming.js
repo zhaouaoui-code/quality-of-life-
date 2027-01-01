@@ -4,10 +4,11 @@ import { playSound } from "../lib/places.js";
 import { isBoss } from "../lib/who.js";
 
 /** @typedef {import("@minecraft/server").Entity} Entity */
+/** @typedef {import("@minecraft/server").Vector3} Vector3 */
 
 const GOATS = { entityTypes: ["minecraft:goat"] };
 /** How hard it throws somebody back, and how much of that a young one can do. */
-const FORCE = 2.5, LIFT = 0.4, YOUNG = 0.4;
+const FORCE = 4.5, LIFT = 0.4, YOUNG = 0.4;
 const SCREAMER = 1;
 
 /** @param {Entity} goat @param {"prepare_ram" | "ram_impact"} sound */
@@ -25,12 +26,27 @@ world.afterEvents.dataDrivenEntityTrigger.subscribe(({ entity: goat, eventId }) 
     if (lowers) cry(goat, "prepare_ram");
 }, { ...GOATS, eventTypes: ["quality_of_life:goat_lowers_head", "quality_of_life:goat_raises_head"] });
 
+/** Where somebody flies who is hit: away from the goat, but past its owner. @param {Entity} goat @param {Entity} enemy */
+function away(goat, enemy) {
+    const { x, z } = flat(enemy.location, goat.location);
+    const owner = goat.getComponent("minecraft:is_tamed")?.tamedToPlayer;
+    if (!owner?.isValid || owner.dimension.id !== enemy.dimension.id) return { x, z };
+    const to = flat(owner.location, enemy.location), towards = x * to.x + z * to.z;
+    if (towards <= 0) return { x, z };
+    const past = { x: x - to.x * towards, z: z - to.z * towards }, size = Math.hypot(past.x, past.z);
+    return size < 0.1 ? { x: -to.z, z: to.x } : { x: past.x / size, z: past.z / size };
+}
+/** The way from one place to another, one block long. @param {Vector3} to @param {Vector3} from */
+function flat(to, from) {
+    const x = to.x - from.x, z = to.z - from.z, size = Math.hypot(x, z) || 1;
+    return { x: x / size, z: z / size };
+}
+
 world.afterEvents.entityHitEntity.subscribe(({ damagingEntity: goat, hitEntity: enemy }) => {
     if (!goat.isValid || !goat.hasComponent("minecraft:is_tamed")) return;
     move(goat, "raise_head");
     cry(goat, "ram_impact");
     if (!enemy.isValid || isBoss(enemy)) return;
-    const x = enemy.location.x - goat.location.x, z = enemy.location.z - goat.location.z, far = Math.hypot(x, z) || 1;
-    const force = FORCE * (goat.hasComponent("minecraft:is_baby") ? YOUNG : 1);
-    enemy.applyKnockback({ x: x / far * force, z: z / far * force }, LIFT);
+    const { x, z } = away(goat, enemy), force = FORCE * (goat.hasComponent("minecraft:is_baby") ? YOUNG : 1);
+    enemy.applyKnockback({ x: x * force, z: z * force }, LIFT);
 }, GOATS);

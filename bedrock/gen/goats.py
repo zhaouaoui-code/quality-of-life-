@@ -3,7 +3,7 @@
 Only the behaviour of an entity can make it follow somebody and attack others. So this is the goat of the normal game with a few more groups of components, which only tame ones have.
 goats_goat.json is its file from Mojang's bedrock-samples, as it is.
 
-The normal game rams too slowly for a fight: it gets ready for about a second, and starts anew whenever the other one takes a step, so it never hits anybody who walks.
+The normal game rams too slowly for a fight: a goat gets ready for about a second, and starts anew whenever the other one takes a step, so it never hits anybody who walks.
 Tame ones run at their enemy like other mobs instead, and scripts/goats/ramming.js lowers their heads and makes it a ram.
 """
 import copy
@@ -22,7 +22,7 @@ PAUSE = 4
 # How far away a monster can be from the goat or from its owner, and from the goat in the second case
 WATCH, WATCH_WITH_OWNER = 10, 18
 # How near the enemy is when a goat lowers its head, and how far away when it gives up
-RUN_UP, TOO_FAR = 6, 9
+RUN_UP, TOO_FAR = 8, 11
 # What a goat does. "follows" also means that it is ready to ram somebody, "runs" that it does so with its head down, and "rests" that it just did
 STATE = full("goat")
 
@@ -107,10 +107,11 @@ def add_groups(groups, components):
     groups[full("goat_tame_baby")] = {"minecraft:attack": {"damage": BABY_DAMAGE}}
     groups[full("goat_follows")] = {
         "minecraft:movement": components["minecraft:movement"],
+        "minecraft:knockback_resistance": {"value": 0},
         "minecraft:behavior.jump_to_block": components["minecraft:behavior.jump_to_block"],
         "minecraft:behavior.follow_owner": {"priority": 5, "speed_multiplier": 0.9, "start_distance": 8, "stop_distance": 2, "post_teleport_distance": 2},
         # Like a wolf: not too far away for a fight either
-        "minecraft:behavior.teleport_to_owner": {"priority": 1, "filters": {"all_of": [{"test": "owner_distance", "operator": ">", "value": 24}, HAS_TARGET]}},
+        "minecraft:behavior.teleport_to_owner": {"priority": 1, "filters": {"all_of": [{"test": "owner_distance", "operator": ">", "value": 24}, HAS_TARGET, {"test": "is_leashed", "subject": "self", "value": False}]}},
         "minecraft:behavior.owner_hurt_by_target": {"priority": 1, "entity_types": foes(is_not("player"))},
         # The game would also ram the other pets of its owner
         "minecraft:behavior.owner_hurt_target": {"priority": 1, "entity_types": foes(IS_WILD)},
@@ -139,6 +140,8 @@ def add_groups(groups, components):
     }
     groups[full("goat_stays")] = {
         "minecraft:movement": {"value": 0},
+        # Nor does anybody push it away
+        "minecraft:knockback_resistance": {"value": 1},
         "minecraft:behavior.jump_to_block": {**components["minecraft:behavior.jump_to_block"], "cooldown_range": [100000, 100000]},
         "minecraft:behavior.nearest_attackable_target": {"priority": 3, "entity_types": [{"filters": is_family("quality_of_life_nobody")}]},
         "minecraft:interact": {"interactions": [*milk, telling("goat_told_to_follow", "action.interact.quality_of_life.goat_follow")]},
