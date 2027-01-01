@@ -1,16 +1,16 @@
 # Crossed katanas
 
-With a [katana](katana.md) in each hand you can cross them in front of you. For two and a half seconds the two blades stop what a shield would stop, and when they go down they shove your enemies back.
+With a [katana](katana.md) in each hand and the **Slash Katana** in your main hand you can cross them in front of you. For two and a half seconds the two blades stop what a shield would stop, and when they go down they shove your enemies back.
 
 ## How to do it
 
-Hold a katana in each hand and **use** it: right-click, the left trigger of a controller, or a long press or the button "Cross katanas" on a touch screen. One tap is enough, you don't have to hold anything.
+Hold a Slash Katana in your main hand and any katana in the other one, and **use** it: right-click, the left trigger of a controller, or a long press or the button "Cross katanas" on a touch screen. One tap is enough, you don't have to hold anything.
 
 - It starts at once, and it ends by itself after **2.5 seconds**. In the last half second the blades tremble a little.
 - You can use it in the air, or on anything that doesn't do something by itself. Doors, chests, buttons and villagers go first.
 - You walk as fast as always and you can jump. You can't run, hit, dig or use anything meanwhile.
 - It ends earlier if you take a katana out of your hand, go to another dimension or die. There is no other way to stop it.
-- With only one katana there is nothing of this.
+- With only one katana there is nothing of this, and with a [Dash Katana](katanadash.md) in your main hand you dash instead.
 
 ## What it stops
 
@@ -42,7 +42,7 @@ After the 2.5 seconds you sweep the blades apart, and that **shoves every enemy 
 
 ## The rest afterwards
 
-Then you need **15 seconds** until you can do it again. Both katanas show it in gray, and you hear a soft sound when they are ready. Other katanas don't help, and neither does dying, leaving or another dimension. You can hit as always meanwhile, and the next click is the first one of the pattern.
+Then you need **15 seconds** until you can do it again. Slash Katanas show it in gray, and you hear a soft sound when they are ready. Other katanas don't help, and neither does dying, leaving or another dimension. You can hit as always meanwhile, and the next click is the first one of the pattern.
 
 ## Different from Java
 

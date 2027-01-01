@@ -40,10 +40,10 @@ function groundBelow(dimension, from, depth) {
     return HIGH.test(block.typeId) ? undefined : block.y + (faceLocation.y || 1);
 }
 
-/** @param {Dimension} dimension @param {Vector3} from @param {Vector3} way @param {number} length @param {number} tall @param {boolean} follows @returns {Lane} */
-function scan(dimension, from, way, length, tall, follows) {
-    const climb = follows ? CLIMB : AIR_CLIMB;
-    let { y } = from, here = -Infinity, highest = -Infinity, last = from;
+/** @param {Dimension} dimension @param {Vector3} from @param {Vector3} way @param {number} length @param {number} tall @param {number | undefined} floor @returns {Lane} */
+function scan(dimension, from, way, length, tall, floor) {
+    const follows = floor !== undefined, climb = follows ? CLIMB : AIR_CLIMB;
+    let y = floor ?? from.y, here = -Infinity, highest = -Infinity, last = from;
     for (let far = 0; ; far = Math.min(far + APART, length)) {
         const at = add(from, times(way, far));
         /** @param {number} high */
@@ -61,19 +61,19 @@ function scan(dimension, from, way, length, tall, follows) {
 
 /**
  * @param {Player} player @param {Vector3} way @param {number} step how far they go in this tick
- * @param {boolean} follows whether they go along the ground, and not through the air
- * @returns {{up: number, room: number, isAbove: boolean} | undefined} up: how far they go up or down in this tick, before they go ahead. room: how far it is free. isAbove: whether the ground is right below them. Nothing if the land there isn't loaded.
+ * @param {number | undefined} floor how high the ground is that they go along. On stairs that can be far below their feet. Nothing if they go through the air.
+ * @returns {{up: number, room: number, floor: number | undefined, isAbove: boolean} | undefined} up: how far they go up or down in this tick, before they go ahead. room: how far it is free. floor: how high the ground is after this tick. isAbove: whether there is any below them now. Nothing if the land there isn't loaded.
  */
-export function lookAhead(player, way, step, follows) {
+export function lookAhead(player, way, step, floor) {
     const { dimension, location } = player, { extent } = player.getAABB(), front = reachOf(extent, way), length = step + front;
     if (!dimension.isChunkLoaded(add(location, times(way, length)))) return undefined;
     const lanes = [-1, 0, 1].map((side) => {
         const aside = side * (front - INSIDE);
-        return scan(dimension, { x: location.x - way.z * aside, y: location.y, z: location.z + way.x * aside }, way, length, 2 * extent.y, follows);
+        return scan(dimension, { x: location.x - way.z * aside, y: location.y, z: location.z + way.x * aside }, way, length, 2 * extent.y, floor);
     });
     const [here, highest, ground] = /** @type {("here" | "highest" | "ground")[]} */ (["here", "highest", "ground"]).map((what) => Math.max(...lanes.map((lane) => lane[what])));
-    const climbs = highest > (follows ? here : location.y) + INSIDE, room = Math.min(...lanes.map((lane) => lane.room)) - front;
-    return { room, isAbove: here > -Infinity, up: climbs ? highest + OVER - location.y : follows && ground > -Infinity ? ground - location.y - PRESS : -SINK };
+    const follows = floor !== undefined, isGround = follows && ground > -Infinity, climbs = follows ? highest > here + INSIDE : highest > location.y, room = Math.min(...lanes.map((lane) => lane.room)) - front;
+    return { room, floor: isGround ? ground : undefined, isAbove: here > -Infinity, up: climbs ? highest + OVER - location.y : isGround ? ground - location.y - PRESS : -SINK };
 }
 
 /** Where somebody gets who goes right through the next shulker or boat. Nothing else that lives is in the way. @param {Player} player @param {Vector3} way @param {number} step @param {number} left how far they can still go @returns {Vector3 | undefined} */

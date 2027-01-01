@@ -21,7 +21,8 @@ Mushroom huts, coffee trees, cafés and ferrite caves only appear on land that n
 | Hammer: ground slam | Tap T | Sneak in the air, close to the ground |
 | Hammer: leap | Tap T twice | Sneak and jump |
 | Hammer: lightning bolt | Hold T | Hold use for 2 seconds and let go |
-| Cross two katanas to block | Tap T | Use one, with a katana in each hand |
+| Cross two katanas to block | Tap T | Use the Slash Katana, with a katana in each hand |
+| Cross two katanas and dash | Tap T | Use the Dash Katana, with a katana in each hand |
 | To the mushroom hut | `/teleport mushroom_hut` | `/mushroom_hut` |
 | To the café | `/teleport cafe` | `/cafe` |
 | To the ferrite cave | `/teleport ferrite_cave` | `/ferritecave` |
@@ -46,8 +47,9 @@ Mushroom huts, coffee trees, cafés and ferrite caves only appear on land that n
 - [Tame goats](docs/goats.md)
 - [The French press](docs/coffeepress.md)
 - [The café and the barista](docs/cafe.md)
-- [Purest iron and the katana](docs/katana.md)
+- [Purest iron and the katanas](docs/katana.md)
 - [Crossed katanas](docs/katanaguard.md)
+- [The Dash Katana](docs/katanadash.md)
 - [Purest iron boots](docs/boots.md)
 - [Ferrite caves and thermite](docs/ferrite.md)
 

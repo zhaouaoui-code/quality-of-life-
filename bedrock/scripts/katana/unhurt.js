@@ -3,7 +3,7 @@ import { EntityDamageCause as Cause, system, world } from "@minecraft/server";
 
 /** @typedef {import("@minecraft/server").Entity} Entity */
 /** @typedef {import("@minecraft/server").Player} Player */
-/** @typedef {{burns: boolean, hit: number}} Shelter burns: whether the player was on fire before. hit: when something last tried to hurt them. */
+/** @typedef {{burns: number, hit: number}} Shelter burns: for how many more ticks the player was on fire before. hit: when something last tried to hurt them. */
 
 /** What a hit can leave behind. */
 export const POISONS = /poison|wither|slowness|weakness|hunger|fatigue|blindness|nausea|darkness|levitation|infested|oozing|weaving|wind|damage|harm/i;
@@ -17,17 +17,24 @@ const shelters = new Map();
 export const isUnhurt = (entity) => shelters.has(entity.id);
 
 /** From now on nothing hurts somebody. @param {Player} player */
-export const shelter = (player) => void shelters.set(player.id, { burns: player.hasComponent("minecraft:onfire"), hit: -1 });
+export const shelter = (player) => void shelters.set(player.id, { burns: player.getComponent("minecraft:onfire")?.onFireTicksRemaining ?? 0, hit: -1 });
+
+/** It is over. Who was on fire before goes on burning. @param {Player} player */
+export function unshelter(player) {
+    const burns = shelters.get(player.id)?.burns ?? 0;
+    forget(player.id);
+    if (burns && player.isValid) player.setOnFire(Math.ceil(burns / 20));
+}
 
 /** @param {string} playerId */
-export const unshelter = (playerId) => void shelters.delete(playerId);
+export const forget = (playerId) => void shelters.delete(playerId);
 
 /** Whether something tried to hurt somebody since the last tick. @param {Player} player */
 export const wasHit = (player) => (shelters.get(player.id)?.hit ?? -1) >= system.currentTick - 1;
 
-/** Whoever goes through fire or lava isn't lit by it. Has to be called in every tick meanwhile. @param {Player} player */
+/** Whoever goes through fire or lava isn't lit by it, and the game doesn't ask before a burn. Has to be called in every tick meanwhile. @param {Player} player */
 export function putOut(player) {
-    if (shelters.get(player.id)?.burns === false && player.hasComponent("minecraft:onfire")) player.extinguishFire();
+    if (player.hasComponent("minecraft:onfire")) player.extinguishFire();
 }
 
 world.beforeEvents.entityHurt.subscribe((event) => {

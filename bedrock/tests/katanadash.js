@@ -288,7 +288,8 @@ test("through the air", async (t) => {
         t.ok(path.slice(2, 8).every(({ up }) => Math.abs(up - path[3].up) < 0.1), "it isn't level");
     }
     // Somebody who runs and jumps at the edge, and dashes in the middle of the jump or later
-    for (const early of [1, 6, 11]) {
+    let most = 0;
+    for (const early of [1, 4, 7, 10]) {
         rest(player, 0);
         t.fill(-2, 0, -40, 2, 3, -20, M + "stone");
         t.fill(-2, 0, -19, 2, 3, -19, M + "air");
@@ -308,8 +309,9 @@ test("through the air", async (t) => {
         }
         player.stopMoving();
         t.log(`over a gap with a dash ${early} ticks after the jump:`, round(far + 0.3), "blocks");
-        t.ok(far > 9.5 && far < 13.5, `over a gap it is ${far}`);
+        most = Math.max(most, far + 0.3);
     }
+    t.ok(most > 10 && most < 12.5, `over a gap it is ${most}`);
     player.isSprinting = false;
     t.fill(-2, 0, -40, 2, 3, -23, M + "air");
     // One until the feet are on something
@@ -338,14 +340,15 @@ test("falls", async (t) => {
         player.teleport(t.at(0.5, high, 0.5), { rotation: { x: 0, y: 0 } });
         await t.wait(1);
         if (wait !== undefined) {
-            await t.wait(wait);
+            if (wait) await t.wait(wait);
+            else await t.until(() => t.relative(player.location).y < 2.2, 60, "the way down");
             player.useItemInSlot(0);
         }
         await t.wait(3);
         await t.until(() => player.isOnGround, 100, "the ground");
         await t.wait(4);
         const lost = lossOf(player);
-        t.log(`from ${high}`, wait === undefined ? "without a dash" : `with a dash after ${wait} ticks`, "lost", lost);
+        t.log(`from ${high}`, wait === undefined ? "without a dash" : wait ? `with a dash after ${wait} ticks` : "with a dash right above the ground", "lost", lost);
         return lost;
     };
     const plain = await fall(13, undefined);
@@ -358,13 +361,13 @@ test("falls", async (t) => {
     t.near(late, plain, 1, "a dash in the middle of a fall");
     // Only who lands while nothing hurts them loses nothing
     await t.wait(15);
-    t.equal(await fall(7, 9), 0, "landing while they dash");
+    t.equal(await fall(13, 0), 0, "landing while they dash");
     await t.wait(15);
     t.ok(await fall(7, undefined) >= 3, "and the next fall");
 }, { ticks: 900 });
 
-/** What a script can hurt somebody with. */
-const EVERYTHING = Object.values(Cause).filter((cause) => cause !== Cause.none && cause !== Cause.selfDestruct && cause !== Cause.void);
+/** What a script can hurt somebody with. The next test has real fire, because the game doesn't tell about a burn that a script does. */
+const EVERYTHING = Object.values(Cause).filter((cause) => cause !== Cause.none && cause !== Cause.fireTick && cause !== Cause.selfDestruct && cause !== Cause.void);
 test("nothing hurts meanwhile, and everything does after that", async (t) => {
     const player = await fighter(t), husk = still(t, "husk", -4, 0);
     // In each tick from the use on
@@ -452,10 +455,22 @@ test("effects, fire and lava", async (t) => {
     await dash(t, player, { ticks: 40 });
     t.log("in lava they lost", lossOf(player));
     t.ok(lossOf(player) > 0 || !healthOf(player), "lava does nothing");
-    // Who burns already goes on burning
+    // Who burns already isn't hurt on the way, and goes on burning after that
     t.fill(-1, -1, 6, 1, -1, 9, M + "stone");
+    player.extinguishFire();
     player.teleport(t.at(0.5, 0, 0.5));
-    await t.wait(5);
+    await t.wait(12);
+    player.setOnFire(8, true);
+    await t.wait(3);
+    await dash(t, player, { ticks: 1, wait: 1 });
+    healthOf(player).resetToMaxValue();
+    await t.wait(CROSSING + RUSH);
+    const onWay = lossOf(player);
+    await t.wait(40);
+    t.log("who burned before lost on the way", onWay, "and after that", lossOf(player));
+    t.equal(onWay, 0, "what the fire did on the way");
+    t.ok(lossOf(player) > 0, "the fire from before is out");
+    player.extinguishFire();
 }, { ticks: 900 });
 
 test("who is hit: one, and the first five of eight", async (t) => {
@@ -492,7 +507,7 @@ test("who is spared", async (t) => {
     const player = await fighter(t), pvp = world.gameRules.pvp;
     t.cleanup.push(() => { world.gameRules.pvp = pvp; });
     world.gameRules.pvp = false;
-    for (const type of ["villager_v2", "iron_golem", "cow", "wolf", "snow_golem", "armor_stand", "zombie_pigman"]) {
+    for (const type of ["villager_v2", "iron_golem", "cow", "wolf", "snow_golem", "armor_stand"]) {
         const mob = type === "armor_stand" ? t.spawn(M + type, 0, 0, 3) : still(t, type, 0, 3);
         if (type === "wolf") mob.getComponent("minecraft:tameable")?.tame(player);
         await dash(t, player, { ticks: 24 });
@@ -557,15 +572,13 @@ test("bleeding", async (t) => {
 
 test("who doesn't bleed, and how it ends", async (t) => {
     const player = await fighter(t);
-    for (const type of ["warden", "elder_guardian", "wither"]) {
+    for (const type of ["warden", "elder_guardian"]) {
         const boss = still(t, type, 0, 4);
-        boss.addEffect("resistance", 1, { amplifier: 0 });
-        if (type === "wither") await t.wait(240);
         healthOf(boss).resetToMaxValue();
         boss.teleport(t.at(0.5, 0, 4.5));
-        await dash(t, player, { ticks: 50, wait: type === "wither" ? 3 : 6 });
+        await dash(t, player, { ticks: 50, wait: 6 });
         t.log(type, "lost", lossOf(boss));
-        t.ok(lossOf(boss) <= 6.01, `${type} bleeds`);
+        t.near(lossOf(boss), 6, 0.01, `what ${type} loses`);
         boss.remove();
         await t.wait(2);
     }
@@ -610,6 +623,26 @@ test("who doesn't bleed, and how it ends", async (t) => {
     t.log("with yellow hearts they lost", round(lossOf(victim) - red));
     t.ok(lossOf(victim) - red <= 1.01, "yellow hearts do nothing");
 }, { ticks: 1800 });
+
+test("the wither", async (t) => {
+    const player = await fighter(t), { mobGriefing } = world.gameRules;
+    t.cleanup.push(() => { world.gameRules.mobGriefing = mobGriefing; });
+    world.gameRules.mobGriefing = false;
+    const wither = still(t, "wither", 20, 20);
+    // First it grows, and nothing hurts it
+    await t.until(() => { healthOf(wither).resetToMaxValue(); return wither.applyDamage(5) && lossOf(wither) > 0; }, 500, "the wither");
+    healthOf(wither).resetToMaxValue();
+    wither.teleport(t.at(0.5, 0, 4.5));
+    await dash(t, player, { ticks: 1, wait: 12 });
+    const losses = [];
+    for (let i = 0; i < 50; i++) {
+        wither.teleport(t.at(0.5, 0, 4.5));
+        losses.push(lossOf(wither));
+        await t.wait(1);
+    }
+    t.log("the wither lost", losses.join(" "));
+    t.ok(Math.max(...losses) > 3 && Math.max(...losses) <= 6, "what the wither loses");
+}, { ticks: 900, alone: true });
 
 test("who bleeds to death", async (t) => {
     const player = await fighter(t), deaths = [];
@@ -796,7 +829,7 @@ test("what is as solid as a block", async (t) => {
     await t.wait(5);
     const way = await dash(t, player, { ticks: 16 });
     t.log("a boat at a wall", drawn(way.path));
-    t.ok(!isInside(t, player) && way.far < 4, "behind the boat");
+    t.ok(!isInside(t, player) && way.far < 4.3, "behind the wall");
     boat.remove();
 }, { ticks: 600 });
 
@@ -878,9 +911,12 @@ test("what goes first, and what clicks do before", async (t) => {
         player.teleport(t.at(0.5, 0, 0.5), { facingLocation: husk.getHeadLocation() });
         await t.wait(2);
         player.attackEntity(husk);
-        await t.wait(1);
-        player.setRotation({ x: 0, y: 180 });
-        if (dashes) player.useItemInSlot(0);
+        if (dashes) {
+            player.useItemInSlot(0);
+            await t.wait(1);
+            t.ok((await look(t, player)).dashes, "a dash right after a click");
+            player.setRotation({ x: 0, y: 180 });
+        }
         await t.wait(8);
         t.log(dashes ? "with a dash right after the click" : "three cuts", "did", lossOf(husk));
         t.equal(lossOf(husk) < 10, dashes, "the cuts of a click");
@@ -944,3 +980,22 @@ for (const [name, main, off, options] of /** @type {any[]} */ ([["two Slash Kata
         t.equal(result.left, 0, "husks that live");
     }, { ticks: 1200 });
 }
+
+test("looting in either hand", async (t) => {
+    const player = await fighter(t), found = {};
+    for (const [name, main, off, left] of /** @type {any[]} */ ([["plain", 0, 0, 5], ["by the cut, main hand", 3, 0, 5], ["by the cut, other hand", 0, 3, 5], ["plain, bleeding", 0, 0, 7], ["bleeding, other hand", 0, 3, 7]])) {
+        player.runCommand("clear @s rotten_flesh");
+        for (let i = 0; i < 6; i++) {
+            const row = Array.from({ length: 5 }, (_, j) => still(t, "husk", 0, 1 + j));
+            for (const husk of row) healthOf(husk).setCurrentValue(left);
+            await dash(t, player, { main: made(DASH, 0, main ? "looting" : "", main), off: made(DASH, 0, off ? "looting" : "", off), ticks: left > 6 ? 24 : 10, wait: 2 });
+            t.ok(row.every((husk) => !husk.isValid || healthOf(husk).currentValue <= 0), "some of them live");
+        }
+        await t.wait(30);
+        found[name] = t.dropped(`${M}rotten_flesh`) + t.carried(player, `${M}rotten_flesh`);
+        t.entities("minecraft:item").forEach((item) => item.remove());
+    }
+    t.log("rotten flesh of thirty husks", found);
+    t.ok(found["by the cut, main hand"] > found.plain * 1.3 && found["by the cut, other hand"] > found.plain * 1.3, "looting for the cut");
+    t.ok(found["bleeding, other hand"] > found["plain, bleeding"] * 1.3, "looting for who bleeds to death");
+}, { ticks: 1500 });

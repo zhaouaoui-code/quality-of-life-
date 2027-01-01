@@ -20,7 +20,7 @@ import { isOpen } from "./reach.js";
 import { Rest } from "./rest.js";
 import { HEAVY, isMeant } from "./shove.js";
 import { strike } from "./strike.js";
-import { putOut, shelter, unshelter, wasHit } from "./unhurt.js";
+import { forget, putOut, shelter, unshelter, wasHit } from "./unhurt.js";
 
 /** @typedef {import("@minecraft/server").Entity} Entity */
 /** @typedef {import("@minecraft/server").Player} Player */
@@ -35,7 +35,7 @@ import { putOut, shelter, unshelter, wasHit } from "./unhurt.js";
  * @property {Vector3} from where it began
  * @property {Vector3} last where the player was a tick ago
  * @property {number} pushed how far the last push should have brought them since then
- * @property {boolean} follows whether the player goes along the ground, and not through the air
+ * @property {number | undefined} floor how high the ground is that the player goes along, or nothing in the air
  * @property {number | undefined} end when it was over
  * @property {number} rushed when the player was last seen shooting forward
  * @property {Set<string>} met everybody who got a cut
@@ -95,7 +95,7 @@ const canDash = (player) => hasTwo(player) && isAlive(player) && player.getGameM
 export function dash(player) {
     if (isGuarding(player) || !canDash(player) || hasToRest(player, resting) || isTooHungry(player)) return;
     dashes.set(player.id, {
-        player, dimension: player.dimension.id, start: system.currentTick, way: { x: 0, y: 0, z: 1 }, part: 1, from: player.location, last: player.location, pushed: 0, follows: false, end: undefined, rushed: system.currentTick, met: new Set(),
+        player, dimension: player.dimension.id, start: system.currentTick, way: { x: 0, y: 0, z: 1 }, part: 1, from: player.location, last: player.location, pushed: 0, floor: undefined, end: undefined, rushed: system.currentTick, met: new Set(),
     });
     setGuarding(player.id, true);
     shelter(player);
@@ -150,10 +150,11 @@ function go(dash, tick) {
         if (now - Math.max(end, Math.min(dash.rushed, end + LATE)) >= AFTER) finish(dash);
         return;
     }
-    dash.follows ||= player.isOnGround;
+    if (player.isOnGround) dash.floor ??= at.y;
     const left = wayFrom(0) * part - dot(minus(at, from), way), push = (STEPS[tick] ?? 0) * part * Math.min(Math.max(left / part / (wayFrom(tick) || 1), LEAST), MOST);
-    const ahead = push ? lookAhead(player, way, push, dash.follows) : undefined, isOver = !ahead || tick > 0 && moved < STUCK * pushed && ahead.room < NO_ROOM;
+    const ahead = push ? lookAhead(player, way, push, dash.floor) : undefined, isOver = !ahead || tick > 0 && moved < STUCK * pushed && ahead.room < NO_ROOM;
     dash.pushed = push;
+    if (!isOver) dash.floor = ahead.floor;
     cutAll(dash, last, moved + (isOver ? 0 : Math.min(push, Math.max(ahead.room, 0))));
     if (isOver) return arrive(dash);
     const past = pastSolid(player, way, push, left);
@@ -175,7 +176,7 @@ function move(player, speed) {
 
 /** The way is over, and the blades are torn apart. @param {Dash} dash */
 function arrive(dash) {
-    const { follows, player, way } = dash, below = follows ? lookAhead(player, way, 0, true) : undefined;
+    const { floor, player, way } = dash, below = floor === undefined ? undefined : lookAhead(player, way, 0, floor);
     dash.end = system.currentTick;
     // Whoever just climbed a step is still a little above it
     send(() => move(player, below?.isAbove ? { x: 0, y: Math.min(below.up, 0), z: 0 } : flyOn(player, way)));
@@ -193,7 +194,7 @@ function letGo(player) {
 /** @param {Dash} dash */
 function finish({ end, player }) {
     dashes.delete(player.id);
-    unshelter(player.id);
+    unshelter(player);
     if (!player.isValid) return;
     if (end === undefined) {
         letGo(player);
@@ -205,7 +206,7 @@ function finish({ end, player }) {
 world.afterEvents.playerLeave.subscribe(({ playerId }) => {
     dashes.delete(playerId);
     flying.delete(playerId);
-    unshelter(playerId);
+    forget(playerId);
     setGuarding(playerId, false);
 });
 // With some game rules one dies and is back before that is noticed

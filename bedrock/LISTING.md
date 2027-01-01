@@ -90,11 +90,13 @@ Hold the same Pan at a river: you scoop up wet sand and swirl it until only the 
 
 Coffee trees have a **wood of their own**, light red-brown: logs, planks, stairs, slabs, fences, gates, doors, trapdoors, pressure plates and buttons. Plant their saplings wherever you like.
 
-### The katana
+### The katanas
 
-Smelt ferrite dust into **purest iron** and make a **katana** out of 2 ingots and a wave rod. One is as good as an iron sword. Hold **one in each hand**, and your clicks become **one big level swing, two steep cuts and three steep cuts**. Every cut hits one enemy with full damage and the enchantments of its katana: two enemies at most with the second click, and three with the third. Villagers, golems and pets are safe.
+Smelt ferrite dust into **purest iron**. 2 ingots and a wave rod make a **Slash Katana**, and 2 ingots and a graze rod make a **Dash Katana**. One is as good as an iron sword. Hold **one in each hand**, and your clicks become **one big level swing, two steep cuts and three steep cuts**. Every cut hits one enemy with full damage and the enchantments of its katana: two enemies at most with the second click, and three with the third. Villagers, golems and pets are safe.
 
-**Use** one of the two, and you **cross them** in front of you: for 2.5 seconds they stop blows, arrows and explosions like a shield. Each hit costs a little food and wears the blades out. Then they go down and **shove your enemies 4 blocks back**, and you need 15 seconds until the next time.
+**Use the Slash Katana**, and you **cross them** in front of you: for 2.5 seconds they stop blows, arrows and explosions like a shield. Each hit costs a little food and wears the blades out. Then they go down and **shove your enemies 4 blocks back**, and you need 15 seconds until the next time.
+
+**Use the Dash Katana**, and you cross them and **dash 7 blocks ahead, right through your enemies**. Nothing hurts you on the way, each of them gets a cut of both blades, and then they **bleed for 2 seconds**. In the air it takes you over a gap of 11 blocks. It costs a little food, and you need 10 seconds until the next time.
 
 ### Ferrite caves and thermite
 
@@ -132,8 +134,9 @@ Feed coffee berries to a **goat** to tame it. It follows you like a wolf and **r
 - New: an empty bucket takes a barista along.
 - New: goats can be tamed with coffee berries. They follow you and ram your enemies. Wild goats are the same as before.
 - New: purest iron boots. They let you jump on water twice, so you run across a river without swimming.
-- New: ferrite dust, purest iron and the katana. With a katana in each hand your clicks become a swing, two cuts and three cuts, and each cut hits one enemy.
-- New: two katanas can be crossed to block. Use one of them, and for 2.5 seconds they stop what a shield stops. When they go down, they shove enemies back. Then they rest for 15 seconds.
+- New: ferrite dust, purest iron and two katanas, the Slash Katana and the Dash Katana. With a katana in each hand your clicks become a swing, two cuts and three cuts, and each cut hits one enemy.
+- New: two katanas can be crossed to block. Use the Slash Katana, and for 2.5 seconds they stop what a shield stops. When they go down, they shove enemies back. Then they rest for 15 seconds.
+- New: with the Dash Katana in your main hand you cross them and dash 7 blocks through your enemies instead. Nothing hurts you meanwhile, and they bleed for 2 seconds. Then it rests for 10 seconds.
 - New: ferrite caves below cherry groves that nobody has explored yet, with iron ferrite that smelts into purest iron ingots. Some have an opening, and some a small spike of thermite in the grass. `/ferritecave` brings you to the nearest one, if cheats are on.
 - New: thermite. Burning gunpowder, lava or other burning thermite lights it, and it turns into lava.
 - Fixed: a strong hit right after a weaker one did nothing to players. Now it adds what it is stronger, as in the normal game.

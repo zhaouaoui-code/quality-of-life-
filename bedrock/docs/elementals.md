@@ -11,7 +11,7 @@ ring, up to 5.5 blocks away.
 
 - Whoever stands on the ring takes 6 damage and is thrown up. **Jump over it** to stay safe.
 - The ring goes up and down one block at a time. Walls and chasms stop it. No block is changed.
-- It drops 1 or 2 **graze rods**, more with Looting. One makes 4 **graze balls**.
+- It drops 1 or 2 **graze rods**, more with Looting. One makes 4 **graze balls**, or it goes into a [Dash Katana](katanadash.md).
 - A graze ball makes a small earthquake where it lands: up to 2.5 blocks away, 4 damage. A few blocks of the ground get cracks (grass turns into dirt,
   stone into cobblestone), and some flowers and grass fall off. Crafted blocks, crops, saplings, torches and carpets stay. In Adventure mode, and for visitors of a world, nothing changes.
 
@@ -21,7 +21,7 @@ A **wave** is an underwater blaze, with 20 health. It only appears in and around
 who are in the water, and after everyone who hit it first. It does not hum: you only hear it when it attacks or gets hurt. Out of the water it dries out.
 
 - It charges, and then shoots three wave balls one after the other. It swims away if you get too close.
-- It drops a **wave rod**, more with Looting. One makes 4 **wave balls**, or it goes into a Sea Stone or a [katana](katana.md).
+- It drops a **wave rod**, more with Looting. One makes 4 **wave balls**, or it goes into a Sea Stone or a [Slash Katana](katana.md).
 - A wave ball bursts at the first enemy it hits, or on the ground. Whoever it hits takes 4 damage (2 hearts), and then it bursts into jets and drops of water
   that fly up to 8 blocks in every direction, in the air and under water: 4 damage for everyone else it reaches, **you too** if you are that close.
   Walls keep it out, it pushes nobody, and no water stays behind.

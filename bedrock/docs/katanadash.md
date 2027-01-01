@@ -1,0 +1,60 @@
+# The Dash Katana
+
+A katana for those who go right through the middle. With one in your main hand and any katana in the other one you **cross the blades and dash 7 blocks ahead, through your enemies**. Nothing hurts you on the way, and whoever you cut bleeds.
+
+## How to make it
+
+2 **purest iron ingots** above a **graze rod**. Grazes drop graze rods, see [Grazes and waves](elementals.md), and [The katanas](katana.md) says where purest iron comes from.
+
+It does what the Slash Katana does: the same damage, 250 hits, the same enchantments, and purest iron ingots or another Dash Katana repair it. Your clicks follow the same pattern with any two katanas, also with one of each.
+
+**The katana in your main hand decides** what happens when you use it: the Slash Katana [blocks](katanaguard.md), and the Dash Katana dashes. Each of them has its own recharge, so somebody who carries both can block, swap hands and dash.
+
+## How to do it
+
+Hold a katana in each hand and **use** the Dash Katana: right-click, the left trigger of a controller, or a long press or the button "Dash" on a touch screen. Doors, chests, buttons and villagers go first.
+
+1. Your blades cross in front of your chest, which takes a tenth of a second.
+2. You shoot 7 blocks forward, to where you look, in a third of a second. It always goes level, no matter how far up or down you look.
+3. You tear the blades apart to both sides. You can hit again at once.
+
+**What is in the way:**
+
+- Enemies and everybody else don't stop you. You go right through them.
+- Walls, closed doors, fences and panes stop you. You never end inside of a block or behind a wall.
+- You go up steps of one block, stairs and slabs, and down stairs and slopes.
+- It breaks nothing and opens nothing.
+- In water up to your hips you get half as far.
+
+**In the air** you fly the 7 blocks level, and then you fall on like after a jump while running. So with a jump before it you get over a gap of about 11 blocks. You can do it once until your feet touch the ground, water or a ladder again. A dash doesn't make a deep fall less dangerous: you still lose what the whole way down costs you, unless you land in the middle of the dash.
+
+It doesn't work while you ride, glide, fly or sleep, with your head under water, in a cobweb, while roots hold you or while you are stunned.
+
+## What it does to your enemies
+
+Each enemy whom you touch, up to half a block beside you, gets a cut of both blades. That does **6 damage** once, and armor helps against it. Then they **bleed for 2 seconds** and lose half a heart every half second, 2 hearts in all. Armor doesn't help against that.
+
+- It hits **five enemies at most**, the first five on your way.
+- It hits monsters, whoever fights with you right now, and other players where PvP is on. You go past animals, pets, villagers, baristas, traders, calm golems and whoever is on a lead without hurting them.
+- Nobody is pushed away, and bleeding doesn't get in the way of your next hit.
+- Another dash lets them bleed for 2 seconds from the beginning again. It doesn't add up.
+- Milk and a totem end it. Whoever bleeds to death was killed by you, with everything that they drop.
+- The wither, the Ender Dragon, wardens, elder guardians and the Shroom Lord get the 6 damage, but they don't bleed.
+
+**You are unhurt** from the moment in which the blades cross until a tenth of a second after the way. Nothing does any damage, pushes you, sets you on fire or poisons you. Only the void and the command /kill still do. If you end in lava, it burns you as always.
+
+## What it costs
+
+- **Half a drumstick** of food. Without any food it says "You are too hungry". In creative mode and in peaceful it costs no food.
+- Each of the two katanas wears out by **2**, and by 1 more for each enemy whom you hit. Unbreaking helps, and in creative mode it costs nothing. If one breaks, you still get to the end.
+- Then you need **10 seconds** until you can do it again. Dash Katanas show it in gray, and you hear a soft sound when they are ready. Other katanas don't help, and neither does dying, leaving or another dimension.
+
+## Different from Java
+
+- You use the katana instead of pressing T.
+- The server pushes you, not your own game. With a slow connection you start a moment later, and you stay unhurt until you are really there.
+- If you run while you dash, or if the server is slow, you get up to 7.7 blocks far.
+- A boat or a shulker is as solid as a block in Bedrock. You jump past it in one go if there is room behind it, and otherwise it stops you.
+- If you use it in the air while it recharges, nothing says how long it still takes, because the game doesn't tell the add-on about it. You see the gray, and at a block it says "Ready again in 7 seconds".
+- Looting works in either hand.
+- An animal or a golem that is angry with you only counts as an enemy once it has hit you, or you have hit it.

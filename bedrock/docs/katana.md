@@ -1,6 +1,6 @@
-# The katana
+# The katanas
 
-A sword out of **purest iron**, and the only one that is worth holding in both hands.
+Swords out of **purest iron**, and the only ones that are worth holding in both hands. There are two: the **Slash Katana** with a golden guard, and the **Dash Katana** with a green and brown handle. They cut in the same way. But with one in each hand you can also cross them, and then the Slash Katana in your main hand [blocks](katanaguard.md), and the Dash Katana [dashes through your enemies](katanadash.md).
 
 ## Purest iron
 
@@ -8,19 +8,20 @@ You pan **ferrite dust** out of rivers near cherry groves, see [Coffee](coffee.m
 
 - 1 ferrite dust makes 1 **purest iron nugget**.
 - 9 nuggets make 1 **purest iron ingot**, and an ingot makes 9 nuggets again.
-- 2 ingots above a **wave rod** make a **katana**. Waves drop wave rods, and they live at ocean monuments, see [Grazes and waves](elementals.md).
+- 2 ingots above a **wave rod** make a **Slash Katana**. Waves drop wave rods, and they live at ocean monuments.
+- 2 ingots above a **graze rod** make a **Dash Katana**. Grazes drop graze rods. [Grazes and waves](elementals.md) says where you find both.
 
 Purest iron is not iron: recipes that need iron don't take it, and the other way round.
 
 ## One katana
 
-It does what an iron sword does: the same damage, the same 250 hits, the same enchantments. It cuts cobwebs and bamboo, and it breaks no blocks in creative mode. Repair it in an anvil with purest iron ingots or another katana.
+It does what an iron sword does: the same damage, the same 250 hits, the same enchantments. It cuts cobwebs and bamboo, and it breaks no blocks in creative mode. Repair it in an anvil with purest iron ingots or another one of the same kind.
 
 In the other hand alone it does nothing.
 
 ## One in each hand
 
-Open your inventory and put the second katana into the slot for the other hand, the one with a shield on it.
+Open your inventory and put the second katana into the slot for the other hand, the one with a shield on it. Any two do, also one of each.
 
 Now your clicks follow a pattern: **a swing, two cuts, three cuts**, and then over again.
 
@@ -70,7 +71,7 @@ The pattern goes on if your next click hits somebody within a second and a half,
 - Whoever raises a shield in time stops a cut with it, and the shield has to bear that one.
 - Things that one click breaks, such as boats and armor stands, get just one hit, and they don't count for the pattern.
 
-**To block** with both of them, use one: see [Crossed katanas](katanaguard.md).
+**To block** with both of them, use the Slash Katana: see [Crossed katanas](katanaguard.md). **To dash**, use the Dash Katana: see [The Dash Katana](katanadash.md).
 
 ## Different from Java
 
