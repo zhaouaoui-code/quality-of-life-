@@ -1,6 +1,7 @@
 // A resistor stops lightning until a redstone signal opens it. The next signal closes it again, like a copper bulb changes its light.
 // Lightning runs straight through it, and redstone comes in at the other two sides. It turns by itself to fit what is beside it.
-import { playSound } from "../lib/places.js";
+import { system } from "@minecraft/server";
+import { blockAt, playSound } from "../lib/places.js";
 import { sparks } from "./looks.js";
 import { noteChange } from "./net.js";
 import { AROUND, BATTERY, beside, COIL, isMetal, isRod, RESISTOR, stateOf, WIRE } from "./parts.js";
@@ -15,6 +16,8 @@ const WIRE_PULL = 5;
 const REDSTONE_PULL = 2;
 const COPPER_PULL = 1;
 
+/** After so many ticks a change has reached everything beside it. */
+const REDSTONE_DELAY = 4;
 /** Everything that gives a redstone signal, or leads one. */
 const REDSTONE = /redstone_(wire|block|torch)|lever$|button$|pressure_plate$|daylight_detector|observer|repeater|comparator|tripwire_hook|target$|trapped_chest|sculk_sensor|lectern|detector_rail|jukebox/;
 /** @param {string} type */
@@ -37,13 +40,25 @@ function findAxis(block, now) {
     return balance === 0 ? now : balance > 0 ? "x" : "z";
 }
 
-const DUST = "minecraft:redstone_wire";
-/** The blocks at the two sides for redstone that have power. @param {Block} block @param {Axis} axis */
-const findPower = (block, axis) => AROUND.filter((way) => way.axis !== axis).map((way) => beside(block, way)).filter((other) => (other?.getRedstonePower() ?? 0) > 0);
-/** Whether power comes in at one of these sides. In this edition dust that runs past doesn't bend to it and gives the block no power, but it counts too. @param {Block} block @param {Axis} axis */
+/** The ways to the two sides for redstone, if there is something with power. @param {Block} block @param {Axis} axis */
+const findPower = (block, axis) => AROUND.filter((way) => way.axis !== axis && (beside(block, way)?.getRedstonePower() ?? 0) > 0);
+/** These give power to everything beside them. In this edition dust that runs past doesn't bend to a resistor and gives it no power, but it counts too. */
+const GIVES = /redstone_(wire|block|torch)$|lever$|button$|pressure_plate$|daylight_detector|detector_rail$/;
+/** These give it only to what is in front of them. */
+const GIVES_AHEAD = /(repeater|comparator)$/;
+/** @param {Block} block @param {import("./parts.js").Way} way */
+function isGivenPower(block, way) {
+    const other = beside(block, way), type = other?.typeId ?? "";
+    return GIVES.test(type) || (GIVES_AHEAD.test(type) && other?.permutation.getState("minecraft:cardinal_direction") === way.name);
+}
+/**
+ * Whether power comes in at one of these sides. What the block itself knows about that is only needed for all the rest, such as a stone with a lever on its back:
+ * if land with redstone on it is unloaded just when a block changes, the game never tells that block about redstone again.
+ * @param {Block} block @param {Axis} axis
+ */
 function hasSignal(block, axis) {
-    const power = findPower(block, axis);
-    return power.some((other) => other?.typeId === DUST) || (power.length > 0 && (block.getRedstonePower() ?? 0) > 0);
+    const ways = findPower(block, axis);
+    return ways.some((way) => isGivenPower(block, way)) || (ways.length > 0 && (block.getRedstonePower() ?? 0) > 0);
 }
 
 /** @param {Block} block */
@@ -104,6 +119,12 @@ export const resistor = {
         // Only the kinds of the blocks turn it
         if (changes.some(({ previousPermutation: before, blockPermutation: after }) => before.type.id !== after.type.id)) turn(block, changes);
         checkSignal(block);
+        // Redstone needs a moment to come and go
+        const { dimension, location } = block;
+        system.runTimeout(() => {
+            const same = blockAt(dimension, location);
+            if (same?.typeId === RESISTOR) checkSignal(same);
+        }, REDSTONE_DELAY);
     },
     onRedstoneUpdate({ block }) {
         if (block.typeId === RESISTOR) checkSignal(block);

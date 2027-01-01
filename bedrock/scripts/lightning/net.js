@@ -21,6 +21,8 @@ import { findDown, findUp } from "./wire.js";
 const MOST_BLOCKS = 4096;
 /** How much can be done in one tick. Searches that need more go on in the next one. A whole net of the most blocks still takes less time than lightning is on its way through it. */
 const MOST_WORK = 1024;
+/** So many blocks a search always gets in a tick, so that small nets don't wait for a huge one. */
+const LEAST = 32;
 /** So much more work it is to look at a block than to go past one that is known. */
 const LOOK = 8;
 /** These tell when something changes. */
@@ -190,7 +192,7 @@ export class Search {
 
     /** Goes on as long as there is time in this tick. Returns whether it is done. */
     run() {
-        while (!this.isDone && hasTime()) this.goOn();
+        for (let i = 0; !this.isDone && (i < LEAST || hasTime()); i++) this.goOn();
         return this.isDone;
     }
 
