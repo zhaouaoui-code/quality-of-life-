@@ -1,0 +1,47 @@
+"""The spore heart: a stem with mushrooms on its sides that glow and beat."""
+import json
+
+from PIL import Image
+
+from .lib import JAVA, NS, full
+
+
+def merged(pack, name):
+    """Java draws the glowing pixels as a layer of their own. Blocks of Bedrock have no such light, so both layers become one picture, as an animated texture."""
+    folder = JAVA / "textures/block"
+    picture = Image.open(folder / f"{name}.png").convert("RGBA")
+    picture.alpha_composite(Image.open(folder / f"{name}_glow.png").convert("RGBA"))
+    path = pack.image(f"block/{name}", picture)
+    animation = json.loads((folder / f"{name}.png.mcmeta").read_text())["animation"]
+    pack.terrain[full(name)] = {"textures": path}
+    pack.flipbooks.append({"flipbook_texture": path, "atlas_tile": full(name), "ticks_per_frame": animation["frametime"]})
+    return full(name)
+
+
+def build(pack):
+    sides = ("north", "south", "east", "west")
+
+    def cube(names, grow=0):
+        faces = {side: {"uv": [0, 0], "uv_size": [16, 16], "material_instance": name} for name, where in names.items() for side in where}
+        return {"origin": [-8, 0, -8], "size": [16, 16, 16], **({"inflate": grow} if grow else {}), "uv": faces}
+
+    # The mushrooms lie a little above the stem, two sides in the same place would flicker.
+    pack.geometry("blocks/spore_heart", f"{NS}.spore_heart", [{"name": "block", "pivot": [0, 0, 0], "cubes": [
+        cube({"stem": (*sides, "up", "down")}), cube({"side": sides, "top": ("up",), "bottom": ("down",)}, .08)]}], (16, 16))
+    pack.block("spore_heart", {
+        "geometry": f"geometry.{NS}.spore_heart",
+        "material_instances": {
+            "*": {"texture": pack.block_texture("spore_heart_particle"), "render_method": "alpha_test"},
+            # The stem is the picture of the normal game
+            "stem": {"texture": "mushroom_stem_north", "render_method": "alpha_test"},
+            "side": {"texture": merged(pack, "spore_heart_side"), "render_method": "alpha_test"},
+            "top": {"texture": merged(pack, "spore_heart_top"), "render_method": "alpha_test"},
+            "bottom": {"texture": pack.block_texture("spore_heart_bottom"), "render_method": "alpha_test"},
+        },
+        "destructible_by_mining": {"base_time_to_destroy": 3},
+        "destructible_by_explosion": {"explosion_resistance": 6},
+        "light_emission": 9,
+        "light_dampening": 15,
+        "map_color": "#C8BEB4",
+        "tags": ["minecraft:is_axe_item_destructible", "minecraft:is_hoe_item_destructible"],
+    }, category="nature", sound="shroomlight")

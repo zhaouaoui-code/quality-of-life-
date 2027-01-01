@@ -5,6 +5,7 @@
   "obsidian": [],
   "mushrooms": [],
   "shroomlord": ["mushrooms", "armor"],
+  "hutworld": ["shroomlord", "mushrooms", "armor"],
   "saplingers": [],
   "gremlins": [],
   "elementals": [],
