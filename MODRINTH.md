@@ -184,6 +184,14 @@ Catch lightning with a lightning rod and lead it through your base.
   through the resistor, and redstone from either side opens or closes it.
 - **Lightning Ball** (creative only) calls down lightning where it lands.
 
+### Ferrite caves
+
+Below about every second **cherry grove** that you haven't explored yet lies a cave of dark **ferrite**. Each has a shape of its own, from a room or two to a network of halls about 100 blocks across, and almost all lead into other caves.
+Some have an opening between the trees. For others a **small spike of thermite** in the grass shows where to dig. The rest you have to find from below. With cheats on, `/teleport ferrite_cave` brings you to the nearest one.
+
+- **Iron ferrite** in the walls makes a whole **purest iron ingot** each when you smelt it.
+- **Thermite turns into lava.** Pour gunpowder beside it and light that: it burns white-hot for 2 seconds and is a source of lava then. Burning thermite and lava light all other thermite that they touch, so a whole vein goes off in a chain.
+
 ### Katana
 
 Smelt **ferrite dust**, which you find while panning in rivers near cherry groves, into nuggets of **purest iron**. 9 of them make an ingot, and **2 ingots above a stick are a katana**.
@@ -277,6 +285,9 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 - New: goats can be tamed with coffee berries. They follow you and ram your enemies. Wild goats are the same as before.
 - New: the katana, made of 2 purest iron ingots above a stick. Purest iron comes from ferrite dust in a furnace. One katana is like an iron sword. With one in each hand, your clicks become a strike and two one-twos, which hit twice and everyone within reach in front of you.
 - New: purest iron boots, made of 4 purest iron ingots. They are like iron boots, and let you jump again on water, twice. That gets you over a river without getting wet.
+- New: ferrite caves below about every second cherry grove, in newly generated land, in all sizes and shapes. Some have an opening, and some a small spike of thermite in the grass above them. `/teleport ferrite_cave` and `/tp ferrite_cave` bring you to the nearest one. You need cheats for that.
+- New: iron ferrite, an ore in these caves. 1 makes a purest iron ingot in a furnace.
+- New: thermite. Burning gunpowder beside it turns it into lava, and burning thermite and lava light all other thermite that they touch.
 
 ## Changelog for 1.11.1
 

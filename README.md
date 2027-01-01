@@ -466,11 +466,37 @@ have a full bucket from an older version, right-click the ground to put the vill
   - It doesn't ram zombie villagers that are weak or being cured. Before that they are enemies like all others, so tell your goat to stay when you want to cure one.
   - It has 30 health instead of 10, and each berry heals 4. Wheat, buckets, leads, name tags and boats work as before. It no longer leaps about or rams others at random. If it dies, you read about it in the chat. Wild goats are the same as always.
 
+### Ferrite caves
+
+Below about every second **cherry grove** that you haven't explored yet lies a cave of **ferrite**, a dark grey rock. No two are alike: some are a room or two with a tunnel, others are a network
+of halls and tunnels about 100 blocks across, with ledges, pillars, pools and glow berries. Almost all of them lead into the normal caves around them, and mobs and ore gremlins live there as in every dark cave.
+
+- From above most of them are hidden:
+  - About 1 of 4 has an opening: a hole in the grass or in a slope, with moss and petals where the light falls in.
+  - About half of the others have a **small spike of thermite** in the grass, 2 or 3 blocks high. One of the rooms is right below it, and a thin vein of thermite and ferrite leads down there.
+  - The others show nothing. You find them from other caves.
+- With cheats on, `/teleport ferrite_cave` or `/tp ferrite_cave` brings you to the nearest one, beside its opening or spike. If there is none, you stand right above its biggest room, and the chat says how many blocks below you it is.
+  `/locate structure quality_of_life:ferrite_cave` works too.
+
+| Block | Mine it with | What it does |
+| --- | --- | --- |
+| Ferrite | Any pickaxe | A stone to build with, as hard as tuff |
+| Iron Ferrite | A stone pickaxe or better | Smelt 1 in a furnace or blast furnace to get 1 **purest iron ingot** |
+| Thermite | Any pickaxe | Gunpowder turns it into lava |
+
+- There is more iron ferrite the bigger the cave is: about 5 in a small one, and up to 25 in a big one, most of it where you can see it. Fortune doesn't give more. Mining TNT and mining dynamite leave it in the wall for you. Other ores don't lie in ferrite.
+- **Thermite burns when gunpowder burns beside it, on it or below it.** Pour some there and light it, and see "Gunpowder fuse" for how. The thermite turns white-hot, sprays sparks, and 2 seconds later it is a **full source of lava**.
+  - **Burning thermite and lava light all thermite that they touch.** So the fire runs through a whole vein, block after block, no matter how long it is. Lava does it at once, also from a bucket or a dispenser, and also while it flows.
+  - Nothing else lights it: not fire, flint and steel, fire charges, lightning or explosions.
+  - Nobody can put it out, mine it or push it while it burns. Whoever touches it or stands on it loses a heart twice a second and burns for 3 seconds.
+  - It burns under water too. The water turns the lava into obsidian, as always.
+  - Thermite in caves never lies where lava could reach it, so nothing burns before you do something.
+
 ### Katana
 
 A sword out of purest iron, and the only one that is worth holding in both hands.
 
-- **Purest iron:** smelt **ferrite dust**, which you pan for in rivers near cherry groves, in a furnace or a blast furnace. Each makes a purest iron nugget, and 9 nuggets are an ingot. Purest iron is not iron: recipes that need iron don't take it, and the other way round.
+- **Purest iron:** smelt **ferrite dust**, which you pan for in rivers near cherry groves, in a furnace or a blast furnace. Each makes a purest iron nugget, and 9 nuggets are an ingot. Or smelt iron ferrite from ferrite caves: 1 makes a whole ingot. Purest iron is not iron: recipes that need iron don't take it, and the other way round.
 - **Katana:** 2 purest iron ingots above a stick. One katana is like an iron sword: as much damage, as fast, the same enchantments, and it lasts as long. Purest iron ingots repair it in an anvil.
 - **A katana in each hand:** your clicks follow a pattern: **strike, one-two, one-two**, and then over again.
   - A strike is a hit of your main hand, just like the one of a sword. It sweeps, too.

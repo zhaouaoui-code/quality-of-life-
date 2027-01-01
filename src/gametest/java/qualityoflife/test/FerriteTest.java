@@ -35,6 +35,7 @@ import net.minecraft.world.phys.Vec3;
 
 import qualityoflife.QualityOfLife;
 import qualityoflife.dynamite.Dynamite;
+import qualityoflife.dynamite.ThrownDynamite;
 import qualityoflife.ferrite.Ferrite;
 import qualityoflife.gremlin.GremlinSpawner;
 import qualityoflife.katana.Katanas;
@@ -42,6 +43,7 @@ import qualityoflife.mushroom.MushroomType;
 import qualityoflife.mushroom.Mushrooms;
 import qualityoflife.mushroom.SporeEffects;
 import qualityoflife.sapling.GrowingPlant;
+import qualityoflife.sapling.SaplingerType;
 
 /** The blocks of the ferrite caves: how they are mined, what they are good for, and what the rest of this mod does with them. */
 public class FerriteTest {
@@ -174,6 +176,59 @@ public class FerriteTest {
 		System.out.println("MINING TNT broke " + broken.get(Dynamite.MINING_TNT) + " blocks of ferrite and thermite, and TNT " + broken.get(Blocks.TNT));
 		helper.assertTrue(broken.get(Dynamite.MINING_TNT) > 1.5 * broken.get(Blocks.TNT), "They broke " + broken);
 		BlockPos.betweenClosed(0, 0, 0, 7, 7, 7).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+		helper.succeed();
+	}
+
+	@GameTest
+	public void miningDynamite(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		Map<Item, Integer> broken = new HashMap<>();
+
+		for (Item kind : List.of(Dynamite.DYNAMITE, Dynamite.MINING_DYNAMITE)) {
+			for (Block rock : List.of(Ferrite.FERRITE, Ferrite.THERMITE)) {
+				BlockPos.betweenClosed(0, 0, 0, 7, 7, 7).forEach(pos -> helper.setBlock(pos.immutable(), pos.getY() > 3 ? Blocks.AIR : (pos.getX() + pos.getY() + pos.getZ()) % 4 == 1 ? Ferrite.IRON_FERRITE : rock));
+				int iron = count(helper, Ferrite.IRON_FERRITE);
+				int before = count(helper, rock);
+
+				for (int i = 0; i < 4; i++) {
+					Vec3 start = helper.absoluteVec(new Vec3(3.2 + i % 2, 6.0, 3.2 + i / 2));
+					ThrownDynamite stick = new ThrownDynamite(level, start.x, start.y, start.z, new ItemStack(kind));
+					stick.shoot(0.0, -1.0, 0.0, 0.8F, 0.0F);
+					level.addFreshEntity(stick);
+
+					for (int tick = 0; tick < 60 && !stick.isRemoved(); tick++) {
+						stick.tick();
+					}
+				}
+
+				broken.merge(kind, before - count(helper, rock), Integer::sum);
+				helper.assertTrue(kind == Dynamite.DYNAMITE || count(helper, Ferrite.IRON_FERRITE) == iron, "Mining dynamite broke iron ferrite");
+				helper.assertTrue(count(helper, Ferrite.BURNING_THERMITE) == 0, "It lit the thermite");
+				level.getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(new BlockPos(3, 3, 3))).inflate(6.0)).forEach(Entity::discard);
+			}
+		}
+
+		System.out.println("MINING DYNAMITE broke " + broken.get(Dynamite.MINING_DYNAMITE) + " blocks of ferrite and thermite, and dynamite " + broken.get(Dynamite.DYNAMITE));
+		helper.assertTrue(broken.get(Dynamite.MINING_DYNAMITE) > 1.5 * broken.get(Dynamite.DYNAMITE), "They broke " + broken);
+		BlockPos.betweenClosed(0, 0, 0, 7, 7, 7).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+		helper.succeed();
+	}
+
+	/** Their plants grow on ferrite where they grow on stone, and never take the place of one of the blocks. */
+	@GameTest
+	public void saplingers(GameTestHelper helper) {
+		BlockPos spot = new BlockPos(3, 2, 3);
+
+		for (SaplingerType type : SaplingerType.values()) {
+			helper.setBlock(spot.below(), Blocks.STONE);
+			boolean onStone = type.canGrowAt(helper.getLevel(), helper.absolutePos(spot));
+			ALL.forEach(block -> {
+				helper.setBlock(spot.below(), block);
+				helper.assertTrue(type.canGrowAt(helper.getLevel(), helper.absolutePos(spot)) == onStone, "For " + type + " " + block + " is not like stone");
+			});
+		}
+
+		helper.assertTrue(ALL.stream().noneMatch(block -> GrowingPlant.canReplace(block.defaultBlockState())), "Plants grow through them");
 		helper.succeed();
 	}
 

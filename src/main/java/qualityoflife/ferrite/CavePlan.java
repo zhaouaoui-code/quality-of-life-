@@ -191,22 +191,9 @@ final class CavePlan {
 		return spike;
 	}
 
-	int connections() {
-		return joined.size();
-	}
-
 	/** A place on the floor of the first room. */
 	int[] start() {
 		return start;
-	}
-
-	/** Where tunnels come out in caves of the land. */
-	List<int[]> ends() {
-		return joined.stream().map(pocket -> new int[] {pocket.x, pocket.floor, pocket.z}).toList();
-	}
-
-	int rooms() {
-		return rooms.size();
 	}
 
 	private double between(double from, double to) {
@@ -290,6 +277,12 @@ final class CavePlan {
 				double across = far * Math.sin(angle) * narrow;
 				double x = middleX + along * Math.cos(turn) - across * Math.sin(turn);
 				double z = middleZ + along * Math.sin(turn) + across * Math.cos(turn);
+
+				// Only tunnels lead out of the grove.
+				if (!land.isBelowCherries((int) Math.round(x), (int) Math.round(z))) {
+					continue;
+				}
+
 				double high = (4.5 + size * between(0.35, 0.65)) * (random.nextInt(8) == 0 ? 1.5 : 1.0);
 				double highestFloor = lowestGround(x, z, size + 2) - COVER - high - between(1, 4);
 				double floor = highestFloor;
@@ -1436,10 +1429,10 @@ final class CavePlan {
 		int thermite = Math.clamp(Math.round(0.9 + 3.4 * size + random.nextDouble()), 1, 5);
 
 		for (int i = 0, attempt = 0; i < thermite && attempt < 400; attempt++) {
-			i += vein(hollows[random.nextInt(count)], CaveModel.THERMITE, 4 + random.nextInt(6), others, 9) > 0 ? 1 : 0;
+			i += vein(hollows[random.nextInt(count)], CaveModel.THERMITE, 4 + random.nextInt(6), others, 9) > 3 ? 1 : 0;
 		}
 
-		int iron = (int) Math.round(4.3 + 19 * Math.pow(size, 0.9) + between(-1, 1.5));
+		int iron = (int) Math.round(4.4 + 20 * Math.pow(size, 0.85) + between(-1, 1.5));
 
 		for (int attempt = 0; iron > 0 && attempt < 900; attempt++) {
 			iron -= vein(hollows[random.nextInt(count)], CaveModel.IRON, Math.min(iron, 1 + random.nextInt(3)), others, attempt < 400 ? 6 : 3);
@@ -1470,14 +1463,14 @@ final class CavePlan {
 		int startY = y;
 		int startZ = z;
 
-		if (get(x, y, z) != CaveModel.LAND || y > ground(x, z) - COVER - 1 || others.stream().anyMatch(other -> Math.hypot(Math.hypot(other[0] - startX, other[1] - startY), other[2] - startZ) < apart)) {
+		if (get(x, y, z) != CaveModel.LAND || y > ground(x, z) - COVER - 1 || !isRock(x, y, z) || others.stream().anyMatch(other -> Math.hypot(Math.hypot(other[0] - startX, other[1] - startY), other[2] - startZ) < apart)) {
 			return 0;
 		}
 
 		List<int[]> vein = new ArrayList<>(List.of(new int[] {x, y, z}));
 		set(x, y, z, kind);
 
-		for (int attempt = 0; attempt < 60 && vein.size() < length; attempt++) {
+		for (int attempt = 0; attempt < 200 && vein.size() < length; attempt++) {
 			int[] last = vein.get(random.nextInt(vein.size()));
 			side = SIDES[random.nextInt(6)];
 			x = last[0] + side[0];
@@ -1492,6 +1485,13 @@ final class CavePlan {
 
 		others.addAll(vein);
 		return vein.size();
+	}
+
+	/** Whether the land has no cave there, about. */
+	private boolean isRock(int x, int y, int z) {
+		byte[] column = column(Math.round((float) (x - gridX) / GRID), Math.round((float) (z - gridZ) / GRID));
+		int height = y - CaveLand.BOTTOM;
+		return height < 0 || height >= column.length || column[height] == CaveLand.ROCK;
 	}
 
 	private boolean touchesAir(int x, int y, int z) {

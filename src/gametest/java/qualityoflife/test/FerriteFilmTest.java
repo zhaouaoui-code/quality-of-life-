@@ -9,10 +9,9 @@ import java.util.Set;
 import java.util.stream.IntStream;
 
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
@@ -23,11 +22,11 @@ import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FurnaceBlock;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 
@@ -58,7 +57,6 @@ public class FerriteFilmTest extends CavePlaythrough {
 			step("through a big cave", this::filmWalk);
 			step("an opening", this::filmOpening);
 			step("iron", this::filmIron);
-			step("the blocks", this::photographBlocks);
 		});
 		finish();
 	}
@@ -96,17 +94,42 @@ public class FerriteFilmTest extends CavePlaythrough {
 
 	/** Goes along a way with soft corners and looks ahead. */
 	private void filmWay(String name, List<BlockPos> way, int every) {
-		List<Vec3> points = way.stream().map(Vec3::atBottomCenterOf).toList();
+		filmWay(name, way.stream().map(Vec3::atBottomCenterOf).toList(), null, every);
+	}
+
+	/** @param target what the eyes stay at, or null to look ahead */
+	private void filmWay(String name, List<Vec3> points, Vec3 target, int every) {
 		double length = points.size() - 1;
-		Vec3 eyes = null;
+		List<Vec3> steps = new ArrayList<>();
 
 		for (double at = 0.0; at < length; at += SPEED) {
-			Vec3 feet = smooth(points, at, 1.6);
-			Vec3 ahead = smooth(points, Math.min(length, at + 6.0), 3.0).add(0.0, 1.2, 0.0);
+			double here = at;
+			steps.add(context.computeOnClient(client -> fit(client, points, here)));
+		}
+
+		Vec3 eyes = null;
+
+		for (int i = 0; i < steps.size(); i++) {
+			Vec3 ahead = smooth(points, Math.min(length, i * SPEED + 6.0), 3.0).add(0.0, 1.2, 0.0);
 			eyes = eyes == null ? ahead : eyes.lerp(ahead, 0.12);
-			glide(feet, eyes);
+			glide(steps.get(i), target == null ? eyes : target);
 			roll(name, every);
 		}
+	}
+
+	/** As soft as it can be without going through the corner of a wall. */
+	private static Vec3 fit(Minecraft client, List<Vec3> points, double at) {
+		for (double around : new double[] {1.6, 1.0, 0.7, 0.5, 0.35}) {
+			for (double up = 0.0; up <= 0.8; up += 0.1) {
+				Vec3 feet = smooth(points, at, around).add(0.0, up, 0.0);
+
+				if (client.level.noCollision(new AABB(feet.x - 0.3, feet.y, feet.z - 0.3, feet.x + 0.3, feet.y + 1.8, feet.z + 0.3))) {
+					return feet;
+				}
+			}
+		}
+
+		return points.get((int) Math.round(at));
 	}
 
 	private static Vec3 smooth(List<Vec3> points, double at, double around) {
@@ -124,49 +147,58 @@ public class FerriteFilmTest extends CavePlaythrough {
 
 	// The spike
 
-	/** @param from where one starts to walk towards it */
+	/** @param side where one digs, and where one comes from */
 	private record Scene(FerriteCavePiece cave, Direction side, List<Vec3> way) {
 	}
 
-	/** Where nothing stands between the eyes and the spike, all the way from 18 blocks away. */
+	/** The longest way towards it on which nothing stands between the eyes and the spike. */
 	private static Scene findScene(ServerLevel level, FerriteCavePiece cave) {
-		for (Direction side : Direction.Plane.HORIZONTAL) {
-			for (int aside = -3; aside <= 3; aside++) {
-				List<Vec3> way = new ArrayList<>();
-				Vec3 top = Vec3.atCenterOf(cave.show()).add(0.0, 0.7, 0.0);
+		Scene best = null;
+		Vec3 top = Vec3.atCenterOf(cave.show()).add(0.0, 0.7, 0.0);
 
-				for (int far = 18; far >= 1; far--) {
-					BlockPos column = cave.show().relative(side, far).relative(side.getClockWise(), Math.round(aside * (far - 1) / 6.0F));
-					int y = level.getHeight(Heightmap.Types.OCEAN_FLOOR, column.getX(), column.getZ());
-					Vec3 feet = new Vec3(column.getX() + 0.5, y, column.getZ() + 0.5);
+		for (int turn = 0; turn < 48; turn++) {
+			Vec3 direction = Vec3.directionFromRotation(0.0F, turn * 7.5F);
+			List<Vec3> way = new ArrayList<>();
 
-					if (!way.isEmpty() && Math.abs(way.getLast().y - y) > 1.0 || level.getBlockState(column.atY(y - 1)).is(BlockTags.LOGS) || far > 2 && !TeleportCommand.isOpen(level, feet.add(0.0, EYES, 0.0), top)) {
-						break;
-					}
+			for (int far = 2; far <= 20; far++) {
+				Vec3 column = Vec3.atBottomCenterOf(cave.show()).add(direction.scale(far));
+				BlockPos pos = BlockPos.containing(column);
+				int y = level.getHeight(Heightmap.Types.OCEAN_FLOOR, pos.getX(), pos.getZ());
 
-					way.add(feet);
+				while (level.getBlockState(pos.atY(y - 1)).is(BlockTags.LEAVES) || level.getBlockState(pos.atY(y - 1)).isAir()) {
+					y--;
 				}
 
-				if (way.size() == 18) {
-					return new Scene(cave, side, way);
+				Vec3 feet = new Vec3(column.x, y, column.z);
+
+				if (!level.getBlockState(pos.atY(y - 1)).is(BlockTags.SUBSTRATE_OVERWORLD) || !way.isEmpty() && Math.abs(way.getLast().y - y) > 1.0
+						|| level.clip(new ClipContext(feet.add(0.0, EYES, 0.0), top, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty())).getLocation().distanceTo(top) > 1.3) {
+					break;
 				}
+
+				way.add(feet);
+			}
+
+			if (best == null || way.size() > best.way.size()) {
+				best = new Scene(cave, Direction.getApproximateNearest(direction), way.reversed());
 			}
 		}
 
-		return null;
+		return best;
 	}
 
 	private void filmSpike() {
 		Scene scene = null;
 
 		for (FerriteCavePiece cave : caves) {
-			if (scene == null && cave.look() == CaveLook.SPIKE) {
+			if (cave.look() == CaveLook.SPIKE && (scene == null || scene.way.size() < 17)) {
 				goTo(Level.OVERWORLD, cave.show().getX(), cave.show().getY() + 20, cave.show().getZ());
-				scene = onServer(level -> findScene(level, cave));
+				Scene found = onServer(level -> findScene(level, cave));
+				scene = scene == null || found.way.size() > scene.way.size() ? found : scene;
 			}
 		}
 
-		check(scene != null, "No spike that one can see from far away");
+		check(scene != null && scene.way.size() > 9, "No spike that one can see from far away");
 		FerriteCavePiece cave = scene.cave;
 		List<Vec3> way = scene.way;
 		seen.add(cave);
@@ -174,15 +206,13 @@ public class FerriteFilmTest extends CavePlaythrough {
 		ItemStack pickaxe = new ItemStack(Items.NETHERITE_PICKAXE);
 		server(level -> pickaxe.enchant(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.EFFICIENCY), 3));
 		hold(pickaxe, GameType.CREATIVE);
+		goTo(Level.OVERWORLD, way.getFirst().x, way.getFirst().y, way.getFirst().z);
+		server(level -> player().setGameMode(GameType.CREATIVE));
 		glide(way.getFirst(), show);
 		context.waitTicks(20);
 		photograph("ferrite-spike-far");
 		this.frame = 0;
-
-		for (double at = 0.0; at < way.size() - 1.0; at += SPEED) {
-			glide(smooth(way, at, 0.9), show);
-			roll("ferrite-spike", 2);
-		}
+		filmWay("ferrite-spike", way, show, 2);
 
 		photograph("ferrite-spike-near");
 		// Right down beside it, through everything that is in the way.
@@ -334,6 +364,7 @@ public class FerriteFilmTest extends CavePlaythrough {
 		check(ore != null, "No iron ferrite that one can reach");
 		server(level -> {
 			Caves.light(level, cave, 6, Set.of(ore.feet, ore.feet.relative(ore.side)));
+			level.setBlockAndUpdate(ore.feet, Blocks.TORCH.defaultBlockState());
 			player().teleportTo(ore.feet.getX() + 0.5, ore.feet.getY(), ore.feet.getZ() + 0.5);
 		});
 		hold(new ItemStack(Items.IRON_PICKAXE), GameType.SURVIVAL);
@@ -387,54 +418,5 @@ public class FerriteFilmTest extends CavePlaythrough {
 		check(made.is(Katanas.PUREST_IRON_INGOT) && made.getCount() == 1, "The furnace made " + made);
 		server(level -> player().closeContainer());
 		context.waitTicks(5);
-	}
-
-	/** In the hand, in the inventory and in the grass. */
-	private void photographBlocks() {
-		FerriteCavePiece cave = caves.stream().filter(one -> one.look() != CaveLook.OPENING).findFirst().orElseThrow();
-		teleport(cave);
-		List<Block> blocks = List.of(Ferrite.FERRITE, Ferrite.IRON_FERRITE, Ferrite.THERMITE);
-
-		for (Block block : blocks) {
-			hold(new ItemStack(block, 16), GameType.SURVIVAL);
-			context.getInput().lookAt(0.0F, 5.0F);
-			context.waitTicks(15);
-			photographWithHud("ferrite-hand-" + BuiltInRegistries.BLOCK.getKey(block).getPath().replace('_', '-'));
-		}
-
-		server(level -> {
-			player().getInventory().clearContent();
-
-			for (int i = 0; i < blocks.size(); i++) {
-				player().getInventory().setItem(i, new ItemStack(blocks.get(i), 64));
-			}
-
-			player().getInventory().setItem(3, new ItemStack(Items.TUFF, 64));
-			player().getInventory().setItem(4, new ItemStack(Items.DEEPSLATE_IRON_ORE, 64));
-			player().getInventory().setItem(5, new ItemStack(Items.GILDED_BLACKSTONE, 64));
-		});
-		context.waitTicks(5);
-		clearToasts();
-		context.getInput().pressKey(options -> options.keyInventory);
-		context.waitForScreen(InventoryScreen.class);
-		double[] slot = context.computeOnClient(client -> {
-			int scale = client.getWindow().getGuiScale();
-			return new double[] {((client.getWindow().getGuiScaledWidth() - 176) / 2 + 8 + 2 * 18 + 8) * scale, ((client.getWindow().getGuiScaledHeight() - 166) / 2 + 150) * scale};
-		});
-		context.getInput().setCursorPos(slot[0], slot[1]);
-		context.waitTicks(5);
-		photographWithHud("ferrite-inventory");
-		context.setScreen(() -> null);
-
-		Vec3 eyes = onServer(level -> player().getEyePosition());
-		server(level -> {
-			for (int i = 0; i < 9; i++) {
-				BlockPos pos = player().blockPosition().offset(i % 3 * 2 - 2, 0, 4 + i / 3 * 2);
-				int y = level.getHeight(Heightmap.Types.OCEAN_FLOOR, pos.getX(), pos.getZ());
-				level.setBlockAndUpdate(pos.atY(y), blocks.get(i % 3).defaultBlockState());
-			}
-		});
-		lookAt(eyes.add(0.0, -1.4, 5.0));
-		photograph("ferrite-blocks");
 	}
 }

@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.IntStream;
 
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.core.BlockPos;
@@ -52,12 +53,13 @@ public class FerriteCavePlaythroughTest extends CavePlaythrough {
 			String name = "ferrite-above-" + ++number + "-" + look.name().toLowerCase();
 			photograph(name);
 			Vec3 show = Vec3.atBottomCenterOf(cave.show());
-			Vec3 feet = onServer(level -> player().position());
-			Vec3 back = feet.subtract(show).horizontal().normalize();
 			server(level -> {
 				player().setGameMode(GameType.SPECTATOR);
-				Vec3 pos = show.add(back.scale(17.0)).add(0.0, 11.0, 0.0);
-				player().teleportTo(pos.x, pos.y, pos.z);
+				Vec3 top = show.add(0.0, 1.5, 0.0);
+				// Where no tree is in front of it.
+				Vec3 pos = IntStream.range(0, 96).mapToObj(i -> show.add(Vec3.directionFromRotation(0.0F, i * 15.0F).scale(18.0 - 2.5 * (i / 24))).add(0.0, 10.0 + 3.0 * (i / 24), 0.0))
+						.max(Comparator.comparingDouble(eyes -> level.clip(new ClipContext(eyes, top, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty())).getLocation().distanceToSqr(eyes) - top.distanceToSqr(eyes))).orElseThrow();
+				player().teleportTo(pos.x, pos.y - 1.62, pos.z);
 			});
 			context.waitTicks(5);
 			lookAt(show);

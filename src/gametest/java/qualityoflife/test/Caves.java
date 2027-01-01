@@ -14,6 +14,7 @@ import net.fabricmc.fabric.api.tag.convention.v2.ConventionalBlockTags;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
@@ -219,11 +220,7 @@ final class Caves {
 			}
 
 			if (state.isSolidRender() && !seen.contains(at) && isLoose(level, at.immutable(), seen)) {
-				counts.merge("floating", 1, Integer::sum);
-
-				if (name != null) {
-					counts.merge("floating ferrite", 1, Integer::sum);
-				}
+				counts.merge("floating " + BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath(), 1, Integer::sum);
 			}
 
 			if (state.is(Blocks.CHERRY_LOG) && hangs(level, at)) {

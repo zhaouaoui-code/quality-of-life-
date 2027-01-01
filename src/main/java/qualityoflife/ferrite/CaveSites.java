@@ -28,7 +28,7 @@ final class CaveSites {
 	static final int MAX_GROVE = 3000;
 	private static final int VAST_CELL = 24;
 	/** How many of the groves have one, as far as there is a good place for it. */
-	private static final double SHARE = 0.75;
+	private static final double SHARE = 0.85;
 	/** How many places are looked at closely. */
 	private static final int MAX_LOOKS = 6;
 	/** In the middle of large groves one place is as good as another, this many chunks away from the edge. */

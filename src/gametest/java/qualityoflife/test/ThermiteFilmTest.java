@@ -6,6 +6,7 @@ import java.util.List;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -59,6 +60,7 @@ public class ThermiteFilmTest extends Playthrough {
 			command("recipe give @a *");
 			context.waitTicks(150);
 			step("a grove", this::findGrove);
+			step("the blocks", this::photographBlocks);
 			step("only gunpowder lights it", this::clickOnIt);
 			step("a row", () -> filmRow("ferrite-row", false));
 			step("a row from the side", () -> filmRow("ferrite-side", true));
@@ -181,6 +183,50 @@ public class ThermiteFilmTest extends Playthrough {
 
 	private static String part(String name, int tick) {
 		return name + "-" + (char) ('a' + tick / PART);
+	}
+
+	/** In the hand, in the inventory and in the grass. */
+	private void photographBlocks() {
+		command("time set 6000");
+		clear();
+		List<Block> blocks = List.of(Ferrite.FERRITE, Ferrite.IRON_FERRITE, Ferrite.THERMITE);
+
+		for (Block block : blocks) {
+			stand(0.5, 0.0, 0.5, new ItemStack(block, 16));
+			lookAt(spot(0.5, 1.2, 8.0));
+			context.waitTicks(10);
+			photographWithHud("ferrite-hand-" + BuiltInRegistries.BLOCK.getKey(block).getPath().replace('_', '-'));
+		}
+
+		server(level -> {
+			player().setGameMode(GameType.SURVIVAL);
+			player().getInventory().clearContent();
+			List<Item> items = List.of(Ferrite.FERRITE.asItem(), Ferrite.IRON_FERRITE.asItem(), Ferrite.THERMITE.asItem(), Items.TUFF, Items.DEEPSLATE_IRON_ORE, Items.GILDED_BLACKSTONE);
+
+			for (int i = 0; i < items.size(); i++) {
+				player().getInventory().setItem(i, new ItemStack(items.get(i), 64));
+			}
+
+			// Three walls, and what they look like beside other stones.
+			for (int i = 0; i < 36; i++) {
+				put(level, at(5 - i % 12, i / 12, 7), i % 12 > 8 ? i % 12 == 9 ? Blocks.TUFF : i % 12 == 10 ? Blocks.DEEPSLATE : Blocks.GILDED_BLACKSTONE : blocks.get(i % 12 / 3));
+			}
+		});
+		context.waitTicks(5);
+		clearToasts();
+		context.getInput().pressKey(options -> options.keyInventory);
+		context.waitForScreen(InventoryScreen.class);
+		double[] slot = context.computeOnClient(client -> {
+			int scale = client.getWindow().getGuiScale();
+			return new double[] {((client.getWindow().getGuiScaledWidth() - 176) / 2 + 8 + 2 * 18 + 8) * scale, ((client.getWindow().getGuiScaledHeight() - 166) / 2 + 150) * scale};
+		});
+		context.getInput().setCursorPos(slot[0], slot[1]);
+		context.waitTicks(5);
+		photographWithHud("ferrite-inventory");
+		context.setScreen(() -> null);
+		lookAt(spot(0.0, 1.4, 7.0));
+		photograph("ferrite-blocks");
+		server(level -> player().getInventory().clearContent());
 	}
 
 	/** With flint and steel and a fire charge nothing happens but the words. */

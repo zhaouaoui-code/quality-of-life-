@@ -1,11 +1,13 @@
 package qualityoflife.ferrite;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -22,53 +24,103 @@ import qualityoflife.building.TeleportCommand;
 final class CaveArrival {
 	static final String NAME = "ferrite_cave";
 	private static final int FURTHEST = 14;
+	private static final double NEAR = 6.5;
+	/** So many parts of an opening are enough to see that it is one. */
+	private static final int SAMPLES = 12;
 
 	private CaveArrival() {
 	}
 
 	static @Nullable Component arrive(ServerPlayer player, ServerLevel level, StructureStart start) {
 		FerriteCavePiece cave = FerriteCavePiece.of(start);
-		return cave.look() == CaveLook.HIDDEN ? standAbove(player, level, cave, start) : standBeside(player, level, cave, start);
+
+		return switch (cave.look()) {
+			case OPENING -> standBesideOpening(player, level, cave, start);
+			case SPIKE -> standBesideSpike(player, level, cave, start);
+			case HIDDEN -> standAbove(player, level, cave, start);
+		};
 	}
 
-	private static @Nullable Component standBeside(ServerPlayer player, ServerLevel level, FerriteCavePiece cave, StructureStart start) {
-		BlockPos show = cave.show();
-		Vec3 inwards = Vec3.atLowerCornerOf(cave.room().atY(show.getY()).subtract(show)).normalize();
-		boolean isOpening = cave.look() == CaveLook.OPENING;
-		// The opening goes on for a bit before one sees that it is a cave.
-		Vec3 thing = Vec3.atBottomCenterOf(show).add(isOpening ? inwards.scale(3.0) : new Vec3(0.0, 1.2, 0.0));
-		double best = isOpening ? 7.0 : 6.0;
-		// Preferably from where one looks into the opening.
-		List<BlockPos> places = around(show, FURTHEST).filter(pos -> pos.distSqr(show) >= 9.0)
-				.sorted(Comparator.comparingDouble(pos -> Math.abs(Math.sqrt(pos.distSqr(show)) - best) + (isOpening ? 3.0 * Vec3.atLowerCornerOf(pos.subtract(show)).normalize().dot(inwards) : 0.0))).toList();
-		// Where high grass is in front of the eyes, and where a hill is.
-		Vec3 inTheGrass = null;
-		Vec3 behindTheHill = null;
+	/** From where one sees most of the dark hole. */
+	private static @Nullable Component standBesideOpening(ServerPlayer player, ServerLevel level, FerriteCavePiece cave, StructureStart start) {
+		List<Vec3> mouth = mouth(level, cave);
+		double most = -Double.MAX_VALUE;
+		Vec3 best = null;
+		Vec3 target = Vec3.atBottomCenterOf(cave.show());
 
-		for (BlockPos place : places) {
-			Vec3 feet = isSolid(cave.model(), place) ? TeleportCommand.findGround(level, place) : null;
+		for (BlockPos place : around(cave.show(), FURTHEST).filter(pos -> pos.distSqr(cave.show()) >= 9.0 && isSolid(cave.model(), pos)).toList()) {
+			Vec3 feet = TeleportCommand.findGround(level, place);
 
 			if (feet == null) {
 				continue;
 			}
 
 			Vec3 eyes = TeleportCommand.eyes(feet);
-			Vec3 front = thing.add(eyes.subtract(thing).normalize());
+			List<Vec3> visible = mouth.stream().filter(pos -> TeleportCommand.isOpen(level, eyes, pos) && isClear(level, eyes, pos)).toList();
+			double good = Math.min(SAMPLES, visible.size()) - Math.abs(Math.sqrt(place.distSqr(cave.show())) - NEAR);
+
+			if (good > most) {
+				most = good;
+				best = feet;
+				target = visible.stream().reduce(Vec3::add).map(sum -> sum.scale(1.0 / visible.size())).orElse(Vec3.atBottomCenterOf(cave.show()));
+			}
+		}
+
+		return best == null ? null : stand(player, level, best, target, start);
+	}
+
+	/** Some of the places where the way into the cave goes below a roof. */
+	private static List<Vec3> mouth(ServerLevel level, FerriteCavePiece cave) {
+		List<Vec3> mouth = new ArrayList<>();
+
+		for (BlockPos column : around(cave.show(), FURTHEST).toList()) {
+			for (int y = -FURTHEST; y <= 2; y++) {
+				BlockPos pos = column.above(y);
+
+				if (cave.isHollow(pos) && hasRoof(level, pos) && Direction.Plane.HORIZONTAL.stream().map(pos::relative).anyMatch(side -> cave.isHollow(side) && !hasRoof(level, side))) {
+					mouth.add(Vec3.atCenterOf(pos));
+				}
+			}
+		}
+
+		return IntStream.range(0, mouth.size()).filter(i -> i % (mouth.size() / (2 * SAMPLES) + 1) == 0).mapToObj(mouth::get).toList();
+	}
+
+	private static boolean hasRoof(ServerLevel level, BlockPos pos) {
+		return IntStream.rangeClosed(1, FURTHEST).anyMatch(y -> level.getBlockState(pos.above(y)).isSolidRender());
+	}
+
+	private static @Nullable Component standBesideSpike(ServerPlayer player, ServerLevel level, FerriteCavePiece cave, StructureStart start) {
+		BlockPos show = cave.show();
+		Vec3 spike = Vec3.atBottomCenterOf(show).add(0.0, 1.2, 0.0);
+		// Where high grass is in front of the eyes, and where a hill is.
+		Vec3 inTheGrass = null;
+		Vec3 behindTheHill = null;
+
+		for (BlockPos place : around(show, FURTHEST).filter(pos -> pos.distSqr(show) >= 9.0).sorted(Comparator.comparingDouble(pos -> Math.abs(Math.sqrt(pos.distSqr(show)) - NEAR))).toList()) {
+			Vec3 feet = TeleportCommand.findGround(level, place);
+
+			if (feet == null) {
+				continue;
+			}
+
+			Vec3 eyes = TeleportCommand.eyes(feet);
+			Vec3 front = spike.add(eyes.subtract(spike).normalize());
 			boolean isOpen = TeleportCommand.isOpen(level, eyes, front);
 
 			if (isOpen && isClear(level, eyes, front)) {
-				return arrive(player, level, feet, thing, start);
+				return stand(player, level, feet, spike, start);
 			}
 
 			inTheGrass = inTheGrass == null && isOpen ? feet : inTheGrass;
 			behindTheHill = behindTheHill == null ? feet : behindTheHill;
 		}
 
-		return inTheGrass != null || behindTheHill != null ? arrive(player, level, inTheGrass != null ? inTheGrass : behindTheHill, thing, start) : null;
+		return behindTheHill == null ? null : stand(player, level, inTheGrass != null ? inTheGrass : behindTheHill, spike, start);
 	}
 
-	private static @Nullable Component arrive(ServerPlayer player, ServerLevel level, Vec3 feet, Vec3 thing, StructureStart start) {
-		return TeleportCommand.stand(player, level, feet, thing) ? Component.translatable(TeleportCommand.text(NAME, "success"), TeleportCommand.place(start)) : null;
+	private static @Nullable Component stand(ServerPlayer player, ServerLevel level, Vec3 feet, Vec3 target, StructureStart start) {
+		return TeleportCommand.stand(player, level, feet, target) ? Component.translatable(TeleportCommand.text(NAME, "success"), TeleportCommand.place(start)) : null;
 	}
 
 	private static @Nullable Component standAbove(ServerPlayer player, ServerLevel level, FerriteCavePiece cave, StructureStart start) {
@@ -76,12 +128,18 @@ final class CaveArrival {
 			int roof = cave.model().roof(place.getX(), place.getZ());
 			Vec3 feet = roof > Integer.MIN_VALUE ? TeleportCommand.findGround(level, place) : null;
 
-			if (feet != null && TeleportCommand.stand(player, level, feet, TeleportCommand.eyes(feet).add(Vec3.directionFromRotation(20.0F, player.getYRot())))) {
+			if (feet != null && TeleportCommand.stand(player, level, feet, widestView(level, TeleportCommand.eyes(feet)))) {
 				return Component.translatable(TeleportCommand.text(NAME, "below"), TeleportCommand.place(start), (int) Math.floor(feet.y) - 1 - roof);
 			}
 		}
 
 		return null;
+	}
+
+	/** Not at the next step of a slope or a trunk. */
+	private static Vec3 widestView(ServerLevel level, Vec3 eyes) {
+		return IntStream.range(0, 16).mapToObj(turn -> eyes.add(Vec3.directionFromRotation(12.0F, turn * 22.5F).scale(FURTHEST)))
+				.max(Comparator.comparingDouble(target -> level.clip(new ClipContext(eyes, target, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, CollisionContext.empty())).getLocation().distanceToSqr(eyes))).orElseThrow();
 	}
 
 	private static Stream<BlockPos> around(BlockPos middle, int distance) {
