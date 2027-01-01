@@ -23,7 +23,7 @@ export class Test {
         this.entry = entry;
         this.index = index;
         this.dimension = world.getDimension(entry.dimension);
-        const floor = entry.dimension === "overworld" ? FLOOR : 200;
+        const floor = { overworld: FLOOR, nether: 100, the_end: 120 }[entry.dimension];
         this.origin = { x: 1000 + index * APART, y: floor, z: 1000 };
         this.players = [];
         this.cleanup = [];
