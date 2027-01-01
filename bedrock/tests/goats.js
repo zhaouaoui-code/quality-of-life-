@@ -1,4 +1,4 @@
-import { GameMode, ItemStack, system, world } from "@minecraft/server";
+import { EntityDamageCause, GameMode, ItemStack, system, world } from "@minecraft/server";
 import { test } from "./harness.js";
 
 const GOAT = "minecraft:goat", BERRIES = "quality_of_life:coffee_berries";
@@ -374,6 +374,8 @@ test("staying goats don't fight", async (t) => {
     await t.wait(20);
     t.ok(up, "its head stays down");
     t.equal(state(one), "stays", "what it does");
+    husk.applyDamage(1, { cause: EntityDamageCause.entityAttack, damagingEntity: one });
+    await t.wait(2);
     list.length = 0;
     const { x, z } = one.location;
     await t.wait(200);
