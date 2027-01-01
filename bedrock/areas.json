@@ -35,6 +35,7 @@
   "katanadash": ["katanaguard", "katana", "coffee", "elementals"],
   "katanadashvisitor": ["katanadash", "katanaguard", "katana", "coffee", "elementals"],
   "boots": ["katana", "coffee", "hammer", "lightning"],
+  "apples": ["katana", "coffee", "elementals"],
   "ferrite": ["katana", "coffee", "dynamite"],
   "ferriteset": ["ferrite", "coffeewood", "katana", "coffee", "dynamite"],
   "ferritewild": ["ferrite", "katana", "coffee", "dynamite"],
