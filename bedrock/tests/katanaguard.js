@@ -980,7 +980,8 @@ async function attacked(t, player, make, { rounds = 15, wait = 0 } = {}) {
         player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 0, y: 0 } });
         // It has to be angry already, because nobody can hit it later
         if (!mob?.isValid) mob = make();
-        await t.wait(4 + wait);
+        // Not always at the same moment, or whoever shoots every three seconds does that in between each time
+        await t.wait(4 + wait + i * 7 % 30);
         await cross(t, player);
         // Whatever hit them before that doesn't count
         player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 0, y: 0 } });
