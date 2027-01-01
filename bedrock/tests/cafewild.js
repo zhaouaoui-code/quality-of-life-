@@ -26,7 +26,7 @@ function startIn(x, z) {
     return { x: (x * SPACING + below(range)) * 16, z: (z * SPACING + below(range)) * 16 };
 }
 const overworld = () => world.getDimension("overworld");
-const isSavanna = (x, z) => SAVANNAS.some((biome) => overworld().calculateClosestBiomeFromSeed({ x, y: 80, z }, biome, { boundingSize: { x: 64, y: 64, z: 64 } }));
+const isSavanna = (x, z) => SAVANNAS.some((biome) => overworld().calculateClosestBiomeFromSeed({ x, y: 64, z }, biome, { boundingSize: { x: 128, y: 128, z: 128 } }));
 
 /** All places within so many squares where the land could be a savanna. */
 async function planned(around) {

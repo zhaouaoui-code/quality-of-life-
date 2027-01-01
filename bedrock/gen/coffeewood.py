@@ -125,7 +125,10 @@ def stairs(pack):
     }, block_tags=["wood", "minecraft:cornerable_stairs"], traits={
         "minecraft:placement_direction": {"enabled_states": ["minecraft:corner_and_cardinal_direction"], "blocks_to_corner_with": [{"tags": "q.any_tag('minecraft:cornerable_stairs')"}]},
         "minecraft:placement_position": {"enabled_states": ["minecraft:vertical_half"]},
-    }, permutations=[*corners, *turned()])
+    }, permutations=[
+        *corners,
+        *((condition, {**components, "connection_rule": {"accepts_connections_from": "all", "enabled_directions": [side]}}) for side, (condition, components) in zip(DIRECTIONS, turned())),
+    ])
 
 
 def slab(pack):
@@ -289,6 +292,7 @@ def plate(pack):
     wooden(pack, "coffee_pressure_plate", "pressurePlate", {
         **look, **signal(0, "down"),
         "collision_box": False,
+        "connection_rule": {"accepts_connections_from": "none"},
         "selection_box": area([1, 0, 1], [15, 1, 15]),
         "movable": {"movement_type": "popped"},
         "liquid_detection": WATER,

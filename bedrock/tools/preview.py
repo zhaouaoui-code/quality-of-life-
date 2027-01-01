@@ -301,7 +301,6 @@ def sides_of(model, textures, animations, time, values, camera, seen=None):
     """Every side of a model as the camera sees it: three corners, where its picture starts and how large that is, the picture, how many dots the model counts in it, the material, the light, and how the picture is turned."""
     about, bones = model["description"], model.get("bones", [])
     places = pose(bones, animations, time, values or {})
-    dots = about.get("texture_width", 16), about.get("texture_height", 16)
     light = {"up": 1.0, "down": 0.5, "north": 0.8, "south": 0.8, "east": 0.62, "west": 0.62}
     for bone in bones:
         name = bone["name"].lower()
@@ -327,6 +326,8 @@ def sides_of(model, textures, animations, time, values, camera, seen=None):
                 points = [camera @ (matrix @ (inner[0] @ np.array(p) + inner[1]) + shift) for p in corners[side]]
                 picture = textures.get(instance) if instance in textures else textures.get("*", textures.get(None))
                 if picture is not None:
+                    # Some models of the game don't say it
+                    dots = about.get("texture_width", picture.shape[1]), about.get("texture_height", picture.shape[0])
                     yield points, start, extent, picture, dots, (seen or {}).get(name, ""), light[side], turned
 
 

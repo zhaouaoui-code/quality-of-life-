@@ -1,10 +1,11 @@
 """The barista: a mob of its own that looks, sounds and trades like a villager, because Bedrock knows no new jobs for its villagers. What the game can't do by itself is in scripts/cafe."""
 import json
+import math
 
 from PIL import Image
 
 from .armor import explained
-from .lib import DATA, NS, full
+from .lib import DATA, JAVA, NS, Model, full
 from .structures import Byte, Long
 
 NAME = "barista"
@@ -13,7 +14,7 @@ LEVELS = ["stone", "iron", "gold", "emerald", "diamond"]
 LEARNED = [0, 10, 70, 150, 250]
 TABLE = f"trading/{NS}/barista.json"
 MONSTERS = ["zombie", "zombie_villager", "illager", "vex", "zoglin"]
-LEVEL, SOLD_OUT = f"{NS}:level", f"{NS}:sold_out"
+SOLD_OUT = f"{NS}:sold_out"
 # An item of Bedrock has only one picture, so the bucket is drawn here together with who looks out of it
 BUCKET = """
 ................
@@ -69,19 +70,22 @@ def behavior(pack):
     pack.behavior(f"entities/{NAME}.json", {"format_version": "1.26.50", "minecraft:entity": {
         "description": {
             "identifier": full(NAME), "spawn_category": "creature", "is_spawnable": False, "is_summonable": True,
-            # Scripts can't see its trades, but they can ask the game to write this down
-            "properties": {LEVEL: {"type": "int", "range": [1, 5], "default": 1}, SOLD_OUT: {"type": "bool", "default": False}},
+            # Scripts can't see its trades, but the game can write this down
+            "properties": {SOLD_OUT: {"type": "bool", "default": False}},
         },
         "component_groups": {
             # At a French press it stays where it is. It can't get over a counter there, and nobody hunts it
             f"{NS}:at_work": {
                 "minecraft:type_family": {"family": ["barista", "mob"]},
                 "minecraft:home": {"restriction_radius": 2, "restriction_type": "random_movement"},
+                # Back to the window every now and then
+                "minecraft:behavior.go_home": {"priority": 6, "interval": 300, "goal_radius": 0.8, "speed_multiplier": 0.6},
                 "minecraft:behavior.random_stroll": {"priority": 11, "speed_multiplier": 0.6, "xz_dist": 2, "y_dist": 1},
             },
             f"{NS}:free": {
                 "minecraft:type_family": {"family": ["villager", "barista", "mob"]},
                 "minecraft:home": {"restriction_radius": 8, "restriction_type": "random_movement"},
+                "minecraft:behavior.go_home": {"priority": 6, "interval": 1200, "goal_radius": 4, "speed_multiplier": 0.6},
                 "minecraft:behavior.random_stroll": {"priority": 11, "speed_multiplier": 0.6},
                 "minecraft:behavior.avoid_mob_type": {"priority": 4, "entity_types": [{"filters": danger, "max_dist": 8, "walk_speed_multiplier": 0.6, "sprint_speed_multiplier": 0.6}]},
                 "minecraft:jump.static": {},
@@ -114,31 +118,56 @@ def behavior(pack):
             "minecraft:behavior.trade_interest": {"priority": 5, "within_radius": 6, "interest_time": 45, "remove_item_time": 1, "carried_item_switch_time": 2, "cooldown": 2},
             "minecraft:behavior.look_at_trading_player": {"priority": 7},
             "minecraft:behavior.look_at_player": {"priority": 9},
-            "minecraft:behavior.move_towards_home_restriction": {"priority": 10, "speed_multiplier": 0.6},
             "minecraft:behavior.random_look_around": {"priority": 12},
         },
         "events": {
             f"{NS}:examine": {"sequence": [
-                {"set_property": {LEVEL: "math.clamp(query.trade_tier, 0, 4) + 1", SOLD_OUT: False}},
+                {"filters": {"test": "has_trade_supply", "value": True}, "set_property": {SOLD_OUT: False}},
                 {"filters": {"test": "has_trade_supply", "value": False}, "set_property": {SOLD_OUT: True}},
             ]},
             f"{NS}:work": {"remove": {"component_groups": [f"{NS}:free"]}, "add": {"component_groups": [f"{NS}:at_work"]}},
             f"{NS}:stroll": {"remove": {"component_groups": [f"{NS}:at_work"]}, "add": {"component_groups": [f"{NS}:free"]}},
+            f"{NS}:move_out": {"remove": {"component_groups": [f"{NS}:at_work", f"{NS}:free"]}},
             f"{NS}:get_supplies": {"add": {"component_groups": [f"{NS}:new_supplies"]}},
             f"{NS}:got_supplies": {"remove": {"component_groups": [f"{NS}:new_supplies"]}},
         },
     }})
 
 
+def shape():
+    """A villager with a cap. The peak of the cap is the brim of the hats of other villagers, only right below the cap."""
+    m = Model()
+    m.part("body", boxes=[(16, 20, -4, 0, -3, 8, 12, 6), (0, 38, -4, 0, -3, 8, 18, 6, {"inflate": 0.5})])
+    m.part("head", "body", boxes=[(0, 0, -4, -10, -4, 8, 10, 8)])
+    m.part("helmet", "head", boxes=[(32, 0, -4, -10, -4, 8, 10, 8, {"inflate": 0.5})])
+    m.part("brim", "head", at=(0, -1.5, 0.5), turn=(-math.pi / 2, 0, 0), boxes=[(30, 47, -8, -8, -6, 16, 16, 1, {"inflate": 0.1})])
+    m.part("nose", "head", at=(0, -2, 0), boxes=[(24, 0, -1, -1, -6, 2, 4, 2)])
+    m.part("arms", "body", at=(0, 2, 0), boxes=[(40, 38, -4, 2, -2, 8, 4, 4), (44, 22, -8, -2, -2, 4, 8, 4), (44, 22, 4, -2, -2, 4, 8, 4, {"mirror": True})])
+    m.part("held_item", "arms", at=(0, 22, 0))
+    m.part("leg0", "body", at=(-2, 12, 0), boxes=[(0, 22, -2, 0, -2, 4, 12, 4)])
+    m.part("leg1", "body", at=(2, 12, 0), boxes=[(0, 22, -2, 0, -2, 4, 12, 4, {"mirror": True})])
+    return m.bones()
+
+
+def clothes(pack):
+    """The clothes of Java, with the peak of the cap in front. The upper edge of this part of the picture is at the back of the head."""
+    picture = Image.open(JAVA / "textures/entity/villager/profession/barista.png").convert("RGBA")
+    brim = picture.crop((31, 48, 47, 64))
+    if brim.getbbox()[1] < 8:
+        picture.paste(brim.transpose(Image.Transpose.FLIP_TOP_BOTTOM), (31, 48))
+    return pack.image("entity/barista", picture)
+
+
 def looks(pack):
+    pack.geometry("entity/barista", f"{NS}.barista", shape(), (64, 64), visible=(1.5, 2.5, (0, 1.25, 0)))
     villager = "textures/entity/villager2"
-    layers = {"skin": f"{villager}/villager", "savanna": f"{villager}/biomes/biome_savanna", "clothes": pack.texture("entity/villager/profession/barista", f"textures/{NS}/entity/barista"),
+    layers = {"skin": f"{villager}/villager", "savanna": f"{villager}/biomes/biome_savanna", "clothes": clothes(pack),
               **{f"level_{metal}": f"{villager}/levels/level_{metal}" for metal in LEVELS}}
     pack.resource(f"entity/{NAME}.entity.json", {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
         "identifier": full(NAME),
         "materials": {"default": "villager_v2"},
         "textures": layers,
-        "geometry": {"default": "geometry.villager_v2"},
+        "geometry": {"default": f"geometry.{NS}.barista"},
         "scripts": {"scale": "0.9375", "pre_animation": ["variable.level = math.clamp(query.trade_tier, 0, 4);"]},
         "animations": {
             "general": "animation.villager.general", "look_at_target": "animation.common.look_at_target", "move": "animation.villager.move", "raise_arms": "animation.villager.raise_arms",

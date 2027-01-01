@@ -106,6 +106,11 @@ function explain(block, longest) {
     return { translate: `block.quality_of_life.pan.${why}`, with: why === "days" ? [String(days)] : [] };
 }
 
+/** Lets what is in a pan dry. The game doesn't tell about pans that are part of a building of the world. @param {Block} block */
+export function wake(block) {
+    if (block.typeId === PAN && !isEmpty(block)) write(block, read(block));
+}
+
 /** What tests want to know about a pan. @param {Block} block */
 export function examine(block) {
     const { beans } = read(block);
@@ -115,9 +120,7 @@ export function examine(block) {
 /** @type {import("@minecraft/server").BlockCustomComponent} */
 export const pan = {
     // One that comes from a command can have something in it already
-    onPlace({ block }) {
-        if (block.typeId === PAN && !isEmpty(block)) write(block, read(block));
-    },
+    onPlace: ({ block }) => wake(block),
     onNamedTick({ block, name }) {
         if (name === DRY && block.typeId === PAN && !isEmpty(block)) look(block);
     },
