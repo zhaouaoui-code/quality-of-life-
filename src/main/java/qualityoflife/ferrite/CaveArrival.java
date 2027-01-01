@@ -11,6 +11,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.phys.HitResult;
@@ -86,8 +87,9 @@ final class CaveArrival {
 		return IntStream.range(0, mouth.size()).filter(i -> i % (mouth.size() / (2 * SAMPLES) + 1) == 0).mapToObj(mouth::get).toList();
 	}
 
+	/** A tree above it is none. */
 	private static boolean hasRoof(ServerLevel level, BlockPos pos) {
-		return IntStream.rangeClosed(1, FURTHEST).anyMatch(y -> level.getBlockState(pos.above(y)).isSolidRender());
+		return IntStream.rangeClosed(1, FURTHEST).mapToObj(y -> level.getBlockState(pos.above(y))).anyMatch(state -> state.isSolidRender() && !state.is(BlockTags.LOGS));
 	}
 
 	private static @Nullable Component standBesideSpike(ServerPlayer player, ServerLevel level, FerriteCavePiece cave, StructureStart start) {

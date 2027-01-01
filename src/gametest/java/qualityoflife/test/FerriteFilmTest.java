@@ -147,11 +147,14 @@ public class FerriteFilmTest extends CavePlaythrough {
 
 	// The spike
 
-	/** @param side where one digs, and where one comes from */
-	private record Scene(FerriteCavePiece cave, Direction side, List<Vec3> way) {
+	/**
+	 * @param side where one digs, and where one comes from
+	 * @param good how well one sees the spike on the whole way
+	 */
+	private record Scene(FerriteCavePiece cave, Direction side, List<Vec3> way, int good) {
 	}
 
-	/** The longest way towards it on which nothing stands between the eyes and the spike. */
+	/** The way towards it on which one sees it best: without plants in front of it and without a hill behind it. */
 	private static Scene findScene(ServerLevel level, FerriteCavePiece cave) {
 		Scene best = null;
 		Vec3 top = Vec3.atCenterOf(cave.show()).add(0.0, 0.7, 0.0);
@@ -159,8 +162,9 @@ public class FerriteFilmTest extends CavePlaythrough {
 		for (int turn = 0; turn < 48; turn++) {
 			Vec3 direction = Vec3.directionFromRotation(0.0F, turn * 7.5F);
 			List<Vec3> way = new ArrayList<>();
+			int good = 0;
 
-			for (int far = 2; far <= 20; far++) {
+			for (int far = 3; far <= 16; far++) {
 				Vec3 column = Vec3.atBottomCenterOf(cave.show()).add(direction.scale(far));
 				BlockPos pos = BlockPos.containing(column);
 				int y = level.getHeight(Heightmap.Types.OCEAN_FLOOR, pos.getX(), pos.getZ());
@@ -170,35 +174,44 @@ public class FerriteFilmTest extends CavePlaythrough {
 				}
 
 				Vec3 feet = new Vec3(column.x, y, column.z);
+				Vec3 eyes = feet.add(0.0, EYES, 0.0);
 
-				if (!level.getBlockState(pos.atY(y - 1)).is(BlockTags.SUBSTRATE_OVERWORLD) || !way.isEmpty() && Math.abs(way.getLast().y - y) > 1.0
-						|| level.clip(new ClipContext(feet.add(0.0, EYES, 0.0), top, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty())).getLocation().distanceTo(top) > 1.3) {
+				if (!level.getBlockState(pos.atY(y - 1)).is(BlockTags.SUBSTRATE_OVERWORLD) || !way.isEmpty() && Math.abs(way.getLast().y - y) > 1.0 || !reaches(level, eyes, top, ClipContext.Block.COLLIDER)) {
 					break;
 				}
 
+				Vec3 ahead = top.subtract(eyes).normalize();
+				Vec3 behind = top.add(ahead.scale(10.0));
 				way.add(feet);
+				good += reaches(level, eyes, top, ClipContext.Block.OUTLINE) ? 2 : 0;
+				good += reaches(level, top.add(ahead.scale(1.5)), behind, ClipContext.Block.COLLIDER) ? 1 : 0;
 			}
 
-			if (best == null || way.size() > best.way.size()) {
-				best = new Scene(cave, Direction.getApproximateNearest(direction), way.reversed());
+			if (best == null || good > best.good) {
+				best = new Scene(cave, Direction.getApproximateNearest(direction), way.reversed(), good);
 			}
 		}
 
 		return best;
 	}
 
+	private static boolean reaches(ServerLevel level, Vec3 eyes, Vec3 target, ClipContext.Block what) {
+		return level.clip(new ClipContext(eyes, target, what, ClipContext.Fluid.NONE, CollisionContext.empty())).getLocation().distanceTo(target) <= 1.3;
+	}
+
 	private void filmSpike() {
 		Scene scene = null;
 
 		for (FerriteCavePiece cave : caves) {
-			if (cave.look() == CaveLook.SPIKE && (scene == null || scene.way.size() < 17)) {
+			if (cave.look() == CaveLook.SPIKE && (scene == null || scene.good < 40)) {
 				goTo(Level.OVERWORLD, cave.show().getX(), cave.show().getY() + 20, cave.show().getZ());
 				Scene found = onServer(level -> findScene(level, cave));
-				scene = scene == null || found.way.size() > scene.way.size() ? found : scene;
+				System.out.println("PLAYTHROUGH note: the spike at " + cave.show().toShortString() + " is seen well: " + found.good + " of 42");
+				scene = scene == null || found.good > scene.good ? found : scene;
 			}
 		}
 
-		check(scene != null && scene.way.size() > 9, "No spike that one can see from far away");
+		check(scene != null && scene.good > 20, "No spike that one can see from far away");
 		FerriteCavePiece cave = scene.cave;
 		List<Vec3> way = scene.way;
 		seen.add(cave);
@@ -334,18 +347,18 @@ public class FerriteFilmTest extends CavePlaythrough {
 	private record Ore(BlockPos pos, BlockPos feet, Direction side) {
 	}
 
+	/** At the height of the eyes, where a torch fits below it and where the item falls to the player. */
 	private static Ore findOre(ServerLevel level, FerriteCavePiece cave) {
+		Caves.load(level, cave.cave().inflatedBy(20));
+
 		for (BlockPos feet : Caves.walk(level, cave.room(), cave.cave(), 1).keySet()) {
 			for (Direction side : Direction.Plane.HORIZONTAL) {
-				for (int far = 2; far <= 3; far++) {
-					for (int up = 0; up <= 2; up++) {
-						BlockPos pos = feet.relative(side, far).above(up);
+				BlockPos front = feet.relative(side);
+				BlockPos pos = front.relative(side).above();
 
-						if (level.getBlockState(pos).is(Ferrite.IRON_FERRITE) && level.getBlockState(feet.relative(side)).isAir() && level.getFluidState(feet).isEmpty()
-								&& TeleportCommand.isOpen(level, Vec3.atBottomCenterOf(feet).add(0.0, EYES, 0.0), Vec3.atCenterOf(pos).relative(side, -0.52))) {
-							return new Ore(pos.immutable(), feet, side);
-						}
-					}
+				if (level.getBlockState(pos).is(Ferrite.IRON_FERRITE) && level.getBlockState(front).isAir() && level.getBlockState(front.above()).isAir() && level.getFluidState(feet).isEmpty()
+						&& Blocks.TORCH.defaultBlockState().canSurvive(level, front) && level.getBlockState(pos.relative(side)).isSolidRender()) {
+					return new Ore(pos.immutable(), feet, side);
 				}
 			}
 		}
@@ -354,17 +367,25 @@ public class FerriteFilmTest extends CavePlaythrough {
 	}
 
 	private void filmIron() {
-		FerriteCavePiece cave = caves.stream().filter(one -> !seen.contains(one) && Caves.size(one).equals("middle")).findFirst().orElse(caves.getFirst());
+		FerriteCavePiece there = null;
+		Ore found = null;
+
+		for (FerriteCavePiece one : caves.stream().filter(one -> !seen.contains(one) && !Caves.size(one).equals("big")).limit(8).toList()) {
+			if (found == null) {
+				there = one;
+				found = onServer(level -> findOre(level, one));
+			}
+		}
+
+		check(found != null, "No iron ferrite that one can reach");
+		FerriteCavePiece cave = there;
+		Ore ore = found;
 		seen.add(cave);
 		goTo(Level.OVERWORLD, cave.room().getX() + 0.5, cave.room().getY(), cave.room().getZ() + 0.5);
-		Ore ore = onServer(level -> {
-			Caves.load(level, cave.cave().inflatedBy(20));
-			return findOre(level, cave);
-		});
-		check(ore != null, "No iron ferrite that one can reach");
 		server(level -> {
 			Caves.light(level, cave, 6, Set.of(ore.feet, ore.feet.relative(ore.side)));
 			level.setBlockAndUpdate(ore.feet, Blocks.TORCH.defaultBlockState());
+			level.setBlockAndUpdate(ore.feet.relative(ore.side), Blocks.TORCH.defaultBlockState());
 			player().teleportTo(ore.feet.getX() + 0.5, ore.feet.getY(), ore.feet.getZ() + 0.5);
 		});
 		hold(new ItemStack(Items.IRON_PICKAXE), GameType.SURVIVAL);
@@ -383,15 +404,13 @@ public class FerriteFilmTest extends CavePlaythrough {
 		context.getInput().releaseKey(options -> options.keyAttack);
 		context.getInput().holdKey(options -> options.keyUp);
 
-		for (int tick = 0; tick < 25; tick++) {
+		for (int tick = 0; tick < 40; tick++) {
 			roll("ferrite-iron", 1);
 		}
 
 		context.getInput().releaseKey(options -> options.keyUp);
 		int mined = onServer(level -> player().getInventory().countItem(Ferrite.IRON_FERRITE.asItem()));
-		boolean isLying = onServer(level -> level.getBlockState(ore.pos).isAir());
-		check(isLying, "The ore is still there");
-		System.out.println("PLAYTHROUGH measured: the player has " + mined + " iron ferrite after " + this.frame + " ticks");
+		check(mined == 1, "The player has " + mined + " iron ferrite after " + this.frame + " ticks");
 
 		BlockPos furnace = ore.feet.relative(ore.side.getOpposite()).above();
 		server(level -> {
