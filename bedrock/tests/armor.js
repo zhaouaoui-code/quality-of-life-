@@ -29,13 +29,17 @@ async function craft(t, x, things, z = 0) {
     });
     if (wrong) t.log("could not put in", wrong);
     await t.wait(2);
-    t.set(x, 1, z, "minecraft:redstone_block");
     let found = [];
-    for (let i = 0; i < 40 && found.length === 0; i++) {
-        await t.wait(1);
-        found = t.dimension.getEntities({ type: "minecraft:item", location: t.at(x + 0.5, 0, z - 1), maxDistance: 1.9 });
+    // now and then a crafter misses the first push
+    for (let push = 0; push < 3 && found.length === 0; push++) {
+        t.set(x, 1, z, "minecraft:redstone_block");
+        for (let i = 0; i < 20 && found.length === 0; i++) {
+            await t.wait(1);
+            found = t.dimension.getEntities({ type: "minecraft:item", location: t.at(x + 0.5, 0, z - 1), maxDistance: 1.9 });
+        }
+        t.set(x, 1, z, "minecraft:air");
+        await t.wait(4);
     }
-    t.set(x, 1, z, "minecraft:air");
     const items = found.map((e) => e.getComponent("minecraft:item").itemStack);
     for (const e of found) e.remove();
     return items;
