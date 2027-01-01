@@ -1,4 +1,4 @@
-import { Direction, EnchantmentType, GameMode, InputPermissionCategory, ItemStack, system, world } from "@minecraft/server";
+import { Direction, EnchantmentType, GameMode, InputPermissionCategory, ItemStack, system } from "@minecraft/server";
 import { test } from "./harness.js";
 
 const Q = "quality_of_life:";
@@ -406,31 +406,6 @@ test("a pouch is made of any bundle", async (t) => {
     }
 }, { ticks: 400 });
 
-test("how a table is used", async (t) => {
-    const p = t.player(0, 0, 0);
-    t.set(0, 0, 2, "minecraft:crafting_table");
-    await t.wait(10);
-    for (const when of ["beforeEvents", "afterEvents"]) world[when].playerInteractWithBlock.subscribe((e) => { if (e.player.name === p.name) t.log(when, e.block.typeId, e.itemStack?.typeId, e.isFirstEvent, e.cancel); });
-    world.afterEvents.playerInventoryItemChange.subscribe((e) => { if (e.player.name === p.name) t.log("slot", e.slot, e.beforeItemStack?.typeId, e.itemStack?.typeId); });
-    for (const item of [undefined, "minecraft:stick"]) {
-        p.getComponent("minecraft:inventory").container.setItem(0, item && new ItemStack(item));
-        for (const at of [t.at(0, 0, 2), { x: 0, y: 0, z: 2 }]) {
-            p.lookAtBlock(t.at(0, 0, 2));
-            await t.wait(10);
-            t.log(item, at, "interact with block", p.interactWithBlock(at, Direction.North));
-            await t.wait(10);
-            p.stopInteracting();
-        }
-        await t.wait(10);
-        t.log(item, "interact", p.interact());
-        await t.wait(10);
-        p.stopInteracting();
-        t.log(item, "use item", p.useItemInSlotOnBlock(0, t.at(0, 0, 2), Direction.North));
-        await t.wait(10);
-        p.stopUsingItem();
-    }
-});
-
 test("whoever makes a pouch gets back what was in the bundle", async (t) => {
     const p = t.player(0, 0, 0);
     t.set(0, 0, 2, "minecraft:crafting_table");
@@ -444,7 +419,7 @@ test("whoever makes a pouch gets back what was in the bundle", async (t) => {
         return stack;
     };
     const red = (...more) => filled("minecraft:red_bundle", new ItemStack("minecraft:diamond", 7), new ItemStack("minecraft:apple", 5), new ItemStack(S, 3), ...more);
-    /** How many there are of everything that somebody has or that lies around, also in bundles and pouches. */
+    /** How many there are of everything that somebody has or that lies around, also in bundles and pouches, but without what is in the hand. */
     const everything = () => {
         const n = {};
         const add = (stack) => {
@@ -454,15 +429,17 @@ test("whoever makes a pouch gets back what was in the bundle", async (t) => {
             const inside = stack.getComponent("minecraft:inventory")?.container;
             for (let i = 0; i < (inside?.size ?? 0); i++) add(inside.getItem(i));
         };
-        for (let i = 0; i < slots.size; i++) add(slots.getItem(i));
+        for (let i = 1; i < slots.size; i++) add(slots.getItem(i));
         for (const item of t.entities("minecraft:item", 10)) add(item.getComponent("minecraft:item").itemStack);
         return Object.entries(n).sort().map(([type, amount]) => `${type} ${amount}`).join(", ");
     };
     const use = async (x) => {
         p.lookAtBlock(t.at(x, 0, 2));
         await t.wait(8);
-        t.ok(p.interactWithBlock(t.at(x, 0, 2), Direction.North), "can be used");
-        p.stopInteracting();
+        p.selectedSlotIndex = 0;
+        // with an empty hand the game tells nobody that a simulated player uses a block
+        t.ok(p.useItemInSlotOnBlock(0, t.at(x, 0, 2), Direction.North), "can be used");
+        p.stopUsingItem();
         await t.wait(3);
     };
     const wrong = [];
@@ -470,6 +447,7 @@ test("whoever makes a pouch gets back what was in the bundle", async (t) => {
     const scene = async (name, expected, steps, given = {}) => {
         slots.clearAll();
         for (const item of t.entities("minecraft:item")) item.remove();
+        slots.setItem(0, new ItemStack("minecraft:feather"));
         slots.setItem(4, red());
         slots.setItem(20, new ItemStack("minecraft:iron_ingot", 4));
         for (const [slot, item] of Object.entries(given)) slots.setItem(Number(slot), item);
@@ -496,11 +474,11 @@ test("whoever makes a pouch gets back what was in the bundle", async (t) => {
     await scene("an old pouch that is moved", "shuriken_pouch 1", [into, () => { slots.moveItem(6, 7, slots); }], { 6: new ItemStack(`${Q}shuriken_pouch`) });
     await scene("an old pouch in the bundle", `${IN_IT}, shuriken_pouch 1, shuriken_pouch_filled 1`, [() => { slots.setItem(4, red(slots.getItem(6))); slots.setItem(6); }, into, pouch], { 6: new ItemStack(`${Q}shuriken_pouch`) });
     await scene("a bundle in the bundle", `${IN_IT}, red_bundle 1, shuriken_pouch_filled 1, stick 2`, [into, pouch], { 4: red(filled("minecraft:red_bundle", new ItemStack("minecraft:stick", 2))) });
-    await scene("a bundle that is dropped", "apple 5, diamond 7, iron_ingot 4, obsidian_shuriken 3, red_bundle 1, shuriken_pouch 1", [() => { p.selectedSlotIndex = 4; }, () => p.dropSelectedItem(), pouch, () => { p.selectedSlotIndex = 0; }]);
+    await scene("a bundle that is dropped", "apple 5, diamond 7, iron_ingot 4, obsidian_shuriken 3, red_bundle 1, shuriken_pouch 1", [() => { p.selectedSlotIndex = 4; }, () => p.dropSelectedItem(), pouch]);
     await scene("a pouch that is picked up", "shuriken_pouch 1", [into, () => t.dimension.spawnItem(new ItemStack(`${Q}shuriken_pouch`), p.location), () => t.until(() => t.carried(p, `${Q}shuriken_pouch`) > 0, 60, "picking it up")]);
     await scene("a pouch out of a barrel", "shuriken_pouch 1", [into, () => use(1), pouch]);
     const stone = Object.fromEntries(Array.from({ length: 36 }, (_, i) => [i, new ItemStack("minecraft:stone", 64)]));
-    await scene("without room", `${IN_IT}, shuriken_pouch_filled 1, stone 2240`, [() => slots.setItem(4, new ItemStack(`${Q}shuriken_pouch`))], { ...stone, 4: red() });
+    await scene("without room", `${IN_IT}, shuriken_pouch_filled 1, stone 2176`, [() => slots.setItem(4, new ItemStack(`${Q}shuriken_pouch`))], { ...stone, 4: red() });
     t.equal(wrong.join("; "), "", "what there is afterwards");
 }, { ticks: 800 });
 
