@@ -19,7 +19,7 @@ Little gremlins of rock with their own ore growing on them. They walk around in 
 | Nether quartz | The Nether | 1 to 2 quartz |
 | Ancient debris | The Nether, very rare, most of all bastions | 1 to 2 ancient debris |
 
-- The more of an ore there is at a height, the more often its gremlin appears there. Only diamond, emerald and ancient debris gremlins are hard to find.
+- The more of an ore there is at a height, the more often its gremlin appears there. Only purest iron, diamond, emerald and ancient debris gremlins are hard to find.
 - Some have a place that they love. There, this many of all gremlins are of that kind, plus the usual ones:
 
   | Place | Kind | How many |
