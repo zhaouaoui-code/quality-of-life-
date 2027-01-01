@@ -236,12 +236,15 @@ test("putting a pan down and breaking it", async (t) => {
     t.set(-2, 0, 2, "minecraft:gravel");
     await use(t, player, -2, 0, 2, Direction.North);
     t.equal(t.block(-2, 0, 1).typeId, PAN, "at the side of gravel");
-    t.equal(t.held(player).amount, 2, "pans left");
+    t.set(3, -1, 0, "minecraft:suspicious_sand");
+    await use(t, player, 3, -1, 0);
+    t.equal(t.block(3, 0, 0).typeId, PAN, "on suspicious sand");
+    t.equal(t.held(player).amount, 1, "pans left");
     // not in himself
     t.set(0, -1, 0, "minecraft:sand");
     await use(t, player, 0, -1, 0);
     t.equal(t.block(0, 0, 0).typeId, "minecraft:air", "where somebody stands");
-    t.equal(t.held(player).amount, 2, "pans left");
+    t.equal(t.held(player).amount, 1, "pans left");
     // it needs no ground
     t.set(0, -1, 2, "minecraft:air");
     await t.wait(5);
@@ -321,7 +324,7 @@ test("putting berries in and taking beans out", async (t) => {
     t.hold(player, DARK, 3);
     await use(t, player, 0, 0, 2);
     t.equal(shown(t, 0, 0, 2), "0/0/1/1", "a dark bean takes the strongest out");
-    // another item takes out too, and whoever sneaks uses the item itself
+    // another item takes out too
     t.hold(player, "minecraft:iron_sword");
     await use(t, player, 0, 0, 2);
     t.equal(shown(t, 0, 0, 2), "0/0/0/1", "a sword");
@@ -330,8 +333,8 @@ test("putting berries in and taking beans out", async (t) => {
     player.isSneaking = true;
     await use(t, player, 0, 0, 2);
     player.isSneaking = false;
-    t.equal(`${shown(t, 0, 0, 2)} ${t.block(0, 1, 2).typeId}`, "1/0/0/0 minecraft:stone", "a block while sneaking");
-    t.set(0, 1, 2, "minecraft:air");
+    // Simulated players that sneak can't place anything on a chest either
+    t.equal(shown(t, 0, 0, 2), "1/0/0/0", "somebody who sneaks wants to place the block");
     await use(t, player, 0, 0, 2);
     t.equal(`${shown(t, 0, 0, 2)} ${t.block(0, 1, 2).typeId} ${t.carried(player, DARK)}`, "0/0/0/0 minecraft:air 4", "a block");
 }, { ticks: 1500 });

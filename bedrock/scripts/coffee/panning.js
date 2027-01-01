@@ -34,8 +34,8 @@ const NEXT = {
 /** Who holds the button with a pan, which block they sift, and for how many ticks. @type {Map<string, {player: Player, at?: string, ticks: number}>} */
 const sifting = new Map();
 
-/** @param {Block} block */
-export const isGround = (block) => block.typeId in GROUND;
+/** Whether the game leaves it to putDown() to place a pan next to this block. @param {Block} block */
+export const isLoose = (block) => block.hasTag("sand") || block.hasTag("gravel");
 
 /** One in this many blocks has gold in it, or none if this is 0. @param {Block} block */
 function oddsAt({ dimension, location }) {
@@ -44,7 +44,7 @@ function oddsAt({ dimension, location }) {
 }
 
 /** @param {Player} player @param {Block} block */
-export const canSift = (player, block) => isGround(block) && mayBuild(player) && oddsAt(block) > 0;
+export const canSift = (player, block) => block.typeId in GROUND && mayBuild(player) && oddsAt(block) > 0;
 
 /** Whoever sneaks wants to put the pan down. @param {Player} player */
 export function startSifting(player) {

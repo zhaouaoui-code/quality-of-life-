@@ -1,6 +1,6 @@
 // Coffee bushes, the pan, and coffee.
 import { system, world } from "@minecraft/server";
-import { canSift, isGround, putDown, sift, startSifting, stopSifting } from "../coffee/panning.js";
+import { canSift, isLoose, putDown, sift, startSifting, stopSifting } from "../coffee/panning.js";
 import { forgetClicks, pan, takes, use } from "../coffee/pan.js";
 import { PAN } from "../coffee/roasts.js";
 import { countRush, endRush, forgetRush, leave, rush, startRush, welcome } from "../coffee/rush.js";
@@ -29,7 +29,7 @@ world.beforeEvents.playerInteractWithBlock.subscribe((event) => {
         event.cancel = true;
         // comes again and again while the button is held
         system.run(() => player.isValid && use(player, block));
-    } else if (stack.typeId === PAN && isGround(block) && (player.isSneaking || !canSift(player, block))) {
+    } else if (stack.typeId === PAN && isLoose(block) && (player.isSneaking || !canSift(player, block))) {
         event.cancel = true;
         if (isFirstEvent) system.run(() => player.isValid && block.isValid && putDown(player, block, blockFace));
     }

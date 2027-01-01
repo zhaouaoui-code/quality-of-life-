@@ -26,7 +26,8 @@ async function visit(middle, look) {
 /** A place well inside of a biome: the nearest one from somewhere is always at its edge. */
 async function findBiome(biome) {
     const closest = (x, z) => world.getDimension("overworld").calculateClosestBiomeFromSeed({ x, y: 80, z }, `minecraft:${biome}`);
-    const isIn = (x, z) => { const found = closest(x, z); return found && Math.hypot(found.x - x, found.z - z) < 12; };
+    // The game looks only every 32 blocks
+    const isIn = (x, z) => { const found = closest(x, z); return found && Math.hypot(found.x - x, found.z - z) < 24; };
     let best, most = -1;
     for (const [x, z] of [[0, 0], [2500, 0], [0, 2500], [-2500, 0], [0, -2500]]) {
         const edge = closest(x, z), way = edge ? Math.hypot(edge.x - x, edge.z - z) : 0;

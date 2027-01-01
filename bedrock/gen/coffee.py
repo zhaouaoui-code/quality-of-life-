@@ -161,7 +161,7 @@ def pan(pack):
 
 def pan_item(pack):
     pack.item("pan", {
-        # On sand and gravel the script puts it down, because only that knows whether there is gold
+        # On sand and gravel the script puts it down, because only that knows whether there is gold (isLoose)
         "block_placer": {"block": full("pan"), "replace_block_item": True, "use_on": [{"tags": "!q.any_tag('sand', 'gravel')"}]},
         "use_modifiers": {"use_duration": 3600, "movement_modifier": 0.35},
         "use_animation": "brush",
