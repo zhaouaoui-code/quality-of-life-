@@ -9,6 +9,7 @@
 			"qualityoflife.test.AngryMushlingTest",
 			"qualityoflife.test.BrokenItemsTest",
 			"qualityoflife.test.CoffeeTest",
+			"qualityoflife.test.CoffeeWoodGapTest",
 			"qualityoflife.test.DynamiteTest",
 			"qualityoflife.test.ElementalTest",
 			"qualityoflife.test.FireTntTest",
