@@ -12,108 +12,88 @@ function same(a, b) {
     return box.contains(b);
 }
 
-test("minecart", async (t) => {
-    for (let i = 0; i < 3; i++) world.structureManager.place("mystructure:apple_minecart", t.dimension, t.at(3 * i, 0, 3), { includeEntities: true });
-    await t.wait(5);
-    const carts = t.entities("minecraft:chest_minecart"), player = t.player(0, 0, 1), notes = [];
-    t.log("carts", carts.length, carts.map((c) => short(boxOf(c))));
-    if (!carts.length) return;
-    const a = world.beforeEvents.playerInteractWithEntity.subscribe((e) => {
-        if (e.player.id !== player.id) return;
-        notes.push(`before ${system.currentTick} ${short(boxOf(e.target))}`);
-        system.run(() => notes.push(`run ${system.currentTick} ${short(boxOf(e.target))}`));
-    });
-    const b = world.afterEvents.playerInteractWithEntity.subscribe((e) => void (e.player.id === player.id && notes.push(`after ${system.currentTick} ${short(boxOf(e.target))}`)));
-    t.cleanup.push(() => world.beforeEvents.playerInteractWithEntity.unsubscribe(a), () => world.afterEvents.playerInteractWithEntity.unsubscribe(b));
-    t.log("used", player.interactWithEntity(carts[0]), "now", short(boxOf(carts[0])));
-    await t.wait(5);
-    t.log("cart", short(boxOf(carts[0])), notes.splice(0));
-    const seen = [];
-    const spawned = world.afterEvents.entitySpawn.subscribe(({ entity }) => void (entity.isValid && entity.typeId === "minecraft:item" && Math.hypot(entity.location.x - t.origin.x, entity.location.z - t.origin.z) < 30 && seen.push(`${system.currentTick} ${entity.getComponent("minecraft:item").itemStack.typeId} ${JSON.stringify(t.relative(entity.location))}`)));
-    const removed = world.beforeEvents.entityRemove.subscribe((e) => void (e.removedEntity.typeId === "minecraft:chest_minecart" && seen.push(`removed ${system.currentTick} ${short(boxOf(e.removedEntity))}`)));
-    const died = world.afterEvents.entityDie.subscribe((e) => void (e.deadEntity?.typeId === "minecraft:chest_minecart" && seen.push(`died ${system.currentTick}`)));
-    t.cleanup.push(() => world.afterEvents.entitySpawn.unsubscribe(spawned), () => world.beforeEvents.entityRemove.unsubscribe(removed), () => world.afterEvents.entityDie.unsubscribe(died));
-    player.teleport({ x: carts[1].location.x, y: carts[1].location.y, z: carts[1].location.z - 1.5 });
-    await t.wait(5);
-    for (let i = 0; i < 12 && carts[1].isValid; i++) {
-        player.lookAtEntity(carts[1]);
-        seen.push(`hit ${system.currentTick} ${player.attackEntity(carts[1])}`);
+
+/** Gives golden apples to a horse until it doesn't take one, and tells how many it took. */
+async function feed(t, player, horse, most, item = "minecraft:golden_apple") {
+    let taken = 0;
+    for (let i = 0; i < most; i++) {
+        player.setItem(new ItemStack(item, 10), 0, true);
+        player.teleport({ x: horse.location.x + 1.5, y: horse.location.y, z: horse.location.z });
         await t.wait(3);
+        player.interactWithEntity(horse);
+        await t.wait(3);
+        if (t.held(player)?.amount !== 9) break;
+        taken++;
     }
-    t.log("broken cart", carts[1].isValid, seen.splice(0));
-    carts[2].kill();
-    await t.wait(3);
-    t.log("killed cart", carts[2].isValid, seen.splice(0));
-}, { ticks: 800 });
-
-test("horses", async (t) => {
-    const player = t.player(0, 0, 0), notes = [];
-    t.fill(-12, 0, -12, 12, 1, -12, "minecraft:glass"), t.fill(-12, 0, 12, 12, 1, 12, "minecraft:glass"), t.fill(-12, 0, -12, -12, 1, 12, "minecraft:glass"), t.fill(12, 0, -12, 12, 1, 12, "minecraft:glass");
-    const b = world.afterEvents.playerInteractWithEntity.subscribe((e) => void (e.player.id === player.id && notes.push(`${system.currentTick} after ${e.target.typeId} ${e.beforeItemStack?.amount} ${e.itemStack?.amount}`)));
-    const s = world.afterEvents.entitySpawn.subscribe(({ entity, cause }) => void (entity.isValid && /horse|mule|donkey|xp/.test(entity.typeId) && Math.hypot(entity.location.x - t.origin.x, entity.location.z - t.origin.z) < 30 && notes.push(`${system.currentTick} spawned ${entity.typeId} ${cause} baby ${entity.hasComponent("minecraft:is_baby")}`)));
-    t.cleanup.push(() => world.afterEvents.playerInteractWithEntity.unsubscribe(b), () => world.afterEvents.entitySpawn.unsubscribe(s));
-    const tell = (h) => ({ type: h.typeId, health: [h.getComponent("minecraft:health")?.currentValue, h.getComponent("minecraft:health")?.effectiveMax, h.getComponent("minecraft:health")?.defaultValue], speed: [h.getComponent("minecraft:movement")?.currentValue, h.getComponent("minecraft:movement")?.defaultValue, h.getComponent("minecraft:movement")?.effectiveMax],
-        variant: h.getComponent("minecraft:variant")?.value, mark: h.getComponent("minecraft:mark_variant")?.value, all: h.getComponents().map((c) => c.typeId.replace("minecraft:", "")).join(" ") });
-    const a = t.spawn("minecraft:horse", 2, 0, 2, { spawnEvent: "minecraft:spawn_tame_adult" }), c = t.spawn("minecraft:horse", 4, 0, 2, { spawnEvent: "minecraft:spawn_tame_adult" });
-    a.triggerEvent("minecraft:make_white"), c.triggerEvent("minecraft:make_black");
+    return taken;
+}
+const pen = (t) => { t.fill(-9, 0, -9, 9, 1, -9, "minecraft:glass"), t.fill(-9, 0, 9, 9, 1, 9, "minecraft:glass"), t.fill(-9, 0, -9, -9, 1, 9, "minecraft:glass"), t.fill(9, 0, -9, 9, 1, 9, "minecraft:glass"); };
+const tell = (h) => h.isValid && { health: h.getComponent("minecraft:health")?.currentValue, max: h.getComponent("minecraft:health")?.effectiveMax, speed: h.getComponent("minecraft:movement")?.currentValue, tamed: h.hasComponent("minecraft:is_tamed"), baby: h.hasComponent("minecraft:is_baby"), mark: h.getComponent("minecraft:mark_variant")?.value, variant: h.getComponent("minecraft:variant")?.value };
+for (const [kind, other] of [["horse", "horse"], ["horse", "donkey"], ["donkey", "donkey"]]) test(`breeding ${kind} ${other}`, async (t) => {
+    pen(t);
+    const player = t.player(0, 0, 0), notes = [], a = t.spawn(`minecraft:${kind}`, 2, 0, 2, { spawnEvent: "minecraft:spawn_tame_adult" }), b = t.spawn(`minecraft:${other}`, 4, 0, 2, { spawnEvent: "minecraft:spawn_tame_adult" });
+    a.triggerEvent("minecraft:make_white"), b.triggerEvent("minecraft:make_black");
+    const s = world.afterEvents.entitySpawn.subscribe(({ entity, cause }) => void (entity.isValid && /horse|mule|donkey|xp/.test(entity.typeId) && Math.hypot(entity.location.x - t.origin.x, entity.location.z - t.origin.z) < 30 && notes.push(`${system.currentTick - start} ${entity.typeId} ${cause}`)));
+    t.cleanup.push(() => world.afterEvents.entitySpawn.unsubscribe(s));
     await t.wait(5);
-    t.log("first", tell(a), "second", tell(c));
-    t.log("feeds", a.getComponent("minecraft:healable")?.getFeedItems().map((f) => [f.item, f.healAmount]));
-    for (const h of [a, c]) {
-        h.getComponent("minecraft:health").setCurrentValue(5);
-        player.setItem(new ItemStack("minecraft:golden_apple", 10), 0, true);
-        for (let i = 0; i < 5; i++) {
-            player.teleport({ x: h.location.x + 1.5, y: h.location.y, z: h.location.z });
-            await t.wait(3);
-            const used = player.interactWithEntity(h);
-            await t.wait(12);
-            t.log("fed", used, t.held(player)?.amount, tell(h).health);
-        }
-    }
-    const start = system.currentTick;
-    for (let i = 0; i < 40; i++) {
-        await t.wait(10);
-        if (i % 4 === 0) t.log(system.currentTick - start, "apart", Math.hypot(a.location.x - c.location.x, a.location.z - c.location.z).toFixed(2), notes.splice(0));
-    }
-    const foal = t.entities("minecraft:horse").find((h) => h.hasComponent("minecraft:is_baby"));
+    a.getComponent("minecraft:health").setCurrentValue(a.getComponent("minecraft:health").effectiveMax - 3);
+    let start = system.currentTick;
+    t.log("hurt by 3: takes", await feed(t, player, a, 1), tell(a), "the other one", await feed(t, player, b, 1), tell(b));
+    player.teleport(t.at(-7, 0, -7));
+    await t.wait(300);
+    t.log("after one each", notes.splice(0));
+    start = system.currentTick;
+    t.log("more: takes", await feed(t, player, a, 5), "and", await feed(t, player, b, 5));
+    player.teleport(t.at(-7, 0, -7));
+    await t.wait(300);
+    t.log("after that", notes.splice(0));
+    const foal = t.dimension.getEntities({ location: t.at(0, 0, 0), maxDistance: 20 }).find((h) => h.hasComponent("minecraft:is_baby"));
     if (foal) {
-        t.log("foal", tell(foal), "grows", foal.getComponent("minecraft:ageable")?.duration, foal.getComponent("minecraft:ageable")?.getFeedItems().map((f) => [f.item, f.growth]));
-        for (let i = 0; i < 8 && foal.hasComponent("minecraft:is_baby"); i++) {
-            player.setItem(new ItemStack("minecraft:golden_apple", 10), 0, true);
-            player.teleport({ x: foal.location.x + 1.5, y: foal.location.y, z: foal.location.z });
-            await t.wait(3);
-            const used = player.interactWithEntity(foal);
-            await t.wait(12);
-            t.log("fed the foal", used, t.held(player)?.amount, "baby", foal.hasComponent("minecraft:is_baby"), notes.splice(0));
-        }
+        t.log("foal", foal.typeId, tell(foal), foal.getComponents().map((c) => c.typeId.replace("minecraft:", "")).join(" "));
+        foal.getComponent("minecraft:health").setCurrentValue(3);
+        t.log("hurt foal takes", await feed(t, player, foal, 1), tell(foal));
+        t.log("and then", await feed(t, player, foal, 6), tell(foal), foal.isValid && foal.getComponents().map((c) => c.typeId.replace("minecraft:", "")).join(" "));
     }
-}, { ticks: 1500 });
+    const since = system.currentTick;
+    for (let i = 0; i < 20; i++) {
+        const taken = await feed(t, player, a, 1);
+        if (taken) { t.log("takes again after", system.currentTick - since + 300, "ticks at least"); break; }
+        await t.wait(95);
+    }
+}, { ticks: 3600 });
+test("taming", async (t) => {
+    pen(t);
+    const player = t.player(0, 0, 0);
+    for (const kind of ["horse", "donkey", "mule"]) {
+        const wild = t.spawn(`minecraft:${kind}`, 2, 0, 2, { spawnEvent: "minecraft:spawn_adult" });
+        await t.wait(5);
+        t.log(kind, tell(wild), "takes", await feed(t, player, wild, 14), wild.getComponents().map((c) => c.typeId.replace("minecraft:", "")).join(" "));
+        const notes = [], start = system.currentTick;
+        for (let i = 0; i < 4 && !wild.hasComponent("minecraft:is_tamed"); i++) {
+            wild.getComponent("minecraft:rideable")?.addRider(player);
+            for (let j = 0; j < 400 && player.getComponent("minecraft:riding"); j++) await t.wait(1);
+            notes.push(`${system.currentTick - start} tamed ${wild.hasComponent("minecraft:is_tamed")} rides ${Boolean(player.getComponent("minecraft:riding"))}`);
+            await t.wait(5);
+        }
+        t.log(kind, "rides", notes);
+        wild.remove();
+    }
+    const wild = t.spawn("minecraft:horse", 2, 0, 2, { spawnEvent: "minecraft:spawn_adult" }), notes = [];
+    let start = system.currentTick;
+    for (let i = 0; i < 12 && !wild.hasComponent("minecraft:is_tamed"); i++) {
+        wild.getComponent("minecraft:rideable")?.addRider(player);
+        for (let j = 0; j < 400 && player.getComponent("minecraft:riding"); j++) await t.wait(1);
+        notes.push(`${system.currentTick - start} tamed ${wild.hasComponent("minecraft:is_tamed")} rides ${Boolean(player.getComponent("minecraft:riding"))}`);
+        await t.wait(5);
+    }
+    t.log("without any apple", notes);
+}, { ticks: 5000 });
 
-
-test("what was made for tests", async (t) => {
-    // Can a loot table give a chest that is not opened yet?
-    world.structureManager.place("mystructure:apple_chests", t.dimension, t.at(-15, 0, 3));
-    await t.wait(3);
-    const loot = world.getLootTableManager(), made = loot.generateLootFromTable(loot.getLootTable("quality_of_life/test_chest")) ?? [];
-    const real = t.block(-15, 0, 3).getItemStack(1, true);
-    t.log("made", made.map((s) => [s.typeId, s.isStackableWith(real), same(s, real), s.getTags()]));
-    // May the bar be changed?
-    const d = Object.getOwnPropertyDescriptor(ScreenDisplay.prototype, "setActionBar");
-    t.log("bar", d, Object.isFrozen(ScreenDisplay.prototype), Object.isExtensible(ScreenDisplay.prototype));
-    try {
-        const before = ScreenDisplay.prototype.setActionBar;
-        ScreenDisplay.prototype.setActionBar = function (text) { t.log("through mine", text); return before.call(this, text); };
-        t.player(0, 0, 0).onScreenDisplay.setActionBar("hello");
-        ScreenDisplay.prototype.setActionBar = before;
-    } catch (error) { t.log("not", `${error}`); }
-    const player = t.players[0];
-    for (const need of ["hunger", "saturation", "exhaustion"]) { const c = player.getComponent(`minecraft:player.${need}`); t.log(need, c.currentValue, c.effectiveMin, c.effectiveMax, c.defaultValue); }
-});
 test("hunger", async (t) => {
     // How the game takes food
     const player = t.player(0, 0, 0), of = (need) => player.getComponent(`minecraft:player.${need}`), now = () => ["hunger", "saturation", "exhaustion"].map((n) => Math.round(of(n).currentValue * 100) / 100);
     await t.wait(20);
-    for (const [hunger, saturation, exhaustion] of [[20, 5, 3.9], [20, 0.4, 3.9], [10, 0, 3.9], [10, 2, 11], [20, 2, 40]]) {
+    for (const [hunger, saturation, exhaustion] of [[20, 5, 3.9], [20, 0.4, 3.9], [10, 0, 3.9], [10, 2, 11]]) {
         of("hunger").setCurrentValue(hunger), of("saturation").setCurrentValue(saturation), of("exhaustion").setCurrentValue(exhaustion);
         const list = [now()];
         player.jump();
