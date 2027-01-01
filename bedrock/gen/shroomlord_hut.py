@@ -18,7 +18,7 @@ MIDDLE = 13
 # How deep the ground under the hut goes, for the places where the island falls away below it
 DEPTH = 12
 SPACING = 9
-SEPARATION = 7
+SEPARATION = 4
 SALT = 20611207
 
 

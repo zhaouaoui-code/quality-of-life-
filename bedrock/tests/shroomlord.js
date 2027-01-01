@@ -2,10 +2,10 @@ import { BlockVolume, world } from "@minecraft/server";
 import { test } from "./harness.js";
 
 test("the hut as it is placed", async (t) => {
-    const box = world.structureManager.placeJigsawStructure("quality_of_life:mushroom_hut", t.dimension, t.at(0, 0, 0), { ignoreStartHeight: false });
+    const box = world.structureManager.placeJigsawStructure("quality_of_life:mushroom_hut", t.dimension, t.at(0, 20, 0), { ignoreStartHeight: true });
     t.log("box", box);
     await t.wait(5);
-    const hearts = [...t.dimension.getBlocks(new BlockVolume(t.at(-35, -30, -35), t.at(35, 30, 35)), { includeTypes: ["quality_of_life:spore_heart"] }, true).getBlockLocationIterator()];
+    const hearts = [...t.dimension.getBlocks(new BlockVolume(t.at(-35, 0, -35), t.at(35, 70, 35)), { includeTypes: ["quality_of_life:spore_heart"] }, true).getBlockLocationIterator()];
     t.equal(hearts.length, 1, "hearts");
     const heart = hearts[0];
     t.log("heart", t.relative(heart));
