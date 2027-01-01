@@ -1129,6 +1129,8 @@ public class KatanaPatternTest {
 				}
 
 				sequence.thenExecute(() -> {
+					// The second of the two cuts came after the last time.
+					mobs[1].setHealth(mobs[1].getMaxHealth());
 					mobs[1].getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(0.0);
 					click(player[0], mobs[0]);
 				}).thenExecuteFor(25, () -> height[0] = Math.max(height[0], helper.relativeVec(mobs[1].position()).y - 1.0)).thenExecute(() -> {
