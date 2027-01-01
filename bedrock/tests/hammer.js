@@ -765,33 +765,24 @@ test("throw at something else", async (t) => {
     await shoot(breeze);
     t.equal(t.health(breeze), 30, "breezes throw it back");
     breeze.remove();
-    player.addEffect("resistance", 2000, { amplifier: 5 });
-    const crystal = t.spawn("minecraft:ender_crystal", 0, 0, 8);
-    await t.wait(3);
-    await shoot(crystal);
-    t.ok(!crystal.isValid, "end crystals break");
     const cow = await dummy(t, "minecraft:cow", 0, 0, 7, 20);
     await t.wait(22);
     await give(t, player);
     await look(t, player, middle(cow));
     const item = t.dimension.spawnItem(new ItemStack("minecraft:cobblestone"), t.at(0.5, 1.2, 4));
     await press(t, player);
-    for (let i = 0; i < 8; i++) {
-        t.log("item", item.isValid && t.relative(item.location), flying(t).map((hammer) => t.relative(hammer.location)));
-        await t.wait(1);
-    }
     await t.until(() => inSlot(player), 120, "it comes back");
     t.equal([t.health(cow), item.isValid].join(), "12,true", "items are not in the way");
     cow.remove();
-    const stand = t.spawn("minecraft:armor_stand", 0, 0, 6);
-    await t.wait(3);
-    await shoot(stand);
-    t.log("armor stand", stand.isValid);
-    if (stand.isValid) stand.remove();
     const boat = t.spawn("minecraft:boat", 0, 0, 6);
     await t.wait(3);
     await shoot(boat);
-    t.log("boat", boat.isValid);
+    t.ok(!boat.isValid, "boats break");
+    player.addEffect("resistance", 2000, { amplifier: 5 });
+    const crystal = t.spawn("minecraft:ender_crystal", 0, 0, 8);
+    await t.wait(3);
+    await shoot(crystal);
+    t.ok(!crystal.isValid, "end crystals break");
 }, { alone: true });
 
 test("a bolt at the head of the dragon", async (t) => {
@@ -890,17 +881,15 @@ test("the dragon doesn't break it", async (t) => {
     t.equal([count(WHOLE), t.dropped(WHOLE)].join(), `${hammers},0`, "and no hammer");
 }, { dimension: "the_end" });
 
-test("probe: things", async (t) => {
-    for (const type of ["item", "xp_orb", "arrow", "painting", "falling_block", "tnt", "armor_stand", "boat", "chest_boat", "minecart", "chest_minecart", "ender_crystal", "leash_knot", "fireball", "egg", "area_effect_cloud", "lightning_bolt", "eye_of_ender_signal", "fireworks_rocket"]) {
-        try {
-            const thing = type === "item" ? t.dimension.spawnItem(new ItemStack("minecraft:cobblestone"), t.at(4, 1, 4)) : t.dimension.spawnEntity(`minecraft:${type}`, t.at(4, 1, 4));
-            await t.wait(1);
-            if (!thing.isValid) { t.log(type, "gone"); continue; }
-            const said = [thing.getComponent("minecraft:health")?.currentValue, thing.hasComponent("minecraft:projectile"), thing.getComponent("minecraft:type_family")?.getTypeFamilies().join("/")];
-            const hurt = thing.applyDamage(8);
-            await t.wait(2);
-            t.log(type, said, "hurt", hurt, thing.isValid);
-            if (thing.isValid) thing.remove();
-        } catch (e) { t.log(type, String(e)); }
-    }
+test("a slam while gathering lightning", async (t) => {
+    const player = t.player(0, 0, 0);
+    await t.wait(10);
+    await give(t, player, { charge: 4 });
+    player.useItemInSlot(0);
+    await t.wait(15);
+    await slam(t, player);
+    await t.wait(30);
+    player.stopUsingItem();
+    await t.wait(3);
+    t.equal(describe(inSlot(player)), "thors_hammer_charged charge 3 damage 2", "it slams the ground, but doesn't shoot");
 });

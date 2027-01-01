@@ -284,7 +284,7 @@ function returnTo(owner, hammer, slot) {
 }
 
 /** Things that an arrow hits too. */
-const THINGS = /^minecraft:(ender_crystal|armor_stand|boat|chest_boat|.*minecart)$/;
+const THINGS = /^minecraft:(ender_crystal|boat|chest_boat|.*minecart)$/;
 /** @param {Player} owner @param {Entity} entity */
 function canHit(owner, entity) {
     if (!isVictim(entity) && !THINGS.test(entity.typeId)) return false;
