@@ -336,7 +336,11 @@ test("burning thermite can't be stopped, moved or taken", async (t) => {
     t.equal(typeAt(t, 0, 0, 0), BURNING, "the one that is mined");
     t.equal(typeAt(t, 4, 0, 0), BURNING, "the one that is pushed");
     t.equal(typeAt(t, 8, 0, 0), BURNING, "the one that is blown up");
-    await t.until(() => [0, 4, 8].every((x) => LAVA.has(typeAt(t, x, 0, 0))), 60, "all are lava");
+    try {
+        await t.until(() => [0, 4, 8].every((x) => LAVA.has(typeAt(t, x, 0, 0))), 60, "all are lava");
+    } finally {
+        t.log("in the end", ...[0, 4, 8].map((x) => `${typeAt(t, x, 0, 0)} ${JSON.stringify(t.block(x, 0, 0).permutation.getAllStates())}`));
+    }
     t.equal(t.dropped(THERMITE) + t.dropped(BURNING) + t.carried(p, THERMITE) + t.carried(p, BURNING), 0, "what one gets");
 });
 
