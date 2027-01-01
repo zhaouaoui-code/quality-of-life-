@@ -8,6 +8,7 @@ import { isAlive, isBoss, isPlayer, isThing } from "../lib/who.js";
 import { isStunned } from "../lightning/stun.js";
 import { follow, play } from "./moves.js";
 import { count, holdsTwo, isUnbroken } from "./pattern.js";
+import { pushSoftly } from "./push.js";
 import { beside, canBeHurt, nearestInReach } from "./reach.js";
 import { showCut, showSwing } from "./slash.js";
 import { enchant, levelOf, protectionOf, strengthOf, strike } from "./strike.js";
@@ -16,7 +17,7 @@ import { enchant, levelOf, protectionOf, strengthOf, strike } from "./strike.js"
 /** @typedef {import("@minecraft/server").ItemStack} ItemStack */
 /** @typedef {import("@minecraft/server").Player} Player */
 /** @typedef {import("./strike.js").Blow} Blow */
-/** @typedef {{target: Entity, tick: number, strength: number, left: number, far: number, box: import("@minecraft/server").AABB}} Hit What the game is just working out. strength: what it would do to somebody without armor. left: the health that the game wants to leave. far: how far away the target is. */
+/** @typedef {{target: Entity, tick: number, strength: number, left: number, far: number, box: import("@minecraft/server").AABB, isPushed: boolean, runs: boolean}} Hit What the game is just working out. strength: what it would do to somebody without armor. left: the health that the game wants to leave. far: how far away the target is. runs: whether the player does. */
 /** @typedef {{player: Player, tick: number, reach: number, struck: Map<string, {target: Entity, blow: Blow | undefined}>}} Cuts The cuts of one click. tick: when that was. struck: who got one, and what the last one did. First comes the one that the player clicked on. */
 
 /** How many ticks each cut comes after the one before. */
@@ -26,8 +27,6 @@ const REACH = 3, MORE_REACH = 1.5;
 const CRITICAL = 1.5;
 /** What the small sweep does, as in Java. */
 const SWEEP = 1;
-/** How much further a hit pushes for each level of knockback, if it does so by 1 for somebody who runs, and how high. */
-const PUSH = 1.15, LIFT = 0.12, FLAT = 0.2, HIGHEST = 0.4;
 
 /** The hits of players with two katanas that the game is just working out. @type {Map<string, Hit>} */
 const hits = new Map();
@@ -50,6 +49,8 @@ world.beforeEvents.entityHurt.subscribe(({ damageSource, hurtEntity }) => {
         // At this moment the health has already gone down
         left: hurtEntity.getComponent("minecraft:health")?.currentValue ?? 0,
         far: distanceToBox(hurtEntity, player.getHeadLocation()), box: hurtEntity.getAABB(),
+        // The game pushes nobody who was hurt a moment ago
+        isPushed: !protectionOf(hurtEntity), runs: player.isSprinting,
     });
 });
 every(200, () => {
@@ -63,6 +64,7 @@ world.afterEvents.entityHurt.subscribe(({ damage, damageSource, hurtEntity }) =>
     hits.delete(key);
     // The hit itself can be a tick ago
     if (!hit || hit.tick < system.currentTick - 1 || damage <= 0) return;
+    if (hit.isPushed) pushSoftly(player, hurtEntity, { runs: hit.runs, level: levelOf(worn(player), "knockback") });
     const step = count(player, hit.tick);
     if (step === undefined) return;
     follow(player, step);
@@ -73,7 +75,7 @@ world.afterEvents.entityHurt.subscribe(({ damage, damageSource, hurtEntity }) =>
 /** @param {Player} player @param {Hit} hit what the click did */
 function swing(player, { target, box }) {
     // Thorns can hurt the player in between
-    for (const other of beside(player, target, box)) if (!protectionOf(other) && isAlive(player)) strike(player, other, SWEEP);
+    for (const other of beside(player, target, box)) if (!protectionOf(other) && isAlive(player) && strike(player, other, SWEEP)) pushSoftly(player, other);
     showSwing(player);
 }
 
@@ -110,14 +112,6 @@ function cut(all, number) {
     struck.set(target.id, { target, blow: blow ?? before });
     if (!blow) return;
     if (target.isValid) enchant(katana, target);
-    if (isPushed) push(player, katana, target);
+    if (isPushed) pushSoftly(player, target, { runs: player.isSprinting, level: levelOf(katana, "knockback") });
     wearOut(player, 1, slot);
-}
-
-/** The game has already pushed them, but not as far as it does for a click. @param {Player} player @param {ItemStack | undefined} katana @param {Entity} target */
-function push(player, katana, target) {
-    const far = Number(player.isSprinting) + PUSH * levelOf(katana, "knockback");
-    if (!far || !isAlive(target)) return;
-    const x = target.location.x - player.location.x, z = target.location.z - player.location.z, length = Math.hypot(x, z) || 1;
-    target.applyKnockback({ x: x / length * far, z: z / length * far }, Math.min(FLAT + LIFT * far, HIGHEST));
 }

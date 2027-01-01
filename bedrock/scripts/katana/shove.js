@@ -15,7 +15,7 @@ const WAIST = 0.9, EYES = 1;
 /** How hard it pushes, and how high. That makes about 4 blocks on flat ground. Who is in the air already needs less to fly as far. */
 const PUSH = 2.05, LIFT = 0.35, IN_AIR = 0.55;
 /** The game doesn't know by itself that nothing moves these. */
-const HEAVY = new Set(["minecraft:ender_dragon", "minecraft:wither"]);
+export const HEAVY = new Set(["minecraft:ender_dragon", "minecraft:wither"]);
 /** What lies around in great numbers. */
 const LITTER = ["minecraft:item", "minecraft:xp_orb"];
 

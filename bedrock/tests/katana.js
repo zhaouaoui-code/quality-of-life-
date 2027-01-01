@@ -1,4 +1,4 @@
-import { Direction, EnchantmentType, EntityDamageCause, EquipmentSlot, GameMode, ItemStack, Player, system, world } from "@minecraft/server";
+import { Direction, EnchantmentType, EntityDamageCause, EquipmentSlot, GameMode, ItemStack, system, world } from "@minecraft/server";
 import { test } from "./harness.js";
 
 const Q = "quality_of_life:", M = "minecraft:";
@@ -1110,6 +1110,105 @@ test("three clicks on three of them", async (t) => {
     t.near(turning.reduce((a, b) => a + b), 19 * 7 + 4 * 2, 0.05, "ten clicks on one after the other");
 }, { ticks: 2300 });
 
+test("how far they are pushed", async (t) => {
+    const { player, cow } = await crowd(t), HUSK = `${M}husk`, far = {};
+    cow.remove();
+    const bare = (mob) => { for (const slot of ["head", "chest", "legs", "feet"]) mob.runCommand(`replaceitem entity @s slot.armor.${slot} 0 air`); };
+    const DOUBLE = [KATANA, KATANA], sharp = (level) => made(KATANA, { knockback: level });
+    // How far and how high they fly: the one that is clicked on, and one beside
+    for (const type of [HUSK, `${M}zombie`, `${M}spider`, "player"]) {
+        const pair = [[0, 2], [1.4, 1.8]].map(([x, z]) => {
+            const mob = type === "player" ? t.player(x, 0, z) : place(t, type, x, z);
+            mob.addEffect("fire_resistance", 20000, { showParticles: false });
+            return [mob, x, z];
+        });
+        const found = far[type.replace(M, "")] = {};
+        for (const [name, hands, step, runs] of [
+            ["iron sword", [SWORD], 0], ["one katana", [KATANA], 0], ["swing", DOUBLE, 0], ["two cuts", DOUBLE, 1], ["three cuts", DOUBLE, 2],
+            ["sword running", [SWORD], 0, true], ["swing running", DOUBLE, 0, true],
+            ["sword knockback 2", [made(SWORD, { knockback: 2 })], 0], ["swing knockback 2", [sharp(2), sharp(2)], 0],
+        ]) {
+            arm(t, player, ...hands);
+            let high = 0;
+            const look = system.runInterval(() => { high = Math.max(high, t.relative(pair[0][0].location).y); });
+            await strikeAll(t, player, pair, { step, ticks: 20, before: () => { high = 0; player.isSprinting = runs === true; } });
+            system.clearRun(look);
+            player.isSprinting = false;
+            const flew = pair.map(([mob, x, z]) => { const { x: nowX, z: nowZ } = t.relative(mob.location); return round(Math.hypot(nowX - 0.5 - x, nowZ - 0.5 - z)); });
+            found[name] = { clicked: flew[0], beside: flew[1], high: round(high) };
+        }
+        t.log(type, found);
+        pair.forEach(([mob]) => type === "player" ? mob.disconnect() : mob.remove());
+        await t.wait(5);
+    }
+    for (const [type, found] of Object.entries(far)) {
+        const sword = found["iron sword"];
+        t.near(found["one katana"].clicked, sword.clicked, 0.1, `one katana pushes a ${type} like an iron sword`);
+        t.ok(sword.clicked > 1.7 && sword.high > 1, `an iron sword and a ${type}: ${JSON.stringify(sword)}`);
+        for (const name of ["swing", "two cuts", "three cuts"]) {
+            t.near(found[name].clicked, 0.5, 0.15, `${name} on a ${type}`);
+            t.near(found[name].beside, 0.5, 0.15, `${name} and a ${type} beside`);
+            t.ok(found[name].high < 0.3, `how high a ${type} flies: ${found[name].high}`);
+        }
+        t.ok(found["swing running"].clicked > 0.6 && found["swing running"].clicked < found["sword running"].clicked * 0.45, `running at a ${type}: ${found["swing running"].clicked}`);
+        t.ok(found["swing knockback 2"].clicked > found["sword knockback 2"].clicked - sword.clicked, `knockback on a ${type}: ${found["swing knockback 2"].clicked}`);
+    }
+
+    // Ten clicks at full speed on those who come closer as always
+    arm(t, player, ...DOUBLE);
+    for (const count of [1, 3]) {
+        const husks = [[0, 2], [1.3, 2], [-1.3, 2]].slice(0, count).map(([x, z]) => {
+            const mob = t.dimension.spawnEntity(HUSK, t.at(0.5 + x, 0, 0.5 + z));
+            bare(mob);
+            return mob;
+        });
+        await t.wait(20);
+        husks.forEach((mob, i) => mob.teleport(t.at(0.5 + [0, 1.3, -1.3][i], 0, 2.5)));
+        next(player, 0);
+        await t.wait(1);
+        const away = (mob) => {
+            const { center, extent } = mob.getAABB(), eyes = player.getHeadLocation();
+            return round(Math.hypot(Math.max(Math.abs(center.x - eyes.x) - extent.x, 0), Math.max(Math.abs(center.z - eyes.z) - extent.z, 0)));
+        };
+        const seen = [], lost = husks.map(() => 0);
+        for (let i = 0; i < 10; i++) {
+            husks.forEach(full);
+            seen.push(away(husks[0]));
+            player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 10, y: 0 } });
+            player.attackEntity(husks[0]);
+            await t.wait(10);
+            husks.forEach((mob, k) => { lost[k] += lossOf(mob); });
+        }
+        const end = husks.map(away);
+        t.log("ten clicks on a husk that walks", { count, seen, end, lost: lost.map(round) });
+        t.ok(seen.every((n) => n < 3) && end.every((n) => n < 3), `all of them stay in reach: ${[...seen, "and", ...end]}`);
+        husks.forEach((mob) => mob.remove());
+        await t.wait(5);
+    }
+    // And on one that can't walk
+    const stuck = place(t, HUSK, 0, 1.2);
+    await t.wait(3);
+    next(player, 0);
+    await t.wait(1);
+    const way = [];
+    for (let i = 0; i < 10; i++) {
+        full(stuck);
+        player.attackEntity(stuck);
+        await t.wait(10);
+        way.push(round(t.relative(stuck.location).z - 1.7));
+    }
+    t.log("ten clicks on a husk that can't walk", way);
+    stuck.remove();
+    // Nothing moves the heavy ones, and the pattern goes on
+    for (const type of ["iron_golem", "wither"]) {
+        const mob = place(t, M + type, 0, 2.5);
+        await t.wait(3);
+        const losses = await strikeAll(t, player, [[mob, 0, 2.5]], { step: 1 });
+        t.ok(losses[0][0] > 0 && losses[0][3] > 0, `two cuts on ${type}: ${JSON.stringify(losses)}`);
+        mob.remove();
+    }
+}, { ticks: 2600 });
+
 test("nobody else notices anything", async (t) => {
     const { player, cow } = await crowd(t), SPIDER = `${M}spider`;
     cow.remove();
@@ -1262,10 +1361,9 @@ test("some die from a cut before the next one", async (t) => {
         arm(t, player, made(KATANA, main), made(KATANA, off));
         for (let i = 0; i < 12; i++) {
             const mobs = [[0, 2], [1.5, 1.5], [-1.7, 1.7]].map(([x, z]) => [place(t, COW, x, z), x, z]);
-            const where = [], note = () => where.push([t.relative(player.getHeadLocation()), ...mobs.filter(([mob]) => mob.isValid).map(([mob]) => t.relative(mob.getAABB().center))].map(({ x, z }) => [round(x), round(z)]));
-            const lost = await strikeAll(t, player, mobs, { ...weak(...mobs.map(([mob]) => mob)), wait: 2, ticks: 7, act: () => [0, 1, 2].forEach((tick) => system.runTimeout(note, tick)) });
-            if (i < 3) t.log("DEBUG three cows", i, lost, where);
-            same(t, lost, [{ 0: 5 }, { 3: 5 }, { 6: 5 }], "three cows, one after the other");
+            const lost = await strikeAll(t, player, mobs, { ...weak(...mobs.map(([mob]) => mob)), wait: 2, ticks: 7 });
+            // The dead ones of the last round still push them around, so that any of them can be the nearest
+            same(t, [lost[0], ...lost.slice(1).sort((a, b) => Number(Object.keys(a)[0]) - Number(Object.keys(b)[0]))], [{ 0: 5 }, { 3: 5 }, { 6: 5 }], "three cows, one after the other");
         }
         await t.wait(25);
         beef[name] = t.dropped(`${M}beef`) + t.carried(player, `${M}beef`);
@@ -1340,7 +1438,7 @@ test("the small sweep of a swing", async (t) => {
     await swing("standing", [SWING, SWEPT]);
     same(t, wornBoth(t, player), [1, 0], "a swing wears the first katana by 1");
     const pushed = round(Math.hypot(beside.location.x - t.at(0.5, 0, 0).x, beside.location.z - t.at(0, 0, 0.5).z) - Math.hypot(1.4, 1.8));
-    t.ok(pushed > 0.2 && pushed < 2.5, `a small push: ${pushed}`);
+    t.near(pushed, 0.5, 0.25, "a small push");
     await swing("running", [SWING, SWEPT], { before: () => { player.isSprinting = true; } });
     const far = [cow, beside].map((mob) => round(mob.location.z - t.at(0, 0, 0.5).z));
     player.isSprinting = false;
@@ -1708,7 +1806,7 @@ test("when the pattern starts over", async (t) => {
 }, { ticks: 1900, alone: true });
 
 test("clicks that come late and in bunches", async (t) => {
-    const { player, cow } = await crowd(t), all = [[cow, 0, 2], [place(t, COW, 1.5, 1.5), 1.5, 1.5], [place(t, COW, -1.7, 1.7), -1.7, 1.7]], [, [beside], [third]] = all;
+    const { player, cow } = await crowd(t), all = [[cow, 0, 2], [place(t, COW, 1.5, 1.5), 1.5, 1.5], [place(t, COW, -1.85, 2.2), -1.85, 2.2]], [, [beside], [third]] = all;
     const bunch = async (message, expected, targets, step = 1) => {
         restore(t, all);
         await t.wait(13);
@@ -1851,21 +1949,18 @@ test("what everybody is told to show", async (t) => {
     const { player, cow } = await crowd(t), all = [[cow, 0, 2], [place(t, COW, 1.5, 1.5), 1.5, 1.5], [place(t, COW, -1.7, 1.7), -1.7, 1.7]];
     const shown = [], start = () => { shown.length = 0; begin = system.currentTick; };
     let begin = system.currentTick;
-    const real = Player.prototype.playAnimation;
-    t.cleanup.push(() => { Player.prototype.playAnimation = real; });
-    Player.prototype.playAnimation = function (name, options) {
-        if (this.id === player.id) shown.push(`${system.currentTick - begin} ${name.split(".").pop()}${options?.nextState ? ` then ${options.nextState.split(".").pop()}` : ""}`);
-        return real.call(this, name, options);
-    };
+    const hook = system.afterEvents.scriptEventReceive.subscribe(({ id, message }) => {
+        if (id !== "quality_of_life_test:katana") return;
+        const { player: name, move, next: then } = JSON.parse(message);
+        if (name === player.name) shown.push(`${system.currentTick - begin} ${move}${then ? ` then ${then.split(".").pop()}` : ""}`);
+    });
+    t.cleanup.push(() => system.afterEvents.scriptEventReceive.unsubscribe(hook));
     const away = () => player.lookAtLocation(t.at(0.5, 1, -9)), sees = () => player.lookAtEntity(cow);
     away();
     await t.wait(8);
     start();
     sees();
-    for (let i = 0; i < 5; i++) {
-        await t.wait(1);
-        t.log("DEBUG view", i, player.getRotation(), t.relative(player.getHeadLocation()), player.getViewDirection(), [3.2, 4, 6, 16].map((maxDistance) => player.getEntitiesFromViewDirection({ maxDistance }).map(({ entity, distance }) => [entity.typeId, distance])), t.relative(cow.getAABB().center));
-    }
+    await t.wait(5);
     t.log("before", shown);
     t.equal(shown.at(-1)?.slice(2), "ready_swing then swing", "what comes next if nothing was before");
     for (const [step, next, cuts] of [[0, "ready_cut_right then cut_right", []], [1, "ready_cut_right then cut_right", ["cut_left"]], [2, "ready_swing then swing", ["cut_left", "cut_last"]]]) {

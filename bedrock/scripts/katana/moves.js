@@ -3,6 +3,7 @@
 // A click gets here a moment after the arm has moved on the screen. So everybody's game is told beforehand what the next click is, and starts the right movement by itself as soon as the arm moves.
 // It is told so only while the player aims at somebody and the click would count. Otherwise the arm swings as always.
 import { GameMode, system, world } from "@minecraft/server";
+import { TESTING } from "../lib/testing.js";
 import { everyPlayer } from "../lib/ticks.js";
 import { holdsTwo, stepAt } from "./pattern.js";
 import { canBeHurt } from "./reach.js";
@@ -30,16 +31,22 @@ const AIM = 3.2, AIM_IN_CREATIVE = 5.2;
 /** Everybody with two katanas. @type {Map<string, Fighter>} */
 const fighters = new Map();
 
+/** Shows a movement to everybody. @param {Player} player @param {string} move @param {import("@minecraft/server").PlayAnimationOptions} options */
+function show(player, move, options) {
+    player.playAnimation(NAME + move, options);
+    if (TESTING) system.sendScriptEvent("quality_of_life_test:katana", JSON.stringify({ player: player.name, move, next: options.nextState }));
+}
+
 /** Each hand moves by itself, so that a cut can begin while the one before ends. @param {Player} player @param {Move} move */
-export const play = (player, move) => player.playAnimation(NAME + move, { controller: `${CONTROLLER}_${move}` });
+export const play = (player, move) => show(player, move, { controller: `${CONTROLLER}_${move}` });
 
 /** Tells everybody what the next click starts. @param {Player} player @param {Fighter} fighter @param {Move | undefined} move */
 function tell(player, fighter, move) {
     fighter.move = move;
     fighter.told = system.currentTick;
     // Nothing moves until then
-    if (move) player.playAnimation(`${NAME}ready_${move}`, { controller: CONTROLLER, nextState: NAME + move, stopExpression: BEGINS });
-    else player.playAnimation(`${NAME}ready`, { controller: CONTROLLER });
+    if (move) show(player, `ready_${move}`, { controller: CONTROLLER, nextState: NAME + move, stopExpression: BEGINS });
+    else show(player, "ready", { controller: CONTROLLER });
 }
 
 /** @param {Player} player */
@@ -69,10 +76,10 @@ world.afterEvents.playerSwingStart.subscribe(({ player }) => {
 
 /** Called when a click hit somebody and counts. @param {Player} player @param {number} step */
 export function follow(player, step) {
-    const fighter = fighters.get(player.id), move = `${NAME}${FIRST[step]}_late`;
+    const fighter = fighters.get(player.id), move = `${FIRST[step]}_late`;
     // Who was told has begun already, unless the click was faster
-    if (fighter?.move === FIRST[step]) player.playAnimation(move, { controller: LATE_CONTROLLER, stopExpression: `${HAS_BEGUN} || q.any_animation_finished` });
-    else player.playAnimation(move, { controller: CONTROLLER });
+    if (fighter?.move === FIRST[step]) show(player, move, { controller: LATE_CONTROLLER, stopExpression: `${HAS_BEGUN} || q.any_animation_finished` });
+    else show(player, move, { controller: CONTROLLER });
     if (fighter) fighter.move = undefined;
 }
 
