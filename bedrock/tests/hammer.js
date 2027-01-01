@@ -1,5 +1,4 @@
 import { BlockVolume, Direction, EntityDamageCause, GameMode, ItemStack, system, world } from "@minecraft/server";
-import { spawnSimulatedPlayer } from "@minecraft/server-gametest";
 import { test } from "./harness.js";
 
 const Q = "quality_of_life:";
@@ -1004,33 +1003,26 @@ test("ground slam in water and on a ladder", async (t) => {
     t.equal(await slamAt(6), "0,0", "but not far up on it");
 });
 
-for (const far of [160, 320]) test(`TRY somebody leaves ${far} blocks away`, async (t) => {
-    const player = t.player(0, 0, 0), gone = {}, results = [];
+for (let i = 0; i < 90; i++) test(i % 3 ? `TRY throw ${i}` : `TRY leave ${i}`, async (t) => {
+    const player = t.player(0, 0, 0);
+    if (i % 3 === 0) { await t.wait(20 + i % 11); return; }
     await t.wait(10);
-    await give(t, player, { damage: 10 });
-    const isThere = (z) => { try { return t.block(0, 0, z) !== undefined; } catch { return false; } };
-    for (let round = 0; round < 24; round++) {
-        const row = [];
-        for (const z of [6, 10, 13]) row.push(await dummy(t, "minecraft:zombie", 0, 0, z, 20));
-        const at = { x: t.origin.x - far, y: t.origin.y, z: t.origin.z }, area = `away${far}_${round}`;
-        t.dimension.runCommand(`tickingarea add circle ${at.x} ${at.y} ${at.z} 4 ${area} true`);
-        const other = spawnSimulatedPlayer({ dimension: t.dimension, ...at }, area, GameMode.Survival);
-        await look(t, player, middle(row[0]));
-        await t.wait(20);
-        const early = round % 8, start = system.currentTick;
-        let thrown = -1, back = -1;
-        for (let tick = 0; tick < 60; tick++) {
-            if (tick === 0) { other.disconnect(); if (round % 3) t.dimension.runCommand(`tickingarea remove ${area}`); }
-            if (tick === early) { player.useItemInSlot(0); thrown = system.currentTick; }
-            if (tick === early + 1) player.stopUsingItem();
-            if (back < 0 && tick > early + 3 && inSlot(player)) back = system.currentTick - thrown;
-            for (const z of [3, 9, 20, 35]) if (!isThere(z)) gone[`${round % 3 ? "area" : "player"} ${tick}`] = (gone[`${round % 3 ? "area" : "player"} ${tick}`] ?? 0) + 1;
-            await t.wait(1);
-        }
-        if (!(round % 3)) t.dimension.runCommand(`tickingarea remove ${area}`);
-        results.push(`${early}:${row.filter((mob) => mob.isValid && t.health(mob) < 20).length}/${back}`);
-        for (const mob of row) if (mob.isValid) mob.remove();
-        await t.wait(5);
+    await give(t, player, { damage: 10, name: "Mjolnir" });
+    const isThere = (z) => { try { return t.block(0, 0, z) !== undefined; } catch { return false; } }, row = [], gone = [];
+    for (const z of [6, 10, 13, 16]) row.push(await dummy(t, "minecraft:zombie", 0, 0, z, 20));
+    await t.wait(5);
+    await look(t, player, middle(row[0]));
+    const start = system.currentTick, { x, y } = player.getRotation(), seen = [];
+    player.useItemInSlot(0);
+    let back = -1;
+    for (let tick = 1; tick < 45 && back < 0; tick++) {
+        await t.wait(1);
+        if (tick === 1) player.stopUsingItem();
+        const [hammer] = flying(t);
+        if (hammer) { const at = t.relative(hammer.location); seen.push(`${at.y.toFixed(1)}/${at.z.toFixed(1)}`); }
+        for (const z of [3, 7, 9, 20, 35, -9, -35]) if (!isThere(z)) gone.push(`${tick}:${z}`);
+        if (tick > 3 && inSlot(player)) back = system.currentTick - start;
     }
-    t.log("hits and when it was back", results.join(" "), "land gone in ticks", gone);
-}, { ticks: 3600 });
+    const hits = row.filter((mob) => mob.isValid && t.health(mob) < 20).length;
+    t.log(hits === 3 ? "as always" : "LESS", hits, "back", back, "look", x.toFixed(1), y.toFixed(1), "gone", gone, hits === 3 ? "" : seen);
+}, { ticks: 300 });

@@ -2,6 +2,7 @@
 import { system, world } from "@minecraft/server";
 import { mayBuild } from "../lib/items.js";
 import { blockAt, playSound, sees, showParticle } from "../lib/places.js";
+import { TESTING } from "../lib/testing.js";
 import { every } from "../lib/ticks.js";
 import { add, distance, eyes, length, minus, normalize, times } from "../lib/vectors.js";
 import { isAlive, isFriend, isPlayer, pvp } from "../lib/who.js";
@@ -226,6 +227,7 @@ class Flight {
     }
 
     goBack() {
+        if (TESTING) console.info(`[TEST] note TRY goes back at ${JSON.stringify(this.place)} hits ${this.hits} stuck ${this.stuckTicks} flew ${this.flightTicks} ${new Error().stack?.split("\n").slice(1, 4).join("|")}`);
         this.target = undefined;
         this.returning = true;
         this.stuckTicks = -1;
