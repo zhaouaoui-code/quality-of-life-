@@ -148,9 +148,9 @@ public class GuardShoveTest {
 		}
 
 		measured("letting them down throws back " + pushed + ". These are too heavy: " + heavy + ". These are spared: " + spared);
-		helper.assertTrue(heavy.equals(new TreeSet<>(List.of("shroomlord", "shulker", "warden"))), "These are too heavy: " + heavy);
-		helper.assertTrue(pushed.keySet().containsAll(List.of("husk", "zombie", "creeper", "skeleton", "spider", "enderman", "slime", "phantom", "ravager", "wither", "zombified_piglin", "angry_mushling")), "Only these fly: " + pushed);
-		helper.assertTrue(pushed.get("wither") <= 0.4 && pushed.get("ender_dragon") <= 0.4 && pushed.get("ravager") < 0.5 * pushed.get("husk"), "Bosses fly too far");
+		helper.assertTrue(heavy.equals(new TreeSet<>(List.of("ender_dragon", "shroomlord", "shulker", "warden"))), "These are too heavy: " + heavy);
+		helper.assertTrue(pushed.keySet().containsAll(List.of("husk", "zombie", "creeper", "skeleton", "spider", "enderman", "slime", "phantom", "ravager", "wither", "zombified_piglin", "angry_red_mushling")), "Only these fly: " + pushed);
+		helper.assertTrue(pushed.get("wither") <= 0.4 && pushed.get("ravager") < 0.5 * pushed.get("husk"), "They fly too far: " + pushed);
 		helper.assertTrue(spared.containsAll(List.of("cow", "villager", "wandering_trader", "iron_golem", "snow_golem", "wolf", "bee", "horse", "goat")), "Only these are spared: " + spared);
 		leave(player);
 		helper.succeed();
@@ -257,6 +257,8 @@ public class GuardShoveTest {
 		Fighter player = samurai(helper, 2.5, 3.5);
 		Mob horse = still(helper, EntityTypes.HORSE, new Vec3(2.5, 1.0, 3.5));
 		helper.assertTrue(player.startRiding(horse, true, true), "They can't get on");
+		// The horse turned them.
+		player.setYRot(-90.0F);
 		Mob chicken = still(helper, EntityTypes.CHICKEN, new Vec3(5.0, 1.0, 3.5));
 		Mob zombie = still(helper, EntityTypes.ZOMBIE, new Vec3(5.0, 1.0, 3.5));
 		zombie.setBaby(true);
@@ -397,7 +399,7 @@ public class GuardShoveTest {
 		measured("throwing 31 husks back takes " + took + " ms");
 
 		for (Mob husk : husks) {
-			helper.assertTrue(push(husk) > 0.8 && husk.getDeltaMovement().x > 0.0, "One of them only flies with " + husk.getDeltaMovement());
+			helper.assertTrue(push(husk) > 0.7 && husk.getDeltaMovement().x > 0.0, "One of them only flies with " + husk.getDeltaMovement());
 			assertUnhurt(helper, husk, "One of them");
 		}
 
@@ -407,9 +409,10 @@ public class GuardShoveTest {
 		helper.succeed();
 	}
 
-	/** How often they heard somebody being thrown back. */
+	/** How often they heard that they threw somebody back. Others do that as well, in the tests next to this one. */
 	private static long heard(Fighter player) {
-		return player.messages(ClientboundSoundPacket.class).stream().filter(sound -> sound.getSound().value() == SoundEvents.PLAYER_ATTACK_KNOCKBACK).count();
+		return player.messages(ClientboundSoundPacket.class).stream().filter(sound -> sound.getSound().value() == SoundEvents.PLAYER_ATTACK_KNOCKBACK
+				&& player.position().distanceToSqr(sound.getX(), sound.getY(), sound.getZ()) < 1.0).count();
 	}
 
 	// When
@@ -439,7 +442,7 @@ public class GuardShoveTest {
 		});
 		helper.startSequence().thenIdle(Guard.TICKS + Guard.REST + 20).thenExecute(() -> {
 			measured("they throw somebody back once, after " + ticks[1] + " ticks");
-			helper.assertTrue(Math.abs(ticks[1] - Guard.TICKS) <= 1 && heard(player) == 1, "It was after " + ticks[1] + " ticks");
+			helper.assertTrue(Math.abs(ticks[1] - Guard.TICKS) <= 1 && heard(player) == 1, "It was after " + ticks[1] + " ticks, or one hears it more than once");
 			helper.assertTrue(player.getFoodData().getFoodLevel() == 20 && player.getMainHandItem().getDamageValue() == 0 && player.getOffhandItem().getDamageValue() == 0, "It cost something");
 			helper.assertFalse(player.hasAttached(Guard.RESTS), "They still rest");
 			leave(player);

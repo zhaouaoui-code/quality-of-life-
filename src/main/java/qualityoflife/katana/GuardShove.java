@@ -26,7 +26,7 @@ final class GuardShove {
 	/** As far as the eyes can be away from somebody in reach. */
 	private static final double SIGHT = 6.0;
 	/** About 4 blocks on flat ground. */
-	private static final double STRENGTH = 0.9;
+	private static final double STRENGTH = 0.8;
 	/** As much as from any hit. Bosses fly, and nothing would slow them down. */
 	private static final double BOSS_STRENGTH = 0.4;
 	/** Whoever is so near to the middle of the player gets pushed to where the player looks. */

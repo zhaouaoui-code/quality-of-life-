@@ -72,6 +72,8 @@ public final class GuardPose {
 	/** After the shove the arms are spread, and the blades point away to both sides. */
 	private static final float SPREAD = 62.0F;
 	private static final Quaternionf FAR_END_TURN = turn(0.0F, -40.0F, 0.0F);
+	/** How much further somebody who lies reaches, in pixels. The head would be in the way of the blades. */
+	private static final float STRETCH = 3.0F;
 	/** How far the blades are crossed in front of the eyes and below them, for the player and for everybody else, in blocks. */
 	private static final Vec3 NEAR_CROSSING = new Vec3(0.0, -0.172, 0.6);
 	private static final Vec3 FAR_CROSSING = new Vec3(0.0, -0.34, 0.5);
@@ -185,10 +187,10 @@ public final class GuardPose {
 		Vec3 side = ahead.cross(up);
 		Vec3 place = player.getEyePosition().add(ahead.scale(offset.z)).add(up.scale(offset.y));
 		RandomSource random = player.getRandom();
-		double speed = isNear ? 0.035 : 0.11;
+		double speed = isNear ? 0.045 : 0.11;
 
 		for (int i = 0; i < 9; i++) {
-			Vec3 way = side.scale(2.0 * random.nextDouble() - 1.0).add(up.scale(0.2 + random.nextDouble())).add(ahead.scale(random.nextDouble() - 0.3)).scale(speed);
+			Vec3 way = side.scale(2.0 * random.nextDouble() - 1.0).add(up.scale(0.5 + random.nextDouble())).add(ahead.scale(random.nextDouble() - 0.3)).scale(speed);
 			player.level().addParticle(Guard.SPARK, place.x, place.y, place.z, way.x, way.y, way.z);
 		}
 	}
@@ -256,10 +258,12 @@ public final class GuardPose {
 			float shoulder = -5.0F * side(side);
 			float back = (side == state.mainArm ? -0.7F : 0.0F) + 1.3F * held.push;
 			arm.x = Mth.lerp(held.lift, arm.x, shoulder * Mth.cos(turn) + back * Mth.sin(turn));
+			arm.y -= held.lift * lying * STRETCH;
 			arm.z = Mth.lerp(held.lift, arm.z, -shoulder * Mth.sin(turn) + back * Mth.cos(turn));
 			arm.xRot = Mth.lerp(held.lift, arm.xRot, pitch * Mth.DEG_TO_RAD);
-			arm.yRot = Mth.lerp(held.lift, arm.yRot, turn + side(side) * held.shove * SPREAD * Mth.DEG_TO_RAD);
-			arm.zRot = Mth.lerp(held.lift, arm.zRot, 0.0F);
+			float spread = side(side) * held.shove * SPREAD * Mth.DEG_TO_RAD;
+			arm.yRot = Mth.lerp(held.lift, arm.yRot, turn + (1.0F - lying) * spread);
+			arm.zRot = Mth.lerp(held.lift, arm.zRot, -lying * spread);
 		}
 	}
 

@@ -134,6 +134,7 @@ public class GuardPlaythroughTest extends Playthrough {
 			player.teleportTo(pos.x, pos.y, pos.z);
 			player.getInventory().clearContent();
 			player.removeAllEffects();
+			player.setArrowCount(0);
 			player.setHealth(player.getMaxHealth());
 			player.getFoodData().setFoodLevel(20);
 			player.getInventory().setItem(0, main);
@@ -352,7 +353,7 @@ public class GuardPlaythroughTest extends Playthrough {
 		context.setScreen(() -> new KeyBindsScreen(null, context.computeOnClient(client -> client.options)));
 		context.waitTicks(3);
 		context.getInput().setCursorPos(640.0, 360.0);
-		context.getInput().scroll(-15.0);
+		context.getInput().scroll(-40.0);
 		context.waitTicks(3);
 		photographWithHud("guard-controls");
 		context.setScreen(() -> null);
@@ -378,14 +379,6 @@ public class GuardPlaythroughTest extends Playthrough {
 		photographWithHud("guard-own-eyes-before");
 		cross();
 		photographWithHud("guard-own-eyes");
-
-		for (CameraType camera : List.of(CameraType.THIRD_PERSON_FRONT, CameraType.THIRD_PERSON_BACK)) {
-			context.runOnClient(client -> client.options.setCameraType(camera));
-			context.waitTicks(2);
-			photographWithHud("guard-own-" + (camera == CameraType.THIRD_PERSON_FRONT ? "front" : "back"));
-		}
-
-		context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
 
 		for (int angle : new int[] {40, 100}) {
 			zoom(angle);
@@ -426,7 +419,17 @@ public class GuardPlaythroughTest extends Playthrough {
 		cross();
 		photographWithHud("guard-own-eyes-in-a-boat");
 		server(level -> player().stopRiding());
-		context.waitTicks(3);
+		clear();
+		ready();
+		cross();
+
+		for (CameraType camera : List.of(CameraType.THIRD_PERSON_FRONT, CameraType.THIRD_PERSON_BACK)) {
+			context.runOnClient(client -> client.options.setCameraType(camera));
+			context.waitTicks(2);
+			photographWithHud("guard-own-" + (camera == CameraType.THIRD_PERSON_FRONT ? "front" : "back"));
+		}
+
+		context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
 	}
 
 	/** Another player, because nobody can see themselves from the side. */
@@ -501,6 +504,8 @@ public class GuardPlaythroughTest extends Playthrough {
 					samurai.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.ELYTRA));
 					samurai.snapTo(0.5, FLOOR + 2.0, 0.5, 0.0F, 0.0F);
 					samurai.setOnGround(false);
+					// Or they would fly out of the picture.
+					samurai.setNoGravity(true);
 					samurai.startFallFlying();
 				}));
 		context.getInput().pressKey(InputConstants.KEY_F1);
@@ -701,13 +706,13 @@ public class GuardPlaythroughTest extends Playthrough {
 	/** Somebody else does it, seen from the side and from the front. */
 	private void watchAttack() {
 		context.getInput().pressKey(InputConstants.KEY_F1);
-		zoom(50);
 
 		for (String clip : List.of("guard-attacked-from-the-side", "guard-attacked-from-behind-them")) {
 			clear();
 			ServerPlayer samurai = samurai(HERE, 0.0F, false);
 			boolean side = clip.endsWith("side");
-			watch(side ? HERE.add(3.0, 1.7, 0.7) : HERE.add(1.6, 2.5, 3.4), HERE.add(0.0, 1.1, side ? 0.6 : 0.2));
+			zoom(40);
+			watch(side ? HERE.add(6.0, 1.7, 2.2) : HERE.add(2.6, 4.2, 6.8), HERE.add(0.0, 1.1, side ? 2.2 : 0.8));
 			server(level -> attack(level, samurai));
 			waitUntil(level -> {
 				samurai.doTick();
@@ -715,6 +720,7 @@ public class GuardPlaythroughTest extends Playthrough {
 			}, 100, "The husks don't come");
 			server(level -> samurai.setHealth(20.0F));
 			this.frames = 0;
+			double farthest = 0.0;
 
 			for (int tick = 0; tick < 84; tick++) {
 				int now = tick;
@@ -732,10 +738,14 @@ public class GuardPlaythroughTest extends Playthrough {
 				}
 
 				context.waitTick();
+
+				if (tick > Guard.TICKS) {
+					farthest = Math.max(farthest, onServer(level -> husks(level).stream().mapToDouble(husk -> husk.distanceTo(samurai)).min().orElse(0.0)));
+				}
 			}
 
-			double nearest = onServer(level -> husks(level).stream().mapToDouble(husk -> husk.distanceTo(samurai)).min().orElse(100.0));
-			check(nearest > 3.0, "After " + clip + " a husk is still " + nearest + " blocks away");
+			measured("%s: afterwards the nearest husk is %.1f blocks away", clip, farthest);
+			check(farthest > 4.0, "After " + clip + " a husk only gets " + farthest + " blocks away");
 			leave(samurai);
 		}
 

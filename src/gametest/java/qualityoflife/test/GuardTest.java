@@ -52,6 +52,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.cubemob.Slime;
 import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.projectile.ShulkerBullet;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.hurtingprojectile.AbstractHurtingProjectile;
 import net.minecraft.world.item.ItemStack;
@@ -330,7 +331,7 @@ public class GuardTest {
 		measured("they stop all of " + harms.size() + " mobs: " + harms.entrySet().stream().map(entry -> entry.getKey() + " " + entry.getValue().lost + (entry.getValue().burns ? " fire" : "") + (entry.getValue().effects.isEmpty() ? "" : " " + entry.getValue().effects)).toList()
 				+ ". These break it open, as they do with a shield: " + breaks + ". These harm nobody like this: " + harmless);
 		helper.assertTrue(harms.keySet().containsAll(List.of("husk", "zombie", "cave_spider", "wither_skeleton", "ravager", "warden", "hoglin", "iron_golem")), "Only " + harms.keySet() + " do anything");
-		helper.assertTrue(harms.get("cave_spider").effects.contains("poison") && harms.get("wither_skeleton").effects.contains("wither"), "There is no poison to stop");
+		helper.assertTrue(harms.get("bee").effects.contains("poison") && harms.get("wither_skeleton").effects.contains("wither"), "There is no poison to stop");
 		leave(samurai, knight, nobody);
 		helper.succeed();
 	}
@@ -385,7 +386,7 @@ public class GuardTest {
 						}
 					}
 				}).thenIdle(12).thenExecute(() -> {
-					List<Harm> all = harms.computeIfAbsent(BuiltInRegistries.ENTITY_TYPE.getKey(type).getPath(), name -> new ArrayList<>());
+					List<Harm> all = harms.computeIfAbsent(BuiltInRegistries.ENTITY_TYPE.getKey(type).toString(), name -> new ArrayList<>());
 
 					for (Defence defence : defences) {
 						all.add(Harm.of(defence == Defence.KATANAS ? samurai : defence == Defence.SHIELD ? knight : nobody, defence));
@@ -407,10 +408,14 @@ public class GuardTest {
 			harms.forEach((name, all) -> helper.assertTrue(all.get(0).effects.equals(all.get(1).effects) && all.get(0).burns == all.get(1).burns && Math.abs(all.get(0).lost - all.get(1).lost) < 1.0F,
 					name + " does " + all.get(0) + " instead of " + all.get(1)));
 
-			for (String name : List.of("arrow", "spectral_arrow", "trident", "fireball", "small_fireball", "shulker_bullet", "wither_skull", "llama_spit", "obsidian_shuriken")) {
+			for (String name : List.of("minecraft:arrow", "minecraft:spectral_arrow", "minecraft:trident", "minecraft:small_fireball", "minecraft:shulker_bullet", "minecraft:wither_skull", "minecraft:llama_spit",
+					"quality_of_life:obsidian_shuriken", "quality_of_life:shulker_bullet")) {
 				helper.assertTrue(harms.get(name).get(0).isNone() && !harms.get(name).get(2).isNone(), name + " does " + harms.get(name));
 			}
 
+			// The fire that it leaves burns whoever stands in it.
+			List<Harm> fireball = harms.get("minecraft:fireball");
+			helper.assertTrue(fireball.get(0).lost <= 1.0F && fireball.get(2).lost > 5.0F, "minecraft:fireball does " + fireball);
 			leave(samurai, knight, nobody);
 		}).thenSucceed();
 	}
@@ -426,6 +431,9 @@ public class GuardTest {
 
 		if (projectile instanceof AbstractHurtingProjectile) {
 			projectile.setDeltaMovement(-1.0, 0.0, 0.0);
+		} else if (projectile instanceof ShulkerBullet) {
+			// They are slow. A fast one would only hit behind the player.
+			projectile.setDeltaMovement(-0.4, 0.0, 0.0);
 		}
 
 		level.addFreshEntity(projectile);

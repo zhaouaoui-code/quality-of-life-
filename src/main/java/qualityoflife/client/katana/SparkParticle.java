@@ -23,7 +23,7 @@ public class SparkParticle extends SingleQuadParticle {
 	private SparkParticle(ClientLevel level, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed, TextureAtlasSprite sprite, RandomSource random) {
 		super(level, x, y, z, sprite);
 		double distance = Math.sqrt(Minecraft.getInstance().gameRenderer.mainCamera().position().distanceToSqr(x, y, z));
-		float scale = (float) Mth.clamp(distance / FAR, 0.35, 1.0);
+		float scale = (float) Mth.clamp(distance / FAR, 0.45, 1.0);
 		this.quadSize = scale * SIZE * (0.8F + 0.5F * random.nextFloat());
 		this.lifetime = 5 + random.nextInt(5);
 		this.gravity = 0.45F * scale;
