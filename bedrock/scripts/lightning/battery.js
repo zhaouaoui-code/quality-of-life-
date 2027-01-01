@@ -73,7 +73,7 @@ export const battery = {
         noteChange();
         batteries.delete(placeKey(block.dimension, block.location));
     },
-    // Using it is handled before this. It only comes here if the game doesn't tell about an empty hand, but it also lets devices know that this block can be used.
+    // Using it is handled before this, except for an empty hand that the game doesn't tell about. But with this, every device knows that the block can be used.
     onPlayerInteract({ block, player }) {
         if (player && !player.getComponent("minecraft:equippable")?.getEquipment(EquipmentSlot.Mainhand)) toggle(block, player);
     },
