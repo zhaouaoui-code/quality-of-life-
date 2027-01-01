@@ -1,7 +1,9 @@
 // Two crossed katanas that are let down shove enemies back. That hurts nobody, but whoever attacks has to come back first.
+import { system } from "@minecraft/server";
 import { distanceToBox, isEnemy } from "../elementals/foes.js";
 import { attacks } from "../hammer/targets.js";
 import { playSound } from "../lib/places.js";
+import { TESTING } from "../lib/testing.js";
 import { isAlive, isFriend, isPlayer } from "../lib/who.js";
 import { canBeHurt, isAhead, isOpen, isSpared } from "./reach.js";
 
@@ -35,6 +37,8 @@ export function shove(player) {
     const moved = met.map((other) => other.getComponent("minecraft:riding")?.entityRidingOn ?? other);
     for (const other of new Map(moved.map((entity) => [entity.id, entity])).values()) push(player, other);
     if (moved.length) playSound(dimension, "game.player.attack.strong", location);
+    // A test can't hear it
+    if (TESTING) system.sendScriptEvent("quality_of_life_test:shove", JSON.stringify({ player: player.id, moved: moved.length }));
 }
 
 /** @param {Player} player @param {Entity} other */

@@ -1,5 +1,6 @@
 // Whoever uses a katana while there is another one in the other hand crosses them: a Slash Katana to block, and a Dash Katana to dash.
-import { InputMode, system, world } from "@minecraft/server";
+import { system, world } from "@minecraft/server";
+import { screens } from "../coffee/panning.js";
 import { worn } from "../lib/items.js";
 import { TESTING } from "../lib/testing.js";
 import { cross, lookAt, resting, say } from "../katana/guard.js";
@@ -24,7 +25,7 @@ function use(player) {
     // The one in the main hand decides
     if (hasTwo(player)) (worn(player)?.typeId === DASH_KATANA ? dash : cross)(player);
     // On a touch screen there is a button for it, no matter what the other hand holds
-    else if (player.inputInfo.lastInputModeUsed === InputMode.Touch) say(player, "one");
+    else if (screens.isTouch(player)) say(player, "one");
 }
 
 // Whoever blocks or dashes can't do anything else. This comes before everything else that looks at it
@@ -67,4 +68,9 @@ if (TESTING) system.afterEvents.scriptEventReceive.subscribe(({ id, message, sou
     if (id === "quality_of_life:guard_rest" && player) resting.begin(player, Number(message));
     if (id === "quality_of_life:guard_forget" && player) resting.forget(player);
     if (id === "quality_of_life:guard_use" && player) use(player);
+    if (id === "quality_of_life:guard_click" && player) {
+        const click = { cancel: false, player, itemStack: worn(player), target: world.getEntity(message) };
+        touch(click);
+        leave(click, true);
+    }
 });

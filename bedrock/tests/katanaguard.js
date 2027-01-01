@@ -1,4 +1,4 @@
-import { Difficulty, Direction, EnchantmentType, EntityDamageCause as Cause, EquipmentSlot, GameMode, ItemStack, system, world } from "@minecraft/server";
+import { Difficulty, Direction, EnchantmentType, EntityDamageCause as Cause, EquipmentSlot, GameMode, InputPermissionCategory, ItemStack, system, world } from "@minecraft/server";
 import { test } from "./harness.js";
 
 const M = "minecraft:", Q = "quality_of_life:", KATANA = `${Q}katana`, COOLDOWN = "quality_of_life_katana";
@@ -45,6 +45,14 @@ async function look(t, player) {
     return answers.get(player.id);
 }
 const rest = (player, ticks) => player.runCommand(`scriptevent quality_of_life:guard_rest ${ticks}`);
+
+/** How many a shove has moved, for whoever did it. The sound comes if it is more than none. @type {Map<string, number>} */
+const shoved = new Map();
+system.afterEvents.scriptEventReceive.subscribe(({ id, message }) => {
+    if (id !== "quality_of_life_test:shove") return;
+    const { player, moved } = JSON.parse(message);
+    shoved.set(player, moved);
+});
 
 /** Somebody with two katanas who looks to +z, fed and healthy. */
 async function fighter(t, { x = 0, z = 0, mode = GameMode.Survival } = {}) {
@@ -173,6 +181,93 @@ test("what goes first", async (t) => {
     await t.wait(4);
     t.log("a chest while sneaking", await isOn(t, player));
 }, { ticks: 900 });
+
+test("on a touch screen only the button counts", async (t) => {
+    const player = await fighter(t), seen = [];
+    const hooks = [world.beforeEvents.itemUse.subscribe(({ source }) => { if (source.id === player.id) seen.push("use"); }), world.beforeEvents.playerInteractWithBlock.subscribe((event) => { if (event.player.id === player.id) seen.push("block"); })];
+    t.cleanup.push(() => world.beforeEvents.itemUse.unsubscribe(hooks[0]), () => world.beforeEvents.playerInteractWithBlock.unsubscribe(hooks[1]));
+    const use = () => player.runCommand("scriptevent quality_of_life:guard_use");
+    t.set(0, 0, 2, "minecraft:grass_block");
+    await t.wait(3);
+    // With a mouse a click on the ground does it
+    player.useItemInSlotOnBlock(0, t.at(0, 0, 2));
+    await t.wait(4);
+    t.log("a click on the ground", seen.splice(0));
+    t.ok(await isOn(t, player), "a click on the ground doesn't do it");
+    player.selectedSlotIndex = 8;
+    await t.wait(2);
+    player.selectedSlotIndex = 0;
+    rest(player, 0);
+    system.sendScriptEvent("quality_of_life:coffee_touch", JSON.stringify({ player: player.name }));
+    for (const katanas of [2, 1]) {
+        arm(player, made(), katanas === 2 ? made() : undefined);
+        for (let i = 0; i < 3; i++) {
+            await t.wait(10);
+            player.useItemInSlotOnBlock(0, t.at(0, 0, 2));
+            await t.wait(1);
+            // If the game also says that the same tap used the katana
+            use();
+            await t.wait(3);
+            const { guards, says } = await look(t, player);
+            t.log("a tap on the ground with", katanas, seen.splice(0), { guards, says });
+            t.ok(!guards, "a tap on the ground starts it");
+            t.equal(says, undefined, `what it says after a tap with ${katanas}`);
+            t.equal(player.getItemCooldown(COOLDOWN), 0, "the recharge after a tap");
+        }
+        await t.wait(10);
+        player.useItemInSlot(0);
+        await t.wait(2);
+        const { guards, says } = await look(t, player);
+        t.equal(guards, katanas === 2, `whether the button does it with ${katanas}`);
+        t.equal(says, katanas === 2 ? undefined : "one", `what the button says with ${katanas}`);
+        if (guards) {
+            player.selectedSlotIndex = 8;
+            await t.wait(2);
+            player.selectedSlotIndex = 0;
+            rest(player, 0);
+        }
+    }
+    // The button also works right after a tap
+    arm(player);
+    await t.wait(10);
+    player.useItemInSlotOnBlock(0, t.at(0, 0, 2));
+    await t.wait(4);
+    use();
+    await t.wait(1);
+    t.ok(await isOn(t, player), "the button doesn't do it after a tap");
+});
+
+test("a click on somebody", async (t) => {
+    const player = await fighter(t), other = t.player(3, 0, 2, { mode: GameMode.Survival });
+    await t.wait(10);
+    /** Who it is, whether it starts, and what happens to them before. @type {[string, boolean, ((mob: any) => void)?][]} */
+    const cases = [["villager_v2", false], ["wandering_trader", false], [`${Q}barista`, false], ["horse", false], ["boat", false], ["chest_boat", false], ["minecart", false], ["chest_minecart", false], ["hopper_minecart", false], ["armor_stand", false], ["allay", false], ["llama", false],
+        ["pig", false, (pig) => pig.triggerEvent("minecraft:on_saddled")], ["wolf", false, (wolf) => wolf.getComponent("minecraft:tameable").tame(player)], ["goat", false, (goat) => goat.getComponent("minecraft:tameable").tame(player)], ["cow", false, (cow) => cow.getComponent("minecraft:leashable").leashTo(player)],
+        ["husk", true], ["zombie", true], ["spider", true], ["ravager", true], ["skeleton", true], ["warden", true], [`${Q}graze`, true], ["cow", true], ["chicken", true], ["pig", true], ["wolf", true], ["goat", true], ["iron_golem", true], ["player", true]];
+    const wrong = [];
+    for (const [type, starts, before] of cases) {
+        rest(player, 0);
+        const mob = type === "player" ? other : still(t, type, 0, 2);
+        await t.wait(2);
+        before?.(mob);
+        await t.wait(2);
+        arm(player);
+        player.runCommand(`scriptevent quality_of_life:guard_click ${mob.id}`);
+        await t.wait(1);
+        const wantsSeat = mob.getComponent("minecraft:rideable")?.getFamilyTypes();
+        // The same click can also use the katana, and that changes nothing
+        if (!starts) player.runCommand("scriptevent quality_of_life:guard_use");
+        await t.wait(2);
+        const guards = await isOn(t, player);
+        t.log(type, before ? "(tame, saddled or tied up)" : "", { guards, wantsSeat });
+        if (guards !== starts) wrong.push(type);
+        if (mob !== other) mob.remove();
+        player.selectedSlotIndex = 1;
+        await t.wait(12);
+        player.selectedSlotIndex = 0;
+    }
+    t.equal(wrong.join(), "", "where it goes wrong");
+}, { ticks: 1500 });
 
 /** Everything that the game knows, and whether a shield stops it. */
 const CAUSES = {
@@ -525,6 +620,69 @@ test("as fast as always, but they can't run", async (t) => {
     t.near(movement.currentValue, walking.movement, 0.0005, "the speed in the end");
 }, { ticks: 3000 });
 
+test("running jumps get them no further", async (t) => {
+    const player = await fighter(t, { z: -14 });
+    /** Jumps again and again, and tells how fast that is and how high. @param {boolean} runs @param {boolean} guards @param {boolean} [jumps] */
+    const hop = async (runs, guards, jumps = true) => {
+        rest(player, 0);
+        player.stopMoving();
+        player.teleport(t.at(0.5, 0, -16.5), { rotation: { x: 0, y: 0 } });
+        player.isSprinting = runs;
+        await t.wait(5);
+        if (guards) player.useItemInSlot(0);
+        await t.wait(1);
+        player.moveRelative(0, 1, 1);
+        await t.wait(1);
+        let top = 0, from = player.location, steps = [];
+        for (let i = 0; i < 46; i++) {
+            if (jumps && player.isOnGround) player.jump();
+            await t.wait(1);
+            if (i === 5) from = player.location;
+            top = Math.max(top, player.location.y - t.origin.y);
+            steps.push(round(player.getVelocity().z));
+        }
+        if (guards) t.ok(await isOn(t, player), "it ended early");
+        const speed = round((player.location.z - from.z) / 40 * 1000) / 1000, aside = round(player.location.x - t.at(0.5, 0, 0).x);
+        if (guards) await t.until(() => player.getItemCooldown(COOLDOWN) > 100, 20, "it ends");
+        t.log(runs ? "running" : "walking", jumps ? "and jumping" : "", guards ? "with crossed katanas" : "", { speed, top: round(top), aside }, steps.slice(0, 30).join(" "));
+        return { speed, top };
+    };
+    const walks = await hop(false, false, false), jumps = await hop(false, false), leaps = await hop(true, false), slow = await hop(false, true), held = await hop(true, true);
+    t.ok(leaps.speed > walks.speed * 1.4, "running jumps are no faster here at all");
+    t.near(slow.speed, jumps.speed, 0.012, "walking jumps with crossed katanas");
+    t.ok(held.speed < walks.speed * 1.06 && held.speed > jumps.speed * 0.9, `running jumps with crossed katanas: ${held.speed}, and walking is ${walks.speed}`);
+    t.near(held.top, jumps.top, 0.05, "how high they jump");
+    player.stopMoving();
+    player.isSprinting = false;
+}, { ticks: 900 });
+
+test("whoever is stunned", async (t) => {
+    const player = await fighter(t), other = t.player(0, 0, -4, { mode: GameMode.Survival }), husk = still(t, "husk", 0, 2);
+    await t.wait(15);
+    t.hold(other, "minecraft:iron_sword");
+    t.set(2, 0, -4, `${Q}tesla_coil`, { [`${Q}lit`]: true });
+    await t.wait(3);
+    other.useItemInSlotOnBlock(0, t.at(2, 0, -4));
+    await t.wait(3);
+    t.log("the sword", JSON.stringify(t.held(other).getRawLore()));
+    await cross(t, player);
+    await t.wait(5);
+    other.teleport(t.at(0.5, 0, -1.2), { rotation: { x: 0, y: 0 } });
+    husk.teleport(t.at(0.5, 0, 2.5));
+    other.lookAtEntity(player);
+    await t.wait(1);
+    const from = husk.location;
+    shoved.delete(player.id);
+    t.ok(other.attackEntity(player), "the other one hits nobody");
+    await t.wait(3);
+    t.ok(lossOf(player) > 0, "a blow from behind is stopped");
+    t.ok(!player.inputPermissions.isPermissionCategoryEnabled(InputPermissionCategory.Movement), "they aren't stunned");
+    t.ok(!(await isOn(t, player)), "they go on blocking");
+    t.near(player.getItemCooldown(COOLDOWN), REST, 6, "the recharge");
+    await t.wait(50);
+    t.ok(!shoved.has(player.id) && flat(husk.location, from) < 0.3, "and shove somebody");
+});
+
 test("what ends it", async (t) => {
     const player = await fighter(t), container = player.getComponent("minecraft:inventory").container;
     const ways = {
@@ -631,14 +789,16 @@ async function each(t, cases) {
         const mobs = some.map(([type], n) => still(t, type, -32 + n * 16, 9));
         await t.wait(2);
         for (const [n, [, , before]] of some.entries()) before?.(mobs[n], players[n], t);
+        for (const player of players) shoved.delete(player.id);
         const moved = (await Promise.all(players.map((player, n) => letDown(t, player, [mobs[n]], () => mobs[n].isValid && mobs[n].teleport(t.at(-31.5 + n * 16, 0, 2.5)))))).map(([one]) => one);
-        for (const [n, [type, how]] of some.entries()) t.log(type, how, moved[n]);
+        for (const [n, [type, how]] of some.entries()) t.log(type, how, moved[n], "moves", shoved.get(players[n].id));
         for (const [n, [type, how]] of some.entries()) {
             const { far, lost } = moved[n];
             // Endermen also go away by themselves
             t.ok(how === "far" ? far >= 2.5 && (far <= 6 || type === "enderman") : how === "little" ? far < 2.5 : far < 0.3, `${type} should be thrown ${how}, and was ${far}`);
             // A wave can't breathe here
             t.ok(lost <= 0 || type === `${Q}wave`, `${type} lost ${lost}`);
+            t.equal(shoved.get(players[n].id), Number(far > 0.3), `how many the shove moves with ${type}, so whether one hears it`);
         }
         for (const mob of mobs) if (mob.isValid) mob.remove();
     }
@@ -666,6 +826,37 @@ test("how far the shove gets", async (t) => {
     t.ok(moved.every(({ lost }) => !lost), "the shove hurts somebody");
     same(t, costs(player).slice(0, 2), [0, costs(player)[1]], "the player");
 });
+
+test("the shove and whoever rides", async (t) => {
+    const player = await fighter(t), wrong = [];
+    const baby = () => t.dimension.spawnEntity(`${M}zombie`, t.at(3.5, 0, 9.5), { spawnEvent: "minecraft:as_baby" });
+    /** What carries whom, and whether both fly. @type {[string, () => any, boolean][]} */
+    const cases = [["boat", () => still(t, "husk", 3, 9), false], ["minecart", () => still(t, "husk", 3, 9), false], ["minecart", () => still(t, "villager_v2", 3, 9), false], ["spider", baby, true], ["zombie_horse", () => still(t, "zombie", 3, 9), true]];
+    for (const [type, make, flies] of cases) {
+        await cross(t, player);
+        const mount = still(t, type, 0, 9), rider = make();
+        await t.wait(1);
+        const sits = mount.getComponent("minecraft:rideable").addRider(rider);
+        shoved.delete(player.id);
+        const [moved] = await letDown(t, player, [mount], () => mount.teleport(t.at(0.5, 0, 2.5)));
+        const goesOn = rider.getComponent("minecraft:riding")?.entityRidingOn?.id === mount.id;
+        t.log(rider.typeId, "on", type, { sits, goesOn, moves: shoved.get(player.id) }, moved);
+        if (!sits || !goesOn || (flies ? Number(moved.far) < 2.5 : Number(moved.far) > 0.3) || shoved.get(player.id) !== Number(flies)) wrong.push(`${rider.typeId} on ${type}`);
+        for (const one of [mount, rider]) if (one.isValid) one.remove();
+    }
+    // A player isn't pushed off a horse
+    const other = t.player(4, 0, 9, { mode: GameMode.Survival });
+    await t.wait(20);
+    await cross(t, player);
+    const horse = still(t, "horse", 0, 9);
+    horse.getComponent("minecraft:tamemount")?.tameToPlayer(false, other);
+    await t.wait(1);
+    const sits = horse.getComponent("minecraft:rideable").addRider(other);
+    const [moved] = await letDown(t, player, [horse], () => horse.teleport(t.at(0.5, 0, 2.5)));
+    t.log("a player on a horse", { sits, moves: shoved.get(player.id) }, moved);
+    if (!sits || Number(moved.far) > 0.3 || shoved.get(player.id) !== 0) wrong.push("a player on a horse");
+    t.equal(wrong.join(), "", "where it goes wrong");
+}, { ticks: 900 });
 
 test("walls, edges and many at once", async (t) => {
     const player = await fighter(t);
@@ -942,8 +1133,10 @@ test("what other players throw", async (t) => {
         for (let n = 0; n < (holds ? 15 : 40) && foodOf(player) === 20; n++) await t.wait(1);
         await t.wait(4);
         passed.delete(player.id);
-        const moved = round(flat(player.location, t.at(0.5, 0, 0.5)));
-        t.log(item, { used, cost: costs(player), list, moved });
+        // Nothing throws whoever did that back, because they are far away
+        const moved = round(flat(player.location, t.at(0.5, 0, 0.5))), back = round(flat(other.location, t.at(0.5, 0, 7.5)));
+        t.log(item, { used, cost: costs(player), list, moved, back });
+        if (back > 0.1) wrong.push(`${item} pushes the one who used it by ${back}`);
         if (foodOf(player) === 20 && !item.includes("dynamite")) wrong.push(`${item} never hit the katanas`);
         if (list.front.length || moved > 0.8) wrong.push(`${item} ${list.front.join()} ${moved}`);
         for (const e of t.dimension.getEntities({ location: t.at(0, 0, 0), maxDistance: 40, excludeTypes: ["minecraft:player"] })) try { e.remove(); } catch { /* gone */ }
