@@ -887,6 +887,8 @@ public class PurestIronBootsPlaythroughTest extends Playthrough {
 	private void filmRiver() {
 		double surface = atRiver(0.0, -LOWER, 0.0).y;
 		mow();
+		// Water drips out of the basin, and the drops would fall through the sky behind the river.
+		server(level -> BlockPos.betweenClosed(basin(0, -6, -4), basin(40, 0, 12)).forEach(pos -> level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS)));
 
 		for (String from : List.of("", "-own-eyes", "-from-behind")) {
 			noon();
@@ -985,7 +987,7 @@ public class PurestIronBootsPlaythroughTest extends Playthrough {
 			return jumper;
 		});
 		context.waitTicks(5);
-		lookAt(atRiver(-4.0, 0.3, 0.0));
+		lookAt(atRiver(-4.0, 0.8, 0.0));
 		this.frames = 0;
 		double speed = 0.42;
 
