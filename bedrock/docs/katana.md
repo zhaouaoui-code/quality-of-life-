@@ -22,16 +22,35 @@ In the other hand alone it does nothing.
 
 Open your inventory and put the second katana into the slot for the other hand, the one with a shield on it.
 
-Now your clicks follow a pattern: **strike, one-two, one-two**, and then over again.
+Now your clicks follow a pattern: **a swing, two cuts, three cuts**, and then over again.
 
-- A **strike** is one hit of your main hand, like with any sword.
-- A **one-two** hits with your main hand, and with your other hand 3 ticks later, a seventh of a second. Both hits land on **everybody in reach** in front of you, no matter how many there are. You see a wide slash for each of them, first from the right and then from the left, and each one sounds a little higher than the one before.
+| Click | What you do | Whom it hits |
+| --- | --- | --- |
+| 1 | One big **level swing** of your main hand, across everything in front of you | The one that you click on. Everybody right beside them loses half a heart and steps back a little. |
+| 2 | **Two steep cuts**: main hand, other hand | Two enemies at most, one cut each |
+| 3 | **Three steep cuts**: main hand, other hand, and the main hand once more straight down | Three enemies at most, one cut each |
 
-Click twice in a second, and every click counts. Ten clicks with two katanas do as much to a single target as sixteen with one. If you click faster, you hit like with one katana, and the pattern waits for you. So it does if you click into the air.
+The cuts come 3 ticks apart, a seventh of a second. **Each cut hits one enemy**, with the full damage of the katana that makes it. You see a thin bright line in front of whoever it hits, and each cut sounds a little higher than the one before.
 
-The pattern goes on if your next click hits somebody within a second and a half, no matter whom. It starts over with a strike if you wait longer, die, go to another dimension or take one of the katanas out of your hand.
+- The **first cut** is for the one that you click on.
+- **Each further cut** is for the nearest enemy who got none from this click yet.
+- If nobody else is there, it hits the one that you clicked on **once more**. If that one is dead or gone, it hits another one who already got a cut. If there is nobody at all, it goes through the air.
 
-**Whom a one-two hits:** the one that you click on, and everybody else who is at most 3 blocks away from your eyes, not behind you and not behind a wall. It leaves these alone as long as you don't click on them:
+Everybody else loses nothing, isn't pushed and doesn't get angry, no matter how many stand around you.
+
+With Bedrock's 7 damage for an iron sword, ten clicks do this:
+
+| | One enemy | Two enemies | Three enemies |
+| --- | --- | --- | --- |
+| Two katanas | 133 | 91 and 46 | 70, 46 and 25 |
+| One katana, or an iron sword | 70 | 70 and 0 | 70, 0 and 0 |
+| Netherite sword | 90 | 90 and 0 | 90, 0 and 0 |
+
+Click twice in a second, and every click counts. If you click faster on somebody else, you hit like with one katana, and the pattern waits for you. So it does if you click into the air.
+
+The pattern goes on if your next click hits somebody within a second and a half, no matter whom. It starts over with a swing if you wait longer, die, go to another dimension or take one of the katanas out of your hand.
+
+**Who can be next:** everybody who is at most 3 blocks away from your eyes at the moment of the cut, not behind you and not behind a wall. Cows too, so take care at your farm. A click leaves these alone as long as you don't click on them yourself:
 
 - tamed animals, yours and those of others, and whoever is on a lead
 - villagers, baristas, wandering traders, and iron, snow and copper golems
@@ -39,25 +58,24 @@ The pattern goes on if your next click hits somebody within a second and a half,
 - players, where PvP is off or if they are in creative mode
 - armor stands, boats and the like
 
-Everybody else gets hit, also cows. Take care at your farm.
-
 **What the hits do:**
 
-- **Both do full damage** to each of them. Only the first one can be critical, and only the first one pushes.
-- **Each katana has its own enchantments**, and they work on everybody it hits. So one can have Sharpness, and the other one Smite or Fire Aspect.
-- If your wolf, your goat or somebody else has hurt your target in the half second before, your first hit only adds what it is stronger, like with any sword. The second one still does all of its damage. But if the first one isn't stronger, neither of them does anything.
-- Each katana wears out by 1 for each of its hits, however many it strikes. If one breaks, you go on with the other.
-- The second hit still reaches somebody who got away up to a block and a half further than you can reach.
-- Put one of them away before the second hit, and there is none, and the pattern starts over.
-- Whoever raises a shield in time stops a hit with it, and the shield has to bear that one hit.
+- **Each katana has its own enchantments**, for its own cuts. So one can have Sharpness, and the other one Smite or Fire Aspect. Nothing of that comes with the half heart of a swing.
+- Only the first hit of a click can be critical. The first cut on somebody pushes them, and a further one on the same enemy doesn't.
+- If your wolf, your goat or somebody else has hurt your target in the half second before, your click only adds what it is stronger, like with any sword. If it isn't stronger, it does nothing and doesn't count. The further cuts always do all of their damage, and none of them gets in the way of your next click.
+- A swing or a cut wears its katana out by 1. If one breaks, you go on with the other.
+- A further cut on somebody who already got one still reaches them up to a block and a half further away.
+- Put one of them away, and the cuts that are still to come don't come, and the pattern starts over.
+- Whoever raises a shield in time stops a cut with it, and the shield has to bear that one.
 - Things that one click breaks, such as boats and armor stands, get just one hit, and they don't count for the pattern.
 
 ## Different from Java
 
-- You aren't faster with two katanas, because swords in Bedrock have no cooldown. Everybody can be hurt by a click twice in a second, with any sword. So a click that comes too early isn't weaker either, but it is no one-two.
-- A strike hits only one, because swords in Bedrock don't sweep.
-- While **yellow hearts** protect your target, the click after a second hit can come too early. Wait a little longer then, or click again.
-- The **armor of a wolf** only takes the first hit.
-- Looting works in either hand, whichever of the two hits kills.
+- You aren't faster with two katanas, because swords in Bedrock have no cooldown. Everybody can be hurt by a click twice in a second, with any sword. So a click that comes too early isn't weaker either, but it is only one hit.
+- Swords in Bedrock don't sweep, so this swing is the only one that touches those beside your target. Sweeping Edge doesn't exist there.
+- While **yellow hearts** protect somebody, the click after a further cut can come too early. Wait a little longer then, or click again.
+- The **armor of a wolf** only takes the first cut.
+- Looting works in either hand, whichever cut kills.
 - It breaks leaves, pumpkins, melons, vines and cocoa a little faster than an iron sword does. Add-ons can only say that in whole numbers.
-- Whoever gets the second hit doesn't turn red again, unless it goes into yellow hearts.
+- Whoever gets a further cut while they are still red from the one before doesn't turn red anew, unless it goes into yellow hearts.
+- While you aim at somebody, the game already knows which movement comes next, so that it starts together with your click. If you click in the very moment in which you begin to aim, it can begin a little later.

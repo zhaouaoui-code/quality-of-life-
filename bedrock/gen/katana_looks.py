@@ -113,7 +113,8 @@ def cut(pack):
         for i, (start, end, thick) in enumerate(DRAWN):
             for x in range(LINE):
                 for y in range(LINE):
-                    right, down = x + 0.5 - LINE / 2, y + 0.5 - LINE / 2
+                    # The middle of the line is in the middle of a pixel, so that it is an odd number of them wide and has real points
+                    right, down = x - LINE / 2, y + 0.5 - LINE / 2
                     along, aside = (right * math.sin(angle) + down * math.cos(angle)) / (LINE / 2 - 0.5), abs(right * math.cos(angle) - down * math.sin(angle))
                     part = (along + 1) / 2
                     # Pointed at both ends, and thickest a little after the middle

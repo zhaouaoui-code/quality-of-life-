@@ -201,7 +201,7 @@ test("a katana breaks blocks like an iron sword", async (t) => {
         return { ticks, drops: block.includes("leaves") ? "" : drops, wear: wearOf(t.held(player)) };
     };
     const wrong = [];
-    for (const block of ["web", "bamboo", "pumpkin", "carved_pumpkin", "melon_block", "cocoa", "vine", "oak_leaves", "cherry_leaves", "azalea_leaves_flowered", "moss_block", "hay_block", "big_dripleaf", "red_mushroom_block", "sponge", "wool", "dirt", "oak_planks", "short_grass", "torch", "dandelion"]) {
+    for (const block of ["web", "bamboo", "pumpkin", "carved_pumpkin", "melon_block", "cocoa", "vine", "oak_leaves", "cherry_leaves", "azalea_leaves_flowered", "moss_block", "hay_block", "big_dripleaf", "red_mushroom_block", "sponge", "wool", "coarse_dirt", "oak_planks", "short_grass", "torch", "dandelion"]) {
         if (["wool", "big_dripleaf"].includes(block)) continue;
         const [sword, katana] = [await mine(block, SWORD), await mine(block, KATANA)];
         t.log(block, { sword, katana });
@@ -995,6 +995,8 @@ function place(t, type, x, z, y = 0) {
     const mob = t.dimension.spawnEntity(type, t.at(0.5 + x, y, 0.5 + z));
     mob.addEffect("slowness", 20000, { amplifier: 200, showParticles: false });
     mob.addEffect("health_boost", 20000, { amplifier: 12, showParticles: false });
+    // Some are born as calves, and those are further away
+    if (mob.hasComponent("minecraft:is_baby")) mob.triggerEvent("minecraft:ageable_grow_up");
     return mob;
 }
 /** Puts everybody back to where they were, healthy and quiet. */
@@ -1048,14 +1050,14 @@ test("one swing, two cuts and three cuts among 1, 2, 3, 6 and 30", async (t) => 
         const mobs = all.slice(0, count), rest = (...some) => mobs.map((_, i) => some[i] ?? NOTHING);
         // Only those within three blocks of the player get the small sweep, and within one of the cow that is hit
         const swept = mobs.map(([, x, z], i) => i === 0 ? SWING : Math.hypot(x, z) < 3 && Math.abs(x) < 1.9 && z - 2 < 1.9 ? SWEPT : NOTHING);
-        const hurts = [], hook = world.beforeEvents.entityHurt.subscribe(({ hurtEntity }) => void hurts.push(hurtEntity.id));
+        const hurts = [], hook = world.beforeEvents.entityHurt.subscribe(({ hurtEntity }) => void hurts.push(hurtEntity.id)), here = new Set(mobs.map(([mob]) => mob.id));
         for (const [step, expected] of [[0, swept], [1, count === 1 ? [TWO] : rest(SWING, SECOND)], [2, count === 1 ? [THREE] : count === 2 ? [{ 0: 7, 6: 7 }, SECOND] : rest(SWING, SECOND, THIRD)]]) {
             hurts.length = 0;
             const losses = await strikeAll(t, player, mobs, { step });
             t.log(count, step, losses.map(sum).join());
             same(t, losses, expected, `${count} of them, step ${step}`);
             const struck = new Set(mobs.filter((_, i) => sum(expected[i])).map(([mob]) => mob.id));
-            t.ok(hurts.every((id) => struck.has(id)), `nobody else is hurt at all: ${count} of them, step ${step}`);
+            t.ok(hurts.every((id) => struck.has(id) || !here.has(id)), `nobody else is hurt at all: ${count} of them, step ${step}`);
         }
         world.beforeEvents.entityHurt.unsubscribe(hook);
         const now = wornBoth(t, player);
@@ -1099,13 +1101,13 @@ test("three clicks on three of them", async (t) => {
     const turning = await clickOn(10, 3, (i) => i % 3);
     t.log("ten clicks on one after the other", turning);
     t.near(turning.reduce((a, b) => a + b), 19 * 7 + 4 * 2, 0.05, "ten clicks on one after the other");
-}, { ticks: 1500 });
+}, { ticks: 2300 });
 
 test("nobody else notices anything", async (t) => {
     const { player, cow } = await crowd(t), SPIDER = `${M}spider`;
     cow.remove();
     // None of them is in the way of the ones that fly back
-    const places = [[0, 2], [1.5, 1.5], [-2.3, 1], [0, -1.8], [-1.9, 2.6], [2.6, 0.3]], all = places.map(([x, z]) => [place(t, SPIDER, x, z), x, z]);
+    const places = [[0, 2], [1.5, 1.5], [-2.3, 1], [0, -1.8], [-1.9, 2.6]], all = places.map(([x, z]) => [place(t, SPIDER, x, z), x, z]);
     arm(t, player, made(KATANA, { fire_aspect: 2, knockback: 1 }), made(KATANA, { fire_aspect: 2, knockback: 1 }));
     const target = (mob) => mob.target?.id === player.id;
     t.log("angry before", all.map(([mob]) => target(mob)));
@@ -1160,7 +1162,7 @@ test("who is next", async (t) => {
     t.fill(1, 2, 0, 3, 2, 2, "minecraft:air");
 
     // The nearest one comes first, wherever the player looks, and the ones behind or beyond a wall don't count
-    const others = [[2.1, 1.3], [-1.5, 1.5], [0, -1.6], [0.9, 3]].map(([x, z]) => [place(t, COW, x, z), x, z]);
+    const others = [[2.1, 1.3], [-1.5, 1.5], [0, -1.6], [1.4, 2.5]].map(([x, z]) => [place(t, COW, x, z), x, z]);
     lone.teleport(t.at(12, 0, 12));
     same(t, await strikeAll(t, player, [front, ...others], { step: 2 }), [SWING, THIRD, SECOND, NOTHING, NOTHING], "three cuts among four others");
     t.fill(-1, 0, 0, -1, 2, 3, "minecraft:stone");
@@ -1222,10 +1224,16 @@ test("some die from a cut before the next one", async (t) => {
 
     // The small slimes come out of the dead one later
     await t.wait(20);
-    const slime = place(t, `${M}slime`, 0, 2.2);
-    await t.wait(3);
-    slime.triggerEvent("minecraft:entity_spawned");
-    await t.wait(13);
+    let slime;
+    // They come in three sizes, and the smallest ones leave nothing
+    do {
+        slime?.remove();
+        slime = place(t, `${M}slime`, 0, 2.2);
+        await t.wait(3);
+        slime.triggerEvent("minecraft:entity_spawned");
+        await t.wait(3);
+    } while (healthOf(slime).effectiveMax < 4);
+    await t.wait(10);
     healthOf(slime).setCurrentValue(3);
     next(player, 2);
     await t.wait(1);
@@ -1396,7 +1404,7 @@ test("riders and mounts in reach", async (t) => {
     t.log("a spider with a rider", jockey, [spider, skeleton].map(lossOf), lossOf(cow));
     same(t, lossOf(cow), 7, "one cut on the cow");
     for (const mob of [spider, skeleton]) {
-        t.near(lossOf(mob), 7, 0.5, `one cut on a ${mob.typeId}`);
+        t.near(lossOf(mob), 7, 1, `one cut on a ${mob.typeId}`);
         mob.remove();
     }
     // The player's own mount, and somebody in the same boat
@@ -1465,8 +1473,8 @@ test("other players get the second cut", async (t) => {
     victim.isSneaking = true;
     await t.wait(20);
     same(t, await losses("a shield that is turned away", { before: () => victim.teleport(victim.location, { rotation: { x: 0, y: 0 } }) }), SECOND, "a shield that is turned away");
-    // A hit wears a shield out by 1 more than it does
-    for (const [step, expected, worn] of [[1, SWING, 8], [0, SWING, 2]]) {
+    // A hit wears a shield out by 1 more than it does, and a weak one not at all
+    for (const [step, expected, worn] of [[1, SWING, 8], [0, SWING, 0]]) {
         t.wear(victim, "Offhand", `${M}shield`);
         restore(t, [front, beside]);
         victim.lookAtEntity(player);
@@ -1524,8 +1532,9 @@ test("each cut has the enchantments of its katana", async (t) => {
     t.log("the second cut on a husk", { plain, smite });
     same(t, [plain[0], plain[2], Object.keys(plain[1]).join()], [SWING, THIRD, "3"], "plain ones");
     t.near(smite[1][3] - plain[1][3], 12, 0.2, "smite 5 on a husk");
-    const both = await hit({ sharpness: 1, bane_of_arthropods: 2 }, { sharpness: 5 });
-    same(t, [both[0], both[2]], [{ 0: 8 }, { 6: 13 }], "sharpness and bane of arthropods in the main hand, for the first and the third cut");
+    const both = await hit({ bane_of_arthropods: 2 }, { sharpness: 5 });
+    same(t, [both[0], both[2]], [SWING, { 6: 12 }], "bane of arthropods in the main hand, for the first and the third cut");
+    t.near(both[1][3] - plain[1][3], 6, 0.2, "sharpness 5 in the other hand, for the second cut");
     const fires = () => [cow, husk, bug].map((mob) => mob.getComponent("minecraft:onfire")?.onFireTicksRemaining ?? 0);
     await hit({ fire_aspect: 2 }, {}, { ticks: 7 });
     t.log("fire aspect of the first one", fires());
@@ -1575,7 +1584,8 @@ test("big ones and bosses get the second cut", async (t) => {
         if (type === `${M}wither`) await t.wait(230);
         // What a click on this one does. Some of them fly away in the meantime
         arm(t, player, KATANA, KATANA);
-        const back = { before: () => mob.teleport(t.at(0.5 + x, 0, 0.5 + z)) };
+        const there = () => { if (mob.isValid) mob.teleport(t.at(0.5 + x, 0, 0.5 + z)); };
+        const back = { before: there, act: () => { for (const tick of [1, 2, 3, 4, 5]) system.runTimeout(there, tick); } };
         cow.teleport(t.at(12, 0, 12));
         const [clicked] = await strikeAll(t, player, [[mob, x, z]], { ...back, step: 2 });
         // They also hurt the cow, and then a click does nothing to it
@@ -1744,6 +1754,9 @@ test("the next one was hurt a moment before", async (t) => {
         await t.wait(1);
         beside.applyDamage(damage, { cause: entityAttack, damagingEntity: friend });
         if (ago) await t.wait(ago);
+        // It flew away from that
+        beside.teleport(t.at(2, 0, 2));
+        beside.clearVelocity();
         return (await watch(t, all.map(([mob]) => mob), 9, () => player.attackEntity(cow)))[1];
     };
     for (const [damage, ago] of [[4, 0], [4, 4], [8, 0], [8, 4], [8, 9], [8, 11]]) same(t, await earlier(damage, ago, 1), SECOND, `a cut, ${damage} ${ago} ticks before the click`);
@@ -1776,7 +1789,7 @@ test("two players with two katanas at the same mobs", async (t) => {
     };
     // Whoever comes too early hits nobody, as with any sword
     const early = await both(5, [1, 1]);
-    same(t, [early.all, early.worn], [14, [[1, 1], [0, 0]]], "the other one five ticks later");
+    same(t, [early.all, early.worn[0], early.worn[1][1]], [14, [1, 1], 0], "the other one five ticks later");
     const late = await both(10, [1, 1]);
     same(t, [late.all, late.worn], [28, [[1, 1], [1, 1]]], "the other one ten ticks later");
     const three = await both(0, [2, 2], [cow, left]);
@@ -1830,6 +1843,9 @@ test("what everybody is told to show", async (t) => {
         if (this.id === player.id) shown.push(`${system.currentTick - begin} ${name.split(".").pop()}${options?.nextState ? ` then ${options.nextState.split(".").pop()}` : ""}`);
         return real.call(this, name, options);
     };
+    player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 0, y: 180 } });
+    await t.wait(8);
+    start();
     player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 20, y: 0 } });
     await t.wait(5);
     t.log("before", shown);

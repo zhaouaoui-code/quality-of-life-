@@ -92,7 +92,7 @@ Coffee trees have a **wood of their own**, light red-brown: logs, planks, stairs
 
 ### The katana
 
-Smelt ferrite dust into **purest iron** and make a **katana** out of 2 ingots and a stick. One is as good as an iron sword. Hold **one in each hand**, and your clicks become a **strike, a one-two and another one-two**. Both hits of a one-two land on everybody in reach in front of you, with full damage and the enchantments of each katana. Villagers, golems and pets are safe.
+Smelt ferrite dust into **purest iron** and make a **katana** out of 2 ingots and a wave rod. One is as good as an iron sword. Hold **one in each hand**, and your clicks become **one big level swing, two steep cuts and three steep cuts**. Every cut hits one enemy with full damage and the enchantments of its katana: two enemies at most with the second click, and three with the third. Villagers, golems and pets are safe.
 
 ### Ferrite caves and thermite
 
@@ -130,7 +130,7 @@ Feed coffee berries to a **goat** to tame it. It follows you like a wolf and **r
 - New: an empty bucket takes a barista along.
 - New: goats can be tamed with coffee berries. They follow you and ram your enemies. Wild goats are the same as before.
 - New: purest iron boots. They let you jump on water twice, so you run across a river without swimming.
-- New: ferrite dust, purest iron and the katana. With a katana in each hand your clicks become a strike and two one-twos, which hit twice and everybody in reach in front of you.
+- New: ferrite dust, purest iron and the katana. With a katana in each hand your clicks become a swing, two cuts and three cuts, and each cut hits one enemy.
 - New: ferrite caves below cherry groves that nobody has explored yet, with iron ferrite that smelts into purest iron ingots. Some have an opening, and some a small spike of thermite in the grass. `/ferritecave` brings you to the nearest one, if cheats are on.
 - New: thermite. Burning gunpowder, lava or other burning thermite lights it, and it turns into lava.
 - Fixed: a strong hit right after a weaker one did nothing to players. Now it adds what it is stronger, as in the normal game.

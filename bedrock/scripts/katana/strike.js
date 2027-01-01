@@ -122,9 +122,9 @@ function strikeAgain(player, target, health, strength, before) {
         answer = ask(player, target, strong);
     }
     if (answer.did === undefined) return undefined;
-    // The game only tells how much more it is than the last hit
-    const through = answer.did + protection, known = before ?? { strength: strong, did: through, isYellow: target.getEffect("absorption") !== undefined };
-    const did = strong === strength ? through : throughSameArmor(known.strength, known.did, strength);
+    // The game only tells how much more it is than the last hit, and what scripts do for some armor isn't right then. The last cut of this click tells more
+    const known = before ?? { strength: strong, did: answer.did + protection, isYellow: target.getEffect("absorption") !== undefined };
+    const did = throughSameArmor(known.strength, known.did, strength);
     const isYellow = known.isYellow || did >= health.currentValue && target.getEffect("absorption") !== undefined;
     if (lose(player, target, health, isYellow ? throughYellowHearts(health, target, did) : did, strong + strength)) {
         wearArmor(target, strength);
