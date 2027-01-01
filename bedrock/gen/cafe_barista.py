@@ -179,7 +179,7 @@ def bucket(pack):
     }, category="nature", name=explained("Barista in a Bucket", "Use it on the ground to put the barista down"), icon=pack.icon("barista_bucket", pack.image("item/barista_bucket", picture)))
     pack.name(f"action.{NS}.barista_bucket", "Put down")
     pack.name(f"action.interact.{NS}.barista", "Pick up")
-    pack.name(f"item.{NS}.barista_bucket.no_room", "There is no room for the barista here")
+    pack.name(f"item.{NS}.barista_bucket.no_room", "The barista can't stay here")
 
 
 def build(pack):

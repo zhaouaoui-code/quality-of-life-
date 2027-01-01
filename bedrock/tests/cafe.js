@@ -260,8 +260,8 @@ test("the barista stays behind the counter", async (t) => {
     await watch(4000);
     t.log("where it was", where);
     t.ok(Object.keys(where).length > 1, "it never moves");
-    // Pushed out, also to places on the terrace that are near its own press
-    for (const [x, z] of [[3.5, 8.5], [0.5, 5.5], [-1.5, 5.5], [-1.5, 6.5]]) {
+    // Pushed out, also to places that are near its own press: on the terrace, and in the shop
+    for (const [x, z] of [[3.5, 8.5], [0.5, 5.5], [-1.5, 5.5], [-1.5, 6.5], [0.5, 4.5], [1.5, 2.5]]) {
         barista.teleport(t.at(x, 0, z));
         await t.until(() => isInside(t.relative(barista.location)), 120, `it comes back from ${x}, ${z}`);
         await t.wait(60);
@@ -440,6 +440,7 @@ test("new supplies twice a day", async (t) => {
 // ---- the bucket
 
 test("a barista in a bucket is still the same", async (t) => {
+    const kept = () => world.structureManager.getWorldStructureIds().filter((id) => id.startsWith(BARISTA)).length, others = kept();
     const player = t.player(0, 0, 3), clara = known(t, "clara", 0, 0, 0);
     await t.wait(110);
     clara.getComponent("minecraft:health").setCurrentValue(13);
@@ -460,12 +461,12 @@ test("a barista in a bucket is still the same", async (t) => {
     await t.wait(20);
     await use(t, player, 8, -1, 0);
     t.equal(t.held(player)?.typeId, EMPTY, "what is left in the hand");
-    const [again, ...others] = t.entities(BARISTA);
+    const [again, ...more] = t.entities(BARISTA);
     t.log("again", again?.nameTag, again && t.health(again), again && short(t.relative(again.location)), again?.getRotation());
-    t.equal(others.length, 0, "more baristas");
+    t.equal(more.length, 0, "more baristas");
     t.equal(again.nameTag, "Clara", "name");
     t.equal(t.health(again), 13, "health");
-    t.equal(world.structureManager.getWorldStructureIds().filter((id) => id.startsWith(BARISTA)).length, 0, "what is still kept of it");
+    t.equal(kept(), others, "what is kept of baristas");
     t.equal(await gives(t, player, again, "minecraft:emerald", 20), "dark_roast_coffee", "what is left afterwards");
 }, { ticks: 2000, alone: true });
 

@@ -1,4 +1,4 @@
-import { Difficulty, world } from "@minecraft/server";
+import { Difficulty, system, world } from "@minecraft/server";
 import { mayBuild, worn } from "./items.js";
 
 /** @typedef {import("@minecraft/server").Entity} Entity */
@@ -47,10 +47,15 @@ export function shotDamage(damage, victim) {
     return difficulty === Difficulty.Easy ? Math.min(damage / 2 + 1, damage) : difficulty === Difficulty.Hard ? damage * 1.5 : damage;
 }
 
-/** How far away somebody can be who uses something on a mob. */
-const ARM = 8;
-/** Who just used one of these items on a mob. The game doesn't tell, so this looks for somebody near with such an item who looks at it. @param {Entity} entity @param {string[]} items */
+/** The mob that each player used something on, and when. @type {Map<string, {id: string, tick: number}>} */
+const lastUse = new Map();
+world.beforeEvents.playerInteractWithEntity.subscribe(({ player, target }) => void lastUse.set(player.id, { id: target.id, tick: system.currentTick }));
+world.afterEvents.playerLeave.subscribe(({ playerId }) => void lastUse.delete(playerId));
+
+/** Who just used one of these items on a mob, if that player may change things here. The event of the mob itself doesn't tell who it was. @param {Entity} entity @param {string[]} items */
 export function userOn(entity, items) {
-    const near = entity.dimension.getPlayers({ location: entity.location, maxDistance: ARM, closest: 20 }).filter((player) => mayBuild(player) && items.includes(worn(player)?.typeId ?? ""));
-    return near.find((player) => player.getEntitiesFromViewDirection({ maxDistance: ARM }).some((seen) => seen.entity.id === entity.id)) ?? near[0];
+    return entity.dimension.getPlayers().find((player) => {
+        const use = lastUse.get(player.id);
+        return use?.id === entity.id && system.currentTick - use.tick <= 1 && mayBuild(player) && items.includes(worn(player)?.typeId ?? "");
+    });
 }

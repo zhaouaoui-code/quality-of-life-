@@ -15,7 +15,7 @@ import { add } from "./vectors.js";
  * @property {{spacing: number, separation: number, salt: bigint}} placement how the game chooses the places for it, in chunks: one in every square of so many chunks. The same numbers as in its gen file.
  * @property {Place} middle the block of its structure that everything else is counted from. Its door is straight ahead of it, to the south as long as it isn't turned.
  * @property {number} reach how far it goes from there to each side at most
- * @property {[type: string, up: number][]} marks blocks that nobody takes away all at once, and how far above its floor the lowest of them is
+ * @property {[type: string, x: number, up: number, z: number][]} marks some of its blocks, and where they are from the middle of its floor as long as it isn't turned
  * @property {number} door how far its door is from the middle
  * @property {number} sight how far above the floor players look when they arrive
  * @property {{best: number, min: number, max: number, aside: number}} arrival how far from the middle they stand then
@@ -31,11 +31,12 @@ const BUSY = 15;
 const PATIENCE = 400;
 /** How much higher or lower than the floor of the building somebody can arrive. */
 const MAX_STEP = 8;
+/** Players can take blocks away or put others there, so only this part of the marks has to be there. A house of a player has some of the same blocks, but not at the same places. */
+const ENOUGH = 0.5;
 const EYES = 1.62;
 
 /** What was found before, by kind and start chunk. */
 const known = /** @type {Map<string, Building | undefined>} */ (new Map());
-const busy = new Set();
 
 /** The random numbers of the game, which decide where its structures stand. */
 class Chance {
@@ -77,7 +78,7 @@ function planned({ name, middle }, chunk, seed) {
     const a = first.long(), b = first.long();
     const turn = TURNS[new Chance(BigInt.asIntN(64, BigInt(chunk.x) * a) ^ BigInt.asIntN(64, BigInt(chunk.z) * b) ^ seed).below(4)];
     const inside = turn(middle);
-    return { key: `${name} ${chunk.x} ${chunk.z}`, x: chunk.x * 16 + inside.x, z: chunk.z * 16 + inside.z, door: { y: 0, ...turn({ x: 0, z: 1 }) } };
+    return { key: `${name} ${chunk.x} ${chunk.z}`, x: chunk.x * 16 + inside.x, z: chunk.z * 16 + inside.z, turn, door: { y: 0, ...turn({ x: 0, z: 1 }) } };
 }
 
 /** Whether the right land is within about 64 blocks, or anywhere in a bigger square around a place. @param {Kind} kind @param {Dimension} dimension @param {Place} place @param {number} [size] */
@@ -125,17 +126,22 @@ async function find(kind, dimension, from) {
 async function visit(kind, dimension, place) {
     if (known.has(place.key)) return undefined;
     if (!await load(kind, dimension, place)) return undefined;
-    const { marks, reach } = kind;
-    const box = new BlockVolume({ x: place.x - reach, y: 40, z: place.z - reach }, { x: place.x + reach, y: 220, z: place.z + reach });
-    for (const [type, up] of marks) {
-        const found = [...dimension.getBlocks(box, { includeTypes: [type] }, true).getBlockLocationIterator()].map(({ y }) => y);
-        if (!found.length) continue;
-        const building = { middle: { x: place.x, y: Math.min(...found) - up, z: place.z }, door: place.door };
-        known.set(place.key, building);
-        return building;
+    const y = findFloor(kind, dimension, place);
+    const building = y === undefined ? undefined : { middle: { x: place.x, y, z: place.z }, door: place.door };
+    known.set(place.key, building);
+    return building;
+}
+
+/** How high the floor of the building is, or undefined if it isn't there. @param {Kind} kind @param {Dimension} dimension @param {ReturnType<typeof planned>} place */
+function findFloor({ marks }, dimension, { x, z, turn }) {
+    /** How many of the marks fit to a floor of this height. @type {Map<number, number>} */
+    const floors = new Map();
+    for (const [type, ...mark] of marks) {
+        const [across, up, ahead] = mark, from = turn({ x: across, z: ahead });
+        const column = new BlockVolume({ x: x + from.x, y: 40, z: z + from.z }, { x: x + from.x, y: 220, z: z + from.z });
+        for (const found of dimension.getBlocks(column, { includeTypes: [type] }, true).getBlockLocationIterator()) floors.set(found.y - up, (floors.get(found.y - up) ?? 0) + 1);
     }
-    known.set(place.key, undefined);
-    return undefined;
+    return [...floors].find(([, count]) => count >= marks.length * ENOUGH)?.[0];
 }
 
 /** @param {Kind} kind */
@@ -188,11 +194,9 @@ function findSpot({ arrival: { best, min, max, aside }, doorstep }, dimension, {
     return step ? standing(step) : other;
 }
 
-/** @param {Kind} kind @param {Player} player */
-async function bring(kind, player) {
+/** @param {Kind} kind @param {Player} player @param {Promise<void>} others those who asked earlier */
+async function bring(kind, player, others) {
     const overworld = world.getDimension("overworld"), texts = `commands.quality_of_life.${kind.name}`;
-    // From the Nether it counts from where a portal would lead to.
-    const scale = player.dimension.id === "minecraft:nether" ? 8 : 1;
     /** @param {string} text @param {string | number} [more] */
     const say = (text, more) => {
         if (player.isValid) player.sendMessage({ translate: `${texts}.${text}`, with: more === undefined ? [] : [String(more)] });
@@ -202,6 +206,10 @@ async function bring(kind, player) {
         if (player.isValid) player.onScreenDisplay.setActionBar({ translate: `${texts}.looking` });
     }, 30);
     try {
+        await others;
+        if (!player.isValid) return;
+        // From the Nether it counts from where a portal would lead to.
+        const scale = player.dimension.id === "minecraft:nether" ? 8 : 1;
         const building = await find(kind, overworld, { x: Math.floor(player.location.x * scale), z: Math.floor(player.location.z * scale) });
         if (!building) {
             say("not_found", RADIUS);
@@ -230,6 +238,9 @@ async function bring(kind, player) {
 /** Adds the command that brings a player with cheats to the nearest building of a kind. @param {Kind} kind */
 export function addCommand(kind) {
     const { name } = kind;
+    /** Who is waiting for it. Only one place can be looked at at a time, so they are brought there one after the other. */
+    const waiting = new Set();
+    let last = Promise.resolve();
     system.beforeEvents.startup.subscribe(({ customCommandRegistry }) => {
         customCommandRegistry.registerCommand({
             name: `quality_of_life:${name}`,
@@ -237,9 +248,13 @@ export function addCommand(kind) {
             permissionLevel: CommandPermissionLevel.GameDirectors,
             cheatsRequired: true,
         }, ({ sourceEntity }) => {
-            if (!(sourceEntity instanceof Player) || busy.has(name)) return { status: CustomCommandStatus.Failure };
-            busy.add(name);
-            system.run(() => bring(kind, sourceEntity).catch((error) => console.error(`${name}: ${error}`)).finally(() => busy.delete(name)));
+            // Those who are waiting can read above the hotbar that it is being looked for
+            if (!(sourceEntity instanceof Player) || waiting.has(sourceEntity.id)) return { status: CustomCommandStatus.Failure };
+            const { id } = sourceEntity;
+            waiting.add(id);
+            system.run(() => {
+                last = bring(kind, sourceEntity, last).catch((error) => console.error(`${name}: ${error}`)).finally(() => waiting.delete(id));
+            });
             return { status: CustomCommandStatus.Success };
         });
     });

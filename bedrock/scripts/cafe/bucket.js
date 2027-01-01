@@ -1,11 +1,11 @@
 // The barista in a bucket. While it is in there, the game keeps it as a structure without blocks, so nothing about it is lost: its name, its health, its level and its trades.
 import { EntityComponentTypes, ItemStack, StructureSaveMode, system, world } from "@minecraft/server";
 import { give, mayBuild, useUp, wear, worn } from "../lib/items.js";
-import { blockAt, playSound } from "../lib/places.js";
-import { hasRoom, isHarmless, standing } from "../lib/room.js";
+import { playSound } from "../lib/places.js";
+import { hasRoom, isHarmless, landsWell, standing } from "../lib/room.js";
 import { SIDES, add, floor } from "../lib/vectors.js";
 import { isAlive } from "../lib/who.js";
-import { BARISTA, settle } from "./barista.js";
+import { BARISTA, DROP, settle } from "./barista.js";
 
 /** @typedef {import("@minecraft/server").Block} Block */
 /** @typedef {import("@minecraft/server").Entity} Entity */
@@ -18,8 +18,6 @@ const FULL = "quality_of_life:barista_bucket";
 const WHO = "quality_of_life:barista";
 /** Holding the button must not pick it up again right after it was put down, or the other way round. */
 const PAUSE = 8;
-/** How far below it there has to be ground. */
-const DROP = 3;
 
 /** @type {Map<string, number>} */
 const lately = new Map();
@@ -38,6 +36,7 @@ export function pickUp(player, barista) {
     if (!isNewClick(player) || !isAlive(barista)) return;
     const { dimension, location, nameTag } = barista;
     const id = keep(barista);
+    if (!id) return;
     const bucket = new ItemStack(FULL);
     bucket.setDynamicProperty(WHO, id);
     if (nameTag) bucket.setLore([`§r§7${nameTag}`]);
@@ -47,13 +46,25 @@ export function pickUp(player, barista) {
     playSound(dimension, "bucket.fill_fish", location);
 }
 
+/** A place above or below somebody where nobody and nothing else is. @param {Entity} entity */
+function findLonely({ id, dimension, location }) {
+    const { min, max } = dimension.heightRange;
+    for (let y = max - 4; y >= min; y -= 4) {
+        const corner = { ...floor(location), y };
+        // With some room around it, for those who reach into it
+        if (dimension.getEntities({ location: add(corner, { x: -2, y: -2, z: -2 }), volume: { x: 5, y: 7, z: 5 } }).every((other) => other.id === id)) return corner;
+    }
+    return undefined;
+}
+
 /** Takes a barista out of the world, and returns the name of the structure that it is now. @param {Entity} barista */
 function keep(barista) {
     const { dimension, location } = barista;
+    // Whoever else is there would get into the structure as well
+    const corner = findLonely(barista);
+    if (!corner) return undefined;
     barista.getComponent(EntityComponentTypes.Riding)?.entityRidingOn.getComponent(EntityComponentTypes.Rideable)?.ejectRider(barista);
     const id = `${BARISTA}_${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
-    // Nothing else is up there that could get into the structure
-    const corner = { ...floor(location), y: dimension.heightRange.max - 4 };
     barista.teleport(standing(corner));
     try {
         world.structureManager.createFromWorld(id, dimension, corner, add(corner, { x: 0, y: 2, z: 0 }), { includeBlocks: false, includeEntities: true, saveMode: StructureSaveMode.World });
@@ -71,7 +82,7 @@ export function putDown(player, block, face) {
     if (!isNewClick(player) || stack?.typeId !== FULL || !mayBuild(player) || !block.isValid) return;
     const { dimension } = block;
     const feet = isHarmless(block.typeId) ? block.location : add(block.location, SIDES[/** @type {keyof typeof SIDES} */ (face.toLowerCase())]);
-    if (!canStay(block.dimension, feet)) {
+    if (!hasRoom(dimension, feet, 1, 2) || !landsWell(dimension, feet, DROP)) {
         player.onScreenDisplay.setActionBar({ translate: "item.quality_of_life.barista_bucket.no_room" });
         return;
     }
@@ -95,9 +106,3 @@ function letOut(dimension, feet, id) {
 
 /** @param {import("@minecraft/server").Dimension} dimension @param {Vector3} feet */
 const around = (dimension, feet) => dimension.getEntities({ type: BARISTA, location: standing(feet), maxDistance: 2 });
-
-/** Room to stand, no liquid, and ground not far below. @param {import("@minecraft/server").Dimension} dimension @param {Vector3} feet */
-function canStay(dimension, feet) {
-    if (!hasRoom(dimension, feet, 1, 2) || blockAt(dimension, feet)?.isLiquid) return false;
-    return Array.from({ length: DROP }, (_, down) => blockAt(dimension, add(feet, { x: 0, y: -1 - down, z: 0 }))).some((block) => block && !isHarmless(block.typeId) && !block.isLiquid);
-}

@@ -76,6 +76,16 @@ export function canStandAt(dimension, feet, side, high) {
     return isGround(dimension, add(feet, { x: 0, y: -1, z: 0 })) && hasRoom(dimension, feet, side, high) && !dimension.containsBlock(body(feet, side, high), { includeTypes: LIQUIDS });
 }
 
+/** Whether somebody who is put here stays unhurt: nothing that he would burn, drown or get stuck in, and solid ground at most so many blocks below him. @param {Dimension} dimension @param {Vector3} feet @param {number} drop */
+export function landsWell(dimension, feet, drop) {
+    for (let down = -1; down <= drop; down++) {
+        const place = add(feet, { x: 0, y: -down, z: 0 }), block = blockAt(dimension, place);
+        if (!block || block.isLiquid || DANGEROUS.has(block.typeId)) return false;
+        if (down >= 0 && topOf(dimension, place) > 0) return true;
+    }
+    return false;
+}
+
 /** Solid ground, and nothing around him but air and harmless plants. @param {Dimension} dimension @param {Vector3} feet @param {number} [side] @param {number} [high] */
 export function isSafe(dimension, feet, side = 1, high = 2) {
     try {
