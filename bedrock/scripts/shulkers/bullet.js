@@ -11,7 +11,7 @@ import { findTarget } from "./target.js";
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
 /** @typedef {{entity: Entity, age: number, heading: Vector3, dimension: import("@minecraft/server").Dimension, place: Vector3, owner?: Entity, target?: Entity, thrownBackBy?: string}} Bullet place: where it was in the last tick. thrownBackBy: the last breeze that did so. */
 
-const TYPE = "quality_of_life:shulker_bullet";
+const TYPE = "quality_of_life:shulker_bullet", DRAGON = "minecraft:ender_dragon";
 /** Both are the same as when a shulker hits somebody. */
 const DAMAGE = 4, LEVITATION_TICKS = 200;
 /** In blocks per tick */
@@ -49,7 +49,8 @@ every(1, () => {
             stopped(bullet);
         } else if (++bullet.age > LIFETIME) burst(bullet, entity.location);
         else {
-            if (bullet.age === SAFE_TICKS) {
+            // The wings of a dragon hit everything around them, and would stop each bullet that flies at it.
+            if (bullet.age === SAFE_TICKS && bullet.target?.typeId !== DRAGON) {
                 const projectile = entity.getComponent("minecraft:projectile");
                 if (projectile) projectile.destroyOnProjectileHurt = true;
             }
@@ -117,9 +118,9 @@ function stopped({ dimension, place }) {
     showParticle(dimension, "minecraft:critical_hit_emitter", { ...place, y: place.y + 0.7 }, variables);
     playSound(dimension, "quality_of_life.shulker_bullet.hit", place);
 }
-world.afterEvents.entityHurt.subscribe(({ hurtEntity }) => {
+world.afterEvents.entityHurt.subscribe(({ hurtEntity, damageSource }) => {
     const bullet = bullets.get(hurtEntity.id);
-    if (bullet && bullet.age >= SAFE_TICKS && hurtEntity.isValid) hurtEntity.remove();
+    if (bullet && bullet.age >= SAFE_TICKS && hurtEntity.isValid && damageSource.damagingEntity?.typeId !== DRAGON) hurtEntity.remove();
 });
 
 // It flies through everyone that it may not hurt, and the game tells about each of them.

@@ -214,7 +214,7 @@ test("bullets work in peaceful worlds", async (t) => {
 test("a bullet knows who attacked the player", async (t) => {
     const player = t.player(0, 0, 0);
     await t.wait(10);
-    const calm = still(t, "minecraft:enderman", 1, 0, 9), angry = still(t, "minecraft:iron_golem", -2, 0, 12);
+    const calm = still(t, "minecraft:zombie_pigman", 1, 0, 9), angry = still(t, "minecraft:iron_golem", -2, 0, 12);
     await t.wait(3);
     const list = hurts(t);
     const first = await toss(t, player, 0, 0);
@@ -223,13 +223,13 @@ test("a bullet knows who attacked the player", async (t) => {
     await t.wait(40);
     const hurt = player.applyDamage(1, { cause: "entityAttack", damagingEntity: angry });
     await t.wait(10);
-    t.log("hurt", hurt, list, "player", short(t.relative(player.location)), "golem", short(t.relative(angry.location)), short(angry.getAABB().extent), "enderman", short(t.relative(calm.location)));
+    t.log("hurt", hurt, list, "player", short(t.relative(player.location)), "golem", short(t.relative(angry.location)), short(angry.getAABB().extent), "calm", short(t.relative(calm.location)));
     const second = await toss(t, player, 0, 0);
     const way = [];
     for (let i = 0; i < 40 && second.isValid; i++, await t.wait(1)) if (i % 2 === 0) way.push(short(t.relative(second.location)));
     t.log("way", way, "golem", t.health(angry), angry.getEffect("levitation")?.duration);
     t.ok(t.health(angry) < 100, "it follows whoever hurt the player");
-    t.equal(t.health(calm), 40, "the other one is safe");
+    t.equal(t.health(calm), 20, "the other one is safe");
 });
 
 test("a bullet follows the dragon", async (t) => {
@@ -248,18 +248,12 @@ test("a bullet follows the dragon", async (t) => {
     const eye = { x: player.location.x, y: player.location.y + 1.62, z: player.location.z };
     player.setRotation({ x: -Math.atan2(center.y - eye.y, Math.hypot(center.x - eye.x, center.z - eye.z)) * 180 / Math.PI, y: -Math.atan2(center.x - eye.x, center.z - eye.z) * 180 / Math.PI });
     player.useItemInSlot(0);
-    const way = [], events = [];
-    const a = world.afterEvents.entityHurt.subscribe((e) => events.push(["hurt", e.hurtEntity.isValid && e.hurtEntity.typeId, e.damage, e.damageSource.cause, e.damageSource.damagingEntity?.typeId]));
-    const b = world.afterEvents.projectileHitEntity.subscribe((e) => events.push(["hit", e.projectile?.typeId, e.getEntityHit().entity?.typeId, short(t.relative(e.location))]));
-    const c = world.beforeEvents.entityRemove.subscribe((e) => events.push(["remove", e.removedEntity.typeId, short(t.relative(e.removedEntity.location))]));
-    const d = world.afterEvents.projectileHitBlock.subscribe((e) => events.push(["block", e.projectile?.typeId, e.getBlockHit().block.typeId]));
-    t.cleanup.push(() => { world.afterEvents.entityHurt.unsubscribe(a); world.afterEvents.projectileHitEntity.unsubscribe(b); world.beforeEvents.entityRemove.unsubscribe(c); world.afterEvents.projectileHitBlock.unsubscribe(d); });
+    const way = [];
     for (let i = 0; i < 40; i++) {
         await t.wait(1);
         const [bullet] = t.entities(BULLET);
         if (bullet) way.push(short(t.relative(bullet.location)));
     }
-    t.log("events", events);
     t.log("dragon", short(t.relative(center)), short(extent), before, t.health(dragon), "way", way);
     t.ok(t.health(dragon) < before, "it is hurt");
     dragon.remove();
