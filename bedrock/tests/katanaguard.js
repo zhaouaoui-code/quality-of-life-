@@ -64,8 +64,8 @@ async function fighter(t, { x = 0, z = 0, mode = GameMode.Survival } = {}) {
     await t.wait(3);
     return player;
 }
-/** Everything as at the beginning, and they use the katanas. @param {any} t @param {any} player @param {{main?: any, off?: any, food?: number}} [options] */
-async function useThem(t, player, { main = made(), off = made(), food = 20 } = {}) {
+/** Everything as at the beginning, and they use the katanas. @param {any} t @param {any} player @param {{main?: any, off?: any, food?: number, before?: () => void}} [options] before: what happens right before they do */
+async function useThem(t, player, { main = made(), off = made(), food = 20, before = () => {} } = {}) {
     if (await isOn(t, player)) {
         player.selectedSlotIndex = 8;
         await t.wait(2);
@@ -81,6 +81,7 @@ async function useThem(t, player, { main = made(), off = made(), food = 20 } = {
     arm(player, main, off);
     // Somebody who was just hurt isn't hurt by everything
     await t.wait(12);
+    before();
     player.useItemInSlot(player.selectedSlotIndex);
     await t.wait(1);
 }
@@ -986,22 +987,27 @@ function clean(player) {
 async function attacked(t, player, make, { rounds = 15, wait = 0 } = {}) {
     let mob;
     const list = { front: [], behind: [] };
+    // Whatever hit them before that doesn't count, and neither does the fire around them
+    const forget = () => {
+        t.fill(-4, 0, -4, 4, 4, 6, "minecraft:air");
+        clean(player);
+    };
     for (let i = 0; i < rounds; i++) {
+        passed.delete(player.id);
         player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 0, y: 0 } });
         // It has to be angry already, because nobody can hit it later
         const isNew = !mob?.isValid;
         if (isNew) mob = make();
         // Not always at the same moment, or whoever shoots every three seconds does that in between each time
         await t.wait(4 + wait + (isNew ? 0 : i * 23 % 70));
-        await useThem(t, player);
-        // Whatever hit them before that doesn't count
+        await useThem(t, player, { before: forget });
         player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 0, y: 0 } });
         arm(player);
-        clean(player);
+        forget();
         passed.set(player.id, list);
         // One hears of a hit a moment later
-        const isCrossed = await isOn(t, player), early = [...list.front, ...list.behind];
-        if (early.length) t.log("just before that", early);
+        const isCrossed = await isOn(t, player);
+        if (list.front.length || list.behind.length) t.log("at the same moment", list);
         list.front.length = list.behind.length = 0;
         // An axe can have ended it right away
         if (!isCrossed && foodOf(player) === 20) continue;
