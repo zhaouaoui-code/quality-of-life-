@@ -15,13 +15,11 @@ let places = [];
 const corner = ({ x, z }, far = HALF) => [{ x: x - far, y: LOW, z: z - far }, { x: x + far - 1, y: TOP, z: z + far - 1 }];
 /** How far it is from a place to the nearest of these blocks, as seen from above. */
 const away = (x, z, blocks) => Math.min(...[...blocks.keys()].map((name) => name.split(" ").map(Number)).map(([a, , c]) => Math.hypot(a + 0.5 - x, c + 0.5 - z)));
-/** Whether a maze can change something there, with the trees that are felled for it. What the game itself changes, like paths below a block, is mostly farther away. */
-const isInReach = (at, { middle }) => {
+/** Paths below a block turn into dirt by themselves. Those far away from a maze don't count. */
+const isFarPath = (at, type, { middle }) => {
     const [x, y, z] = at.split(" ").map(Number);
-    return Math.max(Math.abs(x - middle.x), Math.abs(z - middle.z)) <= 26 && y > middle.y - 20 && y < middle.y + 50;
+    return type === "minecraft:grass_path" && Math.max(Math.abs(x - middle.x), Math.abs(z - middle.z)) > 20 && overworld().getBlock({ x, y, z })?.typeId === "minecraft:dirt";
 };
-/** So many blocks of a village may change by themselves, out of reach. */
-const BY_THEMSELVES = 3;
 /** Only what is as wide as a house, and not lamps, and not what is in mines below the land. */
 const realHouses = (houses, { middle }) => {
     const all = [...houses.keys()].map((at) => at.split(" ").map(Number)).filter(([, y]) => y > middle.y - 16), columns = new Set(all.map(([x, , z]) => `${x} ${z}`));
@@ -51,6 +49,8 @@ test("corn mazes beside villages", async (t) => {
         if (Date.now() - started > TIME) break;
         looked++;
         const [from, to] = corner(place);
+        // The game still moves a few blocks of a village when its land comes for the second time
+        await visit(t, place, HALF, async () => undefined);
         const { before, biome, houses } = await visit(t, place, HALF, async (dimension) => ({ before: await find(from, to, VILLAGE), houses: await find(from, to, HOUSES), biome: dimension.getBiome({ x: place.x + 8, y: dimension.getTopmostBlock({ x: place.x + 8, z: place.z + 8 })?.y ?? 64, z: place.z + 8 }).id.replace("minecraft:", "") }));
         longest = 0;
         const start = system.currentTick, { maze } = await ask(t, "visit", { place }), took = system.currentTick - start, name = `village ${place.x} ${place.z} ${biome}`;
@@ -65,9 +65,7 @@ test("corn mazes beside villages", async (t) => {
         kind.mazes++;
         grown.push({ place, maze });
         await visit(t, place, HALF, async () => {
-            const after = await find(from, to, VILLAGE), found = inspect(maze), loot = barrelOf(maze), changed = [...before].filter(([at, type]) => after.get(at) !== type), far = changed.filter(([at]) => !isInReach(at, maze));
-            if (far.length) t.log(name, "changed out of reach", far.slice(0, 6).map(([at, type]) => { const [x, y, z] = at.split(" ").map(Number); return [at, type, "now", overworld().getBlock({ x, y, z })?.typeId, "land", overworld().getTopmostBlock({ x, z })?.y].join(" "); }));
-            const cut = far.length > BY_THEMSELVES ? changed : changed.filter(([at]) => isInReach(at, maze));
+            const after = await find(from, to, VILLAGE), found = inspect(maze), loot = barrelOf(maze), cut = [...before].filter(([at, type]) => after.get(at) !== type && !isFarPath(at, type, maze));
             const near = realHouses(houses, maze);
             const ahead = round(away(maze.feet.x, maze.feet.z, near)), nearest = round(Math.min(...[...near.keys()].map((at) => at.split(" ").map(Number)).map(([a, , c]) => Math.hypot(Math.max(0, Math.abs(a - maze.middle.x) - 12), Math.max(0, Math.abs(c - maze.middle.z) - 12)))));
             lengths.push(found.length);
