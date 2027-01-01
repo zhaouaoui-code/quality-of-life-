@@ -16,9 +16,11 @@ async function land(t, isThere) {
     await t.until(() => all.every((dx) => all.every((dz) => t.dimension.isChunkLoaded({ x: x + dx, y: 0, z: z + dz }) === isThere)), 1200, `the land is ${isThere ? "" : "not "}loaded`);
     await t.wait(5);
 }
-function keep(t) {
+async function keep(t) {
     const { x, z } = placeOf(t);
-    t.dimension.runCommand(`tickingarea add ${x - HALF} 0 ${z - HALF} ${x + HALF - 1} 0 ${z + HALF - 1} ${t.area} true`);
+    // The name is only free again a little after it was let go
+    await t.wait(5);
+    t.ok(t.dimension.runCommand(`tickingarea add ${x - HALF} 0 ${z - HALF} ${x + HALF - 1} 0 ${z + HALF - 1} ${t.area} true`).successCount, "the land can't be kept");
 }
 const letGo = (t) => t.dimension.runCommand(`tickingarea remove ${t.area}`);
 
@@ -26,7 +28,7 @@ const letGo = (t) => t.dimension.runCommand(`tickingarea remove ${t.area}`);
 async function cave(t, { floor = 20, isMarked = () => true } = {}) {
     letGo(t);
     t.origin = { x: t.origin.x, y: floor, z: 1400 + 400 * (t.index % 3) };
-    keep(t);
+    await keep(t);
     await land(t, true);
     const rock = floor < 0 ? "minecraft:deepslate" : "minecraft:stone";
     for (let x = -56; x < 40; x += 32) for (let z = -56; z < 40; z += 32) {
@@ -241,7 +243,7 @@ test("everybody is still in a Colory after its land was not loaded", async (t) =
         letGo(t);
         await land(t, false);
         await t.wait(200);
-        keep(t);
+        await keep(t);
         await land(t, true);
         await t.wait(40);
         t.equal(guestsOf(dome).map(({ id }) => id).sort().join(), before, "who is inside");
