@@ -2,7 +2,7 @@
 import { EntityDamageCause, system, world } from "@minecraft/server";
 import { blockAt, playSound } from "../lib/places.js";
 import { every } from "../lib/ticks.js";
-import { add, distance, eyes, minus, times } from "../lib/vectors.js";
+import { add, distance, dot, eyes, minus, normalize, times } from "../lib/vectors.js";
 import { isBoss } from "../lib/who.js";
 import { distanceToBox, isFoe } from "../elementals/foes.js";
 import { sparks } from "../lightning/looks.js";
@@ -46,6 +46,7 @@ const WEAR = 2;
 const ARCS = 30;
 const CRACKLE_EVERY = 8;
 const BAR = 24, BAR_EVERY = 2;
+const HEAD_SIZE = 1.5;
 const CRYSTAL = "minecraft:ender_crystal", DRAGON = "minecraft:ender_dragon";
 
 /** Who holds the button, and since when. @type {Map<string, {player: Player, since: number, slot: number}>} */
@@ -65,11 +66,11 @@ export function stopCharging(player, quiet = false) {
     player.onScreenDisplay.setActionBar("");
 }
 
-/** The player lets go. It only costs something when it shoots. @param {Player} player */
-export function release(player) {
+/** The player let go. It only costs something when it shoots. @param {Player} player @param {number} when */
+export function release(player, when) {
     const charge = charging.get(player.id);
     if (!charge) return;
-    const ticks = system.currentTick - charge.since, hammer = held(player);
+    const ticks = when - charge.since, hammer = held(player);
     const isReady = ticks >= READY;
     stopCharging(player, isReady);
     if (!hammer || isBroken(hammer) || player.selectedSlotIndex !== charge.slot) return;
@@ -185,10 +186,7 @@ function findOthers(player, target, center) {
 
 /** The dragon only feels a quarter of everything, and 1 more, except at its head. The game doesn't say where it was hit, so that is worked out here. @param {Entity} dragon @param {Vector3} from @param {Vector3} to */
 function dragonDamage(dragon, from, to) {
-    const { center } = dragon.getAABB(), { x, z } = dragon.getVelocity(), speed = Math.hypot(x, z);
-    const head = speed < 0.01 ? center : { x: center.x + x / speed * HEAD_AHEAD, y: center.y, z: center.z + z / speed * HEAD_AHEAD };
-    const way = minus(to, from), far = distance(from, to);
-    const part = ((head.x - from.x) * way.x + (head.y - from.y) * way.y + (head.z - from.z) * way.z) / (far * far);
-    return distance(add(from, times(way, part)), head) <= HEAD_SIZE ? (BOSS_DAMAGE - 1) * 4 : BOSS_DAMAGE;
+    const head = dragon.getHeadLocation(), way = normalize(minus(to, from));
+    const passes = add(from, times(way, dot(minus(head, from), way)));
+    return distance(passes, head) <= HEAD_SIZE ? (BOSS_DAMAGE - 1) * 4 : BOSS_DAMAGE;
 }
-const HEAD_AHEAD = 6.5, HEAD_SIZE = 1.5;

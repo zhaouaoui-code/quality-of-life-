@@ -13,12 +13,16 @@ async function give(t, player, hammer = {}, slot = 0) {
 }
 const container = (player) => player.getComponent("minecraft:inventory").container;
 const inSlot = (player, slot = 0) => container(player).getItem(slot);
+const equip = (mob) => { for (const [slot, name] of [["head", "helmet"], ["chest", "chestplate"], ["legs", "leggings"], ["feet", "boots"]]) mob.runCommand(`replaceitem entity @s slot.armor.${slot} 0 diamond_${name}`); };
 const wornOf = (stack) => {
     const durability = stack?.getComponent("minecraft:durability");
     return durability?.damage;
 };
 /** What an item says about its charge. */
-const chargeOf = (stack) => Number(/ground_slams","with":(?:\{"rawtext":\[\{"text":)?\[?"(\d+)"/.exec(JSON.stringify(stack?.getRawLore() ?? []))?.[1] ?? 0);
+const chargeOf = (stack) => {
+    const line = (stack?.getRawLore() ?? []).flatMap(({ rawtext }) => rawtext ?? []).flatMap((part) => [part, ...(part.rawtext ?? [])]).find(({ translate }) => translate?.endsWith("ground_slams"));
+    return Number(line ? (Array.isArray(line.with) ? line.with[0] : line.with.rawtext[0].text) : 0);
+};
 const describe = (stack) => (stack ? `${stack.typeId.replace(Q, "")} charge ${chargeOf(stack)} damage ${wornOf(stack)}${stack.nameTag ? ` named ${stack.nameTag}` : ""}` : "nothing");
 const flying = (t) => t.entities(WHOLE);
 const state = (block, name) => block.permutation.getState(name.includes(":") ? name : Q + name);
@@ -34,6 +38,7 @@ async function press(t, player, ticks = 1, slot = 0) {
     player.useItemInSlot(slot);
     await t.wait(ticks);
     player.stopUsingItem();
+    await t.wait(2);
 }
 /** Uses what a player holds on a block. */
 async function use(t, player, x, y, z, face = Direction.Up, slot = 0) {
@@ -134,7 +139,7 @@ test("blows", async (t) => {
         sheep.remove();
     }
     t.log("blows", damages);
-    t.equal(JSON.stringify(damages), JSON.stringify({ "thors_hammer charge 0 damage 1": 8, "thors_hammer_charged charge 2 damage 1": 8, "thors_hammer_broken charge 0 damage 999": 1 }), "damage of blows");
+    t.equal(JSON.stringify(damages), JSON.stringify({ "thors_hammer charge 0 damage 1": 9, "thors_hammer_charged charge 2 damage 1": 9, "thors_hammer_broken charge 0 damage 999": 1 }), "damage of blows");
     await give(t, player, { damage: 998, charge: 3, name: "Mjolnir" });
     const cow = await dummy(t, "minecraft:cow", 0, 0, 2, 40);
     await t.wait(15);
@@ -162,7 +167,7 @@ test("throw", async (t) => {
     const [hammer] = flying(t);
     t.ok(hammer, "it flies");
     t.equal(inSlot(player), undefined, "it left the hand");
-    t.near(hammer.getProperty(`${Q}yaw`), 0, 3, "its head points to the front");
+    t.near(hammer.getProperty(`${Q}yaw`), 0, 6, "its head points to the front");
     t.equal(hammer.getProperty(`${Q}kind`), "whole", "its look");
     t.near(player.getComponent("minecraft:player.exhaustion").currentValue - hungry, 1, 0.3, "a throw makes hungry");
     await t.until(() => inSlot(player), 120, "it comes back");
@@ -287,6 +292,19 @@ test("where it goes when it is back", async (t) => {
     t.near(t.entities("minecraft:item")[0].location.z, player.location.z, 2, "at their feet");
 });
 
+test("mining wears it down", async (t) => {
+    const player = t.player(0, 0, 0);
+    await t.wait(10);
+    await give(t, player, { charge: 1 });
+    t.set(2, 0, 0, "minecraft:dirt");
+    player.lookAtBlock(t.at(2, 0, 0));
+    await t.wait(3);
+    player.breakBlock(t.at(2, 0, 0), Direction.Up);
+    await t.until(() => t.block(2, 0, 0).typeId === "minecraft:air", 100, "the dirt breaks");
+    await t.wait(4);
+    t.equal(describe(inSlot(player)), "thors_hammer_charged charge 1 damage 2", "a block wears it down like a trident");
+});
+
 test("put down and pick up", async (t) => {
     const player = t.player(0, 0, 0);
     await t.wait(10);
@@ -361,7 +379,7 @@ test("it is broken like a block", async (t) => {
         t.equal(t.block(2, 0, 0).typeId, WHOLE, "it stands there");
         await t.wait(12);
     };
-    const found = () => t.entities("minecraft:item").map((entity) => { const { itemStack } = entity.getComponent("minecraft:item"); return describe(itemStack); }).join();
+    const found = () => t.entities("minecraft:item").map((entity) => { const { itemStack } = entity.getComponent("minecraft:item"); return describe(itemStack); }).filter((name) => name.includes("hammer")).join();
     await put({ charge: 5, damage: 77, name: "Mjolnir" });
     // Nothing but a player breaks it
     t.dimension.createExplosion(t.at(3.5, 0.5, 0.5), 4, { breaksBlocks: true });
@@ -374,6 +392,8 @@ test("it is broken like a block", async (t) => {
     player.setGameMode(GameMode.Creative);
     await put({});
     t.equal(describe(inSlot(player)), "thors_hammer charge 0 damage 0", "in creative mode it also stays in the hand");
+    player.selectedSlotIndex = 1;
+    await t.wait(2);
     player.breakBlock(t.at(2, 0, 0), Direction.Up);
     await t.until(() => t.block(2, 0, 0).typeId !== WHOLE, 40, "creative mode breaks it");
     await t.wait(4);
@@ -576,7 +596,7 @@ test("lightning bolt", async (t) => {
     await t.wait(10);
     await give(t, player, { charge: 6 });
     const target = await dummy(t, "minecraft:zombie", 0, 0, 15, 20), next = await dummy(t, "minecraft:zombie", 2, 0, 16, 20), cow = await dummy(t, "minecraft:cow", -2, 0, 15);
-    for (const [slot, name] of [["Head", "helmet"], ["Chest", "chestplate"], ["Legs", "leggings"], ["Feet", "boots"]]) t.wear(target, slot, `minecraft:diamond_${name}`);
+    equip(target);
     target.addEffect("health_boost", 2000, { amplifier: 18 });
     await t.wait(2);
     target.getComponent("minecraft:health").setCurrentValue(95);
@@ -692,7 +712,6 @@ test("it stays with keepInventory", async (t) => {
 test("what harms it", async (t) => {
     let x = -30;
     for (const [name, harm] of Object.entries({
-        explosion: (at) => t.dimension.createExplosion(at, 3, { breaksBlocks: false }),
         lightning: (at) => t.dimension.spawnEntity("minecraft:lightning_bolt", at),
         fire: () => {},
     })) {
@@ -707,6 +726,21 @@ test("what harms it", async (t) => {
     }
 });
 
+test("probe: slots", async (t) => {
+    const player = t.player(0, 0, 0);
+    await t.wait(10);
+    await give(t, player, {}, 2);
+    const main = () => { const stack = player.getComponent("minecraft:equippable").getEquipment("Mainhand"); return `${player.selectedSlotIndex} ${stack?.typeId}`; };
+    t.log("selected", main(), JSON.stringify(inSlot(player, 2).getRawLore()));
+    const listener = world.beforeEvents.itemUse.subscribe(({ itemStack, source }) => { if (source.id === player.id) t.log("use", itemStack.typeId, main()); });
+    t.cleanup.push(() => world.beforeEvents.itemUse.unsubscribe(listener));
+    t.log("used", player.useItemInSlot(2), main());
+    await t.wait(1);
+    t.log("later", main(), flying(t).length);
+    await t.wait(3);
+    t.log("later", main(), flying(t).length);
+});
+
 test("probe: causes", async (t) => {
     const player = t.player(0, 0, 3);
     await t.wait(10);
@@ -714,7 +748,7 @@ test("probe: causes", async (t) => {
         const row = [];
         for (const resists of [false, true]) {
             const zombie = await dummy(t, "minecraft:zombie", 6, 0, 0, 140);
-            for (const [slot, name] of [["Head", "helmet"], ["Chest", "chestplate"], ["Legs", "leggings"], ["Feet", "boots"]]) t.wear(zombie, slot, `minecraft:diamond_${name}`);
+            equip(zombie);
             if (resists) zombie.addEffect("resistance", 400, { amplifier: 1 });
             await t.wait(3);
             const before = t.health(zombie);

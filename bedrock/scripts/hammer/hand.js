@@ -2,9 +2,10 @@
 import { system, world } from "@minecraft/server";
 import { isCreative, wear, worn } from "../lib/items.js";
 import { playSound, showParticle } from "../lib/places.js";
+import { isPlayer } from "../lib/who.js";
 import { add, eyes, times } from "../lib/vectors.js";
 import { isStunned } from "../lightning/stun.js";
-import { BROKEN, chargesIn, describeBroken, isBroken, isHammer, make, read, tidy, WORN } from "./stack.js";
+import { BROKEN, chargesIn, describeBroken, isBroken, isHammer, make, read, tidy } from "./stack.js";
 
 /** @typedef {import("@minecraft/server").Player} Player */
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
@@ -77,9 +78,8 @@ export const hammer = {
         const { attackingEntity, itemStack } = event;
         if (!itemStack) return;
         const now = read(itemStack);
-        if (itemStack.typeId === BROKEN || isBroken(now)) event.durabilityDamage = 0;
-        else if (isBroken({ ...now, damage: now.damage + event.durabilityDamage })) {
-            event.durabilityDamage = WORN - now.damage;
+        event.durabilityDamage = itemStack.typeId === BROKEN || isBroken(now) ? 0 : 1;
+        if (event.durabilityDamage > 0 && isBroken({ ...now, damage: now.damage + 1 })) {
             const player = /** @type {Player} */ (attackingEntity);
             system.run(() => {
                 if (!player.isValid) return;
@@ -88,4 +88,14 @@ export const hammer = {
             });
         }
     },
+    // It isn't made for that, like a trident
+    onMineBlock({ minedBlockPermutation: { type }, source }) {
+        if (SOFT.test(type.id)) return;
+        system.run(() => {
+            const now = source.isValid && isPlayer(source) ? held(/** @type {Player} */ (source)) : undefined;
+            if (now && !isBroken(now)) hold(/** @type {Player} */ (source), wearDown(/** @type {Player} */ (source), now, 2));
+        });
+    },
 };
+/** What breaks at once doesn't wear anything down. */
+const SOFT = /grass$|fern|bush|flower|sapling|torch|roots|sprouts|vine|lichen|wheat|carrots|potatoes|beetroot|wart$|mushroom$|fungus$|tulip|orchid|allium|bluet|daisy|dandelion|poppy|lilac|peony|cornflower|lily|redstone_wire|repeater|comparator|trip|tnt|fire|slime|scaffolding|litter|snow_layer/;

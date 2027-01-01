@@ -84,7 +84,11 @@ world.beforeEvents.itemUse.subscribe((event) => {
 world.afterEvents.itemStartUse.subscribe(({ itemStack, source }) => {
     if (isHammer(itemStack) && !waits(source)) startCharging(source);
 });
-world.afterEvents.itemReleaseUse.subscribe(({ source }) => release(source));
+// The game still has the item in its own hands then, and would put it back
+world.afterEvents.itemReleaseUse.subscribe(({ source }) => {
+    const now = system.currentTick;
+    system.run(() => source.isValid && release(source, now));
+});
 // Also comes after that one, and alone if they take something else into the hand
 world.afterEvents.itemStopUse.subscribe(({ source }) => system.run(() => source.isValid && stopCharging(source)));
 

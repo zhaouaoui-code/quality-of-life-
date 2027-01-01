@@ -44,6 +44,8 @@ def items(pack):
         "should_despawn": False,
         "rarity": "epic",
         "hand_equipped": True,
+        # Like a trident and a sword
+        "can_destroy_in_creative": False,
         full("hammer"): {},
     }
     whole = {**every, "damage": {"value": 8}, "cooldown": {"category": COOLDOWN, "duration": 0.05}, "interact_button": "action.quality_of_life.throw"}
