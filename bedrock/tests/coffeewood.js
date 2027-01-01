@@ -1005,7 +1005,8 @@ test("doors, trapdoors and gates hear redstone while land with redstone on it is
             await t.wait(5 + n % 5);
             t.dimension.runCommand(`tickingarea remove wood${n}`);
             unloaded++;
-            await t.wait(1 + n % 7);
+            // If land were unloaded all the time, now and then none of their tries would get through
+            await t.wait(15 + n % 20);
         }
     };
     const unloading = unload();

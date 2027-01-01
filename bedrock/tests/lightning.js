@@ -402,39 +402,41 @@ test("levers and resistors", async (t) => {
 
 test("resistors count every quick signal, like copper bulbs", async (t) => {
     const BULB = "minecraft:copper_bulb", faces = { "minecraft:cardinal_direction": "south" }, missed = {}, kinds = ["a block of redstone", "a lever behind a stone", "a repeater behind a stone", "an observer"];
-    /** @param {number} kind @param {number} x @param {boolean} on */
-    const give = (kind, x, on) => {
-        if (kind === 0) t.set(x, 0, 1, on ? "minecraft:redstone_block" : "minecraft:air");
-        else if (kind === 1) t.set(x, 0, 2, "minecraft:lever", { lever_direction: "south", open_bit: on });
-        else if (kind === 2) t.set(x, 0, 3, on ? "minecraft:redstone_block" : "minecraft:air");
-        else t.set(x, 0, 2, on ? "minecraft:stone" : "minecraft:glass");
+    /** @param {number} kind @param {number} x @param {number} z @param {boolean} on */
+    const give = (kind, x, z, on) => {
+        if (kind === 0) t.set(x, 0, z + 1, on ? "minecraft:redstone_block" : "minecraft:air");
+        else if (kind === 1) t.set(x, 0, z + 2, "minecraft:lever", { lever_direction: "south", open_bit: on });
+        else if (kind === 2) t.set(x, 0, z + 3, on ? "minecraft:redstone_block" : "minecraft:air");
+        else t.set(x, 0, z + 2, on ? "minecraft:stone" : "minecraft:glass");
     };
-    const places = kinds.flatMap((_, kind) => [[kind, kind * 10 - 18, false], [kind, kind * 10 - 13, true]]);
-    for (const [kind, x, ours] of places) {
-        if (ours) for (const dx of [-1, 1]) t.set(x + dx, 0, 0, WIRE);
-        t.set(x, 0, 0, ours ? RESISTOR : BULB, ours ? { [`${Q}axis`]: "x" } : {});
-        if (kind === 1 || kind === 2) t.set(x, 0, 1, "minecraft:stone");
-        if (kind === 2) t.set(x, 0, 2, "minecraft:unpowered_repeater", faces);
-        if (kind === 3) t.set(x, 0, 1, "minecraft:observer", { "minecraft:facing_direction": "south" });
-        give(kind, x, false);
+    // Each kind in five places, a bulb and a resistor in each of them
+    const places = [-20, -10, 0, 10, 20].flatMap((z) => kinds.flatMap((_, kind) => [[kind, kind * 10 - 18, z, false], [kind, kind * 10 - 13, z, true]]));
+    for (const [kind, x, z, ours] of places) {
+        if (ours) for (const dx of [-1, 1]) t.set(x + dx, 0, z, WIRE);
+        t.set(x, 0, z, ours ? RESISTOR : BULB, ours ? { [`${Q}axis`]: "x" } : {});
+        if (kind === 1 || kind === 2) t.set(x, 0, z + 1, "minecraft:stone");
+        if (kind === 2) t.set(x, 0, z + 2, "minecraft:unpowered_repeater", faces);
+        if (kind === 3) t.set(x, 0, z + 1, "minecraft:observer", { "minecraft:facing_direction": "south" });
+        give(kind, x, z, false);
     }
     await t.wait(20);
-    const open = (x, ours) => (ours ? state(t.block(x, 0, 0), "open") : t.block(x, 0, 0).permutation.getState("lit")), sums = kinds.map(() => 0);
+    const isOpen = ([, x, z, ours]) => (ours ? state(t.block(x, 0, z), "open") : t.block(x, 0, z).permutation.getState("lit")), sums = kinds.map(() => 0);
     for (let round = 0; round < 60; round++) {
-        const pulses = 1 + round % 3, length = 2 + round % 5, before = places.map(([, x, ours]) => open(x, ours));
+        const pulses = 1 + round % 3, length = 2 + round % 5, before = places.map(isOpen);
         for (let i = 0; i < pulses * 2; i++) {
-            for (const [kind, x] of places) give(kind, x, i % 2 === 0);
+            for (const [kind, x, z] of places) give(kind, x, z, i % 2 === 0);
             await t.wait(length);
         }
         await t.wait(14);
-        const turned = places.map(([, x, ours], i) => open(x, ours) !== before[i]);
-        kinds.forEach((kind, i) => {
-            if (turned[i * 2]) sums[i]++;
-            if (turned[i * 2] !== turned[i * 2 + 1]) (missed[kind] ??= []).push(`${pulses} of ${length}`);
-        });
+        const turned = places.map((place, i) => isOpen(place) !== before[i]);
+        for (let i = 0; i < places.length; i += 2) {
+            const [kind] = places[i];
+            if (turned[i]) sums[kind]++;
+            if (turned[i] !== turned[i + 1]) (missed[kinds[kind]] ??= []).push(`${pulses} of ${length}`);
+        }
     }
     t.log("times that bulbs changed in 60 rounds:", sums, "unlike them:", missed);
-    t.ok(sums.slice(0, 3).every((sum) => sum > 20), "the bulbs don't hear the signals");
+    t.ok(sums.slice(0, 3).every((sum) => sum > 100), "the bulbs don't hear the signals");
     t.equal(JSON.stringify(missed), "{}", "signals missed");
     // Beside a test that unloads land the game itself loses some signals
 }, { ticks: 3000, alone: true });

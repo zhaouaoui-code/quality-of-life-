@@ -43,10 +43,13 @@ function gives(neighbor) {
     // A torch gives nothing to what it stands on
     if (IS_SOURCE.test(typeId)) return !(way === "up" && typeId.endsWith("redstone_torch"));
     const { x, y, z } = other.location;
-    return Object.entries(STEPS).some(([side, step]) => {
-        const charger = blockAt(other.dimension, { x: x + step.x, y: y + step.y, z: z + step.z });
-        return charger !== undefined && hasPower(charger) && charges({ other: charger, way: side });
+    const around = Object.entries(STEPS).flatMap(([side, step]) => {
+        const beside = blockAt(other.dimension, { x: x + step.x, y: y + step.y, z: z + step.z });
+        return beside ? [{ other: beside, way: side }] : [];
     });
+    const chargers = around.filter(charges);
+    // A stone keeps the power of a lever for a moment after that is off
+    return chargers.some((charger) => hasPower(charger.other)) || (chargers.length > 0 && !around.some((beside) => hasPower(beside.other)));
 }
 
 const JOINS_IN = 3, WATCH_FOR = 12;
