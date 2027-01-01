@@ -405,6 +405,11 @@ public class GuardPlaythroughTest extends Playthrough {
 		check(isOn(), "They are not crossed");
 	}
 
+	/** Somebody who stands in front of them hits the blades, no matter how far away they are. */
+	private void hit() {
+		server(level -> husks(level).getFirst().doHurtTarget(level, player()));
+	}
+
 	private void look() {
 		clear();
 		server(level -> spawn(level, EntityTypes.HUSK, at(0.5, 0.0, 4.5), 180.0F).setNoAi(true));
@@ -418,9 +423,28 @@ public class GuardPlaythroughTest extends Playthrough {
 			ready();
 			cross();
 			photographWithHud("guard-own-eyes-with-a-view-of-" + angle);
+			hit();
+			context.waitTicks(3);
+			photographWithHud("guard-own-eyes-hit-with-a-view-of-" + angle);
 		}
 
 		zoom(70);
+		// The sparks go along with whoever walks.
+		stand(at(0.5, 0.0, -8.0), AHEAD, katana(), katana());
+		cross();
+		context.getInput().holdKey(options -> options.keyUp);
+		context.waitTicks(6);
+		hit();
+
+		for (int i = 0; i < 20; i++) {
+			filmOne("guard-own-eyes-walking", i, i % 2 / 2.0F);
+
+			if (i % 2 == 1) {
+				context.waitTick();
+			}
+		}
+
+		context.getInput().releaseKey(options -> options.keyUp);
 		ready();
 		// After an attack the hand is still low, and comes up for this.
 		context.getInput().pressKey(options -> options.keyAttack);
