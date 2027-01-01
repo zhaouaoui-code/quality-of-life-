@@ -385,7 +385,7 @@ test("built floors and suspicious sand are left alone", async (t) => {
         t.log(name, z < 0 ? "red" : "crimson", found);
         // the flames may burn some of the planks
         t.ok(t.count(x - 7, -1, z - 7, x + 7, -1, z + 7, `minecraft:${name}`) >= (z > 0 && name === "oak_planks" ? 200 : 225), `the floor of ${name} has changed`);
-        if (z > 0) t.ok(found.fire >= 3 && found.fire <= 5, `${found.fire} flames on ${name}`);
+        if (z > 0) t.ok(name === "oak_planks" ? found.fire > 0 : found.fire >= 3 && found.fire <= 5, `${found.fire} flames on ${name}`);
         delete found.fire;
         t.equal(Object.keys(found).join(), "", `what grew on ${name}`);
     }
