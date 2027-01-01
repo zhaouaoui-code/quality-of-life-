@@ -218,7 +218,6 @@ def build_cloud(pack, plain):
             "components": {
                 "minecraft:type_family": {"family": ["inanimate", "quality_of_life_gas_cloud"]},
                 "minecraft:collision_box": {"width": 0.01, "height": 0.01},
-                "minecraft:physics": {"has_gravity": False, "has_collision": False},
                 "minecraft:persistent": {},
                 "minecraft:fire_immune": {},
                 **UNHURT,

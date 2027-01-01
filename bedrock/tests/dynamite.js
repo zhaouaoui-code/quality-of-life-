@@ -21,10 +21,7 @@ function throwDown(t, type, x = 0.5, y = 2, z = 0.5) {
 /** Uses what somebody holds on a block, as with one tap. */
 async function use(t, player, x, y, z, face = Direction.Up) {
     // Every now and then a simulated player does nothing at first
-    if (!player.useItemInSlotOnBlock(0, t.at(x, y, z), face)) {
-        await t.wait(2);
-        player.useItemInSlotOnBlock(0, t.at(x, y, z), face);
-    }
+    for (let i = 0; i < 6 && !player.useItemInSlotOnBlock(0, t.at(x, y, z), face); i++) await t.wait(4);
     await t.wait(2);
     player.stopInteracting();
     await t.wait(3);
@@ -418,21 +415,21 @@ test("many at once", async (t) => {
         last = Date.now();
     }, 1);
     t.cleanup.push(() => system.clearRun(clock));
-    let explosions = 0;
     const lit = new Set();
-    const counter = world.afterEvents.explosion.subscribe((event) => { if (event.source?.typeId === `${Q}primed_mining_tnt` && lit.has(event.source.id)) explosions++; });
+    const gone = new Set();
+    const counter = world.afterEvents.explosion.subscribe((event) => { if (event.source) gone.add(event.source.id); });
     t.cleanup.push(() => world.afterEvents.explosion.unsubscribe(counter));
     t.set(1, 0, 0, "minecraft:redstone_block");
-    await t.until(() => t.count(-4, 0, -4, 4, 0, 4, `${Q}mining_tnt`) === 0, 200, "all are lit");
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 150; i++) {
         for (const entity of primed(t, "mining_tnt")) lit.add(entity.id);
         await t.wait(1);
     }
     t.equal(lit.size, 25, "lit TNT");
+
     await t.until(() => primed(t, "mining_tnt").length === 0, 200, "all go off");
     await t.wait(5);
-    t.log("explosions", explosions, "slowest ticks", times.sort((a, b) => b - a).slice(0, 12), "items", t.entities("minecraft:item").length, "holes", holes(t));
-    t.equal(explosions, 25, "explosions");
+    t.log("slowest ticks", times.sort((a, b) => b - a).slice(0, 12), "items", t.entities("minecraft:item").length, "holes", holes(t));
+    t.equal([...lit].filter((id) => gone.has(id)).length, 25, "explosions");
 });
 
 test("sticks that fall out of the world", async (t) => {
@@ -775,7 +772,7 @@ test("clouds and lit TNT are not hurt", async (t) => {
     await t.wait(25);
     t.log("with a stone in it", clouds(t));
     await t.wait(40);
-    t.log("later", clouds(t));
+    t.log("later", clouds(t), t.relative(t.entities(`${Q}gas_cloud`)[0].location));
     t.ok(tnt.isValid, "the lit TNT is gone");
     await t.until(() => !tnt.isValid, 20, "the lit TNT goes off");
     await t.wait(130);
