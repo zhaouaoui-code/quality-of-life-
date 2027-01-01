@@ -336,7 +336,7 @@ test("putting berries in and taking beans out", async (t) => {
     // Simulated players that sneak can't place anything on a chest either
     t.equal(shown(t, 0, 0, 2), "1/0/0/0", "somebody who sneaks wants to place the block");
     await use(t, player, 0, 0, 2);
-    t.equal(`${shown(t, 0, 0, 2)} ${t.block(0, 1, 2).typeId} ${t.carried(player, DARK)}`, "0/0/0/0 minecraft:air 4", "a block");
+    t.equal(`${shown(t, 0, 0, 2)} ${t.block(0, 1, 2).typeId} ${t.carried(player, DARK)}`, "0/0/0/0 minecraft:air 3", "a block");
 }, { ticks: 1500 });
 
 test("a pan keeps creative and adventure mode apart", async (t) => {

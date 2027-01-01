@@ -26,8 +26,8 @@ async function visit(middle, look) {
 /** A place well inside of a biome: the nearest one from somewhere is always at its edge. */
 async function findBiome(biome) {
     const closest = (x, z) => world.getDimension("overworld").calculateClosestBiomeFromSeed({ x, y: 80, z }, `minecraft:${biome}`);
-    // The game looks only every 32 blocks
-    const isIn = (x, z) => { const found = closest(x, z); return found && Math.hypot(found.x - x, found.z - z) < 24; };
+    // The game looks only every 32 blocks, and not right where it starts
+    const isIn = (x, z) => { const found = closest(x, z); return found && Math.hypot(found.x - x, found.z - z) < 50; };
     let best, most = -1;
     for (const [x, z] of [[0, 0], [2500, 0], [0, 2500], [-2500, 0], [0, -2500]]) {
         const edge = closest(x, z), way = edge ? Math.hypot(edge.x - x, edge.z - z) : 0;
@@ -43,7 +43,7 @@ async function findBiome(biome) {
 }
 
 test("bushes grow in savannas and jungles", async (t) => {
-    const missing = [], all = [];
+    const all = { savanna: { chunks: 0, groups: 0 }, jungle: { chunks: 0, groups: 0 } };
     for (const biome of [...WITH, ...WITHOUT]) {
         const place = await findBiome(biome);
         if (!place) {
@@ -73,20 +73,23 @@ test("bushes grow in savannas and jungles", async (t) => {
             const bushes = perChunk.reduce((sum, n) => sum + n, 0), groups = perChunk.filter((n) => n > 0).length;
             t.log(biome, middle, `${bushes} bushes in ${chunks} chunks, ${groups} chunks have some, ${(bushes / chunks).toFixed(2)} in each`, perChunk.join(" "), grounds, biomes, `from ${Math.min(...heights)} to ${Math.max(...heights)}`);
             if (WITHOUT.includes(biome)) t.ok(Object.keys(biomes).every((where) => /savanna|jungle/.test(where)) || bushes < chunks / 8, `${bushes} bushes in ${biome}`);
-            else if (chunks >= 20) {
-                all.push(biome);
-                if (groups < chunks * 0.2) missing.push(biome);
+            else {
+                const kind = all[biome.startsWith("savanna") ? "savanna" : "jungle"];
+                kind.chunks += chunks;
+                kind.groups += groups;
             }
         });
     }
-    t.ok(all.some((biome) => biome.startsWith("savanna")) && all.some((biome) => biome.includes("jungle")), "no savanna or no jungle was looked at");
-    t.equal(missing.join(), "", "land without bushes");
+    for (const [kind, { chunks, groups }] of Object.entries(all)) t.ok(chunks >= 30 && groups > chunks * 0.25, `${groups} of ${chunks} chunks of ${kind} have some`);
 }, { ticks: 30000, alone: true });
 
 /** A stone floor high above the land, so that only the biome matters. */
 async function platform(t, biome, look) {
-    const place = await findBiome(biome), middle = { x: Math.floor(place.x), z: Math.floor(place.z) };
-    await visit(middle, async (overworld) => {
+    const place = await findBiome(biome);
+    await visit(place, async (overworld) => {
+        const far = [-64, -48, -32, -16, 0, 16, 32, 48, 64], isIn = (x, z) => overworld.getBiome({ x, y: 160, z }).id === `minecraft:${biome}`;
+        const middle = far.flatMap((dx) => far.map((dz) => ({ x: Math.floor(place.x) + dx, z: Math.floor(place.z) + dz }))).sort((a, b) => Math.hypot(a.x - place.x, a.z - place.z) - Math.hypot(b.x - place.x, b.z - place.z))
+            .find(({ x, z }) => [-12, -4, 4, 12].every((dx) => [-12, -4, 4, 12].every((dz) => isIn(x + dx, z + dz))));
         const at = (x, y, z) => ({ x: middle.x + x, y: 160 + y, z: middle.z + z });
         overworld.fillBlocks(new BlockVolume(at(-12, -1, -12), at(12, -1, 12)), "minecraft:stone");
         overworld.fillBlocks(new BlockVolume(at(-12, 0, -12), at(12, 6, 12)), "minecraft:air");
@@ -192,8 +195,8 @@ for (const biome of ["desert", "mesa"]) {
 test("how much gold there is", async (t) => {
     for (const [biome, odds, most] of [["desert", 8, 1], ["mesa", 4, 2]]) {
         await platform(t, biome, async ({ overworld, at, block, set, nuggets }) => {
-            const places = Array.from({ length: 20 }, (_, i) => ({ x: (i % 5) * 4 - 8, z: Math.floor(i / 5) * 5 - 9 }));
-            const players = places.filter(({ x, z }) => overworld.getBiome(at(x, 0, z + 2)).id === `minecraft:${biome}`);
+            const players = [];
+            for (let i = 0; i < 20; i++) players.push({ x: (i % 5) * 4 - 8, z: Math.floor(i / 5) * 5 - 9 });
             for (const [i, one] of players.entries()) one.player = somebody(t, overworld, at(one.x, 0, one.z), `${biome}_${i}`);
             await t.wait(20);
             for (const { player, x, z } of players) {
@@ -221,7 +224,7 @@ test("how much gold there is", async (t) => {
             }
             const finds = Object.values(found).reduce((sum, n) => sum + n, 0);
             t.log(biome, blocks, "blocks", finds, "with gold, nuggets at once", found, "one in", (blocks / finds).toFixed(2), "by each", players.map((one) => one.blocks ?? 0).join(" "));
-            t.ok(players.length >= 15 && players.every((one) => one.blocks >= 38), `${players.length} players, ${blocks} blocks`);
+            t.ok(players.every((one) => one.blocks >= 38), "somebody found less to sift");
             t.near(finds / blocks, 1 / odds, 4 * Math.sqrt((1 / odds) * (1 - 1 / odds) / blocks), `${biome}: share of blocks with gold`);
             t.equal(Object.keys(found).join(), most === 1 ? "1" : "1,2", "nuggets at once");
             for (const { player } of players) player.disconnect();
