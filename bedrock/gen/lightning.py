@@ -87,11 +87,11 @@ def build_wire(pack):
     for shape in range(32):
         arms = {side: shape >> i & 1 for i, side in enumerate(SIDES)}
         tall = shape >> 4
-        # north is the way to lower z, and a box starts in its north-western corner
+        # north is the way to lower z, and the game counts x from the east here
         west, east, north, south = (8 if arms[side] else 3 for side in ("west", "east", "north", "south"))
         climbs = " || ".join([up] + [f"{state(side)} == 'up'" for side in SIDES])
         condition = f"{'' if tall else '!'}({climbs}) && {only(*(side for side in SIDES if arms[side]))}"
-        permutations.append((condition, {"selection_box": {"origin": [-west, 0, -north], "size": [west + east, 16 if tall else 3, north + south]}}))
+        permutations.append((condition, {"selection_box": {"origin": [-east, 0, -north], "size": [west + east, 16 if tall else 3, north + south]}}))
     pack.block("copper_wire", {
         "geometry": model("copper_wire", parts), "material_instances": materials(pack, textures, "opaque"),
         "collision_box": False, "destructible_by_mining": True, "destructible_by_explosion": True,

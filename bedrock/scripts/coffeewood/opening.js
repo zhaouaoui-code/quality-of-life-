@@ -1,11 +1,15 @@
 // The door, the trapdoor and the fence gate: they open by hand and with redstone.
-import { Direction, system } from "@minecraft/server";
-import { blockAt } from "../lib/places.js";
+import { Direction } from "@minecraft/server";
+import { Watch } from "../lib/redstone.js";
 import { AROUND, beside, change, changed, facing, isStable, isWhole, popOff, sound, stateOf, toLeft, toRight } from "./blocks.js";
+import { DOOR, GATE, TRAPDOOR } from "./kinds.js";
 
 /** @typedef {import("@minecraft/server").Block} Block */
 /** @typedef {import("@minecraft/server").Player} Player */
 /** @typedef {import("@minecraft/server").BlockCustomComponent} BlockCustomComponent */
+
+/** @type {Record<string, string>} */
+const SOUNDS = { [DOOR]: "wooden_door", [TRAPDOOR]: "wooden_trapdoor", [GATE]: "fence_gate" };
 
 /** The way that somebody looks. @param {Player} player */
 const wayOf = (player) => /** @type {Direction} */ (AROUND[(Math.round(player.getRotation().y / 90) + 6) % 4]);
@@ -13,52 +17,24 @@ const wayOf = (player) => /** @type {Direction} */ (AROUND[(Math.round(player.ge
 /** All parts of it: two if it is a door. @param {Block} block */
 const partsOf = (block) => block.getParts() ?? [block];
 
-// Whenever a block changes, the game joins it to the redstone beside it anew. Until then its power is given as 0, and nobody tells when it becomes something else.
-const JOINS_IN = 3, WATCH_FOR = 12;
-/** @type {Map<string, {dimension: import("@minecraft/server").Dimension, location: import("@minecraft/server").Vector3, kind: string, joined: number, until: number}>} What has changed or got another signal just now. */
-const watched = new Map();
-let isLooking = false;
-
-/** @param {Block} block @param {string} kind @param {boolean} [hasChanged] */
-function watch(block, kind, hasChanged = false) {
-    // One for both halves of a door
-    const { dimension, location } = partsOf(block)[0], key = `${dimension.id} ${location.x} ${location.y} ${location.z}`, now = system.currentTick;
-    const joined = hasChanged ? now + JOINS_IN : watched.get(key)?.joined ?? now;
-    if (!isLooking) system.run(lookAtAll);
-    isLooking = true;
-    watched.set(key, { dimension, location, kind, joined, until: now + WATCH_FOR });
-    return joined <= now;
-}
-
-function lookAtAll() {
-    isLooking = watched.size > 0;
-    if (!isLooking) return;
-    system.run(lookAtAll);
-    const now = system.currentTick;
-    for (const [key, { dimension, location, kind, joined, until }] of [...watched]) {
-        const block = blockAt(dimension, location);
-        if (!block || until <= now) watched.delete(key);
-        if (block && joined <= now) followSignal(block, kind);
-    }
-}
-
-/** @param {Block} block @param {Record<string, string | boolean>} states @param {string} kind what the sound is called */
-function open(block, states, kind) {
+/** @param {Block} block @param {Record<string, string | boolean>} states */
+function open(block, states) {
     const before = stateOf(block, "open");
     for (const part of partsOf(block)) change(part, states);
-    if (states.open !== before) sound(block, `${states.open ? "open" : "close"}.${kind}`);
-    watch(block, kind, true);
+    if (states.open !== before) sound(block, `${states.open ? "open" : "close"}.${SOUNDS[block.typeId]}`);
+    // One for both halves of a door
+    watch.start(partsOf(block)[0], true);
 }
 
-/** Like the ones of the game it follows each change of the redstone signal, whatever a hand did before. @param {Block} block @param {string} kind */
-function followSignal(block, kind) {
-    const before = stateOf(block, "powered"), powered = partsOf(block).some((part) => (part.getRedstonePower() ?? 0) > 0);
-    // Something else may have taken its place meanwhile
-    if (before !== undefined && powered !== before) open(block, { powered, open: powered }, kind);
-}
+/** Like the ones of the game it follows each change of the redstone signal, whatever a hand did before. */
+const watch = new Watch((block) => {
+    if (!SOUNDS[block.typeId] || !watch.knows(block)) return;
+    const powered = partsOf(block).some((part) => (part.getRedstonePower() ?? 0) > 0);
+    if (powered !== stateOf(block, "powered")) open(block, { powered, open: powered });
+});
 
-/** @param {string} kind @returns {BlockCustomComponent} */
-const follower = (kind) => ({ onRedstoneUpdate: ({ block }) => { if (watch(block, kind)) followSignal(block, kind); } });
+/** @type {BlockCustomComponent} The game also tells it while the land is being unloaded. */
+const follower = { onRedstoneUpdate: ({ block }) => block.isValid && watch.start(partsOf(block)[0]) };
 
 /** @type {BlockCustomComponent} */
 export const trapdoor = {
@@ -66,8 +42,8 @@ export const trapdoor = {
     beforeOnPlayerPlace: (event) => {
         if (AROUND.includes(event.face)) event.permutationToPlace = changed(event.permutationToPlace, { "minecraft:cardinal_direction": event.face.toLowerCase() });
     },
-    onPlayerInteract: ({ block }) => open(block, { open: !stateOf(block, "open") }, "wooden_trapdoor"),
-    ...follower("wooden_trapdoor"),
+    onPlayerInteract: ({ block }) => open(block, { open: !stateOf(block, "open") }),
+    ...follower,
 };
 
 const IS_WALL = /_wall$/;
@@ -81,15 +57,17 @@ export const gate = {
     },
     onNeighborChanged: ({ block }) => {
         const inWall = isInWall(block, facing(block));
-        if (inWall !== stateOf(block, "in_wall")) change(block, { in_wall: inWall });
+        if (inWall === stateOf(block, "in_wall")) return;
+        change(block, { in_wall: inWall });
+        watch.start(block, true);
     },
     // It always opens away from the one who opens it
     onPlayerInteract: ({ block, player }) => {
         const isOpen = stateOf(block, "open"), way = player && wayOf(player);
         if (way && !isOpen && facing(block) === toRight(toRight(way))) change(block, { "minecraft:cardinal_direction": way.toLowerCase() });
-        open(block, { open: !isOpen }, "fence_gate");
+        open(block, { open: !isOpen });
     },
-    ...follower("fence_gate"),
+    ...follower,
 };
 
 const IS_DOOR = /_door$/;
@@ -117,6 +95,6 @@ export const door = {
     onNeighborChanged: ({ block }) => {
         if (stateOf(block, "minecraft:multi_block_part") === 0 && !holdsDoor(block)) popOff(block);
     },
-    onPlayerInteract: ({ block }) => open(block, { open: !stateOf(block, "open") }, "wooden_door"),
-    ...follower("wooden_door"),
+    onPlayerInteract: ({ block }) => open(block, { open: !stateOf(block, "open") }),
+    ...follower,
 };

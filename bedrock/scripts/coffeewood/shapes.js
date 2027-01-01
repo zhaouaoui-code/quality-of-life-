@@ -24,9 +24,10 @@ function corners(y, count) {
 /** A tree of a size, never quite the same. Its places are counted from where the sapling stood. @param {number} size @returns {Tree} */
 export function draw(size) {
     const high = size === 0 ? 2 : 3;
-    const leaves = [...ring(1), ...corners(1, [below(2), 1 + below(2), 3 + below(2)][size] ?? 0), { x: 0, y: high, z: 0 }];
+    const leaves = [...ring(1), ...corners(1, size === 2 ? 3 + below(2) : below(3)), { x: 0, y: high, z: 0 }];
     if (size > 0) leaves.push(...ring(2));
-    if (size === 0 || (size === 2 && below(2))) leaves.push(/** @type {Vector3} */ (ring(high)[below(4)]));
-    else if (size === 2) leaves.push(...corners(2, 1));
+    // One more, so that the crown leans to one side
+    if (size === 0 || below(2)) leaves.push(/** @type {Vector3} */ (ring(high)[below(4)]));
+    else leaves.push(...corners(2, 1));
     return { logs: Array.from({ length: high }, (_, y) => ({ x: 0, y, z: 0 })), leaves };
 }

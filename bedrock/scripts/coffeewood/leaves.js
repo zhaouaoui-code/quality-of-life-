@@ -13,7 +13,7 @@ import { LEAVES } from "./kinds.js";
 const REACH = 6;
 /** A hedge can be endless. */
 const MOST = 300;
-const IS_LOG = /_(log|wood|stem|hyphae)$/;
+const IS_LOG = /_(log|wood)$|(crimson|warped)_(stem|hyphae)$/, IS_OURS = /coffee_(log|wood)$/;
 
 /**
  * Goes from leaf to leaf, those that are nearest first.
@@ -62,13 +62,15 @@ export const leaves = { onBreak: loosen };
 /** @type {import("@minecraft/server").BlockCustomComponent} */
 export const looseLeaves = {
     onTick: ({ block, dimension }) => {
-        let unknown = false;
-        const held = search(dimension, block.location, (found) => {
+        let unknown = false, hangs = false;
+        const isHeld = search(dimension, block.location, (found) => {
             unknown ||= !found;
-            return found !== undefined && IS_LOG.test(found.typeId);
+            hangs ||= IS_LOG.test(found?.typeId ?? "");
+            return IS_OURS.test(found?.typeId ?? "");
         });
-        if (held) change(block, { loose: false });
-        else if (!unknown) fall(block);
+        if (isHeld) change(block, { loose: false });
+        // Nobody tells when the log of another tree is gone, so a leaf that hangs on one goes on looking
+        else if (!unknown && !hangs) fall(block);
     },
 };
 

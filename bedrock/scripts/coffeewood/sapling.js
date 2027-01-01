@@ -1,38 +1,38 @@
 // A coffee sapling grows into a mini tree, by itself when it is light enough, or with bone meal.
 import { BlockPermutation } from "@minecraft/server";
 import { isCreative, useUp } from "../lib/items.js";
-import { playSound, showParticle } from "../lib/places.js";
+import { blockAt, playSound, showParticle } from "../lib/places.js";
 import { add } from "../lib/vectors.js";
+import { blocks, replace } from "../mushrooms/ground.js";
 import { change, stateOf } from "./blocks.js";
 import { LEAVES, LOG, SAPLING } from "./kinds.js";
 import { draw, SIZES } from "./shapes.js";
 
 /** @typedef {import("@minecraft/server").Block} Block */
 
-/** Small plants that give way to a tree. */
-const GIVES_WAY = new Set(["minecraft:short_grass", "minecraft:fern", "minecraft:snow_layer", "minecraft:short_dry_grass", "minecraft:leaf_litter", LEAVES]);
+/** Plants that give way to a tree, as in the Java mod. No leaves, because somebody may have put them there. */
+const GIVES_WAY = blocks(`
+    short_grass tall_grass fern large_fern short_dry_grass tall_dry_grass deadbush bush firefly_bush leaf_litter snow_layer glow_lichen hanging_roots crimson_roots warped_roots nether_sprouts pale_moss_carpet shelf_mushroom
+    dandelion golden_dandelion poppy blue_orchid allium azure_bluet red_tulip orange_tulip white_tulip pink_tulip oxeye_daisy cornflower lily_of_the_valley wither_rose torchflower closed_eyeblossom open_eyeblossom
+    sunflower lilac rose_bush peony pitcher_plant`);
 /** In a tight place it may still fit when it is drawn again. */
 const ATTEMPTS = 4;
 const LIGHT = 9;
 const GROWS = 1 / 7;
 const BONE_MEAL_HELPS = 0.45;
 
+/** @param {Block | undefined} block @returns {block is Block} */
+const hasRoom = (block) => block !== undefined && !block.isWaterlogged && (block.isAir || GIVES_WAY.has(block.typeId));
+
 /** Grows a smaller tree if there is no room for a bigger one, or none at all. It never grows into something else. @param {Block} sapling */
 function grow(sapling) {
-    const { dimension, location } = sapling, { max } = dimension.heightRange;
-    /** @param {import("@minecraft/server").Vector3} place */
-    const hasRoom = (place) => {
-        const at = add(location, place);
-        if (at.y >= max) return false;
-        const block = dimension.getBlock(at);
-        return block !== undefined && (block.isAir || GIVES_WAY.has(block.typeId));
-    };
+    const { dimension, location } = sapling, log = BlockPermutation.resolve(LOG), leaf = BlockPermutation.resolve(LEAVES, { "quality_of_life:natural": true });
     for (let size = Math.floor(Math.random() * SIZES); size >= 0; size--) {
         for (let i = 0; i < ATTEMPTS; i++) {
-            const { logs, leaves } = draw(size);
-            if (![...logs.slice(1), ...leaves].every(hasRoom)) continue;
-            for (const place of logs) dimension.setBlockType(add(location, place), LOG);
-            for (const place of leaves) dimension.setBlockPermutation(add(location, place), BlockPermutation.resolve(LEAVES, { "quality_of_life:natural": true }));
+            const { logs, leaves } = draw(size), trunk = logs.slice(1).map((place) => blockAt(dimension, add(location, place))), crown = leaves.map((place) => blockAt(dimension, add(location, place)));
+            if (!trunk.every(hasRoom) || !crown.every(hasRoom)) continue;
+            for (const block of [sapling, ...trunk]) replace(block, log);
+            for (const block of crown) replace(block, leaf);
             return;
         }
     }

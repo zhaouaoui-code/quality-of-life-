@@ -1,8 +1,9 @@
 // The button and the pressure plate.
-import { Direction, system } from "@minecraft/server";
+import { Direction, GameMode, Player, system } from "@minecraft/server";
 import { blockAt } from "../lib/places.js";
 import { add } from "../lib/vectors.js";
 import { beside, change, isStable, isWhole, OPPOSITE, popOff, sound, stateOf, STEP } from "./blocks.js";
+import { BUTTON } from "./kinds.js";
 
 /** @typedef {import("@minecraft/server").Block} Block */
 /** @typedef {import("@minecraft/server").BlockCustomComponent} BlockCustomComponent */
@@ -10,7 +11,6 @@ import { beside, change, isStable, isWhole, OPPOSITE, popOff, sound, stateOf, ST
 /** A button of wood stays in for so many ticks, and longer while an arrow is stuck in it. */
 const PRESSED_FOR = 30;
 const LET_GO = "quality_of_life:let_go";
-const BUTTON = "quality_of_life:coffee_button";
 const ARROWS = new Set(["minecraft:arrow", "minecraft:thrown_trident"]);
 /** A plate also lies on these, although their top is narrow. */
 const IS_POST = /(_|:)(fence|wall|glass_pane|bars)$/;
@@ -35,8 +35,9 @@ export const button = {
         if (!isWhole(beside(event.block, OPPOSITE[side]), side)) event.cancel = true;
     },
     onNeighborChanged: ({ block }) => {
-        const side = sideOf(block);
-        if (!isWhole(beside(block, OPPOSITE[side]), side)) popOff(block);
+        const side = sideOf(block), support = beside(block, OPPOSITE[side]);
+        // It may be on land that isn't loaded
+        if (support && !isWhole(support, side)) popOff(block);
     },
     onPlayerInteract: ({ block }) => {
         if (!stateOf(block, "pressed")) press(block);
@@ -64,6 +65,16 @@ export function pressByArrow(event) {
 /** @param {Block} block */
 const holdsPlate = (block) => isStable(block.below()) || IS_POST.test(block.below()?.typeId ?? "");
 
+/** How far from the edge of its block a plate begins, and how high it feels something. */
+const EDGE = 1 / 8, HEIGHT = 1 / 4;
+
+/** Whether something is on a plate, and not only somewhere in the same block. @param {Block} block */
+const isSteppedOn = (block) => block.dimension.getEntitiesAtBlockLocation(block.location).some((entity) => {
+    if (entity instanceof Player && entity.getGameMode() === GameMode.Spectator) return false;
+    const { center, extent } = entity.getAABB(), middle = block.center();
+    return center.y - extent.y < block.y + HEIGHT && Math.abs(center.x - middle.x) < extent.x + 0.5 - EDGE && Math.abs(center.z - middle.z) < extent.z + 0.5 - EDGE;
+});
+
 /** @type {BlockCustomComponent} */
 export const plate = {
     beforeOnPlayerPlace: (event) => {
@@ -73,9 +84,11 @@ export const plate = {
         if (!holdsPlate(block)) popOff(block);
     },
     onTick: ({ block }) => {
-        const before = stateOf(block, "pressed"), pressed = block.dimension.getEntitiesAtBlockLocation(block.location).length > 0;
+        const before = stateOf(block, "pressed");
         // A piston may have taken its place meanwhile
-        if (before === undefined || pressed === before) return;
+        if (before === undefined) return;
+        const pressed = isSteppedOn(block);
+        if (pressed === before) return;
         change(block, { pressed });
         sound(block, `click_${pressed ? "on" : "off"}.wooden_pressure_plate`, 1);
     },

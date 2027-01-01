@@ -1,7 +1,7 @@
 // A resistor stops lightning until a redstone signal opens it. The next signal closes it again, like a copper bulb changes its light.
 // Lightning runs straight through it, and redstone comes in at the other two sides. It turns by itself to fit what is beside it.
-import { system } from "@minecraft/server";
-import { blockAt, playSound } from "../lib/places.js";
+import { playSound } from "../lib/places.js";
+import { Watch } from "../lib/redstone.js";
 import { sparks } from "./looks.js";
 import { noteChange } from "./net.js";
 import { AROUND, BATTERY, beside, COIL, isMetal, isRod, RESISTOR, stateOf, WIRE } from "./parts.js";
@@ -16,8 +16,6 @@ const WIRE_PULL = 5;
 const REDSTONE_PULL = 2;
 const COPPER_PULL = 1;
 
-/** After so many ticks a change has reached everything beside it. */
-const REDSTONE_DELAY = 4;
 /** Everything that gives a redstone signal, or leads one. */
 const REDSTONE = /redstone_(wire|block|torch)|lever$|button$|pressure_plate$|daylight_detector|observer|repeater|comparator|tripwire_hook|target$|trapped_chest|sculk_sensor|lectern|detector_rail|jukebox/;
 /** @param {string} type */
@@ -52,13 +50,15 @@ function isGivenPower(block, way) {
     return GIVES.test(type) || (GIVES_AHEAD.test(type) && other?.permutation.getState("minecraft:cardinal_direction") === way.name);
 }
 /**
- * Whether power comes in at one of these sides. What the block itself knows about that is only needed for all the rest, such as a stone with a lever on its back:
+ * Whether power comes in at one of these sides, or undefined as long as nobody can tell. What the block itself knows about that is only needed for all the rest, such as a stone with a lever on its back:
  * if land with redstone on it is unloaded just when a block changes, the game tells that block nothing about redstone until it changes again.
  * @param {Block} block @param {Axis} axis
  */
 function hasSignal(block, axis) {
     const ways = findPower(block, axis);
-    return ways.some((way) => isGivenPower(block, way)) || (ways.length > 0 && (block.getRedstonePower() ?? 0) > 0);
+    if (!ways.length) return false;
+    if (ways.some((way) => isGivenPower(block, way)) || (block.getRedstonePower() ?? 0) > 0) return true;
+    return watch.knows(block) ? false : undefined;
 }
 
 /** @param {Block} block */
@@ -69,6 +69,7 @@ function change(block, states) {
     let { permutation } = block;
     for (const [name, value] of Object.entries(states)) permutation = permutation.withState(/** @type {any} */ (name), /** @type {any} */ (value));
     block.setPermutation(permutation);
+    watch.start(block, true);
     // Lightning doesn't care about the signal itself
     if (AXIS in states || OPEN in states) noteChange(block);
 }
@@ -76,7 +77,7 @@ function change(block, states) {
 /** Every new signal opens or closes it. @param {Block} block */
 function checkSignal(block) {
     const powered = hasSignal(block, axisOf(block));
-    if (powered === stateOf(block, POWERED)) return;
+    if (powered === undefined || powered === stateOf(block, POWERED)) return;
     if (!powered) {
         change(block, { [POWERED]: false });
         return;
@@ -87,6 +88,8 @@ function checkSignal(block) {
     playSound(block.dimension, open ? "block.copper_bulb.turn_on" : "block.copper_bulb.turn_off", middle, { pitch: 1.2 });
     sparks(block.dimension, middle, 4, 0.15);
 }
+
+const watch = new Watch((block) => block.typeId === RESISTOR && checkSignal(block));
 
 /** Turns it, if its new neighbors want that. @param {Block} block @param {import("@minecraft/server").NeighborChange[]} changes */
 function turn(block, changes) {
@@ -118,15 +121,9 @@ export const resistor = {
         if (block.typeId !== RESISTOR) return;
         // Only the kinds of the blocks turn it
         if (changes.some(({ previousPermutation: before, blockPermutation: after }) => before.type.id !== after.type.id)) turn(block, changes);
-        checkSignal(block);
         // Redstone needs a moment to come and go
-        const { dimension, location } = block;
-        system.runTimeout(() => {
-            const same = blockAt(dimension, location);
-            if (same?.typeId === RESISTOR) checkSignal(same);
-        }, REDSTONE_DELAY);
+        watch.start(block);
     },
-    onRedstoneUpdate({ block }) {
-        if (block.typeId === RESISTOR) checkSignal(block);
-    },
+    /** The game also tells it while the land is being unloaded. */
+    onRedstoneUpdate: ({ block }) => block.isValid && watch.start(block),
 };

@@ -1,6 +1,7 @@
 // The wood of coffee trees, and the mini trees themselves.
 import { system, world } from "@minecraft/server";
 import { stripLog } from "../coffeewood/bark.js";
+import { isNextUse } from "../coffeewood/held.js";
 import { LEAVES, SAPLING, SLAB, STRIPPED } from "../coffeewood/kinds.js";
 import { addFortune, leaves, looseLeaves, loosen } from "../coffeewood/leaves.js";
 import { door, gate, trapdoor } from "../coffeewood/opening.js";
@@ -19,15 +20,15 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
 });
 
 world.beforeEvents.playerInteractWithBlock.subscribe((event) => {
-    const { block, isFirstEvent, itemStack: stack, player } = event;
+    const { block, itemStack: stack, player } = event;
     if (event.cancel || !stack) return;
     if (stack.typeId === SLAB) addSlab(event);
     else if (STRIPPED[block.typeId] && stack.hasTag("minecraft:is_axe") && mayBuild(player)) {
         event.cancel = true;
-        if (isFirstEvent) system.run(() => player.isValid && stripLog(player, block));
+        if (isNextUse(event)) system.run(() => player.isValid && stripLog(player, block));
     } else if (block.typeId === SAPLING && stack.typeId === "minecraft:bone_meal" && mayBuild(player)) {
         event.cancel = true;
-        if (isFirstEvent) system.run(() => player.isValid && giveBoneMeal(player, block));
+        if (isNextUse(event)) system.run(() => player.isValid && giveBoneMeal(player, block));
     } else if (holdsNot(event)) event.cancel = true;
 });
 world.afterEvents.playerBreakBlock.subscribe(addFortune, { blockTypes: [LEAVES] });

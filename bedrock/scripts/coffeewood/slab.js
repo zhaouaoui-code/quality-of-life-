@@ -1,7 +1,8 @@
 // Two slabs in one place become one whole block.
-import { Direction, system } from "@minecraft/server";
+import { Direction, system, world } from "@minecraft/server";
 import { drop, isCreative, mayBuild, useUp } from "../lib/items.js";
 import { beside, change, sound, stateOf } from "./blocks.js";
+import { isNextUse } from "./held.js";
 import { SLAB } from "./kinds.js";
 
 /** @typedef {import("@minecraft/server").Block} Block */
@@ -33,11 +34,11 @@ function isInTheWay(slab) {
 
 /** @param {import("@minecraft/server").PlayerInteractWithBlockBeforeEvent} event */
 export function addSlab(event) {
-    const { block, blockFace, isFirstEvent, player } = event;
+    const { block, blockFace, player } = event;
     const slab = findHalf(block, blockFace, player.isSneaking);
     if (!slab) return;
     event.cancel = true;
-    if (!isFirstEvent || !mayBuild(player)) return;
+    if (!mayBuild(player) || !isNextUse(event)) return;
     system.run(() => {
         if (!player.isValid || !isHalf(slab) || isInTheWay(slab)) return;
         if (slab.isWaterlogged) slab.setWaterlogged(false);
@@ -55,6 +56,6 @@ export const slab = {
 
 /** With Silk Touch the game only drops one of the two. @param {import("@minecraft/server").PlayerBreakBlockAfterEvent} event */
 export function dropSecond({ block, brokenBlockPermutation, dimension, itemStackBeforeBreak, player }) {
-    if (stateOf(brokenBlockPermutation, "double") && !isCreative(player) && itemStackBeforeBreak?.getComponent("minecraft:enchantable")?.hasEnchantment("silk_touch")) drop(dimension, block.center(), SLAB);
+    if (stateOf(brokenBlockPermutation, "double") && !isCreative(player) && world.gameRules.doTileDrops && itemStackBeforeBreak?.getComponent("minecraft:enchantable")?.hasEnchantment("silk_touch")) drop(dimension, block.center(), SLAB);
 }
 

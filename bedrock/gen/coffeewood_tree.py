@@ -71,6 +71,8 @@ def leaves(pack):
         "map_color": "#007c00",
         "flammable": {"catch_chance_modifier": 30, "destroy_chance_modifier": 60, "lava_flammable": "always"},
         "movable": {"movement_type": "popped"},
+        "connection_rule": {"accepts_connections_from": "none"},
+        "chest_obstruction": {"obstruction_rule": "never"},
         "liquid_detection": {"detection_rules": [{"liquid_type": "water", "can_contain_liquid": True}]},
         "tags": ["minecraft:is_hoe_item_destructible", "minecraft:is_shears_item_destructible", "not_feature_replaceable"],
         "loot": "loot_tables/quality_of_life/blocks/coffee_leaves.json",
@@ -105,6 +107,7 @@ def sapling(pack):
         "embedded_visual": look,
         "flower_pottable": {},
         "collision_box": False,
+        "connection_rule": {"accepts_connections_from": "none"},
         "selection_box": {"origin": [-5, 0, -5], "size": [10, 13, 10]},
         "destructible_by_mining": {"base_time_to_destroy": 0},
         "destructible_by_explosion": {"explosion_resistance": 0},
@@ -123,26 +126,25 @@ def sapling(pack):
 
 
 def shapes():
-    """All crowns that a coffee tree can have, as (how many logs, where the leaves are). The same as in Java and in scripts/coffeewood/shapes.js, without those that are only turned."""
+    """All crowns that a coffee tree can have, as (how big it is, how many logs, where the leaves are). The same as in Java and in scripts/coffeewood/shapes.js, without those that are only turned."""
     def ring(y, corners=()):
         return [(x, y, z) for x, z in (*SIDES, *corners)]
 
     drawn = []
-    for count in (0, 1):
-        drawn += [(2, [*ring(1, corners), (0, 2, 0), (x, 2, z)]) for corners in combinations(CORNERS, count) for x, z in SIDES]
-    for count in (1, 2):
-        drawn += [(3, [*ring(1, corners), *ring(2), (0, 3, 0)]) for corners in combinations(CORNERS, count)]
-    for count in (3, 4):
-        drawn += [(3, [*ring(1, corners), *ring(2), (0, 3, 0), (x, 3, z)]) for corners in combinations(CORNERS, count) for x, z in SIDES]
-        drawn += [(3, [*ring(1, corners), *ring(2, [corner]), (0, 3, 0)]) for corners in combinations(CORNERS, count) for corner in CORNERS]
+    for size, logs, counts in (("small", 2, (0, 1, 2)), ("mid", 3, (0, 1, 2)), ("big", 3, (3, 4))):
+        for corners in (some for count in counts for some in combinations(CORNERS, count)):
+            crown = [*ring(1, corners), *(ring(2) if logs == 3 else []), (0, logs, 0)]
+            # One more, so that it leans to one side
+            more = [(x, logs, z) for x, z in SIDES] + ([(x, 2, z) for x, z in CORNERS] if logs == 3 else [])
+            drawn += [(size, logs, [*crown, one]) for one in more]
     seen, different = set(), []
-    for logs, crown in drawn:
+    for size, logs, crown in drawn:
         turns = [frozenset(crown)]
         for _ in range(3):
             turns.append(frozenset((-z, y, x) for x, y, z in turns[-1]))
         if seen.isdisjoint(turns):
             seen.add(turns[0])
-            different.append((logs, crown))
+            different.append((size, logs, crown))
     return different
 
 
@@ -153,7 +155,7 @@ def growing_wild(pack):
         {"name": full("coffee_leaves"), "states": {full("natural"): Byte(1), full("loose"): Byte(0)}, "version": VERSION},
     ]
     by_size = {}
-    for logs, crown in shapes():
+    for size, logs, crown in shapes():
         high = logs + 1
         # Everything else stays as it is
         cells = [-1] * (9 * high)
@@ -161,7 +163,6 @@ def growing_wild(pack):
             cells[((x + 1) * high + y) * 3 + z + 1] = 1
         for y in range(logs):
             cells[(high + y) * 3 + 1] = 0
-        size = "small" if logs == 2 else "mid" if len(crown) < 12 else "big"
         names = by_size.setdefault(size, [])
         name = f"coffee_tree_{size}_{len(names) + 1}"
         names.append(name)
@@ -177,7 +178,7 @@ def growing_wild(pack):
             "constraints": {"block_intersection": {"block_allowlist": [f"minecraft:{plant}" for plant in PLANTS]}},
         }})
     # Each size is as common as the others, as in Java
-    worth = {size: 30 // len(names) for size, names in by_size.items()}
+    worth = {size: 110 // len(names) for size, names in by_size.items()}
     pack.behavior("features/coffee_tree_shape.json", {"format_version": "1.13.0", "minecraft:weighted_random_feature": {
         "description": {"identifier": full("coffee_tree_shape")},
         "features": [[full(name), worth[size]] for size, names in by_size.items() for name in names],

@@ -141,8 +141,8 @@ test("snow lies on coffee wood as on other wood", async (t) => {
         fence: [{}, {}], fence_gate: [{}, {}], "open fence_gate": [{ open_bit: true }, { [`${Q}open`]: true }], trapdoor: [{}, {}], "top trapdoor": [{ upside_down_bit: true }, top], "open trapdoor": [{ open_bit: true }, { [`${Q}open`]: true }],
         pressure_plate: [{}, {}], button: [{ facing_direction: 1 }, { "minecraft:block_face": "up" }], leaves: [{}, {}],
     };
-    const place = await findBiome("snowy_plains"), names = Object.keys(kinds), y = 120;
-    t.ok(place, "there are no snowy plains");
+    const place = await findBiome("ice_plains"), names = Object.keys(kinds), y = 120;
+    t.ok(place, "there are no ice plains");
     const middle = { x: Math.floor(place.x / 16) * 16, z: Math.floor(place.z / 16) * 16 };
     await visit(middle, async (overworld) => {
         t.cleanup.push(() => overworld.runCommand("weather clear"));

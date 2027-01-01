@@ -1,5 +1,5 @@
 // What all blocks of coffee wood have in common.
-import { Direction } from "@minecraft/server";
+import { Direction, world } from "@minecraft/server";
 import { drop } from "../lib/items.js";
 import { playSound } from "../lib/places.js";
 import { STAIRS } from "./kinds.js";
@@ -105,5 +105,5 @@ export const clear = (block) => block.setType(block.isWaterlogged ? "minecraft:w
 export function popOff(block) {
     const { dimension, typeId } = block, middle = block.center();
     clear(block);
-    drop(dimension, middle, typeId);
+    if (world.gameRules.doTileDrops) drop(dimension, middle, typeId);
 }

@@ -438,6 +438,32 @@ test("resistors count every quick signal, like copper bulbs", async (t) => {
     t.equal(JSON.stringify(missed), "{}", "signals missed");
 }, { ticks: 3000 });
 
+test("resistors don't count a signal twice that only gets stronger and weaker", async (t) => {
+    const BULB = "minecraft:copper_bulb", places = [[-9, false, false], [-3, true, false], [3, false, true], [9, true, true]], turned = [0, 0, 0, 0];
+    for (const [x, ours, throughStone] of places) {
+        const y = throughStone ? 1 : 0;
+        if (ours) for (const dx of [-1, 1]) t.set(x + dx, 0, 0, WIRE);
+        t.set(x, 0, 0, ours ? RESISTOR : BULB, ours ? { [`${Q}axis`]: "x" } : {});
+        if (throughStone) t.fill(x - 1, 0, 1, x + 1, 0, 3, "minecraft:stone");
+        t.fill(x, y, 1, x, y, 2, "minecraft:redstone_wire");
+        t.set(x, y, 3, "minecraft:redstone_block");
+    }
+    await t.wait(20);
+    const open = () => places.map(([x, ours]) => (ours ? state(t.block(x, 0, 0), "open") : t.block(x, 0, 0).permutation.getState("lit")));
+    t.equal(open().join(), "true,true,true,true", "the signal that is always there");
+    for (let round = 0; round < 40; round++) {
+        const before = open();
+        for (const [x,, throughStone] of places) t.set(x - 1, throughStone ? 1 : 0, 1, round % 2 ? "minecraft:air" : "minecraft:redstone_block");
+        for (let i = 0; i < 1 + round % 7; i++) {
+            await t.wait(1);
+            open().forEach((is, k) => { if (is !== before[k]) turned[k]++; });
+        }
+    }
+    await t.wait(20);
+    t.log("turned by a signal that never stops:", turned);
+    t.equal(`${turned.join()} ${open().join()}`, "0,0,0,0 true,true,true,true", "how often they turned");
+}, { ticks: 600 });
+
 test("players place resistors and batteries", async (t) => {
     const player = t.player(0, 0, 0);
     await t.wait(10);

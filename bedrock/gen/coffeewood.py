@@ -14,6 +14,10 @@ HALF = "q.block_state('minecraft:vertical_half')"
 BURNS = {"catch_chance_modifier": 5, "destroy_chance_modifier": 20, "lava_flammable": "always"}
 WATER = {"detection_rules": [{"liquid_type": "water", "can_contain_liquid": True}]}
 DRY = {"detection_rules": [{"liquid_type": "water", "can_contain_liquid": False}]}
+# Fences, panes and walls don't hold on to it
+ALONE = {"accepts_connections_from": "none"}
+# A chest below it opens, although something is in the way of its lid
+LETS_OPEN = {"obstruction_rule": "never"}
 
 
 def build(pack):
@@ -121,6 +125,7 @@ def stairs(pack):
         **look,
         "flammable": BURNS,
         "support": {"shape": "stair"},
+        "chest_obstruction": LETS_OPEN,
         "liquid_detection": WATER,
     }, block_tags=["wood", "minecraft:cornerable_stairs"], traits={
         "minecraft:placement_direction": {"enabled_states": ["minecraft:corner_and_cardinal_direction"], "blocks_to_corner_with": [{"tags": "q.any_tag('minecraft:cornerable_stairs')"}]},
@@ -144,12 +149,13 @@ def slab(pack):
     wooden(pack, "coffee_slab", "slab", {
         **look, **room(0, 8),
         "flammable": BURNS,
+        "connection_rule": ALONE,
         "liquid_detection": WATER,
         full("coffee_slab"): {},
     }, fuel=7.5, tags=["minecraft:wooden_slabs"], block_tags=["wood"], states={"double": [False, True]},
         traits={"minecraft:placement_position": {"enabled_states": ["minecraft:vertical_half"]}}, permutations=[
             (f"{HALF} == 'top'", room(8, 16)),
-            (state("double"), {**room(0, 16), "loot": loot, "liquid_detection": DRY, "light_dampening": 15, "redstone_conductivity": {"redstone_conductor": True}}),
+            (state("double"), {**room(0, 16), "connection_rule": {"accepts_connections_from": "all"}, "loot": loot, "liquid_detection": DRY, "light_dampening": 15, "redstone_conductivity": {"redstone_conductor": True}}),
         ])
 
 
@@ -179,6 +185,7 @@ def fence(pack):
         "flammable": BURNS,
         "connection_rule": {"accepts_connections_from": "only_fences"},
         "support": {"shape": "fence"},
+        "chest_obstruction": LETS_OPEN,
         "precipitation_interactions": {"precipitation_behavior": "obstruct_rain"},
         "leashable": {"offset": [0, 12, 0]},
         "liquid_detection": WATER,
@@ -197,6 +204,7 @@ def gate(pack):
         "collision_box": [{"min": [0, 0, 6], "max": [16, 24, 10]}],
         "selection_box": area([0, 0, 6], [16, 16, 10]),
         "flammable": BURNS,
+        "chest_obstruction": LETS_OPEN,
         "precipitation_interactions": {"precipitation_behavior": "obstruct_rain"},
         "liquid_detection": WATER,
         "redstone_consumer": {"min_power": 0},
@@ -226,7 +234,7 @@ def door(pack):
         **room([0, 0, 13], [16, 16, 16]),
         "light_dampening": 0,
         "movable": {"movement_type": "popped"},
-        "connection_rule": {"accepts_connections_from": "none"},
+        "connection_rule": ALONE,
         "precipitation_interactions": {"precipitation_behavior": "obstruct_rain"},
         "liquid_detection": WATER,
         "redstone_consumer": {"min_power": 0},
@@ -263,7 +271,8 @@ def trapdoor(pack):
         "collision_box": [{"min": [0, 0, 0], "max": [16, models.TRAPDOOR, 16]}],
         "selection_box": area([0, 0, 0], [16, models.TRAPDOOR, 16]),
         "light_dampening": 0,
-        "connection_rule": {"accepts_connections_from": "none"},
+        "connection_rule": ALONE,
+        "chest_obstruction": LETS_OPEN,
         "precipitation_interactions": {"precipitation_behavior": "obstruct_rain"},
         "liquid_detection": WATER,
         "redstone_consumer": {"min_power": 0},
@@ -292,7 +301,7 @@ def plate(pack):
     wooden(pack, "coffee_pressure_plate", "pressurePlate", {
         **look, **signal(0, "down"),
         "collision_box": False,
-        "connection_rule": {"accepts_connections_from": "none"},
+        "connection_rule": ALONE,
         "selection_box": area([1, 0, 1], [15, 1, 15]),
         "movable": {"movement_type": "popped"},
         "liquid_detection": WATER,
@@ -312,6 +321,7 @@ def button(pack):
         **look, **signal(0, "south", transform_relative=True),
         "item_visual": {"geometry": "geometry.quality_of_life.coffee_button_item", "material_instances": look["material_instances"]},
         "collision_box": False,
+        "connection_rule": ALONE,
         "selection_box": area([5, 6, 14], [11, 10, 16]),
         "movable": {"movement_type": "popped"},
         "liquid_detection": WATER,
@@ -324,6 +334,8 @@ def button(pack):
 
 
 def recipes(pack):
+    leaves = {"description": {"identifier": full("leaf_litter_from_coffee_leaves")}, "tags": ["furnace"], "input": full("coffee_leaves"), "output": "minecraft:leaf_litter", "unlock": [{"item": full("coffee_leaves")}]}
+    pack.behavior("recipes/leaf_litter_from_coffee_leaves.json", {"format_version": "1.20.10", "minecraft:recipe_furnace": leaves})
     boards, stick = {"P": full("coffee_planks")}, {"S": "stick"}
     for name in LOGS:
         pack.shaped(f"coffee_planks_from_{name}", ["L"], {"L": full(name)}, "coffee_planks", 4)

@@ -990,9 +990,9 @@ test("the same things press a plate as one of the game", async (t) => {
     };
     for (const height of [0, 0.1, 0.2, 0.24, 0.26, 0.3, 0.5, 0.9]) await hold(`a pig ${height} above the ground`, [0, height, 0]);
     // It is 0.9 wide
-    for (const way of [0.85, 0.88, 0.92, 0.94, 0.96, 1]) await hold(`a pig ${way} beside the middle`, [way, 0, 0]);
+    for (const way of [0.78, 0.81, 0.84, 0.86, 0.88, 0.92, 0.94, 0.96, 1]) await hold(`a pig ${way} beside the middle`, [way, 0, 0]);
     const entity = (type) => () => t.dimension.spawnEntity(type, t.at(0.5, 3, 5));
-    for (const type of ["xp_orb", "arrow", "snowball", "bat", "armor_stand", "area_effect_cloud", "minecart"]) await hold(type, [0, 0.05, 0], entity(M + type));
+    for (const type of ["xp_orb", "arrow", "snowball", "bat", "armor_stand", "minecart"]) await hold(type, [0, 0.05, 0], entity(M + type));
     await hold("an item", [0, 0.05, 0], () => t.dimension.spawnItem(new ItemStack("minecraft:dirt"), t.at(0.5, 3, 5)));
     for (const mode of [GameMode.Creative, GameMode.Spectator]) await hold(`a player in ${mode} mode`, [0, 0.05, 0], () => t.player(4, 0, 12, { mode }));
     t.log("pressed:", result);
@@ -1053,17 +1053,17 @@ test("what can stand on what", async (t) => {
     t.equal(JSON.stringify(differ), "{}", "what stands on something else than the one of the game");
 }, { ticks: 9000 });
 
-const SIDES = { Up: [0, 1, 0], Down: [0, -1, 0], North: [0, 0, -1], South: [0, 0, 1], West: [-1, 0, 0], East: [1, 0, 0] };
+const SIDES = { Up: [0, 1, 0], Down: [0, -1, 0], "Down above a hole": [0, -1, 0], North: [0, 0, -1], South: [0, 0, 1], West: [-1, 0, 0], East: [1, 0, 0] };
 // What is attached to something, and things that only need a block
-const THINGS = ["torch", "ladder", "stone_button", "lever", "rail", "redstone", "repeater", "lantern", "white_carpet", "candle", "tripwire_hook", "bell", "oak_sign", "white_banner", "glow_lichen", "vine", "frame", "flower_pot", "snow_layer", "cake", "iron_door",
-    "stone_pressure_plate", "amethyst_cluster", "pointed_dripstone", "oak_hanging_sign", "spore_blossom", "hanging_roots", "sculk_vein", "resin_clump", "leaf_litter", "turtle_egg", "sea_pickle", "skeleton_skull", "end_rod", "iron_chain", "string", "big_dripleaf", "bed"];
+const THINGS = ["torch", "ladder", "stone_button", "lever", "rail", "redstone", "repeater", "lantern", "white_carpet", "candle", "tripwire_hook", "bell", "oak_sign", "banner", "glow_lichen", "vine", "frame", "flower_pot", "snow_layer", "cake", "iron_door",
+    "stone_pressure_plate", "amethyst_cluster", "pointed_dripstone", "oak_hanging_sign", "spore_blossom", "hanging_roots", "sculk_vein", "resin_clump", "leaf_litter", "turtle_egg", "sea_pickle", "skeleton_skull", "end_rod", "iron_chain", "string", "big_dripleaf", "bed", "tube_coral_fan", "glow_berries", "weeping_vines", "twisting_vines", "small_amethyst_bud", "white_candle", "soul_torch", "golden_rail", "comparator"];
 
 test("what hangs on coffee wood", async (t) => {
     const differ = {}, cases = [], known = THINGS.filter((thing) => ItemTypes.get(M + thing));
     if (known.length < THINGS.length) t.log("there is no", THINGS.filter((thing) => !known.includes(thing)));
     for (const kind of Object.keys({ ...TWINS, ...STANDING })) {
         if (kind === "log" || kind === "double slab") continue;
-        for (const side of Object.keys(SIDES)) for (const thing of known) if (!(side === "Down" && STANDING[kind])) cases.push([kind, side, thing]);
+        for (const side of Object.keys(SIDES)) for (const thing of known) if (!(side.startsWith("Down") && STANDING[kind])) cases.push([kind, side, thing]);
     }
     const all = cases.length;
     let hanging = 0;
@@ -1071,18 +1071,20 @@ test("what hangs on coffee wood", async (t) => {
         const players = [0, 6].map((more) => t.player(x + more, 0, 0, { mode: GameMode.Creative }));
         await t.wait(10);
         for (let next = cases.shift(); next; next = cases.shift()) {
-            const [kind, side, thing] = next, [dx, dy, dz] = SIDES[side], stands = kind in STANDING || kind === "pressure_plate", y = kind.endsWith("door") ? 2 : 1;
+            const [kind, side, thing] = next, [dx, dy, dz] = SIDES[side], stands = kind in STANDING || kind === "pressure_plate", y = / door$/.test(kind) ? 2 : 1;
             const hangs = await Promise.all(players.map(async (player, i) => {
                 const at = x + i * 6;
                 t.fill(at - 1, 0, 1, at + 1, 3, 3, "minecraft:air");
+                t.set(at, -1, 2, side.endsWith("hole") ? "minecraft:air" : "minecraft:stone");
                 if (stands) t.set(at, 0, 2, "minecraft:grass_block");
                 setTwin(t, at, 1, 2, kind, i > 0);
                 player.isSneaking = true;
-                await put(t, player, new ItemStack(M + thing), [at, y, 2], Direction[side], "south", side === "Up" ? 1 : 0.5);
-                return !t.block(at + dx, y + dy, 2 + dz).isAir;
+                await put(t, player, new ItemStack(M + thing), [at, y, 2], Direction[side.split(" ")[0]], "south", side === "Up" ? 1 : 0.5);
+                const { isAir, typeId, permutation } = t.block(at + dx, y + dy, 2 + dz);
+                return isAir ? "" : `${typeId} ${JSON.stringify(permutation.getAllStates())}`;
             }));
             if (hangs[0]) hanging++;
-            if (hangs[0] !== hangs[1]) (differ[`${kind} ${side}`] ??= []).push(`${hangs[1] ? "only ours" : "only theirs"}: ${thing}`);
+            if (hangs[0] !== hangs[1]) (differ[`${kind} ${side}`] ??= []).push(!hangs[0] ? `only ours: ${thing}` : !hangs[1] ? `only theirs: ${thing}` : hangs.join(" and ours "));
         }
     }));
     t.log(all, "cases,", hanging, "things hang on the wood of the game, unlike theirs:");
@@ -1234,8 +1236,8 @@ test("plants make way for a tree, but not the leaves of a hedge", async (t) => {
         t.set(0, 0, 4, SAPLING);
     };
     const stays = [];
-    const beside = ["tall_grass", "large_fern", "tall_dry_grass", "sunflower", "lilac", "rose_bush", "peony", "pitcher_plant"];
-    const above = ["short_grass", "fern", "deadbush", "bush", "firefly_bush", "short_dry_grass", "leaf_litter", "dandelion", "poppy", "blue_orchid", "allium", "azure_bluet", "red_tulip", "orange_tulip", "white_tulip", "pink_tulip", "oxeye_daisy", "cornflower",
+    const beside = ["tall_grass", "large_fern", "sunflower", "lilac", "rose_bush", "peony", "pitcher_plant"];
+    const above = ["short_grass", "fern", "deadbush", "bush", "firefly_bush", "short_dry_grass", "tall_dry_grass", "leaf_litter", "dandelion", "poppy", "blue_orchid", "allium", "azure_bluet", "red_tulip", "orange_tulip", "white_tulip", "pink_tulip", "oxeye_daisy", "cornflower",
         "lily_of_the_valley", "wither_rose", "torchflower", "closed_eyeblossom", "open_eyeblossom", "golden_dandelion"];
     for (const type of beside) {
         clear();
