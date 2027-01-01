@@ -959,23 +959,27 @@ public class DashPlaythroughTest extends Playthrough {
 		context.waitTicks(4);
 	}
 
+	private static void carryIngredients(ServerPlayer player) {
+		player.getInventory().setItem(1, slashKatana());
+		player.getInventory().setItem(2, new ItemStack(Katanas.PUREST_IRON_INGOT, 4));
+		player.getInventory().setItem(3, new ItemStack(Elementals.GRAZE_ROD));
+		player.getInventory().setItem(4, new ItemStack(Elementals.WAVE_ROD));
+	}
+
 	/** Both katanas beside each other: in the hands, in the inventory and on the crafting table. */
 	private void showItems() {
 		clear();
 		stand(HERE, AHEAD, dashKatana(), slashKatana());
 		photographWithHud("dash-katana-and-slash-katana-in-the-hands");
-		server(level -> {
-			player().getInventory().setItem(1, slashKatana());
-			player().getInventory().setItem(2, new ItemStack(Katanas.PUREST_IRON_INGOT, 4));
-			player().getInventory().setItem(3, new ItemStack(Elementals.GRAZE_ROD));
-			player().getInventory().setItem(4, new ItemStack(Elementals.WAVE_ROD));
-		});
+		server(level -> carryIngredients(player()));
 		context.waitTicks(3);
 		clearToasts();
 		photographItem(36, "dash-katana-in-the-inventory");
 		photographItem(37, "dash-slash-katana-in-the-inventory");
 
 		for (boolean dashes : new boolean[] {true, false}) {
+			// The game gives back what was on the table.
+			server(level -> carryIngredients(player()));
 			server(level -> player().openMenu(new SimpleMenuProvider((id, inventory, player) -> {
 				CraftingMenu menu = new CraftingMenu(id, inventory, ContainerLevelAccess.create(level, player.blockPosition())) {
 					@Override
