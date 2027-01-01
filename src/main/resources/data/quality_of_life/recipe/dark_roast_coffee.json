@@ -1,6 +1,7 @@
 {
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
+  "group": "dark_roast_coffee",
   "ingredients": [
     {
       "fabric:type": "fabric:components",

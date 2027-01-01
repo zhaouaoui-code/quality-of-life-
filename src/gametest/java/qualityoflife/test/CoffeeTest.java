@@ -102,15 +102,19 @@ public class CoffeeTest {
 	}
 
 	static Reader player(GameTestHelper helper, ItemStack stack) {
-		ServerLevel level = helper.getLevel();
+		Reader player = join(helper.getLevel());
+		player.snapTo(helper.absoluteVec(new Vec3(3.5, 1.0, 1.5)), 0.0F, 40.0F);
+		player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+		return player;
+	}
+
+	static Reader join(ServerLevel level) {
 		CommonListenerCookie cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), "barista"), false);
 		Reader player = new Reader(level, cookie.gameProfile(), cookie.clientInformation());
 		Connection connection = new Connection(PacketFlow.SERVERBOUND);
 		new EmbeddedChannel(connection);
 		level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
 		player.setGameMode(GameType.SURVIVAL);
-		player.snapTo(helper.absoluteVec(new Vec3(3.5, 1.0, 1.5)), 0.0F, 40.0F);
-		player.setItemInHand(InteractionHand.MAIN_HAND, stack);
 		return player;
 	}
 
@@ -881,7 +885,7 @@ public class CoffeeTest {
 		helper.succeed();
 	}
 
-	/** A click on the recipe in the recipe book takes the water and not another potion. */
+	/** A click on the recipe in the recipe book takes the water and not another potion, and never wastes stronger beans. */
 	@GameTest
 	public void recipeBookFindsTheWater(GameTestHelper helper) {
 		Reader player = player(helper, ItemStack.EMPTY);
@@ -889,7 +893,8 @@ public class CoffeeTest {
 		inventory.setItem(0, PotionContents.createItemStack(Items.POTION, Potions.AWKWARD));
 		inventory.setItem(1, PotionContents.createItemStack(Items.POTION, Potions.NIGHT_VISION));
 		inventory.setItem(2, water());
-		inventory.setItem(3, new ItemStack(MID, 2));
+		inventory.setItem(3, new ItemStack(DARK, 5));
+		inventory.setItem(4, new ItemStack(MID, 2));
 		var recipe = helper.getLevel().recipeAccess().byKey(ResourceKey.create(Registries.RECIPE, QualityOfLife.id("mid_roast_coffee"))).orElseThrow();
 		CraftingMenu menu = new CraftingMenu(1, inventory, ContainerLevelAccess.create(helper.getLevel(), helper.absolutePos(PLACE)));
 		menu.handlePlacement(false, false, recipe, helper.getLevel(), inventory);
@@ -897,6 +902,7 @@ public class CoffeeTest {
 		leave(player);
 		helper.assertTrue(made.is(Coffee.DRINKS.get(Roast.MID)), "The table offers " + made + " from " + menu.getInputGridSlots().stream().map(Slot::getItem).toList());
 		helper.assertTrue(inventory.getItem(0).is(Items.POTION) && inventory.getItem(1).is(Items.POTION), "It took another potion");
+		helper.assertTrue(inventory.getItem(3).getCount() == 5 && inventory.getItem(4).isEmpty(), "It left " + inventory.getItem(3) + " and " + inventory.getItem(4));
 		helper.succeed();
 	}
 

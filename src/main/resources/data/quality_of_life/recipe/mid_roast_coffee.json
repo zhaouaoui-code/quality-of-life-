@@ -1,6 +1,7 @@
 {
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
+  "group": "mid_roast_coffee",
   "ingredients": [
     {
       "fabric:type": "fabric:components",
@@ -12,10 +13,7 @@
       }
     },
     "quality_of_life:mid_roast_beans",
-    [
-      "quality_of_life:mid_roast_beans",
-      "quality_of_life:dark_roast_beans"
-    ]
+    "quality_of_life:mid_roast_beans"
   ],
   "result": {
     "id": "quality_of_life:mid_roast_coffee"

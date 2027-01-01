@@ -99,7 +99,7 @@ public final class PanPose {
 		Sifting sifting = new Sifting(arm, player.getTicksUsingItem(client.getDeltaTracker().getGameTimeDeltaPartialTick(false)));
 		float side = arm == HumanoidArm.RIGHT ? 1.0F : -1.0F;
 		stack.translate(side * HAND_X, HAND_Y, HAND_Z);
-		stack.translate(side * -0.2F * sifting.lift() + 0.06F * sifting.sway(), 0.12F * sifting.lift(), -0.12F * sifting.lift());
+		stack.translate(side * -0.2F * sifting.lift() + 0.06F * sifting.sway(), 0.18F * sifting.lift(), -0.12F * sifting.lift());
 		stack.rotateDegrees(Axis.ZP, 6.0F * sifting.sway());
 		stack.rotateDegrees(Axis.XP, 12.0F * sifting.lift());
 		stack.translate(side * -HAND_X, -HAND_Y, -HAND_Z);
