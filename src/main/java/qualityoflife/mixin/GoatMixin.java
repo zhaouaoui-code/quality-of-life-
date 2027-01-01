@@ -18,6 +18,7 @@ import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.animal.goat.Goat;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.schedule.Activity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.scores.PlayerTeam;
@@ -79,6 +80,12 @@ abstract class GoatMixin extends Animal implements OwnableEntity {
 		}
 
 		return kid;
+	}
+
+	/** Otherwise a lead would make it turn back again and again on its way to an enemy. */
+	@Override
+	protected boolean shouldStayCloseToLeashHolder() {
+		return super.shouldStayCloseToLeashHolder() && !(hasAttached(TameGoats.TAME) && getBrain().isActive(Activity.RAM));
 	}
 
 	// The rest is the same as for other tame animals.
