@@ -94,6 +94,10 @@ Coffee trees have a **wood of their own**, light red-brown: logs, planks, stairs
 
 Smelt ferrite dust into **purest iron** and make a **katana** out of 2 ingots and a stick. One is as good as an iron sword. Hold **one in each hand**, and your clicks become a **strike, a one-two and another one-two**. Both hits of a one-two land on everybody in reach in front of you, with full damage and the enchantments of each katana. Villagers, golems and pets are safe.
 
+### Ferrite caves and thermite
+
+Below every second cherry grove lies a cave of dark **ferrite**. Look for an opening with moss and petals, or for a **small spike of thermite** in the grass. In its walls sits **iron ferrite**, and each piece smelts into a whole **purest iron ingot**. **Thermite** turns into **lava** when burning gunpowder touches it, and lights all other thermite beside it. With cheats on, `/ferritecave` brings you to the nearest cave.
+
 ### Purest iron boots
 
 Boots of **purest iron** let you **jump on water, twice**: run from the bank, jump, and press jump again above the water. That gets you across 12 blocks of it. They are as strong as iron boots.
@@ -110,7 +114,7 @@ Feed coffee berries to a **goat** to tame it. It follows you like a wolf and **r
 ### Good to know
 
 - Needs Minecraft 26.70 or newer. Make a copy of your world before you add it.
-- Mushroom huts, coffee trees and cafés only appear on land that nobody has explored yet.
+- Mushroom huts, coffee trees, cafés and ferrite caves only appear on land that nobody has explored yet.
 - It changes hoglins, piglins and goats a little, so another add-on that changes them too can get in its way.
 - Cave spiders don't poison you any more. Their bite hurts a little more instead.
 
@@ -127,6 +131,8 @@ Feed coffee berries to a **goat** to tame it. It follows you like a wolf and **r
 - New: goats can be tamed with coffee berries. They follow you and ram your enemies. Wild goats are the same as before.
 - New: purest iron boots. They let you jump on water twice, so you run across a river without swimming.
 - New: ferrite dust, purest iron and the katana. With a katana in each hand your clicks become a strike and two one-twos, which hit twice and everybody in reach in front of you.
+- New: ferrite caves below cherry groves that nobody has explored yet, with iron ferrite that smelts into purest iron ingots. Some have an opening, and some a small spike of thermite in the grass. `/ferritecave` brings you to the nearest one, if cheats are on.
+- New: thermite. Burning gunpowder, lava or other burning thermite lights it, and it turns into lava.
 - Fixed: a strong hit right after a weaker one did nothing to players. Now it adds what it is stronger, as in the normal game.
 - Fixed: resistors missed redstone signals that came through a block.
 - Fixed: copper wire could only be tapped on the wrong side when it led west or east.

@@ -42,7 +42,7 @@ export const gust = (dimension, place, way) => showParticle(dimension, "quality_
 const MATERIALS = [
     ["stem", /mushroom_stem|mushroom_block$/], ["leaves", /leaves|moss|azalea|vine|roots|grass$|fern|bush|flower/], ["netherrack", /netherrack|nylium|nether_brick|magma/],
     ["end_stone", /end_stone|end_brick/], ["snow", /snow|ice|quartz|calcite/], ["sand", /sand|glowstone/], ["gravel", /gravel|clay/], ["planks", /plank|log|wood|hyphae|_slab|_stairs|stem/],
-    ["stone", /stone|deepslate|tuff|andesite|diorite|granite|basalt|brick|ore$|concrete|terracotta|obsidian|bedrock|copper|iron|gold/],
+    ["stone", /stone|deepslate|tuff|andesite|diorite|granite|basalt|brick|ore$|concrete|terracotta|obsidian|bedrock|copper|iron|gold|ferrite|thermite/],
 ];
 
 /** What the bits of a block look like. @param {string} [type] */

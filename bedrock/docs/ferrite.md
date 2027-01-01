@@ -1,0 +1,44 @@
+# Ferrite caves and thermite
+
+## The caves
+
+Below about every second **cherry grove** that nobody has explored yet lies a cave of **ferrite**, a dark rock with a shimmer of blue. No two are alike: some are a single room with a tunnel, others go on for more than 80 blocks, with halls, pillars, forks, pools and glow berries. Nearly all of them have a way into the normal caves around.
+
+From above you find them like this:
+
+- About 1 in 4 has an **opening**: a hole in the grass or in a slope, with moss and petals where the light falls in.
+- Of the others, about half have a **small spike of thermite** in the grass, 2 or 3 blocks high. Right below it is one of the cave's rooms, and a thin vein of thermite and ferrite leads down to it.
+- The rest shows nothing. You only come upon them from other caves, or while digging.
+
+With cheats on, `/quality_of_life:ferritecave` (or `/ferritecave`) brings you to the nearest one. You arrive in front of its opening or its spike. If there is neither, you stand right above its biggest room, and the chat says how many blocks below you the cave is. This can take up to a minute if nobody was there before, because the cave has to grow first.
+
+## What is in them
+
+| Block | Mine it with | What it is for |
+| --- | --- | --- |
+| **Ferrite** | any pickaxe | To build with. It is as hard as tuff. |
+| **Iron Ferrite** | a stone pickaxe or better | Smelt it in a furnace or blast furnace, and 1 makes 1 **purest iron ingot**. |
+| **Thermite** | any pickaxe | It turns into lava, see below. |
+
+A small cave has about 5 iron ferrite, a big one up to 25. Most of it sits in the walls where you can see it, and a little is hidden in the rock. There is no other ore in ferrite.
+
+Ferrite counts as natural rock: spore balls work on it, ore gremlins come out of it, and mining TNT and mining dynamite dig through it. They leave iron ferrite in the wall for you.
+
+## Thermite
+
+**Burning gunpowder** lights it: [pour gunpowder](dynamite.md) beside it, on top of it or below it, and light that. The thermite gets white-hot, sprays sparks, and 2 seconds later it is a **full source of lava**, like one out of a bucket.
+
+- Burning thermite lights **all thermite that it touches** after half a second, and that lights the next one. So the fire runs through a whole wall, however long it is.
+- **Lava** lights it at once: from a bucket, from a dispenser, while it flows, and the lava that other thermite turned into.
+- Nothing else does. Fire, flint and steel, fire charges, lightning and explosions leave it cold.
+- Once it burns, you can't stop it, mine it or push it away. Touch it or stand on it, and it costs a heart every half second and sets you on fire for 3 seconds.
+- In water it burns as well. The lava then turns into obsidian or stone, as always.
+
+The thermite in caves never lies where lava could reach it by itself.
+
+## Different from Java
+
+- The command is `/quality_of_life:ferritecave` or `/ferritecave`, because on Bedrock nothing can be added to `/teleport`, and `/locate` only finds the place in the middle of the cave.
+- On Bedrock the caves grow while you come near, when you are still about 300 blocks away. If you fly toward a new grove very fast, you can see an opening or a spike appear. If you leave or close the world meanwhile, the cave grows on when you are back.
+- Every cave is made for the land that it lies in. So the same world has other caves on Bedrock than in Java.
+- Where the land that is loaded ends, the fire waits and goes on as soon as somebody comes there.

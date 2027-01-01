@@ -148,8 +148,9 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
         onNamedTick: ({ block }) => {
             if (block.typeId === BURNING_THERMITE) burn(block);
         },
+        // Should a tick ever get lost
         onRandomTick: ({ block }) => {
-            if (block.typeId === BURNING_THERMITE) burn(block);
+            if (block.typeId === BURNING_THERMITE) goOnLater(block);
         },
     });
 });

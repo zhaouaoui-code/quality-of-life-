@@ -24,7 +24,7 @@ def blocks(pack):
     pack.block("iron_ferrite", {**look("iron_ferrite"), **strong(3, 15), "tags": [pickaxe, "minecraft:stone_tier_destructible"], "map_color": "#3b3f48"},
                category="nature", group="minecraft:itemGroup.name.ore", sound="tuff", name="Iron Ferrite")
     pack.block("thermite", {**look("thermite"), **strong(1.5, 30), "tags": [pickaxe, "stone"], "map_color": "#6b3326", "neighbor_change": {}, full("thermite"): {}},
-               category="nature", group="minecraft:itemGroup.name.stone", sound="tuff", name="Thermite")
+               category="nature", group="minecraft:itemGroup.name.stone", sound="tuff", name="Thermite\\n§r§7Gunpowder turns it into lava")
     # Nobody can hold it, mine it or push it away
     pack.behavior("loot_tables/quality_of_life/blocks/burning_thermite.json", {"pools": []})
     pack.block("burning_thermite", {

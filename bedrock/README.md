@@ -10,7 +10,7 @@ It needs Minecraft 26.70 or newer, and **no experiments**.
 3. Under **Behavior Packs** → **My Packs**, activate **Armors, Mushrooms, and Conveniences**. The resource pack is activated with it. If it isn't, activate it under **Resource Packs** too.
 4. Play. Friends who join get the pack from the world by themselves.
 
-Mushroom huts, coffee trees and cafés only appear on land that nobody has explored yet. With cheats on, `/mushroom_hut` brings you to the nearest hut, and `/cafe` to the nearest café.
+Mushroom huts, coffee trees, cafés and ferrite caves only appear on land that nobody has explored yet. With cheats on, `/mushroom_hut` brings you to the nearest hut, `/cafe` to the nearest café, and `/ferritecave` to the nearest ferrite cave.
 
 ## What is different to use
 
@@ -23,6 +23,7 @@ Mushroom huts, coffee trees and cafés only appear on land that nobody has explo
 | Hammer: lightning bolt | Hold T | Hold use for 2 seconds and let go |
 | To the mushroom hut | `/teleport mushroom_hut` | `/mushroom_hut` |
 | To the café | `/teleport cafe` | `/cafe` |
+| To the ferrite cave | `/teleport ferrite_cave` | `/ferritecave` |
 | A barista in a bucket | With the mod Villagers and Buckets | Use an empty bucket on the barista |
 
 ## Everything in it
@@ -46,6 +47,7 @@ Mushroom huts, coffee trees and cafés only appear on land that nobody has explo
 - [The café and the barista](docs/cafe.md)
 - [Purest iron and the katana](docs/katana.md)
 - [Purest iron boots](docs/boots.md)
+- [Ferrite caves and thermite](docs/ferrite.md)
 
 Each page ends with a list of what is different from Java.
 
