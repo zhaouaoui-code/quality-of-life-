@@ -21,7 +21,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.StructureTags;
-import net.minecraft.util.Mth;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.player.ChatVisiblity;
 import net.minecraft.world.level.ChunkPos;
@@ -460,7 +459,7 @@ public class CornMazePlaythroughTest extends Playthrough {
 		});
 		context.waitTicks(20);
 		world.getConnection().waitForChunksRender();
-		look(way.get(1), 1.0F);
+		turnTo(way.get(1), 8.0F, 1.0F);
 		context.waitTicks(10);
 		this.frames = 0;
 		String clip = "maze-2-walking-in";
@@ -476,7 +475,7 @@ public class CornMazePlaythroughTest extends Playthrough {
 
 				while (onServer(level -> player().position().subtract(goal).horizontalDistance()) > reach) {
 					check(++ticks < 1500, "They are stuck at " + onServer(level -> player().position()) + " on the way to " + goal);
-					look(goal, 0.3F);
+					turnTo(goal, 8.0F, 0.3F);
 
 					if (ticks % 2 == 0) {
 						filmLong(clip, this.frames++);
@@ -494,7 +493,12 @@ public class CornMazePlaythroughTest extends Playthrough {
 		MazePlan.Column barrel = this.found.maze.plan().corners().getLast();
 
 		for (int i = 0; i < 50; i++) {
-			look(i < 26 ? at(HALF, 1.7, HALF) : at(barrel.x(), 1.3, barrel.z()), 0.2F);
+			if (i < 26) {
+				turnTo(at(HALF, 0.0, HALF), -18.0F, 0.2F);
+			} else {
+				turnTo(at(barrel.x(), 0.0, barrel.z()), 8.0F, 0.2F);
+			}
+
 			filmLong(clip, this.frames++);
 			context.waitTick();
 		}
@@ -507,16 +511,6 @@ public class CornMazePlaythroughTest extends Playthrough {
 	}
 
 	/** Turns only a part of the way to there, as somebody does who walks. */
-	private void look(Vec3 target, float part) {
-		float[] angles = context.computeOnClient(client -> {
-			Vec3 way = target.add(0.0, 1.2, 0.0).subtract(client.player.getEyePosition());
-			float yaw = (float) Math.toDegrees(Math.atan2(-way.x, way.z));
-			float turn = Mth.wrapDegrees(yaw - client.player.getYRot());
-			return new float[] {client.player.getYRot() + turn * part, client.player.getXRot() + (8.0F - client.player.getXRot()) * part};
-		});
-		context.getInput().lookAt(angles[0], angles[1]);
-	}
-
 	private BlockPos barrel() {
 		CornMazePiece maze = this.found.maze;
 		return onServer(level -> maze.plan().corners().stream().map(corner -> maze.at(corner.x(), corner.z()).above(2)).filter(pos -> level.getBlockState(pos).is(Blocks.BARREL)).findFirst().orElseThrow());

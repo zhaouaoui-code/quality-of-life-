@@ -19,6 +19,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.level.pathfinder.PathComputationType;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
@@ -29,6 +31,7 @@ public class CornStalksBlock extends Block {
 	public static final EnumProperty<Part> PART = EnumProperty.create("part", Part.class);
 	/** Only corn that nobody has planted has some. They don't come back. */
 	public static final BooleanProperty EARS = BooleanProperty.create("ears");
+	private static final VoxelShape COLLISION = Block.box(0.0, 0.0, 0.0, 16.0, 15.99, 16.0);
 
 	public enum Part implements StringRepresentable {
 		BOTTOM,
@@ -102,7 +105,19 @@ public class CornStalksBlock extends Block {
 		return super.playerWillDestroy(level, pos, state, player);
 	}
 
-	/** Other full blocks darken everything that touches them so much that one would see black spots between the leaves. */
+	/** The leaves of a full cube get their light from the block beside it, and would be black in front of hay or dirt. */
+	@Override
+	protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+		return COLLISION;
+	}
+
+	/** Mobs would try to walk through everything that is not a full cube. */
+	@Override
+	protected boolean isPathfindable(BlockState state, PathComputationType type) {
+		return false;
+	}
+
+	/** A softer shadow than that of a full cube. */
 	@Override
 	protected float getShadeBrightness(BlockState state, BlockGetter level, BlockPos pos) {
 		return 0.7F;

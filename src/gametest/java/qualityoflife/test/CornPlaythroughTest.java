@@ -1,6 +1,7 @@
 package qualityoflife.test;
 
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.stream.IntStream;
 
 import com.mojang.blaze3d.platform.InputConstants;
@@ -266,32 +267,46 @@ public class CornPlaythroughTest extends Playthrough {
 	private void harvest() {
 		field();
 		server(level -> BlockPos.betweenClosed(-4, FLOOR, 1, 4, FLOOR, 2).forEach(pos -> put(level, pos.immutable(), CornCropBlock.MAX_AGE)));
-		stand(-2.5, -0.4, new Vec3(-2.5, FLOOR + 1.2, 1.5));
+		stand(-2.5, -0.4, new Vec3(-2.5, FLOOR + 1.4, 1.5));
 		this.frames = 0;
 		String clip = "corn-3-harvesting";
 		roll(clip, 10);
 
 		for (int x = -3; x <= 2; x++) {
 			BlockPos pos = new BlockPos(x, FLOOR + 1, 1);
-			lookAt(Vec3.atCenterOf(pos));
+			context.getInput().holdKey(options -> options.keyLeft);
+			rollUntil(clip, () -> onServer(level -> player().getX()) > pos.getX() + 0.2);
+			context.getInput().releaseKey(options -> options.keyLeft);
 			roll(clip, 3);
 			context.getInput().holdKey(options -> options.keyAttack);
 			context.waitTick();
 			context.getInput().releaseKey(options -> options.keyAttack);
 			roll(clip, 5);
 			check(onServer(level -> level.getBlockState(pos).isAir() && level.getBlockState(pos.below()).isAir()), "It is still there at " + pos);
-			context.getInput().holdKey(options -> options.keyLeft);
-			roll(clip, 4);
-			context.getInput().releaseKey(options -> options.keyLeft);
 		}
 
-		context.getInput().holdKey(options -> options.keyUp);
-		roll(clip, 12);
-		context.getInput().releaseKey(options -> options.keyUp);
+		// Back along the row, over what has fallen down.
+		for (Vec3 goal : List.of(new Vec3(2.6, FLOOR, 1.4), new Vec3(-3.2, FLOOR, 1.4))) {
+			context.getInput().holdKey(options -> options.keyUp);
+			rollUntil(clip, () -> {
+				turnTo(goal, 30.0F, 0.35F);
+				return onServer(level -> player().position().subtract(goal).horizontalDistance()) < 0.5;
+			});
+			context.getInput().releaseKey(options -> options.keyUp);
+		}
+
 		roll(clip, 15);
 		int corn = onServer(level -> player().getInventory().countItem(Corn.CORN));
-		System.out.println("PLAYTHROUGH measured: 6 plants gave them " + corn + " corn");
-		check(corn >= 1, "They picked up " + corn + " corn");
+		int left = onServer(level -> level.getEntitiesOfClass(ItemEntity.class, player().getBoundingBox().inflate(16.0)).stream().mapToInt(item -> item.getItem().getCount()).sum());
+		System.out.println("PLAYTHROUGH measured: 6 plants gave them " + corn + " corn, and " + left + " things are still on the ground");
+		check(corn >= 6, "They picked up " + corn + " corn, and " + left + " things are still on the ground");
+	}
+
+	private void rollUntil(String clip, BooleanSupplier isThere) {
+		for (int i = 0; !isThere.getAsBoolean(); i++) {
+			check(i < 100, "They do not get on, at " + onServer(level -> player().position()));
+			roll(clip, 1);
+		}
 	}
 
 	private void photographStalks() {

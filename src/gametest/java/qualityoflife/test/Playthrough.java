@@ -23,6 +23,7 @@ import net.minecraft.client.gui.screens.inventory.MerchantScreen;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
@@ -80,6 +81,16 @@ abstract class Playthrough implements FabricClientGameTest {
 		float[] angles = context.computeOnClient(client -> {
 			Vec3 way = target.subtract(client.player.getEyePosition());
 			return new float[] {(float) Math.toDegrees(Math.atan2(-way.x, way.z)), (float) -Math.toDegrees(Math.atan2(way.y, way.horizontalDistance()))};
+		});
+		context.getInput().lookAt(angles[0], angles[1]);
+	}
+
+	/** Turns the head a part of the way to the direction of this place. */
+	protected void turnTo(Vec3 target, float pitch, float part) {
+		float[] angles = context.computeOnClient(client -> {
+			Vec3 way = target.subtract(client.player.getEyePosition());
+			float turn = Mth.wrapDegrees((float) Math.toDegrees(Math.atan2(-way.x, way.z)) - client.player.getYRot());
+			return new float[] {client.player.getYRot() + turn * part, client.player.getXRot() + (pitch - client.player.getXRot()) * part};
 		});
 		context.getInput().lookAt(angles[0], angles[1]);
 	}

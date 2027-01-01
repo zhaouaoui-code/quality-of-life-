@@ -37,6 +37,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.level.pathfinder.PathComputationType;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -602,7 +603,9 @@ public class CornPlantTest {
 
 		BlockPos pos = helper.absolutePos(PLACE);
 		BlockState state = helper.getBlockState(PLACE);
-		helper.assertTrue(Block.isShapeFullBlock(state.getCollisionShape(level, pos)) && !state.isPathfindable(PathComputationType.LAND), "One can walk through it");
+		AABB wall = state.getCollisionShape(level, pos).bounds();
+		helper.assertTrue(wall.getXsize() == 1.0 && wall.getZsize() == 1.0 && wall.getYsize() > 0.99 && !state.isPathfindable(PathComputationType.LAND), "One can walk through it");
+		helper.assertTrue(!state.isCollisionShapeFullBlock(level, pos), "The leaves are black in front of a full block");
 		helper.assertTrue(!state.isSuffocating(level, pos) && !state.isRedstoneConductor(level, pos) && !state.isValidSpawn(level, pos, EntityTypes.ZOMBIE), "It is like a wall of stone");
 		helper.assertTrue(!state.isFaceSturdy(level, pos, Direction.UP) && !state.isFaceSturdy(level, pos, Direction.NORTH), "Torches stick to it");
 		Villager villager = helper.spawnWithNoFreeWill(EntityTypes.VILLAGER, new BlockPos(3, 1, 1));
