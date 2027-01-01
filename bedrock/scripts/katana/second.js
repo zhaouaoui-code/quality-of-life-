@@ -136,7 +136,8 @@ function land(player, target, hit, lost, did) {
     const health = target.getComponent("minecraft:health");
     if (!health) return;
     player.playAnimation("animation.quality_of_life.second_swing", { controller: "quality_of_life.second_swing", blendOutTime: 0.05 });
-    const protection = protectionOf(target), enough = Math.max(hit.strength, protection) + strength;
+    const protection = protectionOf(target);
+    let enough = Math.max(hit.strength, protection) + strength;
     // First as strong as it is, because that is what a shield has to bear. Armor can be so good that it takes a lot to be stronger than what somebody else did in between
     const landed = strike(player, target, 0, [strength, enough, ...(protection > did + 0.01 ? [enough * 100] : [])]);
     playSound(player.dimension, landed ? "game.player.attack.strong" : "game.player.attack.nodamage", player.location);
@@ -145,14 +146,17 @@ function land(player, target, hit, lost, did) {
     // Yellow hearts took the first hit. The ender dragon always loses less than the game tells
     const saved = !isBoss(target) && health.currentValue > hit.left + lost / 2;
     const isYellow = saved || damage >= health.currentValue && target.getEffect("absorption") !== undefined;
-    if (isYellow) damage = throughYellowHearts(target, health, damage);
+    if (isYellow) {
+        damage = throughYellowHearts(target, health, damage);
+        enough += strength;
+    }
     const left = health.currentValue - damage;
     // If the game did it, that would also protect the target from the next click. So the health goes down without it, unless somebody dies
     if (left > 0) {
         health.setCurrentValue(left);
         wearArmor(target, strength);
         sting(target, player);
-    } else strike(player, target, damage + 2 * (protection + strength), [hit.strength + 0.01, enough + strength, enough * 100]);
+    } else strike(player, target, enough, [enough, enough * 100]);
     if (target.isValid && isAlive(target)) afterHit(katana, target);
     wearOut(player, 1, EquipmentSlot.Offhand);
 }

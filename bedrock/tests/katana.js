@@ -296,6 +296,7 @@ test("each katana has its own enchantments", async (t) => {
     for (const level of [1, 2, 3, 3, 3, 3, 3, 3]) for (const hand of ["main", "off"]) {
         spider.victim.removeEffect("slowness");
         const katanas = hand === "main" ? [{ bane_of_arthropods: level }, {}] : [{}, { bane_of_arthropods: level }];
+        t.log("spider round", level, hand, two.player.getComponent("minecraft:health").currentValue);
         const losses = await hit(spider, ...katanas, hand === "main" ? 1 : 5), slow = spider.victim.getEffect("slowness");
         // Nothing holds it now, and it can jump away
         if (losses[hand === "main" ? 0 : 3]) slowed[hand].push([level, slow?.amplifier, slow?.duration]);
