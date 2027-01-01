@@ -19,12 +19,14 @@ final class ColorySites {
 	static final int SURROUNDINGS = 25;
 	static final int BELOW = 6;
 	static final int ABOVE = 14;
-	/** The room in front of the wall, in blocks: at least so wide to each side, so deep and so high. */
+	/** The room in front of the dome, in blocks: at least so wide to each side, so high, and so deep from its middle. */
 	private static final int ASIDE = 7;
-	static final int DEEP = 14;
 	private static final int HIGH = 8;
+	static final int DEEP = 19;
+	/** So far ahead one walks up to it. */
+	private static final int AHEAD = 14;
 	/** How much of it has to be open, and of the place where the front of the dome comes. */
-	private static final double MIN_ROOM = 0.9;
+	private static final double MIN_ROOM = 0.88;
 	private static final double MIN_FRONT = 0.75;
 	/** How much of the land behind the wall has to be rock, of the wall to both sides, and of what the front stands on. */
 	private static final double MIN_BACK = 0.85;
@@ -243,7 +245,7 @@ final class ColorySites {
 
 	/** Whether neither water nor lava is near it, nor in the room in front of it. For that the land has to know both. */
 	static boolean isDry(ColoryLand land, Site site) {
-		for (int deep = -DRY; deep <= DEEP + 3; deep++) {
+		for (int deep = -DRY; deep <= AHEAD + 3; deep++) {
 			for (int aside = -DRY; aside <= DRY; aside++) {
 				for (int up = -4; up <= ABOVE; up++) {
 					if (land.at(site.x(deep, aside), site.y + up, site.z(deep, aside)) == ColoryLand.FLUID) {
@@ -259,13 +261,13 @@ final class ColorySites {
 	private double level(Site site) {
 		int level = 0;
 
-		for (int deep = 5; deep <= DEEP; deep++) {
+		for (int deep = 5; deep <= AHEAD; deep++) {
 			for (int aside = -5; aside <= 5; aside++) {
 				level += Math.abs(floor(site.x(deep, aside), site.y, site.z(deep, aside)) - site.y) <= (deep < 9 ? 1 : 2) ? 1 : 0;
 			}
 		}
 
-		return level / (11.0 * (DEEP - 4));
+		return level / (11.0 * (AHEAD - 4));
 	}
 
 	/** The lowest air above the floor there, or something far away if there is no floor near this height. */

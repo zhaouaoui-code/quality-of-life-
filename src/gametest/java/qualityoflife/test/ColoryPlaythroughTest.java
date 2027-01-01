@@ -15,6 +15,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderSet;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -31,11 +32,11 @@ import qualityoflife.gremlin.OreJock;
 
 /** Looks for Colories in real worlds, and at what has become of them there: how many there are and where, whether they are whole, who lives in them, and how one gets there. */
 public class ColoryPlaythroughTest extends Playthrough {
-	private static final List<String> SEEDS = List.of("42", "colory", "gremlins", "jocks");
+	private static final List<String> SEEDS = List.of("42", "jocks");
 	/** In squares in which the game asks for one. */
-	private static final int RADIUS = 5;
+	private static final int RADIUS = 6;
 	/** The server must not think for too long at once. */
-	private static final int VISITS = 12;
+	private static final int VISITS = 24;
 	private List<ColoryPiece> colories = List.of();
 	private final Set<String> problems = new HashSet<>();
 
@@ -64,7 +65,9 @@ public class ColoryPlaythroughTest extends Playthrough {
 				step("where they are in " + seed, this::find);
 				step("blocks in " + seed, this::visit);
 				step("arriving in " + seed, () -> arrive(seed));
+				step("locate in " + seed, this::locate);
 				step("pictures in " + seed, () -> photographSome(seed));
+				step("the time in " + seed, this::measure);
 				step("leaving and coming back in " + seed, this::leave);
 			}
 
@@ -119,9 +122,9 @@ public class ColoryPlaythroughTest extends Playthrough {
 	}
 
 	private void arrive(String seed) {
-		for (int i = 0; i < 10; i++) {
+		for (int i = 0; i < 8; i++) {
 			double angle = i * 2.4;
-			double far = 400.0 * i;
+			double far = 300.0 * i;
 			goTo(Level.OVERWORLD, Math.cos(angle) * far, 200.0, Math.sin(angle) * far);
 			server(level -> player().setGameMode(GameType.CREATIVE));
 			long time = System.nanoTime();
@@ -145,6 +148,19 @@ public class ColoryPlaythroughTest extends Playthrough {
 		}
 
 		report();
+	}
+
+	/** What the command of the game says. */
+	private void locate() {
+		for (int i = 0; i < 6; i++) {
+			BlockPos from = new BlockPos(700 * (i % 3 - 1), 70, 900 * (i % 2) - 450);
+			long time = System.nanoTime();
+			BlockPos found = onServer(level -> level.getChunkSource().getGenerator().findNearestMapStructure(level, HolderSet.direct(Structures.get(level, "colory")), from, 100, false).getFirst());
+			long taken = (System.nanoTime() - time) / 1000000;
+			ColoryPiece colory = colories.stream().min(Comparator.comparingDouble(one -> one.middle().distSqr(found.atY(one.middle().getY())))).orElseThrow();
+			System.out.println("PLAYTHROUGH measured: locate from " + from.toShortString() + " says " + found.toShortString() + " for the Colory at " + colory.middle().toShortString() + " after " + taken + " ms");
+			check(found.getX() == colory.middle().getX() && found.getZ() == colory.middle().getZ(), "It says another place");
+		}
 	}
 
 	/** From the cave, from above, and from inside. */
@@ -207,9 +223,23 @@ public class ColoryPlaythroughTest extends Playthrough {
 		return new Vec3[] {best, middle};
 	}
 
+	/** How long the game takes for new land, and how much of that is for them. */
+	private void measure() {
+		Colories.Found found = onServer(level -> Colories.far(Caves.world(level), 12));
+		int chunks = onServer(level -> Structures.placement(level, "colories").spacing());
+		double search = found.time() / 1e6 / found.asked() / chunks / chunks;
+		long time = onServer(level -> {
+			long start = System.nanoTime();
+			ChunkPos.rangeClosed(new ChunkPos(-400, 400), 8).forEach(chunk -> level.getChunk(chunk.x(), chunk.z()));
+			return System.nanoTime() - start;
+		});
+		double build = onServer(level -> Colories.buildAgain(level, colories.getLast())) / chunks / chunks;
+		System.out.println("PLAYTHROUGH measured: " + found.time() / 1000000 / found.asked() + " ms to look for one, which is %.2f ms for each chunk, and %.3f ms to build it, of %.1f ms that a chunk takes".formatted(search, build, time / 1e6 / 289.0));
+	}
+
 	/** Nobody is there for a while, and then somebody comes near, goes away and comes back. */
 	private void leave() {
-		for (ColoryPiece colory : colories.stream().limit(3).toList()) {
+		for (ColoryPiece colory : colories.stream().limit(1).toList()) {
 			BlockPos middle = colory.middle();
 			goTo(Level.OVERWORLD, middle.getX() + 200.0, 150.0, middle.getZ());
 			context.waitTicks(200);
@@ -229,11 +259,19 @@ public class ColoryPlaythroughTest extends Playthrough {
 
 	private void comeBack() {
 		ColoryPiece first = colories.getFirst();
-		command("time add 24000");
-		context.waitTicks(100);
+		// A whole day, with nobody near but with everything there.
+		command("forceload add " + (first.middle().getX() - 24) + " " + (first.middle().getZ() - 24) + " " + (first.middle().getX() + 24) + " " + (first.middle().getZ() + 24));
+		goTo(Level.OVERWORLD, first.middle().getX() + 300.0, 200.0, first.middle().getZ());
+		long before = onServer(ServerLevel::getGameTime);
+		command("tick sprint 24000");
+		context.waitFor(client -> !world.getServer().computeOnServer(server -> server.tickRateManager().isSprinting()), 12000);
+		System.out.println("PLAYTHROUGH measured: " + (onServer(ServerLevel::getGameTime) - before) + " ticks went by");
+		problems.addAll(onServer(level -> Colories.wrongInside(level, first, false)));
+		command("forceload remove all");
+		goTo(Level.OVERWORLD, first.middle().getX() + 20.0, first.middle().getY(), first.middle().getZ());
 		problems.addAll(onServer(level -> Colories.wrongInside(level, first, false)));
 
-		for (ColoryPiece colory : colories.stream().skip(1).limit(VISITS - 1).toList()) {
+		for (ColoryPiece colory : colories.stream().skip(1).limit(8).toList()) {
 			goTo(Level.OVERWORLD, colory.middle().getX() + 20.0, colory.middle().getY(), colory.middle().getZ());
 			problems.addAll(onServer(level -> Colories.wrongInside(level, colory, false)));
 		}

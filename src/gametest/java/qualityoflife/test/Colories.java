@@ -17,6 +17,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -50,13 +51,23 @@ final class Colories {
 
 	/** @param radius in squares, in each of which the game asks once */
 	static Found in(Structures.World world, int radius) {
-		Holder<Structure> colory = Structures.get(world.level(), "colory");
-		RandomSpreadStructurePlacement placement = Structures.placement(world.level(), "colories");
 		int side = 2 * radius;
 		long time = System.nanoTime();
-		List<StructureStart> starts = IntStream.range(0, side * side).parallel().mapToObj(i -> world.ask(colory,
-				placement.getPotentialStructureChunk(world.seed(), (i % side - radius) * placement.spacing(), (i / side - radius) * placement.spacing()), colory.value().biomes()::contains)).filter(StructureStart::isValid).toList();
+		List<StructureStart> starts = IntStream.range(0, side * side).parallel().mapToObj(i -> ask(world, i % side - radius, i / side - radius)).filter(StructureStart::isValid).toList();
 		return new Found(starts, side * side, System.nanoTime() - time);
+	}
+
+	/** One after the other, somewhere where nobody has asked yet. */
+	static Found far(Structures.World world, int number) {
+		long time = System.nanoTime();
+		List<StructureStart> starts = IntStream.range(0, number).mapToObj(i -> ask(world, 200 + i, 200)).filter(StructureStart::isValid).toList();
+		return new Found(starts, number, System.nanoTime() - time);
+	}
+
+	private static StructureStart ask(Structures.World world, int x, int z) {
+		Holder<Structure> colory = Structures.get(world.level(), "colory");
+		RandomSpreadStructurePlacement placement = Structures.placement(world.level(), "colories");
+		return world.ask(colory, placement.getPotentialStructureChunk(world.seed(), x * placement.spacing(), z * placement.spacing()), colory.value().biomes()::contains);
 	}
 
 	static List<OreJock> jocks(ServerLevel level, ColoryPiece colory) {
@@ -99,7 +110,7 @@ final class Colories {
 	}
 
 	/** What the real world has become where one of them is. */
-	record Report(ColoryPiece colory, Map<String, Integer> counts, int wide, int deep, int high, int walked, List<String> inside, List<String> problems) {
+	record Report(ColoryPiece colory, Map<String, Integer> counts, int wide, int deep, int high, int walked, Map<String, Integer> front, List<String> inside, List<String> problems) {
 		int count(String name) {
 			return counts.getOrDefault(name, 0);
 		}
@@ -110,7 +121,7 @@ final class Colories {
 
 		@Override
 		public String toString() {
-			return "Colory at %s, room %d wide %d deep %d high, %d places to walk, %d of %d in the wall are ores, %s, inside %s%s".formatted(colory.middle().toShortString(), wide, deep, high, walked, ores(), count("wall"), counts, inside,
+			return "Colory at %s, room %d wide %d deep %d high, %d places to walk, %d of %d in the wall are ores, %s, inside %s%s%s".formatted(colory.middle().toShortString(), wide, deep, high, walked, ores(), count("wall"), counts, inside, front.isEmpty() ? "" : ", in front " + front,
 					problems.isEmpty() ? "" : " PROBLEMS " + problems);
 		}
 	}
@@ -165,7 +176,7 @@ final class Colories {
 					problems.add("a second layer at " + pos.toShortString());
 				}
 
-				if (!level.getBlockState(pos.below()).isSolidRender()) {
+				if (!colory.isHollow(pos.below()) && !level.getBlockState(pos.below()).isSolidRender()) {
 					problems.add("nothing below " + pos.toShortString());
 				}
 			} else if (colory.isPart(pos) && colory.isHollow(pos.above()) && !FLOOR.contains(state.getBlock()) && !state.is(isDeep(pos) ? Blocks.COBBLED_DEEPSLATE : Blocks.COBBLESTONE)) {
@@ -181,7 +192,7 @@ final class Colories {
 			}
 		}
 
-		Report report = new Report(colory, counts, wide(level, colory), (int) free(level, front(colory, 6.5, 0.0, 3.0), colory.way()), high(level, colory), walk(level, colory), inside(level, colory), problems);
+		Report report = new Report(colory, counts, wide(level, colory), (int) free(level, front(colory, 6.5, 0.0, 3.0), colory.way()), high(level, colory), walk(level, colory), front(level, colory), inside(level, colory), problems);
 		check(report.ores() >= 36 && report.ores() <= 44, report.ores() + " ores", problems);
 		check(diamonds.size() == 1 || diamonds.size() == 2, diamonds.size() + " diamonds", problems);
 		check(report.count("emerald_ore") <= 2, report.count("emerald_ore") + " emeralds", problems);
@@ -189,6 +200,26 @@ final class Colories {
 		check(diamonds.stream().anyMatch(ore -> isSeen(level, colory, ore)), "nobody sees a diamond", problems);
 		check(report.walked >= 60, "no room to walk", problems);
 		return report;
+	}
+
+	/** What stands in the way right before its wall. */
+	private static Map<String, Integer> front(ServerLevel level, ColoryPiece colory) {
+		Map<String, Integer> front = new TreeMap<>();
+
+		for (double deep = 7.0; deep <= 14.0; deep++) {
+			for (double aside = -4.0; aside <= 4.0; aside++) {
+				for (double up = 1.0; up <= 4.0; up++) {
+					BlockPos pos = BlockPos.containing(front(colory, deep, aside, up));
+					BlockState state = level.getBlockState(pos);
+
+					if (!colory.isPart(pos) && !state.getCollisionShape(level, pos).isEmpty()) {
+						front.merge(BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath(), 1, Integer::sum);
+					}
+				}
+			}
+		}
+
+		return front;
 	}
 
 	private static boolean isDeep(BlockPos pos) {
@@ -254,6 +285,17 @@ final class Colories {
 		check(gremlins.size() == 3 && gremlins.stream().map(gremlin -> gremlin.ore).distinct().count() == 3
 				&& gremlins.stream().allMatch(gremlin -> gremlin.isPersistenceRequired() && gremlin.isDeepslate() == isDeep && !gremlin.isInWall() && gremlin.getHealth() == gremlin.getMaxHealth()), "gremlins " + gremlins, problems);
 		return problems;
+	}
+
+	/** How many milliseconds all its chunks take, of one that is there already. Only for that, because there are more mobs in it afterwards. */
+	static double buildAgain(ServerLevel level, ColoryPiece colory) {
+		StructureStart start = in(Caves.world(level), 5).starts().stream().filter(one -> ColoryPiece.of(one).middle().equals(colory.middle())).findFirst().orElseThrow();
+		BoundingBox box = start.getBoundingBox();
+		Caves.load(level, box.inflatedBy(16));
+		long time = System.nanoTime();
+		ChunkPos.rangeClosed(new ChunkPos(box.minX() >> 4, box.minZ() >> 4), new ChunkPos(box.maxX() >> 4, box.maxZ() >> 4)).forEach(chunk -> start.placeInChunk(level, level.structureManager(), level.getChunkSource().getGenerator(), level.getRandom(),
+				new BoundingBox(chunk.getMinBlockX(), level.getMinY(), chunk.getMinBlockZ(), chunk.getMaxBlockX(), level.getMaxY(), chunk.getMaxBlockZ()), chunk));
+		return (System.nanoTime() - time) / 1e6;
 	}
 
 	/** Whether air leads from the inside to somewhere else. */

@@ -118,6 +118,14 @@ They drop up to 2 of their material: copper, iron and gold ones drop raw ore, an
 **Beware of the Ore Jock!** Very rarely you meet the gremlins' big brother: a muscular giant with every ore of its world on it. It attacks you with both fists and has 60 hearts,
 more than the toughest leader zombie. If you beat it, it drops 5 random ores of its world, such as diamonds, emeralds and iron, but never coal. The one in the Nether can drop ancient debris.
 
+### Colories
+
+Look at the walls of large caves in the Overworld: now and then a small dome of smooth basalt bulges out of one. That is a **Colory**, a colony for ore, with an ore jock and three ore gremlins inside.
+
+- **About 40 blocks of its wall are ores**, all kinds mixed, and 1 or 2 of them are always diamond. The wall is only one block thick, so you can mine your way in anywhere.
+- **The ore jock inside leaves you alone until you open the wall.** Then it roars, and a second later it comes for you.
+- They are pretty rare, about one in every 600 × 600 blocks, and only in newly explored land. With cheats on, `/teleport colory` brings you to the nearest one.
+
 ### Grazes and waves
 
 There is a blaze and a breeze, so here are their two missing siblings.
@@ -309,6 +317,7 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 - New: thermite. Burning gunpowder beside it turns it into lava, and burning thermite and lava light all other thermite that they touch.
 - New: the purest iron gremlin. 1 of 10 gremlins in ferrite caves is one, and it drops 3 to 6 purest iron nuggets. All other ore gremlins live in these caves too.
 - New: 21 blocks for building out of ferrite: polished ferrite, bricks, cracked bricks, roof tiles, a pillar, chiseled ferrite with crossed katanas, ironbound ferrite, stairs, slabs and walls, a button and a pressure plate.
+- New: Colories, small domes of smooth basalt and ore in the walls of large caves in the Overworld, in newly generated land. About 40 blocks of the wall are ores, and 1 or 2 of them are diamond. Inside live an ore jock, who sleeps until you open the wall, and three ore gremlins. They are pretty rare. `/teleport colory` and `/tp colory` bring you to the nearest one. You need cheats for that.
 - New: corn mazes beside villages in plains and taigas, in newly generated land, each with a scarecrow and a barrel in the middle. `/teleport corn_maze` and `/tp corn_maze` bring you to the nearest one. You need cheats for that.
 - New: corn. It makes 12 kernels, which you can plant. Corn stalks with shears or Silk Touch let you build a maze of your own.
 - New: butter, 4 out of a milk bucket in the crafting grid.

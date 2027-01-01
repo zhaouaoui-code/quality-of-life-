@@ -1,6 +1,7 @@
 package qualityoflife.test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
@@ -12,6 +13,7 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
@@ -126,6 +128,7 @@ public class ColoryTest {
 	/** Somebody who lives on the other side of the wall. */
 	private static ServerPlayer visitor(GameTestHelper helper, ColoryPiece colory, double deep) {
 		ServerPlayer player = helper.makeMockServerPlayerInLevel();
+		player.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
 		player.setGameMode(GameType.SURVIVAL);
 		Vec3 feet = Colories.front(colory, deep, 0.0, 0.0);
 		player.snapTo(Vec3.atBottomCenterOf(Colories.floor(helper.getLevel(), feet)));
@@ -196,6 +199,8 @@ public class ColoryTest {
 			if (tick <= 80) {
 				return;
 			}
+
+			helper.assertTrue(tick < 600, "The times are " + Arrays.toString(times) + ", the jock is at " + jock.position().subtract(Vec3.atBottomCenterOf(colory.middle())) + " from the middle, the player at " + player.position().subtract(Vec3.atBottomCenterOf(colory.middle())));
 
 			if (times[0] < 0 && !jock.isResting()) {
 				times[0] = tick;
