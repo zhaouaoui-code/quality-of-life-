@@ -530,7 +530,7 @@ public class FerriteBlocksPlaythroughTest extends Playthrough {
 			}
 		}
 
-		photograph("ferrite-blocks-all", at(0.0, 6.4, 5.6), at(0.0, 2.9, -0.6));
+		photograph("ferrite-blocks-all", at(0.0, 6.2, 5.3), at(0.0, 3.6, -0.6));
 
 		for (int row = 0; row < ROWS.size(); row++) {
 			for (int side : new int[] {-1, 1}) {
@@ -539,17 +539,23 @@ public class FerriteBlocksPlaythroughTest extends Playthrough {
 			}
 		}
 
+		// Along each row, and up to the next one at its end
+		List<Vec3> way = List.of(at(-6.0, 0.0, 0.0), at(6.0, 0.0, 0.0), at(6.0, 2.0, -1.0), at(-6.0, 2.0, -1.0), at(-6.0, 4.0, -2.0), at(6.0, 4.0, -2.0));
+		Vec3 camera = new Vec3(0.0, 3.1, 3.8);
+		Vec3 target = new Vec3(0.0, 1.2, 0.0);
+		watch(way.getFirst().add(camera), way.getFirst().add(target));
 		context.getInput().pressKey(InputConstants.KEY_F1);
 		this.frames = 0;
-		int length = PART / 2;
 
-		// Along each row, to the right, back to the left and to the right again
-		for (int i = 0; i < ROWS.size() * length; i++) {
-			int row = i / length;
-			double time = i % length / (length - 1.0);
-			double x = (row == 1 ? -1.0 : 1.0) * Mth.lerp(time * time * (3.0 - 2.0 * time), -6.0, 6.0);
-			glide(at(x, 2 * row + 3.1, 3.8 - row), at(x, 2 * row + 1.2, -row));
-			roll("ferrite-blocks-all");
+		for (int i = 1; i < way.size(); i++) {
+			int length = i % 2 == 1 ? 60 : 15;
+
+			for (int j = 0; j < length; j++) {
+				double time = (double) j / length;
+				Vec3 pos = way.get(i - 1).lerp(way.get(i), time * time * (3.0 - 2.0 * time));
+				glide(pos.add(camera), pos.add(target));
+				roll("ferrite-blocks-all");
+			}
 		}
 
 		context.getInput().pressKey(InputConstants.KEY_F1);
