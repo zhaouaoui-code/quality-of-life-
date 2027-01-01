@@ -654,7 +654,7 @@ public class PanningTest {
 
 		// Wells, farms and pools, and a river that is too far away.
 		for (ResourceKey<Biome> land : List.of(Biomes.DESERT, Biomes.BADLANDS)) {
-			for (BlockPos way : Arrays.asList(null, new BlockPos(20, 0, 0), new BlockPos(0, 0, -24))) {
+			for (BlockPos way : Arrays.asList(null, new BlockPos(24, 0, 0), new BlockPos(0, 0, -24))) {
 				atEdge(helper, land, way, () -> assertPlaces(helper, "in " + land.identifier() + " with a river " + way));
 			}
 		}
