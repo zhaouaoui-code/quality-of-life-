@@ -7,7 +7,7 @@ Beside about 2 of 3 villages of **plains** and **forests** (taiga, where the hou
 - It is 25 x 25 blocks large and 3 blocks high, and every one has other ways. The entrance looks towards the village, between two hay bales with jack o'lanterns on them.
 - In the middle is a little room with a scarecrow and a **barrel**: 3 to 6 corn, 1 to 3 popcorn bags, 1 to 3 butter, some wheat seeds, maybe a few emeralds, and 1 time in 4 a buttered popcorn bag.
 - There is more than one way to the middle. Jack o'lanterns stand in some of the dead ends.
-- 1 of 6 blocks of corn at the height of your eyes has **ears** on it. Each gives 1 corn, so there are about 35 in a whole maze. They don't grow back.
+- 1 of 6 blocks of corn at the height of your eyes has **ears** on it. Each gives 1 corn, so there are about 40 in a whole maze. They don't grow back.
 - It stands on level ground at most 40 blocks from the nearest house, and never on a path, a field or anything that somebody has built. If there is no such place, the village has no maze. Villages in the snow, in deserts and in savannas never have one.
 - Villagers, iron golems and stray cats that get lost in a maze are brought back to its entrance after 2 minutes, when nobody is near. Those with a name tag stay where they are.
 - With cheats on, `/quality_of_life:cornmaze` (or `/cornmaze`) brings you to the entrance of the nearest one. This takes a few seconds, because the land has to be made first.
