@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": "minecraft:glass_bottle",
+    "P": "quality_of_life:pan"
+  },
+  "pattern": [
+    "B",
+    "P",
+    "B"
+  ],
+  "result": {
+    "id": "quality_of_life:french_press"
+  }
+}

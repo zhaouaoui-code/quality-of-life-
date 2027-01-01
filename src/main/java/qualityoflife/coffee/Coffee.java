@@ -38,7 +38,7 @@ import net.minecraft.world.level.storage.loot.providers.number.ints.ContextIntPr
 
 import qualityoflife.QualityOfLife;
 
-/** Bushes with coffee berries, a pan to dry them in the sun, and what can be made of them. */
+/** Bushes with coffee berries, a pan to dry them in the sun, and a French press that makes coffee of them. */
 public final class Coffee {
 	/** A light roast lasts 3 minutes, a mid roast 6 and a dark roast 9: one for each day in the sun. */
 	private static final int TICKS_PER_DAY_OF_DRYING = 60 * 20;
@@ -52,6 +52,10 @@ public final class Coffee {
 			.mapColor(MapColor.WOOD).strength(0.5F).sound(SoundType.WOOD).noOcclusion(), PanItem::new, new Item.Properties());
 	public static final BlockEntityType<PanBlockEntity> PAN_ENTITY = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, QualityOfLife.id("pan"),
 			FabricBlockEntityTypeBuilder.create(PanBlockEntity::new, PAN).build());
+	public static final Block FRENCH_PRESS = registerBlock("french_press", FrenchPressBlock::new, BlockBehaviour.Properties.of()
+			.mapColor(MapColor.METAL).strength(0.3F).sound(SoundType.LANTERN).noOcclusion(), BlockItem::new, new Item.Properties());
+	public static final BlockEntityType<FrenchPressBlockEntity> FRENCH_PRESS_ENTITY = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, QualityOfLife.id("french_press"),
+			FabricBlockEntityTypeBuilder.create(FrenchPressBlockEntity::new, FRENCH_PRESS).build());
 
 	/** What can be in a pan: berries and the beans they turn into. */
 	public static final Map<Roast, Item> BEANS = new EnumMap<>(Roast.class);
@@ -78,6 +82,7 @@ public final class Coffee {
 	public static void initialize() {
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.NATURAL_BLOCKS).register(tab -> tab.insertAfter(Items.FIREFLY_BUSH, COFFEE_BUSH));
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS).register(tab -> tab.insertAfter(Items.COMPOSTER, PAN));
+		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS).register(tab -> tab.insertAfter(Items.BREWING_STAND, FRENCH_PRESS));
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(tab -> tab.insertAfter(Items.BRUSH, PAN));
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.FOOD_AND_DRINKS).register(tab -> tab.insertAfter(Items.HONEY_BOTTLE, DRINKS.values().toArray(Item[]::new)));
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.INGREDIENTS).register(tab -> tab.insertAfter(Items.WHEAT, BEANS.values().toArray(Item[]::new)));
@@ -86,6 +91,7 @@ public final class Coffee {
 		BiomeModifications.addFeature(BiomeSelectors.tag(BiomeTags.IS_SAVANNA).or(BiomeSelectors.tag(BiomeTags.IS_JUNGLE)),
 				GenerationStep.Decoration.VEGETAL_DECORATION, BUSHES);
 		PanBlock.initialize();
+		FrenchPressBlock.initialize();
 	}
 
 	private static Item registerDrink(String name, int ticks) {

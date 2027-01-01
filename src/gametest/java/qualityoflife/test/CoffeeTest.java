@@ -88,7 +88,7 @@ public class CoffeeTest {
 
 	/** Someone who remembers what was written above their hotbar. */
 	static class Reader extends ServerPlayer {
-		private String message;
+		String message;
 
 		Reader(ServerLevel level, GameProfile profile, ClientInformation information) {
 			super(level.getServer(), level, profile, information);
@@ -114,7 +114,7 @@ public class CoffeeTest {
 		return player;
 	}
 
-	private static void leave(ServerPlayer player) {
+	static void leave(ServerPlayer player) {
 		player.level().getServer().getPlayerList().remove(player);
 	}
 
@@ -129,7 +129,7 @@ public class CoffeeTest {
 		helper.assertTrue(helper.getLevel().getBiome(helper.absolutePos(PLACE)).is(biome), "The test has the wrong biome");
 	}
 
-	private static void command(GameTestHelper helper, String command) {
+	static void command(GameTestHelper helper, String command) {
 		helper.getLevel().getServer().getCommands().performPrefixedCommand(helper.getLevel().getServer().createCommandSourceStack().withSuppressedOutput(), command);
 	}
 
@@ -179,7 +179,7 @@ public class CoffeeTest {
 		return items;
 	}
 
-	private static void clearItems(GameTestHelper helper) {
+	static void clearItems(GameTestHelper helper) {
 		helper.killAllEntitiesOfClass(ItemEntity.class);
 	}
 
@@ -641,7 +641,7 @@ public class CoffeeTest {
 		helper.succeed();
 	}
 
-	private static int carries(ServerPlayer player, Item item) {
+	static int carries(ServerPlayer player, Item item) {
 		return player.getInventory().countItem(item);
 	}
 
@@ -829,13 +829,13 @@ public class CoffeeTest {
 
 	// Recipes
 
-	private static ItemStack craft(GameTestHelper helper, int width, int height, ItemStack... grid) {
+	static ItemStack craft(GameTestHelper helper, int width, int height, ItemStack... grid) {
 		CraftingInput input = CraftingInput.of(width, height, List.of(grid));
 		return helper.getLevel().recipeAccess().getRecipeFor(RecipeType.CRAFTING, input, helper.getLevel())
 				.map(recipe -> recipe.value().assemble(input)).orElse(ItemStack.EMPTY);
 	}
 
-	private static ItemStack water() {
+	static ItemStack water() {
 		return PotionContents.createItemStack(Items.POTION, Potions.WATER);
 	}
 

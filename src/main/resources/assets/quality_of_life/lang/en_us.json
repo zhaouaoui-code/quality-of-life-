@@ -277,5 +277,13 @@
   "block.quality_of_life.pan.day": "Needs 1 more day of sun for a light roast",
   "block.quality_of_life.pan.soon": "Needs less than a day of sun for a light roast",
   "block.quality_of_life.pan.no_sky": "It needs open sky above it",
-  "block.quality_of_life.pan.no_sun": "There is no sun here"
+  "block.quality_of_life.pan.no_sun": "There is no sun here",
+  "block.quality_of_life.french_press": "French Press",
+  "block.quality_of_life.french_press.empty": "Add 2 roasted coffee beans and a water bottle",
+  "block.quality_of_life.french_press.no_beans": "Add 2 roasted coffee beans",
+  "block.quality_of_life.french_press.one_bean": "Add 1 more roasted coffee bean",
+  "block.quality_of_life.french_press.no_water": "Add a water bottle",
+  "block.quality_of_life.french_press.berries": "Dry the berries in a Pan first",
+  "block.quality_of_life.french_press.brewing": "Brewing…",
+  "block.quality_of_life.french_press.ready": "Take the coffee with a glass bottle"
 }

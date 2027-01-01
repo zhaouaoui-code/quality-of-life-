@@ -11,5 +11,7 @@ public final class CoffeeClient {
 	public static void initialize() {
 		PanRenderer.loadModels();
 		BlockEntityRenderers.register(Coffee.PAN_ENTITY, context -> new PanRenderer());
+		FrenchPressRenderer.loadModels();
+		BlockEntityRenderers.register(Coffee.FRENCH_PRESS_ENTITY, context -> new FrenchPressRenderer());
 	}
 }

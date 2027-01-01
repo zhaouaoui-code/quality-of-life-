@@ -74,7 +74,8 @@ You can lead saplingers on a lead.
 **Coffee bushes** grow in savannas and jungles that you newly explore. Break them for **coffee berries** and put up to 9 of them into a **pan**, made of 8 sticks around 1 string.
 Under open sky they dry in the sun: 3 days for a **light roast**, 6 for a **mid roast** and 9 for a **dark roast**.
 
-A water bottle and 2 beans make a **coffee**. For 3, 6 or 9 minutes, sprinting costs you no hunger at all, and you can even sprint with an empty stomach.
+Put 2 beans and a water bottle into a **French press**, made of a pan between 2 glass bottles. After 10 seconds the plunger is down, and you can take the **coffee** out with a glass bottle.
+For 3, 6 or 9 minutes, sprinting costs you no hunger at all, and you can even sprint with an empty stomach.
 
 The pan also **finds gold**: hold right-click with it on sand or gravel in a desert or a mesa to sift the block away. Sometimes a gold nugget is left, and mesas have the most.
 
@@ -240,7 +241,8 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 
 - New: coffee bushes in savannas and jungles, in newly generated land. They drop coffee berries.
 - New: the pan, made of 8 sticks around 1 string. Up to 9 berries dry in it in the sun: 3 days for a light roast, 6 for a mid roast, 9 for a dark roast.
-- New: coffee, made of a water bottle and 2 roasted beans. Sprinting costs no hunger for 3, 6 or 9 minutes.
+- New: the French press, made of a glass bottle, a pan and another glass bottle. It brews coffee out of 2 roasted beans and a water bottle.
+- New: coffee. Sprinting costs no hunger for 3, 6 or 9 minutes.
 - New: panning for gold. Hold right-click with the pan on sand, red sand or gravel in deserts and mesas.
 
 ## Changelog for 1.11.1

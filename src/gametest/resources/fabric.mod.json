@@ -13,6 +13,7 @@
 			"qualityoflife.test.DynamiteTest",
 			"qualityoflife.test.ElementalTest",
 			"qualityoflife.test.FireTntTest",
+			"qualityoflife.test.FrenchPressTest",
 			"qualityoflife.test.GasTest",
 			"qualityoflife.test.GremlinTest",
 			"qualityoflife.test.PlacedLightsTest",
@@ -42,6 +43,7 @@
 		"fabric-client-gametest": [
 			"qualityoflife.test.CoffeePlaythroughTest",
 			"qualityoflife.test.ElementalPlaythroughTest",
+			"qualityoflife.test.FrenchPressPlaythroughTest",
 			"qualityoflife.test.GremlinPlaythroughTest",
 			"qualityoflife.test.LightningPlaythroughTest",
 			"qualityoflife.test.MushroomHutPlaythroughTest",

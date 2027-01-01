@@ -402,7 +402,11 @@ have a full bucket from an older version, right-click the ground to put the vill
   - Nights that you sleep through cost no sun, and a pan goes on drying while you are far away. Nothing burns or spoils.
   - Right-click takes out the strongest beans. If there are none yet, it tells you how long they need. Sneak and right-click with an empty hand to take out everything, berries too.
     A berry that you take out starts again from the beginning.
-- **Coffee:** a water bottle and 2 roasted beans, in any order. If the beans are different, the weaker one decides. You can drink it at any time, and get the bottle back.
+- **French Press:** a glass bottle, a pan and another glass bottle, one below the other. Place it anywhere and right-click it with 2 roasted beans and a water bottle, in any order.
+  - It brews by itself for 10 seconds: first the water turns brown, then the plunger goes down. Take the coffee out with a glass bottle, and the press is ready for the next one.
+  - If the beans are different, the weaker one decides. Click it with anything else to read what is missing. Sneak and right-click with an empty hand to take the beans out before it brews.
+  - Whoever breaks it gets the beans back, even while it brews.
+- **Coffee:** you can drink it at any time, and get the bottle back.
 - Coffee gives you **Coffee Rush**: sprinting, jumping while you sprint and swimming fast cost no hunger, and you can sprint even when you are too hungry for it.
   Everything else costs as much as always. It lasts 3 minutes for a light roast, 6 for a mid roast and 9 for a dark roast.
 - **Panning for gold:** in deserts and mesas, hold right-click with the pan on sand, red sand or gravel. After 2 seconds the block is gone, and sometimes a gold nugget lies there:

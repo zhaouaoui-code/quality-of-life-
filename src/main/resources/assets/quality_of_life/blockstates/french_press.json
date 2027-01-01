@@ -1,0 +1,71 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "quality_of_life:block/french_press"
+      }
+    },
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "quality_of_life:block/french_press",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "quality_of_life:block/french_press",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "quality_of_life:block/french_press",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "liquid": "water"
+      },
+      "apply": {
+        "model": "quality_of_life:block/french_press_water"
+      }
+    },
+    {
+      "when": {
+        "liquid": "light"
+      },
+      "apply": {
+        "model": "quality_of_life:block/french_press_light"
+      }
+    },
+    {
+      "when": {
+        "liquid": "mid"
+      },
+      "apply": {
+        "model": "quality_of_life:block/french_press_mid"
+      }
+    },
+    {
+      "when": {
+        "liquid": "dark"
+      },
+      "apply": {
+        "model": "quality_of_life:block/french_press_dark"
+      }
+    }
+  ]
+}
