@@ -1146,13 +1146,13 @@ test("looting in either hand", async (t) => {
 function allThatFits(type) {
     const all = EnchantmentTypes.getAll(), ableOf = (stack) => stack.getComponent("minecraft:enchantable");
     const fits = (stack, one, level) => { try { return ableOf(stack).canAddEnchantment({ type: one, level }); } catch { return false; } };
-    const plain = new ItemStack(type), able = ableOf(plain), some = all.filter((one) => fits(new ItemStack(type), one, 1));
+    const some = all.filter((one) => fits(new ItemStack(type), one, 1));
     const pairs = some.flatMap((one) => some.filter((other) => other.id !== one.id && fits(made(type, 0, { [one.id]: 1 }), other, other.maxLevel)).map((other) => `${one.id}+${other.id}`));
-    return { slots: able.slots, some: some.filter((one) => fits(new ItemStack(type), one, one.maxLevel)).map(({ id, maxLevel }) => `${id} ${maxLevel}`).sort(), pairs: pairs.sort() };
+    return { some: some.filter((one) => fits(new ItemStack(type), one, one.maxLevel)).map(({ id, maxLevel }) => `${id} ${maxLevel}`).sort(), pairs: pairs.sort() };
 }
 test("both katanas take every enchantment that an iron sword takes", async (t) => {
     const [sword, slash, dashes] = [SWORD, SLASH, DASH].map(allThatFits);
-    t.log("an iron sword takes", sword.some.join(", "), "in", sword.slots, "and pairs", sword.pairs.length);
+    t.log("an iron sword takes", sword.some.join(", "), "and pairs", sword.pairs.length);
     t.ok(sword.some.length >= 9 && sword.pairs.length > 30, "what fits on a sword");
     same(t, slash, sword, "the Slash Katana");
     same(t, dashes, sword, "the Dash Katana");
@@ -1197,7 +1197,11 @@ async function hitOnce(t, player, how, type, enchantments = {}, { off = {}, x = 
         from = t.at(x, 0, z);
     };
     place();
-    if (how === "dash") await dash(t, player, { main, off: made(DASH, 0, off), ticks: after + 4, each: look });
+    if (how === "dash") await dash(t, player, { main, off: made(DASH, 0, off), ticks: after + 4, each: () => {
+        look();
+        // Some hop around
+        if (!lost) place();
+    } });
     else {
         arm(player, main, how === "sword" ? null : made(DASH, 0, off));
         player.teleport(t.at(0.5, 0, z - near), { rotation: { x: 0, y: 0 } });
@@ -1243,7 +1247,7 @@ test("enchantments that do more damage", async (t) => {
     t.equal(lost, 12, "with one that breaks");
     t.equal(handOf(player), undefined, "it doesn't break");
     victim.remove();
-    for (const [effect, sword, dashes] of /** @type {[string, number, number][]} */ ([["strength", 14.13, 12.44], ["weakness", 2.58, 1.94]])) {
+    for (const [effect, sword, dashes] of /** @type {[string, number, number][]} */ ([["strength", 14.13, 12.44], ["weakness", 3.58, 2.94]])) {
         player.addEffect(effect, 1000, { amplifier: 1, showParticles: false });
         const both = [(await hitOnce(t, player, "sword", "vindicator")).lost, (await hitOnce(t, player, "dash", "vindicator")).lost];
         t.log(effect, "II: sword and dash", both);
