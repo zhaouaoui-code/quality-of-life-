@@ -764,7 +764,7 @@ test("how often something is found", async (t) => {
     const times = 300000, near = (count, odds, what) => t.near(count / times, 1 / odds, 4 * Math.sqrt((1 / odds) * (1 - 1 / odds) / times), what);
     for (const { biome, nugget, ingot, odds, most, dust } of [
         { biome: "desert", nugget: 2, ingot: 0, odds: 8, most: 1, dust: 0 }, { biome: "mesa", nugget: 2, ingot: 0, odds: 4, most: 2, dust: 0 },
-        { biome: "cherry_grove", nugget: 3, ingot: 1, odds: 4, most: 2, dust: 8 }, { biome: "pale_garden", nugget: 3, ingot: 1, odds: 8, most: 1, dust: 16 },
+        { biome: "cherry_grove", nugget: 3, ingot: 1, odds: 4, most: 2, dust: 3 }, { biome: "pale_garden", nugget: 3, ingot: 1, odds: 8, most: 1, dust: 6 },
     ]) {
         const { counts } = await ask(t, { biome, times });
         t.log(biome, counts);

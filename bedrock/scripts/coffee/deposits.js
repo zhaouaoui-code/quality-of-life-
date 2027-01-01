@@ -14,8 +14,8 @@ export const DEPOSITS = [
     { biome: "mesa", nugget: GOLD, ingot: GOLD_INGOT, odds: 4, most: 2, dust: 0, reach: 32 },
     { biome: "desert", nugget: GOLD, ingot: GOLD_INGOT, odds: 8, most: 1, dust: 0, reach: 32 },
     // They lie high up in the mountains, so few rivers come nearer
-    { biome: "cherry_grove", nugget: IRON, ingot: IRON_INGOT, odds: 4, most: 2, dust: 8, reach: 64 },
-    { biome: "pale_garden", nugget: IRON, ingot: IRON_INGOT, odds: 8, most: 1, dust: 16, reach: 64 },
+    { biome: "cherry_grove", nugget: IRON, ingot: IRON_INGOT, odds: 4, most: 2, dust: 3, reach: 64 },
+    { biome: "pale_garden", nugget: IRON, ingot: IRON_INGOT, odds: 8, most: 1, dust: 6, reach: 64 },
 ];
 /** One in so many scoops has an ingot in it. */
 const INGOT_ODDS = 300;

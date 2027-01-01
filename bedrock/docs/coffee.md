@@ -39,8 +39,8 @@ On a **touch screen** one tap on the water is a whole scoop. You can also hold y
 | --- | --- |
 | within 32 blocks of a mesa | 1 or 2 **gold nuggets** in 1 of 4 |
 | within 32 blocks of a desert | a gold nugget in 1 of 8 |
-| within 64 blocks of a **cherry grove** | 1 or 2 **iron nuggets** in 1 of 4, and **ferrite dust** in 1 of 8 |
-| within 64 blocks of a **pale garden** | an iron nugget in 1 of 8, and ferrite dust in 1 of 16 |
+| within 64 blocks of a **cherry grove** | 1 or 2 **iron nuggets** in 1 of 4, and **ferrite dust** in 1 of 3 |
+| within 64 blocks of a **pale garden** | an iron nugget in 1 of 8, and ferrite dust in 1 of 6 |
 
 With a lot of luck, 1 in 300 scoops, there is a whole **ingot** in it instead of nuggets. If a river is near several of them, the nearest one counts. In all other rivers there is no gold and no iron, and the game tells you so.
 In deserts and mesas a river has gold along its whole width, also where its water belongs to the desert or mesa already. Wells, pools, poured water, lakes and the sea have nothing in them.
