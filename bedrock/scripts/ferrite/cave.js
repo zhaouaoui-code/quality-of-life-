@@ -135,30 +135,38 @@ class Digger {
 
     /** Takes away what hangs in the air after the digging. */
     * dropPieces() {
-        const { land } = this, { steps } = land, state = new Uint8Array(land.cells.length);
-        for (const [n, hole] of [...this.dug].entries()) {
-            if (n % 1024 === 1023) yield;
-            for (const side of steps) {
-                const start = hole + side;
-                if (state[start] || !land.isSolid(start)) continue;
-                const piece = [start];
-                state[start] = 1;
-                let holds = false;
-                for (let k = 0; k < piece.length && !holds; k++) {
-                    if (piece.length > PIECE || land.isEdge(piece[k])) holds = true;
-                    for (const step of steps) {
-                        const next = piece[k] + step;
-                        if (state[next] === 2 || !land.isSolid(next) && !land.isOpen(next)) holds = true;
-                        if (state[next] || !land.isSolid(next)) continue;
-                        state[next] = 1;
-                        piece.push(next);
-                    }
-                }
-                for (const i of piece) {
-                    if (holds) state[i] = 2;
-                    else if (!land.taboo[i] && (land.kind(i) !== LOG)) this.dig(i);
+        const { land } = this, { steps, changes } = land, state = new Uint8Array(land.cells.length);
+        /** @param {number} start */
+        const check = (start) => {
+            if (state[start] || !land.isSolid(start)) return;
+            const piece = [start];
+            state[start] = 1;
+            let holds = false;
+            for (let k = 0; k < piece.length && !holds; k++) {
+                if (piece.length > PIECE || land.isEdge(piece[k])) holds = true;
+                for (const step of steps) {
+                    const next = piece[k] + step, kind = land.kind(next);
+                    if (state[next] === 2 || !land.isSolid(next) && !land.isOpen(next) && kind !== WATER && kind !== POOL) holds = true;
+                    if (state[next] || !land.isSolid(next)) continue;
+                    state[next] = 1;
+                    piece.push(next);
                 }
             }
+            for (const i of piece) {
+                if (holds) state[i] = 2;
+                else if (land.taboo[i] === 2 || land.kind(i) === LOG || steps.some((step) => land.cells[i + step] === WATER || land.cells[i + step] === LAVA)) changes[i] = 0;
+                else if (steps.slice(0, 4).some((step) => changes[i + step] === POOL)) changes[i] = POOL;
+                else this.dig(i);
+            }
+        };
+        for (const [n, hole] of [...this.dug].entries()) {
+            if (n % 256 === 255) yield;
+            for (const side of steps) check(hole + side);
+        }
+        // Rock that hung in a normal cave before doesn't become ferrite that hangs there
+        for (let i = 0; i < changes.length; i++) {
+            if (changes[i] === FERRITE) check(i);
+            if (i % 32768 === 32767) yield;
         }
     }
 
@@ -168,7 +176,7 @@ class Digger {
         reached[start] = 1;
         for (let k = 0; k < places.length; k++) {
             const from = places[k];
-            if (k % 2048 === 2047) yield;
+            if (k % 384 === 383) yield;
             if (land.isEdge(from) || from % high > high - 5) continue;
             for (let side = 0; side < 4; side++) {
                 for (let up = -1; up <= 1; up++) {
@@ -234,7 +242,7 @@ class Digger {
                     goal = from;
                     break;
                 }
-                if (++seen % 512 === 511) yield;
+                if (++seen % 64 === 63) yield;
                 if (land.isEdge(from) || from % high > high - 6 || from % high < 6) continue;
                 for (let side = 0; side < 4; side++) {
                     for (let up = -1; up <= 1; up++) {
@@ -333,7 +341,7 @@ class Digger {
         /** @type {number[]} */
         const seen = [], ceilings = [], hidden = [];
         for (const [k, i] of this.dug.entries()) {
-            if (k % 2048 === 2047) yield;
+            if (k % 384 === 383) yield;
             if (changes[i] !== CAVE) continue;
             if (changes[i + 1] === FERRITE && [1, 2, 3, 4].every((down) => land.isOpen(i - down))) ceilings.push(i);
             let floor = i;
@@ -362,7 +370,7 @@ class Digger {
     }
 
     /** Places that are not too near to each other. @param {number[]} from @param {number} count @param {number} apart @param {(i: number) => boolean} [isGood] */
-    spread(from, count, apart, isGood = () => true) {
+    * spread(from, count, apart, isGood = () => true) {
         const { land, dice } = this;
         /** @type {Spot[]} */
         const taken = [];
@@ -374,6 +382,7 @@ class Digger {
                     taken.push(spot);
                     found.push(i);
                 }
+                if (n % 128 === 127) yield;
             }
         }
         return found;
@@ -393,16 +402,16 @@ class Digger {
             if (land.cells[i] === LAVA) lava.push(land.place(i));
             if (i % 32768 === 32767) yield;
         }
-        const thermite = this.spread(seen, dice.whole(...size.thermite), 14, (i) => this.isCold(i, lava));
+        const thermite = yield* this.spread(seen, dice.whole(...size.thermite), 14, (i) => this.isCold(i, lava));
         for (const i of thermite) this.addVein(i, dice.whole(4, 9), THERMITE);
         yield;
         const wanted = dice.whole(...size.iron), inside = Math.round(wanted * dice.between(0.1, 0.25));
         let rest = wanted - inside;
-        for (const i of this.spread(seen, wanted, 9)) {
+        for (const i of yield* this.spread(seen, wanted, 9)) {
             if (rest <= 0) break;
             rest -= this.addVein(i, Math.min(rest, dice.pick([1, 1, 2, 2, 3])), IRON);
         }
-        for (const i of this.spread(hidden, inside, 5)) land.changes[i] = IRON;
+        for (const i of yield* this.spread(hidden, inside, 5)) land.changes[i] = IRON;
         yield;
         for (let n = dice.whole(...size.vines); n > 0 && ceilings.length; n--) {
             const first = land.place(dice.pick(ceilings));
@@ -512,8 +521,9 @@ class Digger {
         yield* this.openWays();
         this.addPools();
         yield* this.dropPieces();
-        const walked = yield* this.openWays();
+        const dug = this.dug.length, walked = yield* this.openWays();
         if (!walked) return undefined;
+        if (this.dug.length > dug) yield* this.dropPieces();
         this.dressOpening();
         yield* this.addOres();
         this.addSpike();

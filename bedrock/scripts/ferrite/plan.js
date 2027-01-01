@@ -12,6 +12,7 @@ import { AIR, LEAVES, LOG, PLANT, ROCK, SOIL, WATER } from "./land.js";
 /**
  * @typedef {object} Plan
  * @property {number} size which of the sizes
+ * @property {{x: number, z: number}} middle
  * @property {Room[]} rooms the biggest comes first
  * @property {Ball[]} balls everything that is dug out
  * @property {Spot[]} ends where one has to be able to walk to from the first room
@@ -38,6 +39,8 @@ const WORTH = 120, REACH = 46;
 const OPENINGS = 0.25, SPIKES = 0.38;
 /** How many caves it thinks out until one is good. */
 const TRIES = 16;
+/** How much of the land around its middle has to belong to the grove, and how far from the middle of the land that can be. */
+const ENOUGH = 0.72, ASIDE = 24;
 
 /** @param {Dice} dice @param {number} last */
 export function sizeOf(dice, last = SIZES.length - 1) {
@@ -73,16 +76,39 @@ function* findCaves(land) {
     return caves;
 }
 
+/** The best middle for a cave of this size, if there is one: well inside the grove, and not far away. @param {Land} land @param {number} size @param {(x: number, z: number) => boolean} isAlone */
+function findMiddle({ wide, deep, grove }, size, isAlone) {
+    const { far } = SIZES[size];
+    let best, most = 0;
+    for (let a = -ASIDE; a <= ASIDE; a += 8) {
+        for (let c = -ASIDE; c <= ASIDE; c += 8) {
+            const x = wide / 2 + a, z = deep / 2 + c;
+            if (Math.min(x, z, wide - x, deep - z) < far + MARGIN || !isAlone(x, z)) continue;
+            let inside = 0, all = 0;
+            for (let e = -far; e <= far; e += 4) {
+                for (let g = -far; g <= far; g += 4) {
+                    if (Math.hypot(e, g) > far) continue;
+                    all++;
+                    inside += grove[Math.floor(x + e) * deep + Math.floor(z + g)];
+                }
+            }
+            const value = inside / all - Math.hypot(a, c) / 150;
+            if (inside >= ENOUGH * all && value > most) [best, most] = [{ x, z }, value];
+        }
+    }
+    return best;
+}
+
 class Planner {
-    /** @param {Land} land @param {Dice} dice @param {number} size @param {NormalCave[]} caves @param {Int16Array} cover the lowest ground around every column */
-    constructor(land, dice, size, caves, cover) {
+    /** @param {Land} land @param {Dice} dice @param {number} size @param {NormalCave[]} caves @param {Int16Array} cover the lowest ground around every column @param {{x: number, z: number}} middle */
+    constructor(land, dice, size, caves, cover, middle) {
         this.land = land;
         this.dice = dice;
         this.size = size;
         this.caves = caves;
         this.cover = cover;
         /** @type {Plan} */
-        this.plan = { size, rooms: [], balls: [], ends: [] };
+        this.plan = { size, middle, rooms: [], balls: [], ends: [] };
         /** Places that new tunnels can start from, on their floor. @type {Spot[]} */
         this.nodes = [];
     }
@@ -228,8 +254,7 @@ class Planner {
 
     /** The rooms, one beside the other, each with a tunnel to an older one. */
     * addRooms() {
-        const { dice, land, plan, size } = this, { far, rooms, widths } = SIZES[size];
-        const middle = { x: land.wide / 2, z: land.deep / 2 };
+        const { dice, land, plan, size } = this, { far, rooms, widths } = SIZES[size], { middle } = plan;
         const count = dice.whole(...rooms), hall = dice.whole(0, 1);
         /** @param {number} x @param {number} z */
         const isInside = (x, z) => Math.hypot(x - middle.x, z - middle.z) <= far && land.grove[this.column(x, z)] === 1;
@@ -330,8 +355,8 @@ class Planner {
         if (x < MARGIN + 3 || z < MARGIN + 3 || x > land.wide - MARGIN - 3 || z > land.deep - MARGIN - 3 || !land.grove[this.column(x, z)]) return false;
         for (let a = -far; a <= far; a++) {
             for (let c = -far; c <= far; c++) {
-                const ground = land.ground[this.column(x + a, z + c)];
-                if (land.cells[land.at(x + a, ground, z + c)] !== SOIL || ground + high >= land.high) return false;
+                const column = this.column(x + a, z + c), ground = land.ground[column];
+                if (!land.grove[column] || land.cells[land.at(x + a, ground, z + c)] !== SOIL || ground + high >= land.high) return false;
                 for (let up = 1; up <= high; up++) {
                     const kind = land.cells[land.at(x + a, ground + up, z + c)];
                     if (kind !== AIR && kind !== PLANT && (kind !== LEAVES || Math.max(Math.abs(a), Math.abs(c)) < 2)) return false;
@@ -400,20 +425,27 @@ class Planner {
         this.addForks();
         this.addCrack();
         const found = yield* this.addWays();
-        const isShown = sign === undefined || (sign === "opening" ? yield* this.addOpening() : this.addSpike());
+        // A cave that one can't get into from another one has to show
+        const isShown = sign === "opening" ? yield* this.addOpening() : sign === undefined && found > 0 || this.addSpike();
         plan.rooms.sort((a, b) => b.size - a.size);
         return Math.min(1, plan.rooms.length / rooms[0]) + Math.min(1, found / ways[0]) + (isShown ? 1 : 0);
     }
 }
 
-/** Thinks out a cave. Its numbers are short, because it is remembered until it is done. Returns nothing if there is no room for one. @param {Land} land @param {Dice} dice @param {number} size */
-export function* makePlan(land, dice, size) {
+/** Thinks out a cave. Its numbers are short, because it is remembered until it is done. Returns nothing if there is no room for one. @param {Land} land @param {Dice} dice @param {number} size @param {(x: number, z: number) => boolean} [isAlone] whether the middle can be there without being too near to another cave */
+export function* makePlan(land, dice, size, isAlone = () => true) {
+    const middles = SIZES.map((_, n) => (n > size ? undefined : findMiddle(land, n, isAlone)));
+    while (size >= 0 && !middles[size]) size--;
+    if (size < 0) return undefined;
+    yield;
     const caves = yield* findCaves(land), cover = yield* land.lowest(5), luck = dice.roll();
     const sign = luck < OPENINGS ? "opening" : luck < OPENINGS + SPIKES ? "spike" : undefined;
     let best, most = 0;
     for (let i = 0; i < TRIES && most < 3; i++) {
         // If there is no good way to open it, it is just as good with a spike. And where a big one can't be, perhaps a smaller one can.
-        const planner = new Planner(land, dice, Math.max(0, size - Math.floor(i / 5)), caves, cover), value = yield* planner.make(sign === "opening" && i >= TRIES / 2 ? "spike" : sign);
+        const smaller = Math.max(0, size - Math.floor(i / 5)), middle = middles[smaller];
+        if (!middle) continue;
+        const planner = new Planner(land, dice, smaller, caves, cover, middle), value = yield* planner.make(sign === "opening" && i >= TRIES / 2 ? "spike" : sign);
         if (value > most) [best, most] = [planner.plan, value];
     }
     return best && JSON.parse(JSON.stringify(best, (_, value) => (typeof value === "number" ? Math.round(value * 100) / 100 : value)));

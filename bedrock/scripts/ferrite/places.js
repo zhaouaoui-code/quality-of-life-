@@ -4,13 +4,13 @@ import { isNearLand, startIn } from "../lib/buildings.js";
 
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
 /** @typedef {{x: number, z: number}} Place */
-/** What one can see of a cave from above. Without a sign it is the ground right above its biggest room. @typedef {{sign?: "opening" | "spike", at: Vector3, ahead?: Place, room: Vector3, size: number}} Cave */
+/** What one can see of a cave from above. Without a sign it is the ground right above its biggest room. @typedef {{sign?: "opening" | "spike", at: Vector3, ahead?: Place, room: Vector3, middle: Place, size: number}} Cave */
 /** A cave that is only half done, so that it goes on in the same way. @typedef {{number: number, plan: import("./plan.js").Plan}} Half */
 
 /** As in gen/ferrite.py. Lengths in chunks. */
 export const KIND = { name: "ferritecave", biomes: ["minecraft:cherry_grove"], placement: { spacing: 10, separation: 4, salt: 73190462n } };
 export const SEED = "quality_of_life:ferrite_cave_seed";
-/** No two caves are nearer to each other, in blocks. */
+/** No two middles of caves are nearer to each other, in blocks. */
 export const APART = 160;
 const SQUARE = KIND.placement.spacing * 16;
 /** How near a cherry grove has to be, as far as one can tell without the land. */
@@ -82,14 +82,14 @@ export const unfinished = () => world.getDynamicPropertyIds().filter((id) => id.
     return { x, z };
 });
 
-/** Whether another cave is too near. @param {Place} place */
-export function isCrowded(place) {
-    const reach = Math.ceil(APART / SQUARE), [x, z] = [Math.floor(place.x / SQUARE), Math.floor(place.z / SQUARE)];
-    for (let a = x - reach; a <= x + reach; a++) {
-        for (let c = z - reach; c <= z + reach; c++) {
-            const other = placeIn(a, c);
-            if (other && (other.x !== place.x || other.z !== place.z) && Math.hypot(other.x - place.x, other.z - place.z) < APART && recall(other)) return true;
+/** All caves that are there already and may be too near to a new one. @param {Place} place */
+export function cavesAround(place) {
+    const [x, z] = [Math.floor(place.x / SQUARE), Math.floor(place.z / SQUARE)], found = [];
+    for (let a = x - 2; a <= x + 2; a++) {
+        for (let c = z - 2; c <= z + 2; c++) {
+            const other = placeIn(a, c), known = other && recall(other);
+            if (isCave(known)) found.push(known);
         }
     }
-    return false;
+    return found;
 }

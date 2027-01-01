@@ -5,7 +5,7 @@ import { every } from "../lib/ticks.js";
 import { digCave } from "./cave.js";
 import { Dice, mix } from "./dice.js";
 import { CAVE } from "./land.js";
-import { isCave, isCrowded, isHalf, KIND, placesAround, recall, remember, SEED, unfinished } from "./places.js";
+import { APART, cavesAround, isCave, isHalf, KIND, placesAround, recall, remember, SEED, unfinished } from "./places.js";
 import { makePlan, SIZES, sizeOf } from "./plan.js";
 import { readLand, writeLand } from "./reading.js";
 
@@ -27,11 +27,7 @@ const BOTTOM = -60, TOP = 319;
 /** What grows right now should not appear in front of somebody, so it waits for so many ticks. */
 const TOO_NEAR = 12, WAIT = 600;
 const AREA = "quality_of_life_ferrite";
-/** How much of the land around has to belong to the grove for a cave of its size. */
-const ENOUGH = 0.7;
 
-/** @param {...any} what */
-const say = (...what) => console.info(`[TEST] grow ${system.currentTick} ${what.map((x) => JSON.stringify(x)).join(" ")}`);
 const overworld = () => world.getDimension("overworld");
 
 /** Does a long job a little in every tick. @template T @param {Generator<void, T, void>} job @returns {Promise<T>} */
@@ -39,8 +35,7 @@ export async function slowly(job) {
     for (;;) {
         const end = Date.now() + BUSY;
         do {
-            const before = Date.now(), { done, value } = job.next();
-            if (Date.now() - before > 25) say("a long step", Date.now() - before);
+            const { done, value } = job.next();
             if (done) return value;
         } while (Date.now() < end);
         await system.waitTicks(1);
@@ -95,34 +90,6 @@ function findSeed({ x, z }) {
     return undefined;
 }
 
-async function tell(place, seed) {
-    const dimension = overworld(), wide = 80;
-    if (!await load(place, wide)) return say("no land");
-    let highest = seed.y;
-    for (let x = place.x - wide; x < place.x + wide; x += 4) for (let z = place.z - wide; z < place.z + wide; z += 4) highest = Math.max(highest, dimension.getTopmostBlock({ x, z })?.y ?? 0);
-    const low = Math.max(BOTTOM, seed.y - DOWN), from = { x: place.x - wide, y: low, z: place.z - wide };
-    const land = await slowly(readLand(dimension, from, { x: 2 * wide, y: Math.min(TOP, highest + UP) - low, z: 2 * wide }));
-    let words = "", grove = "";
-    const flat = new Int16Array(land.ground.length);
-    for (let column = 0; column < land.ground.length; column++) {
-        let y = land.high - 1;
-        while (y > 0 && land.cells[column * land.high + y] !== 1 && land.cells[column * land.high + y] !== 2) y--;
-        flat[column] = y;
-    }
-    for (let x = 0; x < 160; x += 4) for (let z = 0; z < 160; z += 4) grove += biomeAt(dimension, { x: from.x + x + 2, y: Math.max(seed.y, from.y + flat[(x + 2) * 160 + z + 2]), z: from.z + z + 2 })?.id === KIND.biomes[0] ? "1" : "0";
-    console.info(`[LAND] begin ${place.x}_${place.z} ${from.x} ${from.y} ${from.z} ${land.wide} ${land.high} ${land.deep} ${seed.y} ${world.seed} ${grove}`);
-    for (let column = 0; column < land.ground.length; column++) {
-        words += `${String.fromCharCode(...land.cells.subarray(column * land.high, column * land.high + land.high).map((kind) => 65 + kind)).replace(/(.)\1+/g, (same) => same[0] + same.length)},`;
-        if (words.length > 3000) {
-            console.info(`[LAND] ${words}`);
-            words = "";
-        }
-        if (column % 256 === 255) await system.waitTicks(1);
-    }
-    console.info(`[LAND] ${words}`);
-    console.info(`[LAND] end`);
-}
-
 /** What became of the place for a cave. It grows now if it hasn't yet. Undefined if the land can't be loaded. @param {Place} place @returns {Promise<Cave | null | undefined>} */
 async function visit(place) {
     const before = recall(place);
@@ -130,15 +97,11 @@ async function visit(place) {
     try {
         if (!await load(place, 16)) return undefined;
         const seed = findSeed(place);
-        say("seed", seed ?? null);
-        if (!isHalf(before) && (!seed || isCrowded(place))) {
+        if (!isHalf(before) && !seed) {
             // Land that is older than this add-on has none
-            if (seed) overworld().setBlockType(seed, "minecraft:stone");
             remember(place, null);
             return null;
         }
-        if (seed) await tell(place, seed);
-        return null;
         const cave = await grow(place, seed ?? { ...place, y: overworld().getTopmostBlock(place)?.y ?? 64 }, before ?? undefined);
         if (cave === undefined) return undefined;
         const rest = findSeed(place);
@@ -150,7 +113,7 @@ async function visit(place) {
     }
 }
 
-/** Marks what belongs to the grove, and says how much that is so near to the middle. @param {Land} land @param {number} high */
+/** Marks what belongs to the grove. @param {Land} land @param {number} high */
 function* findGrove(land, high) {
     const { from, grove, wide, deep } = land, dimension = overworld();
     for (let x = 0; x < wide; x += 4) {
@@ -160,18 +123,6 @@ function* findGrove(land, high) {
         }
         yield;
     }
-    /** @param {number} far */
-    return (far) => {
-        let inside = 0, all = 0;
-        for (let x = 0; x < wide; x += 4) {
-            for (let z = 0; z < deep; z += 4) {
-                if (Math.hypot(x + 2 - wide / 2, z + 2 - deep / 2) > far) continue;
-                all++;
-                inside += grove[x * deep + z];
-            }
-        }
-        return inside / all;
-    };
 }
 
 /** @param {Place} place @param {import("@minecraft/server").Vector3} seed @param {import("./places.js").Half} [half] @returns {Promise<Cave | null | undefined>} */
@@ -183,22 +134,17 @@ async function grow(place, seed, half) {
     for (let x = place.x - wide; x < place.x + wide; x += 4) for (let z = place.z - wide; z < place.z + wide; z += 4) highest = Math.max(highest, dimension.getTopmostBlock({ x, z })?.y ?? 0);
     const low = half?.plan.low ?? Math.max(BOTTOM, seed.y - DOWN), from = { x: place.x - wide, y: low, z: place.z - wide };
     const land = await slowly(readLand(dimension, from, { x: 2 * wide, y: Math.min(TOP, highest + UP) - low, z: 2 * wide }));
-    say("read", land.wide, land.high);
     await slowly(land.survey());
-    say("surveyed");
     let plan = half?.plan;
     if (!plan) {
-        const share = await slowly(findGrove(land, seed.y)), dice = new Dice(number);
-        let size = sizeOf(dice);
-        while (size > 0 && share(SIZES[size].far) < ENOUGH) size--;
-        plan = share(SIZES[0].far) < ENOUGH ? undefined : await slowly(makePlan(land, dice, size));
-        say("plan", plan ? JSON.stringify(plan).length : 0, size);
+        await slowly(findGrove(land, seed.y));
+        const dice = new Dice(number), others = cavesAround(place);
+        plan = await slowly(makePlan(land, dice, sizeOf(dice), (x, z) => others.every(({ middle }) => Math.hypot(middle.x - from.x - x, middle.z - from.z - z) >= APART)));
         if (!plan) return null;
         plan.low = low;
         remember(place, { number, plan });
     }
     if (!await slowly(digCave(land, plan, new Dice(mix(number, 1)), number))) return null;
-    say("dug");
     const { mouth, spike, rooms: [room] } = plan;
     /** @param {number} x @param {number} y @param {number} z */
     const spot = (x, y, z) => ({ x: Math.round(x) + from.x, y: Math.round(y) + from.y, z: Math.round(z) + from.z });
@@ -206,11 +152,10 @@ async function grow(place, seed, half) {
     const ground = ({ x, z }) => spot(x, land.ground[Math.round(x) * land.deep + Math.round(z)] + 1, z);
     const sign = mouth ?? spike;
     /** @type {Cave} */
-    const cave = { ...(sign && { sign: mouth ? "opening" : "spike" }), at: mouth ? spot(mouth.x, mouth.y, mouth.z) : ground(spike ?? room), ...(mouth && { ahead: mouth.ahead }), room: spot(room.x, room.y, room.z), size: plan.size };
+    const cave = { ...(sign && { sign: mouth ? "opening" : "spike" }), at: mouth ? spot(mouth.x, mouth.y, mouth.z) : ground(spike ?? room), ...(mouth && { ahead: mouth.ahead }), room: spot(room.x, room.y, room.z), middle: { x: plan.middle.x + from.x, z: plan.middle.z + from.z }, size: plan.size };
     // Nothing comes out of the ground in front of somebody
     for (let n = 0; n < WAIT && sign && dimension.getPlayers({ location: cave.at, maxDistance: TOO_NEAR }).length; n += 20) await system.waitTicks(20);
     await slowly(writeLand(dimension, land, (x, z) => sign !== undefined && Math.hypot(x - sign.x, z - sign.z) < 10));
-    say("written");
     return cave;
 }
 
