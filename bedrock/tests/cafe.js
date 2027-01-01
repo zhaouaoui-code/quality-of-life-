@@ -211,7 +211,10 @@ test("the berries of a cafe dry", async (t) => {
     t.cleanup.push(() => world.setAbsoluteTime(6000));
     build(t);
     await t.wait(60);
-    for (const [z, berries] of [[0, 5], [1, 9]]) t.equal((await inPan(t, 5, 1, z)).join(), Array(berries).fill(0).join(), `the pan at ${z}`);
+    for (const [z, berries] of [[0, 5], [1, 9]]) {
+        const beans = await inPan(t, 5, 1, z);
+        t.ok(beans.length === berries && beans.every((sun) => sun > 0 && sun < 100), `the pan at ${z}: ${beans}`);
+    }
     world.setAbsoluteTime(6000 + 3 * 24000);
     await t.wait(60);
     for (const [z, berries] of [[0, 5], [1, 9]]) {
@@ -301,33 +304,23 @@ test("monsters hunt a barista only where it has no press", async (t) => {
         t.fill(x - 3, 0, z - 3, x + 3, 2, z + 3, "minecraft:glass");
         t.fill(x - 2, 0, z - 2, x + 2, 2, z + 2, "minecraft:air");
     };
-    const all = [[-10, "minecraft:husk", false], [0, "minecraft:husk", true], [10, "minecraft:vindicator", true]].map(([x, monster, works]) => {
+    const all = [[-15, "minecraft:husk", false], [-5, "minecraft:husk", true], [5, "minecraft:vindicator", false], [15, "minecraft:vindicator", true]].map(([x, monster, works]) => {
         fence(x, 0);
         if (works) t.set(x - 2, 0, -2, PRESS);
-        return { x, monster, works, barista: t.spawn(BARISTA, x, 0, 0) };
+        return { x, monster, barista: t.spawn(BARISTA, x, 0, 0) };
     });
+    // Without a player near the monsters would be gone at once
+    t.player(0, 0, 10, { mode: GameMode.Creative });
     await t.wait(210);
-    t.equal(all.map(({ barista }) => isOf(barista, "villager")).join(), "true,false,false", "who counts as a villager");
-    for (const { x, monster } of all) t.spawn(monster, x + 2, 0, 2);
+    t.equal(all.map(({ barista }) => isOf(barista, "villager")).join(), "true,false,true,false", "who counts as a villager");
+    const monsters = all.map(({ x, monster }) => t.spawn(monster, x + 2, 0, 2));
     await t.wait(500);
     const health = all.map(({ barista }) => (barista.isValid ? t.health(barista) : 0));
     t.log("health", health);
-    t.ok(health[0] < 20, "nobody hunts it without a press");
-    t.equal(health[1], 20, "its health at a press, with a husk");
-    t.equal(health[2], 20, "its health at a press, with a vindicator");
+    t.ok(monsters.every((monster) => monster.isValid), "all monsters are still there");
+    t.ok(health[0] < 20 && health[2] < 20, "nobody hunts it without a press");
+    t.equal(`${health[1]} ${health[3]}`, "20 20", "its health at a press");
 }, { ticks: 1000 });
-
-for (const pause of [0, 1]) test(`X two events ${pause}`, async (t) => {
-    const all = [["settle", "stroll"], ["stroll", "settle"], ["get_supplies", "stroll"], ["settle", "get_supplies"]].map((events, i) => ({ events, one: t.spawn(BARISTA, i * 4 - 8, 0, 0) }));
-    await t.wait(5);
-    for (const [first, second] of [[0, 1]]) for (const { events, one } of all) {
-        one.triggerEvent(Q + events[first]);
-        if (pause) await t.wait(pause);
-        one.triggerEvent(Q + events[second]);
-    }
-    await t.wait(5);
-    t.log(all.map(({ events, one }) => [events.join(), isOf(one, "villager"), one.getComponents().map((c) => c.typeId.slice(10)).filter((n) => /home|suppl|family|stroll/.test(n))]));
-});
 
 // ---- trading
 

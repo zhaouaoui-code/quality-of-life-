@@ -71,6 +71,23 @@ const isLand = (block) => /grass_block|dirt|stone|sand|gravel|terracotta|_ore|gr
 /** How much higher than the floor the ground is there, or undefined if there is none near. */
 const groundAt = (cafe, a, b) => [0, -1, 1, -2, 2, -3, 3].find((up) => isLand(cafe.block(a, up, b)) && !isLand(cafe.block(a, up + 1, b)));
 
+test("X leaves", async (t) => {
+    const [place] = (await planned(12)).filter(({ x, z }) => Math.hypot(x - 3236, z - 2307) < 40);
+    await visit(t, place, async () => {
+        const cafe = building(place);
+        for (const ticks of [1, 50, 100, 200, 400]) {
+            await t.wait(ticks);
+            const found = {};
+            for (let a = -5; a <= 6; a++) for (let b = -5; b <= 7; b++) for (let up = 0; up <= 9; up++) {
+                const { typeId } = cafe.block(a, up, b);
+                if (/leaves|_log|water/.test(typeId) && !typeId.includes("coffee_log")) (found[typeId] ??= []).push(`${a},${up},${b}`);
+            }
+            t.log(ticks, place, JSON.stringify(found));
+        }
+        t.log("baristas", overworld().getEntities({ type: BARISTA, location: cafe.at(0, 1, 0), maxDistance: 30 }).length);
+    });
+}, { ticks: 3000, alone: true });
+
 test("cafes in savannas", async (t) => {
     t.equal(world.seed, "4242", "the seed");
     const places = await planned(12), ways = new Set(), loot = [], stands = { level: 0, edge: 0 };

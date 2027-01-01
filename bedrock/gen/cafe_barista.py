@@ -67,6 +67,12 @@ def behavior(pack):
             "properties": {SOLD_OUT: {"type": "bool", "default": False}},
         },
         "component_groups": {
+            # At a French press it only takes a step or two, and nobody hunts it
+            f"{NS}:at_work": {
+                "minecraft:type_family": {"family": ["barista", "mob"]},
+                "minecraft:home": {"restriction_radius": 2, "restriction_type": "random_movement"},
+                "minecraft:behavior.random_stroll": {"priority": 11, "speed_multiplier": 0.6, "xz_dist": 2, "y_dist": 1},
+            },
             # Away from a French press it has more room, and is hunted like a villager
             f"{NS}:free": {
                 "minecraft:type_family": {"family": ["villager", "barista", "mob"]},
@@ -78,7 +84,6 @@ def behavior(pack):
             f"{NS}:new_supplies": {"minecraft:trade_resupply": {}},
         },
         "components": {
-            "minecraft:type_family": {"family": ["barista", "mob"]},
             "minecraft:health": {"value": 20, "max": 20},
             "minecraft:collision_box": {"width": 0.6, "height": 1.9},
             "minecraft:movement": {"value": 0.5},
@@ -91,10 +96,7 @@ def behavior(pack):
             "minecraft:breathable": {"total_supply": 15, "suffocate_time": 0},
             "minecraft:hurt_on_condition": {"damage_conditions": [{"cause": "lava", "damage_per_tick": 4, "filters": {"test": "in_lava", "value": True}}]},
             "minecraft:persistent": {},
-            # At a French press it only takes a step or two
-            "minecraft:home": {"restriction_radius": 1, "restriction_type": "random_movement"},
             "minecraft:behavior.move_towards_home_restriction": {"priority": 8, "speed_multiplier": 0.6},
-            "minecraft:behavior.random_stroll": {"priority": 11, "speed_multiplier": 0.6, "xz_dist": 2, "y_dist": 1},
             "minecraft:nameable": {},
             "minecraft:is_hidden_when_invisible": {},
             "minecraft:conditional_bandwidth_optimization": {},
@@ -121,8 +123,9 @@ def behavior(pack):
                 {"filters": {"test": "has_trade_supply", "value": True}, "set_property": {SOLD_OUT: False}},
                 {"filters": {"test": "has_trade_supply", "value": False}, "set_property": {SOLD_OUT: True}},
             ]},
-            f"{NS}:work": {"remove": {"component_groups": [f"{NS}:free"]}},
-            f"{NS}:stroll": {"add": {"component_groups": [f"{NS}:free"]}},
+            "minecraft:entity_spawned": {"add": {"component_groups": [f"{NS}:at_work"]}},
+            f"{NS}:work": {"remove": {"component_groups": [f"{NS}:free"]}, "add": {"component_groups": [f"{NS}:at_work"]}},
+            f"{NS}:stroll": {"remove": {"component_groups": [f"{NS}:at_work"]}, "add": {"component_groups": [f"{NS}:free"]}},
             f"{NS}:settle": {"set_home_position": {}},
             f"{NS}:into_bucket": {},
             f"{NS}:get_supplies": {"add": {"component_groups": [f"{NS}:new_supplies"]}},
