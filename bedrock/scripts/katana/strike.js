@@ -22,8 +22,8 @@ const SCRATCH = 0.001;
 const LEAST = 0.5;
 /** If a hit is said to be too weak, it is said to be so many times stronger, and no stronger than that in the end. */
 const STRONGER = 1.25, STRONGEST = 10000;
-/** How long fire aspect burns, in seconds, and how likely thorns sting, for each level. The first tick of a fire hurts too, but not after a hit of the game. */
-const BURNS = 4, FIRST = 0.05, STINGS = 0.15;
+/** How long fire aspect burns, in seconds, and how likely thorns sting, for each level. */
+const BURNS = 4, STINGS = 0.15;
 
 /** When the game began to hurt somebody. It tells what came of it later. @type {Map<string, number>} */
 const began = new Map();
@@ -181,6 +181,6 @@ function sting(target, player) {
 export function enchant(katana, target) {
     const burns = levelOf(katana, "fire_aspect") * BURNS, bane = levelOf(katana, "bane_of_arthropods");
     // The game would let a warden burn, without hurting it
-    if (burns && !target.hasComponent("minecraft:fire_immune") && (target.getComponent("minecraft:onfire")?.onFireTicksRemaining ?? 0) < burns * 20) target.setOnFire(burns - FIRST);
+    if (burns && !target.hasComponent("minecraft:fire_immune") && (target.getComponent("minecraft:onfire")?.onFireTicksRemaining ?? 0) < burns * 20) target.setOnFire(burns);
     if (bane && isOf(target, "arthropod") && isAlive(target)) target.addEffect("slowness", 20 + Math.floor(Math.random() * 10 * bane));
 }

@@ -698,17 +698,24 @@ test("the wither", async (t) => {
     const wither = still(t, "wither", 20, 20);
     // First it grows, and nothing hurts it
     await t.until(() => { healthOf(wither).resetToMaxValue(); return wither.applyDamage(5) && lossOf(wither) > 0; }, 500, "the wither");
-    healthOf(wither).resetToMaxValue();
-    wither.teleport(t.at(0.5, 0, 4.5));
-    await dash(t, player, { ticks: 1, wait: 12 });
-    const losses = [];
-    for (let i = 0; i < 50; i++) {
+    const found = [];
+    for (const enchantments of /** @type {Record<string, number>[]} */ ([{}, { smite: 5, fire_aspect: 2, knockback: 2 }])) {
+        healthOf(wither).resetToMaxValue();
         wither.teleport(t.at(0.5, 0, 4.5));
-        losses.push(lossOf(wither));
-        await t.wait(1);
+        await dash(t, player, { main: made(DASH, 0, enchantments), ticks: 1, wait: 12 });
+        const losses = [];
+        for (let i = 0; i < 50; i++) {
+            wither.teleport(t.at(0.5, 0, 4.5));
+            losses.push(lossOf(wither));
+            await t.wait(1);
+        }
+        t.log("the wither lost", losses.join(" "), enchantments);
+        t.ok(!wither.hasComponent("minecraft:onfire"), "the wither burns");
+        found.push(Math.max(...losses));
     }
-    t.log("the wither lost", losses.join(" "));
-    t.ok(Math.max(...losses) > 3 && Math.max(...losses) <= 6, "what the wither loses");
+    t.ok(found[0] > 3 && found[0] <= 6, "what the wither loses");
+    // Smite V is worth 12 more
+    t.ok(found[1] > found[0] + 9 && found[1] <= 18, "what the wither loses with Smite V");
 }, { ticks: 900, alone: true });
 
 test("who bleeds to death", async (t) => {
@@ -1139,13 +1146,13 @@ test("looting in either hand", async (t) => {
 function allThatFits(type) {
     const all = EnchantmentTypes.getAll(), ableOf = (stack) => stack.getComponent("minecraft:enchantable");
     const fits = (stack, one, level) => { try { return ableOf(stack).canAddEnchantment({ type: one, level }); } catch { return false; } };
-    const some = all.filter((one) => fits(new ItemStack(type), one, 1));
+    const plain = new ItemStack(type), able = ableOf(plain), some = all.filter((one) => fits(new ItemStack(type), one, 1));
     const pairs = some.flatMap((one) => some.filter((other) => other.id !== one.id && fits(made(type, 0, { [one.id]: 1 }), other, other.maxLevel)).map((other) => `${one.id}+${other.id}`));
-    return { some: some.filter((one) => fits(new ItemStack(type), one, one.maxLevel)).map(({ id, maxLevel }) => `${id} ${maxLevel}`).sort(), pairs: pairs.sort() };
+    return { slots: able.slots, some: some.filter((one) => fits(new ItemStack(type), one, one.maxLevel)).map(({ id, maxLevel }) => `${id} ${maxLevel}`).sort(), pairs: pairs.sort() };
 }
 test("both katanas take every enchantment that an iron sword takes", async (t) => {
     const [sword, slash, dashes] = [SWORD, SLASH, DASH].map(allThatFits);
-    t.log("an iron sword takes", sword.some.join(", "), "pairs", sword.pairs.length);
+    t.log("an iron sword takes", sword.some.join(", "), "in", sword.slots, "and pairs", sword.pairs.length);
     t.ok(sword.some.length >= 9 && sword.pairs.length > 30, "what fits on a sword");
     same(t, slash, sword, "the Slash Katana");
     same(t, dashes, sword, "the Dash Katana");
@@ -1230,11 +1237,12 @@ test("enchantments that do more damage", async (t) => {
     const other = await hitOnce(t, player, "dash", "wither_skeleton", {}, { off: { sharpness: 5 } }), undead = await hitOnce(t, player, "dash", "wither_skeleton", { sharpness: 1 }, { off: { smite: 5 } });
     same(t, [other.lost, undead.lost], [6, 7], "a dash with enchantments on the other katana");
     // One that breaks at the beginning still cuts like the katana that it was
-    const most = new ItemStack(DASH).getComponent("minecraft:durability").maxDurability, husk = still(t, "vindicator", 0, 3);
+    const katana = made(), most = katana.getComponent("minecraft:durability").maxDurability, victim = still(t, "vindicator", 0, 3);
     let lost = 0;
-    await dash(t, player, { main: made(DASH, most - 1, { sharpness: 5 }), each: () => { lost ||= lossOf(husk); } });
-    same(t, [lost, handOf(player)?.typeId], [12, undefined], "with one that breaks");
-    husk.remove();
+    await dash(t, player, { main: made(DASH, most - 1, { sharpness: 5 }), each: () => { lost ||= lossOf(victim); } });
+    t.equal(lost, 12, "with one that breaks");
+    t.equal(handOf(player), undefined, "it doesn't break");
+    victim.remove();
     for (const [effect, sword, dashes] of /** @type {[string, number, number][]} */ ([["strength", 14.13, 12.44], ["weakness", 2.58, 1.94]])) {
         player.addEffect(effect, 1000, { amplifier: 1, showParticles: false });
         const both = [(await hitOnce(t, player, "sword", "vindicator")).lost, (await hitOnce(t, player, "dash", "vindicator")).lost];
@@ -1253,7 +1261,8 @@ test("Fire Aspect", async (t) => {
         t.near(sword.fire, level * 80, 4, "how long they burn from a sword");
         t.near(swing.fire, sword.fire, 4, "how long they burn from a swing");
         t.near(dashes.fire, sword.fire, 4, "how long they burn from a dash");
-        t.near(dashes.total - dashes.lost - 4, sword.total - sword.lost, 0.01, "what the fire does besides the bleeding");
+        // A hit of the game protects them from the first tick of the fire
+        t.near(dashes.total - dashes.lost - 4, sword.total - sword.lost + 1, 0.01, "what the fire does besides the bleeding");
     }
     const other = await hitOnce(t, player, "dash", "vindicator", {}, { off: { fire_aspect: 2 }, after: 60 });
     same(t, [other.fire, other.total], [0, 10], "Fire Aspect on the other katana");

@@ -96,7 +96,7 @@ Smelt ferrite dust into **purest iron**. 2 ingots and a wave rod make a **Slash 
 
 **Use the Slash Katana**, and you **cross them** in front of you: for 2.5 seconds they stop blows, arrows and explosions like a shield. Each hit costs a little food and wears the blades out. Then they go down and **shove your enemies 4 blocks back**, and you need 15 seconds until the next time.
 
-**Use the Dash Katana**, and you cross them and **dash 7 blocks ahead, right through your enemies**. Nothing hurts you on the way, each of them gets a cut of both blades, and then they **bleed for 2 seconds**. In the air it takes you over a gap of 11 blocks. It costs a little food, and you need 10 seconds until the next time.
+**Use the Dash Katana**, and you cross them and **dash 7 blocks ahead, right through your enemies**. Nothing hurts you on the way, each of them gets a cut of both blades, and then they **bleed for 2 seconds**. All enchantments of its blade count: Sharpness, Smite, Fire Aspect, Knockback and the others. In the air it takes you over a gap of 11 blocks. It costs a little food, and you need 10 seconds until the next time.
 
 ### Ferrite caves and thermite
 
@@ -149,7 +149,7 @@ Feed coffee berries to a **goat** to tame it. It follows you like a wolf and **r
 - New: purest iron boots. They let you jump on water twice, so you run across a river without swimming.
 - New: ferrite dust, purest iron and two katanas, the Slash Katana and the Dash Katana. With a katana in each hand your clicks become a swing, two cuts and three cuts, and each cut hits one enemy.
 - New: two katanas can be crossed to block. Use the Slash Katana, and for 2.5 seconds they stop what a shield stops. When they go down, they shove enemies back. Then they rest for 15 seconds.
-- New: with the Dash Katana in your main hand you cross them and dash 7 blocks through your enemies instead. Nothing hurts you meanwhile, and they bleed for 2 seconds. Then it rests for 10 seconds.
+- New: with the Dash Katana in your main hand you cross them and dash 7 blocks through your enemies instead. Nothing hurts you meanwhile, and they bleed for 2 seconds. Each cut has all enchantments of the Dash Katana, like a hit with a sword. Then it rests for 10 seconds.
 - New: ferrite caves below cherry groves and, less often, pale gardens that nobody has explored yet, with iron ferrite that smelts into purest iron ingots, and normal ores in patches of cobblestone. Some have an opening, and some a small spike of thermite in the grass. `/ferritecave` brings you to the nearest one, if cheats are on.
 - New: the Purest Iron Gremlin. 1 of 10 gremlins in ferrite caves is one, and it drops 3 to 6 purest iron nuggets. All the other gremlins of the Overworld live there too.
 - New: Colories, small domes of smooth basalt and ore in the walls of large caves that nobody has explored yet. About 40 blocks of the wall are ores, and 1 or 2 of them are diamond. Inside live an ore jock, who leaves you alone until you open the wall, and three ore gremlins. They are pretty rare. `/colory` brings you to the nearest one, if cheats are on.

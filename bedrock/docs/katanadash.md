@@ -37,10 +37,25 @@ Each enemy whom you touch, up to half a block beside you, gets a cut of both bla
 
 - It hits **five enemies at most**, the first five on your way.
 - It hits monsters, whoever fights with you right now, and other players where PvP is on. You go past animals, pets, villagers, baristas, traders, calm golems and whoever is on a lead without hurting them.
-- Nobody is pushed away, and bleeding doesn't get in the way of your next hit.
+- Nobody is pushed away, unless your katana has Knockback. Bleeding doesn't get in the way of your next hit.
 - Another dash lets them bleed for 2 seconds from the beginning again. It doesn't add up.
-- Milk and a totem end it. Whoever bleeds to death was killed by you, with everything that they drop. Looting helps with that in either hand. No other enchantment changes the dash.
+- Milk and a totem end it. Whoever bleeds to death was killed by you, with everything that they drop. Looting helps with that in either hand.
 - The wither, the Ender Dragon, wardens, elder guardians and the Shroom Lord get the 6 damage, but they don't bleed.
+
+**All enchantments count.** Each cut is like a hit with the Dash Katana in your main hand:
+
+| Enchantment | What it does in a dash |
+| --- | --- |
+| Sharpness | As much more damage as on a sword: 1 with level I, 6 with level V, so 12 in all |
+| Smite, Bane of Arthropods | 2 more with level I and 12 more with level V, against undead mobs, or against spiders and other bugs, which also get slower |
+| Fire Aspect | Sets them on fire for 4 seconds with level I, and for 8 with level II |
+| Knockback | Pushes them out of your way, a little more than a block to the side with level I, and 2 blocks with level II. A sword throws them 3 and 6 blocks |
+| Looting | More drops, also if only the other katana has it |
+| Unbreaking, Mending | Both katanas last longer, or get repaired by experience |
+
+Apart from Looting, the enchantments of the other katana don't count for the cuts, but they do for your clicks. They don't change the bleeding. You can put every enchantment on both katanas that an iron sword takes, with an enchanting table or with books in an anvil. Strength makes the cuts stronger too, and Weakness makes them weaker.
+
+Whoever you only go past doesn't burn and isn't pushed, and neither is anybody whom the cut doesn't hurt. Whoever is saved by a totem doesn't burn either.
 
 **You are unhurt** from the moment in which the blades cross until a tenth of a second after the way. Nothing does any damage, pushes you, sets you on fire or poisons you. Only the void and the command /kill still do. If you end in lava, it burns you as always.
 
