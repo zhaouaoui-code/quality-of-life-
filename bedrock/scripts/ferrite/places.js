@@ -61,7 +61,7 @@ export function recall(place) {
     const saved = world.getDynamicProperty(nameOf(place));
     if (typeof saved !== "string") return undefined;
     const what = JSON.parse(saved);
-    return isHalf(what) ? unpacked(what) : what;
+    return what && "plan" in what ? unpacked(what) : what;
 }
 
 /** @param {Place} place @param {Cave | Half | null} what */
