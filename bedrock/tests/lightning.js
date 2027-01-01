@@ -246,6 +246,56 @@ test("lightning runs far and up", async (t) => {
     t.log("206 wires took about", ticks, "ticks more");
 });
 
+test("a large net", async (t) => {
+    // 900 wires, with a battery and a rod on one side, and a coil and a floor behind a lever on the other
+    for (let x = -14; x <= 15; x++) {
+        for (let z = -14; z <= 15; z++) t.set(x, 0, z, WIRE);
+        await t.wait(1);
+    }
+    const lever = (open) => t.set(16, 0, 0, "minecraft:lever", { lever_direction: "up_north_south", open_bit: open });
+    const floors = async () => (await ask(t, -15, 0, 0)).floors.length;
+    /** Waits until there are as many electrified floors, and says how long that took. */
+    const until = async (count, most, what) => {
+        const start = system.currentTick;
+        while (await floors() !== count) {
+            t.ok(system.currentTick - start < most, `not within ${most} ticks: ${what}`);
+            await t.wait(1);
+        }
+        t.log(what, system.currentTick - start);
+    };
+    t.fill(18, -1, 0, 20, -1, 2, "minecraft:iron_block");
+    row(t, 17, 18);
+    lever(false);
+    t.set(16, 0, 5, COIL);
+    t.set(-15, 0, 0, BATTERY);
+    await t.wait(4);
+    fill(t, -15, 0, 0, 2 * STRIKE);
+    await t.until(() => state(t.block(16, 0, 5), "lit"), 60, "the battery charges the coil");
+    t.equal(await floors(), 0, "floors behind a closed lever");
+    lever(true);
+    await until(1, 20, "the lever is switched on");
+    lever(false);
+    await until(0, 30, "the lever is switched off");
+    lever(true);
+    await until(1, 20, "the lever is switched on again");
+    for (let z = -14; z <= 15; z++) t.set(3, 0, z, "minecraft:air");
+    await until(0, 30, "a row of wires is gone");
+    t.set(3, 0, -14, WIRE);
+    await until(1, 20, "one of them is back");
+    for (let z = -13; z <= 15; z++) t.set(3, 0, z, WIRE);
+    t.set(-15, 0, 0, "minecraft:air");
+    await until(0, 30, "the battery is gone");
+    // The farthest wire is 48 blocks away, so it is two blocks per tick
+    t.set(16, 0, 5, "minecraft:air");
+    await t.wait(2);
+    t.set(16, 0, 5, COIL);
+    rod(t, -15, 0, 3);
+    await t.wait(4);
+    bolt(t, -15, 1, 3);
+    t.near(await t.until(() => state(t.block(16, 0, 5), "lit"), 40, "lightning comes to the coil"), 17, 3, "how long it is on its way");
+    await until(1, 20, "the floor is struck");
+});
+
 test("rods lead into what they are mounted on", async (t) => {
     t.set(0, 0, 0, COIL);
     rod(t, 0, 1, 0);

@@ -25,8 +25,9 @@ const MOST_WORK = 1024;
 const LOOK = 8;
 /** These tell when something changes. */
 const TELLS = new Set([WIRE, RESISTOR, COIL, BATTERY]);
-/** All the others don't, and nobody tells when more of the world is loaded. So everything is looked at again after this time, but only a few blocks in each tick. */
+/** All the others don't, and nobody tells when more of the world is loaded. So places like that are looked at again after this time. */
 const TRUST = 40;
+/** And so is everything else, in case something changed without any block being told, but only a few of them in each tick. */
 const AGAIN_PER_TICK = 2;
 /** What nobody has asked for that long is forgotten. */
 const FORGET = 100;
@@ -35,6 +36,8 @@ const FORGET = 100;
 const places = new Map();
 /** Those where something has changed. @type {Set<Place>} */
 const changed = new Set();
+/** Those where something can change without anybody telling: switches, rods and hammers, and the edge of what is loaded. @type {Set<Place>} */
+const silent = new Set();
 /** @type {Map<Place, Route>} */
 const routes = new Map();
 
@@ -87,7 +90,8 @@ function isConnected(from, to, way) {
 }
 
 /** Everywhere that lightning can go from a block. @param {Place} place @param {Block} block */
-function findNext({ dimension, id, at }, block) {
+function findNext(place, block) {
+    const { dimension, id, at } = place;
     /** @type {Place[]} */
     const next = [];
     /** @param {Way} way @param {number} higher */
@@ -102,6 +106,7 @@ function findNext({ dimension, id, at }, block) {
         const level = way.axis !== "y";
         if (sides && level && sides[`quality_of_life:${way.name}`] === "none") continue;
         const other = blockAt(dimension, beyond(way, 0));
+        if (!other) silent.add(place);
         if (other && (sides ? connects(other, way) : isConnected(block, other, way))) add(way, 0);
         if (!sides || !level) continue;
         if (isWire(way, 1) && findUp(block, way)) add(way, 1);
@@ -115,6 +120,9 @@ function look(place, isStart) {
     work += LOOK;
     const block = blockAt(place.dimension, place.at);
     place.type = block?.typeId ?? "";
+    // What lies below a wire is told by the wire
+    if (TELLS.has(place.type) || isMetal(place.type)) silent.delete(place);
+    else silent.add(place);
     place.through = block !== undefined && letsThrough(block);
     place.next = !isStart && !place.through ? undefined : block ? findNext(place, block) : [];
 }
@@ -170,7 +178,7 @@ export class Search {
     goOn() {
         const spot = this.spots[this.done++], { place } = spot, isStart = !spot.from;
         work++;
-        if (place.type === undefined || (isStart && !place.next) || changed.has(place) || (this.isSure && !TELLS.has(place.type))) lookAgain(place, isStart || place.next !== undefined);
+        if (place.type === undefined || (isStart && !place.next) || changed.has(place) || (this.isSure && (silent.has(place) || !TELLS.has(place.type)))) lookAgain(place, isStart || place.next !== undefined);
         if (!isStart && !place.through) return;
         for (const next of place.next ?? []) {
             if (this.reached.has(next)) continue;
@@ -237,6 +245,7 @@ let round = places.values(), roundAt = 0;
 /** Goes on with what didn't get done in the ticks before, and looks at a few blocks again. Called in every tick. */
 export function goOn() {
     if (!routes.size) return;
+    if (system.currentTick % TRUST === 0) for (const place of silent) changed.add(place);
     lookAtChanged();
     for (const route of routes.values()) if (route.search || route.isOld) search(route);
     for (let i = 0; i < AGAIN_PER_TICK; i++) {
@@ -264,6 +273,7 @@ export function forget() {
         if (beside.has(place)) Object.assign(place, { type: undefined, through: false, next: undefined });
         else places.delete(key);
         changed.delete(place);
+        silent.delete(place);
     }
     known = places.size;
 }
