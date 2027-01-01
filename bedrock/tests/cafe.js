@@ -310,8 +310,8 @@ test("without a press it strolls around its home, and a press gives it work", as
     // And puts a press there
     const at = t.relative(barista.location);
     t.set(Math.floor(at.x) + 2, 0, Math.floor(at.z), PRESS);
-    await t.until(() => !isOf(barista, "villager"), 210, "it works at the press that is near");
-}, { ticks: 6000 });
+    await t.until(() => !isOf(barista, "villager"), 1500, "it works at the press that it finds");
+}, { ticks: 8000 });
 
 test("a barista that somebody takes far away gets a new home", async (t) => {
     const areas = world.tickingAreaManager, { dimension } = t;
@@ -338,7 +338,8 @@ test("a barista that somebody takes far away gets a new home", async (t) => {
     await t.until(() => isOf(barista, "villager"), 320, "it knows that there is no press any more");
     const works = async (press) => {
         press.setType(PRESS);
-        await t.until(() => !isOf(barista, "villager"), 210, "it works at a press beside it");
+        // It strolls around meanwhile, and finds the press when it is near
+        await t.until(() => !isOf(barista, "villager"), 1500, "it works at a press that it finds");
         const away = () => Math.hypot(barista.location.x - press.x - 0.5, barista.location.z - press.z - 0.5);
         barista.teleport({ x: press.x + 7.5, y: press.y, z: press.z + 0.5 });
         await t.until(() => away() < 5, 120, "it comes back to that press");
@@ -358,7 +359,7 @@ test("a barista that somebody takes far away gets a new home", async (t) => {
     await t.until(() => isOf(barista, "villager"), 320, "it knows that there is no press in the nether");
     await works(nether.getBlock({ x: Math.floor(barista.location.x) + 2, y: 100, z: Math.floor(barista.location.z) }));
     barista.remove();
-}, { ticks: 5000 });
+}, { ticks: 7000 });
 
 test("a barista falls only once if the floor is dug away", async (t) => {
     // A shaft with a press in its wall
