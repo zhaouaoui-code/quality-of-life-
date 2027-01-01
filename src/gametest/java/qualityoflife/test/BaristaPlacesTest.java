@@ -15,7 +15,6 @@ import com.mojang.datafixers.util.Pair;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -155,7 +154,7 @@ public class BaristaPlacesTest {
 	}
 
 	/** They stop as soon as they are in the block in front of the counter, and in the rear part of it the game finds a press that stands so high too far away. */
-	@GameTest(maxTicks = 1200, environment = QualityOfLifeTests.DAY)
+	@GameTest(maxTicks = 600, environment = QualityOfLifeTests.DAY)
 	public void fromAllOverInFrontOfACounter(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		BlockPos land = land(helper, 25);
@@ -184,20 +183,11 @@ public class BaristaPlacesTest {
 				}
 			}
 		});
-		List<Worker> others = IntStream.range(0, 4).mapToObj(i -> {
-			BlockPos corner = land.offset(i * 4, 0, 20);
-			BlockPos lectern = kiosk(level, corner);
-			level.setBlockAndUpdate(lectern, Blocks.LECTERN.defaultBlockState());
-			Villager villager = villager(level, Vec3.atLowerCornerOf(corner).add(i == 0 ? new Vec3(2.5, 0.0, 3.3) : i == 1 ? new Vec3(2.5, 0.0, 3.08) : i == 2 ? new Vec3(2.1, 0.0, 3.08) : new Vec3(1.5, 0.0, 2.5)));
-			villager.getBrain().setMemory(MemoryModuleType.POTENTIAL_JOB_SITE, GlobalPos.of(level.dimension(), lectern));
-			return new Worker(villager, lectern, corner);
-		}).toList();
-		helper.runAfterDelay(560, () -> others.forEach(other -> System.out.println("PLAYTHROUGH measured: at a lectern on a counter " + other.villager.position().distanceTo(Vec3.atCenterOf(other.press)) + ". "
-				+ describe(other.villager, other.corner))));
 		helper.startSequence().thenWaitUntil(() -> workers.forEach(worker -> worker.assertWorks(helper))).thenExecute(() -> {
-			System.out.println("PLAYTHROUGH measured: they got the job after " + helper.getTick() + " ticks, and were as far away from the press as " + distances.values().stream().sorted().toList());
+			System.out.println("Barista: they got the job after " + helper.getTick() + " ticks, and were as far away from the press as " + distances.values().stream().sorted().toList());
 			helper.assertTrue(distances.values().stream().filter(distance -> distance > 2.0).count() >= 8, "They were too near to show anything: " + distances.values());
-		}).thenExecuteAfter(570, () -> leave(helper, land)).thenSucceed();
+			leave(helper, land);
+		}).thenSucceed();
 	}
 
 	private record Worker(Villager villager, BlockPos press, BlockPos corner) {
