@@ -34,7 +34,7 @@ def build(pack):
 def vanishes(seconds):
     """A component, a group and an event that let something vanish by itself. Scripts end its flight long before that, unless they have lost it."""
     gone = f"{NS}:gone"
-    return {"minecraft:timer": {"looping": False, "time": seconds, "time_down_event": {"event": gone}}}, {gone: {"minecraft:instant_despawn": {}}}, {gone: {"add": {"component_groups": [gone]}}}
+    return {"minecraft:timer": {"looping": False, "time": {"min": seconds, "max": seconds}, "time_down_event": {"event": gone}}}, {gone: {"minecraft:instant_despawn": {}}}, {gone: {"add": {"component_groups": [gone]}}}
 
 
 def entity(pack, name, components, groups=None, events=None, spawnable=False, **description):

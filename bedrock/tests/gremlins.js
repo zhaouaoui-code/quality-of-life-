@@ -294,6 +294,9 @@ test("they come back with their light", async (t) => {
     await t.until(() => t.dimension.runCommand(`tickingarea add circle ${t.origin.x} 0 ${t.origin.z} 4 ${t.area} true`).successCount > 0, 600, "no room for a ticking area");
     await t.until(() => t.dimension.isChunkLoaded(t.at(0, 0, 0)) && gremlins(t).length > 0, 400, "nobody came back");
     await t.wait(40);
+    t.equal(glows(t), 0, "the old light without anybody near");
+    t.players[0].teleport(t.at(0, 20, 0));
+    await t.wait(40);
     t.equal(glows(t), 1, "lights later");
     t.equal(gremlins(t)[0].nameTag, "Blue", "the name");
     t.equal(gremlins(t)[0].getProperty(`${ID}deepslate`), true, "what it is made of");
