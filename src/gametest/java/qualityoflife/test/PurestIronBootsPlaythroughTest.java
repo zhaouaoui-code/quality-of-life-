@@ -514,6 +514,7 @@ public class PurestIronBootsPlaythroughTest extends Playthrough {
 		context.waitTicks(5);
 		check(now().onGround, "They don't stand in the water");
 		pressJump();
+		context.waitTicks(2);
 		Now wading = now();
 		double shallow = highest(15) - surface();
 		measured("standing in water one block deep, the first press lifts them off the ground to %.2f above the surface, and the second one gets them %.2f above it", wading.pos.y - surface(), shallow);
