@@ -59,13 +59,13 @@ def animation(pack, file, moves_by_name):
 def projectile(pack, name, title, family):
     """Something that flies like a snowball, but a little slower and in a steeper curve."""
     pack.name(f"entity.{full(name)}.name", title)
-    pack.behavior(f"entities/{name}.json", {"format_version": "1.26.0", "minecraft:entity": {
+    pack.behavior(f"entities/{name}.json", {"format_version": "1.26.70", "minecraft:entity": {
         "description": {"identifier": full(name), "is_summonable": True, "is_spawnable": False, "spawn_category": "misc"},
         "components": {
             "minecraft:type_family": {"family": ["projectile", family]},
             "minecraft:collision_box": {"width": 0.25, "height": 0.25},
             "minecraft:physics": {},
-            "minecraft:projectile": {"anchor": 1, "offset": [0, -0.1, 0], "power": 1.2, "gravity": 0.05, "uncertainty_base": 1, "uncertainty_multiplier": 0, "on_hit": {"remove_on_hit": {}}},
+            "minecraft:projectile": {"anchor": 1, "offset": [0, -0.1, 0], "power": 1.2, "gravity": 0.05, "uncertainty_base": 1, "uncertainty_multiplier": 0, "isolated_physics": True, "on_hit": {"remove_on_hit": {}}},
             "minecraft:pushable": {"is_pushable": False, "is_pushable_by_piston": True},
             "minecraft:conditional_bandwidth_optimization": {"default_values": {"max_dropped_ticks": 7, "max_optimized_distance": 100, "use_motion_prediction_hints": True}},
         }}})
@@ -164,7 +164,7 @@ def build_lit_tnt(pack, kinds):
     for block in kinds:
         name = f"primed_{block}"
         pack.name(f"entity.{full(name)}.name", "Primed TNT")
-        pack.behavior(f"entities/{name}.json", {"format_version": "1.26.0", "minecraft:entity": {
+        pack.behavior(f"entities/{name}.json", {"format_version": "1.26.70", "minecraft:entity": {
             "description": {"identifier": full(name), "is_summonable": True, "is_spawnable": False, "spawn_category": "misc",
                             "properties": {full("fuse"): {"type": "int", "range": [0, FUSE], "default": FUSE, "client_sync": True}}},
             "components": {
@@ -208,8 +208,8 @@ def picture_frames(texture):
 def build_cloud(pack, plain):
     """Only its place counts. What one sees of it are particles."""
     pack.name(f"entity.{full('gas_cloud')}.name", pack.java_names["entity.quality_of_life.gas_cloud"])
-    pack.behavior("entities/gas_cloud.json", {"format_version": "1.26.0", "minecraft:entity": {
-        "description": {"identifier": full("gas_cloud"), "is_summonable": False, "is_spawnable": False, "spawn_category": "misc"},
+    pack.behavior("entities/gas_cloud.json", {"format_version": "1.26.70", "minecraft:entity": {
+        "description": {"identifier": full("gas_cloud"), "is_summonable": True, "is_spawnable": False, "spawn_category": "misc"},
         "components": {
             "minecraft:type_family": {"family": ["inanimate", "quality_of_life_gas_cloud"]},
             "minecraft:collision_box": {"width": 0.01, "height": 0.01},

@@ -28,7 +28,7 @@ def build_tnt(pack, kinds):
             "geometry": f"geometry.{NS}.filled_tnt",
             "material_instances": {"*": material("tnt_side"), "side": material("tnt_side"), "top": material("tnt_top"), "bottom": material("tnt_bottom"),
                                    "over_side": material(pack.block_texture(f"{name}_side")), "over_top": material(pack.block_texture(f"{name}_top"))},
-            "destructible_by_mining": {"seconds_to_destroy": 0},
+            "destructible_by_mining": {"base_time_to_destroy": 0},
             "destructible_by_explosion": {"explosion_resistance": 0},
             "flammable": {"catch_chance_modifier": 15, "destroy_chance_modifier": 100},
             "light_dampening": 15,
@@ -60,7 +60,7 @@ def build_fuse(pack):
         pack.geometry(f"blocks/gunpowder_fuse_{stage}", f"{NS}.gunpowder_fuse_{stage}", bones, (16, 16), (1, 1, (0, 0.5, 0)))
 
         def material(texture):
-            return {"texture": texture, "render_method": "alpha_test", "ambient_occlusion": False, "face_dimming": False}
+            return {"texture": texture, "render_method": "alpha_test", "ambient_occlusion": 0.0, "face_dimming": False}
 
         dot, line = (pack.block_texture(used[part].split(":")[1].split("/")[-1]) for part in ("dot", "side"))
         # The particles of a broken one come from the first of them
@@ -75,7 +75,7 @@ def build_fuse(pack):
         **stages[0],
         "collision_box": False,
         "selection_box": {"origin": [-8, 0, -8], "size": [16, 1, 16]},
-        "destructible_by_mining": {"seconds_to_destroy": 0},
+        "destructible_by_mining": {"base_time_to_destroy": 0},
         "destructible_by_explosion": {"explosion_resistance": 0},
         "light_dampening": 0,
         "loot": "loot_tables/blocks/gunpowder_fuse.json",
@@ -114,14 +114,14 @@ def build_soul_fire(pack):
     pack.geometry("blocks/fading_soul_fire", f"{NS}.fading_soul_fire", bones, (16, 16), (1.5, 2, (0, 0.75, 0)))
 
     def material(texture):
-        return {"texture": texture, "render_method": "alpha_test", "ambient_occlusion": False, "face_dimming": False}
+        return {"texture": texture, "render_method": "alpha_test", "ambient_occlusion": 0.0, "face_dimming": False}
 
     pack.block("fading_soul_fire", {
         "geometry": f"geometry.{NS}.fading_soul_fire",
         "material_instances": {"*": material("soul_fire_0"), "inner": material("soul_fire_0"), "outer": material("soul_fire_1")},
         "collision_box": False,
         "selection_box": {"origin": [-8, 0, -8], "size": [16, 1, 16]},
-        "destructible_by_mining": {"seconds_to_destroy": 0},
+        "destructible_by_mining": {"base_time_to_destroy": 0},
         "destructible_by_explosion": {"explosion_resistance": 0},
         "light_dampening": 0,
         "light_emission": 10,

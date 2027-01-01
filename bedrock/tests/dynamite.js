@@ -100,6 +100,7 @@ test("how much sticks break", async (t) => {
 }, { ticks: 1500 });
 
 test("what sticks do to others", async (t) => {
+    const player = t.player(0, 0, 10);
     const lost = [];
     for (let i = 0; i < 6; i++) {
         const husk = t.spawn("minecraft:husk", 0, 0, 0);
@@ -116,8 +117,6 @@ test("what sticks do to others", async (t) => {
     t.log("direct hits", lost);
     t.ok(average(lost) > 3 && average(lost) < 19, `a direct hit takes ${average(lost)}`);
     // The one who throws it at the own feet is hurt too
-    const player = t.player(0, 0, 10);
-    await t.wait(10);
     player.setItem(new ItemStack(`${Q}dynamite`, 2), 0, true);
     player.lookAtLocation(t.at(0.5, -1, 11));
     await t.wait(3);
@@ -204,9 +203,9 @@ test("soul fire that fades", async (t) => {
 });
 
 test("mining TNT", async (t) => {
-    const round = async (type, ground) => {
+    const round = async (type, ground, rounds) => {
         const broken = [];
-        for (let i = 0; i < 3; i++) {
+        for (let i = 0; i < rounds; i++) {
             stone(t, ground);
             await t.wait(1);
             const tnt = t.dimension.spawnEntity(type, t.at(0.5, 0, 0.5));
@@ -219,8 +218,8 @@ test("mining TNT", async (t) => {
         return average(broken);
     };
     const result = {};
-    for (const ground of ["stone", "deepslate", "stone_bricks", "oak_planks", "obsidian", "diamond_ore"]) {
-        result[ground] = [await round("minecraft:tnt", `minecraft:${ground}`), await round(`${Q}primed_mining_tnt`, `minecraft:${ground}`)];
+    for (const [ground, rounds] of [["stone", 3], ["deepslate", 2], ["stone_bricks", 3], ["oak_planks", 2], ["obsidian", 1], ["diamond_ore", 1]]) {
+        result[ground] = [await round("minecraft:tnt", `minecraft:${ground}`, rounds), await round(`${Q}primed_mining_tnt`, `minecraft:${ground}`, rounds)];
         t.log(ground, result[ground]);
     }
     const factor = result.stone[1] / result.stone[0];

@@ -21,12 +21,17 @@ const INSIDE = 6;
 /** Puffs closer to the eyes would cover everything. The fog does that better. */
 const TOO_CLOSE = 1.8;
 
-const quick = new MolangVariableMap();
-quick.setFloat("variable.count", 20);
-quick.setFloat("variable.time", 0.05);
-const slow = new MolangVariableMap();
-slow.setFloat("variable.count", 2);
-slow.setFloat("variable.time", 1);
+// How many puffs come out of one spot, and in how many seconds. They can't be made before the world is there.
+/** @type {{quick: MolangVariableMap, slow: MolangVariableMap} | undefined} */
+let made;
+const amounts = () => (made ??= { quick: amount(20, 0.05), slow: amount(2, 1) });
+/** @param {number} perSecond @param {number} seconds */
+function amount(perSecond, seconds) {
+    const variables = new MolangVariableMap();
+    variables.setFloat("variable.count", perSecond);
+    variables.setFloat("variable.time", seconds);
+    return variables;
+}
 
 every(1, () => {
     for (const dimension of new Set(world.getAllPlayers().map((player) => player.dimension))) {
@@ -40,6 +45,7 @@ every(1, () => {
 function puff(player, clouds) {
     const all = clouds.reduce((sum, cloud) => sum + cloud.cells.length, 0);
     const head = eyes(player);
+    const { quick, slow } = amounts();
     for (const cloud of clouds) {
         const { length } = cloud.cells;
         if (length === 0) continue;
