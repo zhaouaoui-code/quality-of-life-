@@ -46,7 +46,7 @@ export function putDownFilled(player, block) {
 export function takeMetal(player, block) {
     if (!block.isValid || block.typeId !== METAL_PAN || player.playerPermissionLevel === PlayerPermissionLevel.Visitor || !isNewClick(player, false)) return;
     const metal = read(block);
-    // Empty first: whatever a block of this kind has in it falls out when something else takes its place
+    // Empty first, so that nothing of it can fall out as well
     write(block, metalIn(undefined));
     block.setType(PAN);
     metal.forEach((amount, kind) => amount && store(player, stackOf(kind, amount)));

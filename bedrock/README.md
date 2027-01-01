@@ -40,7 +40,7 @@ Mushroom huts, coffee trees and cafés only appear on land that nobody has explo
 - [Lightning](docs/lightning.md)
 - [Thor's Hammer](docs/hammer.md)
 - [Coffee trees and coffee wood](docs/coffeewood.md)
-- [Coffee and panning for gold](docs/coffee.md)
+- [Coffee, and panning for gold and iron](docs/coffee.md)
 - [Tame goats](docs/goats.md)
 - [The French press](docs/coffeepress.md)
 - [The café and the barista](docs/cafe.md)

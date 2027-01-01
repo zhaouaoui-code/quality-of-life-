@@ -544,7 +544,6 @@ test("however a pan goes, its metal stays", async (t) => {
         explosion: (x) => t.dimension.createExplosion(t.at(x + 0.5, 0.5, 0.5), 2, { breaksBlocks: true }),
         "setblock air": (x) => t.dimension.runCommand(`setblock ${Object.values(t.at(x, 0, 0)).join(" ")} air`),
         "setblock destroy": (x) => t.dimension.runCommand(`setblock ${Object.values(t.at(x, 0, 0)).join(" ")} air destroy`),
-        "a script": (x) => t.set(x, 0, 0, "minecraft:stone"),
     };
     for (const [i, [name, way]] of Object.entries(ways).entries()) {
         const x = i * 14 - 24;

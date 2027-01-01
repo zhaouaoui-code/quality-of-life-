@@ -114,7 +114,9 @@ for (const biome of ["desert", "mesa"]) {
             for (let round = 0; round < 6; round++) {
                 for (const y of [0, 1, 2]) set(0, y, 2, "minecraft:sand");
                 player.lookAtBlock(at(0, 0, 2));
-                await t.until(() => [0, 1, 2].every((y) => block(0, y, 2).typeId === "minecraft:air"), 190, "holding goes on with the next ones");
+                // For a moment the last ones are on their way down
+                let gone = 0;
+                await t.until(() => (gone = [0, 1, 2].every((y) => block(0, y, 2).typeId === "minecraft:air") ? gone + 1 : 0) > 12, 210, "holding goes on with the next ones");
             }
             await t.wait(30);
             await letGo();
@@ -291,7 +293,7 @@ function shoreBy(overworld, blocks) {
         const ground = overworld.getBlockBelow({ x: block.x + dx, y: SURFACE + 6, z: block.z + dz }, { includeLiquidBlocks: true, includePassableBlocks: false });
         if (!ground || ground.isLiquid || ground.y < SURFACE || ground.y > SURFACE + 1 || !ground.above(1).isAir || !ground.above(2).isAir) continue;
         const eye = { x: ground.x + 0.5, y: ground.y + 2.62, z: ground.z + 0.5 }, way = { x: block.x + 0.5 - eye.x, y: block.y + 0.5 - eye.y, z: block.z + 0.5 - eye.z }, length = Math.hypot(way.x, way.y, way.z);
-        const hit = overworld.getBlockFromRay(eye, { x: way.x / length, y: way.y / length, z: way.z / length }, { maxDistance: 12, includeLiquidBlocks: false, includePassableBlocks: false });
+        const hit = overworld.getBlockFromRay(eye, { x: way.x / length, y: way.y / length, z: way.z / length }, { maxDistance: 12, includeLiquidBlocks: false, includePassableBlocks: true });
         if (length < 5.3 && hit && hit.block.x === block.x && hit.block.y === block.y && hit.block.z === block.z) return { feet: { x: ground.x, y: ground.y + 1, z: ground.z }, block, length };
     }
 }
@@ -327,10 +329,12 @@ for (const [wanted, kinds] of Object.entries({ desert: [2, 0], mesa: [2, 0], che
                 await t.wait(30);
                 player.setItem(new ItemStack(PAN, 5), 0, true);
                 if (!PANNABLE.includes(block.type)) look(block).setType("minecraft:sand");
+                // Plants are in the way, like for everything else that somebody does
+                overworld.fillBlocks(new BlockVolume({ x: feet.x - 2, y: block.y + 1, z: feet.z - 2 }, { x: feet.x + 2, y: SURFACE, z: feet.z + 3 }), "minecraft:water", { blockFilter: { includeTypes: ["minecraft:seagrass", "minecraft:kelp"] } });
                 const ground = look(block).typeId;
                 player.lookAtBlock(block);
                 await t.wait(3);
-                t.log(where, "feet", player.location, "in water", player.isInWater, "looks at", ground, "above it", look(above).typeId);
+                t.log(where, "feet", player.location, "in water", player.isInWater, "looks at", ground, "above it", look(above).typeId, "sees", player.getBlockFromViewDirection({ maxDistance: 12 })?.block.typeId);
                 let letGo = press(t, player);
                 const took = await t.until(() => look(block).typeId !== ground, 90, `it is sifted away ${where}`);
                 t.near(took, 43, 8, `ticks ${where}`);

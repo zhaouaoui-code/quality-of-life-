@@ -27,14 +27,24 @@ Brew it in a **[French Press](coffeepress.md)** out of 2 roasted beans and a wat
 With **Coffee Rush**, sprinting doesn't make you hungry, also while you jump or swim, and you can sprint when you are too hungry for it. Everything else costs as much as ever.
 A weaker coffee never shortens a stronger one. Milk ends it, and so does dying. The time that is left appears above your hotbar after drinking, when you join, and in the last seconds. It only runs while you are in the world.
 
-## Panning for gold
+## Panning for gold and iron
 
-In **deserts, mesas and their rivers**, hold use with the Pan on sand, red sand or gravel. After 2 seconds the block is sifted away, and sometimes there is a **gold nugget** in it:
-1 in 8 blocks in deserts, and 1 in 4 in mesas, where you can find two at once. Keep holding to go on with the next block. If you let go or look away, you start over.
+Hold use with the Pan on **sand, red sand or gravel**. After 2 seconds the block is sifted away, and sometimes there is something in it. Keep holding to go on with the next block. If you let go or look away, you start over.
 
-A river has as much gold as the nearest desert or mesa within 32 blocks, and none if there isn't one. It works through the water: stand in it, swim, or reach in from the shore. Nuggets float up.
+| Where | What is in it |
+| --- | --- |
+| Deserts, and rivers within 32 blocks of one | a **gold nugget** in 1 of 8 blocks |
+| Mesas, and rivers within 32 blocks of one | 1 or 2 gold nuggets in 1 of 4 blocks |
+| Rivers within 64 blocks of a **cherry grove** | 1 or 2 **iron nuggets** in 1 of 4 blocks, and **ferrite dust** in 1 of 10 |
 
-Sneak to put the Pan down on sand or gravel there. On everything else, and in all other places, using it puts it down as usual. The Pan doesn't wear out. Visitors and players in adventure mode can't pan.
+With a lot of luck, 1 in 300 blocks, there is a whole **ingot** in it instead of nuggets. If a river is near several of them, the nearest one counts. In the groves themselves there is nothing, and in other rivers neither.
+It works through the water: stand in it, swim, or reach in from the shore.
+
+**What you find stays in the Pan**, whatever you do with it. You see it lying there, and its text says how much it is. To get it out, **put the Pan down and use it**: everything goes into your inventory, and what doesn't fit drops.
+Nothing else gets it out, except breaking the Pan where it stands. A Pan holds 64 of each, and what no longer fits falls down beside you. While there is metal in it, no berries go in, and it can't become a French Press.
+If you pan with a whole stack, one Pan keeps what you find, and the others go into your inventory.
+
+Sneak to put the Pan down on sand or gravel where there is something. On everything else, and in all other places, using it puts it down as usual. The Pan doesn't wear out. Visitors and players in adventure mode can't pan.
 
 ## Different from Java
 
@@ -45,3 +55,7 @@ Sneak to put the Pan down on sand or gravel there. On everything else, and in al
 - Blocks, buckets and everything else in your hand take beans out of the Pan too. Sneak to place a block on it.
 - The Pan only knows about rain from the moment on when the weather changes. If it is raining while you add this version to your world, berries dry until the next rain.
 - While you sift, the Pan moves in your hand like a brush instead of shaking.
+- In your hand and your inventory the Pan shows what kinds of things are in it, whether there is an ingot, and whether it is little or much. When you put it down, you see up to 9 pieces.
+  With gold and iron in it at once it shows no more than 3 pieces of each, and one ingot of each.
+- When the Pan begins to look different, it stops moving for a moment. Just keep holding.
+- A river only knows of a cherry grove on land that is loaded. That reaches 64 blocks at the shortest simulation distance.

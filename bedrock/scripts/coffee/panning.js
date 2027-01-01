@@ -30,7 +30,7 @@ const REACH = 6;
 const STEPS = 12;
 /** How high a pan is. */
 const HEIGHT = 0.25;
-/** When a pan begins to look different, the game ends the use, and whoever still holds the button clicks again so many ticks later at most. */
+/** When something comes into a pan, the game can end the use, and whoever still holds the button clicks again so many ticks later at most. */
 const CLICKS_AGAIN = 10;
 /** And from then on at least this often. */
 const HELD = 6;
@@ -116,9 +116,8 @@ export function keep(player, found, at) {
     if (!stack) return;
     const before = metalIn(stack), after = before.map((amount, kind) => Math.min(amount + found[kind], MOST));
     if (after.join() !== before.join()) {
-        const pan = panWith(after, stack.nameTag);
-        if (pan.typeId !== stack.typeId) holding.set(player.id, system.currentTick + CLICKS_AGAIN);
-        wear(player, pan);
+        holding.set(player.id, system.currentTick + CLICKS_AGAIN);
+        wear(player, panWith(after, stack.nameTag));
         // Of a whole stack only one gets it
         if (stack.amount > 1) {
             stack.amount--;
