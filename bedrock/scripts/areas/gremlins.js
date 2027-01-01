@@ -1,6 +1,9 @@
 import { EntityInitializationCause, world } from "@minecraft/server";
 import { blockAt } from "../lib/places.js";
+import "../gremlins/hooks.js";
+import "../gremlins/jocks.js";
 import "../gremlins/light.js";
+import "../gremlins/spawner.js";
 
 const DEEPSLATE = "quality_of_life:deepslate";
 

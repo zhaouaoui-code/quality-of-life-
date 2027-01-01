@@ -81,7 +81,7 @@ def build_glow(pack):
     pack.behavior("loot_tables/quality_of_life/nothing.json", {"pools": []})
     pack.block("gremlin_glow", {
         "geometry": {"identifier": "minecraft:geometry.cross"},
-        "material_instances": {"*": {"texture": full("gremlin_glow"), "render_method": "alpha_test", "ambient_occlusion": False, "face_dimming": False}},
+        "material_instances": {"*": {"texture": full("gremlin_glow"), "render_method": "alpha_test"}},
         "light_emission": 5,
         "light_dampening": 0,
         "collision_box": False,
@@ -203,7 +203,8 @@ def common(table, experience):
         "experience_reward": {"on_death": f"query.last_hit_by_player ? {experience} : 0"},
         "nameable": {},
         "physics": {},
-        "pushable": {"is_pushable": True, "is_pushable_by_piston": True},
+        "pushable_by_entity": {},
+        "pushable_by_block": {},
         "jump.static": {},
         "movement.basic": {},
         "navigation.walk": {"can_path_over_water": True, "avoid_water": True, "avoid_damage_blocks": True},
