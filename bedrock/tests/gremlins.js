@@ -144,6 +144,7 @@ test("they are made of what they came out of", async (t) => {
     await t.wait(5);
     for (const name of ["iron_gremlin", "nether_quartz_gremlin", "ore_jock"]) {
         t.hold(player, `${ID}${name}_spawn_egg`);
+        await t.wait(10);
         player.useItemOnBlock(t.held(player), t.at(0, -1, 0), Direction.Up, { x: 0.5, y: 1, z: 0.5 });
         await t.wait(3);
         const [one] = t.entities(ID + name);
@@ -223,6 +224,10 @@ test("the light is like air", async (t) => {
     player.useItemOnBlock(t.held(player), t.at(12, -1, 0), Direction.Up, { x: 0.5, y: 1, z: 0.5 });
     await t.wait(5);
     t.equal(t.block(12, 0, 0).typeId, "minecraft:dirt", "what a player built into it");
+    t.set(15, 0, 0, GLOW);
+    t.set(15, 2, 0, "minecraft:sand");
+    await t.wait(15);
+    t.equal(t.block(15, 0, 0).typeId, "minecraft:sand", "sand that fell into it");
     // Explosions and nobody inside
     t.set(-8, 0, 0, GLOW);
     t.dimension.createExplosion(t.at(-7, 1, 0), 2, { breaksBlocks: true });
@@ -427,6 +432,20 @@ test("a jock smashes with 6 damage and pushes", async (t) => {
         await t.wait(10);
     }
     world.setDifficulty(Difficulty.Normal);
+    const victimPlayer = t.player(0, 0, 4);
+    const pusher = t.spawn(`${ID}ore_jock`, 0, 0, 2);
+    await t.until(() => t.health(victimPlayer) < 20, 200, "no hit");
+    pusher.remove();
+    const from = t.relative(victimPlayer.location);
+    const way = [];
+    for (let i = 0; i < 25; i++) {
+        const p = t.relative(victimPlayer.location);
+        way.push([+(p.z - from.z).toFixed(2), +p.y.toFixed(2)]);
+        await t.wait(1);
+    }
+    t.log("flight", way);
+    t.near(way.at(-1)[0], 5, 1.5, "how far a player flies");
+    victimPlayer.disconnect();
     const golem = t.spawn("minecraft:iron_golem", 4, 0, 0);
     const victim = t.spawn(`${ID}ore_jock`, 0, 0, 0);
     await t.wait(160);
@@ -448,6 +467,18 @@ test("a jock smashes with 6 damage and pushes", async (t) => {
     t.equal(made[0].type, `${ID}ore_jock`, "the jock of the caves");
     t.equal(world.getEntity(made[0].id).getProperty(`${ID}deepslate`), true, "it is of deepslate");
 }, { ticks: 4000, alone: true });
+
+test("they come by themselves", async (t) => {
+    await cave(t);
+    const rule = (on) => t.dimension.runCommand(`gamerule domobspawning ${on}`);
+    t.cleanup.push(() => rule(false));
+    await t.wait(450);
+    t.equal(gremlins(t).length, 0, "gremlins that come although mobs should not");
+    rule(true);
+    const ticks = await t.until(() => gremlins(t).length >= 3, 1500, "three gremlins");
+    rule(false);
+    t.log("ticks for three", ticks, gremlins(t).map((g) => g.typeId.slice(16)).join(" "));
+}, { ticks: 2600, alone: true });
 
 // Where they appear
 
@@ -601,7 +632,10 @@ test("places that they love", async (t) => {
         }
         return counts;
     };
-    t.equal((await ask(t, "structure", { at: center, times: 2 })).made.length, 0, "no structure");
+    // The box that it looks at is a little bigger than the cave
+    const outside = (await ask(t, "structure", { at: center, times: 2 })).made.map((m) => t.relative(m.at));
+    t.ok(outside.every((p) => Math.max(Math.abs(p.x), Math.abs(p.z)) > 38), `no structure here: ${JSON.stringify(outside)}`);
+    removeAll(t);
     t.equal((await ask(t, "geode", { at: center, times: 2 })).made.length, 0, "no geode");
     t.fill(16, -1, -8, 32, -1, 8, "minecraft:tuff_bricks");
     const trial = await kinds("structure", 20);
@@ -669,13 +703,6 @@ test("mountain tops and mesas", async (t) => {
 
 // What the land is like
 
-const MARKS = {
-    ancient_city: ["deepslate_tiles", "cracked_deepslate_tiles", "deepslate_bricks", "cracked_deepslate_bricks", "chiseled_deepslate", "polished_deepslate", "reinforced_deepslate", "gray_wool"],
-    trial_chambers: ["tuff_bricks", "chiseled_tuff_bricks", "chiseled_tuff", "polished_tuff", "trial_spawner", "vault"],
-    mineshaft: ["oak_fence", "dark_oak_fence", "rail", "web"],
-    fortress: ["nether_brick", "nether_brick_fence", "nether_brick_stairs"],
-    bastion: ["polished_blackstone_bricks", "cracked_polished_blackstone_bricks", "chiseled_polished_blackstone", "gilded_blackstone"],
-};
 const LIGHTS = ["torch", "soul_torch", "lantern", "soul_lantern", "redstone_torch", "redstone_lamp", "lit_redstone_lamp", "candle", "white_candle", "red_candle", "copper_bulb", "waxed_copper_bulb", "waxed_exposed_copper_bulb", "waxed_weathered_copper_bulb", "waxed_oxidized_copper_bulb", "glowstone", "shroomlight", "campfire", "end_rod", "sea_lantern", "ender_chest", "enchanting_table"];
 
 /** Whether the add-on finds a structure, and its favorite kind is there. The game itself says which structure is where. */
@@ -713,12 +740,17 @@ test("real structures of the Nether", async (t) => {
     await visit(t, -249, -154, () => checkStructure(t, "bastion", "", { x: -249, y: 45, z: -154 }));
 }, { ticks: 6000, dimension: "nether" });
 
-test("where ancient cities are", async (t) => {
-    for (const [x, z] of [[0, 0], [1856, 1216], [-3000, 0], [0, -3000], [3000, -3000]]) {
-        console.info(`[CONSOLE] execute positioned ${x} 0 ${z} run locate structure ancient_city`);
-        await t.wait(40);
-    }
-});
+test("a real ancient city", async (t) => {
+    const d = t.dimension;
+    await visit(t, 40, 552, async () => {
+        const box = new BlockVolume({ x: 0, y: -64, z: 512 }, { x: 80, y: 0, z: 592 });
+        const places = [...d.getBlocks(box, { includeTypes: ["minecraft:deepslate_tiles"] }, true).getBlockLocationIterator()];
+        t.ok(places.length > 50, `this is no city: ${places.length}`);
+        const { x, y, z } = places[Math.floor(places.length / 2)];
+        t.log(places.length, d.getGeneratedStructures({ x, y, z }), d.getBiome({ x, y, z }).id);
+        await checkStructure(t, "ancient_city", "", { x, y: y + 2, z });
+    });
+}, { ticks: 6000 });
 
 test("every block that shines is known", async (t) => {
     const d = t.dimension;
@@ -741,6 +773,7 @@ test("every block that shines is known", async (t) => {
         now.forEach((id, i) => { if (light(spots[i]) > 0) glowing.push([id, light(spots[i]), t.block(spots[i][0], 0, spots[i][1]).typeId === id]); });
     }
     for (let i = 0; i < glowing.length; i += 25) t.log("glow", glowing.slice(i, i + 25).map(([id, n, is]) => `${id.slice(10)}:${n}${is ? "" : "!"}`).join(" "));
-    const { types: unknown } = await ask(t, "unknown", { types: glowing.filter(([, n]) => n >= 4).map(([id]) => id) });
-    t.log("unknown", unknown);
+    const { types: unknown } = await ask(t, "unknown", { types: glowing.filter(([, n, is]) => is && n >= 4).map(([id]) => id) });
+    const nature = ["lit_deepslate_redstone_ore", "lit_redstone_ore", "fire", "soul_fire", "end_portal", "end_gateway", "glowingobsidian"];
+    t.equal(unknown.map((id) => id.slice(10)).filter((id) => !nature.includes(id)).join(" "), "", "lights that the add-on does not know");
 }, { ticks: 1500 });
