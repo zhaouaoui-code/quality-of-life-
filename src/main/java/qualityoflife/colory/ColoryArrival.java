@@ -58,7 +58,7 @@ final class ColoryArrival {
 						+ parts.stream().filter(part -> !TeleportCommand.isOpen(level, TeleportCommand.eyes(feet), part)).count())))
 				.filter(feet -> TeleportCommand.stand(player, level, feet, middle.add(0.0, HEIGHT, 0.0)))
 				.map(feet -> {
-					player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, SECONDS * 20));
+					player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, SECONDS * 20, 0, false, false, true));
 					return Component.translatable(TeleportCommand.text(Colory.NAME, "success"), TeleportCommand.place(start), SECONDS);
 				}).orElse(null);
 	}

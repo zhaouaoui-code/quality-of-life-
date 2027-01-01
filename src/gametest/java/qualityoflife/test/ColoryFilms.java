@@ -112,7 +112,7 @@ final class ColoryFilms extends CaveFilms {
 		List<BlockPos> torches = new ArrayList<>();
 
 		for (BlockPos pos : Caves.walk(level, scene.way.getLast(), scene.colory.getBoundingBox().inflatedBy(30), 3).keySet().stream().sorted().toList()) {
-			if (scene.way.stream().noneMatch(feet -> feet.closerThan(pos, 2.0)) && level.getBlockState(pos).isAir() && level.getBlockState(pos.below()).isSolidRender() && torches.stream().noneMatch(other -> other.closerThan(pos, 7.0))) {
+			if (!scene.colory.getBoundingBox().inflatedBy(1).isInside(pos) && scene.way.stream().noneMatch(feet -> feet.closerThan(pos, 2.0)) && level.getBlockState(pos).isAir() && level.getBlockState(pos.below()).isSolidRender() && torches.stream().noneMatch(other -> other.closerThan(pos, 7.0))) {
 				level.setBlockAndUpdate(pos, Blocks.TORCH.defaultBlockState());
 				torches.add(pos);
 			}
@@ -135,32 +135,41 @@ final class ColoryFilms extends CaveFilms {
 
 	/** What those inside do while nobody disturbs them. */
 	private void filmHome(Scene scene) {
-		command("tick freeze");
-		Vec3[] inside = onServer(level -> ColoryPlaythroughTest.bestInside(level, scene.colory));
-		server(level -> {
-			player().setGameMode(GameType.SPECTATOR);
-			player().teleportTo(inside[0].x, inside[0].y - EYES, inside[0].z);
-		});
-		context.waitTicks(5);
-		lookAt(inside[1]);
 		seeInTheDark();
+
+		for (int tick = 0; tick < 1200 && !onServer(level -> ColoryPlaythroughTest.seesAll(level, scene.colory, ColoryPlaythroughTest.bestInside(level, scene.colory))); tick++) {
+			context.waitTick();
+		}
+
+		command("tick freeze");
+		lookInside(scene.colory);
+		context.waitTicks(5);
 		photograph("colory-inside-with-all");
 		command("tick unfreeze");
 		context.getInput().pressKey(InputConstants.KEY_F1);
 		this.frame = 0;
-		eyes = inside[1];
 
 		for (int tick = 0; tick < 160; tick++) {
-			// Slowly after those who walk around.
-			eyes = eyes.lerp(onServer(level -> Colories.all(level, scene.colory).stream().map(mob -> mob.getBoundingBox().getCenter()).reduce(Vec3.ZERO, Vec3::add).scale(0.25)), 0.03);
-			lookAt(eyes);
+			// From somewhere else now and then, because they walk around.
+			if (tick % 40 == 0 && tick > 0) {
+				lookInside(scene.colory);
+			}
+
 			roll("colory-inside", 2);
 		}
 
-		eyes = null;
-
 		context.getInput().pressKey(InputConstants.KEY_F1);
 		check(onServer(level -> Colories.wrongInside(level, scene.colory, false)).isEmpty(), "Somebody left");
+	}
+
+	private void lookInside(ColoryPiece colory) {
+		Vec3[] inside = onServer(level -> ColoryPlaythroughTest.bestInside(level, colory));
+		server(level -> {
+			player().setGameMode(GameType.SPECTATOR);
+			player().teleportTo(inside[0].x, inside[0].y - EYES, inside[0].z);
+		});
+		context.waitTicks(2);
+		lookAt(inside[1]);
 	}
 
 	/** One block of the wall after the other in front of somebody, from there to the air inside. */
@@ -220,9 +229,6 @@ final class ColoryFilms extends CaveFilms {
 			player().setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS));
 			player().setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS));
 			player().teleportTo(feet.getX() + 0.5, feet.getY(), feet.getZ() + 0.5);
-			// Where one sees it as soon as there is a hole.
-			Vec3 place = Colories.front(colory, 0.0, 0.0, 0.0);
-			jock.snapTo(place.x, place.y, place.z);
 		});
 		seeInTheDark();
 		turnTo(Colories.front(colory, 5.5, 0.0, 1.5));
@@ -230,6 +236,12 @@ final class ColoryFilms extends CaveFilms {
 		clearToasts();
 		context.waitTicks(5);
 		check(onServer(level -> jock.isResting()), "It woke up before somebody opened the wall");
+		// Where one sees it as soon as there is a hole.
+		server(level -> {
+			Vec3 place = Colories.front(colory, 0.0, 0.0, 0.0);
+			jock.getNavigation().stop();
+			jock.snapTo(place.x, place.y, place.z);
+		});
 		this.frame = 0;
 		// A hole to look through.
 		dig(colory, jock, 0.0, 1, 2);
@@ -282,7 +294,7 @@ final class ColoryFilms extends CaveFilms {
 		BlockPos middle = colory.middle();
 		goTo(Level.OVERWORLD, middle.getX(), middle.getY() + 3, middle.getZ());
 		Vec3 side = new Vec3(-colory.way().z, 0.0, colory.way().x);
-		Vec3 eyes = isFromAbove ? Colories.front(colory, 9.0, 0.0, 15.0) : Colories.front(colory, 3.0, 13.0, 4.0);
+		Vec3 eyes = isFromAbove ? Colories.front(colory, 8.0, 0.0, 13.0) : Colories.front(colory, 2.0, 10.0, 3.5);
 		server(level -> {
 			light(level, scene);
 			BlockPos.betweenClosed(middle.offset(-22, isFromAbove ? 2 : 0, -22), middle.offset(22, 24, 22)).forEach(pos -> {

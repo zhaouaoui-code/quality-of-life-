@@ -275,6 +275,16 @@ public class ColoryPlaythroughTest extends Playthrough {
 		return new Vec3[] {best, target};
 	}
 
+	/** Whether all who live there are in the picture, with nothing in between. */
+	static boolean seesAll(ServerLevel level, ColoryPiece colory, Vec3[] inside) {
+		Vec3 ahead = inside[1].subtract(inside[0]).normalize();
+		return Colories.all(level, colory).stream().allMatch(mob -> {
+			Vec3 middle = mob.getBoundingBox().getCenter();
+			return middle.subtract(inside[0]).normalize().dot(ahead) > 0.85 && Colories.look(level, inside[0], middle).getLocation().distanceTo(middle) < 0.01
+					&& Colories.all(level, colory).stream().noneMatch(other -> other != mob && other.getBoundingBox().inflate(0.2).clip(inside[0], middle).isPresent());
+		});
+	}
+
 	/** How long the game takes for new land, and how much of that is for them. */
 	private void measure() {
 		Colories.Found found = onServer(level -> Colories.far(Caves.world(level), 12));
