@@ -11,6 +11,10 @@ test("a real player", async (t) => {
     p.teleport(t.at(0.5, 0, 0.5));
     await t.wait(60);
     const slots = p.getComponent("minecraft:inventory").container;
+    world.beforeEvents.playerInteractWithBlock.subscribe((e) => console.info(`[TEST] note interacts ${e.player.name} ${e.itemStack?.typeId} ${e.block.typeId} ${e.cancel} first ${e.isFirstEvent}`));
+    world.afterEvents.playerInteractWithBlock.subscribe((e) => console.info(`[TEST] note interacted ${e.player.name} ${e.itemStack?.typeId} ${e.block.typeId}`));
+    p.selectedSlotIndex = 0;
+    t.log("mode", p.getGameMode(), "level", p.commandPermissionLevel, p.playerPermissionLevel);
     for (const item of ["flint_and_steel", "fire_charge", "stick"]) {
         slots.setItem(0, new ItemStack(`minecraft:${item}`));
         t.set(1, 0, 1, "quality_of_life:thermite");
