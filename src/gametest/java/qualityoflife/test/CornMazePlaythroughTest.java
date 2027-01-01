@@ -351,11 +351,10 @@ public class CornMazePlaythroughTest extends Playthrough {
 	private void flyAround() {
 		goTo(Level.OVERWORLD, this.found.maze.middle().getX(), 150.0, this.found.maze.middle().getZ());
 		command("time set noon");
-		int distance = context.computeOnClient(client -> client.options.renderDistance().get());
-		context.runOnClient(client -> client.options.renderDistance().set(9));
+		setRenderDistance(8);
 		watch(at(HALF, 24.0, SIZE + 26.0), at(HALF, 0.0, HALF));
-		context.waitTicks(40);
-		world.getConnection().waitForChunksRender(12000);
+		context.waitTicks(200);
+		world.getConnection().waitForChunksRender(3000);
 		Vec3 village = Vec3.atBottomCenterOf(this.found.houses.getCenter());
 		Vec3 maze = at(HALF, 0.0, HALF);
 		// From the side, so that the village is next to the maze and not behind it.
@@ -376,7 +375,16 @@ public class CornMazePlaythroughTest extends Playthrough {
 		}
 
 		hideHud();
-		context.runOnClient(client -> client.options.renderDistance().set(distance));
+		setRenderDistance(5);
+	}
+
+	private void setRenderDistance(int chunks) {
+		context.runOnClient(client -> {
+			client.options.renderDistance().set(chunks);
+			// Or the server would never send more land than before.
+			client.options.broadcastOptions();
+		});
+		context.waitTicks(20);
 	}
 
 	/** The columns one walks over, from the path outside to the room in the middle. */

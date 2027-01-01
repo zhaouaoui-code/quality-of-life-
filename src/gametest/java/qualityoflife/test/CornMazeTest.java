@@ -7,6 +7,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -28,9 +29,9 @@ import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.tags.StructureTags;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.schedule.Activity;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.item.Item;
@@ -335,8 +336,19 @@ public class CornMazeTest {
 		}).thenSucceed();
 	}
 
-	/** A whole village with a maze beside its outermost house: half a day outside, and then all go to bed. */
-	@GameTest(maxTicks = 6500)
+	private static <T extends Mob> T put(ServerLevel level, EntityType<T> type, BlockPos feet) {
+		T mob = type.create(level, EntitySpawnReason.COMMAND);
+		mob.snapTo(Vec3.atBottomCenterOf(feet));
+		mob.setPersistenceRequired();
+		level.addFreshEntity(mob);
+		return mob;
+	}
+
+	/**
+	 * A whole village with a maze beside its outermost house, for a working day, a meeting and a night. Some of them are in the
+	 * middle of the maze in the morning. It changes the time of day, so it runs alone.
+	 */
+	@GameTest(maxTicks = 12500, environment = "quality_of_life_test:corn_village")
 	public void theVillageLivesBesideIt(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		Structures.World world = new Structures.World(level, level.getChunkSource().getGenerator(), level.getChunkSource().randomState(), 7L, level);
@@ -351,30 +363,40 @@ public class CornMazeTest {
 		AABB area = AABB.of(village.getBoundingBox()).minmax(AABB.of(maze.getBoundingBox())).inflate(8.0);
 		List<ChunkPos> chunks = ChunkPos.rangeClosed(ChunkPos.containing(BlockPos.containing(area.getMinPosition())), ChunkPos.containing(BlockPos.containing(area.getMaxPosition()))).toList();
 		chunks.forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), true));
+		Map<Mob, Integer> leaves = new LinkedHashMap<>();
+		leaves.put(put(level, EntityTypes.VILLAGER, maze.at(Mazes.HALF + 1, Mazes.HALF + 1).above()), -1);
+		leaves.put(put(level, EntityTypes.VILLAGER, maze.at(Mazes.HALF - 1, Mazes.HALF + 1).above()), -1);
+		leaves.put(put(level, EntityTypes.VILLAGER, maze.at(Mazes.HALF + 1, Mazes.HALF - 1).above()), -1);
+		leaves.put(put(level, EntityTypes.IRON_GOLEM, maze.at(Mazes.HALF, Mazes.HALF + 1).above()), -1);
+		leaves.put(put(level, EntityTypes.CAT, maze.at(Mazes.HALF - 1, Mazes.HALF - 1).above()), -1);
 		Map<Mob, Integer> inside = new HashMap<>();
 		Map<Mob, Integer> longest = new HashMap<>();
+		Map<Mob, Vec3> last = new HashMap<>();
+		Map<String, Double> walked = new TreeMap<>();
+		long before = level.getDefaultClockTime();
+		CoffeeTest.setClock(helper, 2000L);
 		helper.onEachTick(() -> {
 			for (Mob mob : level.getEntitiesOfClass(Mob.class, area)) {
-				if (mob instanceof Villager villager) {
-					villager.getBrain().setActiveActivityIfPossible(helper.getTick() < 3500 ? Activity.IDLE : Activity.REST);
-				}
+				Vec3 place = last.put(mob, mob.position());
+				walked.merge(mob.getType().toShortString(), place == null ? 0.0 : place.distanceTo(mob.position()), Double::sum);
 
-				if (corn.isInside(mob.blockPosition())) {
-					longest.merge(mob, inside.merge(mob, 1, Integer::sum), Math::max);
-				} else {
+				if (!corn.isInside(mob.blockPosition())) {
 					inside.remove(mob);
+					leaves.replace(mob, -1, (int) helper.getTick());
+				} else if (!leaves.containsKey(mob)) {
+					longest.merge(mob, inside.merge(mob, 1, Integer::sum), Math::max);
 				}
 			}
 		});
-		helper.startSequence().thenExecuteAfter(6000, () -> {
+		helper.startSequence().thenExecuteAfter(4000, () -> CoffeeTest.setClock(helper, 9000L)).thenExecuteAfter(2500, () -> CoffeeTest.setClock(helper, 13000L)).thenExecuteAfter(5500, () -> {
 			List<Mob> all = level.getEntitiesOfClass(Mob.class, area);
-			List<String> stays = longest.entrySet().stream().map(entry -> entry.getKey().getType().toShortString() + " " + entry.getValue()).sorted().toList();
 			List<String> lost = all.stream().filter(mob -> corn.isInside(mob.blockPosition())).map(mob -> mob.getType().toShortString() + " at " + mob.blockPosition().subtract(maze.middle()).toShortString()).toList();
-			long asleep = all.stream().filter(mob -> mob instanceof Villager && mob.isSleeping()).count();
-			System.out.println("CORN a village of " + all.stream().collect(Collectors.groupingBy(mob -> mob.getType().toShortString(), TreeMap::new, Collectors.counting())) + " beside a maze: so many ticks they were in it at most " + stays + ", at night " + lost
-					+ " are in it and " + asleep + " villagers sleep");
+			System.out.println("CORN a village of " + all.stream().collect(Collectors.groupingBy(mob -> mob.getType().toShortString(), TreeMap::new, Collectors.counting())) + " beside a maze walked " + walked + " blocks. So many ticks those who went into it stayed at most: "
+					+ longest.entrySet().stream().map(entry -> entry.getKey().getType().toShortString() + " " + entry.getValue()).sorted().toList() + ". So many ticks those needed who were in the middle: "
+					+ leaves.entrySet().stream().map(entry -> entry.getKey().getType().toShortString() + " " + entry.getValue()).toList() + ". At night there are " + lost + " in it, and " + all.stream().filter(Mob::isSleeping).count() + " sleep");
 			all.forEach(Mob::discard);
 			chunks.forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), false));
+			CoffeeTest.setClock(helper, before);
 			helper.assertTrue(lost.isEmpty(), "At night there are " + lost + " in the maze");
 		}).thenSucceed();
 	}
