@@ -513,7 +513,7 @@ Ferrite is a stone to build with. Out of this one rock you get 21 blocks for wal
 | Ironbound Ferrite | Corners of purest iron | 5 polished ferrite in a cross and 4 purest iron nuggets in the corners make 5 |
 
 - **Stairs, slabs and walls** are there of ferrite, polished ferrite, ferrite bricks and ferrite tiles. You craft them like all others. They work under water, and the walls join all other walls.
-- **Roofs:** the tiles of ferrite tile stairs hang down to the lower side, whichever way the roof looks. Where two sides meet there is a ridge or a valley.
+- **Roofs:** the tiles of ferrite tile stairs hang down to the lower side, whichever way the roof looks. On corners lies a tile of its own, and two roofs meet in a valley.
 - A **button** (1 polished ferrite) and a **pressure plate** (2 polished ferrite) work like those of polished blackstone. Players and mobs press the plate, items don't.
 - The **stonecutter** makes them too, without the iron ones and the cracked ones: of 1 ferrite, for example, 1 ferrite tile stairs or 2 ferrite tile slabs.
 - What you build with these blocks is no cave for ore gremlins, and mining TNT breaks it like stone bricks.

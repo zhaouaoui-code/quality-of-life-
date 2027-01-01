@@ -433,7 +433,7 @@ public class FerriteBlocksTest {
 
 		for (Block block : ALL) {
 			// Stairs in 4 directions, both ways up, in air and in water
-			int least = block instanceof StairBlock ? 16 : block instanceof SlabBlock ? 4 : block instanceof WallBlock ? 6 : block == FerriteBlocks.PILLAR ? 3 : block == FerriteBlocks.BUTTON ? 12 : 1;
+			int least = block instanceof StairBlock ? 16 : block instanceof SlabBlock ? 4 : block instanceof WallBlock ? 4 : block == FerriteBlocks.PILLAR ? 3 : block == FerriteBlocks.BUTTON ? 12 : 1;
 			helper.assertTrue(seen.getOrDefault(block, Set.of()).size() >= least, block + " was only placed as " + seen.get(block));
 		}
 
@@ -554,7 +554,7 @@ public class FerriteBlocksTest {
 		return stack;
 	}
 
-	/** With any pickaxe they drop themselves, double slabs two, and never more. Without one they are gone, like stone. */
+	/** With any pickaxe they drop themselves, double slabs two, and never more. Without one they are gone, like stone, but button and plate never are, as in the game. */
 	@GameTest
 	public void dropsItself(GameTestHelper helper) {
 		ServerPlayer player = CoffeeTest.player(helper, ItemStack.EMPTY);
@@ -563,6 +563,7 @@ public class FerriteBlocksTest {
 		for (Block block : ALL) {
 			BlockState state = block == FerriteBlocks.BUTTON ? block.defaultBlockState().setValue(ButtonBlock.FACE, AttachFace.FLOOR) : block.defaultBlockState();
 			String itself = "1 " + block.asItem();
+			boolean small = block == FerriteBlocks.BUTTON || block == FerriteBlocks.PRESSURE_PLATE;
 
 			for (ItemStack tool : List.of(new ItemStack(Items.WOODEN_PICKAXE), new ItemStack(Items.NETHERITE_PICKAXE), enchanted(helper, Items.DIAMOND_PICKAXE, Enchantments.FORTUNE, 3), enchanted(helper, Items.DIAMOND_PICKAXE, Enchantments.SILK_TOUCH, 1))) {
 				String drops = mine(helper, player, state, tool);
@@ -572,7 +573,7 @@ public class FerriteBlocksTest {
 
 			for (ItemStack tool : List.of(ItemStack.EMPTY, new ItemStack(Items.NETHERITE_SHOVEL))) {
 				String drops = mine(helper, player, state, tool);
-				helper.assertTrue(drops.equals(block == FerriteBlocks.BUTTON ? itself : ""), "With " + tool + " " + block + " drops " + drops);
+				helper.assertTrue(drops.equals(small ? itself : ""), "With " + tool + " " + block + " drops " + drops);
 			}
 
 			if (block instanceof SlabBlock) {

@@ -427,9 +427,7 @@ public class FerriteBlocksPlaythroughTest extends Playthrough {
 				put(level, x, 6, 1, "lantern[hanging=true]");
 				// The posts at the gate
 				put(level, x, 1, 6, "polished_ferrite_wall");
-				put(level, x, 2, 6, "polished_ferrite_wall");
-				put(level, x, 3, 6, "ferrite_tile_slab");
-				put(level, x, 4, 6, "lantern");
+				put(level, x, 2, 6, "ferrite_tile_slab");
 			}
 
 			for (int y = 2; y <= 4; y++) {
@@ -469,7 +467,7 @@ public class FerriteBlocksPlaythroughTest extends Playthrough {
 		photograph("ferrite-house-roof", at(1.5, 9.6, 5.2), at(-0.6, 7.2, -1.0));
 		photograph("ferrite-house-gable", at(9.5, 6.4, -1.0), at(3.0, 5.4, -2.0));
 		photograph("ferrite-house-eaves", at(1.5, 2.2, 4.0), at(-1.0, 5.6, 0.5));
-		photograph("ferrite-house-inside", at(0.3, 2.9, 0.9), at(-0.4, 3.3, -4.0));
+		photograph("ferrite-house-inside", at(1.8, 3.6, -0.9), at(-2.0, 2.3, -3.6));
 		command("time set midnight");
 		photograph("ferrite-house-at-night", at(5.5, 3.6, 10.5), at(-0.3, 3.6, -1.5));
 		command("time set noon");
@@ -478,19 +476,18 @@ public class FerriteBlocksPlaythroughTest extends Playthrough {
 	/** Once around, slowly: first as high as the eyes of a player, later above the roof. */
 	private void walkAround() {
 		command("time set 4000");
-		int length = 2 * PART;
+		int length = 3 * PART;
 		Vec3 middle = at(0.0, 0.0, -2.0);
-		watch(middle.add(0.0, 1.7, 13.0), middle.add(0.0, 4.0, 0.0));
+		watch(middle.add(0.0, 2.4, 12.0), middle.add(0.0, 4.4, 0.0));
 		world.getConnection().waitForChunksRender();
 		context.getInput().pressKey(InputConstants.KEY_F1);
 		this.frames = 0;
 
 		for (int i = 0; i < length; i++) {
-			double time = (double) i / (length - 1);
-			double turn = 2.0 * Math.PI * time;
+			double turn = 2.0 * Math.PI * i / (length - 1);
 			double high = 0.5 - 0.5 * Math.cos(turn);
-			double distance = 13.0 - 2.5 * high;
-			glide(middle.add(Math.sin(turn) * distance, 1.7 + 7.0 * high * high, Math.cos(turn) * distance), middle.add(0.0, 4.2 + 1.2 * high, 0.0));
+			double distance = 12.0 - 2.0 * high;
+			glide(middle.add(Math.sin(turn) * distance, 2.4 + 6.0 * high * high, Math.cos(turn) * distance), middle.add(0.0, 4.4 + 0.9 * high, 0.0));
 			roll("ferrite-house");
 		}
 
@@ -501,31 +498,25 @@ public class FerriteBlocksPlaythroughTest extends Playthrough {
 	// Every block from near
 
 	private static final List<List<String>> ROWS = List.of(
-			List.of("ferrite", "ferrite_stairs[facing=north]", "ferrite_slab", "ferrite_wall", "chiseled_ferrite", "ironbound_ferrite"),
-			List.of("polished_ferrite", "polished_ferrite_stairs[facing=north]", "polished_ferrite_slab", "polished_ferrite_wall", "polished_ferrite_button[face=floor]", "polished_ferrite_pressure_plate"),
-			List.of("ferrite_bricks", "ferrite_brick_stairs[facing=north]", "ferrite_brick_slab", "ferrite_brick_wall", "cracked_ferrite_bricks", "ferrite_pillar"),
-			List.of("ferrite_tiles", "ferrite_tile_stairs[facing=north]", "ferrite_tile_slab", "ferrite_tile_wall", "ferrite_tile_stairs[facing=north,shape=outer_left]", "ferrite_pillar[axis=x]"));
+			List.of("ferrite", "ferrite_stairs[facing=north]", "ferrite_slab", "ferrite_wall", "polished_ferrite", "polished_ferrite_stairs[facing=north]", "polished_ferrite_slab", "polished_ferrite_wall"),
+			List.of("ferrite_bricks", "ferrite_brick_stairs[facing=north]", "ferrite_brick_slab", "ferrite_brick_wall", "ferrite_tiles", "ferrite_tile_stairs[facing=north]", "ferrite_tile_slab", "ferrite_tile_wall"),
+			List.of("cracked_ferrite_bricks", "chiseled_ferrite", "ironbound_ferrite", "ferrite_pillar", "ferrite_pillar[axis=x]", "ferrite_tile_stairs[facing=north,shape=outer_left]", "polished_ferrite_button[face=floor]", "polished_ferrite_pressure_plate"));
 
 	/** On white steps, with their names below them. */
 	private void showAll() {
 		clear();
 		server(level -> {
-			for (int row = 0; row < ROWS.size(); row++) {
-				for (int x = -7; x <= 7; x++) {
-					for (int y = 1; y <= 2 * row + 1; y++) {
-						put(level, x, y, -2 * row, "smooth_quartz");
-						put(level, x, y, -2 * row - 1, "smooth_quartz");
+			for (int row = 0; row <= ROWS.size(); row++) {
+				for (int x = -8; x <= 8; x++) {
+					for (int y = 1; y <= 2 * row + (row == ROWS.size() ? 2 : 1); y++) {
+						put(level, x, y, -row, "smooth_quartz");
 					}
-				}
-
-				for (int i = 0; i < ROWS.get(row).size(); i++) {
-					put(level, 2 * i - 5, 2 * row + 2, -2 * row, ROWS.get(row).get(i));
 				}
 			}
 
-			for (int x = -7; x <= 7; x++) {
-				for (int y = 1; y <= 10; y++) {
-					put(level, x, y, -8, "smooth_quartz");
+			for (int row = 0; row < ROWS.size(); row++) {
+				for (int i = 0; i < ROWS.get(row).size(); i++) {
+					put(level, 2 * i - 7, 2 * row + 2, -row, ROWS.get(row).get(i));
 				}
 			}
 		});
@@ -533,31 +524,31 @@ public class FerriteBlocksPlaythroughTest extends Playthrough {
 		for (int row = 0; row < ROWS.size(); row++) {
 			for (int i = 0; i < ROWS.get(row).size(); i++) {
 				String name = parse(ROWS.get(row).get(i)).getBlock().getName().getString();
-				Vec3 pos = at(2 * i - 5, 2 * row + 0.45, -2 * row + 0.53);
-				command("summon text_display " + pos.x + " " + pos.y + " " + pos.z + " {text:{text:\"" + name + "\",color:\"#26282c\"},background:0,line_width:110,"
-						+ "transformation:{scale:[0.72f,0.72f,0.72f],translation:[0f,0f,0f],left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f]}}");
+				Vec3 pos = at(2 * i - 7, 2 * row + 0.35, -row + 0.53);
+				command("summon text_display " + pos.x + " " + pos.y + " " + pos.z + " {text:{text:\"" + name + "\",color:\"#26282c\"},background:0,line_width:90,"
+						+ "transformation:{scale:[0.85f,0.85f,0.85f],translation:[0f,0f,0f],left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f]}}");
 			}
 		}
 
-		photograph("ferrite-blocks-all", at(0.0, 7.6, 6.6), at(0.0, 4.3, -3.0));
+		photograph("ferrite-blocks-all", at(0.0, 6.4, 5.6), at(0.0, 2.9, -0.6));
 
 		for (int row = 0; row < ROWS.size(); row++) {
-			Vec3 middle = at(0.0, 2 * row + 1.45, -2 * row);
-			photograph("ferrite-blocks-row-" + (row + 1), middle.add(-2.6, 1.3, 3.6), middle.add(-2.6, 0.0, 0.0));
-			photograph("ferrite-blocks-row-" + (row + 1) + "-right", middle.add(3.0, 1.3, 3.6), middle.add(3.0, 0.0, 0.0));
+			for (int side : new int[] {-1, 1}) {
+				Vec3 middle = at(4 * side, 2 * row + 1.35, -row);
+				photograph("ferrite-blocks-row-" + (row + 1) + (side < 0 ? "-left" : "-right"), middle.add(0.0, 1.6, 3.4), middle);
+			}
 		}
 
 		context.getInput().pressKey(InputConstants.KEY_F1);
 		this.frames = 0;
+		int length = PART / 2;
 
-		// From left to right along two rows, and back along the others.
-		for (int i = 0; i < PART; i++) {
-			boolean back = i >= PART / 2;
-			double time = i % (PART / 2) / (PART / 2 - 1.0);
-			double x = (back ? -1.0 : 1.0) * Mth.lerp(time * time * (3.0 - 2.0 * time), -5.0, 5.0);
-			double y = back ? 5.9 : 1.9;
-			double z = back ? -5.0 : -1.0;
-			glide(at(x, y + 2.3, z + 5.0), at(x, y + 0.3, z));
+		// Along each row, to the right, back to the left and to the right again
+		for (int i = 0; i < ROWS.size() * length; i++) {
+			int row = i / length;
+			double time = i % length / (length - 1.0);
+			double x = (row == 1 ? -1.0 : 1.0) * Mth.lerp(time * time * (3.0 - 2.0 * time), -6.0, 6.0);
+			glide(at(x, 2 * row + 3.1, 3.8 - row), at(x, 2 * row + 1.2, -row));
 			roll("ferrite-blocks-all");
 		}
 
@@ -795,8 +786,13 @@ public class FerriteBlocksPlaythroughTest extends Playthrough {
 		clear();
 		server(level -> {
 			for (int x = -3; x <= 3; x++) {
-				for (int y = 1; y <= 3; y++) {
-					put(level, x, y, -3, Math.abs(x) == 1 || Math.abs(x) == 3 ? "ferrite_pillar" : "ferrite_bricks");
+				for (int y = 1; y <= 4; y++) {
+					// White around the door, so that one sees the button.
+					put(level, x, y, -3, Math.abs(x) == 2 ? "ferrite_pillar" : y == 4 ? "ferrite_tiles" : y == 3 ? "ferrite_bricks" : Math.abs(x) == 1 ? "smooth_quartz" : "polished_ferrite");
+				}
+
+				for (int z = -2; z <= 2; z++) {
+					put(level, x, 0, z, "smooth_quartz");
 				}
 			}
 
@@ -805,7 +801,7 @@ public class FerriteBlocksPlaythroughTest extends Playthrough {
 			put(level, 1, 2, -2, "polished_ferrite_button[face=wall,facing=south]");
 			put(level, 0, 1, -2, "polished_ferrite_pressure_plate");
 		});
-		stand(at(0.4, 0.0, 0.6), at(1.0, 1.5, -2.45));
+		stand(at(0.3, 0.0, 1.0), at(1.0, 1.5, -2.45));
 		String clip = "ferrite-button-and-pressure-plate";
 		this.frames = 0;
 		click(clip, at(1.0, 1.5, -2.45), () -> check(state(0, 1, -3).toString().contains("open=true"), "The button does not open the door"));
@@ -815,7 +811,7 @@ public class FerriteBlocksPlaythroughTest extends Playthrough {
 		}
 
 		check(state(0, 1, -3).toString().contains("open=false"), "The door stays open after the button");
-		lookAt(at(0.0, 1.2, -5.0));
+		lookAt(at(0.0, 0.3, -5.0));
 		context.getInput().holdKey(options -> options.keyUp);
 
 		for (int i = 0; i < 30; i++) {
@@ -824,7 +820,7 @@ public class FerriteBlocksPlaythroughTest extends Playthrough {
 
 		context.getInput().releaseKey(options -> options.keyUp);
 
-		for (int i = 0; i < 10; i++) {
+		for (int i = 0; i < 4; i++) {
 			roll(clip);
 		}
 
