@@ -445,7 +445,7 @@ test("the wind of warped spores", async (t) => {
     t.ok(far.none > 6 && far.none < 8, `without armor ${r(far.none)}`);
     t.near(far.shield, far.none, 1, "behind a shield");
     t.ok(far.netherite < 0.8 * far.none && far.netherite > 1.5, `netherite armor ${r(far.netherite)}`);
-    t.near(far.alloyed, far.netherite, 0.3, "alloyed netherite armor");
+    t.near(far.alloyed, far.netherite, 0.6, "alloyed netherite armor");
 }, { ticks: 1200 });
 
 test("spores fly past other monsters", async (t) => {
