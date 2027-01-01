@@ -91,6 +91,8 @@ public final class Coffee {
 		BiomeModifications.addFeature(BiomeSelectors.tag(BiomeTags.IS_SAVANNA).or(BiomeSelectors.tag(BiomeTags.IS_JUNGLE)),
 				GenerationStep.Decoration.VEGETAL_DECORATION, BUSHES);
 		PanBlock.initialize();
+		CoffeeWood.initialize();
+		CoffeeTree.initialize();
 		FrenchPressBlock.initialize();
 	}
 

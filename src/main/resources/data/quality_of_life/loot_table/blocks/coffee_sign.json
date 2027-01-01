@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "condition": "minecraft:survives_explosion",
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "quality_of_life:coffee_sign"
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "quality_of_life:blocks/coffee_sign"
+}

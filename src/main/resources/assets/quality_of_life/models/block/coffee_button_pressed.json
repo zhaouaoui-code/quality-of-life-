@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/button_pressed",
+  "textures": {
+    "texture": "quality_of_life:block/coffee_planks"
+  }
+}

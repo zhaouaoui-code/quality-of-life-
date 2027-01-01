@@ -1,0 +1,158 @@
+package qualityoflife.coffee;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import com.mojang.serialization.MapCodec;
+import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
+import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.tags.BiomeTags;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.util.RandomSource;
+import net.minecraft.util.random.WeightedList;
+import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoublePlantBlock;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.grower.TreeGrower;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.levelgen.GenerationStep;
+import net.minecraft.world.level.levelgen.feature.Feature;
+import net.minecraft.world.level.levelgen.placement.PlacedFeature;
+
+import qualityoflife.QualityOfLife;
+
+/** A mini tree: one log to see, and a round crown of leaves around the rest of the trunk. Hardly two of them look the same. */
+public record CoffeeTree() implements Feature {
+	public static final MapCodec<CoffeeTree> CODEC = MapCodec.unit(new CoffeeTree());
+	public static final ResourceKey<Feature> KEY = ResourceKey.create(Registries.FEATURE, QualityOfLife.id("coffee_tree"));
+	static final TreeGrower GROWER = new TreeGrower("coffee", WeightedList.of(), WeightedList.of(KEY), WeightedList.of(), KEY);
+
+	private static final ResourceKey<PlacedFeature> IN_SAVANNAS = ResourceKey.create(Registries.PLACED_FEATURE, QualityOfLife.id("coffee_trees_in_savannas"));
+	private static final ResourceKey<PlacedFeature> IN_JUNGLES = ResourceKey.create(Registries.PLACED_FEATURE, QualityOfLife.id("coffee_trees_in_jungles"));
+
+	/** In a tight place it may still fit when it is drawn again. */
+	private static final int ATTEMPTS = 4;
+
+	private enum Size {
+		SMALL, MID, BIG;
+
+		private int trunk() {
+			return this == SMALL ? 2 : 3;
+		}
+	}
+
+	static void initialize() {
+		Registry.register(BuiltInRegistries.FEATURE_TYPE, KEY.identifier(), CODEC);
+		BiomeModifications.addFeature(BiomeSelectors.tag(BiomeTags.IS_SAVANNA), GenerationStep.Decoration.VEGETAL_DECORATION, IN_SAVANNAS);
+		BiomeModifications.addFeature(BiomeSelectors.tag(BiomeTags.IS_JUNGLE), GenerationStep.Decoration.VEGETAL_DECORATION, IN_JUNGLES);
+	}
+
+	@Override
+	public MapCodec<CoffeeTree> codec() {
+		return CODEC;
+	}
+
+	/** A smaller one if there is no room for a bigger one. It never grows into something else, and never has to do without some of its leaves. */
+	@Override
+	public boolean place(WorldGenLevel level, ChunkGenerator generator, RandomSource random, BlockPos base) {
+		for (int size = random.nextInt(Size.values().length); size >= 0; size--) {
+			for (int i = 0; i < ATTEMPTS; i++) {
+				Map<BlockPos, BlockState> tree = draw(Size.values()[size], base, random);
+
+				if (tree.keySet().stream().allMatch(pos -> hasRoom(level, pos))) {
+					tree.keySet().forEach(pos -> clear(level, pos));
+					tree.forEach((pos, state) -> setBlock(level, pos, state));
+
+					if (level.getBlockState(base.below()).is(Blocks.GRASS_BLOCK)) {
+						setBlock(level, base.below(), Blocks.DIRT.defaultBlockState());
+					}
+
+					return true;
+				}
+			}
+		}
+
+		return false;
+	}
+
+	private static boolean hasRoom(WorldGenLevel level, BlockPos pos) {
+		BlockState state = level.getBlockState(pos);
+		return level.isInsideBuildHeight(pos) && (state.isAir() || state.is(BlockTags.REPLACEABLE_BY_TREES) && state.getFluidState().isEmpty() && !state.is(BlockTags.LEAVES) && !state.is(Blocks.VINE));
+	}
+
+	/** The other half of a tall plant would be left over. */
+	private void clear(WorldGenLevel level, BlockPos pos) {
+		BlockState state = level.getBlockState(pos);
+
+		if (state.getBlock() instanceof DoublePlantBlock) {
+			BlockPos other = state.getValue(DoublePlantBlock.HALF) == DoubleBlockHalf.LOWER ? pos.above() : pos.below();
+
+			if (level.getBlockState(other).is(state.getBlock())) {
+				level.setBlock(other, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+			}
+		}
+	}
+
+	private static Map<BlockPos, BlockState> draw(Size size, BlockPos base, RandomSource random) {
+		Set<BlockPos> leaves = new HashSet<>();
+		BlockPos ring = base.above();
+		addSides(leaves, ring);
+		addCorners(leaves, ring, switch (size) {
+			case SMALL -> random.nextInt(2);
+			case MID -> 1 + random.nextInt(2);
+			case BIG -> 3 + random.nextInt(2);
+		}, random);
+		BlockPos top = base.above(size.trunk());
+		leaves.add(top);
+
+		if (size != Size.SMALL) {
+			addSides(leaves, ring.above());
+		}
+
+		if (size == Size.SMALL || size == Size.BIG && random.nextBoolean()) {
+			leaves.add(top.relative(Direction.Plane.HORIZONTAL.getRandomDirection(random)));
+		} else if (size == Size.BIG) {
+			addCorners(leaves, ring.above(), 1, random);
+		}
+
+		Map<BlockPos, BlockState> tree = new HashMap<>();
+
+		for (int y = 0; y < size.trunk(); y++) {
+			tree.put(base.above(y), CoffeeWood.LOG.defaultBlockState());
+		}
+
+		for (BlockPos pos : leaves) {
+			// Beside the trunk or on top of it, or beside a leaf which is.
+			boolean nearLog = Direction.stream().anyMatch(direction -> tree.containsKey(pos.relative(direction)) && tree.get(pos.relative(direction)).is(CoffeeWood.LOG));
+			tree.put(pos, CoffeeWood.LEAVES.defaultBlockState().setValue(LeavesBlock.DISTANCE, nearLog ? 1 : 2));
+		}
+
+		return tree;
+	}
+
+	private static void addSides(Set<BlockPos> leaves, BlockPos middle) {
+		Direction.Plane.HORIZONTAL.forEach(direction -> leaves.add(middle.relative(direction)));
+	}
+
+	private static void addCorners(Set<BlockPos> leaves, BlockPos middle, int count, RandomSource random) {
+		List<BlockPos> corners = new ArrayList<>(List.of(middle.offset(1, 0, 1), middle.offset(1, 0, -1), middle.offset(-1, 0, 1), middle.offset(-1, 0, -1)));
+
+		for (int i = 0; i < count; i++) {
+			leaves.add(corners.remove(random.nextInt(corners.size())));
+		}
+	}
+}

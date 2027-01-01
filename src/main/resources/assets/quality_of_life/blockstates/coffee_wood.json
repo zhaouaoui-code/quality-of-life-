@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "quality_of_life:block/coffee_wood",
+      "x": 90,
+      "y": 90
+    },
+    "axis=y": {
+      "model": "quality_of_life:block/coffee_wood"
+    },
+    "axis=z": {
+      "model": "quality_of_life:block/coffee_wood",
+      "x": 90
+    }
+  }
+}

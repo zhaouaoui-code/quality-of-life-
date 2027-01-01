@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "group": "wooden_button",
+  "ingredients": [
+    "quality_of_life:coffee_planks"
+  ],
+  "result": {
+    "id": "quality_of_life:coffee_button"
+  }
+}
