@@ -22,7 +22,9 @@
               "condition": {
                 "type": "minecraft:all_of",
                 "terms": [
-                  "minecraft:survives_explosion",
+                  {
+                    "type": "minecraft:survives_explosion"
+                  },
                   {
                     "type": "minecraft:table_bonus",
                     "chances": [
