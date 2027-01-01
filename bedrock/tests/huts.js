@@ -45,7 +45,7 @@ test("the land around huts", async (t) => {
             const gaps = {}, door = Object.values(SIDES).find(([dx, dz]) => [8, 9].every((far) => [1, 2, 3].every((up) => overworld.getBlock({ x: heart.x + dx * far, y: floor + up, z: heart.z + dz * far }).isAir)));
             for (let dx = -13; dx <= 13; dx++) for (let dz = -13; dz <= 13; dz++) {
                 const at = { x: heart.x + dx, z: heart.z + dz };
-                if (Math.hypot(dx, dz) > 11.3 || overworld.getBlock({ ...at, y: floor }).isAir) continue;
+                if (Math.hypot(dx, dz) > 11.3 && !(door && Math.abs(dx * door[1] + dz * door[0]) <= 1 && dx * door[0] + dz * door[1] > 0)) continue;
                 let gap = 0;
                 while (gap < 30 && /air$|water/.test(overworld.getBlock({ ...at, y: floor - 1 - gap }).typeId)) gap++;
                 if (gap) gaps[gap] = (gaps[gap] ?? 0) + 1;

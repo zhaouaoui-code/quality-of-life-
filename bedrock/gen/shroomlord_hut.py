@@ -181,14 +181,13 @@ def foundation(x, z):
     return None
 
 
-def structure(depth=0):
-    """The hut as a .mcstructure file. Its floor is the layer number depth."""
+def structure():
+    """The hut as a .mcstructure file. Its floor is the lowest layer."""
     java = read_java(SOURCE)
     palette = java["palette"]
     blocks = {tuple(b["pos"]): b["state"] for b in java["blocks"]}
     extra = {tuple(b["pos"]): b["nbt"] for b in java["blocks"] if "nbt" in b}
-    wide, high, long = java["size"]
-    size = [wide, high + depth, long]
+    size = java["size"]
     made, order, entities = [], {}, {}
     cells = [-1] * (size[0] * size[1] * size[2])
 
@@ -207,21 +206,29 @@ def structure(depth=0):
         name = simple(palette[state]["Name"])
         states = palette[state].get("Properties", {})
         if name in ("red_mushroom_block", "brown_mushroom_block", "mushroom_stem"):
-            put(x, y + depth, z, name, {"huge_mushroom_bits": mushroom_bits(name, visible(blocks, (x, y, z), palette))})
+            put(x, y, z, name, {"huge_mushroom_bits": mushroom_bits(name, visible(blocks, (x, y, z), palette))})
         else:
-            put(x, y + depth, z, *translate(name, states, extra.get((x, y, z))))
-    for x in range(wide):
-        for z in range(long):
-            block = foundation(x, z)
-            for y in range(depth if block else 0):
-                put(x, y, z, block, {"huge_mushroom_bits": 15} if block == "mushroom_stem" else {})
+            put(x, y, z, *translate(name, states, extra.get((x, y, z))))
+    return structure_file(size, cells, made, entities)
+
+
+def ground():
+    """What is below the hut. This is a structure of its own, because the game lets the land adapt to the lowest layer of a structure."""
+    wide = 2 * MIDDLE + 1
+    blocks = [None, "dirt", "mushroom_stem"]
+    cells = [blocks.index(foundation(x, z)) - 1 for x in range(wide) for _ in range(DEPTH) for z in range(wide)]
+    made = [{"name": f"minecraft:{name}", "states": {"huge_mushroom_bits": 15} if name == "mushroom_stem" else {}, "version": VERSION} for name in blocks[1:]]
+    return structure_file([wide, DEPTH, wide], cells, made, {})
+
+
+def structure_file(size, cells, palette, entities):
     return write_bedrock({
         "format_version": 1,
         "size": size,
         "structure": {
             "block_indices": [cells, [-1] * len(cells)],
             "entities": [],
-            "palette": {"default": {"block_palette": made, "block_position_data": entities}},
+            "palette": {"default": {"block_palette": palette, "block_position_data": entities}},
         },
         "structure_world_origin": [0, 0, 0],
     })
@@ -263,14 +270,22 @@ def generation(pack):
             } for chest in chests]}],
         },
     })
-    pack.behavior("worldgen/template_pools/mushroom_hut.json", {
+    # As in Java the land around the hut gets as high as its floor, so there is always ground in front of its door
+    place(pack, "mushroom_hut", 0, "beard_thin", {"processors": name})
+    place(pack, "mushroom_hut_ground", -DEPTH, "none")
+
+
+def place(pack, file, height, adaptation, element={}):
+    """Everything with the same numbers stands at the same places and is turned the same way. The height is that of its lowest layer, compared to the land."""
+    name = full(file)
+    pack.behavior(f"worldgen/template_pools/{file}.json", {
         "format_version": "1.21.20",
         "minecraft:template_pool": {
             "description": {"identifier": name},
-            "elements": [{"weight": 1, "element": {"element_type": "minecraft:single_pool_element", "location": f"{NS}/mushroom_hut", "projection": "rigid", "processors": name}}],
+            "elements": [{"weight": 1, "element": {"element_type": "minecraft:single_pool_element", "location": f"{NS}/{file}", "projection": "rigid", **element}}],
         },
     })
-    pack.behavior("worldgen/structures/mushroom_hut.json", {
+    pack.behavior(f"worldgen/structures/{file}.json", {
         "format_version": "1.21.20",
         "minecraft:jigsaw": {
             "description": {"identifier": name},
@@ -279,14 +294,14 @@ def generation(pack):
             "start_pool": name,
             "max_depth": 1,
             "heightmap_projection": "ocean_floor",
-            "start_height": {"type": "constant", "value": {"absolute": 0}},
-            # The game gives up on a place where the hut would reach into this space above the bottom of the world
-            "dimension_padding": {"bottom": LOWEST_FLOOR - BOTTOM_OF_WORLD, "top": 0},
+            "start_height": {"type": "constant", "value": {"absolute": height}},
+            # The game gives up on a place where it would reach into this space above the bottom of the world
+            "dimension_padding": {"bottom": LOWEST_FLOOR + height - BOTTOM_OF_WORLD, "top": 0},
             "liquid_settings": "ignore_waterlogging",
-            "terrain_adaptation": "beard_thin",
+            "terrain_adaptation": adaptation,
         },
     })
-    pack.behavior("worldgen/structure_sets/mushroom_hut.json", {
+    pack.behavior(f"worldgen/structure_sets/{file}.json", {
         "format_version": "1.21.20",
         "minecraft:structure_set": {
             "description": {"identifier": name},
@@ -298,5 +313,6 @@ def generation(pack):
 
 def build(pack):
     pack.behavior(f"structures/{NS}/mushroom_hut.mcstructure", structure())
+    pack.behavior(f"structures/{NS}/mushroom_hut_ground.mcstructure", ground())
     loot(pack)
     generation(pack)

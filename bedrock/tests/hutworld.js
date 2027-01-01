@@ -24,8 +24,10 @@ test("huts stand on dry land", async (t) => {
     const overworld = world.getDimension("overworld");
     t.equal(world.seed, "4242", "the seed");
     const loot = [];
-    // Known from earlier runs. The last place is in shallow water.
-    for (const [x, z, dry] of /** @type {[number, number, boolean][]} */ ([[4381, 10429, true], [4323, 10563, true], [-7213, -9859, true], [-7165, -9789, false]])) {
+    // Known from earlier runs. The next one is at a cliff, then one whose door would be in a hill, and one above a flooded cave. The last place is in shallow water.
+    for (const [x, z, dry] of /** @type {[number, number, boolean][]} */ ([
+        [4381, 10429, true], [4323, 10563, true], [-7213, -9859, true], [-17075, 30861, true], [2749, -11773, true], [3949, -15667, true], [-7165, -9789, false],
+    ])) {
         const done = await land(t, { x, z });
         const hearts = heartsAround({ x, z }, 30).filter((heart) => heart.x === x && heart.z === z);
         t.log("hut at", x, z, hearts);
@@ -34,16 +36,26 @@ test("huts stand on dry land", async (t) => {
             const floor = hearts[0].y - 2;
             t.equal(overworld.getBiome(hearts[0]).id, "minecraft:mushroom_island", "biome");
             t.ok(floor >= 63, `its floor is at ${floor}`);
-            // What is right below the edge of the hut, and how the land around it lies.
-            const below = {}, around = [];
-            for (let dx = -10; dx <= 10; dx++) for (let dz = -10; dz <= 10; dz++) {
-                if (Math.hypot(dx, dz) > 10) continue;
-                const name = overworld.getBlock({ x: x + dx, y: floor - 1, z: z + dz }).typeId.replace("minecraft:", "");
-                below[name] = (below[name] ?? 0) + 1;
+            // What holds it, also below the way to the door.
+            const [doorX, doorZ] = Object.values(SIDES).find(([dx, dz]) => [8, 9].every((far) => [1, 2, 3].every((up) => overworld.getBlock({ x: x + dx * far, y: floor + up, z: z + dz * far }).isAir)));
+            const below = {};
+            for (let dx = -13; dx <= 13; dx++) for (let dz = -13; dz <= 13; dz++) {
+                const isPath = dx * doorX + dz * doorZ > 0 && Math.abs(dx * doorZ) + Math.abs(dz * doorX) <= 1;
+                if (Math.hypot(dx, dz) > 11.3 && !isPath) continue;
+                for (const down of [1, 8]) {
+                    const name = `${overworld.getBlock({ x: x + dx, y: floor - down, z: z + dz }).typeId.replace("minecraft:", "")} ${down}`;
+                    below[name] = (below[name] ?? 0) + 1;
+                }
             }
-            for (const [dx, dz] of [[18, 0], [-18, 0], [0, 18], [0, -18]]) around.push((overworld.getTopmostBlock({ x: x + dx, z: z + dz })?.y ?? -99) - floor);
-            t.log("floor", floor, "below", below, "land around it", around);
-            t.equal(below.air ?? 0, 0, "holes below the floor");
+            t.log("floor", floor, "below", below);
+            t.ok(Object.keys(below).every((name) => !/air|water/.test(name)), "holes below the floor");
+            // The land goes on from the end of the path, so nobody opens the door and looks at a wall of earth or into an abyss.
+            const way = [14, 15, 16].map((far) => [-3, -2, -1, 0, 1, 2, 3].find((up) => {
+                const ground = overworld.getBlock({ x: x + doorX * far, y: floor + up, z: z + doorZ * far });
+                return ground.typeId === "minecraft:mycelium";
+            }));
+            t.log("land in front of the door", way);
+            t.ok(way.every((up) => up !== undefined && Math.abs(up) <= 1), `land in front of the door: ${way}`);
             const box = new BlockVolume({ x: x - 13, y: floor, z: z - 13 }, { x: x + 13, y: floor + 20, z: z + 13 });
             for (const chest of overworld.getBlocks(box, { includeTypes: ["minecraft:chest"] }, true).getBlockLocationIterator()) {
                 const way = overworld.getBlock(chest).permutation.getState("minecraft:cardinal_direction"), [dx, dz] = SIDES[way];
@@ -59,8 +71,8 @@ test("huts stand on dry land", async (t) => {
         done();
         await t.wait(5);
     }
-    t.equal(loot.length, 9, "chests");
-    t.equal(new Set(loot).size, 9, "different chests");
+    t.equal(loot.length, 18, "chests");
+    t.equal(new Set(loot).size, 18, "different chests");
     t.ok(loot.every((items) => items.includes("spores")), "chests without spores");
 }, { ticks: 6000, alone: true });
 
