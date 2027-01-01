@@ -9,7 +9,7 @@ A tame goat has 30 health instead of 10.
 - Use your **empty hand** on it to let it stay where it is, and again to take it along. Only you can do that. If it is on a lead, that comes off first.
 - When it is hurt, each coffee berry heals 4 health.
 - Wheat, buckets, leads, name tags and boats work as before. If both parents are tame, the kid is yours from the start.
-- It doesn't leap about or ram others at random any more, so it keeps its horns.
+- It doesn't ram others at random any more, so it keeps its horns.
 
 ## Ramming
 
@@ -34,3 +34,4 @@ The other things in this add-on that spare your pets, such as the hammer and wav
 - A tame goat and a wild one have no kids, and the kid of two tame goats with different owners belongs to one of them. In Java such kids are wild.
 - Anybody can heal it with berries, as with the wolves of Bedrock.
 - It never rams the pets of other players, not even when you hit them.
+- It still leaps about now and then, unless it stays.

@@ -143,7 +143,7 @@ def add_groups(groups, components):
     }
     groups[full("goat_stays")] = {
         "minecraft:movement": {"value": 0},
-        # Nor does anybody push it away
+        # A blow doesn't push it away either
         "minecraft:knockback_resistance": {"value": 1},
         "minecraft:behavior.jump_to_block": {**components["minecraft:behavior.jump_to_block"], "cooldown_range": [100000, 100000]},
         "minecraft:behavior.nearest_attackable_target": {"priority": 3, "entity_types": [{"filters": is_family("quality_of_life_nobody")}]},
