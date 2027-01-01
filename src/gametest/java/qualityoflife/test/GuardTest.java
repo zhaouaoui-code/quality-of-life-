@@ -432,7 +432,8 @@ public class GuardTest {
 		if (projectile instanceof AbstractHurtingProjectile) {
 			projectile.setDeltaMovement(-1.0, 0.0, 0.0);
 		} else if (projectile instanceof ShulkerBullet) {
-			// They are slow. A fast one would only hit behind the player.
+			// They are slow, and one without a target falls down. A fast one would only hit behind the player.
+			projectile.setPos(player.getEyePosition().add(1.2, -0.3, 0.0));
 			projectile.setDeltaMovement(-0.4, 0.0, 0.0);
 		}
 
@@ -486,7 +487,7 @@ public class GuardTest {
 		}
 
 		// A shield doesn't even do that.
-		helper.assertTrue(pushes.get(0).x > 0.3 && pushes.get(0).x < 0.5 && pushes.get(1).x < pushes.get(0).x, "They are pushed by " + pushes);
+		helper.assertTrue(pushes.get(0).x > 0.2 && pushes.get(0).x < 0.3 && pushes.get(1).x < pushes.get(0).x, "They are pushed by " + pushes);
 		helper.assertTrue(heard(samurai).equals(List.of("item.katana.block")), "They heard something else");
 		helper.startSequence().thenIdle(3).thenExecute(() -> {
 			measured("a husk is pushed by " + pushes + ", and the arrows fly on with " + arrows.stream().map(Entity::getDeltaMovement).toList());

@@ -494,13 +494,13 @@ public class GuardPlaythroughTest extends Playthrough {
 					samurai.setYHeadRot(50.0F);
 					samurai.setYRot(50.0F);
 				}),
-				new Posture("on-a-horse", false, 1.9, samurai -> samurai.startRiding(ride(samurai, EntityTypes.HORSE), true, true)),
-				new Posture("in-a-boat", false, 0.8, samurai -> {
+				new Posture("on-a-horse", false, 1.0, samurai -> samurai.startRiding(ride(samurai, EntityTypes.HORSE), true, true)),
+				new Posture("in-a-boat", false, 0.9, samurai -> {
 					samurai.startRiding(ride(samurai, EntityTypes.OAK_BOAT), true, true);
 					samurai.setYHeadRot(40.0F);
 				}),
 				new Posture("crawling", false, 0.4, samurai -> BlockPos.betweenClosed(-2, FLOOR + 1, -2, 2, FLOOR + 1, 2).forEach(pos -> samurai.level().setBlockAndUpdate(pos, Blocks.GLASS.defaultBlockState()))),
-				new Posture("gliding", false, 2.4, samurai -> {
+				new Posture("gliding", false, 0.4, samurai -> {
 					samurai.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.ELYTRA));
 					samurai.snapTo(0.5, FLOOR + 2.0, 0.5, 0.0F, 0.0F);
 					samurai.setOnGround(false);
@@ -521,7 +521,8 @@ public class GuardPlaythroughTest extends Playthrough {
 			int view = 0;
 
 			for (Vec3 camera : List.of(new Vec3(-1.7, 0.5, 2.3), new Vec3(2.9, 0.3, 0.3))) {
-				watch(HERE.add(camera).add(0.0, posture.height, 0.0), HERE.add(0.0, posture.height, 0.2));
+				Vec3 middle = onServer(level -> samurai.position()).add(0.0, posture.height, 0.0);
+				watch(middle.add(camera), middle.add(0.0, 0.0, 0.2));
 				pass(samurai, 2);
 				photographWithHud("guard-others-" + posture.name + (view++ == 0 ? "-front" : "-side"));
 			}
@@ -703,16 +704,18 @@ public class GuardPlaythroughTest extends Playthrough {
 		server(level -> player().setHealth(20.0F));
 	}
 
-	/** Somebody else does it, seen from the side and from the front. */
+	/** Somebody else does it, seen from the side and from above. */
 	private void watchAttack() {
 		context.getInput().pressKey(InputConstants.KEY_F1);
 
-		for (String clip : List.of("guard-attacked-from-the-side", "guard-attacked-from-behind-them")) {
+		for (String clip : List.of("guard-attacked-from-the-side", "guard-attacked-from-above")) {
 			clear();
 			ServerPlayer samurai = samurai(HERE, 0.0F, false);
+			// Or the first hits would push them out of the picture, before they cross them.
+			server(level -> samurai.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1.0));
 			boolean side = clip.endsWith("side");
 			zoom(40);
-			watch(side ? HERE.add(6.0, 1.7, 2.2) : HERE.add(2.6, 4.2, 6.8), HERE.add(0.0, 1.1, side ? 2.2 : 0.8));
+			watch(side ? HERE.add(6.0, 1.7, 2.2) : HERE.add(-4.2, 3.0, 4.6), HERE.add(0.0, 1.0, side ? 2.2 : 1.4));
 			server(level -> attack(level, samurai));
 			waitUntil(level -> {
 				samurai.doTick();

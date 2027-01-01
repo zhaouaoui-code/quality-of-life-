@@ -62,7 +62,7 @@ public final class Guard {
 	/** Slimes hurt whoever they touch in every tick. That only counts as often as it would hurt somebody. */
 	private static final int SAME_HIT = 10;
 	/** How strongly whoever hits them from close by is pushed back. Shields should do that too, but in the game they don't. */
-	private static final double PUSH = 0.35;
+	private static final double PUSH = 0.25;
 	/** Clients show that the katanas rest for a little longer than they do, or they would ask too early now and then. */
 	private static final int MARGIN = 2;
 
