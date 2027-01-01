@@ -54,7 +54,7 @@ async function appear(t, dimension, middle, kinds, name) {
 async function plantOf(t, dimension, saplinger, name) {
     const kind = saplinger.typeId.replace("quality_of_life:", "").replace("_saplinger", "");
     const { x, y, z } = saplinger.location;
-    const player = spawnSimulatedPlayer({ dimension, x: x + 2, y: y + 1, z }, `${name}_guest`);
+    const player = spawnSimulatedPlayer({ dimension, x: x + 2, y: y + 1, z }, `${name}_guest`, GameMode.Survival);
     t.cleanup.push(() => player.disconnect());
     await system.waitTicks(10);
     player.teleport({ x: saplinger.location.x + 1.5, y: saplinger.location.y + 0.2, z: saplinger.location.z });
@@ -128,7 +128,7 @@ test("they come by themselves, but only if mobs may spawn", async (t) => {
     const middle = { x: Math.floor(place.x), y: 80, z: Math.floor(place.z) };
     await visit(overworld, middle, async () => {
         const top = overworld.getTopmostBlock(middle);
-        const player = spawnSimulatedPlayer({ dimension: overworld, x: middle.x, y: top.y + 1, z: middle.z }, "walker");
+        const player = spawnSimulatedPlayer({ dimension: overworld, x: middle.x, y: top.y + 1, z: middle.z }, "walker", GameMode.Survival);
         t.cleanup.push(() => player.disconnect());
         await system.waitTicks(1300);
         t.equal(saplingersIn(overworld, middle).length, 0, "saplingers without the rule");

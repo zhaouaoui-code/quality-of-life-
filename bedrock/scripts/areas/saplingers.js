@@ -1,7 +1,7 @@
 import { system, world } from "@minecraft/server";
 import { TESTING } from "../lib/testing.js";
 import "../saplingers/feeding.js";
-import { leaveTrunk, resume } from "../saplingers/growing.js";
+import { leaveTrunk, resume, wayAt } from "../saplingers/growing.js";
 import { KINDS } from "../saplingers/kinds.js";
 import { planPlant } from "../saplingers/plan.js";
 import { spawnNear } from "../saplingers/spawner.js";
@@ -18,6 +18,7 @@ if (TESTING) {
         if (id === "quality_of_life:saplingers_spawn") spawnNear(world.getDimension(dimension), at);
         else if (id === "quality_of_life:saplingers_restart") resume();
         else if (id === "quality_of_life:saplingers_join") for (const player of world.getPlayers({ name })) leaveTrunk(player);
+        else if (id === "quality_of_life:saplingers_ways") console.info(`[TEST] note ways: ${at.map((/** @type {import("@minecraft/server").Vector3} */ place) => `${world.getDimension(dimension).getBlock(place)?.typeId} ${wayAt(world.getDimension(dimension), place)}`)}`);
         else if (id === "quality_of_life:saplingers_plan") {
             for (const kind of KINDS) {
                 const work = planPlant(kind, world.getDimension(dimension), at);

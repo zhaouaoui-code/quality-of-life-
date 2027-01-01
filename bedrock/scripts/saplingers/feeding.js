@@ -71,11 +71,23 @@ async function feed(player, saplinger, kind) {
     refuse(player, saplinger, "no_room");
 }
 
-/** Returns whether the player still has one. @param {Player} player @param {Kind} kind */
+/** Returns whether the player still has one, maybe no longer in the hand. @param {Player} player @param {Kind} kind */
 function takeTreat(player, kind) {
-    if (!hasTreat(player, kind)) return false;
-    useUp(player);
-    return true;
+    if (isCreative(player)) return true;
+    if (hasTreat(player, kind)) {
+        useUp(player);
+        return true;
+    }
+    const container = player.getComponent("minecraft:inventory")?.container;
+    for (let slot = 0; container && slot < container.size; slot++) {
+        const stack = container.getItem(slot);
+        if (!stack || !kind.treats.includes(stack.typeId)) continue;
+        const isLast = stack.amount === 1;
+        if (!isLast) stack.amount--;
+        container.setItem(slot, isLast ? undefined : stack);
+        return true;
+    }
+    return false;
 }
 
 /** @param {Player} player @param {Entity} saplinger @param {string} problem */

@@ -18,7 +18,7 @@ const MAX_WAIT_TICKS = 20 * 60;
 const FOOT = 7;
 /** All plants together change no more blocks than this in a tick. */
 const BLOCKS_PER_TICK = 300;
-/** Looking for a way out takes long, so the others have to wait for the next tick. */
+/** Looking for a way out takes long. With more people than this, the blocks around the trunk wait for the next tick. */
 const WAYS_PER_TICK = 2;
 const SAVE_TICKS = 20;
 /** Players move before the server hears about it, so blocks keep some distance from them. */
@@ -60,6 +60,8 @@ class GrowingPlant {
         for (const [i, c] of plan.cells.entries()) if (!hangs(plan.looks[i]) && plan.looks[i] !== LOOK.DIRT && Math.max(Math.abs(xOf(c)), Math.abs(zOf(c))) <= FAR_ENOUGH + 2) this.foot.add(c);
         /** Everyone whose way out is open. @type {Set<string>} */
         this.safe = new Set();
+        /** Whether that is everyone who is there now. */
+        this.isOpen = false;
         const cells = plan.cells;
         this.low = placeOf(base, cell(-REACH, cells.reduce((low, c) => Math.min(low, yOf(c)), 0), -REACH));
         this.high = placeOf(base, cell(REACH + 1, cells.reduce((high, c) => Math.max(high, yOf(c)), 0) + 1, REACH + 1));
@@ -72,9 +74,7 @@ class GrowingPlant {
 
     /** Returns true once the plant is complete. @param {number} blocks how many it may change */
     tick(blocks) {
-        const isReady = this.keepWaysOpen();
-        // Nothing grows before everyone at the trunk has a way out.
-        if (this.age === 0 && !isReady) return false;
+        this.isOpen = this.keepWaysOpen();
         const bodies = bodiesIn(this.dimension, this.low, this.high, this.kind.ground === "chorus" ? CLOSE : ELBOW_ROOM);
         this.waiting = this.waiting.filter((i) => !this.place(i, bodies));
         const last = Math.min(this.plan.due[Math.min(this.age, this.plan.due.length - 1)], this.next + blocks);
@@ -105,6 +105,7 @@ class GrowingPlant {
         const block = blockAt(this.dimension, at);
         if (!block) return false;
         if (this.leftOut.has(c)) return true;
+        if (!this.isOpen && this.foot.has(c)) return false;
         if (look === LOOK.DIRT) {
             if (block.typeId === "minecraft:grass_block") block.setPermutation(blockFor(this.kind, look));
             return true;

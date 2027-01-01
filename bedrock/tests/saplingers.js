@@ -1,5 +1,5 @@
 // Saplingers and the giant plants they turn into.
-import { BlockPermutation, BlockVolume, Direction, EntityDamageCause, ItemStack, system, world } from "@minecraft/server";
+import { BlockPermutation, BlockVolume, Direction, EntityDamageCause, GameMode, ItemStack, system, world } from "@minecraft/server";
 import { test } from "./harness.js";
 
 /** @type {Record<string, {ground: string, treat: string, drop: string, trunk: number, log: string, leaves: string[], blocks: number[], tall: number[], also?: string[]}>} */
@@ -194,6 +194,99 @@ test("a plant grows around what people built, and through weak plants, water and
     t.equal(t.block(0, 0, 0).typeId, "minecraft:oak_log", "instead of the grass");
 }, { ticks: 1200 });
 
+test("in creative mode nothing is used up", async (t) => {
+    const player = t.player(0, 0, 3, { mode: GameMode.Creative });
+    const oak = plant(t, "oak");
+    await t.wait(5);
+    oak.getComponent("minecraft:leashable").leashTo(player);
+    await feed(t, player, oak);
+    await t.wait(10);
+    t.equal(t.carried(player, "minecraft:carrot"), 3, "carrots");
+    t.equal(t.carried(player, "minecraft:lead") + t.dropped("minecraft:lead"), 0, "leads");
+});
+
+test("adventurers and spectators feed nobody", async (t) => {
+    const player = t.player(0, 0, 3, { mode: GameMode.Adventure });
+    const oak = plant(t, "oak");
+    await t.wait(5);
+    await offer(t, player, oak, "carrot");
+    await t.wait(40);
+    t.ok(oak.isValid, "it stays");
+    t.equal(t.carried(player, "minecraft:carrot"), 3, "carrots");
+});
+
+test("whoever puts the treat away still pays, and nobody pays twice", async (t) => {
+    const player = t.player(0, 0, 3);
+    const oak = plant(t, "oak");
+    await t.wait(5);
+    await offer(t, player, oak, "carrot");
+    player.interactWithEntity(oak);
+    await t.until(() => {
+        player.selectedSlotIndex = 4;
+        return !oak.isValid;
+    }, 100, "it takes the treat");
+    await t.wait(10);
+    t.equal(t.carried(player, "minecraft:carrot"), 2, "carrots");
+});
+
+test("two at once", async (t) => {
+    const players = [t.player(-3, 0, 4), t.player(3, 0, 4)];
+    const two = [plant(t, "birch", -3), plant(t, "poplar", 3)];
+    await t.wait(5);
+    for (const [i, player] of players.entries()) {
+        t.hold(player, "minecraft:carrot", 3);
+        player.lookAtEntity(two[i]);
+    }
+    await t.wait(3);
+    for (const [i, player] of players.entries()) player.interactWithEntity(two[i]);
+    await t.until(() => two.every((one) => !one.isValid), 200, "both grow");
+    for (const player of players) player.teleport(t.at(0, 0, 14));
+    await grown(t);
+    const { found } = census(t);
+    t.log(found);
+    t.ok(found.birch_log + found.birch_wood > 30 && found.poplar_log + found.poplar_wood > 30, "both are there");
+    for (const player of players) t.equal(t.carried(player, "minecraft:carrot"), 2, "carrots");
+}, { ticks: 1500 });
+
+test("a chorus plant stays whole", async (t) => {
+    const player = t.player(0, 0, 12);
+    const chorus = plant(t, "chorus");
+    await t.wait(5);
+    await feed(t, player, chorus, "chorus_fruit");
+    await grown(t);
+    const before = census(t).found;
+    const volume = new BlockVolume(t.at(-14, 0, -14), t.at(15, 46, 15));
+    // Changes something beside every part, so that it looks again at what holds it.
+    for (const place of t.dimension.getBlocks(volume, { includeTypes: ["minecraft:chorus_plant", "minecraft:chorus_flower"] }).getBlockLocationIterator()) {
+        const beside = t.dimension.getBlock({ ...place, y: place.y + 1 });
+        if (!beside.isAir) continue;
+        beside.setType("minecraft:glass");
+        beside.setType("minecraft:air");
+    }
+    await t.wait(100);
+    const after = census(t).found;
+    t.log(before, after);
+    t.equal(JSON.stringify(after), JSON.stringify(before), "blocks");
+    t.equal(t.dropped("minecraft:chorus_fruit"), 0, "fruit on the ground");
+}, { ticks: 1500 });
+
+test("what is in the way of somebody", async (t) => {
+    const types = [
+        "dirt", "smooth_stone_slab", "oak_fence", "cobblestone_wall", "white_carpet", "snow_layer", "oak_log", "oak_leaves", "farmland", "chest", "glass", "spruce_stairs", "air", "water", "vine", "chorus_plant", "chorus_flower", "fence_gate",
+        "wooden_door", "trapdoor", "glass_pane", "short_grass", "torch", "bed", "lantern", "cactus", "ladder", "pale_hanging_moss", "weeping_vines", "soul_sand", "grass_path", "stone_pressure_plate", "frame", "sweet_berry_bush",
+    ];
+    t.fill(0, 4, 3, types.length, 4, 3, "minecraft:stone");
+    types.forEach((type, i) => {
+        t.set(i, 4, 0, `minecraft:${type}`);
+        t.set(i, 3, 3, `minecraft:${type}`);
+        t.set(i, 2, 3, "minecraft:stone");
+    });
+    t.set(types.length, 4, 0, "minecraft:smooth_stone_slab", { "minecraft:vertical_half": "top" });
+    t.set(types.length, 3, 3, "minecraft:smooth_stone_slab", { "minecraft:vertical_half": "top" });
+    for (const [y, z] of [[4, 0], [3, 3]]) system.sendScriptEvent("quality_of_life:saplingers_ways", JSON.stringify({ dimension: t.dimension.id, at: [...types, "top"].map((_, i) => t.at(i, y, z)) }));
+    await t.wait(3);
+});
+
 test("its lead comes back", async (t) => {
     const player = t.player(0, 0, 3);
     const oak = plant(t, "oak");
@@ -230,10 +323,12 @@ for (const kind of Object.keys(KINDS)) {
         const feeder = t.player(0, 0, 13);
         const saplinger = plant(t, kind);
         await t.wait(5);
+        // Simulated players come into the world at the corner of a block.
+        for (const player of players) player.teleport({ x: player.location.x + 0.5, y: player.location.y, z: player.location.z + 0.5 });
+        await t.wait(5);
         await feed(t, feeder, saplinger, KINDS[kind].treat);
         await t.wait(160);
         const before = census(t).all;
-        if (before === 0) t.log("who is there", t.dimension.getEntities({ location: t.at(0, 0, 0), maxDistance: 20 }).map((one) => [one.typeId, t.relative(one.location), one.getVelocity()]));
         for (const one of [...players, cow]) {
             const at = t.relative(one.location);
             const start = [Math.floor(at.x), Math.floor(at.y + 0.5), Math.floor(at.z)];
