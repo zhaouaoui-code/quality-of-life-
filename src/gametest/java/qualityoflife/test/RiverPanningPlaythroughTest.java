@@ -5,9 +5,11 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiPredicate;
 import java.util.function.Predicate;
@@ -125,12 +127,17 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 			this.sight = sight;
 			this.sightDistance = sightDistance;
 		}
+
+		/** Rivers hardly ever flow through it, so the best ones are those from which someone should see the most of its trees. */
+		boolean isFar() {
+			return this.sightDistance > 40;
+		}
 	}
 
 	private final Land desert = new Land("desert", Deposit.DESERT, biome -> biome.is(Biomes.DESERT), (level, top) -> level.getBiome(top).is(Biomes.DESERT) && !level.getBlockState(top).is(BlockTags.LEAVES), 40);
 	private final Land mesa = new Land("mesa", Deposit.MESA, biome -> biome.is(BiomeTags.IS_BADLANDS), (level, top) -> level.getBiome(top).is(BiomeTags.IS_BADLANDS) && !level.getBlockState(top).is(BlockTags.LEAVES), 40);
 	private final Land grove = new Land("cherry grove", Deposit.CHERRY_GROVE, biome -> biome.is(Biomes.CHERRY_GROVE), (level, top) -> level.getBlockState(top).is(Blocks.CHERRY_LEAVES), 100);
-	private final Land paleGarden = new Land("pale garden", Deposit.PALE_GARDEN, biome -> biome.is(Biomes.PALE_GARDEN), (level, top) -> level.getBlockState(top).is(Blocks.PALE_OAK_LEAVES), 40);
+	private final Land paleGarden = new Land("pale garden", Deposit.PALE_GARDEN, biome -> biome.is(Biomes.PALE_GARDEN), (level, top) -> level.getBlockState(top).is(Blocks.PALE_OAK_LEAVES), 72);
 	/** Rivers that have nothing. */
 	private final Land elsewhere = new Land("river without anything", null, biome -> true, (level, top) -> !level.getFluidState(top).is(FluidTags.WATER), 20);
 	private int frames;
@@ -164,7 +171,7 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 			context.waitTicks(150);
 			step("how near rivers are to cherry groves", this::measureGroves);
 			step("rivers near cherry groves", () -> explore(this.grove));
-			step("rivers at pale gardens", () -> explore(this.paleGarden));
+			step("rivers near pale gardens", () -> explore(this.paleGarden));
 			step("rivers in mesas", () -> explore(this.mesa));
 			step("rivers in deserts", () -> explore(this.desert));
 			step("the whole width of rivers in deserts", () -> followRivers(this.desert));
@@ -178,7 +185,7 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 			step("a left hand from the side", () -> filmSomeoneElse(this.mesa, HumanoidArm.LEFT, "river-panning-with-the-left-hand-seen-by-others", 1));
 			step("iron in a river near a cherry grove", () -> pan(this.grove, this.grove.shallow, "river-panning-near-a-cherry-grove",
 					iron(2), List.of(new Deposit.Find(Metal.FERRITE_DUST, 1), new Deposit.Find(Metal.IRON_NUGGET, 1))));
-			step("iron in a river at a pale garden", () -> pan(this.paleGarden, this.paleGarden.dry, "river-panning-at-a-pale-garden", iron(1), List.of(new Deposit.Find(Metal.FERRITE_DUST, 1))));
+			step("iron in a river near a pale garden", () -> pan(this.paleGarden, Spot.better(this.paleGarden.dry, this.paleGarden.shallow), "river-panning-near-a-pale-garden", iron(1), List.of(new Deposit.Find(Metal.FERRITE_DUST, 1))));
 			step("gold at the edge of a river in a desert", () -> pan(this.desert, this.desert.edge, "river-panning-in-a-desert", gold(1), List.of()));
 			step("gold at the edge of a river in a mesa", () -> pan(this.mesa, this.mesa.edge, "river-panning-at-the-edge-in-a-mesa", gold(2)));
 			step("an empty river", () -> runOut(this.mesa.dry));
@@ -222,26 +229,26 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 
 	// The rivers of the world
 
-	/** Places in rivers with this land on at least half of all sides, or a quarter for pale gardens, which are small. Cherry groves are never that near, so there it is those from which someone should see the most of them. */
+	/** Places in rivers with this land on at least half of all sides, or near it if it is far away. */
 	private List<BlockPos> findRivers(Land land) {
 		return onServer(level -> {
 			BiomeResolver biomes = level.getChunkSource().getGenerator().getBiomeSource().createUncachedResolver(level.getChunkSource().randomState());
 			List<BlockPos> rivers = new ArrayList<>();
-			List<BlockPos> groveRivers = new ArrayList<>();
+			List<BlockPos> farRivers = new ArrayList<>();
 
 			for (BlockPos place : BlockPos.spiralAround(BlockPos.ZERO, 250, Direction.EAST, Direction.SOUTH)) {
 				BlockPos pos = place.multiply(32).atY(level.getSeaLevel());
 
-				if (!biomeAt(biomes, pos).is(BiomeTags.IS_RIVER) || land != this.grove && rivers.stream().anyMatch(river -> river.closerThan(pos, 300.0))) {
+				if (!biomeAt(biomes, pos).is(BiomeTags.IS_RIVER) || !land.isFar() && rivers.stream().anyMatch(river -> river.closerThan(pos, 300.0))) {
 					continue;
 				}
 
-				if (land == this.grove) {
-					if (IntStream.range(0, 24).anyMatch(i -> biomeAt(biomes, around(pos, 32 + i / 8 * 32, i % 8 * 2).above(64)).is(Biomes.CHERRY_GROVE)) && Deposit.at(level, pos) == land.deposit) {
-						groveRivers.add(pos);
+				if (land.isFar()) {
+					if (IntStream.range(0, 24).anyMatch(i -> land.biome.test(biomeAt(biomes, around(pos, 32 + i / 8 * 32, i % 8 * 2).above(64)))) && Deposit.at(level, pos) == land.deposit) {
+						farRivers.add(pos);
 					}
 				} else if (Deposit.at(level, pos) == land.deposit && (land == this.elsewhere || Stream.of(Direction.values()).filter(side -> side.getAxis().isHorizontal())
-						.flatMap(side -> Stream.of(pos.relative(side, 28), pos.relative(side, 20).relative(side.getClockWise(), 20))).filter(near -> land.biome.test(biomeAt(biomes, near))).count() >= (land == this.paleGarden ? 2 : 4))) {
+						.flatMap(side -> Stream.of(pos.relative(side, 28), pos.relative(side, 20).relative(side.getClockWise(), 20))).filter(near -> land.biome.test(biomeAt(biomes, near))).count() >= 4)) {
 					rivers.add(pos);
 
 					if (rivers.size() == RIVERS) {
@@ -250,9 +257,13 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 				}
 			}
 
-			Map<BlockPos, Double> views = groveRivers.parallelStream().collect(Collectors.toMap(pos -> pos, pos -> visibleGroves(level, biomes, pos)));
-			System.out.println("PLAYTHROUGH measured: " + views.size() + " places in rivers near cherry groves, and someone sees them from " + views.values().stream().filter(view -> view > 0.0).count());
-			groveRivers.stream().sorted(Comparator.comparingDouble(pos -> -views.get(pos))).forEach(pos -> {
+			Map<BlockPos, Double> views = farRivers.parallelStream().collect(Collectors.toMap(pos -> pos, pos -> visibleTrees(level, biomes, land, pos)));
+
+			if (land.isFar()) {
+				System.out.println("PLAYTHROUGH measured: " + views.size() + " places in rivers near a " + land.name + ", and someone sees it from " + views.values().stream().filter(view -> view > 0.0).count());
+			}
+
+			farRivers.stream().sorted(Comparator.comparingDouble(pos -> -views.get(pos))).forEach(pos -> {
 				if (rivers.size() < RIVERS && rivers.stream().noneMatch(river -> river.closerThan(pos, 300.0))) {
 					rivers.add(pos);
 				}
@@ -261,8 +272,8 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 		});
 	}
 
-	/** How much of the cherry trees someone in this river should see, without any land. */
-	private static double visibleGroves(ServerLevel level, BiomeResolver biomes, BlockPos river) {
+	/** How much of the trees someone in this river should see, without any land. */
+	private static double visibleTrees(ServerLevel level, BiomeResolver biomes, Land land, BlockPos river) {
 		double visible = 0.0;
 
 		for (int i = 0; i < 16; i++) {
@@ -273,7 +284,7 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 				BlockPos top = pos.atY(level.getChunkSource().getGenerator().getBaseHeight(pos.getX(), pos.getZ(), Heightmap.Types.WORLD_SURFACE_WG, level, level.getChunkSource().randomState()));
 				double ground = (top.getY() - level.getSeaLevel() - 1.0) / distance;
 
-				if (biomeAt(biomes, top).is(Biomes.CHERRY_GROVE) && ground < 0.7) {
+				if (land.biome.test(biomeAt(biomes, top)) && ground < 0.7) {
 					visible += Math.max(ground + 7.0 / distance - horizon, 0.0);
 				}
 
@@ -367,140 +378,51 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 		}
 	}
 
-	/** MEASURE */
+	/** All water that belongs to this land and is joined to a river has the same in it as the river, and no other water has. */
 	private void followRivers(Land land) {
-		List<String> lines = new ArrayList<>();
+		// Joined to a river, far away from the biome of the river, and in pools and lakes.
+		int[] counts = new int[3];
 
-		for (BlockPos river : land.rivers.subList(0, Math.min(3, land.rivers.size()))) {
-			lines.add(onServer(level -> followRiver(level, land, river)));
+		for (BlockPos river : land.rivers) {
+			List<BlockPos> wrong = onServer(level -> followRiver(level, land, river, counts));
+			check(wrong.isEmpty(), "At " + river.toShortString() + " it is wrong in " + wrong.size() + " blocks of water: " + wrong.stream().limit(5).map(BlockPos::toShortString).collect(Collectors.joining("; ")));
 			context.waitTick();
 		}
 
-		System.out.println("PLAYTHROUGH measured: water in a " + land.name + " " + lines);
+		System.out.println("PLAYTHROUGH measured: " + counts[0] + " blocks of water belong to a " + land.name + " and are joined to a river, " + counts[1] + " of them more than 16 blocks away from it, and " + counts[2] + " are in pools and lakes");
+		check(counts[1] > 0, "No water of a " + land.name + " is far away from the rivers");
 	}
 
-	private static String followRiver(ServerLevel level, Land land, BlockPos river) {
-		int radius = 64;
-
-		for (int x = -8; x <= 8; x++) {
-			for (int z = -8; z <= 8; z++) {
-				level.getChunk(SectionPos.blockToSectionCoord(river.getX()) + x, SectionPos.blockToSectionCoord(river.getZ()) + z);
-			}
-		}
-
-		int sea = level.getSeaLevel() - 1;
-		BlockPos middle = river.atY(sea);
-		List<BlockPos> water = BlockPos.betweenClosedStream(middle.offset(-radius, 0, -radius), middle.offset(radius, 0, radius)).map(BlockPos::immutable).filter(pos -> isWater(level, pos)).toList();
-		List<BlockPos> ofRiver = water.stream().filter(pos -> biomeAt(level, pos).is(BiomeTags.IS_RIVER)).toList();
-		java.util.Set<BlockPos> joined = new java.util.HashSet<>(ofRiver);
+	/** Returns where there is something else in the water than there should be. */
+	private static List<BlockPos> followRiver(ServerLevel level, Land land, BlockPos river, int[] counts) {
+		BlockPos middle = river.atY(level.getSeaLevel() - 1);
+		int all = RADIUS + 56;
+		BlockPos.betweenClosedStream(SectionPos.blockToSectionCoord(middle.getX() - all), 0, SectionPos.blockToSectionCoord(middle.getZ() - all), SectionPos.blockToSectionCoord(middle.getX() + all), 0, SectionPos.blockToSectionCoord(middle.getZ() + all))
+				.forEach(chunk -> level.getChunk(chunk.getX(), chunk.getZ()));
+		List<BlockPos> ofRiver = BlockPos.betweenClosedStream(middle.offset(-all, 0, -all), middle.offset(all, 0, all)).filter(pos -> isWater(level, pos) && biomeAt(level, pos).is(BiomeTags.IS_RIVER)).map(BlockPos::immutable).toList();
+		Set<BlockPos> joined = new HashSet<>(ofRiver);
 		Deque<BlockPos> next = new ArrayDeque<>(ofRiver);
 
 		while (!next.isEmpty()) {
 			BlockPos here = next.remove();
 
-			if (biomeAt(level, here).is(BiomeTags.IS_OCEAN)) {
-				continue;
-			}
-
 			for (Direction side : Direction.Plane.HORIZONTAL) {
 				BlockPos near = here.relative(side);
 
-				if (isWater(level, near) && Math.abs(near.getX() - middle.getX()) <= radius && Math.abs(near.getZ() - middle.getZ()) <= radius && joined.add(near)) {
+				if (Math.max(Math.abs(near.getX() - middle.getX()), Math.abs(near.getZ() - middle.getZ())) <= all && isWater(level, near) && !biomeAt(level, near).is(BiomeTags.IS_OCEAN) && joined.add(near)) {
 					next.add(near);
 				}
 			}
 		}
 
-		Map<Integer, int[]> byDistance = new java.util.TreeMap<>();
-		int[] alone = new int[2];
-		long longest = 0;
-		long all = 0;
-		int asked = 0;
-		List<Integer> searched = new ArrayList<>();
-		List<String> missed = new ArrayList<>();
-
-		for (BlockPos pos : water) {
-			if (!land.biome.test(level.getBiome(pos))) {
-				continue;
-			}
-
-			long time = System.nanoTime();
-			boolean counts = Deposit.at(level, pos) == land.deposit;
-			long took = System.nanoTime() - time;
-			longest = Math.max(longest, took);
-			all += took;
-			asked++;
-
-			if (joined.contains(pos)) {
-				double distance = ofRiver.stream().mapToDouble(pos::distSqr).min().orElse(1.0E6);
-				int bucket = (int) Math.ceil(Math.sqrt(distance) / 8.0) * 8;
-				int[] count = byDistance.computeIfAbsent(bucket, any -> new int[2]);
-				count[0]++;
-				count[1] += counts ? 1 : 0;
-				int steps = search(level, pos);
-
-				if (steps > 0) {
-					searched.add(steps);
-				}
-
-				if (!counts && bucket <= 48 && missed.size() < 5) {
-					missed.add(pos.toShortString() + " " + bucket + " " + steps);
-				}
-			} else {
-				alone[0]++;
-				alone[1] += counts ? 1 : 0;
-			}
-		}
-
-		searched.sort(null);
-		return "at " + river.toShortString() + ": " + water.size() + " blocks, " + ofRiver.size() + " in the river biome, of this land by distance "
-				+ byDistance.entrySet().stream().map(entry -> entry.getKey() + ": " + entry.getValue()[1] + " of " + entry.getValue()[0]).collect(Collectors.joining(", ")) + ", joined to nothing " + alone[1] + " of " + alone[0]
-				+ ", searched " + (searched.isEmpty() ? "" : IntStream.of(50, 90, 99, 100).mapToObj(part -> part + "% " + searched.get((searched.size() - 1) * part / 100)).collect(Collectors.joining(", ")))
-				+ ", longest " + longest / 1000 + " us, mean " + all / Math.max(asked, 1) / 1000 + " us, missed " + missed + ";";
-	}
-
-	private static int search(ServerLevel level, BlockPos pos) {
-		BlockPos river = null;
-
-		for (int distance = 4; distance <= 48 && river == null; distance += 4) {
-			for (int i = 0; i < 16 && river == null; i++) {
-				BlockPos near = around(pos, distance, i);
-
-				if (biomeAt(level, near).is(BiomeTags.IS_RIVER)) {
-					river = near;
-				}
-			}
-		}
-
-		if (river == null) {
-			return -1;
-		}
-
-		java.util.Queue<BlockPos> next = new java.util.PriorityQueue<>(Comparator.comparingDouble(river::distSqr));
-		java.util.Set<BlockPos> seen = new java.util.HashSet<>();
-		next.add(pos);
-
-		while (!next.isEmpty()) {
-			BlockPos here = next.remove();
-
-			if (biomeAt(level, here).is(BiomeTags.IS_RIVER)) {
-				return Math.max(seen.size(), 1);
-			}
-
-			if (biomeAt(level, here).is(BiomeTags.IS_OCEAN)) {
-				continue;
-			}
-
-			for (Direction side : Direction.Plane.HORIZONTAL) {
-				BlockPos near = here.relative(side);
-
-				if (near.closerThan(pos, 52) && seen.add(near) && isWater(level, near)) {
-					next.add(near);
-				}
-			}
-		}
-
-		return -seen.size();
+		return BlockPos.betweenClosedStream(middle.offset(-RADIUS, 0, -RADIUS), middle.offset(RADIUS, 0, RADIUS)).filter(pos -> isWater(level, pos) && land.biome.test(level.getBiome(pos))).map(BlockPos::immutable).filter(pos -> {
+			boolean isJoined = joined.contains(pos);
+			double distance = Math.sqrt(ofRiver.stream().mapToDouble(pos::distSqr).min().orElse(Double.MAX_VALUE));
+			counts[isJoined ? 0 : 2]++;
+			counts[1] += isJoined && distance > 16.0 ? 1 : 0;
+			// Further away it doesn't matter.
+			return (!isJoined || distance < 44.0) && (Deposit.at(level, pos) != null) != isJoined;
+		}).toList();
 	}
 
 	private static boolean isInRiver(ServerLevel level, @Nullable Spot spot) {
@@ -534,8 +456,8 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 			}
 		}
 
-		// Groves are far away and high up, so there they look further ahead.
-		Vec3 water = Vec3.atBottomCenterOf(ground).relative(ahead, land == this.grove ? 3.4 : 2.1);
+		// Trees that are far away can only be seen by those who look further ahead.
+		Vec3 water = Vec3.atBottomCenterOf(ground).relative(ahead, land.isFar() ? 3.4 : 2.1);
 		Spot spot = new Spot(ground, ahead, new Vec3(water.x, level.getSeaLevel() - 0.111, water.z), view(level, land, ground.above(depth), ahead));
 		return Deposit.at(level, spot.river()) == land.deposit ? spot : null;
 	}
@@ -827,7 +749,7 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 		Vec3 view = spot.feet().add(0.0, land == this.grove ? 6.0 : 2.2, 0.0).relative(spot.ahead, 20.0);
 		visit(spot, view, new ItemStack(Coffee.PAN));
 
-		if (land == this.grove) {
+		if (land.isFar()) {
 			setRenderDistance(7);
 			context.waitTicks(300);
 			noon();

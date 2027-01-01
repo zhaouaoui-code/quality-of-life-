@@ -29,7 +29,7 @@ record RiverWater(BlockPos pos, Vec3 surface) {
 	private static final int EDGE = 48;
 	private static final int EDGE_STEP = 4;
 	/** Most water is joined to its river right ahead. After this many blocks it gives up, or large lakes would take too long. */
-	private static final int SEARCHED = 1500;
+	private static final int SEARCHED = 800;
 
 	/** Whether the water here is that of a river. Far from its middle it can already belong to the desert or mesa around it, and then it is as high as the sea, like all rivers. */
 	static boolean isRiver(Level level, BlockPos pos) {

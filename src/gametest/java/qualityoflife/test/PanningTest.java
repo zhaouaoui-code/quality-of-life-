@@ -84,8 +84,9 @@ public class PanningTest {
 		return wade(helper, STANDING, SURFACE);
 	}
 
-	/** A pool of two by two blocks in stone. */
+	/** A pool of two by two blocks in stone. Nobody has taken anything out of it, also if another test was here before. */
 	static void dig(GameTestHelper helper) {
+		refill(helper);
 		empty(helper);
 		CoffeeTest.ground(helper, Blocks.STONE);
 		BlockPos.betweenClosed(0, 1, 0, 7, 1, 7).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.STONE));
@@ -94,6 +95,7 @@ public class PanningTest {
 
 	/** A whole pool with so much water in it. */
 	static void fill(GameTestHelper helper, int depth) {
+		refill(helper);
 		BlockPos.betweenClosed(0, 1, 0, 7, 7, 7).forEach(pos -> {
 			boolean wall = pos.getX() == 0 || pos.getX() == 7 || pos.getZ() == 0 || pos.getZ() == 7;
 			helper.setBlock(pos.immutable(), pos.getY() > depth ? Blocks.AIR : wall ? Blocks.STONE : Blocks.WATER);
@@ -466,6 +468,7 @@ public class PanningTest {
 				fill(helper, depth);
 				CoffeeTest.Reader player = wade(helper, new Vec3(3.5, depth + 0.88, 3.5), new Vec3(1.5, depth + 0.88, 1.5));
 				Vec3 standing = player.position();
+				player.setNoGravity(true);
 
 				for (int i = 0; i < 5; i++) {
 					change.accept(player, standing);
@@ -1020,11 +1023,14 @@ public class PanningTest {
 			helper.assertTrue(isEmpty(helper), "There is still something left");
 			refill(helper);
 			CoffeeTest.setClock(helper, clock);
+
+			for (int i = 0; i < 5; i++) {
+				scoop(helper, player);
+			}
+
+			CoffeeTest.setClock(helper, clock + 3 * RiverStretch.TICKS_PER_SCOOP);
 			scoop(helper, player);
-			scoop(helper, player);
-			CoffeeTest.setClock(helper, clock + RiverStretch.TICKS_PER_SCOOP);
-			scoop(helper, player);
-			helper.assertTrue(taken(helper) == 2, "After a break of 30 seconds there are " + taken(helper) + " missing");
+			helper.assertTrue(taken(helper) == 3, "After a break of 90 seconds and another scoop there are " + taken(helper) + " missing");
 		});
 		PanningLuck.end();
 		end(helper, player);
