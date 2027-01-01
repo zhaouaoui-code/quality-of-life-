@@ -3,9 +3,11 @@ package qualityoflife.test;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.IntStream;
 
+import com.mojang.datafixers.util.Pair;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -23,6 +25,7 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.village.VillageSiege;
+import net.minecraft.world.entity.ai.village.poi.PoiType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
@@ -103,6 +106,33 @@ public class BaristaPlacesTest {
 			return startBehindWall(helper.getLevel(), corner, corner.offset(1, 0, SIZE - 2), i);
 		}).toList();
 		helper.startSequence().thenWaitUntil(() -> workers.forEach(worker -> worker.assertWorks(helper))).thenExecute(() -> workers.forEach(worker -> leave(helper, worker.corner))).thenSucceed();
+	}
+
+	/** The game remembers for which place it looked for a way last, and then it takes the way on which the villager is for that one. */
+	@GameTest
+	public void noPressThroughTheWallWhileWalking(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		BlockPos corner = land(helper, 24);
+		rooms(level, corner, false);
+		BlockPos press = corner.offset(6, 1, 1);
+		level.setBlockAndUpdate(press.below(), Blocks.OAK_PLANKS.defaultBlockState());
+		level.setBlockAndUpdate(press, Coffee.FRENCH_PRESS.defaultBlockState());
+		Villager villager = EntityTypes.VILLAGER.create(level, EntitySpawnReason.COMMAND);
+		villager.snapTo(Vec3.atBottomCenterOf(corner.offset(1, 0, 1)));
+		level.addFreshEntity(villager);
+		helper.startSequence().thenWaitUntil(() -> helper.assertTrue(villager.onGround(), "It is in the air")).thenExecute(() -> {
+			Set<Pair<Holder<PoiType>, BlockPos>> places = Set.of(Pair.of(level.getPoiManager().getType(press).orElseThrow(), press));
+			helper.assertTrue(villager.getNavigation().moveTo(corner.getX() + 2.5, corner.getY(), corner.getZ() + 7.5, 0.5), "It doesn't walk");
+
+			for (int i = 0; i < 3; i++) {
+				helper.assertTrue(Barista.findPressOnCounter(villager, places).isEmpty(), "It finds a way through the wall when it is asked for the time " + (i + 1));
+			}
+
+			villager.snapTo(Vec3.atBottomCenterOf(corner.offset(5, 0, 7)));
+			villager.getNavigation().stop();
+			helper.assertTrue(Barista.findPressOnCounter(villager, places).filter(path -> path.canReach() && path.getTarget().equals(press)).isPresent(), "It finds no way in the same room");
+			leave(helper, corner);
+		}).thenSucceed();
 	}
 
 	private record Worker(Villager villager, BlockPos press, BlockPos corner) {

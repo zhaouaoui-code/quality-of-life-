@@ -93,9 +93,20 @@ public final class Barista {
 	/** The way to the nearest French press whose counter is right beside that way. So there is never a wall in between. */
 	public static Optional<Path> findPressOnCounter(Mob villager, Set<Pair<Holder<PoiType>, BlockPos>> places) {
 		return places.stream().filter(place -> place.getFirst().is(WORKSTATION)).map(Pair::getSecond).sorted(Comparator.comparingDouble(press -> press.distSqr(villager.blockPosition())))
-				// With a set, because for a single full block the game looks for a way to what is above it.
-				.flatMap(press -> Optional.ofNullable(villager.getNavigation().createPath(Set.of(press.below()), 1)).filter(Path::canReach)
-						.map(path -> new Path(IntStream.range(0, path.getNodeCount()).mapToObj(path::getNode).toList(), press, true)).stream()).findFirst();
+				.flatMap(press -> findWayToCounter(villager, press).stream()).findFirst();
+	}
+
+	private static Optional<Path> findWayToCounter(Mob villager, BlockPos press) {
+		BlockPos counter = press.below();
+		// With a set, because for a single full block the game looks for a way to what is above it.
+		Path path = villager.getNavigation().createPath(Set.of(counter), 1);
+
+		// Whoever was asked for the same a moment ago gives back the way on which he walks, wherever it leads.
+		if (path == null || !path.canReach() || path.getEndNode() == null || path.getEndNode().distanceManhattan(counter) > 1.0F) {
+			return Optional.empty();
+		}
+
+		return Optional.of(new Path(IntStream.range(0, path.getNodeCount()).mapToObj(path::getNode).toList(), press, true));
 	}
 
 	/** Over a counter, but not through a wall. */
