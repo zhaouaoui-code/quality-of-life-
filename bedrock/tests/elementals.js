@@ -386,6 +386,19 @@ test("a wave shoots three balls at a time", async (t) => {
     t.ok(wave.isInWater, "it stays in the water");
 });
 
+test("a wave fights back against monsters", async (t) => {
+    watcher(t);
+    tank(t, 4, 6, 9);
+    const enemy = still(t, "minecraft:guardian", 0, 2, 5), friend = still(t, "minecraft:guardian", 2, 2, 5), wave = t.spawn(WAVE, 0, 2, -5);
+    await t.wait(10);
+    const list = hurts(t);
+    wave.applyDamage(1, { cause: "entityAttack", damagingEntity: enemy });
+    await t.until(() => list.some((hurt) => hurt.who === enemy.id), 160, "its balls hit who hurt it");
+    await t.wait(30);
+    t.log(list.map((hurt) => [hurt.type, hurt.damage, hurt.cause, hurt.by]));
+    t.ok(!list.some((hurt) => hurt.who === friend.id), "no other monster is hurt");
+});
+
 test("a wave keeps its distance", async (t) => {
     tank(t, 5, 8, 30);
     const player = t.player(0, 2, -14);
@@ -441,6 +454,109 @@ test("a wave dries out", async (t) => {
     await t.wait(40);
     t.equal(t.health(wave), then, "the water saves it");
 });
+
+test("smoke hides from a graze", async (t) => {
+    const player = t.player(0, 0, 8);
+    await t.wait(10);
+    const smoke = t.dimension.spawnEntity("quality_of_life:smoke_bomb", t.at(0.5, 2, 2.5));
+    smoke.getComponent("minecraft:projectile").shoot({ x: 0, y: -1, z: 0 });
+    await t.until(() => t.entities("quality_of_life:gas_cloud").length, 20, "there is smoke");
+    await t.wait(20);
+    // This one can leap, but not walk through the smoke.
+    const graze = still(t, GRAZE, 0, 0, 0);
+    for (let i = 0; i < 60; i++, await t.wait(2)) t.equal(graze.getProperty("quality_of_life:stance"), "stand", `it sees through smoke after ${i * 2} ticks`);
+    t.equal(t.entities("quality_of_life:gas_cloud").length, 1, "the smoke is still there");
+    t.equal(player.getEffect("invisibility"), undefined, "the player is not in it");
+    for (const cloud of t.entities("quality_of_life:gas_cloud")) cloud.remove();
+    await t.until(() => graze.getProperty("quality_of_life:stance") === "leap", 80, "it leaps when the smoke is gone");
+});
+
+test("smoke hides from a wave", async (t) => {
+    // Two shallow pools, so that the eyes of both are above the water
+    t.fill(-4, 0, -4, 4, 0, 16, "minecraft:stone");
+    for (const z of [-3, 11]) t.fill(-3, 0, z, 3, 0, z + 4, "minecraft:water");
+    const player = t.player(0, 0, 13);
+    player.addEffect("regeneration", 2000, { amplifier: 4 });
+    await t.wait(10);
+    const wave = still(t, WAVE, 0, 0, -1);
+    await t.until(() => wave.getProperty("quality_of_life:charged"), 100, "it sees the player");
+    const smoke = t.dimension.spawnEntity("quality_of_life:smoke_bomb", t.at(0.5, 3, 6.5));
+    smoke.getComponent("minecraft:projectile").shoot({ x: 0, y: -1, z: 0 });
+    await t.until(() => t.entities("quality_of_life:gas_cloud").length, 20, "there is smoke");
+    await t.wait(20);
+    for (let i = 0; i < 70; i++, await t.wait(2)) t.ok(!wave.getProperty("quality_of_life:charged"), `it sees through smoke after ${i * 2} ticks`);
+    t.equal(t.entities("quality_of_life:gas_cloud").length, 1, "the smoke is still there");
+    for (const cloud of t.entities("quality_of_life:gas_cloud")) cloud.remove();
+    await t.until(() => wave.getProperty("quality_of_life:charged"), 120, "it gets ready when the smoke is gone");
+});
+
+test("the ground doesn't shake below a stunned graze", async (t) => {
+    const player = t.player(0, 0, 0);
+    await t.wait(10);
+    player.addEffect("resistance", 20000, { amplifier: 4, showParticles: false });
+    player.setItem(new ItemStack("minecraft:iron_sword"), 0, true);
+    t.set(-2, 0, 0, "quality_of_life:tesla_coil", { "quality_of_life:lit": true });
+    player.lookAtBlock(t.at(-2, 0, 0));
+    await t.wait(3);
+    await t.until(() => {
+        player.useItemInSlotOnBlock(0, t.at(-2, 0, 0), "Up");
+        return t.held(player).getRawLore().length;
+    }, 20, "the sword is charged");
+    player.stopUsingItem();
+    t.set(-2, 0, 0, "minecraft:air");
+    for (const stance of ["crouch", "leap"]) {
+        const graze = t.spawn(GRAZE, 0, 0, 2);
+        graze.addEffect("resistance", 20000, { amplifier: 2, showParticles: false });
+        await t.until(() => graze.getProperty("quality_of_life:stance") === stance, 120, stance);
+        // Those who leap are still close for a moment.
+        for (let i = 0; i < 10 && !(graze.getEffect("slowness")?.amplifier === 255); i++) {
+            player.lookAtEntity(graze);
+            player.attackEntity(graze);
+            await t.wait(1);
+        }
+        t.equal(graze.getEffect("slowness")?.amplifier, 255, `it is stunned while it does this: ${stance}`);
+        const stunned = system.currentTick;
+        for (let i = 0; i < 45; i++, await t.wait(1)) {
+            t.equal(t.entities(QUAKE).length, 0, `the ground shakes ${i} ticks later`);
+            if (i > 1) t.equal(graze.getProperty("quality_of_life:stance"), "stand", `what it does ${i} ticks later`);
+        }
+        t.log(stance, "up", graze.location.y - t.at(0, 0, 0).y);
+        await t.until(() => graze.getProperty("quality_of_life:stance") === "crouch", 60, "it starts anew");
+        t.ok(system.currentTick - stunned >= 34, "after a rest");
+        graze.remove();
+        await t.wait(10);
+    }
+});
+
+test("balls that got lost are gone in the end", async (t) => {
+    // In the air, where they hit nothing. The script forgets those of all tests, so this one is alone.
+    const balls = ["wave_ball", "shulker_bullet"].map((name, i) => t.spawn(`quality_of_life:${name}`, i * 4, 1, 0));
+    await t.wait(2);
+    system.sendScriptEvent("quality_of_life:forget_flying", "");
+    await t.wait(110);
+    t.equal(balls.filter((ball) => ball.isValid).length, 2, "scripts know nothing of them");
+    await t.until(() => !balls.some((ball) => ball.isValid), 320, "they are gone");
+}, { alone: true });
+
+test("the balls of a wave follow the difficulty", async (t) => {
+    t.cleanup.push(() => t.dimension.runCommand("difficulty normal"));
+    for (const [difficulty, damage] of [["easy", 3], ["normal", 4], ["hard", 6]]) {
+        t.dimension.runCommand(`difficulty ${difficulty}`);
+        tank(t, 3, 6, 9);
+        const player = t.player(0, 2, 5);
+        for (const effect of ["water_breathing", "slow_falling"]) player.addEffect(effect, 2000);
+        await t.wait(20);
+        const list = hurts(t);
+        const wave = t.spawn(WAVE, 0, 3, -5);
+        await t.until(() => list.some((hurt) => hurt.who === player.id && hurt.cause === "projectile"), 200, `a ball hits on ${difficulty}`);
+        t.log(difficulty, list);
+        t.near(list.find((hurt) => hurt.cause === "projectile").damage, damage, 0.01, `damage of a ball on ${difficulty}`);
+        t.equal(list.find((hurt) => hurt.cause === "projectile").by, WAVE, "whose attack it is");
+        wave.remove();
+        player.disconnect();
+        await t.wait(10);
+    }
+}, { alone: true, ticks: 1200 });
 
 test("nobody of them stays in peaceful worlds", async (t) => {
     t.fill(-2, 0, -2, 2, 2, 2, "minecraft:water");

@@ -37,5 +37,6 @@ Breezes throw both balls back.
   A mansion is recognised by its blocks: one that has been taken down for the most part has no more grazes, and a huge copy that you build in a dark forest could get some.
 - There are fewer grazes on the grass right beside a mansion than in it.
 - The ring only shows the 8 most common kinds of ground around it. All of the ground still hurts.
+- A graze that gets stunned while it crouches or jumps gives up, and starts anew a moment later. In Java the ground still shakes when the stun is over.
 - Drops of water fly in curves and then vanish. They don't lie on the ground.
 - There are no tags for data packs.

@@ -1,10 +1,10 @@
 // The glowing spores that the Shroomlord shoots. They fly in a slight arc and burst at whatever they hit. Whoever is close to that is poisoned, burns,
 // is locked in by plants, or finds himself somewhere else, depending on the kind of mushroom.
-import { Difficulty, Direction, system, world } from "@minecraft/server";
+import { Direction, system, world } from "@minecraft/server";
 import { mobsMayChangeBlocks, playSound, sees, showParticle } from "../lib/places.js";
 import { every } from "../lib/ticks.js";
 import { SIDES, add, distance, minus, times } from "../lib/vectors.js";
-import { isAlive, isBoss, isMonster, isOut, isPlayer } from "../lib/who.js";
+import { isAlive, isBoss, isMonster, isOut, isPlayer, shotDamage } from "../lib/who.js";
 import { GLOW, KINDS, cloud, poof } from "./clouds.js";
 import { findGround, isOpen, isSafe, standing } from "./room.js";
 
@@ -95,7 +95,7 @@ function burst(id, spot, hit) {
     const { dimension } = entity;
     flying.delete(entity.id);
     // Shields stop it, and so does everything else that keeps somebody from being hurt.
-    hit?.applyDamage(damageFor(hit), { damagingProjectile: entity, damagingEntity: lord.entity.isValid ? lord.entity : undefined });
+    hit?.applyDamage(shotDamage(DAMAGE, hit), { damagingProjectile: entity, damagingEntity: lord.entity.isValid ? lord.entity : undefined });
     entity.remove();
     cloud(dimension, spot, GLOW[kind], { amount: 45, size: 1.7, wide: 0.7, high: 0.6 });
     poof(dimension, spot, { amount: 8, wide: 0.3, high: 0.3, speed: 0.08 });
@@ -105,12 +105,6 @@ function burst(id, spot, hit) {
     for (const victim of dimension.getEntities({ location: spot, maxDistance: REACH + 3, excludeTypes: ["minecraft:item", SPORE] })) {
         if (isFoe(lord, victim) && (victim.id === hit?.id || distanceTo(spot, victim) <= REACH && isOpen(dimension, spot, victim))) infect(lord, kind, victim);
     }
-}
-
-/** Players lose less on easy and more on hard. The game does this by itself for blows, but not for shots. @param {Entity} victim */
-function damageFor(victim) {
-    const difficulty = isPlayer(victim) ? world.getDifficulty() : Difficulty.Normal;
-    return difficulty === Difficulty.Easy ? DAMAGE / 2 + 1 : difficulty === Difficulty.Hard ? DAMAGE * 1.5 : DAMAGE;
 }
 
 /** From a place to the nearest part of somebody. @param {Vector3} place @param {Entity} entity */

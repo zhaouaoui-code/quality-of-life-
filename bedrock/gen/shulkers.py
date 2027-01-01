@@ -3,6 +3,7 @@ from pathlib import Path
 
 from PIL import Image
 
+from .elementals import vanishes
 from .elementals_looks import client, held, item_model
 from .lib import FORMAT, NS, full
 
@@ -33,8 +34,10 @@ def build(pack):
 
 def build_bullet(pack):
     """Not the one of the game: a shulker that is hit by one of those makes more shulkers, and then they would never run out."""
+    timer, groups, events = vanishes(8)
     pack.behavior("entities/shulker_bullet.json", {"format_version": FORMAT, "minecraft:entity": {
         "description": {"identifier": full("shulker_bullet"), "is_spawnable": False, "is_summonable": True},
+        "component_groups": groups,
         "components": {
             "minecraft:type_family": {"family": ["projectile"]},
             "minecraft:collision_box": {"width": .3125, "height": .3125},
@@ -42,7 +45,10 @@ def build_bullet(pack):
             # The script steers it, and decides whom it hits, because it flies through friends.
             "minecraft:projectile": {"power": .8, "gravity": 0, "inertia": 1.0, "liquid_inertia": 1.0, "anchor": "eye_height", "offset": [0, -.2, 0], "multiple_targets": True, "on_hit": {}},
             "minecraft:conditional_bandwidth_optimization": {"default_values": {"max_optimized_distance": 80.0, "max_dropped_ticks": 1, "use_motion_prediction_hints": True}},
-        }}})
+            **timer,
+        },
+        "events": events,
+    }})
     pack.name(f"entity.{full('shulker_bullet')}.name", pack.java_name("item", "shulker_bullet"))
     # It looks just like the ones that shulkers shoot.
     client(pack, "shulker_bullet", {"default": "shulker_bullet"}, {"default": SPARK},

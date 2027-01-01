@@ -25,15 +25,15 @@ const CLOSE = 0.6;
 /** This far below the surface the fountain still gets out of the water. */
 const SHALLOW = 3;
 
-/** @typedef {{dimension: Dimension, center: Vector3, source: Vector3, size: Size, owner?: Entity, struck: Set<string>, time: number}} Splash source: from where it finds its way to everyone: a little above the middle, so that it gets over a step */
+/** @typedef {{dimension: Dimension, center: Vector3, source: Vector3, size: Size, owner?: Entity, fights?: string, struck: Set<string>, time: number}} Splash source: from where it finds its way to everyone: a little above the middle, so that it gets over a step */
 /** @type {Set<Splash>} */
 const splashes = new Set();
 
-/** Starts one here. @param {Dimension} dimension @param {Vector3} center @param {Size} size @param {Entity} [owner] @param {Entity} [hit] whom the ball has hit, and who is hurt enough already */
-export function splash(dimension, center, size, owner, hit) {
+/** Starts one here. @param {Dimension} dimension @param {Vector3} center @param {Size} size @param {Entity} [owner] @param {string} [fights] whom the owner fights with @param {Entity} [hit] whom the ball has hit, and who is hurt enough already */
+export function splash(dimension, center, size, owner, fights, hit) {
     const above = up(center, 1);
     const open = sees(dimension, center, above);
-    splashes.add({ dimension, center, source: open ? above : center, size, owner, struck: new Set(hit ? [hit.id] : []), time: 0 });
+    splashes.add({ dimension, center, source: open ? above : center, size, owner, fights, struck: new Set(hit ? [hit.id] : []), time: 0 });
     playSound(dimension, "quality_of_life.wave_ball.burst", center, { volume: size.volume, pitch: size.pitch + 0.2 * Math.random() });
     show(dimension, center, size, open);
 }
@@ -47,10 +47,10 @@ every(1, () => {
 });
 
 /** @param {Splash} now @param {number} front */
-function drench({ dimension, center, source, size, owner, struck }, front) {
+function drench({ dimension, center, source, size, owner, fights, struck }, front) {
     for (const victim of dimension.getEntities({ location: center, maxDistance: front + 4 })) {
         const own = victim.id === owner?.id;
-        if (struck.has(victim.id) || !(own ? size === LARGE && isVictim(victim) : isFoe(owner, victim)) || distanceToBox(victim, center) > front) continue;
+        if (struck.has(victim.id) || !(own ? size === LARGE && isVictim(victim) : isFoe(owner, victim, fights)) || distanceToBox(victim, center) > front) continue;
         // Walls keep it out.
         if (!sees(dimension, source, victim.getHeadLocation()) && !sees(dimension, source, victim.getAABB().center)) continue;
         struck.add(victim.id);

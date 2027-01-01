@@ -1,5 +1,6 @@
 import { EntityInitializationCause, system, world } from "@minecraft/server";
 import { blockAt, playSound } from "../lib/places.js";
+import { isStunned } from "../lightning/stun.js";
 import { between, canSee, keep } from "./mobs.js";
 import { LARGE, quake } from "./quake.js";
 
@@ -62,7 +63,10 @@ keep(TYPE, (entity) => {
     return /** @type {Graze} */ ({ entity, eye: 1.45, age: 0, unseen: 0, next: 0, crouch: -1, air: -1 });
 }, (graze) => {
     const { entity, target } = graze;
-    if (graze.air >= 0) fly(graze);
+    if (isStunned(entity)) {
+        // It starts anew afterwards, or the ground would shake long after it has come down.
+        if (graze.air >= 0 || graze.crouch >= 0) rest(graze);
+    } else if (graze.air >= 0) fly(graze);
     else if (graze.crouch >= 0) {
         if (!target || isUnderWater(entity)) rest(graze);
         else {

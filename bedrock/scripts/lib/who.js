@@ -1,4 +1,4 @@
-import { world } from "@minecraft/server";
+import { Difficulty, world } from "@minecraft/server";
 
 /** @typedef {import("@minecraft/server").Entity} Entity */
 /** @typedef {import("@minecraft/server").Player} Player */
@@ -39,3 +39,9 @@ export const mayHurt = (player, other) => isAlive(other) && !isFriend(player, ot
 
 /** A player that mobs and attacks leave alone. @param {Player} player */
 export const isOut = (player) => player.getGameMode() === "Creative" || player.getGameMode() === "Spectator";
+
+/** What a shot of a monster does to somebody. Players lose less on easy and more on hard. The game does this by itself for blows, but not for shots. @param {number} damage @param {Entity} victim */
+export function shotDamage(damage, victim) {
+    const difficulty = isPlayer(victim) ? world.getDifficulty() : Difficulty.Normal;
+    return difficulty === Difficulty.Easy ? Math.min(damage / 2 + 1, damage) : difficulty === Difficulty.Hard ? damage * 1.5 : damage;
+}

@@ -2,6 +2,7 @@ import { Difficulty, system, world } from "@minecraft/server";
 import { sees } from "../lib/places.js";
 import { every } from "../lib/ticks.js";
 import { isOut, isPlayer } from "../lib/who.js";
+import { hides, smokeIn } from "../dynamite/hiding.js";
 import { isVictim } from "./foes.js";
 
 /** What grazes and waves have in common: who is there right now, and whom they go for. */
@@ -83,5 +84,9 @@ function look(mob, isPrey) {
     else if ((mob.unseen += INTERVAL) > MEMORY) mob.target = mob.enemy = undefined;
 }
 
-/** @param {Mob} mob @param {Entity} target */
-export const canSee = (mob, target) => !target.getEffect("invisibility") && sees(mob.entity.dimension, eyesOfMob(mob), eyesOf(target));
+/** Walls and smoke are in the way. @param {Mob} mob @param {Entity} target */
+export function canSee(mob, target) {
+    const { dimension } = mob.entity;
+    const from = eyesOfMob(mob), to = eyesOf(target);
+    return !target.getEffect("invisibility") && !hides(smokeIn(dimension), from, to) && sees(dimension, from, to);
+}

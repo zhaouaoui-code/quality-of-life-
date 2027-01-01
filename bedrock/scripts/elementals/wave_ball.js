@@ -1,7 +1,8 @@
-import { EntityInitializationCause, world } from "@minecraft/server";
+import { world } from "@minecraft/server";
+import { removeLeftovers } from "../lib/leftovers.js";
 import { blockAt, playSound } from "../lib/places.js";
 import { every } from "../lib/ticks.js";
-import { isPlayer } from "../lib/who.js";
+import { isPlayer, shotDamage } from "../lib/who.js";
 import { isFoe, outOfWall, throwBack } from "./foes.js";
 import { LARGE, SMALL, splash } from "./splash.js";
 
@@ -11,7 +12,7 @@ import { LARGE, SMALL, splash } from "./splash.js";
  */
 /** @typedef {import("@minecraft/server").Entity} Entity */
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
-/** @typedef {{entity: Entity, age: number, size: import("./splash.js").Size, owner?: Entity, wet: boolean, thrownBackBy?: string}} Ball thrownBackBy: the last breeze that did so */
+/** @typedef {{entity: Entity, age: number, size: import("./splash.js").Size, owner?: Entity, fights?: string, wet: boolean, thrownBackBy?: string}} Ball fights: the id of the one that its owner fights with. thrownBackBy: the last breeze that did so */
 
 const TYPE = "quality_of_life:wave_ball";
 /** For whoever it hits. */
@@ -22,11 +23,12 @@ const LIFETIME = 60;
 
 /** @type {Map<string, Ball>} */
 const balls = new Map();
+removeLeftovers(TYPE, balls);
 
-/** @param {Entity} entity @param {Entity | undefined} owner */
-function add(entity, owner) {
+/** @param {Entity} entity @param {Entity | undefined} owner @param {string} [fights] */
+function add(entity, owner, fights) {
     /** @type {Ball} */
-    const ball = { entity, age: 0, size: owner?.typeId === "quality_of_life:wave" ? SMALL : LARGE, owner, wet: false };
+    const ball = { entity, age: 0, size: owner?.typeId === "quality_of_life:wave" ? SMALL : LARGE, owner, fights, wet: false };
     balls.set(entity.id, ball);
     if (blockAt(entity.dimension, entity.location)?.typeId.endsWith("water")) setWet(ball, true);
 }
@@ -38,25 +40,21 @@ function setWet(ball, wet) {
     if (projectile) projectile.gravity = wet ? 0 : WEIGHT;
 }
 
-/** Shoots one. @param {Entity} owner @param {Vector3} from @param {Vector3} velocity in blocks per tick */
-export function shootBall(owner, from, velocity) {
+/** Shoots one. @param {Entity} owner @param {Entity} target @param {Vector3} from @param {Vector3} velocity in blocks per tick */
+export function shootBall(owner, target, from, velocity) {
     const entity = owner.dimension.spawnEntity(TYPE, from);
-    add(entity, owner);
+    add(entity, owner, target.id);
     const projectile = entity.getComponent("minecraft:projectile");
     if (!projectile) return;
     projectile.owner = owner;
     projectile.shoot(velocity);
 }
 
-world.afterEvents.entitySpawn.subscribe(({ entity, cause }) => {
+world.afterEvents.entitySpawn.subscribe(({ entity }) => {
     if (!entity.isValid) return;
     const owner = entity.getComponent("minecraft:projectile")?.owner;
-    if (entity.typeId === TYPE && !balls.has(entity.id)) {
-        // One that was still flying when the world was closed has nobody to fly for any more.
-        if (cause === EntityInitializationCause.Loaded) entity.remove();
-        else add(entity, owner);
-    }
-    const thrown = entity.isValid && owner && isPlayer(owner) && THROWN[entity.typeId];
+    if (entity.typeId === TYPE && !balls.has(entity.id)) add(entity, owner);
+    const thrown = owner && isPlayer(owner) && THROWN[entity.typeId];
     if (thrown) playSound(owner.dimension, thrown, owner.location, { volume: 0.6, pitch: 0.8 + 0.3 * Math.random() });
 });
 /** @type {Record<string, string>} */
@@ -72,23 +70,24 @@ every(1, () => {
 });
 
 /** @param {Ball} ball @param {Vector3} place @param {Entity} [hit] */
-function burst({ entity, size, owner }, place, hit) {
+function burst({ entity, size, owner, fights }, place, hit) {
     const { dimension } = entity;
     balls.delete(entity.id);
     entity.remove();
-    splash(dimension, place, size, owner, hit);
+    splash(dimension, place, size, owner, fights, hit);
 }
 
 // It flies through everyone that it may not hurt, and the game tells about each of them.
 world.afterEvents.projectileHitEntity.subscribe((event) => {
     const ball = balls.get(event.projectile?.id);
     const victim = event.getEntityHit().entity;
-    if (!ball?.entity.isValid || !victim?.isValid || victim.id === ball.thrownBackBy || !isFoe(ball.owner, victim)) return;
+    if (!ball?.entity.isValid || !victim?.isValid || victim.id === ball.thrownBackBy || !isFoe(ball.owner, victim, ball.fights)) return;
     if (throwBack(ball.entity, victim)) {
         ball.thrownBackBy = victim.id;
         return;
     }
-    victim.applyDamage(DAMAGE, { damagingProjectile: ball.entity, damagingEntity: ball.owner?.isValid ? ball.owner : undefined });
+    const owner = ball.owner?.isValid ? ball.owner : undefined;
+    victim.applyDamage(owner && !isPlayer(owner) ? shotDamage(DAMAGE, victim) : DAMAGE, { damagingProjectile: ball.entity, damagingEntity: owner });
     burst(ball, event.location, victim);
 });
 world.afterEvents.projectileHitBlock.subscribe((event) => {

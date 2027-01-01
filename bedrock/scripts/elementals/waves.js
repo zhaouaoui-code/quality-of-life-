@@ -1,5 +1,6 @@
 import { playSound } from "../lib/places.js";
 import { normalize } from "../lib/vectors.js";
+import { isStunned } from "../lightning/stun.js";
 import { between, canSee, keep } from "./mobs.js";
 import { shootBall } from "./wave_ball.js";
 
@@ -39,6 +40,7 @@ keep(TYPE, (entity) => {
     return /** @type {Wave} */ ({ entity, eye: 1.5, age: 0, unseen: 0, step: 0, time: BETWEEN_TICKS, near: false });
 }, (wave) => {
     const { entity, target } = wave;
+    if (isStunned(entity)) return;
     // Like a fish, it jumps around until it is back in the water.
     if (!entity.isInWater && entity.isOnGround) entity.applyImpulse({ x: (Math.random() * 2 - 1) * 0.3, y: 0.4, z: (Math.random() * 2 - 1) * 0.3 });
     if (!target) {
@@ -78,6 +80,6 @@ function shoot({ entity, eye }, target) {
     const from = { x: entity.location.x, y: entity.location.y + eye - 0.1, z: entity.location.z }, to = target.getAABB().center;
     const way = normalize({ x: to.x - from.x, y: to.y - from.y, z: to.z - from.z });
     const aside = () => (Math.random() - Math.random()) * SPREAD;
-    shootBall(entity, from, { x: (way.x + aside()) * BALL_SPEED, y: (way.y + aside()) * BALL_SPEED, z: (way.z + aside()) * BALL_SPEED });
+    shootBall(entity, target, from, { x: (way.x + aside()) * BALL_SPEED, y: (way.y + aside()) * BALL_SPEED, z: (way.z + aside()) * BALL_SPEED });
     playSound(entity.dimension, "quality_of_life.wave.shoot", entity.location, { pitch: 0.9 + 0.2 * Math.random() });
 }

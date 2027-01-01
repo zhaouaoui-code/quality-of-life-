@@ -163,13 +163,15 @@ restartTest("things that fly", async (t) => {
     await t.wait(5);
     player.setRotation({ x: -30, y: 180 });
     await t.together();
-    for (const [type, x] of [["obsidian_shuriken", -2], ["graze_ball", 14], ["wave_ball", -14]]) {
+    // One in four shuriken shatters.
+    for (const [type, x] of [["obsidian_shuriken", -2], ["obsidian_shuriken", 0], ["obsidian_shuriken", 2], ["graze_ball", 14], ["wave_ball", -14]]) {
         const ball = t.dimension.spawnEntity(Q + type, t.at(x + 0.5, 2, -2));
         ball.getComponent("minecraft:projectile").shoot({ x: 0, y: -0.1, z: 1 });
     }
     const wall = t.spawn(`${Q}shulker_bullet`, 20, 3, -10);
     wall.getComponent("minecraft:projectile")?.shoot({ x: 0, y: 0, z: 0.1 });
     await t.wait(CLOSING - 8);
+    t.spawn(`${Q}wave_ball`, -14, 30, 10);
     player.useItemInSlot(0);
     await t.wait(1);
     player.stopUsingItem();
@@ -183,9 +185,16 @@ restartTest("things that fly", async (t) => {
     for (let i = 0; i < inventory.size; i++) if (inventory.getItem(i)) held.push(inventory.getItem(i).typeId);
     t.log("before", before, "the same player", player.id === before.id, "has", held, "left", t.entities().map((entity) => entity.typeId));
     t.ok(before.flying === 1, "no hammer was in the air");
+    for (const type of ["wave_ball", "shulker_bullet"]) t.ok(before.left.includes(Q + type), `no ${type} was in the air`);
     t.equal(t.entities(`${Q}thors_hammer`).length, 0, "hammers in the air without an owner");
     if (player.id === before.id) t.ok(held.some((type) => type.startsWith(`${Q}thors_hammer`)), "the hammer is lost");
     await t.wait(200);
-    const left = t.entities().filter((entity) => entity.typeId.startsWith(Q)).map((entity) => entity.typeId);
-    t.equal(left.join(" "), "", "what stays forever");
+    // Shuriken stay where they stick until somebody picks them up.
+    const left = (list) => list.filter((type) => type.startsWith(Q)).join(" "), stuck = t.entities(`${Q}obsidian_shuriken`);
+    t.equal(left(t.entities().map((entity) => entity.typeId)), left(before.left.filter((type) => type.endsWith("shuriken"))), "what stays");
+    for (const shuriken of stuck) {
+        player.teleport({ x: shuriken.location.x, y: t.at(0, 0, 0).y, z: shuriken.location.z - 0.6 });
+        await t.until(() => !shuriken.isValid, 40, "somebody can still pick it up");
+    }
+    t.equal(t.carried(player, `${Q}obsidian_shuriken`), stuck.length, "shuriken that were picked up");
 });

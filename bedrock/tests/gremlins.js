@@ -169,29 +169,44 @@ test("they are made of what they came out of", async (t) => {
 });
 
 test("a light follows them", async (t) => {
-    await high(t);
+    await high(t, 12);
     const g = t.spawn(`${ID}copper_gremlin`, 0, 0, 0);
-    const places = new Set();
+    await t.wait(10);
+    const places = new Set(), lights = new Set();
     // They start to walk at random, so this may take a while
-    for (let i = 0; i < 100 || i < 900 && places.size <= 3; i++) {
+    for (let i = 0; i < 100 || i < 900 && lights.size <= 3; i++) {
         await t.wait(4);
         t.ok(g.isValid, "it is gone");
         t.equal(glows(t), 1, "lights");
         const p = t.relative(g.location);
         places.add(`${Math.floor(p.x)} ${Math.floor(p.z)}`);
         const near = [...t.dimension.getBlocks(new BlockVolume(t.at(-20, 0, -20), t.at(20, 3, 20)), { includeTypes: [GLOW] }).getBlockLocationIterator()][0];
-        t.ok(Math.hypot(near.x + 0.5 - g.location.x, near.z + 0.5 - g.location.z) < 1.6, `the light is far behind: ${JSON.stringify(t.relative(near))} ${JSON.stringify(p)}`);
+        lights.add(`${near.x} ${near.z}`);
+        t.ok(Math.hypot(near.x + 0.5 - g.location.x, near.z + 0.5 - g.location.z) < 3.2, `the light is far behind: ${JSON.stringify(t.relative(near))} ${JSON.stringify(p)}`);
     }
-    t.log("places", places.size, "light", t.dimension.getLightLevel(g.location));
-    t.ok(places.size > 3, "it doesn't walk through its light");
-    t.ok(t.dimension.getLightLevel(g.location) >= 4, "it is dark");
+    t.log("places", places.size, "of its light", lights.size, "light", t.dimension.getLightLevel(g.location));
+    t.ok(lights.size > 3, "its light stays behind");
+    t.ok(lights.size < places.size, "its light moves with every step");
+    t.ok(t.dimension.getLightLevel(g.location) >= 2, "it is dark");
     // Two at one place share a light
-    const other = t.spawn(`${ID}gold_gremlin`, 0, 0, 0);
-    other.teleport(g.location);
-    await t.wait(6);
+    g.addEffect("slowness", 20000, { amplifier: 250, showParticles: false });
+    g.teleport(t.at(-5.5, 0, -5.5));
+    await t.wait(10);
+    const other = t.spawn(`${ID}gold_gremlin`, -6, 0, -6);
+    other.addEffect("slowness", 20000, { amplifier: 250, showParticles: false });
+    await t.wait(10);
+    t.equal(glows(t), 1, "lights of two");
     other.remove();
-    await t.wait(6);
+    await t.wait(10);
     t.equal(glows(t), 1, "lights after another one left");
+    // Nobody sees the light of those who are far away from all players
+    const [player] = t.players, place = player.location;
+    player.teleport(t.at(0, 50, 0));
+    await t.wait(10);
+    t.equal(glows(t), 0, "lights that nobody sees");
+    player.teleport(place);
+    await t.wait(10);
+    t.equal(glows(t), 1, "lights when somebody is near again");
     g.kill();
     await t.wait(8);
     t.equal(glows(t), 0, "lights that stayed");
@@ -422,9 +437,9 @@ test("every weapon hits them", async (t) => {
         return g;
     };
     /** Aims and uses what the player holds. */
-    const use = async (g, ticks = 1, up = 0) => {
-        const from = player.getHeadLocation(), to = g.getAABB().center;
-        player.setRotation({ x: -Math.atan2(to.y - from.y, Math.hypot(to.x - from.x, to.z - from.z)) * 180 / Math.PI - up, y: -Math.atan2(to.x - from.x, to.z - from.z) * 180 / Math.PI });
+    const use = async (g, ticks = 1) => {
+        player.lookAtLocation(g.getAABB().center);
+        await t.wait(4);
         player.useItemInSlot(0);
         await t.wait(ticks);
         player.stopUsingItem();

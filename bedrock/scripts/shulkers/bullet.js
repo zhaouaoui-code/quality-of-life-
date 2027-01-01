@@ -1,4 +1,5 @@
-import { EntityInitializationCause, MolangVariableMap, world } from "@minecraft/server";
+import { MolangVariableMap, world } from "@minecraft/server";
+import { removeLeftovers } from "../lib/leftovers.js";
 import { blockAt, playSound, showParticle } from "../lib/places.js";
 import { every } from "../lib/ticks.js";
 import { add, length, minus, normalize, times } from "../lib/vectors.js";
@@ -27,14 +28,10 @@ const MARGIN = 0.3;
 
 /** @type {Map<string, Bullet>} */
 const bullets = new Map();
+removeLeftovers(TYPE, bullets);
 
-world.afterEvents.entitySpawn.subscribe(({ entity, cause }) => {
+world.afterEvents.entitySpawn.subscribe(({ entity }) => {
     if (!entity.isValid || entity.typeId !== TYPE) return;
-    // One that was still flying when the world was closed has nobody to fly for any more.
-    if (cause === EntityInitializationCause.Loaded) {
-        entity.remove();
-        return;
-    }
     const owner = entity.getComponent("minecraft:projectile")?.owner;
     const player = owner && isPlayer(owner) ? /** @type {import("@minecraft/server").Player} */ (owner) : undefined;
     bullets.set(entity.id, { entity, age: 0, heading: player ? player.getViewDirection() : normalize(entity.getVelocity()), dimension: entity.dimension, place: entity.location, owner, target: player && findTarget(player) });

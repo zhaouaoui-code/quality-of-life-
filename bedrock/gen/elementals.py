@@ -16,17 +16,25 @@ def build(pack):
         # Water doesn't slow this one down. The script decides where it bursts, because it flies through friends.
         WAVE_BALL: {"gravity": .03, "inertia": 1.0, "liquid_inertia": 1.0, "multiple_targets": True, "on_hit": {}},
     }.items():
+        timer, groups, events = vanishes(20)
         entity(pack, ball, {
             "type_family": {"family": ["projectile"]},
             "collision_box": {"width": .25, "height": .25},
             "physics": {},
             "projectile": {"power": 1.5, "anchor": "eye_height", "offset": [0, -.1, 0], **projectile},
             "conditional_bandwidth_optimization": {"default_values": {"max_optimized_distance": 80.0, "max_dropped_ticks": 1, "use_motion_prediction_hints": True}},
-        })
+            **timer,
+        }, groups, events)
         pack.name(f"entity.{full(ball)}.name", pack.java_name("item", ball))
     elementals_looks.build(pack)
     elementals_quake.build(pack)
     elementals_water.build(pack)
+
+
+def vanishes(seconds):
+    """A component, a group and an event that let something vanish by itself. Scripts end its flight long before that, unless they have lost it."""
+    gone = f"{NS}:gone"
+    return {"minecraft:timer": {"looping": False, "time": seconds, "time_down_event": {"event": gone}}}, {gone: {"minecraft:instant_despawn": {}}}, {gone: {"add": {"component_groups": [gone]}}}
 
 
 def entity(pack, name, components, groups=None, events=None, spawnable=False, **description):
