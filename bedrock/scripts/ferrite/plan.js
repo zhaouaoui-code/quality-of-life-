@@ -6,7 +6,7 @@ import { AIR, LEAVES, LOG, PLANT, ROCK, SOIL, WATER } from "./land.js";
 /** @typedef {{x: number, y: number, z: number}} Spot */
 /** @typedef {[number, number]} Range */
 /** A round piece of a cave: its middle, and how far it goes to the sides, up and down. At the way in it may also go through the ground. @typedef {Spot & {wide: number, deep: number, high: number, low: number, isWayIn?: boolean}} Ball */
-/** @typedef {{size: number, places: number[]}} NormalCave */
+/** In how many places one can stand, and those to which a way can lead. @typedef {{size: number, places: number[]}} NormalCave */
 /** @typedef {Spot & {size: number, pillars: {x: number, z: number, thick: number}[], pool?: {x: number, z: number, far: number}}} Room its spot is on the floor */
 /** @typedef {{x: number, z: number, height: number, lean: number[], isThick: boolean}} Spike */
 /**
@@ -33,8 +33,8 @@ export const COVER = 6;
 const STEEP = 0.58;
 /** How near the edge of the looked at land a cave comes. */
 const MARGIN = 9;
-/** From which size on, in blocks, a normal cave is worth a way to it, and how long that can be. */
-const WORTH = 120, REACH = 46;
+/** In how many places one has to be able to stand so that a normal cave is worth a way to it, and so that it leads on somewhere, and how long the way can be. */
+const WORTH = 20, LEADS_ON = 120, REACH = 46;
 /** Of all caves so many have an opening, and so many a spike. */
 const OPENINGS = 0.25, SPIKES = 0.38;
 /** How many caves it thinks out until one is good. */
@@ -49,29 +49,32 @@ export function sizeOf(dice, last = SIZES.length - 1) {
     return size;
 }
 
-/** The normal caves around, each with some places where one can stand. @param {Land} land */
+/** The normal caves around, as far as one can walk upright in each of them without jumping up or down more than one block. @param {Land} land */
 function* findCaves(land) {
     const { cells, ground, high, steps } = land, seen = new Uint8Array(cells.length);
     /** @param {number} i */
-    const isCave = (i) => cells[i] === AIR && i % high < ground[Math.floor(i / high)] - 4;
+    const isCave = (i) => cells[i] === AIR && i % high < ground[Math.floor(i / high)] - 4 && land.isPlace(i);
     const caves = [];
-    for (let start = 0; start < cells.length; start++) {
-        if (start % 16384 === 16383) yield;
-        if (seen[start] || !isCave(start)) continue;
-        const found = [start], places = [];
+    for (let start = 1; start < cells.length; start++) {
+        if (start % 8192 === 8191) yield;
+        if (cells[start] !== AIR || seen[start] || !isCave(start)) continue;
+        const found = [start];
         seen[start] = 1;
         for (let k = 0; k < found.length; k++) {
-            const i = found[k];
-            if (k % 2048 === 2047) yield;
-            if (land.isEdge(i)) continue;
-            if (land.isPlace(i) && !land.taboo[i]) places.push(i);
-            for (const step of steps) {
-                if (seen[i + step] || !isCave(i + step)) continue;
-                seen[i + step] = 1;
-                found.push(i + step);
+            const from = found[k];
+            if (k % 384 === 383) yield;
+            if (land.isEdge(from)) continue;
+            for (const side of steps.slice(0, 4)) {
+                for (let up = -1; up <= 1; up++) {
+                    const to = from + side + up;
+                    if (seen[to] || !isCave(to) || !land.isOpen((up < 0 ? to : from) + 2)) continue;
+                    seen[to] = 1;
+                    found.push(to);
+                }
             }
         }
-        if (found.length >= WORTH && places.length >= 10) caves.push({ size: found.length, places });
+        const places = found.filter((i) => !land.taboo[i] && !land.isEdge(i));
+        if (places.length >= WORTH) caves.push({ size: found.length, places });
     }
     return caves;
 }
@@ -313,18 +316,18 @@ class Planner {
         }
     }
 
-    /** Tunnels into the normal caves around. */
+    /** Tunnels into the normal caves around. Returns how many lead into a big one. */
     * addWays() {
         const { dice, land, plan, size } = this, wanted = dice.whole(...SIZES[size].ways);
         const found = [];
-        for (const [number, { places }] of this.caves.entries()) {
+        for (const [number, { places, size: area }] of this.caves.entries()) {
             for (let i = Math.min(40, places.length); i > 0; i--) {
                 const to = land.place(dice.pick(places));
                 for (const from of this.nodes) {
                     const flat = Math.hypot(to.x - from.x, to.z - from.z), rise = Math.abs(to.y - from.y);
                     const worse = flat + Math.max(0, rise - STEEP * flat) * 2.5;
                     if (worse > REACH) continue;
-                    found.push({ number, from, to, worse: worse + dice.between(0, 6) });
+                    found.push({ number, from, to, leadsOn: area >= LEADS_ON, worse: worse + dice.between(0, 6) + (area < LEADS_ON ? 20 : 0) });
                 }
             }
             yield;
@@ -346,7 +349,7 @@ class Planner {
                 yield;
             }
         }
-        return taken.length;
+        return taken.filter(({ leadsOn }) => leadsOn).length;
     }
 
     /** Whether nothing stands so near to this column, and there is grass. @param {number} x @param {number} z @param {number} far @param {number} high */

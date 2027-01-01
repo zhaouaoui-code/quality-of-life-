@@ -112,8 +112,9 @@ class Digger {
                         if (away < 2.2 || away < 4.6 + 2.6 * broad[noise] + 2.2 * coarse[noise] + 1.6 * fine[noise]) changes[cell] = FERRITE;
                     }
                 }
+                if (c % 12 === 11) yield;
             }
-            if (a % 2) yield;
+            yield;
         }
         // The walls themselves are always of it, however the noise falls
         for (const [k, i] of this.dug.entries()) {
@@ -390,21 +391,29 @@ class Digger {
         return found;
     }
 
-    /** Lava has to stay away from thermite. @param {number} i @param {Spot[]} lava */
-    isCold(i, lava) {
-        const { x, y, z } = this.land.place(i);
-        return lava.every((spot) => Math.hypot(spot.x - x, spot.z - z) > LAVA_REACH + 4 || spot.y < y - 4);
+    /** For every column how high lava is that could run there, or -1. */
+    * findLava() {
+        const { wide, deep, high, cells } = this.land, far = LAVA_REACH + 4, heights = new Int16Array(wide * deep).fill(-1);
+        for (let column = 0; column < heights.length; column++) {
+            if (column % 256 === 255) yield;
+            const top = cells.subarray(column * high, column * high + high).lastIndexOf(LAVA);
+            if (top < 0) continue;
+            const z = column % deep, x = (column - z) / deep;
+            for (let a = Math.max(0, x - far); a <= Math.min(wide - 1, x + far); a++) {
+                for (let c = Math.max(0, z - far); c <= Math.min(deep - 1, z + far); c++) {
+                    if (heights[a * deep + c] < top && Math.hypot(a - x, c - z) <= far) heights[a * deep + c] = top;
+                }
+            }
+            if (column % 16 === 15) yield;
+        }
+        return heights;
     }
 
     * addOres() {
         const { land, plan, dice } = this, size = SIZES[plan.size], { seen, ceilings, hidden } = yield* this.findWalls();
-        /** @type {Spot[]} */
-        const lava = [];
-        for (let i = 0; i < land.cells.length; i++) {
-            if (land.cells[i] === LAVA) lava.push(land.place(i));
-            if (i % 32768 === 32767) yield;
-        }
-        const thermite = yield* this.spread(seen, dice.whole(...size.thermite), 14, (i) => this.isCold(i, lava));
+        // Lava has to stay away from thermite
+        const lava = yield* this.findLava(), isCold = (/** @type {number} */ i) => lava[Math.floor(i / land.high)] < i % land.high - 4;
+        const thermite = yield* this.spread(seen, dice.whole(...size.thermite), 14, isCold);
         for (const i of thermite) this.addVein(i, dice.whole(4, 9), THERMITE);
         yield;
         const wanted = dice.whole(...size.iron), inside = Math.round(wanted * dice.between(0.1, 0.25));
@@ -428,13 +437,14 @@ class Digger {
     }
 
     /** Moss and petals where light falls in, and grass on earth that has come to light. */
-    dressOpening() {
+    * dressOpening() {
         const { land, plan, number } = this, { mouth } = plan;
         if (!mouth) return;
         const { changes, cells, high, ground } = land;
         /** @type {Set<number>} */
         const lit = new Set();
         const columns = new Set(this.dug.filter((i) => this.isWayInAt(i)).map((i) => Math.floor(i / high)));
+        yield;
         for (const column of columns) {
             const from = column * high;
             let top = Math.min(high - 1, ground[column] + 1);
@@ -452,7 +462,8 @@ class Digger {
             if ((ground === MOSS || ground === GRASS) && mix(number, z, x) / 2 ** 32 < 0.42 && land.isOpen(top + 1)) changes[top + 1] = PETALS;
         }
         // Moss also creeps a little way in
-        for (const i of this.dug) {
+        for (const [k, i] of this.dug.entries()) {
+            if (k % 512 === 511) yield;
             const under = i - 1;
             if (changes[under] !== FERRITE || !land.isOpen(i)) continue;
             const { x, z } = land.place(i);
@@ -526,7 +537,7 @@ class Digger {
         const dug = this.dug.length, walked = yield* this.openWays();
         if (!walked) return undefined;
         if (this.dug.length > dug) yield* this.dropPieces();
-        this.dressOpening();
+        yield* this.dressOpening();
         yield* this.addOres();
         this.addSpike();
         return walked;
