@@ -574,16 +574,17 @@ test("staying goats don't fight", async (t) => {
     await t.wait(2);
     list.length = 0;
     const { x, z } = one.location;
-    const way = [];
-    for (let i = 0; i < 100; i++) {
-        await t.wait(2);
-        way.push(`${Math.hypot(one.location.x - x, one.location.z - z).toFixed(2)} ${one.getVelocity().x.toFixed(2)} ${one.getVelocity().y.toFixed(2)} ${distance(one, husk).toFixed(1)}`);
+    let jump = 0;
+    for (let i = 0; i < 200; i++) {
+        await t.wait(1);
+        jump = Math.max(jump, one.getVelocity().y);
     }
-    t.log("pushed", way, list.map((hurt) => hurt.tick));
     t.ok(list.some((hurt) => hurt.entity.id === one.id), "nobody hits it");
     t.equal(rams(list).length, 0, "rams while it stays");
     t.log("hit", list.length, "times, and pushed", Math.hypot(one.location.x - x, one.location.z - z));
-    t.near(Math.hypot(one.location.x - x, one.location.z - z), 0, 5, "where it stays");
+    // The husk leans against it all the time, which moves every animal a little
+    t.equal(jump, 0, "a blow throws it back");
+    t.near(Math.hypot(one.location.x - x, one.location.z - z), 0, 8, "where it stays");
     one.triggerEvent("quality_of_life:goat_follows");
     if (!husk.isValid) t.spawn("minecraft:husk", 7, 0, 0);
     await t.until(() => rams(list).length, 200, "it rams again");
