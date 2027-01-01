@@ -19,6 +19,8 @@ const BLOWS = new Set([Cause.entityAttack, Cause.ramAttack, Cause.maceSmash]);
 const AXES = new Set(["minecraft:vindicator", "minecraft:piglin_brute", "minecraft:warden"]);
 /** A shot that is slower than this, in blocks per tick, doesn't come from where it flies. One that explodes does that where it was so many ticks before. */
 const FLIES = 0.05, BEFORE = 2;
+/** How far the body of a player goes to any side, with a little room around it, in blocks. */
+const SIDE = 0.45;
 
 /** The last explosion: when and where it was. There can be several in a tick, and each one hurts everybody before the next one begins. @type {{tick: number, center: Vector3 | undefined, number: number}} */
 const blast = { tick: -1, center: undefined, number: 0 };
@@ -61,7 +63,13 @@ export function wayTo(player, source) {
 export function meetsShield(player, source) {
     if (!STOPPED.has(source.cause)) return false;
     const way = wayTo(player, source), turn = player.getRotation().y * Math.PI / 180;
-    return !way || way.z * Math.cos(turn) - way.x * Math.sin(turn) > -0.001 * Math.hypot(way.x, way.z);
+    /** @param {Vector3} place */
+    const ahead = ({ x, z }) => z * Math.cos(turn) - x * Math.sin(turn);
+    if (!way) return true;
+    const far = Math.hypot(way.x, way.z), shot = source.damagingProjectile;
+    if (ahead(way) > -0.001 * far) return true;
+    // Whoever shoots from close by, almost beside the player, can hit the front of them from a little behind. So it also counts where the shot was a block before that
+    return !isBlast(source) && shot?.isValid === true && Math.min(ahead(minus(shot.location, player.location)), SIDE) + ahead(way) / far > 0;
 }
 
 /** The same for everything that one attacker or one explosion does, and another one for everybody else. @param {Source} source */

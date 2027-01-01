@@ -1223,7 +1223,7 @@ test("arrows that only touch a side", async (t) => {
         }
         return { aside, stopped: stopped(), through };
     };
-    for (const angle of [0, 30, 45, 60, 85, -30, -60, -85, 95, 110, 135, 180]) for (const [name, far, isStraight, fast] of /** @type {[string, number, boolean, number?][]} */ ([["along", 5, true], ["from 2", 2, false], ["from 6", 6, false], ["fast, from 6", 6, false, 3.2]])) {
+    for (const angle of [0, 30, 45, 60, 85, -30, -60, -85, 95, 110, 135, -135, 180]) for (const [name, far, isStraight, fast] of /** @type {[string, number, boolean, number?][]} */ ([["along", 5, true], ["from 1", 1.2, false], ["from 2", 2, false], ["from 6", 6, false], ["fast, from 6", 6, false, 3.2]])) {
         // How far the body goes to the side, seen from there
         const found = [], way = angle * Math.PI / 180, edge = 0.3 * (Math.abs(Math.sin(way)) + Math.abs(Math.cos(way)));
         for (const part of [-0.95, -0.8, -0.5, 0, 0.5, 0.8, 0.95]) {
@@ -1233,7 +1233,7 @@ test("arrows that only touch a side", async (t) => {
         const passed = found.filter(({ through }) => through.length);
         passes[`${angle} ${name}`] = `${passed.length} of ${found.length}`;
         t.log(angle, name, found.map(({ aside, stopped, through }) => `${aside}: ${stopped}${through.map(({ from, fast, at }) => ` THROUGH ${from} deg ${fast} at ${at}`).join()}`).join("; "));
-        if (Math.abs(angle) < 90 ? passed.length || found.some(({ stopped }) => stopped !== 1) : angle === 180 && passed.length < found.length) wrong.push(`${angle} ${name}`);
+        if (Math.abs(angle) < 90 ? passed.length || found.some(({ stopped }) => stopped !== 1) : Math.abs(angle) > 100 && passed.length < found.length) wrong.push(`${angle} ${name}`);
         if (found.length < 5) wrong.push(`only ${found.length} ${angle} ${name}`);
     }
     t.log("so many of the arrows got through", passes);
