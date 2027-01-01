@@ -55,9 +55,9 @@ export function protectionOf(target) {
 /** @param {ItemStack | undefined} stack @param {string} enchantment */
 export const levelOf = (stack, enchantment) => stack?.getComponent("minecraft:enchantable")?.getEnchantment(enchantment)?.level ?? 0;
 
-/** What a katana does to somebody without armor, calculated like the game does. @param {Player} player @param {ItemStack | undefined} katana @param {Entity} target */
-export function strengthOf(player, katana, target) {
-    let damage = DAMAGE + Math.floor(levelOf(katana, "sharpness") * 1.25);
+/** What a katana does to somebody without armor, calculated like the game does. @param {Player} player @param {ItemStack | undefined} katana @param {Entity} target @param {number} [plain] what it does without any enchantment */
+export function strengthOf(player, katana, target, plain = DAMAGE) {
+    let damage = plain + Math.floor(levelOf(katana, "sharpness") * 1.25);
     if (isOf(target, "undead")) damage += Math.floor(levelOf(katana, "smite") * 2.5);
     if (isOf(target, "arthropod")) damage += Math.floor(levelOf(katana, "bane_of_arthropods") * 2.5);
     for (let i = player.getEffect("strength")?.amplifier ?? -1; i >= 0; i--) damage = damage * 1.3 + 1;

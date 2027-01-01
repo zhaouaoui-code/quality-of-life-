@@ -1,7 +1,7 @@
-import { Difficulty, EnchantmentType, EntityDamageCause as Cause, EquipmentSlot, GameMode, InputPermissionCategory, ItemStack, system, world } from "@minecraft/server";
+import { Difficulty, EnchantmentType, EnchantmentTypes, EntityDamageCause as Cause, EquipmentSlot, GameMode, InputPermissionCategory, ItemStack, system, world } from "@minecraft/server";
 import { test } from "./harness.js";
 
-const M = "minecraft:", Q = "quality_of_life:", SLASH = `${Q}katana`, DASH = `${Q}dash_katana`, COOLDOWN = "quality_of_life_dash_katana";
+const M = "minecraft:", Q = "quality_of_life:", SLASH = `${Q}katana`, DASH = `${Q}dash_katana`, SWORD = `${M}iron_sword`, COOLDOWN = "quality_of_life_dash_katana";
 /** When the way begins, how long it takes, how long one is unhurt after it, and how long the recharge is, in ticks. */
 const CROSSING = 2, RUSH = 6, AFTER = 2, REST = 200, FAR = 7;
 const { Mainhand, Offhand } = EquipmentSlot;
@@ -18,11 +18,11 @@ const hungerOf = (player) => player.getComponent("minecraft:player.hunger");
 const foodOf = (player) => hungerOf(player).currentValue;
 const same = (t, value, expected, message) => t.equal(JSON.stringify(value), JSON.stringify(expected), message);
 
-/** @param {string} type @param {number} damage how far it is worn out */
-function made(type = DASH, damage = 0, enchantment = "", level = 0) {
+/** @param {string} type @param {number} damage how far it is worn out @param {Record<string, number>} enchantments such as { sharpness: 5 } */
+function made(type = DASH, damage = 0, enchantments = {}) {
     const stack = new ItemStack(type);
     if (damage) stack.getComponent("minecraft:durability").damage = damage;
-    if (enchantment) stack.getComponent("minecraft:enchantable").addEnchantment({ type: new EnchantmentType(enchantment), level });
+    for (const [name, level] of Object.entries(enchantments)) stack.getComponent("minecraft:enchantable").addEnchantment({ type: new EnchantmentType(name), level });
     return stack;
 }
 function arm(player, main = made(), off = made()) {
@@ -61,7 +61,7 @@ async function fighter(t, { x = 0, y = 0, z = 0, mode = GameMode.Survival } = {}
 /** Somebody dashes from a place, and stands there first. Tells where they were in each tick. */
 async function dash(t, player, { x = 0.5, y = 0, z = 0.5, yaw = 0, pitch = 0, main = made(), off = made(), food = 20, ticks = 20, each = (/** @type {number} */ _) => {}, wait = 6, goes = true } = {}) {
     rest(player, 0);
-    for (const { typeId } of player.getEffects()) if (!/resistance|health_boost|levitation/.test(typeId)) player.removeEffect(typeId);
+    for (const { typeId } of player.getEffects()) if (!/resistance|health_boost|levitation|strength|weakness/.test(typeId)) player.removeEffect(typeId);
     player.extinguishFire();
     healthOf(player).resetToMaxValue();
     hungerOf(player)?.setCurrentValue(food);
@@ -753,7 +753,7 @@ test("what it costs", async (t) => {
     // Unbreaking
     let worn = 0;
     for (let i = 0; i < 15; i++) {
-        await dash(t, player, { main: made(DASH, 0, "unbreaking", 3), off: made(DASH, 0, "unbreaking", 3), ticks: 12 });
+        await dash(t, player, { main: made(DASH, 0, { unbreaking: 3 }), off: made(DASH, 0, { unbreaking: 3 }), ticks: 12 });
         worn += wearOf(player)[0] + wearOf(player)[1];
     }
     t.log("with Unbreaking III", worn, "instead of", 15 * 4);
@@ -1061,7 +1061,7 @@ test("the item", async (t) => {
     await t.wait(3);
     const katana = container.getItem(3), slash = new ItemStack(SLASH), lines = JSON.stringify(katana.getRawLore());
     t.log("lines", lines);
-    for (const key of ["lore", "dash", "bleed"]) t.ok(lines.includes(`quality_of_life.katana.${key}`), `the line ${key}`);
+    for (const key of ["lore", "dash", "bleed", "enchantments"]) t.ok(lines.includes(`quality_of_life.katana.${key}`), `the line ${key}`);
     same(t, katana.getTags().sort(), slash.getTags().sort(), "its tags");
     t.equal(katana.getComponent("minecraft:durability").maxDurability, slash.getComponent("minecraft:durability").maxDurability, "its durability");
     // Alone it hits like the other one
@@ -1115,12 +1115,12 @@ for (const [name, main, off, options] of /** @type {any[]} */ ([["two Slash Kata
 
 test("looting in either hand", async (t) => {
     const player = await fighter(t), found = {};
-    for (const [name, main, off, left] of /** @type {any[]} */ ([["plain", 0, 0, 5], ["by the cut, main hand", 3, 0, 5], ["by the cut, other hand", 0, 3, 5], ["plain, bleeding", 0, 0, 7], ["bleeding, other hand", 0, 3, 7]])) {
+    for (const [name, main, off, left] of /** @type {any[]} */ ([["plain", {}, {}, 5], ["by the cut, main hand", { looting: 3 }, {}, 5], ["by the cut, other hand", {}, { looting: 3 }, 5], ["plain, bleeding", {}, {}, 7], ["bleeding, other hand", {}, { looting: 3 }, 7]])) {
         player.runCommand("clear @s rotten_flesh");
         for (let i = 0; i < 12; i++) {
             const row = Array.from({ length: 5 }, (_, j) => still(t, "husk", 0, 1 + j));
             for (const husk of row) healthOf(husk).setCurrentValue(left);
-            await dash(t, player, { main: made(DASH, 0, main ? "looting" : "", main), off: made(DASH, 0, off ? "looting" : "", off), ticks: left > 6 ? 24 : 10 });
+            await dash(t, player, { main: made(DASH, 0, main), off: made(DASH, 0, off), ticks: left > 6 ? 24 : 10 });
             t.ok(row.every((husk) => !husk.isValid || healthOf(husk).currentValue <= 0), "some of them live");
         }
         await t.wait(30);
@@ -1131,3 +1131,265 @@ test("looting in either hand", async (t) => {
     t.ok(found["by the cut, main hand"] > found.plain * 1.2 && found["by the cut, other hand"] > found.plain * 1.2, "looting for the cut");
     t.ok(found["bleeding, other hand"] > found["plain, bleeding"] * 1.2, "looting for who bleeds to death");
 }, { ticks: 2800 });
+
+// Enchantments
+
+/** Every enchantment that fits on something, how strong it can be, and which ones go together. */
+function allThatFits(type) {
+    const all = EnchantmentTypes.getAll(), ableOf = (stack) => stack.getComponent("minecraft:enchantable");
+    const fits = (stack, one, level) => { try { return ableOf(stack).canAddEnchantment({ type: one, level }); } catch { return false; } };
+    const some = all.filter((one) => fits(new ItemStack(type), one, 1));
+    const pairs = some.flatMap((one) => some.filter((other) => other.id !== one.id && fits(made(type, 0, { [one.id]: 1 }), other, other.maxLevel)).map((other) => `${one.id}+${other.id}`));
+    return { slots: ableOf(new ItemStack(type)).slots, some: some.filter((one) => fits(new ItemStack(type), one, one.maxLevel)).map(({ id, maxLevel }) => `${id} ${maxLevel}`).sort(), pairs: pairs.sort() };
+}
+test("both katanas take every enchantment that an iron sword takes", async (t) => {
+    const [sword, slash, dashes] = [SWORD, SLASH, DASH].map(allThatFits);
+    t.log("an iron sword takes", sword.some.join(", "), "slots", sword.slots, "pairs", sword.pairs.length);
+    t.ok(sword.some.length >= 9 && sword.pairs.length > 30, "what fits on a sword");
+    same(t, slash, sword, "the Slash Katana");
+    same(t, dashes, sword, "the Dash Katana");
+    // What the enchanting table does with level 30, 600 times
+    const manager = world.getLootTableManager(), table = (name) => {
+        const found = {};
+        for (let i = 0; i < 3; i++) for (const stack of manager.generateLootFromTable(manager.getLootTable(`tests/${name}`))) {
+            for (const { type, level } of stack.getComponent("minecraft:enchantable").getEnchantments()) found[type.id] = Math.max(found[type.id] ?? 0, level);
+        }
+        return Object.entries(found).map(([id, level]) => `${id} ${level}`).sort();
+    };
+    const [plain, ...katanas] = ["iron_sword", "katana", "dash_katana"].map(table);
+    t.log("with level 30 a sword gets up to", plain.join(", "));
+    t.ok(plain.length >= 7, "what a table does to a sword");
+    for (const katana of katanas) same(t, katana, plain, "what a table does to a katana");
+});
+
+const fireOf = (e) => e.getComponent("minecraft:onfire")?.onFireTicksRemaining ?? 0;
+/**
+ * One hit on somebody new, who has a lot of health: with an iron sword, as the swing of two Dash Katanas, or as a dash with them.
+ * Tells what it did, how long they burn from it, how far they were pushed along the way and to the side, and what they have lost in the end.
+ * @param {"sword" | "swing" | "dash"} how
+ */
+async function hitOnce(t, player, how, type, enchantments = {}, { off = {}, x = 0.5, z = 3.5, near = 2, after = 14, walks = false, ready = (/** @type {any} */ _) => {} } = {}) {
+    const mob = still(t, type, 0, 3);
+    mob.addEffect("health_boost", 20000, { amplifier: 9, showParticles: false });
+    if (walks) mob.removeEffect("slowness");
+    await ready(mob);
+    await t.wait(2);
+    healthOf(mob).resetToMaxValue();
+    const main = made(how === "sword" ? SWORD : DASH, 0, enchantments), start = healthOf(mob).currentValue;
+    let lost = 0, fire = 0, slow, from = mob.location, left = start;
+    const look = () => {
+        left = mob.isValid ? healthOf(mob).currentValue : 0;
+        if (lost || left === start) return;
+        lost = round(start - left);
+        fire = mob.isValid ? fireOf(mob) : 0;
+        slow = mob.isValid ? mob.getEffect("slowness")?.amplifier : undefined;
+    };
+    const place = () => {
+        mob.teleport(t.at(x, 0, z));
+        from = t.at(x, 0, z);
+    };
+    place();
+    if (how === "dash") await dash(t, player, { main, off: made(DASH, 0, off), ticks: after + 4, each: look });
+    else {
+        arm(player, main, how === "swing" ? made(DASH, 0, off) : undefined);
+        player.teleport(t.at(0.5, 0, z - near), { rotation: { x: 0, y: 0 } });
+        await t.wait(12);
+        place();
+        if (how === "swing") player.runCommand("scriptevent quality_of_life:katana_next 0");
+        player.teleport(t.at(0.5, 0, z - near), { facingLocation: mob.getHeadLocation() });
+        await t.wait(2);
+        player.attackEntity(mob);
+        for (let i = 0; i < after; i++) {
+            await t.wait(1);
+            look();
+        }
+    }
+    const moved = mob.isValid ? mob.location : from, worn = wearOf(player);
+    if (mob.isValid) mob.remove();
+    return { lost, fire, slow, worn, far: round(moved.z - from.z), aside: round(moved.x - from.x), total: round(start - left) };
+}
+
+test("enchantments that do more damage", async (t) => {
+    const player = await fighter(t);
+    for (const [type, enchantments] of /** @type {[string, Record<string, number>][]} */ ([
+        ["vindicator", {}], ["vindicator", { sharpness: 1 }], ["vindicator", { sharpness: 5 }], ["vindicator", { smite: 5 }], ["vindicator", { bane_of_arthropods: 5 }],
+        ["wither_skeleton", {}], ["wither_skeleton", { smite: 1 }], ["wither_skeleton", { smite: 5 }], ["spider", {}], ["spider", { bane_of_arthropods: 2 }], ["spider", { bane_of_arthropods: 5 }],
+    ])) {
+        const sword = await hitOnce(t, player, "sword", type, enchantments), swing = await hitOnce(t, player, "swing", type, enchantments), dashes = await hitOnce(t, player, "dash", type, enchantments, { after: 50 });
+        t.log(type, enchantments, "sword", sword.lost, "swing", swing.lost, "dash", dashes.lost, "and with bleeding", dashes.total);
+        t.near(swing.lost, sword.lost, 0.02, `a swing at a ${type} with ${JSON.stringify(enchantments)}`);
+        // It does 6 where a sword does 7, and everything else is the same
+        t.near(dashes.lost, sword.lost - 1, 0.02, `a dash at a ${type} with ${JSON.stringify(enchantments)}`);
+        t.near(dashes.total - dashes.lost, 4, 0.02, `how much a ${type} bleeds with ${JSON.stringify(enchantments)}`);
+    }
+    for (const how of /** @type {const} */ (["sword", "swing", "dash"])) {
+        const { slow } = await hitOnce(t, player, how, "spider", { bane_of_arthropods: 3 }, { walks: true });
+        t.equal(slow, 3, `how slow a spider is after a ${how}`);
+    }
+    const other = await hitOnce(t, player, "dash", "wither_skeleton", {}, { off: { sharpness: 5 } }), undead = await hitOnce(t, player, "dash", "wither_skeleton", { sharpness: 1 }, { off: { smite: 5 } });
+    same(t, [other.lost, undead.lost], [6, 7], "a dash with enchantments on the other katana");
+    // One that breaks at the beginning still cuts like the katana that it was
+    const most = new ItemStack(DASH).getComponent("minecraft:durability").maxDurability, husk = still(t, "vindicator", 0, 3);
+    let lost = 0;
+    await dash(t, player, { main: made(DASH, most - 1, { sharpness: 5 }), each: () => { lost ||= lossOf(husk); } });
+    same(t, [lost, handOf(player)?.typeId], [12, undefined], "with one that breaks");
+    husk.remove();
+    for (const [effect, sword, dashes] of /** @type {[string, number, number][]} */ ([["strength", 14.13, 12.44], ["weakness", 2.58, 1.94]])) {
+        player.addEffect(effect, 1000, { amplifier: 1, showParticles: false });
+        const both = [(await hitOnce(t, player, "sword", "vindicator")).lost, (await hitOnce(t, player, "dash", "vindicator")).lost];
+        t.log(effect, "II: sword and dash", both);
+        t.near(both[0], sword, 0.02, `a sword with ${effect}`);
+        t.near(both[1], dashes, 0.02, `a dash with ${effect}`);
+        player.removeEffect(effect);
+    }
+}, { ticks: 2800 });
+
+test("Fire Aspect", async (t) => {
+    const player = await fighter(t);
+    for (const level of [1, 2]) {
+        const [sword, swing, dashes] = [await hitOnce(t, player, "sword", "vindicator", { fire_aspect: level }, { after: 200 }), await hitOnce(t, player, "swing", "vindicator", { fire_aspect: level }, { after: 200 }), await hitOnce(t, player, "dash", "vindicator", { fire_aspect: level }, { after: 200 })];
+        t.log(`Fire Aspect ${level}`, { sword, swing, dashes });
+        t.near(sword.fire, level * 80, 4, "how long they burn from a sword");
+        t.near(swing.fire, sword.fire, 4, "how long they burn from a swing");
+        t.near(dashes.fire, sword.fire, 4, "how long they burn from a dash");
+        t.near(dashes.total - dashes.lost - 4, sword.total - sword.lost, 1.01, "what the fire does besides the bleeding");
+    }
+    const other = await hitOnce(t, player, "dash", "vindicator", {}, { off: { fire_aspect: 2 }, after: 60 });
+    same(t, [other.fire, other.total], [0, 10], "Fire Aspect on the other katana");
+    // Who dies from it drops what is roasted
+    for (const [how, enchantments, meat] of /** @type {const} */ ([["sword", { fire_aspect: 2 }, "cooked_porkchop"], ["swing", { fire_aspect: 2 }, "cooked_porkchop"], ["dash", { fire_aspect: 2 }, "cooked_porkchop"], ["dash", {}, "porkchop"]])) {
+        const found = () => Object.fromEntries(["porkchop", "cooked_porkchop"].map((name) => [name, t.dropped(M + name) + t.carried(player, M + name)]));
+        player.runCommand("clear @s porkchop");
+        player.runCommand("clear @s cooked_porkchop");
+        t.entities("minecraft:item").forEach((item) => item.remove());
+        await hitOnce(t, player, how, "hoglin", enchantments, { after: 40, ready: async (mob) => {
+            // It is healed once more after this
+            system.runTimeout(() => { if (mob.isValid) healthOf(mob).setCurrentValue(3); }, 6);
+        } });
+        t.log("a hoglin that dies from", how, enchantments, "drops", found());
+        t.ok(found()[meat] > 0 && Object.values(found()).filter((amount) => amount).length === 1, `what a hoglin drops after a ${how}`);
+    }
+}, { ticks: 2600 });
+
+test("Knockback", async (t) => {
+    const player = await fighter(t);
+    const found = {};
+    for (const type of ["husk", "spider", "ravager"]) for (const level of [0, 1, 2]) {
+        const enchantments = level ? { knockback: level } : {}, one = found[`${type} ${level}`] = { sword: (await hitOnce(t, player, "sword", type, enchantments, { after: 24 })).far, swing: (await hitOnce(t, player, "swing", type, enchantments, { after: 24 })).far, dash: [] };
+        for (const x of [0.2, 0.5, 0.8]) {
+            const { far, aside } = await hitOnce(t, player, "dash", type, enchantments, { x, after: 24 });
+            one.dash.push([far, aside]);
+        }
+    }
+    const other = await hitOnce(t, player, "dash", "husk", {}, { off: { knockback: 2 }, x: 0.8, after: 24 });
+    t.log("pushed: sword and swing away from the player, a dash along the way and to the side", found, "by the other katana", other.far, other.aside);
+    for (const type of ["husk", "spider"]) {
+        const [plain, one, two] = [0, 1, 2].map((level) => found[`${type} ${level}`].dash);
+        t.ok(plain.every(([far, aside]) => Math.hypot(far, aside) < 0.4), `a ${type} without Knockback`);
+        for (const [some, least, most] of [[one, 0.6, 1.5], [two, 1.4, 2.8]]) {
+            t.ok(some.every(([far, aside]) => Math.abs(far) < 0.5 && Math.abs(aside) >= least && Math.abs(aside) <= most), `a ${type} with Knockback: ${JSON.stringify(some)}`);
+            // Who stands on the left goes to the left
+            t.ok(some[0][1] < 0 && some[2][1] > 0, `to which side a ${type} goes`);
+        }
+    }
+    t.ok(Math.hypot(other.far, other.aside) < 0.4, "Knockback on the other katana");
+}, { ticks: 2800 });
+
+test("whom it only passes", async (t) => {
+    const player = await fighter(t), all = { sharpness: 5, fire_aspect: 2, knockback: 2 }, seen = {};
+    for (const [name, enchantments] of /** @type {[string, Record<string, number>][]} */ ([["plain", {}], ["with everything", all]])) {
+        const cow = still(t, "cow", 0, 1), villager = still(t, "villager_v2", 1, 1), row = [2.5, 3.5, 4.5, 5.5, 6.5, 7.5].map((z) => still(t, "husk", 0, Math.floor(z)));
+        const everybody = [cow, villager, ...row], burnt = everybody.map(() => 0);
+        await t.wait(10);
+        const before = everybody.map((one) => ({ ...one.location }));
+        await dash(t, player, { main: made(DASH, 0, enchantments), off: made(DASH, 0, enchantments), ticks: 16, each: () => everybody.forEach((one, i) => { if (one.isValid) burnt[i] = Math.max(burnt[i], fireOf(one)); }) });
+        seen[name] = { lost: everybody.map(lossOf), burnt, moved: everybody.map(({ location: { x, z } }, i) => round(Math.hypot(x - before[i].x, z - before[i].z))), worn: wearOf(player) };
+        t.log(name, "a cow, a villager and six husks", seen[name]);
+        everybody.forEach((one) => one.remove());
+        await t.wait(2);
+    }
+    const { lost, burnt, moved, worn } = seen["with everything"], passed = [0, 1, 7];
+    same(t, passed.map((i) => [lost[i], burnt[i]]), passed.map(() => [0, 0]), "what those lose whom it passes");
+    for (const i of passed) t.ok(moved[i] < seen.plain.moved[i] + 0.3, `they are pushed: ${moved}`);
+    t.ok([2, 3, 4, 5, 6].every((i) => lost[i] > 11 && burnt[i] > 100), "the five whom it cuts");
+    same(t, worn, [7, 7], "how much the katanas are worn");
+}, { ticks: 400 });
+
+test("whom a cut doesn't hurt", async (t) => {
+    const player = await fighter(t), victim = await fighter(t, { x: 12 }), all = { sharpness: 5, fire_aspect: 2, knockback: 2 };
+    const husk = await hitOnce(t, player, "dash", "husk", all, { ready: (mob) => void mob.addEffect("resistance", 20000, { amplifier: 4 }) });
+    t.log("a husk that nothing hurts", husk);
+    same(t, [husk.lost, husk.total, husk.worn], [0, 0, [2, 2]], "a husk with Resistance V");
+    /** What a dash does to another player. @param {() => void} ready */
+    const cut = async (ready, ticks = 14) => {
+        for (const { typeId } of victim.getEffects()) victim.removeEffect(typeId);
+        victim.extinguishFire();
+        victim.teleport(t.at(0.5, 0, 3.5), { rotation: { x: 0, y: 0 } });
+        healthOf(victim).resetToMaxValue();
+        arm(victim, undefined, undefined);
+        ready();
+        await t.wait(12);
+        let fire = 0;
+        const from = t.at(0.5, 0, 3.5);
+        await dash(t, player, { main: made(DASH, 0, all), ticks, each: () => { fire = Math.max(fire, fireOf(victim)); } });
+        return { fire, left: round(healthOf(victim).currentValue), moved: round(Math.hypot(victim.location.x - from.x, victim.location.z - from.z)), worn: wearOf(player) };
+    };
+    const plain = await cut(() => {});
+    t.log("another player", plain);
+    t.ok(plain.fire > 120 && plain.left <= 8 && plain.moved > 1, "what it does to another player");
+    const resists = await cut(() => void victim.addEffect("resistance", 200, { amplifier: 4 }));
+    t.log("one with Resistance V", resists);
+    same(t, [resists.fire, resists.left, resists.worn], [0, 20, [2, 2]], "a player with Resistance V");
+    t.ok(resists.moved < 0.4, "a player with Resistance V is pushed");
+    const saved = await cut(() => {
+        arm(victim, undefined, new ItemStack("minecraft:totem_of_undying"));
+        healthOf(victim).setCurrentValue(5);
+    });
+    t.log("one with a totem", saved, handOf(victim, Offhand)?.typeId, victim.getEffects().map(({ typeId }) => typeId));
+    t.ok(saved.fire === 0 && saved.left > 0 && !handOf(victim, Offhand), "a player with a totem");
+    victim.setGameMode(GameMode.Creative);
+    const builder = await cut(() => {});
+    t.log("one in creative mode", builder);
+    t.ok(builder.fire === 0 && builder.moved < 0.4, "a player in creative mode");
+    same(t, builder.worn, [2, 2], "the katanas then");
+}, { ticks: 900 });
+
+test("enchantments and bosses", async (t) => {
+    const player = await fighter(t), all = { sharpness: 5, fire_aspect: 2, knockback: 2 };
+    for (const [type, z, near] of /** @type {[string, number, number][]} */ ([["warden", 4, 2], ["elder_guardian", 4, 2.5], [`${Q}shroomlord`, 5, 3]])) {
+        const ready = async (mob) => {
+            if (!type.startsWith(Q)) return;
+            await t.wait(4);
+            for (const [hook, number] of [["act", 0], ["next_spores", 100000], ["next_smash", 100000]]) mob.runCommand(`scriptevent quality_of_life:shroomlord_${hook} ${number}`);
+        };
+        const sword = await hitOnce(t, player, "sword", type, all, { z, near, ready }), plain = await hitOnce(t, player, "dash", type, {}, { z, ready, after: 50 }), dashes = await hitOnce(t, player, "dash", type, all, { z, ready, after: 50 });
+        t.log(type, { sword, plain, dashes });
+        t.near(dashes.lost, sword.lost - 1, 0.6, `what ${type} loses`);
+        t.equal(plain.total, plain.lost, `${type} bleeds`);
+        t.near(dashes.fire, sword.fire, 4, `how long ${type} burns`);
+        if (type !== "elder_guardian") t.ok(Math.hypot(dashes.far, dashes.aside) < 0.4, `${type} is pushed`);
+    }
+}, { ticks: 900 });
+
+test("Mending", async (t) => {
+    const player = await fighter(t), found = {};
+    for (const [name, main, off] of /** @type {[string, ItemStack, ItemStack | undefined][]} */ ([
+        ["a sword", made(SWORD, 100, { mending: 1 }), undefined], ["a Dash and a Slash Katana", made(DASH, 100, { mending: 1 }), made(SLASH, 100, { mending: 1 })], ["a Slash and a Dash Katana", made(SLASH, 100, { mending: 1 }), made(DASH, 100, { mending: 1 })],
+        ["only the other one", made(DASH, 100), made(DASH, 100, { mending: 1 })], ["two without it", made(DASH, 100), made(SLASH, 100)],
+    ])) {
+        arm(player, main, off);
+        await t.wait(3);
+        for (let i = 0; i < 8; i++) {
+            t.dimension.spawnEntity("minecraft:xp_bottle", { ...player.location, y: player.location.y + 3 });
+            await t.wait(4);
+        }
+        await t.wait(50);
+        found[name] = wearOf(player);
+        t.entities("minecraft:xp_orb").forEach((orb) => orb.remove());
+    }
+    t.log("worn by 100 before, and after eight bottles of xp", found);
+    t.ok(found["a sword"][0] < 90, "Mending on a sword");
+    for (const name of ["a Dash and a Slash Katana", "a Slash and a Dash Katana"]) t.ok(found[name][0] + found[name][1] < 190, `Mending on ${name}`);
+    t.ok(found["only the other one"][0] === 100 && found["only the other one"][1] < 90, "Mending on the other one");
+    same(t, found["two without it"], [100, 100], "two without it");
+}, { ticks: 900 });

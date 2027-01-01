@@ -1,0 +1,20 @@
+{
+  "pools": [
+    {
+      "rolls": 200,
+      "entries": [
+        {
+          "type": "item",
+          "name": "minecraft:iron_sword",
+          "functions": [
+            {
+              "function": "enchant_with_levels",
+              "levels": 30,
+              "treasure": false
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

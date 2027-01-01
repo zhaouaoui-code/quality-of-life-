@@ -27,7 +27,7 @@ const BLOODLESS = new Set([...["wither", "ender_dragon", "warden", "elder_guardi
 const wounds = new Map();
 
 /** @param {Entity} target */
-const hasTotem = (target) => [EquipmentSlot.Mainhand, EquipmentSlot.Offhand].some((slot) => worn(target, slot)?.typeId === "minecraft:totem_of_undying");
+export const hasTotem = (target) => [EquipmentSlot.Mainhand, EquipmentSlot.Offhand].some((slot) => worn(target, slot)?.typeId === "minecraft:totem_of_undying");
 
 /** Somebody starts to bleed, or does so from the beginning again. @param {Player} player who did that @param {Entity} target */
 export function bleed(player, target) {

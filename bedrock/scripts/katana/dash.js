@@ -10,7 +10,7 @@ import { add, dot, minus, times } from "../lib/vectors.js";
 import { isAlive } from "../lib/who.js";
 import { isStunned } from "../lightning/stun.js";
 import { isRoots } from "../mushrooms/ground.js";
-import { bleed } from "./bleeding.js";
+import { bleed, hasTotem } from "./bleeding.js";
 import { showCross, showEnd, showHit, showOpening, showRush, showWay } from "./dash_looks.js";
 import { lookAhead, pastSolid, reachOf } from "./dash_way.js";
 import { foodOf, getsHungry, hasToRest, isTooHungry } from "./guard.js";
@@ -19,7 +19,7 @@ import { hasTwo, isKatana } from "./pattern.js";
 import { isOpen } from "./reach.js";
 import { Rest } from "./rest.js";
 import { HEAVY, isMeant } from "./shove.js";
-import { strike } from "./strike.js";
+import { enchant, levelOf, strengthOf, strike } from "./strike.js";
 import { forget, putOut, shelter, unshelter, wasHit } from "./unhurt.js";
 
 /** @typedef {import("@minecraft/server").Entity} Entity */
@@ -30,6 +30,7 @@ import { forget, putOut, shelter, unshelter, wasHit } from "./unhurt.js";
  * @property {Player} player
  * @property {string} dimension
  * @property {number} slot where the katana of the main hand is, also if they choose another slot meanwhile
+ * @property {import("@minecraft/server").ItemStack | undefined} katana that one as it was when they began. Its enchantments count, also if it breaks
  * @property {number} start
  * @property {Vector3} way
  * @property {number} length how far it goes
@@ -66,6 +67,8 @@ const DAMAGE = 6, MOST_HIT = 5;
 const FOOD = 1, WEAR = 2, WEAR_EACH = 1;
 /** How far to the sides of the body the blades get, and how high above the feet they are. */
 const ASIDE = 0.5, CHEST = 0.9;
+/** How hard each level of Knockback pushes somebody to the side, and how high. That makes about a block. Whoever stands closer to the middle of the way than this, in blocks, goes to either side by turns. */
+const PUSH = 0.6, LIFT = 0.2, MIDDLE = 0.1;
 /** How much further away than any place on them the feet of somebody big can be. */
 const BIG = 7;
 /** What lies around in great numbers. */
@@ -111,7 +114,7 @@ export function dash(player) {
     if (isGuarding(player) || !canDash(player) || hasToRest(player, resting) || isTooHungry(player)) return;
     /** @type {Dash} */
     const dash = {
-        player, dimension: player.dimension.id, slot: player.selectedSlotIndex, start: system.currentTick, way: { x: 0, y: 0, z: 1 }, length: wayFrom(0), from: player.location, last: player.location,
+        player, dimension: player.dimension.id, slot: player.selectedSlotIndex, katana: worn(player), start: system.currentTick, way: { x: 0, y: 0, z: 1 }, length: wayFrom(0), from: player.location, last: player.location,
         pushed: 0, floor: undefined, end: undefined, isFree: false, rushed: undefined, met: new Set(),
     };
     dashes.set(player.id, dash);
@@ -280,23 +283,32 @@ function cutAll(dash, from, length, steps = []) {
     for (const { other } of found.sort((a, b) => a.far - b.far).slice(0, MOST_HIT - met.size)) {
         met.add(other.id);
         showHit(player, other, way, steps);
-        if (cut(player, other)) hits++;
+        if (cut(dash, other)) hits++;
     }
     if (hits) wear(dash, hits * WEAR_EACH);
 }
 
-/** @param {Player} player @param {Entity} other @returns {boolean} whether it hurt them */
-function cut(player, other) {
-    const speed = other.getVelocity();
-    if (!strike(player, other, DAMAGE)) return false;
+/** Each cut is like a hit with the Dash Katana, with all of its enchantments. @param {Dash} dash @param {Entity} other @returns {boolean} whether it hurt them */
+function cut(dash, other) {
+    const { katana, player } = dash, speed = other.getVelocity(), hadTotem = hasTotem(other);
+    if (!strike(player, other, strengthOf(player, katana, other, DAMAGE))) return false;
+    // A totem also saves them from the fire
+    if (other.isValid && hadTotem === hasTotem(other)) enchant(katana, other);
     if (!isAlive(other)) return true;
-    // They hardly notice who rushed past
-    if (!HEAVY.has(other.typeId)) try {
-        other.clearVelocity();
-        other.applyImpulse(speed);
-    } catch { /* nothing moves it */ }
+    if (!HEAVY.has(other.typeId)) pushAside(dash, other, speed);
     bleed(player, other);
     return true;
+}
+
+/** They hardly notice who rushed past, unless the katana has Knockback. @param {Dash} dash @param {Entity} other @param {Vector3} speed how they moved before the cut */
+function pushAside({ katana, met, player, way }, other, speed) {
+    const level = levelOf(katana, "knockback"), side = { x: -way.z, y: 0, z: way.x }, far = dot(minus(other.location, player.location), side);
+    const force = PUSH * level * (Math.abs(far) > MIDDLE ? Math.sign(far) : met.size % 2 ? 1 : -1);
+    try {
+        other.clearVelocity();
+        if (level) other.applyKnockback({ x: side.x * force, z: side.z * force }, LIFT);
+        else other.applyImpulse(speed);
+    } catch { /* nothing moves it */ }
 }
 
 /** How much later a push gets to the player, in ticks. Tests act like a slow connection with it. */

@@ -22,7 +22,7 @@ system.beforeEvents.startup.subscribe(({ itemComponentRegistry }) => {
 // The lines below the name that say what two of them do
 const LORE = "quality_of_life.katana.lore";
 /** @type {Record<string, string[]>} */
-const LINES = { [KATANA]: [LORE, "quality_of_life.katana.guard", "quality_of_life.katana.shove"], [DASH_KATANA]: [LORE, "quality_of_life.katana.dash", "quality_of_life.katana.bleed"] };
+const LINES = { [KATANA]: [LORE, "quality_of_life.katana.guard", "quality_of_life.katana.shove"], [DASH_KATANA]: [LORE, "quality_of_life.katana.dash", "quality_of_life.katana.bleed", "quality_of_life.katana.enchantments"] };
 world.afterEvents.playerInventoryItemChange.subscribe(({ player, slot }) => {
     // They may have left, and it may be somewhere else by now
     const container = player.isValid ? player.getComponent("minecraft:inventory")?.container : undefined;
