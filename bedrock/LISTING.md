@@ -1,0 +1,93 @@
+# Listing for the Bedrock add-on
+
+For CurseForge (game: Minecraft Bedrock, class: Addons).
+
+| Field | Value |
+| --- | --- |
+| Name | Armors, Mushrooms, and Conveniences |
+| Summary | A mushroom boss, Thor's Hammer, lightning power, ore gremlins, walking saplings that grow into giant trees, shuriken, dynamite, smoke bombs and armor alloys. No experiments needed. |
+| Logo | `bedrock/build/bp/pack_icon.png` (512×512) |
+| Game version | 26.70 |
+| Version | 1.11.0, release |
+| File | `armors-mushrooms-and-conveniences-bedrock-1.11.0.mcaddon` |
+| License | MIT |
+
+## Description
+
+**Armors, Mushrooms, and Conveniences** adds things that feel like they belong in vanilla. This is the Bedrock version of the Java mod. It works on
+phones, tablets, Windows and Realms, alone and with friends, and needs **no experiments**.
+
+### Mushrooms with a life of their own
+
+Break a mushroom or nether fungus and 1 in 10 times it jumps up as a **mushling** that runs away from you. Craft their spores into balls and throw them:
+
+- **Warped** covers the ground in thorny roots that slow and hurt whoever walks through them.
+- **Crimson** grows a giant crimson fungus with a few flames around it.
+- **Red** grows random trees, crops and flowers, even on sand and stone.
+- **Brown** covers the ground in roots that slow everyone down.
+
+### Mushroom huts and the Shroomlord
+
+Almost every newly explored mushroom island hides a house in a giant mushroom. In the middle stands a **Spore Heart**. Put a mushroom cap on top of it, and the
+**Shroomlord** climbs out of the ground: a boss between an iron golem and a wither, beatable in iron armor. He drops the **Spore Chestplate**, which helps you with a random good effect
+when you are almost dead. With cheats on, `/mushroom_hut` brings you to the nearest hut.
+
+### Thor's Hammer
+
+Craft it from **2 iron blocks, a netherite ingot, 2 wind charges, a breeze rod and a trident**. It flies head first, hits up to 3 mobs and comes back to your hand. Even if you die, it finds you again.
+Put it down where lightning can strike it, and it gets 6 charges:
+
+| What you do | What happens |
+| --- | --- |
+| Use it | You throw it (needs no charge) |
+| Sneak in the air, close to the ground | You smash it into the ground: 5 hearts of damage all around you |
+| Sneak and jump | It pulls you 12 blocks up into the air |
+| Hold use for 2 seconds and let go | It shoots a lightning bolt, up to 120 blocks far |
+
+### Lightning power
+
+Catch lightning with a lightning rod and lead it through your base with **copper wire**. Charge **Tesla coils** and **batteries**, charge your sword to stun whoever you hit, and
+**electrify metal floors** so that nobody crosses them unhurt. Levers and resistors switch the current.
+
+### Ore gremlins
+
+Little gremlins of rock walk around in dark caves, each with its own ore growing on it and a faint light around it. They stay away from places that you have lit up. Diamond gremlins love ancient cities, copper ones trial
+chambers, and very rarely one in the Nether is made of ancient debris. Beware of their big brother, the **Ore Jock**!
+
+### Saplingers
+
+Rare walking saplings live in every kind of forest, in the Nether's forests and in the End. Feed one, and it **grows into a giant tree before your eyes**. No two are the same.
+
+### Grazes and waves
+
+The two missing siblings of blazes and breezes. The **graze** jumps through woodland mansions and shakes the ground, and the **wave** guards ocean monuments. Their rods make balls that you can throw: one is a small earthquake, and the other bursts into jets of water.
+
+### Things to throw
+
+- **Obsidian shuriken**, chipped from obsidian. They break glass, cut vines, and hurt whoever steps on them. The **Shuriken Pouch** holds 16 and can be enchanted.
+- **Dynamite**, 4 sticks from 1 TNT, also with fire, soul fire, smoke or nausea inside.
+- **Mining TNT and Mining Dynamite** break 3 times as much stone and leave all ores in the wall for you.
+- **Smoke bombs** to hide from monsters, and **nausea bombs**.
+- **Shulker bullets** that follow their target and make it float.
+- **Gunpowder fuses**: pour gunpowder onto the ground, light it, and watch the flame run to your TNT.
+
+### Alloys for armor
+
+Wear your armor, hold the alloy and use it. A chestplate is enough, or any two other pieces. Enchantments and trims stay as they are.
+
+- **Speed**: 10% faster
+- **Fireproof**: Fire Resistance
+- **Leaping**: jump two and a half blocks high
+- **Creature of the Sea**: breathe, walk and swim under water
+- **Aether**: 2 extra hearts
+
+### Good to know
+
+- Needs Minecraft 26.70 or newer. Make a copy of your world before you add it.
+- Mushroom huts only appear on islands that nobody has explored yet.
+- It changes hoglins and piglins a little, so another add-on that changes them too can get in its way.
+- Cave spiders don't poison you any more. Their bite hurts a little more instead.
+
+## Changelog for 1.11.0
+
+- First version for Bedrock, with everything that the Java mod 1.11.0 has.
