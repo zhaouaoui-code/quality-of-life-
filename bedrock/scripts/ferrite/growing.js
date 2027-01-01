@@ -44,8 +44,12 @@ export async function slowly(job) {
     }
 }
 
+/** How often land was asked for. */
+let asked = 0;
+
 function letGo() {
-    if (world.tickingAreaManager.hasTickingArea(AREA)) world.tickingAreaManager.removeTickingArea(AREA);
+    const areas = world.tickingAreaManager;
+    for (const { identifier } of areas.getAllTickingAreas()) if (identifier.startsWith(AREA)) areas.removeTickingArea(identifier);
 }
 
 /** Keeps land loaded until another piece is asked for. @param {Place} place @param {number} half */
@@ -55,7 +59,8 @@ async function load({ x, z }, half) {
     const area = { dimension, from: { x: x - half, y: 0, z: z - half }, to: { x: x + half - 1, y: 0, z: z + half - 1 } };
     say("load", x, z, half, areas.hasCapacity(area));
     if (!areas.hasCapacity(area)) return false;
-    await areas.createTickingArea(AREA, area);
+    // Never the name of one that was only just let go, because the game would wait for that one for ever
+    areas.createTickingArea(`${AREA}_${asked++ % 8}`, area).catch(() => undefined);
     say("area is there");
     for (let n = 0; n < PATIENCE; n += 5) {
         let isThere = true;

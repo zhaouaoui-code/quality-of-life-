@@ -71,3 +71,18 @@ test("caves grow in cherry groves", async (t) => {
     t.ok(connected >= 0.8 * grown.length, `only ${connected} have a way to other caves`);
 }, { ticks: 4000, alone: true });
 
+
+test("the same name twice", async (t) => {
+    const areas = world.tickingAreaManager, area = (x) => ({ dimension: overworld(), from: { x, y: 0, z: 20000 }, to: { x: x + 31, y: 0, z: 20031 } });
+    for (const pause of [0, 1, 2, 5]) {
+        await areas.createTickingArea("twice", area(20000 + 100 * pause));
+        areas.removeTickingArea("twice");
+        if (pause) await t.wait(pause);
+        let isDone = false;
+        areas.createTickingArea("twice", area(30000 + 100 * pause)).then(() => void (isDone = true), (error) => t.log("error", String(error)));
+        await t.wait(300);
+        t.log("after a pause of", pause, "the promise is kept:", isDone, "loaded:", overworld().isChunkLoaded({ x: 30016 + 100 * pause, y: 64, z: 20016 }));
+        areas.removeTickingArea("twice");
+        await t.wait(20);
+    }
+}, { ticks: 4000, alone: true });

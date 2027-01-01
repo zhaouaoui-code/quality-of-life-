@@ -35,10 +35,26 @@ export function light(block) {
     glow(block, true);
 }
 
+/** What burns right now, and when it should go on. @type {Map<string, {block: Block, tick: number}>} */
+const burning = new Map();
+/** @param {Block} block */
+const nameOf = ({ dimension, location: { x, y, z } }) => `${dimension.id} ${x} ${y} ${z}`;
+
 /** @param {Block} block */
 function goOnLater(block) {
     block.removeScheduledNamedTicks("burn");
     block.scheduleNamedTick("burn", STEP);
+    burning.set(nameOf(block), { block, tick: system.currentTick + STEP });
+}
+
+/** Nothing may burn for ever, even if the game loses a tick. */
+function goOnNow() {
+    for (const [name, { block, tick }] of burning) {
+        if (system.currentTick <= tick + STEP) continue;
+        burning.delete(name);
+        // What isn't loaded keeps its tick until it is
+        if (block.dimension.isChunkLoaded(block.location) && block.typeId === BURNING_THERMITE) burn(block);
+    }
 }
 
 /** @param {Block} block */
@@ -58,7 +74,10 @@ function burn(block) {
         if (dimension.isChunkLoaded(place)) light(blockAt(dimension, place));
         else lightLater(dimension, place);
     }
-    if (age === LAST) return block.setType("minecraft:flowing_lava");
+    if (age === LAST) {
+        burning.delete(nameOf(block));
+        return block.setType("minecraft:flowing_lava");
+    }
     block.setPermutation(block.permutation.withState(AGE, age + 1));
     goOnLater(block);
     glow(block, false);
@@ -116,6 +135,7 @@ const MOST = 500;
 
 /** Lights what is loaded by now. */
 export function goOn() {
+    goOnNow();
     if (!later.size) return;
     const before = later.size;
     for (const [key, { dimension: id, ...place }] of later) {
