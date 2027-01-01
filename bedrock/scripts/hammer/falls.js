@@ -2,7 +2,7 @@
 import { EntityDamageCause, system, world } from "@minecraft/server";
 import { playSound } from "../lib/places.js";
 import { every } from "../lib/ticks.js";
-import { isPlayer } from "../lib/who.js";
+import { isOut, isPlayer } from "../lib/who.js";
 import { isInside } from "./rays.js";
 import { throwDust } from "./looks.js";
 import { distanceOnGround, findFoes, hurt } from "./strike.js";
@@ -45,7 +45,7 @@ function land(fall) {
     const { player } = fall, damage = Math.min(damageOf(fall), MOST_DAMAGE);
     if (!fall.leapt || damage <= 0 || player.getGameMode() === "Spectator") return undefined;
     const feet = player.location, { dimension } = player, body = player.getAABB();
-    const foes = findFoes(player, feet, RADIUS, HEIGHT).sort((a, b) => distanceOnGround(feet, a) - distanceOnGround(feet, b));
+    const foes = findFoes(player, feet, RADIUS, HEIGHT).filter((foe) => !isPlayer(foe) || !isOut(/** @type {Player} */ (foe))).sort((a, b) => distanceOnGround(feet, a) - distanceOnGround(feet, b));
     const isBelow = (/** @type {Entity} */ foe) => {
         const { center, extent } = foe.getAABB();
         return isInside({ center, extent: { x: extent.x + body.extent.x, y: extent.y + body.extent.y, z: extent.z + body.extent.z } }, body.center, ROOM);

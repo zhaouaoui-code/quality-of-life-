@@ -1,4 +1,4 @@
-import { Direction, EntityDamageCause, GameMode, ItemStack, system, world } from "@minecraft/server";
+import { BlockVolume, Direction, EntityDamageCause, GameMode, ItemStack, system, world } from "@minecraft/server";
 import { test } from "./harness.js";
 
 const Q = "quality_of_life:";
@@ -770,6 +770,20 @@ test("throw at something else", async (t) => {
     await t.wait(3);
     await shoot(crystal);
     t.ok(!crystal.isValid, "end crystals break");
+    const cow = await dummy(t, "minecraft:cow", 0, 0, 7, 20);
+    await t.wait(22);
+    await give(t, player);
+    await look(t, player, middle(cow));
+    const item = t.dimension.spawnItem(new ItemStack("minecraft:cobblestone"), t.at(0.5, 1.2, 4));
+    await press(t, player);
+    await t.until(() => inSlot(player), 120, "it comes back");
+    t.equal([t.health(cow), item.isValid].join(), "12,true", "items are not in the way");
+    cow.remove();
+    const stand = t.spawn("minecraft:armor_stand", 0, 0, 6);
+    await t.wait(3);
+    await shoot(stand);
+    t.log("armor stand", stand.isValid);
+    if (stand.isValid) stand.remove();
     const boat = t.spawn("minecraft:boat", 0, 0, 6);
     await t.wait(3);
     await shoot(boat);
@@ -852,3 +866,21 @@ test("out of an anvil", async (t) => {
     await t.wait(3);
     t.equal(describe(inSlot(player, 6)), "thors_hammer_charged charge 2 damage 874", "one end rod wakes its lightning up");
 });
+
+test("the dragon doesn't break it", async (t) => {
+    // It flies through everything else
+    t.fill(-9, 8, 14, 9, 13, 34, "minecraft:dirt");
+    let hammers = 0;
+    for (let x = -8; x <= 8; x += 4) for (let y = 9; y <= 13; y += 2) for (let z = 15; z <= 33; z += 3) {
+        t.set(x, y, z, WHOLE);
+        hammers++;
+    }
+    const count = (type) => [...t.dimension.getBlocks(new BlockVolume(t.at(-9, 8, 14), t.at(9, 13, 34)), { includeTypes: [type] }).getBlockLocationIterator()].length;
+    const dirt = count("minecraft:dirt");
+    const dragon = t.spawn("minecraft:ender_dragon", 0, 10, 25);
+    await t.wait(60);
+    t.log("dirt", dirt, count("minecraft:dirt"), "hammers", hammers, count(WHOLE), "dropped", t.dropped(WHOLE));
+    dragon.remove();
+    t.ok(count("minecraft:dirt") < dirt, "it broke the dirt");
+    t.equal(count(WHOLE), hammers, "and no hammer");
+}, { dimension: "the_end" });

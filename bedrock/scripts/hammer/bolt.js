@@ -8,7 +8,7 @@ import { distanceToBox, isFoe } from "../elementals/foes.js";
 import { sparks } from "../lightning/looks.js";
 import { showArcs } from "../lightning/stun.js";
 import { throwHammer } from "./flight.js";
-import { beside, findCharged, held, rest, spend } from "./hand.js";
+import { beside, findCharged, held, rest, rests, spend } from "./hand.js";
 import { showBolt, showJump } from "./looks.js";
 import { play } from "./poses.js";
 import { findEntry, findWall, seesSome } from "./rays.js";
@@ -81,7 +81,9 @@ export function release(player, when) {
 every(1, () => {
     for (const { player, since, slot } of charging.values()) {
         const ticks = system.currentTick - since;
+        // Not while they slam the ground or leap, and then that is what everybody sees
         if (!player.isValid || player.selectedSlotIndex !== slot || !findCharged(player)) stopCharging(player);
+        else if (rests(player)) stopCharging(player, true);
         else if (ticks >= LIFT) gather(player, ticks);
     }
 });

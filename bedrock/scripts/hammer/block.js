@@ -114,7 +114,7 @@ export function pickUp(player, block) {
     const hammer = read(block), { dimension } = block;
     taken.set(placeKey(dimension, block.location), system.currentTick);
     block.setType("minecraft:air");
-    playSound(dimension, "break.heavy_core", block.center(), { volume: 1, pitch: 0.8 });
+    playSound(dimension, "break.heavy_core", block.center());
     // In creative mode it also stays in the hand when it is put down, and one is enough
     if (isCreative(player) && hasOneLike(player, hammer)) return;
     const container = player.getComponent("minecraft:inventory")?.container, free = container?.firstEmptySlot();

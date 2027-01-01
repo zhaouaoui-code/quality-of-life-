@@ -53,7 +53,7 @@ const TOO_FAR = 64;
 /** The place of an entity is its lowest point, and this is how far above it the middle of the hammer is. */
 const MIDDLE = 0.25;
 
-const BREEZE = "minecraft:breeze", ENDERMAN = "minecraft:enderman", CRYSTAL = "minecraft:ender_crystal";
+const BREEZE = "minecraft:breeze", ENDERMAN = "minecraft:enderman";
 /** Blocks that break when something like a trident hits them. */
 const FRAGILE = new Set(["minecraft:decorated_pot", "minecraft:chorus_flower"]);
 
@@ -283,11 +283,11 @@ function returnTo(owner, hammer, slot) {
     else keep(owner, hammer, slot, true);
 }
 
-/** Everything that an arrow could hit: also boats, and end crystals. @param {Player} owner @param {Entity} entity */
+/** Things that an arrow hits too. */
+const THINGS = /^minecraft:(ender_crystal|armor_stand|boat|chest_boat|.*minecart)$/;
+/** @param {Player} owner @param {Entity} entity */
 function canHit(owner, entity) {
-    if (entity.typeId === CRYSTAL) return true;
-    // To the game everything has health, such as this hammer
-    if (!isVictim(entity) && !(isAlive(entity) && entity.typeId.startsWith("minecraft:"))) return false;
+    if (!isVictim(entity) && !THINGS.test(entity.typeId)) return false;
     if (isPlayer(entity)) return pvp() && !isFriend(owner, entity);
     return entity.id !== owner.getComponent("minecraft:riding")?.entityRidingOn?.id;
 }
