@@ -1,17 +1,19 @@
 // The katana: like an iron sword, and with one in each hand every click hits twice.
-import { system, world } from "@minecraft/server";
+import { LiquidType, system, world } from "@minecraft/server";
 import { wearOut } from "../lib/items.js";
 import { isPlayer } from "../lib/who.js";
 import { KATANA } from "../katana/second.js";
 
 system.beforeEvents.startup.subscribe(({ itemComponentRegistry }) => {
     itemComponentRegistry.registerCustomComponent("quality_of_life:katana", {
-        // The swords of the game lose 1 for each hit, and 2 for each block. Items of add-ons lose 2 and nothing
+        // The swords of the game lose 1 for each hit, and 2 for each block that isn't gone at once. Items of add-ons lose 2 and nothing
         onBeforeDurabilityDamage: (event) => {
             event.durabilityDamage = 1;
         },
-        onMineBlock: ({ source }) => {
-            if (isPlayer(source)) wearOut(/** @type {import("@minecraft/server").Player} */ (source), 2);
+        onMineBlock: ({ source, minedBlockPermutation }) => {
+            // Grass, flowers and torches are gone at once, and water takes them away too
+            const isSoft = minedBlockPermutation.canBeDestroyedByLiquidSpread(LiquidType.Water) && minedBlockPermutation.type.id !== "minecraft:web";
+            if (isPlayer(source) && !isSoft) wearOut(/** @type {import("@minecraft/server").Player} */ (source), 2);
         },
     });
 });
