@@ -152,7 +152,7 @@ for (let part = 1; part <= 3; part++) test(`many chests ${part}`, async (t) => {
 for (const dimension of ["nether", "the_end"]) test(`chests in ${dimension}`, async (t) => {
     const player = t.player(-4, 0, -2), [opened, broken] = [chestAt(t, IGLOO, 0), chestAt(t, IGLOO, 4)];
     await t.wait(10);
-    for (const z of [0, 4]) place(t, z);
+    for (const z of [0, 4]) t.log(t.dimension.runCommand(`structure load mystructure:apple_chests ${Object.values(t.at(LEFT, 0, z)).join(" ")}`).successCount);
     await t.wait(2);
     t.log([opened, broken].map((at) => t.dimension.getBlock(at)?.typeId), t.count(LEFT, -2, 0, -LEFT, 3, 4, "minecraft:chest"), t.count(-4, -4, -4, 4, 4, 4, "minecraft:stone"));
     await t.until(() => boxOf(t.dimension.getBlock(broken)), 100, "the chests");

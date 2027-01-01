@@ -67,14 +67,21 @@ function freeSlot(box) {
     }
 }
 
+/** The items that already have their apples in this tick, because things can also break beside each other. @type {Set<string>} */
+const accompanied = new Set();
 /** Drops the apples of a chest that was broken before anybody opened it. @param {Entity[]} items @param {Set<string>} known the items that were there before */
 function scatter(items, known) {
-    for (const item of items) if (!known.has(item.id)) accompany(item);
+    if (!accompanied.size) system.run(() => accompanied.clear());
+    for (const item of items) {
+        if (known.has(item.id) || accompanied.has(item.id)) continue;
+        accompanied.add(item.id);
+        accompany(item);
+    }
 }
 /** @param {Dimension} dimension @param {Vector3} block */
 const itemsIn = (dimension, block) => dimension.getEntities({ type: ITEM, location: block, volume: { x: 1, y: 1, z: 1 } });
 /** @param {Dimension} dimension @param {Vector3} location */
-const itemsAround = (dimension, location) => dimension.getEntities({ type: ITEM, location, maxDistance: 2 });
+const itemsAround = (dimension, location) => dimension.getEntities({ type: ITEM, location, maxDistance: 3 });
 /** @param {Entity[]} items */
 const idsOf = (items) => new Set(items.map(({ id }) => id));
 
