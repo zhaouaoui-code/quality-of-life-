@@ -42,7 +42,6 @@
   "ferriteset": ["ferrite", "coffeewood", "katana", "coffee", "dynamite"],
   "ferritewild": ["ferrite", "katana", "coffee", "dynamite"],
   "ferritepale": ["ferrite", "katana", "coffee", "dynamite"],
-  "ferritesettle": ["ferrite", "katana", "coffee", "dynamite"],
   "colory": ["gremlins", "ferrite", "katana", "coffee", "dynamite"],
   "colorywild": ["colory", "gremlins", "ferrite", "katana", "coffee", "dynamite"],
   "colorywildb": ["colory", "gremlins", "ferrite", "katana", "coffee", "dynamite"],

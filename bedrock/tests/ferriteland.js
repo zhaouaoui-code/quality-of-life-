@@ -184,7 +184,7 @@ export function* examine(dimension, place, cave, half, before) {
 
     // What was there before the cave, what of it is gone now, and how much of it the cave comes near
     const gone = [], near = {}, patches = [], veins = [];
-    let berries = 0;
+    let berries = 0, elsewhere = 0;
     if (before) {
         /** Where the same block is in the land before. */
         const old = (i) => {
@@ -197,7 +197,9 @@ export function* examine(dimension, place, cave, half, before) {
             if (k >= 0 && was !== letters[i] && letters[i] === code("v")) berries++;
             if (!GAMES[was]) continue;
             const letter = String.fromCharCode(was);
-            if (letters[i] !== was) gone.push(`${letter} ${land.place(i).map((n, axis) => n + [from.x, from.y, from.z][axis]).join(" ")} is ${String.fromCharCode(letters[i])}`);
+            // Far from the cave it's the game itself: water runs, and dripstone falls
+            if (letters[i] !== was && !isNear(i)) elsewhere++;
+            else if (letters[i] !== was) gone.push(`${letter} ${land.place(i).map((n, axis) => n + [from.x, from.y, from.z][axis]).join(" ")} is ${String.fromCharCode(letters[i])}`);
             if (!land.isEdge(i) && steps.some((step) => isOwn(i + step))) near[letter] = (near[letter] ?? 0) + 1;
         }
 
@@ -272,7 +274,7 @@ export function* examine(dimension, place, cave, half, before) {
     for (let i = 0; i < letters.length; i++) if (OWN[letters[i]] && !held[i]) loose.push(land.place(i).map((n, axis) => n + [from.x, from.y, from.z][axis]));
     const back = (/** @type {number[]} */ [x, y, z]) => ({ x: x + from.x, y: y + from.y, z: z + from.z });
     return {
-        ferrite: counts.F, iron: counts.I, seen, thermite: counts.T, burning: counts.B, seeds: counts.S, besideLava, ores, patches, veins, gone: gone.length, lost: gone.slice(0, 5), near, berries, loose: loose.length, where: loose.slice(0, 2),
+        ferrite: counts.F, iron: counts.I, seen, thermite: counts.T, burning: counts.B, seeds: counts.S, besideLava, ores, patches, veins, gone: gone.length, elsewhere, lost: gone.slice(0, 5), near, berries, loose: loose.length, where: loose.slice(0, 2),
         size: most.map((n, axis) => n - least[axis] + 1), walk, border: Math.round(100 * edges[0] / Math.max(1, others)) / 100, from: back(least), to: back(most),
     };
 }

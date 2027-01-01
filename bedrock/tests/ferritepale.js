@@ -1,12 +1,13 @@
 // Ferrite caves below real pale gardens, and where they meet what the game builds into caves.
 // world: normal
+// seed: 20261
 import { BlockVolume, StructureSaveMode, world } from "@minecraft/server";
-import { findPlaces, findSeed, goThere, growCaves, isCave, landAt, look, recall, visited } from "./ferritecaves.js";
-import { countGames, inBox, visit } from "./ferriteland.js";
+import { findPlaces, findSeed, goThere, grow, growCaves, recall } from "./ferritecaves.js";
+import { inBox, overworld, visit } from "./ferriteland.js";
 import { test } from "./harness.js";
 
 /** How many places it looks at, how far away, and of how many caves the blocks are written down. */
-const PLACES = 12, FAR = 16000, SHOWN = 8;
+const PLACES = 16, FAR = 16000, SHOWN = 8;
 /** @type {{place: {x: number, z: number}, cave: any}[]} */
 const grown = [];
 /** @type {{x: number, z: number}[]} */
@@ -26,14 +27,13 @@ test("caves grow below pale gardens", async (t) => {
 
 test("the command brings a player to every kind of cave", (t) => goThere(t, grown), { ticks: 6000, alone: true });
 
-/** What the game builds into caves: how one finds it, and how much of the land around it belongs to it. @type {Record<string, {types: string[], letter: string, half: number, down: number, up: number}>} */
+/** What the game builds into caves: how one finds it, how much of the land around it belongs to it, and where copies of it come: how far from the place, and how high above the hidden block.
+ * @type {Record<string, {types: string[], letter: string, half: number, down: number, up: number, copies: number[][]}>} */
 const GAMES = {
-    mineshaft: { types: ["minecraft:rail"], letter: "P", half: 20, down: 5, up: 8 },
-    "monster room": { types: ["minecraft:mob_spawner"], letter: "c", half: 8, down: 4, up: 7 },
-    geode: { types: ["minecraft:amethyst_block"], letter: "G", half: 11, down: 11, up: 11 },
+    mineshaft: { types: ["minecraft:rail"], letter: "P", half: 14, down: 5, up: 8, copies: [[22, 0, 0], [-22, 8, -6]] },
+    "monster room": { types: ["minecraft:mob_spawner"], letter: "c", half: 8, down: 4, up: 7, copies: [[15, 0, 2], [-10, 12, -3], [0, -15, 5]] },
+    geode: { types: ["minecraft:amethyst_block"], letter: "G", half: 11, down: 11, up: 11, copies: [[15, 0, 2], [-10, 12, -3], [0, -15, 5]] },
 };
-/** How far it is from the place, and how high above the hidden block its middle is. */
-const ASIDE = [[15, 0, 2], [-10, 12, -3], [0, -15, 5]];
 
 test("mineshafts, monster rooms and geodes stay whole", async (t) => {
     // One of each that the game made somewhere
@@ -57,26 +57,19 @@ test("mineshafts, monster rooms and geodes stay whole", async (t) => {
     t.log("found", found);
     const met = {}, wrong = [], fresh = [];
     for (const place of all) if (await recall(t, place) === undefined) fresh.push(place);
-    for (const [name, { letter, half, down, up }] of Object.entries(GAMES)) {
-        for (let n = 0; n < 4 && found[name] && !(met[name] >= 2); n++) {
+    for (const [name, { letter, half, down, up, copies }] of Object.entries(GAMES)) {
+        for (let n = 0; n < 6 && found[name] && !(met[name] >= 2); n++) {
             const place = fresh.shift();
             if (!place) break;
-            // Three of it come into the rock around the place where the rooms will be
-            const isThere = await visit(t, place, 48, async (dimension) => {
-                const seed = findSeed(place);
-                if (!seed) return false;
-                for (const [x, z, y] of ASIDE) world.structureManager.place(`quality_of_life:test_${name.replace(" ", "_")}`, dimension, { x: place.x + x - half, y: seed.y + y - Math.round((down + up) / 2), z: place.z + z - half }, { includeEntities: false });
-                return true;
+            const { cave, before, found: after } = await grow(t, place, (seed) => {
+                for (const [x, z, y] of copies) world.structureManager.place(`quality_of_life:test_${name.replace(" ", "_")}`, overworld(), { x: place.x + x - half, y: seed.y + y - Math.round((down + up) / 2), z: place.z + z - half }, { includeEntities: false });
             });
-            if (!isThere) continue;
-            await t.wait(20);
-            const before = await landAt(t, place), cave = await visited(t, place);
-            if (!isCave(cave)) {
-                t.log(name, "at", place, "no cave");
+            if (!after) {
+                t.log(name, "at", place, before ? "no cave" : "no hidden block");
                 continue;
             }
-            const { near, gone, lost, loose, walk } = await look(t, cave, before);
-            t.log(name, "at", place, "size", cave.size, "there", countGames(before), "beside the cave", near, "gone", gone, lost.join(), "loose", loose, walk);
+            const { near, gone, elsewhere, lost, loose, walk } = after;
+            t.log(name, "at", place, "size", cave.size, "there", before, "beside the cave", near, "gone", gone, lost.join(), "elsewhere", elsewhere, "loose", loose, walk);
             if (near[letter]) met[name] = (met[name] ?? 0) + 1;
             if (gone || loose) wrong.push(`${name} at ${place.x} ${place.z}: ${gone} gone (${lost}), ${loose} loose`);
         }

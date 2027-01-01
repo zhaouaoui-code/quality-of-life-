@@ -18,7 +18,7 @@ export const recall = async (t, place) => (await ask(t, "recall", { place })).ca
 export const visited = async (t, place) => (await ask(t, "visit", { place })).cave;
 /** The land around a cave, in whole chunks. */
 export const around = ({ middle }) => ({ x: Math.round(middle.x / 16) * 16, z: Math.round(middle.z / 16) * 16 });
-/** What is there now. @param {any} t @param {any} cave @param {Blocks} [before] */
+/** What is there now. @param {any} t @param {any} cave @param {Blocks} [before] the land as it was without the cave */
 export const look = (t, cave, before) => visit(t, around(cave), HALF[cave.size], (dimension) => slowly(examine(dimension, around(cave), cave, HALF[cave.size], before)));
 export const findSeed = (place) => inBox({ ...place, y: -60 }, { ...place, y: 300 }, [SEED])[0];
 
@@ -37,14 +37,18 @@ export async function findPlaces(t, biome, far) {
     return places;
 }
 
-/** The land around a place, before a cave grows there. Nothing if it has no hidden block. @param {any} t @param {{x: number, z: number}} place @returns {Promise<Blocks | undefined>} */
-export const landAt = (t, place) => visit(t, place, 96, async (dimension) => {
+/** Lets a cave grow, and looks at the land before and after it. All that time the land stays loaded: the game forgets new land where nothing has changed, and makes it a little different the next time.
+ * @param {any} t @param {{x: number, z: number}} place @param {(seed: any) => void} [build] what to do before that */
+export const grow = (t, place, build) => visit(t, place, 96, async (dimension) => {
     const seed = findSeed(place);
-    if (!seed) return undefined;
+    if (!seed) return {};
+    build?.(seed);
     // The game goes on with new land for a while
     await t.wait(SETTLED);
-    const low = Math.max(-60, seed.y - DOWN);
-    return slowly(new Blocks({ x: place.x - 80, y: low, z: place.z - 80 }, { x: 160, y: seed.y + UP - low, z: 160 }).read(dimension));
+    const low = Math.max(-60, seed.y - DOWN), before = new Blocks({ x: place.x - 80, y: low, z: place.z - 80 }, { x: 160, y: seed.y + UP - low, z: 160 });
+    await slowly(before.read(dimension));
+    const start = system.currentTick, now = Date.now(), cave = await visited(t, place), ticks = system.currentTick - start, time = Date.now() - now;
+    return { cave, ticks, time, before: countGames(before), found: isCave(cave) ? await look(t, cave, before) : undefined };
 });
 
 const middleOf = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
@@ -61,23 +65,18 @@ export async function growCaves(t, { biome, places, shown, connected: enough, gr
     });
     t.cleanup.push(() => system.clearRun(clock));
     for (const place of places) {
-        const before = await landAt(t, place);
         longest = 0;
-        last = Date.now();
-        const start = system.currentTick, now = Date.now(), cave = await visited(t, place);
-        ticks.push(system.currentTick - start);
-        const name = `cave ${place.x} ${place.z}`, time = `${ticks.at(-1)} ticks, ${Date.now() - now} ms, longest tick ${longest} ms`;
-        if (!isCave(cave)) {
-            t.log(name, cave, time);
+        const { cave, before, found: all, ...times } = await grow(t, place), name = `cave ${place.x} ${place.z}`, time = `${times.ticks} ticks, ${times.time} ms, longest tick ${longest} ms`;
+        if (times.ticks) ticks.push(times.ticks);
+        if (!all) {
+            t.log(name, before ? "no cave" : "no hidden block", time);
             continue;
         }
-        const [{ from, to, ...found }, top, sunk] = await visit(t, around(cave), HALF[cave.size], async (dimension) => [
-            await slowly(examine(dimension, around(cave), cave, HALF[cave.size], before)), dimension.getBiome({ ...cave.at, y: cave.at.y + 1 }).id, dimension.getBiome(cave.room).id,
-        ]);
+        const { from, to, ...found } = all, [top, sunk] = await visit(t, around(cave), HALF[cave.size], (dimension) => [dimension.getBiome({ ...cave.at, y: cave.at.y + 1 }).id, dimension.getBiome(cave.room).id]);
         grown.push({ place, cave });
         founds.push({ cave, ...found });
         const { veins, ...others } = found;
-        t.log(name, JSON.stringify(cave), time, JSON.stringify(others), "before it", before && countGames(before), "ores", veins.map(({ ore, count, seen, y }) => `${ore} ${seen}/${count} at ${y}`).join(", "), top, sunk);
+        t.log(name, JSON.stringify(cave), time, JSON.stringify(others), "before it", before, "ores", veins.map(({ ore, count, seen, y }) => `${ore} ${seen}/${count} at ${y}`).join(", "), top, sunk);
         for (const [what, is] of /** @type {[string, boolean][]} */ ([
             ["stands in another biome", top !== biome], ["has thermite beside lava", found.besideLava > 0], ["burns", found.burning > 0], ["has its seed left", found.seeds > 0],
             ["has rock that floats", found.loose > 0], ["ends at a chunk", found.border > 3.5], ["has too little iron ferrite", found.iron < 3], ["has too much iron ferrite", found.iron > 26], ["has ores in the ferrite", found.ores > 0 || veins.some((vein) => vein.isBare)],
@@ -90,7 +89,7 @@ export async function growCaves(t, { biome, places, shown, connected: enough, gr
     }
     const nearest = Math.min(...grown.flatMap(({ cave: { middle: a } }, i) => grown.slice(i + 1).map(({ cave: { middle: b } }) => Math.hypot(a.x - b.x, a.z - b.z))));
     const connected = founds.filter(({ walk }) => walk.normal >= 5).length, blocks = sum(founds.map(({ ferrite }) => ferrite)), straight = sum(founds.map(({ ferrite, border }) => ferrite * border)) / blocks;
-    t.log("caves", grown.length, "of", ticks.length, "connected", connected, "nearest two", nearest, "edges of chunks", straight, "ticks", JSON.stringify(ticks));
+    t.log("caves", grown.length, "of", ticks.length, "hidden blocks in", places.length, "places, connected", connected, "nearest two", nearest, "edges of chunks", straight, "ticks", JSON.stringify(ticks));
     const signs = {}, near = {};
     for (const { cave, near: what } of founds) {
         add(signs, { [cave.sign ?? "hidden"]: 1 });
@@ -108,7 +107,7 @@ export async function growCaves(t, { biome, places, shown, connected: enough, gr
             "berries", JSON.stringify(all.map(({ berries }) => berries)), "patches", JSON.stringify(all.map(({ patches }) => patches.length)), "blocks of a patch", middleOf(all.flatMap(({ patches }) => patches)), "ores", JSON.stringify(kinds));
     }
     t.equal(wrong.join("; "), "", "what is wrong");
-    t.ok(grown.length >= 0.7 * ticks.length, "too few caves");
+    t.ok(grown.length >= 0.7 * places.length, "too few caves");
     t.ok(straight < 1.3, "the ferrite ends at the edges of chunks too often");
     t.ok(nearest >= APART, `two caves are ${nearest} blocks apart`);
     t.ok(connected >= enough * grown.length, `only ${connected} have a way to other caves`);
