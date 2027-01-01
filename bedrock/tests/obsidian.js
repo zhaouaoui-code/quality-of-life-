@@ -275,7 +275,7 @@ test("glass, panes and vines", async (t) => {
     t.fill(-20, 0, 6, 20, 5, 6, "minecraft:stone");
     t.log("vines at first", t.count(3, 0, -1, 5, 6, -1, "minecraft:vine"));
     const players = await Promise.all([-12, -4, 4, 12].map((x) => thrower(t, x, -6, S, 1, { mode: x === 12 ? GameMode.Adventure : GameMode.Survival })));
-    for (const [i, p] of players.entries()) p.lookAtLocation(t.at(i * 8 - 11.5, 1.6, 0));
+    for (const [i, p] of players.entries()) p.lookAtLocation(t.at(i * 8 - 11.5, 1.9, 0)); // it sinks a little on its way, and should not fly from one block of glass into the one below
     await t.wait(3);
     for (const p of players) p.useItemInSlot(0);
     await t.wait(20);
