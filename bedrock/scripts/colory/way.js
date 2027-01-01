@@ -21,7 +21,7 @@ const RADIUS = 8192, RING = 512;
 /** How long it looks, in ticks. The places where it was are remembered, so whoever asks again gets farther. */
 const PATIENCE = 2400;
 /** After so many places without any land it is clear that the whole world is flat. */
-const MOST_FLAT = 3;
+const MOST_FLAT = 2;
 const EYES = 1.62;
 /** How long he can see in the dark, in ticks. */
 const NIGHT_VISION = 600;

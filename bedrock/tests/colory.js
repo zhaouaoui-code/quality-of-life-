@@ -26,10 +26,11 @@ const letGo = (t) => t.dimension.runCommand(`tickingarea remove ${t.area}`);
 
 /** Where a test has its cave. The add-on has places of its own in this land, and would use up the hidden blocks where one of them overlaps with it. */
 async function freeLand(t) {
-    const x = t.origin.x, z = 1400 + 600 * (t.index % 3), { places } = await ask(t, "places", { from: { x, z }, far: 600 });
-    const found = Array.from({ length: 20 }, (_, n) => z + 16 * n).find((z) => places.every(([a, c]) => Math.abs(a - x + 8) >= 2 * HALF || Math.abs(c - z + 8) >= 2 * HALF));
+    const start = { x: t.origin.x, z: 1400 + 700 * (t.index % 3) }, { places } = await ask(t, "places", { from: start, far: 700 });
+    const found = [0, 16, -16, 32, -32, 48, -48, 64, -64].flatMap((dx) => Array.from({ length: 20 }, (_, n) => ({ x: start.x + dx, z: start.z + 16 * n })))
+        .find(({ x, z }) => places.every(([a, c]) => Math.abs(a - x + 8) >= 2 * HALF || Math.abs(c - z + 8) >= 2 * HALF));
     t.ok(found, "there is no free land");
-    return { x, z: found };
+    return found;
 }
 
 /** A block of rock with a big cave in it. Its floor is at y 0 of the test. The test moves there, because Colories are never near to each other. @param {any} t @param {{floor?: number, half?: number, rock?: string, isMarked?: (x?: number, z?: number) => boolean}} [options] half: how wide it is to each side */
@@ -148,7 +149,7 @@ test("nobody gets through the wall of a closed Colory", async (t) => {
 }, { ticks: 2400 });
 
 test("somebody opens a Colory", async (t) => {
-    const { dome, found } = await colory(t), jock = jockIn(dome), z = frontOf(dome, found, 0, 1), player = playerAt(t, seenFrom(dome, 0, 0, z + 1), GameMode.Survival);
+    const { dome, found } = await colory(t), jock = jockIn(dome), z = frontOf(dome, found, 0, 1), player = playerAt(t, seenFrom(dome, 0, 0, frontOf(dome, found, 0, 0) + 1), GameMode.Survival);
     await t.wait(20);
     t.hold(player, "minecraft:netherite_pickaxe");
     player.breakBlock(seenFrom(dome, 0, 1, z), Direction.Up);
