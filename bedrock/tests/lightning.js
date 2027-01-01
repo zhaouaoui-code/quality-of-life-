@@ -522,13 +522,13 @@ test("how often metals stop somebody", async (t) => {
         t.fill(x, -1, 0, x + 5, -1, 5, type);
         t.fill(x - 1, 0, -1, x + 6, 1, 6, "minecraft:glass");
         t.fill(x, 0, 0, x + 5, 1, 5, "minecraft:air");
-        t.set(x - 1, 0, 0, BATTERY);
-        t.set(x - 1, -1, 0, type);
+        // It stands on a corner of the floor, so that it reaches all the rest
+        t.set(x, 0, 0, BATTERY);
         cows[i] = [];
-        for (let n = 0; n < 6; n++) cows[i].push(t.spawn("minecraft:cow", x + (n % 3) * 2, 0, n < 3 ? 1 : 4));
+        for (let n = 0; n < 6; n++) cows[i].push(t.spawn("minecraft:cow", x + (n % 3) * 2, 0, n < 3 ? 2 : 4));
     }
     await t.wait(5);
-    for (const i of [0, 1, 2]) fill(t, -21 + i * 15, 0, 0, 2 * STRIKE);
+    for (const i of [0, 1, 2]) fill(t, -20 + i * 15, 0, 0, 2 * STRIKE);
     const stops = [0, 0, 0], was = new Map();
     const hits = [0, 0, 0], gaps = [{}, {}, {}], last = new Map(), lastHit = new Map(), hitGaps = [{}, {}, {}];
     const kindOf = (cow) => cows.findIndex((herd) => herd.some(({ id }) => id === cow.id));
@@ -883,49 +883,35 @@ test("probe", async (t) => {
     const player = t.player(0, 0, 0);
     await t.wait(10);
     const events = [];
-    const listeners = [["beforeEvents", "playerInteractWithBlock"], ["afterEvents", "playerInteractWithBlock"], ["beforeEvents", "itemUse"], ["afterEvents", "itemStartUse"], ["afterEvents", "itemStopUse"], ["afterEvents", "itemReleaseUse"]].map(([when, name]) =>
-        [when, name, world[when][name].subscribe((e) => { if ((e.player ?? e.source).id === player.id) events.push(`${when[0]} ${name} ${e.block?.typeId ?? ""} ${e.itemStack?.typeId ?? "nothing"} ${e.isFirstEvent ?? ""}@${system.currentTick % 1000}`); })]);
+    const listeners = [["beforeEvents", "playerInteractWithBlock"], ["afterEvents", "playerInteractWithBlock"]].map(([when, name]) =>
+        [when, name, world[when][name].subscribe((e) => { if (e.player.id === player.id) events.push(`${when[0]} ${e.block?.typeId} ${e.itemStack?.typeId ?? "nothing"} ${e.isFirstEvent ?? ""} ${e.cancel ?? ""} ${e.blockFace}@${system.currentTick % 1000}`); })]);
     t.cleanup.push(() => listeners.forEach(([when, name, listener]) => world[when][name].unsubscribe(listener)));
-    t.set(2, 0, 0, "minecraft:stone");
-    player.setItem(new ItemStack("minecraft:iron_spear"), 0, true);
-    await t.wait(2);
-    player.lookAtBlock(t.at(2, 0, 0));
-    await t.wait(2);
-    t.log("spear on stone", player.useItemInSlotOnBlock(0, t.at(2, 0, 0), Direction.Up), events.splice(0));
-    await t.wait(5);
-    t.log("spear used", player.useItemInSlot(0), events.splice(0));
-    await t.wait(5);
-    t.log("spear stopped", player.stopUsingItem(), events.splice(0));
-    await t.wait(5);
-    player.setItem(new ItemStack("minecraft:bow"), 0, true);
-    player.setItem(new ItemStack("minecraft:arrow", 20), 1);
-    await t.wait(2);
-    for (const ticks of [1, 2, 3]) {
-        player.useItemInSlot(0);
-        await t.wait(12);
-        events.splice(0);
-        player.selectedSlotIndex = 3;
-        await t.wait(ticks);
-        player.selectedSlotIndex = 0;
-        await t.wait(10);
-        const before = [...events];
-        player.stopUsingItem();
-        await t.wait(3);
-        t.log("other slot for", ticks, before, events.splice(0), "arrows", t.entities("minecraft:arrow").length);
-        for (const arrow of t.entities("minecraft:arrow")) arrow.remove();
+    for (const [x, type] of [[2, BATTERY], [-2, "minecraft:stone"], [0, "minecraft:lever"]]) {
+        const z = x ? 0 : 2;
+        t.set(x, 0, z, type);
+        empty(player);
+        player.lookAtBlock(t.at(x, 0, z));
+        await t.wait(6);
+        t.log("empty hand", type, "interactWithBlock", player.interactWithBlock(t.at(x, 0, z), Direction.Up), events.splice(0));
+        await t.wait(6);
+        t.log("empty hand", type, "a tick later", events.splice(0), player.stopInteracting());
+        await t.wait(6);
+        t.log("empty hand", type, "interact", player.interact(), events.splice(0));
+        await t.wait(6);
+        t.log("empty hand", type, "a tick later", events.splice(0), player.stopInteracting());
+        await t.wait(6);
+        t.log("empty hand", type, "useItemInSlotOnBlock", player.useItemInSlotOnBlock(0, t.at(x, 0, z), Direction.Up), events.splice(0));
+        await t.wait(6);
+        t.log("empty hand", type, "a tick later", events.splice(0), t.block(x, 0, z).permutation.getAllStates());
     }
     // Which sides of blocks are solid
-    const blocks = [["stone"], ["oak_stairs"], ["oak_stairs", { upside_down_bit: true }], ["smooth_stone_slab"], ["smooth_stone_slab", { "minecraft:vertical_half": "top" }], ["hopper"], ["trapdoor"], ["trapdoor", { upside_down_bit: true }], ["trapdoor", { open_bit: true }], ["white_carpet"], ["copper_grate"], ["cauldron"]];
-    blocks.forEach(([type, states], i) => t.set(-20 + i, 0, 10, `minecraft:${type}`, states));
-    t.fill(-20, 1, 10, -19, 1, 10, "minecraft:stone");
+    const blocks = [["oak_stairs"], ["oak_stairs", { weirdo_direction: 1 }], ["oak_stairs", { weirdo_direction: 2 }], ["oak_stairs", { weirdo_direction: 3 }], ["oak_stairs", { upside_down_bit: true }]];
+    blocks.forEach(([type, states], i) => t.set(-20 + 2 * i, 0, 10, `minecraft:${type}`, states));
     await t.wait(2);
-    for (const [i, [type, states]] of blocks.entries()) t.log("sturdy", type, states ?? "", (await ask(t, -20 + i, 0, 10)).sturdy);
-    // Dust beside a resistor
-    t.set(10, 0, 0, RESISTOR, { [`${Q}axis`]: "x" });
-    for (const x of [9, 10, 11]) t.set(x, 0, 1, "minecraft:redstone_wire");
-    await t.wait(2);
-    t.set(12, 0, 1, "minecraft:redstone_block");
-    await t.wait(6);
-    t.log("dust past", t.block(10, 0, 1).permutation.getAllStates(), t.block(10, 0, 0).permutation.getAllStates(), t.block(10, 0, 0).getRedstonePower());
-    t.log("rain", world.getDimension("overworld").getWeather?.());
+    for (const [i, [type, states]] of blocks.entries()) t.log("sturdy", type, states ?? "", (await ask(t, -20 + 2 * i, 0, 10)).sturdy);
+    const stairs = t.at(-20, 0, 10);
+    for (const [name, from, way] of [["east", 1.5, -1], ["west", -0.5, 1]]) for (const [a, b] of [[0.45, 0.55], [0.06, 0.06], [0.06, 0.94], [0.94, 0.06], [0.94, 0.94]]) {
+        const hit = t.dimension.getBlockFromRay({ x: stairs.x + from, y: stairs.y + a, z: stairs.z + b }, { x: way, y: 0, z: 0 }, { maxDistance: 1.5, includeTypes: ["minecraft:oak_stairs"], includePassableBlocks: false });
+        t.log("stairs", name, a, b, hit?.face, hit?.faceLocation);
+    }
 }, { ticks: 900 });
