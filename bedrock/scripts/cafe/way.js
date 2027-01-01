@@ -10,7 +10,7 @@ addCommand({
     reach: 5,
     marks: [["quality_of_life:french_press", 2], ["quality_of_life:coffee_door", 1], ["minecraft:furnace", 1], ["minecraft:chest", 1]],
     door: 4,
-    sight: 2,
+    sight: 1,
     arrival: { best: 11, min: 8, max: 18, aside: 6 },
     doorstep: [5, 4],
 });

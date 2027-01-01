@@ -3,6 +3,7 @@ import { BlockVolume, EntityComponentTypes, system, world } from "@minecraft/ser
 import { PRESS } from "../coffeepress/press.js";
 import { playSound } from "../lib/places.js";
 import { add, distance, floor } from "../lib/vectors.js";
+import { isOf } from "../lib/who.js";
 
 /** @typedef {import("@minecraft/server").Entity} Entity */
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
@@ -10,7 +11,6 @@ import { add, distance, floor } from "../lib/vectors.js";
 export const BARISTA = "quality_of_life:barista";
 /** Where it stood when it came here. */
 const HOME = "quality_of_life:home";
-const AT_WORK = "quality_of_life:at_work";
 /** Ticks until the next supplies, and the time of the world when somebody looked at that the last time. */
 const SUPPLIES = "quality_of_life:supplies", CLOCK = "quality_of_life:clock";
 /** Villagers get new supplies twice a day. */
@@ -37,17 +37,9 @@ function hasPress({ dimension }, place) {
 export function settle(barista) {
     barista.setDynamicProperty(HOME, barista.location);
     barista.triggerEvent("quality_of_life:settle");
-    work(barista, hasPress(barista, barista.location) ?? false);
 }
 
-/** At a French press it stays behind the counter, and anywhere else it strolls around its home. @param {Entity} barista @param {boolean} works */
-function work(barista, works) {
-    if (barista.getDynamicProperty(AT_WORK) === works) return;
-    barista.setDynamicProperty(AT_WORK, works);
-    barista.triggerEvent(works ? "quality_of_life:work" : "quality_of_life:stroll");
-}
-
-/** @param {Entity} barista */
+/** At a French press it stays behind the counter, and anywhere else it strolls around its home. @param {Entity} barista */
 function lookWhereItIs(barista) {
     const home = /** @type {Vector3 | undefined} */ (barista.getDynamicProperty(HOME));
     if (!home) return settle(barista);
@@ -56,7 +48,8 @@ function lookWhereItIs(barista) {
     if (works === undefined || isHere === undefined) return;
     if (away > MOVED || isHere && (!works || away > STRAYED)) settle(barista);
     else if (works && away > STRAYED) barista.tryTeleport(home, { checkForBlocks: true });
-    else work(barista, works);
+    // Only then it counts as a villager
+    else if (works === isOf(barista, "villager")) barista.triggerEvent(works ? "quality_of_life:work" : "quality_of_life:stroll");
 }
 
 /** @param {Entity} barista */

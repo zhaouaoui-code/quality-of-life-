@@ -105,7 +105,6 @@ test("cafes in savannas", async (t) => {
             t.equal(baristas.length, 1, `baristas of ${name}`);
             const [window, { location }] = [at(-1, 1, 2), baristas[0]];
             t.ok(Math.hypot(location.x - window.x - 0.5, location.z - window.z - 0.5) < 2.5 && !isOf(baristas[0], "villager"), `the barista of ${name} is at ${JSON.stringify(location)}`);
-            for (const z of [0, 1]) t.ok(cafe.block(5, 2, z).hasScheduledNamedTick(`${Q}dry`), `a pan of ${name} doesn't dry`);
             t.log(name, biome, "front", front, "around", around);
             if (cafes > 3) return;
             for (const chest of inBox(at(-4, 0, -3), at(5, 6, 5), ["minecraft:chest"])) {
@@ -155,9 +154,9 @@ for (const [from, x, z, command] of /** @type {[string, number, number, string][
         const ticks = system.currentTick - start;
         await t.wait(60);
         const cafe = building({ x: Math.floor(player.location.x), z: Math.floor(player.location.z) });
-        const sign = cafe.at(0, 5, 4), way = { x: sign.x + 0.5 - player.location.x, z: sign.z + 0.5 - player.location.z };
-        t.log("after", ticks, "ticks", player.location, player.getRotation(), "cafe", sign, "way", way);
-        t.ok(Math.hypot(way.x, way.z) < 18, "distance to the cafe");
+        const door = cafe.at(1, 1, 3), way = { x: door.x + 0.5 - player.location.x, z: door.z + 0.5 - player.location.z };
+        t.log("after", ticks, "ticks", player.location, player.getRotation(), "door", door, "way", way);
+        t.near(Math.hypot(way.x, way.z), 10, 5, "distance to the door");
         const yaw = Math.atan2(-way.x, way.z) * 180 / Math.PI;
         t.near(((player.getRotation().y - yaw) % 360 + 540) % 360 - 180, 0, 25, "the way the player looks");
         t.equal(overworld().getEntities({ type: BARISTA, location: cafe.at(0, 1, 0), maxDistance: 30 }).length, 1, "baristas");

@@ -100,7 +100,7 @@ Feed coffee berries to a **goat** to tame it. It follows you like a wolf and **r
 ### Good to know
 
 - Needs Minecraft 26.70 or newer. Make a copy of your world before you add it.
-- Mushroom huts and coffee trees only appear on land that nobody has explored yet.
+- Mushroom huts, coffee trees and cafés only appear on land that nobody has explored yet.
 - It changes hoglins, piglins and goats a little, so another add-on that changes them too can get in its way.
 - Cave spiders don't poison you any more. Their bite hurts a little more instead.
 

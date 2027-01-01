@@ -30,18 +30,30 @@ function shown(barista) {
     barista.removeTag("asked");
     return found.map((item) => item.split(":")[1]).join();
 }
-/** What the barista holds up for somebody who shows something: that is what it would give for it. */
+/** What the barista holds up for somebody who shows something: that is what it would give for it. It doesn't always look at once. */
 async function gives(t, player, barista, item, amount) {
     t.hold(player, "minecraft:dirt");
     await t.wait(80);
     t.hold(player, item, amount);
     const all = new Set();
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0, left = 50; i < left; i++) {
         await t.wait(10);
-        all.add(shown(barista));
+        const now = shown(barista);
+        if (now && !all.size) left = i + 16;
+        if (now) all.add(now);
     }
-    all.delete("");
     return [...all].sort().join("|");
+}
+/** What the add-on knows about a pan. */
+async function inPan(t, x, y, z) {
+    let answer;
+    const listener = system.afterEvents.scriptEventReceive.subscribe(({ id, message }) => {
+        if (id === "quality_of_life_test:coffee" && JSON.parse(message).number === `${x} ${z}`) answer = JSON.parse(message);
+    });
+    system.sendScriptEvent(`${Q}coffee_ask`, JSON.stringify({ number: `${x} ${z}`, dimension: t.dimension.id, ...t.at(x, y, z) }));
+    await t.until(() => answer, 10, "answer of the add-on");
+    system.afterEvents.scriptEventReceive.unsubscribe(listener);
+    return answer.beans;
 }
 /** Uses what a player holds on a block. */
 async function use(t, player, x, y, z, face = Direction.Up) {
@@ -87,7 +99,8 @@ const SIDES = ["north", "east", "south", "west"], SIGN = [2, 5, 3, 4];
 /** The states of a block as if it was turned back by so many quarters. */
 function turnedBack(states, quarters) {
     const back = (side) => SIDES[(SIDES.indexOf(side) + 4 - quarters) % 4];
-    return Object.entries(states).map(([name, value]) => {
+    // The campfire still has the state of old worlds as well
+    return Object.entries(states).filter(([name]) => name !== "direction").map(([name, value]) => {
         if (name === "minecraft:cardinal_direction") return [name, back(value)];
         if (name === "facing_direction") return [name, back(SIDES[SIGN.indexOf(value)])];
         if (name === "minecraft:block_face" && SIDES.includes(value)) return [name, SIDES.indexOf(back(value)) % 2 ? "x" : "z"];
@@ -139,7 +152,6 @@ test("a cafe gets ready when somebody comes", async (t) => {
     t.ok(!isOf(barista, "villager") && isOf(barista, "barista"), "its families");
     t.equal(t.count(-4, 0, -3, 5, 5, 5, "minecraft:acacia_leaves") + t.count(-4, 0, -3, 5, 5, 5, "minecraft:oak_leaves"), 0, "leaves in the cafe");
     t.ok(!t.block(6, 2, 0).isAir && !t.block(0, 6, 0).isAir, "the leaves around it are gone");
-    for (const z of [0, 1]) t.ok(t.block(5, 1, z).typeId === PAN && t.block(5, 1, z).hasScheduledNamedTick(`${Q}dry`), `the pan at ${z} dries`);
     await t.wait(300);
     t.equal(t.entities(BARISTA).length, 1, "baristas later");
 });
@@ -187,12 +199,27 @@ test("the press and the pans of a cafe work", async (t) => {
     t.equal(t.carried(player, COFFEE[1]), 1, "coffee");
     player.teleport(t.at(7.5, 0, 0.5));
     await t.wait(5);
-    const berries = () => t.carried(player, `${Q}coffee_berries`) + t.dropped(`${Q}coffee_berries`);
-    for (const z of [0, 1]) {
-        const before = berries();
-        t.log("touch", z, await touch(t, player, 5, 1, z, Direction.East), t.block(5, 1, z).permutation.getAllStates(), berries() - before);
+    player.isSneaking = true;
+    for (const [z, sum] of [[0, 5], [1, 14]]) {
+        await touch(t, player, 5, 1, z, Direction.East);
+        t.equal(t.carried(player, `${Q}coffee_berries`), sum, `berries out of the pan at ${z}`);
     }
 }, { ticks: 1200 });
+
+test("the berries of a cafe dry", async (t) => {
+    world.setAbsoluteTime(6000);
+    t.cleanup.push(() => world.setAbsoluteTime(6000));
+    build(t);
+    await t.wait(60);
+    for (const [z, berries] of [[0, 5], [1, 9]]) t.equal((await inPan(t, 5, 1, z)).join(), Array(berries).fill(0).join(), `the pan at ${z}`);
+    world.setAbsoluteTime(6000 + 3 * 24000);
+    await t.wait(60);
+    for (const [z, berries] of [[0, 5], [1, 9]]) {
+        const beans = await inPan(t, 5, 1, z);
+        t.log("after three days", beans);
+        t.ok(beans.length === berries && beans.every((sun) => sun > 30000), `the pan at ${z} after three days`);
+    }
+}, { ticks: 400, alone: true });
 
 // ---- where it stays
 
@@ -229,7 +256,7 @@ test("the barista stays behind the counter", async (t) => {
 
 test("without a press it strolls around its home, and a press gives it work", async (t) => {
     const barista = t.spawn(BARISTA, 0, 0, 0);
-    await t.wait(110);
+    await t.wait(210);
     t.ok(isOf(barista, "villager"), "it counts as a villager");
     const far = (x, z) => { const at = t.relative(barista.location); return Math.hypot(at.x - x, at.z - z); };
     let most = 0;
@@ -249,16 +276,16 @@ test("without a press it strolls around its home, and a press gives it work", as
     barista.teleport(t.at(7.5, 0, 0.5));
     await t.wait(2);
     t.set(2, 0, 0, PRESS);
-    await t.until(() => !isOf(barista, "villager"), 110, "it starts to work");
+    await t.until(() => !isOf(barista, "villager"), 210, "it starts to work");
     await t.until(() => far(0.5, 0.5) < 2, 600, "it goes back to its press");
     await watch(600, 0.5, 0.5);
     t.log("at work at most", r(most), "away,", cells.size, "places");
     t.ok(most < 2.6, "it goes away from its press");
     t.set(2, 0, 0, "minecraft:air");
-    await t.until(() => isOf(barista, "villager"), 110, "it stops to work");
+    await t.until(() => isOf(barista, "villager"), 210, "it stops to work");
     // Somebody brings it to another place
     barista.teleport(t.at(30.5, 0, 0.5));
-    await t.wait(110);
+    await t.wait(120);
     const { x, z } = t.relative(barista.location);
     await watch(1000, x, z);
     t.log("at its new home at most", r(most), "away,", cells.size, "places");
@@ -279,15 +306,28 @@ test("monsters hunt a barista only where it has no press", async (t) => {
         if (works) t.set(x - 2, 0, -2, PRESS);
         return { x, monster, works, barista: t.spawn(BARISTA, x, 0, 0) };
     });
-    await t.wait(110);
+    await t.wait(210);
+    t.equal(all.map(({ barista }) => isOf(barista, "villager")).join(), "true,false,false", "who counts as a villager");
     for (const { x, monster } of all) t.spawn(monster, x + 2, 0, 2);
-    await t.wait(600);
+    await t.wait(500);
     const health = all.map(({ barista }) => (barista.isValid ? t.health(barista) : 0));
     t.log("health", health);
     t.ok(health[0] < 20, "nobody hunts it without a press");
     t.equal(health[1], 20, "its health at a press, with a husk");
     t.equal(health[2], 20, "its health at a press, with a vindicator");
 }, { ticks: 1000 });
+
+for (const pause of [0, 1]) test(`X two events ${pause}`, async (t) => {
+    const all = [["settle", "stroll"], ["stroll", "settle"], ["get_supplies", "stroll"], ["settle", "get_supplies"]].map((events, i) => ({ events, one: t.spawn(BARISTA, i * 4 - 8, 0, 0) }));
+    await t.wait(5);
+    for (const [first, second] of [[0, 1]]) for (const { events, one } of all) {
+        one.triggerEvent(Q + events[first]);
+        if (pause) await t.wait(pause);
+        one.triggerEvent(Q + events[second]);
+    }
+    await t.wait(5);
+    t.log(all.map(({ events, one }) => [events.join(), isOf(one, "villager"), one.getComponents().map((c) => c.typeId.slice(10)).filter((n) => /home|suppl|family|stroll/.test(n))]));
+});
 
 // ---- trading
 
@@ -349,7 +389,6 @@ test("a barista in a bucket is still the same", async (t) => {
     t.equal(others.length, 0, "more baristas");
     t.equal(again.nameTag, "Clara", "name");
     t.equal(t.health(again), 13, "health");
-    t.ok(isOf(again, "villager"), "it strolls here");
     t.equal(world.structureManager.getWorldStructureIds().filter((id) => id.startsWith(BARISTA)).length, 0, "what is still kept of it");
     t.equal(await gives(t, player, again, "minecraft:emerald", 20), "dark_roast_coffee", "what is left afterwards");
 }, { ticks: 2000, alone: true });
@@ -367,8 +406,8 @@ test("a bucket takes the barista out of a cafe", async (t) => {
     await t.wait(20);
     await use(t, player, 12, -1, 5);
     t.equal(t.entities(BARISTA).length, 1, "baristas at the new press");
-    t.ok(!isOf(t.entities(BARISTA)[0], "villager"), "it works there at once");
     await t.wait(300);
+    t.ok(!isOf(t.entities(BARISTA)[0], "villager"), "it works there");
     t.equal(t.entities(BARISTA).length, 1, "no new one comes into the cafe");
 }, { ticks: 900 });
 
@@ -381,7 +420,9 @@ test("buckets in other hands", async (t) => {
     t.hold(visitor, EMPTY);
     await click(t, visitor, t.entities(BARISTA)[0]);
     t.equal(`${t.held(visitor)?.typeId} ${count()}`, `${EMPTY} 1`, "in adventure mode");
-    const creator = t.player(0, 0, 4, { mode: GameMode.Creative });
+    visitor.disconnect();
+    await t.wait(5);
+    const creator = t.player(0, 0, 3, { mode: GameMode.Creative });
     await t.wait(10);
     t.hold(creator, EMPTY);
     await click(t, creator, t.entities(BARISTA)[0]);
