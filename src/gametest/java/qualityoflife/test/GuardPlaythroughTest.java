@@ -500,7 +500,7 @@ public class GuardPlaythroughTest extends Playthrough {
 					samurai.setYHeadRot(40.0F);
 				}),
 				new Posture("crawling", false, 0.4, samurai -> BlockPos.betweenClosed(-2, FLOOR + 1, -2, 2, FLOOR + 1, 2).forEach(pos -> samurai.level().setBlockAndUpdate(pos, Blocks.GLASS.defaultBlockState()))),
-				new Posture("gliding", false, 0.4, samurai -> {
+				new Posture("gliding", false, 0.2, samurai -> {
 					samurai.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.ELYTRA));
 					samurai.snapTo(0.5, FLOOR + 2.0, 0.5, 0.0F, 0.0F);
 					samurai.setOnGround(false);
@@ -714,8 +714,9 @@ public class GuardPlaythroughTest extends Playthrough {
 			// Or the first hits would push them out of the picture, before they cross them.
 			server(level -> samurai.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1.0));
 			boolean side = clip.endsWith("side");
-			zoom(40);
-			watch(side ? HERE.add(6.0, 1.7, 2.2) : HERE.add(-4.2, 3.0, 4.6), HERE.add(0.0, 1.0, side ? 2.2 : 1.4));
+			// From far away, or one of them would fly into the camera.
+			zoom(30);
+			watch(side ? HERE.add(9.0, 3.2, 2.0) : HERE.add(-5.5, 5.5, 6.5), HERE.add(0.0, 1.0, side ? 2.2 : 1.4));
 			server(level -> attack(level, samurai));
 			waitUntil(level -> {
 				samurai.doTick();
@@ -729,6 +730,7 @@ public class GuardPlaythroughTest extends Playthrough {
 				int now = tick;
 				server(level -> {
 					if (now == 3) {
+						samurai.setArrowCount(0);
 						check(Guard.start(samurai), "They can't cross them");
 					}
 

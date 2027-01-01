@@ -29,6 +29,8 @@ final class GuardShove {
 	private static final double STRENGTH = 0.8;
 	/** As much as from any hit. Bosses fly, and nothing would slow them down. */
 	private static final double BOSS_STRENGTH = 0.4;
+	/** How high a push can lift somebody, in blocks. */
+	private static final double LOW = 1.25;
 	/** Whoever is so near to the middle of the player gets pushed to where the player looks. */
 	private static final double MIDDLE = 0.01;
 
@@ -39,6 +41,13 @@ final class GuardShove {
 		boolean moved = false;
 
 		for (LivingEntity enemy : findEnemies(player)) {
+			Entity body = enemy.getRootVehicle();
+
+			// Whoever hit the blades a moment ago may still be in the air, and would come down soon. They fly as far as the others.
+			if (!(enemy instanceof Player) && !body.isInWater() && !player.level().noCollision(body, body.getBoundingBox().expandTowards(0.0, -LOW, 0.0))) {
+				body.setOnGround(true);
+			}
+
 			moved |= push(player, enemy, enemy.is(ConventionalEntityTypeTags.BOSSES) ? BOSS_STRENGTH : STRENGTH);
 		}
 
@@ -82,8 +91,17 @@ final class GuardShove {
 
 	/** Like the knockback of a sword, and nobody takes it for an attack. Returns whether it moved them. */
 	static boolean push(ServerPlayer player, LivingEntity enemy, double strength) {
-		// A rider can't be pushed off, only together with what carries them.
-		LivingEntity body = !(enemy instanceof Player) && enemy.getRootVehicle() instanceof Mob mount ? mount : enemy;
+		LivingEntity body = enemy;
+
+		if (enemy.isPassenger()) {
+			// A rider can't be pushed off, only together with the mob that carries them.
+			if (enemy instanceof Player || !(enemy.getRootVehicle() instanceof Mob mount)) {
+				return false;
+			}
+
+			body = mount;
+		}
+
 		Vec3 before = body.getDeltaMovement();
 		Vec3 back = player.position().subtract(body.position()).horizontal();
 

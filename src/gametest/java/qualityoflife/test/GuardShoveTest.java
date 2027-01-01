@@ -266,6 +266,15 @@ public class GuardShoveTest {
 		letDown(player);
 		measured("on a horse they push a chicken that carries a zombie by " + push(chicken) + ", and the horse by " + push(horse));
 		helper.assertTrue(push(chicken) > 0.5 && zombie.getVehicle() == chicken && push(horse) == 0.0, "The chicken is pushed by " + push(chicken) + " and the horse by " + push(horse));
+		chicken.discard();
+		zombie.discard();
+		// Somebody in a boat stays there, and then nobody hears that they were thrown back.
+		Entity boat = helper.spawn(EntityTypes.OAK_BOAT, new Vec3(5.0, 1.0, 3.5));
+		Mob husk = still(helper, EntityTypes.HUSK, new Vec3(5.0, 1.0, 3.5));
+		helper.assertTrue(husk.startRiding(boat, true, true), "The husk can't get in");
+		heard(player);
+		letDown(player);
+		helper.assertTrue(husk.getVehicle() == boat && push(boat) == 0.0 && push(husk) == 0.0 && heard(player) == 0, "In a boat it is pushed by " + push(husk));
 		player.stopRiding();
 		leave(player);
 		helper.succeed();
@@ -300,6 +309,23 @@ public class GuardShoveTest {
 			helper.assertTrue(swum > 1.5, "In water it only gets " + swum + " blocks back");
 			assertUnhurt(helper, husk, "The husk");
 			leave(player, swimmer);
+		}).thenSucceed();
+	}
+
+	/** Whoever was pushed up by a hit a moment ago flies as far as somebody who stands there. */
+	@GameTest(maxTicks = 60, padding = 8)
+	public void inTheAir(GameTestHelper helper) {
+		ground(helper);
+		Fighter player = samurai(helper, 1.5, 3.5);
+		Mob husk = husk(helper, new Vec3(3.2, 1.6, 3.5));
+		husk.setDeltaMovement(0.1, -0.1, 0.0);
+		double start = husk.getX();
+		letDown(player);
+		helper.startSequence().thenIdle(20).thenExecute(() -> {
+			measured("a husk that is in the air flies " + (husk.getX() - start) + " blocks back");
+			helper.assertTrue(husk.getX() - start > 3.5 && husk.getX() - start < 5.0, "It flies " + (husk.getX() - start) + " blocks back");
+			assertUnhurt(helper, husk, "The husk");
+			leave(player);
 		}).thenSucceed();
 	}
 
