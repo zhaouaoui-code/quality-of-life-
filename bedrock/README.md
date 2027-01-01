@@ -53,6 +53,7 @@ Mushroom huts, coffee trees, cafés, ferrite caves and corn mazes only appear on
 - [The Dash Katana](docs/katanadash.md)
 - [Purest iron boots](docs/boots.md)
 - [Ferrite caves and thermite](docs/ferrite.md)
+- [Ferrite blocks for building](docs/ferriteset.md)
 - [Corn, popcorn and the corn maze](docs/corn.md)
 
 Each page ends with a list of what is different from Java.

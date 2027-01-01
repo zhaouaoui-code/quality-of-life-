@@ -1,7 +1,7 @@
 // The blocks for building that are made of ferrite. Most tests put them beside blocks of the game with the same shape, in the same surroundings.
 import { BlockTypes, BlockVolume, Direction, GameMode, ItemStack, LiquidType, system } from "@minecraft/server";
 import { BACK, bothSolid, container, craft, LEFT, mine, put, scan, STAIRS, state, sweep, WAYS } from "./buildingtools.js";
-import { test } from "./harness.js";
+import { CLOSING, restartTest, test } from "./harness.js";
 
 const Q = "quality_of_life:", M = "minecraft:";
 // The names of the shapes, and what each of them is made of
@@ -559,6 +559,7 @@ test("a lot of walls at once", async (t) => {
                 await t.wait(i < 3 ? 3 : 20);
             }
             took[`${name} of ${wall}`] = { fill: filled - start, "first tick": next - filled, wrong: found };
+            if (wall === OURS) t.equal(found[5], 0, `walls of a ${name} that never became right`);
             t.fill(x1, 0, z1, x2, 7, z2, "minecraft:air");
             await t.wait(5);
         }
@@ -707,3 +708,36 @@ test("the same things press the plate as one of the game", async (t) => {
     await t.wait(6);
     t.equal(`${t.block(8, 0, 0).typeId} ${t.dropped(PLATE)}`, "minecraft:air 1", "a plate without ground");
 }, { ticks: 3000 });
+
+/** All blocks of the house below and what they look like. */
+const houseOf = (t) => [...new BlockVolume(t.at(-4, 0, -4), t.at(4, 3, 4)).getBlockLocationIterator()].map((at) => t.dimension.getBlock(at)).filter((block) => block.typeId.startsWith(Q))
+    .map((block) => [block.typeId, JSON.stringify(block.permutation.getAllStates()), block.isWaterlogged].join(" "));
+
+restartTest("a house and a button that is pressed are still there", async (t) => {
+    const player = t.player(0, 0, 0);
+    t.fill(-4, 0, -4, 4, 0, -4, OURS);
+    t.fill(-4, 1, -4, 0, 1, -4, `${Q}ferrite_wall`);
+    t.fill(-4, 0, -3, -4, 0, 4, `${Q}ferrite_tile_wall`);
+    CUBES.forEach((name, i) => t.set(i - 3, 2, -2, Q + name, name === "ferrite_pillar" ? { "minecraft:block_face": "north" } : undefined));
+    t.set(-2, 0, 0, `${Q}ferrite_tile_stairs`, { "minecraft:cardinal_direction": "north" });
+    t.set(-2, 0, 1, `${Q}ferrite_tile_stairs`, { "minecraft:cardinal_direction": "west" });
+    t.set(-2, 0, 3, `${Q}ferrite_tile_slab`, { [`${Q}double`]: true });
+    t.block(4, 0, -4).setWaterlogged(true);
+    t.set(0, 1, 3, `${Q}polished_ferrite`);
+    t.set(0, 1, 4, "minecraft:redstone_lamp");
+    t.set(3, 0, 3, PLATE);
+    await t.wait(6);
+    const house = houseOf(t);
+    t.set(0, 1, 2, BUTTON, { "minecraft:block_face": "north" });
+    await t.together();
+    await t.wait(CLOSING - 12);
+    await t.until(() => player.interactWithBlock(t.at(0, 1, 2), Direction.North) && state(t.block(0, 1, 2), "pressed"), 8, "the button goes in");
+    return { house, button: state(t.block(0, 1, 2), "pressed") };
+}, async (t, before) => {
+    await t.wait(40);
+    t.ok(before.house.length > 30, "there was no house");
+    t.equal(state(t.block(0, 1, 2), "pressed"), false, "the button is still in");
+    t.equal(t.block(0, 1, 4).typeId, "minecraft:redstone_lamp", "the lamp beside it");
+    t.set(0, 1, 2, "minecraft:air");
+    t.equal(houseOf(t).join("\n"), before.house.join("\n"), "the house");
+});

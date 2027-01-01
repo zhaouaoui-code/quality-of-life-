@@ -102,6 +102,10 @@ Smelt ferrite dust into **purest iron**. 2 ingots and a wave rod make a **Slash 
 
 Below every second cherry grove and every fifth pale garden lies a cave of dark **ferrite**. Look for an opening with moss and petals, or for a **small spike of thermite** in the grass. In its walls sits **iron ferrite**, and each piece smelts into a whole **purest iron ingot**. Normal **ores** are there too, in patches of cobblestone. **Thermite** turns into **lava** when burning gunpowder touches it, and lights all other thermite beside it. With cheats on, `/ferritecave` brings you to the nearest cave.
 
+### Ferrite blocks
+
+Ferrite is a stone to build with. Make it into **polished ferrite, ferrite bricks, round roof tiles, pillars, chiseled ferrite** with two crossed katanas and **ironbound ferrite** with corners of purest iron. There are **stairs, slabs and walls** too, a button and a pressure plate: 21 blocks altogether, by hand or on a stonecutter. On a roof of tile stairs the tiles always hang down the right way, also around corners.
+
 ### Purest iron boots
 
 Boots of **purest iron** let you **jump on water, twice**: run from the bank, jump, and press jump again above the water. That gets you across 12 blocks of it. They are as strong as iron boots.
@@ -148,6 +152,7 @@ Feed coffee berries to a **goat** to tame it. It follows you like a wolf and **r
 - New: corn, which grows on farmland from kernels and gets two blocks high, and corn stalks to build a maze of your own.
 - New: butter from a milk bucket, and popcorn in bundles, plain or buttered, from a furnace, a smoker or a campfire. Eating it gives the bundle back.
 - New: thermite. Burning gunpowder, lava or other burning thermite lights it, and it turns into lava.
+- New: 21 blocks for building out of ferrite: polished ferrite, bricks, cracked bricks, roof tiles, a pillar, chiseled ferrite with crossed katanas, ironbound ferrite, stairs, slabs and walls, a button and a pressure plate.
 - Fixed: a strong hit right after a weaker one did nothing to players. Now it adds what it is stronger, as in the normal game.
 - Fixed: resistors missed redstone signals that came through a block.
 - Fixed: copper wire could only be tapped on the wrong side when it led west or east.

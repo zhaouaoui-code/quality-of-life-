@@ -16,7 +16,7 @@ With cheats on, `/quality_of_life:ferritecave` (or `/ferritecave`) brings you to
 
 | Block | Mine it with | What it is for |
 | --- | --- | --- |
-| **Ferrite** | any pickaxe | To build with. It is as hard as tuff. |
+| **Ferrite** | any pickaxe | To build with. It is as hard as tuff, and [21 other blocks](ferriteset.md) are made of it. |
 | **Iron Ferrite** | a stone pickaxe or better | Smelt it in a furnace or blast furnace, and 1 makes 1 **purest iron ingot**. |
 | **Thermite** | any pickaxe | It turns into lava, see below. |
 
