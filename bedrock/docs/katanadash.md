@@ -73,6 +73,7 @@ Whoever you only go past doesn't burn and isn't pushed, and neither is anybody w
 - A boat or a shulker is as solid as a block in Bedrock. You jump past it in one go if there is room behind it, and otherwise it stops you.
 - If you use it in the air while it recharges, nothing says how long it still takes, because the game doesn't tell the add-on about it. You see the gray, and at a block it says "Ready again in 7 seconds".
 - You stay level above water and lava that are one block deep. In Java you go down into them.
+- Strength makes the cuts of a dash stronger, and Weakness makes them weaker. In Java they always do 6 damage and what the enchantments add.
 - Bleeding isn't an effect in Bedrock, so there is no icon for it in your inventory. You see the drops of blood.
 - Visitors of a world can dash, but they cut nobody, because they can't hurt anybody with a click either.
 - An animal or a golem that is angry with you only counts as an enemy once it has hit you, or you have hit it.
