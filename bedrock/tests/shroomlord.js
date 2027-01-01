@@ -688,13 +688,14 @@ test("his damage on other difficulties", async (t) => {
             // Only the attacks that are asked for, two blows on hard would be the end of the player. And he comes closer all the time.
             for (const attack of ["next_smash", "next_spores"]) tell(lord, attack, 100000);
             await t.wait(40);
+            // Right after poison a blow only takes what it does more than that.
+            player.removeEffect("poison");
             player.getComponent("minecraft:health").resetToMaxValue();
             lord.teleport(t.at(0.5, 0, 0.5), { facingLocation: t.at(0.5, 0, -9.5) });
             player.teleport(t.at(0.5, 0, act === "spores" ? -9.5 : -2.1));
             await t.wait(2);
             hurt.length = 0;
             tell(lord, act, 0);
-            // Poison from the spores before hurts too.
             const cause = act === "spores" ? EntityDamageCause.projectile : EntityDamageCause.entityAttack;
             const find = () => hurt.find((hit) => hit.cause === cause)?.damage;
             for (let i = 0; i < 60 && find() === undefined; i++) await t.wait(1);
