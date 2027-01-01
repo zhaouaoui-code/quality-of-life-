@@ -7,8 +7,8 @@ import { isBoss } from "../lib/who.js";
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
 
 const GOATS = { entityTypes: ["minecraft:goat"] };
-/** How hard it throws somebody back, and how much of that a young one can do. */
-const FORCE = 1.8, LIFT = 0.4, YOUNG = 0.4;
+/** How hard it throws somebody back, and how much of that a young one can do. Who is in the air already needs less to fly as far. */
+const FORCE = 3.6, IN_AIR = 0.55, LIFT = 0.4, YOUNG = 0.5;
 /** A ram dazes creepers for this many ticks, so that they aren't back before the goat can ram again. */
 const DAZED = 80;
 const SCREAMER = 1;
@@ -54,10 +54,11 @@ world.afterEvents.entityHitEntity.subscribe(({ damagingEntity: goat, hitEntity: 
         enemy.addEffect("slowness", DAZED, { amplifier: 3, showParticles: false });
     }
     const { x, z } = away(goat, enemy), force = FORCE * (goat.hasComponent("minecraft:is_baby") ? YOUNG : 1);
-    // The game pushes them too, but not when somebody else hit them right before. A tick later this push can be taken back, so that they always fly as far
+    // The game pushes them too, but not when somebody else hit them right before. Later that push can be taken back, so that they always fly as far
     system.run(() => {
         if (!enemy.isValid) return;
+        const speed = enemy.isOnGround ? force : force * IN_AIR;
         enemy.clearVelocity();
-        enemy.applyKnockback({ x: x * force, z: z * force }, LIFT);
+        enemy.applyKnockback({ x: x * speed, z: z * speed }, LIFT);
     });
 }, GOATS);

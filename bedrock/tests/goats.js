@@ -246,10 +246,8 @@ test("enemies always fly as far", async (t) => {
             await t.until(() => distance(one, cow) < 4, 200, "it comes near");
             p.attackEntity(cow);
         }
-        const speeds = [], ticks = system.runInterval(() => cow.isValid && speeds.push(`${cow.getVelocity().x.toFixed(2)} ${cow.getVelocity().y.toFixed(2)} ${cow.isOnGround ? "ground" : ""} ${t.relative(cow.location).x.toFixed(1)} ${t.relative(cow.location).y.toFixed(1)}`), 1);
         const { log } = await fight(t, one, cow, 60);
-        system.clearRun(ticks);
-        t.log(when, log, speeds.slice(log[0].tick - 3, log[0].tick + 25));
+        t.log(when, log);
         t.equal(log.length, 1, "rams");
         flew[when].push(log[0].flew);
         cow.remove();
@@ -320,8 +318,8 @@ test("goats on a lead", async (t) => {
         await look(100, `a blow of a ${from.typeId} for a ${to.typeId}`, far);
         t.equal(heads.length + rams(list).length, 0, "it goes for somebody who is far away and hit somebody");
     }
-    far.teleport(t.at(11.5, 0, 0.5));
     lead.unleash();
+    far.teleport(t.at(9.5, 0, 0.5));
     await t.until(() => rams(list).length, 200, "it rams the same one without a lead");
 }, { ticks: 2200 });
 
@@ -430,7 +428,7 @@ test("a young one", async (t) => {
 }, { ticks: 1200 });
 
 /** Whom it rams when its owner hit them. */
-const ATTACKED = { cow: true, zombie_pigman: true, goat: true, villager_v2: false, iron_golem: false, wolf: false, "goat of its owner": false, cat: false, horse: false, player: true };
+const ATTACKED = { cow: true, hoglin: true, shulker: true, slime: true, zombie_pigman: true, goat: true, villager_v2: false, iron_golem: false, wolf: false, "goat of its owner": false, cat: false, horse: false, player: true };
 test("what the owner attacks", async (t) => {
     const p = t.player(0, 0, 0), q = t.player(-15, 0, -15);
     await t.wait(20);
@@ -456,7 +454,7 @@ test("what the owner attacks", async (t) => {
         p.teleport(t.at(0.5, 0, 0.5));
         await t.wait(20);
     }
-}, { ticks: 3600 });
+}, { ticks: 4200 });
 
 test("who is left alone", async (t) => {
     const p = t.player(0, 0, 0);
