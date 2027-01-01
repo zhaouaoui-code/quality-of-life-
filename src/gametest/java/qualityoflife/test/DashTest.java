@@ -356,7 +356,7 @@ public class DashTest {
 			Vec3 way = client.dashNow(helper);
 			ends.put(obstacle.name, "%.2f blocks far and %.2f up".formatted(way.horizontalDistance(), way.y));
 
-			if (way.horizontalDistance() < obstacle.least || way.horizontalDistance() > obstacle.most || Math.abs(way.y - obstacle.height) > 0.02 || !player.level().noCollision(player) || Math.abs(way.z) > 0.01) {
+			if (way.horizontalDistance() < obstacle.least || way.horizontalDistance() > obstacle.most || Math.abs(way.y - obstacle.height) > 0.02 || !isFree(player) || Math.abs(way.z) > 0.01) {
 				wrong.add(obstacle.name + ": " + way);
 			}
 
@@ -409,7 +409,7 @@ public class DashTest {
 				double end = obstacle.height == 0.0 ? height : Math.max(height > 1.0 && obstacle.name.equals("one block") ? height : 0.0, obstacle.height);
 				ends.merge(obstacle.name, "%.2f far and %.2f high".formatted(way.horizontalDistance(), height + way.y), (first, second) -> first.equals(second) ? first : first + ", " + second);
 
-				if (way.horizontalDistance() < obstacle.least || way.horizontalDistance() > obstacle.most || Math.abs(height + way.y - end) > 0.02 || !player.level().noCollision(player)) {
+				if (way.horizontalDistance() < obstacle.least || way.horizontalDistance() > obstacle.most || Math.abs(height + way.y - end) > 0.02 || !isFree(player)) {
 					wrong.add(obstacle.name + " from " + height + " above the ground: " + way);
 				}
 			}
@@ -420,6 +420,11 @@ public class DashTest {
 		leave(player);
 		helper.assertTrue(wrong.isEmpty(), "Wrong: " + wrong);
 		helper.succeed();
+	}
+
+	/** Somebody who climbs out of a jump can be a hair lower than the top of the block, because the game rounds the height of a step. */
+	private static boolean isFree(Fighter player) {
+		return player.level().noCollision(player, player.getBoundingBox().deflate(1.0E-6));
 	}
 
 	private static BlockState fence() {
@@ -455,7 +460,7 @@ public class DashTest {
 			Vec3 end = helper.relativeVec(player.position());
 			least = Math.min(least, way);
 			most = Math.max(most, way);
-			helper.assertTrue(player.level().noCollision(player) && end.x >= 1.3 - 1.0E-5 && end.x <= 8.7 + 1.0E-5 && end.z >= 2.3 - 1.0E-5 && end.z <= 9.7 + 1.0E-5 && Math.abs(end.y - 1.0) < 1.0E-5, "With " + angle + " degrees they end at " + end);
+			helper.assertTrue(isFree(player) && end.x >= 1.3 - 1.0E-5 && end.x <= 8.7 + 1.0E-5 && end.z >= 2.3 - 1.0E-5 && end.z <= 9.7 + 1.0E-5 && Math.abs(end.y - 1.0) < 1.0E-5, "With " + angle + " degrees they end at " + end);
 		}
 
 		measured("in a room of 8 by 8 blocks a dash ends after %.1f to %.1f blocks".formatted(least, most));

@@ -759,13 +759,15 @@ public class DashPlaythroughTest extends Playthrough {
 				SlowConnection.CORRECTIONS.set(0);
 				ActionBar.text = "";
 				Vec3 before = place();
+				String text = "";
 				int taps = 0;
 
 				while (!isOn() && taps++ < 60) {
+					// It goes as soon as the dash begins.
+					text = ActionBar.text;
 					tap();
 				}
 
-				String text = ActionBar.text;
 				context.waitTicks(DashWay.TICKS);
 				double way = place().subtract(before).horizontalDistance();
 				context.waitTicks(2 * delay + 5);
