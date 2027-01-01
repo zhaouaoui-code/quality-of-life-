@@ -39,7 +39,7 @@ import qualityoflife.QualityOfLife;
 public record CoffeeTree() implements Feature {
 	public static final MapCodec<CoffeeTree> CODEC = MapCodec.unit(new CoffeeTree());
 	public static final ResourceKey<Feature> KEY = ResourceKey.create(Registries.FEATURE, QualityOfLife.id("coffee_tree"));
-	static final TreeGrower GROWER = new TreeGrower("coffee", WeightedList.of(), WeightedList.of(KEY), WeightedList.of(), KEY);
+	static final TreeGrower GROWER = new TreeGrower("coffee", WeightedList.of(KEY), WeightedList.of(), WeightedList.of(), null);
 
 	private static final ResourceKey<PlacedFeature> IN_SAVANNAS = ResourceKey.create(Registries.PLACED_FEATURE, QualityOfLife.id("coffee_trees_in_savannas"));
 	private static final ResourceKey<PlacedFeature> IN_JUNGLES = ResourceKey.create(Registries.PLACED_FEATURE, QualityOfLife.id("coffee_trees_in_jungles"));
@@ -110,22 +110,19 @@ public record CoffeeTree() implements Feature {
 	private static Map<BlockPos, BlockState> draw(Size size, BlockPos base, RandomSource random) {
 		Set<BlockPos> leaves = new HashSet<>();
 		BlockPos ring = base.above();
-		addSides(leaves, ring);
-		addCorners(leaves, ring, switch (size) {
-			case SMALL -> random.nextInt(2);
-			case MID -> 1 + random.nextInt(2);
-			case BIG -> 3 + random.nextInt(2);
-		}, random);
 		BlockPos top = base.above(size.trunk());
+		addSides(leaves, ring);
+		addCorners(leaves, ring, size == Size.BIG ? 3 + random.nextInt(2) : random.nextInt(3), random);
 		leaves.add(top);
 
 		if (size != Size.SMALL) {
 			addSides(leaves, ring.above());
 		}
 
-		if (size == Size.SMALL || size == Size.BIG && random.nextBoolean()) {
+		// One more, so that the crown leans to one side.
+		if (size == Size.SMALL || random.nextBoolean()) {
 			leaves.add(top.relative(Direction.Plane.HORIZONTAL.getRandomDirection(random)));
-		} else if (size == Size.BIG) {
+		} else {
 			addCorners(leaves, ring.above(), 1, random);
 		}
 

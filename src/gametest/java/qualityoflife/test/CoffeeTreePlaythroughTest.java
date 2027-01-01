@@ -264,7 +264,7 @@ public class CoffeeTreePlaythroughTest extends Playthrough {
 		String problem = trunk < 2 || trunk > 3 ? "a trunk of " + trunk
 				: !level.getBlockState(base.below()).is(BlockTags.SUBSTRATE_OVERWORLD) ? "it stands on " + level.getBlockState(base.below())
 				: !isLeaf.test(base.above(trunk)) ? "no top, but " + level.getBlockState(base.above(trunk))
-				: Direction.Plane.HORIZONTAL.stream().anyMatch(side -> !isLeaf.test(base.above().relative(side))) ? "a hole in the crown"
+				: Direction.Plane.HORIZONTAL.stream().anyMatch(side -> !isLeaf.test(base.above().relative(side)) && !isOtherTree(level.getBlockState(base.above().relative(side)))) ? "a hole in the crown"
 				: leaves < 6 ? leaves + " leaves"
 				: !level.getFluidState(base.above()).isEmpty() || Direction.Plane.HORIZONTAL.stream().anyMatch(side -> !level.getFluidState(base.above().relative(side)).isEmpty()) ? "it is in water" : null;
 
@@ -273,6 +273,11 @@ public class CoffeeTreePlaythroughTest extends Playthrough {
 		}
 
 		return new Tree(base, trunk, leaves);
+	}
+
+	/** A bigger tree that grew later may take the room of some of the leaves, as with all trees. */
+	private static boolean isOtherTree(BlockState state) {
+		return state.is(BlockTags.LOGS) || state.is(BlockTags.LEAVES);
 	}
 
 	private record View(Vec3 camera, Vec3 target, int trees) {
@@ -481,8 +486,12 @@ public class CoffeeTreePlaythroughTest extends Playthrough {
 		mine(clip, base);
 		lookAt(at(0.0, 1.2, 0.0));
 		// Within three seconds instead of a minute.
-		command("gamerule random_tick_speed 200");
-		roll(clip, 50);
+		command("gamerule random_tick_speed 400");
+
+		for (int i = 0; i < 60 && onServer(level -> BlockPos.betweenClosedStream(base.offset(-2, 0, -2), base.offset(2, 4, 2)).anyMatch(pos -> !level.getBlockState(pos).isAir())); i++) {
+			roll(clip, 1);
+		}
+
 		command("gamerule random_tick_speed 3");
 		context.getInput().holdKey(options -> options.keyUp);
 		roll(clip, 16);
@@ -799,6 +808,7 @@ public class CoffeeTreePlaythroughTest extends Playthrough {
 		context.getInput().pressKey(options -> options.keyUse);
 		roll(clip, 12);
 		check(isOpen(3, 1, 0), "The door is shut");
+		lookAt(at(3.43, 1.2, 0.0));
 		context.getInput().pressKey(options -> options.keyUse);
 		roll(clip, 12);
 		check(!isOpen(3, 1, 0), "The door is open");
@@ -827,24 +837,24 @@ public class CoffeeTreePlaythroughTest extends Playthrough {
 		});
 		context.waitTicks(20);
 		noon();
-		stand(at(0.0, 0.0, 9.0), at(-1.6, -0.1, 12.0), new ItemStack(CoffeeWood.BOAT_ITEM), new ItemStack(CoffeeWood.CHEST_BOAT_ITEM));
+		stand(at(0.0, 0.0, 9.2), at(-1.1, -0.1, 11.2), new ItemStack(CoffeeWood.BOAT_ITEM), new ItemStack(CoffeeWood.CHEST_BOAT_ITEM));
 		context.getInput().pressKey(options -> options.keyUse);
 		context.waitTicks(5);
-		lookAt(at(1.6, -0.1, 12.0));
+		lookAt(at(1.1, -0.1, 11.2));
 		context.getInput().pressKey(options -> options.keyHotbarSlots[1]);
 		context.waitTicks(3);
 		context.getInput().pressKey(options -> options.keyUse);
 		context.waitTicks(20);
 		List<AbstractBoat> boats = onServer(level -> level.getEntitiesOfClass(AbstractBoat.class, player().getBoundingBox().inflate(10.0)));
 		check(boats.size() == 2, "There are " + boats);
-		watch(at(0.2, 2.0, 8.6), at(0.0, 0.0, 12.0));
+		watch(at(0.2, 2.0, 7.8), at(0.0, 0.0, 11.2));
 		photograph("coffee-boats-on-water");
-		watch(at(-4.5, 1.2, 12.5), at(0.0, 0.0, 12.0));
+		watch(at(-4.5, 1.2, 12.0), at(0.0, 0.0, 11.2));
 		photograph("coffee-boats-from-the-side");
-		watch(at(0.0, 4.5, 11.5), at(0.0, 0.0, 12.0));
+		watch(at(0.0, 4.5, 10.7), at(0.0, 0.0, 11.2));
 		photograph("coffee-boats-from-above");
 
-		stand(at(0.0, 0.0, 9.0), at(-1.6, 0.2, 12.0));
+		stand(at(-0.6, 0.0, 9.2), at(-1.1, 0.2, 11.2));
 		context.getInput().pressKey(options -> options.keyHotbarSlots[4]);
 		context.getInput().pressKey(options -> options.keyUse);
 		context.waitTicks(5);

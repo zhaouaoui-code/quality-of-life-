@@ -69,7 +69,9 @@ public class CoffeeWoodGapTest {
 	}
 
 	private void finish(GameTestHelper helper) {
-		helper.assertTrue(this.gaps.isEmpty(), "Coffee wood differs from poplar:\n" + String.join("\n", this.gaps));
+		String found = String.join("\n", this.gaps);
+		this.gaps.clear();
+		helper.assertTrue(found.isEmpty(), "Coffee wood differs from poplar:\n" + found);
 		helper.succeed();
 	}
 

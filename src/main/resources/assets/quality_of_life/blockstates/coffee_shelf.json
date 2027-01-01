@@ -40,8 +40,14 @@
         "model": "quality_of_life:block/coffee_shelf_unpowered"
       },
       "when": {
-        "facing": "north",
-        "powered": "false"
+        "AND": [
+          {
+            "facing": "north"
+          },
+          {
+            "powered": "false"
+          }
+        ]
       }
     },
     {
@@ -50,8 +56,14 @@
         "y": 90
       },
       "when": {
-        "facing": "east",
-        "powered": "false"
+        "AND": [
+          {
+            "facing": "east"
+          },
+          {
+            "powered": "false"
+          }
+        ]
       }
     },
     {
@@ -60,8 +72,14 @@
         "y": 180
       },
       "when": {
-        "facing": "south",
-        "powered": "false"
+        "AND": [
+          {
+            "facing": "south"
+          },
+          {
+            "powered": "false"
+          }
+        ]
       }
     },
     {
@@ -70,8 +88,14 @@
         "y": 270
       },
       "when": {
-        "facing": "west",
-        "powered": "false"
+        "AND": [
+          {
+            "facing": "west"
+          },
+          {
+            "powered": "false"
+          }
+        ]
       }
     },
     {
@@ -79,9 +103,17 @@
         "model": "quality_of_life:block/coffee_shelf_unconnected"
       },
       "when": {
-        "facing": "north",
-        "powered": "true",
-        "side_chain": "unconnected"
+        "AND": [
+          {
+            "facing": "north"
+          },
+          {
+            "powered": "true"
+          },
+          {
+            "side_chain": "unconnected"
+          }
+        ]
       }
     },
     {
@@ -90,9 +122,17 @@
         "y": 90
       },
       "when": {
-        "facing": "east",
-        "powered": "true",
-        "side_chain": "unconnected"
+        "AND": [
+          {
+            "facing": "east"
+          },
+          {
+            "powered": "true"
+          },
+          {
+            "side_chain": "unconnected"
+          }
+        ]
       }
     },
     {
@@ -101,9 +141,17 @@
         "y": 180
       },
       "when": {
-        "facing": "south",
-        "powered": "true",
-        "side_chain": "unconnected"
+        "AND": [
+          {
+            "facing": "south"
+          },
+          {
+            "powered": "true"
+          },
+          {
+            "side_chain": "unconnected"
+          }
+        ]
       }
     },
     {
@@ -112,9 +160,17 @@
         "y": 270
       },
       "when": {
-        "facing": "west",
-        "powered": "true",
-        "side_chain": "unconnected"
+        "AND": [
+          {
+            "facing": "west"
+          },
+          {
+            "powered": "true"
+          },
+          {
+            "side_chain": "unconnected"
+          }
+        ]
       }
     },
     {
@@ -122,9 +178,17 @@
         "model": "quality_of_life:block/coffee_shelf_left"
       },
       "when": {
-        "facing": "north",
-        "powered": "true",
-        "side_chain": "left"
+        "AND": [
+          {
+            "facing": "north"
+          },
+          {
+            "powered": "true"
+          },
+          {
+            "side_chain": "left"
+          }
+        ]
       }
     },
     {
@@ -133,9 +197,17 @@
         "y": 90
       },
       "when": {
-        "facing": "east",
-        "powered": "true",
-        "side_chain": "left"
+        "AND": [
+          {
+            "facing": "east"
+          },
+          {
+            "powered": "true"
+          },
+          {
+            "side_chain": "left"
+          }
+        ]
       }
     },
     {
@@ -144,9 +216,17 @@
         "y": 180
       },
       "when": {
-        "facing": "south",
-        "powered": "true",
-        "side_chain": "left"
+        "AND": [
+          {
+            "facing": "south"
+          },
+          {
+            "powered": "true"
+          },
+          {
+            "side_chain": "left"
+          }
+        ]
       }
     },
     {
@@ -155,9 +235,17 @@
         "y": 270
       },
       "when": {
-        "facing": "west",
-        "powered": "true",
-        "side_chain": "left"
+        "AND": [
+          {
+            "facing": "west"
+          },
+          {
+            "powered": "true"
+          },
+          {
+            "side_chain": "left"
+          }
+        ]
       }
     },
     {
@@ -165,9 +253,17 @@
         "model": "quality_of_life:block/coffee_shelf_center"
       },
       "when": {
-        "facing": "north",
-        "powered": "true",
-        "side_chain": "center"
+        "AND": [
+          {
+            "facing": "north"
+          },
+          {
+            "powered": "true"
+          },
+          {
+            "side_chain": "center"
+          }
+        ]
       }
     },
     {
@@ -176,9 +272,17 @@
         "y": 90
       },
       "when": {
-        "facing": "east",
-        "powered": "true",
-        "side_chain": "center"
+        "AND": [
+          {
+            "facing": "east"
+          },
+          {
+            "powered": "true"
+          },
+          {
+            "side_chain": "center"
+          }
+        ]
       }
     },
     {
@@ -187,9 +291,17 @@
         "y": 180
       },
       "when": {
-        "facing": "south",
-        "powered": "true",
-        "side_chain": "center"
+        "AND": [
+          {
+            "facing": "south"
+          },
+          {
+            "powered": "true"
+          },
+          {
+            "side_chain": "center"
+          }
+        ]
       }
     },
     {
@@ -198,9 +310,17 @@
         "y": 270
       },
       "when": {
-        "facing": "west",
-        "powered": "true",
-        "side_chain": "center"
+        "AND": [
+          {
+            "facing": "west"
+          },
+          {
+            "powered": "true"
+          },
+          {
+            "side_chain": "center"
+          }
+        ]
       }
     },
     {
@@ -208,9 +328,17 @@
         "model": "quality_of_life:block/coffee_shelf_right"
       },
       "when": {
-        "facing": "north",
-        "powered": "true",
-        "side_chain": "right"
+        "AND": [
+          {
+            "facing": "north"
+          },
+          {
+            "powered": "true"
+          },
+          {
+            "side_chain": "right"
+          }
+        ]
       }
     },
     {
@@ -219,9 +347,17 @@
         "y": 90
       },
       "when": {
-        "facing": "east",
-        "powered": "true",
-        "side_chain": "right"
+        "AND": [
+          {
+            "facing": "east"
+          },
+          {
+            "powered": "true"
+          },
+          {
+            "side_chain": "right"
+          }
+        ]
       }
     },
     {
@@ -230,9 +366,17 @@
         "y": 180
       },
       "when": {
-        "facing": "south",
-        "powered": "true",
-        "side_chain": "right"
+        "AND": [
+          {
+            "facing": "south"
+          },
+          {
+            "powered": "true"
+          },
+          {
+            "side_chain": "right"
+          }
+        ]
       }
     },
     {
@@ -241,9 +385,17 @@
         "y": 270
       },
       "when": {
-        "facing": "west",
-        "powered": "true",
-        "side_chain": "right"
+        "AND": [
+          {
+            "facing": "west"
+          },
+          {
+            "powered": "true"
+          },
+          {
+            "side_chain": "right"
+          }
+        ]
       }
     }
   ]
