@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "quality_of_life:block/coffee_log_3",
+    "side": "quality_of_life:block/coffee_log_3"
+  }
+}

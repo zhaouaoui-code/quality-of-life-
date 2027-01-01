@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/fence_post",
+  "textures": {
+    "texture": "quality_of_life:block/coffee_planks_2"
+  }
+}

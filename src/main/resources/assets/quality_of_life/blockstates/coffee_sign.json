@@ -1,0 +1,64 @@
+{
+  "variants": {
+    "rotation=0": {
+      "model": "quality_of_life:block/coffee_sign_rot_0"
+    },
+    "rotation=1": {
+      "model": "quality_of_life:block/coffee_sign_rot_1"
+    },
+    "rotation=2": {
+      "model": "quality_of_life:block/coffee_sign_rot_2"
+    },
+    "rotation=3": {
+      "model": "quality_of_life:block/coffee_sign_rot_3"
+    },
+    "rotation=4": {
+      "model": "quality_of_life:block/coffee_sign_rot_0",
+      "y": 90
+    },
+    "rotation=5": {
+      "model": "quality_of_life:block/coffee_sign_rot_1",
+      "y": 90
+    },
+    "rotation=6": {
+      "model": "quality_of_life:block/coffee_sign_rot_2",
+      "y": 90
+    },
+    "rotation=7": {
+      "model": "quality_of_life:block/coffee_sign_rot_3",
+      "y": 90
+    },
+    "rotation=8": {
+      "model": "quality_of_life:block/coffee_sign_rot_0",
+      "y": 180
+    },
+    "rotation=9": {
+      "model": "quality_of_life:block/coffee_sign_rot_1",
+      "y": 180
+    },
+    "rotation=10": {
+      "model": "quality_of_life:block/coffee_sign_rot_2",
+      "y": 180
+    },
+    "rotation=11": {
+      "model": "quality_of_life:block/coffee_sign_rot_3",
+      "y": 180
+    },
+    "rotation=12": {
+      "model": "quality_of_life:block/coffee_sign_rot_0",
+      "y": 270
+    },
+    "rotation=13": {
+      "model": "quality_of_life:block/coffee_sign_rot_1",
+      "y": 270
+    },
+    "rotation=14": {
+      "model": "quality_of_life:block/coffee_sign_rot_2",
+      "y": 270
+    },
+    "rotation=15": {
+      "model": "quality_of_life:block/coffee_sign_rot_3",
+      "y": 270
+    }
+  }
+}

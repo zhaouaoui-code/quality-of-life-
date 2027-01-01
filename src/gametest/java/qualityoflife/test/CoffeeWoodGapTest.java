@@ -38,7 +38,6 @@ import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.grower.TreeGrower;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.pathfinder.PathComputationType;
 
@@ -70,7 +69,7 @@ public class CoffeeWoodGapTest {
 	}
 
 	private void finish(GameTestHelper helper) {
-		this.gaps.forEach(gap -> System.out.println("PLAYTHROUGH note: gap: " + gap));
+		helper.assertTrue(this.gaps.isEmpty(), "Coffee wood differs from poplar:\n" + String.join("\n", this.gaps));
 		helper.succeed();
 	}
 
@@ -109,31 +108,15 @@ public class CoffeeWoodGapTest {
 					}
 				}
 			}
-
-			for (String model : List.of("poplar_sign_rot_0", "poplar_sign_rot_1", "poplar_wall_sign", "poplar_hanging_sign_rot_0", "poplar_hanging_sign_rot_1", "poplar_hanging_sign_attached_rot_0", "poplar_wall_hanging_sign")) {
-				Path file = root.resolve("assets/minecraft/models/block/" + model + ".json");
-
-				while (Files.exists(file)) {
-					JsonObject json = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
-
-					if (json.has("elements")) {
-						for (JsonElement element : json.getAsJsonArray("elements")) {
-							System.out.println("PLAYTHROUGH note: pictures of " + model + ": " + element.toString().replaceAll("\"(texture|cullface|shade)\":\"?[a-z#]*\"?,?", ""));
-						}
-					}
-
-					file = json.has("parent") ? root.resolve("assets/minecraft/models/" + json.get("parent").getAsString().replace("minecraft:", "") + ".json") : root.resolve("nothing");
-				}
-			}
 		}
 
-		System.out.println("PLAYTHROUGH note: compared " + compared + " files of poplar with those of coffee");
+		helper.assertTrue(compared > 150, "Only " + compared + " files of poplar were found");
 		finish(helper);
 	}
 
 	private static String shorten(String text) {
 		String flat = text.replaceAll("\\s+", "");
-		return flat.substring(0, Math.min(flat.length(), 380));
+		return flat.substring(0, Math.min(flat.length(), 200));
 	}
 
 	private static String size(Path file) throws IOException {
@@ -144,6 +127,19 @@ public class CoffeeWoodGapTest {
 	}
 
 	private void compare(String where, JsonElement expected, JsonElement found) {
+		if (expected instanceof JsonObject && found instanceof JsonArray looks) {
+			// Some blocks have four looks.
+			expect(looks.size() == 4, where + " has " + looks.size() + " looks");
+
+			for (int i = 0; i < looks.size(); i++) {
+				JsonObject look = looks.get(i).getAsJsonObject().deepCopy();
+				look.addProperty("model", look.get("model").getAsString().replaceFirst("_" + i + "$", ""));
+				compare(where, expected, look);
+			}
+
+			return;
+		}
+
 		if (expected instanceof JsonObject object && found instanceof JsonObject other) {
 			TreeSet<String> keys = new TreeSet<>(object.keySet());
 			keys.addAll(other.keySet());
@@ -182,20 +178,6 @@ public class CoffeeWoodGapTest {
 				this.gaps.add(twin(id) + " is not in " + registry.key().identifier() + " #" + tag.key().location());
 			}
 		});
-	}
-
-	@GameTest
-	public void grower(GameTestHelper helper) throws ReflectiveOperationException {
-		for (TreeGrower grower : List.of(TreeGrower.OAK, TreeGrower.JUNGLE, TreeGrower.CHERRY, TreeGrower.POPLAR, TreeGrower.PALE_OAK)) {
-			for (java.lang.reflect.Field field : TreeGrower.class.getDeclaredFields()) {
-				if (!java.lang.reflect.Modifier.isStatic(field.getModifiers())) {
-					field.setAccessible(true);
-					System.out.println("PLAYTHROUGH note: grower " + field.getName() + " = " + field.get(grower));
-				}
-			}
-		}
-
-		helper.succeed();
 	}
 
 	/** Everything else that the game knows about its blocks and items. */

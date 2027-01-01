@@ -1,16 +1,58 @@
 {
   "variants": {
-    "axis=x": {
-      "model": "quality_of_life:block/coffee_wood",
-      "x": 90,
-      "y": 90
-    },
-    "axis=y": {
-      "model": "quality_of_life:block/coffee_wood"
-    },
-    "axis=z": {
-      "model": "quality_of_life:block/coffee_wood",
-      "x": 90
-    }
+    "axis=x": [
+      {
+        "model": "quality_of_life:block/coffee_wood",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "quality_of_life:block/coffee_wood_1",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "quality_of_life:block/coffee_wood_2",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "quality_of_life:block/coffee_wood_3",
+        "x": 90,
+        "y": 90
+      }
+    ],
+    "axis=y": [
+      {
+        "model": "quality_of_life:block/coffee_wood"
+      },
+      {
+        "model": "quality_of_life:block/coffee_wood_1"
+      },
+      {
+        "model": "quality_of_life:block/coffee_wood_2"
+      },
+      {
+        "model": "quality_of_life:block/coffee_wood_3"
+      }
+    ],
+    "axis=z": [
+      {
+        "model": "quality_of_life:block/coffee_wood",
+        "x": 90
+      },
+      {
+        "model": "quality_of_life:block/coffee_wood_1",
+        "x": 90
+      },
+      {
+        "model": "quality_of_life:block/coffee_wood_2",
+        "x": 90
+      },
+      {
+        "model": "quality_of_life:block/coffee_wood_3",
+        "x": 90
+      }
+    ]
   }
 }

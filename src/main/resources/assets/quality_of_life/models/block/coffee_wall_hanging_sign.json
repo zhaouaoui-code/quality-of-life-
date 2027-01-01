@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/template_wall_hanging_sign",
+  "textures": {
+    "all": "quality_of_life:block/coffee_hanging_sign",
+    "particle": "quality_of_life:block/stripped_coffee_log"
+  }
+}

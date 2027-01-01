@@ -10,6 +10,7 @@
 			"qualityoflife.test.BaristaTest",
 			"qualityoflife.test.BrokenItemsTest",
 			"qualityoflife.test.CoffeeTest",
+			"qualityoflife.test.CoffeeTreeTest",
 			"qualityoflife.test.CoffeeWoodGapTest",
 			"qualityoflife.test.DynamiteTest",
 			"qualityoflife.test.ElementalTest",
@@ -44,6 +45,7 @@
 		],
 		"fabric-client-gametest": [
 			"qualityoflife.test.CoffeePlaythroughTest",
+			"qualityoflife.test.CoffeeTreePlaythroughTest",
 			"qualityoflife.test.ElementalPlaythroughTest",
 			"qualityoflife.test.FrenchPressPlaythroughTest",
 			"qualityoflife.test.GoatPlaythroughTest",

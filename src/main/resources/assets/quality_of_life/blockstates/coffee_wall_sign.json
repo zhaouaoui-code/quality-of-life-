@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "quality_of_life:block/coffee_wall_sign",
+      "y": 180
+    },
+    "facing=east": {
+      "model": "quality_of_life:block/coffee_wall_sign",
+      "y": 270
+    },
+    "facing=south": {
+      "model": "quality_of_life:block/coffee_wall_sign"
+    },
+    "facing=west": {
+      "model": "quality_of_life:block/coffee_wall_sign",
+      "y": 90
+    }
+  }
+}

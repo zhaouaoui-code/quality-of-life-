@@ -1,45 +1,121 @@
 {
   "multipart": [
     {
-      "apply": {
-        "model": "quality_of_life:block/coffee_fence_post"
-      }
+      "apply": [
+        {
+          "model": "quality_of_life:block/coffee_fence_post"
+        },
+        {
+          "model": "quality_of_life:block/coffee_fence_post_1"
+        },
+        {
+          "model": "quality_of_life:block/coffee_fence_post_2"
+        },
+        {
+          "model": "quality_of_life:block/coffee_fence_post_3"
+        }
+      ]
     },
     {
-      "apply": {
-        "model": "quality_of_life:block/coffee_fence_side",
-        "uvlock": true
-      },
+      "apply": [
+        {
+          "model": "quality_of_life:block/coffee_fence_side",
+          "uvlock": true
+        },
+        {
+          "model": "quality_of_life:block/coffee_fence_side_1",
+          "uvlock": true
+        },
+        {
+          "model": "quality_of_life:block/coffee_fence_side_2",
+          "uvlock": true
+        },
+        {
+          "model": "quality_of_life:block/coffee_fence_side_3",
+          "uvlock": true
+        }
+      ],
       "when": {
         "north": "true"
       }
     },
     {
-      "apply": {
-        "model": "quality_of_life:block/coffee_fence_side",
-        "y": 90,
-        "uvlock": true
-      },
+      "apply": [
+        {
+          "model": "quality_of_life:block/coffee_fence_side",
+          "y": 90,
+          "uvlock": true
+        },
+        {
+          "model": "quality_of_life:block/coffee_fence_side_1",
+          "y": 90,
+          "uvlock": true
+        },
+        {
+          "model": "quality_of_life:block/coffee_fence_side_2",
+          "y": 90,
+          "uvlock": true
+        },
+        {
+          "model": "quality_of_life:block/coffee_fence_side_3",
+          "y": 90,
+          "uvlock": true
+        }
+      ],
       "when": {
         "east": "true"
       }
     },
     {
-      "apply": {
-        "model": "quality_of_life:block/coffee_fence_side",
-        "y": 180,
-        "uvlock": true
-      },
+      "apply": [
+        {
+          "model": "quality_of_life:block/coffee_fence_side",
+          "y": 180,
+          "uvlock": true
+        },
+        {
+          "model": "quality_of_life:block/coffee_fence_side_1",
+          "y": 180,
+          "uvlock": true
+        },
+        {
+          "model": "quality_of_life:block/coffee_fence_side_2",
+          "y": 180,
+          "uvlock": true
+        },
+        {
+          "model": "quality_of_life:block/coffee_fence_side_3",
+          "y": 180,
+          "uvlock": true
+        }
+      ],
       "when": {
         "south": "true"
       }
     },
     {
-      "apply": {
-        "model": "quality_of_life:block/coffee_fence_side",
-        "y": 270,
-        "uvlock": true
-      },
+      "apply": [
+        {
+          "model": "quality_of_life:block/coffee_fence_side",
+          "y": 270,
+          "uvlock": true
+        },
+        {
+          "model": "quality_of_life:block/coffee_fence_side_1",
+          "y": 270,
+          "uvlock": true
+        },
+        {
+          "model": "quality_of_life:block/coffee_fence_side_2",
+          "y": 270,
+          "uvlock": true
+        },
+        {
+          "model": "quality_of_life:block/coffee_fence_side_3",
+          "y": 270,
+          "uvlock": true
+        }
+      ],
       "when": {
         "west": "true"
       }

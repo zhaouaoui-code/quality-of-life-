@@ -12,6 +12,7 @@ import net.fabricmc.fabric.api.registry.FlammableBlockRegistry;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Registry;
 import net.minecraft.core.dispenser.BoatDispenseItemBehavior;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -29,6 +30,7 @@ import net.minecraft.world.item.HangingSignItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.StandingAndWallBlockItem;
+import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ButtonBlock;
@@ -69,7 +71,7 @@ public final class CoffeeWood {
 
 	public static final Block LEAVES = registerBlock("coffee_leaves", CoffeeLeavesBlock::new, like(Blocks.OAK_LEAVES), BlockItem::new, plant());
 	public static final Block SAPLING = registerBlock("coffee_sapling", properties -> new SaplingBlock(CoffeeTree.GROWER, properties), like(Blocks.OAK_SAPLING), BlockItem::new,
-			plant().cookingFuel(ContextIntProviders.COOKING_TIME_WOOD_ITEMS_SMALL));
+			plant().cookingFuel(ContextIntProviders.COOKING_TIME_DRY_PLANTS));
 	public static final Block POTTED_SAPLING = registerBlock("potted_coffee_sapling", properties -> new FlowerPotBlock(SAPLING, properties), like(Blocks.POTTED_OAK_SAPLING));
 
 	public static final Block LOG = registerBlock("coffee_log", RotatedPillarBlock::new, like(Blocks.POPLAR_LOG)
@@ -88,8 +90,9 @@ public final class CoffeeWood {
 	public static final Block TRAPDOOR = registerBlock("coffee_trapdoor", properties -> new TrapDoorBlock(SET, properties), like(Blocks.POPLAR_TRAPDOOR).mapColor(INSIDE), BlockItem::new, blockFuel());
 	public static final Block PRESSURE_PLATE = registerBlock("coffee_pressure_plate", properties -> new PressurePlateBlock(SET, properties), like(Blocks.POPLAR_PRESSURE_PLATE).mapColor(INSIDE), BlockItem::new, blockFuel());
 	public static final Block BUTTON = registerBlock("coffee_button", properties -> new ButtonBlock(SET, TICKS_PRESSED, properties), like(Blocks.POPLAR_BUTTON), BlockItem::new,
-			new Item.Properties().cookingFuel(ContextIntProviders.COOKING_TIME_WOOD_ITEMS_SMALL));
-	public static final Block SHELF = registerBlock("coffee_shelf", ShelfBlock::new, like(Blocks.POPLAR_SHELF).mapColor(INSIDE), BlockItem::new, blockFuel());
+			new Item.Properties().cookingFuel(ContextIntProviders.COOKING_TIME_WOOD_ITEMS_EXTRA_SMALL));
+	public static final Block SHELF = registerBlock("coffee_shelf", ShelfBlock::new, like(Blocks.POPLAR_SHELF).mapColor(INSIDE), BlockItem::new,
+			blockFuel().component(DataComponents.CONTAINER, ItemContainerContents.EMPTY));
 
 	public static final Block WALL_SIGN = registerBlock("coffee_wall_sign", properties -> new WallSignBlock(TYPE, properties), onWall("coffee_sign", Blocks.POPLAR_WALL_SIGN));
 	public static final Block SIGN = registerBlock("coffee_sign", properties -> new StandingSignBlock(TYPE, properties), like(Blocks.POPLAR_SIGN).mapColor(INSIDE),

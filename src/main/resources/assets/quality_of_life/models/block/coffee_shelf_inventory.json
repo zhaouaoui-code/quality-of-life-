@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/template_shelf_inventory",
+  "textures": {
+    "all": "quality_of_life:block/coffee_shelf",
+    "particle": "quality_of_life:block/stripped_coffee_log"
+  }
+}
