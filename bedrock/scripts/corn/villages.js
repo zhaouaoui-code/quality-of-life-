@@ -4,16 +4,15 @@ import { isNearLand } from "../lib/buildings.js";
 
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
 /** The corner of the chunk in which a village starts. @typedef {{x: number, z: number}} Place */
-/** Everything that is needed to build a maze, or to go on with one that is half done: its middle, how it is turned, the number that its ways are made of, how high the ground is (see ground.js) and whose wood it has. @typedef {{middle: Place, turn: number, number: number, low: number, heights: string, wood: string}} Plan */
+/** Everything that is needed to build a maze, or to go on with one that is half done: its middle, how it is turned, the number that its ways are made of, and how high the ground is (see building.js). @typedef {{middle: Place, turn: number, number: number, low: number, heights: string}} Plan */
 /** A maze that stands there: in front of its entrance one stands, and looks there. @typedef {{feet: Vector3, sight: Vector3, middle: Vector3}} Maze */
 /** @typedef {{plan: Plan}} Half */
 
 /** As in the game, in chunks: one village in every square of so many, if the land is right. */
 const SPACING = 34, SEPARATION = 8, SALT = 10387312n;
 const SQUARE = SPACING * 16;
-/** The villages of these have mazes, and of this wood are their fences. Those in the snow, in deserts and in savannas have none. @type {Record<string, string>} */
-export const WOODS = { "minecraft:plains": "oak", "minecraft:sunflower_plains": "oak", "minecraft:meadow": "oak", "minecraft:taiga": "spruce", "minecraft:taiga_hills": "spruce" };
-const BIOMES = Object.keys(WOODS);
+/** The villages of these have mazes. Those in the snow, in deserts and in savannas have none. */
+export const BIOMES = ["plains", "sunflower_plains", "meadow", "taiga", "taiga_hills"].map((name) => `minecraft:${name}`);
 /** How near such land has to be, as far as one can tell before the village is loaded. */
 const NEAR = 32;
 

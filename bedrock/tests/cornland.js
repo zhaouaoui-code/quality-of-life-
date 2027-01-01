@@ -29,7 +29,7 @@ export async function ask(t, what, question) {
 const names = (text) => new Set(text.trim().split(/\s+/));
 /** What one walks through. */
 const OPEN = names("air short_grass tall_grass fern large_fern bush firefly_bush short_dry_grass tall_dry_grass leaf_litter pink_petals wildflowers snow_layer dandelion poppy azure_bluet cornflower oxeye_daisy sunflower lilac rose_bush peony allium red_tulip orange_tulip white_tulip pink_tulip lily_of_the_valley brown_mushroom red_mushroom vine sweet_berry_bush");
-const SOIL = names("grass_block dirt coarse_dirt dirt_with_roots podzol"), ON_WAYS = names("coarse_dirt dirt_with_roots dirt");
+const SOIL = names("grass_block dirt coarse_dirt dirt_with_roots podzol"), ON_WAYS = names("coarse_dirt dirt");
 const WET = names("water flowing_water lava flowing_lava");
 const isLeaves = (type) => type.endsWith("_leaves");
 const WAYS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -73,7 +73,7 @@ export function inspect({ feet, middle }) {
         for (let y = middle.y - 9; y <= middle.y + 12; y++) {
             const block = dimension.getBlock({ x, y, z }), type = block.typeId.replace(M, "");
             if (block.typeId === STALKS) pieces.push(block);
-            else if (["hay_block", "lit_pumpkin", "carved_pumpkin", "barrel", "oak_fence", "spruce_fence"].includes(type)) things[type] = (things[type] ?? 0) + 1;
+            else if (["hay_block", "lit_pumpkin", "carved_pumpkin", "barrel", "oak_fence"].includes(type)) things[type] = (things[type] ?? 0) + 1;
             else if (/_log$|_wood$/.test(type)) wrong.push(`${type} at ${x} ${y} ${z}`);
         }
         if (!pieces.length) continue;
@@ -120,10 +120,10 @@ export function inspect({ feet, middle }) {
         grounds.set(key(x, z), at.y - 1);
         const floor = typeAt(x, at.y - 1, z);
         if (!ON_WAYS.has(floor)) wrong.push(`a way of ${floor} at ${x} ${at.y - 1} ${z}`);
-        for (let up = 0; up < HIGH; up++) if (typeAt(x, at.y + up, z) !== "air") wrong.push(`${typeAt(x, at.y + up, z)} on a way at ${x} ${at.y + up} ${z}`);
+        for (let up = 0; up < HIGH; up++) if (typeAt(x, at.y + up, z) !== "air" && !(up === 2 && typeAt(x, at.y + up, z) === "oak_fence")) wrong.push(`${typeAt(x, at.y + up, z)} on a way at ${x} ${at.y + up} ${z}`);
     }
-    if (taken < 9 || taken > 10) wrong.push(`${taken} places on the ways can't be reached`);
-    if (things.hay_block !== 5 || things.carved_pumpkin !== 1 || things.barrel !== 1 || (things.oak_fence ?? things.spruce_fence) !== 3 || ![3, 4].includes(things.lit_pumpkin)) wrong.push(`it has ${JSON.stringify(things)}`);
+    if (taken < 6 || taken > 9) wrong.push(`${taken} places on the ways can't be reached`);
+    if (things.hay_block !== 5 || things.carved_pumpkin !== 1 || things.barrel !== 1 || things.oak_fence !== 3 || ![3, 4].includes(things.lit_pumpkin)) wrong.push(`it has ${JSON.stringify(things)}`);
     const goal = [...WAYS, [0, 0], [1, 1], [-1, -1], [1, -1], [-1, 1]].map(([a, c]) => far.get(key(middle.x + a, middle.z + c))).filter(Boolean).sort((a, b) => a.steps - b.steps)[0];
     if (!goal) wrong.push("no way leads to the middle");
     const route = [];

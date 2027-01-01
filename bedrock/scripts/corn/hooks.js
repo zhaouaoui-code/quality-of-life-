@@ -11,10 +11,10 @@ import { candidates, leveled } from "./site.js";
 import { recall, remember, villagesAround } from "./villages.js";
 
 /** Builds a maze at any place, or only a part of it, as if the world was closed in the middle of it. @param {any} question */
-async function buildAt({ middle, turn, number, wood = "oak", steps = Infinity, village }) {
+async function buildAt({ middle, turn, number, steps = Infinity, village }) {
     const dimension = world.getDimension("overworld"), ground = new Ground(dimension, { x: (middle.x >> 4) * 16 - 32, z: (middle.z >> 4) * 16 - 32 }, 80);
     await slowly(ground.read());
-    const found = await slowly(planAt(ground, { middle, turn }, { number, wood }));
+    const found = await slowly(planAt(ground, { middle, turn }, number));
     if (!found) return null;
     if (village) remember(village, { plan: found.plan });
     clear(dimension, found.felled);
@@ -33,7 +33,7 @@ async function examine({ x, z }) {
         await slowly(ground.read());
         const places = await slowly(candidates(ground, new Dice(1))), level = places.filter((place) => leveled(ground, place));
         let free = 0;
-        for (const place of level) if (await slowly(planAt(ground, place, { number: 1, wood: "oak" }))) free++;
+        for (const place of level) if (await slowly(planAt(ground, place, 1))) free++;
         found = { houses: ground.houses, fresh: ground.isNew.reduce((sum, one) => sum + one, 0) / ground.isNew.length, places: places.length, level: level.length, free };
     }, 96);
     return found;

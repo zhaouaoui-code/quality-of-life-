@@ -4,7 +4,7 @@ import { Dice, mix } from "../ferrite/dice.js";
 import { TURNS } from "../lib/buildings.js";
 import { blockAt } from "../lib/places.js";
 import { isGround, isLeaves, isPlant } from "./ground.js";
-import { MIDDLE, ROOM, SIZE, makeMaze } from "./maze.js";
+import { MIDDLE, SIZE, makeMaze } from "./maze.js";
 import { AREA, DEEP, WIDE, inWorld } from "./site.js";
 import { STALKS } from "./stalks.js";
 
@@ -15,10 +15,12 @@ import { STALKS } from "./stalks.js";
 
 /** One of so many stalks in the middle has ears, so that a maze gives about 50 corn. */
 const EARS = 6;
-/** One of so many blocks on the ways is dirt. */
+/** One of so many blocks of the ground is dirt. On coarse dirt no grass grows, so that it has to be below the outer corn. */
 const DIRT = 3;
 /** How high the ground is cleared, and how deep it is made solid. */
 const CLEAR = 6, SOLID = 3;
+/** The numbers of the sides of a barrel. @type {Record<string, number>} */
+const FACES = { north: 2, south: 3, west: 4, east: 5 };
 const LOOT = "quality_of_life/chests/corn_maze";
 
 /** The heights of the ground as a text, a letter for each column. @param {Int16Array} heights */
@@ -58,7 +60,7 @@ export function clear(dimension, places) {
 
 /** Builds it, or goes on with it: what is there already stays the same. @param {Dimension} dimension @param {Plan} plan */
 export function* build(dimension, plan) {
-    const { heights, low, number, wood } = plan, maze = makeMaze(number), dice = new Dice(mix(number, 1));
+    const { heights, low, number } = plan, maze = makeMaze(number), dice = new Dice(mix(number, 1));
     /** How high the ground is, by a place counted from the corner of the maze. @param {number} x @param {number} z */
     const highAt = (x, z) => low + parseInt(heights[(x - AREA.west) * DEEP + z - AREA.north], 36);
     /** @param {number} x @param {number} up @param {number} z @returns {Vector3} */
@@ -80,7 +82,8 @@ export function* build(dimension, plan) {
                 const place = at(x, up, z), type = blockAt(dimension, place)?.typeId ?? "";
                 if (isGround(type) || isPlant(type) || isLeaves(type)) air.push(place);
             }
-            ground.put(at(x, 0, z), isWay ? dice.chance(1 / DIRT) ? "minecraft:dirt_with_roots" : "minecraft:coarse_dirt" : isMaze ? "minecraft:dirt" : "minecraft:grass_block");
+            const isInner = x > 0 && z > 0 && x < SIZE - 1 && z < SIZE - 1;
+            ground.put(at(x, 0, z), isInner && dice.chance(1 / DIRT) ? "minecraft:dirt" : isMaze || isWay ? "minecraft:coarse_dirt" : "minecraft:grass_block");
             for (let down = 1; down <= SOLID; down++) {
                 const place = at(x, -down, z);
                 if (!isGround(blockAt(dimension, place)?.typeId ?? "")) ground.put(place, "minecraft:dirt");
@@ -108,33 +111,26 @@ export function* build(dimension, plan) {
     /** @param {Vector3} place @param {Place} way where its face looks */
     const lantern = (place, way) => things.put(place, "minecraft:lit_pumpkin", { "minecraft:cardinal_direction": turned(way) });
     for (const x of [maze.entrance - 2, maze.entrance + 3]) {
-        hay(at(x, 1, SIZE + 1));
-        lantern(at(x, 2, SIZE + 1), { x: 0, z: 1 });
+        hay(at(x, 1, SIZE));
+        lantern(at(x, 2, SIZE), { x: 0, z: 1 });
     }
     for (const { x, z, to } of maze.lanterns) lantern(at(x, 1, z), to);
-    // The room looks at its door
-    const turn = TURNS.findIndex((turn) => sideOf(turn({ x: 0, z: 1 })) === sideOf(maze.door));
-    /** @param {number} x @param {number} up @param {number} z */
-    const inRoom = (x, up, z) => {
-        const place = TURNS[turn]({ x, z });
-        return at(MIDDLE + place.x, up, MIDDLE + place.z);
-    };
-    hay(inRoom(-ROOM, 1, -ROOM));
-    hay(inRoom(-ROOM, 2, -ROOM));
-    hay(inRoom(ROOM, 1, -ROOM));
-    lantern(inRoom(ROOM, 2, -ROOM), maze.door);
-    hay(inRoom(1 - ROOM, 1, -ROOM));
+    const [stack, light, chest] = maze.corners;
+    for (const { x, z } of maze.corners) hay(at(x, 1, z));
+    hay(at(stack.x, 2, stack.z));
+    lantern(at(light.x, 2, light.z), maze.door);
+    // On a bale no villager takes the barrel for a place to work at
+    const barrel = at(chest.x, 2, chest.z);
+    if (blockAt(dimension, barrel)?.typeId !== "minecraft:barrel") things.put(barrel, "minecraft:barrel", { facing_direction: FACES[turned({ x: MIDDLE - chest.x, z: 0 })] });
     // A scarecrow
-    const body = inRoom(0, 2, 0), fence = `minecraft:${wood}_fence`;
-    things.put(inRoom(0, 1, 0), fence);
+    const body = at(MIDDLE, 2, MIDDLE);
+    things.put(at(MIDDLE, 1, MIDDLE), "minecraft:oak_fence");
     hay(body);
     things.put({ ...body, y: body.y + 1 }, "minecraft:carved_pumpkin", { "minecraft:cardinal_direction": turned(maze.door) });
     for (const side of [1, -1]) {
-        const arm = { ...inRoom(side, 2, 0), y: body.y };
-        things.put(arm, fence, { [`minecraft:connection_${sideOf({ x: body.x - arm.x, z: body.z - arm.z })}`]: true });
+        const arm = { ...at(MIDDLE + side * Math.abs(maze.door.z), 2, MIDDLE + side * Math.abs(maze.door.x)), y: body.y };
+        things.put(arm, "minecraft:oak_fence", { [`minecraft:connection_${sideOf({ x: body.x - arm.x, z: body.z - arm.z })}`]: true });
     }
-    const barrel = inRoom(ROOM, 1, 1);
-    if (blockAt(dimension, barrel)?.typeId !== "minecraft:barrel") things.put(barrel, "minecraft:barrel", { facing_direction: 1 });
     things.write(dimension);
     fill(dimension, barrel, dice);
     const feet = at(maze.entrance, 1, SIZE + 3), beside = at(maze.entrance + 1, 1, SIZE + 3), sight = at(maze.entrance, 2, SIZE - 4), other = at(maze.entrance + 1, 2, SIZE - 4);

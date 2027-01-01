@@ -10,10 +10,12 @@ import { MIDDLE, SIZE } from "./maze.js";
 /** What a maze needs around it, counted from its corner: a block on each side, and a few in front of its entrance in the south. */
 export const AREA = { west: -1, east: SIZE, north: -1, south: SIZE + 4 };
 export const WIDE = AREA.east - AREA.west + 1, DEEP = AREA.south - AREA.north + 1;
-/** How many steps there may be from the entrance to the nearest house, and how many it may be closer to houses than its own entrance. */
-const FARTHEST = 30, NEAREST = 3;
+/** So many blocks around that there are no houses, paths, fields or water. */
+const GAP = 5;
+/** How far the nearest house may be from the entrance, and how many blocks closer to houses the rest of the maze may be. */
+const FARTHEST = 32, NEAREST = 3;
 /** How uneven the ground may be: how much the land may be changed in one column and on average, how high the highest column may be above the lowest one, and how high a step at the edge. */
-const MOST_CHANGE = 3, MEAN_CHANGE = 0.8, MOST_RISE = 7, MOST_EDGE = 2;
+const MOST_CHANGE = 3, MEAN_CHANGE = 0.8, MOST_RISE = 7, MOST_EDGE = 1;
 /** How far apart the places are that it looks at, and how many of the best ones it looks at closely. */
 const APART = 2, CLOSELY = 24;
 
@@ -64,17 +66,18 @@ export function* candidates(ground, dice) {
         for (let x = 0; x < size; x += APART) {
             for (let z = 0; z < size; z += APART) {
                 const plan = { middle: { x: from.x + x, z: from.z + z }, turn };
-                const a = inWorld(plan, AREA.west, AREA.north), b = inWorld(plan, AREA.east, AREA.south);
+                const a = inWorld(plan, AREA.west - GAP, AREA.north - GAP), b = inWorld(plan, AREA.east + GAP, AREA.south + GAP);
                 const [west, east, north, south] = [Math.min(a.x, b.x) - from.x, Math.max(a.x, b.x) - from.x, Math.min(a.z, b.z) - from.z, Math.max(a.z, b.z) - from.z];
                 if (west < 0 || north < 0 || east >= size || south >= size || taken.in(west, north, east, south) > 0) continue;
                 const front = inWorld(plan, MIDDLE, AREA.south), at = ground.at(front.x, front.z), away = far[at];
-                if (away > FARTHEST || away >= far[x * size + z] - MIDDLE + NEAREST) continue;
+                if (away >= far[x * size + z] - MIDDLE + NEAREST) continue;
                 // The nearest house is ahead of somebody who comes out, and not beside or behind the maze
                 const nearest = ground.placeOf(house[at]), ahead = TURNS[turn]({ x: 0, z: 1 }), way = { x: nearest.x - front.x, z: nearest.z - front.z };
-                if (ahead.x * way.x + ahead.z * way.z < Math.hypot(way.x, way.z) * 0.6) continue;
-                const count = WIDE * DEEP, mean = heights.in(west, north, east, south) / count, uneven = Math.sqrt(Math.max(0, squares.in(west, north, east, south) / count - mean * mean));
+                const distance = Math.hypot(way.x, way.z);
+                if (distance > FARTHEST || ahead.x * way.x + ahead.z * way.z < distance * 0.6) continue;
+                const count = (east - west + 1) * (south - north + 1), mean = heights.in(west, north, east, south) / count, uneven = Math.sqrt(Math.max(0, squares.in(west, north, east, south) / count - mean * mean));
                 if (uneven > MOST_RISE / 3) continue;
-                found.push({ ...plan, worse: away + uneven * 12 + trees.in(west, north, east, south) * 0.3 + dice.between(0, 6) });
+                found.push({ ...plan, worse: distance + uneven * 12 + trees.in(west, north, east, south) * 0.3 + dice.between(0, 6) });
             }
             yield;
         }

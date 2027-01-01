@@ -15,6 +15,11 @@ let places = [];
 const corner = ({ x, z }, far = HALF) => [{ x: x - far, y: LOW, z: z - far }, { x: x + far - 1, y: TOP, z: z + far - 1 }];
 /** How far it is from a place to the nearest of these blocks, as seen from above. */
 const away = (x, z, blocks) => Math.min(...[...blocks.keys()].map((name) => name.split(" ").map(Number)).map(([a, , c]) => Math.hypot(a + 0.5 - x, c + 0.5 - z)));
+/** Paths below a block turn into dirt by themselves. */
+const isCovered = (at, type, { middle }) => {
+    const [x, y, z] = at.split(" ").map(Number);
+    return type === "minecraft:grass_path" && Math.max(Math.abs(x - middle.x), Math.abs(z - middle.z)) > 17 && overworld().getBlock({ x, y, z }).typeId === "minecraft:dirt";
+};
 const middleOf = (numbers) => [...numbers].sort((a, b) => a - b)[numbers.length >> 1];
 
 test("corn mazes beside villages", async (t) => {
@@ -52,7 +57,7 @@ test("corn mazes beside villages", async (t) => {
         kind.mazes++;
         grown.push({ place, maze });
         await visit(t, place, HALF, async () => {
-            const after = await find(from, to, VILLAGE), found = inspect(maze), loot = barrelOf(maze), cut = [...before].filter(([at, type]) => after.get(at) !== type);
+            const after = await find(from, to, VILLAGE), found = inspect(maze), loot = barrelOf(maze), cut = [...before].filter(([at, type]) => after.get(at) !== type && !isCovered(at, type, maze));
             const far = round(away(maze.feet.x, maze.feet.z, houses)), nearest = round(Math.min(...[...houses.keys()].map((at) => at.split(" ").map(Number)).map(([a, , c]) => Math.hypot(Math.max(0, Math.abs(a - maze.middle.x) - 12), Math.max(0, Math.abs(c - maze.middle.z) - 12)))));
             lengths.push(found.length);
             distances.push(far);

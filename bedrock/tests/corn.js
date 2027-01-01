@@ -381,6 +381,7 @@ test("corn grows with bone meal, and only as high as there is room", async (t) =
     // Below a block it stays small
     for (const above of ["stone", "torch", "oak_leaves", "water"]) {
         t.fill(0, 0, 2, 0, 1, 2, "minecraft:air");
+        await t.wait(2);
         field(t, 0, 2);
         t.set(0, 0, 2, CROP);
         t.fill(0, 2, 2, 0, 2, 2, "minecraft:stone");
@@ -483,15 +484,11 @@ test("what else breaks corn", async (t) => {
     await look("no upper half", 4, (x) => t.set(x, x ? 0 : 1, 0, "minecraft:air"));
     const players = [0, AWAY].map((x) => t.player(x, 0, 3));
     await look("somebody jumps down on the field", 5, (x) => players[x ? 1 : 0].teleport(t.at(x + 0.5, 6, 0.5)), 60);
+    // He picks it up at once
+    const picked = Array.from({ length: 36 }, (_, i) => container(players[0]).getItem(i)).find((stack) => stack?.typeId === CORN)?.amount ?? 0;
+    found["somebody jumps down on the field"] = found["somebody jumps down on the field"].replace(/: $/, `: ${picked} ${CORN}`);
     players.forEach((player) => player.teleport(t.at(10, 0, 12)));
-    await look("a ravager", 5, async (x) => {
-        const ravager = t.spawn("minecraft:ravager", x + 1, 0, 0);
-        for (let n = 0; n < 4; n++) {
-            await t.wait(4);
-            const { center, extent } = ravager.getAABB();
-            t.log("ravager", x, t.relative(center), extent, ravager.location.y, plant(t, 0, 0), world.gameRules.mobGriefing);
-        }
-    }, 40);
+    await look("a ravager", 5, (x) => void t.spawn("minecraft:ravager", x + 1, 0, 0));
     t.entities("minecraft:ravager").forEach((ravager) => ravager.remove());
     t.log("what breaks corn", found, "and wheat", wheat);
     const wrong = Object.entries(found).filter(([name, what]) => (wheat[name] === "minecraft:wheat") !== (what === "nothing") || !/^(nothing|[a-z_]+ [a-z_]+: [12] quality_of_life:corn(_kernels)?)$/.test(what));
@@ -696,7 +693,7 @@ const check = (t, maze, found) => {
 
 for (let turn = 0; turn < 4; turn++) test(`a corn maze whose entrance looks ${["south", "west", "north", "east"][turn]}`, async (t) => {
     await wildLand(t);
-    const { x, z } = t.at(0, 0, 0), { maze } = await ask(t, "build", { middle: { x, z }, turn, number: 1000 + turn, wood: turn % 2 ? "spruce" : "oak" });
+    const { x, z } = t.at(0, 0, 0), { maze } = await ask(t, "build", { middle: { x, z }, turn, number: 1000 + turn });
     t.ok(maze, "there is no maze");
     const found = inspect(maze);
     t.log(maze, { ...found, route: undefined }, barrelOf(maze));
@@ -779,7 +776,7 @@ restartTest("a corn maze that was half done when the world was closed", async (t
 
 test("villagers near a corn maze", async (t) => {
     await wildLand(t);
-    const { x, z } = t.at(0, 0, 0), { maze } = await ask(t, "build", { middle: { x, z }, turn: 0, number: 5, wood: "oak" });
+    const { x, z } = t.at(0, 0, 0), { maze } = await ask(t, "build", { middle: { x, z }, turn: 0, number: 5 });
     const { x: fx, y: fy, z: fz } = t.relative(maze.feet), isInside = ({ location }) => Math.abs(location.x - maze.middle.x) < 12.5 && Math.abs(location.z - maze.middle.z) < 12.5;
     const all = ["villager_v2", "villager_v2", "villager_v2", "villager_v2", "iron_golem", "cat"].map((type, i) => t.spawn(M + type, Math.floor(fx) - 3 + i, Math.ceil(fy) + 1, Math.floor(fz) + 1));
     const counts = [];

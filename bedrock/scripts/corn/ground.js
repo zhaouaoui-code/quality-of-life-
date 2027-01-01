@@ -15,8 +15,8 @@ const PLANTS = words(`
 export const isGround = (type) => GROUND.has(type);
 /** @param {string} type */
 export const isPlant = (type) => PLANTS.has(type);
-/** @param {string} type */
-export const isLog = (type) => type.endsWith("_log") && !type.includes("stripped");
+/** Coffee trees have crops and data of their own, so they count as something that somebody built. @param {string} type */
+export const isLog = (type) => type.startsWith("minecraft:") && type.endsWith("_log") && !type.includes("stripped");
 /** @param {string} type */
 export const isLeaves = (type) => type.endsWith("_leaves") || type.endsWith("_leaves_flowered");
 /** Houses, and not the paths, fields and lamps between them. */
@@ -81,6 +81,9 @@ export class Ground {
     /** Returns whether there is a house. @param {number} x @param {number} z @param {number} column */
     readColumn(x, z, column) {
         let block = this.dimension.getTopmostBlock({ x, z }), kind = FREE;
+        // The game looks through water
+        const above = block?.above();
+        if (above && (WATER.has(above.typeId) || above.isWaterlogged)) kind = WET;
         for (; block; block = block.below()) {
             const type = block.typeId;
             if (GROUND.has(type)) break;

@@ -9,7 +9,7 @@ import { Ground } from "./ground.js";
 import { findLost } from "./lost.js";
 import { AREA, DEEP, candidates, inWorld, isVillage, leveled } from "./site.js";
 import { treesIn } from "./trees.js";
-import { WOODS, isHalf, isMaze, recall, remember, unfinished, villagesAround } from "./villages.js";
+import { BIOMES, isHalf, isMaze, recall, remember, unfinished, villagesAround } from "./villages.js";
 
 /** @typedef {import("./villages.js").Place} Place */
 /** @typedef {import("./villages.js").Plan} Plan */
@@ -25,13 +25,13 @@ const LATER = 1200;
 const TOO_NEAR = 40;
 /** How far the leaves of trees reach that stand in the maze. */
 const CROWN = 8, TALLEST = 34;
-/** Of so many villages that have room for a maze, one has none all the same. */
-const WITHOUT = 0;
+/** How many of the villages that have room for a maze have none all the same. */
+const WITHOUT = 0.25;
 
 const overworld = () => world.getDimension("overworld");
 
-/** How everything will stand at a place, and the trees that have to go. Nothing if it doesn't fit there. @param {Ground} ground @param {{middle: Place, turn: number}} place @param {Pick<Plan, "number" | "wood">} how */
-export function* planAt(ground, place, how) {
+/** How everything will stand at a place, and the trees that have to go. Nothing if it doesn't fit there. @param {Ground} ground @param {{middle: Place, turn: number}} place @param {number} number */
+export function* planAt(ground, place, number) {
     const heights = leveled(ground, place);
     yield;
     if (!heights) return undefined;
@@ -41,16 +41,16 @@ export function* planAt(ground, place, how) {
     const felled = yield* treesIn(ground.dimension, { x: west - CROWN, y: low, z: north - CROWN }, { x: east + CROWN, y: high + TALLEST, z: south + CROWN }, ({ x, z }) => x >= west && x <= east && z >= north && z <= south);
     if (!felled) return undefined;
     /** @type {Plan} */
-    const plan = { ...place, ...how, ...packed(heights.after) };
+    const plan = { ...place, number, ...packed(heights.after) };
     return { plan, felled };
 }
 
-/** Looks for a place beside a village. Nothing if it has no room for a maze. @param {Ground} ground @param {Dice} dice @param {string} wood */
-function* makePlan(ground, dice, wood) {
+/** Looks for a place beside a village. Nothing if it has no room for a maze. @param {Ground} ground @param {Dice} dice */
+function* makePlan(ground, dice) {
     const number = Math.floor(dice.between(1, 2 ** 31));
     for (const { middle, turn } of yield* candidates(ground, dice)) {
         if (world.getAllPlayers().some(({ location: { x, z } }) => Math.hypot(x - middle.x, z - middle.z) < TOO_NEAR)) continue;
-        const found = yield* planAt(ground, { middle, turn }, { number, wood });
+        const found = yield* planAt(ground, { middle, turn }, number);
         if (found) return found;
     }
     return undefined;
@@ -61,13 +61,13 @@ async function grow(village) {
     const dimension = overworld(), before = recall(village);
     let plan = isHalf(before) ? before.plan : undefined;
     if (!plan) {
-        const middle = { x: village.x + 8, z: village.z + 8 }, wood = WOODS[biomeAt(dimension, { ...middle, y: dimension.getTopmostBlock(middle)?.y ?? 64 })?.id ?? ""];
-        if (!wood) return null;
+        const middle = { x: village.x + 8, z: village.z + 8 };
+        if (!BIOMES.includes(biomeAt(dimension, { ...middle, y: dimension.getTopmostBlock(middle)?.y ?? 64 })?.id ?? "")) return null;
         const ground = new Ground(dimension, { x: village.x - HALF, z: village.z - HALF }, 2 * HALF);
         await slowly(ground.read());
         const dice = new Dice(mix(village.x, village.z, Number(BigInt.asIntN(32, BigInt(world.seed)))));
         if (!isVillage(ground) || dice.chance(WITHOUT)) return null;
-        const found = await slowly(makePlan(ground, dice, wood));
+        const found = await slowly(makePlan(ground, dice));
         if (!found) return null;
         plan = found.plan;
         remember(village, { plan });

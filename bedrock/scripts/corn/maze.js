@@ -2,7 +2,7 @@
 import { Dice } from "../ferrite/dice.js";
 
 /** @typedef {{x: number, z: number}} Place */
-/** What is in a maze, counted from its corner. Its entrance is in the south, in the two blocks beside x. @typedef {{walls: Uint8Array, entrance: number, door: Place, lanterns: (Place & {to: Place})[], length: number}} Maze */
+/** What is in a maze, counted from its corner. Its entrance is in the south, in the two blocks beside x, and things can stand in three corners of the room. @typedef {{walls: Uint8Array, entrance: number, door: Place, corners: Place[], lanterns: (Place & {to: Place})[], length: number}} Maze */
 
 /** A cell of 2 x 2 blocks and the wall beside it. */
 const CELLS = 8, STEP = 3;
@@ -93,7 +93,9 @@ function tryMaze(dice) {
     for (let x = MIDDLE - ROOM; x <= MIDDLE + ROOM; x++) for (let z = MIDDLE - ROOM; z <= MIDDLE + ROOM; z++) walls[x * SIZE + z] = 0;
     const entrance = placeOf(start).x * STEP + 1, a = placeOf(outside), b = placeOf(inside);
     for (let k = 0; k < STEP - 1; k++) walls[(entrance + k) * SIZE + SIZE - 1] = 0;
-    return { walls, entrance, door: { x: a.x - b.x, z: a.z - b.z }, lanterns, length: (distances(links, outside).get(start) ?? 0) + 1 };
+    // Nothing stands right behind the door
+    const corners = [[0, 0], [1, 0], [1, 1], [0, 1]].filter(([x, z]) => x + ROOM_CELLS[0] !== b.x || z + ROOM_CELLS[0] !== b.z).map(([x, z]) => ({ x: MIDDLE + ROOM * (2 * x - 1), z: MIDDLE + ROOM * (2 * z - 1) }));
+    return { walls, entrance, door: { x: a.x - b.x, z: a.z - b.z }, corners, lanterns, length: (distances(links, outside).get(start) ?? 0) + 1 };
 }
 
 /** @param {number} number */
