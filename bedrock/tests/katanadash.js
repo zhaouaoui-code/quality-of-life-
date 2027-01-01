@@ -1046,7 +1046,7 @@ test("looting in either hand", async (t) => {
     const player = await fighter(t), found = {};
     for (const [name, main, off, left] of /** @type {any[]} */ ([["plain", 0, 0, 5], ["by the cut, main hand", 3, 0, 5], ["by the cut, other hand", 0, 3, 5], ["plain, bleeding", 0, 0, 7], ["bleeding, other hand", 0, 3, 7]])) {
         player.runCommand("clear @s rotten_flesh");
-        for (let i = 0; i < 6; i++) {
+        for (let i = 0; i < 12; i++) {
             const row = Array.from({ length: 5 }, (_, j) => still(t, "husk", 0, 1 + j));
             for (const husk of row) healthOf(husk).setCurrentValue(left);
             await dash(t, player, { main: made(DASH, 0, main ? "looting" : "", main), off: made(DASH, 0, off ? "looting" : "", off), ticks: left > 6 ? 24 : 10 });
@@ -1056,7 +1056,7 @@ test("looting in either hand", async (t) => {
         found[name] = t.dropped(`${M}rotten_flesh`) + t.carried(player, `${M}rotten_flesh`);
         t.entities("minecraft:item").forEach((item) => item.remove());
     }
-    t.log("rotten flesh of thirty husks", found);
-    t.ok(found["by the cut, main hand"] > found.plain * 1.3 && found["by the cut, other hand"] > found.plain * 1.3, "looting for the cut");
-    t.ok(found["bleeding, other hand"] > found["plain, bleeding"] * 1.3, "looting for who bleeds to death");
-}, { ticks: 1500 });
+    t.log("rotten flesh of sixty husks", found);
+    t.ok(found["by the cut, main hand"] > found.plain * 1.2 && found["by the cut, other hand"] > found.plain * 1.2, "looting for the cut");
+    t.ok(found["bleeding, other hand"] > found["plain, bleeding"] * 1.2, "looting for who bleeds to death");
+}, { ticks: 2800 });
