@@ -10,7 +10,7 @@ import { blockAt } from "../lib/places.js";
 import { TESTING } from "../lib/testing.js";
 import { every, everyPlayer } from "../lib/ticks.js";
 import { normalize } from "../lib/vectors.js";
-import { isAlive, isBoss, isPlayer } from "../lib/who.js";
+import { isAlive, isBoss } from "../lib/who.js";
 import { isStunned } from "../lightning/stun.js";
 import { isGuarding, setGuarding } from "./guarding.js";
 import { endShow, show, showHit, showToOthers } from "./guard_looks.js";
