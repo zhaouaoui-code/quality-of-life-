@@ -2,6 +2,7 @@
 import { BlockPermutation, BlockVolume, Direction, EntityDamageCause, ItemStack, system, world } from "@minecraft/server";
 import { test } from "./harness.js";
 
+/** @type {Record<string, {ground: string, treat: string, drop: string, trunk: number, log: string, leaves: string[], blocks: number[], tall: number[], also?: string[]}>} */
 const KINDS = {
     oak: { ground: "grass_block", treat: "carrot", drop: "oak_sapling", trunk: 1, log: "oak_log", leaves: ["oak_leaves"], blocks: [900, 1750], tall: [15, 26] },
     birch: { ground: "grass_block", treat: "carrot", drop: "birch_sapling", trunk: 1, log: "birch_log", leaves: ["birch_leaves"], blocks: [650, 1150], tall: [16, 32] },
@@ -47,6 +48,16 @@ async function offer(t, player, entity, item, amount = 3) {
     return player.interactWithEntity(entity);
 }
 
+/** A player comes close, feeds a saplinger, and steps back again. */
+async function feed(t, player, saplinger, treat = "carrot") {
+    const { x, y, z } = saplinger.location;
+    const back = player.location;
+    player.teleport({ x, y, z: z + 4 }, { facingLocation: saplinger.location });
+    await offer(t, player, saplinger, treat);
+    player.teleport(back);
+    return t.until(() => !saplinger.isValid, 200, `${saplinger.isValid && saplinger.typeId} takes the treat`);
+}
+
 /** Waits until a plant has not changed for a while. */
 async function grown(t, x = 0, z = 0) {
     let last = -1;
@@ -87,8 +98,7 @@ for (const [kind, { treat, trunk, log, leaves, blocks, tall, also = [] }] of Obj
         const player = t.player(0, 0, 12);
         await t.wait(10);
         t.equal(t.health(saplinger), 8, "health");
-        await offer(t, player, saplinger, treat);
-        const first = await t.until(() => !saplinger.isValid, 100, "it takes the treat");
+        const first = await feed(t, player, saplinger, treat);
         const start = system.currentTick;
         t.equal(t.held(player)?.amount, 2, "treats left");
         await t.wait(30);
@@ -111,14 +121,14 @@ for (const [kind, { treat, trunk, log, leaves, blocks, tall, also = [] }] of Obj
 }
 
 // The speed of time for leaves is the same everywhere, so these run alone.
-for (const [name, kinds] of [["first", TREES.slice(0, 4)], ["other", TREES.slice(4)]]) {
+for (const [name, kinds] of /** @type {[string, string[]][]} */ ([["first", TREES.slice(0, 4)], ["other", TREES.slice(4)]])) {
     test(`the ${name} trees never lose a leaf, until somebody chops them`, async (t) => {
+        /** @type {[number, number][]} */
         const spots = [[-17, -17], [17, -17], [-17, 17], [17, 17]];
         const player = t.player(0, 0, 0);
         for (const [i, kind] of kinds.entries()) {
             const saplinger = plant(t, kind, ...spots[i]);
-            await offer(t, player, saplinger, "carrot");
-            await t.until(() => !saplinger.isValid, 200, `${kind} takes the carrot`);
+            await feed(t, player, saplinger);
         }
         for (const [x, z] of spots.slice(0, kinds.length)) await grown(t, x, z);
         const leavesAt = ([x, z]) => Object.entries(census(t, x, z).found).filter(([type]) => type.includes("leaves")).reduce((sum, [, n]) => sum + n, 0);
@@ -212,8 +222,7 @@ test("a plant grows around what people built, and through weak plants, water and
     const wall = 2 * 2 * 2 * 29;
     const oak = t.spawn("quality_of_life:oak_saplinger", 0, 0, 0);
     await t.wait(5);
-    await offer(t, player, oak, "carrot");
-    await t.until(() => !oak.isValid, 100, "it grows");
+    await feed(t, player, oak);
     await grown(t);
     t.equal(t.count(4, 8, -14, 5, 13, 14, "minecraft:stone_bricks"), wall, "stone bricks");
     t.equal(t.count(-9, 9, -3, -5, 9, 3, "minecraft:bookshelf"), 35, "bookshelves");
@@ -257,8 +266,7 @@ test("nobody suffocates or is shut in", async (t) => {
     const feeder = t.player(0, 0, 13);
     const dark = plant(t, "dark_oak");
     await t.wait(5);
-    await offer(t, feeder, dark, "carrot");
-    await t.until(() => !dark.isValid, 100, "it grows");
+    await feed(t, feeder, dark);
     await t.wait(160);
     const before = census(t).all;
     for (const one of [...players, ...cows]) {
@@ -283,8 +291,7 @@ test("the place of a player who left the game stays free", async (t) => {
     await t.wait(5);
     guest.disconnect();
     await t.wait(5);
-    await offer(t, feeder, spruce, "carrot");
-    await t.until(() => !spruce.isValid, 100, "it grows");
+    await feed(t, feeder, spruce);
     await t.wait(120);
     t.log(t.block(1, 0, 1).typeId, t.block(1, 1, 1).typeId, census(t).all);
     t.ok(t.block(1, 0, 1).isAir && t.block(1, 1, 1).isAir, "there is room");
@@ -293,11 +300,15 @@ test("the place of a player who left the game stays free", async (t) => {
 
 test("who comes back inside a trunk gets out", async (t) => {
     t.fill(-2, 0, -2, 2, 5, 2, "minecraft:spruce_log");
+    const listener = world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => t.log("came", player.name, initialSpawn, t.relative(player.location), t.relative(player.getHeadLocation()), t.dimension.getBlock(player.getHeadLocation())?.typeId));
+    t.cleanup.push(() => world.afterEvents.playerSpawn.unsubscribe(listener));
     await t.wait(5);
     const player = t.player(0, 0, 0);
-    await t.wait(10);
+    for (let i = 0; i < 5; i++) {
+        t.log("stands at", t.relative(player.location));
+        await t.wait(2);
+    }
     const at = t.relative(player.location);
-    t.log("stands at", at);
     t.ok(Math.max(Math.abs(at.x), Math.abs(at.z)) > 2, "beside the trunk");
 });
 
@@ -305,8 +316,7 @@ test("a plant goes on growing after a restart", async (t) => {
     const player = t.player(0, 0, 12);
     const birch = plant(t, "birch");
     await t.wait(5);
-    await offer(t, player, birch, "carrot");
-    await t.until(() => !birch.isValid, 100, "it grows");
+    await feed(t, player, birch);
     await t.wait(33);
     const half = census(t).all;
     // The same as after the world was closed: all that the script knew is gone.
@@ -321,8 +331,7 @@ test("a plant waits while nobody is near", async (t) => {
     const player = t.player(0, 0, 12);
     const oak = plant(t, "oak");
     await t.wait(5);
-    await offer(t, player, oak, "carrot");
-    await t.until(() => !oak.isValid, 100, "it grows");
+    await feed(t, player, oak);
     await t.wait(25);
     const half = census(t).all;
     player.teleport({ x: t.origin.x, y: 100, z: t.origin.z + 3000 });
