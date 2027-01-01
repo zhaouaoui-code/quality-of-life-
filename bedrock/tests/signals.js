@@ -24,7 +24,7 @@ for (let run = 0; run < 2; run++) {
             t.set(x + 6, 0, z + 2, "minecraft:redstone_wire");
         }
         await t.wait(10);
-        for (let round = 0; round < 24; round++) {
+        for (let round = 0; round < 40; round++) {
             for (const on of [true, false]) {
                 const start = system.currentTick;
                 const before = all.map(([x, z]) => [resistor(t.block(x + 2, 0, z)), resistor(t.block(x + 6, 0, z))]);
@@ -35,6 +35,7 @@ for (let run = 0; run < 2; run++) {
                     const key = `block ${before[k][0]}>${resistor(t.block(x + 2, 0, z))} lamp ${t.block(x + 2, 0, z + 2).typeId.slice(10)} dust ${before[k][1]}>${resistor(t.block(x + 6, 0, z))} ${t.block(x + 6, 0, z + 1).getRedstonePower()}`;
                     kinds[key] = (kinds[key] ?? 0) + 1;
                 });
+                if (Object.keys(kinds).length > 1 || !Object.keys(kinds)[0].match(on ? /lit_redstone_lamp.* 14$/ : / 0$/) || Object.keys(kinds)[0].split(">").some((part, k, all) => k && all[k - 1].slice(-2) === part.slice(0, 2))) t.log("ODD");
                 t.log(String(round), on ? "on " : "off", "unloaded at", unloaded.map((tick) => tick - start).filter((n) => n > -12 && n < 22), kinds);
             }
         }
@@ -42,13 +43,25 @@ for (let run = 0; run < 2; run++) {
     }, { ticks: 4000 });
 }
 
+// Land with redstone on it is unloaded: in the first half only things of the normal game, then resistors
 test("unload", async (t) => {
     for (let n = 0; over < 2; n++) {
-        const x = 60000 + (n % 5) * 400;
+        const x = 60000 + n * 200, at = (dx, dz) => ({ x: x + dx, y: -60, z: dz });
         t.dimension.runCommand(`tickingarea add circle ${x} -60 0 2 far${n} true`);
-        await t.wait(23 + n % 11);
+        for (let i = 0; i < 60 && !t.dimension.isChunkLoaded(at(20, 20)); i++) await t.wait(1);
+        await t.wait(3);
+        const own = system.currentTick > 2500 + first;
+        try {
+            for (let dx = -16; dx <= 16; dx += 4) for (let dz = -16; dz <= 16; dz += 4) {
+                t.dimension.setBlockType(at(dx, dz), own ? RESISTOR : "minecraft:redstone_lamp");
+                t.dimension.setBlockType(at(dx, dz + 1), "minecraft:redstone_block");
+                t.dimension.setBlockType(at(dx + 1, dz + 1), "minecraft:redstone_wire");
+            }
+        } catch (error) { t.log("no land at", String(x), String(error)); }
+        await t.wait(8 + n % 5);
         t.dimension.runCommand(`tickingarea remove far${n}`);
         unloaded.push(system.currentTick);
-        await t.wait(20 + n % 7);
+        await t.wait(1 + n % 7);
     }
 }, { ticks: 4000 });
+const first = system.currentTick;
