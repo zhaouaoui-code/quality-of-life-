@@ -47,6 +47,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
@@ -60,6 +61,7 @@ import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import org.jspecify.annotations.Nullable;
 
 import qualityoflife.coffee.Coffee;
@@ -159,7 +161,7 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 			step("iron in a river near a cherry grove", () -> {
 				visit(this.grove.shallow);
 				withRenderDistance(7, () -> {
-					world.getConnection().waitForChunksRender(3000);
+					world.getConnection().waitForChunksRender(4000);
 					pan(this.grove, this.grove.shallow, "river-panning-near-a-cherry-grove", iron(2), List.of(new Deposit.Find(Metal.FERRITE_DUST, 1), new Deposit.Find(Metal.IRON_NUGGET, 1)));
 				});
 			});
@@ -351,6 +353,12 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 		return isSandOrGravel(level.getBlockState(pos)) && level.getBlockState(pos.above()).is(Blocks.WATER) && Deposit.at(level, pos) == land.deposit;
 	}
 
+	/** Whether no plant is in the way of someone who stands on the ground and clicks the top of this block. */
+	private static boolean isSeen(ServerLevel level, BlockPos ground, BlockPos block) {
+		Vec3 eyes = Vec3.atBottomCenterOf(ground.above()).add(0.0, 1.62, 0.0);
+		return level.clip(new ClipContext(eyes, topOf(block), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, CollisionContext.empty())).getBlockPos().equals(block);
+	}
+
 	private static @Nullable Spot inTheWater(ServerLevel level, Land land, BlockPos ground, int depth, Direction ahead) {
 		List<BlockPos> blocks = new ArrayList<>();
 
@@ -358,7 +366,7 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 			for (int side : new int[] {0, 1, -1}) {
 				BlockPos block = bed(level, ground.relative(ahead, distance).relative(ahead.getClockWise(), side));
 
-				if (Math.abs(block.getY() - ground.getY()) <= 1 && canBeSifted(level, land, block)) {
+				if (Math.abs(block.getY() - ground.getY()) <= 1 && canBeSifted(level, land, block) && isSeen(level, ground, block)) {
 					blocks.add(block);
 				} else if (blocks.isEmpty()) {
 					return null;
@@ -976,14 +984,23 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 
 	private void withRenderDistance(int chunks, Runnable test) {
 		int before = context.computeOnClient(client -> client.options.renderDistance().get());
-		context.runOnClient(client -> client.options.renderDistance().set(chunks));
+		setRenderDistance(chunks);
 
 		try {
 			test.run();
 		} finally {
 			context.getInput().releaseKey(options -> options.keyUse);
-			context.runOnClient(client -> client.options.renderDistance().set(before));
+			setRenderDistance(before);
 		}
+	}
+
+	private void setRenderDistance(int chunks) {
+		context.runOnClient(client -> {
+			client.options.renderDistance().set(chunks);
+			// Or the server would never send more land than before.
+			client.options.broadcastOptions();
+		});
+		context.waitTicks(20);
 	}
 
 	/** Stands in the water and looks at the first block. */
