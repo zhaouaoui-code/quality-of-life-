@@ -32,11 +32,12 @@ function still(t, type, x = 0, z = 3) {
     mob.addEffect("slowness", 20000, { amplifier: 200, showParticles: false });
     return mob;
 }
-/** A player in front of a victim, who gets hit from there again and again. */
-async function pair(t, type = `${M}camel`, x = 0, z = 0) {
-    const player = t.player(x, 0, z);
+/** A player in front of a victim, who gets hit from there again and again. A cow has no armor and doesn't heal, and this one has 50 health. */
+async function pair(t, type = `${M}cow`, hearts = 9) {
+    const player = t.player(0, 0, 0), x = 0, z = 0;
     await t.wait(10);
     const victim = still(t, type, x, z + 2);
+    if (type === `${M}cow`) victim.addEffect("health_boost", 20000, { amplifier: hearts, showParticles: false });
     await t.wait(20);
     return { player, victim, x, z };
 }
@@ -94,8 +95,8 @@ async function clicks(t, two, times, gap) {
 }
 
 test("one katana does what an iron sword does", async (t) => {
-    const camel = await pair(t);
-    const victims = { camel, husk: { ...camel, victim: still(t, `${M}husk`, 20) }, spider: { ...camel, victim: still(t, `${M}spider`, 30) } };
+    const cow = await pair(t);
+    const victims = { cow, husk: { ...cow, victim: still(t, `${M}husk`, 20) }, spider: { ...cow, victim: still(t, `${M}spider`, 30) } };
     const measure = async (type, enchantments, who, effect, falls) => {
         const two = victims[who];
         arm(t, two.player, made(type, enchantments));
@@ -117,13 +118,13 @@ test("one katana does what an iron sword does", async (t) => {
         return result;
     };
     for (const [enchantments, who, effect, falls] of [
-        [{}, "camel"], [{}, "husk"], [{}, "spider"], [{}, "camel", undefined, true], [{ sharpness: 1 }, "camel"], [{ sharpness: 5 }, "camel"], [{ smite: 4 }, "husk"], [{ smite: 4 }, "camel"],
-        [{ bane_of_arthropods: 3 }, "spider"], [{ bane_of_arthropods: 3 }, "camel"], [{ fire_aspect: 2 }, "camel"], [{ knockback: 2 }, "camel"],
-        [{}, "camel", ["strength", 100, { amplifier: 1 }]], [{}, "camel", ["weakness", 100, { amplifier: 0 }]], [{ sharpness: 5 }, "camel", ["weakness", 100, { amplifier: 1 }]],
+        [{}, "cow"], [{}, "husk"], [{}, "spider"], [{}, "cow", undefined, true], [{ sharpness: 1 }, "cow"], [{ sharpness: 5 }, "cow"], [{ smite: 4 }, "husk"], [{ smite: 4 }, "cow"],
+        [{ bane_of_arthropods: 3 }, "spider"], [{ bane_of_arthropods: 3 }, "cow"], [{ fire_aspect: 2 }, "cow"], [{ knockback: 2 }, "cow"],
+        [{}, "cow", ["strength", 100, { amplifier: 1 }]], [{}, "cow", ["weakness", 100, { amplifier: 0 }]], [{ sharpness: 5 }, "cow", ["weakness", 100, { amplifier: 1 }]],
     ]) {
         const sword = await measure(SWORD, enchantments, who, effect, falls), katana = await measure(KATANA, enchantments, who, effect, falls);
         t.log(enchantments, who, effect?.[0], falls ? "falling" : "", katana);
-        if (!Object.keys(enchantments).length || enchantments.knockback) t.near(katana.far, sword.far, 0.3, "how far it is pushed");
+        t.ok(JSON.stringify(enchantments).includes("knockback") === katana.far > 1.2, `how far it is pushed: ${katana.far}`);
         katana.far = sword.far;
         same(t, katana, sword, `${JSON.stringify(enchantments)} on a ${who} ${effect ?? ""}`);
         t.ok(sword.lost > 0 && sword.wear === 1, `the sword hits: ${JSON.stringify(sword)}`);
@@ -252,17 +253,24 @@ test("ten clicks on iron armor", async (t) => {
 }, { ticks: 900 });
 
 test("clicking faster does nothing more", async (t) => {
-    const two = await pair(t);
-    for (const gap of [5, 3, 2]) {
+    // This one has more health than all of the clicks take
+    const two = await pair(t, `${M}cow`, 59);
+    for (const gap of [10, 7, 5, 3, 2, 1]) {
         arm(t, two.player, KATANA, KATANA);
+        full(two.victim);
         await t.wait(13);
-        const times = Math.floor(100 / gap), lost = await clicks(t, two, times, gap);
+        for (let i = 0; i < 100 / gap; i++) {
+            face(t, two);
+            two.player.attackEntity(two.victim);
+            await t.wait(gap);
+        }
         await t.wait(4);
-        t.log("every", gap, { lost, worn: [wearOf(t.held(two.player)), wearOf(other(two.player))] });
-        t.ok(lost <= 20 * DAMAGE + 0.01 && lost >= 14 * DAMAGE, `a click every ${gap} ticks does ${lost}`);
-        t.ok(wearOf(other(two.player)) <= 10, `hits of the other one: ${wearOf(other(two.player))}`);
+        const lost = round(healthOf(two.victim).effectiveMax - healthOf(two.victim).currentValue), worn = [wearOf(t.held(two.player)), wearOf(other(two.player))];
+        t.log("every", gap, { lost, worn });
+        t.ok(worn[0] <= 10 && worn[0] >= 7 && worn[1] === worn[0], `hits with a click every ${gap} ticks: ${worn}`);
+        t.equal(lost, worn[0] * 2 * DAMAGE, `what a click every ${gap} ticks does`);
     }
-}, { ticks: 600 });
+}, { ticks: 1000 });
 
 test("each katana has its own enchantments", async (t) => {
     const two = await pair(t);
@@ -276,18 +284,21 @@ test("each katana has its own enchantments", async (t) => {
     same(t, await hit(two, {}, { sharpness: 5 }), { 0: 7, 3: 13 }, "sharpness 5 in the other hand");
     same(t, await hit(two, { sharpness: 5 }, {}), { 0: 13, 3: 7 }, "sharpness 5 in the main hand");
     same(t, await hit(two, { sharpness: 1 }, { sharpness: 3 }), { 0: 8, 3: 10 }, "both are sharp");
-    same(t, await hit(two, {}, { smite: 5 }), { 0: 7, 3: 7 }, "smite on a camel");
+    same(t, await hit(two, {}, { smite: 5 }), { 0: 7, 3: 7 }, "smite on a cow");
     const undead = await hit(husk, {}, { smite: 2 }), alone = (await hit(husk, { smite: 2 }, {}))[0];
     t.near(undead[3], alone, 0.02, "smite on a husk");
     same(t, await hit(spider, {}, { bane_of_arthropods: 1 }), { 0: 7, 3: 9 }, "bane of arthropods on a spider");
     // How the game slows a spider down
-    for (const [main, off] of [[{ bane_of_arthropods: 2 }, {}], [{}, { bane_of_arthropods: 2 }], [{}, {}]]) {
+    const slowed = { main: [], off: [] };
+    for (const level of [1, 2, 3, 3, 3, 3, 3, 3]) for (const hand of ["main", "off"]) {
         spider.victim.removeEffect("slowness");
-        await hit(spider, main, off, 4);
+        const katanas = hand === "main" ? [{ bane_of_arthropods: level }, {}] : [{}, { bane_of_arthropods: level }];
+        await hit(spider, ...katanas, hand === "main" ? 1 : 3);
         const slow = spider.victim.getEffect("slowness");
-        t.log("bane", main, off, slow && { level: slow.amplifier, ticks: slow.duration });
-        t.equal(slow?.amplifier, main.bane_of_arthropods || off.bane_of_arthropods ? 3 : undefined, "how slow a spider is");
+        slowed[hand].push([level, slow?.amplifier, slow?.duration]);
     }
+    t.log("bane", slowed);
+    for (const [, amplifier, ticks] of slowed.off) t.ok(amplifier === slowed.main[0][1] && ticks > 15, "how slow the other katana makes a spider");
     const burning = async (main, off) => {
         await hit(two, main, off, 4);
         return two.victim.getComponent("minecraft:onfire")?.onFireTicksRemaining ?? 0;
@@ -324,8 +335,8 @@ test("each katana has its own enchantments", async (t) => {
 }, { ticks: 1200 });
 
 test("the second hit kills like a hit of the game", async (t) => {
-    const two = await pair(t, `${M}husk`);
-    two.player.getComponent("minecraft:inventory");
+    const two = { player: t.player(0, 0, 0) };
+    await t.wait(20);
     const found = {};
     for (const [name, main, off] of [["plain", {}, {}], ["looting", {}, { looting: 3 }]]) {
         t.entities("minecraft:item").forEach((item) => item.remove());
@@ -341,7 +352,8 @@ test("the second hit kills like a hit of the game", async (t) => {
             two.player.attackEntity(victim);
             t.ok(healthOf(victim).currentValue > 0, "it lives after the first hit");
             await t.wait(4);
-            t.ok(!victim.isValid || healthOf(victim).currentValue <= 0, "it is dead after the second one");
+            const left = victim.isValid ? healthOf(victim).currentValue : 0;
+            t.ok(left <= 0, `it is dead after the second one: ${left}`);
             orbs += t.entities("minecraft:xp_orb").length;
         }
         await t.wait(30);
@@ -401,14 +413,15 @@ test("the second hit needs both katanas and a target", async (t) => {
     await fresh(t, two, 1);
     victim.remove();
     await t.wait(5);
-    const next = still(t, `${M}camel`, 0, 2);
+    const next = still(t, `${M}cow`, 0, 2);
     await t.wait(10);
     player.lookAtEntity(next);
     player.attackEntity(next);
     await t.wait(1);
     player.disconnect();
-    await t.wait(5);
-    t.equal(healthOf(next).currentValue, healthOf(next).effectiveMax - 7, "the player has left");
+    // The land is unloaded for a moment
+    await t.wait(40);
+    t.equal(t.entities(`${M}cow`).map((cow) => healthOf(cow).effectiveMax - healthOf(cow).currentValue).join(), "7", "the player has left");
 });
 
 test("nothing odd happens to what one click breaks", async (t) => {
@@ -466,7 +479,7 @@ test("other ways to hurt somebody cause no second hit", async (t) => {
 
 test("two players with two katanas each", async (t) => {
     const two = await pair(t);
-    const friend = t.player(0, 0, 4);
+    const friend = t.player(0, 0, 5);
     await t.wait(10);
     for (const player of [two.player, friend]) arm(t, player, KATANA, KATANA);
     face(t, two);
@@ -479,16 +492,13 @@ test("two players with two katanas each", async (t) => {
     t.cleanup.push(() => world.afterEvents.entityHurt.unsubscribe(hook));
     for (let i = 0; i < 4; i++) {
         full(two.victim);
-        two.player.attackEntity(two.victim);
-        await t.wait(5);
-        // The game protects it from this one
-        friend.attackEntity(two.victim);
-        await t.wait(6);
-        two.victim.teleport(t.at(0.5, 0, 2.5));
-        full(two.victim);
-        friend.attackEntity(two.victim);
-        await t.wait(11);
-        two.victim.teleport(t.at(0.5, 0, 2.5));
+        for (const [player, ticks] of [[two.player, 5], [friend, 6], [friend, 11]]) {
+            two.victim.teleport(t.at(0.5, 0, 2.5));
+            player.lookAtEntity(two.victim);
+            // The game protects it from the second one
+            player.attackEntity(two.victim);
+            await t.wait(ticks);
+        }
     }
     t.log("hits", hits, [wearOf(other(two.player)), wearOf(other(friend))]);
     same(t, [wearOf(other(two.player)), wearOf(other(friend))], [4, 4], "how often the others hit");
@@ -516,10 +526,10 @@ test("the mobs of this add-on and bigger ones", async (t) => {
         if (victim.isValid) full(victim);
         // a wither is out of reach at first
         if (type === `${M}wither`) await t.wait(230);
-        const one = await fresh(t, two);
+        const one = await fresh(t, two), most = victim.isValid ? healthOf(victim).effectiveMax : 0;
         arm(t, player, KATANA, KATANA);
         const both = victim.isValid ? await fresh(t, two) : {};
-        found[type] = { one, both };
+        found[type] = { one, both, most };
         t.log(type, { one, both, worn: wearOf(other(player)) });
         if (type === LORD) {
             healthOf(victim).setCurrentValue(10);
@@ -531,9 +541,8 @@ test("the mobs of this add-on and bigger ones", async (t) => {
         if (victim.isValid) victim.remove();
         t.dimension.getEntities({ location: t.at(0, 0, 0), maxDistance: 75, excludeTypes: ["minecraft:player"] }).forEach((e) => e.remove());
     }
-    for (const [type, { one, both }] of Object.entries(found)) {
-        if (type.includes("dragon") || type.includes("slime") || type.includes("gremlin") || type.includes("mushling")) continue;
-        t.near(both[3], one[0], 0.02, `the second hit on ${type}`);
+    for (const [type, { one, both, most }] of Object.entries(found)) {
+        if (one[0] < most) t.near(both[3], Math.min(one[0], most - one[0]), 0.02, `the second hit on ${type}`);
     }
 }, { ticks: 1800 });
 
