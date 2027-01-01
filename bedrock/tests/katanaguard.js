@@ -64,10 +64,7 @@ async function fighter(t, { x = 0, z = 0, mode = GameMode.Survival } = {}) {
     await t.wait(3);
     return player;
 }
-/** When something last hurt somebody. @type {Map<string, number>} */
-const hurtAt = new Map();
-world.afterEvents.entityHurt.subscribe(({ hurtEntity, damage }) => { if (damage > 0) hurtAt.set(hurtEntity.id, system.currentTick); }, { entityTypes: ["minecraft:player"] });
-/** Everything as at the beginning, and they use the katanas. @param {any} t @param {any} player @param {{main?: any, off?: any, food?: number, before?: () => void}} [options] before: what happens right before they do */
+/** Everything as at the beginning, and they use the katanas. @param {any} t @param {any} player @param {{main?: any, off?: any, food?: number, before?: () => any}} [options] before: what happens right before they do */
 async function useThem(t, player, { main = made(), off = made(), food = 20, before = () => {} } = {}) {
     if (await isOn(t, player)) {
         player.selectedSlotIndex = 8;
@@ -82,10 +79,9 @@ async function useThem(t, player, { main = made(), off = made(), food = 20, befo
     hungerOf(player).setCurrentValue(food);
     player.teleport(player.location, { rotation: { x: 0, y: 0 } });
     arm(player, main, off);
-    // Somebody who was just hurt isn't hurt by everything, and the game doesn't even ask then
+    // Somebody who was just hurt isn't hurt by everything
     await t.wait(12);
-    for (let n = 0; n < 80 && system.currentTick - (hurtAt.get(player.id) ?? 0) < 12; n++) await t.wait(1);
-    before();
+    await before();
     player.useItemInSlot(player.selectedSlotIndex);
     await t.wait(1);
 }
@@ -963,11 +959,7 @@ async function brave(t) {
     return player;
 }
 const names = new Set();
-world.beforeEvents.effectAdd.subscribe(({ cancel, effectType, entity }) => {
-    if (passed.has(entity.id) && !cancel && /poison|wither/i.test(effectType)) {
-        const near = entity.dimension.getEntities({ location: entity.location, maxDistance: 5 }).filter(({ id }) => id !== entity.id).map((one) => [one.typeId.replace(/.*:/, ""), ...["x", "y", "z"].map((k) => round(one.location[k] - entity.location[k])), round(one.getVelocity().z)].join(" "));
-        console.info(`[TEST] note ${effectType} gets at somebody in tick ${system.currentTick}, hurt in ${hurtAt.get(entity.id)}, near: ${near.join("; ")}`);
-    }
+world.beforeEvents.effectAdd.subscribe(({ effectType }) => {
     if (names.has(effectType)) return;
     names.add(effectType);
     console.info(`[TEST] note an effect is called ${effectType}`);
@@ -981,9 +973,12 @@ world.beforeEvents.entityHurt.subscribe(({ hurtEntity, damageSource: { damagingE
     const speed = shot?.isValid ? shot.getVelocity() : { x: 0, z: 0 };
     ahead.set(hurtEntity.id, Math.hypot(speed.x, speed.z) > 0.05 ? speed.z < 0 : !by?.isValid || by.location.z > hurtEntity.location.z);
 });
+/** When something last hurt somebody. @type {Map<string, number>} */
+const hurtAt = new Map();
 world.afterEvents.entityHurt.subscribe(({ hurtEntity, damage, damageSource: { cause } }) => {
+    if (damage > 0) hurtAt.set(hurtEntity.id, system.currentTick);
     // No shield stops a sonic boom, or a fall into the hole that a wither made
-    if (damage > 0 && cause !== Cause.sonicBoom && cause !== Cause.fall) passed.get(hurtEntity.id)?.[ahead.get(hurtEntity.id) ? "front" : "behind"].push(`${cause} ${round(damage)} in tick ${system.currentTick}`);
+    if (damage > 0 && cause !== Cause.sonicBoom && cause !== Cause.fall) passed.get(hurtEntity.id)?.[ahead.get(hurtEntity.id) ? "front" : "behind"].push(`${cause} ${round(damage)}`);
 });
 /** As if nothing had hit them yet. @param {any} player */
 function clean(player) {
@@ -996,10 +991,22 @@ function clean(player) {
 async function attacked(t, player, make, { rounds = 15, wait = 0 } = {}) {
     let mob;
     const list = { front: [], behind: [] };
-    // Whatever hit them before that doesn't count, and neither does the fire around them
+    // It has to come from the front
+    const place = () => {
+        const { x, z } = mob?.isValid ? t.relative(mob.location) : { x: 0, z: 2 };
+        if (z < 1 || z > 12 || Math.abs(x) > 4) mob.teleport(t.at(0.5, mob.location.y - t.origin.y, 3.5));
+    };
+    // Whatever hit them before that doesn't count, and neither does the fire around them or what flies there already
     const forget = () => {
         t.fill(-4, 0, -4, 4, 4, 6, "minecraft:air");
+        for (const shot of t.dimension.getEntities({ location: player.location, maxDistance: 24 })) if (shot.hasComponent("minecraft:projectile")) shot.remove();
+        place();
         clean(player);
+    };
+    // For half a second after a hit the game doesn't say that there is another one, and its fire and its effect come all the same
+    const before = async () => {
+        for (let n = 0; n < 80 && system.currentTick - (hurtAt.get(player.id) ?? 0) < 12; n++) await t.wait(1);
+        forget();
     };
     for (let i = 0; i < rounds; i++) {
         passed.delete(player.id);
@@ -1009,7 +1016,7 @@ async function attacked(t, player, make, { rounds = 15, wait = 0 } = {}) {
         if (isNew) mob = make();
         // Not always at the same moment, or whoever shoots every three seconds does that in between each time
         await t.wait(4 + wait + (isNew ? 0 : i * 23 % 70));
-        await useThem(t, player, { before: forget });
+        await useThem(t, player, { before });
         player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 0, y: 0 } });
         arm(player);
         forget();
@@ -1021,9 +1028,7 @@ async function attacked(t, player, make, { rounds = 15, wait = 0 } = {}) {
         // An axe can have ended it right away
         if (!isCrossed && foodOf(player) === 20) continue;
         for (let tick = 0; tick < 38 && !list.behind.length; tick++) {
-            // It has to come from the front
-            const { x, z } = mob?.isValid ? t.relative(mob.location) : { x: 0, z: 2 };
-            if (z < 1 || z > 12 || Math.abs(x) > 4) mob.teleport(t.at(0.5, mob.location.y - t.origin.y, 3.5));
+            place();
             await t.wait(1);
             if (foodOf(player) === 20) continue;
             // The next shot can come meanwhile, and its fire is out a moment later
