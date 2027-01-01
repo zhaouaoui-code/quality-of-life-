@@ -1,5 +1,5 @@
 // Apples of purest iron: what they are, where they are found, whom they can be given to, and silver hunger.
-import { Direction, GameMode, ItemStack, system, world } from "@minecraft/server";
+import { Direction, EquipmentSlot, GameMode, ItemStack, system, world } from "@minecraft/server";
 import { APPLE, ENCHANTED, ENCHANTED_GOLDEN, GOLDEN, areEqual, ask, boxOf, click, count, openAll, say, stacksIn, sum } from "./appletools.js";
 import { restartTest, test } from "./harness.js";
 
@@ -236,6 +236,25 @@ test("chests that are broken before anybody opens them", async (t) => {
     t.log(results);
 });
 
+/** What blows a chest up: sticks that fall beside it, and blocks that are lit. */
+const STICKS = ["dynamite", "mining_dynamite", "fire_dynamite", "soul_fire_dynamite", "smoke_dynamite", "nausea_dynamite"].map((name) => Q + name);
+const BLOCKS = ["mining_tnt", "fire_tnt", "soul_fire_tnt", "smoke_tnt", "nausea_tnt"].map((name) => Q + name);
+for (const [name, kinds] of [["sticks of dynamite", STICKS], ["TNT", [...BLOCKS, "minecraft:tnt"]]]) test(`chests that are blown up with ${name}`, async (t) => {
+    const results = {}, x = t.relative(chestAt(t, IGLOO, 0)).x;
+    for (const [i, kind] of kinds.entries()) {
+        const z = 12 * i - 30, isThere = () => t.block(x, 0, z).typeId === "minecraft:chest";
+        place(t, z), t.fill(LEFT, 0, z, x - 1, 0, z, "minecraft:air"), t.fill(x + 1, 0, z, -LEFT, 0, z, "minecraft:air");
+        await t.wait(2);
+        if (STICKS.includes(kind)) t.dimension.spawnEntity(kind, t.at(x + 0.5, 2.5, z + 1.5)).getComponent("minecraft:projectile").shoot({ x: 0, y: -1, z: 0 });
+        else t.set(x, 0, z + 1, kind), t.set(x + 1, 0, z + 1, "minecraft:redstone_block");
+        await t.until(() => !isThere(), 120, `${kind} breaks the chest`);
+        await t.wait(2);
+        results[kind.split(":")[1]] = count(t.dimension.getEntities({ type: "minecraft:item", location: t.at(x + 0.5, 0, z + 0.5), maxDistance: 5.9 }).map((item) => item.getComponent("minecraft:item").itemStack)).join();
+    }
+    t.log(results);
+    for (const [kind, found] of Object.entries(results)) t.equal(found, "1,0,1,0", kind);
+}, { ticks: 900 });
+
 test("chests in minecarts", async (t) => {
     const player = t.player(0, 0, -2), AMOUNT = 60, results = {};
     await t.wait(10);
@@ -404,6 +423,37 @@ test("on a touch screen", async (t) => {
     player.stopUsingItem();
     t.equal(`${t.held(player).amount} ${healthOf(horse).currentValue}`, "2 15", "a horse");
 });
+
+test("eating beside a horse on a touch screen", async (t) => {
+    const player = t.player(0, 0, 0), results = {};
+    await t.wait(10);
+    say("touch", { player: player.name });
+    for (const [name, spawnEvent, hearts] of [["a healthy one", "minecraft:spawn_tame_adult"], ["a hurt one", "minecraft:spawn_tame_adult", 5], ["a foal", "minecraft:entity_born"], ["a wild one", "minecraft:spawn_adult"]]) for (const item of [APPLE, ENCHANTED]) for (const beside of [30, -25, 0]) {
+        for (const { typeId } of player.getEffects()) player.removeEffect(typeId);
+        const horse = t.spawn("minecraft:horse", 0, 0, 3, { spawnEvent });
+        horse.addEffect("slowness", 2000, { amplifier: 250 });
+        await t.wait(3);
+        if (hearts) healthOf(horse).setCurrentValue(hearts);
+        player.setItem(new ItemStack(item, 2), 0, true);
+        // A foal is small
+        player.teleport(t.at(0.5, 0, 0.5), { facingLocation: { ...horse.location, y: horse.location.y + 0.6 } });
+        player.setRotation({ x: player.getRotation().x, y: beside });
+        await t.wait(5);
+        player.useItemInSlot(0);
+        await t.wait(beside ? 38 : 10);
+        player.stopUsingItem();
+        const ate = player.getEffect("strength") !== undefined, { amount } = t.held(player);
+        // Whoever is in love takes no other one, and the others show what an apple did
+        const { isTaken } = await ask(t, player, "click", { mob: horse.id, amount });
+        await t.wait(3);
+        const isFed = name === "a healthy one" ? !isTaken : name === "a hurt one" ? healthOf(horse).currentValue > hearts + 15 : undefined;
+        results[`${name}, ${item === APPLE ? "normal" : "enchanted"}, ${beside}`] = `${amount} ${ate ? "ate" : "-"} ${isFed ?? "?"}`;
+        t.equal(`${amount} ${ate} ${isFed ?? !beside}`, `1 ${beside !== 0} ${beside === 0}`, `how many are left, whether they ate, and whether the horse did: ${name}, ${item}, ${beside} degrees beside it`);
+        horse.remove();
+        await t.wait(8);
+    }
+    t.log(results);
+}, { ticks: 2400 });
 
 // ---- horses
 
@@ -742,3 +792,48 @@ restartTest("horses, a zombie villager and a chest when the world is closed", as
     await openAll(t, [player], [at]);
     t.equal(count(stacksIn(boxOf(t.dimension.getBlock(at)))).join(), "1,0,1,0", "a chest from before");
 }, { ticks: 1200 });
+
+// ---- what they do in a fight
+
+test("how hard katanas hit", async (t) => {
+    const player = t.player(0, 0, 0), cow = t.spawn("minecraft:cow", 0, 0, 2, { spawnEvent: "minecraft:spawn_adult" }), results = {}, round = (n) => Math.round(n * 100) / 100;
+    for (const [effect, level] of [["slowness", 200], ["health_boost", 9]]) cow.addEffect(effect, 20000, { amplifier: level, showParticles: false });
+    await t.wait(20);
+    const ready = () => {
+        player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 20, y: 0 } });
+        cow.teleport(t.at(0.5, 0, 2.5));
+        healthOf(cow).resetToMaxValue();
+        setNeeds(player, 20, 5, 0);
+    };
+    const arm = (type) => {
+        player.setItem(new ItemStack(type), 0, true);
+        player.getComponent("minecraft:equippable").setEquipment(EquipmentSlot.Offhand, new ItemStack(type));
+    };
+    for (const [name, item, cut, dash] of [["nothing", undefined, 7, 6], ["the normal one", APPLE, 10.1, 8.8], ["the enchanted one", ENCHANTED, 14.13, 12.44]]) {
+        if (item) await eat(t, player, item);
+        arm(`${Q}katana`);
+        player.runCommand("scriptevent quality_of_life:katana_next 0");
+        await t.wait(13);
+        let lost = 0;
+        for (let i = 0; i < 10; i++) {
+            ready();
+            await t.wait(1);
+            player.attackEntity(cow);
+            await t.wait(9);
+            lost += healthOf(cow).effectiveMax - healthOf(cow).currentValue;
+        }
+        arm(`${Q}dash_katana`);
+        player.runCommand("scriptevent quality_of_life:dash_rest 0");
+        ready();
+        await t.wait(12);
+        ready();
+        player.useItemInSlot(0);
+        await t.until(() => healthOf(cow).currentValue < healthOf(cow).effectiveMax, 20, "the dash");
+        results[name] = [round(lost), round(healthOf(cow).effectiveMax - healthOf(cow).currentValue)];
+        // 19 cuts, because they come in threes of one, two and three
+        t.near(results[name][0], 19 * cut, 0.2, `ten clicks after ${name}`);
+        t.near(results[name][1], dash, 0.02, `a dash after ${name}`);
+        await t.wait(50);
+    }
+    t.log("ten clicks and a dash", results);
+}, { ticks: 900 });
