@@ -492,8 +492,9 @@ test("eating beside a horse on a touch screen", async (t) => {
         await t.wait(3);
         if (hearts) healthOf(horse).setCurrentValue(hearts);
         player.setItem(new ItemStack(item, 2), 0, true);
-        // A foal is small, so they look down
-        player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 22, y: beside } });
+        player.teleport(t.at(0.5, 0, 0.5));
+        // A foal is small, so they look down. Simulated players don't do that when they are teleported
+        player.lookAtLocation(t.at(0.5 - 3 * Math.sin(beside / 180 * Math.PI), 0.5, 0.5 + 3 * Math.cos(beside / 180 * Math.PI)));
         await t.wait(5);
         const seen = player.getEntitiesFromViewDirection()[0]?.distance;
         player.useItemInSlot(0);
@@ -505,7 +506,7 @@ test("eating beside a horse on a touch screen", async (t) => {
         await t.wait(3);
         const isFed = name === "a healthy one" ? !isTaken : name === "a hurt one" ? isHealed : undefined;
         const what = `${name}, ${item === APPLE ? "normal" : "enchanted"}, ${beside} degrees beside it`;
-        results[what] = `${amount} ${ate ? "ate" : "-"} ${isFed ?? "?"} ${seen?.toFixed(2)}`;
+        results[what] = `${amount} ${ate ? "ate" : "-"} ${isFed ?? "?"} ${seen?.toFixed(2)} ${player.getRotation().x.toFixed(0)}`;
         if (`${amount} ${ate} ${isFed ?? !beside}` !== `1 ${beside !== 0} ${beside === 0}`) wrong.push(what);
         horse.remove();
         await t.wait(8);
