@@ -44,7 +44,7 @@ On a **touch screen** one tap on the water is a whole scoop. You can also hold y
 With a lot of luck, 1 in 300 scoops, there is a whole **ingot** in it instead of nuggets. If a river is near several of them, the nearest one counts. In all other rivers there is no gold and no iron, and the game tells you so.
 While you hold a Pan, you see small **glints** on the water where there is something: golden ones for gold, silver ones for iron. Nobody else sees them.
 
-**A river runs out.** Every stretch of 16 by 16 blocks has 40 scoops in it, for everybody together. Then it is empty, and you have to go further along or come back later: the river brings new sand, one scoop every 30 seconds.
+**A river runs out.** Every stretch of 16 by 16 blocks has 40 scoops in it, for everybody together. Then it is empty, and you have to go further along or come back later: the river brings new sand, one scoop every 30 seconds as long as nobody pans there.
 An empty stretch works again after 5 minutes, and after a day in the game it is full. It also fills up while you sleep or are far away.
 
 **What you find stays in the Pan**, whatever you do with it. You see it lying there, and its text says how much it is. To get it out, **put the Pan down and use it**: everything goes into your inventory, and what doesn't fit drops.
@@ -63,7 +63,7 @@ As long as you hold on while panning, the Pan stays in your hand, whatever you l
 - Blocks, buckets and everything else in your hand take beans out of the Pan too. Sneak to place a block on it.
 - The Pan only knows about rain from the moment on when the weather changes. If it is raining while you add this version to your world, berries dry until the next rain.
 - On a touch screen one tap is a whole scoop, because holding your finger on a block breaks it there. With a Pan in your hand you don't break the bed of a river where there is something.
-- If the game can't tell others how far you are, they see you pan, but no sand in your Pan.
+- You see your own Pan in front of the water, also while it dips in. For everybody else the bend is not deep enough to reach a river that lies far below the shore.
 - In your hand and your inventory the Pan shows what kinds of things are in it, whether there is an ingot, and whether it is little or much. When you put it down, you see up to 9 pieces.
   With gold and iron in it at once it shows no more than 3 pieces of each, and one ingot of each.
 - When the Pan begins to look different, it stops moving for a moment. Just keep holding.

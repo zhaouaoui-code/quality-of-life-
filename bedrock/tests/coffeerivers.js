@@ -277,6 +277,7 @@ test("who may pan", async (t) => {
         const { glints } = await ask(t, { player: player.name, glints: 20 });
         t.equal(glints.length > 0, scoops > 0, `glints in ${mode} mode`);
         t.ok(glints.every(({ isIron }) => isIron), "silver ones");
+        player.getComponent("minecraft:inventory").container.clearAll();
     }
 }, { ticks: 400 });
 

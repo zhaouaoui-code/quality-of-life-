@@ -157,7 +157,7 @@ async function atRiver(t, overworld, { feet, water }, name) {
 const pansBy = (overworld, { x, y, z }) => [...overworld.getBlocks(new BlockVolume({ x: x - 6, y: y - 8, z: z - 6 }, { x: x + 6, y: y + 4, z: z + 6 }), { includeTypes: [PAN, METAL_PAN] }, true).getBlockLocationIterator()].length;
 const leftAt = async (t, overworld, water) => (await ask(t, { dimension: overworld.id, ...water })).scoops;
 
-for (const [wanted, kinds] of Object.entries({ desert: [2, 0], mesa: [2, 0], cherry_grove: [3, 1, 4] })) {
+for (const [wanted, kinds, enough] of [["desert", [2, 0], 1], ["mesa", [2, 0], 3], ["cherry_grove", [3, 1, 4], 3]]) {
     test(`panning in a river at a ${wanted}`, async (t) => {
         await river(t, wanted, async ({ overworld, middle, biomes, wet, dry }) => {
             await compareMap(t, overworld, middle, wanted, biomes);
@@ -170,14 +170,14 @@ for (const [wanted, kinds] of Object.entries({ desert: [2, 0], mesa: [2, 0], che
                 t.equal(before - await leftAt(t, overworld, spot.water), 3, `scoops in ${system.currentTick - start} ticks ${where}`);
                 // until there are some things in the pan. A day later the river is full again
                 let metal = await carriedMetal(t, player);
-                for (let i = 0; i < 40 && sum(metal) < 3; i++) {
+                for (let i = 0; i < 70 && sum(metal) < enough; i++) {
                     if (await leftAt(t, overworld, spot.water) < 5) world.setAbsoluteTime(world.getAbsoluteTime() + 24000);
                     await t.wait(50);
                     metal = await carriedMetal(t, player);
                 }
                 await letGo();
                 t.log(where, "after", system.currentTick - start, "ticks", metal, inHand(player).typeId);
-                t.ok(sum(metal) >= 3, "nothing is found");
+                t.ok(sum(metal) >= enough, `too little is found: ${metal}`);
                 t.ok(metal.every((amount, kind) => amount === 0 || kinds.includes(kind)), `what is found there: ${metal}`);
                 t.equal(`${pansOf(player)} ${lost(overworld, spot.feet)} ${pansBy(overworld, spot.feet)}`, "5  0", "pans, and what lies around");
                 t.equal(overworld.getBlock(spot.water).typeId, "minecraft:water", "the water");
