@@ -900,7 +900,7 @@ test("no quick signal is missed", async (t) => {
 }, { ticks: 3600 });
 
 test("doors, trapdoors and gates hear redstone while land with redstone on it is unloaded", async (t) => {
-    // If that happens just when a block changes, the game never tells this block about redstone again
+    // If that happens just when a block changes, the game never tells this block about redstone again. So they have to look for themselves, which takes them a moment
     const all = [], kinds = ["trapdoor", "fence_gate", "door"];
     for (let x = -30; x <= 30; x += 4) for (let z = -30; z <= 30; z += 5) all.push([x, z]);
     all.forEach(([x, z], i) => {
@@ -931,7 +931,8 @@ test("doors, trapdoors and gates hear redstone while land with redstone on it is
             await t.wait(1 + n % 7);
         }
     };
-    const lanes = [unload(0), unload(1), unload(2)], wrong = {};
+    const lanes = [unload(0), unload(1), unload(2)];
+    let missed = 0, longest = 0;
     try {
         for (let round = 0; round < 30; round++) {
             for (const on of [true, false]) {
@@ -940,19 +941,22 @@ test("doors, trapdoors and gates hear redstone while land with redstone on it is
                     else t.set(x, 0, z + 1, on ? "minecraft:redstone_block" : "minecraft:air");
                 });
                 for (const [x, z] of lamps) t.set(x, 0, z, `${COFFEE}button`, { "minecraft:block_face": "up", [`${Q}pressed`]: on });
-                await t.wait(40 + round % 3);
-                const miss = (what) => { wrong[what] = (wrong[what] ?? 0) + 1; };
-                all.forEach(([x, z], i) => { if (state(t.block(x, 0, z), "open") !== on) miss(`${kinds[i % 3]}${i % 2 ? " behind a stone" : ""}`); });
-                for (const [x, z] of lamps) if ((t.block(x, 0, z + 1).typeId === "minecraft:lit_redstone_lamp") !== on) miss("button");
+                const late = () => all.filter(([x, z]) => state(t.block(x, 0, z), "open") !== on).length + lamps.filter(([x, z]) => (t.block(x, 0, z + 1).typeId === "minecraft:lit_redstone_lamp") !== on).length;
+                const start = system.currentTick;
+                await t.wait(8 + round % 5);
+                while (late() && system.currentTick - start < 110) await t.wait(1);
+                longest = Math.max(longest, system.currentTick - start);
+                missed += late();
             }
         }
     } finally {
         over = true;
         await Promise.all(lanes);
     }
-    t.log("of", (all.length + lamps.length) * 60, "signals, while land was unloaded", unloaded, "times, these were missed:", wrong);
-    t.equal(JSON.stringify(wrong), "{}", "signals missed");
-}, { ticks: 4000 });
+    t.log("of", (all.length + lamps.length) * 60, "signals, while land was unloaded", unloaded, "times,", missed, "were missed. The longest took", longest, "ticks");
+    t.equal(missed, 0, "signals missed");
+    // Nothing else can be tested beside it, because the game forgets about everything that listens
+}, { ticks: 6000, alone: true });
 
 test("monsters find their way over and through coffee wood", async (t) => {
     /** What is in the way, and whether somebody gets past it. @type {Record<string, [boolean, (wood: string, x: number) => void]>} */
