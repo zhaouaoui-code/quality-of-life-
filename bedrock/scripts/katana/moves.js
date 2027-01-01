@@ -25,7 +25,7 @@ const EARLY = 1;
 /** So long after the player aimed at somebody a click still belongs to that. */
 const LATE = 4;
 /** From how far one aims at somebody, in blocks: a little more than one can hit. */
-const AIM = 3.5, AIM_IN_CREATIVE = 5.5;
+const AIM = 3.2, AIM_IN_CREATIVE = 5.2;
 
 /** Everybody with two katanas. @type {Map<string, Fighter>} */
 const fighters = new Map();

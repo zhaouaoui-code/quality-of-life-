@@ -992,11 +992,14 @@ test("no second cut where players can't hurt each other", async (t) => {
 
 /** Somebody with 50 health more than usual who can't walk away, so far from the player at (0.5, 0.5). The player looks at positive z. */
 function place(t, type, x, z, y = 0) {
-    const mob = t.dimension.spawnEntity(type, t.at(0.5 + x, y, 0.5 + z));
+    let mob;
+    // Young ones are smaller, and so they are further away
+    do {
+        mob?.remove();
+        mob = t.dimension.spawnEntity(type, t.at(0.5 + x, y, 0.5 + z));
+    } while (mob.hasComponent("minecraft:is_baby"));
     mob.addEffect("slowness", 20000, { amplifier: 200, showParticles: false });
     mob.addEffect("health_boost", 20000, { amplifier: 12, showParticles: false });
-    // Some are born as calves, and those are further away
-    if (mob.hasComponent("minecraft:is_baby")) mob.triggerEvent("minecraft:ageable_grow_up");
     return mob;
 }
 /** Puts everybody back to where they were, healthy and quiet. */
@@ -1586,7 +1589,11 @@ test("big ones and bosses get the second cut", async (t) => {
         if (type === `${M}wither`) await t.wait(230);
         // What a click on this one does. Some of them fly away in the meantime
         arm(t, player, KATANA, KATANA);
-        const there = () => { if (mob.isValid) mob.teleport(t.at(0.5 + x, 0, 0.5 + z)); };
+        // And a dragon throws the player back with its wings
+        const there = () => {
+            if (mob.isValid) mob.teleport(t.at(0.5 + x, 0, 0.5 + z));
+            player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 10, y: 0 } });
+        };
         const back = { before: there, act: () => { for (const tick of [1, 2, 3, 4, 5]) system.runTimeout(there, tick); } };
         cow.teleport(t.at(12, 0, 12));
         const [clicked] = await strikeAll(t, player, [[mob, x, z]], { ...back, step: 2 });
@@ -1594,11 +1601,6 @@ test("big ones and bosses get the second cut", async (t) => {
         let first = {}, beside = {};
         for (let i = 0; i < 5 && first[0] !== 7; i++) [first, beside] = await strikeAll(t, player, [[cow, -1, 0.8], [mob, x, z]], back);
         t.log(type, { clicked, first, beside });
-        if (type === `${M}ender_dragon`) for (let i = 0; i < 5; i++) {
-            t.log("a dragon", mob.getAABB(), t.relative(mob.location), t.relative(player.getHeadLocation()), player.getRotation(), t.dimension.getEntities({ location: player.getHeadLocation(), maxDistance: 10 }).map((e) => e.typeId));
-            await t.wait(1);
-            there();
-        }
         t.near(clicked[3], clicked[0], 0.02, `the second cut on ${type} after a click`);
         t.near(clicked[6], clicked[0], 0.02, `the third cut on ${type} after a click`);
         t.near(beside[3], clicked[0], 0.02, `the second cut on ${type} who wasn't clicked on`);
@@ -1708,8 +1710,9 @@ test("clicks that come late and in bunches", async (t) => {
         restore(t, all);
         next(player, step);
         await t.wait(1);
+        t.log("where they are", t.relative(player.getHeadLocation()), all.map(([mob]) => t.relative(mob.getAABB().center)));
         const losses = await watch(t, all.map(([mob]) => mob), 9, () => targets.forEach((target) => tap(player, target)));
-        t.log(message, losses, player.getRotation(), all.map(([mob]) => [mob.hasComponent("minecraft:is_baby"), mob.getAABB().extent.x]));
+        t.log(message, losses);
         same(t, losses, expected, message);
     };
     await bunch("twice on the same one", [SWING, SECOND, NOTHING], [cow, cow]);
@@ -1850,21 +1853,24 @@ test("what everybody is told to show", async (t) => {
         if (this.id === player.id) shown.push(`${system.currentTick - begin} ${name.split(".").pop()}${options?.nextState ? ` then ${options.nextState.split(".").pop()}` : ""}`);
         return real.call(this, name, options);
     };
-    player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 0, y: 180 } });
+    const away = () => player.lookAtLocation(t.at(0.5, 1, -9)), sees = () => player.lookAtEntity(cow);
+    away();
     await t.wait(8);
     start();
-    player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 20, y: 0 } });
+    sees();
     await t.wait(5);
-    t.log("before", shown, player.getEntitiesFromViewDirection({ maxDistance: 3.5 }).map(({ entity }) => entity.typeId), player.getRotation());
-    player.playAnimation("animation.quality_of_life.katana.ready");
-    t.log("by hand", shown, Object.getOwnPropertyNames(Object.getPrototypeOf(player)).includes("playAnimation"), Object.getPrototypeOf(player) === Player.prototype);
+    t.log("before", shown);
     t.equal(shown.at(-1)?.slice(2), "ready_swing then swing", "what comes next if nothing was before");
     for (const [step, next, cuts] of [[0, "ready_cut_right then cut_right", []], [1, "ready_cut_right then cut_right", ["cut_left"]], [2, "ready_swing then swing", ["cut_left", "cut_last"]]]) {
         restore(t, all);
-        player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 20, y: 0 } });
+        sees();
+        await t.wait(2);
         start();
         player.attackEntity(cow);
-        await t.wait(10);
+        await t.wait(5);
+        // It flew back
+        restore(t, all);
+        await t.wait(5);
         t.log("click", step + 1, shown);
         t.equal(shown.filter((one) => one.endsWith(next)).length, 1, `what comes after click ${step + 1}`);
         t.ok(shown.some((one) => /^[01] (swing|cut_right)_late$/.test(one) && one.includes(step ? "cut_right" : "swing")), `the movement of click ${step + 1}`);
@@ -1872,15 +1878,16 @@ test("what everybody is told to show", async (t) => {
     }
     // Nobody is there any more, so the arm swings as always
     start();
-    player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 0, y: 180 } });
+    away();
     await t.wait(6);
     player.attack();
     await t.wait(6);
     t.log("into the air", shown);
     t.ok(shown.length === 1 && shown[0].endsWith(" ready"), "into the air");
-    start();
     arm(t, player, KATANA);
-    player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 20, y: 0 } });
+    await t.wait(2);
+    start();
+    sees();
     await t.wait(6);
     player.attackEntity(cow);
     await t.wait(6);
