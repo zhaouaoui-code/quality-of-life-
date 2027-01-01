@@ -1,6 +1,7 @@
 import { EntityDamageCause, ItemStack, system, world } from "@minecraft/server";
 import { isCreative } from "../lib/items.js";
 import { playSound } from "../lib/places.js";
+import { TESTING } from "../lib/testing.js";
 import { every } from "../lib/ticks.js";
 import { add, length, normalize, times } from "../lib/vectors.js";
 import { isAlive, isBoss, isMonster, isPlayer, mayHurt } from "../lib/who.js";
@@ -265,9 +266,21 @@ world.afterEvents.entityLoad.subscribe(({ entity }) => {
     if (system.currentTick > openedAt + LOADING_TIME) entity.remove();
     else found(entity);
 });
-world.afterEvents.worldLoad.subscribe(() => {
+world.afterEvents.worldLoad.subscribe(findAll);
+
+function findAll() {
     for (const id of ["overworld", "nether", "the_end"]) for (const entity of world.getDimension(id).getEntities({ type: SHURIKEN })) found(entity);
-});
+}
+
+if (TESTING) {
+    // the same as after closing and opening the world: all that the script knew is gone
+    system.afterEvents.scriptEventReceive.subscribe(({ id }) => {
+        if (id !== "quality_of_life:obsidian_restart") return;
+        flying.clear();
+        lying.clear();
+        findAll();
+    });
+}
 
 /** One from before the world was opened. @param {Entity} entity */
 function found(entity) {

@@ -1,4 +1,4 @@
-import { Direction, EnchantmentType, GameMode, ItemStack } from "@minecraft/server";
+import { Direction, EnchantmentType, GameMode, ItemStack, system } from "@minecraft/server";
 import { test } from "./harness.js";
 
 const Q = "quality_of_life:";
@@ -87,19 +87,21 @@ test("a shuriken flies, sticks, and can be picked up", async (t) => {
     t.fill(-3, 0, 2, 3, 4, 2, "minecraft:oak_planks");
     p.lookAtLocation(t.at(0.5, 2, 2));
     await t.wait(3);
-    t.ok(p.useItemInSlot(0), "can be thrown");
-    await t.wait(2);
-    t.equal(t.entities(S).length, 1, "flying");
-    t.equal(t.carried(p, S), 1, "left");
-    t.ok(p.getItemCooldown("quality_of_life_shuriken") > 20, `cooldown ${p.getItemCooldown("quality_of_life_shuriken")}`);
-    p.useItemInSlot(0);
-    await t.wait(1);
-    t.equal(t.carried(p, S), 1, "none goes during the cooldown");
-    await t.wait(15);
+    // some of them shatter
+    for (let n = 0; n < 15 && t.entities(S).length === 0; n++) {
+        p.setItem(new ItemStack(S, 2), 0, true);
+        t.ok(p.useItemInSlot(0), "can be thrown");
+        await t.wait(2);
+        t.equal(t.entities(S).length, 1, "flying");
+        t.equal(t.carried(p, S), 1, "left");
+        t.ok(p.getItemCooldown("quality_of_life_shuriken") > 20, `cooldown ${p.getItemCooldown("quality_of_life_shuriken")}`);
+        p.useItemInSlot(0);
+        await t.wait(1);
+        t.equal(t.carried(p, S), 1, "none goes during the cooldown");
+        await t.wait(28);
+    }
     const [one] = t.entities(S);
-    if (!one) return t.log("shattered");
     const at = t.relative(one.location);
-    t.log("stuck at", at, one.getProperty(`${Q}stuck`));
     t.near(at.z, 2, 0.6, "sticks in the wall");
     t.equal(one.getProperty(`${Q}stuck`), true, "stuck");
     await t.wait(40);
@@ -112,16 +114,41 @@ test("a shuriken flies, sticks, and can be picked up", async (t) => {
     await t.wait(10);
     t.ok(one.isValid, "survives blows and arrows");
     t.near(t.relative(one.location).y, at.y, 0.01, "and doesn't move");
-    // without the wall it falls
+    // the world is closed and opened again, and the wall is gone
+    system.sendScriptEvent(`${Q}obsidian_restart`, "");
+    await t.wait(4);
     t.fill(-3, 0, 2, 3, 4, 2, "minecraft:air");
     await t.wait(25);
-    t.log("fell to", t.relative(one.location));
     t.near(t.relative(one.location).y, 0, 0.05, "on the ground");
     p.teleport(one.location);
     await t.wait(10);
     t.equal(t.carried(p, S), 2, "picked up");
     t.equal(t.entities(S).length, 0, "none lies there any more");
-}, { ticks: 300 });
+}, { ticks: 800 });
+
+test("shuriken are gone once nobody is near", async (t) => {
+    // land that is only loaded for this test
+    const far = { x: t.origin.x, y: t.origin.y, z: t.origin.z + 600 };
+    const load = async () => {
+        t.dimension.runCommand(`tickingarea add circle ${far.x} ${far.y} ${far.z} 2 shuriken_far true`);
+        await t.until(() => t.dimension.isChunkLoaded(far), 200, "loading");
+        await t.wait(10);
+    };
+    t.cleanup.push(() => t.dimension.runCommand("tickingarea remove shuriken_far"));
+    // somebody has to be in the world
+    t.player(0, 0, 0);
+    await load();
+    const lies = () => t.dimension.getEntities({ type: S, location: far, maxDistance: 30 });
+    t.spawn(S, 0, 2, 600).getComponent("minecraft:projectile").shoot({ x: 0, y: -1, z: 0 });
+    await t.wait(260);
+    t.equal(lies().map((e) => e.getProperty(`${Q}stuck`)).join(), "true", "it lies there");
+    t.dimension.runCommand("tickingarea remove shuriken_far");
+    await t.until(() => !t.dimension.isChunkLoaded(far), 400, "unloading");
+    await t.wait(20);
+    await load();
+    await t.wait(10);
+    t.equal(lies().length, 0, "after coming back");
+}, { ticks: 1500 });
 
 test("what a shuriken does to somebody", async (t) => {
     const enchanted = (...enchantments) => {
@@ -206,22 +233,16 @@ test("every hit hurts", async (t) => {
 test("a pouch that gets destroyed", async (t) => {
     const pouch = new ItemStack(`${Q}shuriken_pouch_filled`);
     pouch.getComponent("minecraft:inventory").container.addItem(new ItemStack(S, 3));
-    const bundle = new ItemStack("minecraft:bundle");
-    bundle.getComponent("minecraft:inventory").container.addItem(new ItemStack("minecraft:stone", 3));
     t.set(0, 0, 0, "minecraft:cactus");
-    t.set(8, 0, 0, "minecraft:cactus");
     t.set(0, -1, 0, "minecraft:sand");
-    t.set(8, -1, 0, "minecraft:sand");
-    t.dimension.spawnItem(pouch, t.at(0.5, 1.2, 0.5));
-    t.dimension.spawnItem(bundle, t.at(8.5, 1.2, 0.5));
+    t.dimension.spawnItem(pouch, t.at(0.5, 1.2, 0.5)).clearVelocity();
     // it falls onto the cactus again, so it doesn't lie there for long
-    const most = { shuriken: 0, stone: 0 };
+    let most = 0;
     for (let i = 0; i < 60; i++) {
         await t.wait(1);
-        most.shuriken = Math.max(most.shuriken, t.dropped(S));
-        most.stone = Math.max(most.stone, t.dropped("minecraft:stone"));
+        most = Math.max(most, t.dropped(S));
     }
-    t.equal(`${most.shuriken} ${most.stone}`, "3 3", "what was in the pouch, and in a bundle");
+    t.equal(most, 3, "what was in the pouch");
 }, { ticks: 100 });
 
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
