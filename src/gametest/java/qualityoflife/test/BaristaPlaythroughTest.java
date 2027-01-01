@@ -184,7 +184,7 @@ public class BaristaPlaythroughTest extends Playthrough {
 			waitUntil(condition, ticks, problem);
 		} catch (AssertionError wrong) {
 			throw new AssertionError(problem + ": " + onServer(level -> villager.getVillagerData() + " at " + villager.position() + ", " + villager.getBrain().getActiveActivities() + ", job at "
-					+ villager.getBrain().getMemory(MemoryModuleType.JOB_SITE) + ", worked " + villager.getBrain().getMemory(MemoryModuleType.LAST_WORKED_AT_POI) + ", removed " + villager.isRemoved()));
+					+ villager.getBrain().getMemory(MemoryModuleType.JOB_SITE) + ", removed " + villager.isRemoved()));
 		}
 	}
 
@@ -363,7 +363,7 @@ public class BaristaPlaythroughTest extends Playthrough {
 		});
 		watch(POST.add(-1.0, 1.9, -2.3), POST.add(0.4, 1.0, 0.0));
 		waitFor(barista, level -> worksAt(level, barista, PRESS.above()), 400, "It doesn't find the press");
-		waitFor(barista, level -> barista.getBrain().hasMemoryValue(MemoryModuleType.LAST_WORKED_AT_POI), 3000, "It doesn't work");
+		waitFor(barista, level -> BaristaTest.isWorking(barista), 3000, "It doesn't work");
 		context.getInput().pressKey(InputConstants.KEY_F1);
 		film("barista-at-work", 60, 1);
 		context.getInput().pressKey(InputConstants.KEY_F1);

@@ -23,6 +23,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.ai.behavior.WorkAtPoi;
 import net.minecraft.world.entity.ai.gossip.GossipType;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.village.poi.PoiManager;
@@ -119,6 +120,11 @@ public class BaristaTest {
 		return isBarista(villager) && villager.getBrain().isMemoryValue(MemoryModuleType.JOB_SITE, GlobalPos.of(helper.getLevel().dimension(), helper.absolutePos(press)));
 	}
 
+	/** What villagers do is packed in groups, which only tell it as a text. */
+	static boolean isWorking(Villager villager) {
+		return villager.getBrain().getRunningBehaviors().stream().anyMatch(behavior -> behavior.debugString().contains(WorkAtPoi.class.getSimpleName()));
+	}
+
 	private static boolean isTaken(GameTestHelper helper, BlockPos press) {
 		BlockPos pos = helper.absolutePos(press);
 		return helper.getLevel().getPoiManager().getInRange(poi -> poi.is(Barista.WORKSTATION), pos, 1, PoiManager.Occupancy.IS_OCCUPIED).anyMatch(poi -> poi.getPos().equals(pos));
@@ -132,7 +138,7 @@ public class BaristaTest {
 	/** For the messages of tests that fail. */
 	private static String describe(Villager villager) {
 		return villager.getVillagerData() + " with " + villager.getVillagerXp() + " experience at " + villager.position() + ", " + villager.getBrain().getActiveActivities() + ", job at "
-				+ villager.getBrain().getMemory(MemoryModuleType.JOB_SITE) + ", worked " + villager.getBrain().getMemory(MemoryModuleType.LAST_WORKED_AT_POI) + ", trades "
+				+ villager.getBrain().getMemory(MemoryModuleType.JOB_SITE) + ", trades "
 				+ villager.getOffers().stream().map(offer -> name(offer.getResult()) + " " + offer.getUses() + "/" + offer.getMaxUses()).toList();
 	}
 
@@ -237,7 +243,7 @@ public class BaristaTest {
 		helper.onEachTick(() -> barista.getBrain().setActiveActivityIfPossible(Activity.WORK));
 		whenItWorksAt(helper, barista, press).thenExecute(() -> barista.getOffers().forEach(MerchantOffer::setToOutOfStock))
 				.thenWaitUntil(() -> helper.assertTrue(barista.getOffers().stream().noneMatch(MerchantOffer::isOutOfStock), "There is nothing new to buy: " + describe(barista)))
-				.thenExecute(() -> helper.assertTrue(barista.getBrain().hasMemoryValue(MemoryModuleType.LAST_WORKED_AT_POI), "It restocked without working")).thenSucceed();
+				.thenExecute(() -> helper.assertTrue(isWorking(barista), "It restocked without working")).thenSucceed();
 	}
 
 	@GameTest(maxTicks = 8000)
