@@ -393,9 +393,6 @@ test("a pouch with enchantments, and in creative mode", async (t) => {
 }, { ticks: 600 });
 
 test("a pouch is made of any bundle", async (t) => {
-    // nothing works by redstone in land that is only half loaded, and somebody who is there gets all of it loaded
-    t.player(0, 0, 14);
-    await t.wait(20);
     for (const [i, bundle] of ["bundle", "red_bundle", "light_gray_bundle"].entries()) {
         const x = i * 5 - 5;
         t.set(x, 0, 0, "minecraft:crafter", { orientation: "north_up" });

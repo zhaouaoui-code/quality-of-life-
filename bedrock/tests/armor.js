@@ -42,9 +42,6 @@ async function craft(t, x, things, z = 0) {
 }
 
 test("everything can be crafted", async (t) => {
-    // nothing works by redstone in land that is only half loaded, and somebody who is there gets all of it loaded
-    t.player(0, 0, 24);
-    await t.wait(20);
     const DATA = { healing: 21, strong_healing: 22, regeneration: 28, long_regeneration: 29, strong_regeneration: 30, poison: 25 };
     const potion = (kind, bottle = "potion") => [`minecraft:${bottle}`, DATA[kind]];
     const rods = ["minecraft:totem_of_undying", "minecraft:breeze_rod", "minecraft:blaze_rod", `${Q}wave_rod`, `${Q}graze_rod`];
