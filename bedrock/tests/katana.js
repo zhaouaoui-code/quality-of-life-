@@ -1480,6 +1480,18 @@ test("clicks that lose a tick or two on their way", async (t) => {
         t.ok(wearOf(other(player)) <= TEN.off, `two in turns every ${gap} ticks: ${wearOf(other(player))}`);
         await t.wait(9);
     }
+    // A cut that comes in the same tick as a click on the one that it hits
+    [victim, second].forEach(full);
+    second.teleport(t.at(2, 0, 2));
+    stand(t, two);
+    await t.wait(35);
+    next(player, 1);
+    await t.wait(1);
+    const [, both] = await watch(t, [victim, second], 9, () => {
+        send([player, victim]);
+        system.runTimeout(() => send([player, second]), 3);
+    });
+    same(t, both, { 4: 14 }, "a cut and a click at once");
     second.remove();
     // A click that has to wait is one of the main hand, with everything that its katana can do
     const clicksTwice = async (between = () => {}) => {
@@ -1625,7 +1637,7 @@ test("who clicks on a friend by mistake hits them once", async (t) => {
     for (const [name, type, prepare, isFriend = true, isPatient = true] of [
         ["a villager", `${M}villager_v2`], ["a wandering trader", `${M}wandering_trader`], ["a barista", `${Q}barista`],
         ["the own wolf", `${M}wolf`, tame(player)], ["the wolf of somebody else", `${M}wolf`, tame(friend), true, false], ["the own cat", `${M}cat`, tame(player)],
-        ["the own goat", `${M}goat`, tame(player)], ["the goat of somebody else", `${M}goat`, tame(friend), true, false],
+        ["the own goat", `${M}goat`, tame(player)], ["the goat of somebody else", `${M}goat`, tame(friend)],
         ["a tame horse", `${M}horse`, (mob) => mob.getComponent("minecraft:tamemount").tameToPlayer(false, player)],
         ["a cow on a lead", COW, (mob) => mob.getComponent("minecraft:leashable").leashTo(friend)],
         ["an iron golem", `${M}iron_golem`, undefined, true, false], ["a snow golem", `${M}snow_golem`], ["a copper golem", `${M}copper_golem`],
@@ -1737,6 +1749,8 @@ test("riders and mounts in reach", async (t) => {
     const spider = place(t, `${M}spider`, 1.9, 1), skeleton = place(t, `${M}skeleton`, 1.9, 1);
     await t.wait(2);
     bare(skeleton);
+    // It would burn in the sun
+    skeleton.addEffect("fire_resistance", 20000, { showParticles: false });
     full(skeleton);
     ride(spider, skeleton);
     const jockey = await strikeAll(t, player, [[cow, 0, 2], [spider, 1.9, 1]], { step: 2, ticks: 0 });

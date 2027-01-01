@@ -13,7 +13,7 @@ import { pushSoftly } from "./push.js";
 import { REACH, beside, canBeHurt, isSpared, nearestInReach } from "./reach.js";
 import { isMeant } from "./shove.js";
 import { showCut, showSwing } from "./slash.js";
-import { enchant, levelOf, protectionOf, strengthOf, strike } from "./strike.js";
+import { enchant, levelOf, protectionOf, strengthOf, strike, unheardOf } from "./strike.js";
 
 /** @typedef {import("@minecraft/server").Entity} Entity */
 /** @typedef {import("@minecraft/server").ItemStack} ItemStack */
@@ -62,8 +62,8 @@ world.beforeEvents.entityHurt.subscribe(({ damageSource, hurtEntity }) => {
         far: distanceToBox(hurtEntity, player.getHeadLocation()), box: hurtEntity.getAABB(),
         // The game pushes nobody who was hurt a moment ago
         isPushed: !protectionOf(hurtEntity), runs: player.isSprinting, from: hurtEntity.location,
-        // From now on a golem is angry, and the next click is meant
-        isFriend: isSpared(player, hurtEntity) && !isMeant(player, hurtEntity),
+        // From now on a golem is angry, and the next click is meant. But a tame goat never goes for a player
+        isFriend: isSpared(player, hurtEntity) && (!isMeant(player, hurtEntity) || hurtEntity.typeId === "minecraft:goat"),
     });
 });
 every(200, () => {
@@ -133,7 +133,7 @@ const isNear = (player, target, reach) => canBeHurt(target) && player.dimension.
 /** @param {Player} player @param {Hit} hit what the click did */
 function swing(player, { target, box }) {
     // Thorns can hurt the player in between
-    for (const other of beside(player, target, box)) if (!protectionOf(other) && isAlive(player) && strike(player, other, SWEEP)) pushSoftly(player, other);
+    for (const other of beside(player, target, box)) if (!protectionOf(other) && !unheardOf(other) && isAlive(player) && strike(player, other, SWEEP)) pushSoftly(player, other);
     showSwing(player);
 }
 

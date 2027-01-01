@@ -25,7 +25,7 @@ const STRONGER = 1.25, STRONGEST = 10000;
 /** How long fire aspect burns, in seconds, and how likely thorns sting, for each level. */
 const BURNS = 4, STINGS = 0.15;
 
-/** When the game began to hurt somebody. It tells what came of it later. @type {Map<string, number>} */
+/** When the game began to hurt somebody, and how much it wanted to do in that tick. It tells what came of it later. @type {Map<string, {tick: number, damage: number}>} */
 const began = new Map();
 /** What the last hits of anybody did to somebody, added up as long as they follow each other so closely that only stronger ones count. @type {Map<string, {tick: number, did: number}>} */
 const lately = new Map();
@@ -33,16 +33,20 @@ const lately = new Map();
 const NOTHING = { id: "", below: 0, did: /** @type {number | undefined} */ (undefined) };
 let question = NOTHING;
 
-world.beforeEvents.entityHurt.subscribe(({ hurtEntity }) => void began.set(hurtEntity.id, system.currentTick));
+world.beforeEvents.entityHurt.subscribe(({ damage, hurtEntity: { id } }) => {
+    const tick = system.currentTick, last = began.get(id), before = last?.tick === tick ? last.damage : 0;
+    // A question hurts nobody
+    began.set(id, { tick, damage: id === question.id ? before : before + damage });
+});
 // Only what really hurt somebody counts
 world.afterEvents.entityHurt.subscribe(({ damage, hurtEntity }) => {
-    const tick = began.get(hurtEntity.id) ?? system.currentTick, last = lately.get(hurtEntity.id);
+    const tick = began.get(hurtEntity.id)?.tick ?? system.currentTick, last = lately.get(hurtEntity.id);
     // After a bite of a wolf, for example, the game only tells how much stronger the next hit was
     lately.set(hurtEntity.id, { tick, did: last && tick - last.tick < SAFE ? last.did + damage : damage });
 });
 every(200, () => {
     const now = system.currentTick;
-    for (const [id, tick] of began) if (tick < now - 1) began.delete(id);
+    for (const [id, { tick }] of began) if (tick < now - 1) began.delete(id);
     for (const [id, { tick }] of lately) if (tick < now - SAFE) lately.delete(id);
 });
 
@@ -50,6 +54,11 @@ every(200, () => {
 export function protectionOf(target) {
     const { tick, did } = lately.get(target.id) ?? { tick: -SAFE, did: 0 };
     return system.currentTick - tick < SAFE && did > SCRATCH * 2 ? did : 0;
+}
+/** What a hit of this very tick does, for example a click on the one that the next cut comes to. The game hasn't told yet what came of it. @param {Entity} target */
+export function unheardOf({ id }) {
+    const now = system.currentTick, hit = began.get(id);
+    return hit?.tick === now && lately.get(id)?.tick !== now ? hit.damage : 0;
 }
 
 /** @param {ItemStack | undefined} stack @param {string} enchantment */
@@ -98,7 +107,8 @@ system.run(() => world.beforeEvents.entityHurt.subscribe((event) => {
 export function strike(player, target, strength, before) {
     const health = target.getComponent("minecraft:health");
     if (!health) return undefined;
-    return before || protectionOf(target) ? strikeAgain(player, target, health, strength, before) : strikeFirst(player, target, health, strength);
+    const protection = protectionOf(target) + unheardOf(target);
+    return before || protection ? strikeAgain(player, target, health, strength, protection, before) : strikeFirst(player, target, health, strength);
 }
 
 /** @param {Player} player @param {Entity} target @param {Health} health @param {number} strength */
@@ -112,9 +122,8 @@ function strikeFirst(player, target, health, strength) {
     return { strength, did, isYellow };
 }
 
-/** Hits somebody who was hurt a moment ago. They are still red from that. @param {Player} player @param {Entity} target @param {Health} health @param {number} strength @param {Blow} [before] */
-function strikeAgain(player, target, health, strength, before) {
-    const protection = protectionOf(target);
+/** Hits somebody who was hurt a moment ago. They are still red from that. @param {Player} player @param {Entity} target @param {Health} health @param {number} strength @param {number} protection how much they were hurt @param {Blow} [before] */
+function strikeAgain(player, target, health, strength, protection, before) {
     // First as strong as it is, because that is what a shield has to bear
     let strong = strength, answer = ask(player, target, strong);
     while (answer.did === undefined && !answer.isStopped && strong < STRONGEST) {
