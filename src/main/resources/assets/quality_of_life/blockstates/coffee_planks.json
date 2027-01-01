@@ -1,7 +1,18 @@
 {
   "variants": {
-    "": {
-      "model": "quality_of_life:block/coffee_planks"
-    }
+    "": [
+      {
+        "model": "quality_of_life:block/coffee_planks"
+      },
+      {
+        "model": "quality_of_life:block/coffee_planks_1"
+      },
+      {
+        "model": "quality_of_life:block/coffee_planks_2"
+      },
+      {
+        "model": "quality_of_life:block/coffee_planks_3"
+      }
+    ]
   }
 }

@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "quality_of_life:block/coffee_planks_3"
+  }
+}
