@@ -37,7 +37,7 @@ After the 2.5 seconds you sweep the blades apart, and that **shoves every enemy 
 
 - It works on monsters, on whoever fights with you right now, and on other players where PvP is on.
 - Animals, pets, villagers, baristas, traders, calm golems and whoever is on a lead stay where they are.
-- Ravagers, hoglins and iron golems move less, and wardens, withers, the Ender Dragon and the Shroom Lord don't move at all.
+- Ravagers, hoglins and ore jocks move less. Iron golems, wardens, withers, the Ender Dragon and the Shroom Lord don't move at all.
 - It only happens if the time has run out, and not if something else ended it before.
 
 ## The rest afterwards

@@ -56,6 +56,7 @@ const LATE = 2, PUSH = 0.12;
 const BACK = 1, UP = 0.3;
 /** What a hit can leave behind. */
 const POISONS = /poison|wither|slowness|weakness|hunger|fatigue|blindness|nausea|darkness|levitation|infested|oozing|weaving|wind|damage|harm/i;
+const SKULLS = ["minecraft:wither_skull", "minecraft:wither_skull_dangerous"];
 /** The items have the same, so that everyone sees how long it still rests. */
 const COOLDOWN = "quality_of_life_katana";
 const SHOWN_LATE = 2;
@@ -96,7 +97,7 @@ export function cross(player) {
     if (getsHungry(player) && foodOf(player) <= 0) return say(player, "hungry");
     guards.set(player.id, {
         player, dimension: player.dimension.id, slot: player.selectedSlotIndex, start: system.currentTick,
-        food: 0, stopped: -LATE - 1, burns: false, fires: [], isBroken: false, hits: new Map(), poisons: [], push: undefined,
+        food: 0, stopped: -LATE - 1, burns: player.hasComponent("minecraft:onfire"), fires: [], isBroken: false, hits: new Map(), poisons: [], push: undefined,
     });
     setGuarding(player.id, true);
     player.setDynamicProperty(LEFT, REST);
@@ -144,7 +145,9 @@ every(1, () => {
         onlyWalk(player, true);
         showToOthers(player, now - start);
         if (push && now <= push.tick + LATE) hold(guard, push);
+        // A blaze sets somebody on fire before it hits, so it is too late to look then
         if (now <= guard.stopped + LATE) cool(guard);
+        else guard.burns = player.hasComponent("minecraft:onfire");
     }
     for (const [id, { player, until }] of resting) {
         if (!player.isValid) resting.delete(id);
@@ -209,14 +212,13 @@ function meet(guard, source, damage) {
     const isNew = last === undefined || now - last >= SAME_HIT;
     if (isNew) guard.hits.set(attacker, now);
     if (guard.stopped !== now) {
-        if (now > guard.stopped + LATE) guard.burns = player.hasComponent("minecraft:onfire");
         guard.push = { tick: now, speed: player.getVelocity(), way };
     }
     guard.stopped = now;
     if (breaksShields(source)) guard.isBroken = true;
     // Snowballs do nothing at all
     const counts = !isNew || damage <= 0 ? 0 : wholeDamage(damage, source.cause, player) >= HARD ? HARD_COUNTS : 1;
-    // Arrows and the skulls of a wither give their effect before they hit
+    // Arrows give their effect before they hit
     const poisons = guard.poisons.filter(({ tick }) => tick === now), shot = source.damagingProjectile;
     if (shot?.isValid) guard.fires = [player.location, shot.location].filter((place) => !isFire(blockAt(player.dimension, place)));
     const from = isNew && !shot ? source.damagingEntity : undefined;
@@ -255,13 +257,17 @@ function idOf(name) {
 world.beforeEvents.effectAdd.subscribe((event) => {
     const guard = guards.get(event.entity.id), { effectType: type } = event, tick = system.currentTick;
     if (!guard || !POISONS.test(type)) return;
-    if (guard.stopped === tick) {
+    if (guard.stopped === tick || hasSkull(guard.player)) {
         event.cancel = true;
         return;
     }
     const id = idOf(type), before = guard.player.getEffect(id);
     guard.poisons = [...guard.poisons.filter((poison) => poison.tick === tick), { type: id, tick, before: before && { duration: before.duration, amplifier: before.amplifier } }];
 });
+
+/** Whether a skull of a wither hits the katanas right now. It gives its effect first and explodes afterwards. @param {Player} player */
+const hasSkull = (player) => SKULLS.some((type) => player.dimension.getEntities({ type, location: player.location, maxDistance: 3 })
+    .some((skull) => meetsShield(player, { cause: Cause.projectile, damagingProjectile: skull })));
 
 /** Takes an effect away that came with a hit. @param {Player} player @param {Poison} poison */
 function heal(player, { type, before }) {
