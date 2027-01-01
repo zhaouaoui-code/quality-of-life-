@@ -1,7 +1,7 @@
 // A resistor stops lightning until a redstone signal opens it. The next signal closes it again, like a copper bulb changes its light.
 // Lightning runs straight through it, and redstone comes in at the other two sides. It turns by itself to fit what is beside it.
 import { playSound } from "../lib/places.js";
-import { around, hasPower, Watch } from "../lib/redstone.js";
+import { around, hasPower, nameOf, Watch } from "../lib/redstone.js";
 import { sparks } from "./looks.js";
 import { noteChange } from "./net.js";
 import { AROUND, BATTERY, beside, COIL, isMetal, isRod, RESISTOR, stateOf, WIRE } from "./parts.js";
@@ -38,15 +38,16 @@ function findAxis(block, now) {
     return balance === 0 ? now : balance > 0 ? "x" : "z";
 }
 
-/** What is at the two sides for redstone. @param {Block} block @param {Axis} axis */
-const findGivers = (block, axis) => around(block).filter(({ way }) => AROUND.some(({ name, axis: other }) => name === way && other !== axis));
+/** Whether something beside a resistor is at one of its two sides for redstone. @param {Axis} axis @returns {(neighbor: import("../lib/redstone.js").Neighbor) => boolean} */
+const isAtSide = (axis) => ({ way }) => AROUND.some(({ name, axis: other }) => name === way && other !== axis);
 /** Whether there is something with power at one of these sides. @param {Block} block @param {Axis} axis */
-const isBesidePower = (block, axis) => findGivers(block, axis).some(({ other }) => hasPower(other));
-/** Whether power comes in at one of these sides, or undefined as long as nobody can tell. @param {Block} block @param {Axis} axis */
-function hasSignal(block, axis) {
-    const givers = findGivers(block, axis), others = around(block).filter(({ way }) => !givers.some((giver) => giver.way === way));
+const isBesidePower = (block, axis) => around(block).filter(isAtSide(axis)).some(({ other }) => hasPower(other));
+/** What comes in at these sides. @param {Block} block @param {Axis} axis */
+function listen(block, axis) {
+    const all = around(block), isSide = isAtSide(axis), sides = all.filter(isSide);
     // In this edition dust that runs past doesn't bend to a resistor and gives it no power, but it counts too
-    return givers.some(({ other }) => other.typeId === "minecraft:redstone_wire" && hasPower(other)) || watch.isPowered([block], givers, others);
+    const dust = sides.find(({ other }) => other.typeId === "minecraft:redstone_wire" && hasPower(other));
+    return dust ? { powered: true, givers: [dust.other] } : watch.listen([block], sides, all.filter((neighbor) => !isSide(neighbor)));
 }
 
 /** @param {Block} block */
@@ -64,20 +65,21 @@ function change(block, states) {
 
 /** Every new signal opens or closes it. @param {Block} block */
 function checkSignal(block) {
-    const powered = hasSignal(block, axisOf(block));
-    if (powered === undefined || powered === stateOf(block, POWERED)) return;
+    const signal = listen(block, axisOf(block)), { powered } = signal;
+    if (powered === undefined || powered === stateOf(block, POWERED)) return signal;
     if (!powered) {
         change(block, { [POWERED]: false });
-        return;
+        return signal;
     }
     const open = !stateOf(block, OPEN);
     change(block, { [POWERED]: true, [OPEN]: open });
     const { x, y, z } = block.location, middle = { x: x + 0.5, y: y + 0.5, z: z + 0.5 };
     playSound(block.dimension, open ? "block.copper_bulb.turn_on" : "block.copper_bulb.turn_off", middle, { pitch: 1.2 });
     sparks(block.dimension, middle, 4, 0.15);
+    return signal;
 }
 
-const watch = new Watch((block) => block.typeId === RESISTOR && checkSignal(block), (block) => stateOf(block, POWERED) === true);
+const watch = new Watch((block) => (block.typeId === RESISTOR ? checkSignal(block) : undefined));
 
 /** Turns it, if its new neighbors want that. @param {Block} block @param {import("@minecraft/server").NeighborChange[]} changes */
 function turn(block, changes) {
@@ -114,6 +116,8 @@ export const resistor = {
     },
     /** The game also tells it while the land is being unloaded. */
     onRedstoneUpdate: ({ block, powerLevel }) => block.isValid && watch.hear(block, powerLevel),
-    /** The game doesn't always tell about a signal. */
-    onTick: ({ block }) => watch.look(block),
+    /** The game doesn't always tell about a signal. Those that have one are watched anyway. */
+    onTick: ({ block }) => {
+        if (!(stateOf(block, POWERED) && watch.on.has(nameOf(block)))) watch.look(block);
+    },
 };

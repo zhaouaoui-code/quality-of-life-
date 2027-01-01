@@ -1,6 +1,7 @@
 // Walls. The game has nothing that joins the walls of an add-on, so each one looks for itself at what is beside and above it.
 import { Direction } from "@minecraft/server";
-import { AROUND, beside, change, changed, facing, stateOf, STEP } from "../coffeewood/blocks.js";
+import { AROUND, beside, change, changed, facing, OPPOSITE, stateOf, STEP } from "../coffeewood/blocks.js";
+import { isStairs } from "../coffeewood/kinds.js";
 import { isSturdy } from "../lightning/faces.js";
 import { AROUND as WAYS, UP } from "../lightning/parts.js";
 
@@ -28,6 +29,8 @@ function holdsOnTo(other, side) {
     const type = other.typeId;
     if (IS_WALL.test(type) || IS_THIN.test(type) || HOLDS.has(type) || (type === "minecraft:snow_layer" && theirs(other, "height") === 7)) return true;
     if (IS_GATE.test(type)) return hasPostAt(other, side);
+    // Nothing of the game holds on to the other side that is whole where stairs go around a corner
+    if (isStairs(type)) return facing(other) === OPPOSITE[side];
     return !HOLDS_NOTHING.test(type) && isSturdy(other, wayBack(side));
 }
 

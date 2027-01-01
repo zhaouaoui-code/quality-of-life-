@@ -1,7 +1,7 @@
 // The door, the trapdoor and the fence gate: they open by hand and with redstone.
 import { Direction, system } from "@minecraft/server";
 import { blockAbove, blockAt, blockBelow } from "../lib/places.js";
-import { around, hasPower, nameOf, Watch } from "../lib/redstone.js";
+import { around, nameOf, Watch } from "../lib/redstone.js";
 import { AROUND, beside, change, changed, facing, isStable, isWhole, popOff, sound, stateOf, toLeft, toRight } from "./blocks.js";
 import { DOOR, GATE, TRAPDOOR } from "./kinds.js";
 
@@ -27,34 +27,31 @@ function open(block, states) {
     watch.start(partsOf(block)[0], true);
 }
 
-/** Everything around it. @param {Block} block */
-const neighborsOf = (block) => partsOf(block).flatMap(around).filter(({ other }) => other.typeId !== block.typeId);
-
 const TRIES = 5;
-/** @type {Map<string, number>} How often something was joined to the redstone again that doesn't hear the power beside it, which can also run past it. */
+/** @type {Map<string, number>} How often something was joined to the redstone again that doesn't hear the power beside it, because that may also be meant for something else. */
 const tried = new Map();
 
 /** Like the ones of the game it follows each change of the redstone signal, whatever a hand did before. */
 const watch = new Watch((block) => {
-    if (!SOUNDS[block.typeId]) return;
-    const powered = watch.isPowered(partsOf(block), neighborsOf(block));
-    if (powered === undefined || powered === stateOf(block, "powered")) return;
-    tried.delete(nameOf(block));
-    open(block, { powered, open: powered });
-}, (block) => stateOf(block, "powered") === true);
+    if (!SOUNDS[block.typeId]) return undefined;
+    const parts = partsOf(block), signal = watch.listen(parts, parts.flatMap(around)), { powered } = signal;
+    if (powered !== undefined && powered !== stateOf(block, "powered")) {
+        tried.delete(nameOf(block));
+        open(block, { powered, open: powered });
+    }
+    return signal;
+});
 
 /** The game doesn't always tell about a signal. @param {Block} block */
 function listenAgain(block) {
-    watch.look(block);
-    if (!SOUNDS[block.typeId]) return;
+    if (!watch.look(block)?.isUnheard) return;
     const name = nameOf(block), tries = tried.get(name) ?? 0;
-    if (stateOf(block, "powered") || !neighborsOf(block).some(({ other }) => hasPower(other))) tried.delete(name);
-    else if (tries < TRIES) {
-        tried.set(name, tries + 1);
-        // Any change will do, and nobody sees this one
-        for (const powered of [true, false]) for (const part of partsOf(block)) change(part, { powered });
-        watch.start(block, true);
-    }
+    // A clock that isn't meant for it must not make it change again and again
+    if (tries >= TRIES) return;
+    tried.set(name, tries + 1);
+    // Any change will do, and nobody sees this one
+    for (const powered of [true, false]) for (const part of partsOf(block)) change(part, { powered });
+    watch.start(block, true);
 }
 
 /** How long a signal from beside it needs at most. */
@@ -62,12 +59,16 @@ const ARRIVES_IN = 5;
 /** What looks soon whether it hears what is beside it. */
 const waiting = new Set();
 
+/** What is on is the same thing as what is off. @param {import("@minecraft/server").BlockPermutation} permutation */
+const thingOf = ({ type }) => type.id.replace(/(un)?(lit|powered)_/, "");
+
 /** Most signals begin right beside it. @param {import("@minecraft/server").BlockComponentNeighborChangedAfterEvent} event */
 function follow(event) {
-    const { block, dimension } = event;
+    const { block, dimension } = event, changes = event.getChanges();
     // Two of them beside each other give no signal. And something else may have taken its place already
-    if (!SOUNDS[block.typeId] || event.getChanges().every(({ blockPermutation: { type } }) => SOUNDS[type.id])) return;
+    if (!SOUNDS[block.typeId] || changes.every(({ blockPermutation: { type } }) => SOUNDS[type.id])) return;
     const [first] = partsOf(block), { location } = first, name = nameOf(first);
+    if (changes.some(({ previousPermutation: before, blockPermutation: after }) => thingOf(before) !== thingOf(after))) tried.delete(name);
     watch.start(first);
     if (waiting.has(name)) return;
     waiting.add(name);
@@ -80,10 +81,13 @@ function follow(event) {
 
 /** @type {BlockCustomComponent} The game also tells it while the land is being unloaded. */
 const follower = {
+    onPlace: ({ block }) => void tried.delete(nameOf(partsOf(block)[0])),
     onNeighborChanged: follow,
     onRedstoneUpdate: ({ block, powerLevel }) => block.isValid && watch.hear(partsOf(block)[0], powerLevel),
-    // One half of a door speaks for both
-    onTick: ({ block }) => stateOf(block, "minecraft:multi_block_part") || listenAgain(block),
+    onTick: ({ block }) => {
+        // One half of a door speaks for both. Whatever has a signal is watched anyway
+        if (!stateOf(block, "minecraft:multi_block_part") && !(stateOf(block, "powered") && watch.on.has(nameOf(block)))) listenAgain(block);
+    },
 };
 
 /** @type {BlockCustomComponent} */
