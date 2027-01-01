@@ -117,6 +117,27 @@ public class KatanaPairTest {
 		helper.succeed();
 	}
 
+	/** With one of each they read that, also while both rest or without any food. Two of the same only wait for their own recharge. */
+	@GameTest
+	public void whileBothRest(GameTestHelper helper) {
+		ground(helper);
+
+		for (Pair pair : Pair.ALL) {
+			Fighter player = samurai(helper, pair.main(), pair.off());
+			player.setAttached(Guard.RESTS, 100);
+			player.setAttached(Dash.RESTS, 60);
+			player.getFoodData().setFoodLevel(0);
+			List<String> expected = pair.blocks() ? List.of("rests 5") : pair.dashes() ? List.of("rests 3") : List.of("one_of_each", "one_of_each");
+			helper.assertFalse(Guard.start(player) || Dash.start(player), pair + " work while they rest");
+			List<String> heard = heard(player);
+			helper.assertTrue(heard.equals(expected), "While both rest, " + pair + " reads " + heard);
+			helper.assertTrue(player.getAttached(Guard.RESTS) == 100 && player.getAttached(Dash.RESTS) == 60, pair + " changes how long they rest");
+			leave(player);
+		}
+
+		helper.succeed();
+	}
+
 	/** One katana beside nothing, a hammer, a sword or a shield does nothing, and the player doesn't read anything either. */
 	@GameTest
 	public void oneAlone(GameTestHelper helper) {
