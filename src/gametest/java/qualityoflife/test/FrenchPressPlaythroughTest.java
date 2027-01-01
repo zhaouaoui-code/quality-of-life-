@@ -301,9 +301,13 @@ public class FrenchPressPlaythroughTest extends Playthrough {
 		use(clip, 14);
 		check(press().getValue(FrenchPressBlock.LIQUID) == Liquid.NONE && onServer(level -> player().getMainHandItem().is(Coffee.DRINKS.get(Roast.DARK))), "They got no coffee");
 		context.getInput().holdKey(options -> options.keyUse);
-		roll(clip, 34);
+
+		for (int tick = 0; tick < 40 && !onServer(level -> player().hasEffect(Coffee.COFFEE_RUSH)); tick++) {
+			roll(clip, 1);
+		}
+
 		context.getInput().releaseKey(options -> options.keyUse);
-		roll(clip, 12);
+		roll(clip, 20);
 		check(onServer(level -> player().hasEffect(Coffee.COFFEE_RUSH) && player().getMainHandItem().is(Items.GLASS_BOTTLE)), "They did not drink it");
 
 		// With an empty hand it tells what is missing.

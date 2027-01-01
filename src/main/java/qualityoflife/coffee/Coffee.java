@@ -10,10 +10,12 @@ import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
 import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
+import net.fabricmc.fabric.api.particle.v1.FabricParticleTypes;
 import net.fabricmc.fabric.api.registry.FlammableBlockRegistry;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -56,6 +58,7 @@ public final class Coffee {
 			.mapColor(MapColor.METAL).strength(0.3F).sound(SoundType.LANTERN).noOcclusion(), BlockItem::new, new Item.Properties());
 	public static final BlockEntityType<FrenchPressBlockEntity> FRENCH_PRESS_ENTITY = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, QualityOfLife.id("french_press"),
 			FabricBlockEntityTypeBuilder.create(FrenchPressBlockEntity::new, FRENCH_PRESS).build());
+	public static final SimpleParticleType STEAM = Registry.register(BuiltInRegistries.PARTICLE_TYPE, QualityOfLife.id("steam"), FabricParticleTypes.simple());
 
 	/** What can be in a pan: berries and the beans they turn into. */
 	public static final Map<Roast, Item> BEANS = new EnumMap<>(Roast.class);
