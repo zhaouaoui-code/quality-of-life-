@@ -13,6 +13,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
+import qualityoflife.apple.PurestIronApples;
 import qualityoflife.coffee.Coffee;
 import qualityoflife.colory.Colory;
 import qualityoflife.corn.Corn;
@@ -51,6 +52,7 @@ public final class QualityOfLife implements ModInitializer {
 		Metallurgy.initialize();
 		Mushrooms.initialize();
 		Obsidian.initialize();
+		PurestIronApples.initialize();
 		PurestIronBoots.initialize();
 		Saplingers.initialize();
 		Shrooms.initialize();

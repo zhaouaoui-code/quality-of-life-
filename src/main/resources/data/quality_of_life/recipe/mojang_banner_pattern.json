@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:paper",
+    "quality_of_life:enchanted_purest_iron_apple"
+  ],
+  "result": {
+    "id": "minecraft:mojang_banner_pattern"
+  }
+}

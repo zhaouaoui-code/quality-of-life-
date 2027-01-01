@@ -47,6 +47,7 @@ import org.jspecify.annotations.Nullable;
 
 import qualityoflife.Foes;
 import qualityoflife.QualityOfLife;
+import qualityoflife.apple.SilverHunger;
 import qualityoflife.lightning.ShockEffect;
 import qualityoflife.mixin.LastHitAccessor;
 import qualityoflife.mushroom.SlowingRootsBlock;
@@ -234,7 +235,7 @@ public final class Dash {
 		player.level().playSound(player, player.getX(), player.getEyeY(), player.getZ(), CROSS_SOUND, SoundSource.PLAYERS, 1.0F, 1.0F);
 
 		if (Guard.getsHungry(player)) {
-			player.getFoodData().setFoodLevel(Math.max(player.getFoodData().getFoodLevel() - FOOD, 0));
+			SilverHunger.eatUp(player, FOOD);
 		}
 
 		wearOut(player, run, WEAR);

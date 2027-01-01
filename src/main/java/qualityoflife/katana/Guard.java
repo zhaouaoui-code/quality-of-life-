@@ -43,6 +43,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 import qualityoflife.QualityOfLife;
+import qualityoflife.apple.SilverHunger;
 import qualityoflife.lightning.ShockEffect;
 
 /**
@@ -141,7 +142,7 @@ public final class Guard {
 
 	/** Without any food left nobody has the strength for it. */
 	public static boolean isTooHungry(Player player) {
-		return getsHungry(player) && player.getFoodData().getFoodLevel() <= 0;
+		return getsHungry(player) && player.getFoodData().getFoodLevel() <= 0 && SilverHunger.left(player) == 0;
 	}
 
 	private static boolean canCross(ServerPlayer player) {
@@ -368,10 +369,7 @@ public final class Guard {
 		player.setAttached(CROSSED, new Crossed(crossed.end(), crossed.hits() + 1));
 
 		if (getsHungry(player)) {
-			int food = player.getFoodData().getFoodLevel();
-			int lost = Math.min(Math.min(hits * FOOD, MOST_FOOD - block.food), food);
-			block.food += lost;
-			player.getFoodData().setFoodLevel(food - lost);
+			block.food += SilverHunger.eatUp(player, Math.min(hits * FOOD, MOST_FOOD - block.food));
 		}
 
 		// Or an arrow volley would be as loud as an anvil.

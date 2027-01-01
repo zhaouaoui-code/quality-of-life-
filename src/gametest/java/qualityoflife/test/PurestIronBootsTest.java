@@ -69,7 +69,7 @@ public class PurestIronBootsTest {
 	}
 
 	/** One block deep, with a wall around it. */
-	private static void pool(GameTestHelper helper) {
+	static void pool(GameTestHelper helper) {
 		BlockPos.betweenClosed(0, 0, 0, 7, 1, 7).forEach(pos -> {
 			boolean inside = pos.getX() > 0 && pos.getX() < 7 && pos.getZ() > 0 && pos.getZ() < 7;
 			helper.setBlock(pos.immutable(), pos.getY() == 1 && inside ? Blocks.WATER : Blocks.STONE);
@@ -77,7 +77,7 @@ public class PurestIronBootsTest {
 	}
 
 	/** Someone with the boots, whose feet are so high above the water. */
-	private static ServerPlayer jumper(GameTestHelper helper, double height) {
+	static ServerPlayer jumper(GameTestHelper helper, double height) {
 		ServerPlayer player = ThorsHammerTest.player(helper, new Vec3(3.5, SURFACE + height, 3.5), ItemStack.EMPTY);
 		player.setItemSlot(EquipmentSlot.FEET, boots());
 		player.setOnGround(false);
@@ -89,7 +89,7 @@ public class PurestIronBootsTest {
 	}
 
 	/** Tries it with both jumps left. */
-	private static boolean canJump(ServerPlayer player) {
+	static boolean canJump(ServerPlayer player) {
 		WaterJumps.land(player);
 		return WaterJumps.tryToJump(player, 1);
 	}

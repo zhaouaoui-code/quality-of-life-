@@ -140,7 +140,7 @@ public class ThorsHammerTest {
 		throwAt(player, target.getBoundingBox().getCenter(), InteractionHand.MAIN_HAND);
 	}
 
-	private static List<ThrownHammer> inTheAir(GameTestHelper helper) {
+	static List<ThrownHammer> inTheAir(GameTestHelper helper) {
 		return helper.getEntities(Lightning.THROWN_HAMMER);
 	}
 

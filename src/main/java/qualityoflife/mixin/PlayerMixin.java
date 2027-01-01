@@ -19,6 +19,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import qualityoflife.apple.SilverHunger;
 import qualityoflife.coffee.Coffee;
 import qualityoflife.lightning.HammerLeap;
 import qualityoflife.lightning.ReturningHammers;
@@ -65,7 +66,7 @@ abstract class PlayerMixin extends LivingEntity implements SeabedWalker {
 	/** Whether they can sprint. */
 	@ModifyReturnValue(method = "hasEnoughFoodToDoExhaustiveManoeuvres", at = @At("RETURN"))
 	private boolean qualityOfLife$sprintWhileHungry(boolean enough) {
-		return enough || hasEffect(Coffee.COFFEE_RUSH);
+		return enough || hasEffect(Coffee.COFFEE_RUSH) || SilverHunger.left((Player) (Object) this) > 0;
 	}
 
 	@Inject(method = "updateSwimming", at = @At("HEAD"), cancellable = true)

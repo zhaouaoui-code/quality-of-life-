@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
 import net.minecraft.client.renderer.entity.EntityRenderers;
 import net.minecraft.world.item.ItemStack;
 
+import qualityoflife.client.apple.SilverHungerBar;
 import qualityoflife.client.coffee.CoffeeClient;
 import qualityoflife.client.katana.BloodDropParticle;
 import qualityoflife.client.katana.DashCutParticle;
@@ -74,5 +75,6 @@ public final class QualityOfLifeClient implements ClientModInitializer {
 		DashCutParticle.initialize();
 		StreakParticle.initialize();
 		BloodDropParticle.initialize();
+		SilverHungerBar.initialize();
 	}
 }
