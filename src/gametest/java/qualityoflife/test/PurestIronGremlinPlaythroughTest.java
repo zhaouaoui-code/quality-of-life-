@@ -585,6 +585,7 @@ public class PurestIronGremlinPlaythroughTest extends CavePlaythrough {
 			player().teleportTo(stage.eyes.x, stage.eyes.y - EYES, stage.eyes.z);
 			player().addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, MobEffectInstance.INFINITE_DURATION, 0, false, false, false));
 		});
+		context.runOnClient(client -> client.options.gamma().set(1.0));
 		context.waitTicks(10);
 		lookAt(stage.ahead());
 		context.waitTicks(20);

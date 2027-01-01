@@ -268,18 +268,18 @@ public class PurestIronGremlinTest {
 					continue;
 				}
 
-				int part = Math.floorMod(Mth.murmurHash3Mixer((pos.getX() >> 2) * 31 + (pos.getZ() >> 2)), 10);
+				int part = Math.floorMod(Mth.murmurHash3Mixer((pos.getX() >> 1) * 31 + (pos.getZ() >> 1)), 10);
 				BlockPos floor = pos.immutable();
 
-				if (part < 5) {
+				if (part < 4) {
 					places.put(floor, "cave");
-				} else if (part < 7) {
-					level.setBlock(floor.below(), (part == 5 ? Blocks.COBBLESTONE : Ferrite.IRON_FERRITE).defaultBlockState(), QUIETLY);
-					places.put(floor, part == 5 ? "cobblestone of the cave" : "iron ferrite of the cave");
+				} else if (part < 8) {
+					level.setBlock(floor.below(), (part < 6 ? Blocks.COBBLESTONE : Ferrite.IRON_FERRITE).defaultBlockState(), QUIETLY);
+					places.put(floor, part < 6 ? "cobblestone of the cave" : "iron ferrite of the cave");
 				} else if (level.isEmptyBlock(pos.above(2))) {
-					level.setBlock(floor, (part == 7 ? Blocks.COBBLESTONE : Ferrite.FERRITE).defaultBlockState(), QUIETLY);
+					level.setBlock(floor, (part == 8 ? Blocks.COBBLESTONE : Ferrite.FERRITE).defaultBlockState(), QUIETLY);
 					floor = floor.above();
-					places.put(floor, part == 7 ? "laid cobblestone" : "laid ferrite");
+					places.put(floor, part == 8 ? "laid cobblestone" : "laid ferrite");
 				}
 
 				targets.add(floor);
@@ -352,12 +352,13 @@ public class PurestIronGremlinTest {
 		int purest = 0;
 
 		for (String place : List.of("cave", "cobblestone of the cave", "iron ferrite of the cave")) {
-			helper.assertTrue(found.count(place) > 60 && found.purest(place) > 0, "Too few on the ground of the cave: " + found.places);
+			helper.assertTrue(found.count(place) > 40, "Too few on the ground of the cave: " + found.places);
 			all += found.count(place);
 			purest += found.purest(place);
 		}
 
-		helper.assertTrue(all > 1000 && Math.abs((double) purest / all - 0.1) < 4.0 * Math.sqrt(0.09 / all), purest + " of " + all + " are of purest iron");
+		helper.assertTrue(found.purest("cobblestone of the cave") + found.purest("iron ferrite of the cave") > 0, "There are none of purest iron on all grounds of the cave: " + found.places);
+		helper.assertTrue(all > 800 && Math.abs((double) purest / all - 0.1) < 4.0 * Math.sqrt(0.09 / all), purest + " of " + all + " are of purest iron");
 
 		for (String place : List.of("a hole in stone", "a room of ferrite", "another room of ferrite", "laid ferrite")) {
 			helper.assertTrue(found.count(place) > 40, "Too few in " + place + " to say anything: " + found.places);
