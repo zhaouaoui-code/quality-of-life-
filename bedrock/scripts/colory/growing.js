@@ -156,6 +156,7 @@ async function build(place) {
         dome = { at, turn: spot.turn, number, feet: placeOf(spot.feet), state: "closed" };
         settle(dimension, dome, shape);
     }
+    if (!dome) console.info(`[PROBE] ${place.x} ${place.z} none, seeds ${seeds.length}`);
     if (seeds.length) dimension.fillBlocks(new ListBlockVolume(seeds), "minecraft:bedrock");
     remember(place, dome);
     return dome;
