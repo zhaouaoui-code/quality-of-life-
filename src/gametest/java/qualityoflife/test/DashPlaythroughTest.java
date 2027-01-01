@@ -23,10 +23,12 @@ import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
@@ -47,6 +49,8 @@ import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -113,6 +117,7 @@ public class DashPlaythroughTest extends Playthrough {
 			step("own eyes", this::look);
 			step("from the side", () -> watch("dash-from-the-side", 48, at(-5.6, 1.3, 2.9), at(0.5, 1.0, 2.9)));
 			step("from the front", () -> watch("dash-from-the-front", 42, at(4.8, 1.9, 8.9), at(0.4, 0.8, 3.1)));
+			step("enchantments", this::rushWithEnchantments);
 			step("attacked", this::rushThroughAttack);
 			step("the gap", this::jumpOverGap);
 			step("others", this::watchOthers);
@@ -744,6 +749,30 @@ public class DashPlaythroughTest extends Playthrough {
 		context.runOnClient(SideCamera::remove);
 		context.getInput().pressKey(InputConstants.KEY_F1);
 		checkRow(row, clip);
+	}
+
+	/** Fire Aspect lights them all, and Knockback pushes them out of the way. */
+	private void rushWithEnchantments() {
+		clear();
+		zoom(50);
+		List<Mob> row = onServer(DashPlaythroughTest::row);
+		ItemStack katana = dashKatana();
+		server(level -> {
+			for (ResourceKey<Enchantment> enchantment : List.of(Enchantments.SHARPNESS, Enchantments.FIRE_ASPECT, Enchantments.KNOCKBACK)) {
+				katana.enchant(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(enchantment), 2);
+			}
+		});
+		stand(HERE, AHEAD, katana, dashKatana());
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		context.runOnClient(client -> SideCamera.put(client, at(4.2, 3.6, 9.4), at(0.4, 0.5, 3.0)));
+		context.waitTicks(2);
+		server(level -> row.forEach(husk -> husk.setNoAi(false)));
+		filmDash("dash-with-enchantments");
+		context.runOnClient(SideCamera::remove);
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		List<String> husks = onServer(level -> row.stream().map(husk -> "%.1f health, %.1f to the side".formatted(husk.getMaxHealth() - husk.getHealth(), husk.getX() - at(0.5, 0.0, 0.0).x)).toList());
+		measured("with Sharpness, Fire Aspect and Knockback II the husks lost %s", husks);
+		check(onServer(level -> row.stream().allMatch(husk -> husk.getMaxHealth() - husk.getHealth() > Dash.DAMAGE + 1.5F && husk.isOnFire() && Math.abs(husk.getX() - at(0.5, 0.0, 0.0).x) > 0.8)), "The enchantments don't work: " + husks);
 	}
 
 	/** Husks that hit them, and an arrow in every tick. */

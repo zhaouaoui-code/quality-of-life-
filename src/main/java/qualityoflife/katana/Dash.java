@@ -431,7 +431,7 @@ public final class Dash {
 				.sorted(Comparator.comparingDouble(Passed::distance)).toList();
 	}
 
-	/** Like a hit with the katana in the main hand. Returns whether it hurt them. */
+	/** Like a hit with the katana in the main hand, with everything that this one is enchanted with. Returns whether it hurt them. */
 	private static boolean cut(ServerPlayer player, Run run, Entity target, Vec3 way) {
 		LivingEntity body = (LivingEntity) Foes.bodyOf(target);
 		LastHitAccessor hits = (LastHitAccessor) body;
