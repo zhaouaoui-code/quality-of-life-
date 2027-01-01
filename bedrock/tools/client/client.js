@@ -6,7 +6,7 @@ const { createClient } = require("bedrock-protocol");
 const say = (...parts) => console.log("[TEST] note client:", ...parts.map((p) => typeof p === "string" ? p : JSON.stringify(p, (k, v) => typeof v === "bigint" ? String(v) : v)));
 const name = process.argv[2] ?? "Crafter";
 process.on("uncaughtException", (e) => say("broken", String(e.stack).slice(0, 600)));
-const client = createClient({ host: "127.0.0.1", port: 19132, username: name, offline: true, version: "1.26.70", skipPing: true, conLog: (...a) => say(...a) });
+const client = createClient({ host: "127.0.0.1", port: 19132, username: name, offline: true, version: "1.26.70", skipPing: true, skinData: { SelfSignedId: "3f8f0c1e-7c52-4d0b-9d4e-1f2a3b4c5d6e", DeviceId: "3f8f0c1e-7c52-4d0b-9d4e-1f2a3b4c5d6f", ClientRandomId: 4242 }, conLog: (...a) => say(...a) });
 client.on("error", (e) => say("error", String(e.message ?? e).slice(0, 300)));
 client.on("kick", (e) => say("kicked", e));
 client.on("close", () => { say("closed"); process.exit(0); });
@@ -136,7 +136,7 @@ const does = {
         for (const [kind, list] of Object.entries(auto ? kinds : { "": [] })) {
         const first = auto ? { type_id: "craft_recipe_auto", recipe_network_id: found.network_id, times_crafted: 1, ingredients: list } : { type_id: "craft_recipe", recipe_network_id: found.network_id, times_crafted: 1 };
         const answer = await request([first, { type_id: "results_deprecated", result_items: [output], times_crafted: 1 },
-            ...from.map(([where, count]) => ({ type_id: "consume", count, source: place(where) })),
+            ...from.map(([where, count]) => ({ type_id: "consume", count, source: auto ? { ...place(where), slot_type: { container_id: "hotbar_and_inventory" } } : place(where) })),
             { type_id: to === "cursor" ? "take" : "place", count: 1, source: place("result"), destination: place(to) }], `craft ${auto ? "from the book" : "from the grid"} ${kind}`);
         if (answer === "ok") break;
         }

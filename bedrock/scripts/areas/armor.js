@@ -114,7 +114,9 @@ world.afterEvents.entityDie.subscribe(({ deadEntity }) => {
     if (deadEntity.isValid) endGoldfish(/** @type {Player} */ (deadEntity));
 }, { entityTypes: ["minecraft:player"] });
 world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
-    if (initialSpawn) speed.resetSpeeds(player);
+    if (!initialSpawn) return;
+    speed.restore(player);
+    stopSwimming(player);
 });
 world.afterEvents.playerLeave.subscribe(({ playerId }) => {
     wearers.delete(playerId);

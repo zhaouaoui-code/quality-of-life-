@@ -3,6 +3,7 @@ import { ItemStack, system, world } from "@minecraft/server";
 import { useUp, worn } from "../lib/items.js";
 import { everyPlayer } from "../lib/ticks.js";
 import { isStunned } from "../lightning/stun.js";
+import "../obsidian/bundles.js";
 import { CHIP, CHIPPED, CHIPPER, MIN_CHIPS, chip, chipsTaken, forgetChips } from "../obsidian/chipping.js";
 import { POUCHES, isPouch, throwFromPouch, tidy } from "../obsidian/pouch.js";
 import { PLAIN, throwOne } from "../obsidian/shuriken.js";

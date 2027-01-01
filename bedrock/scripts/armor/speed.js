@@ -1,5 +1,7 @@
 /** @typedef {import("@minecraft/server").Player} Player */
 
+/** The game saves the speed of players, so what it was without the armor is kept on them, for whoever leaves with the armor on. */
+const NATURAL = "quality_of_life:natural_speed";
 /** What the speed on land was before, and what it was set to. @type {Map<string, {natural: number, made: number}>} */
 const faster = new Map();
 
@@ -14,19 +16,22 @@ export function setLandSpeed(player, factor) {
     if (factor === 1) {
         if (!last) return;
         faster.delete(player.id);
+        player.setDynamicProperty(NATURAL, undefined);
         if (natural !== now) movement.setCurrentValue(natural);
         return;
     }
     const made = natural * factor;
     faster.set(player.id, { natural, made });
+    if (natural !== last?.natural) player.setDynamicProperty(NATURAL, natural);
     if (Math.abs(now - made) >= 1e-5) movement.setCurrentValue(made);
 }
 
-/** The game saves the speed of players, so whoever joins starts with the normal one. @param {Player} player */
-export function resetSpeeds(player) {
-    faster.delete(player.id);
-    player.getComponent("minecraft:movement")?.resetToDefaultValue();
-    player.getComponent("minecraft:underwater_movement")?.resetToDefaultValue();
+/** For somebody who has just joined. The speed of everybody else stays as it is, because it may come from a potion. @param {Player} player */
+export function restore(player) {
+    const natural = player.getDynamicProperty(NATURAL);
+    if (typeof natural !== "number") return;
+    player.setDynamicProperty(NATURAL, undefined);
+    player.getComponent("minecraft:movement")?.setCurrentValue(natural);
 }
 
 /** @param {string} playerId */

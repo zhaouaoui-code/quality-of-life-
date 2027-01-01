@@ -9,13 +9,18 @@ const SINKS_EVERY = 2;
 const WALKING = 0.44;
 const SWIMMING = 0.248;
 const GOLDFISH = 1.5;
+/** Kept on players as long as their speed under water is not the normal one, because the game saves it. */
+const CHANGED = "quality_of_life:swims_faster";
 
 /** Called every tick for those who have armor with the alloy of the sea and are in water. @param {Player} player @param {boolean} goldfish */
 export function swim(player, goldfish) {
     const onLand = player.getComponent("minecraft:movement")?.currentValue ?? 0.1;
     const speed = onLand * (player.isSwimming ? SWIMMING : WALKING) * (goldfish ? GOLDFISH : 1);
     const movement = player.getComponent("minecraft:underwater_movement");
-    if (movement && Math.abs(movement.currentValue - speed) > 1e-5) movement.setCurrentValue(speed);
+    if (movement && Math.abs(movement.currentValue - speed) > 1e-5) {
+        movement.setCurrentValue(speed);
+        player.setDynamicProperty(CHANGED, true);
+    }
     if (system.currentTick % SINKS_EVERY === 0 && sinks(player)) player.applyImpulse({ x: 0, y: -SINKING, z: 0 });
 }
 
@@ -24,4 +29,8 @@ const sinks = (player) => !player.isOnGround && !player.isSwimming && !player.is
     && player.inputInfo.getButtonState(InputButton.Jump) !== ButtonState.Pressed;
 
 /** @param {Player} player */
-export const stopSwimming = (player) => player.getComponent("minecraft:underwater_movement")?.resetToDefaultValue();
+export function stopSwimming(player) {
+    if (!player.getDynamicProperty(CHANGED)) return;
+    player.setDynamicProperty(CHANGED, undefined);
+    player.getComponent("minecraft:underwater_movement")?.resetToDefaultValue();
+}

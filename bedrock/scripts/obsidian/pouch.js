@@ -28,6 +28,23 @@ function stacksIn(container) {
     return stacks;
 }
 
+/** What is in an item that holds others. @param {ItemStack} stack */
+export const stacksOf = (stack) => stacksIn(inside(stack));
+
+/** Puts shuriken into the empty pouches in the slots of a player. @param {Player} player @param {ItemStack} shuriken @returns {ItemStack | undefined} what does not fit */
+export function fill(player, shuriken) {
+    const slots = player.getComponent("minecraft:inventory")?.container;
+    /** @type {ItemStack | undefined} */
+    let left = shuriken;
+    for (let i = 0; slots && left && i < slots.size; i++) {
+        const pouch = slots.getItem(i);
+        if (pouch?.typeId !== EMPTY) continue;
+        left = inside(pouch)?.addItem(left);
+        slots.setItem(i, pouch);
+    }
+    return left;
+}
+
 /** Throws one out of the pouch in the hand. @param {Player} player */
 export function throwFromPouch(player) {
     const pouch = worn(player);
