@@ -202,7 +202,7 @@ test("in the water", async (t) => {
         results[name] = { from: round(from), up, over: round(from + up - SURFACE), isOnGround };
     }
     t.log(results);
-    for (const name of ["floating", "floating higher", "right at the surface"]) t.near(results[name].over, 1.3, 0.1, `${name}, above the water`);
+    for (const name of ["floating", "floating higher", "right at the surface"]) t.near(results[name].over, 1.25, 0.1, `${name}, above the water`);
     for (const name of ["under water", "standing in shallow water"]) t.ok(results[name].up < 0.1, `${name}: ${JSON.stringify(results[name])}`);
 }, { ticks: 600 });
 

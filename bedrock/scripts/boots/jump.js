@@ -79,8 +79,9 @@ function jumpSpeed(player) {
 function heightOf(speed, deep) {
     let height = 0;
     while (speed > 0) {
+        const isSlowed = deep - height > SHALLOW;
         height += speed;
-        speed = deep - height > SHALLOW ? speed * 0.8 - 0.005 : (speed - 0.08) * 0.98;
+        speed = isSlowed ? speed * 0.8 - 0.005 : (speed - 0.08) * 0.98;
     }
     return height;
 }
