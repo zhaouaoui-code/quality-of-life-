@@ -47,6 +47,8 @@ final class RamEnemy extends Behavior<Goat> {
 	private static final double APPROACH_SPEED = 1.5;
 	/** As fast as wild goats ram. */
 	private static final double RAM_SPEED = 3.0;
+	/** When it is faster than this, it slides on for a while. That is too far if the enemy went behind some lava. */
+	private static final double SLIDING = 0.25;
 	private static final int MOST_APPROACH_TICKS = 100;
 	private static final int MOST_RUN_TICKS = 40;
 
@@ -125,20 +127,14 @@ final class RamEnemy extends Behavior<Goat> {
 
 	private void aim(ServerLevel level, Goat goat, LivingEntity enemy) {
 		if (!goat.closerThan(enemy, TOO_FAR)) {
-			startOver(level, goat);
+			level.broadcastEntityEvent(goat, TameGoats.RAISE_HEAD);
+			begin(Step.APPROACH);
 		} else if (this.ticks >= GoatAi.RAM_PREPARE_TIME) {
 			level.playSound(null, goat, sound(goat, SoundEvents.GOAT_PREPARE_RAM, SoundEvents.GOAT_SCREAMING_PREPARE_RAM), goat.getSoundSource(), 1.0F, goat.getVoicePitch());
 			this.start = goat.position();
 			begin(Step.RUN);
 			run(level, goat, enemy);
 		}
-	}
-
-	private void startOver(ServerLevel level, Goat goat) {
-		level.broadcastEntityEvent(goat, TameGoats.RAISE_HEAD);
-		goat.getNavigation().stop();
-		goat.setDeltaMovement(0.0, goat.getDeltaMovement().y, 0.0);
-		begin(Step.APPROACH);
 	}
 
 	private void run(ServerLevel level, Goat goat, LivingEntity enemy) {
@@ -156,7 +152,11 @@ final class RamEnemy extends Behavior<Goat> {
 		} else if (this.ticks > MOST_RUN_TICKS) {
 			this.step = Step.DONE;
 		} else if (!StraightWay.isSafe(goat, enemy)) {
-			startOver(level, goat);
+			if (goat.getDeltaMovement().horizontalDistance() > SLIDING) {
+				goat.setDeltaMovement(0.0, goat.getDeltaMovement().y, 0.0);
+			}
+
+			goat.getNavigation().moveTo(enemy, APPROACH_SPEED);
 		} else if (goat.closerThan(enemy, STRAIGHT) && goat.getSensing().hasLineOfSight(enemy)) {
 			goat.getNavigation().stop();
 			goat.getMoveControl().setWantedPosition(enemy.getX(), enemy.getY(), enemy.getZ(), RAM_SPEED);

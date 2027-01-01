@@ -6,7 +6,9 @@ import java.util.Optional;
 import java.util.WeakHashMap;
 import java.util.stream.Stream;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -128,10 +130,13 @@ final class ChooseEnemy extends Behavior<Goat> {
 	}
 
 	private boolean canReach(Goat goat, LivingEntity entity) {
-		Path path = this.scout.createPath(entity, 1);
+		BlockPos pos = entity.blockPosition();
+		// Goats swim on top of the water, and their horns also hit somebody who is a little deeper.
+		Path path = this.scout.createPath(entity.level().getFluidState(pos.above()).is(FluidTags.WATER) ? pos.above() : pos, 1);
 
 		// The way to somebody who flies leads to the ground below them.
-		if (path != null && path.canReach() && entity.getY() < path.getEndNode().y + goat.getBbHeight() + RamEnemy.REACH_UP) {
+		if (path != null && path.canReach() && entity.getY() < path.getEndNode().y + goat.getBbHeight() + RamEnemy.REACH_UP
+				&& entity.getY() + entity.getBbHeight() > path.getEndNode().y) {
 			this.unreachable.remove(entity);
 			return true;
 		}

@@ -39,7 +39,6 @@ import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.behavior.AnimalMakeLove;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
-import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
 import net.minecraft.world.entity.animal.equine.AbstractHorse;
 import net.minecraft.world.entity.animal.goat.Goat;
 import net.minecraft.world.entity.animal.wolf.Wolf;
@@ -53,7 +52,6 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
@@ -1026,34 +1024,62 @@ public class GoatTest {
 		});
 	}
 
-	@GameTest(structure = LONG_ROOM, maxTicks = 300)
+	@GameTest(structure = LONG_ROOM, maxTicks = 1200)
 	public void runsAroundLava(GameTestHelper helper) {
 		runsAround(helper, Blocks.LAVA, 1);
 	}
 
-	@GameTest(structure = LONG_ROOM, maxTicks = 300)
+	@GameTest(structure = LONG_ROOM, maxTicks = 1200)
 	public void runsAroundWideLava(GameTestHelper helper) {
 		runsAround(helper, Blocks.LAVA, 2);
 	}
 
-	@GameTest(structure = LONG_ROOM, maxTicks = 300)
+	@GameTest(structure = LONG_ROOM, maxTicks = 1200)
 	public void runsAroundPowderSnow(GameTestHelper helper) {
 		runsAround(helper, Blocks.POWDER_SNOW, 1);
 	}
 
-	/** Something in the ground right between it and a creeper, with a way around at one side. */
+	/** Something in the ground right between it and a creeper, with a way around at one side. Several times, from different places. */
 	private static void runsAround(GameTestHelper helper, Block danger, int width) {
 		BlockPos.betweenClosed(0, 0, 0, LENGTH - 1, 1, WIDTH - 1).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.STONE));
 		BlockPos.betweenClosed(7, 1, 0, 6 + width, 1, 7).forEach(pos -> helper.setBlock(pos.immutable(), danger));
 		Herder owner = player(helper, 2.5, 5.5, ItemStack.EMPTY);
+		owner.snapTo(helper.absoluteVec(new Vec3(2.5, 2.0, 5.5)));
 		Goat goat = tameGoat(helper, owner, 6.4, 4.5);
-		Stream.of(owner, goat).forEach(entity -> entity.snapTo(entity.position().add(0.0, 1.0, 0.0)));
 		Mob creeper = dummy(helper, EntityTypes.CREEPER, 9.35, 2.0, 4.5);
+		List<Long> times = new ArrayList<>();
+		long[] start = {5L};
 		helper.onEachTick(() -> {
+			if (helper.getTick() < start[0] && times.isEmpty()) {
+				return;
+			}
+
+			if (helper.getTick() == start[0]) {
+				double z = 6.9 - times.size();
+				creeper.setHealth(creeper.getMaxHealth());
+				creeper.setDeltaMovement(Vec3.ZERO);
+				creeper.snapTo(helper.absoluteVec(new Vec3(9.35, 2.0, z)));
+				goat.getNavigation().stop();
+				goat.setDeltaMovement(Vec3.ZERO);
+				goat.snapTo(helper.absoluteVec(new Vec3(6.4, 2.0, z)));
+				goat.getBrain().eraseMemory(MemoryModuleType.RAM_COOLDOWN_TICKS);
+				return;
+			}
+
 			Vec3 pos = helper.relativeVec(goat.position());
 			helper.assertTrue(pos.y > 1.95 && !goat.isOnFire() && goat.getHealth() == goat.getMaxHealth(), "It fell in at " + pos);
+			helper.assertTrue(helper.getTick() - start[0] < 180, "After rams at " + times + " it is at " + pos + " and the creeper at " + helper.relativeVec(creeper.position()));
+
+			if (helper.getTick() > start[0] && lost(creeper) > 0.0F) {
+				times.add(helper.getTick() - start[0]);
+				start[0] = helper.getTick() + 10;
+
+				if (times.size() == 6) {
+					System.out.println("GOATS measured: around " + width + " " + danger + " it took " + times + " ticks");
+					finish(helper, owner);
+				}
+			}
 		});
-		whenRammed(helper, creeper, 20, damage -> finish(helper, owner));
 	}
 
 	/** 3 blocks deep, with a rim around it. */
@@ -1072,21 +1098,25 @@ public class GoatTest {
 		owner.snapTo(helper.absoluteVec(new Vec3(0.5, 4.0, 5.5)));
 		Goat goat = tameGoat(helper, owner, 2.5, 5.5);
 		goat.snapTo(helper.absoluteVec(new Vec3(2.5, 3.0, 5.5)));
-		// It would sink without a will of its own.
-		Mob drowned = dummy(helper, EntityTypes.DROWNED, 5.5, 2.2, 5.5);
-		drowned.setNoGravity(true);
-		helper.runAfterDelay(1, () -> {
-			for (double x : new double[] {5.5, 6.5, 7.5, 9.5}) {
-				GroundPathNavigation scout = new GroundPathNavigation(goat, helper.getLevel());
-				scout.setCanFloat(true);
-				Path path = scout.createPath(helper.absolutePos(BlockPos.containing(x, 2.2, 5.5)), 1);
-				System.out.println("GOATS measured: a way through water from " + helper.relativeVec(goat.position()) + " to " + x + ": " + (path == null ? null : path.canReach() + " to " + helper.relativePos(path.getEndNode().asBlockPos())));
-			}
-		});
+		// Otherwise it would sink to the ground.
+		helper.setBlock(new BlockPos(7, 1, 5), Blocks.STONE);
+		Mob drowned = dummy(helper, EntityTypes.DROWNED, 7.5, 2.0, 5.5);
 		whenRammed(helper, drowned, 20, damage -> {
 			System.out.println("GOATS measured: a drowned in a lake lost " + damage + " at tick " + helper.getTick() + " and is at " + helper.relativeVec(drowned.position()));
 			finish(helper, owner);
 		});
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 300)
+	public void sparesMonstersThatAreTooDeep(GameTestHelper helper) {
+		lake(helper);
+		Herder owner = player(helper, 0.5, 5.5, ItemStack.EMPTY);
+		owner.snapTo(helper.absoluteVec(new Vec3(0.5, 4.0, 5.5)));
+		Goat goat = tameGoat(helper, owner, 2.5, 5.5);
+		goat.snapTo(helper.absoluteVec(new Vec3(2.5, 3.0, 5.5)));
+		dummy(helper, EntityTypes.DROWNED, 5.5, 1.0, 5.5);
+		helper.onEachTick(() -> helper.assertFalse(goat.getBrain().isActive(Activity.RAM), "It tries to ram a drowned below it from " + helper.relativeVec(goat.position())));
+		helper.runAfterDelay(200, () -> finish(helper, owner));
 	}
 
 	@GameTest(structure = LONG_ROOM, maxTicks = 400)

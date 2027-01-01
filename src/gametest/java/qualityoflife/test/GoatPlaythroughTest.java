@@ -530,7 +530,7 @@ public class GoatPlaythroughTest extends Playthrough {
 		clear();
 		fill(Blocks.WATER, new BlockPos(-7, -3, -3), new BlockPos(8, -1, 6));
 		zoom(55);
-		watch(at(0.5, 2.6, -6.5), at(0.5, -0.4, 0.5));
+		watch(at(0.5, 2.6, -5.5), at(0.5, -0.4, 0.5));
 		ServerPlayer herder = onServer(level -> herder(level, -4.0, 0.5, -90.0F));
 		Vec3 pos = at(-4.0, -1.5, 0.5);
 		context.waitTicks(20);
