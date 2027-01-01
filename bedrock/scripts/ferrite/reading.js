@@ -96,7 +96,7 @@ const BLOCKS = [
     [FERRITE, "quality_of_life:ferrite"], [IRON, "quality_of_life:iron_ferrite"], [THERMITE, "quality_of_life:thermite"], [GRASS, "minecraft:grass_block"], [MOSS, "minecraft:moss_block"],
     [COBBLE, "minecraft:cobblestone", "minecraft:cobbled_deepslate"], [MOSSY, "minecraft:mossy_cobblestone", "minecraft:cobbled_deepslate"],
     ...ORES.map((ore, n) => /** @type {[number, string, string]} */ ([ORE + n, `minecraft:${ore}_ore`, `minecraft:deepslate_${ore}_ore`])),
-    [CAVE, "minecraft:air"], [VINE, "minecraft:air"], [POOL, "minecraft:water"], [PETALS, "minecraft:pink_petals"],
+    [VINE, "minecraft:air"], [CAVE, "minecraft:air"], [POOL, "minecraft:water"], [PETALS, "minecraft:pink_petals"],
 ];
 /** What can be put into the world in one go. */
 const MOST = 2048;
@@ -108,7 +108,8 @@ export function* writeLand(dimension, land, isAbove, greens) {
     const all = [new Map(), new Map()];
     for (let column = 0; column < land.ground.length; column++) {
         const part = all[isAbove((column - column % deep) / deep, column % deep) ? 0 : 1];
-        for (let i = column * high; i < column * high + high; i++) {
+        // From the top down. Otherwise gravel falls into what is half dug, and stands on the floor in the end
+        for (let i = column * high + high - 1; i >= column * high; i--) {
             if (!changes[i]) continue;
             const list = part.get(changes[i]);
             if (list) list.push(i);
@@ -132,8 +133,7 @@ export function* writeLand(dimension, land, isAbove, greens) {
                 yield;
             }
         }
-        // Glow berries hang from the top down
-        for (const i of (part.get(VINE) ?? []).reverse()) {
+        for (const i of part.get(VINE) ?? []) {
             if (!dimension.getBlock(place(i))?.isAir) continue;
             const isLast = changes[i - 1] !== VINE;
             dimension.setBlockType(place(i), `minecraft:cave_vines_${isLast ? "head" : "body"}_with_berries`);

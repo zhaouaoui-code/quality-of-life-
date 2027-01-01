@@ -45,9 +45,9 @@ test("mineshafts, monster rooms and geodes stay whole", async (t) => {
             for (const [name, { types, more, half, down, up }] of missing) {
                 const spots = inBox({ x: place.x - 80 + half, y: -40, z: place.z - 80 + half }, { x: place.x + 79 - half, y: 110, z: place.z + 79 - half }, types);
                 for (const at of spots.sort((a, b) => a.x - b.x).filter((_, i) => i % Math.ceil(spots.length / 8) === 0)) {
-                    const from = { x: at.x - half, y: at.y - down, z: at.z - half }, to = { x: at.x + half, y: at.y + up, z: at.z + half }, all = new BlockVolume(from, to);
+                    const from = { x: at.x - half, y: at.y - down, z: at.z - half }, to = { x: at.x + half, y: at.y + up, z: at.z + half }, box = new BlockVolume(from, to);
                     // Water and lava would run away at the other place
-                    if (found[name] || !dimension.containsBlock(all, { includeTypes: [more] }, true) || dimension.containsBlock(all, { includeTypes: ["minecraft:water", "minecraft:flowing_water", "minecraft:lava", "minecraft:flowing_lava"] }, true)) continue;
+                    if (found[name] || !dimension.containsBlock(box, { includeTypes: [more] }, true) || dimension.containsBlock(box, { includeTypes: ["minecraft:water", "minecraft:flowing_water", "minecraft:lava", "minecraft:flowing_lava"] }, true)) continue;
                     world.structureManager.createFromWorld(`quality_of_life:test_${name.replace(" ", "_")}`, dimension, from, to, { includeEntities: false, saveMode: StructureSaveMode.Memory });
                     found[name] = { at, spots: spots.length };
                 }

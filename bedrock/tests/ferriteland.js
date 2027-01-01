@@ -157,13 +157,15 @@ export function* examine(dimension, place, cave, half, before) {
     // Where there is ferrite, in cubes of 4
     const mass = new Uint8Array((wide >> 2) * (deep >> 2) * ((high >> 2) + 1)), cube = (x, y, z) => ((x >> 2) * (deep >> 2) + (z >> 2)) * ((high >> 2) + 1) + (y >> 2);
     const least = [wide, high, deep], most = [0, 0, 0];
-    let besideLava = 0, seen = 0, ores = 0;
+    let besideLava = 0, seen = 0, ores = 0, fallen = 0;
     const edges = new Array(16).fill(0);
     for (let i = 0; i < letters.length; i++) {
         if (i % 16384 === 16383) yield;
         const letter = String.fromCharCode(letters[i]);
         if (letter in counts) counts[letter]++;
         if (ORE[letters[i]] && steps.every((step) => isOwn(i + step))) ores++;
+        // Gravel that fell into the cave stands there as a pillar
+        if (letter === "s" && letters[i + 1] === code("s") && isOwn(i - 1) && [i, i + 1].every((k) => steps.slice(0, 4).every((step) => FREE[letters[k + step]]))) fallen++;
         if (!OWN[letters[i]]) continue;
         const at = land.place(i);
         for (let axis = 0; axis < 3; axis++) [least[axis], most[axis]] = [Math.min(least[axis], at[axis]), Math.max(most[axis], at[axis])];
@@ -276,7 +278,7 @@ export function* examine(dimension, place, cave, half, before) {
     for (let i = 0; i < letters.length; i++) if (OWN[letters[i]] && !held[i]) loose.push(land.place(i).map((n, axis) => n + [from.x, from.y, from.z][axis]));
     const back = (/** @type {number[]} */ [x, y, z]) => ({ x: x + from.x, y: y + from.y, z: z + from.z });
     return {
-        ferrite: counts.F, iron: counts.I, seen, thermite: counts.T, burning: counts.B, besideLava, ores, patches, veins, gone: gone.length, elsewhere, lost: gone.slice(0, 5), near, berries, loose: loose.length, where: loose.slice(0, 2),
+        ferrite: counts.F, iron: counts.I, seen, thermite: counts.T, burning: counts.B, besideLava, fallen, ores, patches, veins, gone: gone.length, elsewhere, lost: gone.slice(0, 5), near, berries, loose: loose.length, where: loose.slice(0, 2),
         size: most.map((n, axis) => n - least[axis] + 1), walk, border: Math.round(100 * edges[0] / Math.max(1, others)) / 100, from: back(least), to: back(most),
     };
 }

@@ -80,7 +80,7 @@ export async function growCaves(t, { biome, places, shown, connected: enough, gr
         t.log(name, JSON.stringify(cave), time, JSON.stringify(others), "before it", before, "ores", veins.map(({ ore, count, seen, y }) => `${ore} ${seen}/${count} at ${y}`).join(", "), top, sunk);
         for (const [what, is] of /** @type {[string, boolean][]} */ ([
             ["stands in another biome", top !== biome], ["has thermite beside lava", found.besideLava > 0], ["burns", found.burning > 0], ["has its hidden block left", seed !== undefined],
-            ["has rock that floats", found.loose > 0], ["ends at a chunk", found.border > 3.5], ["has too little iron ferrite", found.iron < 3], ["has too much iron ferrite", found.iron > 26], ["has ores in the ferrite", found.ores > 0 || veins.some((vein) => vein.isBare)],
+            ["has rock that floats", found.loose > 0], ["has gravel on its floor", found.fallen > 0], ["ends at a chunk", found.border > 3.5], ["has too little iron ferrite", found.iron < 3], ["has too much iron ferrite", found.iron > 26], ["has ores in the ferrite", found.ores > 0 || veins.some((vein) => vein.isBare)],
             ["has no thermite", found.thermite < 4], ["has no iron ferrite in its walls", found.seen < 1], ["can't be walked through", found.walk.inside < 20], ["took away what the game built", found.gone > 0],
             ["has no glow berries", found.berries < 2], ["has other numbers of patches", found.patches.length < 2 || found.patches.length > PATCHES[cave.size]], ["has a patch without ore", veins.length < found.patches.length], ["hides an ore", veins.some((vein) => vein.seen < Math.min(2, vein.count))],
         ])) if (is) wrong.push(`${name} ${what}`);
