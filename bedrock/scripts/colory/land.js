@@ -21,6 +21,8 @@ function makeLists() {
     const cobbled = words("cobblestone mossy_cobblestone cobbled_deepslate");
     /** @type {[kind: number, types: string[]][]} */
     const kinds = [
+        // The light of gremlins
+        [AIR, words("quality_of_life:gremlin_glow")],
         [WATER, words("water flowing_water ice seagrass kelp waterlily bubble_column")], [LAVA, words("lava flowing_lava")],
         [SOFT, words(`
             pointed_dripstone glow_lichen cave_vines cave_vines_body_with_berries cave_vines_head_with_berries hanging_roots spore_blossom azalea flowering_azalea big_dripleaf small_dripleaf_block moss_carpet vine
@@ -38,7 +40,7 @@ const blockLists = () => (lists ??= makeLists());
 export const isRock = (type = "") => blockLists().rocks.includes(type) || blockLists().cobbled.includes(type);
 
 /** What a dome may take the place of. */
-export const replaceable = () => [...blockLists().rocks, ...blockLists().cobbled, ...blockLists().kinds.filter(([kind]) => kind === SOFT).flatMap(([, types]) => types), "minecraft:air"];
+export const replaceable = () => [...blockLists().rocks, ...blockLists().cobbled, ...blockLists().kinds.filter(([kind]) => kind === SOFT || kind === AIR).flatMap(([, types]) => types), "minecraft:air"];
 
 /** Reads a box of whole chunks. All of it has to be loaded. @param {Dimension} dimension @param {Vector3} from @param {Vector3} size */
 export function* readLand(dimension, from, size) {

@@ -62,7 +62,7 @@ export function* placesAround(from, far, notNearer = 0) {
 }
 
 /** How many letters a property can hold. */
-const LONGEST = 32767;
+export const LONGEST = 32767;
 /** A plan has hundreds of balls, so they are remembered as numbers only, in this order, and then whether it is a way in. @type {("x" | "y" | "z" | "wide" | "deep" | "high" | "low")[]} */
 const BALL = ["x", "y", "z", "wide", "deep", "high", "low"];
 

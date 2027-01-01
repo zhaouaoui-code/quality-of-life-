@@ -1,40 +1,38 @@
-// Which places are inside of a ferrite cave. The space of every cave is remembered when it has grown. So nobody mistakes another cave for one, or a room that somebody built of ferrite.
+// Which places are inside of a ferrite cave: those on its own floors, block by block. They are remembered when it grows. So nobody mistakes another cave for one, or a room that somebody dug beside it or built of ferrite.
 import { world } from "@minecraft/server";
-import { PETALS } from "./land.js";
-import { placesAround } from "./places.js";
+import { LONGEST, placesAround } from "./places.js";
 import { SIZES } from "./plan.js";
 
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
 /** @typedef {import("./land.js").Land} Land */
 /** @typedef {import("./places.js").Place} Place */
-/** The land of a cave in cubes, and the numbers of those that have a part of it in them. @typedef {{from: Vector3, high: number, deep: number, cubes: Set<number>}} Space */
+/** The land of a cave, and the numbers of all places in it where one stands on a floor of the cave. @typedef {{from: Vector3, high: number, deep: number, floors: Set<number>}} Space */
 
-/** How long each side of a cube is, in blocks. There is more rock than that above every cave, so none of them comes out of the ground. */
-const CUBE = 4;
 /** How far a cave can go from its place, which is the middle of the land that it was made for. */
 const REACH = Math.max(...SIZES.map(({ half }) => half)) * Math.SQRT2;
 
 /** @param {Place} place */
-const nameOf = ({ x, z }) => `quality_of_life:ferrite_space_${x}_${z}`;
+const nameOf = ({ x, z }) => `quality_of_life:ferrite_floors_${x}_${z}`;
 /** @type {Map<string, Space>} */
 const spaces = new Map();
 
-/** Remembers where one can be in a cave: what was dug out, and the parts of other caves that got a floor of ferrite. @param {Place} place @param {Land} land */
-export function* rememberSpace(place, land) {
-    const { changes, ground, from } = land, high = Math.ceil(land.high / CUBE), deep = Math.ceil(land.deep / CUBE);
-    const isInside = new Uint8Array(Math.ceil(land.wide / CUBE) * deep * high);
-    for (let i = 0; i < changes.length; i++) {
-        if (i % 16384 === 16383) yield;
-        if (!changes[i] || changes[i] === PETALS) continue;
-        const open = land.isOpen(i) ? i : i + 1;
-        if (!land.isOpen(open) || open % land.high > ground[Math.floor(open / land.high)]) continue;
-        const { x, y, z } = land.place(open);
-        isInside[(Math.floor(x / CUBE) * deep + Math.floor(z / CUBE)) * high + Math.floor(y / CUBE)] = 1;
-    }
-    // Most of them are beside each other, so only how far it is to the next one is written down
+/** Whether the floors of a cave are remembered already. @param {Place} place */
+export const hasFloors = (place) => world.getDynamicProperty(nameOf(place)) !== undefined;
+
+/** Remembers all floors of a cave: what it digs out right above rock. Other caves that it meets have floors of ferrite too, but are no part of it. @param {Place} place @param {Land} land */
+export function* rememberFloors(place, land) {
+    const { changes, ground, from, high, deep } = land;
+    // Most of them are near each other, so only how far it is to the next one is written down
     const steps = [];
-    for (let last = 0, next = isInside.indexOf(1); next >= 0; last = next, next = isInside.indexOf(1, next + 1)) steps.push(next - last);
-    world.setDynamicProperty(nameOf(place), [from.x, from.y, from.z, high, deep, ...steps].join(" "));
+    for (let i = 1, last = 0; i < changes.length; i++) {
+        if (i % 16384 === 16383) yield;
+        if (!changes[i] || !land.isOpen(i) || !land.isSolid(i - 1) || i % high > ground[Math.floor(i / high)]) continue;
+        steps.push(i - last);
+        last = i;
+    }
+    // Even big caves need only a third of what a property can hold
+    world.setDynamicProperty(nameOf(place), [from.x, from.y, from.z, high, deep, ...steps].join(" ").slice(0, LONGEST));
+    spaces.delete(nameOf(place));
 }
 
 /** @param {Place} place @returns {Space | undefined} */
@@ -45,23 +43,23 @@ function spaceOf(place) {
     if (typeof saved !== "string") return undefined;
     const [x, y, z, high, deep, ...steps] = saved.split(" ").map(Number);
     let last = 0;
-    const space = { from: { x, y, z }, high, deep, cubes: new Set(steps.map((step) => last += step)) };
+    const space = { from: { x, y, z }, high, deep, floors: new Set(steps.map((step) => last += step)) };
     spaces.set(name, space);
     return space;
 }
 
 /** @param {Vector3} place @param {Space} space */
-function isIn(place, { from, high, deep, cubes }) {
-    const [x, y, z] = [place.x - from.x, place.y - from.y, place.z - from.z].map((way) => Math.floor(way / CUBE));
-    return x >= 0 && y >= 0 && y < high && z >= 0 && z < deep && cubes.has((x * deep + z) * high + y);
+function isOn(place, { from, high, deep, floors }) {
+    const x = place.x - from.x, y = place.y - from.y, z = place.z - from.z;
+    return y >= 0 && y < high && z >= 0 && z < deep && floors.has((x * deep + z) * high + y);
 }
 
-/** Whether a place is inside of a ferrite cave that is there already. @param {import("@minecraft/server").Dimension} dimension @param {Vector3} place @returns {Generator<void, boolean>} */
+/** Whether somebody whose feet are in this block stands on the floor of a ferrite cave. @param {import("@minecraft/server").Dimension} dimension @param {Vector3} place @returns {Generator<void, boolean>} */
 export function* isInCave(dimension, place) {
     if (dimension.id !== "minecraft:overworld") return false;
     for (const cave of yield* placesAround(place, REACH)) {
         const space = spaceOf(cave);
-        if (space && isIn(place, space)) return true;
+        if (space && isOn(place, space)) return true;
     }
     return false;
 }
