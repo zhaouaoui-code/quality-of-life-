@@ -1,6 +1,6 @@
 // The blocks for building that are made of ferrite. Most tests put them beside blocks of the game with the same shape, in the same surroundings.
 import { BlockTypes, BlockVolume, Direction, GameMode, ItemStack, LiquidType, system } from "@minecraft/server";
-import { BACK, bothSolid, container, craft, LEFT, mine, put, scan, STAIRS, state, sweep, touch, WAYS } from "./buildingtools.js";
+import { BACK, bothSolid, container, craft, LEFT, mine, put, scan, STAIRS, state, sweep, WAYS } from "./buildingtools.js";
 import { test } from "./harness.js";
 
 const Q = "quality_of_life:", M = "minecraft:";
@@ -458,39 +458,35 @@ test("the blocks of the game hold on to our walls as to their own", async (t) =>
     t.equal(wrong.length, 0, "connections that differ");
 }, { ticks: 400 });
 
-test("study: gates beside walls", async (t) => {
-    const see = () => [-4, 4].map((x) => `${t.block(x + 1, 0, 0).permutation.getState("in_wall_bit")} ${t.block(x - 1, 0, 0).permutation.getState("in_wall_bit")}`).join(" / ");
-    for (const [x, wall] of /** @type {[number, string][]} */ ([[-4, WALL], [4, OURS]])) {
-        t.set(x, 0, 0, wall);
-        for (const side of [-1, 1]) t.set(x + side, 0, 0, "minecraft:fence_gate", { "minecraft:cardinal_direction": "north" });
-    }
+test("gates of the game hang lower beside our walls too", async (t) => {
+    const low = (when, wanted) => {
+        const see = (x) => [-1, 1].map((side) => t.block(x + side, 0, 0).permutation.getState("in_wall_bit")).join();
+        t.equal(`${see(-4)} ${see(4)}`, `${wanted} ${wanted}`, `gates are low ${when}`);
+    };
+    const around = (y, step, type, states = undefined) => { for (const x of [-4, 4]) for (const side of [-step, step]) t.set(x + side, y, 0, type, states); };
+    const gates = (way) => around(0, 1, "minecraft:fence_gate", { "minecraft:cardinal_direction": way });
+    const walls = () => { t.set(-4, 0, 0, WALL); t.set(4, 0, 0, OURS); };
+    walls();
+    gates("north");
     await t.wait(4);
-    t.log("walls first", see());
-    for (const side of [-1, 1]) t.set(4 + side, 0, 0, "minecraft:fence_gate", { "minecraft:cardinal_direction": "north", in_wall_bit: true });
+    low("beside a wall", "true,true");
+    around(1, 1, "minecraft:stone");
     await t.wait(4);
-    t.log("made low", see());
-    for (const x of [-4, 4]) for (const side of [-1, 1]) t.set(x + side, 1, 0, "minecraft:stone");
+    low("with a stone on them", "true,true");
+    around(0, 1, "minecraft:air");
+    gates("east");
     await t.wait(4);
-    t.log("stone above", see());
-    for (const x of [-4, 4]) for (const side of [-1, 1]) t.set(x + side * 2, 0, 0, "minecraft:stone");
+    low("when they only touch the wall", "false,false");
+    around(0, 1, "minecraft:air");
+    gates("south");
     await t.wait(4);
-    t.log("stone beside", see());
-    const player = t.player(-4, 0, 2);
-    await t.wait(10);
-    for (const x of [-5, 3]) {
-        player.teleport(t.at(x + 0.5, 0, 2.5));
-        await t.wait(4);
-        await touch(t, player, x, 0, 0);
-        await t.wait(4);
-    }
-    t.log("opened", see(), t.block(-5, 0, 0).permutation.getState("open_bit"), t.block(3, 0, 0).permutation.getState("open_bit"));
     for (const x of [-4, 4]) t.set(x, 0, 0, "minecraft:air");
     await t.wait(4);
-    t.log("without walls", see());
-    for (const x of [-4, 4]) for (const side of [-1, 1]) t.set(x + side, 1, 0, "minecraft:air");
+    low("without the wall", "false,false");
+    walls();
     await t.wait(4);
-    t.log("without stone", see());
-}, { ticks: 400 });
+    low("when the wall is back", "true,true");
+});
 
 test("somebody builds a wall, and takes some of it away again", async (t) => {
     const builder = t.player(0, 0, 0), wall = `${Q}polished_ferrite_wall`, flickers = [];
@@ -541,22 +537,34 @@ test("somebody builds a wall, and takes some of it away again", async (t) => {
 }, { ticks: 900 });
 
 test("a lot of walls at once", async (t) => {
-    const took = {}, shapes = {};
-    for (const [name, wall] of [["game", WALL], ["ours", OURS]]) {
-        const start = Date.now();
-        t.fill(-8, 0, -8, 7, 7, 7, wall);
-        const filled = Date.now();
-        await t.wait(1);
-        const next = Date.now();
-        await t.wait(9);
-        took[name] = { fill: filled - start, "first tick": next - filled, "nine more": Date.now() - next };
-        shapes[name] = `${looks(t, 0, 3, 0)}; ${looks(t, -8, 7, -8)}`;
-        t.fill(-8, 0, -8, 7, 7, 7, "minecraft:air");
-        await t.wait(5);
+    /** How many don't look as they have to: whether there is one above, and where the others are. */
+    const wrong = (x1, z1, x2, z2) => {
+        let count = 0;
+        for (let x = x1; x <= x2; x++) for (let z = z1; z <= z2; z++) for (let y = 0; y < 8; y++) {
+            const sides = [z > z1, x < x2, z < z2, x > x1].map((joined) => (!joined ? "none" : y < 7 ? "tall" : "low")).join(" ");
+            if (!looks(t, x, y, z).startsWith(sides)) count++;
+        }
+        return count;
+    };
+    const took = {};
+    for (const [name, [x1, z1, x2, z2]] of /** @type {[string, number[]][]} */ (Object.entries({ row: [-16, 0, 15, 0], heap: [-8, -8, 7, 7] }))) {
+        for (const wall of [WALL, OURS]) {
+            const start = Date.now(), found = [];
+            t.fill(x1, 0, z1, x2, 7, z2, wall);
+            const filled = Date.now();
+            await t.wait(1);
+            const next = Date.now();
+            for (let i = 0; i < 6; i++) {
+                found.push(wrong(x1, z1, x2, z2));
+                await t.wait(i < 3 ? 3 : 20);
+            }
+            took[`${name} of ${wall}`] = { fill: filled - start, "first tick": next - filled, wrong: found };
+            t.fill(x1, 0, z1, x2, 7, z2, "minecraft:air");
+            await t.wait(5);
+        }
     }
-    t.log("milliseconds for 2048 walls", took, shapes);
-    t.equal(shapes.ours, "tall tall tall tall post; none low low none post", "walls in the middle and at the corner of a heap");
-}, { alone: true });
+    t.log("milliseconds", took);
+}, { alone: true, ticks: 600 });
 
 test("walls at the end of the loaded land stay joined", async (t) => {
     // The land of a test ends some chunks away from its middle

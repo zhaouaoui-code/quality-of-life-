@@ -19,13 +19,15 @@ const theirs = (block, name) => block.permutation.getState(/** @type {any} */ (n
 /** The way from a block on this side back to the wall. @param {Direction} side */
 const wayBack = (side) => /** @type {import("../lightning/parts.js").Way} */ (WAYS.find(({ face }) => face === side)).back;
 
+/** A gate has its posts to the left and the right of the way that it looks. @param {Block} gate @param {Direction} side */
+const hasPostAt = (gate, side) => AROUND.indexOf(facing(gate)) % 2 !== AROUND.indexOf(side) % 2;
+
 /** Whether a wall holds on to the block on that side of it. @param {Block} other @param {Direction} side */
 function holdsOnTo(other, side) {
     if (other.isAir || other.isLiquid) return false;
     const type = other.typeId;
     if (IS_WALL.test(type) || IS_THIN.test(type) || HOLDS.has(type) || (type === "minecraft:snow_layer" && theirs(other, "height") === 7)) return true;
-    // Its posts are to the left and the right of the way that it looks
-    if (IS_GATE.test(type)) return AROUND.indexOf(facing(other)) % 2 !== AROUND.indexOf(side) % 2;
+    if (IS_GATE.test(type)) return hasPostAt(other, side);
     return !HOLDS_NOTHING.test(type) && isSturdy(other, wayBack(side));
 }
 
@@ -70,9 +72,18 @@ function shapeAt(block, now) {
     return { north, east, south, west, post };
 }
 
+/** Gates of the game hang lower beside a wall, but they only know those of the game. @param {Block} block */
+function lowerGates(block) {
+    for (const side of AROUND) {
+        const gate = beside(block, side);
+        if (gate && theirs(gate, "in_wall_bit") === false && hasPostAt(gate, side)) gate.setPermutation(gate.permutation.withState("in_wall_bit", true));
+    }
+}
+
 /** @param {{block: Block}} event */
 function follow({ block }) {
     if (!IS_OURS.test(block.typeId)) return;
+    lowerGates(block);
     const shape = shapeAt(block, block.permutation);
     if (Object.entries(shape).some(([name, value]) => stateOf(block, name) !== value)) change(block, shape);
 }
