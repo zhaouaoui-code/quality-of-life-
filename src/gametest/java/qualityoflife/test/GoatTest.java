@@ -1039,6 +1039,21 @@ public class GoatTest {
 		runsAround(helper, Blocks.POWDER_SNOW, 1);
 	}
 
+	@GameTest(structure = LONG_ROOM, maxTicks = 1200)
+	public void runsAroundPowderSnow2(GameTestHelper helper) {
+		runsAround(helper, Blocks.POWDER_SNOW, 1);
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 1200)
+	public void runsAroundPowderSnow3(GameTestHelper helper) {
+		runsAround(helper, Blocks.POWDER_SNOW, 1);
+	}
+
+	@GameTest(structure = LONG_ROOM, maxTicks = 1200)
+	public void runsAroundPowderSnow4(GameTestHelper helper) {
+		runsAround(helper, Blocks.POWDER_SNOW, 1);
+	}
+
 	/** Something in the ground right between it and a creeper, with a way around at one side. Several times, from different places. */
 	private static void runsAround(GameTestHelper helper, Block danger, int width) {
 		BlockPos.betweenClosed(0, 0, 0, LENGTH - 1, 1, WIDTH - 1).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.STONE));
@@ -1049,12 +1064,14 @@ public class GoatTest {
 		Mob creeper = dummy(helper, EntityTypes.CREEPER, 9.35, 2.0, 4.5);
 		List<Long> times = new ArrayList<>();
 		long[] start = {5L};
+		List<String> trace = new ArrayList<>();
 		helper.onEachTick(() -> {
 			if (helper.getTick() < start[0] && times.isEmpty()) {
 				return;
 			}
 
 			if (helper.getTick() == start[0]) {
+				trace.clear();
 				double z = 6.9 - times.size();
 				creeper.setHealth(creeper.getMaxHealth());
 				creeper.setDeltaMovement(Vec3.ZERO);
@@ -1067,6 +1084,23 @@ public class GoatTest {
 			}
 
 			Vec3 pos = helper.relativeVec(goat.position());
+
+			// TRACE
+			if ((helper.getTick() - start[0]) % 4 == 0 && start[0] < helper.getTick()) {
+				net.minecraft.world.entity.ai.navigation.GroundPathNavigation scout = new net.minecraft.world.entity.ai.navigation.GroundPathNavigation(goat, helper.getLevel());
+				scout.setCanFloat(true);
+				net.minecraft.world.level.pathfinder.Path path = scout.createPath(creeper, 1);
+				var brain = goat.getBrain();
+				trace.add((helper.getTick() - start[0]) + ":" + String.format("%.2f,%.2f", pos.x, pos.z) + (brain.isActive(Activity.RAM) ? " RAM" : "") + (brain.hasMemoryValue(MemoryModuleType.ATTACK_TARGET) ? " T" : "")
+						+ (brain.hasMemoryValue(MemoryModuleType.RAM_COOLDOWN_TICKS) ? " C" : "") + (brain.hasMemoryValue(MemoryModuleType.WALK_TARGET) ? " W" : "") + (goat.onGround() ? "" : " air")
+						+ (brain.getMemory(MemoryModuleType.NEAREST_VISIBLE_LIVING_ENTITIES).map(seen -> seen.contains(creeper)).orElse(false) ? " V" : "")
+						+ " " + goat.getPose() + String.format(" v%.2f", goat.getDeltaMovement().horizontalDistance()) + (path == null ? " none" : " " + path.canReach() + path.getNodeCount()) + (goat.getNavigation().isDone() ? "" : " nav" + goat.getNavigation().getPath().getNodeCount()));
+			}
+
+			if (helper.getTick() - start[0] == 179) {
+				System.out.println("GOATS trace " + danger + width + " round " + times.size() + ": " + String.join(" | ", trace));
+			}
+
 			helper.assertTrue(pos.y > 1.95 && !goat.isOnFire() && goat.getHealth() == goat.getMaxHealth(), "It fell in at " + pos);
 			helper.assertTrue(helper.getTick() - start[0] < 180, "After rams at " + times + " it is at " + pos + " and the creeper at " + helper.relativeVec(creeper.position()));
 
