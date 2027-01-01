@@ -38,43 +38,15 @@ test("a real player clicks", async (t) => {
     world.afterEvents.entityHurt.subscribe((e) => { if (mine(e.damageSource.damagingEntity)) note(0, `hurt${round(e.damage)}`); });
     world.afterEvents.entityHitEntity.subscribe((e) => { if (mine(e.damagingEntity)) note(0, "hit"); });
     world.afterEvents.playerSwingStart.subscribe((e) => { if (mine(e.player)) note(0, `swing:${e.swingSource}`); });
-    // 1. What the game says about a second click
-    for (const [who, { player, x }] of Object.entries(kinds)) {
-        const cow = spawn(`${M}cow`, x, 2);
-        await t.wait(20);
-        for (const [main, off] of [[SWORD], [KATANA, KATANA]]) {
-            arm(player, main, off);
-            for (const ago of [1, 3, 6, 7, 8, 9, 10, 11]) {
-                spot(cow, x, 2);
-                full(cow);
-                await t.wait(25);
-                spot(cow, x, 2);
-                full(cow);
-                await t.wait(2);
-                begin = system.currentTick;
-                events = [];
-                hit(player, cow);
-                await t.wait(ago);
-                const before = healthOf(cow);
-                hit(player, cow);
-                for (let i = 0; i < 3; i++) {
-                    await t.wait(1);
-                    const v = cow.getVelocity();
-                    note(0, ` ${round(healthOf(cow))} v${round(v.x)},${round(v.y)},${round(v.z)}`);
-                }
-                t.log(who, main.split(":")[1], "again after", ago, "had", before, events.join("; "));
-            }
-        }
-        cow.remove();
-    }
     // 2. How far clicks that come too early push
-    for (const [who, { player, x }] of Object.entries(kinds)) for (const type of ["husk", "cow"]) for (const runs of [false, true]) for (const [main, off] of [[SWORD], [KATANA, KATANA]]) {
+    for (const [who, { player, x }] of Object.entries({ real: kinds.real })) for (const type of ["husk", "zombie", "spider", "cow", "player"]) for (const runs of [false, true]) for (const [main, off] of [[SWORD], [KATANA, KATANA]]) {
         arm(player, main, off);
         const found = {};
         for (const gap of [1, 3, 5, 7, 8, 60]) {
-            const mob = spawn(M + type, x, 2);
+            const mob = type === "player" ? t.player(x, 0, 2) : spawn(M + type, x, 2);
+            if (type === "player") mob.addEffect("health_boost", 20000, { amplifier: 24, showParticles: false });
             player.teleport(t.at(x + 0.5, 0, 0.5), { rotation: { x: 10, y: 0 } });
-            await t.wait(30);
+            await t.wait(12);
             spot(mob, x, 2);
             full(mob);
             if (who === "real") player.sendMessage(`DO run ${runs}`);
@@ -92,11 +64,39 @@ test("a real player clicks", async (t) => {
             }
             found[gap] = `${round(far)} far, ${round(high)} high, lost ${round(start - healthOf(mob))}, ran ${sprints}, he is at ${JSON.stringify(Object.values(t.relative(player.location)).map(round))}`;
             if (who === "real") player.sendMessage("DO run false");
-            player.isSprinting = false;
-            mob.remove();
+            if (who !== "real") player.isSprinting = false;
+            if (type === "player") mob.disconnect();
+            else mob.remove();
         }
         t.log("PUSH", who, type, runs ? "running" : "standing", main.split(":")[1], found);
     }
+    // 3. What a player sees whose clicks come unevenly, and what they do
+    arm(real, KATANA, KATANA);
+    const cow = spawn(`${M}cow`, 0, 2), GAPS = [9, 11, 10, 9, 11, 8, 12, 9, 10, 11], TEN = Array(10).fill(10);
+    real.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 10, y: 0 } });
+    for (const [name, gaps, up, down] of [
+        ["every 10, near", TEN, Array(10).fill(0), 0], ["every 10, 1 tick each way", TEN, Array(10).fill(1), 1], ["every 10, 2 ticks each way", TEN, Array(10).fill(2), 2],
+        ["every 10, some lose 1 or 2 ticks", TEN, [2, 1, 2, 2, 1, 2, 0, 2, 1, 1], 0], ["the same from further away", TEN, [3, 2, 3, 3, 2, 3, 1, 3, 2, 2], 1],
+        ["clicks at 9 to 12", GAPS, Array(10).fill(0), 0], ["every 8", Array(13).fill(8), Array(13).fill(0), 0], ["every 7", Array(15).fill(7), Array(15).fill(0), 0], ["every 5", Array(21).fill(5), Array(21).fill(0), 0], ["every 3", Array(35).fill(3), Array(35).fill(0), 0],
+        ["around the end of the patience", [32, 10, 31, 10, 30, 10, 29, 10, 33, 10, 34, 10], Array(12).fill(0), 0], ["the same from further away", [32, 10, 31, 10, 30, 10, 29, 10, 33, 10, 34, 10], Array(12).fill(1), 1],
+    ]) {
+        spot(cow, 0, 2);
+        full(cow);
+        await t.wait(40);
+        begin = system.currentTick;
+        events = [];
+        real.sendMessage(`DO clicks ${JSON.stringify({ id: cow.id, gaps, up, down })}`);
+        let lost = 0, before = healthOf(cow), last = 0;
+        const list = [], total = gaps.reduce((a, b) => a + b, 0) + 12, look = system.runInterval(() => {
+            const health = healthOf(cow);
+            if (health < before) { list.push(`${system.currentTick - begin}:-${round(before - health)}`); lost += before - health; }
+            before = health;
+            if (health < 60) { full(cow); before = healthOf(cow); }
+        });
+        for (let i = 0; i < total; i += 5) { await t.wait(5); spot(cow, 0, 2); }
+        system.clearRun(look);
+        t.log("CLICKS", name, "lost", round(lost), "hits", list.length, list.join(" "), "| clicks at", events.filter((one) => one.endsWith("hit")).map((one) => parseInt(one)).join());
+    }
     real.sendMessage("DO leave");
     await t.wait(20);
-}, { ticks: 9000 });
+}, { ticks: 18000 });

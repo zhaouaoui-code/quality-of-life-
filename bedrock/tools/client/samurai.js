@@ -55,9 +55,37 @@ const does = {
     run(on) { runs = on === "true"; },
     leave() { client.disconnect(); setTimeout(() => process.exit(0), 300); },
 };
-client.on("animate_entity", (p) => { if (shows) say("is shown", p); });
-let shows = false;
-does.show = (on) => { shows = on === "true"; };
+// What the arm of this player does on the screen
+let ready, began = -1e9, down = 0, seen = [];
+const now = () => performance.now();
+const short = (text) => text.split(".").pop();
+client.on("animate_entity", (p) => {
+    const name = short(p.animation);
+    if (p.animation.includes(".katana.")) setTimeout(() => {
+        if (name.startsWith("ready")) ready = name === "ready" ? undefined : short(p.next_state);
+        else if (name.endsWith("_late") && now() - began > 350) { began = now(); seen.push(`${name}+${Math.round((now() - seen.at) / 50)}`); ready = undefined; }
+    }, down);
+});
+/** Clicks by the own clock: so many ticks between two of them. Each one takes so many ticks more on its way. */
+does.clicks = (how) => {
+    const { id, gaps, up, down: later } = JSON.parse(how);
+    down = later * 50;
+    seen = [];
+    let time = 0;
+    const start = now();
+    gaps.forEach((gap, i) => {
+        setTimeout(() => {
+            const sees = ready ?? "normal";
+            if (ready) began = now();
+            ready = undefined;
+            seen.push(`${i + 1}:${sees}`);
+            seen.at = now();
+            setTimeout(() => does.hit(id), up[i] * 50);
+        }, start + time * 50 - now());
+        time += gap;
+    });
+    setTimeout(() => say("saw", seen.join(" ")), time * 50 + 600);
+};
 client.on("text", (p) => {
     let text = String(p.message ?? "");
     try { text = JSON.parse(text).rawtext.map((one) => one.text).join(""); } catch { /* it is plain text */ }

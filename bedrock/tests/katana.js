@@ -1430,18 +1430,49 @@ test("whom a click spares", async (t) => {
         t.ok(thing.isValid, `the ${name} is still there`);
         thing.remove();
     }
+}, { ticks: 1500 });
 
-    // But everybody whom one clicks on gets the first cut, and the second one if nobody else is there
-    for (const [type, prepare] of [[`${M}villager_v2`], [`${M}wolf`, tame], [COW, leash]]) {
-        const mob = place(t, type, 0, 2);
-        await t.wait(2);
-        prepare?.(mob);
-        same(t, await strikeAll(t, player, [[mob, 0, 2], [cow, 1.8, 1.5]]), [SWING, SECOND], `a click on ${type}`);
+test("who clicks on a friend by mistake hits them once", async (t) => {
+    const { player, cow } = await crowd(t), friend = t.player(0, 0, 12), OTHERS = [[cow, 1.8, 1.5]];
+    await t.wait(10);
+    /** @param {string} who whose it is then */
+    const tame = (who) => (mob) => t.ok(mob.getComponent("minecraft:tameable").tame(who), `${mob.typeId} is tame`);
+    const hurt = async (mob) => {
+        // The game tells whom they are after
+        for (let i = 0; i < 5 && mob.target?.id !== player.id; i++) {
+            await strikeAll(t, player, [[mob, 0, 2]], { step: 0 });
+            await t.until(() => mob.target?.id === player.id, 20, "").catch(() => {});
+        }
+        t.equal(mob.target?.id, player.id, `whom the ${mob.typeId} is after`);
+    };
+    const found = {}, wrong = [];
+    for (const [name, type, prepare, isFriend = true] of [
+        ["a villager", `${M}villager_v2`], ["a wandering trader", `${M}wandering_trader`], ["a barista", `${Q}barista`],
+        ["the own wolf", `${M}wolf`, tame(player)], ["the wolf of somebody else", `${M}wolf`, tame(friend)], ["the own cat", `${M}cat`, tame(player)],
+        ["the own goat", `${M}goat`, tame(player)], ["the goat of somebody else", `${M}goat`, tame(friend)],
+        ["a tame horse", `${M}horse`, (mob) => mob.getComponent("minecraft:tamemount").tameToPlayer(false, player)],
+        ["a cow on a lead", COW, (mob) => mob.getComponent("minecraft:leashable").leashTo(friend)],
+        ["an iron golem", `${M}iron_golem`], ["a snow golem", `${M}snow_golem`], ["a copper golem", `${M}copper_golem`],
+        ["an angry iron golem", `${M}iron_golem`, hurt, false], ["an angry wolf of somebody else", `${M}wolf`, async (mob) => { tame(friend)(mob); await hurt(mob); }, false],
+        ["a cow", COW, undefined, false], ["a wild wolf", `${M}wolf`, undefined, false], ["a husk", `${M}husk`, undefined, false],
+    ]) {
         cow.teleport(t.at(12, 0, 12));
-        same(t, await strikeAll(t, player, [[mob, 0, 2]]), [TWO], `a click on ${type} alone`);
+        const mob = place(t, type, 0, 2), target = [mob, 0, 2];
+        if (type === `${M}husk`) bare(mob);
+        await t.wait(3);
+        await prepare?.(mob);
+        await t.wait(2);
+        arm(t, player, KATANA, KATANA);
+        const both = [await strikeAll(t, player, [target], { step: 1 }), await strikeAll(t, player, [target], { step: 2 })].map(([losses]) => Object.keys(losses).join());
+        const worn = wornBoth(t, player), beside = (await strikeAll(t, player, [target, ...OTHERS], { step: 2 })).map((losses) => Object.keys(losses).join());
+        found[name] = { both, worn, beside };
+        const expected = isFriend ? { both: ["0", "0"], worn: [2, 0], beside: ["0", "3,6"] } : { both: ["0,3", "0,3,6"], worn: [3, 2], beside: ["0,6", "3"] };
+        if (JSON.stringify(found[name]) !== JSON.stringify(expected)) wrong.push(name);
         mob.remove();
     }
-}, { ticks: 1500 });
+    t.log("in which ticks somebody loses health from two cuts and three, and with a cow beside", found);
+    t.equal(wrong.join(), "", "who gets too much or too little");
+}, { ticks: 2600 });
 
 test("the small sweep of a swing", async (t) => {
     const { player, cow } = await crowd(t), friend = t.player(4, 0, 3), husk = place(t, `${M}husk`, -1.3, 1.9), all = [[cow, 0, 2], [place(t, COW, 1.4, 1.8), 1.4, 1.8], [husk, -1.3, 1.9]], [, [beside]] = all;
