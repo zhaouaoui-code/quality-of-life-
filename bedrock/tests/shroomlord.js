@@ -679,22 +679,27 @@ test("his damage on other difficulties", async (t) => {
     await t.wait(10);
     const lord = await grown(t, 0, 0);
     tell(lord, "call", 100000);
-    const hurt = watchHurt(t, player);
+    const hurt = watchHurt(t, player), hits = watchSpores(t);
     const found = {};
     for (const difficulty of [Difficulty.Easy, Difficulty.Normal, Difficulty.Hard]) {
         world.setDifficulty(difficulty);
         found[difficulty] = [];
         for (const act of ["next_smash", "spores"]) {
+            const far = flat(lord.location, player.location);
             player.getComponent("minecraft:health").resetToMaxValue();
-            player.teleport(act === "spores" ? t.at(0.5, 0, -9.5) : { ...lord.location, z: lord.location.z - 2.6 });
-            await t.wait(20);
-            hurt.length = 0;
+            // He comes closer all the time.
+            lord.teleport(t.at(0.5, 0, 0.5), { facingLocation: t.at(0.5, 0, -9.5) });
+            player.teleport(t.at(0.5, 0, act === "spores" ? -9.5 : -2.1));
+            await t.wait(act === "spores" ? 2 : 20);
+            hurt.length = hits.length = 0;
             tell(lord, act, 0);
             // Poison from the spores before hurts too.
             const cause = act === "spores" ? EntityDamageCause.projectile : EntityDamageCause.entityAttack;
-            await t.until(() => hurt.some((hit) => hit.cause === cause), 60, `no damage of ${act} on ${difficulty}`);
-            found[difficulty].push(hurt.find((hit) => hit.cause === cause)?.damage);
-            await t.wait(20);
+            const find = () => hurt.find((hit) => hit.cause === cause)?.damage;
+            for (let i = 0; i < 60 && find() === undefined; i++) await t.wait(1);
+            t.log(difficulty, act, "far before", r(far), "now", r(flat(lord.location, player.location)), "hurt", hurt.map((hit) => [hit.damage, hit.cause]), "hits", hits, "health", r(t.health(player)));
+            found[difficulty].push(find());
+            await t.wait(40);
         }
     }
     t.log("fists and spores", found);
@@ -702,7 +707,7 @@ test("his damage on other difficulties", async (t) => {
     fits(Difficulty.Normal, 6, 8, 3);
     fits(Difficulty.Easy, 4, 5, 2.5);
     fits(Difficulty.Hard, 9, 12, 4.5);
-}, { ticks: 700, alone: true });
+}, { ticks: 900, alone: true });
 
 test("without mob griefing", async (t) => {
     const player = t.player(0, 0, -10);
