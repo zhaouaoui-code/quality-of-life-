@@ -51,18 +51,18 @@ async function survey(overworld, middle, far) {
         for (let z = middle.z - far; z <= middle.z + far; z += STEP) {
             try {
                 const found = [56, 120].map((y) => overworld.getBiome({ x, y, z }));
-                cells.push({ x, z, isRiver: found[0].hasTags(["river"]), kinds: KINDS.filter((kind) => found.some((biome) => biome.hasTags([kind]))) });
+                cells.push({ x, z, isRiver: found[0].hasTags(["river"]), isRiverOnTop: overworld.getBiome({ x, y: SURFACE, z }).hasTags(["river"]), kinds: KINDS.filter((kind) => found.some((biome) => biome.hasTags([kind]))) });
             } catch { /* nothing is loaded there */ }
         }
         await system.waitTicks(1);
     }
     for (const kind of KINDS) places[kind] = cells.filter(({ kinds }) => kinds.includes(kind));
-    return { rivers: cells.filter(({ isRiver }) => isRiver), places, away: (kind, { x, z }) => places[kind].reduce((best, one) => Math.min(best, Math.hypot(one.x - x, one.z - z)), Infinity) };
+    return { rivers: cells.filter(({ isRiver }) => isRiver), onTop: cells.filter(({ isRiverOnTop }) => isRiverOnTop), places, away: (kind, { x, z }) => places[kind].reduce((best, one) => Math.min(best, Math.hypot(one.x - x, one.z - z)), Infinity) };
 }
 
 /** The water beside a river that already belongs to a desert or a mesa. */
-async function edgesOf(overworld, middle, wanted, { rivers, places }) {
-    const waters = [], isNear = (one) => rivers.some(({ x, z }) => Math.hypot(x - one.x, z - one.z) <= 12);
+async function edgesOf(overworld, middle, wanted, { onTop, places }) {
+    const waters = [], isNear = (one) => onTop.some(({ x, z }) => Math.hypot(x - one.x, z - one.z) <= 12);
     for (const one of places[wanted].filter(({ x, z }) => Math.hypot(x - middle.x, z - middle.z) < 64).filter(isNear)) {
         for (const dx of [0, 1, 2, 3]) for (const dz of [0, 1, 2, 3]) {
             const at = { x: one.x + dx, y: SURFACE, z: one.z + dz }, block = overworld.getBlock(at);
@@ -204,14 +204,22 @@ for (const [wanted, kinds, enough] of [["desert", [2, 0], 1], ["mesa", [2, 0], 3
 
 for (const wanted of ["desert", "mesa"]) {
     test(`panning at the edge of a river that belongs to the ${wanted}`, async (t) => {
-        await river(t, wanted, async ({ overworld, waters, biomes: { rivers, places }, dry }) => {
-            const wrong = [], far = ({ x, z }) => rivers.reduce((best, one) => Math.min(best, Math.hypot(one.x + 1.5 - x, one.z + 1.5 - z)), Infinity);
+        await river(t, wanted, async ({ overworld, waters, middle, biomes: { onTop, places }, dry }) => {
+            const wrong = [], far = ({ x, z }) => onTop.reduce((best, one) => Math.min(best, Math.hypot(one.x + 1.5 - x, one.z + 1.5 - z)), Infinity);
             for (const at of waters.filter((_, i) => i % Math.ceil(waters.length / 60) === 0)) {
                 const { deposit } = await ask(t, { dimension: overworld.id, ...at });
                 if (deposit !== wanted) wrong.push(`${JSON.stringify(at)} ${deposit} ${far(at).toFixed(0)}`);
             }
-            const others = places[wanted].filter((one) => far(one) > 18 && overworld.getBlock({ ...one, y: SURFACE })?.typeId === "minecraft:water").map((one) => far(one).toFixed(0));
-            t.log(waters.length, "blocks of water at the edges, not as expected", wrong.length, "so far away is other water in the land", others.slice(0, 40));
+            // All water that belongs together with the river, step by step
+            const key = ({ x, z }) => `${x} ${z}`, isWet = (one) => overworld.getBlock({ ...one, y: SURFACE })?.typeId === "minecraft:water", land = new Map(places[wanted].filter(isWet).map((one) => [key(one), one]));
+            const todo = onTop.filter(isWet), joined = [];
+            for (let one = todo.pop(); one; one = todo.pop()) for (const dx of [-STEP, 0, STEP]) for (const dz of [-STEP, 0, STEP]) {
+                const next = land.get(key({ x: one.x + dx, z: one.z + dz }));
+                if (next && land.delete(key(next))) joined.push(next) && todo.push(next);
+            }
+            // At the border of what was looked at, a river can be outside of it
+            const inside = joined.filter(({ x, z }) => Math.abs(x - middle.x) <= 56 && Math.abs(z - middle.z) <= 56), count = (from, to) => inside.filter((one) => far(one) > from && far(one) <= to).length;
+            t.log(waters.length, "blocks of water at the edges, not as expected", wrong.length, "parts of the river in this land by how far they are from its biome, up to 16, 24, 32, 48 and more", [count(-1, 16), count(16, 24), count(24, 32), count(32, 48), count(48, Infinity)], "other water", land.size);
             t.equal(wrong.join(), "", `${waters.length} blocks of water at the edges`);
             const player = await atRiver(t, overworld, dry, `edge_${wanted}`), before = await leftAt(t, overworld, dry.water), letGo = press(t, player);
             await t.wait(110);
