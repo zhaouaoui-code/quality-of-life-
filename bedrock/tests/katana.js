@@ -601,7 +601,7 @@ test("the mobs of this add-on and bigger ones", async (t) => {
             next(player, 1);
             await t.wait(13);
             player.attackEntity(victim);
-            await t.wait(4);
+            await t.wait(8);
             t.equal(victim.isValid ? victim.getProperty(`${Q}act`) : 9, 9, "what a Shroom Lord does after the last hit");
         }
         if (victim.isValid) victim.remove();

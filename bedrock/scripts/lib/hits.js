@@ -34,8 +34,10 @@ export function changeDamage(event, change) {
     if (Math.abs(damage - event.damage) > TINY) event.damage = damage;
 }
 
-// After everybody else. Nobody hears of a hit any more as soon as one of them stops it
-system.run(() => system.run(() => world.beforeEvents.entityHurt.subscribe(({ damage, damageSource: { cause, damagingEntity }, hurtEntity }) => {
+// After everybody else
+system.run(() => system.run(() => world.beforeEvents.entityHurt.subscribe(({ cancel, damage, damageSource: { cause, damagingEntity }, hurtEntity }) => {
+    // Somebody stopped it. The katanas only ask with some hits what they would do
+    if (cancel) return;
     const { id } = hurtEntity, did = lastOf(id);
     if (cause === EntityDamageCause.override || damage === hit.told || damage > did) lately.set(id, { tick: system.currentTick, did: did + damage });
     else if (damage > TINY) system.run(() => loseMore(hurtEntity, damage, damagingEntity));
