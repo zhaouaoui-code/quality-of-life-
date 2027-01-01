@@ -1,4 +1,4 @@
-import { Direction, EnchantmentType, EquipmentSlot, GameMode, ItemStack, world } from "@minecraft/server";
+import { Difficulty, Direction, EnchantmentType, EquipmentSlot, GameMode, ItemStack, world } from "@minecraft/server";
 import { test } from "./harness.js";
 
 const KINDS = { brown: "brown_mushroom", red: "red_mushroom", warped: "warped_fungus", crimson: "crimson_fungus" };
@@ -185,25 +185,12 @@ test("a second ball renews roots, and another kind replaces them", async (t) => 
     t.equal(t.count(-4, 0, -4, 4, 0, 4, SLOWING), 13, "slowing roots after a brown ball");
 }, { ticks: 900 });
 
-test("measure: rays down", async (t) => {
-    const types = ["planks:oak", "oak_planks", "crafting_table", "glass", "chest", "hopper", "oak_fence", "glass_pane", "iron_bars", "stone_brick_wall", "oak_leaves", "enchanting_table", "composter", "cauldron", "scaffolding", "barrel", "honey_block", "slime", "snow", "cactus", "anvil", "bed", "ice", "farmland", "grass_path", "soul_sand", "mud", "lectern", "daylight_detector", "carpet", "red_carpet", "piston", "tinted_glass", "azalea", "moss_carpet"].filter((n) => !n.includes(":"));
-    for (const [i, name] of types.entries()) {
-        const at = t.at(i - 18, 1, 0);
-        try { t.set(i - 18, 1, 0, `minecraft:${name}`); } catch { t.log("no block", name); continue; }
-        const ray = (x, z, maxDistance, includeTypes) => {
-            const hit = t.dimension.getBlockFromRay({ x: at.x + x, y: at.y + 1.01, z: at.z + z }, { x: 0, y: -1, z: 0 }, { maxDistance, includePassableBlocks: false, includeLiquidBlocks: false, ...(includeTypes ? { includeTypes } : {}) });
-            return hit ? `${hit.face}${hit.block.location.y - at.y}:${r(hit.faceLocation.y)}` : "-";
-        };
-        t.log(name, "middle", ray(0.5, 0.5, 1), "corner", ray(0.02, 0.02, 1), "with types", ray(0.5, 0.5, 1, [`minecraft:${name}`]), "half", ray(0.5, 0.5, 0.5));
-    }
-});
-
 test("roots cover whole blocks, built ones too, but nothing else", async (t) => {
     const rows = [["stone", 9], ["oak_planks", 9], ["glass", 9], ["crafting_table", 9], ["barrel", 9], ["farmland", 9], ["soul_sand", 9], ["grass_path", 9], ["smooth_stone_slab", 9, { "minecraft:vertical_half": "top" }], ["oak_stairs", 9, { upside_down_bit: true }],
-        ["smooth_stone_slab", 0], ["oak_stairs", 0], ["chest", 0], ["oak_fence", 0], ["glass_pane", 0], ["oak_leaves", 0, { persistent_bit: true }], ["hopper", 0], ["water", 0]];
+        ["smooth_stone_slab", 0], ["oak_stairs", 0], ["chest", 0], ["oak_fence", 0], ["glass_pane", 0], ["iron_bars", 0], ["cobblestone_wall", 0], ["cauldron", 0], ["enchanting_table", 0], ["oak_leaves", 0, { persistent_bit: true }], ["hopper", 0], ["water", 0]];
     for (const [i, [type, , states]] of rows.entries()) {
         const x = i % 6 * 8 - 20;
-        const z = Math.floor(i / 6) * 8 - 8;
+        const z = Math.floor(i / 6) * 8 - 12;
         t.fill(x - 2, 0, z - 2, x + 2, 0, z + 2, "minecraft:stone");
         t.fill(x - 1, 1, z - 1, x + 1, 1, z + 1, `minecraft:${type}`, states);
         if (type === "water") t.fill(x - 3, 0, z - 3, x + 3, 1, z + 3, "minecraft:water");
@@ -213,7 +200,7 @@ test("roots cover whole blocks, built ones too, but nothing else", async (t) => 
     const wrong = [];
     for (const [i, [type, wanted]] of rows.entries()) {
         const x = i % 6 * 8 - 20;
-        const z = Math.floor(i / 6) * 8 - 8;
+        const z = Math.floor(i / 6) * 8 - 12;
         const top = t.count(x - 1, 2, z - 1, x + 1, 2, z + 1, THORNY);
         if (top !== wanted) wrong.push(`${top} roots on ${type}`);
         t.equal(t.count(x - 3, 0, z - 3, x + 3, 3, z + 3, THORNY), type === "water" ? 0 : top + 4, `all roots around ${type}`);
@@ -454,12 +441,18 @@ test("balls burst on mobs and don't hurt them", async (t) => {
     t.equal(t.health(cow), before, "its health");
 });
 
-test("a dispenser with a ball", async (t) => {
+test("dispensers shoot balls", async (t) => {
     t.set(0, 0, 0, "minecraft:dispenser", { facing_direction: 3 });
     t.block(0, 0, 0).getComponent("minecraft:inventory").container.setItem(0, new ItemStack("quality_of_life:brown_spore_ball", 2));
     t.set(1, 0, 0, "minecraft:redstone_block");
     await t.wait(40);
-    t.log("roots", t.count(-10, 0, -10, 10, 0, 20, SLOWING), "items", t.dropped("quality_of_life:brown_spore_ball"));
+    t.ok(t.count(-10, 0, -10, 10, 0, 20, SLOWING) > 5, "no roots from a dispenser");
+    const player = t.player(10, 0, 1);
+    t.set(10, 0, 0, "minecraft:dispenser", { facing_direction: 3 });
+    t.block(10, 0, 0).getComponent("minecraft:inventory").container.setItem(0, new ItemStack("quality_of_life:brown_mushroom_cap"));
+    t.set(11, 0, 0, "minecraft:redstone_block");
+    await t.wait(20);
+    t.log("cap from a dispenser: on the head", player.getComponent("minecraft:equippable").getEquipment(EquipmentSlot.Head)?.typeId, "items", t.dropped("quality_of_life:brown_mushroom_cap"), "carried", t.carried(player, "quality_of_life:brown_mushroom_cap"));
 });
 
 test("a bucket of water washes roots away", async (t) => {
@@ -474,3 +467,81 @@ test("a bucket of water washes roots away", async (t) => {
     t.ok(t.count(-2, 0, -2, 2, 0, 2, SLOWING) < 8, "water leaves the roots");
     t.equal(t.entities("minecraft:item").length, 0, "items");
 });
+
+test("spore balls can be crafted", async (t) => {
+    const player = t.player(0, 0, 0);
+    await t.wait(5);
+    for (const kind of Object.keys(KINDS)) t.equal(player.runCommand(`recipe give @s quality_of_life:${kind}_spore_ball`).successCount, 1, `recipe of the ${kind} ball`);
+});
+
+test("small mushlings follow a big one", async (t) => {
+    const big = t.spawn("quality_of_life:brown_mushling", 0, 0, 0);
+    stay(big);
+    const small = t.spawn("quality_of_life:brown_mushling", 7, 0, 0);
+    small.triggerEvent("minecraft:entity_born");
+    await t.wait(5);
+    const way = [];
+    for (let i = 0; i < 10; i++) { way.push(r(flat(big.location, small.location))); await t.wait(20); }
+    t.log("distance", way, "is small", small.hasComponent("minecraft:is_baby"));
+});
+
+test("leaves and hats wait until nobody is in their way", async (t) => {
+    // somebody on a pole next to where the ball lands
+    const poles = [[2, 1], [-2, -1], [1, -2], [-1, 2]];
+    let waited = 0;
+    let came = 0;
+    for (let round = 0; round < 6; round++) {
+        const golems = poles.map(([x, z]) => {
+            t.fill(x, 0, z, x, 2, z, "minecraft:stone_bricks");
+            const one = t.spawn("minecraft:villager_v2", x, 3, z);
+            stay(one);
+            return one;
+        });
+        await t.wait(10);
+        dropBall(t, "red", 0, 0, 3);
+        dropBall(t, "crimson", 0, 0, 5);
+        await t.wait(40);
+        const free = [];
+        for (const one of golems) {
+            t.equal(stuckIn(t, one).join(), "", "stuck");
+            const { x, y, z } = t.relative(one.location);
+            for (const up of [0, 1]) free.push([Math.floor(x), Math.floor(y + 0.01) + up, Math.floor(z)]);
+            one.remove();
+        }
+        const before = free.filter(([x, y, z]) => t.block(x, y, z).isAir);
+        await t.wait(15);
+        const now = before.filter(([x, y, z]) => !t.block(x, y, z).isAir);
+        waited += before.length;
+        came += now.length;
+        t.fill(-24, 0, -24, 24, 15, 24, "minecraft:air");
+        t.fill(-24, 16, -24, 24, 31, 24, "minecraft:air");
+        t.fill(-24, -1, -24, 24, -1, 24, "minecraft:grass_block");
+        for (const item of t.entities("minecraft:item")) item.remove();
+    }
+    t.log("free places", waited, "filled after they left", came);
+    t.ok(came > 0, "nothing grew where they had been");
+});
+
+test("how long the server thinks about a ball", async (t) => {
+    for (const kind of ["brown", "red", "red", "red", "crimson", "crimson"]) {
+        dropBall(t, kind, 0, 0);
+        let last = Date.now();
+        let longest = 0;
+        for (let i = 0; i < 40; i++) {
+            await t.wait(1);
+            longest = Math.max(longest, Date.now() - last);
+            last = Date.now();
+        }
+        t.log(kind, "longest tick", longest, "ms");
+    }
+}, { alone: true });
+
+test("mushlings run away on peaceful difficulty too", async (t) => {
+    const before = world.getDifficulty();
+    world.setDifficulty(Difficulty.Peaceful);
+    t.cleanup.push(() => world.setDifficulty(before));
+    t.player(0, 0, 0);
+    const mob = t.spawn("quality_of_life:warped_mushling", 3, 0, 0);
+    await t.wait(80);
+    t.ok(flat(t.relative(mob.location), { x: 0.5, z: 0.5 }) > 6, "it stays");
+}, { alone: true });

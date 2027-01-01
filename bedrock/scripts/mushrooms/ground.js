@@ -36,6 +36,9 @@ export function isReplaceable(block) {
     return (WEAK.has(type) || type.startsWith("minecraft:light_block")) && !block.isWaterlogged;
 }
 
+/** These don't hold anything on top, and for a ray some of them look like whole blocks. */
+const NOT_GROUND = /(_leaves|_fence|_wall|glass_pane|_bars|hopper)$/;
+
 /** Puts something else into the place of a block. Nothing stays behind of plants that are two blocks high. @param {Block} block @param {BlockPermutation} permutation */
 export function replace(block, permutation) {
     const upper = block.permutation.getState("upper_block_bit");
@@ -69,7 +72,7 @@ export class Ground {
     /** @param {Vector3} place */
     look(place) {
         const block = blockAt(this.dimension, place);
-        if (!block || block.isAir || block.isLiquid || block.typeId.endsWith("_leaves")) return false;
+        if (!block || block.isAir || block.isLiquid || NOT_GROUND.test(block.typeId)) return false;
         if (isNatural(block.typeId)) return true;
         return [[0.5, 0.5], [0.02, 0.02], [0.98, 0.02], [0.02, 0.98], [0.98, 0.98]].every(([x, z]) => {
             const hit = this.dimension.getBlockFromRay({ x: place.x + x, y: place.y + 1.01, z: place.z + z }, { x: 0, y: -1, z: 0 },
