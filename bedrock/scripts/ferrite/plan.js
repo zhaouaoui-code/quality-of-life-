@@ -431,7 +431,7 @@ class Planner {
         // A cave that one can't get into from another one has to show
         const isShown = sign === "opening" ? yield* this.addOpening() : sign === undefined && found > 0 || this.addSpike();
         plan.rooms.sort((a, b) => b.size - a.size);
-        return Math.min(1, plan.rooms.length / rooms[0]) + Math.min(1, found / ways[0]) + (isShown ? 1 : 0);
+        return Math.min(1, plan.rooms.length / rooms[0]) + Math.min(1, found / Math.min(2, ways[0])) + (isShown ? 1 : 0);
     }
 }
 
@@ -449,7 +449,9 @@ export function* makePlan(land, dice, size, isAlone = () => true) {
         const smaller = Math.max(0, size - Math.floor(i / 5)), middle = middles[smaller];
         if (!middle) continue;
         const planner = new Planner(land, dice, smaller, caves, cover, middle), value = yield* planner.make(sign === "opening" && i >= TRIES / 2 ? "spike" : sign);
-        if (value > most) [best, most] = [planner.plan, value];
+        // Of two that are as good the longer one is better
+        const long = planner.plan.balls.length / 1000;
+        if (value && value + long > most) [best, most] = [planner.plan, value + long];
     }
     return best && JSON.parse(JSON.stringify(best, (_, value) => (typeof value === "number" ? Math.round(value * 100) / 100 : value)));
 }
