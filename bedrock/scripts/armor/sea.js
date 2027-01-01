@@ -1,22 +1,27 @@
-import { ButtonState, InputButton } from "@minecraft/server";
+import { ButtonState, InputButton, system } from "@minecraft/server";
 
 /** @typedef {import("@minecraft/server").Player} Player */
 
-/** In blocks per tick, what is added to the fall of each tick in water. */
-const SINKING = 0.045;
-/** The speed under water that makes walking on the ground as fast as on land, and the one for swimming, which is faster than usual. */
-const WALKING = 0.044;
-const SWIMMING = 0.0286;
+/** What is added to the fall in water each time, in blocks per tick. Together with the water it makes players sink four times as fast as usual. */
+const SINKING = 0.03;
+const SINKS_EVERY = 2;
+/** The speed under water that is as fast as the speed on land, as a part of it: for walking on the ground, and for swimming. */
+const WALKING = 0.44;
+const SWIMMING = 0.248;
 const GOLDFISH = 1.5;
 
 /** Called every tick for those who have armor with the alloy of the sea and are in water. @param {Player} player @param {boolean} goldfish */
 export function swim(player, goldfish) {
-    const speed = (player.isSwimming ? SWIMMING : WALKING) * (goldfish ? GOLDFISH : 1);
+    const onLand = player.getComponent("minecraft:movement")?.currentValue ?? 0.1;
+    const speed = onLand * (player.isSwimming ? SWIMMING : WALKING) * (goldfish ? GOLDFISH : 1);
     const movement = player.getComponent("minecraft:underwater_movement");
     if (movement && Math.abs(movement.currentValue - speed) > 1e-5) movement.setCurrentValue(speed);
-    const rises = player.inputInfo.getButtonState(InputButton.Jump) === ButtonState.Pressed;
-    if (!rises && !player.isOnGround && !player.isSwimming && !player.isFlying && !player.getComponent("minecraft:riding")) player.applyImpulse({ x: 0, y: -SINKING, z: 0 });
+    if (system.currentTick % SINKS_EVERY === 0 && sinks(player)) player.applyImpulse({ x: 0, y: -SINKING, z: 0 });
 }
+
+/** Holding jump swims up at the normal speed. @param {Player} player */
+const sinks = (player) => !player.isOnGround && !player.isSwimming && !player.isFlying && !player.hasComponent("minecraft:riding")
+    && player.inputInfo.getButtonState(InputButton.Jump) !== ButtonState.Pressed;
 
 /** @param {Player} player */
 export const stopSwimming = (player) => player.getComponent("minecraft:underwater_movement")?.resetToDefaultValue();

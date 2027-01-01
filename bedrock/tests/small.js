@@ -20,28 +20,6 @@ test("cave spiders don't poison and bite for three", async (t) => {
     spider.remove();
 }, { ticks: 400 });
 
-test("look: hoglins and a fungus that grows", async (t) => {
-    t.player(0, 0, 0);
-    t.set(0, -1, 2, "minecraft:warped_nylium");
-    t.set(0, 0, 2, "minecraft:warped_fungus");
-    await t.wait(5);
-    const hoglin = t.spawn("minecraft:hoglin", 4, 0, 0);
-    for (let i = 0; i < 10; i++) {
-        await t.wait(20);
-        t.log("at", t.relative(hoglin.location), "target", hoglin.target?.typeId);
-    }
-}, { dimension: "nether", ticks: 400 });
-
-test("look: hoglins without any fungus", async (t) => {
-    t.player(0, 0, 0);
-    await t.wait(5);
-    const hoglin = t.spawn("minecraft:hoglin", 4, 0, 0);
-    for (let i = 0; i < 10; i++) {
-        await t.wait(20);
-        t.log("at", t.relative(hoglin.location), "target", hoglin.target?.typeId);
-    }
-}, { dimension: "nether", ticks: 400 });
-
 test("hoglins keep away from a warped fungus in the hand", async (t) => {
     const p = t.player(0, 0, 0);
     p.setItem(new ItemStack("minecraft:warped_fungus"), 0, true);

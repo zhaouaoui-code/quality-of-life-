@@ -4,12 +4,20 @@ import { test } from "./harness.js";
 const Q = "quality_of_life:";
 const speedOf = (p) => p.getComponent("minecraft:movement").currentValue;
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const SLOT = { helmet: "Head", chestplate: "Chest", leggings: "Legs", boots: "Feet" };
+const PIECES = ["helmet", "chestplate", "leggings", "boots"];
+const wornBy = (p, piece) => p.getComponent("minecraft:equippable").getEquipment(EquipmentSlot[SLOT[piece]]);
+/** Puts armor on, such as dress(t, p, "swift_iron_helmet"). @param {any} t @param {any} p @param {...string} names */
+function dress(t, p, ...names) {
+    for (const piece of PIECES) t.wear(p, SLOT[piece], undefined);
+    for (const name of names) t.wear(p, SLOT[PIECES.find((piece) => name.endsWith(piece))], name.includes(":") ? name : Q + name);
+}
 
 /** Puts things into a crafter and lets it work. Each thing is an id, or an id with a data value. */
-async function craft(t, x, things) {
-    t.set(x, 0, 0, "minecraft:crafter", { orientation: "north_up" });
+async function craft(t, x, things, z = 0) {
+    t.set(x, 0, z, "minecraft:crafter", { orientation: "north_up" });
     await t.wait(2);
-    const at = t.at(x, 0, 0);
+    const at = t.at(x, 0, z);
     let wrong = 0;
     things.forEach((thing, i) => {
         if (!thing) return;
@@ -18,88 +26,171 @@ async function craft(t, x, things) {
     });
     if (wrong) t.log("could not put in", wrong);
     await t.wait(2);
-    t.set(x, 1, 0, "minecraft:redstone_block");
+    t.set(x, 1, z, "minecraft:redstone_block");
     await t.wait(12);
-    t.set(x, 1, 0, "minecraft:air");
-    const found = t.dimension.getEntities({ type: "minecraft:item", location: t.at(x + 0.5, 0, -1), maxDistance: 2.5 });
+    t.set(x, 1, z, "minecraft:air");
+    const found = t.dimension.getEntities({ type: "minecraft:item", location: t.at(x + 0.5, 0, z - 1), maxDistance: 1.9 });
     const items = found.map((e) => e.getComponent("minecraft:item").itemStack);
     for (const e of found) e.remove();
     return items;
 }
 
-test("look: recipes", async (t) => {
-    const names = (items) => items.map((i) => `${i.typeId} x${i.amount}`).join(", ");
-    let x = -18;
-    for (const [what, things] of Object.entries({
-        "goldfish from cod": ["minecraft:cod", "minecraft:gold_nugget"],
-        "goldfish from cooked salmon": ["minecraft:cooked_salmon", "minecraft:gold_nugget"],
-        "speed iron": ["minecraft:breeze_rod", "minecraft:bone", "minecraft:iron_ingot"],
-        "fireproof": [null, "minecraft:magma_cream", null, "minecraft:blaze_rod", "minecraft:netherite_ingot", "minecraft:blaze_rod", null, "minecraft:magma_cream"],
-        "one healing potion": [["minecraft:potion", 21], "minecraft:paper"],
-        "one strong splash potion": [["minecraft:splash_potion", 22], "minecraft:paper"],
-        "water bottle": [["minecraft:potion", 0], "minecraft:paper"],
-    })) {
-        try { t.log(what, "->", names(await craft(t, x, things))); } catch (error) { t.log(what, String(error)); }
-        x += 4;
-    }
-}, { ticks: 400 });
+test("everything can be crafted", async (t) => {
+    const DATA = { healing: 21, strong_healing: 22, regeneration: 28, long_regeneration: 29, strong_regeneration: 30, poison: 25 };
+    const potion = (kind, bottle = "potion") => [`minecraft:${bottle}`, DATA[kind]];
+    const rods = ["minecraft:totem_of_undying", "minecraft:breeze_rod", "minecraft:blaze_rod", `${Q}wave_rod`, `${Q}graze_rod`];
+    const metals = ["minecraft:copper_ingot", "minecraft:iron_ingot", "minecraft:gold_ingot", "minecraft:diamond", "minecraft:netherite_ingot"];
+    const around = (top, sides, middle) => [null, top, null, sides, middle, sides, null, top];
+    const all = [
+        ...["cod", "cooked_cod", "salmon", "cooked_salmon", "tropical_fish", "pufferfish"].map((fish) => [[`minecraft:${fish}`, "minecraft:gold_nugget"], "goldfish"]),
+        ...metals.map((metal) => [["minecraft:breeze_rod", "minecraft:bone", metal], `speed_${metal.slice(10)}`]),
+        ...metals.map((metal) => [[`${Q}liquid_aether`, metal], `aether_${metal.slice(10)}`]),
+        [around("minecraft:magma_cream", "minecraft:blaze_rod", "minecraft:netherite_ingot"), "fireproof_netherite_ingot"],
+        [around("minecraft:obsidian", "minecraft:emerald", "minecraft:golden_apple"), "leaping_emerald"],
+        [["minecraft:sponge", "minecraft:heart_of_the_sea", `${Q}wave_rod`, "minecraft:trident", "minecraft:glow_ink_sac"], "sea_stone"],
+        [[potion("regeneration"), rods[1], potion("regeneration"), rods[2], rods[0], rods[3], potion("regeneration"), rods[4], potion("regeneration")], "liquid_aether"],
+        [[...rods, potion("healing"), potion("strong_healing"), potion("long_regeneration"), potion("strong_regeneration")], "liquid_aether"],
+        [[...rods, potion("healing", "splash_potion"), potion("healing", "lingering_potion"), potion("healing", "lingering_potion"), potion("healing", "lingering_potion")], "liquid_aether"],
+        [[...rods, potion("healing"), potion("healing"), potion("healing"), potion("poison")], undefined],
+    ];
+    const results = await Promise.all(all.map(([things], i) => craft(t, (i % 9) * 4 - 16, things, Math.floor(i / 9) * 6 - 12)));
+    all.forEach(([things, result], i) => t.equal(results[i].map((one) => `${one.typeId} x${one.amount}`).join(), result ? `${Q}${result} x1` : "", String(things)));
+}, { ticks: 300 });
 
-test("look: hurt events and being pushed in armor", async (t) => {
-    const pieces = [["Chest", "chestplate"], ["Legs", "leggings"], ["Head", "helmet"], ["Feet", "boots"]];
-    const seen = [];
-    const listener = world.beforeEvents.entityHurt.subscribe((e) => seen.push([e.hurtEntity.nameTag || e.hurtEntity.typeId, e.damage, e.damageSource.cause]));
-    t.cleanup.push(() => world.beforeEvents.entityHurt.unsubscribe(listener));
+test("alloys protect like the armor of the game", async (t) => {
     let x = -18;
-    for (const [what, material, amount] of /** @type {[string, string, number][]} */ ([["nothing", "", 0], ["iron", "iron", 4], ["diamond", "diamond", 4], ["netherite 1", "netherite", 1], ["netherite 2", "netherite", 2], ["netherite 3", "netherite", 3], ["netherite 4", "netherite", 4]])) {
+    /** What blows do to somebody in armor. */
+    const blows = async (names, protection) => {
         const player = t.player(x, 0, 0);
         const golem = t.spawn("minecraft:iron_golem", x, 0, 6);
+        x += 4;
         await t.wait(4);
-        pieces.slice(0, amount).forEach(([slot, piece]) => t.wear(player, slot, `minecraft:${material}_${piece}`));
-        await t.wait(3);
-        const ways = [];
-        for (let n = 0; n < 4; n++) {
+        for (const name of names) {
+            const stack = new ItemStack(name);
+            if (protection) stack.getComponent("minecraft:enchantable").addEnchantment({ type: new EnchantmentType("protection"), level: protection });
+            t.wear(player, SLOT[PIECES.find((piece) => name.endsWith(piece))], stack);
+        }
+        await t.wait(6);
+        const result = { lost: [], ways: [] };
+        for (const amount of [4, 10, 19]) {
             player.getComponent("minecraft:health").resetToMaxValue();
             player.teleport(t.at(x + 0.5, 0, 0.5));
             await t.wait(2);
             const before = player.location;
-            player.applyDamage(10, { cause: EntityDamageCause.entityAttack, damagingEntity: golem });
-            const v = player.getVelocity();
+            player.applyDamage(amount, { cause: EntityDamageCause.entityAttack, damagingEntity: golem });
+            result.lost.push(+(20 - t.health(player)).toFixed(2));
             await t.wait(1);
-            const w = player.getVelocity();
+            const v = player.getVelocity();
             await t.wait(14);
-            ways.push([+Math.hypot(v.x, v.z).toFixed(4), +v.y.toFixed(3), +Math.hypot(w.x, w.z).toFixed(4), +flat(player.location, before).toFixed(3)]);
+            result.ways.push([+Math.hypot(v.x, v.z).toFixed(3), +v.y.toFixed(3), +flat(player.location, before).toFixed(2)]);
         }
-        t.log(what, "speed at once, up, a tick later, way", ways, "events", seen.splice(0).slice(0, 2));
         golem.remove();
-        x += 6;
-    }
-    const player = t.player(x, 0, 0);
-    await t.wait(4);
-    pieces.forEach(([slot, piece]) => t.wear(player, slot, `minecraft:iron_${piece}`));
-    for (const cause of ["fall", "magic", "fire", "fireTick", "lava", "contact", "blockExplosion", "entityExplosion", "projectile", "drowning", "fallingBlock", "lightning", "freezing", "thorns", "override", "none", "wither", "sonicBoom", "maceSmash", "stalactite", "anvil", "flyIntoWall", "starve", "void", "selfDestruct", "magma", "campfire"]) {
-        player.getComponent("minecraft:health").resetToMaxValue();
-        try { player.applyDamage(5, { cause: /** @type {EntityDamageCause} */ (cause) }); } catch (error) { t.log(cause, String(error)); continue; }
-        t.log(cause, "does", +(20 - t.health(player)).toFixed(3), "of 5; event", seen.splice(0));
-        await t.wait(12);
-    }
-}, { ticks: 1500 });
+        return result;
+    };
+    const wrong = [];
+    await Promise.all([["copper", 4], ["iron", 4], ["golden", 4], ["diamond", 4], ["diamond", 2], ["diamond", 4, 4], ["netherite", 4], ["netherite", 2], ["netherite", 4, 2]].map(async ([material, pieces, protection]) => {
+        const names = PIECES.slice(0, Number(pieces)).map((piece) => `${material}_${piece}`);
+        const game = await blows(names.map((name) => `minecraft:${name}`), protection);
+        const ours = await blows(names.map((name) => `${Q}fireproof_${name}`), protection);
+        t.log(material, pieces, protection ?? 0, "lost", game.lost, ours.lost, "pushed", game.ways, ours.ways);
+        game.lost.forEach((lost, i) => { if (Math.abs(lost - ours.lost[i]) > 0.1) wrong.push([material, pieces, protection, lost, ours.lost[i]]); });
+        game.ways.forEach((way, i) => { if (Math.abs(way[2] - ours.ways[i][2]) > 0.25) wrong.push([material, pieces, "pushed", way, ours.ways[i]]); });
+    }));
+    t.equal(JSON.stringify(wrong), "[]", "different from the armor of the game");
+}, { ticks: 600 });
 
-test("look: crafting liquid aether", async (t) => {
-    const DATA = { healing: 21, strong_healing: 22, regeneration: 28, long_regeneration: 29, strong_regeneration: 30, poison: 25 };
-    const BOTTLE = { Consume: "potion", ThrownSplash: "splash_potion", ThrownLingering: "lingering_potion" };
-    const potion = (kind, bottle) => [`minecraft:${BOTTLE[bottle]}`, DATA[kind]];
-    const rods = ["minecraft:totem_of_undying", "minecraft:breeze_rod", "minecraft:blaze_rod", `${Q}wave_rod`, `${Q}graze_rod`];
-    let x = -18;
-    for (const [what, things] of Object.entries({
-        "four of regeneration, as in the book": [potion("regeneration", "Consume"), rods[1], potion("regeneration", "Consume"), rods[2], rods[0], rods[3], potion("regeneration", "Consume"), rods[4], potion("regeneration", "Consume")],
-        "four kinds": [...rods, potion("healing", "Consume"), potion("strong_healing", "Consume"), potion("long_regeneration", "Consume"), potion("strong_regeneration", "Consume")],
-        "two kinds of bottles": [...rods, potion("healing", "ThrownSplash"), potion("healing", "ThrownLingering"), potion("healing", "ThrownLingering"), potion("healing", "ThrownLingering")],
-        "one of poison": [...rods, potion("healing", "Consume"), potion("healing", "Consume"), potion("healing", "Consume"), potion("poison", "Consume")],
-    })) {
-        t.log(what, "->", (await craft(t, x, things)).map((i) => `${i.typeId} x${i.amount}`));
-        x += 4;
+test("look: trims", async (t) => {
+    const loot = world.getLootTableManager();
+    for (const path of ["trims/iron_chestplate", "loot_tables/trims/iron_chestplate", "trims/iron_chestplate.json", "loot_tables/trims/iron_chestplate.json"]) try { t.log(path, loot.getLootTable(path)?.pools.length); } catch (error) { t.log(path, String(error)); }
+    const every = (name) => { const table = loot.getLootTable(`trims/${name}`) ?? loot.getLootTable(`loot_tables/trims/${name}.json`); return (table && loot.generateLootFromTable(table)) ?? []; };
+    let start = Date.now();
+    const plain = every("iron_chestplate");
+    t.log("made", plain.length, "in ms", Date.now() - start, plain[0]?.typeId);
+    for (const name of ["try_trims", "mystructure:try_trims"]) try { world.structureManager.place(name, t.dimension, t.at(0, 0, 3)); } catch (error) { t.log(name, String(error)); }
+    await t.wait(3);
+    const chest = t.block(0, 0, 3).getComponent("minecraft:inventory")?.container;
+    const box = new ItemStack("minecraft:bundle").getComponent("minecraft:inventory").container;
+    const found = (bare, list) => { box.setItem(0, bare); return list.map((one, i) => (box.contains(one) ? i : -1)).filter((i) => i >= 0); };
+    for (let i = 0; i < 7; i++) {
+        const stack = chest?.getItem(i);
+        if (!stack) { t.log("nothing in slot", i); continue; }
+        const bare = stack.clone();
+        bare.getComponent("minecraft:enchantable")?.removeAllEnchantments();
+        bare.nameTag = undefined;
+        bare.setLore();
+        bare.getComponent("minecraft:durability").damage = 0;
+        start = Date.now();
+        t.log("slot", i, stack.nameTag, "damage", stack.getComponent("minecraft:durability").damage, "equal to", found(bare, plain), "like a new one", found(bare, [new ItemStack(stack.typeId)]), "ms", Date.now() - start, "as it is", found(stack, plain));
     }
+    const ours = every("swift_iron_chestplate");
+    t.log("ours", ours.length, ours[0]?.typeId, "the 14th is the 14th", found(ours[14], every("swift_iron_chestplate")));
+    // and now with an alloy
+    const p = t.player(0, 0, 0);
+    await t.wait(5);
+    t.wear(p, "Chest", chest?.getItem(4));
+    p.setItem(new ItemStack(`${Q}speed_iron_ingot`, 3), 0, true);
+    await t.wait(5);
+    t.log("used", p.useItemInSlot(0));
+    await t.wait(5);
+    const now = wornBy(p, "chestplate");
+    t.log("now", now.typeId, now.nameTag, now.getComponent("minecraft:durability").damage, now.getComponent("minecraft:enchantable").getEnchantments().map((e) => e.type.id));
+    now.getComponent("minecraft:enchantable").removeAllEnchantments();
+    now.nameTag = undefined;
+    now.getComponent("minecraft:durability").damage = 0;
+    t.log("its trim", found(now, ours));
 }, { ticks: 300 });
+
+test("the sea", async (t) => {
+    t.fill(-7, 0, -15, 7, 12, 15, "minecraft:stone");
+    t.fill(-6, 1, -14, 6, 12, 14, "minecraft:water");
+    const one = async (names, x, goldfish) => {
+        const p = t.player(x, 9, -12);
+        await t.wait(4);
+        dress(t, p, ...names);
+        if (goldfish) { p.setItem(new ItemStack(`${Q}goldfish`), 0, true); p.useItemInSlot(0); }
+        await t.wait(40);
+        const result = { sinks: 0, walks: 0, swims: 0, swimming: false, air: false, value: 0 };
+        p.teleport(t.at(x + 0.5, 10, -12));
+        await t.wait(10);
+        const top = p.location.y;
+        await t.wait(10);
+        result.sinks = +((top - p.location.y) / 10).toFixed(4);
+        p.teleport(t.at(x + 0.5, 1, -12));
+        await t.wait(20);
+        p.move(0, 1);
+        await t.wait(15);
+        let from = p.location;
+        await t.wait(20);
+        result.walks = +(flat(p.location, from) / 20).toFixed(4);
+        p.stopMoving?.();
+        p.teleport(t.at(x + 0.5, 5, -12));
+        p.lookAtLocation(t.at(x + 0.5, 6.6, 40));
+        await t.wait(5);
+        p.isSprinting = true;
+        p.swim();
+        p.move(0, 1);
+        await t.wait(15);
+        from = p.location;
+        await t.wait(20);
+        result.swims = +(flat(p.location, from) / 20).toFixed(4);
+        result.swimming = p.isSwimming;
+        result.air = p.getEffect("water_breathing") !== undefined;
+        result.value = p.getComponent("minecraft:underwater_movement").currentValue;
+        return { ...result, p };
+    };
+    const [plain, sea, fast] = await Promise.all([one([], -4), one(["sea_diamond_chestplate"], 0), one(["sea_diamond_helmet", "sea_iron_boots"], 4, true)]);
+    const { p } = sea;
+    for (const [name, { p: _, ...numbers }] of Object.entries({ plain, sea, goldfish: fast })) t.log(name, numbers);
+    t.near(sea.sinks, plain.sinks * 4, 0.012, "sinks four times as fast");
+    t.near(sea.walks, 0.2155, 0.012, "walks as fast as on land");
+    t.near(sea.swims, 0.28, 0.02, "swims as fast as running");
+    t.near(fast.walks, 0.2155 * 1.5, 0.02, "a goldfish makes it half as fast again");
+    t.ok(sea.air && !plain.air, "water breathing");
+    dress(t, p);
+    await t.wait(6);
+    t.near(p.getComponent("minecraft:underwater_movement").currentValue, 0.02, 0.0001, "normal again without the armor");
+    t.equal(p.getEffect("water_breathing"), undefined, "no water breathing any more");
+}, { ticks: 500 });
 
 test("armor with an alloy melts down to nuggets", async (t) => {
     const ways = [["swift_iron_helmet", "iron_nugget"], ["aether_golden_boots", "gold_nugget"], ["sea_copper_leggings", "copper_nugget"]];

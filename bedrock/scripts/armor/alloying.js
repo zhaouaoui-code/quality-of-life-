@@ -1,9 +1,11 @@
-import { EquipmentSlot, ItemStack } from "@minecraft/server";
+import { EquipmentSlot } from "@minecraft/server";
 import { useUp, wear, worn } from "../lib/items.js";
 import { playSound } from "../lib/places.js";
 import { SLOTS, armorOf, withAlloy } from "./alloys.js";
+import { trimOf, withTrim } from "./trims.js";
 
 /** @typedef {import("@minecraft/server").Player} Player */
+/** @typedef {import("@minecraft/server").ItemStack} ItemStack */
 /** @typedef {import("./alloys.js").Alloy} Alloy */
 /** @typedef {import("./alloys.js").Armor} Armor */
 
@@ -27,14 +29,18 @@ export function putOn(player, alloy, fits) {
     }
     const before = worn(player, chosen.slot);
     if (!before) return;
-    wear(player, changed(before, withAlloy(alloy, chosen.armor)), chosen.slot);
+    const trim = trimOf(before);
+    if (trim === "unknown" && !player.isSneaking) {
+        player.onScreenDisplay.setActionBar({ translate: "alloy.quality_of_life.message.trim" });
+        return;
+    }
+    wear(player, changed(before, withTrim(withAlloy(alloy, chosen.armor), trim)), chosen.slot);
     useUp(player, 1, EquipmentSlot.Mainhand);
     playSound(player.dimension, "smithing_table.use", player.location, { volume: 0.7, pitch: 1.2 });
 }
 
-/** The same piece of armor as another item, with everything that scripts can read. @param {ItemStack} before @param {string} type */
-function changed(before, type) {
-    const after = new ItemStack(type);
+/** Gives one item all that scripts can read of another. @param {ItemStack} before @param {ItemStack} after */
+function changed(before, after) {
     const enchantments = before.getComponent("minecraft:enchantable")?.getEnchantments() ?? [];
     if (enchantments.length > 0) after.getComponent("minecraft:enchantable")?.addEnchantments(enchantments);
     const wearOfBefore = before.getComponent("minecraft:durability");

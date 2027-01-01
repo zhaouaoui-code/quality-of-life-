@@ -5,6 +5,7 @@ import { SLOTS, activeAlloys, armorOf } from "../armor/alloys.js";
 import * as effects from "../armor/effects.js";
 import { countGoldfish, eatGoldfish, endGoldfish, hasGoldfish } from "../armor/goldfish.js";
 import { stopSwimming, swim } from "../armor/sea.js";
+import { protectionOf, steady, toughened } from "../armor/protection.js";
 import * as speed from "../armor/speed.js";
 import { worn } from "../lib/items.js";
 import { playSound } from "../lib/places.js";
@@ -12,7 +13,7 @@ import { every, everyPlayer } from "../lib/ticks.js";
 
 /** @typedef {import("@minecraft/server").Player} Player */
 /** @typedef {import("../armor/alloys.js").Alloy} Alloy */
-/** @typedef {{types: (string | undefined)[], active: Set<Alloy>, turtle: boolean, goldfish: boolean, inWater: boolean}} Wearer What a player wears, looked at every few ticks. */
+/** @typedef {{types: (string | undefined)[], active: Set<Alloy>, protection: import("../armor/protection.js").Protection, turtle: boolean, goldfish: boolean, inWater: boolean}} Wearer What a player wears, looked at every few ticks. */
 
 const SPEED = 1.1;
 const AETHER_DAMAGE = 0.96;
@@ -41,7 +42,7 @@ function look(player) {
     const types = SLOTS.map((slot) => worn(player, slot)?.typeId);
     const before = wearers.get(player.id);
     const armor = types.map(armorOf);
-    const wearer = { types, active: activeAlloys(armor), turtle: armor.some((one) => one?.alloy && one.material === "turtle"), goldfish: hasGoldfish(player), inWater: before?.inWater ?? false };
+    const wearer = { types, active: activeAlloys(armor), protection: protectionOf(types), turtle: armor.some((one) => one?.alloy && one.material === "turtle"), goldfish: hasGoldfish(player), inWater: before?.inWater ?? false };
     wearers.set(player.id, wearer);
     if (!before) return;
     const put = armor.find((one, i) => one?.alloy && types[i] !== before.types[i]);
@@ -84,8 +85,17 @@ everyPlayer(20, countGoldfish);
 
 // Bedrock has extra hearts only in steps of two. Together with a little less damage they are worth the two and a half of the Java version.
 world.beforeEvents.entityHurt.subscribe((event) => {
-    if (wearers.get(event.hurtEntity.id)?.active.has("aether")) event.damage *= AETHER_DAMAGE;
+    const wearer = wearers.get(event.hurtEntity.id);
+    if (!wearer) return;
+    event.damage = toughened(wearer.protection, event.damage, event.damageSource.cause) * (wearer.active.has("aether") ? AETHER_DAMAGE : 1);
 }, { entityFilter: { type: "minecraft:player" } });
+
+// Netherite takes a part of the push away.
+world.afterEvents.entityHurt.subscribe(({ hurtEntity, damageSource }) => {
+    const steadiness = wearers.get(hurtEntity.id)?.protection.steadiness ?? 0;
+    const from = damageSource.damagingProjectile?.isValid ? damageSource.damagingProjectile : damageSource.damagingEntity;
+    if (steadiness > 0 && from?.isValid && hurtEntity.isValid) steady(hurtEntity, from.location, steadiness);
+}, { entityTypes: ["minecraft:player"] });
 
 world.afterEvents.itemCompleteUse.subscribe(({ itemStack, source }) => {
     if (itemStack.typeId === "minecraft:milk_bucket") endGoldfish(source);

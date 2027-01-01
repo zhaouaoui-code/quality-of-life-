@@ -20,6 +20,7 @@ def build(pack):
     pouch(pack)
     splinters(pack)
     trying(pack)
+    try_pouches(pack)
 
 
 def chips_and_chipper(pack):
@@ -206,6 +207,20 @@ def trying(pack):
             "components": {"minecraft:collision_box": {"width": size, "height": size}, "minecraft:physics": {}, "minecraft:projectile": {
                 "gravity": 0.0, "power": 1.75, "on_hit": {"impact_damage": {"damage": {"min": 7, "max": 7}, "destroy_on_hit": False}, "stick_in_ground": {"shake_time": 0.35}}}},
         }})
+
+
+def try_pouches(pack):
+    shuriken = full("obsidian_shuriken")
+    both = {"storage_weight_limit": {"max_weight_limit": 64}, "bundle_interaction": {"num_viewable_slots": 12}, "max_stack_size": 1}
+    for letter, components in {
+        "a": {**both, "storage_item": {"max_slots": 16, "allow_nested_storage_items": False}},
+        "b": {**both, "storage_item": {"max_slots": 64, "allow_nested_storage_items": False, "allowed_items": [shuriken]}},
+        "c": {**both, "storage_item": {"max_slots": 16, "allow_nested_storage_items": False, "allowed_items": [shuriken, "minecraft:air"]}},
+        "d": {**both, "storage_item": {"max_slots": 64, "allow_nested_storage_items": True, "banned_items": ["minecraft:shulker_box"]}},
+        "e": {**both, "storage_item": {"max_slots": 16, "allow_nested_storage_items": False, "allowed_items": [shuriken, ""]}},
+        "f": {**both, "storage_item": {"max_slots": 16, "allow_nested_storage_items": False}, "enchantable": {"slot": "bow", "value": 1}, "cooldown": {"category": "quality_of_life_shuriken", "duration": 1.5}, "quality_of_life:pouch": {}},
+    }.items():
+        pack.item(f"try_pouch_{letter}", components, icon=pack.icon("shuriken_pouch"), name="Trying", hidden=True)
 
 
 def throwing(pack):

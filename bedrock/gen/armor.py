@@ -40,6 +40,7 @@ def build(pack):
     liquid_aether(pack)
     smelting(pack)
     piglins(pack)
+    trims(pack)
     trying(pack)
 
 
@@ -173,10 +174,47 @@ def liquid_aether(pack):
         unlock=[{"item": "minecraft:totem_of_undying"}, {"item": full("graze_rod")}])
 
 
+TRIMS = [(pattern, material) for pattern in ("bolt", "coast", "dune", "eye", "flow", "host", "raiser", "rib", "sentry", "shaper", "silence", "snout", "spire", "tide", "vex", "ward", "wayfinder", "wild")
+         for material in ("amethyst", "copper", "diamond", "emerald", "gold", "iron", "lapis", "netherite", "quartz", "redstone", "resin")]
+
+
+def trims(pack):
+    """Scripts can neither read nor make armor trims, but loot tables can make them. So there is one table for each piece of armor that gives it with every trim there is, always in the same order.
+    The script compares a piece of armor with them, and takes the one with the same trim from the table of the armor with the alloy."""
+    for name in ("minecraft:iron_chestplate", full("swift_iron_chestplate")):
+        pack.behavior(f"loot_tables/trims/{name.split(':')[1]}.json", {"pools": [
+            {"rolls": 1, "entries": [{"type": "item", "name": name, "functions": [{"function": "set_armor_trim", "material": material, "pattern": pattern}]}]} for pattern, material in TRIMS]})
+
+
 def trying(pack):
-    for bottle in BOTTLES:
-        for name, data in POTIONS.items():
-            pack.shapeless(f"try_{bottle}_{name}", [{"item": f"minecraft:{bottle}", "data": data}, "paper"], "goldfish")
+    import struct
+
+    def text(value):
+        value = value.encode()
+        return struct.pack("<H", len(value)) + value
+
+    def tag(value):
+        if isinstance(value, dict): return 10, b"".join(bytes([tag(v)[0]]) + text(k) + tag(v)[1] for k, v in value.items()) + b"\0"
+        if isinstance(value, list):
+            parts = [tag(v) for v in value]
+            return 9, bytes([parts[0][0] if parts else 0]) + struct.pack("<i", len(parts)) + b"".join(p[1] for p in parts)
+        if isinstance(value, str): return 8, text(value)
+        if isinstance(value, tuple): return {"b": (1, struct.pack("<b", value[1])), "s": (2, struct.pack("<h", value[1]))}[value[0]]
+        return 3, struct.pack("<i", value)
+
+    def item(slot, **data):
+        return {"Name": "minecraft:iron_chestplate", "Count": ("b", 1), "Damage": ("s", 0), "Slot": ("b", slot), "WasPickedUp": ("b", 0), "tag": data}
+
+    trim = {"Trim": {"Material": "emerald", "Pattern": "coast"}}
+    ench = {"ench": [{"id": ("s", 0), "lvl": ("s", 4)}]}
+    items = [item(0, **trim), item(1, **trim, RepairCost=1), item(2, RepairCost=1), item(3, **trim, Damage=20), item(4, **trim, **ench, Damage=20, display={"Name": "Bob"}), item(5, Damage=3), item(6, **trim, Damage=0)]
+    chest = {"name": "minecraft:chest", "states": {"minecraft:cardinal_direction": "north"}, "version": 18163713}
+    root = {"format_version": 1, "size": [1, 1, 1], "structure": {
+        "block_indices": [[0], [-1]], "entities": [], "palette": {"default": {"block_palette": [chest], "block_position_data": {"0": {
+            "block_entity_data": {"Findable": ("b", 0), "Items": items, "id": "Chest", "isMovable": ("b", 1), "x": 0, "y": 0, "z": 0}}}}}}, "structure_world_origin": [0, 0, 0]}
+    file = pack.bp / "structures" / "try_trims.mcstructure"
+    file.parent.mkdir(exist_ok=True)
+    file.write_bytes(b"\x0a\0\0" + tag(root)[1])
 
 
 def smelting(pack):
