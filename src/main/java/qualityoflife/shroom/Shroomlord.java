@@ -615,13 +615,14 @@ public class Shroomlord extends Monster {
 		// So much higher that the arc ends there.
 		Vec3 aim = way.add(0.0, 0.5 * ShroomlordSpore.WEIGHT * time * time, 0.0);
 		int count = isAngry() ? ANGRY_SPORES : SPORES;
+		Set<LivingEntity> blown = new HashSet<>();
 		level.sendParticles(new DustParticleOptions(ShroomlordSpore.glow(kind), 1.8F), mouth.x, mouth.y, mouth.z, 30, 0.4, 0.3, 0.4, 0.0);
 		level.sendParticles(ParticleTypes.POOF, mouth.x, mouth.y, mouth.z, 10, 0.2, 0.2, 0.2, 0.08);
 
 		for (int i = 0; i < count; i++) {
 			int side = (i + 1) / 2 * (i % 2 == 0 ? 1 : -1);
 			Vec3 direction = aim.yRot(side * SPREAD * Mth.DEG_TO_RAD);
-			ShroomlordSpore spore = new ShroomlordSpore(level, this, kind, mouth);
+			ShroomlordSpore spore = new ShroomlordSpore(level, this, kind, mouth).together(blown);
 			spore.shoot(direction.x, direction.y + (side == 0 ? 0.0 : 0.04 * way.length() * this.random.nextDouble()), direction.z, (float) ShroomlordSpore.SPEED, side == 0 ? 0.0F : 1.0F);
 			level.addFreshEntity(spore);
 		}

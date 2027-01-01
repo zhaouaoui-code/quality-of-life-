@@ -1,7 +1,9 @@
 package qualityoflife.shroom;
 
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -67,10 +69,13 @@ public class ShroomlordSpore extends Projectile {
 	private static final float BURN_SECONDS = 2.0F;
 
 	/** How fast the wind blows people away from the shroomlord and up, in blocks a tick. On even ground that is about seven blocks. */
-	public static final double PUSH = 1.4;
+	public static final double PUSH = 0.9;
 	public static final double LIFT = 0.4;
 
 	private static final EntityDataAccessor<Integer> KIND = SynchedEntityData.defineId(ShroomlordSpore.class, EntityDataSerializers.INT);
+
+	/** Whom the wind has blown away already. All spores that he shoots at once share this, because they don't burst in the same tick, and each would push a little further. */
+	private Set<LivingEntity> blown = new HashSet<>();
 
 	public ShroomlordSpore(EntityType<? extends ShroomlordSpore> type, Level level) {
 		super(type, level);
@@ -81,6 +86,12 @@ public class ShroomlordSpore extends Projectile {
 		setOwner(owner);
 		this.entityData.set(KIND, kind.ordinal());
 		setPos(spot);
+	}
+
+	/** One of several that he shoots at once. */
+	ShroomlordSpore together(Set<LivingEntity> blown) {
+		this.blown = blown;
+		return this;
 	}
 
 	@Override
@@ -252,11 +263,11 @@ public class ShroomlordSpore extends Projectile {
 		}
 	}
 
-	/** Pushes him straight back from the shroomlord. However many of them burst at once, he gets no faster than by one. */
+	/** Pushes him straight back from the shroomlord, once for all spores that were shot together. */
 	private void blowAway(ServerLevel level, LivingEntity victim) {
 		double strength = 1.0 - victim.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE);
 
-		if (strength <= 0.0 || victim.getType().builtInRegistryHolder().is(SporeEffects.WARP_IMMUNE)) {
+		if (strength <= 0.0 || victim.getType().builtInRegistryHolder().is(SporeEffects.WARP_IMMUNE) || !this.blown.add(victim)) {
 			return;
 		}
 

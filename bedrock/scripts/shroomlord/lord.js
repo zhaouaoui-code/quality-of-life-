@@ -474,13 +474,15 @@ class Lord {
         const straight = aim(mouth, to);
         cloud(dimension, mouth, GLOW[this.kind], { amount: 30, size: 1.8, wide: 0.4, high: 0.3 });
         poof(dimension, mouth, { amount: 10, wide: 0.2, high: 0.2, speed: 0.08 });
+        /** @type {Set<string>} */
+        const blown = new Set();
         for (let i = 0; i < (this.isAngry ? ANGRY_SPORES : SPORES); i++) {
             const side = Math.ceil(i / 2) * (i % 2 ? -1 : 1), turn = side * SPREAD;
             shoot(this, this.kind, mouth, {
                 x: straight.x * Math.cos(turn) + straight.z * Math.sin(turn),
                 y: straight.y + (i ? 0.04 * distance(mouth, to) * Math.random() : 0),
                 z: straight.z * Math.cos(turn) - straight.x * Math.sin(turn),
-            });
+            }, blown);
         }
     }
 

@@ -28,13 +28,13 @@ const LIFETIME = 80;
 const POISON = 80;
 const BURN_SECONDS = 2;
 /** How fast the wind blows people away from the Shroomlord and up, in blocks a tick. On even ground that is about seven blocks. */
-const PUSH = 1.4;
+const PUSH = 0.9;
 const LIFT = 0.4;
 /** The push of the damage itself comes first, and whoever was thrown out of a boat has to stand in the world again before the wind can take them. */
 const WIND_TICKS = 1;
 const DISMOUNT_TICKS = 2;
 
-/** All that fly right now. @type {Map<string, {entity: Entity, lord: Lord, kind: number, end: number}>} */
+/** All that fly right now. blown: whom the wind has blown away already. @type {Map<string, {entity: Entity, lord: Lord, kind: number, end: number, blown: Set<string>}>} */
 const flying = new Map();
 
 /** Somebody that he means: no other monster unless he fights with it, and nobody in creative mode. @param {Lord} lord @param {Entity} entity */
@@ -44,11 +44,14 @@ export function isFoe(lord, entity) {
     return !isMonster(entity) || lord.target?.id === entity.id;
 }
 
-/** @param {Lord} lord @param {number} kind @param {Vector3} place @param {Vector3} way which way it flies, no matter how long */
-export function shoot(lord, kind, place, way) {
+/**
+ * @param {Lord} lord @param {number} kind @param {Vector3} place @param {Vector3} way which way it flies, no matter how long
+ * @param {Set<string>} blown the same one for all that he shoots at once. They don't burst in the same tick, and each would push a little further
+ */
+export function shoot(lord, kind, place, way, blown) {
     const spore = lord.entity.dimension.spawnEntity(SPORE, place);
     spore.setProperty("quality_of_life:kind", kind);
-    flying.set(spore.id, { entity: spore, lord, kind, end: system.currentTick + LIFETIME });
+    flying.set(spore.id, { entity: spore, lord, kind, end: system.currentTick + LIFETIME, blown });
     const projectile = spore.getComponent("minecraft:projectile");
     if (!projectile) return;
     projectile.owner = lord.entity;
@@ -90,7 +93,7 @@ world.afterEvents.entityLoad.subscribe(({ entity }) => {
 function burst(id, spot, hit) {
     const spore = flying.get(id ?? "");
     if (!spore?.entity.isValid) return;
-    const { entity, lord, kind } = spore;
+    const { entity, lord, kind, blown } = spore;
     const { dimension } = entity;
     flying.delete(entity.id);
     // Shields stop it, and so does everything else that keeps somebody from being hurt.
@@ -102,7 +105,7 @@ function burst(id, spot, hit) {
     playSound(dimension, "quality_of_life.shroomlord_spore.burst", spot, { volume: 1.4, pitch: 0.9 + 0.2 * Math.random() });
     if (!lord.entity.isValid) return;
     for (const victim of dimension.getEntities({ location: spot, maxDistance: REACH + 3, excludeTypes: ["minecraft:item", SPORE] })) {
-        if (isFoe(lord, victim) && (victim.id === hit?.id || distanceTo(spot, victim) <= REACH && isOpen(dimension, spot, victim))) infect(lord, kind, victim);
+        if (isFoe(lord, victim) && (victim.id === hit?.id || distanceTo(spot, victim) <= REACH && isOpen(dimension, spot, victim))) infect(lord, kind, victim, blown);
     }
 }
 
@@ -123,8 +126,8 @@ function sprinkle(dimension, spot, kind) {
     if (wind) playSound(dimension, "breeze_wind_charge.burst", spot, { volume: 1, pitch: 0.8 });
 }
 
-/** @param {Lord} lord @param {number} kind @param {Entity} victim */
-function infect(lord, kind, victim) {
+/** @param {Lord} lord @param {number} kind @param {Entity} victim @param {Set<string>} blown */
+function infect(lord, kind, victim, blown) {
     if (!isAlive(victim)) return;
     switch (KINDS[kind]) {
         case "brown":
@@ -137,7 +140,7 @@ function infect(lord, kind, victim) {
             overgrow(lord, victim);
             break;
         case "warped":
-            blowAway(lord, victim);
+            blowAway(lord, victim, blown);
             break;
     }
 }
@@ -157,9 +160,10 @@ function overgrow(lord, victim) {
     lord.growAround(victim);
 }
 
-/** Pushes him straight back from the Shroomlord. However many of them burst at once, he gets no faster than by one. @param {Lord} lord @param {Entity} victim */
-function blowAway(lord, victim) {
-    if (isBoss(victim)) return;
+/** Pushes him straight back from the Shroomlord, once for all spores that were shot together. @param {Lord} lord @param {Entity} victim @param {Set<string>} blown */
+function blowAway(lord, victim, blown) {
+    if (isBoss(victim) || blown.has(victim.id)) return;
+    blown.add(victim.id);
     const from = lord.entity.location;
     const mount = victim.getComponent("minecraft:riding")?.entityRidingOn;
     mount?.getComponent("minecraft:rideable")?.ejectRider(victim);

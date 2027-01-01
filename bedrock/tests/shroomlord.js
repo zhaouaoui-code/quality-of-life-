@@ -431,7 +431,7 @@ test("the wind of warped spores", async (t) => {
         }
         far[name] = from.z - player.location.z;
         t.log(name, "flew", r(far[name]), "blocks far and", r(high), "high, at most", r(fast), "blocks a tick, hurt", hurt.length);
-        t.ok(fast < 1.5, `too fast: ${r(fast)}`);
+        t.ok(fast < 1, `too fast: ${r(fast)}`);
         t.ok(high > 0.4 && high < 1.6, `too high: ${r(high)}`);
         lord.remove();
         player.teleport(t.at(14, 0, 14));
