@@ -92,7 +92,14 @@ public final class TwoKatanas {
 
 		List<SecondHit> hits = player.getAttached(SECOND_HITS);
 
-		while (hits != null && !hits.isEmpty() && hits.getFirst().time <= player.tickCount) {
+		if (hits == null) {
+			return;
+		}
+
+		// After the credits the game makes another player out of this one. They get what was still to come, but their age starts over.
+		hits.removeIf(hit -> hit.time > player.tickCount + WAIT + 1);
+
+		while (!hits.isEmpty() && hits.getFirst().time <= player.tickCount) {
 			SecondHit hit = hits.removeFirst();
 
 			if (canLand(player, hit)) {
