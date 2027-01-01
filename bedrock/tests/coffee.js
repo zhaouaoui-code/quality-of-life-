@@ -458,6 +458,8 @@ test("holding the button with a pan with metal", async (t) => {
         const listener = world.afterEvents[name].subscribe(({ source, itemStack }) => source.id === player.id && events.push(`${system.currentTick} ${name} ${itemStack?.typeId.slice(Q.length)}`));
         t.cleanup.push(() => world.afterEvents[name].unsubscribe(listener));
     }
+    const clicks = [], clicked = world.beforeEvents.playerInteractWithBlock.subscribe(({ player: who, block, isFirstEvent }) => who.id === player.id && clicks.push(`${system.currentTick} ${isFirstEvent} ${Object.values(t.relative(block.location))}`));
+    t.cleanup.push(() => world.beforeEvents.playerInteractWithBlock.unsubscribe(clicked));
     await t.wait(10);
     // what the game does when something changes in the hand that is being used
     t.hold(player, PAN, 2);
@@ -484,6 +486,7 @@ test("holding the button with a pan with metal", async (t) => {
         if (found) await find(t, player, found);
         player.lookAtBlock(t.at(0, -1, 2));
         await t.wait(50);
+        t.log("clicks", clicks.splice(0));
         // Without a find it is like every other block
         t.equal(`${t.block(0, 0, 2).typeId} ${await carriedMetal(t, player)}`, found ? `minecraft:air ${found.join("/")}` : `${PAN} 0/0/0/0/0`, `while the button is held, and ${found ? "something" : "nothing"} was found`);
         player.stopBuild();
