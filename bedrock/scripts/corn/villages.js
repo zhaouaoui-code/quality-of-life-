@@ -12,7 +12,9 @@ import { isNearLand } from "../lib/buildings.js";
 const SPACING = 34, SEPARATION = 8, SALT = 10387312n;
 const SQUARE = SPACING * 16;
 /** The villages of these have mazes. Those in the snow, in deserts and in savannas have none. */
-export const BIOMES = ["plains", "sunflower_plains", "meadow", "taiga", "taiga_hills"].map((name) => `minecraft:${name}`);
+const BIOMES = ["plains", "sunflower_plains", "meadow", "taiga", "taiga_hills"].map((name) => `minecraft:${name}`);
+/** What a village may have where it starts, because it can reach into the woods beside such land. */
+export const STARTS = [...BIOMES, ...["forest", "forest_hills", "flower_forest", "dappled_forest", "birch_forest", "birch_forest_hills", "birch_forest_mutated", "birch_forest_hills_mutated", "taiga_mutated", "mega_taiga", "mega_taiga_hills", "redwood_taiga_mutated", "redwood_taiga_hills_mutated"].map((name) => `minecraft:${name}`)];
 /** How near such land has to be, as far as one can tell before the village is loaded. */
 const NEAR = 32;
 

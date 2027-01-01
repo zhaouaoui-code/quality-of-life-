@@ -134,8 +134,11 @@ export function* build(dimension, plan) {
     things.write(dimension);
     fill(dimension, barrel, dice);
     const feet = at(maze.entrance, 1, SIZE + 3), beside = at(maze.entrance + 1, 1, SIZE + 3), sight = at(maze.entrance, 2, SIZE - 4), other = at(maze.entrance + 1, 2, SIZE - 4);
-    /** @param {Vector3} a @param {Vector3} b between two blocks @param {number} up */
-    const between = (a, b, up) => ({ x: (a.x + b.x + 1) / 2, y: Math.max(a.y, b.y) + up, z: (a.z + b.z + 1) / 2 });
+    /** Between two blocks, or on the higher one. @param {Vector3} a @param {Vector3} b @param {number} up */
+    const between = (a, b, up) => {
+        const [c, d] = a.y === b.y ? [a, b] : a.y > b.y ? [a, a] : [b, b];
+        return { x: (c.x + d.x + 1) / 2, y: c.y + up, z: (c.z + d.z + 1) / 2 };
+    };
     return { feet: between(feet, beside, 0), sight: between(sight, other, 0.5), middle: at(MIDDLE, 1, MIDDLE) };
 }
 

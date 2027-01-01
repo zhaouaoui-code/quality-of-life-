@@ -7,9 +7,11 @@
 const words = (names) => new Set(names.trim().split(/\s+/).map((name) => `minecraft:${name}`));
 /** What the game covers the land with. A maze can take its place. */
 const GROUND = words("grass_block dirt coarse_dirt podzol mycelium dirt_with_roots moss_block mud clay stone granite diorite andesite tuff gravel sand sandstone infested_stone coal_ore iron_ore copper_ore");
-const WATER = words("water flowing_water ice seagrass kelp waterlily lava flowing_lava packed_ice powder_snow");
+/** But it only stands where grass and trees grow, and not on a beach or on rock. */
+const SOIL = words("grass_block dirt coarse_dirt podzol mycelium dirt_with_roots moss_block");
+const WATER = words("water flowing_water ice seagrass kelp waterlily lava flowing_lava packed_ice powder_snow snow_layer snow");
 const PLANTS = words(`
-    short_grass tall_grass fern large_fern bush firefly_bush short_dry_grass tall_dry_grass deadbush leaf_litter pink_petals wildflowers moss_carpet snow_layer red_mushroom brown_mushroom sweet_berry_bush pumpkin vine bee_nest
+    short_grass tall_grass fern large_fern bush firefly_bush short_dry_grass tall_dry_grass deadbush leaf_litter pink_petals wildflowers moss_carpet red_mushroom brown_mushroom sweet_berry_bush pumpkin vine bee_nest
     dandelion golden_dandelion poppy blue_orchid allium azure_bluet red_tulip orange_tulip white_tulip pink_tulip oxeye_daisy cornflower lily_of_the_valley sunflower lilac rose_bush peony open_eyeblossom closed_eyeblossom shelf_mushroom`);
 /** @param {string} type */
 export const isGround = (type) => GROUND.has(type);
@@ -22,7 +24,7 @@ export const isLeaves = (type) => type.endsWith("_leaves") || type.endsWith("_le
 /** Houses, and not the paths, fields and lamps between them. */
 const HOUSE = /_planks$|_stairs$|cobblestone$|stripped_|terracotta$|glass|_door$|:bed$|bell$/;
 
-/** What is in a column. */
+/** What is in a column. Snow, sand and rock count as water, because there is no maze either. */
 export const FREE = 0, WET = 1, BUILT = 2, TREE = 3;
 const CHUNK = 16;
 /** The bedrock that is put into new land (gen/corn.py), and where in its chunk. Nothing else looks for it, and nobody can take it away. */
@@ -81,7 +83,7 @@ export class Ground {
     /** Returns whether there is a house. @param {number} x @param {number} z @param {number} column */
     readColumn(x, z, column) {
         let block = this.dimension.getTopmostBlock({ x, z }), kind = FREE;
-        // The game looks through water
+        // The game looks through water and snow
         const above = block?.above();
         if (above && (WATER.has(above.typeId) || above.isWaterlogged)) kind = WET;
         for (; block; block = block.below()) {
@@ -96,7 +98,7 @@ export class Ground {
             }
             if (kind === WET) break;
         }
-        this.kind[column] = block ? kind : WET;
+        this.kind[column] = block && SOIL.has(block.typeId) ? kind : WET;
         this.high[column] = block?.y ?? 0;
         return false;
     }

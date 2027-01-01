@@ -9,7 +9,7 @@ import { Ground } from "./ground.js";
 import { findLost } from "./lost.js";
 import { AREA, DEEP, candidates, inWorld, isVillage, leveled } from "./site.js";
 import { treesIn } from "./trees.js";
-import { BIOMES, isHalf, isMaze, recall, remember, unfinished, villagesAround } from "./villages.js";
+import { STARTS, isHalf, isMaze, recall, remember, unfinished, villagesAround } from "./villages.js";
 
 /** @typedef {import("./villages.js").Place} Place */
 /** @typedef {import("./villages.js").Plan} Plan */
@@ -26,7 +26,7 @@ const TOO_NEAR = 40;
 /** How far the leaves of trees reach that stand in the maze. */
 const CROWN = 8, TALLEST = 34;
 /** How many of the villages that have room for a maze have none all the same. */
-const WITHOUT = 0.25;
+const WITHOUT = 0.1;
 
 const overworld = () => world.getDimension("overworld");
 
@@ -62,7 +62,7 @@ async function grow(village) {
     let plan = isHalf(before) ? before.plan : undefined;
     if (!plan) {
         const middle = { x: village.x + 8, z: village.z + 8 };
-        if (!BIOMES.includes(biomeAt(dimension, { ...middle, y: dimension.getTopmostBlock(middle)?.y ?? 64 })?.id ?? "")) return null;
+        if (!STARTS.includes(biomeAt(dimension, { ...middle, y: dimension.getTopmostBlock(middle)?.y ?? 64 })?.id ?? "")) return null;
         const ground = new Ground(dimension, { x: village.x - HALF, z: village.z - HALF }, 2 * HALF);
         await slowly(ground.read());
         const dice = new Dice(mix(village.x, village.z, Number(BigInt.asIntN(32, BigInt(world.seed)))));
