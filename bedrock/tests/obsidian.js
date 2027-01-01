@@ -101,6 +101,14 @@ test("a shuriken flies, sticks, and can be picked up", async (t) => {
     t.equal(one.getProperty(`${Q}stuck`), true, "stuck");
     await t.wait(40);
     t.near(t.relative(one.location).y, at.y, 0.01, "stays there");
+    // nothing can destroy it
+    p.attackEntity(one);
+    one.applyDamage(5);
+    const arrow = t.spawn("minecraft:arrow", 0, 2, -1);
+    arrow.applyImpulse({ x: 0, y: at.y - t.relative(arrow.location).y, z: 1.5 });
+    await t.wait(10);
+    t.ok(one.isValid, "survives blows and arrows");
+    t.near(t.relative(one.location).y, at.y, 0.01, "and doesn't move");
     // without the wall it falls
     t.fill(-3, 0, 2, 3, 4, 2, "minecraft:air");
     await t.wait(25);
@@ -143,6 +151,47 @@ test("what a shuriken does to somebody", async (t) => {
     }));
     t.equal(JSON.stringify(wrong), "[]", "wrong");
 }, { ticks: 300 });
+
+test("a pouch with Flame lights things, and a shield stops shuriken", async (t) => {
+    const fiery = new ItemStack(`${Q}shuriken_pouch`);
+    fiery.getComponent("minecraft:inventory").container.addItem(new ItemStack(S, 9));
+    fiery.getComponent("minecraft:enchantable").addEnchantments([{ type: new EnchantmentType("flame"), level: 1 }, { type: new EnchantmentType("punch"), level: 2 }]);
+    const places = [-15, -5, 5, 15];
+    t.set(-15, 1, 3, "minecraft:tnt");
+    t.set(-5, 0, 3, "minecraft:campfire", { extinguished: true });
+    t.set(5, 0, 3, "minecraft:candle");
+    const blocker = t.player(15, 0, 3);
+    await t.wait(4);
+    t.wear(blocker, "Offhand", "minecraft:shield");
+    blocker.lookAtLocation(t.at(15.5, 1.2, -4));
+    blocker.isSneaking = true;
+    const players = await Promise.all(places.map((x) => thrower(t, x, -4, fiery.clone())));
+    for (const [i, p] of players.entries()) p.lookAtLocation(t.at(places[i] + 0.5, [1.5, 0.2, 0.2, 1][i], 3.3));
+    await t.wait(12);
+    for (const p of players) p.useItemInSlot(0);
+    await t.wait(1);
+    t.ok(t.entities(S).every((e) => e.hasComponent("minecraft:onfire")), "they burn");
+    await t.wait(20);
+    t.log("TNT", t.block(-15, 1, 3).typeId, t.entities("minecraft:tnt").length, "campfire", t.block(-5, 0, 3).permutation.getAllStates(), "candle", t.block(5, 0, 3).permutation.getAllStates(), "who blocks", t.health(blocker), t.relative(blocker.location), blocker.hasComponent("minecraft:onfire"), "shuriken", t.entities(S).map((e) => [t.relative(e.location), e.hasComponent("minecraft:onfire")]));
+    t.equal(t.block(-15, 1, 3).typeId, "minecraft:air", "the TNT");
+    t.equal(t.block(-5, 0, 3).permutation.getState("extinguished"), false, "the campfire is out");
+    t.equal(t.block(5, 0, 3).permutation.getState("lit"), true, "the candle is lit");
+    t.equal(`${t.health(blocker)} ${blocker.hasComponent("minecraft:onfire")}`, "20 false", "who holds up a shield");
+}, { ticks: 200 });
+
+test("a pouch that gets destroyed", async (t) => {
+    const pouch = new ItemStack(`${Q}shuriken_pouch_filled`);
+    pouch.getComponent("minecraft:inventory").container.addItem(new ItemStack(S, 3));
+    const bundle = new ItemStack("minecraft:bundle");
+    bundle.getComponent("minecraft:inventory").container.addItem(new ItemStack("minecraft:stone", 3));
+    t.set(0, 0, 0, "minecraft:cactus");
+    t.set(8, 0, 0, "minecraft:cactus");
+    t.set(0, -1, 0, "minecraft:sand");
+    t.set(8, -1, 0, "minecraft:sand");
+    t.dimension.spawnItem(pouch, t.at(0.5, 1.2, 0.5));
+    t.dimension.spawnItem(bundle, t.at(8.5, 1.2, 0.5));
+    for (let i = 0; i < 5; i++) { await t.wait(5); t.log("lie there", t.entities("minecraft:item").map((e) => `${e.getComponent("minecraft:item").itemStack.typeId} x${e.getComponent("minecraft:item").itemStack.amount}`)); }
+}, { ticks: 100 });
 
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 

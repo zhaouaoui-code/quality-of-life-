@@ -17,7 +17,7 @@ def build(pack):
     chipped_obsidian(pack)
     shuriken_item(pack)
     shuriken_entity(pack)
-    throwing(pack)
+    arms(pack)
     pouch(pack)
     splinters(pack)
 
@@ -135,12 +135,15 @@ def shuriken_entity(pack):
             "components": {
                 "minecraft:type_family": {"family": ["projectile", "obsidian_shuriken"]},
                 "minecraft:collision_box": {"width": 0.5, "height": 0.5},
+                # neither blows nor arrows nor other shuriken can hit it
+                "minecraft:custom_hit_test": {"hitboxes": [{"width": 0, "height": 0, "pivot": [0, -100, 0]}]},
+                "minecraft:damage_sensor": {"triggers": [{"cause": "all", "deals_damage": "no"}]},
                 "minecraft:physics": {},
                 "minecraft:pushable_by_block": {},
                 "minecraft:conditional_bandwidth_optimization": {
                     "default_values": {"max_optimized_distance": 80, "max_dropped_ticks": 7, "use_motion_prediction_hints": True}},
                 "minecraft:projectile": {
-                    "anchor": "eye_height", "offset": [0, -0.1, 0], "power": 1.75, "gravity": 0.05, "inertia": 0.99, "liquid_inertia": 0.6, "uncertainty_base": 0, "ignored_entities": [name],
+                    "anchor": "eye_height", "offset": [0, -0.1, 0], "power": 1.75, "gravity": 0.05, "inertia": 0.99, "liquid_inertia": 0.6, "uncertainty_base": 0,
                     "hit_ground_sound": "item.trident.hit_ground", "hit_sound": "item.trident.hit",
                     "on_hit": {
                         "impact_damage": {"damage": {"min": 7, "max": 7}, "knockback": True, "destroy_on_hit": False},
@@ -199,21 +202,28 @@ def shuriken_entity(pack):
     }}})
 
 
-def throwing(pack):
-    """The arm moves like for a blow. Without this it would stay still, because only the items of the game move it."""
-    time = "math.min(q.anim_time / 0.3, 1)"
-    blow = f"math.sin((1 - math.pow(1 - {time}, 4)) * 180)"
-    there_and_back = f"math.sin({time} * 180)"
-
+def arms(pack):
+    """How the arm moves when it throws or chips. Without this it would stay still, because only the items of the game move it."""
     def either(first_person, third_person):
         return f"v.is_first_person ? ({first_person}) : ({third_person})"
 
-    pack.resource("animations/throw.animation.json", {"format_version": "1.10.0", "animations": {
-        "animation.quality_of_life.throw": {"animation_length": 0.3, "bones": {
-            "rightarm": {"rotation": [either("0", f"-({blow} * 1.2 + {there_and_back}) * 30"), either("0", f"{blow} * 30"), 0]},
-            "rightitem": {"position": [either(f"{there_and_back} * -5", "0"), either(f"{there_and_back} * 4", "0"), either(f"{there_and_back} * -2", "0")],
-                          "rotation": [either(f"{blow} * -25", "0"), either(f"{blow} * -15", "0"), 0]}}},
-    }})
+    # from the eyes the same as a blow of the game (animation.player.first_person.attack_rotation), which asks for the time of a real blow
+    time = "math.min(q.anim_time / 0.3, 1)"
+    left = f"(1 - {time})"
+    speed = f"math.sin({left} * 180)"
+    turned = f"math.sin({speed} * {left} * {left} * 280)"
+    sideways = f"math.sin({speed} * {time} * 112)"
+    blow = f"math.sin((1 - math.pow({left}, 4)) * 180)"
+    throw = {"animation_length": 0.3, "bones": {"rightarm": {
+        "position": [either(f"math.max(-15.5 * {sideways}, -7) * {sideways}", "0"), either(f"math.sin({speed} * {left} * {left} * 200) * 7.5 - {speed} * {time} * 15", "0"),
+                     either(f"math.sin({speed} * {time} * 120) * 1.75", "0")],
+        "rotation": [either(f"{turned} * -60", f"-({blow} * 1.2 + math.sin({time} * 180)) * 30"), either(f"{turned} * 40", f"{blow} * 30"), either(f"{turned} * 20", "0")]}}}
+    # a push forward and back. That way is a slanted one for the bone of the hand
+    push = "math.sin(math.sqrt(math.min(q.anim_time / 0.35, 1)) * 180)"
+    chip = {"animation_length": 0.35, "bones": {
+        "rightarm": {"rotation": [either("0", f"{push} * -40"), 0, 0]},
+        "rightitem": {"position": [either(f"{push} * {way}", "0") for way in (4.2, -4.2, -0.4)], "rotation": [0, 0, either(f"{push} * -20", "0")]}}}
+    pack.resource("animations/arms.animation.json", {"format_version": "1.10.0", "animations": {"animation.quality_of_life.throw": throw, "animation.quality_of_life.chip": chip}})
 
 
 def pouch(pack):

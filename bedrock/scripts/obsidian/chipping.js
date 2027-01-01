@@ -60,6 +60,7 @@ export function chip(player, block, face, aim) {
     playSound(dimension, "dig.deepslate", middle, { volume: 0.8, pitch: 1.3 + Math.random() * 0.3 });
     playSound(dimension, "break.amethyst_cluster", middle, { volume: 0.5, pitch: 0.6 + Math.random() * 0.2 });
     popFrom(dimension, middle, FACES[face] ?? FACES.Up);
+    player.playAnimation("animation.quality_of_life.chip", { blendOutTime: 0.05 });
     wearOut(player);
 }
 

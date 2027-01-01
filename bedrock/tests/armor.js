@@ -156,14 +156,17 @@ test("trims of armor from before", async (t) => {
 test("a trim stays when an alloy is put on", async (t) => {
     const p = t.player(0, 0, 0);
     await t.wait(5);
-    for (const [name, alloyed, item, number] of /** @type {[string, string, string, number][]} */ ([["iron_chestplate", "swift_iron_chestplate", "speed_iron_ingot", 14], ["swift_iron_chestplate", "sea_iron_chestplate", "sea_stone", 197], ["turtle_helmet", "leaping_turtle_helmet", "leaping_emerald", 0], ["netherite_boots", "fireproof_netherite_boots", "fireproof_netherite_ingot", 77]])) {
-        const before = everyTrim(name)[number];
-        t.equal(same(before, everyTrim(name)).join(), String(number), `trims that are the same as number ${number}`);
-        before.getComponent("minecraft:enchantable").addEnchantment({ type: new EnchantmentType("unbreaking"), level: 3 });
-        before.getComponent("minecraft:durability").damage = 20;
-        before.nameTag = "Bob";
-        dress(t, p);
-        t.wear(p, SLOT[PIECES.find((piece) => name.endsWith(piece))], before);
+    for (const [name, alloyed, item, number] of /** @type {[string, string, string, number][]} */ ([["iron_chestplate", "swift_iron_chestplate", "speed_iron_ingot", 14], ["swift_iron_chestplate", "sea_iron_chestplate", "sea_stone", 14], ["turtle_helmet", "leaping_turtle_helmet", "leaping_emerald", 0], ["netherite_boots", "fireproof_netherite_boots", "fireproof_netherite_ingot", 77]])) {
+        // the one with an alloy is what the first turned into
+        if (!name.startsWith("swift")) {
+            const before = everyTrim(name)[number];
+            t.equal(same(before, everyTrim(name)).join(), String(number), `trims that are the same as number ${number}`);
+            before.getComponent("minecraft:enchantable").addEnchantment({ type: new EnchantmentType("unbreaking"), level: 3 });
+            before.getComponent("minecraft:durability").damage = 20;
+            before.nameTag = "Bob";
+            dress(t, p);
+            t.wear(p, SLOT[PIECES.find((piece) => name.endsWith(piece))], before);
+        }
         p.setItem(new ItemStack(Q + item), 0, true);
         p.isSneaking = name.startsWith("swift");
         await t.wait(20);
@@ -172,6 +175,7 @@ test("a trim stays when an alloy is put on", async (t) => {
         const after = wornBy(p, PIECES.find((piece) => name.endsWith(piece)));
         t.equal(after.typeId, Q + alloyed, "what it is now");
         t.equal(same(after, everyTrim(alloyed).map((one) => copy(after, one))).join(), String(number), "its trim");
+        t.equal(after.getRawLore().length, 2, "lines below its name");
         t.equal([after.nameTag, after.getComponent("minecraft:durability").damage, after.getComponent("minecraft:enchantable").getEnchantment("unbreaking")?.level].join(), "Bob,20,3", "the rest");
     }
 }, { ticks: 300 });
@@ -286,6 +290,11 @@ test("putting an alloy on armor", async (t) => {
     chest.getComponent("minecraft:durability").damage = 17;
     chest.nameTag = "Old friend";
     chest.setLore(["From far away"]);
+    const again = chest.clone();
+    again.setLore(chest.getRawLore());
+    const third = chest.clone();
+    third.setLore(["From far away"]);
+    t.log("lore", chest.getRawLore(), chest.getLore(), again.getRawLore(), again.getLore(), "the same", same(chest, [again, third]));
     t.wear(p, "Chest", chest);
     t.wear(p, "Head", "minecraft:iron_helmet");
     p.setItem(new ItemStack(`${Q}speed_iron_ingot`, 3), 0, true);
@@ -419,16 +428,15 @@ test("aether armor", async (t) => {
 }, { ticks: 400 });
 
 test("a turtle shell with an alloy still gives air", async (t) => {
+    t.fill(-5, 0, -1, -3, 3, 1, "minecraft:glass");
+    t.fill(-4, 0, 0, -4, 2, 0, "minecraft:water");
     const p = t.player(0, 0, 0);
     await t.wait(5);
     dress(t, p, "swift_turtle_helmet");
     await t.wait(8);
     t.near(p.getEffect("water_breathing")?.duration ?? 0, 190, 12, "air on land");
-    t.fill(-1, 0, -1, 1, 3, 1, "minecraft:glass");
-    t.fill(0, 0, 0, 0, 2, 0, "minecraft:water");
+    p.teleport(t.at(-3.5, 0, 0.5));
     await t.wait(20);
-    const head = p.dimension.getBlock(p.getHeadLocation());
-    t.log("in water", p.isInWater, "at", t.relative(p.location), t.relative(p.getHeadLocation()), head?.typeId, head?.isLiquid, head?.isWaterlogged, p.getEffect("water_breathing")?.duration);
     await t.wait(80);
     t.near(p.getEffect("water_breathing")?.duration ?? 0, 95, 12, "air after five seconds under water");
 }, { ticks: 200 });

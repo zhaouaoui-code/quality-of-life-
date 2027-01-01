@@ -11,8 +11,8 @@ import { breakGlass, cutVines, mayChange } from "./cutting.js";
 /** @typedef {import("@minecraft/server").Player} Player */
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
 /** @typedef {{power: number, punch: number, flame: boolean, gleams: boolean}} Force What the enchantments of a pouch do. */
-/** @typedef {{entity: Entity, force: Force, spent: boolean}} Flight spent: it has hit something, and hurts nobody any more. */
-/** @typedef {{entity: Entity, place: Vector3, onTop: boolean, sharpAt: number}} Lying onTop: feet can get to it. sharpAt: when it can hurt somebody again. */
+/** @typedef {{entity: Entity, force: Force, spent: boolean, struck: boolean}} Flight spent: it has hit something, and hurts nobody any more. struck: it hurt somebody, and no shield was in the way. */
+/** @typedef {{entity: Entity, place: Vector3, onTop: boolean, sharpAt: number, looseAt: number}} Lying onTop: feet can get to it. sharpAt: when it can hurt somebody again. looseAt: when it can be picked up, because it still shakes before. */
 
 export const SHURIKEN = "quality_of_life:obsidian_shuriken";
 export const PLAIN = { power: 0, punch: 0, flame: false, gleams: false };
@@ -35,6 +35,10 @@ const STEP_DAMAGE = 2;
 const STEP_PAUSE = 20;
 const STEP_HEIGHT = 0.5;
 const STEP_MARGIN = 0.1;
+const SHAKES_FOR = 7;
+/** In seconds, like an arrow from a bow with Flame. */
+const BURNS_FOR = 100;
+const SETS_ON_FIRE_FOR = 5;
 /** Whoever is slower stands still, in blocks per tick. */
 const WALKING_SPEED = 0.003;
 /** How many of those on the ground are looked at in one tick. */
@@ -67,7 +71,8 @@ export function throwOne(player, force) {
     // nobody gets an item for one that cost nothing
     if (isCreative(player)) entity.setDynamicProperty(FREE, true);
     if (force.gleams) entity.setProperty("quality_of_life:gleams", true);
-    const flight = { entity, force, spent: false };
+    if (force.flame) entity.setOnFire(BURNS_FOR, true);
+    const flight = { entity, force, spent: false, struck: false };
     flying.set(entity.id, flight);
     const projectile = entity.getComponent("minecraft:projectile");
     if (projectile) {
@@ -122,12 +127,12 @@ world.afterEvents.projectileHitBlock.subscribe((event) => {
     flying.delete(projectile.id);
     projectile.setProperty(STUCK, true);
     projectile.setDynamicProperty(ON_TOP, event.getBlockHit().face === "Up");
-    lie(projectile);
+    lie(projectile, SHAKES_FOR);
 });
 
-/** @param {Entity} entity */
-function lie(entity) {
-    lying.set(entity.id, { entity, place: entity.location, onTop: entity.getDynamicProperty(ON_TOP) === true, sharpAt: 0 });
+/** @param {Entity} entity @param {number} shakes */
+function lie(entity, shakes = 0) {
+    lying.set(entity.id, { entity, place: entity.location, onTop: entity.getDynamicProperty(ON_TOP) === true, sharpAt: 0, looseAt: system.currentTick + shakes });
 }
 
 world.beforeEvents.entityHurt.subscribe((event) => {
@@ -135,7 +140,10 @@ world.beforeEvents.entityHurt.subscribe((event) => {
     if (shuriken?.typeId !== SHURIKEN) return;
     const flight = flying.get(shuriken.id);
     if (flight?.spent) event.cancel = true;
-    else if (flight) event.damage *= damageOf(flight.force.power) / DAMAGE;
+    else if (flight) {
+        flight.struck = true;
+        event.damage *= damageOf(flight.force.power) / DAMAGE;
+    }
 });
 
 world.afterEvents.projectileHitEntity.subscribe((event) => {
@@ -145,9 +153,10 @@ world.afterEvents.projectileHitEntity.subscribe((event) => {
     if (!flight || flight.spent) return;
     const target = event.getEntityHit().entity;
     const way = normalize({ x: event.hitVector.x, y: 0, z: event.hitVector.z });
-    if (target?.isValid && isAlive(target)) {
+    if (flight.struck && target?.isValid && isAlive(target)) {
         if (flight.force.punch > 0) target.applyKnockback({ x: way.x * 0.6 * flight.force.punch, z: way.z * 0.6 * flight.force.punch }, 0.1);
-        if (flight.force.flame) target.setOnFire(5, true);
+        // water may have put it out on its way
+        if (projectile.hasComponent("minecraft:onfire")) target.setOnFire(SETS_ON_FIRE_FOR, true);
     }
     if (shatters(flight)) return;
     // it drops at their feet
@@ -179,7 +188,7 @@ function moved({ entity, place }) {
 function fall({ entity }) {
     lying.delete(entity.id);
     entity.setProperty(STUCK, false);
-    flying.set(entity.id, { entity, force: PLAIN, spent: true });
+    flying.set(entity.id, { entity, force: PLAIN, spent: true, struck: false });
 }
 
 /** @param {Lying} one */
@@ -205,7 +214,7 @@ const isUnderFeetOf = (one, other) => other.isOnGround && !other.isSneaking && !
 
 /** Players step on it before they have it. Those who sneak pick it up with care, and from as far away as everything else. @param {Lying} one @param {Player} player @returns {boolean} whether it is gone */
 function touchedByPlayer(one, player) {
-    if (player.getGameMode() === "Spectator" || !reaches(one, player, 1, 0.5)) return false;
+    if (system.currentTick < one.looseAt || player.getGameMode() === "Spectator" || !reaches(one, player, 1, 0.5)) return false;
     if (one.onTop && hasToStepOnIt(one, player)) {
         if (!isUnderFeetOf(one, player)) return false;
         stepOn(one, player);
@@ -262,5 +271,5 @@ world.afterEvents.worldLoad.subscribe(() => {
 function found(entity) {
     if (flying.has(entity.id) || lying.has(entity.id)) return;
     if (entity.getProperty(STUCK) === true) lie(entity);
-    else flying.set(entity.id, { entity, force: PLAIN, spent: true });
+    else flying.set(entity.id, { entity, force: PLAIN, spent: true, struck: false });
 }

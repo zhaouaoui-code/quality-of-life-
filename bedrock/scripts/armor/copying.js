@@ -10,7 +10,8 @@ export function copyOnto(before, after) {
     if (wearOfBefore && wearOfAfter && wearOfBefore.damage > 0) wearOfAfter.damage = Math.min(wearOfBefore.damage, wearOfAfter.maxDurability);
     if (before.nameTag !== undefined) after.nameTag = before.nameTag;
     const lore = before.getRawLore();
-    if (lore.length > 0) after.setLore(lore);
+    // lines of plain text come back as messages, and as such they would not be the same
+    if (lore.length > 0) after.setLore(lore.map((line) => line.text ?? line));
     if (before.keepOnDeath) after.keepOnDeath = true;
     if (after.lockMode !== before.lockMode) after.lockMode = before.lockMode;
     for (const id of before.getDynamicPropertyIds()) after.setDynamicProperty(id, before.getDynamicProperty(id));
