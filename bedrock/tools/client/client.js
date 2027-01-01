@@ -13,10 +13,13 @@ client.on("close", () => { say("closed"); process.exit(0); });
 // the connection itself is encrypted already
 client.enableEncryption = () => {};
 let heard = 0;
-client.on("packet", (p) => { if (heard++ < 3) say("hears", p.data.name); });
+client.on("packet", (p) => { if (heard++ < 3 && !["move_entity_delta", "level_chunk", "set_entity_data"].includes(p.data.name)) say("hears", p.data.name, heard > 1 || p.data.name === "play_sound" ? p.data.params : ""); });
 client.on("play_status", (p) => { say("status", p.status); if (p.status === "login_success" && client.status < 3) client.status = 3; });
 client.on("join", () => say("joined"));
-client.on("spawn", () => say("spawned"));
+client.on("spawn", () => {
+    say("spawned");
+    for (const type of [1, 2]) client.write("serverbound_loading_screen", { type, loading_screen_id: undefined });
+});
 
 const names = new Map();
 const recipes = new Map();
@@ -106,10 +109,12 @@ const does = {
         const data = { action_type: "click_block", trigger_type: "player_input", block_position: { x, y, z }, face: 1, hotbar_slot: 0, hand: "main_hand", held_item: have.inventory[0] ?? empty,
                 player_pos: position, click_pos: { x: 0.5, y: 1, z: 0.5 }, block_runtime_id: blocks.get(`${x} ${y} ${z}`) ?? 0, client_prediction: "success", client_cooldown_state: "off" };
         window = undefined;
+        heard = -4;
         interaction = { legacy, actions: [], data };
         await sleep(300);
         if (window) return;
         say("the other way");
+        heard = -4;
         client.write("inventory_transaction", { transaction: { legacy, transaction_type: "item_use", actions: [], transaction_data: data } });
         await sleep(300);
     },
