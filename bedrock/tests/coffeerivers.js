@@ -212,7 +212,9 @@ test("clicks at a river from a high bank", async (t) => {
     for (let i = 0; i < 400 && clicks < 60; i++) {
         const at = t.at(-8.5 + Math.random() * 4 - 2, WATER + 0.89, 1.05 + Math.random() * 2.4), eyes = player.getHeadLocation(), way = { x: at.x - eyes.x, y: at.y - eyes.y, z: at.z - eyes.z }, length = Math.hypot(way.x, way.y, way.z);
         const seen = t.dimension.getBlockFromRay(eyes, { x: way.x / length, y: way.y / length, z: way.z / length }, { maxDistance: 12, includeLiquidBlocks: true, includePassableBlocks: true });
-        if (length > 4.5 || seen?.block.typeId !== "minecraft:water") continue;
+        // A hair's breadth beside the edge of the bank it isn't sure which of them is clicked
+        const edge = t.at(0, SHORE + 1, 1), past = eyes.z + (way.z * (edge.y - eyes.y)) / way.y - edge.z;
+        if (length > 4.5 || past < 0.08 || seen?.block.typeId !== "minecraft:water") continue;
         clicks++;
         player.lookAtLocation(at);
         await t.wait(3);
