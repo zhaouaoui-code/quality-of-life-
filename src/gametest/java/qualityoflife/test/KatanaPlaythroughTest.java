@@ -895,6 +895,8 @@ public class KatanaPlaythroughTest extends Playthrough {
 		zoom(50);
 		watch(at(-4.2, 1.9, -2.9), at(0.5, 0.9, -2.2));
 		ServerPlayer samurai = onServer(level -> samurai(level, at(0.5, 0.0, -4.0), 0.0F));
+		// Or the husks push them out of the picture.
+		server(level -> samurai.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1.0));
 		server(level -> samurai.doTick());
 		context.waitTicks(10);
 		server(level -> attack(level, samurai));
