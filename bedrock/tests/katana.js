@@ -653,27 +653,22 @@ function clickWith(t, two, things, ticks) {
     for (const [tick, thing] of things) system.runTimeout(thing, tick);
     return click(t, two, ticks);
 }
-/** Gives somebody yellow hearts, steps of four health each, and waits until they can be hurt. */
-async function yellow(t, two, steps) {
+/** Gives somebody 16 yellow hearts, which is the most that there can be, and waits until they can be hurt. */
+async function yellow(t, two) {
     two.victim.removeEffect("absorption");
     full(two.victim);
     await t.wait(13);
-    if (steps) two.victim.addEffect("absorption", 400, { amplifier: steps - 1 });
+    two.victim.addEffect("absorption", 400, { amplifier: 3 });
     face(t, two);
     await t.wait(2);
 }
 /** How much is left in the yellow hearts of somebody. This uses them up. */
 async function yellowLeft(t, victim) {
     await t.wait(13);
-    let left = 0, lost = 0;
-    while (lost === 0) {
-        full(victim);
-        const before = healthOf(victim).currentValue;
-        victim.applyDamage(18, { cause: EntityDamageCause.override });
-        lost = before - healthOf(victim).currentValue;
-        left += 18 - lost;
-        await t.wait(1);
-    }
+    full(victim);
+    const before = healthOf(victim).currentValue;
+    victim.applyDamage(18, { cause: EntityDamageCause.override });
+    const left = 18 - (before - healthOf(victim).currentValue);
     full(victim);
     victim.removeEffect("absorption");
     return round(left);
@@ -683,31 +678,29 @@ test("yellow hearts lose what red ones would", async (t) => {
     const two = await three(t);
     const { player, victim, friend } = two;
     const strong = () => { friend.lookAtEntity(victim); friend.attackEntity(victim); };
-    for (const [name, main, off, steps, expected] of [
-        ["two plain ones", {}, {}, 10, 40 - 14], ["a sharp one first", { sharpness: 5 }, {}, 10, 40 - 20], ["a sharp one second", {}, { sharpness: 5 }, 10, 40 - 20],
-        ["more than all hearts of a player", { sharpness: 5 }, { sharpness: 5 }, 15, 60 - 48.54],
-    ]) {
+    // Iron armor lets 3.78 of a plain katana through and 8.58 of a sharp one
+    for (const [name, armor, main, off, expected] of [["two plain ones", undefined, {}, {}, 2], ["a sharp one first", IRON, { sharpness: 5 }, {}, 16 - 8.58 - 3.78], ["a sharp one second", IRON, {}, { sharpness: 5 }, 16 - 8.58 - 3.78]]) {
+        clothe(t, victim, armor);
         arm(t, player, made(KATANA, main), made(KATANA, off));
-        if (steps === 15) player.addEffect("strength", 100, { amplifier: 1 });
-        await yellow(t, two, steps);
+        await yellow(t, two);
         same(t, await click(t, two), {}, `${name}: no red hearts`);
-        player.removeEffect("strength");
+        same(t, armorOf(victim).map(wearOf), armor ? [4, 4, 4, 4] : [undefined, undefined, undefined, undefined], `${name}: how much the armor is worn`);
         t.near(await yellowLeft(t, victim), expected, 0.02, `${name}: what is left of the yellow ones`);
     }
+    clothe(t, victim);
     arm(t, player, KATANA, KATANA);
-    await yellow(t, two, 10);
+    await yellow(t, two);
     player.teleport(t.at(0.5, 2, 0.5));
     await t.wait(4);
     player.lookAtEntity(victim);
-    same(t, await click(t, two), {}, "a critical hit: no red hearts");
-    t.near(await yellowLeft(t, victim), 40 - 17.5, 0.02, "a critical hit: what is left of the yellow ones");
+    t.near(sum(await click(t, two)), 10.5 + 7 - 16, 0.02, "what a critical hit and the second one do to 16 yellow hearts and 20 red ones");
     // The second one goes through the yellow hearts
     arm(t, player, made(KATANA, { sharpness: 5 }), KATANA);
-    await yellow(t, two, 4);
+    await yellow(t, two);
     t.near((await click(t, two))[3], 4, 0.02, "what 13 and 7 do to 16 yellow hearts and 20 red ones");
     // A few red hearts below them
     for (const [red, lives] of [[5, true], [3, false]]) {
-        await yellow(t, two, 4);
+        await yellow(t, two);
         healthOf(victim).setCurrentValue(red);
         const died = [], hook = world.afterEvents.entityDie.subscribe(({ deadEntity, damageSource }) => { if (deadEntity.id === victim.id) died.push(damageSource.cause, damageSource.damagingEntity?.name); });
         await click(t, two);
@@ -719,13 +712,10 @@ test("yellow hearts lose what red ones would", async (t) => {
     await t.wait(20);
     // Somebody else hits harder in between, 8 more than the first one
     arm(t, player, KATANA, KATANA);
-    await yellow(t, two, 4);
+    await yellow(t, two);
     const losses = await clickWith(t, two, [[1, strong]]);
     t.log("16 yellow hearts and a stronger hit in between", losses);
     t.near(sum(losses), 7 + 8 + 7 - 16, 0.02, "what the three of them do to the red ones");
-    await yellow(t, two, 10);
-    same(t, await clickWith(t, two, [[1, strong]]), {}, "40 yellow hearts and a stronger hit in between");
-    t.near(await yellowLeft(t, victim), 40 - 22, 0.02, "what is left of them after that");
 }, { ticks: 900 });
 
 test("somebody else hits harder in between", async (t) => {
@@ -796,7 +786,7 @@ test("a shield that is there in between", async (t) => {
 test("what the second hit does to other things that somebody wears", async (t) => {
     const two = await three(t);
     const { victim } = two, elytra = `${M}elytra`;
-    const most = new ItemStack(elytra).getComponent("minecraft:durability").maxDurability;
+    const whole = new ItemStack(elytra), most = whole.getComponent("minecraft:durability").maxDurability;
     clothe(t, victim, IRON);
     for (const damage of [0, 100, most - 1]) {
         t.wear(victim, "Chest", made(elytra, {}, damage));
@@ -806,8 +796,8 @@ test("what the second hit does to other things that somebody wears", async (t) =
         t.ok(wearOf(head) > 0, "the helmet is worn");
     }
     // The second hit uses it up
-    const spores = new ItemStack(`${Q}spore_chestplate`);
-    spores.getComponent("minecraft:durability").damage = spores.getComponent("minecraft:durability").maxDurability - 2;
+    const spores = new ItemStack(`${Q}spore_chestplate`), durability = spores.getComponent("minecraft:durability");
+    durability.damage = durability.maxDurability - 2;
     t.wear(victim, "Chest", spores);
     t.ok((await fresh(t, two))[3] > 0, "the second hit");
     await t.wait(3);

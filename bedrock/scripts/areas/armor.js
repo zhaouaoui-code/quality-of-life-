@@ -1,5 +1,5 @@
 // Alloys on armor: swift, fireproof, leaping, aether and the sea.
-import { system, world } from "@minecraft/server";
+import { EntityDamageCause, system, world } from "@minecraft/server";
 import { putOn } from "../armor/alloying.js";
 import { SLOTS, activeAlloys, armorOf, describe, isDescribed } from "../armor/alloys.js";
 import * as effects from "../armor/effects.js";
@@ -85,9 +85,12 @@ everyPlayer(20, countGoldfish);
 
 // Bedrock has extra hearts only in steps of two. Together with a little less damage they are worth the two and a half of the Java version.
 world.beforeEvents.entityHurt.subscribe((event) => {
-    const wearer = wearers.get(event.hurtEntity.id);
-    if (!wearer) return;
-    event.damage = toughened(wearer.protection, event.damage, event.damageSource.cause, event.hurtEntity) * (wearer.active.has("aether") ? AETHER_DAMAGE : 1);
+    const wearer = wearers.get(event.hurtEntity.id), { cause } = event.damageSource;
+    // That is /kill, and the second katana uses it to count yellow hearts
+    if (!wearer || cause === EntityDamageCause.selfDestruct) return;
+    const damage = toughened(wearer.protection, event.damage, cause, event.hurtEntity) * (wearer.active.has("aether") ? AETHER_DAMAGE : 1);
+    // Somebody who was just hurt loses as much as the next hit is stronger. But as soon as a script sets that, even to what it was, the game compares it with the last hit again and mostly does nothing
+    if (damage !== event.damage) event.damage = damage;
 }, { entityFilter: { type: "minecraft:player" } });
 
 // Netherite takes a part of the push away.

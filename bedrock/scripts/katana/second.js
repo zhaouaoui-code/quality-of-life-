@@ -12,12 +12,13 @@ import { isStunned } from "../lightning/stun.js";
 /** @typedef {import("@minecraft/server").Entity} Entity */
 /** @typedef {import("@minecraft/server").ItemStack} ItemStack */
 /** @typedef {import("@minecraft/server").Player} Player */
+/** @typedef {import("@minecraft/server").EntityHealthComponent} Health */
 /** @typedef {{tick: number, slot: number, strength: number, left: number, far: number}} Hit strength: what it would do to somebody without armor. left: the health that the game wanted to leave. far: how far away the target was. */
 
 export const KATANA = "quality_of_life:katana";
 /** How many ticks the second hit comes after the first one. */
 const WAIT = 3;
-/** Nobody can be hurt by another click within so many ticks, only a stronger one does a little more. That doesn't count as another hit. */
+/** Nobody can be hurt by another click within so many ticks, only a stronger one does as much as it is stronger. That doesn't count as another hit. */
 const SAFE = 10;
 /** From how far a player can hit something, and how much further away the target can be by then, in blocks. */
 const REACH = 3, MORE_REACH = 1.5;
@@ -29,10 +30,16 @@ const BURNS = 4, STINGS = 0.15;
 
 /** The hits of players with two katanas that the game is just working out. @type {Map<string, Hit>} */
 const hits = new Map();
+/** @param {Entity} player @param {Entity} target */
+const keyOf = (player, target) => `${player.id} ${target.id}`;
+/** When the game began to hurt somebody. It tells what came of it later. @type {Map<string, number>} */
+const began = new Map();
+/** What the last hits of anybody did to somebody, added up as long as they follow each other so closely that only stronger ones count. @type {Map<string, {tick: number, did: number}>} */
+const lately = new Map();
 /** Whom a player has hit last, and when. @type {Map<string, {id: string, tick: number}>} */
 const last = new Map();
 world.afterEvents.playerLeave.subscribe(({ playerId }) => last.delete(playerId));
-/** The second hit that the game is asked about right now. damage: what the game shall do by itself, or 0 if it shall only tell whether that is allowed. */
+/** The second hit that the game is asked about right now. damage: what the game shall do, or 0 if it shall only tell whether that is allowed. */
 const NOTHING = { id: "", damage: 0, allowed: false };
 let asked = NOTHING;
 
@@ -64,11 +71,21 @@ function throughSameArmor(first, left, other) {
     return other * (1 - Math.max(armor / 5, armor - other / 2) / 25);
 }
 
-world.beforeEvents.entityHurt.subscribe(({ damageSource: { cause, damagingEntity, damagingProjectile }, hurtEntity }) => {
-    if (cause !== EntityDamageCause.entityAttack || damagingProjectile || isHarming() || !damagingEntity?.isValid || !isPlayer(damagingEntity)) return;
-    const player = /** @type {Player} */ (damagingEntity);
+/** How strong a hit has to be at least to do anything to somebody at this moment, behind the armor. @param {Entity} target */
+function protectionOf(target, now = system.currentTick) {
+    const { tick, did } = lately.get(target.id) ?? { tick: -SAFE, did: 0 };
+    return now - tick < SAFE ? did : 0;
+}
+
+/** Whether somebody has hit somebody by hand, and no script did. @param {import("@minecraft/server").EntityDamageSource} source */
+const isClick = ({ cause, damagingEntity, damagingProjectile }) => cause === EntityDamageCause.entityAttack && !damagingProjectile && damagingEntity !== undefined && damagingEntity.isValid && isPlayer(damagingEntity);
+
+world.beforeEvents.entityHurt.subscribe(({ damageSource, hurtEntity }) => {
+    began.set(hurtEntity.id, system.currentTick);
+    if (isHarming() || !isClick(damageSource)) return;
+    const player = /** @type {Player} */ (damageSource.damagingEntity);
     if (!holdsTwo(player)) return;
-    hits.set(hurtEntity.id, {
+    hits.set(keyOf(player, hurtEntity), {
         tick: system.currentTick, slot: player.selectedSlotIndex,
         strength: strengthOf(player, worn(player), hurtEntity) * (isCritical(player) ? CRITICAL : 1),
         // At this moment the health has already gone down
@@ -77,21 +94,28 @@ world.beforeEvents.entityHurt.subscribe(({ damageSource: { cause, damagingEntity
     });
 });
 every(200, () => {
-    for (const [id, { tick }] of hits) if (tick < system.currentTick - 1) hits.delete(id);
+    const now = system.currentTick;
+    for (const [key, { tick }] of hits) if (tick < now - 1) hits.delete(key);
+    for (const [id, tick] of began) if (tick < now - 1) began.delete(id);
+    for (const [id, { tick }] of lately) if (tick < now - SAFE) lately.delete(id);
 });
 
 // Only what really hurt somebody is followed by another hit, and not what one click breaks
-world.afterEvents.entityHurt.subscribe(({ damage, damageSource: { damagingEntity }, hurtEntity }) => {
-    const hit = hits.get(hurtEntity.id);
-    hits.delete(hurtEntity.id);
+world.afterEvents.entityHurt.subscribe(({ damage, damageSource, hurtEntity }) => {
+    const tick = began.get(hurtEntity.id) ?? system.currentTick;
+    // After a bite of a wolf, for example, the game only tells how much stronger the click was
+    const did = protectionOf(hurtEntity, tick) + damage;
+    lately.set(hurtEntity.id, { tick, did });
+    if (!isClick(damageSource)) return;
+    const player = /** @type {Player} */ (damageSource.damagingEntity), key = keyOf(player, hurtEntity), hit = hits.get(key);
+    hits.delete(key);
     // The hit itself can be a tick ago
-    if (!hit || hit.tick < system.currentTick - 1 || damage <= 0 || !damagingEntity?.isValid || !isPlayer(damagingEntity) || !hurtEntity.isValid || !isVictim(hurtEntity)) return;
-    const before = last.get(damagingEntity.id);
+    if (!hit || hit.tick < system.currentTick - 1 || damage <= 0 || !hurtEntity.isValid || !isVictim(hurtEntity)) return;
+    const before = last.get(player.id);
     if (before?.id === hurtEntity.id && hit.tick - before.tick < SAFE) return;
-    last.set(damagingEntity.id, { id: hurtEntity.id, tick: hit.tick });
+    last.set(player.id, { id: hurtEntity.id, tick: hit.tick });
     system.runTimeout(() => {
-        const player = /** @type {Player} */ (damagingEntity);
-        if (canLand(player, hurtEntity, hit)) land(player, hurtEntity, hit, damage);
+        if (canLand(player, hurtEntity, hit)) land(player, hurtEntity, hit, damage, did);
     }, WAIT - (system.currentTick - hit.tick));
 });
 
@@ -102,26 +126,33 @@ function canLand(player, target, hit) {
         && player.dimension.id === target.dimension.id && distanceToBox(target, player.getHeadLocation()) <= Math.max(hit.far, REACH) + MORE_REACH;
 }
 
-/** @param {Player} player @param {Entity} target @param {Hit} hit @param {number} did what the first hit did */
-function land(player, target, hit, did) {
+/**
+ * @param {Player} player @param {Entity} target @param {Hit} hit
+ * @param {number} lost what the first hit did
+ * @param {number} did what it would have done to somebody who wasn't hurt before
+ */
+function land(player, target, hit, lost, did) {
     const katana = worn(player, EquipmentSlot.Offhand), strength = strengthOf(player, katana, target);
-    const damage = throughSameArmor(hit.strength, did, strength);
     const health = target.getComponent("minecraft:health");
     if (!health) return;
     player.playAnimation("animation.quality_of_life.second_swing", { controller: "quality_of_life.second_swing", blendOutTime: 0.05 });
-    const left = health.currentValue - damage;
-    // Yellow hearts or the armor of a wolf took the first hit. The ender dragon always loses less than the game tells
-    const saved = !isBoss(target) && health.currentValue > hit.left + did / 2;
-    // If the game did it, that would also protect the target from the next click. So the health goes down without it, unless somebody dies or has yellow hearts, which only the game can work out
-    const needsGame = saved || left <= 0;
-    const landed = ask(player, target, hit.strength, strength, needsGame ? damage : 0, did);
+    const protection = protectionOf(target), enough = Math.max(hit.strength, protection) + strength;
+    // First as strong as it is, because that is what a shield has to bear. Armor can be so good that it takes a lot to be stronger than what somebody else did in between
+    const landed = strike(player, target, 0, [strength, enough, ...(protection > did + 0.01 ? [enough * 100] : [])]);
     playSound(player.dimension, landed ? "game.player.attack.strong" : "game.player.attack.nodamage", player.location);
     if (!landed) return;
-    if (!needsGame) {
+    let damage = throughSameArmor(hit.strength, Math.min(did, hit.strength), strength);
+    // Yellow hearts took the first hit. The ender dragon always loses less than the game tells
+    const saved = !isBoss(target) && health.currentValue > hit.left + lost / 2;
+    const isYellow = saved || damage >= health.currentValue && target.getEffect("absorption") !== undefined;
+    if (isYellow) damage = throughYellowHearts(target, health, damage);
+    const left = health.currentValue - damage;
+    // If the game did it, that would also protect the target from the next click. So the health goes down without it, unless somebody dies
+    if (left > 0) {
         health.setCurrentValue(left);
         wearArmor(target, strength);
         sting(target, player);
-    }
+    } else strike(player, target, damage + 2 * (protection + strength), [hit.strength + 0.01, enough + strength, enough * 100]);
     if (target.isValid && isAlive(target)) afterHit(katana, target);
     wearOut(player, 1, EquipmentSlot.Offhand);
 }
@@ -129,21 +160,34 @@ function land(player, target, hit, did) {
 /**
  * Hurts somebody who was hurt a moment ago, or only finds out whether that is allowed.
  * @param {Player} player @param {Entity} target
- * @param {number} first @param {number} second what both hits would do to somebody without armor
- * @param {number} damage what the game shall take away, or 0 if it shall only tell
- * @param {number} did what the first hit did
+ * @param {number} damage what the game shall take away, or 0 if it shall only tell. It has to be more than the last hits did
+ * @param {number[]} strengths how strong the game shall take it for, one after the other until it is stronger than the last hits
  */
-function ask(player, target, first, second, damage, did) {
-    // Only what is stronger than the last hit gets through, and that one can be from somebody else
-    for (let factor = 1; factor < 100; factor *= 4) {
-        asked = { ...NOTHING, id: target.id, damage: damage && Math.max(damage, did * factor + 0.01) };
-        harm(target, first * factor + second, { cause: EntityDamageCause.entityAttack, damagingEntity: player });
+function strike(player, target, damage, strengths) {
+    for (const strength of strengths) {
+        asked = { id: target.id, damage, allowed: false };
+        const hurt = harm(target, strength, { cause: EntityDamageCause.entityAttack, damagingEntity: player });
         const { allowed } = asked;
         asked = NOTHING;
         if (allowed) return true;
+        // A shield was in the way. If it was too weak, the game doesn't say so
+        if (!hurt) return false;
     }
     return false;
 }
+
+/** How much of a hit the yellow hearts of somebody leave for the red ones. Only the game can tell, by using them up. @param {Entity} target @param {Health} health @param {number} damage */
+function throughYellowHearts(target, health, damage) {
+    const red = health.currentValue;
+    health.resetToMaxValue();
+    // Nobody dies from this, and it is still more than the 16 yellow hearts that somebody can have. It gets through however short ago the last hit was
+    const most = health.currentValue, part = Math.min(damage, most * 0.9);
+    harm(target, part, { cause: EntityDamageCause.selfDestruct });
+    const lost = most - health.currentValue;
+    health.setCurrentValue(red);
+    return lost + damage - part;
+}
+
 // After everybody else who can say no. Nobody is asked any more as soon as one of them does
 system.run(() => world.beforeEvents.entityHurt.subscribe((event) => {
     if (event.hurtEntity.id !== asked.id) return;
@@ -152,9 +196,9 @@ system.run(() => world.beforeEvents.entityHurt.subscribe((event) => {
     else event.cancel = true;
 }));
 
-/** What the armor of a player goes through, like with any other hit. @param {Entity} target @param {number} strength */
+/** What the armor of a player goes through, like with any other hit. Nothing happens to an elytra. @param {Entity} target @param {number} strength */
 function wearArmor(target, strength) {
-    if (isPlayer(target)) for (const slot of SLOTS) wearOut(/** @type {Player} */ (target), Math.max(Math.floor(strength / 4), 1), slot);
+    if (isPlayer(target)) for (const slot of SLOTS) if (worn(target, slot)?.typeId !== "minecraft:elytra") wearOut(/** @type {Player} */ (target), Math.max(Math.floor(strength / 4), 1), slot);
 }
 
 /** Thorns hurt whoever hits them, each time. @param {Entity} target @param {Player} player */
