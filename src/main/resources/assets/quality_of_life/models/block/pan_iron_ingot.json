@@ -1,0 +1,144 @@
+{
+ "textures": {
+  "particle": "quality_of_life:block/pan_metal",
+  "metal": "quality_of_life:block/pan_metal"
+ },
+ "elements": [
+  {
+   "from": [
+    6.2,
+    1.1,
+    6.9
+   ],
+   "to": [
+    9.8,
+    1.9,
+    9.1
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      12,
+      3,
+      16,
+      5
+     ],
+     "texture": "#metal"
+    },
+    "south": {
+     "uv": [
+      12,
+      3,
+      16,
+      5
+     ],
+     "texture": "#metal"
+    },
+    "east": {
+     "uv": [
+      12,
+      3,
+      16,
+      5
+     ],
+     "texture": "#metal"
+    },
+    "west": {
+     "uv": [
+      12,
+      3,
+      16,
+      5
+     ],
+     "texture": "#metal"
+    },
+    "up": {
+     "uv": [
+      12,
+      0,
+      16,
+      3
+     ],
+     "texture": "#metal"
+    },
+    "down": {
+     "uv": [
+      12,
+      0,
+      16,
+      3
+     ],
+     "texture": "#metal"
+    }
+   }
+  },
+  {
+   "from": [
+    6.6,
+    1.9,
+    7.2
+   ],
+   "to": [
+    9.4,
+    2.7,
+    8.8
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      12,
+      3,
+      16,
+      5
+     ],
+     "texture": "#metal"
+    },
+    "south": {
+     "uv": [
+      12,
+      3,
+      16,
+      5
+     ],
+     "texture": "#metal"
+    },
+    "east": {
+     "uv": [
+      12,
+      3,
+      16,
+      5
+     ],
+     "texture": "#metal"
+    },
+    "west": {
+     "uv": [
+      12,
+      3,
+      16,
+      5
+     ],
+     "texture": "#metal"
+    },
+    "up": {
+     "uv": [
+      12,
+      0,
+      16,
+      3
+     ],
+     "texture": "#metal"
+    },
+    "down": {
+     "uv": [
+      12,
+      0,
+      16,
+      3
+     ],
+     "texture": "#metal"
+    }
+   }
+  }
+ ]
+}
