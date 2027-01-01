@@ -238,6 +238,8 @@ class GrowingPlant {
 /** @param {Vector3} at @param {number} up */
 const above = (at, up) => ({ x: at.x + 1, y: at.y + up, z: at.z + 1 });
 
+const COFFEE_GATE_OPEN = /** @type {any} */ ("quality_of_life:open");
+
 /** What a place is for somebody who wants to walk there. @param {Dimension} dimension @param {Vector3} at */
 export function wayAt(dimension, at) {
     const block = blockAt(dimension, at);
@@ -245,7 +247,7 @@ export function wayAt(dimension, at) {
     if (block.isAir) return WAY.OPEN;
     const { typeId } = block;
     // Gates and doors can be opened, but nobody walks on a closed gate.
-    if (typeId.endsWith("fence_gate")) return block.permutation.getState("open_bit") ? WAY.OPEN : WAY.TOO_HIGH;
+    if (typeId.endsWith("fence_gate")) return block.permutation.getState("open_bit") ?? block.permutation.getState(COFFEE_GATE_OPEN) ? WAY.OPEN : WAY.TOO_HIGH;
     if (typeId.endsWith("fence") || typeId.endsWith("_wall")) return WAY.BLOCKED | WAY.TOO_HIGH;
     return isSolid(block) ? WAY.BLOCKED : WAY.OPEN;
 }

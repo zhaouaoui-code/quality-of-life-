@@ -2,7 +2,7 @@
 import { Direction, system } from "@minecraft/server";
 import { blockAt } from "../lib/places.js";
 import { add } from "../lib/vectors.js";
-import { beside, change, isWhole, OPPOSITE, popOff, sound, stateOf, STEP } from "./blocks.js";
+import { beside, change, isStable, isWhole, OPPOSITE, popOff, sound, stateOf, STEP } from "./blocks.js";
 
 /** @typedef {import("@minecraft/server").Block} Block */
 /** @typedef {import("@minecraft/server").BlockCustomComponent} BlockCustomComponent */
@@ -13,7 +13,7 @@ const LET_GO = "quality_of_life:let_go";
 const BUTTON = "quality_of_life:coffee_button";
 const ARROWS = new Set(["minecraft:arrow", "minecraft:thrown_trident"]);
 /** A plate also lies on these, although their top is narrow. */
-const IS_POST = /(_|:)(fence|wall)$/;
+const IS_POST = /(_|:)(fence|wall|glass_pane|bars)$/;
 
 /** @param {Block} block */
 function press(block) {
@@ -62,7 +62,7 @@ export function pressByArrow(event) {
 }
 
 /** @param {Block} block */
-const holdsPlate = (block) => isWhole(block.below(), Direction.Up) || IS_POST.test(block.below()?.typeId ?? "");
+const holdsPlate = (block) => isStable(block.below()) || IS_POST.test(block.below()?.typeId ?? "");
 
 /** @type {BlockCustomComponent} */
 export const plate = {

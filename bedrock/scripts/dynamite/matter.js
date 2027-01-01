@@ -19,7 +19,11 @@ for (const [kind, resistance, names] of TABLE) {
 const OWN = [
     ["clear", 0, "mining_tnt fire_tnt soul_fire_tnt smoke_tnt nausea_tnt"],
     ["open", 0, "gunpowder_fuse fading_soul_fire copper_wire gremlin_glow slowing_roots thorny_roots"],
-    ["open", 0.5, "resistor"],
+    ["leaves", 0.2, "coffee_leaves"],
+    ["open", 0, "coffee_sapling"],
+    ["open", 0.5, "resistor coffee_button coffee_pressure_plate"],
+    ["solid", 2, "coffee_log coffee_wood stripped_coffee_log stripped_coffee_wood"],
+    ["open", 3, "coffee_stairs coffee_slab coffee_fence coffee_fence_gate coffee_door coffee_trapdoor"],
     ["open", 6, "tesla_coil"],
     ["clear", 6, "battery spore_heart"],
     ["open", 1200, "thors_hammer"],
@@ -32,40 +36,41 @@ for (const [kind, resistance, names] of OWN) {
     }
 }
 const WET = 100;
+const DOUBLE = /** @type {any} */ ("quality_of_life:double"), OPEN = "quality_of_life:open";
 
-/** Blocks of other add-ons count as full blocks like planks. @param {string} type @returns {Kind} */
-const kindOf = (type) => kinds.get(type) ?? "solid";
+/** Blocks of other add-ons count as full blocks like planks, and so do two slabs in one place. @param {Block} block @returns {Kind} */
+const kindOf = (block) => (block.permutation.getState(DOUBLE) ? "solid" : kinds.get(block.typeId) ?? "solid");
 
 /** How much a block withstands an explosion, or undefined for air. @param {Block} block */
 export function resistanceOf(block) {
     if (block.isAir) return undefined;
     const resistance = resistances.get(block.typeId) ?? 3;
-    return resistance < WET && kindOf(block.typeId) === "open" && block.isWaterlogged ? WET : resistance;
+    return resistance < WET && kindOf(block) === "open" && block.isWaterlogged ? WET : resistance;
 }
 
 /** Whether gas gets through: past leaves, fences, slabs and doors, but not through whole blocks or into water. @param {Block} block */
 export function isOpen(block) {
     if (block.isAir) return true;
-    const kind = kindOf(block.typeId);
+    const kind = kindOf(block);
     return (kind === "open" || kind === "leaves") && !block.isLiquid && !block.isWaterlogged;
 }
 
 /** Whether redstone goes through this block. Gunpowder can't climb past it. @param {Block} block */
-export const isMassive = (block) => !block.isAir && kindOf(block.typeId) === "solid";
+export const isMassive = (block) => !block.isAir && kindOf(block) === "solid";
 
 /** Whether a side of the block, other than its top, is a whole wall. @param {Block} block */
 export function isWall(block) {
     if (block.isAir) return false;
-    const kind = kindOf(block.typeId);
+    const kind = kindOf(block);
     return kind === "solid" || kind === "clear" || kind === "sturdy";
 }
 
 /** Whether something can stand on the whole top of the block. @param {Block} block */
 export function isSturdy(block) {
     if (isWall(block)) return true;
-    if (block.isAir || kindOf(block.typeId) !== "open") return false;
+    if (block.isAir || kindOf(block) !== "open") return false;
     const states = block.permutation.getAllStates();
-    return states["minecraft:vertical_half"] === "top" || (states["upside_down_bit"] === true && states["open_bit"] !== true) || states["height"] === 7;
+    return (states["minecraft:vertical_half"] === "top" && !states[OPEN]) || (states["upside_down_bit"] === true && states["open_bit"] !== true) || states["height"] === 7;
 }
 
 const FIRE = new Set(["minecraft:fire", "minecraft:soul_fire", "quality_of_life:fading_soul_fire"]);

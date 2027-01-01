@@ -68,10 +68,20 @@ function isWholeStairs(stairs, side) {
 /** How near to the middle a side is looked at, so that a door or a button on it is not in the way. */
 const NEAR_MIDDLE = 0.2;
 
+/** Nothing holds on to these, although they are as high or wide as a full block. */
+const HOLDS_NOTHING = /_wall$|_leaves(_flowered)?$/;
+/** A little lower than a full block or open on top, but things stand on them all the same. */
+const HOLDS_ANYTHING = new Set(["minecraft:soul_sand", "minecraft:scaffolding"]), HOLDS_PLATES = new Set(["minecraft:cauldron", "minecraft:composter"]);
+
+/** Whether a door or a plate can stand on it. @param {Block | undefined} ground */
+export const isStable = (ground) => isWhole(ground, Direction.Up) || HOLDS_PLATES.has(ground?.typeId ?? "");
+
 /** Whether a side of a block is whole, so that something can be attached to it. @param {Block | undefined} block @param {Direction} side */
 export function isWhole(block, side) {
     if (!block || block.isAir || block.isLiquid) return false;
     if (block.typeId === STAIRS) return isWholeStairs(block, side);
+    if (HOLDS_NOTHING.test(block.typeId)) return false;
+    if (side === Direction.Up && HOLDS_ANYTHING.has(block.typeId)) return true;
     const step = STEP[side], middle = block.center(), axis = step.x ? "x" : step.y ? "y" : "z";
     const end = Math.floor(middle[axis]) + (step[axis] > 0 ? 1 : 0);
     const [across, along] = /** @type {("x" | "y" | "z")[]} */ (["x", "y", "z"]).filter((one) => one !== axis);

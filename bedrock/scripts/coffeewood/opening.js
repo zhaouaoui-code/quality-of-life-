@@ -1,6 +1,6 @@
 // The door, the trapdoor and the fence gate: they open by hand and with redstone.
 import { Direction } from "@minecraft/server";
-import { AROUND, beside, change, changed, facing, isWhole, popOff, sound, stateOf, toLeft, toRight } from "./blocks.js";
+import { AROUND, beside, change, changed, facing, isStable, isWhole, popOff, sound, stateOf, toLeft, toRight } from "./blocks.js";
 
 /** @typedef {import("@minecraft/server").Block} Block */
 /** @typedef {import("@minecraft/server").Player} Player */
@@ -70,14 +70,17 @@ function findHinge(block, way) {
     return (left.door && !right.door) || right.walls > left.walls ? "right" : "left";
 }
 
+/** @param {Block} block */
+const holdsDoor = (block) => isStable(block.below()) || block.below()?.typeId === "minecraft:grass_path";
+
 /** @type {BlockCustomComponent} */
 export const door = {
     beforeOnPlayerPlace: (event) => {
-        if (!isWhole(event.block.below(), Direction.Up)) event.cancel = true;
+        if (!holdsDoor(event.block)) event.cancel = true;
         else event.permutationToPlace = changed(event.permutationToPlace, { hinge: findHinge(event.block, facing(event.permutationToPlace)) });
     },
     onNeighborChanged: ({ block }) => {
-        if (stateOf(block, "minecraft:multi_block_part") === 0 && !isWhole(block.below(), Direction.Up)) popOff(block);
+        if (stateOf(block, "minecraft:multi_block_part") === 0 && !holdsDoor(block)) popOff(block);
     },
     onPlayerInteract: ({ block }) => open(block, { open: !stateOf(block, "open") }, "wooden_door"),
     onRedstoneUpdate: ({ block }) => followSignal(block, "wooden_door"),

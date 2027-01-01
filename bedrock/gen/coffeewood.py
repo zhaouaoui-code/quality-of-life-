@@ -40,8 +40,8 @@ def turned():
 
 
 def area(a, b):
-    """What can be tapped, from one corner to the other."""
-    return {"origin": [a[0] - 8, a[1], a[2] - 8], "size": [round(b[i] - a[i], 4) for i in range(3)]}
+    """What can be tapped, from one corner to the other. The game counts x from the east here."""
+    return {"origin": [8 - b[0], a[1], a[2] - 8], "size": [round(b[i] - a[i], 4) for i in range(3)]}
 
 
 def wooden(pack, name, group, components, fuel=15, tags=(), category="construction", icon=False, block_tags=(), hardness=2, color=INSIDE, **more):
@@ -235,8 +235,10 @@ def door(pack):
             "minecraft:multi_block": {"enabled_states": ["minecraft:multi_block_part"], "direction": "up", "parts": 2},
         }, permutations=[
             ("q.block_state('minecraft:multi_block_part') == 1", {"material_instances": picture(pack, "coffee_door_top", render_method="alpha_test_single_sided")}),
-            (f"{opened} && !({right})", room([0, 0, 0], [3, 16, 16])),
-            (f"{opened} && {right}", room([13, 0, 0], [16, 16, 16])),
+            (f"{opened} && !({right})", {"selection_box": area([0, 0, 0], [3, 16, 16])}),
+            (f"{opened} && {right}", {"selection_box": area([13, 0, 0], [16, 16, 16])}),
+            # Animals, villagers and monsters don't find a way past anything solid in a block that isn't one of the game's own
+            (opened, {"collision_box": False}),
             *turned(),
         ])
 

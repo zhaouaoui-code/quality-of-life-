@@ -11,7 +11,7 @@ from .structures import VERSION, Byte, write_bedrock
 # What it grows on, in the same order as in scripts/coffeewood/sapling.js
 GROUND = ["grass_block", "dirt", "coarse_dirt", "podzol", "dirt_with_roots", "mycelium", "mud", "muddy_mangrove_roots", "moss_block", "pale_moss_block", "farmland"]
 # What gives way to it
-PLANTS = ["air", "short_grass", "fern"]
+PLANTS = ["air", "short_grass", "fern", "leaf_litter"]
 # Seen from far away, leaves have no holes any more. This shows there instead.
 DARK_GREEN = (47, 76, 27)
 # How far the twigs hang out at most, in degrees
@@ -197,19 +197,24 @@ def growing_wild(pack):
     def within(low, high):
         return {"distribution": "uniform", "extent": [low, high]}
 
+    pack.behavior("features/coffee_tree_snapped.json", {"format_version": "1.16.0", "minecraft:snap_to_surface_feature": {
+        "description": {"identifier": full("coffee_tree_snapped")},
+        "feature_to_snap": full("coffee_tree"),
+        "vertical_search_range": 6,
+        "surface": "floor",
+    }})
     pack.behavior("features/coffee_tree_group.json", {"format_version": "1.21.40", "minecraft:scatter_feature": {
         "description": {"identifier": full("coffee_tree_group")},
-        "places_feature": full("coffee_tree"),
-        "project_input_to_floor": True,
+        "places_feature": full("coffee_tree_snapped"),
         "distribution": {"iterations": "math.random_integer(1, 2)", "x": within(-4, 4), "y": 0, "z": within(-4, 4)},
     }})
     # They come before trees and grass, because the ground can't be found below a tree
     pack.behavior("feature_rules/coffee_trees.json", {"format_version": "1.13.0", "minecraft:feature_rules": {
         "description": {"identifier": full("coffee_trees"), "places_feature": full("coffee_tree_group")},
-        "conditions": {"placement_pass": "before_surface_pass", "minecraft:biome_filter": [{"any_of": [
+        "conditions": {"placement_pass": "after_surface_pass", "minecraft:biome_filter": [{"any_of": [
             {"test": "has_biome_tag", "operator": "==", "value": tag} for tag in ("savanna", "jungle")]}]},
         "distribution": {
-            "iterations": 1, "scatter_chance": {"numerator": 1, "denominator": 2},
-            "x": within(0, 15), "y": "q.heightmap(v.worldx, v.worldz)", "z": within(0, 15),
+            "iterations": 1, "scatter_chance": {"numerator": 4, "denominator": 5},
+            "x": within(0, 15), "y": "q.above_top_solid(v.worldx, v.worldz)", "z": within(0, 15),
         },
     }})
