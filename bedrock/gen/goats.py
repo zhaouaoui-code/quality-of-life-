@@ -26,7 +26,7 @@ RUN_UP, TOO_FAR = 8, 11
 # Here it does so even when it doesn't run
 RIGHT_HERE = 3
 # Blocks a second. Only a goat that runs at somebody is as fast as this, one that follows its owner gets to about 5
-RUNNING = 9
+RUNNING = 6.5
 # For how many seconds it runs at somebody before it gives up. Usually one is enough
 PATIENCE = 3
 # The same for a goat on a lead. It keeps within 4 blocks of where it is tied, is pulled back from 7 on, and the lead tears at 12
@@ -146,7 +146,7 @@ def add_groups(groups, components):
         "minecraft:interact": {"interactions": [*milk, telling("goat_told_to_stay", "action.interact.quality_of_life.goat_stay")]},
     }
     groups[full("goat_rams")] = {
-        "minecraft:behavior.melee_box_attack": {"priority": 2, "speed_multiplier": 1.6, "track_target": True, "require_complete_path": True, "cooldown_time": 0.1, "on_attack": {"event": full("goat_rammed"), "target": "self"}},
+        "minecraft:behavior.melee_box_attack": {"priority": 2, "speed_multiplier": 1.6, "track_target": True, "cooldown_time": 0.1, "on_attack": {"event": full("goat_rammed"), "target": "self"}},
         "minecraft:environment_sensor": {"triggers": [
             # It can have an enemy that it has no way to, and then just goes on following its owner
             {"filters": {"all_of": [does("follows"), HAS_TARGET, {"any_of": [

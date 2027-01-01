@@ -450,7 +450,12 @@ test("what the owner attacks", async (t) => {
         protect(p, other);
         await t.wait(3);
         await hit(t, p, other);
-        await t.wait(rammed ? 60 : 100);
+        const way = [];
+        for (let i = 0; i < (rammed ? 60 : 100); i += 5) {
+            await t.wait(5);
+            way.push(`${distance(other, p).toFixed(1)} ${distance(other, one).toFixed(1)} ${state(one)}`);
+        }
+        if (name === "shulker") t.log(name, "to the player, to the goat", way, list.map(({ who, by, damage }) => `${by} > ${who} ${damage}`));
         t.equal(rams(list).some((ram) => ram.entity.id === other.id), rammed, `it rams a ${name}`);
         t.ok(rams(list).every((ram) => ram.entity.id === other.id), `it hits others than the ${name}`);
         if (other !== q) other.remove();
