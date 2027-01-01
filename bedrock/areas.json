@@ -18,6 +18,8 @@
   "coffee": [],
   "coffeewild": ["coffee"],
   "coffeepress": ["coffee"],
+  "coffeewood": ["coffee"],
+  "coffeewoodwild": ["coffeewood", "coffee"],
   "goats": ["coffee"],
   "restart": [],
   "play": []

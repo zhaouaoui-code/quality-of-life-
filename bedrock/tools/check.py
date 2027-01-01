@@ -92,7 +92,10 @@ def main():
     vanilla_terrain = load(vanilla_root / "textures/terrain_texture.json")["texture_data"] if strict else {}
     for name, data in (("item_texture.json", icons), ("terrain_texture.json", terrain)):
         for entry in data.values():
-            paths = entry["textures"] if isinstance(entry["textures"], list) else [entry["textures"]]
+            paths = entry["textures"]
+            if isinstance(paths, dict):
+                paths = paths.get("variations", [paths])
+            paths = paths if isinstance(paths, list) else [paths]
             for path in paths:
                 texture(RP / "textures" / name, path if isinstance(path, str) else path["path"])
     names = dict(line.split("=", 1) for line in (RP / "texts/en_US.lang").read_text().splitlines() if "=" in line)

@@ -1,0 +1,818 @@
+import { Direction, EnchantmentType, GameMode, ItemStack, LiquidType, system } from "@minecraft/server";
+import { test } from "./harness.js";
+
+const Q = "quality_of_life:", M = "minecraft:";
+const COFFEE = `${Q}coffee_`, POPLAR = `${M}poplar_`;
+const LOG = `${COFFEE}log`, PLANKS = `${COFFEE}planks`, LEAVES = `${COFFEE}leaves`, SAPLING = `${COFFEE}sapling`, BERRIES = `${COFFEE}berries`;
+const WAYS = { north: [0, -1, 180], east: [1, 0, -90], south: [0, 1, 0], west: [-1, 0, 90] };
+const LEFT = { north: "west", west: "south", south: "east", east: "north" }, BACK = { north: "south", south: "north", east: "west", west: "east" };
+// What vanilla stairs and doors call these ways
+const STAIRS = { east: 0, west: 1, south: 2, north: 3 };
+const TRAPDOOR = { east: 0, west: 1, south: 2, north: 3 };
+
+const container = (player) => player.getComponent("minecraft:inventory").container;
+const state = (block, name) => block.permutation.getState(name.includes(":") ? name : Q + name);
+
+/** Lets a player look a way and use what is in a hand on the side of a block. */
+async function put(t, player, item, place, face, way, height = 0.5) {
+    const [x, y, z] = place;
+    player.setItem(typeof item === "string" ? new ItemStack(item, 16) : item, 0, true);
+    const eyes = player.getHeadLocation(), [dx, dz] = WAYS[way];
+    player.lookAtLocation({ x: eyes.x + dx * 8, y: eyes.y, z: eyes.z + dz * 8 });
+    await t.wait(4);
+    let used = false;
+    for (let i = 0; i < 20 && !used; i++) {
+        used = player.useItemInSlotOnBlock(0, t.at(x, y, z), face, { x: 0.5, y: height, z: 0.5 });
+        await t.wait(1);
+    }
+    player.stopInteracting();
+    await t.wait(5);
+    return used;
+}
+/** Uses a block with an empty hand. */
+async function touch(t, player, x, y, z, face = Direction.Up) {
+    container(player).setItem(player.selectedSlotIndex, undefined);
+    await t.wait(6);
+    const used = player.interactWithBlock(t.at(x, y, z), face);
+    await t.wait(1);
+    player.stopInteracting();
+    await t.wait(6);
+    return used;
+}
+/** Breaks a block and says how many ticks that took. */
+async function mine(t, player, x, y, z, limit = 200) {
+    const type = t.block(x, y, z).typeId;
+    player.lookAtBlock(t.at(x, y, z));
+    await t.wait(3);
+    const start = system.currentTick;
+    player.breakBlock(t.at(x, y, z), Direction.Up);
+    await t.until(() => t.block(x, y, z).typeId !== type, limit, `${type} breaks`);
+    player.stopBreakingBlock();
+    return system.currentTick - start;
+}
+const sweep = (t) => t.entities("minecraft:item").forEach((item) => item.remove());
+
+/** Puts things into a crafter and lets it work. */
+async function craft(t, x, z, things) {
+    t.set(x, 0, z, "minecraft:crafter", { orientation: "north_up" });
+    await t.wait(2);
+    const at = t.at(x, 0, z);
+    things.forEach((type, i) => type && t.dimension.runCommand(`replaceitem block ${at.x} ${at.y} ${at.z} slot.container ${i} ${type} 1 0`));
+    await t.wait(2);
+    t.set(x, 1, z, "minecraft:redstone_block");
+    let found = [];
+    for (let i = 0; i < 60 && !found.length; i++) {
+        await t.wait(1);
+        found = t.dimension.getEntities({ type: "minecraft:item", location: t.at(x + 0.5, 0, z - 1), maxDistance: 1.9 });
+    }
+    const made = found.map((entity) => entity.getComponent("minecraft:item").itemStack).map((stack) => `${stack.amount} ${stack.typeId}`).join();
+    for (const entity of found) entity.remove();
+    t.set(x, 1, z, "minecraft:air");
+    t.set(x, 0, z, "minecraft:air");
+    return made || "nothing";
+}
+
+const GRID = [0.1, 0.35, 0.65, 0.9];
+/** What rays from all six sides meet in a block: how deep they get, as one text. */
+function scan(t, x, y, z, includePassableBlocks = false) {
+    const corner = t.at(x, y, z), made = [];
+    for (const axis of ["x", "y", "z"]) {
+        const [across, along] = ["x", "y", "z"].filter((one) => one !== axis);
+        for (const sign of [1, -1]) {
+            let line = "";
+            for (const a of GRID) for (const b of GRID) {
+                const from = { [axis]: corner[axis] + (sign > 0 ? -0.05 : 1.05), [across]: corner[across] + a, [along]: corner[along] + b };
+                const hit = t.dimension.getBlockFromRay(from, { [axis]: sign, [across]: 0, [along]: 0 }, { maxDistance: 1, includePassableBlocks, includeLiquidBlocks: false });
+                const inside = hit && hit.block.x === corner.x && hit.block.y === corner.y && hit.block.z === corner.z;
+                line += inside ? Math.round(hit.faceLocation[axis] * 16).toString(17) : ".";
+            }
+            made.push(line);
+        }
+    }
+    return made.join("/");
+}
+
+// ---- recipes
+
+test("recipes of coffee wood", async (t) => {
+    const stick = "minecraft:stick", slab = `${COFFEE}slab`, string = "minecraft:string", p = PLANKS, s = stick, _ = null;
+    const wanted = {
+        planks: [[LOG], `4 ${PLANKS}`], "planks of wood": [[`${COFFEE}wood`], `4 ${PLANKS}`], "planks of stripped logs": [[`${Q}stripped_coffee_log`], `4 ${PLANKS}`], "planks of stripped wood": [[`${Q}stripped_coffee_wood`], `4 ${PLANKS}`],
+        wood: [[LOG, LOG, _, LOG, LOG], `3 ${COFFEE}wood`], "stripped wood": [Array(5).fill(`${Q}stripped_coffee_log`).map((one, i) => (i === 2 ? _ : one)), `3 ${Q}stripped_coffee_wood`],
+        stairs: [[p, _, _, p, p, _, p, p, p], `4 ${COFFEE}stairs`], slab: [[p, p, p], `6 ${slab}`], fence: [[p, s, p, p, s, p], `3 ${COFFEE}fence`], gate: [[s, p, s, s, p, s], `1 ${COFFEE}fence_gate`],
+        door: [[p, p, _, p, p, _, p, p], `3 ${COFFEE}door`], trapdoor: [[p, p, p, p, p, p], `2 ${COFFEE}trapdoor`], plate: [[p, p], `1 ${COFFEE}pressure_plate`], button: [[p], `1 ${COFFEE}button`],
+        // those of the game
+        "crafting table": [[p, p, _, p, p], "1 minecraft:crafting_table"], sticks: [[p, _, _, p], "4 minecraft:stick"], chest: [[p, p, p, p, _, p, p, p, p], "1 minecraft:chest"],
+        barrel: [[p, slab, p, p, _, p, p, slab, p], "1 minecraft:barrel"], pickaxe: [[p, p, p, _, s, _, _, s], "1 minecraft:wooden_pickaxe"], bookshelf: [[p, p, p, "book", "book", "book", p, p, p], "1 minecraft:bookshelf"],
+        shield: [[p, "iron_ingot", p, p, p, p, _, p], "1 minecraft:shield"], bowl: [[p, _, p, _, p], "4 minecraft:bowl"], campfire: [[_, s, _, s, "coal", s, LOG, LOG, LOG], "1 minecraft:campfire"],
+        smoker: [[_, LOG, _, LOG, "furnace", LOG, _, LOG], "1 minecraft:smoker"], loom: [[string, string, _, p, p], "1 minecraft:loom"], composter: [[slab, _, slab, slab, _, slab, slab, slab, slab], "1 minecraft:composter"],
+        lectern: [[slab, slab, slab, _, "bookshelf", _, _, slab], "1 minecraft:lectern"], piston: [[p, p, p, "cobblestone", "iron_ingot", "cobblestone", "cobblestone", "redstone", "cobblestone"], "1 minecraft:piston"],
+        bed: [["white_wool", "white_wool", "white_wool", p, p, p], "1 minecraft:bed"],
+    };
+    const wrong = [];
+    const names = Object.keys(wanted);
+    for (let i = 0; i < names.length; i += 6) {
+        await Promise.all(names.slice(i, i + 6).map(async (name, k) => {
+            const made = await craft(t, k * 5 - 12, 0, wanted[name][0]);
+            if (made !== wanted[name][1]) wrong.push(`${name}: ${made}`);
+        }));
+    }
+    t.equal(wrong.join("; "), "", "recipes");
+}, { ticks: 1200 });
+
+test("charcoal and fuel", async (t) => {
+    const burns = { [LOG]: 300, [PLANKS]: 300, [`${COFFEE}slab`]: 150, [`${COFFEE}door`]: 200, [`${COFFEE}button`]: 100, [SAPLING]: 100, [`${COFFEE}stairs`]: 300 };
+    for (const [i, type] of [LOG, `${Q}stripped_coffee_log`, `${COFFEE}wood`, `${Q}stripped_coffee_wood`].entries()) {
+        t.set(i * 2, 0, 0, "minecraft:furnace");
+        const furnace = t.block(i * 2, 0, 0).getComponent("minecraft:inventory").container;
+        furnace.setItem(0, new ItemStack(type));
+        furnace.setItem(1, new ItemStack("minecraft:coal"));
+    }
+    for (const [i, type] of Object.keys(burns).entries()) {
+        t.set(i * 2, 0, 4, "minecraft:furnace");
+        const furnace = t.block(i * 2, 0, 4).getComponent("minecraft:inventory").container;
+        furnace.setItem(0, new ItemStack("minecraft:sand", 8));
+        furnace.setItem(1, new ItemStack(type));
+    }
+    const went = {}, start = system.currentTick;
+    for (let i = 0; i < 330; i++) {
+        await t.wait(1);
+        for (const [n, type] of Object.keys(burns).entries()) if (!went[type] && i > 5 && t.block(n * 2, 0, 4).typeId === "minecraft:furnace") went[type] = system.currentTick - start;
+    }
+    const made = [0, 2, 4, 6].map((x) => t.block(x, 0, 0).getComponent("minecraft:inventory").container.getItem(2)?.typeId);
+    t.log("fuel", went);
+    t.equal(made.join(), Array(4).fill("minecraft:charcoal").join(), "what logs become in a furnace");
+    for (const [type, ticks] of Object.entries(burns)) t.near(went[type], ticks, 15, `${type} burns`);
+}, { ticks: 700 });
+
+// ---- logs
+
+test("logs lie as they are put, and an axe strips them", async (t) => {
+    const player = t.player(0, 0, 0, { mode: GameMode.Creative });
+    await t.wait(10);
+    t.set(3, 1, 0, "minecraft:stone");
+    await put(t, player, LOG, [3, 1, 0], Direction.Up, "east");
+    await put(t, player, LOG, [3, 1, 0], Direction.West, "east");
+    await put(t, player, LOG, [3, 1, 0], Direction.South, "east");
+    t.equal([[3, 2, 0], [2, 1, 0], [3, 1, 1]].map((at) => state(t.block(...at), "minecraft:block_face")).join(), "up,west,south", "the ways of logs");
+    const survivor = t.player(0, 0, 3);
+    await t.wait(10);
+    t.set(0, 0, 5, `${COFFEE}wood`, { "minecraft:block_face": "east" });
+    for (const [x, y, z] of [[3, 1, 1], [0, 0, 5]]) {
+        const type = t.block(x, y, z).typeId, face = state(t.block(x, y, z), "minecraft:block_face");
+        await put(t, survivor, new ItemStack("minecraft:iron_axe"), [x, y, z], Direction.South, "south");
+        t.equal(`${t.block(x, y, z).typeId} ${state(t.block(x, y, z), "minecraft:block_face")}`, `${type.replace(Q, `${Q}stripped_`)} ${face}`, "stripped");
+        t.equal(container(survivor).getItem(0).getComponent("minecraft:durability").damage, 1, "what the axe lost");
+    }
+    await put(t, survivor, "minecraft:dirt", [0, 0, 5], Direction.Up, "south");
+    t.equal(t.block(0, 1, 5).typeId, "minecraft:dirt", "a block that is put onto a log");
+});
+
+test("breaking takes as long as with other wood", async (t) => {
+    const player = t.player(0, 0, 0);
+    await t.wait(10);
+    const pairs = { log: "log", planks: "planks", stairs: "stairs", slab: "slab", fence: "fence", fence_gate: "fence_gate", trapdoor: "trapdoor", pressure_plate: "pressure_plate", button: "button", leaves: "leaves", sapling: "sapling" };
+    const tools = [undefined, "minecraft:iron_axe", "minecraft:iron_hoe", "minecraft:shears"], result = {}, wrong = [];
+    for (const name of Object.keys(pairs)) {
+        for (const tool of tools) {
+            if (tool && !tool.endsWith("axe") !== (name === "leaves")) continue;
+            const took = [];
+            for (const type of [name === "leaves" ? "minecraft:red_poplar_leaves" : POPLAR + name, COFFEE + name]) {
+                t.set(0, 0, 2, type, name === "button" ? (type.startsWith(M) ? { facing_direction: 1 } : { "minecraft:block_face": "up" }) : {});
+                container(player).setItem(0, tool && new ItemStack(tool));
+                await t.wait(3);
+                took.push(await mine(t, player, 0, 0, 2, 220));
+                await t.wait(4);
+            }
+            result[`${name} ${tool ?? "hand"}`] = took.join("/");
+            if (Math.abs(took[0] - took[1]) > Math.max(2, took[0] * 0.1)) wrong.push(`${name} with ${tool ?? "a hand"}: ${took[1]} ticks instead of ${took[0]}`);
+        }
+    }
+    t.log(result);
+    t.equal(wrong.join("; "), "", "times");
+}, { ticks: 4000 });
+
+test("fire and explosions", async (t) => {
+    for (const [i, type] of [`${POPLAR}planks`, PLANKS, `${POPLAR}log`, LOG, "minecraft:red_poplar_leaves", LEAVES].entries()) {
+        const x = i * 7 - 18;
+        t.fill(x, 1, -2, x + 2, 3, 0, type);
+        t.fill(x, -1, -2, x + 2, -1, 0, "minecraft:netherrack");
+        t.fill(x, 0, -2, x + 2, 0, 0, "minecraft:fire");
+        t.fill(x - 1, 0, 12, x + 1, 0, 14, type);
+    }
+    for (let i = 0; i < 6; i++) t.dimension.createExplosion(t.at(i * 7 - 18 + 0.5, 3, 13.5), 3, { breaksBlocks: true });
+    await t.wait(5);
+    const blown = Array.from({ length: 6 }, (_, i) => t.count(i * 7 - 19, 0, 12, i * 7 - 17, 0, 14, [`${POPLAR}planks`, PLANKS, `${POPLAR}log`, LOG, "minecraft:red_poplar_leaves", LEAVES][i]));
+    const left = () => Array.from({ length: 6 }, (_, i) => t.count(i * 7 - 18, 1, -2, i * 7 - 16, 3, 0, [`${POPLAR}planks`, PLANKS, `${POPLAR}log`, LOG, "minecraft:red_poplar_leaves", LEAVES][i]));
+    const burnt = [];
+    for (let i = 0; i < 6; i++) {
+        await t.wait(200);
+        burnt.push(left().join("/"));
+    }
+    t.log("left after an explosion", blown.join("/"), "left in a fire", burnt);
+    const last = left();
+    t.ok(last[1] < 27 && last[3] < 27 && last[5] < 27, `nothing burns: ${last}`);
+    t.equal(blown[1], blown[0], "planks after an explosion");
+}, { ticks: 1500 });
+
+// ---- shapes
+
+test("stairs are like those of the game", async (t) => {
+    const wrong = [], corners = {};
+    /** One pair of stairs beside another one, of both kinds of wood. */
+    const both = (x, z, way, half, other) => {
+        t.set(x, 0, z, `${POPLAR}stairs`, { weirdo_direction: STAIRS[way], upside_down_bit: half === "top" });
+        t.set(x + 8, 0, z, `${COFFEE}stairs`, { "minecraft:cardinal_direction": way, "minecraft:vertical_half": half });
+        if (!other) return;
+        const [dx, dz] = WAYS[other.at];
+        t.set(x + dx, 0, z + dz, `${POPLAR}stairs`, { weirdo_direction: STAIRS[other.way], upside_down_bit: half === "top" });
+        t.set(x + 8 + dx, 0, z + dz, other.mixed ? `${POPLAR}stairs` : `${COFFEE}stairs`, other.mixed ? { weirdo_direction: STAIRS[other.way], upside_down_bit: half === "top" } : { "minecraft:cardinal_direction": other.way, "minecraft:vertical_half": half });
+    };
+    for (const half of ["bottom", "top"]) {
+        for (const way of Object.keys(WAYS)) {
+            const cases = [undefined, ...[way, BACK[way]].flatMap((at) => [LEFT[way], BACK[LEFT[way]]].flatMap((other) => [false, true].map((mixed) => ({ at, way: other, mixed }))))];
+            for (const other of cases) {
+                both(0, 0, way, half, other);
+                await t.wait(3);
+                const names = [0, 8].map((x) => state(t.block(x, 0, 0), "minecraft:corner")), shapes = [0, 8].map((x) => scan(t, x, 0, 0));
+                corners[names[1]] = (corners[names[1]] ?? 0) + 1;
+                if (names[0] !== names[1] || shapes[0] !== shapes[1]) wrong.push(`${half} ${way} ${JSON.stringify(other)}: ${names} ${shapes.join(" ")}`);
+                t.fill(-1, 0, -1, 9, 0, 1, "minecraft:air");
+                await t.wait(1);
+            }
+        }
+    }
+    t.log(corners, wrong.length, "differ", wrong.slice(0, 6));
+    t.equal(wrong.length, 0, "stairs that differ");
+    t.equal(Object.keys(corners).sort().join(), "inner_left,inner_right,none,outer_left,outer_right", "corners that were made");
+}, { ticks: 1500 });
+
+test("a player puts stairs, trapdoors and gates like those of the game", async (t) => {
+    const player = t.player(0, 0, 0, { mode: GameMode.Creative }), wrong = [];
+    await t.wait(10);
+    const kinds = {
+        stairs: (block) => (block.typeId.startsWith(M) ? `${Object.keys(STAIRS).find((way) => STAIRS[way] === state(block, "minecraft:weirdo_direction") || STAIRS[way] === block.permutation.getState("weirdo_direction"))} ${block.permutation.getState("upside_down_bit") ? "top" : "bottom"}` : `${state(block, "minecraft:cardinal_direction")} ${state(block, "minecraft:vertical_half")}`),
+        trapdoor: () => "", fence_gate: () => "", slab: (block) => state(block, "minecraft:vertical_half"),
+    };
+    for (const name of Object.keys(kinds)) {
+        for (const way of Object.keys(WAYS)) {
+            for (const { against, face, height } of [{ against: "ground", face: Direction.Up, height: 1 }, { against: "ceiling", face: Direction.Down, height: 0 }, { against: "wall", height: 0.2 }, { against: "wall", height: 0.8 }]) {
+                const made = [];
+                for (const wood of [POPLAR, COFFEE]) {
+                    // The wall is right in front of the player, or beside what the player looks at
+                    const [dx, dz] = WAYS[way], spot = [dx * 2, 1, dz * 2];
+                    t.fill(-4, 0, -4, 4, 4, 4, "minecraft:air");
+                    const support = against === "ground" ? [spot[0], 0, spot[2]] : against === "ceiling" ? [spot[0], 2, spot[2]] : [spot[0] + dx, 1, spot[2] + dz];
+                    t.set(...support, "minecraft:stone");
+                    const side = face ?? { north: Direction.South, south: Direction.North, east: Direction.West, west: Direction.East }[way];
+                    await put(t, player, wood + name, support, side, way, height);
+                    const block = t.block(...spot);
+                    made.push(block.typeId === wood + name ? `${kinds[name](block)} ${scan(t, ...spot, true)}` : block.typeId);
+                }
+                if (made[0] !== made[1]) wrong.push(`${name} ${way} ${against} ${height}: ${made.join("   ")}`);
+            }
+        }
+    }
+    t.log(wrong.length, "differ", wrong.slice(0, 5));
+    t.equal(wrong.length, 0, "blocks that were put differently");
+}, { ticks: 4500 });
+
+test("everything that opens has the shape of its twin", async (t) => {
+    const wrong = [];
+    const compare = (what, x = 0) => {
+        const shapes = [false, true].map((passable) => [x, x + 4].map((at) => scan(t, at, 0, 0, passable)));
+        for (const [i, [vanilla, mine]] of shapes.entries()) if (vanilla !== mine) wrong.push(`${what} ${i ? "tap" : "collision"}: ${vanilla}   ${mine}`);
+    };
+    for (const way of Object.keys(WAYS)) {
+        for (const open of [false, true]) {
+            for (const half of ["bottom", "top"]) {
+                t.set(0, 0, 0, `${POPLAR}trapdoor`, { direction: TRAPDOOR[way], open_bit: open, upside_down_bit: half === "top" });
+                t.set(4, 0, 0, `${COFFEE}trapdoor`, { "minecraft:cardinal_direction": way, [`${Q}open`]: open, "minecraft:vertical_half": half });
+                await t.wait(1);
+                compare(`trapdoor ${way} ${half} ${open}`);
+            }
+            for (const wall of [false, true]) {
+                t.set(0, 0, 0, `${POPLAR}fence_gate`, { "minecraft:cardinal_direction": way, open_bit: open, in_wall_bit: wall });
+                t.set(4, 0, 0, `${COFFEE}fence_gate`, { "minecraft:cardinal_direction": way, [`${Q}open`]: open, [`${Q}in_wall`]: wall });
+                await t.wait(1);
+                compare(`gate ${way} ${open} ${wall}`);
+            }
+        }
+    }
+    t.fill(0, 0, 0, 4, 0, 0, "minecraft:air");
+    for (const [name, pressed] of [["pressure_plate", false], ["pressure_plate", true]]) {
+        t.set(0, 0, 0, POPLAR + name, { redstone_signal: pressed ? 15 : 0 });
+        t.set(4, 0, 0, COFFEE + name, { [`${Q}pressed`]: pressed });
+        compare(`${name} ${pressed}`);
+    }
+    for (const [i, face] of ["down", "up", "north", "south", "west", "east"].entries()) {
+        t.set(0, 1, 0, `${POPLAR}button`, { facing_direction: i });
+        t.set(4, 1, 0, `${COFFEE}button`, { "minecraft:block_face": face });
+        const [vanilla, mine] = [0, 4].map((x) => scan(t, x, 1, 0, true));
+        if (vanilla !== mine) wrong.push(`button ${face}: ${vanilla}   ${mine}`);
+    }
+    for (const line of wrong.slice(0, 14)) t.log(line);
+    t.equal(wrong.length, 0, "shapes that differ");
+}, { ticks: 900 });
+
+test("light below coffee wood", async (t) => {
+    t.fill(-20, 0, -2, 20, 2, 2, "minecraft:stone");
+    const kinds = ["planks", "slab", "slab top", "stairs", "fence", "fence_gate", "trapdoor", "leaves", "door"], result = {}, wrong = [];
+    for (const [i, kind] of kinds.entries()) {
+        const [name, half] = kind.split(" ");
+        for (const [k, wood] of [POPLAR, COFFEE].entries()) {
+            const x = i * 4 - 18 + k * 2;
+            t.set(x, 0, 0, "minecraft:air");
+            t.set(x, 1, 0, name === "leaves" && !k ? "minecraft:red_poplar_leaves" : wood + name, half ? { "minecraft:vertical_half": half } : {});
+            t.set(x, 2, 0, "minecraft:air");
+        }
+    }
+    await t.wait(40);
+    for (const [i, kind] of kinds.entries()) {
+        const levels = [0, 2].map((dx) => t.block(i * 4 - 18 + dx, 0, 0).getSkyLightLevel());
+        result[kind] = levels.join("/");
+        if (levels[0] !== levels[1]) wrong.push(`${kind}: ${levels[1]} instead of ${levels[0]}`);
+    }
+    t.log(result);
+    t.equal(wrong.join("; "), "", "light");
+});
+
+// ---- slabs
+
+test("two slabs become one block", async (t) => {
+    const player = t.player(0, 0, 0);
+    await t.wait(10);
+    const slab = `${COFFEE}slab`, look = (x, y, z) => { const block = t.block(x, y, z); return block.typeId === slab ? `${state(block, "double") ? "double" : state(block, "minecraft:vertical_half")}` : block.typeId.slice(10); };
+    await put(t, player, slab, [0, -1, 2], Direction.Up, "south");
+    t.equal(look(0, 0, 2), "bottom", "the first slab");
+    await put(t, player, slab, [0, 0, 2], Direction.Up, "south");
+    t.equal(`${look(0, 0, 2)} ${look(0, 1, 2)}`, "double air", "a second one on top");
+    t.equal(container(player).getItem(0).amount, 15, "slabs that are left");
+    await put(t, player, slab, [0, 0, 2], Direction.Up, "south");
+    t.equal(`${look(0, 0, 2)} ${look(0, 1, 2)}`, "double bottom", "a third one");
+    // against the block behind, so that the place of a slab is clicked at
+    t.set(2, 0, 3, "minecraft:stone");
+    t.set(2, 0, 2, slab, { "minecraft:vertical_half": "top" });
+    await put(t, player, slab, [2, 0, 3], Direction.North, "south", 0.2);
+    t.equal(look(2, 0, 2), "double", "a slab where a top slab is");
+    // from below
+    t.set(-2, 2, 2, slab, { "minecraft:vertical_half": "top" });
+    await put(t, player, slab, [-2, 2, 2], Direction.Down, "south", 0.5);
+    t.equal(look(-2, 2, 2), "double", "a slab below a top slab");
+    // beside it, not in it
+    t.set(-3, 0, 1, slab);
+    await put(t, player, slab, [-3, 0, 1], Direction.South, "south", 0.2);
+    t.equal(`${look(-3, 0, 1)} ${look(-3, 0, 2)}`, "bottom bottom", "a slab beside a slab");
+    await put(t, player, slab, [-3, 0, 1], Direction.North, "north", 0.5);
+    // somebody stands there
+    t.set(0, 0, 0, slab);
+    await t.wait(10);
+    await put(t, player, slab, [0, 0, 0], Direction.Up, "south");
+    t.equal(look(0, 0, 0), "bottom", "a slab under the feet");
+    sweep(t);
+    container(player).clearAll();
+    for (const [tool, enchantment] of [["minecraft:iron_axe"], ["minecraft:iron_axe", "silk_touch"], []]) {
+        t.set(0, 0, 2, slab, { [`${Q}double`]: true });
+        const stack = tool && new ItemStack(tool);
+        if (enchantment) stack.getComponent("minecraft:enchantable").addEnchantment({ type: new EnchantmentType(enchantment), level: 1 });
+        container(player).setItem(0, stack);
+        await t.wait(2);
+        await mine(t, player, 0, 0, 2, 150);
+        await t.wait(3);
+        t.equal(t.dropped(slab) + t.carried(player, slab), 2, `slabs of a double one with ${tool} ${enchantment}`);
+        sweep(t);
+        container(player).clearAll();
+    }
+    for (const [x, half, holds] of [[4, "top", true], [5, "bottom", false]]) {
+        t.set(x, 0, 2, slab, { "minecraft:vertical_half": half });
+        await put(t, player, "minecraft:torch", [x, 0, 2], Direction.Up, "south");
+        t.log(`a torch on a ${half} slab:`, t.block(x, 1, 2).typeId, "expected", holds);
+    }
+}, { ticks: 1800 });
+
+// ---- fences
+
+test("fences hold together and keep animals in", async (t) => {
+    const fence = `${COFFEE}fence`;
+    const around = { north: [fence], east: ["minecraft:oak_fence"], south: ["minecraft:stone"], west: [`${COFFEE}fence_gate`, { "minecraft:cardinal_direction": "north" }] };
+    t.set(0, 0, 0, fence);
+    for (const [way, [type, states]] of Object.entries(around)) t.set(WAYS[way][0], 0, WAYS[way][1], type, states);
+    await t.wait(4);
+    const arms = (x, z) => Object.keys(WAYS).filter((way) => state(t.block(x, 0, z), `minecraft:connection_${way}`)).join();
+    t.equal(arms(0, 0), "north,east,south,west", "what a fence holds on to");
+    t.equal(`${arms(0, -1)} ${arms(1, 0)}`, "south west", "what holds on to the fence");
+    t.set(-1, 0, 0, `${COFFEE}fence_gate`, { "minecraft:cardinal_direction": "west" });
+    t.set(0, 0, 1, "minecraft:glass_pane");
+    t.set(1, 0, 0, "minecraft:cobblestone_wall");
+    t.set(0, 0, -1, "minecraft:poplar_fence_gate", { "minecraft:cardinal_direction": "east" });
+    await t.wait(4);
+    t.log("beside a gate from its side, a pane, a wall and a gate of the game:", arms(0, 0), "wall", t.block(1, 0, 0).permutation.getAllStates());
+    t.equal(arms(0, 0), "north", "what a fence holds on to now");
+    // a pen with a gate to the north
+    t.fill(8, 0, -2, 12, 0, 2, fence);
+    t.fill(9, 0, -1, 11, 0, 1, "minecraft:air");
+    t.set(10, 0, -2, `${COFFEE}fence_gate`, { "minecraft:cardinal_direction": "north" });
+    const cows = [0, 1, 2].map(() => t.spawn("minecraft:cow", 10, 0, 0));
+    const player = t.player(10, 0, -6);
+    await t.wait(10);
+    player.setItem(new ItemStack("minecraft:wheat", 3), 0, true);
+    const inside = () => cows.filter((cow) => { const { x, z } = t.relative(cow.location); return x > 8 && x < 13 && z > -2 && z < 3; }).length;
+    await t.wait(250);
+    t.equal(inside(), 3, "cows in the pen");
+    // somebody who wants to jump over it
+    const jumper = t.player(10, 0, 5);
+    await t.wait(10);
+    for (let i = 0; i < 12; i++) {
+        jumper.move(0, 1, 1);
+        jumper.jump();
+        await t.wait(6);
+    }
+    for (let i = 0; i < 12; i++) {
+        jumper.move(0, -1, 1);
+        jumper.jump();
+        await t.wait(6);
+    }
+    jumper.stopMoving();
+    t.log("the jumper is at", t.relative(jumper.location));
+    t.ok(t.relative(jumper.location).z > 2.5, `somebody jumped over the fence: ${JSON.stringify(t.relative(jumper.location))}`);
+    await touch(t, player, 10, 0, -2, Direction.North);
+    t.equal(state(t.block(10, 0, -2), "open"), true, "the gate is open");
+    await t.until(() => inside() < 3, 300, "a cow walks out through the open gate");
+}, { ticks: 1500 });
+
+test("gates open away from whoever opens them, and by redstone", async (t) => {
+    const gate = `${COFFEE}fence_gate`, player = t.player(0, 0, 0);
+    await t.wait(10);
+    for (const way of Object.keys(WAYS)) {
+        const [dx, dz] = WAYS[way];
+        t.set(dx * 2, 0, dz * 2, gate, { "minecraft:cardinal_direction": BACK[way] });
+        await put(t, player, "minecraft:stick", [dx * 2, 0, dz * 2], Direction.Up, way);
+        t.equal(`${state(t.block(dx * 2, 0, dz * 2), "open")} ${state(t.block(dx * 2, 0, dz * 2), "minecraft:cardinal_direction")}`, `true ${way}`, `opened by somebody who looks ${way}`);
+        await put(t, player, "minecraft:stick", [dx * 2, 0, dz * 2], Direction.Up, way);
+        t.equal(state(t.block(dx * 2, 0, dz * 2), "open"), false, "closed again");
+    }
+    t.set(8, 0, 0, gate, { "minecraft:cardinal_direction": "north" });
+    t.set(8, 0, 1, "minecraft:redstone_block");
+    await t.wait(6);
+    t.equal(state(t.block(8, 0, 0), "open"), true, "open beside a block of redstone");
+    t.set(8, 0, 1, "minecraft:air");
+    await t.wait(6);
+    t.equal(state(t.block(8, 0, 0), "open"), false, "closed without it");
+    t.set(7, 0, 0, "minecraft:cobblestone_wall");
+    await t.wait(4);
+    t.equal(state(t.block(8, 0, 0), "in_wall"), true, "lower beside a wall");
+    t.set(7, 0, 0, "minecraft:air");
+    await t.wait(4);
+    t.equal(state(t.block(8, 0, 0), "in_wall"), false, "as high as before");
+}, { ticks: 900 });
+
+// ---- doors
+
+test("doors open and never leave half of them behind", async (t) => {
+    const door = `${COFFEE}door`, player = t.player(0, 0, 0);
+    await t.wait(10);
+    const look = (x, z, y = 0) => [0, 1].map((dy) => { const block = t.block(x, y + dy, z); return block.typeId === door ? `${state(block, "minecraft:multi_block_part")} ${state(block, "minecraft:cardinal_direction")} ${state(block, "hinge")} ${state(block, "open")}` : block.typeId.slice(10); }).join(", ");
+    for (const way of Object.keys(WAYS)) {
+        const [dx, dz] = WAYS[way];
+        await put(t, player, door, [dx * 2, -1, dz * 2], Direction.Up, way, 1);
+        t.equal(look(dx * 2, dz * 2), `0 ${way} left false, 1 ${way} left false`, `a door for somebody who looks ${way}`);
+        await touch(t, player, dx * 2, 1, dz * 2, Direction.Up);
+        t.equal(look(dx * 2, dz * 2), `0 ${way} left true, 1 ${way} left true`, "open");
+        await touch(t, player, dx * 2, 0, dz * 2, Direction.Up);
+        t.equal(look(dx * 2, dz * 2), `0 ${way} left false, 1 ${way} left false`, "closed");
+        t.block(dx * 2, dz > 0 ? 0 : 1, dz * 2).setType("minecraft:air");
+        await t.wait(3);
+        t.equal(look(dx * 2, dz * 2), "air, air", "one half is gone");
+    }
+    // two of them make a double door
+    await put(t, player, door, [0, -1, 2], Direction.Up, "south", 1);
+    await put(t, player, door, [-1, -1, 2], Direction.Up, "south", 1);
+    t.log("double door", look(0, 2), "|", look(-1, 2));
+    t.equal(`${state(t.block(0, 0, 2), "hinge")} ${state(t.block(-1, 0, 2), "hinge")}`, "left right", "the hinges of a double door");
+    sweep(t);
+    // however it goes, one door is left
+    const ways = {
+        "the lower half mined": async (x) => mine(t, player, x, 0, 2), "the upper half mined": async (x) => mine(t, player, x, 1, 2),
+        "the ground gone": async (x) => { t.set(x, -1, 2, "minecraft:air"); }, explosion: async (x) => { t.dimension.createExplosion(t.at(x + 0.5, 1.5, 3.5), 2, { breaksBlocks: true }); },
+    };
+    const found = {};
+    for (const [name, way] of Object.entries(ways)) {
+        container(player).clearAll();
+        t.fill(-2, -1, 2, 2, -1, 2, "minecraft:stone");
+        t.fill(-2, 0, 2, 2, 1, 2, "minecraft:air");
+        t.set(0, 0, 2, "minecraft:air");
+        sweep(t);
+        await put(t, player, door, [0, -1, 2], Direction.Up, "south", 1);
+        container(player).clearAll();
+        t.equal(look(0, 2), "0 south left false, 1 south left false", "a new door");
+        await way(0);
+        await t.wait(5);
+        found[name] = `${look(0, 2)}, ${t.dropped(door) + t.carried(player, door)} doors`;
+    }
+    t.log(found);
+    for (const [name, what] of Object.entries(found)) t.ok(what === "air, air, 1 doors" || (name === "explosion" && /^air, air, [01] doors$/.test(what)), `${name}: ${what}`);
+    // no ground, no room
+    t.fill(-2, -1, 2, 2, -1, 2, "minecraft:stone");
+    t.fill(-2, 0, 2, 2, 1, 2, "minecraft:air");
+    t.set(0, 0, 2, `${COFFEE}slab`);
+    await put(t, player, door, [0, 0, 2], Direction.Up, "south", 1);
+    t.equal(look(0, 2, 1), "air, air", "a door on a slab");
+    t.set(0, 0, 2, "minecraft:air");
+    t.set(0, 1, 2, "minecraft:stone");
+    await put(t, player, door, [0, -1, 2], Direction.Up, "south", 1);
+    t.equal(look(0, 2), "air, stone", "a door without room");
+}, { ticks: 2500 });
+
+test("doors and trapdoors follow redstone and hands", async (t) => {
+    const door = `${COFFEE}door`, trapdoor = `${COFFEE}trapdoor`, player = t.player(0, 0, 0);
+    await t.wait(10);
+    await put(t, player, door, [0, -1, 2], Direction.Up, "south", 1);
+    await put(t, player, trapdoor, [3, -1, 2], Direction.Up, "south", 1);
+    const open = () => [[0, 0, 2], [0, 1, 2], [3, 0, 2]].map((at) => state(t.block(...at), "open")).join();
+    for (const [what, spots] of Object.entries({ below: [[1, 0, 2], [4, 0, 2]], above: [[1, 1, 2], [3, 1, 2]] })) {
+        for (const spot of spots) t.set(...spot, "minecraft:redstone_block");
+        await t.wait(6);
+        t.equal(open(), "true,true,true", `redstone ${what}`);
+        for (const spot of spots) t.set(...spot, "minecraft:air");
+        await t.wait(6);
+        t.equal(open(), "false,false,false", `no more redstone ${what}`);
+    }
+    t.set(1, 0, 2, "minecraft:redstone_wire");
+    t.set(2, 0, 2, "minecraft:lever", { lever_direction: "up_north_south" });
+    await t.wait(4);
+    await touch(t, player, 2, 0, 2);
+    await t.wait(6);
+    t.equal(open(), "true,true,true", "with a lever and dust");
+    await touch(t, player, 0, 1, 2);
+    t.equal(state(t.block(0, 0, 2), "open"), false, "closed by hand while there is a signal");
+    await touch(t, player, 2, 0, 2);
+    await t.wait(6);
+    t.equal(open(), "false,false,false", "the lever is off");
+    await touch(t, player, 3, 0, 2);
+    t.equal(state(t.block(3, 0, 2), "open"), true, "a trapdoor by hand");
+    // something that is used goes first, but not for somebody who sneaks
+    player.isSneaking = true;
+    await put(t, player, "minecraft:dirt", [3, -1, 1], Direction.Up, "south", 1);
+    await put(t, player, "minecraft:dirt", [0, 1, 2], Direction.North, "south");
+    player.isSneaking = false;
+    t.log("sneaking with dirt against a door:", t.block(0, 1, 1).typeId, open());
+}, { ticks: 900 });
+
+test("a monster walks through an open door, and not through a closed one", async (t) => {
+    const door = `${COFFEE}door`;
+    t.fill(-4, 0, 3, 4, 2, 3, "minecraft:stone");
+    t.fill(-4, 0, 9, 4, 2, 9, "minecraft:stone");
+    t.fill(-4, 0, 3, -4, 2, 9, "minecraft:stone");
+    t.fill(4, 0, 3, 4, 2, 9, "minecraft:stone");
+    t.fill(0, 0, 3, 0, 1, 3, "minecraft:air");
+    const player = t.player(0, 0, 0);
+    await t.wait(10);
+    await put(t, player, door, [0, -1, 3], Direction.Up, "south", 1);
+    const zombie = t.spawn("minecraft:husk", 0, 0, 7);
+    await t.wait(160);
+    t.ok(t.relative(zombie.location).z > 3.5, "a husk came through a closed door");
+    await touch(t, player, 0, 0, 3, Direction.North);
+    t.equal(state(t.block(0, 0, 3), "open"), true, "the door is open");
+    await t.until(() => !zombie.isValid || t.relative(zombie.location).z < 3, 300, "a husk walks through the open door");
+}, { ticks: 800 });
+
+// ---- buttons and plates
+
+test("buttons", async (t) => {
+    const button = `${COFFEE}button`, player = t.player(0, 0, 0);
+    await t.wait(10);
+    t.set(0, 1, 3, PLANKS);
+    t.set(0, 1, 4, "minecraft:redstone_lamp");
+    await put(t, player, button, [0, 1, 3], Direction.North, "south");
+    t.equal(`${t.block(0, 1, 2).typeId} ${state(t.block(0, 1, 2), "minecraft:block_face")}`, `${button} north`, "a button on a wall");
+    await touch(t, player, 0, 1, 2, Direction.North);
+    const start = system.currentTick;
+    t.equal(state(t.block(0, 1, 2), "pressed"), true, "pressed");
+    await t.wait(4);
+    t.equal(t.block(0, 1, 4).typeId, "minecraft:lit_redstone_lamp", "a lamp behind the planks");
+    await t.until(() => !state(t.block(0, 1, 2), "pressed"), 60, "it comes out again");
+    t.log("pressed for about", system.currentTick - start + 7);
+    await t.wait(6);
+    t.equal(t.block(0, 1, 4).typeId, "minecraft:redstone_lamp", "the lamp is off");
+    // arrows
+    const arrow = t.dimension.spawnEntity("minecraft:arrow", t.at(0.5, 1.5, -2));
+    arrow.getComponent("minecraft:projectile").shoot({ x: 0, y: 0.05, z: 2 });
+    await t.until(() => state(t.block(0, 1, 2), "pressed"), 30, "an arrow presses it");
+    await t.wait(70);
+    t.equal(state(t.block(0, 1, 2), "pressed"), true, "still pressed by the arrow");
+    for (const entity of t.entities("minecraft:arrow")) entity.remove();
+    await t.until(() => !state(t.block(0, 1, 2), "pressed"), 60, "it comes out without the arrow");
+    // on all sides, and it goes with what it is on
+    t.set(4, 1, 0, "minecraft:stone");
+    t.fill(5, 0, 0, 5, 2, 0, "minecraft:air");
+    for (const [face, x, y, z] of [[Direction.Up, 4, 2, 0], [Direction.Down, 4, 0, 0], [Direction.South, 4, 1, 1], [Direction.East, 5, 1, 0], [Direction.West, 3, 1, 0], [Direction.North, 4, 1, -1]]) {
+        await put(t, player, button, [4, 1, 0], face, "east");
+        t.equal(`${t.block(x, y, z).typeId} ${state(t.block(x, y, z), "minecraft:block_face")}`, `${button} ${`${face}`.toLowerCase()}`, "a button on a stone");
+    }
+    sweep(t);
+    t.set(4, 1, 0, "minecraft:air");
+    await t.wait(5);
+    t.equal(`${t.count(3, 0, -1, 5, 2, 1, button)} ${t.dropped(button)}`, "0 6", "buttons without the stone");
+    t.set(-4, 0, 0, `${COFFEE}slab`);
+    await put(t, player, button, [-4, 0, 0], Direction.Up, "west");
+    t.equal(t.block(-4, 1, 0).typeId, "minecraft:air", "a button on a slab");
+}, { ticks: 1200 });
+
+test("pressure plates", async (t) => {
+    const plate = `${COFFEE}pressure_plate`, player = t.player(0, 0, 0);
+    await t.wait(10);
+    await put(t, player, plate, [0, -1, 3], Direction.Up, "south", 1);
+    t.equal(t.block(0, 0, 3).typeId, plate, "a plate on the ground");
+    t.set(0, 0, 4, "minecraft:redstone_lamp");
+    const lit = () => t.block(0, 0, 4).typeId === "minecraft:lit_redstone_lamp";
+    await t.wait(10);
+    t.ok(!lit() && !state(t.block(0, 0, 3), "pressed"), "nobody is on it");
+    /** @type {[string, () => void, () => void][]} */
+    const visitors = [
+        ["a player", () => player.teleport(t.at(0.5, 0, 3.5)), () => player.teleport(t.at(0.5, 0, 0.5))],
+        ["a player at the edge", () => player.teleport(t.at(0.5, 0, 2.9)), () => player.teleport(t.at(0.5, 0, 0.5))],
+        ["an item", () => t.dimension.spawnItem(new ItemStack("minecraft:dirt"), t.at(0.5, 0.5, 3.5)).clearVelocity(), () => sweep(t)],
+        ["a pig", () => t.spawn("minecraft:pig", 0, 0, 3), () => t.entities("minecraft:pig").forEach((pig) => pig.remove())],
+    ];
+    for (const [what, arrive, leave] of visitors) {
+        arrive();
+        let start = system.currentTick;
+        await t.until(() => state(t.block(0, 0, 3), "pressed"), 40, `${what} presses it`);
+        const down = system.currentTick - start;
+        await t.wait(4);
+        t.ok(lit(), `the lamp shines because of ${what}`);
+        leave();
+        start = system.currentTick;
+        await t.until(() => !state(t.block(0, 0, 3), "pressed"), 40, `${what} is gone`);
+        t.log(what, "down after", down, "up after", system.currentTick - start);
+        await t.wait(6);
+        t.ok(!lit(), "the lamp is off");
+    }
+    sweep(t);
+    t.set(0, -1, 3, "minecraft:air");
+    await t.wait(4);
+    t.equal(`${t.block(0, 0, 3).typeId} ${t.dropped(plate)}`, "minecraft:air 1", "without ground");
+    t.set(3, 0, 0, `${COFFEE}fence`);
+    await put(t, player, plate, [3, 0, 0], Direction.Up, "east", 1);
+    t.equal(t.block(3, 1, 0).typeId, plate, "a plate on a fence, as a table");
+}, { ticks: 1200 });
+
+// ---- leaves and trees
+
+/** A tree like in the wild. */
+function plant(t, x, z) {
+    for (let y = 0; y < 3; y++) t.set(x, y, z, LOG);
+    for (const [dx, y, dz] of [[1, 1, 0], [-1, 1, 0], [0, 1, 1], [0, 1, -1], [1, 1, 1], [1, 2, 0], [-1, 2, 0], [0, 2, 1], [0, 2, -1], [0, 3, 0]]) t.set(x + dx, y, z + dz, LEAVES, { [`${Q}natural`]: true });
+}
+const leavesAt = (t, x, z) => t.count(x - 2, 0, z - 2, x + 2, 5, z + 2, LEAVES);
+
+test("leaves fall when the trunk is gone, and not before", async (t) => {
+    const player = t.player(0, 0, 0);
+    await t.wait(10);
+    plant(t, 0, 3);
+    plant(t, 10, 3);
+    plant(t, -10, 3);
+    // leaves that somebody put down, and some that hold on to another tree
+    t.set(-10, 4, 3, LEAVES);
+    await put(t, player, LEAVES, [0, -1, -3], Direction.Up, "north", 1);
+    t.equal(`${t.block(0, 0, -3).typeId} ${state(t.block(0, 0, -3), "natural")}`, `${LEAVES} false`, "leaves that a player puts down");
+    container(player).clearAll();
+    await t.wait(40);
+    t.equal([0, 10, -10].map((x) => leavesAt(t, x, 3)).join(), "10,10,11", "leaves of trees that nobody touches");
+    // only some of the trunk: the rest still holds them
+    await mine(t, player, 0, 0, 3);
+    const loose = () => { let n = 0; for (let dx = -1; dx <= 1; dx++) for (let y = 1; y <= 3; y++) for (let dz = -1; dz <= 1; dz++) { const block = t.block(dx, y, 3 + dz); if (block.typeId === LEAVES && state(block, "loose")) n++; } return n; };
+    t.log("leaves that look for a log after the lowest one is gone", loose());
+    for (let y = 0; y < 3; y++) t.set(-10, y, 3, "minecraft:air");
+    await t.wait(950);
+    t.equal(`${leavesAt(t, 0, 3)} ${loose()}`, "10 0", "leaves while there is still a log");
+    t.equal(`${leavesAt(t, -10, 3)} ${t.block(-10, 4, 3).typeId}`, `1 ${LEAVES}`, "leaves without a trunk");
+    const near = (type) => t.dimension.getEntities({ type: "minecraft:item", location: t.at(-10, 0, 3), maxDistance: 6 }).map((entity) => entity.getComponent("minecraft:item").itemStack).filter((stack) => stack.typeId === type).reduce((sum, stack) => sum + stack.amount, 0);
+    t.log("10 leaves left", near(BERRIES), "berries,", near(SAPLING), "saplings,", near("minecraft:stick"), "sticks");
+    t.ok(near(BERRIES) >= 10 && near(BERRIES) <= 20, `${near(BERRIES)} berries of 10 leaves`);
+    t.equal(leavesAt(t, 10, 3), 10, "the tree beside it");
+    t.equal(t.block(0, 0, -3).typeId, LEAVES, "leaves that a player put down");
+}, { ticks: 1600 });
+
+test("what leaves give", async (t) => {
+    const player = t.player(0, 0, 0);
+    await t.wait(10);
+    const tools = { hand: [undefined], shears: ["minecraft:shears"], silk: ["minecraft:iron_hoe", "silk_touch", 1], fortune: ["minecraft:iron_hoe", "fortune", 3] }, result = {};
+    for (const [name, [tool, enchantment, level]] of Object.entries(tools)) {
+        const sum = { berries: 0, leaves: 0, saplings: 0, sticks: 0 };
+        for (let i = 0; i < 24; i++) {
+            t.set(0, 0, 2, LEAVES);
+            const stack = tool && new ItemStack(tool);
+            if (enchantment) stack.getComponent("minecraft:enchantable").addEnchantment({ type: new EnchantmentType(enchantment), level });
+            container(player).setItem(0, stack);
+            await t.wait(2);
+            await mine(t, player, 0, 0, 2, 60);
+            await t.wait(3);
+            for (const [what, type] of Object.entries({ berries: BERRIES, leaves: LEAVES, saplings: SAPLING, sticks: "minecraft:stick" })) sum[what] += t.dropped(type) + t.carried(player, type);
+            sweep(t);
+            container(player).clearAll();
+        }
+        result[name] = sum;
+    }
+    t.log("of 24 blocks", result);
+    t.ok(result.hand.berries >= 24 && result.hand.berries <= 48 && result.hand.leaves === 0, `a hand gets ${JSON.stringify(result.hand)}`);
+    for (const name of ["shears", "silk"]) t.equal(JSON.stringify(result[name]), JSON.stringify({ berries: 0, leaves: 24, saplings: 0, sticks: 0 }), name);
+    t.ok(result.fortune.berries > 36 && result.fortune.leaves === 0, `Fortune gets ${JSON.stringify(result.fortune)}`);
+}, { ticks: 3600 });
+
+/** Whether what stands there is a whole coffee tree, and what is wrong with it if not. */
+function judge(t, x, z) {
+    let high = 0;
+    while (t.block(x, high, z).typeId === LOG) high++;
+    const leaves = [];
+    for (let y = 0; y < 6; y++) for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) if (t.block(x + dx, y, z + dz).typeId === LEAVES) leaves.push([dx, y, dz].join());
+    const has = (...at) => leaves.includes(at.join());
+    const sides = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    const wrong = (high !== 2 && high !== 3) || !has(0, high, 0) || !sides.every(([dx, dz]) => has(dx, 1, dz)) || (high === 3 && !sides.every(([dx, dz]) => has(dx, 2, dz))) || leaves.length < 6 || leaves.length > 14
+        || leaves.some((at) => !state(t.block(...at.split(",").map(Number).map((n, i) => n + [x, 0, z][i])), "natural"));
+    return { high, count: leaves.length, shape: leaves.sort().join(" "), wrong };
+}
+
+test("saplings grow with bone meal", async (t) => {
+    const player = t.player(0, 0, 0), shapes = new Set(), sizes = {};
+    await t.wait(10);
+    for (let i = 0; i < 14; i++) {
+        t.fill(-1, 0, 2, 3, 5, 6, "minecraft:air");
+        t.set(1, -1, 4, "minecraft:grass_block");
+        await put(t, player, SAPLING, [1, -1, 4], Direction.Up, "south", 1);
+        t.equal(t.block(1, 0, 4).typeId, SAPLING, "a sapling on grass");
+        let used = 0;
+        for (; used < 40 && t.block(1, 0, 4).typeId === SAPLING; used++) await put(t, player, new ItemStack("minecraft:bone_meal", 2), [1, 0, 4], Direction.Up, "south");
+        const tree = judge(t, 1, 4);
+        t.ok(!tree.wrong, `a tree looks wrong: ${JSON.stringify(tree)}`);
+        shapes.add(tree.shape);
+        sizes[`${tree.high} logs`] = (sizes[`${tree.high} logs`] ?? 0) + 1;
+        if (i === 0) t.equal(container(player).getItem(0).amount, 1, "bone meal that is left");
+    }
+    t.log(shapes.size, "different trees of 14", sizes);
+    t.ok(shapes.size > 7 && Object.keys(sizes).length === 2, "the trees are all the same");
+    // no room
+    t.fill(-1, 0, 2, 3, 5, 6, "minecraft:air");
+    t.set(1, 0, 4, SAPLING);
+    t.set(1, 2, 4, "minecraft:stone");
+    for (let i = 0; i < 12; i++) await put(t, player, "minecraft:bone_meal", [1, 0, 4], Direction.Up, "south");
+    t.equal(`${t.block(1, 0, 4).typeId} ${t.block(1, 2, 4).typeId}`, `${SAPLING} minecraft:stone`, "a sapling without room");
+    // just enough for the small one
+    t.set(1, 2, 4, "minecraft:air");
+    t.fill(0, 3, 3, 2, 3, 5, "minecraft:stone");
+    for (let i = 0; i < 30 && t.block(1, 0, 4).typeId === SAPLING; i++) await put(t, player, "minecraft:bone_meal", [1, 0, 4], Direction.Up, "south");
+    t.equal(`${judge(t, 1, 4).high} ${judge(t, 1, 4).wrong}`, "2 false", "a tree below a ceiling");
+    // where it stays, and where it doesn't
+    await put(t, player, SAPLING, [-4, -1, 0], Direction.Up, "west", 1);
+    t.set(-5, -1, 1, "minecraft:stone");
+    await put(t, player, SAPLING, [-5, -1, 1], Direction.Up, "west", 1);
+    t.equal(t.block(-5, 0, 1).typeId, "minecraft:air", "a sapling on stone");
+}, { ticks: 6000 });
+
+test("saplings grow by themselves where it is light", async (t) => {
+    t.fill(-20, 0, -20, 20, 0, 20, "minecraft:air");
+    for (let i = 0; i < 9; i++) {
+        t.set((i % 3) * 6, 0, Math.floor(i / 3) * 6, SAPLING);
+        // these are in the dark
+        t.fill(-14 + (i % 3) * 4 - 1, 0, Math.floor(i / 3) * 4 - 1, -14 + (i % 3) * 4 + 1, 1, Math.floor(i / 3) * 4 + 1, "minecraft:stone");
+        t.set(-14 + (i % 3) * 4, 0, Math.floor(i / 3) * 4, SAPLING);
+    }
+    t.dimension.runCommand("gamerule randomtickspeed 200");
+    t.cleanup.push(() => t.dimension.runCommand("gamerule randomtickspeed 1"));
+    const grown = () => Array.from({ length: 9 }, (_, i) => t.block((i % 3) * 6, 0, Math.floor(i / 3) * 6).typeId).filter((type) => type === LOG).length;
+    await t.until(() => grown() === 9, 900, `9 saplings grow, ${grown()} did`).catch((error) => t.log(String(error), grown()));
+    t.dimension.runCommand("gamerule randomtickspeed 1");
+    t.ok(grown() >= 7, `${grown()} of 9 saplings grew`);
+    for (let i = 0; i < 9; i++) {
+        const tree = judge(t, (i % 3) * 6, Math.floor(i / 3) * 6);
+        t.ok(!tree.high || !tree.wrong, `a tree looks wrong: ${JSON.stringify(tree)}`);
+        t.equal(t.block(-14 + (i % 3) * 4, 0, Math.floor(i / 3) * 4).typeId, SAPLING, "a sapling in the dark");
+    }
+}, { ticks: 1400, alone: true });
+
+test("coffee wood in water, in pots and on pistons", async (t) => {
+    const result = {};
+    for (const [i, name] of ["slab", "stairs", "fence", "fence_gate", "trapdoor", "door", "pressure_plate", "button", "leaves", "sapling"].entries()) {
+        const x = i * 3 - 14;
+        t.set(x, 0, 0, name === "leaves" ? "minecraft:red_poplar_leaves" : POPLAR + name);
+        t.set(x, 0, 4, COFFEE + name);
+        result[name] = [0, 4].map((z) => `${t.block(x, 0, z).canContainLiquid(LiquidType.Water)} ${t.block(x, 0, z).canBeDestroyedByLiquidSpread(LiquidType.Water)}`).join(" / ");
+    }
+    t.log("holds water, washed away", result);
+    const player = t.player(0, 0, 10);
+    await t.wait(10);
+    t.set(0, 0, 12, "minecraft:flower_pot");
+    await put(t, player, SAPLING, [0, 0, 12], Direction.Up, "south");
+    t.log("the sapling in a pot:", container(player).getItem(0)?.amount, t.block(0, 0, 12).getItemStack(1, true)?.typeId);
+    t.equal(container(player).getItem(0)?.amount, 15, "saplings that are left after one is in a pot");
+    for (const [i, name] of ["planks", "log", "leaves", "door", "pressure_plate", "sapling"].entries()) {
+        const x = i * 4 - 12;
+        t.set(x, 0, 20, "minecraft:piston", { facing_direction: 3 });
+        t.set(x, 0, 19, name === "door" ? "minecraft:air" : COFFEE + name);
+        if (name === "door") await put(t, player, `${COFFEE}door`, [x, -1, 19], Direction.Up, "south", 1);
+        t.set(x, 1, 20, "minecraft:redstone_block");
+    }
+    await t.wait(10);
+    t.log("pushed", ["planks", "log", "leaves", "door", "pressure_plate", "sapling"].map((name, i) => `${name}: ${t.block(i * 4 - 12, 0, 19).typeId.split(":")[1]} ${t.block(i * 4 - 12, 0, 18).typeId.split(":")[1]} ${t.dropped(COFFEE + name)}`));
+    t.equal(t.block(-12, 0, 18).typeId, PLANKS, "planks that were pushed");
+}, { ticks: 900 });
