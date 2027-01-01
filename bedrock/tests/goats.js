@@ -197,7 +197,8 @@ for (const [name, type, x, screams] of /** @type {[string, string, number, boole
     const one = await own(t, p, screams ? await goat(t, -2, 0, "minecraft:born_screamer") : await goat(t, -2, 0));
     protect(p);
     const other = t.spawn(`minecraft:${type}`, x, 0, 0, { spawnEvent: "minecraft:as_adult" });
-    const { log, heads, health, blows } = await fight(t, one, other, 600);
+    // Some of them wear armor, and take longer
+    const { log, heads, health, blows } = await fight(t, one, other, 900);
     t.log("hits", log, "lowers its head", heads, "health", health, blows, "experience", t.entities("minecraft:xp_orb").length);
     t.ok(!other.isValid, "it doesn't win");
     t.ok(log.length && log.length <= 7 && log.every((ram) => ram.who === type), "a few rams are enough");
@@ -206,7 +207,7 @@ for (const [name, type, x, screams] of /** @type {[string, string, number, boole
     t.ok(log.slice(0, 3).every((ram) => ram.flew >= 4.5 && ram.flew <= 8), "they fly far away");
     t.ok(log.every((ram) => heads.some((tick) => tick < ram.tick && tick > ram.tick - 60)), "it lowers its head");
     t.ok(health > 0, "it doesn't survive");
-}, { ticks: 900 });
+}, { ticks: 1200 });
 
 test("ramming creepers", async (t) => {
     const p = t.player(0, 0, 0), killers = [], start = system.currentTick;
@@ -479,6 +480,7 @@ test("who is left alone", async (t) => {
     await t.wait(100);
     t.equal(rams(list).length, 0, "rams of somebody with a name");
     named.nameTag = "";
+    named.teleport(t.at(6, 0, 0));
     await t.until(() => rams(list).length, 100, "it rams the same one without a name");
     named.remove();
     list.length = 0;
@@ -572,7 +574,12 @@ test("staying goats don't fight", async (t) => {
     await t.wait(2);
     list.length = 0;
     const { x, z } = one.location;
-    await t.wait(200);
+    const way = [];
+    for (let i = 0; i < 100; i++) {
+        await t.wait(2);
+        way.push(`${Math.hypot(one.location.x - x, one.location.z - z).toFixed(2)} ${one.getVelocity().x.toFixed(2)} ${one.getVelocity().y.toFixed(2)} ${distance(one, husk).toFixed(1)}`);
+    }
+    t.log("pushed", way, list.map((hurt) => hurt.tick));
     t.ok(list.some((hurt) => hurt.entity.id === one.id), "nobody hits it");
     t.equal(rams(list).length, 0, "rams while it stays");
     t.log("hit", list.length, "times, and pushed", Math.hypot(one.location.x - x, one.location.z - z));
