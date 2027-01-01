@@ -411,6 +411,20 @@ have a full bucket from an older version, right-click the ground to put the vill
   Everything else costs as much as always. It lasts 3 minutes for a light roast, 6 for a mid roast and 9 for a dark roast.
 - **Panning for gold:** in deserts and mesas, hold right-click with the pan on sand, red sand or gravel. After 2 seconds the block is gone, and sometimes a gold nugget lies there:
   in 1 of 8 blocks in deserts, and in 1 of 4 in mesas, where it can be 2 nuggets. The pan does not wear out. Sneak and right-click to place it on such a block.
+- **Barista:** put a French press near a villager without a job, on the ground or on a counter, and the villager becomes a barista. Baristas buy berries and beans and sell coffee.
+  They do everything that other villagers do: they learn more when you trade, work at their press in the morning and have new goods then, and turn into zombies that you can cure.
+
+  | Level | Buys for 1 emerald | Sells |
+  |---|---|---|
+  | Novice | 12 Coffee Berries | Light Roast Coffee for 2 emeralds |
+  | Apprentice | 6 Light Roast Coffee Beans | Mid Roast Coffee for 4 |
+  | Journeyman | 4 Mid Roast Coffee Beans | Dark Roast Coffee for 6, a Coffee Sapling for 3 |
+  | Expert | 3 Dark Roast Coffee Beans | a Pan for 4, a French Press for 8 |
+  | Master | | 4 Dark Roast Coffee Beans for 7 |
+
+  - With **Villagers and Buckets**, the other mod by the same author, you can carry a barista in a bucket like every villager. Job, level and trades stay as they are.
+  - A barista that you cured gives you better prices for everything except dark roast beans. Otherwise you could get rich by buying them and selling them back.
+  - Baristas alone are no village. They need a bed, a bell or other workstations around them before raids and zombie sieges can happen there.
 - **Tame goats:** feed a goat coffee berries. Each one tames it with a chance of 1 in 3, and you see hearts when it worked. Kids can be tamed too, and the kids of two of your goats are yours from the start.
   - It follows you like a wolf and turns up next to you when it falls too far behind. Right-click it with an empty hand to let it stay where it is, and again to take it along.
   - It rams your enemies: whoever attacks you or your goat, whomever you attack, and monsters within 10 blocks that it can see and reach, creepers too. It lowers its head, runs up and

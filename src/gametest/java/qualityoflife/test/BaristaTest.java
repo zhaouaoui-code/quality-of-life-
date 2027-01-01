@@ -41,9 +41,7 @@ import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.AABB;
@@ -83,7 +81,7 @@ public class BaristaTest {
 		}
 	}
 
-	/** The corner of the café where the barista stands: two blocks wide and three deep, with a counter to the right and a window in front. */
+	/** The corner of a café: two blocks wide, with a counter to the right and a window in front, and beams above so that nobody climbs over them. */
 	private static void counter(GameTestHelper helper) {
 		pen(helper);
 
@@ -95,12 +93,12 @@ public class BaristaTest {
 
 		for (int z = 1; z < 4; z++) {
 			helper.setBlock(4, 1, z, Blocks.OAK_PLANKS);
+			helper.setBlock(4, 3, z, Blocks.OAK_PLANKS);
 		}
 
 		for (int x = 2; x < 4; x++) {
 			helper.setBlock(x, 1, 4, Blocks.OAK_PLANKS);
-			helper.setBlock(x, 1, 5, Blocks.OAK_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP));
-			helper.setBlock(x, 3, 5, Blocks.OAK_PLANKS);
+			helper.setBlock(x, 3, 4, Blocks.OAK_PLANKS);
 		}
 
 		helper.setBlock(2, 1, 1, Blocks.CHEST);
@@ -129,6 +127,13 @@ public class BaristaTest {
 	private static GameTestSequence whenItWorksAt(GameTestHelper helper, Villager villager, BlockPos press) {
 		return helper.startSequence().thenWaitUntil(() -> helper.assertTrue(worksAt(helper, villager, press),
 				"It is " + villager.getVillagerData() + " at " + villager.getBrain().getMemory(MemoryModuleType.JOB_SITE)));
+	}
+
+	/** For the messages of tests that fail. */
+	private static String describe(Villager villager) {
+		return villager.getVillagerData() + " with " + villager.getVillagerXp() + " experience at " + villager.position() + ", " + villager.getBrain().getActiveActivities() + ", job at "
+				+ villager.getBrain().getMemory(MemoryModuleType.JOB_SITE) + ", worked " + villager.getBrain().getMemory(MemoryModuleType.LAST_WORKED_AT_POI) + ", trades "
+				+ villager.getOffers().stream().map(offer -> name(offer.getResult()) + " " + offer.getUses() + "/" + offer.getMaxUses()).toList();
 	}
 
 	private static String name(ItemStack stack) {
@@ -231,7 +236,7 @@ public class BaristaTest {
 	private static void restock(GameTestHelper helper, Villager barista, BlockPos press) {
 		helper.onEachTick(() -> barista.getBrain().setActiveActivityIfPossible(Activity.WORK));
 		whenItWorksAt(helper, barista, press).thenExecute(() -> barista.getOffers().forEach(MerchantOffer::setToOutOfStock))
-				.thenWaitUntil(() -> helper.assertTrue(barista.getOffers().stream().noneMatch(MerchantOffer::isOutOfStock), "There is nothing new to buy"))
+				.thenWaitUntil(() -> helper.assertTrue(barista.getOffers().stream().noneMatch(MerchantOffer::isOutOfStock), "There is nothing new to buy: " + describe(barista)))
 				.thenExecute(() -> helper.assertTrue(barista.getBrain().hasMemoryValue(MemoryModuleType.LAST_WORKED_AT_POI), "It restocked without working")).thenSucceed();
 	}
 
@@ -247,7 +252,7 @@ public class BaristaTest {
 		counter(helper);
 		Villager barista = barista(helper, POST);
 		Vec3 corner = helper.absoluteVec(new Vec3(2.0, 1.0, 1.0));
-		AABB behind = new AABB(corner, helper.absoluteVec(new Vec3(4.0, 5.0, 5.0)));
+		AABB behind = new AABB(corner, helper.absoluteVec(new Vec3(4.0, 3.0, 4.0)));
 		helper.onEachTick(() -> helper.assertTrue(behind.contains(barista.position()), "It got out to " + barista.position().subtract(corner)));
 		restock(helper, barista, PRESS_ON_COUNTER);
 	}
@@ -294,7 +299,7 @@ public class BaristaTest {
 			}
 		}
 
-		helper.fail("It doesn't sell " + result);
+		helper.fail("It doesn't sell " + result + ": " + describe(barista));
 	}
 
 	@GameTest(maxTicks = 1200)
@@ -335,7 +340,7 @@ public class BaristaTest {
 	public void nobodyGetsRichByBuyingAndSelling(GameTestHelper helper) {
 		pen(helper);
 		Villager barista = helper.spawnWithNoFreeWill(EntityTypes.VILLAGER, MIDDLE);
-		barista.setVillagerData(offeringAll(helper, barista));
+		offerAll(helper, barista);
 		ServerPlayer player = CoffeeTest.player(helper, ItemStack.EMPTY);
 
 		for (boolean loved : new boolean[] {false, true}) {
@@ -378,11 +383,13 @@ public class BaristaTest {
 	}
 
 	/** Gives it the trades of all levels at once. */
-	private static net.minecraft.world.entity.npc.villager.VillagerData offeringAll(GameTestHelper helper, Villager barista) {
+	private static void offerAll(GameTestHelper helper, Villager barista) {
 		MerchantOffers all = new MerchantOffers();
 		TRADES.keySet().forEach(level -> all.addAll(offers(helper, level)));
+		// A new job makes it forget its trades, so they come afterwards.
+		barista.setVillagerData(barista.getVillagerData().withType(helper.getLevel().registryAccess(), VillagerType.SAVANNA)
+				.withProfession(helper.getLevel().registryAccess(), Barista.PROFESSION).withLevel(5));
 		barista.setOffers(all);
-		return barista.getVillagerData().withProfession(helper.getLevel().registryAccess(), Barista.PROFESSION).withLevel(5);
 	}
 
 	// What can happen to it
@@ -394,7 +401,7 @@ public class BaristaTest {
 		Villager barista = barista(helper, MIDDLE);
 		List<Villager> loaded = new ArrayList<>();
 		whenItWorksAt(helper, barista, PRESS).thenExecute(() -> {
-			barista.setVillagerData(offeringAll(helper, barista));
+			offerAll(helper, barista);
 			barista.setVillagerXp(260);
 			barista.getOffers().getFirst().increaseUses();
 			CompoundTag before = save(barista);
@@ -416,7 +423,7 @@ public class BaristaTest {
 	public void zombiesAndGoldenApplesChangeNothing(GameTestHelper helper) {
 		pen(helper);
 		Villager barista = helper.spawnWithNoFreeWill(EntityTypes.VILLAGER, MIDDLE);
-		barista.setVillagerData(offeringAll(helper, barista).withType(helper.getLevel().registryAccess(), VillagerType.SAVANNA));
+		offerAll(helper, barista);
 		barista.setVillagerXp(260);
 		ServerPlayer player = CoffeeTest.player(helper, new ItemStack(Items.GOLDEN_APPLE));
 		helper.assertTrue(helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, MIDDLE.east()).convertVillagerToZombieVillager(helper.getLevel(), barista), "It did not turn into a zombie");

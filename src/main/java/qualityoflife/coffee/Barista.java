@@ -67,6 +67,8 @@ public final class Barista {
 		barista.setYBodyRot(facing.toYRot());
 		barista.setVillagerData(barista.getVillagerData().withType(level.registryAccess(), VillagerType.SAVANNA).withProfession(level.registryAccess(), PROFESSION));
 		barista.setVillagerDataFinalized(true);
+		// The brain was made before there was a job, and would never go to work.
+		barista.refreshBrain(level.getLevel());
 		// Without any experience it would forget its job before it gets to the press.
 		barista.setVillagerXp(1);
 		barista.setPersistenceRequired();

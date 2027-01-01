@@ -3,6 +3,7 @@ package qualityoflife.test;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import com.mojang.blaze3d.platform.InputConstants;
@@ -102,6 +103,8 @@ public class BaristaPlaythroughTest extends Playthrough {
 		command("time set 3000");
 		command("weather clear");
 		command("fill -14 " + FLOOR + " -12 14 " + (FLOOR + 8) + " 14 air");
+		// It turns into dirt below a wall.
+		command("fill -14 " + (FLOOR - 1) + " -12 14 " + (FLOOR - 1) + " 14 grass_block");
 		server(level -> level.getEntitiesOfClass(Entity.class, new AABB(BlockPos.ZERO.atY(FLOOR)).inflate(60.0), entity -> entity != player()).forEach(Entity::discard));
 		context.waitTicks(3);
 	}
@@ -115,6 +118,12 @@ public class BaristaPlaythroughTest extends Playthrough {
 		command("fill -3 " + (FLOOR + 3) + " 5 4 " + (FLOOR + 3) + " 5 quality_of_life:coffee_slab");
 		command("setblock 1 " + FLOOR + " 2 quality_of_life:stripped_coffee_log");
 		command("setblock 1 " + (FLOOR + 1) + " 2 quality_of_life:french_press[facing=north]");
+	}
+
+	/** Walls that nobody sees, around these blocks. */
+	private void pen(int fromX, int toX, int z) {
+		command("fill " + (fromX - 1) + " " + FLOOR + " " + (z - 1) + " " + (toX + 1) + " " + (FLOOR + 1) + " " + (z + 1) + " barrier keep");
+		command("fill " + fromX + " " + FLOOR + " " + z + " " + toX + " " + (FLOOR + 1) + " " + z + " air replace barrier");
 	}
 
 	/** In survival mode, with these in the first places of the hotbar. */
@@ -147,9 +156,15 @@ public class BaristaPlaythroughTest extends Playthrough {
 	/** The next pictures of a clip that began with a 0. */
 	private void roll(String name, int ticks) {
 		for (int i = 0; i < ticks; i++) {
+			clearToasts();
 			filmOne(name, this.frames++);
 			context.waitTick();
 		}
+	}
+
+	/** New recipes and advancements would cover the pictures. */
+	private void clearToasts() {
+		context.runOnClient(client -> client.gui.toastManager().clear());
 	}
 
 	/** Looks to the north, and does nothing by itself. */
@@ -170,37 +185,46 @@ public class BaristaPlaythroughTest extends Playthrough {
 				&& villager.getBrain().isMemoryValue(MemoryModuleType.JOB_SITE, GlobalPos.of(level.dimension(), press));
 	}
 
+	private void waitFor(Villager villager, Predicate<ServerLevel> condition, int ticks, String problem) {
+		try {
+			waitUntil(condition, ticks, problem);
+		} catch (AssertionError wrong) {
+			throw new AssertionError(problem + ": " + onServer(level -> villager.getVillagerData() + " at " + villager.position() + ", " + villager.getBrain().getActiveActivities() + ", job at "
+					+ villager.getBrain().getMemory(MemoryModuleType.JOB_SITE) + ", worked " + villager.getBrain().getMemory(MemoryModuleType.LAST_WORKED_AT_POI) + ", removed " + villager.isRemoved()));
+		}
+	}
+
 	// How it looks
 
 	/** Someone puts a press down, and a villager without a job takes it. */
 	private void getTheJob() {
-		clear();
+		stall();
+		command("setblock 1 " + (FLOOR + 1) + " 2 air");
+		pen(-3, 0, 2);
 		Villager villager = onServer(level -> {
-			Villager jobless = spawn(level, EntityTypes.VILLAGER, new Vec3(-2.5, FLOOR, 2.5), 180.0F);
+			Villager jobless = spawn(level, EntityTypes.VILLAGER, new Vec3(-2.0, FLOOR, 2.5), 180.0F);
 			jobless.setVillagerData(jobless.getVillagerData().withType(level.registryAccess(), VillagerType.SAVANNA));
 			return jobless;
 		});
-		// So that it stays in the picture.
-		command("fill -4 " + FLOOR + " 1 4 " + FLOOR + " 4 barrier hollow");
-		command("fill -4 " + (FLOOR + 1) + " 1 4 " + (FLOOR + 1) + " 4 barrier hollow");
-		command("fill -3 " + FLOOR + " 2 3 " + (FLOOR + 1) + " 3 air");
-		watch(new Vec3(0.3, FLOOR + 2.0, -2.2), new Vec3(0.3, FLOOR + 0.9, 2.6));
+		watch(new Vec3(-0.4, FLOOR + 1.9, -1.1), new Vec3(-0.4, FLOOR + 1.0, 2.5));
 		context.getInput().pressKey(InputConstants.KEY_F1);
 		this.frames = 0;
 		String clip = "barista-gets-the-job";
-		roll(clip, 12);
-		command("setblock 2 " + FLOOR + " 2 quality_of_life:french_press[facing=north]");
+		roll(clip, 16);
+		command("setblock 1 " + (FLOOR + 1) + " 2 quality_of_life:french_press[facing=north]");
 		boolean works = false;
 
 		for (int i = 0; i < 300 && !works; i++) {
-			filmOne(clip, this.frames++);
-			context.waitTicks(2);
-			works = onServer(level -> worksAt(level, villager, new BlockPos(2, FLOOR, 2)));
+			roll(clip, 1);
+			context.waitTick();
+			works = onServer(level -> worksAt(level, villager, PRESS.above()));
 		}
 
 		roll(clip, 50);
 		context.getInput().pressKey(InputConstants.KEY_F1);
 		check(works, "It is still " + onServer(level -> villager.getVillagerData().toString()));
+		// Until the green stars are gone.
+		context.waitTicks(40);
 	}
 
 	private void photographBarista() {
@@ -268,6 +292,13 @@ public class BaristaPlaythroughTest extends Playthrough {
 		context.waitTicks(3);
 	}
 
+	private void click(String clip, double x, double y) {
+		pointAt(x, y);
+		roll(clip, 5);
+		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+		roll(clip, 9);
+	}
+
 	private static List<String> names(List<MerchantOffer> offers) {
 		return offers.stream().map(offer -> offer.getCostA() + " for " + offer.getResult()).toList();
 	}
@@ -278,6 +309,7 @@ public class BaristaPlaythroughTest extends Playthrough {
 		context.waitTicks(5);
 		context.getInput().setCursorPos(5.0, 5.0);
 		context.waitTicks(3);
+		clearToasts();
 		String title = context.computeOnClient(client -> client.gui.screen().getTitle().getString());
 		check(title.equals("Barista"), "The window says " + title);
 	}
@@ -292,6 +324,7 @@ public class BaristaPlaythroughTest extends Playthrough {
 		stall();
 		Villager barista = onServer(level -> barista(level, POST, 1));
 		stand(0.5, 0.1, POST.add(0.0, 1.35, 0.0), new ItemStack(Coffee.BEANS.get(Roast.BERRY), 24), new ItemStack(Items.EMERALD, 3));
+		clearToasts();
 		photographWithHud("barista-from-the-customer");
 		openTrades();
 		photographWithHud("barista-trading-window");
@@ -301,22 +334,18 @@ public class BaristaPlaythroughTest extends Playthrough {
 		String clip = "barista-trading";
 		roll(clip, 8);
 
+		// Everything at once: 24 berries are 2 emeralds, and with the 3 that is enough for 2 coffees.
 		for (int offer : new int[] {1 - coffee, coffee}) {
-			pointAt(40.0, 28.0 + 20.0 * offer);
-			roll(clip, 6);
-			context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
-			roll(clip, 12);
-			pointAt(228.0, 45.0);
-			roll(clip, 10);
-			context.getInput().holdShift();
-			context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
-			context.getInput().releaseShift();
-			roll(clip, 14);
+			click(clip, 40.0, 28.0 + 20.0 * offer);
+			click(clip, 228.0, 45.0);
+			click(clip, 228.0, 45.0);
+			// The first places of the inventory.
+			click(clip, offer == coffee ? 134.0 : 116.0, 92.0);
 		}
 
 		pointAt(0.0, -20.0);
+		roll(clip, 12);
 		photographWithHud("barista-after-trading");
-		// Everything that they have for it at once: 24 berries are 2 emeralds, and with the 3 that is enough for 2 coffees.
 		server(level -> check(player().getInventory().countItem(LIGHT_COFFEE) == 2 && player().getInventory().countItem(Coffee.BEANS.get(Roast.BERRY)) == 0,
 				"They have " + player().getInventory().countItem(LIGHT_COFFEE) + " coffees and " + player().getInventory().countItem(Coffee.BEANS.get(Roast.BERRY)) + " berries"));
 		closeTrades();
@@ -357,42 +386,41 @@ public class BaristaPlaythroughTest extends Playthrough {
 	/** In the morning they work, and have everything again. */
 	private void work() {
 		stall();
-		command("fill -1 " + FLOOR + " 1 2 " + (FLOOR + 1) + " 4 barrier hollow");
-		command("fill 0 " + FLOOR + " 2 0 " + (FLOOR + 1) + " 3 air");
-		command("setblock 1 " + FLOOR + " 2 quality_of_life:stripped_coffee_log");
-		command("setblock 1 " + (FLOOR + 1) + " 2 quality_of_life:french_press[facing=north]");
+		pen(0, 0, 2);
 		Villager barista = onServer(level -> {
 			Villager worker = barista(level, POST, 1);
 			worker.setNoAi(false);
 			worker.getOffers().forEach(MerchantOffer::setToOutOfStock);
 			return worker;
 		});
-		watch(POST.add(-1.2, 1.9, -2.4), POST.add(0.4, 1.0, 0.0));
-		waitUntil(level -> worksAt(level, barista, PRESS.above()), 400, "It doesn't find the press");
+		watch(POST.add(-1.0, 1.9, -2.3), POST.add(0.4, 1.0, 0.0));
+		waitFor(barista, level -> worksAt(level, barista, PRESS.above()), 400, "It doesn't find the press");
+		waitFor(barista, level -> barista.getBrain().hasMemoryValue(MemoryModuleType.LAST_WORKED_AT_POI), 3000, "It doesn't work");
 		context.getInput().pressKey(InputConstants.KEY_F1);
-		film("barista-at-work", 100, 1);
+		film("barista-at-work", 60, 1);
 		context.getInput().pressKey(InputConstants.KEY_F1);
-		waitUntil(level -> barista.getOffers().stream().noneMatch(MerchantOffer::isOutOfStock), 3000, "It doesn't restock");
-		check(onServer(level -> barista.getBrain().hasMemoryValue(MemoryModuleType.LAST_WORKED_AT_POI)), "It restocked without working");
+		waitFor(barista, level -> barista.getOffers().stream().noneMatch(MerchantOffer::isOutOfStock), 1000, "It doesn't restock");
 	}
 
 	private void bringBadOmen() {
 		clear();
 		command("setblock 1 " + FLOOR + " 2 quality_of_life:french_press");
+		pen(0, 0, 2);
 		Villager barista = onServer(level -> {
 			Villager worker = barista(level, POST, 1);
 			worker.setNoAi(false);
 			return worker;
 		});
 		stand(0.5, -1.5, POST);
-		waitUntil(level -> worksAt(level, barista, PRESS), 400, "It doesn't find the press");
+		waitFor(barista, level -> worksAt(level, barista, PRESS), 400, "It doesn't find the press");
 		command("effect give @p bad_omen 1000");
 		context.waitTicks(60);
 		check(onServer(level -> player().hasEffect(MobEffects.BAD_OMEN) && !player().hasEffect(MobEffects.RAID_OMEN)), "A raid would start in a café");
 		// To be sure that this finds raids at all.
 		command("setblock -3 " + FLOOR + " 2 lectern");
-		Villager librarian = onServer(level -> spawn(level, EntityTypes.VILLAGER, new Vec3(-2.5, FLOOR, 1.5), 180.0F));
-		waitUntil(level -> librarian.getVillagerData().profession().is(VillagerProfession.LIBRARIAN) && player().hasEffect(MobEffects.RAID_OMEN), 600, "There is no raid in a village either");
+		pen(-2, -2, 2);
+		Villager librarian = onServer(level -> spawn(level, EntityTypes.VILLAGER, new Vec3(-1.5, FLOOR, 2.5), 180.0F));
+		waitFor(librarian, level -> librarian.getVillagerData().profession().is(VillagerProfession.LIBRARIAN) && player().hasEffect(MobEffects.RAID_OMEN), 600, "There is no raid in a village either");
 		command("effect clear @p");
 	}
 
@@ -432,6 +460,7 @@ public class BaristaPlaythroughTest extends Playthrough {
 		String before = traded();
 		stand(0.5, -0.1, POST.add(0.0, 1.3, 0.0), new ItemStack(Items.BUCKET));
 		this.frames = 0;
+		clearToasts();
 		String clip = "barista-in-a-bucket";
 		roll(clip, 14);
 		context.getInput().pressKey(options -> options.keyUse);
@@ -450,7 +479,7 @@ public class BaristaPlaythroughTest extends Playthrough {
 		// It looks for a press again when it can think.
 		Villager barista = onServer(level -> villagers(level).getFirst());
 		server(level -> barista.setNoAi(false));
-		waitUntil(level -> worksAt(level, barista, PRESS.above()), 600, "It doesn't go back to work");
+		waitFor(barista, level -> worksAt(level, barista, PRESS.above()), 600, "It doesn't go back to work");
 	}
 
 	private String fillBucket() {
