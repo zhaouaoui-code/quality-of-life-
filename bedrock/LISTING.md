@@ -14,8 +14,8 @@ For CurseForge (game: Minecraft Bedrock, class: Addons).
 
 ## Description
 
-**Armors, Mushrooms, and Conveniences** adds things that feel like they belong in vanilla. This is the Bedrock version of the Java mod. It works on
-phones, tablets, Windows and Realms, alone and with friends, and needs **no experiments**.
+**Armors, Mushrooms, and Conveniences** adds things that feel like they belong in vanilla. This is the Bedrock version of the Java mod. It is made
+for phones, tablets, computers and consoles, alone or with friends, and needs **no experiments**.
 
 ### Mushrooms with a life of their own
 
