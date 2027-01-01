@@ -25,6 +25,7 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.OwnableEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.animal.goat.Goat;
 import net.minecraft.world.entity.player.ChatVisiblity;
@@ -51,6 +52,8 @@ public class GoatPlaythroughTest extends Playthrough {
 	/** Half of how long and wide the level place on the meadow is. */
 	private static final int LENGTH = 18;
 	private static final int WIDTH = 9;
+	/** More don't fit on the sheet of a clip. */
+	private static final int MOST_PICTURES = 190;
 
 	/** The middle of the place, on top of the ground. */
 	private BlockPos place;
@@ -218,7 +221,10 @@ public class GoatPlaythroughTest extends Playthrough {
 	/** The next pictures of a clip that began with a 0. */
 	private void roll(String name, int ticks) {
 		for (int i = 0; i < ticks; i++) {
-			filmOne(name, this.frames++);
+			if (this.frames < MOST_PICTURES) {
+				filmOne(name, this.frames++);
+			}
+
 			context.waitTick();
 		}
 	}
@@ -266,12 +272,18 @@ public class GoatPlaythroughTest extends Playthrough {
 		stand(at(0.0, 0.0, -2.0), at(0.0, 0.8, 0.8), new ItemStack(BERRIES, 64));
 		// Until the game has told everything about the new recipes.
 		context.waitTicks(140);
-		Goat goat = onServer(level -> goat(level, 0.0, 0.8, 200.0F));
+		Goat goat = onServer(level -> {
+			Goat wild = goat(level, 0.0, 0.8, 200.0F);
+			// Or it would walk away between two berries.
+			wild.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.0);
+			return wild;
+		});
 		context.waitTicks(4);
 		this.frames = 0;
 		int berries = 0;
 
-		while (!onServer(level -> goat.hasAttached(TameGoats.TAME)) && berries < 12) {
+		// So many that it is never just bad luck.
+		while (!onServer(level -> goat.hasAttached(TameGoats.TAME)) && berries < 40) {
 			lookAt(onServer(level -> goat.position().add(0.0, 0.9, 0.0)));
 			roll("goat-taming", 4);
 			context.getInput().pressKey(options -> options.keyUse);
@@ -280,11 +292,12 @@ public class GoatPlaythroughTest extends Playthrough {
 		}
 
 		roll("goat-taming", 24);
-		int used = berries;
-		System.out.println("PLAYTHROUGH measured: " + berries + " berries tamed a goat");
+		int clicks = berries;
 		server(level -> {
+			int used = 64 - player().getMainHandItem().getCount();
+			System.out.println("PLAYTHROUGH measured: " + used + " berries tamed a goat");
 			check(((OwnableEntity) goat).getOwner() == player(), "It doesn't belong to the player");
-			check(player().getMainHandItem().getCount() == 64 - used, "There are " + player().getMainHandItem() + " left after " + used);
+			check(used == clicks, clicks + " clicks used " + used + " berries");
 		});
 		check(context.computeOnClient(client -> client.level.getEntity(goat.getId()) instanceof OwnableEntity pet && pet.getOwner() == client.player), "The client doesn't know whose goat it is");
 	}
