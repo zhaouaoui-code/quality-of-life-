@@ -893,3 +893,39 @@ test("a slam while gathering lightning", async (t) => {
     await t.wait(3);
     t.equal(describe(inSlot(player)), "thors_hammer_charged charge 3 damage 2", "it slams the ground, but doesn't shoot");
 });
+
+for (const dimension of ["overworld", "nether", "the_end"]) test(`throw above the highest place in ${dimension}`, async (t) => {
+    const { max, min } = t.dimension.heightRange, { x, z } = t.origin;
+    const tries = {};
+    for (const y of [min - 20, min - 5, max - 2, max + 5, max + 80]) {
+        const at = { x: x + 5.5, y, z: z + 0.5 };
+        for (const [name, action] of Object.entries({
+            block: () => t.dimension.getBlock(at)?.typeId, loaded: () => t.dimension.isChunkLoaded(at), entity: () => { const e = t.dimension.spawnEntity("minecraft:armor_stand", at); const there = e.location.y; e.remove(); return there; },
+            item: () => { const e = t.dimension.spawnItem(new ItemStack("minecraft:stick"), at); const there = e.location.y; e.remove(); return there; },
+            ray: () => t.dimension.getBlockFromRay(at, { x: 0, y: -1, z: 0 }, { maxDistance: 100 })?.block.typeId, particle: () => t.dimension.spawnParticle("minecraft:basic_flame_particle", at), sound: () => t.dimension.playSound("random.pop", at),
+        })) {
+            let result;
+            try { result = String(action()); } catch (error) { result = `${error?.constructor?.name ?? ""} ${error}`; }
+            (tries[y] ??= {})[name] = result;
+        }
+    }
+    for (const [y, all] of Object.entries(tries)) t.log("y", y, all);
+    const player = t.player(0, 0, 0);
+    await t.wait(10);
+    await give(t, player, { charge: 2 });
+    player.addEffect("levitation", 600, { amplifier: 0 });
+    for (const y of [max - 4, max + 5]) {
+        player.teleport({ x: x + 0.5, y, z: z + 0.5 });
+        await t.wait(25);
+        await look(t, player, { x: x + 0.5, y: y + 8, z: z + 20 });
+        await press(t, player);
+        const way = [];
+        for (let i = 0; i < 80; i++) {
+            const [hammer] = t.dimension.getEntities({ type: WHOLE, location: player.location, maxDistance: 60 });
+            if (hammer) way.push(`${hammer.location.y.toFixed(1)}/${(hammer.location.z - z).toFixed(1)}`);
+            if (!hammer && i > 3) break;
+            await t.wait(1);
+        }
+        t.log("thrown from", y, "now", player.location.y, "way", way, "has", describe(inSlot(player)));
+    }
+});
