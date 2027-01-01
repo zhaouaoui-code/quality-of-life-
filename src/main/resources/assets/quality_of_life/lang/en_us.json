@@ -333,6 +333,7 @@
   "item.quality_of_life.purest_iron_nugget": "Purest Iron Nugget",
   "item.quality_of_life.purest_iron_ingot": "Purest Iron Ingot",
   "item.quality_of_life.purest_iron_boots": "Purest Iron Boots",
+  "item.quality_of_life.purest_iron_boots.jumps": "Jump again on water, twice",
   "item.quality_of_life.katana": "Katana",
   "tooltip.quality_of_life.katana": "One in each hand: every click hits twice"
 }

@@ -37,6 +37,7 @@
 		"TntBlockMixin",
 		"TwoKatanasMixin",
 		"WardenMixin",
+		"WaterJumpLandingMixin",
 		"WolfMixin",
 		"WorkAtPoiMixin"
 	],
@@ -51,7 +52,8 @@
 		"client.KeyboardInputMixin",
 		"client.LocalPlayerMixin",
 		"client.RecipeDisplayEntryMixin",
-		"client.SkyRendererMixin"
+		"client.SkyRendererMixin",
+		"client.WaterJumpMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

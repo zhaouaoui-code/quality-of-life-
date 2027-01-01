@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/iron_boots_copper_trim",
+  "textures": {
+    "layer0": "quality_of_life:item/purest_iron_boots"
+  }
+}

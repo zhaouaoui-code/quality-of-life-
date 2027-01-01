@@ -1,0 +1,12 @@
+{
+	"required": true,
+	"package": "qualityoflife.test.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"CameraMixin",
+		"ConnectionMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}
