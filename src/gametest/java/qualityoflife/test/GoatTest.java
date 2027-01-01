@@ -1305,8 +1305,8 @@ public class GoatTest {
 			}
 
 			long tick = helper.getTick();
-			String now = "ram " + goat.getBrain().isActive(Activity.RAM) + " target " + type(goat.getBrain().getMemory(MemoryModuleType.ATTACK_TARGET).orElse(null))
-					+ " cooldown " + goat.getBrain().getMemory(MemoryModuleType.RAM_COOLDOWN_TICKS).isPresent() + " rides " + type(goat.getVehicle()) + " | " + TameGoats.TRACE.get(goat) + " | " + TameGoats.CHOICE.get(goat)
+			String now = "ram " + goat.getBrain().isActive(Activity.RAM) + " target " + type(goat.getBrain().hasMemoryValue(MemoryModuleType.ATTACK_TARGET) ? goat.getBrain().getMemory(MemoryModuleType.ATTACK_TARGET).orElse(null) : null)
+					+ " cooldown " + goat.getBrain().hasMemoryValue(MemoryModuleType.RAM_COOLDOWN_TICKS) + " rides " + type(goat.getVehicle()) + " | " + TameGoats.TRACE.get(goat) + " | " + TameGoats.CHOICE.get(goat)
 					+ " | owner hit by " + type(owner.getLastHurtByMob()) + " husk rides " + type(husk.getVehicle()) + " lost " + lost(husk) + " | goat " + at(helper, goat) + " husk " + at(helper, husk) + " boat " + at(helper, boat);
 
 			if (!now.equals(last[0])) {
