@@ -110,7 +110,7 @@ test("recipes that get unlocked", async (t) => {
 
 test("a real player", async (t) => {
     const folder = "tools/client";
-    console.info(`[RUN] cd ${folder} && npm install --ignore-scripts --no-audit --no-fund > /tmp/npm.log 2>&1; tail -3 /tmp/npm.log; cp -r node_modules/raknet-native/prebuilds/linux-5-x64 node_modules/raknet-native/prebuilds/linux-$(uname -r | cut -d. -f1)-x64; node client.js Crafter 2>&1 | head -c 200000`);
+    console.info(`[RUN] cd ${folder} && npm install --ignore-scripts --no-audit --no-fund > /tmp/npm.log 2>&1; tail -3 /tmp/npm.log; node client.js Crafter 2>&1 | head -c 200000`);
     const find = () => world.getAllPlayers().find((one) => one.name === "Crafter");
     await t.until(find, 3000, "joining");
     let p = find();

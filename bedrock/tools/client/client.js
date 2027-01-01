@@ -1,4 +1,6 @@
 // A real player for experiments: does what the tests tell it with messages like "DO craft {...}".
+const rak = require.resolve("bedrock-protocol/src/rak.js");
+require.cache[rak] = { id: rak, filename: rak, loaded: true, exports: require("./nether.js") };
 const { createClient } = require("bedrock-protocol");
 
 const say = (...parts) => console.log("[TEST] note client:", ...parts.map((p) => typeof p === "string" ? p : JSON.stringify(p, (k, v) => typeof v === "bigint" ? String(v) : v)));
@@ -8,6 +10,8 @@ const client = createClient({ host: "127.0.0.1", port: 19132, username: name, of
 client.on("error", (e) => say("error", String(e.message ?? e).slice(0, 300)));
 client.on("kick", (e) => say("kicked", e));
 client.on("close", () => { say("closed"); process.exit(0); });
+// there is no handshake of the game itself any more
+client.on("play_status", (p) => { say("status", p.status); if (p.status === "login_success" && client.status < 3) client.status = 3; });
 client.on("join", () => say("joined"));
 client.on("spawn", () => say("spawned"));
 
