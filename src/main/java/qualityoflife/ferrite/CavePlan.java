@@ -4,7 +4,9 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.PriorityQueue;
 import java.util.Random;
 
@@ -23,6 +25,8 @@ final class CavePlan {
 	/** The space between the grass and the highest air of the cave. */
 	static final int COVER = 5;
 	private static final int TRIES = 6;
+	/** A tunnel rather leads to a cave of the land that has at least so many places on the grid. */
+	private static final int WIDE = 8;
 	/** How many numbers each part of a spike has. */
 	static final int PART = 5;
 	private static final int[][] SIDES = {{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, 1, 0}, {0, -1, 0}};
@@ -43,6 +47,7 @@ final class CavePlan {
 	private final byte[][] columns;
 	private final List<Room> rooms = new ArrayList<>();
 	private final List<Way> ways = new ArrayList<>();
+	private final List<Pocket> pockets;
 	/** Where a tunnel leads into a cave of the land. */
 	private final List<Pocket> joined = new ArrayList<>();
 
@@ -127,7 +132,7 @@ final class CavePlan {
 		}
 	}
 
-	/** A place to stand in a cave of the land. */
+	/** A place to stand in a cave of the land, and from how many of them one can probably walk there. */
 	private record Pocket(int x, int z, int floor, int size) {
 	}
 
@@ -145,6 +150,7 @@ final class CavePlan {
 		this.gridSize = gridSize;
 		random = new Random(seed);
 		noise = new CaveNoise(seed);
+		pockets = findPockets();
 	}
 
 	/**
@@ -388,8 +394,9 @@ final class CavePlan {
 
 	// Caves of the land
 
-	private List<Pocket> pockets() {
-		List<Pocket> pockets = new ArrayList<>();
+	private List<Pocket> findPockets() {
+		List<Pocket> found = new ArrayList<>();
+		Map<Integer, List<Integer>> places = new HashMap<>();
 
 		for (int i = 1; i < gridSize - 1; i++) {
 			for (int j = 1; j < gridSize - 1; j++) {
@@ -407,13 +414,8 @@ final class CavePlan {
 					}
 
 					if (top - y >= 3 && top < column.length - COVER && column[top] == CaveLand.ROCK) {
-						int size = 0;
-
-						for (int k = 0; k < 9; k++) {
-							size += k != 4 && hasFloor(column(i + k / 3 - 1, j + k % 3 - 1), y) ? 1 : 0;
-						}
-
-						pockets.add(new Pocket(gridX + i * GRID, gridZ + j * GRID, y + CaveLand.BOTTOM, size));
+						places.computeIfAbsent(i * gridSize + j, key -> new ArrayList<>()).add(found.size());
+						found.add(new Pocket(gridX + i * GRID, gridZ + j * GRID, y + CaveLand.BOTTOM, 0));
 					}
 
 					y = top;
@@ -421,18 +423,34 @@ final class CavePlan {
 			}
 		}
 
-		return pockets;
-	}
+		boolean[] seen = new boolean[found.size()];
 
-	/** If one can probably walk there from four blocks away. */
-	private static boolean hasFloor(byte[] column, int floor) {
-		for (int y = Math.max(1, floor - 3); y < Math.min(column.length - COVER, floor + 4); y++) {
-			if (column[y] == CaveLand.AIR && column[y - 1] == CaveLand.ROCK && column[y + 1] == CaveLand.AIR) {
-				return true;
+		for (int start = 0; start < seen.length; start++) {
+			if (seen[start]) {
+				continue;
 			}
+
+			List<Integer> cave = new ArrayList<>(List.of(start));
+			seen[start] = true;
+
+			for (int i = 0; i < cave.size(); i++) {
+				Pocket pocket = found.get(cave.get(i));
+				int place = (pocket.x - gridX) / GRID * gridSize + (pocket.z - gridZ) / GRID;
+
+				for (int side : new int[] {-gridSize, -1, 1, gridSize}) {
+					for (int next : places.getOrDefault(place + side, List.of())) {
+						if (!seen[next] && Math.abs(found.get(next).floor - pocket.floor) <= GRID) {
+							seen[next] = true;
+							cave.add(next);
+						}
+					}
+				}
+			}
+
+			cave.forEach(index -> found.set(index, new Pocket(found.get(index).x, found.get(index).z, found.get(index).floor, cave.size())));
 		}
 
-		return false;
+		return found;
 	}
 
 	private static boolean hasAir(byte[] column, int from, int to) {
@@ -446,7 +464,7 @@ final class CavePlan {
 	}
 
 	private Pocket nearestPocket(double x, double z, double floor, double around) {
-		return pockets().stream().filter(pocket -> pocket.size > 1 && Math.hypot(pocket.x - x, pocket.z - z) < around && Math.abs(pocket.floor - floor) < 30)
+		return pockets.stream().filter(pocket -> pocket.size > 1 && Math.hypot(pocket.x - x, pocket.z - z) < around && Math.abs(pocket.floor - floor) < 30)
 				.min(Comparator.comparingDouble(pocket -> Math.hypot(pocket.x - x, pocket.z - z) + Math.abs(pocket.floor - floor))).orElse(null);
 	}
 
@@ -641,7 +659,8 @@ final class CavePlan {
 
 	private void joinCaves() {
 		int wanted = reach < 17 ? 1 + random.nextInt(2) : reach < 36 ? 2 + random.nextInt(2) : 3 + random.nextInt(3);
-		List<Pocket> pockets = pockets();
+		int most = wanted + 2;
+		List<Pocket> pockets = new ArrayList<>(this.pockets);
 
 		for (int i = 0; i < 12 && joined.size() < wanted && !pockets.isEmpty(); i++) {
 			Pocket best = null;
@@ -650,7 +669,7 @@ final class CavePlan {
 			Room room = null;
 
 			for (Pocket pocket : pockets) {
-				double badness = pocket.size >= 3 ? 0 : 14 - 4 * pocket.size;
+				double badness = 4 * Math.max(0, WIDE - pocket.size);
 
 				for (Room one : rooms) {
 					double cost = badness + Math.hypot(one.x - pocket.x, one.z - pocket.z) - one.size + 1.7 * Math.abs(one.floor(one.x, one.z) - pocket.floor);
@@ -693,6 +712,8 @@ final class CavePlan {
 			if (way.length() < 250 && clashes(way) < 3) {
 				ways.add(way);
 				joined.add(pocket);
+				// Such a small one is soon at its end, so there is another one besides it.
+				wanted += pocket.size < WIDE && wanted < most ? 1 : 0;
 				pockets.removeIf(other -> Math.hypot(other.x - pocket.x, other.z - pocket.z) < 18 + reach * 0.3);
 			}
 		}
