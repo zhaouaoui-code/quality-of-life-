@@ -1,6 +1,7 @@
 import { EntityDamageCause } from "@minecraft/server";
-import { normalize, times } from "../lib/vectors.js";
-import { armorOf } from "./alloys.js";
+import { worn } from "../lib/items.js";
+import { normalize } from "../lib/vectors.js";
+import { SLOTS, armorOf } from "./alloys.js";
 
 // The armor of the game has toughness, and netherite holds against being pushed. Items of add-ons can't have either, so scripts do that part.
 
@@ -17,6 +18,13 @@ const CAUSES = new Set([EntityDamageCause.anvil, EntityDamageCause.blockExplosio
     EntityDamageCause.fire, EntityDamageCause.lava, EntityDamageCause.lightning, EntityDamageCause.maceSmash, EntityDamageCause.magma, EntityDamageCause.none, EntityDamageCause.projectile, EntityDamageCause.ramAttack, EntityDamageCause.soulCampfire,
     EntityDamageCause.stalactite, EntityDamageCause.stalagmite, EntityDamageCause.thorns]);
 
+/** Enchantments that count twice against some of them. @type {Partial<Record<EntityDamageCause, string>>} */
+const SPECIAL_PROTECTION = {
+    [EntityDamageCause.fire]: "fire_protection", [EntityDamageCause.lava]: "fire_protection", [EntityDamageCause.magma]: "fire_protection", [EntityDamageCause.campfire]: "fire_protection", [EntityDamageCause.soulCampfire]: "fire_protection",
+    [EntityDamageCause.blockExplosion]: "blast_protection", [EntityDamageCause.entityExplosion]: "blast_protection", [EntityDamageCause.projectile]: "projectile_protection",
+};
+
+/** @typedef {import("@minecraft/server").ItemStack} ItemStack */
 /** @typedef {{points: number, toughness: number, missing: number, steadiness: number}} Protection missing: the part of the toughness that the game does not know. steadiness: what our netherite takes from a push. */
 
 /** @param {(string | undefined)[]} types what somebody wears @returns {Protection} */
@@ -39,25 +47,44 @@ export function protectionOf(types) {
 /** What is left of damage behind armor, the formula of the game. @param {number} damage @param {number} points @param {number} toughness */
 const behind = (damage, points, toughness) => damage * (1 - Math.min(20, Math.max(points / 5, points - damage / (2 + toughness / 4))) / 25);
 
-/** What damage would be if the game knew the toughness of all the armor. @param {Protection} protection @param {number} damage behind the armor @param {EntityDamageCause} cause */
-export function toughened({ points, toughness, missing }, damage, cause) {
+/** What Protection and its relatives let through. @param {(ItemStack | undefined)[]} armor @param {EntityDamageCause} cause */
+function throughEnchantments(armor, cause) {
+    const special = SPECIAL_PROTECTION[cause];
+    let points = 0;
+    for (const stack of armor) {
+        const enchantments = stack?.getComponent("minecraft:enchantable");
+        points += enchantments?.getEnchantment("protection")?.level ?? 0;
+        if (special) points += 2 * (enchantments?.getEnchantment(special)?.level ?? 0);
+    }
+    return 1 - Math.min(20, points) / 25;
+}
+
+/**
+ * What damage would be if the game knew the toughness of all the armor.
+ * @param {Protection} protection @param {number} damage behind the armor, its enchantments and Resistance @param {EntityDamageCause} cause @param {import("@minecraft/server").Entity} wearer
+ */
+export function toughened({ points, toughness, missing }, damage, cause, wearer) {
     if (missing === 0 || damage <= 0 || !CAUSES.has(cause)) return damage;
+    const resistance = wearer.getEffect("resistance");
+    const through = throughEnchantments(SLOTS.map((slot) => worn(wearer, slot)), cause) * (resistance ? Math.max(0, 0.8 - resistance.amplifier * 0.2) : 1);
+    if (through <= 0) return damage;
     // how much it was before the armor
     let low = damage;
-    let high = damage * 5 + 1;
+    let high = (damage / through) * 5 + 1;
     for (let i = 0; i < 20; i++) {
         const middle = (low + high) / 2;
-        if (behind(middle, points, toughness - missing) < damage) low = middle;
+        if (behind(middle, points, toughness - missing) * through < damage) low = middle;
         else high = middle;
     }
-    return behind(low, points, toughness);
+    return behind(low, points, toughness) * through;
 }
 
 /** The push of a hit, in blocks per tick. */
 const PUSH = 0.52;
+const PUSH_UP = 0.47;
 
 /** Takes a part of a push away. @param {import("@minecraft/server").Entity} entity @param {import("@minecraft/server").Vector3} from where the push came from @param {number} part */
 export function steady(entity, from, part) {
     const way = normalize({ x: entity.location.x - from.x, y: 0, z: entity.location.z - from.z });
-    entity.applyImpulse(times(way, -PUSH * part));
+    entity.applyImpulse({ x: -way.x * PUSH * part, y: entity.isOnGround ? -PUSH_UP * part : 0, z: -way.z * PUSH * part });
 }

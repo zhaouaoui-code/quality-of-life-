@@ -87,7 +87,7 @@ everyPlayer(20, countGoldfish);
 world.beforeEvents.entityHurt.subscribe((event) => {
     const wearer = wearers.get(event.hurtEntity.id);
     if (!wearer) return;
-    event.damage = toughened(wearer.protection, event.damage, event.damageSource.cause) * (wearer.active.has("aether") ? AETHER_DAMAGE : 1);
+    event.damage = toughened(wearer.protection, event.damage, event.damageSource.cause, event.hurtEntity) * (wearer.active.has("aether") ? AETHER_DAMAGE : 1);
 }, { entityFilter: { type: "minecraft:player" } });
 
 // Netherite takes a part of the push away.

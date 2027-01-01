@@ -19,8 +19,6 @@ def build(pack):
     throwing(pack)
     pouch(pack)
     splinters(pack)
-    trying(pack)
-    try_pouches(pack)
 
 
 def chips_and_chipper(pack):
@@ -200,34 +198,6 @@ def shuriken_entity(pack):
     }}})
 
 
-def trying(pack):
-    for name, size in (("try_big", 0.5), ("try_middle", 0.25), ("try_small", 0.1)):
-        pack.behavior(f"entities/{name}.json", {"format_version": "1.26.70", "minecraft:entity": {
-            "description": {"identifier": full(name), "is_spawnable": False, "is_summonable": True},
-            "components": {"minecraft:collision_box": {"width": size, "height": size}, "minecraft:physics": {}, "minecraft:projectile": {
-                "gravity": 0.0, "power": 1.75, "on_hit": {"impact_damage": {"damage": {"min": 7, "max": 7}, "destroy_on_hit": False}, "stick_in_ground": {"shake_time": 0.35}}}},
-        }})
-
-
-def try_pouches(pack):
-    shuriken = full("obsidian_shuriken")
-    both = {"storage_weight_limit": {"max_weight_limit": 64}, "bundle_interaction": {"num_viewable_slots": 12}, "max_stack_size": 1}
-    for letter, components in {
-        "a": {**both, "storage_item": {"max_slots": 16, "allow_nested_storage_items": False}},
-        "b": {**both, "storage_item": {"max_slots": 64, "allow_nested_storage_items": False, "allowed_items": [shuriken]}},
-        "c": {**both, "storage_item": {"max_slots": 16, "allow_nested_storage_items": False, "allowed_items": [shuriken, "minecraft:air"]}},
-        "d": {**both, "storage_item": {"max_slots": 64, "allow_nested_storage_items": True, "banned_items": ["minecraft:shulker_box"]}},
-        "e": {**both, "storage_item": {"max_slots": 16, "allow_nested_storage_items": False, "allowed_items": [shuriken, ""]}},
-        "f": {**both, "storage_item": {"max_slots": 16, "allow_nested_storage_items": False}, "enchantable": {"slot": "bow", "value": 1}, "cooldown": {"category": "quality_of_life_shuriken", "duration": 1.5}, "quality_of_life:pouch": {}},
-    }.items():
-        pack.item(f"try_pouch_{letter}", components, icon=pack.icon("shuriken_pouch"), name="Trying", hidden=True)
-    for letter, version in (("g", "1.21.80"), ("h", "1.26.70")):
-        pack.behavior(f"items/try_pouch_{letter}.json", {"format_version": version, "minecraft:item": {"description": {"identifier": full(f"try_pouch_{letter}")}, "components": {
-            "minecraft:icon": {"textures": {"default": "bundle", "bundle_open_back": "bundle_open_back", "bundle_open_front": "bundle_open_front"}}, "minecraft:max_stack_size": 1,
-            "minecraft:storage_item": {"max_slots": 64, "allow_nested_storage_items": True, "banned_items": ["minecraft:shulker_box", "minecraft:undyed_shulker_box"]},
-            "minecraft:storage_weight_limit": {"max_weight_limit": 64}, "minecraft:storage_weight_modifier": {"weight_in_storage_item": 4}, "minecraft:bundle_interaction": {"num_viewable_slots": 12}}}})
-
-
 def throwing(pack):
     """The arm moves like for a blow. Without this it would stay still, because only the items of the game move it."""
     time = "math.min(q.anim_time / 0.3, 1)"
@@ -252,10 +222,12 @@ def pouch(pack):
             "max_stack_size": 1, "cooldown": {"category": "quality_of_life_shuriken", "duration": 1.5}, "interact_button": "action.quality_of_life.throw",
             "enchantable": {"slot": "bow", "value": 1},
             "storage_item": {"max_slots": 16, "allow_nested_storage_items": False, "allowed_items": [full("obsidian_shuriken")]},
-            "storage_weight_limit": {"max_weight_limit": 64},
+            # four for each shuriken. Without a weight of its own inside another bundle, the game forgets what is in it
+            "storage_weight_limit": {"max_weight_limit": 64}, "storage_weight_modifier": {"weight_in_storage_item": 4},
             "bundle_interaction": {"num_viewable_slots": 12},
             "quality_of_life:pouch": {},
         }, category="equipment", name=pack.java_name("item", "shuriken_pouch"), hidden=hidden)
+    pack.name("item.quality_of_life.shuriken_pouch.empty", pack.java_names["item.quality_of_life.shuriken_pouch.empty"])
     for bundle in BUNDLES:
         pack.shaped("shuriken_pouch" if bundle == "bundle" else f"shuriken_pouch_from_{bundle}", [" I ", "IBI", " I "],
                     {"I": "iron_ingot", "B": bundle}, "shuriken_pouch")

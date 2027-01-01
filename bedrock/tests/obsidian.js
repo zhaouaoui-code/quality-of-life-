@@ -13,48 +13,6 @@ const count = (container) => {
     return n;
 };
 
-/** Tries one thing after the other and says what came out. */
-const attempt = (t, what, action) => { try { t.log(what, "->", action()); } catch (error) { t.log(what, "!!", String(error)); } };
-
-test("look: kinds of pouches", async (t) => {
-    const p = t.player(0, 0, 0);
-    await t.wait(5);
-    const slots = p.getComponent("minecraft:inventory").container;
-    // the item itself has to stay while its container is used
-    const contents = (stack) => { const n = count(stack.getComponent("minecraft:inventory").container); return stack.typeId ? n : -1; };
-    for (const kind of ["minecraft:bundle", "minecraft:red_bundle", ...["g", "h", "d", "a", "b", "c", "f"].map((letter) => `${Q}try_pouch_${letter}`)]) {
-        const first = new ItemStack(kind);
-        attempt(t, kind, () => {
-            const inside = first.getComponent("minecraft:inventory").container;
-            inside.addItem(new ItemStack(S, 3));
-            slots.setItem(5, first);
-            const clone = first.clone();
-            const back = slots.getItem(5);
-            return [count(inside), "clone", contents(clone), "in a slot", contents(back)];
-        });
-        await t.wait(2);
-        const later = slots.getItem(5);
-        attempt(t, `${kind} later`, () => [contents(later), later.getDynamicPropertyIds(), later.weight]);
-        const lying = t.dimension.spawnItem(first, t.at(0, 0, 8));
-        await t.wait(2);
-        const onGround = lying.getComponent("minecraft:item").itemStack;
-        attempt(t, `${kind} lying on the ground`, () => contents(onGround));
-        lying.remove();
-        const box = first.getComponent("minecraft:inventory").container;
-        attempt(t, `${kind} something else`, () => { const left = box.addItem(new ItemStack("minecraft:cobblestone", 3)); return left?.amount ?? "all in"; });
-        slots.setItem(5, first);
-        p.selectedSlotIndex = 5;
-        await t.wait(2);
-        attempt(t, `${kind} use`, () => p.useItemInSlot(5));
-        await t.wait(4);
-        const after = slots.getItem(5);
-        attempt(t, `${kind} after use`, () => [contents(after), "lying around", t.dropped(S), t.dropped("minecraft:cobblestone"), "flying", t.entities(S).length]);
-        for (const one of [...t.entities(S), ...t.entities("minecraft:item")]) one.remove();
-        p.selectedSlotIndex = 0;
-        await t.wait(32);
-    }
-}, { ticks: 600, alone: true });
-
 test("an obsidian chipper takes nine to twelve chips off a block", async (t) => {
     const p = t.player(0, 0, 0);
     const other = t.player(6, 0, 0);
@@ -112,8 +70,8 @@ test("chipped obsidian that is mined", async (t) => {
     t.equal(nearlyGone[1], 0, "chips of one that has given all");
 }, { ticks: 1200 });
 
-/** Somebody with shuriken in the hand. */
-async function thrower(t, x, z, item = S, amount = 16, options) {
+/** Somebody with shuriken in the hand. @param {any} t @param {number} x @param {number} z @param {string | ItemStack} [item] @param {number} [amount] @param {any} [options] */
+async function thrower(t, x, z, item = S, amount = 3, options) {
     const p = t.player(x, 0, z, options);
     await t.wait(4);
     p.setItem(typeof item === "string" ? new ItemStack(item, amount) : item, 0, true);
@@ -161,7 +119,7 @@ test("what a shuriken does to somebody", async (t) => {
         stack.getComponent("minecraft:enchantable").addEnchantments(enchantments.map(([type, level]) => ({ type: new EnchantmentType(type), level })));
         return stack;
     };
-    /** @type {[string, any, string, number][]} */
+    /** @type {[string, string | ItemStack, string, number][]} */
     const all = [["plain", S, "minecraft:cow", 7], ["a friend", S, "player", 7], ["power 3", enchanted(["power", 3]), "minecraft:iron_golem", 13], ["power 5, flame", enchanted(["power", 5], ["flame", 1]), "minecraft:iron_golem", 16], ["punch 2", enchanted(["punch", 2]), "minecraft:cow", 7]];
     const wrong = [];
     await Promise.all(all.map(async ([name, item, type, damage], i) => {
@@ -172,7 +130,8 @@ test("what a shuriken does to somebody", async (t) => {
         await t.wait(6);
         const health = t.health(target);
         const before = target.location;
-        p.lookAtEntity(target);
+        const middle = target.getAABB().center;
+        p.lookAtLocation(middle);
         await t.wait(3);
         p.useItemInSlot(0);
         let burns = false;
@@ -193,13 +152,15 @@ test("one in four shurikens shatters", async (t) => {
     for (const p of players) p.lookAtLocation({ x: p.location.x, y: p.location.y + 2, z: t.at(0, 0, 4).z });
     await t.wait(3);
     for (let n = 0; n < 8; n++) {
+        for (const p of players) { p.setItem(new ItemStack(S, 2), 0, true); }
+        await t.wait(1);
         for (const p of players) p.useItemInSlot(0);
+        await t.wait(1);
+        for (const p of players) t.equal(t.carried(p, S), 1, "left in a hand");
         await t.wait(33);
     }
-    const thrown = 160 - players.reduce((sum, p) => sum + t.carried(p, S), 0);
     const left = t.entities(S).length;
-    t.log("thrown", thrown, "left", left);
-    t.equal(thrown, 80, "thrown");
+    t.log("left of 80", left);
     t.ok(left >= 46 && left <= 74, `of 80 are left: ${left}`);
 }, { ticks: 400 });
 
@@ -250,13 +211,94 @@ test("whoever walks over a shuriken", async (t) => {
     sneaks.move(0, -1);
     const zombie = t.spawn("minecraft:zombie", 10, 0, 4);
     zombie.addEffect("fire_resistance", 1000);
-    const bait = t.player(10, 0, -3, { mode: GameMode.Survival });
+    t.player(10, 0, -3);
     const before = t.health(zombie);
-    await t.wait(60);
-    t.log("walks", t.health(walks), t.carried(walks, S), "sneaks", t.health(sneaks), t.carried(sneaks, S), "zombie", before, t.health(zombie), t.relative(zombie.location), "bait", t.health(bait));
-    t.equal(t.health(walks), 18, "health of who walks over it");
+    // health comes back by itself
+    const lowest = { walks: 20, sneaks: 20 };
+    for (let i = 0; i < 60; i++) {
+        await t.wait(1);
+        lowest.walks = Math.min(lowest.walks, t.health(walks));
+        lowest.sneaks = Math.min(lowest.sneaks, t.health(sneaks));
+    }
+    t.log("lowest", lowest, "have", t.carried(walks, S), t.carried(sneaks, S), "zombie", before, t.health(zombie), t.relative(zombie.location));
+    t.equal(lowest.walks, 18, "health of who walks over it");
     t.equal(t.carried(walks, S), 1, "and has it then");
-    t.equal(t.health(sneaks), 20, "health of who sneaks");
+    t.equal(lowest.sneaks, 20, "health of who sneaks");
     t.equal(t.carried(sneaks, S), 1, "and has it then, too");
-    t.equal(t.health(zombie), before - 2, "health of a zombie");
+    // it wears a little armor of its own
+    t.near(t.health(zombie), before - 1.8, 0.21, "health of a zombie");
 }, { ticks: 400 });
+
+/** How many shuriken are in a pouch. The item has to stay while its container is used. */
+function filling(pouch) {
+    const n = count(pouch.getComponent("minecraft:inventory").container);
+    return pouch.amount === 1 ? n : -1;
+}
+
+test("the pouch", async (t) => {
+    const pouch = new ItemStack(`${Q}shuriken_pouch`);
+    const inside = pouch.getComponent("minecraft:inventory").container;
+    let left = 0;
+    for (let i = 0; i < 6; i++) left += inside.addItem(new ItemStack(S, 3))?.amount ?? 0;
+    t.equal(`${filling(pouch)} and ${left}`, "16 and 2", "how many fit");
+    let refused = false;
+    try { inside.addItem(new ItemStack("minecraft:cobblestone")); } catch { refused = true; }
+    t.ok(refused, "takes only shuriken");
+    const p = await thrower(t, 0, 0, pouch);
+    await t.wait(15);
+    t.equal(`${t.held(p).typeId} ${filling(t.held(p))}`, `${Q}shuriken_pouch_filled 16`, "a full one looks full");
+    p.lookAtLocation(t.at(0.5, 1, 15));
+    await t.wait(3);
+    p.useItemInSlot(0);
+    await t.wait(3);
+    t.equal(filling(t.held(p)), 15, "after one throw");
+    t.equal(`${t.entities(S).length} ${t.entities("minecraft:item").length}`, "1 0", "flying, and dropped as an item");
+    await t.wait(35);
+    for (let i = 14; i >= 0; i--) {
+        p.useItemInSlot(0);
+        await t.wait(2);
+        t.equal(filling(t.held(p)), i, "after the next throw");
+        await t.wait(31);
+    }
+    t.equal(t.held(p).typeId, `${Q}shuriken_pouch`, "an empty one looks empty");
+    const before = t.entities(S).length;
+    p.useItemInSlot(0);
+    await t.wait(3);
+    t.ok(t.entities(S).length <= before, "nothing comes out of an empty one");
+}, { ticks: 800 });
+
+test("a pouch with enchantments, and in creative mode", async (t) => {
+    const pouch = new ItemStack(`${Q}shuriken_pouch_filled`);
+    pouch.getComponent("minecraft:inventory").container.addItem(new ItemStack(S, 2));
+    pouch.getComponent("minecraft:enchantable").addEnchantments([{ type: new EnchantmentType("unbreaking"), level: 3 }, { type: new EnchantmentType("infinity"), level: 1 }, { type: new EnchantmentType("punch"), level: 2 }]);
+    pouch.nameTag = "Mine";
+    const p = await thrower(t, 0, 0, pouch, 1, { mode: GameMode.Creative });
+    await t.wait(15);
+    const now = t.held(p);
+    t.equal(now.getComponent("minecraft:enchantable").getEnchantments().map((e) => `${e.type.id.replace("minecraft:", "")} ${e.level}`).sort().join(), "flame 1,power 3,punch 2", "its enchantments");
+    t.equal(`${filling(now)} ${now.nameTag}`, "2 Mine", "what is in it, and its name");
+    p.lookAtLocation(t.at(0.5, 0, 5));
+    await t.wait(3);
+    for (let n = 0; n < 10 && t.entities(S).length === 0; n++) { p.useItemInSlot(0); await t.wait(33); }
+    t.equal(filling(t.held(p)), 2, "creative mode uses none up");
+    const [one] = t.entities(S);
+    t.equal(one.getProperty(`${Q}gleams`), true, "it gleams");
+    p.teleport(one.location);
+    await t.wait(10);
+    t.equal(`${t.entities(S).length} ${t.carried(p, S)}`, "0 0", "out of the way, but nobody has it");
+}, { ticks: 600 });
+
+test("a pouch is made of any bundle", async (t) => {
+    for (const [i, bundle] of ["bundle", "red_bundle", "light_gray_bundle"].entries()) {
+        const x = i * 5 - 5;
+        t.set(x, 0, 0, "minecraft:crafter", { orientation: "north_up" });
+        await t.wait(2);
+        const container = t.block(x, 0, 0).getComponent("minecraft:inventory").container;
+        for (const slot of [1, 3, 5, 7]) container.setItem(slot, new ItemStack("minecraft:iron_ingot"));
+        container.setItem(4, new ItemStack(`minecraft:${bundle}`));
+        await t.wait(2);
+        t.set(x, 1, 0, "minecraft:redstone_block");
+        await t.wait(12);
+        t.equal(t.dropped(`${Q}shuriken_pouch`), i + 1, `pouches after the ${bundle}`);
+    }
+}, { ticks: 200 });

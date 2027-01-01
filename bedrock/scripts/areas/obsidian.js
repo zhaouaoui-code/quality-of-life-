@@ -3,7 +3,7 @@ import { ItemStack, system, world } from "@minecraft/server";
 import { useUp, worn } from "../lib/items.js";
 import { everyPlayer } from "../lib/ticks.js";
 import { CHIP, CHIPPED, CHIPPER, MIN_CHIPS, chip, chipsTaken, forgetChips } from "../obsidian/chipping.js";
-import { isPouch, showFilling, throwFromPouch } from "../obsidian/pouch.js";
+import { POUCHES, isPouch, throwFromPouch, tidy } from "../obsidian/pouch.js";
 import { PLAIN, throwOne } from "../obsidian/shuriken.js";
 
 system.beforeEvents.startup.subscribe(({ itemComponentRegistry }) => {
@@ -41,7 +41,9 @@ world.afterEvents.playerBreakBlock.subscribe(({ block, brokenBlockPermutation, d
     }
 }, { blockTypes: [CHIPPED] });
 
+// A pouch that changes somewhere in the inventory, and the one in the hand, because what goes into a pouch does not count as a change of the pouch everywhere.
+world.afterEvents.playerInventoryItemChange.subscribe(({ player, slot }) => tidy(player, slot), { includeItems: POUCHES });
 everyPlayer(10, (player) => {
-    if (isPouch(worn(player)?.typeId)) showFilling(player);
+    if (isPouch(worn(player)?.typeId)) tidy(player, player.selectedSlotIndex);
 });
 world.afterEvents.playerLeave.subscribe(({ playerId }) => forgetChips(playerId));

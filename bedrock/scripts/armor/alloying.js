@@ -2,10 +2,10 @@ import { EquipmentSlot } from "@minecraft/server";
 import { useUp, wear, worn } from "../lib/items.js";
 import { playSound } from "../lib/places.js";
 import { SLOTS, armorOf, withAlloy } from "./alloys.js";
+import { copyOnto } from "./copying.js";
 import { trimOf, withTrim } from "./trims.js";
 
 /** @typedef {import("@minecraft/server").Player} Player */
-/** @typedef {import("@minecraft/server").ItemStack} ItemStack */
 /** @typedef {import("./alloys.js").Alloy} Alloy */
 /** @typedef {import("./alloys.js").Armor} Armor */
 
@@ -34,22 +34,7 @@ export function putOn(player, alloy, fits) {
         player.onScreenDisplay.setActionBar({ translate: "alloy.quality_of_life.message.trim" });
         return;
     }
-    wear(player, changed(before, withTrim(withAlloy(alloy, chosen.armor), trim)), chosen.slot);
+    wear(player, copyOnto(before, withTrim(withAlloy(alloy, chosen.armor), trim)), chosen.slot);
     useUp(player, 1, EquipmentSlot.Mainhand);
     playSound(player.dimension, "smithing_table.use", player.location, { volume: 0.7, pitch: 1.2 });
-}
-
-/** Gives one item all that scripts can read of another. @param {ItemStack} before @param {ItemStack} after */
-function changed(before, after) {
-    const enchantments = before.getComponent("minecraft:enchantable")?.getEnchantments() ?? [];
-    if (enchantments.length > 0) after.getComponent("minecraft:enchantable")?.addEnchantments(enchantments);
-    const wearOfBefore = before.getComponent("minecraft:durability");
-    const wearOfAfter = after.getComponent("minecraft:durability");
-    if (wearOfBefore && wearOfAfter) wearOfAfter.damage = Math.min(wearOfBefore.damage, wearOfAfter.maxDurability);
-    after.nameTag = before.nameTag;
-    after.setLore(before.getRawLore());
-    after.keepOnDeath = before.keepOnDeath;
-    after.lockMode = before.lockMode;
-    for (const id of before.getDynamicPropertyIds()) after.setDynamicProperty(id, before.getDynamicProperty(id));
-    return after;
 }

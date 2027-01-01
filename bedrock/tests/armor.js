@@ -60,7 +60,7 @@ test("everything can be crafted", async (t) => {
 test("alloys protect like the armor of the game", async (t) => {
     let x = -18;
     /** What blows do to somebody in armor. */
-    const blows = async (names, protection) => {
+    const blows = async (names, protection, resistance) => {
         const player = t.player(x, 0, 0);
         const golem = t.spawn("minecraft:iron_golem", x, 0, 6);
         x += 4;
@@ -70,6 +70,7 @@ test("alloys protect like the armor of the game", async (t) => {
             if (protection) stack.getComponent("minecraft:enchantable").addEnchantment({ type: new EnchantmentType("protection"), level: protection });
             t.wear(player, SLOT[PIECES.find((piece) => name.endsWith(piece))], stack);
         }
+        if (resistance) player.addEffect("resistance", 1000);
         await t.wait(6);
         const result = { lost: [], ways: [] };
         for (const amount of [4, 10, 19]) {
@@ -88,58 +89,69 @@ test("alloys protect like the armor of the game", async (t) => {
         return result;
     };
     const wrong = [];
-    await Promise.all([["copper", 4], ["iron", 4], ["golden", 4], ["diamond", 4], ["diamond", 2], ["diamond", 4, 4], ["netherite", 4], ["netherite", 2], ["netherite", 4, 2]].map(async ([material, pieces, protection]) => {
+    await Promise.all([["copper", 4], ["iron", 4], ["golden", 4], ["diamond", 4], ["diamond", 2], ["diamond", 4, 4], ["netherite", 4], ["netherite", 2], ["netherite", 4, 2], ["diamond", 4, 0, 1]].map(async ([material, pieces, protection, resistance]) => {
         const names = PIECES.slice(0, Number(pieces)).map((piece) => `${material}_${piece}`);
-        const game = await blows(names.map((name) => `minecraft:${name}`), protection);
-        const ours = await blows(names.map((name) => `${Q}fireproof_${name}`), protection);
-        t.log(material, pieces, protection ?? 0, "lost", game.lost, ours.lost, "pushed", game.ways, ours.ways);
-        game.lost.forEach((lost, i) => { if (Math.abs(lost - ours.lost[i]) > 0.1) wrong.push([material, pieces, protection, lost, ours.lost[i]]); });
-        game.ways.forEach((way, i) => { if (Math.abs(way[2] - ours.ways[i][2]) > 0.25) wrong.push([material, pieces, "pushed", way, ours.ways[i]]); });
+        const game = await blows(names.map((name) => `minecraft:${name}`), protection, resistance);
+        const ours = await blows(names.map((name) => `${Q}fireproof_${name}`), protection, resistance);
+        t.log(material, pieces, protection ?? 0, resistance ?? 0, "lost", game.lost, ours.lost, "pushed", game.ways, ours.ways);
+        game.lost.forEach((lost, i) => { if (Math.abs(lost - ours.lost[i]) > 0.03) wrong.push([material, pieces, protection, lost, ours.lost[i]]); });
+        game.ways.forEach((way, i) => { if (Math.abs(way[2] - ours.ways[i][2]) > 0.1) wrong.push([material, pieces, "pushed", way, ours.ways[i]]); });
     }));
     t.equal(JSON.stringify(wrong), "[]", "different from the armor of the game");
 }, { ticks: 600 });
 
-test("look: trims", async (t) => {
-    const loot = world.getLootTableManager();
-    for (const path of ["trims/iron_chestplate", "loot_tables/trims/iron_chestplate", "trims/iron_chestplate.json", "loot_tables/trims/iron_chestplate.json"]) try { t.log(path, loot.getLootTable(path)?.pools.length); } catch (error) { t.log(path, String(error)); }
-    const every = (name) => { const table = loot.getLootTable(`trims/${name}`) ?? loot.getLootTable(`loot_tables/trims/${name}.json`); return (table && loot.generateLootFromTable(table)) ?? []; };
-    let start = Date.now();
-    const plain = every("iron_chestplate");
-    t.log("made", plain.length, "in ms", Date.now() - start, plain[0]?.typeId);
-    for (const name of ["try_trims", "mystructure:try_trims"]) try { world.structureManager.place(name, t.dimension, t.at(0, 0, 3)); } catch (error) { t.log(name, String(error)); }
-    await t.wait(3);
-    const chest = t.block(0, 0, 3).getComponent("minecraft:inventory")?.container;
+const everyTrim = (name) => { const loot = world.getLootTableManager(); return loot.generateLootFromTable(loot.getLootTable(`quality_of_life/trims/${name}`)); };
+/** What makes one item like another, apart from the trim. */
+function copy(from, to) {
+    const list = from.getComponent("minecraft:enchantable").getEnchantments();
+    if (list.length) to.getComponent("minecraft:enchantable").addEnchantments(list);
+    const { damage } = from.getComponent("minecraft:durability");
+    if (damage) to.getComponent("minecraft:durability").damage = damage;
+    if (from.nameTag) to.nameTag = from.nameTag;
+    return to;
+}
+/** Which ones of a list are the same as an item. */
+function same(stack, list) {
     const bundle = new ItemStack("minecraft:bundle");
     const box = bundle.getComponent("minecraft:inventory").container;
-    const found = (bare, list) => { box.setItem(0, bare); return list.map((one, i) => (box.contains(one) ? i : -1)).filter((i) => i >= 0); };
+    box.setItem(0, stack);
+    return list.map((one, i) => (box.contains(one) ? i : -1)).filter((i) => i >= 0 && bundle.amount === 1);
+}
+
+test("look: trims from an anvil and a smithing table", async (t) => {
+    world.structureManager.place("mystructure:try_trims", t.dimension, t.at(0, 0, 3));
+    await t.wait(3);
+    const chest = t.block(0, 0, 3).getComponent("minecraft:inventory").container;
+    const what = ["trim", "trim, repaired", "repaired", "trim, damage 20", "all", "damage 3", "trim, damage 0"];
     for (let i = 0; i < 7; i++) {
-        const stack = chest?.getItem(i);
-        if (!stack) { t.log("nothing in slot", i); continue; }
-        const bare = stack.clone();
-        bare.getComponent("minecraft:enchantable")?.removeAllEnchantments();
-        bare.nameTag = undefined;
-        bare.setLore();
-        bare.getComponent("minecraft:durability").damage = 0;
-        start = Date.now();
-        t.log("slot", i, stack.nameTag, "damage", stack.getComponent("minecraft:durability").damage, "equal to", found(bare, plain), "like a new one", found(bare, [new ItemStack(stack.typeId)]), "ms", Date.now() - start, "as it is", found(stack, plain));
+        const stack = chest.getItem(i);
+        const start = Date.now();
+        t.log(what[i], "| trims", same(stack, everyTrim("iron_chestplate").map((one) => copy(stack, one))), "without", same(stack, [copy(stack, new ItemStack(stack.typeId))]), "ms", Date.now() - start);
     }
-    const ours = every("swift_iron_chestplate");
-    t.log("ours", ours.length, ours[0]?.typeId, "the 14th is the 14th", found(ours[14], every("swift_iron_chestplate")));
-    // and now with an alloy
+}, { ticks: 300 });
+
+test("a trim stays when an alloy is put on", async (t) => {
     const p = t.player(0, 0, 0);
     await t.wait(5);
-    t.wear(p, "Chest", chest?.getItem(4));
-    p.setItem(new ItemStack(`${Q}speed_iron_ingot`, 3), 0, true);
-    await t.wait(5);
-    t.log("used", p.useItemInSlot(0));
-    await t.wait(5);
-    const now = wornBy(p, "chestplate");
-    t.log("now", now.typeId, now.nameTag, now.getComponent("minecraft:durability").damage, now.getComponent("minecraft:enchantable").getEnchantments().map((e) => e.type.id));
-    now.getComponent("minecraft:enchantable").removeAllEnchantments();
-    now.nameTag = undefined;
-    now.getComponent("minecraft:durability").damage = 0;
-    t.log("its trim", found(now, ours), bundle.typeId);
-}, { ticks: 300, alone: true });
+    for (const [name, alloyed, item, number] of /** @type {[string, string, string, number][]} */ ([["iron_chestplate", "swift_iron_chestplate", "speed_iron_ingot", 14], ["swift_iron_chestplate", "sea_iron_chestplate", "sea_stone", 197], ["turtle_helmet", "leaping_turtle_helmet", "leaping_emerald", 0], ["netherite_boots", "fireproof_netherite_boots", "fireproof_netherite_ingot", 77]])) {
+        const before = everyTrim(name)[number];
+        t.equal(same(before, everyTrim(name)).join(), String(number), `trims that are the same as number ${number}`);
+        before.getComponent("minecraft:enchantable").addEnchantment({ type: new EnchantmentType("unbreaking"), level: 3 });
+        before.getComponent("minecraft:durability").damage = 20;
+        before.nameTag = "Bob";
+        dress(t, p);
+        t.wear(p, SLOT[PIECES.find((piece) => name.endsWith(piece))], before);
+        p.setItem(new ItemStack(Q + item), 0, true);
+        p.isSneaking = name.startsWith("swift");
+        await t.wait(20);
+        t.ok(p.useItemInSlot(0), "can be used");
+        await t.wait(4);
+        const after = wornBy(p, PIECES.find((piece) => name.endsWith(piece)));
+        t.equal(after.typeId, Q + alloyed, "what it is now");
+        t.equal(same(after, everyTrim(alloyed).map((one) => copy(after, one))).join(), String(number), "its trim");
+        t.equal([after.nameTag, after.getComponent("minecraft:durability").damage, after.getComponent("minecraft:enchantable").getEnchantment("unbreaking")?.level].join(), "Bob,20,3", "the rest");
+    }
+}, { ticks: 300 });
 
 test("the sea", async (t) => {
     t.fill(-7, 0, -15, 7, 12, 15, "minecraft:stone");
@@ -230,3 +242,146 @@ test("putting an alloy on armor", async (t) => {
     t.equal(t.held(p).amount, 2, "alloys left");
     t.near(speedOf(p), 0.11, 0.0005, "speed");
 });
+
+test("alloys go onto armor one after the other", async (t) => {
+    const p = t.player(0, 0, 0);
+    await t.wait(5);
+    dress(t, p, "minecraft:iron_chestplate", "minecraft:turtle_helmet", "minecraft:golden_boots", "minecraft:iron_leggings");
+    const types = () => PIECES.map((piece) => wornBy(p, piece)?.typeId.split(":")[1]).join();
+    const use = async (item, sneaks = false) => { p.isSneaking = sneaks; await t.wait(18); p.useItemInSlot(0); await t.wait(3); return `${types()} ${t.carried(p, Q + item)}`; };
+    p.setItem(new ItemStack(`${Q}speed_iron_ingot`, 5), 0, true);
+    t.equal(await use("speed_iron_ingot"), "turtle_helmet,swift_iron_chestplate,iron_leggings,golden_boots 4", "the chestplate first");
+    t.equal(await use("speed_iron_ingot"), "turtle_helmet,swift_iron_chestplate,swift_iron_leggings,golden_boots 3", "then the leggings");
+    t.equal(await use("speed_iron_ingot"), "swift_turtle_helmet,swift_iron_chestplate,swift_iron_leggings,golden_boots 2", "then the helmet, but not the golden boots");
+    t.equal(await use("speed_iron_ingot"), "swift_turtle_helmet,swift_iron_chestplate,swift_iron_leggings,golden_boots 2", "then nothing");
+    p.setItem(new ItemStack(`${Q}sea_stone`, 1), 0, true);
+    t.equal(await use("sea_stone"), "swift_turtle_helmet,swift_iron_chestplate,swift_iron_leggings,sea_golden_boots 0", "one for any material");
+    p.setItem(new ItemStack(`${Q}leaping_emerald`, 2), 0, true);
+    t.equal(await use("leaping_emerald"), "swift_turtle_helmet,swift_iron_chestplate,swift_iron_leggings,sea_golden_boots 2", "no alloy is replaced by accident");
+    t.equal(await use("leaping_emerald", true), "swift_turtle_helmet,leaping_iron_chestplate,swift_iron_leggings,sea_golden_boots 1", "but while sneaking");
+}, { ticks: 300 });
+
+test("swift armor, alone and together with others", async (t) => {
+    const p = t.player(0, 0, 0);
+    await t.wait(5);
+    const speed = async (...names) => { dress(t, p, ...names); await t.wait(8); return +speedOf(p).toFixed(4); };
+    t.equal(await speed("swift_golden_helmet"), 0.1, "one piece that is no chestplate");
+    t.equal(await speed("swift_golden_helmet", "swift_diamond_boots"), 0.11, "two of them");
+    t.equal(await speed("swift_netherite_chestplate"), 0.11, "a chestplate");
+    p.addEffect("speed", 60);
+    await t.wait(8);
+    t.near(speedOf(p), 0.132, 0.0002, "together with Speed");
+    await t.wait(60);
+    t.near(speedOf(p), 0.11, 0.0002, "after Speed");
+    p.isSprinting = true;
+    await t.wait(8);
+    t.near(speedOf(p), 0.143, 0.0002, "while running");
+    dress(t, p);
+    await t.wait(8);
+    t.near(speedOf(p), 0.13, 0.0002, "running without the armor");
+    p.isSprinting = false;
+    await t.wait(8);
+    t.near(speedOf(p), 0.1, 0.0002, "walking without the armor");
+    dress(t, p, "swift_iron_chestplate", "fireproof_turtle_helmet", "fireproof_copper_boots", "leaping_iron_leggings");
+    await t.wait(8);
+    t.near(speedOf(p), 0.11, 0.0002, "speed with several alloys");
+    t.equal(p.getEffects().map((e) => e.typeId).sort().join(), "fire_resistance,water_breathing", "effects with several alloys");
+}, { ticks: 400 });
+
+test("fireproof armor", async (t) => {
+    const p = t.player(0, 0, 0);
+    await t.wait(5);
+    dress(t, p, "fireproof_copper_chestplate");
+    await t.wait(8);
+    t.fill(-1, 0, -1, 1, 0, 1, "minecraft:lava");
+    t.fill(-2, 0, -2, 2, 0, -2, "minecraft:stone");
+    await t.wait(300);
+    t.equal(t.health(p), 20, "health after a while in lava");
+    t.fill(-1, 0, -1, 1, 0, 1, "minecraft:air");
+    dress(t, p);
+    await t.wait(8);
+    t.equal(p.getEffect("fire_resistance"), undefined, "the effect without the armor");
+    // a potion that was drunk before goes on
+    p.addEffect("fire_resistance", 250);
+    dress(t, p, "fireproof_copper_chestplate");
+    await t.wait(40);
+    t.ok(p.getEffect("fire_resistance").duration > 210, "it goes on with the armor");
+    dress(t, p);
+    await t.wait(8);
+    const left = p.getEffect("fire_resistance")?.duration ?? 0;
+    t.ok(left > 150 && left < 220, `the potion has ${left} ticks left`);
+}, { ticks: 600 });
+
+test("leaping armor", async (t) => {
+    const p = t.player(0, 0, 0);
+    await t.wait(5);
+    const jump = async (...names) => {
+        dress(t, p, ...names);
+        await t.wait(10);
+        p.jump();
+        let highest = 0;
+        for (let i = 0; i < 25; i++) { await t.wait(1); highest = Math.max(highest, t.relative(p.location).y); }
+        return highest;
+    };
+    const [plain, leaping, after] = [await jump(), await jump("leaping_turtle_helmet", "leaping_golden_leggings"), await jump()];
+    t.log("plain", plain, "leaping", leaping, "after", after);
+    t.ok(leaping >= 2.05 && leaping < 2.6, `height of a jump: ${leaping}`);
+    t.near(after, plain, 0.05, "height without the armor");
+}, { ticks: 200 });
+
+test("aether armor", async (t) => {
+    const p = t.player(0, 0, 0);
+    await t.wait(5);
+    const health = p.getComponent("minecraft:health");
+    dress(t, p, "aether_golden_chestplate");
+    await t.wait(8);
+    t.equal(health.effectiveMax, 24, "most health");
+    health.setCurrentValue(24);
+    await t.wait(300);
+    t.equal(health.currentValue, 24, "health after the effect was renewed");
+    p.applyDamage(10, { cause: EntityDamageCause.fall });
+    t.near(health.currentValue, 24 - 9.6, 0.01, "health after a blow of ten");
+    health.setCurrentValue(24);
+    dress(t, p);
+    await t.wait(8);
+    t.equal(`${health.effectiveMax} ${health.currentValue}`, "20 20", "without the armor");
+}, { ticks: 400 });
+
+test("a turtle shell with an alloy still gives air", async (t) => {
+    const p = t.player(0, 0, 0);
+    await t.wait(5);
+    dress(t, p, "swift_turtle_helmet");
+    await t.wait(8);
+    t.near(p.getEffect("water_breathing")?.duration ?? 0, 190, 12, "air on land");
+    t.fill(-1, 0, -1, 1, 3, 1, "minecraft:glass");
+    t.fill(0, 0, 0, 0, 2, 0, "minecraft:water");
+    await t.wait(100);
+    t.near(p.getEffect("water_breathing")?.duration ?? 0, 95, 12, "air after five seconds under water");
+}, { ticks: 200 });
+
+test("items of netherite don't burn", async (t) => {
+    t.fill(-3, -1, -3, 3, -1, 3, "minecraft:lava");
+    const names = ["minecraft:netherite_helmet", `${Q}swift_netherite_helmet`, `${Q}fireproof_netherite_ingot`, `${Q}speed_netherite_ingot`, `${Q}aether_netherite_ingot`, `${Q}swift_iron_helmet`, `${Q}speed_iron_ingot`];
+    for (const name of names) t.dimension.spawnItem(new ItemStack(name), t.at(0.5, 1, 0.5));
+    await t.wait(100);
+    t.equal(names.filter((name) => t.dropped(name) === 1).join(), names.slice(0, 5).join(), "what is left in lava");
+}, { ticks: 200 });
+
+test("piglins leave those alone who wear gold with an alloy", async (t) => {
+    const golden = t.player(-14, 0, 0);
+    const iron = t.player(14, 0, 0);
+    await t.wait(5);
+    dress(t, golden, "swift_golden_boots");
+    dress(t, iron, "swift_iron_boots");
+    await t.wait(5);
+    for (const x of [-14, 14]) { t.fill(x - 4, 0, -4, x + 4, 1, 4, "minecraft:glass"); t.fill(x - 3, 0, -3, x + 3, 1, 3, "minecraft:air"); }
+    const [calm, angry] = [-12, 16].map((x) => t.spawn("minecraft:piglin", x, 0, 2));
+    let attacked = 0;
+    for (let i = 0; i < 30; i++) {
+        await t.wait(10);
+        t.equal(calm.target?.typeId, undefined, "whom the one at the gold attacks");
+        if (angry.isValid && angry.target?.id === iron.id) attacked++;
+    }
+    t.equal(t.health(golden), 20, "health of who wears gold");
+    t.ok(attacked > 0, "the other one is attacked");
+}, { dimension: "nether", ticks: 500 });

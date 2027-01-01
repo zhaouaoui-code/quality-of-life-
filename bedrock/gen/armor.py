@@ -33,6 +33,7 @@ def overlaid(picture, source):
 
 
 def build(pack):
+    messages(pack)
     ingots(pack)
     others(pack)
     worn_looks(pack)
@@ -42,6 +43,11 @@ def build(pack):
     piglins(pack)
     trims(pack)
     trying(pack)
+
+
+def effect_of(pack, alloy):
+    """The line that says what an alloy does. Extra hearts only come in twos here, so aether also takes a little away from all damage."""
+    return "Aether: +2 Hearts, 4% less damage" if alloy == "aether" else pack.java_names[f"alloy.quality_of_life.{alloy}.effect"].replace("%%", "%")
 
 
 def explained(name, *lines):
@@ -55,10 +61,19 @@ def alloy_item(pack, name, alloy, fits, picture=None, fireproof=False):
     icon = pack.icon(name, pack.image(f"item/{name}", overlaid(base(picture), f"item/{name}_overlay"))) if picture else True
     if fireproof:
         components["fire_resistant"] = {"value": True}
-    java = pack.java_names
     target = {"any": "armor", "golden": "golden armor"}.get(fits, f"{fits} armor")
-    pack.item(name, components, name=explained(pack.java_name("item", name), java[f"alloy.quality_of_life.{alloy}.effect"].replace("%%", "%"),
-                                               f"Use it to put it on the {target} that you wear", "Put armor trims on after it"), icon=icon)
+    pack.item(name, components, name=explained(pack.java_name("item", name), effect_of(pack, alloy), f"Use it to put it on the {target} that you wear"), icon=icon)
+
+
+def messages(pack):
+    """What is shown above the hotbar."""
+    for fits, armor in {"any": "the armor", "copper": "copper armor", "iron": "iron armor or a turtle shell", "golden": "golden armor", "diamond": "diamond armor", "netherite": "netherite armor"}.items():
+        pack.name(f"alloy.quality_of_life.message.none.{fits}", f"Wear {armor} that it should go onto")
+    pack.name("alloy.quality_of_life.message.replace", "Your armor has another alloy. Sneak to replace it")
+    pack.name("alloy.quality_of_life.message.already", "All of your armor that it fits has it already")
+    pack.name("alloy.quality_of_life.message.trim", "If your armor has a trim, it may get lost. Sneak to do it anyway")
+    pack.name("quality_of_life.goldfish.works", "You are faster in water for a minute")
+    pack.name("quality_of_life.goldfish.needs_armor", "It only works with Creature of the Sea armor")
 
 
 def ingots(pack):
@@ -129,8 +144,7 @@ def wearable(pack, alloy, kind, piece, protection, durability, enchantability, r
         components["fire_resistant"] = {"value": True}
     pack.item(name, components, category="equipment", group=f"minecraft:itemGroup.name.{piece}",
               icon=pack.icon(name, pack.image(f"item/{name}", overlaid(base(f"items/{icon}"), f"item/{name}_overlay"))),
-              name=explained(java[f"alloy.quality_of_life.{alloy}.armor"] % plain, java[f"alloy.quality_of_life.{alloy}.effect"].replace("%%", "%"),
-                             java["alloy.quality_of_life.condition"]))
+              name=explained(java[f"alloy.quality_of_life.{alloy}.armor"] % plain, effect_of(pack, alloy), java["alloy.quality_of_life.condition"]))
     layer = 2 if piece == "leggings" else 1
     baby = "turtle_scute" if texture == "turtle" else texture
     textures = {"default": f"textures/quality_of_life/armor/{alloy}_{texture}_{layer}", "enchanted": "textures/misc/enchanted_actor_glint", "baby": f"textures/models/armor/{baby}_baby"}
@@ -179,11 +193,12 @@ TRIMS = [(pattern, material) for pattern in ("bolt", "coast", "dune", "eye", "fl
 
 
 def trims(pack):
-    """Scripts can neither read nor make armor trims, but loot tables can make them. So there is one table for each piece of armor that gives it with every trim there is, always in the same order.
-    The script compares a piece of armor with them, and takes the one with the same trim from the table of the armor with the alloy."""
-    for name in ("minecraft:iron_chestplate", full("swift_iron_chestplate")):
-        pack.behavior(f"loot_tables/trims/{name.split(':')[1]}.json", {"pools": [
-            {"rolls": 1, "entries": [{"type": "item", "name": name, "functions": [{"function": "set_armor_trim", "material": material, "pattern": pattern}]}]} for pattern, material in TRIMS]})
+    """Scripts can neither read nor make armor trims, but loot tables can make them. So there is a table for each piece of armor that gives it with every trim there is, always in the same order.
+    The script looks which of them is equal to the armor that gets an alloy, and takes the one with the same trim from the table of the armor with the alloy. The game only loads the tables that are used."""
+    kinds = [f"{material}_{piece}" for material in MATERIALS for piece in PIECES] + ["turtle_helmet"]
+    for name in [f"minecraft:{kind}" for kind in kinds] + [full(f"{alloy}_{kind}") for alloy in ALLOYS for kind in kinds]:
+        pools = [{"rolls": 1, "entries": [{"type": "item", "name": name, "functions": [{"function": "set_armor_trim", "material": material, "pattern": pattern}]}]} for pattern, material in TRIMS]
+        pack.behavior(f"loot_tables/quality_of_life/trims/{name.split(':')[1]}.json", json.dumps({"pools": pools}, separators=(",", ":")).encode())
 
 
 def trying(pack):
