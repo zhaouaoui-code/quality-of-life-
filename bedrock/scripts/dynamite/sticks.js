@@ -1,5 +1,6 @@
 // Sticks of dynamite and bombs: throwing them, and what happens where they land.
 import { ItemStack, system, world } from "@minecraft/server";
+import { mayBuild } from "../lib/items.js";
 import { blockAt, playSound, tntExplodes } from "../lib/places.js";
 import { add, middle, times } from "../lib/vectors.js";
 import { explode, mayExplode } from "./blast.js";
@@ -7,7 +8,7 @@ import { release } from "./clouds.js";
 import { BOMBS, STICKS } from "./kinds.js";
 import { resistanceOf } from "./matter.js";
 import { digs, spares } from "./mining.js";
-import { mayChange, sayDisabled } from "./rules.js";
+import { sayDisabled } from "./rules.js";
 import { spill } from "./spill.js";
 
 /** @typedef {import("@minecraft/server").Dimension} Dimension */
@@ -26,7 +27,7 @@ world.beforeEvents.itemUse.subscribe((event) => {
     if (!STICKS.has(event.itemStack.typeId)) return;
     const allowed = tntExplodes();
     if (!allowed) sayDisabled(event.source);
-    if (!allowed || !mayChange(event.source)) event.cancel = true;
+    if (!allowed || !mayBuild(event.source)) event.cancel = true;
 });
 
 world.afterEvents.entitySpawn.subscribe(({ entity }) => {

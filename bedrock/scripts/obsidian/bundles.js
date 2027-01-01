@@ -60,6 +60,15 @@ function add(counts, key, more, sign = 1) {
 /** How many bundles are in there that are not in another one. @param {Counts} counts */
 const bundlesIn = (counts) => [...counts.values()].reduce((sum, { kind, all, packed }) => sum + (isBundle(kind) ? all - packed : 0), 0);
 
+/** On a touch screen a bundle goes straight out of another one into the grid, and lies there by itself. @param {Counts} grid */
+function unpack(grid) {
+    const inner = [...grid.values()].filter(({ kind, packed }) => isBundle(kind) && packed > 0).flatMap((known) => known.stacks.map((one) => ({ known, one })));
+    if (inner.length === 0) return;
+    const { known, one } = inner.reduce((a, b) => (b.one.place.length < a.one.place.length ? b : a));
+    known.packed--;
+    known.stacks = known.stacks.filter((other) => other !== one);
+}
+
 /** Looks what somebody at a crafting table has put into the grid, taken out or made. @param {Player} player */
 export function settle(player) {
     const work = working.get(player.id);
@@ -89,6 +98,7 @@ export function settle(player) {
     // The recipe book takes a bundle out of the slots, while another one may lie in the grid
     const used = made > 0 && bundlesIn(gone) > 0 && bundlesIn(grid) > 0 ? gone : grid;
     if (used === grid) for (const [key, more] of gone) add(grid, key, more);
+    if (bundlesIn(grid) === 0) unpack(grid);
     if (made > 0 && bundlesIn(used) > 0) {
         giveBack(player, used);
         remember(player);

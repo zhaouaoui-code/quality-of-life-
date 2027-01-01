@@ -1,13 +1,12 @@
 // Gunpowder on the ground. It lies and connects like redstone wire. The flame runs along it, lights the TNT that it touches, and leaves nothing behind. It sets nothing else on fire.
 import { BlockPermutation, MolangVariableMap, system, world } from "@minecraft/server";
-import { useUp } from "../lib/items.js";
+import { mayBuild, useUp } from "../lib/items.js";
 import { blockAt, mobsMayChangeBlocks, playSound, showParticle, tntExplodes } from "../lib/places.js";
 import { every } from "../lib/ticks.js";
 import { add, SIDES } from "../lib/vectors.js";
 import { isPlayer } from "../lib/who.js";
 import { isFire, isLava, isMassive, isReplaceable, isSturdy, isWall } from "./matter.js";
 import { burns, isStruck, onLighter } from "./lighters.js";
-import { mayChange } from "./rules.js";
 import { isTnt, prime } from "./tnt.js";
 
 /** @typedef {import("@minecraft/server").Block} Block */
@@ -202,7 +201,7 @@ const BUSY = /chest|barrel|shulker_box|furnace|smoker|crafter|(?<!fletching)_tab
 
 world.beforeEvents.playerInteractWithBlock.subscribe((event) => {
     const { block, player, itemStack } = event;
-    if (itemStack?.typeId !== "minecraft:gunpowder" || !mayChange(player)) return;
+    if (itemStack?.typeId !== "minecraft:gunpowder" || !mayBuild(player)) return;
     if (!player.isSneaking && BUSY.test(block.typeId)) return;
     const side = FACES[event.blockFace];
     system.run(() => {

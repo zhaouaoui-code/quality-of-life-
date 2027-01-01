@@ -1,9 +1,8 @@
 // What lights gunpowder and TNT.
 import { system, world } from "@minecraft/server";
-import { useUp, wearOut } from "../lib/items.js";
+import { mayBuild, useUp, wearOut } from "../lib/items.js";
 import { blockAt, playSound } from "../lib/places.js";
 import { SIDES } from "../lib/vectors.js";
-import { mayChange } from "./rules.js";
 
 /** @typedef {import("@minecraft/server").Block} Block */
 
@@ -17,7 +16,7 @@ const CHARGE = "minecraft:fire_charge";
 export function onLighter(test, ignite) {
     world.beforeEvents.playerInteractWithBlock.subscribe((event) => {
         const { block, itemStack, player } = event;
-        if ((itemStack?.typeId !== FLINT && itemStack?.typeId !== CHARGE) || !test(block) || !mayChange(player)) return;
+        if ((itemStack?.typeId !== FLINT && itemStack?.typeId !== CHARGE) || !test(block) || !mayBuild(player)) return;
         event.cancel = true;
         const charge = itemStack.typeId === CHARGE;
         system.run(() => {

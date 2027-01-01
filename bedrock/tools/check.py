@@ -231,6 +231,10 @@ def main():
         check_looks(file, looks, "attachable")
     for name, (file, effect) in own.particles.items():
         texture(file, effect["description"]["basic_render_parameters"]["texture"])
+        pages = effect["components"].get("minecraft:particle_appearance_billboard", {}).get("uv", {}).get("flipbook", {})
+        for name in ("size_UV", "step_UV", "frames_per_second"):
+            if re.search("[a-z]", json.dumps(pages.get(name, 0))):
+                say(file, f"{name} of a flipbook can't be a formula")
     if (RP / "sounds.json").exists():
         for name, mob in load(RP / "sounds.json")["entity_sounds"]["entities"].items():
             if name not in entities:

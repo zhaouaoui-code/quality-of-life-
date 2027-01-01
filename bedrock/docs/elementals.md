@@ -13,7 +13,7 @@ ring, up to 5.5 blocks away.
 - The ring goes up and down one block at a time. Walls and chasms stop it. No block is changed.
 - It drops 1 or 2 **graze rods**, more with Looting. One makes 4 **graze balls**.
 - A graze ball makes a small earthquake where it lands: up to 2.5 blocks away, 4 damage. A few blocks of the ground get cracks (grass turns into dirt,
-  stone into cobblestone), and some flowers and grass fall off. Crafted blocks, crops, saplings, torches and carpets stay. In Adventure mode nothing changes.
+  stone into cobblestone), and some flowers and grass fall off. Crafted blocks, crops, saplings, torches and carpets stay. In Adventure mode, and for visitors of a world, nothing changes.
 
 ## Wave
 

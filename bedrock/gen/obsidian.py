@@ -33,9 +33,6 @@ OPEN_BACK = ["", "", "",
              "..gggggggggggg.."]
 COLORS = {"a": (3, 3), "b": (9, 3), "c": (5, 4), "d": (7, 4), "e": (9, 4), "f": (12, 5), "g": (13, 7), "h": (2, 8), "i": (7, 8), "j": (12, 8), "k": (7, 10), "l": (8, 10)}
 
-# Nothing can save it: scripts can't see what a crafter does.
-CRAFTER_WARNING = "\\n§r§7If a crafter makes it, empty the bundle first"
-
 
 def build(pack):
     chips_and_chipper(pack)
@@ -278,7 +275,7 @@ def pouch(pack):
             # four for each shuriken. Without a weight of its own inside another bundle, the game forgets what is in it
             "storage_weight_limit": {"max_weight_limit": 64}, "storage_weight_modifier": {"weight_in_storage_item": 4},
             "bundle_interaction": {"num_viewable_slots": 12},
-        }, category="equipment", name=pack.java_name("item", "shuriken_pouch") + ("" if hidden else CRAFTER_WARNING), hidden=hidden)
+        }, category="equipment", name=pack.java_name("item", "shuriken_pouch"), hidden=hidden)
     pack.name("item.quality_of_life.shuriken_pouch.empty", pack.java_names["item.quality_of_life.shuriken_pouch.empty"])
     for bundle in BUNDLES:
         pack.shaped("shuriken_pouch" if bundle == "bundle" else f"shuriken_pouch_from_{bundle}", [" I ", "IBI", " I "],

@@ -116,7 +116,7 @@ def attachable(pack, name, texture, geometry, animations, animate):
 # caps
 
 def cap_model(pack):
-    """A cap on a head is .625 as large as the item, like every item that Java puts on a head. In a hand it is smaller."""
+    """A cap on a head is .625 as large as the item, like every item that Java puts on a head. In a hand it is smaller. Nobody sees the one on the own head."""
     shape = item_model("brown_mushroom_cap")
     pack.geometry("entity/mushroom_cap", f"{NS}.mushroom_cap", SKELETON + [
         {"name": "worn", "parent": "head", "pivot": [0, 24, 0], "cubes": cubes(shape, .625, (0, 28, 0), 2)},
@@ -126,11 +126,11 @@ def cap_model(pack):
         "format_version": "1.10.0",
         "animations": {
             f"animation.{NS}.mushroom_cap.place": {
-                "loop": True, "bones": {"worn": {"scale": f"{IN_HAND} ? 0 : 1"}, "held": {"scale": f"{IN_HAND} ? 1 : 0"}}},
+                "loop": True, "bones": {"worn": {"scale": f"{IN_HAND} || c.is_first_person ? 0 : 1"}, "held": {"scale": f"{IN_HAND} ? (c.is_first_person ? .35 : .3) : 0"}}},
             f"animation.{NS}.mushroom_cap.hold": {
-                "loop": True, "bones": {"held": {"position": [0, -3, -2], "rotation": [20.75, -43.08, -14.51], "scale": .3}}},
+                "loop": True, "bones": {"held": {"position": [0, -3, -2], "rotation": [20.75, -43.08, -14.51]}}},
             f"animation.{NS}.mushroom_cap.hold_first_person": {
-                "loop": True, "bones": {"held": {"position": [-1.85, 4.97, -1.32], "rotation": [35.7, 35.2, -110.69], "scale": .35}}},
+                "loop": True, "bones": {"held": {"position": [-1.85, 4.97, -1.32], "rotation": [35.7, 35.2, -110.69]}}},
         },
     })
 

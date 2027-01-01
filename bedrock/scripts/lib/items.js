@@ -1,4 +1,4 @@
-import { EquipmentSlot, GameMode, ItemStack } from "@minecraft/server";
+import { EquipmentSlot, GameMode, ItemStack, PlayerPermissionLevel } from "@minecraft/server";
 
 /** @typedef {import("@minecraft/server").Player} Player */
 /** @typedef {import("@minecraft/server").Entity} Entity */
@@ -15,8 +15,8 @@ export function wear(entity, stack, slot = EquipmentSlot.Mainhand) {
 
 /** @param {Player} player */
 export const isCreative = (player) => player.getGameMode() === GameMode.Creative;
-/** Adventure mode and spectators may not change any block. @param {Player} player */
-export const mayBuild = (player) => player.getGameMode() === GameMode.Creative || player.getGameMode() === GameMode.Survival;
+/** Nobody may change a block in adventure mode or as a spectator, and neither may visitors of a world. @param {Player} player */
+export const mayBuild = (player) => (player.getGameMode() === GameMode.Creative || player.getGameMode() === GameMode.Survival) && player.playerPermissionLevel !== PlayerPermissionLevel.Visitor;
 
 /** Uses up items in a hand, except in creative mode. @param {Player} player */
 export function useUp(player, amount = 1, slot = EquipmentSlot.Mainhand) {

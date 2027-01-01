@@ -242,6 +242,7 @@ def build_particles(pack):
         "particle_appearance_billboard": {"size": [0.42, 0.42], "facing_camera_mode": "rotate_xyz", "uv": cell(SINGLE + SWEEPS)},
     })
     # Lightning on a metal floor: a part of the picture that is variable.w blocks wide and variable.d deep, in three frames, for one pulse of half a second.
+    # A flipbook takes only plain numbers for the size of its part, so this turns the pages itself.
     floor = draw_floor()
     particle(pack, "electrified_floor", pack.image("particle/electrified_floor", floor), {
         "emitter_rate_instant": {"num_particles": 1}, **once,
@@ -250,9 +251,8 @@ def build_particles(pack):
         "particle_initial_speed": 0,
         "particle_motion_dynamic": {},
         "particle_appearance_billboard": {"size": ["variable.w / 2", "variable.d / 2"], "facing_camera_mode": "emitter_transform_xz", "uv": {
-            "texture_width": floor.width, "texture_height": floor.height, "flipbook": {
-                "base_UV": ["variable.u * 16", f"variable.v * 16 + variable.frame * {floor.width}"], "size_UV": ["variable.w * 16", "variable.d * 16"], "step_UV": [0, floor.width],
-                "frames_per_second": 6, "max_frame": 3, "stretch_to_lifetime": True, "loop": False}}},
+            "texture_width": floor.width, "texture_height": floor.height, "uv_size": ["variable.w * 16", "variable.d * 16"],
+            "uv": ["variable.u * 16", f"variable.v * 16 + (variable.frame + math.min(math.floor(variable.particle_age / variable.particle_lifetime * 3), 2)) * {floor.width}"]}},
         "particle_appearance_tinting": {"color": [1, 1, 1, "0.95 - 0.45 * variable.particle_age / variable.particle_lifetime"]},
     })
     # The electric sparks of the game, but many at once: variable.count of them within variable.spread blocks.

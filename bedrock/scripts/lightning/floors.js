@@ -74,7 +74,9 @@ export function groupContacts(dimension, contacts) {
         const next = [first], seen = new Set([flat(first)]);
         for (let i = 0; i < next.length && waiting.size; i++) {
             const at = next[i];
-            if (waiting.delete(flat(at))) group.push(at);
+            // The very same object, because others compare them
+            const given = waiting.get(flat(at));
+            if (given && waiting.delete(flat(at))) group.push(given);
             for (const { x, z } of AROUND) {
                 const beside = { x: at.x + x, y: at.y, z: at.z + z }, key = flat(beside);
                 if (seen.size >= MOST_SEARCHED || seen.has(key) || !isMetal(blockAt(dimension, beside)?.typeId ?? "")) continue;

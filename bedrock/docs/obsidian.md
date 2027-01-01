@@ -8,7 +8,7 @@
   - It breaks glass blocks and panes and flies on, a quarter slower each time. That gets it through about 4 blocks of glass in a row.
   - It cuts off vines, together with everything that hangs below, and they drop like with shears. This also works on weeping vines and cave vines,
     but it leaves the ones that you are climbing alone.
-  - It does neither in adventure mode, or while the game rule `projectilesCanBreakBlocks` is off.
+  - It does neither in adventure mode, nor for visitors of a world, nor while the game rule `projectilesCanBreakBlocks` is off.
   - Those that lie on the ground hurt whoever walks over them: one heart, at most once a second for each. That includes you, but if you sneak you can
     pick them up safely. Your pets, bosses, and anybody who stands still are safe, and nobody gets angry at you for it.
 - **Shuriken Pouch:** a bundle of any colour with an iron ingot on each of its four sides. It holds 16 shuriken, filled and emptied like a bundle in your inventory,

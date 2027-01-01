@@ -30,7 +30,7 @@ Craft spores with one other item, then throw the ball.
 - Where a crop grows, the ground turns into farmland. Under plants of the Nether it turns into nylium or soul sand if they can't grow otherwise.
 - Both kinds of roots wither away after 20 to 30 seconds, counted from the last ball that landed there. Breaking one takes about 4½ seconds, whatever you hold. Water washes them away.
 - Balls do not work on the surface of water or lava.
-- In adventure mode balls burst, but nothing grows.
+- In adventure mode, and for visitors of a world, balls burst, but nothing grows.
 
 ## Different from Java
 
