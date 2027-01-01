@@ -27,6 +27,12 @@ const SOLID = ["minecraft:shulker", "minecraft:boat", "minecraft:chest_boat"], G
 /** So much further than any place on them their middle can be. */
 const BIG = 2;
 
+/** Whether there is water or lava at a place, or in the block there. @param {Dimension} dimension @param {Vector3} place */
+function isWet(dimension, place) {
+    const block = blockAt(dimension, place);
+    return block !== undefined && (block.isLiquid || block.isWaterlogged);
+}
+
 /** How far the body of somebody reaches in a direction, from its middle. @param {{x: number, z: number}} extent @param {Vector3} way */
 export const reachOf = ({ x, z }, way) => x * Math.abs(way.x) + z * Math.abs(way.z);
 
@@ -40,8 +46,8 @@ function groundBelow(dimension, from, depth) {
     return HIGH.test(block.typeId) ? undefined : block.y + (faceLocation.y || 1);
 }
 
-/** @param {Dimension} dimension @param {Vector3} from @param {Vector3} way @param {number} length @param {number} tall @param {number | undefined} floor @returns {Lane} */
-function scan(dimension, from, way, length, tall, floor) {
+/** @param {Dimension} dimension @param {Vector3} from @param {Vector3} way @param {number} length @param {number} tall @param {number | undefined} floor @param {boolean} wades @returns {Lane} */
+function scan(dimension, from, way, length, tall, floor, wades) {
     const follows = floor !== undefined, climb = follows ? CLIMB : AIR_CLIMB;
     let y = floor ?? from.y, here = -Infinity, highest = -Infinity, last = from;
     for (let far = 0; ; far = Math.min(far + APART, length)) {
@@ -50,7 +56,8 @@ function scan(dimension, from, way, length, tall, floor) {
         const isFree = (high) => sees(dimension, { ...last, y: y + high }, { ...at, y: y + high });
         const ground = isFree(climb) && isFree(tall - INSIDE) ? groundBelow(dimension, { ...at, y: y + climb }, climb + DROP) : undefined, isStep = ground !== undefined && ground > y + INSIDE;
         if (ground === undefined || isStep && !sees(dimension, { ...at, y: ground + INSIDE }, { ...at, y: ground + tall })) return { here, highest, ground: y, room: far - APART };
-        const isNear = ground >= y - DROP;
+        // Nobody goes down into water or lava, except who is in there already
+        const isNear = ground >= y - DROP && (wades || ground >= y - INSIDE || !isWet(dimension, { ...at, y: ground + INSIDE }));
         if (!far && isNear) here = ground;
         if (isNear) highest = Math.max(highest, ground);
         if (isStep || follows && isNear) y = ground;
@@ -62,14 +69,15 @@ function scan(dimension, from, way, length, tall, floor) {
 /**
  * @param {Player} player @param {Vector3} way @param {number} step how far they go in this tick
  * @param {number | undefined} floor how high the ground is that they go along. On stairs that can be far below their feet. Nothing if they go through the air.
+ * @param {boolean} wades whether they are in water or lava now
  * @returns {{up: number, room: number, floor: number | undefined, here: number} | undefined} up: how far they go up or down in this tick, before they go ahead. room: how far it is free. floor: how high the ground is after this tick. here: how high it is below them now. Nothing if the land there isn't loaded.
  */
-export function lookAhead(player, way, step, floor) {
+export function lookAhead(player, way, step, floor, wades) {
     const { dimension, location } = player, { extent } = player.getAABB(), front = reachOf(extent, way), length = step + front;
     if (!dimension.isChunkLoaded(add(location, times(way, length)))) return undefined;
     const lanes = [-1, 0, 1].map((side) => {
         const aside = side * (front - INSIDE);
-        return scan(dimension, { x: location.x - way.z * aside, y: location.y, z: location.z + way.x * aside }, way, length, 2 * extent.y, floor);
+        return scan(dimension, { x: location.x - way.z * aside, y: location.y, z: location.z + way.x * aside }, way, length, 2 * extent.y, floor, wades);
     });
     const [here, highest, ground] = /** @type {("here" | "highest" | "ground")[]} */ (["here", "highest", "ground"]).map((what) => Math.max(...lanes.map((lane) => lane[what])));
     const follows = floor !== undefined, isGround = follows && ground > -Infinity, climbs = follows ? highest > here + INSIDE : highest > location.y, room = Math.min(...lanes.map((lane) => lane.room)) - front;

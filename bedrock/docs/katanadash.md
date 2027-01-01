@@ -24,7 +24,8 @@ Hold a katana in each hand and **use** the Dash Katana: right-click, the left tr
 - Walls, closed doors, fences and panes stop you. You never end inside of a block or behind a wall.
 - You go up steps of one block, stairs and slabs, and down stairs and slopes.
 - It breaks nothing and opens nothing.
-- Cobwebs and roots hold you. Through water up to your hips, and through lava, you only get half as far.
+- You go level over holes, and also over water and lava that lie lower than you. So you get over a stream of lava, as long as your 7 blocks end behind it.
+- Cobwebs and roots hold you. Whoever already stands in water up to their hips, or in lava, only gets half as far.
 
 **In the air** you fly the 7 blocks level, and then you fall on like after a jump while running. So with a jump before it you get over a gap of about 11 blocks. You can do it once until your feet touch the ground, water or a ladder again. A dash doesn't make a deep fall less dangerous: you still lose what the whole way down costs you, unless you land in the middle of the dash.
 
@@ -52,8 +53,11 @@ Each enemy whom you touch, up to half a block beside you, gets a cut of both bla
 ## Different from Java
 
 - You use the katana instead of pressing T.
-- The server pushes you, not your own game. With a slow connection you start a moment later, and you stay unhurt until you are really there.
+- The server pushes you, not your own game. With a slow connection you start a moment later, and you stay unhurt until you are really there. That works for up to half a second. With a slower one than that, something can hurt you at the end of the way.
 - If you run while you dash, or if the server is slow, you get up to 7.7 blocks far.
 - A boat or a shulker is as solid as a block in Bedrock. You jump past it in one go if there is room behind it, and otherwise it stops you.
 - If you use it in the air while it recharges, nothing says how long it still takes, because the game doesn't tell the add-on about it. You see the gray, and at a block it says "Ready again in 7 seconds".
+- You stay level above water and lava that are one block deep. In Java you go down into them.
+- Bleeding isn't an effect in Bedrock, so there is no icon for it in your inventory. You see the drops of blood.
+- Visitors of a world can dash, but they cut nobody, because they can't hurt anybody with a click either.
 - An animal or a golem that is angry with you only counts as an enemy once it has hit you, or you have hit it.

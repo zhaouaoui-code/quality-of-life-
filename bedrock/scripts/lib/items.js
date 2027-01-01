@@ -3,14 +3,16 @@ import { EquipmentSlot, GameMode, ItemStack, PlayerPermissionLevel } from "@mine
 /** @typedef {import("@minecraft/server").Player} Player */
 /** @typedef {import("@minecraft/server").Entity} Entity */
 
-/** @param {Entity} entity @param {EquipmentSlot} [slot] */
+/** @param {Entity} entity @param {EquipmentSlot | number} [slot] a number is one of the inventory */
 export function worn(entity, slot = EquipmentSlot.Mainhand) {
+    if (typeof slot === "number") return entity.getComponent("minecraft:inventory")?.container?.getItem(slot);
     return entity.getComponent("minecraft:equippable")?.getEquipment(slot);
 }
 
-/** @param {Entity} entity @param {ItemStack | undefined} stack @param {EquipmentSlot} [slot] */
+/** @param {Entity} entity @param {ItemStack | undefined} stack @param {EquipmentSlot | number} [slot] a number is one of the inventory */
 export function wear(entity, stack, slot = EquipmentSlot.Mainhand) {
-    entity.getComponent("minecraft:equippable")?.setEquipment(slot, stack);
+    if (typeof slot === "number") entity.getComponent("minecraft:inventory")?.container?.setItem(slot, stack);
+    else entity.getComponent("minecraft:equippable")?.setEquipment(slot, stack);
 }
 
 /** @param {Player} player */
@@ -33,6 +35,8 @@ export function useUp(player, amount = 1, slot = EquipmentSlot.Mainhand) {
 /**
  * Wears an item in a hand out, like a tool of the game: Unbreaking counts, creative mode doesn't wear it out.
  * @param {Player} player
+ * @param {number} [amount]
+ * @param {EquipmentSlot | number} [slot] a number is one of the inventory
  * @returns {boolean} whether it broke
  */
 export function wearOut(player, amount = 1, slot = EquipmentSlot.Mainhand) {

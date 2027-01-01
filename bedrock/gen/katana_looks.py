@@ -106,9 +106,10 @@ def cuts(pack):
         picture = pack.image(f"particle/{name}", sheet)
         shown(pack, name, picture, sheet, size, number, CUT_TICKS, "variable.lean", billboard)
         if name == "katana_cut":
-            # Whoever dashes with two katanas rushes past them. So they come along a little, or that player wouldn't see them
+            # Whoever dashes with two katanas rushes past them. So for that player they come along, as far in each tick as the player gets
+            gone = " + ".join(f"variable.step_{i} * math.clamp(variable.particle_age * 20 - {i}, 0, 1)" for i in range(4))
             shown(pack, "katana_dash_cut", picture, sheet, size, 4, 4, "variable.lean", billboard, {
-                "emitter_shape_point": {"direction": [f"variable.way.{way}" for way in "xyz"]}, "particle_initial_speed": "variable.speed"})
+                "particle_motion_parametric": {"relative_position": [f"variable.way.{way} * ({gone})" for way in "xyz"]}})
 
 
 def turned(picture, angle):
@@ -125,17 +126,15 @@ def turned(picture, angle):
     return Image.fromarray(colors.round().clip(0, 255).astype(np.uint8))
 
 
-def shown(pack, name, picture, sheet, size, number, ticks, column, billboard, moves=None):
+def shown(pack, name, picture, sheet, size, number, ticks, column, billboard, moves={"particle_initial_speed": 0, "particle_motion_dynamic": {}}):
     """One of the columns of a sheet, from its first picture to the one with that number. If there are more ticks than pictures, the first one stays longer, as in Java."""
     particle(pack, name, picture, {
         "emitter_rate_instant": {"num_particles": 1}, "emitter_lifetime_once": {"active_time": 0.05},
         "emitter_shape_point": {},
         "particle_lifetime_expression": {"max_lifetime": ticks / 20},
-        "particle_initial_speed": 0,
-        "particle_motion_dynamic": {},
+        **moves,
         "particle_appearance_billboard": {**billboard, "uv": {
             "texture_width": sheet.width, "texture_height": sheet.height,
             "uv": [f"{column} * {size}", f"math.floor(math.min(math.floor(variable.particle_age * 20), {ticks - 1}) * {number - 1} / {ticks - 1}) * {size}"], "uv_size": [size, size]}},
         "particle_appearance_tinting": {"color": [1, 1, 1, 1]},
-        **(moves or {}),
     })

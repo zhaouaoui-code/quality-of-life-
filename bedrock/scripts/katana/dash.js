@@ -1,5 +1,5 @@
 // A Dash Katana that is crossed with another katana: the player shoots forward behind the blades, through everybody in the way, and nothing hurts them meanwhile. Then they have to rest.
-import { EntityDamageCause as Cause, EquipmentSlot, GameMode, system, world } from "@minecraft/server";
+import { EntityDamageCause as Cause, EquipmentSlot, GameMode, PlayerPermissionLevel, system, world } from "@minecraft/server";
 import { hurry } from "../armor/speed.js";
 import { wearOut, worn } from "../lib/items.js";
 import { blockAt } from "../lib/places.js";
@@ -29,6 +29,7 @@ import { forget, putOut, shelter, unshelter, wasHit } from "./unhurt.js";
  * @typedef {object} Dash
  * @property {Player} player
  * @property {string} dimension
+ * @property {number} slot where the katana of the main hand is, also if they choose another slot meanwhile
  * @property {number} start
  * @property {Vector3} way
  * @property {number} length how far it goes
@@ -37,7 +38,8 @@ import { forget, putOut, shelter, unshelter, wasHit } from "./unhurt.js";
  * @property {number} pushed how far the last push should have brought them since then
  * @property {number | undefined} floor how high the ground is that the player goes along, or nothing in the air
  * @property {number | undefined} end when it was over
- * @property {number} rushed when the player was last seen shooting forward
+ * @property {boolean} isFree whether nothing was in the way of a push, so that one has to see it
+ * @property {number | undefined} rushed when the player was last seen shooting forward
  * @property {Set<string>} met everybody who got a cut
  */
 
@@ -68,7 +70,8 @@ const ASIDE = 0.5, CHEST = 0.9;
 const BIG = 7;
 /** What lies around in great numbers. */
 const LITTER = ["minecraft:item", "minecraft:xp_orb"];
-const HANDS = [EquipmentSlot.Mainhand, EquipmentSlot.Offhand];
+/** The surface of lava is so far below the edge of the land around it. */
+const SURFACE = 0.11;
 
 /** How far the player gets from a tick on. @param {number} tick */
 const wayFrom = (tick) => STEPS.slice(tick).reduce((sum, step) => sum + step, 0);
@@ -91,7 +94,7 @@ const isSticky = (dimension, place) => [0, 1].some((high) => {
 const isHeld = (player) => isStunned(player) || isSticky(player.dimension, player.location);
 
 /** @param {Player} player */
-const isWading = (player) => player.isInWater || /lava$/.test(blockAt(player.dimension, player.location)?.typeId ?? "");
+const isWading = (player) => player.isInWater || /lava$/.test(blockAt(player.dimension, { ...player.location, y: player.location.y + SURFACE })?.typeId ?? "");
 
 /** @param {Player} player */
 function isUnderWater(player) {
@@ -106,36 +109,50 @@ const canDash = (player) => hasTwo(player) && isAlive(player) && player.getGameM
 /** Called when somebody uses a Dash Katana with another katana in the other hand. @param {Player} player */
 export function dash(player) {
     if (isGuarding(player) || !canDash(player) || hasToRest(player, resting) || isTooHungry(player)) return;
-    dashes.set(player.id, {
-        player, dimension: player.dimension.id, start: system.currentTick, way: { x: 0, y: 0, z: 1 }, length: wayFrom(0), from: player.location, last: player.location, pushed: 0, floor: undefined, end: undefined, rushed: system.currentTick, met: new Set(),
-    });
+    /** @type {Dash} */
+    const dash = {
+        player, dimension: player.dimension.id, slot: player.selectedSlotIndex, start: system.currentTick, way: { x: 0, y: 0, z: 1 }, length: wayFrom(0), from: player.location, last: player.location,
+        pushed: 0, floor: undefined, end: undefined, isFree: false, rushed: undefined, met: new Set(),
+    };
+    dashes.set(player.id, dash);
     setGuarding(player.id, true);
     shelter(player);
     resting.announce(player, REST);
     const hunger = player.getComponent("minecraft:player.hunger");
     if (hunger && getsHungry(player)) hunger.setCurrentValue(hunger.currentValue - Math.min(FOOD, foodOf(player)));
-    wear(player, WEAR);
+    wear(dash, WEAR);
     showCross(player);
 }
 
-/** Both wear out, also if the first one breaks. @param {Player} player @param {number} amount */
-function wear(player, amount) {
-    for (const slot of HANDS) if (isKatana(worn(player, slot))) wearOut(player, amount, slot);
+/** Both katanas with which it began wear out, also if the first one breaks. @param {Dash} dash @param {number} amount */
+function wear({ player, slot }, amount) {
+    for (const one of [slot, EquipmentSlot.Offhand]) if (isKatana(worn(player, one))) wearOut(player, amount, one);
 }
 
 every(1, () => {
+    /** @type {unknown} */
+    let mistake;
     for (const dash of dashes.values()) {
-        const { dimension, player, start } = dash, age = system.currentTick - start - CROSSING;
-        if (!player.isValid || !isAlive(player) || player.dimension.id !== dimension || player.hasComponent("minecraft:riding")) {
+        try {
+            pass(dash);
+        } catch (error) {
+            // Nobody may stay unhurt for ever because of it, and the others go on
+            mistake ??= error;
             finish(dash);
-            continue;
         }
-        putOut(player);
-        if (age === 0) begin(dash);
-        if (age >= 0) go(dash, age);
     }
     for (const [id, player] of flying) if (!player.isValid || touchesGround(player)) flying.delete(id);
+    if (mistake) throw mistake;
 });
+
+/** Called in every tick. @param {Dash} dash */
+function pass(dash) {
+    const { dimension, player, start } = dash, age = system.currentTick - start - CROSSING;
+    if (!player.isValid || !isAlive(player) || player.dimension.id !== dimension || player.hasComponent("minecraft:riding")) return finish(dash);
+    putOut(player);
+    if (age === 0) begin(dash);
+    if (age >= 0) go(dash, age);
+}
 
 /** The blades are crossed, and the player shoots forward. @param {Dash} dash */
 function begin(dash) {
@@ -155,17 +172,21 @@ function go(dash, tick) {
         cutAll(dash, last, moved);
         // What tried to hurt them may have pushed them
         if (wasHit(player)) send(() => move(player, flyOn(player, way)));
-        if (now - Math.max(end, Math.min(dash.rushed, end + LATE)) >= AFTER) finish(dash);
+        // With a slow connection they can still be where they began
+        const there = dash.rushed ?? (dash.isFree ? Infinity : end);
+        if (now - Math.max(end, Math.min(there, end + LATE)) >= AFTER) finish(dash);
         return;
     }
     if (player.isOnGround) dash.floor ??= at.y;
-    const usual = STEPS[tick] ?? 0, step = isWading(player) ? usual * WADING : usual;
+    const usual = STEPS[tick] ?? 0, wades = isWading(player), step = wades ? usual * WADING : usual;
     dash.length -= usual - step;
     const left = dash.length - dot(minus(at, from), way), push = untilSticky(player, way, step * Math.min(Math.max(left / (step + wayFrom(tick + 1) || 1), LEAST), MOST));
-    const ahead = push ? lookAhead(player, way, push, dash.floor) : undefined, isOver = !ahead || isSticky(player.dimension, at) || tick > 0 && moved < STUCK * pushed && ahead.room < NO_ROOM;
+    const ahead = push ? lookAhead(player, way, push, dash.floor, wades) : undefined, isOver = !ahead || isSticky(player.dimension, at) || tick > 0 && moved < STUCK * pushed && ahead.room < NO_ROOM;
+    const next = isOver ? 0 : Math.min(push, Math.max(ahead.room, 0));
     dash.pushed = push;
+    dash.isFree ||= next > FAST;
     if (!isOver) dash.floor = ahead.floor;
-    cutAll(dash, last, moved + (isOver ? 0 : Math.min(push, Math.max(ahead.room, 0))));
+    cutAll(dash, last, moved + next, next < push ? [next] : STEPS.slice(tick).map((one) => one * push / usual));
     if (isOver) return arrive(dash);
     const past = pastSolid(player, way, push, left);
     showWay(player, way);
@@ -192,7 +213,7 @@ function move(player, speed) {
 
 /** The way is over, and the blades are torn apart. @param {Dash} dash */
 function arrive(dash) {
-    const { floor, player, way } = dash, high = player.location.y - (lookAhead(player, way, 0, floor)?.here ?? -Infinity);
+    const { floor, player, way } = dash, high = player.location.y - (lookAhead(player, way, 0, floor, isWading(player))?.here ?? -Infinity);
     dash.end = system.currentTick;
     send(() => move(player, high < (floor === undefined ? LOW : Infinity) ? { x: 0, y: Math.min(-high, 0), z: 0 } : flyOn(player, way)));
     letGo(player);
@@ -208,7 +229,9 @@ function letGo(player) {
 
 /** @param {Dash} dash */
 function finish({ end, player }) {
+    // First what would stay for ever if something goes wrong in here
     dashes.delete(player.id);
+    if (end === undefined) setGuarding(player.id, false);
     unshelter(player);
     if (!player.isValid) return;
     if (end === undefined) {
@@ -237,10 +260,11 @@ world.beforeEvents.entityHurt.subscribe((event) => {
 
 // Whom it cuts
 
-/** Cuts everybody whom the player touches on a piece of the way, one after the other. @param {Dash} dash @param {Vector3} from @param {number} length */
-function cutAll(dash, from, length) {
+/** Cuts everybody whom the player touches on a piece of the way, one after the other. @param {Dash} dash @param {Vector3} from @param {number} length @param {number[]} [steps] how far the player gets in this tick and in those after it */
+function cutAll(dash, from, length, steps = []) {
     const { met, player, way } = dash;
-    if (met.size >= MOST_HIT) return;
+    // Visitors can't hurt anybody in a world
+    if (met.size >= MOST_HIT || player.playerPermissionLevel === PlayerPermissionLevel.Visitor) return;
     const { dimension } = player, { center, extent } = player.getAABB(), side = { x: -way.z, y: 0, z: way.x }, front = reachOf(extent, way), wide = reachOf(extent, side) + ASIDE, feet = Math.min(from.y, player.location.y);
     /** @type {{other: Entity, far: number}[]} */
     const found = [];
@@ -255,15 +279,15 @@ function cutAll(dash, from, length) {
     let hits = 0;
     for (const { other } of found.sort((a, b) => a.far - b.far).slice(0, MOST_HIT - met.size)) {
         met.add(other.id);
-        if (cut(player, other, way)) hits++;
+        showHit(player, other, way, steps);
+        if (cut(player, other)) hits++;
     }
-    if (hits) wear(player, hits * WEAR_EACH);
+    if (hits) wear(dash, hits * WEAR_EACH);
 }
 
-/** @param {Player} player @param {Entity} other @param {Vector3} way @returns {boolean} whether it hurt them */
-function cut(player, other, way) {
+/** @param {Player} player @param {Entity} other @returns {boolean} whether it hurt them */
+function cut(player, other) {
     const speed = other.getVelocity();
-    showHit(player, other, way);
     if (!strike(player, other, DAMAGE)) return false;
     if (!isAlive(other)) return true;
     // They hardly notice who rushed past

@@ -15,8 +15,10 @@ const CROSS = [{ lean: 3, pitch: 1.3 }, { lean: 15, pitch: 1.5 }];
 const SIZE = 1.15, HEIGHT = 1.15, IN_FRONT = 0.65, APART = 2;
 /** From how far one sees them, in blocks. */
 const SEEN = 48;
-/** For the player's own eyes they are this far ahead and come along this fast, in blocks per second. Otherwise they would be behind them at once. So near they are only this long, or they would fill the view, and above the blades. */
-const AHEAD = 1.1, ALONG = 20, NEAR = 0.6, BELOW = 0.2;
+/** For how many ticks one sees them. */
+const SHOWN = 4;
+/** For the player's own eyes they are this far ahead and this much higher: in front of whoever is cut, and above the blades. So near they are only this long, or they would fill the view. */
+const AHEAD = 0.6, ABOVE = 0.08, NEAR = 0.34;
 
 /** Who just tore the blades apart, and when. @type {Map<string, number>} */
 const opened = new Map();
@@ -51,14 +53,14 @@ export function showOpening(player) {
 /** Something ended it on the way. @param {Player} player */
 export const showEnd = (player) => play(player, "still");
 
-/** Both blades cut somebody who is in the way. @param {Player} player @param {Entity} target @param {Vector3} way */
-export function showHit(player, target, way) {
+/** Both blades cut somebody who is in the way. @param {Player} player @param {Entity} target @param {Vector3} way @param {number[]} steps how far the player gets in this tick and in those after it */
+export function showHit(player, target, way, steps) {
     const { dimension } = player, { center, extent } = target.getAABB();
-    const at = { ...center, y: center.y - extent.y + Math.min(HEIGHT, extent.y * 1.2) }, own = add(player.getHeadLocation(), { ...times(way, AHEAD), y: -BELOW });
+    const at = { ...center, y: center.y - extent.y + Math.min(HEIGHT, extent.y * 1.2) }, own = add(player.getHeadLocation(), { ...times(way, AHEAD), y: ABOVE });
     for (const viewer of dimension.getPlayers({ location: at, maxDistance: SEEN })) for (const { lean } of CROSS) {
         const isOwn = viewer.id === player.id, place = isOwn ? own : add(at, times(normalize(minus(viewer.getHeadLocation(), at)), IN_FRONT)), variables = new MolangVariableMap();
         variables.setVector3("variable.way", way);
-        variables.setFloat("variable.speed", isOwn ? ALONG : 0);
+        for (let i = 0; i < SHOWN; i++) variables.setFloat(`variable.step_${i}`, isOwn && steps[i] || 0);
         variables.setFloat("variable.lean", lean);
         variables.setFloat("variable.size", isOwn ? NEAR : SIZE);
         viewer.spawnParticle("quality_of_life:katana_dash_cut", place, variables);
