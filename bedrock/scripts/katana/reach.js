@@ -44,7 +44,6 @@ function isOpen(eyes, other, reach) {
 /** @param {Player} player @param {Entity} clicked who isn't among them @param {number} reach @returns {Entity[]} */
 export function othersInReach(player, clicked, reach) {
     const eyes = player.getHeadLocation();
-    for (const other of player.dimension.getEntities({ type: "minecraft:ender_dragon" })) console.info("[TEST] note dragon " + JSON.stringify([other.location, eyes, other.getAABB(), reach, player.dimension.getEntities({ location: eyes, maxDistance: reach + BIG }).map((e) => e.typeId), distanceToBox(other, eyes), canBeHurt(other), isSpared(player, other), isAhead(player, eyes, other), isOpen(eyes, other, reach)]));
     return player.dimension.getEntities({ location: eyes, maxDistance: reach + BIG, excludeTypes: LITTER }).filter((other) => other.id !== clicked.id && other.id !== player.id
         && distanceToBox(other, eyes) <= reach && canBeHurt(other) && !isSpared(player, other) && isAhead(player, eyes, other) && isOpen(eyes, other, reach));
 }

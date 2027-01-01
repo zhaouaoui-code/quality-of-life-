@@ -127,9 +127,7 @@ world.afterEvents.entityHurt.subscribe(({ damage, damageSource, hurtEntity }) =>
     if (hit.oneTwo) hit.oneTwo.hits.push(hit);
     else {
         const step = count(player, hit.tick);
-        const start = Date.now();
         if (step) oneTwo(player, hit, step);
-        if (step) console.info(`[TEST] note cost first ${Date.now() - start}`);
     }
 });
 
@@ -150,11 +148,7 @@ function oneTwo(player, first, step) {
         else hitToo(all, other);
     }
     slash(player, step * 2 - 1);
-    system.runTimeout(() => {
-        const start = Date.now();
-        second(all);
-        console.info(`[TEST] note cost second ${all.hits.length} ${Date.now() - start}`);
-    }, WAIT - (system.currentTick - first.tick));
+    system.runTimeout(() => second(all), WAIT - (system.currentTick - first.tick));
 }
 
 /** Not if one of the katanas went somewhere else in between. @param {OneTwo} oneTwo */
@@ -169,7 +163,6 @@ function hitToo(oneTwo, target) {
     struck = { id: target.id, oneTwo };
     const landed = harm(target, firstStrength(player, target), { cause: EntityDamageCause.entityAttack, damagingEntity: player });
     struck = NOBODY;
-    if (target.typeId === "minecraft:ender_dragon") console.info(`[TEST] note dragon harm ${landed}`);
     if (!landed) return;
     afterHit(katana, target);
     // The game has already pushed them, but not as far as it does for a click

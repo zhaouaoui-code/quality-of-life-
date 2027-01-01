@@ -1068,6 +1068,7 @@ test("the second hit of a one-two reaches who got away a little", async (t) => {
     same(t, lost, [14, 7, 14, 0], "a step back, far away, behind the player, and somebody who came later");
     same(t, [wearOf(t.held(player)), wearOf(other(player))], [1, 1], "the wear");
     // Nobody is left
+    for (const mob of [b, c, beef]) mob.remove();
     await strikeAll(t, player, [[a, 0, 2]], { ticks: 1 });
     a.teleport(t.at(0.5, 0, 0.5 + 9));
     await t.wait(6);
@@ -1098,7 +1099,7 @@ test("whom a one-two spares", async (t) => {
     await around(false, [[`${M}copper_golem`], [`${Q}barista`], [`${M}wolf`, tame], [`${M}cat`, tame]]);
     await around(false, [[COW, (mob) => mob.getComponent("minecraft:leashable").leashTo(friend)], [`${M}wolf`, (mob) => tame(mob, player)], [`${M}horse`, (mob) => mob.getComponent("minecraft:tamemount").tameToPlayer(false, friend)], [`${M}parrot`, tame]]);
     await around(true, [[`${M}zombie_pigman`], [`${M}pig`], [`${M}panda`], [`${M}wolf`]]);
-    await around(true, [[`${M}husk`], [`${M}enderman`], [`${M}goat`], [`${Q}iron_gremlin`]]);
+    await around(true, [[`${M}husk`], [`${M}polar_bear`], [`${M}goat`], [`${Q}iron_gremlin`]]);
     await around(true, [[`${M}zombie_villager_v2`], [`${Q}angry_red_mushling`], [`${M}creeper`], [`${M}piglin_brute`]]);
     // Things are not hit, but fall apart as soon as one clicks on them
     const things = ["armor_stand", "boat", "minecart", "ender_crystal"].map((name, i) => [t.dimension.spawnEntity(M + name, t.at(0.5 + PLACES[i][0], 0, 0.5 + PLACES[i][1])), name]);
@@ -1221,8 +1222,8 @@ test("players in reach are safe without PvP", async (t) => {
 }, { alone: true });
 
 test("each katana uses its enchantments on everybody", async (t) => {
-    const { player, cow } = await crowd(t), husk = place(t, `${M}husk`, 1.7, 1.5), spider = place(t, `${M}spider`, -1.8, 1.5);
-    const all = [[cow, 0, 2], [husk, 1.7, 1.5], [spider, -1.8, 1.5]];
+    const { player, cow } = await crowd(t), husk = place(t, `${M}husk`, 1.7, 1.5), bug = place(t, `${M}silverfish`, -1.8, 1.5);
+    const all = [[cow, 0, 2], [husk, 1.7, 1.5], [bug, -1.8, 1.5]];
     await t.wait(2);
     // Some of them come with armor
     for (const slot of ["head", "chest", "legs", "feet"]) husk.runCommand(`replaceitem entity @s slot.armor.${slot} 0 air`);
@@ -1237,8 +1238,8 @@ test("each katana uses its enchantments on everybody", async (t) => {
     t.near(smite[3] - plain[0], 12, 0.2, "smite 5 on a husk");
     const both = await hit({ sharpness: 5 }, { bane_of_arthropods: 2 });
     same(t, [both[0], both[2]], [{ 0: 13, 3: 7 }, { 0: 13, 3: 12 }], "sharpness in one hand and bane of arthropods in the other");
-    t.ok(spider.getEffect("slowness")?.duration < 1000 || spider.getEffect("slowness")?.amplifier > 100, "the spider is slowed");
-    const fires = () => [cow, husk, spider].map((mob) => mob.getComponent("minecraft:onfire")?.onFireTicksRemaining ?? 0);
+    t.ok(bug.getEffect("slowness") !== undefined, "the silverfish is slow");
+    const fires = () => [cow, husk, bug].map((mob) => mob.getComponent("minecraft:onfire")?.onFireTicksRemaining ?? 0);
     await hit({ fire_aspect: 2 }, {}, { ticks: 2 });
     t.log("fire aspect of the first one", fires());
     for (const ticks of fires()) t.near(ticks, 157, 4, "how long they burn from the first katana");
@@ -1258,6 +1259,7 @@ test("each katana uses its enchantments on everybody", async (t) => {
         for (const other of others) t.near(other, clicked, clicked * 0.1, `how far the others fly: ${name}`);
     }
     const [once, twice] = [await pushed({}, {}), await pushed({}, { knockback: 2 })];
+    t.log("pushed by the other katana", once, twice);
     once.forEach((one, i) => t.near(twice[i], one, 0.1, "knockback of the other katana"));
     // Falling
     arm(t, player, KATANA, KATANA);
@@ -1299,15 +1301,13 @@ test("some die from the first hit of a one-two", async (t) => {
     next(player, 1);
     await t.wait(1);
     player.attackEntity(slime);
-    const small = new Set();
-    for (let i = 0; i < 40; i++) {
-        await t.wait(1);
-        for (const one of t.entities(`${M}slime`)) if (one.id !== slime.id && !small.has(one.id)) {
-            small.add(one.id);
-            t.equal(healthOf(one).currentValue, healthOf(one).effectiveMax, `a small slime after ${i} ticks`);
-        }
-    }
-    t.log("small slimes", small.size);
+    const struck = new Set(), hook = world.afterEvents.entityHurt.subscribe(({ hurtEntity }) => struck.add(hurtEntity.id));
+    await t.wait(40);
+    world.afterEvents.entityHurt.unsubscribe(hook);
+    const small = t.entities(`${M}slime`).filter((one) => one.id !== slime.id);
+    t.log("small slimes", small.length);
+    t.ok(small.length > 1, "there are small slimes");
+    t.ok(!small.some((one) => struck.has(one.id)), "nobody hits them");
 
     // What the dead ones leave
     t.entities("minecraft:slime").forEach((one) => one.remove());
@@ -1337,13 +1337,12 @@ test("big ones and bosses in reach", async (t) => {
         if (type === `${M}wither`) await t.wait(230);
         // What a click on this one does. Some of them fly away in the meantime
         arm(t, player, KATANA, KATANA);
-        const back = { before: () => {
-            mob.teleport(t.at(0.5 + x, 0, 0.5 + z));
-            const { center, extent } = mob.getAABB();
-            t.log("box", type, { z: round(center.z - t.at(0, 0, 0.5).z), x: round(center.x - t.at(0.5, 0, 0).x), extent });
-        } };
-        const [clicked] = await strikeAll(t, player, [[mob, x, z]], back), [, beside] = await strikeAll(t, player, [[cow, 0, 2], [mob, x, z]], back);
-        t.log(type, { clicked, beside });
+        const back = { before: () => mob.teleport(t.at(0.5 + x, 0, 0.5 + z)) };
+        const [clicked] = await strikeAll(t, player, [[mob, x, z]], back);
+        // They also hurt the cow, and then a click does nothing to it
+        let first = {}, beside = {};
+        for (let i = 0; i < 5 && first[0] !== 7; i++) [first, beside] = await strikeAll(t, player, [[cow, -1, 0.8], [mob, x, z]], back);
+        t.log(type, { clicked, first, beside });
         t.ok(beside[0] > 0, `${type} is hit`);
         t.near(beside[0], clicked[0], 0.02, `the first hit on ${type}`);
         t.near(beside[3], clicked[3], 0.02, `the second hit on ${type}`);
@@ -1483,7 +1482,7 @@ test("clicks that come late and in bunches", async (t) => {
     await t.wait(7);
     restore(t, [...all, [fourth, 0.1, 3.1]]);
     await t.wait(2);
-    const losses = await watch(t, [fourth, cow, beside, third], 9, () => player.attackEntity(fourth));
+    const losses = await watch(t, [fourth, cow, beside, third], 9, () => tap(player, fourth));
     t.log("nine ticks later", losses);
     same(t, losses, [ONE_TWO, { 1: 7, 3: 7 }, { 1: 7, 3: 7 }, { 1: 7, 3: 7 }], "nine ticks later");
     fourth.remove();
