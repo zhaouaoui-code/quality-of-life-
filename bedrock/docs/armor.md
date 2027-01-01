@@ -6,7 +6,7 @@ Enchantments, trims, names, damage and protection stay as they are.
 
 - An alloy works on a **chestplate** alone, or on any **two other** pieces. The pieces can be of different materials, and wearing more does not add more.
 - Copper, iron, gold, diamond and netherite armor and turtle shells take alloys. Chainmail and leather don't.
-- Each piece holds one alloy. To replace it with another one, **sneak** while you use the new alloy, so you never lose one by accident.
+- Each piece holds one alloy. If all pieces that you wear have one, **sneak** while you use another alloy to replace it. So you never lose one by accident.
 - You can have several alloys at once, such as a swift chestplate with a fireproof helmet and boots.
 - Alloyed armor can do all that it could before. Gold still calms piglins, a turtle shell still gives you air, and diamond can become netherite in a smithing table.
 

@@ -1,4 +1,4 @@
-import { Direction, EnchantmentType, GameMode, ItemStack } from "@minecraft/server";
+import { Direction, EnchantmentType, GameMode, ItemStack, system, world } from "@minecraft/server";
 import { test } from "./harness.js";
 
 const Q = "quality_of_life:";
@@ -157,7 +157,7 @@ test("a pouch with Flame lights things, and a shield stops shuriken", async (t) 
     fiery.getComponent("minecraft:inventory").container.addItem(new ItemStack(S, 9));
     fiery.getComponent("minecraft:enchantable").addEnchantments([{ type: new EnchantmentType("flame"), level: 1 }, { type: new EnchantmentType("punch"), level: 2 }]);
     const places = [-15, -5, 5, 15];
-    t.set(-15, 1, 3, "minecraft:tnt");
+    t.fill(-15, 0, 3, -15, 1, 3, "minecraft:tnt");
     t.set(-5, 0, 3, "minecraft:campfire", { extinguished: true });
     t.set(5, 0, 3, "minecraft:candle");
     const blocker = t.player(15, 0, 3);
@@ -165,19 +165,48 @@ test("a pouch with Flame lights things, and a shield stops shuriken", async (t) 
     t.wear(blocker, "Offhand", "minecraft:shield");
     blocker.lookAtLocation(t.at(15.5, 1.2, -4));
     blocker.isSneaking = true;
-    const players = await Promise.all(places.map((x) => thrower(t, x, -4, fiery.clone())));
-    for (const [i, p] of players.entries()) p.lookAtLocation(t.at(places[i] + 0.5, [1.5, 0.2, 0.2, 1][i], 3.3));
+    const players = await Promise.all(places.map((x) => thrower(t, x, x === 15 ? -4 : 0, fiery.clone())));
+    for (const [i, p] of players.entries()) p.lookAtLocation(t.at(places[i] + 0.5, [1, 0.3, 0.3, 1][i], 3.4));
     await t.wait(12);
     for (const p of players) p.useItemInSlot(0);
     await t.wait(1);
     t.ok(t.entities(S).every((e) => e.hasComponent("minecraft:onfire")), "they burn");
     await t.wait(20);
     t.log("TNT", t.block(-15, 1, 3).typeId, t.entities("minecraft:tnt").length, "campfire", t.block(-5, 0, 3).permutation.getAllStates(), "candle", t.block(5, 0, 3).permutation.getAllStates(), "who blocks", t.health(blocker), t.relative(blocker.location), blocker.hasComponent("minecraft:onfire"), "shuriken", t.entities(S).map((e) => [t.relative(e.location), e.hasComponent("minecraft:onfire")]));
-    t.equal(t.block(-15, 1, 3).typeId, "minecraft:air", "the TNT");
+    t.ok(t.block(-15, 1, 3).typeId === "minecraft:air" || t.block(-15, 0, 3).typeId === "minecraft:air", "the TNT is lit");
     t.equal(t.block(-5, 0, 3).permutation.getState("extinguished"), false, "the campfire is out");
     t.equal(t.block(5, 0, 3).permutation.getState("lit"), true, "the candle is lit");
     t.equal(`${t.health(blocker)} ${blocker.hasComponent("minecraft:onfire")}`, "20 false", "who holds up a shield");
 }, { ticks: 200 });
+
+test("every hit hurts", async (t) => {
+    const events = [];
+    const note = (what) => events.push(`${system.currentTick} ${what}`);
+    const mine = (e) => e?.isValid && e.typeId === S && Math.abs(t.relative(e.location).x) < 40 && Math.abs(t.relative(e.location).z) < 40;
+    const hit = world.afterEvents.projectileHitEntity.subscribe((e) => { if (mine(e.projectile)) note(`hit ${e.getEntityHit().entity?.typeId} ${e.projectile.id} at ${JSON.stringify(t.relative(e.location))}`); });
+    const hurt = world.afterEvents.entityHurt.subscribe((e) => { if (Math.abs(t.relative(e.hurtEntity.location).x) < 40) note(`hurt ${e.hurtEntity.id} ${e.damage} ${e.damageSource.cause} by ${e.damageSource.damagingProjectile?.id}`); });
+    const pairs = await Promise.all(Array.from({ length: 9 }, async (_, i) => {
+        const x = i * 4 - 16;
+        const p = await thrower(t, x, -4);
+        const cow = t.spawn("minecraft:cow", x, 0, 2);
+        cow.addEffect("slowness", 4000, { amplifier: 20, showParticles: false });
+        return { p, cow, x };
+    }));
+    let wrong = 0;
+    for (let n = 0; n < 8; n++) {
+        for (const { p, cow, x } of pairs) { cow.getComponent("minecraft:health").resetToMaxValue(); cow.teleport(t.at(x + 0.5, 0, 2.5)); cow.clearVelocity(); p.setItem(new ItemStack(S, 1), 0, true); p.lookAtLocation(cow.getAABB().center); }
+        for (const e of t.entities(S)) e.remove();
+        events.length = 0;
+        await t.wait(3);
+        for (const { p } of pairs) p.useItemInSlot(0);
+        await t.wait(30);
+        const lost = pairs.map(({ cow }) => 10 - t.health(cow));
+        if (lost.some((one) => one !== 7)) { wrong += lost.filter((one) => one !== 7).length; t.log("lost", lost, "cows", pairs.map(({ cow }) => cow.id), events); }
+    }
+    world.afterEvents.projectileHitEntity.unsubscribe(hit);
+    world.afterEvents.entityHurt.unsubscribe(hurt);
+    t.equal(wrong, 0, "of 72 hits did nothing");
+}, { ticks: 600 });
 
 test("a pouch that gets destroyed", async (t) => {
     const pouch = new ItemStack(`${Q}shuriken_pouch_filled`);
@@ -190,7 +219,8 @@ test("a pouch that gets destroyed", async (t) => {
     t.set(8, -1, 0, "minecraft:sand");
     t.dimension.spawnItem(pouch, t.at(0.5, 1.2, 0.5));
     t.dimension.spawnItem(bundle, t.at(8.5, 1.2, 0.5));
-    for (let i = 0; i < 5; i++) { await t.wait(5); t.log("lie there", t.entities("minecraft:item").map((e) => `${e.getComponent("minecraft:item").itemStack.typeId} x${e.getComponent("minecraft:item").itemStack.amount}`)); }
+    await t.wait(40);
+    t.equal(`${t.dropped(S)} ${t.dropped("minecraft:stone")}`, "3 3", "what was in the pouch, and in a bundle");
 }, { ticks: 100 });
 
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);

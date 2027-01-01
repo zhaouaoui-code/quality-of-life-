@@ -290,11 +290,6 @@ test("putting an alloy on armor", async (t) => {
     chest.getComponent("minecraft:durability").damage = 17;
     chest.nameTag = "Old friend";
     chest.setLore(["From far away"]);
-    const again = chest.clone();
-    again.setLore(chest.getRawLore());
-    const third = chest.clone();
-    third.setLore(["From far away"]);
-    t.log("lore", chest.getRawLore(), chest.getLore(), again.getRawLore(), again.getLore(), "the same", same(chest, [again, third]));
     t.wear(p, "Chest", chest);
     t.wear(p, "Head", "minecraft:iron_helmet");
     p.setItem(new ItemStack(`${Q}speed_iron_ingot`, 3), 0, true);
@@ -310,6 +305,7 @@ test("putting an alloy on armor", async (t) => {
     t.equal(linesOf(now), "swift,condition,From far away", "the lines below its name");
     t.equal(t.held(p).amount, 2, "alloys left");
     t.near(speedOf(p), 0.11, 0.0005, "speed");
+    t.wear(p, "Head", undefined);
     p.setItem(new ItemStack(`${Q}sea_stone`), 0, true);
     p.isSneaking = true;
     await t.wait(18);

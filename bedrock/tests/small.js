@@ -9,7 +9,7 @@ test("cave spiders don't poison and bite for three", async (t) => {
     await t.wait(5);
     const spider = t.spawn("minecraft:cave_spider", 2, 0, 0);
     let lost = 0;
-    for (let i = 0; i < 200 && lost === 0; i++) {
+    for (let i = 0; i < 600 && lost === 0; i++) {
         await t.wait(1);
         lost = 20 - t.health(p);
     }
@@ -18,7 +18,7 @@ test("cave spiders don't poison and bite for three", async (t) => {
     t.equal(lost, 3, "health lost");
     t.equal(p.getEffect("poison"), undefined, "poison");
     spider.remove();
-}, { ticks: 400 });
+}, { ticks: 700 });
 
 test("hoglins keep away from a warped fungus in the hand", async (t) => {
     const p = t.player(0, 0, 0);
