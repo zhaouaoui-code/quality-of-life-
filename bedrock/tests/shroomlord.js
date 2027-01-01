@@ -690,9 +690,10 @@ test("his damage on other difficulties", async (t) => {
             await t.wait(20);
             hurt.length = 0;
             tell(lord, act, 0);
-            await t.until(() => hurt.length, 60, `no damage of ${act} on ${difficulty}`);
-            found[difficulty].push(hurt[0].damage);
-            player.removeEffect("poison");
+            // Poison from the spores before hurts too.
+            const cause = act === "spores" ? EntityDamageCause.projectile : EntityDamageCause.entityAttack;
+            await t.until(() => hurt.some((hit) => hit.cause === cause), 60, `no damage of ${act} on ${difficulty}`);
+            found[difficulty].push(hurt.find((hit) => hit.cause === cause)?.damage);
             await t.wait(20);
         }
     }
