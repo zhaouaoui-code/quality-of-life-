@@ -28,7 +28,7 @@ public final class Colory {
 	static final StructurePieceType PIECE = Registry.register(BuiltInRegistries.STRUCTURE_PIECE, QualityOfLife.id(NAME), (StructurePieceType.ContextlessType) ColoryPiece::new);
 
 	/** Only this knows where strongholds are. Both are weak, so that closed worlds are forgotten. */
-	private static final Map<RandomState, ChunkGeneratorStructureState> STATES = new MapMaker().weakKeys().weakValues().makeMap();
+	static final Map<RandomState, ChunkGeneratorStructureState> STATES = new MapMaker().weakKeys().weakValues().makeMap();
 
 	private Colory() {
 	}

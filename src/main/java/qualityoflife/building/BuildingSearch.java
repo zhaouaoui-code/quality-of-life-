@@ -44,13 +44,14 @@ import org.jspecify.annotations.Nullable;
  * search goes on for much longer. It only looks at the chunks in which the game asks for a building, for the mushroom huts one
  * in each square of 64 blocks. So it can't miss an island, and it neither loads nor builds anything for that.
  *
- * <p>To work out whether there is a place for a building can take long, for a café in a savanna about 50 milliseconds. So it
- * does that only for chunks that may have a nearer one than those that it knows, and never where somebody was before.
+ * <p>To work out whether there is a place for a building can take long, for a café in a savanna about 50 milliseconds, for a
+ * Colory half a second. So it does that only for chunks that may have a nearer one than those that it knows, and never where
+ * somebody was before.
  */
 public final class BuildingSearch {
 	/** How far it looks in each direction, in blocks. */
 	private static final int RADIUS = 40000;
-	/** In nanoseconds. The server waits meanwhile. The search is over much earlier unless there is hardly any building. */
+	/** In nanoseconds. The server waits meanwhile. The search is over much earlier unless there is hardly any building. It takes longer only for {@link Findable#patience}. */
 	private static final long TIME_LIMIT = 2_000_000_000L;
 	/** How far beyond the edge of the right biomes the biome is looked up as well, in the numbers of {@link Climate}. */
 	private static final long MARGIN = 500L;
@@ -141,11 +142,12 @@ public final class BuildingSearch {
 		int cellZ = Math.floorDiv(from.getZ(), cell);
 		double radius = Math.min(RADIUS, distanceToFarthestEdge(from));
 		PriorityQueue<Place> places = new PriorityQueue<>(Comparator.comparingDouble(Place::distance));
+		int workedOut = 0;
 
 		for (int ring = 0; ; ring++) {
 			// All buildings of this ring and those behind it are at least this far away.
 			int nearest = (ring - 1) * cell - reach;
-			boolean isLast = nearest >= radius || System.nanoTime() > end;
+			boolean isLast = nearest >= radius || isOver(end, workedOut);
 			double known = nearest;
 
 			while (!places.isEmpty() && (isLast || places.peek().distance <= nearest)) {
@@ -155,11 +157,16 @@ public final class BuildingSearch {
 					if (condition.test(place.start)) {
 						return new Result(place.start, nearest);
 					}
-				} else if (System.nanoTime() > end) {
+				} else if (isOver(end, workedOut)) {
 					isLast = true;
 					known = Math.min(known, place.distance);
 				} else {
-					StructureStart start = findIn(place.chunk);
+					StructureStart start = saved.apply(place.chunk);
+
+					if (start == null) {
+						start = workOut(place.chunk);
+						workedOut++;
+					}
 
 					if (start.isValid() && border.isWithinBounds(structure().middle(start))) {
 						BlockPos middle = structure().middle(start);
@@ -185,6 +192,11 @@ public final class BuildingSearch {
 		}
 	}
 
+	/** Chunks that are saved take next to no time, so they don't count as worked out. In old worlds there are many of them, and the first buildings are behind them. */
+	private boolean isOver(long end, int workedOut) {
+		return System.nanoTime() > end && workedOut >= structure().patience();
+	}
+
 	private double distanceToFarthestEdge(BlockPos from) {
 		return Math.max(Mth.absMax(border.getMinX() - from.getX(), border.getMaxX() - from.getX()), Mth.absMax(border.getMinZ() - from.getZ(), border.getMaxZ() - from.getZ()));
 	}
@@ -194,10 +206,9 @@ public final class BuildingSearch {
 	}
 
 	/** The building that starts in this chunk. It is the same one that the game builds there. */
-	private StructureStart findIn(ChunkPos chunk) {
-		StructureStart start = saved.apply(chunk);
-		return start != null ? start : building.value().generate(building, Level.OVERWORLD, registries, generator, generator.getBiomeSource(), climate, state.randomState(),
-				templates, state.getLevelSeed(), chunk, 0, height, building.value().biomes()::contains);
+	private StructureStart workOut(ChunkPos chunk) {
+		return building.value().generate(building, Level.OVERWORLD, registries, generator, generator.getBiomeSource(), climate, state.randomState(), templates, state.getLevelSeed(), chunk, 0, height,
+				building.value().biomes()::contains);
 	}
 
 	/** The first question that {@link BuildingStructure} asks as well. Nearly everywhere the answer is no. */

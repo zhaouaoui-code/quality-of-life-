@@ -222,23 +222,77 @@ public class ColoryTest {
 		});
 	}
 
-	/** With a hole that is too small for it. */
-	@GameTest(maxTicks = 400)
+	/** It is awake and wants to come, but the hole is too small for it. */
+	@GameTest(maxTicks = 700)
 	public void jockStaysBehindSmallHole(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		ColoryPiece colory = ColoryPiece.of(build(level, new BlockPos(FAR, 70, FAR + 600), 4, 9, false));
 		force(level, colory, true);
 		OreJock jock = Colories.jocks(level, colory).getFirst();
 		ServerPlayer player = visitor(helper, colory, 11.0);
+		Vec3 hole = Colories.front(colory, 5.0, 0.0, 0.0);
+		int[] came = {-1};
+		double[] nearest = {Double.MAX_VALUE};
 		helper.runAtTickTime(40, () -> open(level, colory, 1, 2));
-		helper.runAtTickTime(360, () -> {
+		helper.onEachTick(() -> {
+			int tick = (int) helper.getTick();
+
+			if (tick <= 40) {
+				return;
+			}
+
 			helper.assertTrue(colory.isHollow(jock.blockPosition()), "It came through a hole that is one block wide, to " + jock.position());
-			helper.assertTrue(player.getHealth() == player.getMaxHealth(), "It hit somebody far away");
-			player.discard();
-			discardAll(level, colory);
-			force(level, colory, false);
-			helper.succeed();
+
+			if (came[0] < 0 && jock.isResting() && tick % 20 == 0) {
+				// From the sides one doesn't see through such a hole.
+				Vec3 middle = Vec3.atBottomCenterOf(colory.middle());
+				jock.snapTo(middle.x, middle.y, middle.z);
+			} else if (came[0] < 0 && jock.getTarget() == player) {
+				came[0] = tick;
+			}
+
+			helper.assertTrue(tick < 400 || came[0] >= 0, "It didn't notice the hole" + (jock.isResting() ? " at all" : ""));
+
+			if (came[0] < 0) {
+				return;
+			}
+
+			nearest[0] = Math.min(nearest[0], jock.position().distanceTo(hole));
+
+			if (tick == came[0] + 240) {
+				System.out.println("PLAYTHROUGH measured: the jock wanted to come at " + came[0] + " and stood " + nearest[0] + " blocks from the small hole");
+				helper.assertTrue(!jock.isResting() && jock.getTarget() == player, "It gave up");
+				helper.assertTrue(nearest[0] < 3.0, "It was never nearer to the hole than " + nearest[0]);
+				helper.assertTrue(player.getHealth() == player.getMaxHealth(), "It hit somebody far away");
+				player.discard();
+				discardAll(level, colory);
+				force(level, colory, false);
+				helper.succeed();
+			}
 		});
+	}
+
+	/** In a large world from before the update there is a lot to read before there is one, and the command still doesn't give up. */
+	@GameTest(maxTicks = 100)
+	public void commandLooksBeyondOldLand(GameTestHelper helper) {
+		Structures.World world = Structures.World.overworld(helper.getLevel(), 7L);
+		Colories.Search search = Colories.search(world, BlockPos.ZERO, chunk -> {
+			if (Math.hypot(chunk.getMiddleBlockX(), chunk.getMiddleBlockZ()) > 2000) {
+				return null;
+			}
+
+			try {
+				Thread.sleep(60);
+			} catch (InterruptedException problem) {
+				throw new IllegalStateException(problem);
+			}
+
+			return StructureStart.INVALID_START;
+		});
+		System.out.println("PLAYTHROUGH measured: beyond 2000 blocks of old land the command began to work out places after " + search.times() + " ms and was done after " + search.time());
+		helper.assertTrue(search.times().getFirst() > 2000, "This doesn't take long enough to show anything");
+		helper.assertTrue(search.start() != null, "The command gave up");
+		helper.succeed();
 	}
 
 	@GameTest(maxTicks = 100)

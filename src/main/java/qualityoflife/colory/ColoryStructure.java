@@ -46,8 +46,10 @@ public class ColoryStructure extends Structure implements Findable {
 	/** So far around it there are no springs, lakes, geodes, fossils and monster rooms, and above it even further. */
 	private static final int SURROUNDINGS = 24;
 	private static final int ABOVE = 40;
-	/** To look for a wall takes about a third of a second, and the game asks several times for the same one. */
+	/** To look for a wall takes about half a second, and the game asks several times for the same one. */
 	private static final int MAX_KNOWN = 64;
+	/** Two of three places have one. So none in so many of them comes about once in a hundred thousand times, and even a slow computer looks at all of them in less than half a minute. */
+	private static final int PATIENCE = 12;
 
 	/** What was found in each world. The keys are weak, so that closed worlds are forgotten. */
 	private final Map<RandomState, Cache<ChunkPos, Optional<Place>>> known = new MapMaker().weakKeys().makeMap();
@@ -71,6 +73,11 @@ public class ColoryStructure extends Structure implements Findable {
 	@Override
 	public int reach() {
 		return REACH / 16 + 1;
+	}
+
+	@Override
+	public int patience() {
+		return PATIENCE;
 	}
 
 	@Override

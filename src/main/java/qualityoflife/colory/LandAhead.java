@@ -44,7 +44,7 @@ final class LandAhead {
 	/** Below this all caves are full of lava. */
 	private static final int LAVA = -54;
 	/** So many chunks away a structure can begin that comes here. */
-	private static final int RANGE = 12;
+	static final int RANGE = 12;
 	/** So far around a structure there is none. Some of them also change the land around them. */
 	private static final int DISTANCE = 4;
 	private static final int DISTANCE_TO_CHANGES = 26;
@@ -142,13 +142,18 @@ final class LandAhead {
 	/** Whether a structure of any other kind comes near this box. */
 	boolean hasStructure(BoundingBox box) {
 		if (structures == null) {
-			structures = findStructures(other -> !(other instanceof FerriteCaveStructure || other instanceof ColoryStructure)).stream().flatMap(start -> {
+			structures = findStructures(LandAhead::isOther).stream().flatMap(start -> {
 				int distance = start.getStructure().terrainAdaptation() == TerrainAdjustment.NONE ? DISTANCE : DISTANCE_TO_CHANGES;
 				return start.getPieces().stream().map(piece -> piece.getBoundingBox().inflatedBy(distance));
 			}).toList();
 		}
 
 		return structures.stream().anyMatch(box::intersects);
+	}
+
+	/** In ferrite caves there may be one, and another Colory is never near. */
+	static boolean isOther(Structure structure) {
+		return !(structure instanceof FerriteCaveStructure || structure instanceof ColoryStructure);
 	}
 
 	private List<StructureStart> findStructures(Predicate<Structure> which) {

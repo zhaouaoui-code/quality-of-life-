@@ -26,4 +26,9 @@ public interface Findable {
 	default boolean isPossible(ChunkPos start, int square, Predicate<ChunkPos> isRightBiome) {
 		return isRightBiome.test(start);
 	}
+
+	/** How many chunks the search works out at least, also when that takes longer than it usually may. Only for structures that it always finds in a few of them, but that each take it long. */
+	default int patience() {
+		return 0;
+	}
 }

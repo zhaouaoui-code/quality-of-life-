@@ -8,13 +8,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.Function;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import net.fabricmc.fabric.api.tag.convention.v2.ConventionalBlockTags;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.ChunkPos;
@@ -22,15 +26,23 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.border.WorldBorder;
+import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructureSet;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
 import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import org.jspecify.annotations.Nullable;
 
+import qualityoflife.QualityOfLife;
+import qualityoflife.building.BuildingSearch;
+import qualityoflife.colory.Colory;
 import qualityoflife.colory.ColoryPiece;
 import qualityoflife.ferrite.FerriteCavePiece;
 import qualityoflife.gremlin.Gremlin;
@@ -66,8 +78,41 @@ final class Colories {
 	}
 
 	private static StructureStart ask(Structures.World world, int x, int z) {
+		return at(world, place(world, x, z));
+	}
+
+	/** The chunk of this square in which the game asks for one. */
+	static ChunkPos place(Structures.World world, int x, int z) {
 		RandomSpreadStructurePlacement placement = Structures.placement(world.level(), "colories");
-		return at(world, placement.getPotentialStructureChunk(world.seed(), x * placement.spacing(), z * placement.spacing()));
+		return placement.getPotentialStructureChunk(world.seed(), x * placement.spacing(), z * placement.spacing());
+	}
+
+	/**
+	 * How the command found one.
+	 *
+	 * @param times when it began to work out each of the places that it asked, in milliseconds
+	 */
+	record Search(@Nullable StructureStart start, List<Long> times, long time) {
+	}
+
+	/** What the command finds from there if nobody has asked in this world before. */
+	static Search search(Structures.World world, BlockPos from, Function<ChunkPos, @Nullable StructureStart> saved) {
+		Structures.World fresh = world.forgetful();
+		Holder<StructureSet> set = world.level().registryAccess().lookupOrThrow(Registries.STRUCTURE_SET).getOrThrow(ResourceKey.create(Registries.STRUCTURE_SET, QualityOfLife.id("colories")));
+		List<Long> times = new ArrayList<>();
+		long begin = System.nanoTime();
+		BuildingSearch search = new BuildingSearch(Colory.KEY, world.level().registryAccess(), fresh.generator(),
+				ChunkGeneratorStructureState.createForFlat(fresh.random(), fresh.seed(), ChunkPos.ZERO, fresh.generator().getBiomeSource(), Stream.of(set)), world.level().getStructureTemplateManager(), fresh.height(), new WorldBorder(), chunk -> {
+					StructureStart start = saved.apply(chunk);
+
+					if (start == null) {
+						times.add((System.nanoTime() - begin) / 1000000);
+					}
+
+					return start;
+				});
+		StructureStart start = search.find(from, any -> true).start();
+		return new Search(start, times, (System.nanoTime() - begin) / 1000000);
 	}
 
 	/** Those in ferrite caves, in a much larger square of so many chunks to each side. */
@@ -95,6 +140,11 @@ final class Colories {
 	static StructureStart at(Structures.World world, ChunkPos chunk) {
 		Holder<Structure> colory = Structures.get(world.level(), "colory");
 		return world.ask(colory, chunk, colory.value().biomes()::contains);
+	}
+
+	/** All that is saved about one, or what there is instead. */
+	static String describe(ServerLevel level, @Nullable StructureStart start) {
+		return start != null && start.isValid() ? ColoryPiece.of(start).createTag(StructurePieceSerializationContext.fromLevel(level)).toString() : "none";
 	}
 
 	static List<OreJock> jocks(ServerLevel level, ColoryPiece colory) {

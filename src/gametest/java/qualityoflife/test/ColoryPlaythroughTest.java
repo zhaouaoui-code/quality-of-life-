@@ -5,9 +5,12 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.DoubleStream;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -24,10 +27,12 @@ import net.minecraft.world.entity.player.ChatVisiblity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.phys.Vec3;
 
+import qualityoflife.colory.ColoryCheck;
 import qualityoflife.colory.ColoryPiece;
 import qualityoflife.ferrite.FerriteCavePiece;
 
@@ -64,11 +69,14 @@ public class ColoryPlaythroughTest extends Playthrough {
 				context.getInput().resizeWindow(1280, 720);
 				context.runOnClient(client -> client.options.chatVisibility().set(ChatVisiblity.HIDDEN));
 				context.waitTicks(60);
+				step("as the game asks in " + seed, this::compare);
 				step("where they are in " + seed, this::find);
+				step("other structures in " + seed, this::checkStructures);
 				step("blocks in " + seed, this::visit);
 				step("ferrite caves in " + seed, () -> visitFerriteCaves(seed));
 				step("arriving in " + seed, () -> arrive(seed));
 				step("locate in " + seed, this::locate);
+				step("searching in " + seed, () -> search(seed));
 				step("pictures in " + seed, () -> photographSome(seed));
 				step("the time in " + seed, this::measure);
 				step("leaving and coming back in " + seed, this::leave);
@@ -83,6 +91,21 @@ public class ColoryPlaythroughTest extends Playthrough {
 		finish();
 	}
 
+	/** In new land the game asks for them by itself, without anybody having asked before. They are the ones that the search names. */
+	private void compare() {
+		List<ChunkPos> places = onServer(level -> IntStream.range(0, 36).mapToObj(i -> Colories.place(Caves.world(level), i % 6 - 3, i / 6 - 3)).toList());
+		List<String> made = new ArrayList<>();
+		places.forEach(chunk -> made.add(onServer(level -> Colories.describe(level, level.getChunk(chunk.x(), chunk.z(), ChunkStatus.STRUCTURE_STARTS).getStartForStructure(Structures.get(level, "colory").value())))));
+		List<String> asked = onServer(level -> {
+			Structures.World world = Caves.world(level).forgetful();
+			ColoryCheck.load(world.random(), level.getChunkSource().getGeneratorState());
+			return places.parallelStream().map(chunk -> Colories.describe(level, Colories.at(world, chunk))).toList();
+		});
+		List<ChunkPos> wrong = IntStream.range(0, places.size()).filter(i -> !made.get(i).equals(asked.get(i))).mapToObj(places::get).toList();
+		System.out.println("PLAYTHROUGH measured: in " + places.size() + " new chunks the game made " + made.stream().filter(one -> !one.equals("none")).count() + " Colories, and " + wrong.size() + " chunks differ from what the search says");
+		check(wrong.isEmpty(), "The search says something else about " + wrong);
+	}
+
 	private void find() {
 		Colories.Found found = onServer(level -> Colories.in(Caves.world(level), RADIUS));
 		colories = found.starts().stream().map(ColoryPiece::of).sorted(Comparator.comparingDouble(colory -> colory.middle().distSqr(new BlockPos(0, 0, 0)))).toList();
@@ -92,6 +115,32 @@ public class ColoryPlaythroughTest extends Playthrough {
 		System.out.println("PLAYTHROUGH measured: " + colories.size() + " of " + found.asked() + " in " + side + " x " + side + " blocks, one in " + (int) Math.sqrt((double) side * side / colories.size()) + " squared, the next one is "
 				+ (int) gaps[gaps.length / 2] + " blocks away, at least " + (int) nearest + ", heights " + colories.stream().map(colory -> colory.middle().getY()).sorted().toList() + ", " + found.time() / 1000000 / found.asked() + " ms each with all processors");
 		check(nearest >= 300.0, "Two are only " + nearest + " blocks apart");
+	}
+
+	/** They notice everything else that the game builds around them, and none of it comes near them. */
+	private void checkStructures() {
+		Map<String, Integer> known = new TreeMap<>();
+
+		for (int i = 0; i < 10; i++) {
+			int number = i;
+			problems.addAll(onServer(level -> ColoryCheck.findUnnoticed(level, Colories.place(Caves.world(level), number % 5 - 2, 2 * (number / 5) - 1), known)));
+		}
+
+		Map<String, List<Integer>> distances = new TreeMap<>();
+
+		for (ColoryPiece colory : colories) {
+			BoundingBox box = colory.getBoundingBox();
+			BoundingBox around = box.encapsulate(new BoundingBox(BlockPos.containing(Colories.front(colory, 19.0, 0.0, 0.0))).inflatedBy(3));
+			onServer(level -> ColoryCheck.findDistances(level, around, 16)).forEach((name, distance) -> {
+				distances.computeIfAbsent(name, any -> new ArrayList<>()).add(distance);
+				problems.addAll(distance < 4 ? List.of(name + " is " + distance + " blocks from the Colory at " + colory.middle().toShortString()) : List.of());
+			});
+		}
+
+		distances.values().forEach(list -> list.sort(null));
+		System.out.println("PLAYTHROUGH measured: the game started these pieces around 10 places, and all but " + problems.size() + " were noticed: " + known);
+		System.out.println("PLAYTHROUGH measured: of " + colories.size() + " Colories these have another structure within 16 blocks, so many blocks away: " + distances);
+		report();
 	}
 
 	private void visit() {
@@ -200,6 +249,22 @@ public class ColoryPlaythroughTest extends Playthrough {
 			System.out.println("PLAYTHROUGH measured: locate from " + from.toShortString() + " says " + found.toShortString() + " for the Colory at " + colory.middle().toShortString() + " after " + taken + " ms");
 			check(found.getX() == colory.middle().getX() && found.getZ() == colory.middle().getZ(), "It says another place");
 		}
+	}
+
+	/** From anywhere, each time as if the world had just been opened. Several at once, so that each of them takes longer, as on a slow computer. */
+	private void search(String seed) {
+		Random random = new Random(seed.hashCode());
+		List<Colories.Search> searches = new ArrayList<>();
+
+		for (int i = 0; i < 5; i++) {
+			List<BlockPos> places = Stream.generate(() -> new BlockPos(random.nextInt(-20000, 20000), 70, random.nextInt(-20000, 20000))).limit(6).toList();
+			searches.addAll(onServer(level -> places.parallelStream().map(from -> Colories.search(Caves.world(level), from, chunk -> null)).toList()));
+		}
+
+		System.out.println("PLAYTHROUGH measured: " + searches.stream().filter(search -> search.start() != null).count() + " of " + searches.size() + " searches found one. They worked out " + searches.stream().map(search -> search.times().size()).sorted().toList()
+				+ " places, " + searches.stream().mapToLong(Colories.Search::time).sum() / searches.stream().mapToInt(search -> search.times().size()).sum() + " ms each, and took up to " + searches.stream().mapToLong(Colories.Search::time).max().orElseThrow()
+				+ " ms. " + searches.stream().filter(search -> search.times().getLast() > 2000).count() + " were not over after 2 seconds");
+		check(searches.stream().allMatch(search -> search.start() != null), "The command finds none");
 	}
 
 	/** From the cave, from above, and from inside. */
