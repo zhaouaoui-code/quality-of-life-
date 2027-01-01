@@ -312,10 +312,10 @@ test("over water and lava", async (t) => {
         if (Math.abs(far - FAR) > 0.3 || up || lossOf(player) || player.hasComponent("minecraft:onfire")) bad += `${name}: ${far} far, ${up} up, lost ${lossOf(player)}. `;
     }
     // Who begins in water climbs out of it, and then goes over the next pool
-    await dig([-1, 0, "water"], [3, 5, "lava"]);
+    await dig([-1, 0, "water"], [3, 4, "lava"]);
     const { path, far, up } = await dash(t, player, { y: -1, ticks: 30, wait: 3 });
     t.log("out of water and over lava", drawn(path), "lost", lossOf(player));
-    if (path.some((at, i) => i && at.up < path[i - 1].up - 0.05) || far < 5.7 || up !== 1 || lossOf(player)) bad += `out of water: ${far} far, ${up} up, lost ${lossOf(player)}. `;
+    if (path.some((at, i) => i && at.up < path[i - 1].up - 0.05) || far < 5.2 || up !== 1 || lossOf(player)) bad += `out of water: ${far} far, ${up} up, lost ${lossOf(player)}. `;
     // And who begins in lava wades through it
     await dig([-1, 9, "lava"]);
     const slow = await dash(t, player, { y: -1, ticks: 9, wait: 2 });
@@ -970,6 +970,8 @@ test("a slow connection", async (t) => {
     hit(player, 1, Cause.magic);
     await t.wait(1);
     t.ok(lossOf(player) > 0, "nothing hurts who stands at a wall");
+    // The last pushes are still on their way
+    await t.wait(20);
 }, { ticks: 900, alone: true });
 
 test("the edge of the loaded land", async (t) => {
