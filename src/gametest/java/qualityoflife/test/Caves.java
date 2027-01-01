@@ -287,7 +287,7 @@ final class Caves {
 
 	static Report report(ServerLevel level, FerriteCavePiece cave) {
 		BoundingBox box = cave.cave().inflatedBy(12);
-		load(level, box.inflatedBy(16));
+		load(level, box.inflatedBy(40));
 		Map<String, Integer> counts = new HashMap<>();
 		List<String> problems = new ArrayList<>();
 		Set<BlockPos> seen = new HashSet<>();
@@ -360,7 +360,7 @@ final class Caves {
 		}
 
 		counts.put("edge percent", edges[0][0] == 0 ? 100 : Math.round(1500.0F * edges[1][0] / edges[0][0]));
-		BoundingBox surroundings = box.inflatedBy(16);
+		BoundingBox surroundings = box.inflatedBy(40);
 		Map<BlockPos, BlockPos> both = walkBelow(level, cave, surroundings, 1);
 		Map<BlockPos, BlockPos> drops = walkBelow(level, cave, surroundings, 3);
 

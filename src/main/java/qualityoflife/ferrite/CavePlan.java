@@ -410,7 +410,7 @@ final class CavePlan {
 						int size = 0;
 
 						for (int k = 0; k < 9; k++) {
-							size += k != 4 && hasAir(column(i + k / 3 - 1, j + k % 3 - 1), y - 5, top + 2) ? 1 : 0;
+							size += k != 4 && hasFloor(column(i + k / 3 - 1, j + k % 3 - 1), y) ? 1 : 0;
 						}
 
 						pockets.add(new Pocket(gridX + i * GRID, gridZ + j * GRID, y + CaveLand.BOTTOM, size));
@@ -422,6 +422,17 @@ final class CavePlan {
 		}
 
 		return pockets;
+	}
+
+	/** If one can probably walk there from four blocks away. */
+	private static boolean hasFloor(byte[] column, int floor) {
+		for (int y = Math.max(1, floor - 3); y < Math.min(column.length - COVER, floor + 4); y++) {
+			if (column[y] == CaveLand.AIR && column[y - 1] == CaveLand.ROCK && column[y + 1] == CaveLand.AIR) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	private static boolean hasAir(byte[] column, int from, int to) {

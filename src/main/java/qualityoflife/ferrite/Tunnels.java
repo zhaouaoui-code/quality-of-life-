@@ -3,8 +3,10 @@ package qualityoflife.ferrite;
 import java.util.HashMap;
 import java.util.Map;
 
+import net.minecraft.core.Holder;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeResolver;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -27,10 +29,12 @@ final class Tunnels {
 	private final Structure.GenerationContext context;
 	private final BiomeResolver biomes;
 	private final Map<ChunkPos, CarvedCaves> carved = new HashMap<>();
+	/** The biome in which the tunnels of a chunk begin, because each of them is asked for again and again. */
+	private final Map<ChunkPos, Holder<Biome>> starts = new HashMap<>();
 
 	Tunnels(Structure.GenerationContext context, BiomeResolver biomes) {
 		this.context = context;
-		this.biomes = biomes;
+		this.biomes = (x, y, z) -> starts.computeIfAbsent(new ChunkPos(x >> 2, z >> 2), chunk -> biomes.getNoiseBiome(x, y, z));
 	}
 
 	/** Cuts them out of a column of {@link CaveLand}. Between a tunnel and water there always stays some rock. */
