@@ -9,7 +9,7 @@ A tame goat has 30 health instead of 10.
 - Use your **empty hand** on it to let it stay where it is, and again to take it along. Only you can do that. If it is on a lead, that comes off first.
 - When it is hurt, each coffee berry heals 4 health.
 - Wheat, buckets, leads, name tags and boats work as before. If both parents are tame, the kid is yours from the start.
-- It doesn't ram others at random any more, so it keeps its horns.
+- It doesn't ram others at random any more, so it keeps its horns. It doesn't leap about either.
 
 ## Ramming
 
@@ -19,7 +19,11 @@ A goat that follows you rams
 - whomever you attack,
 - and monsters within 10 blocks of you or the goat that it can see and reach, creepers too.
 
-It lowers its head, runs up and hits them for **6 damage**, or 3 if it is young. They fly far away, but never at you. Then it keeps its distance for 4 seconds until it can ram again. Ramming doesn't hurt it.
+It lowers its head, runs up and hits them for **6 damage**, or 3 if it is young. They fly far away, but never at you. Only bosses, ravagers and breezes stay where they are. Then it keeps its distance for 4 seconds until it can ram again. Ramming doesn't hurt it.
+
+A ram also stops a **creeper** that is about to blow up, and dazes it until the next one. One goat can only do that with one creeper at a time.
+
+If there is no way to an enemy, it stays with you. On a lead it only goes for those within 5 blocks, so that the lead doesn't tear.
 
 It never rams you, villagers, iron golems or your other pets. It only rams other players if you hit them first, and only where players can fight each other. Mobs with a name or a lead,
 and those that only fight when somebody provokes them, such as zombified piglins, piglins, endermen, and spiders by day, have nothing to fear unless they attack you or you attack them.
@@ -34,4 +38,4 @@ The other things in this add-on that spare your pets, such as the hammer and wav
 - A tame goat and a wild one have no kids, and the kid of two tame goats with different owners belongs to one of them. In Java such kids are wild.
 - Anybody can heal it with berries, as with the wolves of Bedrock.
 - It never rams the pets of other players, not even when you hit them.
-- It still leaps about now and then, unless it stays.
+- On a lead, what counts is how far the enemy is from the goat, not from where it is tied.

@@ -231,25 +231,6 @@ test("ramming creepers", async (t) => {
     t.ok(t.health(one) >= 20, "it is hurt");
 }, { ticks: 4600 });
 
-test("TRIAL pairs and charged ones", async (t) => {
-    const p = t.player(0, 0, 0);
-    await t.wait(20);
-    const one = await own(t, p, await goat(t, -2, 0));
-    protect(p);
-    for (const kind of ["pair", "charged", "charged", "pair"]) {
-        p.teleport(t.at(0.5, 0, 0.5));
-        one.getComponent("minecraft:health").setCurrentValue(30);
-        const creeper = t.spawn("minecraft:creeper", 8, 0, 0), second = kind === "pair" ? t.spawn("minecraft:creeper", 8, 0, 4) : undefined;
-        if (kind === "charged") creeper.triggerEvent("minecraft:become_charged");
-        const { log, health, blows } = await fight(t, one, creeper, 600);
-        t.log(kind, "hits", log, "health", health, blows, creeper.isValid, second?.isValid);
-        if (!one.isValid) break;
-        await t.wait(300);
-        t.log(kind, "later", creeper.isValid, second?.isValid, one.isValid && t.health(one));
-        for (const each of [creeper, second]) if (each?.isValid) each.remove();
-    }
-}, { ticks: 4600 });
-
 test("enemies always fly as far", async (t) => {
     const p = t.player(4, 0, -2);
     await t.wait(20);
