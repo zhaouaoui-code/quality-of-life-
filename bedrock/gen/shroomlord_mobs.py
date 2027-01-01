@@ -73,7 +73,9 @@ def lord(pack):
             "minecraft:movement.basic": {},
             "minecraft:jump.static": {},
             "minecraft:physics": {"push_towards_closest_space": False},
-            "minecraft:pushable_by_entity": {},
+            # A minecart catches whoever it pushes.
+            "minecraft:pushable_by_entity": {"presets": [
+                {"filters": {"test": "is_family", "subject": "other", "value": "minecart"}, "push_mode": "none"}, {"push_mode": "default"}]},
             "minecraft:pushable_by_block": {},
             "minecraft:nameable": {},
             "minecraft:persistent": {},

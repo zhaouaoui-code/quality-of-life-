@@ -279,8 +279,8 @@ function wake() {
 function tick() {
     const blocks = Math.ceil(BLOCKS_PER_TICK / Math.max(1, growing.length));
     growing = growing.filter((plant) => {
-        if (!plant.isLoaded()) return true;
         try {
+            if (!plant.isLoaded()) return true;
             if (!plant.tick(blocks)) {
                 if (plant.age % SAVE_TICKS === 0) plant.saveProgress();
                 return true;

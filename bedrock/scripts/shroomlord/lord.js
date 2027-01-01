@@ -212,8 +212,6 @@ class Lord {
             entity.remove();
             return;
         }
-        // Nothing carries him, but minecarts catch whoever touches them.
-        entity.getComponent("minecraft:riding")?.entityRidingOn?.getComponent("minecraft:rideable")?.ejectRider(entity);
         if (this.age % 10 === 1 && entity.getProperty(ANGRY) !== this.isAngry) entity.setProperty(ANGRY, this.isAngry);
         if (this.act === Act.DYING) {
             this.fallApart();

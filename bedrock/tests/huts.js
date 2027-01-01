@@ -11,7 +11,7 @@ test("the land around huts", async (t) => {
     const overworld = world.getDimension("overworld"), areas = world.tickingAreaManager;
     const islands = new Map();
     for (let x = -12000; x <= 12000; x += 3000) for (let z = -12000; z <= 12000; z += 3000) {
-        const place = overworld.calculateClosestBiomeFromSeed({ x, y: 64, z }, "minecraft:mushroom_island", { boundingSize: { x: 3000, y: 64, z: 3000 } });
+        const place = overworld.calculateClosestBiomeFromSeed({ x, y: 64, z }, "minecraft:mushroom_island", { boundingSize: { x: 2944, y: 128, z: 2944 } });
         if (place) islands.set(`${Math.round(place.x / 400)} ${Math.round(place.z / 400)}`, place);
         await t.wait(1);
     }

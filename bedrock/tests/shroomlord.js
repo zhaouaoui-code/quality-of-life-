@@ -498,16 +498,20 @@ test("no minecart catches him", async (t) => {
     for (const x of [-1, 0, 1]) t.set(x, 0, -5, "minecraft:rail", { rail_direction: 1 });
     await t.wait(10);
     const carts = [-1, 0, 1].map((x) => t.spawn("minecraft:minecart", x, 0, -5));
+    // This one is not on rails
+    carts.push(t.spawn("minecraft:minecart", 0, 0, -8));
     const lord = await grown(t, 0, 0);
     let caught = 0, row = 0, longest = 0;
+    const way = [];
     for (let i = 0; i < 250 && flat(lord.location, player.location) > 4; i++) {
         await t.wait(1);
+        if (i % 20 === 0) way.push(short(t.relative(lord.location)));
         row = lord.hasComponent("minecraft:riding") ? row + 1 : 0;
         if (row) caught++;
         longest = Math.max(longest, row);
     }
-    t.log("in a minecart for", caught, "ticks,", longest, "at once; he stands at", short(t.relative(lord.location)), "carts", carts.map((cart) => cart.isValid && short(t.relative(cart.location))));
-    t.ok(longest <= 2, `${longest} ticks in a minecart`);
+    t.log("in a minecart for", caught, "ticks,", longest, "at once; his way", way, "carts", carts.map((cart) => cart.isValid && short(t.relative(cart.location))));
+    t.equal(caught, 0, "ticks in a minecart");
     t.ok(flat(lord.location, player.location) <= 4.2, "he does not get past them");
 }, { ticks: 400 });
 
@@ -583,16 +587,18 @@ test("angry mushlings push only half", async (t) => {
         await t.wait(8);
         const before = player.location;
         player.applyDamage(2, { cause: EntityDamageCause.entityAttack, damagingEntity: mob });
+        await t.wait(1);
+        const first = player.getVelocity();
         let high = 0;
         for (let k = 0; k < 15; k++) {
             await t.wait(1);
             high = Math.max(high, player.location.y - before.y);
         }
         mob.remove();
-        ways.push([r(flat(player.location, before)), r(high)]);
+        ways.push([Math.hypot(first.x, first.z), first.y, flat(player.location, before), high].map(r));
     }
-    t.log("pushed by a golem and by a mushling", ways);
-    t.ok(ways[0][0] > 1 && ways[1][0] > ways[0][0] * 0.3 && ways[1][0] < ways[0][0] * 0.7, `pushed ${ways[0][0]} and ${ways[1][0]} blocks`);
+    t.log("how fast a golem and a mushling push, and how far", ways);
+    for (const i of [0, 1]) t.near(ways[1][i] / ways[0][i], 0.5, 0.1, i ? "the push upwards" : "the push away");
 });
 
 test("the green spores", async (t) => {
@@ -990,7 +996,9 @@ test("the chestplate says what it does", async (t) => {
     await t.wait(5);
     t.equal(linesOf(new ItemStack(CHESTPLATE)), "", "what a new one says");
     player.runCommand(`give @s ${CHESTPLATE}`);
-    bag.setItem(5, new ItemStack(BROKEN));
+    const old = new ItemStack(BROKEN);
+    old.getComponent("minecraft:durability").damage = 591;
+    bag.setItem(5, old);
     const mine = new ItemStack(CHESTPLATE);
     mine.setLore(["Mine"]);
     bag.setItem(6, mine);
