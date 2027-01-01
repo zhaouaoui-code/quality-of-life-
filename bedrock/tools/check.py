@@ -210,8 +210,10 @@ def main():
                 say(file, f"there is no loot table {table}")
     for file in files(RP, "attachables"):
         looks = load(file)["minecraft:attachable"]["description"]
-        if looks["identifier"] not in items and not looks["identifier"].startswith("minecraft:"):
-            say(file, "the behavior pack does not have this item")
+        # those for players are named after the item, and say which one it is
+        for name in looks.get("item", [looks["identifier"]]):
+            if name not in items and not name.startswith("minecraft:"):
+                say(file, f"the behavior pack does not have the item {name}")
         check_looks(file, looks, "attachable")
     for name, (file, effect) in own.particles.items():
         texture(file, effect["description"]["basic_render_parameters"]["texture"])

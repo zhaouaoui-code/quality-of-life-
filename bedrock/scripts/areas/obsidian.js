@@ -2,6 +2,7 @@
 import { ItemStack, system, world } from "@minecraft/server";
 import { useUp, worn } from "../lib/items.js";
 import { everyPlayer } from "../lib/ticks.js";
+import { isStunned } from "../lightning/stun.js";
 import { CHIP, CHIPPED, CHIPPER, MIN_CHIPS, chip, chipsTaken, forgetChips } from "../obsidian/chipping.js";
 import { POUCHES, isPouch, throwFromPouch, tidy } from "../obsidian/pouch.js";
 import { PLAIN, throwOne } from "../obsidian/shuriken.js";
@@ -28,7 +29,7 @@ world.beforeEvents.itemUse.subscribe((event) => {
     event.cancel = true;
     const { source } = event;
     system.run(() => {
-        if (source.isValid) throwFromPouch(source);
+        if (source.isValid && !isStunned(source)) throwFromPouch(source);
     });
 });
 

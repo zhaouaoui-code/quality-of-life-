@@ -6,7 +6,7 @@ from pathlib import Path
 from PIL import Image
 
 from .armor_base import PIECES, base
-from .lib import FORMAT, JAVA, full
+from .lib import FORMAT, JAVA, full, short
 
 ALLOYS = ("swift", "fireproof", "leaping", "aether", "sea")
 # protection of helmet, chestplate, leggings and boots, durability of the same, enchantability, what repairs it, name of its texture, more tags
@@ -155,18 +155,29 @@ def wearable(pack, alloy, kind, piece, protection, durability, enchantability, r
     if texture != "turtle":
         # a trim of the same metal is a little darker, so that one can see it
         textures[f"{texture}_palette"] = f"textures/trims/color_palettes/{texture}_darker"
-    pack.resource(f"attachables/{name}.json", {
-        "format_version": "1.8.0",
-        "minecraft:attachable": {"description": {
-            "identifier": full(name),
-            "materials": {"default": "armor", "enchanted": "armor_enchanted"},
-            "textures": textures,
-            "geometry": {"default": f"geometry.humanoid.armor.{piece}", "baby": f"geometry.humanoid.baby.armor.{piece}"},
-            "scripts": {"parent_setup": f"v.{HIDDEN_LAYER[piece]}_layer_visible = false;",
-                        "pre_animation": ["v.use_baby_geo = q.is_baby && c.owning_entity->v.use_dedicated_baby_armor;"]},
-            "render_controllers": ["controller.render.armor.v2"],
-        }},
+    worn(pack, piece, {
+        "identifier": full(name),
+        "materials": {"default": "armor", "enchanted": "armor_enchanted"},
+        "textures": textures,
+        "geometry": {"default": f"geometry.humanoid.armor.{piece}", "baby": f"geometry.humanoid.baby.armor.{piece}"},
+        "scripts": {"parent_setup": f"v.{HIDDEN_LAYER[piece]}_layer_visible = false;",
+                    "pre_animation": ["v.use_baby_geo = q.is_baby && c.owning_entity->v.use_dedicated_baby_armor;"]},
+        "render_controllers": ["controller.render.armor.v2"],
     })
+
+
+def worn(pack, piece, looks):
+    """How armor looks on somebody. Like the armor of the normal game it has looks of its own for players, whose bodies from the Character Creator can be smaller or larger than others."""
+    name = looks["identifier"]
+    pack.resource(f"attachables/{short(name)}.json", {"format_version": "1.10.0", "minecraft:attachable": {"description": looks}})
+    pack.resource(f"attachables/{short(name)}.player.json", {"format_version": "1.10.0", "minecraft:attachable": {"description": {
+        **looks,
+        "identifier": f"{name}.player",
+        "item": {name: "q.is_owner_identifier_any('minecraft:player')"},
+        "geometry": {**looks["geometry"], "default": f"geometry.player.armor.{piece}"},
+        "animations": {"offset": f"animation.armor.{piece}.offset", **looks.get("animations", {})},
+        "scripts": {**looks["scripts"], "animate": ["offset", *looks["scripts"].get("animate", [])]},
+    }}})
 
 
 def liquid_aether(pack):
@@ -176,7 +187,7 @@ def liquid_aether(pack):
     Only one of them is in the recipe book, where the others would only fill it.
     """
     kinds = [(bottle, data) for bottle in BOTTLES for data in POTIONS.values()]
-    rods = ["breeze_rod", "blaze_rod", full("wave_rod"), full("graze_rod")]
+    rods = ["minecraft:breeze_rod", "minecraft:blaze_rod", full("wave_rod"), full("graze_rod")]
 
     def potion(kind):
         return {"item": f"minecraft:{kind[0]}", "data": kind[1]}
@@ -186,10 +197,11 @@ def liquid_aether(pack):
     shown = (("potion", POTIONS["regeneration"]),) * 4
     for number, mix in enumerate(sorted(mixes)):
         if mix != shown:
-            pack.shapeless(f"liquid_aether_mix_{number}", ["totem_of_undying", *rods, *[potion(k) for k in mix]], "liquid_aether", unlock=[{"item": "minecraft:barrier"}])
+            # like the many recipes of suspicious stew in the normal game
+            pack.shapeless(f"liquid_aether_mix_{number}", ["totem_of_undying", *rods, *[potion(k) for k in mix]], "liquid_aether", unlock={"context": "None"})
     pack.shaped("liquid_aether", ["PRP", "BTW", "PGP"], {
         "P": potion(shown[0]), "R": "breeze_rod", "B": "blaze_rod", "W": full("wave_rod"), "G": full("graze_rod"), "T": "totem_of_undying"}, "liquid_aether",
-        unlock=[{"item": "minecraft:totem_of_undying"}, {"item": full("graze_rod")}])
+        unlock=[{"item": item} for item in ("minecraft:totem_of_undying", *rods)])
 
 
 TRIMS = [(pattern, material) for pattern in ("bolt", "coast", "dune", "eye", "flow", "host", "raiser", "rib", "sentry", "shaper", "silence", "snout", "spire", "tide", "vex", "ward", "wayfinder", "wild")

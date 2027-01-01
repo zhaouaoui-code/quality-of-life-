@@ -252,6 +252,8 @@ class Pack:
             "resource_pack_name": NS, "texture_name": "atlas.terrain", "padding": 8, "num_mip_levels": 4, "texture_data": self.terrain})
         if self.flipbooks:
             self.resource("textures/flipbook_textures.json", self.flipbooks)
+        # finds pictures faster, and the two that belong to an open bundle only with it
+        self.resource("textures/textures_list.json", sorted(str(file.relative_to(self.rp).with_suffix("").as_posix()) for file in self.rp.glob("textures/**/*.png")))
         if self.block_sounds:
             self.resource("blocks.json", {"format_version": "1.21.40", **self.block_sounds})
         if self.sounds:

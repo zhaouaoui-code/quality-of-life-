@@ -41,4 +41,3 @@ It is as durable as a netherite chestplate and protects a little better than an 
 - He tears down cobwebs and sweet berry bushes that are in his way. In Java he walks through them.
 - Whoever dies of his spores was "shot" or "slain" by him. Java has death messages of their own for that.
 - A broken Spore Chestplate is a different item. Its name and its armor trim come back when you repair it.
-- The chestplate has no armor toughness. Everything else about its protection is the same.

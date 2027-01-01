@@ -2,7 +2,7 @@
   "core": [],
   "armor": ["elementals"],
   "small": [],
-  "obsidian": [],
+  "obsidian": ["lightning"],
   "mushrooms": [],
   "shroomlord": ["mushrooms", "armor"],
   "hutworld": ["shroomlord", "mushrooms", "armor"],

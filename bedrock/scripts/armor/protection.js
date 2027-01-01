@@ -12,6 +12,7 @@ const PIECES = ["helmet", "chestplate", "leggings", "boots"];
 const OTHERS = /^minecraft:(leather|chainmail)_(helmet|chestplate|leggings|boots)$/;
 /** For each piece. @type {Record<string, number>} */
 const TOUGHNESS = { diamond: 2, netherite: 3 };
+const SPORE_CHESTPLATE = { type: "quality_of_life:spore_chestplate", points: 7, toughness: 1 };
 const PUSH_RESISTANCE = 0.1;
 /** Armor helps against these. */
 const CAUSES = new Set([EntityDamageCause.anvil, EntityDamageCause.blockExplosion, EntityDamageCause.campfire, EntityDamageCause.contact, EntityDamageCause.entityAttack, EntityDamageCause.entityExplosion, EntityDamageCause.fallingBlock,
@@ -25,12 +26,18 @@ const SPECIAL_PROTECTION = {
 };
 
 /** @typedef {import("@minecraft/server").ItemStack} ItemStack */
-/** @typedef {{points: number, toughness: number, missing: number, steadiness: number}} Protection missing: the part of the toughness that the game does not know. steadiness: what our netherite takes from a push. */
+/** @typedef {{points: number, toughness: number, missing: number, steadiness: number}} Protection missing: the part of the toughness that the game does not know, because it is that of our armor. steadiness: what our netherite takes from a push. */
 
 /** @param {(string | undefined)[]} types what somebody wears @returns {Protection} */
 export function protectionOf(types) {
     const sum = { points: 0, toughness: 0, missing: 0, steadiness: 0 };
     for (const type of types) {
+        if (type === SPORE_CHESTPLATE.type) {
+            sum.points += SPORE_CHESTPLATE.points;
+            sum.toughness += SPORE_CHESTPLATE.toughness;
+            sum.missing += SPORE_CHESTPLATE.toughness;
+            continue;
+        }
         const other = OTHERS.exec(type ?? "");
         const { alloy, material, piece } = armorOf(type) ?? { alloy: undefined, material: other?.[1] ?? "", piece: other?.[2] ?? "" };
         if (!material) continue;

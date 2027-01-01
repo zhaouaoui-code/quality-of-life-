@@ -2,7 +2,7 @@
 
 import json
 
-from .armor import TRIMS
+from .armor import TRIMS, worn
 from .lib import NS, Model, full
 from .shroomlord_looks import SHINING
 
@@ -85,7 +85,7 @@ def looks(pack):
         f"controller.render.{NS}.spore_chestplate.glow": {"geometry": "Geometry.glow", "materials": [{"*": "Material.glow"}], "textures": ["Texture.things"], "ignore_lighting": True,
                                                          "color": {"r": 1, "g": 1, "b": 1, "a": "0.85 + 0.15 * math.sin(q.life_time * 144)"}, **seen},
     }})
-    pack.resource(f"attachables/{NAME}.json", {"format_version": "1.10.0", "minecraft:attachable": {"description": {
+    worn(pack, "chestplate", {
         "identifier": full(NAME),
         "materials": {"default": "armor", "enchanted": "armor_enchanted", "things": "entity_alphatest", "glow": SHINING},
         "textures": {"default": pack.texture("entity/equipment/humanoid/spore"), "enchanted": "textures/misc/enchanted_actor_glint", "things": pack.texture("entity/spore_chestplate")},
@@ -93,4 +93,4 @@ def looks(pack):
         "animations": {"lean": f"animation.{NS}.spore_chestplate.lean"},
         "scripts": {"parent_setup": "v.chest_layer_visible = false;", "animate": ["lean"]},
         "render_controllers": ["controller.render.armor", f"controller.render.{NS}.spore_chestplate", f"controller.render.{NS}.spore_chestplate.glow"],
-    }}})
+    })

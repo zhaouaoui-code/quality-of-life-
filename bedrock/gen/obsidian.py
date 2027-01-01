@@ -1,6 +1,8 @@
 """Everything that is made of obsidian chips: the chipper, the block that gets smaller, the shuriken and their pouch."""
 import json
 
+from PIL import Image
+
 from .dynamite_held import HOOK, moves
 from .lib import JAVA, block_model, full
 
@@ -10,6 +12,26 @@ STAGES = 11
 MIN_CHIPS = 9
 BUNDLES = ["bundle"] + [f"{color}_bundle" for color in (
     "white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black")]
+
+# The open pouch, in front of and behind the shuriken that somebody is about to take out. Its colors are those of the pouch: each letter stands for one of its pixels.
+OPEN_FRONT = ["", "", "", "", "", "", "",
+              "bb............gg",
+              "bdcb........befg",
+              "bhddcccccccdeejg",
+              "bddeeeeieeeeeefg",
+              "bddeeegigeeeeffg",
+              "bddeeiiklleeeffg",
+              "bhdeeeglgeeeefjg",
+              "bbfeeffleffeffgg",
+              "gbbbbbbbgggggggg"]
+OPEN_BACK = ["", "", "",
+             "....aaaaaaabb...",
+             "..aaccdddddeebb.",
+             ".acdddeeeeeeefgb",
+             "baffffffffffffgg",
+             "bfgggggggggggggg",
+             "..gggggggggggg.."]
+COLORS = {"a": (3, 3), "b": (9, 3), "c": (5, 4), "d": (7, 4), "e": (9, 4), "f": (12, 5), "g": (13, 7), "h": (2, 8), "i": (7, 8), "j": (12, 8), "k": (7, 10), "l": (8, 10)}
 
 
 def build(pack):
@@ -168,7 +190,8 @@ def shuriken_entity(pack):
     pack.resource("animations/obsidian_shuriken.animation.json", {"format_version": "1.10.0", "animations": {
         # It lies flat, with its front 25 degrees down and leaning a little to the left, and turns 50 degrees per tick around its middle. After hitting something it wobbles a little.
         "animation.quality_of_life.obsidian_shuriken.fly": {"loop": True, "bones": {
-            "aim": {"rotation": [0, "-q.target_y_rotation - 90", 0]},
+            # an entity of an add-on is already turned by its body, unlike an arrow of the game
+            "aim": {"rotation": [0, "-q.head_y_rotation(0) - q.body_y_rotation - 90", 0]},
             "lean": {"rotation": [0, 0, "q.target_x_rotation - 25 + v.wobble"]},
             "flat": {"rotation": [-65, 0, 0], "scale": 0.7},
             "star": {"rotation": [0, 0, "v.spin"]},
@@ -226,10 +249,26 @@ def arms(pack):
     pack.resource("animations/arms.animation.json", {"format_version": "1.10.0", "animations": {"animation.quality_of_life.throw": throw, "animation.quality_of_life.chip": chip}})
 
 
+def drawn(rows, colors):
+    """A small picture out of letters. All other places stay empty."""
+    picture = Image.new("RGBA", (16, 16))
+    for y, row in enumerate(rows):
+        for x, letter in enumerate(row):
+            if letter in colors:
+                picture.putpixel((x, y), colors[letter])
+    return picture
+
+
 def pouch(pack):
     """Two items, because the icon shows whether there are any in it."""
+    leather = Image.open(JAVA / "textures/item/shuriken_pouch.png").convert("RGBA")
+    colors = {letter: leather.getpixel(place) for letter, place in COLORS.items()}
     for name, hidden in (("shuriken_pouch", False), ("shuriken_pouch_filled", True)):
+        icons = {"default": pack.icon(name)}
+        for part, rows in (("open_back", OPEN_BACK), ("open_front", OPEN_FRONT)):
+            icons[f"bundle_{part}"] = pack.icon(f"{name}_{part}", pack.image(f"item/{name}_{part}", drawn(rows, colors)))
         pack.item(name, {
+            "icon": {"textures": icons},
             "max_stack_size": 1, "cooldown": {"category": "quality_of_life_shuriken", "duration": 1.5}, "interact_button": "action.quality_of_life.throw",
             "enchantable": {"slot": "bow", "value": 1},
             "storage_item": {"max_slots": 16, "allow_nested_storage_items": False, "allowed_items": [full("obsidian_shuriken")]},
@@ -240,7 +279,7 @@ def pouch(pack):
     pack.name("item.quality_of_life.shuriken_pouch.empty", pack.java_names["item.quality_of_life.shuriken_pouch.empty"])
     for bundle in BUNDLES:
         pack.shaped("shuriken_pouch" if bundle == "bundle" else f"shuriken_pouch_from_{bundle}", [" I ", "IBI", " I "],
-                    {"I": "iron_ingot", "B": bundle}, "shuriken_pouch")
+                    {"I": "iron_ingot", "B": bundle}, "shuriken_pouch", unlock=[{"item": f"minecraft:{bundle}"}])
 
 
 def splinters(pack):
