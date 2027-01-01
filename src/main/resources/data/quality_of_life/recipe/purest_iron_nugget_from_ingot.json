@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "quality_of_life:purest_iron_ingot"
+  ],
+  "result": {
+    "count": 9,
+    "id": "quality_of_life:purest_iron_nugget"
+  }
+}

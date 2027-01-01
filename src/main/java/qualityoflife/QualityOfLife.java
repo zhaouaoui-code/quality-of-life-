@@ -18,6 +18,7 @@ import qualityoflife.dynamite.Dynamite;
 import qualityoflife.elemental.Elementals;
 import qualityoflife.goat.TameGoats;
 import qualityoflife.gremlin.Gremlins;
+import qualityoflife.katana.Katanas;
 import qualityoflife.lightning.Lightning;
 import qualityoflife.metallurgy.Metallurgy;
 import qualityoflife.mushroom.Mushrooms;
@@ -39,6 +40,7 @@ public final class QualityOfLife implements ModInitializer {
 		Elementals.initialize();
 		Lightning.initialize();
 		Gremlins.initialize();
+		Katanas.initialize();
 		Metallurgy.initialize();
 		Mushrooms.initialize();
 		Obsidian.initialize();
