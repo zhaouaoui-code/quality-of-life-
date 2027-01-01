@@ -31,6 +31,12 @@ def gametestJar = tasks.register("gametestJar", Jar) {
 // Plays through the features in a real client, using the same jar that players get. Saves screenshots.
 tasks.register("runProductionClientGameTest", net.fabricmc.loom.task.prod.ClientProductionRunTask) {
 	mods.from(gametestJar)
+
+	// "-PwithMod=<jar>" adds another mod, to see whether the two get along.
+	if (project.hasProperty("withMod")) {
+		mods.from(project.file(project.property("withMod")))
+	}
+
 	jvmArgs.add("-Dfabric.client.gametest")
 	runDir = layout.buildDirectory.dir("run/clientGameTest")
 	useXVFB = true
