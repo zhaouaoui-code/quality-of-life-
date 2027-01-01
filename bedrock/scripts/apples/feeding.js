@@ -14,8 +14,8 @@ import { APPLE, APPLES } from "./kinds.js";
 const ZOMBIES = ["minecraft:zombie_villager_v2", "minecraft:zombie_villager"];
 /** What the game gives horses so that they fall in love. */
 const LOVE_FOOD = ["minecraft:golden_carrot", "minecraft:golden_apple", "minecraft:enchanted_golden_apple"];
-/** How far somebody can reach, and how far beside the middle of the screen a finger can be, as a cosine. */
-const ARM = 5, ASIDE = 0.8;
+/** How far somebody can reach, how near they have to be to a horse, and how far beside the middle of the screen a finger can be, as a cosine. */
+const ARM = 5, BESIDE_HORSE = 3, ASIDE = 0.8;
 /** The game can tell twice about one click: that somebody uses it on a mob, and that they use it at all. Both come within so many ticks. */
 const ONE_CLICK = 4;
 /** When somebody gave one away. @type {Map<string, number>} */
@@ -74,12 +74,12 @@ world.beforeEvents.itemUse.subscribe((event) => {
     if (!event.cancel && use(event.source, event.itemStack)) event.cancel = true;
 });
 
-/** The mob that takes an apple and that somebody looks at, or that their finger may be on. @param {Player} player @param {string} type */
+/** The mob that takes an apple and that somebody looks at, or a weak zombie villager that their finger may be on. Whoever has just got off a horse to fight wants to eat beside it. @param {Player} player @param {string} type */
 function mobBefore(player, type) {
-    const seen = player.getEntitiesFromViewDirection({ maxDistance: ARM }).map(({ entity }) => entity).find((mob) => takes(mob, type));
-    if (seen || !screens.isTouch(player)) return seen;
+    const seen = player.getEntitiesFromViewDirection({ maxDistance: ARM }).find(({ entity, distance }) => takes(entity, type) && (isCurable(entity) || distance <= BESIDE_HORSE))?.entity;
+    if (seen || type !== APPLE || !screens.isTouch(player)) return seen;
     const from = eyes(player), view = player.getViewDirection();
-    return player.dimension.getEntities({ location: player.location, maxDistance: ARM, families: ["mob"] }).filter((mob) => takes(mob, type))
+    return player.dimension.getEntities({ location: player.location, maxDistance: ARM, families: ["zombie"] }).filter(isCurable)
         .find((mob) => dot(normalize(minus(mob.getHeadLocation(), from)), view) > ASIDE && sees(player.dimension, from, mob.getHeadLocation()));
 }
 

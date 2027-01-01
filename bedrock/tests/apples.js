@@ -452,7 +452,19 @@ test("eating beside a horse on a touch screen", async (t) => {
         horse.remove();
         await t.wait(8);
     }
+    // Nobody can reach a horse from so far away
+    const horse = t.spawn("minecraft:horse", 0, 0, 4, TAMED);
+    horse.addEffect("slowness", 2000, { amplifier: 250 });
+    await t.wait(3);
+    player.setItem(new ItemStack(ENCHANTED, 2), 0, true);
+    player.teleport(t.at(0.5, 0, 0.5), { facingLocation: { ...horse.location, y: horse.location.y + 1 } });
+    await t.wait(5);
+    const far = player.getEntitiesFromViewDirection()[0]?.distance;
+    player.useItemInSlot(0);
+    await t.wait(38);
+    results["far away"] = `${far?.toFixed(1)} blocks, ${t.held(player).amount} left, ${effectsOf(player)}`;
     t.log(results);
+    t.ok(far > 3 && far < 5 && t.held(player).amount === 1 && player.getEffect("strength"), `a horse that is too far away: ${results["far away"]}`);
 }, { ticks: 2400 });
 
 // ---- horses
@@ -799,11 +811,10 @@ test("how hard katanas hit", async (t) => {
     const player = t.player(0, 0, 0), cow = t.spawn("minecraft:cow", 0, 0, 2, { spawnEvent: "minecraft:spawn_adult" }), results = {}, round = (n) => Math.round(n * 100) / 100;
     for (const [effect, level] of [["slowness", 200], ["health_boost", 9]]) cow.addEffect(effect, 20000, { amplifier: level, showParticles: false });
     await t.wait(20);
-    const ready = () => {
-        player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 20, y: 0 } });
-        cow.teleport(t.at(0.5, 0, 2.5));
+    const ready = (far = 2) => {
+        player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 0, y: 0 } });
+        cow.teleport(t.at(0.5, 0, 0.5 + far));
         healthOf(cow).resetToMaxValue();
-        setNeeds(player, 20, 5, 0);
     };
     const arm = (type) => {
         player.setItem(new ItemStack(type), 0, true);
@@ -824,9 +835,9 @@ test("how hard katanas hit", async (t) => {
         }
         arm(`${Q}dash_katana`);
         player.runCommand("scriptevent quality_of_life:dash_rest 0");
-        ready();
+        ready(3);
         await t.wait(12);
-        ready();
+        ready(3);
         player.useItemInSlot(0);
         await t.until(() => healthOf(cow).currentValue < healthOf(cow).effectiveMax, 20, "the dash");
         results[name] = [round(lost), round(healthOf(cow).effectiveMax - healthOf(cow).currentValue)];

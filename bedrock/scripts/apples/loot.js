@@ -1,6 +1,7 @@
 // Wherever the loot of the game has golden apples, it has as many of purest iron. The tables of the game stay as they are, so this also works with those of other add-ons and of later versions.
 // A chest with loot is empty until somebody opens or breaks it, and only then the game decides what is in it. So whatever was empty a moment ago and has golden apples now is loot.
 import { Entity, ItemStack, system, world } from "@minecraft/server";
+import { onBlast } from "../dynamite/blast.js";
 import { blockAt } from "../lib/places.js";
 import { distance, key, middle } from "../lib/vectors.js";
 import { APPLES, COUNTERPARTS } from "./kinds.js";
@@ -107,7 +108,11 @@ function beforeBreaking(block) {
     afterwards(`${dimension.id} ${key(location)}`, () => scatter(itemsIn(dimension, location), known));
 }
 world.beforeEvents.playerBreakBlock.subscribe(({ block }) => beforeBreaking(block));
-world.beforeEvents.explosion.subscribe((event) => event.getImpactedBlocks().filter(({ typeId }) => CHESTS.has(typeId)).forEach(beforeBreaking));
+// Our own explosions break most blocks by themselves, and the game doesn't tell about those
+onBlast((blocks) => {
+    blocks.filter(({ typeId }) => CHESTS.has(typeId)).forEach(beforeBreaking);
+    return blocks;
+});
 // Also when its land is unloaded, but then there is nothing around it
 world.beforeEvents.entityRemove.subscribe(({ removedEntity: cart }) => {
     if (cart.typeId !== CART || !isEmpty(boxOf(cart))) return;

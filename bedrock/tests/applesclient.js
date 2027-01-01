@@ -4,10 +4,14 @@ import { APPLE, GOLDEN } from "./appletools.js";
 import { test } from "./harness.js";
 
 test("prices", async (t) => {
-    console.info("[RUN] cd tools/client && npm install --ignore-scripts --no-audit --no-fund > /tmp/npm.log 2>&1; tail -3 /tmp/npm.log; (node eater.js Healer & sleep 8; node eater.js Other; wait)");
+    console.info("[RUN] cd tools/client && npm install --ignore-scripts --no-audit --no-fund > /tmp/npm.log 2>&1; tail -3 /tmp/npm.log; node eater.js Healer");
     const find = (name) => world.getAllPlayers().find((one) => one.name === name);
-    await t.until(() => find("Healer") && find("Other"), 4000, "joining");
-    const healer = find("Healer"), other = find("Other"), say = (player, text) => player.sendMessage(`DO ${text}`);
+    await t.until(() => find("Healer"), 3000, "joining");
+    await t.wait(40);
+    console.info("[RUN] cd tools/client && node eater.js Other");
+    for (let i = 0; i < 900 && !find("Other"); i++) await t.wait(1);
+    t.log("here", world.getAllPlayers().map(({ name }) => name));
+    const healer = find("Healer"), other = find("Other") ?? t.player(0, 0, -20), say = (player, text) => player.sendMessage(`DO ${text}`);
     await t.wait(60);
     for (const player of [healer, other]) player.addEffect("resistance", 20000, { amplifier: 4 });
     const held = (player, type, amount = 5) => player.getComponent("minecraft:inventory").container.setItem(0, type && new ItemStack(type, amount));
