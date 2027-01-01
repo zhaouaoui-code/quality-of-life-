@@ -20,9 +20,13 @@ export function trimOf(armor) {
     const bundle = new ItemStack("minecraft:bundle");
     const box = bundle.getComponent("minecraft:inventory")?.container;
     if (!box) return "unknown";
-    box.setItem(0, armor);
-    if (box.contains(copyOnto(armor, new ItemStack(armor.typeId)))) return "none";
-    const found = everyTrimOf(armor.typeId).findIndex((one) => box.contains(copyOnto(armor, one)));
+    const like = armor.clone();
+    const durability = like.getComponent("minecraft:durability");
+    // nothing and zero are not the same for the game, and both look like zero here
+    if (durability?.damage === 0) durability.damage = 1;
+    box.setItem(0, like);
+    if (box.contains(copyOnto(like, new ItemStack(armor.typeId)))) return "none";
+    const found = everyTrimOf(armor.typeId).findIndex((one) => box.contains(copyOnto(like, one)));
     return found === -1 ? "unknown" : found;
 }
 

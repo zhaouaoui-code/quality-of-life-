@@ -13,6 +13,9 @@ function dress(t, p, ...names) {
     for (const name of names) t.wear(p, SLOT[PIECES.find((piece) => name.endsWith(piece))], name.includes(":") ? name : Q + name);
 }
 
+/** The lines below the name of an item, without "alloy.quality_of_life.lore." */
+const linesOf = (stack) => stack.getRawLore().map((line) => (line.translate ?? line.text ?? line.rawtext?.map((part) => part.translate ?? part.text).join("+")).replace("alloy.quality_of_life.lore.", "")).join();
+
 /** Puts things into a crafter and lets it work. Each thing is an id, or an id with a data value. */
 async function craft(t, x, things, z = 0) {
     t.set(x, 0, z, "minecraft:crafter", { orientation: "north_up" });
@@ -108,6 +111,7 @@ function copy(from, to) {
     const { damage } = from.getComponent("minecraft:durability");
     if (damage) to.getComponent("minecraft:durability").damage = damage;
     if (from.nameTag) to.nameTag = from.nameTag;
+    to.setLore(from.getRawLore());
     return to;
 }
 /** Which ones of a list are the same as an item. */
@@ -118,17 +122,36 @@ function same(stack, list) {
     return list.map((one, i) => (box.contains(one) ? i : -1)).filter((i) => i >= 0 && bundle.amount === 1);
 }
 
-test("look: trims from an anvil and a smithing table", async (t) => {
-    world.structureManager.place("mystructure:try_trims", t.dimension, t.at(0, 0, 3));
+test("trims of armor from before", async (t) => {
+    world.structureManager.place("mystructure:trimmed_armor", t.dimension, t.at(0, 0, 3));
     await t.wait(3);
     const chest = t.block(0, 0, 3).getComponent("minecraft:inventory").container;
-    const what = ["trim", "trim, repaired", "repaired", "trim, damage 20", "all", "damage 3", "trim, damage 0"];
-    for (let i = 0; i < 7; i++) {
-        const stack = chest.getItem(i);
-        const start = Date.now();
-        t.log(what[i], "| trims", same(stack, everyTrim("iron_chestplate").map((one) => copy(stack, one))), "without", same(stack, [copy(stack, new ItemStack(stack.typeId))]), "ms", Date.now() - start);
+    const p = t.player(0, 0, 0);
+    await t.wait(5);
+    // what is in the chest, and which trim it has afterwards. Something that was on an anvil can't be told apart, so nothing happens without sneaking
+    for (const [i, [what, type, trim]] of /** @type {[string, string, number | undefined][]} */ ([["trim", "swift", 14], ["trim, from an anvil", "", undefined], ["from an anvil", "", undefined], ["trim, damage 20", "swift", 14], ["trim, damage, name, enchantment", "swift", 14], ["damage 3", "swift", undefined], ["trim, damage 0", "swift", 14]]).entries()) {
+        t.wear(p, "Chest", chest.getItem(i));
+        p.setItem(new ItemStack(`${Q}speed_iron_ingot`), 0, true);
+        await t.wait(18);
+        p.useItemInSlot(0);
+        await t.wait(3);
+        const now = wornBy(p, "chestplate");
+        t.equal(now.typeId, type ? `${Q}${type}_iron_chestplate` : "minecraft:iron_chestplate", what);
+        if (type) {
+            const { damage } = now.getComponent("minecraft:durability");
+            const like = (one) => { const other = copy(now, one); if (!damage) other.getComponent("minecraft:durability").damage = 1; return other; };
+            if (!damage) now.getComponent("minecraft:durability").damage = 1;
+            t.equal(same(now, everyTrim("swift_iron_chestplate").map(like)).join(), trim === undefined ? "" : String(trim), `trim of: ${what}`);
+        }
     }
-}, { ticks: 300 });
+    p.isSneaking = true;
+    t.wear(p, "Chest", chest.getItem(2));
+    p.setItem(new ItemStack(`${Q}speed_iron_ingot`), 0, true);
+    await t.wait(18);
+    p.useItemInSlot(0);
+    await t.wait(3);
+    t.equal(wornBy(p, "chestplate").typeId, `${Q}swift_iron_chestplate`, "from an anvil, while sneaking");
+}, { ticks: 400 });
 
 test("a trim stays when an alloy is put on", async (t) => {
     const p = t.player(0, 0, 0);
@@ -205,6 +228,41 @@ test("the sea", async (t) => {
     t.equal(p.getEffect("water_breathing"), undefined, "no water breathing any more");
 }, { ticks: 500 });
 
+test("how a goldfish ends", async (t) => {
+    t.fill(-7, 0, -3, 7, 0, 3, "minecraft:stone");
+    for (const x of [-4, 0, 4]) { t.fill(x - 1, 1, -1, x + 1, 4, 1, "minecraft:glass"); t.fill(x, 1, 0, x, 3, 0, "minecraft:water"); }
+    const eats = async (x) => {
+        const p = t.player(x, 1, 0);
+        await t.wait(4);
+        dress(t, p, "sea_iron_chestplate");
+        p.setItem(new ItemStack(`${Q}goldfish`), 0, true);
+        p.useItemInSlot(0);
+        await t.wait(50);
+        return p;
+    };
+    const speed = (p) => +(p.getComponent("minecraft:underwater_movement").currentValue / 0.044).toFixed(3);
+    const [waits, drinks, dies] = await Promise.all([-4, 0, 4].map(eats));
+    t.equal([waits, drinks, dies].map(speed).join(), "1.5,1.5,1.5", "speed in water after eating");
+    t.equal(t.carried(waits, `${Q}goldfish`), 0, "goldfish left");
+    drinks.setItem(new ItemStack("minecraft:milk_bucket"), 0, true);
+    drinks.useItemInSlot(0);
+    t.dimension.runCommand("gamerule keepinventory true");
+    dies.kill();
+    await t.wait(50);
+    t.equal(speed(drinks), 1, "after milk");
+    dies.respawn();
+    await t.wait(20);
+    dies.teleport(t.at(4.5, 1, 0.5));
+    await t.wait(20);
+    t.log("who died wears", wornBy(dies, "chestplate")?.typeId, "speed", speed(dies), dies.isInWater);
+    t.equal(speed(dies), 1, "after dying");
+    t.dimension.runCommand("gamerule keepinventory false");
+    await t.wait(1000);
+    t.equal(speed(waits), 1.5, "nearly a minute later");
+    await t.wait(160);
+    t.equal(speed(waits), 1, "after a minute");
+}, { ticks: 1500, alone: true });
+
 test("armor with an alloy melts down to nuggets", async (t) => {
     const ways = [["swift_iron_helmet", "iron_nugget"], ["aether_golden_boots", "gold_nugget"], ["sea_copper_leggings", "copper_nugget"]];
     const ovens = [];
@@ -227,6 +285,7 @@ test("putting an alloy on armor", async (t) => {
     chest.getComponent("minecraft:enchantable").addEnchantments([{ type: new EnchantmentType("protection"), level: 3 }, { type: new EnchantmentType("unbreaking"), level: 2 }]);
     chest.getComponent("minecraft:durability").damage = 17;
     chest.nameTag = "Old friend";
+    chest.setLore(["From far away"]);
     t.wear(p, "Chest", chest);
     t.wear(p, "Head", "minecraft:iron_helmet");
     p.setItem(new ItemStack(`${Q}speed_iron_ingot`, 3), 0, true);
@@ -239,8 +298,20 @@ test("putting an alloy on armor", async (t) => {
     t.equal(now.getComponent("minecraft:durability").damage, 17, "its damage");
     t.equal(now.getComponent("minecraft:enchantable").getEnchantment("protection")?.level, 3, "its Protection");
     t.equal(now.getComponent("minecraft:enchantable").getEnchantment("unbreaking")?.level, 2, "its Unbreaking");
+    t.equal(linesOf(now), "swift,condition,From far away", "the lines below its name");
     t.equal(t.held(p).amount, 2, "alloys left");
     t.near(speedOf(p), 0.11, 0.0005, "speed");
+    p.setItem(new ItemStack(`${Q}sea_stone`), 0, true);
+    p.isSneaking = true;
+    await t.wait(18);
+    p.useItemInSlot(0);
+    await t.wait(3);
+    t.equal(linesOf(wornBy(p, "chestplate")), "sea,condition,From far away", "the lines with another alloy");
+    // armor that didn't get its alloy from a player
+    const { container } = p.getComponent("minecraft:inventory");
+    container.setItem(5, new ItemStack(`${Q}leaping_golden_boots`));
+    await t.wait(5);
+    t.equal(linesOf(container.getItem(5)), "leaping,condition", "the lines of armor that was given to somebody");
 });
 
 test("alloys go onto armor one after the other", async (t) => {
@@ -285,7 +356,7 @@ test("swift armor, alone and together with others", async (t) => {
     dress(t, p, "swift_iron_chestplate", "fireproof_turtle_helmet", "fireproof_copper_boots", "leaping_iron_leggings");
     await t.wait(8);
     t.near(speedOf(p), 0.11, 0.0002, "speed with several alloys");
-    t.equal(p.getEffects().map((e) => e.typeId).sort().join(), "fire_resistance,water_breathing", "effects with several alloys");
+    t.equal(p.getEffects().map((e) => e.typeId).sort().join(), "minecraft:fire_resistance,minecraft:water_breathing", "effects with several alloys");
 }, { ticks: 400 });
 
 test("fireproof armor", async (t) => {
@@ -355,7 +426,10 @@ test("a turtle shell with an alloy still gives air", async (t) => {
     t.near(p.getEffect("water_breathing")?.duration ?? 0, 190, 12, "air on land");
     t.fill(-1, 0, -1, 1, 3, 1, "minecraft:glass");
     t.fill(0, 0, 0, 0, 2, 0, "minecraft:water");
-    await t.wait(100);
+    await t.wait(20);
+    const head = p.dimension.getBlock(p.getHeadLocation());
+    t.log("in water", p.isInWater, "at", t.relative(p.location), t.relative(p.getHeadLocation()), head?.typeId, head?.isLiquid, head?.isWaterlogged, p.getEffect("water_breathing")?.duration);
+    await t.wait(80);
     t.near(p.getEffect("water_breathing")?.duration ?? 0, 95, 12, "air after five seconds under water");
 }, { ticks: 200 });
 

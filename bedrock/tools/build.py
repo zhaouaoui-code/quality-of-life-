@@ -47,6 +47,7 @@ def write_tests(out, areas):
     """The tests are an add-on of their own, which looks at the real one from outside. Only they need the Beta APIs."""
     tests = out / "tests"
     shutil.copytree(HERE / "tests", tests / "scripts")
+    shutil.move(tests / "scripts/structures", tests / "structures")
     (tests / "manifest.json").write_text(json.dumps({
         "format_version": 2,
         "header": {"name": "Tests", "description": "Tests", "uuid": IDS["tests"], "version": VERSION, "min_engine_version": ENGINE},

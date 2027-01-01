@@ -20,7 +20,16 @@ system.beforeEvents.startup.subscribe(({ itemComponentRegistry }) => {
             useUp(source);
         },
     });
-    itemComponentRegistry.registerCustomComponent("quality_of_life:pouch", { onUse: ({ source }) => throwFromPouch(source) });
+});
+
+// Every bundle empties itself when it is used. This one throws instead.
+world.beforeEvents.itemUse.subscribe((event) => {
+    if (!isPouch(event.itemStack.typeId)) return;
+    event.cancel = true;
+    const { source } = event;
+    system.run(() => {
+        if (source.isValid) throwFromPouch(source);
+    });
 });
 
 // comes again and again while the button is held

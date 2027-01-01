@@ -1,7 +1,7 @@
 // Alloys on armor: swift, fireproof, leaping, aether and the sea.
 import { system, world } from "@minecraft/server";
 import { putOn } from "../armor/alloying.js";
-import { SLOTS, activeAlloys, armorOf } from "../armor/alloys.js";
+import { SLOTS, activeAlloys, armorOf, describe, isDescribed } from "../armor/alloys.js";
 import * as effects from "../armor/effects.js";
 import { countGoldfish, eatGoldfish, endGoldfish, hasGoldfish } from "../armor/goldfish.js";
 import { stopSwimming, swim } from "../armor/sea.js";
@@ -96,6 +96,16 @@ world.afterEvents.entityHurt.subscribe(({ hurtEntity, damageSource }) => {
     const from = damageSource.damagingProjectile?.isValid ? damageSource.damagingProjectile : damageSource.damagingEntity;
     if (steadiness > 0 && from?.isValid && hurtEntity.isValid) steady(hurtEntity, from.location, steadiness);
 }, { entityTypes: ["minecraft:player"] });
+
+// Armor from the creative inventory or a command does not say yet what it does.
+world.afterEvents.playerInventoryItemChange.subscribe(({ player, slot }) => {
+    const container = player.getComponent("minecraft:inventory")?.container;
+    // it may be somewhere else by now
+    const armor = container?.getItem(slot);
+    if (!armor || !armorOf(armor.typeId)?.alloy || isDescribed(armor)) return;
+    describe(armor);
+    container?.setItem(slot, armor);
+}, { includeTags: ["quality_of_life:alloy_armor"] });
 
 world.afterEvents.itemCompleteUse.subscribe(({ itemStack, source }) => {
     if (itemStack.typeId === "minecraft:milk_bucket") endGoldfish(source);

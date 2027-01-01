@@ -1,6 +1,6 @@
 import { EquipmentSlot } from "@minecraft/server";
 
-/** @typedef {import("@minecraft/server").Player} Player */
+/** @typedef {import("@minecraft/server").ItemStack} ItemStack */
 /** @typedef {"swift" | "fireproof" | "leaping" | "aether" | "sea"} Alloy */
 /** @typedef {{alloy?: Alloy, material: string, piece: string}} Armor alloy: what was put on it, if anything. */
 
@@ -17,6 +17,19 @@ export function armorOf(type) {
 
 /** @param {Alloy} alloy @param {Armor} armor */
 export const withAlloy = (alloy, armor) => `quality_of_life:${alloy}_${armor.material}_${armor.piece}`;
+
+const LORE = "alloy.quality_of_life.lore.";
+
+/** Writes what its alloy does below the name of an armor. Other lines stay. @param {ItemStack} armor */
+export function describe(armor) {
+    const alloy = armorOf(armor.typeId)?.alloy;
+    if (!alloy) return;
+    const others = armor.getRawLore().filter((line) => !JSON.stringify(line).includes(LORE));
+    armor.setLore([{ translate: LORE + alloy }, { translate: `${LORE}condition` }, ...others]);
+}
+
+/** Whether that was done already. @param {ItemStack} armor */
+export const isDescribed = (armor) => armor.getRawLore().some((line) => JSON.stringify(line).includes(LORE));
 
 /** An alloy works on the chestplate, or on two of the other pieces. @param {(Armor | undefined)[]} worn in the order of SLOTS @returns {Set<Alloy>} */
 export function activeAlloys(worn) {

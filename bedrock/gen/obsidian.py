@@ -1,6 +1,7 @@
 """Everything that is made of obsidian chips: the chipper, the block that gets smaller, the shuriken and their pouch."""
 import json
 
+from .dynamite_held import HOOK, moves
 from .lib import JAVA, block_model, full
 
 # Which chip takes each of the 4x4x4 pieces of the block: along x, then z, then up. The same list as in ChippedObsidianBlock.java, its models come from it too.
@@ -104,7 +105,7 @@ def shuriken_item(pack):
     })
 
 
-def star(pivot=(0, 0, 0)):
+def star(pivot):
     """The cubes of the shuriken with its middle at a place. It stands upright, and faces north."""
     model = json.loads((JAVA / "models/item/obsidian_shuriken_3d.json").read_text())
     cubes = []
@@ -139,7 +140,7 @@ def shuriken_entity(pack):
                 "minecraft:conditional_bandwidth_optimization": {
                     "default_values": {"max_optimized_distance": 80, "max_dropped_ticks": 7, "use_motion_prediction_hints": True}},
                 "minecraft:projectile": {
-                    "anchor": "eye_height", "offset": [0, -0.1, 0], "power": 1.75, "gravity": 0.05, "inertia": 0.99, "liquid_inertia": 0.6, "uncertainty_base": 0,
+                    "anchor": "eye_height", "offset": [0, -0.1, 0], "power": 1.75, "gravity": 0.05, "inertia": 0.99, "liquid_inertia": 0.6, "uncertainty_base": 0, "ignored_entities": [name],
                     "hit_ground_sound": "item.trident.hit_ground", "hit_sound": "item.trident.hit",
                     "on_hit": {
                         "impact_damage": {"damage": {"min": 7, "max": 7}, "knockback": True, "destroy_on_hit": False},
@@ -158,19 +159,19 @@ def shuriken_entity(pack):
         {"name": "star", "parent": "flat", "pivot": [0, 2, 0], "cubes": star((0, 2, 0))},
     ], (16, 16), visible=(2, 2, (0, 0, 0)))
     pack.geometry("entity/held_shuriken", "quality_of_life.held_shuriken", [
-        {"name": "rightitem", "pivot": [0, 0, 0], "binding": "q.item_slot_to_bone_name(c.item_slot)"},
-        {"name": "star", "parent": "rightitem", "pivot": [0, 0, 0], "cubes": star()},
+        {"name": "star", "pivot": [float(v) for v in HOOK], "binding": "q.item_slot_to_bone_name(c.item_slot)", "cubes": star(HOOK)},
     ], (16, 16), visible=(2, 2, (0, 0, 0)))
+    display = json.loads((JAVA / "models/item/obsidian_shuriken_3d.json").read_text())["display"]
     pack.resource("animations/obsidian_shuriken.animation.json", {"format_version": "1.10.0", "animations": {
-        # It leans 25 degrees to one side and turns 50 degrees per tick around its middle. After hitting something it wobbles a little.
+        # It lies flat, with its front 25 degrees down and leaning a little to the left, and turns 50 degrees per tick around its middle. After hitting something it wobbles a little.
         "animation.quality_of_life.obsidian_shuriken.fly": {"loop": True, "bones": {
             "aim": {"rotation": [0, "-q.target_y_rotation - 90", 0]},
-            "lean": {"rotation": [0, 0, "q.target_x_rotation + 25 - v.wobble"]},
-            "flat": {"rotation": [65, 0, 0], "scale": 0.7},
+            "lean": {"rotation": [0, 0, "q.target_x_rotation - 25 + v.wobble"]},
+            "flat": {"rotation": [-65, 0, 0], "scale": 0.7},
             "star": {"rotation": [0, 0, "v.spin"]},
         }},
-        "animation.quality_of_life.held_shuriken.first_person": {"loop": True, "bones": {"star": {"position": [0, 0, 0], "rotation": [0, 0, 0], "scale": 0.6}}},
-        "animation.quality_of_life.held_shuriken.third_person": {"loop": True, "bones": {"star": {"position": [0, 0, 0], "rotation": [0, 0, 0], "scale": 0.5}}},
+        "animation.quality_of_life.held_shuriken.first_person": {"loop": True, "bones": {"star": moves(display["firstperson_righthand"], True)}},
+        "animation.quality_of_life.held_shuriken.third_person": {"loop": True, "bones": {"star": moves(display["thirdperson_righthand"], False)}},
     }})
     pack.resource("render_controllers/obsidian_shuriken.render_controllers.json", {"format_version": "1.10.0", "render_controllers": {
         "controller.render.quality_of_life.obsidian_shuriken": {
@@ -225,7 +226,6 @@ def pouch(pack):
             # four for each shuriken. Without a weight of its own inside another bundle, the game forgets what is in it
             "storage_weight_limit": {"max_weight_limit": 64}, "storage_weight_modifier": {"weight_in_storage_item": 4},
             "bundle_interaction": {"num_viewable_slots": 12},
-            "quality_of_life:pouch": {},
         }, category="equipment", name=pack.java_name("item", "shuriken_pouch"), hidden=hidden)
     pack.name("item.quality_of_life.shuriken_pouch.empty", pack.java_names["item.quality_of_life.shuriken_pouch.empty"])
     for bundle in BUNDLES:

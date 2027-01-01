@@ -157,7 +157,9 @@ test("one in four shurikens shatters", async (t) => {
         for (const p of players) p.useItemInSlot(0);
         await t.wait(1);
         for (const p of players) t.equal(t.carried(p, S), 1, "left in a hand");
-        await t.wait(33);
+        await t.wait(30);
+        const all = t.entities(S);
+        t.log("thrown", n * 10 + 10, "left", all.length, "stuck", all.filter((e) => e.getProperty(`${Q}stuck`)).length, "first", all.slice(0, 2).map((e) => t.relative(e.location)));
     }
     const left = t.entities(S).length;
     t.log("left of 80", left);
@@ -189,15 +191,16 @@ test("glass, panes and vines", async (t) => {
 test("whoever walks over a shuriken", async (t) => {
     /** Throws one into the ground at z 0. */
     const put = async (x) => {
+        const p = await thrower(t, x, -3, S, 1);
         for (let n = 0; n < 12; n++) {
-            const p = await thrower(t, x, -3, S, 1);
+            p.setItem(new ItemStack(S), 0, true);
             p.lookAtLocation(t.at(x + 0.5, 0, 0.5));
             await t.wait(2);
             p.useItemInSlot(0);
             await t.wait(10);
-            p.disconnect();
             const [one] = t.entities(S).filter((e) => Math.abs(t.relative(e.location).x - x) < 2);
-            if (one) return one;
+            if (one) { p.teleport(t.at(x + 0.5, 0, -14)); return one; }
+            await t.wait(22);
         }
         throw new Error("all of them shattered");
     };
@@ -293,9 +296,8 @@ test("a pouch is made of any bundle", async (t) => {
         const x = i * 5 - 5;
         t.set(x, 0, 0, "minecraft:crafter", { orientation: "north_up" });
         await t.wait(2);
-        const container = t.block(x, 0, 0).getComponent("minecraft:inventory").container;
-        for (const slot of [1, 3, 5, 7]) container.setItem(slot, new ItemStack("minecraft:iron_ingot"));
-        container.setItem(4, new ItemStack(`minecraft:${bundle}`));
+        const at = t.at(x, 0, 0);
+        for (const slot of [1, 3, 5, 7, 4]) t.dimension.runCommand(`replaceitem block ${at.x} ${at.y} ${at.z} slot.container ${slot} ${slot === 4 ? bundle : "iron_ingot"}`);
         await t.wait(2);
         t.set(x, 1, 0, "minecraft:redstone_block");
         await t.wait(12);

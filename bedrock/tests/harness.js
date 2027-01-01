@@ -145,7 +145,8 @@ export class Test {
         this.area = `test${this.index}`;
         this.dimension.runCommand(`tickingarea add circle ${x} ${y} ${z} 4 ${this.area} true`);
         for (let i = 0; i < 400; i++) {
-            if ([-40, 0, 40].every((dx) => [-40, 0, 40].every((dz) => this.dimension.isChunkLoaded({ x: x + dx, y, z: z + dz })))) break;
+            const places = [-40, -24, -8, 8, 24, 40];
+            if (places.every((dx) => places.every((dz) => this.dimension.isChunkLoaded({ x: x + dx, y, z: z + dz })))) break;
             await system.waitTicks(1);
         }
         if (this.entry.dimension !== "overworld") {

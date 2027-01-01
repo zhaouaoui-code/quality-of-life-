@@ -1,7 +1,7 @@
 import { EquipmentSlot } from "@minecraft/server";
 import { useUp, wear, worn } from "../lib/items.js";
 import { playSound } from "../lib/places.js";
-import { SLOTS, armorOf, withAlloy } from "./alloys.js";
+import { SLOTS, armorOf, describe, withAlloy } from "./alloys.js";
 import { copyOnto } from "./copying.js";
 import { trimOf, withTrim } from "./trims.js";
 
@@ -34,7 +34,9 @@ export function putOn(player, alloy, fits) {
         player.onScreenDisplay.setActionBar({ translate: "alloy.quality_of_life.message.trim" });
         return;
     }
-    wear(player, copyOnto(before, withTrim(withAlloy(alloy, chosen.armor), trim)), chosen.slot);
+    const after = copyOnto(before, withTrim(withAlloy(alloy, chosen.armor), trim));
+    describe(after);
+    wear(player, after, chosen.slot);
     useUp(player, 1, EquipmentSlot.Mainhand);
     playSound(player.dimension, "smithing_table.use", player.location, { volume: 0.7, pitch: 1.2 });
 }

@@ -1,7 +1,7 @@
 import { EnchantmentType, ItemStack } from "@minecraft/server";
 import { copyOnto } from "../armor/copying.js";
 import { isCreative, wear, worn } from "../lib/items.js";
-import { PLAIN, throwOne } from "./shuriken.js";
+import { COOLDOWN, COOLDOWN_TICKS, PLAIN, throwOne } from "./shuriken.js";
 
 /** @typedef {import("@minecraft/server").Player} Player */
 /** @typedef {import("@minecraft/server").Container} Container */
@@ -31,7 +31,7 @@ function stacksIn(container) {
 /** Throws one out of the pouch in the hand. @param {Player} player */
 export function throwFromPouch(player) {
     const pouch = worn(player);
-    if (!pouch || !isPouch(pouch.typeId)) return;
+    if (!pouch || !isPouch(pouch.typeId) || player.getItemCooldown(COOLDOWN) > 0) return;
     const container = inside(pouch);
     const stacks = stacksIn(container);
     const last = stacks[stacks.length - 1];
@@ -42,6 +42,7 @@ export function throwFromPouch(player) {
     const enchantments = pouch.getComponent("minecraft:enchantable");
     const level = (/** @type {string} */ type) => enchantments?.getEnchantment(type)?.level ?? 0;
     const gleams = (enchantments?.getEnchantments().length ?? 0) > 0;
+    player.startItemCooldown(COOLDOWN, COOLDOWN_TICKS);
     throwOne(player, gleams ? { power: level("power"), punch: level("punch"), flame: level("flame") > 0, gleams } : PLAIN);
     if (isCreative(player) || !container || !last) return;
     if (last.amount > 1) last.amount--;

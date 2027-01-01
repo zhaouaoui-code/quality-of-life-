@@ -16,7 +16,9 @@ import { breakGlass, cutVines, mayChange } from "./cutting.js";
 
 export const SHURIKEN = "quality_of_life:obsidian_shuriken";
 export const PLAIN = { power: 0, punch: 0, flame: false, gleams: false };
+/** One every one and a half seconds, out of a pouch or not. */
 export const COOLDOWN = "quality_of_life_shuriken";
+export const COOLDOWN_TICKS = 30;
 /** In blocks per tick. */
 const SPEED = 1.75;
 /** The same as a bow that does 0.5 wrong. */

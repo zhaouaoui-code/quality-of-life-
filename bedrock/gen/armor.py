@@ -42,7 +42,6 @@ def build(pack):
     smelting(pack)
     piglins(pack)
     trims(pack)
-    trying(pack)
 
 
 def effect_of(pack, alloy):
@@ -50,8 +49,9 @@ def effect_of(pack, alloy):
     return "Aether: +2 Hearts, 4% less damage" if alloy == "aether" else pack.java_names[f"alloy.quality_of_life.{alloy}.effect"].replace("%%", "%")
 
 
-def explained(name, *lines):
-    return name + "".join(f"\\n§r§7{line}" for line in lines)
+def explained(name, *lines, color="7"):
+    """A name with more lines below it. The first of them may have another color."""
+    return name + "".join(f"\\n§r§{color if i == 0 else 7}{line}" for i, line in enumerate(lines))
 
 
 def alloy_item(pack, name, alloy, fits, picture=None, fireproof=False):
@@ -62,7 +62,7 @@ def alloy_item(pack, name, alloy, fits, picture=None, fireproof=False):
     if fireproof:
         components["fire_resistant"] = {"value": True}
     target = {"any": "armor", "golden": "golden armor"}.get(fits, f"{fits} armor")
-    pack.item(name, components, name=explained(pack.java_name("item", name), effect_of(pack, alloy), f"Use it to put it on the {target} that you wear"), icon=icon)
+    pack.item(name, components, name=explained(pack.java_name("item", name), effect_of(pack, alloy), f"Use it to put it on the {target} that you wear", color="9"), icon=icon)
 
 
 def messages(pack):
@@ -72,6 +72,10 @@ def messages(pack):
     pack.name("alloy.quality_of_life.message.replace", "Your armor has another alloy. Sneak to replace it")
     pack.name("alloy.quality_of_life.message.already", "All of your armor that it fits has it already")
     pack.name("alloy.quality_of_life.message.trim", "If your armor has a trim, it may get lost. Sneak to do it anyway")
+    # scripts put these below the name of armor with an alloy
+    for alloy in ALLOYS:
+        pack.name(f"alloy.quality_of_life.lore.{alloy}", f"§r§9{effect_of(pack, alloy)}")
+    pack.name("alloy.quality_of_life.lore.condition", f"§r§7{pack.java_names['alloy.quality_of_life.condition']}")
     pack.name("quality_of_life.goldfish.works", "You are faster in water for a minute")
     pack.name("quality_of_life.goldfish.needs_armor", "It only works with Creature of the Sea armor")
 
@@ -138,13 +142,13 @@ def wearable(pack, alloy, kind, piece, protection, durability, enchantability, r
         "durability": {"max_durability": durability, "damage_chance": {"min": 60, "max": 100}},
         "enchantable": {"slot": enchanting, "value": enchantability},
         "repairable": {"repair_items": [{"items": [f"minecraft:{repair}"], "repair_amount": "q.max_durability * 0.25"}]},
-        "tags": {"tags": [f"minecraft:{tag}" for tag in ("is_armor", "trimmable_armors", *tags)] + [full(f"{kind.split('_')[0]}_armor")]},
+        "tags": {"tags": [f"minecraft:{tag}" for tag in ("is_armor", "trimmable_armors", *tags)] + [full("alloy_armor"), full(f"{kind.split('_')[0]}_armor")]},
     }
     if kind.startswith("netherite"):
         components["fire_resistant"] = {"value": True}
     pack.item(name, components, category="equipment", group=f"minecraft:itemGroup.name.{piece}",
               icon=pack.icon(name, pack.image(f"item/{name}", overlaid(base(f"items/{icon}"), f"item/{name}_overlay"))),
-              name=explained(java[f"alloy.quality_of_life.{alloy}.armor"] % plain, effect_of(pack, alloy), java["alloy.quality_of_life.condition"]))
+              name=java[f"alloy.quality_of_life.{alloy}.armor"] % plain)
     layer = 2 if piece == "leggings" else 1
     baby = "turtle_scute" if texture == "turtle" else texture
     textures = {"default": f"textures/quality_of_life/armor/{alloy}_{texture}_{layer}", "enchanted": "textures/misc/enchanted_actor_glint", "baby": f"textures/models/armor/{baby}_baby"}
@@ -199,37 +203,6 @@ def trims(pack):
     for name in [f"minecraft:{kind}" for kind in kinds] + [full(f"{alloy}_{kind}") for alloy in ALLOYS for kind in kinds]:
         pools = [{"rolls": 1, "entries": [{"type": "item", "name": name, "functions": [{"function": "set_armor_trim", "material": material, "pattern": pattern}]}]} for pattern, material in TRIMS]
         pack.behavior(f"loot_tables/quality_of_life/trims/{name.split(':')[1]}.json", json.dumps({"pools": pools}, separators=(",", ":")).encode())
-
-
-def trying(pack):
-    import struct
-
-    def text(value):
-        value = value.encode()
-        return struct.pack("<H", len(value)) + value
-
-    def tag(value):
-        if isinstance(value, dict): return 10, b"".join(bytes([tag(v)[0]]) + text(k) + tag(v)[1] for k, v in value.items()) + b"\0"
-        if isinstance(value, list):
-            parts = [tag(v) for v in value]
-            return 9, bytes([parts[0][0] if parts else 0]) + struct.pack("<i", len(parts)) + b"".join(p[1] for p in parts)
-        if isinstance(value, str): return 8, text(value)
-        if isinstance(value, tuple): return {"b": (1, struct.pack("<b", value[1])), "s": (2, struct.pack("<h", value[1]))}[value[0]]
-        return 3, struct.pack("<i", value)
-
-    def item(slot, **data):
-        return {"Name": "minecraft:iron_chestplate", "Count": ("b", 1), "Damage": ("s", 0), "Slot": ("b", slot), "WasPickedUp": ("b", 0), "tag": data}
-
-    trim = {"Trim": {"Material": "emerald", "Pattern": "coast"}}
-    ench = {"ench": [{"id": ("s", 0), "lvl": ("s", 4)}]}
-    items = [item(0, **trim), item(1, **trim, RepairCost=1), item(2, RepairCost=1), item(3, **trim, Damage=20), item(4, **trim, **ench, Damage=20, display={"Name": "Bob"}), item(5, Damage=3), item(6, **trim, Damage=0)]
-    chest = {"name": "minecraft:chest", "states": {"minecraft:cardinal_direction": "north"}, "version": 18163713}
-    root = {"format_version": 1, "size": [1, 1, 1], "structure": {
-        "block_indices": [[0], [-1]], "entities": [], "palette": {"default": {"block_palette": [chest], "block_position_data": {"0": {
-            "block_entity_data": {"Findable": ("b", 0), "Items": items, "id": "Chest", "isMovable": ("b", 1), "x": 0, "y": 0, "z": 0}}}}}}, "structure_world_origin": [0, 0, 0]}
-    file = pack.bp / "structures" / "try_trims.mcstructure"
-    file.parent.mkdir(exist_ok=True)
-    file.write_bytes(b"\x0a\0\0" + tag(root)[1])
 
 
 def smelting(pack):
