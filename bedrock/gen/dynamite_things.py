@@ -8,6 +8,8 @@ from .lib import JAVA, NS, full
 FUSE = 80
 # What flies off the burning fuse of a stick
 SPARKS = {"dynamite": "flame", "mining_dynamite": "crit", "fire_dynamite": "fire", "soul_fire_dynamite": "soul_fire", "smoke_dynamite": "smoke", "nausea_dynamite": "flame"}
+# For Bedrock everything has health, and would die in an explosion or inside of a wall. Only what falls out of the world has to.
+UNHURT = {"minecraft:damage_sensor": {"triggers": [{"cause": "void", "deals_damage": "yes"}, {"cause": "all", "deals_damage": "no"}]}}
 
 
 def item_cubes(name, middle, textures):
@@ -65,6 +67,7 @@ def projectile(pack, name, title, family):
             "minecraft:type_family": {"family": ["projectile", family]},
             "minecraft:collision_box": {"width": 0.25, "height": 0.25},
             "minecraft:physics": {},
+            **UNHURT,
             "minecraft:projectile": {"anchor": "eye_height", "offset": [0, -0.1, 0], "power": 1.2, "gravity": 0.05, "uncertainty_base": 1, "uncertainty_multiplier": 0, "isolated_physics": True, "on_hit": {"remove_on_hit": {}}},
             "minecraft:pushable_by_block": {},
             "minecraft:conditional_bandwidth_optimization": {"default_values": {"max_dropped_ticks": 7, "max_optimized_distance": 100, "use_motion_prediction_hints": True}},
@@ -171,6 +174,7 @@ def build_lit_tnt(pack, kinds):
                 "minecraft:type_family": {"family": ["tnt", "inanimate", "quality_of_life_lit_tnt"]},
                 "minecraft:collision_box": {"width": 0.98, "height": 0.98},
                 "minecraft:physics": {},
+                **UNHURT,
                 "minecraft:persistent": {},
                 "minecraft:pushable_by_block": {},
                 "minecraft:conditional_bandwidth_optimization": {"default_values": {"max_dropped_ticks": 5, "max_optimized_distance": 80, "use_motion_prediction_hints": True}},
@@ -217,6 +221,7 @@ def build_cloud(pack, plain):
                 "minecraft:physics": {"has_gravity": False, "has_collision": False},
                 "minecraft:persistent": {},
                 "minecraft:fire_immune": {},
+                **UNHURT,
             }}})
         client(pack, name, {"default": pack.texture("particle/smoke_puff_0")}, f"geometry.{NS}.gas_cloud", {}, [], [plain])
     pack.geometry("entity/gas_cloud", f"{NS}.gas_cloud", [{"name": "nothing", "pivot": [0, 0, 0]}], (16, 16))
