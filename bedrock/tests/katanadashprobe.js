@@ -21,31 +21,38 @@ const WAYS = {
     "a scratch of a blow": (player, mob) => mob.applyDamage(SCRATCH, { cause: Cause.entityAttack, damagingEntity: player }),
 };
 
-for (const [name, way] of Object.entries(WAYS)) test(`protection: ${name}`, async (t) => {
+/** Whose hits are stopped. */
+const stopped = new Set();
+system.run(() => system.run(() => system.run(() => world.beforeEvents.entityHurt.subscribe((event) => { if (stopped.has(event.hurtEntity.id)) event.cancel = true; }))));
+WAYS["a blow that a script stops"] = (player, mob) => {
+    stopped.add(mob.id);
+    mob.applyDamage(6, { cause: Cause.entityAttack, damagingEntity: player });
+    stopped.delete(mob.id);
+};
+WAYS["a blow that a script stops, and a scratch of one"] = (player, mob) => {
+    WAYS["a blow that a script stops"](player, mob);
+    WAYS["a scratch of a blow"](player, mob);
+};
+for (const name of ["a scratch by nobody", "a blow that is stronger"]) delete WAYS[name];
+
+for (const [name, way] of Object.entries(WAYS)) test(`anger: ${name}`, async (t) => {
     const player = t.player(0, 0, 0);
     await t.wait(20);
-    for (const after of [0, 6, 8, 9, 10, 11, 12, 13, 14]) {
-        const mob = husk(t, 0, 3);
-        await t.wait(5);
-        mob.applyDamage(3, { cause: Cause.entityAttack });
+    for (const type of ["zombie_pigman", "enderman", "iron_golem", "zombie_pigman"]) for (const isHurt of [false, true]) {
+        const mob = t.spawn(`minecraft:${type}`, 0, 0, 4);
+        mob.addEffect("slowness", 20000, { amplifier: 250, showParticles: false });
+        mob.addEffect("weakness", 20000, { amplifier: 250, showParticles: false });
+        await t.wait(8);
+        if (isHurt) mob.applyDamage(1, { cause: Cause.fireTick });
         await t.wait(3);
-        const before = lossOf(mob), from = { ...mob.location }, speed = mob.getVelocity();
+        const before = mob.target?.typeId;
         way(player, mob);
-        const did = round(lossOf(mob) - before), pushed = mob.getVelocity();
-        if (!after) {
-            await t.wait(8);
-            const { x, y, z } = mob.location;
-            t.log("speed before", speed, "after", pushed, "moved", [x - from.x, y - from.y, z - from.z].map(round), "target", mob.target?.typeId);
-        } else {
-            await t.wait(after - 3);
-            const left = lossOf(mob);
-            mob.applyDamage(7, { cause: Cause.entityAttack });
-            t.log(`it did ${did}, and a hit of 7 comes ${after} ticks after the first one and does`, round(lossOf(mob) - left));
-        }
+        await t.wait(25);
+        t.log(type, isHurt ? "hurt before" : "", "target", before, "then", mob.isValid ? mob.target?.typeId : "gone");
         mob.remove();
         await t.wait(2);
     }
-}, { ticks: 1200 });
+}, { ticks: 900 });
 
 // Who does the last hit, and what the player gets for it
 const HITS = { ...WAYS, "a sword": null };
@@ -54,7 +61,7 @@ for (const [name, way] of Object.entries(HITS)) test(`xp: ${name}`, async (t) =>
     const listener = world.afterEvents.entityDie.subscribe(({ deadEntity, damageSource }) => died.push([deadEntity.id, damageSource.cause, damageSource.damagingEntity?.typeId]));
     t.cleanup.push(() => world.afterEvents.entityDie.unsubscribe(listener));
     await t.wait(20);
-    for (const [isHurt, later] of [[false, 30], [true, 30], [true, 30], [false, 80], [false, 130]]) {
+    for (const [isHurt, later] of [[false, 30], [true, 30], [true, 30], [true, 80]]) {
         const mob = husk(t, 0, 2);
         t.entities("minecraft:xp_orb").forEach((orb) => orb.remove());
         await t.wait(5);

@@ -1302,7 +1302,7 @@ test("Fire Aspect", async (t) => {
 
 test("who burns to death", async (t) => {
     const player = await fighter(t), deaths = [], found = {};
-    const listener = world.afterEvents.entityDie.subscribe(({ deadEntity, damageSource }) => deaths.push([deadEntity.id, damageSource.cause]));
+    const listener = world.afterEvents.entityDie.subscribe(({ deadEntity, damageSource }) => deaths.push({ id: deadEntity.id, cause: damageSource.cause, tick: system.currentTick }));
     t.cleanup.push(() => world.afterEvents.entityDie.unsubscribe(listener));
     // Neither the hit nor the bleeding kills it, only the fire does that, like the sun that burns a zombie. All of the cut counts on top of it
     for (const [name, how, health, before] of /** @type {[string, "sword" | "dash", number, number][]} */ ([["a sword", "sword", 9.5, 0], ["a sword, burnt before", "sword", 9.5, 1], ["a dash", "dash", 13.5, 0], ["a dash, burnt before", "dash", 14.5, 1]])) {
@@ -1311,7 +1311,11 @@ test("who burns to death", async (t) => {
         const xp = player.getTotalXp();
         await t.wait(3);
         healthOf(husk).setCurrentValue(health);
-        if (how === "dash") await dash(t, player, { main, each: (i) => { if (i === 0) burn(); } });
+        const start = system.currentTick, { id } = husk, losses = [], look = () => void losses.push(husk.isValid ? round(health - healthOf(husk).currentValue) : "-");
+        if (how === "dash") await dash(t, player, { main, each: (i) => {
+            if (i === 0) burn();
+            look();
+        } });
         else {
             arm(player, main, null);
             player.teleport(t.at(0.5, 0, 1.5), { facingLocation: husk.getHeadLocation() });
@@ -1320,9 +1324,14 @@ test("who burns to death", async (t) => {
             await t.wait(3);
             player.attackEntity(husk);
         }
-        await t.until(() => deaths.some(([id]) => id === husk.id), 140, `the death of a husk after ${name}`);
+        await t.until(() => {
+            look();
+            return deaths.some((death) => death.id === id);
+        }, 140, `the death of a husk after ${name}`);
         await t.wait(40);
-        found[name] = [deaths.at(-1)[1], t.entities("minecraft:xp_orb").length + player.getTotalXp() - xp];
+        const death = deaths.find((death) => death.id === id);
+        t.log(name, losses.join(" "), "dead after", death.tick - start);
+        found[name] = [death.cause, t.entities("minecraft:xp_orb").length + player.getTotalXp() - xp];
     }
     t.log("who did it, and the xp for it", found);
     for (const [name, [cause, xp]] of Object.entries(found)) t.ok(cause === Cause.fireTick && xp > 0, `a husk after ${name}: ${cause}, ${xp} xp`);

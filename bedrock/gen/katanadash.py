@@ -43,7 +43,7 @@ def build(pack):
     katana(pack, "dash_katana", "graze_rod")
     pack.name("quality_of_life.katana.dash", "§r§7Two of them, use: dash through enemies")
     pack.name("quality_of_life.katana.bleed", "§r§7They bleed for 2 seconds")
-    pack.name("quality_of_life.katana.enchantments", "§r§7Its enchantments count for the dash too")
+    pack.name("quality_of_life.katana.enchantments", "§r§7In the main hand its enchantments count for the dash")
     pack.name("action.quality_of_life.dash_katana", "Dash")
     pack.resource("animations/katanadash.animation.json", {"format_version": "1.10.0", "animations": {
         "animation.quality_of_life.katanas.dash": timeline([*((t, t / CROSSED, 0) for t in ticks(CROSSED)), (LONGEST, 1, 0), *((LONGEST + t, 1 - t / 3, 0) for t in ticks(3)[1:])]),
