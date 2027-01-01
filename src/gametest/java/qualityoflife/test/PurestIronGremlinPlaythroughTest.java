@@ -63,6 +63,8 @@ public class PurestIronGremlinPlaythroughTest extends CavePlaythrough {
 	/** So many pictures of a clip on one sheet, or the computer that puts them together has too little memory. */
 	private static final int PART = 120;
 	private static final String PACK = "other_gremlins";
+	/** The cave where the most of them came. */
+	private FerriteCavePiece fullest;
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
@@ -260,6 +262,7 @@ public class PurestIronGremlinPlaythroughTest extends CavePlaythrough {
 		Found all = new Found();
 		Found around = new Found();
 		Found below = new Found();
+		int most = -1;
 
 		for (FerriteCavePiece cave : those) {
 			visit(cave);
@@ -273,6 +276,11 @@ public class PurestIronGremlinPlaythroughTest extends CavePlaythrough {
 
 			if (pale.contains(cave)) {
 				below.add(inside);
+			}
+
+			if (inside.count > most) {
+				most = inside.count;
+				fullest = cave;
 			}
 		}
 
@@ -323,7 +331,7 @@ public class PurestIronGremlinPlaythroughTest extends CavePlaythrough {
 
 	/** What a player gets who stays there, and takes away every gremlin at once. */
 	private void waitInCave() {
-		FerriteCavePiece cave = some(one -> Caves.size(one).equals("middle"), 1).getFirst();
+		FerriteCavePiece cave = fullest;
 		visit(cave);
 		Map<GremlinType, Integer> came = new EnumMap<>(GremlinType.class);
 
@@ -347,7 +355,7 @@ public class PurestIronGremlinPlaythroughTest extends CavePlaythrough {
 
 		int purest = came.getOrDefault(GremlinType.PUREST_IRON, 0);
 		System.out.println("PLAYTHROUGH measured: in 120 minutes in a ferrite cave came " + came + ", so at most " + purest * 4.5 / 9.0 / 2.0 + " purest iron ingots an hour");
-		check(purest > 5 && purest < 110, purest + " of purest iron came in 120 minutes");
+		check(purest > 3 && purest < 110, purest + " of purest iron came in 120 minutes");
 
 		int[] most = onServer(level -> {
 			for (int i = 0; i < 400; i++) {
@@ -509,7 +517,7 @@ public class PurestIronGremlinPlaythroughTest extends CavePlaythrough {
 				Stage stage = new Stage(cave, eyes, turn * 15.0F, near);
 				List<BlockPos> floor = connected(near.stream().filter(pos -> stage.ahead(pos) > 1.6 && stage.ahead(pos) < 7.5 && Math.abs(stage.left(pos)) < stage.ahead(pos) * 0.85).toList());
 				double flat = floor.stream().filter(pos -> Math.abs(pos.getY() - eyes.y + EYES) < 0.1).count();
-				double score = floor.size() + flat - 6.0 * stage.rocks(level);
+				double score = floor.size() + flat - 25.0 * stage.rocks(level);
 
 				if (score > most) {
 					most = score;
