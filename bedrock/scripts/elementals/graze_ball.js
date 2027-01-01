@@ -2,8 +2,7 @@ import { world } from "@minecraft/server";
 import { mayBuild } from "../lib/items.js";
 import { blockAt, playSound } from "../lib/places.js";
 import { isPlayer } from "../lib/who.js";
-import { times } from "../lib/vectors.js";
-import { outOfWall } from "./foes.js";
+import { outOfWall, throwBack } from "./foes.js";
 import { crumbs, dustOf, quake, SMALL } from "./quake.js";
 import { groundAround, groundBelow } from "./quake_ground.js";
 
@@ -30,26 +29,31 @@ const CRACKED = {
     "minecraft:stone": "minecraft:cobblestone", "minecraft:deepslate": "minecraft:cobbled_deepslate",
 };
 
+/** The last breeze that threw a ball back. */
+const THROWN_BACK_BY = "quality_of_life:thrown_back_by";
+
+// The game leaves the balls where they are, because breezes throw them back.
 world.afterEvents.projectileHitBlock.subscribe((event) => {
-    if (event.projectile?.typeId === TYPE) burst(event.dimension, outOfWall(event.location, event.getBlockHit().face), event.source);
+    const ball = event.projectile;
+    if (ball?.isValid && ball.typeId === TYPE) burst(ball, outOfWall(event.location, event.getBlockHit().face), event.source);
 });
 world.afterEvents.projectileHitEntity.subscribe((event) => {
-    const { projectile, dimension, location, hitVector, source } = event;
-    if (projectile?.typeId !== TYPE) return;
-    if (event.getEntityHit().entity?.typeId !== "minecraft:breeze") {
-        burst(dimension, location, source);
-        return;
+    const ball = event.projectile, victim = event.getEntityHit().entity;
+    if (!ball?.isValid || ball.typeId !== TYPE) return;
+    if (victim?.isValid) {
+        if (victim.id === ball.getDynamicProperty(THROWN_BACK_BY)) return;
+        if (throwBack(ball, victim)) {
+            ball.setDynamicProperty(THROWN_BACK_BY, victim.id);
+            return;
+        }
     }
-    // A breeze throws everything back. This one is gone already, so another one flies back.
-    const ball = dimension.spawnEntity(TYPE, location).getComponent("minecraft:projectile");
-    if (!ball) return;
-    ball.owner = source;
-    ball.shoot(times(hitVector, -0.5));
-    playSound(dimension, "mob.breeze.deflect", location);
+    burst(ball, event.location, event.source);
 });
 
-/** @param {Dimension} dimension @param {Vector3} spot @param {Entity} [thrower] */
-function burst(dimension, spot, thrower) {
+/** @param {Entity} ball @param {Vector3} spot @param {Entity} [thrower] */
+function burst(ball, spot, thrower) {
+    const { dimension } = ball;
+    ball.remove();
     for (const block of ["minecraft:moss_block", "minecraft:dirt_with_roots"]) crumbs(dimension, { ...spot, y: spot.y + 0.2 }, dustOf(block), 20, 0.3, 3);
     playSound(dimension, "quality_of_life.graze_ball.burst", spot);
     const ground = groundBelow(dimension, spot, MAX_DROP);

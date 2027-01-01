@@ -12,7 +12,7 @@ def build(pack):
     build_wave(pack)
     for ball, projectile in {
         # As fast as in Java: 1.5 blocks per tick, and water slows it down like a snowball.
-        GRAZE_BALL: {"gravity": .03, "liquid_inertia": .8, "on_hit": {"remove_on_hit": {}}},
+        GRAZE_BALL: {"gravity": .03, "liquid_inertia": .8, "multiple_targets": True, "on_hit": {}},
         # Water doesn't slow this one down. The script decides where it bursts, because it flies through friends.
         WAVE_BALL: {"gravity": .03, "inertia": 1.0, "liquid_inertia": 1.0, "multiple_targets": True, "on_hit": {}},
     }.items():

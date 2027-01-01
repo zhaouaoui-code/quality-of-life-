@@ -403,9 +403,9 @@ test("a breeze throws both balls back", async (t) => {
         for (let i = 0; i < 20; i++) {
             await t.wait(1);
             const [ball] = t.entities(type);
-            if (ball) way.push(Math.round(t.relative(ball.location).z * 10) / 10);
+            way.push(ball && Math.round(t.relative(ball.location).z * 10) / 10);
         }
-        t.log(type, way, "health", t.health(breeze));
+        t.log(type, "breeze", short(t.relative(breeze.location)), way, "health", t.health(breeze));
         t.ok(way.some((z, i) => i && z < way[i - 1] - 0.2), `${type} flies back`);
         t.equal(t.health(breeze), 30, "the breeze is not hurt");
     }
