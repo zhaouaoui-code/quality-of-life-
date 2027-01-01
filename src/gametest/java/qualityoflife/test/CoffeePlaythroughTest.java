@@ -55,7 +55,7 @@ import qualityoflife.coffee.CoffeeWood;
 import qualityoflife.coffee.PanBlockEntity;
 import qualityoflife.coffee.Roast;
 
-/** Dries the berries for nine days, makes coffee, runs with it, and pans for gold in a mesa. */
+/** Dries coffee berries for nine days, makes coffee, runs with it, and pans for gold in a mesa. */
 public class CoffeePlaythroughTest extends Playthrough {
 	private static final int DAY = 24000;
 	private static final int NOON = 6000;
