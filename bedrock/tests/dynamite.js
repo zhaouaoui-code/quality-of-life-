@@ -213,9 +213,13 @@ test("soul fire that fades", async (t) => {
     await t.wait(3);
     t.equal(t.block(0, 0, 0).typeId, "minecraft:air", "fire over a hole");
     t.set(1, 0, 1, `${Q}fading_soul_fire`);
-    t.dimension.spawnItem(new ItemStack("minecraft:stick"), t.at(1.5, 0.2, 1.5)).clearVelocity();
+    const drop = (type) => t.dimension.spawnItem(new ItemStack(type), t.at(1.5, 0.2, 1.5)).clearVelocity();
+    const burns = ["minecraft:stick", "minecraft:diamond", `${Q}spore_heart`];
+    const stays = ["minecraft:netherite_ingot", "minecraft:netherite_sword", "minecraft:ancient_debris", `${Q}thors_hammer`, `${Q}thors_hammer_charged`, `${Q}thors_hammer_broken`, `${Q}spore_chestplate`, `${Q}fireproof_netherite_ingot`, `${Q}aether_netherite_chestplate`];
+    for (const type of [...burns, ...stays]) drop(type);
     await t.wait(25);
-    t.equal(t.dropped("minecraft:stick"), 0, "sticks in the fire");
+    for (const type of burns) t.equal(t.dropped(type), 0, `${type} in the fire`);
+    for (const type of stays) t.equal(t.dropped(type), 1, `${type} in the fire`);
 });
 
 test("mining TNT", async (t) => {
@@ -722,64 +726,12 @@ test("what lights gunpowder", async (t) => {
 }, { ticks: 1200 });
 
 test("PROBE", async (t) => {
-    const types = ["minecraft:stick", "minecraft:diamond", "minecraft:netherite_ingot", "minecraft:netherite_sword", "minecraft:netherite_scrap", "minecraft:ancient_debris", "minecraft:netherite_block", "minecraft:netherite_upgrade_smithing_template",
-        "minecraft:netherite_chestplate", "minecraft:nether_star", "minecraft:lodestone", "minecraft:lodestone_compass", "minecraft:recovery_compass", "minecraft:netherite_spear", "minecraft:netherite_horse_armor", "minecraft:netherite_nautilus_armor", "minecraft:beacon", "minecraft:dragon_egg", "minecraft:cobblestone",
-        `${Q}thors_hammer`, `${Q}thors_hammer_charged`, `${Q}thors_hammer_broken`, `${Q}spore_chestplate`, `${Q}spore_chestplate_broken`, `${Q}aether_netherite_ingot`, `${Q}fireproof_netherite_ingot`, `${Q}speed_netherite_ingot`, `${Q}aether_netherite_chestplate`, `${Q}fireproof_netherite_boots`, `${Q}aether_diamond`, `${Q}spore_heart`];
-    const left = () => t.entities("minecraft:item").map((e) => e.getComponent("minecraft:item").itemStack.typeId.split(":")[1]).join(" ");
-    const clean = () => { for (const item of t.entities("minecraft:item")) item.remove(); };
-    const put = () => types.map((type, i) => {
-        try { const e = t.dimension.spawnItem(new ItemStack(type), t.at((i % 6) * 2 - 5.5, 0.2, Math.floor(i / 6) * 2 - 5.5)); e.clearVelocity(); return e; } catch (error) { t.log("no", type, String(error)); return undefined; }
-    }).filter(Boolean);
-    for (const [how, action] of [["damage fire", (e) => e.applyDamage(2, { cause: "fire" })], ["damage fireTick", (e) => e.applyDamage(2, { cause: "fireTick" })], ["damage lava", (e) => e.applyDamage(2, { cause: "lava" })], ["damage none", (e) => e.applyDamage(2)], ["on fire", (e) => e.setOnFire(8, true)]]) {
-        const items = put();
-        await t.wait(3);
-        const said = [];
-        for (let i = 0; i < 8; i++) { for (const e of items) if (e.isValid) said.push(action(e)); await t.wait(10); }
-        t.log(how, "said", [...new Set(said)], "left:", left());
-        t.log(how, "burning", items.filter((e) => e.isValid && e.hasComponent("minecraft:onfire")).length, "health", items.filter((e) => e.isValid).map((e) => e.getComponent("minecraft:health")?.currentValue).slice(0, 4), "immune", items.filter((e) => e.isValid && e.hasComponent("minecraft:fire_immune")).map((e) => e.getComponent("minecraft:item").itemStack.typeId.split(":")[1]).join(" "));
-        clean();
-        await t.wait(2);
-    }
-    t.fill(-8, -1, -8, 8, -1, 8, "minecraft:netherrack");
-    t.fill(-8, 0, -8, 8, 0, 8, "minecraft:fire");
-    put();
+    t.fill(-10, -1, -10, 10, -1, 10, "minecraft:grass_block");
+    t.fill(-10, 0, -10, 10, 0, 10, "minecraft:redstone_block");
     await t.wait(200);
-    t.log("vanilla fire leaves:", left());
-    clean();
-    t.fill(-8, 0, -8, 8, 0, 8, "minecraft:air");
-    t.fill(-8, -1, -8, 8, -1, 8, "minecraft:soul_sand");
-    t.fill(-8, 0, -8, 8, 0, 8, "minecraft:soul_fire");
-    put();
-    await t.wait(200);
-    t.log("vanilla soul fire leaves:", left());
-    clean();
-    t.fill(-8, 0, -8, 8, 0, 8, "minecraft:air");
-    // Which things die
-    const dead = [];
-    const die = world.afterEvents.entityDie.subscribe((event) => { try { dead.push(event.deadEntity.typeId); } catch { dead.push("?"); } });
-    const hurt = [];
-    const pain = world.afterEvents.entityHurt.subscribe((event) => { try { hurt.push([event.hurtEntity.typeId, event.damage, event.damageSource.cause]); } catch { hurt.push("?"); } });
-    for (const type of ["dynamite", "smoke_bomb", "brown_mushroom_spore_ball", "brown_spore_ball", "red_spore_ball", "graze_ball", "wave_ball", "lightning_ball", "shulker_bullet", "obsidian_shuriken", "shroomlord_spore"]) {
-        try { throwDown(t, type, 0.5, 4, 0.5); } catch (error) { t.log("no", type, String(error)); }
-        await t.wait(20);
-    }
-    t.log("died", dead.splice(0), "hurt", hurt.splice(0));
-    for (const type of ["dynamite", "smoke_bomb", "brown_spore_ball", "red_spore_ball", "graze_ball", "wave_ball", "lightning_ball", "shulker_bullet", "obsidian_shuriken", "shroomlord_spore", "primed_fire_tnt", "thrown_hammer", "thors_hammer"]) {
-        try {
-            const e = t.dimension.spawnEntity(Q + type, t.at(0.5, 30, 0.5));
-            t.log(type, "health", e.getComponent("minecraft:health")?.currentValue, "damage", e.applyDamage(1), "fire", e.setOnFire(5, true), "burns", e.hasComponent("minecraft:onfire"));
-            e.remove();
-        } catch (error) { t.log("no", type, String(error)); }
-    }
-    t.log("died", dead.splice(0), "hurt", hurt.splice(0));
-    world.afterEvents.entityDie.unsubscribe(die);
-    world.afterEvents.entityHurt.unsubscribe(pain);
-    const player = t.player(0, 0, 10);
-    await t.wait(10);
-    try { t.log("system", player.clientSystemInfo?.platformType, player.clientSystemInfo?.memoryTier, player.clientSystemInfo?.maxRenderDistance); } catch (error) { t.log("no system", String(error)); }
-}, { ticks: 2500 });
-
-// Gas
+    t.log("of 441 covered blocks of grass are left after 200 ticks", t.count(-10, -1, -10, 10, -1, 10, "minecraft:grass_block"), "dirt", t.count(-10, -1, -10, 10, -1, 10, "minecraft:dirt"));
+    t.fill(-10, 0, -10, 10, 0, 10, "minecraft:air");
+});
 
 test("a cloud of smoke", async (t) => {
     throwDown(t, "smoke_bomb");

@@ -2,7 +2,7 @@
 import json
 import math
 
-from .lib import JAVA, NS, full
+from .lib import JAVA, NEVER_RED, NS, full
 
 # The bones of a player that something worn or held hangs on. Bedrock moves bones of the same name together with the player.
 SKELETON = [
@@ -52,6 +52,8 @@ def ball_models(pack):
     ], (16, 16), (1, 1, (0, .25, 0)))
     pack.geometry("entity/spore_ball_held", f"{NS}.spore_ball_held",
                   SKELETON + [{"name": "ball", "parent": "rightItem", "pivot": list(HAND), "cubes": cubes(shape, 1, HAND, 1)}], (16, 16), (3, 3, (0, 1.5, 0)))
+    pack.resource("render_controllers/spore_ball.render_controllers.json", {"format_version": "1.10.0", "render_controllers": {f"controller.render.{NS}.spore_ball": {
+        "geometry": "Geometry.default", "materials": [{"*": "Material.default"}], "textures": ["Texture.default"], **NEVER_RED}}})
     pack.resource("animations/spore_ball.animation.json", {
         "format_version": "1.10.0",
         "animations": {
@@ -85,7 +87,7 @@ def ball(pack, kind):
                 "geometry": {"default": f"geometry.{NS}.spore_ball"},
                 "animations": {"fly": f"animation.{NS}.spore_ball.fly"},
                 "scripts": {"animate": ["fly"]},
-                "render_controllers": ["controller.render.default"],
+                "render_controllers": [f"controller.render.{NS}.spore_ball"],
             },
         },
     })

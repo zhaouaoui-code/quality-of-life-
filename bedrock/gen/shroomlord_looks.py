@@ -4,7 +4,7 @@ import math
 from PIL import Image
 
 from . import shroomlord_shapes as shapes
-from .lib import JAVA, NS, Model, full
+from .lib import JAVA, NEVER_RED, NS, Model, full
 
 # Like the enum MushroomType in Java. scripts/shroomlord/clouds.js has the same list.
 KINDS = ("brown", "red", "warped", "crimson")
@@ -161,9 +161,9 @@ def spore(pack):
     kind = f"[q.property('{NS}:kind')]"
     controller(pack, "shroomlord_spore", {
         "shroomlord_spore": {"arrays": {"textures": {"Array.kinds": [f"Texture.{name}" for name in KINDS]}}, "geometry": "Geometry.default", "materials": [{"*": "Material.default"}],
-                             "textures": [f"Array.kinds{kind}"], "ignore_lighting": True},
+                             "textures": [f"Array.kinds{kind}"], "ignore_lighting": True, **NEVER_RED},
         "shroomlord_spore.mist": {"arrays": {"textures": {"Array.kinds": [f"Texture.{name}_mist" for name in KINDS]}}, "geometry": "Geometry.mist", "materials": [{"*": "Material.mist"}],
-                                  "textures": [f"Array.kinds{kind}"], "ignore_lighting": True, "color": white(1)},
+                                  "textures": [f"Array.kinds{kind}"], "ignore_lighting": True, "color": white(1), **NEVER_RED},
     })
     client(pack, "shroomlord_spore", {
         "materials": {"default": "entity_alphatest", "mist": SHINING},

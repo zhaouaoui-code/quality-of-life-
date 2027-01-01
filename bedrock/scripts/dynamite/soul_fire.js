@@ -6,6 +6,8 @@ import { isSturdy } from "./matter.js";
 
 /** Twice as much as normal fire, like the game's own soul fire. */
 const DAMAGE = 2;
+/** Items burn at once, except those that fire can't hurt: the game spares them by itself. */
+const DAMAGE_TO_ITEMS = 10;
 /** In ticks. Normal fire goes out after about as long on stone. */
 const SHORTEST = 300;
 const LONGEST = 500;
@@ -32,8 +34,8 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
             if (Math.random() < 0.08) playSound(dimension, "fire.fire", block.center(), { volume: 1 + Math.random(), pitch: 0.3 + Math.random() * 0.7 });
             for (const entity of dimension.getEntities({ location: block.location, volume: { x: 0.999, y: 0.999, z: 0.999 } })) {
                 if (isThing(entity)) continue;
-                if (entity.typeId === "minecraft:item") entity.remove();
-                else if (entity.applyDamage(DAMAGE, { cause: EntityDamageCause.fire })) entity.setOnFire(BURNS_ON, true);
+                const damage = entity.typeId === "minecraft:item" ? DAMAGE_TO_ITEMS : DAMAGE;
+                if (entity.applyDamage(damage, { cause: EntityDamageCause.fire })) entity.setOnFire(BURNS_ON, true);
             }
         },
     });

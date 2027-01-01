@@ -1,11 +1,27 @@
 """TNT with something inside, gunpowder on the ground, and soul fire that goes out."""
 import math
 
-from .lib import NS, block_model, full
+from PIL import Image
+
+from .lib import JAVA, NS, block_model, full
 
 SIDES = ("north", "east", "south", "west")
 # How far gunpowder has burned away, and how bright it is then
 LIGHT = (0, 11, 13, 9, 4)
+# The colors of normal TNT from a distance, and from which row of its texture on they begin
+FROM_AFAR = {"side": {11: (180, 36, 28), 5: (173, 170, 177), 0: (195, 42, 27)}, "top": {0: (142, 62, 53)}}
+
+
+def filling(pack, name, part):
+    """What is inside. Far away the game also draws the clear pixels of this layer, so they get the colors of the TNT below it."""
+    picture = Image.open(JAVA / f"textures/block/{name}_{part}.png").convert("RGBA")
+    for y in range(picture.height):
+        color = next(color for row, color in FROM_AFAR[part].items() if y % 16 >= row)
+        for x in range(picture.width):
+            if picture.getpixel((x, y))[3] == 0:
+                picture.putpixel((x, y), (*color, 0))
+    pack.image(f"block/{name}_{part}", picture)
+    return pack.block_texture(f"{name}_{part}")
 
 
 def build_tnt(pack, kinds):
@@ -22,12 +38,12 @@ def build_tnt(pack, kinds):
         cube({**{side: {**whole, "material_instance": "over_side"} for side in around}, "up": {**upside, "material_instance": "over_top"}}, inflate=0.06)]}], (16, 16))
     for name in kinds:
         def material(texture):
-            return {"texture": texture, "render_method": "alpha_test_single_sided"}
+            return {"texture": texture, "render_method": "alpha_test_single_sided_to_opaque"}
 
         pack.block(name, {
             "geometry": f"geometry.{NS}.filled_tnt",
             "material_instances": {"*": material("tnt_side"), "side": material("tnt_side"), "top": material("tnt_top"), "bottom": material("tnt_bottom"),
-                                   "over_side": material(pack.block_texture(f"{name}_side")), "over_top": material(pack.block_texture(f"{name}_top"))},
+                                   "over_side": material(filling(pack, name, "side")), "over_top": material(filling(pack, name, "top"))},
             "destructible_by_mining": {"base_time_to_destroy": 0},
             "destructible_by_explosion": {"explosion_resistance": 0},
             # It attracts fire, but the script decides when it burns, because the game would only make it vanish

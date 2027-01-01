@@ -5,7 +5,7 @@ import math
 import numpy as np
 from PIL import Image
 
-from .lib import JAVA, NS, Model, full
+from .lib import JAVA, NEVER_RED, NS, Model, full
 
 HALF = math.pi / 2
 # A radian per tick of Java in degrees per second
@@ -211,10 +211,10 @@ def build_ball(pack, name):
     more = {}
     if name == "wave_ball":
         # It glows, and loses drops on its way.
-        controllers(pack, name, "texture.default", ignore_lighting=True)
+        controllers(pack, name, "texture.default", ignore_lighting=True, **NEVER_RED)
         animations["trail"] = f"controller.animation.{NS}.wave_ball.trail"
         more["particle_effects"] = {"drops": f"{NS}:wave_ball_drops", "bubbles": f"{NS}:wave_ball_bubbles"}
     else:
-        controllers(pack, name, "texture.default")
+        controllers(pack, name, "texture.default", **NEVER_RED)
     client(pack, name, {"default": "entity_alphatest"}, {"default": texture}, animations, f"controller.render.{NS}.{name}", {"animate": list(animations)}, **more)
     in_hand(pack, name, bone, (16, 16), "entity_alphatest", texture, "ball")

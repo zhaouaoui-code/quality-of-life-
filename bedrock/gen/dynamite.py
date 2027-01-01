@@ -48,6 +48,6 @@ def build(pack):
     pack.sound("gas_cloud.sulfur", [*({"name": f"sounds/block/potent_sulfur/ambient{i}"} for i in range(1, 5)), *({"name": "sounds/random/fizz", "volume": 0.8, "pitch": 0.9} for _ in range(4))], "block")
     pack.sound("gunpowder_fuse.burn", [{"name": "sounds/random/fuse", "volume": 0.35, "pitch": 1.5}, {"name": "sounds/fire/fire", "volume": 0.9, "pitch": 1.6}], "block")
 
-    dynamite_things.build(pack, list(STICKS), list(BOMBS), list(TNT))
     dynamite_blocks.build(pack, list(TNT))
+    dynamite_things.build(pack, list(STICKS), list(BOMBS), list(TNT))
     dynamite_air.build(pack)

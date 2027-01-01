@@ -15,6 +15,8 @@ DATA = ROOT / "src/main/resources/data/quality_of_life"
 NS = "quality_of_life"
 ENGINE = [1, 26, 70]
 FORMAT = "1.26.70"
+# For the render controllers of things that fly or lie around: Bedrock paints whatever is hurt, dies or burns red for a moment, and a thrown one dies when it hits something
+NEVER_RED = {color: {"r": 0.0, "g": 0.0, "b": 0.0, "a": 0.0} for color in ("is_hurt_color", "on_fire_color")}
 
 
 def full(identifier):

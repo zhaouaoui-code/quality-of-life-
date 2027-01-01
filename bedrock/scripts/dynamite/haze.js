@@ -1,5 +1,5 @@
 // What clouds look like, from outside and from inside.
-import { MolangVariableMap, world } from "@minecraft/server";
+import { MolangVariableMap, PlatformType, world } from "@minecraft/server";
 import { every } from "../lib/ticks.js";
 import { distance, eyes, middle } from "../lib/vectors.js";
 import { cloudsIn } from "./clouds.js";
@@ -11,6 +11,8 @@ import { cloudsIn } from "./clouds.js";
 const RANGE = 96;
 /** Many clouds share this many new puffs in a tick. */
 const MOST_PUFFS = 60;
+/** Phones and tablets can't draw as many. */
+const MOST_PUFFS_MOBILE = 30;
 // How many puffs there are for every block of gas, and how many ticks they last
 const SHARE = { smoke: 0.55 / 50, sulfur: 0.34 / 42 };
 const PARTICLE = { smoke: "quality_of_life:smoke_puff", sulfur: "quality_of_life:sulfur_puff" };
@@ -45,6 +47,7 @@ every(1, () => {
 /** @param {Player} player @param {Cloud[]} clouds */
 function puff(player, clouds) {
     const all = clouds.reduce((sum, cloud) => sum + cloud.cells.length, 0);
+    const most = player.clientSystemInfo.platformType === PlatformType.Mobile ? MOST_PUFFS_MOBILE : MOST_PUFFS;
     const head = eyes(player);
     const { quick, slow } = amounts();
     for (const cloud of clouds) {
@@ -52,7 +55,7 @@ function puff(player, clouds) {
         if (length === 0) continue;
         const young = cloud.seen < FIRST;
         const inside = cloud.gas === "smoke" && cloud.fills(head);
-        const wanted = Math.min(length * SHARE[cloud.gas], (MOST_PUFFS * length) / all) * cloud.thickness * (young ? 3 : 0.5);
+        const wanted = Math.min(length * SHARE[cloud.gas], (most * length) / all) * cloud.thickness * (young ? 3 : 0.5);
         const count = Math.floor(wanted) + (Math.random() < wanted % 1 ? 1 : 0);
         for (let i = 0; i < count; i++) {
             const index = cloud.cells[Math.floor(Math.random() * length)];

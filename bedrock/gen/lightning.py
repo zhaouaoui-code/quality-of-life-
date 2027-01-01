@@ -1,7 +1,7 @@
 """Lightning: copper wire, tesla coil, battery, resistor and lightning ball."""
 from PIL import Image
 
-from .lib import JAVA, block_model, full
+from .lib import JAVA, NEVER_RED, block_model, full
 from .lightning_looks import SIDES, build_particles, check_size, cubes_of, inside, turned
 
 COPPER = ("copper_block", "exposed_copper", "weathered_copper", "oxidized_copper", "waxed_copper", "waxed_exposed_copper", "waxed_weathered_copper", "waxed_oxidized_copper")
@@ -220,7 +220,7 @@ def build_ball(pack):
     # It starts so close to the eyes of the thrower that it would cover a large part of the view
     pack.resource("render_controllers/lightning_ball.render_controllers.json", {"format_version": "1.8.0", "render_controllers": {"controller.render.quality_of_life.lightning_ball": {
         "arrays": {"textures": {"Array.frames": [f"Texture.{name}" for name in textures]}}, "geometry": "Geometry.default", "materials": [{"*": "Material.default"}],
-        "textures": ["Array.frames[math.mod(math.floor(q.life_time * 10), 8)]"], "part_visibility": [{"*": "q.life_time > 0.07"}], "filter_lighting": True}}})
+        "textures": ["Array.frames[math.mod(math.floor(q.life_time * 10), 8)]"], "part_visibility": [{"*": "q.life_time > 0.07"}], "filter_lighting": True, **NEVER_RED}}})
     pack.resource("animation_controllers/lightning_ball.animation_controllers.json", {"format_version": "1.10.0", "animation_controllers": {"controller.animation.quality_of_life.lightning_ball": {
         "initial_state": "new", "states": {"new": {"transitions": [{"flying": "q.life_time > 0.1"}]}, "flying": {"particle_effects": [{"effect": "arcs"}]}}}}})
 

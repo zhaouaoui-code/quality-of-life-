@@ -2,7 +2,7 @@
 import json
 
 from .dynamite_held import HOOK, moves
-from .lib import JAVA, NS, full
+from .lib import JAVA, NEVER_RED, NS, full
 
 # How long TNT burns, in ticks
 FUSE = 80
@@ -42,7 +42,7 @@ def controller(pack, name, texture, parts, geometry="Geometry.default", **extra)
     full_name = f"controller.render.{NS}.{name}"
     pack.resource(f"render_controllers/{name}.json", {"format_version": "1.8.0", "render_controllers": {full_name: {
         "geometry": geometry, "materials": [{"*": "Material.default"}], "textures": [f"Texture.{texture}"],
-        "part_visibility": [{bone: condition} for bone, condition in parts], **extra}}})
+        "part_visibility": [{bone: condition} for bone, condition in parts], **NEVER_RED, **extra}}})
     return full_name
 
 
@@ -89,8 +89,8 @@ def build_sticks(pack, sticks):
     display = json.loads((JAVA / "models/item/dynamite_3d.json").read_text())["display"]
     animation(pack, "dynamite", {
         "dynamite.fly": {"bones": {"turning": {
-            # 24 degrees per tick, end over end along the way it flies
-            "rotation": ["query.life_time * 480.0", "-query.target_y_rotation", 0], "scale": HIDDEN_AT_FIRST.format(0.7)}}},
+            # 24 degrees per tick, end over end along the way it flies. The game already turns everything by its body, so that is taken away again
+            "rotation": ["query.life_time * 480.0", "-query.head_y_rotation(0) - query.body_y_rotation", 0], "scale": HIDDEN_AT_FIRST.format(0.7)}}},
         **held_animations("dynamite", display)})
     controllers = [
         controller(pack, "dynamite", "default", [("*", True), *((f"spark_{i}", False) for i in range(frames))]),
