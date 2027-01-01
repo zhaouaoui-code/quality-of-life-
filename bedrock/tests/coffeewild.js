@@ -163,7 +163,7 @@ for (const [wanted, kinds] of Object.entries({ desert: [2, 0], mesa: [2, 0], che
             await compareMap(t, overworld, middle, wanted, biomes);
             for (const [where, spot] of Object.entries({ "in the water": wet, "on the shore": dry })) {
                 // somebody who stands in it needs the head above it
-                if (spot === wet) overworld.getBlock({ ...wet.feet, y: SURFACE - 1 }).setType("minecraft:sand");
+                if (spot === wet) overworld.getBlock({ ...wet.feet, y: SURFACE - 1 }).setType("minecraft:stone");
                 const player = await atRiver(t, overworld, spot, `river_${wanted}_${where.length}`);
                 const clock = world.getAbsoluteTime(), before = await leftAt(t, overworld, spot.water), start = system.currentTick, letGo = press(t, player);
                 await t.wait(160);

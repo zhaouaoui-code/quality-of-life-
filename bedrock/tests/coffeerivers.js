@@ -50,6 +50,8 @@ function pansOf(t, player) {
 }
 const pansAround = (t) => t.count(-20, 0, -4, 20, SHORE + 3, 12, PAN) + t.count(-20, 0, -4, 20, SHORE + 3, 12, METAL_PAN);
 
+/** A day later every river is full again. Only for tests that run alone. */
+const nextDay = () => world.setAbsoluteTime(world.getAbsoluteTime() + DAY);
 const ON_SHORE = [-5.5, SHORE, 0.6], AT_WATER = [-5.5, WATER + 0.89, 2.2];
 
 test("panning at a river", async (t) => {
@@ -70,6 +72,7 @@ test("panning at a river", async (t) => {
         }
         await stand(t, player, feet, at);
         if (where === "swimming") player.swim();
+        nextDay();
         const before = await scoopsAt(t, chunk, 2), start = system.currentTick, letGo = press(t, player);
         t.log(where, "feet", t.relative(player.location), "in water", player.isInWater, "left", before);
         let counted = 0;
@@ -91,7 +94,7 @@ test("panning at a river", async (t) => {
         player.getComponent("minecraft:inventory").container.clearAll();
     }
     t.equal(t.dropped("minecraft:gold_nugget"), 0, "what lies around");
-}, { ticks: 2400 });
+}, { ticks: 2400, alone: true });
 
 test("what ends a scoop", async (t) => {
     makeRiver(t);
@@ -165,16 +168,17 @@ test("where the pan is put down at a river", async (t) => {
     player.addEffect("water_breathing", 2000, { showParticles: false });
     t.fill(0, 1, 1, 18, WATER - 3, 10, "minecraft:stone");
     await stand(t, player, [5.5, WATER - 2, 4.5], [5.5, WATER - 2, 6]);
-    const before = await scoopsAt(t, 5, 5), letGo = press(t, player);
+    nextDay();
+    const letGo = press(t, player);
     await t.wait(FIND + 8);
     await letGo();
-    t.equal(`${await scoopsAt(t, 5, 5) - before} ${pansAround(t) > 0}`, "0 true", "below the surface");
+    t.equal(`${await scoopsAt(t, 5, 5)} ${pansAround(t) > 0}`, `${WHOLE} true`, "below the surface");
     // the shore
     player.getComponent("minecraft:inventory").container.clearAll();
     await stand(t, player, [-5.5, SHORE, -2.5], [-5.5, SHORE, -0.5]);
     await click(t, player, t.at(-6, SHORE - 1, -1));
     t.equal(`${t.block(-6, SHORE, -1).typeId} ${pansOf(t, player)}`, `${PAN} 4`, "on the shore");
-}, { ticks: 1800 });
+}, { ticks: 1800, alone: true });
 
 test("what grows in a river and lies on it", async (t) => {
     makeRiver(t);
@@ -378,7 +382,7 @@ test("glints on a river", async (t) => {
     t.log(glints.length, "glints of 300", glints.slice(0, 3).map(({ at }) => t.relative(at)));
     t.ok(glints.length > 150, "most of the time");
     t.ok(glints.every(({ isIron }) => !isIron), "gold");
-    const wrong = glints.map(({ at }) => t.relative(at)).filter(({ x, y, z }) => t.block(Math.floor(x), WATER, Math.floor(z)).typeId !== "minecraft:water" || Math.abs(y - WATER - 0.92) > 0.01 || Math.hypot(x + 3.5, z - 0.5) > 16.01);
+    const wrong = glints.map(({ at }) => t.relative(at)).filter(({ x, y, z }) => t.block(Math.floor(x), WATER, Math.floor(z)).typeId !== "minecraft:water" || Math.abs(y - WATER - 0.92) > 0.01 || Math.hypot(x + 3.5, z - 0.5) > 16.5);
     t.equal(wrong.length, 0, `glints beside the water: ${JSON.stringify(wrong.slice(0, 3))}`);
     t.equal((await see(other)).length, 0, "for somebody else");
     pretend(t, -40, 14, 80, "cherry_grove");

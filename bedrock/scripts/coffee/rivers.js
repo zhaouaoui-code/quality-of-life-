@@ -29,6 +29,8 @@ export const NEXT = {
 
 /** @param {Block} block */
 const isWater = ({ typeId }) => typeId === "minecraft:water" || typeId === "minecraft:flowing_water";
+/** They grow up to the surface, and whoever clicks on them means the water around them. */
+const PLANTS = ["minecraft:kelp", "minecraft:seagrass"];
 /** Plants and other things can stand in the water. @param {Block | undefined} block */
 const hasWater = (block) => block !== undefined && (isWater(block) || block.isWaterlogged);
 /** @param {Dimension} dimension @param {Vector3} location */
@@ -75,7 +77,7 @@ export function waterBefore(player, block, face, faceLocation) {
     const eyes = player.getHeadLocation(), side = NEXT[face], middle = block.center();
     if (isBelowWater(player.dimension, eyes)) return undefined;
     // How high it was clicked on is not reliable
-    const at = {
+    const at = PLANTS.includes(block.typeId) ? middle : {
         x: side.x ? middle.x + side.x / 2 : block.x + (faceLocation?.x ?? 0.5), y: middle.y + side.y / 2, z: side.z ? middle.z + side.z / 2 : block.z + (faceLocation?.z ?? 0.5),
     };
     const way = { x: at.x - eyes.x, y: at.y - eyes.y, z: at.z - eyes.z }, far = Math.hypot(way.x, way.y, way.z);

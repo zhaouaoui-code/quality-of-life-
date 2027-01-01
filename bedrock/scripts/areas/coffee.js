@@ -41,7 +41,7 @@ world.beforeEvents.playerInteractWithBlock.subscribe((event) => {
     if (river) system.run(() => clickAt(player, river));
     // The game leaves these blocks alone, and cancelling could stop the use of the pan that begins with the same click
     if (!isLoose(block)) event.cancel = !isPutDown;
-    else if (isPutDown && isFirstEvent) system.run(() => player.isValid && block.isValid && putDown(player, block, blockFace));
+    else if (isPutDown) system.run(() => player.isValid && block.isValid && putDown(player, block, blockFace, isFirstEvent));
 });
 
 world.afterEvents.itemStartUse.subscribe(({ itemStack, source }) => {

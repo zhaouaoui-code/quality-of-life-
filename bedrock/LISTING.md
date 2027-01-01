@@ -86,7 +86,7 @@ Wear your armor, hold the alloy and use it. A chestplate is enough, or any two o
 **Coffee trees** grow in savannas and jungles, small ones with red and yellow berries. Put the berries into a **Pan** (8 sticks around a string) and let them dry in the sun: 3 days make a light roast, 6 a mid roast and 9 a dark roast.
 Brew 2 beans and a water bottle in a **French Press** (a Pan between two glass bottles), and you get a coffee that lets you **sprint without getting hungry** for 3, 6 or 9 minutes.
 
-The same Pan finds **gold** in the sand and gravel of deserts, mesas and their rivers, and **iron and ferrite dust** in rivers near cherry groves. With a lot of luck it is a whole ingot. What you find stays in the Pan until you put it down and take it out.
+Hold the same Pan at a river: you scoop up wet sand and swirl it until only the metal is left. Rivers near deserts and mesas have **gold** in them, and rivers near cherry groves **iron and ferrite dust**. With a lot of luck it is a whole ingot. A river runs out after a while, and fills up again. What you find stays in the Pan until you put it down and take it out.
 
 Coffee trees have a **wood of their own**, light red-brown: logs, planks, stairs, slabs, fences, gates, doors, trapdoors, pressure plates and buttons. Plant their saplings wherever you like.
 
@@ -119,7 +119,7 @@ Feed coffee berries to a **goat** to tame it. It follows you like a wolf and **r
 - New: coffee trees in savannas and jungles, on land that nobody has explored yet. Their leaves give coffee berries.
 - New: coffee wood, light red-brown, with planks, stairs, slabs, fences, gates, doors, trapdoors, pressure plates and buttons.
 - New: the Pan. Coffee berries dry in it to light, mid and dark roast beans.
-- New: panning for gold in the sand and gravel of deserts, mesas and their rivers, and for iron and ferrite dust in rivers near cherry groves. What you find stays in the Pan until you put it down and use it.
+- New: panning in rivers, for gold near deserts and mesas, and for iron and ferrite dust near cherry groves. Glints on the water show where there is something. Rivers run out and fill up again. What you find stays in the Pan until you put it down and use it.
 - New: coffee. You sprint without getting hungry for 3, 6 or 9 minutes.
 - New: the French Press. Put it down, add 2 roasted beans and a water bottle, watch the plunger go down, and take the coffee out with a glass bottle.
 - New: cafés in savannas that nobody has explored yet, with a barista who trades berries, beans and coffee, and two chests. `/cafe` brings you to the nearest one, if cheats are on.

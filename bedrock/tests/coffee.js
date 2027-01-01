@@ -476,7 +476,8 @@ test("holding the button with a pan with metal", async (t) => {
     // somebody who still holds the button doesn't put it down on the next best block, but as soon as they press it again
     for (const found of [undefined, [0, 0, 1, 0, 0]]) {
         t.hold(player, PAN);
-        player.lookAtLocation(t.at(0.5, 20, 3));
+        // where nothing can be put down, because they stand there
+        player.lookAtBlock(t.at(0, -1, 0));
         await t.wait(5);
         player.startBuild(0);
         await t.wait(5);

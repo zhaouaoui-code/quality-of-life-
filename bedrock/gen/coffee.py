@@ -116,7 +116,7 @@ def panning(block):
 
 
 def pan_item(pack):
-    does = [pack.java_names[f"block.quality_of_life.pan.{what}"] for what in ("dries", "sifts", "where")]
+    does = [pack.java_names["block.quality_of_life.pan.dries"], "Hold at a river to pan for gold or iron", "Rivers near deserts, mesas and cherry groves"]
     pack.item("pan", panning("pan"), category="equipment", icon=False, name=explained(pack.java_name("block", "pan"), *does))
     pack.name("action.quality_of_life.pan", "Pan")
     pack.shaped("pan", ["SSS", "STS", "SSS"], {"S": "stick", "T": "string"}, "pan", unlock=[{"item": full("coffee_berries")}, {"item": "minecraft:string"}])

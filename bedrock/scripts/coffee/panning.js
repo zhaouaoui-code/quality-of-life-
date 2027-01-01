@@ -40,6 +40,8 @@ const HELD = 20;
 const CLICKS = 8;
 /** So long the pan stays where it is when something was found, until it is clear whether they go on. */
 const PATIENCE = 8;
+/** Somebody who holds the button puts down the next pan so many ticks after the last one. */
+const AGAIN = 6;
 /** How often somebody hears that there is nothing here, in ticks. */
 const TELLS = 50;
 /** Fingers on a touch screen don't aim. They mean the same water until they turn this far away, as the cosine, or go this far away. */
@@ -49,6 +51,8 @@ const SAME_WAY = 0.85, FAR = 6;
 const panners = new Map();
 /** Until when a click can come from a button that somebody held when they found something. @type {Map<string, number>} */
 const holding = new Map();
+/** When somebody put a pan down last. @type {Map<string, number>} */
+const laid = new Map();
 
 /** Blocks that lie in rivers. The game doesn't put pans down next to them, because otherwise it would do that before anybody knows that they want to pan. putDown() does it. @param {Block} block */
 export const isLoose = (block) => ["sand", "gravel", "dirt", "stone", "minecraft:is_shovel_item_destructible"].some((tag) => block.hasTag(tag)) && block.typeId !== "minecraft:stone_button";
@@ -118,6 +122,7 @@ export function goesOnDigging(player) {
 export function forgetPanning(playerId) {
     panners.delete(playerId);
     holding.delete(playerId);
+    laid.delete(playerId);
 }
 
 /** @param {Panner} one */
@@ -249,8 +254,9 @@ function tellFound(player, found) {
     if (found[DUST]) playSound(player.dimension, "brush_completed.suspicious_sand", where, { volume: 0.7 });
 }
 
-/** Puts a pan down next to one of the blocks that lie in rivers. Everywhere else the game does that. @param {Player} player @param {Block} block @param {Direction} face */
-export function putDown(player, block, face) {
+/** Puts a pan down next to one of the blocks that lie in rivers. Everywhere else the game does that. @param {Player} player @param {Block} block @param {Direction} face @param {boolean} isFirstEvent whether they have just pressed the button */
+export function putDown(player, block, face, isFirstEvent) {
+    if (!isFirstEvent && system.currentTick - (laid.get(player.id) ?? -AGAIN) < AGAIN) return;
     const { dimension } = block, spot = isReplaceable(block) ? block : blockAt(dimension, add(block.location, NEXT[face])), stack = worn(player);
     if (!spot || !(isReplaceable(spot) || spot.isLiquid) || !isPan(stack?.typeId) || !mayBuild(player)) return;
     const { x, y, z } = spot.center();
@@ -265,5 +271,6 @@ export function putDown(player, block, face) {
     else putDownFilled(player, spot);
     if (isWet) spot.setWaterlogged(true);
     playSound(dimension, "place.wood", { x, y, z });
+    laid.set(player.id, system.currentTick);
     useUp(player);
 }

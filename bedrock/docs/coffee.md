@@ -30,22 +30,28 @@ A weaker coffee never shortens a stronger one. Milk ends it, and so does dying. 
 
 ## Panning for gold and iron
 
-Hold use with the Pan on **sand, red sand or gravel**. After 2 seconds the block is sifted away, and sometimes there is something in it. Keep holding to go on with the next block. If you let go or look away, you start over.
+Hold use with the Pan at the **water of a river**. You scoop up wet sand, swirl it until the sand is washed out, and after 2½ seconds you see what is left. Keep holding for the next scoop. If you let go or look away, that scoop doesn't count.
+It works from the shore, while you stand in the river, and while you swim with your head above the water, but not below the surface. The river stays as it is: no water and no sand goes away.
 
-| Where | What is in it |
+On a **touch screen** one tap on the water is a whole scoop. You can also hold your finger on the water to go on.
+
+| Rivers | What is in a scoop |
 | --- | --- |
-| Deserts, and rivers within 32 blocks of one | a **gold nugget** in 1 of 8 blocks |
-| Mesas, and rivers within 32 blocks of one | 1 or 2 gold nuggets in 1 of 4 blocks |
-| Rivers within 64 blocks of a **cherry grove** | 1 or 2 **iron nuggets** in 1 of 4 blocks, and **ferrite dust** in 1 of 10 |
+| within 32 blocks of a mesa | 1 or 2 **gold nuggets** in 1 of 4 |
+| within 32 blocks of a desert | a gold nugget in 1 of 8 |
+| within 64 blocks of a **cherry grove** | 1 or 2 **iron nuggets** in 1 of 4, and **ferrite dust** in 1 of 8 |
 
-With a lot of luck, 1 in 300 blocks, there is a whole **ingot** in it instead of nuggets. If a river is near several of them, the nearest one counts. In the groves themselves there is nothing, and in other rivers neither.
-It works through the water: stand in it, swim, or reach in from the shore.
+With a lot of luck, 1 in 300 scoops, there is a whole **ingot** in it instead of nuggets. If a river is near several of them, the nearest one counts. In all other rivers there is no gold and no iron, and the game tells you so.
+While you hold a Pan, you see small **glints** on the water where there is something: golden ones for gold, silver ones for iron. Nobody else sees them.
+
+**A river runs out.** Every stretch of 16 by 16 blocks has 40 scoops in it, for everybody together. Then it is empty, and you have to go further along or come back later: the river brings new sand, one scoop every 30 seconds.
+An empty stretch works again after 5 minutes, and after a day in the game it is full. It also fills up while you sleep or are far away.
 
 **What you find stays in the Pan**, whatever you do with it. You see it lying there, and its text says how much it is. To get it out, **put the Pan down and use it**: everything goes into your inventory, and what doesn't fit drops.
 Nothing else gets it out, except breaking the Pan where it stands. A Pan holds 64 of each, and what no longer fits falls down beside you. While there is metal in it, no berries go in, and it can't become a French Press.
 If you pan with a whole stack, one Pan keeps what you find, and the others go into your inventory.
 
-Sneak to put the Pan down on sand or gravel where there is something. On everything else, and in all other places, using it puts it down as usual.
+Sneak to put the Pan down in a river, on its bed. Everywhere else, and at lakes and the sea, using it puts it down as usual.
 As long as you hold on while panning, the Pan stays in your hand, whatever you look at. Press again to put it down. The Pan doesn't wear out. Visitors and players in adventure mode can't pan.
 
 ## Different from Java
@@ -56,7 +62,8 @@ As long as you hold on while panning, the Pan stays in your hand, whatever you l
 - The strongest beans always lie first in the Pan.
 - Blocks, buckets and everything else in your hand take beans out of the Pan too. Sneak to place a block on it.
 - The Pan only knows about rain from the moment on when the weather changes. If it is raining while you add this version to your world, berries dry until the next rain.
-- While you sift, the Pan moves in your hand like a brush instead of shaking.
+- On a touch screen one tap is a whole scoop, because holding your finger on a block breaks it there. With a Pan in your hand you don't break the bed of a river where there is something.
+- If the game can't tell others how far you are, they see you pan, but no sand in your Pan.
 - In your hand and your inventory the Pan shows what kinds of things are in it, whether there is an ingot, and whether it is little or much. When you put it down, you see up to 9 pieces.
   With gold and iron in it at once it shows no more than 3 pieces of each, and one ingot of each.
 - When the Pan begins to look different, it stops moving for a moment. Just keep holding.
