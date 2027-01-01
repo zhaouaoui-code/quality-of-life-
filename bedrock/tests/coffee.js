@@ -98,7 +98,7 @@ test("berries and beans in a composter", async (t) => {
     }
 }, { ticks: 1500 });
 
-// ---- recipes
+// ---- the pan
 
 test("crafting a pan", async (t) => {
     const S = "minecraft:stick";
@@ -118,8 +118,6 @@ test("the pan in the recipe book", async (t) => {
         await t.wait(4);
     }
 });
-
-// ---- the pan
 
 test("putting a pan down and breaking it", async (t) => {
     const player = t.player(0, 0, 0);
