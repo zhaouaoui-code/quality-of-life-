@@ -46,10 +46,13 @@ function lookWhereItIs(barista) {
     if (barista.hasComponent(EntityComponentTypes.Riding)) return;
     const works = hasPress(barista, home), isHere = hasPress(barista, barista.location), away = distance(barista.location, home);
     if (works === undefined || isHere === undefined) return;
-    if (away > MOVED || isHere && (!works || away > STRAYED)) settle(barista);
-    else if (works && away > STRAYED) barista.tryTeleport(home, { checkForBlocks: true });
+    if (away > MOVED || isHere && (!works || away > STRAYED)) return settle(barista);
     // Only then it counts as a villager
-    else if (works === isOf(barista, "villager")) barista.triggerEvent(works ? "quality_of_life:work" : "quality_of_life:stroll");
+    const isFree = isOf(barista, "villager");
+    if (!works) return isFree ? undefined : barista.triggerEvent("quality_of_life:stroll");
+    if (isFree) barista.triggerEvent("quality_of_life:work");
+    // Something may stand there by now
+    if ((isFree || away > STRAYED) && !barista.tryTeleport(home, { checkForBlocks: true })) settle(barista);
 }
 
 /** @param {Entity} barista */

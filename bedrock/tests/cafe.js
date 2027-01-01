@@ -120,7 +120,8 @@ test("the cafe is the same whichever way it looks", async (t) => {
         for (let x = 0; x < WIDE; x++) for (let y = 0; y < 7; y++) for (let z = 0; z < DEEP; z++) {
             const [dx, dz] = [[x, z], [DEEP - 1 - z, x], [WIDE - 1 - x, DEEP - 1 - z], [z, WIDE - 1 - x]][turns];
             const block = t.dimension.getBlock({ x: at.x + dx, y: at.y + y, z: at.z + dz });
-            blocks[`${x - 4},${y},${z - 3}`] = `${block.typeId} ${turnedBack(block.permutation.getAllStates(), turns)}`;
+            // Grass below a block becomes dirt after a while
+            blocks[`${x - 4},${y},${z - 3}`] = block.typeId === "minecraft:dirt" ? "minecraft:grass_block " : `${block.typeId} ${turnedBack(block.permutation.getAllStates(), turns)}`;
             if (!block.isAir && y > 0) console.info(`[CAFE] ${turns} ${x} ${y} ${z} ${dx} ${dz} ${block.typeId} ${JSON.stringify(block.permutation.getAllStates())}`);
         }
         all.push(blocks);
@@ -183,29 +184,31 @@ test("cafes that the game places itself, and their chests", async (t) => {
     t.equal(new Set(loot.map((inside) => JSON.stringify(inside))).size, 8, "chests that differ");
 });
 
-test("the chests of a cafe open", async (t) => {
-    build(t);
-    const player = t.player(-1, 0, 0);
+test("X chests", async (t) => {
+    const player = t.player(0, 0, -2);
     await t.wait(20);
-    for (const x of [-2, -1]) {
-        // One that gives power while it is open, or nobody could tell
-        t.set(x, 0, 1, "minecraft:trapped_chest", { "minecraft:cardinal_direction": "north" });
-        t.set(x, -1, 1, "minecraft:redstone_lamp");
-        await touch(t, player, x, 0, 1, Direction.North);
-        t.log("chest at", x, t.block(x, -1, 1).typeId, t.block(x, 0, 1).getRedstonePower());
-    }
-    // The same without the café
-    for (const [i, above] of ["minecraft:air", `${Q}coffee_slab`, "minecraft:jungle_slab", "minecraft:stone"].entries()) {
-        const x = 8 + 3 * i;
-        t.set(x, -1, 1, "minecraft:redstone_lamp");
-        t.set(x, 0, 1, "minecraft:trapped_chest", { "minecraft:cardinal_direction": "north" });
+    for (const [i, above] of ["minecraft:air", `${Q}coffee_slab`, "minecraft:jungle_slab", "minecraft:stone", `${Q}coffee_planks`].entries()) for (const type of ["minecraft:trapped_chest", "minecraft:barrel"]) {
+        const x = 3 * i - 6;
+        t.set(x, 0, 1, type, type.endsWith("chest") ? { "minecraft:cardinal_direction": "north" } : {});
+        t.set(x + 1, 0, 1, "minecraft:redstone_wire");
         t.set(x, 1, 1, above, above.endsWith("slab") ? { "minecraft:vertical_half": "top" } : {});
         player.teleport(t.at(x + 0.5, 0, -0.5));
         await t.wait(10);
-        await touch(t, player, x, 0, 1, Direction.North);
-        t.log("below", above, t.block(x, -1, 1).typeId, t.block(x, 0, 1).getRedstonePower());
+        player.lookAtBlock(t.at(x, 0, 1));
+        await t.wait(6);
+        const seen = [], note = () => seen.push([t.block(x, 0, 1).getRedstonePower(), t.block(x + 1, 0, 1).getRedstonePower(), JSON.stringify(t.block(x, 0, 1).permutation.getAllStates())]);
+        note();
+        const used = player.interactWithBlock(t.at(x, 0, 1), Direction.North);
+        for (let k = 0; k < 5; k++) { await t.wait(1 + k); note(); }
+        player.stopInteracting();
+        t.log(type, "below", above, "used", used, seen.map((one) => one.join("/")).join(" "));
+        const used2 = player.interact();
+        for (let k = 0; k < 3; k++) { await t.wait(1 + k); note(); }
+        t.log("interact", used2, seen.slice(6).map((one) => one.join("/")).join(" "));
+        player.stopInteracting();
+        await t.wait(10);
     }
-}, { ticks: 600 });
+}, { ticks: 1200 });
 
 test("the press and the pans of a cafe work", async (t) => {
     build(t);

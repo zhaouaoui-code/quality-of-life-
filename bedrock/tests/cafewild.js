@@ -4,7 +4,7 @@ import { BlockVolume, GameMode, system, world } from "@minecraft/server";
 import { test } from "./harness.js";
 
 const Q = "quality_of_life:", BARISTA = `${Q}barista`, PRESS = `${Q}french_press`, DOOR = `${Q}coffee_door`, PAN = `${Q}pan`;
-const SAVANNAS = ["savanna", "savanna_plateau", "savanna_mutated", "savanna_plateau_mutated"].map((name) => `minecraft:${name}`);
+const SAVANNAS = ["savanna", "savanna_plateau"].map((name) => `minecraft:${name}`);
 // The same numbers as in gen/cafe.py
 const SPACING = 20, SEPARATION = 8, SALT = 51873320n;
 /** How many blocks of a kind the whole building has. */
@@ -92,7 +92,7 @@ test("cafes in savannas", async (t) => {
     const places = await planned(12), ways = new Set(), loot = [], stands = { level: 0, edge: 0 };
     let cafes = 0, savannas = 0;
     t.log(places.length, "places near savannas within", 12 * SPACING * 16, "blocks");
-    for (const place of places.slice(0, 40)) {
+    for (const place of places.slice(0, 50)) {
         await visit(t, place, async (dimension) => {
             const biome = dimension.getBiome({ ...place, y: 80 }).id, cafe = building(place);
             if (SAVANNAS.includes(biome)) savannas++;
@@ -111,7 +111,7 @@ test("cafes in savannas", async (t) => {
             t.ok(floor >= 63, `the floor of ${name} is at ${floor}`);
             t.equal(count([...LEAVES, "minecraft:acacia_log", "minecraft:oak_log"]), 0, `leaves and trunks in ${name}`);
             const wet = count(["minecraft:water", "minecraft:flowing_water"]);
-            if (wet || [1, 5, 9].includes(cafes)) snapshot(t, `${wet ? "wet" : "dry"}${cafes}`, at(0, 1, 1));
+            if (wet || cafes > 11) snapshot(t, `${wet ? "wet" : "dry"}${cafes}`, at(0, 1, 1));
             t.log("XX wet", wet, name);
             // Nothing hollow below it
             for (let a = -3; a <= 3; a++) for (let b = -2; b <= 5; b++) for (const down of [-1, -4]) t.ok(!cafe.block(a, down, b).isAir && !cafe.block(a, down, b).isLiquid, `a hole below ${name}`);

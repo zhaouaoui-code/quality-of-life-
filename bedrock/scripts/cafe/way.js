@@ -3,7 +3,7 @@ import { addCommand } from "../lib/buildings.js";
 
 addCommand({
     name: "cafe",
-    biomes: ["minecraft:savanna", "minecraft:savanna_plateau", "minecraft:savanna_mutated", "minecraft:savanna_plateau_mutated"],
+    biomes: ["minecraft:savanna", "minecraft:savanna_plateau"],
     placement: { spacing: 20, separation: 8, salt: 51873320n },
     // The place in front of its counter, in line with the door
     middle: { x: 5, z: 3 },

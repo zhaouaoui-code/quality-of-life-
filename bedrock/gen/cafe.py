@@ -12,6 +12,8 @@ BARISTA = (-1, 1, 2)
 LOOT = "chests/cafe"
 # How deep the ground under the cafe goes, for the places where the land falls away below it
 DEPTH = 12
+# The game can't be asked for flat land, but the mutated savannas are all cliffs
+FLAT_SAVANNAS = [{"all_of": [{"test": "has_biome_tag", "value": "savanna"}, {"test": "has_biome_tag", "operator": "!=", "value": "mutated"}]}]
 # No cafe where its floor would be below this height, so none stands in a lake
 LOWEST_FLOOR = 63
 # Bedrock has no signs and shelves of coffee wood. Those of jungle wood have the color that is closest to it.
@@ -127,6 +129,6 @@ def build(pack):
     loot(pack, LOOT)
     texts(pack)
     # The same numbers as in scripts/cafe/way.js
-    building(pack, "cafe", LOOT, [{"test": "has_biome_tag", "value": "savanna"}], DEPTH, LOWEST_FLOOR, {"salt": 51873320, "spacing": 20, "separation": 8})
+    building(pack, "cafe", LOOT, FLAT_SAVANNAS, DEPTH, LOWEST_FLOOR, {"salt": 51873320, "spacing": 20, "separation": 8})
     cafe_barista.build(pack)
     post(pack)
