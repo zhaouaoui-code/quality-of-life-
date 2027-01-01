@@ -1,5 +1,6 @@
 // The door, the trapdoor and the fence gate: they open by hand and with redstone.
-import { Direction } from "@minecraft/server";
+import { Direction, system } from "@minecraft/server";
+import { blockAt } from "../lib/places.js";
 import { around, hasPower, nameOf, Watch } from "../lib/redstone.js";
 import { AROUND, beside, change, changed, facing, isStable, isWhole, popOff, sound, stateOf, toLeft, toRight } from "./blocks.js";
 import { DOOR, GATE, TRAPDOOR } from "./kinds.js";
@@ -40,7 +41,7 @@ const watch = new Watch((block) => {
     if (powered === undefined || powered === stateOf(block, "powered")) return;
     tried.delete(nameOf(block));
     open(block, { powered, open: powered });
-});
+}, (block) => stateOf(block, "powered") === true);
 
 /** The game doesn't always tell about a signal. @param {Block} block */
 function listenAgain(block) {
@@ -56,8 +57,30 @@ function listenAgain(block) {
     }
 }
 
+/** How long a signal from beside it needs at most. */
+const ARRIVES_IN = 5;
+/** What looks soon whether it hears what is beside it. */
+const waiting = new Set();
+
+/** Most signals begin right beside it. @param {import("@minecraft/server").BlockComponentNeighborChangedAfterEvent} event */
+function follow(event) {
+    const { block, dimension } = event;
+    // Two of them beside each other give no signal. And something else may have taken its place already
+    if (!SOUNDS[block.typeId] || event.getChanges().every(({ blockPermutation: { type } }) => SOUNDS[type.id])) return;
+    const [first] = partsOf(block), { location } = first, name = nameOf(first);
+    watch.start(first);
+    if (waiting.has(name)) return;
+    waiting.add(name);
+    system.runTimeout(() => {
+        waiting.delete(name);
+        const now = blockAt(dimension, location);
+        if (now) listenAgain(now);
+    }, ARRIVES_IN);
+}
+
 /** @type {BlockCustomComponent} The game also tells it while the land is being unloaded. */
 const follower = {
+    onNeighborChanged: follow,
     onRedstoneUpdate: ({ block, powerLevel }) => block.isValid && watch.hear(partsOf(block)[0], powerLevel),
     // One half of a door speaks for both
     onTick: ({ block }) => stateOf(block, "minecraft:multi_block_part") || listenAgain(block),
@@ -82,14 +105,6 @@ export const gate = {
     beforeOnPlayerPlace: (event) => {
         event.permutationToPlace = changed(event.permutationToPlace, { in_wall: isInWall(event.block, facing(event.permutationToPlace)) });
     },
-    onNeighborChanged: ({ block }) => {
-        // A piston may have taken it away already
-        if (block.typeId !== GATE) return;
-        const inWall = isInWall(block, facing(block));
-        if (inWall === stateOf(block, "in_wall")) return;
-        change(block, { in_wall: inWall });
-        watch.start(block, true);
-    },
     // It always opens away from the one who opens it
     onPlayerInteract: ({ block, player }) => {
         const isOpen = stateOf(block, "open"), way = player && wayOf(player);
@@ -97,6 +112,17 @@ export const gate = {
         open(block, { open: !isOpen });
     },
     ...follower,
+    onNeighborChanged(event) {
+        const { block } = event;
+        // A piston may have taken it away already
+        if (block.typeId !== GATE) return;
+        const inWall = isInWall(block, facing(block));
+        if (inWall !== stateOf(block, "in_wall")) {
+            change(block, { in_wall: inWall });
+            watch.start(block, true);
+        }
+        follow(event);
+    },
 };
 
 const IS_DOOR = /_door$/;
@@ -121,9 +147,11 @@ export const door = {
         if (!holdsDoor(event.block)) event.cancel = true;
         else event.permutationToPlace = changed(event.permutationToPlace, { hinge: findHinge(event.block, facing(event.permutationToPlace)) });
     },
-    onNeighborChanged: ({ block }) => {
-        if (block.typeId === DOOR && stateOf(block, "minecraft:multi_block_part") === 0 && !holdsDoor(block)) popOff(block);
-    },
     onPlayerInteract: ({ block }) => open(block, { open: !stateOf(block, "open") }),
     ...follower,
+    onNeighborChanged(event) {
+        const { block } = event;
+        if (block.typeId === DOOR && stateOf(block, "minecraft:multi_block_part") === 0 && !holdsDoor(block)) popOff(block);
+        else follow(event);
+    },
 };

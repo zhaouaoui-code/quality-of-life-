@@ -77,9 +77,7 @@ function checkSignal(block) {
     sparks(block.dimension, middle, 4, 0.15);
 }
 
-/** @param {Block} block */
-const look = (block) => block.typeId === RESISTOR && checkSignal(block);
-const watch = new Watch(look);
+const watch = new Watch((block) => block.typeId === RESISTOR && checkSignal(block), (block) => stateOf(block, POWERED) === true);
 
 /** Turns it, if its new neighbors want that. @param {Block} block @param {import("@minecraft/server").NeighborChange[]} changes */
 function turn(block, changes) {
@@ -117,5 +115,5 @@ export const resistor = {
     /** The game also tells it while the land is being unloaded. */
     onRedstoneUpdate: ({ block, powerLevel }) => block.isValid && watch.hear(block, powerLevel),
     /** The game doesn't always tell about a signal. */
-    onTick: ({ block }) => look(block),
+    onTick: ({ block }) => watch.look(block),
 };

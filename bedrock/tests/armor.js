@@ -121,33 +121,6 @@ test("alloys protect like the armor of the game", async (t) => {
     t.equal(JSON.stringify(wrong), "[]", "different from the armor of the game");
 }, { ticks: 600 });
 
-test("what the game tells about hits", async (t) => {
-    const told = [], after = [], ids = new Set();
-    const hook = world.beforeEvents.entityHurt.subscribe((event) => void (ids.has(event.hurtEntity.id) && told.push([event.damageSource.cause, +event.damage.toFixed(2), +t.health(event.hurtEntity).toFixed(2)].join(" "))));
-    const late = world.afterEvents.entityHurt.subscribe(({ hurtEntity, damage, damageSource }) => void (ids.has(hurtEntity.id) && after.push(`${damageSource.cause} ${damage.toFixed(2)}`)));
-    t.cleanup.push(() => world.beforeEvents.entityHurt.unsubscribe(hook), () => world.afterEvents.entityHurt.unsubscribe(late));
-    const show = async (name, entity, hits) => {
-        ids.clear();
-        ids.add(entity.id);
-        for (const [damage, pause, cause = "entityAttack"] of hits) {
-            told.length = after.length = 0;
-            const before = t.health(entity);
-            entity.applyDamage(damage, { cause: EntityDamageCause[cause] });
-            const lost = entity.isValid ? before - t.health(entity) : "all";
-            await t.wait(pause);
-            t.log(name, damage, cause, "pause", pause, "told", told.join(), "lost", lost, "after", after.join());
-        }
-    };
-    const players = [0, 2, 4, 6].map((x) => t.player(x, 0, 0));
-    await t.wait(10);
-    await show("a long row", players[0], [[1, 6], [2, 6], [3, 6], [4, 6], [5, 12]]);
-    await show("override in between", players[1], [[6, 2], [3, 2, "override"], [7, 2], [1, 2, "override"]]);
-    await show("more than all", players[2], [[30, 2]]);
-    await show("more than all, a moment later", players[3], [[5, 2], [60, 2]]);
-    await show("an override at the end of the time", t.player(8, 0, 0), [[5, 8], [1, 4, "override"], [5, 2]]);
-    await show("a cow", t.spawn("minecraft:cow", 0, 0, 6), [[4, 2], [50, 2]]);
-}, { ticks: 600 });
-
 test("a stronger hit right after a weaker one", async (t) => {
     let x = -36;
     /** What somebody loses who is hit twice, the second time while they are still red. */
@@ -574,7 +547,9 @@ test("piglins leave those alone who wear gold with an alloy", async (t) => {
     dress(t, iron, "swift_iron_boots");
     await t.wait(5);
     for (const x of [-14, 14]) { t.fill(x - 4, 0, -4, x + 4, 1, 4, "minecraft:glass"); t.fill(x - 3, 0, -3, x + 3, 1, 3, "minecraft:air"); }
-    const [calm, angry] = [-12, 16].map((x) => t.spawn("minecraft:piglin", x, 0, 2));
+    // Little ones attack nobody
+    const grown = (x) => { for (;;) { const piglin = t.spawn("minecraft:piglin", x, 0, 2); if (!piglin.hasComponent("minecraft:is_baby")) return piglin; piglin.remove(); } };
+    const [calm, angry] = [-12, 16].map(grown);
     let attacked = 0;
     for (let i = 0; i < 30; i++) {
         await t.wait(10);
@@ -583,4 +558,17 @@ test("piglins leave those alone who wear gold with an alloy", async (t) => {
     }
     t.equal(t.health(golden), 20, "health of who wears gold");
     t.ok(attacked > 0, "the other one is attacked");
+}, { dimension: "nether", ticks: 500 });
+
+test("TRY little piglins", async (t) => {
+    const player = t.player(0, 0, 0), all = [];
+    await t.wait(5);
+    player.addEffect("resistance", 20000, { amplifier: 4 });
+    for (let i = 0; i < 90; i++) all.push({ mob: t.spawn("minecraft:piglin", (i % 10) - 5, 0, Math.floor(i / 10) - 4), after: 0 });
+    for (const one of all) one.baby = one.mob.hasComponent("minecraft:is_baby");
+    for (let i = 0; i < 30; i++) {
+        await t.wait(10);
+        for (const one of all) if (one.mob.isValid && one.mob.target?.id === player.id) one.after++;
+    }
+    for (const baby of [true, false]) { const those = all.filter((one) => one.baby === baby); t.log("baby", baby, those.length, "were after the player", those.filter((one) => one.after).length); }
 }, { dimension: "nether", ticks: 500 });

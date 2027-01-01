@@ -2,6 +2,7 @@
 // And if land with redstone on it is unloaded just then, its power stays as it was until the block changes again. So everything here also looks at what is beside a block.
 import { system } from "@minecraft/server";
 import { blockAt } from "./places.js";
+import { every } from "./ticks.js";
 import { key } from "./vectors.js";
 
 /** @typedef {import("@minecraft/server").Block} Block */
@@ -63,15 +64,34 @@ const JOINS_IN = 3, WATCH_FOR = 12;
 /** A name for the place of a block. @param {Block} block */
 export const nameOf = ({ dimension, location }) => `${dimension.id} ${key(location)}`;
 
-/** Looks at the signal of blocks in every tick for a moment after they have changed or something beside them has, so that they don't miss a quick one. */
+/**
+ * Looks at the signal of blocks in every tick for a moment after they have changed or something beside them has, so that they don't miss a quick one.
+ * Those with a signal are looked at all the time, because nobody may tell when it is gone.
+ */
 export class Watch {
-    /** @param {(block: Block) => void} look Something else may have taken the place of the block meanwhile. */
-    constructor(look) {
-        this.look = look;
+    /** @param {(block: Block) => void} check whether the signal has changed @param {(block: Block) => boolean} isOn Something else may have taken the place of the block meanwhile. */
+    constructor(check, isOn) {
+        this.check = check;
+        this.isOn = isOn;
+        /** @type {Map<string, {dimension: import("@minecraft/server").Dimension, location: import("@minecraft/server").Vector3}>} */
+        this.on = new Map();
+        every(2, () => {
+            for (const [name, { dimension, location }] of [...this.on]) {
+                const block = blockAt(dimension, location);
+                if (block && isOn(block)) this.look(block);
+                else this.on.delete(name);
+            }
+        });
         /** @type {Map<string, {dimension: import("@minecraft/server").Dimension, location: import("@minecraft/server").Vector3, joined: number, until: number}>} */
         this.blocks = new Map();
         this.isLooking = false;
         this.isTold = false;
+    }
+
+    /** @param {Block} block */
+    look(block) {
+        this.check(block);
+        if (this.isOn(block)) this.on.set(nameOf(block), { dimension: block.dimension, location: block.location });
     }
 
     /** When the game tells about a signal. That of a very quick one comes when it is over already, which matters as long as nobody has looked. @param {Block} block @param {number} power */

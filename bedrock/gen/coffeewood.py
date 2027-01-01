@@ -152,8 +152,8 @@ def gate(pack):
         "precipitation_interactions": KEEPS_RAIN_OUT,
         "liquid_detection": WATER,
         "redstone_consumer": {"min_power": 0},
-        "tick": {"interval_range": [15, 25], "looping": True},
-        "neighbor_change": {"neighbor_directions": list(DIRECTIONS)},
+        "tick": {"interval_range": [8, 12], "looping": True},
+        "neighbor_change": {"neighbor_directions": ["all"]},
         full("coffee_fence_gate"): {},
     }, block_tags=["wood", "one_way_collidable"], states={"open": [False, True], "powered": [False, True], "in_wall": [False, True]},
         traits={"minecraft:placement_direction": {"enabled_states": ["minecraft:cardinal_direction"]}}, permutations=[
@@ -183,8 +183,8 @@ def door(pack):
         "precipitation_interactions": KEEPS_RAIN_OUT,
         "liquid_detection": WATER,
         "redstone_consumer": {"min_power": 0},
-        "tick": {"interval_range": [15, 25], "looping": True},
-        "neighbor_change": {"neighbor_directions": ["down"]},
+        "tick": {"interval_range": [8, 12], "looping": True},
+        "neighbor_change": {"neighbor_directions": ["all"]},
         full("coffee_door"): {},
     }, fuel=10, hardness=3, block_tags=["wood", "one_way_collidable"], icon=pack.icon("coffee_door"), tags=["minecraft:door"],
         states={"open": [False, True], "powered": [False, True], "hinge": ["left", "right"]}, traits={
@@ -222,7 +222,8 @@ def trapdoor(pack):
         "precipitation_interactions": KEEPS_RAIN_OUT,
         "liquid_detection": WATER,
         "redstone_consumer": {"min_power": 0},
-        "tick": {"interval_range": [15, 25], "looping": True},
+        "neighbor_change": {"neighbor_directions": ["all"]},
+        "tick": {"interval_range": [8, 12], "looping": True},
         full("coffee_trapdoor"): {},
     }, hardness=3, block_tags=["wood", "trapdoors", "one_way_collidable"], states={"open": [False, True], "powered": [False, True]}, traits={
         "minecraft:placement_direction": {"enabled_states": ["minecraft:cardinal_direction"], "y_rotation_offset": 180},
