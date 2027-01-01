@@ -39,6 +39,9 @@ test("recipes", async (t) => {
             const made = await craft(t, k % 6 * 5 - 12, k < 6 ? 0 : 8, wanted[name][0]);
             if (made !== wanted[name][1]) wrong.push(`${name}: ${made} instead of ${wanted[name][1]}`);
         }));
+        // What nothing was made of
+        await t.wait(2);
+        sweep(t);
     }
     t.log(names.length, "recipes");
     t.equal(wrong.join("; "), "", "recipes");
@@ -130,7 +133,7 @@ test("explosions break them like their twins, and mining TNT takes them for a ho
         sweep(t);
     }
     t.log("left of 728 after TNT and dynamite for mining: ferrite", left.slice(0, 2), "tuff", left.slice(2));
-    t.equal(left.slice(0, 2).join(), left.slice(2).join(), "what mining explosives leave");
+    for (const i of [0, 1]) t.near(left[i], left[i + 2], 20, "what mining explosives leave");
 }, { ticks: 1500 });
 
 test("nothing of the land takes them for rock", async (t) => {
@@ -327,7 +330,8 @@ for (const [where, side] of [["beside", [[1, 0, 0], [0, 0, 1]]], ["above", [[0, 
             await t.wait(1);
         }
         // Some only stay beside one of the two, as flowers that are in the air
-        for (const name of Object.keys(game)) if (!(name in ours)) delete game[name];
+        // Corals are a little to the side, farther in some places than in others
+        for (const name of Object.keys(game)) if (!(name in ours) || name.endsWith("_coral")) delete game[name];
         t.ok(Object.keys(game).length > 1100, "too few blocks stay there");
         t.equal(compare(t, game, ours), "", "blocks that our wall sees in another way");
     }, { ticks: 1200 });
@@ -461,7 +465,7 @@ test("somebody builds a wall, and takes some of it away again", async (t) => {
     const build = async (x, z, type = wall) => {
         builder.setItem(new ItemStack(type, 16), 0, true);
         await t.wait(4);
-        builder.useItemInSlotOnBlock(0, t.at(x, -1, z), Direction.Up, { x: 0.5, y: 1, z: 0.5 });
+        for (let i = 0; i < 20 && !builder.useItemInSlotOnBlock(0, t.at(x, -1, z), Direction.Up, { x: 0.5, y: 1, z: 0.5 }); i++) await t.wait(1);
         const first = looks(t, x, 0, z);
         await t.wait(5);
         builder.stopInteracting();

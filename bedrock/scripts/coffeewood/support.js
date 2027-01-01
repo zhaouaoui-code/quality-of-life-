@@ -24,7 +24,7 @@ export function holdsNot({ block, blockFace, itemStack, player }) {
     if (!NEEDS_SUPPORT.test(thing)) return false;
     if (blockFace === Direction.Down && STANDS.test(thing) && isWhole(beside(block, blockFace)?.below(), Direction.Up)) return false;
     if (isStairs(typeId) && CLIMBS.test(thing)) return true;
-    if (typeId === FENCE || typeId.endsWith("_wall")) return CLIMBS.test(thing) || thing === "minecraft:turtle_egg";
+    if (typeId === FENCE || typeId.endsWith("_wall")) return CLIMBS.test(thing) || (typeId === FENCE && thing === "minecraft:turtle_egg");
     if (IS_USED.has(typeId) && !player.isSneaking) return false;
     if (typeId === LEAVES && (CREEPS.test(thing) || (isOnTop && GROWS_ON_LEAVES.test(thing)))) return false;
     return typeId === DOOR || !isWhole(block, blockFace);

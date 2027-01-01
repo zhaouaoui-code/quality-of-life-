@@ -61,6 +61,7 @@ def steps(corner, top):
 
 
 def stairs():
+    """What is on top of stairs that are not upside down is called top, so it can be another picture."""
     bones = []
     for top in (False, True):
         kind = "top" if top else "bottom"
@@ -69,6 +70,9 @@ def stairs():
             high = 0 if top else 8
             hidden = "up" if top else "down"
             bones.append(bone(f"{kind}_{name}", box([x, high, z], [x + width, high + 8, z + depth], without=hidden + (" north" if name.startswith("front") else ""))))
+    for part in bones:
+        if part["name"].startswith("bottom"):
+            part["cubes"][0]["uv"]["up"]["material_instance"] = "top"
     return bones
 
 

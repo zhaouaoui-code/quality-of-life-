@@ -49,12 +49,14 @@ def model(pack, name, bones, **more):
     return f"geometry.quality_of_life.{name}"
 
 
-def stairs(pack, look):
+def stairs(pack, look, tops=None):
+    """tops: pictures for what is on top of stairs that are not upside down, for each kind of corner. They look north and turn with the stairs."""
+    geometry = {"identifier": model(pack, "stairs", models.stairs(), item_display_transforms=models.display(45, -45)), "bone_visibility": models.stairs_shown(), "uv_lock": True}
     corners = [(f"q.block_state('minecraft:corner') == '{corner}' && {HALF} == '{half}'", {"collision_box": [{"min": a, "max": b} for a, b in models.steps(corner, half == "top")]})
                for corner in models.STEPS for half in ("bottom", "top")]
     return {
-        "geometry": {"identifier": model(pack, "stairs", models.stairs(), item_display_transforms=models.display(45, -45)), "bone_visibility": models.stairs_shown(), "uv_lock": True},
-        "material_instances": look,
+        "geometry": {**geometry, "uv_lock": not tops},
+        "material_instances": {**look, "top": {"texture": tops["none"]}} if tops else look,
         "light_dampening": 0,
         "support": {"shape": "stair"},
         "precipitation_interactions": KEEPS_RAIN_OUT,
@@ -67,6 +69,8 @@ def stairs(pack, look):
         },
         "permutations": [
             *corners,
+            *((f"q.block_state('minecraft:corner') == '{corner}'", {"material_instances": {**look, "top": {"texture": picture}}}) for corner, picture in (tops or {}).items()),
+            *([(f"{HALF} == 'top'", {"geometry": geometry})] if tops else []),
             *((condition, {**components, "connection_rule": {"accepts_connections_from": "all", "enabled_directions": [side]}}) for side, (condition, components) in zip(DIRECTIONS, turned())),
         ],
     }

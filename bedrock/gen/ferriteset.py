@@ -1,7 +1,9 @@
 """What players build with ferrite: polished, bricks and tiles, all with stairs, slabs and walls. Everything is as strong as ferrite itself."""
+from PIL import Image
+
 from . import parts
 from .coffeewood_models import SIDES, bone, box, display
-from .lib import full
+from .lib import JAVA, full
 from .parts import KEEPS_RAIN_OUT, LETS_OPEN, WATER, area, state
 
 PICKAXE = "minecraft:is_pickaxe_item_destructible"
@@ -13,13 +15,24 @@ def build(pack):
     cubes(pack)
     for name, source in SHAPES.items():
         look = {"*": {"texture": pack.block_texture(source)}}
-        stairs, rest = parts.stairs(pack, look)
+        stairs, rest = parts.stairs(pack, look, tiles(pack) if name == "ferrite_tile" else None)
         stone(pack, f"{name}_stairs", "stairs", stairs, tags=[parts.CORNERS], **rest)
         slab, rest = parts.slab(pack, f"{name}_slab", look)
         stone(pack, f"{name}_slab", "slab", slab, **rest)
         wall(pack, f"{name}_wall", look)
     signals(pack)
     recipes(pack)
+
+
+def tiles(pack):
+    """What is on top of stairs of tiles. The tiles hang down to the lower side, whichever way the roof looks, and on corners lies another one. The pictures look east."""
+    def turned(picture, angle):
+        name = f"ferrite_tile_stairs{picture}_top"
+        with Image.open(JAVA / f"textures/block/{name}.png") as image:
+            target = f"{name}_{angle}"
+            pack.terrain[full(target)] = {"textures": pack.image(f"block/{target}", image.convert("RGBA").rotate(angle))}
+        return full(target)
+    return {"none": turned("", 90), **{f"{kind}_{side}": turned(f"_{kind}", angle) for kind in ("inner", "outer") for side, angle in (("left", 180), ("right", 90))}}
 
 
 def stone(pack, name, group, components, tags=(), hardness=1.5, resistance=30, category="construction", **more):

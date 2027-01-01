@@ -1,7 +1,6 @@
 // Walls. The game has nothing that joins the walls of an add-on, so each one looks for itself at what is beside and above it.
 import { Direction } from "@minecraft/server";
-import { AROUND, beside, changed, facing, isWholeStairs, stateOf, STEP } from "../coffeewood/blocks.js";
-import { isStairs } from "../coffeewood/kinds.js";
+import { AROUND, beside, changed, facing, stateOf, STEP } from "../coffeewood/blocks.js";
 import { isSturdy } from "../lightning/faces.js";
 import { AROUND as WAYS, UP } from "../lightning/parts.js";
 
@@ -24,7 +23,7 @@ const wayBack = (side) => /** @type {import("../lightning/parts.js").Way} */ (WA
 function holdsOnTo(other, side) {
     if (!other || other.isAir || other.isLiquid) return false;
     const type = other.typeId;
-    if (IS_WALL.test(type) || IS_THIN.test(type) || HOLDS.has(type)) return true;
+    if (IS_WALL.test(type) || IS_THIN.test(type) || HOLDS.has(type) || (type === "minecraft:snow_layer" && theirs(other, "height") === 7)) return true;
     // Its posts are to the left and the right of the way that it looks
     if (IS_GATE.test(type)) return AROUND.indexOf(facing(other)) % 2 !== AROUND.indexOf(side) % 2;
     return !HOLDS_NOTHING.test(type) && isSturdy(other, wayBack(side));
@@ -36,30 +35,32 @@ function touches(above, x, z) {
     const hit = dimension.getBlockFromRay({ x: above.x + x, y: above.y - 0.5, z: above.z + z }, { x: 0, y: 1, z: 0 }, { maxDistance: 1, includeTypes: [typeId], includePassableBlocks: true });
     return hit !== undefined && hit.block.y === above.y && hit.faceLocation.y < 0.001;
 }
-/** How far from the edge something above a side still makes it tall. */
-const EDGE = 0.22;
+/** How far from the edge something above a side makes it tall: as thin as an open trapdoor, or nearly as small as the post. */
+const EDGES = [0.1, 0.22];
+/** The walls of the game take these for whole blocks that lie on them. */
+const COVERS = /(stairs|hopper|scaffolding|trip_wire)$/;
 
-/** What a block covers of the wall below it: its sides, and its post. @param {Block | undefined} above @returns {(side: Direction | "post") => boolean} */
+/** Whether the block above is a wall with a post. @param {Block | undefined} above */
+const hasPost = (above) => !!above && (IS_OURS.test(above.typeId) ? stateOf(above, "post") === true : theirs(above, "wall_post_bit") === true);
+
+/** What a block covers of the wall below it: its sides, and its middle. @param {Block | undefined} above @returns {(side: Direction | "middle") => boolean} */
 function coverOf(above) {
     if (!above || above.isAir || above.isLiquid) return () => false;
     const type = above.typeId;
-    if (IS_OURS.test(type)) return (side) => (side === "post" ? stateOf(above, side) === true : stateOf(above, nameOf(side)) !== "none");
-    if (IS_WALL.test(type)) return (side) => (side === "post" ? theirs(above, "wall_post_bit") === true : theirs(above, `wall_connection_type_${nameOf(side)}`) !== "none");
+    if (IS_WALL.test(type)) return (side) => side === "middle" || (IS_OURS.test(type) ? stateOf(above, nameOf(side)) : theirs(above, `wall_connection_type_${nameOf(side)}`)) !== "none";
     // Fences, panes and bars
-    if (theirs(above, "minecraft:connection_north") !== undefined) return (side) => side === "post" || theirs(above, `minecraft:connection_${nameOf(side)}`) === true;
-    if (isSturdy(above, UP.back)) return () => true;
-    if (isStairs(type)) return (side) => side === "post" || isWholeStairs(above, side);
-    return (side) => (side === "post" ? touches(above, 0.5, 0.5) : touches(above, 0.5 + STEP[side].x * (0.5 - EDGE), 0.5 + STEP[side].z * (0.5 - EDGE)));
+    if (theirs(above, "minecraft:connection_north") !== undefined) return (side) => side === "middle" || theirs(above, `minecraft:connection_${nameOf(side)}`) === true;
+    if (COVERS.test(type) || isSturdy(above, UP.back)) return () => true;
+    return (side) => (side === "middle" ? touches(above, 0.5, 0.5) : EDGES.some((edge) => touches(above, 0.5 + STEP[side].x * (0.5 - edge), 0.5 + STEP[side].z * (0.5 - edge))));
 }
 
 /** What a wall looks like at this place. @param {Block} block @param {BlockPermutation} permutation */
 function shaped(block, permutation) {
     const above = beside(block, Direction.Up), covers = coverOf(above);
     const [north, east, south, west] = AROUND.map((side) => (!holdsOnTo(beside(block, side), side) ? "none" : covers(side) ? "tall" : "low"));
-    const isStraight = (north === "none") === (south === "none") && (east === "none") === (west === "none") && (north === "none") !== (east === "none");
-    // A straight wall only has a post where one stands on it
-    const isCovered = (north === "tall" && south === "tall") || (east === "tall" && west === "tall");
-    const post = !isStraight || (covers("post") && (!isCovered || IS_WALL.test(above?.typeId ?? "")));
+    // Only a straight wall can do without a post, if nothing small stands on it
+    const isStraight = north === south && east === west && (north === "none") !== (east === "none");
+    const post = !isStraight || (north === "tall" || east === "tall" ? hasPost(above) : covers("middle"));
     return changed(permutation, { north, east, south, west, post });
 }
 

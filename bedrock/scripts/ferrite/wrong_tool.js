@@ -1,7 +1,7 @@
-// Ferrite, iron ferrite, thermite and everything built of ferrite but buttons give nothing to somebody without the right pickaxe. Loot tables could ask for the tool as well, but then explosions wouldn't drop anything either.
+// Ferrite, iron ferrite, thermite and everything built of ferrite but buttons and pressure plates give nothing to somebody without the right pickaxe. Loot tables could ask for the tool as well, but then explosions wouldn't drop anything either.
 import { system, world } from "@minecraft/server";
 
-const NEEDS_PICKAXE = /^quality_of_life:(thermite|\w*ferrite\w*(?<!_button))$/;
+const NEEDS_PICKAXE = /^quality_of_life:(thermite|\w*ferrite\w*(?<!_button|_plate))$/;
 /** Too soft for iron. */
 const SOFT = ["minecraft:wooden_tier", "minecraft:golden_tier"];
 
