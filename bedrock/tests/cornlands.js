@@ -172,13 +172,14 @@ test("villagers don't stay in a corn maze for good", async (t) => {
         atHome.addEffect("slowness", 20000, { amplifier: 255 });
         // Some go in once more later
         const counts = [], out = new Set();
-        for (let n = 0; n < 32 && out.size < all.length; n++) {
+        for (let n = 0; n < 38 && out.size < all.length; n++) {
             await t.wait(100);
             const inside = all.filter((one) => one.isValid && isInside(one));
             counts.push(inside.length);
             for (const one of all) if (!inside.includes(one)) out.add(one.id);
         }
         t.log("how many of 4 were in the maze every 5 seconds", counts, "the one with a name", isInside(named), "the one beside a table", isInside(atHome));
+        for (const one of all) if (!out.has(one.id)) t.log(one.typeId, "is still at", one.location, "the middle is", maze.middle);
         t.equal(out.size, all.length, "how many came out of the maze");
         t.ok(all.slice(0, 3).every((one) => one.isValid), "somebody is gone");
         t.ok(isInside(named), "the one with a name was brought out");

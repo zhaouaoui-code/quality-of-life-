@@ -14,7 +14,7 @@ const LONG = 2400, UNSEEN = 12;
 const NEAR = 200, DOWN = 8, HIGH = 16;
 
 /** What there is in a maze. */
-const MAZE = [STALKS, "minecraft:air", "minecraft:coarse_dirt", "minecraft:dirt", "minecraft:hay_block", "minecraft:lit_pumpkin", "minecraft:carved_pumpkin", "minecraft:oak_fence", "minecraft:barrel"];
+const MAZE = [STALKS, "minecraft:air", "minecraft:coarse_dirt", "minecraft:dirt", "minecraft:grass_block", "minecraft:hay_block", "minecraft:lit_pumpkin", "minecraft:carved_pumpkin", "minecraft:oak_fence", "minecraft:barrel"];
 
 /** Who is in a maze, and since when. @type {Map<string, number>} */
 const inside = new Map();
@@ -23,10 +23,10 @@ const inside = new Map();
 const guestsOf = ({ middle: { x, y, z } }) => TYPES.flatMap((type) => world.getDimension("overworld").getEntities({ type, location: { x: x - MIDDLE, y: y - DOWN, z: z - MIDDLE }, volume: { x: SIZE - 1, y: HIGH, z: SIZE - 1 } }))
     .filter((one) => !one.nameTag && !one.hasComponent("minecraft:is_tamed") && !one.hasComponent("minecraft:riding") && !one.getComponent("minecraft:leashable")?.isLeashed);
 
-/** Whether there is still a maze around somebody. Where a player has built something, he may be at home. @param {Entity} one */
-function isLost({ dimension, location }) {
+/** Whether there is still a maze around somebody. Where a player has built something, he may be at home. What grows beside the maze doesn't count. @param {Maze} maze @param {Entity} one */
+function isLost({ middle }, { dimension, location }) {
     const { x, y, z } = { x: Math.floor(location.x), y: Math.floor(location.y + 0.1), z: Math.floor(location.z) };
-    const around = new BlockVolume({ x: x - 3, y, z: z - 3 }, { x: x + 3, y: y + 1, z: z + 3 });
+    const around = new BlockVolume({ x: Math.max(x - 3, middle.x - MIDDLE), y, z: Math.max(z - 3, middle.z - MIDDLE) }, { x: Math.min(x + 3, middle.x + MIDDLE), y: y + 1, z: Math.min(z + 3, middle.z + MIDDLE) });
     return dimension.containsBlock(around, { includeTypes: [STALKS] }, true) && !dimension.containsBlock(around, { excludeTypes: MAZE }, true);
 }
 
@@ -42,7 +42,7 @@ export function* findLost() {
             const since = inside.get(one.id) ?? system.currentTick;
             inside.set(one.id, since);
             seen.add(one.id);
-            if (system.currentTick - since >= LONG && !one.dimension.getPlayers({ location: one.location, maxDistance: UNSEEN }).length && isLost(one)) one.teleport(maze.feet);
+            if (system.currentTick - since >= LONG && !one.dimension.getPlayers({ location: one.location, maxDistance: UNSEEN }).length && isLost(maze, one)) one.teleport(maze.feet);
         }
         yield;
     }
