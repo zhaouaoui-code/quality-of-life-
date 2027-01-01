@@ -3,7 +3,7 @@
 ## Coffee trees
 
 They grow in savannas and jungles, sometimes two together, but only on land that nobody has explored before you added this version.
-A coffee tree is small: one log that you can see, and a round crown with red berries, 3 or 4 blocks high altogether. No two of them have to look the same.
+A coffee tree is small: one log that you can see, and a round crown with red and yellow berries, 3 or 4 blocks high altogether. No two of them have to look the same.
 
 - Each block of **Coffee Leaves** gives a **Coffee Berry**, and 1 in 3 gives two. Fortune gives more. Now and then there is a **Coffee Sapling** in them, or a stick.
 - Shears or Silk Touch get the leaves themselves. A hoe is the fastest tool for them.

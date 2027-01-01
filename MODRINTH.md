@@ -71,7 +71,7 @@ You can lead saplingers on a lead.
 
 ### Coffee
 
-**Coffee trees**, 3 or 4 blocks tall and full of red cherries, grow in savannas and jungles that you newly explore. Break their leaves for **coffee berries** and put up to 9 of them into a **pan**, made of 8 sticks around 1 string.
+**Coffee trees**, 3 or 4 blocks tall and full of red and yellow berries, grow in savannas and jungles that you newly explore. Break their leaves for **coffee berries** and put up to 9 of them into a **pan**, made of 8 sticks around 1 string.
 Under open sky they dry in the sun: 3 days for a **light roast**, 6 for a **mid roast** and 9 for a **dark roast**.
 
 Put 2 beans and a water bottle into a **French press**, made of a pan between 2 glass bottles. After 10 seconds the plunger is down, and you can take the **coffee** out with a glass bottle.

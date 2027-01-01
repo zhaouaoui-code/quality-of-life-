@@ -5,6 +5,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.fabricmc.fabric.api.client.model.loading.v1.ExtraModelKey;
@@ -36,6 +37,9 @@ public class PanRenderer implements BlockEntityRenderer<PanBlockEntity, PanRende
 
 	/** Each shows one bean in the middle of the pan. */
 	private static final Map<Roast, ExtraModelKey<BlockStateModel>> MODELS = new EnumMap<>(Roast.class);
+	private static final ExtraModelKey<BlockStateModel> YELLOW_BERRY = ExtraModelKey.create();
+	/** Coffee berries are red or yellow. In these places they are yellow. */
+	private static final Set<Integer> YELLOW = Set.of(1, 3, 8);
 
 	static {
 		for (Roast roast : Roast.values()) {
@@ -44,8 +48,10 @@ public class PanRenderer implements BlockEntityRenderer<PanBlockEntity, PanRende
 	}
 
 	static void loadModels() {
-		ModelLoadingPlugin.register(context -> MODELS.forEach((roast, key) ->
-				context.addModel(key, SimpleUnbakedExtraModel.blockStateModel(QualityOfLife.id("block/pan_" + roast.name().toLowerCase(Locale.ROOT))))));
+		ModelLoadingPlugin.register(context -> {
+			MODELS.forEach((roast, key) -> context.addModel(key, SimpleUnbakedExtraModel.blockStateModel(QualityOfLife.id("block/pan_" + roast.name().toLowerCase(Locale.ROOT)))));
+			context.addModel(YELLOW_BERRY, SimpleUnbakedExtraModel.blockStateModel(QualityOfLife.id("block/pan_berry_yellow")));
+		});
 	}
 
 	@Override
@@ -66,8 +72,9 @@ public class PanRenderer implements BlockEntityRenderer<PanBlockEntity, PanRende
 	public void submit(State state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
 		for (int i = 0; i < PanBlockEntity.PLACES; i++) {
 			if (state.beans[i] != null) {
+				ExtraModelKey<BlockStateModel> model = state.beans[i] == Roast.BERRY && YELLOW.contains(i) ? YELLOW_BERRY : MODELS.get(state.beans[i]);
 				List<BlockStateModelPart> parts = new ArrayList<>();
-				Minecraft.getInstance().getModelManager().getModel(MODELS.get(state.beans[i])).collectParts(RandomSource.createThreadLocalInstance(), parts);
+				Minecraft.getInstance().getModelManager().getModel(model).collectParts(RandomSource.createThreadLocalInstance(), parts);
 				pose.pushPose();
 				pose.translate((i % 3 - 1) * STEP, 0.0F, (i / 3 - 1) * STEP);
 				collector.submitBlockModel(pose, Sheets.cutoutBlockItemSheet(), parts, BlockModelRenderState.EMPTY_TINTS, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);

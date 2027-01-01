@@ -393,7 +393,7 @@ have a full bucket from an older version, right-click the ground to put the vill
 
 ### Coffee
 
-- **Coffee trees** grow in every savanna and jungle that you newly explore, one or two in about every second chunk. They are only 3 or 4 blocks tall, with red cherries all over their leaves, and hardly two
+- **Coffee trees** grow in every savanna and jungle that you newly explore, one or two in about every second chunk. They are only 3 or 4 blocks tall, with red and yellow berries all over their leaves, and hardly two
   look the same.
   - Every block of **Coffee Leaves** that you break, or that decays after you felled the tree, drops 1 or 2 **Coffee Berries**, or more with Fortune, and now and then a **Coffee Sapling** or a stick. Shears or
     Silk Touch give you the leaves themselves.

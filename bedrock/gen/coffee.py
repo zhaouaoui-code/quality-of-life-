@@ -8,6 +8,8 @@ STAGES = [*ROASTS, "berry"]
 PLACES = 9
 # How far the places in a pan are apart, in pixels
 APART = 3.7
+# Coffee berries are red or yellow. In these places of a pan they are yellow, as in Java.
+YELLOW = {1, 3, 8}
 GOLDEN = ["sand", "red_sand", "gravel"]
 
 
@@ -43,9 +45,9 @@ def shown(filling=(0, 0, 0, 0)):
 def pan(pack):
     bones, textures = block_model("pan")
     for stage in STAGES:
-        [bean], more = block_model(f"pan_{stage}")
-        textures.update(more)
         for place in range(PLACES):
+            [bean], more = block_model("pan_berry_yellow" if stage == "berry" and place in YELLOW else f"pan_{stage}")
+            textures.update(more)
             x, z = ((i - 1) * APART for i in (place % 3, place // 3))
             cubes = [{**cube, "origin": [round(cube["origin"][0] + x, 4), cube["origin"][1], round(cube["origin"][2] + z, 4)]} for cube in bean["cubes"]]
             bones.append({"name": f"{stage}_{place}", "pivot": [0, 0, 0], "cubes": cubes})

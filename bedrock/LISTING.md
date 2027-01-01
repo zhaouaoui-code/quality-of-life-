@@ -83,7 +83,7 @@ Wear your armor, hold the alloy and use it. A chestplate is enough, or any two o
 
 ### Coffee
 
-**Coffee trees** grow in savannas and jungles, small ones with red berries. Put the berries into a **Pan** (8 sticks around a string) and let them dry in the sun: 3 days make a light roast, 6 a mid roast and 9 a dark roast.
+**Coffee trees** grow in savannas and jungles, small ones with red and yellow berries. Put the berries into a **Pan** (8 sticks around a string) and let them dry in the sun: 3 days make a light roast, 6 a mid roast and 9 a dark roast.
 Brew 2 beans and a water bottle in a **French Press** (a Pan between two glass bottles), and you get a coffee that lets you **sprint without getting hungry** for 3, 6 or 9 minutes. And in deserts and mesas, the same Pan finds **gold nuggets** in sand and gravel.
 
 <<<<<<< HEAD
