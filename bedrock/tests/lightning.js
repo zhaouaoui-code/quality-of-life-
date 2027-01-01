@@ -767,6 +767,23 @@ test("after a restart", async (t) => {
     await t.until(() => state(t.block(13, 0, 12), "lit"), 40, "the lightning arrives");
 }, { alone: true });
 
+test("blocked blows", async (t) => {
+    const { player, victim, held } = await duel(t);
+    victim.getComponent("minecraft:equippable").setEquipment("Offhand", new ItemStack("minecraft:shield"));
+    victim.teleport(t.at(2.5, 0, 0.5));
+    player.teleport(t.at(0.5, 0, 0.5));
+    await t.wait(2);
+    victim.lookAtEntity(player);
+    victim.isSneaking = true;
+    await t.wait(12);
+    const health = t.health(victim), before = left(t.held(player));
+    await hit(t, player, victim);
+    t.log("blocked", health, t.health(victim), before, left(t.held(player)), held());
+    if (t.health(victim) < health) return;
+    t.equal(left(t.held(player)), before, "a blocked blow uses no strike");
+    t.ok(!held(), "and doesn't stun");
+});
+
 test("stunned players who leave", async (t) => {
     const { player, victim, strike, held } = await duel(t);
     await strike();
