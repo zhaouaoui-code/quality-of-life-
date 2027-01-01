@@ -144,13 +144,16 @@ function setTwin(t, x, y, z, kind, ours) {
 }
 test("doors, trapdoors and gates hear redstone while land with redstone on it is unloaded", async (t) => {
     // If that happens just when a block changes, the game never tells this block about redstone again
-    const all = [], kinds = ["trapdoor", "fence_gate", "door"], isOpen = (x, z) => state(t.block(x, 0, z), "open") === true;
+    const all = [], kinds = ["trapdoor", "fence_gate", "door"];
     for (let x = -30; x <= 30; x += 4) for (let z = -30; z <= 30; z += 5) all.push([x, z]);
     all.forEach(([x, z], i) => {
         setTwin(t, x, 0, z, kinds[i % 3] === "trapdoor" ? "bottom trapdoor" : `closed ${kinds[i % 3]}`, true);
         // For every second one the signal comes through a block
         if (i % 2) t.set(x, 0, z + 1, "minecraft:stone");
     });
+    // Whether what gives power is heard
+    const lamps = [-32, -24, -16, -8, 0, 8, 16, 24].map((x) => [x, 33]);
+    for (const [x, z] of lamps) t.set(x, 0, z + 1, "minecraft:redstone_lamp");
     await t.wait(5);
     let over = false, unloaded = 0;
     const unload = async (lane) => {
@@ -179,15 +182,18 @@ test("doors, trapdoors and gates hear redstone while land with redstone on it is
                     if (i % 2) t.set(x, 0, z + 2, "minecraft:lever", { lever_direction: "south", open_bit: on });
                     else t.set(x, 0, z + 1, on ? "minecraft:redstone_block" : "minecraft:air");
                 });
-                await t.wait(18 + round % 3);
-                all.forEach(([x, z], i) => { if (isOpen(x, z) !== on) wrong[`${kinds[i % 3]}${i % 2 ? " behind a stone" : ""}`] = (wrong[`${kinds[i % 3]}${i % 2 ? " behind a stone" : ""}`] ?? 0) + 1; });
+                for (const [x, z] of lamps) t.set(x, 0, z, `${COFFEE}button`, { "minecraft:block_face": "up", [`${Q}pressed`]: on });
+                await t.wait(40 + round % 3);
+                const miss = (what) => { wrong[what] = (wrong[what] ?? 0) + 1; };
+                all.forEach(([x, z], i) => { if (state(t.block(x, 0, z), "open") !== on) miss(`${kinds[i % 3]}${i % 2 ? " behind a stone" : ""}`); });
+                for (const [x, z] of lamps) if ((t.block(x, 0, z + 1).typeId === "minecraft:lit_redstone_lamp") !== on) miss("button");
             }
         }
     } finally {
         over = true;
         await Promise.all(lanes);
     }
-    t.log("of", all.length * 60, "signals, while land was unloaded", unloaded, "times, these were missed:", wrong);
+    t.log("of", (all.length + lamps.length) * 60, "signals, while land was unloaded", unloaded, "times, these were missed:", wrong);
     t.equal(JSON.stringify(wrong), "{}", "signals missed");
-}, { ticks: 2400 });
+}, { ticks: 4000 });
 

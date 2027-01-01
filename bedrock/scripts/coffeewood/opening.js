@@ -1,6 +1,7 @@
 // The door, the trapdoor and the fence gate: they open by hand and with redstone.
 import { Direction } from "@minecraft/server";
 import { Watch } from "../lib/redstone.js";
+import { key } from "../lib/vectors.js";
 import { AROUND, beside, change, changed, facing, isStable, isWhole, popOff, sound, stateOf, toLeft, toRight } from "./blocks.js";
 import { DOOR, GATE, TRAPDOOR } from "./kinds.js";
 
@@ -33,8 +34,38 @@ const watch = new Watch((block) => {
     if (powered !== stateOf(block, "powered")) open(block, { powered, open: powered });
 });
 
+const TRIES = 3;
+/** @type {Map<string, number>} How often something was joined to the redstone again that doesn't hear the power beside it. */
+const tried = new Map();
+
+/** @param {Block} block */
+const hasPower = (block) => (block.getRedstonePower() ?? 0) > 0;
+
+/**
+ * If land with redstone on it is unloaded just when a block changes, the game tells that block nothing more about redstone until it changes again.
+ * So that is done here if there is power beside it that it doesn't hear, but only some times, because the power can also run past it.
+ * @param {Block} block
+ */
+function listenAgain(block) {
+    if (!SOUNDS[block.typeId] || !watch.knows(block)) return;
+    const parts = partsOf(block), name = `${block.dimension.id} ${key(block.location)}`, tries = tried.get(name) ?? 0;
+    const isBeside = (/** @type {Block | undefined} */ other) => other && other.typeId !== block.typeId && hasPower(other);
+    if (stateOf(block, "powered") || parts.some(hasPower) || !parts.some((part) => Object.values(Direction).some((side) => isBeside(beside(part, side))))) {
+        tried.delete(name);
+        return;
+    }
+    if (tries === TRIES) return;
+    tried.set(name, tries + 1);
+    for (const powered of [true, false]) for (const part of parts) change(part, { powered });
+    watch.start(block, true);
+}
+
 /** @type {BlockCustomComponent} The game also tells it while the land is being unloaded. */
-const follower = { onRedstoneUpdate: ({ block }) => block.isValid && watch.start(partsOf(block)[0]) };
+const follower = {
+    onRedstoneUpdate: ({ block }) => block.isValid && watch.start(partsOf(block)[0]),
+    // One half of a door speaks for both
+    onTick: ({ block }) => stateOf(block, "minecraft:multi_block_part") || listenAgain(block),
+};
 
 /** @type {BlockCustomComponent} */
 export const trapdoor = {

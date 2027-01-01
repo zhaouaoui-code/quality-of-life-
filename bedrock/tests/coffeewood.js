@@ -338,6 +338,51 @@ test("a player puts stairs, trapdoors and gates like those of the game", async (
     t.equal(wrong.length, 0, "blocks that were put differently");
 }, { ticks: 4500 });
 
+test("somebody who holds the button goes on with the next block", async (t) => {
+    const result = {};
+    for (const [what, item] of [["slab", undefined], ["log", "minecraft:iron_axe"]]) {
+        for (const wood of [POPLAR, COFFEE]) {
+            t.fill(-4, 0, 2, 6, 1, 2, "minecraft:air");
+            t.fill(-4, 0, 2, 6, 0, 2, wood + what);
+            const player = t.player(-4, 0, 0);
+            await t.wait(10);
+            player.setItem(new ItemStack(item ?? wood + what, item ? 1 : 32), 0, true);
+            const look = (x) => player.lookAtLocation(t.at(x + 0.5, item ? 0.99 : 0.5, 2.4));
+            look(-4);
+            await t.wait(4);
+            player.startBuild(0);
+            for (let x = -4; x <= 6; x++) {
+                player.teleport(t.at(x + 0.5, 0, 0.5));
+                look(x);
+                await t.wait(5);
+            }
+            player.stopBuild();
+            let changed = 0;
+            for (let x = -4; x <= 6; x++) if (t.block(x, 0, 2).typeId !== wood + what || state(t.block(x, 0, 2), "double")) changed++;
+            result[wood + what] = `${changed}, ${t.count(-4, 1, 2, 6, 1, 2, wood + what)} above them`;
+            player.disconnect();
+            await t.wait(3);
+        }
+        t.equal(result[COFFEE + what], result[POPLAR + what], `a row of 11 of ${what}`);
+    }
+    t.log("blocks that changed:", result);
+    t.equal(result[`${POPLAR}log`], "11, 0 above them", "a row of logs of the game");
+    // Bone meal helps a sapling again and again
+    t.set(0, -1, 5, "minecraft:grass_block");
+    t.set(0, 0, 5, SAPLING);
+    const player = t.player(0, 0, 3);
+    await t.wait(10);
+    player.setItem(new ItemStack("minecraft:bone_meal", 64), 0, true);
+    player.lookAtLocation(t.at(0.5, 0.4, 5.5));
+    await t.wait(4);
+    player.startBuild(0);
+    await t.wait(40);
+    player.stopBuild();
+    const used = 64 - t.carried(player, "minecraft:bone_meal");
+    t.log("bone meal used in 40 ticks:", used, t.block(0, 0, 5).typeId);
+    t.ok(used >= 2 && used <= 9, `${used} bone meal used in 40 ticks`);
+}, { ticks: 900 });
+
 test("everything that opens has the shape of its twin", async (t) => {
     // Without anybody there, the endermites would be gone at once
     t.player(0, 0, 14, { mode: GameMode.Creative });
@@ -806,7 +851,7 @@ test("doors and trapdoors follow redstone and hands", async (t) => {
     t.equal(open(), "false,false,false", "the lever is off");
     await touch(t, player, 3, 0, 2);
     t.equal(state(t.block(3, 0, 2), "open"), true, "a trapdoor by hand");
-    // something that is used goes first, but not for somebody who sneaks
+    // Something that is used goes first, but not for somebody who sneaks. Simulated players use it even then, also the one of the game, so only real ones can show that
     t.fill(0, 0, 2, 1, 1, 2, "minecraft:air");
     t.set(3, 0, 2, trapdoor, { "minecraft:vertical_half": "top" });
     t.set(-3, 0, 2, `${POPLAR}trapdoor`, { upside_down_bit: true });
@@ -856,13 +901,16 @@ test("no quick signal is missed", async (t) => {
 
 test("doors, trapdoors and gates hear redstone while land with redstone on it is unloaded", async (t) => {
     // If that happens just when a block changes, the game never tells this block about redstone again
-    const all = [], kinds = ["trapdoor", "fence_gate", "door"], isOpen = (x, z) => state(t.block(x, 0, z), "open") === true;
+    const all = [], kinds = ["trapdoor", "fence_gate", "door"];
     for (let x = -30; x <= 30; x += 4) for (let z = -30; z <= 30; z += 5) all.push([x, z]);
     all.forEach(([x, z], i) => {
         setTwin(t, x, 0, z, kinds[i % 3] === "trapdoor" ? "bottom trapdoor" : `closed ${kinds[i % 3]}`, true);
         // For every second one the signal comes through a block
         if (i % 2) t.set(x, 0, z + 1, "minecraft:stone");
     });
+    // Whether what gives power is heard
+    const lamps = [-32, -24, -16, -8, 0, 8, 16, 24].map((x) => [x, 33]);
+    for (const [x, z] of lamps) t.set(x, 0, z + 1, "minecraft:redstone_lamp");
     await t.wait(5);
     let over = false, unloaded = 0;
     const unload = async (lane) => {
@@ -891,17 +939,20 @@ test("doors, trapdoors and gates hear redstone while land with redstone on it is
                     if (i % 2) t.set(x, 0, z + 2, "minecraft:lever", { lever_direction: "south", open_bit: on });
                     else t.set(x, 0, z + 1, on ? "minecraft:redstone_block" : "minecraft:air");
                 });
-                await t.wait(18 + round % 3);
-                all.forEach(([x, z], i) => { if (isOpen(x, z) !== on) wrong[`${kinds[i % 3]}${i % 2 ? " behind a stone" : ""}`] = (wrong[`${kinds[i % 3]}${i % 2 ? " behind a stone" : ""}`] ?? 0) + 1; });
+                for (const [x, z] of lamps) t.set(x, 0, z, `${COFFEE}button`, { "minecraft:block_face": "up", [`${Q}pressed`]: on });
+                await t.wait(40 + round % 3);
+                const miss = (what) => { wrong[what] = (wrong[what] ?? 0) + 1; };
+                all.forEach(([x, z], i) => { if (state(t.block(x, 0, z), "open") !== on) miss(`${kinds[i % 3]}${i % 2 ? " behind a stone" : ""}`); });
+                for (const [x, z] of lamps) if ((t.block(x, 0, z + 1).typeId === "minecraft:lit_redstone_lamp") !== on) miss("button");
             }
         }
     } finally {
         over = true;
         await Promise.all(lanes);
     }
-    t.log("of", all.length * 60, "signals, while land was unloaded", unloaded, "times, these were missed:", wrong);
+    t.log("of", (all.length + lamps.length) * 60, "signals, while land was unloaded", unloaded, "times, these were missed:", wrong);
     t.equal(JSON.stringify(wrong), "{}", "signals missed");
-}, { ticks: 2400 });
+}, { ticks: 4000 });
 
 test("monsters find their way over and through coffee wood", async (t) => {
     /** What is in the way, and whether somebody gets past it. @type {Record<string, [boolean, (wood: string, x: number) => void]>} */

@@ -208,6 +208,7 @@ def gate(pack):
         "precipitation_interactions": {"precipitation_behavior": "obstruct_rain"},
         "liquid_detection": WATER,
         "redstone_consumer": {"min_power": 0},
+        "tick": {"interval_range": [20, 20], "looping": True},
         "neighbor_change": {"neighbor_directions": list(DIRECTIONS)},
         full("coffee_fence_gate"): {},
     }, block_tags=["wood", "one_way_collidable"], states={"open": [False, True], "powered": [False, True], "in_wall": [False, True]},
@@ -238,6 +239,7 @@ def door(pack):
         "precipitation_interactions": {"precipitation_behavior": "obstruct_rain"},
         "liquid_detection": WATER,
         "redstone_consumer": {"min_power": 0},
+        "tick": {"interval_range": [20, 20], "looping": True},
         "neighbor_change": {"neighbor_directions": ["down"]},
         full("coffee_door"): {},
     }, fuel=10, hardness=3, block_tags=["wood", "one_way_collidable"], icon=pack.icon("coffee_door"), tags=["minecraft:door"],
@@ -276,6 +278,7 @@ def trapdoor(pack):
         "precipitation_interactions": {"precipitation_behavior": "obstruct_rain"},
         "liquid_detection": WATER,
         "redstone_consumer": {"min_power": 0},
+        "tick": {"interval_range": [20, 20], "looping": True},
         full("coffee_trapdoor"): {},
     }, hardness=3, block_tags=["wood", "trapdoors", "one_way_collidable"], states={"open": [False, True], "powered": [False, True]}, traits={
         "minecraft:placement_direction": {"enabled_states": ["minecraft:cardinal_direction"], "y_rotation_offset": 180},
