@@ -128,6 +128,8 @@ class Lord {
         /** @type {number} */
         this.act = Act.NONE;
         this.ticks = 0;
+        /** Where he looked when he began with it. */
+        this.yaw = 0;
         // Whoever is new grows out of the ground. He starts attacks again, but has to finish what he was doing in the ground.
         const act = saved.act ?? (text === undefined ? Act.AWAKENING : Act.NONE);
         this.start(isAttack(act) ? Act.NONE : act, saved.ticks ?? 0);
@@ -164,6 +166,7 @@ class Lord {
     start(act, ticks = 0) {
         this.act = act;
         this.ticks = ticks;
+        this.yaw = this.entity.getRotation().y;
         this.entity.setProperty(ACT, act);
         this.save();
         if (ticks > 0) return;
@@ -212,6 +215,8 @@ class Lord {
             return;
         }
         if (this.age % 10 === 1 && entity.getProperty(ANGRY) !== this.isAngry) entity.setProperty(ANGRY, this.isAngry);
+        // Without a target the game would let him look around meanwhile.
+        if ((this.act === Act.DYING || this.act === Act.AWAKENING) && Math.abs(entity.getRotation().y - this.yaw) > 0.1) entity.setRotation({ x: 0, y: this.yaw });
         if (this.act === Act.DYING) {
             this.fallApart();
             return;

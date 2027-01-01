@@ -243,13 +243,13 @@ world.afterEvents.itemUse.subscribe(({ itemStack, source }) => {
 });
 
 if (TESTING) {
-    // Simulated players can't put anything into an anvil. This writes on one chestplate what is written on another one, as if it was the same.
+    // Simulated players can't put anything into an anvil. This writes on one chestplate what is written on another one, as if it was the same, or takes it away.
     system.afterEvents.scriptEventReceive.subscribe(({ id, message }) => {
         if (id !== "quality_of_life:spore_chestplate_same") return;
         const { player: name, from, to } = JSON.parse(message);
         const container = world.getAllPlayers().find((player) => player.name === name)?.getComponent("minecraft:inventory")?.container;
         const stack = container?.getItem(to);
-        stack?.setDynamicProperty(TRIM, container?.getItem(from)?.getDynamicProperty(TRIM));
+        stack?.setDynamicProperty(TRIM, from === undefined ? undefined : container?.getItem(from)?.getDynamicProperty(TRIM));
         container?.setItem(to, stack);
     });
 }
