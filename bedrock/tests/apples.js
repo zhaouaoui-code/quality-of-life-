@@ -492,9 +492,8 @@ test("eating beside a horse on a touch screen", async (t) => {
         await t.wait(3);
         if (hearts) healthOf(horse).setCurrentValue(hearts);
         player.setItem(new ItemStack(item, 2), 0, true);
-        // A foal is small
-        player.teleport(t.at(0.5, 0, 0.5), { facingLocation: { ...horse.location, y: horse.location.y + 0.6 } });
-        player.setRotation({ x: player.getRotation().x, y: beside });
+        // A foal is small, so they look down
+        player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 22, y: beside } });
         await t.wait(5);
         const seen = player.getEntitiesFromViewDirection()[0]?.distance;
         player.useItemInSlot(0);

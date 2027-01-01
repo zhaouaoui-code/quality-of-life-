@@ -32,7 +32,7 @@ In old worlds that is so for everything that nobody has opened yet.
 
 ## Who takes them
 
-- **Zombie villagers** with Weakness are healed by the normal one, like by a golden apple.
+- **Zombie villagers** with Weakness are healed by the normal one, like by a golden apple, and are as cheap to trade with afterwards.
 - **Horses, donkeys and mules** eat both. Hurt ones get 5 hearts back, foals grow up faster, wild ones become calmer, and tame ones fall in love. It works together with golden apples and golden carrots, too.
   Stand near one and look right at it. If you look past it, you eat the apple yourself, also on a touch screen.
 - Piglins don't care for them, because they aren't gold.
@@ -48,4 +48,5 @@ In old worlds that is so for everything that nobody has opened yet.
 - In the creative inventory and the recipe book they are at the end of the group with the golden ones, not right behind them.
 - **Horses** don't follow somebody who holds one of these. And the game doesn't know how calm the apples have made a wild one: the add-on gives you an extra chance each time you ride it, 10% for each apple, up to 100%.
   A foal whose parents had at least one of these apples has the color of one of them and a speed between theirs, but its health and how high it jumps have nothing to do with them.
+- A healed villager has lower prices for everybody, not only for the one who healed it. The game does that after golden apples, too.
 - The enchanted one doesn't heal zombie villagers in either version, because the golden one doesn't.

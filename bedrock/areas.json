@@ -37,7 +37,6 @@
   "boots": ["katana", "coffee", "hammer", "lightning"],
   "apples": ["katana", "coffee", "elementals", "dynamite"],
   "appleswild": ["apples", "katana", "coffee", "elementals", "dynamite"],
-  "applesclient": ["apples"],
   "ferrite": ["katana", "coffee", "dynamite"],
   "ferriteset": ["ferrite", "coffeewood", "katana", "coffee", "dynamite"],
   "ferritewild": ["ferrite", "katana", "coffee", "dynamite"],
