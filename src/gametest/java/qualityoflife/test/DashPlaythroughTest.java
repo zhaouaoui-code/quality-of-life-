@@ -736,7 +736,7 @@ public class DashPlaythroughTest extends Playthrough {
 		checkRow(row, clip);
 	}
 
-	/** Husks that hit them, and arrows from the front in every tick. */
+	/** Husks that hit them, and an arrow in every tick. */
 	private void rushThroughAttack() {
 		for (String clip : List.of("dash-attacked-own-eyes", "dash-attacked-from-the-side")) {
 			clear();
@@ -767,8 +767,11 @@ public class DashPlaythroughTest extends Playthrough {
 
 					if (now >= 4 && now < 20) {
 						AbstractArrow arrow = EntityTypes.ARROW.create(level, EntitySpawnReason.COMMAND);
-						arrow.setPos(player.getX() + 0.15 * (now % 3 - 1), player.getY() + 1.0 + 0.2 * (now % 2), player.getZ() + 6.5);
-						arrow.shoot(0.0, 0.02, -1.0, 1.6F, 0.0F);
+						// Over the heads of the husks, to where the player is three ticks later.
+						Vec3 way = new Vec3(now % 2 == 0 ? -2.0 : 2.0, -3.2, -3.0);
+						Vec3 start = player.position().add(0.0, 1.0, Dash.isUntouchable(player) ? 3.0 : 0.0).subtract(way);
+						arrow.setPos(start);
+						arrow.shoot(way.x, way.y, way.z, 1.6F, 0.0F);
 						level.addFreshEntity(arrow);
 						arrows[0]++;
 					}
@@ -987,7 +990,9 @@ public class DashPlaythroughTest extends Playthrough {
 			}, Component.translatable("container.crafting"))));
 			context.waitTicks(5);
 			clearToasts();
-			pointAtSlot(0);
+			// Or the name would be in front of it.
+			context.getInput().setCursorPos(0.0, 0.0);
+			context.waitTick();
 			photographWithHud(dashes ? "dash-katana-on-the-crafting-table" : "dash-slash-katana-on-the-crafting-table");
 			context.setScreen(() -> null);
 			context.waitTicks(3);

@@ -898,6 +898,7 @@ public class DashTest {
 				player.setDeltaMovement(Vec3.ZERO);
 				player.clearFire();
 				heal(player);
+				player.getFoodData().setFoodLevel(20);
 				// Nobody moves them, and the server waits for that.
 				helper.assertTrue(Dash.start(player), type + " keeps them from it");
 				throwAt(helper, type, player);
