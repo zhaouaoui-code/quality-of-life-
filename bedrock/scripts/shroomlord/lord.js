@@ -697,7 +697,12 @@ export function hasRoomForLord(dimension, feet, own) {
 }
 
 /** Lets him grow out of the ground here. @param {Dimension} dimension @param {Vector3} feet @param {number} yaw */
-export const awaken = (dimension, feet, yaw) => dimension.spawnEntity(LORD, standing(feet), { initialRotation: yaw, initialPersistence: true });
+export function awaken(dimension, feet, yaw) {
+    const entity = dimension.spawnEntity(LORD, standing(feet), { initialRotation: yaw, initialPersistence: true });
+    meet(entity);
+    // The game would push him out of leaves and the like.
+    if (!hasRoom(dimension, feet, SIDE, HIGH)) lords.get(entity.id)?.tearDown();
+}
 
 if (TESTING) {
     system.afterEvents.scriptEventReceive.subscribe(({ id, message, sourceEntity }) => {

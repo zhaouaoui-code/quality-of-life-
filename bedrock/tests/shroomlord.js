@@ -180,7 +180,8 @@ test("the heart brings him to life", async (t) => {
     t.ok(lord, "nobody awakens");
     t.equal(t.carried(player, CAP), 0, "caps that are left");
     for (const [x, y] of [[0, 0], [0, 1], [1, 1], [-1, 1]]) t.equal(t.block(x, y, 0).typeId, "minecraft:air", `the T at ${x}, ${y}`);
-    t.near(flat(t.relative(lord.location), { x: 0.5, z: 0.5 }), 0, 0.45, "where he stands, pushed aside by the leaves");
+    t.near(flat(t.relative(lord.location), { x: 0.5, z: 0.5 }), 0, 0.05, "where he stands");
+    t.equal(t.block(1, 2, 1).typeId, "minecraft:air", "the leaves");
     t.log("yaw", lord.getRotation(), "player", short(t.relative(player.location)));
     t.near(Math.abs(lord.getRotation().y), 180, 5, "the way he looks");
 }, { ticks: 400 });
