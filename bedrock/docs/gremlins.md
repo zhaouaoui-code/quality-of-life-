@@ -50,6 +50,7 @@ The big brother of all gremlins of its world, 2.3 blocks tall and with all of th
 ## Different from Java
 
 - Add-ons can't ask the game where structures are. So gremlins know trial chambers, mineshafts, ancient cities, fortresses and bastions by the blocks they are built of, such as tuff bricks or the fences of mineshafts. If you build something like that in the dark yourself, their favorite kind comes there too.
-- A natural light that you place is remembered if it was placed while the add-on was active, 64 in each chunk at most. Placing older ones again is enough.
+- Lights that could also have been there before you came only count if you placed them while the add-on was active, 64 in each chunk at most. These are natural ones, and things like lanterns and candles inside those structures. Placing older ones again is enough.
+- The smash of an ore jock throws you with the same speed, but not quite as far, because Bedrock slows you down sooner.
 - Lights from other add-ons don't keep them away.
 - There are no tags to change all of this with a data pack.
