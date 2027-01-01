@@ -41,7 +41,7 @@ NEARER, ASIDE, ASIDE_TURN = 2, np.array([0.3, 0.02, 0]), -95
 
 def build(pack):
     katana(pack, "dash_katana", "graze_rod")
-    pack.name("quality_of_life.katana.dash", "§r§7Use: cross them and dash through enemies")
+    pack.name("quality_of_life.katana.dash", "§r§7Two of them, use: dash through enemies")
     pack.name("quality_of_life.katana.bleed", "§r§7They bleed for 2 seconds")
     pack.name("quality_of_life.katana.enchantments", "§r§7Its enchantments count for the dash too")
     pack.name("action.quality_of_life.dash_katana", "Dash")

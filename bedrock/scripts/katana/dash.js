@@ -1,4 +1,4 @@
-// A Dash Katana that is crossed with another katana: the player shoots forward behind the blades, through everybody in the way, and nothing hurts them meanwhile. Then they have to rest.
+// A Dash Katana in each hand, crossed in front of the player: they shoot forward behind the blades, through everybody in the way, and nothing hurts them meanwhile. Then they have to rest.
 import { EntityDamageCause as Cause, EquipmentSlot, GameMode, PlayerPermissionLevel, system, world } from "@minecraft/server";
 import { hurry } from "../armor/speed.js";
 import { foodOf } from "../lib/food.js";
@@ -16,7 +16,7 @@ import { showCross, showEnd, showHit, showOpening, showRush, showWay } from "./d
 import { lookAhead, pastSolid, reachOf } from "./dash_way.js";
 import { getsHungry, hasToRest, isTooHungry } from "./guard.js";
 import { isGuarding, setGuarding } from "./guarding.js";
-import { hasTwo, isKatana } from "./pattern.js";
+import { DASH_KATANA, hasPair, isKatana } from "./pattern.js";
 import { isOpen } from "./reach.js";
 import { Rest } from "./rest.js";
 import { HEAVY, isMeant } from "./shove.js";
@@ -107,10 +107,10 @@ function isUnderWater(player) {
 }
 
 /** @param {Player} player */
-const canDash = (player) => hasTwo(player) && isAlive(player) && player.getGameMode() !== GameMode.Spectator && !flying.has(player.id) && !isHeld(player)
+const canDash = (player) => hasPair(player, DASH_KATANA) && isAlive(player) && player.getGameMode() !== GameMode.Spectator && !flying.has(player.id) && !isHeld(player)
     && !player.isSleeping && !player.isGliding && !player.isFlying && !player.isSwimming && !player.hasComponent("minecraft:riding") && !isUnderWater(player);
 
-/** Called when somebody uses a Dash Katana with another katana in the other hand. @param {Player} player */
+/** Called when somebody with two Dash Katanas uses one. @param {Player} player */
 export function dash(player) {
     if (isGuarding(player) || !canDash(player) || hasToRest(player, resting) || isTooHungry(player)) return;
     /** @type {Dash} */

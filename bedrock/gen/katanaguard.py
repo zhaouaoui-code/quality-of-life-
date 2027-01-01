@@ -1,4 +1,4 @@
-"""Two katanas that are crossed to block: how the arms and the blades move, the sparks of a hit, and the sounds.
+"""Two Slash Katanas that are crossed to block: how the arms and the blades move, the sparks of a hit, and the sounds.
 
 The numbers are those of GuardPose of the Java mod, in degrees and blocks. They are given for the right hand, and the left one does the same the other way round.
 """
@@ -56,12 +56,12 @@ def build(pack):
     pack.sound("katanas.block", [{"name": "sounds/random/anvil_land", "volume": 0.3, "pitch": 1.8}], category="player")
     pack.sound("katanas.ready", [{"name": "sounds/block/amethyst/shimmer", "volume": 0.6, "pitch": 1.4}], category="player")
     pack.name("action.quality_of_life.katana", "Cross katanas")
-    pack.name("quality_of_life.katana.guard", "§r§7Use: cross them to block for 2.5 seconds,")
-    pack.name("quality_of_life.katana.shove", "§r§7then throw enemies back")
+    pack.name("quality_of_life.katana.guard", "§r§7Two of them, use: cross them to block")
+    pack.name("quality_of_life.katana.shove", "§r§7for 2.5 seconds, then throw enemies back")
     pack.name("quality_of_life.katana.rests", "Ready again in %s seconds")
     pack.name("quality_of_life.katana.rests_one", "Ready again in 1 second")
     pack.name("quality_of_life.katana.hungry", "You are too hungry")
-    pack.name("quality_of_life.katana.one", "This needs a katana in each hand")
+    pack.name("quality_of_life.katana.same", "You need two of the same katana")
 
 
 def ticks(end, step=0.5):

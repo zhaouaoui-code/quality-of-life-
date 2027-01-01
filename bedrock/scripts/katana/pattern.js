@@ -27,6 +27,8 @@ const patterns = new Map();
 export const holdsTwo = (player) => !isGuarding(player) && hasTwo(player);
 /** Any two do, also one of each. @param {Player} player */
 export const hasTwo = (player) => isKatana(worn(player)) && isKatana(worn(player, EquipmentSlot.Offhand));
+/** Whether a player has one of this kind in each hand. Only two of the same kind can be crossed. @param {Player} player @param {string} katana */
+export const hasPair = (player, katana) => [EquipmentSlot.Mainhand, EquipmentSlot.Offhand].every((slot) => worn(player, slot)?.typeId === katana);
 
 /** @param {Pattern} pattern @param {number} now */
 const goesOn = ({ player, slot, dimension, tick }, now) => now - tick <= PATIENCE && player.isValid && isAlive(player) && player.dimension.id === dimension && player.selectedSlotIndex === slot && holdsTwo(player);

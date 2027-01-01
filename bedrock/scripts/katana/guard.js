@@ -1,4 +1,4 @@
-// A katana in each hand, crossed in front of the player: for a moment they stop what a shield would stop. That costs hunger and wears them out. When the time is over, they shove enemies back, and the player has to rest.
+// A Slash Katana in each hand, crossed in front of the player: for a moment they stop what a shield would stop. That costs hunger and wears them out. When the time is over, they shove enemies back, and the player has to rest.
 import { Difficulty, EffectTypes, EntityDamageCause as Cause, EquipmentSlot, GameMode, system, world } from "@minecraft/server";
 import { wholeDamage } from "../armor/protection.js";
 import { onlyWalk } from "../armor/speed.js";
@@ -15,7 +15,7 @@ import { isAlive, isBoss } from "../lib/who.js";
 import { isStunned } from "../lightning/stun.js";
 import { isGuarding, setGuarding } from "./guarding.js";
 import { endShow, show, showHit, showToOthers } from "./guard_looks.js";
-import { hasTwo } from "./pattern.js";
+import { hasPair, KATANA } from "./pattern.js";
 import { Rest } from "./rest.js";
 import { attackerOf, breaksShields, isBlow, meetsShield, wayTo } from "./shield.js";
 import { bodyOf, shove } from "./shove.js";
@@ -70,7 +70,7 @@ export const resting = new Rest({ property: "quality_of_life:katana_rest", coold
 
 /** What was said last, for tests. @type {Map<string, string>} */
 const said = new Map();
-/** Above the hotbar. @param {Player} player @param {"rests" | "rests_one" | "hungry" | "one"} what @param {string[]} [values] */
+/** Above the hotbar. @param {Player} player @param {"rests" | "rests_one" | "hungry" | "same"} what @param {string[]} [values] */
 export function say(player, what, values) {
     showMessage(player, { translate: `quality_of_life.katana.${what}`, with: values });
     if (TESTING) said.set(player.id, [what, ...values ?? []].join(" "));
@@ -79,7 +79,7 @@ export function say(player, what, values) {
 /** @param {Player} player */
 export const getsHungry = (player) => !isCreative(player) && world.getDifficulty() !== Difficulty.Peaceful;
 /** @param {Player} player */
-const canGuard = (player) => hasTwo(player) && isAlive(player) && player.getGameMode() !== GameMode.Spectator && !player.isSleeping && !isStunned(player);
+const canGuard = (player) => hasPair(player, KATANA) && isAlive(player) && player.getGameMode() !== GameMode.Spectator && !player.isSleeping && !isStunned(player);
 
 /** Says how long it still takes, if somebody has to rest. @param {Player} player @param {Rest} rest */
 export function hasToRest(player, rest) {
@@ -95,7 +95,7 @@ export function isTooHungry(player) {
     return isHungry;
 }
 
-/** Called when somebody uses a katana with another one in the other hand. @param {Player} player */
+/** Called when somebody with two Slash Katanas uses one. @param {Player} player */
 export function cross(player) {
     if (isGuarding(player) || !canGuard(player) || hasToRest(player, resting) || isTooHungry(player)) return;
     guards.set(player.id, {
@@ -266,7 +266,7 @@ function pay(guard, hits) {
         guard.food += lost;
         if (lost) hunger.setCurrentValue(hunger.currentValue - lost);
     }
-    if (!hasTwo(player)) return;
+    if (!hasPair(player, KATANA)) return;
     // Both wear out, also if the first one breaks
     for (const slot of [EquipmentSlot.Mainhand, EquipmentSlot.Offhand]) if (wearOut(player, hits * WEAR, slot)) guard.isBroken = true;
 }

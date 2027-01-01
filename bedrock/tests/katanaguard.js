@@ -1,7 +1,7 @@
 import { Difficulty, Direction, EnchantmentType, EntityDamageCause as Cause, EquipmentSlot, GameMode, InputPermissionCategory, ItemStack, system, world } from "@minecraft/server";
 import { test } from "./harness.js";
 
-const M = "minecraft:", Q = "quality_of_life:", KATANA = `${Q}katana`, COOLDOWN = "quality_of_life_katana";
+const M = "minecraft:", Q = "quality_of_life:", KATANA = `${Q}katana`, DASH = `${Q}dash_katana`, COOLDOWN = "quality_of_life_katana";
 const TICKS = 50, REST = 300;
 const round = (n) => Math.round(n * 100) / 100;
 const { Mainhand, Offhand } = EquipmentSlot;
@@ -18,12 +18,13 @@ const foodOf = (player) => hungerOf(player).currentValue;
 const same = (t, value, expected, message) => t.equal(JSON.stringify(value), JSON.stringify(expected), message);
 
 /** A katana that is worn out so far, with or without an enchantment. */
-function made(damage = 0, enchantment = "", level = 0) {
-    const stack = new ItemStack(KATANA);
+function made(damage = 0, enchantment = "", level = 0, type = KATANA) {
+    const stack = new ItemStack(type);
     if (damage) stack.getComponent("minecraft:durability").damage = damage;
     if (enchantment) stack.getComponent("minecraft:enchantable").addEnchantment({ type: new EnchantmentType(enchantment), level });
     return stack;
 }
+const dashing = () => made(0, "", 0, DASH);
 /** @param {any} player @param {any[]} hands what is in them, or else two new katanas */
 function arm(player, ...hands) {
     const [main, off] = hands.length ? hands : [made(), made()];
@@ -45,6 +46,8 @@ async function look(t, player) {
     return answers.get(player.id);
 }
 const rest = (player, ticks) => player.runCommand(`scriptevent quality_of_life:guard_rest ${ticks}`);
+/** Uses the katana. Simulated players can't do that right after a click, and real ones can. */
+const use = (player) => player.runCommand("scriptevent quality_of_life:guard_use");
 
 /** How many a shove has moved, for whoever did it. The sound comes if it is more than none. @type {Map<string, number>} */
 const shoved = new Map();
@@ -163,6 +166,54 @@ test("what else one can hold", async (t) => {
     t.equal(lossOf(player), 0, "the shield of the game stops it");
 });
 
+test("which two can be crossed", async (t) => {
+    const player = await fighter(t), cow = still(t, "cow", 0, 2);
+    cow.addEffect("health_boost", 20000, { amplifier: 9, showParticles: false });
+    t.set(4, 0, 1, "minecraft:chest");
+    t.set(4, 0, 2, "minecraft:stone");
+    for (const [name, main, off, does] of /** @type {[string, () => any, () => any, string][]} */ ([["two Slash Katanas", made, made, "block"], ["two Dash Katanas", dashing, dashing, "dash"], ["a Slash and a Dash Katana", made, dashing, ""], ["a Dash and a Slash Katana", dashing, made, ""]])) {
+        // Any two cut
+        const losses = [];
+        player.runCommand("scriptevent quality_of_life:katana_next 0");
+        arm(player, main(), off());
+        player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 0, y: 0 } });
+        for (let i = 0; i < 3; i++) {
+            cow.teleport(t.at(0.5, 0, 2.5));
+            await t.wait(12);
+            healthOf(cow).resetToMaxValue();
+            player.lookAtEntity(cow);
+            player.attackEntity(cow);
+            await t.wait(9);
+            losses.push(lossOf(cow));
+        }
+        same(t, losses, [7, 14, 21], `three clicks with ${name}`);
+        cow.teleport(t.at(0.5, 0, -9.5));
+        for (const where of ["in the air", "at a block", "at a chest", "in the air again"]) {
+            rest(player, 0);
+            player.runCommand("scriptevent quality_of_life:dash_rest 0");
+            arm(player, main(), off());
+            hungerOf(player).setCurrentValue(20);
+            const from = { x: where.includes("block") || where.includes("chest") ? 2.5 : 0.5, z: where.includes("chest") ? 1.5 : 2.5 };
+            player.teleport(t.at(from.x, 0, from.z), { rotation: { x: 0, y: from.x > 1 ? -90 : 0 } });
+            await t.wait(12);
+            const used = where.startsWith("in") ? player.useItemInSlot(0) : player.useItemInSlotOnBlock(0, t.at(4, 0, where.includes("chest") ? 1 : 2));
+            await t.wait(3);
+            const { guards, says } = await look(t, player), waits = [COOLDOWN, "quality_of_life_dash_katana"].map((kind) => player.getItemCooldown(kind));
+            await t.wait(14);
+            const far = round(flat(t.relative(player.location), from)), paid = [20 - foodOf(player), ...wearOf(player)], starts = !where.includes("chest");
+            t.log(name, where, { used, guards, says, far, paid, waits });
+            t.equal(guards, starts && does === "block", `whether ${name} block ${where}`);
+            if (where.startsWith("in")) t.near(far, does === "dash" ? 7 : 0, 0.4, `how far one gets with ${name} ${where}`);
+            else t.equal(paid[0], Number(starts && does === "dash"), `what it costs with ${name} ${where}`);
+            t.equal(says, starts && !does ? "same" : undefined, `what it says with ${name} ${where}`);
+            if (!does || !starts) same(t, [paid, waits], [[0, 0, 0], [0, 0]], `what ${name} cost ${where}`);
+            player.selectedSlotIndex = 8;
+            await t.wait(3);
+            player.selectedSlotIndex = 0;
+        }
+    }
+}, { ticks: 1500 });
+
 test("what goes first", async (t) => {
     const player = await fighter(t);
     for (const [type, states, starts] of /** @type {[string, any, boolean][]} */ ([["stone", {}, true], ["grass_block", {}, true], ["chest", {}, false], ["lever", {}, false], ["stone_button", { facing_direction: 1 }, false], ["wooden_door", {}, false], ["wooden_button", { facing_direction: 1 }, false], ["iron_door", {}, true], [`${Q}battery`, {}, false]])) {
@@ -193,7 +244,6 @@ test("on a touch screen only the button counts", async (t) => {
     const player = await fighter(t), seen = [];
     const hooks = [world.beforeEvents.itemUse.subscribe(({ source }) => { if (source.id === player.id) seen.push("use"); }), world.beforeEvents.playerInteractWithBlock.subscribe((event) => { if (event.player.id === player.id) seen.push("block"); })];
     t.cleanup.push(() => world.beforeEvents.itemUse.unsubscribe(hooks[0]), () => world.beforeEvents.playerInteractWithBlock.unsubscribe(hooks[1]));
-    const use = () => player.runCommand("scriptevent quality_of_life:guard_use");
     t.set(0, 0, 2, "minecraft:grass_block");
     await t.wait(3);
     // With a mouse a click on the ground does it
@@ -206,14 +256,14 @@ test("on a touch screen only the button counts", async (t) => {
     player.selectedSlotIndex = 0;
     rest(player, 0);
     system.sendScriptEvent("quality_of_life:coffee_touch", JSON.stringify({ player: player.name }));
-    for (const katanas of [2, 1]) {
-        arm(player, made(), katanas === 2 ? made() : undefined);
+    for (const [katanas, off] of /** @type {[string, any][]} */ ([["two", made()], ["one", undefined], ["one of each", dashing()]])) {
+        arm(player, made(), off);
         for (let i = 0; i < 3; i++) {
             await t.wait(10);
             player.useItemInSlotOnBlock(0, t.at(0, 0, 2));
             await t.wait(1);
             // If the game also says that the same tap used the katana
-            use();
+            use(player);
             await t.wait(3);
             const { guards, says } = await look(t, player);
             t.log("a tap on the ground with", katanas, seen.splice(0), { guards, says });
@@ -225,8 +275,8 @@ test("on a touch screen only the button counts", async (t) => {
         player.useItemInSlot(0);
         await t.wait(2);
         const { guards, says } = await look(t, player);
-        t.equal(guards, katanas === 2, `whether the button does it with ${katanas}`);
-        t.equal(says, katanas === 2 ? undefined : "one", `what the button says with ${katanas}`);
+        t.equal(guards, katanas === "two", `whether the button does it with ${katanas}`);
+        t.equal(says, katanas === "two" ? undefined : "same", `what the button says with ${katanas}`);
         if (guards) {
             player.selectedSlotIndex = 8;
             await t.wait(2);
@@ -239,7 +289,7 @@ test("on a touch screen only the button counts", async (t) => {
     await t.wait(10);
     player.useItemInSlotOnBlock(0, t.at(0, 0, 2));
     await t.wait(4);
-    use();
+    use(player);
     await t.wait(1);
     t.ok(await isOn(t, player), "the button doesn't do it after a tap");
 });
@@ -691,10 +741,14 @@ test("whoever is stunned", async (t) => {
 });
 
 test("what ends it", async (t) => {
-    const player = await fighter(t), container = player.getComponent("minecraft:inventory").container;
+    const player = await fighter(t), container = player.getComponent("minecraft:inventory").container, husk = still(t, "husk", 0, 2);
     const ways = {
         "another slot": () => void (player.selectedSlotIndex = 3),
         "a swap to another katana": () => { container.setItem(4, made()); player.selectedSlotIndex = 4; },
+        "a swap to a Dash Katana": () => { container.setItem(4, dashing()); player.selectedSlotIndex = 4; },
+        "a Dash Katana in the main hand": () => container.setItem(0, dashing()),
+        "a Dash Katana in the other hand": () => player.getComponent("minecraft:equippable").setEquipment(Offhand, dashing()),
+        "two Dash Katanas": () => arm(player, dashing(), dashing()),
         "nothing in the other hand": () => player.getComponent("minecraft:equippable").setEquipment(Offhand, undefined),
         "dropping it": () => void player.dropSelectedItem(),
         "sleeping soundly": undefined,
@@ -708,6 +762,10 @@ test("what ends it", async (t) => {
         await t.wait(2);
         t.ok(!(await isOn(t, player)), `${name} doesn't end it`);
         t.near(player.getItemCooldown(COOLDOWN), REST, 5, `the recharge after ${name}`);
+        // It was in front of them, and isn't stopped any more
+        hit(player, 4, Cause.entityAttack, husk);
+        await t.wait(2);
+        t.equal(lossOf(player), 4, `a hit after ${name}`);
         // New katanas are no way around it
         player.selectedSlotIndex = 0;
         arm(player);
@@ -716,7 +774,7 @@ test("what ends it", async (t) => {
         await t.wait(2);
         t.ok(!(await isOn(t, player)), `others start it again after ${name}`);
     }
-}, { ticks: 900 });
+}, { ticks: 1500 });
 
 test("dying and other dimensions", async (t) => {
     const player = await fighter(t);
@@ -905,6 +963,7 @@ test("no shove if something else ended it", async (t) => {
     const player = await fighter(t), husk = still(t, "husk", 0, 2);
     const ways = {
         "another slot": () => void (player.selectedSlotIndex = 3),
+        "a Dash Katana in the other hand": () => player.getComponent("minecraft:equippable").setEquipment(Offhand, dashing()),
         "a katana that breaks": () => hit(player, 5, Cause.entityAttack, still(t, "zombie", 2, 2)),
         "an axe": () => hit(player, 5, Cause.entityAttack, still(t, "vindicator", -2, 2)),
         "death": () => player.applyDamage(1000, { cause: Cause.void }),
@@ -1127,6 +1186,56 @@ test("whoever hits them goes back a little", async (t) => {
     t.near(far.husk, 1, 0.6, "a husk");
     t.equal(far.iron_golem, 0, "an iron golem");
 });
+
+test("arrows that only touch a side", async (t) => {
+    const player = await brave(t), wrong = [], passes = {}, seen = new Map();
+    const hooks = [world.beforeEvents.entityHurt.subscribe(({ hurtEntity, damageSource: { damagingProjectile: shot } }) => {
+        if (hurtEntity.id !== player.id || !shot?.isValid) return;
+        const speed = shot.getVelocity(), { x, z } = shot.location, all = seen.get(shot.id) ?? { hits: [], passed: false };
+        all.hits.push({ tick: system.currentTick, from: Math.round(Math.atan2(speed.x, -speed.z) * 180 / Math.PI), fast: round(Math.hypot(speed.x, speed.z)), at: [round(x - player.location.x), round(z - player.location.z)] });
+        seen.set(shot.id, all);
+    }), world.afterEvents.entityHurt.subscribe(({ hurtEntity, damageSource: { damagingProjectile: shot } }) => {
+        if (hurtEntity.id === player.id && shot && seen.has(shot.id)) seen.get(shot.id).passed = true;
+    })];
+    t.cleanup.push(() => world.beforeEvents.entityHurt.unsubscribe(hooks[0]), () => world.afterEvents.entityHurt.unsubscribe(hooks[1]));
+    let begins = -Infinity;
+    /** One arrow from somewhere, to a place so far beside the middle of the player. @param {number} angle @param {number} aside @param {number} far @param {boolean} isStraight whether it flies along, or comes from one place */
+    const shoot = async (angle, aside, far, isStraight, fast = 1.6) => {
+        if (system.currentTick - begins > 36) {
+            await cross(t, player);
+            begins = system.currentTick;
+        }
+        player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 0, y: 0 } });
+        const way = angle * Math.PI / 180, back = { x: -Math.sin(way), z: Math.cos(way) }, side = { x: back.z * aside, z: -back.x * aside };
+        const goal = { x: 0.5 + side.x, z: 0.5 + side.z }, from = { x: 0.5 + back.x * far + (isStraight ? side.x : 0), z: 0.5 + back.z * far + (isStraight ? side.z : 0) };
+        const arrow = t.dimension.spawnEntity(`${M}arrow`, t.at(from.x, 1.1, from.z)), long = Math.hypot(goal.x - from.x, goal.z - from.z);
+        arrow.getComponent("minecraft:projectile").shoot({ x: (goal.x - from.x) / long * fast, y: 0.05, z: (goal.z - from.z) / long * fast });
+        const { id } = arrow;
+        for (let i = 0; i < 9 && !seen.get(id); i++) await t.wait(1);
+        await t.wait(4);
+        if (arrow.isValid) arrow.remove();
+        const all = seen.get(id);
+        // Whoever was hurt can't be hurt again for a moment
+        if (all?.passed) {
+            await t.wait(8);
+            healthOf(player).resetToMaxValue();
+        }
+        return all;
+    };
+    for (const angle of [0, 30, 45, 60, 85, -30, -60, -85, 95, 110, 135, 180]) for (const [name, far, isStraight] of /** @type {[string, number, boolean][]} */ ([["along", 5, true], ["from 2", 2, false], ["from 6", 6, false]])) {
+        const found = [];
+        for (const aside of [-0.5, -0.38, -0.2, 0.2, 0.38, 0.5, 0]) {
+            const all = await shoot(angle, aside, far, isStraight);
+            if (all) found.push({ aside, passed: all.passed, hits: all.hits });
+        }
+        passes[`${angle} ${name}`] = `${found.filter(({ passed }) => passed).length}/${found.length}`;
+        t.log(angle, name, found.map(({ aside, passed, hits }) => `${aside}${passed ? " PASSES" : ""} ${hits.map(({ tick, from, fast, at }) => `${tick - hits[0].tick}:${from}deg ${fast} at ${at}`).join(" | ")}`).join("; "));
+        if (Math.abs(angle) < 90 && found.some(({ passed }) => passed)) wrong.push(`${angle} ${name}`);
+        t.ok(found.length >= 5, `only ${found.length} of the arrows ${angle} ${name} hit`);
+    }
+    t.log("so many of the arrows got through", passes);
+    t.equal(wrong.join(), "", "where arrows from the front got through");
+}, { ticks: 9000 });
 
 test("arrows bounce off", async (t) => {
     const player = await brave(t);

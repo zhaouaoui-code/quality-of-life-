@@ -1,4 +1,4 @@
-// Whoever uses a katana while there is another one in the other hand crosses them: a Slash Katana to block, and a Dash Katana to dash.
+// Whoever uses a katana while there is one of the same kind in the other hand crosses them: two Slash Katanas to block, and two Dash Katanas to dash.
 import { system, world } from "@minecraft/server";
 import { screens } from "../coffee/panning.js";
 import { worn } from "../lib/items.js";
@@ -7,7 +7,7 @@ import { ownerOf } from "../lib/who.js";
 import { cross, lookAt, resting, say } from "../katana/guard.js";
 import { dash } from "../katana/dash.js";
 import { isGuarding } from "../katana/guarding.js";
-import { DASH_KATANA, hasTwo, isKatana, KATANA } from "../katana/pattern.js";
+import { DASH_KATANA, hasPair, hasTwo, isKatana, KATANA } from "../katana/pattern.js";
 
 /** @typedef {import("@minecraft/server").Entity} Entity */
 /** @typedef {import("@minecraft/server").Player} Player */
@@ -26,10 +26,10 @@ world.afterEvents.playerLeave.subscribe(({ playerId }) => void busy.delete(playe
 /** @param {Player} player */
 function use(player) {
     if (!player.isValid || isBusy(player)) return;
-    // The one in the main hand decides
-    if (hasTwo(player)) (worn(player)?.typeId === DASH_KATANA ? dash : cross)(player);
+    if (hasPair(player, KATANA)) cross(player);
+    else if (hasPair(player, DASH_KATANA)) dash(player);
     // On a touch screen there is a button for it, no matter what the other hand holds
-    else if (screens.isTouch(player)) say(player, "one");
+    else if (hasTwo(player) || screens.isTouch(player)) say(player, "same");
 }
 
 /** They trade, open, or take what somebody holds. */

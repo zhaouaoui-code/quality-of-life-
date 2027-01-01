@@ -140,9 +140,9 @@ test("a dash on flat ground", async (t) => {
     t.near(again.far, FAR, 0.3, "the second one");
 }, { ticks: 900 });
 
-test("which katana decides", async (t) => {
+test("only two Dash Katanas dash", async (t) => {
     const player = await fighter(t);
-    for (const [name, main, off, dashes, guards] of /** @type {[string, string, string, boolean, boolean][]} */ ([["dash and slash", DASH, SLASH, true, false], ["slash and dash", SLASH, DASH, false, true], ["two slash", SLASH, SLASH, false, true], ["two dash", DASH, DASH, true, false]])) {
+    for (const [name, main, off, dashes, guards] of /** @type {[string, string, string, boolean, boolean][]} */ ([["dash and slash", DASH, SLASH, false, false], ["slash and dash", SLASH, DASH, false, false], ["two slash", SLASH, SLASH, false, true], ["two dash", DASH, DASH, true, false]])) {
         rest(player, 0);
         player.runCommand("scriptevent quality_of_life:guard_rest 0");
         arm(player, made(main), made(off));
@@ -151,10 +151,11 @@ test("which katana decides", async (t) => {
         player.useItemInSlot(0);
         await t.wait(1);
         const answer = await look(t, player);
-        same(t, [answer.dashes, answer.guards], [dashes, guards], name);
+        same(t, [answer.dashes, answer.guards, answer.says], [dashes, guards, dashes || guards ? undefined : "same"], name);
         await t.wait(60);
         const after = await look(t, player);
         t.ok(!after.guards && !after.dashes, `${name}: it goes on`);
+        same(t, [after.rests > 0, after.waits > 0], [guards, dashes], `${name}: what rests`);
         t.log(name, "rests", after.rests, after.waits, t.relative(player.location).z);
     }
     for (const [name, main, off] of [["one", made(), undefined], ["with a sword", made(), new ItemStack("minecraft:iron_sword")], ["in the other hand", undefined, made()]]) {
@@ -169,14 +170,14 @@ test("which katana decides", async (t) => {
     // Each has a recharge of its own
     rest(player, 100);
     player.runCommand("scriptevent quality_of_life:guard_rest 0");
-    arm(player, made(SLASH), made(DASH));
+    arm(player, made(SLASH), made(SLASH));
     await t.wait(3);
     player.useItemInSlot(0);
     await t.wait(1);
     t.ok((await look(t, player)).guards, "the block waits for the dash");
     await t.wait(60);
     rest(player, 0);
-    arm(player, made(DASH), made(SLASH));
+    arm(player);
     await t.wait(3);
     player.useItemInSlot(0);
     await t.wait(1);
@@ -742,7 +743,7 @@ test("who bleeds to death", async (t) => {
 
 test("what it costs", async (t) => {
     const player = await fighter(t);
-    for (const [food, main, off, expected] of /** @type {any[]} */ ([[20, made(), made(), [19, 2, 2, true]], [1, made(), made(SLASH), [0, 2, 2, true]], [0, made(), made(), [0, 0, 0, false]]])) {
+    for (const [food, main, off, expected] of /** @type {any[]} */ ([[20, made(), made(), [19, 2, 2, true]], [1, made(), made(), [0, 2, 2, true]], [0, made(), made(), [0, 0, 0, false]]])) {
         player.getComponent("minecraft:player.saturation").setCurrentValue(0);
         player.addEffect("hunger", 1);
         await dash(t, player, { food, main, off, ticks: 3, goes: false });
@@ -768,7 +769,7 @@ test("what it costs", async (t) => {
     t.ok(worn < 30, "Unbreaking does nothing");
     // Another slot on the way: the katanas with which it began wear out, and no other ones
     const bag = player.getComponent("minecraft:inventory").container;
-    for (const [name, other] of [["an apple", new ItemStack("minecraft:apple")], ["another katana", made()], ["nothing", undefined]]) {
+    for (const [name, other] of [["an apple", new ItemStack("minecraft:apple")], ["another katana", made()], ["a Slash Katana", made(SLASH)], ["nothing", undefined]]) {
         const husk = still(t, "husk", 0, 4);
         bag.setItem(4, other);
         const turned = await dash(t, player, { ticks: 20, each: (i) => { if (i === 0) player.selectedSlotIndex = 4; } });
@@ -781,7 +782,16 @@ test("what it costs", async (t) => {
         t.ok(!wornToo, "another katana is worn");
         husk.remove();
     }
-}, { ticks: 900 });
+    // And another one in the other hand
+    for (const [name, other] of [["a Slash Katana", made(SLASH)], ["nothing", undefined]]) {
+        const husk = still(t, "husk", 0, 4);
+        const turned = await dash(t, player, { ticks: 20, each: (i) => { if (i === 0) player.getComponent("minecraft:equippable").setEquipment(Offhand, other); } });
+        t.log(`with ${name} in the other hand`, turned.far, wearOf(player), lossOf(husk));
+        t.near(turned.far, FAR, 0.3, `the way with ${name} in the other hand`);
+        t.ok(lossOf(husk) > 0, `it cuts nobody with ${name} in the other hand`);
+        husk.remove();
+    }
+}, { ticks: 1200 });
 
 test("creative and peaceful", async (t) => {
     const builder = await fighter(t, { mode: GameMode.Creative }), player = await fighter(t, { x: 10 });
@@ -1113,7 +1123,7 @@ async function fight(t, main, off, { dashes = false, blocks = false } = {}) {
     const left = husks.filter((husk) => husk.isValid && healthOf(husk)?.currentValue > 0).length;
     return { seconds: round((system.currentTick - start) / 20), lost: lossOf(player), left };
 }
-for (const [name, main, off, options] of /** @type {any[]} */ ([["two Slash Katanas", SLASH, SLASH, { blocks: true }], ["two Dash Katanas", DASH, DASH, { dashes: true }], ["a Dash and a Slash Katana", DASH, SLASH, { dashes: true }], ["two katanas without crossing them", SLASH, SLASH, {}]])) {
+for (const [name, main, off, options] of /** @type {any[]} */ ([["two Slash Katanas", SLASH, SLASH, { blocks: true }], ["two Dash Katanas", DASH, DASH, { dashes: true }], ["one of each, which nobody can cross", DASH, SLASH, {}]])) {
     test(`six husks against ${name}`, async (t) => {
         const result = await fight(t, main, off, options);
         t.log("fight:", result);
