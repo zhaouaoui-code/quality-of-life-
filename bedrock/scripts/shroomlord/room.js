@@ -11,11 +11,11 @@ import { add } from "../lib/vectors.js";
 const blocks = (names) => names.trim().split(/\s+/).map((name) => (name.includes(":") ? name : `minecraft:${name}`));
 
 const LIQUIDS = blocks("water flowing_water lava flowing_lava");
-/** Plants that the Shroomlord can't be kept from by. */
+/** Plants and webs that the Shroomlord can't be kept from by. */
 const WEAK = new Set(blocks(`
     quality_of_life:slowing_roots quality_of_life:thorny_roots red_mushroom_block brown_mushroom_block mushroom_stem red_mushroom brown_mushroom
     dandelion golden_dandelion poppy blue_orchid allium azure_bluet red_tulip orange_tulip white_tulip pink_tulip oxeye_daisy cornflower lily_of_the_valley wither_rose torchflower
-    open_eyeblossom closed_eyeblossom short_grass tall_grass fern large_fern bush short_dry_grass tall_dry_grass deadbush firefly_bush sweet_berry_bush vine
+    open_eyeblossom closed_eyeblossom short_grass tall_grass fern large_fern bush short_dry_grass tall_dry_grass deadbush firefly_bush sweet_berry_bush vine web
     crimson_fungus warped_fungus crimson_roots warped_roots nether_sprouts`));
 /** @param {string} type */
 export const isWeak = (type) => WEAK.has(type) || type.endsWith("_leaves") || type.endsWith("_leaves_flowered");
@@ -33,16 +33,20 @@ function body(feet, side, high) {
     return new BlockVolume({ x: feet.x - around, y: feet.y, z: feet.z - around }, { x: feet.x + around, y: feet.y + high - 1, z: feet.z + around });
 }
 
-/** Whether somebody would bump into a block. What only covers the ground, like a carpet, doesn't count. @param {Dimension} dimension @param {Vector3} place */
-function isInTheWay(dimension, place) {
-    return dimension.getBlockFromRay({ x: place.x + 0.5, y: place.y + 0.999, z: place.z + 0.5 }, { x: 0, y: -1, z: 0 }, { maxDistance: 0.9, includePassableBlocks: false, includeLiquidBlocks: false }) !== undefined;
+/** How high the solid part of a block is that one comes upon from above, from 0 to 1. 0 if there is none. @param {Dimension} dimension @param {Vector3} place @param {number} from */
+function topOf(dimension, place, from) {
+    const hit = dimension.getBlockFromRay({ x: place.x + 0.5, y: place.y + from, z: place.z + 0.5 }, { x: 0, y: -1, z: 0 }, { maxDistance: 1, includePassableBlocks: false, includeLiquidBlocks: false });
+    return hit?.block.y === place.y ? hit.faceLocation.y : 0;
 }
+
+/** Whether somebody would bump into a block. What only covers the ground, like a carpet, doesn't count. @param {Dimension} dimension @param {Vector3} place */
+const isInTheWay = (dimension, place) => topOf(dimension, place, 0.999) > 0.1;
 
 /** Whether the top of a block carries somebody. @param {Dimension} dimension @param {Vector3} place */
 export function isGround(dimension, place) {
     const block = blockAt(dimension, place);
     if (!block || block.isAir || block.isLiquid || block.typeId.endsWith("_leaves") || DANGEROUS.has(block.typeId)) return false;
-    return dimension.getBlockFromRay({ x: place.x + 0.5, y: place.y + 1.01, z: place.z + 0.5 }, { x: 0, y: -1, z: 0 }, { maxDistance: 0.14, includePassableBlocks: false, includeLiquidBlocks: false }) !== undefined;
+    return topOf(dimension, place, 1.01) > 0.86;
 }
 
 /**

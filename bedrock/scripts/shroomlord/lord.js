@@ -29,13 +29,15 @@ const SIDE = 3, HIGH = 4;
 const HALF_WIDTH = 0.9;
 const EYES = 2.1;
 const SPEED = 0.25, ANGRY_SPEED = 0.3;
+/** How far he turns in a tick while he stands, in degrees. */
+const TURN = 15;
 /** In blocks. */
 const SIGHT = 40;
 const SPORE_RANGE = 24;
 /** Like those of an iron golem, his fists do not always hit equally hard, but never harder than the 8 of a wither's skull. He has to be beatable in iron armor. */
 const DAMAGE = 7, DAMAGE_SPREAD = 1;
 /** They throw his victim away and up into the air. */
-const PUSH = 0.95, LIFT = 0.65;
+const PUSH = 0.95, LIFT = 0.6;
 /** How far his fists reach, from his edge, and how much further when they come down, so that whoever only took a small step back is still hit. */
 const FIST_REACH = 1.3, FIST_MARGIN = 0.4;
 /** In ticks, from the start of an attack to the next one of its kind. */
@@ -44,6 +46,8 @@ const SPORE_PAUSE = 120, ANGRY_SPORE_PAUSE = 90, SMASH_PAUSE = 60;
 const SPORES = 3, ANGRY_SPORES = 5;
 /** Between one spore and the next, in radians. */
 const SPREAD = 7 * Math.PI / 180;
+/** And how far apart they start, in blocks. */
+const GAP = 0.6;
 /** Ticks after which his fists are on the ground. Whoever sees them go up has enough time to step back. */
 const HIT_TICK = 12;
 /** Ticks of growing until he roars, and of coming out after which he can be hurt again. */
@@ -71,6 +75,9 @@ const SPREADING_TICKS = 8, BURST_REACH = 8;
 const MOST_BURST_DAMAGE = 6, LEAST_BURST_DAMAGE = 2;
 const NAUSEA = 200;
 const ARMOR = 4;
+const HOLDING = ["minecraft:web", "minecraft:sweet_berry_bush"];
+/** How long each breath of the roots on the ground slows somebody down, in ticks. They do nothing to him. */
+const ROOTS = 10;
 /** How long he goes after an animal that hurt him, in ticks. */
 const GRUDGE = 200;
 
@@ -212,6 +219,7 @@ class Lord {
         if (this.act !== Act.AWAKENING) this.choose();
         this.behave();
         if (!entity.isValid) return;
+        if (this.act === Act.CHARGING || this.act === Act.CALLING || this.act === Act.SMASHING && this.ticks < HIT_TICK || this.act === Act.NONE && this.target && this.isInReach(this.target, 0)) this.turn();
         if (this.stems.tick(this.dimension) || this.age % 20 === 0) this.save();
         this.callPause = this.target ? this.callPause - 1 : Math.max(this.callPause, FIRST_CALL);
         this.walk();
@@ -222,6 +230,16 @@ class Lord {
         const movement = this.entity.getComponent("minecraft:movement");
         const speed = this.act !== Act.NONE || this.target && this.isInReach(this.target, 0) ? 0 : this.isAngry ? ANGRY_SPEED : SPEED;
         if (movement && Math.abs(movement.currentValue - speed) > 0.001) movement.setCurrentValue(speed);
+    }
+
+    /** Turns to his target while he stands still. */
+    turn() {
+        if (!this.target?.isValid) return;
+        const way = { x: this.target.location.x - this.location.x, z: this.target.location.z - this.location.z };
+        if (Math.hypot(way.x, way.z) < 0.1) return;
+        const { x, y } = this.entity.getRotation();
+        const left = ((Math.atan2(-way.x, way.z) * 180 / Math.PI - y) % 360 + 540) % 360 - 180;
+        if (Math.abs(left) > 2) this.entity.setRotation({ x, y: y + Math.sign(left) * Math.min(Math.abs(left), TURN) });
     }
 
     /** @param {Entity | undefined} entity */
@@ -388,6 +406,8 @@ class Lord {
 
     /** Where he gets no further he tears down what he can, and walks straight ahead. @param {Entity} target */
     push(target) {
+        // These don't stop him, but would slow him down.
+        if (this.age % 4 === 0 && this.isHeld()) this.tearDown();
         const { x, z } = this.entity.getVelocity();
         this.still = Math.hypot(x, z) < 0.03 ? this.still + 1 : 0;
         if (this.still < 5) return;
@@ -395,6 +415,13 @@ class Lord {
         const way = { x: target.location.x - this.location.x, z: target.location.z - this.location.z };
         const far = Math.hypot(way.x, way.z);
         if (far > 1 && this.entity.isOnGround) this.entity.applyImpulse({ x: way.x / far * 0.08, y: 0, z: way.z / far * 0.08 });
+    }
+
+    /** Whether he is in something that holds others. */
+    isHeld() {
+        const { center, extent } = this.entity.getAABB();
+        const body = new BlockVolume(floor({ x: center.x - extent.x, y: center.y - extent.y, z: center.z - extent.z }), floor(add(center, extent)));
+        return this.dimension.containsBlock(body, { includeTypes: HOLDING }, true);
     }
 
     /** @param {Entity} target @param {number} margin */
@@ -434,8 +461,10 @@ class Lord {
         cloud(dimension, mouth, GLOW[this.kind], { amount: 30, size: 1.8, wide: 0.4, high: 0.3 });
         poof(dimension, mouth, { amount: 10, wide: 0.2, high: 0.2, speed: 0.08 });
         for (let i = 0; i < (this.isAngry ? ANGRY_SPORES : SPORES); i++) {
-            const turn = Math.ceil(i / 2) * (i % 2 ? -1 : 1) * SPREAD;
-            shoot(this, this.kind, mouth, {
+            const side = Math.ceil(i / 2) * (i % 2 ? -1 : 1), turn = side * SPREAD;
+            // Next to each other, or they would burst at each other.
+            const beside = add(mouth, { x: way.z / far * side * GAP, y: 0, z: -way.x / far * side * GAP });
+            shoot(this, this.kind, sees(dimension, mouth, beside) ? beside : mouth, {
                 x: straight.x * Math.cos(turn) + straight.z * Math.sin(turn),
                 y: straight.y + (i ? 0.04 * distance(mouth, to) * Math.random() : 0),
                 z: straight.z * Math.cos(turn) - straight.x * Math.sin(turn),
@@ -655,7 +684,9 @@ world.beforeEvents.entityHurt.subscribe((event) => {
 }, { entityFilter: { type: LORD } });
 
 world.beforeEvents.effectAdd.subscribe((event) => {
-    if (event.entity.typeId === LORD && event.effectType.includes("poison")) event.cancel = true;
+    if (event.entity.typeId !== LORD) return;
+    const effect = event.effectType.toLowerCase();
+    if (effect.includes("poison") || effect.includes("slowness") && event.duration <= ROOTS) event.cancel = true;
 });
 
 /**

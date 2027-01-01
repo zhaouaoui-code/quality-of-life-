@@ -31,6 +31,7 @@ def build(pack):
         "rarity": "epic",
         # Keeps what it was before it broke, with its name and its trim
         "storage_item": {"max_slots": 1, "allow_nested_storage_items": False, "allowed_items": [full(NAME)]},
+        "storage_weight_limit": {"max_weight_limit": 64},
     }, category="equipment", name=f"{title}\\n§r§c{broken}", hidden=True)
     pack.name("quality_of_life.spore_chestplate.broken", broken)
     pack.sound("spore_chestplate.help", ["sounds/block/beacon/power1", "sounds/block/beacon/power2", "sounds/block/beacon/power3"], "player", volume=0.6, pitch=1.6)

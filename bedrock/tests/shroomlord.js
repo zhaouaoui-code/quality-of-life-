@@ -41,6 +41,18 @@ function watchHurt(t, entity) {
     t.cleanup.push(() => world.afterEvents.entityHurt.unsubscribe(hook));
     return found;
 }
+/** What the spores hit. */
+function watchSpores(t) {
+    const found = [];
+    const body = world.afterEvents.projectileHitEntity.subscribe((e) => {
+        if (e.dimension.id === t.dimension.id && Math.hypot(e.location.x - t.origin.x, e.location.z - t.origin.z) < 60) found.push([e.projectile?.typeId, "hits", e.getEntityHit()?.entity?.typeId, short(t.relative(e.location))]);
+    });
+    const block = world.afterEvents.projectileHitBlock.subscribe((e) => {
+        if (Math.hypot(e.location.x - t.origin.x, e.location.z - t.origin.z) < 60) found.push([e.projectile?.typeId, "hits", e.getBlockHit()?.block?.typeId, short(t.relative(e.location))]);
+    });
+    t.cleanup.push(() => world.afterEvents.projectileHitEntity.unsubscribe(body), () => world.afterEvents.projectileHitBlock.unsubscribe(block));
+    return found;
+}
 const keepAlive = (t, player) => {
     const id = system.runInterval(() => {
         if (player.isValid) player.getComponent("minecraft:health").resetToMaxValue();
@@ -49,10 +61,29 @@ const keepAlive = (t, player) => {
     return () => system.clearRun(id);
 };
 
+test("look: rays", async (t) => {
+    const ray = (place, way, maxDistance, options = {}) => {
+        const hit = t.dimension.getBlockFromRay(place, way, { maxDistance, includePassableBlocks: false, includeLiquidBlocks: false, ...options });
+        return hit ? [hit.block.typeId.replace("minecraft:", ""), short(t.relative(hit.block.location)), short(hit.faceLocation)] : "nothing";
+    };
+    const down = { x: 0, y: -1, z: 0 };
+    for (const far of [0.005, 0.14, 0.5, 0.99, 1, 1.5, 2]) t.log("onto grass from 0.01 above", far, ray(t.at(0.5, 0.01, 0.5), down, far));
+    for (const far of [5, 5.3, 5.49, 5.51, 5.8, 6, 7]) t.log("onto grass from 5.5 above", far, ray(t.at(0.5, 5.5, 0.5), down, far));
+    t.set(1, 0, 0, "minecraft:poppy");
+    t.set(2, 0, 0, "minecraft:white_carpet");
+    t.set(3, 0, 0, "minecraft:oak_leaves");
+    t.set(4, 0, 0, "minecraft:web");
+    t.set(5, 0, 0, "quality_of_life:slowing_roots");
+    t.set(6, 0, 0, "minecraft:snow_layer", { height: 2 });
+    for (let x = 0; x <= 6; x++) t.log("down through", t.block(x, 0, 0).typeId, ray(t.at(x + 0.5, 0.999, 0.5), down, 1));
+    t.fill(10, 0, -2, 10, 3, 2, "minecraft:stone");
+    for (const far of [1.4, 1.49, 1.51, 1.9, 2, 2.1]) t.log("towards a wall 1.5 away", far, ray(t.at(8.5, 1.5, 0.5), { x: 1, y: 0, z: 0 }, far));
+});
+
 test("the hut", async (t) => {
-    world.structureManager.placeJigsawStructure("quality_of_life:mushroom_hut", t.dimension, t.at(0, 20, 0), { ignoreStartHeight: true });
+    world.structureManager.placeJigsawStructure("quality_of_life:mushroom_hut", t.dimension, t.at(0, 130, 0), { ignoreStartHeight: true });
     await t.wait(5);
-    const hearts = [...t.dimension.getBlocks(new BlockVolume(t.at(-35, 0, -35), t.at(35, 70, 35)), { includeTypes: [HEART] }, true).getBlockLocationIterator()];
+    const hearts = [...t.dimension.getBlocks(new BlockVolume(t.at(-35, 110, -35), t.at(35, 180, 35)), { includeTypes: [HEART] }, true).getBlockLocationIterator()];
     t.equal(hearts.length, 1, "hearts");
     const heart = hearts[0];
     const count = (type) => [...t.dimension.getBlocks(new BlockVolume({ x: heart.x - 13, y: heart.y - 2, z: heart.z - 13 }, { x: heart.x + 13, y: heart.y + 19, z: heart.z + 13 }), { includeTypes: [type] }, true).getBlockLocationIterator()];
@@ -81,7 +112,7 @@ test("the hut", async (t) => {
     await t.wait(10);
     player.useItemInSlotOnBlock(0, heart, Direction.Up);
     await t.wait(5);
-    const [lord] = t.entities(LORD);
+    const [lord] = t.entities(LORD, 200);
     t.ok(lord, "nobody awakens in the hut");
     t.log("he stands", short(lord.location), "heart", heart);
 }, { ticks: 400 });
@@ -90,9 +121,14 @@ test("the heart brings him to life", async (t) => {
     const player = t.player(0, 0, -4);
     player.setItem(new ItemStack(CAP, 5), 0, true);
     await t.wait(10);
+    const events = [];
+    const hook = world.beforeEvents.playerInteractWithBlock.subscribe((e) => void (e.player.id === player.id && events.push([e.isFirstEvent, e.block.typeId, e.itemStack?.typeId])));
+    t.cleanup.push(() => world.beforeEvents.playerInteractWithBlock.unsubscribe(hook));
     const use = async (block = [0, 1, 0]) => {
-        player.useItemInSlotOnBlock(0, t.at(...block), Direction.Up);
+        events.length = 0;
+        const used = player.useItemInSlotOnBlock(0, t.at(...block), Direction.Up);
         await t.wait(6);
+        t.log("used", used, events);
     };
     const nothing = (why) => {
         t.equal(t.entities(LORD).length, 0, `Shroomlords ${why}`);
@@ -200,7 +236,7 @@ test("his fists", async (t) => {
     await t.wait(20);
     const hurt = watchHurt(t, player);
     for (let i = 0; i < 3; i++) {
-        player.teleport(t.at(0.5, 0, -2.2));
+        player.teleport({ ...lord.location, z: lord.location.z - 2.6 });
         player.getComponent("minecraft:health").resetToMaxValue();
         await t.wait(3);
         const before = lord.location;
@@ -223,13 +259,13 @@ test("his fists", async (t) => {
         await t.wait(10);
     }
     // Whoever steps back in time isn't hit.
-    player.teleport(t.at(0.5, 0, -2.2));
+    player.teleport({ ...lord.location, z: lord.location.z - 2.6 });
     await t.wait(3);
     hurt.length = 0;
     tell(lord, "next_smash", 0);
     await t.until(() => act(lord) === 4, 20, "he does not lift his fists again");
     await t.wait(4);
-    player.teleport(t.at(0.5, 0, -6.5));
+    player.teleport({ ...lord.location, z: lord.location.z - 4 });
     await t.wait(20);
     t.equal(hurt.length, 0, "hits although the player stepped back");
 }, { ticks: 600 });
@@ -239,14 +275,16 @@ for (const [kind, name] of KINDS.entries()) {
         const player = t.player(0, 0, -10);
         await t.wait(10);
         const lord = await grown(t, 0, 0);
-        const hurt = watchHurt(t, player);
+        await t.wait(6);
+        const hurt = watchHurt(t, player), hits = watchSpores(t);
         tell(lord, "spores", kind);
         await t.wait(13);
         const flying = t.entities("quality_of_life:shroomlord_spore");
         t.log("spores", flying.map((s) => [short(t.relative(s.location)), s.getProperty("quality_of_life:kind")]));
         t.equal(flying.length, 3, "spores in the air");
-        await t.until(() => hurt.length, 30, "no spore hits");
+        for (let i = 0; i < 30 && !hurt.length; i++) await t.wait(1);
         await t.wait(3);
+        t.log("hits", hits);
         const first = hurt.find(({ cause }) => cause === "projectile");
         t.log("hurt", hurt, "player", short(t.relative(player.location)), player.getEffects().map((e) => [e.typeId, e.duration, e.amplifier]), "fire", player.getComponent("minecraft:onfire")?.onFireTicksRemaining);
         t.near(first?.damage ?? 0, 3, 0.01, "damage of a spore");
@@ -293,6 +331,7 @@ test("he calls mushlings", async (t) => {
     const hurt = watchHurt(t, player);
     const lord = await grown(t, 0, 0);
     const all = () => KINDS.flatMap((kind) => t.entities(`quality_of_life:angry_${kind}_mushling`));
+    await t.wait(8);
     tell(lord, "call", 0);
     await t.until(() => act(lord) === 7, 20, "he does not call");
     t.equal(all().length, 0, "mushlings before his arms are up");
@@ -444,9 +483,18 @@ test("how he dies", async (t) => {
     t.near(before - t.health(lord), 10 * (1 - 0.8 / 25), 0.05, "what armor leaves of 10 damage");
     t.log("hurt", mine);
     await t.wait(12);
+    const effects = [];
+    const hook = world.beforeEvents.effectAdd.subscribe((e) => void (e.entity.id === lord.id && effects.push([e.effectType, e.duration])));
+    t.cleanup.push(() => world.beforeEvents.effectAdd.unsubscribe(hook));
     lord.addEffect("poison", 100);
+    lord.addEffect("slowness", 10, { amplifier: 4 });
     await t.wait(3);
+    t.log("effects", effects, lord.getEffects().map((e) => e.typeId));
     t.equal(lord.getEffect("poison"), undefined, "poison");
+    t.equal(lord.getEffect("slowness"), undefined, "what roots do to him");
+    lord.addEffect("slowness", 20, { amplifier: 1 });
+    await t.wait(2);
+    t.ok(lord.getEffect("slowness"), "slowness from a potion does nothing");
     lord.applyDamage(5, { cause: EntityDamageCause.fire });
     await t.wait(2);
     t.log("after fire", t.health(lord));
@@ -601,9 +649,9 @@ test("the chestplate recovers", async (t) => {
     await t.wait(4);
     t.equal(player.getEffects().length, 1, "effects at first");
     // A minute isn't enough, one has to feel better too.
-    for (let i = 0; i < 124; i++) {
+    for (let i = 0; i < 1240; i++) {
         set(3);
-        await t.wait(10);
+        await t.wait(1);
     }
     t.equal(player.getEffects().length, 0, "effects after a minute without getting better");
     set(10);
@@ -635,7 +683,8 @@ test("the chestplate breaks and is repaired", async (t) => {
         player.getComponent("minecraft:health").resetToMaxValue();
         player.applyDamage(i === 3 ? 12 : 4, { cause: EntityDamageCause.entityAttack });
         await t.wait(12);
-        states.push(worn()?.getComponent("minecraft:durability").damage ?? "gone");
+        const now = worn();
+        states.push(now ? now.getComponent("minecraft:durability").damage : "gone");
     }
     t.log("damage of it", states);
     t.equal(worn(), undefined, "what is worn");
@@ -644,7 +693,9 @@ test("the chestplate breaks and is repaired", async (t) => {
     const at = Array.from({ length: bag.size }, (_, i) => i).find((i) => bag.getItem(i)?.typeId === BROKEN);
     const broken = bag.getItem(at);
     const inside = broken.getComponent("minecraft:inventory")?.container;
-    t.log("broken", broken.nameTag, broken.getComponent("minecraft:durability").damage, "inside", inside ? [inside.size, inside.getItem(0)?.typeId, inside.getItem(0)?.nameTag, inside.getItem(0)?.getComponent("minecraft:durability").damage] : "nothing");
+    const kept = inside?.getItem(0);
+    t.log("broken", broken.nameTag, broken.getComponent("minecraft:durability").damage, "inside", inside ? [inside.size, kept?.typeId, kept?.nameTag, kept?.getComponent("minecraft:durability").damage] : "nothing");
+    t.equal(kept?.typeId, CHESTPLATE, "what it was before");
     t.equal(broken.nameTag, "Old friend", "its name");
     t.equal(broken.getComponent("minecraft:durability").damage, 591, "its damage");
     // Nobody can wear it.
@@ -673,7 +724,8 @@ test("the chestplate breaks when its wearer dies", async (t) => {
     await t.wait(5);
     player.applyDamage(1000, { cause: EntityDamageCause.entityAttack });
     await t.wait(10);
-    t.log("items", t.entities("minecraft:item").map((e) => e.getComponent("minecraft:item").itemStack).map((s) => [s.typeId, s.getComponent("minecraft:durability")?.damage]));
+    const stacks = t.entities("minecraft:item").map((e) => e.getComponent("minecraft:item").itemStack);
+    t.log("items", stacks.map((s) => [s.typeId, s.getComponent("minecraft:durability")?.damage]));
     t.equal(t.dropped(BROKEN) + t.dropped(CHESTPLATE), 1, "what is left of it");
 });
 
