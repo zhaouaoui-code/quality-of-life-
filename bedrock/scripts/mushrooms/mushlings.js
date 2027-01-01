@@ -1,8 +1,9 @@
-// Broken mushrooms sometimes turn into a mushling instead of dropping an item.
-import { system, world } from "@minecraft/server";
+// Mushlings: broken mushrooms sometimes turn into one instead of dropping an item, and they run away from everybody.
+import { GameMode, system, world } from "@minecraft/server";
 import { mayBuild } from "../lib/items.js";
 import { blockAt, playSound, showParticle } from "../lib/places.js";
 import { TESTING } from "../lib/testing.js";
+import { everyPlayer } from "../lib/ticks.js";
 import { middle } from "../lib/vectors.js";
 
 /** What each mushroom turns into, and how it sounds and looks when it breaks. */
@@ -39,6 +40,25 @@ function turnIntoMushling(dimension, location, mushroom) {
     showParticle(dimension, about.bits, center);
     dimension.spawnEntity(about.mushling, { ...center, y: location.y }, { initialRotation: Math.random() * 360 - 180 });
 }
+
+/** Mobs of Bedrock don't run away from players in creative mode, so something invisible goes along with these, see gen/mushrooms.py. @type {Map<string, import("@minecraft/server").Entity>} */
+const scares = new Map();
+const SCARE_DISTANCE = 8;
+
+everyPlayer(10, (player) => {
+    const isNear = player.getGameMode() === GameMode.Creative
+        && player.dimension.getEntities({ location: player.location, maxDistance: SCARE_DISTANCE + 2, families: ["mushling"], closest: 1 }).length > 0;
+    const scare = scares.get(player.id);
+    if (scare?.isValid) {
+        if (isNear) scare.teleport(player.location, { dimension: player.dimension });
+        else scare.remove();
+    } else if (isNear) scares.set(player.id, player.dimension.spawnEntity("quality_of_life:mushling_scare", player.location));
+});
+world.afterEvents.playerLeave.subscribe(({ playerId }) => {
+    const scare = scares.get(playerId);
+    if (scare?.isValid) scare.remove();
+    scares.delete(playerId);
+});
 
 if (TESTING) {
     system.afterEvents.scriptEventReceive.subscribe(({ id, message }) => {

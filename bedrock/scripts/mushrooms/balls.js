@@ -5,13 +5,14 @@ import { playSound, showParticle } from "../lib/places.js";
 import { SIDES, add, floor } from "../lib/vectors.js";
 import { isPlayer } from "../lib/who.js";
 import { Ground, SLOWING_ROOTS, THORNY_ROOTS } from "./ground.js";
+import { growGarden, growNether } from "./growth.js";
 import { growRoots } from "./roots.js";
 
 /** @typedef {import("@minecraft/server").Dimension} Dimension */
 /** @typedef {import("@minecraft/server").Entity} Entity */
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
 
-/** @type {Map<string, {particles: string[], grow: (dimension: Dimension, center: Vector3) => void}>} */
+/** @type {Map<string, {particles: string[], grow: (dimension: Dimension, center: Vector3, thrower?: Entity) => void}>} */
 const BALLS = new Map([
     ["quality_of_life:brown_spore_ball", {
         particles: ["quality_of_life:brown_mushroom_bits", "quality_of_life:brown_spore_puff", "quality_of_life:brown_spore_ring"],
@@ -20,6 +21,14 @@ const BALLS = new Map([
     ["quality_of_life:warped_spore_ball", {
         particles: ["quality_of_life:warped_mushroom_bits", "quality_of_life:warped_spore_puff", "quality_of_life:warped_spore_ring"],
         grow: (dimension, center) => growRoots(dimension, center, THORNY_ROOTS),
+    }],
+    ["quality_of_life:red_spore_ball", {
+        particles: ["quality_of_life:red_mushroom_bits", "quality_of_life:red_spore_puff", "quality_of_life:red_spore_ring"],
+        grow: growGarden,
+    }],
+    ["quality_of_life:crimson_spore_ball", {
+        particles: ["quality_of_life:crimson_mushroom_bits", "quality_of_life:crimson_spore_puff", "quality_of_life:crimson_spore_ring"],
+        grow: growNether,
     }],
 ]);
 /** @type {Record<Direction, Vector3>} */
@@ -55,5 +64,5 @@ function burst(type, dimension, center, place, thrower) {
     playSound(dimension, "dig.fungus", center, { volume: 1.5, pitch: 0.7 });
     playSound(dimension, "wind_charge.burst", center, { volume: 0.4, pitch: 1.6 });
     // In adventure mode nobody may change the world.
-    if (!thrower || !isPlayer(thrower) || mayBuild(/** @type {import("@minecraft/server").Player} */ (thrower))) ball.grow(dimension, new Ground(dimension).drop(place));
+    if (!thrower || !isPlayer(thrower) || mayBuild(/** @type {import("@minecraft/server").Player} */ (thrower))) ball.grow(dimension, new Ground(dimension).drop(place), thrower);
 }

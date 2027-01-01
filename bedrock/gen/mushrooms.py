@@ -15,6 +15,7 @@ SPORE_CHESTPLATE_HELP = f"item.{NS}.mushroom_tissue.help"
 
 def build(pack):
     mushling_looks(pack)
+    scare(pack)
     for kind in TYPES:
         mushling(pack, kind)
         spores(pack, kind)
@@ -23,7 +24,7 @@ def build(pack):
     looks.cap_model(pack)
     looks.ball_models(pack)
     looks.particles(pack, TYPES)
-    pack.item("mushroom_tissue", {"max_stack_size": 64}, name=f"{pack.java_name('item', 'mushroom_tissue')}\\n§7{pack.java_names[SPORE_CHESTPLATE_HELP]}")
+    pack.item("mushroom_tissue", {"max_stack_size": 64}, name=f"{pack.java_name('item', 'mushroom_tissue')}\\n§r§7{pack.java_names[SPORE_CHESTPLATE_HELP]}")
     for name in ROOTS:
         roots(pack, name)
 
@@ -123,8 +124,8 @@ def mushling(pack, kind):
                 "minecraft:behavior.panic": {"priority": 1, "speed_multiplier": 1.4},
                 "minecraft:behavior.avoid_mob_type": {
                     "priority": 2, "max_dist": 8, "max_flee": 16, "walk_speed_multiplier": 1.2, "sprint_speed_multiplier": 1.2, "ignore_visibility": True,
-                    "entity_types": [{"filters": {"test": "is_family", "subject": "other", "value": "player"}, "max_dist": 8,
-                                      "walk_speed_multiplier": 1.2, "sprint_speed_multiplier": 1.2}],
+                    "entity_types": [{"filters": {"any_of": [{"test": "is_family", "subject": "other", "value": family} for family in ("player", "mushling_scare")]},
+                                      "max_dist": 8, "walk_speed_multiplier": 1.2, "sprint_speed_multiplier": 1.2}],
                 },
                 "minecraft:behavior.random_stroll": {"priority": 4, "speed_multiplier": 1},
                 "minecraft:behavior.random_look_around": {"priority": 5},
@@ -133,6 +134,42 @@ def mushling(pack, kind):
                 "minecraft:entity_spawned": {"add": {"component_groups": [f"{NS}:adult"]}},
                 "minecraft:entity_born": {"add": {"component_groups": [f"{NS}:baby"]}},
                 "minecraft:ageable_grow_up": {"remove": {"component_groups": [f"{NS}:baby"]}, "add": {"component_groups": [f"{NS}:adult"]}},
+            },
+        },
+    })
+
+
+def scare(pack):
+    """Bedrock lets no mob run away from a player in creative mode. So this invisible thing goes along with such a player while mushlings are near, and they run away from it."""
+    name = "mushling_scare"
+    pack.name(f"entity.{full(name)}.name", "Mushling Scare")
+    pack.behavior(f"entities/{name}.json", {
+        "format_version": "1.26.50",
+        "minecraft:entity": {
+            "description": {"identifier": full(name), "is_spawnable": False, "is_summonable": True},
+            "component_groups": {f"{NS}:gone": {"minecraft:instant_despawn": {}}, f"{NS}:alive": {"minecraft:health": {"value": 1, "max": 1}}},
+            "components": {
+                "minecraft:type_family": {"family": [name, "inanimate"]},
+                "minecraft:collision_box": {"width": 0, "height": 0},
+                "minecraft:damage_sensor": {"triggers": {"cause": "all", "deals_damage": "no"}},
+                "minecraft:physics": {"has_gravity": False, "has_collision": False},
+                "minecraft:pushable_by_entity": {},
+                # goes away by itself when the script does not move it any more
+                "minecraft:timer": {"looping": False, "time": 30, "time_down_event": {"event": f"{NS}:leave"}},
+            },
+            "events": {f"{NS}:leave": {"add": {"component_groups": [f"{NS}:gone"]}}, f"{NS}:alive": {"add": {"component_groups": [f"{NS}:alive"]}}},
+        },
+    })
+    pack.geometry("entity/mushling_scare", f"{NS}.{name}", [{"name": "nothing", "pivot": [0, 0, 0]}], (16, 16))
+    pack.resource(f"entity/{name}.entity.json", {
+        "format_version": "1.10.0",
+        "minecraft:client_entity": {
+            "description": {
+                "identifier": full(name),
+                "materials": {"default": "entity_alphatest"},
+                "textures": {"default": pack.texture("entity/mushling/brown")},
+                "geometry": {"default": f"geometry.{NS}.{name}"},
+                "render_controllers": ["controller.render.default"],
             },
         },
     })
@@ -162,7 +199,6 @@ def ball(pack, kind):
         "max_stack_size": 16,
         "throwable": {"do_swing_animation": True},
         "projectile": {"projectile_entity": full(name)},
-        f"{NS}:spore_ball": {},
     }, category="equipment")
     pack.shapeless(name, [full(f"{kind}_spores"), TYPES[kind]["craft"]], name)
     looks.ball(pack, kind)
@@ -193,7 +229,7 @@ def cap(pack, kind):
     pack.item(name, {
         "icon": pack.icon(name, looks.cap_icon(pack, kind)),
         "max_stack_size": 1,
-        "wearable": {"slot": "slot.armor.head", "dispensable": True},
+        "wearable": {"slot": "slot.armor.head"},
     }, category="equipment", group="minecraft:itemGroup.name.helmet")
     looks.cap(pack, kind)
 
@@ -205,7 +241,7 @@ def roots(pack, name):
     bones, textures = block_model(name)
     pack.geometry(f"blocks/{name}", f"{NS}.{name}", bones, (16, 16))
     materials = {material: {"texture": pack.block_texture(source.split("/")[-1], source.split(":")[-1]), "render_method": "opaque",
-                            "ambient_occlusion": False} for material, source in textures.items()}
+                            "ambient_occlusion": 0.0} for material, source in textures.items()}
     pack.behavior(f"loot_tables/blocks/{name}.json", {"pools": []})
     pack.block(name, {
         "geometry": f"geometry.{NS}.{name}",
@@ -219,6 +255,8 @@ def roots(pack, name):
         "movable": {"movement_type": "popped"},
         "liquid_detection": {"detection_rules": [{"liquid_type": "water", "can_contain_liquid": False, "on_liquid_touches": "broken"}]},
         "loot": f"loot_tables/blocks/{name}.json",
+        # calls the script now and then, so that it knows where roots are
+        "tick": {"interval_range": [20, 20], "looping": True},
         f"{NS}:spore_roots": {},
     }, states={"turn": [0, 1, 2, 3]}, permutations=[
         (f"query.block_state('{NS}:turn') == {turn}", {"transformation": {"rotation": [0, 90 * turn, 0]}}) for turn in (1, 2, 3)

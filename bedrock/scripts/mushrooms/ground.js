@@ -1,5 +1,5 @@
 // Where roots and plants can go: the free places on top of the ground.
-import { Direction } from "@minecraft/server";
+import { BlockPermutation, Direction } from "@minecraft/server";
 import { blockAt } from "../lib/places.js";
 import { key } from "../lib/vectors.js";
 
@@ -36,13 +36,14 @@ export function isReplaceable(block) {
     return (WEAK.has(type) || type.startsWith("minecraft:light_block")) && !block.isWaterlogged;
 }
 
-/** Removes a block. Nothing stays behind of plants that are two blocks high. @param {Block} block */
-export function clear(block) {
-    if (block.typeId === "minecraft:tall_grass" || block.typeId === "minecraft:large_fern") {
-        const other = block.permutation.getState("upper_block_bit") ? block.below() : block.above();
+/** Puts something else into the place of a block. Nothing stays behind of plants that are two blocks high. @param {Block} block @param {BlockPermutation} permutation */
+export function replace(block, permutation) {
+    const upper = block.permutation.getState("upper_block_bit");
+    if (upper !== undefined) {
+        const other = upper ? block.below() : block.above();
         if (other?.typeId === block.typeId) other.setType("minecraft:air");
     }
-    block.setType("minecraft:air");
+    block.setPermutation(permutation);
 }
 
 /** The ground around one place. It remembers what it has looked at, so it is only good for a moment. */
