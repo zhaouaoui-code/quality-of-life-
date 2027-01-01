@@ -72,11 +72,16 @@ export function startIn({ placement: { spacing, separation, salt } }, x, z, seed
 /** From the corner of its start chunk a building reaches into one of four directions, and its door turns with it: to the south, west, north or east. @type {((place: Place) => Place)[]} */
 export const TURNS = [({ x, z }) => ({ x, z }), ({ x, z }) => ({ x: -z, z: x }), ({ x, z }) => ({ x: -x, z: -z }), ({ x, z }) => ({ x: z, z: -x })];
 
-/** Where the middle of the building is that starts in a chunk. @param {Kind} kind @param {Place} chunk @param {bigint} seed */
-function planned({ name, middle }, chunk, seed) {
+/** Which of these directions it is for what starts in a chunk. @param {Place} chunk @param {bigint} seed */
+export function turnIn(chunk, seed) {
     const first = new Chance(seed);
     const a = first.long(), b = first.long();
-    const turn = TURNS[new Chance(BigInt.asIntN(64, BigInt(chunk.x) * a) ^ BigInt.asIntN(64, BigInt(chunk.z) * b) ^ seed).below(4)];
+    return new Chance(BigInt.asIntN(64, BigInt(chunk.x) * a) ^ BigInt.asIntN(64, BigInt(chunk.z) * b) ^ seed).below(4);
+}
+
+/** Where the middle of the building is that starts in a chunk. @param {Kind} kind @param {Place} chunk @param {bigint} seed */
+function planned({ name, middle }, chunk, seed) {
+    const turn = TURNS[turnIn(chunk, seed)];
     const inside = turn(middle);
     return { key: `${name} ${chunk.x} ${chunk.z}`, x: chunk.x * 16 + inside.x, z: chunk.z * 16 + inside.z, turn, door: { y: 0, ...turn({ x: 0, z: 1 }) } };
 }

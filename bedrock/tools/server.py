@@ -24,9 +24,9 @@ IGNORED = re.compile(r"Running AutoCompaction|NO LOG FILE|telemetry|Ipv6|IPv6|po
 BAD = re.compile(r"\b(ERROR|WARN)\b|\[error\]|\[warning\]|Unhandled|Plugin \[", re.I)
 
 
-def settings(server):
+def settings(server, seed):
     file = server / "server.properties"
-    wanted = {"level-name": "test", "level-seed": "4242", "gamemode": "survival", "difficulty": "normal", "allow-cheats": "true", "online-mode": "false", "allow-list": "false",
+    wanted = {"level-name": "test", "level-seed": seed, "gamemode": "survival", "difficulty": "normal", "allow-cheats": "true", "online-mode": "false", "allow-list": "false",
               "content-log-file-enabled": "true", "content-log-console-output-enabled": "true", "content-log-level": "info", "enable-lan-visibility": "false",
               "view-distance": "10", "tick-distance": "6", "max-threads": "0", "default-player-permission-level": "operator",
               "script-watchdog-enable-shutdown": "false", "script-watchdog-hang-threshold": "60000", "script-watchdog-spike-threshold": "5000"}
@@ -54,11 +54,17 @@ def install(server, tests):
         (world / f"world_{kind}_packs.json").write_text(json.dumps(listed))
 
 
-def wants_land():
-    """Whether the tests need a normal world with caves and mountains: their file says so with a line "// world: normal"."""
+def asked_for(what):
+    """What the files of the tests say about the world in a line of their own, such as "// world: normal" or "// seed: 7"."""
     scripts = BUILD / "tests/scripts"
     names = re.findall(r'import "\./(\w+\.js)"', (scripts / "main.js").read_text())
-    return any(re.search(r"(?m)^// world: normal$", (scripts / name).read_text()) for name in names)
+    found = [re.search(rf"(?m)^// {what}: (\S+)$", (scripts / name).read_text()) for name in names]
+    return next((line.group(1) for line in found if line), None)
+
+
+def wants_land():
+    """Whether the tests need a normal world with caves and mountains."""
+    return asked_for("world") == "normal"
 
 
 def change_world(server, tests):
@@ -170,7 +176,7 @@ def count_trees(server, biome):
 def main():
     folder = Path(sys.argv[1]).resolve()
     tests = sys.argv[2] == "tests"
-    settings(folder)
+    settings(folder, tests and asked_for("seed") or "4242")
     shutil.rmtree(folder / "worlds", ignore_errors=True)
     print("::group::first start, to make the world")
     first = Server(folder)

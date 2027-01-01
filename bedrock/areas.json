@@ -39,8 +39,9 @@
   "ferritemap": ["ferrite", "katana", "coffee", "dynamite"],
   "ferritewild": ["ferrite", "katana", "coffee", "dynamite"],
   "colory": ["gremlins", "ferrite", "katana", "coffee", "dynamite"],
-  "coloryprobe": [],
-  "colorywild": ["coloryprobe", "colory", "gremlins", "ferrite", "katana", "coffee", "dynamite"],
+  "colorywild": ["colory", "gremlins", "ferrite", "katana", "coffee", "dynamite"],
+  "colorywildb": ["colory", "gremlins", "ferrite", "katana", "coffee", "dynamite"],
+  "colorywildc": ["colory", "gremlins", "ferrite", "katana", "coffee", "dynamite"],
   "restart": [],
   "play": []
 }

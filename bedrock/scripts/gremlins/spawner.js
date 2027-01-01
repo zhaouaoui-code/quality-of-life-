@@ -4,6 +4,8 @@
  * All of this is done in small steps, each up to a "yield", so that the game never has to wait.
  */
 import { Difficulty, GameMode, LocationInUnloadedChunkError, system, world } from "@minecraft/server";
+import { isGuest } from "../colory/guests.js";
+import { isInside } from "../colory/places.js";
 import { isInCave } from "../ferrite/inside.js";
 import { blockAt } from "../lib/places.js";
 import { everyPlayer } from "../lib/ticks.js";
@@ -108,7 +110,7 @@ function* findFloor(dimension, from, ground, isLightAround) {
         if (below && !below.isAir) {
             const place = block.location;
             const isGround = ground.has(below.typeId) || FERRITE_CAVE_GROUND.has(below.typeId) && (yield* isInCave(dimension, place));
-            const isGood = isGround && blockAt(dimension, { ...place, y: place.y + 1 })?.isAir && isUnderground(dimension, place) && isAwayFromPlayers(dimension, place) && !(yield* isLightAround(place));
+            const isGood = isGround && !isInside(dimension, place) && blockAt(dimension, { ...place, y: place.y + 1 })?.isAir && isUnderground(dimension, place) && isAwayFromPlayers(dimension, place) && !(yield* isLightAround(place));
             return isGood ? place : undefined;
         }
         block = below;
@@ -116,10 +118,10 @@ function* findFloor(dimension, from, ground, isLightAround) {
     return undefined;
 }
 
-/** Those around here that nobody keeps. The others don't count, so new ones still come. @param {Dimension} dimension @param {Vector3} center @param {string} family @param {number} far */
+/** Those around here that nobody keeps and that don't live in a Colory. The others don't count, so new ones still come. @param {Dimension} dimension @param {Vector3} center @param {string} family @param {number} far */
 function wildOnes(dimension, { x, y, z }, family, far) {
     return dimension.getEntities({ families: [family], location: { x: x - far, y: y - far, z: z - far }, volume: { x: far * 2 + 1, y: far * 2 + 1, z: far * 2 + 1 } })
-        .filter((entity) => entity.nameTag === "" && !entity.getComponent("minecraft:leashable")?.isLeashed);
+        .filter((entity) => entity.nameTag === "" && !isGuest(entity) && !entity.getComponent("minecraft:leashable")?.isLeashed);
 }
 
 /** Who is around here already. Some walk out of their cave, so there is also a limit for all of them, which keeps them from becoming more and more. @param {Dimension} dimension @param {Vector3} center */

@@ -173,10 +173,10 @@ function inTurn(job) {
 /** What became of the place for a cave, after it grew. @param {Place} place */
 export const visited = (place) => inTurn(() => visit(place));
 
-/** Keeps the land around a place loaded while something is done there. @param {import("@minecraft/server").Vector3} at @param {() => Promise<void>} job */
-export const stayAt = (at, job) => inTurn(async () => {
+/** Keeps the land around a place loaded while something is done there. @param {import("@minecraft/server").Vector3} at @param {() => Promise<void>} job @param {number} [half] how far to each side, in blocks */
+export const stayAt = (at, job, half = 32) => inTurn(async () => {
     try {
-        if (await load({ x: Math.floor(at.x / 16) * 16, z: Math.floor(at.z / 16) * 16 }, 32)) await job();
+        if (await load({ x: Math.floor(at.x / 16) * 16, z: Math.floor(at.z / 16) * 16 }, half)) await job();
     } finally {
         letGo();
     }

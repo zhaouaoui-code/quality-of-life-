@@ -44,8 +44,8 @@ export function shapeOf(number) {
         if (!lumps.has(name)) lumps.set(name, dice.between(-0.05, 0.05));
         return lumps.get(name) ?? 0;
     };
-    /** @type {Place[]} */
-    const hollow = [], wall = [], ground = [];
+    /** @type {Shape} */
+    const { hollow, wall, ground } = { hollow: [], wall: [], ground: [] };
     const names = new Set();
     for (let x = 1 - REACH; x < REACH; x++) {
         for (let z = 1 - REACH; z < REACH; z++) {

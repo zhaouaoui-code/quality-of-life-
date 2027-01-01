@@ -4,9 +4,9 @@ from .structures import Structure
 
 SEED = full("colory_seed")
 # The same numbers as in scripts/colory/places.js
-PLACEMENT = {"salt": 58204417, "spacing": 27, "separation": 12}
+PLACEMENT = {"salt": 58204417, "spacing": 21, "separation": 15}
 # How many chunks wide the land is in which a dome can stand
-CHUNKS = 4
+CHUNKS = 6
 
 
 def land(pack):
@@ -35,7 +35,8 @@ def land(pack):
             "step": "underground_structures",
             "start_pool": name,
             "max_depth": 1,
-            "start_height": {"type": "constant", "value": {"absolute": -64}},
+            # It comes out one lower, in the lowest layer
+            "start_height": {"type": "constant", "value": {"absolute": -63}},
             "dimension_padding": 0,
             "liquid_settings": "ignore_waterlogging",
             "terrain_adaptation": "none",
@@ -51,5 +52,29 @@ def land(pack):
     })
 
 
+def roar(pack):
+    """The ore jock straightens up, spreads its arms and roars, for about a second."""
+    pack.sound("ore_jock.roar", [f"sounds/mob/ravager/roar{i}" for i in (1, 2, 3, 4)], category="hostile", pitch=.75, max_distance=40)
+    arms = {side: {"rotation": {"0.0": [0, 0, 0], "0.25": [-35, 0, 25 * out], "0.4": [-20, 0, 55 * out], "0.55": [-24, 0, 50 * out], "0.7": [-20, 0, 56 * out], "0.85": [-22, 0, 52 * out], "1.1": [0, 0, 0]}}
+            for side, out in (("left_arm", -1), ("right_arm", 1))}
+    pack.resource("animations/ore_jock_roar.animation.json", {"format_version": "1.8.0", "animations": {
+        f"animation.{NS}.ore_jock.roar": {"loop": False, "animation_length": 1.1, "bones": {
+            **arms,
+            "body": {"rotation": {"0.0": [0, 0, 0], "0.25": [-14, 0, 0], "0.4": [12, 0, 0], "0.55": [9, 0, 0], "0.7": [12, 0, 0], "0.85": [10, 0, 0], "1.1": [0, 0, 0]}},
+        }},
+    }})
+
+
+def texts(pack):
+    texts = f"commands.{NS}.colory"
+    pack.name(f"{texts}.description", "Brings you to the nearest Colory")
+    pack.name(f"{texts}.looking", "Looking for a Colory…")
+    pack.name(f"{texts}.found", "The Colory is in front of you, at %s. You can see in the dark for 30 seconds")
+    pack.name(f"{texts}.not_found", "There is no Colory within %s blocks")
+    pack.name(f"{texts}.blocked", "There is no safe place to stand in front of the Colory at %s")
+
+
 def build(pack):
     land(pack)
+    roar(pack)
+    texts(pack)

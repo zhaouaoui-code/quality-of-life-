@@ -219,6 +219,11 @@ def common(table, experience):
     }
 
 
+# For those who live in a Colory, see scripts/colory/guests.js. As long as it is closed, nothing hurts or pushes them through the wall.
+SAFE = {"minecraft:damage_sensor": {"triggers": [{"cause": "all", "deals_damage": "no"}]}, "minecraft:knockback_resistance": {"value": 1}}
+NOBODY = {"test": "is_family", "subject": "other", "value": "nobody"}
+
+
 def build_gremlin(pack, kind, home, health, experience, sounds, parts):
     name = f"{kind}_gremlin"
     has_deepslate = home == "CAVES"
@@ -241,11 +246,13 @@ def build_gremlin(pack, kind, home, health, experience, sounds, parts):
     }
     components["fire_immune" if home == "NETHER" else "hurt_on_condition"] = {} if home == "NETHER" else LAVA_HURTS
     entity(pack, name, has_deepslate, components, "misc",
-           groups={f"{NS}:wild": {"minecraft:despawn": {"despawn_from_distance": {}}}},
+           groups={f"{NS}:wild": {"minecraft:despawn": {"despawn_from_distance": {}}}, f"{NS}:safe": SAFE},
            events={
                "minecraft:entity_spawned": {"add": {"component_groups": [f"{NS}:wild"]}},
                f"{NS}:keep": {"remove": {"component_groups": [f"{NS}:wild"]}},
                f"{NS}:let_go": {"filters": {"test": "has_nametag", "subject": "self", "operator": "==", "value": False}, "add": {"component_groups": [f"{NS}:wild"]}},
+               f"{NS}:settle": {"add": {"component_groups": [f"{NS}:safe"]}},
+               f"{NS}:open": {"remove": {"component_groups": [f"{NS}:safe"]}},
            })
 
 
@@ -291,4 +298,14 @@ def build_jock(pack, name, sounds, parts):
                                                "entity_types": [{"filters": {"test": "is_family", "subject": "other", "value": "player"}, "max_dist": 24}]},
     }
     components["hurt_on_condition" if has_deepslate else "fire_immune"] = LAVA_HURTS if has_deepslate else {}
-    entity(pack, name, has_deepslate, components, "monster")
+    entity(pack, name, has_deepslate, components, "monster",
+           groups={
+               f"{NS}:safe": {**SAFE, "minecraft:ambient_sound_interval": {"value": 45, "range": 45, "event_name": "ambient"}},
+               f"{NS}:home": {"minecraft:persistent": {}, "minecraft:despawn": {"filters": {**NOBODY, "subject": "self"}}},
+               f"{NS}:calm": {"minecraft:behavior.nearest_attackable_target": {"priority": 2, "must_see": True, "within_radius": 0, "entity_types": [{"filters": NOBODY, "max_dist": 0}]}},
+           },
+           events={
+               f"{NS}:settle": {"add": {"component_groups": [f"{NS}:safe", f"{NS}:home", f"{NS}:calm"]}},
+               f"{NS}:open": {"remove": {"component_groups": [f"{NS}:safe"]}},
+               f"{NS}:wake": {"remove": {"component_groups": [f"{NS}:safe", f"{NS}:calm"]}},
+           })
