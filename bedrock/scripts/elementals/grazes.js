@@ -30,11 +30,19 @@ const GRAVITY = 0.08, DRAG = 0.98, AIR_DRAG = 0.91;
 const GROUND_DRAG = 0.546;
 
 world.afterEvents.entitySpawn.subscribe(({ entity, cause }) => {
-    if (!entity.isValid || entity.typeId !== TYPE || cause === EntityInitializationCause.Loaded) return;
+    if (entity.isValid && entity.typeId === TYPE && cause !== EntityInitializationCause.Loaded) matchForest(entity, 20);
+});
+
+/** Grazes of a pale garden are pale. @param {Entity} entity @param {number} tries */
+function matchForest(entity, tries) {
+    if (!entity.isValid) return;
     try {
         if (entity.dimension.getBiome(entity.location).id === "minecraft:pale_garden") entity.setProperty("quality_of_life:pale", true);
-    } catch { /* it isn't in the world any more */ }
-});
+    } catch {
+        // In the first moments of a part of the world nobody knows what biome it is.
+        if (tries > 0) system.run(() => matchForest(entity, tries - 1));
+    }
+}
 
 /** Whether its head is under water. @param {Entity} entity */
 const isUnderWater = (entity) => entity.isInWater && (blockAt(entity.dimension, { ...entity.location, y: entity.location.y + 1.45 })?.typeId.endsWith("water") ?? false);

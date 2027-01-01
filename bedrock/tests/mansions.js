@@ -113,17 +113,24 @@ test("grazes look like their forest", async (t) => {
     const over = world.getDimension("overworld");
     over.runCommand("tickingarea remove_all");
     await t.wait(20);
-    for (const [biome, pale] of [["minecraft:pale_garden", true], ["minecraft:roofed_forest", false]]) {
-        const place = over.calculateClosestBiomeFromSeed({ x: MANSION.x, y: 80, z: MANSION.z }, biome);
-        t.log(biome, place);
-        t.ok(place, `there is a ${biome}`);
-        over.runCommand(`tickingarea add circle ${Math.floor(place.x)} 64 ${Math.floor(place.z)} 3 ${pale ? "pale" : "green"} true`);
+    const biomes = [];
+    const listener = world.afterEvents.entitySpawn.subscribe(({ entity }) => {
+        if (entity.typeId !== GRAZE) return;
+        try { biomes.push(over.getBiome(entity.location).id); } catch (error) { biomes.push(String(error)); }
+    });
+    t.cleanup.push(() => { world.afterEvents.entitySpawn.unsubscribe(listener); over.runCommand("tickingarea remove_all"); });
+    for (const [x, z] of [[0, 0], [3000, 0], [0, 3000], [-3000, 0], [0, -3000]]) for (const [biome, pale] of [["minecraft:pale_garden", true], ["minecraft:roofed_forest", false]]) {
+        const place = over.calculateClosestBiomeFromSeed({ x: MANSION.x + x, y: 80, z: MANSION.z + z }, biome);
+        if (!place) continue;
+        over.runCommand(`tickingarea add circle ${Math.floor(place.x)} 64 ${Math.floor(place.z)} 3 forest true`);
         await t.until(() => over.isChunkLoaded(place), 1000, "it is loaded");
         const top = over.getTopmostBlock({ x: place.x, z: place.z });
         const graze = over.spawnEntity(GRAZE, { x: place.x + 0.5, y: top.y + 1, z: place.z + 0.5 });
-        await t.wait(2);
+        await t.wait(10);
+        t.log(biome, place, "at first", biomes.pop(), "then", over.getBiome(graze.location).id, graze.getProperty("quality_of_life:pale"));
         t.equal(graze.getProperty("quality_of_life:pale"), pale, `pale in ${over.getBiome(graze.location).id}`);
         graze.remove();
+        over.runCommand("tickingarea remove forest");
+        await t.wait(20);
     }
-    t.cleanup.push(() => over.runCommand("tickingarea remove_all"));
-}, { ticks: 3000, alone: true });
+}, { ticks: 6000, alone: true });
