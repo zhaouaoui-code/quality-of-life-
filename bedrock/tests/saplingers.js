@@ -127,6 +127,7 @@ for (const [name, kinds] of /** @type {[string, string[]][]} */ ([["first", TREE
         /** @type {[number, number][]} */
         const spots = [[-17, -17], [17, -17], [-17, 17], [17, 17]];
         const player = t.player(0, 0, 0);
+        await t.until(() => [-36, 0, 36].every((x) => [-36, 0, 36].every((z) => t.dimension.isChunkLoaded(t.at(x, 0, z)))), 400, "the land is loaded");
         for (const [i, kind] of kinds.entries()) {
             const saplinger = plant(t, kind, ...spots[i]);
             await feed(t, player, saplinger);
@@ -308,8 +309,9 @@ test("who comes back inside a trunk gets out", async (t) => {
         await t.wait(2);
         return t.relative(player.location);
     };
+    const first = t.relative(player.location);
     const before = await join();
-    t.ok(Math.abs(before.x - 0.5) < 0.1 && Math.abs(before.z - 0.5) < 0.1, "stays where there is room");
+    t.ok(Math.hypot(before.x - first.x, before.z - first.z) < 0.1, "stays where there is room");
     t.fill(-2, 0, -2, 2, 5, 2, "minecraft:spruce_log");
     const at = await join();
     t.log("stands at", at);

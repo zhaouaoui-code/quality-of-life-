@@ -1,0 +1,142 @@
+// world: normal
+// Whether saplingers appear in the forests they live in, and whether their plants grow there. Needs a world with land, all other tests use a flat one.
+import { BlockVolume, system, world } from "@minecraft/server";
+import { spawnSimulatedPlayer } from "@minecraft/server-gametest";
+import { test } from "./harness.js";
+
+const TREES = { forest: ["oak", "birch"], flower_forest: ["oak", "birch"], birch_forest: ["birch"], taiga: ["spruce"], mega_taiga: ["spruce"], jungle: ["jungle"], roofed_forest: ["dark_oak"], cherry_grove: ["cherry"], pale_garden: ["pale_oak"],
+    dappled_forest: ["poplar"], extreme_hills_plus_trees: ["oak", "spruce"] };
+const GROUND = { crimson: /crimson_nylium/, warped: /warped_nylium/, chorus: /end_stone/ };
+
+/** Looks around the middle of a part of the world that is loaded meanwhile. */
+async function visit(dimension, middle, look) {
+    const from = { x: middle.x - 72, y: middle.y, z: middle.z - 72 };
+    await world.tickingAreaManager.createTickingArea("visit", { dimension, from, to: { x: middle.x + 72, y: middle.y, z: middle.z + 72 } });
+    await system.waitTicks(20);
+    try {
+        await look();
+    } finally {
+        world.tickingAreaManager.removeTickingArea("visit");
+        await system.waitTicks(5);
+    }
+}
+
+const saplingersIn = (dimension, middle) => dimension.getEntities({ families: ["saplinger"] }).filter(({ location }) => Math.max(Math.abs(location.x - middle.x), Math.abs(location.z - middle.z)) < 80);
+
+/** Lets some of them appear, and checks each. */
+async function appear(t, dimension, middle, kinds, name) {
+    const found = {};
+    for (let i = 0; i < 8; i++) {
+        system.sendScriptEvent("quality_of_life:saplingers_spawn", JSON.stringify({ dimension: dimension.id, at: middle }));
+        await system.waitTicks(2);
+        const near = saplingersIn(dimension, middle);
+        t.ok(near.length <= 2, `${name}: ${near.length} at once`);
+        if (near.length < 2) continue;
+        // Keeps the first one, for its plant
+        for (const saplinger of near.slice(found.any ? 0 : 1)) count(saplinger);
+    }
+    function count(saplinger) {
+        const kind = saplinger.typeId.replace("quality_of_life:", "").replace("_saplinger", "");
+        const { x, y, z } = saplinger.location;
+        const ground = dimension.getBlock({ x, y: y - 0.5, z }).typeId;
+        found[kind] = (found[kind] ?? 0) + 1;
+        t.ok(kinds.includes(kind), `${name}: a ${kind} saplinger in ${dimension.getBiome(saplinger.location).id}`);
+        t.ok((GROUND[kind] ?? /grass_block|dirt|podzol|moss_block|mud|mycelium/).test(ground), `${name}: it stands on ${ground}`);
+        t.ok(Math.hypot(x - middle.x, z - middle.z) < 55, `${name}: too far away`);
+        saplinger.remove();
+    }
+    const [last] = saplingersIn(dimension, middle);
+    if (last) found[`last ${last.typeId.slice(16)}`] = 1;
+    return { found, last };
+}
+
+/** Feeds one in its forest, and counts what grew. */
+async function plantOf(t, dimension, saplinger, name) {
+    const kind = saplinger.typeId.replace("quality_of_life:", "").replace("_saplinger", "");
+    const { x, y, z } = saplinger.location;
+    const player = spawnSimulatedPlayer({ dimension, x: x + 2, y: y + 1, z }, `${name}_guest`);
+    t.cleanup.push(() => player.disconnect());
+    await system.waitTicks(10);
+    player.teleport({ x: saplinger.location.x + 1.5, y: saplinger.location.y + 0.2, z: saplinger.location.z });
+    t.hold(player, { crimson: "minecraft:warped_fungus", warped: "minecraft:warped_fungus", chorus: "minecraft:chorus_fruit" }[kind] ?? "minecraft:carrot", 3);
+    await system.waitTicks(1);
+    const at = saplinger.location;
+    const area = new BlockVolume({ x: at.x - 14, y: at.y, z: at.z - 14 }, { x: at.x + 14, y: at.y + 44, z: at.z + 14 });
+    const count = () => dimension.getBlocks(area, { excludeTypes: ["minecraft:air"] }).getCapacity();
+    const before = count();
+    player.interactWithEntity(saplinger);
+    await system.waitTicks(1);
+    for (let i = 0; i < 60 && saplinger.isValid; i++) await system.waitTicks(1);
+    const grows = !saplinger.isValid;
+    await system.waitTicks(100);
+    t.log(name, kind, grows ? `grew ${count() - before} blocks` : "had no room", "health of the player", player.getComponent("minecraft:health").currentValue);
+    if (!grows) saplinger.remove();
+    player.disconnect();
+}
+
+test("forests", async (t) => {
+    const overworld = world.getDimension("overworld");
+    for (const [biome, kinds] of Object.entries(TREES)) {
+        const place = overworld.calculateClosestBiomeFromSeed({ x: 0, y: 80, z: 0 }, `minecraft:${biome}`);
+        if (!place) {
+            t.log("there is no", biome);
+            continue;
+        }
+        const middle = { x: Math.floor(place.x), y: 80, z: Math.floor(place.z) };
+        await visit(overworld, middle, async () => {
+            const { found, last } = await appear(t, overworld, middle, [...new Set([...kinds, ...Object.values(TREES).flat()])], biome);
+            t.log(biome, middle, found, last ? overworld.getBiome(last.location).id : "nothing came");
+            if (last) await plantOf(t, overworld, last, biome);
+            for (const saplinger of saplingersIn(overworld, middle)) saplinger.remove();
+        });
+    }
+}, { ticks: 20000, alone: true });
+
+test("the Nether and the End", async (t) => {
+    const nether = world.getDimension("nether");
+    for (const kind of ["crimson", "warped"]) {
+        const place = nether.calculateClosestBiomeFromSeed({ x: 0, y: 64, z: 0 }, `minecraft:${kind}_forest`);
+        if (!place) {
+            t.log("there is no", kind, "forest");
+            continue;
+        }
+        for (const y of [40, 72]) {
+            const middle = { x: Math.floor(place.x), y, z: Math.floor(place.z) };
+            await visit(nether, middle, async () => {
+                const { found, last } = await appear(t, nether, middle, ["crimson", "warped"], kind);
+                t.log(kind, middle, found, last ? nether.getBiome(last.location).id : "nothing came");
+                if (last) await plantOf(t, nether, last, `${kind}${y}`);
+                for (const saplinger of saplingersIn(nether, middle)) saplinger.remove();
+            });
+        }
+    }
+    const end = world.getDimension("the_end");
+    for (const x of [0, 1200, 1500]) {
+        const middle = { x, y: 60, z: 0 };
+        await visit(end, middle, async () => {
+            const { found, last } = await appear(t, end, middle, x === 0 ? [] : ["chorus"], `end at ${x}`);
+            t.log("end", middle, end.getBiome(middle).id, found);
+            if (last) await plantOf(t, end, last, `end${x}`);
+            for (const saplinger of saplingersIn(end, middle)) saplinger.remove();
+        });
+    }
+}, { ticks: 20000, alone: true });
+
+test("they come by themselves, but only if mobs may spawn", async (t) => {
+    const overworld = world.getDimension("overworld");
+    const place = overworld.calculateClosestBiomeFromSeed({ x: 0, y: 80, z: 0 }, "minecraft:birch_forest") ?? overworld.calculateClosestBiomeFromSeed({ x: 0, y: 80, z: 0 }, "minecraft:forest");
+    const middle = { x: Math.floor(place.x), y: 80, z: Math.floor(place.z) };
+    await visit(overworld, middle, async () => {
+        const top = overworld.getTopmostBlock(middle);
+        const player = spawnSimulatedPlayer({ dimension: overworld, x: middle.x, y: top.y + 1, z: middle.z }, "walker");
+        t.cleanup.push(() => player.disconnect());
+        await system.waitTicks(1300);
+        t.equal(saplingersIn(overworld, middle).length, 0, "saplingers without the rule");
+        overworld.runCommand("gamerule domobspawning true");
+        await system.waitTicks(1300);
+        overworld.runCommand("gamerule domobspawning false");
+        const near = saplingersIn(overworld, middle);
+        t.log("came", near.map((saplinger) => saplinger.typeId), "animals", overworld.getEntities({ location: middle, maxDistance: 80, excludeTypes: ["minecraft:player"] }).length);
+        t.equal(near.length, 1, "saplingers after a minute");
+    });
+}, { ticks: 6000, alone: true });
