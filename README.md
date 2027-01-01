@@ -122,7 +122,7 @@ small islands have none. Its chests hold spores, spore balls and some everyday l
 The Shroomlord has 180 health, between an iron golem and a wither, and can be beaten in iron armor. The damage below is on Normal difficulty and without armor.
 
 - He shoots spores of all four kinds. They do 3 damage, and poison you, set you on fire, lock you in between mushroom stems that
-  wither after a few seconds, or burst into a gust of wind that pushes you about 7 blocks back. Knockback resistance, like that of netherite armor, helps against the wind.
+  wither after a few seconds, or burst into a gust of wind that pushes you about 7 blocks back, even out of a boat. Knockback resistance, like that of netherite armor, helps against the wind.
 - His fists do 6 to 8 damage, at most as much as the skull of a wither, and throw you up into the air, like those of an iron golem but not as high.
 - He calls 3 or 4 small angry mushlings now and then. They drop nothing, and wither when he dies.
 - If you hide from him, he digs his way to you.
