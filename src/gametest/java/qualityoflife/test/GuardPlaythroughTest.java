@@ -1,0 +1,698 @@
+package qualityoflife.test;
+
+import java.util.List;
+import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.stream.LongStream;
+
+import com.mojang.authlib.GameProfile;
+import com.mojang.blaze3d.platform.InputConstants;
+import io.netty.channel.embedded.EmbeddedChannel;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.AttackIndicatorStatus;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.options.controls.KeyBindsScreen;
+import net.minecraft.client.resources.DefaultPlayerSkin;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.player.ChatVisiblity;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.PlayerModelType;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+import qualityoflife.katana.Guard;
+import qualityoflife.katana.Katanas;
+
+/** Crosses two katanas with the key, and looks at that from everywhere. */
+public class GuardPlaythroughTest extends Playthrough {
+	private static final int FLOOR = -60;
+	/** Until somebody can do it again, with some time for the messages. */
+	private static final int RESTED = Guard.REST + 10;
+	private static final Vec3 HERE = at(0.5, 0.0, 0.5);
+	private static final Vec3 AHEAD = at(0.5, 1.5, 10.0);
+
+	private int frames;
+
+	@Override
+	public void runTest(ClientGameTestContext context) {
+		String part = System.getenv("PLAYTHROUGH_PART");
+
+		if (part != null && !part.equals("guard")) {
+			return;
+		}
+
+		this.context = context;
+
+		try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+			this.world = singleplayer;
+			context.getInput().resizeWindow(1280, 720);
+			// Or the answers to all the commands would cover the pictures.
+			context.runOnClient(client -> {
+				client.options.chatVisibility().set(ChatVisiblity.HIDDEN);
+				client.options.attackIndicator().set(AttackIndicatorStatus.CROSSHAIR);
+			});
+			command("gamerule advance_time false");
+			command("gamerule spawn_mobs false");
+			command("advancement grant @a from minecraft:story/root");
+			command("advancement grant @a from minecraft:adventure/root");
+			context.waitTicks(20);
+			step("the key", this::pressKey);
+			step("the chat", this::openChat);
+			step("a slow connection", this::playFarAway);
+			step("what it says", this::read);
+			step("own eyes", this::look);
+			step("others", this::watchOthers);
+			step("coming near", this::comeNear);
+			step("attacked", this::stopAttack);
+			step("attacked without it", this::sufferAttack);
+			step("attacked from the side", this::watchAttack);
+			step("the end", this::end);
+		}
+
+		finish();
+	}
+
+	private static Vec3 at(double x, double y, double z) {
+		return new Vec3(x, FLOOR + y, z);
+	}
+
+	/** Grass at noon, with nothing on it. */
+	private void clear() {
+		context.setScreen(() -> null);
+		context.runOnClient(SideCamera::remove);
+		command("time set noon");
+		command("weather clear");
+		command("fill -12 " + FLOOR + " -12 12 " + (FLOOR + 6) + " 12 air");
+		command("fill -12 " + (FLOOR - 1) + " -12 12 " + (FLOOR - 1) + " 12 grass_block");
+		server(level -> level.getEntitiesOfClass(Entity.class, new AABB(0.0, FLOOR, 0.0, 1.0, FLOOR + 1.0, 1.0).inflate(40.0), entity -> !(entity instanceof ServerPlayer)).forEach(Entity::discard));
+	}
+
+	private static void rest(ServerPlayer player) {
+		player.removeAttached(Guard.RESTS);
+		player.getCooldowns().removeCooldown(player.getCooldowns().getCooldownGroup(katana()));
+	}
+
+	/** In survival mode, fed and rested, with these in the hands. */
+	private void stand(Vec3 pos, Vec3 target, ItemStack main, ItemStack off) {
+		server(level -> {
+			ServerPlayer player = player();
+			player.setGameMode(GameType.SURVIVAL);
+			player.teleportTo(pos.x, pos.y, pos.z);
+			player.getInventory().clearContent();
+			player.removeAllEffects();
+			player.setHealth(player.getMaxHealth());
+			player.getFoodData().setFoodLevel(20);
+			player.getInventory().setItem(0, main);
+			player.getInventory().setItem(Inventory.SLOT_OFFHAND, off);
+		});
+		context.getInput().pressKey(options -> options.keyHotbarSlots[0]);
+		context.waitTicks(5);
+		server(level -> rest(player()));
+		lookAt(target);
+		context.waitTicks(15);
+		clearToasts();
+	}
+
+	private void ready() {
+		stand(HERE, AHEAD, katana(), katana());
+	}
+
+	private static ItemStack katana() {
+		return new ItemStack(Katanas.KATANA);
+	}
+
+	private boolean isOn() {
+		return context.computeOnClient(client -> Guard.isOn(client.player));
+	}
+
+	private boolean isOnServer() {
+		return onServer(level -> player().hasAttached(Guard.CROSSED));
+	}
+
+	private boolean hasChat() {
+		return context.computeOnClient(client -> client.gui.screen() instanceof ChatScreen);
+	}
+
+	private void tap() {
+		context.getInput().pressKey(InputConstants.KEY_T);
+	}
+
+	private static void measured(String text, Object... values) {
+		System.out.println("PLAYTHROUGH measured: " + String.format(java.util.Locale.ROOT, text, values));
+	}
+
+	// What the key does
+
+	/** One tap. It begins at once, and while it lasts nobody sprints, attacks or uses anything. */
+	private void pressKey() {
+		clear();
+		command("setblock 0 " + FLOOR + " 3 lever[face=floor]");
+		ready();
+		Mob cow = onServer(level -> {
+			Mob mob = spawn(level, EntityTypes.COW, at(0.5, 0.0, 2.6), 180.0F);
+			mob.removeFreeWill();
+			return mob;
+		});
+		lookAt(at(0.5, 1.0, 2.6));
+		context.waitTicks(3);
+		tap();
+		check(isOn() && !hasChat(), "Nothing happens on the client, or the chat opens");
+		context.waitTicks(2);
+		check(isOnServer(), "The server doesn't know after two ticks");
+		int ticks = 2;
+		context.getInput().holdKey(options -> options.keyUp);
+		context.getInput().holdKey(options -> options.keySprint);
+		boolean sprinted = false;
+		Vec3 before = onServer(level -> player().position());
+
+		for (; isOn() && ticks < 100; ticks++) {
+			if (ticks % 5 == 0) {
+				context.getInput().pressKey(options -> options.keyAttack);
+			} else {
+				context.waitTick();
+			}
+
+			sprinted |= isOn() && context.computeOnClient(client -> client.player.isSprinting());
+		}
+
+		float lost = onServer(level -> cow.getMaxHealth() - cow.getHealth());
+		double way = onServer(level -> player().position()).distanceTo(before);
+		context.waitTicks(5);
+		boolean sprints = context.computeOnClient(client -> client.player.isSprinting());
+		context.getInput().releaseKey(options -> options.keyUp);
+		context.getInput().releaseKey(options -> options.keySprint);
+		measured("one tap crosses them for %d ticks. Meanwhile %d clicks did %.1f damage, and they got %.1f blocks far", ticks, ticks / 5, lost, way);
+		check(Math.abs(ticks - Guard.TICKS) <= 3, "It lasts for " + ticks + " ticks");
+		check(lost == 0.0F && !sprinted && sprints, "They hit the cow for " + lost + ", sprinted " + sprinted + " and sprint again " + sprints);
+
+		// A key that is held down does it once, and doesn't wait for the rest to end.
+		ready();
+		context.getInput().holdKey(InputConstants.KEY_T);
+		context.waitTicks(Guard.TICKS + 20);
+		check(!isOn() && !hasChat() && onServer(level -> player().hasAttached(Guard.RESTS)), "Holding the key does something else");
+		context.getInput().releaseKey(InputConstants.KEY_T);
+		context.waitTicks(3);
+	}
+
+	/** With two katanas the key never opens it, and with one it always does. */
+	private void openChat() {
+		clear();
+		ready();
+		tap();
+		context.waitTicks(Guard.TICKS + 30);
+		ActionBar.text = "";
+		tap();
+		context.waitTicks(3);
+		int left = onServer(level -> player().getAttachedOrElse(Guard.RESTS, 0));
+		check(!hasChat() && !isOn() && ActionBar.text.equals("Ready again in " + (left + 19) / 20 + " seconds"), "During the rest it says " + ActionBar.text + " with " + left + " ticks left");
+		photographWithHud("guard-rests");
+		context.waitTicks(RESTED - 60);
+		tap();
+		context.waitTicks(3);
+		check(isOnServer(), "After the rest they can't do it again");
+
+		// The other key for the chat still opens it, and a letter is a letter there.
+		ready();
+		context.getInput().pressKey(options -> options.keyCommand);
+		context.waitTicks(3);
+		check(hasChat(), "The other key doesn't open the chat");
+		context.getInput().typeChars("t");
+		tap();
+		context.waitTicks(3);
+		check(hasChat() && !isOn() && !isOnServer(), "A t in the chat crosses them");
+		context.setScreen(() -> null);
+		context.waitTicks(3);
+
+		server(level -> player().getFoodData().setFoodLevel(0));
+		context.waitTicks(3);
+		ActionBar.text = "";
+		tap();
+		check(!isOn(), "The arms go up without any food");
+		context.waitTicks(3);
+		check(!hasChat() && ActionBar.text.equals("You are too hungry"), "Without food it says " + ActionBar.text);
+
+		for (int hand = 0; hand < 2; hand++) {
+			stand(HERE, AHEAD, hand == 0 ? katana() : ItemStack.EMPTY, hand == 0 ? ItemStack.EMPTY : katana());
+			tap();
+			context.waitTicks(3);
+			check(hasChat() && !isOnServer(), "With one katana the key doesn't open the chat");
+			context.setScreen(() -> null);
+			context.waitTicks(3);
+		}
+	}
+
+	/** The arms go up at once and stay up, and they come down again if the server knows that they can't. */
+	private void playFarAway() {
+		int delay = 4;
+		clear();
+
+		try {
+			ready();
+			SlowConnection.setDelay(delay);
+			context.waitTicks(2 * delay + 5);
+			tap();
+			int client = 0;
+			int server = 0;
+			int late = 0;
+
+			for (int tick = 0; tick < Guard.TICKS + 4 * delay; tick++) {
+				boolean isOn = isOn();
+				client += isOn ? 1 : 0;
+				server += isOnServer() ? 1 : 0;
+				late += !isOnServer() && server == 0 ? 1 : 0;
+				check(isOn || client == 0 || client >= Guard.TICKS, "The arms come down after " + client + " ticks");
+				context.waitTick();
+			}
+
+			measured("with %d ms to the server they block after %d ticks and for %d, and one sees it for %d", delay * 50, late, server, client);
+			check(Math.abs(server - Guard.TICKS) <= 1 && client >= server && client <= server + 2 * delay + 2, "The client and the server don't agree");
+
+			SlowConnection.setDelay(0);
+			ready();
+			SlowConnection.setDelay(delay);
+			context.waitTicks(2 * delay + 5);
+			server(level -> player().getFoodData().setFoodLevel(0));
+			tap();
+			int up = 0;
+
+			while (isOn() && up < 60) {
+				context.waitTick();
+				up++;
+			}
+
+			measured("if only the server knows that they are too hungry, the arms come down after %d ticks", up);
+			check(up > 0 && up <= 2 * delay + 3 && !isOnServer(), "The arms come down after " + up + " ticks");
+		} finally {
+			SlowConnection.setDelay(0);
+		}
+	}
+
+	/** The tooltip, also with another key, and the name of the key in the controls. */
+	private void read() {
+		clear();
+		ready();
+		context.getInput().pressKey(options -> options.keyInventory);
+		context.waitTicks(5);
+		double[] position = context.computeOnClient(client -> {
+			AbstractContainerScreen<?> screen = (AbstractContainerScreen<?>) client.gui.screen();
+			Slot slot = screen.getMenu().slots.get(36);
+			int scale = client.getWindow().getGuiScale();
+			return new double[] {((client.getWindow().getGuiScaledWidth() - 176) / 2 + slot.x + 8) * scale, ((client.getWindow().getGuiScaledHeight() - 166) / 2 + slot.y + 8) * scale};
+		});
+		context.getInput().setCursorPos(position[0], position[1]);
+		context.waitTicks(4);
+		photographWithHud("guard-tooltip");
+		context.setScreen(() -> null);
+		context.setScreen(() -> new KeyBindsScreen(null, context.computeOnClient(client -> client.options)));
+		context.waitTicks(3);
+		context.getInput().setCursorPos(640.0, 360.0);
+		context.getInput().scroll(-15.0);
+		context.waitTicks(3);
+		photographWithHud("guard-controls");
+		context.setScreen(() -> null);
+	}
+
+	// How it looks
+
+	private void zoom(int angle) {
+		context.runOnClient(client -> client.options.fov().set(angle));
+	}
+
+	/** Until the arms are up. */
+	private void cross() {
+		tap();
+		context.waitTicks(8);
+		check(isOn(), "They are not crossed");
+	}
+
+	private void look() {
+		clear();
+		server(level -> spawn(level, EntityTypes.HUSK, at(0.5, 0.0, 4.5), 180.0F).setNoAi(true));
+		ready();
+		photographWithHud("guard-own-eyes-before");
+		cross();
+		photographWithHud("guard-own-eyes");
+
+		for (CameraType camera : List.of(CameraType.THIRD_PERSON_FRONT, CameraType.THIRD_PERSON_BACK)) {
+			context.runOnClient(client -> client.options.setCameraType(camera));
+			context.waitTicks(2);
+			photographWithHud("guard-own-" + (camera == CameraType.THIRD_PERSON_FRONT ? "front" : "back"));
+		}
+
+		context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
+
+		for (int angle : new int[] {40, 100}) {
+			zoom(angle);
+			ready();
+			cross();
+			photographWithHud("guard-own-eyes-with-a-view-of-" + angle);
+		}
+
+		zoom(70);
+		ready();
+		// After an attack the hand is still low, and comes up for this.
+		context.getInput().pressKey(options -> options.keyAttack);
+		context.waitTicks(2);
+		tap();
+		context.waitTicks(3);
+		photographWithHud("guard-own-eyes-after-an-attack");
+		context.runOnClient(client -> {
+			client.options.mainHand().set(HumanoidArm.LEFT);
+			client.options.broadcastOptions();
+		});
+		ready();
+		cross();
+		photographWithHud("guard-own-eyes-left-handed");
+		context.runOnClient(client -> {
+			client.options.mainHand().set(HumanoidArm.RIGHT);
+			client.options.broadcastOptions();
+		});
+		ready();
+		context.getInput().holdKey(options -> options.keyShift);
+		lookAt(at(0.5, 0.5, 4.5));
+		cross();
+		photographWithHud("guard-own-eyes-sneaking");
+		context.getInput().releaseKey(options -> options.keyShift);
+		server(level -> spawn(level, EntityTypes.OAK_BOAT, HERE, 0.0F));
+		ready();
+		server(level -> player().startRiding(level.getEntities(EntityTypes.OAK_BOAT, boat -> true).getFirst(), true, true));
+		context.waitTicks(5);
+		cross();
+		photographWithHud("guard-own-eyes-in-a-boat");
+		server(level -> player().stopRiding());
+		context.waitTicks(3);
+	}
+
+	/** Another player, because nobody can see themselves from the side. */
+	private ServerPlayer samurai(Vec3 pos, float yaw, boolean slim) {
+		UUID id = context.computeOnClient(client -> LongStream.range(1, 200).mapToObj(number -> new UUID(0x4000L, number))
+				.filter(uuid -> (DefaultPlayerSkin.get(uuid).model() == PlayerModelType.SLIM) == slim).findFirst().orElseThrow());
+		ServerPlayer samurai = onServer(level -> {
+			CommonListenerCookie cookie = CommonListenerCookie.createInitial(new GameProfile(id, "Samurai"), false);
+			ServerPlayer player = new ServerPlayer(level.getServer(), level, cookie.gameProfile(), cookie.clientInformation());
+			Connection connection = new Connection(PacketFlow.SERVERBOUND);
+			new EmbeddedChannel(connection);
+			level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
+			player.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
+			player.setGameMode(GameType.SURVIVAL);
+			player.snapTo(pos.x, pos.y, pos.z, yaw, 0.0F);
+			player.setYHeadRot(yaw);
+			player.setYBodyRot(yaw);
+			player.setItemInHand(InteractionHand.MAIN_HAND, katana());
+			player.setItemInHand(InteractionHand.OFF_HAND, katana());
+			return player;
+		});
+		pass(samurai, 5);
+		return samurai;
+	}
+
+	/** Nobody is at the other end of the connection to let the time of this player pass. */
+	private void pass(ServerPlayer samurai, int ticks) {
+		for (int i = 0; i < ticks; i++) {
+			server(level -> samurai.doTick());
+			context.waitTick();
+		}
+	}
+
+	private void leave(ServerPlayer samurai) {
+		server(level -> level.getServer().getPlayerList().remove(samurai));
+		context.waitTicks(3);
+	}
+
+	private void watch(Vec3 camera, Vec3 target) {
+		server(level -> {
+			player().setGameMode(GameType.SPECTATOR);
+			player().teleportTo(camera.x, camera.y - 1.62, camera.z);
+		});
+		context.waitTicks(3);
+		lookAt(target);
+		context.waitTicks(2);
+	}
+
+	/** In everything that somebody can do meanwhile, and with both kinds of arms. */
+	private void watchOthers() {
+		record Posture(String name, boolean slim, double height, Consumer<ServerPlayer> take) {
+		}
+
+		List<Posture> postures = List.of(
+				new Posture("standing", false, 1.1, samurai -> { }),
+				new Posture("thin-arms", true, 1.1, samurai -> { }),
+				new Posture("left-handed", false, 1.1, samurai -> samurai.setMainArm(HumanoidArm.LEFT)),
+				new Posture("sneaking", false, 0.9, samurai -> samurai.setShiftKeyDown(true)),
+				new Posture("looking-down", false, 1.1, samurai -> samurai.setXRot(40.0F)),
+				new Posture("looking-up", false, 1.1, samurai -> samurai.setXRot(-40.0F)),
+				new Posture("looking-aside", false, 1.1, samurai -> {
+					samurai.setYHeadRot(50.0F);
+					samurai.setYRot(50.0F);
+				}),
+				new Posture("on-a-horse", false, 1.9, samurai -> samurai.startRiding(ride(samurai, EntityTypes.HORSE), true, true)),
+				new Posture("in-a-boat", false, 0.8, samurai -> {
+					samurai.startRiding(ride(samurai, EntityTypes.OAK_BOAT), true, true);
+					samurai.setYHeadRot(40.0F);
+				}),
+				new Posture("crawling", false, 0.4, samurai -> command("fill -2 " + (FLOOR + 1) + " -2 2 " + (FLOOR + 1) + " 2 glass")),
+				new Posture("gliding", false, 2.4, samurai -> {
+					samurai.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.ELYTRA));
+					samurai.snapTo(0.5, FLOOR + 2.0, 0.5, 0.0F, 0.0F);
+					samurai.setOnGround(false);
+					samurai.startFallFlying();
+				}));
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		zoom(45);
+
+		for (Posture posture : postures) {
+			clear();
+			ServerPlayer samurai = samurai(HERE, 0.0F, posture.slim);
+			server(level -> posture.take.accept(samurai));
+			pass(samurai, 15);
+			server(level -> check(Guard.start(samurai), "They can't cross them " + posture.name));
+			pass(samurai, 5);
+			int view = 0;
+
+			for (Vec3 camera : List.of(new Vec3(-1.7, 0.5, 2.3), new Vec3(2.9, 0.3, 0.3))) {
+				watch(HERE.add(camera).add(0.0, posture.height, 0.0), HERE.add(0.0, posture.height, 0.2));
+				pass(samurai, 2);
+				photographWithHud("guard-others-" + posture.name + (view++ == 0 ? "-front" : "-side"));
+			}
+
+			check(onServer(level -> Guard.isOn(samurai)), posture.name + " ended it");
+			server(level -> samurai.stopRiding());
+			leave(samurai);
+		}
+
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		zoom(70);
+	}
+
+	private static Entity ride(ServerPlayer samurai, EntityType<?> type) {
+		Entity entity = spawn(samurai.level(), type, samurai.position(), 0.0F);
+
+		if (entity instanceof Mob mob) {
+			mob.setNoAi(true);
+		}
+
+		return entity;
+	}
+
+	/** They were too far away to be seen when it began. */
+	private void comeNear() {
+		clear();
+		ServerPlayer samurai = samurai(HERE, 0.0F, false);
+		watch(at(300.0, 2.0, 0.0), at(310.0, 2.0, 0.0));
+		pass(samurai, 20);
+		check(context.computeOnClient(client -> client.level.players().size()) == 1, "They can still see each other");
+		server(level -> check(Guard.start(samurai), "They can't cross them"));
+		pass(samurai, 20);
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		zoom(45);
+		Vec3 camera = HERE.add(-1.7, 1.6, 2.3);
+		server(level -> player().teleportTo(camera.x, camera.y - 1.62, camera.z));
+		pass(samurai, 2);
+		lookAt(HERE.add(0.0, 1.1, 0.2));
+
+		for (int i = 0; i < 20 && context.computeOnClient(client -> client.level.players().size()) == 1; i++) {
+			pass(samurai, 1);
+		}
+
+		pass(samurai, 1);
+		photographWithHud("guard-seen-by-who-comes-near");
+		boolean knows = context.computeOnClient(client -> client.level.players().stream().anyMatch(player -> player != client.player && Guard.isOn(player)));
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		zoom(70);
+		check(knows && onServer(level -> Guard.isOn(samurai)), "Whoever comes near doesn't know it");
+		leave(samurai);
+	}
+
+	// Films
+
+	/** Three husks from the front and a skeleton behind them, which shoots over from the side. */
+	private static void attack(ServerLevel level, LivingEntity victim) {
+		for (int i = 0; i < 3; i++) {
+			Mob husk = spawn(level, EntityTypes.HUSK, at(-0.9 + 1.4 * i, 0.0, 4.5 + 0.4 * (i % 2)), 180.0F);
+			husk.setBaby(false);
+			husk.setTarget(victim);
+		}
+
+		Mob skeleton = spawn(level, EntityTypes.SKELETON, at(-5.5, 0.0, 6.5), 180.0F);
+		skeleton.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
+		// Or it would burn.
+		skeleton.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET));
+		skeleton.setTarget(victim);
+	}
+
+	private static boolean areNear(ServerLevel level, LivingEntity victim) {
+		return level.getEntitiesOfClass(Mob.class, victim.getBoundingBox().inflate(1.1, 0.0, 1.1)).size() >= 2;
+	}
+
+	/** With two pictures of each tick: they cross them, three husks and a skeleton can't do anything, and then they hit back. */
+	private void stopAttack() {
+		clear();
+		ready();
+		lookAt(at(0.5, 1.3, 4.0));
+		server(level -> attack(level, player()));
+		waitUntil(level -> areNear(level, player()), 100, "The husks don't come");
+		server(level -> {
+			player().setHealth(20.0F);
+			player().damageCooldownTime = 0;
+		});
+		this.frames = 0;
+		boolean[] up = {false};
+		float[] least = {20.0F};
+
+		for (int tick = 0; tick < 84; tick++) {
+			if (tick == 2) {
+				context.getInput().holdKey(InputConstants.KEY_T);
+			} else if (tick == 60 || tick == 72) {
+				context.getInput().holdKey(options -> options.keyAttack);
+			} else {
+				context.getInput().releaseKey(InputConstants.KEY_T);
+				context.getInput().releaseKey(options -> options.keyAttack);
+			}
+
+			server(level -> {
+				up[0] |= player().hasAttached(Guard.CROSSED);
+
+				if (player().hasAttached(Guard.CROSSED)) {
+					least[0] = Math.min(least[0], player().getHealth());
+				} else if (!up[0]) {
+					player().setHealth(20.0F);
+				}
+			});
+			filmOne("guard-own-eyes-attacked", this.frames++);
+			filmOne("guard-own-eyes-attacked", this.frames++, 0.5F);
+			context.waitTick();
+		}
+
+		int food = onServer(level -> player().getFoodData().getFoodLevel());
+		measured("while three husks and a skeleton attack, they lose %.1f health, %d food, and the katanas %d", 20.0F - least[0], 20 - food, onServer(level -> player().getOffhandItem().getDamageValue()));
+		check(least[0] == 20.0F && food <= 18, "They lost " + (20.0F - least[0]) + " health and " + (20 - food) + " food");
+	}
+
+	/** To compare: the same without the key. */
+	private void sufferAttack() {
+		clear();
+		ready();
+		lookAt(at(0.5, 1.3, 4.0));
+		server(level -> attack(level, player()));
+		waitUntil(level -> areNear(level, player()), 100, "The husks don't come");
+		server(level -> player().setHealth(20.0F));
+		this.frames = 0;
+
+		for (int tick = 0; tick < 52; tick++) {
+			filmOne("guard-not-used", this.frames++);
+			context.waitTick();
+		}
+
+		float lost = onServer(level -> player().getMaxHealth() - player().getHealth());
+		measured("without it they lose %.1f health in the same time", lost);
+		check(lost > 3.0F, "Nobody attacks them");
+		server(level -> player().setHealth(20.0F));
+	}
+
+	/** Somebody else does it, seen from the side and from the front, also with two pictures of each tick. */
+	private void watchAttack() {
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		zoom(50);
+
+		for (String clip : List.of("guard-attacked-from-the-side", "guard-attacked-from-behind-them")) {
+			clear();
+			ServerPlayer samurai = samurai(HERE, 0.0F, false);
+			boolean side = clip.endsWith("side");
+			watch(side ? HERE.add(3.0, 1.7, 0.7) : HERE.add(1.6, 2.5, 3.4), HERE.add(0.0, 1.1, side ? 0.6 : 0.2));
+			server(level -> attack(level, samurai));
+			waitUntil(level -> {
+				samurai.doTick();
+				return areNear(level, samurai);
+			}, 100, "The husks don't come");
+			server(level -> samurai.setHealth(20.0F));
+			this.frames = 0;
+
+			for (int tick = 0; tick < 64; tick++) {
+				int now = tick;
+				server(level -> {
+					if (now == 3) {
+						check(Guard.start(samurai), "They can't cross them");
+					}
+
+					samurai.doTick();
+				});
+				filmOne(clip, this.frames++);
+				filmOne(clip, this.frames++, 0.5F);
+				context.waitTick();
+			}
+
+			leave(samurai);
+		}
+
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		zoom(70);
+	}
+
+	/** Slowly, with four pictures of each tick: the arms go up, then the last half second and the way back, by own eyes and from outside. */
+	private void end() {
+		for (boolean own : new boolean[] {true, false}) {
+			clear();
+			ready();
+
+			if (!own) {
+				context.runOnClient(client -> SideCamera.put(client, HERE.add(-1.9, 1.6, 2.4), HERE.add(0.0, 1.1, 0.2)));
+			}
+
+			context.waitTicks(3);
+			this.frames = 0;
+			tap();
+
+			for (int tick = 0; tick < Guard.TICKS + 8; tick++) {
+				for (int i = 0; i < 4; i++) {
+					if (tick < 8 || tick > Guard.TICKS - 12) {
+						filmOne(own ? "guard-begins-and-ends" : "guard-begins-and-ends-from-outside", this.frames++, i / 4.0F);
+					}
+				}
+
+				context.waitTick();
+			}
+
+			context.runOnClient(SideCamera::remove);
+		}
+	}
+}

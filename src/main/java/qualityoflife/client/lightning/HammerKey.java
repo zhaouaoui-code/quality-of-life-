@@ -14,6 +14,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import org.jspecify.annotations.Nullable;
 
+import qualityoflife.client.katana.GuardKey;
 import qualityoflife.lightning.BoltRequest;
 import qualityoflife.lightning.CoilRequest;
 import qualityoflife.lightning.GroundSlam;
@@ -110,7 +111,7 @@ public final class HammerKey {
 		// A key that is held down clicks again and again.
 		if (use == Use.NONE) {
 			switchSlot(client, player);
-			use = findUse(client, player);
+			use = GuardKey.press(player, taps) ? Use.DONE : findUse(client, player);
 			held = 0;
 
 			// Both taps can come within the same tick.

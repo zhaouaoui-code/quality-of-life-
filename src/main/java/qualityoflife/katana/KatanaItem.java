@@ -18,5 +18,6 @@ public class KatanaItem extends Item {
 	@Override
 	public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> lines, TooltipFlag flag) {
 		lines.accept(Component.translatable("tooltip.quality_of_life.katana").withStyle(ChatFormatting.GRAY));
+		lines.accept(Component.translatable("tooltip.quality_of_life.katana.guard", Component.keybind("key.quality_of_life.ground_slam")).withStyle(ChatFormatting.GRAY));
 	}
 }

@@ -149,7 +149,7 @@
   "entity.quality_of_life.thors_hammer": "Thor's Hammer",
   "entity.quality_of_life.ground_slam": "Lightning",
   "entity.quality_of_life.hammer_bolt": "Lightning",
-  "key.quality_of_life.ground_slam": "Thor's Hammer: Slam / Leap / Bolt",
+  "key.quality_of_life.ground_slam": "Thor's Hammer / Cross Katanas",
   "death.attack.quality_of_life.thors_hammer": "%1$s was hammered by %2$s",
   "death.attack.quality_of_life.thors_hammer.item": "%1$s was hammered by %2$s using %3$s",
   "death.attack.quality_of_life.ground_slam": "%1$s was struck down by %2$s",
@@ -351,5 +351,11 @@
   "item.quality_of_life.purest_iron_boots": "Purest Iron Boots",
   "item.quality_of_life.purest_iron_boots.jumps": "Jump again on water, twice",
   "item.quality_of_life.katana": "Katana",
-  "tooltip.quality_of_life.katana": "One in each hand: strike, one-two, one-two"
+  "tooltip.quality_of_life.katana": "One in each hand: strike, one-two, one-two",
+  "tooltip.quality_of_life.katana.guard": "%s: cross them to block for 2.5 seconds",
+  "item.quality_of_life.katana.rests": "Ready again in %s seconds",
+  "item.quality_of_life.katana.rests_one": "Ready again in 1 second",
+  "item.quality_of_life.katana.hungry": "You are too hungry",
+  "subtitles.quality_of_life.item.katana.block": "Katanas block",
+  "subtitles.quality_of_life.item.katana.ready": "Katanas are ready"
 }

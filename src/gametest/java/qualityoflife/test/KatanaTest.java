@@ -91,6 +91,7 @@ import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Scoreboard;
 
 import qualityoflife.QualityOfLife;
+import qualityoflife.elemental.Elementals;
 import qualityoflife.katana.Katanas;
 import qualityoflife.katana.TwoKatanas;
 import qualityoflife.lightning.Lightning;
@@ -263,6 +264,7 @@ public class KatanaTest {
 		ItemStack ingot = new ItemStack(Katanas.PUREST_IRON_INGOT);
 		ItemStack iron = new ItemStack(Items.IRON_INGOT);
 		ItemStack stick = new ItemStack(Items.STICK);
+		ItemStack rod = new ItemStack(Elementals.WAVE_ROD);
 		ItemStack made = CoffeeTest.craft(helper, 3, 3, nugget, nugget, nugget, nugget, nugget, nugget, nugget, nugget, nugget);
 		helper.assertTrue(made.is(Katanas.PUREST_IRON_INGOT) && made.getCount() == 1, "9 nuggets make " + made);
 		made = CoffeeTest.craft(helper, 1, 1, ingot);
@@ -273,11 +275,15 @@ public class KatanaTest {
 			grid[column] = ingot;
 			grid[column + 3] = ingot;
 			grid[column + 6] = stick;
+			helper.assertTrue(CoffeeTest.craft(helper, 3, 3, grid).isEmpty(), "A stick is good enough");
+			grid[column + 6] = rod;
 			made = CoffeeTest.craft(helper, 3, 3, grid);
 			helper.assertTrue(made.is(Katanas.KATANA) && made.getCount() == 1, "In column " + column + " it is " + made);
 			grid[column] = iron;
 			helper.assertTrue(CoffeeTest.craft(helper, 3, 3, grid).isEmpty(), "One ingot of iron is good enough");
 			grid[column + 3] = iron;
+			helper.assertTrue(CoffeeTest.craft(helper, 3, 3, grid).isEmpty(), "Iron and a wave rod make something");
+			grid[column + 6] = stick;
 			helper.assertTrue(CoffeeTest.craft(helper, 3, 3, grid).is(Items.IRON_SWORD), "Iron makes no iron sword any more");
 		}
 
@@ -389,20 +395,21 @@ public class KatanaTest {
 		check.accept(Katanas.PUREST_IRON_NUGGET, Set.of(all.get(2)));
 		check.accept(Katanas.PUREST_IRON_INGOT, Set.of(all.get(3), all.get(4)));
 		check.accept(Items.IRON_INGOT, Set.of());
+		check.accept(Elementals.WAVE_ROD, Set.of(all.get(4)));
 		check.accept(Items.STICK, Set.of());
 
 		Fighter player = fighter(helper, 1.5, 1.5, ItemStack.EMPTY, ItemStack.EMPTY);
 		Inventory inventory = player.getInventory();
 		inventory.setItem(0, new ItemStack(Items.IRON_INGOT, 5));
 		inventory.setItem(1, new ItemStack(Katanas.PUREST_IRON_INGOT, 2));
-		inventory.setItem(2, new ItemStack(Items.STICK));
+		inventory.setItem(2, new ItemStack(Elementals.WAVE_ROD));
 		CraftingMenu menu = new CraftingMenu(1, inventory, ContainerLevelAccess.create(helper.getLevel(), helper.absolutePos(new BlockPos(1, 1, 1))));
 		RecipeBookMenu.PostPlaceAction action = menu.handlePlacement(false, false, recipe(helper, "katana"), helper.getLevel(), inventory);
 		helper.assertTrue(menu.getResultSlot().getItem().is(Katanas.KATANA) && inventory.countItem(Items.IRON_INGOT) == 5, "The recipe book did " + action + " and made " + menu.getResultSlot().getItem());
 		menu.removed(player);
 		inventory.clearContent();
 		inventory.setItem(0, new ItemStack(Items.IRON_INGOT, 5));
-		inventory.setItem(2, new ItemStack(Items.STICK));
+		inventory.setItem(2, new ItemStack(Elementals.WAVE_ROD));
 		action = menu.handlePlacement(false, false, recipe(helper, "katana"), helper.getLevel(), inventory);
 		helper.assertTrue(action == RecipeBookMenu.PostPlaceAction.PLACE_GHOST_RECIPE, "With iron it did " + action);
 		leave(player);

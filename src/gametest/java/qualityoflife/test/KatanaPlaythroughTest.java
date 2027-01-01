@@ -52,6 +52,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 
+import qualityoflife.elemental.Elementals;
 import qualityoflife.katana.Katanas;
 
 /** Makes two katanas out of ferrite dust, looks at them from everywhere, and fights with them. */
@@ -238,7 +239,7 @@ public class KatanaPlaythroughTest extends Playthrough {
 		context.getInput().setCursorPos(5.0, 5.0);
 		context.waitTicks(5);
 		photographWithHud("katana-in-the-recipe-book");
-		server(level -> player().getInventory().add(new ItemStack(Items.STICK)));
+		server(level -> player().getInventory().add(new ItemStack(Elementals.WAVE_ROD)));
 		context.waitTicks(10);
 		clearToasts();
 
@@ -261,7 +262,7 @@ public class KatanaPlaythroughTest extends Playthrough {
 		stand(at(0.5, 0.0, 0.0), at(0.5, 0.8, 2.5), ItemStack.EMPTY, ItemStack.EMPTY);
 		server(level -> {
 			player().getInventory().setItem(3, new ItemStack(Katanas.PUREST_IRON_NUGGET, 18));
-			player().getInventory().setItem(4, new ItemStack(Items.STICK));
+			player().getInventory().setItem(4, new ItemStack(Elementals.WAVE_ROD));
 		});
 		context.waitTicks(5);
 		openTable();
@@ -288,7 +289,7 @@ public class KatanaPlaythroughTest extends Playthrough {
 
 		for (int i = 0; i < 3; i++) {
 			int slot = 2 + 3 * i;
-			ItemStack stack = new ItemStack(i == 2 ? Items.STICK : Katanas.PUREST_IRON_INGOT);
+			ItemStack stack = new ItemStack(i == 2 ? Elementals.WAVE_ROD : Katanas.PUREST_IRON_INGOT);
 			server(level -> {
 				player().getInventory().clearOrCountMatchingItems(item -> item.is(stack.getItem()), false, 1, player().inventoryMenu.getCraftSlots());
 				player().containerMenu.getSlot(slot).set(stack);

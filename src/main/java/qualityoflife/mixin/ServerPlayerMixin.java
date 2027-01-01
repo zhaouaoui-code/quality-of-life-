@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import qualityoflife.coffee.CoffeeRushEffect;
+import qualityoflife.katana.Guard;
 import qualityoflife.katana.TwoKatanas;
 import qualityoflife.lightning.GroundSlam;
 import qualityoflife.lightning.HammerBolt;
@@ -55,6 +56,7 @@ abstract class ServerPlayerMixin implements SlammingPlayer {
 		HammerBolt.tick((ServerPlayer) (Object) this);
 		HammerLeap.tick((ServerPlayer) (Object) this);
 		TwoKatanas.tick((ServerPlayer) (Object) this);
+		Guard.tick((ServerPlayer) (Object) this);
 	}
 
 	@WrapWithCondition(method = {"checkMovementStatistics", "jumpFromGround"},

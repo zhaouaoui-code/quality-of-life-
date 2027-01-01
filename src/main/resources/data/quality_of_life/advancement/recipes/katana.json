@@ -1,7 +1,7 @@
 {
   "parent": "minecraft:recipes/root",
   "criteria": {
-    "has_material": {
+    "has_ingot": {
       "trigger": "minecraft:inventory_changed",
       "conditions": {
         "items": [
@@ -10,12 +10,27 @@
           }
         ]
       }
+    },
+    "has_wave_rod": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "quality_of_life:wave_rod"
+          }
+        ]
+      }
     }
   },
+  "requirements": [
+    [
+      "has_ingot",
+      "has_wave_rod"
+    ]
+  ],
   "rewards": {
     "recipes": [
-      "quality_of_life:katana",
-      "quality_of_life:purest_iron_nugget_from_ingot"
+      "quality_of_life:katana"
     ]
   }
 }

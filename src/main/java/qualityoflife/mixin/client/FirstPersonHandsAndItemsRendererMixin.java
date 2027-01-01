@@ -14,6 +14,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import qualityoflife.client.coffee.PanPose;
+import qualityoflife.client.katana.GuardPose;
 import qualityoflife.client.katana.TwoKatanasPose;
 import qualityoflife.client.lightning.BoltPose;
 import qualityoflife.client.lightning.LeapPose;
@@ -38,10 +39,13 @@ abstract class FirstPersonHandsAndItemsRendererMixin {
 	@Inject(method = "submitArmWithItem", at = @At("HEAD"))
 	private void qualityOfLife$raise(CallbackInfo info, @Local(argsOnly = true) InteractionHand hand, @Local(argsOnly = true) PoseStack pose, @Local(argsOnly = true) PlayerRenderState player) {
 		pose.pushPose();
+		GuardPose.raise(hand, player.avatarRenderState, pose);
+		PoseStack.Pose crossed = pose.last().copy();
 		BoltPose.raise(hand, pose);
 		LeapPose.raise(hand, pose);
 		PanPose.raise(hand, player.avatarRenderState, pose);
 		TwoKatanasPose.raise(hand, player.avatarRenderState, pose);
+		GuardPose.calm(player.avatarRenderState, crossed, pose);
 	}
 
 	@Inject(method = "submitArmWithItem", at = @At("RETURN"))

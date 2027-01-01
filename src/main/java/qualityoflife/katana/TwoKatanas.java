@@ -277,6 +277,12 @@ public final class TwoKatanas {
 		return !isInOneTwo(player) || striking.hurt.size() < 2;
 	}
 
+	/** Forgets how far the pattern is, and what is still to come. */
+	static void startOver(ServerPlayer player) {
+		player.removeAttached(PATTERNS);
+		player.removeAttached(SECOND_HITS);
+	}
+
 	/** Called in every tick of every player. */
 	public static void tick(ServerPlayer player) {
 		AttributeInstance speed = player.getAttribute(Attributes.ATTACK_SPEED);

@@ -350,5 +350,27 @@
         "type": "event"
       }
     ]
+  },
+  "item.katana.block": {
+    "subtitle": "subtitles.quality_of_life.item.katana.block",
+    "sounds": [
+      {
+        "name": "minecraft:block.anvil.place",
+        "type": "event",
+        "volume": 0.45,
+        "pitch": 1.8
+      }
+    ]
+  },
+  "item.katana.ready": {
+    "subtitle": "subtitles.quality_of_life.item.katana.ready",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    ]
   }
 }

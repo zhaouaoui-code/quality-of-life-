@@ -3,12 +3,12 @@
   "category": "equipment",
   "key": {
     "I": "quality_of_life:purest_iron_ingot",
-    "S": "minecraft:stick"
+    "W": "quality_of_life:wave_rod"
   },
   "pattern": [
     "I",
     "I",
-    "S"
+    "W"
   ],
   "result": {
     "id": "quality_of_life:katana"
