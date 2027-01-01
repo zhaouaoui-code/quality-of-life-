@@ -445,6 +445,8 @@ test("whoever makes a pouch gets back what was in the bundle", async (t) => {
     const wrong = [];
     /** A simulated player can't craft. So the slots change here in the same way as they did when a real player crafted. */
     const scene = async (name, expected, steps, given = {}) => {
+        slots.setItem(0, new ItemStack("minecraft:feather"));
+        await use(1);
         slots.clearAll();
         for (const item of t.entities("minecraft:item")) item.remove();
         slots.setItem(0, new ItemStack("minecraft:feather"));
@@ -458,7 +460,6 @@ test("whoever makes a pouch gets back what was in the bundle", async (t) => {
             await t.wait(3);
         }
         const now = everything();
-        t.log(name, now === expected ? "right" : "wrong", now, Array.from({ length: slots.size }, (_, i) => slots.getItem(i)?.typeId.split(":")[1] ?? "-").join(" "));
         if (now !== expected) wrong.push(`${name}: ${now} instead of ${expected}`);
     };
     const into = () => { slots.setItem(4); slots.setItem(20); };
@@ -480,7 +481,7 @@ test("whoever makes a pouch gets back what was in the bundle", async (t) => {
     const stone = Object.fromEntries(Array.from({ length: 36 }, (_, i) => [i, new ItemStack("minecraft:stone", 64)]));
     await scene("without room", `${IN_IT}, shuriken_pouch_filled 1, stone 2176`, [() => slots.setItem(4, new ItemStack(`${Q}shuriken_pouch`))], { ...stone, 4: red() });
     t.equal(wrong.join("; "), "", "what there is afterwards");
-}, { ticks: 800 });
+}, { ticks: 1200 });
 
 test("a pouch while stunned", async (t) => {
     const pouch = new ItemStack(`${Q}shuriken_pouch`);

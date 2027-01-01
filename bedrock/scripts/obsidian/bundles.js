@@ -89,7 +89,7 @@ export function settle(player) {
     // The recipe book takes a bundle out of the slots, while another one may lie in the grid
     const used = made > 0 && bundlesIn(gone) > 0 && bundlesIn(grid) > 0 ? gone : grid;
     if (used === grid) for (const [key, more] of gone) add(grid, key, more);
-    if (made > 0) {
+    if (made > 0 && bundlesIn(used) > 0) {
         giveBack(player, used);
         remember(player);
     }
