@@ -1,6 +1,6 @@
 {
   "core": [],
-  "armor": [],
+  "armor": ["elementals"],
   "small": [],
   "obsidian": [],
   "mushrooms": [],

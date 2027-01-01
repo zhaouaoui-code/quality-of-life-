@@ -238,6 +238,14 @@ class Pack:
         """
         self.mob_sounds[full(identifier)] = {"volume": volume, "pitch": list(pitch) if isinstance(pitch, (tuple, list)) else pitch, "events": events}
 
+    def leave_out_unfinished(self):
+        """While only some areas are built, leaves out the recipes that need something from the others. The server would complain about each of them."""
+        known = {file.stem for folder in ("items", "blocks") for file in (self.bp / folder).glob("*.json")}
+        for file in (self.bp / "recipes").glob("*.json"):
+            text = re.sub(r'"(identifier|tag)": "[^"]*"', "", file.read_text())
+            if set(re.findall(rf'"{NS}:([a-z0-9_]+)"', text)) - known:
+                file.unlink()
+
     def finish(self):
         self.resource("textures/item_texture.json", {"resource_pack_name": NS, "texture_name": "atlas.items", "texture_data": self.icons})
         self.resource("textures/terrain_texture.json", {

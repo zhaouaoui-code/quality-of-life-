@@ -87,24 +87,50 @@ test("look: glass and vines", async (t) => {
     t.log("panes left", [0, 2, 4, 6, 8, 10].map((z) => t.count(-1, 0, z, 1, 3, z, "minecraft:glass")));
 });
 
+const count = (container) => {
+    let n = 0;
+    for (let i = 0; i < container.size; i++) n += container.getItem(i)?.amount ?? 0;
+    return n;
+};
+
+// One thing after the other: the server broke down somewhere in here.
 test("look: the pouch", async (t) => {
     const p = t.player(0, 0, 0);
+    await t.wait(5);
+    const slots = p.getComponent("minecraft:inventory").container;
     const pouch = new ItemStack(`${Q}shuriken_pouch`);
-    const inside = pouch.getComponent("minecraft:inventory")?.container;
-    t.log("container", inside?.size, inside?.weight, pouch.getComponents().map((c) => c.typeId), pouch.getTags());
-    if (!inside) return;
-    for (let i = 0; i < 7; i++) { try { const left = inside.addItem(new ItemStack(S, 3)); t.log("added", i, "left", left?.amount, "weight", inside.weight); } catch (error) { t.log("adding", i, String(error)); break; } }
-    try { inside.addItem(new ItemStack("minecraft:cobblestone")); t.log("took a stone"); } catch (error) { t.log("stone", String(error)); }
-    p.setItem(pouch, 0, true);
-    await t.wait(20);
-    t.log("held after a second", t.held(p)?.typeId);
+    const inside = pouch.getComponent("minecraft:inventory").container;
+    for (let i = 0; i < 7; i++) inside.addItem(new ItemStack(S, 3));
+    t.log("full", count(inside), inside.weight);
+    slots.setItem(5, pouch);
+    t.log("put into slot 5");
+    await t.wait(2);
+    const again = slots.getItem(5);
+    t.log("read", again.typeId);
+    const its = again.getComponent("minecraft:inventory").container;
+    t.log("its size", its.size, its.isValid);
+    t.log("its count", count(its));
+    its.setItem(0);
+    t.log("one slot taken out", count(its), "in the slot without putting it back", count(slots.getItem(5).getComponent("minecraft:inventory").container));
+    slots.setItem(5, again);
+    await t.wait(2);
+    t.log("after putting it back", count(slots.getItem(5).getComponent("minecraft:inventory").container));
+    const other = new ItemStack(`${Q}shuriken_pouch_filled`);
+    const into = other.getComponent("minecraft:inventory").container;
+    for (let i = 0; i < its.size; i++) into.setItem(i, its.getItem(i));
+    t.log("copied", count(into));
+    slots.setItem(6, other);
+    await t.wait(2);
+    t.log("slot 6", count(slots.getItem(6).getComponent("minecraft:inventory").container));
+    p.selectedSlotIndex = 5;
+    await t.wait(25);
+    const held = slots.getItem(5);
+    t.log("held for a second", held.typeId, count(held.getComponent("minecraft:inventory").container));
     for (let n = 0; n < 3; n++) {
-        t.log("use", p.useItemInSlot(0));
+        t.log("use", p.useItemInSlot(5));
         await t.wait(3);
-        const now = t.held(p).getComponent("minecraft:inventory").container;
-        let count = 0;
-        for (let i = 0; i < now.size; i++) count += now.getItem(i)?.amount ?? 0;
-        t.log("in the pouch", count, "flying", t.entities(S).length, "items", t.entities("minecraft:item").length, t.held(p).typeId);
+        const now = slots.getItem(5);
+        t.log("now", now.typeId, count(now.getComponent("minecraft:inventory").container), "flying", t.entities(S).length, "items", t.entities("minecraft:item").length);
         await t.wait(35);
     }
-}, { ticks: 400 });
+}, { ticks: 400, alone: true });

@@ -74,6 +74,8 @@ def main():
     for area in areas:
         if (HERE / "gen" / f"{area}.py").exists():
             importlib.import_module(f"gen.{area}").build(pack)
+    if options.tests not in (None, "all"):
+        pack.leave_out_unfinished()
     pack.finish()
     bp, rp = manifests()
     pack.behavior("manifest.json", bp)

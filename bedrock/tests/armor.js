@@ -69,14 +69,14 @@ test("look: extra hearts", async (t) => {
 });
 
 test("look: water", async (t) => {
-    t.fill(-6, -12, -14, 6, -1, 14, "minecraft:water");
-    t.fill(-6, -13, -14, 6, -13, 14, "minecraft:stone");
-    const p = t.player(0, -3, -12);
+    t.fill(-7, 0, -15, 7, 12, 15, "minecraft:stone");
+    t.fill(-6, 1, -14, 6, 12, 14, "minecraft:water");
+    const p = t.player(0, 9, -12);
     const u = p.getComponent("minecraft:underwater_movement");
     t.log("underwater", u?.currentValue, u?.defaultValue, u?.effectiveMin, u?.effectiveMax);
     await t.wait(3);
     const fall = async (what, push) => {
-        p.teleport(t.at(0.5, -3, -12));
+        p.teleport(t.at(0.5, 10, -12));
         await t.wait(3);
         const ys = [];
         for (let i = 0; i < 30; i++) {
@@ -91,7 +91,7 @@ test("look: water", async (t) => {
     await fall("-0.045", -0.045);
     for (const value of [u.defaultValue, 0.04, 0.06, 0.1]) {
         u.setCurrentValue(value);
-        p.teleport(t.at(0.5, -12, -12));
+        p.teleport(t.at(0.5, 1, -12));
         await t.wait(20);
         p.move(0, 1, 1);
         await t.wait(15);
@@ -136,9 +136,9 @@ test("look: recipes", async (t) => {
         "goldfish from cooked salmon": ["minecraft:cooked_salmon", "minecraft:gold_nugget"],
         "speed iron": ["minecraft:breeze_rod", "minecraft:bone", "minecraft:iron_ingot"],
         "fireproof": [null, "minecraft:magma_cream", null, "minecraft:blaze_rod", "minecraft:netherite_ingot", "minecraft:blaze_rod", null, "minecraft:magma_cream"],
-        "one healing potion": [Potions.resolve("Healing", "Consume"), "minecraft:paper"],
-        "one strong splash potion": [Potions.resolve("StrongHealing", "ThrownSplash"), "minecraft:paper"],
-        "water bottle": [Potions.resolve("Water", "Consume"), "minecraft:paper"],
+        "one healing potion": [Potions.resolve("minecraft:healing", "Consume"), "minecraft:paper"],
+        "one strong splash potion": [Potions.resolve("minecraft:strong_healing", "ThrownSplash"), "minecraft:paper"],
+        "water bottle": [Potions.resolve("minecraft:water", "Consume"), "minecraft:paper"],
     })) {
         try { t.log(what, "->", names(await craft(t, x, things))); } catch (error) { t.log(what, String(error)); }
         x += 4;
@@ -152,8 +152,7 @@ test("look: armor of the game and ours against the same blows", async (t) => {
     let x = -16;
     for (const [material, pieces] of Object.entries(sets)) {
         for (const prefix of ["minecraft:", `${Q}fireproof_`]) {
-            const mob = t.spawn("minecraft:zombie_villager_v2", x, 0, 0);
-            const other = t.spawn("minecraft:zombie", x, 0, 8);
+            const other = t.spawn("minecraft:iron_golem", x, 0, 8);
             await t.wait(2);
             const player = t.player(x, 0, 4);
             await t.wait(3);
@@ -170,7 +169,6 @@ test("look: armor of the game and ours against the same blows", async (t) => {
             }
             const chest = player.getComponent("minecraft:equippable").getEquipment(EquipmentSlot.Chest);
             t.log(material, prefix, "lost and pushed", lost, "wear", chest.getComponent("minecraft:durability").damage, chest.getComponent("minecraft:durability").maxDurability, "tags", chest.getTags());
-            mob.remove();
             other.remove();
             x += 6;
         }
@@ -213,6 +211,36 @@ test("look: what can be told about trimmed armor", async (t) => {
         return;
     }
 });
+
+test("look: crafting liquid aether", async (t) => {
+    const potion = (kind, bottle) => Potions.resolve(`minecraft:${kind}`, bottle);
+    const rods = ["minecraft:totem_of_undying", "minecraft:breeze_rod", "minecraft:blaze_rod", `${Q}wave_rod`, `${Q}graze_rod`];
+    let x = -18;
+    for (const [what, things] of Object.entries({
+        "four of regeneration, as in the book": [potion("regeneration", "Consume"), rods[1], potion("regeneration", "Consume"), rods[2], rods[0], rods[3], potion("regeneration", "Consume"), rods[4], potion("regeneration", "Consume")],
+        "four kinds": [...rods, potion("healing", "Consume"), potion("strong_healing", "Consume"), potion("long_regeneration", "Consume"), potion("strong_regeneration", "Consume")],
+        "two kinds of bottles": [...rods, potion("healing", "ThrownSplash"), potion("healing", "ThrownLingering"), potion("healing", "ThrownLingering"), potion("healing", "ThrownLingering")],
+        "one of poison": [...rods, potion("healing", "Consume"), potion("healing", "Consume"), potion("healing", "Consume"), potion("poison", "Consume")],
+    })) {
+        t.log(what, "->", (await craft(t, x, things)).map((i) => `${i.typeId} x${i.amount}`));
+        x += 4;
+    }
+}, { ticks: 300 });
+
+test("armor with an alloy melts down to nuggets", async (t) => {
+    const ways = [["swift_iron_helmet", "iron_nugget"], ["aether_golden_boots", "gold_nugget"], ["sea_copper_leggings", "copper_nugget"]];
+    const ovens = [];
+    for (const [i, [armor]] of ways.entries()) {
+        t.set(i * 3, 0, 0, "minecraft:furnace");
+        await t.wait(2);
+        const container = t.block(i * 3, 0, 0).getComponent("minecraft:inventory").container;
+        container.setItem(0, new ItemStack(Q + armor));
+        container.setItem(1, new ItemStack("minecraft:coal"));
+        ovens.push(container);
+    }
+    await t.wait(230);
+    for (const [i, [armor, nugget]] of ways.entries()) t.equal(ovens[i].getItem(2)?.typeId, `minecraft:${nugget}`, armor);
+}, { ticks: 400 });
 
 test("putting an alloy on armor", async (t) => {
     const p = t.player(0, 0, 0);

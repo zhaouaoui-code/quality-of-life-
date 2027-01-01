@@ -142,7 +142,7 @@ def shuriken_entity(pack):
                     "anchor": "eye_height", "offset": [0, -0.1, 0], "power": 1.75, "gravity": 0.05, "inertia": 0.99, "liquid_inertia": 0.6, "uncertainty_base": 0,
                     "hit_ground_sound": "item.trident.hit_ground", "hit_sound": "item.trident.hit",
                     "on_hit": {
-                        "impact_damage": {"damage": 7, "knockback": True, "destroy_on_hit": False},
+                        "impact_damage": {"damage": {"min": 7, "max": 7}, "knockback": True, "destroy_on_hit": False},
                         "stick_in_ground": {"shake_time": 0.35},
                     },
                 },

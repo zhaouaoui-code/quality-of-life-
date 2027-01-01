@@ -196,7 +196,7 @@ def main():
                 say(RP / "sounds.json", f"there is no entity {name}")
             for sound in mob["events"].values():
                 known(RP / "sounds.json", "sound", sound["sound"] if isinstance(sound, dict) else sound, own.sounds, vanilla.sounds)
-    everything = set(items) | set(blocks)
+    everything = set(items) | set(blocks) | {tag for _, item in items.values() for tag in item["components"].get("minecraft:tags", {}).get("tags", [])}
     for file in files(BP, "recipes", "loot_tables"):
         for name in re.findall(r'"(quality_of_life:[a-z0-9_./]+)"', file.read_text()):
             if name not in everything and '"identifier": "%s"' % name not in file.read_text() and name not in entities:
