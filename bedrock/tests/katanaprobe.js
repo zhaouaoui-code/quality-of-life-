@@ -41,85 +41,20 @@ async function two(t) {
     return { player, victim, third, near };
 }
 
-test("probe: a shield", async (t) => {
-    const { player, victim, near } = await two(t);
-    const ready = async (up) => {
-        victim.isSneaking = false;
-        full(victim);
-        near();
-        await t.wait(20);
-        t.wear(victim, "Offhand", "minecraft:shield");
-        victim.isSneaking = up;
-        await t.wait(up ? 15 : 2);
-        near();
-        await t.wait(1);
-    };
-    const tell = (list) => ({ health: round(t.health(victim)), shield: wearOf(gear(victim, "Offhand")), list: list.join(" ") });
-    for (const delay of [0, 1, 2, 3, 4, 5, 6, 8, 10]) {
-        await ready(false);
-        const list = blows(t, victim);
-        victim.isSneaking = true;
-        if (delay) await t.wait(delay);
-        player.attackEntity(victim);
-        await t.wait(2);
-        list.stop();
-        t.log("UP", delay, tell(list));
-    }
-    for (const damage of [3, 7, 14, 35, 119, 455]) for (const [how, change] of [["plain", undefined], ["cancelled", (event) => { event.cancel = true; }], ["set", (event) => { event.damage = 9; }]]) {
-        await ready(true);
-        const list = blows(t, victim), did = strike(victim, damage, entityAttack, player, change);
-        await t.wait(2);
-        list.stop();
-        t.log("SHIELD", damage, how, { did }, tell(list));
-    }
-    // Hurt by something that goes past it first
-    for (const damage of [7, 14, 35]) {
-        await ready(true);
-        const list = blows(t, victim), first = strike(victim, 7, magic, undefined);
-        await t.wait(3);
-        const between = tell(list), did = strike(victim, damage, entityAttack, player);
-        await t.wait(1);
-        list.stop();
-        t.log("SHIELD after magic", damage, { first, between, did }, tell(list));
-    }
-    // From behind, and it turns around then
-    await ready(true);
-    victim.lookAtLocation(t.at(0.5, 1, 9));
-    await t.wait(3);
-    const list = blows(t, victim);
-    player.attackEntity(victim);
-    await t.wait(1);
-    victim.lookAtEntity(player);
-    await t.wait(2);
-    const between = tell(list), did = strike(victim, 14, entityAttack, player);
-    await t.wait(1);
-    list.stop();
-    t.log("SHIELD turned", { between, did }, tell(list));
-    for (const wait of [0, 1, 2, 3]) {
-        await ready(false);
-        const list = blows(t, victim);
-        player.attackEntity(victim);
-        if (wait) await t.wait(wait);
-        victim.isSneaking = true;
-        await t.wait(3 - wait);
-        const did = strike(victim, 14, entityAttack, player);
-        await t.wait(1);
-        const a = tell(list);
-        await t.wait(4);
-        list.stop();
-        t.log("SHIELD raised between, tick", wait, { did }, a);
-    }
-}, { ticks: 3000 });
-
-test("probe: what was before", async (t) => {
-    const { player, victim, third, near } = await two(t);
+for (const who of ["cow", "player"]) test(`probe: what was before, a ${who}`, async (t) => {
+    const { player, victim: human, third } = await two(t);
+    const isPlayer = who === "player";
+    if (!isPlayer) human.teleport(t.at(12.5, 0, 12.5));
+    const victim = isPlayer ? human : t.spawn("minecraft:cow", 0, 0, 2);
+    if (!isPlayer) victim.addEffect("slowness", 20000, { amplifier: 200, showParticles: false });
+    victim.addEffect("health_boost", 20000, { amplifier: 19, showParticles: false });
+    const near = () => { player.teleport(t.at(0.5, 0, 0.5)); third.teleport(t.at(2.5, 0, 2.5)); victim.teleport(t.at(0.5, 0, 2.5)); player.lookAtEntity(victim); third.lookAtEntity(victim); };
     const run = async (name, steps, { iron, yellow } = {}) => {
         victim.removeEffect("absorption");
-        armor(t, victim, iron ? {} : undefined);
-        if (!iron) for (const slot of ["Head", "Chest", "Legs", "Feet"]) t.wear(victim, slot, undefined);
+        if (isPlayer) for (const [slot, item] of Object.entries({ Head: "helmet", Chest: "chestplate", Legs: "leggings", Feet: "boots" })) t.wear(victim, slot, iron ? `minecraft:iron_${item}` : undefined);
         near();
-        victim.extinguishFire();
         await t.wait(24);
+        victim.extinguishFire();
         full(victim);
         if (yellow) victim.addEffect("absorption", 2000, { amplifier: yellow });
         near();
@@ -132,35 +67,35 @@ test("probe: what was before", async (t) => {
         }
         await t.wait(2);
         list.stop();
-        t.log("BEFORE", name, iron ? "iron" : "", yellow ? "yellow" : "", list.join(" "));
+        t.log("BEFORE", iron ? "iron" : "", yellow ? `yellow${yellow}` : "", name, "::", list.join(" "));
     };
     const click = () => player.attackEntity(victim);
-    const sharp = () => { t.hold(third, made(SWORD, { sharpness: 5 })); third.attackEntity(victim); };
+    const other = (type, sharpness) => () => { t.hold(third, made(type, { sharpness })); return third.attackEntity(victim); };
+    const sharp = other(SWORD, 5), strong = other("minecraft:netherite_sword", 5);
     const hurt = (damage, cause, change, from = player) => () => strike(victim, damage, cause, from, change);
     const set = (damage) => (event) => { event.damage = damage; }, cancel = (event) => { event.cancel = true; };
-    for (const how of [{}, { iron: true }]) {
+    const E = entityAttack;
+    for (const how of isPlayer ? [{}, { iron: true }] : [{}]) {
         await run("click", [[0, click]], how);
-        await run("sharp click", [[0, sharp]], how);
-        await run("4 then click", [[0, hurt(4, entityAttack, undefined, third)], [4, click]], how);
-        await run("6 then click", [[0, hurt(6, entityAttack, undefined, third)], [4, click]], how);
-        await run("magic 2 then click", [[0, hurt(2, magic)], [4, click]], how);
-        await run("magic 4 then click", [[0, hurt(4, magic)], [4, click]], how);
-        await run("fire 1 then click, same tick", [[0, hurt(1, fireTick, undefined, undefined)], [0, click]], how);
-        await run("click then sharp", [[0, click], [1, sharp]], how);
-        await run("click, sharp, 100 to 7", [[0, click], [1, sharp], [3, hurt(100, entityAttack, set(7))]], how);
-        await run("click, sharp, 100 to 7.01", [[0, click], [1, sharp], [3, hurt(100, entityAttack, set(7.01))]], how);
-        await run("click, sharp, 100 to 7.6", [[0, click], [1, sharp], [3, hurt(100, entityAttack, set(7.6))]], how);
-        await run("click, sharp, 100 to 12.9", [[0, click], [1, sharp], [3, hurt(100, entityAttack, set(12.9))]], how);
-        await run("click, sharp, 100 to 13.1", [[0, click], [1, sharp], [3, hurt(100, entityAttack, set(13.1))]], how);
-        await run("click, 14 cancelled, sharp at 5, click at 10", [[0, click], [3, hurt(14, entityAttack, cancel)], [5, sharp], [10, click]], how);
-        await run("click, 100 cancelled, sharp at 5, click at 15", [[0, click], [3, hurt(100, entityAttack, cancel)], [5, sharp], [15, click]], how);
+        await run("strong click", [[0, strong]], how);
+        for (const n of [3, 4, 6]) await run(`${n} then click`, [[0, hurt(n, E, undefined, third)], [4, click]], how);
+        for (const n of [1, 2, 4]) await run(`magic ${n} then click`, [[0, hurt(n, magic)], [4, click]], how);
+        // What is enough to get through
+        for (const raw of [3, 3.5, 5, 6.9, 7.1, 8, 14, 14.1, 30]) await run(`click, raw ${raw}`, [[0, click], [3, hurt(raw, E)]], how);
+        for (const [name, one] of [["sharp", sharp], ["strong", strong]]) {
+            for (const raw of [7.1, 8.1, 12.9, 13.1, 14, 14.9, 15.1, 26.5, 30.5]) await run(`click, ${name}, raw ${raw}`, [[0, click], [1, one], [3, hurt(raw, E)]], how);
+            for (const to of [3, 4.1, 6.1, 7.01, 8.01, 12.9, 13.1, 14.9, 15.1]) await run(`click, ${name}, raw 100 to ${to}`, [[0, click], [1, one], [3, hurt(100, E, set(to))]], how);
+            await run(`click, ${name}, override 5`, [[0, click], [1, one], [3, hurt(5, override)]], how);
+        }
+        await run("click, 14 cancelled, sharp at 5, click at 10", [[0, click], [3, hurt(14, E, cancel)], [5, sharp], [10, click]], how);
+        await run("click, 100 cancelled, strong at 5, click at 10", [[0, click], [3, hurt(100, E, cancel)], [5, strong], [10, click]], how);
         for (const at of [10, 11, 12, 13]) await run(`click, override 3, click at ${at}`, [[0, click], [3, hurt(3, override)], [at, click]], how);
-        await run("click, sharp, override 5", [[0, click], [1, sharp], [3, hurt(5, override)]], how);
-        await run("click, override 5 set to 6", [[0, click], [3, hurt(5, override, set(6))]], how);
-        await run("click, override 5 set to 8", [[0, click], [3, hurt(5, override, set(8))]], how);
-        await run("sharp, override 5, sharp at 5", [[0, click], [3, hurt(5, override)], [5, sharp]], how);
+        for (const to of [3, 6, 8]) await run(`click, override 5 set to ${to}`, [[0, click], [3, hurt(5, override, set(to))]], how);
+        await run("click, override 5, sharp at 5", [[0, click], [3, hurt(5, override)], [5, sharp]], how);
+        await run("click, override 5, strong at 5", [[0, click], [3, hurt(5, override)], [5, strong]], how);
+        await run("click, override 30, strong at 5, click at 13", [[0, click], [3, hurt(30, override)], [5, strong], [13, click]], how);
     }
-    for (const how of [{ yellow: 1 }, { yellow: 4 }, { yellow: 4, iron: true }]) {
+    if (isPlayer) for (const how of [{ yellow: 1 }, { yellow: 4 }, { yellow: 4, iron: true }]) {
         await run("click", [[0, click]], how);
         await run("override 5", [[0, hurt(5, override)]], how);
         await run("click, override 5", [[0, click], [3, hurt(5, override)]], how);
@@ -170,35 +105,24 @@ test("probe: what was before", async (t) => {
         await run("sharp, override 7, click at 13", [[0, sharp], [3, hurt(7, override)], [13, click]], how);
         await run("more than there is", [[0, hurt(15, override)], [3, hurt(5, override)], [4, hurt(5, override)], [5, hurt(3, override)]], how);
     }
-}, { ticks: 6000 });
-
-test("probe: an elytra", async (t) => {
-    const { player, victim, near } = await two(t);
-    for (const damage of [0, 100, 430, 431]) {
-        armor(t, victim, {});
-        t.wear(victim, "Chest", made("minecraft:elytra", {}, damage));
-        for (let i = 0; i < 4; i++) {
-            full(victim);
-            near();
-            await t.wait(13);
-            near();
-            player.attackEntity(victim);
-        }
-        await t.wait(2);
-        t.log("ELYTRA", damage, ["Head", "Chest", "Legs", "Feet"].map((slot) => [gear(victim, slot)?.typeId, wearOf(gear(victim, slot))]), gear(victim, "Chest")?.getTags(), gear(victim, "Head")?.getTags());
-    }
-}, { ticks: 600 });
+}, { ticks: 9000 });
 
 test("probe: wolf armor and a totem", async (t) => {
     const { player, victim, near } = await two(t);
-    const wolf = t.spawn("minecraft:wolf", 8, 0, 8);
-    wolf.getComponent("minecraft:tameable")?.tame(victim);
-    await t.wait(5);
-    t.log("WOLF", "wears", String(wolf.runCommand("replaceitem entity @s slot.armor.body 0 wolf_armor").successCount), gear(wolf, "Body")?.typeId, t.health(wolf));
-    for (const [cause, damage] of [[entityAttack, 7], [override, 7], [magic, 3], [entityAttack, 7], [override, 3]]) {
-        await t.wait(14);
-        const before = t.health(wolf), did = wolf.applyDamage(damage, { cause, damagingEntity: player });
-        t.log("WOLF", cause, damage, did, before, t.health(wolf), wearOf(gear(wolf, "Body")));
+    for (const armored of [false, true]) {
+        const wolf = t.spawn("minecraft:wolf", 8, 0, 8);
+        wolf.getComponent("minecraft:tameable")?.tame(victim);
+        await t.wait(5);
+        if (armored) t.log("WOLF", "wears", String(wolf.runCommand("replaceitem entity @s slot.armor.body 0 wolf_armor").successCount), t.health(wolf));
+        for (const [cause, damage] of [[entityAttack, 7], [override, 7], [magic, 3], [entityAttack, 7], [override, 3], [entityAttack, 7]]) {
+            await t.wait(14);
+            full(wolf);
+            const before = t.health(wolf), list = blows(t, wolf), did = wolf.applyDamage(damage, { cause, damagingEntity: player });
+            await t.wait(1);
+            list.stop();
+            t.log("WOLF", armored, cause, damage, did, before, t.health(wolf), list.join(" "));
+        }
+        wolf.remove();
     }
     for (const cause of [entityAttack, override]) {
         t.wear(victim, "Offhand", "minecraft:totem_of_undying");
