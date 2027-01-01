@@ -1,5 +1,5 @@
 // Panning at rivers. The flat world of the tests has none, so the add-on is told where there are some. Those of the game are in coffeewild.js.
-import { Direction, GameMode, ItemStack, system, world } from "@minecraft/server";
+import { BlockVolume, Direction, GameMode, ItemStack, system, world } from "@minecraft/server";
 import { METAL_PAN, PAN, ask, carriedMetal, click, isPan, press } from "./coffeetools.js";
 import { restartTest, test } from "./harness.js";
 
@@ -197,6 +197,40 @@ test("where the pan is put down at a river", async (t) => {
     await click(t, player, t.at(-6, SHORE - 1, -1));
     t.equal(`${t.block(-6, SHORE, -1).typeId} ${pansOf(t, player)}`, `${PAN} 4`, "on the shore");
 }, { ticks: 1800, alone: true });
+
+test("clicks at a river from a high bank", async (t) => {
+    makeRiver(t);
+    // of blocks that the game would put a pan on
+    t.fill(-20, SHORE, -4, 20, SHORE, 0, "minecraft:hardened_clay");
+    for (let x = -18; x <= -2; x++) for (let z = 1; z <= 6; z++) t.fill(x, WATER - 2, z, x, WATER - 2 + Math.floor(Math.random() * 2), z, "minecraft:hardened_clay");
+    await t.wait(5);
+    const player = t.player(-9, SHORE + 1, 0);
+    await t.wait(10);
+    await stand(t, player, [-8.5, SHORE + 1, 0.6], [-8.5, WATER + 0.89, 3]);
+    const wrong = [];
+    let clicks = 0;
+    for (let i = 0; i < 400 && clicks < 60; i++) {
+        const at = t.at(-8.5 + Math.random() * 4 - 2, WATER + 0.89, 1.05 + Math.random() * 2.4), eyes = player.getHeadLocation(), way = { x: at.x - eyes.x, y: at.y - eyes.y, z: at.z - eyes.z }, length = Math.hypot(way.x, way.y, way.z);
+        const seen = t.dimension.getBlockFromRay(eyes, { x: way.x / length, y: way.y / length, z: way.z / length }, { maxDistance: 12, includeLiquidBlocks: true, includePassableBlocks: true });
+        if (length > 4.5 || seen?.block.typeId !== "minecraft:water") continue;
+        clicks++;
+        player.lookAtLocation(at);
+        await t.wait(3);
+        player.startBuild(player.selectedSlotIndex);
+        await t.wait(2);
+        player.stopBuild();
+        player.stopUsingItem();
+        await t.wait(1);
+        if (pansOf(t, player) === 5) continue;
+        const { x, y, z } = t.relative(at);
+        wrong.push(`${x.toFixed(2)} ${y.toFixed(2)} ${z.toFixed(2)}`);
+        t.fill(-20, SHORE + 1, -4, 20, SHORE + 2, 0, "minecraft:air");
+        for (const pan of t.dimension.getBlocks(new BlockVolume(t.at(-18, WATER - 2, 1), t.at(-2, WATER, 10)), { includeTypes: [PAN] }).getBlockLocationIterator()) t.dimension.getBlock(pan).setType("minecraft:water");
+        player.setItem(new ItemStack(PAN, 5), 0, true);
+    }
+    t.ok(clicks > 40, `only ${clicks} clicks`);
+    t.equal(wrong.join(), "", `of ${clicks} clicks, pans that were put down`);
+}, { ticks: 900 });
 
 test("what grows in a river and lies on it", async (t) => {
     makeRiver(t);

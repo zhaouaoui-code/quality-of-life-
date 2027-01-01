@@ -22,7 +22,7 @@ const INGOT_ODDS = 300, DUST_ODDS = 8;
 const RINGS = Array.from({ length: 8 }, (_, i) => (i + 1) * 8).map((away) => ({
     away, places: Array.from({ length: 16 }, (_, i) => ({ x: Math.round(Math.cos((i * Math.PI) / 8) * away), z: Math.round(Math.sin((i * Math.PI) / 8) * away) })),
 }));
-/** Biomes are made of cubes of this size. */
+/** Within so many blocks a biome hardly ever changes. */
 const CUBE = 4;
 /** Deserts and mesas can begin in the water already. There it belongs to a river that is so near, if it is as high as the sea, where rivers are. */
 const EDGE = 16, SEA = 62, STEPS = [-4, -3, -2, -1, 0, 1, 2, 3, 4].map((step) => step * CUBE);

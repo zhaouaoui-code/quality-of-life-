@@ -76,7 +76,11 @@ export function stillHolds(player, isFirstEvent) {
     return true;
 }
 /** Whether somebody means the water of a river when they click on this block. Whoever sneaks wants to put the pan down. @param {Player} player @param {Block} block @param {Direction} face @param {Vector3} [faceLocation] */
-export const riverBefore = (player, block, face, faceLocation) => (player.isSneaking || !mayBuild(player) ? undefined : waterBefore(player, block, face, faceLocation));
+export function riverBefore(player, block, face, faceLocation) {
+    if (player.isSneaking || !mayBuild(player)) return undefined;
+    // At the side of a block it can look as if the bank was in between. Only fingers on a touch screen click on something else than what is in the middle of the view
+    return waterBefore(player, block, face, faceLocation) ?? (screens.isTouch(player) ? undefined : waterInView(player));
+}
 
 /** @param {Player} player */
 function pannerOf(player) {
