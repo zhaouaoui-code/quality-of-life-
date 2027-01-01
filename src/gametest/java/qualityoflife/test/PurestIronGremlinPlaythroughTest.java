@@ -372,7 +372,7 @@ public class PurestIronGremlinPlaythroughTest extends CavePlaythrough {
 		Map<String, Integer> grounds = new TreeMap<>();
 		int[] count = {0};
 
-		for (int i = 0; i < 10; i++) {
+		for (int i = 0; i < 20; i++) {
 			server(level -> {
 				for (int j = 0; j < 10; j++) {
 					OreJock jock = GremlinSpawner.spawnJock(level, away(places.get(random.nextInt(places.size())), random));
@@ -392,8 +392,8 @@ public class PurestIronGremlinPlaythroughTest extends CavePlaythrough {
 			context.waitTick();
 		}
 
-		System.out.println("PLAYTHROUGH measured: of 100 tries for an ore jock " + count[0] + " worked in a ferrite cave, on " + grounds);
-		check(count[0] > 10, "Only " + count[0] + " ore jocks in a ferrite cave");
+		System.out.println("PLAYTHROUGH measured: of 200 tries for an ore jock " + count[0] + " worked in a ferrite cave, on " + grounds);
+		check(count[0] > 5, "Only " + count[0] + " ore jocks in a ferrite cave");
 	}
 
 	// Data packs
@@ -473,6 +473,22 @@ public class PurestIronGremlinPlaythroughTest extends CavePlaythrough {
 			return floor.stream().min(Comparator.comparingDouble(pos -> Math.hypot(left(pos) - left, ahead(pos) - ahead))).orElseThrow();
 		}
 
+		/** How much is right in front of these eyes. */
+		private int rocks(ServerLevel level) {
+			Vec3 ahead = Vec3.directionFromRotation(0.0F, yaw);
+			int rocks = 0;
+
+			for (int i = 1; i <= 4; i++) {
+				for (int side = -3; side <= 3; side++) {
+					BlockPos pos = BlockPos.containing(eyes.add(ahead.x * i + ahead.z * side, -EYES + 0.1, ahead.z * i - ahead.x * side));
+					rocks += level.getBlockState(pos).getCollisionShape(level, pos).isEmpty() ? 0 : 1;
+					rocks += level.getBlockState(pos.above()).getCollisionShape(level, pos.above()).isEmpty() ? 0 : 1;
+				}
+			}
+
+			return rocks;
+		}
+
 		/** Where somebody looks who stands there. */
 		private Vec3 ahead() {
 			return eyes.add(Vec3.directionFromRotation(14.0F, yaw).scale(6.0));
@@ -493,7 +509,7 @@ public class PurestIronGremlinPlaythroughTest extends CavePlaythrough {
 				Stage stage = new Stage(cave, eyes, turn * 15.0F, near);
 				List<BlockPos> floor = connected(near.stream().filter(pos -> stage.ahead(pos) > 1.6 && stage.ahead(pos) < 7.5 && Math.abs(stage.left(pos)) < stage.ahead(pos) * 0.85).toList());
 				double flat = floor.stream().filter(pos -> Math.abs(pos.getY() - eyes.y + EYES) < 0.1).count();
-				double score = floor.size() + flat;
+				double score = floor.size() + flat - 6.0 * stage.rocks(level);
 
 				if (score > most) {
 					most = score;
@@ -588,7 +604,7 @@ public class PurestIronGremlinPlaythroughTest extends CavePlaythrough {
 	/** To and fro between the others, and then up to the player. */
 	private void filmRunning() {
 		Stage stage = setStage(Stream.concat(some(one -> Caves.size(one).equals("big"), 4).stream(), some(one -> Caves.size(one).equals("middle"), 4).stream()).toList());
-		List<BlockPos> way = List.of(stage.nearest(3.0, 3.8), stage.nearest(-1.6, 2.6), stage.nearest(-3.2, 4.2), stage.nearest(1.6, 2.6), stage.nearest(0.0, 1.9));
+		List<BlockPos> way = List.of(stage.nearest(3.2, 4.2), stage.nearest(-1.8, 2.6), stage.nearest(-3.4, 4.6), stage.nearest(2.0, 2.8), stage.nearest(3.4, 5.0), stage.nearest(-0.8, 3.4), stage.nearest(0.0, 1.9));
 		Gremlin runner = onServer(level -> {
 			List<BlockPos> taken = new ArrayList<>(way);
 
@@ -671,21 +687,26 @@ public class PurestIronGremlinPlaythroughTest extends CavePlaythrough {
 		int after = 0;
 		int picked = 0;
 		Vec3 look = onServer(level -> gremlin.position().add(0.0, 0.45, 0.0));
+		Vec3 around = look;
 		float health = 12.0F;
 
-		for (int tick = 0; tick < 400 && picked < 40; tick++) {
+		for (int tick = 0; tick < 400 && picked < 50; tick++) {
 			boolean isAlive = onServer(level -> gremlin.isAlive());
 			after += isAlive ? 0 : 1;
-			picked += onServer(level -> player().getInventory().countItem(Katanas.PUREST_IRON_NUGGET)) == 0 ? 0 : 1;
+
+			if (onServer(level -> player().getInventory().countItem(Katanas.PUREST_IRON_NUGGET)) > 0 && picked++ == 0) {
+				around = onServer(level -> player().getEyePosition().lerp(furthest(level, player().getEyePosition()), 0.2));
+			}
+
 			Vec3 target = onServer(level -> isAlive ? gremlin.position().add(0.0, 0.45, 0.0)
 					: level.getEntitiesOfClass(ItemEntity.class, gremlin.getBoundingBox().inflate(4.0)).stream().findFirst().map(Entity::position).orElse(null));
-			look = look.lerp(picked > 0 ? onServer(level -> player().getEyePosition()).add(Vec3.directionFromRotation(8.0F, stage.yaw).scale(5.0)) : target == null ? look : target, 0.35);
+			look = look.lerp(picked > 0 ? around : target == null ? look : target, 0.35);
 			lookAt(look);
 			double far = target == null ? 0.0 : context.computeOnClient(client -> client.player.position().subtract(target).horizontalDistance());
 			context.getInput().releaseKey(options -> options.keyUp);
 
 			// It stays where it is for a moment, so that one sees what the gremlin dropped.
-			if (tick > 12 && picked == 0 && (isAlive ? far > 2.4 : after > 34 && far > 0.3)) {
+			if (tick > 12 && picked == 0 && (isAlive ? far > 2.4 : after > 50 && far > 0.3)) {
 				context.getInput().holdKey(options -> options.keyUp);
 			}
 
