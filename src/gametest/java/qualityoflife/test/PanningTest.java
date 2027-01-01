@@ -126,7 +126,7 @@ public class PanningTest {
 		ServerLevel level = helper.getLevel();
 		Vec3 eyes = player.getEyePosition();
 		ItemStack stack = player.getItemInHand(hand);
-		BlockHitResult hit = level.clip(new ClipContext(eyes, eyes.add(player.getViewVector(1.0F).scale(player.blockInteractionRange())), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
+		BlockHitResult hit = level.clip(new ClipContext(eyes, eyes.add(player.getLookAngle().scale(player.blockInteractionRange())), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
 		InteractionResult result = hit.getType() == HitResult.Type.BLOCK ? player.gameMode.useItemOn(player, level, stack, hand, hit) : InteractionResult.PASS;
 
 		if (result instanceof InteractionResult.Pass) {
@@ -430,7 +430,7 @@ public class PanningTest {
 			fill(helper, 2);
 			CoffeeTest.Reader player = wade(helper, new Vec3(3.5, 1.5, 3.5), new Vec3(1.5, 2.88, 1.5));
 			var fish = EntityTypes.COD.create(helper.getLevel(), EntitySpawnReason.COMMAND);
-			fish.snapTo(player.getEyePosition().add(player.getViewVector(1.0F).scale(0.7)).subtract(0.0, 0.2, 0.0));
+			fish.snapTo(player.getEyePosition().add(player.getLookAngle().scale(0.7)).subtract(0.0, 0.2, 0.0));
 			fish.setNoAi(true);
 			helper.getLevel().addFreshEntity(fish);
 			assertPans(helper, player, "behind a fish");

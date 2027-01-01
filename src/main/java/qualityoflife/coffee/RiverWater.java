@@ -18,7 +18,8 @@ record RiverWater(BlockPos pos, Vec3 surface) {
 	private static final double WAVES = 0.5;
 
 	static @Nullable RiverWater lookedAt(Player player) {
-		return before(player, player.getEyePosition().add(player.getViewVector(1.0F).scale(player.blockInteractionRange())));
+		// Their head turns a tick later than they do.
+		return before(player, player.getEyePosition().add(player.getLookAngle().scale(player.blockInteractionRange())));
 	}
 
 	/** Where someone looks into a river on the way to this point, or null. From below there is no surface to look at. */

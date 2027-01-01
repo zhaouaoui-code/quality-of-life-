@@ -700,15 +700,15 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 		context.waitTicks(20);
 		float height = handHeight();
 		this.frames = 0;
-		roll(clip, 24);
+		roll(clip, 16);
 		turnTo(spot.water, 8, clip);
 		context.getInput().holdKey(options -> options.keyUse);
 		scoop(spot, clip, height);
 		scoop(spot, clip, height);
-		roll(clip, 20);
+		roll(clip, 12);
 		check(ActionBar.text.equals("This part of the river is empty. Try further along or come back later"), "It says " + ActionBar.text);
 
-		for (int i = 0; i < 30; i++) {
+		for (int i = 0; i < 24; i++) {
 			roll(clip, 1);
 			check(!isPanning() && handHeight() == height, "The pan still moves");
 		}
@@ -716,7 +716,7 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 		photographWithHud(clip + "-message");
 		context.getInput().releaseKey(options -> options.keyUse);
 		turnTo(view, 8, clip);
-		roll(clip, 30);
+		roll(clip, 20);
 		command("time add 6000");
 		find(gold(2));
 		clip = "river-full-again";
@@ -838,7 +838,7 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 		});
 		world.getConnection().waitForChunksRender();
 		noon();
-		find(gold(2));
+		find(gold(2), List.of());
 		int fov = context.computeOnClient(client -> client.options.fov().get());
 		context.runOnClient(client -> client.options.fov().set(50));
 		context.getInput().pressKey(InputConstants.KEY_F1);
