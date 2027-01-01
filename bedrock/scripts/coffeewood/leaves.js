@@ -5,7 +5,7 @@ import { drop, isCreative } from "../lib/items.js";
 import { blockAt } from "../lib/places.js";
 import { add, key, SIDES } from "../lib/vectors.js";
 import { change, clear, stateOf } from "./blocks.js";
-import { LEAVES } from "./kinds.js";
+import { IS_LOG, LEAVES } from "./kinds.js";
 
 /** @typedef {import("@minecraft/server").Block} Block */
 
@@ -13,7 +13,7 @@ import { LEAVES } from "./kinds.js";
 const REACH = 6;
 /** A hedge can be endless. */
 const MOST = 300;
-const IS_LOG = /_(log|wood)$|(crimson|warped)_(stem|hyphae)$/, IS_OURS = /coffee_(log|wood)$/;
+const IS_OURS = /coffee_(log|wood)$/;
 
 /**
  * Goes from leaf to leaf, those that are nearest first.

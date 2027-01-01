@@ -58,7 +58,7 @@ def leaves(pack):
     pack.behavior("loot_tables/quality_of_life/blocks/coffee_leaves.json", {"pools": [
         {"rolls": 1, "conditions": shears, "entries": [{"type": "item", "name": full("coffee_leaves")}]},
         {"rolls": 1, "entries": [{"type": "item", "name": full("coffee_berries"), "weight": 3 - count, "functions": unless_shorn(count)} for count in (1, 2)]},
-        by_chance(full("coffee_sapling"), 0.05, 1),
+        by_chance(full("coffee_sapling"), 0.2, 1),
         by_chance("minecraft:stick", 0.02, {"min": 1, "max": 2}),
     ]})
     loose = f"q.block_state('{full('loose')}')"

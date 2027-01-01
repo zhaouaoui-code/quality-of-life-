@@ -41,8 +41,8 @@ export class Watch {
         const now = system.currentTick;
         for (const [name, { dimension, location, until }] of [...this.blocks]) {
             const block = blockAt(dimension, location);
-            if (block) this.look(block);
             if (!block || until <= now) this.blocks.delete(name);
+            if (block) this.look(block);
         }
     }
 }

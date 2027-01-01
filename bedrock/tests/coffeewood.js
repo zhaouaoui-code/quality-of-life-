@@ -1221,7 +1221,7 @@ test("saplings grow with bone meal", async (t) => {
     t.equal(t.block(-5, 0, 1).typeId, "minecraft:air", "a sapling on stone");
 }, { ticks: 6000 });
 
-test("plants make way for a tree, but not the leaves of a hedge", async (t) => {
+test("plants make way for a tree, but leaves and hedges stay", async (t) => {
     // In creative mode bone meal helps every time
     const player = t.player(0, 0, 0, { mode: GameMode.Creative });
     await t.wait(10);
@@ -1258,23 +1258,29 @@ test("plants make way for a tree, but not the leaves of a hedge", async (t) => {
     }
     t.log("no tree beside", stays);
     t.equal(stays.join(), "", "plants that are in the way of a tree");
-    // What somebody built stays
-    for (const type of ["minecraft:oak_leaves", "minecraft:torch", "minecraft:glass_pane", LEAVES]) {
+    // What somebody built stays, and a tree grows into the leaves of others, but leaves them as they are
+    for (const [type, grows] of [["torch", false], ["glass_pane", false], ["oak_leaves", true], ["oak_log", true]]) {
         clear();
         t.set(0, 0, 5, "minecraft:grass_block");
-        t.set(0, 1, 5, type);
-        t.ok(!await grow(4) && t.block(0, 1, 5).typeId === type, `a tree grew into ${type}`);
+        t.set(0, 1, 5, M + type);
+        t.equal(`${await grow(grows ? 10 : 4)} ${t.block(0, 1, 5).typeId}`, `${grows} ${M}${type}`, `a tree beside ${type}`);
     }
     clear();
-    // Leaves that somebody put at the corners
-    for (const [x, z] of [[-1, 3], [1, 3], [-1, 5]]) t.fill(x, 0, z, x, 4, z, LEAVES);
-    t.ok(await grow(), "a tree between the corners of a hedge");
+    const hedge = [[-1, 3], [0, 3], [1, 3], [-1, 5]];
+    for (const [x, z] of hedge) t.fill(x, 0, z, x, 4, z, LEAVES);
+    t.ok(await grow(), "a tree beside a hedge");
     await t.wait(4);
-    const own = () => { let n = 0; for (const [x, z] of [[-1, 3], [1, 3], [-1, 5]]) for (let y = 0; y <= 4; y++) { const block = t.block(x, y, z); if (block.typeId === LEAVES && !state(block, "natural")) n++; } return n; };
-    t.equal(own(), 15, "leaves of the hedge beside the tree");
+    const own = () => { let n = 0; for (const [x, z] of hedge) for (let y = 0; y <= 4; y++) { const block = t.block(x, y, z); if (block.typeId === LEAVES && !state(block, "natural")) n++; } return n; };
+    t.equal(own(), 20, "leaves of the hedge beside the tree");
     t.fill(0, 0, 4, 0, 2, 4, "minecraft:air");
     await t.wait(950);
-    t.equal(`${own()} ${t.count(-3, 0, 1, 3, 6, 7, LEAVES)}`, "15 15", "leaves of the hedge, and all leaves, after the tree is felled");
+    t.equal(`${own()} ${t.count(-3, 0, 1, 3, 6, 7, LEAVES)}`, "20 20", "leaves of the hedge, and all leaves, after the tree is felled");
+    // Two trees with one block between them
+    clear();
+    t.set(2, 0, 4, SAPLING);
+    t.ok(await grow(), "the first of two trees");
+    for (let i = 0; i < 10 && t.block(2, 0, 4).typeId === SAPLING; i++) await put(t, player, "minecraft:bone_meal", [2, 0, 4], Direction.Up, "south");
+    t.equal(`${t.block(0, 0, 4).typeId} ${t.block(2, 0, 4).typeId}`, `${LOG} ${LOG}`, "two trees side by side");
 }, { ticks: 3000 });
 
 test("saplings grow by themselves where it is light", async (t) => {
