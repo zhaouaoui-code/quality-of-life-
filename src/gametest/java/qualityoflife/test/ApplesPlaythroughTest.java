@@ -16,7 +16,6 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudStatusBarHeightRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.AttackIndicatorStatus;
 import net.minecraft.client.CameraType;
@@ -63,6 +62,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 
+import qualityoflife.QualityOfLife;
 import qualityoflife.apple.PurestIronApples;
 import qualityoflife.apple.SilverHunger;
 import qualityoflife.katana.Katanas;
@@ -357,9 +357,11 @@ public class ApplesPlaythroughTest extends Playthrough {
 
 	// Silver drumsticks
 
-	/** How high these are on the right, in the order in which they are above each other. */
-	private int[] heights() {
-		return context.computeOnClient(client -> new int[] {HudStatusBarHeightRegistry.getHeight(VanillaHudElements.FOOD_BAR), HudStatusBarHeightRegistry.getHeight(VanillaHudElements.MOUNT_HEALTH), HudStatusBarHeightRegistry.getHeight(VanillaHudElements.AIR_BAR)});
+	/** From the lower edge of the screen to the upper edge of the silver. */
+	private void checkHeight(String name, int expected) {
+		int height = context.computeOnClient(client -> HudStatusBarHeightRegistry.getHeight(QualityOfLife.id(name)));
+		System.out.println("PLAYTHROUGH measured: " + name + " is at " + height);
+		check(height == expected, name + " is at " + height + " instead of " + expected);
 	}
 
 	private void photographSilver() {
@@ -367,7 +369,6 @@ public class ApplesPlaythroughTest extends Playthrough {
 		stand(at(0.5, 0.0, 0.0), at(0.5, 1.5, 8.0));
 		server(level -> player().getFoodData().setFoodLevel(13));
 		context.waitTicks(5);
-		int[] before = heights();
 		photographWithHud("silver-none");
 		// From one point to more than the row can show.
 		int[][] amounts = {{4, 0}, {4, 1}, {16, 0}, {16, 9}};
@@ -383,9 +384,8 @@ public class ApplesPlaythroughTest extends Playthrough {
 			photographWithHud("silver-" + (amount[0] - amount[1]) + "-points");
 		}
 
-		int[] now = heights();
-		System.out.println("PLAYTHROUGH measured: hunger, hearts of a horse and bubbles are at " + Arrays.toString(before) + " without and at " + Arrays.toString(now) + " with silver");
-		check(now[0] == before[0] && now[1] == before[1] + 10 && now[2] == before[2] + 10, "They don't make room: " + Arrays.toString(now));
+		// Right above the hunger, which is as high as a row.
+		checkHeight("silver_hunger", 49);
 		command("effect give @a quality_of_life:silver_hunger 60 9");
 		context.waitTicks(5);
 		photographWithHud("silver-more-than-a-row");
@@ -401,7 +401,7 @@ public class ApplesPlaythroughTest extends Playthrough {
 		server(level -> player().removeAllEffects());
 		context.waitTicks(5);
 		checkSilver(0);
-		check(Arrays.equals(before, heights()), "The row is still there after milk");
+		checkHeight("silver_hunger", 39);
 	}
 
 	/** With bubbles above the silver. */
@@ -424,7 +424,7 @@ public class ApplesPlaythroughTest extends Playthrough {
 		clear();
 	}
 
-	/** The game shows its hearts in the place of the hunger. */
+	/** The game shows its hearts instead of the hunger, so they are above the silver. */
 	private void ride() {
 		for (Item apple : List.of(PurestIronApples.APPLE, PurestIronApples.ENCHANTED_APPLE)) {
 			clear();
@@ -441,6 +441,7 @@ public class ApplesPlaythroughTest extends Playthrough {
 			context.waitTicks(15);
 			lookAt(at(0.5, 1.9, 8.0));
 			context.waitTicks(5);
+			checkHeight("silver_hunger_riding", 39);
 			photographWithHud(apple == PurestIronApples.APPLE ? "silver-on-a-horse" : "silver-on-a-horse-enchanted");
 		}
 
@@ -500,12 +501,12 @@ public class ApplesPlaythroughTest extends Playthrough {
 			boolean runs = context.computeOnClient(client -> client.player.isSprinting());
 
 			// Running so far would take minutes.
-			for (int i = 0; i < 3; i++) {
-				server(level -> player().causeFoodExhaustion(4.5F));
-				context.waitTicks(5);
+			for (int i = 0; i < 40 && onServer(level -> SilverHunger.left(player())) > 1; i++) {
+				server(level -> player().causeFoodExhaustion(0.5F));
+				context.waitTick();
 			}
 
-			context.waitTicks(delay);
+			context.waitTicks(delay + 3);
 			boolean goesOn = context.computeOnClient(client -> client.player.isSprinting());
 			int left = context.computeOnClient(client -> SilverHunger.left(client.player));
 			server(level -> player().causeFoodExhaustion(4.5F));
@@ -593,8 +594,11 @@ public class ApplesPlaythroughTest extends Playthrough {
 			player.getFoodData().setFoodLevel(food);
 			player.getFoodData().setSaturation(0.0F);
 			player.setHealth(health);
-			attack(level, player, count, 5.0);
 		});
+		// The armor unlocks recipes.
+		context.waitTicks(10);
+		clearToasts();
+		server(level -> attack(level, player(), count, 5.0));
 		context.waitTicks(3);
 		this.frames = 0;
 		roll(clip, 6);
@@ -663,6 +667,8 @@ public class ApplesPlaythroughTest extends Playthrough {
 	private void watchFight() {
 		clear();
 		String clip = "apple-3-from-the-side";
+		// The smoke of the last fight.
+		context.waitTicks(40);
 		context.runOnClient(client -> client.options.fov().set(50));
 		watch(at(-3.9, 1.8, -3.6), at(0.5, 1.0, -2.6));
 		ServerPlayer samurai = onServer(level -> samurai(level, at(0.5, 0.0, -4.0), 0.0F));
