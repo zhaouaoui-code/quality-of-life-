@@ -1,6 +1,6 @@
 import { Direction } from "@minecraft/server";
 import { playSound } from "../lib/places.js";
-import { isAlive, isMonster, isOf, isPlayer, mayHurt } from "../lib/who.js";
+import { isAlive, isMonster, isPlayer, isThing, mayHurt } from "../lib/who.js";
 
 /** @typedef {import("@minecraft/server").Entity} Entity */
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
@@ -11,7 +11,7 @@ const MORE_MONSTERS = new Set(["minecraft:hoglin", "minecraft:ender_dragon"]);
 export const isEnemy = (entity) => isMonster(entity) || MORE_MONSTERS.has(entity.typeId);
 
 /** Something that can be hurt. Boats and minecarts also have health in Bedrock. @param {Entity} entity */
-export const isVictim = (entity) => isAlive(entity) && !isOf(entity, "inanimate") && !(isPlayer(entity) && /** @type {import("@minecraft/server").Player} */ (entity).getGameMode() === "Spectator");
+export const isVictim = (entity) => isAlive(entity) && !isThing(entity) && !(isPlayer(entity) && /** @type {import("@minecraft/server").Player} */ (entity).getGameMode() === "Spectator");
 
 /**
  * Whether something that hits everyone around it hurts somebody: friends, pets and mounts are safe, and monsters don't hurt each other unless they fight.

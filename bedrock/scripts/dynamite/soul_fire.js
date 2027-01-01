@@ -1,6 +1,7 @@
 // Soul fire from an explosion. The game's own only burns on soul sand and soil, and forever. This burns anywhere, but not for long.
 import { EntityDamageCause, system } from "@minecraft/server";
 import { playSound, showParticle } from "../lib/places.js";
+import { isThing } from "../lib/who.js";
 import { isSturdy } from "./matter.js";
 
 /** Twice as much as normal fire, like the game's own soul fire. */
@@ -29,7 +30,8 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
             const { x, y, z } = block.location;
             if (Math.random() < 0.4) showParticle(dimension, "minecraft:basic_smoke_particle", { x: x + Math.random(), y: y + 0.5 + Math.random() / 2, z: z + Math.random() });
             if (Math.random() < 0.08) playSound(dimension, "fire.fire", block.center(), { volume: 1 + Math.random(), pitch: 0.3 + Math.random() * 0.7 });
-            for (const entity of dimension.getEntities({ location: block.location, volume: { x: 0.999, y: 0.999, z: 0.999 }, excludeFamilies: ["inanimate"] })) {
+            for (const entity of dimension.getEntities({ location: block.location, volume: { x: 0.999, y: 0.999, z: 0.999 } })) {
+                if (isThing(entity)) continue;
                 if (entity.typeId === "minecraft:item") entity.remove();
                 else if (entity.applyDamage(DAMAGE, { cause: EntityDamageCause.fire })) entity.setOnFire(BURNS_ON, true);
             }

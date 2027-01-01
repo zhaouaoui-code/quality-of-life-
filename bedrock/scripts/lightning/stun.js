@@ -2,7 +2,7 @@
 import { EntityDamageCause, InputPermissionCategory, system, world } from "@minecraft/server";
 import { playSound } from "../lib/places.js";
 import { every, everyPlayer } from "../lib/ticks.js";
-import { isAlive, isBoss, isOf, isPlayer } from "../lib/who.js";
+import { isAlive, isBoss, isPlayer, isThing } from "../lib/who.js";
 import { show, sparks } from "./looks.js";
 
 /** @typedef {import("@minecraft/server").Entity} Entity */
@@ -40,7 +40,7 @@ const arcs = new Map();
 export const isStunned = (entity) => stunned.has(entity.id);
 
 /** Whether a charged weapon stuns this. Bosses only feel the blow, and so does everyone who has just been stunned. @param {Entity} entity */
-export const canStun = (entity) => entity.hasComponent("minecraft:health") && !isOf(entity, "inanimate") && !isBoss(entity) && (recovered.get(entity.id) ?? 0) <= system.currentTick;
+export const canStun = (entity) => entity.hasComponent("minecraft:health") && !isThing(entity) && !isBoss(entity) && (recovered.get(entity.id) ?? 0) <= system.currentTick;
 
 /** Stuns somebody for one and a half seconds, and what they ride too, or it would carry them on. @param {Entity} target */
 export function stun(target) {

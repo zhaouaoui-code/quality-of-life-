@@ -15,6 +15,8 @@ export function isAlive(entity) {
 
 /** @param {Entity} entity @param {string} family */
 export const isOf = (entity, family) => entity.getComponent("minecraft:type_family")?.hasTypeFamily(family) ?? false;
+/** Something that can't be hurt even if it has health, like a boat, or that isn't solid at all, like smoke. Ore gremlins only count as such so that wardens and withers leave them alone. @param {Entity} entity */
+export const isThing = (entity) => isOf(entity, "inanimate") && !isOf(entity, "gremlin");
 /** @param {Entity} entity */
 export const isPlayer = (entity) => entity.typeId === "minecraft:player";
 /** @param {Entity} entity */

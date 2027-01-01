@@ -404,6 +404,123 @@ test("sculk does not hear them and wardens leave them alone", async (t) => {
     t.equal(gremlin, 0, "times that sculk heard it");
 }, { ticks: 1600 });
 
+test("every weapon hits them", async (t) => {
+    await high(t);
+    const player = t.player(0, 0, -6);
+    await t.wait(10);
+    const listener = world.afterEvents.entityHurt.subscribe(({ hurtEntity, damage, damageSource: { cause, damagingEntity } }) => hurt.push({ who: hurtEntity.id, damage, cause, by: damagingEntity?.id }));
+    t.cleanup.push(() => world.afterEvents.entityHurt.unsubscribe(listener));
+    /** @type {any[]} */
+    let hurt = [];
+    /** Somebody who stays there, and what happens to them. */
+    const fresh = async (x = 0, z = 0) => {
+        gremlins(t).forEach((g) => g.remove());
+        const g = t.spawn(`${ID}ancient_debris_gremlin`, x, 0, z);
+        g.addEffect("slowness", 20000, { amplifier: 250, showParticles: false });
+        await t.wait(5);
+        hurt = [];
+        return g;
+    };
+    /** Aims and uses what the player holds. */
+    const use = async (g, ticks = 1, up = 0) => {
+        const from = player.getHeadLocation(), to = g.getAABB().center;
+        player.setRotation({ x: -Math.atan2(to.y - from.y, Math.hypot(to.x - from.x, to.z - from.z)) * 180 / Math.PI - up, y: -Math.atan2(to.x - from.x, to.z - from.z) * 180 / Math.PI });
+        player.useItemInSlot(0);
+        await t.wait(ticks);
+        player.stopUsingItem();
+    };
+    const hold = async (type) => {
+        player.setItem(new ItemStack(ID + type, 1), 0, true);
+        await t.wait(3);
+    };
+    const hammer = async () => {
+        system.sendScriptEvent(`${ID}hammer_give`, JSON.stringify({ player: player.name, slot: 0, charge: 3, damage: 0 }));
+        await t.wait(4);
+    };
+    const wounds = (g) => hurt.filter((one) => one.who === g.id);
+    /** Waits until one is hurt, and says how. */
+    const wound = async (g, what) => {
+        await t.until(() => wounds(g).length, 50, `${what} hits a gremlin`);
+        const [first] = wounds(g);
+        t.log(what, first);
+        t.equal(first.by, player.id, `whose attack ${what} is`);
+        return first;
+    };
+
+    let g = await fresh();
+    await hold("graze_ball");
+    await use(g);
+    t.near((await wound(g, "a graze ball")).damage, 4, 0.01, "damage of a graze ball");
+    g = await fresh();
+    await hold("wave_ball");
+    await use(g);
+    t.equal((await wound(g, "a wave ball")).cause, EntityDamageCause.projectile, "what a wave ball does");
+    await t.wait(15);
+    g = await fresh(4, 0);
+    const other = t.spawn("minecraft:cow", 0, 0, 0);
+    await t.wait(3);
+    await hold("wave_ball");
+    await use(other);
+    t.near((await wound(g, "the splash of a wave ball")).damage, 4, 0.01, "damage of the splash");
+    other.remove();
+    await t.wait(15);
+    g = await fresh(3, 2);
+    await hold("shulker_bullet");
+    await use(g);
+    await t.wait(4);
+    // It has to turn.
+    g.teleport(t.at(0.5, 0, 2.5));
+    await wound(g, "a shulker bullet");
+    t.ok((g.getEffect("levitation")?.duration ?? 0) > 150, "it floats");
+
+    g = await fresh();
+    await hammer();
+    await use(g);
+    await wound(g, "the hammer");
+    await t.until(() => t.entities(`${ID}thors_hammer`).length === 0, 100, "the hammer comes back");
+    await t.wait(40);
+    g = await fresh();
+    await hammer();
+    await use(g, 42);
+    await wound(g, "a lightning bolt");
+    await t.wait(40);
+    g = await fresh(2, -6);
+    await hammer();
+    player.teleport(t.at(0.5, 2.2, -5.5));
+    await t.wait(3);
+    player.isSneaking = true;
+    t.near((await wound(g, "a ground slam")).damage, 10, 0.01, "damage of a slam");
+    player.isSneaking = false;
+    await t.wait(40);
+
+    g = await fresh(2, -6);
+    player.setItem(new ItemStack("minecraft:iron_sword"), 0, true);
+    t.set(-2, 0, -6, `${ID}tesla_coil`, { [`${ID}lit`]: true });
+    await t.wait(3);
+    player.lookAtBlock(t.at(-2, 0, -6));
+    await t.wait(2);
+    for (let i = 0; i < 20 && !t.held(player).getRawLore().length; i++) {
+        player.useItemInSlotOnBlock(0, t.at(-2, 0, -6), Direction.Up);
+        await t.wait(1);
+    }
+    player.stopUsingItem();
+    t.ok(t.held(player).getRawLore().length, "the sword is charged");
+    g.removeEffect("slowness");
+    for (let i = 0; i < 20 && !wounds(g).length; i++) {
+        player.lookAtEntity(g);
+        await t.wait(1);
+        player.attackEntity(g);
+    }
+    await t.wait(2);
+    await wound(g, "a charged sword");
+    t.ok((g.getEffect("slowness")?.amplifier ?? 0) >= 200, "it is stunned");
+    t.set(-2, 0, -6, "minecraft:air");
+
+    g = await fresh(5, 5);
+    t.set(5, 0, 5, `${ID}fading_soul_fire`);
+    await t.until(() => wounds(g).length, 60, "soul fire burns a gremlin");
+}, { ticks: 1600 });
+
 // How jocks fight
 
 test("a jock smashes with 6 damage and pushes", async (t) => {
