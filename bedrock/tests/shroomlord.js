@@ -559,7 +559,7 @@ test("how he dies", async (t) => {
     const yaw = lord.getRotation().y, looks = [];
     for (let i = 0; i < 30; i++) {
         await t.wait(1);
-        looks.push(r(lord.getRotation().y - yaw));
+        looks.push(r((lord.getRotation().y - yaw + 540) % 360 - 180));
     }
     t.ok(looks.every((angle) => Math.abs(angle) < 2), `he looks around while he dies: ${looks}`);
     t.ok(lord.isValid, "gone too early");

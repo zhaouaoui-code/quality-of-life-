@@ -165,7 +165,7 @@ class Lord {
         this.act = act;
         this.ticks = ticks;
         this.entity.setProperty(ACT, act);
-        this.entity.triggerEvent(act === Act.NONE ? "quality_of_life:idle" : "quality_of_life:busy");
+        this.entity.triggerEvent(`quality_of_life:${act === Act.NONE ? "idle" : act === Act.DYING ? "dying" : "busy"}`);
         this.save();
         if (ticks > 0) return;
         switch (act) {
@@ -292,6 +292,7 @@ class Lord {
                 this.start(Act.RISING);
                 break;
             case Act.AWAKENING:
+                this.entity.triggerEvent("quality_of_life:awake");
                 this.health?.resetToMaxValue();
                 // Time to step back.
                 this.nextSpores = this.age + 20;
