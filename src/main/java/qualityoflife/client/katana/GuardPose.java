@@ -79,7 +79,7 @@ public final class GuardPose {
 	 * How far the blades are crossed in front of the eyes and below them, in blocks. The game draws the player's own hands over everything
 	 * else, so for them it is just above the crossing, and nearer than anybody who stands there.
 	 */
-	private static final Vec3 NEAR_CROSSING = new Vec3(0.0, -0.035, 0.3);
+	private static final Vec3 NEAR_CROSSING = new Vec3(0.0, -0.025, 0.3);
 	private static final Vec3 FAR_CROSSING = new Vec3(0.0, -0.34, 0.5);
 
 	/** What one sees of a player, tick by tick. */

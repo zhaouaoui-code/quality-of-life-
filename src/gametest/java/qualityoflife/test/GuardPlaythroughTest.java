@@ -669,7 +669,8 @@ public class GuardPlaythroughTest extends Playthrough {
 	/** Three husks from the front and a skeleton behind them, which shoots over from the side. */
 	private static void attack(ServerLevel level, LivingEntity victim) {
 		for (int i = 0; i < 3; i++) {
-			Mob husk = spawn(level, EntityTypes.HUSK, at(-0.9 + 1.4 * i, 0.0, 4.5 + 0.4 * (i % 2)), 180.0F);
+			// Further to the other side, or the arrows would hit one of them in the back.
+			Mob husk = spawn(level, EntityTypes.HUSK, at(0.2 + 1.3 * i, 0.0, 4.5 + 0.4 * (i % 2)), 180.0F);
 			husk.setBaby(false);
 			husk.setTarget(victim);
 		}
