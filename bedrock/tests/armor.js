@@ -29,23 +29,22 @@ async function craft(t, x, things, z = 0) {
     });
     if (wrong) t.log("could not put in", wrong);
     await t.wait(2);
+    t.set(x, 1, z, "minecraft:redstone_block");
     let found = [];
-    // now and then a crafter misses the first push
-    for (let push = 0; push < 3 && found.length === 0; push++) {
-        t.set(x, 1, z, "minecraft:redstone_block");
-        for (let i = 0; i < 20 && found.length === 0; i++) {
-            await t.wait(1);
-            found = t.dimension.getEntities({ type: "minecraft:item", location: t.at(x + 0.5, 0, z - 1), maxDistance: 1.9 });
-        }
-        t.set(x, 1, z, "minecraft:air");
-        await t.wait(4);
+    for (let i = 0; i < 60 && found.length === 0; i++) {
+        await t.wait(1);
+        found = t.dimension.getEntities({ type: "minecraft:item", location: t.at(x + 0.5, 0, z - 1), maxDistance: 1.9 });
     }
+    t.set(x, 1, z, "minecraft:air");
     const items = found.map((e) => e.getComponent("minecraft:item").itemStack);
     for (const e of found) e.remove();
     return items;
 }
 
 test("everything can be crafted", async (t) => {
+    // nothing works by redstone in land that is only half loaded, and somebody who is there gets all of it loaded
+    t.player(0, 0, 24);
+    await t.wait(20);
     const DATA = { healing: 21, strong_healing: 22, regeneration: 28, long_regeneration: 29, strong_regeneration: 30, poison: 25 };
     const potion = (kind, bottle = "potion") => [`minecraft:${bottle}`, DATA[kind]];
     const rods = ["minecraft:totem_of_undying", "minecraft:breeze_rod", "minecraft:blaze_rod", `${Q}wave_rod`, `${Q}graze_rod`];

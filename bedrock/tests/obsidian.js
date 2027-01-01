@@ -393,6 +393,9 @@ test("a pouch with enchantments, and in creative mode", async (t) => {
 }, { ticks: 600 });
 
 test("a pouch is made of any bundle", async (t) => {
+    // nothing works by redstone in land that is only half loaded, and somebody who is there gets all of it loaded
+    t.player(0, 0, 14);
+    await t.wait(20);
     for (const [i, bundle] of ["bundle", "red_bundle", "light_gray_bundle"].entries()) {
         const x = i * 5 - 5;
         t.set(x, 0, 0, "minecraft:crafter", { orientation: "north_up" });
@@ -400,13 +403,8 @@ test("a pouch is made of any bundle", async (t) => {
         const at = t.at(x, 0, 0);
         for (const slot of [1, 3, 5, 7, 4]) t.dimension.runCommand(`replaceitem block ${at.x} ${at.y} ${at.z} slot.container ${slot} ${slot === 4 ? bundle : "iron_ingot"}`);
         await t.wait(2);
-        // now and then a crafter misses the first push
-        for (let push = 0; push < 3 && t.dropped(`${Q}shuriken_pouch`) === i; push++) {
-            t.set(x, 1, 0, "minecraft:redstone_block");
-            await t.wait(20);
-            t.set(x, 1, 0, "minecraft:air");
-            await t.wait(4);
-        }
+        t.set(x, 1, 0, "minecraft:redstone_block");
+        for (let n = 0; n < 60 && t.dropped(`${Q}shuriken_pouch`) === i; n++) await t.wait(1);
         t.equal(t.dropped(`${Q}shuriken_pouch`), i + 1, `pouches after the ${bundle}`);
     }
 }, { ticks: 400 });
