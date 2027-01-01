@@ -487,6 +487,8 @@ public class FrenchPressTest {
 			helper.assertTrue(CoffeeTest.craft(helper, 3, 3, grid).isEmpty(), "One bottle is enough");
 		}
 
+		ItemStack beans = new ItemStack(DARK);
+		helper.assertTrue(CoffeeTest.craft(helper, 3, 1, CoffeeTest.water(), beans, beans.copy()).isEmpty(), "Nobody needs a press for coffee");
 		helper.succeed();
 	}
 
