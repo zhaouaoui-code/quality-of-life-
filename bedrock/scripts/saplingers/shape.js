@@ -30,7 +30,7 @@ export const isLeaves = (part) => part >= PART.LEAVES && part <= PART.LEAVES_3;
 /** What hangs from the rest of the plant and holds nothing itself. @param {number} part */
 export const isHanging = (part) => part >= PART.VINE;
 /** Trunks, branches and stems, which never replace the blocks of anyone. @param {number} part */
-export const isTrunk = (part) => part >= PART.LOG_X && part <= PART.FLOWER;
+const isTrunk = (part) => part >= PART.LOG_X && part <= PART.FLOWER;
 
 export const EAST = 1;
 export const SOUTH = 64;

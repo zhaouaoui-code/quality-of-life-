@@ -24,7 +24,7 @@ export const hangs = (look) => look >= LOOK.MOSS;
 /** What falls apart if what holds it isn't there yet. @param {number} look */
 export const needsHolder = (look) => hangs(look) || look === PART.CHORUS || look === PART.FLOWER;
 /** Which bit of a vine is which side. */
-export const VINE_SIDES = [[SOUTH, 1], [-EAST, 2], [-SOUTH, 4], [EAST, 8]];
+const VINE_SIDES = [[SOUTH, 1], [-EAST, 2], [-SOUTH, 4], [EAST, 8]];
 /** Weeping vines this old grow no longer. */
 const OLDEST_VINE = 25;
 const OLD_FLOWER = 5;

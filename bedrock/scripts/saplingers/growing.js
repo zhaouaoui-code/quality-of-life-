@@ -4,7 +4,7 @@ import { LOOK, blockFor, hangs, isHeld, needsHolder, placeOf, soundOf } from "./
 import { absentIn, bodiesIn, livingIn, overlaps } from "./bodies.js";
 import { canReplace, isDense, isLeafBlock, isWet, kindOf, standsIn } from "./kinds.js";
 import { GROWTH_TICKS, REACH } from "./plan.js";
-import { DEEPEST, EAST, HIGHEST, PART, SOUTH, UP, cell, isLeaves, xOf, yOf, zOf } from "./shape.js";
+import { DEEPEST, EAST, HIGHEST, SOUTH, UP, cell, isLeaves, xOf, yOf, zOf } from "./shape.js";
 import { FAR_ENOUGH, WAY, WayOut } from "./way_out.js";
 
 /** @typedef {import("@minecraft/server").Block} Block */

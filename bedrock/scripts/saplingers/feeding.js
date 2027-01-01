@@ -34,7 +34,7 @@ const whenever = (work) => new Promise((resolve, reject) => {
 });
 
 /** @param {Kind} kind @param {import("@minecraft/server").Dimension} dimension @param {import("@minecraft/server").Vector3} base */
-export function planFor(kind, dimension, base) {
+function planFor(kind, dimension, base) {
     const plan = planning.then(() => whenever(planPlant(kind, dimension, base)));
     planning = plan.catch(() => undefined);
     return plan;

@@ -2,7 +2,6 @@ import { world } from "@minecraft/server";
 import { blockAt } from "../lib/places.js";
 import { everyPlayer } from "../lib/ticks.js";
 import { KINDS, canGrowAt, entityOf } from "./kinds.js";
-import { livingIn } from "./bodies.js";
 import { wayAt } from "./growing.js";
 import { WAY } from "./way_out.js";
 

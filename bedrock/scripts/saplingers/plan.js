@@ -12,8 +12,8 @@ import { growTwigs } from "./twigs.js";
 
 /** No plant grows further than this from its base. */
 export const REACH = 14;
-export const DEPTH = 5;
-export const HEIGHT = 45;
+const DEPTH = 5;
+const HEIGHT = 45;
 /** Every drawing is a little different, so in a tight place the biggest of this many that fits is grown. */
 const ATTEMPTS = 8;
 /** How many ticks a plant takes to grow. */
