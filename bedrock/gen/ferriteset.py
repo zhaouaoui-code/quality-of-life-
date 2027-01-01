@@ -41,6 +41,7 @@ def stone(pack, name, group, components, tags=(), hardness=1.5, resistance=30, c
         "destructible_by_mining": {"base_time_to_destroy": hardness},
         "destructible_by_explosion": {"explosion_resistance": resistance},
         "map_color": "#3b3f48",
+        "instrument_sound": {"up": "note.bd"},
         "tags": [PICKAXE, "stone", *tags],
         **components,
     }, category=category, group=f"minecraft:itemGroup.name.{group}", sound="tuff", **more)

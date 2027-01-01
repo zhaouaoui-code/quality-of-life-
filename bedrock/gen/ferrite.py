@@ -15,15 +15,15 @@ def blocks(pack):
     def look(name, **more):
         return {"geometry": "minecraft:geometry.full_block", "material_instances": {"*": {"texture": pack.block_texture(name), **more}}, "light_dampening": 15, "redstone_conductivity": {"redstone_conductor": True}}
 
-    def strong(hardness, resistance):
-        return {"destructible_by_mining": {"base_time_to_destroy": hardness}, "destructible_by_explosion": {"explosion_resistance": resistance}}
+    def rock(hardness, resistance):
+        return {"instrument_sound": {"up": "note.bd"}, "destructible_by_mining": {"base_time_to_destroy": hardness}, "destructible_by_explosion": {"explosion_resistance": resistance}}
 
     pickaxe = "minecraft:is_pickaxe_item_destructible"
     # Like tuff and iron ore. The game counts resistance in fifths
-    pack.block("ferrite", {**look("ferrite", isotropic=True), **strong(1.5, 30), "tags": [pickaxe, "stone"], "map_color": "#3b3f48"}, category="nature", group="minecraft:itemGroup.name.stone", sound="tuff")
-    pack.block("iron_ferrite", {**look("iron_ferrite"), **strong(3, 15), "tags": [pickaxe, "minecraft:stone_tier_destructible"], "map_color": "#3b3f48"},
+    pack.block("ferrite", {**look("ferrite", isotropic=True), **rock(1.5, 30), "tags": [pickaxe, "stone"], "map_color": "#3b3f48"}, category="nature", group="minecraft:itemGroup.name.stone", sound="tuff")
+    pack.block("iron_ferrite", {**look("iron_ferrite"), **rock(3, 15), "tags": [pickaxe, "minecraft:stone_tier_destructible"], "map_color": "#3b3f48"},
                category="nature", group="minecraft:itemGroup.name.ore", sound="tuff")
-    pack.block("thermite", {**look("thermite"), **strong(1.5, 30), "tags": [pickaxe, "stone"], "map_color": "#6b3326", "neighbor_change": {}, full("thermite"): {}},
+    pack.block("thermite", {**look("thermite"), **rock(1.5, 30), "tags": [pickaxe, "stone"], "map_color": "#6b3326", "neighbor_change": {}, full("thermite"): {}},
                category="nature", group="minecraft:itemGroup.name.stone", sound="tuff", name=f"{pack.java_name('block', 'thermite')}\\n§r§7{pack.java_names['tooltip.quality_of_life.thermite']}")
     # Nobody can hold it, mine it or push it away
     pack.behavior("loot_tables/quality_of_life/blocks/burning_thermite.json", {"pools": []})

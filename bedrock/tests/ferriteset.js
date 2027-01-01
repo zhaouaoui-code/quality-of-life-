@@ -307,10 +307,13 @@ function compare(t, game, ours) {
 const LEFT_OUT = /_seed$|barista_post$|burning_thermite$|gremlin_glow$|air$|water$|lava$|portal|fire$|command_block|structure|jigsaw|light_block|^minecraft:(sand|red_sand|gravel|.*concrete_powder|anvil|chipped_anvil|damaged_anvil|deprecated_anvil|dragon_egg|moving_block|.*piston_arm_collision|element.*|client_request.*|reserved.*|info_update.*|unknown|invisible.*|allow|deny|border_block|camera|underwater_torch)$/;
 const everything = (of) => BlockTypes.getAll().map(({ id }) => id).filter((id) => id.startsWith(of) && !LEFT_OUT.test(id));
 
-for (const [whose, of, atLeast] of [["the game", M, 1100], ["this add-on", Q, 50]]) for (const [where, side] of [["beside", [[1, 0, 0], [0, 0, 1]]], ["above", [[0, 1, 0]]]]) {
+// The walls of the game also hold on to these, although they are small or flat
+const TOO_SMALL = /^(gunpowder_fuse|copper_wire|resistor|thorny_roots|slowing_roots|thors_hammer)$/;
+
+for (const [whose, of, ground, atLeast] of [["the game", M, "stone", 1100], ["this add-on", Q, "dirt", 80]]) for (const [where, side] of [["beside", [[1, 0, 0], [0, 0, 1]]], ["above", [[0, 1, 0]]]]) {
     test(`walls with every block of ${whose} ${where} them`, async (t) => {
         const game = {}, ours = {}, names = everything(of).flatMap((id) => [[id, WALL], [id, OURS]]);
-        for (const x of [-39, 1]) t.fill(x, -1, -39, x + 38, -1, 39, "minecraft:stone");
+        for (const x of [-39, 1]) t.fill(x, -1, -39, x + 38, -1, 39, M + ground);
         t.log(names.length / 2, "blocks");
         while (names.length) {
             const now = [];
@@ -331,7 +334,8 @@ for (const [whose, of, atLeast] of [["the game", M, 1100], ["this add-on", Q, 50
         }
         // Some only stay beside one of the two, as flowers that are in the air
         // Corals are a little to the side, farther in some places than in others
-        for (const name of Object.keys(game)) if (!(name in ours) || name.endsWith("_coral")) delete game[name];
+        for (const name of Object.keys(game)) if (!(name in ours) || name.endsWith("_coral") || TOO_SMALL.test(name)) delete game[name];
+        if (of === Q) t.log("not compared:", everything(of).map((id) => id.split(":")[1]).filter((name) => !(name in game)).join(" "));
         t.ok(Object.keys(game).length > atLeast, "too few blocks stay there");
         t.equal(compare(t, game, ours), "", "blocks that our wall sees in another way");
     }, { ticks: 1200 });
@@ -697,6 +701,7 @@ test("one sees an earthquake on all of them", async (t) => {
     await t.wait(20);
     t.spawn(`${Q}graze`, 0, 1, 0);
     await t.until(() => t.entities(`${Q}earthquake`).length, 200, "the ground moves");
+    await t.wait(1);
     const seen = new Set(), quakes = t.entities(`${Q}earthquake`), { x: left, z: front } = t.relative(quakes[0].location);
     const places = [];
     for (let x = -5; x <= 5; x++) for (let z = -5; z <= 5; z++) if (Math.hypot(Math.max(Math.abs(x) - 0.5, 0), Math.max(Math.abs(z) - 0.5, 0)) <= 5.5) places.push([x, z]);

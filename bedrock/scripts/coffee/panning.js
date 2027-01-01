@@ -56,7 +56,7 @@ const holding = new Map();
 const laid = new Map();
 
 /** Blocks that lie in rivers. The game doesn't put pans down next to them, because otherwise it would do that before anybody knows that they want to pan. putDown() does it. @param {Block} block */
-export const isLoose = (block) => ["sand", "gravel", "dirt", "stone", "minecraft:is_shovel_item_destructible"].some((tag) => block.hasTag(tag)) && block.typeId !== "minecraft:stone_button";
+export const isLoose = (block) => ["sand", "gravel", "dirt", "stone", "minecraft:is_shovel_item_destructible"].some((tag) => block.hasTag(tag)) && !block.typeId.endsWith("_button");
 
 export const screens = {
     /** On a touch screen one tap is a whole scoop, because holding a finger on a block digs. @param {Player} player */
