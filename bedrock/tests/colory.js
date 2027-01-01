@@ -9,18 +9,19 @@ const AWAY = [[0, 1], [-1, 0], [0, -1], [1, 0]];
 /** The marked land goes so far to each side of its middle. */
 const HALF = 48;
 
-const placeOf = (t) => ({ x: t.origin.x - 8, z: t.origin.z - 8 });
+/** The middle of the marked land. */
+const placeOf = (t) => ({ x: t.origin.x - 8 + (t.aside ?? 0), z: t.origin.z - 8 });
 /** Waits until all of the marked land is there, or none of it. */
 async function land(t, isThere) {
     const { x, z } = placeOf(t), all = [-48, -32, -16, 0, 16, 32];
     await t.until(() => all.every((dx) => all.every((dz) => t.dimension.isChunkLoaded({ x: x + dx, y: 0, z: z + dz }) === isThere)), 1200, `the land is ${isThere ? "" : "not "}loaded`);
     await t.wait(5);
 }
-async function keep(t) {
+async function keep(t, half = HALF) {
     const { x, z } = placeOf(t);
     // The name is only free again a little after it was let go
     await t.wait(5);
-    t.ok(t.dimension.runCommand(`tickingarea add ${x - HALF} 0 ${z - HALF} ${x + HALF - 1} 0 ${z + HALF - 1} ${t.area} true`).successCount, "the land can't be kept");
+    t.ok(t.dimension.runCommand(`tickingarea add ${x - half} 0 ${z - half} ${x + half - 1} 0 ${z + half - 1} ${t.area} true`).successCount, "the land can't be kept");
 }
 const letGo = (t) => t.dimension.runCommand(`tickingarea remove ${t.area}`);
 
@@ -33,11 +34,13 @@ async function freeLand(t) {
     return found;
 }
 
-/** A block of rock with a big cave in it. Its floor is at y 0 of the test. The test moves there, because Colories are never near to each other. @param {any} t @param {{floor?: number, half?: number, rock?: string, isMarked?: (x?: number, z?: number) => boolean}} [options] half: how wide it is to each side */
-async function cave(t, { floor = 20, half = 20, rock = floor < 0 ? "minecraft:deepslate" : "minecraft:stone", isMarked = () => true } = {}) {
+/** A block of rock with a big cave in it. Its floor is at y 0 of the test. The test moves there, because Colories are never near to each other. @param {any} t @param {{floor?: number, half?: number, rock?: string, isMarked?: (x?: number, z?: number) => boolean, aside?: number}} [options]
+ * half: how wide it is to each side. aside: how far the marked land is moved to the side */
+async function cave(t, { floor = 20, half = 20, aside = 0, rock = floor < 0 ? "minecraft:deepslate" : "minecraft:stone", isMarked = () => true } = {}) {
     letGo(t);
     t.origin = { ...await freeLand(t), y: floor };
-    await keep(t);
+    t.aside = aside;
+    await keep(t, HALF + Math.abs(aside));
     await land(t, true);
     for (let x = -56; x < 40; x += 32) for (let z = -56; z < 40; z += 32) {
         t.fill(x, -9, z, x + 31, 22, z + 31, rock);
@@ -356,6 +359,17 @@ for (const [name, put] of Object.entries(DANGERS)) for (const ends of [0, 1, 2])
     t.log("at", x, z);
     t.equal(wrong.join("; "), "", "what is wrong with it");
     t.ok(ends ? z > 14 : x === 0 && z === 0, `it is at ${x} ${z}`);
+}, { ticks: 2400 });
+
+for (const isDry of [true, false]) test(`a Colory at the edge of the marked land, ${isDry ? "with nothing" : "with a spring"} behind the edge`, async (t) => {
+    // The land begins 12 blocks beside the place
+    await cave(t, { aside: 32 });
+    if (!isDry) t.fill(-25, 2, 4, -25, 2, 4, "minecraft:water");
+    const dome = await visited(t);
+    t.log(dome ? t.relative(dome.at) : dome);
+    if (isDry) t.ok(dome && t.relative(dome.at).x === -12, "it is not where the other test needs it");
+    else t.equal(dome, null, "what becomes of it");
+    t.equal(seedsLeft(t), 0, "hidden blocks that are left");
 }, { ticks: 2400 });
 
 for (const side of [-1, 1]) test(`a lava pool on the ${side < 0 ? "left" : "right"} side of a cave`, async (t) => {

@@ -30,8 +30,8 @@ const SIDES = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0], [0, -1, 
 const EYES = 1.62;
 /** How far a box around a dome goes that is looked at. */
 const WIDE = 20, LOW = 6, HIGH = 12;
-/** So far water flows on level ground, and from so high above it can fall down. */
-const FLOW = 7, FALL = 20;
+/** So far water and lava flow on level ground, and from so high above they can fall down. */
+const FLOW = { water: 7, lava: 3 }, FALL = 20;
 /** How much of the cave in front of it is open at least, in percent. */
 const ROOM = 80;
 const FRONTS = [[0, 1], [-1, 0], [0, -1], [1, 0]];
@@ -113,9 +113,10 @@ export function inspect({ at, turn, feet }) {
         if (Math.max(Math.abs(x - place[0]), Math.abs(y - place[1]), Math.abs(z - place[2])) <= 3) wrong.push(`${type} at ${key}`);
     }
 
-    const reach = 6 + FLOW, around = new BlockVolume({ x: at.x - reach, y: at.y, z: at.z - reach }, { x: at.x + reach, y: at.y + FALL, z: at.z + reach });
+    const reach = 6 + FLOW.water, around = new BlockVolume({ x: at.x - reach, y: at.y, z: at.z - reach }, { x: at.x + reach, y: at.y + FALL, z: at.z + reach });
     for (const { x, y, z } of dimension.getBlocks(around, { includeTypes: [...WET].map((type) => `minecraft:${type}`) }, true).getBlockLocationIterator()) {
-        if (wall.some(([a, , c]) => Math.abs(a - x) + Math.abs(c - z) <= FLOW)) wrong.push(`${dimension.getBlock({ x, y, z }).typeId} at ${[x, y, z]} could flow there`);
+        const type = dimension.getBlock({ x, y, z }).typeId;
+        if (wall.some(([a, , c]) => Math.abs(a - x) + Math.abs(c - z) <= (type.includes("lava") ? FLOW.lava : FLOW.water))) wrong.push(`${type} at ${[x, y, z]} could flow there`);
     }
 
     // What one sees who stands in front of it

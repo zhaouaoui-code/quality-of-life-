@@ -9,9 +9,9 @@ import { every } from "../lib/ticks.js";
 import { add, distance, middle } from "../lib/vectors.js";
 import { blocksOf, HIGH, lichenOf, nameOf, REACH, shapeOf } from "./dome.js";
 import { settle } from "./guests.js";
-import { isRock, readLand, replaceable } from "./land.js";
+import { isRock, readLand, replaceable, wet } from "./land.js";
 import { APART, domesAround, placesAround, recall, remember, SEED, SEED_HEIGHT, WIDE } from "./places.js";
-import { findSpot, turned } from "./search.js";
+import { DRY, findSpot, turned } from "./search.js";
 
 /** @typedef {import("./places.js").Place} Place */
 /** @typedef {import("./places.js").Dome} Dome */
@@ -36,6 +36,7 @@ const LICHEN = { "0 -1 0": 1, "0 1 0": 2, "0 0 1": 4, "-1 0 0": 8, "0 0 -1": 16,
 const STONES = new Set(["stone", "deepslate", "tuff", "granite", "diorite", "andesite"].map((name) => `minecraft:${name}`));
 /** What falls. Above caves it often hangs in the air until something beside it changes. */
 const LOOSE = new Set(["gravel", "sand", "red_sand"].map((name) => `minecraft:${name}`));
+const CHUNK = 16;
 
 const overworld = () => world.getDimension("overworld");
 
@@ -61,12 +62,22 @@ export async function visited(place) {
         const known = recallFerrite(cave);
         if (known !== null && !isCave(known) && await visitedFerrite(cave) === undefined) return undefined;
     }
+    const number = mix(place.x, place.z, Number(BigInt.asIntN(32, BigInt(world.seed)))), shape = shapeOf(number), middle = { ...place, y: 0 };
     /** @type {Dome | null | undefined} */
     let result;
-    await stayAt({ ...place, y: 0 }, async () => {
+    /** @type {Spot | undefined} */
+    let spot;
+    await stayAt(middle, async () => {
         result = recall(place);
-        if (result === undefined) result = await build(place);
+        if (result !== undefined) return;
+        spot = await find(place, shape);
+        if (!spot) result = finish(place, null);
     }, WIDE / 2);
+    // Water and lava can come from farther away, and some of it is only there when the land around is there too
+    if (spot) await stayAt(middle, async () => {
+        result = recall(place);
+        if (result === undefined && spot) result = build(place, spot, number, shape);
+    }, WIDE / 2 + CHUNK);
     return result;
 }
 
@@ -110,48 +121,53 @@ function plan({ seen, fill }, number, shape, place) {
 /** Everybody who is where a dome will be. @param {Vector3} at */
 const thoseAt = (at) => overworld().getEntities({ location: add(at, { x: 0.5, y: HIGH / 2, z: 0.5 }), maxDistance: REACH + 3 });
 
-/** Finds out whether a dome fits somewhere in this land, and builds it. @param {Place} place @returns {Promise<Dome | null | undefined>} */
-async function build(place) {
-    const dimension = overworld(), seeds = findSeeds(place), from = { x: place.x - WIDE / 2, y: BOTTOM, z: place.z - WIDE / 2 };
-    const number = mix(place.x, place.z, Number(BigInt.asIntN(32, BigInt(world.seed)))), shape = shapeOf(number);
-    /** @type {Spot | undefined} */
-    let spot;
-    // Land that is older than this add-on has no seeds
-    if (seeds.length) {
-        const land = await slowly(readLand(dimension, from, { x: WIDE, y: TOP - BOTTOM, z: WIDE }));
-        const isNew = new Set(seeds.map(({ x, z }) => `${x >> 4} ${z >> 4}`)), others = domesAround(place, APART + WIDE);
-        spot = await slowly(findSpot(land, shape, ([x, y, z]) => {
-            const at = add(from, { x, y, z });
-            return [-REACH, REACH].every((a) => [-REACH, REACH].every((c) => isNew.has(`${at.x + a >> 4} ${at.z + c >> 4}`)))
-                && others.every((other) => Math.hypot(other.at.x - at.x, other.at.z - at.z) >= APART) && dimension.getBiome(at).id !== "minecraft:deep_dark";
-        }));
-    }
-    /** @type {Dome | null} */
-    let dome = null;
-    if (spot) {
-        const [x, y, z] = spot.at, at = add(from, { x, y, z }), toWorld = turned(spot.turn, [at.x, at.y, at.z]);
-        /** @param {Block} block */
-        const placeOf = (block) => {
-            const [x, y, z] = toWorld(block);
-            return { x, y, z };
-        };
-        if (isWatched(at, spot.beside.map(placeOf))) return undefined;
-        const blocks = plan(spot, number, shape, placeOf), strangers = thoseAt(at);
-        // Somebody was faster
-        if (dimension.containsBlock(new ListBlockVolume([...blocks.values()].flat()), { excludeTypes: replaceable() }) || strangers.some((one) => one.nameTag || !one.matches({ families: ["mob"] }) && one.typeId !== "minecraft:item")) return undefined;
-        for (const one of strangers) one.remove();
-        for (const [type, places] of blocks) dimension.fillBlocks(new ListBlockVolume(places), type);
-        for (const { place: block, side } of lichenOf(number, shape)) {
-            const way = turned(spot.turn, [0, 0, 0])(side).join(" ");
-            dimension.setBlockPermutation(placeOf(block), BlockPermutation.resolve("minecraft:glow_lichen", { multi_face_direction_bits: LICHEN[way] }));
-        }
-        dome = { at, turn: spot.turn, number, feet: placeOf(spot.feet), state: "closed" };
-        settle(dimension, place, dome, shape);
-    }
+/** The corner of the land that is looked at. @param {Place} place */
+const cornerOf = ({ x, z }) => ({ x: x - WIDE / 2, y: BOTTOM, z: z - WIDE / 2 });
+
+/** Looks for a place where a dome fits in this land. @param {Place} place @param {Shape} shape @returns {Promise<Spot | undefined>} */
+async function find(place, shape) {
+    const dimension = overworld(), seeds = findSeeds(place), from = cornerOf(place);
+    // Land that is older than this add-on has none
+    if (!seeds.length) return undefined;
+    const land = await slowly(readLand(dimension, from, { x: WIDE, y: TOP - BOTTOM, z: WIDE })), isNew = new Set(seeds.map(({ x, z }) => `${x >> 4} ${z >> 4}`));
+    return slowly(findSpot(land, shape, ([x, y, z]) => {
+        const at = add(from, { x, y, z });
+        return [-REACH, REACH].every((a) => [-REACH, REACH].every((c) => isNew.has(`${at.x + a >> 4} ${at.z + c >> 4}`))) && !domesAround(at, APART).length && dimension.getBiome(at).id !== "minecraft:deep_dark";
+    }));
+}
+
+/** Writes down what became of a place. Its hidden blocks aren't needed any more. @template {Dome | null} T @param {Place} place @param {T} dome @returns {T} */
+function finish(place, dome) {
+    const dimension = overworld(), seeds = findSeeds(place), from = cornerOf(place), to = { x: from.x + WIDE - 1, y: TOP - 1, z: from.z + WIDE - 1 };
     if (seeds.length) dimension.fillBlocks(new ListBlockVolume(seeds), "minecraft:bedrock");
-    const to = { x: from.x + WIDE - 1, y: TOP - 1, z: from.z + WIDE - 1 };
     remember(place, dome ?? (dimension.containsBlock(new BlockVolume(from, to), { excludeTypes: ["minecraft:air"] }, true) ? null : false));
     return dome;
+}
+
+/** Builds a dome, all of it in this tick. Undefined if that isn't possible at the moment. @param {Place} place @param {Spot} spot @param {number} number @param {Shape} shape @returns {Dome | null | undefined} */
+function build(place, spot, number, shape) {
+    const dimension = overworld(), from = cornerOf(place), [x, y, z] = spot.at, at = add(from, { x, y, z }), toWorld = turned(spot.turn, [at.x, at.y, at.z]);
+    /** @param {Block} block */
+    const placeOf = (block) => {
+        const [x, y, z] = toWorld(block);
+        return { x, y, z };
+    };
+    if (isWatched(at, spot.beside.map(placeOf))) return undefined;
+    // Another one may have been built meanwhile
+    if (domesAround(at, APART).length || dimension.containsBlock(new BlockVolume(placeOf(DRY[0]), placeOf(DRY[1])), { includeTypes: wet() }, true)) return finish(place, null);
+    const blocks = plan(spot, number, shape, placeOf), strangers = thoseAt(at);
+    // Somebody was faster
+    if (dimension.containsBlock(new ListBlockVolume([...blocks.values()].flat()), { excludeTypes: replaceable() }) || strangers.some((one) => one.nameTag || !one.matches({ families: ["mob"] }) && one.typeId !== "minecraft:item")) return undefined;
+    for (const one of strangers) one.remove();
+    for (const [type, places] of blocks) dimension.fillBlocks(new ListBlockVolume(places), type);
+    for (const { place: block, side } of lichenOf(number, shape)) {
+        const way = turned(spot.turn, [0, 0, 0])(side).join(" ");
+        dimension.setBlockPermutation(placeOf(block), BlockPermutation.resolve("minecraft:glow_lichen", { multi_face_direction_bits: LICHEN[way] }));
+    }
+    /** @type {Dome} */
+    const dome = { at, turn: spot.turn, number, feet: placeOf(spot.feet), state: "closed" };
+    settle(dimension, place, dome, shape);
+    return finish(place, dome);
 }
 
 /** Places that could not be built, and when that was. @type {Map<string, number>} */

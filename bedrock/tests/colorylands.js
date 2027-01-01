@@ -5,7 +5,7 @@ import { ask, guestsOf, inspect, isJock, overworld, wildLichen } from "./coloryt
 import { visit } from "./ferriteland.js";
 import { test } from "./harness.js";
 
-const SQUARE = 17 * 16;
+const SQUARE = 19 * 16;
 const round = (n) => Math.round(n * 10) / 10;
 /** How long it may take to look for them, in milliseconds. */
 const TIME = 13 * 60 * 1000;
@@ -82,7 +82,13 @@ test("the command brings somebody in front of a Colory", async (t) => {
         const start = system.currentTick;
         await t.wait(1);
         player.runCommand(z === 300 ? "colory" : "quality_of_life:colory");
-        await t.until(() => player.location.y < 100 && player.getEffect("night_vision"), 6000, `brought somewhere from ${x} ${z}`);
+        // What happens to him while he waits high up in the air is not what this is about
+        let before = { health: 20, at: player.location };
+        await t.until(() => {
+            if (player.location.y < 100 && player.getEffect("night_vision")) return true;
+            before = { health: t.health(player), at: player.location };
+            return false;
+        }, 6000, `brought somewhere from ${x} ${z}`);
         const ticks = system.currentTick - start, seconds = player.getEffect("night_vision").duration / 20;
         await t.wait(25);
         const { places } = await ask(t, "places", { from: player.location, far: 200 });
@@ -101,7 +107,8 @@ test("the command brings somebody in front of a Colory", async (t) => {
         t.near(seconds, 30, 1.5, "seconds of night vision");
         t.ok(!/air|water|lava/.test(column[0]) && !/water|lava/.test(column.slice(1).join()), column.join());
         t.equal(guestsOf(dome).filter(isJock).length, 1, "jocks inside");
-        t.equal(t.health(player), 20, "health");
+        t.log("health", t.health(player), "and before", before);
+        t.ok(t.health(player) >= before.health, "he was hurt");
         t.equal(found.wrong.join(), "", "what is wrong");
     }
 }, { ticks: 20 * 60 * 6, alone: true });

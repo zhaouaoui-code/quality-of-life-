@@ -39,6 +39,9 @@ const blockLists = () => (lists ??= makeLists());
 /** @param {string} [type] */
 export const isRock = (type = "") => blockLists().rocks.includes(type) || blockLists().cobbled.includes(type);
 
+/** Water and lava. */
+export const wet = () => blockLists().kinds.filter(([kind]) => kind === WATER || kind === LAVA).flatMap(([, types]) => types);
+
 /** What a dome may take the place of. */
 export const replaceable = () => [...blockLists().rocks, ...blockLists().cobbled, ...blockLists().kinds.filter(([kind]) => kind === SOFT || kind === AIR).flatMap(([, types]) => types), "minecraft:air"];
 

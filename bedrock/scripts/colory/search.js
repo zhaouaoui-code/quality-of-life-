@@ -63,6 +63,8 @@ const ROOM = { from: [-7, 1, 6], to: [7, 7, 19], share: 0.88 }, FRONT = { from: 
 const LEVEL = 0.7, LEVEL_TO = 14, WALK = 70;
 /** Nothing strange and no water or lava is so near to it, and none that could flow there: so far to each side, and so high above its floor. */
 const CLEAR = REACH + 3, FLOW = 14, FALL = 22;
+/** From here to there none could flow there, as two corners of a box in the plan of a dome. @type {[Place, Place]} */
+export const DRY = [[-FLOW, 0, -FLOW], [FLOW, FALL, FLOW + REACH]];
 /** How deep a hole below it may be, and how many blocks it may take to fill them all. */
 const DEEPEST = 3, MOST_FILL = 30;
 /** So much rock is above the cave, in blocks, and that in so much of it. */
@@ -223,7 +225,7 @@ function fit(view, shape) {
     const { hollow, wall, ground } = shape;
     /** @param {number} kind */
     const isWet = (kind) => kind === WATER || kind === LAVA;
-    if (view.has([-CLEAR, -4, -CLEAR], [CLEAR, HIGH + 4, ROOM.to[2]], (kind) => kind === STRANGE || isWet(kind)) || view.has([-FLOW, 0, -FLOW], [FLOW, FALL, FLOW + REACH], isWet)) return undefined;
+    if (view.has([-CLEAR, -4, -CLEAR], [CLEAR, HIGH + 4, ROOM.to[2]], (kind) => kind === STRANGE || isWet(kind)) || view.has(...DRY, isWet)) return undefined;
     for (const list of [hollow, wall, ground]) for (const place of list) if (view.kind(...place) === KEEP) return undefined;
     /** @type {Place[]} */
     const fill = [];
