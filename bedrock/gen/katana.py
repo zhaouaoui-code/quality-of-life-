@@ -46,6 +46,6 @@ def katana(pack):
         "tags": {"tags": ["minecraft:is_sword", "minecraft:is_tool", "minecraft:iron_tier"]},
     }, category="equipment", group="minecraft:itemGroup.name.sword")
     # a script puts this below the name
-    pack.name("quality_of_life.katana.lore", "§r§7One in each hand: every click hits twice")
+    pack.name("quality_of_life.katana.lore", "§r§7One in each hand: strike, one-two, one-two")
     pack.shaped("katana", ["I", "I", "S"], {"I": INGOT, "S": "stick"}, "katana")
     katana_looks.build(pack)
