@@ -1300,6 +1300,34 @@ test("Fire Aspect", async (t) => {
     }
 }, { ticks: 2600 });
 
+test("who burns to death", async (t) => {
+    const player = await fighter(t), deaths = [], found = {};
+    const listener = world.afterEvents.entityDie.subscribe(({ deadEntity, damageSource }) => deaths.push([deadEntity.id, damageSource.cause]));
+    t.cleanup.push(() => world.afterEvents.entityDie.unsubscribe(listener));
+    // Neither the hit nor the bleeding kills it, only the fire does that, like the sun that burns a zombie. All of the cut counts on top of it
+    for (const [name, how, health, before] of /** @type {[string, "sword" | "dash", number, number][]} */ ([["a sword", "sword", 9.5, 0], ["a sword, burnt before", "sword", 9.5, 1], ["a dash", "dash", 13.5, 0], ["a dash, burnt before", "dash", 14.5, 1]])) {
+        const husk = still(t, "husk", 0, 3), main = made(how === "sword" ? SWORD : DASH, 0, { fire_aspect: 2 }), burn = () => before && hit(husk, before, Cause.fireTick);
+        t.entities("minecraft:xp_orb").forEach((orb) => orb.remove());
+        const xp = player.getTotalXp();
+        await t.wait(3);
+        healthOf(husk).setCurrentValue(health);
+        if (how === "dash") await dash(t, player, { main, each: (i) => { if (i === 0) burn(); } });
+        else {
+            arm(player, main, null);
+            player.teleport(t.at(0.5, 0, 1.5), { facingLocation: husk.getHeadLocation() });
+            await t.wait(12);
+            burn();
+            await t.wait(3);
+            player.attackEntity(husk);
+        }
+        await t.until(() => deaths.some(([id]) => id === husk.id), 140, `the death of a husk after ${name}`);
+        await t.wait(40);
+        found[name] = [deaths.at(-1)[1], t.entities("minecraft:xp_orb").length + player.getTotalXp() - xp];
+    }
+    t.log("who did it, and the xp for it", found);
+    for (const [name, [cause, xp]] of Object.entries(found)) t.ok(cause === Cause.fireTick && xp > 0, `a husk after ${name}: ${cause}, ${xp} xp`);
+}, { ticks: 1200 });
+
 test("Knockback", async (t) => {
     const player = await fighter(t);
     const found = {};
