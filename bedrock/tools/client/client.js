@@ -129,12 +129,17 @@ const does = {
         const found = recipes.get(recipe);
         if (!found) return say("no recipe", recipe);
         const ingredients = found.input.filter((one) => one.type === "valid").map((one) => ({ type: "name", legacy_type: 1, name: one.name, metadata: one.metadata, count: one.count }));
-        say("needs", found.input.slice(0, 3));
         const output = { type: "name", legacy_type: 1, name: "quality_of_life:shuriken_pouch", metadata: 0, count: 1, block_runtime_id: 0, extra: empty.extra };
-        const first = auto ? { type_id: "craft_recipe_auto", recipe_network_id: found.network_id, times_crafted: 1, ingredients } : { type_id: "craft_recipe", recipe_network_id: found.network_id, times_crafted: 1 };
-        await request([first, { type_id: "results_deprecated", result_items: [output], times_crafted: 1 },
+        const together = Object.values(Object.groupBy(ingredients, (one) => one.name)).map((list) => ({ ...list[0], count: list.length }));
+        const kinds = { "one by one": ingredients, together, "with any number": together.map((one) => ({ ...one, metadata: 0 })), "one by one 0": ingredients.map((one) => ({ ...one, metadata: 0 })), none: [] };
+        if (auto) say("needs", kinds);
+        for (const [kind, list] of Object.entries(auto ? kinds : { "": [] })) {
+        const first = auto ? { type_id: "craft_recipe_auto", recipe_network_id: found.network_id, times_crafted: 1, ingredients: list } : { type_id: "craft_recipe", recipe_network_id: found.network_id, times_crafted: 1 };
+        const answer = await request([first, { type_id: "results_deprecated", result_items: [output], times_crafted: 1 },
             ...from.map(([where, count]) => ({ type_id: "consume", count, source: place(where) })),
-            { type_id: to === "cursor" ? "take" : "place", count: 1, source: place("result"), destination: place(to) }], `craft ${auto ? "from the book" : "from the grid"}`);
+            { type_id: to === "cursor" ? "take" : "place", count: 1, source: place("result"), destination: place(to) }], `craft ${auto ? "from the book" : "from the grid"} ${kind}`);
+        if (answer === "ok") break;
+        }
     },
     async bundle({ slot }) { last = bundleId(have.inventory[slot]) ?? 0; say("the bundle is", last, have.inventory[slot]?.extra?.nbt); },
     async show() { say("has", have.inventory.map((one, i) => one?.network_id ? `${i}: ${names.get(one.network_id) ?? one.network_id} x${one.count} #${one.stack_id}` : "").filter(Boolean), "ui", have.ui.map((one, i) => one?.network_id ? `${i}: ${names.get(one.network_id) ?? one.network_id} x${one.count} #${one.stack_id}` : "").filter(Boolean)); },

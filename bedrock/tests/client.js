@@ -196,24 +196,57 @@ test("a real player", async (t) => {
     await t.wait(20);
     t.log("in the end", everything());
 
-    for (const type of ["minecraft:red_bundle"]) {
-        await ready(filled(type, ...loot()));
-        slots().setItem(22, new ItemStack("minecraft:emerald", 9));
-        await t.wait(5);
-        t.log("more is put into the bundle while it is in the grid");
-        say("bundle", { slot: 4 });
-        say("move", grid);
-        await t.wait(40);
-        t.log("held", gone.map(content));
-        say("move", { moves: [[22, "in 3", 9]] });
-        await t.wait(20);
-        t.log("held", gone.map(content), "has", everything());
-        say("craft", { recipe, from: taken, to: 15 });
-        await t.wait(20);
-        say("close");
-        await t.wait(20);
-        t.log("in the end", everything(), "held", gone.map(content));
-    }
+    await ready(filled("minecraft:red_bundle", ...loot()));
+    t.log("its contents are taken while it is in the grid");
+    say("move", grid);
+    await t.wait(40);
+    const last = gone[gone.length - 1];
+    last.getComponent("minecraft:inventory").container.clearAll();
+    t.log("now", content(last));
+    say("move", { moves: [["grid 4", 6, 1], ["grid 1", 20, 1], ["grid 3", 20, 1], ["grid 5", 20, 1], ["grid 7", 20, 1]] });
+    await t.wait(20);
+    say("close");
+    await t.wait(10);
+    t.log("back again", everything());
+
+    await ready(filled("minecraft:red_bundle", new ItemStack("minecraft:diamond", 7), filled("minecraft:blue_bundle", new ItemStack("minecraft:apple", 5), filled("minecraft:bundle", new ItemStack("minecraft:stick", 2)))));
+    t.log("a bundle in a bundle");
+    say("move", grid);
+    await t.wait(40);
+    say("craft", { recipe, from: taken, to: 16 });
+    await t.wait(20);
+    say("close");
+    await t.wait(10);
+    const used = gone.findLast((one) => one.typeId === "minecraft:red_bundle");
+    const inUsed = used.getComponent("minecraft:inventory").container;
+    const stacks = [];
+    for (let i = 0; i < inUsed.size; i++) if (inUsed.getItem(i)) stacks.push(inUsed.getItem(i));
+    t.log("in it", stacks.map(content), "the inner one", stacks.map((one) => one.typeId === "minecraft:blue_bundle" ? content(one.getComponent("minecraft:inventory").container.getItem(1)) : ""));
+    inUsed.clearAll();
+    t.log("after clearing", stacks.map(content));
+    for (const one of stacks) slots().addItem(one);
+    await t.wait(5);
+    t.log("given back", everything());
+    const blue = slots().getItem(slots().find?.(new ItemStack("minecraft:blue_bundle")) ?? 1);
+    for (let i = 0; i < 36; i++) { const one = slots().getItem(i); if (one?.typeId === "minecraft:blue_bundle") t.log("the inner one", content(one.getComponent("minecraft:inventory").container.getItem(0)), content(one.getComponent("minecraft:inventory").container.getItem(1))); }
+    const pouch = slots().getItem(16);
+    pouch.getComponent("minecraft:inventory").container.addItem(new ItemStack(`${Q}obsidian_shuriken`, 2));
+    await t.wait(3);
+    t.log("put into the pouch without setting it", everything());
+
+    t.log("taken from a bundle in a chest");
+    slots().clearAll();
+    await t.wait(2);
+    gone.length = 0;
+    t.set(3, 0, 3, "minecraft:chest");
+    slots().setItem(4, filled("minecraft:red_bundle", ...loot()));
+    await t.wait(3);
+    slots().moveItem(4, 0, t.block(3, 0, 3).getComponent("minecraft:inventory").container);
+    await t.wait(3);
+    const inChest = () => content(t.block(3, 0, 3).getComponent("minecraft:inventory").container.getItem(0));
+    t.log("chest", inChest(), "gone", gone.map(content));
+    gone[gone.length - 1].getComponent("minecraft:inventory").container.clearAll();
+    t.log("chest", inChest(), "gone", gone.map(content));
 
     await ready(filled("minecraft:red_bundle", ...loot()));
     t.log("with the cursor, and back");
@@ -236,7 +269,7 @@ test("a real player", async (t) => {
     world.afterEvents.playerSpawn.subscribe((e) => { if (e.initialSpawn && mine(e)) t.log("spawns with", e.player.getComponent("minecraft:movement").currentValue, e.player.getComponent("minecraft:underwater_movement")?.currentValue, e.player.getEffects().map((one) => one.typeId)); });
     say("leave");
     await t.until(() => !find(), 200, "leaving");
-    await t.wait(100);
+    await t.wait(700);
     console.info("[RUN] cd tools/client && node client.js Crafter");
     await t.until(find, 1000, "coming back");
     await t.wait(40);
