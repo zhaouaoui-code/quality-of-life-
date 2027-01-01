@@ -94,6 +94,8 @@ Coffee trees have a **wood of their own**, light red-brown: logs, planks, stairs
 
 Smelt ferrite dust into **purest iron** and make a **katana** out of 2 ingots and a wave rod. One is as good as an iron sword. Hold **one in each hand**, and your clicks become **one big level swing, two steep cuts and three steep cuts**. Every cut hits one enemy with full damage and the enchantments of its katana: two enemies at most with the second click, and three with the third. Villagers, golems and pets are safe.
 
+**Use** one of the two, and you **cross them** in front of you: for 2.5 seconds they stop blows, arrows and explosions like a shield. Each hit costs a little food and wears the blades out. Then they go down and **shove your enemies 4 blocks back**, and you need 15 seconds until the next time.
+
 ### Ferrite caves and thermite
 
 Below every second cherry grove lies a cave of dark **ferrite**. Look for an opening with moss and petals, or for a **small spike of thermite** in the grass. In its walls sits **iron ferrite**, and each piece smelts into a whole **purest iron ingot**. **Thermite** turns into **lava** when burning gunpowder touches it, and lights all other thermite beside it. With cheats on, `/ferritecave` brings you to the nearest cave.
@@ -131,6 +133,7 @@ Feed coffee berries to a **goat** to tame it. It follows you like a wolf and **r
 - New: goats can be tamed with coffee berries. They follow you and ram your enemies. Wild goats are the same as before.
 - New: purest iron boots. They let you jump on water twice, so you run across a river without swimming.
 - New: ferrite dust, purest iron and the katana. With a katana in each hand your clicks become a swing, two cuts and three cuts, and each cut hits one enemy.
+- New: two katanas can be crossed to block. Use one of them, and for 2.5 seconds they stop what a shield stops. When they go down, they shove enemies back. Then they rest for 15 seconds.
 - New: ferrite caves below cherry groves that nobody has explored yet, with iron ferrite that smelts into purest iron ingots. Some have an opening, and some a small spike of thermite in the grass. `/ferritecave` brings you to the nearest one, if cheats are on.
 - New: thermite. Burning gunpowder, lava or other burning thermite lights it, and it turns into lava.
 - Fixed: a strong hit right after a weaker one did nothing to players. Now it adds what it is stronger, as in the normal game.

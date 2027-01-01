@@ -1,12 +1,12 @@
 // A katana in each hand, crossed in front of the player: for a moment they stop what a shield would stop. That costs hunger and wears them out. When the time is over, they shove enemies back, and the player has to rest.
-import { Difficulty, EntityDamageCause as Cause, EquipmentSlot, GameMode, system, world } from "@minecraft/server";
+import { Difficulty, EffectTypes, EntityDamageCause as Cause, EquipmentSlot, GameMode, system, world } from "@minecraft/server";
 import { wholeDamage } from "../armor/protection.js";
 import { onlyWalk } from "../armor/speed.js";
 import { lentTo } from "../coffee/rush.js";
 import { remember } from "../hammer/targets.js";
 import { isHarming } from "../lib/harm.js";
 import { isCreative, wearOut } from "../lib/items.js";
-import { playSound } from "../lib/places.js";
+import { blockAt } from "../lib/places.js";
 import { TESTING } from "../lib/testing.js";
 import { every, everyPlayer } from "../lib/ticks.js";
 import { normalize } from "../lib/vectors.js";
@@ -32,6 +32,7 @@ import { shove } from "./shove.js";
  * @property {number} food how much it has taken already
  * @property {number} stopped when it stopped the last hit
  * @property {boolean} burns whether the player was on fire before that
+ * @property {Vector3[]} fires where the last shot that it stopped can set something on fire
  * @property {boolean} isBroken by an axe. The hit that did that is stopped, and the next one isn't
  * @property {Map<string, number>} hits when everybody who hit it did that for the last time
  * @property {Poison[]} poisons
@@ -95,7 +96,7 @@ export function cross(player) {
     if (getsHungry(player) && foodOf(player) <= 0) return say(player, "hungry");
     guards.set(player.id, {
         player, dimension: player.dimension.id, slot: player.selectedSlotIndex, start: system.currentTick,
-        food: 0, stopped: -LATE - 1, burns: false, isBroken: false, hits: new Map(), poisons: [], push: undefined,
+        food: 0, stopped: -LATE - 1, burns: false, fires: [], isBroken: false, hits: new Map(), poisons: [], push: undefined,
     });
     setGuarding(player.id, true);
     player.setDynamicProperty(LEFT, REST);
@@ -215,28 +216,40 @@ function meet(guard, source, damage) {
     if (breaksShields(source)) guard.isBroken = true;
     // Snowballs do nothing at all
     const counts = !isNew || damage <= 0 ? 0 : wholeDamage(damage, source.cause, player) >= HARD ? HARD_COUNTS : 1;
-    // An arrow gives its effect before it hits
-    const poisons = source.damagingProjectile ? guard.poisons.filter(({ tick }) => tick === now) : [];
-    const from = isNew && !source.damagingProjectile ? source.damagingEntity : undefined;
+    // Arrows and the skulls of a wither give their effect before they hit
+    const poisons = guard.poisons.filter(({ tick }) => tick === now), shot = source.damagingProjectile;
+    if (shot?.isValid) guard.fires = [player.location, shot.location].filter((place) => !isFire(blockAt(player.dimension, place)));
+    const from = isNew && !shot ? source.damagingEntity : undefined;
     system.run(() => {
         if (!player.isValid) return;
         cool(guard);
         for (const poison of poisons) heal(player, poison);
         if (from?.isValid) remember(player, from);
-        if (from?.isValid && way) pushBack(from, way);
+        // Not once more if they have been let down in this moment
+        if (from?.isValid && way && guards.get(player.id) === guard) pushBack(from, way);
         if (isNew) showHit(player, now - guard.start);
         if (counts) pay(guard, counts);
         if (guard.isBroken && guards.get(player.id) === guard) end(guard);
     });
 }
 
-/** Puts out the fire that came with a hit, such as that of a blaze. @param {Guard} guard */
-function cool({ burns, player }) {
+/** Puts out the fire that came with a hit, such as that of a blaze, which also sets the place on fire. @param {Guard} guard */
+function cool({ burns, fires, player }) {
     if (!burns && player.hasComponent("minecraft:onfire")) player.extinguishFire();
+    for (const place of fires) {
+        const block = blockAt(player.dimension, place);
+        if (block && isFire(block)) block.setType("minecraft:air");
+    }
 }
+/** @param {import("@minecraft/server").Block | undefined} block */
+const isFire = (block) => block?.typeId === "minecraft:fire";
 
-/** The game tells the name of an effect, such as MiningFatigue, and asks for mining_fatigue. @param {string} name */
-const idOf = (name) => name.replace(/(?<=[a-z]) ?(?=[A-Z])/g, "_").toLowerCase();
+/** The game tells the name of an effect, such as Wither II, and asks for its id. @param {string} name */
+function idOf(name) {
+    const words = name.replace(/(?<=[a-z])(?=[A-Z])/g, " ").toLowerCase().split(" ");
+    while (words.length > 1 && !EffectTypes.get(words.join("_"))) words.pop();
+    return words.join("_");
+}
 
 /** What the game adds right after a hit that was stopped came with it. */
 world.beforeEvents.effectAdd.subscribe((event) => {

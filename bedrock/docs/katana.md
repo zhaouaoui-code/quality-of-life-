@@ -69,6 +69,8 @@ The pattern goes on if your next click hits somebody within a second and a half,
 - Whoever raises a shield in time stops a cut with it, and the shield has to bear that one.
 - Things that one click breaks, such as boats and armor stands, get just one hit, and they don't count for the pattern.
 
+**To block** with both of them, use one: see [Crossed katanas](katanaguard.md).
+
 ## Different from Java
 
 - You aren't faster with two katanas, because swords in Bedrock have no cooldown. Everybody can be hurt by a click twice in a second, with any sword. So a click that comes too early isn't weaker either, but it is only one hit.

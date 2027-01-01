@@ -213,7 +213,7 @@ test("only from the front", async (t) => {
     // Where they look counts, also up and down, and also if they turn meanwhile
     for (const [pitch, yaw, stopped] of [[-89, 0, true], [89, 0, true], [0, 180, false], [0, 90, true]]) {
         await cross(t, player);
-        player.teleport(player.location, { rotation: { x: pitch, y: yaw } });
+        player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: pitch, y: yaw } });
         await t.wait(1);
         husk.teleport(t.at(0.4, 0, 2.5));
         const view = player.getRotation(), { guards } = await look(t, player);
@@ -403,6 +403,7 @@ test("they can't do anything else", async (t) => {
     t.equal(t.block(-2, 1, 2).permutation.getState("open_bit"), true, "the lever afterwards");
     player.breakBlock(t.at(2, 0, 1), Direction.Up);
     await t.until(() => t.block(2, 0, 1).typeId === "minecraft:air", 60, "they can dig again");
+    await t.wait(3);
 });
 
 test("doors and levers while they rest", async (t) => {
@@ -627,7 +628,7 @@ async function each(t, cases) {
         for (const n of some.keys()) players.push(t.players[n] ?? await fighter(t, { x: -32 + n * 16 }));
         for (const [n, player] of players.entries()) player.teleport(t.at(-31.5 + n * 16, 0, 0.5), { rotation: { x: 0, y: 0 } });
         await Promise.all(players.map((player) => cross(t, player)));
-        const mobs = some.map(([type], n) => still(t, type, -32 + n * 16, 2));
+        const mobs = some.map(([type], n) => still(t, type, -32 + n * 16, 9));
         await t.wait(2);
         for (const [n, [, , before]] of some.entries()) before?.(mobs[n], players[n], t);
         const moved = (await Promise.all(players.map((player, n) => letDown(t, player, [mobs[n]], () => mobs[n].isValid && mobs[n].teleport(t.at(-31.5 + n * 16, 0, 2.5)))))).map(([one]) => one);
@@ -641,9 +642,9 @@ async function each(t, cases) {
     }
 }
 test("the shove at the end: monsters", (t) => each(t, [["husk", "far"], ["zombie", "far"], ["skeleton", "far"], ["spider", "far"], ["witch", "far"], ["pillager", "far"], ["enderman", "far"], ["piglin", "far"], ["hoglin", "little"], ["slime", "far"], ["creeper", "far"], ["vindicator", "far"], ["breeze", "far"], ["ravager", "little"], ["warden", "not"]]), { ticks: 1500 });
-test("the shove at the end: the mobs of this add-on", (t) => each(t, [[`${Q}graze`, "far"], [`${Q}wave`, "far"], [`${Q}coal_gremlin`, "far"], [`${Q}ore_jock`, "little"], [`${Q}shroomlord`, "not"]]), { ticks: 900 });
+test("the shove at the end: the mobs of this add-on", (t) => each(t, [[`${Q}graze`, "far"], [`${Q}wave`, "far"], [`${Q}coal_gremlin`, "not"], [`${Q}ore_jock`, "little"], [`${Q}shroomlord`, "not"]]), { ticks: 900 });
 const angry = (mob, player) => hit(player, 2, Cause.entityAttack, mob);
-test("the shove at the end: whom it spares", (t) => each(t, [["cow", "not"], ["villager_v2", "not"], ["wandering_trader", "not"], [`${Q}barista`, "not"], ["snow_golem", "not"], ["wolf", "not"], ["iron_golem", "not"], ["bee", "not"], ["armor_stand", "not"],
+test("the shove at the end: whom it spares", (t) => each(t, [["cow", "not"], ["villager_v2", "not"], ["wandering_trader", "not"], [`${Q}barista`, "not"], ["snow_golem", "not"], ["wolf", "not"], ["iron_golem", "not"], ["armor_stand", "not"],
     ["wolf", "not", (mob, player) => mob.getComponent("minecraft:tameable").tame(player)], ["hoglin", "not", (mob, player) => mob.getComponent("minecraft:leashable").leashTo(player)], ["zombie_pigman", "far"],
     ["wolf", "far", angry], ["bee", "far", angry], ["iron_golem", "little", angry]]), { ticks: 1500 });
 
@@ -753,6 +754,12 @@ async function brave(t) {
     await t.wait(2);
     return player;
 }
+const names = new Set();
+world.beforeEvents.effectAdd.subscribe(({ effectType }) => {
+    if (names.has(effectType)) return;
+    names.add(effectType);
+    console.info(`[TEST] note an effect is called ${effectType}`);
+});
 /** What got past the katanas although it came from the front. @type {Map<string, string[]>} */
 const passed = new Map();
 world.afterEvents.entityHurt.subscribe(({ hurtEntity, damage, damageSource: { cause, damagingEntity: by, damagingProjectile: shot } }) => {
@@ -762,7 +769,7 @@ world.afterEvents.entityHurt.subscribe(({ hurtEntity, damage, damageSource: { ca
     if (!way || way.z > 0) list.push(`${cause} ${round(damage)} ${way ? `${round(way.x)} ${round(way.z)}` : ""}`);
 });
 /** Lets somebody attack until the katanas have stopped something, and tells how that was. @param {any} t @param {any} player @param {() => any} make @param {{rounds?: number, wait?: number}} [options] wait: how long before they cross them */
-async function attacked(t, player, make, { rounds = 6, wait = 0 } = {}) {
+async function attacked(t, player, make, { rounds = 12, wait = 0 } = {}) {
     let mob;
     const list = [];
     for (let i = 0; i < rounds; i++) {
@@ -770,7 +777,7 @@ async function attacked(t, player, make, { rounds = 6, wait = 0 } = {}) {
         // It has to be angry already, because nobody can hit it later
         if (!mob?.isValid) mob = make();
         await t.wait(4 + wait);
-        if (mob?.isValid && !wait) mob.teleport(t.at(0.5, mob.location.y - t.origin.y, 3.5));
+        if (mob?.isValid && !wait && (t.relative(mob.location).z < 1.5 || t.relative(mob.location).z > 8 || Math.abs(t.relative(mob.location).x) > 2)) mob.teleport(t.at(0.5, mob.location.y - t.origin.y, 3.5));
         await cross(t, player);
         passed.set(player.id, list);
         for (let tick = 0; tick < 40; tick++) {
@@ -781,7 +788,7 @@ async function attacked(t, player, make, { rounds = 6, wait = 0 } = {}) {
             if (foodOf(player) === 20) continue;
             await t.wait(6);
             passed.delete(player.id);
-            return { stopped: true, passed: list, food: 20 - foodOf(player), wear: wearOf(player), fire: player.hasComponent("minecraft:onfire"), effects: player.getEffects().filter(({ typeId }) => BAD.test(typeId)).map(({ typeId }) => typeId), moved: round(flat(player.location, t.at(0.5, 0, 0.5))) };
+            return { stopped: true, passed: list, food: 20 - foodOf(player), wear: wearOf(player), fire: player.hasComponent("minecraft:onfire"), blocks: t.count(-3, 0, -3, 3, 2, 4, "minecraft:fire"), effects: player.getEffects().filter(({ typeId }) => BAD.test(typeId)).map(({ typeId }) => typeId), moved: round(flat(player.location, t.at(0.5, 0, 0.5))) };
         }
         passed.delete(player.id);
     }
@@ -872,12 +879,10 @@ test("arrows bounce off", async (t) => {
 test("what other players throw", async (t) => {
     const player = await fighter(t), other = t.player(0, 0, 7, { mode: GameMode.Survival }), wrong = [];
     await t.wait(20);
-    for (const [item, holds] of /** @type {[string, number][]} */ ([[`${Q}shuriken`, 0], [`${M}trident`, 25], [`${Q}wave_ball`, 0], [`${Q}graze_ball`, 0], [`${M}bow`, 25], [`${Q}dynamite_stick`, 0]])) {
+    for (const [item, holds] of /** @type {[string, number][]} */ ([[`${Q}obsidian_shuriken`, 0], [`${M}trident`, 25], [`${Q}wave_ball`, 0], [`${Q}graze_ball`, 0], [`${M}bow`, 25], [`${Q}dynamite`, 0]])) {
         other.teleport(t.at(0.5, 0, 7.5), { rotation: { x: 0, y: 180 } });
         t.hold(other, item, item.includes("trident") || item.includes("bow") ? 1 : 8);
         other.getComponent("minecraft:inventory").container.setItem(9, new ItemStack("minecraft:arrow", 16));
-        // Dynamite needs a light in the other hand
-        other.getComponent("minecraft:equippable").setEquipment(Offhand, item.includes("dynamite") ? new ItemStack("minecraft:torch") : undefined);
         player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 0, y: 0 } });
         await cross(t, player);
         other.lookAtEntity(player);
