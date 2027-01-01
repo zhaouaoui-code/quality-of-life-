@@ -32,6 +32,7 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 
 import qualityoflife.colory.ColoryPiece;
+import qualityoflife.ferrite.FerriteCavePiece;
 import qualityoflife.gremlin.Gremlin;
 import qualityoflife.gremlin.Gremlins;
 import qualityoflife.gremlin.OreJock;
@@ -67,6 +68,27 @@ final class Colories {
 	private static StructureStart ask(Structures.World world, int x, int z) {
 		RandomSpreadStructurePlacement placement = Structures.placement(world.level(), "colories");
 		return at(world, placement.getPotentialStructureChunk(world.seed(), x * placement.spacing(), z * placement.spacing()));
+	}
+
+	/** Those in ferrite caves, in a much larger square of so many chunks to each side. */
+	static List<ColoryPiece> inFerriteCaves(Structures.World world, int radius) {
+		RandomSpreadStructurePlacement placement = Structures.placement(world.level(), "colories");
+		List<FerriteCavePiece> caves = Caves.in(world, 0, 0, radius).stream().map(FerriteCavePiece::of).toList();
+		Set<ChunkPos> starts = new HashSet<>();
+
+		for (FerriteCavePiece cave : caves) {
+			BoundingBox box = cave.cave().inflatedBy(48);
+			starts.addAll(ChunkPos.rangeClosed(new ChunkPos(box.minX() >> 4, box.minZ() >> 4), new ChunkPos(box.maxX() >> 4, box.maxZ() >> 4)).filter(chunk -> placement.getPotentialStructureChunk(world.seed(), chunk.x(), chunk.z()).equals(chunk)).toList());
+		}
+
+		List<ColoryPiece> found = starts.parallelStream().map(chunk -> at(world, chunk)).filter(StructureStart::isValid).map(ColoryPiece::of)
+				.filter(colory -> caves.stream().anyMatch(cave -> isIn(cave, colory))).toList();
+		System.out.println("PLAYTHROUGH measured: " + caves.size() + " ferrite caves in " + 32 * radius + " x " + 32 * radius + " blocks, near which the game asks for " + starts.size() + " Colories, and " + found.size() + " of them are in a ferrite cave");
+		return found;
+	}
+
+	static boolean isIn(FerriteCavePiece cave, ColoryPiece colory) {
+		return cave.isHollow(BlockPos.containing(front(colory, 9.0, 0.0, 2.0)));
 	}
 
 	/** What would come of it if the game asked for one in this chunk. */

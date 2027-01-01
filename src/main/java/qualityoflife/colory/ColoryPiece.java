@@ -159,8 +159,11 @@ public class ColoryPiece extends StructurePiece {
 			set(level, pos, Blocks.GLOW_LICHEN.defaultBlockState().setValue(MultifaceBlock.getFaceProperty(Direction.getNearest(hold[0], hold[1], hold[2], Direction.NORTH)), true));
 		}
 
+		// What they hold on to must not be further away either.
+		BoundingBox known = reachable.inflatedBy(-1, 0, -1);
+
 		for (BlockPos pos : BlockPos.betweenClosed(boundingBox.minX() - 1, boundingBox.minY(), boundingBox.minZ() - 1, boundingBox.maxX() + 1, boundingBox.maxY() + 1, boundingBox.maxZ() + 1)) {
-			if (reachable.isInside(pos) && kind(pos) == ColoryModel.LAND) {
+			if (known.isInside(pos) && kind(pos) == ColoryModel.LAND) {
 				dropLoose(level, pos);
 			}
 		}

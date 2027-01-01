@@ -233,8 +233,8 @@ Small domes built into the walls of large caves in the Overworld: a colony, but 
 - **The jock sleeps until you open the wall.** Through the wall it doesn't notice you, and nothing hurts or pushes it. As soon as there is a hole and it can see you, it roars, and a second later it comes. It fits through a hole
   that is 2 blocks wide and 3 high. In peaceful worlds only the gremlins are there.
 - They wait for you, also when you go far away, and don't count as the gremlins and the jock that may be around you. Nothing ever comes back: no others appear inside, and an empty Colory stays empty.
-- **They are pretty rare:** about one in every 600 × 600 blocks, and never two within 300 blocks. They are only in caves that are at least about 14 blocks wide and deep and 8 high, between heights of -50 and 50, in every biome but the deep dark, and ferrite caves
-  count too. They stay away from water, lava and all other structures. Only newly generated land has them.
+- **They are pretty rare:** about one in every 600 × 600 blocks, and never two within 300 blocks. They are only in caves that are at least about 14 blocks wide and deep and 8 high, between heights of -50 and 50, in every biome but the deep dark. Ferrite caves
+  count too, also higher up. They stay away from water, lava and all other structures. Only newly generated land has them.
 - With cheats on, `/teleport colory` or `/tp colory` brings you to the floor of the cave right in front of the nearest one, and lets you see in the dark for 30 seconds. `/locate structure quality_of_life:colory` works too.
 - Data packs can change their biomes with the tag `quality_of_life:has_structure/colory`.
 

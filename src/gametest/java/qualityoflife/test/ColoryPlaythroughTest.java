@@ -66,7 +66,7 @@ public class ColoryPlaythroughTest extends Playthrough {
 				context.waitTicks(60);
 				step("where they are in " + seed, this::find);
 				step("blocks in " + seed, this::visit);
-				step("ferrite caves in " + seed, () -> buildInFerrite(seed));
+				step("ferrite caves in " + seed, () -> visitFerriteCaves(seed));
 				step("arriving in " + seed, () -> arrive(seed));
 				step("locate in " + seed, this::locate);
 				step("pictures in " + seed, () -> photographSome(seed));
@@ -125,37 +125,39 @@ public class ColoryPlaythroughTest extends Playthrough {
 		check(all.isEmpty(), all.size() + " problems: " + all.stream().limit(12).toList());
 	}
 
-	/** The game would hardly ever ask for one right there, so the test does it. */
-	private void buildInFerrite(String seed) {
-		List<FerriteCavePiece> caves = onServer(level -> Caves.in(Caves.world(level), 0, 0, 300)).stream().map(FerriteCavePiece::of).filter(cave -> !Caves.size(cave).equals("small")).limit(10).toList();
-		int built = 0;
+	/** They are rare there, so the test also asks for some. */
+	private void visitFerriteCaves(String seed) {
+		int seen = 0;
 
-		for (FerriteCavePiece cave : caves) {
-			StructureStart start = onServer(level -> Colories.at(Caves.world(level), ChunkPos.containing(cave.room())));
-			ColoryPiece colory = start.isValid() ? ColoryPiece.of(start) : null;
-
-			if (colory == null || !cave.isHollow(BlockPos.containing(Colories.front(colory, 9.0, 0.0, 2.0)))) {
-				System.out.println("PLAYTHROUGH note: the cave at " + cave.room().toShortString() + " has no wall for a Colory");
-				continue;
-			}
-
+		for (ColoryPiece colory : onServer(level -> Colories.inFerriteCaves(Caves.world(level), 600)).stream().limit(3).toList()) {
 			goTo(Level.OVERWORLD, colory.middle().getX(), colory.middle().getY() + 3, colory.middle().getZ());
-			server(level -> Structures.place(level, start, 1));
-			context.waitTicks(20);
-			Colories.Report report = onServer(level -> Colories.report(level, colory));
-			System.out.println("PLAYTHROUGH measured: in the ferrite cave at " + cave.room().toShortString() + " " + report);
-			problems.addAll(report.problems());
-			problems.addAll(onServer(level -> Colories.wrongInside(level, colory, false)));
+			lookInFerriteCave(colory, seed + "-" + seen++);
+		}
 
-			if (++built == 1) {
-				server(level -> player().addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 20000, 0, false, false)));
-				view(colory, Colories.front(colory, 13.0, 3.0, 4.0), Colories.front(colory, 0.0, 0.0, 2.0));
-				photograph("colory-in-ferrite-" + seed);
+		for (FerriteCavePiece cave : onServer(level -> Caves.in(Caves.world(level), 0, 0, 300)).stream().map(FerriteCavePiece::of).filter(cave -> !Caves.size(cave).equals("small")).limit(8).toList()) {
+			StructureStart start = onServer(level -> Colories.at(Caves.world(level), ChunkPos.containing(cave.room())));
+
+			if (start.isValid() && Colories.isIn(cave, ColoryPiece.of(start))) {
+				ColoryPiece colory = ColoryPiece.of(start);
+				goTo(Level.OVERWORLD, colory.middle().getX(), colory.middle().getY() + 3, colory.middle().getZ());
+				server(level -> Structures.place(level, start, 1));
+				lookInFerriteCave(colory, seed + "-" + seen++);
 			}
 		}
 
-		System.out.println("PLAYTHROUGH measured: " + built + " of " + caves.size() + " ferrite caves have a wall for a Colory");
+		System.out.println("PLAYTHROUGH measured: " + seen + " Colories in ferrite caves");
 		report();
+	}
+
+	private void lookInFerriteCave(ColoryPiece colory, String name) {
+		context.waitTicks(20);
+		Colories.Report report = onServer(level -> Colories.report(level, colory));
+		System.out.println("PLAYTHROUGH measured: in a ferrite cave " + report);
+		problems.addAll(report.problems());
+		problems.addAll(onServer(level -> Colories.wrongInside(level, colory, false)));
+		server(level -> player().addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 20000, 0, false, false)));
+		view(colory, Colories.front(colory, 13.0, 3.0, 4.0), Colories.front(colory, 0.0, 0.0, 2.0));
+		photograph("colory-in-ferrite-" + name);
 	}
 
 	private void arrive(String seed) {
@@ -313,16 +315,24 @@ public class ColoryPlaythroughTest extends Playthrough {
 
 	private void comeBack() {
 		ColoryPiece first = colories.getFirst();
-		// A whole day, with nobody near but with everything there.
-		command("forceload add " + (first.middle().getX() - 24) + " " + (first.middle().getZ() - 24) + " " + (first.middle().getX() + 24) + " " + (first.middle().getZ() + 24));
-		goTo(Level.OVERWORLD, first.middle().getX() + 300.0, 200.0, first.middle().getZ());
-		long before = onServer(ServerLevel::getGameTime);
-		command("tick sprint 24000");
-		waitUntil(level -> !level.getServer().tickRateManager().isSprinting(), 12000, "The day does not end");
-		System.out.println("PLAYTHROUGH measured: " + (onServer(ServerLevel::getGameTime) - before) + " ticks went by");
-		problems.addAll(onServer(level -> Colories.wrongInside(level, first, false)));
-		command("forceload remove all");
 		goTo(Level.OVERWORLD, first.middle().getX() + 20.0, first.middle().getY(), first.middle().getZ());
+
+		// A whole day, in which nobody is near enough to keep them there.
+		for (int hour = 0; hour < 24; hour++) {
+			server(level -> {
+				player().teleportTo(first.middle().getX() + 300.0, 200.0, first.middle().getZ());
+
+				for (int tick = 0; tick < 1000; tick++) {
+					Colories.all(level, first).forEach(mob -> {
+						mob.checkDespawn();
+						mob.tick();
+					});
+				}
+
+				player().teleportTo(first.middle().getX() + 20.0, first.middle().getY(), first.middle().getZ());
+			});
+		}
+
 		problems.addAll(onServer(level -> Colories.wrongInside(level, first, false)));
 
 		for (ColoryPiece colory : colories.stream().skip(1).limit(8).toList()) {

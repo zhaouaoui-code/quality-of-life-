@@ -39,8 +39,8 @@ final class ColoryArrival {
 		Vec3 middle = Vec3.atBottomCenterOf(colory.middle());
 		Vec3 way = colory.way();
 		Vec3 side = new Vec3(-way.z, 0.0, way.x);
-		// Its middle and both of its sides, from in front of it.
-		List<Vec3> parts = Stream.of(0.0, -3.0, 3.0).map(aside -> middle.add(way.scale(FRONT)).add(side.scale(aside)).add(0.0, HEIGHT, 0.0)).toList();
+		// Its middle and both of its sides, from in front of it, further down and further up.
+		List<Vec3> parts = Stream.of(0.0, -2.0, 2.0, -4.0, 4.0).flatMap(aside -> Stream.of(0.5, HEIGHT, 3.5).map(up -> middle.add(way.scale(FRONT)).add(side.scale(aside)).add(0.0, up, 0.0))).toList();
 		List<Vec3> places = new ArrayList<>();
 
 		for (int deep = NEAREST; deep <= FURTHEST; deep++) {
@@ -53,8 +53,9 @@ final class ColoryArrival {
 			}
 		}
 
-		return places.stream().min(Comparator.comparingDouble(feet -> Math.abs(feet.subtract(middle).horizontalDistance() - BEST) + 0.3 * Math.abs(feet.subtract(middle).dot(side))
-						+ 4.0 * parts.stream().filter(part -> !TeleportCommand.isOpen(level, TeleportCommand.eyes(feet), part)).count()))
+		// Rather not on the tip of a stalagmite.
+		return places.stream().min(Comparator.<Vec3>comparingInt(feet -> feet.y == Math.floor(feet.y) ? 0 : 1).thenComparing(Comparator.comparingDouble(feet -> Math.abs(feet.subtract(middle).horizontalDistance() - BEST) + 0.3 * Math.abs(feet.subtract(middle).dot(side))
+						+ parts.stream().filter(part -> !TeleportCommand.isOpen(level, TeleportCommand.eyes(feet), part)).count())))
 				.filter(feet -> TeleportCommand.stand(player, level, feet, middle.add(0.0, HEIGHT, 0.0)))
 				.map(feet -> {
 					player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, SECONDS * 20));

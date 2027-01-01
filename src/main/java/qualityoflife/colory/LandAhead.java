@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
 import net.minecraft.core.registries.Registries;
@@ -34,6 +35,7 @@ import net.minecraft.world.level.levelgen.structure.TerrainAdjustment;
 import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
 import net.minecraft.world.level.levelgen.structure.placement.StructurePlacement;
 
+import qualityoflife.ferrite.FerriteCavePiece;
 import qualityoflife.ferrite.FerriteCaveStructure;
 import qualityoflife.ferrite.FerriteLand;
 
@@ -71,6 +73,16 @@ final class LandAhead {
 	/** The highest block there, or the bottom of a lake. */
 	int ground(int x, int z) {
 		return generator.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, context.heightAccessor(), context.randomState()) - 1;
+	}
+
+	/** How high the ferrite caves go that come into these columns, or this height if there are none. */
+	int highestFerriteCave(BoundingBox columns, int height) {
+		return ferriteCaves.stream().map(cave -> FerriteCavePiece.of(cave).cave()).filter(cave -> cave.intersects(columns.minX(), columns.minZ(), columns.maxX(), columns.maxZ()))
+				.mapToInt(BoundingBox::maxY).reduce(height, Math::max);
+	}
+
+	boolean isInFerriteCave(BlockPos pos) {
+		return ferriteCaves.stream().anyMatch(cave -> FerriteCavePiece.of(cave).isHollow(pos));
 	}
 
 	/** Fast, but it knows nothing about tunnels, water and lava. */

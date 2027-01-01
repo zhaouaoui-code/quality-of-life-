@@ -75,8 +75,10 @@ public class ColoryTest {
 			for (int i = 0; isOvergrown && i < 60; i++) {
 				pos.set(chunk.getMinBlockX() + random.nextInt(-6, 22), middle.getY() + random.nextInt(-2, 7), chunk.getMinBlockZ() + random.nextInt(-6, 22));
 
-				if (colory.getBoundingBox().inflatedBy(3).isInside(pos)) {
-					level.setBlock(pos, List.of(Blocks.DIAMOND_ORE, Blocks.WATER, Blocks.DRIPSTONE_BLOCK, Blocks.POINTED_DRIPSTONE, Blocks.GRAVEL).get(random.nextInt(5)).defaultBlockState(), Block.UPDATE_CLIENTS);
+				Block block = List.of(Blocks.DIAMOND_ORE, Blocks.WATER, Blocks.DRIPSTONE_BLOCK, Blocks.GRAVEL, Blocks.POINTED_DRIPSTONE).get(random.nextInt(5));
+
+				if (colory.getBoundingBox().inflatedBy(3).isInside(pos) && (block != Blocks.POINTED_DRIPSTONE || level.isEmptyBlock(pos))) {
+					level.setBlock(pos, block.defaultBlockState(), Block.UPDATE_CLIENTS);
 				}
 			}
 		});

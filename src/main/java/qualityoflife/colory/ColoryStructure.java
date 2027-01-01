@@ -39,6 +39,7 @@ public class ColoryStructure extends Structure implements Findable {
 	/** So far to each side of the chunk in which it starts it looks for a wall, in blocks. The distance between two such chunks keeps two of them at least 300 blocks apart. */
 	private static final int REACH = 48;
 	private static final int LOWEST = -50;
+	/** Except for ferrite caves, which are high up in mountains. */
 	private static final int HIGHEST = 50;
 	/** There is at least so much above the cave that it isn't just a dent in the ground. */
 	private static final int ROOF = 12;
@@ -102,7 +103,8 @@ public class ColoryStructure extends Structure implements Findable {
 		long seed = context.random().nextLong();
 		ChunkPos chunk = context.chunkPos();
 		LandAhead land = new LandAhead(context, generator);
-		BoundingBox middles = new BoundingBox(chunk.getMiddleBlockX() - REACH, LOWEST, chunk.getMiddleBlockZ() - REACH, chunk.getMiddleBlockX() + REACH, HIGHEST, chunk.getMiddleBlockZ() + REACH);
+		BoundingBox low = new BoundingBox(chunk.getMiddleBlockX() - REACH, LOWEST, chunk.getMiddleBlockZ() - REACH, chunk.getMiddleBlockX() + REACH, HIGHEST, chunk.getMiddleBlockZ() + REACH);
+		BoundingBox middles = low.encapsulate(new BlockPos(low.minX(), land.highestFerriteCave(low, HIGHEST), low.minZ()));
 		ColoryLand around = land.roughly(surroundings(middles));
 
 		for (ColorySites.Site rough : new ColorySites(around, seed).find(middles.minX(), middles.minY(), middles.minZ(), middles.maxX(), middles.maxY(), middles.maxZ())) {
@@ -131,6 +133,10 @@ public class ColoryStructure extends Structure implements Findable {
 
 	/** Below the ground, not in the deep dark, and with nothing else in the same cave. */
 	private static boolean isGood(LandAhead land, ColorySites.Site site) {
+		if (site.y() > HIGHEST && !land.isInFerriteCave(new BlockPos(site.x(ColorySites.DEEP / 2.0, 0), site.y() + 2, site.z(ColorySites.DEEP / 2.0, 0)))) {
+			return false;
+		}
+
 		for (int deep = 0; deep <= ColorySites.DEEP; deep += ColorySites.DEEP / 2) {
 			if (land.ground(site.x(deep, 0), site.z(deep, 0)) < site.y() + ROOF || land.biome(site.x(deep, 0), site.y(), site.z(deep, 0)).is(Biomes.DEEP_DARK)) {
 				return false;
