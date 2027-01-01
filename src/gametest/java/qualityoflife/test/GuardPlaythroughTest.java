@@ -702,8 +702,27 @@ public class GuardPlaythroughTest extends Playthrough {
 		return level.getEntitiesOfClass(Mob.class, new AABB(0.0, FLOOR, 0.0, 1.0, FLOOR + 1.0, 1.0).inflate(20.0), mob -> mob.getType() == EntityTypes.HUSK);
 	}
 
-	/** They cross them, three husks and a skeleton can't do anything, they fly back, and the player hits the first one who comes again. */
+	/** How far beside where the player looks each of them stands, in degrees. */
+	private static List<Long> angles(ServerLevel level, LivingEntity victim) {
+		Vec3 ahead = Vec3.directionFromRotation(0.0F, victim.getYRot());
+		return husks(level).stream().map(husk -> Math.round(Math.toDegrees(Math.acos(husk.position().subtract(victim.position()).horizontal().normalize().dot(ahead))))).toList();
+	}
+
+	/** Husks jostle each other, and now and then one of them ends up beside the player, where nobody is thrown back. Then it is filmed again. */
 	private void stopAttack() {
+		int tries = 1;
+
+		while (!filmAttack()) {
+			check(++tries <= 6, "One of the husks always gets past them");
+		}
+	}
+
+	/**
+	 * They cross them, three husks and a skeleton can't do anything, they fly back, and the player hits the first one who comes again.
+	 *
+	 * @return whether all of them were in front of the player when they let them down
+	 */
+	private boolean filmAttack() {
 		clear();
 		ready();
 		lookAt(at(0.5, 1.3, 4.0));
@@ -715,6 +734,7 @@ public class GuardPlaythroughTest extends Playthrough {
 		int end = 0;
 		int clicks = 0;
 		int nextClick = 0;
+		List<Long> angles = List.of();
 		context.getInput().holdKey(InputConstants.KEY_T);
 
 		for (int tick = 0; tick < 200 && (clicks < 2 || tick < nextClick); tick++) {
@@ -737,7 +757,15 @@ public class GuardPlaythroughTest extends Playthrough {
 
 			if (!isOn && health[0] > 0.0F && end == 0) {
 				end = tick;
+				measured("when they let them down, the husks are %s degrees beside where they look", angles);
+
+				if (angles.stream().anyMatch(angle -> angle > 80)) {
+					return false;
+				}
+
 				server(level -> husks(level).forEach(husk -> husk.setPermanentlyInvulnerable(false)));
+			} else if (isOn) {
+				angles = onServer(level -> angles(level, player()));
 			}
 
 			if (since == 0) {
@@ -773,6 +801,7 @@ public class GuardPlaythroughTest extends Playthrough {
 				health[0] - health[1], 20 - food, onServer(level -> player().getOffhandItem().getDamageValue()), distances[0], distances[1], hurt);
 		check(health[0] > 0.0F && health[1] == health[0] && food <= 18, "They lost " + (health[0] - health[1]) + " health and " + (20 - food) + " food");
 		check(distances[1] > 3.5 && hurt > 0.0F, "The husks only fly to " + distances[1] + " blocks away, and lose " + hurt + " health");
+		return true;
 	}
 
 	/** To compare: the same without the key. */

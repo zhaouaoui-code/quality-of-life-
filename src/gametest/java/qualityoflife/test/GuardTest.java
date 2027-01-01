@@ -457,7 +457,7 @@ public class GuardTest {
 					prepare(player, i == 0 ? Defence.KATANAS : Defence.SHIELD);
 					Vec3 from = new Vec3(Math.cos(Math.toRadians(angle)), 0.0, Math.sin(Math.toRadians(angle)));
 					AbstractArrow arrow = EntityTypes.ARROW.create(helper.getLevel(), EntitySpawnReason.COMMAND);
-					arrow.setPos(player.position().add(from.scale(2.0)).add(-from.z * beside, 1.2, from.x * beside));
+					arrow.setPos(player.position().add(from.scale(1.2)).add(-from.z * beside, 1.2, from.x * beside));
 					arrow.shoot(-from.x, 0.0, -from.z, 1.6F, 0.0F);
 
 					for (int tick = 0; tick < 3 && !arrow.isRemoved() && arrow.getDeltaMovement().dot(from) < 0.0; tick++) {
