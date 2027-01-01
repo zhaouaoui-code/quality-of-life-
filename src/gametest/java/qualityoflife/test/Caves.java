@@ -180,8 +180,8 @@ final class Caves {
 
 	/** Whether there are at least three blocks of ground above it. Trees aren't ground. */
 	private static boolean isBelowGround(ServerLevel level, BlockPos pos) {
-		return IntStream.range(pos.getY() + 2, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, pos.getX(), pos.getZ())).mapToObj(pos::atY).map(level::getBlockState)
-				.filter(state -> state.blocksMotion() && !state.is(BlockTags.LOGS) && !state.is(BlockTags.LEAVES)).limit(3).count() == 3;
+		return IntStream.range(pos.getY() + 2, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, pos.getX(), pos.getZ())).mapToObj(pos::atY)
+				.filter(at -> !isFree(level, at) && !level.getBlockState(at).is(BlockTags.LOGS) && !level.getBlockState(at).is(BlockTags.LEAVES)).limit(3).count() == 3;
 	}
 
 	/** In another cave, and not below the sky. */
