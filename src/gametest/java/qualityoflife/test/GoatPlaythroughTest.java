@@ -433,10 +433,10 @@ public class GoatPlaythroughTest extends Playthrough {
 		}
 
 		for (Entity entity : client.level.entitiesForRendering()) {
-			// The moment when it turns red.
+			// The moment when it turns red. What is drawn then is where they were a tick ago.
 			if (entity instanceof Enemy && entity instanceof Mob mob && mob.hurtTime > 0 && mob.hurtTime == mob.hurtDuration - 1) {
 				for (Goat goat : client.level.getEntitiesOfClass(Goat.class, mob.getBoundingBox().inflate(6.0))) {
-					double gap = goat.position().subtract(mob.position()).horizontalDistance() - goat.getBbWidth() - mob.getBbWidth() / 2.0;
+					double gap = goat.getPosition(0.0F).subtract(mob.getPosition(0.0F)).horizontalDistance() - goat.getBbWidth() - mob.getBbWidth() / 2.0;
 					System.out.println("PLAYTHROUGH measured: " + gap + " blocks between the horns and the enemy it hits");
 					this.gaps.add(gap);
 				}

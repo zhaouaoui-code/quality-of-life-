@@ -39,7 +39,7 @@ final class RamEnemy extends Behavior<Goat> {
 	private static final double REACH = 1.0;
 	private static final double REACH_UP = 0.3;
 	/** Players see others this much later than they are there. It hits when they see its horns touch the enemy. */
-	private static final int HIT_DELAY = 3;
+	private static final int HIT_DELAY = 4;
 	/** The enemy gets away if it is further away than this by then. */
 	private static final double ESCAPED = 3.0;
 	private static final double APPROACH_SPEED = 1.5;
