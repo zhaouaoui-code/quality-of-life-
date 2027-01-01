@@ -23,6 +23,8 @@ export const isLog = (type) => type.startsWith("minecraft:") && type.endsWith("_
 export const isLeaves = (type) => type.endsWith("_leaves") || type.endsWith("_leaves_flowered");
 /** What houses are made of, and how many columns of it are around one at least. There are fewer at lamps and wells. */
 const HOUSE = /:(oak|spruce|birch|cobblestone)_(planks|stairs)$|cobblestone$|stripped_|terracotta$|glass|_door$|:bed$/, MANY = 4;
+/** So far below the other houses is none. In ravines lava and water make cobblestone. */
+const DEEP = 20;
 
 /** What is in a column. Snow, sand and rock count as water, because there is no maze either. */
 export const FREE = 0, WET = 1, BUILT = 2, TREE = 3;
@@ -83,7 +85,8 @@ export class Ground {
                 }
             }
         }
-        const all = new Set(houses), real = houses.filter((column) => this.around(column).filter((other) => all.has(other)).length >= MANY);
+        const all = new Set(houses), low = houses.map((column) => this.high[column]).sort((a, b) => a - b)[houses.length >> 1] - DEEP;
+        const real = houses.filter((column) => this.high[column] > low && this.around(column).filter((other) => all.has(other)).length >= MANY);
         this.houses = real.length;
         yield* this.spread(real);
     }
