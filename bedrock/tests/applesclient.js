@@ -21,28 +21,34 @@ test("a real player", async (t) => {
     const held = (type, amount = 5) => p.getComponent("minecraft:inventory").container.setItem(0, type && new ItemStack(type, amount));
     world.structureManager.place("mystructure:apple_chests", t.dimension, t.at(-16, 0, 0));
     held();
+    t.dimension.getBlock(t.at(-20, 0, 0)).setPermutation(t.dimension.getBlock(t.at(-16, 0, 0)).permutation);
+    await t.wait(10);
+    const like = Object.values(t.at(-20, 0, 0)).join(" ");
     for (const i of [6, 0, 9, 15]) {
         const at = t.at(-16 + 2 * i, 0, 0);
         await go(-15.5 + 2 * i, 2.2, { x: at.x + 0.5, y: at.y + 0.5, z: at.z + 0.5 });
-        say(`open ${at.x} ${at.y} ${at.z}`);
+        say(`open ${at.x} ${at.y} ${at.z} ${like}`);
         await t.wait(20);
         t.log("chest", i, count(stacksIn(boxOf(t.dimension.getBlock(at)))), stacksIn(boxOf(t.dimension.getBlock(at))).length, events.splice(0));
         say("close");
         await t.wait(10);
     }
     const mobs = { zombie: ["minecraft:zombie_villager_v2"], horse: ["minecraft:horse", { spawnEvent: "minecraft:spawn_tame_adult" }] };
-    for (const [name, [type, options]] of Object.entries(mobs)) for (const item of [GOLDEN, APPLE, ENCHANTED]) for (const both of [false, true]) {
+    for (const [name, [type, options]] of Object.entries(mobs)) for (const item of [GOLDEN, APPLE, ENCHANTED]) {
         const mob = t.spawn(type, 0, 0, 12, options);
         mob.addEffect("slowness", 2000, { amplifier: 250 }), mob.addEffect("weakness", 2000);
         if (name === "horse") mob.getComponent("minecraft:health").setCurrentValue(3);
         held(item);
         await go(0.5, 9.8, mob.getHeadLocation());
+        // the game doesn't tell this client what it holds before it has done something wrong
+        say("release");
+        await t.wait(5);
         say(`touch ${mob.id}`);
-        if (both) say("use");
+        say("use");
         await t.wait(15);
         say("release");
         await t.wait(5);
-        t.log(name, item, both ? "and use" : "", "left", p.getComponent("minecraft:inventory").container.getItem(0)?.amount, "health", mob.getComponent("minecraft:health").currentValue, "shakes", mob.hasComponent("minecraft:is_shaking"), "rides", p.hasComponent("minecraft:riding"), events.splice(0));
+        t.log(name, item, "left", p.getComponent("minecraft:inventory").container.getItem(0)?.amount, "health", mob.getComponent("minecraft:health").currentValue, "shakes", mob.hasComponent("minecraft:is_shaking"), "rides", p.hasComponent("minecraft:riding"), events.splice(0));
         mob.remove();
         await t.wait(5);
     }
@@ -50,6 +56,8 @@ test("a real player", async (t) => {
     await go(0.5, 20);
     for (const item of [GOLDEN, APPLE, ENCHANTED]) {
         held(item);
+        await t.wait(5);
+        say("release");
         await t.wait(5);
         say("use");
         await t.wait(50);
@@ -65,6 +73,8 @@ test("a real player", async (t) => {
         await t.wait(10);
         p.teleport({ ...horse.location, z: horse.location.z - 2.2 }, { facingLocation: horse.getHeadLocation() });
         await t.wait(10);
+        say("release");
+        await t.wait(5);
         say(`touch ${horse.id}`);
         await t.wait(8);
         t.log("fed", item, p.getComponent("minecraft:inventory").container.getItem(0)?.amount, events.splice(0));
@@ -77,6 +87,8 @@ test("a real player", async (t) => {
         await t.wait(10);
         p.teleport({ ...horse.location, z: horse.location.z - 2.2 }, { facingLocation: horse.getHeadLocation() });
         await t.wait(10);
+        say("release");
+        await t.wait(5);
         say(`touch ${horse.id}`);
         await t.wait(8);
         t.log("rests", item, p.getComponent("minecraft:inventory").container.getItem(0)?.amount, "rides", p.hasComponent("minecraft:riding"), events.splice(0));

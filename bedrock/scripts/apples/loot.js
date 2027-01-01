@@ -40,13 +40,23 @@ function afterwards(place, action) {
 function fill(box) {
     const stacks = Array.from({ length: box.size }, (_, slot) => box.getItem(slot)), found = stacks.filter((stack) => stack);
     // A hopper may have put a golden apple into an empty chest in this moment. It uses the first slots, and loot lies anywhere
-    if (stacks.slice(0, found.length).every((stack) => stack) || found.some((stack) => APPLES.includes(stack?.typeId ?? ""))) return;
-    const free = stacks.flatMap((stack, slot) => stack ? [] : [slot]);
+    if (found.length < box.size && stacks.slice(0, found.length).every((stack) => stack) || found.some((stack) => APPLES.includes(stack?.typeId ?? ""))) return;
     for (const stack of found) {
-        const type = COUNTERPARTS.get(stack?.typeId);
-        if (!type || !free.length) continue;
-        const [slot] = free.splice(Math.floor(Math.random() * free.length), 1);
-        box.setItem(slot, new ItemStack(type, stack?.amount));
+        const type = COUNTERPARTS.get(stack?.typeId), slot = type ? freeSlot(box) : undefined;
+        if (type && slot !== undefined) box.setItem(slot, new ItemStack(type, stack?.amount));
+    }
+}
+
+/** Any empty slot. The game likes to fill all of them with many small stacks of the same thing, and then two of these become one. @param {Container} box */
+function freeSlot(box) {
+    const stacks = Array.from({ length: box.size }, (_, slot) => box.getItem(slot)), free = stacks.flatMap((stack, slot) => stack ? [] : [slot]);
+    if (free.length) return free[Math.floor(Math.random() * free.length)];
+    for (const [slot, stack] of stacks.entries()) for (const [other, more] of stacks.slice(0, slot).entries()) {
+        if (!stack || !more?.isStackableWith(stack) || stack.amount + more.amount > stack.maxAmount) continue;
+        more.amount += stack.amount;
+        box.setItem(other, more);
+        box.setItem(slot, undefined);
+        return slot;
     }
 }
 

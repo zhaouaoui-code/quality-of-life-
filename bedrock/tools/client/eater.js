@@ -1,4 +1,11 @@
 // A real player for experiments: does what the tests tell it with messages like "DO craft {...}".
+// Whoever comes back has the same key
+const crypto = require("crypto"), fs = require("fs"), KEY = "/tmp/eater.pem", make = crypto.generateKeyPairSync;
+crypto.generateKeyPairSync = (...how) => {
+    if (!fs.existsSync(KEY)) fs.writeFileSync(KEY, make(...how).privateKey.export({ type: "pkcs8", format: "pem" }));
+    const privateKey = crypto.createPrivateKey(fs.readFileSync(KEY));
+    return { privateKey, publicKey: crypto.createPublicKey(privateKey) };
+};
 const rak = require.resolve("bedrock-protocol/src/rak.js");
 require.cache[rak] = { id: rak, filename: rak, loaded: true, exports: require("./nether.js") };
 const { createClient } = require("bedrock-protocol");
@@ -25,8 +32,8 @@ client.on("spawn", () => {
 /** What is in the slots of the inventory. */
 let inventory = [];
 const empty = { network_id: 0, count: 0, metadata: 0, has_stack_id: false, block_runtime_id: 0, extra: { has_nbt: "false", can_place_on: [], can_destroy: [] } };
-client.on("inventory_content", (p) => { say("content", p.window_id, p.container, p.input.slice(0, 2).map((one) => `${one.network_id} ${one.count}`)); if (p.window_id === "inventory") inventory = p.input; });
-client.on("inventory_slot", (p) => { say("slot", p.window_id, p.slot, p.container, p.item.network_id, p.item.count); if (p.window_id === "inventory") inventory[p.slot] = p.item; });
+client.on("inventory_content", (p) => { if (p.window_id === "inventory") inventory = p.input; });
+client.on("inventory_slot", (p) => { if (p.window_id === "inventory") inventory[p.slot] = p.item; });
 /** The number that the game uses for somebody, by the one that scripts use. */
 const numbers = new Map();
 for (const name of ["add_entity", "add_player"]) client.on(name, (p) => numbers.set(String(p.unique_id), p.runtime_id));
@@ -75,10 +82,10 @@ const does = {
         client.write("inventory_transaction", { transaction: { legacy, transaction_type: "item_release", actions: [], transaction_data: { action_type: "release", hotbar_slot: 0, held_item: inventory[0] ?? empty, head_pos: position } } });
     },
     open(where) {
-        const [x, y, z] = where.split(" ").map(Number), { transaction_data: data, ...rest } = use("click_block", { block_position: { x, y, z }, face: 3, click_pos: { x: 0.5, y: 0.5, z: 1 }, block_runtime_id: blocks.get(where) ?? 0 });
+        const [x, y, z] = where.split(" ").map(Number), like = blocks.get(where.split(" ").slice(3).join(" ")), { transaction_data: data, ...rest } = use("click_block", { block_position: { x, y, z }, face: 3, click_pos: { x: 0.5, y: 0.5, z: 1 }, block_runtime_id: like ?? 0 });
         interaction = { legacy, actions: [], data };
         window = undefined;
-        say("clicks a block", blocks.get(where), inventory[0]?.network_id, position);
+        say("clicks a block", like, inventory[0]?.network_id, position);
         setTimeout(() => { if (!window) { say("the other way"); client.write("inventory_transaction", { transaction: { ...rest, transaction_data: data } }); } }, 300);
     },
     close() { if (window) client.write("container_close", { window_id: window.window_id, window_type: window.window_type, server: false }); },

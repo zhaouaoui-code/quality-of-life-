@@ -126,10 +126,11 @@ const IGLOO = TABLES.indexOf("igloo_chest"), LEFT = -16, chestAt = (t, i, z) => 
 const place = (t, z) => world.structureManager.place("mystructure:apple_chests", t.dimension, t.at(LEFT, 0, z));
 
 /** Whether a hopper could have put these things there: then they don't count as loot. */
-const isLikeHopper = (box) => { const amount = stacksIn(box).length; return Array.from({ length: amount }, (_, slot) => box.getItem(slot)).every((stack) => stack); };
+const isLikeHopper = (box) => { const amount = stacksIn(box).length; return amount < box.size && Array.from({ length: amount }, (_, slot) => box.getItem(slot)).every((stack) => stack); };
 for (let part = 1; part <= 3; part++) test(`many chests ${part}`, async (t) => {
     const counts = TABLES.map(() => [0, 0, 0, 0]), wrong = [], all = [];
-    let unlucky = 0;
+    let full = 0;
+    const unlucky = [];
     const openers = Array.from({ length: 8 }, (_, i) => t.player(4 * i - 14, 0, -38));
     await t.wait(10);
     for (let y = 0; y <= 6; y += 2) for (let z = -36; z <= 36; z += 3) {
@@ -142,11 +143,12 @@ for (let part = 1; part <= 3; part++) test(`many chests ${part}`, async (t) => {
     for (const { i, at } of all) {
         const box = boxOf(t.dimension.getBlock(at)), found = count(stacksIn(box));
         counts[i] = sum([counts[i], found]);
+        if (box.emptySlotsCount < 2 && found.some(Boolean)) full++;
         if (box.emptySlotsCount === box.size) wrong.push(`${TABLES[i]} is empty`);
-        else if (!areEqual(found) && isLikeHopper(box)) unlucky++;
+        else if (!areEqual(found) && isLikeHopper(box)) unlucky.push(`${TABLES[i]} ${stacksIn(box).length}`);
         else if (!areEqual(found)) wrong.push(`${TABLES[i]}: ${found} of ${stacksIn(box).length} stacks`);
     }
-    t.log(`${all.length / TABLES.length} of each, and ${unlucky} like from a hopper`, Object.fromEntries(TABLES.map((table, i) => [table, counts[i].join(" ")])));
+    t.log(`${all.length / TABLES.length} of each, ${full} with apples are full, and like from a hopper are ${unlucky}`, Object.fromEntries(TABLES.map((table, i) => [table, counts[i].join(" ")])));
     t.equal(wrong.length, 0, `${wrong.slice(0, 5)}`);
     t.ok(counts[IGLOO][0] >= all.length / TABLES.length, "every igloo has one");
 }, { ticks: 3600 });
@@ -356,8 +358,6 @@ test("on a touch screen", async (t) => {
     // a finger beside the middle of the screen: only the game knows where it is
     player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 0, y: 20 } });
     await t.wait(3);
-    const uses = [], listener = world.beforeEvents.itemUse.subscribe(({ source, cancel }) => { if (source.id === player.id) uses.push(`${system.currentTick} ${cancel}`); });
-    t.cleanup.push(() => world.beforeEvents.itemUse.unsubscribe(listener));
     player.useItemInSlot(0);
     await t.wait(5);
     player.stopUsingItem();
@@ -367,7 +367,6 @@ test("on a touch screen", async (t) => {
     player.useItemInSlot(0);
     await t.wait(40);
     player.stopUsingItem();
-    t.log("uses", uses);
     t.equal(`${t.held(player).amount} ${mob.hasComponent("minecraft:is_shaking")} ${effectsOf(player)}`, "4 true ", "with a finger");
     // and whoever has nobody in front of them eats
     await t.wait(10);
