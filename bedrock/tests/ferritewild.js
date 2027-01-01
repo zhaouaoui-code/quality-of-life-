@@ -96,6 +96,7 @@ restartTest("a cave goes on growing after the world was closed", async (t) => {
     if (!cave) return;
     const found = await look(t, cave);
     t.log(JSON.stringify(found));
-    t.equal(found.seeds + found.burning + found.loose, 0, "what is wrong");
+    t.equal(found.burning + found.loose, 0, "what is wrong");
+    t.equal(await visit(t, place, 16, () => findSeed(place)), undefined, "the hidden block");
     t.ok(found.iron >= 3 && found.iron <= 40, `${found.iron} iron ferrite`);
 }, { ticks: 6000 });

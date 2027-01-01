@@ -132,7 +132,7 @@ const marked = (letters) => {
     return is;
 };
 const ALL_ORES = Object.keys(ORES).join("");
-const OWN = marked("FITB"), ORE = marked(ALL_ORES), COBBLE = marked("cq"), ROCK = marked(`sgdmnGDJKcqFITB${ALL_ORES}`), FREE = marked("avfeur"), SOLID = marked(`sgdmnGDJKcqPFITBkx${ALL_ORES}`);
+const OWN = marked("FITB"), ORE = marked(ALL_ORES), COBBLE = marked("cq"), ROCK = marked(`sgdmnGDJKcqFITB${ALL_ORES}`), FREE = marked("avfeurw"), SOLID = marked(`sgdmnGDJKcqPFITBkxw${ALL_ORES}`);
 /** What the game puts into caves, and where the walls of them have it. All of it has to stay. */
 const GAMES = marked("iGDJKPrMcqhv");
 
@@ -148,7 +148,7 @@ export function* examine(dimension, place, cave, half, before) {
     const low = Math.max(-60, cave.room.y - 50), from = { x: place.x - half, y: low, z: place.z - half };
     const land = new Blocks(from, { x: 2 * half, y: Math.min(319, cave.at.y + 50) - low, z: 2 * half }), { letters, high, deep, wide, steps } = land;
     yield* land.read(dimension);
-    const ground = new Int16Array(wide * deep), isOwn = (i) => OWN[letters[i]] === 1, counts = { F: 0, I: 0, T: 0, B: 0, S: 0 };
+    const ground = new Int16Array(wide * deep), isOwn = (i) => OWN[letters[i]] === 1, counts = { F: 0, I: 0, T: 0, B: 0 };
     for (let column = 0; column < ground.length; column++) {
         let y = high - 1;
         while (y > 0 && !ROCK[letters[column * high + y]]) y--;
@@ -223,7 +223,8 @@ export function* examine(dimension, place, cave, half, before) {
             if (i % 16384 === 16383) yield;
             if (!COBBLE[letters[i]] || known[i] || !isNew(i)) continue;
             const all = together(i, known, (k) => (ORE[letters[k]] === 1 || COBBLE[letters[k]] === 1) && isNew(k));
-            patches.push(all.length);
+            // A block or two that lie apart belong to the frayed edge of a patch
+            if (all.length > 3) patches.push(all.length);
             for (const start of all) {
                 if (!ORE[letters[start]] || apart[start]) continue;
                 const vein = together(start, apart, (k) => letters[k] === letters[start] && isNew(k));
@@ -232,7 +233,7 @@ export function* examine(dimension, place, cave, half, before) {
         }
     }
 
-    // Who starts in the biggest room goes up and down one block at a time, so that he can also go back
+    // Who starts in the biggest room goes up and down one block at a time, so that he can also go back. He can swim too
     const isPlace = (i) => SOLID[letters[i - 1]] === 1 && FREE[letters[i]] === 1 && FREE[letters[i + 1]] === 1, walked = new Uint8Array(letters.length), way = [];
     for (let far = 0; far < 7 && !way.length; far++) for (let a = -far; a <= far; a++) for (let c = -far; c <= far; c++) for (let b = -4; b <= 4; b++) {
         const i = land.at(cave.room.x - from.x + a, cave.room.y - from.y + b, cave.room.z - from.z + c);
@@ -256,25 +257,26 @@ export function* examine(dimension, place, cave, half, before) {
     }
 
     // Everything that holds on to the edge of this land, and what is left then hangs in the air
-    const held = new Uint8Array(letters.length), list = [], isThere = (i) => !FREE[letters[i]] && letters[i] !== code("w") && letters[i] !== code("i");
+    const held = new Uint8Array(letters.length), list = new Int32Array(letters.length), isThere = (i) => !FREE[letters[i]] && letters[i] !== code("w") && letters[i] !== code("i");
+    let count = 0;
     for (let i = 0; i < letters.length; i++) if ((i % high === 0 || i % high < 60 && land.isEdge(i)) && isThere(i)) {
         held[i] = 1;
-        list.push(i);
+        list[count++] = i;
     }
-    for (let k = 0; k < list.length; k++) {
+    for (let k = 0; k < count; k++) {
         if (k % 8192 === 8191) yield;
         const [x, , z] = land.place(list[k]);
         if (x === 0 || z === 0 || x === wide - 1 || z === deep - 1) continue;
         for (const step of steps) if (!held[list[k] + step] && isThere(list[k] + step)) {
             held[list[k] + step] = 1;
-            list.push(list[k] + step);
+            list[count++] = list[k] + step;
         }
     }
     const loose = [];
     for (let i = 0; i < letters.length; i++) if (OWN[letters[i]] && !held[i]) loose.push(land.place(i).map((n, axis) => n + [from.x, from.y, from.z][axis]));
     const back = (/** @type {number[]} */ [x, y, z]) => ({ x: x + from.x, y: y + from.y, z: z + from.z });
     return {
-        ferrite: counts.F, iron: counts.I, seen, thermite: counts.T, burning: counts.B, seeds: counts.S, besideLava, ores, patches, veins, gone: gone.length, elsewhere, lost: gone.slice(0, 5), near, berries, loose: loose.length, where: loose.slice(0, 2),
+        ferrite: counts.F, iron: counts.I, seen, thermite: counts.T, burning: counts.B, besideLava, ores, patches, veins, gone: gone.length, elsewhere, lost: gone.slice(0, 5), near, berries, loose: loose.length, where: loose.slice(0, 2),
         size: most.map((n, axis) => n - least[axis] + 1), walk, border: Math.round(100 * edges[0] / Math.max(1, others)) / 100, from: back(least), to: back(most),
     };
 }

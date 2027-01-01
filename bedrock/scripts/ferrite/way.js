@@ -46,7 +46,8 @@ function findSpot({ sign, at, ahead }) {
     let other;
     for (const { x, z } of spots) {
         const feet = findGround(dimension, add(at, { x, y: 0, z }));
-        if (feet && (!sign || sees(dimension, add(feet, { x: 0, y: EYES, z: 0 }), target))) return { feet, target };
+        // Nobody looks at it from within tall grass
+        if (feet && blockAt(dimension, { ...feet, y: feet.y + 1 })?.isAir && (!sign || sees(dimension, add(feet, { x: 0, y: EYES, z: 0 }), target))) return { feet, target };
         other ??= feet && { feet, target };
     }
     return other;

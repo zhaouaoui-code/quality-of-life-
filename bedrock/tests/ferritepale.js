@@ -2,7 +2,7 @@
 // world: normal
 // seed: 20261
 import { BlockVolume, StructureSaveMode, world } from "@minecraft/server";
-import { findPlaces, findSeed, goThere, grow, growCaves, recall } from "./ferritecaves.js";
+import { findPlaces, goThere, grow, growCaves, recall } from "./ferritecaves.js";
 import { inBox, overworld, visit } from "./ferriteland.js";
 import { test } from "./harness.js";
 
@@ -27,12 +27,12 @@ test("caves grow below pale gardens", async (t) => {
 
 test("the command brings a player to every kind of cave", (t) => goThere(t, grown), { ticks: 6000, alone: true });
 
-/** What the game builds into caves: how one finds it, how much of the land around it belongs to it, and where copies of it come: how far from the place, and how high above the hidden block.
- * @type {Record<string, {types: string[], letter: string, half: number, down: number, up: number, copies: number[][]}>} */
+/** What the game builds into caves: how one finds it, what else is there then, how much of the land around it belongs to it, and where copies of it come: how far from the place, and how high above the hidden block.
+ * @type {Record<string, {types: string[], more: string, letter: string, half: number, down: number, up: number, copies: number[][]}>} */
 const GAMES = {
-    mineshaft: { types: ["minecraft:rail"], letter: "P", half: 14, down: 5, up: 8, copies: [[22, 0, 0], [-22, 8, -6]] },
-    "monster room": { types: ["minecraft:mob_spawner"], letter: "c", half: 8, down: 4, up: 7, copies: [[15, 0, 2], [-10, 12, -3], [0, -15, 5]] },
-    geode: { types: ["minecraft:amethyst_block"], letter: "G", half: 11, down: 11, up: 11, copies: [[15, 0, 2], [-10, 12, -3], [0, -15, 5]] },
+    mineshaft: { types: ["minecraft:rail"], more: "minecraft:oak_planks", letter: "P", half: 14, down: 5, up: 8, copies: [[22, 0, 0], [-22, 8, -6]] },
+    "monster room": { types: ["minecraft:mob_spawner"], more: "minecraft:mossy_cobblestone", letter: "c", half: 8, down: 4, up: 7, copies: [[15, 0, 2], [-10, 12, -3], [0, -15, 5]] },
+    geode: { types: ["minecraft:amethyst_block"], more: "minecraft:smooth_basalt", letter: "G", half: 11, down: 11, up: 11, copies: [[15, 0, 2], [-10, 12, -3], [0, -15, 5]] },
 };
 
 test("mineshafts, monster rooms and geodes stay whole", async (t) => {
@@ -42,12 +42,12 @@ test("mineshafts, monster rooms and geodes stay whole", async (t) => {
         const missing = Object.entries(GAMES).filter(([name]) => !found[name]);
         if (!missing.length) break;
         await visit(t, place, 80, async (dimension) => {
-            for (const [name, { types, half, down, up }] of missing) {
+            for (const [name, { types, more, half, down, up }] of missing) {
                 const spots = inBox({ x: place.x - 80 + half, y: -40, z: place.z - 80 + half }, { x: place.x + 79 - half, y: 110, z: place.z + 79 - half }, types);
                 for (const at of spots.sort((a, b) => a.x - b.x).filter((_, i) => i % Math.ceil(spots.length / 8) === 0)) {
-                    const from = { x: at.x - half, y: at.y - down, z: at.z - half }, to = { x: at.x + half, y: at.y + up, z: at.z + half };
+                    const from = { x: at.x - half, y: at.y - down, z: at.z - half }, to = { x: at.x + half, y: at.y + up, z: at.z + half }, all = new BlockVolume(from, to);
                     // Water and lava would run away at the other place
-                    if (found[name] || dimension.containsBlock(new BlockVolume(from, to), { includeTypes: ["minecraft:water", "minecraft:flowing_water", "minecraft:lava", "minecraft:flowing_lava"] }, true)) continue;
+                    if (found[name] || !dimension.containsBlock(all, { includeTypes: [more] }, true) || dimension.containsBlock(all, { includeTypes: ["minecraft:water", "minecraft:flowing_water", "minecraft:lava", "minecraft:flowing_lava"] }, true)) continue;
                     world.structureManager.createFromWorld(`quality_of_life:test_${name.replace(" ", "_")}`, dimension, from, to, { includeEntities: false, saveMode: StructureSaveMode.Memory });
                     found[name] = { at, spots: spots.length };
                 }
