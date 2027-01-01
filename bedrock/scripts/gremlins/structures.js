@@ -47,7 +47,7 @@ const isAround = (dimension, place, distance, includeTypes) => dimension.contain
 
 /** Whether a place where somebody can stand is in such a structure. @param {Dimension} dimension @param {Vector3} place @param {Structure} structure */
 function isIn(dimension, place, { marks, biome, without, isInRock }) {
-    if (!isAround(dimension, place, 5, marks) || biome && dimension.getBiome(place).id !== biome || without && isAround(dimension, place, 10, without)) return false;
+    if (!isAround(dimension, place, 3, marks) || biome && dimension.getBiome(place).id !== biome || without && isAround(dimension, place, 10, without)) return false;
     return !isInRock || isRock(dimension.getBlockAbove({ ...place, y: place.y + 2 }, { includePassableBlocks: false, includeLiquidBlocks: false, excludeTypes: [...marks, ...known(...SUPPORTS)] })?.typeId ?? "");
 }
 
