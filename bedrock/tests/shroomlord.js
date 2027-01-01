@@ -61,25 +61,6 @@ const keepAlive = (t, player) => {
     return () => system.clearRun(id);
 };
 
-test("look: rays", async (t) => {
-    const ray = (place, way, maxDistance, options = {}) => {
-        const hit = t.dimension.getBlockFromRay(place, way, { maxDistance, includePassableBlocks: false, includeLiquidBlocks: false, ...options });
-        return hit ? [hit.block.typeId.replace("minecraft:", ""), short(t.relative(hit.block.location)), short(hit.faceLocation)] : "nothing";
-    };
-    const down = { x: 0, y: -1, z: 0 };
-    for (const far of [0.005, 0.14, 0.5, 0.99, 1, 1.5, 2]) t.log("onto grass from 0.01 above", far, ray(t.at(0.5, 0.01, 0.5), down, far));
-    for (const far of [5, 5.3, 5.49, 5.51, 5.8, 6, 7]) t.log("onto grass from 5.5 above", far, ray(t.at(0.5, 5.5, 0.5), down, far));
-    t.set(1, 0, 0, "minecraft:poppy");
-    t.set(2, 0, 0, "minecraft:white_carpet");
-    t.set(3, 0, 0, "minecraft:oak_leaves");
-    t.set(4, 0, 0, "minecraft:web");
-    t.set(5, 0, 0, "quality_of_life:slowing_roots");
-    t.set(6, 0, 0, "minecraft:snow_layer", { height: 2 });
-    for (let x = 0; x <= 6; x++) t.log("down through", t.block(x, 0, 0).typeId, ray(t.at(x + 0.5, 0.999, 0.5), down, 1));
-    t.fill(10, 0, -2, 10, 3, 2, "minecraft:stone");
-    for (const far of [1.4, 1.49, 1.51, 1.9, 2, 2.1]) t.log("towards a wall 1.5 away", far, ray(t.at(8.5, 1.5, 0.5), { x: 1, y: 0, z: 0 }, far));
-});
-
 test("the hut", async (t) => {
     world.structureManager.placeJigsawStructure("quality_of_life:mushroom_hut", t.dimension, t.at(0, 130, 0), { ignoreStartHeight: true });
     await t.wait(5);
@@ -94,16 +75,29 @@ test("the hut", async (t) => {
     const chests = count("minecraft:chest");
     t.equal(chests.length, 3, "chests");
     for (const place of chests) {
-        const chest = block(place).getComponent("minecraft:inventory").container;
-        t.log("chest", Array.from({ length: chest.size }, (_, i) => chest.getItem(i)).filter(Boolean).map((s) => `${s.amount} ${s.typeId.split(":")[1]}`).join(", "));
+        t.dimension.runCommand(`setblock ${place.x} ${place.y} ${place.z} air destroy`);
+        await t.wait(2);
+        const items = t.dimension.getEntities({ type: "minecraft:item", location: place, maxDistance: 3 });
+        t.log("chest", items.map((e) => e.getComponent("minecraft:item").itemStack).map((s) => `${s.amount} ${s.typeId.split(":")[1]}`).join(", "));
+        t.ok(items.length >= 4, "a chest without loot");
+        items.forEach((e) => e.remove());
     }
     for (const [type, amount] of [["minecraft:bookshelf", 6], ["minecraft:lantern", 10], ["minecraft:campfire", 1], ["minecraft:bed", 2], ["minecraft:spruce_trapdoor", 4], ["minecraft:crafting_table", 1], ["minecraft:flower_pot", 6]]) t.equal(count(type).length, amount, type);
     // The trapdoors stand around the fire of the chimney like a collar.
     const [fire] = count("minecraft:campfire");
     for (const place of count("minecraft:spruce_trapdoor")) {
         t.equal(Math.abs(place.x - fire.x) + Math.abs(place.z - fire.z), 1, "from a trapdoor to the fire");
-        const hit = t.dimension.getBlockFromRay({ x: place.x + 0.5, y: place.y + 0.5, z: place.z + 0.5 }, { x: fire.x - place.x, y: 0, z: fire.z - place.z }, { maxDistance: 0.6 });
+        const hit = t.dimension.getBlockFromRay({ x: place.x + 0.5, y: place.y + 0.5, z: place.z + 0.5 }, { x: fire.x - place.x, y: 0, z: fire.z - place.z }, { maxDistance: 1 });
         t.equal(hit?.block.typeId, "minecraft:spruce_trapdoor", "what stands between a trapdoor and the fire");
+    }
+    // The stairs are turned around and make a table below the windows: nobody gets through at the wall, but there is a gap in front of it.
+    const stairs = count("minecraft:dark_oak_stairs");
+    t.equal(stairs.length, 4, "stairs");
+    for (const place of stairs) {
+        const way = { x: place.x - heart.x, z: place.z - heart.z };
+        const out = Math.abs(way.x) > Math.abs(way.z) ? { x: Math.sign(way.x), y: 0, z: 0 } : { x: 0, y: 0, z: Math.sign(way.z) };
+        const hit = t.dimension.getBlockFromRay({ x: place.x + 0.5 - 0.49 * out.x, y: place.y + 0.25, z: place.z + 0.5 - 0.49 * out.z }, out, { maxDistance: 2 });
+        t.ok(hit?.block.typeId === "minecraft:dark_oak_stairs" && Math.abs(Math.abs(hit.faceLocation.x * out.x + hit.faceLocation.z * out.z) - 0.5) < 0.05, `the stairs at ${JSON.stringify(place)}: ${JSON.stringify(hit?.faceLocation)}`);
     }
     // In the hut he has room, whatever stands around.
     const player = t.player(0, 0, 0);
@@ -121,14 +115,10 @@ test("the heart brings him to life", async (t) => {
     const player = t.player(0, 0, -4);
     player.setItem(new ItemStack(CAP, 5), 0, true);
     await t.wait(10);
-    const events = [];
-    const hook = world.beforeEvents.playerInteractWithBlock.subscribe((e) => void (e.player.id === player.id && events.push([e.isFirstEvent, e.block.typeId, e.itemStack?.typeId])));
-    t.cleanup.push(() => world.beforeEvents.playerInteractWithBlock.unsubscribe(hook));
-    const use = async (block = [0, 1, 0]) => {
-        events.length = 0;
-        const used = player.useItemInSlotOnBlock(0, t.at(...block), Direction.Up);
-        await t.wait(6);
-        t.log("used", used, events);
+    const use = async () => {
+        // It only works after the hand has rested for a moment.
+        for (let i = 0; i < 3 && !player.useItemInSlotOnBlock(0, t.at(0, 1, 0), Direction.Up); i++) await t.wait(6);
+        await t.wait(12);
     };
     const nothing = (why) => {
         t.equal(t.entities(LORD).length, 0, `Shroomlords ${why}`);
@@ -650,7 +640,7 @@ test("the chestplate recovers", async (t) => {
     t.equal(player.getEffects().length, 1, "effects at first");
     // A minute isn't enough, one has to feel better too.
     for (let i = 0; i < 1240; i++) {
-        set(3);
+        set(2.5);
         await t.wait(1);
     }
     t.equal(player.getEffects().length, 0, "effects after a minute without getting better");
@@ -726,7 +716,8 @@ test("the chestplate breaks when its wearer dies", async (t) => {
     await t.wait(10);
     const stacks = t.entities("minecraft:item").map((e) => e.getComponent("minecraft:item").itemStack);
     t.log("items", stacks.map((s) => [s.typeId, s.getComponent("minecraft:durability")?.damage]));
-    t.equal(t.dropped(BROKEN) + t.dropped(CHESTPLATE), 1, "what is left of it");
+    t.equal(t.dropped(BROKEN), 1, "broken ones");
+    t.equal(t.dropped(CHESTPLATE), 0, "whole ones");
 });
 
 test("the chestplate protects", async (t) => {

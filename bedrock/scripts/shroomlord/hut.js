@@ -2,7 +2,7 @@
 import { BlockVolume, CommandPermissionLevel, CustomCommandStatus, Player, system, world } from "@minecraft/server";
 import { blockAt, sees } from "../lib/places.js";
 import { add } from "../lib/vectors.js";
-import { isSafe, isWeak, standing } from "./room.js";
+import { isSafe, isWeak, standing, topOf } from "./room.js";
 
 /** @typedef {import("@minecraft/server").Dimension} Dimension */
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
@@ -160,14 +160,11 @@ function letGo() {
 /** Where a player stands on the ground at this place. Not on top of huge mushrooms or trees, and not in a cave. @param {Dimension} dimension @param {Vector3} place */
 function findGround(dimension, place) {
     let ground = dimension.getTopmostBlock({ x: place.x, z: place.z });
-    while (ground && (ground.isAir || isWeak(ground.typeId) || ground.typeId.endsWith("_log") || !ground.isLiquid && !isSolid(dimension, ground))) ground = ground.below();
+    while (ground && (ground.isAir || isWeak(ground.typeId) || ground.typeId.endsWith("_log") || !ground.isLiquid && !topOf(dimension, ground.location))) ground = ground.below();
     if (!ground || Math.abs(ground.location.y - place.y) > MAX_STEP) return undefined;
     const feet = add(ground.location, { x: 0, y: 1, z: 0 });
     return isSafe(dimension, feet) ? standing(feet) : undefined;
 }
-
-/** @param {Dimension} dimension @param {import("@minecraft/server").Block} block */
-const isSolid = (dimension, block) => dimension.getBlockFromRay({ x: block.x + 0.5, y: block.y + 1.01, z: block.z + 0.5 }, { x: 0, y: -1, z: 0 }, { maxDistance: 1, includePassableBlocks: false }) !== undefined;
 
 /** Preferably on the ground a few blocks in front of the hut, where one sees its door. Or else on its doorstep, or wherever one can stand. @param {Dimension} dimension @param {Hut} hut @param {Vector3} entrance */
 function findSpot(dimension, { middle, door }, entrance) {

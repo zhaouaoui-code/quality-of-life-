@@ -34,8 +34,9 @@ def build(pack):
             "*": {"texture": pack.block_texture("spore_heart_particle"), "render_method": "alpha_test"},
             # The stem is the picture of the normal game
             "stem": {"texture": "mushroom_stem_north", "render_method": "alpha_test"},
-            "side": {"texture": merged(pack, "spore_heart_side"), "render_method": "alpha_test"},
-            "top": {"texture": merged(pack, "spore_heart_top"), "render_method": "alpha_test"},
+            # No shadows on these, because most of them glows
+            "side": {"texture": merged(pack, "spore_heart_side"), "render_method": "alpha_test", "face_dimming": False, "ambient_occlusion": False},
+            "top": {"texture": merged(pack, "spore_heart_top"), "render_method": "alpha_test", "face_dimming": False, "ambient_occlusion": False},
             "bottom": {"texture": pack.block_texture("spore_heart_bottom"), "render_method": "alpha_test"},
         },
         "destructible_by_mining": {"base_time_to_destroy": 3},

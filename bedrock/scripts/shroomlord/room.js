@@ -33,10 +33,12 @@ function body(feet, side, high) {
     return new BlockVolume({ x: feet.x - around, y: feet.y, z: feet.z - around }, { x: feet.x + around, y: feet.y + high - 1, z: feet.z + around });
 }
 
-/** How high the solid part of a block is that one comes upon from above, from 0 to 1. 0 if there is none. @param {Dimension} dimension @param {Vector3} place @param {number} from */
-function topOf(dimension, place, from) {
+/** How high the solid part of a block is that one comes upon from above, from 0 to 1. 0 if there is none. @param {Dimension} dimension @param {Vector3} place @param {number} [from] */
+export function topOf(dimension, place, from = 1.01) {
     const hit = dimension.getBlockFromRay({ x: place.x + 0.5, y: place.y + from, z: place.z + 0.5 }, { x: 0, y: -1, z: 0 }, { maxDistance: 1, includePassableBlocks: false, includeLiquidBlocks: false });
-    return hit?.block.y === place.y ? hit.faceLocation.y : 0;
+    if (hit?.block.y !== place.y) return 0;
+    // At the top of a whole block the game says 0.
+    return hit.faceLocation.y < 0.001 ? 1 : hit.faceLocation.y;
 }
 
 /** Whether somebody would bump into a block. What only covers the ground, like a carpet, doesn't count. @param {Dimension} dimension @param {Vector3} place */
@@ -46,7 +48,7 @@ const isInTheWay = (dimension, place) => topOf(dimension, place, 0.999) > 0.1;
 export function isGround(dimension, place) {
     const block = blockAt(dimension, place);
     if (!block || block.isAir || block.isLiquid || block.typeId.endsWith("_leaves") || DANGEROUS.has(block.typeId)) return false;
-    return topOf(dimension, place, 1.01) > 0.86;
+    return topOf(dimension, place) > 0.86;
 }
 
 /**

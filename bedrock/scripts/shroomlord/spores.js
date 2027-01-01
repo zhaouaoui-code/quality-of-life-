@@ -68,11 +68,12 @@ world.afterEvents.projectileHitEntity.subscribe((event) => burst(event.projectil
 
 every(1, () => {
     for (const [id, { entity, end }] of flying) {
-        if (!entity.isValid) flying.delete(id);
-        else if (system.currentTick >= end) {
+        // One that hit something is gone at once, but only later does the game tell where that was.
+        if (system.currentTick < end) continue;
+        if (entity.isValid) {
             burst(id, entity.dimension, entity.location);
             entity.remove();
-        }
+        } else flying.delete(id);
     }
 });
 

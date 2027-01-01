@@ -123,17 +123,37 @@ world.beforeEvents.entityHurt.subscribe(({ hurtEntity }) => {
     if (before?.typeId !== CHESTPLATE) return;
     const { dimension, location } = player;
     system.run(() => {
-        const now = player.isValid ? worn(player, EquipmentSlot.Chest) : undefined;
-        if (now && !isWornOut(now)) return;
-        if (!now && left(before) > 30) return;
-        const broken = breakApart(now ?? before);
-        if (player.isValid && isAlive(player)) {
+        if (!player.isValid) return;
+        const now = worn(player, EquipmentSlot.Chest);
+        if (now && (now.typeId !== CHESTPLATE || !isWornOut(now))) return;
+        if (now || isAlive(player)) {
+            if (!now && carries(player, before)) return;
             wear(player, undefined, EquipmentSlot.Chest);
-            give(player, broken);
+            give(player, breakApart(now ?? before));
             player.onScreenDisplay.setActionBar({ translate: "quality_of_life.spore_chestplate.broken" });
-        } else if (!now && !world.gameRules.keepInventory) dimension.spawnItem(broken, location);
+            return;
+        }
+        // Whoever died of the hit has dropped it, unless it broke.
+        for (const item of dimension.getEntities({ type: "minecraft:item", location, maxDistance: 3 })) {
+            const stack = item.getComponent("minecraft:item")?.itemStack;
+            if (stack?.typeId !== CHESTPLATE) continue;
+            if (!isWornOut(stack)) return;
+            item.remove();
+            break;
+        }
+        dimension.spawnItem(breakApart(before), location);
     });
 });
+
+/** Whether somebody has it in the inventory, because it was taken off at the same time. @param {Player} player @param {ItemStack} chestplate */
+function carries(player, chestplate) {
+    const container = player.getComponent("minecraft:inventory")?.container;
+    for (let i = 0; container && i < container.size; i++) {
+        const stack = container.getItem(i);
+        if (stack?.typeId === CHESTPLATE && left(stack) === left(chestplate)) return true;
+    }
+    return false;
+}
 
 /** How much durability is left. @param {ItemStack} stack */
 function left(stack) {
