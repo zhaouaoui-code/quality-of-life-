@@ -148,10 +148,16 @@ final class ColoryFilms extends CaveFilms {
 		command("tick unfreeze");
 		context.getInput().pressKey(InputConstants.KEY_F1);
 		this.frame = 0;
+		eyes = inside[1];
 
-		for (int tick = 0; tick < 200; tick++) {
+		for (int tick = 0; tick < 160; tick++) {
+			// Slowly after those who walk around.
+			eyes = eyes.lerp(onServer(level -> Colories.all(level, scene.colory).stream().map(mob -> mob.getBoundingBox().getCenter()).reduce(Vec3.ZERO, Vec3::add).scale(0.25)), 0.03);
+			lookAt(eyes);
 			roll("colory-inside", 2);
 		}
+
+		eyes = null;
 
 		context.getInput().pressKey(InputConstants.KEY_F1);
 		check(onServer(level -> Colories.wrongInside(level, scene.colory, false)).isEmpty(), "Somebody left");
@@ -200,10 +206,10 @@ final class ColoryFilms extends CaveFilms {
 
 	private void filmFight(Scene scene) {
 		ColoryPiece colory = scene.colory;
-		OreJock jock = onServer(level -> Colories.jocks(level, colory).getFirst());
 		ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
 		BlockPos feet = onServer(level -> Colories.floor(level, Colories.front(colory, 8.4, 0.0, 0.0)));
 		goTo(Level.OVERWORLD, feet.getX() + 0.5, feet.getY(), feet.getZ() + 0.5);
+		OreJock jock = onServer(level -> Colories.jocks(level, colory).getFirst());
 		hold(new ItemStack(Items.DIAMOND_PICKAXE), GameType.SURVIVAL);
 		server(level -> {
 			light(level, scene);

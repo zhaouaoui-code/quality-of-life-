@@ -21,6 +21,7 @@ import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.MultifaceBlock;
+import net.minecraft.world.level.block.SpeleothemBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.chunk.ChunkGenerator;
@@ -44,7 +45,7 @@ public class ColoryPiece extends StructurePiece {
 	private static final int GREMLINS = 3;
 	/** One of so many has a diamond or an emerald gremlin. */
 	private static final int TREASURE_RARITY = 20;
-	/** So far around the wall there is no water, not even a puddle. */
+	/** So far around the wall there is no water, not even a puddle, and no dripstone. */
 	private static final int DRY = 3;
 	/** So high the tallest stalagmites are that may have stood in its place. */
 	private static final int TALLEST = 12;
@@ -144,6 +145,7 @@ public class ColoryPiece extends StructurePiece {
 
 			if (kind == ColoryModel.LAND) {
 				dry(level, pos);
+				dropSpikes(level, pos);
 			} else if (kind == ColoryModel.LICHEN) {
 				lichens.add(pos.immutable());
 			} else {
@@ -220,6 +222,25 @@ public class ColoryPiece extends StructurePiece {
 			BlockState below = level.getBlockState(pos.below());
 			set(level, pos, below.isSolidRender() ? below : rock(level, pos));
 		}
+	}
+
+	/** Whole stalagmites and stalactites, because right before its wall they would hide it, and nobody could walk up to it. */
+	private static void dropSpikes(WorldGenLevel level, BlockPos pos) {
+		BlockPos.MutableBlockPos spike = pos.mutable();
+
+		while (isSpike(level, spike)) {
+			spike.move(Direction.UP);
+		}
+
+		if (!spike.equals(pos)) {
+			while (isSpike(level, spike.move(Direction.DOWN))) {
+				level.setBlock(spike, CAVE_AIR, Block.UPDATE_CLIENTS);
+			}
+		}
+	}
+
+	private static boolean isSpike(WorldGenLevel level, BlockPos pos) {
+		return level.getBlockState(pos).getBlock() instanceof SpeleothemBlock;
 	}
 
 	/** What grew on something that is gone now, such as the upper half of a stalagmite. */

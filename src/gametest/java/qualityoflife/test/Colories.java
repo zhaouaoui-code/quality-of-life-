@@ -65,9 +65,14 @@ final class Colories {
 	}
 
 	private static StructureStart ask(Structures.World world, int x, int z) {
-		Holder<Structure> colory = Structures.get(world.level(), "colory");
 		RandomSpreadStructurePlacement placement = Structures.placement(world.level(), "colories");
-		return world.ask(colory, placement.getPotentialStructureChunk(world.seed(), x * placement.spacing(), z * placement.spacing()), colory.value().biomes()::contains);
+		return at(world, placement.getPotentialStructureChunk(world.seed(), x * placement.spacing(), z * placement.spacing()));
+	}
+
+	/** What would come of it if the game asked for one in this chunk. */
+	static StructureStart at(Structures.World world, ChunkPos chunk) {
+		Holder<Structure> colory = Structures.get(world.level(), "colory");
+		return world.ask(colory, chunk, colory.value().biomes()::contains);
 	}
 
 	static List<OreJock> jocks(ServerLevel level, ColoryPiece colory) {
@@ -76,6 +81,10 @@ final class Colories {
 
 	static List<Gremlin> gremlins(ServerLevel level, ColoryPiece colory) {
 		return inside(level, colory, Gremlin.class);
+	}
+
+	static List<Mob> all(ServerLevel level, ColoryPiece colory) {
+		return inside(level, colory, Mob.class);
 	}
 
 	private static <T extends Mob> List<T> inside(ServerLevel level, ColoryPiece colory, Class<T> kind) {
@@ -287,14 +296,31 @@ final class Colories {
 	}
 
 	/** How many milliseconds all its chunks take, of one that is there already. Only for that, because there are more mobs in it afterwards. */
-	static double buildAgain(ServerLevel level, ColoryPiece colory) {
-		StructureStart start = in(Caves.world(level), 5).starts().stream().filter(one -> ColoryPiece.of(one).middle().equals(colory.middle())).findFirst().orElseThrow();
+	static double buildAgain(ServerLevel level, ColoryPiece colory, int radius) {
+		StructureStart start = in(Caves.world(level), radius).starts().stream().filter(one -> ColoryPiece.of(one).middle().equals(colory.middle())).findFirst().orElseThrow();
 		BoundingBox box = start.getBoundingBox();
 		Caves.load(level, box.inflatedBy(16));
 		long time = System.nanoTime();
 		ChunkPos.rangeClosed(new ChunkPos(box.minX() >> 4, box.minZ() >> 4), new ChunkPos(box.maxX() >> 4, box.maxZ() >> 4)).forEach(chunk -> start.placeInChunk(level, level.structureManager(), level.getChunkSource().getGenerator(), level.getRandom(),
 				new BoundingBox(chunk.getMinBlockX(), level.getMinY(), chunk.getMinBlockZ(), chunk.getMaxBlockX(), level.getMaxY(), chunk.getMaxBlockZ()), chunk));
 		return (System.nanoTime() - time) / 1e6;
+	}
+
+	/** How many ores of each kind are in 10000 blocks of this box. */
+	static Map<String, Integer> ores(ServerLevel level, BoundingBox box) {
+		Map<String, Integer> counts = new TreeMap<>();
+
+		for (BlockPos pos : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) {
+			BlockState state = level.getBlockState(pos);
+
+			if (state.is(ConventionalBlockTags.ORES)) {
+				counts.merge(BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath().replace("deepslate_", ""), 1, Integer::sum);
+			}
+		}
+
+		long all = (long) box.getXSpan() * box.getYSpan() * box.getZSpan();
+		counts.replaceAll((name, count) -> (int) Math.round(10000.0 * count / all));
+		return counts;
 	}
 
 	/** Whether air leads from the inside to somewhere else. */

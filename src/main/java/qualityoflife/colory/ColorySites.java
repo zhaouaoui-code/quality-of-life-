@@ -27,6 +27,8 @@ final class ColorySites {
 	private static final int AHEAD = 14;
 	/** How much of it has to be open, and of the place where the front of the dome comes. */
 	private static final double MIN_ROOM = 0.88;
+	/** And right in front of the dome, or a pillar hides it. */
+	private static final double MIN_VIEW = 0.97;
 	private static final double MIN_FRONT = 0.75;
 	/** How much of the land behind the wall has to be rock, of the wall to both sides, and of what the front stands on. */
 	private static final double MIN_BACK = 0.85;
@@ -234,7 +236,8 @@ final class ColorySites {
 	/** The same place with a score, which is 0 if it is not good enough. */
 	private Site measure(Site site) {
 		double room = 1.0 - rock(site, 6, DEEP, ASIDE, 1, HIGH - 1);
-		double front = room < MIN_ROOM ? 0.0 : 1.0 - rock(site, 1, 5, 4, 1, 4);
+		double view = room < MIN_ROOM ? 0.0 : 1.0 - rock(site, 7, 12, 4, 1, 4);
+		double front = view < MIN_VIEW ? 0.0 : 1.0 - rock(site, 1, 5, 4, 1, 4);
 		double back = front < MIN_FRONT ? 0.0 : rock(site, -6, -1, 5, 0, 5);
 		double wall = back < MIN_BACK ? 0.0 : rock(site, -4, 0, 9, 1, 5);
 		double ground = wall < MIN_WALL ? 0.0 : rock(site, 0, 5, 5, -3, -2);

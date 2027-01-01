@@ -76,7 +76,7 @@ public class ColoryTest {
 				pos.set(chunk.getMinBlockX() + random.nextInt(-6, 22), middle.getY() + random.nextInt(-2, 7), chunk.getMinBlockZ() + random.nextInt(-6, 22));
 
 				if (colory.getBoundingBox().inflatedBy(3).isInside(pos)) {
-					level.setBlock(pos, List.of(Blocks.DIAMOND_ORE, Blocks.WATER, Blocks.DRIPSTONE_BLOCK, Blocks.GRAVEL).get(random.nextInt(4)).defaultBlockState(), Block.UPDATE_CLIENTS);
+					level.setBlock(pos, List.of(Blocks.DIAMOND_ORE, Blocks.WATER, Blocks.DRIPSTONE_BLOCK, Blocks.POINTED_DRIPSTONE, Blocks.GRAVEL).get(random.nextInt(5)).defaultBlockState(), Block.UPDATE_CLIENTS);
 				}
 			}
 		});
