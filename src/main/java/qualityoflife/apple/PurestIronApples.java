@@ -20,6 +20,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.component.Consumables;
 import net.minecraft.world.item.consume_effects.ApplyStatusEffectsConsumeEffect;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
 import qualityoflife.QualityOfLife;
 
@@ -58,6 +59,11 @@ public final class PurestIronApples {
 		}
 
 		return stack;
+	}
+
+	/** For chests that were filled when somebody built the structure, and not by loot. There is one in the middle of some ancient cities. */
+	public static void addToChests(StructureTemplate structure) {
+		AppleLoot.addToChests(structure);
 	}
 
 	private static Item.Properties food(FoodProperties food, MobEffectInstance... effects) {

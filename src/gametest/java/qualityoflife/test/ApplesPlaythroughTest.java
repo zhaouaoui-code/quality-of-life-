@@ -112,7 +112,6 @@ public class ApplesPlaythroughTest extends Playthrough {
 			step("the apples", this::photographItems);
 			step("holding them", this::hold);
 			step("silver drumsticks", this::photographSilver);
-			step("under water", this::dive);
 			step("on a horse", this::ride);
 			step("without hunger there is no silver", this::hide);
 			step("the names of the effects", this::photographEffects);
@@ -123,6 +122,8 @@ public class ApplesPlaythroughTest extends Playthrough {
 			step("a fight from the side", this::watchFight);
 			step("the Nether", this::travel);
 			step("a data pack", this::changeLoot);
+			// Sometimes the client goes on showing water that is gone, and then it would be in all the films.
+			step("under water", this::dive);
 			step("before leaving", () -> {
 				stand(at(0.5, 0.0, 0.5), at(0.5, 1.5, 8.0));
 				server(level -> eat(player(), PurestIronApples.ENCHANTED_APPLE, 9));

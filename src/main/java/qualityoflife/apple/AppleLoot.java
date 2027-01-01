@@ -3,10 +3,22 @@ package qualityoflife.apple;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.world.Container;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.storage.loot.LootPool;
 import net.minecraft.world.level.storage.loot.entries.AlternativesEntry;
 import net.minecraft.world.level.storage.loot.entries.CompositeEntryBase;
@@ -25,6 +37,7 @@ import qualityoflife.mixin.LootChildrenAccessor;
 import qualityoflife.mixin.LootEntryAccessor;
 import qualityoflife.mixin.LootItemAccessor;
 import qualityoflife.mixin.LootWeightAccessor;
+import qualityoflife.mixin.StructurePalettesAccessor;
 
 /**
  * Wherever loot has golden apples, it has purest iron ones too, just as many and just as often. They come on top of everything else:
@@ -97,6 +110,44 @@ final class AppleLoot {
 
 	private static List<LootPoolEntryContainer> children(LootPoolEntryContainer entry) {
 		return ((LootChildrenAccessor) entry).qualityOfLife$getChildren();
+	}
+
+	/** Beside each golden apple comes one of ours, if there is an empty place. */
+	static void addToChests(StructureTemplate structure) {
+		for (StructureTemplate.Palette palette : ((StructurePalettesAccessor) structure).qualityOfLife$getPalettes()) {
+			for (StructureTemplate.StructureBlockInfo block : palette.blocks()) {
+				if (block.nbt() != null && block.nbt().contains("Items")) {
+					addToChest(block.state(), block.nbt().getListOrEmpty("Items"));
+				}
+			}
+		}
+	}
+
+	private static void addToChest(BlockState state, ListTag items) {
+		for (CompoundTag golden : items.compoundStream().toList()) {
+			PurestIronApples.COUNTERPARTS.forEach((apple, ours) -> {
+				if (golden.getStringOr("id", "").equals(nameOf(apple)) && state.getBlock() instanceof EntityBlock block
+						&& block.newBlockEntity(BlockPos.ZERO, state) instanceof Container container) {
+					Set<Integer> taken = items.compoundStream().map(AppleLoot::slotOf).collect(Collectors.toSet());
+					int size = container.getContainerSize();
+					IntStream.range(1, size).map(i -> (slotOf(golden) + i) % size)
+							.filter(slot -> !taken.contains(slot) && container.canPlaceItem(slot, new ItemStack(ours))).findFirst().ifPresent(slot -> {
+								CompoundTag added = golden.copy();
+								added.putString("id", nameOf(ours));
+								added.putByte("Slot", (byte) slot);
+								items.add(added);
+							});
+				}
+			});
+		}
+	}
+
+	private static String nameOf(Item item) {
+		return BuiltInRegistries.ITEM.getKey(item).toString();
+	}
+
+	private static int slotOf(CompoundTag stack) {
+		return stack.getByteOr("Slot", (byte) 0);
 	}
 
 	private static @Nullable Item purestIronApple(LootPoolEntryContainer entry) {

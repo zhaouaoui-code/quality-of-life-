@@ -54,6 +54,8 @@
 		"ShockedEntityMixin",
 		"SmithingTransformRecipeMixin",
 		"StackedItemContentsMixin",
+		"StructureChestMixin",
+		"StructurePalettesAccessor",
 		"SwingStateMixin",
 		"TntBlockMixin",
 		"TwoKatanasMixin",

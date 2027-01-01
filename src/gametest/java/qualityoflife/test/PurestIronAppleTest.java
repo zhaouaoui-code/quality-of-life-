@@ -29,7 +29,9 @@ import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
 import net.fabricmc.fabric.api.loot.v3.LootTableSource;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.Vec3i;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -75,8 +77,14 @@ import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CrafterBlock;
+import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.LootTable;
@@ -103,10 +111,11 @@ public class PurestIronAppleTest {
 	/** The golden one and ours. */
 	private static final Map<Item, Item> PAIRS = Map.of(Items.GOLDEN_APPLE, APPLE, Items.ENCHANTED_GOLDEN_APPLE, ENCHANTED);
 	private static final int OPENED = 10_000;
-	/** What asks for golden apples besides loot tables and tags. Ours have a recipe, an unlock and a banner pattern of their own, and the rest stays with the golden ones. */
+	/** What has golden apples in it besides loot tables and tags. Ours have a recipe, an unlock, a banner pattern and a place in that chest too, and the rest stays with the golden ones. */
 	private static final Set<String> KNOWN = Set.of("minecraft/recipe/golden_apple.json", "minecraft/recipe/mojang_banner_pattern.json", "quality_of_life/recipe/leaping_emerald.json",
 			"minecraft/advancement/recipes/food/golden_apple.json", "minecraft/advancement/recipes/misc/mojang_banner_pattern.json", "quality_of_life/advancement/recipes/leaping_emerald.json",
-			"minecraft/advancement/husbandry/balanced_diet.json", "minecraft/advancement/story/cure_zombie_villager.json");
+			"minecraft/advancement/husbandry/balanced_diet.json", "minecraft/advancement/story/cure_zombie_villager.json",
+			"minecraft/structure/ancient_city/city_center/city_center_2.nbt");
 
 	private static ItemStack apple() {
 		return new ItemStack(APPLE);
@@ -207,13 +216,6 @@ public class PurestIronAppleTest {
 
 						if (read(file).contains("golden_apple")) {
 							found.computeIfAbsent(folder, key -> new TreeSet<>()).add(name);
-
-							if (folder.equals("structure")) {
-								net.minecraft.nbt.CompoundTag tag = net.minecraft.nbt.NbtIo.readCompressed(file, net.minecraft.nbt.NbtAccounter.unlimitedHeap());
-								System.out.println("APPLE size " + tag.get("size") + ", entities " + tag.getListOrEmpty("entities").size());
-								Stream.of("blocks", "entities").flatMap(list -> tag.getListOrEmpty(list).compoundStream()).filter(part -> part.toString().contains("golden_apple"))
-										.forEach(part -> System.out.println("APPLE in it " + part + " which is " + tag.getListOrEmpty("palette").getCompoundOrEmpty(part.getIntOr("state", 0))));
-							}
 						}
 					}
 				}
@@ -226,8 +228,8 @@ public class PurestIronAppleTest {
 		Set<String> gone = new TreeSet<>(KNOWN);
 		gone.removeAll(others);
 		others.removeAll(KNOWN);
-		helper.assertTrue(others.isEmpty(), "These ask for golden apples too, do they need ours? " + others);
-		helper.assertTrue(gone.isEmpty(), "These don't ask for golden apples any more: " + gone);
+		helper.assertTrue(others.isEmpty(), "There are golden apples in these too, do they need ours? " + others);
+		helper.assertTrue(gone.isEmpty(), "There are no golden apples in these any more: " + gone);
 		helper.succeed();
 	}
 
@@ -603,6 +605,78 @@ public class PurestIronAppleTest {
 		LootTable block = changed(helper, "pack:blocks/placed_apple", "{\"rolls\": 1, \"entries\": [{\"type\": \"minecraft:item\", \"name\": \"minecraft:golden_apple\"}]}");
 		helper.assertTrue(open(without, params(helper, LootContextParamSets.CHEST, player), 200).get(APPLE)[0] == 0 && open(block, params(helper, LootContextParamSets.CHEST, player), 200).get(APPLE)[0] == 0, "They are where they shouldn't be");
 		CoffeeTest.leave(player);
+		helper.succeed();
+	}
+
+	private static Map<Integer, String> contents(GameTestHelper helper, int x, int z) {
+		BaseContainerBlockEntity container = helper.getBlockEntity(new BlockPos(x, 1, z), BaseContainerBlockEntity.class);
+		Map<Integer, String> contents = new TreeMap<>();
+
+		for (int i = 0; i < container.getContainerSize(); i++) {
+			if (!container.getItem(i).isEmpty()) {
+				contents.put(i, container.getItem(i).getCount() + " " + container.getItem(i).getItem());
+			}
+		}
+
+		return contents;
+	}
+
+	/** In the middle of some ancient cities is a chest with a golden apple that has no loot table. */
+	@GameTest
+	public void besideTheOneInAncientCities(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		StructureTemplate middle = level.getStructureTemplateManager().get(Identifier.withDefaultNamespace("ancient_city/city_center/city_center_2")).orElseThrow();
+		BlockPos chest = middle.filterBlocks(BlockPos.ZERO, new StructurePlaceSettings(), Blocks.CHEST, false).stream().filter(block -> block.nbt().toString().contains("golden_apple")).findFirst().orElseThrow().pos();
+		BlockPos place = helper.absolutePos(new BlockPos(3, 1, 3));
+		// Nothing but the chest, or the rest would stand in other tests.
+		StructurePlaceSettings settings = new StructurePlaceSettings().setBoundingBox(new BoundingBox(place));
+		middle.placeInWorld(level, place.subtract(chest), place.subtract(chest), settings, level.getRandom(), Block.UPDATE_ALL);
+		Map<Integer, String> contents = contents(helper, 3, 3);
+		System.out.println("APPLE in the chest of an ancient city is " + contents);
+		helper.assertTrue(contents.equals(Map.of(13, "1 " + Items.GOLDEN_APPLE, 14, "1 " + APPLE)), "There is " + contents);
+		helper.succeed();
+	}
+
+	/** Mods and data packs can have such chests too. Nothing in them is replaced, and what somebody saved in their own world stays as it is. */
+	@GameTest
+	public void chestsInStructures(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		Map<Integer, Block> blocks = new TreeMap<>(Map.of(0, Blocks.CHEST, 2, Blocks.DISPENSER, 4, Blocks.BARREL, 6, Blocks.CHEST));
+		Map<Integer, Map<Integer, ItemStack>> filled = Map.of(
+				0, Map.of(0, new ItemStack(Items.STICK), 26, new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 3)),
+				2, Map.of(4, new ItemStack(Items.GOLDEN_APPLE, 2), 5, new ItemStack(Items.ARROW)),
+				4, IntStream.range(0, 27).boxed().collect(Collectors.toMap(i -> i, i -> new ItemStack(Items.GOLDEN_APPLE))),
+				6, Map.of(0, new ItemStack(Items.GOLDEN_APPLE), 1, new ItemStack(Items.GOLDEN_APPLE), 9, new ItemStack(Items.APPLE)));
+		blocks.forEach((x, block) -> {
+			helper.setBlock(new BlockPos(x, 1, 1), block);
+			BaseContainerBlockEntity container = helper.getBlockEntity(new BlockPos(x, 1, 1), BaseContainerBlockEntity.class);
+			filled.get(x).forEach(container::setItem);
+		});
+		BlockPos start = helper.absolutePos(new BlockPos(0, 1, 1));
+		Vec3i size = new Vec3i(7, 1, 1);
+		StructureTemplate structure = new StructureTemplate();
+		structure.fillFromWorld(level, start, size, false, List.of());
+		PurestIronApples.addToChests(structure);
+		BlockPos place = helper.absolutePos(new BlockPos(0, 1, 3));
+		structure.placeInWorld(level, place, place, new StructurePlaceSettings(), level.getRandom(), Block.UPDATE_ALL);
+
+		StructureTemplateManager structures = level.getStructureTemplateManager();
+		Identifier name = QualityOfLife.id("saved_by_somebody");
+		structures.getOrCreate(name).fillFromWorld(level, start, size, false, List.of());
+		helper.assertTrue(structures.save(name), "It can't be saved");
+		structures.remove(name);
+		place = helper.absolutePos(new BlockPos(0, 1, 5));
+		structures.get(name).orElseThrow().placeInWorld(level, place, place, new StructurePlaceSettings(), level.getRandom(), Block.UPDATE_ALL);
+
+		Map<Integer, Map<Integer, String>> added = Map.of(0, Map.of(1, "3 " + ENCHANTED), 2, Map.of(6, "2 " + APPLE), 4, Map.of(), 6, Map.of(2, "1 " + APPLE, 3, "1 " + APPLE));
+
+		for (int x : blocks.keySet()) {
+			Map<Integer, String> expected = contents(helper, x, 1);
+			helper.assertTrue(contents(helper, x, 5).equals(expected), "In the saved one is " + contents(helper, x, 5) + " instead of " + expected);
+			expected.putAll(added.get(x));
+			helper.assertTrue(contents(helper, x, 3).equals(expected), "There is " + contents(helper, x, 3) + " instead of " + expected);
+		}
+
 		helper.succeed();
 	}
 
