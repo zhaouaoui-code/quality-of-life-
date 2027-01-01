@@ -1,7 +1,7 @@
 // What blocks of our own hear of redstone. Whenever such a block changes, the game joins it to the redstone beside it anew. Until then its power is given as 0, and nobody tells when it becomes something else.
 // And if land with redstone on it is unloaded just then, its power stays as it was until the block changes again. So everything here also looks at what is beside a block.
 import { system } from "@minecraft/server";
-import { blockAt } from "./places.js";
+import { blockAbove, blockAt, blockBelow } from "./places.js";
 import { every } from "./ticks.js";
 import { key } from "./vectors.js";
 
@@ -50,9 +50,24 @@ function charges(neighbor) {
     return typeId.endsWith("_button") && (permutation.getState("minecraft:block_face") ?? FACINGS[Number(permutation.getState("facing_direction"))]) === way;
 }
 
+/** Dust always bends to these. @param {Neighbor} neighbor */
+const drawsDust = ({ other }) => other.typeId === DUST || IS_SOURCE.test(other.typeId);
+/** Whether there is nothing at this side of dust that it may bend to, nor dust a step higher or lower. @param {Neighbor} neighbor */
+const leavesDust = ({ other }) => ![IS_UNSURE, IS_SOURCE, GIVES_AHEAD].some((kind) => kind.test(other.typeId)) && ![blockAbove(other), blockBelow(other)].some((step) => step?.typeId === DUST);
+
+/** Where dust beside us leads, or undefined if nobody can be sure. Like in the game it gives us nothing if it bends to one of the sides across. @param {Neighbor} dust */
+function findEnd({ other, way }) {
+    if (way === "up" || way === "down") return undefined;
+    const sides = around(other).filter((one) => one.way !== "up" && one.way !== "down" && one.way !== OPPOSITE[way]), across = sides.filter((one) => one.way !== way), from = sides.find((one) => one.way === way);
+    if (across.some(drawsDust)) return "past us";
+    const isStraight = from && (drawsDust(from) || (GIVES_AHEAD.test(from.other.typeId) && looksAtUs(from)));
+    return isStraight && across.every(leavesDust) ? "here" : undefined;
+}
+
 /** What beside us makes sure that the power of a neighbor reaches us as long as it has power itself. Or undefined, if it doesn't or nobody can be sure. @param {Neighbor} neighbor */
 function findGiver(neighbor) {
     const { other, way } = neighbor, { typeId } = other;
+    if (typeId === DUST) return findEnd(neighbor) === "here" ? other : undefined;
     if (IS_UNSURE.test(typeId)) return undefined;
     if (GIVES_AHEAD.test(typeId)) return looksAtUs(neighbor) ? other : undefined;
     // A torch gives nothing to what it stands on
@@ -66,32 +81,20 @@ function findGiver(neighbor) {
 /** Whether a neighbor can have been the one that gave power a moment ago. @param {Neighbor} neighbor */
 const mayGive = (neighbor) => neighbor.other.typeId === DUST || !!findGiver(neighbor);
 
-/** Whether dust beside us leads to one of the sides across, so that nothing of it comes to us. @param {Neighbor} neighbor */
-const runsPast = ({ other, way }) => way !== "up" && way !== "down" && behind({ other, way }).some((one) => one.way !== way && one.way !== "up" && one.way !== "down" && (one.other.typeId === DUST || IS_SOURCE.test(one.other.typeId)));
+/** What gives power to the stones beside us, now or later. @param {Neighbor[]} neighbors */
+const findChargers = (neighbors) => neighbors.filter(({ other }) => !other.isAir && ![IS_UNSURE, IS_SOURCE, GIVES_AHEAD].some((kind) => kind.test(other.typeId))).flatMap((stone) => behind(stone).filter(charges)).map(({ other }) => other);
 
 /** Whether the power of a neighbor may be meant for us, although the game says that none arrives and it isn't sure. @param {Neighbor} neighbor */
 function mayReach(neighbor) {
     const { typeId } = neighbor.other;
-    if (typeId === DUST) return !runsPast(neighbor);
+    if (typeId === DUST) return findEnd(neighbor) !== "past us";
     if (typeId.startsWith("quality_of_life:")) return GIVES_OURS.test(typeId);
     return IS_UNSURE.test(typeId) && (!typeId.startsWith("minecraft:") || behind(neighbor).some((one) => charges(one) && hasPower(one.other)));
 }
 
-import { TESTING } from "./testing.js";
-/** @type {Map<string, string[]>} */
-const notes = new Map();
-/** @param {string} name @param {string} what */
-export function note(name, what) {
-    if (!TESTING) return;
-    const all = notes.get(name) ?? [];
-    all.push(`${system.currentTick} ${what}`);
-    if (all.length > 40) all.shift();
-    notes.set(name, all);
-}
-if (TESTING) system.afterEvents.scriptEventReceive.subscribe(({ id, message }) => { if (id === "quality_of_life:trace") console.info(`[TEST] TRACE ${message}: ${(notes.get(message) ?? []).join(" | ")}`); });
 const JOINS_IN = 3, WATCH_FOR = 12;
-/** How often it is asked whether a signal is still there, and after how long everything around the block is looked at again. */
-const ASK_EVERY = 2, LOOK_EVERY = 40;
+/** How often it is asked whether a signal is still there or has come, and after how long everything around the block is looked at again. */
+const ASK_EVERY = 2, LOOK_EVERY = 40, LOOK_AGAIN = 100;
 
 /** A name for the place of a block. @param {Block} block */
 export const nameOf = ({ dimension, location }) => `${dimension.id} ${key(location)}`;
@@ -115,15 +118,33 @@ function stillHasPower(block) {
 /**
  * Looks at the signal of blocks in every tick for a moment after they have changed or something beside them has, so that they don't miss a quick one.
  * Those with a signal are watched all the time, because nobody may tell when it is gone. There can be many of them, so only what gives the signal is asked.
+ * Whatever has changed may not hear of the next signal either. Most things beside it can't change without the game telling about that, only the levers and the like behind a stone can. So these are asked too.
  */
 export class Watch {
-    /** @param {(block: Block) => Signal | undefined} check does what the signal of a block wants, and says what it is. Something else may have taken the place of the block meanwhile. */
-    constructor(check) {
+    /**
+     * @param {(block: Block) => Signal | undefined} check does what the signal of a block wants, and says what it is. Something else may have taken the place of the block meanwhile.
+     * @param {(block: Block) => Neighbor[]} neighborsOf what such a block can get power from
+     */
+    constructor(check, neighborsOf) {
         this.check = check;
+        this.neighborsOf = neighborsOf;
         /** @type {Map<string, {dimension: import("@minecraft/server").Dimension, location: import("@minecraft/server").Vector3, givers: Block[], ask: number, look: number}>} */
         this.on = new Map();
+        /** @type {Map<string, {dimension: import("@minecraft/server").Dimension, location: import("@minecraft/server").Vector3, chargers: Block[], had: boolean, ask: number, look: number}>} */
+        this.off = new Map();
         every(1, () => {
             const now = system.currentTick;
+            for (const [name, one] of this.off) {
+                if (now < one.ask) continue;
+                const { had } = one;
+                one.ask = now + ASK_EVERY;
+                one.had = one.chargers.some(stillHasPower);
+                const isNew = one.had && !had;
+                if (!isNew && now < one.look) continue;
+                const block = blockAt(one.dimension, one.location);
+                if (!block || !isNew) this.rest(name, block);
+                else this.start(block);
+            }
             for (const [name, one] of this.on) {
                 if (now < one.ask) continue;
                 one.ask = now + ASK_EVERY;
@@ -145,10 +166,17 @@ export class Watch {
         return !!givers?.length && givers.every(stillHasPower);
     }
 
+    /** Once nothing happens to a block without a signal. @param {string} name @param {Block | undefined} block */
+    rest(name, block) {
+        const chargers = block && this.look(block)?.powered === false ? findChargers(this.neighborsOf(block)) : [], now = system.currentTick;
+        if (block && chargers.length) this.off.set(name, { dimension: block.dimension, location: block.location, chargers, had: chargers.some(stillHasPower), ask: now + ASK_EVERY, look: now + LOOK_AGAIN });
+        else this.off.delete(name);
+    }
+
     /** @param {Block} block */
     look(block) {
         const signal = this.check(block), name = nameOf(block), now = system.currentTick;
-        note(name, `look ${signal?.powered} ${signal?.isUnheard ?? ""} own ${block.getRedstonePower()} near ${around(block).map(({ other }) => other.getRedstonePower()).join()}`);
+        if (signal?.powered) this.off.delete(name);
         if (signal?.powered) this.on.set(name, { dimension: block.dimension, location: block.location, givers: signal.givers, ask: now + ASK_EVERY, look: now + LOOK_EVERY });
         else if (!signal || signal.powered === false) this.on.delete(name);
         return signal;
@@ -157,7 +185,6 @@ export class Watch {
     /** When the game tells about a signal. That of a very quick one comes when it is over already, which matters as long as nobody has looked. @param {Block} block @param {number} power */
     hear(block, power) {
         this.isTold = power > 0 && !this.blocks.has(nameOf(block));
-        note(nameOf(block), `hear ${power} ${this.isTold}`);
         this.start(block);
         this.isTold = false;
     }
@@ -166,7 +193,6 @@ export class Watch {
     start(block, hasChanged = false) {
         const { dimension, location } = block, name = nameOf(block), now = system.currentTick;
         this.blocks.set(name, { dimension, location, joined: hasChanged ? now + JOINS_IN : this.blocks.get(name)?.joined ?? now, until: now + WATCH_FOR });
-        note(name, `start ${hasChanged}`);
         if (hasChanged) this.on.delete(name);
         else this.look(block);
         if (!this.isLooking) system.run(() => this.lookAtAll());
@@ -195,11 +221,13 @@ export class Watch {
         system.run(() => this.lookAtAll());
         const now = system.currentTick;
         for (const [name, { dimension, location, until }] of [...this.blocks]) {
-            if (until <= now) this.blocks.delete(name);
+            const isOver = until <= now;
+            if (isOver) this.blocks.delete(name);
             if (this.isHeld(name)) continue;
             const block = blockAt(dimension, location);
-            if (block) this.look(block);
-            else this.blocks.delete(name);
+            if (!block) this.blocks.delete(name);
+            else if (isOver && !this.on.has(name)) this.rest(name, block);
+            else this.look(block);
         }
     }
 }

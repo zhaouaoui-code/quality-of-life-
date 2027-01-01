@@ -79,7 +79,7 @@ function checkSignal(block) {
     return signal;
 }
 
-const watch = new Watch((block) => (block.typeId === RESISTOR ? checkSignal(block) : undefined));
+const watch = new Watch((block) => (block.typeId === RESISTOR ? checkSignal(block) : undefined), (block) => around(block).filter(isAtSide(axisOf(block))));
 
 /** Turns it, if its new neighbors want that. @param {Block} block @param {import("@minecraft/server").NeighborChange[]} changes */
 function turn(block, changes) {

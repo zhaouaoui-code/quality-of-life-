@@ -31,16 +31,19 @@ const TRIES = 5;
 /** @type {Map<string, number>} How often something was joined to the redstone again that doesn't hear the power beside it, because that may also be meant for something else. */
 const tried = new Map();
 
+/** Everything around it. @param {Block} block */
+const neighborsOf = (block) => partsOf(block).flatMap(around);
+
 /** Like the ones of the game it follows each change of the redstone signal, whatever a hand did before. */
 const watch = new Watch((block) => {
     if (!SOUNDS[block.typeId]) return undefined;
-    const parts = partsOf(block), signal = watch.listen(parts, parts.flatMap(around)), { powered } = signal;
+    const signal = watch.listen(partsOf(block), neighborsOf(block)), { powered } = signal;
     if (powered !== undefined && powered !== stateOf(block, "powered")) {
         tried.delete(nameOf(block));
         open(block, { powered, open: powered });
     }
     return signal;
-});
+}, neighborsOf);
 
 /** The game doesn't always tell about a signal. @param {Block} block */
 function listenAgain(block) {

@@ -130,16 +130,16 @@ test("short signals while land with redstone on it is unloaded", async (t) => {
         if (way === ways[1] || way === ways[2]) t.set(x, 0, z + 1, "minecraft:stone");
         if (way === ways[2]) t.set(x, 0, z + 2, "minecraft:unpowered_repeater", { "minecraft:cardinal_direction": "south" });
         if (way === ways[3]) t.set(x, 0, z + 1, "minecraft:redstone_wire");
+        // At a very short signal ours can open and close again between two looks. Beside dust that would be no proof, because they also try whether it is meant for them
+        else t.set(x, 0, z - 1, "minecraft:observer", { "minecraft:facing_direction": "south" });
         give(place, false);
     }
     await t.wait(10);
-    const land = unloadLand(t, 3), sums = {}, missed = {}, stuck = {}, raws = {};
-    let traced = 0;
+    const land = unloadLand(t, 3), sums = {}, missed = {}, stuck = {};
     try {
         for (const start = system.currentTick; system.currentTick < start + 3000;) {
             for (const [i, place] of places.entries()) {
                 const age = (system.currentTick - start + i * 5) % ROUND, { kind, way, x, z } = place, turns = /resistor|bulb/.test(kind), length = lengths[place.rounds % lengths.length];
-                if (age === 2 && isOurs(kind)) place.raw = String(t.block(x, 0, z).getRedstonePower());
                 if (age === 3) Object.assign(place, { before: isOpen(t, x, z), given: false, heard: false, isUsed: true, on: true });
                 if (!place.isUsed) continue;
                 if (age === 3 || age === 3 + length) {
@@ -147,18 +147,12 @@ test("short signals while land with redstone on it is unloaded", async (t) => {
                     give(place, place.on);
                 }
                 place.given ||= isGiven(place);
-                place.heard ||= isOpen(t, x, z) !== place.before;
+                place.heard ||= isOpen(t, x, z) !== place.before || (!turns && way !== ways[3] && t.block(x, 0, z - 1).permutation.getState("powered_bit"));
                 if (age !== ROUND - 1) continue;
                 const name = `${kind.replace(Q, "").replace(M, "m:")} beside ${way}`;
                 if (place.given) {
                     (sums[name] ??= lengths.map(() => 0))[place.rounds % lengths.length]++;
-                    if (!place.heard && isOurs(kind) && way !== "dust" && lengths[place.rounds % lengths.length] < 8 && traced++ < 40) {
-                        const a = t.at(x, 0, z);
-                        t.log("TRACE missed", name, lengths[place.rounds % lengths.length], "on at", system.currentTick - age + 3, `${a.x} ${a.y} ${a.z}`);
-                        t.dimension.runCommand(`scriptevent quality_of_life:trace minecraft:overworld ${a.x},${a.y},${a.z}`);
-                    }
                     if (!place.heard) (missed[name] ??= lengths.map(() => 0))[place.rounds % lengths.length]++;
-                    if (isOurs(kind) && place.raw) { const r = raws[`${place.raw} ${lengths[place.rounds % lengths.length]} ${way}`] ??= [0, 0]; r[place.heard ? 0 : 1]++; }
                     if (!turns && isOpen(t, x, z)) stuck[name] = (stuck[name] ?? 0) + 1;
                 }
                 place.rounds++;
@@ -170,8 +164,7 @@ test("short signals while land with redstone on it is unloaded", async (t) => {
     }
     t.log("signals of", lengths, "ticks, while land was unloaded", land.state.times, "times:", sums);
     t.log("missed:", missed, "still open:", stuck);
-    t.log("PROBE power before the signal: heard, missed", raws);
-    t.equal(Object.entries(missed).filter(([name, [, , , ...long]]) => !name.startsWith("m:") && long.some((n) => n > 0)).map(([name]) => name).join("; "), "", "long signals missed");
+    t.equal(Object.entries(missed).filter(([name]) => !name.startsWith("m:")).map(([name, all]) => `${name} ${all}`).join("; "), "", "signals missed");
     t.equal(Object.keys(stuck).filter((name) => !name.startsWith("m:")).join("; "), "", "what stays open");
 }, { ticks: 6000, alone: true });
 
@@ -212,49 +205,35 @@ test("a clock that isn't meant for doors, trapdoors and gates leaves them alone"
 
 test("what many doors and trapdoors cost", async (t) => {
     const lever = { lever_direction: "up_north_south", open_bit: true };
-    const beside = (x, z) => t.set(x, 0, z + 1, "minecraft:lever", lever), through = (x, z) => { t.set(x, 0, z + 1, "minecraft:stone"); t.set(x, 0, z + 2, "minecraft:lever", { ...lever, lever_direction: "south" }); };
+    const beside = (x, z) => t.set(x, 0, z + 1, "minecraft:lever", lever), through = (x, z, on = true) => { t.set(x, 0, z + 1, "minecraft:stone"); t.set(x, 0, z + 2, "minecraft:lever", { lever_direction: "south", open_bit: on }); };
     const scenes = {
         "nothing": [], "closed trapdoors of the game": [`${POPLAR}trapdoor`], "closed trapdoors": [`${COFFEE}trapdoor`], "closed doors": [`${COFFEE}door`],
         "trapdoors of the game beside a lever": [`${POPLAR}trapdoor`, beside], "trapdoors beside a lever": [`${COFFEE}trapdoor`, beside],
         "doors of the game behind a stone with a lever": [`${POPLAR}door`, through], "doors behind a stone with a lever": [`${COFFEE}door`, through], "resistors beside a lever": [`${Q}resistor`, beside],
+        "doors of the game that were open": [`${POPLAR}door`, through, true], "doors that were open": [`${COFFEE}door`, through, true],
     };
     // The server never rests meanwhile, so that each tick takes as long as everything in it
     const BUSY = 50, TICKS = 100, cost = {};
-    for (const [name, [kind, signal]] of Object.entries(scenes)) {
-        let n = 0;
-        if (kind) for (let x = -38; x <= 36; x += 3) for (let z = -38; z <= 34; z += 4) {
+    for (const [name, [kind, signal, isOver]] of Object.entries(scenes)) {
+        const places = [];
+        if (kind) for (let x = -38; x <= 36; x += 3) for (let z = -38; z <= 34; z += 4) places.push([x, z]);
+        for (const [x, z] of places) {
             stand(t, x, z, kind);
             signal?.(x, z);
-            n++;
         }
-        await t.wait(60);
+        await t.wait(30);
+        if (isOver) for (const [x, z] of places) signal(x, z, false);
+        await t.wait(30);
         const start = Date.now();
         for (let i = 0; i < TICKS; i++) {
             for (const until = Date.now() + BUSY; Date.now() < until;);
             await t.wait(1);
         }
-        cost[name] = { n, ms: Math.round(((Date.now() - start) / TICKS - BUSY) * 100) / 100 };
+        cost[name] = { n: places.length, ms: Math.round(((Date.now() - start) / TICKS - BUSY) * 100) / 100 };
         t.fill(-39, 0, -39, 39, 1, 39, "minecraft:air");
         await t.wait(20);
     }
     t.log("milliseconds of each tick:", cost);
+    const least = cost.nothing.ms;
+    t.equal(Object.entries(cost).filter(([, { ms }]) => ms > least + 8).map(([name, { ms }]) => `${name}: ${ms} instead of ${least}`).join("; "), "", "milliseconds of each tick");
 }, { ticks: 4000, alone: true });
-
-test("probe of power", async (t) => {
-    const kinds = [...WOODS, `${Q}resistor`, `${M}copper_bulb`];
-    for (const [i, kind] of kinds.entries()) {
-        const x = i * 4 - 16, seen = [], look = () => seen.push(`${t.block(x, 0, 0).getRedstonePower()}`);
-        stand(t, x, 0, kind);
-        look();
-        for (let n = 0; n < 8; n++) { await t.wait(1); look(); }
-        seen.push("on");
-        t.set(x, 0, 1, "minecraft:redstone_block");
-        look();
-        for (let n = 0; n < 8; n++) { await t.wait(1); look(); }
-        seen.push("off");
-        t.set(x, 0, 1, "minecraft:air");
-        look();
-        for (let n = 0; n < 12; n++) { await t.wait(1); look(); }
-        t.log(kind, seen.join(" "));
-    }
-});
