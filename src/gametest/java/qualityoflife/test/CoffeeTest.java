@@ -6,14 +6,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.TreeMap;
 import java.util.UUID;
 import java.util.stream.IntStream;
 
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
-import net.fabricmc.fabric.api.registry.FlammableBlockRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
@@ -51,8 +49,6 @@ import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
-import net.minecraft.world.item.enchantment.Enchantment;
-import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
@@ -61,9 +57,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ComposterBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.BlockHitResult;
@@ -228,107 +222,9 @@ public class CoffeeTest {
 		helper.assertTrue(sun(helper).equals(List.of(sun)), when + " it had " + sun(helper) + " ticks of sun instead of " + sun);
 	}
 
-	// The bush
-
-	private static ItemStack enchanted(GameTestHelper helper, Item item, ResourceKey<Enchantment> enchantment, int level) {
-		ItemStack stack = new ItemStack(item);
-		stack.enchant(helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(enchantment), level);
-		return stack;
-	}
-
-	/** How often how many berries drop in 400 tries. */
-	private static Map<Integer, Integer> berries(GameTestHelper helper, ItemStack tool) {
-		Map<Integer, Integer> counts = new TreeMap<>();
-
-		for (int i = 0; i < 400; i++) {
-			List<ItemStack> drops = Block.getDrops(Coffee.COFFEE_BUSH.defaultBlockState(), helper.getLevel(), helper.absolutePos(PLACE), null, null, tool);
-			helper.assertTrue(drops.stream().allMatch(stack -> stack.is(BERRIES)), tool + " gave " + drops);
-			counts.merge(drops.stream().mapToInt(ItemStack::getCount).sum(), 1, Integer::sum);
-		}
-
-		return counts;
-	}
-
-	@GameTest
-	public void bushDropsBerriesOrItself(GameTestHelper helper) {
-		Map<Integer, Integer> bare = berries(helper, ItemStack.EMPTY);
-		Map<Integer, Integer> lucky = berries(helper, enchanted(helper, Items.IRON_HOE, Enchantments.FORTUNE, 3));
-		System.out.println("COFFEE bushes drop " + bare + " berries, and with Fortune III " + lucky);
-		helper.assertTrue(bare.keySet().equals(Set.of(2, 3)), "By hand: " + bare);
-		helper.assertTrue(lucky.keySet().equals(Set.of(2, 3, 4, 5, 6)), "With Fortune III: " + lucky);
-
-		for (ItemStack tool : List.of(new ItemStack(Items.SHEARS), enchanted(helper, Items.IRON_HOE, Enchantments.SILK_TOUCH, 1))) {
-			List<ItemStack> drops = Block.getDrops(Coffee.COFFEE_BUSH.defaultBlockState(), helper.getLevel(), helper.absolutePos(PLACE), null, null, tool);
-			helper.assertTrue(drops.size() == 1 && drops.getFirst().is(Coffee.COFFEE_BUSH.asItem()) && drops.getFirst().getCount() == 1, tool + " gave " + drops);
-		}
-
-		helper.succeed();
-	}
-
-	@GameTest
-	public void bushGrowsWhereOtherBushesDo(GameTestHelper helper) {
-		Reader player = player(helper, new ItemStack(Coffee.COFFEE_BUSH, 64));
-
-		for (Block block : List.of(Blocks.GRASS_BLOCK, Blocks.DIRT, Blocks.COARSE_DIRT, Blocks.PODZOL, Blocks.MUD, Blocks.STONE, Blocks.SAND, Blocks.OAK_PLANKS)) {
-			ground(helper, block);
-			helper.setBlock(PLACE, Blocks.AIR);
-			click(helper, player, PLACE.below());
-			boolean grows = block != Blocks.STONE && block != Blocks.SAND && block != Blocks.OAK_PLANKS;
-			helper.assertTrue(helper.getBlockState(PLACE).is(Coffee.COFFEE_BUSH) == grows, "On " + block);
-		}
-
-		leave(player);
-		helper.succeed();
-	}
-
-	@GameTest
-	public void bushIsSoft(GameTestHelper helper) {
-		ground(helper, Blocks.GRASS_BLOCK);
-		helper.setBlock(PLACE, Coffee.COFFEE_BUSH);
-		ServerLevel level = helper.getLevel();
-		BlockPos pos = helper.absolutePos(PLACE);
-		BlockState bush = level.getBlockState(pos);
-		helper.assertTrue(bush.getCollisionShape(level, pos).isEmpty() && bush.isPathfindable(PathComputationType.LAND), "Nobody can walk through it");
-		helper.assertTrue(bush.getDestroySpeed(level, pos) == 0.0F, "It does not break at once");
-		helper.assertTrue(FlammableBlockRegistry.getDefaultInstance().get(Coffee.COFFEE_BUSH).getBurnOdds() > 0, "It does not burn");
-
-		Reader player = player(helper, new ItemStack(Items.STONE, 2));
-		player.gameMode.useItemOn(player, level, player.getMainHandItem(), InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atBottomCenterOf(pos).add(0.0, 0.9, 0.0), Direction.UP, pos, false));
-		helper.assertTrue(level.getBlockState(pos) == bush, "A block replaced it");
-		player.gameMode.destroyBlock(pos);
-		leave(player);
-		helper.assertTrue(level.getBlockState(pos).isAir(), "It is still there");
-		helper.assertTrue(items(helper).getOrDefault(BERRIES, 0) >= 2, "It left " + items(helper));
-		helper.succeed();
-	}
-
-	@GameTest(maxTicks = 100)
-	public void waterAndExplosionsBreakIt(GameTestHelper helper) {
-		ground(helper, Blocks.GRASS_BLOCK);
-		BlockPos second = new BlockPos(6, 1, 6);
-		BlockPos third = new BlockPos(0, 1, 7);
-		helper.setBlock(PLACE, Coffee.COFFEE_BUSH);
-		helper.setBlock(second, Coffee.COFFEE_BUSH);
-		helper.setBlock(third, Coffee.COFFEE_BUSH);
-		helper.startSequence().thenExecute(() -> {
-			Vec3 middle = helper.absoluteVec(new Vec3(6.5, 2.5, 6.5));
-			helper.getLevel().explode(null, middle.x, middle.y, middle.z, 1.5F, Level.ExplosionInteraction.TNT);
-			helper.assertBlockPresent(Blocks.AIR, second);
-			helper.assertTrue(items(helper).getOrDefault(BERRIES, 0) >= 2, "The explosion left " + items(helper));
-			clearItems(helper);
-			helper.setBlock(third.below(), Blocks.AIR);
-			helper.assertBlockPresent(Blocks.AIR, third);
-			clearItems(helper);
-			helper.setBlock(PLACE.west(), Blocks.WATER);
-		}).thenExecuteAfter(30, () -> {
-			helper.assertTrue(helper.getBlockState(PLACE).is(Blocks.WATER), "The water stopped");
-			helper.assertTrue(items(helper).getOrDefault(BERRIES, 0) >= 2, "The water left " + items(helper));
-		}).thenSucceed();
-	}
-
 	@GameTest
 	public void everythingOfItRots(GameTestHelper helper) {
-		for (Item item : List.of(BERRIES, LIGHT, MID, DARK, Coffee.COFFEE_BUSH.asItem())) {
+		for (Item item : List.of(BERRIES, LIGHT, MID, DARK)) {
 			helper.setBlock(PLACE, Blocks.COMPOSTER);
 			ItemStack stack = new ItemStack(item, 64);
 

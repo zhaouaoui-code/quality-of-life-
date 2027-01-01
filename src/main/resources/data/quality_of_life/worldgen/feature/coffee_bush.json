@@ -1,6 +1,0 @@
-{
-  "type": "minecraft:simple_block",
-  "to_place": {
-    "id": "quality_of_life:coffee_bush"
-  }
-}

@@ -4,8 +4,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
-import java.util.TreeMap;
 import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 
@@ -39,8 +37,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
-import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
@@ -51,16 +47,15 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.storage.TagValueInput;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 import qualityoflife.coffee.Coffee;
+import qualityoflife.coffee.CoffeeWood;
 import qualityoflife.coffee.PanBlockEntity;
 import qualityoflife.coffee.Roast;
 
-/** Finds coffee bushes, dries the berries for nine days, makes coffee, runs with it, and pans for gold in a mesa. */
+/** Dries the berries for nine days, makes coffee, runs with it, and pans for gold in a mesa. */
 public class CoffeePlaythroughTest extends Playthrough {
 	private static final int DAY = 24000;
 	private static final int NOON = 6000;
@@ -98,8 +93,7 @@ public class CoffeePlaythroughTest extends Playthrough {
 			// Or the game would tell about new recipes in every film.
 			command("recipe give @p *");
 			context.waitTicks(150);
-			step("bushes in a savanna", this::visitSavanna);
-			step("picking berries", this::pickBerries);
+			step("a savanna", this::visitSavanna);
 			step("items", this::photographItems);
 			step("holding the pan", this::hold);
 			step("placing and filling the pan", this::fillPan);
@@ -109,7 +103,6 @@ public class CoffeePlaythroughTest extends Playthrough {
 			step("crafting", this::craft);
 			step("drinking", this::drink);
 			step("running", this::run);
-			step("bushes in a jungle", this::visitJungle);
 			step("gold in a mesa", this::panInMesa);
 			step("gold in a desert", this::panInDesert);
 		}
@@ -229,105 +222,8 @@ public class CoffeePlaythroughTest extends Playthrough {
 		return level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, pos);
 	}
 
-	// Bushes
-
-	/** All bushes in the loaded chunks around the player, and how they are spread. */
-	private List<BlockPos> countBushes(String name, Predicate<Holder<Biome>> biome) {
-		return onServer(level -> {
-			List<BlockPos> bushes = new ArrayList<>();
-			Map<Integer, Integer> chunks = new TreeMap<>();
-			ChunkPos middle = player().chunkPosition();
-
-			for (int x = -7; x <= 7; x++) {
-				for (int z = -7; z <= 7; z++) {
-					BlockPos corner = new ChunkPos(middle.x() + x, middle.z() + z).getWorldPosition();
-
-					if (!List.of(corner, corner.offset(15, 0, 0), corner.offset(0, 0, 15), corner.offset(15, 0, 15)).stream().allMatch(pos -> biome.test(level.getBiome(top(level, pos))))) {
-						continue;
-					}
-
-					int count = 0;
-
-					for (BlockPos column : BlockPos.betweenClosed(corner, corner.offset(15, 0, 15))) {
-						BlockPos pos = top(level, column);
-
-						if (level.getBlockState(pos).is(Coffee.COFFEE_BUSH)) {
-							count++;
-							bushes.add(pos.immutable());
-						}
-					}
-
-					chunks.merge(count, 1, Integer::sum);
-				}
-			}
-
-			int all = chunks.values().stream().mapToInt(Integer::intValue).sum();
-			int with = all - chunks.getOrDefault(0, 0);
-			System.out.println("PLAYTHROUGH measured: " + bushes.size() + " bushes in " + all + " chunks of the " + name + ", in " + with + " chunks there are some: " + chunks);
-			check(all >= 30, "Only " + all + " chunks belong to the " + name);
-			check(with * 4 >= all && with * 4 <= all * 3, "They are in " + with + " of " + all + " chunks");
-			return bushes;
-		});
-	}
-
-	private record View(Vec3 camera, Vec3 target, int bushes) {
-	}
-
-	private boolean isFree(ServerLevel level, Vec3 camera, Vec3 target, ClipContext.Block what) {
-		HitResult hit = level.clip(new ClipContext(camera, target, what, ClipContext.Fluid.ANY, player()));
-		return hit.getType() == HitResult.Type.MISS || hit.getLocation().closerThan(target, 0.7);
-	}
-
-	/** From where most bushes can be seen, this far away and this high above them. */
-	private View look(List<BlockPos> bushes, double distance, double height) {
-		View best = onServer(level -> {
-			View view = null;
-
-			for (BlockPos bush : bushes) {
-				Vec3 target = Vec3.atBottomCenterOf(bush).add(0.0, 0.5, 0.0);
-
-				for (int angle = 0; angle < 360; angle += 30) {
-					Vec3 camera = target.add(new Vec3(0.0, height, distance).yRot((float) Math.toRadians(angle)));
-
-					if (isFree(level, camera, target, ClipContext.Block.OUTLINE) && BlockPos.betweenClosedStream(AABB.ofSize(camera, 2.0, 2.0, 2.0)).allMatch(pos -> level.getBlockState(pos).isAir())) {
-						int others = (int) bushes.stream().filter(other -> other.closerThan(bush, 6.0) && isFree(level, camera, Vec3.atCenterOf(other), ClipContext.Block.COLLIDER)).count();
-
-						if (view == null || others > view.bushes) {
-							view = new View(camera, target, others);
-						}
-					}
-				}
-			}
-
-			return view;
-		});
-		check(best != null, "Every bush is hidden");
-		return best;
-	}
-
-	private void photographBushes(String name, List<BlockPos> bushes) {
-		noon();
-		View near = look(bushes, 4.0, 1.6);
-		watch(near.camera, near.target);
-		photograph(name + "-near");
-		View above = look(bushes, 0.5, 6.0);
-		watch(above.camera, above.target);
-		photograph(name + "-from-above");
-		View far = look(bushes, 17.0, 7.0);
-		watch(far.camera, far.target);
-		photograph(name + "-from-far-away");
-	}
-
 	private void visitSavanna() {
-		BlockPos savanna = find("savanna", biome -> biome.is(Biomes.SAVANNA));
-		List<BlockPos> bushes = countBushes("savanna", biome -> biome.is(BiomeTags.IS_SAVANNA));
-		photographBushes("coffee-bushes-in-a-savanna", bushes);
-		this.place = flatGround(bushes.stream().min(Comparator.comparingDouble(savanna::distSqr)).orElse(savanna), 50, state -> state.is(Blocks.GRASS_BLOCK));
-	}
-
-	private void visitJungle() {
-		find("jungle", biome -> biome.is(Biomes.JUNGLE));
-		photographBushes("coffee-bushes-in-a-jungle", countBushes("jungle", biome -> biome.is(BiomeTags.IS_JUNGLE)));
+		this.place = flatGround(find("savanna", biome -> biome.is(Biomes.SAVANNA)), 50, state -> state.is(Blocks.GRASS_BLOCK));
 	}
 
 	/** On top of the ground in the savanna. */
@@ -342,30 +238,10 @@ public class CoffeePlaythroughTest extends Playthrough {
 		noon();
 		server(level -> {
 			level.setBlockAndUpdate(this.place.above(), Blocks.AIR.defaultBlockState());
-			level.setBlockAndUpdate(this.place.above().east(2), Coffee.COFFEE_BUSH.defaultBlockState());
-			level.setBlockAndUpdate(this.place.above().offset(1, 0, 2), Coffee.COFFEE_BUSH.defaultBlockState());
+			level.setBlockAndUpdate(this.place.above().east(2), CoffeeWood.SAPLING.defaultBlockState());
+			level.setBlockAndUpdate(this.place.above().offset(1, 0, 2), CoffeeWood.SAPLING.defaultBlockState());
 		});
 		noon();
-	}
-
-	private void pickBerries() {
-		clear();
-		stand(at(0.0, 0.0, -0.2), at(1.0, 0.5, 2.0));
-		this.frames = 0;
-		roll("coffee-picking-berries", 8);
-		context.getInput().pressKey(options -> options.keyAttack);
-		roll("coffee-picking-berries", 14);
-		lookAt(at(2.0, 0.5, 0.0));
-		roll("coffee-picking-berries", 8);
-		context.getInput().pressKey(options -> options.keyAttack);
-		roll("coffee-picking-berries", 8);
-		context.getInput().holdKey(options -> options.keyUp);
-		roll("coffee-picking-berries", 10);
-		context.getInput().releaseKey(options -> options.keyUp);
-		roll("coffee-picking-berries", 14);
-		int berries = onServer(level -> player().getInventory().countItem(BERRIES));
-		System.out.println("PLAYTHROUGH measured: two bushes gave " + berries + " berries");
-		check(berries >= 2 && berries <= 6, "Two bushes gave " + berries);
 	}
 
 	// Items
@@ -389,7 +265,7 @@ public class CoffeePlaythroughTest extends Playthrough {
 		items.add(Items.SWEET_BERRIES);
 		items.add(Items.COCOA_BEANS);
 		items.addAll(Coffee.DRINKS.values());
-		items.addAll(List.of(Coffee.COFFEE_BUSH.asItem(), Coffee.PAN.asItem(), Items.BRUSH, Items.DAYLIGHT_DETECTOR, Items.SHORT_GRASS));
+		items.addAll(List.of(CoffeeWood.SAPLING.asItem(), Coffee.PAN.asItem(), Items.BRUSH, Items.DAYLIGHT_DETECTOR, Items.SHORT_GRASS));
 		server(level -> {
 			SimpleContainer container = new SimpleContainer(27);
 
@@ -414,7 +290,7 @@ public class CoffeePlaythroughTest extends Playthrough {
 		server(level -> {
 			double x = -1.6;
 
-			for (Item item : List.of(Coffee.PAN.asItem(), BERRIES, DARK, Coffee.DRINKS.get(Roast.DARK), Coffee.COFFEE_BUSH.asItem())) {
+			for (Item item : List.of(Coffee.PAN.asItem(), BERRIES, DARK, Coffee.DRINKS.get(Roast.DARK), CoffeeWood.SAPLING.asItem())) {
 				Vec3 pos = at(x, 0.1, 2.0);
 				ItemEntity drop = new ItemEntity(level, pos.x, pos.y, pos.z, new ItemStack(item), 0.0, 0.0, 0.0);
 				drop.setNeverPickUp();
@@ -427,7 +303,7 @@ public class CoffeePlaythroughTest extends Playthrough {
 	}
 
 	private void hold() {
-		for (Item item : List.of(Coffee.PAN.asItem(), Coffee.DRINKS.get(Roast.DARK), BERRIES, Coffee.COFFEE_BUSH.asItem())) {
+		for (Item item : List.of(Coffee.PAN.asItem(), Coffee.DRINKS.get(Roast.DARK), BERRIES, CoffeeWood.SAPLING.asItem())) {
 			String name = "coffee-holding-" + new ItemStack(item).getItem().toString().replaceAll(".*:", "").replace('_', '-');
 			clear();
 			stand(at(0.0, 0.0, 0.0), at(0.0, 1.3, 4.0), new ItemStack(item, 2));
@@ -725,7 +601,7 @@ public class CoffeePlaythroughTest extends Playthrough {
 					level.setBlock(road(x, -1, z), Blocks.GRASS_BLOCK.defaultBlockState(), Block.UPDATE_CLIENTS);
 
 					if (Math.abs(x) > 1 && random.nextInt(5) == 0) {
-						level.setBlock(road(x, 0, z), (random.nextInt(8) == 0 ? Coffee.COFFEE_BUSH : Blocks.SHORT_GRASS).defaultBlockState(), Block.UPDATE_CLIENTS);
+						level.setBlock(road(x, 0, z), Blocks.SHORT_GRASS.defaultBlockState(), Block.UPDATE_CLIENTS);
 					}
 				}
 			}
@@ -734,8 +610,12 @@ public class CoffeePlaythroughTest extends Playthrough {
 		for (int z = 10; z < 320; z += 24) {
 			BlockPos left = road(8, 0, z);
 			BlockPos right = road(-8, 0, z + 12);
+			BlockPos coffee = road(-5, 0, z + 4);
+			BlockPos moreCoffee = road(5, 0, z + 15);
 			command("place feature minecraft:acacia %d %d %d".formatted(left.getX(), left.getY(), left.getZ()));
 			command("place feature minecraft:acacia %d %d %d".formatted(right.getX(), right.getY(), right.getZ()));
+			command("place feature quality_of_life:coffee_tree %d %d %d".formatted(coffee.getX(), coffee.getY(), coffee.getZ()));
+			command("place feature quality_of_life:coffee_tree %d %d %d".formatted(moreCoffee.getX(), moreCoffee.getY(), moreCoffee.getZ()));
 		}
 
 		context.waitTicks(20);
