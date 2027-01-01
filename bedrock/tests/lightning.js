@@ -421,18 +421,23 @@ test("resistors count every quick signal, like copper bulbs", async (t) => {
     }
     await t.wait(20);
     const isOpen = ([, x, z, ours]) => (ours ? state(t.block(x, 0, z), "open") : t.block(x, 0, z).permutation.getState("lit")), sums = kinds.map(() => 0);
+    let seen = [];
+    const power = (x, z) => t.block(x, 0, z).getRedstonePower() ?? "-";
+    const trace = () => { const r = [1, 9].map((i) => places[i * 2 + 1]).map((place) => `${power(place[1], place[2] + 2)},${power(place[1], place[2] + 1)},${power(place[1], place[2])},${state(t.block(place[1], 0, place[2]), "powered") ? "P" : "p"}${isOpen(place) ? "O" : "o"}`).join(" ") + (isOpen(places[2]) ? "B" : "b"); seen.push(r); };
     for (let round = 0; round < 60; round++) {
+        seen = [];
         const pulses = 1 + round % 3, length = 2 + round % 5, before = places.map(isOpen);
         for (let i = 0; i < pulses * 2; i++) {
             for (const [kind, x, z] of places) give(kind, x, z, i % 2 === 0);
-            await t.wait(length);
+            for (let k = 0; k < length; k++) { await t.wait(1); trace(); }
         }
-        await t.wait(14);
+        for (let k = 0; k < 14; k++) { await t.wait(1); trace(); }
         const turned = places.map((place, i) => isOpen(place) !== before[i]);
+        if (round === 15 || places.some((_, i) => i % 2 === 0 && turned[i] !== turned[i + 1])) t.log("round", round, seen.join(" | "));
         for (let i = 0; i < places.length; i += 2) {
             const [kind] = places[i];
             if (turned[i]) sums[kind]++;
-            if (turned[i] !== turned[i + 1]) (missed[kinds[kind]] ??= []).push(`${pulses} of ${length}`);
+            if (turned[i] !== turned[i + 1]) (missed[kinds[kind]] ??= []).push(`${pulses} of ${length} in round ${round} bulb ${turned[i]}`);
         }
     }
     t.log("times that bulbs changed in 60 rounds:", sums, "unlike them:", missed);
