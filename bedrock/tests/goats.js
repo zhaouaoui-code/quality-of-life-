@@ -232,6 +232,61 @@ test("ramming creepers", async (t) => {
     t.ok(t.health(one) >= 20, "it is hurt");
 }, { ticks: 4600 });
 
+for (const number of [1, 2, 3, 4]) test(`TRIAL creepers ${number}`, async (t) => {
+    const p = t.player(0, 0, 0), died = new Set();
+    const death = world.afterEvents.entityDie.subscribe(({ deadEntity }) => void died.add(deadEntity.id));
+    t.cleanup.push(() => world.afterEvents.entityDie.unsubscribe(death));
+    await t.wait(20);
+    const one = await own(t, p, await goat(t, -2, 0)), list = hurts(t);
+    protect(p);
+    for (let i = 0; i < 8; i++) {
+        const daze = i % 2 ? 110 : 80, id = `${number}/${i}`;
+        p.teleport(t.at(0.5, 0, 0.5));
+        const creeper = t.spawn("minecraft:creeper", i % 4 < 2 ? 8 : 4, 0, 0), key = creeper.id, near = [], start = system.currentTick, way = [];
+        list.length = 0;
+        let seen = 0, close = 0;
+        for (let j = 0; j < 600 && creeper.isValid; j++) {
+            await t.wait(1);
+            for (; seen < list.length; seen++) if (list[seen].by === "goat") {
+                near.push(`${list[seen].tick - start}:${close}`);
+                close = 0;
+                if (creeper.isValid && daze > 80) system.runTimeout(() => creeper.isValid && creeper.addEffect("slowness", daze, { amplifier: 3, showParticles: false }), 2);
+            }
+            if (!creeper.isValid) break;
+            if (distance(creeper, p) < 3) close++;
+            if (j % 10 === 0) way.push(`${j} p${distance(creeper, p).toFixed(1)} g${distance(creeper, one).toFixed(1)} ${state(one)}`);
+        }
+        t.log("DAZE", daze, id, "ticks near before each ram", near.join(" "), creeper.isValid ? "LEFT" : died.has(key) ? "killed" : `EXPLODED after ${close} ${JSON.stringify(way.slice(-16))}`);
+        if (creeper.isValid) creeper.remove();
+        await t.wait(100);
+    }
+}, { ticks: 6400 });
+
+for (const number of [1, 2]) test(`TRIAL piglins ${number}`, async (t) => {
+    const p = t.player(0, 0, 0);
+    await t.wait(20);
+    const list = hurts(t);
+    for (let i = 0; i < 14; i++) {
+        const one = await own(t, p, await goat(t, -2, 0)), other = t.spawn("minecraft:zombie_pigman", 2, 0, 0), way = [];
+        list.length = 0;
+        await t.wait(6);
+        protect(p, other);
+        await t.wait(3);
+        await hit(t, p, other);
+        const hits = () => rams(list).some((ram) => ram.entity.id === other.id);
+        let j = 0;
+        for (; j < 300 && !hits(); j++) {
+            await t.wait(1);
+            if (j % 10 === 0) way.push(one.isValid && other.isValid ? `${j} g${distance(one, other).toFixed(1)} p${distance(p, other).toFixed(1)} ${state(one)} ${one.target?.typeId.slice(10)} ${other.target?.typeId.slice(10)}` : `${j} ${one.isValid} ${other.isValid}`);
+        }
+        t.log("PIGLIN", `${number}/${i}`, hits() ? `after ${j}` : "NEVER", "baby", other.isValid && other.hasComponent("minecraft:is_baby"), hits() && j < 60 ? "" : way, list.map((hurt) => `${hurt.by} > ${hurt.who} ${hurt.damage}`).join(", "));
+        if (other.isValid) other.remove();
+        if (one.isValid) one.remove();
+        p.teleport(t.at(0.5, 0, 0.5));
+        await t.wait(20);
+    }
+}, { ticks: 6000 });
+
 test("enemies always fly as far", async (t) => {
     const p = t.player(4, 0, -2);
     await t.wait(20);
