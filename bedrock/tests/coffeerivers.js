@@ -283,9 +283,10 @@ test("rivers without metal, and water that is no river", async (t) => {
 test("the edges of rivers in deserts and mesas", async (t) => {
     // As high as the sea, where the game puts its rivers
     const sea = 62 - t.at(0, 0, 0).y, high = sea + 1;
-    for (const [x, z, size, biome] of [[-40, -40, 80, "desert"], [-4, 0, 8, "river"], [4, -8, 24, "mesa"], [-4, 8, 8, "plains"], [-4, -8, 8, "ocean"]]) pretend(t, x, z, size, biome);
-    t.fill(-32, sea - 1, -10, 14, sea, 17, "minecraft:stone");
-    t.fill(-31, sea, -9, 13, sea, 16, "minecraft:water");
+    for (const [x, z, size, biome] of [[-40, -40, 80, "desert"], [18, 0, 8, "river"], [26, -8, 24, "mesa"], [18, 8, 8, "plains"], [18, -16, 8, "ocean"]]) pretend(t, x, z, size, biome);
+    t.fill(-37, sea - 1, -17, 35, sea, 17, "minecraft:stone");
+    // A river far into the desert, a bay of the sea, and a pool beside the river
+    for (const [x1, z1, x2, z2] of [[-36, 1, 34, 6], [6, -16, 25, 0], [18, 7, 25, 15], [2, 11, 12, 15]]) t.fill(x1, sea, z1, x2, sea, z2, "minecraft:water");
     // and some that somebody has poured one block higher
     t.fill(-16, sea, -9, -10, high, -4, "minecraft:stone");
     t.fill(-15, high, -8, -11, high, -5, "minecraft:water");
@@ -294,8 +295,9 @@ test("the edges of rivers in deserts and mesas", async (t) => {
     const player = t.player(0, high + 1, 3);
     await t.wait(10);
     for (const [where, x, y, z, deposit] of [
-        ["in the river", 0, sea, 3, "mesa"], ["at the edge in the desert", -10, sea, 3, "desert"], ["at the edge in the mesa", 9, sea, 3, "mesa"], ["far from the river in the desert", -27, sea, 3, undefined],
-        ["poured above the river", -13, high, -6, undefined], ["in plains at the river", 0, sea, 12, undefined], ["in the sea at the river", 0, sea, -6, undefined],
+        ["in the river", 20, sea, 3, "mesa"], ["at the edge in the desert", 12, sea, 3, "desert"], ["at the edge in the mesa", 31, sea, 3, "mesa"], ["a long way into the desert", -25, sea, 3, "desert"],
+        ["too far into the desert", -34, sea, 3, undefined], ["in a pool beside the river", 7, sea, 13, undefined], ["poured above the river", -13, high, -6, undefined],
+        ["in plains at the river", 21, sea, 12, undefined], ["in the sea at the river", 21, sea, -12, undefined], ["in the desert at the sea", 12, sea, -12, undefined],
     ]) {
         await stand(t, player, [x + 0.5, y, z - 0.9], [x + 0.5, y + 0.89, z + 0.5]);
         const before = await at(x, y, z);
@@ -306,12 +308,54 @@ test("the edges of rivers in deserts and mesas", async (t) => {
             await letGo();
         } else await click(t, player, t.at(x, y - 1, z));
         t.equal(`${before.scoops - (await at(x, y, z)).scoops} ${t.block(x, y, z).typeId} ${pansOf(t, player)}`, deposit ? "1 minecraft:water 5" : `0 ${PAN} 4`, `${where}: scoops, the water and the pans`);
-        t.equal((await ask(t, { player: player.name, glints: 200 })).glints.every(({ at: { y: height } }) => Math.abs(height - t.at(0, sea, 0).y - 0.92) < 0.01), true, `${where}: glints only on the river`);
+        const { glints } = await ask(t, { player: player.name, glints: 200 });
+        t.ok(glints.every(({ at: { y: height } }) => Math.abs(height - t.at(0, sea, 0).y - 0.92) < 0.01), `${where}: glints only on the river`);
+        if (deposit) t.ok(glints.length > 20, `${where}: ${glints.length} glints`);
         player.getComponent("minecraft:inventory").container.clearAll();
     }
-    t.equal(`${(await at(-7, sea, 3)).scoops} ${(await at(-3, sea, 3)).scoops}`, `${WHOLE - 1} ${WHOLE - 1}`, "the edge and the river beside it share their scoops");
-    t.equal((await ask(t, { dimension: t.dimension.id, ...t.at(-10, sea - 1, 3) })).deposit, undefined, "below the surface of the edge");
-}, { ticks: 900 });
+    t.equal(`${(await at(15, sea, 3)).scoops} ${(await at(19, sea, 3)).scoops}`, `${WHOLE - 2} ${WHOLE - 2}`, "the edge and the river beside it share their scoops");
+    t.equal((await at(12, sea - 1, 3)).deposit, undefined, "below the surface of the edge");
+}, { ticks: 1200 });
+
+test("clicks at a river from far away", async (t) => {
+    makeRiver(t);
+    await t.wait(5);
+    const player = t.player(-6, SHORE, -3, { mode: GameMode.Creative }), takeUp = () => t.set(-6, WATER - 1, 6, "minecraft:water");
+    await t.wait(10);
+    // Over the river, on the land behind it, the pan is put down
+    t.fill(-8, WATER, 6, -3, WATER, 12, "minecraft:stone");
+    await stand(t, player, ON_SHORE, [-5.5, SHORE, 8.5]);
+    await click(t, player, t.at(-6, WATER, 8));
+    t.equal(`${t.block(-6, SHORE, 8).typeId} ${pansAround(t)}`, `${PAN} 1`, "on the other bank");
+    fillRiver(t);
+    for (const isTouch of [false, true]) {
+        if (isTouch) send("touch", { player: player.name });
+        for (const ground of ["sand", "sandstone"]) for (const high of [1, 3]) {
+            t.set(-6, WATER - 2, 6, `minecraft:${ground}`);
+            t.set(-6, SHORE + high - 1, -4, "minecraft:glass");
+            await stand(t, player, [-5.5, SHORE + high, -3.5], [-5.5, WATER - 1, 6.5]);
+            const eyes = t.relative(player.getHeadLocation()), bed = Math.hypot(eyes.y - (WATER - 1), 6.5 - eyes.z), surface = (bed * (eyes.y - WATER - 0.89)) / (eyes.y - WATER + 1);
+            const what = `${isTouch ? "a tap" : "a click"} at water ${surface.toFixed(1)} blocks away, above ${ground}`;
+            t.ok(surface > 5.5 && surface < 9, what);
+            for (let i = 0; i < 3; i++) {
+                await click(t, player, t.at(-6, WATER - 2, 6));
+                t.equal(`${pansAround(t)} ${pansOf(t, player)}`, "0 5", what);
+            }
+            const letGo = press(t, player);
+            await t.wait(FIND + 8);
+            await letGo();
+            t.equal(`${pansAround(t)} ${pansOf(t, player)} ${await scoopsAt(t, LEFT, 2)} ${(await said(t, player))?.what}`, `0 5 ${WHOLE} undefined`, `${what}, holding the button`);
+            // Whoever sneaks puts it down from there
+            player.isSneaking = true;
+            await t.wait(2);
+            await click(t, player, t.at(-6, WATER - 2, 6));
+            player.isSneaking = false;
+            t.equal(`${t.block(-6, WATER - 1, 6).typeId} ${pansAround(t)}`, `${PAN} 1`, `${what}, sneaking`);
+            takeUp();
+            t.set(-6, SHORE + high - 1, -4, "minecraft:air");
+        }
+    }
+}, { ticks: 1500 });
 
 test("a pan at a lake", async (t) => {
     makeRiver(t, "lake");
