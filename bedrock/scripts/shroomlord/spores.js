@@ -174,7 +174,7 @@ function blowAway(lord, victim, blown) {
         const x = victim.location.x - from.x, z = victim.location.z - from.z, far = Math.max(Math.hypot(x, z), 0.01);
         // The game gives 0.4 blocks per tick for each 1 of it, and looks how heavy somebody is.
         const speed = PUSH / 0.4 * part;
-        gust(victim.dimension, victim.getAABB().center, { x: x / far, z: z / far });
+        gust(victim.dimension, victim.location, { x: x / far, z: z / far });
         push(victim, { x: x / far * speed, z: z / far * speed }, LIFT * part);
     }, mount ? DISMOUNT_TICKS : WIND_TICKS);
 }

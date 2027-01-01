@@ -338,11 +338,12 @@ public class ShroomlordPlaythroughTest extends Playthrough {
 		return kind == MushroomType.WARPED || kind == MushroomType.CRIMSON;
 	}
 
-	/** Two by day, and the others at night. */
+	/** Three by day, and one at night. */
 	private void filmSpores(MushroomType kind) {
 		arena();
-		command("time set " + (isDark(kind) ? "midnight" : "noon"));
 		boolean wind = kind == MushroomType.WARPED;
+		// Someone who flies far away is hard to see at night.
+		command("time set " + (isDark(kind) && !wind ? "midnight" : "noon"));
 		// Only someone who is not frozen can be pushed.
 		Mob victim = onServer(level -> dummy(level, EntityTypes.VILLAGER, wind ? 1.0 : 4.0, 3.5, 90.0F));
 
@@ -355,7 +356,7 @@ public class ShroomlordPlaythroughTest extends Playthrough {
 
 		Vec3 before = onServer(level -> victim.position());
 		Shroomlord lord = onServer(level -> statue(level, -5.5, 3.5, -90.0F));
-		fly(wind ? 1.0 : -0.5, FLOOR + 1.4, wind ? -6.5 : -5.5, 3.0F);
+		fly(wind ? 1.0 : -0.5, FLOOR + 1.4, wind ? -4.8 : -5.5, 3.0F);
 		context.waitTicks(15);
 		server(level -> {
 			lord.setTarget(victim);
@@ -388,7 +389,7 @@ public class ShroomlordPlaythroughTest extends Playthrough {
 		return onServer(level -> count(level, Blocks.MUSHROOM_STEM));
 	}
 
-	/** The other way around: what was seen by day from the side is seen at night here. */
+	/** By day what glows, and the others at night. */
 	private void filmSporesThroughYourEyes(MushroomType kind) {
 		arena();
 		command("time set " + (isDark(kind) ? "noon" : "midnight"));

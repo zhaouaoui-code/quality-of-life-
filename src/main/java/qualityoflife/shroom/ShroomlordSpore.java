@@ -276,7 +276,8 @@ public class ShroomlordSpore extends Projectile {
 		}
 
 		Entity owner = getOwner();
-		Vec3 way = victim.position().subtract(owner == null ? position() : owner.position()).multiply(1.0, 0.0, 1.0);
+		Vec3 start = victim.position();
+		Vec3 way = start.subtract(owner == null ? position() : owner.position()).multiply(1.0, 0.0, 1.0);
 
 		if (way.lengthSqr() < 1.0E-4) {
 			way = getDeltaMovement().multiply(1.0, 0.0, 1.0);
@@ -300,12 +301,11 @@ public class ShroomlordSpore extends Projectile {
 			player.syncVelocity = rode;
 		}
 
-		Vec3 middle = victim.getBoundingBox().getCenter();
-
 		for (int i = 0; i < 14; i++) {
-			Vec3 spot = middle.offsetRandom(this.random, 1.2F);
+			// Around his feet and slower than he is, so that he sees them without looking through them.
+			Vec3 spot = start.add(this.random.nextDouble() - 0.5, 0.5 * this.random.nextDouble(), this.random.nextDouble() - 0.5);
 			// Without a number of them, this is where they fly.
-			level.sendParticles(ParticleTypes.POOF, spot.x, spot.y, spot.z, 0, way.x, 0.1, way.z, 0.3 + 0.5 * this.random.nextDouble());
+			level.sendParticles(ParticleTypes.POOF, spot.x, spot.y, spot.z, 0, way.x, 0.1, way.z, 0.05 + 0.3 * this.random.nextDouble());
 		}
 	}
 

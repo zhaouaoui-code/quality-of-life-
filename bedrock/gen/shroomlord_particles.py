@@ -63,10 +63,10 @@ def build(pack):
         "particle_appearance_tinting": {"color": ["v.particle_random_2 * 0.3 + 0.7"] * 3 + [1]},
         "particle_appearance_lighting": {},
     })
-    # Blown away together with whoever his warped spores hit
-    speed = "(v.particle_random_4 * 9 + 5)"
+    # Around the feet of whoever his warped spores blow away, and slower, so that nobody has to look through it
+    speed = "(v.particle_random_4 * 6 + 1)"
     particle(pack, "shroomlord_gust", {
-        "emitter_rate_instant": {"num_particles": 14}, "emitter_lifetime_once": {"active_time": 1}, "emitter_shape_custom": {"offset": ["Math.random(-0.6, 0.6)"] * 3},
+        "emitter_rate_instant": {"num_particles": 14}, "emitter_lifetime_once": {"active_time": 1}, "emitter_shape_custom": {"offset": ["Math.random(-0.5, 0.5)", "Math.random(0, 0.5)", "Math.random(-0.5, 0.5)"]},
         "particle_initial_speed": [f"v.x * {speed}", "Math.random(0.5, 1.5)", f"v.z * {speed}"],
         "particle_motion_dynamic": {"linear_acceleration": [0, 0.6, 0], "linear_drag_coefficient": 2},
         "particle_lifetime_expression": {"max_lifetime": "0.4 / (v.particle_random_3 * 0.8 + 0.2) + 0.1"},
