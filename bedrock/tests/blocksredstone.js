@@ -155,7 +155,7 @@ test("short signals while land with redstone on it is unloaded", async (t) => {
                     if (!place.heard && isOurs(kind) && way !== "dust" && lengths[place.rounds % lengths.length] < 8 && traced++ < 40) {
                         const a = t.at(x, 0, z);
                         t.log("TRACE missed", name, lengths[place.rounds % lengths.length], "on at", system.currentTick - age + 3, `${a.x} ${a.y} ${a.z}`);
-                        t.dimension.runCommand(`scriptevent quality_of_life:trace minecraft:overworld ${a.x} ${a.y} ${a.z}`);
+                        t.dimension.runCommand(`scriptevent quality_of_life:trace minecraft:overworld ${a.x},${a.y},${a.z}`);
                     }
                     if (!place.heard) (missed[name] ??= lengths.map(() => 0))[place.rounds % lengths.length]++;
                     if (isOurs(kind) && place.raw) { const r = raws[`${place.raw} ${lengths[place.rounds % lengths.length]} ${way}`] ??= [0, 0]; r[place.heard ? 0 : 1]++; }
