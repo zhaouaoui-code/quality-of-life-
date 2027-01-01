@@ -90,6 +90,7 @@ def structure():
     # What stands beside the floor needs ground as well
     for x, z in standing() - floor():
         made.put(x - low[0], 0, z - low[2], "grass_block")
+    made.put(*(PLAN["barista"][axis] - low[axis] for axis in range(3)), full("barista_post"))
     made.entities.append(cafe_barista.entity([PLAN["barista"][axis] - low[axis] + (0 if axis == 1 else 0.5) for axis in range(3)]))
     return made.file()
 
@@ -146,3 +147,4 @@ def build(pack):
     # The same numbers as in scripts/cafe/way.js
     building(pack, "cafe", LOOT, [{"test": "has_biome_tag", "value": "savanna"}], DEPTH, LOWEST_FLOOR, {"salt": 51873320, "spacing": 20, "separation": 8})
     cafe_barista.build(pack)
+    pack.block("barista_post", {"geometry": "minecraft:geometry.full_block", "collision_box": False, "selection_box": False, "material_instances": {"*": {"texture": "coffee_planks"}}, "tick": {"interval_range": [20, 20], "looping": True}, full("barista_post"): {}}, name="Post", hidden=True)

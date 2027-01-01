@@ -25,96 +25,68 @@ test("X four ways", async (t) => {
     t.log("baristas", t.entities(BARISTA).map((e) => [about(e), short(t.relative(e.location))]));
 }, { ticks: 800 });
 
-const shown = (e) => { const s = e.getComponent("minecraft:equippable")?.getEquipment("Mainhand"); return s && `${s.amount} ${s.typeId}`; };
+const WARES = ["minecraft:emerald", `${Q}coffee`, `${Q}light_roast_beans`, `${Q}mid_roast_beans`, `${Q}dark_roast_beans`, `${Q}pan`, `${Q}french_press`, `${Q}coffee_berries`, "minecraft:bread", "minecraft:wheat", "minecraft:carrot", "minecraft:potato", "minecraft:beetroot"];
+const shown = (e) => WARES.filter((item) => { e.addTag("asked"); const n = e.dimension.runCommand(`testfor @e[tag=asked,hasitem={item=${item},location=slot.weapon.mainhand}]`).successCount; e.removeTag("asked"); return n; }).join();
 world.beforeEvents.playerInteractWithEntity.subscribe(({ player, target, itemStack, cancel }) => console.info(`[TEST] note EVENT before ${player.name} ${target.typeId} ${itemStack?.typeId} ${cancel}`));
 world.afterEvents.playerInteractWithEntity.subscribe(({ player, target, itemStack }) => console.info(`[TEST] note EVENT after ${player.name} ${target.typeId} ${itemStack?.typeId}`));
 
-test("X jigsaw", async (t) => {
-    for (let i = 0; i < 4; i++) {
-        const at = t.at(-34 + 20 * i, 160, 0);
-        t.log("placed", world.structureManager.placeJigsawStructure(`${Q}cafe`, t.dimension, at, { ignoreStartHeight: true, includeEntities: true }));
-    }
-    await t.wait(120);
-    t.log("baristas", t.dimension.getEntities({ type: BARISTA, location: t.at(0, 160, 0), maxDistance: 80 }).map((e) => [about(e), short(t.relative(e.location))]));
-    const all = new BlockVolume(t.at(-45, 158, -12), t.at(45, 170, 12));
-    t.log("doors", [...t.dimension.getBlocks(all, { includeTypes: [`${Q}coffee_door`, `${Q}pan`, `${Q}french_press`] }, true).getBlockLocationIterator()].map((p) => { const b = t.dimension.getBlock(p); return [short(t.relative(p)), b.typeId, Object.values(b.permutation.getAllStates()).join(), b.hasScheduledNamedTick?.(`${Q}dry`)]; }));
-}, { ticks: 800 });
-
-test("X trades", async (t) => {
+for (const [who, place] of [["fresh", 0], ["villager", 1], ["rosa", 2]]) test(`X trades ${who}`, async (t) => {
     const player = t.player(0, 0, 3);
-    const one = t.spawn(BARISTA, 0, 0, 0);
+    if (place === 2) world.structureManager.place("mystructure:sold_out_barista", t.dimension, t.at(0, 0, 0), { includeEntities: true });
+    const one = place === 2 ? t.entities(BARISTA)[0] : t.spawn(place ? "minecraft:villager_v2" : BARISTA, 0, 0, 0);
+    if (place === 1) { t.set(0, 0, -2, "minecraft:composter"); }
     await t.wait(110);
-    for (const [item, amount] of [["minecraft:emerald", 10], [`${Q}coffee_berries`, 12], [`${Q}coffee_berries`, 3], [`${Q}mid_roast_beans`, 20], ["minecraft:dirt", 1]]) {
-        t.hold(player, item, amount);
-        for (let i = 0; i < 4; i++) { await t.wait(20); t.log("fresh sees", item, amount, "shows", shown(one)); }
+    player.lookAtEntity(one);
+    const see = async (when) => {
+        for (const [item, amount] of [["minecraft:emerald", 30], ["minecraft:wheat", 40], [`${Q}coffee_berries`, 30], [`${Q}mid_roast_beans`, 30], ["minecraft:dirt", 1]]) {
+            t.hold(player, item, amount);
+            const all = [];
+            for (let i = 0; i < 8; i++) { await t.wait(10); all.push(shown(one)); }
+            t.log(when, item, amount, "shows", all.join("|"), "looks", r(one.getRotation().y));
+        }
+    };
+    await see("first");
+    if (place === 2) {
+        t.log("sold", await look(t, one));
+        one.triggerEvent(`${Q}get_supplies`);
+        await t.wait(40);
+        one.triggerEvent(`${Q}got_supplies`);
+        await t.wait(5);
+        t.log("sold after supplies", await look(t, one));
+        await see("supplied");
     }
-    t.hold(player, "minecraft:emerald", 10);
+    t.hold(player, "minecraft:emerald", 30);
     t.log("click", player.interactWithEntity(one));
     await t.wait(10);
-    player.teleport(t.at(0.5, 0, 2), { facingLocation: one.getHeadLocation() });
-    await t.wait(3);
-    t.log("crosshair", player.getEntitiesFromViewDirection().map((e) => e.entity.typeId), player.interact());
-    await t.wait(10);
-    t.log("sold", await look(t, one));
-}, { ticks: 1200 });
-
-test("X supplies", async (t) => {
-    const player = t.player(0, 0, 3);
-    world.structureManager.place("mystructure:sold_out_barista", t.dimension, t.at(0, 0, 0), { includeEntities: true });
-    await t.wait(110);
-    const [rosa] = t.entities(BARISTA);
-    for (const item of ["minecraft:emerald", `${Q}mid_roast_beans`]) { t.hold(player, item, 20); for (let i = 0; i < 3; i++) { await t.wait(20); t.log("rosa sees", item, "shows", shown(rosa)); } }
-    t.log("sold", await look(t, rosa));
-    rosa.triggerEvent(`${Q}get_supplies`);
-    for (let i = 0; i < 6; i++) { await t.wait(20); t.log("supplied", i, await look(t, rosa), shown(rosa)); }
-    rosa.triggerEvent(`${Q}got_supplies`);
-    await t.wait(5);
-    t.log("supplied", await look(t, rosa));
-    for (const item of ["minecraft:emerald", `${Q}mid_roast_beans`]) { t.hold(player, item, 20); for (let i = 0; i < 3; i++) { await t.wait(20); t.log("rosa sees", item, "shows", shown(rosa)); } }
-}, { ticks: 1200 });
+    await see("after the click");
+}, { ticks: 2400 });
 
 test("X bucket", async (t) => {
     const player = t.player(0, 0, 3);
-    world.structureManager.place("mystructure:sold_out_barista", t.dimension, t.at(0, 0, 0), { includeEntities: true });
-    await t.wait(110);
-    const rosa = t.entities(BARISTA)[0];
-    rosa.getComponent("minecraft:health").setCurrentValue(13);
-    t.log("rosa", about(rosa), await look(t, rosa));
-    t.hold(player, "minecraft:bucket");
-    player.teleport(t.at(0.5, 0, 2), { facingLocation: rosa.getHeadLocation() });
-    await t.wait(5);
-    t.log("interact", player.interact());
-    await t.wait(5);
-    if (t.held(player)?.typeId === "minecraft:bucket") t.log("interactWithEntity", player.interactWithEntity(rosa));
-    await t.wait(5);
-    t.log("held", t.held(player)?.typeId, t.held(player)?.getLore(), t.held(player)?.getDynamicPropertyIds(), "left", t.entities(BARISTA, 500).map((e) => e.nameTag));
-    t.log("structures", world.structureManager.getWorldStructureIds?.());
-    await t.wait(10);
-    t.log("put down", player.useItemOnBlock(t.held(player), t.at(8, -1, 3), "Up"));
-    await t.wait(5);
-    const again = t.entities(BARISTA)[0];
-    t.log("again", again && about(again), again && await look(t, again), t.held(player)?.typeId, "structures", world.structureManager.getWorldStructureIds?.());
-    for (let i = 0; i < 10; i++) { await t.wait(60); t.log("walks", again && short(t.relative(again.location))); }
-}, { ticks: 1400 });
-
-test("X home", async (t) => {
-    t.player(0, 0, 9);
     const one = t.spawn(BARISTA, 0, 0, 0);
     await t.wait(110);
-    for (const [x, event] of [[14, undefined], [-14, "stroll"]]) {
-        one.teleport(t.at(x, 0, 0));
-        if (event) { one.triggerEvent(`${Q}move_out`); one.triggerEvent(`${Q}${event}`); }
-        for (let i = 0; i < 12; i++) { await t.wait(40); t.log("home", x, event ?? "", short(t.relative(one.location))); }
+    for (const item of [undefined, "minecraft:bucket", "minecraft:emerald"]) {
+        if (item) t.hold(player, item); else player.getComponent("minecraft:inventory").container.setItem(0, undefined);
+        await t.wait(3);
+        t.log(item, "interactWithEntity", player.interactWithEntity(one));
+        await t.wait(5);
+        player.teleport(t.at(0.5, 0, 2), { facingLocation: one.getHeadLocation() });
+        await t.wait(3);
+        t.log(item, "interact", player.interact(), player.getEntitiesFromViewDirection().map((e) => e.entity.typeId));
+        await t.wait(5);
     }
 }, { ticks: 1400 });
 
-test("X cafe", async (t) => {
-    world.structureManager.place(`${Q}cafe`, t.dimension, t.at(-4, -1, -3), { includeEntities: true });
+for (const which of ["a", "b", "c", "d"]) for (const place of ["work", "stroll"]) test(`X walks ${which} ${place}`, async (t) => {
+    if (place === "work") world.structureManager.place(`${Q}cafe`, t.dimension, t.at(-4, -1, -3), { includeEntities: false });
     t.player(1, 0, 9);
-    await t.wait(110);
-    const [one] = t.entities(BARISTA);
-    const where = {};
-    for (let i = 0; i < 100; i++) { await t.wait(20); const { x, z } = t.relative(one.location); const key = `${Math.floor(x)},${Math.floor(z)}`; where[key] = (where[key] ?? 0) + 1; }
-    t.log("where", where, about(one));
-    t.log("light", [-2, 0, 2].map((z) => [-2, 0, 2].map((x) => t.dimension.getLightLevel(t.at(x, 0, z)))), "roof", [-3, -1, 0, 1, 2].map((z) => [-4, -2, 0, 2, 4].map((x) => t.dimension.getLightLevel(t.at(x, 4, z)))));
-}, { ticks: 2400 });
+    const one = t.spawn(BARISTA + "_" + which, -1, 0, 1);
+    await t.wait(20);
+    one.triggerEvent(Q + place);
+    for (let part = 0; part < 8; part++) {
+        if (part === 4) one.teleport(place === "work" ? t.at(2, 0, 1) : t.at(14, 0, 1));
+        const where = {};
+        for (let i = 0; i < 40; i++) { await t.wait(10); const { x, z } = t.relative(one.location); const key = `${Math.floor(x)},${Math.floor(z)}`; where[key] = (where[key] ?? 0) + 1; }
+        t.log("part", part, JSON.stringify(where), short(t.relative(one.location)));
+    }
+}, { ticks: 3600 });

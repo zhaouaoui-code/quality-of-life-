@@ -5,7 +5,13 @@ import { forgetBucket, pickUp, picksUp, putDown } from "../cafe/bucket.js";
 import { every } from "../lib/ticks.js";
 import "../cafe/way.js";
 
-system.beforeEvents.startup.subscribe(({ itemComponentRegistry }) => {
+system.beforeEvents.startup.subscribe(({ blockComponentRegistry, itemComponentRegistry }) => {
+    blockComponentRegistry.registerCustomComponent("quality_of_life:barista_post", {
+        onTick: ({ block }) => {
+            console.info(`[TEST] note POST ${JSON.stringify(block.location)}`);
+            block.setType("minecraft:air");
+        },
+    });
     itemComponentRegistry.registerCustomComponent("quality_of_life:barista_bucket", {
         onUseOn: ({ block, blockFace, source }) => {
             const player = world.getAllPlayers().find((one) => one.id === source.id);
@@ -23,3 +29,6 @@ world.beforeEvents.playerInteractWithEntity.subscribe((event) => {
 });
 world.afterEvents.playerLeave.subscribe(({ playerId }) => forgetBucket(playerId));
 every(LOOK_EVERY, lookAfterAll);
+world.afterEvents.dataDrivenEntityTrigger.subscribe(({ entity, eventId }) => {
+    if (eventId === "quality_of_life:into_bucket") console.info(`[TEST] note EVENT into bucket ${entity.typeId}`);
+});
