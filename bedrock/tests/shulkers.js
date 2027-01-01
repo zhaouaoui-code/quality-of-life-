@@ -177,24 +177,22 @@ test("a bullet needs a line of sight and no wall", async (t) => {
     t.equal(t.health(husk), 20, "nobody is hurt");
 });
 
-test("a breeze throws balls and bullets back", async (t) => {
+test("a breeze throws bullets back", async (t) => {
     const player = t.player(0, 0, 0);
     await t.wait(10);
     const breeze = still(t, "minecraft:breeze", 0, 0, 9);
     await t.wait(5);
-    for (const type of [BULLET, "quality_of_life:wave_ball", "quality_of_life:graze_ball"]) {
-        player.setItem(new ItemStack(type, 16), 0, true);
-        await t.wait(3);
-        player.lookAtEntity(breeze);
-        player.useItemInSlot(0);
-        const way = [];
-        for (let i = 0; i < 30; i++) {
-            await t.wait(1);
-            const [ball] = t.entities(type);
-            if (ball) way.push(Math.round(t.relative(ball.location).z * 10) / 10);
-        }
-        t.log(type, way, "health", t.health(breeze));
-        t.ok(way.some((z, i) => i && z < way[i - 1] - 0.2), `${type} flies back`);
-        t.equal(t.health(breeze), 30, "the breeze is not hurt");
+    player.setItem(new ItemStack(BULLET, 16), 0, true);
+    await t.wait(3);
+    player.lookAtEntity(breeze);
+    player.useItemInSlot(0);
+    const way = [];
+    for (let i = 0; i < 25; i++) {
+        await t.wait(1);
+        const [bullet] = t.entities(BULLET);
+        if (bullet) way.push(Math.round(t.relative(bullet.location).z * 10) / 10);
     }
+    t.log("way", way, "health", t.health(breeze));
+    t.ok(way.some((z, i) => i && z < way[i - 1] - 0.2), "it flies back");
+    t.equal(t.health(breeze), 30, "the breeze is not hurt");
 });

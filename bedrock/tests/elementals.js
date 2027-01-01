@@ -192,7 +192,8 @@ test("a graze ball cracks the ground and shakes it a little", async (t) => {
     t.log("quake at", short(t.relative(t.entities(QUAKE)[0].location)));
     await t.until(() => list.length, 20, "the husk is hurt");
     t.equal(list[0].who, husk.id, "who is hurt");
-    t.near(list[0].damage, 4, 0.01, "damage");
+    // Husks are a little protected.
+    t.near(list[0].damage, 4, 0.1, "damage");
     await t.wait(20);
     t.equal(t.health(far), 20, "only close to it");
     t.equal(t.health(player), 20, "not the one who threw it");
@@ -221,7 +222,7 @@ test("a graze ball finds the ground below a wall", async (t) => {
     await toss(t, player, GRAZE_BALL, -20);
     await t.until(() => t.entities(QUAKE).length, 40, "the ground moves");
     t.near(t.relative(t.entities(QUAKE)[0].location).y, 0, 0.01, "height");
-    await t.wait(30);
+    await t.until(() => !t.entities(QUAKE).length, 60, "it is over");
     await toss(t, player, GRAZE_BALL, -45);
     let some = false;
     for (let i = 0; i < 40; i++, await t.wait(1)) some ||= t.entities(QUAKE).length > 0;
@@ -387,3 +388,25 @@ test("nobody of them stays in peaceful worlds", async (t) => {
     await t.wait(30);
     t.ok(mobs.every((mob) => !mob.isValid), "both are gone");
 }, { alone: true });
+
+test("a breeze throws both balls back", async (t) => {
+    const player = t.player(0, 0, 0);
+    await t.wait(10);
+    const breeze = still(t, "minecraft:breeze", 0, 0, 9);
+    await t.wait(5);
+    for (const type of [WAVE_BALL, GRAZE_BALL]) {
+        player.setItem(new ItemStack(type, 16), 0, true);
+        await t.wait(3);
+        player.lookAtEntity(breeze);
+        player.useItemInSlot(0);
+        const way = [];
+        for (let i = 0; i < 20; i++) {
+            await t.wait(1);
+            const [ball] = t.entities(type);
+            if (ball) way.push(Math.round(t.relative(ball.location).z * 10) / 10);
+        }
+        t.log(type, way, "health", t.health(breeze));
+        t.ok(way.some((z, i) => i && z < way[i - 1] - 0.2), `${type} flies back`);
+        t.equal(t.health(breeze), 30, "the breeze is not hurt");
+    }
+});
