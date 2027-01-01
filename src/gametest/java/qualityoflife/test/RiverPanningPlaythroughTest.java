@@ -931,12 +931,17 @@ public class RiverPanningPlaythroughTest extends Playthrough {
 		BlockPos poured = onServer(level -> BlockPos.betweenClosedStream(edge.river().offset(-3, 1, -3), edge.river().offset(3, 1, 3)).filter(pos -> level.getBiome(pos).is(Biomes.DESERT) && Deposit.at(level, pos.below()) != null)
 				.map(BlockPos::immutable).findFirst().orElseThrow());
 		placeInPool("poured water", poured, null);
-		BlockPos well = sand.stream().filter(pos -> !pos.closerThan(pool, 12.0)).filter(pos -> {
-			command("place feature minecraft:desert_well %d %d %d".formatted(pos.getX(), pos.getY() + 1, pos.getZ()));
-			return onServer(level -> level.getFluidState(pos).is(FluidTags.WATER));
-		}).findFirst().orElse(null);
-		check(well != null, "There is no room for a well");
+		BlockPos ground = sand.stream().filter(pos -> !pos.closerThan(pool, 12.0)).findFirst().orElseThrow();
+		command("place feature minecraft:desert_well %d %d %d".formatted(ground.getX(), ground.getY() + 1, ground.getZ()));
+		// The water of a well is a cross of five blocks.
+		BlockPos well = onServer(level -> BlockPos.betweenClosedStream(ground.offset(-4, -4, -4), ground.offset(4, 4, 4)).map(BlockPos::immutable)
+				.filter(pos -> isWater(level, pos) && Direction.Plane.HORIZONTAL.stream().allMatch(side -> isWater(level, pos.relative(side)) && !isWater(level, pos.relative(side).relative(side.getClockWise())))).findFirst().orElse(null));
+		check(well != null, "There is no water in the well at " + ground.toShortString() + ", from below " + onServer(level -> IntStream.rangeClosed(-4, 5).mapToObj(up -> level.getBlockState(ground.above(up))).toList()));
 		placeIn("a well", well, "river-pan-in-a-desert-well");
+	}
+
+	private static boolean isWater(ServerLevel level, BlockPos pos) {
+		return level.getFluidState(pos).is(FluidTags.WATER);
 	}
 
 	/** Digs a hole of one block with water in it and room around it. */
