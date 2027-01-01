@@ -11,8 +11,8 @@
 | Categories | Equipment, Mobs, Adventure |
 | License | MIT |
 | Icon | `src/main/resources/assets/quality_of_life/icon.png` |
-| Version | 1.11.0, release |
-| File | `build/libs/armors-mushrooms-and-conveniences-1.11.0.jar` (not the `-sources` jar) |
+| Version | 1.11.1, release |
+| File | `build/libs/armors-mushrooms-and-conveniences-1.11.1.jar` (not the `-sources` jar) |
 | Dependencies | Fabric API (required) |
 
 ## Description
@@ -44,7 +44,7 @@ Almost every newly explored mushroom island hides a **mushroom hut**, a house in
 stands a **Spore Heart** between mushroom stems. Put a mushroom cap on top of it, and the **Shroomlord** climbs out of the ground: a boss
 between an iron golem and a wither, beatable in iron armor.
 
-- He shoots spores that poison you, burn you, teleport you away or lock you in between mushroom stems.
+- He shoots spores that poison you, burn you, lock you in between mushroom stems, or burst into a gust of wind that pushes you back.
 - He smashes the ground, digs his way to whoever hides, and calls 3 or 4 angry mushlings to help him.
 - When a quarter of his health is left, he stops and swells up. Step back! 2 seconds later green spores burst out of him, hurt everyone around him and make them dizzy.
 
@@ -226,6 +226,10 @@ every armor trim works on it. Chainmail
 and leather cannot take alloys.
 
 Requires Fabric API. In multiplayer, the server and every player need the mod.
+
+## Changelog for 1.11.1
+
+- Changed: the Shroomlord no longer teleports you away. His teal spores burst into a gust of wind now, which pushes you about 7 blocks back. Knockback resistance, like that of netherite armor, helps against it.
 
 ## Changelog for 1.11.0
 

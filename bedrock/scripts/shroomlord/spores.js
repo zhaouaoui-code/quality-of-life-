@@ -27,10 +27,10 @@ const REACH = 2;
 const LIFETIME = 80;
 const POISON = 80;
 const BURN_SECONDS = 2;
-/** How fast the wind blows people away from the Shroomlord and up, in blocks a tick. On even ground that is about seven blocks. */
-const PUSH = 0.9;
+/** How fast the wind blows people away from the Shroomlord and up, in blocks a tick. They end up about seven blocks further back. */
+const PUSH = 0.8;
 const LIFT = 0.4;
-/** The push of the damage itself comes first, and whoever was thrown out of a boat has to stand in the world again before the wind can take them. */
+/** First it lifts them off the ground, which would slow them down. And whoever was thrown out of a boat has to stand in the world again before the wind can take them. */
 const WIND_TICKS = 1;
 const DISMOUNT_TICKS = 2;
 
@@ -116,7 +116,7 @@ export function distanceTo(place, entity) {
 }
 
 /** What each kind leaves in the air. That of the warped one is a whole gust of wind. */
-const SPRINKLES = ["minecraft:mycelium_dust_particle", "minecraft:villager_happy", "minecraft:breeze_wind_explosion_emitter", "minecraft:basic_flame_particle"];
+const SPRINKLES = ["minecraft:mycelium_dust_particle", "minecraft:villager_happy", "minecraft:wind_explosion_emitter", "minecraft:basic_flame_particle"];
 
 /** @param {Dimension} dimension @param {Vector3} spot @param {number} kind */
 function sprinkle(dimension, spot, kind) {
@@ -167,17 +167,24 @@ function blowAway(lord, victim, blown) {
     const from = lord.entity.location;
     const mount = victim.getComponent("minecraft:riding")?.entityRidingOn;
     mount?.getComponent("minecraft:rideable")?.ejectRider(victim);
+    const part = 1 - steadinessOf(victim);
+    push(victim, { x: 0, z: 0 }, LIFT * part);
     system.runTimeout(() => {
         if (!victim.isValid || !isAlive(victim)) return;
         const x = victim.location.x - from.x, z = victim.location.z - from.z, far = Math.max(Math.hypot(x, z), 0.01);
         // The game gives 0.4 blocks per tick for each 1 of it, and looks how heavy somebody is.
-        const speed = PUSH / 0.4 * (1 - steadinessOf(victim));
+        const speed = PUSH / 0.4 * part;
         gust(victim.dimension, victim.getAABB().center, { x: x / far, z: z / far });
-        try {
-            victim.clearVelocity();
-            victim.applyKnockback({ x: x / far * speed, z: z / far * speed }, LIFT);
-        } catch { /* nothing moves it */ }
+        push(victim, { x: x / far * speed, z: z / far * speed }, LIFT * part);
     }, mount ? DISMOUNT_TICKS : WIND_TICKS);
+}
+
+/** @param {Entity} victim @param {{x: number, z: number}} way @param {number} up */
+function push(victim, way, up) {
+    try {
+        victim.clearVelocity();
+        victim.applyKnockback(way, up);
+    } catch { /* nothing moves it */ }
 }
 
 /** Where a shot has to go so that its arc ends at a place. @param {Vector3} from @param {Vector3} to */

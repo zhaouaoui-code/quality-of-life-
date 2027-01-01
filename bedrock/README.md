@@ -1,6 +1,6 @@
 # Armors, Mushrooms, and Conveniences for Bedrock
 
-The add-on for Minecraft Bedrock Edition (iPad, iPhone, Android, Windows, consoles and Realms). It has everything that the Java mod 1.11.0 has.
+The add-on for Minecraft Bedrock Edition (iPad, iPhone, Android, Windows, consoles and Realms). It has everything that the Java mod 1.11.1 has.
 It needs Minecraft 26.70 or newer, and **no experiments**.
 
 ## Install it on an iPad or phone

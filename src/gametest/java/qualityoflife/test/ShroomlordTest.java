@@ -459,38 +459,58 @@ public class ShroomlordTest {
 		helper.succeed();
 	}
 
-	/** Straight back from him, no matter where it bursts, in a low arc of about seven blocks. Another one at the same time does not make it faster. */
-	@GameTest(maxTicks = 60)
+	/** Straight back from him, no matter where it bursts, in a low arc of about seven blocks, whether someone stands or is in the air. Another one at the same time does not make it faster. */
+	@GameTest(maxTicks = 120)
 	public void warpedSporesPushYouBack(GameTestHelper helper) {
 		floor(helper, Blocks.STONE);
 		Shroomlord lord = statue(helper, new Vec3(-1.5, 2.0, -1.5));
 		lord.setNoGravity(true);
-		// The longest way through this room goes from one corner to the other.
+		// Once it has lived for a tick it knows that it is on the ground.
+		Mob[] victim = {corner(helper, lord)};
+		Vec3 before = victim[0].position();
+		double[] top = {0.0};
+		helper.onEachTick(() -> top[0] = Math.max(top[0], victim[0].getY() - before.y));
+		helper.startSequence().thenIdle(5).thenExecute(() -> {
+			helper.assertTrue(victim[0].onGround(), "It does not stand");
+			push(helper, lord, victim[0], ShroomlordSpore.PUSH);
+		}).thenIdle(30).thenExecute(() -> {
+			checkPush(helper, victim[0], before, top[0]);
+			victim[0].discard();
+			victim[0] = corner(helper, lord);
+			top[0] = 0.0;
+			push(helper, lord, victim[0], ShroomlordSpore.PUSH_IN_AIR);
+		}).thenIdle(30).thenExecute(() -> {
+			checkPush(helper, victim[0], before, top[0]);
+			victim[0].discard();
+			// He is outside of the room, where nobody cleans up.
+			lord.discard();
+		}).thenSucceed();
+	}
+
+	/** The longest way through a room goes from one corner to the other. */
+	private static Mob corner(GameTestHelper helper, Shroomlord lord) {
 		Mob victim = put(helper, EntityTypes.HUSK, new Vec3(1.2, 2.0, 1.2));
 		victim.removeFreeWill();
 		lord.setTarget(victim);
-		Vec3 before = victim.position();
+		return victim;
+	}
 
+	private static void push(GameTestHelper helper, Shroomlord lord, Mob victim, double expected) {
 		for (int i = 0; i < 3; i++) {
-			// Behind him, so that the burst alone would throw him the other way.
+			// Behind it, so that the burst alone would throw it the other way.
 			shoot(helper, lord, MushroomType.WARPED, new Vec3(2.0, 4.8, 2.0), new Vec3(0.0, -1.0, 0.0));
 			Vec3 speed = victim.getDeltaMovement();
-			helper.assertTrue(Math.abs(speed.horizontalDistance() - ShroomlordSpore.PUSH) < 0.01 && Math.abs(speed.x - speed.z) < 0.01 && speed.x > 0.0 && Math.abs(speed.y - ShroomlordSpore.LIFT) < 0.01,
+			helper.assertTrue(Math.abs(speed.horizontalDistance() - expected) < 0.01 && Math.abs(speed.x - speed.z) < 0.01 && speed.x > 0.0 && Math.abs(speed.y - ShroomlordSpore.LIFT) < 0.01,
 					"After " + (i + 1) + " spores it flies with " + speed);
 		}
+	}
 
-		double[] top = {0.0};
-		helper.onEachTick(() -> top[0] = Math.max(top[0], victim.getY() - before.y));
-		helper.startSequence().thenIdle(30).thenExecute(() -> {
-			Vec3 way = victim.position().subtract(before);
-			System.out.println("SHROOMLORD a warped spore pushed the husk " + way.horizontalDistance() + " blocks back and " + top[0] + " up, " + way + ", and did " + lost(victim) + " damage");
-			helper.assertTrue(way.horizontalDistance() > 5.0 && way.horizontalDistance() < 9.0 && Math.abs(way.x - way.z) < 0.1, "It was pushed " + way);
-			helper.assertTrue(top[0] > 0.5 && top[0] < 1.5 && Math.abs(way.y) < 0.01, "It was thrown " + top[0] + " blocks up");
-			helper.assertTrue(lost(victim) == 0.0F, "The fall did " + lost(victim) + " damage");
-			// He is outside of the room, where nobody cleans up.
-			lord.discard();
-			victim.discard();
-		}).thenSucceed();
+	private static void checkPush(GameTestHelper helper, Mob victim, Vec3 before, double top) {
+		Vec3 way = victim.position().subtract(before);
+		System.out.println("SHROOMLORD a warped spore pushed the husk " + way.horizontalDistance() + " blocks back and " + top + " up, " + way + ", and did " + lost(victim) + " damage");
+		helper.assertTrue(way.horizontalDistance() > 6.0 && way.horizontalDistance() < 8.0 && Math.abs(way.x - way.z) < 0.1, "It was pushed " + way);
+		helper.assertTrue(top > 0.5 && top < 1.5 && Math.abs(way.y) < 0.01, "It was thrown " + top + " blocks up");
+		helper.assertTrue(lost(victim) == 0.0F, "The fall did " + lost(victim) + " damage");
 	}
 
 	/** Knockback resistance holds, bosses don't move, and nobody stays in a boat. */
@@ -507,7 +527,7 @@ public class ShroomlordTest {
 			lord.setTarget(victim);
 			shoot(helper, lord, MushroomType.WARPED, new Vec3(5.5, 4.8, 5.5), new Vec3(0.0, -1.0, 0.0));
 			double speed = victim.getDeltaMovement().horizontalDistance();
-			helper.assertTrue(lost(victim) > 0.0F && Math.abs(speed - ShroomlordSpore.PUSH * (1.0 - share)) < 0.01, "With a knockback resistance of " + share + " it flies with " + speed);
+			helper.assertTrue(lost(victim) > 0.0F && Math.abs(speed - ShroomlordSpore.PUSH_IN_AIR * (1.0 - share)) < 0.01, "With a knockback resistance of " + share + " it flies with " + speed);
 			victim.discard();
 		}
 
@@ -526,7 +546,7 @@ public class ShroomlordTest {
 		lord.setTarget(rider);
 		helper.assertTrue(rider.startRiding(boat, true, true), "It can't sit in a boat");
 		shoot(helper, lord, MushroomType.WARPED, new Vec3(5.5, 4.8, 5.5), new Vec3(0.0, -1.0, 0.0));
-		helper.assertTrue(!rider.isPassenger() && rider.getDeltaMovement().horizontalDistance() > 1.0, "It sits in " + rider.getVehicle() + " and flies with " + rider.getDeltaMovement());
+		helper.assertTrue(!rider.isPassenger() && Math.abs(rider.getDeltaMovement().horizontalDistance() - ShroomlordSpore.PUSH_IN_AIR) < 0.01, "It sits in " + rider.getVehicle() + " and flies with " + rider.getDeltaMovement());
 		helper.succeed();
 	}
 
@@ -839,7 +859,6 @@ public class ShroomlordTest {
 			helper.assertTrue(before.equals(blocks(helper)), "He broke something");
 		}).thenWaitUntil(() -> helper.assertTrue(lost(victim) > 0.0F, "He does not fight on")).thenExecute(() -> {
 			lord.discard();
-			// Warped spores can have taken him out of the room.
 			victim.discard();
 		}).thenSucceed();
 	}

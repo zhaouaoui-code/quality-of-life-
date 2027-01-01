@@ -68,8 +68,10 @@ public class ShroomlordSpore extends Projectile {
 	private static final int POISON = 80;
 	private static final float BURN_SECONDS = 2.0F;
 
-	/** How fast the wind blows people away from the shroomlord and up, in blocks a tick. On even ground that is about seven blocks. */
-	public static final double PUSH = 0.9;
+	/** How fast the wind blows people away from the shroomlord, in blocks a tick. Those on the ground lose much of it in the first tick. Both end up about seven blocks further back. */
+	public static final double PUSH = 1.4;
+	public static final double PUSH_IN_AIR = 0.9;
+	/** And up. */
 	public static final double LIFT = 0.4;
 
 	private static final EntityDataAccessor<Integer> KIND = SynchedEntityData.defineId(ShroomlordSpore.class, EntityDataSerializers.INT);
@@ -279,19 +281,19 @@ public class ShroomlordSpore extends Projectile {
 		}
 
 		way = way.normalize();
+		double speed = (victim.onGround() ? PUSH : PUSH_IN_AIR) * strength;
 		// Nothing that he rides holds him.
 		victim.stopRiding();
 		// Shortly after another hit the game would not tell his client.
-		victim.setDeltaMovement(way.x * PUSH * strength, Math.max(victim.getDeltaMovement().y, LIFT * strength), way.z * PUSH * strength);
+		victim.setDeltaMovement(way.x * speed, Math.max(victim.getDeltaMovement().y, LIFT * strength), way.z * speed);
 		victim.needsSync = true;
 		victim.syncVelocity = true;
 		Vec3 middle = victim.getBoundingBox().getCenter();
 
 		for (int i = 0; i < 14; i++) {
 			Vec3 spot = middle.offsetRandom(this.random, 1.2F);
-			double speed = 0.3 + 0.5 * this.random.nextDouble();
 			// Without a number of them, this is where they fly.
-			level.sendParticles(ParticleTypes.POOF, spot.x, spot.y, spot.z, 0, way.x, 0.1, way.z, speed);
+			level.sendParticles(ParticleTypes.POOF, spot.x, spot.y, spot.z, 0, way.x, 0.1, way.z, 0.3 + 0.5 * this.random.nextDouble());
 		}
 	}
 

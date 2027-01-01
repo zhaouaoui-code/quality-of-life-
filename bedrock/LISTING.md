@@ -8,8 +8,8 @@ For CurseForge (game: Minecraft Bedrock, class: Addons).
 | Summary | A mushroom boss, Thor's Hammer, lightning power, ore gremlins, walking saplings that grow into giant trees, shuriken, dynamite, smoke bombs and armor alloys. No experiments needed. |
 | Logo | `src/main/resources/assets/quality_of_life/icon.png` (512×512) |
 | Game version | 26.70 |
-| Version | 1.11.0, release |
-| File | `armors-mushrooms-and-conveniences-bedrock-1.11.0.mcaddon` |
+| Version | 1.11.1, release |
+| File | `armors-mushrooms-and-conveniences-bedrock-1.11.1.mcaddon` |
 | License | MIT |
 
 ## Description
@@ -88,6 +88,6 @@ Wear your armor, hold the alloy and use it. A chestplate is enough, or any two o
 - It changes hoglins and piglins a little, so another add-on that changes them too can get in its way.
 - Cave spiders don't poison you any more. Their bite hurts a little more instead.
 
-## Changelog for 1.11.0
+## Changelog for 1.11.1
 
-- First version for Bedrock, with everything that the Java mod 1.11.0 has.
+- First version for Bedrock, with everything that the Java mod 1.11.1 has.

@@ -64,7 +64,7 @@ def build(pack):
         "particle_appearance_lighting": {},
     })
     # Blown away together with whoever his warped spores hit
-    speed = "Math.random(5, 14)"
+    speed = "(v.particle_random_4 * 9 + 5)"
     particle(pack, "shroomlord_gust", {
         "emitter_rate_instant": {"num_particles": 14}, "emitter_lifetime_once": {"active_time": 1}, "emitter_shape_custom": {"offset": ["Math.random(-0.6, 0.6)"] * 3},
         "particle_initial_speed": [f"v.x * {speed}", "Math.random(0.5, 1.5)", f"v.z * {speed}"],

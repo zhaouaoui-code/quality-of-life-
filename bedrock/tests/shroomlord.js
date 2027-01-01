@@ -318,7 +318,7 @@ for (const [kind, name] of KINDS.entries()) {
             await t.wait(25);
             const now = t.relative(player.location), far = -9.5 - now.z;
             t.log("pushed", r(far), "blocks back and", r(now.x - 0.5), "to the side");
-            t.ok(far > 5 && far < 9 && Math.abs(now.x - 0.5) < 1.5 && Math.abs(now.y) < 0.1, `pushed to ${short(now)}`);
+            t.ok(far > 6 && far < 8.5 && Math.abs(now.x - 0.5) < 1.5 && Math.abs(now.y) < 0.1, `pushed to ${short(now)}`);
             t.near(t.health(player), 17, 0.01, "health after the push");
         }
         if (name === "red") {
@@ -410,12 +410,16 @@ test("warped spores take somebody out of a boat", async (t) => {
 }, { ticks: 300 });
 
 test("the wind of warped spores", async (t) => {
-    // Everybody in a row of their own. He only shoots at one of them, and the spores are for all
-    const armor = { none: [], netherite: "minecraft:netherite_", alloyed: "quality_of_life:fireproof_netherite_" };
+    // One after the other. The shield stops the damage, but not the wind
+    const armor = { none: "", shield: "", netherite: "minecraft:netherite_", alloyed: "quality_of_life:fireproof_netherite_" };
     const far = {};
     for (const [name, type] of Object.entries(armor)) {
         const player = t.player(0, 0, -7);
-        if (type.length) for (const [slot, piece] of [["Head", "helmet"], ["Chest", "chestplate"], ["Legs", "leggings"], ["Feet", "boots"]]) t.wear(player, slot, type + piece);
+        if (name === "shield") {
+            t.wear(player, "Offhand", "minecraft:shield");
+            player.isSneaking = true;
+        }
+        if (type) for (const [slot, piece] of [["Head", "helmet"], ["Chest", "chestplate"], ["Legs", "leggings"], ["Feet", "boots"]]) t.wear(player, slot, type + piece);
         await t.wait(25);
         keepAlive(t, player);
         const lord = await grown(t, 0, 0);
@@ -438,10 +442,11 @@ test("the wind of warped spores", async (t) => {
         player.disconnect?.();
         await t.wait(5);
     }
-    t.ok(far.none > 5 && far.none < 9, `without armor ${r(far.none)}`);
+    t.ok(far.none > 6 && far.none < 8, `without armor ${r(far.none)}`);
+    t.near(far.shield, far.none, 1, "behind a shield");
     t.ok(far.netherite < 0.8 * far.none && far.netherite > 1.5, `netherite armor ${r(far.netherite)}`);
-    t.near(far.alloyed, far.netherite, 0.7, "alloyed netherite armor");
-}, { ticks: 900 });
+    t.near(far.alloyed, far.netherite, 0.3, "alloyed netherite armor");
+}, { ticks: 1200 });
 
 test("spores fly past other monsters", async (t) => {
     const player = t.player(0, 0, -12);
