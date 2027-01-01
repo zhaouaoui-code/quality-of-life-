@@ -176,7 +176,7 @@ test("what a graze drops", async (t) => {
 });
 
 test("Looting brings more rods", async (t) => {
-    const player = t.player(0, 0, 0);
+    const player = t.player(0, 0, 0, { mode: "Creative" });
     const sword = new ItemStack("minecraft:netherite_sword");
     sword.getComponent("minecraft:enchantable").addEnchantment({ type: new EnchantmentType("looting"), level: 3 });
     t.hold(player, sword);
@@ -187,10 +187,11 @@ test("Looting brings more rods", async (t) => {
             const before = t.dropped(`${mob}_rod`) + t.carried(player, `${mob}_rod`);
             const victim = still(t, mob, 0, 0, 2);
             victim.getComponent("minecraft:health").setCurrentValue(1);
+            player.lookAtEntity(victim);
             await t.wait(2);
-            player.attackEntity(victim);
-            await t.until(() => !victim.isValid || t.health(victim) <= 0, 20, "it dies");
-            await t.wait(3);
+            const hit = player.attackEntity(victim);
+            await t.wait(4);
+            t.ok(!victim.isValid || t.health(victim) <= 0, `it dies ${hit} ${victim.isValid && t.health(victim)}`);
             counts.push(t.dropped(`${mob}_rod`) + t.carried(player, `${mob}_rod`) - before);
         }
         t.log(mob, counts);

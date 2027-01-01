@@ -36,10 +36,13 @@ async function appear(t, dimension, type, place) {
 
 test("grazes live in mansions and waves in monuments", async (t) => {
     let over = await load(t, MANSION, "mansion");
+    const yes = [], no = [];
     const counts = { in: [0, 0], beside: [0, 0], near: [0, 0], far: [0, 0] };
     for (let i = 0; i < 9000; i++) {
         if (i % 20 === 0) await t.wait(1);
-        const place = { x: Math.floor(MANSION.x - 90 + Math.random() * 180) + 0.5, y: Math.floor(58 + Math.random() * 50), z: Math.floor(MANSION.z - 90 + Math.random() * 180) + 0.5 };
+        // Half of them close to the middle
+        const wide = i % 2 ? 90 : 35;
+        const place = { x: Math.floor(MANSION.x + (Math.random() * 2 - 1) * wide) + 0.5, y: Math.floor(58 + Math.random() * 50), z: Math.floor(MANSION.z + (Math.random() * 2 - 1) * wide) + 0.5 };
         const below = over.getBlock({ ...place, y: place.y - 1 }), at = over.getBlock(place), above = over.getBlock({ ...place, y: place.y + 1 });
         if (!below || below.isAir || below.isLiquid || !at?.isAir || !above?.isAir) continue;
         let where = "far";
@@ -47,10 +50,16 @@ test("grazes live in mansions and waves in monuments", async (t) => {
         else if ([-20, 0, 20].some((dx) => [-20, 0, 20].some((dz) => [66, 75, 85].some((y) => isIn(over, { x: place.x + dx, y, z: place.z + dz }, "mansion"))))) where = "near";
         if (where === "far" && counts.far[0] > 150) continue;
         counts[where][0]++;
-        if (await appear(t, over, "minecraft:zombie", place) === GRAZE) counts[where][1]++;
+        if (await appear(t, over, "minecraft:zombie", place) === GRAZE) {
+            counts[where][1]++;
+            yes.push(place);
+        } else if (where === "in") no.push(place);
     }
     t.log("mansion: how many, and how many of them became a graze", counts);
-    t.near(counts.in[1] / counts.in[0], 0.3, 0.15, "grazes in the mansion");
+    // Places where none has ever appeared
+    const odd = no.filter((a) => yes.every((b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > 12)).map((p) => [p.x - MANSION.x, p.y, p.z - MANSION.z]);
+    t.log("far from every graze", odd.length, odd.slice(0, 20));
+    t.near(counts.in[1] / counts.in[0], 0.28, 0.1, "grazes in the mansion");
     t.equal(counts.far[1], 0, "none far away");
 
     over = await load(t, MONUMENT, "monument");

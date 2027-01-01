@@ -215,13 +215,19 @@ test("a bullet knows who attacked the player", async (t) => {
     await t.wait(10);
     const calm = still(t, "minecraft:enderman", 1, 0, 9), angry = still(t, "minecraft:iron_golem", -2, 0, 12);
     await t.wait(3);
+    const list = hurts(t);
     const first = await toss(t, player, 0, 0);
     await t.wait(8);
     t.near(first.location.x, player.location.x, 0.05, "nobody has done anything yet");
-    player.applyDamage(1, { cause: "entityAttack", damagingEntity: angry });
     await t.wait(40);
-    await toss(t, player, 0, 0);
-    await t.until(() => angry.getEffect("levitation"), 50, "it follows whoever hurt the player");
+    const hurt = player.applyDamage(1, { cause: "entityAttack", damagingEntity: angry });
+    await t.wait(10);
+    t.log("hurt", hurt, list, "player", short(t.relative(player.location)), "golem", short(t.relative(angry.location)), short(angry.getAABB().extent), "enderman", short(t.relative(calm.location)));
+    const second = await toss(t, player, 0, 0);
+    const way = [];
+    for (let i = 0; i < 40 && second.isValid; i++, await t.wait(1)) if (i % 2 === 0) way.push(short(t.relative(second.location)));
+    t.log("way", way, "golem", t.health(angry), angry.getEffect("levitation")?.duration);
+    t.ok(t.health(angry) < 100, "it follows whoever hurt the player");
     t.equal(t.health(calm), 40, "the other one is safe");
 });
 
@@ -230,17 +236,23 @@ test("a bullet follows the dragon", async (t) => {
     await t.wait(20);
     const dragon = t.spawn("minecraft:ender_dragon", 0, 8, 16);
     await t.wait(3);
+    // It never stays anywhere.
+    const place = dragon.location;
+    const hold = system.runInterval(() => dragon.isValid && dragon.teleport(place), 1);
+    t.cleanup.push(() => system.clearRun(hold));
     const before = t.health(dragon);
-    for (let i = 0; i < 4 && dragon.isValid && t.health(dragon) >= before; i++) {
-        const { center, extent } = dragon.getAABB();
-        t.log("dragon", short(t.relative(center)), short(extent), t.health(dragon));
-        player.setItem(new ItemStack(BULLET, 16), 0, true);
-        await t.wait(3);
-        player.lookAtLocation(dragon.getAABB().center);
-        player.useItemInSlot(0);
-        await t.wait(50);
+    const { center, extent } = dragon.getAABB();
+    player.setItem(new ItemStack(BULLET, 16), 0, true);
+    await t.wait(3);
+    player.lookAtLocation(center);
+    player.useItemInSlot(0);
+    const way = [];
+    for (let i = 0; i < 40; i++) {
+        await t.wait(1);
+        const [bullet] = t.entities(BULLET);
+        if (bullet && i % 2 === 0) way.push(short(t.relative(bullet.location)));
     }
-    t.log("dragon", before, dragon.isValid && t.health(dragon));
+    t.log("dragon", short(t.relative(center)), short(extent), before, t.health(dragon), "way", way);
     t.ok(t.health(dragon) < before, "it is hurt");
     dragon.remove();
 }, { dimension: "the_end", alone: true });
