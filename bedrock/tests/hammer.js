@@ -747,6 +747,8 @@ test("throw at something else", async (t) => {
     await t.wait(10);
     const shoot = async (target) => {
         await t.wait(22);
+        // Some of them push the player away
+        player.teleport(t.at(0.5, 0, 0.5));
         await give(t, player);
         await look(t, player, middle(target));
         await press(t, player);
@@ -776,17 +778,14 @@ test("throw at something else", async (t) => {
     cow.remove();
     const boat = t.spawn("minecraft:boat", 0, 0, 6);
     await t.wait(3);
-    await t.wait(22);
-    await give(t, player);
-    await look(t, player, middle(boat));
-    t.log("boat", boat.getAABB(), "at", t.relative(boat.location), "seen from", t.relative(player.getHeadLocation()), player.getViewDirection());
-    await press(t, player);
-    for (let i = 0; i < 6; i++) {
-        t.log("boat", boat.isValid, flying(t).map((hammer) => t.relative(hammer.location)));
-        await t.wait(1);
-    }
-    await t.until(() => inSlot(player), 120, "it comes back");
+    await shoot(boat);
     t.ok(!boat.isValid, "boats break");
+    const second = t.spawn("minecraft:boat", 0, 0, 6), arrow = t.spawn("minecraft:arrow", 4, 0, 6);
+    await t.wait(3);
+    const hurts = second.applyDamage(8, { damagingProjectile: arrow, damagingEntity: player });
+    await t.wait(2);
+    t.log("a boat and a projectile", hurts, second.isValid);
+    if (second.isValid) second.remove();
     player.addEffect("resistance", 2000, { amplifier: 5 });
     const crystal = t.spawn("minecraft:ender_crystal", 0, 0, 8);
     await t.wait(3);
