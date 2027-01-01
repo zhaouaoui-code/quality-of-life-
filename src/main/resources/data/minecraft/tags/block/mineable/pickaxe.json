@@ -5,6 +5,9 @@
     "quality_of_life:battery",
     "quality_of_life:resistor",
     "quality_of_life:thors_hammer",
-    "quality_of_life:french_press"
+    "quality_of_life:french_press",
+    "quality_of_life:ferrite",
+    "quality_of_life:iron_ferrite",
+    "quality_of_life:thermite"
   ]
 }

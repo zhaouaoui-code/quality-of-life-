@@ -337,5 +337,12 @@
   "item.quality_of_life.purest_iron_boots": "Purest Iron Boots",
   "item.quality_of_life.purest_iron_boots.jumps": "Jump again on water, twice",
   "item.quality_of_life.katana": "Katana",
-  "tooltip.quality_of_life.katana": "One in each hand: strike, one-two, one-two"
+  "tooltip.quality_of_life.katana": "One in each hand: strike, one-two, one-two",
+  "block.quality_of_life.ferrite": "Ferrite",
+  "block.quality_of_life.iron_ferrite": "Iron Ferrite",
+  "block.quality_of_life.thermite": "Thermite",
+  "block.quality_of_life.thermite.lit_by": "Only gunpowder, lava or burning thermite lights it",
+  "block.quality_of_life.burning_thermite": "Burning Thermite",
+  "tooltip.quality_of_life.thermite": "Gunpowder turns it into lava",
+  "subtitles.quality_of_life.block.thermite.burn": "Thermite burns"
 }
