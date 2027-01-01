@@ -23,7 +23,11 @@ PAUSE = 4
 WATCH, WATCH_WITH_OWNER = 10, 18
 # How near the enemy is when a goat lowers its head, and how far away when it gives up
 RUN_UP, TOO_FAR = 8, 11
-# It runs at somebody for no more than this many seconds. Usually one is enough
+# Here it does so even when it doesn't run
+RIGHT_HERE = 3
+# Blocks a second. Only a goat that runs at somebody is as fast as this, one that follows its owner gets to about 5
+RUNNING = 9
+# For how many seconds it runs at somebody before it gives up. Usually one is enough
 PATIENCE = 3
 # The same for a goat on a lead. It keeps within 4 blocks of where it is tied, is pulled back from 7 on, and the lead tears at 12
 REACH_ON_LEAD = 5
@@ -144,9 +148,10 @@ def add_groups(groups, components):
     groups[full("goat_rams")] = {
         "minecraft:behavior.melee_box_attack": {"priority": 2, "speed_multiplier": 1.6, "track_target": True, "require_complete_path": True, "cooldown_time": 0.1, "on_attack": {"event": full("goat_rammed"), "target": "self"}},
         "minecraft:environment_sensor": {"triggers": [
-            # It only walks if there is a way
-            {"filters": {"all_of": [does("follows"), HAS_TARGET, {"test": "target_distance", "subject": "self", "operator": "<=", "value": RUN_UP}, {"any_of": [
-                {"test": "is_navigating", "subject": "self", "value": True}, {"test": "target_distance", "subject": "self", "operator": "<=", "value": 3}]}]}, "event": full("goat_lowers_head")},
+            # It can have an enemy that it has no way to, and then just goes on following its owner
+            {"filters": {"all_of": [does("follows"), HAS_TARGET, {"any_of": [
+                {"all_of": [{"test": "target_distance", "subject": "self", "operator": "<=", "value": RUN_UP}, {"test": "horizontal_speed", "subject": "self", "operator": ">", "value": RUNNING}]},
+                {"test": "target_distance", "subject": "self", "operator": "<=", "value": RIGHT_HERE}]}]}, "event": full("goat_lowers_head")},
             {"filters": {"all_of": [does("runs"), {"any_of": [{**HAS_TARGET, "value": False}, {"test": "target_distance", "subject": "self", "operator": ">", "value": TOO_FAR}]}]}, "event": full("goat_raises_head")},
             {"filters": {"all_of": [does("follows", "runs"), ON_LEAD, HAS_TARGET, {"test": "target_distance", "subject": "self", "operator": ">", "value": REACH_ON_LEAD}]}, "event": full("goat_gives_up")},
         ]},

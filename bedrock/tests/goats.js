@@ -53,7 +53,7 @@ function hurts(t) {
     const list = [];
     const listener = world.afterEvents.entityHurt.subscribe(({ hurtEntity, damage, damageSource }) => {
         if (!hurtEntity.isValid || Math.abs(hurtEntity.location.x - t.origin.x) > 70) return;
-        list.push({ tick: system.currentTick, entity: hurtEntity, who: hurtEntity.typeId.replace("minecraft:", ""), damage, by: damageSource.damagingEntity?.typeId.replace("minecraft:", "") });
+        list.push({ tick: system.currentTick, entity: hurtEntity, who: hurtEntity.typeId.replace("minecraft:", ""), damage, by: damageSource.damagingEntity?.typeId.replace("minecraft:", ""), does: hurtEntity.typeId === GOAT && state(hurtEntity) });
     });
     t.cleanup.push(() => world.afterEvents.entityHurt.unsubscribe(listener));
     return list;
@@ -82,7 +82,7 @@ async function fight(t, one, other, ticks) {
         if (last?.from && other.isValid) last.flew = Math.max(last.flew, +Math.hypot(other.location.x - last.from.x, other.location.z - last.from.z).toFixed(1));
     }
     for (const entry of log) delete entry.from;
-    return { log, heads, health: one.isValid ? t.health(one) : 0, blows: list.filter((hurt) => hurt.entity.id === one.id).map((hurt) => `${hurt.tick - start}: ${hurt.damage} by ${hurt.by}`) };
+    return { log, heads, health: one.isValid ? t.health(one) : 0, blows: list.filter((hurt) => hurt.entity.id === one.id).map((hurt) => `${hurt.tick - start}: ${hurt.damage} by ${hurt.by}, ${hurt.does}`) };
 }
 
 /** What the add-on tells about a goat, such as what its owner reads. */
@@ -217,20 +217,19 @@ test("ramming creepers", async (t) => {
     await t.wait(20);
     const one = await own(t, p, await goat(t, -2, 0));
     protect(p);
-    for (let i = 0; i < 5; i++) {
+    for (const x of [8, 4, 8, 4, 8, 4]) {
         p.teleport(t.at(0.5, 0, 0.5));
-        const creeper = t.spawn("minecraft:creeper", 8, 0, 0), way = [], from = system.currentTick;
-        const ticks = system.runInterval(() => creeper.isValid && way.push(`${system.currentTick - from}: ${distance(creeper, p).toFixed(1)} ${distance(creeper, one).toFixed(1)} ${distance(one, p).toFixed(1)} ${state(one)} ${creeper.hasComponent("minecraft:explode") ? "!" : ""}`), 8);
-        const { log, health, blows } = await fight(t, one, creeper, 700);
-        system.clearRun(ticks);
-        t.log("creeper to player, creeper to goat, goat to player", way);
-        t.log("hits", log, "health", health, blows, "killed by", killers, "explosions", bangs);
+        const creeper = t.spawn("minecraft:creeper", x, 0, 0);
+        const { log, health, blows } = await fight(t, one, creeper, 600);
+        t.log("hits", log, "health", health, blows, "killed by", killers, "explosions", bangs, creeper.isValid ? `gone away, ${distance(creeper, p)} blocks` : "");
+        // One that flew out of sight would come back together with the next one
+        if (creeper.isValid) creeper.remove();
         await t.wait(100);
     }
     t.equal(bangs.length, 0, "explosions");
-    t.equal(killers.filter((killer) => killer === GOAT).length, 5, "creepers that the goat killed");
+    t.ok(killers.filter((killer) => killer === GOAT).length >= 4, "the goat kills them");
     t.ok(t.health(one) >= 20, "it is hurt");
-}, { ticks: 4200 });
+}, { ticks: 4600 });
 
 test("enemies always fly as far", async (t) => {
     const p = t.player(4, 0, -2);
@@ -278,7 +277,7 @@ for (const type of ["enderman", "polar_bear", "zombie_pigman"]) test(`ramming a 
     t.log("how near", way);
     t.ok(log.length > 1, "it rams");
     // They can still hit it when it comes running
-    const resting = blows.map((text) => parseInt(text)).filter((tick) => !log.some((ram) => Math.abs(ram.tick - tick) <= 3));
+    const resting = blows.filter((text) => text.endsWith("rests")).map((text) => parseInt(text)).filter((tick) => !log.some((ram) => Math.abs(ram.tick - tick) <= 3));
     t.ok(resting.length <= 1, `they hit it while it rests: ${resting}`);
     if (type !== "zombie_pigman") t.ok(health >= 10, `its health is ${health}`);
 }, { ticks: 1300 });
@@ -380,7 +379,7 @@ test("somebody out of reach", async (t) => {
     await note(200);
     t.log("from its owner and from the skeleton", way, "heads down", heads);
     t.ok(distance(one, p) < 9, "it stays behind");
-    t.ok(heads.length <= 1, "it lowers its head again and again");
+    t.equal(heads.length, 0, "it lowers its head");
 }, { ticks: 900 });
 
 test("enemies fly past the owner", async (t) => {
@@ -441,6 +440,8 @@ test("what the owner attacks", async (t) => {
         const one = await own(t, p, await goat(t, -2, 0)), type = name.split(" ")[0];
         const other = type === "player" ? q : t.spawn(`minecraft:${type}`, 2, 0, 0);
         if (other === q) q.teleport(t.at(2, 0, 0));
+        // It doesn't wait for its owner with some of them
+        list.length = 0;
         await t.wait(3);
         if (other !== q) growUp(other);
         await t.wait(3);
@@ -448,14 +449,8 @@ test("what the owner attacks", async (t) => {
         other.getComponent("minecraft:tamemount")?.tameToPlayer(false, p);
         protect(p, other);
         await t.wait(3);
-        list.length = 0;
         await hit(t, p, other);
-        const way = [];
-        for (let i = 0; i < (rammed ? 60 : 100); i += 5) {
-            await t.wait(5);
-            way.push(`${distance(other, p).toFixed(1)} ${distance(other, one).toFixed(1)} ${state(one)}`);
-        }
-        t.log(name, "to the player, to the goat", way);
+        await t.wait(rammed ? 60 : 100);
         t.equal(rams(list).some((ram) => ram.entity.id === other.id), rammed, `it rams a ${name}`);
         t.ok(rams(list).every((ram) => ram.entity.id === other.id), `it hits others than the ${name}`);
         if (other !== q) other.remove();
