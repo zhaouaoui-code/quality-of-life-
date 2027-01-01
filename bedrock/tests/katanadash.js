@@ -101,8 +101,8 @@ function isInside(t, player) {
 const undress = (mob) => ["head", "chest", "legs", "feet"].forEach((slot) => void mob.runCommand(`replaceitem entity @s slot.armor.${slot} 0 air`));
 /** Somebody who stands there and does nothing by themselves. */
 function still(t, type, x, z, y = 0) {
-    // A young hoglin drops nothing
-    const mob = t.spawn(type.includes(":") ? type : M + type, x, y, z, type === "hoglin" ? { spawnEvent: "spawn_adult" } : undefined);
+    // A young hoglin drops nothing, and a young husk gives more xp
+    const spawnEvent = { hoglin: "spawn_adult", husk: "minecraft:as_adult", piglin: "spawn_adult", zombie_pigman: "spawn_adult" }[type], mob = t.spawn(type.includes(":") ? type : M + type, x, y, z, spawnEvent && { spawnEvent });
     if (type === "husk") undress(mob);
     mob.addEffect("slowness", 20000, { amplifier: 250, showParticles: false });
     mob.addEffect("weakness", 20000, { amplifier: 250, showParticles: false });
@@ -1485,4 +1485,389 @@ test("Mending", async (t) => {
     for (const name of ["a Dash and a Slash Katana", "a Slash and a Dash Katana"]) t.ok(found[name][0] + found[name][1] < 190, `Mending on ${name}`);
     t.ok(found["only the other one"][0] === 100 && found["only the other one"][1] < 90, "Mending on the other one");
     same(t, found["two without it"], [100, 100], "two without it");
+}, { ticks: 900 });
+
+// What can go wrong around a dash
+
+/** At whom the blades showed their cuts, and who made them. */
+const shown = [];
+system.afterEvents.scriptEventReceive.subscribe(({ id, message }) => {
+    if (id === "quality_of_life_test:dash_cut") shown.push(JSON.parse(message));
+});
+const isShown = (player, target) => shown.some((cut) => cut.player === player.id && cut.target === target.id);
+const levelAway = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+
+test("presses in quick succession", async (t) => {
+    const player = await fighter(t);
+    const press = { "in the air": () => player.useItemInSlot(0), "at a block": () => player.useItemInSlotOnBlock(0, t.at(1, 0, 1)), "with the button": () => use(player) };
+    const begin = async (left) => {
+        arm(player);
+        hungerOf(player).setCurrentValue(20);
+        rest(player, left);
+        player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 0, y: 0 } });
+        await t.wait(1);
+    };
+    t.set(1, 0, 1, M + "stone");
+    // In every tick, from before they are ready until after the dash
+    for (const [name, act] of Object.entries(press)) {
+        await begin(0);
+        await t.wait(10);
+        await begin(25);
+        let started = -1, ready = -1;
+        for (let i = 0; i < 60; i++) {
+            if (ready < 0 && player.getItemCooldown(COOLDOWN) === 0) ready = i;
+            if (started < 0 && foodOf(player) < 20) started = i;
+            act();
+            await t.wait(1);
+        }
+        const far = t.relative(player.location).z - 0.5;
+        t.log(name, "in every tick: they are ready after", ready, "and the dash begins after", started, "way", round(far), "food", foodOf(player), "worn", wearOf(player));
+        t.ok(started >= 0 && Math.abs(started - 25) <= 3 && started - ready <= 2, `${name}: it begins after ${started} ticks`);
+        t.near(far, FAR, 0.3, `${name}: the way`);
+        same(t, [foodOf(player), wearOf(player)], [19, [2, 2]], `${name}: what it costs`);
+    }
+    // Early ones, then a break, and then a single one
+    for (const [name, act] of Object.entries(press)) {
+        await begin(0);
+        await t.wait(10);
+        await begin(20);
+        for (let i = 0; i < 12; i++) {
+            act();
+            await t.wait(1);
+        }
+        await t.until(() => player.getItemCooldown(COOLDOWN) === 0, 30, "they are ready");
+        act();
+        await t.wait(16);
+        t.near(t.relative(player.location).z - 0.5, FAR, 0.3, `${name}: the way after early ones`);
+    }
+    t.set(1, 0, 1, M + "air");
+    // One dash until they land, and the next one in the very tick in which they do
+    const late = [];
+    for (const act of [press["in the air"], press["with the button"]]) for (const high of [5, 6.3, 7.1, 8.4]) {
+        await begin(0);
+        healthOf(player).resetToMaxValue();
+        player.teleport(t.at(0.5, high, 0.5), { rotation: { x: 0, y: 0 } });
+        await t.wait(2);
+        act();
+        await t.wait(10);
+        rest(player, 0);
+        hungerOf(player).setCurrentValue(20);
+        await t.wait(1);
+        t.ok(!player.isOnGround, "they are down already");
+        await t.until(() => player.isOnGround, 60, "the ground");
+        act();
+        late.push(await t.until(() => foodOf(player) < 20, 4, `a dash in the tick of landing from ${high}`));
+        await t.wait(14);
+    }
+    t.log("after landing it begins after", late);
+}, { ticks: 1500 });
+
+test("calm endermen and piglins, and angry ones", async (t) => {
+    const player = await fighter(t), types = ["enderman", "zombie_pigman", "piglin"];
+    // Gold keeps piglins calm
+    const dress = (item) => t.wear(player, "Feet", item && new ItemStack(item));
+    const pass = async (mob) => {
+        rest(player, 0);
+        arm(player);
+        hungerOf(player).setCurrentValue(20);
+        const { x, y, z } = mob.location;
+        player.teleport({ x, y, z: z - 2.5 }, { rotation: { x: 30, y: 0 } });
+        await t.wait(1);
+        player.teleport({ x, y, z: mob.location.z - 2.5 }, { rotation: { x: 30, y: 0 } });
+        player.useItemInSlot(0);
+        await t.wait(14);
+    };
+    let bad = "";
+    for (const type of types) {
+        dress("minecraft:golden_boots");
+        const mob = still(t, type, 0, 3);
+        player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 30, y: 0 } });
+        await t.wait(5);
+        const before = mob.target?.typeId;
+        await pass(mob);
+        await t.wait(20);
+        const lost = lossOf(mob), after = mob.target?.typeId;
+        t.log(`a calm ${type}`, "is after", before, "lost", lost, "then it is after", after, "a cut is shown", isShown(player, mob));
+        if (before || lost || after || isShown(player, mob)) bad += `a calm ${type}. `;
+        mob.remove();
+        await t.wait(2);
+    }
+    // They are after the player, and nobody has hit anybody
+    for (const type of types) {
+        dress(undefined);
+        const mob = still(t, type, 0, 5), other = type === "zombie_pigman" ? still(t, type, 4, 5) : undefined;
+        for (let i = 0; i < 100 && mob.target?.id !== player.id; i++) {
+            if (type === "enderman") player.teleport(t.at(0.5, 0, 0.5), { facingLocation: mob.getHeadLocation() });
+            if (i % 20 === 0) other?.applyDamage(1, { cause: Cause.entityAttack, damagingEntity: player });
+            await t.wait(1);
+        }
+        const before = mob.target?.typeId;
+        other?.remove();
+        await pass(mob);
+        const lost = mob.isValid ? lossOf(mob) : 20;
+        t.log(`an angry ${type}`, "is after", before, "lost", lost, "the player", lossOf(player));
+        if (before !== "minecraft:player" || lost < 6) bad += `an angry ${type}: ${before}, ${lost}. `;
+        if (mob.isValid) mob.remove();
+        t.entities("minecraft:item").forEach((item) => item.remove());
+        await t.wait(5);
+    }
+    t.equal(bad, "", "whom it cuts");
+}, { ticks: 1200 });
+
+test("out of a jump", async (t) => {
+    const wall = (type, y = 0) => (x) => t.fill(x - 2, y, 4, x + 2, y, 4, type);
+    /** So that one starts high up, with nothing below the way. */
+    const gap = (build) => (x) => {
+        t.fill(x - 2, 0, -2, x + 2, 2, 1, M + "stone");
+        t.fill(x - 2, 0, 4, x + 2, 2, 4, M + "stone");
+        build(x);
+    };
+    /** Name, how high they start, what is in the way, and how high they end if they get past it. @type {[string, number, (x: number) => void, number?][]} */
+    const lanes = [
+        ["nothing", 0, () => {}, 0], ["a fence", 0, wall(M + "oak_fence")], ["a fence of bricks", 0, wall(M + "nether_brick_fence")], ["a stone wall", 0, wall(M + "cobblestone_wall")], ["a gate", 0, wall(M + "fence_gate")],
+        ["a coffee fence", 0, wall(`${Q}coffee_fence`)], ["a coffee gate", 0, wall(`${Q}coffee_fence_gate`)], ["a ferrite wall", 0, wall(`${Q}ferrite_wall`)],
+        ["two blocks", 0, (x) => t.fill(x - 2, 0, 4, x + 2, 1, 4, M + "stone")], ["one block", 0, (x) => t.fill(x - 2, 0, 4, x + 2, 0, 14, M + "stone"), 1],
+        ["stairs", 0, (x) => { for (let i = 0; i < 4; i++) { t.fill(x - 2, i, 3 + i, x + 2, i, 3 + i, M + "oak_stairs", { weirdo_direction: 2 }); t.fill(x - 2, i, 4 + i, x + 2, i, 14, M + "stone"); } }, 4],
+        ["a fence behind a gap", 3, gap(wall(M + "oak_fence", 3))], ["a stone wall behind a gap", 3, gap(wall(M + "cobblestone_wall", 3))], ["a gate behind a gap", 3, gap(wall(M + "fence_gate", 3))],
+        ["one block behind a gap", 3, gap((x) => t.fill(x - 2, 0, 4, x + 2, 3, 14, M + "stone")), 4],
+    ];
+    const placeOf = (i) => -35 + 5 * i, players = [];
+    for (let i = 0; i < lanes.length; i++) {
+        players.push(t.player(placeOf(i), lanes[i][1], 0));
+        lanes[i][2](placeOf(i));
+    }
+    await t.wait(20);
+    const bad = [], ends = new Map(lanes.map(([name]) => [name, []]));
+    for (let early = 0; early <= 11; early++) {
+        const from = 0.3 + (early % 3) * 0.35;
+        players.forEach((player, i) => {
+            arm(player);
+            hungerOf(player).setCurrentValue(20);
+            rest(player, 0);
+            player.teleport(t.at(placeOf(i) + 0.5, lanes[i][1], from), { rotation: { x: 0, y: 0 } });
+        });
+        await t.wait(6);
+        for (const player of players) player.jump();
+        if (early) await t.wait(early);
+        for (const player of players) player.useItemInSlot(0);
+        await t.wait(CROSSING + 1);
+        const high = players.map((player, i) => round(t.relative(player.location).y - lanes[i][1]));
+        await t.wait(27);
+        players.forEach((player, i) => {
+            const [name, , , end] = lanes[i], at = t.relative(player.location), far = round(at.z - from);
+            ends.get(name).push(`${high[i]}: ${far}/${round(at.y)}`);
+            const isRight = end === undefined ? at.z < 4.5 && far > 2 && at.y < lanes[i][1] + 0.05 : far > 6.5 && far < 7.8 && Math.abs(at.y - end) < 0.05;
+            if (!isRight || isInside(t, player)) bad.push(`${name} ${early} ticks after the jump, ${high[i]} high: ${far} far, ${round(at.y)} high`);
+        });
+    }
+    for (const [name, list] of ends) t.log(name, "- how high they dash, how far they get, and how high they end:", list.join(", "));
+    same(t, bad, [], "out of a jump");
+}, { ticks: 1200 });
+
+test("what is shown of the recharge, wherever they go", async (t) => {
+    const player = await fighter(t), kinds = { dash: { cooldown: COOLDOWN, set: "dash_rest", forget: "dash_forget", of: "waits" }, block: { cooldown: "quality_of_life_katana", set: "guard_rest", forget: "guard_forget", of: "rests" } };
+    const end = world.getDimension("the_end"), home = t.at(0.5, 0, 0.5);
+    /** @type {[string, () => any][]} */
+    const ways = [
+        ["nothing", () => {}],
+        ["the End", () => player.teleport({ x: 30.5, y: 100, z: 0.5 }, { dimension: end })],
+        ["back from the End", () => player.teleport(home, { dimension: t.dimension })],
+        ["death", async () => {
+            player.kill();
+            await t.wait(5);
+            player.respawn();
+        }],
+        ["coming back", () => {
+            for (const kind of Object.values(kinds)) {
+                player.runCommand(`scriptevent quality_of_life:${kind.forget}`);
+                player.startItemCooldown(kind.cooldown, 0);
+            }
+        }],
+    ];
+    let bad = "";
+    for (const [name, go] of ways) {
+        for (const kind of Object.values(kinds)) player.runCommand(`scriptevent quality_of_life:${kind.set} 150`);
+        await t.wait(10);
+        await go();
+        const list = [];
+        for (let i = 0; i < 70; i++) {
+            await t.wait(1);
+            if (i % 5 === 4) {
+                const real = await look(t, player);
+                list.push(Object.values(kinds).map(({ cooldown, of }) => [real[of], player.getItemCooldown(cooldown)]));
+            }
+        }
+        t.log(name, "- how long the dash and the block still take, and what is shown:", list.map((both) => both.map((one) => one.join("/")).join(" ")).join(", "));
+        // They need a moment to get there
+        const wrong = list.slice(name === "nothing" ? 0 : 5).filter((both) => both.some(([real, seen]) => Math.abs(real - seen) > 3));
+        if (wrong.length) bad += `${name}: ${wrong.length} of ${list.length}. `;
+    }
+    t.equal(bad, "", "what is shown wrong");
+}, { ticks: 1200 });
+
+test("why there is no dash", async (t) => {
+    const player = await fighter(t);
+    t.set(1, 0, 1, M + "stone");
+    const says = async (act) => {
+        await look(t, player);
+        act();
+        await t.wait(3);
+        const { dashes, says: words } = await look(t, player);
+        return [dashes, words];
+    };
+    rest(player, 90);
+    await t.wait(2);
+    same(t, await says(() => player.useItemInSlotOnBlock(0, t.at(1, 0, 1))), [false, "rests 5"], "while it recharges");
+    rest(player, 0);
+    await t.wait(2);
+    hungerOf(player).setCurrentValue(0);
+    same(t, await says(() => player.useItemInSlot(0)), [false, "hungry"], "without food");
+    hungerOf(player).setCurrentValue(20);
+    player.teleport(t.at(0.5, 24, 0.5), { rotation: { x: 0, y: 0 } });
+    player.addEffect("slow_falling", 200, { showParticles: false });
+    await t.wait(2);
+    player.useItemInSlot(0);
+    await t.wait(14);
+    rest(player, 0);
+    await t.wait(2);
+    const before = [foodOf(player), wearOf(player)];
+    same(t, await says(() => player.useItemInSlot(0)), [false, "air"], "once more before they have landed");
+    same(t, [foodOf(player), wearOf(player)], before, "what that costs");
+    t.equal(player.getItemCooldown(COOLDOWN), 0, "the recharge after that");
+}, { ticks: 400 });
+
+test("looting of a katana that is put away", async (t) => {
+    const player = await fighter(t), found = {}, lucky = { looting: 3 };
+    for (const [name, main, off, away] of /** @type {[string, any, any, boolean][]} */ ([["in the main hand", lucky, {}, false], ["in the main hand, put away", lucky, {}, true], ["in the other hand, put away", {}, lucky, true]])) {
+        player.runCommand("clear @s rotten_flesh");
+        for (let i = 0; i < 12; i++) {
+            const row = Array.from({ length: 5 }, (_, j) => still(t, "husk", 0, 1 + j));
+            for (const husk of row) healthOf(husk).setCurrentValue(7);
+            await dash(t, player, { main: made(DASH, 0, main), off: made(DASH, 0, off), ticks: 24, each: (tick) => {
+                if (tick !== 9 || !away) return;
+                t.ok(row.every((husk) => husk.isValid && healthOf(husk).currentValue > 0), "some of them are dead too soon");
+                if (main === lucky) arm(player, null, handOf(player, Offhand));
+                else arm(player, handOf(player), null);
+            } });
+            t.ok(row.every((husk) => !husk.isValid || healthOf(husk).currentValue <= 0), "some of them live");
+        }
+        await t.wait(30);
+        found[name] = t.dropped(`${M}rotten_flesh`) + t.carried(player, `${M}rotten_flesh`);
+        t.entities("minecraft:item").forEach((item) => item.remove());
+    }
+    t.log("rotten flesh of sixty husks who bleed to death, with Looting", found);
+    t.ok(found["in the main hand"] > 90, "looting for who bleeds to death");
+    t.ok(found["in the main hand, put away"] < 90 && found["in the other hand, put away"] < 90, "looting of a katana that isn't there any more");
+}, { ticks: 2400 });
+
+test("friends", async (t) => {
+    const player = await fighter(t), friend = await fighter(t, { x: 0, z: 3 }), husk = still(t, "husk", 0, 5), pvp = world.gameRules.pvp;
+    t.cleanup.push(() => { world.gameRules.pvp = pvp; });
+    for (const isOn of [false, true]) {
+        world.gameRules.pvp = isOn;
+        friend.teleport(t.at(0.5, 0, 3.5), { rotation: { x: 0, y: 0 } });
+        husk.teleport(t.at(0.5, 0, 5.5));
+        healthOf(friend).resetToMaxValue();
+        shown.length = 0;
+        await dash(t, player, { ticks: 30 });
+        t.log(isOn ? "with PvP" : "without PvP", "a friend loses", lossOf(friend), "a cut is shown at them", isShown(player, friend), "and at a husk", isShown(player, husk));
+        t.ok(isShown(player, husk), "nobody sees the cut at a husk");
+        same(t, [isShown(player, friend), lossOf(friend) > 0], [isOn, isOn], isOn ? "with PvP" : "without PvP");
+    }
+}, { ticks: 400, alone: true });
+
+test("taken somewhere else in the middle of a dash", async (t) => {
+    const player = await fighter(t);
+    /** @param {number} x @param {number} y @param {number} z */
+    const command = (x, y, z) => {
+        const at = t.at(x, y, z);
+        player.runCommand(`tp @s ${at.x} ${at.y} ${at.z}`);
+    };
+    const pearl = (x, y, z) => {
+        const ball = t.dimension.spawnEntity("minecraft:ender_pearl", t.at(x, y + 0.6, z)), flight = ball.getComponent("minecraft:projectile");
+        flight.owner = player;
+        flight.shoot({ x: 0, y: -1.5, z: 0 });
+    };
+    const script = (x, y, z) => player.teleport(t.at(x, y, z));
+    let bad = "";
+    /** How, to where, where the husk is who must not be hurt, and how high it all begins. @type {[string, (x: number, y: number, z: number) => void, [number, number, number], [number, number], number?][]} */
+    const ways = [
+        ["a command, back", command, [0.5, 0, -5.5], [0, -3]], ["a command, ahead", command, [0.5, 0, 7.2], [0, 5]], ["a command, far ahead", command, [0.5, 0, 14.5], [0, 9]], ["a command, aside", command, [7.5, 0, 2.5], [4, 2]],
+        ["a command, up", command, [0.5, 8, 3.5], [0, 8]], ["a script, ahead", script, [0.5, 0, 7.2], [0, 5]], ["a script, back", script, [0.5, 0, -5.5], [0, -3]],
+        ["a pearl, back", pearl, [0.5, 0, -5.5], [0, -3]], ["a pearl, ahead", pearl, [0.5, 0, 7.2], [0, 5]], ["a command in the air, ahead", command, [0.5, 6, 14.5], [0, 9], 6], ["a command in the air, back", command, [0.5, 6, -5.5], [0, -3], 6],
+    ];
+    for (const [name, take, to, [x, z], y = 0] of ways) {
+        const husk = still(t, "husk", x, z), path = [];
+        shown.length = 0;
+        let taken = -1, place = { x: 0, y: 0, z: 0 };
+        if (y) husk.addEffect("levitation", 1);
+        await dash(t, player, { y, ticks: 20, each: (i) => {
+            const at = t.relative(player.location), { x: vx, y: vy, z: vz } = player.getVelocity();
+            path.push(`${spot(at)} v ${spot({ x: vx, y: vy, z: vz })}`);
+            if (taken < 0 && at.z > 1.6) {
+                if (y) husk.teleport(t.at(x + 0.5, y, z + 0.5));
+                take(...to);
+                taken = i;
+            } else if (taken >= 0 && i === taken + 2) place = at;
+        } });
+        const end = t.relative(player.location), { waits } = await look(t, player), drift = round(levelAway(end, place)), off = round(Math.hypot(place.x - to[0], place.z - to[2]));
+        t.log(name, "after", taken, "they get", spot(place), "and end", spot(end), "a husk in between lost", lossOf(husk), "shown", isShown(player, husk), "path", path.slice(Math.max(taken - 1, 0), taken + 8).join(", "));
+        if (taken < 0 || off > 0.8) bad += `${name}: it takes them to ${spot(place)}. `;
+        if (lossOf(husk) || isShown(player, husk)) bad += `${name}: a husk in between is cut. `;
+        if (drift > 0.3 || levelAway(end, { x: to[0], z: to[2] }) > 0.8) bad += `${name}: they glide on to ${spot(end)}. `;
+        if (waits < REST - 30) bad += `${name}: the recharge is ${waits}. `;
+        hit(player, 1, Cause.magic);
+        await t.wait(1);
+        if (!lossOf(player)) bad += `${name}: nothing hurts them any more. `;
+        husk.remove();
+        await t.wait(4);
+    }
+    // To another dimension
+    const husk = still(t, "husk", 0, 5);
+    shown.length = 0;
+    let taken = false;
+    await dash(t, player, { ticks: 20, each: () => {
+        if (!taken && t.relative(player.location).z > 1.6) taken = true, player.teleport({ x: 30.5, y: 100, z: 0.5 }, { dimension: world.getDimension("the_end") });
+    } });
+    const { dashes, guards, waits } = await look(t, player);
+    t.log("another dimension", { dashes, guards, waits }, player.dimension.id, spot(player.location), "a husk lost", lossOf(husk));
+    if (dashes || guards || waits < REST - 30 || lossOf(husk) || levelAway(player.location, { x: 30.5, z: 0.5 }) > 0.5) bad += "another dimension. ";
+    t.equal(bad, "", "whoever is taken away");
+}, { ticks: 1500 });
+
+test("a message goes when it begins", async (t) => {
+    const player = await fighter(t);
+    t.set(1, 0, 1, M + "stone");
+    const click = () => player.useItemInSlotOnBlock(0, t.at(1, 0, 1)), says = async () => (await look(t, player)).says;
+    for (const [name, katana, hook, cooldown] of [["a dash", DASH, "dash_rest", COOLDOWN], ["a block", SLASH, "guard_rest", "quality_of_life_katana"]]) for (const why of ["same", "rests 5"]) {
+        rest(player, 0);
+        player.runCommand("scriptevent quality_of_life:guard_rest 0");
+        player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 0, y: 0 } });
+        hungerOf(player).setCurrentValue(20);
+        arm(player, made(DASH), made(SLASH));
+        await says();
+        if (why === "same") player.useItemInSlot(0);
+        else {
+            arm(player, made(katana), made(katana));
+            player.runCommand(`scriptevent quality_of_life:${hook} 90`);
+            await t.wait(2);
+            click();
+        }
+        await t.wait(3);
+        t.equal(await says(), why, `what ${name} says first`);
+        // That was only told to the test. They read it for three seconds
+        if (why === "same") player.useItemInSlot(0);
+        else click();
+        await t.wait(4);
+        player.runCommand(`scriptevent quality_of_life:${hook} 0`);
+        arm(player, made(katana), made(katana));
+        await t.wait(2);
+        t.equal(player.getItemCooldown(cooldown), 0, `the recharge of ${name}`);
+        player.useItemInSlot(0);
+        await t.wait(2);
+        const now = await look(t, player);
+        t.ok(now.dashes || now.guards, `${name} doesn't begin`);
+        t.equal(now.says, "", `what is above the hotbar when ${name} begins after "${why}"`);
+        await t.wait(60);
+    }
 }, { ticks: 900 });

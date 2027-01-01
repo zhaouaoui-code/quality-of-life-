@@ -1,0 +1,143 @@
+// Only for now: how a dash of a real player looks to the server, also if somebody takes them away in the middle of it, and what their game hears.
+import { EquipmentSlot, ItemStack, system, world } from "@minecraft/server";
+import { test } from "./harness.js";
+
+const DASH = "quality_of_life:dash_katana", SLASH = "quality_of_life:katana", COOLDOWN = "quality_of_life_dash_katana";
+const round = (n) => Math.round(n * 100) / 100, spot = ({ x, y, z }) => [x, y, z].map(round).join("/");
+const answers = new Map();
+system.afterEvents.scriptEventReceive.subscribe(({ id, message }) => {
+    if (id !== "quality_of_life_test:dash" && id !== "quality_of_life_test:guard") return;
+    const answer = JSON.parse(message);
+    answers.set(answer.player, { ...answers.get(answer.player), ...answer });
+});
+
+test("a real player dashes", async (t) => {
+    console.info("[RUN] cd tools/client && npm install --ignore-scripts --no-audit --no-fund > /tmp/npm.log 2>&1; tail -3 /tmp/npm.log; node dasher.js Dasher");
+    const find = () => world.getAllPlayers().find((one) => one.name === "Dasher");
+    await t.until(find, 3000, "joining");
+    await t.wait(60);
+    let real = find();
+    const tell = (text) => real.sendMessage(`DO ${text}`);
+    const arm = (main = DASH, off = DASH) => {
+        real.getComponent("minecraft:inventory").container.setItem(0, new ItemStack(main));
+        real.getComponent("minecraft:equippable").setEquipment(EquipmentSlot.Offhand, new ItemStack(off));
+    };
+    const look = async () => {
+        answers.delete(real.id);
+        real.runCommand("scriptevent quality_of_life:dash_look");
+        real.runCommand("scriptevent quality_of_life:guard_look");
+        await t.until(() => answers.get(real.id)?.dashes !== undefined && answers.get(real.id)?.guards !== undefined, 20, "an answer");
+        const { dashes, guards, waits, rests, says } = answers.get(real.id);
+        return { dashes, guards, waits, rests, says, cooldown: real.getItemCooldown(COOLDOWN), block: real.getItemCooldown("quality_of_life_katana") };
+    };
+    real.selectedSlotIndex = 0;
+    real.addEffect("saturation", 20000, { amplifier: 5, showParticles: false });
+    const friend = t.player(0, 0, 3);
+    friend.addEffect("resistance", 20000, { amplifier: 5 });
+    await t.wait(20);
+    const eyes = real.getHeadLocation().y - real.location.y;
+    const start = async () => {
+        real.runCommand("scriptevent quality_of_life:dash_rest 0");
+        arm();
+        real.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 0, y: 0 } });
+        tell(`floor ${t.at(0, 0, 0).y + 1.62001}`);
+        await t.wait(30);
+    };
+    t.log("eyes", eyes, real.getHeadLocation());
+    const rush = async (name, take, { at = 1.6, walks = false, ms = 0 } = {}) => {
+        friend.teleport(t.at(0.5, 0, 3.5));
+        tell(`late ${ms}`);
+        await start();
+        if (walks) { tell("walk true"); await t.wait(10); }
+        const path = [];
+        let taken = -1;
+        tell("listen");
+        await t.wait(2);
+        const from = t.relative(real.location).z;
+        tell("use");
+        for (let i = 0; i < 36; i++) {
+            const here = t.relative(real.location);
+            path.push(`${i}: ${spot(here)} v ${spot(real.getVelocity())}`);
+            if (taken < 0 && take && here.z - from > at) { taken = i; take(); }
+            await t.wait(1);
+        }
+        tell("walk false");
+        tell(`tell ${name}`);
+        t.log("PATH", name, "taken", taken, path.join(", "));
+        t.log("AFTER", name, await look());
+        await t.wait(10);
+    };
+    for (const ms of [0, 100, 250]) {
+        await rush(`plain, ${ms} ms late`, undefined, { ms });
+        await rush(`running, ${ms} ms late`, undefined, { ms, walks: true });
+        const command = (x, y, z) => () => { const at = t.at(x, y, z); real.runCommand(`tp @s ${at.x} ${at.y} ${at.z}`); };
+        await rush(`a command back, ${ms} ms late`, command(0.5, 0, -6.5), { ms });
+        await rush(`a command ahead, ${ms} ms late`, command(0.5, 0, 7.2), { ms });
+        await rush(`a script ahead, ${ms} ms late`, () => real.teleport(t.at(0.5, 0, 7.2)), { ms });
+        await rush(`a pearl ahead, ${ms} ms late`, () => {
+            const ball = t.dimension.spawnEntity("minecraft:ender_pearl", t.at(0.5, 0.6, 7.2)), flight = ball.getComponent("minecraft:projectile");
+            flight.owner = real;
+            flight.shoot({ x: 0, y: -1.5, z: 0 });
+        }, { ms });
+    }
+    tell("late 0");
+
+    // What a message does when it begins, and what they see of friends
+    for (const pvp of [false, true]) {
+        world.gameRules.pvp = pvp;
+        await start();
+        friend.teleport(t.at(0.5, 0, 3.5));
+        arm(DASH, SLASH);
+        tell("listen");
+        await t.wait(4);
+        tell("use");
+        await t.wait(8);
+        arm();
+        await t.wait(4);
+        tell("use");
+        await t.wait(24);
+        tell(`tell one of each, then a dash, pvp ${pvp}`);
+        await t.wait(4);
+    }
+    // Early presses
+    tell("listen");
+    real.runCommand("scriptevent quality_of_life:dash_rest 30");
+    real.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 0, y: 0 } });
+    const path = [];
+    for (let i = 0; i < 60; i++) { if (i % 2) tell("use"); await t.wait(1); path.push(round(t.relative(real.location).z)); }
+    t.log("EARLY", path.join(" "), await look());
+    tell("tell early presses");
+    await t.wait(4);
+
+    // Where the recharge goes with them
+    const end = world.getDimension("the_end");
+    for (const [name, go] of [["the End", () => real.teleport({ x: 30.5, y: 100, z: 0.5 }, { dimension: end })], ["back", () => real.teleport(t.at(0.5, 0, 0.5), { dimension: t.dimension })], ["death", () => real.kill()]]) {
+        real.runCommand("scriptevent quality_of_life:dash_rest 190");
+        real.runCommand("scriptevent quality_of_life:guard_rest 190");
+        tell("floor -1000000000");
+        tell("listen");
+        await t.wait(5);
+        go();
+        const list = [];
+        for (let i = 0; i < 16; i++) { await t.wait(8); const { waits, rests, cooldown, block } = await look(); list.push(`${waits}=${cooldown} ${rests}=${block}`); }
+        t.log("RECHARGE", name, real.dimension.id, spot(real.location), list.join(", "));
+        tell(`tell ${name}`);
+        await t.wait(5);
+    }
+    real.runCommand("scriptevent quality_of_life:dash_rest 190");
+    real.runCommand("scriptevent quality_of_life:guard_rest 190");
+    await t.wait(30);
+    tell("leave");
+    await t.until(() => !find(), 200, "leaving");
+    await t.wait(40);
+    console.info("[RUN] cd tools/client && node dasher.js Dasher");
+    await t.until(find, 1500, "coming back");
+    real = find();
+    const list = [];
+    for (let i = 0; i < 16; i++) { await t.wait(8); const { waits, rests, cooldown, block } = await look(); list.push(`${waits}=${cooldown} ${rests}=${block}`); }
+    t.log("RECHARGE", "coming back", list.join(", "));
+    tell("tell coming back");
+    await t.wait(10);
+    tell("leave");
+    await t.wait(20);
+}, { ticks: 12000 });

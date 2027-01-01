@@ -1,6 +1,7 @@
 // What everybody sees and hears of a dash with two katanas. gen/katanadash.py makes the movements, and gen/katana_looks.py draws the cuts.
 import { MolangVariableMap, system, world } from "@minecraft/server";
 import { playSound, showParticle } from "../lib/places.js";
+import { TESTING } from "../lib/testing.js";
 import { add, minus, normalize, times } from "../lib/vectors.js";
 
 /** @typedef {import("@minecraft/server").Entity} Entity */
@@ -66,6 +67,8 @@ export function showHit(player, target, way, steps) {
         viewer.spawnParticle("quality_of_life:katana_dash_cut", place, variables);
     }
     CROSS.forEach(({ pitch }, i) => void system.runTimeout(() => playSound(dimension, "item.spear.attack_miss", at, { pitch }), i * APART));
+    // A test can't see or hear it
+    if (TESTING) system.sendScriptEvent("quality_of_life_test:dash_cut", JSON.stringify({ player: player.id, target: target.id }));
 }
 
 // Whoever clicks again at once moves like with any other click
