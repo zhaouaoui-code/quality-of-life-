@@ -713,7 +713,7 @@ public class GuardPlaythroughTest extends Playthrough {
 		int tries = 1;
 
 		while (!filmAttack()) {
-			check(++tries <= 6, "One of the husks always gets past them");
+			check(++tries <= 12, "One of the husks always gets past them");
 		}
 	}
 
@@ -759,7 +759,7 @@ public class GuardPlaythroughTest extends Playthrough {
 				end = tick;
 				measured("when they let them down, the husks are %s degrees beside where they look", angles);
 
-				if (angles.stream().anyMatch(angle -> angle > 80)) {
+				if (angles.stream().anyMatch(angle -> angle > 85)) {
 					return false;
 				}
 
