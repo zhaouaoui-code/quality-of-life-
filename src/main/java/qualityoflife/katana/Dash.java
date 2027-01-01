@@ -53,9 +53,9 @@ import qualityoflife.mixin.LastHitAccessor;
 import qualityoflife.mushroom.SlowingRootsBlock;
 
 /**
- * Whoever has a Dash Katana in the main hand and another katana in the other one can cross them and rush straight ahead, right
- * through everybody who is there. Nothing hurts them on the way, and the blades cut every enemy they pass. The client of the
- * player moves them, see {@link DashWay}. The server decides whether they may, and whom they hit.
+ * Whoever has a Dash Katana in each hand can cross them and rush straight ahead, right through everybody who is there. Nothing hurts
+ * them on the way, and the blades cut every enemy they pass. The client of the player moves them, see {@link DashWay}. The server
+ * decides whether they may, and whom they hit.
  */
 public final class Dash {
 	/** So long after the end they can dash again. */
@@ -160,9 +160,9 @@ public final class Dash {
 		}
 	}
 
-	/** Whether two katanas dash, and don't block. That depends on the one in the main hand. */
+	/** Whether two katanas dash. Both have to be Dash Katanas. */
 	public static boolean holdsIt(Player player) {
-		return TwoKatanas.holdsTwo(player) && player.getMainHandItem().is(Katanas.DASH_KATANA);
+		return player.getMainHandItem().is(Katanas.DASH_KATANA) && player.getOffhandItem().is(Katanas.DASH_KATANA);
 	}
 
 	/** Whether they dash right now, and can't do anything else with their hands. */
@@ -202,8 +202,12 @@ public final class Dash {
 	private static @Nullable Component findProblem(ServerPlayer player) {
 		int rest = player.getAttachedOrElse(RESTS, 0);
 
-		if (!holdsIt(player) || !canMove(player) || isOn(player)) {
+		if (!canMove(player) || isOn(player)) {
 			return null;
+		}
+
+		if (!holdsIt(player)) {
+			return TwoKatanas.holdsOneOfEach(player) ? Guard.message("one_of_each") : null;
 		}
 
 		if (rest > 0) {

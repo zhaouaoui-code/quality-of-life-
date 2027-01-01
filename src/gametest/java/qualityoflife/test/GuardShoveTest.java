@@ -548,7 +548,7 @@ public class GuardShoveTest {
 	}
 
 	/** If it ends early, nobody is thrown back. */
-	@GameTest(environment = QualityOfLifeTests.ALONE, maxTicks = 1000)
+	@GameTest(environment = QualityOfLifeTests.ALONE, maxTicks = 1100)
 	public void onlyIfTheTimeIsOver(GameTestHelper helper) {
 		ground(helper);
 		ServerLevel level = helper.getLevel();
@@ -559,6 +559,7 @@ public class GuardShoveTest {
 				new End("nothing else", true, player -> { }),
 				new End("another slot", false, player -> player.connection.handleSetCarriedItem(new ServerboundSetCarriedItemPacket(5))),
 				new End("putting one away", false, player -> player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY)),
+				new End("a Dash Katana instead", false, player -> player.setItemInHand(InteractionHand.OFF_HAND, DashTest.dashKatana())),
 				new End("an axe", false, player -> {
 					Mob vindicator = still(helper, EntityTypes.VINDICATOR, new Vec3(4.0, 1.0, 5.0));
 					vindicator.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_AXE));

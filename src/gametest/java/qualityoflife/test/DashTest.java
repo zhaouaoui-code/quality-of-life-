@@ -78,7 +78,6 @@ import qualityoflife.katana.DashMessage;
 import qualityoflife.katana.DashWay;
 import qualityoflife.katana.Guard;
 import qualityoflife.katana.Katanas;
-import qualityoflife.katana.TwoKatanas;
 import qualityoflife.lightning.Lightning;
 import qualityoflife.mushroom.Mushrooms;
 import qualityoflife.shroom.Shrooms;
@@ -99,7 +98,7 @@ import static qualityoflife.test.KatanaTest.target;
 
 /** What the Dash Katana does: how far it goes, what stops it, whom it cuts, what it costs, and that nothing hurts on the way. */
 public class DashTest {
-	private static final String LONG_ROOM = "quality_of_life_test:long_room";
+	static final String LONG_ROOM = "quality_of_life_test:long_room";
 	private static final int LENGTH = 30;
 	private static final int WIDTH = 11;
 	/** Where everybody starts, looking to the east. */
@@ -164,11 +163,11 @@ public class DashTest {
 		}
 	}
 
-	private static ItemStack dashKatana() {
+	static ItemStack dashKatana() {
 		return new ItemStack(Katanas.DASH_KATANA);
 	}
 
-	private static void floor(GameTestHelper helper) {
+	static void floor(GameTestHelper helper) {
 		BlockPos.betweenClosed(0, 0, 0, LENGTH - 1, 0, WIDTH - 1).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.STONE));
 	}
 
@@ -232,45 +231,20 @@ public class DashTest {
 		helper.succeed();
 	}
 
-	/** The one in the main hand decides, and both have a rest of their own. */
-	@GameTest(structure = LONG_ROOM)
-	public void theMainHandDecides(GameTestHelper helper) {
-		floor(helper);
-
-		for (boolean dashes : new boolean[] {true, false}) {
-			for (boolean other : new boolean[] {true, false}) {
-				Fighter player = fighter(helper, X, Z, dashes ? dashKatana() : katana(), other ? dashKatana() : katana());
-				helper.assertTrue(TwoKatanas.holdsTwo(player) && Dash.holdsIt(player) == dashes, "They hold the wrong things");
-				helper.assertTrue(Guard.start(player) != dashes && Guard.isOn(player) != dashes, "With " + player.getMainHandItem() + " they block: " + Guard.isOn(player));
-				player.removeAttached(Guard.CROSSED);
-				helper.assertTrue(Dash.start(player) == dashes && Dash.isOn(player) == dashes, "With " + player.getMainHandItem() + " they dash: " + Dash.isOn(player));
-				helper.assertTrue(player.hasAttached(Dash.RESTS) == dashes && player.hasAttached(Guard.RESTS) != dashes, "The wrong one rests");
-				helper.assertTrue(player.getCooldowns().isOnCooldown(dashKatana()) == dashes, "The Dash Katana rests: " + !dashes);
-				leave(player);
-			}
-		}
-
-		for (int hand = 0; hand < 2; hand++) {
-			Fighter player = fighter(helper, X, Z, hand == 0 ? dashKatana() : ItemStack.EMPTY, hand == 0 ? ItemStack.EMPTY : dashKatana());
-			helper.assertFalse(Dash.start(player) || Guard.start(player), "One of them is enough");
-			leave(player);
-		}
-
-		helper.succeed();
-	}
-
-	/** Whoever dashes out of a block doesn't throw anybody back, and has to rest from both. */
+	/** Whoever takes two Dash Katanas out of a block and dashes at once doesn't throw anybody back, and has to rest from both. */
 	@GameTest(structure = LONG_ROOM, maxTicks = 40)
 	public void outOfABlock(GameTestHelper helper) {
 		floor(helper);
-		Fighter player = fighter(helper, X, Z, katana(), dashKatana());
+		Fighter player = fighter(helper, X, Z, katana(), katana());
 		GuardTest.guard(player);
 		helper.startSequence().thenIdle(5).thenExecute(() -> {
 			player.setItemInHand(InteractionHand.MAIN_HAND, dashKatana());
-			helper.assertTrue(Guard.isOn(player) && Dash.start(player) && !player.hasAttached(Guard.CROSSED) && !Guard.isOn(player), "They do both");
+			player.setItemInHand(InteractionHand.OFF_HAND, dashKatana());
+			helper.assertTrue(Dash.start(player) && !player.hasAttached(Guard.CROSSED) && !Guard.isOn(player), "They do both");
 			helper.assertTrue(player.getAttachedOrElse(Guard.RESTS, 0) == Guard.REST, "They don't rest from the block");
 			player.removeAttached(Guard.RESTS);
 			player.setItemInHand(InteractionHand.MAIN_HAND, katana());
+			player.setItemInHand(InteractionHand.OFF_HAND, katana());
 			helper.assertFalse(Guard.start(player), "They block in the middle of a dash");
 			leave(player);
 		}).thenSucceed();

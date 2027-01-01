@@ -267,12 +267,13 @@ public class DashPlaythroughTest extends Playthrough {
 		clear();
 
 		for (int pair = 0; pair < 4; pair++) {
-			boolean dashes = pair < 2;
-			stand(HERE, AHEAD, dashes ? dashKatana() : slashKatana(), pair % 2 == 0 ? dashKatana() : slashKatana());
+			boolean dashes = pair == 0;
+			boolean blocks = pair == 3;
+			stand(HERE, AHEAD, pair < 2 ? dashKatana() : slashKatana(), pair % 2 == 0 ? dashKatana() : slashKatana());
 			Vec3 before = place();
 			int corrections = SlowConnection.CORRECTIONS.get();
 			tap();
-			check(isOn() == dashes && context.computeOnClient(client -> Guard.isOn(client.player)) != dashes && !hasChat(), "With pair " + pair + " the wrong thing happens");
+			check(isOn() == dashes && context.computeOnClient(client -> Guard.isOn(client.player)) == blocks && !hasChat(), "With pair " + pair + " the wrong thing happens");
 			int ticks = 1;
 
 			while (isOn() && ticks < 50) {
@@ -291,8 +292,8 @@ public class DashPlaythroughTest extends Playthrough {
 				check(Math.abs(way - DashWay.LENGTH) < 0.05 && ticks <= DashWay.TICKS + 1 && Math.abs(after - onServer) < 0.01 && after - way < 0.4, "They get " + way + " blocks far in " + ticks + " ticks, and end at " + after + ", for the server at " + onServer);
 				check(onServer(level -> player().getFoodData().getFoodLevel()) == 19 && onServer(level -> player().getOffhandItem().getDamageValue()) == 2, "It costs something else");
 			} else {
-				check(after < 0.1, "They move while they block");
-				context.waitTicks(Guard.TICKS);
+				check(after < 0.1, "They move with pair " + pair);
+				context.waitTicks(blocks ? Guard.TICKS : 0);
 			}
 
 			check(SlowConnection.CORRECTIONS.get() == corrections, "The server corrected them");
@@ -336,7 +337,10 @@ public class DashPlaythroughTest extends Playthrough {
 		check(!hasChat() && !isOn() && ActionBar.text.equals("Ready again in " + (left + 19) / 20 + " seconds"), "During the rest it says " + ActionBar.text + " with " + left + " ticks left");
 		photographWithHud("dash-rests");
 		// The other one has a rest of its own.
-		server(level -> player().getInventory().setItem(1, slashKatana()));
+		server(level -> {
+			player().getInventory().setItem(1, slashKatana());
+			player().getInventory().setItem(Inventory.SLOT_OFFHAND, slashKatana());
+		});
 		context.getInput().pressKey(options -> options.keyHotbarSlots[1]);
 		context.waitTicks(3);
 		tap();
@@ -344,6 +348,7 @@ public class DashPlaythroughTest extends Playthrough {
 		check(onServer(level -> Guard.isOn(player())), "They can't block while the dash rests");
 		photographWithHud("dash-rests-and-block");
 		context.waitTicks(Guard.TICKS);
+		server(level -> player().getInventory().setItem(Inventory.SLOT_OFFHAND, dashKatana()));
 		context.getInput().pressKey(options -> options.keyHotbarSlots[0]);
 		context.waitTicks(Dash.REST - 80);
 		Vec3 before = place();
@@ -859,7 +864,7 @@ public class DashPlaythroughTest extends Playthrough {
 			player.setYBodyRot(0.0F);
 			player.setOnGround(true);
 			player.setItemInHand(InteractionHand.MAIN_HAND, dashKatana());
-			player.setItemInHand(InteractionHand.OFF_HAND, slashKatana());
+			player.setItemInHand(InteractionHand.OFF_HAND, dashKatana());
 			return player;
 		});
 		DashTest.Client client = new DashTest.Client(samurai);
@@ -1023,11 +1028,14 @@ public class DashPlaythroughTest extends Playthrough {
 
 	// How strong it is
 
-	/** Against six husks, who come from all sides. Whoever stands there hits the nearest one as soon as they can, and uses the key as soon as it helps. */
+	/**
+	 * Against six husks, who come from all sides. Whoever stands there hits the nearest one as soon as they can, and uses the key as soon
+	 * as it helps, which it never does with one of each.
+	 */
 	private void fight() {
 		Map<String, String> fights = new TreeMap<>();
 
-		for (String pair : List.of("two Slash Katanas", "two Dash Katanas", "one of each", "two Slash Katanas without the key")) {
+		for (String pair : List.of("two Slash Katanas", "two Dash Katanas", "one of each")) {
 			double[] sums = new double[4];
 			int left = 0;
 
@@ -1074,7 +1082,6 @@ public class DashPlaythroughTest extends Playthrough {
 		for (; ticks < 1200 && !onServer(level -> husks(level).isEmpty()); ticks++) {
 			context.getInput().releaseKey(InputConstants.KEY_T);
 			context.getInput().releaseKey(options -> options.keyAttack);
-			context.getInput().releaseKey(options -> options.keySwapOffhand);
 			Vec3 me = place();
 			List<Vec3> enemies = onServer(level -> husks(level).stream().map(Entity::position).sorted(Comparator.comparingDouble(pos -> pos.distanceToSqr(me))).toList());
 
@@ -1085,7 +1092,6 @@ public class DashPlaythroughTest extends Playthrough {
 			boolean isBusy = isOn() || context.computeOnClient(client -> Guard.isOn(client.player));
 			boolean isDash = context.computeOnClient(client -> Dash.holdsIt(client.player));
 			boolean isReady = context.computeOnClient(client -> !client.player.getCooldowns().isOnCooldown(client.player.getMainHandItem()));
-			boolean otherIsReady = context.computeOnClient(client -> !client.player.getCooldowns().isOnCooldown(client.player.getOffhandItem()));
 			keys += isBusy && !wasBusy ? 1 : 0;
 			wasBusy = isBusy;
 			long near = enemies.stream().filter(pos -> pos.distanceTo(me) < (isDash ? 5.5 : 2.5)).count();
@@ -1093,11 +1099,8 @@ public class DashPlaythroughTest extends Playthrough {
 			if (!isBusy) {
 				lookAt(enemies.getFirst().add(0.0, 1.2, 0.0));
 
-				if (!pair.contains("without") && isReady && near >= 2 && ticks >= nextKey) {
+				if (!pair.equals("one of each") && isReady && near >= 2 && ticks >= nextKey) {
 					context.getInput().holdKey(InputConstants.KEY_T);
-					nextKey = ticks + 5;
-				} else if (pair.equals("one of each") && !isReady && otherIsReady && ticks >= nextKey) {
-					context.getInput().holdKey(options -> options.keySwapOffhand);
 					nextKey = ticks + 5;
 				} else if (enemies.getFirst().distanceTo(me) < 2.9 && context.computeOnClient(client -> client.player.getAttackStrengthScale(0.5F)) > 0.95F) {
 					context.getInput().holdKey(options -> options.keyAttack);
@@ -1109,7 +1112,6 @@ public class DashPlaythroughTest extends Playthrough {
 
 		context.getInput().releaseKey(InputConstants.KEY_T);
 		context.getInput().releaseKey(options -> options.keyAttack);
-		context.getInput().releaseKey(options -> options.keySwapOffhand);
 		float lost = onServer(level -> 200.0F - player().getHealth());
 		int food = onServer(level -> 17 - player().getFoodData().getFoodLevel());
 		int left = onServer(level -> husks(level).size());

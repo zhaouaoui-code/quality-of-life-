@@ -208,6 +208,11 @@ public final class TwoKatanas {
 		return player.getMainHandItem().is(Katanas.KATANAS) && player.getOffhandItem().is(Katanas.KATANAS);
 	}
 
+	/** They cut like any two, but only two of the same can be crossed. */
+	public static boolean holdsOneOfEach(Player player) {
+		return holdsTwo(player) && !ItemStack.isSameItem(player.getMainHandItem(), player.getOffhandItem());
+	}
+
 	private static boolean holds(ServerPlayer player, ServerLevel level, ItemStack main, ItemStack off) {
 		return holdsTwo(player) && player.level() == level && player.getMainHandItem() == main && player.getOffhandItem() == off;
 	}

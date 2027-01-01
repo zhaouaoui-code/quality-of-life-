@@ -48,8 +48,12 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import qualityoflife.katana.Dash;
+import qualityoflife.katana.DashWay;
 import qualityoflife.katana.Guard;
 import qualityoflife.katana.Katanas;
+import qualityoflife.lightning.Lightning;
+import qualityoflife.lightning.LightningCharge;
 
 /** Crosses two katanas with the key, and looks at that from everywhere. */
 public class GuardPlaythroughTest extends Playthrough {
@@ -86,6 +90,9 @@ public class GuardPlaythroughTest extends Playthrough {
 			context.waitTicks(20);
 			step("the key", this::pressKey);
 			step("the chat", this::openChat);
+			step("which two", this::tryPairs);
+			step("only one", this::tryOne);
+			step("changing them", this::changeThem);
 			step("a slow connection", this::playFarAway);
 			step("what it says", this::read);
 			step("own eyes", this::look);
@@ -127,7 +134,11 @@ public class GuardPlaythroughTest extends Playthrough {
 
 	private static void rest(ServerPlayer player) {
 		player.removeAttached(Guard.RESTS);
-		player.getCooldowns().removeCooldown(player.getCooldowns().getCooldownGroup(katana()));
+		player.removeAttached(Dash.RESTS);
+
+		for (ItemStack katana : List.of(katana(), dashKatana())) {
+			player.getCooldowns().removeCooldown(player.getCooldowns().getCooldownGroup(katana));
+		}
 	}
 
 	/** In survival mode, fed and rested, with these in the hands. */
@@ -161,8 +172,20 @@ public class GuardPlaythroughTest extends Playthrough {
 		return new ItemStack(Katanas.KATANA);
 	}
 
+	private static ItemStack dashKatana() {
+		return new ItemStack(Katanas.DASH_KATANA);
+	}
+
 	private boolean isOn() {
 		return context.computeOnClient(client -> Guard.isOn(client.player));
+	}
+
+	private boolean isDashing() {
+		return context.computeOnClient(client -> Dash.isOn(client.player));
+	}
+
+	private Vec3 place() {
+		return context.computeOnClient(client -> client.player.position());
 	}
 
 	private boolean isOnServer() {
@@ -270,15 +293,130 @@ public class GuardPlaythroughTest extends Playthrough {
 		check(!isOn(), "The arms go up without any food");
 		context.waitTicks(3);
 		check(!hasChat() && ActionBar.text.equals("You are too hungry"), "Without food it says " + ActionBar.text);
+	}
 
-		for (int hand = 0; hand < 2; hand++) {
-			stand(HERE, AHEAD, hand == 0 ? katana() : ItemStack.EMPTY, hand == 0 ? ItemStack.EMPTY : katana());
-			tap();
-			context.waitTicks(3);
-			check(hasChat() && !isOnServer(), "With one katana the key doesn't open the chat");
-			context.setScreen(() -> null);
-			context.waitTicks(3);
+	/** Two of the same are crossed, to block or to dash. With one of each the arms stay down, the chat stays closed, and the player reads why. */
+	private void tryPairs() {
+		clear();
+
+		for (boolean isMainDash : new boolean[] {false, true}) {
+			for (boolean isOffDash : new boolean[] {false, true}) {
+				String pair = (isMainDash ? "a Dash Katana" : "a Slash Katana") + " and " + (isOffDash ? "a Dash Katana" : "a Slash Katana");
+				boolean isOneOfEach = isMainDash != isOffDash;
+				stand(HERE, AHEAD, isMainDash ? dashKatana() : katana(), isOffDash ? dashKatana() : katana());
+				ActionBar.text = "";
+				Vec3 before = place();
+				boolean blocks = false;
+				boolean dashes = false;
+				context.getInput().holdKey(InputConstants.KEY_T);
+
+				for (int tick = 0; tick < 15; tick++) {
+					context.waitTick();
+					blocks |= isOn() || isOnServer();
+					dashes |= isDashing() || onServer(level -> Dash.isOn(player()));
+					check(!hasChat(), "With " + pair + " the chat opens");
+
+					if (tick == 5 && isOneOfEach) {
+						photographWithHud(isMainDash ? "guard-dash-and-slash-katana" : "guard-slash-and-dash-katana");
+					}
+				}
+
+				context.getInput().releaseKey(InputConstants.KEY_T);
+				double way = place().distanceTo(before);
+				measured("with %s they block: %b, dash: %b, get %.1f blocks far and read '%s'", pair, blocks, dashes, way, ActionBar.text);
+				check(blocks == (!isMainDash && !isOffDash) && dashes == (isMainDash && isOffDash) && way > 6.0 == dashes, "With " + pair + " the wrong thing happens");
+				check(ActionBar.text.equals(isOneOfEach ? "You need two of the same katana" : ""), "With " + pair + " they read " + ActionBar.text);
+				check(!isOneOfEach || onServer(level -> !player().hasAttached(Guard.RESTS) && !player().hasAttached(Dash.RESTS) && player().getFoodData().getFoodLevel() == 20), "With " + pair + " they rest or lose something");
+				context.waitTicks(3);
+			}
 		}
+	}
+
+	/** With only one katana the key does the same as without any: a charged hammer in the other hand slams the ground, and else the chat opens. */
+	private void tryOne() {
+		clear();
+		ItemStack charged = new ItemStack(Lightning.THORS_HAMMER);
+		charged.set(Lightning.CHARGE, new LightningCharge(10, 10));
+
+		for (ItemStack katana : List.of(katana(), dashKatana())) {
+			for (ItemStack other : List.of(ItemStack.EMPTY, new ItemStack(Lightning.THORS_HAMMER), charged)) {
+				for (boolean isMain : new boolean[] {true, false}) {
+					String hands = (isMain ? katana : other) + " and " + (isMain ? other : katana);
+					stand(HERE, AHEAD, isMain ? katana.copy() : other.copy(), isMain ? other.copy() : katana.copy());
+					ActionBar.text = "";
+					tap();
+					context.waitTicks(3);
+					check(hasChat() == (other != charged) && !isOn() && !isOnServer() && !isDashing() && ActionBar.text.isEmpty(), "With " + hands + " the key does something else, and they read " + ActionBar.text);
+					context.setScreen(() -> null);
+					context.waitTicks(other == charged ? 25 : 3);
+					int left = onServer(level -> (isMain ? player().getOffhandItem() : player().getMainHandItem()).getOrDefault(Lightning.CHARGE, new LightningCharge(1, 10)).left());
+					check(other != charged || left == 9, "With " + hands + " the hammer has " + left + " slams left");
+				}
+			}
+		}
+	}
+
+	private void filmOn(int ticks, int picturesPerTick) {
+		for (int i = 0; i < ticks * picturesPerTick; i++) {
+			filmOne("guard-two-of-the-same", this.frames++, (float) (i % picturesPerTick) / picturesPerTick);
+
+			if (i % picturesPerTick == picturesPerTick - 1) {
+				context.waitTick();
+			}
+		}
+	}
+
+	/** Holds a key for a tick, and films what comes then. */
+	private void filmKey(int key, int ticks) {
+		context.getInput().holdKey(key);
+		filmOn(1, 1);
+		context.getInput().releaseKey(key);
+		filmOn(ticks - 1, 1);
+	}
+
+	/** First one of each, then two Slash Katanas, one of each in the middle of the block, and at last two Dash Katanas. */
+	private void changeThem() {
+		clear();
+		server(level -> {
+			standingHusk(level, at(0.1, 0.0, 4.6)).setNoAi(true);
+			standingHusk(level, at(1.0, 0.0, 6.0)).setNoAi(true);
+		});
+		stand(HERE, AHEAD, dashKatana(), katana());
+		server(level -> {
+			player().getInventory().setItem(1, katana());
+			player().getInventory().setItem(2, dashKatana());
+		});
+		lookAt(at(0.5, 1.2, 6.0));
+		context.waitTicks(3);
+		this.frames = 0;
+		ActionBar.text = "";
+		filmOn(8, 1);
+		filmKey(InputConstants.KEY_T, 22);
+		check(!isOn() && !isDashing() && ActionBar.text.equals("You need two of the same katana"), "With one of each they read " + ActionBar.text);
+
+		filmKey(InputConstants.KEY_2, 8);
+		filmKey(InputConstants.KEY_T, 20);
+		check(isOn() && isOnServer(), "Two Slash Katanas don't block");
+
+		ActionBar.text = "";
+		filmKey(InputConstants.KEY_1, 1);
+		check(!isOn(), "With a Dash Katana in the middle of it the arms stay up");
+		filmOn(7, 1);
+		check(!isOnServer(), "With a Dash Katana in the middle of it the server goes on");
+		filmKey(InputConstants.KEY_T, 18);
+		check(!isOn() && !isDashing() && !hasChat() && ActionBar.text.equals("You need two of the same katana"), "After changing one of them they read " + ActionBar.text);
+
+		// The Dash Katana goes into the other hand, and the next one into the main hand.
+		filmKey(InputConstants.KEY_F, 6);
+		filmKey(InputConstants.KEY_3, 8);
+		Vec3 before = place();
+		filmKey(InputConstants.KEY_T, 1);
+		filmOn(DashWay.TICKS, 2);
+		filmOn(14, 1);
+		double way = place().distanceTo(before);
+		int rest = onServer(level -> player().getAttachedOrElse(Guard.RESTS, 0));
+		measured("after they changed one of them in the middle of a block, and then the other one, they dash %.1f blocks far with %d ticks of the other rest left", way, rest);
+		check(way > 6.9 && rest > Guard.REST / 2, "They get " + way + " blocks far, and still rest for " + rest);
 	}
 
 	private void passSlowly(int ticks) {
@@ -319,21 +457,41 @@ public class GuardPlaythroughTest extends Playthrough {
 			check(Math.abs(server - Guard.TICKS) <= 1 && client >= server && client <= server + 2 * delay + 2, "The client and the server don't agree");
 			check(way > 3.0 && way < 5.0, "A husk flies " + way + " blocks back");
 
-			SlowConnection.setDelay(0);
-			ready();
-			SlowConnection.setDelay(delay);
-			passSlowly(2 * delay + 5);
-			server(level -> player().getFoodData().setFoodLevel(0));
-			tap();
-			int up = 0;
+			for (boolean isHungry : new boolean[] {true, false}) {
+				SlowConnection.setDelay(0);
+				ready();
+				SlowConnection.setDelay(delay);
+				passSlowly(2 * delay + 5);
+				server(level -> {
+					if (isHungry) {
+						player().getFoodData().setFoodLevel(0);
+					} else {
+						player().getInventory().setItem(Inventory.SLOT_OFFHAND, dashKatana());
+					}
+				});
+				tap();
+				int up = 0;
 
-			while (isOn() && up < 60) {
-				passSlowly(1);
-				up++;
+				while (isOn() && up < 60) {
+					passSlowly(1);
+					up++;
+				}
+
+				measured("if only the server knows that they %s, the arms come down after %d ticks", isHungry ? "are too hungry" : "hold one of each", up);
+				check(up > 0 && up <= 2 * delay + 3 && !isOnServer(), "The arms come down after " + up + " ticks");
 			}
 
-			measured("if only the server knows that they are too hungry, the arms come down after %d ticks", up);
-			check(up > 0 && up <= 2 * delay + 3 && !isOnServer(), "The arms come down after " + up + " ticks");
+			// Their own client knows that it can't work, and the answer why comes later.
+			passSlowly(2 * delay);
+			ActionBar.text = "";
+			tap();
+
+			for (int tick = 0; tick < 2 * delay + 5; tick++) {
+				check(!isOn() && !hasChat(), "With one of each the arms go up, or the chat opens");
+				passSlowly(1);
+			}
+
+			check(ActionBar.text.equals("You need two of the same katana"), "From far away they read " + ActionBar.text);
 		} finally {
 			SlowConnection.setDelay(0);
 		}
@@ -377,7 +535,7 @@ public class GuardPlaythroughTest extends Playthrough {
 
 	private void photographTooltip(String name, String key) {
 		String text = context.computeOnClient(client -> Screen.getTooltipFromItem(client, client.player.getMainHandItem()).stream().map(Component::getString).collect(Collectors.joining("\n")));
-		check(text.contains("\n" + key + ": cross them to block for 2.5 seconds,\nthen throw enemies back"), "The tooltip says " + text);
+		check(text.contains("\nTwo of them, " + key + ": cross and block for 2.5 seconds,\nthen throw enemies back"), "The tooltip says " + text);
 		context.getInput().pressKey(options -> options.keyInventory);
 		context.waitTicks(5);
 		double[] position = context.computeOnClient(client -> {

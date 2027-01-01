@@ -27,11 +27,10 @@ import org.jspecify.annotations.Nullable;
 
 import qualityoflife.QualityOfLife;
 import qualityoflife.katana.Guard;
-import qualityoflife.katana.TwoKatanas;
 
 /**
- * How somebody holds two katanas that are crossed like an X, for themselves and for everybody else. Everything is given for the right
- * hand, and the left one does the same the other way round. Angles are in degrees.
+ * How somebody holds two Slash Katanas that are crossed like an X, for themselves and for everybody else. Everything is given for the
+ * right hand, and the left one does the same the other way round. Angles are in degrees.
  */
 public final class GuardPose {
 	private static final AttachmentType<Motion> MOTION = AttachmentRegistry.create(QualityOfLife.id("crossing_katanas"));
@@ -152,7 +151,7 @@ public final class GuardPose {
 			motion.shoves = true;
 			motion.shove = 0.0F;
 			motion.lastShove = 0.0F;
-		} else if (motion.ticks > LATE || motion.shove >= 1.0F || player.isSwinging() || !TwoKatanas.holdsTwo(player)) {
+		} else if (motion.ticks > LATE || motion.shove >= 1.0F || player.isSwinging() || !Guard.holdsIt(player)) {
 			// It ended early, or there is something else to do already.
 			motion.shoves = false;
 		}

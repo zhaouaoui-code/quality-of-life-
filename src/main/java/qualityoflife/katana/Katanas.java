@@ -28,7 +28,7 @@ public final class Katanas {
 	/** The Slash Katana, which was the only one at first. */
 	public static final Item KATANA = registerItem("katana", KatanaItem::new, new Item.Properties().sword(PUREST_IRON, 3.0F, -2.4F));
 	public static final Item DASH_KATANA = registerItem("dash_katana", DashKatanaItem::new, new Item.Properties().sword(PUREST_IRON, 3.0F, -2.4F));
-	/** All of them. In both hands they belong together, no matter which two they are. */
+	/** All of them. In both hands they cut together, no matter which two they are. */
 	public static final TagKey<Item> KATANAS = TagKey.create(Registries.ITEM, QualityOfLife.id("katanas"));
 
 	private Katanas() {

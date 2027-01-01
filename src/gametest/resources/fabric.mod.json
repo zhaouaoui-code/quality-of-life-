@@ -39,6 +39,7 @@
 			"qualityoflife.test.HutCommandTest",
 			"qualityoflife.test.GuardShoveTest",
 			"qualityoflife.test.GuardTest",
+			"qualityoflife.test.KatanaPairTest",
 			"qualityoflife.test.KatanaPatternTest",
 			"qualityoflife.test.KatanaTest",
 			"qualityoflife.test.LagTest",

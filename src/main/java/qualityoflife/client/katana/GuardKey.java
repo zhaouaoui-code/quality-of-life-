@@ -9,13 +9,12 @@ import net.minecraft.client.player.LocalPlayer;
 import qualityoflife.katana.Guard;
 import qualityoflife.katana.GuardOver;
 import qualityoflife.katana.GuardRequest;
-import qualityoflife.katana.Katanas;
 import qualityoflife.katana.TwoKatanas;
 import qualityoflife.lightning.ShockEffect;
 
 /**
- * With a katana in each hand, the key of the hammer crosses them. The arms come up at once, without waiting for the server, which
- * says no only if it knows something that the client doesn't.
+ * With a Slash Katana in each hand, the key of the hammer crosses them. The arms come up at once, without waiting for the server,
+ * which says no only if it knows something that the client doesn't. With one of each the arms stay down, and the server says why.
  */
 public final class GuardKey {
 	/** If the server hasn't said anything for so many ticks, it never will. */
@@ -44,15 +43,17 @@ public final class GuardKey {
 	 * @return whether it is for the katanas. Then the chat stays closed, also if they can't be crossed right now.
 	 */
 	public static boolean press(LocalPlayer player, int taps) {
+		boolean holdsIt = Guard.holdsIt(player);
+
 		// A server with an older version doesn't know about this.
-		if (!TwoKatanas.holdsTwo(player) || !player.getMainHandItem().is(Katanas.KATANA) || !ClientPlayNetworking.canSend(GuardRequest.TYPE)) {
+		if (!holdsIt && !TwoKatanas.holdsOneOfEach(player) || !ClientPlayNetworking.canSend(GuardRequest.TYPE)) {
 			return false;
 		}
 
 		if (taps > 0 && !Guard.isOn(player) && !ShockEffect.isShocked(player)) {
 			asks = true;
 
-			if (!player.getCooldowns().isOnCooldown(player.getMainHandItem()) && !Guard.isTooHungry(player)) {
+			if (holdsIt && !player.getCooldowns().isOnCooldown(player.getMainHandItem()) && !Guard.isTooHungry(player)) {
 				player.setAttached(Guard.EXPECTED, true);
 				player.setSprinting(false);
 				waiting = 0;
@@ -75,7 +76,7 @@ public final class GuardKey {
 			asks = false;
 		}
 
-		if (player.hasAttached(Guard.EXPECTED) && (player.hasAttached(Guard.CROSSED) || !TwoKatanas.holdsTwo(player) || ++waiting >= PATIENCE)) {
+		if (player.hasAttached(Guard.EXPECTED) && (player.hasAttached(Guard.CROSSED) || !Guard.holdsIt(player) || ++waiting >= PATIENCE)) {
 			player.removeAttached(Guard.EXPECTED);
 		}
 	}

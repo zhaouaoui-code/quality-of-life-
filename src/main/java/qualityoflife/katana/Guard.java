@@ -47,9 +47,9 @@ import qualityoflife.apple.SilverHunger;
 import qualityoflife.lightning.ShockEffect;
 
 /**
- * Whoever holds two katanas can cross them in front of them. For a moment they stop everything that a shield would stop, and then
- * the player has to rest. The server decides about all of it. For the game it is a shield, so that whatever knows what to do about
- * shields does that here too. Only what it costs is different, and that it throws enemies back at the end.
+ * Whoever holds two Slash Katanas can cross them in front of them. For a moment they stop everything that a shield would stop, and
+ * then the player has to rest. The server decides about all of it. For the game it is a shield, so that whatever knows what to do
+ * about shields does that here too. Only what it costs is different, and that it throws enemies back at the end.
  */
 public final class Guard {
 	public static final int TICKS = 50;
@@ -135,9 +135,14 @@ public final class Guard {
 		PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, entity) -> !isOn(player) && !Dash.isOn(player));
 	}
 
+	/** Whether two katanas block. Both have to be Slash Katanas. */
+	public static boolean holdsIt(Player player) {
+		return player.getMainHandItem().is(Katanas.KATANA) && player.getOffhandItem().is(Katanas.KATANA);
+	}
+
 	/** Whether the player has their katanas crossed, and can't do anything else. Their own client knows it first. */
 	public static boolean isOn(Player player) {
-		return (player.hasAttached(CROSSED) || player.hasAttached(EXPECTED)) && TwoKatanas.holdsTwo(player);
+		return (player.hasAttached(CROSSED) || player.hasAttached(EXPECTED)) && holdsIt(player);
 	}
 
 	/** Without any food left nobody has the strength for it. */
@@ -161,8 +166,8 @@ public final class Guard {
 
 		int rest = player.getAttachedOrElse(RESTS, 0);
 
-		if (!TwoKatanas.holdsTwo(player) || !player.getMainHandItem().is(Katanas.KATANA) || !canCross(player)) {
-			refuse(player, null);
+		if (!holdsIt(player) || !canCross(player)) {
+			refuse(player, TwoKatanas.holdsOneOfEach(player) && canCross(player) ? message("one_of_each") : null);
 			return false;
 		}
 
@@ -231,7 +236,7 @@ public final class Guard {
 		tellOver(player);
 	}
 
-	/** For all katanas, because it is the player who has to rest. */
+	/** For all Slash Katanas, because it is the player who has to rest. */
 	private static void showRest(ServerPlayer player, int ticks) {
 		player.getCooldowns().addCooldown(new ItemStack(Katanas.KATANA), ticks + MARGIN);
 	}

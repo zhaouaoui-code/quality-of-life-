@@ -843,6 +843,8 @@ public class GuardTest {
 				new Event("dropping one", true, player -> press(player, ServerboundPlayerActionPacket.Action.DROP_ITEM)),
 				new Event("putting one away", true, player -> player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY)),
 				new Event("a hammer instead", true, player -> player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Lightning.THORS_HAMMER))),
+				new Event("a Dash Katana in the main hand", true, player -> player.setItemInHand(InteractionHand.MAIN_HAND, DashTest.dashKatana())),
+				new Event("a Dash Katana in the other hand", true, player -> player.setItemInHand(InteractionHand.OFF_HAND, DashTest.dashKatana())),
 				new Event("spectating", true, player -> player.setGameMode(GameType.SPECTATOR)),
 				new Event("exchanging them", false, player -> press(player, ServerboundPlayerActionPacket.Action.SWAP_ITEM_WITH_OFFHAND)),
 				new Event("another pair", false, player -> {
@@ -852,7 +854,7 @@ public class GuardTest {
 		List<Fighter> players = new ArrayList<>();
 
 		for (int i = 0; i < events.size(); i++) {
-			Fighter player = defender(helper, 0.5 + i, 2.5, Defence.KATANAS);
+			Fighter player = defender(helper, 0.5 + i % 7, i < 7 ? 2.5 : 5.5, Defence.KATANAS);
 			prepare(player, Defence.KATANAS);
 			players.add(player);
 		}
@@ -884,13 +886,13 @@ public class GuardTest {
 		}).thenSucceed();
 	}
 
-	/** With anything else than two katanas the key does nothing. */
+	/** With anything else than two Slash Katanas the key does nothing. For one of each see {@link KatanaPairTest}. */
 	@GameTest
 	public void onlyTwoKatanas(GameTestHelper helper) {
 		ground(helper);
 		List<List<ItemStack>> hands = List.of(List.of(katana(), ItemStack.EMPTY), List.of(ItemStack.EMPTY, katana()), List.of(katana(), new ItemStack(Items.SHIELD)),
 				List.of(katana(), new ItemStack(Lightning.THORS_HAMMER)), List.of(new ItemStack(Lightning.THORS_HAMMER), katana()), List.of(katana(), new ItemStack(Items.IRON_SWORD)),
-				List.of(new ItemStack(Items.TOTEM_OF_UNDYING), katana()), List.of(ItemStack.EMPTY, ItemStack.EMPTY));
+				List.of(new ItemStack(Items.TOTEM_OF_UNDYING), katana()), List.of(DashTest.dashKatana(), DashTest.dashKatana()), List.of(ItemStack.EMPTY, ItemStack.EMPTY));
 
 		for (List<ItemStack> hand : hands) {
 			Fighter player = fighter(helper, 2.5, 2.5, hand.get(0).copy(), hand.get(1).copy());
