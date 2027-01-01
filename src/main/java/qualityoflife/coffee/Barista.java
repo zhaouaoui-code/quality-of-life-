@@ -102,7 +102,7 @@ public final class Barista {
 		Path path = villager.getNavigation().createPath(Set.of(counter), 1);
 
 		// Whoever was asked for the same a moment ago gives back the way on which he walks, wherever it leads.
-		if (path == null || !path.canReach() || path.getEndNode() == null || path.getEndNode().distanceManhattan(counter) > 1.0F) {
+		if (path == null || !path.canReach()) {
 			return Optional.empty();
 		}
 
