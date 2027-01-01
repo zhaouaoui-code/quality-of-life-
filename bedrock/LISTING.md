@@ -86,14 +86,12 @@ Wear your armor, hold the alloy and use it. A chestplate is enough, or any two o
 **Coffee trees** grow in savannas and jungles, small ones with red and yellow berries. Put the berries into a **Pan** (8 sticks around a string) and let them dry in the sun: 3 days make a light roast, 6 a mid roast and 9 a dark roast.
 Brew 2 beans and a water bottle in a **French Press** (a Pan between two glass bottles), and you get a coffee that lets you **sprint without getting hungry** for 3, 6 or 9 minutes. And in deserts and mesas, the same Pan finds **gold nuggets** in sand and gravel.
 
-<<<<<<< HEAD
+Coffee trees have a **wood of their own**, light red-brown: logs, planks, stairs, slabs, fences, gates, doors, trapdoors, pressure plates and buttons. Plant their saplings wherever you like.
+
 ### Cafés and baristas
 
 Savannas that nobody has explored yet have small **cafés** of coffee wood. Stand at the window, and the **barista** buys your berries and beans and sells coffee. Inside are two chests, and the French Press in the window works.
 An empty bucket takes the barista along, with its name, its level and its trades. With cheats on, `/cafe` brings you to the nearest café.
-=======
-Coffee trees have a **wood of their own**, light red-brown: logs, planks, stairs, slabs, fences, gates, doors, trapdoors, pressure plates and buttons. Plant their saplings wherever you like.
->>>>>>> 9bac1e8c301816080861f75281e69867880f5b91
 
 ### Tame goats
 

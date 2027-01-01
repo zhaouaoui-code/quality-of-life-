@@ -10,12 +10,7 @@ It needs Minecraft 26.70 or newer, and **no experiments**.
 3. Under **Behavior Packs** → **My Packs**, activate **Armors, Mushrooms, and Conveniences**. The resource pack is activated with it. If it isn't, activate it under **Resource Packs** too.
 4. Play. Friends who join get the pack from the world by themselves.
 
-<<<<<<< HEAD
-Mushroom huts and coffee bushes only appear on land that nobody has explored yet. With cheats on, `/mushroom_hut` brings you to the nearest hut.
-The same goes for cafés in savannas, and `/cafe` brings you to the nearest one.
-=======
-Mushroom huts and coffee trees only appear on land that nobody has explored yet. With cheats on, `/mushroom_hut` brings you to the nearest hut.
->>>>>>> 9bac1e8c301816080861f75281e69867880f5b91
+Mushroom huts, coffee trees and cafés only appear on land that nobody has explored yet. With cheats on, `/mushroom_hut` brings you to the nearest hut, and `/cafe` to the nearest café.
 
 ## What is different to use
 
