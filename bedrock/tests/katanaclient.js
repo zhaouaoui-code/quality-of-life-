@@ -38,20 +38,91 @@ test("a real player clicks", async (t) => {
     world.afterEvents.entityHurt.subscribe((e) => { if (mine(e.damageSource.damagingEntity)) note(0, `hurt${round(e.damage)}`); });
     world.afterEvents.entityHitEntity.subscribe((e) => { if (mine(e.damagingEntity)) note(0, "hit"); });
     world.afterEvents.playerSwingStart.subscribe((e) => { if (mine(e.player)) note(0, `swing:${e.swingSource}`); });
+    real.addEffect("saturation", 20000, { amplifier: 5, showParticles: false });
+    // How one runs
+    const ways = {};
+    const wall = (on) => { for (const x of [-1, 0, 1]) t.dimension.setBlockType(t.at(x, 0, 1), on ? "minecraft:stone" : "minecraft:air"); };
+    for (const way of ["flags", "forward", "wall"]) {
+        real.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 10, y: 0 } });
+        wall(way === "wall");
+        await t.wait(10);
+        real.sendMessage(`DO run ${way === "wall" ? "forward" : way}`);
+        let sprints = 0;
+        for (let i = 0; i < 40; i++) { await t.wait(1); if (real.isSprinting) sprints++; }
+        ways[way] = { sprints, at: Object.values(t.relative(real.location)).map(round) };
+        real.sendMessage("DO run false");
+        await t.wait(5);
+    }
+    wall(false);
+    t.log("RUNS", ways);
+    const way = ways.flags.sprints > 30 ? "flags" : "forward";
+    // What everybody hears of somebody who is hit
+    for (const [main, off] of [[SWORD], [KATANA, KATANA]]) for (let i = 0; i < 2; i++) {
+        arm(real, main, off);
+        real.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 10, y: 0 } });
+        const cow = spawn(`${M}cow`, 0, 2), start = cow.location;
+        await t.wait(30);
+        real.sendMessage(`DO watch ${cow.id}`);
+        hit(real, cow);
+        const path = [];
+        for (let j = 0; j < 12; j++) { await t.wait(1); path.push(`${round(cow.location.z - start.z)}/${round(cow.location.y - start.y)}`); }
+        await t.wait(20);
+        t.log("PATH", main, path.join(" "));
+        cow.remove();
+    }
+    for (const kind of ["simulated", "area", "delay"]) {
+        arm(simulated, KATANA, KATANA);
+        simulated.teleport(t.at(20.5, 0, 0.5), { rotation: { x: 10, y: 0 } });
+        const cow = spawn(`${M}cow`, 20, 2), start = cow.location;
+        await t.wait(30);
+        simulated.addTag("katana_clicks");
+        cow.addTag("katana_clicked");
+        begin = system.currentTick;
+        events = [];
+        try {
+            if (kind === "simulated") simulated.attackEntity(cow);
+            else simulated.runCommand(kind === "area" ? "schedule on_area_loaded add circle ~ ~ ~ 1 katana_click" : "schedule delay add katana_click 1 append");
+        } catch (e) { t.log(kind, String(e)); }
+        const path = [];
+        for (let j = 0; j < 12; j++) { await t.wait(1); path.push(`${round(cow.location.z - start.z)}/${round(cow.location.y - start.y)}`); }
+        t.log("PATH", kind, path.join(" "), events);
+        cow.remove();
+        await t.wait(40);
+    }
+    // Riders and leads
+    arm(real, KATANA, KATANA);
+    for (const [below, above] of [["spider", "skeleton"], ["horse", "player"], ["cow", "lead"]]) {
+        const mob = spawn(M + below, 0, 2), rider = above === "player" ? simulated : above === "lead" ? undefined : spawn(M + above, 0, 2);
+        if (below === "horse") mob.getComponent("minecraft:tamemount").tameToPlayer(false, simulated);
+        if (above === "player") rider.teleport(t.at(0.5, 0, 4.5));
+        const added = rider ? mob.getComponent("minecraft:rideable").addRider(rider) : (simulated.teleport(t.at(3.5, 0, 3.5)), await t.wait(5), mob.getComponent("minecraft:leashable").leashTo(simulated));
+        await t.wait(20);
+        const riders = () => above === "lead" ? mob.getComponent("minecraft:leashable").isLeashed : mob.getComponent("minecraft:rideable").getRiders().length;
+        const before = riders(), from = mob.location, found = [];
+        for (let i = 0; i < 2; i++) { hit(real, mob); await t.wait(12); found.push(riders(), round(mob.location.z - from.z)); }
+        t.log("RIDES", below, above, added, before, found);
+        if (above === "player") mob.getComponent("minecraft:rideable").ejectRiders();
+        else rider?.remove();
+        mob.remove();
+        await t.wait(5);
+    }
+    simulated.teleport(t.at(20.5, 0, 0.5));
     // 2. How far clicks that come too early push
     for (const [who, { player, x }] of Object.entries({ real: kinds.real })) for (const type of ["husk", "zombie", "spider", "cow", "player"]) for (const runs of [false, true]) for (const [main, off] of [[SWORD], [KATANA, KATANA]]) {
+        if (main === SWORD && !["husk", "player"].includes(type)) continue;
         arm(player, main, off);
         const found = {};
-        for (const gap of [1, 3, 5, 7, 8, 60]) {
+        wall(runs && way === "forward");
+        for (const gap of [1, 3, 5, 7, 8, 10, 60]) {
             const mob = type === "player" ? t.player(x, 0, 2) : spawn(M + type, x, 2);
             if (type === "player") mob.addEffect("health_boost", 20000, { amplifier: 24, showParticles: false });
             player.teleport(t.at(x + 0.5, 0, 0.5), { rotation: { x: 10, y: 0 } });
             await t.wait(12);
             spot(mob, x, 2);
             full(mob);
-            if (who === "real") player.sendMessage(`DO run ${runs}`);
+            if (who === "real") player.sendMessage(`DO run ${runs && way}`);
             await t.wait(5);
-            let far = 0, high = 0, sprints = 0;
+            let far = 0, high = 0, sprints = 0, away = 0;
             const start = healthOf(mob);
             for (let i = 0; i < 60; i++) {
                 if (who !== "real") player.isSprinting = runs;
@@ -61,8 +132,10 @@ test("a real player clicks", async (t) => {
                 const at = t.relative(mob.location);
                 far = Math.max(far, Math.hypot(at.x - x - 0.5, at.z - 2.5));
                 high = Math.max(high, at.y);
+                const { center, extent } = mob.getAABB(), eyes = player.getHeadLocation();
+                away = Math.max(away, Math.hypot(...["x", "y", "z"].map((axis) => Math.max(Math.abs(center[axis] - eyes[axis]) - extent[axis], 0))));
             }
-            found[gap] = `${round(far)} far, ${round(high)} high, lost ${round(start - healthOf(mob))}, ran ${sprints}, he is at ${JSON.stringify(Object.values(t.relative(player.location)).map(round))}`;
+            found[gap] = `${round(far)} far, ${round(high)} high, ${round(away)} away, lost ${round(start - healthOf(mob))}, ran ${sprints}, he is at ${JSON.stringify(Object.values(t.relative(player.location)).map(round))}`;
             if (who === "real") player.sendMessage("DO run false");
             if (who !== "real") player.isSprinting = false;
             if (type === "player") mob.disconnect();
@@ -70,6 +143,7 @@ test("a real player clicks", async (t) => {
         }
         t.log("PUSH", who, type, runs ? "running" : "standing", main.split(":")[1], found);
     }
+    wall(false);
     // 3. What a player sees whose clicks come unevenly, and what they do
     arm(real, KATANA, KATANA);
     const cow = spawn(`${M}cow`, 0, 2), GAPS = [9, 11, 10, 9, 11, 8, 12, 9, 10, 11], TEN = Array(10).fill(10);

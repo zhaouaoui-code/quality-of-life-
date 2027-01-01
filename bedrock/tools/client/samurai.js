@@ -37,13 +37,19 @@ client.on("disconnect", (p) => say("is told to go", p));
 client.on("packet_violation_warning", (p) => say("warning", p));
 client.on("spawn", () => setInterval(() => {
     if (client.status === 0) return;
-    const none = { x: 0, z: 0 }, way = runs ? { x: 0, z: 1 } : none;
+    const none = { x: 0, z: 0 }, way = runs === "forward" ? { x: 0, z: 1 } : none;
     client.write("player_auth_input", { pitch, yaw, position, move_vector: way, head_yaw: yaw, input_data: [...(teleported ? ["handled_teleport"] : []), ...(runs ? ["sprint_down", "sprinting", "up"] : []), ...(runs && !ran ? ["start_sprinting"] : []), ...(ran && !runs ? ["stop_sprinting"] : []), "block_breaking_delay_enabled"],
         input_mode: "mouse", play_mode: "screen", interaction_model: "crosshair", interact_rotation: none, tick: tick++, delta: { x: 0, y: 0, z: 0 }, transaction: undefined, item_stack_request: undefined, block_action: undefined, vehicle_rotation: undefined, predicted_vehicle: undefined,
         analogue_move_vector: way, camera_orientation: { x: 0, y: 0, z: 1 }, raw_move_vector: way });
     teleported = false;
     ran = runs;
 }, 50));
+let watched;
+for (const name of ["move_entity", "move_entity_delta", "set_entity_motion"]) client.on(name, (p) => {
+    if (!watched || String(p.runtime_entity_id) !== watched.number) return;
+    const { x, y, z } = p.position ?? p.velocity ?? p;
+    watched.heard.push(`${Math.round(performance.now() - watched.at)}${name === "move_entity" ? "!" : name === "set_entity_motion" ? "v" : ":"}${[x, y, z].map((n) => n === undefined ? "-" : Math.round(n * 100) / 100).join("/")}${p.flags !== undefined ? `(${JSON.stringify(p.flags)})` : ""}`);
+});
 const does = {
     hit(id) {
         const target = numbers.get(id);
@@ -52,7 +58,8 @@ const does = {
         client.write("inventory_transaction", { transaction: { legacy: { legacy_request_id: 0, legacy_transactions: undefined }, transaction_type: "item_use_on_entity", actions: [], transaction_data: {
             entity_runtime_id: target, action_type: "attack", hotbar_slot: 0, hand: "main_hand", held_item: inventory[0] ?? empty, player_pos: position, click_pos: { x: 0, y: 1, z: 0 } } } });
     },
-    run(on) { runs = on === "true"; },
+    run(how) { runs = how === "false" ? false : how; },
+    watch(id) { watched = { number: String(numbers.get(id)), at: performance.now(), heard: [] }; setTimeout(() => { say("where", watched.heard.join(" ")); watched = undefined; }, 1000); },
     leave() { client.disconnect(); setTimeout(() => process.exit(0), 300); },
 };
 // What the arm of this player does on the screen
@@ -93,4 +100,4 @@ client.on("text", (p) => {
     if (!found) return;
     try { does[found[1]](found[2]); } catch (e) { say("failed", found[1], String(e.stack).slice(0, 500)); }
 });
-setTimeout(() => process.exit(0), 900000);
+setTimeout(() => process.exit(0), 1800000);

@@ -6,12 +6,12 @@ import { GameMode, system, world } from "@minecraft/server";
 import { screens } from "../coffee/panning.js";
 import { TESTING } from "../lib/testing.js";
 import { everyPlayer } from "../lib/ticks.js";
-import { holdsTwo, stepAt } from "./pattern.js";
+import { LOST, holdsTwo, nextAt } from "./pattern.js";
 import { canBeHurt, nearestInReach } from "./reach.js";
 
 /** @typedef {import("@minecraft/server").Player} Player */
 /** @typedef {"swing" | "cut_right" | "cut_left" | "cut_last"} Move */
-/** @typedef {{move: Move | undefined, told: number, aimed: number, swung: number}} Fighter move: what the arm does at the next click, if everybody was told something. told: when that was. aimed: when the player last aimed at somebody. swung: when the arm last began to move. */
+/** @typedef {{move: Move | undefined, told: number, aimed: number, swung: number, hit: number}} Fighter move: what the arm does at the next click, if everybody was told something. told: when that was. aimed: when the player last aimed at somebody. swung: when the arm last began to move. hit: when a click last counted, which can be up to two ticks after that. */
 
 /** What a click starts with, by its step in the pattern. */
 const FIRST = /** @type {Move[]} */ (["swing", "cut_right", "cut_right"]);
@@ -20,10 +20,8 @@ const NAME = "animation.quality_of_life.katana.", CONTROLLER = "quality_of_life.
 const BEGINS = "t.before = v.katana_swung ?? 1; v.katana_swung = v.attack_time; t.begins = v.attack_time > 0 && (t.before <= 0 || v.attack_time < t.before); t.begins ? { v.katana_began = q.life_time; }; return t.begins;";
 /** Whether a movement has begun in the last 0.35 seconds. Two clicks that count are further apart. */
 const HAS_BEGUN = "q.life_time - (v.katana_began ?? -9) < 0.35";
-/** How long the movement of a click takes at most, in ticks. */
-const LENGTH = 7;
-/** Everybody is told a little earlier than the click counts, because that takes a while too. */
-const EARLY = 1;
+/** How long the movement of a click goes on after the server has heard of it, in ticks. It began a tick earlier. */
+const LENGTH = 6;
 /** So long after the player aimed at somebody a click still belongs to that. */
 const LATE = 4;
 /** From how far one aims at somebody, in blocks: a little more than one can hit. */
@@ -68,27 +66,32 @@ everyPlayer(1, (player) => {
         fighters.delete(player.id);
         return;
     }
-    const fighter = known ?? { move: undefined, told: now, aimed: now - LATE, swung: 0 };
+    const fighter = known ?? { move: undefined, told: now, aimed: now - LATE, swung: 0, hit: 0 };
     if (!known) fighters.set(player.id, fighter);
-    const step = stepAt(player, now + EARLY);
     // The movement of the last click goes on until then, and so does that of a click that did nothing
-    if (step === undefined || fighter.swung >= fighter.told && now - fighter.swung < LENGTH) return;
+    if (now - fighter.hit < LENGTH - LOST || fighter.swung >= fighter.told && now - fighter.swung < LENGTH) return;
     if (aims(player)) fighter.aimed = now;
-    const move = now - fighter.aimed < LATE ? FIRST[step] : undefined;
+    // It takes a while until everybody has heard of it, and then until the click gets here
+    const move = now - fighter.aimed < LATE ? FIRST[nextAt(player, now + LOST)] : undefined;
     if (move !== fighter.move || move && fighter.swung >= fighter.told) tell(player, fighter, move);
 });
-world.afterEvents.playerSwingStart.subscribe(({ player }) => {
-    const fighter = fighters.get(player.id);
+/** @param {string} playerId */
+function swings(playerId) {
+    const fighter = fighters.get(playerId);
     if (fighter) fighter.swung = system.currentTick;
+}
+world.afterEvents.playerSwingStart.subscribe(({ player }) => swings(player.id));
+if (TESTING) system.afterEvents.scriptEventReceive.subscribe(({ id, sourceEntity }) => {
+    if (id === "quality_of_life:katana_click" && sourceEntity) swings(sourceEntity.id);
 });
 
 /** Called when a click hit somebody and counts. @param {Player} player @param {number} step */
 export function follow(player, step) {
     const fighter = fighters.get(player.id), move = `${FIRST[step]}_late`;
-    // Who was told has begun already, unless the click was faster
-    if (fighter?.move === FIRST[step]) show(player, move, { controller: LATE_CONTROLLER, stopExpression: `${HAS_BEGUN} || q.any_animation_finished` });
-    else show(player, move, { controller: CONTROLLER });
-    if (fighter) fighter.move = undefined;
+    // Who was told has begun already, unless the click was faster. But nobody goes on with another movement
+    if (fighter?.move && fighter.move !== FIRST[step]) show(player, move, { controller: CONTROLLER });
+    else show(player, move, { controller: LATE_CONTROLLER, stopExpression: `${HAS_BEGUN} || q.any_animation_finished` });
+    if (fighter) Object.assign(fighter, { move: undefined, hit: system.currentTick });
 }
 
 // Whoever comes back or into another dimension is somebody new for everybody's game
