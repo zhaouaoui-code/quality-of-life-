@@ -47,30 +47,40 @@ def cubes(pack):
     cube("ferrite_pillar", parts.lying(), up="ferrite_pillar_top", down="ferrite_pillar_top")
 
 
+# As high as the lower sides of the walls of the game, which are not as high in the Java Edition
+LOW = 13
+
+
 def wall(pack, name, look):
     """A post in the middle, and a low or a high part to each side where it holds on to something. scripts/ferriteset/wall.js finds out to what."""
     sides = {"north": ([5, 0, 0], [11, 0, 8]), "south": ([5, 0, 8], [11, 0, 16]), "west": ([0, 0, 5], [8, 0, 11]), "east": ([8, 0, 5], [16, 0, 11])}
     opposite = dict(zip(SIDES, ("south", "north", "east", "west")))
     shape = [bone("post", box([4, 0, 4], [12, 16, 12])), *(
-        bone(f"{side}_{kind}", box(a, [b[0], high, b[2]], without=opposite[side])) for side, (a, b) in sides.items() for kind, high in (("low", 14), ("tall", 16)))]
+        bone(f"{side}_{kind}", box(a, [b[0], high, b[2]], without=opposite[side])) for side, (a, b) in sides.items() for kind, high in (("low", LOW), ("tall", 16)))]
     permutations = []
     for number in range(16):
         on = [side for i, side in enumerate(sides) if number >> i & 1]
-        # One bar from north to south and one from west to east
-        bars = [[sides[side] for side in pair if side in on] for pair in (("north", "south"), ("west", "east"))]
-        permutations.append((" && ".join(f"{state(side)} {'!=' if side in on else '=='} 'none'" for side in sides), {
-            "collision_box": [{"min": bar[0][0], "max": [*bar[-1][1][:1], 24, bar[-1][1][2]]} for bar in bars if bar] or [{"min": [4, 0, 4], "max": [12, 24, 12]}],
+        is_on = " && ".join(f"{state(side)} {'!=' if side in on else '=='} 'none'" for side in sides)
+
+        def boxes(width, height):
+            """Like the walls of the game: one box around everything, and nobody jumps over it."""
+            low, high = 8 - width, 8 + width
+            a, b = [0 if "west" in on else low, 0, 0 if "north" in on else low], [16 if "east" in on else high, 24, 16 if "south" in on else high]
+            return {"collision_box": [{"min": a, "max": b}], "selection_box": area(a, [b[0], height, b[2]])}
+        permutations.append((is_on, {
+            **boxes(4, 16),
             # Nothing but what it holds on to holds on to it. Fences of the game would do that
             "connection_rule": {"accepts_connections_from": "all", "enabled_directions": on} if on else parts.ALONE,
         }))
+        if on in (["north", "south"], ["west", "east"]):
+            permutations += [(f"{is_on} && !{state('post')}", boxes(3, 16)), (f"{is_on} && !{state('post')} && {state(on[0])} == 'low' && {state(on[1])} == 'low'", boxes(3, LOW))]
     stone(pack, name, "walls", {
         "geometry": {"identifier": parts.model(pack, "wall", shape), "bone_visibility": {
             "post": state("post"), **{f"{side}_{kind}": f"{state(side)} == '{kind}'" for side in sides for kind in ("low", "tall")}}},
-        "item_visual": {"geometry": parts.model(pack, "wall_item", [bone("wall", box([4, 0, 4], [12, 16, 12]), box([5, 0, 0], [11, 13, 4], without="south"), box([5, 0, 12], [11, 13, 16], without="north"))],
+        "item_visual": {"geometry": parts.model(pack, "wall_item", [bone("wall", box([4, 0, 4], [12, 16, 12]), box([5, 0, 0], [11, LOW, 4], without="south"), box([5, 0, 12], [11, LOW, 16], without="north"))],
                                                 item_display_transforms=display(135)), "material_instances": look},
         "material_instances": look,
         "light_dampening": 0,
-        "selection_box": area([0, 0, 0], [16, 16, 16]),
         "support": {"shape": "fence"},
         "precipitation_interactions": KEEPS_RAIN_OUT,
         "chest_obstruction": LETS_OPEN,
