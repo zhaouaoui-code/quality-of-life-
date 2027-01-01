@@ -1,14 +1,14 @@
 // Gremlins in real ferrite caves, which the game and the scripts of the add-on made in a normal world.
 // world: normal
-import { BlockVolume, GameMode, system } from "@minecraft/server";
+import { BlockVolume, GameMode, ItemStack, system } from "@minecraft/server";
 import { ask as askFerrite, inBox, overworld, visit } from "./ferriteland.js";
 import { ask } from "./gremlintools.js";
 import { restartTest, test } from "./harness.js";
 
 const Q = "quality_of_life:";
 const PUREST = "purest_iron";
-/** In how many caves it looks, and how many gremlins come in each of them. */
-const CAVES = 12, FAR = 12000, ROUNDS = 45;
+/** In how many caves below each kind of land it looks, and how often up to eight gremlins come in each of them. */
+const CAVES = { "minecraft:cherry_grove": 11, "minecraft:pale_garden": 2 }, FAR = 12000, ROUNDS = 45;
 /** How much land there is around a cave of each size. As in scripts/ferrite/plan.js, and a little more. */
 const HALF = [64, 80, 96];
 const OWN = [`${Q}ferrite`, `${Q}iron_ferrite`, `${Q}thermite`];
@@ -16,8 +16,8 @@ const BERRIES = ["minecraft:cave_vines_body_with_berries", "minecraft:cave_vines
 
 /** @type {any[]} */
 const caves = [];
-/** @type {{x: number, z: number}[]} */
-let places = [];
+/** @type {{x: number, z: number, biome: string}[]} */
+const places = [];
 const around = ({ middle }) => ({ x: Math.round(middle.x / 16) * 16, z: Math.round(middle.z / 16) * 16 });
 /** Does something while the land of a cave is there. */
 const at = (t, cave, look) => visit(t, around(cave), HALF[cave.size], look);
@@ -31,29 +31,29 @@ const add = (counts, kind, n = 1) => { counts[kind] = (counts[kind] ?? 0) + n; }
 const berriesAround = ({ room: { x, y, z } }) => [-64, -32, 0, 32].flatMap((a) => [-64, -32, 0, 32].flatMap((c) => inBox({ x: x + a, y: y - 32, z: z + c }, { x: x + a + 31, y: y + 32, z: z + c + 31 }, BERRIES)));
 const sum = (counts) => Object.values(counts).reduce((a, b) => a + b, 0);
 
-/** Lets the next caves grow. */
-async function grow(t, count) {
+/** Lets the next caves below such land grow. */
+async function grow(t, count, biome = "minecraft:cherry_grove") {
     if (!places.length) for (let first = 0, all = 1; first < all; first += 30) {
         const answer = await askFerrite(t, "places", { from: { x: 0, z: 0 }, far: FAR, first });
         all = answer.count;
-        places.push(...answer.places.map(([x, z]) => ({ x, z })));
+        places.push(...answer.places.map(([x, z, biome]) => ({ x, z, biome })));
     }
-    while (caves.length < count && places.length) {
-        const place = places.shift(), { cave } = await askFerrite(t, "visit", { place });
-        if (cave?.room) caves.push({ ...cave, place });
+    const isThere = (one) => one.biome === biome;
+    while (caves.filter(isThere).length < count && places.some(isThere)) {
+        const [place] = places.splice(places.findIndex(isThere), 1), { cave } = await askFerrite(t, "visit", { place });
+        if (cave?.room) caves.push({ ...cave, biome, place });
     }
 }
 
 test("one of ten in ferrite caves is of purest iron, and nobody else's share changes", async (t) => {
-    await grow(t, CAVES);
+    for (const [biome, count] of Object.entries(CAVES)) await grow(t, count, biome);
     /** Who came in ferrite caves and in the other caves around them, for every 16 blocks of height. @type {Record<string, Record<string, number>>[]} */
-    const [inside, outside] = [{}, {}];
-    const wrong = [], grounds = {}, each = [], biomes = {};
+    const [inside, outside, pale] = [{}, {}, {}];
+    const wrong = [], grounds = {}, each = [];
     let time = 0, calls = 0, nearBerries = 0, jocks = 0, tops = {};
     for (const cave of caves) await at(t, cave, async (dimension) => {
-        const berries = berriesAround(cave), counts = { in: 0, purest: 0, out: 0, berries: berries.length };
+        const berries = berriesAround(cave), counts = { below: cave.biome.slice(10), in: 0, purest: 0, out: 0, berries: berries.length };
         for (const one of berries.slice(0, 3)) if ((await ask(t, "light", { at: { ...one, y: one.y - 1 } })).isLight) wrong.push(`glow berries at ${JSON.stringify(one)} count as a light that somebody placed`);
-        add(biomes, dimension.getBiome({ ...cave.at, y: cave.at.y + 1 }).id);
         for (let round = 0; round < ROUNDS; round++) {
             const { made, time: took } = await ask(t, "near", { at: cave.room, times: 8 });
             time += took;
@@ -61,7 +61,7 @@ test("one of ten in ferrite caves is of purest iron, and nobody else's share cha
             const spots = made.map((one) => floored(one.at)), are = await isIn(t, spots);
             made.forEach(({ type }, i) => {
                 const spot = spots[i], kind = kindOf(type), ground = dimension.getBlock({ ...spot, y: spot.y - 1 }).typeId, isOwn = dimension.containsBlock(box(spot, 3), { includeTypes: OWN }, true);
-                const all = are[i] ? inside : outside, band = Math.floor(spot.y / 16);
+                const all = cave.biome === "minecraft:pale_garden" ? pale[are[i] ? "inside" : "outside"] ??= {} : are[i] ? inside : outside, band = Math.floor(spot.y / 16);
                 add(all[band] ??= {}, kind);
                 add(counts, are[i] ? "in" : "out");
                 if (are[i]) add(grounds, ground);
@@ -82,14 +82,14 @@ test("one of ten in ferrite caves is of purest iron, and nobody else's share cha
         each.push(counts);
     });
     for (const [name, all] of /** @type {[string, any][]} */ ([["in ferrite caves", inside], ["in other caves", outside]])) for (const band of Object.keys(all).sort((a, b) => Number(a) - Number(b))) t.log(name, "from", Number(band) * 16, all[band]);
-    t.log("caves", JSON.stringify(each), "biomes", biomes, "ground", grounds, "jocks", jocks, "on top", tops, "beside glow berries", nearBerries, "milliseconds for each", time / calls);
-    const all = Object.values(inside).reduce((n, counts) => n + sum(counts), 0), purest = Object.values(inside).reduce((n, counts) => n + (counts[PUREST] ?? 0), 0);
-    t.log("of", all, "in ferrite caves", purest, "are of purest iron:", purest / all, "other caves", Object.values(outside).reduce((n, counts) => n + sum(counts), 0));
+    t.log("caves", JSON.stringify(each), "below pale gardens", pale, "ground", grounds, "jocks", jocks, "on top", tops, "beside glow berries", nearBerries, "milliseconds for each", time / calls);
+    const all = each.reduce((n, one) => n + one.in, 0), purest = each.reduce((n, one) => n + one.purest, 0), below = each.filter((one) => one.below === "pale_garden");
+    t.log("of", all, "in ferrite caves", purest, "are of purest iron:", purest / all, "other caves", each.reduce((n, one) => n + one.out, 0));
     t.equal(wrong.slice(0, 10).join("; "), "", "what is wrong");
     t.ok(all >= 1000 && each.every((one) => one.in > 0), "too few to say something");
     t.near(purest / all, 0.1, 4 * Math.sqrt(0.09 / all), "the share of purest iron");
     t.ok(Object.keys(tops).every((kind) => kind === "coal" || kind === "emerald"), "others on top of the land");
-    t.ok(nearBerries > 0, "glow berries keep them away");
+    t.ok(below.length > 0 && below.reduce((n, one) => n + one.purest, 0) > 0, "no purest iron below pale gardens");
     // The others are as common as in any cave of this height
     for (const [name, all] of /** @type {[string, any][]} */ ([["in ferrite caves", inside], ["in other caves", outside]])) for (const [band, { [PUREST]: _, ...counts }] of Object.entries(all)) {
         const n = sum(counts);
@@ -152,14 +152,14 @@ test("rooms that somebody built around a ferrite cave are no ferrite caves", asy
     });
 }, { ticks: 20 * 60 * 6, alone: true });
 
-test("lights of players keep them away in ferrite caves too", async (t) => {
+test("lights of players keep them away in ferrite caves too, and glow berries do not", async (t) => {
     await grow(t, 1);
     const [cave] = caves, { room } = cave;
     await at(t, cave, async (dimension) => {
         const count = async () => {
             let near = 0, all = 0;
-            for (let i = 0; i < 12; i++) {
-                const { made } = await ask(t, "near", { at: { ...room, x: room.x + 20 }, times: 8 });
+            for (let i = 0; i < 20; i++) {
+                const { made } = await ask(t, "near", { at: { ...room, x: room.x + 32 }, times: 8 });
                 all += made.length;
                 near += made.filter((one) => Math.hypot(one.at.x - room.x, one.at.y - room.y, one.at.z - room.z) < 15).length;
                 removeAll(room);
@@ -167,13 +167,21 @@ test("lights of players keep them away in ferrite caves too", async (t) => {
             return { near, all };
         };
         const before = await count();
+        // As the cave itself hangs them up
+        const hooks = [...box(room, 5, 8).getBlockLocationIterator()].filter((one) => dimension.getBlock(one)?.isAir && OWN.includes(dimension.getBlock({ ...one, y: one.y + 1 })?.typeId ?? "")).slice(0, 4);
+        for (const one of hooks) dimension.setBlockType(one, BERRIES[1]);
+        await t.wait(10);
+        const hanging = hooks.filter((one) => BERRIES.includes(dimension.getBlock(one)?.typeId ?? "")).length;
+        const berries = await count();
+        for (const one of hooks) dimension.setBlockType(one, "minecraft:air");
         const spot = [...box(room, 3).getBlockLocationIterator()].find((one) => dimension.getBlock(one)?.isAir && dimension.getBlock({ ...one, y: one.y - 1 })?.isSolid);
         dimension.setBlockType(spot, "minecraft:lantern");
         await t.wait(5);
         const after = await count();
         dimension.setBlockType(spot, "minecraft:air");
-        t.log("before", before, "with a lantern", after);
+        t.log("before", before, "with", hanging, "glow berries", berries, "with a lantern", after);
         t.ok(before.near > 0, "nobody comes there at all");
+        t.ok(hanging > 0 && berries.near > 0, "glow berries keep them away");
         t.equal(after.near, 0, "gremlins beside a lantern");
     });
 }, { ticks: 4000, alone: true });
@@ -211,14 +219,25 @@ test("they come by themselves, and the game doesn't wait for them", async (t) =>
 
 restartTest("a purest iron gremlin with a name, and its cave, are still there after the world was closed", async (t) => {
     await grow(t, 1);
-    const [cave] = caves, { room } = cave;
+    const [cave] = caves, { room } = cave, player = t.player(0, 0, 0, { mode: GameMode.Creative }), home = player.location;
     await at(t, cave, async (dimension) => {
         removeAll(room);
+        player.teleport(room, { dimension });
+        await t.wait(20);
         const named = dimension.spawnEntity(/** @type {any} */ (`${Q}purest_iron_gremlin`), { x: room.x + 0.5, y: room.y, z: room.z + 0.5 }, { initialPersistence: false });
-        named.nameTag = "Silver";
+        const tag = new ItemStack("minecraft:name_tag");
+        tag.nameTag = "Silver";
+        t.hold(player, tag);
+        await t.wait(3);
+        player.lookAtEntity(named);
+        player.interactWithEntity(named);
+        await t.wait(3);
+        t.equal(named.nameTag, "Silver", "its name");
         named.applyDamage(2);
         t.ok((await isIn(t, [room]))[0], "the room is no part of its cave");
-        await t.wait(40);
+        player.teleport(home);
+        await t.wait(60);
+        t.ok(named.isValid, "it is gone when nobody is there");
     });
     await t.together();
     return cave;

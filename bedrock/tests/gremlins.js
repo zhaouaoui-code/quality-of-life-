@@ -127,10 +127,11 @@ test("Looting brings no more nuggets", async (t) => {
         const each = [];
         for (let i = 0; i < 30; i++) {
             const g = t.spawn(`${ID}purest_iron_gremlin`, 0, 0, 0), before = all();
+            g.addEffect("slowness", 20000, { amplifier: 250, showParticles: false });
             g.getComponent("minecraft:health").setCurrentValue(1);
-            await t.wait(1);
-            player.attackEntity(g);
-            await t.until(() => all() > before, 40, "what it drops");
+            await t.wait(12);
+            t.ok(player.attackEntity(g), `blow ${i} does nothing`);
+            await t.until(() => all() > before, 60, `what number ${i} drops, which has ${g.isValid ? t.health(g) : "no"} health`);
             await t.wait(2);
             each.push(all() - before);
         }
@@ -730,7 +731,7 @@ test("they appear in the dark and not near lights", async (t) => {
 
 test("purest iron ones are some of the eight, and nobody finds them in rooms of ferrite or cobblestone", async (t) => {
     await cave(t);
-    const center = t.at(0, 0, 0), floor = (type) => { for (const x of [-38, 1]) for (const z of [-38, 1]) t.fill(x, -1, z, x + 37, -1, z + 37, type); };
+    const center = t.at(0, 0, 0), floor = (type) => { for (const x of [-38, 0]) for (const z of [-38, 0]) t.fill(x, -1, z, x + 38, -1, z + 38, type); };
     for (let i = 0; i < 8; i++) t.spawn(`${ID}purest_iron_gremlin`, i * 2 - 8, 0, 3, { initialPersistence: false });
     await t.wait(2);
     t.equal((await ask(t, "near", { at: center, times: 4 })).made.length, 0, "a ninth one");
