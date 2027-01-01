@@ -1,6 +1,7 @@
 // What a shield stops, and where it comes from. The game only tells who did it.
 import { EntityDamageCause as Cause, system, world } from "@minecraft/server";
 import { placeOfBlast } from "../lib/blasts.js";
+import { isHarming } from "../lib/harm.js";
 import { worn } from "../lib/items.js";
 import { minus, times } from "../lib/vectors.js";
 import { isGuarding } from "./guarding.js";
@@ -13,6 +14,7 @@ import { isGuarding } from "./guarding.js";
 const EXPLOSIONS = new Set([Cause.entityExplosion, Cause.blockExplosion, Cause.fireworks]);
 /** Everything else gets past a shield, such as poison, falls, fire, lightning and the scream of a warden. */
 const STOPPED = new Set([Cause.entityAttack, Cause.ramAttack, Cause.maceSmash, Cause.projectile, ...EXPLOSIONS]);
+const BLOWS = new Set([Cause.entityAttack, Cause.ramAttack, Cause.maceSmash]);
 /** They have an axe, or hit as hard as one. The game doesn't tell what a mob holds. */
 const AXES = new Set(["minecraft:vindicator", "minecraft:piglin_brute", "minecraft:warden"]);
 /** A shot that is slower than this, in blocks per tick, doesn't come from where it flies. One that explodes does that where it was so many ticks before. */
@@ -65,7 +67,11 @@ export function meetsShield(player, source) {
 /** The same for everything that one attacker or one explosion does, and another one for everybody else. @param {Source} source */
 export const attackerOf = (source) => isBlast(source) ? `blast ${blast.number}` : (source.damagingProjectile ?? source.damagingEntity)?.id ?? "";
 
+/** Whether somebody hits with what is in their hand, or with their body. What they threw can do the rest far away from them, such as the quake of a graze ball. Only the event before the damage can ask. @param {Source} source */
+export const isBlow = ({ cause, damagingProjectile: shot }) => BLOWS.has(cause) && !shot && !isHarming();
+
 /** Whether a hit keeps others from using their shield for a while. @param {Source} source */
-export function breaksShields({ cause, damagingEntity: by, damagingProjectile: shot }) {
-    return cause === Cause.entityAttack && !shot && by?.isValid === true && (AXES.has(by.typeId) || worn(by)?.hasTag("minecraft:is_axe") === true);
+export function breaksShields(source) {
+    const { damagingEntity: by } = source;
+    return isBlow(source) && by?.isValid === true && (AXES.has(by.typeId) || worn(by)?.hasTag("minecraft:is_axe") === true);
 }

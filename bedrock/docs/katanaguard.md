@@ -4,13 +4,14 @@ With a [katana](katana.md) in each hand and the **Slash Katana** in your main ha
 
 ## How to do it
 
-Hold a Slash Katana in your main hand and any katana in the other one, and **use** it: right-click, the left trigger of a controller, or a long press or the button "Cross katanas" on a touch screen. One tap is enough, you don't have to hold anything.
+Hold a Slash Katana in your main hand and any katana in the other one, and **use** it: right-click, the left trigger of a controller, or the button "Cross katanas" on a touch screen. Once is enough, you don't have to hold anything.
 
 - It starts at once, and it ends by itself after **2.5 seconds**. In the last half second the blades tremble a little.
-- You can use it in the air, or on anything that doesn't do something by itself. Doors, chests, buttons and villagers go first.
+- You can use it in the air, or on anything that doesn't do something by itself. Doors, chests, buttons, villagers, boats, horses and pets go first.
+- On a **touch screen** a tap on the ground or on a wall does nothing, so nothing starts when your finger misses an enemy. The button works wherever you look.
 - You walk as fast as always and you can jump. You can't run, hit, dig or use anything meanwhile.
-- It ends earlier if you take a katana out of your hand, go to another dimension or die. There is no other way to stop it.
-- With only one katana there is nothing of this, and with a [Dash Katana](katanadash.md) in your main hand you dash instead.
+- It ends earlier if you take a katana out of your hand, go to another dimension, die, or get stunned by a charged weapon or an electrified floor. There is no other way to stop it.
+- With only one katana there is nothing of this, and with a [Dash Katana](katanadash.md) in your main hand you dash instead. On a touch screen the button is there with a single katana too, and then it only says that you need one in each hand.
 
 ## What it stops
 
@@ -37,6 +38,7 @@ After the 2.5 seconds you sweep the blades apart, and that **shoves every enemy 
 
 - It works on monsters, on whoever fights with you right now, and on other players where PvP is on.
 - Animals, pets, villagers, baristas, traders, calm golems and whoever is on a lead stay where they are.
+- Whoever sits in a boat or a minecart stays there, and so do players who ride. Monsters who ride on a spider or a horse fly back together with it.
 - Ravagers, hoglins and ore jocks move less. Iron golems, wardens, withers, the Ender Dragon and the Shroom Lord don't move at all.
 - It only happens if the time has run out, and not if something else ended it before.
 
@@ -47,7 +49,7 @@ Then you need **15 seconds** until you can do it again. Slash Katanas show it in
 ## Different from Java
 
 - You use the katana instead of pressing T.
-- If you use it in the air while the katanas rest, nothing says how long it still takes, because the game doesn't tell the add-on about it. You see the gray, and at a block it says "Ready again in 7 seconds".
+- If you use it in the air or with the button while the katanas rest, nothing says how long it still takes, because the game doesn't tell the add-on about it. You see the gray, and a click on a block says "Ready again in 7 seconds".
 - If you hold the key for running, you still see the field of view of somebody who runs, but you are only as fast as somebody who walks.
 - An animal or a golem that is angry with you only counts as an enemy once it has hit you, or you have hit it.
 - Arrows from a crossbow with Piercing are stopped too, because the game doesn't tell which ones those are.

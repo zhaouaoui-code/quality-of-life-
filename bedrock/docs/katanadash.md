@@ -12,7 +12,7 @@ It does what the Slash Katana does: the same damage, 250 hits, the same enchantm
 
 ## How to do it
 
-Hold a katana in each hand and **use** the Dash Katana: right-click, the left trigger of a controller, or a long press or the button "Dash" on a touch screen. Doors, chests, buttons and villagers go first.
+Hold a katana in each hand and **use** the Dash Katana: right-click, the left trigger of a controller, or the button "Dash" on a touch screen. Doors, chests, buttons, villagers, boats, horses and pets go first. On a touch screen a tap on the ground or on a wall does nothing, so nothing starts when your finger misses an enemy.
 
 1. Your blades cross in front of your chest, which takes a tenth of a second.
 2. You shoot 7 blocks forward, to where you look, in a third of a second. It always goes level, no matter how far up or down you look.

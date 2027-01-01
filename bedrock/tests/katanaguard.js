@@ -831,7 +831,7 @@ test("the shove and whoever rides", async (t) => {
     const player = await fighter(t), wrong = [];
     const baby = () => t.dimension.spawnEntity(`${M}zombie`, t.at(3.5, 0, 9.5), { spawnEvent: "minecraft:as_baby" });
     /** What carries whom, and whether both fly. @type {[string, () => any, boolean][]} */
-    const cases = [["boat", () => still(t, "husk", 3, 9), false], ["minecart", () => still(t, "husk", 3, 9), false], ["minecart", () => still(t, "villager_v2", 3, 9), false], ["spider", baby, true], ["zombie_horse", () => still(t, "zombie", 3, 9), true]];
+    const cases = [["boat", () => still(t, "husk", 3, 9), false], ["minecart", () => still(t, "husk", 3, 9), false], ["minecart", () => still(t, "villager_v2", 3, 9), false], ["spider", baby, true], ["skeleton_horse", () => still(t, "skeleton", 3, 9), true]];
     for (const [type, make, flies] of cases) {
         await cross(t, player);
         const mount = still(t, type, 0, 9), rider = make();
@@ -962,8 +962,8 @@ world.beforeEvents.entityHurt.subscribe(({ hurtEntity, damageSource: { damagingE
     isAhead = Math.hypot(speed.x, speed.z) > 0.05 ? speed.z < 0 : !by?.isValid || by.location.z > hurtEntity.location.z;
 });
 world.afterEvents.entityHurt.subscribe(({ hurtEntity, damage, damageSource: { cause } }) => {
-    // No shield stops a sonic boom
-    if (damage > 0 && cause !== Cause.sonicBoom) passed.get(hurtEntity.id)?.[isAhead ? "front" : "behind"].push(`${cause} ${round(damage)}`);
+    // No shield stops a sonic boom, or a fall into the hole that a wither made
+    if (damage > 0 && cause !== Cause.sonicBoom && cause !== Cause.fall) passed.get(hurtEntity.id)?.[isAhead ? "front" : "behind"].push(`${cause} ${round(damage)}`);
 });
 /** As if nothing had hit them yet. @param {any} player */
 function clean(player) {

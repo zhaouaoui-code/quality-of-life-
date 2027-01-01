@@ -16,8 +16,8 @@ import { isGuarding, setGuarding } from "./guarding.js";
 import { endShow, show, showHit, showToOthers } from "./guard_looks.js";
 import { hasTwo } from "./pattern.js";
 import { Rest } from "./rest.js";
-import { attackerOf, breaksShields, meetsShield, wayTo } from "./shield.js";
-import { shove } from "./shove.js";
+import { attackerOf, breaksShields, isBlow, meetsShield, wayTo } from "./shield.js";
+import { bodyOf, shove } from "./shove.js";
 import { POISONS } from "./unhurt.js";
 
 /** @typedef {import("@minecraft/server").Entity} Entity */
@@ -39,6 +39,7 @@ import { POISONS } from "./unhurt.js";
  * @property {Map<string, number>} hits when everybody who hit it did that for the last time
  * @property {Poison[]} poisons
  * @property {Push | undefined} push
+ * @property {boolean} stands whether they were on the ground a tick ago
  */
 
 const TICKS = 50;
@@ -56,6 +57,8 @@ const SAME_HIT = 10;
 const LATE = 2, PUSH = 0.12;
 /** How hard whoever hits it is pushed back, and how high. It is only a little, so that they stay close by. */
 const BACK = 0.62, UP = 0.25;
+/** Whoever jumps while running gets a push forward, no matter how fast they are. So much of it has to go, and whoever goes up that fast has jumped, in blocks per tick. */
+const LEAP = 0.165, JUMPS = 0.2;
 const SKULLS = ["minecraft:wither_skull", "minecraft:wither_skull_dangerous"];
 /** What the Shroomlord throws. */
 const SPORE = "quality_of_life:shroomlord_spore";
@@ -77,7 +80,7 @@ export const getsHungry = (player) => !isCreative(player) && world.getDifficulty
 /** What somebody has eaten, without what coffee lends them. @param {Player} player */
 export const foodOf = (player) => (player.getComponent("minecraft:player.hunger")?.currentValue ?? 0) - lentTo(player);
 /** @param {Player} player */
-const canGuard = (player) => hasTwo(player) && isAlive(player) && player.getGameMode() !== GameMode.Spectator && !player.isSleeping;
+const canGuard = (player) => hasTwo(player) && isAlive(player) && player.getGameMode() !== GameMode.Spectator && !player.isSleeping && !isStunned(player);
 
 /** Says how long it still takes, if somebody has to rest. @param {Player} player @param {Rest} rest */
 export function hasToRest(player, rest) {
@@ -95,10 +98,10 @@ export function isTooHungry(player) {
 
 /** Called when somebody uses a katana with another one in the other hand. @param {Player} player */
 export function cross(player) {
-    if (isGuarding(player) || !canGuard(player) || isStunned(player) || hasToRest(player, resting) || isTooHungry(player)) return;
+    if (isGuarding(player) || !canGuard(player) || hasToRest(player, resting) || isTooHungry(player)) return;
     guards.set(player.id, {
         player, dimension: player.dimension.id, slot: player.selectedSlotIndex, start: system.currentTick,
-        food: 0, stopped: -LATE - 1, burns: player.hasComponent("minecraft:onfire"), fires: [], isBroken: false, hits: new Map(), poisons: [], push: undefined,
+        food: 0, stopped: -LATE - 1, burns: player.hasComponent("minecraft:onfire"), fires: [], isBroken: false, hits: new Map(), poisons: [], push: undefined, stands: player.isOnGround,
     });
     setGuarding(player.id, true);
     resting.announce(player, REST);
@@ -134,6 +137,7 @@ every(1, () => {
             continue;
         }
         onlyWalk(player, true);
+        jumpLikeWalking(guard);
         showToOthers(player, now - start);
         if (push && now <= push.tick + LATE) hold(guard, push);
         // A blaze sets somebody on fire before it hits, so it is too late to look then
@@ -154,6 +158,15 @@ world.afterEvents.entityDie.subscribe(({ deadEntity }) => {
     const guard = guards.get(deadEntity.id);
     if (guard) end(guard);
 }, { entityTypes: ["minecraft:player"] });
+
+/** @param {Guard} guard */
+function jumpLikeWalking(guard) {
+    const { player, stands } = guard;
+    guard.stands = player.isOnGround;
+    if (!stands || guard.stands || !player.isSprinting || player.getVelocity().y < JUMPS) return;
+    const turn = player.getRotation().y * Math.PI / 180;
+    player.applyImpulse({ x: Math.sin(turn) * LEAP, y: 0, z: -Math.cos(turn) * LEAP });
+}
 
 // What hits them
 
@@ -192,14 +205,14 @@ function meet(guard, source, damage) {
     const counts = !isNew || damage <= 0 ? 0 : wholeDamage(damage, source.cause, player) >= HARD ? HARD_COUNTS : 1;
     // Arrows give their effect before they hit
     const poisons = guard.poisons.filter(({ tick }) => tick === now);
-    const from = isNew && !shot ? source.damagingEntity : undefined;
+    const from = isNew && !shot ? source.damagingEntity : undefined, isNear = isBlow(source);
     system.run(() => {
         if (!player.isValid) return;
         if (guard.stopped === now) cool(guard);
         for (const poison of poisons) heal(player, poison);
         if (from?.isValid) remember(player, from);
         // Not once more if they have been let down in this moment
-        if (from?.isValid && way && guards.get(player.id) === guard) pushBack(from, way);
+        if (isNear && from?.isValid && way && guards.get(player.id) === guard) pushBack(from, way);
         if (isNew) showHit(player, now - guard.start);
         if (counts) pay(guard, counts);
         if (guard.isBroken && guards.get(player.id) === guard) end(guard);
@@ -261,10 +274,11 @@ function pay(guard, hits) {
 
 /** As a shield does it. @param {Entity} attacker @param {Vector3} way to them */
 function pushBack(attacker, { x, z }) {
-    if (!isAlive(attacker) || isBoss(attacker) || attacker.typeId === "minecraft:iron_golem") return;
+    const body = bodyOf(attacker);
+    if (!body || !isAlive(body) || isBoss(body) || body.typeId === "minecraft:iron_golem") return;
     const away = normalize({ x, y: 0, z });
     try {
-        attacker.applyKnockback({ x: away.x * BACK, z: away.z * BACK }, UP);
+        body.applyKnockback({ x: away.x * BACK, z: away.z * BACK }, UP);
     } catch { /* nothing moves it */ }
 }
 
