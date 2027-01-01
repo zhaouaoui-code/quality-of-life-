@@ -1018,6 +1018,8 @@ const SWEPT = { 0: 1 }, SECOND = { 3: 7 }, THIRD = { 6: 7 };
 async function crowd(t) {
     const player = t.player(0, 0, 0);
     await t.wait(10);
+    // It stands on the corner of the block until then
+    player.teleport(t.at(0.5, 0, 0.5), { rotation: { x: 10, y: 0 } });
     arm(t, player, KATANA, KATANA);
     player.addEffect("resistance", 20000, { amplifier: 4, showParticles: false });
     return { player, cow: place(t, COW, 0, 2) };
@@ -1260,7 +1262,10 @@ test("some die from a cut before the next one", async (t) => {
         arm(t, player, made(KATANA, main), made(KATANA, off));
         for (let i = 0; i < 12; i++) {
             const mobs = [[0, 2], [1.5, 1.5], [-1.7, 1.7]].map(([x, z]) => [place(t, COW, x, z), x, z]);
-            same(t, await strikeAll(t, player, mobs, { ...weak(...mobs.map(([mob]) => mob)), wait: 2, ticks: 7 }), [{ 0: 5 }, { 3: 5 }, { 6: 5 }], "three cows, one after the other");
+            const where = [], note = () => where.push([t.relative(player.getHeadLocation()), ...mobs.filter(([mob]) => mob.isValid).map(([mob]) => t.relative(mob.getAABB().center))].map(({ x, z }) => [round(x), round(z)]));
+            const lost = await strikeAll(t, player, mobs, { ...weak(...mobs.map(([mob]) => mob)), wait: 2, ticks: 7, act: () => [0, 1, 2].forEach((tick) => system.runTimeout(note, tick)) });
+            if (i < 3) t.log("DEBUG three cows", i, lost, where);
+            same(t, lost, [{ 0: 5 }, { 3: 5 }, { 6: 5 }], "three cows, one after the other");
         }
         await t.wait(25);
         beef[name] = t.dropped(`${M}beef`) + t.carried(player, `${M}beef`);
@@ -1710,7 +1715,6 @@ test("clicks that come late and in bunches", async (t) => {
         restore(t, all);
         next(player, step);
         await t.wait(1);
-        t.log("where they are", t.relative(player.getHeadLocation()), all.map(([mob]) => t.relative(mob.getAABB().center)));
         const losses = await watch(t, all.map(([mob]) => mob), 9, () => targets.forEach((target) => tap(player, target)));
         t.log(message, losses);
         same(t, losses, expected, message);
@@ -1858,7 +1862,10 @@ test("what everybody is told to show", async (t) => {
     await t.wait(8);
     start();
     sees();
-    await t.wait(5);
+    for (let i = 0; i < 5; i++) {
+        await t.wait(1);
+        t.log("DEBUG view", i, player.getRotation(), t.relative(player.getHeadLocation()), player.getViewDirection(), [3.2, 4, 6, 16].map((maxDistance) => player.getEntitiesFromViewDirection({ maxDistance }).map(({ entity, distance }) => [entity.typeId, distance])), t.relative(cow.getAABB().center));
+    }
     t.log("before", shown);
     t.equal(shown.at(-1)?.slice(2), "ready_swing then swing", "what comes next if nothing was before");
     for (const [step, next, cuts] of [[0, "ready_cut_right then cut_right", []], [1, "ready_cut_right then cut_right", ["cut_left"]], [2, "ready_swing then swing", ["cut_left", "cut_last"]]]) {
