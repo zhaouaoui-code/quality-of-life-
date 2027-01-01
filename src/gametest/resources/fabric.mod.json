@@ -8,6 +8,7 @@
 		"fabric-gametest": [
 			"qualityoflife.test.AngryMushlingTest",
 			"qualityoflife.test.BrokenItemsTest",
+			"qualityoflife.test.CoffeeTest",
 			"qualityoflife.test.DynamiteTest",
 			"qualityoflife.test.ElementalTest",
 			"qualityoflife.test.FireTntTest",
@@ -26,6 +27,7 @@
 			"qualityoflife.test.MushroomHutTest",
 			"qualityoflife.test.MushroomTest",
 			"qualityoflife.test.ObsidianTest",
+			"qualityoflife.test.PanningTest",
 			"qualityoflife.test.SaplingerTest",
 			"qualityoflife.test.ShroomlordTest",
 			"qualityoflife.test.ShulkerBulletTest",
@@ -37,6 +39,7 @@
 			"qualityoflife.test.OldVillagerBucketTest"
 		],
 		"fabric-client-gametest": [
+			"qualityoflife.test.CoffeePlaythroughTest",
 			"qualityoflife.test.ElementalPlaythroughTest",
 			"qualityoflife.test.GremlinPlaythroughTest",
 			"qualityoflife.test.LightningPlaythroughTest",

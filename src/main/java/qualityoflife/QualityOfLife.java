@@ -13,6 +13,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
+import qualityoflife.coffee.Coffee;
 import qualityoflife.dynamite.Dynamite;
 import qualityoflife.elemental.Elementals;
 import qualityoflife.gremlin.Gremlins;
@@ -32,6 +33,7 @@ public final class QualityOfLife implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		EnchantedIngredient.initialize();
+		Coffee.initialize();
 		Dynamite.initialize();
 		Elementals.initialize();
 		Lightning.initialize();

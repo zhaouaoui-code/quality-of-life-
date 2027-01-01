@@ -391,6 +391,23 @@ that is enchanted with **Loyalty**, at any level.
 Carrying villagers in buckets is a mod of its own since version 1.7.2: **Villagers and Buckets**, by the same author. If you still
 have a full bucket from an older version, right-click the ground to put the villager down. This mod can still do that.
 
+### Coffee
+
+- **Coffee bushes** grow in small groups in every savanna and jungle that you newly explore. Break one for 2 or 3 **Coffee Berries**, or more with Fortune. Shears or Silk Touch
+  give you the bush itself, to plant it again on grass or dirt.
+- **Pan:** 8 sticks around 1 string. Place it anywhere and right-click it with berries. Hold the button to put in up to 9.
+- The berries dry in the sun and turn into coffee beans: **light roast** after 3 days, **mid roast** after 6 and **dark roast** after 9. Each bean dries on its own, so you can add
+  more at any time, and you can put light and mid roast beans back in.
+  - A pan needs open sky above it; glass is fine. It does not dry in rain or snow, at night, or in the Nether and the End.
+  - Nights that you sleep through cost no sun, and a pan goes on drying while you are far away. Nothing burns or spoils.
+  - Right-click takes out the strongest beans. If there are none yet, it tells you how long they need. Sneak and right-click with an empty hand to take out everything, berries too.
+    A berry that you take out starts again from the beginning.
+- **Coffee:** a water bottle and 2 roasted beans, in any order. If the beans are different, the weaker one decides. You can drink it at any time, and get the bottle back.
+- Coffee gives you **Coffee Rush**: sprinting, jumping while you sprint and swimming fast cost no hunger, and you can sprint even when you are too hungry for it.
+  Everything else costs as much as always. It lasts 3 minutes for a light roast, 6 for a mid roast and 9 for a dark roast.
+- **Panning for gold:** in deserts and mesas, hold right-click with the pan on sand, red sand or gravel. After 2 seconds the block is gone, and sometimes a gold nugget lies there:
+  in 1 of 8 blocks in deserts, and in 1 of 4 in mesas, where it can be 2 nuggets. The pan does not wear out. Sneak and right-click to place it on such a block.
+
 ## Installing
 
 Put the jar in your `mods` folder with [Fabric Loader](https://fabricmc.net/use/).

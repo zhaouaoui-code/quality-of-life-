@@ -1,5 +1,6 @@
 package qualityoflife.mixin;
 
+import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Input;
@@ -9,6 +10,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import qualityoflife.coffee.CoffeeRushEffect;
 import qualityoflife.lightning.GroundSlam;
 import qualityoflife.lightning.HammerBolt;
 import qualityoflife.lightning.HammerLeap;
@@ -51,6 +53,12 @@ abstract class ServerPlayerMixin implements SlammingPlayer {
 
 		HammerBolt.tick((ServerPlayer) (Object) this);
 		HammerLeap.tick((ServerPlayer) (Object) this);
+	}
+
+	@WrapWithCondition(method = {"checkMovementStatistics", "jumpFromGround"},
+			at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerPlayer;causeFoodExhaustion(F)V"))
+	private boolean qualityOfLife$sprintForFree(ServerPlayer player, float exhaustion) {
+		return !CoffeeRushEffect.sprintsForFree(player);
 	}
 
 	// Two messages can arrive within one tick, and then only the last would count.

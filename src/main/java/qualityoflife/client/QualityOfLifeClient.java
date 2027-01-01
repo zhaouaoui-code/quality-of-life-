@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
 import net.minecraft.client.renderer.entity.EntityRenderers;
 import net.minecraft.world.item.ItemStack;
 
+import qualityoflife.client.coffee.CoffeeClient;
 import qualityoflife.client.lightning.LightningClient;
 import qualityoflife.client.shroom.ShroomClient;
 import qualityoflife.dynamite.Dynamite;
@@ -50,6 +51,7 @@ public final class QualityOfLifeClient implements ClientModInitializer {
 		EntityRenderers.register(Elementals.WAVE_SPLASH, WaveSplashRenderer::new);
 		EntityRenderers.register(Elementals.EARTHQUAKE, EarthquakeRenderer::new);
 		EntityRenderers.register(ShulkerBullets.THROWN_BULLET, ThrownShulkerBulletRenderer::new);
+		CoffeeClient.initialize();
 		LightningClient.initialize();
 		ShroomClient.initialize();
 	}

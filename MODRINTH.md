@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Name | Armors, Mushrooms, and Conveniences |
-| Summary | Mushroom huts with a boss, grazes and waves, homing shulker bullets, Thor's Hammer, lightning power, ore gremlins, mushroom creatures, walking saplings that turn into giant trees, shuriken, dynamite, smoke bombs, gunpowder fuses, and armor alloys. |
+| Summary | Mushroom huts with a boss, grazes and waves, homing shulker bullets, Thor's Hammer, lightning power, ore gremlins, mushroom creatures, walking saplings that turn into giant trees, shuriken, dynamite, smoke bombs, gunpowder fuses, coffee, and armor alloys. |
 | Project type | Mod |
 | Loader | Fabric |
 | Game version | 26.3 |
@@ -11,8 +11,8 @@
 | Categories | Equipment, Mobs, Adventure |
 | License | MIT |
 | Icon | `src/main/resources/assets/quality_of_life/icon.png` |
-| Version | 1.11.1, release |
-| File | `build/libs/armors-mushrooms-and-conveniences-1.11.1.jar` (not the `-sources` jar) |
+| Version | 1.12.0, release |
+| File | `build/libs/armors-mushrooms-and-conveniences-1.12.0.jar` (not the `-sources` jar) |
 | Dependencies | Fabric API (required) |
 
 ## Description
@@ -68,6 +68,15 @@ The plant needs the same ground as in vanilla, and spruce, jungle, dark oak and 
 leaves and weak plants, never your blocks: branches stop at whatever is in their way. If there isn't enough room for the plant,
 you get a message and keep both your treat and the saplinger.
 You can lead saplingers on a lead.
+
+### Coffee
+
+**Coffee bushes** grow in savannas and jungles that you newly explore. Break them for **coffee berries** and put up to 9 of them into a **pan**, made of 8 sticks around 1 string.
+Under open sky they dry in the sun: 3 days for a **light roast**, 6 for a **mid roast** and 9 for a **dark roast**.
+
+A water bottle and 2 beans make a **coffee**. For 3, 6 or 9 minutes, sprinting costs you no hunger at all, and you can even sprint with an empty stomach.
+
+The pan also **finds gold**: hold right-click with it on sand or gravel in a desert or a mesa to sift the block away. Sometimes a gold nugget is left, and mesas have the most.
 
 ### Ore gremlins
 
@@ -226,6 +235,13 @@ every armor trim works on it. Chainmail
 and leather cannot take alloys.
 
 Requires Fabric API. In multiplayer, the server and every player need the mod.
+
+## Changelog for 1.12.0
+
+- New: coffee bushes in savannas and jungles, in newly generated land. They drop coffee berries.
+- New: the pan, made of 8 sticks around 1 string. Up to 9 berries dry in it in the sun: 3 days for a light roast, 6 for a mid roast, 9 for a dark roast.
+- New: coffee, made of a water bottle and 2 roasted beans. Sprinting costs no hunger for 3, 6 or 9 minutes.
+- New: panning for gold. Hold right-click with the pan on sand, red sand or gravel in deserts and mesas.
 
 ## Changelog for 1.11.1
 

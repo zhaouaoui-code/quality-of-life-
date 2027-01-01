@@ -1,5 +1,6 @@
 package qualityoflife.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
@@ -18,6 +19,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import qualityoflife.coffee.Coffee;
 import qualityoflife.lightning.HammerLeap;
 import qualityoflife.lightning.ReturningHammers;
 import qualityoflife.metallurgy.Alloy;
@@ -58,6 +60,12 @@ abstract class PlayerMixin extends LivingEntity implements SeabedWalker {
 		if ((Object) this instanceof ServerPlayer player && HammerLeap.land(player, distance)) {
 			info.setReturnValue(false);
 		}
+	}
+
+	/** Whether they can sprint. */
+	@ModifyReturnValue(method = "hasEnoughFoodToDoExhaustiveManoeuvres", at = @At("RETURN"))
+	private boolean qualityOfLife$sprintWhileHungry(boolean enough) {
+		return enough || hasEffect(Coffee.COFFEE_RUSH);
 	}
 
 	@Inject(method = "updateSwimming", at = @At("HEAD"), cancellable = true)
