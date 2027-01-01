@@ -786,9 +786,11 @@ test("the chestplate recovers", async (t) => {
     const player = t.player(0, 0, 0);
     t.wear(player, "Chest", CHESTPLATE);
     const set = (health) => player.getComponent("minecraft:health").setCurrentValue(health);
+    // Instant health leaves no effect behind, but 4 more health. That comes twice in a hundred times.
+    const helped = (from) => t.ok(player.getEffects().length === 1 || t.health(player) >= from + 3.9, `no help: ${effects(player)}, health ${t.health(player)}`);
     set(2.5);
     await t.wait(4);
-    t.equal(player.getEffects().length, 1, "effects at first");
+    helped(2.5);
     player.removeEffect("regeneration");
     // A minute isn't enough, one has to feel better too.
     for (let i = 0; i < 1240; i++) {
@@ -800,7 +802,8 @@ test("the chestplate recovers", async (t) => {
     await t.wait(6);
     set(3);
     await t.wait(6);
-    t.equal(player.getEffects().length, 1, "effects after a minute");
+    t.log("after a minute", effects(player), "health", r(t.health(player)));
+    helped(3);
     // Without it nothing happens.
     const other = t.player(3, 0, 0), creative = t.player(6, 0, 0, { mode: GameMode.Creative });
     t.wear(creative, "Chest", CHESTPLATE);
