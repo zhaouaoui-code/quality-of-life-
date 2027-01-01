@@ -725,14 +725,6 @@ test("what lights gunpowder", async (t) => {
     await lit("nobody");
 }, { ticks: 1200 });
 
-test("PROBE", async (t) => {
-    t.fill(-10, -1, -10, 10, -1, 10, "minecraft:grass_block");
-    t.fill(-10, 0, -10, 10, 0, 10, "minecraft:redstone_block");
-    await t.wait(200);
-    t.log("of 441 covered blocks of grass are left after 200 ticks", t.count(-10, -1, -10, 10, -1, 10, "minecraft:grass_block"), "dirt", t.count(-10, -1, -10, 10, -1, 10, "minecraft:dirt"));
-    t.fill(-10, 0, -10, 10, 0, 10, "minecraft:air");
-});
-
 test("a cloud of smoke", async (t) => {
     throwDown(t, "smoke_bomb");
     await t.until(() => clouds(t).length === 1, 30, "the cloud");
@@ -983,7 +975,8 @@ test("explosives are switched off", async (t) => {
     throwDown(t, "fire_dynamite", 5.5, 3, 0.5);
     await t.wait(20);
     t.equal(t.dropped(`${Q}fire_dynamite`), 1, "the stick as an item");
-    t.equal(t.count(-10, -1, -10, 10, -1, 10, "minecraft:grass_block"), 441, "holes");
+    // Not how much grass is left, because that turns into dirt below other blocks
+    t.equal(t.count(-10, -1, -10, 10, -1, 10, "minecraft:air"), 0, "holes");
     // And lit TNT does nothing
     const tnt = t.dimension.spawnEntity(`${Q}primed_fire_tnt`, t.at(-5.5, 0, 0.5));
     await t.until(() => !tnt.isValid, 100, "the end of the lit TNT");

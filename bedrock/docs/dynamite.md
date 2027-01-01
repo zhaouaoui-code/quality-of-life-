@@ -15,7 +15,8 @@
 - **Fire TNT** is 1 TNT with 4 blaze powder around it, and **Soul Fire TNT** is 1 Fire TNT with 4 soul sand around it.
   They are lit like TNT and explode like it, and leave patches of fire up to 7 blocks around.
 - 1 of them makes **4 sticks of Fire Dynamite** or **Soul Fire Dynamite**, which leave a few smaller patches.
-- The fire is normal fire: it goes out on stone and dirt, but spreads to wood, leaves and other things that burn. It also burns items that lie in it.
+- The fire is normal fire: it goes out on stone and dirt, but spreads to wood, leaves and other things that burn. It also burns items that lie in it,
+  but not what is fireproof, like everything made of netherite and Thor's Hammer.
   Soul fire hurts twice as much, does not spread, and goes out after 15 to 25 seconds, on any ground.
 - All of them follow the rules for TNT: in water they break and burn nothing, and if the game rule `tntexplodes` is off, they can't be lit or thrown.
   Nobody can throw dynamite in adventure mode, and neither can visitors of a world.
@@ -42,6 +43,8 @@
 
 ## Different from Java
 
+- If many TNT blocks are lit together, they go off one after the other, about 40 in a second. So the world doesn't stand still when you blow up a large field.
+- With many clouds close together, phones and tablets show fewer puffs of smoke. One cloud looks the same everywhere.
 - In smoke you are invisible as long as you wear no armor, so monsters lose you at once. That shows as an effect, and other players can't see you there either.
   With armor, monsters lose you after about 3 seconds, also if you have hit them.
 - With armor, creepers, slimes, magma cubes, endermites, guardians and phantoms don't lose you in the smoke, but nearly stop while they can't see you.
