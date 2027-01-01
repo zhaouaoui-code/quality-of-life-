@@ -505,6 +505,8 @@ public class CoffeePlaythroughTest extends Playthrough {
 		clear();
 		this.place = flatGround(this.place, 100, state -> state.is(Blocks.GRASS_BLOCK), CoffeePlaythroughTest::seesSun);
 		clear();
+		// This one would stand in front of the sun.
+		server(level -> level.setBlockAndUpdate(this.place.above().east(2), Blocks.AIR.defaultBlockState()));
 		long start = onServer(level -> Math.floorDiv(level.getDefaultClockTime(), (long) DAY) + 1) * DAY;
 		setClock(start - 900);
 		putPan(Roast.BERRY, Roast.BERRY, Roast.BERRY, Roast.BERRY, Roast.BERRY, Roast.BERRY, Roast.BERRY, Roast.BERRY, Roast.BERRY);
