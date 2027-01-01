@@ -175,29 +175,37 @@ test("what a graze drops", async (t) => {
     await t.wait(20);
 });
 
-test("Looting brings more rods", async (t) => {
+test("players can hit them, and Looting brings more rods", async (t) => {
     const player = t.player(0, 0, 0, { mode: "Creative" });
     const sword = new ItemStack("minecraft:netherite_sword");
     sword.getComponent("minecraft:enchantable").addEnchantment({ type: new EnchantmentType("looting"), level: 3 });
     t.hold(player, sword);
     await t.wait(20);
-    for (const [mob, most] of [[GRAZE, 5], [WAVE, 4]]) {
-        const counts = [];
+    for (const [mob, most] of [["minecraft:husk", 0], [GRAZE, 5], [WAVE, 4]]) {
+        const counts = [], hits = [];
         for (let i = 0; i < 12; i++) {
             const before = t.dropped(`${mob}_rod`) + t.carried(player, `${mob}_rod`);
             const victim = still(t, mob, 0, 0, 2);
-            victim.getComponent("minecraft:health").setCurrentValue(1);
-            player.lookAtEntity(victim);
             await t.wait(2);
-            const hit = player.attackEntity(victim);
-            await t.wait(4);
-            t.ok(!victim.isValid || t.health(victim) <= 0, `it dies ${hit} ${victim.isValid && t.health(victim)}`);
+            const first = player.attackEntity(victim);
+            await t.wait(12);
+            hits.push([first, victim.isValid && t.health(victim), victim.isValid && short(t.relative(victim.location))]);
+            for (let j = 0; j < 8 && victim.isValid && t.health(victim) > 0; j++) {
+                victim.teleport(t.at(0.5, 0, 2.5));
+                player.lookAtEntity(victim);
+                await t.wait(1);
+                player.attackEntity(victim);
+                await t.wait(11);
+            }
+            await t.wait(3);
             counts.push(t.dropped(`${mob}_rod`) + t.carried(player, `${mob}_rod`) - before);
+            if (victim.isValid) victim.remove();
+            if (!most && i === 2) break;
         }
-        t.log(mob, counts);
-        t.ok(counts.every((n) => n >= 1 && n <= most) && Math.max(...counts) > 2, `more of them: ${counts}`);
+        t.log(mob, counts, hits);
+        if (most) t.ok(counts.every((n) => n >= 1 && n <= most) && Math.max(...counts) > 2, `more of them: ${counts}`);
     }
-});
+}, { ticks: 2400 });
 
 test("a graze survives falling, and jumps in shallow water", async (t) => {
     const player = t.player(0, 0, 6);

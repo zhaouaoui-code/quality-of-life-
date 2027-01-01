@@ -244,7 +244,8 @@ test("a bullet follows the dragon", async (t) => {
     const { center, extent } = dragon.getAABB();
     player.setItem(new ItemStack(BULLET, 16), 0, true);
     await t.wait(3);
-    player.lookAtLocation(center);
+    const eye = { x: player.location.x, y: player.location.y + 1.62, z: player.location.z };
+    player.setRotation({ x: -Math.atan2(center.y - eye.y, Math.hypot(center.x - eye.x, center.z - eye.z)) * 180 / Math.PI, y: -Math.atan2(center.x - eye.x, center.z - eye.z) * 180 / Math.PI });
     player.useItemInSlot(0);
     const way = [];
     for (let i = 0; i < 40; i++) {
