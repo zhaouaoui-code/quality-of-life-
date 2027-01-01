@@ -182,8 +182,8 @@ test("the heart brings him to life", async (t) => {
     for (const [x, y] of [[0, 0], [0, 1], [1, 1], [-1, 1]]) t.equal(t.block(x, y, 0).typeId, "minecraft:air", `the T at ${x}, ${y}`);
     t.near(flat(t.relative(lord.location), { x: 0.5, z: 0.5 }), 0, 0.05, "where he stands");
     t.equal(t.block(1, 2, 1).typeId, "minecraft:air", "the leaves");
-    t.log("yaw", lord.getRotation(), "player", short(t.relative(player.location)));
-    t.near(Math.abs(lord.getRotation().y), 180, 5, "the way he looks");
+    const way = Math.atan2(lord.location.x - player.location.x, player.location.z - lord.location.z) * 180 / Math.PI;
+    t.near(((lord.getRotation().y - way) % 360 + 540) % 360 - 180, 0, 2, "how far he looks past the player");
 }, { ticks: 400 });
 
 test("he awakens", async (t) => {
@@ -678,6 +678,7 @@ test("his damage on other difficulties", async (t) => {
     const player = t.player(0, 0, -2.6);
     await t.wait(10);
     const lord = await grown(t, 0, 0);
+    tell(lord, "call", 100000);
     const hurt = watchHurt(t, player);
     const found = {};
     for (const difficulty of [Difficulty.Easy, Difficulty.Normal, Difficulty.Hard]) {
@@ -766,9 +767,10 @@ test("the chestplate recovers", async (t) => {
     const player = t.player(0, 0, 0);
     t.wear(player, "Chest", CHESTPLATE);
     const set = (health) => player.getComponent("minecraft:health").setCurrentValue(health);
-    set(3);
+    set(2.5);
     await t.wait(4);
     t.equal(player.getEffects().length, 1, "effects at first");
+    player.removeEffect("regeneration");
     // A minute isn't enough, one has to feel better too.
     for (let i = 0; i < 1240; i++) {
         set(2.5);
