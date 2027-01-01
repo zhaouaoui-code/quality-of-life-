@@ -187,12 +187,6 @@ def build_resistor(pack):
         (state("powered"), {"material_instances": looks(powered["redstone"])}),
         (f"{state('axis')} == 'z'", {"transformation": {"rotation": [0, 90, 0]}}),
     ], category="items", sound="copper")
-    # An experiment, see tests/signals.js
-    quiet = {"redstone_conductor": False, "allows_wire_to_step_down": False}
-    for letter, parts, states in (("a", {"redstone_consumer": {"min_power": 0}}, True), ("b", {"redstone_consumer": {"min_power": 1}}, True), ("c", {"redstone_consumer": {"min_power": 0, "propagates_power": False}}, True),
-                                  ("d", {"redstone_consumer": {"min_power": 0}, "redstone_conductivity": quiet}, True), ("e", {"redstone_consumer": {"min_power": 1, "propagates_power": False}, "redstone_conductivity": quiet}, True),
-                                  ("f", {"redstone_consumer": {"min_power": 0}}, False), ("g", {"redstone_consumer": {"min_power": 1, "propagates_power": False}, "redstone_conductivity": quiet}, False)):
-        pack.block(f"test_{letter}", {"material_instances": {"*": {"texture": "stone"}}, "geometry": "minecraft:geometry.full_block", **parts}, states={"open": [False, True]} if states else None, name=f"Test {letter}", hidden=True)
     pack.item("resistor", {"block_placer": {"block": full("resistor"), "replace_block_item": True}}, category="items", name=pack.java_name("block", "resistor"))
 
 

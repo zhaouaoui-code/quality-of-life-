@@ -475,6 +475,11 @@ test("whoever makes a pouch gets back what was in the bundle", async (t) => {
     await scene("an old pouch that is moved", "shuriken_pouch 1", [into, () => { slots.moveItem(6, 7, slots); }], { 6: new ItemStack(`${Q}shuriken_pouch`) });
     await scene("an old pouch in the bundle", `${IN_IT}, shuriken_pouch 1, shuriken_pouch_filled 1`, [() => { slots.setItem(4, red(slots.getItem(6))); slots.setItem(6); }, into, pouch], { 6: new ItemStack(`${Q}shuriken_pouch`) });
     await scene("a bundle in the bundle", `${IN_IT}, red_bundle 1, shuriken_pouch_filled 1, stick 2`, [into, pouch], { 4: red(filled("minecraft:red_bundle", new ItemStack("minecraft:stick", 2))) });
+    // On a touch screen it is never on the cursor
+    for (const inner of ["bundle", "red_bundle"]) {
+        await scene(`a ${inner} straight out of another one`, `${IN_IT}, red_bundle 1, shuriken_pouch 1, stick 2`, [() => slots.setItem(20), () => slots.setItem(4, red()), pouch],
+            { 4: red(filled(`minecraft:${inner}`, new ItemStack("minecraft:stick", 2))) });
+    }
     await scene("a bundle that is dropped", "apple 5, diamond 7, iron_ingot 4, obsidian_shuriken 3, red_bundle 1, shuriken_pouch 1", [() => { p.selectedSlotIndex = 4; }, () => p.dropSelectedItem(), pouch]);
     await scene("a pouch that is picked up", "shuriken_pouch 1", [into, () => t.dimension.spawnItem(new ItemStack(`${Q}shuriken_pouch`), p.location), () => t.until(() => t.carried(p, `${Q}shuriken_pouch`) > 0, 60, "picking it up")]);
     await scene("a pouch out of a barrel", "shuriken_pouch 1", [into, () => use(1), pouch]);

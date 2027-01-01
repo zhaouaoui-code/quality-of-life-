@@ -53,7 +53,7 @@ function isGivenPower(block, way) {
 }
 /**
  * Whether power comes in at one of these sides. What the block itself knows about that is only needed for all the rest, such as a stone with a lever on its back:
- * if land with redstone on it is unloaded just when a block changes, the game never tells that block about redstone again.
+ * if land with redstone on it is unloaded just when a block changes, the game tells that block nothing about redstone until it changes again.
  * @param {Block} block @param {Axis} axis
  */
 function hasSignal(block, axis) {

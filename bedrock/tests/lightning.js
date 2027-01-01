@@ -392,6 +392,74 @@ test("players place resistors and batteries", async (t) => {
     }
 });
 
+test("resistors hear redstone while land with redstone on it is unloaded", async (t) => {
+    // If that happens just when a block changes, the game never tells this block about redstone again. So a resistor has to look for itself
+    const all = [], faces = { "minecraft:cardinal_direction": "south" };
+    for (let x = -30; x <= 30; x += 12) for (let z = -30; z <= 30; z += 10) all.push([x, z]);
+    for (const [x, z] of all) {
+        for (const at of [x, x + 6]) {
+            t.set(at - 1, 0, z, WIRE);
+            t.set(at, 0, z, RESISTOR, { [`${Q}axis`]: "x" });
+            t.set(at + 1, 0, z, WIRE);
+        }
+        t.set(x + 6, 0, z + 1, "minecraft:unpowered_repeater", faces);
+    }
+    await t.wait(5);
+    const opened = () => all.filter(([x, z]) => state(t.block(x, 0, z), "open") && state(t.block(x + 6, 0, z), "open")).length;
+    let over = false, unloaded = 0;
+    const unload = async (lane) => {
+        for (let n = 0; !over; n++) {
+            const x = 60000 + lane * 20000 + n * 200, at = (dx, dz) => ({ x: x + dx, y: -60, z: dz });
+            t.dimension.runCommand(`tickingarea add circle ${x} -60 0 2 far${lane}_${n} true`);
+            for (let i = 0; i < 60 && !t.dimension.isChunkLoaded(at(20, 20)); i++) await t.wait(1);
+            await t.wait(3);
+            for (let dx = -16; dx <= 16; dx += 4) {
+                for (let dz = -16; dz <= 16 && t.dimension.isChunkLoaded(at(dx, dz)); dz += 4) {
+                    t.dimension.setBlockType(at(dx, dz), "minecraft:redstone_lamp");
+                    t.dimension.setBlockType(at(dx, dz + 1), "minecraft:redstone_block");
+                }
+            }
+            await t.wait(5 + n % 5);
+            t.dimension.runCommand(`tickingarea remove far${lane}_${n}`);
+            unloaded++;
+            await t.wait(1 + n % 7);
+        }
+    };
+    const lanes = [unload(0), unload(1), unload(2)];
+    try {
+        for (let round = 0; round < 30; round++) {
+            for (const on of [true, false]) {
+                for (const [x, z] of all) {
+                    if (on && round % 2) t.set(x, 0, z + 1, "minecraft:lever", { lever_direction: "up_north_south", open_bit: true });
+                    else t.set(x, 0, z + 1, on ? "minecraft:redstone_block" : "minecraft:air");
+                    t.set(x + 6, 0, z + 2, on ? "minecraft:redstone_block" : "minecraft:air");
+                }
+                await t.wait(12 + round % 3);
+                t.equal(opened(), round % 2 ? 0 : all.length, `round ${round}, ${on ? "on" : "off"}, after ${unloaded} times`);
+            }
+        }
+    } finally {
+        over = true;
+        await Promise.all(lanes);
+    }
+    t.log("unloaded", String(unloaded));
+}, { ticks: 2000 });
+
+test("batteries find the best place on a floor", async (t) => {
+    // The wire runs over a path of metal first
+    t.fill(-5, -1, 0, 1, -1, 0, "minecraft:iron_block");
+    t.fill(2, -1, -4, 9, -1, 3, "minecraft:iron_block");
+    row(t, -5, 4);
+    t.set(-6, 0, 0, BATTERY);
+    await t.wait(4);
+    fill(t, -6, 0, 0, 2 * STRIKE);
+    await t.wait(25);
+    const { floors } = await ask(t, -6, 0, 0);
+    t.equal(floors.length, 1, "patches");
+    t.equal(floors[0].size, 36, "a whole patch");
+    t.ok(floors[0].corner.x >= 2, `it is not on the path: ${JSON.stringify(floors[0].corner)}`);
+});
+
 test("batteries power floors", async (t) => {
     t.fill(0, -1, 0, 5, -1, 5, "minecraft:iron_block");
     row(t, -2, 0, 2);
