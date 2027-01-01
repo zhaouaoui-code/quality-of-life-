@@ -365,6 +365,20 @@ test("no sun in the Nether", async (t) => {
     t.equal(`${beans} ${says.translate}`, "0 block.quality_of_life.pan.no_sun", "berries in the Nether");
 }, { dimension: "nether" });
 
+test("how far a pan reaches", async (t) => {
+    const player = t.player(0, 0, 0);
+    await t.wait(10);
+    for (const [x, z] of [[0, 2], [0, 3], [0, 4], [0, 5], [0, 6], [2, 2], [3, 3], [4, 4]]) {
+        player.lookAtBlock(t.at(x, -1, z));
+        await t.wait(3);
+        const eye = player.getHeadLocation();
+        t.log(x, z, [4, 5, 5.5, 6, 7, 8, 9, 12].map((maxDistance) => {
+            const hit = player.getBlockFromViewDirection({ maxDistance });
+            return hit ? `${maxDistance}: ${Math.hypot(hit.block.x + hit.faceLocation.x - eye.x, hit.block.y + hit.faceLocation.y - eye.y, hit.block.z + hit.faceLocation.z - eye.z).toFixed(1)}` : `${maxDistance}: no`;
+        }));
+    }
+});
+
 // ---- coffee
 
 test("drinking coffee", async (t) => {

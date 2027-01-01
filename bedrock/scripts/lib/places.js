@@ -12,6 +12,15 @@ export function blockAt(dimension, location) {
     }
 }
 
+/** The biome at a place, or undefined where nothing is loaded or the world ends. Never throws. @param {Dimension} dimension @param {Vector3} location */
+export function biomeAt(dimension, location) {
+    try {
+        return dimension.getBiome(location);
+    } catch {
+        return undefined;
+    }
+}
+
 /** Plays a sound for everybody near. @param {Dimension} dimension @param {string} sound @param {Vector3} location @param {{pitch?: number, volume?: number}} [options] */
 export function playSound(dimension, sound, location, options) {
     try {

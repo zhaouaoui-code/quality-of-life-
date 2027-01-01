@@ -1,8 +1,8 @@
-// Panning for gold: whoever holds the pan on sand or gravel in a desert or a mesa sifts it away, and sometimes finds a nugget in it.
+// Panning for gold: whoever holds the pan on sand or gravel in a desert, a mesa or a river there sifts it away, and sometimes finds a nugget in it.
 import { BlockPermutation, Direction, ItemStack, MolangVariableMap } from "@minecraft/server";
 import { isReplaceable } from "../dynamite/matter.js";
 import { mayBuild, useUp, worn } from "../lib/items.js";
-import { blockAt, playSound, showParticle } from "../lib/places.js";
+import { biomeAt, blockAt, playSound, showParticle } from "../lib/places.js";
 import { add, key } from "../lib/vectors.js";
 import { isAlive } from "../lib/who.js";
 import { PAN } from "./roasts.js";
@@ -17,6 +17,10 @@ const GROUND = {
 };
 /** One in so many blocks has gold in it. */
 const MESA_ODDS = 4, DESERT_ODDS = 8;
+/** Rivers are biomes of their own. They have the gold of the nearest desert or mesa, which is looked for in these places around a block. */
+const RINGS = [8, 16, 24, 32].map((away) => Array.from({ length: 16 }, (_, i) => ({ x: Math.round(Math.cos((i * Math.PI) / 8) * away), z: Math.round(Math.sin((i * Math.PI) / 8) * away) })));
+/** Caves below a mesa can be biomes of their own, so the land above them counts too. */
+const ABOVE = [0, 64];
 /** How long one block takes, in ticks. */
 const SIFT = 40;
 /** Two shakes a second. */
@@ -31,16 +35,24 @@ const NEXT = {
     [Direction.South]: { x: 0, y: 0, z: 1 }, [Direction.East]: { x: 1, y: 0, z: 0 }, [Direction.West]: { x: -1, y: 0, z: 0 },
 };
 
-/** Who holds the button with a pan, which block they sift, and for how many ticks. @type {Map<string, {player: Player, at?: string, ticks: number}>} */
+/** Who holds the button with a pan, which block they look at, for how many ticks, and how much gold is there. @type {Map<string, {player: Player, at?: string, ticks: number, odds: number}>} */
 const sifting = new Map();
 
 /** Whether the game leaves it to putDown() to place a pan next to this block. @param {Block} block */
 export const isLoose = (block) => block.hasTag("sand") || block.hasTag("gravel");
 
+/** @param {import("@minecraft/server").BiomeType | undefined} biome @returns {number} */
+const oddsIn = (biome) => (biome?.hasTags(["mesa"]) ? MESA_ODDS : biome?.hasTags(["desert"]) ? DESERT_ODDS : 0);
+
 /** One in this many blocks has gold in it, or none if this is 0. @param {Block} block */
 function oddsAt({ dimension, location }) {
-    const biome = dimension.getBiome(location);
-    return biome.hasTags(["mesa"]) ? MESA_ODDS : biome.hasTags(["desert"]) ? DESERT_ODDS : 0;
+    const biome = biomeAt(dimension, location);
+    if (!biome?.hasTags(["river"])) return oddsIn(biome);
+    for (const ring of RINGS) {
+        const odds = ring.flatMap(({ x, z }) => ABOVE.map((y) => oddsIn(biomeAt(dimension, add(location, { x, y, z })))));
+        for (const one of [MESA_ODDS, DESERT_ODDS]) if (odds.includes(one)) return one;
+    }
+    return 0;
 }
 
 /** @param {Player} player @param {Block} block */
@@ -48,7 +60,7 @@ export const canSift = (player, block) => block.typeId in GROUND && mayBuild(pla
 
 /** Whoever sneaks wants to put the pan down. @param {Player} player */
 export function startSifting(player) {
-    if (!player.isSneaking) sifting.set(player.id, { player, ticks: 0 });
+    if (!player.isSneaking) sifting.set(player.id, { player, ticks: 0, odds: 0 });
 }
 /** @param {string} playerId */
 export const stopSifting = (playerId) => void sifting.delete(playerId);
@@ -61,26 +73,31 @@ export function sift() {
             sifting.delete(id);
             continue;
         }
-        const hit = player.getBlockFromViewDirection({ maxDistance: REACH });
-        if (!hit || !canSift(player, hit.block)) {
+        const hit = mayBuild(player) ? player.getBlockFromViewDirection({ maxDistance: REACH }) : undefined;
+        if (!hit) {
             one.at = undefined;
             continue;
         }
         const { block, face, faceLocation } = hit, at = `${block.dimension.id} ${block.typeId} ${key(block.location)}`;
-        one.ticks = one.at === at ? one.ticks + 1 : 0;
-        one.at = at;
+        if (one.at === at) one.ticks++;
+        else {
+            one.at = at;
+            one.ticks = 0;
+            one.odds = block.typeId in GROUND ? oddsAt(block) : 0;
+        }
+        if (!one.odds) continue;
         const { name, sound } = GROUND[block.typeId];
         if (one.ticks % 2 === 0) throwDust(block, name, add(add(block.location, faceLocation), { x: NEXT[face].x / 16, y: NEXT[face].y / 16, z: NEXT[face].z / 16 }), 3, 0.2);
         if (one.ticks % SHAKE_EVERY === 0) playSound(block.dimension, `brush.suspicious_${sound}`, block.center(), { pitch: 0.9 + Math.random() * 0.2 });
         if (one.ticks < SIFT) continue;
         one.at = undefined;
-        siftAway(block);
+        siftAway(block, one.odds);
     }
 }
 
-/** @param {Block} block */
-function siftAway(block) {
-    const { dimension } = block, { name, sound } = GROUND[block.typeId], middle = block.center(), odds = oddsAt(block);
+/** @param {Block} block @param {number} odds */
+function siftAway(block, odds) {
+    const { dimension } = block, { name, sound } = GROUND[block.typeId], middle = block.center();
     throwDust(block, name, middle, 50, 0.45);
     block.setType("minecraft:air");
     playSound(dimension, `dig.${sound}`, middle, { pitch: 0.8 });

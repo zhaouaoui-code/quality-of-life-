@@ -93,7 +93,7 @@ def pan_item(pack):
         "use_modifiers": {"use_duration": 3600, "movement_modifier": 0.35},
         "use_animation": "brush",
         "interact_button": "action.quality_of_life.pan",
-    }, category="equipment", name=explained(pack.java_name("block", "pan"), pack.java_names["block.quality_of_life.pan.dries"], "Hold on sand or gravel in deserts and mesas", "to pan for gold"), icon=False)
+    }, category="equipment", name=explained(pack.java_name("block", "pan"), pack.java_names["block.quality_of_life.pan.dries"], "Hold on sand or gravel in deserts, mesas", "and their rivers to pan for gold"), icon=False)
     pack.name("action.quality_of_life.pan", "Pan")
     pack.shaped("pan", ["SSS", "STS", "SSS"], {"S": "stick", "T": "string"}, "pan", unlock=[{"item": full("coffee_berries")}, {"item": "minecraft:string"}])
 

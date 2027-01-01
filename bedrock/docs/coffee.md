@@ -29,8 +29,10 @@ A weaker coffee never shortens a stronger one. Milk ends it, and so does dying. 
 
 ## Panning for gold
 
-In **deserts and mesas**, hold use with the Pan on sand, red sand or gravel. After 2 seconds the block is sifted away, and sometimes there is a **gold nugget** in it:
+In **deserts, mesas and their rivers**, hold use with the Pan on sand, red sand or gravel. After 2 seconds the block is sifted away, and sometimes there is a **gold nugget** in it:
 1 in 8 blocks in deserts, and 1 in 4 in mesas, where you can find two at once. Keep holding to go on with the next block. If you let go or look away, you start over.
+
+A river has as much gold as the nearest desert or mesa within 32 blocks, and none if there isn't one. It works through the water: stand in it, swim, or reach in from the shore. Nuggets float up.
 
 Sneak to put the Pan down on sand or gravel there. On everything else, and in all other places, using it puts it down as usual. The Pan doesn't wear out. Visitors and players in adventure mode can't pan.
 
