@@ -1,21 +1,17 @@
 package qualityoflife.test;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.IntStream;
 
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
-import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantments;
@@ -27,7 +23,6 @@ import net.minecraft.world.level.block.FurnaceBlock;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 
@@ -37,13 +32,7 @@ import qualityoflife.ferrite.FerriteCavePiece;
 import qualityoflife.katana.Katanas;
 
 /** Films what somebody sees who finds a ferrite cave, goes through it and takes the iron home. */
-public class FerriteFilmTest extends CavePlaythrough {
-	/** So many pictures of a clip on one sheet, or the computer that puts them together has too little memory. */
-	private static final int PART = 120;
-	private static final double SPEED = 0.216;
-	private static final double EYES = 1.62;
-	private int frame;
-
+public class FerriteFilmTest extends CaveFilms {
 	@Override
 	public void runTest(ClientGameTestContext context) {
 		if (!"ferrite".equals(System.getenv("PLAYTHROUGH_PART"))) {
@@ -59,91 +48,6 @@ public class FerriteFilmTest extends CavePlaythrough {
 			step("iron", this::filmIron);
 		});
 		finish();
-	}
-
-	/** One picture of this tick, if it is its turn, and then the next tick. */
-	private void roll(String name, int every) {
-		if (this.frame % every == 0) {
-			int number = this.frame / every;
-			filmOne(name + "-" + (char) ('a' + number / PART), number % PART);
-		}
-
-		this.frame++;
-		context.waitTick();
-	}
-
-	/** Without stopping, as if somebody was walking there. */
-	private void glide(Vec3 feet, Vec3 target) {
-		context.runOnClient(client -> {
-			client.player.getAbilities().flying = true;
-			client.player.setDeltaMovement(Vec3.ZERO);
-			client.player.setPos(feet);
-		});
-		lookAt(target);
-	}
-
-	private void hold(ItemStack stack, GameType mode) {
-		server(level -> {
-			player().setGameMode(mode);
-			player().getInventory().clearContent();
-			player().setHealth(player().getMaxHealth());
-			player().setItemInHand(InteractionHand.MAIN_HAND, stack);
-		});
-		context.waitTicks(3);
-		clearToasts();
-	}
-
-	/** Goes along a way with soft corners and looks ahead. */
-	private void filmWay(String name, List<BlockPos> way, int every) {
-		filmWay(name, way.stream().map(Vec3::atBottomCenterOf).toList(), null, every);
-	}
-
-	/** @param target what the eyes stay at, or null to look ahead */
-	private void filmWay(String name, List<Vec3> points, Vec3 target, int every) {
-		double length = points.size() - 1;
-		List<Vec3> steps = new ArrayList<>();
-
-		for (double at = 0.0; at < length; at += SPEED) {
-			double here = at;
-			steps.add(context.computeOnClient(client -> fit(client, points, here)));
-		}
-
-		Vec3 eyes = null;
-
-		for (int i = 0; i < steps.size(); i++) {
-			Vec3 ahead = smooth(points, Math.min(length, i * SPEED + 6.0), 3.0).add(0.0, 1.2, 0.0);
-			eyes = eyes == null ? ahead : eyes.lerp(ahead, 0.12);
-			glide(steps.get(i), target == null ? eyes : target);
-			roll(name, every);
-		}
-	}
-
-	/** As soft as it can be without going through the corner of a wall. */
-	private static Vec3 fit(Minecraft client, List<Vec3> points, double at) {
-		for (double around : new double[] {1.6, 1.0, 0.7, 0.5, 0.35}) {
-			for (double up = 0.0; up <= 0.8; up += 0.1) {
-				Vec3 feet = smooth(points, at, around).add(0.0, up, 0.0);
-
-				if (client.level.noCollision(new AABB(feet.x - 0.3, feet.y, feet.z - 0.3, feet.x + 0.3, feet.y + 1.8, feet.z + 0.3))) {
-					return feet;
-				}
-			}
-		}
-
-		return points.get((int) Math.round(at));
-	}
-
-	private static Vec3 smooth(List<Vec3> points, double at, double around) {
-		Vec3 sum = Vec3.ZERO;
-		double weights = 0.0;
-
-		for (int i = Math.max(0, (int) (at - 3.0 * around)); i <= Math.min(points.size() - 1, at + 3.0 * around + 1.0); i++) {
-			double weight = Math.exp(-(i - at) * (i - at) / (2.0 * around * around));
-			sum = sum.add(points.get(i).scale(weight));
-			weights += weight;
-		}
-
-		return sum.scale(1.0 / weights);
 	}
 
 	// The spike
@@ -265,12 +169,6 @@ public class FerriteFilmTest extends CavePlaythrough {
 		context.waitTicks(20);
 		lookAt(onServer(level -> furthest(level, Vec3.atBottomCenterOf(feet).add(0.0, EYES, 0.0))));
 		photograph("ferrite-below-the-spike");
-	}
-
-	/** Where one sees the most from here. */
-	private static Vec3 furthest(ServerLevel level, Vec3 eyes) {
-		return IntStream.range(0, 24).mapToObj(turn -> eyes.add(Vec3.directionFromRotation(0.0F, turn * 15.0F).scale(24.0)))
-				.max(Comparator.comparingDouble(target -> level.clip(new ClipContext(eyes, target, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty())).getLocation().distanceToSqr(eyes))).orElseThrow();
 	}
 
 	// Through a cave

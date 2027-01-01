@@ -75,6 +75,7 @@
 			"qualityoflife.test.FerriteCavePlaythroughTest",
 			"qualityoflife.test.ThermiteFilmTest",
 			"qualityoflife.test.FerriteFilmTest",
+			"qualityoflife.test.FerriteLandTest",
 			"qualityoflife.test.FrenchPressPlaythroughTest",
 			"qualityoflife.test.GoatPlaythroughTest",
 			"qualityoflife.test.GremlinPlaythroughTest",

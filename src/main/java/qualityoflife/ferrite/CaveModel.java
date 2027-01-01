@@ -18,9 +18,12 @@ final class CaveModel {
 	static final byte IRON = 6;
 	static final byte THERMITE = 7;
 	static final byte MOSS = 8;
+	static final byte COBBLE = 9;
+	static final byte MOSSY_COBBLE = 10;
+	static final byte ORE = 11;
 	/** And these need what they grow on. */
-	static final byte PETALS = 9;
-	static final byte VINE = 10;
+	static final byte PETALS = 12;
+	static final byte VINE = 13;
 
 	/** How often a kind can come in a row, in one byte with the kind itself. */
 	private static final int[] LENGTHS = {1, 2, 3, 4, 5, 6, 7, 8, 12, 16, 24, 32, 48, 64, 96, 128};
@@ -165,6 +168,32 @@ final class CaveModel {
 		}
 
 		return false;
+	}
+
+	/** The first rock below the sky where the cave is open, or the highest number if it isn't open there. */
+	int openFloor(int x, int z) {
+		byte[] column = new byte[sizeY];
+		column(x, z, column);
+		int y = sizeY - 1;
+
+		while (y >= 0 && column[y] != OPEN) {
+			y--;
+		}
+
+		if (y < 0) {
+			return Integer.MAX_VALUE;
+		}
+
+		while (y >= 0 && isHollow(column[y])) {
+			y--;
+		}
+
+		return minY + y;
+	}
+
+	/** Whether it belongs to a patch with an ordinary ore. */
+	static boolean isPatch(byte kind) {
+		return kind == COBBLE || kind == MOSSY_COBBLE || kind == ORE;
 	}
 
 	static boolean isHollow(byte kind) {

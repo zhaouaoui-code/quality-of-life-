@@ -12,7 +12,7 @@ import java.util.Random;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Decides which cherry groves of a world have a ferrite cave, and in which chunk its middle is.
+ * Decides which cherry groves and pale gardens of a world have a ferrite cave, and in which chunk its middle is.
  *
  * <p>The game only asks in one chunk of each square of chunks. Small groves often have none of them, so the cave may also be
  * somewhere else in that square. Each time somebody has to look at the whole grove, in any order and from many threads, and
@@ -27,8 +27,6 @@ final class CaveSites {
 	/** The largest grove whose shape is looked at. In larger ones there can be a cave in each square with sides of so many chunks. */
 	static final int MAX_GROVE = 3000;
 	private static final int VAST_CELL = 24;
-	/** How many of the groves have one, as far as there is a good place for it. */
-	private static final double SHARE = 0.85;
 	/** How many places are looked at closely. */
 	private static final int MAX_LOOKS = 6;
 	/** In the middle of large groves one place is as good as another, this many chunks away from the edge. */
@@ -39,8 +37,8 @@ final class CaveSites {
 	interface Land {
 		long seed();
 
-		/** Whether the middle of this chunk belongs to a cherry grove. */
-		boolean isGrove(int chunkX, int chunkZ);
+		/** The one to which the middle of this chunk belongs, or null if it is in none. */
+		@Nullable CaveGrove groveAt(int chunkX, int chunkZ);
 
 		/** The sides of the squares in which the game asks once for a cave, in chunks. */
 		int square();
@@ -69,7 +67,7 @@ final class CaveSites {
 
 	private static final Grove VAST = new Grove(null, 0, true);
 
-	/** What is known already about chunks with cherries. */
+	/** What is known already about chunks in groves. */
 	private final Map<Long, Grove> groves = remember();
 	/** For the squares of vast land. */
 	private final Map<Long, Grove> cells = remember();
@@ -84,7 +82,7 @@ final class CaveSites {
 			int chunkZ = cornerZ + i % land.square();
 
 			// Almost always the search ends here.
-			if (land.isGrove(chunkX, chunkZ)) {
+			if (land.groveAt(chunkX, chunkZ) != null) {
 				Grove grove = grove(land, chunkX, chunkZ);
 
 				if (grove.site != null && grove.site.chunkX == chunkX && grove.site.chunkZ == chunkZ && !isTooNear(land, grove)) {
@@ -100,7 +98,7 @@ final class CaveSites {
 	private boolean isTooNear(Land land, Grove grove) {
 		for (int x = grove.site.chunkX - DISTANCE; x <= grove.site.chunkX + DISTANCE; x++) {
 			for (int z = grove.site.chunkZ - DISTANCE; z <= grove.site.chunkZ + DISTANCE; z++) {
-				if (Math.hypot(x - grove.site.chunkX, z - grove.site.chunkZ) < DISTANCE && land.isGrove(x, z)) {
+				if (Math.hypot(x - grove.site.chunkX, z - grove.site.chunkZ) < DISTANCE && land.groveAt(x, z) != null) {
 					Grove other = grove(land, x, z);
 
 					if (other.site != null && other.site.chunkX == x && other.site.chunkZ == z && other.rank > grove.rank) {
@@ -125,6 +123,7 @@ final class CaveSites {
 
 	/** Looks at the whole grove, and remembers the answer for all of its chunks. */
 	private Grove explore(Land land, int firstX, int firstZ) {
+		CaveGrove kind = land.groveAt(firstX, firstZ);
 		Map<Long, Integer> chunks = new HashMap<>();
 		ArrayDeque<Long> waiting = new ArrayDeque<>();
 		List<Long> edge = new ArrayList<>();
@@ -143,7 +142,7 @@ final class CaveSites {
 					continue;
 				}
 
-				if (land.isGrove(x, z)) {
+				if (land.groveAt(x, z) == kind) {
 					chunks.put(pack(x, z), 0);
 					waiting.add(pack(x, z));
 				} else {
@@ -156,17 +155,17 @@ final class CaveSites {
 			}
 		}
 
-		Grove grove = chunks.size() > MAX_GROVE ? VAST : choose(land, chunks, edge);
+		Grove grove = chunks.size() > MAX_GROVE ? VAST : choose(land, kind, chunks, edge);
 		chunks.keySet().forEach(chunk -> groves.put(chunk, grove));
 		return grove;
 	}
 
-	private static Grove choose(Land land, Map<Long, Integer> chunks, List<Long> edge) {
+	private static Grove choose(Land land, CaveGrove kind, Map<Long, Integer> chunks, List<Long> edge) {
 		// Whichever chunk was asked first, this one is always the same.
 		Random random = new Random(land.seed() ^ chunks.keySet().stream().min(Comparator.naturalOrder()).orElseThrow() * 0x9E3779B97F4A7C15L);
 		long rank = random.nextLong();
 
-		if (chunks.size() < MIN_GROVE || random.nextDouble() >= SHARE) {
+		if (chunks.size() < MIN_GROVE || random.nextDouble() >= kind.share) {
 			return new Grove(null, rank, false);
 		}
 
@@ -208,15 +207,16 @@ final class CaveSites {
 		Random random = new Random(land.seed() ^ pack(cellX, cellZ) * 0x9E3779B97F4A7C15L);
 		long rank = random.nextLong();
 
-		if (random.nextDouble() < SHARE) {
-			for (int attempt = 0; attempt < 8 * MAX_LOOKS; attempt++) {
-				// Not near the edge of the square, because the next one may have one as well.
-				int x = cellX * VAST_CELL + DISTANCE / 2 + random.nextInt(VAST_CELL - DISTANCE);
-				int z = cellZ * VAST_CELL + DISTANCE / 2 + random.nextInt(VAST_CELL - DISTANCE);
+		double dice = random.nextDouble();
 
-				if (land.start(x, z) == pack(x, z) && land.isGrove(x, z) && land.fits(x, z)) {
-					return new Grove(new Site(x, z, pack(x, z), INLAND), rank, false);
-				}
+		for (int attempt = 0; attempt < 8 * MAX_LOOKS; attempt++) {
+			// Not near the edge of the square, because the next one may have one as well.
+			int x = cellX * VAST_CELL + DISTANCE / 2 + random.nextInt(VAST_CELL - DISTANCE);
+			int z = cellZ * VAST_CELL + DISTANCE / 2 + random.nextInt(VAST_CELL - DISTANCE);
+			CaveGrove kind = land.start(x, z) == pack(x, z) ? land.groveAt(x, z) : null;
+
+			if (kind != null && dice < kind.share && land.fits(x, z)) {
+				return new Grove(new Site(x, z, pack(x, z), INLAND), rank, false);
 			}
 		}
 

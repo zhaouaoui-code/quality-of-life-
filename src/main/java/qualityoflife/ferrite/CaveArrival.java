@@ -51,7 +51,8 @@ final class CaveArrival {
 		BlockPos show = cave.show();
 		Vec3 edge = Vec3.atBottomCenterOf(show);
 		List<Vec3> mouth = some(show, pos -> isMouth(level, cave, pos));
-		List<Vec3> hole = some(show, pos -> pos.getY() < show.getY() - 1 && cave.isHollow(pos) && !hasRoof(level, pos));
+		// What is open in the model ends 2 blocks above the grass.
+		List<Vec3> hole = some(show, pos -> cave.isHollow(pos) && !hasRoof(level, pos) && pos.getY() < cave.model().roof(pos.getX(), pos.getZ()) - 4);
 		BlockPos middle = mouth.isEmpty() ? show : BlockPos.containing(middle(mouth).lerp(edge, 0.5)).atY(show.getY());
 		double most = -Double.MAX_VALUE;
 		Vec3 best = null;
@@ -100,7 +101,7 @@ final class CaveArrival {
 	/** Where the way into the cave goes below a roof, and not only below a wall that leans over a bit. */
 	private static boolean isMouth(ServerLevel level, FerriteCavePiece cave, BlockPos pos) {
 		return isBelowRoof(level, cave, pos) && Direction.Plane.HORIZONTAL.stream().anyMatch(side -> cave.isHollow(pos.relative(side)) && !hasRoof(level, pos.relative(side))
-				&& IntStream.rangeClosed(1, 4).allMatch(far -> isBelowRoof(level, cave, pos.relative(side, -far))));
+				&& IntStream.rangeClosed(1, 4).allMatch(far -> isBelowRoof(level, cave, pos.relative(side, -far)) || isBelowRoof(level, cave, pos.relative(side, -far).below(far / 2))));
 	}
 
 	private static boolean isBelowRoof(ServerLevel level, FerriteCavePiece cave, BlockPos pos) {

@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
@@ -14,20 +15,25 @@ import java.util.stream.IntStream;
 
 import com.mojang.brigadier.CommandDispatcher;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.fabricmc.fabric.api.tag.convention.v2.ConventionalBlockTags;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeResolver;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.PointedDripstoneBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -38,12 +44,12 @@ import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSeriali
 import qualityoflife.ferrite.Ferrite;
 import qualityoflife.ferrite.FerriteCavePiece;
 
-/** Where ferrite caves are, how many there are, and that they are the same in whatever order the land is made. */
+/** Where ferrite caves are, how many there are, and that they are the same in whatever order the land is made and leave alone what is there. */
 public class FerriteCaveTest {
 	private static final int RADIUS = 320;
 
-	/** The groves of a world, each with its chunks. */
-	private static List<Set<ChunkPos>> groves(Structures.World world) {
+	/** The groves of a world, or its pale gardens, each with its chunks. */
+	private static List<Set<ChunkPos>> groves(Structures.World world, ResourceKey<Biome> biome) {
 		Set<ChunkPos> left = ConcurrentHashMap.newKeySet();
 		IntStream.range(-RADIUS, RADIUS).parallel().forEach(x -> {
 			BiomeResolver biomes = world.generator().getBiomeSource().createResolver(world.random().createClimateSampler(SamplerContext.EMPTY_UNCACHED));
@@ -51,7 +57,7 @@ public class FerriteCaveTest {
 			for (int z = -RADIUS; z < RADIUS; z++) {
 				ChunkPos chunk = new ChunkPos(x, z);
 
-				if (biomes.getNoiseBiome(QuartPos.fromBlock(chunk.getMiddleBlockX()), QuartPos.fromBlock(world.height().getMaxY()), QuartPos.fromBlock(chunk.getMiddleBlockZ())).is(Biomes.CHERRY_GROVE)) {
+				if (biomes.getNoiseBiome(QuartPos.fromBlock(chunk.getMiddleBlockX()), QuartPos.fromBlock(world.height().getMaxY()), QuartPos.fromBlock(chunk.getMiddleBlockZ())).is(biome)) {
 					left.add(chunk);
 				}
 			}
@@ -79,7 +85,7 @@ public class FerriteCaveTest {
 		return groves;
 	}
 
-	/** In a dozen worlds with a few hundred groves. */
+	/** In a dozen worlds with a few hundred groves, and about as many pale gardens. */
 	@GameTest(maxTicks = 400)
 	public void aboutEverySecondGroveHasOne(GameTestHelper helper) {
 		long[] seeds = {1L, 7L, 42L, 2024L, -99L, 123456789L, -5550123L, 808L, 31337L, 65536L, -2L, 987654321012L};
@@ -91,26 +97,23 @@ public class FerriteCaveTest {
 			long seed = seeds[i];
 			helper.runAfterDelay(1 + i * 5, () -> {
 				Structures.World world = Structures.World.overworld(helper.getLevel(), seed);
-				List<Set<ChunkPos>> groves = groves(world);
+				List<Set<ChunkPos>> groves = groves(world, Biomes.CHERRY_GROVE);
+				List<Set<ChunkPos>> gardens = groves(world, Biomes.PALE_GARDEN);
 				long start = System.nanoTime();
 				List<FerriteCavePiece> caves = Caves.in(world, 0, 0, RADIUS).stream().map(FerriteCavePiece::of).toList();
 				time[0] += System.nanoTime() - start;
 
-				for (Set<ChunkPos> grove : groves) {
-					long here = caves.stream().filter(cave -> grove.contains(Caves.chunk(cave))).count();
-					String kind = grove.size() < 4 ? "tiny" : grove.size() < 20 ? "small" : grove.size() < 60 ? "middle" : "large";
-					sums.merge("groves " + kind, 1, Integer::sum);
-					sums.merge("groves " + kind + " with a cave", here > 0 ? 1 : 0, Integer::sum);
-					sums.merge("groves", 1, Integer::sum);
-					sums.merge("groves with a cave", here > 0 ? 1 : 0, Integer::sum);
-				}
+				count(groves, "groves", caves, sums);
+				count(gardens, "gardens", caves, sums);
 
 				for (FerriteCavePiece cave : caves) {
 					sums.merge("caves", 1, Integer::sum);
 					sums.merge("caves " + Caves.size(cave), 1, Integer::sum);
 					sums.merge("caves " + cave.look(), 1, Integer::sum);
-					helper.assertTrue(groves.stream().anyMatch(grove -> grove.contains(Caves.chunk(cave))) || ChunkPos.rangeClosed(Caves.chunk(cave), 1).anyMatch(chunk -> groves.stream().anyMatch(grove -> grove.contains(chunk))),
-							"The cave at " + cave.show() + " in " + seed + " is not below cherries");
+					boolean isPale = isBelow(cave, gardens);
+					sums.merge("pale caves " + Caves.size(cave), isPale ? 1 : 0, Integer::sum);
+					sums.merge("pale caves " + cave.look(), isPale ? 1 : 0, Integer::sum);
+					helper.assertTrue(isPale || isBelow(cave, groves), "The cave at " + cave.show() + " in " + seed + " is neither below cherries nor below pale oaks");
 
 					for (FerriteCavePiece other : caves) {
 						if (other != cave) {
@@ -125,10 +128,30 @@ public class FerriteCaveTest {
 			System.out.println("PLAYTHROUGH measured: ferrite caves in " + seeds.length + " worlds: " + sums + ", the nearest two are " + Math.round(nearest[0]) + " blocks apart, a cave takes " + time[0] / 1000000 / sums.get("caves") + " ms");
 			double share = (double) sums.get("groves with a cave") / sums.get("groves");
 			helper.assertTrue(sums.get("groves") > 200 && share > 0.35 && share < 0.65, "Of " + sums.get("groves") + " groves " + sums.get("groves with a cave") + " have a cave");
+			// Those of only a few chunks are not big enough.
+			double many = sums.get("gardens") - sums.get("gardens tiny");
+			double paleShare = (sums.get("gardens with a cave") - sums.get("gardens tiny with a cave")) / many;
+			helper.assertTrue(many > 100 && paleShare > 0.12 && paleShare < 0.28, "Of " + many + " pale gardens " + paleShare + " have a cave");
 			helper.assertTrue(nearest[0] > 120.0, "Two are only " + nearest[0] + " blocks apart");
 			helper.assertTrue(Math.abs((double) sums.get("caves OPENING") / sums.get("caves") - 0.25) < 0.12 && Math.abs((double) sums.get("caves SPIKE") / sums.get("caves") - 0.37) < 0.13, "They look like " + sums);
 			helper.succeed();
 		});
+	}
+
+	private static void count(List<Set<ChunkPos>> groves, String name, List<FerriteCavePiece> caves, Map<String, Integer> sums) {
+		for (Set<ChunkPos> grove : groves) {
+			int here = caves.stream().anyMatch(cave -> grove.contains(Caves.chunk(cave))) ? 1 : 0;
+			String size = name + " " + (grove.size() < 4 ? "tiny" : grove.size() < 20 ? "small" : grove.size() < 60 ? "middle" : "large");
+			sums.merge(size, 1, Integer::sum);
+			sums.merge(size + " with a cave", here, Integer::sum);
+			sums.merge(name, 1, Integer::sum);
+			sums.merge(name + " with a cave", here, Integer::sum);
+		}
+	}
+
+	/** Its middle may be a little beside the middle of the chunk that decides. */
+	private static boolean isBelow(FerriteCavePiece cave, List<Set<ChunkPos>> groves) {
+		return ChunkPos.rangeClosed(Caves.chunk(cave), 1).anyMatch(chunk -> groves.stream().anyMatch(grove -> grove.contains(chunk)));
 	}
 
 	/** Whoever asks first and whatever the game has forgotten meanwhile, the answer is the same. And it survives being saved. */
@@ -188,11 +211,55 @@ public class FerriteCaveTest {
 			});
 		}
 
+		helper.runAfterDelay(42, () -> {
+			lookAtOres(helper, first, cave);
+			keepsWhatIsThere(helper, start, cave, box, bottom, ground);
+		});
 		helper.runAfterDelay(50, () -> {
 			BlockPos.betweenClosed(box.minX(), bottom, box.minZ(), box.maxX(), ground + 6, box.maxZ()).forEach(pos -> level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE));
 			helper.assertTrue(differences[0] == 0 && first.values().stream().anyMatch(state -> state.is(Ferrite.FERRITE)), differences[0] + " blocks are different");
 			helper.succeed();
 		});
+	}
+
+	/** They lie in cobblestone, where one sees them, and never right beside ferrite. */
+	private static void lookAtOres(GameTestHelper helper, Map<BlockPos, BlockState> blocks, FerriteCavePiece cave) {
+		List<BlockPos> ores = blocks.entrySet().stream().filter(entry -> entry.getValue().is(ConventionalBlockTags.ORES)).map(Map.Entry::getKey).toList();
+		long visible = ores.stream().filter(pos -> Direction.stream().anyMatch(direction -> cave.isHollow(pos.relative(direction)))).count();
+		long cobble = blocks.values().stream().filter(Caves::isCobble).count();
+		System.out.println("PLAYTHROUGH measured: " + ores.size() + " blocks of ore in " + cobble + " blocks of cobblestone, one sees " + visible);
+		helper.assertTrue(ores.size() > 3 && visible > ores.size() / 2 && cobble > 2 * ores.size(), "There are " + ores.size() + " ores in " + cobble + " blocks of cobblestone, and one sees " + visible);
+		ores.forEach(pos -> Direction.stream().map(pos::relative).forEach(beside -> helper.assertTrue(blocks.get(beside).is(ConventionalBlockTags.ORES) || Caves.isCobble(blocks.get(beside)) || cave.isHollow(beside),
+				blocks.get(pos) + " at " + pos + " is beside " + blocks.get(beside))));
+	}
+
+	/** The next chunk may have been finished earlier, and a room with a spawner, a geode or dripstone may reach over from there. */
+	private static void keepsWhatIsThere(GameTestHelper helper, StructureStart start, FerriteCavePiece cave, BoundingBox box, int bottom, int ground) {
+		ServerLevel level = helper.getLevel();
+		fill(level, box, bottom, ground);
+		List<BlockPos> hollows = BlockPos.betweenClosedStream(cave.cave()).filter(pos -> cave.isHollow(pos) && pos.getY() > bottom + 8 && pos.getY() < ground - 16).map(BlockPos::immutable).toList();
+		Map<BlockPos, BlockState> built = new HashMap<>();
+		Random random = new Random(3);
+
+		for (int i = 0; i < 6; i++) {
+			BlockPos middle = hollows.get(random.nextInt(hollows.size()));
+			Block wall = i % 2 == 0 ? Blocks.COBBLESTONE : Blocks.SMOOTH_BASALT;
+
+			for (BlockPos pos : BlockPos.betweenClosed(middle.offset(-4, -2, -4), middle.offset(4, 3, 4))) {
+				boolean isWall = Math.abs(pos.getX() - middle.getX()) == 4 || Math.abs(pos.getZ() - middle.getZ()) == 4 || pos.getY() == middle.getY() - 2 || pos.getY() == middle.getY() + 3;
+				built.put(pos.immutable(), (isWall ? wall : pos.equals(middle.below()) ? i % 2 == 0 ? Blocks.SPAWNER : Blocks.BUDDING_AMETHYST : Blocks.AIR).defaultBlockState());
+			}
+		}
+
+		built.forEach((pos, state) -> level.setBlock(pos, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE));
+		List<BlockPos> dripstone = hollows.stream().filter(pos -> pos.getX() % 3 == 0 && pos.getZ() % 3 == 0 && !built.containsKey(pos) && !built.containsKey(pos.above())).toList();
+		dripstone.forEach(pos -> level.setBlock(pos, Blocks.POINTED_DRIPSTONE.defaultBlockState().setValue(PointedDripstoneBlock.TIP_DIRECTION, Direction.DOWN), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE));
+		Structures.place(level, start, 9);
+		built.forEach((pos, state) -> helper.assertTrue(level.getBlockState(pos).equals(state) || state.isAir() && level.getBlockState(pos).getCollisionShape(level, pos).isEmpty() && level.getFluidState(pos).isEmpty(),
+				"At " + pos + " there is " + level.getBlockState(pos) + " instead of " + state));
+		long hanging = dripstone.stream().filter(pos -> !level.getBlockState(pos).isAir() && !level.getBlockState(pos).canSurvive(level, pos)).count();
+		System.out.println("PLAYTHROUGH measured: of " + dripstone.size() + " bits of dripstone " + dripstone.stream().filter(pos -> level.getBlockState(pos).is(Blocks.POINTED_DRIPSTONE)).count() + " are still there, and " + hanging + " hang in the air");
+		helper.assertTrue(dripstone.size() > 10 && hanging == 0, hanging + " bits of dripstone hang in the air");
 	}
 
 	private static void fill(ServerLevel level, BoundingBox box, int bottom, int ground) {

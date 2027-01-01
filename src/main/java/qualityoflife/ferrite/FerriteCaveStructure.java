@@ -19,6 +19,7 @@ import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeResolver;
+import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.GenerationStep;
@@ -33,7 +34,7 @@ import org.jspecify.annotations.Nullable;
 
 import qualityoflife.building.Findable;
 
-/** The caves below cherry groves. The game asks for one in many chunks, and {@link CaveSites} chooses which of them get it. */
+/** The caves below cherry groves and pale gardens. The game asks for one in many chunks, and {@link CaveSites} chooses which of them get it. */
 public class FerriteCaveStructure extends Structure implements Findable {
 	public static final MapCodec<FerriteCaveStructure> CODEC = simpleCodec(FerriteCaveStructure::new);
 
@@ -162,13 +163,14 @@ public class FerriteCaveStructure extends Structure implements Findable {
 		}
 
 		@Override
-		public boolean isGrove(int chunkX, int chunkZ) {
-			return isBelowCherries(chunkX * 16 + 8, chunkZ * 16 + 8);
+		public @Nullable CaveGrove groveAt(int chunkX, int chunkZ) {
+			return grove(chunkX * 16 + 8, chunkZ * 16 + 8);
 		}
 
 		@Override
-		public boolean isBelowCherries(int x, int z) {
-			return placement == null || biomes().contains(biomes.getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(biomeHeight), QuartPos.fromBlock(z)));
+		public @Nullable CaveGrove grove(int x, int z) {
+			Holder<Biome> biome = biomes.getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(biomeHeight), QuartPos.fromBlock(z));
+			return placement != null && !biomes().contains(biome) ? null : biome.is(Biomes.PALE_GARDEN) ? CaveGrove.PALE : CaveGrove.CHERRY;
 		}
 
 		@Override

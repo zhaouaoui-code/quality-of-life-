@@ -9,11 +9,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 
 import net.fabricmc.fabric.api.tag.convention.v2.ConventionalBlockTags;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.core.QuartPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
@@ -21,6 +23,7 @@ import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -37,6 +40,11 @@ import qualityoflife.ferrite.FerriteCavePiece;
 final class Caves {
 	/** So many blocks of other caves are enough to say that it leads somewhere. */
 	static final int ELSEWHERE = 100;
+	/** What the game builds into caves. */
+	private static final Map<String, List<Block>> MADE = Map.of("spawner", List.of(Blocks.SPAWNER), "geode", List.of(Blocks.AMETHYST_BLOCK, Blocks.BUDDING_AMETHYST, Blocks.CALCITE),
+			"mineshaft", List.of(Blocks.RAIL, Blocks.OAK_PLANKS, Blocks.OAK_FENCE, Blocks.COBWEB), "chest", List.of(Blocks.CHEST), "dripstone", List.of(Blocks.POINTED_DRIPSTONE, Blocks.DRIPSTONE_BLOCK),
+			"lush cave", List.of(Blocks.SPORE_BLOSSOM, Blocks.BIG_DRIPLEAF, Blocks.HANGING_ROOTS, Blocks.ROOTED_DIRT), "trial chamber", List.of(Blocks.TRIAL_SPAWNER, Blocks.VAULT, Blocks.TUFF_BRICKS),
+			"sculk", List.of(Blocks.SCULK), "lichen", List.of(Blocks.GLOW_LICHEN));
 
 	private Caves() {
 	}
@@ -62,6 +70,11 @@ final class Caves {
 		}
 
 		return starts;
+	}
+
+	/** Whether it lies below a pale garden. Nothing is loaded for that. */
+	static boolean isPale(ServerLevel level, FerriteCavePiece cave) {
+		return level.getUncachedNoiseBiome(QuartPos.fromBlock(cave.show().getX()), QuartPos.fromBlock(level.getMaxY()), QuartPos.fromBlock(cave.show().getZ())).is(Biomes.PALE_GARDEN);
 	}
 
 	static String size(FerriteCavePiece cave) {
@@ -172,7 +185,70 @@ final class Caves {
 
 	private static String name(BlockState state) {
 		return state.is(Ferrite.FERRITE) ? "ferrite" : state.is(Ferrite.IRON_FERRITE) ? "iron" : state.is(Ferrite.THERMITE) ? "thermite" : state.is(Ferrite.BURNING_THERMITE) ? "burning"
-				: state.is(Blocks.CAVE_VINES) ? "vines" : state.is(Blocks.MOSS_BLOCK) ? "moss" : state.is(Blocks.PINK_PETALS) ? "petals" : null;
+				: state.is(Blocks.CAVE_VINES) ? "vines" : state.is(Blocks.MOSS_BLOCK) || state.is(Blocks.PALE_MOSS_BLOCK) ? "moss" : state.is(Blocks.PINK_PETALS) || state.is(Blocks.PALE_MOSS_CARPET) ? "petals"
+				: isCobble(state) ? "cobblestone" : null;
+	}
+
+	static boolean isCobble(BlockState state) {
+		return state.is(Blocks.COBBLESTONE) || state.is(Blocks.MOSSY_COBBLESTONE) || state.is(Blocks.COBBLED_DEEPSLATE);
+	}
+
+	/** An ore that lies in cobblestone, as in the patches of the caves. */
+	static boolean isPatchOre(BlockGetter level, BlockPos pos) {
+		return level.getBlockState(pos).is(ConventionalBlockTags.ORES) && Direction.stream().anyMatch(direction -> isCobble(level.getBlockState(pos.relative(direction))));
+	}
+
+	/** How much rock one sees in the cave and in the others around it, and how much of it is ore. */
+	private static void countWalls(ServerLevel level, FerriteCavePiece cave, BlockPos pos, BlockState state, Map<String, Integer> counts) {
+		boolean isOre = state.is(ConventionalBlockTags.ORES);
+
+		if (!isOre && !isStone(state) && !state.is(Ferrite.FERRITE) && !isCobble(state)) {
+			return;
+		}
+
+		String ore = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath().replace("deepslate_", "");
+		boolean isPatch = isOre && isPatchOre(level, pos);
+		List<BlockPos> holes = Direction.stream().map(pos::relative).filter(beside -> !level.getBlockState(beside).isSolidRender() && level.getFluidState(beside).isEmpty()).toList();
+
+		if (isPatch) {
+			counts.merge("ores", 1, Integer::sum);
+		}
+
+		if (holes.stream().anyMatch(cave::isHollow)) {
+			counts.merge("wall", 1, Integer::sum);
+
+			if (isOre) {
+				counts.merge("seen " + ore, 1, Integer::sum);
+				counts.merge("seen ores", 1, Integer::sum);
+			}
+		} else if (!isPatch && !isCobble(state) && holes.stream().anyMatch(hole -> hole.getY() < level.getHeight(Heightmap.Types.OCEAN_FLOOR, hole.getX(), hole.getZ()) - 4)) {
+			counts.merge("other wall", 1, Integer::sum);
+
+			if (isOre) {
+				counts.merge("other " + ore, 1, Integer::sum);
+				counts.merge("other ores", 1, Integer::sum);
+			}
+		}
+	}
+
+	static Map<String, Set<BlockPos>> made(ServerLevel level, FerriteCavePiece cave) {
+		BoundingBox box = cave.cave().inflatedBy(3);
+		load(level, box.inflatedBy(16));
+		Map<String, Set<BlockPos>> made = new TreeMap<>();
+
+		for (BlockPos pos : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) {
+			Block block = level.getBlockState(pos).getBlock();
+
+			if (pos.getY() < level.getHeight(Heightmap.Types.OCEAN_FLOOR, pos.getX(), pos.getZ()) - 6) {
+				MADE.forEach((name, blocks) -> {
+					if (blocks.contains(block)) {
+						made.computeIfAbsent(name, key -> new HashSet<>()).add(pos.immutable());
+					}
+				});
+			}
+		}
+
+		return made;
 	}
 
 	static Report report(ServerLevel level, FerriteCavePiece cave) {
@@ -187,6 +263,12 @@ final class Caves {
 			BlockState state = level.getBlockState(at);
 			String name = name(state);
 
+			countWalls(level, cave, at, state, counts);
+
+			if (!state.isAir() && !state.isSolidRender() && !state.canSurvive(level, at)) {
+				problems.add(BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath() + " without its rock at " + at.toShortString());
+			}
+
 			if (name != null && (!name.equals("petals") || cave.isHollow(at)) && (!name.equals("moss") || cave.cave().isInside(at) && at.getY() < cave.show().getY())) {
 				counts.merge(name, 1, Integer::sum);
 			}
@@ -197,7 +279,7 @@ final class Caves {
 
 			if (cave.isHollow(at)) {
 				counts.merge("hollow", 1, Integer::sum);
-				counts.merge("hollow below cherries", level.getBiome(at.atY(cave.show().getY())).is(Biomes.CHERRY_GROVE) ? 1 : 0, Integer::sum);
+				counts.merge("hollow below the grove", level.getBiome(at.atY(cave.show().getY())).is(level.getBiome(cave.show())) ? 1 : 0, Integer::sum);
 
 				if (!state.getFluidState().isEmpty()) {
 					counts.merge(state.getFluidState().is(FluidTags.LAVA) ? "lava" : state.getFluidState().isSource() ? "water" : "running water", 1, Integer::sum);
@@ -225,6 +307,14 @@ final class Caves {
 
 			if (state.is(Blocks.CHERRY_LOG) && hangs(level, at)) {
 				problems.add("a tree without ground at " + at.toShortString());
+			}
+
+			if (state.is(Blocks.PALE_OAK_LOG) && hangsOver(level, at)) {
+				if (Direction.stream().anyMatch(direction -> cave.isHollow(at.relative(direction).below(3)))) {
+					problems.add("a pale oak over the edge at " + at.toShortString());
+				} else {
+					counts.merge("pale oaks over an edge of the land", 1, Integer::sum);
+				}
 			}
 		}
 
@@ -305,6 +395,13 @@ final class Caves {
 		// A branch hangs on other logs.
 		return BlockPos.betweenClosedStream(log.offset(-1, 0, -1), log.offset(1, 1, 1)).filter(pos -> !pos.equals(log) && level.getBlockState(pos).is(BlockTags.LOGS)).count() < 2
 				&& BlockPos.betweenClosedStream(log.offset(-1, -1, -1), log.offset(1, -1, 1)).noneMatch(pos -> level.getBlockState(pos).is(BlockTags.LOGS));
+	}
+
+	/** Whether this part of a wide trunk has no ground below it, or only the bit of earth that the game puts there. */
+	private static boolean hangsOver(ServerLevel level, BlockPos log) {
+		boolean isLowest = level.getBlockState(log.above()).is(BlockTags.LOGS) && !level.getBlockState(log.below()).is(BlockTags.LOGS)
+				&& BlockPos.betweenClosedStream(log.offset(-1, -1, -1), log.offset(1, -1, 1)).noneMatch(pos -> level.getBlockState(pos).is(BlockTags.LOGS));
+		return isLowest && !level.getBlockState(log.below(2)).isSolidRender() && !level.getBlockState(log.below(3)).isSolidRender();
 	}
 
 	/** Torches everywhere where one can walk, so that one sees something, but not in the way of somebody. */

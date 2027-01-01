@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.PriorityQueue;
 import java.util.Random;
 
 import org.jspecify.annotations.Nullable;
@@ -33,6 +34,7 @@ final class CavePlan {
 	private final int middleZ;
 	private final double reach;
 	private final int furthest;
+	private final @Nullable CaveGrove grove;
 	private CaveLook look;
 
 	private final int gridX;
@@ -56,6 +58,7 @@ final class CavePlan {
 	private int showZ;
 	private int[] spike = {};
 	private int[] start = {};
+	private final List<int[]> ores = new ArrayList<>();
 
 	/** A part of a room, which is an egg that lies on the floor. */
 	private record Lobe(double x, double z, double floor, double wide, double deep, double turn, double high) {
@@ -135,6 +138,7 @@ final class CavePlan {
 		this.reach = reach;
 		this.furthest = furthest;
 		this.look = look;
+		grove = land.grove(middleX, middleZ);
 		this.columns = columns;
 		this.gridX = gridX;
 		this.gridZ = gridZ;
@@ -178,6 +182,10 @@ final class CavePlan {
 		return look;
 	}
 
+	@Nullable CaveGrove grove() {
+		return grove;
+	}
+
 	int showX() {
 		return showX;
 	}
@@ -189,6 +197,11 @@ final class CavePlan {
 	/** The parts of the spike: where each is from its middle, how far above the grass it starts, how high it is, and 1 if it is of ferrite. */
 	int[] spike() {
 		return spike;
+	}
+
+	/** For each vein of an ordinary ore one of its blocks and the number of its kind. */
+	int[] ores() {
+		return ores.stream().flatMapToInt(Arrays::stream).toArray();
 	}
 
 	/** A place on the floor of the first room. */
@@ -279,7 +292,7 @@ final class CavePlan {
 				double z = middleZ + along * Math.sin(turn) + across * Math.cos(turn);
 
 				// Only tunnels lead out of the grove.
-				if (!land.isBelowCherries((int) Math.round(x), (int) Math.round(z))) {
+				if (land.grove((int) Math.round(x), (int) Math.round(z)) != grove) {
 					continue;
 				}
 
@@ -450,7 +463,7 @@ final class CavePlan {
 		// A few more, so that one can go in a circle.
 		for (int i = 0; i < rooms.size(); i++) {
 			for (int j = i + 1; j < rooms.size(); j++) {
-				if (ways.size() < rooms.size() * 1.4 && cost(rooms.get(i), rooms.get(j)) < 50 && random.nextInt(4) == 0) {
+				if (ways.size() < rooms.size() * 1.4 && cost(rooms.get(i), rooms.get(j)) < 50 && random.nextInt(3) == 0) {
 					Way way = way(rooms.get(i), rooms.get(j));
 
 					if (clashes(way) == 0) {
@@ -593,7 +606,7 @@ final class CavePlan {
 	}
 
 	private void joinCaves() {
-		int wanted = reach < 17 ? 1 + random.nextInt(2) : reach < 36 ? 2 + random.nextInt(2) : 3 + random.nextInt(2);
+		int wanted = reach < 17 ? 1 + random.nextInt(2) : reach < 36 ? 2 + random.nextInt(2) : 3 + random.nextInt(3);
 		List<Pocket> pockets = pockets();
 
 		for (int i = 0; i < 12 && joined.size() < wanted && !pockets.isEmpty(); i++) {
@@ -699,7 +712,7 @@ final class CavePlan {
 			// It doesn't have to be straight, but not much longer than it is steep.
 			double bad = Math.abs((ground - floor) / SLOPE + room.size * 0.8 - far) + between(0, 4);
 
-			if (bad < least && ground - floor > 5 && land.isBelowCherries(x, z) && isMeadow(x, z)) {
+			if (bad < least && ground - floor > 5 && land.grove(x, z) == grove && isMeadow(x, z)) {
 				Way way = bestWay(x, z, ground(land.column(x, z)), null, room.x, room.z, floor, room, between(2.3, 3.2));
 
 				if (way.length() < 100 && isBelowMeadow(way, openness)) {
@@ -1267,14 +1280,14 @@ final class CavePlan {
 		}
 
 		grow();
-		veins(hollows, count);
+		List<int[]> veins = veins(hollows, count);
 		vines(hollows, count);
+		patches(hollows, count, veins);
 
 		if (look == CaveLook.HIDDEN) {
 			showX = start[0];
 			showZ = start[2];
 		}
-
 	}
 
 	/** The highest air of the cave in this column, or the lowest height there is. */
@@ -1422,8 +1435,12 @@ final class CavePlan {
 		}
 	}
 
-	/** Ore and thermite in the walls, mostly where one can see them. */
-	private void veins(int[] hollows, int count) {
+	/**
+	 * Ore and thermite in the walls, mostly where one can see them.
+	 *
+	 * @return all of their blocks
+	 */
+	private List<int[]> veins(int[] hollows, int count) {
 		List<int[]> others = new ArrayList<>();
 		double size = Math.clamp((reach - 11) / 47, 0, 1);
 		int thermite = Math.clamp(Math.round(0.9 + 3.4 * size + random.nextDouble()), 1, 5);
@@ -1437,20 +1454,17 @@ final class CavePlan {
 		for (int attempt = 0; iron > 0 && attempt < 900; attempt++) {
 			iron -= vein(hollows[random.nextInt(count)], CaveModel.IRON, Math.min(iron, 1 + random.nextInt(3)), others, attempt < 400 ? 6 : 3);
 		}
+
+		return others;
 	}
 
 	/** @param others the veins that are already there, which are at least this far away */
 	private int vein(int from, byte kind, int length, List<int[]> others, int apart) {
-		int x = x(from);
-		int y = y(from);
-		int z = z(from);
 		int[] side = SIDES[random.nextInt(6)];
-
-		for (int i = 0; i < 20 && !isSolid(x, y, z); i++) {
-			x += side[0];
-			y += side[1];
-			z += side[2];
-		}
+		int[] wall = wall(from, side);
+		int x = wall[0];
+		int y = wall[1];
+		int z = wall[2];
 
 		// A few lie a little deeper in the rock.
 		if (kind == CaveModel.IRON && random.nextInt(7) == 0) {
@@ -1459,11 +1473,7 @@ final class CavePlan {
 			z += side[2];
 		}
 
-		int startX = x;
-		int startY = y;
-		int startZ = z;
-
-		if (get(x, y, z) != CaveModel.LAND || y > ground(x, z) - COVER - 1 || !isRock(x, y, z) || others.stream().anyMatch(other -> Math.hypot(Math.hypot(other[0] - startX, other[1] - startY), other[2] - startZ) < apart)) {
+		if (get(x, y, z) != CaveModel.LAND || y > ground(x, z) - COVER - 1 || !isRock(x, y, z) || isNear(others, x, y, z, apart)) {
 			return 0;
 		}
 
@@ -1485,6 +1495,129 @@ final class CavePlan {
 
 		others.addAll(vein);
 		return vein.size();
+	}
+
+	/** The first rock in a direction from somewhere in the cave. */
+	private int[] wall(int from, int[] side) {
+		int[] at = {x(from), y(from), z(from)};
+
+		for (int i = 0; i < 20 && !isSolid(at[0], at[1], at[2]); i++) {
+			at[0] += side[0];
+			at[1] += side[1];
+			at[2] += side[2];
+		}
+
+		return at;
+	}
+
+	private static boolean isNear(List<int[]> others, int x, int y, int z, double apart) {
+		return others.stream().anyMatch(other -> Math.hypot(Math.hypot(other[0] - x, other[1] - y), other[2] - z) < apart);
+	}
+
+	/** Ordinary ores, each vein in a patch of cobblestone of its own. */
+	private void patches(int[] hollows, int count, List<int[]> veins) {
+		double size = Math.clamp((reach - 11) / 47, 0, 1);
+		long wanted = Math.round(3.2 + 24 * size * (1 - 0.35 * size) + between(-0.7, 0.7));
+
+		for (int attempt = 0; ores.size() < wanted && attempt < 900; attempt++) {
+			int[] wall = wall(hollows[random.nextInt(count)], SIDES[random.nextInt(6)]);
+
+			if (!isNear(veins, wall[0], wall[1], wall[2], 6) && !isNear(ores, wall[0], wall[1], wall[2], attempt < 500 ? 12 : 9)
+					&& (look != CaveLook.SPIKE || Math.hypot(wall[0] - showX, wall[2] - showZ) > 8)) {
+				patch(wall);
+			}
+		}
+	}
+
+	private void patch(int[] first) {
+		CaveOre ore = CaveOre.choose(first[1], grove, random);
+		int size = ore.size(random);
+		List<int[]> vein = new ArrayList<>();
+
+		for (int attempt = 0; attempt < 120 && vein.size() < size; attempt++) {
+			int[] last = vein.isEmpty() ? first : vein.get(random.nextInt(vein.size()));
+			int[] side = SIDES[random.nextInt(6)];
+			int[] next = vein.isEmpty() ? first : new int[] {last[0] + side[0], last[1] + side[1], last[2] + side[2]};
+
+			if (fitsOre(next) && !isNear(vein, next[0], next[1], next[2], 1) && isNear(List.of(first), next[0], next[1], next[2], 3.2) && (attempt > 60 || touchesAir(next[0], next[1], next[2]))) {
+				vein.add(next);
+			}
+		}
+
+		if (vein.stream().filter(pos -> touchesAir(pos[0], pos[1], pos[2])).count() < Math.min(2, size)) {
+			return;
+		}
+
+		ores.add(new int[] {first[0], first[1], first[2], ore.ordinal()});
+		vein.forEach(pos -> set(pos[0], pos[1], pos[2], CaveModel.ORE));
+		cobble(vein);
+	}
+
+	/** An ore is never right beside ferrite, so it needs some rock around it that isn't taken yet. */
+	private boolean fitsOre(int[] pos) {
+		for (int[] side : SIDES) {
+			int x = pos[0] + side[0];
+			int y = pos[1] + side[1];
+			int z = pos[2] + side[2];
+
+			if (!isAir(x, y, z) && !fitsCobble(x, y, z)) {
+				return false;
+			}
+		}
+
+		return fitsCobble(pos[0], pos[1], pos[2]);
+	}
+
+	private boolean fitsCobble(int x, int y, int z) {
+		return get(x, y, z) == CaveModel.LAND && y < ground(x, z) - COVER && isRock(x, y, z);
+	}
+
+	/** From the vein the patch grows along the wall and into it, here further and there less far. */
+	private void cobble(List<int[]> vein) {
+		PriorityQueue<Cobble> edge = new PriorityQueue<>(Comparator.comparingDouble(Cobble::far));
+		vein.forEach(pos -> spread(vein, pos[0], pos[1], pos[2], edge));
+		long size = Math.round(between(10, 30)) - vein.size();
+
+		for (int i = 0; !edge.isEmpty() && (i < size || edge.peek().far < 0);) {
+			Cobble next = edge.poll();
+
+			if (get(next.x, next.y, next.z) == CaveModel.LAND) {
+				set(next.x, next.y, next.z, isDamp(next) && noise.grain(next.x, next.y, next.z) < 0.55 ? CaveModel.MOSSY_COBBLE : CaveModel.COBBLE);
+				spread(vein, next.x, next.y, next.z, edge);
+				i++;
+			}
+		}
+	}
+
+	/** @param far from the vein, about, and less than 0 if it has to be there because it is right beside it */
+	private record Cobble(int x, int y, int z, double far) {
+	}
+
+	private void spread(List<int[]> vein, int fromX, int fromY, int fromZ, PriorityQueue<Cobble> edge) {
+		for (int[] side : SIDES) {
+			int x = fromX + side[0];
+			int y = fromY + side[1];
+			int z = fromZ + side[2];
+
+			if (fitsCobble(x, y, z)) {
+				double distance = vein.stream().mapToDouble(pos -> Math.hypot(Math.hypot(pos[0] - x, pos[1] - y), pos[2] - z)).min().orElseThrow();
+				double far = distance + 1.3 * noise.at(x, y, z, 3) + 2.2 * noise.grain(x, y, z) - (touchesAir(x, y, z) ? 1.2 : 0);
+				edge.add(new Cobble(x, y, z, distance == 1 ? -1 : far));
+			}
+		}
+	}
+
+	/** Beside water, or where the sky lets moss grow. */
+	private boolean isDamp(Cobble pos) {
+		for (int i = 0; i < 125; i++) {
+			byte kind = get(pos.x + i / 25 - 2, pos.y + i / 5 % 5 - 2, pos.z + i % 5 - 2);
+
+			if (kind == CaveModel.WATER || kind == CaveModel.MOSS) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/** Whether the land has no cave there, about. */
@@ -1523,10 +1656,8 @@ final class CavePlan {
 			}
 
 			int high = top - floorBelow(x, top, z) + 1;
-			int highest = top;
 
-			if (high < 4 || get(x, top + 1, z) != CaveModel.LAND || get(x, top, z) == CaveModel.OPEN
-					|| others.stream().anyMatch(other -> Math.hypot(Math.hypot(other[0] - x, other[1] - highest), other[2] - z) < 5)) {
+			if (high < 4 || get(x, top + 1, z) != CaveModel.LAND || get(x, top, z) == CaveModel.OPEN || isNear(others, x, top, z, 5)) {
 				continue;
 			}
 
@@ -1580,7 +1711,7 @@ final class CavePlan {
 			int z = (int) Math.round(room.z + far * Math.sin(angle));
 			int thick = ground(land.column(x, z)) - roof(x, z);
 
-			if (roof(x, z) > minY && thick < thinnest && land.isBelowCherries(x, z) && isMeadow(x, z)) {
+			if (roof(x, z) > minY && thick < thinnest && land.grove(x, z) == grove && isMeadow(x, z)) {
 				thinnest = thick;
 				bestX = x;
 				bestZ = z;

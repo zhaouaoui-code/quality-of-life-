@@ -18,6 +18,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.item.PrimedTnt;
@@ -31,6 +32,7 @@ import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -148,6 +150,41 @@ public class FerriteTest {
 
 	private static int count(GameTestHelper helper, Block block) {
 		return (int) BlockPos.betweenClosedStream(0, 0, 0, 7, 7, 7).filter(pos -> helper.getBlockState(pos).is(block)).count();
+	}
+
+	/** What the game puts into caves finds its place in them too, but none of its ores, which would take the place of ferrite. */
+	@GameTest
+	public void likeStoneForTheGame(GameTestHelper helper) {
+		BlockState ferrite = Ferrite.FERRITE.defaultBlockState();
+		Stream.of(BlockTags.DRIPSTONE_REPLACEABLE, BlockTags.SULFUR_SPIKE_REPLACEABLE, BlockTags.MOSS_REPLACEABLE, BlockTags.LUSH_GROUND_REPLACEABLE, BlockTags.AZALEA_ROOT_REPLACEABLE, BlockTags.SCULK_REPLACEABLE, BlockTags.SCULK_REPLACEABLE_WORLD_GEN)
+				.forEach(tag -> helper.assertTrue(ferrite.is(tag) && Blocks.STONE.defaultBlockState().is(tag), "Ferrite is not in " + tag.location()));
+		Stream.of(BlockTags.STONE_ORE_REPLACEABLES, BlockTags.DEEPSLATE_ORE_REPLACEABLES, BlockTags.BASE_STONE_OVERWORLD).forEach(tag -> helper.assertTrue(!ferrite.is(tag), "Ferrite is in " + tag.location()));
+		helper.succeed();
+	}
+
+	/** In the patches of cobblestone it breaks the cobblestone and leaves the ore. */
+	@GameTest
+	public void miningTntInPatches(GameTestHelper helper) {
+		List<Block> rocks = List.of(Blocks.COBBLESTONE, Blocks.MOSSY_COBBLESTONE, Blocks.COBBLED_DEEPSLATE);
+		List<Block> ores = List.of(Blocks.COAL_ORE, Blocks.COPPER_ORE, Blocks.IRON_ORE, Blocks.DEEPSLATE_GOLD_ORE, Blocks.DEEPSLATE_REDSTONE_ORE, Blocks.DEEPSLATE_LAPIS_ORE, Blocks.DEEPSLATE_DIAMOND_ORE, Blocks.EMERALD_ORE);
+		BlockPos.betweenClosed(0, 0, 0, 7, 7, 7).forEach(pos -> {
+			int sum = pos.getX() + pos.getY() + pos.getZ();
+			helper.setBlock(pos.immutable(), sum % 4 == 1 ? ores.get((pos.getX() * 3 + pos.getZ()) % ores.size()) : rocks.get(sum % 3));
+		});
+		helper.setBlock(new BlockPos(3, 3, 3), Blocks.AIR);
+		int ore = ores.stream().mapToInt(block -> count(helper, block)).sum();
+		int rock = rocks.stream().mapToInt(block -> count(helper, block)).sum();
+		Vec3 spot = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(3, 3, 3)));
+		PrimedTnt tnt = new PrimedTnt(helper.getLevel(), spot.x, spot.y, spot.z, null);
+		tnt.setBlockState(Dynamite.MINING_TNT.defaultBlockState());
+		tnt.setDeltaMovement(Vec3.ZERO);
+		tnt.setFuse(1);
+		tnt.tick();
+		int broken = rock - rocks.stream().mapToInt(block -> count(helper, block)).sum();
+		helper.assertTrue(broken > 20 && ores.stream().mapToInt(block -> count(helper, block)).sum() == ore, "Mining TNT broke " + broken + " blocks of cobblestone, and of " + ore + " ores there are " + ores.stream().mapToInt(block -> count(helper, block)).sum());
+		helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(new BlockPos(3, 3, 3))).inflate(5.0)).forEach(Entity::discard);
+		BlockPos.betweenClosed(0, 0, 0, 7, 7, 7).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+		helper.succeed();
 	}
 
 	/** Mining TNT digs through ferrite and thermite, without lighting it, and leaves the iron in the wall. */

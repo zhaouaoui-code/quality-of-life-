@@ -174,15 +174,23 @@ public class ThermiteFilmTest extends Playthrough {
 			double part = Math.clamp((tick - still) / (double) turn, 0.0, 1.0);
 			part = part * part * (3.0 - 2.0 * part);
 			lookAt(from.lerp(to, part));
-			filmOne(part(name, tick), tick % PART);
-			context.waitTick();
+			filmTick(name, tick);
 		}
 
 		context.waitTicks(20);
 	}
 
-	private static String part(String name, int tick) {
-		return name + "-" + (char) ('a' + tick / PART);
+	/** Only every other one, because it takes long to save them all. */
+	private void filmTick(String name, int tick) {
+		if (tick % 2 == 0) {
+			filmOne(part(name, tick / 2), tick / 2 % PART);
+		}
+
+		context.waitTick();
+	}
+
+	private static String part(String name, int number) {
+		return name + "-" + (char) ('a' + number / PART);
 	}
 
 	/** In the hand, in the inventory and in the grass. */
@@ -496,8 +504,7 @@ public class ThermiteFilmTest extends Playthrough {
 		server(level -> GunpowderFuseBlock.ignite(level, at(-3, 0, 0)));
 
 		for (int tick = 0; tick < 340; tick++) {
-			filmOne(part("ferrite-hill", tick), tick % PART);
-			context.waitTick();
+			filmTick("ferrite-hill", tick);
 		}
 
 		context.waitTicks(20);
