@@ -1,16 +1,23 @@
 package qualityoflife.corn;
 
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.Brain;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
+import net.minecraft.world.entity.ai.village.poi.PoiManager;
+import net.minecraft.world.entity.ai.village.poi.PoiType;
+import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.entity.animal.feline.Cat;
 import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.phys.Vec3;
@@ -20,6 +27,8 @@ final class MazeGuide {
 	private static final int TICKS_BETWEEN = 40;
 	private static final float VILLAGER_SPEED = 0.5F;
 	private static final double SPEED = 0.8;
+	/** Free beds and workstations so close to them keep villagers in the maze. Further away walls would be between them. */
+	private static final int SIGHT = 5;
 
 	private MazeGuide() {
 	}
@@ -64,7 +73,7 @@ final class MazeGuide {
 		if (!(mob instanceof Villager villager)) {
 			Vec3 feet = Vec3.atBottomCenterOf(way);
 			mob.getNavigation().moveTo(feet.x, feet.y, feet.z, SPEED);
-		} else if (!livesIn(villager, maze)) {
+		} else if (!livesIn(villager, maze) && !findsPlaceIn(villager, maze)) {
 			villager.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(way, VILLAGER_SPEED, 1));
 		}
 	}
@@ -73,5 +82,14 @@ final class MazeGuide {
 	private static boolean livesIn(Villager villager, CornMazePiece maze) {
 		return Stream.of(MemoryModuleType.HOME, MemoryModuleType.JOB_SITE, MemoryModuleType.POTENTIAL_JOB_SITE).flatMap(memory -> villager.getBrain().getMemory(memory).stream())
 				.anyMatch(place -> place.dimension() == villager.level().dimension() && maze.wayOut(place.pos()) != null);
+	}
+
+	/** They need a while to notice a bed or a workstation beside them. They can't get at the barrel of the maze on its bale. */
+	private static boolean findsPlaceIn(Villager villager, CornMazePiece maze) {
+		Brain<Villager> brain = villager.getBrain();
+		Predicate<Holder<PoiType>> job = villager.getVillagerData().profession().value().acquirableJobSite();
+		ServerLevel level = (ServerLevel) villager.level();
+		return level.getPoiManager().getInRange(type -> !brain.hasMemoryValue(MemoryModuleType.JOB_SITE) && job.test(type) || !brain.hasMemoryValue(MemoryModuleType.HOME) && type.is(PoiTypes.HOME), villager.blockPosition(), SIGHT, PoiManager.Occupancy.HAS_SPACE)
+				.anyMatch(place -> maze.wayOut(place.getPos()) != null && !level.getBlockState(place.getPos().below()).is(Blocks.HAY_BLOCK));
 	}
 }

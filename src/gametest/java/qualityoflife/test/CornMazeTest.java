@@ -21,6 +21,7 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -34,6 +35,7 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.animal.feline.Cat;
 import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.npc.villager.Villager;
@@ -42,12 +44,14 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CarvedPumpkinBlock;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
 import net.minecraft.world.level.chunk.PalettedContainerFactory;
@@ -483,6 +487,31 @@ public class CornMazeTest {
 			ChunkPos.rangeClosed(ChunkPos.containing(ground), 3).forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), false));
 			helper.assertTrue(jobless.isEmpty(), "At " + level.getDefaultClockTime() + " these found no work in the maze: " + jobless);
 			helper.assertTrue(gone.isEmpty(), gone + " left the maze");
+		}).thenSucceed();
+	}
+
+	/** Nitwits never work, so only a bed keeps them there. */
+	@GameTest(maxTicks = 1300, environment = QualityOfLifeTests.DAY)
+	public void whoSleepsThereStays(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		BlockPos ground = Structures.surface(level, 53200, 52005);
+		CornMazePiece maze = build(level, ground, Direction.NORTH, 12L, new byte[SIZE * SIZE], List.of());
+		BoundingBox corn = Mazes.corn(maze);
+		ChunkPos.rangeClosed(ChunkPos.containing(ground), 3).forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), true));
+		BlockPos foot = maze.at(Mazes.HALF + 1, Mazes.HALF + 1).above();
+		BlockPos head = maze.at(Mazes.HALF + 1, Mazes.HALF + 2).above();
+		BlockState bed = Blocks.BED.red().defaultBlockState().setValue(BedBlock.FACING, Direction.getNearest(head.subtract(foot), Direction.NORTH));
+		level.setBlock(foot, bed, Block.UPDATE_CLIENTS);
+		level.setBlock(head, bed.setValue(BedBlock.PART, BedPart.HEAD), Block.UPDATE_CLIENTS);
+		Villager nitwit = put(level, EntityTypes.VILLAGER, maze.at(Mazes.HALF - 1, Mazes.HALF + 1).above());
+		nitwit.setVillagerData(nitwit.getVillagerData().withProfession(level.registryAccess(), VillagerProfession.NITWIT));
+		helper.startSequence().thenExecuteAfter(1200, () -> {
+			boolean isInMaze = corn.isInside(nitwit.blockPosition());
+			boolean hasBed = nitwit.getBrain().isMemoryValue(MemoryModuleType.HOME, GlobalPos.of(level.dimension(), head));
+			BlockPos place = nitwit.blockPosition().subtract(ground);
+			nitwit.discard();
+			ChunkPos.rangeClosed(ChunkPos.containing(ground), 3).forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), false));
+			helper.assertTrue(isInMaze && hasBed, "At " + place + (hasBed ? " with" : " without") + " a bed");
 		}).thenSucceed();
 	}
 
