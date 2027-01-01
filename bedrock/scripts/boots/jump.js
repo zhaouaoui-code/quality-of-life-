@@ -63,8 +63,7 @@ export function press(player, steer = player.inputInfo.getMovementVector()) {
 
 /** They can land and jump again before anybody has seen them on the ground. Then they get their jumps back too. @param {Player} player */
 function jumpOff(player) {
-    const { y } = player.location;
-    if (tired.has(player.id)) system.runTimeout(() => player.isValid && player.location.y > y && tired.delete(player.id), 2);
+    if (tired.has(player.id)) system.run(() => player.isValid && rises(player) && tired.delete(player.id));
 }
 
 /** Whether the button does nothing else for them. @param {Player} player */
