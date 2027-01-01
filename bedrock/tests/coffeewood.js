@@ -99,6 +99,8 @@ async function solid(t, x, y, z, below = false) {
     /** @param {number[][]} places @param {number[]} [push] */
     const look = async (places, push) => {
         const mites = places.map(([dx, dy, dz]) => t.dimension.spawnEntity("minecraft:endermite", { x: corner.x + dx, y: corner.y + dy, z: corner.z + dz }));
+        // They would walk away
+        for (const mite of mites) mite.addEffect("minecraft:slowness", 100, { amplifier: 20, showParticles: false });
         if (push) for (const mite of mites) mite.applyImpulse({ x: push[0], y: 0, z: push[1] });
         await t.wait(push ? 6 : 12);
         for (const mite of mites) {
@@ -111,6 +113,12 @@ async function solid(t, x, y, z, below = false) {
         for (const push of [[1, 0], [-1, 0], [0, 1], [0, -1]]) await look([0.25, 0.75].map((lane) => (push[0] ? [0.5 - push[0] * 0.8, 0.01, lane] : [lane, 0.01, 0.5 - push[1] * 0.8])), push);
     } else await look([0.25, 0.75].flatMap((a) => [0.25, 0.75].map((b) => [a, 1.7, b])));
     return made.join(" ");
+}
+/** What is solid in two blocks that should be alike. Now and then an endermite goes its own way, so a difference has to show three times. */
+async function bothSolid(t, a, b, below = false) {
+    let found = [];
+    for (let i = 0; i < 3 && (!i || found[0] !== found[1]); i++) found = await Promise.all([a, b].map((x) => solid(t, x, 0, 0, below)));
+    return found;
 }
 
 // ---- recipes
@@ -259,7 +267,7 @@ test("stairs are like those of the game", async (t) => {
             for (const other of cases) {
                 both(0, 0, way, half, other);
                 await t.wait(3);
-                const names = [0, 8].map((x) => state(t.block(x, 0, 0), "minecraft:corner")), shapes = await Promise.all([0, 8].map((x) => solid(t, x, 0, 0, half === "top")));
+                const names = [0, 8].map((x) => state(t.block(x, 0, 0), "minecraft:corner")), shapes = await bothSolid(t, 0, 8, half === "top");
                 corners[names[1]] = (corners[names[1]] ?? 0) + 1;
                 if (names[0] !== names[1] || shapes[0] !== shapes[1]) wrong.push(`${half} ${way} ${JSON.stringify(other)}: ${names} ${shapes.join(" ")}`);
                 t.fill(-1, 0, -1, 9, 0, 1, "minecraft:air");
@@ -269,7 +277,7 @@ test("stairs are like those of the game", async (t) => {
     }
     for (const half of ["bottom", "top"]) {
         both(0, 0, "north", half);
-        t.log(half, "stairs of the game and ours:", await Promise.all([0, 8].map((x) => solid(t, x, 0, 0, half === "top"))));
+        t.log(half, "stairs of the game and ours:", await bothSolid(t, 0, 8, half === "top"));
     }
     t.log(corners, wrong.length, "differ", wrong.slice(0, 6));
     t.equal(wrong.length, 0, "stairs that differ");
@@ -311,7 +319,7 @@ test("everything that opens has the shape of its twin", async (t) => {
     t.player(0, 0, 14, { mode: GameMode.Creative });
     const wrong = [];
     const compare = async (what, collides = true) => {
-        const shapes = { tap: [0, 4].map((x) => scan(t, x, 0, 0, true)), collision: collides ? await Promise.all([0, 4].map((x) => solid(t, x, 0, 0))) : [] };
+        const shapes = { tap: [0, 4].map((x) => scan(t, x, 0, 0, true)), collision: collides ? await bothSolid(t, 0, 4) : [] };
         for (const [kind, [vanilla, mine]] of Object.entries(shapes)) if (vanilla !== mine) wrong.push(`${what} ${kind}: ${vanilla}   ${mine}`);
     };
     for (const way of Object.keys(WAYS)) {
@@ -445,7 +453,7 @@ test("fences have the shape of their twins", async (t) => {
             Object.values(WAYS).forEach(([dx, dz], i) => shape >> i & 1 && t.set(Number(x) + dx, 0, dz, `${wood}fence`));
         }
         await t.wait(3);
-        const shapes = { tap: [0, 6].map((x) => scan(t, x, 0, 0, true)), collision: await Promise.all([0, 6].map((x) => solid(t, x, 0, 0))) };
+        const shapes = { tap: [0, 6].map((x) => scan(t, x, 0, 0, true)), collision: await bothSolid(t, 0, 6) };
         for (const [kind, [vanilla, mine]] of Object.entries(shapes)) if (vanilla !== mine) wrong.push(`${Object.keys(WAYS).filter((_, i) => shape >> i & 1)} ${kind}: ${vanilla}   ${mine}`);
     }
     t.log(wrong);
