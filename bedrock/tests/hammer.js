@@ -338,6 +338,7 @@ test("put down and pick up", async (t) => {
     await use(t, player, 2, 0, 0, Direction.Up);
     t.equal(t.block(2, 0, 0).typeId, "minecraft:air", "picked up with a sword in the hand");
     t.equal(`${inSlot(player)?.typeId} ${describe(inSlot(player, 1))}`, "minecraft:iron_sword thors_hammer_charged charge 3 damage 200 named Mjolnir", "both are there");
+    t.equal(t.carried(player, CHARGED) + t.dropped(CHARGED), 1, "there is only one");
     // Blocks are placed against it
     t.set(2, 0, 0, WHOLE);
     player.setItem(new ItemStack("minecraft:stone", 4), 0, true);
@@ -731,106 +732,89 @@ test("what harms it", async (t) => {
     }
 });
 
-test("probe: block entities", async (t) => {
-    const read = () => t.block(3, 0, 0).getComponent("minecraft:dynamic_properties")?.get("data");
-    for (let i = 0; i < 3; i++) {
-        t.set(3, 0, 0, WHOLE);
-        t.block(3, 0, 0).setPermutation(t.block(3, 0, 0).permutation.withState(`${Q}lit`, true));
-        t.block(3, 0, 0).getComponent("minecraft:dynamic_properties").set("data", `round ${i}`);
-        const said = [read()];
-        for (const ticks of [1, 1, 10, 20]) {
-            await t.wait(ticks);
-            said.push(read());
-        }
-        t.log("round", i, said);
-        t.block(3, 0, 0).setType("minecraft:air");
-        await t.wait(i ? 3 : 20);
-    }
-});
-
-test("probe: leaps out of a fall", async (t) => {
-    const player = t.player(0, 0, 0);
+test("throw at something else", async (t) => {
+    const player = t.player(0, 0, 0), other = t.player(0, 0, 6);
     await t.wait(10);
-    player.addEffect("resistance", 2000, { amplifier: 5 });
-    for (const [name, go] of [["knockback", () => player.applyKnockback({ x: 0, z: 0 }, 1.5)], ["cleared", () => { player.clearVelocity(); player.applyKnockback({ x: 0, z: 0 }, 1.5); }], ["impulse", () => player.applyImpulse({ x: 0, y: 1.58 - player.getVelocity().y, z: 0 })]]) {
-        player.teleport(t.at(0.5, 20, 0.5));
-        await t.wait(12);
-        const way = [`speed ${player.getVelocity().y.toFixed(2)}`];
-        go();
-        for (let i = 0; i < 20; i++) {
-            way.push(t.relative(player.location).y.toFixed(2));
-            await t.wait(1);
-        }
-        t.log(name, way.join(" "));
-        await t.wait(40);
-    }
-    // What a block from a before event knows
-    t.set(2, 0, 0, `${Q}battery`);
-    t.block(2, 0, 0).getComponent("minecraft:dynamic_properties").set("data", "test");
-    const listener = world.beforeEvents.playerInteractWithBlock.subscribe(({ block, player: by }) => {
-        if (by.id !== player.id) return;
-        const at = block.location;
-        system.run(() => t.log("its block", !!block.getComponent("minecraft:dynamic_properties"), block.getComponent("minecraft:dynamic_properties")?.get("data"), "a new one", t.dimension.getBlock(at).getComponent("minecraft:dynamic_properties")?.get("data")));
-    });
-    t.cleanup.push(() => world.beforeEvents.playerInteractWithBlock.unsubscribe(listener));
-    player.setItem(new ItemStack("minecraft:iron_sword"), 0, true);
-    await use(t, player, 2, 0, 0, Direction.Up);
-});
-
-test("probe: slots", async (t) => {
-    const player = t.player(0, 0, 0);
-    await t.wait(10);
-    await give(t, player, {}, 2);
-    const main = () => { const stack = player.getComponent("minecraft:equippable").getEquipment("Mainhand"); return `${player.selectedSlotIndex} ${stack?.typeId}`; };
-    t.log("selected", main(), JSON.stringify(inSlot(player, 2).getRawLore()));
-    const listener = world.beforeEvents.itemUse.subscribe(({ itemStack, source }) => { if (source.id === player.id) t.log("use", itemStack.typeId, main()); });
-    t.cleanup.push(() => world.beforeEvents.itemUse.unsubscribe(listener));
-    t.log("used", player.useItemInSlot(2), main());
-    await t.wait(1);
-    t.log("later", main(), flying(t).length);
+    const shoot = async (target) => {
+        await t.wait(22);
+        await give(t, player);
+        await look(t, player, middle(target));
+        await press(t, player);
+        t.equal(flying(t).length, 1, "it flies");
+        await t.until(() => inSlot(player), 120, "it comes back");
+    };
+    await shoot(other);
+    t.equal(t.health(other), 12, "players are hit");
+    world.gameRules.pvp = false;
+    t.cleanup.push(() => { world.gameRules.pvp = true; });
+    other.addEffect("instant_health", 1, { amplifier: 5 });
+    await shoot(other);
+    t.equal(t.health(other), 20, "but not where they can't fight each other");
+    other.teleport(t.at(-15, 0, -15));
+    const breeze = await dummy(t, "minecraft:breeze", 0, 0, 6);
+    await shoot(breeze);
+    t.equal(t.health(breeze), 30, "breezes throw it back");
+    breeze.remove();
+    const crystal = t.spawn("minecraft:ender_crystal", 0, 0, 14);
     await t.wait(3);
-    t.log("later", main(), flying(t).length);
-});
+    await shoot(crystal);
+    t.ok(!crystal.isValid, "end crystals break");
+    const boat = t.spawn("minecraft:boat", 0, 0, 6);
+    await t.wait(3);
+    await shoot(boat);
+    t.log("boat", boat.isValid);
+}, { alone: true });
 
-test("probe: causes", async (t) => {
-    const player = t.player(0, 0, 3);
-    await t.wait(10);
-    for (const cause of ["entityAttack", "magic", "sonicBoom", "override", "lightning", "maceSmash", "contact", "wither", "fall"]) {
-        const row = [];
-        for (const resists of [false, true]) {
-            const zombie = await dummy(t, "minecraft:zombie", 6, 0, 0, 140);
-            equip(zombie);
-            if (resists) zombie.addEffect("resistance", 400, { amplifier: 1 });
-            await t.wait(3);
-            const before = t.health(zombie);
-            const done = zombie.applyDamage(10, { cause: EntityDamageCause[cause], damagingEntity: player }), second = zombie.applyDamage(10, { cause: EntityDamageCause[cause], damagingEntity: player });
-            const speed = zombie.getVelocity();
-            await t.wait(1);
-            row.push(`${done}/${second} hurt ${(before - t.health(zombie)).toFixed(2)} speed ${Math.hypot(speed.x, speed.z).toFixed(2)},${speed.y.toFixed(2)}`);
-            if (!resists) {
-                let credit = "nobody";
-                const deaths = world.afterEvents.entityDie.subscribe((event) => { if (event.deadEntity.id === zombie.id) credit = `${event.damageSource.damagingEntity?.typeId} ${event.damageSource.cause}`; });
-                zombie.applyDamage(5000, { cause: EntityDamageCause[cause], damagingEntity: player });
-                await t.wait(2);
-                world.afterEvents.entityDie.unsubscribe(deaths);
-                row.push(`killed by ${credit}`);
-            }
-            if (zombie.isValid) zombie.remove();
-        }
-        t.log(cause, row);
-    }
-});
-
-test("probe: dragon", async (t) => {
+test("a bolt at the head of the dragon", async (t) => {
     const player = t.player(0, 0, 0);
     await t.wait(10);
-    const dragon = t.spawn("minecraft:ender_dragon", 0, 10, 20);
-    for (let i = 0; i < 6; i++) {
-        await t.wait(10);
-        const before = t.health(dragon), head = dragon.getHeadLocation(), { center } = dragon.getAABB(), speed = dragon.getVelocity(), turn = dragon.getRotation(), view = dragon.getViewDirection(), place = dragon.location;
-        dragon.applyDamage(96, { cause: EntityDamageCause.sonicBoom, damagingEntity: player });
-        await t.wait(1);
-        t.log("dragon", before - t.health(dragon), "place", t.relative(place), "center", t.relative(center), "head", t.relative(head), "speed", speed, "turn", turn, "view", view);
+    await give(t, player, { charge: 6 });
+    const dragon = t.spawn("minecraft:ender_dragon", 0, 10, 25);
+    for (const [name, aim] of [["head", () => dragon.getHeadLocation()], ["body", () => middle(dragon)]]) {
+        await t.wait(32);
+        player.useItemInSlot(0);
+        for (let i = 0; i < 44; i++) {
+            player.lookAtLocation(aim());
+            await t.wait(1);
+        }
+        const before = t.health(dragon), far = Math.hypot(...Object.values(aim()).map((n, i) => n - Object.values(player.location)[i]));
+        player.stopUsingItem();
+        await t.wait(3);
+        t.log("dragon", name, before - t.health(dragon), "far", far, describe(inSlot(player)));
+        if (name === "head") t.near(before - t.health(dragon), 25, 0.1, "at its head");
+        else t.near(before - t.health(dragon), 7.25, 0.1, "everywhere else");
     }
     dragon.remove();
 }, { dimension: "the_end" });
+
+test("somebody leaves while it flies", async (t) => {
+    const player = t.player(0, 0, 0);
+    await t.wait(10);
+    await give(t, player);
+    await look(t, player, t.at(0.5, 8, 15));
+    await press(t, player);
+    await t.wait(2);
+    t.equal(flying(t).length, 1, "it flies");
+    player.disconnect();
+    await t.wait(3);
+    t.equal(flying(t).length, 0, "it doesn't stay in the air");
+    t.equal(t.dropped(WHOLE), 0, "and doesn't drop");
+});
+
+test("something takes it away", async (t) => {
+    const player = t.player(0, 0, 0);
+    await t.wait(10);
+    await give(t, player, { charge: 2, name: "Mjolnir" });
+    await look(t, player, t.at(0.5, 8, 15));
+    await press(t, player);
+    await t.wait(3);
+    t.dimension.runCommand(`kill @e[type=${WHOLE},x=${t.origin.x},y=${t.origin.y},z=${t.origin.z},r=60]`);
+    await t.wait(3);
+    t.equal(describe(inSlot(player)), "thors_hammer_charged charge 2 damage 1 named Mjolnir", "a command that kills it gives it back");
+    await t.wait(25);
+    await press(t, player);
+    await t.wait(3);
+    player.teleport({ x: t.origin.x, y: 130, z: t.origin.z }, { dimension: world.getDimension("the_end") });
+    await t.until(() => inSlot(player), 10, "it is there in another dimension too");
+    t.equal(flying(t).length, 0, "nothing is left behind");
+});

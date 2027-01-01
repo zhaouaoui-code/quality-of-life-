@@ -87,7 +87,7 @@ export function putDown(player, block, face) {
     const spot = isReplaceable(block) ? block : blockAt(dimension, { x: x + next.x, y: y + next.y, z: z + next.z });
     if (!spot || !(isReplaceable(spot) || spot.isLiquid)) return;
     const front = FRONTS[Math.round(player.getRotation().y / 90 + 4) % 4];
-    if (isTaken(spot, front)) return;
+    if (isOccupied(spot, front)) return;
     spot.setPermutation(BlockPermutation.resolve(WHOLE, { [FACING]: front }));
     write(spot, hammer);
     playSound(dimension, "place.heavy_core", spot.center(), { volume: 1, pitch: 0.8 });
@@ -97,7 +97,7 @@ export function putDown(player, block, face) {
 }
 
 /** Whether somebody stands where its head would be. @param {Block} spot @param {string} front */
-function isTaken(spot, front) {
+function isOccupied(spot, front) {
     const along = front === "north" || front === "south", wide = { x: along ? 5.5 : 3.5, z: along ? 3.5 : 5.5 };
     const { x, y, z } = spot.center();
     return spot.dimension.getEntities({ location: { x, y, z }, maxDistance: 8 }).some((entity) => {
@@ -115,11 +115,8 @@ export function pickUp(player, block) {
     if (block.typeId !== WHOLE || !mayBuild(player) || player.isSneaking || rests(player)) return;
     rest(player, PAUSE);
     const hammer = read(block), { dimension } = block;
-    // Nobody drops it then
-    standing.delete(placeKey(dimension, block.location));
-    taken.add(placeKey(dimension, block.location));
+    taken.set(placeKey(dimension, block.location), system.currentTick);
     block.setType("minecraft:air");
-    taken.delete(placeKey(dimension, block.location));
     playSound(dimension, "break.heavy_core", block.center(), { volume: 1, pitch: 0.8 });
     // In creative mode it also stays in the hand when it is put down, and one is enough
     if (isCreative(player) && hasOneLike(player, hammer)) return;
@@ -128,8 +125,8 @@ export function pickUp(player, block) {
     else if (container && free !== undefined) container.setItem(free, make(hammer));
     else dimension.spawnItem(make(hammer), block.center());
 }
-/** Those that somebody picks up right now. @type {Set<string>} */
-const taken = new Set();
+/** Those that somebody just picked up, and when. The game only tells afterwards that the block is gone, and then it must not drop. @type {Map<string, number>} */
+const taken = new Map();
 
 /** Who breaks a hammer, and since when. @type {Map<string, {player: Player, when: number}>} */
 const breakers = new Map();
@@ -140,6 +137,9 @@ world.beforeEvents.playerBreakBlock.subscribe((event) => {
     standing.set(key, read(block));
     breakers.set(key, { player, when: system.currentTick });
 });
+
+/** @param {number | undefined} when */
+const isNow = (when) => when !== undefined && system.currentTick - when < 5;
 
 /** In creative mode blocks drop nothing, but one that is charged or has a name is not lost. @param {Player} player @param {Hammer} hammer */
 const isSpared = (player, hammer) => isCreative(player) && ((!hammer.charge && !hammer.damage && !hammer.name) || hasOneLike(player, hammer));
@@ -152,10 +152,9 @@ export const hammer = {
     },
     onBreak({ block, brokenBlockPermutation, dimension }) {
         const key = placeKey(dimension, block.location), hammer = standing.get(key) ?? guess(brokenBlockPermutation), breaker = breakers.get(key);
-        standing.delete(key);
-        breakers.delete(key);
-        const isJustNow = breaker?.player.isValid && system.currentTick - breaker.when < 5;
-        if (taken.has(key) || (isJustNow && isSpared(breaker.player, hammer))) return;
+        const isTaken = isNow(taken.get(key));
+        for (const list of [standing, breakers, taken]) list.delete(key);
+        if (isTaken || (breaker?.player.isValid && isNow(breaker.when) && isSpared(breaker.player, hammer))) return;
         dimension.spawnItem(make(hammer), block.center());
     },
     // Twice a second

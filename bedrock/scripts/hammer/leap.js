@@ -66,6 +66,8 @@ function findProblem(player) {
 /** They keep running in the same direction. @param {Player} player @param {number} speed */
 function move(player, speed) {
     const { x, z } = player.getVelocity();
+    // Otherwise a fall would take a part of it
+    player.clearVelocity();
     // The game gives 0.4 blocks per tick for each 1 of it
     player.applyKnockback({ x: x / 0.4, z: z / 0.4 }, speed);
 }

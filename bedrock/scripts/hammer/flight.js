@@ -158,7 +158,7 @@ class Flight {
         }
         this.place = end;
         if (wall) this.land(wall.block);
-        this.velocity = { x: this.velocity.x * DRAG, y: this.velocity.y * DRAG - GRAVITY, z: this.velocity.z * DRAG };
+        else this.velocity = { x: this.velocity.x * DRAG, y: this.velocity.y * DRAG - GRAVITY, z: this.velocity.z * DRAG };
     }
 
     /** The first one on this part of its way. On its way to a mob it doesn't hit anyone else. @param {Vector3} from @param {Vector3} to @returns {{entity: Entity, place: Vector3} | undefined} */
@@ -179,6 +179,7 @@ class Flight {
     /** @param {import("@minecraft/server").Block} block */
     land(block) {
         this.stuckTicks = 0;
+        this.velocity = { x: 0, y: 0, z: 0 };
         this.target = undefined;
         playSound(this.dimension, "mace.smash_ground", this.place);
         if (!FRAGILE.has(block.typeId) || !world.gameRules.projectilesCanBreakBlocks || !mayBuild(this.owner)) return;
