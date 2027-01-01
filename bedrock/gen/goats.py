@@ -21,8 +21,9 @@ DAMAGE, BABY_DAMAGE = 6, 3
 PAUSE = 4
 # How far away a monster can be from the goat or from its owner, and from the goat in the second case
 WATCH, WATCH_WITH_OWNER = 10, 18
-# How far it looks for a way. Without this it is 16, and who is further away when the goat notices them counts as out of reach for some seconds, even if they come near
-WAY = 32
+# How far it looks for a way. Without this it is 16, and who is further away when the goat notices them counts as out of reach for some seconds, even if they come near.
+# It walks to an owner who is nearer than this, and turns up next to one who isn't
+WAY = WATCH_WITH_OWNER + 2
 # How far away an enemy can be for a goat on a lead. It keeps within 4 blocks of where it is tied, is pulled back from 7 on, and the lead tears at 12
 REACH_ON_LEAD = 5
 # How near the enemy is when a goat lowers its head, and how far away when it gives up
@@ -159,7 +160,6 @@ def add_groups(groups, components):
             {"filters": {"all_of": [does("follows", "runs"), ON_LEAD, HAS_TARGET, enemy_is(">", REACH_ON_LEAD)]}, "event": full("goat_gives_up")},
         ]},
     }
-    groups[full("trial_old")] = {"minecraft:follow_range": {"value": 16, "max": 16}}
     groups[full("goat_runs")] = {"minecraft:timer": {"time": PATIENCE, "looping": False, "time_down_event": {"event": full("goat_gives_up"), "target": "self"}}}
     groups[full("goat_rests")] = {
         "minecraft:attack_cooldown": {"attack_cooldown_time": [PAUSE, PAUSE], "attack_cooldown_complete_event": {"event": full("goat_rested"), "target": "self"}},
@@ -202,7 +202,6 @@ def add_events(events):
     events[full("goat_follows")] = {"sequence": change(["goat_follows", "goat_rams"], all_states, "follows")}
     events[full("goat_stays")] = {"sequence": [{"filters": does("runs"), "trigger": full("goat_stops_running")}, *change(["goat_stays"], all_states, "stays")]}
     # Only after these there is something to read
-    events[full("trial_old")] = {"add": {"component_groups": [full("trial_old")]}}
     events[full("goat_told_to_follow")] = {"trigger": full("goat_follows")}
     events[full("goat_told_to_stay")] = {"trigger": full("goat_stays")}
     events[full("goat_lowers_head")] = {"sequence": change(["goat_runs"], [], "runs")}

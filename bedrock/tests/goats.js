@@ -154,7 +154,7 @@ test("staying and following", async (t) => {
     await use(t, p, one);
     t.equal(state(one), "follows", "after an empty hand");
     p.teleport(t.at(30, 0, 20));
-    await t.until(() => distance(one, p) < 5, 100, "it follows");
+    await t.until(() => distance(one, p) < 5, 20, "it turns up next to an owner who is far away");
     t.equal(says.flatMap((s) => s.says?.split(".").pop() ?? []).join(" "), "stays follows", "what the owner reads");
     t.ok(says.every((s) => !s.says || s.to === p.id), "who reads it");
 
@@ -172,46 +172,6 @@ test("staying and following", async (t) => {
     await t.wait(100);
     t.ok(lead.isLeashed && distance(one, q) < 5, "it runs away from who holds its lead");
 }, { ticks: 1600 });
-
-for (const number of [0, 1, 2, 3, 4, 5, 6, 7]) test(`TRIAL along ${number}`, async (t) => {
-    const p = t.player(0, 0, 0), q = t.player(10, 0, 10), old = number % 2 === 1, times = [];
-    await t.wait(20);
-    for (let i = 0; i < 9; i++) {
-        p.teleport(t.at(0.5, 0, 0.5));
-        q.teleport(t.at(10.5, 0, 10.5));
-        await t.wait(5);
-        const one = await own(t, p, await goat(t, 3, 0));
-        if (old) one.triggerEvent("quality_of_life:trial_old");
-        await use(t, q, one);
-        one.getComponent("minecraft:health").setCurrentValue(20);
-        await use(t, q, one, BERRIES);
-        one.getComponent("minecraft:health").setCurrentValue(30);
-        for (let k = 0; k < 15; k++) await use(t, q, one, BERRIES);
-        await use(t, p, one, "minecraft:iron_sword", 1);
-        await use(t, p, one);
-        p.teleport(t.at(30, 0, 20));
-        await t.wait(300);
-        await use(t, q, one);
-        await use(t, p, one, "minecraft:bucket", 1);
-        const tag = new ItemStack("minecraft:name_tag");
-        tag.nameTag = "Espresso";
-        await use(t, p, one, tag, 1);
-        await use(t, p, one);
-        const now = state(one), from = distance(one, p);
-        p.teleport(t.at(30, 0, 20));
-        const way = [], start = system.currentTick, at = ({ x, y, z }) => `[${(x - t.origin.x).toFixed(1)} ${y.toFixed(1)} ${(z - t.origin.z).toFixed(1)}]`;
-        let j = 0;
-        for (; j < 300 && distance(one, p) >= 5; j++) {
-            if (j < 4 || j % 20 === 0) way.push(`${j} ${distance(one, p).toFixed(1)} ${state(one)} ${one.target?.typeId ?? "-"} ${Math.hypot(one.getVelocity().x, one.getVelocity().z).toFixed(2)} ${at(one.location)} p${at(p.location)} ${p.isOnGround} q${at(q.location)}`);
-            await t.wait(1);
-        }
-        times.push(system.currentTick - start);
-        if (j > 20) t.log("LATE", old ? "old" : "new", i, now, from.toFixed(1), j, way);
-        one.remove();
-        await t.wait(5);
-    }
-    t.log("AWAY", old ? "old" : "new", "late", times.filter((n) => n > 90).length, times.join(" "));
-}, { ticks: 9000 });
 
 test("following on foot", async (t) => {
     const p = t.player(0, 0, 0);
