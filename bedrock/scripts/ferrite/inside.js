@@ -34,7 +34,7 @@ export function* rememberFloors(place, land) {
         // A pool gets its water last. Until then it has a floor too
         if (changes[i] && land.isOpen(i) && (land.isSolid(i - 1) || changes[i - 1] === POOL) && y <= ground[column]) floors.add(column * HIGH + y);
     }
-    // Most of them are near each other, so only how far it is to the next one is written down. Even big caves need only a third of what a property can hold
+    // Most of them are near each other, so only how far it is to the next one is written down. Even big caves need less than half of what a property can hold
     const steps = [...floors].sort((a, b) => a - b).map((floor, n, all) => floor - (all[n - 1] ?? 0));
     world.setDynamicProperty(nameOf(place), [from.x, from.y, from.z, deep, ...steps].join(" ").slice(0, LONGEST));
     spaces.delete(nameOf(place));
