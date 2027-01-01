@@ -16,14 +16,13 @@ import org.joml.Vector3f;
 
 import qualityoflife.katana.Slashes;
 
-/** The thin trace of a blade in the air, which always shows its face to whoever looks at it. */
+/** A thin straight line through the air, which always shows its face to whoever looks at it. */
 public class CutParticle extends SingleQuadParticle {
-	private static final int LIFETIME = 4;
+	private static final int LIFETIME = 5;
 
 	private final SpriteSet sprites;
 	/** Where the cut comes from, which is up in the picture. */
 	private final Vector3f up;
-	private boolean isMirrored;
 
 	private CutParticle(ClientLevel level, double x, double y, double z, Vector3f cut, SpriteSet sprites) {
 		super(level, x, y, z, sprites.first());
@@ -60,20 +59,8 @@ public class CutParticle extends SingleQuadParticle {
 		// Otherwise it points right at them, and there is nothing to see.
 		if (right.lengthSquared() > 1.0E-4F) {
 			right.normalize();
-			// It is bent upwards, whichever side it comes from.
-			this.isMirrored = right.y < 0.0F;
 			extractRotatedQuad(state, camera, new Quaternionf().setFromNormalized(new Matrix3f(right, this.up, right.cross(this.up, new Vector3f()))), partialTick);
 		}
-	}
-
-	@Override
-	protected float getU0() {
-		return this.isMirrored ? super.getU1() : super.getU0();
-	}
-
-	@Override
-	protected float getU1() {
-		return this.isMirrored ? super.getU0() : super.getU1();
 	}
 
 	@Override

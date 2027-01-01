@@ -460,6 +460,7 @@ public class KatanaTest {
 		missing.removeAll(tags(Katanas.KATANA));
 		Set<TagKey<Item>> more = tags(Katanas.KATANA);
 		more.removeAll(tags(Items.IRON_SWORD));
+		more.remove(Katanas.KATANAS);
 		// The tesla coil only knows the metals of the game, and tells so.
 		missing.remove(Lightning.CHARGEABLE);
 		measured("a katana is like an iron sword in " + types.size() + " components, for " + blocks + " blocks and for " + enchantments + " enchantments. Tags that only the sword has: " + missing + ", only the katana: " + more);
@@ -712,11 +713,10 @@ public class KatanaTest {
 					List<String> seen = soundsAndSlashes(samurai);
 					helper.assertTrue(seen.equals(List.of("katana_cut", "entity.player.attack.sweep 1.7")), "The second cut is " + seen);
 				}).thenIdle(8).thenExecute(() -> {
-					double apart = first.getX() - first.xo - (second.getX() - second.xo);
 					double way = first.position().distanceTo(helper.absoluteVec(new Vec3(3.5, 1.0, 1.5)));
 					double other = second.position().distanceTo(helper.absoluteVec(new Vec3(3.5, 1.0, 5.5)));
 					measured("the cow flew " + way + " blocks, and with one katana " + other);
-					helper.assertTrue(way > 0.5 && Math.abs(way - other) < 0.05 && Math.abs(apart) < 0.01, "It flew " + way + " blocks instead of " + other);
+					helper.assertTrue(way > 0.3 && way < 0.7 && other > 1.5, "It flew " + way + " blocks, and with one katana " + other);
 					leave(samurai, knight);
 				}).thenSucceed();
 	}

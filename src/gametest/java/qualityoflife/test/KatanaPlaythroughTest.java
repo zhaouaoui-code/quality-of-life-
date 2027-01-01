@@ -1,5 +1,6 @@
 package qualityoflife.test;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -112,6 +113,7 @@ public class KatanaPlaythroughTest extends Playthrough {
 			step("somebody else holds them", this::watchHolding);
 			step("one husk", this::killHusk);
 			step("ten clicks", this::clickTenTimes);
+			step("getting hit", this::getHit);
 			step("the pattern", this::showPattern);
 			step("the pattern from the side", this::watchPattern);
 			step("three husks", this::hitThree);
@@ -537,7 +539,6 @@ public class KatanaPlaythroughTest extends Playthrough {
 			Mob mob = victim(level, EntityTypes.HUSK, at(0.5, 0.0, 3.2), 180.0F);
 			mob.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000.0);
 			mob.getAttribute(Attributes.ARMOR).setBaseValue(0.0);
-			mob.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1.0);
 			mob.setHealth(1000.0F);
 			return mob;
 		});
@@ -561,11 +562,49 @@ public class KatanaPlaythroughTest extends Playthrough {
 		check(onServer(level -> player().getMainHandItem().getDamageValue() == 13 && player().getOffhandItem().getDamageValue() == 6), "They did not wear out by 13 and 6");
 	}
 
-	/** Somebody who takes a lot, and hardly moves. */
+	/** How far the player flies from the hits of somebody else: first from an iron sword, and then from each click of two katanas. */
+	private void getHit() {
+		clear();
+		stand(at(0.5, 0.0, 2.7), at(0.5, 1.6, 0.7), ItemStack.EMPTY, ItemStack.EMPTY);
+		ServerPlayer samurai = onServer(level -> samurai(level, at(0.5, 0.0, 0.7), 0.0F));
+		List<Double> ways = new ArrayList<>();
+
+		for (int i = 0; i <= PATTERN; i++) {
+			boolean isSword = i == 0;
+			server(level -> {
+				samurai.setItemInHand(InteractionHand.MAIN_HAND, isSword ? new ItemStack(Items.IRON_SWORD) : samurai.getMainHandItem().is(Items.IRON_SWORD) ? katana() : samurai.getMainHandItem());
+				samurai.setItemInHand(InteractionHand.OFF_HAND, isSword ? ItemStack.EMPTY : samurai.getOffhandItem().isEmpty() ? katana() : samurai.getOffhandItem());
+				player().setHealth(player().getMaxHealth());
+				player().teleportTo(0.5, FLOOR, 2.7);
+			});
+
+			// Longer before the first click of the two katanas, and not so long that they start over.
+			for (int tick = 0; tick < (i > 1 ? 12 : 30); tick++) {
+				server(level -> samurai.doTick());
+				context.waitTick();
+			}
+
+			server(level -> click(samurai, player()));
+
+			for (int tick = 0; tick < 15; tick++) {
+				server(level -> samurai.doTick());
+				context.waitTick();
+			}
+
+			check(onServer(level -> player().getHealth() < player().getMaxHealth()), "Hit " + i + " did nothing");
+			ways.add(context.computeOnClient(client -> client.player.position().distanceTo(at(0.5, 0.0, 2.7))));
+		}
+
+		System.out.println("PLAYTHROUGH measured: a player flies so many blocks from an iron sword, the swing, the two cuts and the three cuts: " + ways);
+		check(ways.getFirst() > 1.5 && ways.stream().skip(1).allMatch(way -> way > 0.2 && way < 0.4 * ways.getFirst()), "The player flies so far: " + ways);
+		leave(samurai);
+		server(level -> player().setHealth(player().getMaxHealth()));
+	}
+
+	/** Somebody who takes a lot. */
 	private static Mob strongHusk(ServerLevel level, Vec3 pos) {
 		Mob husk = victim(level, EntityTypes.HUSK, pos, 180.0F);
 		husk.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000.0);
-		husk.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(0.85);
 		husk.setHealth(1000.0F);
 		return husk;
 	}
@@ -739,7 +778,7 @@ public class KatanaPlaythroughTest extends Playthrough {
 		}
 	}
 
-	private static void click(ServerPlayer samurai, Mob target) {
+	private static void click(ServerPlayer samurai, LivingEntity target) {
 		samurai.connection.handleAttack(new ServerboundAttackPacket(target.getId()));
 		samurai.connection.handlePunch(new ServerboundPunchPacket());
 	}

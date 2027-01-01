@@ -24,7 +24,7 @@ public final class Slashes {
 	public static final SimpleParticleType LAST_CUT = registerParticle("katana_last_cut");
 
 	/** How far below the eyes the swing is. */
-	private static final double BELOW_EYES = 0.4;
+	private static final double BELOW_EYES = 0.6;
 	/** How steep the cuts are, and how high they sound. */
 	private static final float[] STEEPNESS = {55.0F, 55.0F, 84.0F};
 	private static final float[] PITCH = {1.5F, 1.7F, 1.95F};

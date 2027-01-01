@@ -3,6 +3,7 @@ package qualityoflife.katana;
 import java.util.ArrayList;
 import java.util.List;
 
+import it.unimi.dsi.fastutil.floats.FloatConsumer;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
@@ -59,6 +60,12 @@ public final class TwoKatanas {
 	private static final int SAFE = 10;
 	/** That is when the next click comes. On its way to the server it can lose a tick or two, and then it would do nothing. */
 	private static final int EARLY = 2;
+	/** So much weaker than a sword does a click push. */
+	private static final double SOFTER = 1.0 / 3.0;
+	/** Nobody is pushed further than until they are so close to the end of the player's reach, or the next click wouldn't get to them. */
+	private static final double EDGE = 0.15;
+	/** On flat ground this strength pushes somebody not quite one block. */
+	private static final double ONE_BLOCK = 0.25;
 
 	private static final AttachmentType<Pattern> PATTERNS = AttachmentRegistry.create(QualityOfLife.id("katana_pattern"));
 	/** The clicks of a player with cuts that are still to come. More than one only if something makes them faster. */
@@ -139,6 +146,8 @@ public final class TwoKatanas {
 		private final boolean isFirst;
 		private final boolean pushes;
 		private boolean hasHurt;
+		/** While the push of the enchantment and of a sprint comes on top of the one of every hit. */
+		private boolean pushesOn;
 
 		private Strike(ServerPlayer player, Step step, boolean isFirst, boolean pushes) {
 			this.player = player;
@@ -542,9 +551,45 @@ public final class TwoKatanas {
 		player.level().playSound(null, player.getX(), player.getY(), player.getZ(), sound, SoundSource.PLAYERS, 1.0F, pitch);
 	}
 
-	/** Whether this is a cut that hits somebody once more, which doesn't push them out of its reach. */
-	public static boolean isPushless(@Nullable DamageSource source) {
+	/** Called for every push. Returns how strong it is if it comes from a click, and a cut that hits somebody once more doesn't push them at all. */
+	public static double soften(LivingEntity target, @Nullable DamageSource source, double strength) {
 		Strike strike = striking;
-		return strike != null && !strike.pushes && source != null && source.getEntity() == strike.player;
+
+		if (strike == null || source == null || source.getEntity() != strike.player) {
+			return strength;
+		}
+
+		if (!strike.pushes) {
+			return 0.0;
+		}
+
+		if (strike.pushesOn) {
+			return strength;
+		}
+
+		ServerPlayer player = strike.player;
+		double distance = Math.sqrt(target.getBoundingBox().distanceToSqr(player.getEyePosition()));
+		return Math.min(SOFTER * strength, ONE_BLOCK * Math.max(player.entityInteractionRange() - EDGE - distance, 0.0));
+	}
+
+	/**
+	 * Called for what comes on top of that. The enchantment pushes as hard as it always does, and a sprint is as soft as the rest.
+	 *
+	 * @param push what the game does then, with the strength of both
+	 */
+	public static void pushOn(Player player, Entity target, DamageSource source, float strength, FloatConsumer push) {
+		if (!isStriking(player)) {
+			push.accept(strength);
+			return;
+		}
+
+		float enchanted = ((LastHitAccessor) player).qualityOfLife$getKnockback(target, source);
+		striking.pushesOn = true;
+
+		try {
+			push.accept(enchanted + (float) SOFTER * (strength - enchanted));
+		} finally {
+			striking.pushesOn = false;
+		}
 	}
 }

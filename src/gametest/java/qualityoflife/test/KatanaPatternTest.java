@@ -1061,7 +1061,8 @@ public class KatanaPatternTest {
 					if (!how.equals("weak")) {
 						assertLost(helper, mobs[0], how.equals("falling") ? 1.5 * DAMAGE : DAMAGE, how);
 						double speed = mobs[0].getDeltaMovement().horizontalDistance();
-						helper.assertTrue(how.equals("running") == speed > 0.5, how + " it pushes with " + speed);
+						double normal = how.equals("running") ? 0.7 : 0.4;
+						helper.assertTrue(Math.abs(speed - (hasTwo ? normal / 3.0 : normal)) < 0.01, how + " it pushes with " + speed);
 					}
 
 					leave(player[0]);
@@ -1095,14 +1096,109 @@ public class KatanaPatternTest {
 
 	// Enchantments and everything else that a hit does
 
-	/** Each of them gets what the katana can do that cuts them, and flies as far as from any other hit of it. */
+	/** How far and how high everybody flies from a click of two katanas, and from an iron sword: about a third as far, and hardly up. */
+	@GameTest(maxTicks = 1800)
+	public void softPushes(GameTestHelper helper) {
+		ground(helper);
+		GameTestSequence sequence = helper.startSequence();
+
+		for (EntityType<? extends Mob> type : List.of(EntityTypes.HUSK, EntityTypes.ZOMBIE, EntityTypes.SPIDER, EntityTypes.COW)) {
+			Map<String, Double> ways = new LinkedHashMap<>();
+			Map<String, Double> heights = new LinkedHashMap<>();
+
+			for (String how : List.of("an iron sword", "the swing", "the two cuts", "the three cuts", "the sweep of an iron sword", "the sweep of the swing")) {
+				boolean isSword = how.endsWith("iron sword");
+				boolean isSwept = how.startsWith("the sweep");
+				Fighter[] player = {null};
+				Mob[] mobs = {null, null};
+				double[] height = {0.0};
+				sequence.thenExecute(() -> {
+					player[0] = isSword ? fighter(helper, 1.0, MIDDLE, new ItemStack(Items.IRON_SWORD), ItemStack.EMPTY) : fighter(helper, 1.0, MIDDLE, katana(), katana());
+					mobs[1] = target(helper, type, 3.0, isSwept ? MIDDLE + 1.4 : MIDDLE);
+					mobs[0] = isSwept ? target(helper, EntityTypes.COW, 3.0, MIDDLE) : mobs[1];
+				}).thenIdle(READY);
+
+				for (int i = List.of("the swing", "the two cuts", "the three cuts").indexOf(how); i > 0; i--) {
+					sequence.thenExecute(() -> strike(helper, player[0], mobs[0])).thenIdle(PAUSE);
+				}
+
+				sequence.thenExecute(() -> {
+					mobs[1].getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(0.0);
+					click(player[0], mobs[0]);
+				}).thenExecuteFor(25, () -> height[0] = Math.max(height[0], helper.relativeVec(mobs[1].position()).y - 1.0)).thenExecute(() -> {
+					helper.assertTrue(lost(mobs[1]) > 0.5F, how + " does nothing to a " + type);
+					ways.put(how, mobs[1].position().distanceTo(helper.absoluteVec(new Vec3(3.0, 1.0, isSwept ? MIDDLE + 1.4 : MIDDLE))));
+					heights.put(how, height[0]);
+					leave(player[0]);
+					mobs[0].discard();
+					mobs[1].discard();
+				}).thenIdle(1);
+			}
+
+			sequence.thenExecute(() -> {
+				measured("a " + type.toShortString() + " flies so many blocks: " + ways + ", and so high: " + heights);
+				ways.forEach((how, way) -> {
+					if (!how.endsWith("iron sword")) {
+						double normal = ways.get(how.startsWith("the sweep") ? "the sweep of an iron sword" : "an iron sword");
+						helper.assertTrue(way > 0.3 && way < 0.4 * normal && heights.get(how) < 0.4, "A " + type + " flies " + way + " blocks from " + how + ", and " + normal + " from a sword");
+					}
+				});
+			});
+		}
+
+		sequence.thenSucceed();
+	}
+
+	/** Ten clicks at full speed by somebody who stands still, at a husk that does nothing, and at two more beside it. All stay within reach. */
+	@GameTest(maxTicks = 700)
+	public void pushesDontAddUp(GameTestHelper helper) {
+		ground(helper);
+		GameTestSequence sequence = helper.startSequence();
+
+		for (double distance : new double[] {1.6, 2.4, 3.1}) {
+			for (int count : new int[] {1, 3}) {
+				Fighter[] player = {null};
+				List<Mob> husks = new ArrayList<>();
+				sequence.thenExecute(() -> {
+					player[0] = fighter(helper, 2.0, MIDDLE, katana(), katana());
+
+					for (int i = 0; i < count; i++) {
+						Mob husk = target(helper, EntityTypes.HUSK, 2.0 + distance, MIDDLE + (i + 1) / 2 * (i % 2 == 0 ? -1.1 : 1.1));
+						husk.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(0.0);
+						husks.add(husk);
+					}
+				}).thenIdle(READY);
+
+				for (int i = 0; i < 10; i++) {
+					sequence.thenExecute(() -> click(player[0], husks.getFirst())).thenIdle(PAUSE).thenExecute(() -> helper.assertTrue(player[0].isWithinEntityInteractionRange(husks.getFirst(), 0.0),
+							"It is out of reach: " + helper.relativeVec(husks.getFirst().position())));
+				}
+
+				sequence.thenExecute(() -> {
+					if (count == 1) {
+						assertLost(helper, husks.getFirst(), 19.0 * DAMAGE, "From " + distance + " blocks");
+					}
+
+					List<Double> distances = husks.stream().map(husk -> (double) husk.distanceTo(player[0])).toList();
+					measured("after ten clicks at " + count + " husks that were " + distance + " blocks away, they are " + distances);
+					helper.assertTrue(distances.stream().allMatch(far -> far < 4.0), "They are far away: " + distances);
+					leave(player[0]);
+					husks.forEach(Entity::discard);
+				}).thenIdle(1);
+			}
+		}
+
+		sequence.thenSucceed();
+	}
+
+	/** Each of them gets what the katana can do that cuts them, and its enchantment pushes as hard as always. */
 	@GameTest(maxTicks = 100)
 	public void enchantmentsForEach(GameTestHelper helper) {
 		ground(helper);
 		ItemStack main = enchanted(helper, katana(), Enchantments.SHARPNESS, 5);
 		ItemStack off = enchanted(helper, enchanted(helper, enchanted(helper, katana(), Enchantments.SMITE, 5), Enchantments.FIRE_ASPECT, 2), Enchantments.KNOCKBACK, 2);
 		Fighter player = fighter(helper, 1.5, 1.5, main, off);
-		Fighter knight = fighter(helper, 1.5, 6.0, off.copy(), ItemStack.EMPTY);
+		Fighter knight = fighter(helper, 1.5, 4.9, off.copy(), ItemStack.EMPTY);
 		Mob husk = target(helper, EntityTypes.HUSK, 3.5, 1.5);
 		Mob[] others = {null, null};
 		double[] speeds = {0.0, 0.0};
@@ -1122,11 +1218,13 @@ public class KatanaPatternTest {
 			assertLost(helper, others[0], DAMAGE + 12.5, "With smite");
 			helper.assertTrue(others[0].isOnFire() && !husk.isOnFire(), "The wrong one burns");
 			click(knight, others[1]);
+			assertLost(helper, others[1], DAMAGE + 12.5, "From one katana");
+		}).thenIdle(1).thenExecute(() -> {
 			speeds[1] = others[1].getDeltaMovement().horizontalDistance();
 			measured("the cut of the other katana with Knockback II pushes with " + speeds[0] + ", and a hit of it alone with " + speeds[1]);
-			assertLost(helper, others[1], DAMAGE + 12.5, "From one katana");
-			helper.assertTrue(speeds[0] > 0.5 && Math.abs(speeds[0] - speeds[1]) < 0.05, "They fly with " + speeds[0] + " and " + speeds[1]);
-		}).thenIdle(TwoKatanas.WAIT).thenExecute(() -> {
+			// A hit pushes with 0.4, or a third of it, and half of that is left when the 1.0 of the enchantment comes.
+			helper.assertTrue(Math.abs(speeds[0] / speeds[1] - 0.9) < 0.02, "They fly with " + speeds[0] + " and " + speeds[1]);
+		}).thenIdle(TwoKatanas.WAIT - 1).thenExecute(() -> {
 			assertLost(helper, husk, 2.0 * (DAMAGE + 3.0), "With the third cut, as the other one is gone,");
 			helper.assertTrue(wear(main) == 4 && wear(off) == 2, "They wore out by " + wear(main) + " and " + wear(off));
 			leave(player, knight);
@@ -1166,12 +1264,12 @@ public class KatanaPatternTest {
 			player.setSprinting(true);
 			click(player, cow);
 			double speed = cow.getDeltaMovement().horizontalDistance();
-			helper.assertTrue(speed > 0.5, "It flies with " + speed);
+			helper.assertTrue(Math.abs(speed - 0.7 / 3.0) < 0.01, "It flies with " + speed);
 			helper.assertFalse(player.isSprinting(), "They should have stopped sprinting");
 		}).thenIdle(LANDED).thenExecute(() -> {
 			double speed = other[1].getDeltaMovement().horizontalDistance();
 			assertLost(helper, other[1], DAMAGE, "The other one");
-			helper.assertTrue(speed > 0.1 && speed < 0.5, "The other one flies with " + speed);
+			helper.assertTrue(speed > 0.05 && speed < 0.15, "The other one flies with " + speed);
 			leave(player);
 		}).thenSucceed();
 	}

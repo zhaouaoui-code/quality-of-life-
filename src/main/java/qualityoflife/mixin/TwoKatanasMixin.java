@@ -16,6 +16,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -32,6 +33,11 @@ abstract class TwoKatanasMixin {
 		} else {
 			attack.call(target);
 		}
+	}
+
+	@WrapMethod(method = "causeExtraKnockback")
+	private void qualityOfLife$pushSoftly(Entity target, float strength, Vec3 movement, DamageSource source, float damage, boolean blocked, Operation<Void> push) {
+		TwoKatanas.pushOn((Player) (Object) this, target, source, strength, softer -> push.call(target, softer, movement, source, damage, blocked));
 	}
 
 	/** Nobody gets here who was hurt by the way, and wasn't the target of a hit. */

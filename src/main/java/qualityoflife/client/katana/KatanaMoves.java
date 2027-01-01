@@ -22,8 +22,8 @@ final class KatanaMoves {
 	/** Before it strikes again, a hand goes around the place where the other one strikes. */
 	private static final Vector3f AROUND = new Vector3f(1.15F, -0.65F, -0.5F);
 
-	private static final Stroke SWING = new Stroke(1.0F, 4.2F, 0.0F, 2.0F,
-			new Turn(-5.0F, 125.0F), new Path(1.05F, -0.3F, -0.5F, 0.12F, -0.3F, -0.76F, -1.1F, -0.33F, -0.45F),
+	private static final Stroke SWING = new Stroke(1.0F, 3.8F, 0.0F, 2.0F,
+			new Turn(-5.0F, 125.0F), new Path(1.1F, -0.2F, -0.5F, 0.15F, -0.2F, -0.85F, -1.15F, -0.22F, -0.45F),
 			new Turn(-10.0F, 175.0F), new Path(1.0F, -0.05F, 0.25F, 0.3F, -0.05F, -1.4F, -1.0F, -0.05F, -0.35F));
 	private static final Move MAIN_SWING = new Move(8.0F, SWING);
 	private static final Move FIRST_OF_TWO = new Move(7.0F, cut(0.8F));
@@ -32,7 +32,7 @@ final class KatanaMoves {
 	private static final Move SECOND_OF_THREE = new Move(8.4F, cut(3.8F));
 
 	/** When the body of the fighter is turned how far, in degrees. Forwards with the main hand is less than 0. */
-	private static final float[][] SWING_TURNS = {{0.0F, 0.0F}, {1.0F, 32.0F}, {4.2F, -38.0F}, {8.0F, 0.0F}};
+	private static final float[][] SWING_TURNS = {{0.0F, 0.0F}, {1.0F, 32.0F}, {3.8F, -38.0F}, {8.0F, 0.0F}};
 	private static final float[][] CUT_TURNS = {{0.0F, 0.0F}, {0.8F, 10.0F}, {2.3F, -8.0F}, {3.8F, -10.0F}, {5.3F, 8.0F}, {8.5F, 0.0F}};
 
 	/**
