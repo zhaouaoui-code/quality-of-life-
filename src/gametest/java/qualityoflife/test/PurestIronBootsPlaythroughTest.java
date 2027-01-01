@@ -130,6 +130,7 @@ public class PurestIronBootsPlaythroughTest extends Playthrough {
 			step("a basin", this::buildBasin);
 			step("how high", this::measureHeights);
 			step("how far", this::measureDistances);
+			step("in the last moment", this::pressLate);
 			step("out of the water", this::measureSwimmers);
 			step("two and not three", this::tryThree);
 			step("holding the key", this::holdKey);
@@ -462,6 +463,25 @@ public class PurestIronBootsPlaythroughTest extends Playthrough {
 		}
 
 		measured("walking: %.2f blocks", distance(0, 2, false));
+	}
+
+	/** Whoever walks off a bank two blocks higher comes past just above the water before they fall into it. */
+	private void pressLate() {
+		for (double bank : new double[] {2.0, 2.002, 2.005}) {
+			put(atBasin(10.0, bank, 0.0), EAST);
+			Now now = now();
+
+			while (now.ticksUntil(surface()) > 1) {
+				context.waitTick();
+				now = now();
+			}
+
+			double above = now.pos.y - surface();
+			double highest = highest(12) - surface();
+			measured("from %.3f above the bank, pressing the key %.4f above the water gets them %.2f above it, and the server counted %d jumps", bank, above, highest, 2 - left());
+			check(above > 0.0 && above < 0.008, "That was not the last moment");
+			check(highest > 1.2 && left() == 1, "The press does nothing");
+		}
 	}
 
 	// Swimmers

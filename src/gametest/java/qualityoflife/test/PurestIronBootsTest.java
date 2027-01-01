@@ -55,7 +55,7 @@ import qualityoflife.katana.WaterJumps;
 /** The purest iron boots as an item, and what the server says to jumps off the water. How high and far they really go is part of the playthrough. */
 public class PurestIronBootsTest {
 	/** How high the water in the pool is. */
-	private static final double SURFACE = 1.0 + 8.0 / 9.0;
+	private static final double SURFACE = 1.0 + 8.0F / 9.0F;
 	private static final BlockPos MIDDLE = new BlockPos(3, 1, 3);
 
 	private static ItemStack boots() {
@@ -289,7 +289,7 @@ public class PurestIronBootsTest {
 	public void howFarTheWaterCanBe(GameTestHelper helper) {
 		pool(helper);
 		ServerPlayer player = jumper(helper, 0.0);
-		Map<Double, Boolean> heights = Map.of(0.01, true, 7.9, true, 9.1, true, 9.2, false, 20.0, false, -0.5, true);
+		Map<Double, Boolean> heights = Map.of(0.0, true, 0.002, true, 0.005, true, 0.01, true, 7.9, true, 9.1, true, 9.2, false, 20.0, false, -0.5, true);
 
 		heights.forEach((height, expected) -> {
 			moveTo(helper, player, height);
@@ -299,6 +299,32 @@ public class PurestIronBootsTest {
 		helper.assertTrue(!Double.isNaN(WaterJumps.findSurface(player, 0.0)), "The client finds no water 8.1 blocks below");
 		moveTo(helper, player, 8.2);
 		helper.assertTrue(Double.isNaN(WaterJumps.findSurface(player, 0.0)), "The client finds water 8.2 blocks below");
+		leave(helper, player);
+		helper.succeed();
+	}
+
+	/** Nobody can know in which millimetre their press comes, so there may be no gaps, for the client and for the server. */
+	@GameTest(skyAccess = true)
+	public void everyMillimetre(GameTestHelper helper) {
+		pool(helper);
+		ServerPlayer player = jumper(helper, 0.0);
+		double surface = player.getY();
+
+		for (double room : new double[] {0.0, 1.0}) {
+			List<Integer> gaps = new ArrayList<>();
+
+			for (int height = -800; height <= 8100; height++) {
+				moveTo(helper, player, height / 1000.0);
+
+				if (!(Math.abs(WaterJumps.findSurface(player, room) - surface) < 0.001)) {
+					gaps.add(height);
+				}
+			}
+
+			System.out.println("BOOTS with room for " + room + " it doesn't work so many millimetres above the water: " + gaps);
+			helper.assertTrue(gaps.isEmpty(), "With room for " + room + " it doesn't work " + gaps + " millimetres above the water");
+		}
+
 		leave(helper, player);
 		helper.succeed();
 	}
