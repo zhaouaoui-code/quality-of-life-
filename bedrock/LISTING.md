@@ -6,7 +6,7 @@ For CurseForge (game: Minecraft Bedrock, class: Addons).
 | --- | --- |
 | Name | Armors, Mushrooms, and Conveniences |
 | Summary | A mushroom boss, Thor's Hammer, lightning power, ore gremlins, walking saplings that grow into giant trees, shuriken, dynamite, smoke bombs and armor alloys. No experiments needed. |
-| Logo | `bedrock/build/bp/pack_icon.png` (512×512) |
+| Logo | `src/main/resources/assets/quality_of_life/icon.png` (512×512) |
 | Game version | 26.70 |
 | Version | 1.11.0, release |
 | File | `armors-mushrooms-and-conveniences-bedrock-1.11.0.mcaddon` |

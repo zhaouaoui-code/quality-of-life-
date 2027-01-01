@@ -7,12 +7,15 @@
 """
 import argparse
 import importlib
+import io
 import json
 import re
 import shutil
 import sys
 import zipfile
 from pathlib import Path
+
+from PIL import Image
 
 HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HERE))
@@ -84,9 +87,11 @@ def main():
     bp, rp = manifests()
     pack.behavior("manifest.json", bp)
     pack.resource("manifest.json", rp)
-    icon = (JAVA / "icon.png").read_bytes()
-    pack.behavior("pack_icon.png", icon)
-    pack.resource("pack_icon.png", icon)
+    icon = Image.open(JAVA / "icon.png").convert("RGB").resize((256, 256), Image.Resampling.LANCZOS)  # Mojang's checker allows no larger one
+    png = io.BytesIO()
+    icon.save(png, "PNG", optimize=True)
+    pack.behavior("pack_icon.png", png.getvalue())
+    pack.resource("pack_icon.png", png.getvalue())
     pack.behavior("texts/en_US.lang", f"pack.name={NAME}\n")
     pack.behavior("texts/languages.json", ["en_US"])
     shutil.copytree(HERE / "scripts", pack.bp / "scripts", dirs_exist_ok=True)

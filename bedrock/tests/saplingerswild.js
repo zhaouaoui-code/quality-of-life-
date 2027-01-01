@@ -20,6 +20,7 @@ async function visit(dimension, middle, look) {
     try {
         await look();
     } finally {
+        for (const saplinger of saplingersIn(dimension, middle)) saplinger.remove();
         world.tickingAreaManager.removeTickingArea("visit");
         await system.waitTicks(5);
     }
@@ -27,17 +28,20 @@ async function visit(dimension, middle, look) {
 
 const saplingersIn = (dimension, middle) => dimension.getEntities({ families: ["saplinger"] }).filter(({ location }) => Math.max(Math.abs(location.x - middle.x), Math.abs(location.z - middle.z)) < 80);
 
-/** Lets some of them appear, and checks each. */
+/** Lets some of them appear, and checks each at once: later it may be in the middle of a jump. */
 async function appear(t, dimension, middle, name) {
-    const found = {};
+    const found = {}, seen = new Set();
     for (let i = 0; i < 8; i++) {
         system.sendScriptEvent("quality_of_life:saplingers_spawn", JSON.stringify({ dimension: dimension.id, at: middle }));
         await system.waitTicks(2);
         const near = saplingersIn(dimension, middle);
         t.ok(near.length <= 2, `${name}: ${near.length} at once`);
-        if (near.length < 2) continue;
-        // Keeps the first one, for its plant
-        for (const saplinger of near.slice(found.any ? 0 : 1)) count(saplinger);
+        for (const saplinger of near.filter(({ id }) => !seen.has(id))) {
+            seen.add(saplinger.id);
+            count(saplinger);
+            // Keeps the first one, for its plant
+            if (near.length > 1) saplinger.remove();
+        }
     }
     function count(saplinger) {
         const kind = saplinger.typeId.replace("quality_of_life:", "").replace("_saplinger", "");
@@ -48,11 +52,8 @@ async function appear(t, dimension, middle, name) {
         t.ok(LIVES[kind].test(biome), `${name}: a ${kind} saplinger in ${biome}`);
         t.ok((GROUND[kind] ?? /grass_block|dirt|podzol|moss_block|mud|mycelium/).test(ground), `${name}: it stands on ${ground}`);
         t.ok(Math.hypot(x - middle.x, z - middle.z) < 55, `${name}: too far away`);
-        saplinger.remove();
     }
-    const [last] = saplingersIn(dimension, middle);
-    if (last) found[`last ${last.typeId.slice(16)}`] = 1;
-    return { found, last };
+    return { found, last: saplingersIn(dimension, middle)[0] };
 }
 
 /** Feeds one in its forest, and counts what grew. */
@@ -92,7 +93,6 @@ test("forests", async (t) => {
             const { found, last } = await appear(t, overworld, middle, biome);
             t.log(biome, middle, found, last ? overworld.getBiome(last.location).id : "nothing came");
             if (last) await plantOf(t, overworld, last, biome);
-            for (const saplinger of saplingersIn(overworld, middle)) saplinger.remove();
         });
     }
 }, { ticks: 20000, alone: true });
@@ -111,7 +111,6 @@ test("the Nether and the End", async (t) => {
                 const { found, last } = await appear(t, nether, middle, kind);
                 t.log(kind, middle, found, last ? nether.getBiome(last.location).id : "nothing came");
                 if (last) await plantOf(t, nether, last, `${kind}${y}`);
-                for (const saplinger of saplingersIn(nether, middle)) saplinger.remove();
             });
         }
     }
@@ -139,7 +138,6 @@ test("the Nether and the End", async (t) => {
             else if (last) outside++;
             t.log("end", middle, end.getBiome(middle).id, found);
             if (last) await plantOf(t, end, last, `end${x}`);
-            for (const saplinger of saplingersIn(end, middle)) saplinger.remove();
         });
     }
     // Some places out there are almost empty
