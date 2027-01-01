@@ -546,13 +546,19 @@ public class GoatPlaythroughTest extends Playthrough {
 		context.getInput().pressKey(InputConstants.KEY_F1);
 		this.frames = 0;
 
-		for (int i = 0; i < 170; i++) {
+		// Until everybody is in the water for the client as well.
+		for (int i = -8; i < 170; i++) {
 			// Nobody else would notice that they are in the water.
 			server(level -> {
 				herder.doTick();
 				herder.snapTo(pos.x, pos.y, pos.z, -90.0F, 0.0F);
 			});
-			roll("goat-in-lake", 1);
+
+			if (i < 0) {
+				context.waitTick();
+			} else {
+				roll("goat-in-lake", 1);
+			}
 		}
 
 		context.getInput().pressKey(InputConstants.KEY_F1);

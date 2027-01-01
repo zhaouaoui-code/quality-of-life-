@@ -459,7 +459,7 @@ have a full bucket from an older version, right-click the ground to put the vill
   - It follows you like a wolf and turns up next to you when it falls too far behind. While you are in another dimension, it stays behind and waits for you. Right-click it with an empty hand to let it stay where it is, and again to take it along.
   - It rams your enemies: whoever attacks you or your goat, whomever you attack, and monsters within 10 blocks that it can see and reach, creepers too. It lowers its head, runs up and
     throws them far away for 6 damage, or 3 if it is a kid. Then it comes back to you and rests for 4 seconds. What it kills drops experience, as with wolves. A goat that stays doesn't fight, and one on a lead
-    only rams what comes within 6 blocks of whoever holds it.
+    only rams what comes within 6 blocks of whoever holds it. In deep water it is slow, and only rams what comes near.
   - You, villagers, iron golems and your other pets are always safe from it, and so are other players, unless you hit them first where players can fight each other. It leaves mobs that are only
     dangerous when somebody provokes them alone, monsters with a name or a lead or in a boat or minecart, and the pets and horses of other players, unless they attack you or the goat.
   - It doesn't ram zombie villagers that are weak or being cured. Before that they are enemies like all others, so tell your goat to stay when you want to cure one.

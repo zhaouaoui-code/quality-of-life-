@@ -39,6 +39,7 @@ import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.behavior.AnimalMakeLove;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
 import net.minecraft.world.entity.animal.equine.AbstractHorse;
 import net.minecraft.world.entity.animal.goat.Goat;
 import net.minecraft.world.entity.animal.wolf.Wolf;
@@ -52,6 +53,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
@@ -1071,8 +1073,16 @@ public class GoatTest {
 		Goat goat = tameGoat(helper, owner, 2.5, 5.5);
 		goat.snapTo(helper.absoluteVec(new Vec3(2.5, 3.0, 5.5)));
 		// It would sink without a will of its own.
-		Mob drowned = dummy(helper, EntityTypes.DROWNED, 7.5, 2.2, 5.5);
+		Mob drowned = dummy(helper, EntityTypes.DROWNED, 5.5, 2.2, 5.5);
 		drowned.setNoGravity(true);
+		helper.runAfterDelay(1, () -> {
+			for (double x : new double[] {5.5, 6.5, 7.5, 9.5}) {
+				GroundPathNavigation scout = new GroundPathNavigation(goat, helper.getLevel());
+				scout.setCanFloat(true);
+				Path path = scout.createPath(helper.absolutePos(BlockPos.containing(x, 2.2, 5.5)), 1);
+				System.out.println("GOATS measured: a way through water from " + helper.relativeVec(goat.position()) + " to " + x + ": " + (path == null ? null : path.canReach() + " to " + helper.relativePos(path.getEndNode().asBlockPos())));
+			}
+		});
 		whenRammed(helper, drowned, 20, damage -> {
 			System.out.println("GOATS measured: a drowned in a lake lost " + damage + " at tick " + helper.getTick() + " and is at " + helper.relativeVec(drowned.position()));
 			finish(helper, owner);
