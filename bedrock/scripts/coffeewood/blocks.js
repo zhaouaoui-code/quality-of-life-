@@ -2,6 +2,7 @@
 import { Direction } from "@minecraft/server";
 import { drop } from "../lib/items.js";
 import { playSound } from "../lib/places.js";
+import { STAIRS } from "./kinds.js";
 
 /** @typedef {import("@minecraft/server").Block} Block */
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
@@ -45,12 +46,32 @@ export const change = (block, states) => block.setPermutation(changed(block.perm
 /** @param {Block} block @param {string} sound @param {number} [pitch] */
 export const sound = (block, sound, pitch = 0.9 + Math.random() * 0.1) => playSound(block.dimension, sound, block.center(), { pitch });
 
+/** In the order in which somebody turns to the right. */
+export const AROUND = [Direction.North, Direction.East, Direction.South, Direction.West];
+/** @param {Direction} way */
+export const toRight = (way) => /** @type {Direction} */ (AROUND[(AROUND.indexOf(way) + 1) % 4]);
+/** @param {Direction} way */
+export const toLeft = (way) => /** @type {Direction} */ (AROUND[(AROUND.indexOf(way) + 3) % 4]);
+/** The way that a block looks. @param {Block | BlockPermutation} from */
+export function facing(from) {
+    const name = stateOf(from, "minecraft:cardinal_direction");
+    return /** @type {Direction} */ (AROUND.find((way) => way.toLowerCase() === name));
+}
+
+/** A ray takes our own stairs for a full block. @param {Block} stairs @param {Direction} side */
+function isWholeStairs(stairs, side) {
+    if (!AROUND.includes(side)) return side === (stateOf(stairs, "minecraft:vertical_half") === "top" ? Direction.Up : Direction.Down);
+    const corner = stateOf(stairs, "minecraft:corner"), back = facing(stairs);
+    return !/^outer/.test(`${corner}`) && (side === back || (corner === "inner_left" && side === toLeft(back)) || (corner === "inner_right" && side === toRight(back)));
+}
+
 /** How near to the middle a side is looked at, so that a door or a button on it is not in the way. */
 const NEAR_MIDDLE = 0.2;
 
 /** Whether a side of a block is whole, so that something can be attached to it. @param {Block | undefined} block @param {Direction} side */
 export function isWhole(block, side) {
     if (!block || block.isAir || block.isLiquid) return false;
+    if (block.typeId === STAIRS) return isWholeStairs(block, side);
     const step = STEP[side], middle = block.center(), axis = step.x ? "x" : step.y ? "y" : "z";
     const end = Math.floor(middle[axis]) + (step[axis] > 0 ? 1 : 0);
     const [across, along] = /** @type {("x" | "y" | "z")[]} */ (["x", "y", "z"]).filter((one) => one !== axis);

@@ -57,8 +57,10 @@ function fall(block) {
 }
 
 /** @type {import("@minecraft/server").BlockCustomComponent} */
-export const leaves = {
-    onBreak: loosen,
+export const leaves = { onBreak: loosen };
+
+/** @type {import("@minecraft/server").BlockCustomComponent} */
+export const looseLeaves = {
     onTick: ({ block, dimension }) => {
         let unknown = false;
         const held = search(dimension, block.location, (found) => {

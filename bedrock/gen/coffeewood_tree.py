@@ -74,7 +74,7 @@ def leaves(pack):
         full("coffee_leaves"): {},
     }, states={"natural": [False, True], "loose": [False, True]}, sound="grass", hidden=True,
         # Nothing is asked of leaves before a log or a leaf beside them is gone
-        permutations=[(loose, {"tick": {"interval_range": [60, 900], "looping": True}})])
+        permutations=[(loose, {"tick": {"interval_range": [60, 900], "looping": True}, full("loose_coffee_leaves"): {}})])
     pack.item("coffee_leaves", {
         "block_placer": {"block": full("coffee_leaves"), "replace_block_item": True, "aligned_placement": True},
         "compostable": {"composting_chance": 30},

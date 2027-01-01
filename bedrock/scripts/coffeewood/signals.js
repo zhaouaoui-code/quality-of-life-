@@ -42,6 +42,7 @@ export const button = {
         if (!stateOf(block, "pressed")) press(block);
     },
     onNamedTick: ({ block }) => {
+        // A piston may have taken its place meanwhile
         if (!stateOf(block, "pressed")) return;
         if (block.dimension.getEntitiesAtBlockLocation(block.location).some(({ typeId }) => ARROWS.has(typeId))) {
             press(block);
@@ -72,8 +73,9 @@ export const plate = {
         if (!holdsPlate(block)) popOff(block);
     },
     onTick: ({ block }) => {
-        const pressed = block.dimension.getEntitiesAtBlockLocation(block.location).length > 0;
-        if (pressed === stateOf(block, "pressed")) return;
+        const before = stateOf(block, "pressed"), pressed = block.dimension.getEntitiesAtBlockLocation(block.location).length > 0;
+        // A piston may have taken its place meanwhile
+        if (before === undefined || pressed === before) return;
         change(block, { pressed });
         sound(block, `click_${pressed ? "on" : "off"}.wooden_pressure_plate`, 1);
     },

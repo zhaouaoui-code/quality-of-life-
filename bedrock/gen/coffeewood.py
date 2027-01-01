@@ -79,6 +79,7 @@ def whole(pack, **pictures):
         "geometry": "minecraft:geometry.full_block",
         "material_instances": {side if side != "side" else "*": {"texture": texture(pack, name)} for side, name in pictures.items()},
         "redstone_conductivity": {"redstone_conductor": True},
+        "light_dampening": 15,
     }
 
 
@@ -129,7 +130,7 @@ def stairs(pack):
 
 def slab(pack):
     """Two of them in one place are one block that is full."""
-    look = shaped(pack, "coffee_slab", models.slab())
+    look = {**shaped(pack, "coffee_slab", models.slab()), "light_dampening": 1}
     look["geometry"] = {"identifier": look["geometry"], "bone_visibility": {half: f"{state('double')} || {HALF} == '{half}'" for half in ("bottom", "top")}}
     loot = "loot_tables/quality_of_life/blocks/coffee_double_slab.json"
     pack.behavior(loot, {"pools": [{"rolls": 1, "entries": [{"type": "item", "name": full("coffee_slab"), "functions": [{"function": "set_count", "count": 2}]}]}]})
@@ -200,7 +201,6 @@ def gate(pack):
         full("coffee_fence_gate"): {},
     }, block_tags=["wood", "one_way_collidable"], states={"open": [False, True], "powered": [False, True], "in_wall": [False, True]},
         traits={"minecraft:placement_direction": {"enabled_states": ["minecraft:cardinal_direction"]}}, permutations=[
-            (low, {"selection_box": area([0, 0, 6], [16, 13, 10])}),
             (opened, {"collision_box": False}),
             # Fences hold on to its posts
             (f"{FACING} == 'north' || {FACING} == 'south'", {"connection_rule": {"accepts_connections_from": "all", "enabled_directions": ["west", "east"]}}),

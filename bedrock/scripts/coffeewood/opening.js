@@ -1,22 +1,11 @@
 // The door, the trapdoor and the fence gate: they open by hand and with redstone.
 import { Direction } from "@minecraft/server";
-import { beside, change, changed, isWhole, popOff, sound, stateOf } from "./blocks.js";
+import { AROUND, beside, change, changed, facing, isWhole, popOff, sound, stateOf, toLeft, toRight } from "./blocks.js";
 
 /** @typedef {import("@minecraft/server").Block} Block */
 /** @typedef {import("@minecraft/server").Player} Player */
 /** @typedef {import("@minecraft/server").BlockCustomComponent} BlockCustomComponent */
 
-/** In the order in which somebody turns to the right. */
-const AROUND = [Direction.North, Direction.East, Direction.South, Direction.West];
-/** @param {Direction} way */
-const toRight = (way) => /** @type {Direction} */ (AROUND[(AROUND.indexOf(way) + 1) % 4]);
-/** @param {Direction} way */
-const toLeft = (way) => /** @type {Direction} */ (AROUND[(AROUND.indexOf(way) + 3) % 4]);
-/** @param {Block | import("@minecraft/server").BlockPermutation} from @returns {Direction} the way that it looks */
-function facing(from) {
-    const name = /** @type {string} */ (stateOf(from, "minecraft:cardinal_direction"));
-    return /** @type {Direction} */ (AROUND.find((way) => way.toLowerCase() === name));
-}
 /** The way that somebody looks. @param {Player} player */
 const wayOf = (player) => /** @type {Direction} */ (AROUND[(Math.round(player.getRotation().y / 90) + 6) % 4]);
 
@@ -68,13 +57,14 @@ export const gate = {
     onRedstoneUpdate: ({ block }) => followSignal(block, "fence_gate"),
 };
 
+const IS_DOOR = /_door$/;
 /** Where the hinge of a new door is: at a wall, or where it makes a double door with the one beside it. @param {Block} block @param {Direction} way */
 function findHinge(block, way) {
     const above = block.above();
     /** @param {Direction} side */
     const look = (side) => {
         const beneath = beside(block, side), over = above && beside(above, side);
-        return { walls: [beneath, over].filter((other) => other && isWhole(other, toRight(toRight(side)))).length, door: beneath?.typeId === block.typeId || /door$/.test(beneath?.typeId ?? "") && !/trapdoor$/.test(beneath?.typeId ?? "") };
+        return { walls: [beneath, over].filter((other) => other && isWhole(other, toRight(toRight(side)))).length, door: IS_DOOR.test(beneath?.typeId ?? "") };
     };
     const left = look(toLeft(way)), right = look(toRight(way));
     return (left.door && !right.door) || right.walls > left.walls ? "right" : "left";
