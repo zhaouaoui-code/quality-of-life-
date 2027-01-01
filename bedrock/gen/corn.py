@@ -140,9 +140,11 @@ def recipes(pack):
     for bundle in BUNDLES:
         pack.shaped("unpopped_popcorn_bag" if bundle == "bundle" else f"unpopped_popcorn_bag_from_{bundle}", ["KKK", "KBK", "KKK"], {"K": full("corn_kernels"), "B": bundle}, "unpopped_popcorn_bag",
                     unlock=[{"item": full("corn_kernels")}] if bundle == "bundle" else [{"item": f"minecraft:{bundle}"}])
-    pack.behavior("recipes/butter.json", {"format_version": "1.20.10", "minecraft:recipe_shapeless": {
-        "description": {"identifier": full("butter")}, "tags": ["crafting_table"], "ingredients": [{"item": "minecraft:milk_bucket"}], "unlock": [{"item": "minecraft:milk_bucket"}],
+    # Only recipes with a pattern can give two things, as that of a cake
+    pack.behavior("recipes/butter.json", {"format_version": "1.20.10", "minecraft:recipe_shaped": {
+        "description": {"identifier": full("butter")}, "tags": ["crafting_table"], "pattern": ["M"], "key": {"M": {"item": "minecraft:milk_bucket"}}, "unlock": [{"item": "minecraft:milk_bucket"}],
         "result": [{"item": full("butter"), "count": 4}, {"item": "minecraft:bucket"}]}})
+    pack.name(f"{NS}.full_bundle_in_crafter", "Careful: when a crafter makes something of a full bundle, what is in the bundle is lost. Empty it first!")
     for bag in ("popcorn_bag", "unpopped_popcorn_bag"):
         pack.shapeless(bag.replace("popcorn", "buttered_popcorn") + ("" if bag.startswith("unpopped") else "_from_popcorn_bag"), [full(bag), full("butter")], bag.replace("popcorn", "buttered_popcorn"))
     for bag in ("popcorn_bag", "buttered_popcorn_bag"):

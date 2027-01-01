@@ -123,7 +123,7 @@ export function* build(dimension, plan) {
     hay(inRoom(-ROOM, 2, -ROOM));
     hay(inRoom(ROOM, 1, -ROOM));
     lantern(inRoom(ROOM, 2, -ROOM), maze.door);
-    hay(inRoom(-ROOM, 1, 0));
+    hay(inRoom(1 - ROOM, 1, -ROOM));
     // A scarecrow
     const body = inRoom(0, 2, 0), fence = `minecraft:${wood}_fence`;
     things.put(inRoom(0, 1, 0), fence);
@@ -133,7 +133,7 @@ export function* build(dimension, plan) {
         const arm = { ...inRoom(side, 2, 0), y: body.y };
         things.put(arm, fence, { [`minecraft:connection_${sideOf({ x: body.x - arm.x, z: body.z - arm.z })}`]: true });
     }
-    const barrel = inRoom(ROOM, 1, 0);
+    const barrel = inRoom(ROOM, 1, 1);
     if (blockAt(dimension, barrel)?.typeId !== "minecraft:barrel") things.put(barrel, "minecraft:barrel", { facing_direction: 1 });
     things.write(dimension);
     fill(dimension, barrel, dice);

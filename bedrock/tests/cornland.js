@@ -169,7 +169,7 @@ const WORDS = 900;
 export async function dump(t, name, from, to) {
     const kinds = [], numbers = new Map(), dimension = overworld();
     let words = "";
-    console.info(`[CORN] begin ${name} ${from.x} ${from.y} ${from.z} ${to.x} ${to.y} ${to.z}`);
+    console.info(`[CORN] ${name} begin ${from.x} ${from.y} ${from.z} ${to.x} ${to.y} ${to.z}`);
     for (let x = from.x; x <= to.x; x++) {
         for (let z = from.z; z <= to.z; z++) {
             let last = "", count = 0;
@@ -193,12 +193,12 @@ export async function dump(t, name, from, to) {
             words += ",";
         }
         while (words.length > WORDS) {
-            console.info(`[CORN] ${words.slice(0, WORDS)}|`);
+            console.info(`[CORN] ${name} ${words.slice(0, WORDS)}|`);
             words = words.slice(WORDS);
         }
         await t.wait(1);
     }
-    console.info(`[CORN] ${words}|`);
-    for (const [i, kind] of kinds.entries()) console.info(`[CORN] kind ${i} ${kind}`);
-    console.info(`[CORN] end ${name}`);
+    console.info(`[CORN] ${name} ${words}|`);
+    for (const [i, kind] of kinds.entries()) console.info(`[CORN] ${name} kind ${i} ${kind}`);
+    console.info(`[CORN] ${name} end`);
 }

@@ -1,0 +1,53 @@
+# Corn, popcorn and the corn maze
+
+## Corn mazes
+
+Beside most villages of **plains** and **forests** (taiga, where the houses are made of spruce) there is a **corn maze**, if nobody has explored the land yet. That is where you get your first corn.
+
+- It is 25 x 25 blocks large and 3 blocks high, and every one has other ways. The entrance looks towards the village, between two hay bales with jack o'lanterns on them.
+- In the middle is a little room with a scarecrow and a **barrel**: 3 to 6 corn, 1 to 3 popcorn bags, 1 to 3 butter, some wheat seeds, maybe a few emeralds, and 1 time in 4 a buttered popcorn bag.
+- There is more than one way to the middle. Jack o'lanterns stand in some of the dead ends.
+- 1 of 6 blocks of corn at the height of your eyes has **ears** on it. Each gives 1 corn, so there are about 35 in a whole maze. They don't grow back.
+- If there is no level ground beside the houses, the village has no maze. Villages in the snow, in deserts and in savannas never have one.
+- With cheats on, `/quality_of_life:cornmaze` (or `/cornmaze`) brings you to the entrance of the nearest one. This takes a few seconds, because the land has to be made first.
+
+## What you make of it
+
+| What | How | Hunger |
+| --- | --- | --- |
+| **Corn** | From mazes, and from your own field | 2 |
+| 12 **Corn Kernels** | 1 corn | |
+| 4 **Butter** | A milk bucket. You get the empty bucket back | 1 |
+| **Unpopped Popcorn Bag** | 8 corn kernels around an empty bundle of any color | |
+| **Popcorn Bag** | Bake an unpopped bag in a furnace, a smoker or over a campfire | 4 |
+| **Unpopped Buttered Popcorn Bag** | An unpopped bag and a butter | |
+| **Buttered Popcorn Bag** | Bake an unpopped buttered bag, or put butter on a popped one | 6 |
+
+- A buttered popcorn bag fills you up a little more than a baked potato.
+- When you have eaten a bag, you get the **empty bundle back**.
+- Bags stack to 16. In a furnace one takes 10 seconds, in a smoker 5 and over a campfire 30.
+- Corn and kernels can also go into a composter.
+
+## Your own field
+
+Plant **corn kernels** on farmland. Corn grows as fast as wheat, in 6 steps, and likes water, light and bone meal just as much.
+
+- From the fourth step on it is **2 blocks high**. If there is something above it, it stays small.
+- Ripe corn has yellow ears at the top. It gives 1 corn, and 1 time in 3 a second one. Fortune gives more.
+- Both halves break together. If it isn't ripe yet, you only get 1 kernel back.
+
+## Corn stalks
+
+The walls of a maze are made of **corn stalks**. Nobody walks through them, but they break at once, and they burn like leaves.
+
+- With **shears** or Silk Touch you get the stalks themselves, also those above the one that you break. So you can build a maze of your own.
+- They stand on soil and on each other, 3 blocks high at most. They don't grow, and those that you put up have no ears.
+
+## Different from Java
+
+- Mazes are not built together with the land, but a moment later, as soon as somebody is within 320 blocks of a village. So on a new world that starts right beside a village you may see one appear. It stays at least 40 blocks away from everybody.
+- The command is `/quality_of_life:cornmaze` or `/cornmaze`, because on Bedrock nothing can be added to `/teleport` and `/locate`.
+- A recipe of Bedrock can't ask for an empty bundle. So if you put a full one between the kernels at a crafting table, you get the bag, and everything that was in the bundle comes back into your inventory.
+- An unpopped popcorn bag doesn't fit into a bundle. The other bags do.
+- In creative mode you also get a bundle when you eat a bag, as you get a bowl for a stew.
+- In creative mode one bone meal makes corn ripe at once, as for all plants on Bedrock.

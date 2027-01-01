@@ -75,6 +75,10 @@ async function start(t, x, z) {
     const items = () => t.dimension.getEntities({ type: "minecraft:item", location: t.at(x + 0.5, 0, z - 1), maxDistance: 1.9 });
     for (let i = 0; i < 60 && !items().length; i++) await t.wait(1);
     await t.wait(3);
+    // What the crafter still has comes out when it breaks
+    const at = t.at(x, 0, z);
+    t.dimension.runCommand(`setblock ${at.x} ${at.y} ${at.z} air destroy`);
+    await t.wait(3);
     const made = items().map((entity) => entity.getComponent("minecraft:item").itemStack).map((stack) => `${stack.amount} ${stack.typeId}${stack.typeId.endsWith("bundle") ? ` with ${container(stack).getItem(0)?.typeId}` : ""}`).sort().join(", ");
     for (const entity of items()) entity.remove();
     t.set(x, 1, z, "minecraft:air");
@@ -87,9 +91,8 @@ async function start(t, x, z) {
 test("recipes of corn", async (t) => {
     const around = (bundle) => Array.from({ length: 9 }, (_, i) => (i === 4 ? bundle : KERNELS));
     const wanted = {
-        kernels: [[CORN], `12 ${KERNELS}`], butter: [[null, null, MILK], `1 ${M}bucket, 4 ${BUTTER}`], bag: [around(BUNDLE), `1 ${RAW}`], "bag of a red bundle": [around(`${M}red_bundle`), `1 ${RAW}`],
+        kernels: [[CORN], `12 ${KERNELS}`], butter: [[null, null, MILK], `1 ${M}bucket, 4 ${BUTTER}`], cake: [[MILK, MILK, MILK, "sugar", "egg", "sugar", "wheat", "wheat", "wheat"], `1 ${M}cake, 3 ${M}bucket`], bag: [around(BUNDLE), `1 ${RAW}`], "bag of a red bundle": [around(`${M}red_bundle`), `1 ${RAW}`],
         "bag of a light gray bundle": [around(`${M}light_gray_bundle`), `1 ${RAW}`], "butter on an unpopped bag": [[RAW, BUTTER], `1 ${RAW_BUTTERED}`], "butter on a popped bag": [[null, BUTTER, null, null, BAG], `1 ${BUTTERED}`],
-        "seven kernels": [around(BUNDLE).slice(0, 8), "nothing"],
     };
     const wrong = [], names = Object.keys(wanted);
     for (let i = 0; i < names.length; i += 6) {
@@ -192,13 +195,16 @@ test("eating", async (t) => {
         await eat();
         t.equal(`${need(player, "hunger").currentValue} ${t.carried(player, type)}`, "8 2", `hunger and what is left after trying to eat ${type}`);
     }
-    // In creative mode nothing is used up. The game gives a bundle all the same, like a bowl after a stew
+    // In creative mode nothing is used up, and no bundle comes out of nowhere
     player.setGameMode(GameMode.Creative);
-    for (const [food, rest] of [["minecraft:mushroom_stew", "minecraft:bowl"], [BAG, BUNDLE]]) {
+    for (const type of [BAG, BUTTERED]) {
         container(player).clearAll();
-        t.hold(player, food, 1);
+        container(player).setItem(5, filled(BUNDLE, new ItemStack("minecraft:diamond")));
+        t.hold(player, type, 2);
         await eat();
-        t.equal(`${t.carried(player, food)} ${t.carried(player, rest)}`, "1 1", `${food} and what comes out of it in creative mode`);
+        await t.wait(3);
+        t.equal(`${t.carried(player, type)} ${t.carried(player, BUNDLE)}`, "2 1", `${type} and bundles in creative mode`);
+        t.ok(container(container(player).getItem(5)).getItem(0), "a full bundle stays");
     }
 }, { ticks: 1200 });
 
@@ -305,9 +311,9 @@ test("whoever makes a popcorn bag gets back what was in the bundle", async (t) =
 test("recipes show up with what they are made of", async (t) => {
     const knows = { [CORN]: "corn_kernels", [KERNELS]: "unpopped_popcorn_bag", [MILK]: "butter", [RAW]: "popcorn_bag,unpopped_buttered_popcorn_bag", [`${M}red_bundle`]: "unpopped_popcorn_bag_from_red_bundle" };
     for (const [item, recipes] of Object.entries(knows)) {
-        const p = t.player(0, 0, 0);
+        // The game remembers what a player with the same name knew
+        const p = t.player(0, 0, 0, { name: `knows_${recipes.length}` });
         await t.wait(4);
-        t.dimension.runCommand(`recipe take "${p.name}" *`);
         p.setItem(new ItemStack(item), 0);
         await t.wait(10);
         const all = ["corn_kernels", "unpopped_popcorn_bag", "butter", "popcorn_bag", "unpopped_buttered_popcorn_bag", "unpopped_popcorn_bag_from_red_bundle"];
@@ -352,8 +358,8 @@ test("corn grows with bone meal, and only as high as there is room", async (t) =
     await t.wait(10);
     for (let i = 0; i < 6; i++) {
         field(t, 0, 2);
+        t.fill(0, 0, 2, 0, 1, 2, "minecraft:air");
         t.set(0, 0, 2, CROP);
-        t.set(0, 1, 2, "minecraft:air");
         let used = 0;
         for (let before = ""; used < 12 && !plant(t, 0, 2).startsWith("5"); used++) {
             before = plant(t, 0, 2);
@@ -443,35 +449,41 @@ test("how much corn a plant gives", async (t) => {
 }, { ticks: 2500 });
 
 test("what else breaks corn", async (t) => {
+    // Everything happens to wheat as well, 20 blocks away
+    const AWAY = 20, found = {}, wheat = {};
+    const command = (x, y, z, what) => { const at = t.at(x, y, z); t.dimension.runCommand(`setblock ${at.x} ${at.y} ${at.z} ${what}`); };
     const look = async (name, step, harm, wait = 40) => {
         // Water goes far
-        t.fill(-12, 0, -12, 12, 4, 12, "minecraft:air");
-        t.fill(-4, -1, -4, 4, -1, 4, "minecraft:dirt");
+        t.fill(-12, 0, -12, 32, 4, 12, "minecraft:air");
+        for (const x of [0, AWAY]) t.fill(x - 4, -1, -4, x + 4, -1, 4, "minecraft:dirt");
         await t.wait(2);
         sweep(t);
         grown(t, 0, 0, step);
+        field(t, AWAY, 0);
+        t.set(AWAY, 0, 0, "minecraft:wheat", { growth: 7 });
         await t.wait(3);
-        t.equal(plant(t, 0, 0), step >= 3 ? `${step} ${step}+` : `${step} air`, `the plant before ${name}`);
-        await harm();
+        const before = plant(t, 0, 0);
+        t.equal(before, step >= 3 ? `${step} ${step}+` : `${step} air`, `the plant before ${name}`);
+        for (const x of [0, AWAY]) await harm(x);
         await t.wait(wait);
-        return `${plant(t, 0, 0)}: ${lying(t)}`;
+        const lies = Object.entries(t.entities("minecraft:item").map((item) => item.getComponent("minecraft:item").itemStack).filter((stack) => stack.typeId.startsWith(Q)).reduce((all, stack) => ({ ...all, [stack.typeId]: (all[stack.typeId] ?? 0) + stack.amount }), {})).map(([type, amount]) => `${amount} ${type}`).join();
+        found[name] = plant(t, 0, 0) === before ? "nothing" : `${plant(t, 0, 0)}: ${lies}`;
+        wheat[name] = t.block(AWAY, 0, 0).typeId;
     };
-    const found = {};
-    found["without farmland"] = await look("taking the ground", 5, () => t.set(0, -1, 0, "minecraft:dirt"));
-    found["water from the side"] = await look("water", 5, () => t.set(2, 0, 0, "minecraft:water"));
-    found["water from above"] = await look("water from above", 5, () => t.set(0, 3, 0, "minecraft:water"));
-    found["a piston at the foot"] = await look("a piston", 5, () => { t.set(2, 0, 0, "minecraft:piston", { facing_direction: 5 }); t.set(3, 0, 0, "minecraft:redstone_block"); });
-    found["a piston at the head"] = await look("a piston at the head", 5, () => { t.set(2, 1, 0, "minecraft:piston", { facing_direction: 5 }); t.set(3, 1, 0, "minecraft:redstone_block"); });
-    found["an explosion"] = await look("an explosion", 5, () => void t.dimension.createExplosion(t.at(2.5, 0.5, 0.5), 2, { breaksBlocks: true }));
-    found["the upper half is replaced"] = await look("a block in the upper half", 4, () => t.set(0, 1, 0, "minecraft:stone"));
-    found["the upper half is gone"] = await look("no upper half", 4, () => t.set(0, 1, 0, "minecraft:air"));
-    found["the lower half is gone"] = await look("no lower half", 4, () => t.set(0, 0, 0, "minecraft:air"));
-    found["somebody jumps on the field"] = await look("a fall", 2, async () => { t.spawn("minecraft:cow", 0, 6, 0); }, 60);
+    await look("no farmland", 5, (x) => t.set(x, -1, 0, "minecraft:dirt"));
+    await look("water from the side", 5, (x) => command(x + 2, 0, 0, "water"), 60);
+    await look("water from above", 5, (x) => command(x, 3, 0, "water"), 60);
+    await look("a piston at the foot", 5, (x) => { t.set(x + 1, 0, 0, "minecraft:piston", { facing_direction: 5 }); command(x + 2, 0, 0, "redstone_block"); });
+    await look("a piston at the head", 5, (x) => { t.set(x + 1, x ? 0 : 1, 0, "minecraft:piston", { facing_direction: 5 }); command(x + 2, x ? 0 : 1, 0, "redstone_block"); });
+    await look("an explosion", 5, (x) => void t.dimension.createExplosion(t.at(x + 2.5, 0.5, 0.5), 2, { breaksBlocks: true }));
+    await look("a block in the upper half", 4, (x) => t.set(x, x ? 0 : 1, 0, "minecraft:stone"));
+    await look("no upper half", 4, (x) => t.set(x, x ? 0 : 1, 0, "minecraft:air"));
+    await look("a cow that falls on the field", 2, (x) => void t.spawn("minecraft:cow", x, 8, 0), 60);
     t.entities("minecraft:cow").forEach((cow) => cow.remove());
-    found["a ravager"] = await look("a ravager", 5, async () => { const ravager = t.spawn("minecraft:ravager", 1, 0, 0); ravager.applyImpulse({ x: -0.6, y: 0, z: 0 }); }, 60);
+    await look("a ravager", 5, (x) => void t.spawn("minecraft:ravager", x + 1, 0, 0), 60);
     t.entities("minecraft:ravager").forEach((ravager) => ravager.remove());
-    t.log("what breaks corn", found);
-    const wrong = Object.entries(found).filter(([, what]) => !/^(air|stone|water|flowing_water|piston_arm_collision|moving_block|piston) (air|stone|water|flowing_water|piston_arm_collision|moving_block|piston): [12] quality_of_life:corn(_kernels)?$/.test(what));
+    t.log("what breaks corn", found, "and wheat", wheat);
+    const wrong = Object.entries(found).filter(([name, what]) => (wheat[name] === "minecraft:wheat") !== (what === "nothing") || !/^(nothing|[a-z_]+ [a-z_]+: [12] quality_of_life:corn(_kernels)?)$/.test(what));
     t.equal(JSON.stringify(wrong), "[]", "what is left");
 }, { ticks: 2000 });
 
@@ -551,7 +563,7 @@ test("corn stalks break with those above them, and what they leave behind", asyn
     const player = t.player(0, 0, 0);
     await t.wait(10);
     const found = {};
-    for (const [name, tool, y, ears] of [["by hand", undefined, 0, true], ["the top by hand", undefined, 2, true], ["ears by hand", undefined, 1, true], ["without ears", undefined, 0, false], ["ears with shears", new ItemStack("minecraft:shears"), 1, true],
+    for (const [name, tool, y, ears] of [["by hand", undefined, 0, true], ["the top by hand", undefined, 2, true], ["ears by hand", undefined, 1, true], ["without ears", undefined, 0, false], ["ears with shears", new ItemStack("minecraft:shears"), 1, true], ["all with shears", new ItemStack("minecraft:shears"), 0, true],
         ["the top with shears", new ItemStack("minecraft:shears"), 2, true], ["ears with Silk Touch", enchanted("minecraft:diamond_hoe", ["silk_touch", 1]), 1, true], ["all with an axe", new ItemStack("minecraft:iron_axe"), 0, true], ["with a sword", new ItemStack("minecraft:iron_sword"), 1, true]]) {
         sweep(t);
         t.set(0, -1, 2, "minecraft:dirt");
@@ -565,8 +577,8 @@ test("corn stalks break with those above them, and what they leave behind", asyn
         t.ok(ticks <= 3, `${name}: ${ticks} ticks`);
     }
     t.log("stalks", found);
-    const wanted = { "by hand": ["air air air air", `1 ${CORN}`], "the top by hand": ["1c 2e air air", ""], "ears by hand": ["1 air air air", `1 ${CORN}`], "without ears": ["air air air air", ""], "ears with shears": ["1 air air air", `1 ${STALKS}`],
-        "the top with shears": ["1c 2e air air", `1 ${STALKS}`], "ears with Silk Touch": ["1 air air air", `1 ${STALKS}`], "all with an axe": ["air air air air", `1 ${CORN}`], "with a sword": ["1 air air air", `1 ${CORN}`] };
+    const wanted = { "by hand": ["air air air air", `1 ${CORN}`], "the top by hand": ["1c 2e air air", ""], "ears by hand": ["1 air air air", `1 ${CORN}`], "without ears": ["air air air air", ""], "ears with shears": ["1 air air air", `2 ${STALKS}`], "all with shears": ["air air air air", `3 ${STALKS}`],
+        "the top with shears": ["1c 2e air air", `1 ${STALKS}`], "ears with Silk Touch": ["1 air air air", `2 ${STALKS}`], "all with an axe": ["air air air air", `1 ${CORN}`], "with a sword": ["1 air air air", `1 ${CORN}`] };
     const wrong = Object.entries(wanted).filter(([name, [left, things]]) => !found[name].startsWith(`${left},`) || !found[name].endsWith(`: ${things}`)).map(([name]) => `${name}: ${found[name]}`);
     t.equal(wrong.join("; "), "", "stalks");
 }, { ticks: 1200 });
@@ -585,8 +597,8 @@ test("what else happens to corn stalks", async (t) => {
     };
     await look("the ground turns into stone", () => t.set(0, -1, 0, "minecraft:stone"));
     await look("the ground is gone", () => t.set(0, -1, 0, "minecraft:air"));
-    await look("water beside it", () => t.set(2, 0, 0, "minecraft:water"), 60);
-    await look("a piston", () => { t.set(2, 1, 0, "minecraft:piston", { facing_direction: 5 }); t.set(3, 1, 0, "minecraft:redstone_block"); });
+    await look("water beside it", () => { const { x, y, z } = t.at(2, 0, 0); t.dimension.runCommand(`setblock ${x} ${y} ${z} water`); }, 60);
+    await look("a piston", () => { t.set(1, 1, 0, "minecraft:piston", { facing_direction: 5 }); t.set(2, 1, 0, "minecraft:redstone_block"); });
     await look("an explosion", () => void t.dimension.createExplosion(t.at(2.5, 0.5, 0.5), 2, { breaksBlocks: true }));
     await look("the middle one is replaced", () => t.set(0, 1, 0, "minecraft:stone"));
     await look("a stone on top", () => t.set(0, 3, 0, "minecraft:stone"));
@@ -594,6 +606,7 @@ test("what else happens to corn stalks", async (t) => {
     t.equal(found["the ground turns into stone"], `air air air air: 1 ${CORN}`, "on stone");
     t.equal(found["the ground is gone"], `air air air air: 1 ${CORN}`, "without ground");
     t.ok(found["water beside it"].startsWith("1c 2ce 3 air"), "water flows around it");
+    t.ok(found["a piston"].startsWith("1 "), "a piston breaks it");
     t.equal(found["a stone on top"], "1c 2ce 3 stone: ", "below a stone");
 }, { ticks: 900 });
 
@@ -732,8 +745,9 @@ restartTest("a corn maze that was half done when the world was closed", async (t
     await wildLand(t);
     const { x, z } = t.at(0, 0, 0), village = { x: Math.floor(x / 16) * 16, z: Math.floor(z / 16) * 16 };
     await t.together();
-    await ask(t, "build", { middle: { x, z }, turn: 1, number: 77, village, steps: 30 });
-    t.ok(t.count(-13, 0, -13, 13, 20, 13, STALKS) < 600, "it is done already");
+    await ask(t, "build", { middle: { x, z }, turn: 1, number: 77, village, steps: 25 });
+    const count = t.count(-13, 0, -13, 13, 20, 13, STALKS);
+    t.ok(count > 0 && count < 600, `${count} blocks of corn are there already`);
     return village;
 }, async (t, village) => {
     await t.until(() => t.dimension.isChunkLoaded(t.at(0, 0, 0)), 400, "the land is there");

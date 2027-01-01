@@ -91,6 +91,9 @@ test("a real player", async (t) => {
     await scene("a milk bucket", { 4: new ItemStack("minecraft:milk_bucket"), 20: undefined }, [["move", { moves: [[4, "grid 4", 1]] }], ["craft", { recipe: `${Q}butter`, makes: BUTTER, from: [["grid 4", 1]], to: 12, count: 4, more: ["minecraft:bucket", 13] }]], "bucket 1, butter 4");
     const full = Object.fromEntries(Array.from({ length: 36 }, (_, i) => [i, new ItemStack("minecraft:stone", 64)]));
     await scene("without any free slot", { ...full, 4: red(), 20: new ItemStack(KERNELS, 8) }, [into(4), craft(20)], `${ALL}, stone 2176, unpopped_popcorn_bag 1`);
+    t.set(1, 0, 1, "minecraft:crafter");
+    await scene("at a crafter", { 4: red(), 5: new ItemStack("minecraft:red_bundle"), 20: undefined }, [() => slots().setItem(5), ["show"], () => slots().setItem(4), ["show"]], "");
+    t.set(1, 0, 1, "minecraft:crafting_table");
     await scene("a bag into a bundle", { 4: red(), 6: bags(), 20: undefined }, [["bundle", { slot: 4 }], ["move", { moves: [[6, "in 2", 1]] }]], `${ALL}, red_bundle 1, unpopped_popcorn_bag 1`);
     t.equal(wrong.join("; "), "", "scenes");
     say("leave");

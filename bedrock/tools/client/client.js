@@ -152,7 +152,7 @@ client.on("text", (p) => {
     let text = String(p.message ?? "");
     try { text = JSON.parse(text).rawtext.map((one) => one.text).join(""); } catch { /* it is plain text */ }
     const found = /DO (\w+) ?(.*)/.exec(text);
-    if (!found) return;
+    if (!found) return say("reads", p.type, String(p.message).slice(0, 200));
     const [, what, how] = found;
     queue = queue.then(() => does[what](how ? JSON.parse(how) : {})).catch((e) => say("failed", what, String(e.stack).slice(0, 500)));
 });
