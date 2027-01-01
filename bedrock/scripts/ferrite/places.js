@@ -46,14 +46,30 @@ export function* placesAround(from, far, notNearer = 0) {
     return found.filter(({ away }) => away <= far && away >= notNearer).sort((a, b) => a.away - b.away);
 }
 
+/** How many letters a property can hold. */
+const LONGEST = 32767;
+/** A plan has hundreds of balls, so they are remembered as numbers only, in this order, and then whether it is a way in. @type {("x" | "y" | "z" | "wide" | "deep" | "high" | "low")[]} */
+const BALL = ["x", "y", "z", "wide", "deep", "high", "low"];
+
+/** @param {Half} half */
+const packed = ({ number, plan }) => ({ number, plan: { ...plan, balls: plan.balls.map((ball) => [...BALL.map((name) => ball[name]), ball.isWayIn ? 1 : 0]) } });
+/** @param {ReturnType<typeof packed>} half @returns {Half} */
+const unpacked = ({ number, plan }) => ({ number, plan: { ...plan, balls: plan.balls.map(([x, y, z, wide, deep, high, low, isWayIn]) => ({ x, y, z, wide, deep, high, low, ...(isWayIn && { isWayIn: true }) })) } });
+
 /** What is known about a place: a cave, one that is half done, or null if there is none. Undefined if nobody was there yet. @param {Place} place @returns {Cave | Half | null | undefined} */
 export function recall(place) {
     const saved = world.getDynamicProperty(nameOf(place));
-    return typeof saved === "string" ? JSON.parse(saved) : undefined;
+    if (typeof saved !== "string") return undefined;
+    const what = JSON.parse(saved);
+    return isHalf(what) ? unpacked(what) : what;
 }
 
 /** @param {Place} place @param {Cave | Half | null} what */
-export const remember = (place, what) => world.setDynamicProperty(nameOf(place), JSON.stringify(what));
+export function remember(place, what) {
+    const text = JSON.stringify(isHalf(what) ? packed(what) : what);
+    // A plan that is too long isn't worth it. Such a cave only starts anew if the world is closed in the second in which it is put there.
+    if (text.length <= LONGEST) world.setDynamicProperty(nameOf(place), text);
+}
 
 /** @param {Cave | Half | null | undefined} what @returns {what is Cave} */
 export const isCave = (what) => Boolean(what && "room" in what);

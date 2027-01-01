@@ -20,14 +20,14 @@ const LAVA_REACH = 7;
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 class Digger {
-    /** @param {Land} land @param {Plan} plan @param {Dice} dice @param {number} number something that is different for every cave */
-    constructor(land, plan, dice, number) {
+    /** @param {Land} land @param {Plan} plan @param {Dice} dice @param {number} number something that is different for every cave @param {Int16Array} cover the lowest ground around every column @param {Int16Array} near the same for what is right beside it */
+    constructor(land, plan, dice, number, cover, near) {
         this.land = land;
         this.plan = plan;
         this.dice = dice;
         this.number = number;
-        this.cover = land.lowest(5);
-        this.near = land.lowest(2);
+        this.cover = cover;
+        this.near = near;
         // Softer and rougher noise. It takes a while to make, so it comes later.
         this.broad = this.coarse = this.fine = new Float32Array(0);
         /** Blocks that were dug out. @type {number[]} */
@@ -522,4 +522,7 @@ class Digger {
 }
 
 /** Writes a cave into `land.changes`. Returns where one can walk from its biggest room, or nothing if there is no cave. @param {Land} land @param {Plan} plan @param {Dice} dice @param {number} number */
-export const digCave = (land, plan, dice, number) => new Digger(land, plan, dice, number).make();
+export function* digCave(land, plan, dice, number) {
+    const cover = yield* land.lowest(5), near = yield* land.lowest(2);
+    return yield* new Digger(land, plan, dice, number, cover, near).make();
+}

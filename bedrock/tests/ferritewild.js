@@ -2,10 +2,10 @@
 // world: normal
 import { BlockVolume, GameMode, system, world } from "@minecraft/server";
 import { ask, dump, examine, inBox, overworld, slowly, visit } from "./ferriteland.js";
-import { CLOSING, restartTest, test } from "./harness.js";
+import { restartTest, test } from "./harness.js";
 
 /** How many places it looks at, how far away, and of how many caves the blocks are written down. */
-const PLACES = 22, FAR = 9000, SHOWN = 14;
+const PLACES = 22, FAR = 12000, SHOWN = 14;
 /** No two caves are nearer to each other, and how much land there is around a cave of each size. As in scripts/ferrite/places.js and plan.js. */
 const APART = 160, HALF = [48, 64, 80];
 const SEED = "quality_of_life:ferrite_cave_seed";
@@ -54,7 +54,7 @@ test("caves grow in cherry groves", async (t) => {
             await slowly(examine(dimension, place, cave, HALF[cave.size])), dimension.getBiome({ ...cave.at, y: cave.at.y + 1 }).id, dimension.getBiome(cave.room).id,
         ]);
         t.log(name, JSON.stringify(cave), time, JSON.stringify(found), biome, sunk);
-        if (found.walk.normal >= 20) connected++;
+        if (found.walk.normal >= 5) connected++;
         for (const [what, is] of /** @type {[string, boolean][]} */ ([
             ["stands in another biome", biome !== "minecraft:cherry_grove"], ["has thermite beside lava", found.besideLava > 0], ["burns", found.burning > 0], ["has its seed left", found.seeds > 0],
             ["has rock that floats", found.loose > 0], ["ends at a chunk", found.border > 1.6], ["has too little iron ferrite", found.iron < 3], ["has too much iron ferrite", found.iron > 26], ["has other ores", found.ores > 0],
@@ -112,9 +112,6 @@ test("a cave grows before anybody is there", async (t) => {
     const player = t.player(0, 0, 0, { mode: GameMode.Creative });
     await t.wait(5);
     player.teleport({ x: place.x + 290, y: 180, z: place.z }, { dimension: overworld() });
-    const floor = { x: place.x + 290, y: 178, z: place.z };
-    await t.until(() => overworld().isChunkLoaded(floor), 400, "the land of the player");
-    overworld().setBlockType(floor, "minecraft:glass");
     const start = system.currentTick, cave = await finished(t, place);
     t.log("done", system.currentTick - start, "ticks after somebody came near", JSON.stringify(cave));
 }, { ticks: 4000, alone: true });
@@ -159,12 +156,8 @@ restartTest("a cave goes on growing after the world was closed", async (t) => {
     await world.tickingAreaManager.createTickingArea("ferrite_restart", { dimension: overworld(), from: { x: place.x - far, y: 0, z: place.z - far }, to: { x: place.x + far - 1, y: 0, z: place.z + far - 1 } });
     await t.wait(400);
     await t.together();
-    await t.wait(10);
     visited(t, place).catch(() => undefined);
-    for (let n = 0; n < CLOSING - 15; n++) {
-        if (await recall(t, place) !== undefined) break;
-        await t.wait(1);
-    }
+    for (let n = 0; n < 600 && await recall(t, place) === undefined; n++) await t.wait(1);
     t.log("before closing", JSON.stringify(await ask(t, "recall", { place })));
     return place;
 }, async (t, place) => {

@@ -116,7 +116,7 @@ export class Land {
     }
 
     /** For every column the lowest ground so near to it. @param {number} far */
-    lowest(far) {
+    * lowest(far) {
         const { wide, deep, ground } = this, rows = new Int16Array(ground.length), low = new Int16Array(ground.length);
         for (let x = 0; x < wide; x++) {
             for (let z = 0; z < deep; z++) {
@@ -124,6 +124,7 @@ export class Land {
                 for (let c = Math.max(0, z - far); c <= Math.min(deep - 1, z + far); c++) least = Math.min(least, ground[x * deep + c]);
                 rows[x * deep + z] = least;
             }
+            if (x % 8 === 7) yield;
         }
         for (let x = 0; x < wide; x++) {
             for (let z = 0; z < deep; z++) {
@@ -131,6 +132,7 @@ export class Land {
                 for (let a = Math.max(0, x - far); a <= Math.min(wide - 1, x + far); a++) least = Math.min(least, rows[a * deep + z]);
                 low[x * deep + z] = least;
             }
+            if (x % 8 === 7) yield;
         }
         return low;
     }

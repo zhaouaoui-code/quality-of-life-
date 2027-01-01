@@ -74,13 +74,13 @@ function* findCaves(land) {
 }
 
 class Planner {
-    /** @param {Land} land @param {Dice} dice @param {number} size @param {NormalCave[]} caves */
-    constructor(land, dice, size, caves) {
+    /** @param {Land} land @param {Dice} dice @param {number} size @param {NormalCave[]} caves @param {Int16Array} cover the lowest ground around every column */
+    constructor(land, dice, size, caves, cover) {
         this.land = land;
         this.dice = dice;
         this.size = size;
         this.caves = caves;
-        this.cover = land.lowest(5);
+        this.cover = cover;
         /** @type {Plan} */
         this.plan = { size, rooms: [], balls: [], ends: [] };
         /** Places that new tunnels can start from, on their floor. @type {Spot[]} */
@@ -408,12 +408,12 @@ class Planner {
 
 /** Thinks out a cave. Its numbers are short, because it is remembered until it is done. Returns nothing if there is no room for one. @param {Land} land @param {Dice} dice @param {number} size */
 export function* makePlan(land, dice, size) {
-    const caves = yield* findCaves(land), luck = dice.roll();
+    const caves = yield* findCaves(land), cover = yield* land.lowest(5), luck = dice.roll();
     const sign = luck < OPENINGS ? "opening" : luck < OPENINGS + SPIKES ? "spike" : undefined;
     let best, most = 0;
     for (let i = 0; i < TRIES && most < 3; i++) {
         // If there is no good way to open it, it is just as good with a spike. And where a big one can't be, perhaps a smaller one can.
-        const planner = new Planner(land, dice, Math.max(0, size - Math.floor(i / 5)), caves), value = yield* planner.make(sign === "opening" && i >= TRIES / 2 ? "spike" : sign);
+        const planner = new Planner(land, dice, Math.max(0, size - Math.floor(i / 5)), caves, cover), value = yield* planner.make(sign === "opening" && i >= TRIES / 2 ? "spike" : sign);
         if (value > most) [best, most] = [planner.plan, value];
     }
     return best && JSON.parse(JSON.stringify(best, (_, value) => (typeof value === "number" ? Math.round(value * 100) / 100 : value)));

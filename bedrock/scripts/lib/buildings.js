@@ -173,7 +173,7 @@ function letGo(kind) {
 /** Where a player stands on the ground at this place. Not on top of huge mushrooms or trees, and not in a cave. @param {Dimension} dimension @param {Vector3} place */
 export function findGround(dimension, place) {
     let ground = dimension.getTopmostBlock({ x: place.x, z: place.z });
-    while (ground && (ground.isAir || isWeak(ground.typeId) || ground.typeId.endsWith("_log") || !ground.isLiquid && !topOf(dimension, ground.location))) ground = ground.below();
+    while (ground && ground.y >= place.y - MAX_STEP && (ground.isAir || isWeak(ground.typeId) || ground.typeId.endsWith("_log") || !ground.isLiquid && !topOf(dimension, ground.location))) ground = ground.below();
     if (!ground || Math.abs(ground.location.y - place.y) > MAX_STEP) return undefined;
     const feet = add(ground.location, { x: 0, y: 1, z: 0 });
     return isSafe(dimension, feet) ? standing(feet) : undefined;
