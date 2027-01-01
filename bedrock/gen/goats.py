@@ -21,16 +21,14 @@ DAMAGE, BABY_DAMAGE = 6, 3
 PAUSE = 4
 # How far away a monster can be from the goat or from its owner, and from the goat in the second case
 WATCH, WATCH_WITH_OWNER = 10, 18
+# How far away an enemy can be for a goat on a lead. It keeps within 4 blocks of where it is tied, is pulled back from 7 on, and the lead tears at 12
+REACH_ON_LEAD = 5
 # How near the enemy is when a goat lowers its head, and how far away when it gives up
 RUN_UP, TOO_FAR = 8, 11
-# Here it does so even when it doesn't run
-RIGHT_HERE = 3
-# Blocks a second. Only a goat that runs at somebody is as fast as this, one that follows its owner gets to about 5
-RUNNING = 6.5
+# It only does so when it is as fast as this, in blocks a second, or as near as this. It can have an enemy that it has no way to, and then it just follows its owner, at about 5 blocks a second
+RUNNING, RIGHT_HERE = 6.5, 3
 # For how many seconds it runs at somebody before it gives up. Usually one is enough
 PATIENCE = 3
-# The same for a goat on a lead. It keeps within 4 blocks of where it is tied, is pulled back from 7 on, and the lead tears at 12
-REACH_ON_LEAD = 5
 # What a goat does. "follows" also means that it is ready to ram somebody, "runs" that it does so with its head down, and "rests" that it just did
 STATE = full("goat")
 
@@ -61,6 +59,10 @@ FIGHTERS = [{"any_of": [is_family("monster"), is_family("hoglin"), {**HAS_TARGET
 
 def does(*states):
     return {"any_of": [{"test": "enum_property", "subject": "self", "domain": STATE, "value": state} for state in states]}
+
+
+def enemy_is(operator, distance):
+    return {"test": "target_distance", "subject": "self", "operator": operator, "value": distance}
 
 
 def within(distance, *filters):
@@ -148,12 +150,10 @@ def add_groups(groups, components):
     groups[full("goat_rams")] = {
         "minecraft:behavior.melee_box_attack": {"priority": 2, "speed_multiplier": 1.6, "track_target": True, "require_complete_path": True, "cooldown_time": 0.1, "on_attack": {"event": full("goat_rammed"), "target": "self"}},
         "minecraft:environment_sensor": {"triggers": [
-            # It can have an enemy that it has no way to, and then just goes on following its owner
-            {"filters": {"all_of": [does("follows"), HAS_TARGET, {"any_of": [
-                {"all_of": [{"test": "target_distance", "subject": "self", "operator": "<=", "value": RUN_UP}, {"test": "horizontal_speed", "subject": "self", "operator": ">", "value": RUNNING}]},
-                {"test": "target_distance", "subject": "self", "operator": "<=", "value": RIGHT_HERE}]}]}, "event": full("goat_lowers_head")},
-            {"filters": {"all_of": [does("runs"), {"any_of": [{**HAS_TARGET, "value": False}, {"test": "target_distance", "subject": "self", "operator": ">", "value": TOO_FAR}]}]}, "event": full("goat_raises_head")},
-            {"filters": {"all_of": [does("follows", "runs"), ON_LEAD, HAS_TARGET, {"test": "target_distance", "subject": "self", "operator": ">", "value": REACH_ON_LEAD}]}, "event": full("goat_gives_up")},
+            {"filters": {"all_of": [does("follows"), HAS_TARGET, enemy_is("<=", RUN_UP), {"any_of": [{"test": "horizontal_speed", "subject": "self", "operator": ">", "value": RUNNING}, enemy_is("<=", RIGHT_HERE)]}]},
+             "event": full("goat_lowers_head")},
+            {"filters": {"all_of": [does("runs"), {"any_of": [{**HAS_TARGET, "value": False}, enemy_is(">", TOO_FAR)]}]}, "event": full("goat_raises_head")},
+            {"filters": {"all_of": [does("follows", "runs"), ON_LEAD, HAS_TARGET, enemy_is(">", REACH_ON_LEAD)]}, "event": full("goat_gives_up")},
         ]},
     }
     groups[full("goat_runs")] = {"minecraft:timer": {"time": PATIENCE, "looping": False, "time_down_event": {"event": full("goat_gives_up"), "target": "self"}}}

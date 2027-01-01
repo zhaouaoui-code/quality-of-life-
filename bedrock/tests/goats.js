@@ -231,6 +231,25 @@ test("ramming creepers", async (t) => {
     t.ok(t.health(one) >= 20, "it is hurt");
 }, { ticks: 4600 });
 
+test("TRIAL pairs and charged ones", async (t) => {
+    const p = t.player(0, 0, 0);
+    await t.wait(20);
+    const one = await own(t, p, await goat(t, -2, 0));
+    protect(p);
+    for (const kind of ["pair", "charged", "charged", "pair"]) {
+        p.teleport(t.at(0.5, 0, 0.5));
+        one.getComponent("minecraft:health").setCurrentValue(30);
+        const creeper = t.spawn("minecraft:creeper", 8, 0, 0), second = kind === "pair" ? t.spawn("minecraft:creeper", 8, 0, 4) : undefined;
+        if (kind === "charged") creeper.triggerEvent("minecraft:become_charged");
+        const { log, health, blows } = await fight(t, one, creeper, 600);
+        t.log(kind, "hits", log, "health", health, blows, creeper.isValid, second?.isValid);
+        if (!one.isValid) break;
+        await t.wait(300);
+        t.log(kind, "later", creeper.isValid, second?.isValid, one.isValid && t.health(one));
+        for (const each of [creeper, second]) if (each?.isValid) each.remove();
+    }
+}, { ticks: 4600 });
+
 test("enemies always fly as far", async (t) => {
     const p = t.player(4, 0, -2);
     await t.wait(20);
@@ -295,12 +314,12 @@ test("goats on a lead", async (t) => {
     /** Watches them for a while. */
     const look = async (ticks, what, other) => {
         heads.length = list.length = 0;
-        const way = [], from = began;
+        const way = [];
         for (let i = 0; i < ticks; i++) {
             await t.wait(1);
             if (i % 20 === 0) way.push(`${distance(one, p).toFixed(1)} ${distance(one, other).toFixed(1)} ${state(one)}`);
         }
-        t.log(what, "rams", rams(list).map((ram) => ram.tick - from), "heads down", heads, "lead", lead.isLeashed, "from its owner and from the husk", way);
+        t.log(what, "rams", rams(list).map((ram) => ram.tick - began), "heads down", heads, "lead", lead.isLeashed, "from its owner and from the husk", way);
         t.ok(lead.isLeashed, "the lead tears");
     };
     protect(p);
@@ -450,12 +469,8 @@ test("what the owner attacks", async (t) => {
         protect(p, other);
         await t.wait(3);
         await hit(t, p, other);
-        const way = [], hits = () => rams(list).some((ram) => ram.entity.id === other.id);
-        for (let i = 0; i < (rammed ? 200 : 100) && !hits(); i += 5) {
-            await t.wait(5);
-            way.push(`${distance(other, p).toFixed(1)} ${distance(other, one).toFixed(1)} ${state(one)}`);
-        }
-        t.log(name, "to the player, to the goat", way, list.map(({ who, by, damage }) => `${by} > ${who} ${damage}`));
+        const hits = () => rams(list).some((ram) => ram.entity.id === other.id);
+        for (let i = 0; i < (rammed ? 200 : 100) && !hits(); i++) await t.wait(1);
         t.equal(hits(), rammed, `it rams a ${name}`);
         t.ok(rams(list).every((ram) => ram.entity.id === other.id), `it hits others than the ${name}`);
         if (other !== q) other.remove();
