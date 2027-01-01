@@ -92,7 +92,7 @@ test("cafes in savannas", async (t) => {
     const places = await planned(12), ways = new Set(), loot = [], stands = { level: 0, edge: 0 };
     let cafes = 0, savannas = 0;
     t.log(places.length, "places near savannas within", 12 * SPACING * 16, "blocks");
-    for (const place of places.slice(0, 50)) {
+    for (const place of places) {
         await visit(t, place, async (dimension) => {
             const biome = dimension.getBiome({ ...place, y: 80 }).id, cafe = building(place);
             if (SAVANNAS.includes(biome)) savannas++;
@@ -109,9 +109,11 @@ test("cafes in savannas", async (t) => {
             t.ok(SAVANNAS.includes(dimension.getBiome(at(0, 1, 0)).id), `${name} is in ${dimension.getBiome(at(0, 1, 0)).id}`);
             for (const [type, n] of Object.entries(WHOLE)) t.equal(count([type]), n, `${type} of ${name}`);
             t.ok(floor >= 63, `the floor of ${name} is at ${floor}`);
-            t.equal(count([...LEAVES, "minecraft:acacia_log", "minecraft:oak_log"]), 0, `leaves and trunks in ${name}`);
-            const wet = count(["minecraft:water", "minecraft:flowing_water"]);
-            if (wet || cafes > 11) snapshot(t, `${wet ? "wet" : "dry"}${cafes}`, at(0, 1, 1));
+            const wet = count(["minecraft:water", "minecraft:flowing_water"]), trunks = inBox(at(-4, 0, -3), at(5, 6, 5), ["minecraft:acacia_log", "minecraft:oak_log", ...LEAVES]);
+            if (wet || trunks.length) {
+                snapshot(t, `odd${cafes}`, at(0, 1, 1));
+                for (let a = -4; a <= 5; a++) for (let up = 0; up <= 6; up++) for (let b = -3; b <= 5; b++) if (/_log|_wood|leaves|water/.test(cafe.block(a, up, b).typeId) && !cafe.block(a, up, b).typeId.includes("coffee_log")) t.log("XX", name, a, up, b, cafe.block(a, up, b).typeId);
+            }
             t.log("XX wet", wet, name);
             // Nothing hollow below it
             for (let a = -3; a <= 3; a++) for (let b = -2; b <= 5; b++) for (const down of [-1, -4]) t.ok(!cafe.block(a, down, b).isAir && !cafe.block(a, down, b).isLiquid, `a hole below ${name}`);

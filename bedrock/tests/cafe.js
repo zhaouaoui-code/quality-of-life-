@@ -185,30 +185,28 @@ test("cafes that the game places itself, and their chests", async (t) => {
 });
 
 test("X chests", async (t) => {
-    const player = t.player(0, 0, -2);
-    await t.wait(20);
-    for (const [i, above] of ["minecraft:air", `${Q}coffee_slab`, "minecraft:jungle_slab", "minecraft:stone", `${Q}coffee_planks`].entries()) for (const type of ["minecraft:trapped_chest", "minecraft:barrel"]) {
-        const x = 3 * i - 6;
-        t.set(x, 0, 1, type, type.endsWith("chest") ? { "minecraft:cardinal_direction": "north" } : {});
-        t.set(x + 1, 0, 1, "minecraft:redstone_wire");
-        t.set(x, 1, 1, above, above.endsWith("slab") ? { "minecraft:vertical_half": "top" } : {});
-        player.teleport(t.at(x + 0.5, 0, -0.5));
+    const top = { "minecraft:vertical_half": "top" }, out = [];
+    const all = [["minecraft:air", {}], [`${Q}coffee_slab`, top], [`${Q}coffee_slab`, {}], ["minecraft:jungle_slab", top], ["minecraft:jungle_slab", {}], ["minecraft:stone", {}], [`${Q}coffee_planks`, {}], ["minecraft:glass", {}], ["minecraft:glass_pane", {}],
+        ["minecraft:jungle_stairs", { upside_down_bit: true }], [`${Q}coffee_stairs`, top], [`${Q}coffee_fence`, {}], ["minecraft:jungle_fence", {}], ["minecraft:jungle_trapdoor", { upside_down_bit: true }], ["minecraft:jungle_trapdoor", {}], [`${Q}coffee_trapdoor`, {}], ["minecraft:brown_carpet", {}], ["minecraft:jungle_shelf", {}], ["minecraft:iron_bars", {}], ["minecraft:lantern", {}], ["minecraft:air", {}]];
+    t.log("trapdoor", t.set(0, 3, 8, `${Q}coffee_trapdoor`) ?? "", t.block(0, 3, 8).permutation.getAllStates());
+    for (const [i, [above, states]] of all.entries()) {
+        const x = 2 * i - 20;
+        t.set(x, 0, 1, "minecraft:trapped_chest", { "minecraft:cardinal_direction": "north" });
+        t.set(x, 1, 1, above, states);
+        const player = t.player(x, 0, -1);
         await t.wait(10);
         player.lookAtBlock(t.at(x, 0, 1));
         await t.wait(6);
-        const seen = [], note = () => seen.push([t.block(x, 0, 1).getRedstonePower(), t.block(x + 1, 0, 1).getRedstonePower(), JSON.stringify(t.block(x, 0, 1).permutation.getAllStates())]);
-        note();
-        const used = player.interactWithBlock(t.at(x, 0, 1), Direction.North);
-        for (let k = 0; k < 5; k++) { await t.wait(1 + k); note(); }
+        player.interactWithBlock(t.at(x, 0, 1), Direction.North);
+        let most = 0;
+        for (let k = 0; k < 8; k++) { await t.wait(1); most = Math.max(most, t.block(x, 0, 1).getRedstonePower() ?? 0); }
         player.stopInteracting();
-        t.log(type, "below", above, "used", used, seen.map((one) => one.join("/")).join(" "));
-        const used2 = player.interact();
-        for (let k = 0; k < 3; k++) { await t.wait(1 + k); note(); }
-        t.log("interact", used2, seen.slice(6).map((one) => one.join("/")).join(" "));
-        player.stopInteracting();
-        await t.wait(10);
+        player.disconnect();
+        await t.wait(5);
+        out.push(`${above} ${JSON.stringify(t.block(x, 1, 1).permutation.getAllStates())}: ${most}`);
     }
-}, { ticks: 1200 });
+    for (const line of out) t.log("opens", line);
+}, { ticks: 1500, alone: true });
 
 test("the press and the pans of a cafe work", async (t) => {
     build(t);
