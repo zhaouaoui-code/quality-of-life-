@@ -18,11 +18,11 @@ public class BloodDropParticle extends SingleQuadParticle {
 	private BloodDropParticle(ClientLevel level, double x, double y, double z, TextureAtlasSprite sprite, RandomSource random) {
 		super(level, x, y, z, sprite);
 		setSize(0.02F, 0.02F);
-		this.quadSize = 0.05F + 0.025F * random.nextFloat();
+		this.quadSize = 0.06F + 0.03F * random.nextFloat();
 		this.lifetime = 40;
 		this.gravity = 0.7F;
 		float light = random.nextFloat();
-		setColor(0.42F + 0.13F * light, 0.03F, 0.04F);
+		setColor(0.5F + 0.15F * light, 0.04F, 0.05F);
 	}
 
 	public static void initialize() {

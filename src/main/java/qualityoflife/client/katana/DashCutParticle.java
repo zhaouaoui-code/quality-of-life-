@@ -24,6 +24,9 @@ public class DashCutParticle extends SingleQuadParticle {
 	private static final float SIZE = 1.1F;
 	private static final float SMALLEST = 0.45F;
 	private static final float PER_BLOCK = 0.5F;
+	/** In blocks. Nearer than that one sees nothing of it, and it fades on the way. */
+	private static final float GONE = 0.7F;
+	private static final float FADES = 0.6F;
 	/** How far in front of somebody it is. */
 	private static final double IN_FRONT = 0.3;
 
@@ -62,6 +65,7 @@ public class DashCutParticle extends SingleQuadParticle {
 		Vec3 way = new Vec3(this.x, this.y, this.z).subtract(camera.position());
 		double distance = way.length();
 		Vec3 place = way.scale(Math.max(distance - 0.5 * this.width - IN_FRONT, 0.5 * distance) / distance);
+		setAlpha(Mth.clamp(((float) distance - GONE) / FADES, 0.0F, 1.0F));
 		this.quadSize = Mth.clamp(PER_BLOCK * (float) distance, SMALLEST, SIZE);
 
 		for (int side = -1; side <= 1; side += 2) {

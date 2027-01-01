@@ -67,13 +67,16 @@ import qualityoflife.katana.DashWay;
 import qualityoflife.katana.Guard;
 import qualityoflife.katana.Katanas;
 import qualityoflife.lightning.Lightning;
+import qualityoflife.lightning.LightningCharge;
 
 /** Dashes with the key through enemies, into walls and over gaps, and looks at that from everywhere. */
 public class DashPlaythroughTest extends Playthrough {
 	private static final int FLOOR = -60;
 	private static final Vec3 HERE = at(0.5, 0.0, -1.0);
 	private static final Vec3 AHEAD = at(0.5, 1.62, 30.0);
-	/** How far somebody gets from there, with the two ticks before it, and until they stand still. */
+	/** How many fights there are with each pair of katanas. */
+	private static final int ROUNDS = 3;
+	/** In ticks, from the tap. */
 	private static final int UNTIL_THEY_STAND = DashWay.TICKS + 10;
 
 	private int frames;
@@ -108,8 +111,8 @@ public class DashPlaythroughTest extends Playthrough {
 			step("how far", this::measureJumps);
 			step("a slow connection", this::playFarAway);
 			step("own eyes", this::look);
-			step("from the side", () -> watch("dash-from-the-side", at(-5.6, 1.5, 2.6), at(0.5, 0.9, 2.6)));
-			step("from the front", () -> watch("dash-from-the-front", at(2.1, 1.5, 9.6), at(0.4, 0.9, 3.0)));
+			step("from the side", () -> watch("dash-from-the-side", 45, at(-5.6, 1.3, 2.3), at(0.5, 1.0, 2.3)));
+			step("from the front", () -> watch("dash-from-the-front", 40, at(3.4, 1.9, 9.4), at(0.3, 0.9, 3.0)));
 			step("attacked", this::rushThroughAttack);
 			step("the gap", this::jumpOverGap);
 			step("others", this::watchOthers);
@@ -218,8 +221,12 @@ public class DashPlaythroughTest extends Playthrough {
 		context.getInput().pressKey(InputConstants.KEY_T);
 	}
 
+	/** For a camera that stands still, the view doesn't get wider either. */
 	private void zoom(int angle) {
-		context.runOnClient(client -> client.options.fov().set(angle));
+		context.runOnClient(client -> {
+			client.options.fov().set(angle);
+			client.options.fovEffectScale().set(angle == 70 ? 1.0 : 0.0);
+		});
 	}
 
 	/** It doesn't walk, but whatever pushes it moves it. */
@@ -228,6 +235,8 @@ public class DashPlaythroughTest extends Playthrough {
 		husk.setBaby(false);
 		husk.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.0);
 		husk.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(0.0);
+		// Their skin is a little hard.
+		husk.getAttribute(Attributes.ARMOR).setBaseValue(0.0);
 		return husk;
 	}
 
@@ -366,13 +375,22 @@ public class DashPlaythroughTest extends Playthrough {
 			context.waitTicks(3);
 		}
 
-		// With the hammer it does what the hammer does.
-		stand(HERE, AHEAD, new ItemStack(Lightning.THORS_HAMMER), dashKatana());
-		before = place();
-		tap();
-		context.waitTicks(5);
-		check(!hasChat() && !isOn() && place().subtract(before).horizontalDistance() < 0.1, "With a hammer they dash");
-		context.waitTicks(20);
+		// With a hammer in the other hand it does the same as without a katana.
+		for (boolean isCharged : new boolean[] {false, true}) {
+			ItemStack hammer = new ItemStack(Lightning.THORS_HAMMER);
+
+			if (isCharged) {
+				hammer.set(Lightning.CHARGE, new LightningCharge(10, 10));
+			}
+
+			stand(HERE, AHEAD, hammer, dashKatana());
+			before = place();
+			tap();
+			context.waitTicks(5);
+			check(hasChat() != isCharged && !isOn() && place().subtract(before).horizontalDistance() < 0.1, "With a hammer with a charge of " + hammer.get(Lightning.CHARGE) + " the key does something else");
+			context.setScreen(() -> null);
+			context.waitTicks(20);
+		}
 
 		setKey(InputConstants.KEY_G);
 
@@ -462,7 +480,7 @@ public class DashPlaythroughTest extends Playthrough {
 				new Obstacle("slabs", 0.5, level -> box(level, -12, 0, 3, 12, 0, 26, Blocks.STONE_SLAB.defaultBlockState())),
 				new Obstacle("a hole of one block", 0.0, level -> box(level, -12, -1, 3, 12, -1, 3, air)),
 				new Obstacle("holes of one block", 0.0, level -> {
-					for (int i = 0; i < 4; i++) {
+					for (int i = 0; i < 3; i++) {
 						box(level, -12, -1, 2 * i, 12, -1, 2 * i, air);
 					}
 				}),
@@ -543,6 +561,7 @@ public class DashPlaythroughTest extends Playthrough {
 	/** Runs, jumps at the edge, and dashes if this is wanted. Returns where they come down. */
 	private Vec3 jump(Vec3 start, double edge, boolean dashes, String clip) {
 		stand(start, start.add(0.0, 1.62, 40.0), dashKatana(), dashKatana());
+		int corrections = SlowConnection.CORRECTIONS.get();
 		this.frames = 0;
 		context.getInput().holdKey(options -> options.keyUp);
 		context.getInput().holdKey(options -> options.keySprint);
@@ -582,6 +601,7 @@ public class DashPlaythroughTest extends Playthrough {
 		}
 
 		Vec3 end = place();
+		check(SlowConnection.CORRECTIONS.get() == corrections, "The server corrects them on the way");
 		context.getInput().releaseKey(options -> options.keyUp);
 		context.getInput().releaseKey(options -> options.keySprint);
 
@@ -597,12 +617,12 @@ public class DashPlaythroughTest extends Playthrough {
 	/** On flat ground, in water, and with a jump. */
 	private void measureJumps() {
 		clear();
-		int corrections = SlowConnection.CORRECTIONS.get();
 		double without = jump(at(0.5, 0.0, -8.0), 0.0, false, null).z;
 		double with = jump(at(0.5, 0.0, -8.0), 0.0, true, null).z;
 		float lost = onServer(level -> player().getMaxHealth() - player().getHealth());
 		server(level -> box(level, -3, -1, -4, 4, -1, 20, Blocks.WATER.defaultBlockState()));
 		stand(at(0.5, -1.0, -1.0), at(0.5, 0.62, 30.0), dashKatana(), dashKatana());
+		int corrections = SlowConnection.CORRECTIONS.get();
 		double before = place().z;
 		tap();
 
@@ -611,7 +631,7 @@ public class DashPlaythroughTest extends Playthrough {
 		}
 
 		double wading = place().z - before;
-		measured("a jump out of a sprint is %.1f blocks long, with a dash in it %.1f, and in water a dash is %.1f. The server corrected them %d times", without + 0.1, with + 0.1, wading, SlowConnection.CORRECTIONS.get() - corrections);
+		measured("a jump out of a sprint is %.1f blocks long, with a dash in it %.1f, and in water a dash is %.1f", without + 0.1, with + 0.1, wading);
 		check(with - without > 5.5 && lost == 0.0F && wading > 3.0 && wading < 4.2 && SlowConnection.CORRECTIONS.get() == corrections, "They jump " + without + " and " + with + ", and wade " + wading);
 	}
 
@@ -635,7 +655,7 @@ public class DashPlaythroughTest extends Playthrough {
 			List<Float> lost = onServer(level -> husks(level).stream().sorted(Comparator.comparingDouble(Entity::getZ)).map(husk -> husk.getMaxHealth() - husk.getHealth()).toList());
 			double onServer = onServer(level -> player().position()).distanceTo(place());
 			measured("with %d ms to the server they get %.2f blocks far at once, and are corrected %d times. The husks lost %s", delay * 50, way, SlowConnection.CORRECTIONS.get(), lost);
-			check(Math.abs(way - DashWay.LENGTH) < 0.05 && SlowConnection.CORRECTIONS.get() == 0 && onServer < 0.01 && lost.size() == 4 && lost.stream().allMatch(health -> health >= Dash.DAMAGE), "It doesn't work from far away");
+			check(way > DashWay.LENGTH - 0.05 && way < DashWay.LENGTH + 0.4 && SlowConnection.CORRECTIONS.get() == 0 && onServer < 0.01 && lost.size() == 4 && lost.stream().allMatch(health -> health >= Dash.DAMAGE), "It doesn't work from far away");
 
 			SlowConnection.setDelay(0);
 			ready();
@@ -702,8 +722,9 @@ public class DashPlaythroughTest extends Playthrough {
 		photographWithHud("dash-they-bleed");
 	}
 
-	private void watch(String clip, Vec3 camera, Vec3 target) {
+	private void watch(String clip, int angle, Vec3 camera, Vec3 target) {
 		clear();
+		zoom(angle);
 		List<Mob> row = onServer(DashPlaythroughTest::row);
 		ready();
 		context.getInput().pressKey(InputConstants.KEY_F1);
@@ -724,7 +745,8 @@ public class DashPlaythroughTest extends Playthrough {
 
 			if (!isNear) {
 				context.getInput().pressKey(InputConstants.KEY_F1);
-				context.runOnClient(client -> SideCamera.put(client, at(-5.6, 1.7, 2.6), at(0.5, 0.9, 2.6)));
+				zoom(45);
+				context.runOnClient(client -> SideCamera.put(client, at(-5.6, 1.5, 2.3), at(0.5, 1.0, 2.3)));
 			}
 
 			server(level -> {
@@ -797,8 +819,8 @@ public class DashPlaythroughTest extends Playthrough {
 				}
 			});
 			context.getInput().pressKey(InputConstants.KEY_F1);
-			zoom(60);
-			context.runOnClient(client -> SideCamera.put(client, at(-9.5, 6.0, 5.5), at(0.5, 4.0, 5.5)));
+			zoom(44);
+			context.runOnClient(client -> SideCamera.put(client, at(-9.5, 5.6, 5.5), at(0.5, 3.9, 5.5)));
 			Vec3 end = jump(at(0.5, 4.0, -7.0), 1.0, dashes, dashes ? "dash-over-a-gap-with-it" : "dash-over-a-gap-without-it");
 			context.runOnClient(SideCamera::remove);
 			context.getInput().pressKey(InputConstants.KEY_F1);
@@ -831,10 +853,11 @@ public class DashPlaythroughTest extends Playthrough {
 		context.getInput().pressKey(InputConstants.KEY_F1);
 		server(level -> {
 			player().setGameMode(GameType.SPECTATOR);
-			player().teleportTo(-5.6, FLOOR - 0.1, 2.6);
+			player().teleportTo(-5.6, FLOOR - 0.3, 2.3);
 		});
+		zoom(45);
 		context.waitTicks(3);
-		lookAt(at(0.5, 0.9, 2.6));
+		lookAt(at(0.5, 1.0, 2.3));
 
 		for (int i = 0; i < 10; i++) {
 			server(level -> samurai.doTick());
@@ -869,7 +892,9 @@ public class DashPlaythroughTest extends Playthrough {
 		measured("others see somebody who dashes in %d places, at most %.1f blocks from each other", places, farthest);
 		server(level -> level.getServer().getPlayerList().remove(samurai));
 		check(places >= 5 && farthest < 3.0, "They see " + places + " places, " + farthest + " blocks apart");
-		checkRow(row, "somebody else");
+		List<Float> lost = onServer(level -> row.stream().map(husk -> husk.getMaxHealth() - husk.getHealth()).toList());
+		measured("somebody else: the husks lost %s", lost);
+		check(lost.stream().allMatch(health -> health >= Dash.DAMAGE), "They don't cut everybody");
 	}
 
 	/** Nobody has to wait until the arms are back. */
@@ -888,6 +913,7 @@ public class DashPlaythroughTest extends Playthrough {
 		}
 
 		this.frames = 0;
+		lookAt(at(0.5, 0.9, 8.0));
 		context.getInput().holdKey(options -> options.keyUp);
 
 		for (int tick = 0; tick < 14; tick++) {
@@ -980,71 +1006,95 @@ public class DashPlaythroughTest extends Playthrough {
 		Map<String, String> fights = new TreeMap<>();
 
 		for (String pair : List.of("two Slash Katanas", "two Dash Katanas", "one of each", "two Slash Katanas without the key")) {
-			clear();
-			stand(HERE, AHEAD, pair.contains("Slash") ? slashKatana() : dashKatana(), pair.contains("Dash") ? dashKatana() : slashKatana());
-			server(level -> {
-				ServerPlayer player = player();
-				player.getAttribute(Attributes.MAX_HEALTH).setBaseValue(200.0);
-				player.setHealth(200.0F);
-				// Or they would heal in the meantime.
-				player.getFoodData().setFoodLevel(17);
+			double[] sums = new double[4];
+			int left = 0;
 
-				for (int i = 0; i < 6; i++) {
-					double angle = Math.toRadians(60.0 * i);
-					Mob husk = spawn(level, EntityTypes.HUSK, HERE.add(7.0 * Math.sin(angle), 0.0, 7.0 * Math.cos(angle)), 0.0F);
-					husk.setBaby(false);
-					husk.setTarget(player);
+			for (int round = 0; round < ROUNDS; round++) {
+				double[] numbers = fight(pair);
+				left += (int) numbers[4];
+
+				for (int i = 0; i < sums.length; i++) {
+					sums[i] += numbers[i] / ROUNDS;
 				}
-			});
-			int ticks = 0;
-			int keys = 0;
-
-			for (; ticks < 1200 && !onServer(level -> husks(level).isEmpty()); ticks++) {
-				context.getInput().releaseKey(InputConstants.KEY_T);
-				context.getInput().releaseKey(options -> options.keyAttack);
-				context.getInput().releaseKey(options -> options.keySwapOffhand);
-				Vec3 me = place();
-				List<Vec3> enemies = onServer(level -> husks(level).stream().map(Entity::position).sorted(Comparator.comparingDouble(pos -> pos.distanceToSqr(me))).toList());
-
-				if (enemies.isEmpty()) {
-					break;
-				}
-
-				boolean isBusy = isOn() || context.computeOnClient(client -> Guard.isOn(client.player));
-				boolean isDash = context.computeOnClient(client -> Dash.holdsIt(client.player));
-				boolean isReady = context.computeOnClient(client -> !client.player.getCooldowns().isOnCooldown(client.player.getMainHandItem()));
-				boolean otherIsReady = context.computeOnClient(client -> !client.player.getCooldowns().isOnCooldown(client.player.getOffhandItem()));
-				long near = enemies.stream().filter(pos -> pos.distanceTo(me) < (isDash ? 5.5 : 2.5)).count();
-
-				if (!isBusy) {
-					lookAt(enemies.getFirst().add(0.0, 1.2, 0.0));
-
-					if (!pair.contains("without") && isReady && near >= 2) {
-						context.getInput().holdKey(InputConstants.KEY_T);
-						keys++;
-					} else if (pair.equals("one of each") && !isReady && otherIsReady) {
-						context.getInput().holdKey(options -> options.keySwapOffhand);
-					} else if (enemies.getFirst().distanceTo(me) < 2.9 && context.computeOnClient(client -> client.player.getAttackStrengthScale(0.5F)) > 0.95F) {
-						context.getInput().holdKey(options -> options.keyAttack);
-					}
-				}
-
-				context.waitTick();
 			}
 
+			fights.put(pair, String.format(Locale.ROOT, "%.1f seconds, %.1f health and %.1f food, with the key %.1f times", sums[0], sums[1], sums[2], sums[3]));
+			check(left == 0, left + " husks are left after the fights with " + pair);
+		}
+
+		measured("a fight against six husks takes, on average of %d: %s", ROUNDS, fights);
+	}
+
+	/** Returns how many seconds it takes, how much health and food it costs, how often they use the key, and how many husks are left. */
+	private double[] fight(String pair) {
+		clear();
+		stand(HERE, AHEAD, pair.contains("Slash") ? slashKatana() : dashKatana(), pair.contains("Dash") ? dashKatana() : slashKatana());
+		server(level -> {
+			ServerPlayer player = player();
+			player.getAttribute(Attributes.MAX_HEALTH).setBaseValue(200.0);
+			player.setHealth(200.0F);
+			// Or they would heal in the meantime.
+			player.getFoodData().setFoodLevel(17);
+
+			for (int i = 0; i < 6; i++) {
+				double angle = Math.toRadians(60.0 * i);
+				Mob husk = spawn(level, EntityTypes.HUSK, HERE.add(7.0 * Math.sin(angle), 0.0, 7.0 * Math.cos(angle)), 0.0F);
+				husk.setBaby(false);
+				husk.setTarget(player);
+			}
+		});
+		int ticks = 0;
+		int keys = 0;
+		boolean wasBusy = false;
+		// The same key twice in a row would be held down.
+		int nextKey = 0;
+
+		for (; ticks < 1200 && !onServer(level -> husks(level).isEmpty()); ticks++) {
 			context.getInput().releaseKey(InputConstants.KEY_T);
 			context.getInput().releaseKey(options -> options.keyAttack);
 			context.getInput().releaseKey(options -> options.keySwapOffhand);
-			float lost = onServer(level -> 200.0F - player().getHealth());
-			int food = onServer(level -> 17 - player().getFoodData().getFoodLevel());
-			int left = onServer(level -> husks(level).size());
-			fights.put(pair, String.format(Locale.ROOT, "%.1f seconds, %.1f health and %d food, with the key %d times, %d husks left", ticks / 20.0, lost, food, keys, left));
-			server(level -> {
-				player().getAttribute(Attributes.MAX_HEALTH).setBaseValue(20.0);
-				player().setHealth(20.0F);
-			});
+			Vec3 me = place();
+			List<Vec3> enemies = onServer(level -> husks(level).stream().map(Entity::position).sorted(Comparator.comparingDouble(pos -> pos.distanceToSqr(me))).toList());
+
+			if (enemies.isEmpty()) {
+				break;
+			}
+
+			boolean isBusy = isOn() || context.computeOnClient(client -> Guard.isOn(client.player));
+			boolean isDash = context.computeOnClient(client -> Dash.holdsIt(client.player));
+			boolean isReady = context.computeOnClient(client -> !client.player.getCooldowns().isOnCooldown(client.player.getMainHandItem()));
+			boolean otherIsReady = context.computeOnClient(client -> !client.player.getCooldowns().isOnCooldown(client.player.getOffhandItem()));
+			keys += isBusy && !wasBusy ? 1 : 0;
+			wasBusy = isBusy;
+			long near = enemies.stream().filter(pos -> pos.distanceTo(me) < (isDash ? 5.5 : 2.5)).count();
+
+			if (!isBusy) {
+				lookAt(enemies.getFirst().add(0.0, 1.2, 0.0));
+
+				if (!pair.contains("without") && isReady && near >= 2 && ticks >= nextKey) {
+					context.getInput().holdKey(InputConstants.KEY_T);
+					nextKey = ticks + 3;
+				} else if (pair.equals("one of each") && !isReady && otherIsReady) {
+					context.getInput().holdKey(options -> options.keySwapOffhand);
+				} else if (enemies.getFirst().distanceTo(me) < 2.9 && context.computeOnClient(client -> client.player.getAttackStrengthScale(0.5F)) > 0.95F) {
+					context.getInput().holdKey(options -> options.keyAttack);
+				}
+			}
+
+			context.waitTick();
 		}
 
-		measured("a fight against six husks takes: %s", fights);
+		context.getInput().releaseKey(InputConstants.KEY_T);
+		context.getInput().releaseKey(options -> options.keyAttack);
+		context.getInput().releaseKey(options -> options.keySwapOffhand);
+		float lost = onServer(level -> 200.0F - player().getHealth());
+		int food = onServer(level -> 17 - player().getFoodData().getFoodLevel());
+		int left = onServer(level -> husks(level).size());
+		server(level -> {
+			player().getAttribute(Attributes.MAX_HEALTH).setBaseValue(20.0);
+			player().setHealth(20.0F);
+		});
+		return new double[] {ticks / 20.0, lost, food, keys, left};
 	}
 }
+

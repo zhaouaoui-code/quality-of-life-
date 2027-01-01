@@ -896,6 +896,7 @@ public class DashTest {
 				player.removeAttached(Dash.DASHES);
 				player.snapTo(helper.absoluteVec(new Vec3(2.5, 1.0, 3.5)), -90.0F, 0.0F);
 				player.setDeltaMovement(Vec3.ZERO);
+				player.clearFire();
 				heal(player);
 				// Nobody moves them, and the server waits for that.
 				helper.assertTrue(Dash.start(player), type + " keeps them from it");

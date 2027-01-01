@@ -18,8 +18,12 @@ import qualityoflife.katana.Guard;
 
 /** Lets the player dash with two katanas as soon as the key goes down, and tells the server about it. */
 public final class DashKey {
-	/** How far ahead somebody is when the player sees the cuts, in blocks. A moment later they are past them. */
-	private static final double AHEAD = 1.3;
+	/**
+	 * How far ahead somebody is when the player sees the cuts, in blocks. A moment later they are past them. From outside it looks as if
+	 * the blades didn't reach that far.
+	 */
+	private static final double AHEAD = 1.6;
+	private static final double AHEAD_FROM_OUTSIDE = 0.3;
 
 	/** What the server hears at the end of this tick, or null. */
 	private static DashMessage.@Nullable Kind says;
@@ -90,7 +94,9 @@ public final class DashKey {
 	}
 
 	private static void showCuts(LocalPlayer player, DashWay way, Vec3 before) {
-		for (Entity enemy : Dash.findPassed(player, before, player.position().add(way.ahead(AHEAD)))) {
+		double ahead = Minecraft.getInstance().options.getCameraType().isFirstPerson() ? AHEAD : AHEAD_FROM_OUTSIDE;
+
+		for (Entity enemy : Dash.findPassed(player, before, player.position().add(way.ahead(ahead)))) {
 			if (way.cut.size() < Dash.MOST_VICTIMS && way.cut.add(enemy)) {
 				Vec3 chest = Dash.chestOf(enemy);
 				player.level().addParticle(Dash.CROSS, chest.x, chest.y, chest.z, enemy.getBbWidth(), 0.0, 0.0);

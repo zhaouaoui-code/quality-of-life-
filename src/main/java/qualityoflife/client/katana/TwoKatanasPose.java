@@ -159,7 +159,7 @@ public final class TwoKatanasPose {
 
 	/** Brings a katana by its grip to another place, and turns it there. */
 	private static Matrix4f turn(Matrix4f katana, Vector3f grip, Quaternionf blade, Vector3f place, float weight) {
-		Quaternionf now = katana.getNormalizedRotation(new Quaternionf()).mul(new Quaternionf().setFromNormalized(BLADE));
+		Quaternionf now = katana.getUnnormalizedRotation(new Quaternionf()).mul(new Quaternionf().setFromNormalized(BLADE));
 		Quaternionf turn = new Quaternionf(now).slerp(blade, weight).mul(now.conjugate());
 		return new Matrix4f().translate(place).rotate(turn).translate(-grip.x, -grip.y, -grip.z);
 	}

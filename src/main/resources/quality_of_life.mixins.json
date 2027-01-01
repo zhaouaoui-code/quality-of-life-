@@ -55,7 +55,9 @@
 	"client": [
 		"client.AbstractClientPlayerMixin",
 		"client.AvatarRendererMixin",
+		"client.BleedingFlashMixin",
 		"client.DashingLocalPlayerMixin",
+		"client.DashingViewMixin",
 		"client.FirstPersonHandsAndItemsMixin",
 		"client.FirstPersonHandsAndItemsRendererMixin",
 		"client.FogRendererMixin",

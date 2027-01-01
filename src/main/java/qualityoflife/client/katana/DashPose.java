@@ -13,6 +13,7 @@ import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -50,9 +51,9 @@ public final class DashPose {
 	private static final int WALKS_AFTER = 3;
 
 	/** Where the hands are as long as the blades are crossed, in the middle of the way to the sides, and there. */
-	private static final Pose NEAR_CROSSED = new Pose(blade(-0.82F, 0.55F, -0.16F, 0.1F, 0.35F, -1.0F), new Vector3f(0.28F, -0.53F, -0.58F));
-	private static final Pose NEAR_MIDDLE = new Pose(blade(0.45F, 0.22F, -0.86F, 0.85F, -0.1F, 0.4F), new Vector3f(0.5F, -0.42F, -0.92F));
-	private static final Pose NEAR_OPEN = new Pose(blade(0.84F, 0.22F, -0.5F, 0.5F, -0.3F, 0.8F), new Vector3f(0.66F, -0.47F, -0.84F));
+	private static final Pose NEAR_CROSSED = new Pose(blade(-0.74F, 0.62F, -0.26F, 0.1F, 0.35F, -1.0F), new Vector3f(0.27F, -0.46F, -0.66F));
+	private static final Pose NEAR_MIDDLE = new Pose(blade(0.35F, 0.45F, -0.82F, 0.6F, -0.1F, -0.8F), new Vector3f(0.46F, -0.45F, -0.8F));
+	private static final Pose NEAR_OPEN = new Pose(blade(0.88F, 0.38F, -0.3F, 0.3F, 0.2F, -1.0F), new Vector3f(0.6F, -0.54F, -0.8F));
 	private static final Pose FAR_CROSSED = new Pose(blade(-0.62F, 0.7F, -0.36F, 0.2F, 0.45F, -0.9F), new Vector3f(0.02F, -0.52F, -0.85F).normalize());
 	private static final Pose FAR_MIDDLE = new Pose(blade(0.8F, 0.08F, -0.6F, 0.6F, 0.0F, 0.8F), new Vector3f(0.72F, -0.35F, -0.6F).normalize());
 	private static final Pose FAR_OPEN = new Pose(blade(0.5F, 0.02F, 0.86F, -0.86F, 0.0F, 0.5F), new Vector3f(0.8F, -0.5F, 0.33F).normalize());
@@ -75,6 +76,8 @@ public final class DashPose {
 	/** How much more one sees at the edges. */
 	private static final float WIDER = 1.15F;
 	private static final int STREAKS = 2;
+	/** How far somebody reaches out of their box, in blocks. */
+	private static final double ARMS = 0.7;
 
 	/** What one sees of a player, tick by tick. */
 	private static final class Motion {
@@ -281,6 +284,12 @@ public final class DashPose {
 			HumanoidArm arm = hand.asArm(state.mainArm);
 			TwoKatanasPose.raise(arm, held.hand(arm, hand == InteractionHand.MAIN_HAND, true), stack);
 		}
+	}
+
+	/** Whether the eyes of a player who dashes are about to go through somebody. Then they would only see the inside of them. */
+	public static boolean isPassing(Minecraft client, Entity entity, double x, double y, double z) {
+		return client.player != null && entity != client.player && client.options.getCameraType().isFirstPerson() && Dash.isOn(client.player)
+				&& entity.getBoundingBox().inflate(ARMS, 0.0, ARMS).contains(x, y, z);
 	}
 
 	/** @param strength how much of that somebody wants who finds it unpleasant, from 0 to 1 */
