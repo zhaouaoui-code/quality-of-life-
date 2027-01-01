@@ -1,0 +1,22 @@
+// Lets the tests see and change what can't be seen from outside.
+import { system, world } from "@minecraft/server";
+import { blockAt } from "../lib/places.js";
+import { TESTING } from "../lib/testing.js";
+import { chargeOf, setCharge } from "./battery.js";
+import { isSturdy } from "./faces.js";
+import { allFloors } from "./floors.js";
+import { ALL_WAYS } from "./parts.js";
+
+if (TESTING) {
+    system.afterEvents.scriptEventReceive.subscribe(({ id, message }) => {
+        if (!id.startsWith("quality_of_life:lightning_")) return;
+        const { dimension, x, y, z, charge, number } = JSON.parse(message);
+        const block = blockAt(world.getDimension(dimension), { x, y, z });
+        if (!block) return;
+        if (id.endsWith("_set")) setCharge(block, charge);
+        if (!id.endsWith("_ask")) return;
+        const floors = allFloors().filter(({ corner }) => Math.hypot(corner.x - x, corner.z - z) < 70).map(({ corner, size, left, open }) => ({ corner, size, left, open: open.join("") }));
+        const sturdy = ALL_WAYS.filter((way) => isSturdy(block, way)).map((way) => way.name);
+        system.sendScriptEvent("quality_of_life_test:lightning", JSON.stringify({ number, charge: chargeOf(block), floors, sturdy }));
+    });
+}

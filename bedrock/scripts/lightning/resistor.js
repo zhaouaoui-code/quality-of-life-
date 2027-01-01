@@ -1,0 +1,99 @@
+// A resistor stops lightning until a redstone signal opens it. The next signal closes it again, like a copper bulb changes its light.
+// Lightning runs straight through it, and redstone comes in at the other two sides. It turns by itself to fit what is beside it.
+import { playSound } from "../lib/places.js";
+import { sparks } from "./looks.js";
+import { AROUND, BATTERY, beside, COIL, isMetal, isRod, RESISTOR, stateOf, WIRE } from "./parts.js";
+import { noteChange } from "./wire.js";
+
+/** @typedef {import("./parts.js").Block} Block */
+/** @typedef {"x" | "z"} Axis */
+
+const AXIS = "quality_of_life:axis", OPEN = "quality_of_life:open", POWERED = "quality_of_life:powered";
+
+// How much a neighbor turns it. One wire outweighs redstone at the other end and copper at both sides.
+const WIRE_PULL = 5;
+const REDSTONE_PULL = 2;
+const COPPER_PULL = 1;
+
+/** Everything that gives a redstone signal, or leads one. */
+const REDSTONE = /redstone_(wire|block|torch)|lever$|button$|pressure_plate$|daylight_detector|observer|repeater|comparator|tripwire_hook|target$|trapped_chest|sculk_sensor|lectern|detector_rail|jukebox/;
+/** @param {string} type */
+const isRedstone = (type) => REDSTONE.test(type);
+
+/** How much a neighbor wants lightning on its side, or less than nothing if it wants to be on a redstone side. @param {string} type */
+function findPull(type) {
+    if (type === WIRE || type === COIL || type === BATTERY || isRod(type)) return WIRE_PULL;
+    if (type === RESISTOR || isMetal(type)) return COPPER_PULL;
+    return isRedstone(type) ? -REDSTONE_PULL : 0;
+}
+
+/** Which way the neighbors turn it, or the way it is now if they don't care. @param {Block} block @param {Axis} now @returns {Axis} */
+function findAxis(block, now) {
+    let balance = 0;
+    for (const way of AROUND) {
+        const pull = findPull(beside(block, way)?.typeId ?? "");
+        balance += way.axis === "x" ? pull : -pull;
+    }
+    return balance === 0 ? now : balance > 0 ? "x" : "z";
+}
+
+/** Whether redstone at one of the two sides for it has power. @param {Block} block @param {Axis} axis */
+const hasPowerBeside = (block, axis) => AROUND.some((way) => way.axis !== axis && (beside(block, way)?.getRedstonePower() ?? 0) > 0);
+/** Whether power comes in at one of these sides. Dust can also run past without giving any. @param {Block} block @param {Axis} axis */
+const hasSignal = (block, axis) => (block.getRedstonePower() ?? 0) > 0 && hasPowerBeside(block, axis);
+
+/** @param {Block} block */
+const axisOf = (block) => /** @type {Axis} */ (stateOf(block, AXIS));
+
+/** @param {Block} block @param {Record<string, string | boolean>} states */
+function change(block, states) {
+    let { permutation } = block;
+    for (const [name, value] of Object.entries(states)) permutation = permutation.withState(/** @type {any} */ (name), /** @type {any} */ (value));
+    block.setPermutation(permutation);
+    noteChange();
+}
+
+/** Every new signal opens or closes it. @param {Block} block */
+function checkSignal(block) {
+    const powered = hasSignal(block, axisOf(block));
+    if (powered === stateOf(block, POWERED)) return;
+    if (!powered) {
+        change(block, { [POWERED]: false });
+        return;
+    }
+    const open = !stateOf(block, OPEN);
+    change(block, { [POWERED]: true, [OPEN]: open });
+    const { x, y, z } = block.location, middle = { x: x + 0.5, y: y + 0.5, z: z + 0.5 };
+    playSound(block.dimension, open ? "block.copper_bulb.turn_on" : "block.copper_bulb.turn_off", middle, { pitch: 1.2 });
+    sparks(block.dimension, middle, 4, 0.15);
+}
+
+/** @type {import("@minecraft/server").BlockCustomComponent} */
+export const resistor = {
+    /** Without anything beside it, lightning will run in the direction in which the player looks. */
+    beforeOnPlayerPlace(event) {
+        const turn = event.player?.getRotation().y ?? 0;
+        const axis = findAxis(event.block, Math.abs(Math.sin((turn * Math.PI) / 180)) > Math.SQRT1_2 ? "x" : "z");
+        event.permutationToPlace = event.permutationToPlace.withState(/** @type {any} */ (AXIS), /** @type {any} */ (axis));
+    },
+    /** A signal that is already there is no new one. */
+    onPlace({ block }) {
+        if (block.typeId === RESISTOR) change(block, { [POWERED]: hasPowerBeside(block, axisOf(block)) });
+    },
+    onBreak: noteChange,
+    onNeighborChanged(event) {
+        const { block } = event;
+        // Only the kinds of the blocks count
+        if (block.typeId !== RESISTOR || event.getChanges().every(({ previousPermutation: before, blockPermutation: after }) => before.type.id === after.type.id)) return;
+        noteChange();
+        const axis = findAxis(block, axisOf(block));
+        if (axis === axisOf(block)) return;
+        // Only redstone that was just placed there can bring a new signal. Everything else may uncover one that has been there for a while.
+        const isNew = event.getChanges().every(({ blockPermutation }) => isRedstone(blockPermutation.type.id));
+        change(block, { [AXIS]: axis, [POWERED]: stateOf(block, POWERED) === true || (!isNew && hasPowerBeside(block, axis)) });
+        checkSignal(block);
+    },
+    onRedstoneUpdate({ block }) {
+        if (block.typeId === RESISTOR) checkSignal(block);
+    },
+};

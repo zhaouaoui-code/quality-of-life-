@@ -1,327 +1,876 @@
-import { Direction, EntityDamageCause, InputPermissionCategory, ItemStack, system, world, BlockPermutation, BlockVolume, MolangVariableMap } from "@minecraft/server";
+import { BlockPermutation, Direction, EnchantmentType, EntityDamageCause, InputPermissionCategory, ItemStack, system, world } from "@minecraft/server";
 import { test } from "./harness.js";
+
 const Q = "quality_of_life:";
-const short = (v) => (v ? [v.x, v.y, v.z].map((n) => Math.round(n * 1000) / 1000) : v);
-const tryIt = (f) => { try { return f(); } catch (e) { return `ERROR ${e}`; } };
+const WIRE = `${Q}copper_wire`, COIL = `${Q}tesla_coil`, BATTERY = `${Q}battery`, RESISTOR = `${Q}resistor`, BALL = `${Q}lightning_ball`;
+const DAY = 24000, STRIKE = 7 * DAY;
 
-test("probe blocks", async (t) => {
-    t.set(0, 0, 0, Q + "copper_wire", { [Q + "north"]: "side" });
-    t.set(1, 0, 0, Q + "copper_wire");
-    t.set(0, 0, 4, Q + "battery");
-    t.set(4, 0, 4, Q + "tesla_coil");
-    await t.wait(3);
-    t.log("now", system.currentTick);
-    const wire = t.block(0, 0, 0);
-    wire.setPermutation(wire.permutation.withState(Q + "lit", true));
-    wire.scheduleNamedTick("dark", 8);
-    t.log("scheduled", wire.hasScheduledNamedTick("dark"));
-    const battery = t.block(0, 0, 4);
-    const p = tryIt(() => battery.getComponent("minecraft:dynamic_properties"));
-    t.log("component", String(p), tryIt(() => p.set("charge", 5)), tryIt(() => p.get("charge")));
-    battery.setPermutation(battery.permutation.withState(Q + "charge", 3));
-    await t.wait(1);
-    t.log("after state", tryIt(() => t.block(0, 0, 4).getComponent("minecraft:dynamic_properties").get("charge")));
-    t.set(0, 0, 4, "minecraft:air");
-    t.set(0, 0, 4, Q + "battery");
-    await t.wait(1);
-    t.log("after new one", tryIt(() => t.block(0, 0, 4).getComponent("minecraft:dynamic_properties").get("charge")) ?? "nothing");
-    await t.wait(15);
-    t.log("breaking");
-    t.dimension.runCommand(`setblock ${t.at(1, 0, 0).x} ${t.at(1, 0, 0).y} ${t.at(1, 0, 0).z} air destroy`);
-    await t.wait(2);
-    t.log("dropped", t.dropped(Q + "copper_wire"));
-    t.set(-2, 0, 0, "minecraft:water");
-    await t.wait(30);
-    t.log("water", t.block(0, 0, 0).typeId, t.dropped(Q + "copper_wire"));
-    t.set(6, 0, 0, "minecraft:lever", { lever_direction: "up_north_south", open_bit: false });
-    t.set(7, 0, 0, Q + "copper_wire");
-    await t.wait(3);
-    t.set(6, 0, 0, "minecraft:lever", { lever_direction: "up_north_south", open_bit: true });
-    await t.wait(3);
-    t.set(10, 0, 0, Q + "copper_wire");
-    t.set(12, 0, 0, "minecraft:piston", { facing_direction: 4 });
-    t.set(11, 0, 0, "minecraft:stone");
-    t.set(12, 1, 0, "minecraft:redstone_block");
-    await t.wait(15);
-    t.log("piston", t.block(10, 0, 0).typeId, t.block(11, 0, 0).typeId, t.block(9, 0, 0).typeId, t.block(13, 0, 0).typeId, t.dropped(Q + "copper_wire"));
-});
+const state = (block, name) => block.permutation.getState(Q + name);
+/** How a wire looks, such as "side none far none up". */
+const shape = (block) => (block.typeId === WIRE ? ["north", "east", "south", "west"].map((side) => state(block, side)).join(" ") + (state(block, "up") ? " +up" : "") : block.typeId);
+const isLit = (t, x, y, z) => state(t.block(x, y, z), "lit") === true;
+const bolt = (t, x, y, z) => t.dimension.spawnEntity("minecraft:lightning_bolt", t.at(x + 0.5, y, z + 0.5));
+/** A row of wire along x. */
+const row = (t, x1, x2, z = 0, y = 0) => { for (let x = x1; x <= x2; x++) t.set(x, y, z, WIRE); };
+const rod = (t, x, y, z, facing = 1) => t.set(x, y, z, "minecraft:lightning_rod", { facing_direction: facing });
+const empty = (player) => player.getComponent("minecraft:equippable").setEquipment("Mainhand", undefined);
 
-test("probe shapes", async (t) => {
-    const spots = [[0.5, 0.5], [0.04, 0.04], [0.04, 0.96], [0.96, 0.04], [0.96, 0.96]];
-    const sides = { up: [0, 1, 0], down: [0, -1, 0], north: [0, 0, -1], east: [1, 0, 0] };
-    const rows = [["stone"], ["glass"], ["oak_stairs"], ["oak_stairs", { upside_down_bit: true }], ["smooth_stone_slab"], ["smooth_stone_slab", { "minecraft:vertical_half": "top" }], ["hopper"], ["chest"], ["oak_fence"], ["oak_leaves"], ["copper_grate"], ["farmland"], ["white_carpet"], ["snow_layer", { height: 7 }],
-        ["trapdoor"], ["trapdoor", { upside_down_bit: true }], ["trapdoor", { open_bit: true }], ["scaffolding"], ["slime"], ["honey_block"], ["soul_sand"], ["enchanting_table"], ["lectern"], ["composter"], ["bed"], ["redstone_wire"], ["lever"], ["lightning_rod"], ["quality_of_life:battery"], ["quality_of_life:tesla_coil"], ["quality_of_life:copper_wire"], ["quality_of_life:resistor"], ["piston"], ["barrier"], ["cactus"], ["ice"], ["mob_spawner"], ["waxed_copper"], ["observer"], ["cauldron"]];
-    rows.forEach(([type, states], i) => t.set(-20 + i, 0, 0, type.includes(":") ? type : `minecraft:${type}`, states));
-    await t.wait(3);
-    const start = Date.now();
-    rows.forEach(([type, states], i) => {
-        const block = t.block(-20 + i, 0, 0);
-        const result = {};
-        for (const [name, [x, y, z]] of Object.entries(sides)) {
-            result[name] = spots.map(([a, b]) => {
-                const p = y ? [a, y > 0 ? 0.999 : 0.001, b] : x ? [x > 0 ? 0.999 : 0.001, a, b] : [a, b, z > 0 ? 0.999 : 0.001];
-                const hit = t.dimension.getBlockFromRay({ x: block.x + p[0], y: block.y + p[1], z: block.z + p[2] }, { x: -x, y: -y, z: -z }, { maxDistance: 1.5, includeTypes: [block.typeId], includePassableBlocks: false });
-                return hit ? `${hit.face[0]}${hit.block.x === block.x && hit.block.y === block.y && hit.block.z === block.z ? "" : "?"}` : "-";
-            }).join("");
-        }
-        t.log(type, states ?? "", block.typeId, result, "liquid", block.isLiquidBlocking("Water"));
+/** Asks the add-on about a block. */
+let asked = 0;
+async function ask(t, x, y, z) {
+    const number = ++asked;
+    let answer;
+    const listener = system.afterEvents.scriptEventReceive.subscribe(({ id, message }) => {
+        if (id !== "quality_of_life_test:lightning") return;
+        const said = JSON.parse(message);
+        if (said.number === number) answer = said;
     });
-    t.log("took", Date.now() - start);
+    system.sendScriptEvent(`${Q}lightning_ask`, JSON.stringify({ dimension: t.dimension.id, ...t.at(x, y, z), number }));
+    await t.until(() => answer, 10, "answer of the add-on");
+    system.afterEvents.scriptEventReceive.unsubscribe(listener);
+    for (const floor of answer.floors) floor.corner = t.relative(floor.corner);
+    return answer;
+}
+const fill = (t, x, y, z, charge) => system.sendScriptEvent(`${Q}lightning_set`, JSON.stringify({ dimension: t.dimension.id, ...t.at(x, y, z), charge }));
+
+test("wires connect", async (t) => {
+    row(t, -3, 0);
+    t.set(0, 0, 1, WIRE);
+    t.set(-3, 0, 1, COIL);
+    await t.wait(4);
+    t.equal(shape(t.block(-2, 0, 0)), "none side none side", "in the middle of a row");
+    t.equal(shape(t.block(0, 0, 0)), "none none side side", "corner");
+    t.equal(shape(t.block(0, 0, 1)), "side none none none", "end");
+    t.equal(shape(t.block(-3, 0, 0)), "none side side none", "beside a coil");
+    for (const [type, states, expected] of [["minecraft:lightning_rod", { facing_direction: 1 }, "far"], ["minecraft:lightning_rod", { facing_direction: 4 }, "side"], ["minecraft:waxed_oxidized_lightning_rod", { facing_direction: 1 }, "far"],
+        ["minecraft:lever", { lever_direction: "up_north_south" }, "far"], ["minecraft:lever", { lever_direction: "west" }, "side"], [BATTERY, {}, "side"], ["minecraft:iron_block", {}, "side"], ["minecraft:waxed_cut_copper", {}, "side"],
+        [RESISTOR, {}, "side"], ["minecraft:weathered_copper", {}, "none"], ["minecraft:stone", {}, "none"], ["minecraft:redstone_wire", {}, "none"], ["minecraft:diamond_block", {}, "none"]]) {
+        t.set(5, 0, 0, WIRE);
+        t.set(6, 0, 0, type, states);
+        await t.wait(3);
+        t.equal(state(t.block(5, 0, 0), "east"), expected, `beside ${type} ${JSON.stringify(states)}`);
+        t.set(6, 0, 0, "minecraft:air");
+        await t.wait(3);
+        t.equal(shape(t.block(5, 0, 0)), "none none none none", `${type} is gone`);
+    }
 });
 
-test("probe redstone", async (t) => {
-    const sources = [["redstone_block"], ["redstone_torch", { torch_facing_direction: "top" }], ["lever", { lever_direction: "up_north_south", open_bit: true }], ["lever", { lever_direction: "up_north_south", open_bit: false }], ["stone_button", { facing_direction: 1, button_pressed_bit: true }], ["wooden_pressure_plate", { redstone_signal: 15 }], ["daylight_detector", { redstone_signal: 0 }], ["observer", { powered_bit: false }]];
-    sources.forEach(([type, states], i) => {
-        const z = -20 + i * 4;
-        t.set(0, 0, z, Q + "resistor");
-        t.set(0, 0, z + 1, `minecraft:${type}`, states);
-    });
-    t.set(8, 0, 0, Q + "resistor");
-    t.set(8, 0, 1, "minecraft:redstone_wire");
-    t.set(8, 0, 2, "minecraft:redstone_wire");
-    t.set(8, 0, 3, "minecraft:redstone_torch", { torch_facing_direction: "top" });
-    t.set(12, 0, 0, Q + "resistor");
-    t.set(13, 0, 0, "minecraft:redstone_wire");
-    t.set(13, 0, 1, "minecraft:redstone_block");
-    t.set(16, 0, 0, Q + "resistor");
-    t.set(16, 0, 1, "minecraft:stone");
-    t.set(16, 0, 2, "minecraft:lever", { lever_direction: "south", open_bit: true });
-    t.set(20, 0, 0, Q + "resistor");
-    t.set(20, 0, 1, "minecraft:powered_repeater", { "minecraft:cardinal_direction": "south", repeater_delay: 0 });
-    t.set(20, 0, 2, "minecraft:redstone_block");
-    await t.wait(10);
-    sources.forEach(([type], i) => t.log(type, "source", t.block(0, 0, -19 + i * 4).getRedstonePower(), "resistor", t.block(0, 0, -20 + i * 4).getRedstonePower()));
-    t.log("dust", t.block(8, 0, 1).getRedstonePower(), t.block(8, 0, 1).permutation.getAllStates(), t.block(8, 0, 0).getRedstonePower());
-    t.log("dust past", t.block(13, 0, 0).permutation.getAllStates(), t.block(12, 0, 0).getRedstonePower());
-    t.log("stone", t.block(16, 0, 1).getRedstonePower(), t.block(16, 0, 0).getRedstonePower());
-    t.log("repeater", t.block(20, 0, 1).typeId, t.block(20, 0, 1).getRedstonePower(), t.block(20, 0, 0).getRedstonePower());
-    t.set(8, 0, 3, "minecraft:air");
-    await t.wait(6);
-    t.log("dust off", t.block(8, 0, 1).getRedstonePower(), t.block(8, 0, 0).getRedstonePower());
-});
-
-test("probe lightning", async (t) => {
-    const seen = [];
-    const l = world.afterEvents.entitySpawn.subscribe((e) => { if (e.entity.typeId === "minecraft:lightning_bolt") seen.push([e.cause, system.currentTick, Math.abs(e.entity.location.x - t.origin.x) < 60 ? short(t.relative(e.entity.location)) : "elsewhere"]); });
-    t.cleanup.push(() => world.afterEvents.entitySpawn.unsubscribe(l));
-    t.set(0, 0, 0, "minecraft:lightning_rod", { facing_direction: 1 });
-    t.log("tick", system.currentTick, tryIt(() => t.dimension.spawnEntity("minecraft:lightning_bolt", t.at(0.5, 1, 0.5))?.id));
-    t.log("seen at once", seen);
-    await t.wait(2);
-    t.log("rod", t.block(0, 0, 0).permutation.getAllStates(), seen);
-    t.dimension.runCommand(`summon lightning_bolt ${t.at(5, 0, 5).x} ${t.at(5, 0, 5).y} ${t.at(5, 0, 5).z}`);
+test("wires climb", async (t) => {
+    // A step: the lower wire runs up the side of the block
+    t.set(1, 0, 0, "minecraft:stone");
+    t.set(1, 1, 0, WIRE);
+    t.set(0, 0, 0, WIRE);
+    await t.wait(4);
+    t.equal(shape(t.block(0, 0, 0)), "none up none none", "at the foot of a step");
+    t.equal(shape(t.block(1, 1, 0)), "none none none side", "on a step");
+    // A block above the lower one is in the way
+    t.set(0, 1, 0, "minecraft:stone");
+    await t.wait(4);
+    t.equal(shape(t.block(0, 0, 0)), "none none none none", "under a block");
+    t.equal(shape(t.block(1, 1, 0)), "none none none none", "cut off by a block");
+    t.set(0, 1, 0, "minecraft:glass");
+    await t.wait(4);
+    t.equal(shape(t.block(0, 0, 0)), "none up none none", "under glass");
+    t.set(0, 1, 0, "minecraft:air");
+    t.set(1, 0, 0, "minecraft:air");
+    await t.wait(4);
+    t.equal(t.block(1, 1, 0).typeId, "minecraft:air", "without ground it falls off");
+    t.equal(shape(t.block(0, 0, 0)), "none none none none", "the step is gone");
+    t.equal(t.dropped(WIRE), 1, "and drops");
+    // Up a wall
+    for (let y = 0; y < 4; y++) t.set(6, y, 0, WIRE);
+    await t.wait(4);
+    t.equal(shape(t.block(6, 0, 0)), "none none none none +up", "at the foot of a post");
+    t.equal(shape(t.block(6, 3, 0)), "none none none none", "at the top of a post");
+    t.set(6, 1, 0, "minecraft:air");
+    await t.wait(8);
+    t.equal(t.block(6, 2, 0).typeId + t.block(6, 3, 0).typeId, "minecraft:airminecraft:air", "the post falls down");
+    t.equal(shape(t.block(6, 0, 0)), "none none none none", "its foot stays");
+    // Where it can lie
+    const grounds = { stone: true, glass: true, hopper: true, smooth_stone_slab: false, oak_stairs: false, oak_leaves: false, farmland: false, iron_block: true, copper_grate: true, oak_fence: false, soul_sand: true, chest: false, scaffolding: false, ice: true };
+    let x = -20;
+    for (const [type, holds] of Object.entries(grounds)) {
+        t.set(x, 0, 8, `minecraft:${type}`);
+        t.set(x, 1, 8, WIRE);
+        x += 2;
+    }
+    t.set(x, 0, 8, "minecraft:smooth_stone_slab", { "minecraft:vertical_half": "top" });
+    t.set(x, 1, 8, WIRE);
+    t.set(x + 2, 0, 8, "minecraft:oak_stairs", { upside_down_bit: true });
+    t.set(x + 2, 1, 8, WIRE);
     await t.wait(5);
-    t.log("summoned", seen, t.block(5, 0, 5).typeId);
-    const player = t.player(0, 0, -12);
-    await t.wait(10);
-    player.setItem(new ItemStack(Q + "lightning_ball", 8), 0, true);
-    player.lookAtLocation?.(t.at(0.5, 0, 0));
+    const wrong = Object.entries(grounds).filter(([, holds], i) => (t.block(-20 + 2 * i, 1, 8).typeId === WIRE) !== holds).map(([type]) => type);
+    t.equal(wrong.join(), "", "grounds that hold a wire or not");
+    t.ok(t.block(x, 1, 8).typeId === WIRE && t.block(x + 2, 1, 8).typeId === WIRE, "on an upper slab and on stairs that are upside down");
+});
+
+test("wires break", async (t) => {
+    row(t, 0, 3);
     await t.wait(3);
-    const hits = [];
-    const a = world.afterEvents.projectileHitBlock.subscribe((e) => hits.push([e.projectile.isValid, e.projectile.isValid && e.projectile.typeId, e.getBlockHit().face, e.getBlockHit().block.typeId, short(t.relative(e.location)), e.source?.typeId]));
-    t.cleanup.push(() => world.afterEvents.projectileHitBlock.unsubscribe(a));
-    t.log("throw", player.useItemInSlot(0), t.held(player)?.amount);
-    await t.wait(1);
-    t.log("balls", t.entities(Q + "lightning_ball").length, t.held(player)?.amount);
+    t.dimension.runCommand(`setblock ${t.at(-3, 0, 0).x} ${t.at(0, 0, 0).y} ${t.at(0, 0, 0).z} water`);
+    await t.until(() => t.block(0, 0, 0).typeId !== WIRE, 60, "water washes it away");
+    t.dimension.runCommand(`setblock ${t.at(-3, 0, 0).x} ${t.at(0, 0, 0).y} ${t.at(0, 0, 0).z} air`);
     await t.wait(40);
-    t.log("hits", hits);
+    t.ok(t.dropped(WIRE) >= 1, "and it drops");
+    t.set(10, 0, 0, WIRE);
+    t.set(11, 0, 0, "minecraft:stone");
+    t.set(12, 0, 0, "minecraft:piston", { facing_direction: 5 });
+    t.dimension.runCommand(`setblock ${t.at(12, 1, 0).x} ${t.at(12, 1, 0).y} ${t.at(12, 1, 0).z} redstone_block`);
+    await t.wait(20);
+    t.log("piston", t.block(9, 0, 0).typeId, t.block(10, 0, 0).typeId, t.block(11, 0, 0).typeId, t.block(13, 0, 0).typeId);
+    t.equal(t.block(10, 0, 0).typeId, "minecraft:stone", "a piston pushes a block over it");
+    const player = t.player(0, 0, 10);
+    await t.wait(10);
+    t.hold(player, WIRE, 10);
+    player.lookAtBlock(t.at(2, -1, 10));
+    await t.wait(2);
+    t.ok(player.useItemInSlotOnBlock(0, t.at(2, -1, 10), Direction.Up), "place a wire");
+    await t.wait(2);
+    t.equal(t.block(2, 0, 10).typeId, WIRE, "placed");
+    t.equal(t.held(player).amount, 9, "wires left");
+    t.set(3, 0, 12, "minecraft:smooth_stone_slab");
+    await t.wait(2);
+    player.useItemInSlotOnBlock(0, t.at(3, 0, 12), Direction.Up);
+    await t.wait(2);
+    t.equal(t.block(3, 1, 12).typeId, "minecraft:air", "not on a slab");
+    t.equal(t.held(player).amount, 9, "and no wire is lost");
+    player.breakBlock(t.at(2, 0, 10), Direction.Up);
+    await t.until(() => t.block(2, 0, 10).typeId !== WIRE, 10, "breaks at once");
+    for (const [i, type] of [COIL, BATTERY, RESISTOR].entries()) {
+        t.set(2, 0, 14 + 2 * i, type);
+        await t.wait(2);
+        t.dimension.runCommand(`setblock ${t.at(2, 0, 0).x} ${t.at(0, 0, 0).y} ${t.at(0, 0, 14 + 2 * i).z} air destroy`);
+        await t.wait(3);
+        t.equal(t.dropped(type), 1, `${type} drops`);
+    }
 });
 
-test("probe stunning a player", async (t) => {
-    const player = t.player(0, 0, 0);
-    await t.wait(15);
-    const show = () => Object.entries(InputPermissionCategory).filter(([k]) => isNaN(Number(k))).map(([k, v]) => `${k}=${tryIt(() => player.inputPermissions.isPermissionCategoryEnabled(v))}`).join(" ");
-    t.log("before", show());
-    player.inputPermissions.setPermissionCategory(InputPermissionCategory.Movement, false);
-    t.log("without movement", show());
-    player.move(0, 1);
-    await t.wait(10);
-    t.log("moved", short(t.relative(player.location)));
-    player.inputPermissions.setPermissionCategory(InputPermissionCategory.Movement, true);
+test("lightning runs through wires", async (t) => {
+    rod(t, 0, 0, 0);
+    row(t, 1, 12);
+    t.set(13, 0, 0, COIL);
+    row(t, 1, 3, 5);
+    t.set(4, 0, 5, COIL);
     await t.wait(5);
-    t.log("with movement", short(t.relative(player.location)), short(player.getVelocity()));
-    player.clearVelocity();
-    t.log("cleared", short(player.getVelocity()));
-    player.stopMoving();
+    bolt(t, 0, 1, 0);
+    await t.wait(4);
+    t.ok(isLit(t, 1, 0, 0), "the first wire glows");
+    t.ok(!isLit(t, 10, 0, 0) && !state(t.block(13, 0, 0), "lit"), "it takes its time");
+    const ticks = await t.until(() => state(t.block(13, 0, 0), "lit"), 20, "the coil is charged");
+    t.near(4 + ticks, 14, 4, "one block per tick");
+    await t.wait(14);
+    t.ok(![1, 5, 12].some((x) => isLit(t, x, 0, 0)), "the wires go out again");
+    t.equal(state(t.block(4, 0, 5), "lit"), false, "another coil gets nothing");
+    // Right on the ground below a wire
+    bolt(t, 2, 0, 5);
+    await t.until(() => state(t.block(4, 0, 5), "lit"), 10, "a bolt on a wire");
+    // A wire that a command made glowing
+    t.set(8, 0, 9, WIRE, { [`${Q}lit`]: true });
+    await t.wait(14);
+    t.ok(!isLit(t, 8, 0, 9), "it goes out");
+    const wire = t.block(1, 0, 5);
+    wire.setPermutation(wire.permutation.withState(`${Q}lit`, true));
+    await t.until(() => !isLit(t, 1, 0, 5), 45, "one that nobody else puts out");
+});
+
+test("lightning runs far and up", async (t) => {
+    rod(t, -35, 0, -35);
+    for (let i = -34; i <= 34; i++) t.set(i, 0, -35, WIRE);
+    for (let i = -34; i <= 34; i++) t.set(34, 0, i, WIRE);
+    for (let i = 33; i >= -34; i--) t.set(i, 0, 34, WIRE);
+    t.set(-35, 0, 34, COIL);
+    // Up a wall, over a step and down again
+    rod(t, 0, 0, 0);
+    for (let y = 0; y < 4; y++) t.set(1, y, 0, WIRE);
+    t.set(2, 2, 0, "minecraft:stone");
+    t.set(2, 3, 0, WIRE);
+    t.set(3, 3, 0, "minecraft:stone");
+    t.set(3, 4, 0, WIRE);
+    t.set(4, 1, 0, "minecraft:stone");
+    t.set(4, 2, 0, "minecraft:stone");
+    t.set(4, 3, 0, WIRE);
+    t.set(5, 1, 0, "minecraft:stone");
+    t.set(5, 2, 0, WIRE);
+    t.set(6, 2, 0, COIL);
+    await t.wait(6);
+    t.log("steps", [1, 2, 3].map((y) => shape(t.block(1, y, 0))), shape(t.block(2, 3, 0)), shape(t.block(3, 4, 0)), shape(t.block(4, 3, 0)), shape(t.block(5, 2, 0)));
+    bolt(t, -35, 1, -35);
+    bolt(t, 0, 1, 0);
+    await t.until(() => state(t.block(6, 2, 0), "lit"), 25, "over the steps");
+    const ticks = await t.until(() => state(t.block(-35, 0, 34), "lit"), 60, "after 206 wires");
+    t.log("206 wires took about", ticks, "ticks more");
+});
+
+test("rods lead into what they are mounted on", async (t) => {
+    t.set(0, 0, 0, COIL);
+    rod(t, 0, 1, 0);
+    t.set(4, 0, 0, BATTERY);
+    rod(t, 4, 1, 0);
+    t.set(8, 0, 0, COIL);
+    rod(t, 9, 0, 0, 5);
+    t.set(12, 0, 0, COIL);
+    rod(t, 13, 0, 0, 1);
+    await t.wait(3);
+    for (const [x, y] of [[0, 2], [4, 2], [9, 1], [13, 1]]) bolt(t, x, y, 0);
+    await t.wait(8);
+    t.ok(state(t.block(0, 0, 0), "lit"), "a coil under a rod");
+    t.equal(state(t.block(4, 0, 0), "charge"), 2, "a battery under a rod");
+    t.ok(state(t.block(8, 0, 0), "lit"), "a coil with a rod at its side");
+    t.ok(!state(t.block(12, 0, 0), "lit"), "not a rod that stands beside it");
+    t.equal((await ask(t, 4, 0, 0)).charge, STRIKE, "charge of the battery");
+    bolt(t, 4, 2, 0);
+    await t.wait(6);
+    bolt(t, 4, 2, 0);
+    await t.wait(6);
+    t.equal((await ask(t, 4, 0, 0)).charge, 2 * STRIKE, "no more than two strikes");
+    t.equal(state(t.block(4, 0, 0), "charge"), 4, "four bars");
+});
+
+test("levers and resistors", async (t) => {
+    const lever = (open) => t.set(2, 0, 0, "minecraft:lever", { lever_direction: "up_north_south", open_bit: open });
+    rod(t, 0, 0, 0);
+    row(t, 1, 1);
+    lever(false);
+    row(t, 3, 3);
+    t.set(4, 0, 0, COIL);
+    await t.wait(4);
+    bolt(t, 0, 1, 0);
     await t.wait(10);
-    player.applyKnockback({ x: 1, z: 0 }, 0.4);
+    t.ok(!state(t.block(4, 0, 0), "lit"), "a lever stops it");
+    lever(true);
+    await t.wait(3);
+    bolt(t, 0, 1, 0);
+    await t.wait(10);
+    t.ok(state(t.block(4, 0, 0), "lit"), "a switched on lever lets it through");
+    // A resistor between two wires, redstone at its side
+    rod(t, 0, 0, 6);
+    row(t, 1, 1, 6);
+    t.set(2, 0, 6, RESISTOR, { [`${Q}axis`]: "z" });
+    row(t, 3, 3, 6);
+    t.set(4, 0, 6, COIL);
+    await t.wait(4);
+    const resistor = () => ["axis", "open", "powered"].map((name) => state(t.block(2, 0, 6), name)).join(" ");
+    t.equal(resistor(), "x false false", "it turns to the wires");
+    bolt(t, 0, 1, 6);
+    await t.wait(10);
+    t.ok(!state(t.block(4, 0, 6), "lit"), "a closed resistor stops it");
+    t.set(2, 0, 7, "minecraft:redstone_block");
+    await t.until(() => resistor() === "x true true", 10, "a signal opens it");
+    bolt(t, 0, 1, 6);
+    await t.wait(10);
+    t.ok(state(t.block(4, 0, 6), "lit"), "an open resistor lets it through");
+    t.set(2, 0, 7, "minecraft:air");
+    await t.until(() => resistor() === "x true false", 10, "it stays open without the signal");
+    t.set(2, 0, 7, "minecraft:lever", { lever_direction: "up_north_south", open_bit: true });
+    await t.until(() => resistor() === "x false true", 10, "the next signal closes it");
+    // Power from an end does nothing
+    t.set(10, 0, 0, RESISTOR);
+    t.set(9, 0, 0, WIRE);
+    await t.wait(3);
+    t.set(11, 0, 0, "minecraft:redstone_block");
+    await t.wait(8);
+    t.equal(["axis", "open", "powered"].map((name) => state(t.block(10, 0, 0), name)).join(" "), "x false false", "power at its end");
+    // A signal that is already there is no new one
+    t.set(10, 0, 5, "minecraft:redstone_block");
     await t.wait(2);
-    const from = short(t.relative(player.location));
-    player.teleport(player.location);
+    t.set(10, 0, 4, RESISTOR);
+    await t.wait(8);
+    t.equal(["axis", "open", "powered"].map((name) => state(t.block(10, 0, 4), name)).join(" "), "x false true", "placed beside a signal");
+    // Dust
+    t.set(16, 0, 0, RESISTOR);
+    t.set(16, 0, 1, "minecraft:redstone_wire");
+    t.set(16, 0, 2, "minecraft:redstone_wire");
+    t.set(17, 0, 2, "minecraft:redstone_wire");
+    await t.wait(4);
+    t.set(18, 0, 2, "minecraft:redstone_block");
+    await t.wait(8);
+    t.equal(state(t.block(16, 0, 0), "open"), true, "a signal through dust");
+});
+
+test("players place resistors and batteries", async (t) => {
+    const player = t.player(0, 0, 0);
+    await t.wait(10);
+    for (const [type, x, z, name, expected] of [[RESISTOR, 3, 0, `${Q}axis`, "x"], [RESISTOR, 0, 3, `${Q}axis`, "z"], [BATTERY, -3, 0, "minecraft:cardinal_direction", "east"], [BATTERY, 0, -3, "minecraft:cardinal_direction", "south"]]) {
+        player.setItem(new ItemStack(type, 2), 0, true);
+        player.lookAtBlock(t.at(x, -1, z));
+        await t.wait(3);
+        t.ok(player.useItemInSlotOnBlock(0, t.at(x, -1, z), Direction.Up), `place ${type}`);
+        await t.wait(2);
+        t.equal(t.block(x, 0, z).permutation.getState(name), expected, `${type} at ${x} ${z}`);
+    }
+});
+
+test("batteries power floors", async (t) => {
+    t.fill(0, -1, 0, 5, -1, 5, "minecraft:iron_block");
+    t.set(-1, 0, 2, WIRE);
+    t.set(-2, 0, 2, WIRE);
+    t.set(-1, -1, 2, "minecraft:iron_block");
+    t.set(-3, 0, 2, BATTERY);
+    t.set(-3, 0, -2, BATTERY);
+    for (let z = -1; z < 2; z++) t.set(-2, 0, z, WIRE);
+    t.set(-2, 0, -2, WIRE);
+    await t.wait(4);
+    fill(t, -3, 0, 2, 1000);
+    fill(t, -3, 0, -2, 1000);
+    await t.wait(25);
+    let first = await ask(t, -3, 0, 2);
+    let second = await ask(t, -3, 0, -2);
+    t.log("floor", first);
+    t.equal(first.floors.length, 1, "one floor");
+    t.equal(first.floors[0].size, 36, "all of it");
+    t.ok((first.charge < 1000) !== (second.charge < 1000), `only one pays: ${first.charge} ${second.charge}`);
+    t.ok(isLit(t, -1, 0, 2), "the wire glows");
+    t.equal(state(t.block(-3, 0, 2), "charge"), 1, "one bar");
+    const before = first.charge + second.charge;
+    await t.wait(40);
+    first = await ask(t, -3, 0, 2);
+    second = await ask(t, -3, 0, -2);
+    t.near(before - first.charge - second.charge, 42, 11, "one charge per tick");
+    const cow = t.spawn("minecraft:cow", 3, 0, 3);
+    await t.wait(40);
+    t.ok(t.health(cow) < 10, `the floor hurts: ${t.health(cow)}`);
+    cow.remove();
+    // Off and empty
+    const player = t.player(-6, 0, 2);
+    await t.wait(10);
+    empty(player);
+    for (const z of [2, -2]) {
+        player.lookAtBlock(t.at(-3, 0, z));
+        await t.wait(2);
+        t.ok(player.interactWithBlock(t.at(-3, 0, z), Direction.West), "use a battery");
+        await t.wait(2);
+        t.equal(state(t.block(-3, 0, z), "on"), false, "switched off");
+    }
+    await t.wait(25);
+    t.equal((await ask(t, -3, 0, 2)).floors.length, 0, "no floor any more");
+    t.ok(!isLit(t, -1, 0, 2), "the wire is dark");
+    player.setItem(new ItemStack("minecraft:stick"), 0, true);
+    await t.wait(2);
+    player.useItemInSlotOnBlock(0, t.at(-3, 0, 2), Direction.West);
+    await t.wait(2);
+    t.equal(state(t.block(-3, 0, 2), "on"), true, "switched on with a stick in the hand");
+    player.setItem(new ItemStack("minecraft:stone"), 0, true);
+    await t.wait(2);
+    player.useItemInSlotOnBlock(0, t.at(-3, 0, 2), Direction.Up);
+    await t.wait(2);
+    t.equal(t.block(-3, 1, 2).typeId, "minecraft:stone", "a block is placed on it");
+    t.equal(state(t.block(-3, 0, 2), "on"), true, "which doesn't switch it");
+    fill(t, -3, 0, 2, 15);
+    await t.wait(40);
+    t.equal((await ask(t, -3, 0, 2)).charge, 0, "empty");
+    t.equal(state(t.block(-3, 0, 2), "charge"), 0, "no bars");
+    t.equal((await ask(t, -3, 0, 2)).floors.length, 0, "no floor without charge");
+});
+
+test("batteries charge coils", async (t) => {
+    t.set(0, 0, 0, BATTERY);
+    row(t, 1, 3);
+    for (const x of [1, 2, 3]) t.set(x, 0, 1, COIL);
+    await t.wait(4);
+    fill(t, 0, 0, 0, STRIKE + STRIKE / 2);
+    await t.until(() => [1, 2, 3].filter((x) => state(t.block(x, 0, 1), "lit")).length === 2, 60, "two coils for one and a half strikes");
+    await t.wait(45);
+    t.equal([1, 2, 3].map((x) => state(t.block(x, 0, 1), "lit")).join(), "true,true,false", "the nearest ones, and no more");
+    t.equal((await ask(t, 0, 0, 0)).charge, 0, "charge left");
+    t.equal(state(t.block(0, 0, 0), "charge"), 0, "no bars");
+});
+
+test("a bare strike electrifies a floor", async (t) => {
+    t.fill(0, -1, 0, 3, -1, 3, "minecraft:gold_block");
+    rod(t, -2, 0, 0);
+    t.set(-1, 0, 0, WIRE);
+    await t.wait(4);
+    bolt(t, -2, 1, 0);
+    await t.wait(10);
+    const { floors } = await ask(t, 0, -1, 0);
+    t.equal(floors.length, 1, "floors");
+    t.equal(floors[0].size, 16, "blocks");
+    t.near(floors[0].left, 590, 12, "half a minute");
+    const cow = t.spawn("minecraft:cow", 1, 0, 1);
+    await t.wait(30);
+    t.ok(t.health(cow) < 10, "it hurts");
+    cow.remove();
+    await t.wait(575);
+    t.equal((await ask(t, 0, -1, 0)).floors.length, 0, "it has cooled down");
+}, { ticks: 800 });
+
+test("floors find their place", async (t) => {
+    const touch = async (x, z) => {
+        t.set(x, 0, z, BATTERY);
+        await t.wait(3);
+        fill(t, x, 0, z, 2 * STRIKE);
+        await t.wait(25);
+        const { floors } = await ask(t, x, 0, z);
+        return floors;
+    };
+    // 10 x 10 blocks with a battery in a corner
+    t.fill(-30, -1, -30, -21, -1, -21, "minecraft:copper_block");
+    let floors = (await touch(-30, -30)).filter(({ corner }) => corner.x < -15 && corner.z < -15);
+    t.equal(floors.length, 1, "one patch of a large floor");
+    t.equal(floors[0].size, 35, "36 blocks without the one under the battery");
+    t.ok(floors[0].corner.x >= -30 && floors[0].corner.z >= -30, "on the floor");
+    // Covered by blocks and carpets
+    t.fill(-30, 0, -28, -21, 0, -28, "minecraft:stone");
+    t.fill(-29, 0, -29, -21, 0, -29, "minecraft:white_carpet");
+    await t.wait(50);
+    floors = (await ask(t, -30, 0, -30)).floors.filter(({ corner }) => corner.x < -15 && corner.z < -15);
+    t.log("covered", floors);
+    t.equal(floors[0].size, 23, "what lies under carpets and stones can't be stepped on");
+    // Old copper, and metal that isn't connected
+    t.fill(20, -1, -30, 23, -1, -27, "minecraft:exposed_copper");
+    t.equal((await touch(20, -30)).filter(({ corner }) => corner.x > 10 && corner.z < -15).length, 0, "old copper");
+    t.fill(20, -1, 20, 21, -1, 21, "minecraft:netherite_block");
+    t.fill(23, -1, 20, 24, -1, 21, "minecraft:netherite_block");
+    floors = (await touch(20, 20)).filter(({ corner }) => corner.x > 10 && corner.z > 10);
+    t.equal(floors[0]?.size, 3, "only what is connected");
+    t.set(21, -1, 21, "minecraft:air");
+    await t.wait(8);
+    floors = (await ask(t, 20, 0, 20)).floors.filter(({ corner }) => corner.x > 10 && corner.z > 10);
+    t.equal(floors[0]?.size, 2, "a block was mined");
+});
+
+test("a wire over a large floor makes one patch", async (t) => {
+    t.fill(-15, -1, -3, 15, -1, 3, "minecraft:iron_block");
+    rod(t, -17, 0, 0);
+    row(t, -16, 15);
+    await t.wait(5);
+    bolt(t, -17, 1, 0);
+    await t.wait(45);
+    const { floors } = await ask(t, 0, -1, 0);
+    t.log(floors);
+    t.equal(floors.length, 1, "patches");
+});
+
+test("how floors hurt", async (t) => {
+    t.fill(0, -1, 0, 5, -1, 5, "minecraft:netherite_block");
+    t.set(-1, 0, 0, BATTERY);
+    t.set(-1, -1, 0, "minecraft:netherite_block");
+    const player = t.player(2, 0, 2);
+    const other = t.player(3, 0, 3, { mode: "Creative" });
+    await t.wait(10);
+    fill(t, -1, 0, 0, 2 * STRIKE);
+    await t.until(() => t.health(player) < 20, 30, "it hurts");
+    t.near(t.health(player), 18.5, 0.01, "one and a half");
+    await t.until(() => t.health(player) < 18, 12, "twice a second");
+    const held = () => !player.inputPermissions.isPermissionCategoryEnabled(InputPermissionCategory.Movement);
+    let stops = 0, ticksHeld = 0, was = false;
+    player.addEffect("instant_health", 1, { amplifier: 3 });
+    for (let i = 0; i < 100; i++) {
+        const now = held();
+        if (now && !was) stops++;
+        if (now) ticksHeld++;
+        was = now;
+        if (i % 30 === 0) player.addEffect("instant_health", 1, { amplifier: 3 });
+        await t.wait(1);
+    }
+    t.log("netherite", stops, "stops", ticksHeld, "ticks of 100");
+    t.ok(stops >= 4 && stops <= 6, `netherite stops about once a second: ${stops} times in five`);
+    t.near(ticksHeld, stops * 10, 8, "for half a second");
+    t.equal(t.health(other), 20, "nobody in creative mode");
+    player.teleport(t.at(-10, 0, 0));
+    await t.wait(15);
+    t.ok(!held(), "free again");
+    t.equal(player.getEffects().filter((effect) => effect.typeId.includes("slow")).length, 0, "nobody is slowed");
+});
+
+test("how often metals stop somebody", async (t) => {
+    const kinds = [["minecraft:iron_block", 30], ["minecraft:gold_block", 20], ["minecraft:netherite_block", 15]];
+    const cows = [];
+    for (const [i, [type]] of kinds.entries()) {
+        const x = -20 + i * 15;
+        t.fill(x, -1, 0, x + 5, -1, 5, type);
+        t.fill(x - 1, 0, -1, x + 6, 1, 6, "minecraft:glass");
+        t.fill(x, 0, 0, x + 5, 1, 5, "minecraft:air");
+        t.set(x - 1, 0, 0, BATTERY);
+        t.set(x - 1, -1, 0, type);
+        cows[i] = [];
+        for (let n = 0; n < 6; n++) cows[i].push(t.spawn("minecraft:cow", x + (n % 3) * 2, 0, n < 3 ? 1 : 4));
+    }
+    await t.wait(5);
+    for (const i of [0, 1, 2]) fill(t, -21 + i * 15, 0, 0, 2 * STRIKE);
+    const stops = [0, 0, 0], was = new Map();
+    for (let tick = 0; tick < 400; tick++) {
+        cows.forEach((herd, i) => herd.forEach((cow) => {
+            if (tick % 5 === 0) cow.getComponent("minecraft:health").resetToMaxValue();
+            const now = cow.getEffect("slowness") !== undefined;
+            if (now && !was.get(cow.id)) stops[i]++;
+            was.set(cow.id, now);
+        }));
+        await t.wait(1);
+    }
+    t.log("stops of six cows in 20 seconds", stops, "average ticks between", stops.map((n) => 2400 / n));
+    t.ok(stops[0] >= 45 && stops[0] <= 75, `iron about every two seconds: ${stops[0]}`);
+    t.ok(stops[1] > stops[0] && stops[2] > stops[1], `gold more often, and netherite even more: ${stops}`);
+});
+
+const lore = (stack) => JSON.stringify(stack.getRawLore());
+const left = (stack) => { const found = /"with":\["(\d+)","(\d+)"\]/.exec(lore(stack)); return found ? `${found[1]}/${found[2]}` : "none"; };
+/** Charges the item in the hand of a player at a coil. */
+async function chargeWeapon(t, player, x, y, z) {
+    t.set(x, y, z, COIL, { [`${Q}lit`]: true });
+    await t.wait(2);
+    player.lookAtBlock(t.at(x, y, z));
     await t.wait(1);
-    t.log("teleported in the air", from, short(t.relative(player.location)), short(player.getVelocity()));
-    await t.wait(20);
-    player.setItem(new ItemStack("minecraft:bow"), 0, true);
-    player.setItem(new ItemStack("minecraft:arrow", 8), 1);
+    const used = player.useItemInSlotOnBlock(0, t.at(x, y, z), Direction.Up);
+    await t.wait(3);
+    return used;
+}
+
+test("coils charge weapons", async (t) => {
+    const player = t.player(0, 0, 0);
+    await t.wait(10);
+    for (const [type, strikes] of [["iron_sword", 125], ["golden_axe", 16], ["copper_sword", 95], ["netherite_axe", 1015], ["iron_spear", 125], ["copper_spear", 95], ["netherite_spear", 1015]]) {
+        player.setItem(new ItemStack(`minecraft:${type}`), 0, true);
+        await t.wait(2);
+        const used = await chargeWeapon(t, player, 2, 0, 0);
+        t.log(type, used, left(t.held(player)), lore(t.held(player)));
+        t.equal(left(t.held(player)), `${strikes}/${strikes}`, `strikes of ${type}`);
+        t.equal(state(t.block(2, 0, 0), "lit"), false, "the coil is empty");
+    }
+    // Full, then used coils stay as they are
+    await chargeWeapon(t, player, 2, 0, 0);
+    t.equal(state(t.block(2, 0, 0), "lit"), true, "a full weapon takes nothing");
+    for (const type of ["diamond_sword", "stone_axe", "wooden_spear"]) {
+        player.setItem(new ItemStack(`minecraft:${type}`), 0, true);
+        await t.wait(2);
+        await chargeWeapon(t, player, 2, 0, 0);
+        t.equal(left(t.held(player)), "none", `${type} can't be charged`);
+        t.equal(state(t.block(2, 0, 0), "lit"), true, "the coil keeps its charge");
+    }
+    const enchanted = new ItemStack("minecraft:iron_sword");
+    enchanted.getComponent("minecraft:enchantable").addEnchantment({ type: new EnchantmentType("sharpness"), level: 1 });
+    player.setItem(enchanted, 0, true);
     await t.wait(2);
+    await chargeWeapon(t, player, 2, 0, 0);
+    t.equal(left(t.held(player)), "none", "nor an enchanted weapon");
+    // Half worn out
+    const worn = new ItemStack("minecraft:iron_sword");
+    const durability = worn.getComponent("minecraft:durability");
+    durability.damage = 150;
+    player.setItem(worn, 0, true);
+    await t.wait(2);
+    await chargeWeapon(t, player, 2, 0, 0);
+    t.equal(left(t.held(player)), "50/50", "half of what is left");
+    t.equal(t.held(player).typeId, "minecraft:iron_sword", "it still is the same sword");
+    // Something else
+    player.setItem(new ItemStack("minecraft:stone"), 0, true);
+    await t.wait(2);
+    await chargeWeapon(t, player, 2, 0, 0);
+    t.equal(t.block(2, 1, 0).typeId, "minecraft:stone", "blocks can be placed on a coil");
+    t.equal(state(t.block(2, 0, 0), "lit"), true, "which keeps its charge");
+}, { ticks: 900 });
+
+test("charged weapons stun", async (t) => {
+    const player = t.player(0, 0, 0);
+    await t.wait(10);
+    player.setItem(new ItemStack("minecraft:iron_axe"), 0, true);
+    await chargeWeapon(t, player, -2, 0, 0);
+    t.equal(left(t.held(player)), "125/125", "charged");
+    const golem = t.spawn("minecraft:iron_golem", 2, 0, 0);
+    await t.wait(5);
+    const hit = async (target) => { player.lookAtEntity(target); await t.wait(1); const hits = player.attackEntity(target); await t.wait(2); return hits; };
+    t.ok(await hit(golem), "hit a golem");
+    t.equal(left(t.held(player)), "124/125", "one strike is used");
+    const effect = golem.getEffect("slowness");
+    t.ok(effect && effect.amplifier >= 200, "it is stunned");
+    await t.wait(12);
+    await hit(golem);
+    t.equal(left(t.held(player)), "124/125", "no strike for somebody who has just been stunned");
+    await t.wait(20);
+    t.ok(!golem.getEffect("slowness"), "after one and a half seconds it can move again");
+    await hit(golem);
+    t.equal(left(t.held(player)), "124/125", "nor for three seconds after that");
+    await t.wait(55);
+    await hit(golem);
+    t.equal(left(t.held(player)), "123/125", "but then again");
+    golem.remove();
+    // Bosses
+    const ravager = t.spawn("minecraft:ravager", 2, 0, 0);
+    await t.wait(5);
+    await hit(ravager);
+    t.equal(left(t.held(player)), "123/125", "no strike for a boss");
+    t.ok(!ravager.getEffect("slowness"), "which isn't stunned");
+    ravager.remove();
+    // Killed by the blow
+    const chicken = t.spawn("minecraft:chicken", 2, 0, 0);
+    await t.wait(5);
+    await hit(chicken);
+    t.equal(left(t.held(player)), "122/125", "a strike for who died of it");
+    // The last one
+    const old = new ItemStack("minecraft:golden_sword");
+    const durability = old.getComponent("minecraft:durability");
+    durability.damage = durability.maxDurability - 3;
+    player.setItem(old, 0, true);
+    await chargeWeapon(t, player, -2, 0, 0);
+    t.equal(left(t.held(player)), "1/1", "the smallest charge");
+    const cow = t.spawn("minecraft:cow", 2, 0, 0);
+    await t.wait(5);
+    await hit(cow);
+    t.equal(left(t.held(player)), "none", "the last strike");
+    t.equal(t.held(player)?.getRawLore().length, 0, "no line any more");
+    t.ok(cow.getEffect("slowness"), "stunned by it");
+    // Spears stun too
+    player.setItem(new ItemStack("minecraft:iron_spear"), 0, true);
+    await chargeWeapon(t, player, -2, 0, 0);
+    cow.remove();
+    const pig = t.spawn("minecraft:cow", 2, 0, 0);
+    await t.wait(5);
+    await hit(pig);
+    t.equal(left(t.held(player)), "124/125", "a stab uses a strike");
+    t.ok(pig.getEffect("slowness"), "and stuns");
+}, { ticks: 900 });
+
+/** Two players, and the first one stuns the other one. */
+async function duel(t) {
+    const player = t.player(0, 0, 0), victim = t.player(2, 0, 0);
+    await t.wait(10);
+    player.setItem(new ItemStack("minecraft:iron_sword"), 0, true);
+    await chargeWeapon(t, player, -2, 0, 0);
+    const strike = async () => {
+        player.teleport({ x: victim.location.x - 2, y: victim.location.y, z: victim.location.z });
+        await t.wait(1);
+        player.lookAtEntity(victim);
+        await t.wait(1);
+        player.attackEntity(victim);
+        await t.wait(1);
+    };
+    const held = () => victim.isValid && !victim.inputPermissions.isPermissionCategoryEnabled(InputPermissionCategory.Movement);
+    return { player, victim, strike, held };
+}
+
+test("stunned players", async (t) => {
+    const { player, victim, strike, held } = await duel(t);
+    await strike();
+    t.ok(held(), "can't move");
+    await t.wait(6);
+    const from = victim.location;
+    victim.move(0, 1);
+    victim.applyKnockback({ x: 1, z: 1 }, 0.4);
+    await t.wait(15);
+    t.ok(held(), "still can't move");
+    t.near(Math.hypot(victim.location.x - from.x, victim.location.z - from.z), 0, 0.3, "stays in the same place");
+    victim.stopMoving();
+    // Hands
+    victim.setItem(new ItemStack("minecraft:snowball", 4), 0, true);
+    victim.useItemInSlot(0);
+    await t.wait(1);
+    t.equal(t.entities("minecraft:snowball").length, 0, "throws nothing");
+    const health = t.health(player);
+    victim.attackEntity(player);
+    await t.wait(1);
+    t.equal(t.health(player), health, "hurts nobody");
+    victim.setItem(new ItemStack("minecraft:stone", 4), 0, true);
+    victim.useItemInSlotOnBlock(0, t.at(3, -1, 3), Direction.Up);
+    await t.wait(1);
+    t.equal(t.block(3, 0, 3).typeId, "minecraft:air", "places nothing");
+    await t.until(() => !held(), 12, "free again");
+    const health2 = t.health(player);
+    await t.wait(10);
+    victim.attackEntity(player);
+    await t.wait(1);
+    t.ok(t.health(player) < health2, "can attack again");
+    victim.move(0, 1);
+    const start = victim.location;
+    await t.wait(10);
+    t.ok(Math.hypot(victim.location.x - start.x, victim.location.z - start.z) > 1, "can walk again");
+});
+
+test("stunned players who die", async (t) => {
+    const { victim, strike, held } = await duel(t);
+    await strike();
+    t.ok(held(), "can't move");
+    victim.applyDamage(100, { cause: EntityDamageCause.override });
+    await t.wait(5);
+    t.log("dead", t.health(victim));
+    victim.respawn();
+    await t.wait(10);
+    t.ok(!held(), "free after coming back");
+    t.ok(t.health(victim) > 0, "alive");
+});
+
+test("stunned players who leave", async (t) => {
+    const { player, victim, strike, held } = await duel(t);
+    await strike();
+    t.ok(held(), "can't move");
+    victim.disconnect();
+    await t.wait(20);
+    t.ok(!victim.isValid, "gone");
+    const next = t.player(4, 0, 0);
+    await t.wait(20);
+    t.ok(next.inputPermissions.isPermissionCategoryEnabled(InputPermissionCategory.Movement), "the next one can move");
+    t.ok(player.isValid, "nothing else happened");
+});
+
+test("stunned mobs stay", async (t) => {
+    const player = t.player(0, 0, 0);
+    await t.wait(10);
+    player.setItem(new ItemStack("minecraft:iron_sword"), 0, true);
+    await chargeWeapon(t, player, -2, 0, 0);
+    for (const type of ["zombie", "slime", "bee", "enderman", "horse", "ghast", "phantom", "rabbit", "skeleton", "blaze"]) {
+        const high = ["ghast", "phantom", "bee", "blaze"].includes(type) ? 1 : 0;
+        const mob = t.spawn(`minecraft:${type}`, 2, high, 0);
+        await t.wait(4);
+        mob.teleport(t.at(2.5, high, 0.5));
+        player.getComponent("minecraft:health").resetToMaxValue();
+        await t.wait(1);
+        player.lookAtEntity(mob);
+        player.attackEntity(mob);
+        await t.wait(2);
+        t.ok(mob.isValid && mob.getEffect("slowness"), `${type} is stunned`);
+        const from = mob.location, health = t.health(player);
+        let most = 0, rose = 0;
+        for (let i = 0; i < 24; i++) {
+            await t.wait(1);
+            if (!mob.isValid) break;
+            most = Math.max(most, Math.hypot(mob.location.x - from.x, mob.location.z - from.z));
+            rose = Math.max(rose, mob.location.y - from.y);
+        }
+        t.log(type, "moved", most, "rose", rose, "fell", mob.isValid && from.y - mob.location.y);
+        t.ok(most < (type === "enderman" ? 40 : 0.35), `${type} stays: ${most}`);
+        t.ok(rose < 0.5, `${type} doesn't rise: ${rose}`);
+        t.equal(t.health(player), health, `${type} hurts nobody`);
+        if (type === "enderman") t.ok(Math.hypot(mob.location.x - from.x, mob.location.z - from.z) < 1, "brought back");
+        mob.remove();
+        for (const arrow of t.entities("minecraft:arrow")) arrow.remove();
+        await t.wait(3);
+    }
+    // It falls, but isn't pushed away
+    t.set(2, 4, 0, "minecraft:stone");
+    const husk = t.spawn("minecraft:husk", 2, 5, 0);
+    player.teleport(t.at(0.5, 5, 0.5));
+    t.set(0, 4, 0, "minecraft:stone");
+    await t.wait(4);
+    player.lookAtEntity(husk);
+    player.attackEntity(husk);
+    await t.wait(2);
+    t.ok(husk.getEffect("slowness"), "stunned on a pillar");
+    t.near(t.relative(husk.location).x, 2.5, 0.5, "not pushed down");
+    t.set(2, 4, 0, "minecraft:air");
+    await t.wait(20);
+    t.near(t.relative(husk.location).y, 0, 0.2, "falls");
+}, { ticks: 900 });
+
+test("stunned creepers calm down", async (t) => {
+    const player = t.player(0, 0, 0), other = t.player(20, 0, 0);
+    await t.wait(10);
+    player.setItem(new ItemStack("minecraft:iron_sword"), 0, true);
+    await chargeWeapon(t, player, -2, 0, 0);
+    const booms = [];
+    const listener = world.beforeEvents.explosion.subscribe((event) => {
+        if (!event.source || Math.abs(event.source.location.x - t.origin.x) > 60) return;
+        booms.push(event.source.id);
+        event.cancel = true;
+    });
+    t.cleanup.push(() => world.beforeEvents.explosion.unsubscribe(listener));
+    const creeper = t.spawn("minecraft:creeper", 2, 0, 0), control = t.spawn("minecraft:creeper", 22, 0, 0);
+    await t.wait(12);
+    player.lookAtEntity(creeper);
+    player.attackEntity(creeper);
+    await t.wait(29);
+    t.ok(!booms.includes(creeper.id), "a stunned one doesn't explode");
+    t.ok(booms.includes(control.id), "the other one does");
+    t.ok(other.isValid, "");
+});
+
+test("lightning balls", async (t) => {
+    const player = t.player(0, 0, 0);
+    await t.wait(10);
+    const bolts = [];
+    const listener = world.afterEvents.entitySpawn.subscribe(({ entity }) => {
+        if (entity.isValid && entity.typeId === "minecraft:lightning_bolt" && Math.abs(entity.location.x - t.origin.x) < 60) bolts.push(t.relative(entity.location));
+    });
+    t.cleanup.push(() => world.afterEvents.entitySpawn.unsubscribe(listener));
+    const throwAt = async (at) => {
+        player.setItem(new ItemStack(BALL, 4), 0, true);
+        await t.wait(2);
+        player.lookAtLocation(at);
+        await t.wait(3);
+        t.ok(player.useItemInSlot(0), "throw");
+        await t.wait(1);
+        t.equal(t.held(player).amount, 3, "one ball is used up");
+        t.equal(t.entities(BALL).length, 1, "it flies");
+        await t.until(() => !t.entities(BALL).length, 60, "it lands");
+        await t.wait(6);
+        t.log("bolt", bolts.slice(-1));
+        return bolts.splice(0);
+    };
+    t.fill(5, 0, -1, 5, 3, 1, COIL);
+    let hit = await throwAt(t.at(5, 2.5, 0.5));
+    t.equal(hit.length, 1, "one bolt");
+    const lit = [];
+    for (let y = 0; y < 4; y++) for (let z = -1; z < 2; z++) if (state(t.block(5, y, z), "lit")) lit.push([y, z]);
+    t.equal(lit.length, 1, "one coil is charged");
+    t.fill(5, 0, -1, 5, 3, 1, "minecraft:air");
+    // A rod near the place where it lands
+    rod(t, 6, 0, 1);
+    hit = await throwAt(t.at(6.5, 0, 0.5));
+    t.near(hit[0].x, 6.5, 0.01, "at the rod");
+    t.near(hit[0].z, 1.5, 0.01, "at the rod");
+    t.near(hit[0].y, 1, 0.01, "on top of the rod");
+    t.set(6, 0, 1, "minecraft:air");
+    // A wire on the ground, with a coil behind it
+    t.fill(5, 0, -2, 9, 0, 2, WIRE);
+    t.set(10, 0, 0, COIL);
+    await t.wait(3);
+    await throwAt(t.at(7.5, 0, 0.5));
+    await t.until(() => state(t.block(10, 0, 0), "lit"), 15, "a wire takes it along");
+    t.fill(5, 0, -2, 10, 0, 2, "minecraft:air");
+    // Somebody
+    await t.wait(5);
+    const golem = t.spawn("minecraft:iron_golem", 5, 0, 0);
+    await t.wait(3);
+    hit = await throwAt({ ...golem.location, y: golem.location.y + 1.3 });
+    t.near(Math.hypot(hit[0].x - t.relative(golem.location).x, hit[0].z - t.relative(golem.location).z), 0, 1, "at the one who was hit");
+    t.ok(t.health(golem) < 100, "which hurts");
+}, { ticks: 900 });
+
+test("probe", async (t) => {
+    const player = t.player(0, 0, 0);
+    await t.wait(10);
     const events = [];
-    const ls = ["itemStartUse", "itemStopUse", "itemReleaseUse", "itemCompleteUse"].map((n) => [n, world.afterEvents[n].subscribe((e) => { if (e.source.id === player.id) events.push(`${n}@${system.currentTick}`); })]);
-    t.cleanup.push(() => ls.forEach(([n, l]) => world.afterEvents[n].unsubscribe(l)));
-    for (const [way, stop] of [["nothing", () => {}], ["same item", () => player.getComponent("equippable").setEquipment("Mainhand", player.getComponent("equippable").getEquipment("Mainhand"))], ["other slot", () => { player.selectedSlotIndex = 3; player.selectedSlotIndex = 0; }], ["cooldown", () => player.startItemCooldown("bow", 30)]]) {
+    const listeners = [["beforeEvents", "playerInteractWithBlock"], ["afterEvents", "playerInteractWithBlock"], ["beforeEvents", "itemUse"], ["afterEvents", "itemStartUse"], ["afterEvents", "itemStopUse"], ["afterEvents", "itemReleaseUse"]].map(([when, name]) =>
+        [when, name, world[when][name].subscribe((e) => { if ((e.player ?? e.source).id === player.id) events.push(`${when[0]} ${name} ${e.block?.typeId ?? ""} ${e.itemStack?.typeId ?? "nothing"} ${e.isFirstEvent ?? ""}@${system.currentTick % 1000}`); })]);
+    t.cleanup.push(() => listeners.forEach(([when, name, listener]) => world[when][name].unsubscribe(listener)));
+    t.set(2, 0, 0, "minecraft:stone");
+    player.setItem(new ItemStack("minecraft:iron_spear"), 0, true);
+    await t.wait(2);
+    player.lookAtBlock(t.at(2, 0, 0));
+    await t.wait(2);
+    t.log("spear on stone", player.useItemInSlotOnBlock(0, t.at(2, 0, 0), Direction.Up), events.splice(0));
+    await t.wait(5);
+    t.log("spear used", player.useItemInSlot(0), events.splice(0));
+    await t.wait(5);
+    t.log("spear stopped", player.stopUsingItem(), events.splice(0));
+    await t.wait(5);
+    player.setItem(new ItemStack("minecraft:bow"), 0, true);
+    player.setItem(new ItemStack("minecraft:arrow", 20), 1);
+    await t.wait(2);
+    for (const ticks of [1, 2, 3]) {
         player.useItemInSlot(0);
-        await t.wait(15);
-        stop();
+        await t.wait(12);
+        events.splice(0);
+        player.selectedSlotIndex = 3;
+        await t.wait(ticks);
+        player.selectedSlotIndex = 0;
         await t.wait(10);
+        const before = [...events];
         player.stopUsingItem();
         await t.wait(3);
-        t.log("bow stopped by", way, events.splice(0), "arrows", t.entities("minecraft:arrow").length);
-        for (const e of t.entities("minecraft:arrow")) e.remove();
-        await t.wait(5);
+        t.log("other slot for", ticks, before, events.splice(0), "arrows", t.entities("minecraft:arrow").length);
+        for (const arrow of t.entities("minecraft:arrow")) arrow.remove();
     }
-    t.wear(player, "Offhand", "minecraft:shield");
-    player.setItem(undefined, 0, true);
-    const zombie = t.spawn("minecraft:cow", 0, 0, 3);
-    player.lookAtEntity(zombie);
-    player.isSneaking = true;
-    await t.wait(15);
-    const hit = () => { const h = t.health(player); player.applyDamage(4, { cause: EntityDamageCause.entityAttack, damagingEntity: zombie }); return h - t.health(player); };
-    t.log("shield", hit());
-    await t.wait(15);
-    player.startItemCooldown("shield", 40);
+    // Which sides of blocks are solid
+    const blocks = [["stone"], ["oak_stairs"], ["oak_stairs", { upside_down_bit: true }], ["smooth_stone_slab"], ["smooth_stone_slab", { "minecraft:vertical_half": "top" }], ["hopper"], ["trapdoor"], ["trapdoor", { upside_down_bit: true }], ["trapdoor", { open_bit: true }], ["white_carpet"], ["copper_grate"], ["cauldron"]];
+    blocks.forEach(([type, states], i) => t.set(-20 + i, 0, 10, `minecraft:${type}`, states));
+    t.fill(-20, 1, 10, -19, 1, 10, "minecraft:stone");
     await t.wait(2);
-    t.log("shield in cooldown", hit());
-    await t.wait(15);
-    player.inputPermissions.setPermissionCategory(InputPermissionCategory.Sneak, false);
+    for (const [i, [type, states]] of blocks.entries()) t.log("sturdy", type, states ?? "", (await ask(t, -20 + i, 0, 10)).sturdy);
+    // Dust beside a resistor
+    t.set(10, 0, 0, RESISTOR, { [`${Q}axis`]: "x" });
+    for (const x of [9, 10, 11]) t.set(x, 0, 1, "minecraft:redstone_wire");
     await t.wait(2);
-    t.log("no sneaking", player.isSneaking);
-    player.inputPermissions.setPermissionCategory(InputPermissionCategory.Sneak, true);
-});
-
-test("probe stunning mobs", async (t) => {
-    const player = t.player(0, 0, 8);
-    await t.wait(10);
-    for (const type of ["zombie", "slime", "bee", "enderman", "horse", "ghast", "phantom", "squid", "rabbit"]) {
-        const mob = t.spawn(`minecraft:${type}`, 0, type === "ghast" || type === "phantom" || type === "bee" ? 5 : 0, 0);
-        await t.wait(5);
-        try { mob.applyDamage(1, { cause: "entityAttack", damagingEntity: player }); } catch { /* */ }
-        await t.wait(15);
-        const from = mob.location;
-        t.log(type, "effect", String(tryIt(() => mob.addEffect("slowness", 30, { amplifier: 255, showParticles: false })?.amplifier)), "speed", tryIt(() => mob.getComponent("minecraft:movement")?.currentValue));
-        const way = [];
-        for (let i = 0; i < 30; i++) {
-            await t.wait(1);
-            if (i % 3 === 0 && mob.isValid) way.push([...short({ x: mob.location.x - from.x, y: mob.location.y - from.y, z: mob.location.z - from.z }), ...short(mob.getVelocity())]);
-        }
-        t.log(type, way);
-        await t.wait(10);
-        t.log(type, "after", mob.isValid && short({ x: mob.location.x - from.x, y: mob.location.y - from.y, z: mob.location.z - from.z }), "speed", tryIt(() => mob.getComponent("minecraft:movement")?.currentValue));
-        if (mob.isValid) mob.remove();
-    }
-}, { ticks: 1500 });
-
-test("probe damage", async (t) => {
-    const player = t.player(0, 0, 0);
-    await t.wait(10);
-    for (const cause of ["lightning", "contact", "magic", "entityAttack"]) {
-        for (const armor of [false, true]) {
-            for (const [slot, piece] of [["Head", "helmet"], ["Chest", "chestplate"], ["Legs", "leggings"], ["Feet", "boots"]]) t.wear(player, slot, armor ? `minecraft:iron_${piece}` : undefined);
-            await t.wait(12);
-            player.getComponent("minecraft:health").resetToMaxValue();
-            const results = [];
-            let n = 0;
-            for (let i = 0; i < 30; i++) {
-                if (player.applyDamage(1.5, { cause })) { n++; results.push(i); }
-                await t.wait(1);
-            }
-            t.log(cause, armor ? "iron armor" : "no armor", "hits", results, "lost", 20 - t.health(player));
-        }
-    }
-    const cow = t.spawn("minecraft:cow", 3, 0, 0);
-    const pig = t.spawn("minecraft:pig", 5.5, 0, 0);
-    await t.wait(5);
-    const box = (x, y, z, dx, dy, dz) => t.dimension.getEntities({ location: t.at(x, y, z), volume: { x: dx, y: dy, z: dz } }).map((e) => e.typeId);
-    t.log("cow at", short(t.relative(cow.location)), "pig", short(t.relative(pig.location)), "0..6", box(0, 0, -3, 6, 1, 6), "4..6", box(4, 0, -3, 2, 1, 6), "3.9..", box(3.9, 0, -3, 1, 1, 6), "above", box(0, 2, -3, 6, 1, 6), "below", box(0, -1.5, -3, 6, 1, 6), "flat", box(0, 0, -3, 6, 0, 6));
-    t.fill(-4, -1, 10, 1, -1, 15, "minecraft:iron_block");
-    t.set(-2, 0, 12, "minecraft:stone");
-    await t.wait(2);
-    const all = [...t.dimension.getBlocks(new BlockVolume(t.at(-8, -1, 6), t.at(5, -1, 18)), { includeTypes: ["minecraft:iron_block", "minecraft:gold_block"] }).getBlockLocationIterator()];
-    t.log("blocks", all.length, "above", [...t.dimension.getBlocks(new BlockVolume(t.at(-8, 0, 6), t.at(5, 0, 18)), { excludeTypes: ["minecraft:air"] }, true).getBlockLocationIterator()].length);
-    t.log("nothing", tryIt(() => [...t.dimension.getBlocks(new BlockVolume(t.at(-8, 3, 6), t.at(5, 3, 18)), { excludeTypes: ["minecraft:air"] }, true).getBlockLocationIterator()].length));
-}, { ticks: 1200 });
-
-test("probe weapons", async (t) => {
-    const player = t.player(0, 0, 0);
-    await t.wait(10);
-    const hurts = [];
-    const l = world.afterEvents.entityHurt.subscribe((e) => {
-        if (e.damageSource.damagingEntity?.id !== player.id) return;
-        const slot = player.getComponent("equippable").getEquipmentSlot("Mainhand");
-        hurts.push([e.hurtEntity.typeId, e.damage, e.damageSource.cause, slot.typeId, "damage", slot.getItem().getComponent("durability").damage, "health", e.hurtEntity.getComponent("health").currentValue]);
-        slot.setDynamicProperty("test:left", (slot.getDynamicProperty("test:left") ?? 10) - 1);
-        slot.setLore([{ rawtext: [{ text: "§r§b" }, { translate: "tooltip.quality_of_life.lightning_strikes", with: ["4", "5"] }] }]);
-    });
-    t.cleanup.push(() => world.afterEvents.entityHurt.unsubscribe(l));
-    for (const type of ["iron_sword", "iron_spear", "iron_axe"]) {
-        player.setItem(new ItemStack(`minecraft:${type}`), 0, true);
-        const cow = t.spawn("minecraft:cow", 2, 0, 0);
-        await t.wait(5);
-        player.lookAtEntity(cow);
-        await t.wait(3);
-        t.log(type, "attackEntity", tryIt(() => player.attackEntity(cow)));
-        await t.wait(15);
-        t.log(type, "attack", tryIt(() => player.attack()));
-        await t.wait(15);
-        const held = t.held(player);
-        t.log(type, hurts.splice(0), "left", held.getDynamicProperty("test:left"), "damage", held.getComponent("durability").damage, "lore", held.getRawLore(), tryIt(() => held.getLore()), "tags", held.getTags(), "enchantments", held.getComponent("minecraft:enchantable")?.getEnchantments().length);
-        if (type === "iron_spear") {
-            player.useItemInSlot(0);
-            await t.wait(30);
-            t.log("spear used", hurts.splice(0), cow.isValid && short(t.relative(cow.location)));
-            player.stopUsingItem();
-        }
-        if (cow.isValid) cow.remove();
-    }
-});
-
-test("probe using blocks", async (t) => {
-    const player = t.player(0, 0, 0);
-    t.set(2, 0, 0, Q + "tesla_coil");
-    t.set(-2, 0, 0, Q + "battery");
-    await t.wait(10);
-    const events = [];
-    const ls = [["beforeEvents", "playerInteractWithBlock"], ["afterEvents", "playerInteractWithBlock"], ["beforeEvents", "itemUse"], ["afterEvents", "itemStartUse"]].map(([w, n]) => [w, n, world[w][n].subscribe((e) => { if ((e.player ?? e.source).id === player.id) events.push(`${w[0]} ${n} ${e.block?.typeId ?? ""} ${e.itemStack?.typeId ?? "nothing"} ${e.isFirstEvent ?? ""}`); })]);
-    t.cleanup.push(() => ls.forEach(([w, n, l]) => world[w][n].unsubscribe(l)));
-    for (const [what, x, y] of [["coil", 2, 1], ["battery", -2, 1]]) {
-        for (const item of ["iron_sword", "iron_spear", "stone", undefined]) {
-            player.setItem(item && new ItemStack(`minecraft:${item}`, 1), 0, true);
-            await t.wait(2);
-            player.lookAtBlock(t.at(x, 0, 0));
-            await t.wait(2);
-            const result = tryIt(() => item ? player.useItemInSlotOnBlock(0, t.at(x, 0, 0), Direction.Up) : player.interactWithBlock(t.at(x, 0, 0), Direction.Up));
-            await t.wait(3);
-            t.log(what, item ?? "empty hand", result, events.splice(0), "above", t.block(x, 1, 0).typeId);
-            t.set(x, 1, 0, "minecraft:air");
-        }
-    }
-    player.setItem(new ItemStack(Q + "copper_wire", 8), 0, true);
-    await t.wait(2);
-    t.log("place wire", player.useItemInSlotOnBlock(0, t.at(0, -1, 2), Direction.Up), t.block(0, 0, 2).typeId, t.held(player)?.amount, events.splice(0));
-    player.setItem(new ItemStack(Q + "battery", 8), 0, true);
-    await t.wait(2);
-    player.lookAtBlock(t.at(0, -1, -2));
-    await t.wait(2);
-    t.log("place battery", player.getRotation().y, player.useItemInSlotOnBlock(0, t.at(0, -1, -2), Direction.Up), t.block(0, 0, -2).permutation.getAllStates());
-    await t.wait(3);
-    player.breakBlock(t.at(0, 0, 2), Direction.Up);
-    await t.wait(5);
-    t.log("broken", t.block(0, 0, 2).typeId, t.dropped(Q + "copper_wire"), t.carried(player, Q + "copper_wire"));
-});
-
-test("probe creepers", async (t) => {
-    const player = t.player(0, 0, 0);
-    await t.wait(10);
-    const booms = [];
-    const l = world.beforeEvents.explosion.subscribe((e) => { if (e.source && Math.abs(e.source.location.x - t.origin.x) < 60) { booms.push([e.source.typeId, system.currentTick]); e.cancel = true; } });
-    t.cleanup.push(() => world.beforeEvents.explosion.unsubscribe(l));
-    for (const charged of [false, true]) {
-        const creeper = t.spawn("minecraft:creeper", 1.2, 0, 0);
-        if (charged) creeper.triggerEvent("minecraft:become_charged");
-        await t.wait(15);
-        t.log("calm down", charged, tryIt(() => creeper.triggerEvent("minecraft:stop_exploding")));
-        for (let i = 0; i < 45; i++) { await t.wait(1); if (creeper.isValid && i % 2 === 0) tryIt(() => creeper.triggerEvent("minecraft:stop_exploding")); }
-        t.log("creeper", charged, creeper.isValid, booms.splice(0), t.health(player));
-        await t.wait(40);
-        t.log("later", creeper.isValid, booms.splice(0));
-        if (creeper.isValid) creeper.remove();
-    }
-});
+    t.set(12, 0, 1, "minecraft:redstone_block");
+    await t.wait(6);
+    t.log("dust past", t.block(10, 0, 1).permutation.getAllStates(), t.block(10, 0, 0).permutation.getAllStates(), t.block(10, 0, 0).getRedstonePower());
+    t.log("rain", world.getDimension("overworld").getWeather?.());
+}, { ticks: 900 });

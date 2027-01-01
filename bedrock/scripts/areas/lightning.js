@@ -1,25 +1,40 @@
-import { system } from "@minecraft/server";
+import { BlockTypes, system, world } from "@minecraft/server";
+import { battery, toggle } from "../lightning/battery.js";
+import { coil } from "../lightning/coil.js";
+import { BATTERY, COIL, HAMMER } from "../lightning/parts.js";
+import { resistor } from "../lightning/resistor.js";
+import { chargeAt, isWeapon } from "../lightning/weapons.js";
+import { wire } from "../lightning/wire.js";
+import "../lightning/ball.js";
+import "../lightning/network.js";
+import "../lightning/hooks.js";
 
-const said = new Map();
-const at = (b) => `${b.typeId.split(":")[1]}@${b.location.x % 160},${b.location.y},${b.location.z}`;
-const say = (kind, ...parts) => {
-    const n = (said.get(kind) ?? 0) + 1;
-    said.set(kind, n);
-    if (n < 40) console.info(`[TEST] hook ${system.currentTick} ${kind} ${parts.map((p) => (typeof p === "string" ? p : JSON.stringify(p))).join(" ")}`);
-};
 system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
-    for (const name of ["wire", "coil", "battery", "resistor"]) {
-        const hooks = {
-            beforeOnPlayerPlace: (e) => say(name + " beforePlace", at(e.block), e.face),
-            onPlace: (e) => say(name + " onPlace", at(e.block), e.previousBlock.type.id, e.block.permutation.getAllStates()),
-            onBreak: (e) => say(name + " onBreak", at(e.block), e.brokenBlockPermutation.type.id, e.entitySource?.typeId ?? "-", e.blockDestructionSource?.typeId ?? "-"),
-            onPlayerBreak: (e) => say(name + " onPlayerBreak", at(e.block)),
-            onNeighborChanged: (e) => say(name + " neighbor", at(e.block), e.getChanges().map((c) => [c.direction, c.previousPermutation.type.id, c.blockPermutation.type.id])),
-            onRedstoneUpdate: (e) => say(name + " redstone", at(e.block), e.previousPowerLevel, e.powerLevel),
-            onNamedTick: (e) => say(name + " named", at(e.block), e.name),
-            onTick: (e) => say(name + " tick", at(e.block)),
-        };
-        if (name === "battery") hooks.onPlayerInteract = (e) => say(name + " interact", at(e.block), e.face);
-        blockComponentRegistry.registerCustomComponent(`quality_of_life:${name}`, hooks);
+    for (const [name, component] of Object.entries({ wire, coil, battery, resistor })) blockComponentRegistry.registerCustomComponent(`quality_of_life:${name}`, component);
+});
+
+/** Items that place a block with another name. */
+const PLACES = /redstone$|string$|_seeds$|_berries$|_sign$|_door$|skull$|head$|sugar_cane$|kelp$|nether_wart$|carrot$|potato$|cocoa_beans$/;
+/** @param {import("@minecraft/server").ItemStack} stack */
+const isBlock = (stack) => BlockTypes.get(stack.typeId) !== undefined || PLACES.test(stack.typeId);
+
+world.beforeEvents.playerInteractWithBlock.subscribe((event) => {
+    const { block, isFirstEvent, itemStack: stack, player } = event;
+    if (event.cancel || (block.typeId !== COIL && block.typeId !== BATTERY) || (player.isSneaking && stack)) return;
+    /** @type {() => void} */
+    let action;
+    if (block.typeId === COIL) {
+        // With everything else in hand it is a block like any other
+        if (!stack || !isWeapon(stack)) return;
+        action = () => chargeAt(player, block);
+    } else if (stack?.typeId === HAMMER) {
+        // It would fly off, and whoever holds it here wants to charge it
+        action = () => player.onScreenDisplay.setActionBar({ translate: "block.quality_of_life.battery.hammer" });
+    } else {
+        if (stack && isBlock(stack)) return;
+        action = () => toggle(block, player);
     }
+    event.cancel = true;
+    // It comes again and again as long as somebody holds the button
+    if (isFirstEvent) system.run(() => player.isValid && block.isValid && action());
 });

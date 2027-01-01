@@ -78,6 +78,7 @@ def build_wire(pack):
         "material_instances": materials(pack, lit_textures, "blend", glowing=("wire", "arc", "glow")),
         # As bright as the lightning itself has to look, Bedrock has no light of its own for textures
         "light_emission": 11,
+        "tick": {"interval_range": [20, 20], "looping": True},
     })]
     # What can be tapped is a little wider than what can be seen, and there can only be one box
     for shape in range(32):
@@ -193,7 +194,7 @@ def build_ball(pack):
             "minecraft:type_family": {"family": ["projectile", "lightning_ball"]}, "minecraft:collision_box": {"width": 0.25, "height": 0.25}, "minecraft:physics": {},
             "minecraft:conditional_bandwidth_optimization": {"default_values": {"max_dropped_ticks": 7, "max_optimized_distance": 100.0, "use_motion_prediction_hints": True}},
             "minecraft:pushable_by_entity": {}, "minecraft:pushable_by_block": {},
-            "minecraft:projectile": {"anchor": "eye_height", "offset": [0, -0.1, 0], "gravity": 0.03, "power": 1.5, "uncertainty_base": 1, "shoot_sound": "bow", "on_hit": {"remove_on_hit": {}}},
+            "minecraft:projectile": {"anchor": "eye_height", "offset": [0, -0.1, 0], "gravity": 0.03, "power": 1.5, "uncertainty_base": 1, "shoot_sound": "bow", "on_hit": {"stick_in_ground": {"shake_time": 0}}},
         }}})
     pack.name(f"entity.{full('lightning_ball')}.name", pack.java_name("entity", "lightning_ball"))
     source = Image.open(JAVA / "textures/item/lightning_ball.png").convert("RGBA")

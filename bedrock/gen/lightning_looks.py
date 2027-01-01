@@ -201,7 +201,7 @@ def build_particles(pack):
         "emitter_shape_custom": {"offset": ["math.cos(variable.particle_random_1 * 360) * (variable.width * 0.55 + 0.12)", "variable.height * variable.particle_random_2",
                                             "math.sin(variable.particle_random_1 * 360) * (variable.width * 0.55 + 0.12)"], "direction": [0, 0, 0]},
         "particle_lifetime_expression": {"max_lifetime": 0.1},
-        "particle_initial_spin": {"rotation": "math.random(0, 360)"},
+        "particle_initial_spin": {"rotation": "math.random(35, 145)"},
         "particle_initial_speed": 0,
         "particle_motion_dynamic": {},
         "particle_appearance_billboard": {"size": ["variable.length * (0.7 + 0.6 * variable.particle_random_2)", "variable.length * (0.7 + 0.6 * variable.particle_random_2)"],
