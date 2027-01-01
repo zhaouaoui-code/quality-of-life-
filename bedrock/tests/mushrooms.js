@@ -383,7 +383,8 @@ test("built floors and suspicious sand are left alone", async (t) => {
         const x = i * 18 - 27;
         const found = census(t, x - 7, 0, z - 7, x + 7, 12, z + 7);
         t.log(name, z < 0 ? "red" : "crimson", found);
-        t.equal(t.count(x - 7, -1, z - 7, x + 7, -1, z + 7, `minecraft:${name}`), 225, `blocks of the floor of ${name}`);
+        // the flames may burn some of the planks
+        t.ok(t.count(x - 7, -1, z - 7, x + 7, -1, z + 7, `minecraft:${name}`) >= (z > 0 && name === "oak_planks" ? 200 : 225), `the floor of ${name} has changed`);
         if (z > 0) t.ok(found.fire >= 3 && found.fire <= 5, `${found.fire} flames on ${name}`);
         delete found.fire;
         t.equal(Object.keys(found).join(), "", `what grew on ${name}`);
@@ -441,7 +442,7 @@ test("balls burst on mobs and don't hurt them", async (t) => {
     t.equal(t.health(cow), before, "its health");
 });
 
-test("dispensers shoot balls", async (t) => {
+test("dispensers shoot balls and put caps on heads", async (t) => {
     t.set(0, 0, 0, "minecraft:dispenser", { facing_direction: 3 });
     t.block(0, 0, 0).getComponent("minecraft:inventory").container.setItem(0, new ItemStack("quality_of_life:brown_spore_ball", 2));
     t.set(1, 0, 0, "minecraft:redstone_block");
@@ -452,7 +453,7 @@ test("dispensers shoot balls", async (t) => {
     t.block(10, 0, 0).getComponent("minecraft:inventory").container.setItem(0, new ItemStack("quality_of_life:brown_mushroom_cap"));
     t.set(11, 0, 0, "minecraft:redstone_block");
     await t.wait(20);
-    t.log("cap from a dispenser: on the head", player.getComponent("minecraft:equippable").getEquipment(EquipmentSlot.Head)?.typeId, "items", t.dropped("quality_of_life:brown_mushroom_cap"), "carried", t.carried(player, "quality_of_life:brown_mushroom_cap"));
+    t.equal(player.getComponent("minecraft:equippable").getEquipment(EquipmentSlot.Head)?.typeId, "quality_of_life:brown_mushroom_cap", "on the head of somebody in front of a dispenser");
 });
 
 test("a bucket of water washes roots away", async (t) => {
@@ -482,7 +483,8 @@ test("small mushlings follow a big one", async (t) => {
     await t.wait(5);
     const way = [];
     for (let i = 0; i < 10; i++) { way.push(r(flat(big.location, small.location))); await t.wait(20); }
-    t.log("distance", way, "is small", small.hasComponent("minecraft:is_baby"));
+    t.log("distance", way);
+    t.ok(way[9] < 4, `it is ${way[9]} blocks away`);
 });
 
 test("leaves and hats wait until nobody is in their way", async (t) => {
@@ -513,14 +515,25 @@ test("leaves and hats wait until nobody is in their way", async (t) => {
         const now = before.filter(([x, y, z]) => !t.block(x, y, z).isAir);
         waited += before.length;
         came += now.length;
-        t.fill(-24, 0, -24, 24, 15, 24, "minecraft:air");
-        t.fill(-24, 16, -24, 24, 31, 24, "minecraft:air");
+        for (const y of [0, 12, 24]) t.fill(-24, y, -24, 24, y + 11, 24, "minecraft:air");
         t.fill(-24, -1, -24, 24, -1, 24, "minecraft:grass_block");
         for (const item of t.entities("minecraft:item")) item.remove();
     }
     t.log("free places", waited, "filled after they left", came);
     t.ok(came > 0, "nothing grew where they had been");
 });
+
+test("balls work in the Nether", async (t) => {
+    t.fill(-12, -1, -12, 12, -1, 12, "minecraft:netherrack");
+    t.fill(-12, 0, -12, 12, 24, 12, "minecraft:air");
+    dropBall(t, "crimson", -6, 0);
+    dropBall(t, "warped", 7, 0);
+    await t.wait(30);
+    t.equal(t.count(4, 0, -3, 10, 0, 3, THORNY), 13, "thorny roots");
+    const found = census(t, -12, 0, -6, 2, 24, 6);
+    t.log(found);
+    t.ok(found.crimson_stem && found.crimson_roots, "nothing grew");
+}, { dimension: "nether" });
 
 test("how long the server thinks about a ball", async (t) => {
     for (const kind of ["brown", "red", "red", "red", "crimson", "crimson"]) {
@@ -533,6 +546,7 @@ test("how long the server thinks about a ball", async (t) => {
             last = Date.now();
         }
         t.log(kind, "longest tick", longest, "ms");
+        t.ok(longest < 250, `the server stands still for ${longest} ms`);
     }
 }, { alone: true });
 
