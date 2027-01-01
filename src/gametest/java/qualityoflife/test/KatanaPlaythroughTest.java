@@ -30,6 +30,8 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
@@ -692,6 +694,12 @@ public class KatanaPlaythroughTest extends Playthrough {
 			});
 			Mob husk = onServer(level -> strongHusk(level, at(0.5, 0.0, 3.0)));
 			server(level -> husk.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1.0));
+
+			// It would stand between the camera and the player.
+			if (clip.endsWith("ahead")) {
+				server(level -> husk.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 400, 0, false, false)));
+			}
+
 			stand(at(0.5, 0.0, 0.7), at(0.5, 1.3, 3.0), katana(), katana());
 			context.getInput().holdKey(options -> options.keyLeft);
 			filmPattern(clip, PATTERN, () -> {

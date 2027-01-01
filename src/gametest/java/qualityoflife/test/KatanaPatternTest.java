@@ -675,12 +675,10 @@ public class KatanaPatternTest {
 		Mob[] others = {null, null};
 		threeCuts(helper, player, cow, () -> {
 			others[0] = target(helper, EntityTypes.SPIDER, MIDDLE, MIDDLE);
-			others[1] = target(helper, EntityTypes.SILVERFISH, MIDDLE, MIDDLE);
-		}).thenExecuteFor(ALL_LANDED, () -> {
-			// Or they would fall, or push each other away.
 			others[0].snapTo(helper.absoluteVec(new Vec3(MIDDLE - 0.3, 2.9, MIDDLE)));
-			others[1].snapTo(helper.absoluteVec(new Vec3(MIDDLE, 1.0, MIDDLE)));
-		}).thenExecute(() -> {
+			others[0].setNoGravity(true);
+			others[1] = target(helper, EntityTypes.SILVERFISH, MIDDLE, MIDDLE);
+		}).thenIdle(ALL_LANDED).thenExecute(() -> {
 			assertLost(helper, others[0], DAMAGE, "On their head");
 			assertLost(helper, others[1], DAMAGE, "At their feet");
 			leave(player);
@@ -1109,6 +1107,9 @@ public class KatanaPatternTest {
 		Mob[] others = {null, null};
 		double[] speeds = {0.0, 0.0};
 		threeCuts(helper, player, husk, () -> {
+			// Alone it got the cut of the other one before.
+			husk.clearFire();
+
 			for (int i = 0; i < 2; i++) {
 				// Both right in front of their fighter's left side.
 				others[i] = target(helper, EntityTypes.HUSK, 3.2, 2.6 + 3.4 * i);
@@ -1465,7 +1466,7 @@ public class KatanaPatternTest {
 				player[0] = fighter(helper, MIDDLE, MIDDLE, weapon.getValue().get(), hasTwo ? katana() : ItemStack.EMPTY);
 
 				for (int i = 0; i < count; i++) {
-					cows.add(around(helper, EntityTypes.COW, 2.0, (i + 1) / 2 * (i % 2 == 0 ? -35.0 : 35.0)));
+					cows.add(around(helper, EntityTypes.COW, 2.0 + 0.1 * i, (i + 1) / 2 * (i % 2 == 0 ? -35.0 : 35.0)));
 				}
 			}).thenIdle(READY);
 
