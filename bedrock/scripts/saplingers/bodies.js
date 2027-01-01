@@ -6,8 +6,6 @@ import { world } from "@minecraft/server";
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
 /** The space that somebody takes up. @typedef {{low: Vector3, high: Vector3}} Box */
 
-/** Players move before the server hears about it, so blocks keep some distance from them. */
-const ELBOW_ROOM = 0.25;
 const PLAYER_HEIGHT = 1.8;
 /** How many ticks of moving on are kept free. */
 const AHEAD = 2;
@@ -53,8 +51,8 @@ function roomFor(player) {
     high.y = Math.max(high.y, feet + PLAYER_HEIGHT);
     const moves = player.getVelocity();
     for (const axis of /** @type {const} */ (["x", "y", "z"])) {
-        low[axis] += Math.min(0, moves[axis] * AHEAD) - ELBOW_ROOM;
-        high[axis] += Math.max(0, moves[axis] * AHEAD) + ELBOW_ROOM;
+        low[axis] += Math.min(0, moves[axis] * AHEAD);
+        high[axis] += Math.max(0, moves[axis] * AHEAD);
     }
     return { low, high };
 }
@@ -67,11 +65,17 @@ const mobsIn = (dimension, low, high) => dimension.getEntities({
     location: { x: low.x - 2, y: low.y - 4, z: low.z - 2 }, volume: { x: high.x - low.x + 4, y: high.y - low.y + 4, z: high.z - low.z + 4 }, excludeTypes: ["minecraft:item", "minecraft:xp_orb", "minecraft:player"],
 }).filter((entity) => lives(entity) && overlaps(boxOf(entity), low, high));
 
-/** The space of everybody in a part of the world, also of the players who left the game there. @param {Dimension} dimension @param {Vector3} low @param {Vector3} high */
-export function bodiesIn(dimension, low, high) {
+/**
+ * The space of everybody in a part of the world, also of the players who left the game there.
+ * @param {Dimension} dimension @param {Vector3} low @param {Vector3} high @param {number} elbowRoom how much more space each player gets on all sides
+ */
+export function bodiesIn(dimension, low, high, elbowRoom) {
     const rooms = dimension.getPlayers().filter((player) => !isGhost(player)).map(roomFor);
     for (const spot of absent.values()) if (spot.dimension === dimension.id) rooms.push(spot.room);
-    return [...mobsIn(dimension, low, high).map(boxOf), ...rooms.filter((room) => overlaps(room, low, high))];
+    const wide = rooms.map((room) => ({
+        low: { x: room.low.x - elbowRoom, y: room.low.y - elbowRoom, z: room.low.z - elbowRoom }, high: { x: room.high.x + elbowRoom, y: room.high.y + elbowRoom, z: room.high.z + elbowRoom },
+    }));
+    return [...mobsIn(dimension, low, high).map(boxOf), ...wide.filter((room) => overlaps(room, low, high))];
 }
 
 /** Everybody whose body touches this space. @param {Dimension} dimension @param {Vector3} low @param {Vector3} high @returns {Entity[]} */

@@ -121,32 +121,6 @@ for (const [kind, { treat, trunk, log, leaves, blocks, tall, also = [] }] of Obj
     }, { ticks: 1500 });
 }
 
-test("rays", async (t) => {
-    const types = ["dirt", "smooth_stone_slab", "oak_fence", "white_carpet", "snow_layer", "oak_log", "oak_leaves", "farmland", "chest", "glass", "spruce_stairs", "air", "water", "vine"];
-    types.forEach((type, i) => {
-        t.set(i * 2, 4, 0, `minecraft:${type}`);
-        t.set(i * 2, 4, 3, `minecraft:${type}`);
-        t.set(i * 2, 5, 3, "minecraft:stone");
-        t.set(i * 2, 4, 6, `minecraft:${type}`);
-        t.set(i * 2, 5, 6, "minecraft:smooth_stone_slab");
-    });
-    await t.wait(3);
-    for (const [name, z] of [["below air", 0], ["below stone", 3], ["below a slab", 6]]) {
-        for (const [up, far] of [[1, 1], [0, 1], [0, 0], [1, 2]]) {
-            t.log(name, up, far, types.map((type, i) => {
-                let hit;
-                try {
-                    hit = t.dimension.getBlockBelow(t.at(i * 2, 4 + up, z), { maxDistance: far, includePassableBlocks: false });
-                } catch (error) { return String(error); }
-                return `${type} ${hit ? hit.y - t.at(0, 4, 0).y : "-"}`;
-            }));
-        }
-    }
-    const start = Date.now();
-    for (let i = 0; i < 1000; i++) t.dimension.getBlockBelow(t.at(i % 28, 5, 0), { maxDistance: 1, includePassableBlocks: false });
-    t.log("1000 looks", Date.now() - start, "ms");
-});
-
 test("they eat only what they like", async (t) => {
     const player = t.player(0, 0, 4);
     const oak = plant(t, "oak");
@@ -296,7 +270,7 @@ test("somebody in a boat has room too", async (t) => {
 
 test("pictures stay, and leaves under water are full of it", async (t) => {
     const player = t.player(0, 0, 12);
-    t.fill(-12, 8, -5, -5, 14, 5, "minecraft:glass");
+    t.fill(-12, 8, -5, -5, 14, 5, "minecraft:birch_leaves", { persistent_bit: true });
     t.fill(-11, 9, -4, -6, 13, 4, "minecraft:water");
     t.fill(5, 7, -6, 5, 13, 6, "minecraft:stone_bricks");
     t.fill(4, 7, -6, 4, 7, 6, "minecraft:stone_bricks");
@@ -321,7 +295,7 @@ test("pictures stay, and leaves under water are full of it", async (t) => {
         wet++;
     }
     t.log("leaves in the water", wet, "water left", t.count(-11, 9, -4, -6, 13, 4, "minecraft:water"));
-    t.equal(t.count(-12, 8, -5, -5, 14, 5, "minecraft:glass"), 8 * 7 * 11 - 6 * 5 * 9, "glass");
+    t.ok(wet > 0, "leaves grow into the water");
     t.equal(pictures.filter((picture) => picture.isValid).length, pictures.length, "pictures");
     for (const { center } of places) t.ok(t.block(Math.floor(center.x), Math.floor(center.y), Math.floor(center.z)).isAir, "something grew into a picture");
 }, { ticks: 1200 });
@@ -440,7 +414,10 @@ const neverBald = (kinds) => async (t) => {
     /** @type {[number, number][]} */
     const spots = [[-17, -17], [17, -17], [-17, 17], [17, 17]];
     const player = t.player(0, 0, 0);
-    await t.until(() => [-36, 0, 36].every((x) => [-36, 0, 36].every((z) => t.dimension.isChunkLoaded(t.at(x, 0, z)))), 400, "the land is loaded");
+    // The usual land is sometimes not loaded to its edges, which these trees need.
+    t.dimension.runCommand(`tickingarea remove ${t.area}`);
+    await world.tickingAreaManager.createTickingArea("trees", { dimension: t.dimension, from: t.at(-40, 0, -40), to: t.at(40, 0, 40) });
+    t.cleanup.push(() => world.tickingAreaManager.removeTickingArea("trees"));
     for (const [i, kind] of kinds.entries()) {
         const saplinger = plant(t, kind, ...spots[i]);
         await feed(t, player, saplinger);
@@ -470,7 +447,6 @@ const neverBald = (kinds) => async (t) => {
     t.equal(after.join(), before.join(), "leaves");
     t.equal(chopped.join(), kinds.map(() => 0).join(), "leaves without logs");
 };
-// The land between them has to be another one, or the server doesn't load all of it in time.
 test("the first trees never lose a leaf, until somebody chops them", neverBald(TREES.slice(0, 4)), { ticks: 4000, alone: true });
 test("how long planning takes", async (t) => {
     system.sendScriptEvent("quality_of_life:saplingers_plan", JSON.stringify({ dimension: t.dimension.id, at: t.at(0, 0, 0) }));

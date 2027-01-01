@@ -1,4 +1,4 @@
-import { system, world } from "@minecraft/server";
+import { Direction, system, world } from "@minecraft/server";
 import { blockAt, playSound, showParticle } from "../lib/places.js";
 import { LOOK, blockFor, hangs, isHeld, needsHolder, placeOf, soundOf } from "./blocks.js";
 import { absentIn, bodiesIn, livingIn, overlaps } from "./bodies.js";
@@ -21,6 +21,10 @@ const BLOCKS_PER_TICK = 300;
 /** Looking for a way out takes long, so the others have to wait for the next tick. */
 const WAYS_PER_TICK = 2;
 const SAVE_TICKS = 20;
+/** Players move before the server hears about it, so blocks keep some distance from them. */
+const ELBOW_ROOM = 0.25;
+/** All of a chorus plant hangs on its lowest block, so that one doesn't wait for somebody who just stands beside it. */
+const CLOSE = 0.02;
 /** Saved for each plant: what it is made of, and how far it has come. */
 const PLAN = "quality_of_life:plant_";
 const PROGRESS = "quality_of_life:growth_";
@@ -71,7 +75,7 @@ class GrowingPlant {
         const isReady = this.keepWaysOpen();
         // Nothing grows before everyone at the trunk has a way out.
         if (this.age === 0 && !isReady) return false;
-        const bodies = bodiesIn(this.dimension, this.low, this.high);
+        const bodies = bodiesIn(this.dimension, this.low, this.high, this.kind.ground === "chorus" ? CLOSE : ELBOW_ROOM);
         this.waiting = this.waiting.filter((i) => !this.place(i, bodies));
         const last = Math.min(this.plan.due[Math.min(this.age, this.plan.due.length - 1)], this.next + blocks);
         let newest = -1;
@@ -242,10 +246,13 @@ export function wayAt(dimension, at) {
     return isSolid(block) ? WAY.BLOCKED : WAY.OPEN;
 }
 
-/** Whether a block is in the way of somebody, unlike a flower or a carpet. Doors and trapdoors are not. @param {Block} block */
+/** Whether a block is in the way of somebody, unlike a flower, a carpet or anything else that one simply walks over. Doors and trapdoors are not. @param {Block} block */
 function isSolid(block) {
+    if (block.isAir) return false;
     const { dimension, x, y, z } = block;
-    return !block.isAir && dimension.getBlockBelow({ x, y: y + 1, z }, { maxDistance: 1, includePassableBlocks: false }) !== undefined;
+    // From right below its top to its bottom, so that the blocks above and below play no role.
+    const hit = dimension.getBlockFromRay({ x: x + 0.5, y: y + 0.999, z: z + 0.5 }, { x: 0, y: -1, z: 0 }, { maxDistance: 1, includePassableBlocks: false });
+    return hit !== undefined && hit.block.y === y && (hit.face !== Direction.Up || hit.faceLocation.y === 0 || hit.faceLocation.y >= 0.5);
 }
 
 /** Grows a plan over a few seconds. @param {Kind} kind @param {Dimension} dimension @param {Vector3} base @param {import("./plan.js").Plan} plan */
