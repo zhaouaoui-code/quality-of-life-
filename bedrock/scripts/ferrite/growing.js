@@ -1,0 +1,201 @@
+// Lets the ferrite caves grow. That happens as soon as somebody comes near enough, long before he sees the place, and a little in every tick, so that nobody feels it.
+import { BlockVolume, system, world } from "@minecraft/server";
+import { biomeAt } from "../lib/places.js";
+import { every } from "../lib/ticks.js";
+import { digCave } from "./cave.js";
+import { Dice, mix } from "./dice.js";
+import { CAVE } from "./land.js";
+import { isCave, isCrowded, isHalf, KIND, placesAround, recall, remember, SEED, unfinished } from "./places.js";
+import { makePlan, SIZES, sizeOf } from "./plan.js";
+import { readLand, writeLand } from "./reading.js";
+
+/** @typedef {import("./places.js").Place} Place */
+/** @typedef {import("./places.js").Cave} Cave */
+/** @typedef {import("./land.js").Land} Land */
+
+/** How near somebody has to be, in blocks. Farther than one sees, and it takes longer to get there than the cave needs. */
+const NEAR = 300;
+/** How long it may work in one tick, in milliseconds. */
+const BUSY = 10;
+/** Ticks that it waits for the land. */
+const PATIENCE = 1200;
+/** How far below the hidden block, and how far above the highest ground, the land is looked at. */
+const DOWN = 52, UP = 12;
+const BOTTOM = -60, TOP = 319;
+/** What grows right now may not appear in front of somebody. */
+const TOO_NEAR = 12;
+const AREA = "quality_of_life_ferrite";
+/** How much of the land around has to belong to the grove for a cave of its size. */
+const ENOUGH = 0.7;
+
+const overworld = () => world.getDimension("overworld");
+
+/** Does a long job a little in every tick. @template T @param {Generator<void, T, void>} job @returns {Promise<T>} */
+export async function slowly(job) {
+    for (;;) {
+        const end = Date.now() + BUSY;
+        do {
+            const { done, value } = job.next();
+            if (done) return value;
+        } while (Date.now() < end);
+        await system.waitTicks(1);
+    }
+}
+
+function letGo() {
+    if (world.tickingAreaManager.hasTickingArea(AREA)) world.tickingAreaManager.removeTickingArea(AREA);
+}
+
+/** Keeps land loaded until another piece is asked for. @param {Place} place @param {number} half */
+async function load({ x, z }, half) {
+    const areas = world.tickingAreaManager, dimension = overworld();
+    letGo();
+    const area = { dimension, from: { x: x - half, y: 0, z: z - half }, to: { x: x + half - 1, y: 0, z: z + half - 1 } };
+    if (!areas.hasCapacity(area)) return false;
+    await areas.createTickingArea(AREA, area);
+    for (let n = 0; n < PATIENCE; n += 5) {
+        let isThere = true;
+        for (let a = x - half; a < x + half && isThere; a += 16) for (let c = z - half; c < z + half && isThere; c += 16) isThere = dimension.isChunkLoaded({ x: a, y: 64, z: c });
+        if (isThere) return true;
+        await system.waitTicks(5);
+    }
+    return false;
+}
+
+/** The hidden block that the game put there. @param {Place} place */
+function findSeed({ x, z }) {
+    const column = new BlockVolume({ x, y: BOTTOM, z }, { x, y: TOP, z });
+    for (const found of overworld().getBlocks(column, { includeTypes: [SEED] }, true).getBlockLocationIterator()) return found;
+    return undefined;
+}
+
+/** What became of the place for a cave. It grows now if it hasn't yet. Undefined if the land can't be loaded. @param {Place} place @returns {Promise<Cave | null | undefined>} */
+async function visit(place) {
+    const before = recall(place);
+    if (before === null || isCave(before)) return before;
+    try {
+        if (!await load(place, 16)) return undefined;
+        const seed = findSeed(place);
+        if (!isHalf(before) && (!seed || isCrowded(place))) {
+            // Land that is older than this add-on has none
+            if (seed) overworld().setBlockType(seed, "minecraft:stone");
+            remember(place, null);
+            return null;
+        }
+        const cave = await grow(place, seed ?? { ...place, y: overworld().getTopmostBlock(place)?.y ?? 64 }, before ?? undefined);
+        if (cave === undefined) return undefined;
+        const rest = findSeed(place);
+        if (rest) overworld().setBlockType(rest, "minecraft:stone");
+        remember(place, cave);
+        return cave;
+    } finally {
+        letGo();
+    }
+}
+
+/** Marks what belongs to the grove, and says how much that is so near to the middle. @param {Land} land @param {number} high */
+function* findGrove(land, high) {
+    const { from, grove, wide, deep } = land, dimension = overworld();
+    for (let x = 0; x < wide; x += 4) {
+        for (let z = 0; z < deep; z += 4) {
+            const isGrove = biomeAt(dimension, { x: from.x + x + 2, y: Math.max(high, from.y + land.ground[(x + 2) * deep + z + 2]), z: from.z + z + 2 })?.id === KIND.biomes[0];
+            for (let a = x; a < x + 4; a++) grove.fill(isGrove ? 1 : 0, a * deep + z, a * deep + z + 4);
+        }
+        yield;
+    }
+    /** @param {number} far */
+    return (far) => {
+        let inside = 0, all = 0;
+        for (let x = 0; x < wide; x += 4) {
+            for (let z = 0; z < deep; z += 4) {
+                if (Math.hypot(x + 2 - wide / 2, z + 2 - deep / 2) > far) continue;
+                all++;
+                inside += grove[x * deep + z];
+            }
+        }
+        return inside / all;
+    };
+}
+
+/** @param {Place} place @param {import("@minecraft/server").Vector3} seed @param {import("./places.js").Half} [half] @returns {Promise<Cave | null | undefined>} */
+async function grow(place, seed, half) {
+    const dimension = overworld(), number = half?.number ?? mix(place.x, place.z, Number(BigInt.asIntN(32, BigInt(world.seed))));
+    const wide = SIZES[half?.plan.size ?? sizeOf(new Dice(number))].half;
+    if (!await load(place, wide)) return undefined;
+    let highest = seed.y;
+    for (let x = place.x - wide; x < place.x + wide; x += 4) for (let z = place.z - wide; z < place.z + wide; z += 4) highest = Math.max(highest, dimension.getTopmostBlock({ x, z })?.y ?? 0);
+    const low = half?.plan.low ?? Math.max(BOTTOM, seed.y - DOWN), from = { x: place.x - wide, y: low, z: place.z - wide };
+    const land = await slowly(readLand(dimension, from, { x: 2 * wide, y: Math.min(TOP, highest + UP) - low, z: 2 * wide }));
+    await slowly(land.survey());
+    let plan = half?.plan;
+    if (!plan) {
+        const share = await slowly(findGrove(land, seed.y)), dice = new Dice(number);
+        let size = sizeOf(dice);
+        while (size > 0 && share(SIZES[size].far) < ENOUGH) size--;
+        plan = share(SIZES[0].far) < ENOUGH ? undefined : await slowly(makePlan(land, dice, size));
+        if (!plan) return null;
+        plan.low = low;
+        remember(place, { number, plan });
+    }
+    if (!await slowly(digCave(land, plan, new Dice(mix(number, 1)), number))) return null;
+    const { mouth, spike, rooms: [room] } = plan;
+    /** @param {number} x @param {number} y @param {number} z */
+    const spot = (x, y, z) => ({ x: Math.round(x) + from.x, y: Math.round(y) + from.y, z: Math.round(z) + from.z });
+    /** @param {{x: number, z: number}} column */
+    const ground = ({ x, z }) => spot(x, land.ground[Math.round(x) * land.deep + Math.round(z)] + 1, z);
+    const sign = mouth ?? spike;
+    /** @type {Cave} */
+    const cave = { ...(sign && { sign: mouth ? "opening" : "spike" }), at: mouth ? spot(mouth.x, mouth.y, mouth.z) : ground(spike ?? room), ...(mouth && { ahead: mouth.ahead }), room: spot(room.x, room.y, room.z), size: plan.size };
+    // Nothing comes out of the ground in front of somebody
+    while (sign && dimension.getPlayers({ location: cave.at, maxDistance: TOO_NEAR }).length) await system.waitTicks(20);
+    await slowly(writeLand(dimension, land, (x, z) => sign !== undefined && Math.hypot(x - sign.x, z - sign.z) < 10));
+    return cave;
+}
+
+/** Only one grows at a time. */
+let last = Promise.resolve();
+/** @template T @param {() => Promise<T>} job @returns {Promise<T>} */
+function inTurn(job) {
+    const result = last.then(job);
+    last = result.then(() => undefined, (error) => console.error(`ferrite caves: ${error} ${error instanceof Error ? error.stack : ""}`));
+    return result;
+}
+
+/** What became of the place for a cave, after it grew. @param {Place} place */
+export const visited = (place) => inTurn(() => visit(place));
+
+/** Keeps the land around a place loaded while something is done there. @param {import("@minecraft/server").Vector3} at @param {() => Promise<void>} job */
+export const stayAt = (at, job) => inTurn(async () => {
+    try {
+        if (await load({ x: Math.floor(at.x / 16) * 16, z: Math.floor(at.z / 16) * 16 }, 32)) await job();
+    } finally {
+        letGo();
+    }
+});
+
+/** Places that could not be loaded, and when that was. @type {Map<string, number>} */
+const failed = new Map();
+let isBusy = false;
+
+/** Looks for places near players where a cave should grow. */
+async function look() {
+    for (const place of unfinished()) await visited(place);
+    for (const player of world.getAllPlayers()) {
+        if (!player.isValid || player.dimension.id !== "minecraft:overworld") continue;
+        for (const place of await slowly(placesAround(player.location, NEAR))) {
+            const key = `${place.x} ${place.z}`;
+            if (recall(place) !== undefined || system.currentTick - (failed.get(key) ?? -Infinity) < PATIENCE) continue;
+            if (await visited(place) === undefined) failed.set(key, system.currentTick);
+        }
+    }
+}
+
+/** Starts to look after the caves. */
+export function begin() {
+    world.afterEvents.worldLoad.subscribe(letGo);
+    every(40, () => {
+        if (isBusy) return;
+        isBusy = true;
+        look().catch((error) => console.error(`ferrite caves: ${error} ${error instanceof Error ? error.stack : ""}`)).finally(() => void (isBusy = false));
+    });
+}

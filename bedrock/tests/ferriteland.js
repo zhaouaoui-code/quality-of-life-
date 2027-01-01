@@ -52,6 +52,7 @@ const KINDS = {
     s: ["stone", "deepslate", "granite", "diorite", "andesite", "tuff", "gravel", "bedrock", "coal_ore", "iron_ore", "copper_ore", "gold_ore", "lapis_ore", "redstone_ore", "diamond_ore", "emerald_ore", "infested_stone", "infested_deepslate", "sand", "sandstone", "snow", "snow_layer", "clay",
         ...["coal", "iron", "copper", "gold", "lapis", "redstone", "diamond", "emerald"].map((ore) => `deepslate_${ore}_ore`)],
 };
+/** @type {[string, string[]][]} */
 const types = Object.entries(KINDS).map(([letter, names]) => [letter, names.map((name) => (name.includes(":") ? name : `minecraft:${name}`))]);
 const WORDS = 900;
 

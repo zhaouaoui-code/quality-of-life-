@@ -1,7 +1,8 @@
-// Gunpowder on the ground. It lies and connects like redstone wire. The flame runs along it, lights the TNT that it touches, and leaves nothing behind. It sets nothing else on fire.
+// Gunpowder on the ground. It lies and connects like redstone wire. The flame runs along it, lights the TNT and the thermite that it touches, and leaves nothing behind. It sets nothing else on fire.
 import { BlockPermutation, MolangVariableMap, system, world } from "@minecraft/server";
 import { takes } from "../coffee/pan.js";
 import { PAN } from "../coffee/roasts.js";
+import { BURNING_THERMITE, light, THERMITE } from "../ferrite/thermite.js";
 import { mayBuild, useUp } from "../lib/items.js";
 import { blockAt, mobsMayChangeBlocks, playSound, showParticle, tntExplodes } from "../lib/places.js";
 import { every } from "../lib/ticks.js";
@@ -54,7 +55,7 @@ function sideOf(block, way) {
     const next = beside(block, SIDES[way]);
     if (!next) return "none";
     if (upper(block, way)) return isWall(next) ? "up" : "side";
-    return next.typeId === FUSE || next.typeId === "minecraft:tnt" || isTnt(next) || lower(block, way) ? "side" : "none";
+    return next.typeId === FUSE || next.typeId === "minecraft:tnt" || isTnt(next) || next.typeId === THERMITE || lower(block, way) ? "side" : "none";
 }
 
 /** Turns it to what lies around it. While it burns it keeps its shape, although what lay beside it is already gone. @param {Block} block */
@@ -110,6 +111,7 @@ function spread(block, stage) {
     }
     for (const side of Object.values(SIDES)) {
         const next = beside(block, side);
+        light(next);
         if (!next || (!isTnt(next) && next.typeId !== "minecraft:tnt")) continue;
         // If the line goes on over the TNT, the powder on top must not lose its ground before the flame got there and went on. It lights the TNT itself then.
         const over = side === SIDES.down ? undefined : next.above();
@@ -133,7 +135,7 @@ function primeAny(block) {
 function isFireBeside(block) {
     return Object.values(SIDES).some((side) => {
         const next = beside(block, side);
-        return next !== undefined && (isFire(next) || isLava(next));
+        return next !== undefined && (isFire(next) || isLava(next) || next.typeId === BURNING_THERMITE);
     });
 }
 

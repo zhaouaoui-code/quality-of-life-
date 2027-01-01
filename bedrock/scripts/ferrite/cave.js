@@ -1,0 +1,525 @@
+// Makes a cave of ferrite out of its plan: which block comes where. Nothing in the world is touched here.
+import { makeNoise, mix, noiseAt } from "./dice.js";
+import { AIR, CAVE, FERRITE, GRASS, IRON, LAVA, LEAVES, LOG, MOSS, PETALS, PLANT, POOL, ROCK, SOIL, THERMITE, VINE, WATER } from "./land.js";
+import { COVER, SIZES } from "./plan.js";
+
+/** @typedef {import("./dice.js").Dice} Dice */
+/** @typedef {import("./land.js").Land} Land */
+/** @typedef {import("./plan.js").Plan} Plan */
+/** @typedef {import("./plan.js").Ball} Ball */
+/** @typedef {import("./plan.js").Spot} Spot */
+
+/** The thickness of the ferrite is worked out for every so many blocks, and is soft in between. */
+const MESH = 4;
+/** How thick it is at most. */
+const THICKEST = 10;
+/** Pieces of rock with fewer blocks than this that hang in the air are taken away. */
+const PIECE = 300;
+/** How far lava could run, from where it is now. */
+const LAVA_REACH = 7;
+const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+class Digger {
+    /** @param {Land} land @param {Plan} plan @param {Dice} dice @param {number} number something that is different for every cave */
+    constructor(land, plan, dice, number) {
+        this.land = land;
+        this.plan = plan;
+        this.dice = dice;
+        this.number = number;
+        this.cover = land.lowest(5);
+        this.near = land.lowest(2);
+        // Softer and rougher noise. It takes a while to make, so it comes later.
+        this.broad = this.coarse = this.fine = new Float32Array(0);
+        /** Blocks that were dug out. @type {number[]} */
+        this.dug = [];
+        // How far the walls stand back at each height, so that there are ledges
+        this.ledges = Float32Array.from({ length: land.high }, () => 0);
+        for (let y = 0; y < land.high;) {
+            const back = dice.between(-0.7, 0.9);
+            for (let n = dice.whole(1, 3); n > 0 && y < land.high; n--) this.ledges[y++] = back;
+        }
+        /** @type {Set<number>} */
+        this.path = new Set();
+    }
+
+    /** @param {number} i */
+    dig(i) {
+        if (this.land.changes[i] === CAVE) return;
+        this.land.changes[i] = CAVE;
+        this.dug.push(i);
+    }
+
+    /** @param {Ball} ball @param {import("./plan.js").Room["pillars"]} pillars */
+    hollow({ x, y, z, wide, deep, high, low, isWayIn }, pillars) {
+        const { land, coarse, broad, fine, ledges } = this, { cells, ground } = land;
+        const least = Math.min(wide, deep, high), rough = 0.55 + 0.13 * least;
+        const far = rough + 1.2, uneven = Math.min(2.2, 0.55 + 0.25 * least);
+        for (let a = Math.max(1, Math.floor(x - wide - far)); a <= Math.min(land.wide - 2, x + wide + far); a++) {
+            for (let c = Math.max(1, Math.floor(z - deep - far)); c <= Math.min(land.deep - 2, z + deep + far); c++) {
+                const column = a * land.deep + c, flat = ((a - x) / wide) ** 2 + ((c - z) / deep) ** 2;
+                if (flat > 2.6) continue;
+                // The floor goes up and down with wide waves, and not with every block
+                const floor = y - low + uneven * broad[noiseAt(a, 0, c)] + 0.6 * uneven * coarse[noiseAt(a, 9, c)];
+                const top = Math.min(land.high - 2, isWayIn ? ground[column] + 1 : this.cover[column] - COVER, y + high + far);
+                for (let b = Math.max(2, Math.ceil(floor)); b <= top; b++) {
+                    const up = b > y ? (b - y) / high : 0;
+                    const away = (Math.sqrt(flat + up * up) - 1) * least, at = noiseAt(a, b, c);
+                    if (away + rough * (0.75 * broad[at] + 0.6 * coarse[at] + 0.3 * fine[at]) + 0.55 * ledges[b] > 0) continue;
+                    const i = column * land.high + b, kind = cells[i];
+                    if (land.taboo[i] || (kind !== ROCK && (!isWayIn || kind !== SOIL))) continue;
+                    if (pillars.some((pillar) => Math.hypot(a - pillar.x - 0.9 * broad[noiseAt(b, 5, 1)], c - pillar.z - 0.9 * broad[noiseAt(b, 15, 7)]) < pillar.thick * (0.8 + 0.9 * (Math.abs(b - y) / high) ** 2))) continue;
+                    this.dig(i);
+                }
+            }
+        }
+    }
+
+    /** Turns the rock around it into ferrite. */
+    * surround() {
+        const { land, plan, coarse, broad, fine } = this, { cells, changes, ground } = land;
+        const wide = Math.ceil(land.wide / MESH) + 1, high = Math.ceil(land.high / MESH) + 1, deep = Math.ceil(land.deep / MESH) + 1;
+        const mesh = new Float32Array(wide * high * deep).fill(99);
+        for (const [number, ball] of plan.balls.entries()) {
+            const least = Math.min(ball.wide, ball.deep, ball.high), far = THICKEST + MESH;
+            for (let a = Math.max(0, Math.floor((ball.x - ball.wide - far) / MESH)); a <= Math.min(wide - 1, (ball.x + ball.wide + far) / MESH); a++) {
+                for (let c = Math.max(0, Math.floor((ball.z - ball.deep - far) / MESH)); c <= Math.min(deep - 1, (ball.z + ball.deep + far) / MESH); c++) {
+                    for (let b = Math.max(0, Math.floor((ball.y - ball.low - far) / MESH)); b <= Math.min(high - 1, (ball.y + ball.high + far) / MESH); b++) {
+                        const x = a * MESH - ball.x, y = b * MESH - ball.y, z = c * MESH - ball.z;
+                        const length = Math.hypot(x, y, z), q = Math.hypot(x / ball.wide, y / (y > 0 ? ball.high : ball.low), z / ball.deep);
+                        const away = q > 0.01 ? length - length / q : -least, at = (a * deep + c) * high + b;
+                        if (away < mesh[at]) mesh[at] = away;
+                    }
+                }
+            }
+            if (number % 8 === 7) yield;
+        }
+        for (let a = 0; a < wide - 1; a++) {
+            for (let c = 0; c < deep - 1; c++) {
+                for (let b = 0; b < high - 1; b++) {
+                    const at = (a * deep + c) * high + b, across = deep * high;
+                    const corners = [mesh[at], mesh[at + 1], mesh[at + high], mesh[at + high + 1], mesh[at + across], mesh[at + across + 1], mesh[at + across + high], mesh[at + across + high + 1]];
+                    if (Math.min(...corners) > THICKEST) continue;
+                    for (let n = 0; n < MESH * MESH * MESH; n++) {
+                        const i = n >> 4, k = n >> 2 & 3, j = n & 3, x = a * MESH + i, y = b * MESH + j, z = c * MESH + k;
+                        if (x >= land.wide || y >= land.high || z >= land.deep || y > this.near[x * land.deep + z] - 2 && !this.isWayIn(x, z)) continue;
+                        const cell = land.at(x, y, z);
+                        if (changes[cell] || cells[cell] !== ROCK || land.taboo[cell] && this.isStrangeNear(cell)) continue;
+                        const s = i / MESH, t = k / MESH, u = j / MESH;
+                        const low = (corners[0] * (1 - t) + corners[2] * t) * (1 - s) + (corners[4] * (1 - t) + corners[6] * t) * s;
+                        const top = (corners[1] * (1 - t) + corners[3] * t) * (1 - s) + (corners[5] * (1 - t) + corners[7] * t) * s;
+                        const noise = noiseAt(x, y, z), away = low + (top - low) * u;
+                        // Lumps and fingers, and single blocks at the very edge
+                        if (away < 2.2 || away < 4.6 + 2.6 * broad[noise] + 2.2 * coarse[noise] + 1.6 * fine[noise]) changes[cell] = FERRITE;
+                    }
+                }
+            }
+            if (a % 2) yield;
+        }
+        // The walls themselves are always of it, however the noise falls
+        for (const [k, i] of this.dug.entries()) {
+            for (const step of land.steps) if (!changes[i + step] && cells[i + step] === ROCK && !this.isStrangeNear(i + step) && (i + step) % land.high < ground[Math.floor((i + step) / land.high)] - 1) changes[i + step] = FERRITE;
+            if (k % 2048 === 2047) yield;
+        }
+    }
+
+    /** Whether the way in is near this column. @param {number} x @param {number} z */
+    isWayIn(x, z) {
+        const { mouth } = this.plan;
+        return mouth !== undefined && Math.hypot(mouth.x - x, mouth.z - z) < 9;
+    }
+
+    /** Something that is forbidden to dig may still become ferrite, as long as nobody can have built there. @param {number} i */
+    isStrangeNear(i) {
+        return this.land.taboo[i] === 2;
+    }
+
+    /** Takes away what hangs in the air after the digging. */
+    * dropPieces() {
+        const { land } = this, { steps } = land, state = new Uint8Array(land.cells.length);
+        for (const [n, hole] of [...this.dug].entries()) {
+            if (n % 1024 === 1023) yield;
+            for (const side of steps) {
+                const start = hole + side;
+                if (state[start] || !land.isSolid(start)) continue;
+                const piece = [start];
+                state[start] = 1;
+                let holds = false;
+                for (let k = 0; k < piece.length && !holds; k++) {
+                    if (piece.length > PIECE || land.isEdge(piece[k])) holds = true;
+                    for (const step of steps) {
+                        const next = piece[k] + step;
+                        if (state[next] === 2 || !land.isSolid(next) && !land.isOpen(next)) holds = true;
+                        if (state[next] || !land.isSolid(next)) continue;
+                        state[next] = 1;
+                        piece.push(next);
+                    }
+                }
+                for (const i of piece) {
+                    if (holds) state[i] = 2;
+                    else if (!land.taboo[i] && (land.kind(i) !== LOG)) this.dig(i);
+                }
+            }
+        }
+    }
+
+    /** Everywhere one gets to on foot from a place, without jumping up or down more than one block. @param {number} start */
+    * walk(start) {
+        const { land } = this, { steps, high } = land, reached = new Uint8Array(land.cells.length), places = [start];
+        reached[start] = 1;
+        for (let k = 0; k < places.length; k++) {
+            const from = places[k];
+            if (k % 2048 === 2047) yield;
+            if (land.isEdge(from) || from % high > high - 5) continue;
+            for (let side = 0; side < 4; side++) {
+                for (let up = -1; up <= 1; up++) {
+                    const to = from + steps[side] + up;
+                    if (reached[to] || !land.isPlace(to) || (up > 0 && !land.isOpen(from + 2)) || (up < 0 && !land.isOpen(to + 2))) continue;
+                    reached[to] = 1;
+                    places.push(to);
+                }
+            }
+        }
+        return { reached, places };
+    }
+
+    /** Where one stands next to a spot. @param {Spot} spot @param {number} [far] */
+    standAt(spot, far = 5) {
+        const { land } = this;
+        let best = -1, least = Infinity;
+        const [x, y, z] = [spot.x, spot.y, spot.z].map(Math.round);
+        for (let a = -far; a <= far; a++) {
+            for (let c = -far; c <= far; c++) {
+                for (let b = -far; b <= far; b++) {
+                    if (!land.has(x + a, y + b - 1, z + c) || !land.has(x + a, y + b + 2, z + c)) continue;
+                    const i = land.at(x + a, y + b, z + c), away = Math.hypot(a, 1.3 * b, c);
+                    if (away < least && land.isPlace(i)) [best, least] = [i, away];
+                }
+            }
+        }
+        return best;
+    }
+
+    /** Makes a way from here to where one got to already, with as few blocks as possible. @param {number} start @param {Uint8Array} reached */
+    * connect(start, reached) {
+        const { land } = this, { steps, high, cells } = land;
+        /** @param {number} i */
+        const canDig = (i) => land.isOpen(i) || !land.taboo[i] && land.isSolid(i) && cells[i] !== LOG && (cells[i] !== SOIL || this.isWayInAt(i)) && (this.isWayInAt(i) || i % high <= this.cover[Math.floor(i / high)] - COVER + 2);
+        /** How many blocks have to be changed so that one can stand there, or Infinity. @param {number} i */
+        const work = (i) => {
+            let cost = 0;
+            for (let up = 0; up < 3; up++) {
+                if (!canDig(i + up)) return Infinity;
+                if (!land.isOpen(i + up)) cost += 2;
+            }
+            for (let down = 1; down <= 3 && !land.isSolid(i - down); down++) {
+                if (land.taboo[i - down] || !land.isOpen(i - down)) return Infinity;
+                cost += 3;
+            }
+            return cost;
+        };
+        /** Whether the way was there shortly before, a little higher or lower. It would be in its own way. @param {number} from @param {number} to */
+        const isOverItself = (from, to) => {
+            for (let i = from, n = 0; i >= 0 && n < 12; i = before.get(i) ?? -1, n++) if (Math.abs(i - to) < 4) return true;
+            return false;
+        };
+        const before = new Map([[start, -1]]), lengths = new Map([[start, 0]]), done = new Set();
+        /** Places by how far they are. @type {number[][]} */
+        const queue = [[start]];
+        let goal = -1;
+        for (let far = 0, seen = 0; far < queue.length && goal < 0 && seen < 60000; far++) {
+            for (const from of queue[far] ?? []) {
+                if (done.has(from)) continue;
+                done.add(from);
+                if (reached[from]) {
+                    goal = from;
+                    break;
+                }
+                if (++seen % 512 === 511) yield;
+                if (land.isEdge(from) || from % high > high - 6 || from % high < 6) continue;
+                for (let side = 0; side < 4; side++) {
+                    for (let up = -1; up <= 1; up++) {
+                        const to = from + steps[side] + up;
+                        if (done.has(to)) continue;
+                        // Where one can walk already it costs nothing
+                        const blocks = work(to), length = far + (blocks && 1 + blocks);
+                        if (length >= (lengths.get(to) ?? Infinity) || blocks && isOverItself(from, to)) continue;
+                        lengths.set(to, length);
+                        before.set(to, from);
+                        (queue[length] ??= []).push(to);
+                    }
+                }
+            }
+        }
+        const way = [];
+        for (let i = goal; i >= 0; i = before.get(i) ?? -1) way.push(i);
+        for (const i of way) {
+            // Over a deep crack it is a bridge
+            const depth = [1, 2, 3, 4].find((down) => land.isSolid(i - down)) ?? 3;
+            for (let down = 1; down < depth; down++) land.changes[i - down] = FERRITE;
+        }
+        for (const i of way) {
+            for (let up = 0; up < 3; up++) if (land.isSolid(i + up)) this.dig(i + up);
+            this.path.add(i);
+        }
+        return goal >= 0;
+    }
+
+    /** @param {number} i */
+    isWayInAt(i) {
+        const { x, z } = this.land.place(i);
+        return this.isWayIn(x, z);
+    }
+
+    /** Sees to it that one can walk everywhere. */
+    * openWays() {
+        const { plan } = this, ends = plan.mouth ? [...plan.ends, plan.mouth] : plan.ends;
+        let start = -1, walked;
+        // From the part with the most places
+        /** @type {Uint8Array[]} */
+        const seen = [];
+        for (const room of plan.rooms) {
+            const place = this.standAt(room, 7);
+            if (place < 0 || seen.some((reached) => reached[place])) continue;
+            const from = yield* this.walk(place);
+            seen.push(from.reached);
+            if (from.places.length > (walked?.places.length ?? 0)) [start, walked] = [place, from];
+        }
+        if (!walked) return undefined;
+        let { reached, places } = walked;
+        for (const end of ends) {
+            const place = this.standAt(end);
+            if (place < 0 || reached[place]) continue;
+            if (yield* this.connect(place, reached)) ({ reached, places } = yield* this.walk(start));
+        }
+        return { reached, places, start };
+    }
+
+    /** Water in the floor of some rooms. */
+    addPools() {
+        const { land, plan, coarse } = this, { changes, high } = land;
+        for (const { pool, y } of plan.rooms) {
+            if (!pool) continue;
+            /** @type {number[]} */
+            const floors = [];
+            for (let a = Math.ceil(pool.x - pool.far - 1); a <= pool.x + pool.far + 1; a++) {
+                for (let c = Math.ceil(pool.z - pool.far - 1); c <= pool.z + pool.far + 1; c++) {
+                    if (Math.hypot(a - pool.x, c - pool.z) + coarse[noiseAt(a, 3, c)] > pool.far) continue;
+                    let i = land.at(a, Math.round(y) + 2, c);
+                    for (let n = 0; n < 6 && !land.isSolid(i - 1); n++) i--;
+                    if (land.isPlace(i) && changes[i] === CAVE) floors.push(i);
+                }
+            }
+            if (floors.length < 6) continue;
+            // Level with the lowest place, and two blocks deep where it is wide
+            const level = Math.min(...floors.map((i) => i % high)) - 1, water = new Set();
+            for (const i of floors) {
+                const top = i - i % high + level;
+                if (i % high > level + 3) continue;
+                for (const at of [top, top - 1]) if (!land.taboo[at] && !this.path.has(at + 1) && changes[at] === FERRITE) water.add(at);
+            }
+            // It may not run out anywhere
+            for (const i of water) if (land.steps.some((step, n) => n < 5 && !water.has(i + step) && !land.isSolid(i + step))) water.delete(i);
+            for (const i of water) {
+                if (land.steps.some((step, n) => n < 5 && !water.has(i + step) && !land.isSolid(i + step))) continue;
+                changes[i] = POOL;
+                for (let up = i + 1; up % high <= level + 3 && changes[up] === FERRITE && up % high > level; up++) this.dig(up);
+            }
+        }
+    }
+
+    /** Blocks of ferrite that one can see from the floor, and some inside it. */
+    * findWalls() {
+        const { land, dice } = this, { changes, steps, high } = land;
+        /** @type {number[]} */
+        const seen = [], ceilings = [], hidden = [];
+        for (const [k, i] of this.dug.entries()) {
+            if (k % 2048 === 2047) yield;
+            if (changes[i] !== CAVE) continue;
+            if (changes[i + 1] === FERRITE && [1, 2, 3, 4].every((down) => land.isOpen(i - down))) ceilings.push(i);
+            let floor = i;
+            while (i - floor < 5 && !land.isSolid(floor - 1)) floor--;
+            if (!land.isSolid(floor - 1)) continue;
+            for (const step of steps) if (changes[i + step] === FERRITE && !this.path.has(i + step + 1)) seen.push(i + step);
+            if (k % 7 === 0) for (const step of steps) {
+                const deep = i + step * dice.whole(2, 4);
+                if (changes[deep] === FERRITE && steps.every((side) => changes[deep + side] === FERRITE)) hidden.push(deep);
+            }
+        }
+        return { seen, ceilings, hidden, high };
+    }
+
+    /** Turns some blocks of ferrite that touch each other into something else. @param {number} start @param {number} count @param {number} kind */
+    addVein(start, count, kind) {
+        const { land, dice } = this, { changes, steps } = land, vein = [start];
+        changes[start] = kind;
+        for (let n = 0; n < count * 12 && vein.length < count; n++) {
+            const next = dice.pick(vein) + dice.pick(steps);
+            if (changes[next] !== FERRITE) continue;
+            changes[next] = kind;
+            vein.push(next);
+        }
+        return vein.length;
+    }
+
+    /** Places that are not too near to each other. @param {number[]} from @param {number} count @param {number} apart @param {(i: number) => boolean} [isGood] */
+    spread(from, count, apart, isGood = () => true) {
+        const { land, dice } = this;
+        /** @type {Spot[]} */
+        const taken = [];
+        const found = [];
+        for (let gap = apart; gap > 1 && found.length < count; gap *= 0.75) {
+            for (let n = 0; n < 60 * count && from.length && found.length < count; n++) {
+                const i = dice.pick(from), spot = land.place(i);
+                if (land.changes[i] === FERRITE && isGood(i) && taken.every(({ x, y, z }) => Math.hypot(x - spot.x, y - spot.y, z - spot.z) >= gap)) {
+                    taken.push(spot);
+                    found.push(i);
+                }
+            }
+        }
+        return found;
+    }
+
+    /** Lava has to stay away from thermite. @param {number} i @param {Spot[]} lava */
+    isCold(i, lava) {
+        const { x, y, z } = this.land.place(i);
+        return lava.every((spot) => Math.hypot(spot.x - x, spot.z - z) > LAVA_REACH + 4 || spot.y < y - 4);
+    }
+
+    * addOres() {
+        const { land, plan, dice } = this, size = SIZES[plan.size], { seen, ceilings, hidden } = yield* this.findWalls();
+        /** @type {Spot[]} */
+        const lava = [];
+        for (let i = 0; i < land.cells.length; i++) {
+            if (land.cells[i] === LAVA) lava.push(land.place(i));
+            if (i % 32768 === 32767) yield;
+        }
+        const thermite = this.spread(seen, dice.whole(...size.thermite), 14, (i) => this.isCold(i, lava));
+        for (const i of thermite) this.addVein(i, dice.whole(4, 9), THERMITE);
+        yield;
+        const wanted = dice.whole(...size.iron), inside = Math.round(wanted * dice.between(0.1, 0.25));
+        let rest = wanted - inside;
+        for (const i of this.spread(seen, wanted, 9)) {
+            if (rest <= 0) break;
+            rest -= this.addVein(i, Math.min(rest, dice.pick([1, 1, 2, 2, 3])), IRON);
+        }
+        for (const i of this.spread(hidden, inside, 5)) land.changes[i] = IRON;
+        yield;
+        for (let n = dice.whole(...size.vines); n > 0 && ceilings.length; n--) {
+            const first = land.place(dice.pick(ceilings));
+            for (let k = dice.whole(1, 4); k > 0; k--) {
+                const x = first.x + dice.whole(-2, 2), z = first.z + dice.whole(-2, 2);
+                let i = land.at(x, first.y, z);
+                for (let up = 0; up < 3 && land.changes[i + 1] === CAVE; up++) i++;
+                if (land.changes[i] !== CAVE || land.changes[i + 1] !== FERRITE) continue;
+                for (let long = dice.whole(1, 5); long > 0 && land.changes[i] === CAVE && land.isOpen(i - 1) && land.isOpen(i - 2); long--, i--) land.changes[i] = VINE;
+            }
+        }
+    }
+
+    /** Moss and petals where light falls in, and grass on earth that has come to light. */
+    dressOpening() {
+        const { land, plan, number } = this, { mouth } = plan;
+        if (!mouth) return;
+        const { changes, cells, high, ground } = land;
+        /** @type {Set<number>} */
+        const lit = new Set();
+        const columns = new Set(this.dug.filter((i) => this.isWayInAt(i)).map((i) => Math.floor(i / high)));
+        for (const column of columns) {
+            const from = column * high;
+            let top = Math.min(high - 1, ground[column] + 1);
+            // Plants lose their ground
+            if (!land.isSolid(from + ground[column])) for (let y = top; y < high && cells[from + y] === PLANT; y++) changes[from + y] = CAVE;
+            while (top > 0 && !land.isSolid(from + top)) top--;
+            if (ground[column] > top) lit.add(from + top);
+        }
+        for (const top of lit) {
+            const { x, z } = land.place(top);
+            const chance = mix(number, x, z) / 2 ** 32;
+            if (land.kind(top) === SOIL) changes[top] = GRASS;
+            else if (changes[top] === FERRITE || changes[top] === ROCK) changes[top] = chance < 0.75 ? MOSS : changes[top];
+            const ground = changes[top] || cells[top];
+            if ((ground === MOSS || ground === GRASS) && mix(number, z, x) / 2 ** 32 < 0.42 && land.isOpen(top + 1)) changes[top + 1] = PETALS;
+        }
+        // Moss also creeps a little way in
+        for (const i of this.dug) {
+            const under = i - 1;
+            if (changes[under] !== FERRITE || !land.isOpen(i)) continue;
+            const { x, z } = land.place(i);
+            const near = [1, 2, 3].some((far) => SIDES.some(([a, c]) => lit.has(under + (a * far * land.deep + c * far) * high) || lit.has(under + 1 + (a * far * land.deep + c * far) * high)));
+            if (near && mix(number, x, z, 5) / 2 ** 32 < 0.5) changes[under] = MOSS;
+        }
+    }
+
+    /** A little spike in the grass, and a thin vein from there down to the roof of the room. */
+    addSpike() {
+        const { land, plan, dice } = this, { spike } = plan;
+        if (!spike) return;
+        const { changes, cells, ground, high, deep } = land, { x, z, height, lean, isThick } = spike;
+        const foot = ground[x * deep + z];
+        // Only its tip leans to the side
+        const bend = height > 2 || dice.chance(0.5) ? height : height + 1;
+        for (let up = 1; up <= height; up++) changes[land.at(x + (up >= bend ? lean[0] : 0), foot + up, z + (up >= bend ? lean[1] : 0))] = THERMITE;
+        if (bend <= height) changes[land.at(x + lean[0], foot + bend - 1, z + lean[1])] = THERMITE;
+        if (isThick) {
+            const side = ground[(x - lean[0]) * deep + z - lean[1]] + 1;
+            changes[land.at(x - lean[0], side, z - lean[1])] = dice.chance(0.5) ? THERMITE : FERRITE;
+        }
+        /** @param {number} a @param {number} c @param {number} kind */
+        const inGrass = (a, c, kind) => {
+            const top = land.at(a, ground[a * deep + c], c);
+            if (cells[top] !== SOIL) return;
+            changes[top] = kind;
+            if (cells[top + 1] === PLANT && !changes[top + 1]) for (let up = top + 1; cells[up] === PLANT; up++) changes[up] = CAVE;
+        };
+        for (const [a, c] of [[1, 1], [-1, 1], [1, -1], [-1, -1], [2, 0], [0, -2]].sort(() => dice.roll() - 0.5).slice(0, dice.whole(1, 2))) inGrass(x + a, z + c, FERRITE);
+        // And down, a little to and fro
+        const roof = this.roofBelow(x, z, foot);
+        let [a, c] = [x, z];
+        for (let y = foot; y >= roof; y--) {
+            changes[land.at(a, y, c)] = y > foot - 2 || dice.chance(0.6) ? THERMITE : FERRITE;
+            const [e, g] = y - roof <= Math.abs(a - x) + Math.abs(c - z) + 1 ? [Math.sign(x - a), a === x ? Math.sign(z - c) : 0] : dice.chance(0.3) ? dice.pick(SIDES) : [0, 0];
+            if (!e && !g || y === roof || Math.max(Math.abs(a + e - x), Math.abs(c + g - z)) > 1) continue;
+            [a, c] = [a + e, c + g];
+            // Its blocks hold together
+            const beside = land.at(a, y, c);
+            if (y < foot - 1 && changes[beside] !== CAVE && (cells[beside] === ROCK || cells[beside] === SOIL)) changes[beside] = FERRITE;
+        }
+    }
+
+    /** How high the lowest block of the roof is below a column of grass, or Infinity if there is no room below. @param {number} x @param {number} z @param {number} foot */
+    roofBelow(x, z, foot) {
+        const { land } = this;
+        for (let y = foot; y > 4; y--) {
+            const i = land.at(x, y, z);
+            if (land.changes[i] === CAVE) return y + 1;
+            if (land.cells[i] !== ROCK && land.cells[i] !== SOIL || land.taboo[i] === 2) return Infinity;
+        }
+        return Infinity;
+    }
+
+    * make() {
+        const { land, plan, dice } = this;
+        this.broad = yield* makeNoise(dice, 8);
+        this.coarse = yield* makeNoise(dice, 4);
+        this.fine = yield* makeNoise(dice, 2);
+        const pillars = plan.rooms.flatMap((room) => room.pillars.map((pillar) => ({ ...pillar })));
+        for (const [k, ball] of plan.balls.entries()) {
+            this.hollow(ball, pillars.filter((pillar) => Math.hypot(pillar.x - ball.x, pillar.z - ball.z) < ball.wide + 3));
+            if (k % 4 === 3) yield;
+        }
+        yield* this.surround();
+        yield* this.dropPieces();
+        yield* this.openWays();
+        this.addPools();
+        yield* this.dropPieces();
+        const walked = yield* this.openWays();
+        if (!walked) return undefined;
+        this.dressOpening();
+        yield* this.addOres();
+        this.addSpike();
+        return walked;
+    }
+}
+
+/** Writes a cave into `land.changes`. Returns where one can walk from its biggest room, or nothing if there is no cave. @param {Land} land @param {Plan} plan @param {Dice} dice @param {number} number */
+export const digCave = (land, plan, dice, number) => new Digger(land, plan, dice, number).make();

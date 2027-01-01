@@ -22,7 +22,7 @@ const NATURAL = blocks(`
     farmland grass_path gravel clay cobblestone mossy_cobblestone cobbled_deepslate sandstone red_sandstone calcite dripstone_block snow
     soul_sand soul_soil end_stone hardened_clay white_terracotta orange_terracotta yellow_terracotta brown_terracotta red_terracotta light_gray_terracotta`);
 /** @param {string} type */
-export const isNatural = (type) => NATURAL.has(type);
+export const isNatural = (type) => NATURAL.has(type) || type === "quality_of_life:ferrite";
 
 /** Weak plants and the like, which make way for whatever is put there. */
 const WEAK = blocks(`

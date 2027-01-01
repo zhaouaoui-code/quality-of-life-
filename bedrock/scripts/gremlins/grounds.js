@@ -4,9 +4,9 @@ import { BlockTypes } from "@minecraft/server";
 /** Only those blocks that this version of the game has, because it doesn't accept any others. @param {string[]} names */
 export const known = (...names) => names.map((name) => (name.includes(":") ? name : `minecraft:${name}`)).filter((name) => BlockTypes.get(name));
 /** @param {string[]} names */
-const set = (...names) => new Set(names.map((name) => `minecraft:${name}`));
+const set = (...names) => new Set(names.map((name) => (name.includes(":") ? name : `minecraft:${name}`)));
 
-const STONE = ["stone", "granite", "diorite", "andesite", "tuff", "deepslate"];
+const STONE = ["stone", "granite", "diorite", "andesite", "tuff", "deepslate", "quality_of_life:ferrite"];
 const MESA = ["hardened_clay", "white_terracotta", "yellow_terracotta", "orange_terracotta", "red_terracotta", "brown_terracotta", "light_gray_terracotta"];
 const ALL_COPPER = ["", "exposed_", "weathered_", "oxidized_"].flatMap((age) => ["copper", "cut_copper", "chiseled_copper"].map((name) => `waxed_${age}${name}`));
 

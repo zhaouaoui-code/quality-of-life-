@@ -1,97 +1,102 @@
 """Ferrite, iron ferrite and thermite, and the caves below cherry groves that are made of them."""
-from .lib import full
-from .structures import Byte, Structure
+from .dynamite_air import billboard, on_sheet, once, particle, scattered, smoke
+from .katana import smelted
+from .lib import NS, full
+from .structures import Structure
 
-SEED, MARK = full("ferrite_cave_seed"), full("new_land")
+SEED = full("ferrite_cave_seed")
 # The same numbers as in scripts/ferrite/places.js
-PLACEMENT = {"salt": 73190462, "spacing": 21, "separation": 10}
+PLACEMENT = {"salt": 73190462, "spacing": 10, "separation": 4}
 # How far below the grass the seed lies
 DEPTH = 24
-# The marks lie in a field of so many squares each way, each with a side of TILE blocks
-TILE, TILES_AWAY, APART = 49, 1, 8
-BOTTOM_OF_WORLD = -64
-JIGSAWS = {"north": (2, 0), "south": (3, 0), "west": (4, 0), "east": (5, 0)}
 
 
 def blocks(pack):
     def look(name, **more):
-        return {"geometry": "minecraft:geometry.full_block", "material_instances": {"*": {"texture": pack.block_texture(name), **more}}, "light_dampening": 15}
+        return {"geometry": "minecraft:geometry.full_block", "material_instances": {"*": {"texture": pack.block_texture(name), **more}}, "light_dampening": 15, "redstone_conductivity": {"redstone_conductor": True}}
 
-    stone = {"tags": ["minecraft:is_pickaxe_item_destructible", "stone"], "redstone_conductivity": {"redstone_conductor": True}}
-    pack.block("ferrite", {
-        **look("ferrite", isotropic=True), **stone, "destructible_by_mining": {"base_time_to_destroy": 1.5}, "destructible_by_explosion": {"explosion_resistance": 30}, "map_color": "#3b3f48",
-    }, category="nature", group="minecraft:itemGroup.name.stone", sound="tuff", name="Ferrite")
-    pack.block("iron_ferrite", {
-        **look("iron_ferrite"), **stone, "destructible_by_mining": {"base_time_to_destroy": 3}, "destructible_by_explosion": {"explosion_resistance": 15}, "map_color": "#3b3f48",
-    }, category="nature", group="minecraft:itemGroup.name.ore", sound="tuff", name="Iron Ferrite")
-    pack.block("thermite", {
-        **look("thermite"), **stone, "destructible_by_mining": {"base_time_to_destroy": 1.5}, "destructible_by_explosion": {"explosion_resistance": 30}, "map_color": "#6b3326",
-    }, category="nature", group="minecraft:itemGroup.name.stone", sound="tuff", name="Thermite")
+    def strong(hardness, resistance):
+        return {"destructible_by_mining": {"base_time_to_destroy": hardness}, "destructible_by_explosion": {"explosion_resistance": resistance}}
+
+    pickaxe = "minecraft:is_pickaxe_item_destructible"
+    # Like tuff and iron ore. The game counts resistance in fifths
+    pack.block("ferrite", {**look("ferrite", isotropic=True), **strong(1.5, 30), "tags": [pickaxe, "stone"], "map_color": "#3b3f48"}, category="nature", group="minecraft:itemGroup.name.stone", sound="tuff", name="Ferrite")
+    pack.block("iron_ferrite", {**look("iron_ferrite"), **strong(3, 15), "tags": [pickaxe, "minecraft:stone_tier_destructible"], "map_color": "#3b3f48"},
+               category="nature", group="minecraft:itemGroup.name.ore", sound="tuff", name="Iron Ferrite")
+    pack.block("thermite", {**look("thermite"), **strong(1.5, 30), "tags": [pickaxe, "stone"], "map_color": "#6b3326", "neighbor_change": {}, full("thermite"): {}},
+               category="nature", group="minecraft:itemGroup.name.stone", sound="tuff", name="Thermite")
+    # Nobody can hold it, mine it or push it away
+    pack.behavior("loot_tables/quality_of_life/blocks/burning_thermite.json", {"pools": []})
+    pack.block("burning_thermite", {
+        **look("thermite_burning", ambient_occlusion=0.0, face_dimming=False), "destructible_by_mining": False, "destructible_by_explosion": False, "movable": {"movement_type": "immovable"},
+        "light_emission": 15, "loot": "loot_tables/quality_of_life/blocks/burning_thermite.json", "map_color": "#ff0000", full("burning_thermite"): {},
+    }, states={"age": {"values": {"min": 0, "max": 3}}}, hidden=True, sound="tuff", name="Burning Thermite")
+    smelted(pack, "purest_iron_ingot_from_iron_ferrite", full("iron_ferrite"), full("purest_iron_ingot"))
+    pack.name("block.quality_of_life.thermite.lit_by", "Only gunpowder, lava or burning thermite lights it")
 
 
-def jigsaw(name):
-    return {"id": "JigsawBlock", "isMovable": Byte(1), "name": name, "target": name, "target_pool": full("ferrite_cave_land"), "final_state": "minecraft:bedrock", "joint": "rollable", "selection_priority": 0, "placement_priority": 0}
-
-
-def land():
-    """A layer of the lowest bedrock with a mark in every part of every chunk. The marks are only in chunks that are new, so scripts can tell where the land has never been touched."""
-    made = Structure([TILE, 1, TILE])
-    middle = TILE // 2
-    for x in range(0, TILE, APART):
-        for z in range(0, TILE, APART):
-            made.put(x, 0, z, MARK)
-    for side, (x, z) in {"north": (middle, 0), "south": (middle, TILE - 1), "west": (0, middle), "east": (TILE - 1, middle)}.items():
-        facing, rotation = JIGSAWS[side]
-        made.put(x, 0, z, "jigsaw", {"facing_direction": facing, "rotation": rotation}, jigsaw(full("ferrite_cave_land")))
-    return made.file()
+def fire(pack):
+    """What comes out of burning thermite, twice a second."""
+    particle(pack, "thermite_sparks", {**once(4), **scattered(0.25, 0.25, 0.25), "particle_initial_speed": "math.random(1.5, 5.0)", "particle_motion_dynamic": {"linear_acceleration": [0, -7, 0], "linear_drag_coefficient": 1.5},
+                                       "particle_lifetime_expression": {"max_lifetime": "math.random(0.25, 0.7)"}, "particle_appearance_billboard": billboard("0.05 + variable.particle_random_1 * 0.06", on_sheet(16, 48)),
+                                       "particle_appearance_tinting": {"color": [1, "0.85 + variable.particle_random_2 * 0.15", "0.55 + variable.particle_random_2 * 0.45", 1]}})
+    particle(pack, "thermite_smoke", {**once(2), **smoke("0.1 + variable.particle_random_2 * 0.1"), **scattered(0.3, 0.3, 0.3), "particle_initial_speed": "math.random(0.0, 0.2)"})
+    pack.sound("thermite.burn", [{"name": "sounds/random/fizz", "volume": 0.5, "pitch": 0.7}, {"name": "sounds/fire/ignite", "volume": 0.5, "pitch": 1.3}], "block")
 
 
 def caves(pack):
-    for name, like in ((SEED, "stone"), (MARK, "bedrock")):
-        pack.block(name, {
-            "geometry": "minecraft:geometry.full_block", "material_instances": {"*": {"texture": like, "isotropic": True}}, "light_dampening": 15,
-            "destructible_by_mining": False, "destructible_by_explosion": False, "movable": {"movement_type": "immovable"}, "map_color": "#707070",
-        }, hidden="everywhere", sound="stone", name="Stone" if like == "stone" else "Bedrock")
+    """The game only puts one hidden block into the ground of a new cherry grove. scripts/ferrite/growing.js makes a cave of it that fits into the land."""
+    pack.block(SEED, {
+        "geometry": "minecraft:geometry.full_block", "material_instances": {"*": {"texture": "stone", "isotropic": True}}, "light_dampening": 15,
+        "destructible_by_mining": False, "destructible_by_explosion": False, "movable": {"movement_type": "immovable"}, "map_color": "#707070",
+    }, hidden="everywhere", sound="stone", name="Stone")
     seed = Structure([1, 1, 1])
     seed.put(0, 0, 0, SEED)
-    for file, content in (("ferrite_cave", seed.file()), ("ferrite_cave_land", land())):
-        name = full(file)
-        pack.behavior(f"structures/quality_of_life/{file}.mcstructure", content)
-        pack.behavior(f"worldgen/template_pools/{file}.json", {
-            "format_version": "1.21.20",
-            "minecraft:template_pool": {"description": {"identifier": name}, "elements": [
-                {"weight": 1, "element": {"element_type": "minecraft:single_pool_element", "location": f"quality_of_life/{file}", "projection": "rigid"}}]},
-        })
-        is_seed = file == "ferrite_cave"
-        pack.behavior(f"worldgen/structures/{file}.json", {
-            "format_version": "1.21.20",
-            "minecraft:jigsaw": {
-                "description": {"identifier": name},
-                "biome_filters": [{"test": "has_biome_tag", "value": "cherry_grove"}],
-                "step": "underground_structures",
-                "start_pool": name,
-                "max_depth": 1 if is_seed else 2 * TILES_AWAY + 1,
-                **({"heightmap_projection": "ocean_floor"} if is_seed else {"max_distance_from_center": TILE * TILES_AWAY + TILE // 2 + 2}),
-                "start_height": {"type": "constant", "value": {"absolute": -DEPTH if is_seed else BOTTOM_OF_WORLD}},
-                "dimension_padding": 0,
-                "liquid_settings": "ignore_waterlogging",
-                "terrain_adaptation": "none",
-            },
-        })
-        pack.behavior(f"worldgen/structure_sets/{file}.json", {
-            "format_version": "1.21.20",
-            "minecraft:structure_set": {
-                "description": {"identifier": name},
-                "placement": {"type": "minecraft:random_spread", **PLACEMENT, "spread_type": "linear"},
-                "structures": [{"structure": name, "weight": 1}],
-            },
-        })
+    name = full("ferrite_cave")
+    pack.behavior("structures/quality_of_life/ferrite_cave.mcstructure", seed.file())
+    pack.behavior("worldgen/template_pools/ferrite_cave.json", {
+        "format_version": "1.21.20",
+        "minecraft:template_pool": {"description": {"identifier": name}, "elements": [
+            {"weight": 1, "element": {"element_type": "minecraft:single_pool_element", "location": "quality_of_life/ferrite_cave", "projection": "rigid"}}]},
+    })
+    pack.behavior("worldgen/structures/ferrite_cave.json", {
+        "format_version": "1.21.20",
+        "minecraft:jigsaw": {
+            "description": {"identifier": name},
+            "biome_filters": [{"test": "has_biome_tag", "value": "cherry_grove"}],
+            "step": "underground_structures",
+            "start_pool": name,
+            "max_depth": 1,
+            "heightmap_projection": "ocean_floor",
+            "start_height": {"type": "constant", "value": {"absolute": -DEPTH}},
+            "dimension_padding": 0,
+            "liquid_settings": "ignore_waterlogging",
+            "terrain_adaptation": "none",
+        },
+    })
+    pack.behavior("worldgen/structure_sets/ferrite_cave.json", {
+        "format_version": "1.21.20",
+        "minecraft:structure_set": {
+            "description": {"identifier": name},
+            "placement": {"type": "minecraft:random_spread", **PLACEMENT, "spread_type": "linear"},
+            "structures": [{"structure": name, "weight": 1}],
+        },
+    })
+
+
+def texts(pack):
+    texts = f"commands.{NS}.ferritecave"
+    pack.name(f"{texts}.description", "Brings you to the nearest ferrite cave")
+    pack.name(f"{texts}.looking", "Looking for a ferrite cave…")
+    pack.name(f"{texts}.opening", "The ferrite cave opens in front of you, at %s")
+    pack.name(f"{texts}.spike", "The thermite spike at %s stands above a ferrite cave")
+    pack.name(f"{texts}.hidden", "The ferrite cave is %s blocks below you")
+    pack.name(f"{texts}.not_found", "There is no ferrite cave within %s blocks")
+    pack.name(f"{texts}.blocked", "There is no safe place to stand near the ferrite cave at %s")
 
 
 def build(pack):
     blocks(pack)
+    fire(pack)
     caves(pack)
-    # Small tries
-    for name, kind, content in (("try_lump", "minecraft:ore_feature", {"count": 400, "replace_rules": [{"places_block": full("ferrite"), "may_replace": ["minecraft:stone", "minecraft:deepslate", "minecraft:granite", "minecraft:diorite", "minecraft:andesite", "minecraft:dirt"]}]}),
-                                ("try_carver", "minecraft:cave_carver_feature", {"fill_with": "minecraft:glass", "width_modifier": 3})):
-        pack.behavior(f"features/{name}.json", {"format_version": "1.13.0", kind: {"description": {"identifier": full(name)}, **content}})
+    texts(pack)

@@ -62,8 +62,8 @@ class Chance {
     }
 }
 
-/** The chunk in which the building of a square of chunks starts, if the land is right. @param {Kind} kind @param {number} x @param {number} z @param {bigint} seed */
-function startIn({ placement: { spacing, separation, salt } }, x, z, seed) {
+/** The chunk in which the building of a square of chunks starts, if the land is right. @param {Pick<Kind, "placement">} kind @param {number} x @param {number} z @param {bigint} seed */
+export function startIn({ placement: { spacing, separation, salt } }, x, z, seed) {
     const chance = new Chance(BigInt(x) * 341873128712n + BigInt(z) * 132897987541n + seed + salt);
     const range = spacing - separation;
     return { x: x * spacing + chance.below(range), z: z * spacing + chance.below(range) };
@@ -81,9 +81,12 @@ function planned({ name, middle }, chunk, seed) {
     return { key: `${name} ${chunk.x} ${chunk.z}`, x: chunk.x * 16 + inside.x, z: chunk.z * 16 + inside.z, turn, door: { y: 0, ...turn({ x: 0, z: 1 }) } };
 }
 
-/** Whether the right land is within about 64 blocks, or anywhere in a bigger square around a place. @param {Kind} kind @param {Dimension} dimension @param {Place} place @param {number} [size] */
-function isNearLand({ biomes }, dimension, place, size = 128) {
-    return biomes.some((biome) => dimension.calculateClosestBiomeFromSeed({ x: place.x, y: 64, z: place.z }, biome, { boundingSize: { x: size, y: 128, z: size } }) !== undefined);
+/** Whether the right land is within about 64 blocks, or anywhere in a bigger square around a place, or at most so far away. @param {Pick<Kind, "biomes">} kind @param {Dimension} dimension @param {Place} place @param {number} [size] @param {number} [far] */
+export function isNearLand({ biomes }, dimension, place, size = 128, far = Infinity) {
+    return biomes.some((biome) => {
+        const found = dimension.calculateClosestBiomeFromSeed({ x: place.x, y: 64, z: place.z }, biome, { boundingSize: { x: size, y: 128, z: size } });
+        return found !== undefined && Math.hypot(found.x - place.x, found.z - place.z) <= far;
+    });
 }
 
 /** The nearest building that was really built, or undefined. @param {Kind} kind @param {Dimension} dimension @param {Place} from */
@@ -168,7 +171,7 @@ function letGo(kind) {
 }
 
 /** Where a player stands on the ground at this place. Not on top of huge mushrooms or trees, and not in a cave. @param {Dimension} dimension @param {Vector3} place */
-function findGround(dimension, place) {
+export function findGround(dimension, place) {
     let ground = dimension.getTopmostBlock({ x: place.x, z: place.z });
     while (ground && (ground.isAir || isWeak(ground.typeId) || ground.typeId.endsWith("_log") || !ground.isLiquid && !topOf(dimension, ground.location))) ground = ground.below();
     if (!ground || Math.abs(ground.location.y - place.y) > MAX_STEP) return undefined;
@@ -236,8 +239,10 @@ async function bring(kind, player, others) {
 }
 
 /** Adds the command that brings a player with cheats to the nearest building of a kind. @param {Kind} kind */
-export function addCommand(kind) {
-    const { name } = kind;
+export const addCommand = (kind) => addWay(kind.name, (player, others) => bring(kind, player, others));
+
+/** Adds a command that brings a player with cheats to something. @param {string} name @param {(player: Player, others: Promise<void>) => Promise<void>} bringThere with those who asked earlier */
+export function addWay(name, bringThere) {
     /** Who is waiting for it. Only one place can be looked at at a time, so they are brought there one after the other. */
     const waiting = new Set();
     let last = Promise.resolve();
@@ -253,7 +258,7 @@ export function addCommand(kind) {
             const { id } = sourceEntity;
             waiting.add(id);
             system.run(() => {
-                last = bring(kind, sourceEntity, last).catch((error) => console.error(`${name}: ${error}`)).finally(() => waiting.delete(id));
+                last = bringThere(sourceEntity, last).catch((error) => console.error(`${name}: ${error}`)).finally(() => waiting.delete(id));
             });
             return { status: CustomCommandStatus.Success };
         });
