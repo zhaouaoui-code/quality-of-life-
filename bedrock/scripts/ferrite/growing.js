@@ -39,7 +39,8 @@ export async function slowly(job) {
     for (;;) {
         const end = Date.now() + BUSY;
         do {
-            const { done, value } = job.next();
+            const before = Date.now(), { done, value } = job.next();
+            if (Date.now() - before > 25) say("a long step", Date.now() - before);
             if (done) return value;
         } while (Date.now() < end);
         await system.waitTicks(1);

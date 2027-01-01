@@ -193,7 +193,8 @@ export function* examine(dimension, place, cave, half) {
     }
     for (let k = 0; k < list.length; k++) {
         if (k % 8192 === 8191) yield;
-        if (land.isEdge(list[k]) && list[k] % high !== 0) continue;
+        const [x, , z] = land.place(list[k]);
+        if (x === 0 || z === 0 || x === wide - 1 || z === deep - 1) continue;
         for (const step of steps) if (!held[list[k] + step] && isThere(list[k] + step)) {
             held[list[k] + step] = 1;
             list.push(list[k] + step);
