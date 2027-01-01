@@ -406,6 +406,8 @@ test("all TNT goes off", async (t) => {
 test("many at once", async (t) => {
     t.player(0, 0, 20);
     stone(t);
+    // So that nothing falls out of the world
+    t.fill(-8, -4, -8, 8, -4, 8, "minecraft:obsidian");
     for (let x = -4; x <= 4; x += 2) for (let z = -4; z <= 4; z += 2) t.set(x, 0, z, `${Q}mining_tnt`);
     await t.wait(5);
     const times = [];
@@ -425,7 +427,6 @@ test("many at once", async (t) => {
         await t.wait(1);
     }
     t.equal(lit.size, 25, "lit TNT");
-
     await t.until(() => primed(t, "mining_tnt").length === 0, 200, "all go off");
     await t.wait(5);
     t.log("slowest ticks", times.sort((a, b) => b - a).slice(0, 12), "items", t.entities("minecraft:item").length, "holes", holes(t));
@@ -778,6 +779,7 @@ test("clouds and lit TNT are not hurt", async (t) => {
     await t.wait(130);
     t.log(clouds(t));
     t.equal(clouds(t).filter((cloud) => cloud.gas === "smoke").length, 1, "smoke in the end");
+    for (const cloud of t.entities(`${Q}gas_cloud`)) t.ok(Math.abs(t.relative(cloud.location).x) < 4, `a cloud was blown to ${JSON.stringify(t.relative(cloud.location))}`);
 });
 
 test("mobs lose players in smoke", async (t) => {

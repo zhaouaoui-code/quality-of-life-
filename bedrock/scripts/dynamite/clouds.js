@@ -160,9 +160,18 @@ export class Cloud {
         if (!spreading) this.recheck();
         if (spreading ? this.age % 2 === 0 || this.seen === 1 : this.changed) this.fill();
         if (this.gas === "sulfur" && this.age % 5 === 0 && this.thickness >= THICK) this.makeDizzy();
+        if (this.age % 5 === 0) this.stay();
         if (this.age % 20 === 0) this.save();
         if (TESTING) this.entity.nameTag = JSON.stringify({ gas: this.gas, radius: this.radius, cells: this.cells.length, age: this.age, duration: this.duration });
         return true;
+    }
+
+    /** Explosions push it, like everything. */
+    stay() {
+        const home = middle(this.spot);
+        if (distance(this.entity.location, home) < 0.1) return;
+        this.entity.clearVelocity();
+        this.entity.teleport(home);
     }
 
     makeDizzy() {
