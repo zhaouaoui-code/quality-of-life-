@@ -8,6 +8,7 @@ import { isReplaceable } from "../dynamite/matter.js";
 import { crackle, show, sparks } from "../lightning/looks.js";
 import { placeKey, setState, stateOf } from "../lightning/parts.js";
 import { hold, held, rest, rests } from "./hand.js";
+import { isInside } from "./rays.js";
 import { chargesIn, FULL, hasOneLike, isBroken, isHammer, make, WHOLE } from "./stack.js";
 
 /** @typedef {import("@minecraft/server").Block} Block */
@@ -141,6 +142,11 @@ const isNow = (when) => when !== undefined && system.currentTick - when < 5;
 /** In creative mode blocks drop nothing, but one that is charged or has a name is not lost. @param {Player} player @param {Hammer} hammer */
 const isSpared = (player, hammer) => isCreative(player) && ((!hammer.charge && !hammer.damage && !hammer.name) || hasOneLike(player, hammer));
 
+/** The ender dragon breaks whatever it flies through, but it can't harm the hammer. The game doesn't know that, so then it is put back. @param {import("@minecraft/server").Dimension} dimension @param {Vector3} place */
+const isInDragon = (dimension, place) => dimension.getEntities({ type: "minecraft:ender_dragon", location: place, maxDistance: 32 }).some((dragon) => isInside(dragon.getAABB(), place, DRAGON_ROOM));
+/** It moves before the block hears about it. */
+const DRAGON_ROOM = 6;
+
 /** @type {import("@minecraft/server").BlockCustomComponent} */
 export const hammer = {
     // Using it with something in the hand is handled before this. With this, every device also knows that the block can be used.
@@ -151,8 +157,16 @@ export const hammer = {
         const key = placeKey(dimension, block.location), hammer = standing.get(key) ?? guess(brokenBlockPermutation), breaker = breakers.get(key);
         const isTaken = isNow(taken.get(key));
         for (const list of [standing, breakers, taken]) list.delete(key);
-        if (isTaken || (breaker?.player.isValid && isNow(breaker.when) && isSpared(breaker.player, hammer))) return;
-        dimension.spawnItem(make(hammer), block.center());
+        const isPlayers = breaker?.player.isValid && isNow(breaker.when);
+        if (isTaken || (isPlayers && isSpared(breaker.player, hammer))) return;
+        if (isPlayers || !isInDragon(dimension, block.center())) dimension.spawnItem(make(hammer), block.center());
+        else system.run(() => {
+            const spot = blockAt(dimension, block.location);
+            if (spot?.isAir) {
+                spot.setPermutation(brokenBlockPermutation);
+                write(spot, hammer);
+            } else dimension.spawnItem(make(hammer), block.center());
+        });
     },
     // Twice a second
     onTick({ block }) {

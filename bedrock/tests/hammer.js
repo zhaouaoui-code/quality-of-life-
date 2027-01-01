@@ -776,6 +776,10 @@ test("throw at something else", async (t) => {
     await look(t, player, middle(cow));
     const item = t.dimension.spawnItem(new ItemStack("minecraft:cobblestone"), t.at(0.5, 1.2, 4));
     await press(t, player);
+    for (let i = 0; i < 8; i++) {
+        t.log("item", item.isValid && t.relative(item.location), flying(t).map((hammer) => t.relative(hammer.location)));
+        await t.wait(1);
+    }
     await t.until(() => inSlot(player), 120, "it comes back");
     t.equal([t.health(cow), item.isValid].join(), "12,true", "items are not in the way");
     cow.remove();
@@ -882,5 +886,21 @@ test("the dragon doesn't break it", async (t) => {
     t.log("dirt", dirt, count("minecraft:dirt"), "hammers", hammers, count(WHOLE), "dropped", t.dropped(WHOLE));
     dragon.remove();
     t.ok(count("minecraft:dirt") < dirt, "it broke the dirt");
-    t.equal(count(WHOLE), hammers, "and no hammer");
+    await t.wait(4);
+    t.equal([count(WHOLE), t.dropped(WHOLE)].join(), `${hammers},0`, "and no hammer");
 }, { dimension: "the_end" });
+
+test("probe: things", async (t) => {
+    for (const type of ["item", "xp_orb", "arrow", "painting", "falling_block", "tnt", "armor_stand", "boat", "chest_boat", "minecart", "chest_minecart", "ender_crystal", "leash_knot", "fireball", "egg", "area_effect_cloud", "lightning_bolt", "eye_of_ender_signal", "fireworks_rocket"]) {
+        try {
+            const thing = type === "item" ? t.dimension.spawnItem(new ItemStack("minecraft:cobblestone"), t.at(4, 1, 4)) : t.dimension.spawnEntity(`minecraft:${type}`, t.at(4, 1, 4));
+            await t.wait(1);
+            if (!thing.isValid) { t.log(type, "gone"); continue; }
+            const said = [thing.getComponent("minecraft:health")?.currentValue, thing.hasComponent("minecraft:projectile"), thing.getComponent("minecraft:type_family")?.getTypeFamilies().join("/")];
+            const hurt = thing.applyDamage(8);
+            await t.wait(2);
+            t.log(type, said, "hurt", hurt, thing.isValid);
+            if (thing.isValid) thing.remove();
+        } catch (e) { t.log(type, String(e)); }
+    }
+});
