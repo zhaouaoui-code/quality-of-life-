@@ -1,4 +1,4 @@
-import { Direction, EnchantmentType, GameMode, InputPermissionCategory, ItemStack, system } from "@minecraft/server";
+import { Direction, EnchantmentType, GameMode, InputPermissionCategory, ItemStack, system, world } from "@minecraft/server";
 import { test } from "./harness.js";
 
 const Q = "quality_of_life:";
@@ -405,6 +405,31 @@ test("a pouch is made of any bundle", async (t) => {
         t.equal(t.dropped(`${Q}shuriken_pouch`), i + 1, `pouches after the ${bundle}`);
     }
 }, { ticks: 400 });
+
+test("how a table is used", async (t) => {
+    const p = t.player(0, 0, 0);
+    t.set(0, 0, 2, "minecraft:crafting_table");
+    await t.wait(10);
+    for (const when of ["beforeEvents", "afterEvents"]) world[when].playerInteractWithBlock.subscribe((e) => { if (e.player.name === p.name) t.log(when, e.block.typeId, e.itemStack?.typeId, e.isFirstEvent, e.cancel); });
+    world.afterEvents.playerInventoryItemChange.subscribe((e) => { if (e.player.name === p.name) t.log("slot", e.slot, e.beforeItemStack?.typeId, e.itemStack?.typeId); });
+    for (const item of [undefined, "minecraft:stick"]) {
+        p.getComponent("minecraft:inventory").container.setItem(0, item && new ItemStack(item));
+        for (const at of [t.at(0, 0, 2), { x: 0, y: 0, z: 2 }]) {
+            p.lookAtBlock(t.at(0, 0, 2));
+            await t.wait(10);
+            t.log(item, at, "interact with block", p.interactWithBlock(at, Direction.North));
+            await t.wait(10);
+            p.stopInteracting();
+        }
+        await t.wait(10);
+        t.log(item, "interact", p.interact());
+        await t.wait(10);
+        p.stopInteracting();
+        t.log(item, "use item", p.useItemInSlotOnBlock(0, t.at(0, 0, 2), Direction.North));
+        await t.wait(10);
+        p.stopUsingItem();
+    }
+});
 
 test("whoever makes a pouch gets back what was in the bundle", async (t) => {
     const p = t.player(0, 0, 0);
