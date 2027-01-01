@@ -4,7 +4,7 @@ import { biomeAt } from "../lib/places.js";
 import { every } from "../lib/ticks.js";
 import { digCave } from "./cave.js";
 import { Dice, mix } from "./dice.js";
-import { hasFloors, rememberFloors } from "./inside.js";
+import { rememberFloors } from "./inside.js";
 import { CAVE } from "./land.js";
 import { APART, cavesAround, isCave, isHalf, kindOf, placesAround, recall, remember, SEED, unfinished } from "./places.js";
 import { makePlan, SIZES, sizeOf } from "./plan.js";
@@ -146,8 +146,8 @@ async function grow(place, seed, half) {
         remember(place, { number, plan });
     }
     if (!await slowly(digCave(land, plan, new Dice(mix(number, 1)), number, kind.hasEmeralds))) return null;
-    // What was dug out before the world was closed looks like any other cave now, so what is known of a half done one stays
-    if (!half || !hasFloors(place)) await slowly(rememberFloors(place, land));
+    // Before anything is dug out, so that it is known what was a cave already
+    await slowly(rememberFloors(place, land));
     const { mouth, spike, rooms: [room] } = plan;
     /** @param {number} x @param {number} y @param {number} z */
     const spot = (x, y, z) => ({ x: Math.round(x) + from.x, y: Math.round(y) + from.y, z: Math.round(z) + from.z });
