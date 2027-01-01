@@ -260,11 +260,13 @@ test("the barista stays behind the counter", async (t) => {
     await watch(4000);
     t.log("where it was", where);
     t.ok(Object.keys(where).length > 1, "it never moves");
-    // Pushed out
-    barista.teleport(t.at(3.5, 0, 8.5));
-    await t.until(() => isInside(t.relative(barista.location)), 120, "it comes back");
-    await t.wait(60);
-    t.ok(isInside(t.relative(barista.location)), "it stays there");
+    // Pushed out, also to places on the terrace that are near its own press
+    for (const [x, z] of [[3.5, 8.5], [0.5, 5.5], [-1.5, 5.5], [-1.5, 6.5]]) {
+        barista.teleport(t.at(x, 0, z));
+        await t.until(() => isInside(t.relative(barista.location)), 120, `it comes back from ${x}, ${z}`);
+        await t.wait(60);
+        t.ok(isInside(t.relative(barista.location)), "it stays there");
+    }
     t.equal(t.entities(BARISTA).length, 1, "baristas");
 }, { ticks: 5000 });
 
@@ -309,6 +311,76 @@ test("without a press it strolls around its home, and a press gives it work", as
     t.set(Math.floor(at.x) + 2, 0, Math.floor(at.z), PRESS);
     await t.until(() => !isOf(barista, "villager"), 210, "it works at the press that is near");
 }, { ticks: 6000 });
+
+test("a barista that somebody takes far away gets a new home", async (t) => {
+    const areas = world.tickingAreaManager, { dimension } = t;
+    // Where it works at first. This land is only there as long as the test wants it.
+    const before = t.at(0, 0, 600), name = "its old home";
+    await areas.createTickingArea(name, { dimension, from: t.at(-16, 0, 584), to: t.at(16, 0, 616) });
+    t.cleanup.push(() => areas.hasTickingArea(name) && areas.removeTickingArea(name));
+    await t.until(() => dimension.isChunkLoaded(before), 400, "no land");
+    dimension.getBlock({ ...before, x: before.x + 2 }).setType(PRESS);
+    const barista = dimension.spawnEntity(/** @type {any} */ (BARISTA), { x: before.x + 0.5, y: before.y, z: before.z + 0.5 });
+    await t.wait(220);
+    t.ok(!isOf(barista, "villager"), "it works there");
+    const cart = t.spawn("minecraft:minecart", 0, 0, 0), seat = cart.getComponent("minecraft:rideable");
+    barista.teleport(t.at(0.5, 0, 1.5));
+    await t.wait(2);
+    seat.addRider(barista);
+    t.ok(barista.getComponent("minecraft:riding"), "it rides");
+    areas.removeTickingArea(name);
+    await t.until(() => !dimension.isChunkLoaded(before), 1200, "its old home is still loaded");
+    await t.wait(120);
+    t.ok(barista.getComponent("minecraft:riding") && !isOf(barista, "villager"), "it still rides");
+    seat.ejectRider(barista);
+    cart.remove();
+    await t.until(() => isOf(barista, "villager"), 320, "it knows that there is no press any more");
+    const works = async (press) => {
+        press.setType(PRESS);
+        await t.until(() => !isOf(barista, "villager"), 210, "it works at a press beside it");
+        const away = () => Math.hypot(barista.location.x - press.x - 0.5, barista.location.z - press.z - 0.5);
+        barista.teleport({ x: press.x + 7.5, y: press.y, z: press.z + 0.5 });
+        await t.until(() => away() < 5, 120, "it comes back to that press");
+        await t.wait(40);
+        t.ok(away() < 5, `it stays there, and not ${r(away())} away`);
+    };
+    const { x, z } = t.relative(barista.location);
+    await works(t.block(Math.floor(x) + 2, 0, Math.floor(z)));
+    // Through a portal, to a place with almost the same numbers
+    const nether = world.getDimension("nether"), there = { ...t.at(0, 0, 0), y: 100 }, other = "its home in the nether";
+    await areas.createTickingArea(other, { dimension: nether, from: { ...there, x: there.x - 32, z: there.z - 32 }, to: { ...there, x: there.x + 32, z: there.z + 32 } });
+    t.cleanup.push(() => areas.hasTickingArea(other) && areas.removeTickingArea(other));
+    await t.until(() => nether.isChunkLoaded(there), 400, "no land in the nether");
+    nether.fillBlocks(new BlockVolume({ x: there.x - 24, y: 100, z: there.z - 24 }, { x: there.x + 24, y: 104, z: there.z + 24 }), "minecraft:air");
+    nether.fillBlocks(new BlockVolume({ x: there.x - 24, y: 99, z: there.z - 24 }, { x: there.x + 24, y: 99, z: there.z + 24 }), "minecraft:stone");
+    barista.teleport({ x: there.x + 0.5, y: 100, z: there.z + 0.5 }, { dimension: nether });
+    await t.until(() => isOf(barista, "villager"), 320, "it knows that there is no press in the nether");
+    await works(nether.getBlock({ x: Math.floor(barista.location.x) + 2, y: 100, z: Math.floor(barista.location.z) }));
+    barista.remove();
+}, { ticks: 5000 });
+
+test("a barista falls only once if the floor is dug away", async (t) => {
+    // A shaft with a press in its wall
+    t.fill(-2, 0, -2, 2, 10, 2, "minecraft:glass");
+    t.fill(-1, 0, -1, 1, 7, 1, "minecraft:stone");
+    t.fill(-1, 8, -1, 1, 10, 1, "minecraft:air");
+    t.set(2, 8, 0, PRESS);
+    const barista = t.spawn(BARISTA, 0, 8, 0);
+    await t.wait(220);
+    t.ok(!isOf(barista, "villager") && t.relative(barista.location).y > 7.9, "it works up there");
+    t.fill(-1, 0, -1, 1, 7, 1, "minecraft:air");
+    const up = [];
+    for (let i = 0; i < 80 && barista.isValid; i++) {
+        await t.wait(10);
+        if (barista.isValid) up.push(r(t.relative(barista.location).y));
+    }
+    t.log("its height", up.join(" "));
+    t.ok(barista.isValid, "it is dead");
+    t.log("its health", t.health(barista));
+    t.ok(up.slice(4).every((y) => y < 1), "it stays below");
+    t.ok(t.health(barista) > 12, "its health after one fall");
+    t.ok(isOf(barista, "villager"), "it has no work down there");
+}, { ticks: 1400 });
 
 test("monsters hunt a barista only where it has no press", async (t) => {
     const fence = (x, z) => {
@@ -456,6 +528,77 @@ test("buckets in other hands", async (t) => {
     await use(t, creator, 2, -1, 2);
     t.equal(`${t.held(creator)?.typeId} ${count()}`, `${EMPTY} 2`, "a bucket that nobody was in");
 }, { ticks: 900 });
+
+test("the barista gets into the bucket of whoever clicks", async (t) => {
+    const count = () => t.entities(BARISTA).length, full = (...players) => players.map((player) => t.carried(player, FULL)).join(" ");
+    t.spawn(BARISTA, 0, 0, 0);
+    await t.wait(20);
+    const visitor = t.player(0, 0, 4, { mode: GameMode.Adventure }), friend = t.player(2, 0, 2);
+    await t.wait(10);
+    for (const player of [visitor, friend]) t.hold(player, EMPTY);
+    friend.lookAtBlock(t.at(12, 0, 12));
+    await t.wait(5);
+    await click(t, visitor, t.entities(BARISTA)[0]);
+    t.equal(`${full(visitor, friend)} ${count()}`, "0 0 1", "full buckets and baristas after a click in adventure mode, with a friend beside it");
+    visitor.disconnect();
+    // Both look at it, and the other one is closer
+    const owner = t.player(0, 0, 5);
+    await t.wait(10);
+    t.hold(owner, EMPTY);
+    friend.teleport(t.at(1.5, 0, 2.5));
+    await t.wait(5);
+    friend.lookAtEntity(t.entities(BARISTA)[0]);
+    await click(t, owner, t.entities(BARISTA)[0]);
+    t.equal(`${full(owner, friend)} ${count()}`, "1 0 0", "full buckets and baristas after the click of the one who is further away");
+});
+
+test("only the barista gets into the bucket, also right below the highest place of the world", async (t) => {
+    const { dimension } = t, top = dimension.heightRange.max - 4 - t.origin.y;
+    const near = (type, y) => dimension.getEntities({ type, location: t.at(0.5, y, 0.5), maxDistance: 12 });
+    const blocks = (y) => near("minecraft:item", y).reduce((sum, item) => sum + item.getComponent("minecraft:item").itemStack.amount, 0);
+    t.fill(-1, top - 1, -1, 1, top + 2, 4, "minecraft:stone");
+    t.fill(0, top, 1, 0, top + 2, 3, "minecraft:air");
+    t.fill(0, top, 0, 0, top + 2, 0, "minecraft:air");
+    // Something that lets the player see it and holds everybody in the same block
+    t.set(0, top, 1, "minecraft:glass");
+    const player = t.player(0, top, 3);
+    t.spawn(BARISTA, 0, top, 0);
+    t.spawn("minecraft:armor_stand", 0, top, 0);
+    dimension.spawnItem(new ItemStack("minecraft:emerald_block", 5), t.at(0.5, top, 0.5)).clearVelocity();
+    await t.wait(20);
+    t.equal(`${near(BARISTA, top).length} ${near("minecraft:armor_stand", top).length} ${blocks(top)}`, "1 1 5", "baristas, armor stands and emerald blocks up there");
+    t.hold(player, EMPTY);
+    await click(t, player, near(BARISTA, top)[0]);
+    t.equal(t.held(player)?.typeId, FULL, "what the player holds");
+    t.equal(`${near(BARISTA, top).length} ${near("minecraft:armor_stand", top).length} ${blocks(top)}`, "0 1 5", "who is left up there");
+    player.teleport(t.at(8.5, 0, 3.5));
+    await t.wait(20);
+    await use(t, player, 8, -1, 0);
+    t.equal(`${t.entities(BARISTA).length} ${t.entities("minecraft:armor_stand").length} ${t.dropped("minecraft:emerald_block")}`, "1 0 0", "who comes out of the bucket");
+    near("minecraft:armor_stand", top).forEach((one) => one.remove());
+    near("minecraft:item", top).forEach((one) => one.remove());
+}, { ticks: 900 });
+
+test("nobody puts a barista down where it gets hurt", async (t) => {
+    const player = t.player(-16, 0, 4), count = () => t.entities(BARISTA).length;
+    // What is at its feet, and below that. It is put there by clicking the side of a block.
+    const places = /** @type {[string, string[], boolean][]} */ ([
+        ["above lava", ["air", "lava", "netherrack"], false], ["above deep lava", ["air", "lava", "lava", "netherrack"], false], ["above lava that is further down", ["air", "air", "lava", "netherrack"], false],
+        ["on magma", ["air", "magma"], false], ["on a campfire", ["air", "campfire"], false], ["in fire", ["fire", "netherrack"], false], ["in a web", ["web", "stone"], false],
+        ["above water", ["air", "water", "stone"], false], ["in a small hole", ["air", "air", "stone"], true], ["in grass", ["short_grass", "grass_block"], true], ["on a slab", ["air", "smooth_stone_slab"], true],
+    ]);
+    for (const [i, [where, blocks, isFine]] of places.entries()) {
+        const x = i * 3 - 15, already = count();
+        t.fill(x - 1, -3, -1, x + 1, -1, 1, "minecraft:stone");
+        t.set(x, 0, -1, "minecraft:stone");
+        for (const [down, block] of blocks.entries()) t.set(x, -down, 0, `minecraft:${block}`);
+        t.hold(player, FULL);
+        player.teleport(t.at(x + 0.5, 0, 3.5));
+        await t.wait(10);
+        await use(t, player, x, 0, -1, Direction.South);
+        t.equal(`${t.held(player)?.typeId} ${count() - already}`, isFine ? `${EMPTY} 1` : `${FULL} 0`, where);
+    }
+}, { ticks: 1500 });
 
 // ---- at night, and after a break
 

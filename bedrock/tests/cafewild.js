@@ -143,6 +143,49 @@ test("somebody comes back to a cafe", async (t) => {
     }
 }, { ticks: 8000, alone: true });
 
+test("nobody is brought to a house in the place of a cafe", async (t) => {
+    // Known from the survey above: a forest next to a savanna, where the game wanted to build one
+    const place = { x: 2064, z: -224 };
+    const box = (y, [x1, up, z1], [x2, high, z2], type) => overworld().fillBlocks(new BlockVolume({ x: place.x + x1, y: y + up, z: place.z + z1 }, { x: place.x + x2, y: y + high, z: place.z + z2 }), type);
+    await visit(t, place, async (dimension) => {
+        t.equal(building(place), undefined, "the cafe there");
+        const { y } = dimension.getTopmostBlock(place);
+        // Somebody who likes coffee lives here
+        box(y, [-10, 1, -10], [10, 8, 10], "minecraft:air");
+        box(y, [-10, 0, -10], [10, 0, 10], `${Q}coffee_planks`);
+        box(y, [-10, 1, -10], [10, 3, 10], `${Q}coffee_planks`);
+        box(y, [-9, 1, -9], [9, 3, 9], "minecraft:air");
+        box(y, [-10, 4, -10], [10, 4, 10], `${Q}coffee_slab`);
+        for (const [x, type] of [[-2, "minecraft:furnace"], [0, "minecraft:chest"], [2, PRESS]]) box(y, [x, 1, 0], [x, 1, 0], type);
+    });
+    const player = t.player(0, 0, 0, { mode: GameMode.Creative });
+    await t.wait(10);
+    player.teleport({ x: place.x + 70.5, y: 140, z: place.z + 0.5 });
+    await t.wait(20);
+    t.equal(player.runCommand("cafe").successCount, 1, "the command");
+    await t.until(() => Math.hypot(player.location.x - place.x - 70, player.location.z - place.z) > 40, 4000, "nobody is brought anywhere");
+    await t.wait(60);
+    t.log("brought to", player.location);
+    t.ok(Math.hypot(player.location.x - place.x, player.location.z - place.z) > 200, "the player is brought to the house");
+    t.equal(overworld().getEntities({ type: BARISTA, location: player.location, maxDistance: 30 }).length, 1, "baristas");
+}, { ticks: 5000, alone: true });
+
+test("two friends ask for a cafe at the same moment", async (t) => {
+    const friends = [t.player(0, 0, 0, { mode: GameMode.Creative }), t.player(3, 0, 0, { mode: GameMode.Creative })];
+    await t.wait(10);
+    for (const [i, friend] of friends.entries()) friend.teleport({ x: 3000.5 + 10 * i, y: 140, z: -900.5 });
+    await t.wait(20);
+    t.equal(friends.map((friend) => friend.runCommand("cafe").successCount).join(), "1,1", "the commands");
+    t.equal(friends[0].runCommand("cafe").successCount, 0, "once more while it looks");
+    for (const [i, friend] of friends.entries()) {
+        await t.until(() => Math.hypot(friend.location.x - 3000, friend.location.z + 900) > 50, 3000, `number ${i + 1} is brought nowhere`);
+        await t.wait(60);
+        t.log("brought to", friend.location);
+        t.equal(overworld().getEntities({ type: BARISTA, location: friend.location, maxDistance: 30 }).length, 1, `baristas where number ${i + 1} is`);
+    }
+    t.equal(world.tickingAreaManager.hasTickingArea("quality_of_life_cafe"), false, "land that stays loaded");
+}, { ticks: 7000, alone: true });
+
 for (const [from, x, z, command] of /** @type {[string, number, number, string][]} */ ([["overworld", 1000, 0, "quality_of_life:cafe"], ["nether", 200, -300, "cafe"]])) {
     test(`the command from the ${from}`, async (t) => {
         const player = t.player(0, 0, 0, { mode: GameMode.Creative });
