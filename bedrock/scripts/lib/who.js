@@ -1,5 +1,6 @@
 import { Difficulty, system, world } from "@minecraft/server";
 import { mayBuild, worn } from "./items.js";
+import { TESTING } from "./testing.js";
 
 /** @typedef {import("@minecraft/server").Entity} Entity */
 /** @typedef {import("@minecraft/server").Player} Player */
@@ -49,20 +50,27 @@ export function shotDamage(damage, victim) {
 
 /** The mob that each player used something on, and when. @type {Map<string, {id: string, tick: number}>} */
 const lastUse = new Map();
-world.beforeEvents.playerInteractWithEntity.subscribe(({ player, target }) => void lastUse.set(player.id, { id: target.id, tick: system.currentTick }));
+/** @param {string} playerId @param {string} id */
+const remember = (playerId, id) => void lastUse.set(playerId, { id, tick: system.currentTick });
+world.beforeEvents.playerInteractWithEntity.subscribe(({ player, target }) => remember(player.id, target.id));
 world.afterEvents.playerLeave.subscribe(({ playerId }) => void lastUse.delete(playerId));
+if (TESTING) {
+    system.afterEvents.scriptEventReceive.subscribe(({ id, message }) => {
+        const { player, target } = id === "quality_of_life:clicked" ? JSON.parse(message) : {};
+        if (player) remember(player, target);
+    });
+}
 
-/** How far away somebody can be who uses something on a mob. */
-const ARM = 8;
+/** How far away somebody can be who uses something on a mob, and how many ticks later the mob can tell about it at most. */
+const ARM = 8, LATE = 5;
 /** Who just used one of these items on a mob, if that player may change things here. The event of the mob itself doesn't tell who it was. @param {Entity} entity @param {string[]} items */
 export function userOn(entity, items) {
     const near = entity.dimension.getPlayers({ location: entity.location, maxDistance: ARM, closest: 20 });
     const clicked = near.filter((player) => {
         const use = lastUse.get(player.id);
-        return use?.id === entity.id && system.currentTick - use.tick <= 1;
+        return use?.id === entity.id && system.currentTick - use.tick <= LATE;
     });
-    /** @param {Player} player */
-    const canUse = (player) => mayBuild(player) && items.includes(worn(player)?.typeId ?? "");
-    if (clicked.length) return clicked.find(canUse);
-    return near.find((player) => canUse(player) && player.getEntitiesFromViewDirection({ maxDistance: ARM }).some((seen) => seen.entity.id === entity.id));
+    // The game doesn't tell about the clicks of simulated players. Then it was the one who looks at the mob, or else the nearest.
+    const able = (clicked.length ? clicked : near).filter((player) => mayBuild(player) && items.includes(worn(player)?.typeId ?? ""));
+    return able.find((player) => player.getEntitiesFromViewDirection({ maxDistance: ARM }).some((seen) => seen.entity.id === entity.id)) ?? able[0];
 }

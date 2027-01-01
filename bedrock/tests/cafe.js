@@ -533,15 +533,27 @@ test("buckets in other hands", async (t) => {
 
 test("the barista gets into the bucket of whoever clicks", async (t) => {
     const count = () => t.entities(BARISTA).length, full = (...players) => players.map((player) => t.carried(player, FULL)).join(" ");
-    t.spawn(BARISTA, 0, 0, 0);
+    const barista = t.spawn(BARISTA, 0, 0, 0);
+    // The game tells the add-on who clicks, but not if it is a simulated player
+    const clickFor = async (player) => {
+        player.lookAtEntity(barista);
+        await t.wait(3);
+        system.sendScriptEvent(`${Q}clicked`, JSON.stringify({ player: player.id, target: barista.id }));
+        await t.wait(1);
+        player.interactWithEntity(barista);
+        await t.wait(10);
+    };
     await t.wait(20);
     const visitor = t.player(0, 0, 4, { mode: GameMode.Adventure }), friend = t.player(2, 0, 2);
     await t.wait(10);
     for (const player of [visitor, friend]) t.hold(player, EMPTY);
     friend.lookAtBlock(t.at(12, 0, 12));
     await t.wait(5);
-    await click(t, visitor, t.entities(BARISTA)[0]);
+    await clickFor(visitor);
     t.equal(`${full(visitor, friend)} ${count()}`, "0 0 1", "full buckets and baristas after a click in adventure mode, with a friend beside it");
+    friend.lookAtEntity(barista);
+    await clickFor(visitor);
+    t.equal(`${full(visitor, friend)} ${count()}`, "0 0 1", "the same while the friend looks at it");
     visitor.disconnect();
     // Both look at it, and the other one is closer
     const owner = t.player(0, 0, 5);
@@ -549,8 +561,8 @@ test("the barista gets into the bucket of whoever clicks", async (t) => {
     t.hold(owner, EMPTY);
     friend.teleport(t.at(1.5, 0, 2.5));
     await t.wait(5);
-    friend.lookAtEntity(t.entities(BARISTA)[0]);
-    await click(t, owner, t.entities(BARISTA)[0]);
+    friend.lookAtEntity(barista);
+    await clickFor(owner);
     t.equal(`${full(owner, friend)} ${count()}`, "1 0 0", "full buckets and baristas after the click of the one who is further away");
 });
 
