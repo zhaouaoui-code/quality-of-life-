@@ -1413,6 +1413,25 @@ test("whom a click spares", async (t) => {
     }
 }, { ticks: 1500 });
 
+test("a look at wolves and bears", async (t) => {
+    const { player, cow } = await crowd(t), front = [cow, 0, 2], short = (at) => `${at.x.toFixed(2)} ${at.y.toFixed(2)} ${at.z.toFixed(2)}`;
+    let start = 0, seen = [];
+    const hook = world.afterEvents.entityHurt.subscribe(({ hurtEntity, damage, damageSource: { damagingEntity } }) => void seen.push(`${system.currentTick - start} ${damagingEntity?.typeId} hurts ${hurtEntity.typeId} ${round(damage)}`));
+    t.cleanup.push(() => world.afterEvents.entityHurt.unsubscribe(hook));
+    for (let i = 0; i < 20; i++) for (const kinds of [[COW, `${M}wolf`], [`${M}husk`, `${M}polar_bear`]]) {
+        const mobs = kinds.map((type, n) => [place(t, type, [1.6, -1.6][n], 1.8), [1.6, -1.6][n], 1.8]);
+        await t.wait(3);
+        if (kinds[0] === COW) mobs[1][0].getComponent("minecraft:tameable").tame(player);
+        await t.wait(2);
+        await strikeAll(t, player, [front, ...mobs], { step: 0 });
+        seen = [];
+        const places = [], losses = await strikeAll(t, player, [front, ...mobs], { step: 2, before: () => { start = system.currentTick; }, act: () => { for (const tick of [3, 6]) system.runTimeout(() => places.push(`${tick}: player ${short(t.relative(player.location))} last ${short(t.relative(mobs[1][0].location))}`), tick); } });
+        const odd = kinds[0] === COW ? losses[0][0] !== 7 : losses[0][3] || losses[0][6];
+        t.log(odd ? "ODD" : "usual", kinds[1], losses, places, odd || i < 2 ? seen : seen.filter((line) => !line.includes("player hurts")));
+        mobs.forEach(([mob]) => mob.remove());
+    }
+}, { ticks: 4000 });
+
 let sent = -1;
 /** Clicks like those of real players, which get here before anybody moves in a tick: in the next one. The game pushes whoever they hit, and the add-on hears of it afterwards. If the game does nothing with a click, it only tells about it. Simulated players can't click twice within ten ticks. */
 function send(...clicks) {
