@@ -1,0 +1,76 @@
+{
+ "textures": {
+  "particle": "quality_of_life:block/pan_beans",
+  "beans": "quality_of_life:block/pan_beans"
+ },
+ "elements": [
+  {
+   "from": [
+    6.9,
+    1.1,
+    6.5
+   ],
+   "to": [
+    9.1,
+    2.6,
+    9.5
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      12,
+      4,
+      14
+     ],
+     "texture": "#beans"
+    },
+    "south": {
+     "uv": [
+      0,
+      12,
+      4,
+      14
+     ],
+     "texture": "#beans"
+    },
+    "east": {
+     "uv": [
+      0,
+      12,
+      4,
+      14
+     ],
+     "texture": "#beans"
+    },
+    "west": {
+     "uv": [
+      0,
+      12,
+      4,
+      14
+     ],
+     "texture": "#beans"
+    },
+    "up": {
+     "uv": [
+      0,
+      8,
+      4,
+      12
+     ],
+     "texture": "#beans"
+    },
+    "down": {
+     "uv": [
+      0,
+      8,
+      4,
+      12
+     ],
+     "texture": "#beans"
+    }
+   }
+  }
+ ]
+}

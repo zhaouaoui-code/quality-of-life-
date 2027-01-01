@@ -215,8 +215,8 @@ class Pack:
 
     # models
 
-    def geometry(self, path, identifier, bones, texture_size=(64, 64), visible=(2, 2, (0, 1, 0))):
-        """Writes a model. path is such as "entity/graze" or "blocks/battery"."""
+    def geometry(self, path, identifier, bones, texture_size=(64, 64), visible=(2, 2, (0, 1, 0)), **more):
+        """Writes a model. path is such as "entity/graze" or "blocks/battery". More can be item_display_transforms."""
         self.resource(f"models/{path}.geo.json", {
             "format_version": "1.21.0",
             "minecraft:geometry": [{
@@ -224,7 +224,7 @@ class Pack:
                     "identifier": f"geometry.{identifier}", "texture_width": texture_size[0], "texture_height": texture_size[1],
                     "visible_bounds_width": visible[0], "visible_bounds_height": visible[1], "visible_bounds_offset": list(visible[2]),
                 },
-                "bones": bones,
+                "bones": bones, **more,
             }],
         })
 
@@ -319,6 +319,9 @@ def block_model(name, sizes=None):
     cubes = []
     for element in model["elements"]:
         a, b = element["from"], element["to"]
+        uvs = {side: face.get("uv") or default_uv(side, a, b) for side, face in element["faces"].items()}
+        if element.get("rotation", {}).get("rescale"):
+            a, b = rescaled(element["rotation"], a), rescaled(element["rotation"], b)
         cube = {"origin": [round(8 - b[0], 4), round(a[1], 4), round(a[2] - 8, 4)], "size": [round(b[i] - a[i], 4) for i in range(3)]}
         if "rotation" in element:
             r = element["rotation"]
@@ -332,7 +335,7 @@ def block_model(name, sizes=None):
             cube["rotation"] = [-turn[0], -turn[1], turn[2]]
         faces = {}
         for side, face in element["faces"].items():
-            uv = face.get("uv") or default_uv(side, a, b)
+            uv = uvs[side]
             material = face["texture"].lstrip("#")
             entry = {"uv": [uv[0], uv[1]], "uv_size": [round(uv[2] - uv[0], 4), round(uv[3] - uv[1], 4)], "material_instance": material}
             if side in ("up", "down"):
@@ -345,6 +348,12 @@ def block_model(name, sizes=None):
         cube["uv"] = faces
         cubes.append(cube)
     return [{"name": "block", "pivot": [0, 0, 0], "cubes": cubes}], {k: resolve_texture(textures, v) for k, v in textures.items()}
+
+
+def rescaled(rotation, corner):
+    """Java makes some turned parts longer, so that they end where the straight ones do."""
+    factor = 1 / math.cos(math.radians(rotation["angle"]))
+    return [value if axis == rotation["axis"] else middle + (value - middle) * factor for axis, value, middle in zip("xyz", corner, rotation["origin"])]
 
 
 def resolve_texture(textures, value):
