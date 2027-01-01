@@ -1,6 +1,7 @@
 // Thermite: burning gunpowder, lava and burning thermite light it, and nothing else does. It burns for two seconds, lights all thermite that it touches, and then it is lava.
 import { BlockPermutation, EntityDamageCause, system, world } from "@minecraft/server";
 import { isLava, isMassive } from "../dynamite/matter.js";
+import { showMessage } from "../lib/bar.js";
 import { blockAt, playSound, showParticle } from "../lib/places.js";
 import { shuffled } from "../lib/room.js";
 import { add, SIDES, times } from "../lib/vectors.js";
@@ -180,6 +181,6 @@ world.beforeEvents.playerInteractWithBlock.subscribe((event) => {
     if (!itemStack || !LIGHTERS.has(itemStack.typeId) || (block.typeId !== THERMITE && block.typeId !== BURNING_THERMITE)) return;
     event.cancel = true;
     if (block.typeId === THERMITE) system.run(() => {
-        if (player.isValid) player.onScreenDisplay.setActionBar({ translate: "block.quality_of_life.thermite.lit_by" });
+        if (player.isValid) showMessage(player, { translate: "block.quality_of_life.thermite.lit_by" });
     });
 });

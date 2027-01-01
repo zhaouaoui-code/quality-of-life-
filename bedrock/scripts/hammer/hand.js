@@ -1,5 +1,6 @@
 // The hammer in the hand of a player: what it can do right now, and what that costs.
 import { system, world } from "@minecraft/server";
+import { showMessage } from "../lib/bar.js";
 import { isCreative, wear, worn } from "../lib/items.js";
 import { playSound, showParticle } from "../lib/places.js";
 import { isPlayer } from "../lib/who.js";
@@ -61,7 +62,7 @@ function showBreaking(player) {
 }
 
 /** @param {Player} player */
-export const sayBroken = (player) => player.onScreenDisplay.setActionBar(describeBroken());
+export const sayBroken = (player) => showMessage(player, describeBroken());
 
 /** To the right side of a player, or to the left one if the number is negative. @param {Player} player @param {number} far @returns {Vector3} */
 export function beside(player, far) {

@@ -1,5 +1,6 @@
 // A battery stores lightning, keeps the metal floors it is connected to electrified with it, and charges tesla coils.
 import { EquipmentSlot, system } from "@minecraft/server";
+import { showMessage } from "../lib/bar.js";
 import { blockAt, playSound } from "../lib/places.js";
 import { every } from "../lib/ticks.js";
 import { crackle } from "./looks.js";
@@ -60,7 +61,7 @@ export function toggle(block, player) {
     setState(block, ON, on);
     playSound(block.dimension, on ? "block.copper_bulb.turn_on" : "block.copper_bulb.turn_off", block.center());
     const message = `block.quality_of_life.battery.${on ? "on" : "off"}`;
-    player.onScreenDisplay.setActionBar(charge === 0 ? { translate: `${message}.empty` } : { translate: message, with: { rawtext: [describe(charge)] } });
+    showMessage(player, charge === 0 ? { translate: `${message}.empty` } : { translate: message, with: { rawtext: [describe(charge)] } });
 }
 
 /** All batteries that are near enough to players, and when they ticked last. @type {Map<string, {dimension: import("@minecraft/server").Dimension, at: import("@minecraft/server").Vector3, seen: number}>} */

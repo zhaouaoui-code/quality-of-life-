@@ -1,6 +1,7 @@
 // A Dash Katana that is crossed with another katana: the player shoots forward behind the blades, through everybody in the way, and nothing hurts them meanwhile. Then they have to rest.
 import { EntityDamageCause as Cause, EquipmentSlot, GameMode, PlayerPermissionLevel, system, world } from "@minecraft/server";
 import { hurry } from "../armor/speed.js";
+import { foodOf } from "../lib/food.js";
 import { wearOut, worn } from "../lib/items.js";
 import { blockAt } from "../lib/places.js";
 import { isHarming } from "../lib/harm.js";
@@ -13,7 +14,7 @@ import { isRoots } from "../mushrooms/ground.js";
 import { bleed, hasTotem } from "./bleeding.js";
 import { showCross, showEnd, showHit, showOpening, showRush, showWay } from "./dash_looks.js";
 import { lookAhead, pastSolid, reachOf } from "./dash_way.js";
-import { foodOf, getsHungry, hasToRest, isTooHungry } from "./guard.js";
+import { getsHungry, hasToRest, isTooHungry } from "./guard.js";
 import { isGuarding, setGuarding } from "./guarding.js";
 import { hasTwo, isKatana } from "./pattern.js";
 import { isOpen } from "./reach.js";

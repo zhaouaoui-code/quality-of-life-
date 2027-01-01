@@ -2,8 +2,9 @@
 import { Difficulty, EffectTypes, EntityDamageCause as Cause, EquipmentSlot, GameMode, system, world } from "@minecraft/server";
 import { wholeDamage } from "../armor/protection.js";
 import { onlyWalk } from "../armor/speed.js";
-import { lentTo } from "../coffee/rush.js";
 import { remember } from "../hammer/targets.js";
+import { showMessage } from "../lib/bar.js";
+import { foodOf } from "../lib/food.js";
 import { isHarming } from "../lib/harm.js";
 import { isCreative, wearOut } from "../lib/items.js";
 import { blockAt } from "../lib/places.js";
@@ -71,14 +72,12 @@ export const resting = new Rest({ property: "quality_of_life:katana_rest", coold
 const said = new Map();
 /** Above the hotbar. @param {Player} player @param {"rests" | "rests_one" | "hungry" | "one"} what @param {string[]} [values] */
 export function say(player, what, values) {
-    player.onScreenDisplay.setActionBar({ translate: `quality_of_life.katana.${what}`, with: values });
+    showMessage(player, { translate: `quality_of_life.katana.${what}`, with: values });
     if (TESTING) said.set(player.id, [what, ...values ?? []].join(" "));
 }
 
 /** @param {Player} player */
 export const getsHungry = (player) => !isCreative(player) && world.getDifficulty() !== Difficulty.Peaceful;
-/** What somebody has eaten, without what coffee lends them. @param {Player} player */
-export const foodOf = (player) => (player.getComponent("minecraft:player.hunger")?.currentValue ?? 0) - lentTo(player);
 /** @param {Player} player */
 const canGuard = (player) => hasTwo(player) && isAlive(player) && player.getGameMode() !== GameMode.Spectator && !player.isSleeping && !isStunned(player);
 

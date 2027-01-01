@@ -1,4 +1,5 @@
 import { ButtonState, InputButton, system, world } from "@minecraft/server";
+import { showMessage } from "../lib/bar.js";
 import { takeFromCoil } from "../lib/charge.js";
 import { blockAt } from "../lib/places.js";
 import { TESTING } from "../lib/testing.js";
@@ -56,7 +57,7 @@ world.beforeEvents.playerInteractWithBlock.subscribe((event) => {
 function chargeAt(player, coil) {
     const hammer = held(player);
     /** @param {string} problem */
-    const say = (problem) => player.onScreenDisplay.setActionBar({ translate: `block.quality_of_life.tesla_coil.${problem}` });
+    const say = (problem) => showMessage(player, { translate: `block.quality_of_life.tesla_coil.${problem}` });
     if (!hammer) return;
     if (isBroken(hammer)) sayBroken(player);
     else if (hammer.charge >= FULL) say("weapon_full");
@@ -64,7 +65,7 @@ function chargeAt(player, coil) {
     else {
         const charged = { ...hammer, charge: FULL }, from = coil.center(), way = minus(add(eyes(player), { x: 0, y: -0.4, z: 0 }), from);
         hold(player, charged);
-        player.onScreenDisplay.setActionBar(describeCharge(charged));
+        showMessage(player, describeCharge(charged));
         for (let i = 1; i <= 8; i++) sparks(coil.dimension, add(from, times(way, i / 8)), 1, 0.05);
     }
 }
@@ -138,7 +139,7 @@ world.afterEvents.playerInventoryItemChange.subscribe(({ beforeItemStack, itemSt
 });
 world.afterEvents.playerHotbarSelectedSlotChange.subscribe(({ itemStack, player }) => {
     const hammer = isHammer(itemStack) ? read(itemStack) : undefined;
-    if (hammer && chargesIn(hammer) > 0) player.onScreenDisplay.setActionBar(describeCharge(hammer));
+    if (hammer && chargesIn(hammer) > 0) showMessage(player, describeCharge(hammer));
 });
 
 if (TESTING) {

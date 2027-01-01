@@ -1,5 +1,6 @@
 // Buildings that the game puts on new land (gen/structures.py), and the commands that bring a player to the door of the nearest one.
 import { BlockVolume, CommandPermissionLevel, CustomCommandStatus, Player, system, world } from "@minecraft/server";
+import { showMessage } from "./bar.js";
 import { blockAt, sees } from "./places.js";
 import { isSafe, isWeak, standing, topOf } from "./room.js";
 import { add } from "./vectors.js";
@@ -211,7 +212,7 @@ async function bring(kind, player, others) {
     };
     // On a phone this can take a few seconds.
     const looking = system.runInterval(() => {
-        if (player.isValid) player.onScreenDisplay.setActionBar({ translate: `${texts}.looking` });
+        if (player.isValid) showMessage(player, { translate: `${texts}.looking` });
     }, 30);
     try {
         await others;

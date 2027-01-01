@@ -1,6 +1,7 @@
 // Whoever was struck by a charged weapon or stopped by an electrified floor can't walk, fly, swim or attack for a moment, only fall.
 import { EntityDamageCause, InputPermissionCategory, system, world } from "@minecraft/server";
 import { isUnhurt } from "../katana/unhurt.js";
+import { showMessage } from "../lib/bar.js";
 import { isHarming } from "../lib/harm.js";
 import { playSound } from "../lib/places.js";
 import { every, everyPlayer } from "../lib/ticks.js";
@@ -51,7 +52,7 @@ export function stun(target) {
         if (!isAlive(entity) || isBoss(entity)) continue;
         stop(entity, until);
         recovered.set(entity.id, until + RECOVERY);
-        if (isPlayer(entity)) /** @type {Player} */ (entity).onScreenDisplay.setActionBar({ rawtext: [{ text: "§b" }, { translate: "effect.quality_of_life.shocked" }] });
+        if (isPlayer(entity)) showMessage(/** @type {Player} */ (entity), { rawtext: [{ text: "§b" }, { translate: "effect.quality_of_life.shocked" }] });
     }
     showArcs(target, SHOCK);
 }

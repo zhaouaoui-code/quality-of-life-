@@ -1,6 +1,7 @@
 // The command /quality_of_life:cornmaze brings a player to the nearest corn maze, in front of its entrance.
 import { system, world } from "@minecraft/server";
 import { slowly, stayAt } from "../ferrite/growing.js";
+import { showMessage } from "../lib/bar.js";
 import { addWay, findGround } from "../lib/buildings.js";
 import { isSafe } from "../lib/room.js";
 import { visited } from "./growing.js";
@@ -32,7 +33,7 @@ async function bring(player, others) {
     };
     // A maze that has to grow first takes a while
     const looking = system.runInterval(() => {
-        if (player.isValid) player.onScreenDisplay.setActionBar({ translate: `${texts}.looking` });
+        if (player.isValid) showMessage(player, { translate: `${texts}.looking` });
     }, 30);
     try {
         await others;

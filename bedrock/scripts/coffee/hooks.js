@@ -1,5 +1,6 @@
 // Lets the tests see what can't be seen from outside.
 import { system, world } from "@minecraft/server";
+import { lentTo } from "../lib/food.js";
 import { worn } from "../lib/items.js";
 import { biomeAt, blockAt } from "../lib/places.js";
 import { TESTING } from "../lib/testing.js";
@@ -9,7 +10,7 @@ import { METAL_PAN, metalIn } from "./metal.js";
 import { read } from "./metalpan.js";
 import { examine } from "./pan.js";
 import { keep, screens } from "./panning.js";
-import { lentTo, secondsLeft, startRush } from "./rush.js";
+import { secondsLeft, startRush } from "./rush.js";
 import { notFull, scoopsLeft, takeScoop, tidy } from "./stretches.js";
 
 /** What only the add-on knows about a block. @param {import("@minecraft/server").Block} block */

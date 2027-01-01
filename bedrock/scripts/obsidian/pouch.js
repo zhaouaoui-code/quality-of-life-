@@ -1,5 +1,6 @@
 import { EnchantmentType, ItemStack } from "@minecraft/server";
 import { copyOnto } from "../armor/copying.js";
+import { showMessage } from "../lib/bar.js";
 import { isCreative, wear, worn } from "../lib/items.js";
 import { COOLDOWN, COOLDOWN_TICKS, PLAIN, throwOne } from "./shuriken.js";
 
@@ -57,7 +58,7 @@ export function throwFromPouch(player) {
     const stacks = stacksIn(container);
     const last = stacks[stacks.length - 1];
     if (!last && !isCreative(player)) {
-        player.onScreenDisplay.setActionBar({ translate: "item.quality_of_life.shuriken_pouch.empty" });
+        showMessage(player, { translate: "item.quality_of_life.shuriken_pouch.empty" });
         return;
     }
     const enchantments = pouch.getComponent("minecraft:enchantable");

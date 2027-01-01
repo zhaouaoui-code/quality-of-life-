@@ -1,5 +1,6 @@
 // The Spore Heart. With mushroom stems below and on two opposite sides, a mushroom cap on top brings the Shroomlord to life.
 import { Difficulty, system, world } from "@minecraft/server";
+import { showMessage } from "../lib/bar.js";
 import { mayBuild, useUp, worn } from "../lib/items.js";
 import { blockAt, playSound, showParticle } from "../lib/places.js";
 import { SIDES, add, middle } from "../lib/vectors.js";
@@ -42,7 +43,7 @@ world.beforeEvents.itemUse.subscribe((event) => {
 function useCap(player, dimension, heart) {
     if (!player.isValid || !mayBuild(player) || blockAt(dimension, heart)?.typeId !== HEART || !CAPS.has(worn(player)?.typeId ?? "")) return;
     const problem = bringToLife(dimension, heart, player);
-    if (problem) player.onScreenDisplay.setActionBar({ translate: `block.quality_of_life.spore_heart.${problem}` });
+    if (problem) showMessage(player, { translate: `block.quality_of_life.spore_heart.${problem}` });
     else useUp(player);
 }
 

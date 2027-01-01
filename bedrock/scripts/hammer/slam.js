@@ -1,5 +1,6 @@
 // The ground slam: the hammer goes up, and smashes down on the ground a moment later.
 import { world } from "@minecraft/server";
+import { showMessage } from "../lib/bar.js";
 import { playSound } from "../lib/places.js";
 import { every } from "../lib/ticks.js";
 import { showArcs } from "../lightning/stun.js";
@@ -77,7 +78,7 @@ every(1, () => {
 /** @param {Player} player */
 function findGroundOrTell(player) {
     const ground = findGround(player, DROP);
-    if (!ground) player.onScreenDisplay.setActionBar({ translate: "block.quality_of_life.thors_hammer.no_ground" });
+    if (!ground) showMessage(player, { translate: "block.quality_of_life.thors_hammer.no_ground" });
     return ground;
 }
 

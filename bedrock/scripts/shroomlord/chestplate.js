@@ -2,6 +2,7 @@
 import { EquipmentSlot, ItemStack, system, world } from "@minecraft/server";
 import { copyOnto } from "../armor/copying.js";
 import { trimOf, withTrim } from "../armor/trims.js";
+import { showMessage } from "../lib/bar.js";
 import { give, isCreative, wear, worn } from "../lib/items.js";
 import { playSound } from "../lib/places.js";
 import { TESTING } from "../lib/testing.js";
@@ -137,7 +138,7 @@ world.beforeEvents.entityHurt.subscribe(({ hurtEntity }) => {
             if (!now && carries(player, before)) return;
             wear(player, undefined, EquipmentSlot.Chest);
             give(player, breakApart(now ?? before));
-            player.onScreenDisplay.setActionBar({ translate: "quality_of_life.spore_chestplate.broken" });
+            showMessage(player, { translate: "quality_of_life.spore_chestplate.broken" });
             return;
         }
         // Whoever died of the hit has dropped it, unless it broke.
@@ -258,7 +259,7 @@ world.afterEvents.playerInventoryItemChange.subscribe(({ beforeItemStack, itemSt
 
 // Tells whoever tries to use a broken one why nothing happens.
 world.afterEvents.itemUse.subscribe(({ itemStack, source }) => {
-    if (itemStack.typeId === BROKEN) source.onScreenDisplay.setActionBar({ translate: "quality_of_life.spore_chestplate.broken" });
+    if (itemStack.typeId === BROKEN) showMessage(source, { translate: "quality_of_life.spore_chestplate.broken" });
 });
 
 if (TESTING) {

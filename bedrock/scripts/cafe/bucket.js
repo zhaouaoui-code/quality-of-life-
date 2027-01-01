@@ -1,5 +1,6 @@
 // The barista in a bucket. While it is in there, the game keeps it as a structure without blocks, so nothing about it is lost: its name, its health, its level and its trades.
 import { EntityComponentTypes, ItemStack, StructureSaveMode, system, world } from "@minecraft/server";
+import { showMessage } from "../lib/bar.js";
 import { give, mayBuild, useUp, wear, worn } from "../lib/items.js";
 import { playSound } from "../lib/places.js";
 import { hasRoom, isHarmless, landsWell, standing } from "../lib/room.js";
@@ -83,7 +84,7 @@ export function putDown(player, block, face) {
     const { dimension } = block;
     const feet = isHarmless(block.typeId) ? block.location : add(block.location, SIDES[/** @type {keyof typeof SIDES} */ (face.toLowerCase())]);
     if (!hasRoom(dimension, feet, 1, 2) || !landsWell(dimension, feet, DROP)) {
-        player.onScreenDisplay.setActionBar({ translate: "item.quality_of_life.barista_bucket.no_room" });
+        showMessage(player, { translate: "item.quality_of_life.barista_bucket.no_room" });
         return;
     }
     const barista = letOut(dimension, feet, stack.getDynamicProperty(WHO));

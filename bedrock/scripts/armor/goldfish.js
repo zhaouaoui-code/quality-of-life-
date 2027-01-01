@@ -1,3 +1,5 @@
+import { showMessage } from "../lib/bar.js";
+
 /** @typedef {import("@minecraft/server").Player} Player */
 
 const LEFT = "quality_of_life:goldfish_speed";
@@ -6,7 +8,7 @@ const SECONDS = 60;
 /** The effect of a goldfish. It only counts down while its player is here. @param {Player} player @param {boolean} hasArmor */
 export function eatGoldfish(player, hasArmor) {
     player.setDynamicProperty(LEFT, SECONDS);
-    player.onScreenDisplay.setActionBar({ translate: `quality_of_life.goldfish.${hasArmor ? "works" : "needs_armor"}` });
+    showMessage(player, { translate: `quality_of_life.goldfish.${hasArmor ? "works" : "needs_armor"}` });
 }
 
 /** @param {Player} player */

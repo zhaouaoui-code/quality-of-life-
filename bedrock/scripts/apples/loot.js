@@ -1,0 +1,107 @@
+// Wherever the loot of the game has golden apples, it has as many of purest iron. The tables of the game stay as they are, so this also works with those of other add-ons and of later versions.
+// A chest with loot is empty until somebody opens or breaks it, and only then the game decides what is in it. So whatever was empty a moment ago and has golden apples now is loot.
+import { ItemStack, system, world } from "@minecraft/server";
+import { blockAt } from "../lib/places.js";
+import { distance, key, middle } from "../lib/vectors.js";
+import { APPLES, COUNTERPARTS } from "./kinds.js";
+
+/** @typedef {import("@minecraft/server").Block} Block */
+/** @typedef {import("@minecraft/server").Container} Container */
+/** @typedef {import("@minecraft/server").Dimension} Dimension */
+/** @typedef {import("@minecraft/server").Entity} Entity */
+/** @typedef {import("@minecraft/server").Vector3} Vector3 */
+
+const ITEM = "minecraft:item", CART = "minecraft:chest_minecart", VAULT = "minecraft:vault";
+/** What can have loot in it, and is broken by explosions. */
+const CHESTS = new Set(["minecraft:chest", "minecraft:trapped_chest", "minecraft:barrel"]);
+/** So far above the middle of a vault its loot appears. */
+const ABOVE_VAULT = 0.575;
+/** What is being opened or broken right now, so that it only counts once. @type {Set<string>} */
+const looking = new Set();
+
+/** @param {Block | Entity} place */
+const boxOf = (place) => place.getComponent("minecraft:inventory")?.container;
+/** @param {Container | undefined} box */
+const isEmpty = (box) => box !== undefined && box.emptySlotsCount === box.size;
+/** @param {Entity} item */
+const stackOf = (item) => item.getComponent(ITEM)?.itemStack;
+
+/** Does something after the game has done what is about to happen. @param {string} place @param {() => void} action */
+function afterwards(place, action) {
+    if (looking.has(place)) return;
+    looking.add(place);
+    system.run(() => {
+        looking.delete(place);
+        action();
+    });
+}
+
+/** Puts the apples into a chest that was opened for the first time. @param {Container} box */
+function fill(box) {
+    const stacks = Array.from({ length: box.size }, (_, slot) => box.getItem(slot)), found = stacks.filter((stack) => stack);
+    // Somebody else may have put a golden apple into an empty chest in this moment
+    if (found.every((stack) => COUNTERPARTS.has(stack?.typeId)) || found.some((stack) => APPLES.includes(stack?.typeId ?? ""))) return;
+    const free = stacks.flatMap((stack, slot) => stack ? [] : [slot]);
+    for (const stack of found) {
+        const type = COUNTERPARTS.get(stack?.typeId);
+        if (!type || !free.length) continue;
+        const [slot] = free.splice(Math.floor(Math.random() * free.length), 1);
+        box.setItem(slot, new ItemStack(type, stack?.amount));
+    }
+}
+
+/** Drops the apples of a chest that was broken before anybody opened it. @param {Entity[]} items @param {Set<string>} known the items that were there before */
+function scatter(items, known) {
+    for (const item of items) if (!known.has(item.id)) accompany(item);
+}
+/** @param {Dimension} dimension @param {Vector3} block */
+const itemsIn = (dimension, block) => dimension.getEntities({ type: ITEM, location: block, volume: { x: 1, y: 1, z: 1 } });
+/** @param {Dimension} dimension @param {Vector3} location */
+const itemsAround = (dimension, location) => dimension.getEntities({ type: ITEM, location, maxDistance: 2 });
+/** @param {Entity[]} items */
+const idsOf = (items) => new Set(items.map(({ id }) => id));
+
+/** @param {Entity} item */
+function accompany(item) {
+    const stack = stackOf(item), type = COUNTERPARTS.get(stack?.typeId);
+    if (type) item.dimension.spawnItem(new ItemStack(type, stack?.amount), item.location).applyImpulse(item.getVelocity());
+}
+
+/** Called before the game opens something for somebody. @param {Block | Entity} place @param {string} id */
+export function open(place, id) {
+    if (!isEmpty(boxOf(place))) return;
+    afterwards(id, () => {
+        const box = place.isValid ? boxOf(place) : undefined;
+        if (box) fill(box);
+    });
+}
+world.beforeEvents.playerInteractWithBlock.subscribe(({ block }) => open(block, `${block.dimension.id} ${key(block.location)}`));
+world.beforeEvents.playerInteractWithEntity.subscribe(({ target }) => {
+    if (target.typeId === CART) open(target, target.id);
+});
+
+/** @param {Block} block */
+function beforeBreaking(block) {
+    if (!isEmpty(boxOf(block))) return;
+    const { dimension, location } = block, known = idsOf(itemsIn(dimension, location));
+    afterwards(`${dimension.id} ${key(location)}`, () => scatter(itemsIn(dimension, location), known));
+}
+world.beforeEvents.playerBreakBlock.subscribe(({ block }) => beforeBreaking(block));
+world.beforeEvents.explosion.subscribe((event) => event.getImpactedBlocks().filter(({ typeId }) => CHESTS.has(typeId)).forEach(beforeBreaking));
+// Also when its land is unloaded, but then there is nothing around it
+world.beforeEvents.entityRemove.subscribe(({ removedEntity: cart }) => {
+    if (cart.typeId !== CART || !isEmpty(boxOf(cart))) return;
+    const { dimension, location } = cart, around = () => itemsAround(dimension, location), known = idsOf(around());
+    afterwards(cart.id, () => scatter(around(), known));
+});
+
+// A vault throws its loot out, one stack after the other
+world.afterEvents.entitySpawn.subscribe(({ entity }) => {
+    if (entity.isValid && entity.typeId === ITEM && COUNTERPARTS.has(stackOf(entity)?.typeId) && isFromVault(entity)) accompany(entity);
+});
+
+/** Nothing else appears exactly there. @param {Entity} item */
+function isFromVault({ dimension, location }) {
+    const vault = { ...middle(location), y: location.y - ABOVE_VAULT }, block = blockAt(dimension, vault);
+    return block?.typeId === VAULT && block.permutation.getState("vault_state") === "ejecting" && distance(block.center(), { ...location, y: vault.y }) < 0.01;
+}

@@ -1,5 +1,6 @@
 // Weapons that were charged at a tesla coil. Whoever they hit is stunned for a moment, until the charge is used up.
 import { EntityDamageCause, EquipmentSlot, system, world } from "@minecraft/server";
+import { showMessage } from "../lib/bar.js";
 import { isHarming } from "../lib/harm.js";
 import { worn } from "../lib/items.js";
 import { every, everyPlayer } from "../lib/ticks.js";
@@ -55,7 +56,7 @@ export function chargeAt(player, coil) {
     const stack = worn(player), slot = player.getComponent("minecraft:equippable")?.getEquipmentSlot(EquipmentSlot.Mainhand);
     if (!stack || !slot || !isWeapon(stack)) return;
     /** @param {string} problem */
-    const say = (problem) => player.onScreenDisplay.setActionBar({ translate: COIL_SAYS + problem });
+    const say = (problem) => showMessage(player, { translate: COIL_SAYS + problem });
     // Both enchantments and lightning would be too much for one weapon
     if (!CHARGEABLE.test(stack.typeId)) say("wrong_weapon");
     else if (isEnchanted(stack)) say("weapon_enchanted");
@@ -68,7 +69,7 @@ export function chargeAt(player, coil) {
         }
         const charge = { left: strikes, full: strikes };
         setCharge(slot, charge);
-        player.onScreenDisplay.setActionBar(describe(charge));
+        showMessage(player, describe(charge));
         discharge(coil);
     }
 }
@@ -97,7 +98,7 @@ world.afterEvents.entityHurt.subscribe(({ damageSource: { damagingEntity }, hurt
     if (!stack || isEnchanted(stack)) return;
     charge.left--;
     setCharge(slot, charge.left > 0 ? charge : undefined);
-    player.onScreenDisplay.setActionBar(describe(charge));
+    showMessage(player, describe(charge));
     if (isAlive(hurtEntity)) stun(hurtEntity);
     // It died from the blow, and lightning still runs over it while it falls over
     else showArcs(hurtEntity, 30);
@@ -106,7 +107,7 @@ world.afterEvents.entityHurt.subscribe(({ damageSource: { damagingEntity }, hurt
 // The normal game has no second bar for an item, so this tells how much is left whenever a charged weapon is taken into the hand
 world.afterEvents.playerHotbarSelectedSlotChange.subscribe(({ player, itemStack }) => {
     const charge = itemStack && chargeOf(itemStack);
-    if (charge) player.onScreenDisplay.setActionBar(describe(charge));
+    if (charge) showMessage(player, describe(charge));
 });
 
 // Little bolts around a charged weapon in a hand

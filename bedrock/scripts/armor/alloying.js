@@ -1,4 +1,5 @@
 import { EquipmentSlot } from "@minecraft/server";
+import { showMessage } from "../lib/bar.js";
 import { useUp, wear, worn } from "../lib/items.js";
 import { playSound } from "../lib/places.js";
 import { SLOTS, armorOf, describe, withAlloy } from "./alloys.js";
@@ -24,14 +25,14 @@ export function putOn(player, alloy, fits) {
     const chosen = plain ?? (player.isSneaking ? other : undefined);
     if (!chosen?.armor) {
         const key = pieces.length === 0 ? `none.${fits}` : other ? "replace" : "already";
-        player.onScreenDisplay.setActionBar({ translate: `alloy.quality_of_life.message.${key}` });
+        showMessage(player, { translate: `alloy.quality_of_life.message.${key}` });
         return;
     }
     const before = worn(player, chosen.slot);
     if (!before) return;
     const trim = trimOf(before);
     if (trim === "unknown" && !player.isSneaking) {
-        player.onScreenDisplay.setActionBar({ translate: "alloy.quality_of_life.message.trim" });
+        showMessage(player, { translate: "alloy.quality_of_life.message.trim" });
         return;
     }
     const after = copyOnto(before, withTrim(withAlloy(alloy, chosen.armor), trim));

@@ -1,6 +1,7 @@
 // The command /quality_of_life:colory brings a player into the cave in front of the nearest Colory, and lets him see in the dark for a while.
 import { system, world } from "@minecraft/server";
 import { stayAt } from "../ferrite/growing.js";
+import { showMessage } from "../lib/bar.js";
 import { addWay } from "../lib/buildings.js";
 import { sees } from "../lib/places.js";
 import { canStandAt, findGround, standing } from "../lib/room.js";
@@ -43,7 +44,7 @@ async function bring(player, others) {
     };
     // It takes a while to look into the land of several places
     const looking = system.runInterval(() => {
-        if (player.isValid) player.onScreenDisplay.setActionBar({ translate: `${texts}.looking` });
+        if (player.isValid) showMessage(player, { translate: `${texts}.looking` });
     }, 30);
     /** @type {Dome | undefined} the nearest one that is left */
     let found;

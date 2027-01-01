@@ -1,5 +1,6 @@
 // The leap: lightning pulls the hammer up, and whoever holds it.
 import { system, world } from "@minecraft/server";
+import { showMessage } from "../lib/bar.js";
 import { blockAt, playSound, showParticle } from "../lib/places.js";
 import { every } from "../lib/ticks.js";
 import { add, eyes } from "../lib/vectors.js";
@@ -39,12 +40,12 @@ export function tryLeap(player) {
     const problem = findProblem(player);
     if (problem) {
         // If it can't be a leap, it still is a slam
-        if (!lifted) player.onScreenDisplay.setActionBar({ translate: `block.quality_of_life.thors_hammer.${problem}` });
+        if (!lifted) showMessage(player, { translate: `block.quality_of_life.thors_hammer.${problem}` });
         return;
     }
     stopSlam(player);
     stopCharging(player, true);
-    player.onScreenDisplay.setActionBar("");
+    showMessage(player, "");
     spend(player, hammer, 1);
     rest(player, PAUSE);
     show(player);

@@ -1,5 +1,6 @@
 // The pan: up to nine coffee berries lie in it and dry in the sun, each on its own.
 import { ItemStack, PlayerPermissionLevel } from "@minecraft/server";
+import { showMessage } from "../lib/bar.js";
 import { drop, give, useUp, worn } from "../lib/items.js";
 import { playSound } from "../lib/places.js";
 import { isNewClick } from "./clicks.js";
@@ -70,7 +71,7 @@ export function use(player, block) {
         return;
     }
     const strongest = stageOf(beans[0]), takesAll = !stack && player.isSneaking, weakest = takesAll ? BERRY : strongest;
-    if (strongest === BERRY && !takesAll) return player.onScreenDisplay.setActionBar(explain(block, beans[0]));
+    if (strongest === BERRY && !takesAll) return showMessage(player, explain(block, beans[0]));
     write(block, { beans: beans.filter((sun) => stageOf(sun) > weakest), look: now });
     count(beans).forEach((amount, one) => amount && one <= weakest && store(player, new ItemStack(STAGES[one].item, amount)));
     playSound(block.dimension, "pickup.chiseled_bookshelf", block.center(), { volume: 0.7, pitch: 1.2 + Math.random() * 0.2 });

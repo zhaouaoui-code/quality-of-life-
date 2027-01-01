@@ -1,6 +1,7 @@
 // Panning for gold and iron: whoever holds the pan at a river scoops up wet sand and swirls it. What they find stays in the pan.
 import { BlockPermutation, InputMode, system } from "@minecraft/server";
 import { isReplaceable } from "../dynamite/matter.js";
+import { showMessage } from "../lib/bar.js";
 import { give, mayBuild, useUp, wear, worn } from "../lib/items.js";
 import { blockAt, playSound } from "../lib/places.js";
 import { add, distance } from "../lib/vectors.js";
@@ -62,7 +63,7 @@ export const screens = {
     /** On a touch screen one tap is a whole scoop, because holding a finger on a block digs. @param {Player} player */
     isTouch: (player) => player.inputInfo.lastInputModeUsed === InputMode.Touch,
     /** Says something above the hotbar. @param {Player} player @param {string} what @param {string[]} [more] */
-    say: (player, what, more) => player.onScreenDisplay.setActionBar({ translate: `quality_of_life.pan.${what}`, with: more }),
+    say: (player, what, more) => showMessage(player, { translate: `quality_of_life.pan.${what}`, with: more }),
 };
 
 /**

@@ -1,5 +1,6 @@
 // The lightning bolt: whoever holds the button gathers lightning, and lets go to shoot.
 import { EntityDamageCause, system, world } from "@minecraft/server";
+import { showMessage } from "../lib/bar.js";
 import { blockAt, playSound } from "../lib/places.js";
 import { every } from "../lib/ticks.js";
 import { add, distance, dot, eyes, minus, normalize, times } from "../lib/vectors.js";
@@ -66,7 +67,7 @@ export function stopCharging(player, quiet = false) {
     charging.delete(player.id);
     if (quiet || !player.isValid || system.currentTick - charge.since < LIFT) return;
     play(player, "rest");
-    player.onScreenDisplay.setActionBar("");
+    showMessage(player, "");
 }
 
 /** The player let go. It only costs something when it shoots. @param {Player} player @param {number} when */
@@ -109,7 +110,7 @@ function gather(player, ticks) {
 function showBar(player, part, ticks) {
     const full = Math.min(Math.floor(part * BAR), BAR);
     const bar = `${part >= 1 && ticks % (2 * BAR_EVERY) === 0 ? "§f" : "§b"}${"|".repeat(full)}§8${"|".repeat(BAR - full)}`;
-    player.onScreenDisplay.setActionBar(part < 1 ? bar : { rawtext: [{ text: `${bar} §f` }, { translate: "block.quality_of_life.thors_hammer.ready" }] });
+    showMessage(player, part < 1 ? bar : { rawtext: [{ text: `${bar} §f` }, { translate: "block.quality_of_life.thors_hammer.ready" }] });
 }
 
 /** @param {Player} player */

@@ -1,6 +1,7 @@
 // Goats that were tamed with coffee berries. Their behaviour does most of it: they follow their owner, and attack who attacks.
 import { system, world } from "@minecraft/server";
 import "../goats/ramming.js";
+import { showMessage } from "../lib/bar.js";
 import { showParticle } from "../lib/places.js";
 import { TESTING } from "../lib/testing.js";
 
@@ -10,7 +11,7 @@ const HEARTS = 5;
 
 world.afterEvents.dataDrivenEntityTrigger.subscribe(({ entity, eventId }) => {
     const owner = entity.getComponent("minecraft:is_tamed")?.tamedToPlayer;
-    owner?.onScreenDisplay.setActionBar({ translate: ANSWERS[eventId] });
+    if (owner) showMessage(owner, { translate: ANSWERS[eventId] });
     if (TESTING) system.sendScriptEvent("quality_of_life_test:goats", JSON.stringify({ goat: entity.id, says: ANSWERS[eventId], to: owner?.id }));
 }, { entityTypes: ["minecraft:goat"], eventTypes: Object.keys(ANSWERS) });
 

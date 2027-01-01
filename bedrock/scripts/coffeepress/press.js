@@ -1,5 +1,6 @@
 // The French press: two roasted beans and a water bottle, put in in any order, become one coffee.
 import { ItemStack, PlayerPermissionLevel, system } from "@minecraft/server";
+import { showMessage } from "../lib/bar.js";
 import { drop, give, isCreative, useUp, wear, worn } from "../lib/items.js";
 import { playSound, showParticle } from "../lib/places.js";
 import { TESTING } from "../lib/testing.js";
@@ -60,7 +61,7 @@ const sound = (block, sound, pitch = 1 + Math.random() * 0.2) => playSound(block
 
 /** @param {Player} player @param {string} what */
 function tell(player, what) {
-    player.onScreenDisplay.setActionBar({ translate: `block.quality_of_life.french_press.${what}` });
+    showMessage(player, { translate: `block.quality_of_life.french_press.${what}` });
     if (TESTING) system.sendScriptEvent("quality_of_life_test:coffeepress", JSON.stringify({ player: player.name, what }));
 }
 

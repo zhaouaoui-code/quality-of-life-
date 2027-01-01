@@ -1,4 +1,5 @@
 import { ItemStack, MolangVariableMap, system, world } from "@minecraft/server";
+import { showMessage } from "../lib/bar.js";
 import { give, isCreative, useUp, worn } from "../lib/items.js";
 import { playSound, showParticle } from "../lib/places.js";
 import { userOn } from "../lib/who.js";
@@ -86,7 +87,7 @@ function takeTreat(player, kind) {
 /** @param {Player} player @param {Entity} saplinger @param {string} problem */
 function refuse(player, saplinger, problem) {
     const { x, y, z } = saplinger.location;
-    player.onScreenDisplay.setActionBar({ translate: `saplinger.quality_of_life.${problem}` });
+    showMessage(player, { translate: `saplinger.quality_of_life.${problem}` });
     playSound(saplinger.dimension, "hit.azalea_leaves", saplinger.location, { pitch: 0.6 });
     for (let i = 0; i < 8; i++) showParticle(saplinger.dimension, "minecraft:basic_smoke_particle", { x: x + (Math.random() - 0.5) * 0.8, y: y + 1 + Math.random() * 0.3, z: z + (Math.random() - 0.5) * 0.8 });
 }

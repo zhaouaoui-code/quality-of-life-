@@ -1,5 +1,6 @@
 // The command /quality_of_life:ferritecave brings a player to the nearest ferrite cave: in front of its opening or its spike, or right above it.
 import { system, world } from "@minecraft/server";
+import { showMessage } from "../lib/bar.js";
 import { addWay, findGround } from "../lib/buildings.js";
 import { blockAt, sees } from "../lib/places.js";
 import { add } from "../lib/vectors.js";
@@ -67,7 +68,7 @@ async function bring(player, others) {
     };
     // A cave that has to grow first takes a while
     const looking = system.runInterval(() => {
-        if (player.isValid) player.onScreenDisplay.setActionBar({ translate: `${texts}.looking` });
+        if (player.isValid) showMessage(player, { translate: `${texts}.looking` });
     }, 30);
     try {
         await others;
