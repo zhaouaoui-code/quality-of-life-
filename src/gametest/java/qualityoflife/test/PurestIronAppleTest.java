@@ -786,7 +786,7 @@ public class PurestIronAppleTest {
 			sequence.thenExecute(() -> {
 				player[0] = KatanaTest.fighter(helper, 1.5, 3.5, KatanaTest.katana(), KatanaTest.katana());
 				// A wither shoots all the same.
-				player[0].setInvulnerable(true);
+				player[0].setPermanentlyInvulnerable(true);
 				target[0] = helper.spawnWithNoFreeWill(type, new Vec3(3.5, 1.0, 3.5));
 				target[0].getAttribute(Attributes.MAX_HEALTH).setBaseValue(KatanaTest.HUGE);
 				target[0].getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1.0);
