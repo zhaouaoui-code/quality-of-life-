@@ -1,7 +1,10 @@
 // The Spore Chestplate: it helps whoever has little health left, and breaks without disappearing.
 import { EquipmentSlot, ItemStack, system, world } from "@minecraft/server";
+import { copyOnto } from "../armor/copying.js";
+import { trimOf, withTrim } from "../armor/trims.js";
 import { give, isCreative, wear, worn } from "../lib/items.js";
 import { playSound } from "../lib/places.js";
+import { TESTING } from "../lib/testing.js";
 import { everyPlayer } from "../lib/ticks.js";
 import { isAlive, isPlayer } from "../lib/who.js";
 import { swirl } from "./clouds.js";
@@ -11,6 +14,8 @@ import { swirl } from "./clouds.js";
 const CHESTPLATE = "quality_of_life:spore_chestplate";
 const BROKEN = "quality_of_life:spore_chestplate_broken";
 const STATE = "quality_of_life:spore_chestplate_help";
+/** Which trim it has, written on it before an anvil gets it. */
+const TRIM = "quality_of_life:trim";
 /** How often it looks at each player, in ticks. */
 const EVERY = 2;
 /** How long it takes at least until a step can help again: a minute. */
@@ -194,7 +199,57 @@ world.afterEvents.playerInventoryItemChange.subscribe(({ player, itemStack, slot
     container.setItem(slot, whole);
 });
 
+// Each time in an anvil makes the next one more expensive, until the game says no. So whatever comes out of one is exchanged for a new one that is just the same.
+// The trim is the only thing that can't be read any more afterwards.
+
+/** Who used an anvil lately, and until when that counts. Those who leave are forgotten. @type {Map<string, number>} */
+const atAnvil = new Map();
+const AT_ANVIL = 6000;
+/** @param {ItemStack | undefined} stack @returns {ItemStack | undefined} what to put there instead, or nothing if it can stay */
+function renew(stack) {
+    if (stack?.typeId !== CHESTPLATE) return undefined;
+    const known = /** @type {number | "none" | undefined} */ (stack.getDynamicProperty(TRIM));
+    const trim = trimOf(stack);
+    if (trim === "unknown") return known === undefined ? undefined : copyOnto(stack, withTrim(CHESTPLATE, known));
+    if (trim === known) return undefined;
+    stack.setDynamicProperty(TRIM, trim);
+    return stack;
+}
+world.beforeEvents.playerInteractWithBlock.subscribe(({ block, player }) => {
+    if (!block.typeId.endsWith("anvil")) return;
+    atAnvil.set(player.id, system.currentTick + AT_ANVIL);
+    system.run(() => {
+        if (!player.isValid) return;
+        const container = player.getComponent("minecraft:inventory")?.container;
+        for (let i = 0; container && i < container.size; i++) {
+            const stack = renew(container.getItem(i));
+            if (stack) container.setItem(i, stack);
+        }
+        const stack = renew(worn(player, EquipmentSlot.Chest));
+        if (stack) wear(player, stack, EquipmentSlot.Chest);
+    });
+});
+world.afterEvents.playerLeave.subscribe(({ playerId }) => void atAnvil.delete(playerId));
+world.afterEvents.playerInventoryItemChange.subscribe(({ beforeItemStack, itemStack, player, slot }) => {
+    if (itemStack?.typeId !== CHESTPLATE || beforeItemStack?.typeId === CHESTPLATE || (atAnvil.get(player.id) ?? 0) < system.currentTick) return;
+    const container = player.getComponent("minecraft:inventory")?.container;
+    const stack = renew(container?.getItem(slot));
+    if (stack) container?.setItem(slot, stack);
+});
+
 // Tells whoever tries to use a broken one why nothing happens.
 world.afterEvents.itemUse.subscribe(({ itemStack, source }) => {
     if (itemStack.typeId === BROKEN) source.onScreenDisplay.setActionBar({ translate: "quality_of_life.spore_chestplate.broken" });
 });
+
+if (TESTING) {
+    // Simulated players can't put anything into an anvil. This writes on one chestplate what is written on another one, as if it was the same.
+    system.afterEvents.scriptEventReceive.subscribe(({ id, message }) => {
+        if (id !== "quality_of_life:spore_chestplate_same") return;
+        const { player: name, from, to } = JSON.parse(message);
+        const container = world.getAllPlayers().find((player) => player.name === name)?.getComponent("minecraft:inventory")?.container;
+        const stack = container?.getItem(to);
+        stack?.setDynamicProperty(TRIM, container?.getItem(from)?.getDynamicProperty(TRIM));
+        container?.setItem(to, stack);
+    });
+}

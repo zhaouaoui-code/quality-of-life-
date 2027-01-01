@@ -1,5 +1,8 @@
 """The Spore Chestplate: armor that never disappears, and a broken one that is just an item until somebody repairs it."""
 
+import json
+
+from .armor import TRIMS
 from .lib import NS, Model, full
 from .shroomlord_looks import SHINING
 
@@ -36,6 +39,9 @@ def build(pack):
     }, category="equipment", name=f"{title}\\n§r§c{broken}", hidden=True)
     pack.name("quality_of_life.spore_chestplate.broken", broken)
     pack.sound("spore_chestplate.help", ["sounds/block/beacon/power1", "sounds/block/beacon/power2", "sounds/block/beacon/power3"], "player", volume=0.6, pitch=1.6)
+    # With each trim there is, for scripts/armor/trims.js
+    trims = [{"rolls": 1, "entries": [{"type": "item", "name": full(NAME), "functions": [{"function": "set_armor_trim", "material": material, "pattern": pattern}]}]} for pattern, material in TRIMS]
+    pack.behavior(f"loot_tables/quality_of_life/trims/{NAME}.json", json.dumps({"pools": trims}, separators=(",", ":")).encode())
     looks(pack)
 
 

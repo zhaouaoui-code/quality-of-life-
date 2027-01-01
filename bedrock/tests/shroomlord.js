@@ -884,6 +884,55 @@ test("the trim of a chestplate that breaks and is repaired", async (t) => {
     t.ok(!chest.contains(plain), "it is like one without a trim");
 }, { ticks: 300 });
 
+test("a chestplate never gets more expensive in an anvil", async (t) => {
+    world.structureManager.place("mystructure:trimmed_chestplate", t.dimension, t.at(0, 0, 3));
+    t.set(2, 0, 0, "minecraft:anvil");
+    await t.wait(2);
+    const chest = t.block(0, 0, 3).getComponent("minecraft:inventory").container;
+    // The same ones, as they are and as they come out of an anvil
+    const [trimmed, plain, trimmedUsed, plainUsed] = [1, 2, 3, 4].map((i) => chest.getItem(i));
+    const player = t.player(0, 0, 0);
+    const bag = player.getComponent("minecraft:inventory").container;
+    await t.wait(10);
+    const is = (stack, like) => {
+        chest.clearAll();
+        const clean = stack.clone();
+        clean.clearDynamicProperties();
+        chest.setItem(0, clean);
+        return chest.contains(like);
+    };
+    t.ok(is(trimmed, trimmed) && is(trimmedUsed, trimmedUsed) && !is(trimmedUsed, trimmed) && !is(plainUsed, plain) && !is(trimmed, plain), "the chest can't tell them apart");
+    bag.setItem(5, trimmed);
+    bag.setItem(6, plain);
+    const worn = trimmed.clone();
+    t.wear(player, "Chest", worn);
+    await t.wait(2);
+    player.setItem(new ItemStack("minecraft:stick"), 0, true);
+    player.lookAtBlock(t.at(2, 0, 0));
+    await t.wait(3);
+    for (let i = 0; i < 20 && !player.useItemInSlotOnBlock(0, t.at(2, 0, 0), Direction.Up); i++) await t.wait(1);
+    await t.wait(5);
+    t.ok(is(bag.getItem(5), trimmed) && is(bag.getItem(6), plain) && is(player.getComponent("minecraft:equippable").getEquipment(EquipmentSlot.Chest), trimmed), "going to an anvil changes them");
+    for (const [from, to, used, like] of /** @type {[number, number, ItemStack, ItemStack][]} */ ([[5, 7, trimmedUsed, trimmed], [6, 8, plainUsed, plain]])) {
+        used.nameTag = like.nameTag = "Old friend";
+        bag.setItem(to, used);
+        await t.wait(2);
+        t.ok(is(bag.getItem(to), used), "one that nobody knows is changed");
+        t.dimension.runCommand(`scriptevent quality_of_life:spore_chestplate_same ${JSON.stringify({ player: player.name, from, to })}`);
+        await t.wait(2);
+        for (let round = 0; round < 2; round++) {
+            const out = bag.getItem(to);
+            bag.setItem(to, undefined);
+            await t.wait(2);
+            bag.setItem(to, out);
+            await t.wait(3);
+            const now = bag.getItem(to);
+            t.ok(!is(now, used), "the next time costs more");
+            t.ok(is(now, like), "it isn't the same any more");
+        }
+    }
+}, { ticks: 400 });
+
 test("the chestplate breaks when its wearer dies", async (t) => {
     const player = t.player(0, 0, 0);
     const stack = new ItemStack(CHESTPLATE);

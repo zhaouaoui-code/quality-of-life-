@@ -27,7 +27,7 @@ It is as durable as a netherite chestplate and protects a little better than an 
 - Below 2 hearts it gives you a random good effect for a few seconds, and below 1 heart another one: speed, regeneration, resistance,
   strength, absorption, or very rarely instant health. Each of the two helps once a minute at most.
 - It can't be enchanted, but it takes every armor trim.
-- **Mushroom tissue** repairs a quarter of it in an anvil.
+- **Mushroom tissue** repairs a quarter of it in an anvil, as often as you like: it never gets more expensive.
 - It never disappears. When it is worn out it breaks, comes off by itself and lies in your inventory as a **broken** one. That is just an item that nobody can wear, until you repair it.
 - Only players and armor stands can wear it, no mobs.
 
@@ -42,4 +42,3 @@ It is as durable as a netherite chestplate and protects a little better than an 
 - Whoever dies of his spores was "shot" or "slain" by him. Java has death messages of their own for that.
 - A broken Spore Chestplate is a different item. Its name and its armor trim come back when you repair it.
 - The chestplate has no armor toughness. Everything else about its protection is the same.
-- Each repair in an anvil costs a little more than the one before, like for all armor of Bedrock.
