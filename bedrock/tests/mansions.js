@@ -1,55 +1,96 @@
 // world: normal
-import { BlockVolume, world } from "@minecraft/server";
+import { GameMode, world } from "@minecraft/server";
+import { spawnSimulatedPlayer } from "@minecraft/server-gametest";
 import { test } from "./harness.js";
 
-const MANSION = { x: -3576, z: -600 };
+// Where they are with the seed of the tests
+const MANSION = { x: -3576, z: -600 }, MONUMENT = { x: -216, z: 2248 };
+const GRAZE = "quality_of_life:graze", WAVE = "quality_of_life:wave";
 
-test("what a mansion is made of", async (t) => {
+/** Loads 192 blocks each way around a place. */
+async function load(t, { x, z }, name) {
     const over = world.getDimension("overworld");
-    for (const [i, dx] of [-64, 0, 64].entries()) for (const [j, dz] of [-64, 0, 64].entries()) over.runCommand(`tickingarea add circle ${MANSION.x + dx} 64 ${MANSION.z + dz} 3 m${i}${j} true`);
-    await t.until(() => [-96, 0, 96].every((dx) => [-96, 0, 96].every((dz) => over.isChunkLoaded({ x: MANSION.x + dx, y: 64, z: MANSION.z + dz }))), 3000, "it is loaded");
-    const inside = (x, y, z) => over.getGeneratedStructures({ x, y, z }).some((n) => n.includes("mansion"));
-    const kinds = ["dark_oak_planks", "birch_planks", "cobblestone", "cobblestone_wall", "red_carpet"];
-    const sizes = { medium: [16, 10, 16], wide: [24, 12, 24] };
-    const cost = { medium: 0, wide: 0 };
-    const rows = { in: [], beside: [], out: [] };
-    const all = new Map();
-    for (let i = 0; i < 9000; i++) {
-        const x = Math.floor(MANSION.x - 80 + Math.random() * 160), z = Math.floor(MANSION.z - 80 + Math.random() * 160), y = Math.floor(58 + Math.random() * 55);
-        if (i % 20 === 0) await t.wait(1);
-        const below = over.getBlock({ x, y: y - 1, z }), at = over.getBlock({ x, y, z }), above = over.getBlock({ x, y: y + 1, z });
-        if (!below || below.isAir || below.isLiquid || !at?.isAir || !above?.isAir) continue;
-        const ground = below.typeId.slice(10);
-        const where = inside(x, y, z) ? (/grass_block|dirt|podzol|leaves/.test(ground) ? "beside" : "in") : "out";
-        if (where === "out" && rows.out.length > 150) continue;
-        const row = { ground, place: [x - MANSION.x, y, z - MANSION.z] };
-        for (const [name, [rx, ry, rz]] of Object.entries(sizes)) {
-            const start = Date.now();
-            for (const kind of kinds) row[`${name} ${kind}`] = [...over.getBlocks(new BlockVolume({ x: x - rx, y: y - ry, z: z - rz }, { x: x + rx, y: y + ry, z: z + rz }), { includeTypes: [`minecraft:${kind}`] }, true).getBlockLocationIterator()].length;
-            cost[name] += Date.now() - start;
-        }
-        rows[where].push(row);
-    }
-    for (const [where, list] of Object.entries(rows)) {
-        const grounds = {};
-        for (const r of list) grounds[r.ground] = (grounds[r.ground] ?? 0) + 1;
-        t.log(where, list.length, grounds);
-        for (const name of Object.keys(sizes)) for (const kind of kinds) {
-            const sorted = list.map((r) => r[`${name} ${kind}`]).sort((a, b) => a - b);
-            t.log(where, name, kind, [0, 0.02, 0.05, 0.1, 0.25, 0.5, 0.75, 0.9, 1].map((q) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))]));
-        }
-    }
-    t.log("cost", cost, rows.in.length + rows.beside.length + rows.out.length);
-    const distance = ([x, , z]) => { let best = 99; for (let dx = -32; dx <= 32; dx += 2) for (let dz = -32; dz <= 32; dz += 2) for (const y of [66, 75, 85]) if (Math.hypot(dx, dz) < best && inside(MANSION.x + x + dx, y, MANSION.z + z + dz)) best = Math.round(Math.hypot(dx, dz)); return best; };
-    const line = (r) => [r.place, r.ground, distance(r.place), ...kinds.map((kind) => r[`wide ${kind}`])];
-    t.log("outside", rows.out.filter((r) => r["wide dark_oak_planks"] > 200).slice(0, 15).map(line));
-    await t.wait(1);
-    t.log("outside and far", rows.out.filter((r) => r["wide dark_oak_planks"] <= 200).slice(0, 10).map(line));
-    await t.wait(1);
-    t.log("beside", rows.beside.slice(0, 20).map(line));
-}, { ticks: 12000, alone: true });
+    for (const [i, dx] of [-64, 0, 64].entries()) for (const [j, dz] of [-64, 0, 64].entries()) over.runCommand(`tickingarea add circle ${x + dx} 64 ${z + dz} 3 ${name}${i}${j} true`);
+    await t.until(() => [-96, 0, 96].every((dx) => [-96, 0, 96].every((dz) => over.isChunkLoaded({ x: x + dx, y: 64, z: z + dz }))), 3000, "it is loaded");
+    t.cleanup.push(() => over.runCommand("tickingarea remove_all"));
+    return over;
+}
+const isIn = (dimension, place, name) => dimension.getGeneratedStructures(place).some((structure) => structure.includes(name));
 
-test("where pale gardens are", async (t) => {
-    for (const biome of ["pale_garden", "roofed_forest", "plains"]) console.warn(`[CONSOLE] locate biome ${biome}`);
-    await t.wait(100);
-});
+/** Lets a mob appear, as if the game did it, and returns what it has become. */
+async function appear(t, dimension, type, place) {
+    let became;
+    const listener = world.afterEvents.entitySpawn.subscribe(({ entity }) => {
+        if (entity.isValid && Math.hypot(entity.location.x - place.x, entity.location.y - place.y, entity.location.z - place.z) < 1) became = entity;
+    });
+    dimension.spawnEntity(type, place);
+    await t.wait(1);
+    world.afterEvents.entitySpawn.unsubscribe(listener);
+    const id = became?.typeId;
+    if (became?.isValid) became.remove();
+    return id;
+}
+
+test("grazes live in mansions and waves in monuments", async (t) => {
+    let over = await load(t, MANSION, "mansion");
+    const counts = { in: [0, 0], beside: [0, 0], near: [0, 0], far: [0, 0] };
+    for (let i = 0; i < 9000; i++) {
+        if (i % 20 === 0) await t.wait(1);
+        const place = { x: Math.floor(MANSION.x - 90 + Math.random() * 180) + 0.5, y: Math.floor(58 + Math.random() * 50), z: Math.floor(MANSION.z - 90 + Math.random() * 180) + 0.5 };
+        const below = over.getBlock({ ...place, y: place.y - 1 }), at = over.getBlock(place), above = over.getBlock({ ...place, y: place.y + 1 });
+        if (!below || below.isAir || below.isLiquid || !at?.isAir || !above?.isAir) continue;
+        let where = "far";
+        if (isIn(over, place, "mansion")) where = /grass|dirt|podzol|leaves|litter/.test(below.typeId) ? "beside" : "in";
+        else if ([-20, 0, 20].some((dx) => [-20, 0, 20].some((dz) => [66, 75, 85].some((y) => isIn(over, { x: place.x + dx, y, z: place.z + dz }, "mansion"))))) where = "near";
+        if (where === "far" && counts.far[0] > 150) continue;
+        counts[where][0]++;
+        if (await appear(t, over, "minecraft:zombie", place) === GRAZE) counts[where][1]++;
+    }
+    t.log("mansion: how many, and how many of them became a graze", counts);
+    t.near(counts.in[1] / counts.in[0], 0.3, 0.15, "grazes in the mansion");
+    t.equal(counts.far[1], 0, "none far away");
+
+    over = await load(t, MONUMENT, "monument");
+    const waves = { in: [0, 0], out: [0, 0] };
+    for (let i = 0; i < 2000 && waves.in[0] < 250; i++) {
+        if (i % 20 === 0) await t.wait(1);
+        const place = { x: Math.floor(MONUMENT.x - 80 + Math.random() * 160) + 0.5, y: Math.floor(40 + Math.random() * 22), z: Math.floor(MONUMENT.z - 80 + Math.random() * 160) + 0.5 };
+        if (!over.getBlock(place)?.isLiquid) continue;
+        const where = isIn(over, place, "monument") ? "in" : "out";
+        if (where === "out" && waves.out[0] > 100) continue;
+        waves[where][0]++;
+        if (await appear(t, over, "minecraft:guardian", place) === WAVE) waves[where][1]++;
+    }
+    t.log("monument: how many, and how many of them became a wave", waves);
+    t.near(waves.in[1] / waves.in[0], 1 / 6, 0.1, "waves in the monument");
+}, { ticks: 20000, alone: true });
+
+test("they appear by themselves", async (t) => {
+    const over = await load(t, MANSION, "mansion");
+    over.runCommand("gamerule domobspawning true");
+    over.runCommand("time set midnight");
+    const seen = new Map(), places = [];
+    const listener = world.afterEvents.entitySpawn.subscribe(({ entity }) => {
+        if (!entity.isValid) return;
+        seen.set(entity.typeId, (seen.get(entity.typeId) ?? 0) + 1);
+        if ([GRAZE, WAVE].includes(entity.typeId)) places.push([entity.typeId.slice(16), isIn(over, entity.location, "mansion") || isIn(over, entity.location, "monument"), over.getBlock({ ...entity.location, y: entity.location.y - 0.5 })?.typeId.slice(10)]);
+    });
+    t.cleanup.push(() => { world.afterEvents.entitySpawn.unsubscribe(listener); over.runCommand("gamerule domobspawning false"); over.runCommand("time set 6000"); });
+    const player = spawnSimulatedPlayer({ dimension: over, x: MANSION.x + 0.5, y: 120, z: MANSION.z + 0.5 }, "watcher", GameMode.Spectator);
+    t.players.push(player);
+    for (let i = 0; i < 20 && !seen.has(GRAZE); i++) {
+        player.teleport({ x: MANSION.x + 40 * Math.cos(i), y: 75, z: MANSION.z + 40 * Math.sin(i) });
+        await t.wait(200);
+    }
+    t.log("mansion", [...seen], places);
+    t.ok(seen.has(GRAZE), "a graze");
+    seen.clear();
+    places.length = 0;
+    await load(t, MONUMENT, "monument");
+    for (let i = 0; i < 30 && !seen.has(WAVE); i++) {
+        player.teleport({ x: MONUMENT.x + 40 * Math.cos(i), y: 50, z: MONUMENT.z + 40 * Math.sin(i) });
+        await t.wait(200);
+    }
+    t.log("monument", [...seen], places);
+    t.ok(seen.has(WAVE), "a wave");
+}, { ticks: 20000, alone: true });
