@@ -1,5 +1,5 @@
 // The world is closed in the middle of everything, and opened again. This needs the whole add-on.
-import { BlockVolume, Direction, GameMode, ItemStack, system, world } from "@minecraft/server";
+import { BlockVolume, GameMode, system, world } from "@minecraft/server";
 import { CLOSING, restartTest } from "./harness.js";
 
 const Q = "quality_of_life:";
