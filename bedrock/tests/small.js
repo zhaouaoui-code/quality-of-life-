@@ -35,18 +35,20 @@ for (const [difficulty, damage] of /** @type {[string, number][]} */ ([["easy", 
 }
 
 /** Puts four hoglins around the middle of the land, and waits until all of them went away. @returns the hoglins, how far away one is, and when each of them was gone */
-async function scare(t) {
-    const hoglins = [[4, 0], [-4, 0], [0, 4], [0, -4]].map(([x, z]) => t.spawn("minecraft:hoglin", x, 0, z));
+async function scare(t, type = "minecraft:hoglin", places = [[4, 0], [-4, 0], [0, 4], [0, -4]]) {
+    const hoglins = places.map(([x, z]) => t.spawn(type, x, 0, z));
     const distance = (hoglin) => { const at = t.relative(hoglin.location); return Math.hypot(at.x - 0.5, at.z - 0.5); };
     const moved = [], gone = [];
+    let angry = 0;
     for (let n = 1; n <= 900 && hoglins.some((_, i) => gone[i] === undefined); n++) {
         await t.wait(1);
         for (const [i, hoglin] of hoglins.entries()) {
             if (Math.abs(distance(hoglin) - 4) > 0.05) moved[i] ??= n;
             if (distance(hoglin) > 7) gone[i] ??= n;
+            if (hoglin.target && distance(hoglin) < 8) angry++;
         }
     }
-    t.log("moved after", moved, "gone after", gone);
+    t.log("moved after", moved, "gone after", gone, "angry", angry);
     return { hoglins, distance, gone };
 }
 
@@ -86,3 +88,19 @@ test("hoglins attack those without a warped fungus", async (t) => {
     t.log("hit after", hit, "at", t.relative(hoglin.location));
     t.ok(hit > 0, "it attacks");
 }, { dimension: "nether", ticks: 1200 });
+
+for (const name of "abcdefgijk") {
+    test(`trying ${name}`, async (t) => {
+        const p = t.player(0, 0, 0);
+        p.setItem(new ItemStack("minecraft:warped_fungus"), 0, true);
+        await t.wait(20);
+        const places = [[4, 0], [-4, 0], [0, 4], [0, -4], [3, 3], [-3, 3], [3, -3], [-3, -3]];
+        const { hoglins, distance } = await scare(t, `quality_of_life:try_${name}`, places);
+        let near = 0, angry = 0;
+        for (let n = 0; n < 200; n++) {
+            await t.wait(1);
+            for (const hoglin of hoglins) if (distance(hoglin) < 7) { near++; if (hoglin.target) angry++; }
+        }
+        t.log("later near", near, "angry", angry, "health", t.health(p), hoglins.map((h) => Math.round(distance(h))));
+    }, { dimension: "nether", ticks: 1400 });
+}
