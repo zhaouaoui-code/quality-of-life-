@@ -114,6 +114,7 @@ def build_coil(pack):
         "geometry": "geometry.quality_of_life.tesla_coil", "material_instances": materials(pack, textures, "opaque"),
         "collision_box": [{"min": [0, 0, 0], "max": [16, 5, 16]}, {"min": [4, 5, 4], "max": [12, 16, 12]}],
         "destructible_by_mining": {"base_time_to_destroy": 3}, "destructible_by_explosion": {"explosion_resistance": 6},
+        "tags": ["minecraft:is_pickaxe_item_destructible"], "movable": {"movement_type": "immovable"},
         "light_dampening": 0, "map_color": "#D87F33", "tick": {"interval_range": [10, 10], "looping": True},
         full("coil"): {},
     }, states={"lit": [False, True]}, permutations=[(state("lit"), {
@@ -146,6 +147,7 @@ def build_battery(pack):
         "geometry": {"identifier": "geometry.quality_of_life.battery", "bone_visibility": {**{f"bar_{i}": f"{charge} >= {i}" for i in range(1, 5)}, "lamp": on, "arc": f"{on} && {charge} > 0"}},
         "material_instances": materials(pack, every, "opaque", glowing=("light", "arc", "glow")),
         "destructible_by_mining": {"base_time_to_destroy": 3}, "destructible_by_explosion": {"explosion_resistance": 6},
+        "tags": ["minecraft:is_pickaxe_item_destructible"], "movable": {"movement_type": "immovable"},
         "light_dampening": 0, "map_color": "#FAEE4D", "tick": {"interval_range": [10, 10], "looping": True},
         "block_entity": {"dynamic_properties": True},
         full("battery"): {},
@@ -173,6 +175,7 @@ def build_resistor(pack):
         "geometry": "geometry.quality_of_life.resistor", "material_instances": looks(textures["redstone"]),
         "collision_box": [{"min": [2, 0, 4], "max": [14, 5, 12]}], "selection_box": {"origin": [-8, 0, -8], "size": [16, 6, 16]},
         "destructible_by_mining": {"base_time_to_destroy": 0.5}, "destructible_by_explosion": {"explosion_resistance": 0.5},
+        "tags": ["minecraft:is_pickaxe_item_destructible"],
         "light_dampening": 0, "map_color": "#D87F33",
         "neighbor_change": {"neighbor_directions": ["north", "south", "east", "west"]}, "redstone_consumer": {"min_power": 0},
         full("resistor"): {},

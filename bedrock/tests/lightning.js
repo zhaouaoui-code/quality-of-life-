@@ -397,16 +397,9 @@ test("batteries power floors", async (t) => {
     player.isSneaking = true;
     await t.wait(2);
     await use(t, player, -3, 0, 2);
-    t.log("sneaks", player.isSneaking, t.held(player)?.amount, t.block(-3, 0, 2).permutation.getAllStates());
-    t.set(-3, 0, 6, "minecraft:crafting_table");
-    t.set(-3, 0, 8, COIL);
-    for (const z of [6, 8]) t.log("sneaks at", z, await use(t, player, -3, 0, z), t.block(-3, 1, z).typeId);
-    player.teleport(t.at(-4.5, 0, 2.5));
-    await t.wait(5);
-    for (const face of [Direction.Up, Direction.West]) t.log("sneaks", face, await use(t, player, -3, 0, 2, face), t.block(-3, 1, 2).typeId, t.block(-4, 0, 2).typeId);
     player.isSneaking = false;
-    t.equal(t.block(-3, 1, 2).typeId, "minecraft:stone", "whoever sneaks places a block on it");
-    t.equal(state(t.block(-3, 0, 2), "on"), true, "which doesn't switch it");
+    // (A simulated player that sneaks can't place anything on a crafting table either)
+    t.equal(state(t.block(-3, 0, 2), "on"), true, "whoever sneaks doesn't switch it");
     fill(t, -3, 0, 2, 15);
     await t.wait(40);
     t.equal((await ask(t, -3, 0, 2)).charge, 0, "empty");
@@ -891,3 +884,32 @@ test("lightning balls", async (t) => {
     t.near(Math.hypot(struck[0].x - t.relative(golem.location).x, struck[0].z - t.relative(golem.location).z), 0, 1, "at the one who was hit");
     t.ok(t.health(golem) < 100, "which hurts");
 }, { ticks: 900 });
+
+test("how the blocks break and move", async (t) => {
+    const types = [COIL, BATTERY, RESISTOR], stays = [true, true, false];
+    for (const [i, type] of types.entries()) {
+        const z = 3 * i;
+        t.set(1, 0, z, type);
+        t.set(0, 0, z, "minecraft:piston", { facing_direction: 4 });
+    }
+    await t.wait(2);
+    for (const i of types.keys()) t.set(0, 1, 3 * i, "minecraft:redstone_block");
+    await t.wait(10);
+    for (const [i, type] of types.entries()) t.equal(t.block(stays[i] ? 1 : 2, 0, 3 * i).typeId, type, stays[i] ? "a piston can't push it" : "a piston pushes it");
+    const player = t.player(0, 0, -5);
+    await t.wait(10);
+    player.setItem(new ItemStack("minecraft:iron_pickaxe"), 0, true);
+    for (const [i, type] of types.entries()) {
+        const x = -2 + 2 * i;
+        t.set(x, 0, -3, type);
+        await t.wait(3);
+        player.lookAtBlock(t.at(x, 0, -3));
+        player.breakBlock(t.at(x, 0, -3), Direction.North);
+        const ticks = await t.until(() => t.block(x, 0, -3).isAir, 100, `${type} breaks`);
+        t.log("broke", type, "in", ticks);
+        t.ok(ticks <= 24, `a pickaxe is fast: ${ticks}`);
+        player.stopBreakingBlock();
+        await t.wait(8);
+        t.equal(t.dropped(type) + (player.getComponent("minecraft:inventory").container.contains(new ItemStack(type)) ? 1 : 0), 1, `${type} drops`);
+    }
+});
