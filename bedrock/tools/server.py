@@ -20,7 +20,7 @@ LIMIT = 1500
 # Where these are in a world with the seed below, as x and z
 LAND = {"savanna": (-472, -2840), "jungle": (1896, -1368)}
 # What the server says about itself, not about the add-on
-IGNORED = re.compile(r"Running AutoCompaction|NO LOG FILE|telemetry|Ipv6|IPv6|port|Session ID|Commit ID|Branch:|Build ID|Configuration:|player_idle|serveridentity|DTLS|NetherNet", re.I)
+IGNORED = re.compile(r"Running AutoCompaction|NO LOG FILE|telemetry|Ipv6|IPv6|port|Session ID|Commit ID|Branch:|Build ID|Configuration:|player_idle|serveridentity|DTLS|NetherNet|0 blocks filled", re.I)
 BAD = re.compile(r"\b(ERROR|WARN)\b|\[error\]|\[warning\]|Unhandled|Plugin \[", re.I)
 
 

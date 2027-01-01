@@ -5,7 +5,6 @@ from .lib import block_model, full
 # What can be in a pan, strongest first, and for how many minutes coffee of it lets people sprint. In the same order as in scripts/coffee/roasts.js.
 ROASTS = {"dark": 9, "mid": 6, "light": 3}
 STAGES = [*ROASTS, "berry"]
-NAMES = {"dark": "Dark Roast", "mid": "Mid Roast", "light": "Light Roast"}
 PLACES = 9
 # How far the places in a pan are apart, in pixels
 APART = 3.7
@@ -56,11 +55,11 @@ def bush(pack):
         "liquid_detection": {"detection_rules": [{"liquid_type": "water", "can_contain_liquid": False, "on_liquid_touches": "popped"}]},
         "placement_filter": {"conditions": [{"allowed_faces": ["up"], "block_filter": minecraft(GROUND)}]},
         "loot": "loot_tables/quality_of_life/blocks/coffee_bush.json",
-    }, name="Coffee Bush", sound="sweet_berry_bush", hidden=True)
+    }, sound="sweet_berry_bush", hidden=True)
     pack.item("coffee_bush", {
         "block_placer": {"block": full("coffee_bush"), "replace_block_item": True},
         "compostable": {"composting_chance": 65},
-    }, category="nature", group="minecraft:itemGroup.name.grass", name="Coffee Bush", icon=pack.icon("coffee_bush", pack.texture("block/coffee_bush")))
+    }, category="nature", group="minecraft:itemGroup.name.grass", name=pack.java_name("block", "coffee_bush"), icon=pack.icon("coffee_bush", pack.texture("block/coffee_bush")))
 
 
 def bushes(pack):
@@ -93,8 +92,8 @@ def bushes(pack):
 
 
 def berries_and_beans(pack):
-    for name, title in (("coffee_berries", "Coffee Berries"), *((f"{roast}_roast_beans", f"{NAMES[roast]} Coffee Beans") for roast in reversed(ROASTS))):
-        pack.item(name, {"compostable": {"composting_chance": 30}}, category="nature", group="minecraft:itemGroup.name.crop", name=title)
+    for name in ("coffee_berries", *(f"{roast}_roast_beans" for roast in reversed(ROASTS))):
+        pack.item(name, {"compostable": {"composting_chance": 30}}, category="nature", group="minecraft:itemGroup.name.crop")
 
 
 # the pan
@@ -151,12 +150,9 @@ def pan(pack):
         "tags": ["minecraft:is_axe_item_destructible"],
         full("pan"): {},
     }, states=states, permutations=[(f"{which} == {number}", {"geometry": shown(filling)}) for number, filling in enumerate(fillings()) if number],
-        name="Pan", sound="wood", hidden=True)
-    for name, text in {
-        "days": "Needs %s more days of sun for a light roast", "day": "Needs 1 more day of sun for a light roast", "soon": "Needs less than a day of sun for a light roast",
-        "no_sky": "It needs open sky above it", "no_sun": "There is no sun here",
-    }.items():
-        pack.name(f"block.quality_of_life.pan.{name}", text)
+        sound="wood", hidden=True)
+    for why in ("days", "day", "soon", "no_sky", "no_sun"):
+        pack.name(f"block.quality_of_life.pan.{why}", pack.java_names[f"block.quality_of_life.pan.{why}"])
 
 
 def pan_item(pack):
@@ -166,7 +162,7 @@ def pan_item(pack):
         "use_modifiers": {"use_duration": 3600, "movement_modifier": 0.35},
         "use_animation": "brush",
         "interact_button": "action.quality_of_life.pan",
-    }, category="equipment", name=explained("Pan", "Dries coffee berries in the sun", "Hold on sand or gravel in deserts and mesas", "to pan for gold"), icon=False)
+    }, category="equipment", name=explained(pack.java_name("block", "pan"), pack.java_names["block.quality_of_life.pan.dries"], "Hold on sand or gravel in deserts and mesas", "to pan for gold"), icon=False)
     pack.name("action.quality_of_life.pan", "Pan")
     pack.shaped("pan", ["SSS", "STS", "SSS"], {"S": "stick", "T": "string"}, "pan", unlock=[{"item": full("coffee_berries")}, {"item": "minecraft:string"}])
 
@@ -201,7 +197,7 @@ def coffee(pack):
             "use_modifiers": {"use_duration": 1.6, "movement_modifier": 0.35}, "use_animation": "drink",
             full("coffee"): {"seconds": minutes * 60},
         }, category="equipment", group="minecraft:itemGroup.name.miscFood",
-            name=explained(f"{NAMES[roast]} Coffee", f"Coffee Rush ({minutes}:00)", "Sprinting costs no hunger", color="9"))
+            name=explained(pack.java_name("item", f"{roast}_roast_coffee"), f"Coffee Rush ({minutes}:00)", pack.java_names["tooltip.quality_of_life.coffee"], color="9"))
     water = {"item": "minecraft:potion", "data": 0}
     roasts = list(ROASTS)
     for i, strong in enumerate(roasts):
