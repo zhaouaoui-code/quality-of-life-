@@ -1,7 +1,7 @@
 // A coffee sapling grows into a mini tree, by itself when it is light enough, or with bone meal.
 import { BlockPermutation } from "@minecraft/server";
 import { isCreative, useUp } from "../lib/items.js";
-import { blockAt, playSound, showParticle } from "../lib/places.js";
+import { blockAbove, blockAt, playSound, showParticle } from "../lib/places.js";
 import { add } from "../lib/vectors.js";
 import { blocks, replace } from "../mushrooms/ground.js";
 import { change, stateOf } from "./blocks.js";
@@ -51,7 +51,7 @@ function advance(sapling) {
 /** @type {import("@minecraft/server").BlockCustomComponent} */
 export const sapling = {
     onRandomTick: ({ block }) => {
-        if (Math.random() < GROWS && (block.above()?.getLightLevel() ?? 0) >= LIGHT) advance(block);
+        if (Math.random() < GROWS && (blockAbove(block)?.getLightLevel() ?? 0) >= LIGHT) advance(block);
     },
 };
 

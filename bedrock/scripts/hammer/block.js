@@ -2,7 +2,7 @@
 import { BlockPermutation, Direction, system, world } from "@minecraft/server";
 import { addReceiver } from "../lib/charge.js";
 import { isCreative, mayBuild, worn } from "../lib/items.js";
-import { blockAt, playSound } from "../lib/places.js";
+import { blockAbove, blockAt, playSound } from "../lib/places.js";
 import { isAlive } from "../lib/who.js";
 import { isReplaceable } from "../dynamite/matter.js";
 import { crackle, show, sparks } from "../lightning/looks.js";
@@ -54,7 +54,7 @@ world.afterEvents.entitySpawn.subscribe(({ entity }) => {
     if (!entity.isValid || entity.typeId !== "minecraft:lightning_bolt") return;
     const { x, y, z } = entity.location, block = blockAt(entity.dimension, { x, y: y - 1e-4, z });
     // Everybody notices it, also if the hammer has no room for it
-    for (const struck of [block, block?.above()]) if (struck?.typeId === WHOLE) crackle(struck.dimension, struck.location);
+    for (const struck of [block, block && blockAbove(block)]) if (struck?.typeId === WHOLE) crackle(struck.dimension, struck.location);
     spareItems(entity);
 });
 

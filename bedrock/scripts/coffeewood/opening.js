@@ -1,6 +1,6 @@
 // The door, the trapdoor and the fence gate: they open by hand and with redstone.
 import { Direction, system } from "@minecraft/server";
-import { blockAt } from "../lib/places.js";
+import { blockAbove, blockAt, blockBelow } from "../lib/places.js";
 import { around, hasPower, nameOf, Watch } from "../lib/redstone.js";
 import { AROUND, beside, change, changed, facing, isStable, isWhole, popOff, sound, stateOf, toLeft, toRight } from "./blocks.js";
 import { DOOR, GATE, TRAPDOOR } from "./kinds.js";
@@ -128,7 +128,7 @@ export const gate = {
 const IS_DOOR = /_door$/;
 /** Where the hinge of a new door is: at a wall, or where it makes a double door with the one beside it. @param {Block} block @param {Direction} way */
 function findHinge(block, way) {
-    const above = block.above();
+    const above = blockAbove(block);
     /** @param {Direction} side */
     const look = (side) => {
         const beneath = beside(block, side), over = above && beside(above, side);
@@ -139,7 +139,7 @@ function findHinge(block, way) {
 }
 
 /** @param {Block} block */
-const holdsDoor = (block) => isStable(block.below()) || block.below()?.typeId === "minecraft:grass_path";
+const holdsDoor = (block) => isStable(blockBelow(block)) || blockBelow(block)?.typeId === "minecraft:grass_path";
 
 /** @type {BlockCustomComponent} */
 export const door = {

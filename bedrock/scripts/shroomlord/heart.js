@@ -2,7 +2,7 @@
 import { Difficulty, system, world } from "@minecraft/server";
 import { showMessage } from "../lib/bar.js";
 import { mayBuild, useUp, worn } from "../lib/items.js";
-import { blockAt, playSound, showParticle } from "../lib/places.js";
+import { blockAbove, blockAt, playSound, showParticle } from "../lib/places.js";
 import { SIDES, add, middle } from "../lib/vectors.js";
 import { KINDS, bits } from "./clouds.js";
 import { awaken, hasRoomForLord } from "./lord.js";
@@ -22,7 +22,7 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
         // Spores of all kinds come out of its open top, and a few out of its sides.
         onTick: ({ block, dimension }) => {
             const place = middle(block.location);
-            if (block.above()?.isAir) showParticle(dimension, "quality_of_life:spore_heart_dust", { ...place, y: place.y + 0.55 });
+            if (blockAbove(block)?.isAir) showParticle(dimension, "quality_of_life:spore_heart_dust", { ...place, y: place.y + 0.55 });
             if (Math.random() < 0.75) showParticle(dimension, "quality_of_life:spore_heart_mote", add(place, { x: 0, y: 0.5, z: 0 }));
         },
     });

@@ -2,7 +2,7 @@
 import { BlockPermutation, Direction } from "@minecraft/server";
 import { isWholeStairs } from "../coffeewood/blocks.js";
 import { isStairs } from "../coffeewood/kinds.js";
-import { blockAt } from "../lib/places.js";
+import { blockAbove, blockAt, blockBelow } from "../lib/places.js";
 import { key } from "../lib/vectors.js";
 
 /** @typedef {import("@minecraft/server").Block} Block */
@@ -45,7 +45,7 @@ const NOT_GROUND = /(_leaves|_fence|_wall|glass_pane|_bars|hopper)$/;
 export function replace(block, permutation) {
     const upper = block.permutation.getState("upper_block_bit");
     if (upper !== undefined) {
-        const other = upper ? block.below() : block.above();
+        const other = upper ? blockBelow(block) : blockAbove(block);
         if (other?.typeId === block.typeId) other.setType("minecraft:air");
     }
     block.setPermutation(permutation);

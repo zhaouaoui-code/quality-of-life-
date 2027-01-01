@@ -1,6 +1,6 @@
 // Soul fire from an explosion. The game's own only burns on soul sand and soil, and forever. This burns anywhere, but not for long.
 import { EntityDamageCause, system } from "@minecraft/server";
-import { playSound, showParticle } from "../lib/places.js";
+import { blockBelow, playSound, showParticle } from "../lib/places.js";
 import { isThing } from "../lib/who.js";
 import { isSturdy } from "./matter.js";
 
@@ -25,7 +25,7 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
             if (burns(block)) block.setType("minecraft:air");
         },
         onNeighborChanged({ block }) {
-            const ground = burns(block) ? block.below() : undefined;
+            const ground = burns(block) ? blockBelow(block) : undefined;
             if (ground && !isSturdy(ground)) block.setType("minecraft:air");
         },
         onPlayerBreak({ block, dimension }) {

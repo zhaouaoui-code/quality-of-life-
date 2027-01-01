@@ -4,7 +4,7 @@ import { takes } from "../coffee/pan.js";
 import { PAN } from "../coffee/roasts.js";
 import { BURNING_THERMITE, light, THERMITE } from "../ferrite/thermite.js";
 import { mayBuild, useUp } from "../lib/items.js";
-import { blockAt, mobsMayChangeBlocks, playSound, showParticle, tntExplodes } from "../lib/places.js";
+import { blockAbove, blockAt, blockBelow, mobsMayChangeBlocks, playSound, showParticle, tntExplodes } from "../lib/places.js";
 import { every } from "../lib/ticks.js";
 import { add, SIDES } from "../lib/vectors.js";
 import { isPlayer } from "../lib/who.js";
@@ -114,7 +114,7 @@ function spread(block, stage) {
         light(next);
         if (!next || (!isTnt(next) && next.typeId !== "minecraft:tnt")) continue;
         // If the line goes on over the TNT, the powder on top must not lose its ground before the flame got there and went on. It lights the TNT itself then.
-        const over = side === SIDES.down ? undefined : next.above();
+        const over = side === SIDES.down ? undefined : blockAbove(next);
         if (isFuse(over) && (stage === 1 || stageOf(over) > 0)) continue;
         primeAny(next);
     }
@@ -152,7 +152,7 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
         onNeighborChanged(event) {
             const { block } = event;
             if (!isFuse(block)) return;
-            if (!canLieOn(block.below())) return void fall(block);
+            if (!canLieOn(blockBelow(block))) return void fall(block);
             connect(block);
             if (stageOf(block) === 0 && (isFireBeside(block) || isStruck(block, event.getChanges()))) ignite(block);
         },
@@ -212,7 +212,7 @@ world.beforeEvents.playerInteractWithBlock.subscribe((event) => {
         if (!player.isValid || !block.isValid) return;
         const free = (/** @type {Block} */ place) => isReplaceable(place) || isFire(place);
         const place = free(block) ? block : blockAt(block.dimension, add(block.location, side));
-        if (!place || !free(place) || place.isWaterlogged || !canLieOn(place.below())) return;
+        if (!place || !free(place) || place.isWaterlogged || !canLieOn(blockBelow(place))) return;
         place.setPermutation(BlockPermutation.resolve(FUSE));
         playSound(place.dimension, "use.sand", place.center(), { pitch: 0.64, volume: 1 });
         useUp(player);

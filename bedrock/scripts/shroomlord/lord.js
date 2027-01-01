@@ -1,7 +1,7 @@
 // The Shroomlord: what he decides, and everything that he does. Walking is up to the game, see gen/shroomlord_mobs.py.
 import { BlockVolume, Difficulty, EntityDamageCause, system, world } from "@minecraft/server";
 import { changeDamage } from "../lib/hits.js";
-import { blockAt, mobsMayChangeBlocks, playSound, sees, showParticle } from "../lib/places.js";
+import { blockAbove, blockAt, blockBelow, mobsMayChangeBlocks, playSound, sees, showParticle } from "../lib/places.js";
 import { canStandAt, hasRoom, isSafe, isWeak, shuffled, standing } from "../lib/room.js";
 import { TESTING } from "../lib/testing.js";
 import { every } from "../lib/ticks.js";
@@ -723,7 +723,7 @@ function tearDownIn(dimension, around) {
         bits(dimension, middle(place), materialOf(block.typeId), { amount: 20, wide: 0.5, high: 0.5, up: 2 });
         playSound(dimension, "dig.fungus", middle(place), { volume: 0.8, pitch: 0.8 });
         const upper = block.permutation.getState("upper_block_bit");
-        const other = upper === undefined ? undefined : upper ? block.below() : block.above();
+        const other = upper === undefined ? undefined : upper ? blockBelow(block) : blockAbove(block);
         if (other?.typeId === block.typeId) other.setType("minecraft:air");
         block.setType("minecraft:air");
     }

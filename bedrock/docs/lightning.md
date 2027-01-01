@@ -49,6 +49,7 @@ Lightning that hits a lightning rod runs through copper wire, one block per tick
 - The 3 copper blocks for a tesla coil have to be of the same kind, such as 3 waxed ones.
   The recipe book shows the one with normal copper blocks, and the others once you have a block of their kind.
 - Redstone dust that runs past a resistor works, but it doesn't bend to it, so it looks as if it weren't connected.
+- Lava flows around copper wire instead of over it.
 - There is no icon while you are stunned. When a weapon did it, a message above the hotbar tells you.
 - Glowing wires are a little brighter, and charged batteries that are on and open resistors give off a little light.
 - A floor that was electrified by a strike without a battery is a normal floor again if you close the world before the 30 seconds are over.

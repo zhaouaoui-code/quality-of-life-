@@ -3,6 +3,7 @@ import { Direction } from "@minecraft/server";
 import { METAL_PAN } from "../coffee/metal.js";
 import { PAN } from "../coffee/roasts.js";
 import { PRESS } from "../coffeepress/press.js";
+import { blockAt } from "../lib/places.js";
 import { beside, isWhole } from "./blocks.js";
 import { BUTTON, DOOR, FENCE, GATE, isSlab, isStairs, LEAVES, PLATE, SAPLING, TRAPDOOR } from "./kinds.js";
 
@@ -22,7 +23,7 @@ export function holdsNot({ block, blockFace, itemStack, player }) {
     if (!IN_PARTS.has(typeId) && !isSlab(typeId) && !isStairs(typeId) && !OF_FERRITE.test(typeId)) return false;
     if (typeId === SAPLING && /(sign|frame|cake|banner)$/.test(thing)) return true;
     if (!NEEDS_SUPPORT.test(thing)) return false;
-    if (blockFace === Direction.Down && STANDS.test(thing) && isWhole(beside(block, blockFace)?.below(), Direction.Up)) return false;
+    if (blockFace === Direction.Down && STANDS.test(thing) && isWhole(blockAt(block.dimension, { ...block.location, y: block.location.y - 2 }), Direction.Up)) return false;
     if (isStairs(typeId) && CLIMBS.test(thing)) return true;
     if (typeId === FENCE || typeId.endsWith("_wall")) return CLIMBS.test(thing) || (typeId === FENCE && thing === "minecraft:turtle_egg");
     if (IS_USED.has(typeId) && !player.isSneaking) return false;

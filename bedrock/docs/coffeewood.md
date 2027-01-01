@@ -32,3 +32,4 @@ Planks and bark have four looks that are mixed at random, so that a big wall doe
 - Glass panes and iron bars hold on to coffee gates.
 - What you tap of stairs is always the whole block, not only the steps.
 - Dispensers can't put bone meal on Coffee Saplings.
+- Lava flows around a Coffee Sapling instead of over it.

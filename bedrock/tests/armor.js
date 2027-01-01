@@ -558,20 +558,22 @@ test("piglins leave those alone who wear gold with an alloy", async (t) => {
     t.ok(attacked > 0, "the other one is attacked");
 }, { dimension: "nether", ticks: 500 });
 
-test("TRY piglins", async (t) => {
-    const pens = Array.from({ length: 20 }, (_, i) => ({ x: (i % 5) * 10 - 20, z: Math.floor(i / 5) * 10 - 15 }));
-    for (const pen of pens) { pen.player = t.player(pen.x, 0, pen.z); pen.player.addEffect("resistance", 20000, { amplifier: 4 }); }
+test("TRY baby piglins", async (t) => {
+    const pens = [[-34, "minecraft:golden_boots"], [-12, "swift_golden_boots"], [12, "swift_iron_boots"], [34, undefined]].map(([x, boots]) => ({ x, boots, player: t.player(x, 0, 0, { name: `baby${x}` }) }));
+    for (const { player } of pens) player.addEffect("resistance", 20000, { amplifier: 4 });
     await t.wait(5);
-    for (const { x, z, player } of pens) { dress(t, player, "swift_iron_boots"); t.fill(x - 4, 0, z - 4, x + 4, 1, z + 4, "minecraft:glass"); t.fill(x - 3, 0, z - 3, x + 3, 1, z + 3, "minecraft:air"); }
-    for (let round = 0; round < 5; round++) {
-        for (const pen of pens) { pen.mob = t.spawn("minecraft:piglin", pen.x + 2, 0, pen.z + 2); pen.after = []; }
+    for (const { x, boots, player } of pens) { if (boots) dress(t, player, boots); t.fill(x - 4, 0, -4, x + 4, 1, 4, "minecraft:glass"); t.fill(x - 3, 0, -3, x + 3, 1, 3, "minecraft:air"); }
+    for (const baby of [true, true, true, false]) {
+        for (const pen of pens) {
+            do { pen.mob?.remove(); pen.mob = t.spawn("minecraft:piglin", pen.x + 2, 0, 2); } while (pen.mob.hasComponent("minecraft:is_baby") !== baby);
+            pen.targets = {};
+        }
         for (let i = 0; i < 300; i++) {
             await t.wait(1);
-            for (const pen of pens) if (pen.mob.isValid && pen.mob.target?.id === pen.player.id) pen.after.push(i);
+            for (const { mob, targets } of pens) { const name = mob.isValid ? mob.target?.name ?? mob.target?.typeId ?? "nobody" : "gone"; targets[name] = (targets[name] ?? 0) + 1; }
         }
-        t.log("round", round, "first attack", pens.map(({ after }) => after[0] ?? "never").join(" "), "ticks with a target", pens.map(({ after }) => after.length).join(" "));
-        for (const { mob, player, after } of pens) if (after.length < 40) t.log("calm", mob.isValid && { at: t.relative(mob.location), health: t.health(mob), player: t.relative(player.location), variant: mob.getComponent("minecraft:variant")?.value, baby: mob.hasComponent("minecraft:is_baby"), hand: mob.getComponent("minecraft:equippable")?.getEquipment("Mainhand")?.typeId, target: mob.target?.typeId, boots: wornBy(player, "boots")?.typeId });
-        for (const { mob } of pens) if (mob.isValid) mob.remove();
+        t.log("baby", baby, pens.map(({ boots, player, targets }) => [boots, player.name, targets]));
+        for (const pen of pens) { if (pen.mob.isValid) pen.mob.remove(); pen.mob = undefined; }
         await t.wait(5);
     }
-}, { dimension: "nether", ticks: 1700 });
+}, { dimension: "nether", ticks: 1500 });

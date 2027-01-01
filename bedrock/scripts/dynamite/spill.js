@@ -1,6 +1,6 @@
 // What an explosive leaves behind, after the explosion, so that it also gets into the crater.
 import { MolangVariableMap } from "@minecraft/server";
-import { blockAt, playSound, sees, showParticle } from "../lib/places.js";
+import { blockAt, blockBelow, playSound, sees, showParticle } from "../lib/places.js";
 import { add, floor, middle } from "../lib/vectors.js";
 import { release } from "./clouds.js";
 import { isFire, isReplaceable, isSturdy, isWet } from "./matter.js";
@@ -58,7 +58,7 @@ function light(dimension, start, column, soul) {
     const block = findGround(dimension, column);
     // Not through walls, or a blast in one room would set the next one on fire
     if (!block || !sees(dimension, start, middle(block.location))) return;
-    const below = block.below()?.typeId;
+    const below = blockBelow(block)?.typeId;
     if (soul) block.setType("quality_of_life:fading_soul_fire");
     else block.setType(below === "minecraft:soul_sand" || below === "minecraft:soul_soil" ? "minecraft:soul_fire" : "minecraft:fire");
 }
@@ -76,6 +76,6 @@ function findGround(dimension, column) {
 
 /** @param {import("@minecraft/server").Block} block */
 function canBurn(block) {
-    const below = isReplaceable(block) && !isFire(block) && !block.isWaterlogged ? blockAt(block.dimension, add(block.location, { x: 0, y: -1, z: 0 })) : undefined;
+    const below = isReplaceable(block) && !isFire(block) && !block.isWaterlogged ? blockBelow(block) : undefined;
     return below !== undefined && isSturdy(below);
 }

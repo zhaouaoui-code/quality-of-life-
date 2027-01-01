@@ -12,6 +12,11 @@ export function blockAt(dimension, location) {
     }
 }
 
+/** What is right above a block. Its own above() and below() throw at the end of the world. @param {import("@minecraft/server").Block} block */
+export const blockAbove = ({ dimension, location }) => blockAt(dimension, { ...location, y: location.y + 1 });
+/** What is right below a block. @param {import("@minecraft/server").Block} block */
+export const blockBelow = ({ dimension, location }) => blockAt(dimension, { ...location, y: location.y - 1 });
+
 /** The biome at a place, or undefined where nothing is loaded or the world ends. Never throws. @param {Dimension} dimension @param {Vector3} location */
 export function biomeAt(dimension, location) {
     try {

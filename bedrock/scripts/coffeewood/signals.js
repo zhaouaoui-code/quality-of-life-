@@ -1,6 +1,6 @@
 // The button and the pressure plate, of wood and of stone.
 import { Direction, GameMode, Player, system } from "@minecraft/server";
-import { blockAt } from "../lib/places.js";
+import { blockAt, blockBelow } from "../lib/places.js";
 import { add } from "../lib/vectors.js";
 import { beside, change, isStable, isWhole, OPPOSITE, popOff, sound, stateOf, STEP } from "./blocks.js";
 import { BUTTON } from "./kinds.js";
@@ -71,7 +71,7 @@ export function pressByArrow(event) {
 }
 
 /** @param {Block} block */
-const holdsPlate = (block) => isStable(block.below()) || IS_POST.test(block.below()?.typeId ?? "");
+const holdsPlate = (block) => isStable(blockBelow(block)) || IS_POST.test(blockBelow(block)?.typeId ?? "");
 
 /** How far from the edge of its block a plate begins, and how high it feels something. */
 const EDGE = 1 / 16, HEIGHT = 1 / 4;
