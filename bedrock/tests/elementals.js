@@ -1,3 +1,359 @@
+import { ItemStack, system, world } from "@minecraft/server";
 import { test } from "./harness.js";
 
-test("nothing yet", async (t) => { await t.wait(5); });
+const GRAZE = "quality_of_life:graze", WAVE = "quality_of_life:wave", GRAZE_BALL = "quality_of_life:graze_ball", WAVE_BALL = "quality_of_life:wave_ball", QUAKE = "quality_of_life:earthquake";
+const STUCK = { amplifier: 250, showParticles: false };
+const short = (v) => [v.x, v.y, v.z].map((n) => Math.round(n * 100) / 100);
+const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+
+/** Somebody who stays where they are. */
+function still(t, type, x, y, z) {
+    const mob = t.spawn(type, x, y, z);
+    mob.addEffect("slowness", 20000, STUCK);
+    return mob;
+}
+
+/** Writes down everybody who is hurt on the land of this test. */
+function hurts(t) {
+    const list = [];
+    const listener = world.afterEvents.entityHurt.subscribe((e) => {
+        if (e.hurtEntity.isValid && flat(e.hurtEntity.location, t.at(0, 0, 0)) < 60) list.push({ who: e.hurtEntity.id, type: e.hurtEntity.typeId, damage: Math.round(e.damage * 100) / 100, cause: e.damageSource.cause, by: e.damageSource.damagingEntity?.typeId, tick: system.currentTick });
+    });
+    t.cleanup.push(() => world.afterEvents.entityHurt.unsubscribe(listener));
+    return list;
+}
+
+/** Throws the item in the hand. */
+async function toss(t, player, type, pitch, yaw = 0, amount = 8) {
+    player.setItem(new ItemStack(type, amount), 0, true);
+    player.setRotation({ x: pitch, y: yaw });
+    await t.wait(3);
+    player.useItemInSlot(0);
+    await t.wait(1);
+}
+
+// --- Grazes ---
+
+test("a graze crouches, leaps and lets the ground shake", async (t) => {
+    const player = t.player(0, 0, 7);
+    await t.wait(20);
+    const list = hurts(t);
+    const graze = t.spawn(GRAZE, 0, 0, 0);
+    t.equal(graze.getProperty("quality_of_life:pale"), false, "green outside of pale gardens");
+    await t.until(() => graze.getProperty("quality_of_life:stance") === "crouch", 120, "it crouches");
+    const crouched = system.currentTick, from = graze.location;
+    t.near(graze.getComponent("minecraft:movement").currentValue, 0, 0.001, "it stands still");
+    await t.until(() => graze.getProperty("quality_of_life:stance") === "leap", 40, "it leaps");
+    t.near(system.currentTick - crouched, 14, 2, "time of crouching");
+    let highest = 0;
+    await t.until(() => {
+        highest = Math.max(highest, graze.location.y - from.y);
+        return graze.getProperty("quality_of_life:stance") === "stand";
+    }, 80, "it lands");
+    t.near(highest, 3.9, 0.4, "height of the jump");
+    t.near(flat(graze.location, player.location), 1.3, 0.8, "it lands right before its enemy");
+    t.near(graze.getComponent("minecraft:movement").currentValue, 0.27, 0.001, "it can walk again");
+    t.equal(t.health(graze), 30, "falling does it no harm");
+    const quakes = t.entities(QUAKE);
+    t.ok(quakes.length >= 1, "the ground moves");
+    const grass = quakes.find((quake) => quake.getProperty("quality_of_life:look") === 0);
+    t.ok(grass && grass.getProperty("quality_of_life:ready") && !grass.getProperty("quality_of_life:small"), "grass is thrown up");
+    t.log("quake", quakes.length, [0, 5, 10, 21].map((i) => grass.getProperty(`quality_of_life:ground${i}`)), ["x", "z", "red", "green", "blue"].map((n) => grass.getProperty(`quality_of_life:${n}`)));
+    await t.until(() => list.length, 20, "the player is hurt");
+    t.equal(list[0].by, GRAZE, "whose attack it is");
+    await t.until(() => player.location.y > t.at(0, 1, 0).y, 15, "the player is thrown up");
+    await t.wait(25);
+    t.equal(list.filter((hurt) => hurt.who === player.id).length, 1, "only once for each quake");
+    t.log("damage", list);
+    await t.wait(20);
+    t.equal(t.entities(QUAKE).length, 0, "nothing of it is left");
+});
+
+test("a graze comes closer first", async (t) => {
+    const player = t.player(0, 0, 20);
+    await t.wait(10);
+    const graze = t.spawn(GRAZE, 0, 0, 0);
+    await t.until(() => flat(graze.location, player.location) <= 9.5, 200, "it comes closer");
+    await t.until(() => graze.getProperty("quality_of_life:stance") === "leap", 60, "it leaps");
+    await t.until(() => graze.getProperty("quality_of_life:stance") === "stand", 80, "it lands");
+    // And again after a rest
+    const landed = system.currentTick;
+    await t.until(() => graze.getProperty("quality_of_life:stance") === "crouch", 120, "it leaps again");
+    t.ok(system.currentTick - landed >= 34, `it rests for ${system.currentTick - landed} ticks`);
+});
+
+test("a graze leaves creative players alone, and fights back", async (t) => {
+    t.player(0, 0, 5, { mode: "Creative" });
+    const graze = t.spawn(GRAZE, 0, 0, 0);
+    await t.wait(80);
+    t.equal(graze.getProperty("quality_of_life:stance"), "stand", "nobody to fight with");
+    const zombie = still(t, "minecraft:husk", -6, 0, 0);
+    const friend = still(t, "minecraft:husk", -6, 0, 2);
+    graze.applyDamage(1, { cause: "entityAttack", damagingEntity: zombie });
+    await t.until(() => graze.getProperty("quality_of_life:stance") === "leap", 100, "it leaps at whoever hurt it");
+    await t.until(() => t.health(zombie) < 20, 80, "the zombie is hurt");
+    await t.wait(25);
+    t.equal(t.health(friend), 20, "no other monster is hurt");
+});
+
+test("the ground shakes in a ring", async (t) => {
+    const graze = t.spawn(GRAZE, 0, 0, 0);
+    // Something that it goes for, in a hole with a wall around
+    t.fill(-5, 0, 2, 5, 1, 2, "minecraft:stone");
+    t.fill(3, 0, -5, 3, 0, 1, "minecraft:stone");
+    const near = still(t, "minecraft:cow", -1, 0, 0), far = still(t, "minecraft:cow", -4, 0, 0), outside = still(t, "minecraft:cow", -8, 0, 0), behind = still(t, "minecraft:cow", 0, 0, 4), step = still(t, "minecraft:cow", 3, 1, 0), friend = still(t, "minecraft:husk", -2, 0, -2);
+    await t.wait(20);
+    const list = hurts(t);
+    // The second cow has annoyed it.
+    graze.applyDamage(1, { cause: "entityAttack", damagingEntity: far });
+    await t.until(() => list.some((hurt) => hurt.who === far.id), 200, "the cow is hurt");
+    await t.wait(15);
+    const ticks = (mob) => list.find((hurt) => hurt.who === mob.id)?.tick;
+    t.log("hurt", list.map((hurt) => [hurt.type, hurt.damage, hurt.cause, hurt.tick]), "graze at", short(t.relative(graze.location)));
+    t.ok(ticks(near) !== undefined && ticks(step) !== undefined, "everybody around is hurt, also one step higher");
+    t.ok(ticks(behind) === undefined, "a wall stops it");
+    t.ok(ticks(outside) === undefined || flat(graze.location, outside.location) < 6, "it ends somewhere");
+    t.ok(ticks(friend) === undefined, "no other monster is hurt");
+    t.near(list.find((hurt) => hurt.who === far.id).damage, 6, 0.01, "damage");
+});
+
+test("a graze jumps low below a ceiling", async (t) => {
+    t.fill(-4, 3, -4, 4, 3, 10, "minecraft:stone");
+    const player = t.player(0, 0, 5);
+    await t.wait(10);
+    const graze = t.spawn(GRAZE, 0, 0, 0);
+    await t.until(() => graze.getProperty("quality_of_life:stance") === "leap", 120, "it leaps");
+    let highest = 0;
+    const from = graze.location.y;
+    await t.until(() => {
+        highest = Math.max(highest, graze.location.y - from);
+        return graze.getProperty("quality_of_life:stance") === "stand";
+    }, 60, "it lands");
+    t.ok(highest > 0.5 && highest < 1.21, `it jumps ${highest} blocks high`);
+    t.near(flat(graze.location, player.location), 1.3, 0.9, "it still gets there");
+});
+
+test("what a graze drops", async (t) => {
+    for (const mob of [GRAZE, WAVE]) {
+        const rod = `${mob}_rod`;
+        const counts = [];
+        for (let i = 0; i < 12; i++) {
+            const before = t.dropped(rod);
+            t.dimension.spawnEntity(mob, t.at(0.5, 0, 0.5)).kill();
+            await t.wait(3);
+            counts.push(t.dropped(rod) - before);
+        }
+        t.log(rod, counts);
+        t.ok(counts.every((n) => n >= 1 && n <= (mob === GRAZE ? 2 : 1)), `${rod}: ${counts}`);
+        if (mob === GRAZE) t.ok(counts.includes(1) && counts.includes(2), `one or two: ${counts}`);
+    }
+    await t.wait(20);
+});
+
+// --- Graze balls ---
+
+test("a graze ball cracks the ground and shakes it a little", async (t) => {
+    t.fill(-4, 0, 1, 4, 0, 9, "minecraft:short_grass");
+    const player = t.player(0, 0, 0);
+    await t.wait(10);
+    const husk = still(t, "minecraft:husk", 0, 0, 5), far = still(t, "minecraft:husk", 0, 0, 10);
+    const list = hurts(t);
+    const grass = () => t.count(-4, -1, 1, 4, -1, 9, "minecraft:dirt"), plants = () => t.count(-4, 0, 1, 4, 0, 9, "minecraft:short_grass");
+    const before = plants();
+    await toss(t, player, GRAZE_BALL, 20);
+    t.equal(t.held(player).amount, 7, "it is used up");
+    await t.until(() => t.entities(QUAKE).length, 40, "the ground moves");
+    t.ok(t.entities(QUAKE).every((quake) => quake.getProperty("quality_of_life:small")), "a small one");
+    await t.until(() => list.length, 20, "the husk is hurt");
+    t.equal(list[0].who, husk.id, "who is hurt");
+    t.near(list[0].damage, 4, 0.01, "damage");
+    await t.wait(20);
+    t.equal(t.health(far), 20, "only close to it");
+    t.equal(t.health(player), 20, "not the one who threw it");
+    for (let i = 0; i < 5; i++) await toss(t, player, GRAZE_BALL, 30), await t.wait(20);
+    t.log("cracks", grass(), "plants gone", before - plants());
+    t.ok(grass() > 0, "the grass cracks");
+    t.ok(before - plants() > 0, "plants are shaken off");
+});
+
+test("a graze ball leaves everything alone in adventure mode", async (t) => {
+    const player = t.player(0, 0, 0, { mode: "Adventure" });
+    await t.wait(10);
+    const husk = still(t, "minecraft:husk", 0, 0, 4);
+    for (let i = 0; i < 5; i++) await toss(t, player, GRAZE_BALL, 30), await t.wait(20);
+    t.equal(t.count(-6, -1, -6, 6, -1, 10, "minecraft:dirt"), 0, "no cracks");
+    t.ok(t.health(husk) < 20, "but it still hurts");
+});
+
+test("a graze ball finds the ground below a wall", async (t) => {
+    t.fill(-3, 0, 6, 3, 8, 6, "minecraft:stone");
+    const player = t.player(0, 0, 0);
+    await t.wait(5);
+    await toss(t, player, GRAZE_BALL, -20);
+    await t.until(() => t.entities(QUAKE).length, 40, "the ground moves");
+    t.near(t.relative(t.entities(QUAKE)[0].location).y, 0, 0.01, "height");
+    await t.wait(30);
+    await toss(t, player, GRAZE_BALL, -45);
+    let some = false;
+    for (let i = 0; i < 40; i++, await t.wait(1)) some ||= t.entities(QUAKE).length > 0;
+    t.ok(!some, "nothing happens high above the ground");
+});
+
+// --- Wave balls ---
+
+test("a wave ball drenches everybody around", async (t) => {
+    const player = t.player(0, 0, -3);
+    await t.wait(10);
+    t.fill(-4, 0, 8, 4, 3, 8, "minecraft:stone");
+    const hit = still(t, "minecraft:cow", 0, 0, 3), beside = still(t, "minecraft:cow", 4, 0, 3), behind = still(t, "minecraft:cow", 0, 0, 10);
+    const wolf = still(t, "minecraft:wolf", -3, 0, 3);
+    wolf.getComponent("minecraft:tameable").tame(player);
+    await t.wait(10);
+    const list = hurts(t);
+    const from = beside.location;
+    await toss(t, player, WAVE_BALL, 10);
+    await t.until(() => list.length, 30, "the cow is hit");
+    t.log("first", list[0]);
+    t.equal(list[0].who, hit.id, "who is hit first");
+    t.near(list[0].damage, 4, 0.01, "damage of the ball");
+    await t.wait(15);
+    t.log("all", list);
+    const of = (mob) => list.filter((hurt) => hurt.who === mob.id);
+    t.equal(of(hit).length, 1, "the cow that was hit is not hurt again");
+    t.equal(of(beside).length, 1, "the other cow is hurt");
+    t.equal(of(beside)[0].damage, 4, "damage of the splash");
+    t.near(flat(beside.location, from), 0, 0.1, "it isn't pushed");
+    t.equal(of(behind).length, 0, "a wall keeps it out");
+    t.equal(of(wolf).length, 0, "pets are safe");
+    t.equal(of(player).length, 1, "the one who threw it is wet as well");
+    t.equal(t.entities(WAVE_BALL).length, 0, "the ball is gone");
+    t.equal(t.count(-8, 0, -8, 8, 4, 12, "minecraft:water") + t.count(-8, 0, -8, 8, 4, 12, "minecraft:flowing_water"), 0, "no water is left");
+});
+
+test("a wave ball flies through friends and under water", async (t) => {
+    t.fill(-3, -1, -3, 3, -1, 45, "minecraft:stone");
+    t.fill(-3, 0, -3, 3, 5, 38, "minecraft:stone");
+    t.fill(-2, 0, -2, 2, 4, 37, "minecraft:water");
+    const player = t.player(0, 2, -1);
+    player.addEffect("slow_falling", 2000);
+    await t.wait(10);
+    await toss(t, player, WAVE_BALL, 0);
+    const [ball] = t.entities(WAVE_BALL);
+    t.ok(ball, "it flies");
+    await t.wait(3);
+    const a = ball.location;
+    await t.wait(8);
+    const b = ball.isValid ? ball.location : undefined;
+    t.ok(b, "it still flies");
+    t.log("under water", short(t.relative(a)), short(t.relative(b)), ball.getVelocity());
+    t.near((b.z - a.z) / 8, 1.5, 0.05, "speed under water");
+    t.near(b.y, a.y, 0.05, "it doesn't sink");
+});
+
+test("a wave ball bursts after three seconds", async (t) => {
+    const player = t.player(0, 0, 0);
+    await t.wait(5);
+    await toss(t, player, WAVE_BALL, -89);
+    const [ball] = t.entities(WAVE_BALL);
+    const start = system.currentTick;
+    await t.until(() => !ball.isValid, 80, "it bursts");
+    t.near(system.currentTick - start, 60, 3, "time");
+});
+
+// --- Waves ---
+
+/** A tank full of water around the middle, with a floor at the height of the ground. */
+function tank(t, x, y, z) {
+    t.fill(-x - 1, 0, -z - 1, x + 1, y, z + 1, "minecraft:glass");
+    for (let from = 0; from < y; from += 4) t.fill(-x, from, -z, x, Math.min(from + 3, y - 1), z, "minecraft:water");
+}
+
+test("a wave shoots three balls at a time", async (t) => {
+    tank(t, 5, 8, 12);
+    const player = t.player(0, 2, -6);
+    for (const effect of ["water_breathing", "slow_falling", "regeneration"]) player.addEffect(effect, 2000, { amplifier: effect === "regeneration" ? 4 : 0 });
+    await t.wait(10);
+    const list = hurts(t);
+    const shot = [];
+    const listener = world.afterEvents.entitySpawn.subscribe(({ entity }) => { if (entity.isValid && entity.typeId === WAVE_BALL && flat(entity.location, t.at(0, 0, 0)) < 40) shot.push(system.currentTick); });
+    t.cleanup.push(() => world.afterEvents.entitySpawn.unsubscribe(listener));
+    const wave = t.spawn(WAVE, 0, 3, 4);
+    await t.until(() => wave.getProperty("quality_of_life:charged"), 60, "it gets ready");
+    const charged = system.currentTick;
+    await t.until(() => shot.length >= 3, 80, "it shoots");
+    t.log("shots after", shot.map((tick) => tick - charged));
+    t.near(shot[0] - charged, 30, 2, "time to get out of the way");
+    t.near(shot[2] - shot[0], 12, 2, "one after the other");
+    await t.until(() => list.length, 60, "the player is hurt");
+    t.equal(list[0].by, WAVE, "whose attack it is");
+    await t.until(() => shot.length >= 4, 180, "it shoots again");
+    t.log("pause", shot[3] - shot[2], "hurt", list.map((hurt) => [hurt.type, hurt.damage, hurt.cause]));
+    t.near(shot[3] - shot[2], 6 + 80 + 30, 4, "pause");
+    t.equal(t.health(wave), 20, "its own balls do it no harm");
+    t.ok(wave.isInWater, "it stays in the water");
+});
+
+test("a wave keeps its distance", async (t) => {
+    tank(t, 5, 8, 30);
+    const player = t.player(0, 2, -14);
+    for (const effect of ["water_breathing", "slow_falling", "resistance"]) player.addEffect(effect, 2000, { amplifier: effect === "resistance" ? 4 : 0 });
+    await t.wait(10);
+    const wave = t.spawn(WAVE, 0, 3, 7);
+    const far = [];
+    for (let i = 0; i < 30; i++) {
+        far.push(Math.round(flat(wave.location, player.location) * 10) / 10);
+        await t.wait(5);
+    }
+    t.log("it comes closer", far);
+    t.ok(far.at(-1) < 15, `it comes closer: ${far.at(-1)}`);
+    player.teleport({ x: wave.location.x, y: wave.location.y, z: wave.location.z - 3 });
+    const away = [];
+    for (let i = 0; i < 20; i++) {
+        away.push(Math.round(flat(wave.location, player.location) * 10) / 10);
+        await t.wait(5);
+    }
+    t.log("it swims away", away);
+    t.ok(away.at(-1) > 5, `it swims away: ${away.at(-1)}`);
+});
+
+test("a wave leaves players alone who are not in the water", async (t) => {
+    tank(t, 5, 5, 5);
+    t.player(0, 5, 7).addEffect("slow_falling", 2000);
+    t.fill(-3, 4, 7, 3, 4, 9, "minecraft:stone");
+    const wave = t.spawn(WAVE, 0, 2, 0);
+    const places = [];
+    for (let i = 0; i < 24; i++) {
+        t.ok(!wave.getProperty("quality_of_life:charged"), "it doesn't shoot");
+        places.push(short(t.relative(wave.location)));
+        await t.wait(5);
+    }
+    t.log("it swims around", places.filter((_, i) => i % 4 === 0));
+});
+
+test("a wave dries out", async (t) => {
+    const wave = t.spawn(WAVE, 0, 0, 0);
+    await t.wait(30);
+    t.equal(t.health(wave), 20, "not at once");
+    let highest = 0;
+    for (let i = 0; i < 70; i++, await t.wait(1)) highest = Math.max(highest, t.relative(wave.location).y);
+    const health = t.health(wave);
+    t.log("health after 5 seconds", health, "it hops", highest);
+    t.near(health, 14, 2, "it dries out");
+    t.ok(highest > 0.5, "it jumps around like a fish");
+    const { x, y, z } = t.relative(wave.location);
+    t.fill(Math.floor(x) - 2, 0, Math.floor(z) - 2, Math.floor(x) + 2, 3, Math.floor(z) + 2, "minecraft:water");
+    await t.wait(20);
+    const then = t.health(wave);
+    await t.wait(40);
+    t.equal(t.health(wave), then, "the water saves it");
+});
+
+test("nobody of them stays in peaceful worlds", async (t) => {
+    t.fill(-2, 0, -2, 2, 2, 2, "minecraft:water");
+    const mobs = [t.spawn(GRAZE, 6, 0, 6), t.spawn(WAVE, 0, 0, 0)];
+    await t.wait(5);
+    t.cleanup.push(() => t.dimension.runCommand("difficulty normal"));
+    t.dimension.runCommand("difficulty peaceful");
+    await t.wait(30);
+    t.ok(mobs.every((mob) => !mob.isValid), "both are gone");
+}, { alone: true });
