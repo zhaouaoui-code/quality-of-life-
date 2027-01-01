@@ -725,23 +725,28 @@ public class DashPlaythroughTest extends Playthrough {
 		ready();
 		filmDash("dash-own-eyes");
 		checkRow(row, "own eyes");
-		// What is left behind them.
+		// How they lose some blood twice, from close by.
 		clear();
+		zoom(60);
 		server(level -> row(level));
 		ready();
 		tap();
-		context.waitTicks(DashWay.TICKS + 1);
-		context.getInput().lookAt(180.0F, 5.0F);
-		context.waitTicks(5);
+		context.waitTicks(DashWay.TICKS + 5);
+		context.getInput().pressKey(InputConstants.KEY_F1);
+		context.runOnClient(client -> SideCamera.put(client, at(-2.4, 1.4, 4.0), at(0.5, 0.8, 4.2)));
 		float before = onServer(level -> husks(level).getLast().getHealth());
 
 		for (int tick = 0; tick < 12 && onServer(level -> husks(level).getLast().getHealth()) == before; tick++) {
 			context.waitTick();
 		}
 
-		// The drops fall, and nobody is red any more.
-		context.waitTicks(5);
-		photographWithHud("dash-they-bleed");
+		for (int frame = 0; frame < 16; frame++) {
+			filmOne("dash-they-bleed", frame);
+			context.waitTick();
+		}
+
+		context.runOnClient(SideCamera::remove);
+		context.getInput().pressKey(InputConstants.KEY_F1);
 	}
 
 	private void watch(String clip, int angle, Vec3 camera, Vec3 target) {
