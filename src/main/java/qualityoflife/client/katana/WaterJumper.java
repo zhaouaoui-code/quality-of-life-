@@ -3,6 +3,7 @@ package qualityoflife.client.katana;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.particle.v1.ParticleProviderRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.particles.ParticleTypes;
@@ -45,6 +46,7 @@ public final class WaterJumper {
 			running = 0;
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(WaterJumper::tick);
+		ParticleProviderRegistry.getInstance().register(WaterJumps.DROP, DropParticle::provider);
 		ClientPlayNetworking.registerGlobalReceiver(WaterJumpsBack.TYPE, (back, context) -> last = Math.max(last, back.number() + WaterJumps.MOST));
 		ClientPlayNetworking.registerGlobalReceiver(WaterJumpSplash.TYPE, (splash, context) -> show(context.player().level(), splash));
 	}
@@ -137,13 +139,10 @@ public final class WaterJumper {
 			double turn = Mth.TWO_PI * i / 40.0;
 			double x = Math.cos(turn);
 			double z = Math.sin(turn);
-			double speed = 0.14 + random.nextDouble() * 0.06;
+			double speed = 0.08 + random.nextDouble() * 0.05;
+			level.addParticle(WaterJumps.DROP, feet.x + x * 0.35, surface, feet.z + z * 0.35, x * speed, 0.16 + random.nextDouble() * 0.1, z * speed);
 			// Without a speed upwards, these fly exactly where they are sent.
-			level.addParticle(ParticleTypes.SPLASH, feet.x + x * 0.35, surface, feet.z + z * 0.35, x * speed, 0.0, z * speed);
-		}
-
-		for (int i = 0; i < 20; i++) {
-			level.addParticle(ParticleTypes.SPLASH, feet.x + (random.nextDouble() - 0.5) * 0.8, surface, feet.z + (random.nextDouble() - 0.5) * 0.8, 0.0, 0.0, 0.0);
+			level.addParticle(ParticleTypes.SPLASH, feet.x + x * 0.35, surface, feet.z + z * 0.35, x * 0.17, 0.0, z * 0.17);
 		}
 
 		if (feet.y > surface + 1.0) {

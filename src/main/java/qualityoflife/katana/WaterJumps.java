@@ -6,7 +6,11 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.fabricmc.fabric.api.particle.v1.FabricParticleTypes;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Registry;
+import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -32,6 +36,8 @@ public final class WaterJumps {
 	public static final double REACH = 8.125;
 	/** After this many ticks in the water both are back. */
 	public static final int REST_TICKS = 60;
+	/** What the splash is made of, together with the drops of the game. */
+	public static final SimpleParticleType DROP = Registry.register(BuiltInRegistries.PARTICLE_TYPE, QualityOfLife.id("drop"), FabricParticleTypes.simple());
 	/** The server may see the player or the water a little different. */
 	private static final double ROOM = 1.0;
 

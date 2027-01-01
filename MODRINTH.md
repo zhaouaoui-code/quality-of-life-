@@ -192,6 +192,14 @@ Smelt **ferrite dust**, which you find while panning in rivers near cherry grove
 - **With a katana in each hand every click hits twice**, once from each hand, and you can click faster too. Together they do 2.5 times the damage of one.
 - Each katana uses its own enchantments, for example Smite in one hand and Looting in the other.
 
+### Purest Iron Boots
+
+Make them out of **4 purest iron ingots**, like all boots. They protect you like iron boots, and **let you jump again on water, twice**.
+
+- Press jump in the air above water or while you float at the surface. A running jump and both jumps off the water get you **over about 12 blocks of water**.
+- The jumps come back on solid ground, or after 3 seconds in the water.
+- Jump just before you hit the water, and even a long fall is forgotten.
+
 ### Thor's Hammer
 
 Craft it from **2 iron blocks, a netherite ingot, 2 wind charges, a breeze rod and a trident with Loyalty**. It hits as hard as a trident.
@@ -268,6 +276,7 @@ Requires Fabric API. In multiplayer, the server and every player need the mod.
 - New: panning for gold and iron. Hold right-click with the pan on sand, red sand or gravel in deserts, mesas and their rivers for gold, and in rivers near cherry groves for iron and ferrite dust. Put the pan down and right-click it to take everything out.
 - New: goats can be tamed with coffee berries. They follow you and ram your enemies. Wild goats are the same as before.
 - New: the katana, made of 2 purest iron ingots above a stick. Purest iron comes from ferrite dust in a furnace. One katana is like an iron sword, and with one in each hand every click hits twice.
+- New: purest iron boots, made of 4 purest iron ingots. They are like iron boots, and let you jump again on water, twice. That gets you over a river without getting wet.
 
 ## Changelog for 1.11.1
 

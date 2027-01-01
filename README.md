@@ -471,6 +471,20 @@ A sword out of purest iron, and the only one that is worth holding in both hands
   - Each katana wears out by its own hits. Change what you hold before the second hit, and there is none.
 - A katana in your other hand alone does nothing.
 
+### Purest Iron Boots
+
+Boots out of 4 purest iron ingots, in the shape of all boots, that let you jump again on water, twice.
+
+- **Jump off the water:** press jump in the air above water, or while you float at the surface, and you jump once more, as high as from the ground. Then you can do it a second time.
+  - Run off a bank, jump, and press jump again each time just before you touch the water. That gets you over about 12 blocks of water. You keep your speed, and each jump turns a little to where you steer.
+  - The water has to be the first thing below your feet, at most 8 blocks down. Flowing water, water plants and bubble columns count too. It does not work while you are under water.
+  - Each press is one jump, so holding the key does nothing.
+- **Both jumps come back** as soon as you stand on something solid, also on ice, a lily pad or a boat, or after 3 seconds in the water.
+- A jump off the water takes your fall away: after a long fall above water, press jump before you hit it, and land on the bank unharmed.
+- Each one makes you as hungry as a jump from the ground. The boots don't wear out from it.
+- With an elytra, the key jumps off the water first and opens the elytra after that. Above land, and high above the water, it opens at once as always. In creative mode, two quick presses still make you fly.
+- Otherwise they are like iron boots: as much protection, as durable, and they take the same enchantments and armor trims. Purest iron ingots repair them in an anvil. Mobs can wear them, but only players jump with them.
+
 ## Installing
 
 Put the jar in your `mods` folder with [Fabric Loader](https://fabricmc.net/use/).

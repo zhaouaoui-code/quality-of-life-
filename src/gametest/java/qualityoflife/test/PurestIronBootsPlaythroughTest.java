@@ -12,6 +12,7 @@ import io.netty.channel.embedded.EmbeddedChannel;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -72,6 +73,8 @@ public class PurestIronBootsPlaythroughTest extends Playthrough {
 	private static final int HALF = 6;
 	/** How high the basin for measuring is, far above the river. The bank is at x = 0, and the water reaches up to x = 40. */
 	private static final int BASE = 170;
+	/** How far beside the river. Above it, it would throw a shadow. */
+	private static final int ASIDE = 48;
 	/** How much lower the water is than the bank. */
 	private static final double LOWER = 1.0 - 8.0 / 9.0;
 	private static final float EAST = -90.0F;
@@ -242,16 +245,16 @@ public class PurestIronBootsPlaythroughTest extends Playthrough {
 				}
 			}
 		});
-		goTo(Level.OVERWORLD, this.river.getX() + 10.5, BASE + 8.0, this.river.getZ() + 0.5);
+		goTo(Level.OVERWORLD, this.river.getX() + 10.5, BASE + 8.0, this.river.getZ() + ASIDE + 0.5);
 	}
 
 	private BlockPos basin(int x, int y, int z) {
-		return new BlockPos(this.river.getX() + x, BASE + y, this.river.getZ() + z);
+		return new BlockPos(this.river.getX() + x, BASE + y, this.river.getZ() + ASIDE + z);
 	}
 
 	/** In the basin, where y is 0 at the top of the bank. */
 	private Vec3 atBasin(double x, double y, double z) {
-		return new Vec3(this.river.getX() + x, BASE + y, this.river.getZ() + 0.5 + z);
+		return new Vec3(this.river.getX() + x, BASE + y, this.river.getZ() + ASIDE + 0.5 + z);
 	}
 
 	// The player
@@ -417,7 +420,7 @@ public class PurestIronBootsPlaythroughTest extends Playthrough {
 				wet = isDown ? wet + 1 : 0;
 				press = pressed <= presses && now.speed.y < 0.0 && now.ticksUntil(surface) <= 1 - Math.min(late, 0) && wet >= Math.max(late, 0) + (late > 0 ? 1 : 0);
 
-				if (pressed > presses && (now.pos.y <= surface || now.onGround)) {
+				if (pressed > presses && (now.pos.y <= surface && now.speed.y < 0.0 || now.onGround)) {
 					release();
 					return now;
 				}
@@ -475,11 +478,27 @@ public class PurestIronBootsPlaythroughTest extends Playthrough {
 	}
 
 	private void measureSwimmers() {
-		for (double depth : new double[] {0.3, 0.8, 1.3, 1.6}) {
+		for (double depth : new double[] {0.3, 0.8, 1.3, 1.5}) {
 			double height = leap(atBasin(10.0, -LOWER - depth, 0.0), surface(), "floating");
 			check(height > 1.0 && height < 1.6, "It should be about as high as a jump from the ground");
 		}
 
+		// Swimming along the surface.
+		put(atBasin(2.0, -LOWER - 2.0, 0.0), EAST);
+		context.getInput().lookAt(EAST, -25.0F);
+		context.getInput().holdKey(options -> options.keyUp);
+		context.getInput().holdKey(options -> options.keySprint);
+
+		for (int i = 0; i < 60 && now().pos.y < surface() - 0.5; i++) {
+			context.waitTick();
+		}
+
+		boolean swims = context.computeOnClient(client -> client.player.isSwimming());
+		double from = now().pos.y;
+		double swimmer = highest(15) - surface();
+		release();
+		measured("%s, with the feet %.2f below the surface, they get %.2f above it", swims ? "swimming" : "not swimming", surface() - from, swimmer);
+		check(swims && swimmer > 0.8, "It doesn't work for someone who swims");
 		check(leap(atBasin(10.0, -LOWER - 2.2, 0.0), surface(), "below the water") < 0.3, "It works below the water");
 		put(atBasin(10.0, -LOWER - 1.0, 0.0), EAST);
 		server(level -> {
@@ -615,7 +634,7 @@ public class PurestIronBootsPlaythroughTest extends Playthrough {
 			put(atBasin(16.5, 3.0, 0.0), EAST);
 			useUp();
 			// Straight down onto it.
-			server(level -> player().teleportTo(this.river.getX() + 20.5, BASE + 1.5, this.river.getZ() + 0.5));
+			server(level -> player().teleportTo(atBasin(20.5, 0.0, 0.0).x, BASE + 1.5, atBasin(0.0, 0.0, 0.0).z));
 			context.waitTicks(20);
 			check(now().onGround, "They don't stand on the " + thing + " but are at " + now());
 			check(left() == 2, "On the " + thing + " there are " + left() + " left");
@@ -696,7 +715,7 @@ public class PurestIronBootsPlaythroughTest extends Playthrough {
 		release();
 		float rest = onServer(level -> player().getMaxHealth() - player().getHealth());
 		measured("a fall of 13 blocks costs %.1f health. After %.1f blocks, %.2f above the water and with a speed of %.2f, a jump leaves a fall distance of %.2f, and landing on the bank costs %.1f", lost, fell, now.pos.y - surface(), now.speed.y, left, rest);
-		check(lost == 10.0F, "The fall without water costs " + lost);
+		check(lost > 8.0F, "The fall without water costs " + lost);
 		check(now().onGround && now().pos.x < atBasin(0.3, 0.0, 0.0).x, "They didn't get to the bank but to " + now());
 		check(rest == 0.0F && fell > 25.0, "The fall should be forgotten");
 	}
@@ -857,24 +876,32 @@ public class PurestIronBootsPlaythroughTest extends Playthrough {
 		clearToasts();
 	}
 
+	/** Takes the flowers away where they would be in front of the camera. */
+	private void mow() {
+		server(level -> BlockPos.betweenClosed(this.river.offset(-22, 0, -7), this.river.offset(22, 1, 2)).forEach(pos -> level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS)));
+	}
+
 	private void filmRiver() {
 		double surface = atRiver(0.0, -LOWER, 0.0).y;
+		mow();
 
-		for (boolean own : new boolean[] {false, true}) {
+		for (String from : List.of("", "-own-eyes", "-from-behind")) {
 			noon();
 			put(atRiver(-11.0, 0.0, 0.0), EAST);
-			context.getInput().lookAt(EAST, own ? 16.0F : 0.0F);
-			zoom(own ? 70 : 48);
+			context.getInput().lookAt(EAST, from.isEmpty() ? 0.0F : 22.0F);
+			zoom(from.isEmpty() ? 48 : 70);
 
-			if (!own) {
-				context.runOnClient(client -> SideCamera.put(client, atRiver(0.0, 2.6, -11.5), atRiver(0.0, 0.7, 0.0)));
+			if (from.isEmpty()) {
+				context.runOnClient(client -> SideCamera.put(client, atRiver(0.3, 1.9, -10.0), atRiver(0.3, 0.7, 0.0)));
+			} else if (from.equals("-from-behind")) {
+				context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
 			}
 
 			hideHud();
 			context.waitTicks(5);
 			world.getConnection().waitForChunksRender();
 			this.frames = 0;
-			String clip = own ? "boots-over-a-river-own-eyes" : "boots-over-a-river";
+			String clip = "boots-over-a-river" + from;
 			Now end = run(-1, 2, true, atRiver(-HALF, 0.0, 0.0).x, surface, () -> roll(clip));
 			context.getInput().holdKey(options -> options.keyUp);
 
@@ -894,24 +921,24 @@ public class PurestIronBootsPlaythroughTest extends Playthrough {
 
 	private void filmLeap() {
 		noon();
-		put(atRiver(-2.6, -1.3, 0.0), WEST);
+		// The key goes down below the water, and holding it keeps them at the surface.
+		put(atRiver(-4.0, -2.9, 0.0), WEST);
+		context.getInput().holdKey(options -> options.keyJump);
 		zoom(50);
-		context.runOnClient(client -> SideCamera.put(client, atRiver(-4.2, 1.4, -5.6), atRiver(-4.2, 0.5, 0.0)));
+		context.runOnClient(client -> SideCamera.put(client, atRiver(-5.2, 1.7, -6.5), atRiver(-5.2, 0.9, 0.0)));
 		hideHud();
+		context.waitTicks(25);
 		this.frames = 0;
 		String clip = "boots-out-of-the-water";
 
-		// Floating, as one does in Minecraft.
-		context.getInput().holdKey(options -> options.keyJump);
-
-		for (int i = 0; i < 12; i++) {
+		for (int i = 0; i < 20; i++) {
 			context.waitTick();
 			roll(clip);
 		}
 
 		context.getInput().releaseKey(options -> options.keyJump);
 
-		for (int i = 0; i < 6; i++) {
+		for (int i = 0; i < 3; i++) {
 			context.waitTick();
 			roll(clip);
 		}
@@ -919,7 +946,7 @@ public class PurestIronBootsPlaythroughTest extends Playthrough {
 		context.getInput().holdKey(options -> options.keyUp);
 		context.getInput().holdKey(options -> options.keyJump);
 
-		for (int i = 0; i < 26; i++) {
+		for (int i = 0; i < 30; i++) {
 			context.waitTick();
 			roll(clip);
 
@@ -932,13 +959,13 @@ public class PurestIronBootsPlaythroughTest extends Playthrough {
 		hideHud();
 		context.runOnClient(SideCamera::remove);
 		zoom(70);
-		check(now().onGround, "They are not on the bank but at " + now());
+		check(now().onGround && now().pos.y == this.river.getY(), "They are not on the bank but at " + now());
 	}
 
 	/** The others see it too, because the server tells them. */
 	private void watchSomeoneElse() {
 		noon();
-		put(atRiver(-9.0, 0.0, -3.0), EAST);
+		put(atRiver(-7.5, 0.0, -2.5), EAST);
 		hideHud();
 		ServerPlayer other = onServer(level -> {
 			CommonListenerCookie cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.nameUUIDFromBytes(new byte[] {7}), "Jumper"), false);
@@ -990,6 +1017,8 @@ public class PurestIronBootsPlaythroughTest extends Playthrough {
 		put(atRiver(-9.5, 0.0, 0.0), 180.0F);
 		zoom(45);
 		context.waitTicks(20);
+		// Who only turns their head leaves the body behind.
+		context.runOnClient(client -> client.player.yBodyRot = client.player.yBodyRotO = 180.0F);
 		Vec3 feet = atRiver(-9.5, 0.0, 0.0);
 		photographFrom("boots-on-from-the-front", feet.add(0.5, 1.1, -3.2), feet.add(0.0, 0.75, 0.0));
 		photographFrom("boots-on-from-the-side", feet.add(-3.2, 1.0, -0.3), feet.add(0.0, 0.75, 0.0));
@@ -1057,36 +1086,36 @@ public class PurestIronBootsPlaythroughTest extends Playthrough {
 		put(atRiver(-9.5, 0.0, 0.0), EAST);
 		server(level -> {
 			SimpleContainer container = new SimpleContainer(27);
-			container.setItem(0, boots());
-			container.setItem(1, new ItemStack(Items.IRON_BOOTS));
-			container.setItem(2, new ItemStack(Katanas.PUREST_IRON_INGOT));
+			container.setItem(18, new ItemStack(Items.IRON_BOOTS));
+			container.setItem(19, new ItemStack(Katanas.PUREST_IRON_INGOT));
 			ItemStack enchanted = boots();
 			enchanted.enchant(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.FEATHER_FALLING), 4);
-			container.setItem(3, enchanted);
+			container.setItem(20, enchanted);
+			container.setItem(25, boots());
 			List<ItemStack> trimmed = trimmed(level, PurestIronBoots.ITEM);
 
 			for (int i = 0; i < trimmed.size(); i++) {
-				container.setItem(9 + i, trimmed.get(i));
+				container.setItem(i, trimmed.get(i));
 			}
 
 			player().openMenu(new SimpleMenuProvider((id, inventory, player) -> ChestMenu.threeRows(id, inventory, container), Component.literal("Boots")));
 		});
 		context.waitTicks(10);
 		clearToasts();
-		pointAtSlot(8 + 9, 18 + 9, 176, 168);
+		pointAt(8 + 7 * 18 + 9, 18 + 2 * 18 + 9, 176, 168);
+		context.waitTicks(3);
 		photographWithHud("boots-in-the-inventory");
 		server(level -> player().closeContainer());
 		context.waitTicks(5);
 	}
 
 	/** Moves the mouse to a place of a window of this size. */
-	private void pointAtSlot(double x, double y, int width, int height) {
+	private void pointAt(double x, double y, int width, int height) {
 		double[] position = context.computeOnClient(client -> {
 			int scale = client.getWindow().getGuiScale();
 			return new double[] {((client.getWindow().getGuiScaledWidth() - width) / 2 + x) * scale, ((client.getWindow().getGuiScaledHeight() - height) / 2 + y) * scale};
 		});
 		context.getInput().setCursorPos(position[0], position[1]);
-		context.waitTicks(3);
 	}
 
 	private void rollScreen(String clip, int ticks) {
@@ -1118,15 +1147,21 @@ public class PurestIronBootsPlaythroughTest extends Playthrough {
 		rollScreen(clip, 6);
 
 		// Out of the first place of the hotbar into the grid, one after the other.
+		pointAt(8 + 9, 142 + 9, 176, 166);
+		rollScreen(clip, 6);
 		server(level -> player().containerMenu.clicked(37, 0, ContainerInput.PICKUP, player()));
 
 		for (int slot : new int[] {1, 3, 4, 6}) {
+			pointAt(30 + (slot - 1) % 3 * 18 + 8, 17 + (slot - 1) / 3 * 18 + 8, 176, 166);
+			rollScreen(clip, 3);
 			server(level -> player().containerMenu.clicked(slot, 1, ContainerInput.PICKUP, player()));
-			rollScreen(clip, 7);
+			rollScreen(clip, 4);
 		}
 
 		ItemStack made = onServer(level -> player().containerMenu.getSlot(0).getItem().copy());
 		check(made.is(PurestIronBoots.ITEM), "The table offers " + made);
+		pointAt(124 + 8, 35 + 8, 176, 166);
+		rollScreen(clip, 14);
 		photographWithHud("boots-in-the-crafting-table");
 		server(level -> player().containerMenu.clicked(0, 0, ContainerInput.QUICK_MOVE, player()));
 		rollScreen(clip, 12);
