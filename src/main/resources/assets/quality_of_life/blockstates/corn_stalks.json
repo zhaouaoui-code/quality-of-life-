@@ -1,0 +1,22 @@
+{
+  "variants": {
+    "ears=false,part=bottom": {
+      "model": "quality_of_life:block/corn_stalks_bottom"
+    },
+    "ears=true,part=bottom": {
+      "model": "quality_of_life:block/corn_stalks_ears"
+    },
+    "ears=false,part=middle": {
+      "model": "quality_of_life:block/corn_stalks_middle"
+    },
+    "ears=true,part=middle": {
+      "model": "quality_of_life:block/corn_stalks_ears"
+    },
+    "ears=false,part=top": {
+      "model": "quality_of_life:block/corn_stalks_top"
+    },
+    "ears=true,part=top": {
+      "model": "quality_of_life:block/corn_stalks_ears"
+    }
+  }
+}

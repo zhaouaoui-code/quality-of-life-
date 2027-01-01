@@ -1,0 +1,6 @@
+{
+  "parent": "quality_of_life:block/dense_stalks",
+  "textures": {
+    "stalks": "quality_of_life:block/corn_stalks_top"
+  }
+}

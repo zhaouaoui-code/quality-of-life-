@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:smelting",
+  "category": "food",
+  "cookingtime": 200,
+  "experience": 0.35,
+  "ingredient": "quality_of_life:unpopped_buttered_popcorn_bag",
+  "result": {
+    "id": "quality_of_life:buttered_popcorn_bag"
+  }
+}

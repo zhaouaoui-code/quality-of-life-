@@ -14,6 +14,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
 import qualityoflife.coffee.Coffee;
+import qualityoflife.corn.Corn;
 import qualityoflife.dynamite.Dynamite;
 import qualityoflife.elemental.Elementals;
 import qualityoflife.ferrite.Ferrite;
@@ -38,6 +39,7 @@ public final class QualityOfLife implements ModInitializer {
 	public void onInitialize() {
 		EnchantedIngredient.initialize();
 		Coffee.initialize();
+		Corn.initialize();
 		Dynamite.initialize();
 		Elementals.initialize();
 		Ferrite.initialize();

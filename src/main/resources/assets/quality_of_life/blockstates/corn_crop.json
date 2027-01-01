@@ -1,0 +1,40 @@
+{
+  "variants": {
+    "age=0,half=lower": {
+      "model": "quality_of_life:block/corn_crop_bottom_0"
+    },
+    "age=0,half=upper": {
+      "model": "quality_of_life:block/corn_crop_top_3"
+    },
+    "age=1,half=lower": {
+      "model": "quality_of_life:block/corn_crop_bottom_1"
+    },
+    "age=1,half=upper": {
+      "model": "quality_of_life:block/corn_crop_top_3"
+    },
+    "age=2,half=lower": {
+      "model": "quality_of_life:block/corn_crop_bottom_2"
+    },
+    "age=2,half=upper": {
+      "model": "quality_of_life:block/corn_crop_top_3"
+    },
+    "age=3,half=lower": {
+      "model": "quality_of_life:block/corn_crop_bottom_3"
+    },
+    "age=3,half=upper": {
+      "model": "quality_of_life:block/corn_crop_top_3"
+    },
+    "age=4,half=lower": {
+      "model": "quality_of_life:block/corn_crop_bottom_3"
+    },
+    "age=4,half=upper": {
+      "model": "quality_of_life:block/corn_crop_top_4"
+    },
+    "age=5,half=lower": {
+      "model": "quality_of_life:block/corn_crop_bottom_3"
+    },
+    "age=5,half=upper": {
+      "model": "quality_of_life:block/corn_crop_top_5"
+    }
+  }
+}

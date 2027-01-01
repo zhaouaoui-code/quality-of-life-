@@ -1,0 +1,25 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_material": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "quality_of_life:unpopped_popcorn_bag"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "rewards": {
+    "recipes": [
+      "quality_of_life:popcorn_bag_from_smelting",
+      "quality_of_life:popcorn_bag_from_smoking",
+      "quality_of_life:popcorn_bag_from_campfire_cooking",
+      "quality_of_life:unpopped_buttered_popcorn_bag"
+    ]
+  }
+}

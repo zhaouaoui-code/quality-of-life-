@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "quality_of_life:corn"
+  ],
+  "result": {
+    "count": 12,
+    "id": "quality_of_life:corn_kernels"
+  }
+}

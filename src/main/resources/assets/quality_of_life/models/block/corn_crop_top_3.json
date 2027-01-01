@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/crop",
+  "textures": {
+    "crop": "quality_of_life:block/corn_crop_top_3"
+  }
+}

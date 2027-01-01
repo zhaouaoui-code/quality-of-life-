@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "#": "quality_of_life:corn_kernels",
+    "B": {
+      "fabric:type": "fabric:components",
+      "base": "#minecraft:bundles",
+      "components": {
+        "minecraft:bundle_contents": []
+      }
+    }
+  },
+  "pattern": [
+    "###",
+    "#B#",
+    "###"
+  ],
+  "result": {
+    "id": "quality_of_life:unpopped_popcorn_bag"
+  }
+}
