@@ -433,7 +433,7 @@ test("however a press goes, its beans stay", async (t) => {
             if (got !== found) wrong.push(results.at(-1));
             for (const item of t.entities("minecraft:item")) item.remove();
             container(player).clearAll();
-            t.set(0, 0, 0, "minecraft:air");
+            t.fill(0, 0, 0, 0, 1, 0, "minecraft:air");
             t.fill(-3, -1, -3, 3, -1, 3, "minecraft:grass_block");
             await t.wait(2);
         }
