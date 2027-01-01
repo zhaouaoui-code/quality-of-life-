@@ -10,6 +10,9 @@ const GRAZE = "quality_of_life:graze", WAVE = "quality_of_life:wave";
 /** Loads 192 blocks each way around a place. */
 async function load(t, { x, z }, name) {
     const over = world.getDimension("overworld");
+    // Ten of them are allowed.
+    over.runCommand("tickingarea remove_all");
+    await t.wait(20);
     for (const [i, dx] of [-64, 0, 64].entries()) for (const [j, dz] of [-64, 0, 64].entries()) over.runCommand(`tickingarea add circle ${x + dx} 64 ${z + dz} 3 ${name}${i}${j} true`);
     await t.until(() => [-96, 0, 96].every((dx) => [-96, 0, 96].every((dz) => over.isChunkLoaded({ x: x + dx, y: 64, z: z + dz }))), 3000, "it is loaded");
     t.cleanup.push(() => over.runCommand("tickingarea remove_all"));
@@ -76,10 +79,12 @@ test("they appear by themselves", async (t) => {
         if ([GRAZE, WAVE].includes(entity.typeId)) places.push([entity.typeId.slice(16), isIn(over, entity.location, "mansion") || isIn(over, entity.location, "monument"), over.getBlock({ ...entity.location, y: entity.location.y - 0.5 })?.typeId.slice(10)]);
     });
     t.cleanup.push(() => { world.afterEvents.entitySpawn.unsubscribe(listener); over.runCommand("gamerule domobspawning false"); over.runCommand("time set 6000"); });
-    const player = spawnSimulatedPlayer({ dimension: over, x: MANSION.x + 0.5, y: 120, z: MANSION.z + 0.5 }, "watcher", GameMode.Spectator);
+    // Nothing appears around spectators.
+    const player = spawnSimulatedPlayer({ dimension: over, x: MANSION.x + 0.5, y: 120, z: MANSION.z + 0.5 }, "watcher", GameMode.Creative);
     t.players.push(player);
     for (let i = 0; i < 20 && !seen.has(GRAZE); i++) {
-        player.teleport({ x: MANSION.x + 40 * Math.cos(i), y: 75, z: MANSION.z + 40 * Math.sin(i) });
+        const x = MANSION.x + 40 * Math.cos(i), z = MANSION.z + 40 * Math.sin(i);
+        player.teleport({ x, y: over.getTopmostBlock({ x, z }).y + 1, z });
         await t.wait(200);
     }
     t.log("mansion", [...seen], places);
