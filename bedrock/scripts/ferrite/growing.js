@@ -22,8 +22,8 @@ const PATIENCE = 1200;
 /** How far below the hidden block, and how far above the highest ground, the land is looked at. */
 const DOWN = 52, UP = 12;
 const BOTTOM = -60, TOP = 319;
-/** What grows right now may not appear in front of somebody. */
-const TOO_NEAR = 12;
+/** What grows right now should not appear in front of somebody, so it waits for so many ticks. */
+const TOO_NEAR = 12, WAIT = 600;
 const AREA = "quality_of_life_ferrite";
 /** How much of the land around has to belong to the grove for a cave of its size. */
 const ENOUGH = 0.7;
@@ -147,7 +147,7 @@ async function grow(place, seed, half) {
     /** @type {Cave} */
     const cave = { ...(sign && { sign: mouth ? "opening" : "spike" }), at: mouth ? spot(mouth.x, mouth.y, mouth.z) : ground(spike ?? room), ...(mouth && { ahead: mouth.ahead }), room: spot(room.x, room.y, room.z), size: plan.size };
     // Nothing comes out of the ground in front of somebody
-    while (sign && dimension.getPlayers({ location: cave.at, maxDistance: TOO_NEAR }).length) await system.waitTicks(20);
+    for (let n = 0; n < WAIT && sign && dimension.getPlayers({ location: cave.at, maxDistance: TOO_NEAR }).length; n += 20) await system.waitTicks(20);
     await slowly(writeLand(dimension, land, (x, z) => sign !== undefined && Math.hypot(x - sign.x, z - sign.z) < 10));
     return cave;
 }
@@ -175,16 +175,19 @@ export const stayAt = (at, job) => inTurn(async () => {
 
 /** Places that could not be loaded, and when that was. @type {Map<string, number>} */
 const failed = new Map();
+/** Caves that were half done when the world was closed. @type {Place[] | undefined} */
+let waiting;
 let isBusy = false;
 
 /** Looks for places near players where a cave should grow. */
 async function look() {
-    for (const place of unfinished()) await visited(place);
+    waiting ??= unfinished();
+    for (const place of waiting) if (await visited(place) !== undefined) waiting = waiting.filter((other) => other !== place);
     for (const player of world.getAllPlayers()) {
         if (!player.isValid || player.dimension.id !== "minecraft:overworld") continue;
         for (const place of await slowly(placesAround(player.location, NEAR))) {
-            const key = `${place.x} ${place.z}`;
-            if (recall(place) !== undefined || system.currentTick - (failed.get(key) ?? -Infinity) < PATIENCE) continue;
+            const key = `${place.x} ${place.z}`, known = recall(place);
+            if (known === null || isCave(known) || system.currentTick - (failed.get(key) ?? -Infinity) < PATIENCE) continue;
             if (await visited(place) === undefined) failed.set(key, system.currentTick);
         }
     }
