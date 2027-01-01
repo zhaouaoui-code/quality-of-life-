@@ -446,7 +446,8 @@ public class CafePlaythroughTest extends Playthrough {
 		photograph("cafe-5-pans");
 		watch(-9.0, 6.5, -9.0, 0.5, 2.5, 1.0);
 		photograph("cafe-6-from-behind");
-		watch(18.0, 12.0, 46.0, 0.5, 6.5, 1.0);
+		BlockPos away = at(this.cafe, 18, 0, 46);
+		watch(18.0, Math.max(12.0, onServer(level -> ground(level, away)) - away.getY() + 8.0), 46.0, 0.5, 6.5, 1.0);
 		context.waitTicks(100);
 		photograph("cafe-7-from-far-away");
 		this.frames = 0;
