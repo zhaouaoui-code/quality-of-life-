@@ -196,3 +196,57 @@ test("a breeze throws bullets back", async (t) => {
     t.ok(way.some((z, i) => i && z < way[i - 1] - 0.2), "it flies back");
     t.equal(t.health(breeze), 30, "the breeze is not hurt");
 });
+
+test("bullets work in peaceful worlds", async (t) => {
+    t.cleanup.push(() => t.dimension.runCommand("difficulty normal"));
+    t.dimension.runCommand("difficulty peaceful");
+    const player = t.player(0, 0, 0);
+    await t.wait(10);
+    const cow = still(t, "minecraft:cow", 0, 0, 8);
+    await t.wait(5);
+    await toss(t, player, 3, 0);
+    await t.until(() => t.health(cow) < 10, 40, "the cow is hit");
+    t.near(t.health(cow), 6, 0.1, "its health");
+    t.ok(cow.getEffect("levitation"), "it floats");
+}, { alone: true });
+
+test("a bullet knows who attacked the player", async (t) => {
+    const player = t.player(0, 0, 0);
+    await t.wait(10);
+    const calm = still(t, "minecraft:enderman", 1, 0, 9), angry = still(t, "minecraft:iron_golem", -2, 0, 12);
+    await t.wait(3);
+    const first = await toss(t, player, 0, 0);
+    await t.wait(8);
+    t.near(first.location.x, player.location.x, 0.05, "nobody has done anything yet");
+    player.applyDamage(1, { cause: "entityAttack", damagingEntity: angry });
+    await t.wait(40);
+    await toss(t, player, 0, 0);
+    await t.until(() => angry.getEffect("levitation"), 50, "it follows whoever hurt the player");
+    t.equal(t.health(calm), 40, "the other one is safe");
+});
+
+test("a bullet follows the dragon", async (t) => {
+    const player = t.player(0, 0, 0);
+    await t.wait(20);
+    const dragon = t.spawn("minecraft:ender_dragon", 0, 8, 16);
+    await t.wait(3);
+    const before = t.health(dragon);
+    for (let i = 0; i < 4 && dragon.isValid && t.health(dragon) >= before; i++) {
+        const { center, extent } = dragon.getAABB();
+        t.log("dragon", short(t.relative(center)), short(extent), t.health(dragon));
+        player.setItem(new ItemStack(BULLET, 16), 0, true);
+        await t.wait(3);
+        player.lookAtLocation(dragon.getAABB().center);
+        player.useItemInSlot(0);
+        await t.wait(50);
+    }
+    t.log("dragon", before, dragon.isValid && t.health(dragon));
+    t.ok(t.health(dragon) < before, "it is hurt");
+    dragon.remove();
+}, { dimension: "the_end", alone: true });
+
+test("the recipe is there", async (t) => {
+    const player = t.player(0, 0, 0);
+    await t.wait(5);
+    t.equal(player.runCommand(`recipe give @s ${BULLET}`).successCount, 1, "recipe");
+});

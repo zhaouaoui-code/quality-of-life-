@@ -1,4 +1,4 @@
-import { ItemStack, system, world } from "@minecraft/server";
+import { EnchantmentType, ItemStack, system, world } from "@minecraft/server";
 import { test } from "./harness.js";
 
 const GRAZE = "quality_of_life:graze", WAVE = "quality_of_life:wave", GRAZE_BALL = "quality_of_life:graze_ball", WAVE_BALL = "quality_of_life:wave_ball", QUAKE = "quality_of_life:earthquake";
@@ -175,6 +175,40 @@ test("what a graze drops", async (t) => {
     await t.wait(20);
 });
 
+test("Looting brings more rods", async (t) => {
+    const player = t.player(0, 0, 0);
+    const sword = new ItemStack("minecraft:netherite_sword");
+    sword.getComponent("minecraft:enchantable").addEnchantment({ type: new EnchantmentType("looting"), level: 3 });
+    t.hold(player, sword);
+    await t.wait(20);
+    for (const [mob, most] of [[GRAZE, 5], [WAVE, 4]]) {
+        const counts = [];
+        for (let i = 0; i < 12; i++) {
+            const before = t.dropped(`${mob}_rod`) + t.carried(player, `${mob}_rod`);
+            const victim = still(t, mob, 0, 0, 2);
+            victim.getComponent("minecraft:health").setCurrentValue(1);
+            await t.wait(2);
+            player.attackEntity(victim);
+            await t.until(() => !victim.isValid || t.health(victim) <= 0, 20, "it dies");
+            await t.wait(3);
+            counts.push(t.dropped(`${mob}_rod`) + t.carried(player, `${mob}_rod`) - before);
+        }
+        t.log(mob, counts);
+        t.ok(counts.every((n) => n >= 1 && n <= most) && Math.max(...counts) > 2, `more of them: ${counts}`);
+    }
+});
+
+test("a graze survives falling, and jumps in shallow water", async (t) => {
+    const player = t.player(0, 0, 6);
+    await t.wait(10);
+    t.fill(-6, 0, -6, 6, 0, 12, "minecraft:water");
+    const graze = t.spawn(GRAZE, 0, 14, 0);
+    await t.until(() => graze.location.y < t.at(0, 2, 0).y, 80, "it falls");
+    await t.until(() => t.entities(QUAKE).length, 200, "it jumps");
+    t.equal(t.health(graze), 30, "its health");
+    await t.until(() => t.health(player) < 20, 30, "the player is hurt");
+});
+
 // --- Graze balls ---
 
 test("a graze ball cracks the ground and shakes it a little", async (t) => {
@@ -213,6 +247,26 @@ test("a graze ball leaves everything alone in adventure mode", async (t) => {
     }
     t.equal(t.count(-6, -1, -6, 6, -1, 10, "minecraft:dirt"), 0, "no cracks");
     t.ok(t.health(husk) < 20, "but it still hurts");
+});
+
+test("a graze ball spares buildings and fields", async (t) => {
+    const kinds = { "minecraft:oak_planks": [-3, -1], "minecraft:torch": [-3, 0], "minecraft:stone_bricks": [-1, -1], "minecraft:red_carpet": [-1, 0], "minecraft:farmland": [1, -1], "minecraft:wheat": [1, 0], "minecraft:cherry_sapling": [3, 0], "minecraft:smooth_stone": [5, -1] };
+    for (const [type, [x, y]] of Object.entries(kinds)) t.fill(x, y, 1, x + 1, y, 8, type, type.endsWith("wheat") ? { growth: 7 } : undefined);
+    const player = t.player(0, 0, -3);
+    await t.wait(10);
+    const count = () => Object.fromEntries(Object.entries(kinds).map(([type, [x, y]]) => [type, t.count(x, y, 1, x + 1, y, 8, type)]));
+    const before = count();
+    let quakes = 0;
+    for (let i = 0; i < 12; i++) {
+        await toss(t, player, GRAZE_BALL, 12 + i % 3 * 4, 20 - i * 4);
+        await t.wait(12);
+        quakes += t.entities(QUAKE).length;
+    }
+    const after = count();
+    t.log("before", before, "after", after, "looks shown", quakes);
+    t.ok(quakes > 10, "the ground shakes");
+    t.ok(Object.values(before).every((n) => n === 16), "everything was there");
+    t.equal(JSON.stringify(after), JSON.stringify(before), "everything is still there");
 });
 
 test("a graze ball finds the ground below a wall", async (t) => {
@@ -415,4 +469,10 @@ test("a breeze throws both balls back", async (t) => {
         }
         t.ok(back, `${type} flies back`);
     }
+});
+
+test("the recipes are there", async (t) => {
+    const player = t.player(0, 0, 0);
+    await t.wait(5);
+    for (const ball of [GRAZE_BALL, WAVE_BALL]) t.equal(player.runCommand(`recipe give @s ${ball}`).successCount, 1, ball);
 });

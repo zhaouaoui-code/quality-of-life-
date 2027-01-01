@@ -99,3 +99,22 @@ test("they appear by themselves", async (t) => {
     t.log("monument", [...seen], places);
     t.ok(seen.has(WAVE), "a wave");
 }, { ticks: 20000, alone: true });
+
+test("grazes look like their forest", async (t) => {
+    const over = world.getDimension("overworld");
+    over.runCommand("tickingarea remove_all");
+    await t.wait(20);
+    for (const [biome, pale] of [["minecraft:pale_garden", true], ["minecraft:roofed_forest", false]]) {
+        const place = over.calculateClosestBiomeFromSeed({ x: MANSION.x, y: 80, z: MANSION.z }, biome);
+        t.log(biome, place);
+        t.ok(place, `there is a ${biome}`);
+        over.runCommand(`tickingarea add circle ${Math.floor(place.x)} 64 ${Math.floor(place.z)} 3 ${pale ? "pale" : "green"} true`);
+        await t.until(() => over.isChunkLoaded(place), 1000, "it is loaded");
+        const top = over.getTopmostBlock({ x: place.x, z: place.z });
+        const graze = over.spawnEntity(GRAZE, { x: place.x + 0.5, y: top.y + 1, z: place.z + 0.5 });
+        await t.wait(2);
+        t.equal(graze.getProperty("quality_of_life:pale"), pale, `pale in ${over.getBiome(graze.location).id}`);
+        graze.remove();
+    }
+    t.cleanup.push(() => over.runCommand("tickingarea remove_all"));
+}, { ticks: 3000, alone: true });
